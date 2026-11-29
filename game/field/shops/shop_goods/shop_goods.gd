@@ -421,9 +421,8 @@ func _refresh_tabs() -> void:
 func _move(step: int) -> void:
 	if _records.is_empty():
 		return
-	cursor = posmod(cursor + step, _records.size())
 	notice_id = -1
-	_refresh()
+	$Content/Grid.move_step(step)
 
 
 func _open_select() -> void:

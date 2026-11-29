@@ -37,6 +37,7 @@ var _page := 0
 
 func _ready() -> void:
 	_build_cells()
+	$Scrollbar.scrolled.connect(_on_scroll)
 
 
 func _build_cells() -> void:
@@ -77,6 +78,51 @@ func bind(data: Array, total_capacity: int, describe: Callable) -> void:
 func set_cursor(index: int) -> void:
 	cursor = clampi(index, 0, maxi(0, _occupied() - 1))
 	_render()
+
+
+## 方向键的一步：±1 横向、±columns 纵向；列末/行末回到本行/本列的另一端。
+func move_step(step: int) -> void:
+	if step == 0 or _occupied() <= 0:
+		return
+	if absi(step) == 1:
+		_move(step, 0)
+	elif absi(step) == columns:
+		_move(0, signi(step))
+	else:
+		_move(0, signi(step))
+
+
+func _move(dx: int, dy: int) -> void:
+	var count := _occupied()
+	if count <= 0:
+		return
+	var total_rows := maxi(1, ceili(float(capacity) / float(columns)))
+	var row := int(cursor / columns)
+	var col := cursor % columns
+	if dx != 0:
+		for offset in range(1, columns + 1):
+			var next_col := posmod(col + dx * offset, columns)
+			var target := row * columns + next_col
+			if target < count:
+				_set_cursor_silent(target)
+				return
+	if dy != 0:
+		for offset in range(1, total_rows + 1):
+			var next_row := posmod(row + dy * offset, total_rows)
+			var target := next_row * columns + col
+			if target < count:
+				_set_cursor_silent(target)
+				return
+
+
+func _set_cursor_silent(index: int) -> void:
+	cursor = index
+	_render()
+	focused.emit(cursor)
+
+
+func _on_scroll(steps: int) -> void:
+	move_step(columns * steps)
 
 
 ## 页面运行期改可见行数（商店技能书页 2 行、货架 3 行）。

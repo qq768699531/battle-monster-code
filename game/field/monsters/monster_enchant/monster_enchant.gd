@@ -174,11 +174,8 @@ func _key_item(key: String) -> bool:
 			return false
 
 
-func _move_monster(step: int, count: int) -> bool:
-	if count <= 0:
-		return true
-	cursor = posmod(cursor + step, count)
-	_refresh()
+func _move_monster(step: int, _count: int) -> bool:
+	$Content/MonsterGrid.move_step(step)
 	return true
 
 

@@ -1,0 +1,41 @@
+extends "res://tests/unit/gut_case.gd"
+
+## 通用栏位框的方向键：列底回同列顶部、行末回同行另一端。
+
+const GridScene = preload("res://engine/ui/slot_grid/slot_grid.tscn")
+const CellScene = preload("res://game/menu/item/item_cell/item_cell.tscn")
+
+
+func _grid(count: int, capacity: int) -> Control:
+	var grid: Control = GridScene.instantiate()
+	grid.cell_scene = CellScene
+	add_child_autofree(grid)
+	var entries: Array = []
+	for index in count:
+		entries.append(index)
+	grid.bind(entries, capacity, func(_entry: Variant, _index: int) -> Dictionary:
+		return {})
+	return grid
+
+
+func test_vertical_wrap_keeps_the_column_and_horizontal_keeps_the_row() -> void:
+	var grid := _grid(16, 18)
+	grid.set_cursor(15)          # 第 3 行第 4 列
+	grid.move_step(6)            # 下：同列回到第 1 行
+	assert_eq(grid.cursor, 3)
+	grid.move_step(-6)           # 上：同列回到第 3 行
+	assert_eq(grid.cursor, 15)
+	grid.set_cursor(5)           # 第 1 行最后一列
+	grid.move_step(1)            # 右：同行回到第 1 列
+	assert_eq(grid.cursor, 0)
+	grid.move_step(-1)           # 左：同行回到最后一列
+	assert_eq(grid.cursor, 5)
+
+
+func test_wheel_steps_are_vertical_moves() -> void:
+	var grid := _grid(16, 18)
+	grid.set_cursor(0)
+	grid._on_scroll(1)
+	assert_eq(grid.cursor, 6, "滚轮一格 = 下一行同列")
+	grid._on_scroll(-1)
+	assert_eq(grid.cursor, 0, "滚轮反向回上一行同列")

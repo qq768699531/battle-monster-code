@@ -219,10 +219,7 @@ func _key_stone(key: String) -> bool:
 
 
 func _move_cursor(step: int) -> bool:
-	if _monsters.is_empty():
-		return true
-	cursor = posmod(cursor + step, _monsters.size())
-	_refresh()
+	$Content/MonsterGrid.move_step(step)
 	return true
 
 

@@ -1,4 +1,6 @@
 extends Control
+
+signal scrolled(steps: int)
 ## 通用滚动条：原生 `Menu_Item_DrawScroll` 的蓝色拇指 + 灰色轴 + 上下箭头。
 ##
 ## 所有页面只给「可见首行 / 总页数」，不再各自算 Track／Thumb 的尺寸和位置。
@@ -11,6 +13,19 @@ extends Control
 
 @onready var _track: ColorRect = $Track
 @onready var _thumb: ColorRect = $Thumb
+
+
+## 鼠标滚轮：同一滚轮格等同一次上/下方向键。
+func _gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed:
+		return
+	var button := event as InputEventMouseButton
+	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		scrolled.emit(-1)
+		accept_event()
+	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		scrolled.emit(1)
+		accept_event()
 
 
 ## `first_row` 是可见首行（0 起），`pages` 是总页数（行数）。滚动条只要被页面引用就常显，

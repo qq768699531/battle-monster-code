@@ -51,10 +51,8 @@ func handle_key(key: String) -> bool:
 
 func _move(step: int) -> void:
 	host.network_navigation_open = true
-	host.selected_network_index = posmod(host.selected_network_index + step,
-		maxi(1, _offers.size()))
 	host.notice = ""
-	host._render_content()
+	$OfferGrid.move_step(step)
 
 
 func _on_offer_focused(index: int) -> void:

@@ -102,11 +102,8 @@ func _item_span() -> int:
 
 
 ## 子状态 2 的道具表游标移动（−1／−2 换页 ×6、−3／−4 单格）。
-func _move_item(step: int, span: int) -> bool:
-	if span <= 0:
-		return true
-	item_cursor = posmod(item_cursor + step, span)
-	_refresh()
+func _move_item(step: int, _span: int) -> bool:
+	$Content/Items/Grid.move_step(step)
 	return true
 
 

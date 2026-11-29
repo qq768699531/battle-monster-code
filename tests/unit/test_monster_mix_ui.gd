@@ -80,4 +80,4 @@ func test_monster_list_pages_share_the_scrollbar() -> void:
 	assert_true(view.get_node("Content/MonsterGrid").cell(0).get_node("Icon").texture != null,
 		"第二页第一格画第 7 只")
 	view._move_cursor(-1)
-	assert_eq(view.get_node("Content/MonsterGrid").cursor, 5, "左移回第一页末格")
+	assert_eq(view.get_node("Content/MonsterGrid").cursor, 7, "左移回同一行最后一格")
