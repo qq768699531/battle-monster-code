@@ -111,9 +111,9 @@ func _render_items() -> void:
 	var money := ($MoneyOne if visible_rows == 1 else $MoneyTwo) as CurrencyAmount
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
-	$ScrollOne.hide()
-	$ScrollTwo.hide()
 	var scrollbar: Control = $ScrollOne if visible_rows == 1 else $ScrollTwo
+	$ScrollOne.visible = visible_rows == 1
+	$ScrollTwo.visible = visible_rows == 2
 	_update_scrollbar(scrollbar, selected_row, capacity / 6)
 	var count: Control = $CountOne if visible_rows == 1 else $CountTwo
 	if count.configure(host._assets):
