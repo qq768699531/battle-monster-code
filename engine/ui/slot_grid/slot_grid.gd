@@ -194,7 +194,10 @@ func _on_cell_pressed(slot: int) -> void:
 	var index := _page * columns * rows + slot
 	if index >= capacity:
 		return
+	var already := index == cursor
 	cursor = index
 	_render()
 	focused.emit(index)
-	activated.emit(index)
+	# 鼠标第一次点新格只切光标；再点当前格才交给页面处理“确认”。
+	if already:
+		activated.emit(index)

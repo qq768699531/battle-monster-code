@@ -61,6 +61,17 @@ func _click(position: Vector2) -> InputEventMouseButton:
 	return event
 
 
+func test_first_click_focuses_and_second_click_activates() -> void:
+	var grid := _grid(3, 18)
+	var activated: Array = []
+	grid.activated.connect(func(index: int): activated.append(index))
+	grid._on_cell_pressed(3)
+	assert_eq(grid.cursor, 3, "第一次点击只移光标")
+	assert_true(activated.is_empty(), "第一次点击不发 activated")
+	grid._on_cell_pressed(3)
+	assert_eq(activated, [3], "再次点击当前格才发 activated")
+
+
 func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	var grid := _grid(3, 18)
 	grid.set_cursor(2)

@@ -21,8 +21,6 @@ const MONSTER_COLUMNS := 6
 const CHOICE_COUNT := 2
 
 var cursor := 0
-## 鼠标第一次点击只移光标；点当前格才执行选择。
-var _monster_click_armed := false
 var item_cursor := 0
 
 var _story: Object
@@ -42,15 +40,12 @@ func _ready() -> void:
 
 ## 精灵表点击/方向键只走这一套；子页只实现“焦点刷新什么”和“确认做什么”。
 func _on_monster_focused(index: int) -> void:
-	_monster_click_armed = index == cursor
 	cursor = index
 	_monster_focused(index)
 
 
 func _on_monster_activated(index: int) -> void:
 	cursor = index
-	if not _monster_click_armed:
-		return
 	_monster_activated()
 
 
@@ -58,7 +53,6 @@ func _select_monster(index: int) -> void:
 	if index < 0 or index >= _monsters.size():
 		return
 	cursor = index
-	_monster_click_armed = true
 	_on_monster_activated(index)
 
 
