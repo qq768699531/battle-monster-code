@@ -35,6 +35,7 @@ offset_bottom = 12.0
 mouse_filter = 2
 texture = SubResource("OkFrame")
 [node name="Icon" type="TextureRect" parent="Accept"]
+stretch_mode = 3
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 27.0
@@ -50,6 +51,7 @@ offset_bottom = 12.0
 mouse_filter = 2
 texture = SubResource("BackFrame")
 [node name="Icon" type="TextureRect" parent="Back"]
+stretch_mode = 3
 offset_left = 8.0
 offset_top = 2.0
 offset_right = 39.0
@@ -66,6 +68,7 @@ offset_bottom = 12.0
 mouse_filter = 2
 texture = SubResource("MiddleFrame")
 [node name="Icon" type="TextureRect" parent="Middle"]
+stretch_mode = 3
 offset_left = 3.0
 offset_top = 2.0
 offset_right = 39.0
