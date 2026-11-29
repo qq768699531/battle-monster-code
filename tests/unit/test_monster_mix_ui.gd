@@ -41,6 +41,9 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第二只进副位")
 	assert_eq(view.sub_state, 0, "两只选好仍停在列表")
 	assert_true(view.get_node("Content/MixButton").visible, "两只都选好才出现 MIX")
+	assert_true(view.get_node("Content/MixFooter").visible, "MIX 用通用页脚选项")
+	assert_true(view.get_node("Content/MixFooter/Middle/Icon").texture != null,
+		"MIX 是原生图标不是文本")
 	view._select_monster(2)
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第三只不再进入（最多两只）")
 	view._select_monster(1)
@@ -61,7 +64,8 @@ func test_info_bar_and_circle_are_present() -> void:
 	assert_true(info.get_node("Rarity").visible and info.get_node("Rarity").texture != null,
 		"品级条")
 	assert_true(view.get_node("Content/Portraits/Circle").texture != null, "合成机圆环")
-	assert_eq(view.get_node("Content/Portraits/Circle").texture.get_size(), Vector2(88, 88))
+	assert_true(view.get_node("Content/Portraits/Circle").texture.get_size() == Vector2(88, 88))
+	assert_true(view.get_node("Content/Scrollbar").visible, "一页也画滚动条（原生常显）")
 
 
 ## 精灵表超过 6 只时按页显示，右侧用通用 `scrollbar` 组件。

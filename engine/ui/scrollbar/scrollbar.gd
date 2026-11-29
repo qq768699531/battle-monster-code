@@ -13,9 +13,10 @@ extends Control
 @onready var _thumb: ColorRect = $Thumb
 
 
-## `first_row` 是可见首行（0 起），`pages` 是总页数（行数）。一页时整体隐藏。
-func set_page(first_row: int, pages: int) -> void:
-	visible = pages > 1
+## `first_row` 是可见首行（0 起），`pages` 是总页数（行数）。一页时默认整体隐藏；
+## `force_visible` 给“即使一页也要画箭头”的页面（原生 `Game_Monster_DrawList` 的持有数条）。
+func set_page(first_row: int, pages: int, force_visible := false) -> void:
+	visible = force_visible or pages > 1
 	if not visible:
 		return
 	var track := maxf(0.0, size.y - track_inset * 2.0)

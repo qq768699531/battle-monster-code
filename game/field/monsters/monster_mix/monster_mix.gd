@@ -91,9 +91,21 @@ func present(story: Object, assets: Node) -> void:
 	_assets = assets
 	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
 	$Content/MixFooter.configure(assets, 2)
-	# MIX 只用页脚的灰色渐变底（与 DELETE 同款）、不画 DELETE 的图标，文字由 Caption 叠上去。
-	$Content/MixFooter/Middle/Icon.hide()
-	$Content/MixFooter/Caption.color = Color.BLACK
+	# 原生页脚图标索引 5 = MIX（`Menu_battleDrawIcon17` 宽度表 [15,31,36,38,40,24,…]，
+	# MIX 在 x=160、宽 24），不是文字；页脚底用中间的 DELETE 灰渐变帧。
+	var icons := assets.load_sprite("common/ui_battle/frame-017") as AtlasTexture
+	var icon := $Content/MixFooter/Middle/Icon as TextureRect
+	if icons != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = icons.atlas
+		atlas.region = Rect2(icons.region.position + Vector2(160, 0), Vector2(24, 8))
+		icon.texture = atlas
+		icon.offset_left = 9.0
+		icon.offset_right = 33.0
+		icon.offset_top = 2.0
+		icon.offset_bottom = 10.0
+		icon.modulate = Color.BLACK
+	$Content/MixFooter/Caption.hide()
 	sub_state = Phase.MONSTER
 	cursor = 0
 	item_cursor = 0
@@ -446,8 +458,8 @@ func _refresh() -> void:
 	$Content/ListMoney.present(_money())
 	# 通用滚动条：只给可见页号与总页数，拇指几何在 `scrollbar.gd`。
 	var pages := maxi(1, (_monsters.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
-	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages)
-	$Content/Scrollbar.visible = list_page and pages > 1
+	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages, true)
+	$Content/Scrollbar.visible = list_page
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
 	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
 		SaveData.party_order(_story.progress).size())
