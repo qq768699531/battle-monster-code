@@ -34,8 +34,6 @@ const GAMEPLAY_PARTS := {
 	"script_battles": "res://game/battle/combat/script_battles.tres",
 }
 const WORLD_MAP_DATA: WorldMapData = preload("res://game/menu/world_map/world-map.tres")
-const ASSET_ROOT := "res://assets/"
-const SPRITE_ROOT := ASSET_ROOT + "sprite/"
 ## 精灵帧索引：图集合并后，`对象/frame-NNN` → [图集路径, 帧矩形]。
 const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
 const SPRITE_FRAMES: Dictionary = SpriteIndex.FRAMES
@@ -126,13 +124,9 @@ func text_message(source_id: String, record_id: Variant) -> String:
 	return TranslationServer.translate("%s:%s" % [source_id, record_id])
 
 
-## 精灵是否存在：标识就是 `assets/sprite` 下的相对路径去掉 `.webp`。
+## 精灵是否存在：图集合并后只有 `SPRITE_FRAMES` 一份索引，不再按 `assets/sprite/<id>.webp` 路径找文件。
 func sprite_exists(sprite_id: String) -> bool:
-	if not _is_safe_relative_path(sprite_id):
-		return false
-	if SPRITE_FRAMES.has(sprite_id):
-		return true
-	return ResourceLoader.exists(SPRITE_ROOT + sprite_id + ".webp")
+	return _is_safe_relative_path(sprite_id) and SPRITE_FRAMES.has(sprite_id)
 
 
 ## 文本源是否存在：有结构 payload，或者翻译资源里有它的记录。
@@ -166,29 +160,20 @@ func load_sprite(sprite_id: String) -> Texture2D:
 	if not _is_safe_relative_path(sprite_id):
 		_report_error("Unsafe sprite identity: %s" % sprite_id)
 		return null
-	var path: String = SPRITE_ROOT + sprite_id + ".webp"
-	var texture: Variant
-	if SPRITE_FRAMES.has(sprite_id):
-		# 图集合并后，一帧就是图集上的一个矩形：按索引取图集再切区域。
-		var entry: Array = SPRITE_FRAMES[sprite_id]
-		var sheet: Variant = load(entry[0])
-		if not sheet is Texture2D:
-			_report_error("Sprite sheet could not be loaded: %s" % entry[0])
-			return null
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = entry[1]
-		texture = atlas
-	else:
-		if not ResourceLoader.exists(path):
-			_report_error("Sprite frame missing: %s" % sprite_id)
-			return null
-		texture = load(path)
-	if not texture is Texture2D:
-		_report_error("Sprite source texture could not be loaded: %s" % path)
+	if not SPRITE_FRAMES.has(sprite_id):
+		_report_error("Sprite frame missing: %s" % sprite_id)
 		return null
-	_sprite_cache[sprite_id] = texture
-	return texture
+	# 图集合并后，一帧就是图集上的一个矩形：按索引取图集再切区域。
+	var entry: Array = SPRITE_FRAMES[sprite_id]
+	var sheet: Variant = load(entry[0])
+	if not sheet is Texture2D:
+		_report_error("Sprite sheet could not be loaded: %s" % entry[0])
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = entry[1]
+	_sprite_cache[sprite_id] = atlas
+	return atlas
 
 
 ## 道具图标：原生记录里的 `icon` 字段就是 `common/ui_item` 的帧号，没有单独的图标表。
@@ -600,7 +585,7 @@ func release_audio(resource_id: int) -> void:
 
 func get_resource_summary() -> Dictionary:
 	return {
-		"sprites": _sprite_file_count(),
+		"sprites": _sprite_frame_count(),
 		"sprite_origins": _origins.size(),
 		"map_scenes": _map_scene_count(),
 		"text_tables": _text_ids.size(),
@@ -612,38 +597,28 @@ func get_startup_errors() -> Array[String]:
 	return _startup_errors.duplicate()
 
 
+## 地图场景按一个地图一个目录存放（`map_set/m<id>/m<id>.tscn`，同级还有 `t<id>_<n>.tscn`
+## 地块场景），所以要递归扫并只数 `m*.tscn`。
 func _map_scene_count() -> int:
-	var directory := DirAccess.open(MAP_SCENE_DIR)
-	if directory == null:
+	return _count_map_scenes(MAP_SCENE_DIR)
+
+
+func _count_map_scenes(directory: String) -> int:
+	if DirAccess.open(directory) == null:
 		return 0
 	var count := 0
-	for name: String in ResourcePaths.list_files(MAP_SCENE_DIR):
+	for name: String in ResourcePaths.list_files(directory):
 		if name.begins_with("m") and name.ends_with(".tscn"):
 			count += 1
+	for child: String in DirAccess.get_directories_at(directory):
+		count += _count_map_scenes(directory.path_join(child))
 	return count
 
 
-func _sprite_file_count() -> int:
-	var directory := DirAccess.open(SPRITE_ROOT)
-	if directory == null:
-		return 0
-	var count := 0
-	for group: String in directory.get_directories():
-		count += _count_webp(SPRITE_ROOT.path_join(group))
-	return count
-
-
-## 贴图在导出包里只剩 `<原名>.import`：按逻辑名去重计数（编辑器里 `<原名>` 与
-## `<原名>.import` 会同时列出）。
-func _count_webp(directory: String, seen: Dictionary = {}) -> int:
-	for name: String in ResourcePaths.list_files(directory):
-		if name.ends_with(".webp"):
-			seen[name] = true
-	var access := DirAccess.open(directory)
-	if access != null:
-		for child: String in access.get_directories():
-			_count_webp(directory.path_join(child), seen)
-	return seen.size()
+## 精灵数按帧算：图集合并后一个 `.webp` 里是多帧，`SPRITE_FRAMES` 才是「一帧一个精灵」的总表
+## （`assets/sprite/<id>.webp` 那种一帧一个文件的布局已经不在了）。
+func _sprite_frame_count() -> int:
+	return SPRITE_FRAMES.size()
 
 
 func _is_safe_source_id(value: String) -> bool:
