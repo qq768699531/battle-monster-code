@@ -204,9 +204,9 @@ func _key_stone(key: String) -> bool:
 		"ArrowRight":
 			return _move_item(1, span)
 		"ArrowUp":
-			return _move_item(-VISIBLE_ITEMS, span)
+			return _move_item(-MONSTER_COLUMNS, span)
 		"ArrowDown":
-			return _move_item(VISIBLE_ITEMS, span)
+			return _move_item(MONSTER_COLUMNS, span)
 		"Enter", "Space":
 			_toggle_stone()
 			return true

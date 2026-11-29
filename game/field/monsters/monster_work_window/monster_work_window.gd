@@ -16,8 +16,6 @@ const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
 const MONSTER_COLUMNS := 6
-## 道具表的 6 格（`Game_Monster_Enchant_DrawItem`／合成页的合成石表）。
-const VISIBLE_ITEMS := 6
 ## 确认框的两个选项（原生 `transition_parameter_bits + 6` 的游标取值）。
 const CHOICE_COUNT := 2
 
@@ -39,14 +37,6 @@ func _catalog() -> GameplayData:
 
 func _text(message_id: int) -> String:
 	return _assets.text_message(Msg.SOURCE, message_id)
-
-
-func _ball(slot: int) -> ItemCell:
-	return $Content/MonsterGrid.cell(slot) as ItemCell
-
-
-func _item_cell(slot: int) -> ItemCell:
-	return $Content/Items/Grid.cell(slot) as ItemCell
 
 
 func _ball_texture(species: MonsterDefinition) -> Texture2D:

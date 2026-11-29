@@ -62,20 +62,6 @@ func set_cursor(index: int) -> void:
 	_render()
 
 
-func move(step: int) -> void:
-	var count := _occupied()
-	if count <= 0:
-		return
-	cursor = posmod(cursor + step, count)
-	_render()
-	focused.emit(cursor)
-
-
-func activate() -> void:
-	if cursor >= 0 and cursor < _occupied():
-		activated.emit(cursor)
-
-
 func cell(slot: int) -> Button:
 	return _cells[slot] if slot >= 0 and slot < _cells.size() else null
 
