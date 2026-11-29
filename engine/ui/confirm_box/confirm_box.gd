@@ -14,9 +14,9 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 signal chosen(accepted: bool)
 ## 确定页（单个确认键）的结果。
 signal confirmed
-## true 时鼠标/触控点到是／否就直接选中并确认（数量框用）；
-## false 保留原生触控的两步：先移光标，再按一次才确认。
-var direct_choice := false
+## 触控/鼠标点到不在光标上的那颗键（或数量阶段的中性态）：只把光标移过去。
+## 数量框用它在“光标还没进框”时切到是／否阶段；一般确认框直接忽略。
+signal choice_focused(index: int)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 
@@ -50,6 +50,9 @@ func _ready() -> void:
 	_confirm.pressed.connect(accept)
 	_yes.pressed.connect(_choose.bind(true))
 	_no.pressed.connect(_choose.bind(false))
+	# 是/否只接鼠标/触控；键盘落键由页面（`handle_key`）决定，避免按钮抢走焦点后 Enter 被双触发。
+	for button: Button in [_confirm, _yes, _no]:
+		button.focus_mode = Control.FOCUS_NONE
 
 
 ## 原生 `Menu_win_Box2_DrawOk`：一段正文 + 点线 + 确定键。
@@ -77,18 +80,11 @@ func move_selection(change: int) -> void:
 	_refresh_choices()
 
 
-## 数量阶段（`Field_Item_DrawSelect` 的 n4 = 0）只显示是/否两颗，不接收点击；
-## 否则在数量阶段按到「是」会绕过第二次确认直接成交。
+## 数量阶段（`Field_Item_DrawSelect` 的 n4 = 0）也显示是/否；这时光标还没进框，
+## 点任意一颗只会把光标移进去（`choice_focused`），再点一次才确认。
 func set_choices_enabled(enabled: bool) -> void:
 	for button: Button in [_confirm, _yes, _no]:
 		button.disabled = not enabled
-
-
-func set_direct_choice(value: bool) -> void:
-	direct_choice = value
-	# 键盘 Enter 只交给页面处理；是/否只由鼠标/触控单击，避免数量阶段被 Enter 误确认。
-	for button: Button in [_confirm, _yes, _no]:
-		button.focus_mode = Control.FOCUS_NONE if value else Control.FOCUS_ALL
 
 
 ## OK／触控确认：确定页直接回报，选择页把当前光标当答案。
@@ -216,19 +212,16 @@ func _refresh_choices() -> void:
 
 
 ## 触控/鼠标按下某一颗键：光标不在它上面时只把光标移过去（原生按光标分配触控键），
-## 光标已经在的那颗才是确认。
+## 光标已经在的那颗才是确认；数量阶段的中性态（`_neutral`）同样先移光标。
 func _choose(accepted: bool) -> void:
 	if _form != Form.SELECT or is_transitioning():
 		return
 	var index := 0 if accepted else 1
-	if direct_choice:
+	if _neutral or index != _selected:
+		_neutral = false
 		_selected = index
 		_refresh_choices()
-		chosen.emit(accepted)
-		return
-	if index != _selected:
-		_selected = index
-		_refresh_choices()
+		choice_focused.emit(index)
 		return
 	chosen.emit(accepted)
 

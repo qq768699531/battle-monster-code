@@ -48,3 +48,37 @@ func test_legacy_suite() -> void:
 		if glyph.visible:
 			visible_glyphs += 1
 	assert_eq(visible_glyphs, 3, "单价 120 × 3 = 360 是三位数字，数量步进后价格行重画")
+
+
+## 是/否与一般确认框一致：光标不在按钮上时第一次点只移光标（数量阶段从「无光标」切进框），
+## 光标已经在那颗按钮上再点一次才是真正确认。
+func test_choice_click_moves_cursor_then_confirms() -> void:
+	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
+	var window: Control = page.get_node("Window")
+	window.get_node("AnimationPlayer").advance(1.0)
+	var no: Button = window.get_node("Content/No")
+	var cancelled := [0]
+	page.cancelled.connect(func() -> void: cancelled[0] += 1)
+	assert_eq([page.step, window.selection()], [0, 1], "数量阶段是中性格，光标还没进框")
+	no.pressed.emit()
+	assert_eq([page.step, page.selected, window.selection()], [1, 1, 1],
+		"第一次点「否」：切到是/否阶段并把光标移过去")
+	assert_eq(cancelled[0], 0, "第一次点不确认")
+	no.pressed.emit()
+	window.get_node("AnimationPlayer").advance(1.0)
+	assert_eq(cancelled[0], 1, "光标已在「否」上，第二次点才真正取消")
+
+
+## 第一次点「是」同样只移光标；第二次点才按当前数量确认。
+func test_choice_yes_needs_two_clicks() -> void:
+	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
+	var window: Control = page.get_node("Window")
+	window.get_node("AnimationPlayer").advance(1.0)
+	var yes: Button = window.get_node("Content/Yes")
+	var accepted: Array[int] = []
+	page.decided.connect(func(count: int) -> void: accepted.append(count))
+	yes.pressed.emit()
+	assert_eq([page.step, page.selected, accepted.size()], [1, 0, 0], "第一次点只移光标")
+	yes.pressed.emit()
+	window.get_node("AnimationPlayer").advance(1.0)
+	assert_eq(accepted, [1], "第二次点才以数量 1 确认")

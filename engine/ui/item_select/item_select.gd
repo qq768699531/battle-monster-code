@@ -3,7 +3,8 @@ extends Control
 ##
 ## 窗口 `Menu_win_Box2_DrawWindow(160, …)`，正文取 `fxt 82/83/84`（要扔掉吗?／要购买吗?／要出售吗?），
 ## 提示行居中；底部两个 44×16 的确认键固定是 `fxt 85/86`（是／否），选中的那只用 `#FF9200` 底 + 黑字。
-## 先选数量（数字嵌在橙色底上），再切是／否（数字改黑底白字）。
+## 先选数量（数字嵌在橙色底上），再切是／否（数字改黑底白字）；是／否与一般确认框一致：
+## 光标不在按钮上时第一次点只移光标（数量阶段从“无光标”切进框里），光标已在按钮上再点才确认。
 ##
 ## 具体宿主（商店买卖、道具页丢弃）只负责提供名称、图标、格底、品级色与确认后的副作用，
 ## 数量步进、是／否、开合、小号数字和居中提示都在这里，避免两份实现走偏。
@@ -35,6 +36,7 @@ func _ready() -> void:
 	visible = false
 	$Window.transition_finished.connect(_transition_finished)
 	$Window.chosen.connect(_on_confirm_choice)
+	$Window.choice_focused.connect(_on_choice_focused)
 	for hit: String in ["MinusHit", "PlusHit"]:
 		var button: Button = get_node_or_null("Window/Content/%s" % hit) as Button
 		if button != null:
@@ -65,7 +67,6 @@ func present_item(prompt: String, yes: String, no: String, icon: Texture2D, limi
 	_frame_texture = frame_texture
 	_grade_color = grade_color
 	_render_item(icon)
-	$Window.set_direct_choice(true)
 	$Window.present_neutral(prompt)
 	$Window.set_body_alignment(1)
 	_apply_window_size(kind)
@@ -158,7 +159,7 @@ func _confirm() -> void:
 	_accept(count)
 
 
-## 触控：鼠标/触控单击是／否就直接选中；数量阶段也可以直接点（用当前数量），
+## 触控：第一次点不在光标上的是／否只切光标（`choice_focused`），光标已在该键再点才到这里。
 ## 键盘 OK 仍走数量阶段 → 是/否阶段的两次确认。
 func _on_confirm_choice(accepted: bool) -> void:
 	if $Window.is_transitioning():
@@ -169,6 +170,17 @@ func _on_confirm_choice(accepted: bool) -> void:
 	selected = 0 if accepted else 1
 	_step_changed()
 	_confirm()
+
+
+## 数量阶段（确认框的中性态）第一次点是／否：把光标移进框里、切到是/否阶段；
+## 再点一次（光标已在该键）才由 `_on_confirm_choice` 确认。
+func _on_choice_focused(index: int) -> void:
+	if $Window.is_transitioning():
+		return
+	step = 1
+	selected = index
+	_step_changed()
+	_render()
 
 
 func _close() -> void:
