@@ -589,7 +589,8 @@ func _refresh_portraits() -> void:
 	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
 	circle.visible = true
 	if result:
-		circle.position.x = 141.0
+		if not _result_anim_started:
+			circle.position.x = 200.0
 	elif sub_state != Phase.RUNNING:
 		circle.position.x = 200.0
 	if not merging:
@@ -614,9 +615,13 @@ func _refresh_portraits() -> void:
 		outcome.modulate.a = 0.0
 		outcome.scale = Vector2(0.9, 0.9)
 		var merged_node: Node2D = $Content/Portraits/Merged
+		merged_node.position.x = 200.0
 		merged_node.scale = Vector2(0.7, 0.7)
 		var tween := create_tween().set_parallel(true)
-		tween.tween_property(outcome, "modulate:a", 1.0, 0.18)
+		# 先出现在中间，再向左滑到圆环里；右侧信息同时淡入。
+		tween.tween_property(merged_node, "position:x", 141.0, 0.4).set_delay(0.08)
+		tween.tween_property($Content/Portraits/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
+		tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
 		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
 		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
 		if sub_state == Phase.SUCCEEDED:

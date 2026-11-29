@@ -69,7 +69,9 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	assert_true(view.get_node("Content/Info").visible, "失败展示保留资料条")
 	assert_true(view.get_node("Content/Info/Result").visible, "失败展示显示结果文本")
 	view.sub_state = 5
+	view._result_anim_started = false
 	view._refresh()
+	await wait_seconds(0.5)
 	assert_true(view.get_node("Content/Portraits/Circle").visible, "成功展示保留圆环")
 	assert_eq(view.get_node("Content/Portraits/Circle").position.x, 141.0, "结果圆环在左侧")
 	assert_eq(view.get_node("Content/Portraits/Merged").position.x, 141.0, "结果精灵在圆环中心")
