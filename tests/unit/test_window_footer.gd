@@ -14,7 +14,7 @@ func _present(scene: PackedScene, text: int) -> Control:
 	return footer
 
 
-func test_left_middle_right_use_the_same_style_with_enum_text() -> void:
+func test_left_middle_right_use_glyph_enum() -> void:
 	var left := _present(Left, 0)      # OK
 	var right := _present(Right, 1)    # BACK
 	var middle := _present(Middle, 5)  # MIX
