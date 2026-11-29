@@ -91,8 +91,19 @@ func present(story: Object, assets: Node) -> void:
 	_assets = assets
 	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
 	$Content/MixFooter.configure(assets, 2)
-	# 原生页脚图标索引 5 = MIX（`Menu_battleDrawIcon17` 宽度表 [15,31,36,38,40,24,…]，
-	# MIX 在 x=160、宽 24），不是文字；页脚底用中间的 DELETE 灰渐变帧。
+	# 原生 `Menu_win_Box_DrawKeyInfo` 的中点按钮：Icon11 索引 1（42×12，x=42）、
+	# Icon17 索引 5（MIX，24×8）居中；不是 52 宽的 DELETE 中格。
+	var frames := assets.load_sprite("common/ui_battle/frame-011") as AtlasTexture
+	var middle := $Content/MixFooter/Middle/Frame as TextureRect
+	if frames != null:
+		var frame := AtlasTexture.new()
+		frame.atlas = frames.atlas
+		frame.region = Rect2(frames.region.position + Vector2(42, 0), Vector2(42, 12))
+		middle.texture = frame
+		middle.offset_left = 0.0
+		middle.offset_right = 42.0
+		middle.offset_top = 0.0
+		middle.offset_bottom = 12.0
 	var icons := assets.load_sprite("common/ui_battle/frame-017") as AtlasTexture
 	var icon := $Content/MixFooter/Middle/Icon as TextureRect
 	if icons != null:

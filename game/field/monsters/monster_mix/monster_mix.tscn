@@ -234,9 +234,9 @@ horizontal_alignment = 1
 [node name="MixFooter" parent="Content" instance=ExtResource("footer")]
 visible = false
 offset_left = 179.0
-offset_top = 226.0
+offset_top = 225.0
 offset_right = 221.0
-offset_bottom = 238.0
+offset_bottom = 237.0
 mouse_filter = 2
 
 [node name="Caption" parent="Content/MixFooter" instance=ExtResource("label")]
@@ -248,10 +248,10 @@ horizontal_alignment = 1
 
 [node name="MixButton" type="Button" parent="Content"]
 visible = false
-offset_left = 174.0
-offset_top = 226.0
-offset_right = 226.0
-offset_bottom = 238.0
+offset_left = 179.0
+offset_top = 225.0
+offset_right = 221.0
+offset_bottom = 237.0
 mouse_filter = 0
 theme_override_styles/normal = SubResource("EmptyButton")
 theme_override_styles/hover = SubResource("EmptyButton")
