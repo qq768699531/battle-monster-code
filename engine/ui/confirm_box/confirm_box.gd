@@ -19,6 +19,9 @@ signal confirmed
 signal choice_focused(index: int)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
+## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处：通用对话框与消息栈、对话正文共用。
+const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 ## 两个绘制入口：`DrawOk` 一颗确定键、`DrawSelect` 是／否两颗。
 enum Form { OK, SELECT }
@@ -160,11 +163,22 @@ func _present(text: String, form: Form, selected: int) -> void:
 	_neutral = false
 	_body = text
 	_selected = 1 if selected != 0 else 0
-	var lines: Array[String] = Layout.wrap_text(text, width - ConfirmLayout.WRAP_INSET, Layout.UI_FONT)
+	var styled := TextMarkup.to_markup(text)
+	var lines: Array[String] = Layout.wrap_text(styled, width - ConfirmLayout.WRAP_INSET, Layout.UI_FONT)
+	# 带段色的行交给 `native_label` 画彩色字形，其余行走原来的 `Plain` 标签；两边都不再自己扫控制码。
+	var plain_lines: Array[String] = []
+	var rich_lines: Array = []
+	for line: String in lines:
+		plain_lines.append(TextMarkup.visible_text(line))
+		if not line.contains(TextMarkup.COLOR_SPAN_OPEN_PREFIX):
+			rich_lines.append({})
+			continue
+		var layout := TextLayout.layout(line, Layout.UI_FONT, Layout.FONT_SIZE, 0.0, false)
+		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
 	if not header:
 		window_size = ConfirmLayout.select_size(width, lines.size())
 	_layout_body(lines.size())
-	_lines.present(lines)
+	_lines.present(plain_lines, rich_lines)
 	# `text_line_list` 的行原型最小宽度是 196（给正文页用），不归零会把 160 窗撑开、正文溢出。
 	for index in range(1, _lines.get_child_count()):
 		var row: Control = _lines.get_child(index)

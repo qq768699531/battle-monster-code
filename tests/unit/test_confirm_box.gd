@@ -37,6 +37,17 @@ func test_ok_form_swaps_to_the_single_confirm_key() -> void:
 		_box.get_node("/root/AssetCatalog").text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK),
 		"确定键文案取原生 85／86 之外的 OK")
 
+## 通用对话框正文支持原生颜色码：带 `#C5` 的行走 Rich（逐字带色），控制码不进正文。
+func test_body_accepts_native_color_codes() -> void:
+	_box.present_message("#C5任务标题")
+	var row: Control = _box.get_node("Content/Lines").get_node("Line0")
+	assert_true(row.get_node("Line/Normal/Rich").visible, "带颜色的行走 native_label")
+	assert_false(row.get_node("Line/Normal/Plain").visible, "Plain 标签关闭")
+	var line: Dictionary = row.get_node("Line/Normal/Rich").get("_line")
+	assert_eq(String(line.glyphs[0].character), "任", "控制码不占字位")
+	assert_eq(line.glyphs[0].color, Color8(0xFF, 0xFF, 0x00), "首字是调色板 5 的黄")
+
+
 ## 收窗动画播完要真正隐藏：否则下一次 `open_window()` 会和上一单残留的 `transition_finished`
 ## 抢同一个窗口，表现为付款窗一闪而过、购买完毕窗瞬间消失（NET 连续购买那次）。
 func test_close_hides_the_window() -> void:

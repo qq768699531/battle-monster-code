@@ -1,9 +1,10 @@
 extends Control
 ## Native CHT window, speaker portrait, and text projection.
 
-## 正文控制码引擎（`#C`／`#P`／`[color=…]`）只有 `components/message_stack.gd` 一处实现，
-## 对话正文复用同一份：`JC_fntDrawText:265-274` 换调色板下标、`JC_fntSetPALETTE` 定义调色板。
-const MessageText = preload("res://engine/ui/message_stack/message_stack.gd")
+## 正文控制码引擎（`#C`／`#P`／`[color=…]`）只有 `NativeTextMarkup` 一处实现，
+## 对话正文与消息栈、通用对话框复用同一份：`JC_fntDrawText:265-274` 换调色板下标、
+## `JC_fntSetPALETTE` 定义调色板。
+const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 
 const CHAT_WINDOW := Rect2(1, 184, 398, 55)
 const TEXT_PAGE_LINE_COUNT := 2
@@ -257,12 +258,12 @@ func clear_dialogue() -> void:
 		visible = false
 
 
-## 原生正文 → 「逐字 + 颜色」。`#C`／`#P`／`[color=…]` 由 `MessageText.text_segments()` 消费，
+## 原生正文 → 「逐字 + 颜色」。`#C`／`#P`／`[color=…]` 由 `TextMarkup.segments()` 消费，
 ## 不进可见文本（`JC_fntDrawText:265-274`）；三种换行写法统一成 `\n`（`JC_fntGetSPACE:70-92`）。
 static func body_glyphs(text: String) -> Array[Dictionary]:
 	var glyphs: Array[Dictionary] = []
-	for segment: Dictionary in MessageText.text_segments(text):
-		var color := MessageText.rgb_color(int(segment.rgb))
+	for segment: Dictionary in TextMarkup.segments(text):
+		var color := TextMarkup.rgb_color(int(segment.rgb))
 		var chunk := String(segment.text)
 		for index in chunk.length():
 			glyphs.append({"character": chunk[index], "color": color})

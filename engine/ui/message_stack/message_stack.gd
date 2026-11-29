@@ -161,64 +161,8 @@ const ICON_ANCHOR := Vector2(10, 5)
 const BOX_HEIGHT := 14
 const TEXT_CELL_HEIGHT := 10
 
-## 行内换色控制码的前缀：`#C` + 1 位十六进制调色板下标
-## （`JC_fntDrawText:265-274`：命中后跳过 3 字节、不画字形，只换 `rgb_color`）。
-const COLOR_CODE_PREFIX := "#C"
-## 一个控制码占的字节数（`0x21D94:271` 的 `initial_byte_offset_3 += 3`）。
-const COLOR_CODE_LENGTH := 3
-## 调色板定义码的前缀：`#P` + 3 位十六进制 = 一条 5 字节、下标从 0 起逐条递增
-## （`JC_fntSetPALETTE@0x20CC0:16` 判 `*p == 35 && p[1] == 80`，`:27` 的 `v5 += 5`）。
-const PALETTE_CODE_PREFIX := "#P"
-## 一条定义码占的字节数（`JC_fntSetPALETTE@0x20CC0:27`）。
-const PALETTE_CODE_LENGTH := 5
-## 3 位十六进制数字相对 `#P` 起点的偏移（`JC_fntSetPALETTE@0x20CC0:24-26` 依次取 `p[2]`／`p[3]`／`p[4]`）。
-const PALETTE_CODE_RED_OFFSET := 2
-const PALETTE_CODE_GREEN_OFFSET := 3
-const PALETTE_CODE_BLUE_OFFSET := 4
-## `JC_fntSetPALETTE@0x20CC0:28` 的 `(r << 20) | (g << 12) | (16 * b)`。
-const PALETTE_CODE_RED_SHIFT := 20
-const PALETTE_CODE_GREEN_SHIFT := 12
-const PALETTE_CODE_BLUE_SCALE := 16
-## 调色板可写条目数：下标必须 `<` 该值（`JC_fntSetRGB@0x20C78:7` 只接受 `palette_index <= 0xF`，
-## 越界的 `#P` 仍被消费 5 字节但静默丢弃，与原生一致）。
-const PALETTE_INDEX_LIMIT := 0x10
-## 翻译资源的段色开标记前缀：`[color=#RRGGBB]`（`script\export_text_colors.py` 的输出格式，
-## 对应原生 `#C` 换色到 `JC_fntGetRGB` 的 `0xRRGGBB`）。
-const COLOR_SPAN_OPEN_PREFIX := "[color="
-## 段色闭标记，回到 `DEFAULT_COLOR_INDEX` 的颜色（正文默认白，`Game_infoDraw:87`）。
-const COLOR_SPAN_CLOSE := "[/color]"
-## 开标记的总长度：`[color=`(7) + `#RRGGBB`(7) + `]`(1)。
-const COLOR_SPAN_OPEN_LENGTH := 15
-const COLOR_SPAN_HASH_PREFIX := "#"
-## `#RRGGBB` 的十六进制位数（`JC_fntGetRGB` 的三字节各两位）。
-const COLOR_SPAN_HEX_LENGTH := 6
-const COLOR_SPAN_TERMINATOR := "]"
-## 正文默认调色板下标：`Game_infoDraw:87` 每帧先 `JC_fntSetRGB(0, 0xFFFFFF)`，正文因此固定白。
-const DEFAULT_COLOR_INDEX := 0
-## 原生字体调色板 `FontData.rgb_palette_resource` 的 16 条 0xRRGGBB。
-## `JC_fntInitialize:25` 只分配 48 字节并零初始化（`JC_memSET:24` 的 `memset`），
-## 1..4 全库没有任何写入点 ⇒ 保持黑；5..15 只在 `Item_Initialize:28-48` 写入。
-const PALETTE_RGB := {
-	0: 0xFFFFFF,  # `Game_infoDraw:87` 每帧写白
-	1: 0x000000,  # 从未写入，零初始化
-	2: 0x000000,
-	3: 0x000000,
-	4: 0x000000,
-	5: 0xFFFF00,  # `Item_Initialize:28`（任务名／道具名用 `#C5`）
-	6: 0xFFFFFF,  # `Item_stdGradeRGB` 品级 0（`CSWTCH.125[0]`）
-	7: 0xC676FB,  # 品级 1（`CSWTCH.125[1]`）
-	8: 0xFCCF45,  # 品级 2（`CSWTCH.125[2]`）
-	9: 0xFF2020,  # 品级 3（`CSWTCH.125[3]`）
-	10: 0x20C0B2,  # `Ball_stdGradeRGB` 品级 0（`CSWTCH.125[4]`）
-	11: 0x226BFF,  # 球品级 1（`CSWTCH.125[5]`）
-	12: 0xFD7139,  # 球品级 2（`CSWTCH.125[6]`）
-	13: 0xB85EF3,  # 球品级 3（`CSWTCH.125[7]`）
-	14: 0x60A22A,  # 球品级 4（`CSWTCH.125[8]`）
-	15: 0xFCCF45,  # 球品级 5（`CSWTCH.125[9]`）
-}
-const PALETTE_RED_SHIFT := 16
-const PALETTE_GREEN_SHIFT := 8
-const PALETTE_BYTE_MASK := 0xFF
+## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处；消息栈只按段绘制。
+const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 ## 图标帧索引：没有接 catalog 时按同一份索引自己切图。
 const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
@@ -353,154 +297,24 @@ static func slot_alphas(remaining: int) -> Vector2i:
 			return Vector2i(220, 255)
 
 
-## `0xRRGGBB` → Color（`JC_fntGetRGB@0x20C38:5-7` 的三字节拼装）。
+## `0xRRGGBB` → Color。
 static func rgb_color(rgb: int) -> Color:
-	return Color8((rgb >> PALETTE_RED_SHIFT) & PALETTE_BYTE_MASK,
-		(rgb >> PALETTE_GREEN_SHIFT) & PALETTE_BYTE_MASK, rgb & PALETTE_BYTE_MASK)
+	return TextMarkup.rgb_color(rgb)
 
 
-## 调色板下标 → 颜色（`JC_fntGetRGB`：`0xRRGGBB` 的三字节表，下标 > 15 取黑）。
+## 调色板下标 → 颜色。
 static func palette_color(index: int) -> Color:
-	return rgb_color(int(PALETTE_RGB.get(index, 0)))
+	return TextMarkup.palette_color(index)
 
 
-## 把「控制码／段色标记」切成「颜色 + 可见文本」段：`#C<十六进制>` 换调色板下标（`JC_fntDrawText:265-274`），
-## 同时清掉正在生效的段色覆盖（原生只有调色板一种换色，后写的那次赢）。
-## `#P<3 位十六进制>` 改本段文本的调色板副本（`JC_fntSetPALETTE@0x20CC0:14-33`）后不画字形。
-## 翻译资源的 `[color=#RRGGBB]…[/color]` 走同一遍扫描：开标记把颜色直接设成该 `0xRRGGBB`，
-## 闭标记回到 `DEFAULT_COLOR_INDEX` 的颜色；标记本身与两种控制码一样不进可见文本。
-## 未闭合或重复开标记没有第二条路径——最后一个标记生效，颜色延续到正文结束（标记总被消费掉）。
-## 两类码都按出现顺序生效，段里带解析当时的 `0xRRGGBB`，`_draw` 直接用它。
-## `JC_fntGetNUMBER` 对非十六进制字符返回 0，这里同样落到 0。
+## 把「控制码／段色标记」切成「颜色 + 可见文本」段，解析在 `NativeTextMarkup.segments()`。
 static func text_segments(text: String) -> Array[Dictionary]:
-	var segments: Array[Dictionary] = []
-	# 调色板副本：原生 `#P` 改写 `FontData.rgb_palette_resource`，只对本次文本生效。
-	var palette: Dictionary = {}
-	for index: int in PALETTE_RGB:
-		palette[index] = PALETTE_RGB[index]
-	var palette_definition_count := 0
-	var color_index := DEFAULT_COLOR_INDEX
-	# 段色标记生效期间直接给 `0xRRGGBB`；null 表示按调色板下标取色。
-	var span_rgb: Variant = null
-	var chunk := ""
-	var cursor := 0
-	while cursor < text.length():
-		if _is_color_code(text, cursor):
-			if not chunk.is_empty():
-				segments.append(_segment(chunk, color_index, palette, span_rgb))
-				chunk = ""
-			color_index = _hex_value(text[cursor + COLOR_CODE_PREFIX.length()])
-			# 后写的 `#C` 覆盖段色：`Item_stdAddEx` 等调用方把 `#C5`–`#C9` 填进
-			# `[color=#FFFFFF]…[/color]` 包裹的记录（`common/msg.fxt:416`）里，原生就是黄的／品级色。
-			span_rgb = null
-			cursor += COLOR_CODE_LENGTH
-			continue
-		if _is_palette_code(text, cursor):
-			if not chunk.is_empty():
-				segments.append(_segment(chunk, color_index, palette, span_rgb))
-				chunk = ""
-			if palette_definition_count < PALETTE_INDEX_LIMIT:
-				palette[palette_definition_count] = _palette_code_rgb(text, cursor)
-			palette_definition_count += 1
-			cursor += PALETTE_CODE_LENGTH
-			continue
-		if _is_color_span_open(text, cursor):
-			if not chunk.is_empty():
-				segments.append(_segment(chunk, color_index, palette, span_rgb))
-				chunk = ""
-			span_rgb = _color_span_rgb(text, cursor)
-			cursor += COLOR_SPAN_OPEN_LENGTH
-			continue
-		if _is_color_span_close(text, cursor):
-			if not chunk.is_empty():
-				segments.append(_segment(chunk, color_index, palette, span_rgb))
-				chunk = ""
-			color_index = DEFAULT_COLOR_INDEX
-			span_rgb = null
-			cursor += COLOR_SPAN_CLOSE.length()
-			continue
-		chunk += text[cursor]
-		cursor += 1
-	if not chunk.is_empty():
-		segments.append(_segment(chunk, color_index, palette, span_rgb))
-	return segments
+	return TextMarkup.segments(text)
 
 
-## `#C` 是否从 `cursor` 起完整可读（不足 3 字节时不当作控制码）。
-static func _is_color_code(text: String, cursor: int) -> bool:
-	return text.substr(cursor, COLOR_CODE_PREFIX.length()) == COLOR_CODE_PREFIX \
-		and cursor + COLOR_CODE_LENGTH <= text.length()
-
-
-## `#P` 是否从 `cursor` 起完整可读（不足 5 字节时不当作控制码）。
-static func _is_palette_code(text: String, cursor: int) -> bool:
-	return text.substr(cursor, PALETTE_CODE_PREFIX.length()) == PALETTE_CODE_PREFIX \
-		and cursor + PALETTE_CODE_LENGTH <= text.length()
-
-
-## `[color=#RRGGBB]` 是否从 `cursor` 起完整合法（十六进制大小写都收）。
-## 不合法的写法按普通字符处理——只有这一条判定路径，没有兜底分支。
-static func _is_color_span_open(text: String, cursor: int) -> bool:
-	if text.substr(cursor, COLOR_SPAN_OPEN_PREFIX.length()) != COLOR_SPAN_OPEN_PREFIX:
-		return false
-	if cursor + COLOR_SPAN_OPEN_LENGTH > text.length():
-		return false
-	var hex_offset := cursor + COLOR_SPAN_OPEN_PREFIX.length() + COLOR_SPAN_HASH_PREFIX.length()
-	if text[cursor + COLOR_SPAN_OPEN_PREFIX.length()] != COLOR_SPAN_HASH_PREFIX:
-		return false
-	if text[cursor + COLOR_SPAN_OPEN_LENGTH - COLOR_SPAN_TERMINATOR.length()] != COLOR_SPAN_TERMINATOR:
-		return false
-	return text.substr(hex_offset, COLOR_SPAN_HEX_LENGTH).is_valid_hex_number()
-
-
-## 开标记里的 `#RRGGBB` → `0xRRGGBB`（只在 `_is_color_span_open` 成立时调用）。
-static func _color_span_rgb(text: String, cursor: int) -> int:
-	return text.substr(cursor + COLOR_SPAN_OPEN_PREFIX.length() + COLOR_SPAN_HASH_PREFIX.length(),
-		COLOR_SPAN_HEX_LENGTH).hex_to_int()
-
-
-## `[/color]` 是否从 `cursor` 起完整可读。
-static func _is_color_span_close(text: String, cursor: int) -> bool:
-	return text.substr(cursor, COLOR_SPAN_CLOSE.length()) == COLOR_SPAN_CLOSE
-
-
-## `JC_fntSetPALETTE@0x20CC0:24-28`：三字节十六进制 → `(r << 20) | (g << 12) | (16 * b)`。
-static func _palette_code_rgb(text: String, cursor: int) -> int:
-	var red := _hex_value(text[cursor + PALETTE_CODE_RED_OFFSET])
-	var green := _hex_value(text[cursor + PALETTE_CODE_GREEN_OFFSET])
-	var blue := _hex_value(text[cursor + PALETTE_CODE_BLUE_OFFSET])
-	return (red << PALETTE_CODE_RED_SHIFT) | (green << PALETTE_CODE_GREEN_SHIFT) \
-		| (PALETTE_CODE_BLUE_SCALE * blue)
-
-
-## 一段可见正文 + 该处的颜色：`span_rgb` 非 null 时直接用段色标记的 `0xRRGGBB`，
-## 否则按 `color_index` 取调色板副本（`color_index` 保持进入标记前／后的下标，只作诊断用）。
-static func _segment(chunk: String, color_index: int, palette: Dictionary,
-		span_rgb: Variant) -> Dictionary:
-	var rgb := int(span_rgb) if span_rgb != null else int(palette.get(color_index, 0))
-	return {"text": chunk, "color_index": color_index, "rgb": rgb}
-
-
-## 去掉控制码与段色标记后的可见文本（`JC_fntGetSPACE:49-56` 量宽度时同样跳过 3 字节的控制码；
-## `#P` 那 5 字节在 `JC_fntSetPALETTE` 里已被当作正文起点消费掉）。
+## 去掉控制码与段色标记后的可见文本。
 static func visible_text(text: String) -> String:
-	var result := ""
-	for segment: Dictionary in text_segments(text):
-		result += String(segment.text)
-	return result
-
-
-## 单个字符的十六进制值（`JC_fntGetNUMBER`：0-9／a-f／A-F，其余按 0）。
-static func _hex_value(character: String) -> int:
-	var code := character.unicode_at(0)
-	var digit := code - "0".unicode_at(0)
-	if digit >= 0 and digit <= 9:
-		return digit
-	var lower := code - "a".unicode_at(0)
-	if lower >= 0 and lower <= 5:
-		return lower + 10
-	var upper := code - "A".unicode_at(0)
-	return upper + 10 if upper >= 0 and upper <= 5 else 0
+	return TextMarkup.visible_text(text)
 
 
 func _draw() -> void:
