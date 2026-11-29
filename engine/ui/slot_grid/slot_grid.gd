@@ -14,6 +14,8 @@ signal activated(index: int)
 @export var cell_size := Vector2(30, 30)
 ## 横向步距 = 格宽 + 该间隙（原生 30 + 2）。
 @export var horizontal_gap := 2.0
+const SCROLLBAR_WIDTH := 13.0
+const SCROLLBAR_HEIGHT := 33.0
 ## 四帧格底：范围内常态／选中、超范围常态／选中（`SlotFrame.Frame` 的顺序）。
 @export var cell_frames: Array[Texture2D] = []
 
@@ -83,7 +85,7 @@ func _render() -> void:
 		cell.disabled = entry == null
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
-		var frame := _frame_for(entry != null, index == cursor)
+		var frame := _frame_for(index < capacity, index == cursor)
 		if cell.has_method("present_cell"):
 			cell.call("present_cell", info.get("icon"), frame, index == cursor,
 				info.get("grade"), info.get("quantity", 0), info.get("marked", false),

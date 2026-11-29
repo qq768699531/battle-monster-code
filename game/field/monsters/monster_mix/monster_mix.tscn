@@ -185,7 +185,7 @@ offset_bottom = 88.0
 [node name="MonsterGrid" parent="Content" instance=ExtResource("grid")]
 offset_left = 98.0
 offset_top = 46.0
-offset_right = 290.0
+offset_right = 303.0
 offset_bottom = 79.0
 cell_scene = ExtResource("ball")
 
@@ -345,7 +345,7 @@ color = Color(0.152941, 0.203922, 0.282353, 1)
 [node name="Grid" parent="Content/Items" instance=ExtResource("grid")]
 offset_left = 97.0
 offset_top = 46.0
-offset_right = 289.0
+offset_right = 302.0
 offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 

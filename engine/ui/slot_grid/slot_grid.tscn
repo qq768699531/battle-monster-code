@@ -8,8 +8,8 @@
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
 
 [node name="SlotGrid" type="Control"]
-offset_right = 192.0
-offset_bottom = 30.0
+offset_right = 204.0
+offset_bottom = 33.0
 mouse_filter = 2
 script = ExtResource("script")
 cell_frames = Array[Texture2D]([ExtResource("filled"), ExtResource("filled_focused"), ExtResource("empty"), ExtResource("empty_focused")])
