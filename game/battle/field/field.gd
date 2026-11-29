@@ -49,6 +49,7 @@ const LOAD_FOCUS := Vector2(202, 244)
 ## `Battle_mapCAMERA(202, 244, 1)`：400×240 下 x 取 `400 - width`、y 取 `320 - height`，
 ## 末尾再各加 2，得到相机原点 (2, 82)。背景四层与对象共用同一原点，见 `Battle_mapDraw`。
 const BATTLE_CAMERA := Vector2(2, 82)
+const BattleBackdrop = preload("res://game/battle/presentation/battle_backdrop/battle_backdrop.gd")
 ## 阵亡墓碑的物种号：原生 `Battle_Monster_resLOAD` 对所有战斗对象都按
 ## `mon2/m_b_%03d_1` 拼路径，而 999 号（`mon2/m_b_999_1`）的 ANI 就是「十字墓碑 + 英雄影子」
 ## 32×40、只有一个动作。战斗代码里没有 999 的立即数（全文扫过），所以「阵亡即换成 999 号」
@@ -112,6 +113,8 @@ const DIM_FIRST_STEP := 3
 ## 节点的 `modulate` 轨道，脚本只 `play()`／`stop()`，不逐帧算亮度。
 const DIM_CLIP := &"dim"
 
+## 当前战斗背景号（原生 `Battle_Map_resLOAD` 的 `n99`）；-1 = 还没装。
+var backdrop_id := -1
 var _species: Dictionary = {}
 var _texts: Dictionary = {}
 var _assets: Node
@@ -222,9 +225,8 @@ func camera_settled() -> bool:
 
 func _set_camera(value: Vector2) -> void:
 	camera = value
-	$Background.position = -camera
-	$Ground.position = -camera
-	$Foreground.position = -camera
+	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
+		host.position = -camera
 
 
 ## 对象在本场战斗里的编队世界坐标（未减镜头），镜头焦点就是从这里取的。
@@ -247,6 +249,62 @@ func configure(assets: Node) -> void:
 		_species[species.id] = species
 	_texts = assets.text_messages("common/item_mon.dat")
 	_assets = assets
+
+
+## 原生 `BattleCanvas_load:56`：当前地图的世界地图图标决定两套候选背景，每场随机取一套，
+## 再由 `Battle_Map_resLOAD` 装 a／b／c／d 四层。必须排在 `reset_camera()` 前面。
+func present_backdrop(map_id: int) -> bool:
+	var world_map: Variant = _assets.call("load_world_map") \
+		if _assets != null and _assets.has_method("load_world_map") else null
+	backdrop_id = BattleBackdrop.id_for_icon(
+		BattleBackdrop.icon_for_map(world_map, map_id), randi() % 2)
+	return _fill_backdrop()
+
+
+func _fill_backdrop() -> bool:
+	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
+		for child: Node in host.get_children():
+			host.remove_child(child)
+			child.queue_free()
+	var loaded := 0
+	for role: String in BattleBackdrop.ROLES:
+		var host := _backdrop_host(role)
+		if host == null or not BattleBackdrop.has_layer(backdrop_id, role):
+			continue
+		var packed: Variant = load(BattleBackdrop.scene_path(backdrop_id, role))
+		if not packed is PackedScene:
+			push_error("战斗背景场景缺失：%d/%s" % [backdrop_id, role])
+			continue
+		var scene: Node = packed.instantiate()
+		host.add_child(scene)
+		loaded += 1
+		if role == "ground":
+			_pick_ground_action(scene)
+	return loaded > 0
+
+
+func _backdrop_host(role: String) -> Node2D:
+	match role:
+		"back": return $Background
+		"ground": return $Ground
+		"front": return $Foreground
+		"top": return $Top
+	return null
+
+
+## 原生 `Battle_mapDraw:35-37` 的第三参是 `BattleData+82668 = rand() % 2`：2 组、4 组的地面
+## 动作各有两帧，每场随机取一帧；只有一帧的（其余组）不用动。
+func _pick_ground_action(scene: Node) -> void:
+	var player: AnimationPlayer = scene.get_node_or_null("AnimationPlayer")
+	if player == null:
+		return
+	var clips: Array[String] = []
+	for clip: StringName in player.get_animation_list():
+		if String(clip).begins_with("action_"):
+			clips.append(String(clip))
+	if clips.size() > 1:
+		player.play(clips[randi() % clips.size()])
+		player.advance(0.0)
 
 
 ## 原生 `Battle_Character_mRun`（状态 11）的后移是**回合开始**的抬手动作，不是行动之后：
@@ -870,7 +928,7 @@ func _dim_backdrop(step: int) -> void:
 	_dimmed = false
 	$DimPlayer.stop()
 	# 原生 `else` 分支连 `GRP_MODE_MULTIPLY_COLOR` 都不设，底图保持原亮度。
-	for backdrop: CanvasItem in [$Background, $Ground, $Foreground]:
+	for backdrop: CanvasItem in [$Background, $Ground, $Foreground, $Top]:
 		backdrop.modulate = Color.WHITE
 
 

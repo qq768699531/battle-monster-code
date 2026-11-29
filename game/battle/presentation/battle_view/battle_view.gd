@@ -292,6 +292,8 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 			_boundary(_resources.last_error)
 			return false
 	$Field.configure(_assets)
+	# 原生 `BattleCanvas_load:56`：当前地图（`Map_worldGET`）的图标选背景，`Battle_Map_resLOAD` 装层。
+	$Field.present_backdrop(int(_progress.get("mapId", 0)))
 	$Field.reset_camera()
 	$SysMenu.reset()
 	_sys_ready = $SysMenu.configure(_assets)

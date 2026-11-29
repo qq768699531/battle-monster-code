@@ -233,6 +233,9 @@ battle/
   `core/window_frame/frames/window_frame_016.webp`、`main/main/main_title-0.webp`
 - 地图是例外：一个地图组目录下有多张图层（`field/map_set/m0/m0_0.webp` …），各自的 TileSet 直接引用，
   无法合成单张图（TileSet 不接受 AtlasTexture），因此保留 `mN_K` 命名
+- 战斗背景是生成物：图集保留原生 identity（`battle/presentation/backdrops/atlas/map1_a_1.webp`），
+  场景按背景号分目录（`backdrops/map11/{back,ground,front,top}.tscn`）；两者都由
+  `tools/build_battle_backdrops.py` 从 `obj/map<N>.ani` + fbm 生成，31 号沿用迁移时的 `castle_*`
 
 ## 目录只有两种角色
 

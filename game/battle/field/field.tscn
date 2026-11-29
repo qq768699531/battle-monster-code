@@ -3,9 +3,7 @@
 
 [ext_resource type="Script" path="res://game/battle/field/field.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/actor/actor.tscn" id="actor"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/castle_back/castle_back.tscn" id="back"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/castle_ground/castle_ground.tscn" id="ground"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/castle_front/castle_front.tscn" id="front"]
+; 战斗背景不写死在场景里：`field.gd.present_backdrop()` 按当前地图选 `battle_backdrop.gd` 的四层场景。
 [ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals.tscn" id="vitals"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
@@ -192,6 +190,16 @@ tracks/2/keys = {
 "values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
 }
 
+tracks/3/type = "value"
+tracks/3/path = NodePath("Top:modulate")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
+}
+
 [sub_resource type="AnimationLibrary" id="BackdropAnimations"]
 _data = {
 &"dim": SubResource("DimBackdrop")
@@ -204,10 +212,10 @@ clip_contents = true
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Background" parent="." instance=ExtResource("back")]
+[node name="Background" type="Node2D" parent="."]
 position = Vector2(-2, -82)
 
-[node name="Ground" parent="." instance=ExtResource("ground")]
+[node name="Ground" type="Node2D" parent="."]
 position = Vector2(-2, -82)
 
 [node name="Actors" type="Control" parent="."]
@@ -244,7 +252,10 @@ mouse_filter = 2
 [node name="Popups" type="Control" parent="."]
 mouse_filter = 2
 
-[node name="Foreground" parent="." instance=ExtResource("front")]
+[node name="Foreground" type="Node2D" parent="."]
+position = Vector2(-2, -82)
+
+[node name="Top" type="Node2D" parent="."]
 position = Vector2(-2, -82)
 
 [node name="DimPlayer" type="AnimationPlayer" parent="."]
