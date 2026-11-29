@@ -1,38 +1,12 @@
-extends Control
-## 状态页的能力分配确认。
-
-var host: Control
-
-func _ready() -> void:
-	host = get_parent()
-
-func handle_key(key: String) -> bool:
-	if key in ["Escape", "Backspace"]:
-		host.status_confirmation_open = false
-		host._render_content()
-	elif key in ["Enter", "Space"]:
-		host._resolve_status_confirmation()
-	elif key in ["ArrowLeft", "ArrowRight"]:
-		host.selected_status_confirmation = posmod(host.selected_status_confirmation +
-			(-1 if key == "ArrowLeft" else 1), 2)
-		host._render_content()
-	elif key not in ["ArrowUp", "ArrowDown"]:
-		return false
-	return true
+extends "res://engine/ui/confirm_box/confirm_box.gd"
+## 状态页能力分配的确认窗：原生 `Menu_Status_mKeyPressed` 的层 5 走
+## `Menu_win_Box2_DrawSelect(160, nullptr, fxt 170, ::n1588, &window_count)`——
+## 标准 Box2 是／否窗，正文 170，光标初值 1（默认「否」）；「是」才 `Param_abilApply()`，
+## 任一条路都先 `Param_abilInit()` 把待分配点清 0 再关窗。
+##
+## 窗框、正文折行、点线、光标与落键都在 `engine/ui/confirm_box`，本页只保留原生出处。
 
 
-func _render_confirmation() -> void:
-	$Prompt.text = host._menu_text(170)
-	$Apply/Label.text = host._menu_text(169)
-	$Cancel/Label.text = host._menu_text(168)
-	for option in range(2):
-		var background: Panel = $Apply/Background if option == 0 else $Cancel/Background
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#081c29")
-		style.border_color = host.OPTION_CARD_SELECTED_BORDER if \
-			option == host.selected_status_confirmation else host.WINDOW_RULE
-		style.set_border_width_all(1)
-		style.anti_aliasing = false
-		background.add_theme_stylebox_override("panel", style)
-
-
+## 打开确认：正文与默认光标按原生。
+func present_confirmation(prompt: String) -> void:
+	present_select(prompt, 1)

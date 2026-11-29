@@ -12,7 +12,25 @@ const GROWTH_ROW_WIDTH := 99
 const GROWTH_TRACK_INSET := 44
 const GROWTH_TRACK_WIDTH := GROWTH_ROW_WIDTH - GROWTH_TRACK_INSET
 
+## 交互动画：选卡图标的呼吸、加点数字的弹跳、余点行的闪动。都是纯视觉补间，不改数据。
+const CARD_PULSE_SECONDS := 0.5
+const CARD_PULSE_ALPHA := 0.35
+const NUMBER_POP_SCALE := 1.35
+const NUMBER_POP_UP := 0.08
+const NUMBER_POP_DOWN := 0.14
+const POINTS_FLASH_SECONDS := 0.35
+## 状态页所有数字都是原生 `Menu_Abil_Draw1` 的品红 `#FF00FF`（含能力卡与余点行）。
+const NUMBER_COLOR := Color(1.0, 0.0, 1.0)
+const POINTS_FLASH_COLOR := Color(1.0, 0.62, 0.12)
+
 var host: Control
+## 上一次渲染时的三张能力值（已分配 + 待分配），用来只给“真的加了点”的那张做弹跳。
+var _last_counts: Array[int] = [0, 0, 0]
+var _counts_ready := false
+var _pulse_card := -1
+var _pulse_tween: Tween
+var _points_tween: Tween
+var _pop_tweens: Dictionary = {}
 
 func _ready() -> void:
 	hide()
@@ -22,23 +40,23 @@ func _ready() -> void:
 		tab.pressed.connect(func(): host._select_status_page(index))
 	for index in range(3):
 		var card: Button = $Cards.get_child(index)
-		card.pressed.connect(func():
-			if host.status_allocation_open:
-				host._stage_status_attribute(index)
-			else:
-				host._select_status_attribute(index))
+		card.pressed.connect(func(): host._stage_status_attribute(index))
 
 func handle_key(key: String) -> bool:
 	if host.status_confirmation_open:
-		return host._pages.status_confirmation.handle_key(key)
+		return _handle_confirmation_key(key)
 	if key in ["0", "Digit0"] and host.status_navigation_open and host.selected_status_page > 0:
 		$Monster.toggle_equipment()
 		return true
 	if key in ["Escape", "Backspace"]:
 		if host.status_allocation_open:
-			host.status_allocation_open = false
-			host.pending_status_allocation.assign([0, 0, 0])
-			host.notice = "待分配能力点已取消"
+			# 原生层 0 的 CLR：有待分配点就开确认窗，否则直接退回本行。
+			if host.pending_status_allocation.any(func(value: int) -> bool: return value > 0):
+				host._open_status_confirmation()
+			else:
+				host.status_allocation_open = false
+				host.pending_status_allocation.assign([0, 0, 0])
+				host.notice = ""
 		elif host.status_skill_open:
 			host.status_skill_open = false
 			host.notice = ""
@@ -53,15 +71,7 @@ func handle_key(key: String) -> bool:
 		if host.status_skill_open:
 			return true
 		elif host.status_allocation_open:
-			if key == "Space":
-				host._stage_status_allocation()
-			elif host.pending_status_allocation.any(func(value: int) -> bool: return value > 0):
-				host.status_confirmation_open = true
-				host.selected_status_confirmation = 1
-				host._render_content()
-			else:
-				host.notice = "尚未分配能力点"
-				host._render_content()
+			host._stage_status_allocation()
 		elif host.status_navigation_open:
 			_enter_details()
 			host._render_content()
@@ -185,6 +195,8 @@ func _render_status() -> void:
 			$Error.text = "成员详情不可用：%s" % details.get("error", "未知原因")
 			$Error.show()
 	_sync_status_portrait()
+	if host.selected_status_page != 0 or not host.status_allocation_open or host.status_confirmation_open:
+		_stop_allocation_animation()
 
 
 func _render_hero(parameter: Dictionary, order: Array) -> void:
@@ -245,6 +257,105 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 			mastery_experience[index] \
 				if mastery_experience is Array and index < mastery_experience.size() else null,
 			preferred_mastery, index)
+	_sync_allocation_animation(allocated, host.pending_status_allocation)
+
+
+## 确认窗开着时按键归窗：左右只移光标（原生按光标分配触控键），OK 才落键，CLR 等价「否」。
+func _handle_confirmation_key(key: String) -> bool:
+	var confirmation: Control = host._pages.status_confirmation
+	if confirmation.is_transitioning():
+		return true
+	match key:
+		"ArrowLeft":
+			confirmation.move_selection(-1)
+		"ArrowRight":
+			confirmation.move_selection(1)
+		"Enter", "Space":
+			confirmation.accept()
+		"Escape", "Backspace":
+			host._cancel_status_confirmation()
+		_:
+			return false
+	return true
+
+
+## 待分配/已分配变化时只给“真的加了点”的那张卡做数字弹跳、余点行闪一下；选卡时让图标呼吸。
+func _sync_allocation_animation(allocated: Variant, pending: Array) -> void:
+	var counts: Array[int] = [0, 0, 0]
+	for index in range(3):
+		var base: int = 0
+		if allocated is Array and index < allocated.size() and allocated[index] is int:
+			base = int(allocated[index])
+		counts[index] = base + (int(pending[index]) if index < pending.size() else 0)
+	if _counts_ready:
+		var grew := false
+		for index in range(3):
+			if counts[index] > _last_counts[index]:
+				_pop_number($Cards.get_child(index).get_node("Number"))
+				grew = true
+		if grew:
+			_flash_points()
+	_last_counts = counts
+	_counts_ready = true
+	if host.status_allocation_open and not host.status_confirmation_open and host.selected_status_page == 0:
+		_sync_card_pulse()
+	else:
+		_stop_card_pulse()
+
+
+## 选中卡的图标做透明度呼吸（不碰 transform：卡在 HBoxContainer 里，容器会重置子变换）。
+func _sync_card_pulse() -> void:
+	var index: int = clampi(host.selected_status_attribute, 0, 2)
+	if _pulse_card == index and _pulse_tween != null and _pulse_tween.is_running():
+		return
+	_stop_card_pulse()
+	_pulse_card = index
+	var choice: Control = $Cards.get_child(index).get_node("Choice")
+	choice.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_pulse_tween = create_tween().set_loops()
+	_pulse_tween.tween_property(choice, "modulate:a", CARD_PULSE_ALPHA, CARD_PULSE_SECONDS) \
+		.set_trans(Tween.TRANS_SINE)
+	_pulse_tween.tween_property(choice, "modulate:a", 1.0, CARD_PULSE_SECONDS) \
+		.set_trans(Tween.TRANS_SINE)
+
+
+func _stop_card_pulse() -> void:
+	if _pulse_tween != null and _pulse_tween.is_valid():
+		_pulse_tween.kill()
+	_pulse_tween = null
+	if _pulse_card >= 0:
+		var choice: Control = $Cards.get_child(_pulse_card).get_node("Choice")
+		choice.modulate.a = 1.0
+	_pulse_card = -1
+
+
+func _pop_number(number: Control) -> void:
+	if number == null or not number.visible:
+		return
+	var key := number.get_instance_id()
+	var current: Variant = _pop_tweens.get(key)
+	if current is Tween and current.is_valid():
+		current.kill()
+	number.pivot_offset = number.size / 2.0
+	number.scale = Vector2.ONE
+	var tween := create_tween()
+	tween.tween_property(number, "scale", Vector2.ONE * NUMBER_POP_SCALE, NUMBER_POP_UP) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(number, "scale", Vector2.ONE, NUMBER_POP_DOWN)
+	_pop_tweens[key] = tween
+
+
+func _flash_points() -> void:
+	var number: Control = $Points/Number
+	if _points_tween != null and _points_tween.is_valid():
+		_points_tween.kill()
+	number.modulate = POINTS_FLASH_COLOR
+	_points_tween = create_tween()
+	_points_tween.tween_property(number, "modulate", NUMBER_COLOR, POINTS_FLASH_SECONDS)
+
+
+func _stop_allocation_animation() -> void:
+	_stop_card_pulse()
 
 
 ## 进度条填充宽：`Menu_Attr_Draw` 的

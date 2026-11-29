@@ -1,0 +1,66 @@
+extends "res://tests/unit/gut_case.gd"
+
+## 真实菜单场景里的能力分配全流程（进分配 → 加点 → 确认窗 → 应用／取消），
+## 以及「点卡先移动光标、再点当前卡才加点」的鼠标路径。
+
+const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
+const Story = preload("res://engine/data/story/story.gd")
+
+
+func test_allocation_flow_in_the_real_menu() -> void:
+	var assets := get_node("/root/AssetCatalog")
+	var menu: Control = MenuScene.instantiate()
+	add_child_autofree(menu)
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["parameter"]["development"]["points"] = 3
+	menu.bind(progress, assets.load_gameplay_catalog(), null)
+	menu.status_navigation_open = true
+	menu._select_status_attribute(0)
+	assert_true(menu.status_allocation_open, "在主角页选卡后进入分配")
+	var status: Control = menu.get_node("status")
+	status.handle_key("Enter")
+	status.handle_key("ArrowRight")
+	status.handle_key("Enter")
+	assert_eq(menu.pending_status_allocation, [1, 1, 0],
+		"Enter 加一点，左右只移光标，第二点加到第二张卡")
+	status.handle_key("Escape")
+	assert_true(menu.status_confirmation_open, "有待分配点时 CLR 开确认窗")
+	var confirmation: Control = menu.get_node("status_confirmation")
+	assert_true(confirmation.is_transitioning(), "确认窗打开时先播开窗动画")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	assert_eq(confirmation.selection(), 1, "确认窗默认停在「否」")
+	status.handle_key("ArrowLeft")
+	assert_eq(confirmation.selection(), 0, "第一次按左只把光标移到「是」")
+	status.handle_key("Enter")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	var development: Dictionary = menu.story_progress["parameter"]["development"]
+	assert_eq([menu.status_allocation_open, menu.status_confirmation_open,
+		development["allocated"], int(development["points"])], [false, false, [1, 1, 0], 1],
+		"确认「是」后待分配点写进已分配值、可用点扣到 1，分配模式与确认窗都收起")
+	assert_false(confirmation.visible, "关窗动画播完后确认窗隐藏")
+	# 取消路径：再进分配、加一点、在确认窗直接回车（默认「否」）→ 待分配点清 0、数值不变。
+	menu.status_navigation_open = true
+	menu._select_status_attribute(1)
+	status.handle_key("Enter")
+	status.handle_key("Escape")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	status.handle_key("Enter")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	assert_eq([menu.status_confirmation_open, menu.status_allocation_open,
+		menu.pending_status_allocation, int(development["points"])],
+		[false, false, [0, 0, 0], 1], "确认「否」清空待分配点、不写存档")
+	# 鼠标：第一下点卡只选卡，第二下点当前卡才加一点。
+	menu.status_navigation_open = true
+	menu.status_allocation_open = false
+	menu.pending_status_allocation.assign([0, 0, 0])
+	var cards: Control = menu.get_node("status/Cards")
+	cards.get_child(2).pressed.emit()
+	assert_eq([menu.status_allocation_open, menu.selected_status_attribute], [true, 2],
+		"点卡进分配并选中该卡")
+	cards.get_child(2).pressed.emit()
+	assert_eq(menu.pending_status_allocation, [0, 0, 1], "再点当前卡才加点")
+	status.handle_key("Escape")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	status.handle_key("Enter")
+	confirmation.get_node("AnimationPlayer").advance(1.0)
+	assert_eq(menu.pending_status_allocation, [0, 0, 0], "取消后待分配点清 0")

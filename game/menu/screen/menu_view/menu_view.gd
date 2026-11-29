@@ -79,7 +79,6 @@ var selected_status_skill := 0
 var status_allocation_open := false
 var status_confirmation_open := false
 var selected_status_attribute := 0
-var selected_status_confirmation := 1
 var pending_status_allocation: Array[int] = [0, 0, 0]
 var selected_bag_category := ItemKind.Bag.ITEMS
 var item_navigation_open := false
@@ -189,6 +188,7 @@ func _ready() -> void:
 	if not _status_attribute_error.is_empty():
 		push_error(_status_attribute_error)
 	_pages.world_map.close_requested.connect(_close_world_map)
+	_pages.status_confirmation.chosen.connect(_resolve_status_confirmation)
 	$OptionSaveLayer/Window.transition_finished.connect(_option_save_transition_finished)
 	$OptionSaveLayer/Window.confirmed.connect(_finish_option_save)
 	if not _native_ui_error.is_empty():
@@ -212,8 +212,8 @@ func bind(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
 	status_allocation_open = false
 	status_confirmation_open = false
 	selected_status_attribute = 0
-	selected_status_confirmation = 1
 	pending_status_allocation = [0, 0, 0]
+	_reset_status_confirmation()
 	selected_party_member_index = 0
 	party_navigation_open = false
 	party_actions_open = false
@@ -380,6 +380,7 @@ func close_menu() -> void:
 	quest_navigation_open = false
 	quest_detail_open = false
 	network_navigation_open = false
+	_reset_status_confirmation()
 	hide()
 	close_requested.emit()
 
@@ -750,8 +751,9 @@ func _render_content() -> void:
 	# `live_regions`：菜单这一层不再收触控（原生此时只有 Prime 画布判点，见 `EFC_mainTouch`）。
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if option_modal else Control.MOUSE_FILTER_STOP
 	for page in _pages.values():
-		# `item_target` 自己驱动显隐（窗口内置一份 `party`，不借用菜单里这一页）。
-		if page != _pages.item_target:
+		# `item_target` 自己驱动显隐（窗口内置一份 `party`，不借用菜单里这一页）；
+		# 确认窗的开合也由窗自己播，不在刷新时被动 show/hide。
+		if page != _pages.item_target and page != _pages.status_confirmation:
 			page.hide()
 	if not item_target_active:
 		var name: String = Menu.TAB_PAGE_NAMES[selected_tab]
@@ -776,9 +778,6 @@ func _render_content() -> void:
 	# 静态提示行已退役：`notice` 的 setter 会把非空值推到提示栈（原生 `Game_infoInit`），
 	# 菜单页脚不再承载提示文本。
 	$Notice.visible = false
-	if selected_tab == MenuModel.Tab.STATUS and status_confirmation_open:
-		_pages.status_confirmation.show()
-		_pages.status_confirmation._render_confirmation()
 	_sync_item_target_window()
 	queue_redraw()
 	for child in _pages.values():
@@ -1351,10 +1350,20 @@ func _select_status_attribute(index: int) -> void:
 	_render_content()
 
 
+## 鼠标/触控点卡：还没进分配时只选卡（进分配），已在分配时点别的卡只移光标，
+## 点当前卡才加一点。与确认框的「先移光标、再确认」一致。
 func _stage_status_attribute(index: int) -> void:
-	_select_status_attribute(index)
-	if status_allocation_open:
-		_stage_status_allocation()
+	if status_confirmation_open:
+		return
+	if not status_allocation_open:
+		_select_status_attribute(index)
+		return
+	if index != selected_status_attribute:
+		selected_status_attribute = index
+		notice = ""
+		_render_content()
+		return
+	_stage_status_allocation()
 
 
 func _stage_status_allocation() -> void:
@@ -1368,27 +1377,61 @@ func _stage_status_allocation() -> void:
 	_render_content()
 
 
-func _resolve_status_confirmation() -> void:
-	if selected_status_confirmation != 0:
-		status_confirmation_open = false
-		notice = "继续分配能力点"
-		_render_content()
+## 原生 `Menu_Status_mKeyPressed` 层 5：CLR 在有待分配点时开确认窗
+## （`Menu_win_Box2_DrawSelect`，fxt 170，光标初值 1 = 「否」）。
+func _open_status_confirmation() -> void:
+	if status_confirmation_open or pending_status_allocation.all(func(value: int) -> bool: return value == 0):
 		return
-	var result := Menu.apply_status_allocation(story_progress,
-		pending_status_allocation)
-	if not result.get("ok", false):
-		status_confirmation_open = false
-		notice = str(result.get("error", "能力点应用失败"))
-		_render_content()
+	status_confirmation_open = true
+	_pages.status_confirmation.present_confirmation(_menu_text(170))
+	_pages.status_confirmation.show()
+	_pages.status_confirmation.open_window()
+	_render_content()
+
+
+## 确认窗的「否」/CLR：原生 `Param_abilInit()` 把待分配点清 0 并关窗（层号回 0）。
+func _cancel_status_confirmation() -> void:
+	if not status_confirmation_open or _pages.status_confirmation.is_transitioning():
 		return
-	story_progress = result["progress"]
+	_close_status_confirmation()
+
+
+func _close_status_confirmation() -> void:
 	status_confirmation_open = false
 	status_allocation_open = false
 	status_navigation_open = false
 	pending_status_allocation = [0, 0, 0]
-	notice = "已分配 %d 点能力" % int(result["spent"])
-	progress_changed.emit(story_progress.duplicate(true))
+	notice = ""
+	_pages.status_confirmation.close_window()
 	_render_content()
+
+
+## 确认窗回「是」：`Param_abilApply()` 把待分配点写进能力值与可用点数，然后关窗回层 0。
+func _resolve_status_confirmation(accepted: bool) -> void:
+	if not status_confirmation_open:
+		return
+	if not accepted:
+		_close_status_confirmation()
+		return
+	var result := Menu.apply_status_allocation(story_progress,
+		pending_status_allocation)
+	if not result.get("ok", false):
+		_close_status_confirmation()
+		notice = str(result.get("error", "能力点应用失败"))
+		return
+	story_progress = result["progress"]
+	_close_status_confirmation()
+	progress_changed.emit(story_progress.duplicate(true))
+
+
+## 菜单收起／重绑时把确认窗直接落回稳态，不留半开动画。
+func _reset_status_confirmation() -> void:
+	var confirmation: Variant = _pages.get("status_confirmation")
+	if not is_instance_valid(confirmation):
+		return
+	if confirmation.has_method("stop_transition"):
+		confirmation.stop_transition()
+	confirmation.hide()
 
 
 func _select_inventory_item(index: int) -> void:
