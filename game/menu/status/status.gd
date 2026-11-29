@@ -12,26 +12,7 @@ const GROWTH_ROW_WIDTH := 99
 const GROWTH_TRACK_INSET := 44
 const GROWTH_TRACK_WIDTH := GROWTH_ROW_WIDTH - GROWTH_TRACK_INSET
 
-## 交互动画：选卡图标的呼吸、加点数字的弹跳、余点行的闪动。都是纯视觉补间，不改数据。
-const CARD_PULSE_SECONDS := 0.5
-const CARD_PULSE_ALPHA := 0.35
-const NUMBER_POP_SCALE := 1.35
-const NUMBER_POP_UP := 0.08
-const NUMBER_POP_DOWN := 0.14
-const POINTS_FLASH_SECONDS := 0.35
-## 状态页数字保持原色（原生 `JC_grpSetCHANGE(0, 0, 0xFF00FF)` 是把数字图的黑色底
-## 换成透明色键 0xFF00FF，不是把数字染成目的色；数字本身仍是浅灰白）。
-const NUMBER_COLOR := Color(1.0, 1.0, 1.0, 1.0)
-const POINTS_FLASH_COLOR := Color(1.0, 0.62, 0.12)
-
 var host: Control
-## 上一次渲染时的三张能力值（已分配 + 待分配），用来只给“真的加了点”的那张做弹跳。
-var _last_counts: Array[int] = [0, 0, 0]
-var _counts_ready := false
-var _pulse_card := -1
-var _pulse_tween: Tween
-var _points_tween: Tween
-var _pop_tweens: Dictionary = {}
 
 func _ready() -> void:
 	hide()
@@ -196,8 +177,6 @@ func _render_status() -> void:
 			$Error.text = "成员详情不可用：%s" % details.get("error", "未知原因")
 			$Error.show()
 	_sync_status_portrait()
-	if host.selected_status_page != 0 or not host.status_allocation_open or host.status_confirmation_open:
-		_stop_allocation_animation()
 
 
 func _render_hero(parameter: Dictionary, order: Array) -> void:
@@ -240,7 +219,14 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 		metric.get_node("Unknown").visible = not metric.get_node("Number").visible
 	$Points/Icon.texture = host._status_indicator_frames[5] \
 		if host._status_indicator_frames.size() > 5 else null
-	_present_number($Points/Number, development.get("points") if development is Dictionary else null)
+	var remaining_points: Variant = null
+	if development is Dictionary and development.get("points") is int:
+		var spent := 0
+		for pending: int in host.pending_status_allocation:
+			spent += pending
+		remaining_points = int(development["points"]) - spent
+	# 原生 `Menu_Hero_Draw1` 的余点行：`ability_points − 待分配点总数`，加点后立刻减。
+	_present_number($Points/Number, remaining_points)
 	var growth: Variant = development.get("growth", []) if development is Dictionary else []
 	var mastery_experience: Variant = development.get("masteryExperience", []) \
 		if development is Dictionary else []
@@ -258,7 +244,6 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 			mastery_experience[index] \
 				if mastery_experience is Array and index < mastery_experience.size() else null,
 			preferred_mastery, index)
-	_sync_allocation_animation(allocated, host.pending_status_allocation)
 
 
 ## 确认窗开着时按键归窗：左右只移光标（原生按光标分配触控键），OK 才落键，CLR 等价「否」。
@@ -278,85 +263,6 @@ func _handle_confirmation_key(key: String) -> bool:
 		_:
 			return false
 	return true
-
-
-## 待分配/已分配变化时只给“真的加了点”的那张卡做数字弹跳、余点行闪一下；选卡时让图标呼吸。
-func _sync_allocation_animation(allocated: Variant, pending: Array) -> void:
-	var counts: Array[int] = [0, 0, 0]
-	for index in range(3):
-		var base: int = 0
-		if allocated is Array and index < allocated.size() and allocated[index] is int:
-			base = int(allocated[index])
-		counts[index] = base + (int(pending[index]) if index < pending.size() else 0)
-	if _counts_ready:
-		var grew := false
-		for index in range(3):
-			if counts[index] > _last_counts[index]:
-				_pop_number($Cards.get_child(index).get_node("Number"))
-				grew = true
-		if grew:
-			_flash_points()
-	_last_counts = counts
-	_counts_ready = true
-	if host.status_allocation_open and not host.status_confirmation_open and host.selected_status_page == 0:
-		_sync_card_pulse()
-	else:
-		_stop_card_pulse()
-
-
-## 选中卡的图标做透明度呼吸（不碰 transform：卡在 HBoxContainer 里，容器会重置子变换）。
-func _sync_card_pulse() -> void:
-	var index: int = clampi(host.selected_status_attribute, 0, 2)
-	if _pulse_card == index and _pulse_tween != null and _pulse_tween.is_running():
-		return
-	_stop_card_pulse()
-	_pulse_card = index
-	var choice: Control = $Cards.get_child(index).get_node("Choice")
-	choice.modulate = Color(1.0, 1.0, 1.0, 1.0)
-	_pulse_tween = create_tween().set_loops()
-	_pulse_tween.tween_property(choice, "modulate:a", CARD_PULSE_ALPHA, CARD_PULSE_SECONDS) \
-		.set_trans(Tween.TRANS_SINE)
-	_pulse_tween.tween_property(choice, "modulate:a", 1.0, CARD_PULSE_SECONDS) \
-		.set_trans(Tween.TRANS_SINE)
-
-
-func _stop_card_pulse() -> void:
-	if _pulse_tween != null and _pulse_tween.is_valid():
-		_pulse_tween.kill()
-	_pulse_tween = null
-	if _pulse_card >= 0:
-		var choice: Control = $Cards.get_child(_pulse_card).get_node("Choice")
-		choice.modulate.a = 1.0
-	_pulse_card = -1
-
-
-func _pop_number(number: Control) -> void:
-	if number == null or not number.visible:
-		return
-	var key := number.get_instance_id()
-	var current: Variant = _pop_tweens.get(key)
-	if current is Tween and current.is_valid():
-		current.kill()
-	number.pivot_offset = number.size / 2.0
-	number.scale = Vector2.ONE
-	var tween := create_tween()
-	tween.tween_property(number, "scale", Vector2.ONE * NUMBER_POP_SCALE, NUMBER_POP_UP) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(number, "scale", Vector2.ONE, NUMBER_POP_DOWN)
-	_pop_tweens[key] = tween
-
-
-func _flash_points() -> void:
-	var number: Control = $Points/Number
-	if _points_tween != null and _points_tween.is_valid():
-		_points_tween.kill()
-	number.modulate = POINTS_FLASH_COLOR
-	_points_tween = create_tween()
-	_points_tween.tween_property(number, "modulate", NUMBER_COLOR, POINTS_FLASH_SECONDS)
-
-
-func _stop_allocation_animation() -> void:
-	_stop_card_pulse()
 
 
 ## 进度条填充宽：`Menu_Attr_Draw` 的
