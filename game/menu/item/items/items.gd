@@ -108,15 +108,9 @@ func _render_items() -> void:
 	$CountTwo.visible = visible_rows == 2
 	$MoneyOne.visible = visible_rows == 1
 	$MoneyTwo.visible = visible_rows == 2
-	var money: Control = $MoneyOne if visible_rows == 1 else $MoneyTwo
+	var money := ($MoneyOne if visible_rows == 1 else $MoneyTwo) as CurrencyAmount
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
-	money.get_node("Number").visible = balance != null
-	money.get_node("Unknown").visible = balance == null
-	money.tooltip_text = "当前进度未记录金币余额" if balance == null else ""
-	if balance == null:
-		money.get_node("Unknown").present("--")
-	else:
-		money.get_node("Number").present(_format_money(balance))
+	money.present_balance(balance)
 	$ScrollOne.hide()
 	$ScrollTwo.hide()
 	var scrollbar: Control = $ScrollOne if visible_rows == 1 else $ScrollTwo
@@ -237,16 +231,6 @@ func _present_book_result(text: String) -> void:
 		if line.visible:
 			line.text = layout.lines[index].text
 			line.set_line(layout.lines[index])
-
-
-func _format_money(balance: int) -> String:
-	var digits := str(balance)
-	var groups := PackedStringArray()
-	while digits.length() > 3:
-		groups.insert(0, digits.right(3))
-		digits = digits.left(digits.length() - 3)
-	groups.insert(0, digits)
-	return ".".join(groups)
 
 
 func _update_scrollbar(scrollbar: Control, page: int, page_count: int) -> void:

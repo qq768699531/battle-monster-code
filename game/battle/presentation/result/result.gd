@@ -177,7 +177,7 @@ func _render() -> void:
 		if flash.visible:
 			flash.color.a = minf(1.0, int(data.flash) * 50.0 / 255.0)
 		_place_icon(row.get_node("Clip/Monster"), data)
-	$Content/MoneyNumber.present(_format_money(settlement.shown_money()))
+	$Content/MoneyNumber.present(CurrencyAmount.grouped(settlement.shown_money()))
 	_render_items()
 
 
@@ -282,15 +282,3 @@ func _place_icon(icon: Node2D, data: Dictionary) -> void:
 		anchor = MonsterDefinition.icon_anchor(species)
 	icon.position = anchor
 	icon.visible = icon.present(identity, 0, 0, true)
-
-
-static func _format_money(value: int) -> String:
-	# `Menu_num2DrawNumber` 样式 2：每三位插一个点。
-	var text := str(value)
-	var parts := PackedStringArray()
-	while text.length() > 3:
-		parts.insert(0, text.right(3))
-		text = text.left(text.length() - 3)
-	parts.insert(0, text)
-	return ".".join(parts)
-

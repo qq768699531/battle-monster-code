@@ -125,11 +125,11 @@ func _apply_window_size(kind: int) -> void:
 	$Window.window_size = ConfirmLayout.item_select_size(BOX_WIDTH, kind)
 	$Window.header_offset = ConfirmLayout.ITEM_SELECT_PRICE_ROW \
 		if kind != ConfirmLayout.ItemSelect.DISCARD else 0
-	var plate: Control = get_node_or_null("Window/Content/Price") as Control
+	var plate := get_node_or_null("Window/Content/Price") as CurrencyAmount
 	if plate != null:
 		plate.position = Vector2(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.position)
-		plate.set("length", float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.x))
-		plate.set("height", float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.y))
+		plate.length = float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.x)
+		plate.height = float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.y)
 		plate.visible = kind != ConfirmLayout.ItemSelect.DISCARD
 
 
@@ -222,9 +222,9 @@ func _render() -> void:
 	$Window.set_choices_enabled(true)
 	# 原生数量框的提示行是居中；`present_*` 会重造行，所以每次重画后都要再设。
 	$Window.set_body_alignment(1)
-	var plate: Control = get_node_or_null("Window/Content/Price") as Control
+	var plate := get_node_or_null("Window/Content/Price") as CurrencyAmount
 	if plate != null and _kind != ConfirmLayout.ItemSelect.DISCARD:
-		plate.call("present", _unit_price * quantity)
+		plate.present(_unit_price * quantity)
 
 
 ## 道具格：格底、图标、品级都走通用 `ItemCell.present_cell`。

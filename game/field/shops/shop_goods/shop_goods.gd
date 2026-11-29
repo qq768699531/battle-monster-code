@@ -330,7 +330,7 @@ func _refresh() -> void:
 				explanation = skill_description
 		_detail.present_item(row, 1 if record.type == ItemKind.Kind.EQUIPMENT else 0, _item_name(record),
 			explanation, null, _text)
-	var price: Control = $Content/BuyPrice if mode == BUY else $Content/SellPrice
+	var price := ($Content/BuyPrice if mode == BUY else $Content/SellPrice) as CurrencyAmount
 	price.present(_unit_price(record) * maxi(1, quantity))
 	_refresh_scrollbar()
 

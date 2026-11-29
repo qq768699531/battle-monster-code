@@ -105,12 +105,7 @@ func _render() -> void:
 		"没有可用道具" if rows.is_empty() else ""
 	%Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = _progress.get("parameter", {}).get("moneyBalance")
-	%Money.get_node("Number").visible = balance != null
-	%Money.get_node("Unknown").visible = balance == null
-	if balance == null:
-		%Money.get_node("Unknown").present("--")
-	else:
-		%Money.get_node("Number").present(_format_money(int(balance)))
+	(%Money as CurrencyAmount).present_balance(balance)
 	for slot in 18:
 		var index := scroll_start + slot
 		var cell := %Grid.get_child(slot) as ItemCell
@@ -127,16 +122,6 @@ func _render() -> void:
 		_presentation.item_name(item), _presentation.item_explanation(item),
 		_presentation.item_color(item), _presentation.message)
 	%Scrollbar.call("set_page", row, capacity / 6)
-
-
-func _format_money(value: int) -> String:
-	var text := str(value)
-	var parts := PackedStringArray()
-	while text.length() > 3:
-		parts.insert(0, text.right(3))
-		text = text.left(text.length() - 3)
-	parts.insert(0, text)
-	return ".".join(parts)
 
 
 func playback_state() -> Dictionary:

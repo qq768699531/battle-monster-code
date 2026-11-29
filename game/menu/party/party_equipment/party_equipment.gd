@@ -58,13 +58,7 @@ func _render_party_equipment() -> void:
 	$Window/Bounds/Title.text = host._menu_text(76)
 	%Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
-	%Money.get_node("Number").visible = balance != null
-	%Money.get_node("Unknown").visible = balance == null
-	%Money.tooltip_text = "当前进度未记录金币余额" if balance == null else ""
-	if balance == null:
-		%Money.get_node("Unknown").present("--")
-	else:
-		%Money.present(host._pages.items._format_money(balance))
+	(%Money as CurrencyAmount).present_balance(balance)
 	for slot in range(18):
 		var index := _first_index + slot
 		var cell := %Grid.get_child(slot) as ItemCell
