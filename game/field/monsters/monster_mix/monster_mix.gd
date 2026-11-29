@@ -522,6 +522,14 @@ func _refresh_stone_cell() -> void:
 		SlotFilled, false)
 
 
+func _shake_screen() -> void:
+	var home := position
+	var shake := create_tween()
+	for offset in [Vector2(2, -1), Vector2(-2, 1), Vector2(1, 2), Vector2(-1, -2),
+			Vector2(2, 1), Vector2(-1, 1), Vector2(0, 0)]:
+		shake.tween_property(self, "position", home + offset, 0.035)
+
+
 func _refresh_info() -> void:
 	var entry: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
 	var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1))) \
@@ -579,7 +587,11 @@ func _refresh_portraits() -> void:
 	secondary_node.visible = secondary_visible
 	var circle := $Content/Portraits/Circle as Sprite2D
 	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
-	circle.visible = not result
+	circle.visible = true
+	if result:
+		circle.position.x = 141.0
+	elif sub_state != Phase.RUNNING:
+		circle.position.x = 200.0
 	if not merging:
 		primary_node.position.x = _primary_home
 		secondary_node.position.x = _secondary_home
@@ -607,9 +619,15 @@ func _refresh_portraits() -> void:
 		tween.tween_property(outcome, "modulate:a", 1.0, 0.18)
 		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
 		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
+		if sub_state == Phase.SUCCEEDED:
+			_shake_screen()
 	var merged: Node2D = $Content/Portraits/Merged
 	var effect: Node2D = $Content/Portraits/Effect
 	var merged_species := int(_outcome_record.get("species", -1))
+	var merged_definition: MonsterDefinition = _catalog().monster(merged_species)
+	var merged_grade := int(merged_definition.attribute_entry) if merged_definition != null else -1
+	for index in range(6):
+		$Content/Outcome.get_node("Grade%d" % index).visible = index == merged_grade
 	if merged_species >= 0:
 		merged.present(MonsterAnimation.battle_identity(merged_species), AniAction.Clip.IDLE,
 			PRIMARY_DIRECTION)

@@ -68,6 +68,11 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	view._refresh()
 	assert_true(view.get_node("Content/Info").visible, "失败展示保留资料条")
 	assert_true(view.get_node("Content/Info/Result").visible, "失败展示显示结果文本")
+	view.sub_state = 5
+	view._refresh()
+	assert_true(view.get_node("Content/Portraits/Circle").visible, "成功展示保留圆环")
+	assert_eq(view.get_node("Content/Portraits/Circle").position.x, 141.0, "结果圆环在左侧")
+	assert_eq(view.get_node("Content/Portraits/Merged").position.x, 141.0, "结果精灵在圆环中心")
 
 
 func test_selection_toggles_and_mix_button_needs_two() -> void:
