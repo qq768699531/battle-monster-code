@@ -27,3 +27,8 @@ func test_left_middle_right_use_glyph_enum() -> void:
 		assert_true(variant.get_node("Icon").texture != null, "枚举图标已设置")
 	assert_eq(middle.get_node("Middle/Frame").texture.get_size(), Vector2(52, 12),
 		"中格帧尺寸固定写在场景里")
+	var icon := middle.get_node("Middle/Icon") as TextureRect
+	assert_eq(icon.stretch_mode, TextureRect.STRETCH_KEEP_CENTERED,
+		"MIX 图标固定居中，不拉伸")
+	assert_eq(icon.texture.get_size(), Vector2(24, 8), "MIX 图标保持原尺寸")
+	assert_eq(icon.size, Vector2(36, 8), "图标矩形仍是场景里的固定尺寸")
