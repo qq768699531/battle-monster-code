@@ -34,11 +34,13 @@ func test_legacy_suite() -> void:
 
 	# 行样式：原生是 1px 切角的圆角矩形（不是 option_card 默认的圆角 3／2）。
 	var fill: StyleBoxFlat = menu.get_node("Content/Option0/Fill").get_theme_stylebox("panel")
-	var inner: StyleBoxFlat = menu.get_node("Content/Option0/Inner").get_theme_stylebox("panel")
 	assert_true(fill.bg_color.is_equal_approx(ROW_FILL)
-		and fill.corner_radius_top_left == ROW_CORNER_RADIUS
-		and inner.corner_radius_top_left == ROW_CORNER_RADIUS,
-		"rows use the native fill #E1B2F with a 1px corner chamfer on both the fill and the border rings")
+		and fill.corner_radius_top_left == ROW_CORNER_RADIUS,
+		"rows use the native fill #E1B2F with a 1px corner chamfer and no border")
+	assert_true(menu.get_node("Content/Option0").get_node_or_null("Border") != null,
+		"列表行保留内框")
+	assert_eq(menu.get_node("Content/Option0/Border").modulate, Color("#7ad0fa"),
+		"选中行内框换成亮蓝")
 
 	menu.handle_key("ArrowDown")
 	menu.handle_key("Enter")

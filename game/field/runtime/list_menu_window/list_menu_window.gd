@@ -62,8 +62,4 @@ func _render() -> void:
 	for index in range(messages.size()):
 		var card := _card(index)
 		var chosen: bool = index == cursor
-		card.get_node("Label").text = _assets.text_message(Msg.SOURCE, messages[index])
-		card.get_node("Label").color = Color.WHITE if chosen else BORDER
-		var border: Color = SELECTED_BORDER if chosen else BORDER
-		card.get_node("Inner").modulate = border
-		card.get_node("Outer").modulate = border
+		card.present(_assets.text_message(Msg.SOURCE, messages[index]), chosen)
