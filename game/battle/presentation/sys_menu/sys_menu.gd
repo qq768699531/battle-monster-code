@@ -402,12 +402,7 @@ func _render_list() -> void:
 	$List/Bounds/Title.text = _text(Msg.Id.BATTLE_CLEAR_TITLE)
 	for index in range(ITEM_IDS.size()):
 		var card: Button = $List/Content.get_node(ROW_NAMES[index])
-		var chosen: bool = index == cursor
-		card.get_node("Label").text = _text(ITEM_IDS[index])
-		card.get_node("Label").color = Color.WHITE if chosen else BORDER
-		var border: Color = SELECTED_BORDER if chosen else BORDER
-		card.get_node("Inner").modulate = border
-		card.get_node("Outer").modulate = border
+		card.present(_text(ITEM_IDS[index]), index == cursor)
 
 
 func _render_prompt() -> void:

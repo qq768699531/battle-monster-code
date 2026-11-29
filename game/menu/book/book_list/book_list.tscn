@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/menu/book/book_list/book_list.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="card"]
+[ext_resource type="PackedScene" path="res://game/menu/options/list_row/list_row.tscn" id="card"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 

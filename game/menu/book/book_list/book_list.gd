@@ -75,9 +75,4 @@ func _select(index: int) -> void:
 func _render() -> void:
 	for index in range(PAGE_MESSAGES.size()):
 		var card: Button = get_node("Content/Option%d" % index)
-		var chosen: bool = index == selected
-		card.get_node("Label").text = _assets.text_message(Msg.SOURCE, PAGE_MESSAGES[index])
-		card.get_node("Label").color = Color.WHITE if chosen else BORDER
-		var border: Color = SELECTED_BORDER if chosen else BORDER
-		card.get_node("Inner").modulate = border
-		card.get_node("Outer").modulate = border
+		card.present(_assets.text_message(Msg.SOURCE, PAGE_MESSAGES[index]), index == selected)
