@@ -19,8 +19,9 @@ const NUMBER_POP_SCALE := 1.35
 const NUMBER_POP_UP := 0.08
 const NUMBER_POP_DOWN := 0.14
 const POINTS_FLASH_SECONDS := 0.35
-## 状态页所有数字都是原生 `Menu_Abil_Draw1` 的品红 `#FF00FF`（含能力卡与余点行）。
-const NUMBER_COLOR := Color(1.0, 0.0, 1.0)
+## 状态页数字保持原色（原生 `JC_grpSetCHANGE(0, 0, 0xFF00FF)` 是把数字图的黑色底
+## 换成透明色键 0xFF00FF，不是把数字染成目的色；数字本身仍是浅灰白）。
+const NUMBER_COLOR := Color(1.0, 1.0, 1.0, 1.0)
 const POINTS_FLASH_COLOR := Color(1.0, 0.62, 0.12)
 
 var host: Control

@@ -62,7 +62,6 @@ expand_mode = 1
 [node name="Number" parent="." instance=ExtResource("num_top")]
 material = SubResource("NumberPalette")
 use_parent_material = false
-modulate = Color(1, 0, 1, 1)
 offset_top = 32.0
 offset_right = 45.0
 offset_bottom = 39.0

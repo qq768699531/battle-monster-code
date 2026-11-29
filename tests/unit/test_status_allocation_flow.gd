@@ -17,6 +17,11 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	menu.status_navigation_open = true
 	menu._select_status_attribute(0)
 	assert_true(menu.status_allocation_open, "在主角页选卡后进入分配")
+	# 原生 `JC_grpSetCHANGE(0, 0, 0xFF00FF)` 是数字图的透明色键，不是数字颜色：保持原色。
+	var card_number: Control = menu.get_node("status/Cards/Card0/Number")
+	var metric_number: Control = menu.get_node("status/Metric0/Number")
+	assert_eq([card_number.modulate, metric_number.modulate],
+		[Color(1, 1, 1, 1), Color(1, 1, 1, 1)], "能力卡与资料数字不被染成品红")
 	var status: Control = menu.get_node("status")
 	status.handle_key("Enter")
 	status.handle_key("ArrowRight")
