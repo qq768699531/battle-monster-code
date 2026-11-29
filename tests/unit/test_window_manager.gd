@@ -70,6 +70,21 @@ func test_a_dialog_stacks_on_the_window() -> void:
 	assert_eq(shade.get_index() + 1, _first.get_index(), "背景层仍压在最底层窗层下面")
 
 
+## 窗层会话开始时定格一整帧（原生 `Field_Basic_Capture` → `MapRes.map_scratch_image`）：
+## 同一会话里的子窗复用这一张，背景层画定格帧而不是实时采样屏幕。
+func test_the_session_freezes_one_frame_for_nested_windows() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen, "开窗后抓一张定格帧")
+	assert_not_null(UiWindows.shade().snapshot(), "背景层改用定格帧")
+	_second.kind = WindowScript.BoxKind.BOX2
+	_open(_second)
+	await get_tree().process_frame
+	assert_eq(UiWindows.background(), frozen, "确认框复用同一张定格帧")
+
+
 ## `keep_previous` 的旧窗只收起不出栈：本窗关掉后再露出来（菜单收 Frame 开二级窗那一类）。
 func test_kept_window_returns_when_the_new_one_closes() -> void:
 	_open(_first)

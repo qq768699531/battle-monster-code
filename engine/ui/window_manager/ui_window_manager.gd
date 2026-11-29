@@ -41,6 +41,10 @@ var _manager_hidden: Array[CanvasItem] = []
 var _shade: ScreenShade
 ## 背景层挂载会动树（reparent／move_child），不能在可见性传播、节点进出树的途中做，统一推到空闲帧。
 var _shade_queued := false
+## 开窗那一刻定格的整帧（原生 `Field_Basic_Capture` 写 `MapRes.map_scratch_image`）：
+## 栈空时第一扇窗层入栈前抓一次，同一栈里的子窗（确认框、二级页）都复用它；
+## 栈空了才放掉，下一次开窗重新抓。
+var _background: Image
 
 
 ## 窗口自己状态变了（可见性／开合相位）就调它同步一次：开着的入栈，关掉的出栈。
@@ -63,6 +67,7 @@ func _push(layer: CanvasItem, kind: Kind, previous: Previous) -> bool:
 	if _index_of(layer) >= 0:
 		_sync_shade()
 		return false
+	var session_start := _entries.is_empty()
 	var host := layer.get_parent()
 	_supersede(host, kind, previous)
 	_entries.append({"layer": layer, "host": host, "kind": kind, "hidden": false})
@@ -74,7 +79,10 @@ func _push(layer: CanvasItem, kind: Kind, previous: Previous) -> bool:
 	var on_exit_tree := _on_tree_exited.bind(layer)
 	if not layer.tree_exited.is_connected(on_exit_tree):
 		layer.tree_exited.connect(on_exit_tree)
-	_sync_shade()
+	if session_start:
+		_begin_window_session(layer)
+	else:
+		_sync_shade()
 	return true
 
 
@@ -123,6 +131,39 @@ func any_open() -> bool:
 ## 整个栈共用的背景层；还没建过或已被宿主释放时为 null。
 func shade() -> ScreenShade:
 	return _shade if _shade != null and is_instance_valid(_shade) else null
+
+
+## 当前定格的整帧；不在窗层会话里时为 null。
+func background() -> Image:
+	return _background
+
+
+## 换掉定格的整帧并立刻让背景层改用它（抓帧器与用例的入口）。
+func set_background(image: Image) -> void:
+	_background = image if image != null and not image.is_empty() else null
+	if _shade != null and is_instance_valid(_shade):
+		_shade.set_snapshot(_background)
+
+
+## 窗层会话的第一扇窗：先让它在这一帧里不画，等宿主把 HUD 收起后抓一整帧，再把窗层放出来。
+## 抓到的图就是原生 `Field_Basic_Capture` 写进 `MapRes.map_scratch_image` 的那一张
+## （`Map_Draw` + `Object_procDRAW`，不含 HUD、也不含窗本身）；之后同一会话里的子窗都画
+## 这一张，背景完全静止。抓帧必须在「窗层出现前」完成：实时采样（`hint_screen_texture`）
+## 要渲染器自己拷 back buffer，拷到的帧可能与窗层下面的实际画面不一致——实测飞艇地图
+## 下半截的图块在背景层里整块消失（`CanvasLayer` 的背景还在、图块没了）。
+func _begin_window_session(layer: CanvasItem) -> void:
+	if layer == null:
+		return
+	# 这一帧先不把窗层画进去：只关绘制、不改可见性，`any_open()` 与页面状态都不受影响。
+	var previous_modulate := layer.modulate
+	layer.modulate.a = 0.0
+	await RenderingServer.frame_post_draw
+	var viewport := get_viewport()
+	var texture: ViewportTexture = viewport.get_texture() if viewport != null else null
+	set_background(texture.get_image() if texture != null else null)
+	if is_instance_valid(layer):
+		layer.modulate = previous_modulate
+	_sync_shade()
 
 
 ## 入栈顺序的快照（栈底在前），测试与诊断用。
@@ -178,11 +219,16 @@ func _apply_shade() -> void:
 	_shade_queued = false
 	var bottom := _bottom_layer()
 	if bottom == null:
+		# 栈空了：只收起背景层；定格帧保持到下一次会话抓到新帧为止（换页时栈会瞬间变空，
+		# 这期间不能退回实时采样）。
 		if _shade != null and is_instance_valid(_shade):
+			# 背景层自己会在隐藏时放掉快照。
 			_shade.hide()
 		return
 	var shade_instance := _ensure_shade()
 	_mount_under(shade_instance, bottom)
+	# 每次挂载都补一次定格图：背景层隐藏时自己会把它放掉（`ScreenShade` 的可见性回流）。
+	shade_instance.set_snapshot(_background)
 	shade_instance.show()
 
 

@@ -7,7 +7,8 @@ extends ColorRect
 ## 原生 `Field_Basic_Capture`／`Battle_info_Capture` 在第一扇窗口打开前把整帧画面写进
 ## `MapRes.map_scratch_image`，之后所有窗口层（含嵌套窗口）每帧 `Map_Copy()` 都拷同一张；
 ## 因此需要定格背景的调用方通过 `set_snapshot()` 传一张快照；不传时直接采样实时屏幕，
-## 本脚本只负责把这张图连同半透明黑一起画出来。
+## 本脚本只负责把这张图连同半透明黑一起画出来。`UiWindows` 在一个窗层会话开始时总会传一张
+## （原生 `Field_Basic_Capture` 的位置），所以正常情况下走的都是定格帧。
 
 ## 逻辑分辨率 400×240（显示 800×480 的 2 倍）。原生 FillBLUR 在 400×240 缓存上按整像素取点，
 ## 放大后步长仍是 1 个逻辑像素。

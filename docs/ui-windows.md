@@ -42,8 +42,13 @@
 
 模糊与压暗在 `menu_map_blur.gdshader` 里做：3×3 盒式模糊（步长固定 1 个逻辑像素）叠加
 `COLOR.a = 0.5` 的压暗，对应原生 `Field_Basic_Capture`／`Battle_info_Capture` 的
-`JC_grpFillBLUR`。默认采样实时屏幕，所以窗层下面的静止画面就是定格画面；需要定格某一张
-`Image` 时调用 `ScreenShade.set_snapshot()`。
+`JC_grpFillBLUR`。这张图按原生一样**只抓一次**：会话的第一扇窗层入栈时，先让这一扇不进绘制
+（只把 `modulate.a` 置 0，不改可见性，`any_open()` 与页面状态都不受影响），等宿主把 HUD 收起后的
+那一帧画完再读回整帧（`UiWindows.background()`）；同一会话里的子窗（确认框、二级页）共用
+这一张，栈空了才换掉。所以背景是**定格帧**、不是实时屏幕——直接采样 `hint_screen_texture`
+要渲染器自己拷 back buffer，拷到的帧可能与窗层下面的实际画面不一致（2026-11-29 实测：飞艇
+地图的下半截图块在背景层里整块消失，`CanvasLayer` 的背景还在）。需要换一张时调
+`UiWindows.set_background()`／`ScreenShade.set_snapshot()`。
 
 ## 4. 接入方式
 
@@ -61,11 +66,12 @@
 - **冻结判据**：`WindowTransition.any_open()` 转发到 `UiWindows.any_open()`，野外据此停住推进
   （`field_runtime` 的 `_field_paused()`）。
 
-管理器不抓帧、不销毁页面、不替页面决定生命周期；它只维护栈、可见性和背景层的挂载位置。
-背景层挂载会改树，所以统一推迟到空闲帧（`_apply_shade.call_deferred()`）执行。
+管理器只抓这一张定格帧（`_begin_window_session()`），不销毁页面、不替页面决定生命周期；
+它维护栈、可见性、定格帧与背景层的挂载位置。挂载会改树，所以统一推迟到空闲帧
+（`_apply_shade.call_deferred()`）执行。
 
 ## 5. 验证
 
 `tests/unit/test_window_manager.gd` 覆盖：背景层紧贴窗层前面、第二个窗口顶掉第一个、
-确认框与窗口共存、`keep_previous` 的恢复、最后一扇收起后背景层与冻结判据一起复位，
+确认框与窗口共存、会话首窗定格一帧且子窗复用同一张、`keep_previous` 的恢复、最后一扇收起后背景层与冻结判据一起复位，
 以及主菜单子页里的窗框（`settings_view`）自己入栈／回标题页出栈。
