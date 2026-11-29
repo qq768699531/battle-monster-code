@@ -498,3 +498,11 @@ func test_petrify_caps_damage_at_one() -> void:
 	assert_eq([int(battle._hit(3, 0, false, 100, pool, false).damage),
 		int(battle._hit(3, 0, true, 100, pool, false).damage)], [1, 1],
 		"石化把普攻与技能伤害都压到 1")
+
+## 诱惑（槽 8）：原生 Battle_objARMY／ENEMY 把目标翻到自己一侧（±3）。
+func test_charm_redirects_targets_to_the_same_side() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	assert_eq([battle._charm_target(3, 0), battle._charm_target(3, 4),
+		battle._charm_target(0, 4), battle._charm_target(0, 1)], [3, 4, 1, 1],
+		"我方被诱惑打我方 0 号，敌方被诱惑打敌方 1 号；已在本侧的不动")

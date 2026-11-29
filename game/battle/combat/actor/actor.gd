@@ -4,6 +4,9 @@ extends Control
 
 var _hit_revision := 0
 var _status_stacks: Dictionary = {}
+var _status_nodes: Dictionary = {}
+
+const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 
 
 func present(ball: Dictionary, pose: Dictionary) -> void:
@@ -19,28 +22,34 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 			revision != _hit_revision)
 		_hit_revision = revision
 	$Statuses.scale.x = -1.0 if int(ball.direction) == 1 else 1.0
-	_present_status($Statuses/Weakness, ball, StatusEffect.Code.WEAKNESS, StatusEffect.Icon.WEAKNESS)
-	_present_status($Statuses/Seal, ball, StatusEffect.Code.SEAL, StatusEffect.Icon.SEAL)
-	_present_status($Statuses/Petrify, ball, StatusEffect.Code.PETRIFY, StatusEffect.Icon.PETRIFY)
-	_present_status_any($Statuses/Poison, ball, StatusEffect.POISON_CODES, StatusEffect.Icon.POISON)
+	_present_statuses(ball)
 
 
-## 多槽共用同一枚图标的状态（中毒 27／28／29）。
-func _present_status_any(effect: Node2D, ball: Dictionary, codes: Array, action: int) -> void:
+## 按当前状态表重建图标：只画 `StatusEffect.ICONS` 里已取证的槽；
+## 位置与原生 `Param_activeDraw` 一样都放在同一锚点，后插入的（槽号大的）盖在前面的上面。
+func _present_statuses(ball: Dictionary) -> void:
 	var statuses: Dictionary = ball.get("statuses", {})
-	var stacks := 0
-	for code: int in codes:
-		if statuses.has(code):
-			stacks += int(statuses[code].stacks)
-	var active: bool = stacks > 0 and ball.hp != null and int(ball.hp) > 0
-	if active and (not effect.visible or _status_stacks.get("poison", 0) != stacks):
-		effect.restore_playback({"identity": "obj/b_effect", "action": action,
-			"direction": 0, "looped": false, "time": 0.0})
-		var player: AnimationPlayer = effect.get_node("Content").get_child(0).get_node("AnimationPlayer")
-		if not player.animation_finished.is_connected(_status_started.bind(effect, action)):
-			player.animation_finished.connect(_status_started.bind(effect, action))
-		_status_stacks["poison"] = stacks
-	effect.visible = active
+	var wanted: Array[int] = []
+	for code: int in statuses:
+		if StatusEffect.ICONS.has(code):
+			wanted.append(code)
+	wanted.sort()
+	for code: int in _status_nodes.keys().duplicate():
+		if not wanted.has(code):
+			var stale: Node2D = _status_nodes[code]
+			if is_instance_valid(stale):
+				stale.visible = false
+				stale.queue_free()
+			_status_nodes.erase(code)
+	for code: int in wanted:
+		var node: Node2D = _status_nodes.get(code)
+		if node == null or not is_instance_valid(node):
+			node = StatusIconScene.instantiate()
+			$Statuses.add_child(node)
+			node.position = Vector2(-36, 0)
+			node.visible = false
+			_status_nodes[code] = node
+		_present_status(node, ball, code, int(StatusEffect.ICONS[code]))
 
 
 func _present_status(effect: Node2D, ball: Dictionary, code: int, action: int) -> void:

@@ -13,8 +13,15 @@ func test_petrify_and_poison_icons_follow_statuses() -> void:
 		27: {"stacks": 1, "remaining": 3},
 	}}
 	actor_like.present(ball, {})
-	assert_true(actor_like.get_node("Statuses/Petrify").visible, "石化图标可见")
-	assert_true(actor_like.get_node("Statuses/Poison").visible, "中毒图标可见")
+	assert_eq(_visible_icons(actor_like), 2, "石化与中毒图标都画出来")
 	ball["statuses"] = {}
 	actor_like.present(ball, {})
-	assert_false(actor_like.get_node("Statuses/Petrify").visible, "清掉状态后图标收起")
+	assert_eq(_visible_icons(actor_like), 0, "清掉状态后图标收起")
+
+
+func _visible_icons(actor_like: Control) -> int:
+	var count := 0
+	for child: Node in actor_like.get_node("Statuses").get_children():
+		if child is CanvasItem and child.visible:
+			count += 1
+	return count

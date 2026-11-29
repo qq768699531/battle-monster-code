@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://game/battle/combat/actor/actor.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/pose/pose.tscn" id="pose"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="effect"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -14,22 +13,6 @@ script = ExtResource("script")
 
 [node name="Statuses" type="Node2D" parent="."]
 position = Vector2(0, 20)
-
-[node name="Weakness" parent="Statuses" instance=ExtResource("effect")]
-visible = false
-position = Vector2(-36, 0)
-
-[node name="Seal" parent="Statuses" instance=ExtResource("effect")]
-visible = false
-position = Vector2(-36, 0)
-
-[node name="Petrify" parent="Statuses" instance=ExtResource("effect")]
-visible = false
-position = Vector2(-36, 0)
-
-[node name="Poison" parent="Statuses" instance=ExtResource("effect")]
-visible = false
-position = Vector2(-36, 0)
 
 [node name="TargetHit" type="Button" parent="."]
 visible = false

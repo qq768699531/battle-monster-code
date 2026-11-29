@@ -968,6 +968,27 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 	return _status_hit(attacker_index, target_index, code)
 
 
+## 原生的目标解析：`Battle_objARMY(n2, n2_1)` 在 `+156`（槽 8）非 0 时返回
+## `n2_1 + 3` 或 `n2_1`——也就是「同一侧」的那一只；本工程按
+## 0–2 敌方、3–5 我方 编号，所以诱惑把目标在 `±3` 上翻边。
+func _charm_target(actor_index: int, target: int) -> int:
+	var next := target
+	if actor_index < 3:
+		next = target - 3 if target >= 3 else target
+	else:
+		next = target + 3 if target < 3 else target
+	if next == target:
+		return target
+	# 同侧目标已经空／倒下时，原生拿同一侧最近的一只；拿不到则保持原目标。
+	var first := 0 if actor_index < 3 else 3
+	if next < 0 or next >= balls.size() or balls[next].is_empty() or int(balls[next].hp) <= 0:
+		for index in range(first, first + 3):
+			if index < balls.size() and not balls[index].is_empty() and int(balls[index].hp) > 0:
+				return index
+		return target
+	return next
+
+
 ## 状态 12 只在中毒时被选中（`Battle_Poison_init` 的入口是毒回合），所以被动 57 的回血也只随
 ## 毒槽发生：没有任何毒槽时不回血。
 static func _has_poison(statuses: Dictionary) -> bool:
@@ -1419,6 +1440,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {}) -> Dictiona
 	# 都取 `obj+264`，玩家在目标面板选的都不算。
 	if action != "guard" and int(ball["priority"]) > 0:
 		target = int(ball["designated_target"])
+	# 原生 `Battle_objARMY`／`Battle_objENEMY`：诱惑（槽 8）把目标换到自己一侧。
+	if action != "guard" and ball.get("statuses", {}).has(StatusEffect.Code.CHARM):
+		target = _charm_target(actor_index, target)
 	if action != "guard" and not targets().has(target):
 		return {"ok": false, "error": "目标不在原有效敌方候选中"}
 
