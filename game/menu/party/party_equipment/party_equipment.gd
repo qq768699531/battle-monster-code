@@ -77,6 +77,8 @@ func _render_party_equipment() -> void:
 				grade = host._native_grade_color(grade_index, false)
 			quantity = int(item.quantity)
 		cell.present_cell(icon, frame, selected, grade, quantity)
-	%DetailFrame.present(host, rows[host.selected_equipment_index]
-		if host.selected_equipment_index < rows.size() else {}, 1)
+	var selected: Dictionary = rows[host.selected_equipment_index] \
+		if host.selected_equipment_index < rows.size() else {}
+	%DetailFrame.present_id(int(selected.get("id", -1)),
+		maxi(1, int(selected.get("quantity", 1))), 1)
 	host._pages.items._update_scrollbar(%Scrollbar, selected_row, capacity / 6)

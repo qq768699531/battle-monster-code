@@ -118,9 +118,8 @@ func _render() -> void:
 		cell.get_node("QuantityNumber").visible = int(item.get("quantity", 0)) > 1
 		cell.get_node("QuantityNumber").present(str(item.get("quantity", 0)))
 	var item: Dictionary = rows[selected] if selected < rows.size() else {}
-	%DetailFrame.present_item(item, 4 if mode == "capture" else 0,
-		_presentation.item_name(item), _presentation.item_explanation(item),
-		_presentation.item_color(item), _presentation.message)
+	%DetailFrame.present_id(int(item.get("id", -1)), maxi(1, int(item.get("quantity", 1))),
+		4 if mode == "capture" else 0)
 	%Scrollbar.call("set_page", row, capacity / 6)
 
 

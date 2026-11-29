@@ -2,17 +2,32 @@ extends Panel
 ## 物品说明框：名称、正文、图标与箭头。
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
 @onready var _title_color: Color = $HeaderClip/SelectedItem.color
 
 
-func present(host: Control, selected: Dictionary, category: int) -> void:
-	present_item(selected, category, host._native_item_name(selected),
-		host._native_item_explanation(selected),
-		host._native_grade_color(int(selected.get("grade_index", -1)), false), host._menu_text)
+## 页面只传物品 id／数量／类别；名称、说明、品级色都在组件内部解析。
+func present_id(item_id: int, quantity: int = 1, category: int = 0) -> void:
+	var assets := get_node_or_null("/root/AssetCatalog")
+	var catalog: GameplayData = assets.load_gameplay_catalog() if assets != null else null
+	var record: ItemDefinition = catalog.item(item_id) if catalog != null else null
+	if record == null:
+		_present({}, category, "", "", null, Callable())
+		return
+	var row := MenuModel.item_row(record)
+	row["quantity"] = maxi(1, quantity)
+	var explanation := MenuModel.native_item_explanation(row,
+		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
+	var item_name: String = assets.text_message("common/item_basic.dat", record.name_record) \
+		if not record.name_record.is_empty() else ""
+	_present(row, category, item_name, explanation,
+		SlotGrade.of(int(record.grade_index), false),
+		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
 
 
-func present_item(selected: Dictionary, category: int, item_name: String, explanation: String,
+func _present(selected: Dictionary, category: int, item_name: String, explanation: String,
 		grade_color: Variant, message: Callable) -> void:
 	$HeaderClip.visible = not selected.is_empty()
 	$ExplanationArrow.visible = not selected.is_empty() and category != 1
@@ -45,12 +60,13 @@ func present_item(selected: Dictionary, category: int, item_name: String, explan
 				metric.get_node("Number").present("%d%%" % slots[index])
 	else:
 		var descriptions := PackedStringArray()
-		var slots: Array = selected.get("detail_slots", [])
-		for index in [6, 8, 7, 9]:
-			if index < slots.size() and slots[index] != 0:
-				var message_id: int = {6: 179, 8: 180, 7: 181, 9: 182}[index]
-				descriptions.append(str(message.call(message_id)).replace("%d",
-					str(slots[index])).replace("%%", "%"))
+		if message.is_valid():
+			var slots: Array = selected.get("detail_slots", [])
+			for index in [6, 8, 7, 9]:
+				if index < slots.size() and slots[index] != 0:
+					var message_id: int = {6: 179, 8: 180, 7: 181, 9: 182}[index]
+					descriptions.append(str(message.call(message_id)).replace("%d",
+						str(slots[index])).replace("%%", "%"))
 		if not explanation.is_empty():
 			descriptions.append(explanation)
 		_present_lines("\n".join(descriptions))

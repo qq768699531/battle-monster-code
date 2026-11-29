@@ -131,7 +131,8 @@ func _render_network() -> void:
 	var offer: Dictionary = _offers[host.selected_network_index] \
 		if host.selected_network_index < _offers.size() else {}
 	$Price.present(offer.cash_price if not offer.is_empty() else 0)
-	$Description.present(host, offer if host.network_navigation_open else {}, 5)
+	$Description.present_id(int(offer.get("id", -1)) if host.network_navigation_open else -1,
+		int(offer.get("quantity", 1)), 5)
 
 
 func _describe_offer(entry: Variant, _index: int) -> Dictionary:

@@ -165,7 +165,7 @@ func _render_items() -> void:
 func _present_details(rows: Array, book: bool) -> void:
 	$DetailFrame.visible = not book
 	$BookDetailFrame.visible = book
-	$DetailFrame.present(host, {}, host.selected_bag_category)
+	$DetailFrame.present_id(-1, 1, host.selected_bag_category)
 	$BookDetailFrame/HeaderClip.hide()
 	$BookDetailFrame/Recipe0.hide()
 	$BookDetailFrame/Recipe1.hide()
@@ -180,7 +180,8 @@ func _present_details(rows: Array, book: bool) -> void:
 		$BookDetailFrame/HeaderClip.show()
 		_present_book(selected)
 	else:
-		$DetailFrame.present(host, selected, host.selected_bag_category)
+		$DetailFrame.present_id(int(selected.get("id", -1)),
+		maxi(1, int(selected.get("quantity", 1))), host.selected_bag_category)
 
 
 func _present_book(selected: Dictionary) -> void:
