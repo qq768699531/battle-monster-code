@@ -381,6 +381,8 @@ func _describe_monster(entry: Variant, index: int) -> Dictionary:
 	var info := super._describe_monster(entry, index)
 	if info.get("marked", false):
 		info["marker_texture"] = _mix_check_marker()
+		# 已选格只保留选中效果（勾选/选中帧），不再叠加稀有度边框。
+		info["border"] = false
 	return info
 
 

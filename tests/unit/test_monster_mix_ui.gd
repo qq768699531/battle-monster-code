@@ -47,6 +47,9 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)
 	assert_true(view.primary_index == 0 and view.secondary_index == -1, "第一次点选主位")
+	var selected_frame := (view.get_node("Content/MonsterGrid").cell(0).get_node("Frame") as TextureRect)
+	assert_false(bool((selected_frame.material as ShaderMaterial).get_shader_parameter("grade_enabled")),
+		"已选精灵只保留选中效果，不叠加稀有度边框")
 	assert_false(view.get_node("Content/MixButton").visible, "只选一只不出现 MIX")
 	assert_eq(view.sub_state, 0, "选一只不进确认框")
 	view._select_monster(1)

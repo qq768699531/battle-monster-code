@@ -171,7 +171,7 @@ func _render() -> void:
 			if entry != null and _describe.is_valid() else {}
 		# 有内容的栏位至少白框（稀有度只换颜色）；空位/禁用位没有品级，不画边框但空位可选中。
 		var grade: Variant = null
-		if entry != null:
+		if entry != null and bool(info.get("border", true)):
 			grade = info.get("grade")
 			if not grade is Color or (grade as Color).a <= 0.0:
 				grade = DEFAULT_BORDER
