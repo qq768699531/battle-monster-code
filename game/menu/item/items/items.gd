@@ -12,9 +12,34 @@ func _ready() -> void:
 	for category in range(ItemKind.BAG_COUNT):
 		var button: Button = $Categories.get_child(category)
 		button.pressed.connect(func(): host.select_bag_category(category))
-	for slot in range(12):
-		var button: Button = $Grid.get_child(slot)
-		button.pressed.connect(func(): host._select_inventory_item(_first_index + slot))
+	$Grid.focused.connect(_on_item_focused)
+	$Grid.activated.connect(_on_item_activated)
+
+
+func _on_item_focused(index: int) -> void:
+	host.selected_item_index = index
+	host.item_focus = 1
+	host.item_navigation_open = true
+	host.notice = ""
+	host._render_content()
+
+
+func _on_item_activated(index: int) -> void:
+	host.selected_item_index = index
+	host.item_focus = 1
+	host.open_selected_item_actions()
+
+
+func _describe_item(entry: Variant, index: int) -> Dictionary:
+	var row: Dictionary = entry
+	var grade: Variant = host._native_grade_color(int(row.get("grade_index", -1)), false)
+	var icon_id: int = host._item_icon_id(int(row.get("id", -1)))
+	return {
+		"icon": host._assets.item_icon(icon_id) if icon_id >= 0 else null,
+		"grade": grade if grade is Color else null,
+		"quantity": int(row.get("quantity", 0)),
+		"marked": index == host.selected_item_index and host.item_navigation_open,
+	}
 
 
 func _scroll(direction: int) -> void:
@@ -111,10 +136,7 @@ func _render_items() -> void:
 	var money := ($MoneyOne if visible_rows == 1 else $MoneyTwo) as CurrencyAmount
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
-	var scrollbar: Control = $ScrollOne if visible_rows == 1 else $ScrollTwo
-	$ScrollOne.visible = visible_rows == 1
-	$ScrollTwo.visible = visible_rows == 2
-	_update_scrollbar(scrollbar, selected_row, capacity / 6)
+
 	var count: Control = $CountOne if visible_rows == 1 else $CountTwo
 	if count.configure(host._assets):
 		count.present("%d/%d" % [rows.size(), capacity])
@@ -128,33 +150,15 @@ func _render_items() -> void:
 		var selected: bool = host.item_navigation_open and category == host.selected_bag_category
 		icon.texture = host._item_frames[category][0 if selected else 1]
 		icon.material.set_shader_parameter("focused", selected and host.item_focus == 0)
-	for slot in range(12):
-		var cell := $Grid.get_child(slot) as ItemCell
-		var item_index := _first_index + slot
-		var has_item := item_index < rows.size()
-		var focused: bool = host.item_navigation_open and host.item_focus == 1 \
-			and item_index == host.selected_item_index
-		cell.visible = slot < 6 * visible_rows
-		cell.disabled = host.item_actions_open or host.item_discard_open
-		# 原生 `a6` 是「格号 < 上限」（`Menu_Item_DrawList@0x55360:139-155`），容量内的空格子照样用普通帧。
-		var frame: Texture2D = SlotFrame.frame_of(host._party_frames, item_index < capacity, focused)
-		var icon: Texture2D = null
-		var grade: Variant = null
-		var quantity := 0
-		if has_item:
-			var entry: Dictionary = rows[item_index]
-			quantity = int(entry.quantity)
-			var grade_index: Variant = entry.get("grade_index")
-			if grade_index is int:
-				grade = host._native_grade_color(grade_index, false)
-			var icon_id: int = host._item_icon_id(int(entry["id"]))
-			if icon_id >= 0:
-				icon = host._assets.item_icon(icon_id)
-		cell.present_cell(icon, frame, focused, grade, quantity)
+	$Grid.cell_frames = host._party_frames
+	$Grid.set_rows(visible_rows)
+	$Grid.focus_enabled = host.item_navigation_open and host.item_focus == 1
+	$Grid.bind(rows, capacity, _describe_item)
+	$Grid.set_cursor(host.selected_item_index)
 	_present_details(rows, visible_rows == 1)
 	$ActionAnchor/Actions.present()
 	if host.item_actions_open:
-		var cell: Control = $Grid.get_child(host.selected_item_index - _first_index)
+		var cell: Control = $Grid.cell(host.selected_item_index - _first_index)
 		var actions: Control = $ActionAnchor/Actions
 		$ActionAnchor.global_position = Vector2(
 			minf(cell.get_global_rect().end.x,
