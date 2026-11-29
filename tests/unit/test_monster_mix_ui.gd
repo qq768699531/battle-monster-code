@@ -31,16 +31,21 @@ func _view(count := 3) -> Control:
 	return view
 
 
-func test_cancel_all_selection_clears_the_preview() -> void:
+func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 	var view := _view()
 	view._select_monster(0)
 	view._select_monster(1)
 	view._select_monster(0)
+	assert_true(view.primary_index == 1 and view.secondary_index == -1,
+		"取消主位时副位提升为主位")
+	assert_true(view.get_node("Content/Portraits/Primary").visible,
+		"还剩一只时继续预览")
+	assert_false(view.get_node("Content/MixButton").visible, "只剩一只时 MIX 收起")
+	view._select_monster(1)
 	assert_true(view.primary_index == -1 and view.secondary_index == -1,
-		"取消主位时副位一起清空")
+		"再取消最后一只")
 	assert_false(view.get_node("Content/Portraits/Primary").visible,
-		"全部取消后不再把第一次选中的精灵留在预览框")
-	assert_false(view.get_node("Content/MixButton").visible, "MIX 也收起")
+		"两只都取消后不再预览")
 
 
 func test_selected_stone_shows_center_cell_and_marker() -> void:

@@ -235,16 +235,13 @@ func _press_ok() -> void:
 	if species == null:
 		return
 	var index := int(entry["index"])
-	# 再次点击已选格取消该格；取消主位时副位一起清空（主位是配对的前提）。
-	# 两只都取消后，底部预览也一并收起，等下次移动光标或重新选中再出现。
+	# 任选/任意取消，最多两只：取消主位时把副位提升为主位，另一只保留。
 	if index == primary_index:
-		primary_index = -1
+		primary_index = secondary_index
 		secondary_index = -1
-		_preview_suppressed = true
+		_preview_suppressed = primary_index < 0
 	elif index == secondary_index:
 		secondary_index = -1
-		if primary_index < 0:
-			_preview_suppressed = true
 	elif primary_index < 0:
 		primary_index = index
 		_preview_suppressed = false
