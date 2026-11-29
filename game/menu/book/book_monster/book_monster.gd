@@ -98,12 +98,8 @@ func _ready() -> void:
 		var material := ShaderMaterial.new()
 		material.shader = GRAY_SHADER
 		tab.get_node("Frame").material = material
-	for index in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
-		var cell := $Content.get_node("Cell%d" % index) as ItemCell
-		cell.pressed.connect(_select_slot.bind(index))
-		# 格组件（`item_cell` 的呼吸轨）自带一条 0→63 的呼吸，但 `Menu_mon_DrawBookList` 全文没有
-		# `GRP_MODE_BRIGHT`（格框直接走 `Menu_winDrawIcon16`），图鉴格亮度恒定。
-		cell.get_node("Frame/Breath").stop()
+	$Content/Grid.focused.connect(_on_grid_focused)
+	$Content/Grid.activated.connect(_on_grid_activated)
 	$Content/AcceptHit.pressed.connect(_accept)
 	$Content/BackHit.pressed.connect(_back)
 	$Confirm.transition_finished.connect(_confirm_finished)
@@ -373,21 +369,10 @@ func _select_category(index: int) -> void:
 	_render()
 
 
-func _select_slot(slot: int) -> void:
-	var target := scroll + slot
-	# 状态 16 没有登记触控区（`Menu_mon_DrawBookList` 全文没有 `EFC_mainTouchSET`）；本工程的格
-	# 仍是真实 Button，沿用一级页「点光标格 = OK」的同一条规则（`mastery_view.press_row`）。
-	if mode == Mode.STARTER and grid_mode and target == cursor:
-		_open_confirm()
-		return
+func _select_slot(index: int) -> void:
+	cursor = index
 	grid_mode = true
-	cursor = target
-	var chosen := Book.monster_scroll(cursor, scroll)
-	if chosen == scroll:
-		_render()
-	else:
-		scroll = chosen
-		_render()
+	_render()
 
 
 func _step(delta: int, enter := true) -> void:
@@ -434,39 +419,58 @@ func _render_tabs() -> void:
 
 
 func _render_grid() -> void:
+	var grid := $Content/Grid
+	grid.cell_frames = _cell_frames
+	grid.set_rows(Book.MONSTER_ROWS)
+	grid.focus_enabled = grid_mode
+	grid.bind(range(Book.MONSTER_SLOTS), Book.MONSTER_SLOTS, _describe_slot)
+	grid.set_cursor(cursor)
+	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
-		var row := scroll + slot
-		var cell := $Content.get_node("Cell%d" % slot) as ItemCell
-		# 原生 `Menu_winDrawIcon16` 的帧 2／3（X）只给超出 22 条记录的格子；
-		# 记录范围内但还没获得的格子仍是普通格（帧 0／1），只是不画精灵。
-		var exists := Book.monster_slot_exists(category, row)
-		var found := exists and Book.contains(_knowledge, Book.BOOK_MONSTERS,
-			Book.monster_id(category, row))
-		var focused := grid_mode and row == cursor
-		cell.set_frame_texture(_cell_frames[SlotFrame.index(exists, focused)])
-		cell.set_grade(null)
+		grid.cell(slot).get_node("Frame/Breath").stop()
+	var page_start := int(cursor / (Book.MONSTER_COLUMNS * Book.MONSTER_ROWS)) * \
+		(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS)
+	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
+		var row := page_start + slot
+		var cell := grid.cell(slot) as ItemCell
+		var found := Book.monster_slot_exists(category, row) and \
+			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
 		var monster: Node2D = cell.get_node("Clip/Monster")
 		monster.visible = found
 		if not found:
 			continue
 		var species := Book.monster_id(category, row)
-		var record: MonsterDefinition = _catalog.monster(species)
-		var rarity: int = record.attribute_entry if record != null else -1
-		if rarity in range(SlotGrade.BALL_GRADE_RGB.size()):
-			cell.set_grade(SlotGrade.BALL_GRADE_RGB[rarity])
 		if not monster.present(MonsterAnimation.battle_identity(species), 0, 0):
 			push_error(monster.last_error)
-		# 原生只把 `MainData.frames_since_canvas_change` 交给光标格
-		# （`v24 && FieldData_2 == FieldData_1`），其余格传 0，即停在第一帧。
-		monster.set_running(focused, true)
+		monster.set_running(grid_mode and row == cursor, true)
 		monster.position = _icon_anchor(species)
-	_update_scrollbar()
 
 
-func _update_scrollbar() -> void:
-	var scrollbar: Control = $Content/Scroll
-	var pages: int = (Book.MONSTER_SLOTS + Book.MONSTER_COLUMNS - 1) / Book.MONSTER_COLUMNS
-	scrollbar.call("set_page", cursor / Book.MONSTER_COLUMNS, pages)
+func _describe_slot(row: int, _slot: int) -> Dictionary:
+	if not Book.monster_slot_exists(category, row):
+		return {}
+	var found := Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
+	if not found:
+		return {}
+	var record: MonsterDefinition = _catalog.monster(Book.monster_id(category, row))
+	var rarity: int = record.attribute_entry if record != null else -1
+	return {"grade": SlotGrade.BALL_GRADE_RGB[rarity] \
+		if rarity in range(SlotGrade.BALL_GRADE_RGB.size()) else null}
+
+
+func _on_grid_focused(index: int) -> void:
+	grid_mode = true
+	cursor = index
+	_render()
+
+
+func _on_grid_activated(index: int) -> void:
+	cursor = index
+	grid_mode = true
+	if mode == Mode.STARTER:
+		_open_confirm()
+	else:
+		_render()
 
 
 func _render_detail() -> void:
