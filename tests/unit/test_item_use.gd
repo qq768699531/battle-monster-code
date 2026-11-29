@@ -4,6 +4,7 @@ const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd"
 const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const Story = preload("res://engine/data/story/story.gd")
 
 
 func _item(group: int, index: int) -> Dictionary:
@@ -78,3 +79,26 @@ func test_random_ball_pushes_a_stack_message() -> void:
 	MessageStack.active = previous
 	assert_eq(stack.last.size(), 1, "推了一条栈消息")
 	assert_true(str(stack.last[0][1]).contains("获得"), "正文应含「获得」：" + str(stack.last[0][1]))
+
+## 忘却的咒语书（第 7 组 15）：直用类道具在菜单里也要按 Ball_stdUseEx 推 msg 500
+## 「主人公能力值初始化.」，之前直用分支清掉 notice、什么都不推。
+func test_ability_recovery_pushes_the_native_message() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["parameter"]["development"]["points"] = 0
+	progress["parameter"]["development"]["allocated"] = [1, 2, 3]
+	progress["inventory"] = {"7015": 1}
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_item_index = 0
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous = MessageStack.active
+	MessageStack.active = stack
+	var used: bool = menu.use_selected_item()
+	MessageStack.active = previous
+	assert_true(used, "忘却的咒语书能直接使用")
+	assert_eq(stack.last.size(), 1, "推了一条栈消息")
+	assert_true(str(stack.last[0][1]).contains("主人公能力值初始化"),
+		"正文是原生 msg 500：" + str(stack.last[0][1]))
+	assert_eq(int(progress["parameter"]["development"]["points"]), 6, "已分配点退回能力点")
