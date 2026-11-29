@@ -49,6 +49,13 @@ var _background: Image
 ## 背景层自己要是也被抓进去，画快照时就会再压暗一次（两次各压 50% ≈ 只余四分之一亮度），
 ## 看起来就是「不透明黑」而不是半透明模糊。
 var _captures_in_flight := 0
+## 背景层会话还开着：栈空过但没超过换页宽限期。换页时栈会瞬间变空（前一页收起、后一页入栈），
+## 这期间要沿用同一张定格帧、不重新抓帧也不收背景层，否则会闪一帧「没有半透明模糊」。
+var _session_open := false
+## 会话收尾的取消计数：栈空了先等宽限期，期间有窗入栈就 +1 取消收尾。
+var _session_epoch := 0
+## 栈空后等这么久都没有新窗，才真收背景层并放掉定格帧。
+const SESSION_GRACE_FRAMES := 2
 
 
 ## 窗口自己状态变了（可见性／开合相位）就调它同步一次：开着的入栈，关掉的出栈。
@@ -84,7 +91,10 @@ func _push(layer: CanvasItem, kind: Kind, previous: Previous) -> bool:
 	if not layer.tree_exited.is_connected(on_exit_tree):
 		layer.tree_exited.connect(on_exit_tree)
 	if session_start:
-		_begin_window_session(layer)
+		if _session_open:
+			_sync_shade()
+		else:
+			_begin_window_session(layer)
 	else:
 		_sync_shade()
 	return true
@@ -180,6 +190,7 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	# 背景层同样不能画：上一会话刚收起时它的隐藏还排在空中帧里，不先压住就会连自己
 	# 一起被抓进快照（叠两次压暗 = 近黑不透明），`_apply_shade` 在抓帧期间也不再放它出来。
 	_captures_in_flight += 1
+	_session_open = true
 	if _shade != null and is_instance_valid(_shade):
 		_shade.hide()
 	# 只改 modulate.a、不改可见性：`any_open()` 与页面状态照旧，宿主这一帧照常收 HUD。
@@ -194,6 +205,23 @@ func _begin_window_session(layer: CanvasItem) -> void:
 		layer.modulate.a = 1.0
 	_captures_in_flight -= 1
 	_sync_shade()
+
+
+## 栈空了先推一拍再决定：等 `SESSION_GRACE_FRAMES` 帧都没有新窗入栈，才收背景层并放掉
+## 定格帧（下一场重新抓）。期间有任何窗入栈都会 +1 `_session_epoch` 取消这次收尾。
+func _maybe_end_session() -> void:
+	_session_epoch += 1
+	var epoch := _session_epoch
+	for _frame in SESSION_GRACE_FRAMES:
+		await get_tree().process_frame
+		if epoch != _session_epoch:
+			return
+	if _bottom_layer() != null:
+		return
+	_session_open = false
+	_background = null
+	if _shade != null and is_instance_valid(_shade):
+		_shade.hide()
 
 
 ## 入栈顺序的快照（栈底在前），测试与诊断用。
@@ -252,11 +280,11 @@ func _apply_shade() -> void:
 		return
 	var bottom := _bottom_layer()
 	if bottom == null:
-		# 栈空了：只收起背景层；定格帧保持到下一次会话抓到新帧为止（换页时栈会瞬间变空，
-		# 这期间不能退回实时采样）。
-		if _shade != null and is_instance_valid(_shade):
-			# 背景层自己会在隐藏时放掉快照。
-			_shade.hide()
+		# 栈空了先别收：同一帧／下一帧可能马上又有窗入栈（换页），等宽限期再决定。
+		# 会话还开着就推迟收尾，而不是先把背景层藏掉。
+		if _session_open:
+			# 宽限期内可能马上又有窗入栈，不能先收。
+			_maybe_end_session()
 		return
 	var shade_instance := _ensure_shade()
 	_mount_under(shade_instance, bottom)

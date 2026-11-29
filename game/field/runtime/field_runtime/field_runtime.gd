@@ -1915,7 +1915,7 @@ func _close_shop() -> void:
 
 
 ## 原生 `Field_Item_List_mKeyPressed` 的第三行 → `SetNext(FIELD_STATE_ITEM_FOOD)`(15)。
-## 商店列表页留在树上（原生关窗后还要回来），这里只把它藏起来。
+## 商店列表页留在窗口栈里：食物制作页声明 `keep_previous`，由栈把它收起来（不出栈），关页后自动恢复。
 func _open_food_shop() -> void:
 	if story == null or _assets == null or food_view != null:
 		return
@@ -1924,13 +1924,12 @@ func _open_food_shop() -> void:
 	add_child(food_view)
 	food_view.closed.connect(_close_food_shop)
 	food_view.completed.connect(_shop_completed)
-	if shop_view != null:
-		shop_view.hide()
 	food_view.call("present", story, _assets)
 	_refresh()
 
 
 ## 原生 `Field_Item_Food_mRun`：关窗 −4 → `SetNext(ITEM_LIST, 2)`（光标回第三行）。
+## 商店列表页由窗口栈恢复（食物页声明的 `keep_previous`）；这里只把它重排到第三行。
 func _close_food_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
 		remove_child(food_view)
@@ -1938,7 +1937,6 @@ func _close_food_shop() -> void:
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
 		shop_view.call("present", story, _assets, shop_mode_code, 2)
-		shop_view.show()
 	else:
 		_close_shop()
 		return

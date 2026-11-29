@@ -123,6 +123,23 @@ func test_the_frozen_frame_is_captured_without_the_shade() -> void:
 	assert_gt(frozen.get_pixelv(center).r, 0.9, "快照是原画面，没有先被背景层压暗")
 
 
+## 换页（前一扇收起、后一扇入栈）不能重新抓帧、也不能在中间收掉背景层：栈空只是一瞬间，
+## 沿用同一张定格帧，窗层也不会被「抓帧时藏一帧」。
+func test_switching_windows_keeps_the_same_frozen_frame() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen, "第一扇窗抓到定格帧")
+	_first.hide()
+	_open(_second)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(UiWindows.background(), frozen, "换页沿用同一张定格帧，不重新抓帧")
+	assert_eq(_second.modulate.a, 1.0, "换页这一帧窗层不能被抓帧藏起来")
+	assert_true(UiWindows.shade().is_visible_in_tree(), "背景层没有中断")
+
+
 ## 抓帧撞上还没画出来的全黑帧时不能存：视口抓帧不透明（alpha 恒为 1），
 ## 只看 alpha 会把黑帧当内容存下来，画出来就是整屏不透明黑；应该退回实时采样。
 func test_a_black_frame_falls_back_to_the_live_screen() -> void:
@@ -159,7 +176,9 @@ func test_shade_leaves_with_the_last_window() -> void:
 	_first.hide()
 	await get_tree().process_frame
 	assert_false(UiWindows.any_open(), "窗层收起后恢复推进")
-	assert_false(shade.is_visible_in_tree(), "背景层跟着收起")
+	for _frame in Manager.SESSION_GRACE_FRAMES + 2:
+		await get_tree().process_frame
+	assert_false(shade.is_visible_in_tree(), "宽限期过完背景层跟着收起")
 
 
 ## 主菜单的环境设定等子页里的窗框（`settings_view` 自己、其它页的 `Frame`）是 `WindowTransition`，
