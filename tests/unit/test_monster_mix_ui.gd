@@ -31,6 +31,18 @@ func _view(count := 3) -> Control:
 	return view
 
 
+func test_cancel_all_selection_clears_the_preview() -> void:
+	var view := _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view._select_monster(0)
+	assert_true(view.primary_index == -1 and view.secondary_index == -1,
+		"取消主位时副位一起清空")
+	assert_false(view.get_node("Content/Portraits/Primary").visible,
+		"全部取消后不再把第一次选中的精灵留在预览框")
+	assert_false(view.get_node("Content/MixButton").visible, "MIX 也收起")
+
+
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)

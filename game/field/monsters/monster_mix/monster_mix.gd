@@ -68,6 +68,8 @@ const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
 
 var _outcome_record: Dictionary = {}
 var _check_marker: Texture2D
+## 主动取消掉全部选中后，底部不再把光标精灵当成“已选预览”继续画。
+var _preview_suppressed := false
 var _primary_home := 0.0
 var _secondary_home := 0.0
 
@@ -96,6 +98,7 @@ func present(story: Object, assets: Node) -> void:
 	primary_index = -1
 	secondary_index = -1
 	stone_index = -1
+	_preview_suppressed = false
 	_outcome_record = {}
 	_closing = false
 	$Bounds/Title.text = _text(Msg.Id.MONSTER_MIX_TITLE)
@@ -218,17 +221,24 @@ func _press_ok() -> void:
 		MessageStack.say_record(Msg.Id.MONSTER_MIX_REFUSED)
 		return
 	var index := int(entry["index"])
-	# 再次点击已选格取消该格；两只都选好后也不再自动进确认框，等下方 MIX 按钮（触控 48）或 Space。
+	# 再次点击已选格取消该格；取消主位时副位一起清空（主位是配对的前提）。
+	# 两只都取消后，底部预览也一并收起，等下次移动光标或重新选中再出现。
 	if index == primary_index:
 		primary_index = -1
+		secondary_index = -1
+		_preview_suppressed = true
 	elif index == secondary_index:
 		secondary_index = -1
+		if primary_index < 0:
+			_preview_suppressed = true
 	elif primary_index < 0:
 		primary_index = index
+		_preview_suppressed = false
 		if _has_equipment(entry):
 			MessageStack.say_record(Msg.Id.MONSTER_MIX_EQUIPMENT)
 	elif secondary_index < 0:
 		secondary_index = index
+		_preview_suppressed = false
 	_refresh()
 
 
@@ -385,6 +395,7 @@ func _mix_check_marker() -> Texture2D:
 
 func _monster_focused(_index: int) -> void:
 	if sub_state == Phase.MONSTER:
+		_preview_suppressed = false
 		_refresh_info()
 
 
@@ -527,8 +538,9 @@ func _refresh_portraits() -> void:
 	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	var primary := _monster_record(primary_index)
 	var secondary := _monster_record(secondary_index)
-	# 原生主位为空时，左位画当前观察（光标）的精灵；副位只在主位存在时画。
-	if primary.is_empty() and sub_state == Phase.MONSTER and cursor < _monsters.size():
+	# 原生主位为空时，左位画当前观察（光标）的精灵；取消全部选中后不再画预览。
+	if primary.is_empty() and not _preview_suppressed and sub_state == Phase.MONSTER and \
+			cursor < _monsters.size():
 		primary = _monster_record(int(_monsters[cursor]["index"]))
 	var primary_visible := not result and not primary.is_empty()
 	var secondary_visible := not result and not secondary.is_empty()
