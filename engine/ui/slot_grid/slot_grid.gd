@@ -20,6 +20,8 @@ const SCROLLBAR_WIDTH := 13.0
 const SCROLLBAR_HEIGHT := 33.0
 ## 四帧格底：范围内常态／选中、超范围常态／选中（`SlotFrame.Frame` 的顺序）。
 @export var cell_frames: Array[Texture2D] = []
+## 没有稀有度的物品统一用白框；是否画边框不再交给页面决定。
+const DEFAULT_BORDER := Color.WHITE
 
 var entries: Array = []
 ## 全局上限（精灵上限、袋容量等），决定总页数与空栏位数量。
@@ -99,10 +101,13 @@ func _render() -> void:
 		cell.disabled = entry == null
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
+		var grade: Variant = info.get("grade")
+		if entry != null and not grade is Color:
+			grade = DEFAULT_BORDER
 		var frame := _frame_for(index < capacity, focus_enabled and index == cursor)
 		if cell.has_method("present_cell"):
 			cell.call("present_cell", info.get("icon"), frame, focus_enabled and index == cursor,
-				info.get("grade"), info.get("quantity", 0), info.get("marked", false),
+				grade, info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
 	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
 	$Scrollbar.call("set_page", _page, pages)

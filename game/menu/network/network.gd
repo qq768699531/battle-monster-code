@@ -1,5 +1,8 @@
 extends Control
 
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+
 var host: Control
 var _offers: Array[Dictionary]
 var _confirm_armed := false
@@ -136,7 +139,13 @@ func _render_network() -> void:
 func _describe_offer(entry: Variant, _index: int) -> Dictionary:
 	var offer: Dictionary = entry
 	var icon_id: int = host._item_icon_id(int(offer["id"]))
+	var record: ItemDefinition = host.gameplay_catalog.item(int(offer["id"])) \
+		if host.gameplay_catalog != null else null
+	var grade: Variant = null
+	if record != null and record.type == ItemKind.Kind.SKILL_BOOK:
+		grade = SlotGrade.of(int(record.grade_index), false)
 	return {
 		"icon": host._assets.item_icon(icon_id) if icon_id >= 0 else null,
 		"quantity": int(offer.get("quantity", 0)),
+		"grade": grade,
 	}
