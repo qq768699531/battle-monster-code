@@ -2982,20 +2982,19 @@ func _enter_warp(warp: Dictionary) -> bool:
 
 ## 新手剧情门槛的唯一判定：原生在 `ParamData.current_event_resource_id <= 2`（剧情还没推进到
 ## 3 号事件之后）时拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38
-## 「现在无法存档」、`Menu_Option_mKeyPressed:37-40` 回 198；`Evt_stdINIT` 那侧把事件号写进
-## `ParamData`。本项目的事件号推进与原生不等价（见 `save_game` 的注释），所以等价条件是
-## 「没有可写的稳定快照」：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
-## 稳定在地图上（没有脚本在跑、`cursor == 0`）时恒为 false，正常存档与飞艇登船不受影响；
-## `story == null`（流程还没就绪）也算「未稳定」，这条判定只用于拒绝，不用于放行。
+## 「现在无法存档」、`Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
+## `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
+## 除教程门之外，还要有可写的稳定快照：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
+## 两道门任一不过就拒绝存档（放行只看两道门都过）。
 func story_unsettled() -> bool:
-	return story == null or story.stable_state().is_empty()
+	return story == null or not story.save_admitted() or story.stable_state().is_empty()
 
 
 ## 原生成功提示为消息 200「存档完毕」，它是 Box2 的 `Menu_win_Box2_DrawOk` 确认框
 ## （`Field_Save_mPaint:19-21` 的第三段），不是提示栈消息。原生还要求
 ## `current_event_resource_id > 2` 才允许存档（`Field_Basic_mKeyPressed` 的 FIELD_STATE_SAVE 分支与
-## `Menu_Option_mKeyPressed` 存档项），那道门在本项目换成了等价条件 `story_unsettled()`
-## （稳定快照为空即拒绝），拒绝时回原生记录 198／38。
+## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」一起收在 `story_unsettled()` 里，
+## 拒绝时回原生记录 198／38。
 func save_game() -> int:
 	if story == null:
 		note = "当前流程不稳定，无法保存。"
@@ -3030,6 +3029,9 @@ func save_game() -> int:
 func _commit_save() -> int:
 	if _store == null or story == null:
 		return ERR_UNAVAILABLE
+	# 教程没走完就不写盘：手动存档两处入口与自动存盘（合成／强化等）都归这一个出口。
+	if not story.save_admitted():
+		return ERR_BUSY
 	var state: Dictionary = story.stable_state()
 	if state.is_empty():
 		return ERR_BUSY
@@ -3038,8 +3040,8 @@ func _commit_save() -> int:
 
 ## 原生 `Field_Basic_mKeyPressed`：HELP 键（-10）先过
 ## `ParamData.current_event_resource_id > 2` 才 `FieldCanvas_SetNext(FIELD_STATE_SAVE)`，
-## 否则 `Game_infoInit` 报消息 38「现在无法存档」。本项目的事件号推进与原生不等价
-## （见 `save_game`），同一道门换成 `story_unsettled()`，拒绝时不进页、只推那条 38。
+## 否则 `Game_infoInit(-1, 38)`「现在无法存档」。这道门连同「稳定快照」一起收在
+## `story_unsettled()` 里，拒绝时不进页、只推那条 38。
 func _open_save() -> void:
 	if save_open or service_open() or story == null or not focused or menu_open or book_open or \
 			battle_view != null or world_map_view != null or not _encounter.is_empty() or \

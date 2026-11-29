@@ -31,6 +31,10 @@ const EXP_BONUS_DIVISOR := 5
 ## 存档校验上限：`validate_progress` 用 `_uint(parameter["moneyBalance"], MONEY_MAX)` 判钱；
 ## 加钱一律夹到这个上限（原生 `Param_moneySET` 的饱和值）。
 const MONEY_MAX := 999999999
+## 手动存档准入：原生 `ParamData.current_event_resource_id > 2` 才允许存档
+## （`Field_Basic_mKeyPressed` 与 `Menu_Option_mKeyPressed` 两处入口同一道门）。
+## 新手教程跑的是事件 0..2，事件号存在全局进度里；进事件 3 之后（即完成教程）永远放行。
+const TUTORIAL_LAST_EVENT := 2
 
 ## 原生事件记录第一个字段的 opcode（`Evt_stdPROC` 的动作号）。触发条件（`_trigger`）与
 ## 指令（`_instruction`）共用同一个数值空间：0–9 既是首记录的触发条件，也是可执行指令。
@@ -734,6 +738,9 @@ func initialize(continuing: bool = false) -> void:
 				legacy_member["brainCurrent"] = Battle.BRAIN_CURRENT_INITIAL
 			if not legacy_member.has("brainLimit"):
 				legacy_member["brainLimit"] = Battle.BRAIN_LIMIT
+	# 旧版本在教程中允许存档，留下过「教程临时精灵已入包、出战队伍为空」的档；
+	# 现在教程期已禁止存档（`save_admitted()`），读档时按 `Op.ADD_MONSTER` 的入队规则补一次。
+	_repair_tutorial_party()
 	map = _load("load_map", progress["mapId"])
 	# 原生 `Game_Next_mRun:17` 是 `Evt_stdINIT(ParamData.current_event_resource_id)`：
 	# 存档里的当前事件号在事件表里不存在时（事件链从末端结束过）也只是 `step_index = -1`，
@@ -1292,6 +1299,37 @@ func _recruit_starter(index: int) -> bool:
 	return true
 
 
+## 教程期旧存档的空队伍修复：只对没做完新手教程、背包里有精灵但出战队伍为空的档动手；
+## 已过教程的存档（`save_admitted()`）与背包也空的新档一律不动。
+func _repair_tutorial_party() -> void:
+	if save_admitted():
+		return
+	var stored: Variant = progress.get("partyOrder")
+	if stored is Array and not stored.is_empty():
+		return
+	var monsters: Array = SaveData.monsters(progress)
+	if monsters.is_empty():
+		return
+	var party: Array = []
+	for index in mini(monsters.size(), SaveData.PARTY_SIZE):
+		party.append(index)
+	progress["partyOrder"] = party
+
+
+## 原生 `Ball_stdPartyOn`：有空位就补进队尾，三名已满时先把最前面那只踢下去
+## （`Evt_stdPROC:1079-1081` 的 `Op.ADD_MONSTER` 分支）。
+func _join_party(s: Dictionary, index: int) -> void:
+	var party: Array = []
+	var stored: Variant = s.get("partyOrder")
+	if stored is Array:
+		party = stored
+	if party.size() >= SaveData.PARTY_SIZE:
+		party.pop_front()
+	if index >= 0 and not party.has(index):
+		party.append(index)
+	s["partyOrder"] = party
+
+
 ## 主精灵与两只同伴的物种：`Game_Book_Monster_mKeyPressed:85-94` 的
 ## `EFC_mainGetRAND() % 4 + 22 * ((流派 + 4) % 6)`／`% 4 + 22 * ((流派 + 2) % 6)`。
 func _starter_recruits(species: int, mastery: int) -> Array[int]:
@@ -1595,6 +1633,9 @@ func _instruction(opcode: int, p: Array) -> bool:
 			Book.discover_monster(s, int(p[0]))
 			# 原生事件建球同样经 `Ball_stdAddEx`，入包后清点一次精灵袋。
 			_check_monster_quest(int(p[0]))
+			# 原生 `Evt_stdPROC:1079-1081`：入包后再 `Ball_stdPartyOn`——第 3 个出战位
+			# 已占时先把 0 号踢下去。新手教程那三只临时精灵就是靠这一步顶满出战队伍。
+			_join_party(s, s["monsters"].size() - 1)
 		Op.WARP_ENABLE: s["warpEnabled"][str(p[0])] = (p[1] & 255) == 1
 		Op.REFRESH: _emit("changed")
 		Op.NPC_RECORDS:
@@ -2558,6 +2599,12 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 	_emit("focus", {"position": position})
 	_actors()
 	pump()
+
+
+## 手动存档准入：事件号还在新手教程（`<= 2`）时拒绝存档，做完教程后永久放行。
+## 事件号随进度写入存档，所以读档后仍然成立（原生 `ParamData.current_event_resource_id` 同理）。
+func save_admitted() -> bool:
+	return int(progress.get("eventId", 0)) > TUTORIAL_LAST_EVENT
 
 
 func stable_state() -> Dictionary:

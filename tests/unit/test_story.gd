@@ -409,6 +409,83 @@ func test_pseudo_experience_item() -> void:
 		"99 级再吃经验不升级、余数清零")
 
 
+## 原生 `Evt_stdPROC:1079-1081`：`Op.ADD_MONSTER` 入包后还要 `Ball_stdPartyOn`——有空位补进
+## 队尾，三名已满时先把 0 号踢下去。新手教程事件 0 的三只临时精灵就是靠这一步顶满出战队伍；
+## 之前只入包不入队，教程末尾的脚本战斗会因「当前队伍不足」卡死。
+func test_event_monsters_join_the_party() -> void:
+	var provider := _provider([
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.BATTLE, [9, 0, 0, 0, 0])])
+	provider.gameplay = Fixtures.data({
+		"monsters": [{"id": 49, "kind": 0,
+			"ability_inputs": [14, 13, 12, 11, 17, 16],
+			"attribute_inputs": [16, 4, 22, 2, 11, 2]}],
+		"script_battles": {9: {"constructors": [
+			[49, 10, 0, 0, 0, 0, 0, 0, -1, -1],
+			[49, 10, 0, 0, 0, 0, 0, 0, -1, -1],
+			[49, 10, 0, 0, 0, 0, 0, 0, -1, -1]]}},
+	})
+	var story = _story(provider)
+	assert_eq(story.progress.get("partyOrder", []), [0, 1, 2], "事件建的精灵入包后进队伍")
+	assert_true(story.combat != null and story.boundary.is_empty(),
+		"教程末尾的脚本战斗不再因为空队伍被拒")
+
+
+## 队伍已满时再建一只：先把 0 号踢下去，再补进队尾（原生 `Ball_stdPartyOff` + `PartyOn`）。
+func test_event_monster_evicts_first_when_party_full() -> void:
+	var provider := _provider([
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0])])
+	provider.gameplay = Fixtures.data({
+		"monsters": [{"id": 49, "kind": 0,
+			"ability_inputs": [14, 13, 12, 11, 17, 16],
+			"attribute_inputs": [16, 4, 22, 2, 11, 2]}],
+	})
+	var story = _story(provider)
+	assert_eq(story.progress.get("partyOrder", []), [1, 2, 3], "满队后建球：踢掉 0 号、新的补队尾")
+
+
+## 旧版本允许教程中存档，会留下「临时精灵在包里、出战队伍为空」的档；读档时按
+## `Op.ADD_MONSTER` 的入队规则补前三只（只对没做完教程的档动手）。
+func test_tutorial_save_with_empty_party_is_repaired() -> void:
+	var state: Dictionary = Story.initial_progress(0, 2)
+	state["eventId"] = 1
+	state.erase("partyOrder")
+	state["monsters"] = []
+	for _index in range(3):
+		state["monsters"].append({"species": 49, "level": 10,
+			"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0,
+			"hp": 0, "sp": 0})
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"monsters": [{"id": 49, "kind": 0,
+		"ability_inputs": [14, 13, 12, 11, 17, 16],
+		"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
+	var story = _story(provider, state)
+	assert_eq(story.progress.get("partyOrder", []), [0, 1, 2],
+		"教程期旧档的空队伍按 ADD_MONSTER 规则补上前三只")
+	# 已完成教程的存档不动：正常空队伍是合法状态。
+	var finished: Dictionary = state.duplicate(true)
+	finished["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	finished.erase("partyOrder")
+	var done = _story(_provider([]), finished)
+	assert_false(done.progress.has("partyOrder"), "过了教程的存档不补队伍")
+
+
+## 手动存档准入：原生 `ParamData.current_event_resource_id > 2`。
+## 教程跑的是事件 0..2，进事件 3 之后（教程完成）才允许存档。
+func test_save_admission_follows_tutorial() -> void:
+	var story = _story(_provider([]))
+	assert_false(story.save_admitted(), "事件 0（教程开头）不允许存档")
+	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT
+	assert_false(story.save_admitted(), "教程最后一号事件仍不允许存档")
+	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	assert_true(story.save_admitted(), "进事件 3（教程完成）后才允许存档")
+
+
 ## P0-8：脚本战斗的敌人可以是 `kind = 1` 的物种。原生建球只走 `Ball_stdSet` →
 ## `Item_stdSet` → `Item_datBasic` 的 `物种号 % 1000` 查表，没有物种种类闸门，
 ## 而出货表里 13 场脚本战斗的敌人就是 `kind = 1`（例如 51 的 31、75 的 92）。
