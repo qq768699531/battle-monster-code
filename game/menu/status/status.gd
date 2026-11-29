@@ -139,7 +139,7 @@ func _render_status() -> void:
 			frame_index = 8
 		tab.get_node("Icon").texture = host._status_frames[frame_index] \
 			if frame_index < host._status_frames.size() else null
-	for node in [$Title, $CharacterName, $Monster, $Error]:
+	for node in [$Title, $CharacterName, $Monster, $Error, $MasteryIcon]:
 		node.hide()
 	var hero: bool = host.selected_status_page == 0
 	for node in [$Cards, $Gradient, $Metric0, $Metric1, $Metric2, $Metric3,
@@ -219,6 +219,12 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 		metric.get_node("Unknown").visible = not metric.get_node("Number").visible
 	$Points/Icon.texture = host._status_indicator_frames[5] \
 		if host._status_indicator_frames.size() > 5 else null
+	# 原生 `Menu_battleDrawIcon0(destination_x + 3, y + 72, preferred_mastery_index, BOTTOM_LEFT)`：
+	# 立绘框左下角画 13×13 的流派图标（BOTTOM_LEFT 锚点 → 图标顶边 = y + 59）。
+	var mastery := int(parameter.get("preferredMastery", -1))
+	$MasteryIcon.visible = mastery >= 0 and mastery < host._status_attribute_frames.size()
+	if $MasteryIcon.visible:
+		$MasteryIcon.texture = host._status_attribute_frames[mastery]
 	var remaining_points: Variant = null
 	if development is Dictionary and development.get("points") is int:
 		var spent := 0

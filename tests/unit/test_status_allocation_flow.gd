@@ -21,10 +21,15 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	add_child_autofree(menu)
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress["parameter"]["development"]["points"] = 10
+	progress["parameter"]["preferredMastery"] = 3
 	menu.bind(progress, assets.load_gameplay_catalog(), null)
 	menu.status_navigation_open = true
 	menu._select_status_attribute(0)
 	assert_true(menu.status_allocation_open, "在主角页选卡后进入分配")
+	# 原生 `Menu_battleDrawIcon0`：立绘左下角画当前流派的 13×13 图标。
+	var mastery_icon: Control = menu.get_node("status/MasteryIcon")
+	assert_true(mastery_icon.visible and menu._status_attribute_frames.size() == 6 and
+		mastery_icon.texture == menu._status_attribute_frames[3], "立绘左下画出流派图标")
 	# 原生 `JC_grpSetCHANGE(0, 0, 0xFF00FF)` 是数字图的透明色键，不是数字颜色：保持原色。
 	var card_number: Control = menu.get_node("status/Cards/Card0/Number")
 	var metric_number: Control = menu.get_node("status/Metric0/Number")

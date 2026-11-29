@@ -136,8 +136,11 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 	_event_drop = event_drop
 	_money_before = int(progress.get("parameter", {}).get("moneyBalance", 0))
 	_build_rows(progress)
-	_build_mastery_experience(combat, result_experience)
 	var gain := _base_experience(combat, auto_battle, progress.get("parameter", {}))
+	# 原生普通战斗没有任务那条 `BattleData+16`（`Battle_Win_SetResult` 把六格清零），
+	# 这里按「本场每行经验量」当总经验，六格仍走 `总经验 / 10` 的同一条分配规则
+	# （在场且存活队员的属性格，同属性共享、不叠加）。
+	_build_mastery_experience(combat, result_experience if result_experience > 0 else gain)
 	for row_index in range(rows.size()):
 		var row: Dictionary = rows[row_index]
 		var amount := gain
@@ -254,7 +257,7 @@ func _build_rows(progress: Dictionary) -> void:
 ## （属性组 − 1），再 `BattleData + 10 + 属性 = v5`。原生是**赋值**而不是累加，而 `v5` 对每只
 ## 怪都相同，所以同属性两只怪共享一格、不会翻倍。
 ## `result_experience` 是结果页的总经验（`BattleData+16`）：任务完成那一路取 `record+23`；
-## 战斗那一路 `Battle_Win_SetResult` 只把六格清零，传 0 即「普通战斗不涨属性经验」。
+## 普通战斗由 `_init` 传入本场每行经验量，六格按 `总经验 / 10` 分给存活队员的属性。
 func _build_mastery_experience(combat: RefCounted, result_experience: int) -> void:
 	mastery_experience = MonsterAttribute.zero_points()
 	if result_experience <= 0:

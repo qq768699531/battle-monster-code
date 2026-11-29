@@ -56,6 +56,24 @@ func _won_battle(catalog: GameplayData, enemy_level := 10) -> RefCounted:
 	return battle
 
 
+func test_battle_grants_attribute_experience() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	var progress := _progress()
+	var settlement := Settlement.new(battle, progress, catalog, _quiet)
+	settlement.step(true)
+	settlement.apply(progress)
+	var development: Dictionary = progress["parameter"]["development"]
+	var gains: Array = development["masteryExperience"]
+	# 本场每行经验 800 → 六格各 `800 / 10 = 80`（在场且存活队员的属性；同属性共享）。
+	var expected := [0, 0, 0, 0, 0, 0]
+	for index in range(3, battle.balls.size()):
+		var ball: Dictionary = battle.balls[index]
+		if not ball.is_empty() and int(ball.hp) != 0:
+			expected[int(ball.attribute)] = 80
+	assert_eq(gains, expected, "战斗结束按总经验 / 10 增加在场队员的属性经验")
+
+
 func test_legacy_suite() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)
