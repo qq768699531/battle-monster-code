@@ -3902,7 +3902,10 @@ func press(key: int) -> void:
 		return
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		if dialogue.is_empty():
-			interact_npc()
+			# 原生 `Field_Basic_mKeyPressed`：先看对话目标，再 `Object_objHIT` 找面前的可交互物件。
+			# 键盘的 OK 与触控 OK 走同一条：NPC 没命中就试地图物件（宝箱／矿石／树／发光石）。
+			if not interact_npc():
+				interact_map_object()
 		else:
 			confirm_dialogue()
 	else:
