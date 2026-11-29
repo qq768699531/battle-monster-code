@@ -10,7 +10,6 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 
@@ -21,9 +20,6 @@ const MONSTER_COLUMNS := 6
 const VISIBLE_ITEMS := 6
 ## 确认框的两个选项（原生 `transition_parameter_bits + 6` 的游标取值）。
 const CHOICE_COUNT := 2
-
-## 列表格子的背景帧（`Menu_winDrawIcon16` 的 30×30 四帧，与其它页面共用 `assets/ui/slot/`，顺序见 `SlotFrame.Frame`）。
-@export var cell_frames: Array[Texture2D] = []
 
 var cursor := 0
 var item_cursor := 0
@@ -172,55 +168,39 @@ func _item_slot_capacity() -> int:
 ## 精灵表：6 格一页由通用 `slot_grid` 管，空栏位也照画格底。
 func _refresh_monster_cells() -> void:
 	var grid := $Content/MonsterGrid
-	grid.bind(_monsters, _monster_slot_capacity(), _render_monster_cell)
+	grid.bind(_monsters, _monster_slot_capacity(), _describe_monster)
 	grid.set_cursor(cursor)
 
 
-func _render_monster_cell(cell: Button, entry: Variant, focused: bool) -> void:
-	var ball := cell as ItemCell
-	ball.visible = true
-	ball.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
-	ball.get_node("Icon").texture = null
-	ball.get_node("Marker").visible = false
-	ball.get_node("EquipmentMarker").visible = false
-	ball.set_grade(null)
-	if entry == null:
-		return
+## 栏位公共属性（图标／品级／角标）由 `slot_grid` 交给单元格；页面只给数据。
+func _describe_monster(entry: Variant, index: int) -> Dictionary:
 	var record: Dictionary = entry
 	var species: MonsterDefinition = _catalog().monster(int(record.get("species", -1)))
-	var index := int(record.get("index", -1))
-	ball.get_node("Icon").texture = _ball_texture(species)
-	ball.get_node("Quantity").hide()
-	ball.set_grade(_ball_grade_color(species))
-	ball.get_node("Marker").visible = _monster_marked(index, record)
-	ball.get_node("EquipmentMarker").visible = _monster_equipped(index, record)
+	return {
+		"icon": _ball_texture(species),
+		"grade": _ball_grade_color(species),
+		"marked": _monster_marked(index, record),
+		"equipped": _monster_equipped(index, record),
+	}
 
 
 ## 道具表：空格同样照画格底；上限由袋容量决定，页/滚动条在 `slot_grid`。
 func _refresh_item_cells() -> void:
 	var grid := $Content/Items/Grid
-	grid.bind(_items, _item_slot_capacity(), _render_item_cell)
+	grid.bind(_items, _item_slot_capacity(), _describe_item)
 	grid.set_cursor(item_cursor)
 	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
 	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
 	$Content/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
 
 
-func _render_item_cell(cell: Button, entry: Variant, focused: bool) -> void:
-	var item_cell := cell as ItemCell
-	item_cell.visible = true
-	item_cell.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
-	item_cell.get_node("Icon").texture = null
-	item_cell.set_grade(null)
-	item_cell.get_node("QuantityNumber").hide()
-	item_cell.get_node("Marker").visible = false
-	if entry == null:
-		return
+func _describe_item(entry: Variant, _index: int) -> Dictionary:
 	var item_id := int(entry)
 	var record: ItemDefinition = _catalog().item(item_id)
-	item_cell.get_node("Icon").texture = _assets.item_icon(record.icon) \
-		if record != null and record.icon >= 0 else null
-	item_cell.get_node("Marker").visible = _marked_item(item_id)
+	return {
+		"icon": _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
+		"marked": _marked_item(item_id),
+	}
 
 
 ## 子页实现：该格精灵是否画选中角标。

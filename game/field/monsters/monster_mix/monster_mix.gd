@@ -67,6 +67,7 @@ var stone_index := -1
 const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
 
 var _outcome_record: Dictionary = {}
+var _check_marker: Texture2D
 var _primary_home := 0.0
 var _secondary_home := 0.0
 
@@ -387,16 +388,24 @@ func _charge_fee() -> void:
 		parameter["moneyBalance"] = maxi(0, _money() - MonsterMix.FEE)
 
 
-func _render_monster_cell(cell: Button, entry: Variant, focused: bool) -> void:
-	super._render_monster_cell(cell, entry, focused)
-	# 合成页的选中角标是 `mix_marker` 第 3 帧（对勾）；通用精灵球格默认是第 1 帧 E。
-	var marker := cell.get_node("Marker") as TextureRect
-	var source := marker.texture as AtlasTexture
-	if source != null and source.region.position.x != 18.0:
-		var check := AtlasTexture.new()
-		check.atlas = source.atlas
-		check.region = Rect2(18, 0, 9, 9)
-		marker.texture = check
+func _describe_monster(entry: Variant, index: int) -> Dictionary:
+	var info := super._describe_monster(entry, index)
+	if info.get("marked", false):
+		info["marker_texture"] = _mix_check_marker()
+	return info
+
+
+## 合成页的选中角标是 `mix_marker` 第 3 帧（对勾）；通用精灵球格默认是第 1 帧 E。
+func _mix_check_marker() -> Texture2D:
+	if _check_marker == null:
+		var marker := $Content/MonsterGrid.cell(0).get_node("Marker") as TextureRect
+		var source := marker.texture as AtlasTexture
+		if source != null:
+			var check := AtlasTexture.new()
+			check.atlas = source.atlas
+			check.region = Rect2(18, 0, 9, 9)
+			_check_marker = check
+	return _check_marker
 
 
 func _select_monster(slot: int) -> void:

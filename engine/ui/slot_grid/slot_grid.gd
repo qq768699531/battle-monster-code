@@ -14,6 +14,8 @@ signal activated(index: int)
 @export var cell_size := Vector2(30, 30)
 ## 横向步距 = 格宽 + 该间隙（原生 30 + 2）。
 @export var horizontal_gap := 2.0
+## 四帧格底：范围内常态／选中、超范围常态／选中（`SlotFrame.Frame` 的顺序）。
+@export var cell_frames: Array[Texture2D] = []
 
 var entries: Array = []
 ## 全局上限（精灵上限、袋容量等），决定总页数与空栏位数量。
@@ -21,7 +23,7 @@ var capacity := 0
 var cursor := 0
 
 var _cells: Array[Button] = []
-var _renderer: Callable
+var _describe: Callable
 var _page := 0
 
 
@@ -43,13 +45,14 @@ func _build_cells() -> void:
 	$Scrollbar.position = Vector2(columns * (cell_size.x + horizontal_gap) - 1.0, 0.0)
 
 
-## `data` 是已占用的条目（长度可小于 `total_capacity`），`draw` 的签名是
-## `(cell: Button, entry: Variant, focused: bool)`；空栏位传 `entry = null`。
-func bind(data: Array, total_capacity: int, draw: Callable) -> void:
+## `data` 是已占用的条目（长度可小于 `total_capacity`），`describe` 的签名是
+## `(entry: Variant, index: int) -> Dictionary`，返回 `icon`／`grade`／`quantity`／
+## `marked`／`equipped`／`marker_texture`；空栏位由组件自己清空。
+func bind(data: Array, total_capacity: int, describe: Callable) -> void:
 	_build_cells()
 	entries = data
 	capacity = maxi(0, total_capacity)
-	_renderer = draw
+	_describe = describe
 	cursor = clampi(cursor, 0, maxi(0, _occupied() - 1))
 	_render()
 
@@ -92,10 +95,20 @@ func _render() -> void:
 		var cell := _cells[slot]
 		cell.visible = true
 		cell.disabled = entry == null
-		if _renderer.is_valid():
-			_renderer.call(cell, entry, index == cursor)
+		var info: Dictionary = _describe.call(entry, index) \
+			if entry != null and _describe.is_valid() else {}
+		var frame := _frame_for(entry != null, index == cursor)
+		if cell.has_method("present_cell"):
+			cell.call("present_cell", info.get("icon"), frame, index == cursor,
+				info.get("grade"), info.get("quantity", 0), info.get("marked", false),
+				info.get("equipped", false), info.get("marker_texture"))
 	var pages := maxi(1, ceili(float(capacity) / float(columns)))
 	$Scrollbar.call("set_page", _page, pages)
+
+
+func _frame_for(in_range: bool, focused: bool) -> Texture2D:
+	var index := (0 if in_range else 2) + (1 if focused else 0)
+	return cell_frames[index] if index < cell_frames.size() else null
 
 
 func _on_cell_pressed(slot: int) -> void:
