@@ -89,6 +89,11 @@ func _ready() -> void:
 func present(story: Object, assets: Node) -> void:
 	_story = story
 	_assets = assets
+	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
+	$Content/MixFooter.configure(assets, 2)
+	# MIX 只用页脚的灰色渐变底（与 DELETE 同款）、不画 DELETE 的图标，文字由 Caption 叠上去。
+	$Content/MixFooter/Middle/Icon.hide()
+	$Content/MixFooter/Caption.color = Color.BLACK
 	sub_state = Phase.MONSTER
 	cursor = 0
 	item_cursor = 0
@@ -441,6 +446,7 @@ func _refresh() -> void:
 	$Content/ListCount.modulate = Color("#F0A030")
 	$Content/MixButton.visible = sub_state == Phase.MONSTER and \
 		primary_index >= 0 and secondary_index >= 0
+	$Content/MixFooter.visible = $Content/MixButton.visible
 	$Content/Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()
