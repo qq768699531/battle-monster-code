@@ -62,8 +62,8 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	var player: AnimationPlayer = view.get_node("RunPlayer")
 	player.play("run")
 	player.seek(0.4, true)
-	assert_false(view.get_node("Content/Portraits/Circle").scale.is_equal_approx(Vector2.ONE),
-		"合成过程中圆环会缩放")
+	assert_false(is_zero_approx(view.get_node("Content/Portraits/Circle").rotation),
+		"合成过程中圆环会转动")
 	view.sub_state = 4
 	view._refresh()
 	assert_true(view.get_node("Content/Info").visible, "失败展示保留资料条")
