@@ -45,6 +45,10 @@ var _shade_queued := false
 ## 栈空时第一扇窗层入栈前抓一次，同一栈里的子窗（确认框、二级页）都复用它；
 ## 栈空了才放掉，下一次开窗重新抓。
 var _background: Image
+## 正在抓帧的会话数。抓帧期间背景层必须保持不画：快照要的是窗层下面的原始画面，
+## 背景层自己要是也被抓进去，画快照时就会再压暗一次（两次各压 50% ≈ 只余四分之一亮度），
+## 看起来就是「不透明黑」而不是半透明模糊。
+var _captures_in_flight := 0
 
 
 ## 窗口自己状态变了（可见性／开合相位）就调它同步一次：开着的入栈，关掉的出栈。
@@ -155,7 +159,9 @@ func _is_blank(image: Image) -> bool:
 	for y in range(0, image.get_height(), step_y):
 		for x in range(0, image.get_width(), step_x):
 			var color := image.get_pixel(x, y)
-			if color.r > 0.03 or color.g > 0.03 or color.b > 0.03 or color.a > 0.03:
+			# 只看颜色深浅，不看 alpha：视口抓帧是不透明的（alpha 恒为 1），
+			# 把 alpha 算进来会让任何一张全黑帧都不算 blank，检查形同虚设。
+			if color.r > 0.03 or color.g > 0.03 or color.b > 0.03:
 				return false
 			samples += 1
 	return samples > 0
@@ -171,6 +177,11 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	if layer == null:
 		return
 	# 这一帧先不把窗层画进去：只关绘制、不改可见性，`any_open()` 与页面状态都不受影响。
+	# 背景层同样不能画：上一会话刚收起时它的隐藏还排在空中帧里，不先压住就会连自己
+	# 一起被抓进快照（叠两次压暗 = 近黑不透明），`_apply_shade` 在抓帧期间也不再放它出来。
+	_captures_in_flight += 1
+	if _shade != null and is_instance_valid(_shade):
+		_shade.hide()
 	var previous_modulate := layer.modulate
 	layer.modulate.a = 0.0
 	await RenderingServer.frame_post_draw
@@ -179,6 +190,7 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	set_background(texture.get_image() if texture != null else null)
 	if is_instance_valid(layer):
 		layer.modulate = previous_modulate
+	_captures_in_flight -= 1
 	_sync_shade()
 
 
@@ -233,6 +245,9 @@ func _sync_shade() -> void:
 
 func _apply_shade() -> void:
 	_shade_queued = false
+	if _captures_in_flight > 0:
+		# 抓帧这一帧不能出现背景层（见 `_begin_window_session`）；抓完会再 `_sync_shade()`。
+		return
 	var bottom := _bottom_layer()
 	if bottom == null:
 		# 栈空了：只收起背景层；定格帧保持到下一次会话抓到新帧为止（换页时栈会瞬间变空，

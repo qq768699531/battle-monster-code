@@ -21,6 +21,14 @@ func before_each() -> void:
 	_host = Control.new()
 	_host.size = Vector2(400, 240)
 	add_child_autofree(_host)
+	# 抓帧抓的是窗层下面的画面：裸测试场景只有清屏黑，管理器会把它当空帧丢掉。
+	# 铺一块亮底图，等价于真实页面里窗层下面本该有的场景。
+	var backdrop := ColorRect.new()
+	backdrop.color = Color.WHITE
+	backdrop.size = Vector2(400, 240)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_host.add_child(backdrop)
+	backdrop.global_position = Vector2.ZERO
 	_first = _window()
 	_second = _window()
 
@@ -83,6 +91,33 @@ func test_the_session_freezes_one_frame_for_nested_windows() -> void:
 	_open(_second)
 	await get_tree().process_frame
 	assert_eq(UiWindows.background(), frozen, "确认框复用同一张定格帧")
+
+
+## 定格帧必须是窗层下面的原画面：抓帧那一帧背景层自己不能画进去，否则快照已经压暗过一次，
+## 背景层再画这张快照时又压一次，场景只剩四分之一亮度——看起来就是「不透明黑」。
+func test_the_frozen_frame_is_captured_without_the_shade() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen, "开窗后抓一张定格帧")
+	var center: Vector2i = Vector2i(UiWindows.shade().get_global_rect().get_center())
+	center = center.clamp(Vector2i.ZERO, frozen.get_size() - Vector2i.ONE)
+	assert_gt(frozen.get_pixelv(center).r, 0.9, "快照是原画面，没有先被背景层压暗")
+
+
+## 抓帧撞上还没画出来的全黑帧时不能存：视口抓帧不透明（alpha 恒为 1），
+## 只看 alpha 会把黑帧当内容存下来，画出来就是整屏不透明黑；应该退回实时采样。
+func test_a_black_frame_falls_back_to_the_live_screen() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var black := Image.create_empty(400, 240, false, Image.FORMAT_RGBA8)
+	black.fill(Color(0, 0, 0, 1))
+	UiWindows.set_background(black)
+	assert_null(UiWindows.background(), "全黑帧不存")
+	var frozen: Variant = UiWindows.shade().material.get_shader_parameter("frozen")
+	assert_false(bool(frozen), "背景层退回实时采样")
 
 
 ## `keep_previous` 的旧窗只收起不出栈：本窗关掉后再露出来（菜单收 Frame 开二级窗那一类）。
