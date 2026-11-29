@@ -76,6 +76,14 @@ const SCENE_ALIASES := {
 }
 
 
+## `m_b_131_1` → `m_b_131`：mon2 目录按物种聚合，形态由文件名后缀区分。
+static func species_dir(name: String) -> String:
+	var underscore := name.rfind("_")
+	if underscore > 0 and name.substr(underscore + 1).is_valid_int():
+		return name.substr(0, underscore)
+	return name
+
+
 static func scene_path(identity: String) -> String:
 	if _scene_paths.has(identity):
 		return _scene_paths[identity]
@@ -86,7 +94,10 @@ static func scene_path(identity: String) -> String:
 	var name := identity.get_file()
 	var dir := ""
 	match scope:
-		"mon1", "mon2":
+		"mon1":
+			dir = "res://content/monsters/" + identity + "/"
+		"mon2":
+			# 同一物种的 `_1`／`_2` 形态合放一个目录（`m_b_131_1`、`m_b_131_2` 都在 `m_b_131/`）。
 			dir = "res://content/monsters/" + identity + "/"
 		"hero":
 			dir = "res://content/actors/hero/" + name + "/"
