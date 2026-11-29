@@ -68,14 +68,15 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	assert_eq(view.sub_state, 1, "MIX 按钮才进确认框")
 	var percent: Control = view.get_node("Content/Confirm/Percent")
 	var pale := Color("#FFFFAA")
-	assert_eq(view.get_node("Content/Confirm/PercentLabel").position.y, 101.0,
-		"成功率标签上移 1px")
-	assert_eq(percent.position.y, 102.0, "成功率数字上移 1px")
-	assert_eq(view.get_node("Content/Confirm/FeeLabel").position.y, 101.0,
-		"费用标签上移 1px")
+	assert_eq(view.get_node("Content/Confirm/PercentLabel").position.y, 100.0,
+		"成功率标签再上移 1px")
+	assert_eq(percent.position.y, 101.0, "成功率数字再上移 1px")
+	assert_eq(view.get_node("Content/Confirm/FeeLabel").position.y, 100.0,
+		"费用标签再上移 1px")
 	for node: Control in [view.get_node("Content/Confirm/PercentLabel"),
-			view.get_node("Content/Confirm/FeeLabel"), percent]:
-		assert_eq(node.modulate, pale, "成功率和费用为淡黄色")
+			view.get_node("Content/Confirm/FeeLabel")]:
+		assert_eq(node.modulate, pale, "成功率/费用标签为淡黄色")
+	assert_eq(percent.modulate, Color.WHITE, "成功率数字保持白色")
 	var glyphs: Control = percent.get_node("Glyphs")
 	assert_eq(glyphs.get_child_count(), 3, "成功率数字后画 % 号")
 

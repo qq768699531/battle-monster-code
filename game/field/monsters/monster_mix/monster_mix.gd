@@ -108,9 +108,9 @@ func present(story: Object, assets: Node) -> void:
 	$Content/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_MIX_PERCENT)
 	$Content/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_MIX_FEE)
 	$Content/Confirm/Percent.configure(assets)
+	# 原生只把标签文字设成淡黄；成功率/费用数字仍用白色。
 	var pale := Color("#FFFFAA")
-	for node: Control in [$Content/Confirm/PercentLabel, $Content/Confirm/FeeLabel,
-			$Content/Confirm/Percent, $Content/Confirm/Fee/Number]:
+	for node: Control in [$Content/Confirm/PercentLabel, $Content/Confirm/FeeLabel]:
 		node.modulate = pale
 	$Content/ListCount.configure(assets)
 	_rebuild_monsters()

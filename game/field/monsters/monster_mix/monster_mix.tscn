@@ -287,31 +287,31 @@ color = Color(0.152941, 0.203922, 0.282353, 1)
 
 [node name="PercentLabel" parent="Content/Confirm" instance=ExtResource("label")]
 offset_left = 106.0
-offset_top = 101.0
+offset_top = 100.0
 offset_right = 166.0
-offset_bottom = 111.0
+offset_bottom = 110.0
 
 [node name="Percent" parent="Content/Confirm" instance=ExtResource("num_top")]
 offset_left = 131.0
-offset_top = 102.0
+offset_top = 101.0
 offset_right = 171.0
-offset_bottom = 111.0
+offset_bottom = 110.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
 [node name="FeeLabel" parent="Content/Confirm" instance=ExtResource("label")]
 offset_left = 203.0
-offset_top = 101.0
+offset_top = 100.0
 offset_right = 249.0
-offset_bottom = 111.0
+offset_bottom = 110.0
 
 [node name="Fee" parent="Content/Confirm" instance=ExtResource("money")]
 length = 44.0
 height = 9.0
 offset_left = 249.0
-offset_top = 101.0
+offset_top = 100.0
 offset_right = 293.0
-offset_bottom = 110.0
+offset_bottom = 109.0
 
 [node name="Items" type="Control" parent="Content"]
 visible = false
