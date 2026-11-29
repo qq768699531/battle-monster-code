@@ -10,7 +10,7 @@ extends "res://game/field/runtime/list_menu_window/list_menu_window.gd"
 ## 未选中框 `0x196485` + 同色字，选中框 `0x7AD0FA` + 白字（`Game_Menu_List_Draw` 的
 ## `JC_grpSetRGB`／`JC_fntSetRGB`）。行几何与文本节点都在 `.tscn`，脚本只切选中态。
 ## 行样式也是原生的：`JC_grp*RoundRECT` 收 style 1（四角各切 1px）＋填充 `0xE1B2F`，所以
-## `.tscn` 覆盖了 `option_card` 实例三层的样式（`RowBorder`／`RowFill`），取证见
+## 列表行统一用通用 `list_row`（`native_panel` 底 + 2px 描边，选中 #7AD0FA），取证见
 ## `wiki\growth\game-monster-list.md` §9。
 
 signal selected(action: String)

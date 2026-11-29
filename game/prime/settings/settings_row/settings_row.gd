@@ -4,7 +4,7 @@ extends Node2D
 @onready var content = $Content
 func present(index: int, values: Dictionary, selected: int, text: Dictionary, arrows: Array[Texture2D], inactive: Array[Texture2D]) -> void:
 	var active := index == selected
-	panel.border_color = Color("#7AD0FA") if active else Color("#195573")
+	panel.call("present", "", active)
 	var narrow := index in [0, 2, 3]
 	$NarrowTrack.visible = narrow
 	$WideTrack.visible = not narrow

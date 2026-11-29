@@ -5,10 +5,8 @@ extends "res://tests/unit/gut_case.gd"
 
 const MonsterMenuScene = preload("res://game/field/monsters/monster_menu/monster_menu.tscn")
 
-## `Game_Menu_List_Draw` 的填充色：`JC_grpSetRGB(0xE1B2F)`（24 位 `#0E1B2F`）。
+## `Game_menu_list` 的填充色：`JC_grpSetRGB(0xE1B2F)`（24 位 `#0E1B2F`）。
 const ROW_FILL := Color("#0e1b2f")
-## `JC_grpDrawRoundRECT`／`JC_grpFillRoundRECT` 收 `&dword_0 + 1`（style 1）= 四角各切 1px。
-const ROW_CORNER_RADIUS := 1
 
 
 func test_legacy_suite() -> void:
@@ -32,15 +30,11 @@ func test_legacy_suite() -> void:
 	assert_true(after_one_step == 1 and int(menu.get("cursor")) == 0,
 		"-1 and -2 share the same (cursor + 1) % 2 expression, so two steps return to the first row")
 
-	# 行样式：原生是 1px 切角的圆角矩形（不是 option_card 默认的圆角 3／2）。
-	var fill: StyleBoxFlat = menu.get_node("Content/Option0/Fill").get_theme_stylebox("panel")
-	assert_true(fill.bg_color.is_equal_approx(ROW_FILL)
-		and fill.corner_radius_top_left == ROW_CORNER_RADIUS,
-		"rows use the native fill #E1B2F with a 1px corner chamfer and no border")
-	assert_true(menu.get_node("Content/Option0").get_node_or_null("Border") != null,
-		"列表行保留内框")
-	assert_eq(menu.get_node("Content/Option0/Border").modulate, Color("#7ad0fa"),
-		"选中行内框换成亮蓝")
+	# 行样式统一到通用 list_row：native_panel 底、2px 描边、选中亮蓝（设置页单行的样式）。
+	var panel: Control = menu.get_node("Content/Option0/Panel")
+	assert_eq(panel.background_color, ROW_FILL, "行底色仍是 #0E1B2F")
+	assert_eq(panel.border_width, 2, "统一成 2px 描边")
+	assert_eq(panel.border_color, Color("#7ad0fa"), "选中行边框换成亮蓝")
 
 	menu.handle_key("ArrowDown")
 	menu.handle_key("Enter")

@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/list_row/list_row.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="ListRow" type="Button"]
+custom_minimum_size = Vector2(118, 20)
+offset_right = 118.0
+offset_bottom = 20.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+script = ExtResource("script")
+
+[node name="Panel" parent="." instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 2
+border_width = 2
+
+[node name="Label" parent="." instance=ExtResource("label")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1

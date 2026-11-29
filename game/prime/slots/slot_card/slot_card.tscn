@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="5"]
 
 [ext_resource type="PackedScene" path="res://game/prime/title/ui_select/ui_select.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
 
 [sub_resource type="ShaderMaterial" id="Gray"]
 resource_local_to_scene = true
@@ -41,9 +42,16 @@ script = ExtResource("1")
 material = SubResource("Gray")
 texture_filter = 1
 
-[node name="Panel" parent="." instance=ExtResource("5")]
+[node name="Panel" parent="." instance=ExtResource("row")]
 offset_right = 210.0
 offset_bottom = 83.0
+mouse_filter = 2
+row_width = 210
+row_height = 83
+idle_border_width = 1
+selected_border_width = 2
+background_color = Color(0, 0, 0, 1)
+selected_background = Color(0.05490196, 0.105882354, 0.18431373, 1)
 
 [node name="Selection" parent="." instance=ExtResource("6")]
 position = Vector2(171, 42)

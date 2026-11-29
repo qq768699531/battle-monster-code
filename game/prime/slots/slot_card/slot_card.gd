@@ -4,9 +4,6 @@ extends Node2D
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MONSTER_SCENE = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const PORTRAIT_COUNT := 3
-const SELECTED_BORDER := Color("#7AD0FA")
-const IDLE_BORDER := Color("#196485")
-const SELECTED_BACKGROUND := Color("#0E1B2F")
 
 var _portrait_positions: Dictionary = {}
 var _portraits: Array[Node2D] = []
@@ -42,9 +39,7 @@ func configure(catalog: Object) -> bool:
 
 
 func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionary) -> void:
-	$Panel.border_color = SELECTED_BORDER if active else IDLE_BORDER
-	$Panel.border_width = 2 if active else 1
-	$Panel.background_color = SELECTED_BACKGROUND if active else Color.BLACK
+	$Panel.call("present", "", active)
 	material.set_shader_parameter("grayscale", not active)
 	$Selection.visible = true
 	_present_selection(0 if active else 1)
