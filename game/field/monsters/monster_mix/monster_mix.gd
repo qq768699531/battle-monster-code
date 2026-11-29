@@ -149,6 +149,9 @@ func handle_key(key: String) -> bool:
 				sub_state = Phase.MONSTER
 				cursor = 0
 				_result_anim_started = false
+				_effect_finished = false
+				$Content/Portraits/Effect.clear()
+				$Content/Portraits/Effect.hide()
 				_refresh()
 				return true
 			return false
@@ -642,6 +645,8 @@ func _refresh_portraits() -> void:
 		else FAILED_EFFECT_ACTION
 	if not _effect_finished:
 		effect.present("obj/b_effect", action, 0, false)
+		# `present` 对相同 action 会去重；结果重播必须强制从第一帧开始。
+		effect.replay()
 	var species: MonsterDefinition = _catalog().monster(merged_species)
 	$Content/Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
 		if species != null else ""

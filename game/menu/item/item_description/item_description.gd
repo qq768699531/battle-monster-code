@@ -25,6 +25,10 @@ func _apply_height() -> void:
 
 
 ## 页面只传物品 id／数量／类别；名称、说明、品级色都在组件内部解析。
+func clear() -> void:
+	_present({}, 0, "", "", null, Callable())
+
+
 func present_id(item_id: int, quantity: int = 1, category: int = 0, height: float = 0.0) -> void:
 	if height > 0.0:
 		content_height = height
