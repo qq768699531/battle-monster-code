@@ -74,6 +74,7 @@ var _check_marker: Texture2D
 var _preview_suppressed := false
 var _primary_home := 0.0
 var _secondary_home := 0.0
+var _result_anim_started := false
 
 
 func _ready() -> void:
@@ -107,6 +108,7 @@ func present(story: Object, assets: Node) -> void:
 	secondary_index = -1
 	stone_index = -1
 	_preview_suppressed = false
+	_result_anim_started = false
 	_outcome_record = {}
 	_closing = false
 	$Bounds/Title.text = _text(Msg.Id.MONSTER_MIX_TITLE)
@@ -144,6 +146,8 @@ func handle_key(key: String) -> bool:
 			# 子状态 4／5：`-16`／`-5` 都只回子状态 0。
 			if key == "Enter" or key == "Space" or key == "Escape" or key == "Backspace":
 				sub_state = Phase.MONSTER
+				cursor = 0
+				_result_anim_started = false
 				_refresh()
 				return true
 			return false
@@ -467,7 +471,7 @@ func _refresh() -> void:
 	$Content/ListStrip.visible = list_page
 	$Content/ListMoney.visible = list_page
 	$Content/ListCount.visible = list_page
-	$Content/Info.visible = list_page
+	$Content/Info.visible = list_page or sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	$Content/Confirm.visible = sub_state == Phase.CONFIRM
 	$Content/Items.visible = sub_state == Phase.STONE
 	$Content/Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.STONE \
@@ -592,6 +596,17 @@ func _refresh_portraits() -> void:
 	$Content/Outcome.visible = result
 	if not result:
 		return
+	if not _result_anim_started:
+		_result_anim_started = true
+		var outcome: Control = $Content/Outcome
+		outcome.modulate.a = 0.0
+		outcome.scale = Vector2(0.9, 0.9)
+		var merged_node: Node2D = $Content/Portraits/Merged
+		merged_node.scale = Vector2(0.7, 0.7)
+		var tween := create_tween().set_parallel(true)
+		tween.tween_property(outcome, "modulate:a", 1.0, 0.18)
+		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
+		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
 	var merged: Node2D = $Content/Portraits/Merged
 	var effect: Node2D = $Content/Portraits/Effect
 	var merged_species := int(_outcome_record.get("species", -1))

@@ -55,6 +55,21 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 		"选中格子左上角显示标记")
 
 
+func test_process_effect_changes_and_result_info_is_visible() -> void:
+	var view := _view()
+	view.sub_state = 3
+	view._refresh()
+	var player: AnimationPlayer = view.get_node("RunPlayer")
+	player.play("run")
+	player.seek(0.4, true)
+	assert_false(view.get_node("Content/Portraits/Circle").scale.is_equal_approx(Vector2.ONE),
+		"合成过程中圆环会缩放")
+	view.sub_state = 4
+	view._refresh()
+	assert_true(view.get_node("Content/Info").visible, "失败展示保留资料条")
+	assert_true(view.get_node("Content/Info/Result").visible, "失败展示显示结果文本")
+
+
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)
