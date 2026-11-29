@@ -142,6 +142,19 @@ func _owned_item_ids(accepts: Callable) -> Array[int]:
 	return ids
 
 
+## 精灵球格的品级边框：原生 `Ball_stdGradeRGB` 的品级 0–5（`CSWTCH.125[4..9]`）。
+const BALL_GRADE_COLORS := [
+	Color("#20c0b2"), Color("#226bff"), Color("#fd7139"),
+	Color("#b85ef3"), Color("#60a22a"), Color("#fccf45"),
+]
+
+
+func _ball_grade_color(species: MonsterDefinition) -> Color:
+	var grade := int(species.attribute_entry) if species != null else -1
+	return BALL_GRADE_COLORS[clampi(grade, 0, BALL_GRADE_COLORS.size() - 1)] \
+		if grade >= 0 else Color.TRANSPARENT
+
+
 ## 6 格精灵表：空位也画格底（原生 `Menu_Party_DrawBall(..., 0, 0)` 对超出行数的格照画），
 ## 只省图标与两个角标。角标状态由子页给（强化页标出战位，合成页标主／副位）。
 func _refresh_monster_cells() -> void:
@@ -160,7 +173,7 @@ func _refresh_monster_cells() -> void:
 		var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1)))
 		ball.get_node("Icon").texture = _ball_texture(species)
 		ball.get_node("Quantity").hide()
-		ball.set_grade(null)
+		ball.set_grade(_ball_grade_color(species))
 		ball.get_node("Marker").visible = _monster_marked(slot, entry)
 		ball.get_node("EquipmentMarker").visible = _monster_equipped(slot, entry)
 

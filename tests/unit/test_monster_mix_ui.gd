@@ -1,0 +1,66 @@
+extends "res://tests/unit/gut_case.gd"
+
+## 合成页 UI：选中切换／MIX 按钮／资料条。
+
+const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
+
+
+class FakeStory extends RefCounted:
+	var progress: Dictionary = {}
+
+
+func _view() -> Control:
+	var story := FakeStory.new()
+	story.progress = {
+		"monsters": [
+			{"species": 1, "level": 2, "brainCurrent": 0, "brainLimit": 99,
+				"nickname": 1, "nativeArguments": [21, 5, 0, -1, 0]},
+			{"species": 2, "level": 2, "brainCurrent": 0, "brainLimit": 99,
+				"nickname": 3, "nativeArguments": [43, 5, 0, -1, 0]},
+			{"species": 3, "level": 2, "brainCurrent": 0, "brainLimit": 99,
+				"nickname": 0, "nativeArguments": [130, 5, 0, -1, 0]},
+		],
+		"inventory": {"7014": 2},
+		"monsterCapacity": 20,
+		"itemCapacity": [99, 99, 99, 99, 99, 99],
+		"parameter": {"moneyBalance": 1867, "preferredMastery": 1, "development": {}},
+		"quests": {"slots": []},
+	}
+	var view: Control = MixScene.instantiate()
+	add_child_autofree(view)
+	view.present(story, AssetCatalog)
+	view.stop_transition()
+	return view
+
+
+func test_selection_toggles_and_mix_button_needs_two() -> void:
+	var view := _view()
+	view._select_monster(0)
+	assert_true(view.primary_index == 0 and view.secondary_index == -1, "第一次点选主位")
+	assert_false(view.get_node("Content/MixButton").visible, "只选一只不出现 MIX")
+	assert_eq(view.sub_state, 0, "选一只不进确认框")
+	view._select_monster(1)
+	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第二只进副位")
+	assert_eq(view.sub_state, 0, "两只选好仍停在列表")
+	assert_true(view.get_node("Content/MixButton").visible, "两只都选好才出现 MIX")
+	view._select_monster(2)
+	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第三只不再进入（最多两只）")
+	view._select_monster(1)
+	assert_true(view.secondary_index == -1, "再点副位取消副位")
+	view._select_monster(0)
+	assert_true(view.primary_index == -1 and view.secondary_index == -1, "再点主位取消（副位已空）")
+	view._select_monster(0)
+	view._select_monster(1)
+	view._press_mix()
+	assert_eq(view.sub_state, 1, "MIX 按钮才进确认框")
+
+
+func test_info_bar_and_circle_are_present() -> void:
+	var view := _view()
+	var info := view.get_node("Content/Info")
+	assert_true(info.get_node("Level/Icon").texture != null, "LEVEL 标签")
+	assert_true(info.get_node("Brain/Icon").texture != null, "BRAIN 标签")
+	assert_true(info.get_node("Rarity").visible and info.get_node("Rarity").texture != null,
+		"品级条")
+	assert_true(view.get_node("Content/Portraits/Circle").texture != null, "合成机圆环")
+	assert_eq(view.get_node("Content/Portraits/Circle").texture.get_size(), Vector2(88, 88))

@@ -5197,6 +5197,8 @@ const FRAMES := {
 	"npc/n_f_49/frame-007": ["res://content/actors/npc/n_f_49/n_f_49.webp", Rect2(27, 42, 12, 5)],
 	"npc/n_f_49/frame-008": ["res://content/actors/npc/n_f_49/n_f_49.webp", Rect2(54, 42, 11, 4)],
 	"obj/b_effect/frame-000": ["res://content/monsters/b_effect/b_effect.webp", Rect2(0, 0, 136, 112)],
+## 合成页的合成机（原生 `obj/ui_eff` 第 0 帧，88×88）；移植侧从 `obj/ui_eff.fbm` 导出。
+"obj/ui_eff/frame-000": ["res://game/field/monsters/monster_mix/mix_circle.webp", Rect2(0, 0, 88, 88)],
 	"obj/b_effect/frame-001": ["res://content/monsters/b_effect/b_effect.webp", Rect2(136, 0, 39, 39)],
 	"obj/b_effect/frame-002": ["res://content/monsters/b_effect/b_effect.webp", Rect2(272, 0, 18, 17)],
 	"obj/b_effect/frame-003": ["res://content/monsters/b_effect/b_effect.webp", Rect2(408, 0, 10, 9)],

@@ -24,6 +24,32 @@ region = Rect2(0, 0, 87, 28)
 atlas = ExtResource("part_mix_marker")
 region = Rect2(18, 0, 9, 9)
 
+[sub_resource type="StyleBoxFlat" id="MixButtonNormal"]
+bg_color = Color(0.627451, 0.627451, 0.627451, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.117647, 0.117647, 0.117647, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_left = 1
+corner_radius_bottom_right = 1
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="MixButtonPressed"]
+bg_color = Color(0.462745, 0.462745, 0.462745, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.117647, 0.117647, 0.117647, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_left = 1
+corner_radius_bottom_right = 1
+anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="WindowBorder"]
 draw_center = false
 border_width_left = 1
@@ -233,6 +259,14 @@ offset_top = 14.0
 offset_right = 209.0
 offset_bottom = 24.0
 
+[node name="Rarity" type="TextureRect" parent="Content/Info"]
+offset_left = 75.0
+offset_top = 3.0
+offset_right = 128.0
+offset_bottom = 13.0
+mouse_filter = 2
+texture_filter = 1
+
 [node name="Result" parent="Content/Info" instance=ExtResource("label")]
 visible = false
 offset_left = 3.0
@@ -240,6 +274,23 @@ offset_top = 9.0
 offset_right = 209.0
 offset_bottom = 19.0
 horizontal_alignment = 1
+
+[node name="MixButton" type="Button" parent="Content"]
+visible = false
+offset_left = 150.0
+offset_top = 226.0
+offset_right = 250.0
+offset_bottom = 239.0
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.0627451, 0.0627451, 0.0627451, 1)
+theme_override_colors/font_hover_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("MixButtonNormal")
+theme_override_styles/hover = SubResource("MixButtonNormal")
+theme_override_styles/pressed = SubResource("MixButtonPressed")
+theme_override_styles/focus = SubResource("MixButtonNormal")
+text = "MIX"
 
 [node name="Confirm" type="Control" parent="Content"]
 visible = false
@@ -368,6 +419,9 @@ offset_right = 303.0
 offset_bottom = 92.0
 
 [node name="Portraits" type="Node2D" parent="Content"]
+
+[node name="Circle" type="Sprite2D" parent="Content/Portraits"]
+position = Vector2(200, 180)
 
 [node name="Primary" parent="Content/Portraits" instance=ExtResource("ani")]
 position = Vector2(130, 204)

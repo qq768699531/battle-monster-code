@@ -12,8 +12,8 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 ## - 标题 `msg 111` @ (200, 11)；副标题 `msg 114` @ (200, 27)，除子状态 1 之外都画；
 ## - 精灵表 `Game_Monster_DrawList` @ (94, 43)，6 列 × 1 行；格子 30×30 @ (98 + 32c, 46)；
 ## - 资料条 `Game_Monster_DrawInfo1` @ (94, 92) 212×29；
-## - 两只立绘 `Game_Monster_Mix_DrawMonster` @ (130, 204)／(270, 204)（合成机 `Object_drawBASIC`
-##   的 kind 22 没有导出 ANI，本轮不画），已选合成石图标 @ (185, 157)；
+## - 两只立绘 `Game_Monster_Mix_DrawMonster` @ (130, 204)／(270, 204)；中间合成机用
+##   `obj/ui_eff` 第 0 帧 88×88（原生 `Object_drawBASIC` kind 22），已选合成石图标 @ (185, 157)；
 ## - 确认框（子状态 1）面板 (94, 22) 212×99，两个 112×18 按钮 @ (144, 33)／(144, 66)，分隔线
 ##   (97, 93) 206×1，`msg 115` + 概率 @ (106, 102)（右对齐到 x = 171）、`msg 116` + 200 @ (203, 102)；
 ## - 合成石表（子状态 2）面板 (94, 43) 212×78，6 格 @ (97 + 32c, 46)，分隔线 (97, 78)；
@@ -64,6 +64,9 @@ var secondary_index := -1
 ## `ItemData.selected_enchant_item_0` 的定义号（4／5），−1 表示没选。
 var stone_index := -1
 
+## `Menu_winDrawIcon4` 六段品级条的宽度（COMMON…GOD）。
+const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
+
 var _outcome_record: Dictionary = {}
 var _primary_home := 0.0
 var _secondary_home := 0.0
@@ -74,6 +77,7 @@ func _ready() -> void:
 	$RunPlayer.animation_finished.connect(_run_finished)
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	$Content/MixButton.pressed.connect(_press_mix)
 	for slot in range(MONSTER_COLUMNS):
 		_ball(slot).pressed.connect(_select_monster.bind(slot))
 	for slot in range(VISIBLE_ITEMS):
@@ -141,8 +145,12 @@ func _key_monster(key: String) -> bool:
 			return _move_cursor(-1)
 		"ArrowRight":
 			return _move_cursor(1)
-		"Enter", "Space":
+		"Enter":
 			_press_ok()
+			return true
+		"Space":
+			# 原生 48（触控 OK）只在两只都选好后进子状态 1；键盘 −5 永远只选。
+			_press_mix() if primary_index >= 0 and secondary_index >= 0 else _press_ok()
 			return true
 		"Escape", "Backspace":
 			close()
@@ -216,20 +224,29 @@ func _press_ok() -> void:
 		MessageStack.say_record(Msg.Id.MONSTER_MIX_REFUSED)
 		return
 	var index := int(entry["index"])
+	# 再次点击已选格取消该格；两只都选好后也不再自动进确认框，等下方 MIX 按钮（触控 48）或 Space。
 	if index == primary_index:
-		primary_index = secondary_index
+		primary_index = -1
+	elif index == secondary_index:
 		secondary_index = -1
 	elif primary_index < 0:
 		primary_index = index
 		if _has_equipment(entry):
 			MessageStack.say_record(Msg.Id.MONSTER_MIX_EQUIPMENT)
-	else:
+	elif secondary_index < 0:
 		secondary_index = index
 	_refresh()
-	if primary_index >= 0 and secondary_index >= 0:
-		sub_state = Phase.CONFIRM
-		choice = Choice.STONE
-		_refresh()
+
+
+## 原生 48：两只都选好才把子状态推到 1（合成石／合成两个按钮）。
+func _press_mix() -> void:
+	if _closing or is_transitioning() or sub_state != Phase.MONSTER:
+		return
+	if primary_index < 0 or secondary_index < 0:
+		return
+	sub_state = Phase.CONFIRM
+	choice = Choice.STONE
+	_refresh()
 
 
 ## 子状态 1 的 −5：选项 0 → 合成石表；选项 1 先查钱（`> 199`）再进合成。
@@ -417,7 +434,14 @@ func _refresh() -> void:
 	$Content/Confirm/Percent.present(str(_percent()))
 	$Content/Confirm/Fee.present(MonsterMix.FEE)
 	$Content/ListMoney.present(_money())
-	$Content/ListCount.present("%d/%d" % [mini(_monsters.size(), MONSTER_COLUMNS), _monsters.size()])
+	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
+	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
+		SaveData.party_order(_story.progress).size())
+	$Content/ListCount.present("%d/%d" % [_monsters.size(), limit])
+	$Content/ListCount.modulate = Color("#F0A030")
+	$Content/MixButton.visible = sub_state == Phase.MONSTER and \
+		primary_index >= 0 and secondary_index >= 0
+	$Content/Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()
@@ -443,6 +467,14 @@ func _refresh_info() -> void:
 	if species != null:
 		name = _monster_name(species, int(entry.get("record", {}).get("nickname", -1)))
 	$Content/Info/Name.text = name
+	$Content/Info/Level/Icon.texture = _label_slice(0)
+	$Content/Info/Brain/Icon.texture = _label_slice(6)
+	var grade := int(species.attribute_entry) if species != null else -1
+	var rarity := $Content/Info/Rarity as TextureRect
+	rarity.visible = grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
+	if rarity.visible:
+		rarity.texture = _rarity_slice(grade)
+		rarity.size = Vector2(GRADE_STRIP_WIDTHS[grade], 10)
 	$Content/Info/Level/Number.present(str(int(entry.get("record", {}).get("level", 0))))
 	$Content/Info/Brain/Number.present("%d/%d" % [
 		int(entry.get("record", {}).get("brainCurrent", 0)),
@@ -457,7 +489,8 @@ func _refresh_info() -> void:
 			result = _text(Msg.Id.MONSTER_MIX_HIGH_RESULT)
 	$Content/Info/Result.text = result
 	$Content/Info/Result.visible = not result.is_empty()
-	for node: Control in [$Content/Info/Name, $Content/Info/Level, $Content/Info/Brain]:
+	for node: Control in [$Content/Info/Name, $Content/Info/Level, $Content/Info/Brain,
+			$Content/Info/Rarity]:
 		node.visible = result.is_empty()
 
 
@@ -471,12 +504,18 @@ func _refresh_portraits() -> void:
 	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	var primary := _monster_record(primary_index)
 	var secondary := _monster_record(secondary_index)
+	# 原生主位为空时，左位画当前观察（光标）的精灵；副位只在主位存在时画。
+	if primary.is_empty() and sub_state == Phase.MONSTER and cursor < _monsters.size():
+		primary = _monster_record(int(_monsters[cursor]["index"]))
 	var primary_visible := not result and not primary.is_empty()
 	var secondary_visible := not result and not secondary.is_empty()
 	var primary_node: Node2D = $Content/Portraits/Primary
 	var secondary_node: Node2D = $Content/Portraits/Secondary
 	primary_node.visible = primary_visible
 	secondary_node.visible = secondary_visible
+	var circle := $Content/Portraits/Circle as Sprite2D
+	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
+	circle.visible = not result
 	if not merging:
 		primary_node.position.x = _primary_home
 		secondary_node.position.x = _secondary_home
@@ -508,6 +547,29 @@ func _refresh_portraits() -> void:
 	$Content/Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
 	$Content/Outcome/Brain/Number.present("%d/%d" % [
 		int(_outcome_record.get("brainCurrent", 0)), int(_outcome_record.get("brainLimit", 0))])
+
+
+## 原生 `Menu_winDrawIcon7`：window 第 7 帧的 29×5 条，index 0 = LEVEL、6 = BRAIN。
+func _label_slice(index: int) -> Texture2D:
+	return _frame_slice(7, Rect2(0, index * 5, 29, 5))
+
+
+## 原生 `Menu_winDrawIcon4` 的品级条：window 第 4 帧，六段宽度见 `GRADE_STRIP_WIDTHS`。
+func _rarity_slice(grade: int) -> Texture2D:
+	var left := 0
+	for index in range(grade):
+		left += GRADE_STRIP_WIDTHS[index]
+	return _frame_slice(4, Rect2(left, 0, GRADE_STRIP_WIDTHS[grade], 10))
+
+
+func _frame_slice(frame: int, region: Rect2) -> Texture2D:
+	var sheet: Texture2D = _assets.load_window_frame(frame)
+	if sheet == null:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = region
+	return atlas
 
 
 func _percent() -> int:
