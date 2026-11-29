@@ -651,7 +651,9 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		member["feel"] = int(ball["feel"])
 		member["food"] = int(ball["food"])
 		member["brainCurrent"] = int(ball["brain_current"])
-		progress["monsters"] = monsters
+	# `SaveData.monsters` 每次新建数组（元素是记录引用），所以追加进 `monsters` 的随机球必须
+	# 写回 `progress`；直用（`member_index < 0`）没有下面的字段回写，也不能漏。
+	progress["monsters"] = monsters
 	var code := int(result.get("code", ItemEffect.Code.FAILED))
 	# 随机球生成的那只（原生 `Ball_stdAddEx` 入包后要推 fxt 478「%s获得」）。
 	var generated_species := -1

@@ -80,6 +80,21 @@ class FakeStack extends Control:
 
 
 ## 原生 `Ball_stdAddEx` 入包后要推 fxt 478「%s获得」：随机球拿到的精灵必须出现在栈消息里。
+## 随机球直用（不选目标）要真的入包：`SaveData.monsters` 每次新建数组，追加的那只必须写回
+## `progress`，否则只有栈消息、背包里没有精灵（NET 买的随机球走同一条直用分支）。
+func test_random_ball_adds_a_monster_to_the_live_progress() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 9)
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {str(item_id): 1}
+	var before: int = progress["monsters"].size()
+	var result: Dictionary = Menu.use_item(progress, catalog, item_id, -1, 424242)
+	assert_true(bool(result.get("ok", false)), "随机球直用成功")
+	assert_eq(progress["monsters"].size(), before + 1, "精灵真的进了背包")
+	assert_eq(int(progress["monsters"].back()["species"]), int(result["generated_species"]),
+		"入包的就是消息里报的那只")
+
+
 func test_random_ball_pushes_a_stack_message() -> void:
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
