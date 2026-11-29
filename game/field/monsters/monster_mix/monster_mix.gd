@@ -47,8 +47,6 @@ enum Phase {
 enum Choice { STONE = 0, RUN = 1 }
 ## `_Draw` 第 644–645 行：`++transition+7`，`> 24` 才调 `_Proc`——25 帧 × 0.05 秒的步长写在
 ## Scene 的「run」动画里（同强化页），脚本只切状态、不自己计时。
-## `_mKeyPressed` case 11：`a1.kind_specific_84_bits == 5` 直接弹 `msg 117`。
-const REFUSED_GRADE := MonsterMixTable.GRADE_MAX
 ## `_DrawMonster` 的朝向参数：主位传 2、副位传 1（`Object_drawSPRITE` 只把 1 当镜像档）。
 const PRIMARY_DIRECTION := 2
 const SECONDARY_DIRECTION := 1
@@ -75,6 +73,7 @@ var _preview_suppressed := false
 var _primary_home := 0.0
 var _secondary_home := 0.0
 var _result_anim_started := false
+var _effect_finished := false
 
 
 func _ready() -> void:
@@ -85,6 +84,7 @@ func _ready() -> void:
 	super()
 	# 运行时等 `present()` 再显示，避免进页前闪一帧。
 	hide()
+	$Content/Portraits/Effect.animation_finished.connect(_on_effect_finished)
 	$RunPlayer.animation_finished.connect(_run_finished)
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
@@ -109,6 +109,7 @@ func present(story: Object, assets: Node) -> void:
 	stone_index = -1
 	_preview_suppressed = false
 	_result_anim_started = false
+	_effect_finished = false
 	_outcome_record = {}
 	_closing = false
 	$Bounds/Title.text = _text(Msg.Id.MONSTER_MIX_TITLE)
@@ -232,9 +233,6 @@ func _press_ok() -> void:
 	var entry: Dictionary = _monsters[cursor]
 	var species: MonsterDefinition = _catalog().monster(int(entry["species"]))
 	if species == null:
-		return
-	if int(species.attribute_entry) >= REFUSED_GRADE:
-		MessageStack.say_record(Msg.Id.MONSTER_MIX_REFUSED)
 		return
 	var index := int(entry["index"])
 	# 再次点击已选格取消该格；取消主位时副位一起清空（主位是配对的前提）。
@@ -530,6 +528,12 @@ func _shake_screen() -> void:
 		shake.tween_property(self, "position", home + offset, 0.035)
 
 
+func _on_effect_finished() -> void:
+	if sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED:
+		_effect_finished = true
+		$Content/Portraits/Effect.hide()
+
+
 func _refresh_info() -> void:
 	var entry: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
 	var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1))) \
@@ -605,12 +609,13 @@ func _refresh_portraits() -> void:
 		secondary_node.present(MonsterAnimation.battle_identity(int(secondary["species"])),
 			AniAction.Clip.IDLE, SECONDARY_DIRECTION)
 	$Content/Portraits/Merged.visible = result
-	$Content/Portraits/Effect.visible = result
+	$Content/Portraits/Effect.visible = result and not _effect_finished
 	$Content/Outcome.visible = result
 	if not result:
 		return
 	if not _result_anim_started:
 		_result_anim_started = true
+		_effect_finished = false
 		var outcome: Control = $Content/Outcome
 		outcome.modulate.a = 0.0
 		outcome.scale = Vector2(0.9, 0.9)
@@ -638,10 +643,13 @@ func _refresh_portraits() -> void:
 			PRIMARY_DIRECTION)
 	var action := SUCCEEDED_EFFECT_ACTION if sub_state == Phase.SUCCEEDED \
 		else FAILED_EFFECT_ACTION
-	effect.present("obj/b_effect", action, 0, false)
+	if not _effect_finished:
+		effect.present("obj/b_effect", action, 0, false)
 	var species: MonsterDefinition = _catalog().monster(merged_species)
 	$Content/Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
 		if species != null else ""
+	$Content/Outcome/Level/Icon.texture = _label_slice(0)
+	$Content/Outcome/Brain/Icon.texture = _label_slice(6)
 	$Content/Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
 	$Content/Outcome/Brain/Number.present("%d/%d" % [
 		int(_outcome_record.get("brainCurrent", 0)), int(_outcome_record.get("brainLimit", 0))])
