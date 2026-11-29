@@ -156,9 +156,6 @@ var dialogue_index := 0
 ## 原生 Evt_scr 全屏字幕（opcode 4）与流派选择（opcode 32）各占一个模态层。
 var narration: Dictionary = {}
 var mastery: Dictionary = {}
-## 已入队、还没能上栈的「获得精灵」提示：教程确认初始精灵时窗体与对话都还开着，
-## 推到对话结束再弹（原生 `Game_infoInit` 是立即入栈的，见验收口径）。
-var _pending_monster_messages: Array[Dictionary] = []
 var battle_view: Control
 var menu_view: Control
 var book_view: Control
@@ -454,20 +451,6 @@ func _present_monster_obtained(effect: Dictionary) -> void:
 		int(effect.get("nickname", 0)), int(effect.get("attribute", -1)))
 
 
-## 队列里的提示等到「没对话、没叙事字幕、没窗体」那一帧才入栈；教程确认初始精灵时
-## 这几样都还开着，所以提示不会压到对话上。
-func _flush_monster_messages() -> void:
-	if _pending_monster_messages.is_empty():
-		return
-	if not dialogue.is_empty() or not narration.is_empty() or \
-			WindowTransitionScript.any_open():
-		return
-	var pending := _pending_monster_messages
-	_pending_monster_messages = []
-	for effect: Dictionary in pending:
-		_present_monster_obtained(effect)
-
-
 ## 任务接取／完成提示（原生 `Game_infoInit(0x94, "#C5"+标题+后缀)`）：事件指令 21
 ## （`Evt_stdPROC@0x7EC3C:462` → `Evt_msgSET@0x7CFC8:14-32`，文本源 `evt/evtlist.fxt`）、
 ## 任务页接受（`Qst_chtKeyPress@0x943A0:87` → `Qst_stdSET@0x93B34:37-43`）与任务完成
@@ -655,8 +638,6 @@ func advance(delta: float) -> void:
 	# 原生每次绘制都重算 `v13`，所以已显示的消息在切档时立刻跟着走，不等下一条。
 	# `GameCanvas_mPaint:29-40` 在每次绘制里推进经验加成窗口，与本帧其余推进无关。
 	_advance_exp_bonus(delta)
-	# 入包的精灵提示在窗体／对话收起后才上栈（教程确认初始精灵时会排在这里）。
-	_flush_monster_messages()
 	_actors.set_monster_running(story != null and focused and boundary.is_empty() and
 		not menu_open and not book_open and not save_open and not service_open() and battle_view == null and
 		_encounter.is_empty() and
@@ -912,7 +893,7 @@ func _drain_effects() -> void:
 				_present_item_obtained(int(effect.itemId), int(effect.count),
 					int(effect.iconFrame))
 			"monster-obtained":
-				_pending_monster_messages.append(effect)
+				_present_monster_obtained(effect)
 			"quest-set":
 				_present_quest_set(int(effect.questId), EVENT_QUEST_TEXT_SOURCE)
 			"quest-progress":
