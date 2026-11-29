@@ -971,6 +971,38 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 ## 原生的目标解析：`Battle_objARMY(n2, n2_1)` 在 `+156`（槽 8）非 0 时返回
 ## `n2_1 + 3` 或 `n2_1`——也就是「同一侧」的那一只；本工程按
 ## 0–2 敌方、3–5 我方 编号，所以诱惑把目标在 `±3` 上翻边。
+## 原生 `Battle_Delay_Proc` 的逐槽递减：id −3 → −2，3 → 2 → 1，其余（1／−2 等）直接清槽。
+## `kind` 是行动类型（1 普攻、2 技能、3 防御）；槽 12／13 只在普攻后 tick，14–17 只在技能后 tick，
+## 25、27–30 在这里不 tick。
+const STATUS_TICK_OLD := [25, 27, 28, 29, 30]
+
+func _tick_statuses(actor_index: int, kind: int) -> void:
+	if actor_index < 0 or actor_index >= balls.size() or balls[actor_index].is_empty():
+		return
+	var statuses: Dictionary = balls[actor_index].statuses
+	for code: int in statuses.keys().duplicate():
+		if STATUS_TICK_OLD.has(code):
+			continue
+		if code in [12, 13] and kind != 1:
+			continue
+		if code in [14, 15, 16, 17] and kind != 2:
+			continue
+		_tick_slot(statuses, code)
+
+
+static func _tick_slot(statuses: Dictionary, code: int) -> void:
+	if not statuses.has(code):
+		return
+	var status: Dictionary = statuses[code]
+	var remaining := int(status.remaining)
+	if remaining == -3:
+		status.remaining = -2
+	elif remaining in [2, 3]:
+		status.remaining = remaining - 1
+	else:
+		statuses.erase(code)
+
+
 func _charm_target(actor_index: int, target: int) -> int:
 	var next := target
 	if actor_index < 3:
@@ -1433,6 +1465,10 @@ func act(action: String, target: int, frame_counts: Dictionary = {}) -> Dictiona
 		return {"ok": false, "error": "无效行动"}
 	var actor_index := actor
 	var ball: Dictionary = balls[actor_index]
+	# 原生 `Battle_Delay_init` → `Battle_Delay_Proc`：出手前先 tick 主动状态槽。
+	# 技能（行动类型 2）只 tick 14–17，普攻（1）只 tick 12／13，其余槽两种都 tick；
+	# 25、27–30 在这条函数里不 tick（毒槽由 `Param_dmgPOISON` 自己递减）。
+	_tick_statuses(actor_index, 2 if action == "skill" else 3 if action == "guard" else 1)
 	var skill := action == "skill"
 	if skill and not skill_available(ball):
 		return {"ok": false, "error": "原技能冷却中或SP不足" if not ball.statuses.has(StatusEffect.Code.SEAL) else "技能被封印"}

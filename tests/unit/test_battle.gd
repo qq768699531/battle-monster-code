@@ -506,3 +506,25 @@ func test_charm_redirects_targets_to_the_same_side() -> void:
 	assert_eq([battle._charm_target(3, 0), battle._charm_target(3, 4),
 		battle._charm_target(0, 4), battle._charm_target(0, 1)], [3, 4, 1, 1],
 		"我方被诱惑打我方 0 号，敌方被诱惑打敌方 1 号；已在本侧的不动")
+
+## 状态槽按行动 tick（原生 Battle_Delay_Proc）：3 → 2 → 1 → 清；12／13 只在普攻后、14–17 只在技能后。
+func test_status_ids_tick_per_action() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.balls[3].statuses = {
+		6: {"stacks": 1, "remaining": 3},
+		14: {"stacks": 1, "remaining": 3},
+		27: {"stacks": 1, "remaining": 3},
+	}
+	battle._tick_statuses(3, 1)
+	assert_eq([int(battle.balls[3].statuses[6].remaining),
+		int(battle.balls[3].statuses[14].remaining),
+		int(battle.balls[3].statuses[27].remaining)], [2, 3, 3],
+		"普攻后只 tick 通用槽；技能槽与毒槽不动")
+	battle._tick_statuses(3, 2)
+	assert_eq([int(battle.balls[3].statuses[6].remaining),
+		int(battle.balls[3].statuses[14].remaining),
+		int(battle.balls[3].statuses[27].remaining)], [1, 2, 3],
+		"技能后再 tick 通用槽与技能槽")
+	battle._tick_statuses(3, 2)
+	assert_false(battle.balls[3].statuses.has(6), "槽 id 到 1 再被 tick 就清掉")
