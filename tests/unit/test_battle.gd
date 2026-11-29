@@ -528,3 +528,16 @@ func test_status_ids_tick_per_action() -> void:
 		"技能后再 tick 通用槽与技能槽")
 	battle._tick_statuses(3, 2)
 	assert_false(battle.balls[3].statuses.has(6), "槽 id 到 1 再被 tick 就清掉")
+
+## 混乱（槽 1）：原生 Battle_Menu_Auto 只取 1（普攻）或 3（防御），不会选技能。
+func test_confusion_limits_auto_action_to_attack_or_guard() -> void:
+	var always_last = Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	always_last.actor = 3
+	always_last.balls[3].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
+	assert_eq(always_last.auto_action().action, "guard", "掷中时只防御")
+	var always_first = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	always_first.actor = 3
+	always_first.balls[3].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
+	assert_eq(always_first.auto_action().action, "attack", "没掷中时只普攻")

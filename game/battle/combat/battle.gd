@@ -70,7 +70,7 @@ const INFLICT_PASSIVES := [[25, 27, 48], [26, 38, 49], [27, 9, 50], [28, 7, 53],
 ##   所以它们的前置门 `if (v8[2] <= 0)` 读的是「预算出的池子」——池子为 0（被闪避／无效化）
 ##   才连状态一起跳过，池子 > 0 也只附状态、不扣血。
 ##   两支的其余副作用只有 `Param_atkPASSIVE(受方, 0, 46／52)` 的「被动发动」提示（纯显示）。
-const MODELED_STATUS := [1, 6, StatusEffect.Code.SEAL, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+const MODELED_STATUS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
 	19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 38, 39, 40]
 ## 技能码 1 的受方反弹被动：`Param_dmg2SKILL` 的 `case 1` 掷受方 `ext[514]`（`0x7a23e`）。
 const REFLECT_SKILL_1_PASSIVE := 46
@@ -614,6 +614,11 @@ func auto_action() -> Dictionary:
 	assert(result == null)
 	var ball: Dictionary = balls[actor]
 	var candidates := targets()
+	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
+	# （普攻或防御），不会选技能。
+	if ball.get("statuses", {}).has(StatusEffect.Code.CONFUSION):
+		return {"action": "guard" if _roll(2) != 0 else "attack",
+			"target": candidates[_roll(candidates.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
 	var may_cast := skill_available(ball) and \
@@ -971,7 +976,7 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 ## 原生的目标解析：`Battle_objARMY(n2, n2_1)` 在 `+156`（槽 8）非 0 时返回
 ## `n2_1 + 3` 或 `n2_1`——也就是「同一侧」的那一只；本工程按
 ## 0–2 敌方、3–5 我方 编号，所以诱惑把目标在 `±3` 上翻边。
-## 原生 `Battle_Delay_Proc` 的逐槽递减：id −3 → −2，3 → 2 → 1，其余（1／−2 等）直接清槽。
+## `Battle_Delay_Proc` 的逐槽递减：id −3 → −2，3 → 2 → 1，其余（1／−2 等）直接清槽。
 ## `kind` 是行动类型（1 普攻、2 技能、3 防御）；槽 12／13 只在普攻后 tick，14–17 只在技能后 tick，
 ## 25、27–30 在这里不 tick。
 const STATUS_TICK_OLD := [25, 27, 28, 29, 30]
