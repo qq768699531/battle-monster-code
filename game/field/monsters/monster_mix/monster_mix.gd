@@ -1,3 +1,4 @@
+@tool
 extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 
 ## 原生 `GAME_STATE_MONSTER_MIX`（22，精灵管理所游标 0 的 −5 进入）：
@@ -75,7 +76,13 @@ var _secondary_home := 0.0
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		# 编辑器里直接展开正文，方便看预览/改坐标；运行时仍由 present()/open_window() 控制。
+		$Content.show()
+		return
 	super()
+	# 运行时等 `present()` 再显示，避免进页前闪一帧。
+	hide()
 	$RunPlayer.animation_finished.connect(_run_finished)
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))

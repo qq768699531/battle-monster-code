@@ -139,7 +139,6 @@ _data = {
 }
 
 [node name="MonsterMix" instance=ExtResource("window")]
-visible = false
 script = ExtResource("script")
 window_size = Vector2i(228, 240)
 
@@ -351,7 +350,7 @@ offset_bottom = 92.0
 [node name="Portraits" type="Node2D" parent="Content"]
 
 [node name="Circle" type="Sprite2D" parent="Content/Portraits"]
-position = Vector2(200, 180)
+position = Vector2(200, 172)
 
 [node name="Primary" parent="Content/Portraits" instance=ExtResource("ani")]
 position = Vector2(130, 204)
