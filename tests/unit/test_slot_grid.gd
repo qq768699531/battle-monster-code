@@ -50,3 +50,13 @@ func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	grid._on_cell_pressed(4)
 	assert_eq(grid.cursor, 4, "空栏位可以被点击选中")
 	assert_true(grid.get_node("Scrollbar").visible, "一页时滚动条也显示")
+
+
+func test_every_slot_has_a_border() -> void:
+	var grid := _grid(3, 18)
+	for slot in [0, 2, 3, 5]:
+		var material := (grid.cell(slot).get_node("Frame") as TextureRect).material as ShaderMaterial
+		assert_true(bool(material.get_shader_parameter("grade_enabled")),
+			"栏位 %d 有边框" % slot)
+		assert_eq(material.get_shader_parameter("grade_color"), Color.WHITE,
+			"无稀有度的栏位 %d 用白框" % slot)

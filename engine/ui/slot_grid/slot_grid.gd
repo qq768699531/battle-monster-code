@@ -163,7 +163,8 @@ func _render() -> void:
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
 		var grade: Variant = info.get("grade")
-		if entry != null and not grade is Color:
+		# 所有栏位（含空位、透明色）统一至少白框；稀有度只替换颜色，不控制有无边框。
+		if not grade is Color or (grade as Color).a <= 0.0:
 			grade = DEFAULT_BORDER
 		var frame := _frame_for(index < capacity, focus_enabled and index == cursor)
 		if cell.has_method("present_cell"):
