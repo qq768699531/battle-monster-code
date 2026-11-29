@@ -162,10 +162,12 @@ func _render() -> void:
 		cell.disabled = index >= capacity
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
-		var grade: Variant = info.get("grade")
-		# 所有栏位（含空位、透明色）统一至少白框；稀有度只替换颜色，不控制有无边框。
-		if not grade is Color or (grade as Color).a <= 0.0:
-			grade = DEFAULT_BORDER
+		# 有内容的栏位至少白框（稀有度只换颜色）；空栏位没有品级，不画边框但可选中。
+		var grade: Variant = null
+		if entry != null:
+			grade = info.get("grade")
+			if not grade is Color or (grade as Color).a <= 0.0:
+				grade = DEFAULT_BORDER
 		var frame := _frame_for(index < capacity, focus_enabled and index == cursor)
 		if cell.has_method("present_cell"):
 			cell.call("present_cell", info.get("icon"), frame, focus_enabled and index == cursor,
