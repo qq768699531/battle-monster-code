@@ -73,6 +73,8 @@ func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	var bar: Control = grid.get_node("_Scrollbar")
 	assert_eq([bar.position.y, bar.size.y], [1.0, 28.0],
 		"一行格子的滚动条与物品栏一致：上内缩 1px、高 28px")
+	assert_eq(bar.position.x, 192.0, "最后一格右沿到滚动条固定 2px 间距")
+	assert_eq(grid.size.x, 205.0, "组件宽度 = 格子区 192 + 滚动条 13")
 
 
 func test_slots_past_capacity_are_disabled() -> void:

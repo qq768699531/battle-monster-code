@@ -55,10 +55,10 @@ func _build_cells() -> void:
 	var cells_width := columns * (cell_size.x + horizontal_gap)
 	var cells_height := rows * (cell_size.y + horizontal_gap) - horizontal_gap
 	$Cells.size = Vector2(cells_width, cells_height)
-	$_Scrollbar.position = Vector2(cells_width - 1.0, 1.0)
+	$_Scrollbar.position = Vector2(cells_width, 1.0)
 	$_Scrollbar.size.y = maxf(cells_height - 2.0, 1.0)
 	# 滚动条属于组件自身：宽度一起算进控件尺寸，页面只摆这一个节点。
-	custom_minimum_size = Vector2(cells_width - 1.0 + SCROLLBAR_WIDTH,
+	custom_minimum_size = Vector2(cells_width + SCROLLBAR_WIDTH,
 		maxf(cells_height, SCROLLBAR_HEIGHT))
 	size = custom_minimum_size
 
