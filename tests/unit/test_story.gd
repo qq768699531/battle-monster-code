@@ -420,6 +420,7 @@ func test_event_monsters_join_the_party() -> void:
 		_record(Story.Op.BATTLE, [9, 0, 0, 0, 0])])
 	provider.gameplay = Fixtures.data({
 		"monsters": [{"id": 49, "kind": 0,
+			"attribute_group": 3, "attribute_entry": 2,
 			"ability_inputs": [14, 13, 12, 11, 17, 16],
 			"attribute_inputs": [16, 4, 22, 2, 11, 2]}],
 		"script_battles": {9: {"constructors": [
@@ -429,6 +430,11 @@ func test_event_monsters_join_the_party() -> void:
 	})
 	var story = _story(provider)
 	assert_eq(story.progress.get("partyOrder", []), [0, 1, 2], "事件建的精灵入包后进队伍")
+	var obtained: Array = story.take_effects().filter(
+		func(effect: Dictionary) -> bool: return effect.kind == "monster-obtained")
+	assert_eq([obtained.size(), int(obtained[0].species), int(obtained[0].grade),
+		int(obtained[0].attribute)], [3, 49, 2, 2],
+		"事件建球同样经 Ball_stdAddEx：三只各推一条「获得」，品级 2、属性球下标 2")
 	assert_true(story.combat != null and story.boundary.is_empty(),
 		"教程末尾的脚本战斗不再因为空队伍被拒")
 
@@ -711,6 +717,11 @@ func test_starter_select() -> void:
 		int(story.progress["monsters"][2]["species"]) / Book.MONSTER_SLOTS],
 		[(0 + 4) % Story.MASTERY_SPECIES.size(), (0 + 2) % Story.MASTERY_SPECIES.size()],
 		"两只同伴分别落在「流派 + 4」「流派 + 2」那一组（Game_Book_Monster_mKeyPressed:85-94）")
+	var obtained: Array = story.take_effects().filter(
+		func(effect: Dictionary) -> bool: return effect.kind == "monster-obtained")
+	assert_eq(obtained.map(func(effect: Dictionary) -> int: return int(effect.species)),
+		[5, 88, 44],
+		"初始精灵三只各推一条「获得」（主精灵 + 两只同伴，Game_Book_Monster_mKeyPressed:38-94）")
 	assert_true(Story.validate_progress(story.progress, 0), "入队后的进度仍能通过存档校验")
 
 

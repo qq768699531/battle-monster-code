@@ -1288,6 +1288,7 @@ func _recruit_starter(index: int) -> bool:
 			"nickname": Battle.roll_nickname(_roll), "experience": 0, "feel": 0, "food": ItemEffect.FOOD_MAX,
 			"brainCurrent": Battle.BRAIN_CURRENT_INITIAL, "brainLimit": Battle.BRAIN_LIMIT})
 		Book.discover_monster(progress, species)
+		_emit_monster_obtained(catalog, progress["monsters"].back())
 	var party: Array = []
 	for offset in recruits.size():
 		party.append(first + offset)
@@ -1297,6 +1298,24 @@ func _recruit_starter(index: int) -> bool:
 	_mastery_stage = MasteryStage.MASTERY
 	_finish_pending()
 	return true
+
+
+## 原生 `Ball_stdAddEx@0x85310:20-34`：`Ball_stdAdd` 入包后拼「品级色 + 性格名 + fxt478「%s获得」」
+## 推一条 `Game_infoInit`（图标是球记录的 `kind_specific_85_bits`，即属性帧）。入包点有两处：
+## 事件 `Op.ADD_MONSTER`（`Evt_stdPROC:1076`）与初始精灵三只（`Game_Book_Monster_mKeyPressed:38-94`）。
+## 效果只带数据（物种／品级／性格／属性），名字与图标由宿主拼：与 `item-obtained` 同一条口径。
+func _emit_monster_obtained(catalog: GameplayData, record: Dictionary) -> void:
+	var species := int(record.get("species", -1))
+	var definition: MonsterDefinition = catalog.monster(species)
+	if definition == null:
+		return
+	_emit("monster-obtained", {
+		"species": species,
+		# `kind_specific_84_bits` 是品级、`kind_specific_85_bits` 是属性（0–5）。
+		"grade": int(definition.attribute_entry),
+		"nickname": int(record.get("nickname", 0)),
+		"attribute": int(definition.attribute_group) - 1,
+	})
 
 
 ## 教程期旧存档的空队伍修复：只对没做完新手教程、背包里有精灵但出战队伍为空的档动手；
@@ -1631,6 +1650,8 @@ func _instruction(opcode: int, p: Array) -> bool:
 				"feel": 0, "food": ItemEffect.FOOD_MAX,
 				"brainCurrent": Battle.BRAIN_CURRENT_INITIAL, "brainLimit": Battle.BRAIN_LIMIT})
 			Book.discover_monster(s, int(p[0]))
+			# 原生 `Ball_stdAddEx` 入包后先推「%s获得」，再 `Qst_stdCHECK` 清点精灵袋。
+			_emit_monster_obtained(catalog, s["monsters"].back())
 			# 原生事件建球同样经 `Ball_stdAddEx`，入包后清点一次精灵袋。
 			_check_monster_quest(int(p[0]))
 			# 原生 `Evt_stdPROC:1079-1081`：入包后再 `Ball_stdPartyOn`——第 3 个出战位
