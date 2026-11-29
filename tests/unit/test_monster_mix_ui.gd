@@ -70,15 +70,15 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var pale := Color("#FFFFAA")
 	assert_eq(view.get_node("Content/Confirm/PercentLabel").position.y, 102.0,
 		"成功率标签还原到原高度")
-	assert_eq(percent.position.y, 103.0, "成功率数字高度降低 1px")
+	assert_eq(percent.position.y, 104.0, "成功率数字继续降低并居中")
 	assert_eq(view.get_node("Content/Confirm/FeeLabel").position.y, 102.0,
 		"费用标签还原到原高度")
 	for node: Control in [view.get_node("Content/Confirm/PercentLabel"),
 			view.get_node("Content/Confirm/FeeLabel")]:
 		assert_eq(node.modulate, pale, "成功率/费用标签为淡黄色")
 	assert_eq(percent.modulate, Color.WHITE, "成功率数字保持白色")
-	assert_eq(percent.size.y, 8.0, "成功率数字控件高度 9→8")
-	assert_eq(view.get_node("Content/Confirm/Fee").size.y, 8.0, "费用控件高度 9→8")
+	assert_eq(percent.size.y, 7.0, "成功率数字控件高度 8→7")
+	assert_eq(view.get_node("Content/Confirm/Fee").size.y, 7.0, "费用控件高度 8→7")
 	var glyphs: Control = percent.get_node("Glyphs")
 	assert_eq(glyphs.get_child_count(), 3, "成功率数字后画 % 号")
 

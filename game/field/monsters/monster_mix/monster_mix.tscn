@@ -293,7 +293,7 @@ offset_bottom = 112.0
 
 [node name="Percent" parent="Content/Confirm" instance=ExtResource("num_top")]
 offset_left = 131.0
-offset_top = 103.0
+offset_top = 104.0
 offset_right = 171.0
 offset_bottom = 111.0
 mouse_filter = 2
@@ -307,11 +307,11 @@ offset_bottom = 112.0
 
 [node name="Fee" parent="Content/Confirm" instance=ExtResource("money")]
 length = 44.0
-height = 8.0
+height = 7.0
 offset_left = 249.0
-offset_top = 102.0
+offset_top = 104.0
 offset_right = 293.0
-offset_bottom = 110.0
+offset_bottom = 111.0
 
 [node name="Items" type="Control" parent="Content"]
 visible = false
