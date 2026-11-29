@@ -114,8 +114,6 @@ func present(story: Object, assets: Node) -> void:
 	_closing = false
 	$Bounds/Title.text = _text(Msg.Id.MONSTER_MIX_TITLE)
 	$Content/Subtitle.text = _text(Msg.Id.MONSTER_MIX_SUBTITLE)
-	$Content/Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_MIX_ITEM)
-	$Content/Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_MIX_RUN)
 	$Content/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_MIX_PERCENT)
 	$Content/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_MIX_FEE)
 	$Content/Confirm/Percent.configure(assets)
@@ -472,12 +470,8 @@ func _refresh() -> void:
 	$Content/Info.visible = list_page or sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	$Content/Confirm.visible = sub_state == Phase.CONFIRM
 	$Content/Items.visible = sub_state == Phase.STONE
-	$Content/Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.STONE \
-		else Color("#186385")
-	$Content/Confirm/Option0/Outer.modulate = $Content/Confirm/Option0/Inner.modulate
-	$Content/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
-		else Color("#186385")
-	$Content/Confirm/Option1/Outer.modulate = $Content/Confirm/Option1/Inner.modulate
+	$Content/Confirm/Option0.present(_text(Msg.Id.MONSTER_MIX_ITEM), choice == Choice.STONE)
+	$Content/Confirm/Option1.present(_text(Msg.Id.MONSTER_MIX_RUN), choice == Choice.RUN)
 	$Content/Confirm/Percent.present("%d%%" % _percent())
 	$Content/Confirm/Fee.present(MonsterMix.FEE)
 	$Content/ListMoney.present(_money())
@@ -589,7 +583,7 @@ func _refresh_portraits() -> void:
 	var secondary_node: Node2D = $Content/Portraits/Secondary
 	primary_node.visible = primary_visible
 	secondary_node.visible = secondary_visible
-	var circle := $Content/Portraits/Circle as Sprite2D
+	var circle := $Content/Ring/Circle as Sprite2D
 	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
 	circle.visible = true
 	if result:
@@ -625,7 +619,7 @@ func _refresh_portraits() -> void:
 		var tween := create_tween().set_parallel(true)
 		# 先出现在中间，再向左滑到圆环里；右侧信息同时淡入。
 		tween.tween_property(merged_node, "position:x", 141.0, 0.4).set_delay(0.08)
-		tween.tween_property($Content/Portraits/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
+		tween.tween_property($Content/Ring/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
 		tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
 		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
 		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)

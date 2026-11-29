@@ -82,6 +82,10 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	assert_true(view.stone_index >= 0, "选中合成石")
 	var center: Control = view.get_node("Content/StoneCell")
 	assert_true(center.visible and center.get_node("Icon").texture != null, "圆环中心显示合成石")
+	# 原生 `Game_Monster_Mix_Draw` 的绘制序：先圆环、再已选石、最后两只立绘。
+	assert_true(view.get_node("Content/Ring").get_index() < center.get_index()
+		and center.get_index() < view.get_node("Content/Portraits").get_index(),
+		"合成石格在圆环之上、两只立绘之下")
 	var cell: Control = view.get_node("Content/Items/Grid").cell(0)
 	assert_true(cell.get_node("Marker").visible and cell.get_node("Marker").texture != null,
 		"选中格子左上角显示标记")
@@ -94,7 +98,7 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	var player: AnimationPlayer = view.get_node("RunPlayer")
 	player.play("run")
 	player.seek(0.4, true)
-	assert_false(is_zero_approx(view.get_node("Content/Portraits/Circle").rotation),
+	assert_false(is_zero_approx(view.get_node("Content/Ring/Circle").rotation),
 		"合成过程中圆环会转动")
 	view.sub_state = 4
 	view._refresh()
@@ -104,8 +108,8 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	view._result_anim_started = false
 	view._refresh()
 	await wait_seconds(0.5)
-	assert_true(view.get_node("Content/Portraits/Circle").visible, "成功展示保留圆环")
-	assert_eq(view.get_node("Content/Portraits/Circle").position.x, 141.0, "结果圆环在左侧")
+	assert_true(view.get_node("Content/Ring/Circle").visible, "成功展示保留圆环")
+	assert_eq(view.get_node("Content/Ring/Circle").position.x, 141.0, "结果圆环在左侧")
 	assert_eq(view.get_node("Content/Portraits/Merged").position.x, 141.0, "结果精灵在圆环中心")
 	assert_true(view.get_node("Content/Outcome/Level/Icon").texture != null, "结果 LEVEL 图标")
 	assert_true(view.get_node("Content/Outcome/Brain/Icon").texture != null, "结果 BRAIN 图标")
@@ -160,12 +164,12 @@ func test_info_bar_and_circle_are_present() -> void:
 	assert_true(info.get_node("Brain/Icon").texture != null, "BRAIN 标签")
 	assert_true(info.get_node("Rarity").visible and info.get_node("Rarity").texture != null,
 		"品级条")
-	assert_true(view.get_node("Content/Portraits/Circle").texture != null, "合成机圆环")
+	assert_true(view.get_node("Content/Ring/Circle").texture != null, "合成机圆环")
 	assert_true(view.get_node("Content/Items/Info/HeaderClip/SelectedItem").text != "", "合成石名称")
 	assert_true(view.get_node("Content/Items/Info/Lines/Line0").text != "", "合成石描述")
-	assert_eq(view.get_node("Content/Portraits/Circle").position.y, 172.0,
+	assert_eq(view.get_node("Content/Ring/Circle").position.y, 172.0,
 		"合成机圆环在黑色预览区垂直居中")
-	assert_true(view.get_node("Content/Portraits/Circle").texture.get_size() == Vector2(88, 88))
+	assert_true(view.get_node("Content/Ring/Circle").texture.get_size() == Vector2(88, 88))
 	assert_true(view.get_node("Content/MonsterGrid").is_scrollbar_visible(), "一页也画滚动条（原生常显）")
 	assert_true(view.get_node("Content/MonsterGrid").cell(5).visible,
 		"空栏位也始终显示")

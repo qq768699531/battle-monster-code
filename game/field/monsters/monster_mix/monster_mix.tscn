@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="option"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
@@ -165,7 +165,7 @@ tracks/3/keys = {
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
-tracks/4/path = NodePath("Content/Portraits/Circle:rotation")
+tracks/4/path = NodePath("Content/Ring/Circle:rotation")
 tracks/4/interp = 1
 tracks/4/loop_wrap = true
 tracks/4/keys = {
@@ -307,12 +307,16 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("FilledPanel")
 
 [node name="Option0" parent="Content/Confirm" instance=ExtResource("option")]
+row_width = 112
+row_height = 18
 offset_left = 144.0
 offset_top = 33.0
 offset_right = 256.0
 offset_bottom = 51.0
 
 [node name="Option1" parent="Content/Confirm" instance=ExtResource("option")]
+row_width = 112
+row_height = 18
 offset_left = 144.0
 offset_top = 66.0
 offset_right = 256.0
@@ -390,6 +394,11 @@ offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 121.0
 
+[node name="Ring" type="Node2D" parent="Content"]
+
+[node name="Circle" type="Sprite2D" parent="Content/Ring"]
+position = Vector2(200, 172)
+
 [node name="StoneCell" parent="Content" instance=ExtResource("cell")]
 visible = false
 offset_left = 185.0
@@ -398,9 +407,6 @@ offset_right = 215.0
 offset_bottom = 187.0
 
 [node name="Portraits" type="Node2D" parent="Content"]
-
-[node name="Circle" type="Sprite2D" parent="Content/Portraits"]
-position = Vector2(200, 172)
 
 [node name="Primary" parent="Content/Portraits" instance=ExtResource("ani")]
 position = Vector2(130, 204)
