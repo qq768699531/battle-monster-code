@@ -76,8 +76,8 @@ var capacity := 0
 var _records: Array[ItemDefinition] = []
 var _groups: Array[int] = []
 var _first := 0
+var _click_armed := false
 @onready var _detail: Control = $Content/Detail
-@onready var _scrollbar: Control = $Content/Scrollbar
 
 
 func _ready() -> void:
@@ -86,8 +86,8 @@ func _ready() -> void:
 	visible_rows = 3
 	cells = COLUMNS * visible_rows
 	super()
-	for slot in range(cells):
-		_cell(slot).pressed.connect(_select_slot.bind(slot))
+	$Content/Grid.focused.connect(_on_grid_focused)
+	$Content/Grid.activated.connect(_on_grid_activated)
 	$Content/TabHit0.pressed.connect(_select_tab.bind(0))
 	$Content/TabHit1.pressed.connect(_select_tab.bind(1))
 	$Content/TabHit2.pressed.connect(_select_tab.bind(2))
@@ -242,7 +242,6 @@ func _rebuild() -> void:
 		# 买页保持原生 `Item_stdSet` 的货架顺序；卖页按 id 排（同一袋里 `Item_bagList` 就是这个序）。
 		_records.sort_custom(func(a: ItemDefinition, b: ItemDefinition) -> bool: return a.id < b.id)
 	cursor = clampi(cursor, 0, maxi(0, _records.size() - 1))
-	_scroll_to_cursor()
 	_refresh()
 
 
@@ -297,22 +296,12 @@ func _bag_capacity(bag: int) -> int:
 
 
 func _refresh() -> void:
-	for slot in range(cells):
-		var index := _first + slot
-		var cell := _cell(slot)
-		var chosen := index == cursor
-		# 格底、图标、品级、数量都走通用 `present_cell`（买页不画持有数，卖页画）。
-		var frame: Texture2D = SlotFrame.frame_of(cell_frames, true, chosen)
-		var icon: Texture2D = null
-		var grade: Variant = null
-		var quantity := 0
-		if index < _records.size():
-			var record: ItemDefinition = _records[index]
-			grade = SlotGrade.of(int(record.grade_index), false)
-			icon = _assets.item_icon(record.icon) if record.icon >= 0 else null
-			if mode == SELL:
-				quantity = _owned_count(record.id)
-		cell.present_cell(icon, frame, chosen, grade, quantity)
+	var per_page := COLUMNS * visible_rows
+	_first = int(cursor / per_page) * per_page
+	var grid := $Content/Grid
+	grid.set_rows(visible_rows)
+	grid.bind(_records, capacity, _describe_record)
+	grid.set_cursor(cursor)
 	$Content/Money.present(money())
 	$Content/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
 	var record := _record()
@@ -332,7 +321,17 @@ func _refresh() -> void:
 			explanation, null, _text)
 	var price := ($Content/BuyPrice if mode == BUY else $Content/SellPrice) as CurrencyAmount
 	price.present(_unit_price(record) * maxi(1, quantity))
-	_refresh_scrollbar()
+
+
+## 栏位属性只给数据：稀有度，卖页数量；白框由 `slot_grid` 兜底。
+func _describe_record(entry: Variant, _index: int) -> Dictionary:
+	var record: ItemDefinition = entry
+	var grade: Variant = SlotGrade.of(int(record.grade_index), false)
+	return {
+		"icon": _assets.item_icon(record.icon) if record.icon >= 0 else null,
+		"grade": grade,
+		"quantity": _owned_count(record.id) if mode == SELL else 0,
+	}
 
 
 func _detail_text(record: ItemDefinition) -> String:
@@ -349,21 +348,20 @@ func _unit_price(record: ItemDefinition) -> int:
 		StoryRuntime.shop_sell_price(record, 1)
 
 
-func _index_of(slot: int) -> int:
-	return _first + slot
-
-
-func _select_slot(slot: int) -> void:
+func _on_grid_focused(index: int) -> void:
 	if _closing or is_transitioning() or $Select.visible:
 		return
-	var index := _index_of(slot)
-	if index >= _records.size():
-		return
-	if index == cursor:
-		_open_select()
-		return
+	_click_armed = index == cursor
 	cursor = index
+	notice_id = -1
 	_refresh()
+
+
+func _on_grid_activated(_index: int) -> void:
+	if _closing or is_transitioning() or $Select.visible:
+		return
+	if _click_armed:
+		_open_select()
 
 
 ## 原生列表子状态 0 的左右键切档；只有一档时沿用格子内左右移格（`_move`）。
@@ -425,19 +423,7 @@ func _move(step: int) -> void:
 		return
 	cursor = posmod(cursor + step, _records.size())
 	notice_id = -1
-	_scroll_to_cursor()
 	_refresh()
-
-
-func _scroll_to_cursor() -> void:
-	var row := cursor / COLUMNS
-	var first_row := _first / COLUMNS
-	if row < first_row:
-		first_row = row
-	elif row > first_row + visible_rows - 1:
-		first_row = row - visible_rows + 1
-	var last_row := maxi(0, (_records.size() - 1) / COLUMNS - visible_rows + 1)
-	_first = clampi(first_row, 0, last_row) * COLUMNS
 
 
 func _open_select() -> void:
@@ -468,14 +454,6 @@ func _decided(count: int) -> void:
 
 ## 页脚滚动条：`Menu_Item_DrawScroll(x=291, y=56, a3=32*行数-4, 首行, 页数)`。
 ## 拇指高度 `3*(1-页数) + 轨道`（最小 3），位置按首行在轨道内分页；引用即显示。
-func _refresh_scrollbar() -> void:
-	var pages := maxi(1, visible_rows)
-	if mode == SELL:
-		pages = maxi(1, ceili(float(capacity) / float(COLUMNS)))
-	# 滑块几何属于滚动条组件（`scrollbar.set_page`），商店页只给首行与页数，不碰 position／size。
-	_scrollbar.call("set_page", _first / COLUMNS, pages)
-
-
 ## 滚动条上/下箭头：原生 `Menu_Item_DrawScroll` 登记 -1／-2；页内就是游标上下移一行。
 func _scroll_row(step: int) -> void:
 	if _closing or is_transitioning() or $Select.visible:

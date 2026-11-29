@@ -79,6 +79,21 @@ func set_cursor(index: int) -> void:
 	_render()
 
 
+## 页面运行期改可见行数（商店技能书页 2 行、货架 3 行）。
+func set_rows(value: int) -> void:
+	var next_rows := maxi(1, value)
+	if next_rows == rows:
+		return
+	rows = next_rows
+	for cell in _cells:
+		$Cells.remove_child(cell)
+		cell.queue_free()
+	_cells.clear()
+	_build_cells()
+	cursor = clampi(cursor, 0, maxi(0, _occupied() - 1))
+	_render()
+
+
 func cell(slot: int) -> Button:
 	return _cells[slot] if slot >= 0 and slot < _cells.size() else null
 

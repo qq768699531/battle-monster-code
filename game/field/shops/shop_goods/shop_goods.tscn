@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
+[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
@@ -9,7 +10,6 @@
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
 [ext_resource type="Script" path="res://game/field/shops/shop_goods/shop_goods.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="select"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
@@ -32,27 +32,26 @@ anti_aliasing = false
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("script")
-cell_frames = Array[Texture2D]([ExtResource("cell_filled"), ExtResource("cell_filled_focused"), ExtResource("cell_empty"), ExtResource("cell_empty_focused")])
 window_size = Vector2i(228, 240)
 content_follows_window = true
 
-[node name="Bounds" parent="." index="0" unique_id=1179907789]
+[node name="Bounds" parent="." unique_id=1179907789]
 anchors_preset = 0
 
-[node name="Interior" parent="Bounds" index="1"]
+[node name="Interior" parent="Bounds"]
 anchors_preset = 0
 
-[node name="Body" parent="Bounds" index="4" unique_id=185267510]
+[node name="Body" parent="Bounds" unique_id=185267510]
 anchors_preset = 0
 
-[node name="Title" parent="Bounds" index="6" unique_id=3036928]
+[node name="Title" parent="Bounds" unique_id=3036928]
 anchors_preset = 0
 
-[node name="Content" parent="." index="1" unique_id=1621759792]
+[node name="Content" parent="." unique_id=1621759792]
 visible = true
 anchors_preset = 0
 
-[node name="ListFrame" type="Panel" parent="Content" index="0" unique_id=1029698984]
+[node name="ListFrame" type="Panel" parent="Content" unique_id=1029698984]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 52.0
@@ -61,7 +60,7 @@ offset_bottom = 163.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("ListBorder")
 
-[node name="InfoStrip" type="ColorRect" parent="Content" index="1" unique_id=759795341]
+[node name="InfoStrip" type="ColorRect" parent="Content" unique_id=759795341]
 layout_mode = 0
 offset_left = 10.0
 offset_top = 151.0
@@ -70,7 +69,7 @@ offset_bottom = 162.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="Tab0" type="TextureRect" parent="Content" index="2" unique_id=1515659316]
+[node name="Tab0" type="TextureRect" parent="Content" unique_id=1515659316]
 visible = false
 texture_filter = 1
 layout_mode = 0
@@ -80,7 +79,7 @@ offset_right = 42.0
 offset_bottom = 51.0
 mouse_filter = 2
 
-[node name="TabHit0" type="Button" parent="Content" index="3" unique_id=1120780585]
+[node name="TabHit0" type="Button" parent="Content" unique_id=1120780585]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 21.0
@@ -92,7 +91,7 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Tab1" type="TextureRect" parent="Content" index="4" unique_id=63913990]
+[node name="Tab1" type="TextureRect" parent="Content" unique_id=63913990]
 visible = false
 texture_filter = 1
 layout_mode = 0
@@ -102,7 +101,7 @@ offset_right = 77.0
 offset_bottom = 51.0
 mouse_filter = 2
 
-[node name="TabHit1" type="Button" parent="Content" index="5" unique_id=342460357]
+[node name="TabHit1" type="Button" parent="Content" unique_id=342460357]
 layout_mode = 0
 offset_left = 44.0
 offset_top = 21.0
@@ -114,7 +113,7 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Tab2" type="TextureRect" parent="Content" index="6" unique_id=1487023597]
+[node name="Tab2" type="TextureRect" parent="Content" unique_id=1487023597]
 visible = false
 texture_filter = 1
 layout_mode = 0
@@ -124,7 +123,7 @@ offset_right = 112.0
 offset_bottom = 51.0
 mouse_filter = 2
 
-[node name="TabHit2" type="Button" parent="Content" index="7" unique_id=558804983]
+[node name="TabHit2" type="Button" parent="Content" unique_id=558804983]
 layout_mode = 0
 offset_left = 79.0
 offset_top = 21.0
@@ -136,140 +135,22 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Cell0" parent="Content" index="8" unique_id=1137883645 instance=ExtResource("cell")]
-layout_mode = 0
+[node name="Grid" parent="Content" instance=ExtResource("grid")]
 offset_left = 13.0
 offset_top = 55.0
-offset_right = 43.0
-offset_bottom = 85.0
-
-[node name="Cell1" parent="Content" index="9" unique_id=114319630 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 45.0
-offset_top = 55.0
-offset_right = 75.0
-offset_bottom = 85.0
-
-[node name="Cell2" parent="Content" index="10" unique_id=890658759 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 77.0
-offset_top = 55.0
-offset_right = 107.0
-offset_bottom = 85.0
-
-[node name="Cell3" parent="Content" index="11" unique_id=2016919456 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 109.0
-offset_top = 55.0
-offset_right = 139.0
-offset_bottom = 85.0
-
-[node name="Cell4" parent="Content" index="12" unique_id=197539438 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 141.0
-offset_top = 55.0
-offset_right = 171.0
-offset_bottom = 85.0
-
-[node name="Cell5" parent="Content" index="13" unique_id=1204386710 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 173.0
-offset_top = 55.0
-offset_right = 203.0
-offset_bottom = 85.0
-
-[node name="Cell6" parent="Content" index="14" unique_id=2122704475 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 13.0
-offset_top = 87.0
-offset_right = 43.0
-offset_bottom = 117.0
-
-[node name="Cell7" parent="Content" index="15" unique_id=693060349 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 45.0
-offset_top = 87.0
-offset_right = 75.0
-offset_bottom = 117.0
-
-[node name="Cell8" parent="Content" index="16" unique_id=841281108 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 77.0
-offset_top = 87.0
-offset_right = 107.0
-offset_bottom = 117.0
-
-[node name="Cell9" parent="Content" index="17" unique_id=507838669 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 109.0
-offset_top = 87.0
-offset_right = 139.0
-offset_bottom = 117.0
-
-[node name="Cell10" parent="Content" index="18" unique_id=1693430486 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 141.0
-offset_top = 87.0
-offset_right = 171.0
-offset_bottom = 117.0
-
-[node name="Cell11" parent="Content" index="19" unique_id=1549816105 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 173.0
-offset_top = 87.0
-offset_right = 203.0
-offset_bottom = 117.0
-
-[node name="Cell12" parent="Content" index="20" unique_id=1192223635 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 13.0
-offset_top = 119.0
-offset_right = 43.0
+offset_right = 218.0
 offset_bottom = 149.0
+cell_scene = ExtResource("cell")
+rows = 3
 
-[node name="Cell13" parent="Content" index="21" unique_id=1244959470 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 45.0
-offset_top = 119.0
-offset_right = 75.0
-offset_bottom = 149.0
-
-[node name="Cell14" parent="Content" index="22" unique_id=1006949602 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 77.0
-offset_top = 119.0
-offset_right = 107.0
-offset_bottom = 149.0
-
-[node name="Cell15" parent="Content" index="23" unique_id=436982904 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 109.0
-offset_top = 119.0
-offset_right = 139.0
-offset_bottom = 149.0
-
-[node name="Cell16" parent="Content" index="24" unique_id=1472301330 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 141.0
-offset_top = 119.0
-offset_right = 171.0
-offset_bottom = 149.0
-
-[node name="Cell17" parent="Content" index="25" unique_id=586298724 instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 173.0
-offset_top = 119.0
-offset_right = 203.0
-offset_bottom = 149.0
-
-[node name="Count" parent="Content" index="26" unique_id=422322905 instance=ExtResource("num_default")]
+[node name="Count" parent="Content" instance=ExtResource("num_default")]
 anchors_preset = 0
 offset_top = 153.0
 offset_right = 38.0
 offset_bottom = 160.0
 mouse_filter = 2
 
-[node name="Money" parent="Content" index="27" unique_id=1745630772 instance=ExtResource("money")]
+[node name="Money" parent="Content" instance=ExtResource("money")]
 length = 92.0
 height = 7.0
 layout_mode = 0
@@ -278,21 +159,14 @@ offset_top = 153.0
 offset_right = 218.0
 offset_bottom = 160.0
 
-[node name="Scrollbar" parent="Content" index="28" unique_id=907621732 instance=ExtResource("scrollbar")]
-anchors_preset = 0
-offset_left = 205.0
-offset_top = 56.0
-offset_right = 218.0
-offset_bottom = 148.0
-
-[node name="Detail" parent="Content" index="31" unique_id=1364004520 instance=ExtResource("item_desc")]
+[node name="Detail" parent="Content" unique_id=1364004520 instance=ExtResource("item_desc")]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 164.0
 offset_right = 221.0
 offset_bottom = 223.0
 
-[node name="BuyPrice" parent="Content" index="32" unique_id=108367652 instance=ExtResource("money")]
+[node name="BuyPrice" parent="Content" unique_id=108367652 instance=ExtResource("money")]
 length = 60.0
 height = 9.0
 layout_mode = 0
@@ -301,7 +175,7 @@ offset_top = 210.0
 offset_right = 218.0
 offset_bottom = 219.0
 
-[node name="SellPrice" parent="Content" index="33" unique_id=1944189255 instance=ExtResource("money")]
+[node name="SellPrice" parent="Content" unique_id=1944189255 instance=ExtResource("money")]
 length = 48.0
 height = 9.0
 visible = false
@@ -311,23 +185,23 @@ offset_top = 210.0
 offset_right = 218.0
 offset_bottom = 219.0
 
-[node name="Select" parent="." index="3" unique_id=1098356483 instance=ExtResource("select")]
+[node name="Select" parent="." unique_id=1098356483 instance=ExtResource("select")]
 visible = false
 anchors_preset = 0
 
-[node name="Icon" parent="Content/BuyPrice" index="0"]
+[node name="Icon" parent="Content/BuyPrice"]
 offset_top = 2.0
 offset_bottom = 7.0
 
-[node name="Number" parent="Content/BuyPrice" index="1"]
+[node name="Number" parent="Content/BuyPrice"]
 offset_top = 2.0
 offset_bottom = 7.0
 
-[node name="Icon" parent="Content/SellPrice" index="0"]
+[node name="Icon" parent="Content/SellPrice"]
 offset_top = 2.0
 offset_bottom = 7.0
 
-[node name="Number" parent="Content/SellPrice" index="1"]
+[node name="Number" parent="Content/SellPrice"]
 offset_top = 2.0
 offset_bottom = 7.0
 
