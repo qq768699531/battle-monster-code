@@ -70,6 +70,9 @@ func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	grid._on_cell_pressed(4)
 	assert_eq(grid.cursor, 4, "空栏位可以被点击选中")
 	assert_true(grid.is_scrollbar_visible(), "一页时滚动条也显示")
+	var bar: Control = grid.get_node("_Scrollbar")
+	assert_eq([bar.position.y, bar.size.y], [1.0, 28.0],
+		"一行格子的滚动条与物品栏一致：上内缩 1px、高 28px")
 
 
 func test_slots_past_capacity_are_disabled() -> void:
