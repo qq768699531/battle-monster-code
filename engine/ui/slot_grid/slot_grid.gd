@@ -164,16 +164,18 @@ func _render() -> void:
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
-		cell.disabled = index >= capacity
+		# 三种栏位：有内容、上限内的空位、超过上限的禁用位（X 框、不可选）。
+		var in_range := index < capacity
+		cell.disabled = not in_range
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
-		# 有内容的栏位至少白框（稀有度只换颜色）；空栏位没有品级，不画边框但可选中。
+		# 有内容的栏位至少白框（稀有度只换颜色）；空位/禁用位没有品级，不画边框但空位可选中。
 		var grade: Variant = null
 		if entry != null:
 			grade = info.get("grade")
 			if not grade is Color or (grade as Color).a <= 0.0:
 				grade = DEFAULT_BORDER
-		var frame := _frame_for(index < capacity, focus_enabled and index == cursor)
+		var frame := _frame_for(in_range, focus_enabled and index == cursor)
 		if cell.has_method("present_cell"):
 			cell.call("present_cell", info.get("icon"), frame, focus_enabled and index == cursor,
 				grade, info.get("quantity", 0), info.get("marked", false),

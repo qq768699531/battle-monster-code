@@ -72,6 +72,18 @@ func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	assert_true(grid.is_scrollbar_visible(), "一页时滚动条也显示")
 
 
+func test_slots_past_capacity_are_disabled() -> void:
+	var grid := _grid(3, 12)
+	grid.set_rows(3)
+	grid.bind([0, 1, 2], 12, func(_entry: Variant, _index: int) -> Dictionary:
+		return {})
+	assert_false((grid.cell(11) as Button).disabled, "上限内的空位可选")
+	assert_true((grid.cell(12) as Button).disabled, "超过上限的栏位置灰")
+	grid.set_cursor(11)
+	grid._on_cell_pressed(12)
+	assert_eq(grid.cursor, 11, "点击禁用栏位不移动光标")
+
+
 func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
 	var grid := _grid(3, 18)
 	for slot in [0, 2]:
