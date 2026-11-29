@@ -3,6 +3,10 @@ extends "res://tests/unit/gut_case.gd"
 ## 合成页 UI：选中切换／MIX 按钮／资料条。
 
 const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
+const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
+const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 
 
 class FakeStory extends RefCounted:
@@ -78,10 +82,20 @@ func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 func test_selected_stone_shows_center_cell_and_marker() -> void:
 	var view := _view()
 	view.sub_state = 2
+	var center: Control = view.get_node("Content/StoneCell")
+	view._refresh_stone_cell()
+	assert_true(center.visible and center.get_node("Frame").texture == SlotEmpty,
+		"没选时圆环中心是空栏位（空框）")
 	view._select_stone(0)
 	assert_true(view.stone_index >= 0, "选中合成石")
-	var center: Control = view.get_node("Content/StoneCell")
 	assert_true(center.visible and center.get_node("Icon").texture != null, "圆环中心显示合成石")
+	assert_eq(center.get_node("Frame").texture, SlotFilled, "选中后换填充框")
+	var record: ItemDefinition = view._catalog().item(ItemKind.id_of(ItemKind.Kind.GROUP_7,
+		view.stone_index))
+	var material: ShaderMaterial = center.get_node("Frame").material
+	assert_true(bool(material.get_shader_parameter("grade_enabled")), "按道具品级画描边")
+	assert_eq(material.get_shader_parameter("grade_color"),
+		SlotGrade.of(int(record.grade_index), false), "描边色是道具品级色")
 	# 原生 `Game_Monster_Mix_Draw` 的绘制序：先圆环、再已选石、最后两只立绘。
 	assert_true(view.get_node("Content/Ring").get_index() < center.get_index()
 		and center.get_index() < view.get_node("Content/Portraits").get_index(),

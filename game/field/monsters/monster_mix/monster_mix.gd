@@ -30,6 +30,8 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 signal completed
 
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
+const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 
@@ -504,14 +506,21 @@ func _monster_equipped(_slot: int, entry: Dictionary) -> bool:
 
 func _refresh_stone_cell() -> void:
 	var cell := $Content/StoneCell as ItemCell
-	var visible := stone_index >= 0
-	cell.visible = visible
-	if not visible:
+	# 原生 `Game_Monster_Mix_Draw` 只在子状态 1–3（确认/选石/合成中）画圆环中心那一格。
+	var shown: bool = sub_state == Phase.CONFIRM or sub_state == Phase.STONE \
+		or sub_state == Phase.RUNNING
+	cell.visible = shown
+	if not shown:
+		return
+	# 没有选中就是空栏位（空框）；选中后换填充框并按道具品级改描边色。
+	if stone_index < 0:
+		cell.present_cell(null, SlotEmpty, false, null, 0)
 		return
 	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index)
 	var record: ItemDefinition = _catalog().item(item_id)
-	cell.present_cell(_assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
-		SlotFilled, false)
+	var icon: Texture2D = _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null
+	cell.present_cell(icon, SlotFilled, false,
+		SlotGrade.of(int(record.grade_index), false) if record != null else null, 0)
 
 
 func _shake_screen() -> void:
