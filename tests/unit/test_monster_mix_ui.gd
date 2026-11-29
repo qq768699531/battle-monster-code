@@ -31,6 +31,17 @@ func _view(count := 3) -> Control:
 	return view
 
 
+func test_first_click_moves_cursor_second_click_selects() -> void:
+	var view := _view()
+	view._on_monster_focused(2)
+	view._on_monster_activated(2)
+	assert_true(view.primary_index == -1 and view.cursor == 2,
+		"第一次点击只把光标移到该格")
+	view._on_monster_focused(2)
+	view._on_monster_activated(2)
+	assert_true(view.primary_index == 2, "再次点击当前格才选中")
+
+
 func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 	var view := _view()
 	view._select_monster(0)
