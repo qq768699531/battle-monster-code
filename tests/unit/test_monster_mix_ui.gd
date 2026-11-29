@@ -65,17 +65,19 @@ func test_info_bar_and_circle_are_present() -> void:
 		"品级条")
 	assert_true(view.get_node("Content/Portraits/Circle").texture != null, "合成机圆环")
 	assert_true(view.get_node("Content/Portraits/Circle").texture.get_size() == Vector2(88, 88))
-	assert_true(view.get_node("Content/Scrollbar").visible, "一页也画滚动条（原生常显）")
+	assert_true(view.get_node("Content/MonsterGrid/Scrollbar").visible, "一页也画滚动条（原生常显）")
+	assert_true(view.get_node("Content/MonsterGrid").cell(5).visible,
+		"空栏位也始终显示")
 
 
 ## 精灵表超过 6 只时按页显示，右侧用通用 `scrollbar` 组件。
 func test_monster_list_pages_share_the_scrollbar() -> void:
 	var view := _view(8)
-	assert_true(view.get_node("Content/Scrollbar").visible, "8 只时滚动条可见")
+	assert_true(view.get_node("Content/MonsterGrid/Scrollbar").visible, "8 只时滚动条可见")
 	view.cursor = 6
 	view._refresh()
-	assert_eq(view._monster_first_row(), 6, "游标到第 7 只时翻到第二页")
-	assert_true(view.get_node("Content/Ball0").get_node("Icon").texture != null,
+	assert_eq(view.get_node("Content/MonsterGrid").cursor, 6, "游标到第 7 只时翻到第二页")
+	assert_true(view.get_node("Content/MonsterGrid").cell(0).get_node("Icon").texture != null,
 		"第二页第一格画第 7 只")
 	view._move_cursor(-1)
-	assert_eq(view._monster_first_row(), 0, "左移回第一页")
+	assert_eq(view.get_node("Content/MonsterGrid").cursor, 5, "左移回第一页末格")

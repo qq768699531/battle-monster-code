@@ -1,5 +1,4 @@
 extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 ## 原生 `GAME_STATE_MONSTER_MIX`（22，精灵管理所游标 0 的 −5 进入）：
 ## `Game_Monster_Mix_init` 清四个选中槽 → `Game_Monster_SetList(0)`（**排除**出战三只）
@@ -78,10 +77,10 @@ func _ready() -> void:
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
 	$Content/MixButton.pressed.connect(_press_mix)
-	for slot in range(MONSTER_COLUMNS):
-		_ball(slot).pressed.connect(_select_monster.bind(slot))
-	for slot in range(VISIBLE_ITEMS):
-		_item_cell(slot).pressed.connect(_select_stone.bind(slot))
+	$Content/MonsterGrid.focused.connect(_on_monster_focused)
+	$Content/MonsterGrid.activated.connect(_select_monster)
+	$Content/Items/Grid.focused.connect(_on_item_focused)
+	$Content/Items/Grid.activated.connect(_select_stone)
 	_primary_home = $Content/Portraits/Primary.position.x
 	_secondary_home = $Content/Portraits/Secondary.position.x
 
@@ -227,9 +226,6 @@ func _move_cursor(step: int) -> bool:
 
 
 ## 精灵表按 6 列分页；右例滚动条用同一页号。
-func _monster_first_row() -> int:
-	return int(cursor / MONSTER_COLUMNS) * MONSTER_COLUMNS
-
 
 ## 子状态 0 的 −5：品级 5 弹 `msg 117`；按已选主位再按一次是「主位 ← 副位、副位清空」；
 ## 主位为空时置主位（带装备弹 `msg 118`）；否则置副位。
@@ -391,6 +387,18 @@ func _charge_fee() -> void:
 		parameter["moneyBalance"] = maxi(0, _money() - MonsterMix.FEE)
 
 
+func _render_monster_cell(cell: Button, entry: Variant, focused: bool) -> void:
+	super._render_monster_cell(cell, entry, focused)
+	# 合成页的选中角标是 `mix_marker` 第 3 帧（对勾）；通用精灵球格默认是第 1 帧 E。
+	var marker := cell.get_node("Marker") as TextureRect
+	var source := marker.texture as AtlasTexture
+	if source != null and source.region.position.x != 18.0:
+		var check := AtlasTexture.new()
+		check.atlas = source.atlas
+		check.region = Rect2(18, 0, 9, 9)
+		marker.texture = check
+
+
 func _select_monster(slot: int) -> void:
 	if _closing or is_transitioning() or sub_state != Phase.MONSTER:
 		return
@@ -398,6 +406,12 @@ func _select_monster(slot: int) -> void:
 		return
 	cursor = slot
 	_press_ok()
+
+
+func _on_monster_focused(index: int) -> void:
+	if sub_state == Phase.MONSTER:
+		cursor = index
+		_refresh_info()
 
 
 func _select_stone(slot: int) -> void:
@@ -408,6 +422,12 @@ func _select_stone(slot: int) -> void:
 		return
 	item_cursor = slot
 	_toggle_stone()
+
+
+func _on_item_focused(index: int) -> void:
+	if sub_state == Phase.STONE:
+		item_cursor = index
+		_refresh_item_cells()
 
 
 func _choose(index: int) -> void:
@@ -456,9 +476,6 @@ func _refresh() -> void:
 	$Content/Confirm/Percent.present(str(_percent()))
 	$Content/Confirm/Fee.present(MonsterMix.FEE)
 	$Content/ListMoney.present(_money())
-	# 通用滚动条：只给可见页号与总页数，拇指几何在 `scrollbar.gd`。
-	var pages := maxi(1, (_monsters.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
-	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages)
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
 	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
 		SaveData.party_order(_story.progress).size())

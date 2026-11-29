@@ -11,6 +11,8 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
+const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
@@ -44,11 +46,11 @@ func _text(message_id: int) -> String:
 
 
 func _ball(slot: int) -> ItemCell:
-	return get_node("Content/Ball%d" % slot) as ItemCell
+	return $Content/MonsterGrid.cell(slot) as ItemCell
 
 
 func _item_cell(slot: int) -> ItemCell:
-	return get_node("Content/Items/Cell%d" % slot) as ItemCell
+	return $Content/Items/Grid.cell(slot) as ItemCell
 
 
 func _ball_texture(species: MonsterDefinition) -> Texture2D:
@@ -155,59 +157,70 @@ func _ball_grade_color(species: MonsterDefinition) -> Color:
 		if grade >= 0 else Color.TRANSPARENT
 
 
-## 精灵表当前页的首行下标；合成页按游标所在页复写，强化页默认单页。
-func _monster_first_row() -> int:
-	return 0
+## 精灵表上限：怪物数据总容量 − 已编队数（原生 `Game_Monster_SetList` 排除出战）。
+func _monster_slot_capacity() -> int:
+	return maxi(0, SaveData.monster_capacity(_story.progress) -
+		SaveData.party_order(_story.progress).size())
 
 
-## 6 格精灵表：空位也画格底（原生 `Menu_Party_DrawBall(..., 0, 0)` 对超出行数的格照画），
-## 只省图标与两个角标。角标状态由子页给（强化页标出战位，合成页标主／副位）。
+## 道具表上限：袋子容量由全局存档数据决定。
+func _item_slot_capacity() -> int:
+	var bag := ItemKind.bag_of(ItemKind.Kind.GROUP_7, 0)
+	return SaveData.item_capacity(_story.progress, bag)
+
+
+## 精灵表：6 格一页由通用 `slot_grid` 管，空栏位也照画格底。
 func _refresh_monster_cells() -> void:
-	for slot in range(MONSTER_COLUMNS):
-		var ball := _ball(slot)
-		var entry_index := _monster_first_row() + slot
-		var has_monster := entry_index < _monsters.size()
-		var focused := slot == cursor
-		ball.visible = true
-		ball.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
-		if not has_monster:
-			ball.get_node("Icon").texture = null
-			ball.get_node("Marker").visible = false
-			ball.get_node("EquipmentMarker").visible = false
-			continue
-		var entry: Dictionary = _monsters[entry_index]
-		var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1)))
-		ball.get_node("Icon").texture = _ball_texture(species)
-		ball.get_node("Quantity").hide()
-		ball.set_grade(_ball_grade_color(species))
-		ball.get_node("Marker").visible = _monster_marked(slot, entry)
-		ball.get_node("EquipmentMarker").visible = _monster_equipped(slot, entry)
+	var grid := $Content/MonsterGrid
+	grid.bind(_monsters, _monster_slot_capacity(), _render_monster_cell)
+	grid.set_cursor(cursor)
 
 
-## 6 格道具表：空格同样照画格底（`Game_Monster_Enchant_DrawItem@0x43548:32` 对空格也传 `a6 = 1`）。
+func _render_monster_cell(cell: Button, entry: Variant, focused: bool) -> void:
+	var ball := cell as ItemCell
+	ball.visible = true
+	ball.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
+	ball.get_node("Icon").texture = null
+	ball.get_node("Marker").visible = false
+	ball.get_node("EquipmentMarker").visible = false
+	ball.set_grade(null)
+	if entry == null:
+		return
+	var record: Dictionary = entry
+	var species: MonsterDefinition = _catalog().monster(int(record.get("species", -1)))
+	var index := int(record.get("index", -1))
+	ball.get_node("Icon").texture = _ball_texture(species)
+	ball.get_node("Quantity").hide()
+	ball.set_grade(_ball_grade_color(species))
+	ball.get_node("Marker").visible = _monster_marked(index, record)
+	ball.get_node("EquipmentMarker").visible = _monster_equipped(index, record)
+
+
+## 道具表：空格同样照画格底；上限由袋容量决定，页/滚动条在 `slot_grid`。
 func _refresh_item_cells() -> void:
-	for slot in range(VISIBLE_ITEMS):
-		var cell := _item_cell(slot)
-		var has_item := slot < _items.size()
-		var focused := slot == item_cursor
-		cell.visible = true
-		cell.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
-		if not has_item:
-			cell.get_node("Icon").texture = null
-			cell.set_grade(null)
-			cell.get_node("QuantityNumber").hide()
-			cell.get_node("Marker").visible = false
-			continue
-		var item_id := _items[slot]
-		var record: ItemDefinition = _catalog().item(item_id)
-		cell.set_grade(null)
-		cell.get_node("QuantityNumber").hide()
-		cell.get_node("Icon").texture = _assets.item_icon(record.icon) if record != null and \
-			record.icon >= 0 else null
-		cell.get_node("Marker").visible = _marked_item(item_id)
+	var grid := $Content/Items/Grid
+	grid.bind(_items, _item_slot_capacity(), _render_item_cell)
+	grid.set_cursor(item_cursor)
 	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
 	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
 	$Content/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
+
+
+func _render_item_cell(cell: Button, entry: Variant, focused: bool) -> void:
+	var item_cell := cell as ItemCell
+	item_cell.visible = true
+	item_cell.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
+	item_cell.get_node("Icon").texture = null
+	item_cell.set_grade(null)
+	item_cell.get_node("QuantityNumber").hide()
+	item_cell.get_node("Marker").visible = false
+	if entry == null:
+		return
+	var item_id := int(entry)
+	var record: ItemDefinition = _catalog().item(item_id)
+	item_cell.get_node("Icon").texture = _assets.item_icon(record.icon) \
+		if record != null and record.icon >= 0 else null
+	item_cell.get_node("Marker").visible = _marked_item(item_id)
 
 
 ## 子页实现：该格精灵是否画选中角标。

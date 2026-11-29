@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/slot_grid/slot_grid.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+
+[node name="SlotGrid" type="Control"]
+offset_right = 192.0
+offset_bottom = 30.0
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Cells" type="Control" parent="."]
+layout_mode = 0
+offset_right = 192.0
+offset_bottom = 30.0
+mouse_filter = 2
+
+[node name="Scrollbar" parent="." instance=ExtResource("scroll")]
+offset_left = 191.0
+offset_top = 0.0
+offset_right = 204.0
+offset_bottom = 33.0

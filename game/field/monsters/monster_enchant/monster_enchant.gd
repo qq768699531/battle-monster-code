@@ -1,5 +1,4 @@
 extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 ## 原生 `GAME_STATE_MONSTER_ENCHANT`（23，`GameCanvas` 落点页；精灵管理所游标 1 的 −5 进入）：
 ## `Game_Monster_Enchant_init` 建显示表（`Game_Monster_SetList(1)`＝含出战精灵的整包）、
@@ -57,10 +56,10 @@ func _ready() -> void:
 	$RunPlayer.animation_finished.connect(_run_finished)
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
-	for slot in range(MONSTER_COLUMNS):
-		_ball(slot).pressed.connect(_select_monster.bind(slot))
-	for slot in range(VISIBLE_ITEMS):
-		_item_cell(slot).pressed.connect(_select_item.bind(slot))
+	$Content/MonsterGrid.focused.connect(_on_monster_focused)
+	$Content/MonsterGrid.activated.connect(_select_monster)
+	$Content/Items/Grid.focused.connect(_on_item_focused)
+	$Content/Items/Grid.activated.connect(_select_item)
 
 
 func present(story: Object, assets: Node) -> void:
@@ -289,6 +288,12 @@ func _select_monster(slot: int) -> void:
 	_choose_monster()
 
 
+func _on_monster_focused(index: int) -> void:
+	if sub_state == Phase.MONSTER:
+		cursor = index
+		_refresh_info()
+
+
 func _select_item(slot: int) -> void:
 	if _closing or is_transitioning() or sub_state != Phase.ITEM:
 		return
@@ -297,6 +302,12 @@ func _select_item(slot: int) -> void:
 		return
 	item_cursor = slot
 	_toggle_item()
+
+
+func _on_item_focused(index: int) -> void:
+	if sub_state == Phase.ITEM:
+		item_cursor = index
+		_refresh_item_cells()
 
 
 func _choose(index: int) -> void:
