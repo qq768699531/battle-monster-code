@@ -25,5 +25,5 @@ func test_left_middle_right_use_glyph_enum() -> void:
 		var variant: Node2D = footer.get_node(
 			"Accept" if footer == left else "Back" if footer == right else "Middle")
 		assert_true(variant.get_node("Icon").texture != null, "枚举图标已设置")
-	assert_eq(middle.get_node("Middle/Frame").texture.get_size(), Vector2(42, 12),
-		"MIX 用原生 42×12 中点帧")
+	assert_eq(middle.get_node("Middle/Frame").texture.get_size(), Vector2(52, 12),
+		"中格帧尺寸固定写在场景里")

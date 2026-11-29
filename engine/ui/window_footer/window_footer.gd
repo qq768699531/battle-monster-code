@@ -46,24 +46,6 @@ func configure_option(catalog: Object, glyph: Glyph) -> bool:
 	atlas.atlas = sheet.atlas
 	atlas.region = Rect2(sheet.region.position + Vector2(left, 0), Vector2(width, 8))
 	var label_icon := variant.get_node("Icon") as TextureRect
-	var frame := variant.get_node("Frame") as TextureRect
-	var frame_width := frame.size.x
-	# 原生中点 MIX 用 Icon11 索引 1 的 42×12 帧，DELETE 才是 52 宽中格。
-	if glyph == Glyph.MIX:
-		var frames := catalog.load_sprite("common/ui_battle/frame-011") as AtlasTexture
-		if frames != null:
-			var frame_atlas := AtlasTexture.new()
-			frame_atlas.atlas = frames.atlas
-			frame_atlas.region = Rect2(frames.region.position + Vector2(42, 0), Vector2(42, 12))
-			frame.texture = frame_atlas
-			frame.offset_left = 0.0
-			frame.offset_right = 42.0
-			frame.offset_top = 0.0
-			frame.offset_bottom = 12.0
-			frame_width = 42.0
+	# 按钮尺寸、帧、图标位置都在 `.tscn` 固定；这里只换枚举对应的图集区域。
 	label_icon.texture = atlas
-	label_icon.offset_left = (frame_width - width) / 2.0
-	label_icon.offset_right = label_icon.offset_left + width
-	label_icon.offset_top = 2.0
-	label_icon.offset_bottom = 10.0
 	return true
