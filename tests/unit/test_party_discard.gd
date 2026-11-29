@@ -32,7 +32,7 @@ func test_party_discard_opens_and_removes_member() -> void:
 	assert_true(window.visible, "确认窗口可见")
 	window.stop_transition()
 	assert_true(menu.selected_party_discard == 1, "默认落在否")
-	menu.selected_party_discard = 0
+	page.selected = 0
 	page.confirm()
 	assert_eq(menu.story_progress["monsters"].size(), 0, "确认后删除成员")
 	await wait_seconds(0.5)
