@@ -91,8 +91,8 @@ func test_info_bar_and_circle_are_present() -> void:
 	assert_true(info.get_node("Rarity").visible and info.get_node("Rarity").texture != null,
 		"品级条")
 	assert_true(view.get_node("Content/Portraits/Circle").texture != null, "合成机圆环")
-	assert_true(view.get_node("Content/Items/Info/Name").text != "", "合成石名称")
-	assert_true(view.get_node("Content/Items/Info/Description").text != "", "合成石描述")
+	assert_true(view.get_node("Content/Items/Info/HeaderClip/SelectedItem").text != "", "合成石名称")
+	assert_true(view.get_node("Content/Items/Info/Lines/Line0").text != "", "合成石描述")
 	assert_eq(view.get_node("Content/Portraits/Circle").position.y, 172.0,
 		"合成机圆环在黑色预览区垂直居中")
 	assert_true(view.get_node("Content/Portraits/Circle").texture.get_size() == Vector2(88, 88))

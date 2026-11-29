@@ -5,11 +5,29 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
+@export var content_height := 59.0:
+	set(value):
+		content_height = value
+		if is_node_ready():
+			_apply_height()
+
 @onready var _title_color: Color = $HeaderClip/SelectedItem.color
 
 
+func _ready() -> void:
+	_apply_height()
+
+
+func _apply_height() -> void:
+	size.y = content_height
+	var lines: Control = $Lines
+	lines.offset_bottom = content_height - 1.0
+
+
 ## 页面只传物品 id／数量／类别；名称、说明、品级色都在组件内部解析。
-func present_id(item_id: int, quantity: int = 1, category: int = 0) -> void:
+func present_id(item_id: int, quantity: int = 1, category: int = 0, height: float = 0.0) -> void:
+	if height > 0.0:
+		content_height = height
 	var assets := get_node_or_null("/root/AssetCatalog")
 	var catalog: GameplayData = assets.load_gameplay_catalog() if assets != null else null
 	var record: ItemDefinition = catalog.item(item_id) if catalog != null else null

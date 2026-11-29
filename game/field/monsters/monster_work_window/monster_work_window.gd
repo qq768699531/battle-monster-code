@@ -221,7 +221,7 @@ func _refresh_item_cells() -> void:
 	var info := $Content/Items.get_node_or_null("Info") as Control
 	if info != null:
 		if chosen >= 0:
-			info.present(chosen)
+			info.present_id(chosen, 1, 0, 39.0)
 		else:
 			info.clear()
 		return

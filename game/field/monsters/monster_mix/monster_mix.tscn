@@ -11,7 +11,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/item_info/item_info.tscn" id="item_info"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
@@ -346,11 +346,12 @@ offset_right = 302.0
 offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 
-[node name="Info" parent="Content/Items" instance=ExtResource("item_info")]
-offset_left = 99.0
+[node name="Info" parent="Content/Items" instance=ExtResource("description")]
+content_height = 39.0
+offset_left = 94.0
 offset_top = 82.0
-offset_right = 297.0
-offset_bottom = 120.0
+offset_right = 306.0
+offset_bottom = 121.0
 
 [node name="Portraits" type="Node2D" parent="Content"]
 
