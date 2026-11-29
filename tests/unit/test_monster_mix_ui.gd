@@ -66,6 +66,18 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	view._select_monster(1)
 	view._press_mix()
 	assert_eq(view.sub_state, 1, "MIX 按钮才进确认框")
+	var percent: Control = view.get_node("Content/Confirm/Percent")
+	var pale := Color("#FFFFAA")
+	assert_eq(view.get_node("Content/Confirm/PercentLabel").position.y, 101.0,
+		"成功率标签上移 1px")
+	assert_eq(percent.position.y, 102.0, "成功率数字上移 1px")
+	assert_eq(view.get_node("Content/Confirm/FeeLabel").position.y, 101.0,
+		"费用标签上移 1px")
+	for node: Control in [view.get_node("Content/Confirm/PercentLabel"),
+			view.get_node("Content/Confirm/FeeLabel"), percent]:
+		assert_eq(node.modulate, pale, "成功率和费用为淡黄色")
+	var glyphs: Control = percent.get_node("Glyphs")
+	assert_eq(glyphs.get_child_count(), 3, "成功率数字后画 % 号")
 
 
 func test_info_bar_and_circle_are_present() -> void:

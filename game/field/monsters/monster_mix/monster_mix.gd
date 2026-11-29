@@ -108,6 +108,10 @@ func present(story: Object, assets: Node) -> void:
 	$Content/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_MIX_PERCENT)
 	$Content/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_MIX_FEE)
 	$Content/Confirm/Percent.configure(assets)
+	var pale := Color("#FFFFAA")
+	for node: Control in [$Content/Confirm/PercentLabel, $Content/Confirm/FeeLabel,
+			$Content/Confirm/Percent, $Content/Confirm/Fee/Number]:
+		node.modulate = pale
 	$Content/ListCount.configure(assets)
 	_rebuild_monsters()
 	_rebuild_items()
@@ -464,7 +468,7 @@ func _refresh() -> void:
 	$Content/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
 		else Color("#186385")
 	$Content/Confirm/Option1/Outer.modulate = $Content/Confirm/Option1/Inner.modulate
-	$Content/Confirm/Percent.present(str(_percent()))
+	$Content/Confirm/Percent.present("%d%%" % _percent())
 	$Content/Confirm/Fee.present(MonsterMix.FEE)
 	$Content/ListMoney.present(_money())
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
