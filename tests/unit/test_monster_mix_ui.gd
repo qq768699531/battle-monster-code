@@ -8,6 +8,12 @@ const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn
 class FakeStory extends RefCounted:
 	var progress: Dictionary = {}
 
+	func capture_monster(record: Dictionary) -> String:
+		if progress["monsters"].size() >= int(progress.get("monsterCapacity", 20)):
+			return "怪物背包已满"
+		progress["monsters"].append(record)
+		return ""
+
 
 func _view(count := 3) -> Control:
 	var monsters: Array = []
@@ -19,6 +25,7 @@ func _view(count := 3) -> Control:
 	story.progress = {
 		"monsters": monsters,
 		"inventory": {"7004": 2},
+		"partyOrder": [],
 		"monsterCapacity": 20,
 		"itemCapacity": [99, 99, 99, 99, 99, 99],
 		"parameter": {"moneyBalance": 1867, "preferredMastery": 1, "development": {}},
@@ -29,6 +36,16 @@ func _view(count := 3) -> Control:
 	view.present(story, AssetCatalog)
 	view.stop_transition()
 	return view
+
+
+func test_resolve_consumes_both_parents() -> void:
+	var view := _view()
+	var before: int = view._story.progress["monsters"].size()
+	view._select_monster(0)
+	view._select_monster(1)
+	view._resolve()
+	assert_eq(view._story.progress["monsters"].size(), before - 1,
+		"合成消耗两只原精灵，只新增一只结果")
 
 
 func test_first_click_moves_cursor_second_click_selects() -> void:

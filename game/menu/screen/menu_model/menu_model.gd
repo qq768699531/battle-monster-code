@@ -153,7 +153,8 @@ static func leave_party(progress: Dictionary, index: int) -> Dictionary:
 
 
 static func discard_party_member(progress: Dictionary, index: int) -> Dictionary:
-	var monsters: Variant = SaveData.monsters(progress)
+	# 必须改存档里的原数组；`SaveData.monsters()` 会复制一份，改副本不会生效。
+	var monsters: Variant = progress.get("monsters")
 	if not monsters is Array or index < 0 or index >= monsters.size() or \
 			not monsters[index] is Dictionary:
 		return {"ok": false, "error": "此成员不存在"}
@@ -242,7 +243,8 @@ static func standard_level(progress: Dictionary) -> int:
 ## 原生 `Ball_stdIsPartyOn`：队伍满（−2／`msg 470`）、PARTY 点超上限（−3／`msg 471`）、
 ## 等级差超过 5（−4／`msg 559`）三条拒绝分支，其余返回已出战的只数。
 static func join_party(progress: Dictionary, catalog: GameplayData, index: int) -> Dictionary:
-	var monsters: Variant = SaveData.monsters(progress)
+	# 必须改存档里的原数组；`SaveData.monsters()` 会复制一份，改副本不会生效。
+	var monsters: Variant = progress.get("monsters")
 	if not monsters is Array or index < 0 or index >= monsters.size() or \
 			not monsters[index] is Dictionary:
 		return {"ok": false, "error": "此成员不存在"}
