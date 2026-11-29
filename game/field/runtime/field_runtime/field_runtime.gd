@@ -3299,7 +3299,6 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 				return
 			_drain_effects()
 			return
-		var capacity_before := int(story.progress.get("monsterCapacity", 0))
 		var replay: Dictionary = MenuModel.replay_operation(story.progress,
 			menu_view.gameplay_catalog, operation)
 		var replayed: Variant = replay.get("progress")
@@ -3311,9 +3310,6 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 			_reject_menu_progress()
 			return
 		story.progress = (replayed as Dictionary).duplicate(true)
-		# 精灵包扩容不是单纯内存状态：使用后立即写当前存档槽。
-		if int(story.progress.get("monsterCapacity", 0)) != capacity_before:
-			_commit_save()
 		return
 	if progress.get("parameter") != story.progress.get("parameter"):
 		var status_change := MenuModel.status_allocation_change(story.progress, progress)
