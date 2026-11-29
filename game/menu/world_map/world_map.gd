@@ -66,7 +66,8 @@ func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, pass
 		push_error("世界地图节点表缺失：未打开世界地图。")
 		return false
 	for footer: Control in [$Content/FooterOk, $Content/FooterBack]:
-		footer.configure(catalog, 1 if footer == $Content/FooterBack else 0)
+		# 变体由场景的 `preset_kind` 决定（左=OK、右=BACK），这里只给图标。
+		footer.configure_option(catalog, 1 if footer == $Content/FooterBack else 0)
 	_closing = false
 	_elapsed = 0.0
 	set_process(true)
