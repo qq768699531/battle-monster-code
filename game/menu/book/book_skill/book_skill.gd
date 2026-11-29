@@ -39,8 +39,8 @@ var _desc_age := 0.0
 
 func _ready() -> void:
 	super()
-	for index in range(CELL_COLUMNS * CELL_ROWS):
-		$Content.get_node("Cell%d" % index).pressed.connect(_select_slot.bind(index))
+	$Content/Grid.focused.connect(_on_slot_focused)
+	$Content/Grid.activated.connect(_on_slot_focused)
 	$Content/BackHit.pressed.connect(_back)
 
 
@@ -100,9 +100,8 @@ func _back() -> void:
 	back_requested.emit()
 
 
-func _select_slot(slot: int) -> void:
-	cursor = scroll + slot
-	scroll = Book.skill_scroll(cursor, scroll)
+func _select_slot(index: int) -> void:
+	cursor = index
 	_render()
 
 
@@ -118,49 +117,33 @@ func _load_frames() -> void:
 
 
 func _render() -> void:
-	for slot in range(CELL_COLUMNS * CELL_ROWS):
-		var row := scroll + slot
-		var cell := $Content.get_node("Cell%d" % slot) as ItemCell
-		var in_range := row < _count
-		var found := in_range and Book.contains(_knowledge, Book.BOOK_SKILLS, row)
-		var focus := row == cursor
-		cell.present_frame(_cell_frames[SlotFrame.index(in_range, focus)], focus)
-		var icon: Control = cell.get_node("Icon")
-		cell.get_node("QuantityNumber").hide()
-		cell.get_node("Quantity").hide()
-		icon.texture = null
-		cell.set_grade(null)
-		if not found:
-			continue
-		var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, row))
-		if record == null:
-			continue
-		icon.texture = _assets.item_icon(int(record.icon))
-		if record.grade_index in range(SlotGrade.ITEM_GRADE_RGB.size()):
-			cell.set_grade(SlotGrade.ITEM_GRADE_RGB[record.grade_index])
-	_update_scrollbar()
+	var slots := Book.skill_cursor_slots(_count)
+	$Content/Grid.cell_frames = _cell_frames
+	$Content/Grid.set_rows(CELL_ROWS)
+	$Content/Grid.focus_enabled = true
+	$Content/Grid.bind(range(_count), slots, _describe_slot)
+	$Content/Grid.set_cursor(cursor)
 	_render_detail()
 
 
-func _update_scrollbar() -> void:
-	var scrollbar: Control = $Content/Scroll
-	var pages := Book.skill_cursor_slots(_count) / CELL_COLUMNS
-	scrollbar.call("set_page", cursor / CELL_COLUMNS, pages)
+func _on_slot_focused(index: int) -> void:
+	cursor = index
+	_render()
 
 
-## `Menu_skill_DrawBookList` 的详情：NO. 是「技能号 + 1」，名称与说明来自技能书道具记录的
-## `name_text`／`detail_text`（`Item_datBasic` 类型 31：名称是 `item_skill.group.N.name`，
-## 说明是该记录 `entry.0` 的正文；这一槽为空时原生向前退到最近一条非空记录，
-## `ItemDefinition.result_description_record` 在导出时已按这条规则解析，所以这里不再自己拼
-## `group.N.entry.0.name`）；未获得的格显示 NO.000 且不画名称／说明。
-##
-## 颜色分工（`Menu_skill_DrawBookList@0x55F8C`）：
-## * `:238-240` 名称行 = `Item_stdGradeINDEX@0x812C8` 的 `#C6..#C9` + `[ 名称 ]`。那四个下标是
-##   `Item_stdGradeRGB@0x81318` 按品级 0..3 写进调色板 6..9 的
-##   `#FFFFFF`／`#C676FB`／`#FCCF45`／`#FF2020`（`Item_Initialize@0x87640:30-36`），
-##   与格框描边同一张 `SlotGrade.ITEM_GRADE_RGB`；
-## * `:246` 说明行固定 `#C6`（白），不随品级变化；
-## * 列表格没有文字，品级只体现在 `Menu_Item_DrawItem` 的格框描边（`cell.set_grade`）。
+func _describe_slot(index: int, _slot: int) -> Dictionary:
+	if index >= _count or not Book.contains(_knowledge, Book.BOOK_SKILLS, index):
+		return {}
+	var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, index))
+	if record == null:
+		return {}
+	return {
+		"icon": _assets.item_icon(int(record.icon)),
+		"grade": SlotGrade.ITEM_GRADE_RGB[record.grade_index] \
+			if record.grade_index in range(SlotGrade.ITEM_GRADE_RGB.size()) else null,
+	}
+
+
 func _render_detail() -> void:
 	var detail: Control = $Content/Detail
 	var found := cursor < _count and Book.contains(_knowledge, Book.BOOK_SKILLS, cursor)

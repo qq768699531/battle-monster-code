@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://game/menu/book/book_skill/book_skill.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
@@ -63,157 +63,14 @@ offset_bottom = 181.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Outline")
 
-[node name="Cell0" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
+[node name="Grid" parent="Content" instance=ExtResource("grid")]
 offset_left = 97.0
 offset_top = 52.0
-offset_right = 127.0
-offset_bottom = 82.0
-[node name="Cell1" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 129.0
-offset_top = 52.0
-offset_right = 159.0
-offset_bottom = 82.0
-[node name="Cell2" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 161.0
-offset_top = 52.0
-offset_right = 191.0
-offset_bottom = 82.0
-[node name="Cell3" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 193.0
-offset_top = 52.0
-offset_right = 223.0
-offset_bottom = 82.0
-[node name="Cell4" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 225.0
-offset_top = 52.0
-offset_right = 255.0
-offset_bottom = 82.0
-[node name="Cell5" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 257.0
-offset_top = 52.0
-offset_right = 287.0
-offset_bottom = 82.0
-[node name="Cell6" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 97.0
-offset_top = 84.0
-offset_right = 127.0
-offset_bottom = 114.0
-[node name="Cell7" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 129.0
-offset_top = 84.0
-offset_right = 159.0
-offset_bottom = 114.0
-[node name="Cell8" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 161.0
-offset_top = 84.0
-offset_right = 191.0
-offset_bottom = 114.0
-[node name="Cell9" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 193.0
-offset_top = 84.0
-offset_right = 223.0
-offset_bottom = 114.0
-[node name="Cell10" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 225.0
-offset_top = 84.0
-offset_right = 255.0
-offset_bottom = 114.0
-[node name="Cell11" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 257.0
-offset_top = 84.0
-offset_right = 287.0
-offset_bottom = 114.0
-[node name="Cell12" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 97.0
-offset_top = 116.0
-offset_right = 127.0
-offset_bottom = 146.0
-[node name="Cell13" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 129.0
-offset_top = 116.0
-offset_right = 159.0
-offset_bottom = 146.0
-[node name="Cell14" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 161.0
-offset_top = 116.0
-offset_right = 191.0
-offset_bottom = 146.0
-[node name="Cell15" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 193.0
-offset_top = 116.0
-offset_right = 223.0
-offset_bottom = 146.0
-[node name="Cell16" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 225.0
-offset_top = 116.0
-offset_right = 255.0
-offset_bottom = 146.0
-[node name="Cell17" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 257.0
-offset_top = 116.0
-offset_right = 287.0
-offset_bottom = 146.0
-[node name="Cell18" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 97.0
-offset_top = 148.0
-offset_right = 127.0
+offset_right = 302.0
 offset_bottom = 178.0
-[node name="Cell19" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 129.0
-offset_top = 148.0
-offset_right = 159.0
-offset_bottom = 178.0
-[node name="Cell20" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 161.0
-offset_top = 148.0
-offset_right = 191.0
-offset_bottom = 178.0
-[node name="Cell21" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 193.0
-offset_top = 148.0
-offset_right = 223.0
-offset_bottom = 178.0
-[node name="Cell22" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 225.0
-offset_top = 148.0
-offset_right = 255.0
-offset_bottom = 178.0
-[node name="Cell23" parent="Content" instance=ExtResource("cell")]
-layout_mode = 0
-offset_left = 257.0
-offset_top = 148.0
-offset_right = 287.0
-offset_bottom = 178.0
+rows = 4
+cell_scene = ExtResource("cell")
 
-[node name="Scroll" parent="Content" instance=ExtResource("scroll")]
-layout_mode = 0
-offset_left = 290.0
-offset_top = 53.0
-offset_right = 303.0
-offset_bottom = 177.0
 [node name="Detail" type="Panel" parent="Content"]
 layout_mode = 0
 offset_left = 94.0
