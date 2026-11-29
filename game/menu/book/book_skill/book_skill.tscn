@@ -6,7 +6,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 
@@ -274,13 +275,13 @@ clip_contents = true
 layout_mode = 0
 offset_right = 202.0
 
-[node name="Accept" parent="Content" instance=ExtResource("footer")]
+[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 218.0
 offset_right = 132.0
 offset_bottom = 230.0
-[node name="Back" parent="Content" instance=ExtResource("footer")]
+[node name="Back" parent="Content" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 218.0

@@ -67,8 +67,8 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	$Content.visible = true
 	$Bounds/Title.text = assets.text_message(Msg.SOURCE,
 		Msg.Id.SHOP_ITEMS_TITLE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_TITLE)
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	_layout()
 	_render()
 	show()

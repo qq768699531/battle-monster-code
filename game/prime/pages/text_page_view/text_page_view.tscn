@@ -10,7 +10,7 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/ui/page_navigation/page_navigation.tscn" id="5"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [node name="TextPage" type="Node2D"]
 script = ExtResource("1")
@@ -31,7 +31,7 @@ mouse_filter = 2
 [node name="Navigation" parent="." instance=ExtResource("5")]
 mouse_filter = 2
 
-[node name="Back" parent="." instance=ExtResource("6")]
+[node name="Back" parent="." instance=ExtResource("footer_right")]
 offset_left = 268.0
 offset_top = 211.0
 offset_right = 310.0

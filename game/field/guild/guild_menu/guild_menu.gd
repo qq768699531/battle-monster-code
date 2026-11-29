@@ -38,8 +38,8 @@ func present(assets: Node, position: int = 0) -> void:
 	cursor = clampi(position, 0, ACTIONS.size() - 1)
 	_closing = false
 	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_LIST_TITLE)
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	_render()
 	show()
 	open_window()

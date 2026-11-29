@@ -12,7 +12,7 @@ var _title_delta_y := 0
 
 func configure(catalog: Object, messages: Dictionary) -> bool:
 	_messages = messages
-	if not $Bounds/Accept.configure(catalog, 0) or not $Bounds/Back.configure(catalog, 1):
+	if not $Bounds/Accept.configure_option(catalog, 0) or not $Bounds/Back.configure_option(catalog, 1):
 		last_error = "Market footer sprites are unavailable."
 		push_error(last_error)
 		return false

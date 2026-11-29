@@ -4,7 +4,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 
@@ -93,14 +94,14 @@ offset_bottom = 152.0
 color = Color(1, 1, 0.333333, 1)
 horizontal_alignment = 1
 
-[node name="Accept" parent="Window/Content" instance=ExtResource("footer")]
+[node name="Accept" parent="Window/Content" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 114.0
 offset_top = 173.0
 offset_right = 156.0
 offset_bottom = 185.0
 
-[node name="Back" parent="Window/Content" instance=ExtResource("footer")]
+[node name="Back" parent="Window/Content" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 244.0
 offset_top = 173.0

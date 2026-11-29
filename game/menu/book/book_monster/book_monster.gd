@@ -122,8 +122,8 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_messages = assets.text_messages(MONSTER_TEXT_SOURCE)
 	_load_frames()
 	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	mode = Mode.BOOK
 	category = 0
 	cursor = 0
@@ -149,8 +149,8 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	_knowledge = {Book.BOOK_MONSTERS: _starter_species.duplicate(), Book.BOOK_SKILLS: []}
 	_load_frames()
 	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	mode = Mode.STARTER
 	category = mastery
 	cursor = 0

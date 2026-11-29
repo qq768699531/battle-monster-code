@@ -72,8 +72,8 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	_closing = false
 	_resolve_enemies()
 	$Window/Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE)
-	$Window/Content/Accept.configure(assets, 0)
-	$Window/Content/Back.configure(assets, 1)
+	$Window/Content/Accept.configure_option(assets, 0)
+	$Window/Content/Back.configure_option(assets, 1)
 	_render()
 	show()
 	$Confirm.hide()

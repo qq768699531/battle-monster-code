@@ -34,8 +34,8 @@ func _ready() -> void:
 func present(assets: Node) -> void:
 	_assets = assets
 	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	selected = 0
 	_render()
 	show()

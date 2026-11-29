@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://game/field/guild/guild_menu/guild_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -33,14 +34,14 @@ offset_top = 155.0
 offset_right = 259.0
 offset_bottom = 175.0
 
-[node name="Accept" parent="Content" instance=ExtResource("footer")]
+[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 209.0
 offset_right = 132.0
 offset_bottom = 221.0
 
-[node name="Back" parent="Content" instance=ExtResource("footer")]
+[node name="Back" parent="Content" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 209.0

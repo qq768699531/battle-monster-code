@@ -4,7 +4,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/prime/ui/native_button/native_button.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [node name="Market" type="Node2D"]
 script = ExtResource("1")
@@ -54,7 +55,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 caption = "出售精灵"
 
-[node name="Accept" parent="Bounds" instance=ExtResource("5")]
+[node name="Accept" parent="Bounds" instance=ExtResource("footer_left")]
 layout_mode = 1
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -63,7 +64,7 @@ offset_top = -15.0
 offset_right = 46.0
 offset_bottom = -3.0
 
-[node name="Back" parent="Bounds" instance=ExtResource("5")]
+[node name="Back" parent="Bounds" instance=ExtResource("footer_right")]
 layout_mode = 1
 anchor_left = 1.0
 anchor_right = 1.0

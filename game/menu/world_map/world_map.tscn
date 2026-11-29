@@ -4,7 +4,8 @@
 [ext_resource type="Script" path="res://game/menu/world_map/world_map.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map_canvas/world_map_canvas.tscn" id="canvas"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [sub_resource type="AtlasTexture" id="Atlas_title"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -159,7 +160,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("ArrowHorizontal")
 
-[node name="FooterOk" parent="Content" instance=ExtResource("footer")]
+[node name="FooterOk" parent="Content" instance=ExtResource("footer_left")]
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 4.0
@@ -168,7 +169,7 @@ offset_right = 46.0
 offset_bottom = -3.0
 mouse_filter = 0
 
-[node name="FooterBack" parent="Content" instance=ExtResource("footer")]
+[node name="FooterBack" parent="Content" instance=ExtResource("footer_right")]
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 182.0

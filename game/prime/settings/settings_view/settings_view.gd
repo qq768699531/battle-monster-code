@@ -35,7 +35,7 @@ func configure(catalog: Object, texts: Dictionary) -> bool:
 	messages = texts
 	if not _load_arrows(catalog):
 		return false
-	return $Content/Accept.configure(catalog, 0) and $Content/Back.configure(catalog, 1)
+	return $Content/Accept.configure_option(catalog, 0) and $Content/Back.configure_option(catalog, 1)
 
 
 ## 环境设定页自己的命中区：窗口内的 OK／BACK，或游戏内入口的面板（原生 `EFC_mainTouch` 两种 style）。

@@ -72,7 +72,7 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	scroll = 0
 	_clock = 0.0
 	$Bounds/Title.text = presentation.message(title_id)
-	$Content/Footer.configure(presentation.assets, 0)
+	$Content/Footer.configure_option(presentation.assets, 0)
 	show()
 	_render()
 	stage = "opening"

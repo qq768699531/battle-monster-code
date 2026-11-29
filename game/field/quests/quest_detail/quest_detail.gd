@@ -135,8 +135,8 @@ func _ready() -> void:
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	_assets = assets
-	$Content/Accept.configure(assets, 0)
-	$Content/Back.configure(assets, 1)
+	$Content/Accept.configure_option(assets, 0)
+	$Content/Back.configure_option(assets, 1)
 	_table = table
 	_log = log
 	_counts = counts

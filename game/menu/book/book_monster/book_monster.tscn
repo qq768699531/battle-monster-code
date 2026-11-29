@@ -9,7 +9,8 @@
 [ext_resource type="PackedScene" path="res://game/menu/book/book_cell/book_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
@@ -632,13 +633,13 @@ offset_right = 212.0
 offset_bottom = 18.0
 horizontal_alignment = 1
 
-[node name="Accept" parent="Content" instance=ExtResource("footer")]
+[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 225.0
 offset_right = 132.0
 offset_bottom = 237.0
-[node name="Back" parent="Content" instance=ExtResource("footer")]
+[node name="Back" parent="Content" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 225.0

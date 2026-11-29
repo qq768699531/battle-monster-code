@@ -24,7 +24,7 @@ var _mail: Node
 
 func configure(catalog: Object, texts: Dictionary) -> bool:
 	messages = texts
-	if not ($Accept.configure(catalog, 0) and $Back.configure(catalog, 1)):
+	if not ($Accept.configure_option(catalog, 0) and $Back.configure_option(catalog, 1)):
 		last_error = "Prime notice footer sprites are unavailable."
 		return false
 	return true

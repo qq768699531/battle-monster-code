@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://game/field/shops/shop_list/shop_list.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_goods/shop_goods.tscn" id="goods"]
 
@@ -39,13 +40,13 @@ offset_top = 180
 offset_right = 160
 offset_bottom = 187
 
-[node name="Accept" parent="Content" instance=ExtResource("footer")]
+[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
 offset_left = 4
 offset_top = 193
 offset_right = 46
 offset_bottom = 205
 
-[node name="Back" parent="Content" instance=ExtResource("footer")]
+[node name="Back" parent="Content" instance=ExtResource("footer_right")]
 offset_left = 182
 offset_top = 193
 offset_right = 224

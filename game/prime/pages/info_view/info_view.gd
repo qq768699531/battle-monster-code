@@ -11,7 +11,7 @@ var last_error := ""
 
 func configure(catalog: Object, texts: Dictionary) -> bool:
 	messages = texts
-	if not $Navigation.configure(catalog) or not $Back.configure(catalog, 1):
+	if not $Navigation.configure(catalog) or not $Back.configure_option(catalog, 1):
 		last_error = "Prime information navigation sprites are unavailable."
 		push_error(last_error)
 		return false
