@@ -41,6 +41,26 @@ func test_wheel_steps_are_vertical_moves() -> void:
 	assert_eq(grid.cursor, 0, "滚轮反向回上一行同列")
 
 
+func test_scrollbar_arrows_click_like_up_down_keys() -> void:
+	var grid := _grid(16, 18)
+	grid.set_cursor(0)
+	var bar: Control = grid.get_node("_Scrollbar")
+	bar._gui_input(_click(Vector2(5, bar.size.y - 2)))
+	assert_eq(grid.cursor, 6, "点击下箭头 = 下一行同列")
+	bar._gui_input(_click(Vector2(5, 2)))
+	assert_eq(grid.cursor, 0, "点击上箭头 = 上一行同列")
+	bar._gui_input(_click(Vector2(5, 2)))
+	assert_eq(grid.cursor, 12, "首行再点上箭头 = 同列底部")
+
+
+func _click(position: Vector2) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = position
+	return event
+
+
 func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	var grid := _grid(3, 18)
 	grid.set_cursor(2)

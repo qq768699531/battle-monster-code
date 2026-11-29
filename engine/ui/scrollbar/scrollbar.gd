@@ -15,7 +15,7 @@ signal scrolled(steps: int)
 @onready var _thumb: ColorRect = $Thumb
 
 
-## 鼠标滚轮：同一滚轮格等同一次上/下方向键。
+## 鼠标：滚轮同上下键；点击顶部/底部箭头也同一次上下键。
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed:
 		return
@@ -26,6 +26,13 @@ func _gui_input(event: InputEvent) -> void:
 	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		scrolled.emit(1)
 		accept_event()
+	elif button.button_index == MOUSE_BUTTON_LEFT:
+		if button.position.y <= track_inset:
+			scrolled.emit(-1)
+			accept_event()
+		elif button.position.y >= size.y - track_inset:
+			scrolled.emit(1)
+			accept_event()
 
 
 ## `first_row` 是可见首行（0 起），`pages` 是总页数（行数）。滚动条只要被页面引用就常显，
