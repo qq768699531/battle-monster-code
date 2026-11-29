@@ -29,6 +29,7 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 
 signal completed
 
+const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 
@@ -490,6 +491,7 @@ func _refresh() -> void:
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()
+	_refresh_stone_cell()
 	_refresh_portraits()
 
 
@@ -502,6 +504,18 @@ func _monster_marked(_slot: int, entry: Dictionary) -> bool:
 ## 原生 `equipment_code > 0`；工程里装备索引用 −1 表示没有，所以判 `>= 0`（同强化页的标记）。
 func _monster_equipped(_slot: int, entry: Dictionary) -> bool:
 	return _has_equipment(entry)
+
+
+func _refresh_stone_cell() -> void:
+	var cell := $Content/StoneCell as ItemCell
+	var visible := stone_index >= 0
+	cell.visible = visible
+	if not visible:
+		return
+	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index)
+	var record: ItemDefinition = _catalog().item(item_id)
+	cell.present_cell(_assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
+		SlotFilled, false)
 
 
 func _refresh_info() -> void:

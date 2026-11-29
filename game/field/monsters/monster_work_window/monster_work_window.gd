@@ -10,6 +10,7 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 
@@ -241,9 +242,17 @@ func _refresh_item_cells() -> void:
 func _describe_item(entry: Variant, _index: int) -> Dictionary:
 	var item_id := int(entry)
 	var record: ItemDefinition = _catalog().item(item_id)
+	var marked := _marked_item(item_id)
+	var marker: Texture2D = null
+	if marked:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = MarkerSheet
+		atlas.region = Rect2(18, 0, 9, 9)
+		marker = atlas
 	return {
 		"icon": _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
-		"marked": _marked_item(item_id),
+		"marked": marked,
+		"marker_texture": marker,
 	}
 
 

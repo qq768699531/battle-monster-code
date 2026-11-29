@@ -43,6 +43,18 @@ func test_cancel_all_selection_clears_the_preview() -> void:
 	assert_false(view.get_node("Content/MixButton").visible, "MIX 也收起")
 
 
+func test_selected_stone_shows_center_cell_and_marker() -> void:
+	var view := _view()
+	view.sub_state = 2
+	view._select_stone(0)
+	assert_true(view.stone_index >= 0, "选中合成石")
+	var center: Control = view.get_node("Content/StoneCell")
+	assert_true(center.visible and center.get_node("Icon").texture != null, "圆环中心显示合成石")
+	var cell: Control = view.get_node("Content/Items/Grid").cell(0)
+	assert_true(cell.get_node("Marker").visible and cell.get_node("Marker").texture != null,
+		"选中格子左上角显示标记")
+
+
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)
