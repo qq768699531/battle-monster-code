@@ -56,3 +56,18 @@
   `ResourcePaths.list_files()`／`logical_file_name()`（`engine/data/resource_paths/`），加载仍用
   还原后的原路径；改完必须真的导出跑一次（`export\test.console.exe --quit-after 240`），编辑器里
   看不出这个问题。
+- **启动就停在「(空间不足) 无法启动游戏」不等于磁盘满**：那是 `SaveStore.check_storage()` 的
+  探测失败（原生 `Prime_NotSpace`）。常见原因是 `user://` 写不进去（profile 只读、沙箱里跑
+  exe、启动时目录还没建、杀软短暂占住刚写完的临时文件），所以探测前先建目录、写完删不掉
+  不算失败、写失败重试一次、整轮再重试 3 次（前几次失败大多是瞬时占用）。存档只写 `user://`，
+  发布版按 Godot 官方 `Data paths` 的跨平台做法开了 `use_custom_user_dir`，`user://` 落在
+  `<data_path>/BattleMonster`（Windows `%APPDATA%\BattleMonster`、macOS `~/Library/Application
+  Support/BattleMonster`、Linux `~/.local/share/BattleMonster`、移动端应用私有目录）。旧布局
+  （`Godot/app_userdata/<项目名>`）的存档与设置由 `UserDirMigration` 首次启动搬一次：目标已有不
+  覆盖、搬完写 `.migrated-from-default-user-dir` 标记、旧目录保留；目录名当稳定 ABI，改名就是丢档。
+  为何不用默认布局：2026-11-29 实测 `%APPDATA%\Godot` 这一级的 ACL 一旦被「以管理员/受限身份
+  跑过的进程」写坏，套在里面的项目就变成「能遍历、不能建子目录」（ProcMon 里是
+  `CreateDirectoryW` + `ACCESS DENIED`，连管理员启动的 exe 也一样），于是 `logs`/`shader_cache`/
+  存档全倒；换成产品目录后不再依赖 `Godot` 那一级。排查看 stderr 的
+  `Save storage is not writable: <绝对路径> (<errno>)`（exe 写不了
+  日志时只看得到这一行）。

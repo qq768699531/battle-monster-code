@@ -8,6 +8,8 @@ const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_sto
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
 const LocalServiceProcess = preload("res://game/field/network/local_service_process/local_service_process.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
+const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://engine/data/story/story.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const EventScripts = preload("res://game/field/runtime/event_scripts/event_scripts.gd")
@@ -100,6 +102,10 @@ func _ready() -> void:
 	_runtime = PrimeTitleRuntime.new()
 	_startup_preload = StartupPreload.new()
 	_save_store = SaveStore.new()
+	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。
+	var migrated := UserDirMigration.migrate()
+	if migrated > 0:
+		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
 	_local_service_process = LocalServiceProcess.new()
 	add_child(_local_service_process)
 	if _local_service_process.configure() != OK:
@@ -375,6 +381,10 @@ func _apply_effects(effects: Array) -> void:
 					_runtime.set_settings(PrimeSettingsStore.load_settings())
 					_audio.apply_settings(self, _runtime.settings)
 					_apply_display_setting(_runtime.settings)
+				else:
+					# exe 写不了日志文件时，这行是唯一能看到的现场：哪个目录、什么 errno。
+					push_error("Save storage is not writable: %s (%s)" % [
+						ProjectSettings.globalize_path(_save_store.directory), error_string(error)])
 				_runtime.complete_storage_check(error)
 			"application-exit":
 				get_tree().quit()

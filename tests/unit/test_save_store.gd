@@ -15,6 +15,29 @@ func _cleanup(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+## 启动页的「(空间不足) 无法启动游戏」(原生 `Prime_NotSpace`) 就看这一句：写完探测块要返回 OK。
+## 目录不存在时要先建出来（不能把「还没建目录」当成空间不足）。
+func test_storage_check_creates_the_directory_and_writes_a_save_sized_block() -> void:
+	var directory := "user://storage-check-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := Store.new(directory)
+	assert_eq(store.check_storage(), OK, "目录不存在时也能完成写入探测")
+	assert_eq(store.check_storage(), OK, "重复探测不留残留临时文件")
+	_cleanup(directory)
+
+
+## 存档只写 `user://`：目录不可写时如实报错（启动页的「(空间不足) 无法启动游戏」就是它），
+## 不改写成其它目录——玩家删游戏不该连档一起没。
+func test_storage_check_reports_an_unwritable_directory() -> void:
+	var blocker := "user://storage-blocker-%d" % OS.get_process_id()
+	var file := FileAccess.open(blocker, FileAccess.WRITE)
+	file.store_string("x")
+	file.close()
+	var store := Store.new(blocker)
+	assert_ne(store.check_storage(), OK, "目录不可写时返回错误")
+	assert_eq(store.directory, blocker, "报错时也不换存档目录")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocker))
+
+
 func test_legacy_suite() -> void:
 	var directory := "user://native-save-store-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
