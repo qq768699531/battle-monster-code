@@ -611,7 +611,8 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	var parameter: Variant = progress.get("parameter", {})
 	var standard := standard_level(progress)
 	var context := {"catalog": catalog, "standard_level": standard if standard > 0 else 1,
-		"level": int(parameter.get("level", 1)) if parameter is Dictionary else 1}
+		"level": int(parameter.get("level", 1)) if parameter is Dictionary else 1,
+		"progress": progress}
 	if random_seed >= 0:
 		context["random_seed"] = random_seed
 	var result := ItemEffect.apply(ball, selected,

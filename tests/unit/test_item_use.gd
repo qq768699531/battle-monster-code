@@ -13,6 +13,19 @@ func _item(group: int, index: int) -> Dictionary:
 
 
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
+func test_capacity_item_expands_monster_capacity() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 8)
+	var live := {"inventory": {str(item_id): 1}, "monsters": [], "monsterCapacity": 24,
+		"itemCapacity": [99, 99, 99, 99, 99, 99], "parameter": {"moneyBalance": 0},
+		"quests": {"slots": []}}
+	var result: Dictionary = Menu.use_item(live, catalog, item_id, -1)
+	assert_true(bool(result.get("ok", false)) and bool(result.get("consumed", false)),
+		"精灵包可使用并消耗")
+	assert_eq(int(live["monsterCapacity"]), 44, "精灵包扩容 +20")
+	assert_false(live["inventory"].has(str(item_id)), "使用后扣掉精灵包")
+
+
 func test_needs_target_follows_the_native_menu_list() -> void:
 	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 9)), "随机球直用")
 	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 13)), "随机书直用")

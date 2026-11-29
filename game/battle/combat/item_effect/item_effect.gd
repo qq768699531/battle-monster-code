@@ -48,6 +48,7 @@ enum Code {
 	RANDOM_BOOK_ADDED = 23, ## 第 7 组 13–14：`Item_stdAddEx` 成功（`1507328 >> 16`），原生无提示
 	RANDOM_BOOK_FULL = 24, ## 第 7 组 13–14：`Item_stdAddEx` 返回 0（书袋满，`1572864 >> 16`），不扣
 	MASTERY_SELECT = 27, ## 第 7 组 16：扣一件后开 `CHARACTER_SELECT_17`（`1769472 >> 16`），无提示
+	CAPACITY_UP = 37, ## 第 7 组 8：`Item_stdAddEx` 的 `524295` 分支 `Ball_bagPlus(20)`
 }
 
 ## `MonsterState.feel_state_code`：`Ball_stdSet` 写 `3 × 觉醒档`，`Ball_stdFeel`
@@ -110,6 +111,10 @@ const CLEAR_PASSIVES_INDEX := 21
 ## `kind_specific_84_bits`（记录第 132 字节＝品级，本工程 `MonsterDefinition.attribute_entry`）
 ## 等于 `index − 9` 过滤，再用 `Ball_stdSet` 建球（等级＝主角等级、`brain_current`＝
 ## `rand % 标准等级 + 1`、0 号被动槽随机一个被动 1 级）。
+## 第 7 组 8「精灵包」：`Item_stdAddEx` 的 `0x80007` 分支 `Ball_bagPlus(20)`，上限 100。
+const CAPACITY_INDEX := 8
+const CAPACITY_GAIN := 20
+const CAPACITY_MAX := 100
 const ITEM_FIRST_RANDOM_BALL := 9
 const ITEM_LAST_RANDOM_BALL := 12
 ## 第 7 组 13–14「技能书」：`:988-1037` 在书表里按 `kind_specific_84_bits`（＝`grade_index`）
@@ -170,6 +175,8 @@ static func needs_target(item: Dictionary) -> bool:
 	if ItemKind.kind_of(item_id) != ItemKind.Kind.GROUP_7:
 		return true
 	var index := ItemKind.index_of(item_id)
+	if index == CAPACITY_INDEX:
+		return false
 	return not (index >= ITEM_FIRST_RANDOM_BALL and index <= EXP_BONUS_INDEX)
 
 
@@ -183,9 +190,10 @@ static func supports(item: Dictionary) -> bool:
 		# `Ball_stdUse:128` 只有 kind 4 一支：组内索引就是被动号，材料在记录里。
 		return index > 0
 	if kind == ItemKind.Kind.GROUP_7:
-		return index in [BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX, CLEAR_PASSIVES_INDEX,
-			EXP_BONUS_INDEX, ItemKind.SUPER_MARBLE_INDEX, MASTERY_CHANGE_INDEX,
-			UNUSABLE_INDEX] or (index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK)
+		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
+			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, ItemKind.SUPER_MARBLE_INDEX,
+			MASTERY_CHANGE_INDEX, UNUSABLE_INDEX] or \
+			(index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK)
 	if kind != ItemKind.Kind.CONSUMABLE:
 		return false
 	if index >= ITEM_FIRST_PASSIVE_UPGRADE and index <= ITEM_LAST_PASSIVE_UPGRADE:
@@ -328,6 +336,14 @@ static func apply(subject: Dictionary, item: Dictionary,
 		# 倒没倒下；直接使用（`Ball_stdUseEx(0, 0, record)`）的目标是 0 号，这一支整段跳过。
 		if not subject.is_empty() and hp <= 0:
 			return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
+		if index == CAPACITY_INDEX:
+			var progress: Variant = context.get("progress")
+			if not progress is Dictionary:
+				return {"ok": false, "error": "精灵包需要存档进度"}
+			var capacity := int(progress.get("monsterCapacity", 0))
+			progress["monsterCapacity"] = mini(CAPACITY_MAX, capacity + CAPACITY_GAIN)
+			return {"ok": true, "code": Code.CAPACITY_UP, "consumed": true,
+				"capacity": int(progress["monsterCapacity"])}
 		if index == CLEAR_PASSIVES_INDEX:
 			return _clear_passives(subject)
 		if index == BRAIN_BOOST_INDEX or index == ABILITY_RECOVERY_INDEX:
