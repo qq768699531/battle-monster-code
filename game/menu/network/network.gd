@@ -1,10 +1,8 @@
 extends Control
 
-const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
-
 var host: Control
 var _offers: Array[Dictionary]
-var _first_index := 0
+var _confirm_armed := false
 ## 正在付款确认的那一格（原生 `Game_Cash_init` 把 `purchase_parameter_bits` 记下来）。
 var _paying: Dictionary = {}
 
@@ -15,8 +13,8 @@ func _ready() -> void:
 	_offers = host.Menu.native_network_offers()
 	$Confirm.chosen.connect(_on_payment_choice)
 	$Confirm.confirmed.connect(_close_payment)
-	for slot in range($Grid.get_child_count()):
-		$Grid.get_child(slot).pressed.connect(_select_offer.bind(slot))
+	$OfferGrid.focused.connect(_on_offer_focused)
+	$OfferGrid.activated.connect(_on_offer_activated)
 
 
 ## 付款确认窗开着时按键全归它（原生 `Menu_Network_mKeyPressed` 的组 2 直接转 `Game_Cash_mKeyPressed`）。
@@ -50,21 +48,23 @@ func handle_key(key: String) -> bool:
 
 func _move(step: int) -> void:
 	host.network_navigation_open = true
-	host.selected_network_index = posmod(host.selected_network_index + step, _capacity())
+	host.selected_network_index = posmod(host.selected_network_index + step,
+		maxi(1, _offers.size()))
 	host.notice = ""
 	host._render_content()
 
 
-func _select_offer(slot: int) -> void:
-	var index := _first_index + slot
-	var selected: bool = host.network_navigation_open and host.selected_network_index == index
+func _on_offer_focused(index: int) -> void:
+	_confirm_armed = host.network_navigation_open and host.selected_network_index == index
 	host.network_navigation_open = true
 	host.selected_network_index = index
 	host.notice = ""
-	if selected:
+	host._render_content()
+
+
+func _on_offer_activated(_index: int) -> void:
+	if _confirm_armed:
 		_confirm()
-	else:
-		host._render_content()
 
 
 ## 确认这一格：原生 `Menu_Network_mKeyPressed` 组 1 的 −5 —— 先核 `Item_stdIsAdd`（放不下就只推
@@ -119,44 +119,24 @@ func _close_payment() -> void:
 
 
 func _capacity() -> int:
-	return ceili(_offers.size() / 6.0) * 6
+	return ceili(_offers.size() / 18.0) * 18
 
 
 func _render_network() -> void:
-	var selected_row := floori(host.selected_network_index / 6.0)
-	var first_row := floori(host.network_scroll_start / 6.0)
-	if selected_row < first_row:
-		first_row = selected_row
-	elif selected_row >= first_row + 3:
-		first_row = selected_row - 2
-	_first_index = first_row * 6
-	host.network_scroll_start = _first_index
-	for slot in range($Grid.get_child_count()):
-		var cell := $Grid.get_child(slot) as ItemCell
-		var index := _first_index + slot
-		var focused: bool = host.network_navigation_open and index == host.selected_network_index
-		# 同物品栏：面板内的格子都在条目范围内，空格也用普通帧。
-		cell.present_frame(SlotFrame.frame_of(host._party_frames, true, focused), focused)
-		cell.set_grade(null)
-		cell.get_node("Quantity").hide()
-		cell.get_node("QuantityNumber").hide()
-		cell.get_node("Icon").texture = null
-		if index < _offers.size():
-			var offer := _offers[index]
-			var icon_id: int = host._item_icon_id(int(offer["id"]))
-			if icon_id >= 0:
-				cell.get_node("Icon").texture = host._assets.item_icon(icon_id)
-			var quantity: Control = cell.get_node("QuantityNumber")
-			quantity.visible = offer.quantity > 1
-			quantity.present(str(offer.quantity))
+	$OfferGrid.focus_enabled = host.network_navigation_open
+	$OfferGrid.bind(_offers, _capacity(), _describe_offer)
+	$OfferGrid.set_cursor(host.selected_network_index)
 	$Count.present("%d/%d" % [_offers.size(), _offers.size()])
 	var offer: Dictionary = _offers[host.selected_network_index] \
 		if host.selected_network_index < _offers.size() else {}
 	$Price.present(offer.cash_price if not offer.is_empty() else 0)
 	$Description.present(host, offer if host.network_navigation_open else {}, 5)
-	var track: Control = $Scroll/Track
-	var thumb: Control = $Scroll/Thumb
-	var row_count := _capacity() / 6
-	var length := maxi(3, int(track.size.y) - 3 * (row_count - 1))
-	thumb.position.y = track.position.y + selected_row * (track.size.y - length) / (row_count - 1)
-	thumb.size.y = length
+
+
+func _describe_offer(entry: Variant, _index: int) -> Dictionary:
+	var offer: Dictionary = entry
+	var icon_id: int = host._item_icon_id(int(offer["id"]))
+	return {
+		"icon": host._assets.item_icon(icon_id) if icon_id >= 0 else null,
+		"quantity": int(offer.get("quantity", 0)),
+	}

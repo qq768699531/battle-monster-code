@@ -10,6 +10,8 @@ signal focused(index: int)
 signal activated(index: int)
 
 @export var columns := 6
+## 每个页面的行数；1 行 = 物品／精灵表，3 行 = 网络商店／商店货架。
+@export var rows := 1
 @export var cell_scene: PackedScene
 @export var cell_size := Vector2(30, 30)
 ## 横向步距 = 格宽 + 该间隙（原生 30 + 2）。
@@ -23,6 +25,8 @@ var entries: Array = []
 ## 全局上限（精灵上限、袋容量等），决定总页数与空栏位数量。
 var capacity := 0
 var cursor := 0
+## 页面可以暂时关闭高亮（例如网络页还没进入货架导航时不画选中框）。
+var focus_enabled := true
 
 var _cells: Array[Button] = []
 var _describe: Callable
@@ -36,15 +40,24 @@ func _ready() -> void:
 func _build_cells() -> void:
 	if not _cells.is_empty() or cell_scene == null:
 		return
-	for slot in columns:
+	for slot in columns * rows:
 		var cell := cell_scene.instantiate() as Button
 		cell.focus_mode = Control.FOCUS_NONE
-		cell.position = Vector2(slot * (cell_size.x + horizontal_gap), 0.0)
+		cell.position = Vector2((slot % columns) * (cell_size.x + horizontal_gap),
+			(slot / columns) * (cell_size.y + horizontal_gap))
 		cell.size = cell_size
 		cell.pressed.connect(_on_cell_pressed.bind(slot))
 		$Cells.add_child(cell)
 		_cells.append(cell)
-	$Scrollbar.position = Vector2(columns * (cell_size.x + horizontal_gap) - 1.0, 0.0)
+	var cells_width := columns * (cell_size.x + horizontal_gap)
+	var cells_height := rows * (cell_size.y + horizontal_gap) - horizontal_gap
+	$Cells.size = Vector2(cells_width, cells_height)
+	$Scrollbar.position = Vector2(cells_width - 1.0, 0.0)
+	$Scrollbar.size.y = maxf(cells_height, SCROLLBAR_HEIGHT)
+	# 滚动条属于组件自身：宽度一起算进控件尺寸，页面只摆这一个节点。
+	custom_minimum_size = Vector2(cells_width - 1.0 + SCROLLBAR_WIDTH,
+		maxf(cells_height, SCROLLBAR_HEIGHT))
+	size = custom_minimum_size
 
 
 ## `data` 是已占用的条目（长度可小于 `total_capacity`），`describe` 的签名是
@@ -76,21 +89,22 @@ func _render() -> void:
 	if _cells.is_empty():
 		return
 	var count := _occupied()
-	_page = int(cursor / columns) if count > 0 else 0
+	var per_page := columns * rows
+	_page = int(cursor / per_page) if count > 0 else 0
 	for slot in _cells.size():
-		var index := _page * columns + slot
+		var index := _page * per_page + slot
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
 		cell.disabled = entry == null
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
-		var frame := _frame_for(index < capacity, index == cursor)
+		var frame := _frame_for(index < capacity, focus_enabled and index == cursor)
 		if cell.has_method("present_cell"):
-			cell.call("present_cell", info.get("icon"), frame, index == cursor,
+			cell.call("present_cell", info.get("icon"), frame, focus_enabled and index == cursor,
 				info.get("grade"), info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
-	var pages := maxi(1, ceili(float(capacity) / float(columns)))
+	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
 	$Scrollbar.call("set_page", _page, pages)
 
 
@@ -100,7 +114,7 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 
 func _on_cell_pressed(slot: int) -> void:
-	var index := _page * columns + slot
+	var index := _page * columns * rows + slot
 	if index >= _occupied():
 		return
 	cursor = index
