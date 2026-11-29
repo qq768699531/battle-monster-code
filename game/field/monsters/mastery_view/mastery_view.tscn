@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Script" path="res://game/field/monsters/mastery_view/mastery_view.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.tscn" id="slot"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
@@ -85,272 +85,47 @@ offset_bottom = 205.0
 color = Color(0.803922, 0.803922, 0.803922, 1)
 horizontal_alignment = 1
 
-[node name="Row0" type="Control" parent="Content/MasteryPage"]
+[node name="Row0" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 96.0
 offset_top = 61.0
 offset_right = 129.0
-offset_bottom = 169.0
-mouse_filter = 2
+offset_bottom = 186.0
 
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row0"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row0"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row0"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row0"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row0/Clip" instance=ExtResource("monster")]
-position = Vector2(32, 83)
-
-[node name="Row1" type="Control" parent="Content/MasteryPage"]
+[node name="Row1" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 131.0
 offset_top = 61.0
 offset_right = 164.0
-offset_bottom = 169.0
-mouse_filter = 2
+offset_bottom = 186.0
 
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row1"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row1"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row1"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row1"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row1/Clip" instance=ExtResource("monster")]
-position = Vector2(22, 83)
-
-[node name="Row2" type="Control" parent="Content/MasteryPage"]
+[node name="Row2" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 166.0
 offset_top = 61.0
 offset_right = 199.0
-offset_bottom = 169.0
-mouse_filter = 2
+offset_bottom = 186.0
 
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row2"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row2"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row2"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row2"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row2/Clip" instance=ExtResource("monster")]
-position = Vector2(17, 78)
-
-[node name="Row3" type="Control" parent="Content/MasteryPage"]
+[node name="Row3" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 201.0
 offset_top = 61.0
 offset_right = 234.0
-offset_bottom = 169.0
-mouse_filter = 2
+offset_bottom = 186.0
 
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row3"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row3"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row3"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row3"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row3/Clip" instance=ExtResource("monster")]
-position = Vector2(32, 83)
-
-[node name="Row4" type="Control" parent="Content/MasteryPage"]
+[node name="Row4" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 236.0
 offset_top = 61.0
 offset_right = 269.0
-offset_bottom = 169.0
-mouse_filter = 2
+offset_bottom = 186.0
 
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row4"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row4"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row4"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row4"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row4/Clip" instance=ExtResource("monster")]
-position = Vector2(50, 83)
-
-[node name="Row5" type="Control" parent="Content/MasteryPage"]
+[node name="Row5" parent="Content/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 271.0
 offset_top = 61.0
 offset_right = 304.0
-offset_bottom = 169.0
-mouse_filter = 2
-
-[node name="Fill" type="ColorRect" parent="Content/MasteryPage/Row5"]
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="Selected" type="TextureRect" parent="Content/MasteryPage/Row5"]
-visible = false
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-expand_mode = 1
-
-[node name="Outline" type="Panel" parent="Content/MasteryPage/Row5"]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 34.0
-offset_bottom = 94.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SelectionOutline")
-
-[node name="Clip" type="Control" parent="Content/MasteryPage/Row5"]
-clip_contents = true
-layout_mode = 0
-offset_right = 33.0
-offset_bottom = 93.0
-mouse_filter = 2
-
-[node name="Portrait" parent="Content/MasteryPage/Row5/Clip" instance=ExtResource("monster")]
-position = Vector2(43, 83)
-
-[node name="Caption" parent="Content/MasteryPage" instance=ExtResource("label")]
-layout_mode = 0
-offset_left = 94.0
-offset_top = 170.0
-offset_right = 306.0
-offset_bottom = 180.0
-color = Color(0.803922, 0.803922, 0.803922, 1)
-horizontal_alignment = 1
+offset_bottom = 186.0
 
 [node name="Confirm" parent="." instance=ExtResource("confirm_box")]
 visible = false

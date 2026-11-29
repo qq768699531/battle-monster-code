@@ -17,6 +17,7 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 ## `field_runtime` 只调用 `present`／`move`／`row_at`／`press_row`／`selected`／`clear`。
 
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
+const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
@@ -38,13 +39,7 @@ const MASTERY_WINDOW := Vector2i(228, 214)
 const MASTERY_ROWS := 6
 ## 六个物种号＝每组（`Book.MONSTER_SLOTS` 个）的最后一只（`22 * m + 21`）。
 const MASTERY_REPRESENTATIVE_SLOT := 21
-## 候选格：`JC_grpFillRECT(x, y, 33, 93)`（`Menu_CharacterSelect_Draw:133`）。
-## 选中格的白框是 `JC_grpDrawRoundRECT(x - 1, y - 1, 35, 95)`（`:185`），几何在场景里。
-const MASTERY_CELL := Vector2(33, 93)
-## 立绘原点（格内）：`x 偏移 + 16`、`y 偏移 - 10 + 93`（`:137-139`，`v34 = y + 119`）。
-## 格外的部分由 `Menu_CharacterSelect_Draw` 的 `JC_grpSetRESERVE(x, y, 33, 93)` 裁掉（`:138-148`），
-## 场景里是每行一个 `clip_contents` 的 `Clip` 容器。
-const PORTRAIT_ORIGIN := Vector2(16, 83)
+## 候选格与属性图标框在 `mastery_slot` 里：格 33×93、图标 33×30（`Menu_battleDrawIcon14`）。
 ## 六个流派名（`Menu_CharacterSelect_Draw:56-61` 的 `v44`；正文是 `[水` 这种带方括号的前缀，
 ## 页脚 fxt 162 `%s属性]精灵` 把它拼成 `[水属性]精灵`）。
 const MASTERY_NAME_IDS := [
@@ -53,23 +48,7 @@ const MASTERY_NAME_IDS := [
 ]
 ## `v43`（`:43-54`）每个候选的立绘参数：x 偏移／y 偏移／朝向码（`2 - t`，1 在
 ## `MonsterAnimation.present` 里镜像，见 `Object_drawBASIC` 的第 3 个参数）。
-const PORTRAIT_PARAMETERS: Array[Vector3i] = [
-	Vector3i(-2, 0, FieldAction.Facing.RIGHT),
-	Vector3i(-10, 0, FieldAction.Facing.RIGHT),
-	Vector3i(-15, -5, FieldAction.Facing.RIGHT),
-	Vector3i(0, 0, FieldAction.Facing.LEFT),
-	Vector3i(18, 0, FieldAction.Facing.LEFT),
-	Vector3i(11, 0, FieldAction.Facing.LEFT),
-]
-## 选中格底色（`JC_grpFillGradientV` 的上下两色，颜色表 `v42`，`:61-72`）。
-const SELECTION_GRADIENT: Array[Array] = [
-	[Color("#5a8ebd"), Color("#05052c")],
-	[Color("#bd3c29"), Color("#2c0505")],
-	[Color("#6b9629"), Color("#052c05")],
-	[Color("#5aa69c"), Color("#052c2c")],
-	[Color("#cea629"), Color("#2c2c05")],
-	[Color("#ad65ce"), Color("#2c052c")],
-]
+## 现已随属性槽收进 `mastery_slot.PORTRAIT_LAYOUT`，按物种的属性组选取。
 ## 二级列表里立绘的朝向、格框切片与格子数都是 `book_monster.gd`（状态 16／19 同一张页）的事。
 
 var last_error := ""
@@ -89,8 +68,6 @@ func _ready() -> void:
 	super()
 	set_process_input(true)
 	_catalog = AssetCatalog.load_gameplay_catalog()
-	for index in MASTERY_ROWS:
-		(_mastery_row(index).get_node("Selected") as TextureRect).texture = _selection_texture(index)
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# 候选格没有 Button，选中走 `field_runtime.handle_touch` → `row_at` → `press_row`。
@@ -214,23 +191,13 @@ func _enter_mastery(choice: int) -> void:
 
 func _render_mastery() -> void:
 	($Content/MasteryPage/Notice as Control).text = _mastery_notice()
-	($Content/MasteryPage/Caption as Control).text = _mastery_names[_selected]
 	for index in MASTERY_ROWS:
-		var row := _mastery_row(index)
+		var slot: Control = _mastery_row(index)
 		var focused := index == _selected
-		(row.get_node("Selected") as Control).visible = focused
-		(row.get_node("Outline") as Control).visible = focused
-		var parameters: Vector3i = PORTRAIT_PARAMETERS[index]
-		# 立绘按原生 `JC_grpSetRESERVE(x, y, 33, 93)` 的矩形裁掉外溢部分（`@0x4FE58:138-148`）。
-		var portrait: Node2D = row.get_node("Clip/Portrait")
-		portrait.position = PORTRAIT_ORIGIN + Vector2(parameters.x, parameters.y)
 		var species := Book.monster_id(index, MASTERY_REPRESENTATIVE_SLOT)
-		if not portrait.present(MonsterAnimation.battle_identity(species),
-				AniAction.Clip.IDLE, parameters.z):
-			last_error = portrait.last_error
+		if not slot.present(species, focused):
+			last_error = slot.last_error
 			return
-		# 原生只有选中格按帧号推待机（`Object_drawBASIC` 的第 7 参），未选中的停在首帧。
-		portrait.set_running(focused, true)
 
 
 ## 头部一行：fxt 160「主角的 」+ fxt 161「请确认属性」（`Menu_CharacterSelect_Draw:93-98`）。
@@ -245,17 +212,20 @@ func _mastery_headline() -> String:
 ## `NativeTextLayout` 不允许嵌套段（`_strip_color_markup` 直接报错、整行不画），
 ## 所以把模板的开／闭标记挪到名字两侧，按原生的换色顺序并列成两段。
 func _mastery_notice() -> String:
-	var name := AssetCatalog.text_message(Msg.SOURCE, MASTERY_NAME_IDS[_selected])
+	var species := Book.monster_id(_selected, MASTERY_REPRESENTATIVE_SLOT)
+	var attribute := MasterySlot.attribute_index(_catalog, species)
+	var label := MasterySlot.attribute_label(
+		AssetCatalog.text_message(Msg.SOURCE, MASTERY_NAME_IDS[attribute]))
 	var template := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER)
 	var suffix := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER_SUFFIX)
-	var open := TextLayout.markup_token_at(template, 0)
-	var inner := template.substr(open.length(),
-		template.length() - open.length() - TextLayout.COLOR_SPAN_CLOSE.length())
+	# 原生模板 fxt 162 是 `[color=#FFFFFF]%s属性]精灵[/color]`，名字自带 `[水` 的换色。
+	# 这里按需求把整个 `[水属性]` 都换成属性色，只留「精灵」和 fxt 163 的白色。
+	var inner := template.substr(template.find("]") + 1)
+	inner = inner.substr(0, inner.length() - TextLayout.COLOR_SPAN_CLOSE.length())
 	var parts := inner.split("%s")
-	var tail := open + parts[1] + suffix + TextLayout.COLOR_SPAN_CLOSE
-	if parts[0].is_empty():
-		return name + tail
-	return open + parts[0] + TextLayout.COLOR_SPAN_CLOSE + name + tail
+	var color := MasterySlot.attribute_color(attribute).to_html(false)
+	return "[color=#%s]%s%s[/color]" % [color, label, parts[1].left(parts[1].length() - 2)] + \
+		parts[1].right(2) + suffix
 
 
 ## 原生 OK 打开 Box2 确认框：子相位置 1、选项置 1（「否」）、框的窗口相位置 1
@@ -333,16 +303,3 @@ func _mastery_row(index: int) -> Control:
 	return $Content/MasteryPage.get_node("Row%d" % index) as Control
 
 
-func _selection_texture(index: int) -> Texture2D:
-	var pair: Array = SELECTION_GRADIENT[index]
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 1.0])
-	gradient.colors = PackedColorArray(pair)
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_LINEAR
-	texture.fill_from = Vector2(0.0, 0.0)
-	texture.fill_to = Vector2(0.0, 1.0)
-	texture.width = int(MASTERY_CELL.x)
-	texture.height = int(MASTERY_CELL.y)
-	return texture
