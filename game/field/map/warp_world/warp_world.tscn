@@ -46,8 +46,8 @@ texture = SubResource("TitleTexture")
 [node name="Map" type="Control" parent="Content"]
 clip_contents = true
 layout_mode = 0
-offset_left = 100.0
-offset_top = 10.0
+offset_left = 102.0
+offset_top = 32.0
 offset_right = 298.0
 offset_bottom = 208.0
 mouse_filter = 2
