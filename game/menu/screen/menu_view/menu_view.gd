@@ -1389,24 +1389,24 @@ func _open_status_confirmation() -> void:
 	_render_content()
 
 
-## 确认窗的「否」/CLR：原生 `Param_abilInit()` 把待分配点清 0 并关窗（层号回 0）。
+## 确认窗的「否」/CLR：只把待分配点退回去（原生 `Param_abilInit()`），关窗后仍停在能力分配页。
 func _cancel_status_confirmation() -> void:
 	if not status_confirmation_open or _pages.status_confirmation.is_transitioning():
 		return
 	_close_status_confirmation()
 
 
+## 关确认窗并清掉待分配点；`status_allocation_open` / `status_navigation_open` 不动，
+## 所以无论是／否都回到能力分配页继续加点，不会自动退回 Status 顶层。
 func _close_status_confirmation() -> void:
 	status_confirmation_open = false
-	status_allocation_open = false
-	status_navigation_open = false
 	pending_status_allocation = [0, 0, 0]
 	notice = ""
 	_pages.status_confirmation.close_window()
 	_render_content()
 
 
-## 确认窗回「是」：`Param_abilApply()` 把待分配点写进能力值与可用点数，然后关窗回层 0。
+## 确认窗回「是」：`Param_abilApply()` 把待分配点写进能力值与可用点数；关窗后仍留在分配页。
 func _resolve_status_confirmation(accepted: bool) -> void:
 	if not status_confirmation_open:
 		return

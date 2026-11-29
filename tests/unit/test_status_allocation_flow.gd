@@ -52,8 +52,8 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	confirmation.get_node("AnimationPlayer").advance(1.0)
 	var development: Dictionary = menu.story_progress["parameter"]["development"]
 	assert_eq([menu.status_allocation_open, menu.status_confirmation_open,
-		development["allocated"], int(development["points"])], [false, false, [1, 1, 0], 8],
-		"确认「是」后待分配点写进已分配值、可用点从 10 扣到 8，分配模式与确认窗都收起")
+		development["allocated"], int(development["points"])], [true, false, [1, 1, 0], 8],
+		"确认「是」后待分配点写进已分配值、可用点从 10 扣到 8，仍停在能力分配页")
 	assert_false(confirmation.visible, "关窗动画播完后确认窗隐藏")
 	# 取消路径：再进分配、加一点、在确认窗直接回车（默认「否」）→ 待分配点清 0、数值不变。
 	menu.status_navigation_open = true
@@ -65,7 +65,7 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	confirmation.get_node("AnimationPlayer").advance(1.0)
 	assert_eq([menu.status_confirmation_open, menu.status_allocation_open,
 		menu.pending_status_allocation, int(development["points"])],
-		[false, false, [0, 0, 0], 8], "确认「否」清空待分配点、不写存档")
+		[false, true, [0, 0, 0], 8], "确认「否」只退回待分配点、不写存档，仍停在分配页")
 	# 鼠标：第一下点卡只选卡，第二下点当前卡才加一点。
 	menu.status_navigation_open = true
 	menu.status_allocation_open = false
@@ -81,3 +81,4 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	status.handle_key("Enter")
 	confirmation.get_node("AnimationPlayer").advance(1.0)
 	assert_eq(menu.pending_status_allocation, [0, 0, 0], "取消后待分配点清 0")
+	assert_true(menu.status_allocation_open, "取消后仍停在能力分配页，不回 Status 顶层")
