@@ -16,8 +16,12 @@ class_name StatusEffect
 ## `ball.statuses[码]` 就是这一槽的 `{stacks, remaining, value}` 表示。
 
 enum Code {
-	SEAL = 7,        ## 封印：技能不可用（`battle.gd` 的 `skill_available`）
-	WEAKNESS = 21,   ## 弱点：受击伤害按状态层数加成
+	CONFUSION = 1,    ## 混乱：`Ball_stdUse` 的「混乱治疗」清的就是这一槽
+	PETRIFY = 6,      ## 石化：受击伤害压到 1（`Param_dmg1BASIC`／`dmg2BASIC` 看 +132 槽）
+	SEAL = 7,         ## 沉默／封印：技能不可用（`battle.gd` 的 `skill_available`）
+	CHARM = 8,        ## 诱惑：目标选择被改指（`Battle_objARMY`／`ENEMY` 看 +156 槽）
+	SLEEP = 10,       ## 睡眠：槽 10／11
+	WEAKNESS = 21,    ## 弱点：受击伤害按状态层数加成
 	POISON_HIGH = 27, ## 中毒一段（`Param_dmgPOISON` 的第 1 槽）
 	POISON_MID = 28,  ## 中毒二段
 	POISON_LOW = 29,  ## 中毒三段
@@ -27,15 +31,13 @@ enum Code {
 ## 中毒的三段槽，下标与 `battle.gd` 的 `POISON_PERCENT` 对应。
 const POISON_CODES := [Code.POISON_HIGH, Code.POISON_MID, Code.POISON_LOW]
 
-## 槽的语义（按 `Param_atk1/2ACTIVE`／`0x76FE0`、`Param_def1/2ACTIVE`／`0x770FC`
-## 的读取点归纳），只用于本工程的说明文字；原生没有这些名字。
-## 1 与 6 是技能码（槽号）本身没有读取点、但 `Param_dmg2SKILL` 的 `case 1`／`case 6`
-## 会给那一槽附上 active 12（攻击↑）／active 7（封印），所以按它们带的状态命名。
+## 槽的语义：6 石化、7 沉默、8 诱惑、1 混乱、10／11 睡眠、27–29 中毒——这组由
+## `Ball_stdUse` 的 `CURE_SLOTS`（治疗道具清哪几槽）与 `common/msg.fxt` 417–424 的状态名对上；
+## 其余按 `Param_atk1/2ACTIVE`／`Param_def1/2ACTIVE` 的读取点命名，只用于本工程的说明文字。
+## 原生没有给这些槽起名。
 const LABELS := {
-	1: "攻击↑", 6: "封印",
-	7: "封印",
-	9: "防御↓", 10: "防御↓", 11: "防御↓",
-	12: "攻击↑", 13: "攻击↑",
+	1: "混乱", 2: "气绝", 4: "气绝", 5: "气绝", 6: "石化", 7: "沉默", 8: "诱惑",
+	9: "防御↓", 10: "睡眠", 11: "睡眠", 12: "攻击↑", 13: "攻击↑",
 	14: "技能攻击↑", 15: "技能攻击↑", 16: "技能攻击↑", 17: "技能攻击↑",
 	18: "受伤↑", 19: "受伤↑", 20: "受伤↑",
 	21: "弱点",
@@ -48,6 +50,26 @@ const LABELS := {
 }
 
 enum Icon {
+	FAINT = 3,       ## `Param_dmg2SKILL` 的 case 2–5（气绝系）
+	PETRIFY = 7,     ## case 6：槽 6，受击伤害压到 1
+	POISON = 10,     ## case 0x1B–0x1D：毒 27／28／29
+	CONFUSION = 12,  ## case 1：槽 1
+	SLEEP = 14,      ## case 9–11：槽 10／11
+	CHARM = 19,      ## case 8：槽 8
 	WEAKNESS = 23,
 	SEAL = 32,
+}
+
+## 槽号 → `b_effect` 图标动作（原生 `Param_activeSet` 的第三个参数），供战斗界面画状态图标。
+## 只收已从 `Param_dmg2SKILL`／`Ball_stdUse` 的 `CURE_SLOTS` 对得上的槽；未知槽不回退猜测。
+const ICONS := {
+	1: Icon.CONFUSION, 2: Icon.FAINT, 4: Icon.FAINT, 5: Icon.FAINT,
+	6: Icon.PETRIFY, 7: Icon.SEAL, 8: Icon.CHARM, 10: Icon.SLEEP, 11: Icon.SLEEP,
+	21: Icon.WEAKNESS, 27: Icon.POISON, 28: Icon.POISON, 29: Icon.POISON,
+}
+
+## 槽号 → `common/msg.fxt` 的状态名（`Ball_stdUse` 的治疗文案用它拼 `%s治疗`）。
+const NAMES := {
+	1: 420, 2: 422, 4: 422, 5: 422, 6: 418, 7: 423, 8: 419,
+	10: 421, 11: 421, 27: 417, 28: 417, 29: 417,
 }

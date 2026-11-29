@@ -866,6 +866,9 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 		activated = _passive_status(attacker_index, target_index, portion)
 	var damage := portion + (int(portion * ((20 if skill else 50) +
 		int(attacker_passives[60])) / 100) if critical else 0)
+	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC` 的 `+132`（槽 6 = 石化）非 0 时把伤害强制成 1。
+	if defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
+		damage = 1
 	var previous := int(defender["hp"])
 	defender["hp"] = maxi(0, previous - damage)
 	_feel_on_death(defender, previous)
@@ -1036,6 +1039,8 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		if int(ball.hp) == 0:
 			continue
 		var damage := int(ball.hp) * absi(percent) / 100
+		if ball.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
+			damage = 1
 		var previous := int(ball.hp)
 		ball.hp = previous - damage
 		_feel_on_death(ball, previous)

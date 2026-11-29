@@ -21,6 +21,26 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 	$Statuses.scale.x = -1.0 if int(ball.direction) == 1 else 1.0
 	_present_status($Statuses/Weakness, ball, StatusEffect.Code.WEAKNESS, StatusEffect.Icon.WEAKNESS)
 	_present_status($Statuses/Seal, ball, StatusEffect.Code.SEAL, StatusEffect.Icon.SEAL)
+	_present_status($Statuses/Petrify, ball, StatusEffect.Code.PETRIFY, StatusEffect.Icon.PETRIFY)
+	_present_status_any($Statuses/Poison, ball, StatusEffect.POISON_CODES, StatusEffect.Icon.POISON)
+
+
+## 多槽共用同一枚图标的状态（中毒 27／28／29）。
+func _present_status_any(effect: Node2D, ball: Dictionary, codes: Array, action: int) -> void:
+	var statuses: Dictionary = ball.get("statuses", {})
+	var stacks := 0
+	for code: int in codes:
+		if statuses.has(code):
+			stacks += int(statuses[code].stacks)
+	var active: bool = stacks > 0 and ball.hp != null and int(ball.hp) > 0
+	if active and (not effect.visible or _status_stacks.get("poison", 0) != stacks):
+		effect.restore_playback({"identity": "obj/b_effect", "action": action,
+			"direction": 0, "looped": false, "time": 0.0})
+		var player: AnimationPlayer = effect.get_node("Content").get_child(0).get_node("AnimationPlayer")
+		if not player.animation_finished.is_connected(_status_started.bind(effect, action)):
+			player.animation_finished.connect(_status_started.bind(effect, action))
+		_status_stacks["poison"] = stacks
+	effect.visible = active
 
 
 func _present_status(effect: Node2D, ball: Dictionary, code: int, action: int) -> void:

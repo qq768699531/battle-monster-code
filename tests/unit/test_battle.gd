@@ -486,3 +486,15 @@ func _battle_enemies() -> Array:
 
 func _battle_party() -> Array:
 	return [_ball(49, 66), _ball(62, 60), _ball(86, 62)]
+
+## 石化（槽 6）：`Param_dmg1BASIC`／`dmg2BASIC` 的 +132 非 0 时把伤害强制成 1。
+func test_petrify_caps_damage_at_one() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.balls[0].statuses[StatusEffect.Code.PETRIFY] = {"stacks": 1, "remaining": 3}
+	var pool := {}
+	for index in battle.balls.size():
+		pool[index] = 100000
+	assert_eq([int(battle._hit(3, 0, false, 100, pool, false).damage),
+		int(battle._hit(3, 0, true, 100, pool, false).damage)], [1, 1],
+		"石化把普攻与技能伤害都压到 1")

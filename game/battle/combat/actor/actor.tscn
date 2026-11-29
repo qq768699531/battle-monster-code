@@ -23,6 +23,14 @@ position = Vector2(-36, 0)
 visible = false
 position = Vector2(-36, 0)
 
+[node name="Petrify" parent="Statuses" instance=ExtResource("effect")]
+visible = false
+position = Vector2(-36, 0)
+
+[node name="Poison" parent="Statuses" instance=ExtResource("effect")]
+visible = false
+position = Vector2(-36, 0)
+
 [node name="TargetHit" type="Button" parent="."]
 visible = false
 offset_left = -28.0
