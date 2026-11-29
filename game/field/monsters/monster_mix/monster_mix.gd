@@ -458,8 +458,7 @@ func _refresh() -> void:
 	$Content/ListMoney.present(_money())
 	# 通用滚动条：只给可见页号与总页数，拇指几何在 `scrollbar.gd`。
 	var pages := maxi(1, (_monsters.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
-	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages, true)
-	$Content/Scrollbar.visible = list_page
+	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages)
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
 	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
 		SaveData.party_order(_story.progress).size())

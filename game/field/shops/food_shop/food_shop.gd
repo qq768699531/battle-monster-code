@@ -258,7 +258,4 @@ func _move(step: int) -> void:
 
 func _refresh_scrollbar() -> void:
 	var pages := maxi(1, ceili(float(_entries.size()) / COLUMNS))
-	var shown := pages > 1
-	$Content/Scrollbar.visible = shown
-	if shown:
-		$Content/Scrollbar.call("set_page", cursor / COLUMNS, pages)
+	$Content/Scrollbar.call("set_page", cursor / COLUMNS, pages)

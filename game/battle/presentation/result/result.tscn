@@ -597,7 +597,6 @@ offset_right = 175.0
 offset_bottom = 5.0
 
 [node name="Scrollbar" parent="Content" instance=ExtResource("scroll")]
-visible = false
 offset_left = 286.0
 offset_top = 160.0
 offset_right = 299.0

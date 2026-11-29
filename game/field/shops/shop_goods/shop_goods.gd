@@ -467,15 +467,11 @@ func _decided(count: int) -> void:
 
 
 ## 页脚滚动条：`Menu_Item_DrawScroll(x=291, y=56, a3=32*行数-4, 首行, 页数)`。
-## 拇指高度 `3*(1-页数) + 轨道`（最小 3），位置按首行在轨道内分页；只有一页时整条隐藏。
+## 拇指高度 `3*(1-页数) + 轨道`（最小 3），位置按首行在轨道内分页；引用即显示。
 func _refresh_scrollbar() -> void:
 	var pages := maxi(1, visible_rows)
 	if mode == SELL:
 		pages = maxi(1, ceili(float(capacity) / float(COLUMNS)))
-	var shown := pages > 1
-	_scrollbar.visible = shown
-	if not shown:
-		return
 	# 滑块几何属于滚动条组件（`scrollbar.set_page`），商店页只给首行与页数，不碰 position／size。
 	_scrollbar.call("set_page", _first / COLUMNS, pages)
 
