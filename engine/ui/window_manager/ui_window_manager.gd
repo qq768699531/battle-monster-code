@@ -182,14 +182,16 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	_captures_in_flight += 1
 	if _shade != null and is_instance_valid(_shade):
 		_shade.hide()
-	var previous_modulate := layer.modulate
+	# 只改 modulate.a、不改可见性：`any_open()` 与页面状态照旧，宿主这一帧照常收 HUD。
 	layer.modulate.a = 0.0
-	await RenderingServer.frame_post_draw
+	# 用 process_frame 而不是 frame_post_draw：后者要渲染器真的画完一帧才发，窗口不重绘
+	# 时永远等不到，窗层会停在 modulate 0（窗口开了却不显示）。`process_frame` 一定回来。
+	await get_tree().process_frame
 	var viewport := get_viewport()
 	var texture: ViewportTexture = viewport.get_texture() if viewport != null else null
 	set_background(texture.get_image() if texture != null else null)
 	if is_instance_valid(layer):
-		layer.modulate = previous_modulate
+		layer.modulate.a = 1.0
 	_captures_in_flight -= 1
 	_sync_shade()
 

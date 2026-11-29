@@ -50,11 +50,27 @@ func _open(window: Control) -> void:
 func test_shade_sits_directly_beneath_the_open_window() -> void:
 	_open(_first)
 	await get_tree().process_frame
+	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
 	assert_not_null(shade, "开窗后建出唯一一层背景")
 	assert_eq(shade.get_parent(), _host, "背景层挂到窗层所在的宿主")
 	assert_eq(shade.get_index() + 1, _first.get_index(), "背景层排在窗层紧前面")
 	assert_true(shade.is_visible_in_tree(), "有窗层时背景层可见")
+
+
+## 抓帧那一帧窗层被 `modulate.a = 0` 藏起来，抓完必须恢复，否则窗口开着却看不见。
+## 同时守住「同一扇窗关了立刻再开」：原 modulate 只在第一次记，不被第二次抓帧的 0 覆盖。
+func test_the_open_window_is_visible_again_after_the_capture() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_first.modulate.a, 1.0, "抓帧后窗层恢复不透明")
+	_first.hide()
+	await get_tree().process_frame
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_first.modulate.a, 1.0, "同一扇窗关了再开仍要能看见")
 
 
 ## 同一宿主同类（都是 Box4 窗口）只能有一扇可见：后开的把先开的顶掉并收起。
@@ -74,6 +90,7 @@ func test_a_dialog_stacks_on_the_window() -> void:
 	await get_tree().process_frame
 	assert_true(_first.visible, "确认框不顶掉窗口")
 	assert_eq(UiWindows.top(Manager.Kind.DIALOG), _second, "确认框占确认框的槽")
+	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
 	assert_eq(shade.get_index() + 1, _first.get_index(), "背景层仍压在最底层窗层下面")
 
@@ -135,6 +152,7 @@ func test_kept_window_returns_when_the_new_one_closes() -> void:
 func test_shade_leaves_with_the_last_window() -> void:
 	_open(_first)
 	await get_tree().process_frame
+	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
 	assert_true(UiWindows.any_open(), "有窗层时野外要停住推进")
 	assert_true(shade.is_visible_in_tree(), "有窗层时背景层可见")
@@ -157,6 +175,7 @@ func test_prime_pages_take_the_window_slot() -> void:
 	view.present({"scene": RuntimeConstants.SETTINGS, "window_state": 2})
 	await get_tree().process_frame
 	assert_eq(UiWindows.top(Manager.Kind.WINDOW), settings, "环境设定窗占窗口槽")
+	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
 	assert_eq(shade.get_parent(), view, "背景层挂在 PrimeView 这一层")
 	assert_eq(shade.get_index() + 1, settings.get_index(), "背景层排在环境设定窗前面")
