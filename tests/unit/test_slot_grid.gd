@@ -49,7 +49,7 @@ func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
 	assert_false((grid.cell(3) as Button).disabled, "空栏位不置灰")
 	grid._on_cell_pressed(4)
 	assert_eq(grid.cursor, 4, "空栏位可以被点击选中")
-	assert_true(grid.get_node("Scrollbar").visible, "一页时滚动条也显示")
+	assert_true(grid.is_scrollbar_visible(), "一页时滚动条也显示")
 
 
 func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:

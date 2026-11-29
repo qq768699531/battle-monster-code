@@ -37,7 +37,7 @@ var _page := 0
 
 func _ready() -> void:
 	_build_cells()
-	$Scrollbar.scrolled.connect(_on_scroll)
+	$_Scrollbar.scrolled.connect(_on_scroll)
 
 
 func _build_cells() -> void:
@@ -55,8 +55,8 @@ func _build_cells() -> void:
 	var cells_width := columns * (cell_size.x + horizontal_gap)
 	var cells_height := rows * (cell_size.y + horizontal_gap) - horizontal_gap
 	$Cells.size = Vector2(cells_width, cells_height)
-	$Scrollbar.position = Vector2(cells_width - 1.0, 0.0)
-	$Scrollbar.size.y = maxf(cells_height, SCROLLBAR_HEIGHT)
+	$_Scrollbar.position = Vector2(cells_width - 1.0, 0.0)
+	$_Scrollbar.size.y = maxf(cells_height, SCROLLBAR_HEIGHT)
 	# 滚动条属于组件自身：宽度一起算进控件尺寸，页面只摆这一个节点。
 	custom_minimum_size = Vector2(cells_width - 1.0 + SCROLLBAR_WIDTH,
 		maxf(cells_height, SCROLLBAR_HEIGHT))
@@ -140,6 +140,11 @@ func set_rows(value: int) -> void:
 	_render()
 
 
+## 只读：滚动条永远随组件显示，外部没有 show/hide/set_page 入口。
+func is_scrollbar_visible() -> bool:
+	return $_Scrollbar.visible
+
+
 func cell(slot: int) -> Button:
 	return _cells[slot] if slot >= 0 and slot < _cells.size() else null
 
@@ -174,8 +179,8 @@ func _render() -> void:
 				grade, info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
 	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
-	$Scrollbar.show()
-	$Scrollbar.call("set_page", _page, pages)
+	$_Scrollbar.show()
+	$_Scrollbar.call("set_page", _page, pages)
 
 
 func _frame_for(in_range: bool, focused: bool) -> Texture2D:
