@@ -107,6 +107,8 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
 [node name="Price" parent="Window/Content" instance=ExtResource("10")]
+length = 48.0
+height = 9.0
 visible = false
 offset_left = 93.0
 offset_top = 37.0

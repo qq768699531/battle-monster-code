@@ -30,6 +30,12 @@ func test_legacy_suite() -> void:
 	var price: Control = buy.get_node("Window/Content/Price")
 	assert_true(price.visible and price.size == Vector2(48, 9),
 		"买／卖分支画 48×9 价格牌（`Field_Item_Buy_DrawPrice`）")
+	# 价格牌是通用金币控件：内部图标／数字按 length／height 自己排，不能按默认的 92×7 走。
+	var number: Control = price.get_node("Number")
+	assert_eq([number.position, number.size], [Vector2(10, 2), Vector2(35, 5)],
+		"数字按 48×9 排版：右缩进 3 px，竖直居中")
+	assert_eq(price.size.x - (number.position.x + number.size.x), 3.0,
+		"数字右沿离牌右沿 3 px（原生 `Menu_num2DrawNumber`）")
 	assert_eq(buy.get_node("Window/Content/Lines").offset_top, 50.0,
 		"价格行把正文压到窗顶 + 50（`Field_Item_DrawSelect:121-138`）")
 	assert_true(buy.get_node("Window/Content/Price/Number").get_child_count() > 0,
@@ -37,5 +43,8 @@ func test_legacy_suite() -> void:
 
 	buy.quantity = 3
 	buy._render()
-	assert_true(buy.get_node("Window/Content/Price/Number").get_child_count() > 0,
-		"数量步进后价格行重画")
+	var visible_glyphs := 0
+	for glyph: Node in number.get_node("Glyphs").get_children():
+		if glyph.visible:
+			visible_glyphs += 1
+	assert_eq(visible_glyphs, 3, "单价 120 × 3 = 360 是三位数字，数量步进后价格行重画")

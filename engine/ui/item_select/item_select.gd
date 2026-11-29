@@ -120,6 +120,7 @@ func handle_key(key: String) -> bool:
 
 ## 正文是 fxt 82／83／84 的中心对齐单行（`:135-138`），不参与定高；买／卖多 12 px 价格行。
 ## 所以正文、点线、确认键整体下移 `ITEM_SELECT_PRICE_ROW`。
+## 价格牌几何交给通用控件自己算：只改 `length`／`height`，不去动它内部的图标／数字 offset。
 func _apply_window_size(kind: int) -> void:
 	$Window.window_size = ConfirmLayout.item_select_size(BOX_WIDTH, kind)
 	$Window.header_offset = ConfirmLayout.ITEM_SELECT_PRICE_ROW \
@@ -127,7 +128,8 @@ func _apply_window_size(kind: int) -> void:
 	var plate: Control = get_node_or_null("Window/Content/Price") as Control
 	if plate != null:
 		plate.position = Vector2(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.position)
-		plate.size = Vector2(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size)
+		plate.set("length", float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.x))
+		plate.set("height", float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.y))
 		plate.visible = kind != ConfirmLayout.ItemSelect.DISCARD
 
 
@@ -222,7 +224,7 @@ func _render() -> void:
 	$Window.set_body_alignment(1)
 	var plate: Control = get_node_or_null("Window/Content/Price") as Control
 	if plate != null and _kind != ConfirmLayout.ItemSelect.DISCARD:
-		plate.get_node("Number").present(str(_unit_price * quantity))
+		plate.call("present", _unit_price * quantity)
 
 
 ## 道具格：格底、图标、品级都走通用 `ItemCell.present_cell`。
