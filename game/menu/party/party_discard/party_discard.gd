@@ -15,6 +15,7 @@ func render() -> void:
 	visible = host.party_discard_open
 	if not visible:
 		return
+	$Window.show()
 	var member: Dictionary = host.party_discard_target
 	var cell := $Window/Content/Ball
 	cell.get_node("Icon").texture = host._party_icon(member)
