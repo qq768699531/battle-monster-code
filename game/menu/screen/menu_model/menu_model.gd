@@ -811,7 +811,7 @@ static func item_actions(item: Dictionary) -> Array[int]:
 				(index <= 7 or (index >= 19 and index <= 24) or (index >= 31 and index <= 37)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 		if type == ItemKind.Kind.GROUP_7 and \
-				(index in [3, 20, 21] or (index >= 9 and index <= 18)):
+				(index in [3, 8, 20, 21] or (index >= 9 and index <= 18)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 	return [ITEM_ACTION_DISCARD]
 

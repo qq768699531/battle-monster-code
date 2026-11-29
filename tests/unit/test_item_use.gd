@@ -14,6 +14,8 @@ func _item(group: int, index: int) -> Dictionary:
 
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
 func test_capacity_item_expands_monster_capacity() -> void:
+	assert_true(Menu.item_actions(_item(ItemKind.Kind.GROUP_7, 8)).has(Menu.ITEM_ACTION_USE),
+		"精灵包菜单有使用选项")
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 8)
 	var live := {"inventory": {str(item_id): 1}, "monsters": [], "monsterCapacity": 24,
