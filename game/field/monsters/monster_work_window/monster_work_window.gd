@@ -219,6 +219,16 @@ func _refresh_item_cells() -> void:
 	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
 	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
 	$Content/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
+	var explanation := ""
+	if record != null:
+		explanation = Menu.native_item_explanation(Menu.item_row(record), _text)
+	var explanation_label := $Content/Items.get_node_or_null("Explanation") as Control
+	if explanation_label != null:
+		explanation_label.text = explanation
+		explanation_label.visible = not explanation.is_empty()
+	var arrow := $Content/Items.get_node_or_null("Arrow") as Control
+	if arrow != null:
+		arrow.visible = not explanation.is_empty()
 
 
 func _describe_item(entry: Variant, _index: int) -> Dictionary:

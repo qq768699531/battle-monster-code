@@ -1,6 +1,7 @@
 [gd_scene load_steps=22 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
 [ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
@@ -22,6 +23,9 @@
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
+[sub_resource type="AtlasTexture" id="ExplanationArrow"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(1272, 53, 6, 7)
 [sub_resource type="AtlasTexture" id="MixMarker"]
 atlas = ExtResource("part_mix_marker")
 region = Rect2(18, 0, 9, 9)
@@ -346,6 +350,21 @@ offset_left = 103.0
 offset_top = 82.0
 offset_right = 303.0
 offset_bottom = 92.0
+
+[node name="Arrow" type="TextureRect" parent="Content/Items"]
+offset_left = 99.0
+offset_top = 97.0
+offset_right = 105.0
+offset_bottom = 104.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("ExplanationArrow")
+
+[node name="Explanation" parent="Content/Items" instance=ExtResource("label")]
+offset_left = 106.0
+offset_top = 95.0
+offset_right = 301.0
+offset_bottom = 105.0
 
 [node name="Portraits" type="Node2D" parent="Content"]
 
