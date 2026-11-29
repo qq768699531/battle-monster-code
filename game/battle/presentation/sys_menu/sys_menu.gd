@@ -125,7 +125,7 @@ func configure(assets: Node) -> bool:
 		return false
 	if not $Settings.configure(assets, messages):
 		return false
-	if not $Method.configure(self, assets):
+	if not $Method.configure(assets, messages):
 		return false
 	_render_list()
 	return true
