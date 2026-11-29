@@ -45,9 +45,9 @@ func test_item_target_opens_as_single_window() -> void:
 	assert_true(window_party.get_node("Portrait").visible, "精灵立绘显示")
 	assert_true(window_party.get_node("Portrait/StatusPortraitLayers/Monster").visible,
 		"窗口内那份 party 的立绘已 present")
-	var slots: Control = window_party.get_node("Slots")
+	var slots: Control = window_party.get_node("Grid")
 	for index in range(6):
-		assert_true(slots.get_child(index).visible, "第 %d 个精灵格位显示" % index)
+		assert_true(slots.cell(index).visible, "第 %d 个精灵格位显示" % index)
 	assert_true(window_party.get_node("Monster/Skills").visible, "被动技能栏显示")
 	assert_false(window_party.get_node("Monster/Equipment").visible, "装备栏不同时显示")
 	menu.item_target_open = false
@@ -118,3 +118,5 @@ func test_item_use_stays_open_until_clear() -> void:
 	await wait_seconds(0.3)
 	assert_false(menu.get_node("item_target").visible, "CLR 后关窗")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")
+	menu.queue_free()
+	await get_tree().process_frame

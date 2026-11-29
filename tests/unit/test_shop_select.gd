@@ -10,7 +10,7 @@ const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd"
 
 func _present(kind: int, unit_price: int) -> Control:
 	var page: Control = ShopSelectScene.instantiate()
-	get_tree().root.add_child(page)
+	add_child_autofree(page)
 	page.present("要购买吗?", "是", "否", null, 9, kind, unit_price)
 	return page
 
