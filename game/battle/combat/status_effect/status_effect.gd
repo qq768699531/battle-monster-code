@@ -42,7 +42,7 @@ const LABELS := {
 	18: "受伤↑", 19: "受伤↑", 20: "受伤↑",
 	21: "弱点",
 	22: "攻击↓", 23: "攻击↓",
-	24: "受伤↓", 25: "受伤↓", 26: "受伤↓",
+	24: "变身状态", 25: "受伤↓", 26: "变身状态",
 	27: "中毒", 28: "中毒", 29: "中毒",
 	30: "狂暴", 31: "狂暴", 32: "狂暴",
 	33: "防御",
@@ -60,16 +60,28 @@ enum Icon {
 	SEAL = 32,
 }
 
-## 槽号 → `b_effect` 图标动作（原生 `Param_activeSet` 的第三个参数），供战斗界面画状态图标。
-## 只收已从 `Param_dmg2SKILL`／`Ball_stdUse` 的 `CURE_SLOTS` 对得上的槽；未知槽不回退猜测。
+## 槽号 → `b_effect` 图标动作（原生 `Param_activeSet` 的第三个参数）。
+## 对应关系来自 `Param_dmg2SKILL` 的 switch case（case 号 = 槽号）：
+## 1→12；2–5→3；6→7；7→32；8→19；9–11→14；12–13→21；14–17→35；18–20→17；
+## 21–23→23；24–26→34；27–29→10；30–32→30；33→17（`case 0x21`）；38–40→16。
 const ICONS := {
-	1: Icon.CONFUSION, 2: Icon.FAINT, 4: Icon.FAINT, 5: Icon.FAINT,
-	6: Icon.PETRIFY, 7: Icon.SEAL, 8: Icon.CHARM, 10: Icon.SLEEP, 11: Icon.SLEEP,
-	21: Icon.WEAKNESS, 27: Icon.POISON, 28: Icon.POISON, 29: Icon.POISON,
+	1: Icon.CONFUSION, 2: Icon.FAINT, 3: Icon.FAINT, 4: Icon.FAINT, 5: Icon.FAINT,
+	6: Icon.PETRIFY, 7: Icon.SEAL, 8: Icon.CHARM,
+	9: Icon.SLEEP, 10: Icon.SLEEP, 11: Icon.SLEEP,
+	12: 21, 13: 21,
+	14: 35, 15: 35, 16: 35, 17: 35,
+	18: 17, 19: 17, 20: 17,
+	21: Icon.WEAKNESS, 22: 23, 23: 23,
+	24: 34, 25: 34, 26: 34,
+	27: Icon.POISON, 28: Icon.POISON, 29: Icon.POISON,
+	30: 30, 31: 30, 32: 30,
+	33: 17,
+	38: 16, 39: 16, 40: 16,
 }
 
 ## 槽号 → `common/msg.fxt` 的状态名（`Ball_stdUse` 的治疗文案用它拼 `%s治疗`）。
 const NAMES := {
 	1: 420, 2: 422, 4: 422, 5: 422, 6: 418, 7: 423, 8: 419,
-	10: 421, 11: 421, 27: 417, 28: 417, 29: 417,
+	10: 421, 11: 421, 24: 424, 26: 424,
+	27: 417, 28: 417, 29: 417,
 }
