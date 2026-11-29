@@ -52,14 +52,11 @@ func handle_key(key: String) -> bool:
 
 func _render_options() -> void:
 	for index in range(host.OPTION_MESSAGE_IDS.size()):
-		var label: Control = get_node("Card%d/Label" % index)
-		label.text = host._menu_text(host.OPTION_MESSAGE_IDS[index])
-		var button: Button = get_node("Card%d" % index)
-		var border = host.OPTION_CARD_SELECTED_BORDER \
-			if host.option_navigation_open and index == host.selected_option_index else host.OPTION_CARD_BORDER
-		button.get_node("Inner").modulate = border
-		button.get_node("Outer").modulate = border
-		button.disabled = host.option_return_open
+		var card: Button = get_node("Card%d" % index)
+		# 列表行统一走通用 `list_row`：文字 + 选中态，边框/字色由它一处决定。
+		card.call("present", host._menu_text(host.OPTION_MESSAGE_IDS[index]),
+			host.option_navigation_open and index == host.selected_option_index)
+		card.disabled = host.option_return_open
 	$ReturnWindow.visible = host.option_return_open
 	if host.option_return_open:
 		$ReturnWindow.present_select(host._menu_text(36), host.selected_option_return)

@@ -30,8 +30,6 @@ const TAB_LABEL_WIDTHS := [33, 20, 29, 27, 17, 33]
 const TAB_NATIVE_INDICES := Menu.TAB_NATIVE_INDICES
 const QUEST_LABEL_WIDTHS := [68, 74, 60]
 const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
-const OPTION_CARD_SELECTED_BORDER := Color("#7bd7ff")
-const OPTION_CARD_BORDER := Color("#18557b")
 ## 选项页「存档」的两段 Box2 弹窗：原生 `Menu_Option_mPaint` 的 `quest_layer`
 ## 1→2→3——层 1／2 画 `Menu_win_Box2_DrawMessage` 的 msg 199「存档中...」，层 2 里调
 ## `Game_saveSAVE()`，层 3 换成 `Menu_win_Box2_DrawOk` 的 msg 200「存档完毕」。

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://game/menu/options/options.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="card"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="line"]
@@ -14,21 +14,29 @@ offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 [node name="Card0" parent="." instance=ExtResource("card")]
+row_width = 120
+row_height = 24
 offset_left = 140.0
 offset_top = 72.0
 offset_right = 260.0
 offset_bottom = 96.0
 [node name="Card1" parent="." instance=ExtResource("card")]
+row_width = 120
+row_height = 24
 offset_left = 140.0
 offset_top = 108.0
 offset_right = 260.0
 offset_bottom = 132.0
 [node name="Card2" parent="." instance=ExtResource("card")]
+row_width = 120
+row_height = 24
 offset_left = 140.0
 offset_top = 144.0
 offset_right = 260.0
 offset_bottom = 168.0
 [node name="Card3" parent="." instance=ExtResource("card")]
+row_width = 120
+row_height = 24
 offset_left = 140.0
 offset_top = 180.0
 offset_right = 260.0
