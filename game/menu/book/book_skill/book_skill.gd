@@ -121,7 +121,10 @@ func _render() -> void:
 	$Content/Grid.cell_frames = _cell_frames
 	$Content/Grid.set_rows(CELL_ROWS)
 	$Content/Grid.focus_enabled = true
-	$Content/Grid.bind(range(_count), slots, _describe_slot)
+	var entries: Array = []
+	for index in range(_count):
+		entries.append(index if Book.contains(_knowledge, Book.BOOK_SKILLS, index) else null)
+	$Content/Grid.bind(entries, slots, _describe_slot)
 	$Content/Grid.set_cursor(cursor)
 	_render_detail()
 

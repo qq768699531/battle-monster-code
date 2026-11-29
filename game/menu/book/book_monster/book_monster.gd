@@ -423,7 +423,13 @@ func _render_grid() -> void:
 	grid.cell_frames = _cell_frames
 	grid.set_rows(Book.MONSTER_ROWS)
 	grid.focus_enabled = grid_mode
-	grid.bind(range(Book.MONSTER_SLOTS), Book.MONSTER_SLOTS, _describe_slot)
+	# 未获得的精灵按空栏位交给组件（entry 为 null），不能画稀有度/白框。
+	var entries: Array = []
+	for row in range(Book.MONSTER_SLOTS):
+		var known := Book.monster_slot_exists(category, row) and \
+			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
+		entries.append(row if known else null)
+	grid.bind(entries, Book.MONSTER_SLOTS, _describe_slot)
 	grid.set_cursor(cursor)
 	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
