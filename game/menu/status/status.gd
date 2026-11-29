@@ -299,8 +299,6 @@ func _present_number(number: Control, value: Variant, denominator: int = -1) -> 
 
 
 func _status_portrait_request() -> Dictionary:
-	if host.status_confirmation_open:
-		return {}
 	if host.selected_status_page == 0:
 		return {"key": "hero", "layers": [
 			{"path": "obj/ui_eff", "action": 1, "frame": 0, "direction": 0},

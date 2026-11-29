@@ -49,6 +49,8 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	assert_true(menu.status_confirmation_open, "有待分配点时 CLR 开确认窗")
 	var confirmation: Control = menu.get_node("status_confirmation")
 	assert_true(confirmation.is_transitioning(), "确认窗打开时先播开窗动画")
+	assert_false(status._status_portrait_request().is_empty(),
+		"确认窗开着时立绘仍然有请求（不消失）")
 	confirmation.get_node("AnimationPlayer").advance(1.0)
 	assert_eq(confirmation.selection(), 1, "确认窗默认停在「否」")
 	status.handle_key("ArrowLeft")
