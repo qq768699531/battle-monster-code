@@ -5,14 +5,11 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
 
 var host: Control
-var _first_index := 0
 
 func _ready() -> void:
 	host = get_parent()
-	for slot in range(6):
-		var button: Button = $Slots.get_child(slot)
-		button.pressed.connect(func():
-			host._select_party_slot(_first_index + slot))
+	$Grid.focused.connect(func(index: int): host._select_party_slot(index))
+	$Grid.activated.connect(func(index: int): host._select_party_slot(index))
 
 
 func slot_count() -> int:
@@ -20,11 +17,12 @@ func slot_count() -> int:
 	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
 	if capacity is int and capacity >= 0:
 		count = maxi(count, capacity)
-	return maxi(1, ceili(float(count) / 6.0)) * 6
+	# 真实上限只到容量本身；补齐到整页由 `slot_grid` 画成禁用栏位。
+	return maxi(1, count)
 
 
 func _move_selection(direction: int) -> void:
-	host._select_party_slot(posmod(host.selected_party_member_index + direction, slot_count()))
+	$Grid.move_step(direction)
 
 
 func handle_key(key: String) -> bool:
@@ -102,28 +100,9 @@ func _render_party() -> void:
 	_present_summary(monsters, order)
 	host.selected_party_member_index = clampi(host.selected_party_member_index, 0, slot_count() - 1)
 	var selected_index: int = host.selected_party_member_index
-	_first_index = selected_index / 6 * 6
-	_update_scrollbar(selected_index / 6, slot_count() / 6)
-	for slot in range(6):
-		var cell := $Slots.get_child(slot) as ItemCell
-		var display_index := _first_index + slot
-		var has_member: bool = display_index < monsters.size()
-		var member_index := display_index if has_member else -1
-		var selected: bool = host.party_navigation_open and display_index == selected_index
-		cell.disabled = host.party_actions_open or host.party_discard_open
-		var in_capacity: bool = has_member or (capacity is int and display_index < capacity)
-		var frame_index := (0 if in_capacity else 2) + (1 if selected else 0)
-		var icon: Texture2D = null
-		var grade: Variant = null
-		var marked := false
-		var equipped := false
-		if has_member:
-			var monster: Dictionary = monsters[member_index]
-			equipped = monster.nativeArguments[3] >= 0
-			grade = host._party_grade_color(monster)
-			icon = host._party_icon(monster)
-			marked = order.has(member_index)
-		cell.present_cell(icon, host._party_frames[frame_index], selected, grade, 0, marked, equipped)
+	$Grid.focus_enabled = host.party_navigation_open
+	$Grid.bind(monsters, slot_count(), _describe_party_member)
+	$Grid.set_cursor(selected_index)
 	var has_slots: bool = not monsters.is_empty() or (capacity is int and capacity >= 0)
 	$EmptyNotice.visible = not has_slots
 	$Monster.hide()
@@ -131,7 +110,7 @@ func _render_party() -> void:
 	var has_selected_member: bool = host.party_navigation_open and selected_index < monsters.size()
 	$ActionAnchor/Actions.present()
 	if host.party_actions_open:
-		var cell: Control = $Slots.get_child(selected_index % 6)
+		var cell: Control = $Grid.cell(selected_index % 6)
 		var actions: Control = $ActionAnchor/Actions
 		$ActionAnchor.global_position = Vector2(
 			minf(cell.get_global_rect().end.x,
@@ -158,6 +137,16 @@ func _render_party() -> void:
 		$Error.show()
 
 
+func _describe_party_member(monster: Variant, index: int) -> Dictionary:
+	var order: Array = host.Menu.native_party_order(host.story_progress)
+	return {
+		"icon": host._party_icon(monster),
+		"grade": host._party_grade_color(monster),
+		"marked": order.has(index),
+		"equipped": monster.nativeArguments[3] >= 0,
+	}
+
+
 func _present_summary(monsters: Array, order: Array) -> void:
 	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
 	var capacity_text := str(capacity) if capacity is int and capacity >= 0 else "--"
@@ -181,5 +170,3 @@ func _present_summary(monsters: Array, order: Array) -> void:
 		$PartyUsage.tooltip_text += "\n出战成员品级资料缺失，已用 PARTY 点也无法确定。"
 
 
-func _update_scrollbar(page: int, page_count: int) -> void:
-	$Scrollbar.call("set_page", page, page_count)
