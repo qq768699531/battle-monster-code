@@ -214,6 +214,11 @@ func _move_cursor(step: int) -> bool:
 	return true
 
 
+## 精灵表按 6 列分页；右例滚动条用同一页号。
+func _monster_first_row() -> int:
+	return int(cursor / MONSTER_COLUMNS) * MONSTER_COLUMNS
+
+
 ## 子状态 0 的 −5：品级 5 弹 `msg 117`；按已选主位再按一次是「主位 ← 副位、副位清空」；
 ## 主位为空时置主位（带装备弹 `msg 118`）；否则置副位。
 ## 原生把 −5（键盘 OK）与 48（触控 OK）分成两条，48 只在两只都选好后才进确认框；
@@ -439,6 +444,10 @@ func _refresh() -> void:
 	$Content/Confirm/Percent.present(str(_percent()))
 	$Content/Confirm/Fee.present(MonsterMix.FEE)
 	$Content/ListMoney.present(_money())
+	# 通用滚动条：只给可见页号与总页数，拇指几何在 `scrollbar.gd`。
+	var pages := maxi(1, (_monsters.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
+	$Content/Scrollbar.call("set_page", int(cursor / MONSTER_COLUMNS), pages)
+	$Content/Scrollbar.visible = list_page and pages > 1
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
 	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
 		SaveData.party_order(_story.progress).size())

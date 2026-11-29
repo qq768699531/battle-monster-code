@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
@@ -157,6 +158,13 @@ offset_right = 306.0
 offset_bottom = 90.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("WindowBorder")
+
+[node name="Scrollbar" parent="Content" instance=ExtResource("scroll")]
+visible = false
+offset_left = 289.0
+offset_top = 46.0
+offset_right = 302.0
+offset_bottom = 79.0
 
 [node name="ListStrip" type="ColorRect" parent="Content"]
 offset_left = 95.0

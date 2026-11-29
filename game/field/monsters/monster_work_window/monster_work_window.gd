@@ -155,12 +155,18 @@ func _ball_grade_color(species: MonsterDefinition) -> Color:
 		if grade >= 0 else Color.TRANSPARENT
 
 
+## 精灵表当前页的首行下标；合成页按游标所在页复写，强化页默认单页。
+func _monster_first_row() -> int:
+	return 0
+
+
 ## 6 格精灵表：空位也画格底（原生 `Menu_Party_DrawBall(..., 0, 0)` 对超出行数的格照画），
 ## 只省图标与两个角标。角标状态由子页给（强化页标出战位，合成页标主／副位）。
 func _refresh_monster_cells() -> void:
 	for slot in range(MONSTER_COLUMNS):
 		var ball := _ball(slot)
-		var has_monster := slot < _monsters.size()
+		var entry_index := _monster_first_row() + slot
+		var has_monster := entry_index < _monsters.size()
 		var focused := slot == cursor
 		ball.visible = true
 		ball.present_frame(SlotFrame.frame_of(cell_frames, true, focused), focused)
@@ -169,7 +175,7 @@ func _refresh_monster_cells() -> void:
 			ball.get_node("Marker").visible = false
 			ball.get_node("EquipmentMarker").visible = false
 			continue
-		var entry: Dictionary = _monsters[slot]
+		var entry: Dictionary = _monsters[entry_index]
 		var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1)))
 		ball.get_node("Icon").texture = _ball_texture(species)
 		ball.get_node("Quantity").hide()
