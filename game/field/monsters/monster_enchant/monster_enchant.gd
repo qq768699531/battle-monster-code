@@ -56,8 +56,6 @@ func _ready() -> void:
 	$RunPlayer.animation_finished.connect(_run_finished)
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
-	$Content/MonsterGrid.focused.connect(_on_monster_focused)
-	$Content/MonsterGrid.activated.connect(_select_monster)
 	$Content/Items/Grid.focused.connect(_on_item_focused)
 	$Content/Items/Grid.activated.connect(_select_item)
 
@@ -174,11 +172,6 @@ func _key_item(key: String) -> bool:
 			return false
 
 
-func _move_monster(step: int, _count: int) -> bool:
-	$Content/MonsterGrid.move_step(step)
-	return true
-
-
 ## `48`／−5 选精灵：`brain_current >= brain_limit` 时只弹 `msg 127`，否则进确认框。
 func _choose_monster() -> void:
 	var monster: Dictionary = _monsters[cursor]
@@ -276,19 +269,15 @@ func _toggle_item() -> void:
 	_refresh()
 
 
-func _select_monster(slot: int) -> void:
-	if _closing or is_transitioning() or slot >= _monsters.size():
-		return
-	if sub_state != Phase.MONSTER:
-		return
-	cursor = slot
-	_choose_monster()
-
-
-func _on_monster_focused(index: int) -> void:
+func _monster_focused(_index: int) -> void:
 	if sub_state == Phase.MONSTER:
-		cursor = index
 		_refresh_info()
+
+
+func _monster_activated() -> void:
+	if _closing or is_transitioning() or sub_state != Phase.MONSTER:
+		return
+	_choose_monster()
 
 
 func _select_item(slot: int) -> void:

@@ -31,6 +31,46 @@ var _monsters: Array = []
 var _items: Array[int] = []
 
 
+func _ready() -> void:
+	super()
+	$Content/MonsterGrid.focused.connect(_on_monster_focused)
+	$Content/MonsterGrid.activated.connect(_on_monster_activated)
+
+
+## 精灵表点击/方向键只走这一套；子页只实现“焦点刷新什么”和“确认做什么”。
+func _on_monster_focused(index: int) -> void:
+	cursor = index
+	_monster_focused(index)
+
+
+func _on_monster_activated(index: int) -> void:
+	cursor = index
+	_monster_activated()
+
+
+func _select_monster(index: int) -> void:
+	if index < 0 or index >= _monsters.size():
+		return
+	_on_monster_activated(index)
+
+
+func _move_monster(step: int, _count: int = 0) -> bool:
+	$Content/MonsterGrid.move_step(step)
+	return true
+
+
+func _move_cursor(step: int) -> bool:
+	return _move_monster(step)
+
+
+func _monster_focused(_index: int) -> void:
+	pass
+
+
+func _monster_activated() -> void:
+	pass
+
+
 func _catalog() -> GameplayData:
 	return _assets.load_gameplay_catalog()
 

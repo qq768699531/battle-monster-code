@@ -78,8 +78,6 @@ func _ready() -> void:
 	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
 	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
 	$Content/MixButton.pressed.connect(_press_mix)
-	$Content/MonsterGrid.focused.connect(_on_monster_focused)
-	$Content/MonsterGrid.activated.connect(_select_monster)
 	$Content/Items/Grid.focused.connect(_on_item_focused)
 	$Content/Items/Grid.activated.connect(_select_stone)
 	_primary_home = $Content/Portraits/Primary.position.x
@@ -227,11 +225,6 @@ func _key_stone(key: String) -> bool:
 			return true
 		_:
 			return false
-
-
-func _move_cursor(step: int) -> bool:
-	$Content/MonsterGrid.move_step(step)
-	return true
 
 
 ## 精灵表按 6 列分页；右例滚动条用同一页号。
@@ -416,19 +409,15 @@ func _mix_check_marker() -> Texture2D:
 	return _check_marker
 
 
-func _select_monster(slot: int) -> void:
+func _monster_focused(_index: int) -> void:
+	if sub_state == Phase.MONSTER:
+		_refresh_info()
+
+
+func _monster_activated() -> void:
 	if _closing or is_transitioning() or sub_state != Phase.MONSTER:
 		return
-	if slot >= _monsters.size():
-		return
-	cursor = slot
 	_press_ok()
-
-
-func _on_monster_focused(index: int) -> void:
-	if sub_state == Phase.MONSTER:
-		cursor = index
-		_refresh_info()
 
 
 func _select_stone(slot: int) -> void:
