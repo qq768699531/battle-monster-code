@@ -65,9 +65,17 @@
   Support/BattleMonster`、Linux `~/.local/share/BattleMonster`、移动端应用私有目录）。旧布局
   （`Godot/app_userdata/<项目名>`）的存档与设置由 `UserDirMigration` 首次启动搬一次：目标已有不
   覆盖、搬完写 `.migrated-from-default-user-dir` 标记、旧目录保留；目录名当稳定 ABI，改名就是丢档。
-  为何不用默认布局：2026-11-29 实测 `%APPDATA%\Godot` 这一级的 ACL 一旦被「以管理员/受限身份
-  跑过的进程」写坏，套在里面的项目就变成「能遍历、不能建子目录」（ProcMon 里是
-  `CreateDirectoryW` + `ACCESS DENIED`，连管理员启动的 exe 也一样），于是 `logs`/`shader_cache`/
-  存档全倒；换成产品目录后不再依赖 `Godot` 那一级。排查看 stderr 的
-  `Save storage is not writable: <绝对路径> (<errno>)`（exe 写不了
-  日志时只看得到这一行）。
+  为什么还开自定义目录：发布版常规做法（存档独立于编辑器共享目录、路径不随 Godot 版本变）。注意
+  2026-11-29 那次「user:// 完全不可写」的真因不是这个目录（ACL 实测正常，真因见下一条 Low
+  完整性标签），换目录只是顺带的规范整理，别把它当成那次故障的原因。排查看 stderr 的
+  `Save storage is not writable: <绝对路径> (<errno>)`（exe 写不了日志时只看得到这一行）。
+- **代理沙箱建出的目录会把 exe 弄成「Low 完整性」**：沙箱进程（本仓库的开发会话就是）写入的文件带
+  `Mandatory Label\Low` 与 `S-1-4-…` 沙箱 ACE，并沿 `(OI)(CI)` 传给之后写入的一切——包括在
+  编辑器里导出的 exe。Windows 启动可执行文件时会把进程压到文件那更低的级别，于是双击的进程
+  写不了 `%APPDATA%`（能读能遍历、`CreateDirectoryW` 报 `ACCESS DENIED`；「以管理员身份运行」
+  也一样，因为标签会把它压回去），表现为 logs/shader_cache/存档全部失败 + 启动页「(空间不足)」。
+  判断：`icacls <exe>` 出现 `Mandatory Label\Low`（或目录出现同一个标签）。修法：对整个仓库树
+  `icacls . /setintegritylevel "(OI)(CI)Medium" /T /C`（管理员），之后新建/导出的文件自然继承
+  Medium；每次导出后跑 `tools\export_check\check_artifacts.ps1`（或 `-Fix`）守住。2026-11-29 实测：
+  修前 15708 个文件全带 Low，双击的 exe 连 `%APPDATA%` 都建不了目录；修后 `%APPDATA%\BattleMonster\`
+  正常出 `logs\`、`shader_cache\`、`setup.cfg`。
