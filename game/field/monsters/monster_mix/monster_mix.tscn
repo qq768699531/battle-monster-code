@@ -351,7 +351,7 @@ offset_bottom = 92.0
 [node name="Portraits" type="Node2D" parent="Content"]
 
 [node name="Circle" type="Sprite2D" parent="Content/Portraits"]
-position = Vector2(200, 168)
+position = Vector2(200, 180)
 
 [node name="Primary" parent="Content/Portraits" instance=ExtResource("ani")]
 position = Vector2(130, 204)
