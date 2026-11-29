@@ -9,7 +9,19 @@ var host: Control
 func _ready() -> void:
 	host = get_parent()
 	$Grid.focused.connect(func(index: int): host._select_party_slot(index))
-	$Grid.activated.connect(func(index: int): host._select_party_slot(index))
+	$Grid.activated.connect(_open_party_actions)
+
+
+## 鼠标第一次点击只由 `focused` 移光标；再次点击当前格才打开动作菜单。
+func _open_party_actions(index: int) -> void:
+	if host.party_actions_open or host.party_equip_open or host.party_details_open \
+			or host.party_discard_open or index >= host._party_display_members().size():
+		return
+	host._select_party_slot(index)
+	host.party_actions_open = true
+	host.selected_party_action = 0
+	host.notice = ""
+	host._render_content()
 
 
 func slot_count() -> int:
