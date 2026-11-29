@@ -218,6 +218,13 @@ func _refresh_item_cells() -> void:
 	grid.set_cursor(item_cursor)
 	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
 	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
+	var info := $Content/Items.get_node_or_null("Info") as Control
+	if info != null:
+		if chosen >= 0:
+			info.present(chosen)
+		else:
+			info.clear()
+		return
 	$Content/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
 	var explanation := ""
 	if record != null:
