@@ -79,3 +79,8 @@
   Medium；每次导出后跑 `tools\export_check\check_artifacts.ps1`（或 `-Fix`）守住。2026-11-29 实测：
   修前 15708 个文件全带 Low，双击的 exe 连 `%APPDATA%` 都建不了目录；修后 `%APPDATA%\BattleMonster\`
   正常出 `logs\`、`shader_cache\`、`setup.cfg`。
+- **分发包不要另备一套资源**：`export_presets.cfg` 的 `export_filter="all_resources"` 已经把项目里的资源
+  原样打进 exe，调试版和发布版读的是同一份 `res://`；不要为发布版复制／转换资源。日常出包用
+  `tools\export_windows.ps1`（导出 → 完整性检查 → 冒烟跑 240 帧）一条命令，产物在 `export\windows_x64\`。
+  注意 `export_presets.cfg` 是被 `.gitignore` 排除的本地文件，编辑器开着时可能被它改写；改完预设
+  先关编辑器再导出，否则会报 `Invalid export preset name`。
