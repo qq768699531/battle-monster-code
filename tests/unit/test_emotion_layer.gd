@@ -60,6 +60,21 @@ func test_emotion_draws_above_the_scene_and_dialogue() -> void:
 	field.free()
 
 
+## 名字条只是面向提示，不能盖过对话框与确认框：固定在绝对 199（低于 `ChatView` 200 与其 204），
+## 但仍高于剧情遮罩（`MapTint` 150）。表情本体（气泡／任务图标）才压过对话框。
+func test_the_name_plate_stays_below_the_dialogue() -> void:
+	var field: Node = FieldScene.instantiate()
+	var chat: CanvasItem = field.get_node("ChatView")
+	var dialogue_top := _effective_z(chat)
+	for node: Node in chat.find_children("*", "CanvasItem", true, false):
+		dialogue_top = maxi(dialogue_top, _effective_z(node))
+	var plate: CanvasItem = _emotion.get_node("NamePlate")
+	assert_eq(_effective_z(plate), 199, "名字条用绝对 199，不受表情层的 210 影响")
+	assert_lt(_effective_z(plate), dialogue_top, "名字条在对话框与确认键之下")
+	assert_gt(_effective_z(plate), field.get_node("MapTint").z_index, "仍在剧情遮罩之上")
+	field.free()
+
+
 ## `z_as_relative` 的累加：子树里最高的那个有效层就是「对话框」画到哪一层。
 func _effective_z(item: CanvasItem) -> int:
 	var z := 0
