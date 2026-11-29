@@ -49,3 +49,10 @@
   ＋ `field_runtime` 的预读队列，别在同步路径里 `instantiate()`。见 `../battle/battle-performance.md`。
 - **别用 `Start-Process` + `Stop-Process $p.Id` 管进程**：工具守卫会直接拒绝这类调用。长驻服务用
   async／detach 起，要停就 `Stop-Process -Id <PID>` 显式给 ID；子代理自检挂住也用这条收尾。
+- **导出包里按目录扫描拿不到 `.tres`**：导出时文本资源换成 `<原名>.remap`（内容进 `.godot/exported/`
+  的 `.res`／`.scn`），导入资源换成 `<原名>.import`（内容进 `.godot/imported/` 的 `.ctex`／
+  `.oggvorbisstr`），所以 `ends_with(".tres")` 在导出 exe 里一律为假（2026-11-29 实测启动报
+  `Gameplay object tree is empty: res://content/monsters`，整个 exe 卡在边界文本页）。扫描一律走
+  `ResourcePaths.list_files()`／`logical_file_name()`（`engine/data/resource_paths/`），加载仍用
+  还原后的原路径；改完必须真的导出跑一次（`export\test.console.exe --quit-after 240`），编辑器里
+  看不出这个问题。

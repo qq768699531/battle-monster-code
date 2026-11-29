@@ -15,6 +15,9 @@ const TEXT_TABLE_FILES := {
 }
 const TEXT_TABLE_FALLBACK := "res://engine/anim/monster_animation/creature_names.tres"
 const TextSources = preload("res://engine/data/resource_catalog/text_sources.gd")
+## 导出的 res:// 目录里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：按目录扫描
+## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
+const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
 const TEXT_SOURCES: Dictionary = TextSources.IDS
 const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animation/sprite-origins.tres")
 ## 玩法数值按功能拆成六份，各自放在使用它的功能目录；这里只在首次访问时拼回一个门面对象。
@@ -409,10 +412,10 @@ func _scan_object_tree(dir_path: String, collector: Array = []) -> Array:
 	var dir := DirAccess.open(dir_path)
 	if dir == null:
 		return collector
-	for file_name: String in dir.get_files():
-		if not file_name.ends_with(".tres"):
+	for name: String in ResourcePaths.list_files(dir_path):
+		if not name.ends_with(".tres"):
 			continue
-		var record: Variant = load(dir_path.path_join(file_name))
+		var record: Variant = load(dir_path.path_join(name))
 		if record != null and record.get("id") != null:
 			collector.append(record)
 	for sub: String in dir.get_directories():
@@ -577,7 +580,8 @@ func _audio_table() -> Dictionary:
 	if directory == null:
 		_report_error("Audio directory is missing: %s%s" % [AUDIO_ROOT, AUDIO_OGG_ROOT])
 		return _audio_ids
-	for name: String in directory.get_files():
+	# 导出包里只有 `01_title.ogg.import`：要经 `ResourcePaths` 还原出 `.ogg` 才能建表。
+	for name: String in ResourcePaths.list_files(AUDIO_ROOT + AUDIO_OGG_ROOT):
 		if not name.ends_with(".ogg"):
 			continue
 		if name == "Logo.ogg":
@@ -613,7 +617,7 @@ func _map_scene_count() -> int:
 	if directory == null:
 		return 0
 	var count := 0
-	for name: String in directory.get_files():
+	for name: String in ResourcePaths.list_files(MAP_SCENE_DIR):
 		if name.begins_with("m") and name.ends_with(".tscn"):
 			count += 1
 	return count
@@ -629,17 +633,17 @@ func _sprite_file_count() -> int:
 	return count
 
 
-func _count_webp(directory: String) -> int:
-	var access := DirAccess.open(directory)
-	if access == null:
-		return 0
-	var count := 0
-	for child: String in access.get_directories():
-		count += _count_webp(directory.path_join(child))
-	for name: String in access.get_files():
+## 贴图在导出包里只剩 `<原名>.import`：按逻辑名去重计数（编辑器里 `<原名>` 与
+## `<原名>.import` 会同时列出）。
+func _count_webp(directory: String, seen: Dictionary = {}) -> int:
+	for name: String in ResourcePaths.list_files(directory):
 		if name.ends_with(".webp"):
-			count += 1
-	return count
+			seen[name] = true
+	var access := DirAccess.open(directory)
+	if access != null:
+		for child: String in access.get_directories():
+			_count_webp(directory.path_join(child), seen)
+	return seen.size()
 
 
 func _is_safe_source_id(value: String) -> bool:

@@ -22,6 +22,9 @@ extends RefCounted
 const SCENE_EXTENSION := "tscn"
 const RESOURCE_EXTENSION := "tres"
 const AUDIO_STREAM_EXTENSION := "ogg"
+## 导出包里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：扫描前先还原逻辑名，
+## 否则导出 exe 的预载清单会是空的（编辑器里照旧）。
+const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
 
 ## 同时在飞的线程化请求数（实测依据见文件头）。
 const MAX_IN_FLIGHT := 8
@@ -265,7 +268,7 @@ func _collect(root: String, extensions: PackedStringArray, found: PackedStringAr
 	if DirAccess.open(root) == null:
 		push_error("Startup preload directory is missing: %s" % root)
 		return
-	for file_name in DirAccess.get_files_at(root):
+	for file_name in ResourcePaths.list_files(root):
 		if extensions.has(file_name.get_extension()):
 			found.append(root.path_join(file_name))
 	for directory_name in DirAccess.get_directories_at(root):
