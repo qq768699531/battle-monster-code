@@ -840,6 +840,14 @@ func use_selected_item() -> bool:
 		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
 			"seed": direct_seed}
 		progress_changed.emit(story_progress.duplicate(true))
+		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
+			# 原生 `Ball_stdUse`：扣一件后 `SetNext(CHARACTER_SELECT_17, preferred_mastery_index)`；
+			# 页面由宿主开，本页不再 _render_content（宿主会关菜单）。
+			item_target_open = false
+			party_navigation_open = false
+			item_target_item = {}
+			mastery_change_requested.emit()
+			return true
 		_render_content()
 		return true
 	var monsters: Variant = SaveData.monsters(story_progress)

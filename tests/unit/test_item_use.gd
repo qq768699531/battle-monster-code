@@ -102,3 +102,17 @@ func test_ability_recovery_pushes_the_native_message() -> void:
 	assert_true(str(stack.last[0][1]).contains("主人公能力值初始化"),
 		"正文是原生 msg 500：" + str(stack.last[0][1]))
 	assert_eq(int(progress["parameter"]["development"]["points"]), 6, "已分配点退回能力点")
+
+## 专家的印章（第 7 组 16）：直用扣一件后要开原生 CHARACTER_SELECT_17，由宿主弹流派页。
+func test_expert_seal_requests_mastery_page() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {"7016": 1}
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_item_index = 0
+	var requested := [0]
+	menu.mastery_change_requested.connect(func() -> void: requested[0] += 1)
+	var used: bool = menu.use_selected_item()
+	assert_true(used and requested[0] == 1, "使用印章后请求宿主开流派页")
+	assert_false(progress["inventory"].has("7016"), "印章被扣掉")
