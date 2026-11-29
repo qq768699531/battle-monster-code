@@ -61,8 +61,9 @@ func configure(catalog: Object, texts: Dictionary) -> bool:
 	_slot_details.assign([$Card0, $Card1])
 	if not $Names.configure(catalog) or \
 			not $Card0.configure(catalog) or not $Card1.configure(catalog) or \
-			not $Accept.configure(catalog, 0) or not $Back.configure(catalog, 1) or \
-			not $Extra.configure(catalog, 2):
+			not $Accept.configure_option(catalog, 0) or \
+			not $Back.configure_option(catalog, 1) or \
+			not $Extra.configure_option(catalog, 2):
 		last_error = "Prime slot sprites are unavailable."
 		push_error(last_error)
 		return false

@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
@@ -238,13 +238,6 @@ offset_top = 225.0
 offset_right = 221.0
 offset_bottom = 237.0
 mouse_filter = 2
-
-[node name="Caption" parent="Content/MixFooter" instance=ExtResource("label")]
-offset_right = 42.0
-offset_bottom = 10.0
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-text = "MIX"
-horizontal_alignment = 1
 
 [node name="MixButton" type="Button" parent="Content"]
 visible = false
