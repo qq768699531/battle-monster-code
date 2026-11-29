@@ -650,6 +650,8 @@ func advance(delta: float) -> void:
 	_warp_blocked_bar.advance(delta)
 	# 预读排在菜单／转场／对话这些等待帧里做，不额外占一帧。
 	_advance_battle_warmup()
+	# 镜头每帧都推进：事件 `camSET` 的平移/收敛不能因为窗体、字幕或流派选择页停住。
+	_position_camera(delta)
 	if menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open():
 		return
 	if not narration.is_empty():
@@ -698,7 +700,6 @@ func advance(delta: float) -> void:
 		if not Followers.event_step_running(story.progress):
 			_event_covered = false
 		_refresh_followers()
-		_position_camera(delta)
 		_advance_npc_idle(delta)
 		_actors.advance(delta, not objects_paused, not manual_movement)
 		_tick_map_harvest()
@@ -1087,15 +1088,18 @@ func _position_camera(delta: float = 0.0) -> void:
 	var fixed_tile: bool = story.progress.camera != null
 	var fixed_actor := false
 	var target: Vector2
-	if fixed_tile:
-		target = _point(story.progress.camera)
-	elif _camera_actor >= 0:
+	# 原生 `Map_posFOCUS`：`+33 == 1` 时 `+6` 有对象就跟对象（`MOVE_ACTOR` 带跟随参数会写进去），
+	# 没有对象才用 `+10`／`+14` 的事件瓦片；两者都没有才回 `Map_posFRONT` 跟主角。
+	# 顺序不能反：剧情里先 `camSET` 再 `MOVE_ACTOR(跟随)` 时，镜头要跟着走的那只，不是钉在瓦片上。
+	if _camera_actor >= 0:
 		var locked := _actor(_camera_actor)
 		if locked.is_empty():
 			_camera_actor = -1
 		else:
 			fixed_actor = true
 			target = _point(locked)
+	if not fixed_actor and fixed_tile:
+		target = _point(story.progress.camera)
 	if not fixed_tile and not fixed_actor:
 		var hero := _actor(0)
 		target = _focus if hero.is_empty() else _point(hero)
