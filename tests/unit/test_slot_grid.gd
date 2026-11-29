@@ -39,3 +39,14 @@ func test_wheel_steps_are_vertical_moves() -> void:
 	assert_eq(grid.cursor, 6, "滚轮一格 = 下一行同列")
 	grid._on_scroll(-1)
 	assert_eq(grid.cursor, 0, "滚轮反向回上一行同列")
+
+
+func test_empty_slots_are_selectable_and_scrollbar_is_visible() -> void:
+	var grid := _grid(3, 18)
+	grid.set_cursor(2)
+	grid.move_step(1)
+	assert_eq(grid.cursor, 3, "可以移动到空栏位")
+	assert_false((grid.cell(3) as Button).disabled, "空栏位不置灰")
+	grid._on_cell_pressed(4)
+	assert_eq(grid.cursor, 4, "空栏位可以被点击选中")
+	assert_true(grid.get_node("Scrollbar").visible, "一页时滚动条也显示")

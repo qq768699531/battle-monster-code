@@ -71,18 +71,18 @@ func bind(data: Array, total_capacity: int, describe: Callable) -> void:
 	entries = data
 	capacity = maxi(0, total_capacity)
 	_describe = describe
-	cursor = clampi(cursor, 0, maxi(0, _occupied() - 1))
+	cursor = clampi(cursor, 0, maxi(0, capacity - 1))
 	_render()
 
 
 func set_cursor(index: int) -> void:
-	cursor = clampi(index, 0, maxi(0, _occupied() - 1))
+	cursor = clampi(index, 0, maxi(0, capacity - 1))
 	_render()
 
 
 ## 方向键的一步：±1 横向、±columns 纵向；列末/行末回到本行/本列的另一端。
 func move_step(step: int) -> void:
-	if step == 0 or _occupied() <= 0:
+	if step == 0 or capacity <= 0:
 		return
 	if absi(step) == 1:
 		_move(step, 0)
@@ -93,7 +93,7 @@ func move_step(step: int) -> void:
 
 
 func _move(dx: int, dy: int) -> void:
-	var count := _occupied()
+	var count := capacity
 	if count <= 0:
 		return
 	var total_rows := maxi(1, ceili(float(capacity) / float(columns)))
@@ -159,7 +159,7 @@ func _render() -> void:
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
-		cell.disabled = entry == null
+		cell.disabled = index >= capacity
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
 		var grade: Variant = info.get("grade")
@@ -171,6 +171,7 @@ func _render() -> void:
 				grade, info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
 	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
+	$Scrollbar.show()
 	$Scrollbar.call("set_page", _page, pages)
 
 
@@ -181,7 +182,7 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 func _on_cell_pressed(slot: int) -> void:
 	var index := _page * columns * rows + slot
-	if index >= _occupied():
+	if index >= capacity:
 		return
 	cursor = index
 	_render()
