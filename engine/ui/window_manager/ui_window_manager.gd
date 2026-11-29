@@ -140,9 +140,25 @@ func background() -> Image:
 
 ## 换掉定格的整帧并立刻让背景层改用它（抓帧器与用例的入口）。
 func set_background(image: Image) -> void:
-	_background = image if image != null and not image.is_empty() else null
+	_background = image if image != null and not image.is_empty() and not _is_blank(image) else null
 	if _shade != null and is_instance_valid(_shade):
 		_shade.set_snapshot(_background)
+
+
+## 抓帧可能撞上「场景还没画出来」的那一帧（战斗结算、切场景时都遇到过）：
+## 全黑快照画出来就是整屏黑。这种快照宁可不存，让 `ScreenShade` 退回实时采样——
+## 至少能看到半透明模糊的场景，而不是黑色盖住一切。
+func _is_blank(image: Image) -> bool:
+	var step_x: int = maxi(1, image.get_width() / 8)
+	var step_y: int = maxi(1, image.get_height() / 8)
+	var samples := 0
+	for y in range(0, image.get_height(), step_y):
+		for x in range(0, image.get_width(), step_x):
+			var color := image.get_pixel(x, y)
+			if color.r > 0.03 or color.g > 0.03 or color.b > 0.03 or color.a > 0.03:
+				return false
+			samples += 1
+	return samples > 0
 
 
 ## 窗层会话的第一扇窗：先让它在这一帧里不画，等宿主把 HUD 收起后抓一整帧，再把窗层放出来。
