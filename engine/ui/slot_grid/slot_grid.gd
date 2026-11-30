@@ -32,7 +32,8 @@ var focus_enabled := true
 
 var _cells: Array[Button] = []
 var _describe: Callable
-var _page := 0
+## 可见窗口的顶行：光标走到窗口外时窗口按**行**滑一步，而不是整页跳。
+var _first_row := 0
 
 
 func _ready() -> void:
@@ -115,12 +116,12 @@ func _move(dx: int, dy: int) -> void:
 				return
 
 
-## 光标可到的格数：按整页算，包含超出上限的禁用格（原生允许光标落在 X 格上，只是不能确认）。
+## 光标可到的格数：按整行算（至少铺满一个窗口），包含超过上限的 X 格；X 格能落光标、不能确认。
 func _navigable() -> int:
 	if capacity <= 0:
 		return 0
-	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
-	return pages * columns * rows
+	var total_rows := maxi(rows, ceili(float(capacity) / float(columns)))
+	return total_rows * columns
 
 
 func _set_cursor_silent(index: int) -> void:
@@ -165,11 +166,19 @@ func _render() -> void:
 	if _cells.is_empty():
 		return
 	var count := _occupied()
-	var per_page := columns * rows
-	# 页号只跟光标走：袋子为空时也要能翻到下一页（否则光标能走到第 2 页而画面卡在第 1 页）。
-	_page = int(cursor / per_page) if capacity > 0 else 0
+	var count_rows := int(ceili(float(_navigable()) / float(columns)))
+	# 窗口只跟光标走，而且一次滑一行：光标在窗口内时窗口不动；走出去了才滚到刚好含住它。
+	if count_rows <= rows:
+		_first_row = 0
+	else:
+		var cursor_row := int(cursor / columns)
+		if cursor_row < _first_row:
+			_first_row = cursor_row
+		elif cursor_row >= _first_row + rows:
+			_first_row = cursor_row - rows + 1
+		_first_row = clampi(_first_row, 0, count_rows - rows)
 	for slot in _cells.size():
-		var index := _page * per_page + slot
+		var index := (_first_row + int(slot / columns)) * columns + slot % columns
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
@@ -190,9 +199,9 @@ func _render() -> void:
 			cell.call("present_cell", info.get("icon"), frame, focus_enabled and index == cursor,
 				grade, info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
-	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
+	var scroll_steps := maxi(1, count_rows - rows + 1)
 	$_Scrollbar.show()
-	$_Scrollbar.call("set_page", _page, pages)
+	$_Scrollbar.call("set_page", _first_row, scroll_steps)
 
 
 func _frame_for(in_range: bool, focused: bool) -> Texture2D:
@@ -201,7 +210,7 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 
 func _on_cell_pressed(slot: int) -> void:
-	var index := _page * columns * rows + slot
+	var index := (_first_row + int(slot / columns)) * columns + slot % columns
 	if index >= _navigable():
 		return
 	var already := index == cursor

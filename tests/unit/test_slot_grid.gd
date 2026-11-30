@@ -114,14 +114,30 @@ func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
 		assert_false(bool(material.get_shader_parameter("grade_enabled")),
 			"空栏位 %d 没有品级边框" % slot)
 
-func test_empty_bag_pages_follow_the_cursor() -> void:
+func test_empty_bag_scrolls_one_row_at_a_time() -> void:
 	var grid := _grid(0, 24)
 	grid.set_rows(2)
-	var pages := []
+	var first_rows := []
 	for index in [0, 6, 12, 18]:
 		grid.set_cursor(index)
-		pages.append(grid.get("_page"))
-	assert_eq(pages, [0, 0, 1, 1], "空袋（有容量、无物品）也按光标翻页；光标走了画面不能卡在第 1 页")
+		first_rows.append(grid.get("_first_row"))
+	assert_eq(first_rows, [0, 0, 1, 2],
+		"空袋（有容量、无物品）也跟随光标；窗口一次只滑一行，不整页跳")
+
+
+## 12 个可见格（4 列 3 行）、24 个上限：下移一行只是窗口向下滑一行，不是翻页。
+func test_vertical_move_scrolls_one_row_not_a_page() -> void:
+	var grid: Control = GridScene.instantiate()
+	grid.cell_scene = CellScene
+	grid.columns = 4
+	grid.rows = 3
+	add_child_autofree(grid)
+	grid.bind([], 24, func(_entry: Variant, _index: int) -> Dictionary: return {})
+	grid.set_cursor(8)           # 第 3 行（窗口顶行 0）
+	grid.move_step(4)            # 下移一行：光标到第 4 行，窗口才滑一行
+	assert_eq([grid.cursor, grid.get("_first_row")], [12, 1], "下移一行只滚一行，不翻页")
+	grid._on_cell_pressed(0)     # 窗口顶格现在是第 5 号格（第 2 行第 1 列）
+	assert_eq(grid.cursor, 4, "窗口滑了一行后，第一格对应第 2 行的首格")
 ## 越界格（超过 capacity）画 X，但仍然可以被光标选中；确认动作才算「不可用」。
 func test_disabled_cells_take_the_cursor_but_do_not_activate() -> void:
 	var grid := _grid(34, 34)
