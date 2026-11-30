@@ -29,6 +29,8 @@ const ESCAPED_LINE_BREAK_FOLLOW := "n"
 const INSERTED_LINE_BREAK_COLOR := Color("#FFFFFF")
 
 var last_error := ""
+## 对话窗的贴图按钮本身就是 Control：谁被点到就报出对应的键（OK／退出），不再靠坐标表。
+signal key_touched(key: int)
 var portrait_id := 999
 var portrait_action := -1
 var portrait_flags := 0
@@ -69,6 +71,10 @@ func _on_entry_finished(animation_name: StringName) -> void:
 func _ready() -> void:
 	hide()
 	_catalog = get_node_or_null("/root/AssetCatalog")
+	# 三个可点区域都是真实 Control：确认键、退出键、正文区（点正文等同 OK）。
+	for node: Control in [$Confirm, $Exit, $BodyTouch]:
+		node.mouse_filter = Control.MOUSE_FILTER_STOP
+		node.gui_input.connect(_on_touch_input.bind(node))
 	portrait_layers = $PortraitLayers
 	_portrait.set_manual(true)
 	_entry_player.animation_finished.connect(_on_entry_finished)
@@ -108,23 +114,19 @@ static func text_page_width(portrait: int) -> float:
 	return maxf(0.0, 400.0 - 16.0 - int(FACE_TEXT_OFFSETS.get(portrait, 120)))
 
 
-static func dialogue_touch_key(point: Vector2) -> int:
-	if DIALOGUE_CONFIRM_BUTTON.has_point(point) or DIALOGUE_BODY_TOUCH.has_point(point):
-		return TouchCode.Key.OK
-	if DIALOGUE_EXIT_BUTTON.has_point(point):
-		return TouchKey.EXIT
-	return 0
-
 
 func set_touch_key(key: int) -> void:
 	$Confirm.set_pressed(key == TouchCode.Key.OK)
 	$Exit.set_pressed(key == TouchKey.EXIT)
 
 
-func touch_key(point: Vector2) -> int:
-	if $Confirm.get_rect().has_point(point) or $BodyTouch.get_rect().has_point(point):
-		return TouchCode.Key.OK
-	return TouchKey.EXIT if $Exit.get_rect().has_point(point) else 0
+func _on_touch_input(event: InputEvent, control: Control) -> void:
+	if not (event is InputEventMouseButton or event is InputEventScreenTouch):
+		return
+	if not event.pressed:
+		set_touch_key(0)
+		return
+	key_touched.emit(TouchKey.EXIT if control == $Exit else TouchCode.Key.OK)
 
 
 func configure(catalog: Object) -> void:

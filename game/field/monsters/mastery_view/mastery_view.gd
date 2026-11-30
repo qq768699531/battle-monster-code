@@ -73,7 +73,11 @@ func _ready() -> void:
 	_catalog = AssetCatalog.load_gameplay_catalog()
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
-	# 候选格没有 Button，选中走 `field_runtime.handle_touch` → `row_at` → `press_row`。
+	# 候选格是真实 Control：格自己的 `gui_input` 报点击，不再靠父层坐标表。
+	for index in range(MASTERY_ROWS):
+		var row: Control = _mastery_row(index)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.gui_input.connect(_on_row_input.bind(index))
 
 
 ## `choice` 是二级页 CLR 回来时要停在的流派（`GameCanvas_SetNext(CHARACTER_SELECT_15,
@@ -129,14 +133,11 @@ func press_row(index: int) -> void:
 ## 点到的行号（-1 表示没点在任何一行上），用于触屏选择。
 ## 确认框打开时列表不再接受触点（原生 `Menu_win_Box2_DrawSelect:36` 先 `EFC_mainTouchINIT`
 ## 只登记框内两块）。
-func row_at(point: Vector2) -> int:
+func _on_row_input(event: InputEvent, index: int) -> void:
 	if _confirm == ConfirmState.OPEN:
-		return -1
-	for index in _mastery_names.size():
-		var row: Control = _mastery_row(index)
-		if row.visible and row.get_global_rect().has_point(point):
-			return index
-	return -1
+		return
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		press_row(index)
 
 
 func clear() -> void:

@@ -64,9 +64,20 @@ var _done := false
 @onready var _lines: Control = $Lines
 @onready var _rhythm: AnimationPlayer = $Rhythm
 
+## 字幕整屏可点：点一下等于「确认」，推进一行／结束整条指令。
+signal tapped
+
+
+func _on_touch_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		tapped.emit()
+
 
 func _ready() -> void:
 	visible = false
+	# 整屏点击：字幕画面自己接 GUI，不再靠父层算坐标。
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	gui_input.connect(_on_touch_input)
 	_font = _lines.get_theme_font("font")
 	if _font == null:
 		last_error = "字幕字体缺失"

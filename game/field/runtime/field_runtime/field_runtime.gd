@@ -276,13 +276,10 @@ var _npc_idle: Dictionary = {}
 var _shake := Vector2.ZERO
 var _battle_id := -1
 var _touch_key := 0
-## 没有触控落点时的哨兵值（屏幕坐标恒为正）。
-const NO_TOUCH := Vector2i(-1000, -1000)
 ## 帧号分派见 `MapItemInteraction`（166 → 167、152 反应帧 153..155、0／5／10 只对第 0 组）。
 ## 组号门控（`MapData.map_file_number` 由 `Map_mifLOAD:47` 从 MIF 头读出，
 ## 对应地图 Scene 根节点的 `map_group`）。
 const MAP_OBJECT_GROUP_0 := 0
-var _last_touch := NO_TOUCH
 var _walk_direction := Vector2i.ZERO
 ## 方向键堆栈：后按下的在栈顶，移动方向永远取栈顶；松开栈顶就回到底下那个按着的方向。
 var _walk_stack: Array[Vector2i] = []
@@ -498,6 +495,8 @@ func _ready() -> void:
 	_actors = get_node("World/Actors")
 	_actors.connect("animation_finished", _on_actor_animation_finished)
 	_chat_view = get_node("ChatView")
+	# 对话窗的按钮与字幕的整屏点击都由各自 Control 报上来。
+	_chat_view.key_touched.connect(_on_chat_key_touched)
 	_map_name_view = get_node("MapNameView")
 	_warp_blocked_bar = get_node("WarpBlockedBar")
 	_hero_summary = get_node("HeroSummary")
@@ -512,6 +511,7 @@ func _ready() -> void:
 	_cover = get_node("Cover")
 	_map_tint = get_node("MapTint")
 	_narration_view = get_node("Narration")
+	_narration_view.tapped.connect(_on_narration_tapped)
 	_mastery_view = get_node("Mastery")
 	_starter_view = get_node("Starter")
 	_starter_view.back_requested.connect(_return_starter)
@@ -1233,72 +1233,6 @@ func confirm_dialogue() -> bool:
 	return true
 
 
-func handle_touch(position: Vector2, phase: String) -> bool:
-	if phase == "up":
-		var handled := _last_touch != NO_TOUCH
-		_last_touch = NO_TOUCH
-		if TouchView.DIRECTIONS.has(_touch_key):
-			_release_walk_direction(TouchView.DIRECTIONS[_touch_key])
-		_touch_key = 0
-		_chat_view.set_touch_key(0)
-		_touch_view.present(_field_touch_style(true), 0)
-		if menu_view != null:
-			menu_view.set_touch_key(0)
-		return handled
-	if phase not in ["down", "move"] or not focused or menu_open or book_open or save_open or \
-			battle_view != null or world_map_view != null or not boundary.is_empty():
-		return false
-	var point := Vector2i(position)
-	if service_open():
-		return false
-	if not narration.is_empty():
-		# 原生 `Evt_stdKEY:51-55`：字幕步骤只接受键码 35（确定），其余触控一律吞掉；
-		# 确定键＝直接结束整条指令（`+10` 置 1 → `Evt_stdPROC:168-171` 调 `Evt_scrFINAL`）。
-		# 字幕期间野外触控面板整个收起（`_field_touch_style()` 返回 0），没有可判的触控键，
-		# 所以按「点一下＝确定」处理。
-		_narration_view.finish()
-		_advance_narration()
-		_refresh()
-		return true
-	if save_open:
-		# 存档页只注册一个确认区（原生 DrawOk 的 `EFC_mainTouchSET(-5, …)`），其余触点吞掉。
-		if phase == "down" and _save_view.accepts(Vector2(position)):
-			_save_view.press("Enter")
-		return true
-	if _mastery_item_active or not mastery.is_empty():
-		if _starter_active():
-			# 二级页的格、滚动条与确认框都是真实 Button（`Menu_mon_DrawBookList`／
-			# `Menu_win_Box2_DrawSelect`），`down` 已被它们吃掉；这里只吞掉落在空处的触点
-			# （原生状态 16 没有登记触控区）。
-			return true
-		# 原生每格登记的触控键（`Menu_CharacterSelect_Draw:156/168/203`）：非光标格是
-		# −3／−4（移动），光标格是 −5（打开确认框），所以点已选那格不会直接提交。
-		var row: int = _mastery_view.row_at(Vector2(point))
-		if row >= 0:
-			_mastery_view.press_row(row)
-		_refresh()
-		return true
-	if phase == "move" and absi(point.x - _last_touch.x) <= 7 and \
-			absi(point.y - _last_touch.y) <= 7:
-		return true
-	_last_touch = point
-	# 面板已改成真实控件（自己的 `gui_input`），这里只剩对话窗贴图按钮的判点。
-	if dialogue.is_empty():
-		return false
-	var local_point := _chat_view.get_transform().affine_inverse() * Vector2(point)
-	var chat_key: int = _chat_view.touch_key(local_point)
-	if chat_key == 0:
-		return false
-	_touch_key = chat_key
-	_chat_view.set_touch_key(chat_key)
-	if chat_key == TouchCode.Key.OK:
-		confirm_dialogue()
-	elif chat_key == ChatView.TouchKey.EXIT:
-		cancel_dialogue()
-	_refresh()
-	return true
-
-
 func _field_touch_style(allow_service: bool = false) -> int:
 	if story == null or menu_open or book_open or save_open or battle_view != null or \
 			(service_open() and not allow_service) or \
@@ -1357,6 +1291,28 @@ func _on_touch_key_released(key: int) -> void:
 		_release_walk_direction(TouchView.DIRECTIONS[key])
 	_touch_key = 0
 	_touch_view.present(_field_touch_style(true), 0)
+	_refresh()
+
+
+## 对话窗的贴图按钮被点到：OK 推进对话，退出键取消。
+func _on_chat_key_touched(key: int) -> void:
+	if dialogue.is_empty():
+		return
+	_touch_key = key
+	_chat_view.set_touch_key(key)
+	if key == TouchCode.Key.OK:
+		confirm_dialogue()
+	elif key == ChatView.TouchKey.EXIT:
+		cancel_dialogue()
+	_refresh()
+
+
+## 字幕整屏被点到：推进一行（放完就结束整条指令）。
+func _on_narration_tapped() -> void:
+	if narration.is_empty():
+		return
+	_narration_view.finish()
+	_advance_narration()
 	_refresh()
 
 
@@ -3814,7 +3770,6 @@ func set_focused(value: bool) -> void:
 ## 失焦时按键／手指的抬起事件不会再来：松开正在走的格与触摸，别让英雄从失焦那刻一直走。
 ## 这不是暂停：野外继续推进，只是不再有「按住」的输入。
 func release_input() -> void:
-	handle_touch(Vector2.ZERO, "up")
 	_clear_walk_input()
 
 

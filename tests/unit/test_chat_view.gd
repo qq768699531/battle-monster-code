@@ -23,11 +23,15 @@ func test_legacy_suite() -> void:
 	view.reveal_text_page()
 	assert_true(typing and view.is_text_page_complete() and not view.advance_text_page(),
 		"confirm reveals the current page without inventing an extra page")
-	assert_true(ChatView.dialogue_touch_key(Vector2(200, 120)) == -5 and
-		ChatView.dialogue_touch_key(Vector2(370, 30)) == -5 and
-		ChatView.dialogue_touch_key(Vector2(30, 30)) == 35 and
-		ChatView.dialogue_touch_key(Vector2(200, 30)) == 0,
-		"dialogue touch keys follow the native hit rectangles")
+	var pressed: Array = []
+	view.key_touched.connect(func(key: int) -> void: pressed.append(key))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	view._on_touch_input(click, view.get_node("BodyTouch"))
+	view._on_touch_input(click, view.get_node("Exit"))
+	assert_eq(pressed, [TouchCode.Key.OK, ChatView.TouchKey.EXIT],
+		"对话窗的可点区域各报自己的键：正文区给 OK，退出键给 EXIT")
 	view.queue_free()
 
 

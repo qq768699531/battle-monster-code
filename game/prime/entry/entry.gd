@@ -259,10 +259,9 @@ func _prime_keycode(keycode: int) -> int:
 
 
 func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
+	# 野外／菜单的点击全走 Control（GUI）；这里不再做坐标映射，也不往 Prime 运行时送。
 	if _field != null and not _field_prime_page:
-		var field_point := _field.get_global_transform_with_canvas().affine_inverse() * \
-			viewport_position
-		return _field.handle_touch(field_point, phase)
+		return false
 	if _runtime == null:
 		return false
 	var point := get_global_transform_with_canvas().affine_inverse() * viewport_position

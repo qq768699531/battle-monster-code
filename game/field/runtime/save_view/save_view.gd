@@ -76,13 +76,6 @@ func press(key: String) -> bool:
 	return true
 
 
-## 确认只在第三段注册（原生 DrawOk 的 `EFC_mainTouchSET(-5, …)` 矩形就是那个按钮），
-## 存档窗收拢／已存档窗展开期间两块都不生效。
-func accepts(point: Vector2) -> bool:
-	return _substate == 3 and not _closing and not _window.is_transitioning() and \
-		_window.confirm_visible() and _window.confirm_rect().has_point(point)
-
-
 func substate() -> int:
 	return _substate
 
