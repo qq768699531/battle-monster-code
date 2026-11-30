@@ -442,7 +442,7 @@ func open_party_detail() -> void:
 	selected_party_detail_skill = 0
 	notice = ""
 	_render_content()
-	_pages.party_detail.open_window()
+	_pages.party_detail.window.open_window()
 
 
 func open_party_discard() -> void:
@@ -463,7 +463,7 @@ func open_party_discard() -> void:
 	notice = "丢弃会同时销毁身上的装备，不返还背包。" \
 		if int(party_discard_target.nativeArguments[3]) >= 0 else ""
 	_render_content()
-	_pages.party_discard.get_node("Window").open_window()
+	_pages.party_discard.window.open_window()
 
 
 func open_party_equipment() -> void:
@@ -487,11 +487,11 @@ func open_party_equipment() -> void:
 	equipment_scroll_start = 0
 	notice = ""
 	_render_content()
-	_pages.party_equipment.get_node("Window").open_window()
+	_pages.party_equipment.window.open_window()
 
 
 func equip_selected_party_member() -> bool:
-	if not party_equip_open or _pages.party_equipment.get_node("Window").is_transitioning():
+	if not party_equip_open or _pages.party_equipment.window.is_transitioning():
 		return false
 	var rows := Menu.native_inventory_rows(story_progress, gameplay_catalog, 1)
 	if selected_equipment_index < 0 or selected_equipment_index >= rows.size():
@@ -504,7 +504,7 @@ func equip_selected_party_member() -> bool:
 		_render_content()
 		return false
 	notice = "已装备 %s" % _native_item_name(result.item)
-	_pages.party_equipment.get_node("Window").close_window()
+	_pages.party_equipment.window.close_window()
 	progress_changed.emit(story_progress.duplicate(true))
 	return true
 
@@ -892,7 +892,7 @@ func open_item_discard() -> bool:
 	item_discard_open = true
 	notice = ""
 	_render_content()
-	_pages.item_discard.get_node("Window").open_window()
+	_pages.item_discard.window.open_window()
 	return true
 
 
@@ -1156,7 +1156,7 @@ func _activate_option(index: int) -> void:
 			selected_option_return = 1
 			option_return_accepted = false
 			notice = ""
-			_pages.options.get_node("ReturnWindow").open_window()
+			_pages.options.return_window.open_window()
 	_render_content()
 	if index in [1, 2]:
 		shared_page_requested.emit(12 if index == 1 else 13)
@@ -1467,7 +1467,7 @@ func _select_party_slot(index: int) -> void:
 
 
 func _select_party_equipment(index: int) -> void:
-	if not party_equip_open or _pages.party_equipment.get_node("Window").is_transitioning() \
+	if not party_equip_open or _pages.party_equipment.window.is_transitioning() \
 			or index < 0 or index >= _pages.party_equipment.slot_count():
 		return
 	selected_equipment_index = index

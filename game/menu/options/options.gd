@@ -1,6 +1,9 @@
 extends Control
 ## 选项页：四张卡与返回主菜单确认。
 
+## 返回主菜单的确认框（宿主页用它开合，不按字符串 `get_node` 翻子节点）。
+@onready var return_window: Control = $ReturnWindow
+
 var host: Control
 
 func _ready() -> void:

@@ -21,13 +21,17 @@ var _closing := false
 var _assets: Node
 var _catalog: GameplayData
 var _knowledge: Dictionary = {}
+## 三个页面的根节点（`_ready` 里一次性取好），切页不再按字符串 `get_node`。
+var _pages: Array[Control] = []
 
 
 func _ready() -> void:
 	for page_name in PAGES:
 		var page: Control = get_node(page_name)
 		page.hide()
-		page.transition_finished.connect(_transition_finished)
+		# 开合在页面自己的 `Window` 上；页面根只转发请求，所以连的是 `page.window`。
+		page.window.transition_finished.connect(_transition_finished)
+		_pages.append(page)
 	$BookList.page_requested.connect(_open)
 	$BookList.back_requested.connect(close)
 	$BookMonster.back_requested.connect(_back_to_list)
@@ -56,7 +60,7 @@ func close() -> void:
 		return
 	_closing = true
 	_pending = -1
-	get_node(PAGES[_page]).close_window()
+	_pages[_page].window.close_window()
 
 
 func press(key: String) -> void:
@@ -74,7 +78,7 @@ func _open(page: int) -> void:
 	if target == _page:
 		return
 	_pending = target
-	get_node(PAGES[_page]).close_window()
+	_pages[_page].window.close_window()
 
 
 ## 怪物图鉴／技能书的 CLR 回目录页（原生 `GameCanvas_SetNext(GAME_STATE_BOOK_LIST)`）。
@@ -82,7 +86,7 @@ func _back_to_list() -> void:
 	if _closing:
 		return
 	_pending = 0
-	get_node(PAGES[_page]).close_window()
+	_pages[_page].window.close_window()
 
 
 func _transition_finished(opened: bool) -> void:

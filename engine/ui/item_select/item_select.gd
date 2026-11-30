@@ -16,6 +16,9 @@ const BOX_WIDTH := 160
 signal decided(count: int)
 signal cancelled
 
+## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
+@onready var window: Control = $Window
+
 ## 原生 `n4`：0 = 数量步进，1 = 是／否。
 var step := 0
 var quantity := 1

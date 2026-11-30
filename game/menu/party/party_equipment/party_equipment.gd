@@ -1,5 +1,8 @@
 extends Control
 
+## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
+@onready var window: Control = $Window
+
 var host: Control
 var _first_index := 0
 
