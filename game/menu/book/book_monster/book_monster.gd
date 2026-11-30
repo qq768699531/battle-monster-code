@@ -290,7 +290,7 @@ func _open_confirm() -> void:
 	_render_confirm()
 	var confirm := $Confirm as Control
 	confirm.show()
-	confirm.window.open_window()
+	confirm.open_window()
 
 
 ## 关框回列表：原生把框相位写 −1 起收拢（`Menu_win_Box2_DrawWindow` 每帧 ±1），
@@ -300,7 +300,7 @@ func _close_confirm() -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
 	_closing_confirm = true
-	($Confirm as Control).window.close_window()
+	($Confirm as Control).close_window()
 
 
 ## 宿主强制复位（`present`／`present_starter`／`clear`）：原生换页或确认时把相位直接写
@@ -310,7 +310,7 @@ func _reset_confirm() -> void:
 	_answer = Answer.NO
 	_closing_confirm = false
 	var confirm := $Confirm as Control
-	confirm.window.stop_transition()
+	confirm.stop_transition()
 	confirm.hide()
 
 

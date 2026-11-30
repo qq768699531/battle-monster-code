@@ -242,7 +242,7 @@ func _open_confirm() -> void:
 	_render_confirm()
 	var confirm := $Confirm as Control
 	confirm.show()
-	confirm.window.open_window()
+	confirm.open_window()
 
 
 ## 关框回列表：原生把框相位写 −1 起收拢（`Menu_win_Box2_DrawWindow` 每帧 ±1），
@@ -252,7 +252,7 @@ func _close_confirm() -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
 	_closing_confirm = true
-	($Confirm as Control).window.close_window()
+	($Confirm as Control).close_window()
 
 
 ## 确认框正在收拢：宿主（`field_runtime.submit_mastery`）这段时间不得提交。
