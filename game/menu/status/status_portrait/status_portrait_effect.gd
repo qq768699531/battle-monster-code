@@ -8,7 +8,9 @@ extends Node2D
 
 
 func _ready() -> void:
-	if _player.has_animation(animation):
-		_player.play(animation)
-	if paused:
-		_player.pause()
+	if not _player.has_animation(animation):
+		return
+	# 「停在首帧」用 `speed_scale = 0`，不能用 `pause()`：暂停发生在首次推进之前，
+	# 动画一帧都没应用，节点会停在 tscn 里的默认值（双层 + 加色混合，画成一团亮斑）。
+	_player.speed_scale = 0.0 if paused else 1.0
+	_player.play(animation)
