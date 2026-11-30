@@ -1,5 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
-## 战斗情报窗口。
+extends Control
+## 战斗情报窗口：复用队伍详情页（`party_detail.tscn`）的版面，窗口 API 走它的 `$Window`。
+## 版面由 `set_content($Body)` 装进窗口，节点路径统一写 `$Window/Content/Body/...`。
 
 signal closed
 
@@ -9,6 +10,8 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
 
+@onready var window: Control = $Window
+
 var selected_skill := 0
 var equipment_open := false
 var _ball: Dictionary
@@ -16,12 +19,12 @@ var _presentation: RefCounted
 
 
 func _ready() -> void:
-	super()
-	transition_finished.connect(func(opened: bool):
+	window.set_content($Body)
+	window.transition_finished.connect(func(opened: bool):
 		if not opened and visible:
 			hide()
 			closed.emit())
-	phase_changed.connect(func(phase: int): %Monster.get_node("Toggle").visible = phase == 4)
+	window.phase_changed.connect(func(phase: int): %Monster.get_node("Toggle").visible = phase == 4)
 
 
 func open_monster(ball: Dictionary, presentation: RefCounted) -> bool:
@@ -31,15 +34,15 @@ func open_monster(ball: Dictionary, presentation: RefCounted) -> bool:
 	equipment_open = false
 	show()
 	_render()
-	open_window()
+	window.open_window()
 	return true
 
 
 func handle_key(key: String) -> void:
-	if _ball.is_empty() or is_transitioning():
+	if _ball.is_empty() or window.is_transitioning():
 		return
 	if key in ["Escape", "Backspace"]:
-		close_window()
+		window.close_window()
 	elif key in ["0", "Digit0"]:
 		toggle_equipment()
 	elif key in ["ArrowLeft", "ArrowRight"] and not equipment_open:
@@ -47,14 +50,14 @@ func handle_key(key: String) -> void:
 
 
 func select_skill(index: int) -> void:
-	if is_transitioning() or equipment_open:
+	if window.is_transitioning() or equipment_open:
 		return
 	selected_skill = index
 	_render()
 
 
 func toggle_equipment() -> void:
-	if is_transitioning():
+	if window.is_transitioning():
 		return
 	equipment_open = not equipment_open
 	_render()
@@ -102,12 +105,12 @@ func _render() -> void:
 		return
 	%Caption.custom_minimum_size.x = layout.lines[0].width
 	%Attribute.texture = %Monster.get_node("Vitals/Attribute").texture
-	var portrait: Node2D = $Content/Portrait/StatusPortraitLayers/Monster
+	var portrait: Node2D = $Window/Content/Body/Portrait/StatusPortraitLayers/Monster
 	var identity := MonsterAnimation.battle_identity(int(_ball.species))
 	var offset: Vector2 = _presentation.portrait_offset(species_id, int(identity.ends_with("_2")))
 	portrait.get_node("Content").position = Vector2(offset.x, -offset.y)
 	portrait.visible = portrait.present(identity, 0, 0, true)
-	var error: Label = $Content/Portrait/PortraitError
+	var error: Label = $Window/Content/Body/Portrait/PortraitError
 	error.visible = not portrait.visible
 	error.tooltip_text = portrait.last_error
 

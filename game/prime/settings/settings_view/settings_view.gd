@@ -106,7 +106,6 @@ func present(paint: Dictionary) -> void:
 	$Window/Content/Body/Accept.visible = window_keys
 	$Window/Content/Body/Back.visible = window_keys
 	var open: bool = state == OPEN_PHASE
-	$Content.visible = open
 	if not open:
 		return
 	var selected: int = int(paint.get("settings_selected", 0))
