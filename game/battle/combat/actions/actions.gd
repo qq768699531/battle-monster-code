@@ -43,7 +43,7 @@ func clear() -> void:
 func add_button(_x: float, text: String, callback: Callable, enabled := true) -> void:
 	var names := {"攻击": "Commands/Attack", "技能": "Commands/Skill",
 		"防御 ↑": "Commands/Guard", "逃跑": "Commands/Flee", "道具": "Commands/Item",
-		"确认结果": "ConfirmResult", "返回标题": "ReturnTitle", "返回地图": "ReturnTitle"}
+		"确认结果": "ConfirmResult", "返回标题": "ReturnTitle"}
 	var button: Button = get_node(names[text])
 	if button == $ReturnTitle:
 		button.text = text

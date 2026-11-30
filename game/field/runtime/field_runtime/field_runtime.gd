@@ -3717,7 +3717,6 @@ func _battle_settlement_drops(settlement: RefCounted) -> void:
 func _battle_abandoned(outcome: Dictionary) -> void:
 	_apply_captures(outcome)
 	if _battle_id == -2:
-		note = "本战资料未完整还原，已返回地图；未结算、未改变队员数值。"
 		_return_from_wild_battle()
 		return
 	_stop("原战斗视图到达未迁移边界；未跳过战斗或发放奖励。")

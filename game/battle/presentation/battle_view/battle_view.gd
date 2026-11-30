@@ -6,8 +6,8 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## Godot players animate poses and schedule display steps; results await confirmation.
 
 signal completed(outcome: Dictionary)
-## 逃跑／放弃：结局是回野外地图（`field_runtime._battle_abandoned()`）。边界页只在逃生战
-## （`allow_flee`）才走这条；事件战的边界页回标题（`title_requested`）。
+## 逃跑／放弃：结局是回野外地图（`field_runtime._battle_abandoned()`）；事件战由系统菜单
+## 回标题（`title_requested`）。
 ## `outcome` 与 `completed` 同形：`items`（道具号 → 个数）是原生在战斗内使用时就已经
 ## `Item_stdDel`／`Item_stdDels` 写回的东西（`Battle_Capture_Action_IsCapture:123`、
 ## `Battle_Die_mKeyPressed` 的 `0x31DD0`），`captures` 是捕获成功、原生第 21 帧就
@@ -284,15 +284,10 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_recoil.clear()
 	_deferred_graves.clear()
 	_fade.clear()
-	if battle == null or not is_instance_valid(_assets):
-		_boundary("世界资源尚未初始化")
-		return false
 	_presentation = Presentation.new(_assets)
 	if _resources == null:
 		_resources = Resources.new()
-		if not _resources.initialize(_assets):
-			_boundary(_resources.last_error)
-			return false
+		_resources.initialize(_assets)
 	$Field.configure(_assets)
 	# 原生 `BattleCanvas_load:56`：当前地图（`Map_worldGET`）的图标选背景，`Battle_Map_resLOAD` 装层。
 	$Field.present_backdrop(int(_progress.get("mapId", 0)))
@@ -300,18 +295,12 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$SysMenu.reset()
 	_sys_ready = $SysMenu.configure(_assets)
 	_display_balls = battle.balls.duplicate(true)
-	if not battle.support_error().is_empty():
-		_boundary(battle.support_error())
-		return false
 	for index in range(battle.balls.size()):
 		var ball: Dictionary = battle.balls[index]
 		if ball.is_empty():
 			_poses.append({})
 			continue
 		var species := int(ball.species)
-		if not BattleSpeciesTable.has(Battle.combat_species(species)):
-			_boundary("本战角色缺少动作分段：%d" % species)
-			return false
 		ball.direction = 0 if index < 3 else 1
 		# 待机／受击必播；攻击段、技能段与分身段按该物种的导出数据取（`battle-species.tres`），
 		# 所以 20／21 乃至物种自带的 22、23 都由数据决定，不再按物种写死。
@@ -324,7 +313,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		_poses.append({"action": AniAction.Clip.IDLE, "frame": 0})
 	_display_balls = battle.balls.duplicate(true)
 	_next()
-	return phase != "boundary"
+	return not _closed
 
 
 static func animation_path(species: int) -> String:
@@ -334,9 +323,6 @@ static func animation_path(species: int) -> String:
 func _load_action(species: int, action: int) -> bool:
 	var identity := animation_path(species)
 	var scene_path := MonsterAnimation.scene_path(identity)
-	if not ResourceLoader.exists(scene_path):
-		_boundary("怪物 Scene 无法加载：%s" % scene_path)
-		return false
 	# 帧数由 `MonsterAnimation` 从 ANI 场景状态里一次性读出并静态缓存，
 	# 不再为「物种 × 动作」各实例化一份场景。
 	var count := int(MonsterAnimation.frame_counts(identity).get(action, 0))
@@ -620,9 +606,8 @@ func _open_result() -> void:
 		battle._random, auto_mode, event_drop)
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.items_reached.connect(_result_items_reached, CONNECT_ONE_SHOT)
-	if not $Result.open(settlement, _presentation, _progress,
-			13 if battle.allow_flee else 14):
-		_boundary("战斗结算窗口无法打开")
+	$Result.open(settlement, _presentation, _progress,
+		13 if battle.allow_flee else 14)
 
 
 func _result_items_reached() -> void:
@@ -718,7 +703,7 @@ func _choose(action: String) -> void:
 
 func _unsupported(feature: String) -> void:
 	# 这些分支在原生流程里已实现，没有对应的 `Game_infoInit` 调用点；提示仍需可见，
-	# 所以沿用全局提示栈（面板只留给边界态）。
+	# 所以沿用全局提示栈。
 	_set_note("%s尚未接通；未消耗行动、物品或保存。" % feature)
 	_refresh_display()
 
@@ -816,8 +801,6 @@ func press(key: String) -> void:
 			$Flee.move_selection(-1 if key in ["ArrowLeft", "ArrowUp"] else 1)
 		elif confirm:
 			$Flee.accept()
-	elif phase == "boundary" and (confirm or key == "Escape"):
-		_boundary_exit()
 	elif phase == "capture_result":
 		# 原生 `Battle_Capture_Action_mKeyPressed`：只有结果窗稳态时 OK 才关窗（相位 4 → -1）。
 		if confirm and not $CaptureBox.is_transitioning():
@@ -828,11 +811,6 @@ func press(key: String) -> void:
 		elif not $Field.hud_exited():
 			# 原生状态 26 子状态 0（开窗前）不响应确认：滑出动画期间按确认不能直接回地图。
 			pass
-		elif confirm:
-			# 结算模型没建起来（`_open_result` 的前置条件不成立，或 `$Result.open()` 被拒收）：
-			# 原生状态 26 没有「不结算就离开」这一支，所以显式落到边界页，不许静默 `_finish()`
-			# 把这一战的奖励吞掉——那会让「结算窗口没出现」变成「什么都没发生就回了野外」。
-			_boundary("战斗结算窗口未打开")
 	elif phase == "command":
 		if key == "Escape":
 			_open_sys_menu()
@@ -1003,7 +981,7 @@ func _item_message(code: int) -> String:
 ## 判定与步骤都在 `battle.capture`，这里只管扣球、演出与把入包记录带给调用方。
 ## 原生在 `Battle_Capture_Action_IsCapture` 里先 `Item_stdDel(item, 1, 1)`，判定失败也照样消耗。
 func _run_capture() -> void:
-	if phase in ["action", "result", "boundary"] or _closed:
+	if phase in ["action", "result"] or _closed:
 		return
 	phase = "action"
 	_clear_buttons()
@@ -1016,7 +994,7 @@ func _run_capture() -> void:
 	_capture_ball = shown[target].duplicate(true) if target >= 0 and target < shown.size() else {}
 	var response: Dictionary = battle.capture(selected_item, target)
 	if not response.get("ok", false):
-		_boundary(str(response.get("error", "原捕获不受支持")))
+		_unsupported(str(response.get("error", "原捕获不受支持")))
 		return
 	_steps = response.steps
 	_capture_caught = bool(response.get("caught", false))
@@ -1057,7 +1035,7 @@ func _item_chosen(item: Dictionary) -> void:
 
 
 func _run(action: String, chosen_target: int) -> void:
-	if phase in ["action", "result", "boundary"] or _closed:
+	if phase in ["action", "result"] or _closed:
 		return
 	phase = "action"
 	_clear_buttons()
@@ -1066,7 +1044,7 @@ func _run(action: String, chosen_target: int) -> void:
 	var before: Array = battle.balls.duplicate(true)
 	var response: Dictionary = battle.act(action, chosen_target, _frame_counts)
 	if not response.get("ok", false):
-		_boundary(str(response.get("error", "原行动不受支持")))
+		_unsupported(str(response.get("error", "原行动不受支持")))
 		return
 	_steps = response.steps
 	_display_balls = battle.balls.duplicate(true)
@@ -1144,8 +1122,8 @@ func _render_step(step: Dictionary) -> void:
 					later_hit = true
 		if not later_hit:
 			_display_balls[index].direction = battle.balls[index].direction
-		# 逐次伤害只是场上数字（原生 `Param_dmgNUMBER` 的 kind 14 对象）：既不进提示栈，
-		# 也不画在战斗面板上（面板只留给边界态）。
+		# 逐次伤害只是场上数字（原生 `Param_dmgNUMBER` 的 kind 14 对象）：不进提示栈，
+		# 也不画在战斗面板上。
 	_refresh_recoil()
 	# 捕获演出的每个分镜（原生 `Battle_Capture_Hide_*`／`Battle_Capture_Action_*`）：
 	# 退场位移、淡入淡出、主角投球都交给 `$Field.capture_frame`；结果帧才在目标身上放
@@ -1396,7 +1374,7 @@ func _defeat_confirmed() -> void:
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
 func _defeat_revive() -> void:
 	if not battle.revive():
-		_boundary("战斗已不在败北状态，无法复活")
+		_unsupported("战斗已不在败北状态，无法复活")
 		return
 	var item_id := Battle.revive_item_id()
 	_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
@@ -1474,7 +1452,10 @@ func _flee_chosen(accepted: bool) -> void:
 	# 答案字段；关窗（相位 −4）后 `Battle_Run_mRun` 才重开窗显示 msg 8／9。
 	var response: Dictionary = battle.flee()
 	if not response.ok:
-		_boundary(str(response.error))
+		# 逃跑被拒（事件战／演示模式）：关窗回指令，只用提示栈说原因。
+		_flee_after_close = "command"
+		$Flee.close_window()
+		_unsupported(str(response.error))
 		return
 	_flee_escaped = bool(response.escaped)
 	_flee_after_close = "result"
@@ -1552,38 +1533,9 @@ func _exit_payload() -> Dictionary:
 	return {"items": _used_items.duplicate(), "captures": _captures.duplicate(true)}
 
 
-func _boundary(message: String) -> void:
-	phase = "boundary"
-	$Info.hide()
-	$Items.hide()
-	# 胜利进场已经收掉指令条（`_begin_victory` 的 `$Actions.hide()`），而边界页的出口按钮挂在
-	# `$Actions` 上；不亮回来这颗按钮就看不见，只剩 Enter／Escape 能走。
-	$Actions.show()
-	_steps.clear()
-	_auxiliary.clear()
-	_clear_buttons()
-	var destination := "地图" if not _boundary_exits_to_title() else "标题"
-	_set_note("原战斗边界：%s\n返回%s不会结算或推进战斗。" % [message, destination])
-	_button(200, "返回" + destination, _boundary_exit)
-	_refresh_display()
-
-
-## 边界页的文案与确认出口共用这一条判据：逃生战（`allow_flee`，`wild_encounters.gd` 只给野外战
-## 打开）回地图，事件战回标题——原生那条是 `Game_out()` 的 `EFC_mainSetNEXT(CANVAS_PRIME, 10)`。
-func _boundary_exits_to_title() -> bool:
-	return battle == null or not battle.allow_flee
-
-
-func _boundary_exit() -> void:
-	if _boundary_exits_to_title():
-		_exit_to_title()
-	else:
-		_abandon()
-
-
 ## 战斗里的文字提示统一走原生全局提示栈（`Game_infoInit` / `Game_infoDraw`，
-## 见 `wiki\ui\message-stack.md`）：原生给每条消息先铺半透明黑底再画字，战斗窗不再自己
-## 持有一块边界浮层。逐次伤害（`Param_dmgNUMBER` 的场上数字）与加载占位两条通道都不走，
+## 见 `wiki\ui\message-stack.md`）：原生给每条消息先铺半透明黑底再画字，战斗窗不自己
+## 持有一块浮层。逐次伤害（`Param_dmgNUMBER` 的场上数字）与加载占位两条通道都不走，
 ## 见各自的调用点注释。
 func _set_note(text: String) -> void:
 	# 空串由 `MessageStack.notify` 自己忽略（原生不会推空消息）。
