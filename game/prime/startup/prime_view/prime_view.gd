@@ -10,8 +10,6 @@ extends Node2D
 ## 子页统一实现 `present(paint)`；需要命中区的页再实现 `regions(paint)`，不在本页范围时返回空。
 ## 命中区优先级＝`_region_pages` 的顺序，对话框／警告浮层最后覆盖整页。
 
-const Msg = preload("res://engine/ui/msg/msg.gd")
-
 ## 子页里的窗框（`settings_view` 本身、各页的 `Frame`）是 `WindowTransition`，它们自己管入栈；
 ## 宿主不再按场景号替它们登记。
 
@@ -34,17 +32,16 @@ const Msg = preload("res://engine/ui/msg/msg.gd")
 @onready var _request: Node = $Request
 @onready var _slots: Node = $Slots
 
-var messages: Dictionary = {}
 var regions: Array[Dictionary] = []
 var last_error := ""
 
 
 ## 各页自己装自己的贴图／文案；任何一页失败就把它自己的 `last_error` 交出去。
 func configure(catalog: Object) -> bool:
-	messages = catalog.text_messages(Msg.SOURCE)
 	_notice.bind_network_pages(_slots, $BattleZone, $Market, $Island, $Mail)
+	_request.configure(catalog)
 	for page: Node in _configure_pages:
-		if not page.configure(catalog, messages):
+		if not page.configure(catalog):
 			last_error = str(page.get("last_error"))
 			if last_error.is_empty():
 				last_error = "Prime page failed: %s" % page.name
@@ -56,7 +53,7 @@ func configure(catalog: Object) -> bool:
 func present(paint: Dictionary) -> void:
 	for page: Node in _pages:
 		page.present(paint)
-	_request.present_page(paint, messages)
+	_request.present_page(paint)
 	if _dialogs.overlay_active(paint):
 		regions.assign(_dialogs.regions(paint))
 	else:

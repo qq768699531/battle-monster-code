@@ -105,9 +105,9 @@ func _ready() -> void:
 	$List.set_content($Body)
 	$List.hide()
 	$Prompt.hide()
-	for window: Node in [$List, $Prompt, $Settings, $Method/Frame]:
+	for window: Node in [$List, $Prompt, $Settings.window, $Method/Frame]:
 		window.transition_finished.connect(_transition_finished)
-	$Settings.phase_changed.connect(_phase_changed)
+	$Settings.window.phase_changed.connect(_phase_changed)
 	$Method/Frame.phase_changed.connect(_phase_changed)
 	$List/Content/Body/Option0.pressed.connect(_select.bind(0))
 	$List/Content/Body/Option1.pressed.connect(_select.bind(1))
@@ -124,9 +124,9 @@ func configure(assets: Node) -> bool:
 	if not _load_help_pages():
 		push_error("战斗系统菜单：skt/method.fxt 无法解析为标题／正文对。")
 		return false
-	if not $Settings.configure(assets, messages):
+	if not $Settings.configure(assets):
 		return false
-	if not $Method.configure(assets, messages):
+	if not $Method.configure(assets):
 		return false
 	_render_list()
 	return true
@@ -151,7 +151,7 @@ func is_open() -> bool:
 
 ## 新的战斗开始时复位（`battle_view.start()` 会调）：停掉残留的开合动画并整层收回。
 func reset() -> void:
-	for window: Node in [$List, $Prompt, $Settings, $Method/Frame]:
+	for window: Node in [$List, $Prompt, $Settings.window, $Method/Frame]:
 		window.get_node("AnimationPlayer").stop()
 	_leave()
 
@@ -310,7 +310,7 @@ func _close_to(next: int, next_cursor: int = 0, exit_after := false) -> void:
 		Page.CLEAR:
 			$List.close_window()
 		Page.SETUP:
-			$Settings.close_window()
+			$Settings.window.close_window()
 		Page.METHOD:
 			$Method/Frame.close_window()
 		Page.MAINMENU:
@@ -349,7 +349,7 @@ func _enter(next: int) -> void:
 			# `BattleCanvas_SetNext` 进新状态时把 transition_parameter 及其 +1..+5 清零，
 			# 所以每次进环境设定都从第 0 行开始。
 			settings_selected = 0
-			$Settings.open_window()
+			$Settings.window.open_window()
 		Page.METHOD:
 			_help_index = 0
 			_help_scroll = 0
@@ -375,7 +375,7 @@ func _leave() -> void:
 
 func _busy() -> bool:
 	return $List.is_transitioning() or $Prompt.is_transitioning() or \
-		$Settings.is_transitioning() or $Method/Frame.is_transitioning()
+		$Settings.window.is_transitioning() or $Method/Frame.is_transitioning()
 
 
 func _phase_changed(_value: int) -> void:
@@ -389,7 +389,7 @@ func _refresh_pages() -> void:
 	match page:
 		Page.SETUP:
 			$Settings.present({"scene": PrimeConstants.SETTINGS,
-				"window_state": $Settings.phase, "settings": settings,
+				"window_state": $Settings.window.phase, "settings": settings,
 				"settings_selected": settings_selected})
 		Page.METHOD:
 			$Method.present({"scene": PrimeConstants.METHOD,

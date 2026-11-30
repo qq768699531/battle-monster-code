@@ -258,4 +258,80 @@ enum Id {
 	NET_CONFIRM_TITLE = 567,     ## 「确认支付」（`Menu_win_Box2_DrawSelectCash` 的标题）
 	NET_CONFIRM_BUY = 568,       ## 「要买这个道具吗?」（付款窗正文，现金档 ≤ 3）
 	NET_CONFIRM_PAY_AGAIN = 570, ## 「再次确认支付.」（付款窗正文，其余档位）
+	## 标题菜单五项（原生 `Prime_Title_mKeyPressed` 的 383–387，见 `TitleRuntime.TITLE_TEXT_IDS`）。
+	TITLE_MENU_START = 383,     ## 开始游戏
+	TITLE_MENU_SETTINGS = 384,  ## 环境设定
+	TITLE_MENU_HELP = 385,      ## 帮助
+	TITLE_MENU_SUPPORT = 386,   ## 支持
+	TITLE_MENU_NETWORK = 387,   ## 网络连接
+	## 环境设定页（原生 `Menu_Setup_*`）：202–206 是五行标题，208–210 是「声音」三取值，
+	## 211／212 是「画面」两取值，213 是页标题。
+	SETTINGS_SPEED = 202,          ## 速度
+	SETTINGS_SOUND = 203,          ## 声音
+	SETTINGS_VOLUME = 204,         ## 音量
+	SETTINGS_VIBRATION = 205,      ## 震动
+	SETTINGS_DISPLAY = 206,        ## 画面
+	SETTINGS_SOUND_ALL = 208,      ## 全部
+	SETTINGS_SOUND_EFFECTS = 209,  ## 音效
+	SETTINGS_SOUND_MUSIC = 210,    ## 背景音
+	SETTINGS_DISPLAY_VIVID = 211,  ## 鲜明的
+	SETTINGS_DISPLAY_SOFT = 212,   ## 柔和的
+	SETTINGS_TITLE = 213,          ## 环境设定
+	HELP_TITLE = 214,              ## 帮助
+	SUPPORT_TITLE = 215,           ## 游戏咨询
+	## 网络页（原生 `Prime_Notice_*`／`Prime_Network_*`）：216 是附加情报费说明，
+	## 219–221 是三个提示页的标题，222–224 是对应的小标题，225 是「连接服务器 %s」，
+	## 244–248 是五个入口，249 是连接中，398 是连接确认。
+	NETWORK_FEE_NOTICE = 216,
+	NOTICE_TITLE_NETWORK = 219,     ## 网络
+	NOTICE_TITLE_PRESENT = 220,     ## 送礼物
+	NOTICE_TITLE_ZONE = 221,        ## 进入游戏
+	NOTICE_HEADING_NETWORK = 222,   ## 网络
+	NOTICE_HEADING_PRESENT = 223,   ## 送礼物
+	NOTICE_HEADING_ZONE = 224,      ## 进入游戏
+	NETWORK_CONNECT_SERVER = 225,  ## 为了使用,连接服务器 %s
+	NETWORK_BATTLE_ZONE = 244,     ## 战斗区域
+	NETWORK_MARKET = 245,          ## 精灵市场
+	NETWORK_ISLAND = 246,          ## 未知岛
+	NETWORK_MAIL = 247,            ## 邮箱
+	NETWORK_MENU = 248,            ## 网络
+	NETWORK_CONNECTING = 249,      ## 连接中...
+	NETWORK_CONNECT_PROMPT = 398,  ## 要连接吗?
+	## 网络子页（市场／未知岛／邮箱）的标题与按钮。
+	MARKET_TITLE = 279,            ## 精灵市场
+	MARKET_SELL = 280,             ## 出售
+	MARKET_BUY = 281,              ## 购买
+	MARKET_SELL_MONSTER = 282,     ## 出售精灵
+	ISLAND_TITLE = 301,            ## 未知岛
+	ISLAND_MY = 302,               ## My未知岛
+	ISLAND_RANDOM_VISIT = 303,     ## 随机访问
+	ISLAND_FAVORITE = 304,         ## 喜欢
+	ISLAND_MY_INFO = 306,          ## My未知岛信息
+	ISLAND_MY_VISITS = 307,        ## My访问次数
+	ISLAND_VISITS_COUNT = 308,     ## %d次
+	ISLAND_TOTAL_VISITS = 309,     ## 总访问次数
+	MAIL_TITLE = 329,              ## 邮箱
+	MAIL_GIFT_BALL = 325,          ## 赠送精灵球
+	MAIL_GIFT_MONEY = 326,         ## 赠送金币
+	MAIL_GIFT_ITEM = 327,          ## 赠送礼物
+	## 战斗区域页（原生 `Prime_Network_DrawBattleZone` 一类）：250–257 是小标题，258–263 是六个按钮。
+	BATTLE_ZONE_MY_RANK = 250,        ## 我的排名
+	BATTLE_ZONE_RANK_CHANGE = 251,    ## 排名 变动
+	BATTLE_ZONE_RANK_RECORD = 253,    ## 排名战战绩
+	BATTLE_ZONE_FRIENDLY_RECORD = 256, ## 友谊战 战绩
+	BATTLE_ZONE_OFFLINE_RESULT = 257, ## 离线中 战斗 结果
+	BATTLE_ZONE_QUICK = 258,          ## 快速战斗
+	BATTLE_ZONE_RANKED = 259,         ## 排名战
+	BATTLE_ZONE_FRIENDLY = 260,       ## 友谊战
+	BATTLE_ZONE_CHALLENGE = 261,      ## 挑战赛
+	BATTLE_ZONE_RANKING = 262,        ## 排行
+	BATTLE_ZONE_RECORD = 263,         ## 战斗记录
+	## 模态框与警告（原生 `Prime_Warning_*` 的 `JC_fxt2Return`）。
+	MODAL_DELETE_SAVE = 391,       ## 要删除以前的存档吗?
+	MODAL_DELETE_DONE = 392,       ## 以前的存档删除成功.
+	WARNING_BALL_STORAGE_FULL = 134,   ## 保管精灵的空间不足
+	WARNING_CANNOT_BUY = 135,          ## 不能再购买了
+	WARNING_ITEM_STORAGE_FULL = 136,   ## 保管道具的空间不足
+	WARNING_GXG_UNSUPPORTED = 144,     ## 暂不支持GXGplayer机型
+	WARNING_VERSION_SUPPORTED = 145,   ## 该机型支持现在的版本
 }

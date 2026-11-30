@@ -11,7 +11,7 @@ func test_present_open_phase_shows_window_content() -> void:
 	var view: Control = SettingsScene.instantiate()
 	add_child_autofree(view)
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
-	assert_true(view.configure(catalog, catalog.text_messages(Msg.SOURCE)), "设定页配置成功")
+	assert_true(view.configure(catalog), "设定页配置成功")
 	view.present({"scene": 12, "window_state": 4, "settings": SettingsStore.load_settings(),
 		"settings_selected": 0, "settings_touch_style": TouchControls.Style.PRIME_WINDOW})
 	assert_true(view.window.is_transitioning(), "present 触发通用窗口的 open 动画")

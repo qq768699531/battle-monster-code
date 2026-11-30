@@ -8,7 +8,12 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const NetworkView = preload("res://game/prime/network/network_view/network_view.gd")
-var messages: Dictionary = {}
+var _catalog: Object
+## 三个提示页的标题与小标题（原生 `JC_fxt2Return(219..221)` 与 `(222..224)`）。
+const NOTICE_TITLES := {C.NETWORK: Msg.Id.NOTICE_TITLE_NETWORK,
+	C.PRESENT: Msg.Id.NOTICE_TITLE_PRESENT, C.ZONE: Msg.Id.NOTICE_TITLE_ZONE}
+const NOTICE_HEADINGS := {C.NETWORK: Msg.Id.NOTICE_HEADING_NETWORK,
+	C.PRESENT: Msg.Id.NOTICE_HEADING_PRESENT, C.ZONE: Msg.Id.NOTICE_HEADING_ZONE}
 var last_error := ""
 ## 网络页的同伴页：市场／未知岛／邮箱／战场区域／存档槽，由宿主 `configure()` 一次性绑定。
 var _slots: Node
@@ -22,8 +27,13 @@ var _mail: Node
 @onready var _back_origin: Vector2 = $Back.position
 
 
-func configure(catalog: Object, texts: Dictionary) -> bool:
-	messages = texts
+func _text(id: int) -> String:
+	return _catalog.text_message(Msg.SOURCE, id)
+
+
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
+	$Network.configure(catalog)
 	if not ($Accept.configure_option(catalog, 0) and $Back.configure_option(catalog, 1)):
 		last_error = "Prime notice footer sprites are unavailable."
 		return false
@@ -93,8 +103,8 @@ func notice_resource(target: int) -> Dictionary:
 	if target not in [C.NETWORK, C.PRESENT, C.ZONE]:
 		push_error("Unknown Prime notice scene: %d" % target)
 		return {}
-	var heading: String = messages[222 if target == C.NETWORK else (223 if target == C.PRESENT else 224)]
-	var body: String = heading + (messages[225] % messages[216])
+	var heading: String = _text(NOTICE_HEADINGS[target])
+	var body: String = heading + (_text(Msg.Id.NETWORK_CONNECT_SERVER) % _text(Msg.Id.NETWORK_FEE_NOTICE))
 	var layout := UI.TextLayout.layout(body, UI.UI_FONT, UI.FONT_SIZE, 196, true)
 	if not layout.error.is_empty():
 		push_error(layout.error)
@@ -102,9 +112,9 @@ func notice_resource(target: int) -> Dictionary:
 	var lines: Array[String] = []
 	for line: Dictionary in layout.lines:
 		lines.append(line.text)
-	return {"title": messages[219 if target == C.NETWORK else (220 if target == C.PRESENT else 221)],
+	return {"title": _text(NOTICE_TITLES[target]),
 		"heading": heading, "lines": lines, "rich_lines": layout.lines,
-		"wait_text": messages[249]}
+		"wait_text": _text(Msg.Id.NETWORK_CONNECTING)}
 
 
 func present(paint: Dictionary) -> void:
@@ -127,14 +137,14 @@ func present(paint: Dictionary) -> void:
 	$Frame.window_size = Vector2i(panel.size)
 	$Frame.phase = state
 	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	$Title.text = messages[244] if paint.get("network_battle_zone", false) else paint.notice.title
+	$Title.text = _text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title
 	var content_visible := state in UI.BODY_PHASES
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))
 	$Network.visible = content_visible and show_network
 	$Body.visible = content_visible and not show_network
 	if $Network.visible:
-		$Network.present(paint, messages)
+		$Network.present(paint)
 	if $Body.visible:
 		$Body.present(paint, rect)
 	$Accept.visible = state == 4

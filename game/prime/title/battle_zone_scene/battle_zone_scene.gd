@@ -10,7 +10,15 @@ const SCENE_PATH := "res://game/prime/title/battle_zone/battle_zone.tscn"
 
 var last_error := ""
 var _battle_headings: Dictionary = {}
-var _messages: Dictionary = {}
+var _catalog: Object
+## 五个小标题（原生 `JC_fxt2Return(250／251／253／256／257)`）。
+const HEADING_IDS: Array[int] = [Msg.Id.BATTLE_ZONE_MY_RANK, Msg.Id.BATTLE_ZONE_RANK_CHANGE,
+	Msg.Id.BATTLE_ZONE_RANK_RECORD, Msg.Id.BATTLE_ZONE_FRIENDLY_RECORD,
+	Msg.Id.BATTLE_ZONE_OFFLINE_RESULT]
+## 六个入口按钮（原生 `JC_fxt2Return(258 + 序号)`）。
+const BUTTON_IDS: Array[int] = [Msg.Id.BATTLE_ZONE_QUICK, Msg.Id.BATTLE_ZONE_RANKED,
+	Msg.Id.BATTLE_ZONE_FRIENDLY, Msg.Id.BATTLE_ZONE_CHALLENGE, Msg.Id.BATTLE_ZONE_RANKING,
+	Msg.Id.BATTLE_ZONE_RECORD]
 static var _default_button_rects: Array[Rect2i] = []
 
 
@@ -20,14 +28,15 @@ func _ready() -> void:
 	get_node("TitlePreview").visible = preview
 
 
-func configure(_catalog: Object, messages: Dictionary) -> bool:
-	_messages = messages
-	for id in [250, 251, 253, 256, 257]:
-		if not messages.get(id) is String:
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
+	for id: int in HEADING_IDS:
+		var text: String = _catalog.text_message(Msg.SOURCE, id)
+		if text.is_empty():
 			last_error = "Battle-zone text is unavailable: %d" % id
 			push_error(last_error)
 			return false
-		var layout := TextLayout.layout(messages[id], UI_THEME.default_font,
+		var layout := TextLayout.layout(text, UI_THEME.default_font,
 			UI_THEME.default_font_size, 0, false, Color("#FFFFAD"))
 		if not layout.error.is_empty():
 			last_error = layout.error
@@ -44,12 +53,12 @@ func present(paint: Dictionary) -> void:
 		return
 	get_node("Buttons").notification(Container.NOTIFICATION_SORT_CHILDREN)
 	get_node("Statistics/Rows").notification(Container.NOTIFICATION_SORT_CHILDREN)
-	get_node("Statistics/Heading").set_line(_battle_headings[250])
+	get_node("Statistics/Heading").set_line(_battle_headings[Msg.Id.BATTLE_ZONE_MY_RANK])
 	for row in get_node("Statistics/Rows").get_children():
 		row.present(_battle_headings, paint.get("network_battle_stats", {}))
 	var buttons := get_node("Buttons").get_children()
 	for index in range(buttons.size()):
-		buttons[index].caption = _messages[258 + index]
+		buttons[index].caption = _catalog.text_message(Msg.SOURCE, BUTTON_IDS[index])
 		buttons[index].selected = index == int(paint.get("network_battle_selected", 0))
 
 

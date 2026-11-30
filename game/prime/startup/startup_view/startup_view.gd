@@ -29,12 +29,16 @@ const StartupRuntime = preload("res://game/prime/startup/startup_runtime/startup
 ## 原生 `Prime_NotMem_mPaint@0x6A53C:7-8` 的 `JC_fxt2Return(562)`／`(563)`；
 ## `Prime_NotSpace_mPaint@0x6925C:7-8` 的 `(361)`／`(362)`。记录号统一在 `Msg.Id`。
 @export var center := Vector2.ZERO
-var messages: Dictionary = {}
+var _catalog: Object
 
 
-func configure(_catalog: Object, texts: Dictionary) -> bool:
-	messages = texts
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
 	return true
+
+
+func _text(id: int) -> String:
+	return _catalog.text_message(Msg.SOURCE, id)
 
 
 ## 标题／正文记录号：原生两页共用同一绘制入口，只换文案。
@@ -49,7 +53,7 @@ func _body_id(scene_index: int) -> int:
 func startup_layout(paint: Dictionary) -> Dictionary:
 	var width := int($Content.size.x)
 	var text_width := Layout.content_text_width(width, $Content/Lines)
-	var lines := Layout.wrap_text(messages[_body_id(paint.scene)], text_width, Layout.UI_FONT)
+	var lines := Layout.wrap_text(_text(_body_id(paint.scene)), text_width, Layout.UI_FONT)
 	var height: int = $Content/Lines.line_step() * lines.size() + int($Content.get_meta("vertical_padding"))
 	var rect := Rect2i(Vector2i(center - Vector2(width, height) / 2), Vector2i(width, height))
 	return {"rect": rect, "lines": lines, "divider": rect.end.y + int($Content/Footer.offset_top)}
@@ -62,11 +66,11 @@ func present(paint: Dictionary) -> void:
 	var layout := startup_layout(paint)
 	$Content.position = layout.rect.position
 	$Content.size = layout.rect.size
-	$Content/Heading.text = messages[_title_id(paint.scene)]
+	$Content/Heading.text = _text(_title_id(paint.scene))
 	$Content/Lines.present(layout.lines)
 	$Content/Footer.present(int(paint.startup_elapsed_ms),
 		paint.scene == C.NOT_MEM and paint.startup_elapsed_ms <= StartupRuntime.PROGRESS_FULL_MS,
-		messages[Msg.Id.CONFIRM_OK],
+		_text(Msg.Id.CONFIRM_OK),
 		float(paint.get("startup_load_ratio", 1.0)))
 
 

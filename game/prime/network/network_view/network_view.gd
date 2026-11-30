@@ -6,7 +6,21 @@ const BattleZoneView = preload("res://game/prime/title/battle_zone_scene/battle_
 const MarketView = preload("res://game/prime/pages/market_view/market_view.gd")
 const IslandView = preload("res://game/prime/pages/island_view/island_view.gd")
 const MailView = preload("res://game/prime/pages/mail_view/mail_view.gd")
+## 五个入口按钮（原生 `JC_fxt2Return(244 + 序号)`）。
+const BUTTON_IDS: Array[int] = [Msg.Id.NETWORK_BATTLE_ZONE, Msg.Id.NETWORK_MARKET,
+	Msg.Id.NETWORK_ISLAND, Msg.Id.NETWORK_MAIL, Msg.Id.NETWORK_MENU]
+
+var _catalog: Object
 static var _scene_geometry: Dictionary = {}
+
+
+func configure(catalog: Object) -> void:
+	_catalog = catalog
+	$Message.configure(catalog)
+
+
+func _text(id: int) -> String:
+	return _catalog.text_message(Msg.SOURCE, id)
 
 
 static func geometry() -> Dictionary:
@@ -114,7 +128,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	return result
 
 
-func present(paint: Dictionary, messages: Dictionary) -> void:
+func present(paint: Dictionary) -> void:
 	var detail: bool = paint.get("network_detail", false)
 	var battle: bool = paint.get("network_battle_zone", false)
 	$Detail.visible = detail
@@ -125,11 +139,11 @@ func present(paint: Dictionary, messages: Dictionary) -> void:
 	if $Buttons.visible:
 		var buttons := $Buttons.get_children()
 		for index in range(buttons.size()):
-			buttons[index].caption = messages[244 + index]
+			buttons[index].caption = _text(BUTTON_IDS[index])
 			buttons[index].selected = index == int(paint.network_selected)
 	$Message.visible = $Buttons.visible and paint.get("network_request_pending", false)
 	if $Message.visible:
-		$Message.present(paint, network_message_layout(paint), messages[138])
+		$Message.present(paint, network_message_layout(paint), _text(Msg.Id.CONFIRM_OK))
 
 
 static func network_message_layout(paint: Dictionary) -> Dictionary:

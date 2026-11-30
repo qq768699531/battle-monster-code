@@ -11,6 +11,7 @@ extends Control
 ## paint 里的 `settings_touch_style` 含 `Mask.WINDOW_KEYS` 时才画；游戏内 OPTION 的 style 35
 ## 不画它，改用窗外的半透明摇杆与 OK／CLR。
 
+const Msg = preload("res://engine/ui/msg/msg.gd")
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const TOUCH_CONTROLS := preload("res://game/field/runtime/touch_controls/touch_controls.tscn")
@@ -27,18 +28,20 @@ const NATIVE_TRACK_VALUE := Color("#196485")
 const ARROW_SPRITES: Array[String] = ["common/ui_name/frame-001", "common/ui_name/frame-002"]
 const ARROW_SOURCE_COLORS: Array[Color] = [Color("#00DBFF"), Color("#FFB251")]
 
-var messages: Dictionary = {}
 var _active_arrows: Array[Texture2D] = []
 var _inactive_arrows: Array[Texture2D] = []
 var _touch_panel: Array[Dictionary] = []
+var _catalog: Object
 ## 上一帧的 `window_state`：开／关只在跨过 0 的那一帧播一次动画。
 var _window_state := 0
 
 
-func configure(catalog: Object, texts: Dictionary) -> bool:
-	messages = texts
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
 	if not _load_arrows(catalog):
 		return false
+	for index in range(ROW_COUNT):
+		get_node("Window/Content/Body/Row%d" % index).configure(catalog)
 	return $Window/Content/Body/Accept.configure_option(catalog, 0) and $Window/Content/Body/Back.configure_option(catalog, 1)
 
 
@@ -109,7 +112,7 @@ func present(paint: Dictionary) -> void:
 		window.open_window()
 	elif closing:
 		window.close_window()
-	window.set_title(messages[213])
+	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.SETTINGS_TITLE))
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
 	$Window/Content/Body/Accept.visible = window_keys
 	$Window/Content/Body/Back.visible = window_keys
@@ -117,7 +120,7 @@ func present(paint: Dictionary) -> void:
 		return
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
-		get_node("Window/Content/Body/Row%d" % index).present(index, paint.settings, selected, messages,
+		get_node("Window/Content/Body/Row%d" % index).present(index, paint.settings, selected,
 			_active_arrows, _inactive_arrows)
 
 

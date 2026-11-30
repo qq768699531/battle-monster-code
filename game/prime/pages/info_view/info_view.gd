@@ -3,14 +3,14 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-var messages: Dictionary = {}
+var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Frame.window_size)
 @onready var _title_origin: Vector2 = $Title.position
 
 
-func configure(catalog: Object, texts: Dictionary) -> bool:
-	messages = texts
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
 	if not $Navigation.configure(catalog) or not $Back.configure_option(catalog, 1):
 		last_error = "Prime information navigation sprites are unavailable."
 		push_error(last_error)
@@ -38,7 +38,7 @@ func present(paint: Dictionary) -> void:
 	modulate.a = UI.phase_alpha(state)
 	$Frame.phase = state
 	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	$Title.text = messages[215]
+	$Title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.SUPPORT_TITLE)
 	$Body.visible = state in UI.BODY_PHASES
 	$Navigation.visible = $Body.visible
 	$Back.visible = state == 4

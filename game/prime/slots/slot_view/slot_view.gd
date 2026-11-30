@@ -10,7 +10,7 @@ var slot_progress: Array[Dictionary] = []
 var _slot_details: Array[Node2D] = []
 var _slot_window: Control
 var _portraits_released := true
-var messages: Dictionary = {}
+var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
 @onready var _title_origin: Vector2 = $Title.position
@@ -55,8 +55,8 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 	return live_regions(paint)
 
 
-func configure(catalog: Object, texts: Dictionary) -> bool:
-	messages = texts
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
 	_slot_window = $Window
 	_slot_details.assign([$Card0, $Card1])
 	if not $Names.configure(catalog) or \
@@ -79,6 +79,10 @@ func configure(catalog: Object, texts: Dictionary) -> bool:
 	return true
 
 
+func _text(id: int) -> String:
+	return _catalog.text_message(Msg.SOURCE, id)
+
+
 func slot_card_data(progress: Dictionary) -> Dictionary:
 	var parameter: Dictionary = progress.parameter
 	var identity := int(parameter.identity)
@@ -86,7 +90,7 @@ func slot_card_data(progress: Dictionary) -> Dictionary:
 		push_error("Prime slot identity has no exported NPC name: %d" % identity)
 		return {}
 	var title_id := MenuModel.guild_title_record(progress)
-	return {"heading": "%s %s" % [messages[title_id], _npc_records[identity].name_text],
+	return {"heading": "%s %s" % [_text(title_id), _npc_records[identity].name_text],
 		"level": int(parameter.level), "trait": int(parameter.trait)}
 
 
@@ -106,7 +110,7 @@ func present(paint: Dictionary) -> void:
 		$Window.phase = state
 		$Window.modulate.a = UI.phase_alpha(state)
 	$Title.visible = state != -4
-	$Title.text = messages[387 if network else 383]
+	$Title.text = _text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START)
 	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
 	$Title.modulate.a = UI.phase_alpha(state)
 	var details_visible := (saving and state in UI.BODY_PHASES) or (network and state in [3, 4])
