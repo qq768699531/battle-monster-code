@@ -505,6 +505,9 @@ func _ready() -> void:
 	_exp_bonus_hud = get_node("ExpBonus")
 	_exp_bonus_minutes = get_node("ExpBonus/Minutes")
 	_touch_view = get_node("TouchView")
+	# 面板的按键由控件自己报（纯 Godot 输入）：按下开始走／开菜单，抬起结束按住的方向。
+	_touch_view.key_pressed.connect(_on_touch_key_pressed)
+	_touch_view.key_released.connect(_on_touch_key_released)
 	_fade = get_node("Fade")
 	_cover = get_node("Cover")
 	_map_tint = get_node("MapTint")
@@ -1247,7 +1250,7 @@ func handle_touch(position: Vector2, phase: String) -> bool:
 		return false
 	var point := Vector2i(position)
 	if service_open():
-		return _service_touch(position, phase)
+		return false
 	if not narration.is_empty():
 		# 原生 `Evt_stdKEY:51-55`：字幕步骤只接受键码 35（确定），其余触控一律吞掉；
 		# 确定键＝直接结束整条指令（`+10` 置 1 → `Evt_stdPROC:168-171` 调 `Evt_scrFINAL`）。
@@ -1279,35 +1282,21 @@ func handle_touch(position: Vector2, phase: String) -> bool:
 			absi(point.y - _last_touch.y) <= 7:
 		return true
 	_last_touch = point
-	var keys: Array[int] = []
-	if not dialogue.is_empty():
-		var local_point := _chat_view.get_transform().affine_inverse() * Vector2(point)
-		var key: int = _chat_view.touch_key(local_point)
-		if key != 0:
-			keys.append(key)
-	else:
-		_touch_view.present(_field_touch_style(), _touch_key)
-		keys = _touch_view.touch_keys(_touch_view.get_transform().affine_inverse() * Vector2(point))
-	# KEY2 processes all matching regions in reverse registration order.
-	for key: int in keys:
-		if key == _touch_key:
-			continue
-		var previous_key := _touch_key
-		_touch_key = key
-		if TouchView.DIRECTIONS.has(previous_key):
-			_release_walk_direction(TouchView.DIRECTIONS[previous_key])
-		if not TouchView.DIRECTIONS.has(key):
-			_running = false
-		if not dialogue.is_empty():
-			_chat_view.set_touch_key(key)
-			if key == TouchCode.Key.OK:
-				confirm_dialogue()
-			elif key == ChatView.TouchKey.EXIT:
-				cancel_dialogue()
-		else:
-			_press_field_key(key)
+	# 面板已改成真实控件（自己的 `gui_input`），这里只剩对话窗贴图按钮的判点。
+	if dialogue.is_empty():
+		return false
+	var local_point := _chat_view.get_transform().affine_inverse() * Vector2(point)
+	var chat_key: int = _chat_view.touch_key(local_point)
+	if chat_key == 0:
+		return false
+	_touch_key = chat_key
+	_chat_view.set_touch_key(chat_key)
+	if chat_key == TouchCode.Key.OK:
+		confirm_dialogue()
+	elif chat_key == ChatView.TouchKey.EXIT:
+		cancel_dialogue()
 	_refresh()
-	return not keys.is_empty() or _field_touch_style() != 0
+	return true
 
 
 func _field_touch_style(allow_service: bool = false) -> int:
@@ -1325,30 +1314,9 @@ func _field_touch_style(allow_service: bool = false) -> int:
 	return TouchView.field_style(int(story.map.info.map_group))
 
 
-## 服务页的触控：原版野外触控面板（十字／OK／CLR）在窗口打开时仍在，按键分派给当前页的
-## `handle_key`——OK→Enter、CLR→Escape、十字→Arrow*。页内的真实 Button（格子、页签、
-## 地图／接受键等）仍先吃自己的点击，只有落在面板上的触点走这里。
-func _service_touch(position: Vector2, phase: String) -> bool:
-	if phase != "down":
-		return true
-	_last_touch = Vector2i(position)
-	var keys: Array[int] = _touch_view.touch_keys(
-		_touch_view.get_transform().affine_inverse() * position)
-	for key: int in keys:
-		var action := _service_touch_action(key)
-		if action.is_empty():
-			continue
-		_touch_key = key
-		_touch_view.present(_field_touch_style(true), key)
-		var page: Control = _service_page_view(service_page)
-		if page != null:
-			page.call("handle_key", action)
-		_refresh()
-		return true
-	return false
-
-
-func _service_touch_action(key: int) -> String:
+## 服务页的触控：面板按键由控件自己的 `gui_input` 报上来，这里只做「键码 → 语义键」。
+## 页内的真实 Button（格子、页签、地图／接受键）自己吃点击，不走这里。
+func _service_key_name(key: int) -> String:
 	if key == TouchCode.Key.OK:
 		return "Enter"
 	if key == TouchCode.Key.BACK:
@@ -1360,9 +1328,36 @@ func _service_touch_action(key: int) -> String:
 		return "ArrowLeft"
 	if direction.x > 0:
 		return "ArrowRight"
-	if direction.y < 0:
-		return "ArrowUp"
-	return "ArrowDown"
+	return "ArrowUp" if direction.y < 0 else "ArrowDown"
+
+
+## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
+func _on_touch_key_pressed(key: int) -> void:
+	if not focused:
+		return
+	_touch_key = key
+	if service_open():
+		var action := _service_key_name(key)
+		if action.is_empty():
+			return
+		var page: Control = _service_page_view(service_page)
+		if page != null:
+			page.call("handle_key", action)
+		_touch_view.present(_field_touch_style(true), key)
+		_refresh()
+		return
+	_touch_view.present(_field_touch_style(), key)
+	_press_field_key(key)
+	_refresh()
+
+
+## 面板抬起：结束按住的方向（走路）。
+func _on_touch_key_released(key: int) -> void:
+	if TouchView.DIRECTIONS.has(key):
+		_release_walk_direction(TouchView.DIRECTIONS[key])
+	_touch_key = 0
+	_touch_view.present(_field_touch_style(true), 0)
+	_refresh()
 
 
 ## 野外服务页（原生 `FIELD_STATE` 4..16 的那批页面：飞艇两页／公会／商店／任务／旅店，以及

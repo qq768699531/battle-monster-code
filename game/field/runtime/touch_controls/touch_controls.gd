@@ -1,13 +1,15 @@
 extends Node2D
-## 方向盘与 OK/CLR 触控区，命中区域读取真实控件。
+## 触控面板：方向盘与 OK／CLR 都是真实 `Control`，按下／抬起由控件自己的 `gui_input` 报出键码。
+##
+## 方向盘整块是 `Pad`（按触点相对中心算四向），四个方向键只是它的贴图与按下动效，键码相同；
+## 页面按钮（OK／CLR／菜单自带的页按钮）各用自己根节点上的 `key`。没有坐标命中表：
+## 谁被点到，谁就报自己的键。
 
 signal key_pressed(key: int)
+signal key_released(key: int)
 
 @export var interactive := false
 
-const PAD := Rect2(0, 140, 100, 100)
-## 方向盘整块命中区的哨兵键：命中时按触点相对中心的方向现算 `TouchCode.Pad` 的四向码。
-const PAD_KEY := 158339877
 const DIRECTIONS := {TouchCode.Pad.UP: Vector2i.UP, TouchCode.Pad.DOWN: Vector2i.DOWN,
 	TouchCode.Pad.LEFT: Vector2i.LEFT, TouchCode.Pad.RIGHT: Vector2i.RIGHT}
 ## `EFC_mainTouchSTYLE` 返回值的位：`EFC_mainTouchDRAW` 按位画方向盘与页面按钮，
@@ -30,9 +32,8 @@ enum Style {
 	PRIME_WINDOW = Mask.WINDOW_KEYS | Mask.PAD | Mask.OK | Mask.BACK,
 }
 
-var regions: Array[Dictionary] = []
 var _buttons: Array[Dictionary] = []
-## 页面自带的额外按钮容器（`battle.tscn` 的 `TouchExtras`）。按钮挂在页面根上、不写进
+## 页面自带的额外按钮容器（战斗页的战斗专用键）。按钮挂在页面根上、不写进
 ## `TouchControls` 实例内部，二进制导出才不会丢；`_rebuild()` 把它们一起算进按钮表。
 var _extras: Node = null
 var _wired: Dictionary = {}
@@ -66,8 +67,8 @@ func _wire_controls() -> void:
 		if not _wired.has(id):
 			control.gui_input.connect(_on_control_input.bind(control))
 			_wired[id] = true
-		if interactive:
-			control.mouse_filter = Control.MOUSE_FILTER_STOP
+		# 面板控件天生可点；宿主想让它只画不接点击时调 `set_interactive(false)`。
+		control.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _controls() -> Array[Control]:
@@ -79,8 +80,7 @@ func _controls() -> Array[Control]:
 	return result
 
 
-## 运行期开关：Prime 环境设定页（原生 style 35）把面板留在 228×208 窗口外的两侧，
-## 判点交给 Prime 侧（`settings_view.live_regions`），面板只负责画、把点击让给宿主。
+## 运行期开关：某些页面（Prime 窗口）把面板留在窗口外的两侧，只负责画、不接点击。
 func set_interactive(value: bool) -> void:
 	if value == interactive:
 		return
@@ -119,20 +119,44 @@ func _notification(what: int) -> void:
 
 
 func _release_pointer() -> void:
+	if _pointer_index == -1:
+		return
 	_pointer_index = -1
+	var released := held_key
 	present(_style, 0)
+	if released != 0:
+		key_released.emit(released)
+
+
+## 控件 → 键码：方向盘按触点相对中心取四向，其它控件用自己的 `key`。
+## 拖出控件范围就不算按键（原生按矩形判点，出界即抬起）。
+func key_at(control: Control, local_point: Vector2) -> int:
+	if not Rect2(Vector2.ZERO, control.size).has_point(local_point):
+		return 0
+	if control == $Pad:
+		var pad := $Pad as Control
+		var offset: Vector2 = local_point - pad.size * 0.5
+		if absf(offset.x) < absf(offset.y):
+			return TouchCode.Pad.UP if offset.y < 0 else TouchCode.Pad.DOWN
+		return TouchCode.Pad.LEFT if offset.x < 0 else TouchCode.Pad.RIGHT
+	return int(control.get("key"))
 
 
 func _on_control_input(event: InputEvent, control: Control) -> void:
+	var pressing := false
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and \
 			event.device != InputEvent.DEVICE_ID_EMULATION:
-		if not event.pressed or _pointer_index != -1:
+		pressing = event.pressed
+		if pressing and _pointer_index != -1:
 			return
-		_pointer_index = -2
+		if pressing:
+			_pointer_index = -2
 	elif event is InputEventScreenTouch:
-		if not event.pressed or event.canceled or _pointer_index != -1:
+		pressing = event.pressed and not event.canceled
+		if pressing and _pointer_index != -1:
 			return
-		_pointer_index = event.index
+		if pressing:
+			_pointer_index = event.index
 	elif event is InputEventMouseMotion:
 		if _pointer_index != -2 or event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
@@ -141,11 +165,15 @@ func _on_control_input(event: InputEvent, control: Control) -> void:
 			return
 	else:
 		return
-	var keys := touch_keys(control.get_transform() * event.position)
-	var key := 0 if keys.is_empty() else keys[0]
+	var key := key_at(control, event.position)
+	if not pressing:
+		return
 	if key == held_key:
 		return
+	var previous := held_key
 	present(_style, key)
+	if previous != 0:
+		key_released.emit(previous)
 	if key != 0:
 		key_pressed.emit(key)
 
@@ -166,25 +194,8 @@ func present(style: int, pressed_key: int) -> void:
 	visible = style != 0
 
 
-func touch_keys(point: Vector2) -> Array[int]:
-	var keys: Array[int] = []
-	for index in range(regions.size() - 1, -1, -1):
-		var region: Dictionary = regions[index]
-		region.rect = region.node.get_rect()
-		if not region.rect.has_point(point):
-			continue
-		if region.key == PAD_KEY:
-			var offset: Vector2 = point - region.rect.get_center()
-			keys.append((TouchCode.Pad.UP if offset.y < 0 else TouchCode.Pad.DOWN) if absf(offset.x) < absf(offset.y)
-				else (TouchCode.Pad.LEFT if offset.x < 0 else TouchCode.Pad.RIGHT))
-		else:
-			keys.append(region.key)
-	return keys
-
-
 func _rebuild() -> void:
 	_buttons.clear()
-	regions.clear()
 	for host: Node in _control_hosts():
 		for button in host.get_children():
 			if button == $Pad:
@@ -193,8 +204,3 @@ func _rebuild() -> void:
 			if not button.visible:
 				continue
 			_buttons.append({"key": button.key, "node": button, "sprites": button.sprites})
-			if button.register_touch:
-				regions.append({"key": button.key,
-					"rect": button.get_rect(), "node": button})
-			elif button.name == "Down":
-				regions.append({"key": PAD_KEY, "rect": $Pad.get_rect(), "node": $Pad})
