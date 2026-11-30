@@ -102,16 +102,17 @@ var _exit_after_close := false
 
 
 func _ready() -> void:
+	$List.set_content($Body)
 	$List.hide()
 	$Prompt.hide()
 	for window: Node in [$List, $Prompt, $Settings, $Method/Frame]:
 		window.transition_finished.connect(_transition_finished)
 	$Settings.phase_changed.connect(_phase_changed)
 	$Method/Frame.phase_changed.connect(_phase_changed)
-	$List/Content/Option0.pressed.connect(_select.bind(0))
-	$List/Content/Option1.pressed.connect(_select.bind(1))
-	$List/Content/Option2.pressed.connect(_select.bind(2))
-	$List/Content/Option3.pressed.connect(_select.bind(3))
+	$List/Content/Body/Option0.pressed.connect(_select.bind(0))
+	$List/Content/Body/Option1.pressed.connect(_select.bind(1))
+	$List/Content/Body/Option2.pressed.connect(_select.bind(2))
+	$List/Content/Body/Option3.pressed.connect(_select.bind(3))
 	$Prompt.chosen.connect(_on_prompt_choice)
 
 
@@ -399,9 +400,9 @@ func _refresh_pages() -> void:
 
 
 func _render_list() -> void:
-	$List/Bounds/Title.text = _text(Msg.Id.BATTLE_CLEAR_TITLE)
+	$List.set_title(_text(Msg.Id.BATTLE_CLEAR_TITLE))
 	for index in range(ITEM_IDS.size()):
-		var card: Button = $List/Content.get_node(ROW_NAMES[index])
+		var card: Button = $List/Content/Body.get_node(ROW_NAMES[index])
 		card.present(_text(ITEM_IDS[index]), index == cursor)
 
 

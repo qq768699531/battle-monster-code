@@ -12,5 +12,5 @@ func test_nodes_resolve_by_explicit_path() -> void:
 	var page: Control = PageScene.instantiate() as Control
 	host.add_child(page)
 	for node_name: String in ["Grid", "Count", "Money", "Scrollbar", "DetailFrame"]:
-		assert_not_null(page.get_node("Window/Content/" + node_name), node_name)
-	assert_eq(page.get_node("Window/Content/Grid").get_child_count(), 18, "18 个装备格")
+		assert_not_null(page.get_node("Window/Content/Body/" + node_name), node_name)
+	assert_eq(page.get_node("Window/Content/Body/Grid").get_child_count(), 18, "18 个装备格")

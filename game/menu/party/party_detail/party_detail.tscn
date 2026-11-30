@@ -26,179 +26,178 @@ anti_aliasing = false
 atlas = SubResource("Atlas_attributes")
 region = Rect2(39, 0, 13, 13)
 
-[node name="party_detail" unique_id=263495455 instance=ExtResource("window")]
+[node name="party_detail" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
+window_size = Vector2i(228, 199)
 header_height = 16
 side_width = 1
-window_size = Vector2i(228, 199)
 
-[node name="Title" parent="Bounds" index="5"]
-text = "详细情报"
-
-[node name="Heading" type="Panel" parent="Content"]
+[node name="Body" type="Control" parent="."]
+[node name="Heading" type="Panel" parent="Body"]
 offset_left = 94.0
 offset_top = 42.0
 offset_right = 306.0
 offset_bottom = 65.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Outline")
-[node name="Center" type="CenterContainer" parent="Content/Heading"]
+[node name="Center" type="CenterContainer" parent="Body/Heading"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-[node name="Row" type="HBoxContainer" parent="Content/Heading/Center"]
+[node name="Row" type="HBoxContainer" parent="Body/Heading/Center"]
 mouse_filter = 2
 theme_override_constants/separation = 7
-[node name="Attribute" type="TextureRect" parent="Content/Heading/Center/Row"]
+[node name="Attribute" type="TextureRect" parent="Body/Heading/Center/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(13, 13)
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Wind")
-[node name="Caption" parent="Content/Heading/Center/Row" instance=ExtResource("label")]
+[node name="Caption" parent="Body/Heading/Center/Row" instance=ExtResource("label")]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(20, 10)
 size_flags_vertical = 4
 text = "--"
 
-[node name="Portrait" parent="Content" instance=ExtResource("portrait")]
+[node name="Portrait" parent="Body" instance=ExtResource("portrait")]
 offset_top = -15.0
 offset_bottom = 225.0
 
-[node name="Monster" parent="Content" instance=ExtResource("monster")]
+[node name="Monster" parent="Body" instance=ExtResource("monster")]
 unique_name_in_owner = true
 party_view = true
 detail_view = true
 controller_path = NodePath("../..")
-[node name="Nickname" parent="Content/Monster"]
+[node name="Nickname" parent="Body/Monster"]
 visible = false
-[node name="Name" parent="Content/Monster"]
+[node name="Name" parent="Body/Monster"]
 visible = false
-[node name="Rarity" parent="Content/Monster"]
+[node name="Rarity" parent="Body/Monster"]
 offset_top = 70.0
 offset_bottom = 80.0
-[node name="TopRule" parent="Content/Monster"]
+[node name="TopRule" parent="Body/Monster"]
 visible = false
-[node name="Rule" parent="Content/Monster"]
+[node name="Rule" parent="Body/Monster"]
 offset_top = 84.0
 offset_bottom = 85.0
-[node name="StatsRule" parent="Content/Monster"]
+[node name="StatsRule" parent="Body/Monster"]
 visible = true
 offset_top = 114.0
 offset_bottom = 115.0
-[node name="Level" parent="Content/Monster"]
+[node name="Level" parent="Body/Monster"]
 offset_top = 87.0
 offset_right = 219.0
 offset_bottom = 94.0
-[node name="Brain" parent="Content/Monster"]
+[node name="Brain" parent="Body/Monster"]
 offset_top = 87.0
 offset_bottom = 94.0
-[node name="Party" parent="Content/Monster"]
+[node name="Party" parent="Body/Monster"]
 offset_top = 96.0
 offset_right = 219.0
 offset_bottom = 103.0
-[node name="Experience" parent="Content/Monster"]
+[node name="Experience" parent="Body/Monster"]
 offset_top = 96.0
 offset_bottom = 103.0
-[node name="Food" parent="Content/Monster"]
+[node name="Food" parent="Body/Monster"]
 offset_top = 105.0
 offset_right = 219.0
 offset_bottom = 112.0
-[node name="Feel" parent="Content/Monster"]
+[node name="Feel" parent="Body/Monster"]
 offset_top = 105.0
 offset_bottom = 112.0
-[node name="Stats" parent="Content/Monster"]
+[node name="Stats" parent="Body/Monster"]
 offset_top = 117.0
 offset_bottom = 142.0
-[node name="Vitals" parent="Content/Monster"]
+[node name="Vitals" parent="Body/Monster"]
 offset_top = 124.0
 offset_bottom = 141.0
 
-[node name="Skills" parent="Content/Monster"]
+[node name="Skills" parent="Body/Monster"]
 offset_top = 144.0
 offset_bottom = 201.0
-[node name="Active" parent="Content/Monster/Skills"]
+[node name="Active" parent="Body/Monster/Skills"]
 offset_top = 4.0
 offset_bottom = 9.0
-[node name="Passive" parent="Content/Monster/Skills"]
+[node name="Passive" parent="Body/Monster/Skills"]
 offset_top = 12.0
 offset_bottom = 17.0
-[node name="Arrow" parent="Content/Monster/Skills"]
+[node name="Arrow" parent="Body/Monster/Skills"]
 offset_top = 7.0
 offset_bottom = 14.0
-[node name="ActiveClip" parent="Content/Monster/Skills"]
+[node name="ActiveClip" parent="Body/Monster/Skills"]
 offset_top = 4.0
 offset_bottom = 17.0
-[node name="Slots" parent="Content/Monster/Skills"]
+[node name="Slots" parent="Body/Monster/Skills"]
 offset_left = 10.0
 offset_top = 19.0
 offset_right = 202.0
 offset_bottom = 41.0
 theme_override_constants/separation = 12
-[node name="Skill0" parent="Content/Monster/Skills/Slots"]
+[node name="Skill0" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill0"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill0"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill0"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill0"]
 visible = true
-[node name="CompactSelection" parent="Content/Monster/Skills/Slots/Skill0"]
+[node name="CompactSelection" parent="Body/Monster/Skills/Slots/Skill0"]
 visible = true
-[node name="Skill1" parent="Content/Monster/Skills/Slots"]
+[node name="Skill1" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill1"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill1"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill1"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill1"]
 visible = true
-[node name="Skill2" parent="Content/Monster/Skills/Slots"]
+[node name="Skill2" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill2"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill2"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill2"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill2"]
 visible = true
-[node name="Skill3" parent="Content/Monster/Skills/Slots"]
+[node name="Skill3" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill3"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill3"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill3"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill3"]
 visible = true
-[node name="Skill4" parent="Content/Monster/Skills/Slots"]
+[node name="Skill4" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill4"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill4"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill4"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill4"]
 visible = true
-[node name="Skill5" parent="Content/Monster/Skills/Slots"]
+[node name="Skill5" parent="Body/Monster/Skills/Slots"]
 custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Content/Monster/Skills/Slots/Skill5"]
+[node name="Frame" parent="Body/Monster/Skills/Slots/Skill5"]
 visible = false
-[node name="CompactFrame" parent="Content/Monster/Skills/Slots/Skill5"]
+[node name="CompactFrame" parent="Body/Monster/Skills/Slots/Skill5"]
 visible = true
-[node name="Description" parent="Content/Monster/Skills"]
+[node name="Description" parent="Body/Monster/Skills"]
 offset_top = 43.0
 offset_bottom = 53.0
 
-[node name="Equipment" parent="Content/Monster"]
+[node name="Equipment" parent="Body/Monster"]
 offset_top = 144.0
 offset_bottom = 201.0
-[node name="Empty" parent="Content/Monster/Equipment"]
+[node name="Empty" parent="Body/Monster/Equipment"]
 offset_top = 5.0
 offset_bottom = 15.0
-[node name="Name" parent="Content/Monster/Equipment"]
+[node name="Name" parent="Body/Monster/Equipment"]
 offset_top = 5.0
 offset_bottom = 15.0
-[node name="Item" parent="Content/Monster/Equipment"]
+[node name="Item" parent="Body/Monster/Equipment"]
 offset_top = 21.0
 offset_bottom = 51.0
-[node name="Toggle" parent="Content/Monster"]
+[node name="Toggle" parent="Body/Monster"]
 offset_top = 204.0
 offset_bottom = 216.0
 
-[node name="Error" parent="Content" instance=ExtResource("label")]
+[node name="Error" parent="Body" instance=ExtResource("label")]
 unique_name_in_owner = true
 visible = false
 offset_left = 98.0
 offset_top = 75.0
 offset_right = 302.0
 offset_bottom = 85.0
-[editable path="Content/Monster"]

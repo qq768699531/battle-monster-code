@@ -13,25 +13,10 @@ script = ExtResource("script")
 [node name="Party" parent="." instance=ExtResource("button")]
 layout_mode = 2
 button_pressed = true
-[node name="Caption" parent="Party"]
-text = "离开队伍"
-
 [node name="Details" parent="." instance=ExtResource("button")]
 layout_mode = 2
-[node name="Caption" parent="Details"]
-text = "详细情报"
-
 [node name="Equipment" parent="." instance=ExtResource("button")]
 layout_mode = 2
-[node name="Caption" parent="Equipment"]
-text = "卸下装备"
-
 [node name="Discard" parent="." instance=ExtResource("button")]
 visible = false
 layout_mode = 2
-[node name="Caption" parent="Discard"]
-text = "丢弃"
-[editable path="Details"]
-[editable path="Discard"]
-[editable path="Equipment"]
-[editable path="Party"]

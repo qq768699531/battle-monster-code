@@ -75,18 +75,11 @@ use_parent_material = false
 texture = SubResource("Atlas_digits")
 
 [node name="PartyUsage" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("PartyHeading")
 offset_left = 244.0
 offset_top = 86.0
 offset_right = 304.0
 offset_bottom = 95.0
-[node name="Icon" parent="PartyUsage"]
-offset_top = 2.0
-offset_bottom = 7.0
-texture = SubResource("PartyHeading")
-[node name="Number" parent="PartyUsage"]
-offset_top = 1.0
-offset_bottom = -1.0
-
 [node name="EmptyNotice" type="Label" parent="."]
 offset_left = 98.0
 offset_top = 100.0
@@ -237,5 +230,3 @@ offset_bottom = 145.0
 theme_override_colors/font_color = Color(0.901961, 0.639216, 0.611765, 1)
 theme_override_font_sizes/font_size = 10
 autowrap_mode = 3
-[editable path="Monster"]
-[editable path="PartyUsage"]

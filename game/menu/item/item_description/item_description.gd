@@ -79,7 +79,7 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 			var metric: Control = $EquipmentStats.get_child(index)
 			metric.visible = index < slots.size() and slots[index] != 0
 			if metric.visible:
-				metric.get_node("Number").present("%d%%" % slots[index])
+				metric.set_value("%d%%" % slots[index])
 	else:
 		var descriptions := PackedStringArray()
 		if message.is_valid():

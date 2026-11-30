@@ -1,4 +1,5 @@
 [gd_scene load_steps=5 format=3]
+[ext_resource type="Script" path="res://game/menu/status/status_growth/status_growth.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
@@ -13,6 +14,7 @@ border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 anti_aliasing = false
 
 [node name="Growth" type="Control"]
+script = ExtResource("script")
 custom_minimum_size = Vector2(100, 13)
 offset_right = 100.0
 offset_bottom = 13.0
@@ -51,4 +53,10 @@ use_parent_material = false
 offset_top = 3.0
 offset_bottom = 10.0
 mouse_filter = 2
-
+[node name="Fill" type="ColorRect" parent="."]
+offset_left = 18.0
+offset_top = 5.0
+offset_right = 18.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.337255, 0.694118, 0.835294, 1)

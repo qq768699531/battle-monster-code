@@ -142,8 +142,3 @@ offset_right = 206.0
 offset_bottom = 64.0
 mouse_filter = 2
 
-[editable path="Panel0/QuestRow"]
-[editable path="Panel1/QuestRow"]
-[editable path="Panel2/QuestRow0"]
-[editable path="Panel2/QuestRow1"]
-[editable path="Panel2/QuestRow2"]

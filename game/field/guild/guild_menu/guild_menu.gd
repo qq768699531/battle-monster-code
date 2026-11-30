@@ -26,10 +26,10 @@ const MESSAGES := [Msg.Id.GUILD_CHALLENGE, Msg.Id.GUILD_QUEST, Msg.Id.GUILD_INFO
 func _ready() -> void:
 	super()
 	for index in range(ACTIONS.size()):
-		var card: Button = get_node("Content/Option%d" % index)
+		var card: Button = get_node("Window/Content/Body/Option%d" % index)
 		card.pressed.connect(_select.bind(index))
-	$Content/AcceptHit.pressed.connect(_confirm)
-	$Content/BackHit.pressed.connect(close)
+	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
+	$Window/Content/Body/BackHit.pressed.connect(close)
 
 
 ## `position` = 进入本页时的 transition 参数（原生 6→6 时由任务／资料页带回来）。
@@ -37,16 +37,16 @@ func present(assets: Node, position: int = 0) -> void:
 	_assets = assets
 	cursor = clampi(position, 0, ACTIONS.size() - 1)
 	_closing = false
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_LIST_TITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_LIST_TITLE))
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning() or _closing:
+	if window.is_transitioning() or _closing:
 		return true
 	match key:
 		"ArrowUp":

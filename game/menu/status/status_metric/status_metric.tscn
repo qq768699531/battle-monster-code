@@ -1,4 +1,5 @@
 [gd_scene load_steps=7 format=3]
+[ext_resource type="Script" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
@@ -16,6 +17,7 @@ corner_radius_bottom_right = 1
 corner_radius_bottom_left = 1
 anti_aliasing = false
 [node name="Metric" type="Panel"]
+script = ExtResource("script")
 offset_right = 52.0
 offset_bottom = 7.0
 mouse_filter = 2

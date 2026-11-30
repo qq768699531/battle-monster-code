@@ -22,28 +22,29 @@ script = ExtResource("script")
 visible = false
 window_size = Vector2i(228, 208)
 
-[node name="Option0" parent="List/Content" instance=ExtResource("card")]
+[node name="Body" type="Control" parent="."]
+[node name="Option0" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 61.0
 offset_right = 259.0
 offset_bottom = 81.0
 
-[node name="Option1" parent="List/Content" instance=ExtResource("card")]
+[node name="Option1" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 95.0
 offset_right = 259.0
 offset_bottom = 115.0
 
-[node name="Option2" parent="List/Content" instance=ExtResource("card")]
+[node name="Option2" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 129.0
 offset_right = 259.0
 offset_bottom = 149.0
 
-[node name="Option3" parent="List/Content" instance=ExtResource("card")]
+[node name="Option3" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 163.0
@@ -57,4 +58,3 @@ visible = false
 
 [node name="Prompt" parent="." instance=ExtResource("confirm_box")]
 visible = false
-[editable path="List"]

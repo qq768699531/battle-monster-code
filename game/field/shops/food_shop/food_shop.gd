@@ -63,15 +63,15 @@ func present(story: Object, assets: Node) -> void:
 	_catalog = assets.load_gameplay_catalog()
 	_names = assets.text_messages("common/item_basic.dat")
 	_recipes = load(RECIPE_PATH) as FoodRecipes
-	$Bounds/Title.text = _text(Msg.Id.FOOD_CRAFT_TITLE)
+	window.set_title(_text(Msg.Id.FOOD_CRAFT_TITLE))
 	_build_entries()
 	_refresh()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning() or _closing:
+	if window.is_transitioning() or _closing:
 		return true
 	match key:
 		"ArrowLeft":
@@ -181,7 +181,7 @@ func _refresh() -> void:
 	_refresh_strip()
 	_refresh_materials()
 	_refresh_scrollbar()
-	$Content/Price.present(MONEY_COST)
+	$Window/Content/Body/Price.present(MONEY_COST)
 
 
 func _refresh_cells() -> void:
@@ -202,9 +202,9 @@ func _refresh_strip() -> void:
 	var entry := _entry()
 	# 原生 `Menu_Item_DrawListInfo` 在 n6=5 时 p_item_kind 为 null，底部条画的是
 	# 本页可制作的显示项数量与总条目数（“可选/上限”），不是物品描述或名字。
-	$Content/Name.call("configure", _assets)
-	$Content/Name.call("present", "%d/%d" % [_entries.size(), _entries.size()], 0)
-	$Content/Money.present(money())
+	$Window/Content/Body/Name.call("configure", _assets)
+	$Window/Content/Body/Name.call("present", "%d/%d" % [_entries.size(), _entries.size()], 0)
+	$Window/Content/Body/Money.present(money())
 
 
 ## `Menu_Item_DrawInfoFood`：标题是 `[ 产品名 X 件数 ]`（原生前面还带
@@ -213,12 +213,12 @@ func _refresh_strip() -> void:
 func _refresh_materials() -> void:
 	var entry := _entry()
 	var materials: Array = entry.get("materials", [])
-	$Content/Panel/Title.text = "" if entry.is_empty() else \
+	$Window/Content/Body/Panel/Title.text = "" if entry.is_empty() else \
 		"[ %s X %d ]" % [_item_name(entry.get("product")), int(entry.get("product_count", 0))]
 	# 静态提示行已退役：结果与失败都走提示栈（原生 `Game_infoInit`），面板不再承载提示文本。
-	$Content/Panel/Notice.text = ""
+	$Window/Content/Body/Panel/Notice.text = ""
 	for slot in range(3):
-		var row := get_node("Content/Panel/Row%d" % slot)
+		var row := get_node("Window/Content/Body/Panel/Row%d" % slot)
 		var material: ItemDefinition = null
 		var need := 0
 		var have := 0
@@ -236,7 +236,7 @@ func _refresh_materials() -> void:
 
 
 func _select_slot(slot: int) -> void:
-	if _closing or is_transitioning():
+	if _closing or window.is_transitioning():
 		return
 	if slot >= _slot_count:
 		return
@@ -258,4 +258,4 @@ func _move(step: int) -> void:
 
 func _refresh_scrollbar() -> void:
 	var pages := maxi(1, ceili(float(_entries.size()) / COLUMNS))
-	$Content/Scrollbar.call("set_page", cursor / COLUMNS, pages)
+	$Window/Content/Body/Scrollbar.call("set_page", cursor / COLUMNS, pages)

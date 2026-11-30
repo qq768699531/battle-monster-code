@@ -200,12 +200,6 @@ offset_left = 161.0
 offset_top = 79.0
 offset_right = 209.0
 offset_bottom = 88.0
-[node name="Icon" parent="BookDetailFrame/Cost" index="0"]
-offset_top = 2.0
-offset_bottom = 7.0
-[node name="Number" parent="BookDetailFrame/Cost" index="1"]
-offset_top = 2.0
-
 [node name="CountOne" parent="." instance=ExtResource("num_default")]
 offset_left = 23.0
 offset_top = 119.0
@@ -254,4 +248,3 @@ z_index = 1
 mouse_filter = 2
 
 [node name="Actions" parent="ActionAnchor" instance=ExtResource("actions")]
-[editable path="BookDetailFrame/Cost"]

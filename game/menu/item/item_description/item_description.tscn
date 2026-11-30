@@ -122,86 +122,58 @@ columns = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 3
 [node name="Stat0" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat0")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat0" index="0"]
-texture = SubResource("Stat0")
 [node name="Stat1" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat1")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat1" index="0"]
-texture = SubResource("Stat1")
 [node name="Stat2" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat2")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat2" index="0"]
-texture = SubResource("Stat2")
 [node name="Stat3" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat3")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat3" index="0"]
-texture = SubResource("Stat3")
 [node name="Stat4" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat4")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat4" index="0"]
-texture = SubResource("Stat4")
 [node name="Stat5" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat5")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat5" index="0"]
-texture = SubResource("Stat5")
 [node name="Stat6" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat6")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat6" index="0"]
-texture = SubResource("Stat6")
 [node name="Stat7" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat7")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat7" index="0"]
-texture = SubResource("Stat7")
 [node name="Stat8" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat8")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat8" index="0"]
-texture = SubResource("Stat8")
 [node name="Stat9" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat9")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat9" index="0"]
-texture = SubResource("Stat9")
 [node name="Stat10" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat10")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat10" index="0"]
-texture = SubResource("Stat10")
 [node name="Stat11" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat11")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat11" index="0"]
-texture = SubResource("Stat11")
 [node name="Stat12" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat12")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat12" index="0"]
-texture = SubResource("Stat12")
 [node name="Stat13" parent="EquipmentStats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat13")
 custom_minimum_size = Vector2(95, 7)
 theme_override_styles/panel = SubResource("Empty")
-[node name="Icon" parent="EquipmentStats/Stat13" index="0"]
-texture = SubResource("Stat13")
-[editable path="EquipmentStats/Stat0"]
-[editable path="EquipmentStats/Stat1"]
-[editable path="EquipmentStats/Stat10"]
-[editable path="EquipmentStats/Stat11"]
-[editable path="EquipmentStats/Stat12"]
-[editable path="EquipmentStats/Stat13"]
-[editable path="EquipmentStats/Stat2"]
-[editable path="EquipmentStats/Stat3"]
-[editable path="EquipmentStats/Stat4"]
-[editable path="EquipmentStats/Stat5"]
-[editable path="EquipmentStats/Stat6"]
-[editable path="EquipmentStats/Stat7"]
-[editable path="EquipmentStats/Stat8"]
-[editable path="EquipmentStats/Stat9"]

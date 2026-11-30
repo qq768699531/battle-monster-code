@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://engine/ui/name_plate/name_plate.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+
+[node name="NamePlate" type="Control"]
+script = ExtResource("script")
+mouse_filter = 2
+
+[node name="Panel" parent="." instance=ExtResource("panel")]
+anchor_right = 1.0
+anchor_bottom = 1.0
+border_width = 3
+border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)
+background_color = Color(0.054902, 0.105882, 0.184314, 1)
+
+[node name="Icon" type="TextureRect" parent="."]
+visible = false
+offset_left = 6.0
+offset_top = 4.0
+offset_right = 22.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture_filter = 1
+
+[node name="Name" parent="." instance=ExtResource("label")]
+visible = false
+offset_top = 12.0
+offset_right = 100.0
+offset_bottom = 22.0
+horizontal_alignment = 1
+outline = Color(0, 0, 0, 1)

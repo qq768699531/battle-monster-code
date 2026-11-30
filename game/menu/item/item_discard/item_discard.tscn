@@ -45,27 +45,28 @@ window_size = Vector2i(160, 75)
 header = true
 content_follows_window = true
 
-[node name="Item" parent="Window/Content" instance=ExtResource("3")]
+[node name="Body" type="Control" parent="."]
+[node name="Item" parent="Body" instance=ExtResource("3")]
 offset_left = 9.0
 offset_top = 6.0
 offset_right = 39.0
 offset_bottom = 36.0
 disabled = true
-[node name="Minus" type="TextureRect" parent="Window/Content"]
+[node name="Minus" type="TextureRect" parent="Body"]
 offset_left = 54.0
 offset_top = 9.0
 offset_right = 79.0
 offset_bottom = 33.0
 mouse_filter = 2
 texture = SubResource("Minus")
-[node name="QuantityBackground" type="Panel" parent="Window/Content"]
+[node name="QuantityBackground" type="Panel" parent="Body"]
 offset_left = 82.0
 offset_top = 9.0
 offset_right = 113.0
 offset_bottom = 33.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("QuantityPlate")
-[node name="Quantity" type="Label" parent="Window/Content"]
+[node name="Quantity" type="Label" parent="Body"]
 offset_left = 82.0
 offset_top = 9.0
 offset_right = 113.0
@@ -76,16 +77,16 @@ theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Plus" type="TextureRect" parent="Window/Content"]
+[node name="Plus" type="TextureRect" parent="Body"]
 offset_left = 116.0
 offset_top = 9.0
 offset_right = 141.0
 offset_bottom = 33.0
 mouse_filter = 2
-texture = SubResource("Plus")[editable path="Window"][editable path="Window/Content/Item"]
+texture = SubResource("Plus")
 
 
-[node name="MinusHit" type="Button" parent="Window/Content"]
+[node name="MinusHit" type="Button" parent="Body"]
 offset_left = 54.0
 offset_top = 9.0
 offset_right = 79.0
@@ -96,7 +97,7 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="PlusHit" type="Button" parent="Window/Content"]
+[node name="PlusHit" type="Button" parent="Body"]
 offset_left = 116.0
 offset_top = 9.0
 offset_right = 141.0
@@ -106,4 +107,3 @@ theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
-[editable path="Window"]

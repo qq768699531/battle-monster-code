@@ -456,6 +456,3 @@ offset_bottom = 240.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0.09765631)
 
-[editable path="Logo/ElLogo"]
-[editable path="Logo/EnsOny"]
-[editable path="TitleGroup/Loop"]

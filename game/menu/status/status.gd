@@ -239,14 +239,14 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 	var preferred_mastery: int = int(parameter.get("preferredMastery", -1))
 	for index in range(6):
 		var row: Control = $Growth.get_child(index)
-		row.get_node("Attribute").texture = host._status_attribute_frames[index] \
-			if index < host._status_attribute_frames.size() else null
-		row.get_node("Marker").texture = host._status_growth_icon
+		row.set_attribute(host._status_attribute_frames[index] \
+			if index < host._status_attribute_frames.size() else null)
+		row.set_marker(host._status_growth_icon)
 		# 右侧数字是 `mastery_progress[i].level`（`Menu_Attr_Draw` 取 `*(u8*)(a6 + 8)`）。
 		var level: Variant = growth[index] \
 			if growth is Array and index < growth.size() else null
-		_present_number(row.get_node("Number"), level)
-		_present_growth_fill(row.get_node("Fill"), level,
+		row.present_number(host._assets, level)
+		_present_growth_fill(row, level,
 			mastery_experience[index] \
 				if mastery_experience is Array and index < mastery_experience.size() else null,
 			preferred_mastery, index)
@@ -275,14 +275,14 @@ func _handle_confirmation_key(key: String) -> bool:
 ## `point_remainder × (w − 44) / next_level_threshold`（整数截断）；阈值 ≤ 0 时不画，
 ## 对应原生的 `if (*(int *)(a6 + 4) > 0)`。余数与阈值分别对应
 ## `development.masteryExperience[i]` 与 `Param_expINIT` 的系数 × 等级²。
-func _present_growth_fill(fill: ColorRect, level: Variant, experience: Variant,
+func _present_growth_fill(row: Control, level: Variant, experience: Variant,
 		preferred_mastery: int, index: int) -> void:
 	var filled := 0
 	if level is int and experience is int and experience >= 0:
 		var threshold := MonsterAttribute.threshold(preferred_mastery, index, level)
 		if threshold > 0:
 			filled = experience * GROWTH_TRACK_WIDTH / threshold
-	fill.size = Vector2(filled, fill.size.y)
+	row.set_fill(filled)
 
 
 func _present_number(number: Control, value: Variant, denominator: int = -1) -> void:

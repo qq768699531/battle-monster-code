@@ -9,6 +9,7 @@ var _was_open := false
 
 
 func _ready() -> void:
+	$Window.set_content($Body)
 	host = get_parent()
 	super._ready()
 	visible = false

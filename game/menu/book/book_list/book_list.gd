@@ -1,4 +1,8 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
+
+var body: Control
 
 ## 原生 `Game_Book_List`（GAME_STATE_BOOK_LIST）：228×208 窗口、标题「图鉴」，
 ## 两个 118×20 选项「精灵」／「技能书」。
@@ -23,27 +27,27 @@ var _assets: Node
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	for index in range(PAGE_MESSAGES.size()):
-		var card: Button = get_node("Content/Option%d" % index)
+		var card: Button = get_node("Window/Content/Body/Option%d" % index)
 		card.pressed.connect(_select.bind(index))
-	$Content/AcceptHit.pressed.connect(_confirm)
-	$Content/BackHit.pressed.connect(func(): back_requested.emit())
+	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
+	$Window/Content/Body/BackHit.pressed.connect(func(): back_requested.emit())
 
 
 func present(assets: Node) -> void:
 	_assets = assets
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	selected = 0
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	match key:
 		"ArrowUp", "ArrowDown":
@@ -63,7 +67,7 @@ func _confirm() -> void:
 
 
 func _select(index: int) -> void:
-	if is_transitioning():
+	if window.is_transitioning():
 		return
 	if index == selected:
 		_confirm()
@@ -74,5 +78,5 @@ func _select(index: int) -> void:
 
 func _render() -> void:
 	for index in range(PAGE_MESSAGES.size()):
-		var card: Button = get_node("Content/Option%d" % index)
+		var card: Button = get_node("Window/Content/Body/Option%d" % index)
 		card.present(_assets.text_message(Msg.SOURCE, PAGE_MESSAGES[index]), index == selected)

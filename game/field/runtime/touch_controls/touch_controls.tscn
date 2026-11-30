@@ -208,13 +208,3 @@ offset = Vector2(-18, -18)
 texture = SubResource("Atlas_b9")
 offset = Vector2(-9, -3)
 
-[editable path="Left"]
-[editable path="Up"]
-[editable path="Right"]
-[editable path="Down"]
-[editable path="Clear"]
-[editable path="Menu"]
-[editable path="Help"]
-[editable path="Action"]
-[editable path="Network"]
-[editable path="Exit"]

@@ -27,12 +27,15 @@ anti_aliasing = false
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="MonsterMenu" instance=ExtResource("window")]
+[node name="MonsterMenu" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 208)
 
-[node name="CancelHit" type="Button" parent="Content"]
+[node name="Body" type="Control" parent="."]
+[node name="CancelHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
@@ -42,14 +45,14 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Option0" parent="Content" instance=ExtResource("card")]
+[node name="Option0" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 83.0
 offset_right = 259.0
 offset_bottom = 103.0
 
-[node name="Option1" parent="Content" instance=ExtResource("card")]
+[node name="Option1" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 140.0

@@ -25,8 +25,6 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 @onready var _quest: Node2D = $Quest
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 @onready var _name_plate: Control = $NamePlate
-@onready var _name_icon: TextureRect = $NamePlate/Icon
-@onready var _name_label: Control = $NamePlate/Name
 var _request: Variant = null
 var _quest_action := -1
 var _actor: Dictionary = {}
@@ -62,8 +60,6 @@ func clear_layers() -> void:
 	_name_wanted = false
 	_name_phase = 0
 	_name_plate.visible = false
-	_name_icon.visible = false
-	_name_label.visible = false
 	_clear_emote_layers()
 	hide()
 
@@ -192,40 +188,8 @@ func _set_name_wanted(wanted: bool) -> void:
 ## 原生 12/16 px 的两档只调 `Menu_win_Box2_Draw`，文字/图标在 `v24 < 0`（相位 4）分支里。
 func _apply_name_plate() -> void:
 	var icon_index := _npc_code - 1 if _npc_code >= 1 and _npc_code <= 6 else -1
-	var shown := _name_phase != 0 and _name_phase > -4 and \
-		(not _name_text.is_empty() or icon_index >= 0)
-	_name_plate.visible = shown
-	if not shown:
-		_name_icon.visible = false
-		_name_label.visible = false
-		return
-	var text_width := 0
-	if not _name_text.is_empty() and UI_THEME.default_font != null:
-		text_width = ceili(UI_THEME.default_font.get_string_size(_name_text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x)
-	var width := maxi(24, text_width + 10 + (20 if icon_index >= 0 else 0))
-	var height := 24 if _name_phase >= 4 else 12 if _name_phase == 3 or _name_phase == -1 else 16
-	var top := -9.0 if height == 24 else -3.0 if height == 12 else -5.0
-	_name_plate.size = Vector2(width, height)
-	_name_plate.position = Vector2(-width / 2.0, top)
-	_name_plate.queue_redraw()
-	_name_plate.modulate.a = 0.5 if _name_phase == 1 or _name_phase == -3 else 1.0
-	var full := _name_phase == 4
-	_name_icon.visible = false
-	_name_label.visible = false
-	if not full:
-		return
-	_name_label.set("text", _name_text)
-	_name_label.size = Vector2(width, 10)
-	# 原生 `JC_fntDrawStringBold(x_1, y, ...)` 的 y 是 24 px 框的**竖直中线**（框顶 a2-59、
-	# 框心 a2-47）；`native_label` 从矩形顶边往下画 10 px，所以顶边取 12-5=7 才是居中
-	# （写 12 时文字贴框底，参考图里名字是在框内居中的）。
-	_name_label.position = Vector2(10.0 if icon_index >= 0 else 0.0, 7.0)
-	_name_label.visible = true
-	if icon_index >= 0:
-		var texture := _icon_texture(icon_index)
-		_name_icon.texture = texture
-		_name_icon.visible = texture != null
+	_name_plate.present(_name_phase, _name_text,
+		_icon_texture(icon_index) if icon_index >= 0 else null)
 
 
 ## `ui_battle/frame-015` 是 96×16 的 6 帧图标条（16×16/帧）；`load_sprite` 返回的是整条

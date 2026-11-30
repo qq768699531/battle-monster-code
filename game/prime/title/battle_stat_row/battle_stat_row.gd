@@ -10,4 +10,4 @@ func present(headings: Dictionary, stats: Dictionary) -> void:
 	get_node("Heading").set_line(headings[heading_id])
 	for column in ["Left", "Right"]:
 		var value: Variant = stats.get(left_key if column == "Left" else right_key)
-		get_node(column + "/Number").text = "--" if value == null else str(value)
+		get_node(column).set_value("--" if value == null else str(value))

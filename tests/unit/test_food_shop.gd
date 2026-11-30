@@ -34,7 +34,7 @@ func _page(money: int, inventory: Dictionary) -> Control:
 ## 食物制作页声明的 `keep_previous`：商店列表窗由窗口栈收起来（不出栈），关页后自动恢复显示。
 func test_food_page_keeps_the_previous_window() -> void:
 	var page: Control = FoodShopScene.instantiate()
-	assert_true(page.keep_previous, "食物制作页要把商店窗留在窗口栈里")
+	assert_true(page.window.keep_previous, "食物制作页要把商店窗留在窗口栈里")
 	page.free()
 
 

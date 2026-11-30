@@ -1,4 +1,7 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
+
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
@@ -115,14 +118,14 @@ var _world_map: Node
 
 
 func _ready() -> void:
-	super()
-	transition_finished.connect(_transition_finished)
-	$Content/MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
-	$Content/ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
-	$Content/BackHit.pressed.connect(close)
+	window.set_content($Body)
+	window.transition_finished.connect(_transition_finished)
+	$Window/Content/Body/MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
+	$Window/Content/Body/ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
+	$Window/Content/Body/BackHit.pressed.connect(close)
 	# 原生 `Menu_win_Box_DrawKeyInfo` 在 Box4 稳态画的两颗页脚键：左 OK＝执行当前
 	# 页脚项（同键盘 Enter），右 CLR＝关窗（`Qst_chtKeyPress` 层 0 的 -16）。
-	$Content/AcceptHit.pressed.connect(_activate_page)
+	$Window/Content/Body/AcceptHit.pressed.connect(_activate_page)
 	$Confirm.transition_finished.connect(_confirm_transition_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	_world_map = $WorldMap
@@ -135,8 +138,8 @@ func _ready() -> void:
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	_assets = assets
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	_table = table
 	_log = log
 	_counts = counts
@@ -161,17 +164,17 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	_page_count = PAGE_COUNT_MAP_ONLY if _log.is_active(id) else PAGE_COUNT_WITH_ACTION
 	_reset_confirm()
 	$WorldMap.hide()
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE,
+	window.set_title(assets.text_message(Msg.SOURCE,
 		Msg.Id.QUEST_GUILD_DETAIL_TITLE if quest_context == QuestLog.CONTEXT_GUILD
-		else Msg.Id.QUEST_SIDE_DETAIL_TITLE)
+		else Msg.Id.QUEST_SIDE_DETAIL_TITLE))
 	# `Menu_Quest_DrawDetail` 的页脚正文：左项固定 msg 191，右项按 `Qst_stdFind` 取 193／192。
-	$Content/MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
-	$Content/ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
+	$Window/Content/Body/MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
+	$Window/Content/Body/ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
 		Msg.Id.QUEST_ABANDON if _log.is_active(id) else Msg.Id.QUEST_ACCEPT)
 	_render_pages()
 	_render()
 	show()
-	open_window()
+	window.open_window()
 	return true
 
 
@@ -179,12 +182,12 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
-	if is_transitioning():
+	if window.is_transitioning():
 		# 开窗动画还没播完就按 CLR：等它播完再走关窗，避免两条轨道互相打断。
-		await transition_finished
+		await window.transition_finished
 		if not is_inside_tree():
 			return
-	close_window()
+	window.close_window()
 
 
 ## `Qst_chtKeyPress` 的三个层：0 详情（左右换页脚项、OK 执行选中项、CLR 关窗）、
@@ -210,7 +213,7 @@ func handle_key(key: String) -> bool:
 			_:
 				pass
 		return true
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	match key:
 		"ArrowLeft", "ArrowRight":
@@ -269,7 +272,7 @@ func _activate_page() -> void:
 ## 触摸页脚项：`Menu_Quest_DrawDetail` 给未选中的项注册 `-3`、选中的项注册 `-5`，
 ## 也就是**点没选中的那一项只换选中，再点一次才执行**。
 func _on_page_pressed(target: int) -> void:
-	if _closing or _layer != LAYER_DETAIL or is_transitioning():
+	if _closing or _layer != LAYER_DETAIL or window.is_transitioning():
 		return
 	if _page != target:
 		_page = target
@@ -279,9 +282,9 @@ func _on_page_pressed(target: int) -> void:
 
 
 func _render_pages() -> void:
-	$Content/MapButton.set_pressed_no_signal(_page == PAGE_MAP)
-	$Content/ActionButton.visible = _page_count > PAGE_ACTION
-	$Content/ActionButton.set_pressed_no_signal(_page == PAGE_ACTION)
+	$Window/Content/Body/MapButton.set_pressed_no_signal(_page == PAGE_MAP)
+	$Window/Content/Body/ActionButton.visible = _page_count > PAGE_ACTION
+	$Window/Content/Body/ActionButton.set_pressed_no_signal(_page == PAGE_ACTION)
 
 
 ## `Qst_chtKeyPress` 层 0 的 `-5`：`Sint32 = JC_fxtQINDEX(QstData.detail.text_resource, 3, 0)`，
@@ -289,7 +292,7 @@ func _render_pages() -> void:
 ## （菜单侧同一情形是 msg 195）。开图后层号写 1，`Qst_chtDRAW` 的层 1 只画
 ## `Menu_world_Draw(&QstData.detail, …)`——详情窗框、标题与正文整段不画。
 func _open_map() -> void:
-	if _closing or _layer != LAYER_DETAIL or is_transitioning():
+	if _closing or _layer != LAYER_DETAIL or window.is_transitioning():
 		return
 	var focus_map_id := _first_region_id()
 	if focus_map_id < 0:
@@ -304,14 +307,14 @@ func _open_map() -> void:
 	# 原生 `Qst_chtDRAW` 的层 1 **只画** `Menu_world_Draw` 一扇窗：详情窗框、标题、正文、页脚
 	# 整段不画。这里按「窗口栈」处理：详情页三块可见层收起（根节点与它那一层定格背景保留），
 	# 地图窗压在最上面并复用详情页的遮罩／快照——不重新抓帧，所以不会把详情窗拍进背景里。
-	$Bounds.visible = false
-	$Content.visible = false
+	window.set_chrome_visible(false)
+	$Body.visible = false
 	$Confirm.hide()
 	if not _world_map.open(_assets, data, int(_progress.get("mapId", 0)),
 			_progress.get("warpEnabled", {}), _progress.get("warpPassed", {}),
 			segments, focus_map_id):
-		$Bounds.visible = true
-		$Content.visible = true
+		window.set_chrome_visible(true)
+		$Body.visible = true
 		return
 	_layer = LAYER_WORLD_MAP
 
@@ -339,15 +342,15 @@ func _close_world_map() -> void:
 	_world_map.leave()
 	_layer = LAYER_DETAIL
 	# 窗口栈出栈：恢复详情页的可见层，相位从条形重放（原生写回 1）。
-	$Bounds.visible = true
-	$Content.visible = true
-	open_window()
+	window.set_chrome_visible(true)
+	$Body.visible = true
+	window.open_window()
 
 
 ## `Qst_chtKeyPress:112-117`：进层 2 时把确认框的相位写 1，开合照 `Menu_win_Box2_DrawWindow`
 ## 的分相走（1→2→3→4 稳态），轨道在 `window_transition` 的 `open` 里。
 func _open_confirm() -> void:
-	if _closing or _layer != LAYER_DETAIL or is_transitioning():
+	if _closing or _layer != LAYER_DETAIL or window.is_transitioning():
 		return
 	_layer = LAYER_CONFIRM
 	_closing_confirm = false
@@ -356,7 +359,7 @@ func _open_confirm() -> void:
 	$Confirm.show()
 	$Confirm.present_select(
 		_assets.text_message(Msg.SOURCE, Msg.Id.QUEST_FIELD_ACCEPT_PROMPT), _choice)
-	$Confirm.open_window()
+	$Confirm.window.open_window()
 
 
 ## `Qst_chtKeyPress` 层 2 的 `-16`（选「否」转发的是同一条，`:59`）：只把确认框的相位写 -1 起
@@ -365,7 +368,7 @@ func _close_confirm() -> void:
 	if _closing_confirm:
 		return
 	_closing_confirm = true
-	$Confirm.close_window()
+	$Confirm.window.close_window()
 
 
 ## 确认框的收拢播完（`animation_finished` 的 opened = false，即相位到 -4）才回详情层。
@@ -429,29 +432,29 @@ func _transition_finished(opened: bool) -> void:
 
 
 func _render() -> void:
-	$Content/Name.text = "[ %s ]" % segment(0)
+	$Window/Content/Body/Name.text = "[ %s ]" % segment(0)
 	var layout := TextLayout.layout(segment(1), UI_THEME.default_font,
 		UI_THEME.default_font_size, DESCRIPTION_WIDTH)
 	if layout.error.is_empty():
 		for index in DESCRIPTION_ROWS:
-			var row: Control = get_node("Content/Desc%d" % index)
+			var row: Control = get_node("Window/Content/Body/Desc%d" % index)
 			row.visible = index < layout.lines.size()
 			if row.visible:
 				row.set_line(layout.lines[index])
 	else:
 		push_error(layout.error)
 	var regions := segment(5)
-	$Content/RegionCaption.visible = not regions.is_empty()
-	$Content/RegionNames.visible = not regions.is_empty()
-	$Content/RegionCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_REGION_LABEL)
-	$Content/RegionNames.text = regions
-	$Content/NpcCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_END_NPC_LABEL)
-	$Content/NpcName.text = _assets.text_message(NPC_SOURCE, int(_record.get("npc_id", 0)))
-	$Content/GoalCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL)
-	$Content/GoalText.text = goal_text
-	$Content/Reward.text = _reward_text()
+	$Window/Content/Body/RegionCaption.visible = not regions.is_empty()
+	$Window/Content/Body/RegionNames.visible = not regions.is_empty()
+	$Window/Content/Body/RegionCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_REGION_LABEL)
+	$Window/Content/Body/RegionNames.text = regions
+	$Window/Content/Body/NpcCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_END_NPC_LABEL)
+	$Window/Content/Body/NpcName.text = _assets.text_message(NPC_SOURCE, int(_record.get("npc_id", 0)))
+	$Window/Content/Body/GoalCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL)
+	$Window/Content/Body/GoalText.text = goal_text
+	$Window/Content/Body/Reward.text = _reward_text()
 	# 静态提示行已退役：`_notice` 的 setter 推提示栈（如「不可以再接受更多的任务了」）。
-	$Content/Notice.visible = false
+	$Window/Content/Body/Notice.visible = false
 
 
 ## 奖励三项（本移植新增的展示，数值直接取任务记录：`record+19` 金钱、`record+23` 经验、

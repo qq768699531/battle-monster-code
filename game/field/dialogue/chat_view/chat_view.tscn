@@ -257,4 +257,3 @@ texture = SubResource("Atlas_6")
 [node name="Icon" parent="Exit/Visuals" index="1"]
 texture = SubResource("Atlas_7")
 
-[editable path="Exit"]

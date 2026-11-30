@@ -157,6 +157,3 @@ offset_bottom = -3.0
 [node name="Confirm" parent="." instance=ExtResource("confirm_box")]
 visible = false
 
-[editable path="Bounds/DescriptionClip/Description"]
-[editable path="Bounds/MapButton"]
-[editable path="Confirm"]

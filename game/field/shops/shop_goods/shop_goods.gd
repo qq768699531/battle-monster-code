@@ -77,7 +77,7 @@ var _records: Array[ItemDefinition] = []
 var _groups: Array[int] = []
 var _first := 0
 var _click_armed := false
-@onready var _detail: Control = $Content/Detail
+@onready var _detail: Control = $Body/Detail
 
 
 func _ready() -> void:
@@ -86,11 +86,11 @@ func _ready() -> void:
 	visible_rows = 3
 	cells = COLUMNS * visible_rows
 	super()
-	$Content/Grid.focused.connect(_on_grid_focused)
-	$Content/Grid.activated.connect(_on_grid_activated)
-	$Content/TabHit0.pressed.connect(_select_tab.bind(0))
-	$Content/TabHit1.pressed.connect(_select_tab.bind(1))
-	$Content/TabHit2.pressed.connect(_select_tab.bind(2))
+	$Window/Content/Body/Grid.focused.connect(_on_grid_focused)
+	$Window/Content/Body/Grid.activated.connect(_on_grid_activated)
+	$Window/Content/Body/TabHit0.pressed.connect(_select_tab.bind(0))
+	$Window/Content/Body/TabHit1.pressed.connect(_select_tab.bind(1))
+	$Window/Content/Body/TabHit2.pressed.connect(_select_tab.bind(2))
 	$Select.decided.connect(_decided)
 	$Select.cancelled.connect(_cancelled)
 
@@ -112,21 +112,21 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	_names.clear()
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
-	$Bounds/Title.text = _text(_title_id())
+	window.set_title(_text(_title_id()))
 	# 买／卖价格牌的两套原生几何都写在场景：买 60×9 @ (158,210)、卖 48×9 @ (170,210)，
 	# 只切可见性，不在代码里改 position／size。
-	$Content/BuyPrice.visible = mode == BUY
-	$Content/SellPrice.visible = mode != BUY
+	$Window/Content/Body/BuyPrice.visible = mode == BUY
+	$Window/Content/Body/SellPrice.visible = mode != BUY
 	_rebuild()
 	_refresh_tabs()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
 	if $Select.visible:
 		return $Select.handle_key(key)
-	if is_transitioning() or _closing:
+	if window.is_transitioning() or _closing:
 		return true
 	match key:
 		"ArrowLeft":
@@ -298,12 +298,12 @@ func _bag_capacity(bag: int) -> int:
 func _refresh() -> void:
 	var per_page := COLUMNS * visible_rows
 	_first = int(cursor / per_page) * per_page
-	var grid := $Content/Grid
+	var grid := $Window/Content/Body/Grid
 	grid.set_rows(visible_rows)
 	grid.bind(_records, capacity, _describe_record)
 	grid.set_cursor(cursor)
-	$Content/Money.present(money())
-	$Content/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
+	$Window/Content/Body/Money.present(money())
+	$Window/Content/Body/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
 	var record := _record()
 	if record == null:
 		_detail.present_id(-1)
@@ -311,7 +311,7 @@ func _refresh() -> void:
 		var quantity := maxi(1, _owned_count(record.id)) if mode == SELL else 1
 		_detail.present_id(record.id, quantity,
 			1 if record.type == ItemKind.Kind.EQUIPMENT else 0)
-	var price := ($Content/BuyPrice if mode == BUY else $Content/SellPrice) as CurrencyAmount
+	var price := ($Window/Content/Body/BuyPrice if mode == BUY else $Window/Content/Body/SellPrice) as CurrencyAmount
 	price.present(_unit_price(record) * maxi(1, quantity))
 
 
@@ -341,7 +341,7 @@ func _unit_price(record: ItemDefinition) -> int:
 
 
 func _on_grid_focused(index: int) -> void:
-	if _closing or is_transitioning() or $Select.visible:
+	if _closing or window.is_transitioning() or $Select.visible:
 		return
 	_click_armed = index == cursor
 	cursor = index
@@ -350,7 +350,7 @@ func _on_grid_focused(index: int) -> void:
 
 
 func _on_grid_activated(_index: int) -> void:
-	if _closing or is_transitioning() or $Select.visible:
+	if _closing or window.is_transitioning() or $Select.visible:
 		return
 	if _click_armed:
 		_open_select()
@@ -379,7 +379,7 @@ func _switch_group(step: int) -> void:
 
 ## 点页签：原版 `Field_Item_Buy_mKeyPressed` 页签行的 `-5` 是「换到该页并把焦点移进网格」。
 func _select_tab(index: int) -> void:
-	if _closing or is_transitioning() or index < 0 or index >= _groups.size() or \
+	if _closing or window.is_transitioning() or index < 0 or index >= _groups.size() or \
 			index == group_index:
 		return
 	group_index = index
@@ -414,11 +414,11 @@ func _move(step: int) -> void:
 	if _records.is_empty():
 		return
 	notice_id = -1
-	$Content/Grid.move_step(step)
+	$Window/Content/Body/Grid.move_step(step)
 
 
 func _open_select() -> void:
-	if _closing or is_transitioning() or $Select.visible:
+	if _closing or window.is_transitioning() or $Select.visible:
 		return
 	var limit := max_quantity()
 	var record := _record()
@@ -447,7 +447,7 @@ func _decided(count: int) -> void:
 ## 拇指高度 `3*(1-页数) + 轨道`（最小 3），位置按首行在轨道内分页；引用即显示。
 ## 滚动条上/下箭头：原生 `Menu_Item_DrawScroll` 登记 -1／-2；页内就是游标上下移一行。
 func _scroll_row(step: int) -> void:
-	if _closing or is_transitioning() or $Select.visible:
+	if _closing or window.is_transitioning() or $Select.visible:
 		return
 	_move(step * COLUMNS)
 

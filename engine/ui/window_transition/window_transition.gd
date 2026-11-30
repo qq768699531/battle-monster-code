@@ -171,10 +171,12 @@ func set_title(value: String) -> void:
 ## 把页面内容组件挂进窗口内容区：内容在页面 tscn 里是页面根的直属子节点，
 ## 运行期才交给窗口，避免在 `.tscn` 里写入实例内部节点（导出会丢）。
 func set_content(node: Control) -> void:
-	if node == null:
-		return
 	if node.get_parent() != $Content:
 		node.reparent($Content, false)
+
+
+func set_chrome_visible(value: bool) -> void:
+	$Bounds.visible = value
 
 
 func open_window() -> void:

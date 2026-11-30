@@ -1,4 +1,7 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+var window: Control:
+	get: return get_node_or_null("Window")
 
 ## 野外服务页的共用关页生命周期。
 ##
@@ -12,14 +15,42 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 ## - `_on_window_finished()`：`transition_finished(false)` 后隐藏本页、复位标志并发 `closed`。
 
 signal closed
+## 转发窗口组件的开合/相位信号，子页仍可 `transition_finished.connect(...)`。
+signal transition_finished(opened: bool)
+signal phase_changed(phase: int)
+
+
+## 窗口参数的转发属性（页面/测试仍按原窗口属性读写）。
+var keep_previous: bool:
+	get: return window.keep_previous
+	set(value): window.keep_previous = value
+var window_size: Vector2i:
+	get: return window.window_size
+	set(value): window.window_size = value
+var header_height: int:
+	get: return window.header_height
+	set(value): window.header_height = value
+var side_width: int:
+	get: return window.side_width
+	set(value): window.side_width = value
+var content_follows_window: bool:
+	get: return window.content_follows_window
+	set(value): window.content_follows_window = value
+
 
 ## 关页已开始（也是输入处理的前置守卫）。
 var _closing := false
 
+## 页面内容容器（页面根的直属子节点，运行期交给窗口内容区）。
+var body: Control
+
 
 func _ready() -> void:
-	super()
-	transition_finished.connect(_on_window_finished)
+	body = $Body
+	window.set_content(body)
+	window.transition_finished.connect(_on_window_finished)
+	window.transition_finished.connect(transition_finished.emit)
+	window.phase_changed.connect(phase_changed.emit)
 
 
 ## 关页入口（原生 −16／CLR）。
@@ -36,7 +67,7 @@ func closing() -> bool:
 
 ## 开始关页：播收拢动画，播完才走 `_on_window_finished(false)`。
 func _begin_close() -> void:
-	close_window()
+	window.close_window()
 
 
 ## 收拢播完：`opened`（开窗结束）什么也不做；关窗走稳态收尾。
@@ -52,3 +83,27 @@ func _finish_close() -> void:
 	hide()
 	_closing = false
 	closed.emit()
+
+
+func open_window() -> void:
+	window.open_window()
+
+
+func close_window() -> void:
+	window.close_window()
+
+
+func is_transitioning() -> bool:
+	return window.is_transitioning()
+
+
+func stop_transition() -> void:
+	window.stop_transition()
+
+
+func set_title(value: String) -> void:
+	window.set_title(value)
+
+
+func set_chrome_visible(value: bool) -> void:
+	window.set_chrome_visible(value)

@@ -13,12 +13,5 @@ script = ExtResource("script")
 [node name="Use" parent="." instance=ExtResource("button")]
 layout_mode = 2
 button_pressed = true
-[node name="Caption" parent="Use"]
-text = "使用"
-
 [node name="Discard" parent="." instance=ExtResource("button")]
 layout_mode = 2
-[node name="Caption" parent="Discard"]
-text = "丢弃"
-[editable path="Discard"]
-[editable path="Use"]

@@ -20,14 +20,14 @@ func test_legacy_suite() -> void:
 	var discard_window: Control = discard.get_node("Window")
 	assert_eq(discard_window.window_size, Vector2i(160, 81),
 		"丢弃分支窗高用常量表 48 + 33 = 81（`Field_Item_DrawSelect:60-62`）")
-	assert_false(discard.get_node("Window/Content/Price").visible,
+	assert_false(discard.get_node("Window/Content/Body/Price").visible,
 		"丢弃分支没有价格行")
 
 	var buy := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var buy_window: Control = buy.get_node("Window")
 	assert_eq(buy_window.window_size, Vector2i(160, 93),
 		"买／卖分支窗高用常量表 60 + 33 = 93（价格行 12 px）")
-	var price: Control = buy.get_node("Window/Content/Price")
+	var price: Control = buy.get_node("Window/Content/Body/Price")
 	assert_true(price.visible and price.size == Vector2(48, 9),
 		"买／卖分支画 48×9 价格牌（`Field_Item_Buy_DrawPrice`）")
 	# 价格牌是通用金币控件：内部图标／数字按 length／height 自己排，不能按默认的 92×7 走。
@@ -38,7 +38,7 @@ func test_legacy_suite() -> void:
 		"数字右沿离牌右沿 3 px（原生 `Menu_num2DrawNumber`）")
 	assert_eq(buy.get_node("Window/Content/Lines").offset_top, 50.0,
 		"价格行把正文压到窗顶 + 50（`Field_Item_DrawSelect:121-138`）")
-	assert_true(buy.get_node("Window/Content/Price/Number").get_child_count() > 0,
+	assert_true(buy.get_node("Window/Content/Body/Price/Number").get_child_count() > 0,
 		"价格牌按单价 × 数量写金额")
 
 	buy.quantity = 3

@@ -40,7 +40,7 @@ func money() -> int:
 
 
 func _cell(slot: int) -> ItemCell:
-	return get_node("Content/Cell%d" % slot) as ItemCell
+	return body.get_node("Cell%d" % slot) as ItemCell
 
 
 func _text(message_id: int) -> String:

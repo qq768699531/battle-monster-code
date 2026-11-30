@@ -242,48 +242,41 @@ offset_bottom = 151.0
 mouse_filter = 2
 texture = SubResource("GradientTexture")
 [node name="Level" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Level")
 offset_left = 167.0
 offset_top = 99.0
 offset_right = 219.0
 offset_bottom = 106.0
-[node name="Icon" parent="Level"]
-texture = SubResource("Level")
 [node name="Brain" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Brain")
 offset_left = 222.0
 offset_top = 99.0
 offset_right = 306.0
 offset_bottom = 106.0
-[node name="Icon" parent="Brain"]
-texture = SubResource("Brain")
 [node name="Party" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Party")
 offset_left = 167.0
 offset_top = 108.0
 offset_right = 219.0
 offset_bottom = 115.0
-[node name="Icon" parent="Party"]
-texture = SubResource("Party")
 [node name="Experience" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Experience")
 offset_left = 222.0
 offset_top = 108.0
 offset_right = 306.0
 offset_bottom = 115.0
-[node name="Icon" parent="Experience"]
-texture = SubResource("Experience")
 [node name="Food" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Food")
 offset_left = 167.0
 offset_top = 117.0
 offset_right = 219.0
 offset_bottom = 124.0
-[node name="Icon" parent="Food"]
-texture = SubResource("Food")
 [node name="Feel" parent="." instance=ExtResource("metric")]
+icon_texture = SubResource("Feel")
 offset_left = 222.0
 offset_top = 117.0
 offset_right = 306.0
 offset_bottom = 124.0
-[node name="Icon" parent="Feel"]
-texture = SubResource("Feel")
-
 [node name="Stats" type="GridContainer" parent="."]
 offset_left = 167.0
 offset_top = 131.0
@@ -294,36 +287,23 @@ theme_override_constants/h_separation = 3
 theme_override_constants/v_separation = 2
 columns = 2
 [node name="Attack" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat10")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/Attack"]
-offset_right = 25.0
-texture = SubResource("Stat10")
 [node name="Defense" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat11")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/Defense"]
-offset_right = 25.0
-texture = SubResource("Stat11")
 [node name="MagicAttack" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat12")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/MagicAttack"]
-offset_right = 25.0
-texture = SubResource("Stat12")
 [node name="MagicDefense" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat13")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/MagicDefense"]
-offset_right = 25.0
-texture = SubResource("Stat13")
 [node name="HP" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat6")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/HP"]
-offset_right = 25.0
-texture = SubResource("Stat6")
 [node name="Speed" parent="Stats" instance=ExtResource("metric")]
+icon_texture = SubResource("Stat5")
 custom_minimum_size = Vector2(68, 7)
-[node name="Icon" parent="Stats/Speed"]
-offset_right = 25.0
-texture = SubResource("Stat5")
-
 [node name="Vitals" type="Control" parent="."]
 offset_left = 96.0
 offset_top = 139.0
@@ -598,16 +578,3 @@ offset_right = 41.0
 offset_bottom = 10.0
 mouse_filter = 2
 texture = SubResource("PassiveText")
-[editable path="Brain"]
-[editable path="Equipment/Item"]
-[editable path="Experience"]
-[editable path="Feel"]
-[editable path="Food"]
-[editable path="Level"]
-[editable path="Party"]
-[editable path="Stats/Attack"]
-[editable path="Stats/Defense"]
-[editable path="Stats/HP"]
-[editable path="Stats/MagicAttack"]
-[editable path="Stats/MagicDefense"]
-[editable path="Stats/Speed"]

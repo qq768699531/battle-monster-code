@@ -43,8 +43,8 @@ func _ready() -> void:
 	super()
 	for index in range(MAX_ROWS):
 		_card(index).pressed.connect(_select.bind(index))
-	$Content/AcceptHit.pressed.connect(_confirm)
-	$Content/BackHit.pressed.connect(close)
+	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
+	$Window/Content/Body/BackHit.pressed.connect(close)
 	$Goods.closed.connect(_close_goods)
 	$Goods.completed.connect(func() -> void: completed.emit())
 
@@ -63,22 +63,22 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	cursor = clampi(position, 0, maxi(0, entries.size() - 1))
 	_closing = false
 	$Goods.hide()
-	$Bounds.visible = true
-	$Content.visible = true
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE,
-		Msg.Id.SHOP_ITEMS_TITLE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_TITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	$Window/Bounds.visible = true
+	body.visible = true
+	window.set_title(assets.text_message(Msg.SOURCE,
+		Msg.Id.SHOP_ITEMS_TITLE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_TITLE))
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	_layout()
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
 	if $Goods.visible:
 		return $Goods.handle_key(key)
-	if is_transitioning() or _closing:
+	if window.is_transitioning() or _closing:
 		return true
 	match key:
 		"ArrowUp":
@@ -117,15 +117,15 @@ func _confirm() -> void:
 func _open_goods(mode: int) -> void:
 	# 原生 `SetNext(ITEM_BUY／SELL)` 是换页：列表页整页不再画，所以连 `Content` 一起收起，
 	# 否则行卡片与页脚 OK／CLR 的命中区会留在买页下面（可见或可点）。
-	$Bounds.visible = false
-	$Content.visible = false
+	$Window/Bounds.visible = false
+	body.visible = false
 	$Goods.present(_story, _assets, mode, shop_mode_code)
 
 
 func _close_goods() -> void:
 	$Goods.hide()
-	$Bounds.visible = true
-	$Content.visible = true
+	$Window/Bounds.visible = true
+	body.visible = true
 	_render()
 
 
@@ -149,7 +149,7 @@ func _entries() -> Array:
 ## `(208 − 36) / (条数 + 1)`：2 行 ⇒ 57（83／140）、3 行 ⇒ 43（69／112／155）。
 ## `Content` 已设 `content_follows_window`，所以这里的偏移是**相对窗口左上角**的（原生 `rect.x + 55`）。
 func _layout() -> void:
-	var spacing := (window_size.y - 36) / (entries.size() + 1) if not entries.is_empty() else 0
+	var spacing: float = (window.window_size.y - 36) / (entries.size() + 1) if not entries.is_empty() else 0
 	for index in range(MAX_ROWS):
 		var card := _card(index)
 		card.visible = index < entries.size()
@@ -164,4 +164,4 @@ func _layout() -> void:
 ## 行绘制走 `list_menu_window`，本页只补窗口下部的金钱条。
 func _render() -> void:
 	super()
-	$Content/Money.present(money())
+	$Window/Content/Body/Money.present(money())

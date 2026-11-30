@@ -468,7 +468,3 @@ offset_right = 400.0
 offset_bottom = 17.0
 outline = Color(0, 0, 0, 1)
 horizontal_alignment = 1
-[editable path="Hud/Current"]
-[editable path="Hud/Party0"]
-[editable path="Hud/Party1"]
-[editable path="Hud/Party2"]

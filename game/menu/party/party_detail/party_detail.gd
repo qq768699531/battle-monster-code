@@ -1,4 +1,8 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
+
+var body: Control
 ## 队伍页的详细情报窗口。
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -8,21 +12,21 @@ var host: Control
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	host = get_parent()
-	transition_finished.connect(func(opened: bool):
+	window.transition_finished.connect(func(opened: bool):
 		if not opened:
 			host.party_details_open = false
 			host._render_content())
-	phase_changed.connect(func(phase: int):
+	window.phase_changed.connect(func(phase: int):
 		%Monster.get_node("Toggle").visible = phase == 4)
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	if key in ["Escape", "Backspace"]:
-		close_window()
+		window.close_window()
 	elif key in ["0", "Digit0"]:
 		toggle_equipment()
 	elif key in ["ArrowLeft", "ArrowRight"] and not host.party_equipment_display_open:
@@ -32,22 +36,22 @@ func handle_key(key: String) -> bool:
 
 
 func select_skill(index: int) -> void:
-	if is_transitioning() or host.party_equipment_display_open:
+	if window.is_transitioning() or host.party_equipment_display_open:
 		return
 	host.selected_party_detail_skill = index
 	host._render_content()
 
 
 func toggle_equipment() -> void:
-	if is_transitioning():
+	if window.is_transitioning():
 		return
 	host.party_equipment_display_open = not host.party_equipment_display_open
 	host._render_content()
 
 
 func _render_party_detail() -> void:
-	$Bounds/Title.text = host._menu_text(153)
-	$Content/Portrait.present_request(host,
+	window.set_title(host._menu_text(153))
+	$Window/Content/Body/Portrait.present_request(host,
 		StatusPortrait.member_request(host, host.selected_party_member_index))
 	var member: Dictionary = host.story_progress.monsters[host.selected_party_member_index]
 	var details: Dictionary = host.Menu.native_member_details(host.story_progress,

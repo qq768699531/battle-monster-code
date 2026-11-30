@@ -32,42 +32,9 @@ offset_top = 21.0
 offset_right = 60.0
 offset_bottom = 30.0
 
-[node name="Number" parent="Left" instance=ExtResource("2")]
-offset_top = -3.0
-offset_right = 44.0
-offset_bottom = 7.0
-text = "0"
-horizontal_alignment = 2
-
-[node name="Unit" parent="Left" instance=ExtResource("2")]
-offset_left = 46.0
-offset_top = -2.0
-offset_right = 56.0
-offset_bottom = 8.0
-text = "胜"
-color = Color(0.580392, 0.866667, 0.380392, 1)
-outline = Color(0.054902, 0.105882, 0.184314, 1)
-
 [node name="Right" parent="." instance=ExtResource("4")]
 offset_left = 60.0
 offset_top = 21.0
 offset_right = 117.0
 offset_bottom = 30.0
 
-[node name="Number" parent="Right" instance=ExtResource("2")]
-offset_top = -3.0
-offset_right = 44.0
-offset_bottom = 7.0
-text = "0"
-horizontal_alignment = 2
-
-[node name="Unit" parent="Right" instance=ExtResource("2")]
-offset_left = 46.0
-offset_top = -2.0
-offset_right = 56.0
-offset_bottom = 8.0
-text = "败"
-color = Color(0.992157, 0.760784, 0.0901961, 1)
-outline = Color(0.054902, 0.105882, 0.184314, 1)
-[editable path="Left"]
-[editable path="Right"]

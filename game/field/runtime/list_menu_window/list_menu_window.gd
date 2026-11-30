@@ -31,11 +31,11 @@ func _confirm() -> void:
 ## 输入前置守卫：默认关页中与开合动画中都不接输入。
 ## `Game_Monster_List` 的 `mRun` 是空壳、没有开合锁定，那一页覆盖成只看关页标志。
 func _accepts_input() -> bool:
-	return not _closing and not is_transitioning()
+	return not _closing and not window.is_transitioning()
 
 
 func _card(index: int) -> Button:
-	return get_node("Content/Option%d" % index) as Button
+	return body.get_node("Option%d" % index) as Button
 
 
 func _select(index: int) -> void:

@@ -24,9 +24,9 @@ const MESSAGES := [Msg.Id.MONSTER_MIX, Msg.Id.MONSTER_ENCHANT]
 func _ready() -> void:
 	super()
 	for index in range(ACTIONS.size()):
-		var card: Button = get_node("Content/Option%d" % index)
+		var card: Button = get_node("Window/Content/Body/Option%d" % index)
 		card.pressed.connect(_select.bind(index))
-	$Content/CancelHit.pressed.connect(close)
+	$Window/Content/Body/CancelHit.pressed.connect(close)
 
 
 ## `position` = 进入本页时的 transition 参数（`Evt_chtMENU` 给 0）。
@@ -34,12 +34,12 @@ func present(assets: Node, position: int = 0) -> void:
 	_assets = assets
 	cursor = position
 	_closing = false
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.MONSTER_OFFICE)
+	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.MONSTER_OFFICE))
 	_render()
 	show()
 	# `Menu_win_Box4_DrawWindow` 每帧把相位按符号推进 1→2→3→4，标题与两行
 	# 只在相位 ∈ {−1, 3, 4} 时绘制，所以开窗有动画；`open` 轨道的相位序列与之一致。
-	open_window()
+	window.open_window()
 
 
 ## `Game_Monster_List_mRun` 是空壳、`mKeyPressed` 的 −16 直接

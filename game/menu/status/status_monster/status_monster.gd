@@ -230,22 +230,16 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 
 
 func _present_metric(metric: Control, value: Variant, unknown := "--", percentage := false) -> void:
-	var number: Control = metric.get_node("Number")
 	var available: bool = value is int and (value >= 0 or percentage)
-	metric.get_node("Unknown").hide()
-	number.show()
-	number.present(("%d%%" % value if percentage else str(value)) if available else unknown)
+	metric.present_text(("%d%%" % value if percentage else str(value)) if available else unknown)
 
 
 ## 原生 `Menu_Abil_Draw1` 里 `a6 == 1` 那条：`Menu_numDrawNumber` 的 1 号格式
 ## 就是 `"%d/%d"`，两个值都右对齐到格子 `x + width − 1`（`Menu_numDrawNumber2` 的
 ## `GRP_IMAGE_ANCHOR_MIDDLE_RIGHT`）。
 func _present_ratio(metric: Control, current: Variant, maximum: Variant, unknown: String) -> void:
-	var number: Control = metric.get_node("Number")
 	var available: bool = current is int and current >= 0 and maximum is int and maximum >= 0
-	metric.get_node("Unknown").hide()
-	number.show()
-	number.present("%d/%d" % [current, maximum] if available else unknown)
+	metric.present_text("%d/%d" % [current, maximum] if available else unknown)
 
 
 func _present_vital(vital: Control, current: Variant, maximum: Variant, ratio: bool) -> void:

@@ -166,7 +166,7 @@ func _present_summary(monsters: Array, order: Array) -> void:
 	$BallCount.tooltip_text = "" if capacity_text != "--" else "当前进度未记录精灵球容量。"
 	var used: Variant = host.Menu.party_points(host.story_progress, host.gameplay_catalog, order)
 	var point_limit: Variant = host.Menu.party_point_limit(host.story_progress)
-	$PartyUsage/Number.present("%s/%s" % [
+	$PartyUsage.set_value("%s/%s" % [
 		str(used) if used != null else "--",
 		str(point_limit) if point_limit != null else "--",
 	])

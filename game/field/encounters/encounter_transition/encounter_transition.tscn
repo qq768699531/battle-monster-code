@@ -174,5 +174,4 @@ position = Vector2(200, 80)
 libraries = {&"": SubResource("Library")}
 callback_mode_method = 1
 
-[editable path="Hero"]
 

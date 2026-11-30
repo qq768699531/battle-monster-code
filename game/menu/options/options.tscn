@@ -44,4 +44,3 @@ offset_bottom = 204.0
 
 [node name="ReturnWindow" parent="." instance=ExtResource("confirm_box")]
 visible = false
-[editable path="ReturnWindow"]
