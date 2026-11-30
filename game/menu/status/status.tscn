@@ -146,54 +146,11 @@ theme_override_constants/h_separation = 5
 theme_override_constants/v_separation = 8
 columns = 2
 [node name="Growth0" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth0"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
 [node name="Growth1" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth1"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
 [node name="Growth2" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth2"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
 [node name="Growth3" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth3"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
 [node name="Growth4" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth4"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
 [node name="Growth5" parent="Growth" instance=ExtResource("4")]
-[node name="Fill" type="ColorRect" parent="Growth/Growth5"]
-offset_left = 18.0
-offset_top = 5.0
-offset_right = 18.0
-offset_bottom = 8.0
-mouse_filter = 2
-color = Color(0.337255, 0.694118, 0.835294, 1)
-
 [node name="Portrait" parent="." instance=ExtResource("portrait")]
 
 [node name="MasteryIcon" type="TextureRect" parent="."]

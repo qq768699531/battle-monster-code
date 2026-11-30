@@ -308,99 +308,22 @@ offset_left = 83.0
 offset_top = 202.0
 offset_right = 160.0
 offset_bottom = 239.0
-[node name="Food" type="ColorRect" parent="Hud/Party0"]
-offset_left = 2.0
-offset_top = 34.0
-offset_right = 77.0
-offset_bottom = 37.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
-[node name="Track" type="ColorRect" parent="Hud/Party0/Food"]
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 74.0
-offset_bottom = 2.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Fill" type="ColorRect" parent="Hud/Party0/Food/Track"]
-offset_right = 73.0
-offset_bottom = 1.0
-mouse_filter = 2
-color = Color(1, 1, 0.333333, 1)
 [node name="Party1" parent="Hud" instance=ExtResource("card")]
 offset_left = 162.0
 offset_top = 202.0
 offset_right = 239.0
 offset_bottom = 239.0
-[node name="Food" type="ColorRect" parent="Hud/Party1"]
-offset_left = 2.0
-offset_top = 34.0
-offset_right = 77.0
-offset_bottom = 37.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
-[node name="Track" type="ColorRect" parent="Hud/Party1/Food"]
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 74.0
-offset_bottom = 2.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Fill" type="ColorRect" parent="Hud/Party1/Food/Track"]
-offset_right = 73.0
-offset_bottom = 1.0
-mouse_filter = 2
-color = Color(1, 1, 0.333333, 1)
 [node name="Party2" parent="Hud" instance=ExtResource("card")]
 offset_left = 241.0
 offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
-[node name="Food" type="ColorRect" parent="Hud/Party2"]
-offset_left = 2.0
-offset_top = 34.0
-offset_right = 77.0
-offset_bottom = 37.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
-[node name="Track" type="ColorRect" parent="Hud/Party2/Food"]
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 74.0
-offset_bottom = 2.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Fill" type="ColorRect" parent="Hud/Party2/Food/Track"]
-offset_right = 73.0
-offset_bottom = 1.0
-mouse_filter = 2
-color = Color(1, 1, 0.333333, 1)
 [node name="Current" parent="Hud" instance=ExtResource("card")]
 visible = false
 offset_left = 83.0
 offset_top = 202.0
 offset_right = 160.0
 offset_bottom = 239.0
-[node name="Food" type="ColorRect" parent="Hud/Current"]
-offset_left = 2.0
-offset_top = 34.0
-offset_right = 77.0
-offset_bottom = 37.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
-[node name="Track" type="ColorRect" parent="Hud/Current/Food"]
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 74.0
-offset_bottom = 2.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Fill" type="ColorRect" parent="Hud/Current/Food/Track"]
-offset_right = 73.0
-offset_bottom = 1.0
-mouse_filter = 2
-color = Color(1, 1, 0.333333, 1)
-
 [node name="Skill" type="Panel" parent="Hud"]
 visible = false
 offset_left = 162.0

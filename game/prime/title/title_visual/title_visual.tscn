@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" path="res://game/prime/title/title_detail/title_detail.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_enter/title_enter.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_loop/title_loop.tscn" id="10"]
-[ext_resource type="Shader" path="res://game/prime/title/title_visual/title_edge_fade.gdshader" id="EdgeShader"]
 [ext_resource type="Texture2D" path="res://game/prime/title/title_visual/title_visual.webp" id="Sheet_common_ui_grade"]
 
 [sub_resource type="AtlasTexture" id="Atlas_8"]
@@ -17,10 +16,6 @@ region = Rect2(0, 0, 79, 87)
 [sub_resource type="AtlasTexture" id="Atlas_9"]
 atlas = ExtResource("Sheet_common_ui_grade")
 region = Rect2(79, 0, 76, 87)
-
-[sub_resource type="ShaderMaterial" id="EdgeFadeMaterial"]
-shader = ExtResource("EdgeShader")
-shader_parameter/contrast = 1.1
 
 [sub_resource type="Animation" id="Animation_ublox"]
 length = 0.001
@@ -356,25 +351,10 @@ visible = false
 z_index = 20
 position = Vector2(200, 120)
 
-[node name="Layer000" parent="Logo/ElLogo" index="1"]
-position = Vector2(124, -11)
-rotation = 3.1415927
-
-[node name="Layer001" parent="Logo/ElLogo" index="3"]
-position = Vector2(-28, 116)
-rotation = 3.1415927
-
-[node name="Layer002" parent="Logo/ElLogo" index="5"]
-position = Vector2(-49, 136)
-rotation = 3.1415927
-
 [node name="EnsOny" parent="Logo" unique_id=1234227600 instance=ExtResource("6")]
 visible = false
 z_index = 20
 position = Vector2(200, 120)
-
-[node name="Layer000" parent="Logo/EnsOny" index="1"]
-position = Vector2(-12, -112)
 
 [node name="Grade" type="Sprite2D" parent="Logo" unique_id=1580000233]
 visible = false
@@ -406,14 +386,6 @@ z_index = 20
 [node name="Detail" parent="TitleGroup" unique_id=358203160 instance=ExtResource("8")]
 visible = false
 z_index = 21
-
-[node name="EdgeFade" type="ColorRect" parent="TitleGroup/Loop" unique_id=2037948659]
-material = SubResource("EdgeFadeMaterial")
-offset_left = 48.0
-offset_top = -88.0
-offset_right = 352.0
-offset_bottom = 237.0
-mouse_filter = 2
 
 [node name="Player" type="AnimationPlayer" parent="." unique_id=251512124]
 libraries/ = SubResource("Library")
