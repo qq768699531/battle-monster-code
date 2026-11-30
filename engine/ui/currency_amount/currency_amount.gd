@@ -28,6 +28,22 @@ const GROUP_SEPARATOR := "."
 		height = value
 		if is_node_ready():
 			_apply_layout()
+## 图标贴图与两处像素微调：页面在根节点声明自己的图标／对齐，不写 `Icon`／`Number` 内部节点。
+@export var icon_texture: Texture2D:
+	set(value):
+		icon_texture = value
+		if is_node_ready():
+			_icon.texture = value
+@export var icon_offset := Vector2i.ZERO:
+	set(value):
+		icon_offset = value
+		if is_node_ready():
+			_apply_layout()
+@export var number_offset := Vector2i.ZERO:
+	set(value):
+		number_offset = value
+		if is_node_ready():
+			_apply_layout()
 
 @onready var _icon: TextureRect = $Icon
 @onready var _number: AtlasNumber = $Number
@@ -35,13 +51,15 @@ const GROUP_SEPARATOR := "."
 
 
 func _ready() -> void:
+	if icon_texture != null:
+		_icon.texture = icon_texture
 	_apply_layout()
 
 
 func _apply_layout() -> void:
 	size = Vector2(length, height)
-	_icon.position = Vector2(3.0, floorf((height - _icon.size.y) * 0.5))
-	_number.position = Vector2(10.0, floorf((height - _number.size.y) * 0.5))
+	_icon.position = Vector2(3.0, floorf((height - _icon.size.y) * 0.5)) + Vector2(icon_offset)
+	_number.position = Vector2(10.0, floorf((height - _number.size.y) * 0.5)) + Vector2(number_offset)
 	_number.size = Vector2(maxf(0.0, length - 13.0), _number.size.y)
 
 

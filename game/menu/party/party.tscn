@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://game/menu/party/party.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_monster/status_monster.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_monster.tscn" id="monster"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
@@ -102,125 +102,6 @@ offset_bottom = 257.0
 
 [node name="Monster" parent="." instance=ExtResource("monster")]
 party_view = true
-
-[node name="Nickname" parent="Monster"]
-offset_top = 101.0
-offset_bottom = 111.0
-[node name="Name" parent="Monster"]
-offset_top = 113.0
-offset_bottom = 123.0
-[node name="Rarity" parent="Monster"]
-offset_top = 101.0
-offset_bottom = 111.0
-[node name="TopRule" parent="Monster"]
-offset_top = 99.0
-offset_bottom = 100.0
-[node name="Rule" parent="Monster"]
-offset_top = 124.0
-offset_bottom = 125.0
-[node name="StatsRule" parent="Monster"]
-visible = true
-[node name="Level" parent="Monster"]
-offset_top = 126.0
-offset_bottom = 133.0
-[node name="Brain" parent="Monster"]
-offset_top = 126.0
-offset_bottom = 133.0
-[node name="Party" parent="Monster"]
-offset_top = 134.0
-offset_bottom = 141.0
-[node name="Experience" parent="Monster"]
-offset_top = 134.0
-offset_bottom = 141.0
-[node name="Food" parent="Monster"]
-offset_top = 142.0
-offset_bottom = 149.0
-[node name="Feel" parent="Monster"]
-offset_top = 142.0
-offset_bottom = 149.0
-[node name="Stats" parent="Monster"]
-offset_top = 152.0
-offset_bottom = 175.0
-theme_override_constants/v_separation = 1
-[node name="Vitals" parent="Monster"]
-offset_top = 156.0
-offset_bottom = 173.0
-[node name="Skills" parent="Monster"]
-offset_top = 176.0
-[node name="Slots" parent="Monster/Skills"]
-offset_left = 10.0
-offset_top = 19.0
-offset_right = 202.0
-offset_bottom = 41.0
-theme_override_constants/separation = 12
-[node name="Skill0" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill0"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill0"]
-visible = true
-[node name="Skill1" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill1"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill1"]
-visible = true
-[node name="Skill2" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill2"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill2"]
-visible = true
-[node name="EmptyBook" parent="Monster/Skills/Slots/Skill2"]
-visible = false
-[node name="Lock" parent="Monster/Skills/Slots/Skill2"]
-visible = true
-[node name="Skill3" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill3"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill3"]
-visible = true
-[node name="EmptyBook" parent="Monster/Skills/Slots/Skill3"]
-visible = false
-[node name="Lock" parent="Monster/Skills/Slots/Skill3"]
-visible = true
-[node name="Skill4" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill4"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill4"]
-visible = true
-[node name="EmptyBook" parent="Monster/Skills/Slots/Skill4"]
-visible = false
-[node name="Lock" parent="Monster/Skills/Slots/Skill4"]
-visible = true
-[node name="Skill5" parent="Monster/Skills/Slots"]
-custom_minimum_size = Vector2(22, 22)
-[node name="Frame" parent="Monster/Skills/Slots/Skill5"]
-visible = false
-[node name="CompactFrame" parent="Monster/Skills/Slots/Skill5"]
-visible = true
-[node name="EmptyBook" parent="Monster/Skills/Slots/Skill5"]
-visible = false
-[node name="Lock" parent="Monster/Skills/Slots/Skill5"]
-visible = true
-[node name="Description" parent="Monster/Skills"]
-visible = false
-[node name="Equipment" parent="Monster"]
-offset_top = 176.0
-[node name="Empty" parent="Monster/Equipment"]
-offset_top = 3.0
-offset_bottom = 13.0
-[node name="Name" parent="Monster/Equipment"]
-offset_top = 3.0
-offset_bottom = 13.0
-[node name="Item" parent="Monster/Equipment"]
-offset_top = 14.0
-offset_bottom = 44.0
-[node name="Stats" parent="Monster/Equipment"]
-offset_top = 16.0
-offset_bottom = 74.0
 
 [node name="Error" type="Label" parent="."]
 offset_left = 168.0

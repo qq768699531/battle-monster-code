@@ -500,10 +500,8 @@ offset_top = 24.0
 offset_right = 36.0
 offset_bottom = 54.0
 mouse_filter = 2
-[node name="Frame" parent="Equipment/Item"]
-texture = ExtResource("slot_filled")
-[node name="Quantity" parent="Equipment/Item"]
-visible = false
+frame_texture = ExtResource("slot_filled")
+show_quantity = false
 [node name="Stat0" parent="Equipment/Stats" instance=ExtResource("metric")]
 custom_minimum_size = Vector2(70, 7)
 theme_override_styles/panel = SubResource("Empty")

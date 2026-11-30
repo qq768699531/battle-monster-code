@@ -4,6 +4,17 @@ extends Control
 @export var heading_id := 0
 @export var left_key := ""
 @export var right_key := ""
+## 单位与右列数字区宽度：页面在行根节点声明（排名行要「位」与更宽的数字区）。
+@export var left_unit := ""
+@export var right_unit := ""
+@export var right_number_width := 0.0
+
+
+func _ready() -> void:
+	$Left.set_unit(left_unit)
+	$Right.set_unit(right_unit)
+	if right_number_width > 0.0:
+		$Right.set_number_width(right_number_width)
 
 
 func present(headings: Dictionary, stats: Dictionary) -> void:

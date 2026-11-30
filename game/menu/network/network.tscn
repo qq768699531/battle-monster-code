@@ -71,18 +71,13 @@ mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
 [node name="Price" parent="." instance=ExtResource("currency")]
+icon_texture = SubResource("CashIcon")
+icon_offset = Vector2i(-1, -1)
 offset_left = 211.0
 offset_top = 151.0
 offset_right = 303.0
 offset_bottom = 158.0
 tooltip_text = "当前所选套餐的原生定价，并非账户余额。"
-
-[node name="Icon" parent="Price" index="0"]
-offset_left = 2.0
-offset_top = 0.0
-offset_right = 9.0
-offset_bottom = 7.0
-texture = SubResource("CashIcon")
 
 [node name="Description" parent="." instance=ExtResource("description")]
 offset_left = 94.0

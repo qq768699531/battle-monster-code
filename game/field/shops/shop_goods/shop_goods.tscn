@@ -167,6 +167,8 @@ offset_right = 221.0
 offset_bottom = 223.0
 
 [node name="BuyPrice" parent="Body" unique_id=108367652 instance=ExtResource("money")]
+icon_offset = Vector2i(0, 1)
+number_offset = Vector2i(0, 1)
 length = 60.0
 height = 9.0
 layout_mode = 0
@@ -176,6 +178,8 @@ offset_right = 218.0
 offset_bottom = 219.0
 
 [node name="SellPrice" parent="Body" unique_id=1944189255 instance=ExtResource("money")]
+icon_offset = Vector2i(0, 1)
+number_offset = Vector2i(0, 1)
 length = 48.0
 height = 9.0
 visible = false
@@ -189,18 +193,3 @@ offset_bottom = 219.0
 visible = false
 anchors_preset = 0
 
-[node name="Icon" parent="Body/BuyPrice"]
-offset_top = 2.0
-offset_bottom = 7.0
-
-[node name="Number" parent="Body/BuyPrice"]
-offset_top = 2.0
-offset_bottom = 7.0
-
-[node name="Icon" parent="Body/SellPrice"]
-offset_top = 2.0
-offset_bottom = 7.0
-
-[node name="Number" parent="Body/SellPrice"]
-offset_top = 2.0
-offset_bottom = 7.0

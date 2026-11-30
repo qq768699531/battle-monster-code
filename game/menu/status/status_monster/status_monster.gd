@@ -1,4 +1,8 @@
 extends Control
+## 怪物面板（状态页／队伍页／队伍详情页共用）。
+##
+## 布局变体：`party_monster.tscn`、`party_detail_monster.tscn` 是本场景的紧凑布局副本（技能格换成
+## `status_skill_compact.tscn`），三份共用本脚本；字段逻辑只改这里，布局差异改各自的场景。
 ## 怪物资料页：数值、技能与装备显示切换。
 
 const Battle = preload("res://game/battle/combat/battle.gd")

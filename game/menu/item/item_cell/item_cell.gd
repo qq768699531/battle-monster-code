@@ -12,9 +12,17 @@ class_name ItemCell
 ## `Frame`／画描边的节点。
 
 
+## 空槽外观由页面在格子根节点声明；页面不写 `Frame`／`Quantity` 内部节点。
+@export var frame_texture: Texture2D
+@export var show_quantity := true
+
+
 func _ready() -> void:
 	resized.connect(_sync_slot_size)
 	_sync_slot_size()
+	if frame_texture != null:
+		$Frame.texture = frame_texture
+	$Quantity.visible = show_quantity
 
 
 ## 通用单元格状态：格底、图标、品级、数量、状态角标；ITEM／PARTY／商店／数量框共用。

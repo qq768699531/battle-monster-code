@@ -54,19 +54,12 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="Rank" parent="Statistics/Rows" unique_id=1793235487 instance=ExtResource("4")]
+left_unit = "位"
+right_number_width = 54.0
 layout_mode = 2
 heading_id = 251
 left_key = "rank"
 right_key = "rank_change"
-
-[node name="Unit" parent="Statistics/Rows/Rank/Left" index="2"]
-text = "位"
-
-[node name="Number" parent="Statistics/Rows/Rank/Right" index="1"]
-offset_right = 54.0
-
-[node name="Unit" parent="Statistics/Rows/Rank/Right" index="2"]
-visible = false
 
 [node name="Ranked" parent="Statistics/Rows" unique_id=864921287 instance=ExtResource("4")]
 layout_mode = 2
