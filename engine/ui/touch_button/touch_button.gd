@@ -12,7 +12,6 @@ extends Control
 @export var icon_flip_v := false
 @export var key := 0
 @export var style_mask := 0
-@export var register_touch := true
 @export var press_offset := Vector2.DOWN
 @export_range(0.0, 1.0) var press_amount := 0.0:
 	set(value):

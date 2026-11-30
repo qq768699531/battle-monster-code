@@ -749,8 +749,8 @@ func _render_content() -> void:
 	set_touch_key($TouchControls.held_key)
 	$TouchControls.visible = not option_modal or option_settings
 	$TouchControls.set_interactive(not option_settings)
-	# Prime 页（帮助／环境设定）由 `main._open_field_page` 打开，命中判点在 Prime 侧的
-	# `live_regions`：菜单这一层不再收触控（原生此时只有 Prime 画布判点，见 `EFC_mainTouch`）。
+	# Prime 页（帮助／环境设定）由 `main._open_field_page` 打开，点击归 Prime 侧的命中区按钮；
+	# 菜单这一层不再收触控（原生此时只有 Prime 画布判点，见 `EFC_mainTouch`）。
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if option_modal else Control.MOUSE_FILTER_STOP
 	for page in _pages.values():
 		# `item_target` 自己驱动显隐（窗口内置一份 `party`，不借用菜单里这一页）；

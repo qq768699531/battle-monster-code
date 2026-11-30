@@ -102,11 +102,6 @@ func form() -> Form:
 	return _form
 
 
-## 确认键的全局矩形，就是原生 `EFC_mainTouchSET(-5, 1, xa - 22, …, 44, 16)` 那块触控区。
-func confirm_rect() -> Rect2:
-	return _confirm.get_global_rect()
-
-
 func confirm_visible() -> bool:
 	return _form == Form.OK and _confirm.visible
 

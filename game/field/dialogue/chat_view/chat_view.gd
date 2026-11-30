@@ -13,9 +13,6 @@ const TEXT_FONT_SIZE := 10
 enum TouchKey {
 	EXIT = 35,
 }
-const DIALOGUE_CONFIRM_BUTTON := Rect2(350, 10, 40, 40)
-const DIALOGUE_EXIT_BUTTON := Rect2(10, 10, 40, 40)
-const DIALOGUE_BODY_TOUCH := Rect2(0, 60, 400, 180)
 const FACE_TEXT_OFFSETS := {
 	5: 160, 6: 140, 9: 140, 47: 160, 49: 140,
 }
