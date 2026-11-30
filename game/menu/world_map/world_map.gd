@@ -31,7 +31,7 @@ extends Control
 signal close_requested
 signal closed
 
-const TICK_SECONDS := 0.05
+const TICK_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const PRESSED_MODULATE := Color(1.6, 1.6, 1.6)
 
 const WorldMapCanvas = preload("res://game/menu/world_map/world_map_canvas/world_map_canvas.gd")

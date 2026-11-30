@@ -72,7 +72,7 @@ const RUN_SPEED := 10.0
 const SCRIPT_MOVE_SPEED := 4.0
 ## 原生 `Field_Basic_mRun` 每帧调一次 `Map_posFOCUS`，所以镜头推进与跟随
 ## 收敛都以一帧为步长；移植侧一帧按 50ms 基准间隔（`EFC_thrSPEED` 的档位）算。
-const CAMERA_FRAME_SECONDS := 0.05
+const CAMERA_FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## `Map_posFOCUS` 模式 2／3 走 `Map_posMOVE`，它的 `n7` 就是每帧位移：7／4 px。
 const CAMERA_PAN_FAST_STEP := 7.0
 const CAMERA_PAN_SLOW_STEP := 4.0
@@ -724,7 +724,7 @@ func _advance_wild(delta: float) -> void:
 	if contacted.is_empty():
 		var remaining := delta
 		while remaining > 0.0:
-			var step := minf(remaining, 0.05)
+			var step := minf(remaining, CAMERA_FRAME_SECONDS)
 			Wild.advance(story.progress.actors, story.map.terrain, hero, step, story._roll)
 			remaining -= step
 			contacted = Wild.contact(story.progress.actors, hero)

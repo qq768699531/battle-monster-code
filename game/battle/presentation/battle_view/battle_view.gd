@@ -35,7 +35,7 @@ const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const BattlePoses = preload("res://game/battle/combat/battle_poses/battle-poses.tres")
-const STEP_SECONDS := 0.05
+const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
 ## 状态 12 POISON 空跑 16 帧（`Battle_Poison_mRun` 的 `run_counter > 15` 才切 MENU）。

@@ -15,7 +15,7 @@ extends Control
 ## 翻译资源里的换色改写成内联 `[color=#RRGGBB]…[/color]` 标记（`script\export_text_colors.py`
 ## 把原生 `#C`／`#P` 的调色板语义展开成 `JC_fntGetRGB` 的 `0xRRGGBB`），`text_segments()` 同一遍扫描里也认它。
 
-const FRAME_SECONDS := 0.05
+const FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const SLOT_COUNT := 8
 ## 一条消息的存活帧数（`v3[2] = 80`）。
 const SLOT_LIFETIME := 80

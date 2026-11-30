@@ -9,7 +9,7 @@ signal intro_finished
 
 ## 退出动画（动作 6–10，3 帧）播完后整块轮盘淡出的帧数与时长（0.05 秒/帧）。
 const EXIT_FADE_FRAMES := 4
-const EXIT_FADE_SECONDS := EXIT_FADE_FRAMES * 0.05
+const EXIT_FADE_SECONDS := FramePacing.NATIVE_FRAME_SECONDS * EXIT_FADE_FRAMES
 
 var buttons: Array[Button] = []
 var _callbacks: Dictionary = {}

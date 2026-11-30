@@ -35,7 +35,7 @@ static func bind(actors: Array, spawns: Array, assets: Node) -> void:
 			if definition == null or definition.idle_frames <= 0:
 				push_error("Wild species has no recorded idle animation: %d" % species)
 				continue
-			var idle_seconds: float = definition.idle_frames * 0.05
+			var idle_seconds: float = FramePacing.seconds_of_frames(definition.idle_frames)
 			var home := Vector2(actor.x, actor.y) * TILE
 			if index < spawns.size():
 				home = Vector2(spawns[index].tile_x, spawns[index].tile_y) * TILE
