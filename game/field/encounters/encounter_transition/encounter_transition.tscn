@@ -159,9 +159,6 @@ color = Color(0, 0, 0, 1)
 visible = false
 position = Vector2(360, 210)
 
-[node name="AnimationPlayer" parent="Hero" index="18"]
-speed_scale = 1.2
-
 [node name="Runner" parent="." instance=ExtResource("loading")]
 visible = false
 position = Vector2(360, 220)
