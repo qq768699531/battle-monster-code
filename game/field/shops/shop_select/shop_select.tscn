@@ -46,6 +46,7 @@ header = true
 content_follows_window = true
 
 [node name="Body" type="Control" parent="."]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
