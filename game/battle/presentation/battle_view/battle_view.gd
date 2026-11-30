@@ -40,7 +40,8 @@ const STEP_SECONDS := 0.05
 const ITEM_FRAMES := 16
 ## 状态 12 POISON 空跑 16 帧（`Battle_Poison_mRun` 的 `run_counter > 15` 才切 MENU）。
 const POISON_FRAMES := 16
-## 战斗页触控键（`battle.tscn` 里 `TouchControls` 的子按钮）。键码就是原生 `EFC_mainTouch` 的数值
+## 战斗页触控键（`battle.tscn` 的 `TouchExtras` 子按钮；按钮挂在页面根上、不进 `TouchControls`
+## 实例内部，否则二进制导出会把它们丢掉）。键码就是原生 `EFC_mainTouch` 的数值
 ## （同一个数字在地图页含义不同，所以按本页命名；方向盘与 OK／CLR 沿用负数码）：
 ## `EFC_mainTouchDRAW:117-123` 画 MON INFO **42** 于 `(25,45)`、CAPTURE **35** 于 `(width−25,45)`；
 ## `:138-163` 画 AUTO **48** 于 `(n75,n45)`（width>399 时 30／90），`BattleData+24` 置 1 时按
@@ -208,6 +209,7 @@ var _sys_ready := false
 func _ready() -> void:
 	$ActionTimeline.animation_finished.connect(_action_finished)
 	$TouchControls.key_pressed.connect(_touch_command)
+	$TouchControls.set_extra_buttons($TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
 	$Flee.confirmed.connect(_flee_confirmed)
 	$Flee.transition_finished.connect(_flee_transition_finished)
@@ -1675,4 +1677,4 @@ func _refresh_display() -> void:
 		# 原生 `EFC_mainTouchDRAW:138-162`：自动战斗开着时 AUTO 键按 `GRP_MODE_BRIGHT` 画，亮度
 		# 取样成 64／0／64／128，即在 0 与 128 之间来回。那四档是按帧号取样的量化痕迹，本工程在
 		# `bright` 动画里做 0→128→0 的线性呼吸（0.4 秒一轮），按钮保持半透明，这里只切状态。
-		$TouchControls/Auto.set_bright(auto_mode)
+		$TouchExtras/Auto.set_bright(auto_mode)

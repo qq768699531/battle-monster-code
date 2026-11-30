@@ -32,23 +32,50 @@ enum Style {
 
 var regions: Array[Dictionary] = []
 var _buttons: Array[Dictionary] = []
+## 页面自带的额外按钮容器（`battle.tscn` 的 `TouchExtras`）。按钮挂在页面根上、不写进
+## `TouchControls` 实例内部，二进制导出才不会丢；`_rebuild()` 把它们一起算进按钮表。
+var _extras: Node = null
+var _wired: Dictionary = {}
 var _style := -1
 var held_key := 0
 var _pointer_index := -1
 
 
 func _ready() -> void:
+	_wire_controls()
+
+
+## 页面在 `_ready` 里把额外按钮的容器交给本组件；之后再重建一次按钮表。
+func set_extra_buttons(node: Node) -> void:
+	_extras = node
+	_wire_controls()
+	if _style != -1:
+		_rebuild()
+
+
+func _control_hosts() -> Array[Node]:
+	var hosts: Array[Node] = [self]
+	if _extras != null and is_instance_valid(_extras):
+		hosts.append(_extras)
+	return hosts
+
+
+func _wire_controls() -> void:
 	for control: Control in _controls():
-		control.gui_input.connect(_on_control_input.bind(control))
+		var id := control.get_instance_id()
+		if not _wired.has(id):
+			control.gui_input.connect(_on_control_input.bind(control))
+			_wired[id] = true
 		if interactive:
 			control.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _controls() -> Array[Control]:
 	var result: Array[Control] = []
-	for child in get_children():
-		if child is Control:
-			result.append(child)
+	for host: Node in _control_hosts():
+		for child in host.get_children():
+			if child is Control:
+				result.append(child)
 	return result
 
 
@@ -158,15 +185,16 @@ func touch_keys(point: Vector2) -> Array[int]:
 func _rebuild() -> void:
 	_buttons.clear()
 	regions.clear()
-	for button in get_children():
-		if button == $Pad:
-			continue
-		button.visible = _style & button.style_mask != 0
-		if not button.visible:
-			continue
-		_buttons.append({"key": button.key, "node": button, "sprites": button.sprites})
-		if button.register_touch:
-			regions.append({"key": button.key,
-				"rect": button.get_rect(), "node": button})
-		elif button.name == "Down":
-			regions.append({"key": PAD_KEY, "rect": $Pad.get_rect(), "node": $Pad})
+	for host: Node in _control_hosts():
+		for button in host.get_children():
+			if button == $Pad:
+				continue
+			button.visible = _style & button.style_mask != 0
+			if not button.visible:
+				continue
+			_buttons.append({"key": button.key, "node": button, "sprites": button.sprites})
+			if button.register_touch:
+				regions.append({"key": button.key,
+					"rect": button.get_rect(), "node": button})
+			elif button.name == "Down":
+				regions.append({"key": PAD_KEY, "rect": $Pad.get_rect(), "node": $Pad})
