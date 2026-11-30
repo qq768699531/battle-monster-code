@@ -26,8 +26,16 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const TAB_LABELS := ["状态", "道具", "队伍", "任务", "选项", "网络"]
-## 标题条（window_frame_001，159×10）按字距切成 6 段；道具段（ITEM）的取图起点在 34，前两段宽度因此是 34／19。
-const TAB_LABEL_WIDTHS := [34, 19, 29, 27, 17, 33]
+## 标题条（`window_frame_001`，159×10）每段的取图矩形：状态段 33 宽，之后 1px 间隔，道具段从 34 起；
+## 五、六两段是网络与选项（原生 NET 排在 OPTION 前面）。
+const TAB_LABEL_REGIONS := [
+	Rect2i(0, 0, 33, 5),
+	Rect2i(34, 0, 19, 5),
+	Rect2i(53, 0, 29, 5),
+	Rect2i(82, 0, 27, 5),
+	Rect2i(109, 0, 17, 5),
+	Rect2i(126, 0, 33, 5),
+]
 const TAB_NATIVE_INDICES := Menu.TAB_NATIVE_INDICES
 const QUEST_LABEL_WIDTHS := [68, 74, 60]
 const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
@@ -147,7 +155,7 @@ var notice := "":
 		MessageStack.say(value)
 var _pages: Dictionary = {}
 
-var _tab_buttons: Array[Button] = []
+var _tab_buttons: Array[MenuTab] = []
 var _tab_icons: Array[Array] = []
 var _tab_label_frames: Array[Array] = []
 var _status_frames: Array[Texture2D] = []
@@ -603,13 +611,11 @@ func _load_native_ui() -> void:
 				_slice_sprite(_window_texture, Rect2i(index * 35, 0, 35, 35)),
 				_slice_sprite(_window_texture, Rect2i(index * 35, 35, 35, 35)),
 			])
-			var label_x := 0
-			for previous_index in range(index):
-				label_x += TAB_LABEL_WIDTHS[previous_index]
-			var label_width: int = TAB_LABEL_WIDTHS[index]
+			var label_region: Rect2i = TAB_LABEL_REGIONS[index]
 			_tab_label_frames.append([
-				_slice_sprite(tab_label_strip, Rect2i(label_x, 0, label_width, 5)),
-				_slice_sprite(tab_label_strip, Rect2i(label_x, 5, label_width, 5)),
+				_slice_sprite(tab_label_strip, label_region),
+				_slice_sprite(tab_label_strip, Rect2i(label_region.position + Vector2i(0, 5),
+					label_region.size)),
 			])
 			_item_frames.append([
 				_slice_sprite(_item_texture, Rect2i(index * 33, 0, 33, 30)),
@@ -705,7 +711,7 @@ func _slice_sprite(texture: Texture2D, region: Rect2i) -> Texture2D:
 
 func _build_frame() -> void:
 	for index in range(TAB_LABELS.size()):
-		var button: Button = get_node("Tab%d" % index)
+		var button := get_node("Tab%d" % index) as MenuTab
 		button.pressed.connect(func(): select_tab(index))
 		_tab_buttons.append(button)
 
@@ -739,10 +745,7 @@ func _render_content() -> void:
 		button.visible = chrome_visible
 		button.disabled = status_modal or party_actions_open or party_modal or item_actions_open \
 			or item_discard_open or party_discard_open or quest_detail_open or option_return_open
-		var native_index: int = TAB_NATIVE_INDICES[index]
-		button.get_node("Icon").texture = _tab_icons[native_index][0 if index == selected_tab else 1]
-		button.get_node("Caption").texture = _tab_label_frames[native_index][0 if index == selected_tab else 1]
-	_update_tab_focus()
+		button.present(_tab_icons, _tab_label_frames, index == selected_tab, _tab_focused(index))
 	set_touch_key($TouchControls.held_key)
 	$TouchControls.visible = not option_modal or option_settings
 	$TouchControls.set_interactive(not option_settings)
@@ -1241,16 +1244,16 @@ func _rounded_outline_style(color: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-func _update_tab_focus() -> void:
-	for index in range(_tab_buttons.size()):
-		var material: ShaderMaterial = _tab_buttons[index].get_node("Icon").material
-		material.set_shader_parameter("focused", index == selected_tab and
-			not (selected_tab == MenuModel.Tab.STATUS and status_navigation_open) and
-			not (selected_tab == MenuModel.Tab.ITEMS and item_navigation_open) and
-			not (selected_tab == MenuModel.Tab.PARTY and party_navigation_open) and
-			not (selected_tab == MenuModel.Tab.QUEST and quest_navigation_open) and
-			not (selected_tab == MenuModel.Tab.OPTIONS and option_navigation_open) and
-			not (selected_tab == MenuModel.Tab.NETWORK and network_navigation_open))
+## 页签是否发光：选中且没有停在子层（原生进入内层导航时页签不再高亮）。
+func _tab_focused(index: int) -> bool:
+	if index != selected_tab:
+		return false
+	return not ((selected_tab == MenuModel.Tab.STATUS and status_navigation_open)
+		or (selected_tab == MenuModel.Tab.ITEMS and item_navigation_open)
+		or (selected_tab == MenuModel.Tab.PARTY and party_navigation_open)
+		or (selected_tab == MenuModel.Tab.QUEST and quest_navigation_open)
+		or (selected_tab == MenuModel.Tab.OPTIONS and option_navigation_open)
+		or (selected_tab == MenuModel.Tab.NETWORK and network_navigation_open))
 
 
 func _item_visible_rows() -> int:
