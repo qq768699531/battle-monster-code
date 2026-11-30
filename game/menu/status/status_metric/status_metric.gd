@@ -1,22 +1,25 @@
 extends Panel
 
-## 状态指标组件（原生 `status_metric`）：图标 + 数值。页面只通过参数/方法配置，
-## 不再往实例内部覆盖 `Icon`/`Number`。
+## 状态指标组件（原生 `status_metric`）：图标 + 数值。
+## 节点引用用类型化 @onready 成员；脚本不出现 get_node。
 
 @export var icon_texture: Texture2D
+@onready var icon: TextureRect = $Icon
+@onready var number: Control = $Number
+@onready var unknown: Control = $Unknown
 
 
 func _ready() -> void:
 	if icon_texture != null:
-		$Icon.texture = icon_texture
+		icon.texture = icon_texture
 
 
 func set_value(text: String) -> void:
-	$Number.present(text)
+	number.present(text)
 
 
 ## 带「未知」占位切换的完整呈现：有值时显示数值、隐藏 Unknown；无值给占位文本。
 func present_text(text: String) -> void:
-	$Unknown.hide()
-	$Number.show()
-	$Number.present(text)
+	unknown.hide()
+	number.show()
+	number.present(text)

@@ -78,6 +78,8 @@ var _groups: Array[int] = []
 var _first := 0
 var _click_armed := false
 @onready var _detail: Control = $Body/Detail
+@onready var _tabs: Array[TextureRect] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
+@onready var _tab_hits: Array[Button] = [$Body/TabHit0, $Body/TabHit1, $Body/TabHit2]
 
 
 func _ready() -> void:
@@ -395,8 +397,8 @@ func _select_tab(index: int) -> void:
 func _refresh_tabs() -> void:
 	var sheet: Variant = _assets.load_sprite(TAB_SHEET) if _assets != null else null
 	for index in range(3):
-		var tab: TextureRect = $Content.get_node("Tab%d" % index)
-		var hit: Button = $Content.get_node("TabHit%d" % index)
+		var tab: TextureRect = _tabs[index]
+		var hit: Button = _tab_hits[index]
 		var visible_tab: bool = index < _groups.size() and sheet is AtlasTexture
 		tab.visible = visible_tab
 		hit.visible = visible_tab

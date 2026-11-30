@@ -17,4 +17,3 @@ event_scripts = ExtResource("8")
 [node name="PrimeView" parent="." unique_id=1458624342 instance=ExtResource("6")]
 visible = false
 z_index = 900
-

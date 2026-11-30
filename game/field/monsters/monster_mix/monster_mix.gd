@@ -81,27 +81,27 @@ var _effect_finished := false
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		# 编辑器里直接展开正文，方便看预览/改坐标；运行时仍由 present()/open_window() 控制。
-		$Content.show()
+		$Window/Content/Body.show()
 		return
 	super()
 	# 运行时等 `present()` 再显示，避免进页前闪一帧。
 	hide()
-	$Content/Portraits/Effect.animation_finished.connect(_on_effect_finished)
+	$Window/Content/Body/Portraits/Effect.animation_finished.connect(_on_effect_finished)
 	$RunPlayer.animation_finished.connect(_run_finished)
-	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
-	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
-	$Content/MixButton.pressed.connect(_press_mix)
-	$Content/Items/Grid.focused.connect(_on_item_focused)
-	$Content/Items/Grid.activated.connect(_select_stone)
-	_primary_home = $Content/Portraits/Primary.position.x
-	_secondary_home = $Content/Portraits/Secondary.position.x
+	$Window/Content/Body/Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
+	$Window/Content/Body/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	$Window/Content/Body/MixButton.pressed.connect(_press_mix)
+	$Window/Content/Body/Items/Grid.focused.connect(_on_item_focused)
+	$Window/Content/Body/Items/Grid.activated.connect(_select_stone)
+	_primary_home = $Window/Content/Body/Portraits/Primary.position.x
+	_secondary_home = $Window/Content/Body/Portraits/Secondary.position.x
 
 
 func present(story: Object, assets: Node) -> void:
 	_story = story
 	_assets = assets
 	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
-	$Content/MixFooter.configure_option(assets, 5)
+	$Window/Content/Body/MixFooter.configure_option(assets, 5)
 	sub_state = Phase.MONSTER
 	cursor = 0
 	item_cursor = 0
@@ -114,16 +114,16 @@ func present(story: Object, assets: Node) -> void:
 	_effect_finished = false
 	_outcome_record = {}
 	_closing = false
-	$Bounds/Title.text = _text(Msg.Id.MONSTER_MIX_TITLE)
-	$Content/Subtitle.text = _text(Msg.Id.MONSTER_MIX_SUBTITLE)
-	$Content/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_MIX_PERCENT)
-	$Content/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_MIX_FEE)
-	$Content/Confirm/Percent.configure(assets)
+	set_title(_text(Msg.Id.MONSTER_MIX_TITLE))
+	$Window/Content/Body/Subtitle.text = _text(Msg.Id.MONSTER_MIX_SUBTITLE)
+	$Window/Content/Body/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_MIX_PERCENT)
+	$Window/Content/Body/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_MIX_FEE)
+	$Window/Content/Body/Confirm/Percent.configure(assets)
 	# 原生只把标签文字设成淡黄；成功率/费用数字仍用白色。
 	var pale := Color("#FFFFAA")
-	for node: Control in [$Content/Confirm/PercentLabel, $Content/Confirm/FeeLabel]:
+	for node: Control in [$Window/Content/Body/Confirm/PercentLabel, $Window/Content/Body/Confirm/FeeLabel]:
 		node.modulate = pale
-	$Content/ListCount.configure(assets)
+	$Window/Content/Body/ListCount.configure(assets)
 	_rebuild_monsters()
 	_rebuild_items()
 	_refresh()
@@ -150,8 +150,8 @@ func handle_key(key: String) -> bool:
 				cursor = 0
 				_result_anim_started = false
 				_effect_finished = false
-				$Content/Portraits/Effect.clear()
-				$Content/Portraits/Effect.hide()
+				$Window/Content/Body/Portraits/Effect.clear()
+				$Window/Content/Body/Portraits/Effect.hide()
 				_refresh()
 				return true
 			return false
@@ -397,7 +397,7 @@ func _describe_monster(entry: Variant, index: int) -> Dictionary:
 ## 合成页的选中角标是 `mix_marker` 第 3 帧（对勾）；通用精灵球格默认是第 1 帧 E。
 func _mix_check_marker() -> Texture2D:
 	if _check_marker == null:
-		var marker := $Content/MonsterGrid.cell(0).get_node("Marker") as TextureRect
+		var marker := $Window/Content/Body/MonsterGrid.cell(0).get_node("Marker") as TextureRect
 		var source := marker.texture as AtlasTexture
 		if source != null:
 			var check := AtlasTexture.new()
@@ -464,28 +464,28 @@ func _rebuild_items() -> void:
 
 func _refresh() -> void:
 	var list_page := sub_state != Phase.CONFIRM and sub_state != Phase.STONE
-	$Content/Subtitle.visible = sub_state != Phase.CONFIRM
-	$Content/ListFrame.visible = list_page
-	$Content/ListStrip.visible = list_page
-	$Content/ListMoney.visible = list_page
-	$Content/ListCount.visible = list_page
-	$Content/Info.visible = list_page or sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
-	$Content/Confirm.visible = sub_state == Phase.CONFIRM
-	$Content/Items.visible = sub_state == Phase.STONE
-	$Content/Confirm/Option0.present(_text(Msg.Id.MONSTER_MIX_ITEM), choice == Choice.STONE)
-	$Content/Confirm/Option1.present(_text(Msg.Id.MONSTER_MIX_RUN), choice == Choice.RUN)
-	$Content/Confirm/Percent.present("%d%%" % _percent())
-	$Content/Confirm/Fee.present(MonsterMix.FEE)
-	$Content/ListMoney.present(_money())
+	$Window/Content/Body/Subtitle.visible = sub_state != Phase.CONFIRM
+	$Window/Content/Body/ListFrame.visible = list_page
+	$Window/Content/Body/ListStrip.visible = list_page
+	$Window/Content/Body/ListMoney.visible = list_page
+	$Window/Content/Body/ListCount.visible = list_page
+	$Window/Content/Body/Info.visible = list_page or sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
+	$Window/Content/Body/Confirm.visible = sub_state == Phase.CONFIRM
+	$Window/Content/Body/Items.visible = sub_state == Phase.STONE
+	$Window/Content/Body/Confirm/Option0.present(_text(Msg.Id.MONSTER_MIX_ITEM), choice == Choice.STONE)
+	$Window/Content/Body/Confirm/Option1.present(_text(Msg.Id.MONSTER_MIX_RUN), choice == Choice.RUN)
+	$Window/Content/Body/Confirm/Percent.present("%d%%" % _percent())
+	$Window/Content/Body/Confirm/Fee.present(MonsterMix.FEE)
+	$Window/Content/Body/ListMoney.present(_money())
 	# 原生 `Game_Monster_DrawList` 的持有数：列表已有／（怪物上限 − 出战三只）。
 	var limit := maxi(0, SaveData.monster_capacity(_story.progress) -
 		SaveData.party_order(_story.progress).size())
-	$Content/ListCount.present("%d/%d" % [_monsters.size(), limit])
-	$Content/ListCount.modulate = Color("#F0A030")
-	$Content/MixButton.visible = sub_state == Phase.MONSTER and \
+	$Window/Content/Body/ListCount.present("%d/%d" % [_monsters.size(), limit])
+	$Window/Content/Body/ListCount.modulate = Color("#F0A030")
+	$Window/Content/Body/MixButton.visible = sub_state == Phase.MONSTER and \
 		primary_index >= 0 and secondary_index >= 0
-	$Content/MixFooter.visible = $Content/MixButton.visible
-	$Content/Subtitle.modulate = Color("#F0F0A0")
+	$Window/Content/Body/MixFooter.visible = $Window/Content/Body/MixButton.visible
+	$Window/Content/Body/Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()
@@ -505,7 +505,7 @@ func _monster_equipped(_slot: int, entry: Dictionary) -> bool:
 
 
 func _refresh_stone_cell() -> void:
-	var cell := $Content/StoneCell as ItemCell
+	var cell := $Window/Content/Body/StoneCell as ItemCell
 	# 原生 `Game_Monster_Mix_Draw` 只在子状态 1–3（确认/选石/合成中）画圆环中心那一格。
 	var shown: bool = sub_state == Phase.CONFIRM or sub_state == Phase.STONE \
 		or sub_state == Phase.RUNNING
@@ -534,7 +534,7 @@ func _shake_screen() -> void:
 func _on_effect_finished() -> void:
 	if sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED:
 		_effect_finished = true
-		$Content/Portraits/Effect.hide()
+		$Window/Content/Body/Portraits/Effect.hide()
 
 
 func _refresh_info() -> void:
@@ -544,17 +544,17 @@ func _refresh_info() -> void:
 	var name := ""
 	if species != null:
 		name = _monster_name(species, int(entry.get("record", {}).get("nickname", -1)))
-	$Content/Info/Name.text = name
-	$Content/Info/Level/Icon.texture = _label_slice(0)
-	$Content/Info/Brain/Icon.texture = _label_slice(6)
+	$Window/Content/Body/Info/Name.text = name
+	$Window/Content/Body/Info/Level/Icon.texture = _label_slice(0)
+	$Window/Content/Body/Info/Brain/Icon.texture = _label_slice(6)
 	var grade := int(species.attribute_entry) if species != null else -1
-	var rarity := $Content/Info/Rarity as TextureRect
+	var rarity := $Window/Content/Body/Info/Rarity as TextureRect
 	rarity.visible = grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
 	if rarity.visible:
 		rarity.texture = _rarity_slice(grade)
 		rarity.size = Vector2(GRADE_STRIP_WIDTHS[grade], 10)
-	$Content/Info/Level/Number.present(str(int(entry.get("record", {}).get("level", 0))))
-	$Content/Info/Brain/Number.present("%d/%d" % [
+	$Window/Content/Body/Info/Level/Number.present(str(int(entry.get("record", {}).get("level", 0))))
+	$Window/Content/Body/Info/Brain/Number.present("%d/%d" % [
 		int(entry.get("record", {}).get("brainCurrent", 0)),
 		int(entry.get("record", {}).get("brainLimit", 0))])
 	var result := ""
@@ -565,10 +565,10 @@ func _refresh_info() -> void:
 			result = _text(Msg.Id.MONSTER_MIX_LOW_RESULT)
 		Phase.SUCCEEDED:
 			result = _text(Msg.Id.MONSTER_MIX_HIGH_RESULT)
-	$Content/Info/Result.text = result
-	$Content/Info/Result.visible = not result.is_empty()
-	for node: Control in [$Content/Info/Name, $Content/Info/Level, $Content/Info/Brain,
-			$Content/Info/Rarity]:
+	$Window/Content/Body/Info/Result.text = result
+	$Window/Content/Body/Info/Result.visible = not result.is_empty()
+	for node: Control in [$Window/Content/Body/Info/Name, $Window/Content/Body/Info/Level, $Window/Content/Body/Info/Brain,
+			$Window/Content/Body/Info/Rarity]:
 		node.visible = result.is_empty()
 
 
@@ -588,11 +588,11 @@ func _refresh_portraits() -> void:
 		primary = _monster_record(int(_monsters[cursor]["index"]))
 	var primary_visible := not result and not primary.is_empty()
 	var secondary_visible := not result and not secondary.is_empty()
-	var primary_node: Node2D = $Content/Portraits/Primary
-	var secondary_node: Node2D = $Content/Portraits/Secondary
+	var primary_node: Node2D = $Window/Content/Body/Portraits/Primary
+	var secondary_node: Node2D = $Window/Content/Body/Portraits/Secondary
 	primary_node.visible = primary_visible
 	secondary_node.visible = secondary_visible
-	var circle := $Content/Ring/Circle as Sprite2D
+	var circle := $Window/Content/Body/Ring/Circle as Sprite2D
 	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
 	circle.visible = true
 	if result:
@@ -611,36 +611,36 @@ func _refresh_portraits() -> void:
 	if secondary_visible:
 		secondary_node.present(MonsterAnimation.battle_identity(int(secondary["species"])),
 			AniAction.Clip.IDLE, SECONDARY_DIRECTION)
-	$Content/Portraits/Merged.visible = result
-	$Content/Portraits/Effect.visible = result and not _effect_finished
-	$Content/Outcome.visible = result
+	$Window/Content/Body/Portraits/Merged.visible = result
+	$Window/Content/Body/Portraits/Effect.visible = result and not _effect_finished
+	$Window/Content/Body/Outcome.visible = result
 	if not result:
 		return
 	if not _result_anim_started:
 		_result_anim_started = true
 		_effect_finished = false
-		var outcome: Control = $Content/Outcome
+		var outcome: Control = $Window/Content/Body/Outcome
 		outcome.modulate.a = 0.0
 		outcome.scale = Vector2(0.9, 0.9)
-		var merged_node: Node2D = $Content/Portraits/Merged
+		var merged_node: Node2D = $Window/Content/Body/Portraits/Merged
 		merged_node.position.x = 200.0
 		merged_node.scale = Vector2(0.7, 0.7)
 		var tween := create_tween().set_parallel(true)
 		# 先出现在中间，再向左滑到圆环里；右侧信息同时淡入。
 		tween.tween_property(merged_node, "position:x", 141.0, 0.4).set_delay(0.08)
-		tween.tween_property($Content/Ring/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
+		tween.tween_property($Window/Content/Body/Ring/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
 		tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
 		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
 		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
 		if sub_state == Phase.SUCCEEDED:
 			_shake_screen()
-	var merged: Node2D = $Content/Portraits/Merged
-	var effect: Node2D = $Content/Portraits/Effect
+	var merged: Node2D = $Window/Content/Body/Portraits/Merged
+	var effect: Node2D = $Window/Content/Body/Portraits/Effect
 	var merged_species := int(_outcome_record.get("species", -1))
 	var merged_definition: MonsterDefinition = _catalog().monster(merged_species)
 	var merged_grade := int(merged_definition.attribute_entry) if merged_definition != null else -1
 	for index in range(6):
-		$Content/Outcome.get_node("Grade%d" % index).visible = index == merged_grade
+		$Window/Content/Body/Outcome.get_node("Grade%d" % index).visible = index == merged_grade
 	if merged_species >= 0:
 		merged.present(MonsterAnimation.battle_identity(merged_species), AniAction.Clip.IDLE,
 			PRIMARY_DIRECTION)
@@ -651,12 +651,12 @@ func _refresh_portraits() -> void:
 		# `present` 对相同 action 会去重；结果重播必须强制从第一帧开始。
 		effect.replay()
 	var species: MonsterDefinition = _catalog().monster(merged_species)
-	$Content/Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
+	$Window/Content/Body/Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
 		if species != null else ""
-	$Content/Outcome/Level/Icon.texture = _label_slice(0)
-	$Content/Outcome/Brain/Icon.texture = _label_slice(6)
-	$Content/Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
-	$Content/Outcome/Brain/Number.present("%d/%d" % [
+	$Window/Content/Body/Outcome/Level/Icon.texture = _label_slice(0)
+	$Window/Content/Body/Outcome/Brain/Icon.texture = _label_slice(6)
+	$Window/Content/Body/Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
+	$Window/Content/Body/Outcome/Brain/Number.present("%d/%d" % [
 		int(_outcome_record.get("brainCurrent", 0)), int(_outcome_record.get("brainLimit", 0))])
 
 

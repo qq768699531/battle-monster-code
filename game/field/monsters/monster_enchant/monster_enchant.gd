@@ -54,10 +54,10 @@ var orb_index := -1
 func _ready() -> void:
 	super()
 	$RunPlayer.animation_finished.connect(_run_finished)
-	$Content/Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
-	$Content/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
-	$Content/Items/Grid.focused.connect(_on_item_focused)
-	$Content/Items/Grid.activated.connect(_select_item)
+	$Window/Content/Body/Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
+	$Window/Content/Body/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	$Window/Content/Body/Items/Grid.focused.connect(_on_item_focused)
+	$Window/Content/Body/Items/Grid.activated.connect(_select_item)
 
 
 func present(story: Object, assets: Node) -> void:
@@ -70,14 +70,14 @@ func present(story: Object, assets: Node) -> void:
 	selected_super = false
 	orb_index = -1
 	_closing = false
-	$Bounds/Title.text = _text(Msg.Id.MONSTER_ENCHANT_TITLE)
-	$Content/Subtitle.text = _text(Msg.Id.MONSTER_ENCHANT_SUBTITLE)
-	$Content/Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_ENCHANT_ITEM)
-	$Content/Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_ENCHANT_RUN)
-	$Content/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_ENCHANT_PERCENT)
-	$Content/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
-	$Content/Confirm/Percent.configure(assets)
-	$Content/ListCount.configure(assets)
+	set_title(_text(Msg.Id.MONSTER_ENCHANT_TITLE))
+	$Window/Content/Body/Subtitle.text = _text(Msg.Id.MONSTER_ENCHANT_SUBTITLE)
+	$Window/Content/Body/Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_ENCHANT_ITEM)
+	$Window/Content/Body/Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_ENCHANT_RUN)
+	$Window/Content/Body/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_ENCHANT_PERCENT)
+	$Window/Content/Body/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
+	$Window/Content/Body/Confirm/Percent.configure(assets)
+	$Window/Content/Body/ListCount.configure(assets)
 	_monsters = SaveData.monsters(story.progress)
 	_rebuild_items()
 	_refresh()
@@ -310,25 +310,25 @@ func _rebuild_items() -> void:
 
 
 func _refresh() -> void:
-	$Content/Subtitle.visible = sub_state != Phase.CONFIRM
-	$Content/ListFrame.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
-	$Content/ListStrip.visible = $Content/ListFrame.visible
-	$Content/ListMoney.visible = $Content/ListFrame.visible
-	$Content/ListCount.visible = $Content/ListFrame.visible
-	$Content/Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
-	$Content/Confirm.visible = sub_state == Phase.CONFIRM
-	$Content/Items.visible = sub_state == Phase.ITEM
-	$Content/Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.ITEM \
+	$Window/Content/Body/Subtitle.visible = sub_state != Phase.CONFIRM
+	$Window/Content/Body/ListFrame.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
+	$Window/Content/Body/ListStrip.visible = $Window/Content/Body/ListFrame.visible
+	$Window/Content/Body/ListMoney.visible = $Window/Content/Body/ListFrame.visible
+	$Window/Content/Body/ListCount.visible = $Window/Content/Body/ListFrame.visible
+	$Window/Content/Body/Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
+	$Window/Content/Body/Confirm.visible = sub_state == Phase.CONFIRM
+	$Window/Content/Body/Items.visible = sub_state == Phase.ITEM
+	$Window/Content/Body/Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.ITEM \
 		else Color("#186385")
-	$Content/Confirm/Option0/Outer.modulate = $Content/Confirm/Option0/Inner.modulate
-	$Content/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
+	$Window/Content/Body/Confirm/Option0/Outer.modulate = $Window/Content/Body/Confirm/Option0/Inner.modulate
+	$Window/Content/Body/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
 		else Color("#186385")
-	$Content/Confirm/Option1/Outer.modulate = $Content/Confirm/Option1/Inner.modulate
-	$Content/Confirm/Percent.present(str(MonsterGrowth.percent(_brain_current(),
+	$Window/Content/Body/Confirm/Option1/Outer.modulate = $Window/Content/Body/Confirm/Option1/Inner.modulate
+	$Window/Content/Body/Confirm/Percent.present(str(MonsterGrowth.percent(_brain_current(),
 		orb_index if orb_index >= 0 else -1)))
-	$Content/Confirm/Fee.present(MonsterGrowth.FEE)
-	$Content/ListMoney.present(_money())
-	$Content/ListCount.present("%d/%d" % [mini(_monsters.size(), MONSTER_COLUMNS),
+	$Window/Content/Body/Confirm/Fee.present(MonsterGrowth.FEE)
+	$Window/Content/Body/ListMoney.present(_money())
+	$Window/Content/Body/ListCount.present("%d/%d" % [mini(_monsters.size(), MONSTER_COLUMNS),
 		_monsters.size()])
 	_refresh_monster_cells()
 	_refresh_info()
@@ -354,9 +354,9 @@ func _refresh_info() -> void:
 	var name := ""
 	if species != null:
 		name = _monster_name(species, int(monster.get("nickname", -1)))
-	$Content/Info/Name.text = name
-	$Content/Info/Level/Number.present(str(int(monster.get("level", 0))))
-	$Content/Info/Brain/Number.present("%d/%d" % [int(monster.get("brainCurrent", 0)),
+	$Window/Content/Body/Info/Name.text = name
+	$Window/Content/Body/Info/Level/Number.present(str(int(monster.get("level", 0))))
+	$Window/Content/Body/Info/Brain/Number.present("%d/%d" % [int(monster.get("brainCurrent", 0)),
 		int(monster.get("brainLimit", 0))])
 	var result := ""
 	match sub_state:
@@ -366,9 +366,9 @@ func _refresh_info() -> void:
 			result = _text(Msg.Id.MONSTER_ENCHANT_FAILED)
 		Phase.SUCCEEDED:
 			result = _text(Msg.Id.MONSTER_ENCHANT_SUCCEEDED)
-	$Content/Info/Result.text = result
-	$Content/Info/Result.visible = not result.is_empty()
-	for node: Control in [$Content/Info/Name, $Content/Info/Level, $Content/Info/Brain]:
+	$Window/Content/Body/Info/Result.text = result
+	$Window/Content/Body/Info/Result.visible = not result.is_empty()
+	for node: Control in [$Window/Content/Body/Info/Name, $Window/Content/Body/Info/Level, $Window/Content/Body/Info/Brain]:
 		node.visible = result.is_empty()
 
 

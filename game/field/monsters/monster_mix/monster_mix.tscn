@@ -116,7 +116,7 @@ step = 0.05
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Content/Portraits/Primary:position:x")
+tracks/0/path = NodePath("Window/Content/Body/Portraits/Primary:position:x")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -128,7 +128,7 @@ tracks/0/keys = {
 tracks/1/type = "value"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath("Content/Portraits/Secondary:position:x")
+tracks/1/path = NodePath("Window/Content/Body/Portraits/Secondary:position:x")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -140,7 +140,7 @@ tracks/1/keys = {
 tracks/2/type = "value"
 tracks/2/imported = false
 tracks/2/enabled = true
-tracks/2/path = NodePath("Content/Portraits/Primary:modulate:a")
+tracks/2/path = NodePath("Window/Content/Body/Portraits/Primary:modulate:a")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
@@ -152,7 +152,7 @@ tracks/2/keys = {
 tracks/3/type = "value"
 tracks/3/imported = false
 tracks/3/enabled = true
-tracks/3/path = NodePath("Content/Portraits/Secondary:modulate:a")
+tracks/3/path = NodePath("Window/Content/Body/Portraits/Secondary:modulate:a")
 tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = {
@@ -165,7 +165,7 @@ tracks/3/keys = {
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
-tracks/4/path = NodePath("Content/Ring/Circle:rotation")
+tracks/4/path = NodePath("Window/Content/Body/Ring/Circle:rotation")
 tracks/4/interp = 1
 tracks/4/loop_wrap = true
 tracks/4/keys = {
@@ -180,18 +180,21 @@ _data = {
 &"run": SubResource("Run")
 }
 
-[node name="MonsterMix" instance=ExtResource("window")]
+[node name="MonsterMix" type="Control"]
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 240)
 
-[node name="Subtitle" parent="Content" instance=ExtResource("label")]
+[node name="Body" type="Control" parent="."]
+[node name="Subtitle" parent="Body" instance=ExtResource("label")]
 offset_left = 94.0
 offset_top = 26.0
 offset_right = 306.0
 offset_bottom = 36.0
 horizontal_alignment = 1
 
-[node name="ListFrame" type="Panel" parent="Content"]
+[node name="ListFrame" type="Panel" parent="Body"]
 offset_left = 94.0
 offset_top = 43.0
 offset_right = 306.0
@@ -199,7 +202,7 @@ offset_bottom = 90.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("WindowBorder")
 
-[node name="ListStrip" type="ColorRect" parent="Content"]
+[node name="ListStrip" type="ColorRect" parent="Body"]
 offset_left = 95.0
 offset_top = 78.0
 offset_right = 305.0
@@ -207,7 +210,7 @@ offset_bottom = 89.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="ListCount" parent="Content" instance=ExtResource("num_top")]
+[node name="ListCount" parent="Body" instance=ExtResource("num_top")]
 offset_left = 63.0
 offset_top = 80.0
 offset_right = 123.0
@@ -215,7 +218,7 @@ offset_bottom = 89.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
-[node name="ListMoney" parent="Content" instance=ExtResource("money")]
+[node name="ListMoney" parent="Body" instance=ExtResource("money")]
 length = 92.0
 height = 9.0
 offset_left = 211.0
@@ -223,14 +226,14 @@ offset_top = 79.0
 offset_right = 303.0
 offset_bottom = 88.0
 
-[node name="MonsterGrid" parent="Content" instance=ExtResource("grid")]
+[node name="MonsterGrid" parent="Body" instance=ExtResource("grid")]
 offset_left = 98.0
 offset_top = 46.0
 offset_right = 303.0
 offset_bottom = 79.0
 cell_scene = ExtResource("ball")
 
-[node name="Info" type="Panel" parent="Content"]
+[node name="Info" type="Panel" parent="Body"]
 offset_left = 94.0
 offset_top = 92.0
 offset_right = 306.0
@@ -238,25 +241,25 @@ offset_bottom = 121.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("WindowBorder")
 
-[node name="Level" parent="Content/Info" instance=ExtResource("metric")]
+[node name="Level" parent="Body/Info" instance=ExtResource("metric")]
 offset_left = 3.0
 offset_top = 4.0
 offset_right = 71.0
 offset_bottom = 11.0
 
-[node name="Brain" parent="Content/Info" instance=ExtResource("metric")]
+[node name="Brain" parent="Body/Info" instance=ExtResource("metric")]
 offset_left = 3.0
 offset_top = 18.0
 offset_right = 71.0
 offset_bottom = 25.0
 
-[node name="Name" parent="Content/Info" instance=ExtResource("label")]
+[node name="Name" parent="Body/Info" instance=ExtResource("label")]
 offset_left = 75.0
 offset_top = 14.0
 offset_right = 209.0
 offset_bottom = 24.0
 
-[node name="Rarity" type="TextureRect" parent="Content/Info"]
+[node name="Rarity" type="TextureRect" parent="Body/Info"]
 offset_left = 75.0
 offset_top = 3.0
 offset_right = 128.0
@@ -264,7 +267,7 @@ offset_bottom = 13.0
 mouse_filter = 2
 texture_filter = 1
 
-[node name="Result" parent="Content/Info" instance=ExtResource("label")]
+[node name="Result" parent="Body/Info" instance=ExtResource("label")]
 visible = false
 offset_left = 3.0
 offset_top = 9.0
@@ -272,7 +275,7 @@ offset_right = 209.0
 offset_bottom = 19.0
 horizontal_alignment = 1
 
-[node name="MixFooter" parent="Content" instance=ExtResource("footer")]
+[node name="MixFooter" parent="Body" instance=ExtResource("footer")]
 visible = false
 offset_left = 179.0
 offset_top = 225.0
@@ -280,7 +283,7 @@ offset_right = 221.0
 offset_bottom = 237.0
 mouse_filter = 2
 
-[node name="MixButton" type="Button" parent="Content"]
+[node name="MixButton" type="Button" parent="Body"]
 visible = false
 offset_left = 179.0
 offset_top = 225.0
@@ -292,13 +295,13 @@ theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/pressed = SubResource("EmptyButton")
 theme_override_styles/focus = SubResource("EmptyButton")
 
-[node name="Confirm" type="Control" parent="Content"]
+[node name="Confirm" type="Control" parent="Body"]
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Panel" type="Panel" parent="Content/Confirm"]
+[node name="Panel" type="Panel" parent="Body/Confirm"]
 offset_left = 94.0
 offset_top = 22.0
 offset_right = 306.0
@@ -306,7 +309,7 @@ offset_bottom = 121.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("FilledPanel")
 
-[node name="Option0" parent="Content/Confirm" instance=ExtResource("option")]
+[node name="Option0" parent="Body/Confirm" instance=ExtResource("option")]
 row_width = 112
 row_height = 18
 offset_left = 144.0
@@ -314,7 +317,7 @@ offset_top = 33.0
 offset_right = 256.0
 offset_bottom = 51.0
 
-[node name="Option1" parent="Content/Confirm" instance=ExtResource("option")]
+[node name="Option1" parent="Body/Confirm" instance=ExtResource("option")]
 row_width = 112
 row_height = 18
 offset_left = 144.0
@@ -322,7 +325,7 @@ offset_top = 66.0
 offset_right = 256.0
 offset_bottom = 84.0
 
-[node name="Separator" type="ColorRect" parent="Content/Confirm"]
+[node name="Separator" type="ColorRect" parent="Body/Confirm"]
 offset_left = 97.0
 offset_top = 93.0
 offset_right = 303.0
@@ -330,13 +333,13 @@ offset_bottom = 94.0
 mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
-[node name="PercentLabel" parent="Content/Confirm" instance=ExtResource("label")]
+[node name="PercentLabel" parent="Body/Confirm" instance=ExtResource("label")]
 offset_left = 106.0
 offset_top = 102.0
 offset_right = 166.0
 offset_bottom = 112.0
 
-[node name="Percent" parent="Content/Confirm" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Confirm" instance=ExtResource("num_top")]
 offset_left = 131.0
 offset_top = 104.0
 offset_right = 171.0
@@ -344,13 +347,13 @@ offset_bottom = 111.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
-[node name="FeeLabel" parent="Content/Confirm" instance=ExtResource("label")]
+[node name="FeeLabel" parent="Body/Confirm" instance=ExtResource("label")]
 offset_left = 203.0
 offset_top = 102.0
 offset_right = 249.0
 offset_bottom = 112.0
 
-[node name="Fee" parent="Content/Confirm" instance=ExtResource("money")]
+[node name="Fee" parent="Body/Confirm" instance=ExtResource("money")]
 length = 44.0
 height = 7.0
 offset_left = 249.0
@@ -358,13 +361,13 @@ offset_top = 104.0
 offset_right = 293.0
 offset_bottom = 111.0
 
-[node name="Items" type="Control" parent="Content"]
+[node name="Items" type="Control" parent="Body"]
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Panel" type="Panel" parent="Content/Items"]
+[node name="Panel" type="Panel" parent="Body/Items"]
 offset_left = 94.0
 offset_top = 43.0
 offset_right = 306.0
@@ -372,7 +375,7 @@ offset_bottom = 121.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("FilledPanel")
 
-[node name="Separator" type="ColorRect" parent="Content/Items"]
+[node name="Separator" type="ColorRect" parent="Body/Items"]
 offset_left = 97.0
 offset_top = 78.0
 offset_right = 303.0
@@ -380,62 +383,62 @@ offset_bottom = 79.0
 mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
-[node name="Grid" parent="Content/Items" instance=ExtResource("grid")]
+[node name="Grid" parent="Body/Items" instance=ExtResource("grid")]
 offset_left = 97.0
 offset_top = 46.0
 offset_right = 302.0
 offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 
-[node name="Info" parent="Content/Items" instance=ExtResource("description")]
+[node name="Info" parent="Body/Items" instance=ExtResource("description")]
 content_height = 39.0
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 121.0
 
-[node name="Ring" type="Node2D" parent="Content"]
+[node name="Ring" type="Node2D" parent="Body"]
 
-[node name="Circle" type="Sprite2D" parent="Content/Ring"]
+[node name="Circle" type="Sprite2D" parent="Body/Ring"]
 position = Vector2(200, 172)
 
-[node name="StoneCell" parent="Content" instance=ExtResource("cell")]
+[node name="StoneCell" parent="Body" instance=ExtResource("cell")]
 visible = false
 offset_left = 185.0
 offset_top = 157.0
 offset_right = 215.0
 offset_bottom = 187.0
 
-[node name="Portraits" type="Node2D" parent="Content"]
+[node name="Portraits" type="Node2D" parent="Body"]
 
-[node name="Primary" parent="Content/Portraits" instance=ExtResource("ani")]
+[node name="Primary" parent="Body/Portraits" instance=ExtResource("ani")]
 position = Vector2(130, 204)
 
-[node name="Secondary" parent="Content/Portraits" instance=ExtResource("ani")]
+[node name="Secondary" parent="Body/Portraits" instance=ExtResource("ani")]
 position = Vector2(270, 204)
 
-[node name="Merged" parent="Content/Portraits" instance=ExtResource("ani")]
+[node name="Merged" parent="Body/Portraits" instance=ExtResource("ani")]
 visible = false
 position = Vector2(141, 204)
 
-[node name="Effect" parent="Content/Portraits" instance=ExtResource("ani")]
+[node name="Effect" parent="Body/Portraits" instance=ExtResource("ani")]
 visible = false
 position = Vector2(164, 212)
 
-[node name="Outcome" type="Control" parent="Content"]
+[node name="Outcome" type="Control" parent="Body"]
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Name" parent="Content/Outcome" instance=ExtResource("label")]
+[node name="Name" parent="Body/Outcome" instance=ExtResource("label")]
 offset_left = 196.0
 offset_top = 136.0
 offset_right = 296.0
 offset_bottom = 146.0
 horizontal_alignment = 1
 
-[node name="Grade0" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade0" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 219.5
 offset_top = 158.0
@@ -445,7 +448,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade0")
 
-[node name="Grade1" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade1" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 211.5
 offset_top = 158.0
@@ -455,7 +458,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade1")
 
-[node name="Grade2" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade2" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 227.5
 offset_top = 158.0
@@ -465,7 +468,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade2")
 
-[node name="Grade3" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade3" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 218.0
 offset_top = 158.0
@@ -475,7 +478,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade3")
 
-[node name="Grade4" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade4" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 219.5
 offset_top = 158.0
@@ -485,7 +488,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade4")
 
-[node name="Grade5" type="TextureRect" parent="Content/Outcome"]
+[node name="Grade5" type="TextureRect" parent="Body/Outcome"]
 visible = false
 offset_left = 231.5
 offset_top = 158.0
@@ -494,13 +497,13 @@ offset_bottom = 168.0
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Grade5")
-[node name="Level" parent="Content/Outcome" instance=ExtResource("metric")]
+[node name="Level" parent="Body/Outcome" instance=ExtResource("metric")]
 offset_left = 212.0
 offset_top = 181.0
 offset_right = 280.0
 offset_bottom = 188.0
 
-[node name="Brain" parent="Content/Outcome" instance=ExtResource("metric")]
+[node name="Brain" parent="Body/Outcome" instance=ExtResource("metric")]
 offset_left = 212.0
 offset_top = 195.0
 offset_right = 280.0

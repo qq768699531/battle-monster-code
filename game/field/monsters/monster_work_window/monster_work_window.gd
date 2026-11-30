@@ -34,8 +34,8 @@ var _items: Array[int] = []
 
 func _ready() -> void:
 	super()
-	$Window/Content/MonsterGrid.focused.connect(_on_monster_focused)
-	$Window/Content/MonsterGrid.activated.connect(_on_monster_activated)
+	$Window/Content/Body/MonsterGrid.focused.connect(_on_monster_focused)
+	$Window/Content/Body/MonsterGrid.activated.connect(_on_monster_activated)
 
 
 ## 精灵表点击/方向键只走这一套；子页只实现“焦点刷新什么”和“确认做什么”。
@@ -57,7 +57,7 @@ func _select_monster(index: int) -> void:
 
 
 func _move_monster(step: int, _count: int = 0) -> bool:
-	$Window/Content/MonsterGrid.move_step(step)
+	$Window/Content/Body/MonsterGrid.move_step(step)
 	return true
 
 
@@ -145,7 +145,7 @@ func _item_span() -> int:
 
 ## 子状态 2 的道具表游标移动（−1／−2 换页 ×6、−3／−4 单格）。
 func _move_item(step: int, _span: int) -> bool:
-	$Window/Content/Items/Grid.move_step(step)
+	$Window/Content/Body/Items/Grid.move_step(step)
 	return true
 
 
@@ -196,7 +196,7 @@ func _item_slot_capacity() -> int:
 
 ## 精灵表：6 格一页由通用 `slot_grid` 管，空栏位也照画格底。
 func _refresh_monster_cells() -> void:
-	var grid := $Window/Content/MonsterGrid
+	var grid := $Window/Content/Body/MonsterGrid
 	grid.bind(_monsters, _monster_slot_capacity(), _describe_monster)
 	grid.set_cursor(cursor)
 
@@ -215,27 +215,27 @@ func _describe_monster(entry: Variant, index: int) -> Dictionary:
 
 ## 道具表：空格同样照画格底；上限由袋容量决定，页/滚动条在 `slot_grid`。
 func _refresh_item_cells() -> void:
-	var grid := $Window/Content/Items/Grid
+	var grid := $Window/Content/Body/Items/Grid
 	grid.bind(_items, _item_slot_capacity(), _describe_item)
 	grid.set_cursor(item_cursor)
 	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
 	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
-	var info := $Window/Content/Items.get_node_or_null("Info") as Control
+	var info := $Window/Content/Body/Items.get_node_or_null("Info") as Control
 	if info != null:
 		if chosen >= 0:
 			info.present_id(chosen, 1, 0, 39.0)
 		else:
 			info.clear()
 		return
-	$Window/Content/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
+	$Window/Content/Body/Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
 	var explanation := ""
 	if record != null:
 		explanation = Menu.native_item_explanation(Menu.item_row(record), _text)
-	var explanation_label := $Window/Content/Items.get_node_or_null("Explanation") as Control
+	var explanation_label := $Window/Content/Body/Items.get_node_or_null("Explanation") as Control
 	if explanation_label != null:
 		explanation_label.text = explanation
 		explanation_label.visible = not explanation.is_empty()
-	var arrow := $Window/Content/Items.get_node_or_null("Arrow") as Control
+	var arrow := $Window/Content/Body/Items.get_node_or_null("Arrow") as Control
 	if arrow != null:
 		arrow.visible = not explanation.is_empty()
 

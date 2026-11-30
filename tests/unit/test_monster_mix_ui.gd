@@ -54,7 +54,7 @@ func test_resolve_consumes_both_parents() -> void:
 
 func test_first_click_moves_cursor_second_click_selects() -> void:
 	var view := _view()
-	var grid: Control = view.get_node("Content/MonsterGrid")
+	var grid: Control = view.get_node("Window/Content/Body/MonsterGrid")
 	grid._on_cell_pressed(2)
 	assert_true(view.primary_index == -1 and view.cursor == 2,
 		"第一次点击只把光标移到该格")
@@ -69,20 +69,20 @@ func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 	view._select_monster(0)
 	assert_true(view.primary_index == 1 and view.secondary_index == -1,
 		"取消主位时副位提升为主位")
-	assert_true(view.get_node("Content/Portraits/Primary").visible,
+	assert_true(view.get_node("Window/Content/Body/Portraits/Primary").visible,
 		"还剩一只时继续预览")
-	assert_false(view.get_node("Content/MixButton").visible, "只剩一只时 MIX 收起")
+	assert_false(view.get_node("Window/Content/Body/MixButton").visible, "只剩一只时 MIX 收起")
 	view._select_monster(1)
 	assert_true(view.primary_index == -1 and view.secondary_index == -1,
 		"再取消最后一只")
-	assert_false(view.get_node("Content/Portraits/Primary").visible,
+	assert_false(view.get_node("Window/Content/Body/Portraits/Primary").visible,
 		"两只都取消后不再预览")
 
 
 func test_selected_stone_shows_center_cell_and_marker() -> void:
 	var view := _view()
 	view.sub_state = 2
-	var center: Control = view.get_node("Content/StoneCell")
+	var center: Control = view.get_node("Window/Content/Body/StoneCell")
 	view._refresh_stone_cell()
 	assert_true(center.visible and center.get_node("Frame").texture == SlotEmpty,
 		"没选时圆环中心是空栏位（空框）")
@@ -97,10 +97,10 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	assert_eq(material.get_shader_parameter("grade_color"),
 		SlotGrade.of(int(record.grade_index), false), "描边色是道具品级色")
 	# 原生 `Game_Monster_Mix_Draw` 的绘制序：先圆环、再已选石、最后两只立绘。
-	assert_true(view.get_node("Content/Ring").get_index() < center.get_index()
-		and center.get_index() < view.get_node("Content/Portraits").get_index(),
+	assert_true(view.get_node("Window/Content/Body/Ring").get_index() < center.get_index()
+		and center.get_index() < view.get_node("Window/Content/Body/Portraits").get_index(),
 		"合成石格在圆环之上、两只立绘之下")
-	var cell: Control = view.get_node("Content/Items/Grid").cell(0)
+	var cell: Control = view.get_node("Window/Content/Body/Items/Grid").cell(0)
 	assert_true(cell.get_node("Marker").visible and cell.get_node("Marker").texture != null,
 		"选中格子左上角显示标记")
 
@@ -112,37 +112,37 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	var player: AnimationPlayer = view.get_node("RunPlayer")
 	player.play("run")
 	player.seek(0.4, true)
-	assert_false(is_zero_approx(view.get_node("Content/Ring/Circle").rotation),
+	assert_false(is_zero_approx(view.get_node("Window/Content/Body/Ring/Circle").rotation),
 		"合成过程中圆环会转动")
 	view.sub_state = 4
 	view._refresh()
-	assert_true(view.get_node("Content/Info").visible, "失败展示保留资料条")
-	assert_true(view.get_node("Content/Info/Result").visible, "失败展示显示结果文本")
+	assert_true(view.get_node("Window/Content/Body/Info").visible, "失败展示保留资料条")
+	assert_true(view.get_node("Window/Content/Body/Info/Result").visible, "失败展示显示结果文本")
 	view.sub_state = 5
 	view._result_anim_started = false
 	view._refresh()
 	await wait_seconds(0.5)
-	assert_true(view.get_node("Content/Ring/Circle").visible, "成功展示保留圆环")
-	assert_eq(view.get_node("Content/Ring/Circle").position.x, 141.0, "结果圆环在左侧")
-	assert_eq(view.get_node("Content/Portraits/Merged").position.x, 141.0, "结果精灵在圆环中心")
-	assert_true(view.get_node("Content/Outcome/Level/Icon").texture != null, "结果 LEVEL 图标")
-	assert_true(view.get_node("Content/Outcome/Brain/Icon").texture != null, "结果 BRAIN 图标")
+	assert_true(view.get_node("Window/Content/Body/Ring/Circle").visible, "成功展示保留圆环")
+	assert_eq(view.get_node("Window/Content/Body/Ring/Circle").position.x, 141.0, "结果圆环在左侧")
+	assert_eq(view.get_node("Window/Content/Body/Portraits/Merged").position.x, 141.0, "结果精灵在圆环中心")
+	assert_true(view.get_node("Window/Content/Body/Outcome/Level/Icon").texture != null, "结果 LEVEL 图标")
+	assert_true(view.get_node("Window/Content/Body/Outcome/Brain/Icon").texture != null, "结果 BRAIN 图标")
 	view._on_effect_finished()
-	assert_false(view.get_node("Content/Portraits/Effect").visible, "爆点动画结束后隐藏")
+	assert_false(view.get_node("Window/Content/Body/Portraits/Effect").visible, "爆点动画结束后隐藏")
 
 
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)
 	assert_true(view.primary_index == 0 and view.secondary_index == -1, "第一次点选主位")
-	assert_false(view.get_node("Content/MixButton").visible, "只选一只不出现 MIX")
+	assert_false(view.get_node("Window/Content/Body/MixButton").visible, "只选一只不出现 MIX")
 	assert_eq(view.sub_state, 0, "选一只不进确认框")
 	view._select_monster(1)
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第二只进副位")
 	assert_eq(view.sub_state, 0, "两只选好仍停在列表")
-	assert_true(view.get_node("Content/MixButton").visible, "两只都选好才出现 MIX")
-	assert_true(view.get_node("Content/MixFooter").visible, "MIX 用通用页脚选项")
-	assert_true(view.get_node("Content/MixFooter/Middle/Icon").texture != null,
+	assert_true(view.get_node("Window/Content/Body/MixButton").visible, "两只都选好才出现 MIX")
+	assert_true(view.get_node("Window/Content/Body/MixFooter").visible, "MIX 用通用页脚选项")
+	assert_true(view.get_node("Window/Content/Body/MixFooter/Middle/Icon").texture != null,
 		"MIX 是原生图标不是文本")
 	view._select_monster(2)
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第三只不再进入（最多两只）")
@@ -154,49 +154,49 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	view._select_monster(1)
 	view._press_mix()
 	assert_eq(view.sub_state, 1, "MIX 按钮才进确认框")
-	var percent: Control = view.get_node("Content/Confirm/Percent")
+	var percent: Control = view.get_node("Window/Content/Body/Confirm/Percent")
 	var pale := Color("#FFFFAA")
-	assert_eq(view.get_node("Content/Confirm/PercentLabel").position.y, 102.0,
+	assert_eq(view.get_node("Window/Content/Body/Confirm/PercentLabel").position.y, 102.0,
 		"成功率标签还原到原高度")
 	assert_eq(percent.position.y, 104.0, "成功率数字继续降低并居中")
-	assert_eq(view.get_node("Content/Confirm/FeeLabel").position.y, 102.0,
+	assert_eq(view.get_node("Window/Content/Body/Confirm/FeeLabel").position.y, 102.0,
 		"费用标签还原到原高度")
-	for node: Control in [view.get_node("Content/Confirm/PercentLabel"),
-			view.get_node("Content/Confirm/FeeLabel")]:
+	for node: Control in [view.get_node("Window/Content/Body/Confirm/PercentLabel"),
+			view.get_node("Window/Content/Body/Confirm/FeeLabel")]:
 		assert_eq(node.modulate, pale, "成功率/费用标签为淡黄色")
 	assert_eq(percent.modulate, Color.WHITE, "成功率数字保持白色")
 	assert_eq(percent.size.y, 7.0, "成功率数字控件高度 8→7")
-	assert_eq(view.get_node("Content/Confirm/Fee").size.y, 7.0, "费用控件高度 8→7")
+	assert_eq(view.get_node("Window/Content/Body/Confirm/Fee").size.y, 7.0, "费用控件高度 8→7")
 	var glyphs: Control = percent.get_node("Glyphs")
 	assert_eq(glyphs.get_child_count(), 3, "成功率数字后画 % 号")
 
 
 func test_info_bar_and_circle_are_present() -> void:
 	var view := _view()
-	var info := view.get_node("Content/Info")
+	var info := view.get_node("Window/Content/Body/Info")
 	assert_true(info.get_node("Level/Icon").texture != null, "LEVEL 标签")
 	assert_true(info.get_node("Brain/Icon").texture != null, "BRAIN 标签")
 	assert_true(info.get_node("Rarity").visible and info.get_node("Rarity").texture != null,
 		"品级条")
-	assert_true(view.get_node("Content/Ring/Circle").texture != null, "合成机圆环")
-	assert_true(view.get_node("Content/Items/Info/HeaderClip/SelectedItem").text != "", "合成石名称")
-	assert_true(view.get_node("Content/Items/Info/Lines/Line0").text != "", "合成石描述")
-	assert_eq(view.get_node("Content/Ring/Circle").position.y, 172.0,
+	assert_true(view.get_node("Window/Content/Body/Ring/Circle").texture != null, "合成机圆环")
+	assert_true(view.get_node("Window/Content/Body/Items/Info/HeaderClip/SelectedItem").text != "", "合成石名称")
+	assert_true(view.get_node("Window/Content/Body/Items/Info/Lines/Line0").text != "", "合成石描述")
+	assert_eq(view.get_node("Window/Content/Body/Ring/Circle").position.y, 172.0,
 		"合成机圆环在黑色预览区垂直居中")
-	assert_true(view.get_node("Content/Ring/Circle").texture.get_size() == Vector2(88, 88))
-	assert_true(view.get_node("Content/MonsterGrid").is_scrollbar_visible(), "一页也画滚动条（原生常显）")
-	assert_true(view.get_node("Content/MonsterGrid").cell(5).visible,
+	assert_true(view.get_node("Window/Content/Body/Ring/Circle").texture.get_size() == Vector2(88, 88))
+	assert_true(view.get_node("Window/Content/Body/MonsterGrid").is_scrollbar_visible(), "一页也画滚动条（原生常显）")
+	assert_true(view.get_node("Window/Content/Body/MonsterGrid").cell(5).visible,
 		"空栏位也始终显示")
 
 
 ## 精灵表超过 6 只时按页显示，右侧用通用 `scrollbar` 组件。
 func test_monster_list_pages_share_the_scrollbar() -> void:
 	var view := _view(8)
-	assert_true(view.get_node("Content/MonsterGrid").is_scrollbar_visible(), "8 只时滚动条可见")
+	assert_true(view.get_node("Window/Content/Body/MonsterGrid").is_scrollbar_visible(), "8 只时滚动条可见")
 	view.cursor = 6
 	view._refresh()
-	assert_eq(view.get_node("Content/MonsterGrid").cursor, 6, "游标到第 7 只时翻到第二页")
-	assert_true(view.get_node("Content/MonsterGrid").cell(0).get_node("Icon").texture != null,
+	assert_eq(view.get_node("Window/Content/Body/MonsterGrid").cursor, 6, "游标到第 7 只时翻到第二页")
+	assert_true(view.get_node("Window/Content/Body/MonsterGrid").cell(0).get_node("Icon").texture != null,
 		"第二页第一格画第 7 只")
 	view._move_cursor(-1)
-	assert_eq(view.get_node("Content/MonsterGrid").cursor, 11, "左移回同一行最后一格（空位也可选）")
+	assert_eq(view.get_node("Window/Content/Body/MonsterGrid").cursor, 11, "左移回同一行最后一格（空位也可选）")
