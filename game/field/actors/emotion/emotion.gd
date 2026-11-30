@@ -189,7 +189,7 @@ func _set_name_wanted(wanted: bool) -> void:
 func _apply_name_plate() -> void:
 	var icon_index := _npc_code - 1 if _npc_code >= 1 and _npc_code <= 6 else -1
 	_name_plate.present(_name_phase, _name_text,
-		_icon_texture(icon_index) if icon_index >= 0 else null)
+		_icon_texture(icon_index) if icon_index >= 0 else null, icon_index >= 0)
 
 
 ## `ui_battle/frame-015` 是 96×16 的 6 帧图标条（16×16/帧）；`load_sprite` 返回的是整条

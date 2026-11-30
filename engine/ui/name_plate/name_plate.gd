@@ -6,8 +6,9 @@ extends Control
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 
 
-func present(phase: int, text: String, icon: Texture2D) -> void:
-	var shown := phase != 0 and phase > -4 and (not text.is_empty() or icon != null)
+func present(phase: int, text: String, icon: Texture2D, has_icon := false) -> void:
+	has_icon = has_icon or icon != null
+	var shown := phase != 0 and phase > -4 and (not text.is_empty() or has_icon)
 	visible = shown
 	$Icon.visible = false
 	$Name.visible = false
@@ -17,7 +18,7 @@ func present(phase: int, text: String, icon: Texture2D) -> void:
 	if not text.is_empty() and UI_THEME.default_font != null:
 		text_width = ceili(UI_THEME.default_font.get_string_size(text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x)
-	var width := maxi(24, text_width + 10 + (20 if icon != null else 0))
+	var width := maxi(24, text_width + 10 + (20 if has_icon else 0))
 	var height := 24 if phase >= 4 else 12 if phase == 3 or phase == -1 else 16
 	var top := -9.0 if height == 24 else -3.0 if height == 12 else -5.0
 	size = Vector2(width, height)
@@ -28,7 +29,7 @@ func present(phase: int, text: String, icon: Texture2D) -> void:
 		return
 	$Name.set("text", text)
 	$Name.size = Vector2(width, 10)
-	$Name.position = Vector2(10.0 if icon != null else 0.0, 7.0)
+	$Name.position = Vector2(10.0 if has_icon else 0.0, 7.0)
 	$Name.visible = true
 	if icon != null:
 		$Icon.texture = icon
