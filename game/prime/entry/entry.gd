@@ -3,11 +3,11 @@ extends Node2D
 ## 显示倍率只在这里设置；业务状态交给各 runtime 与模型脚本。
 ##
 ## 启动链路：`_runtime.start()` → 欢迎页（计时满 3000 ms 才认确定键）→ NetDsp 本地存档检查 →
-## 开机 LOGO（149 帧 × 50 ms = 7.45 s）→ TITLE。状态在 `startup_runtime.gd`，画面由 `background`／
-## `title_visual`／`prime_view` 三个视图各自消费同一份 `paint`。
+## 开机 LOGO（时长与音频点都在 `title_visual` 的 `logo` 动画里）→ TITLE。状态在 `startup_runtime.gd`，
+## 画面由 `background`／`title_visual`／`prime_view` 三个视图各自消费同一份 `paint`。
 ##
-## 时钟：`_runtime.tick()` 按 `_interval_ms` 推进，没有暂停位（这个游戏没有 pause）；`Title` 的
-## AnimationPlayer 按真实时间走，两者时长对齐但节奏不同，见 `_notification()` 与 `title_visual.gd`。
+## 时钟：游戏逻辑按 `_interval_ms` 推进，没有暂停位（这个游戏没有 pause）；LOGO 不占逻辑帧，
+## 它由 Godot 的动画时间轴驱动，播完发 `logo_finished` 让状态机切 TITLE。
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -140,6 +140,9 @@ func _ready() -> void:
 		_runtime.start()
 	# 主菜单三个图层交给大场景管理器：进野外/战斗时整层隐藏，标题 ANI 也停推进。
 	BigScenes.bind_menu([_background, _title, _prime_view], [_title])
+	# LOGO 的两声是跨场景接线；`main.tscn` 只当入口不接线，所以连在这里。
+	_title.logo_sound_requested.connect(_on_logo_sound_requested)
+	_title.logo_finished.connect(_on_logo_finished)
 	set_process(true)
 	if not _startup_error.is_empty():
 		_show_boundary(_startup_error, true)
@@ -271,8 +274,6 @@ func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
 
 ## 焦点不是暂停：这个游戏没有 pause，切窗只丢掉「按住」的输入（抬起事件不会再来）。
 ## 计时、动画与音乐都继续走；Android 切后台被冻结是 OS 层的事，不进游戏逻辑。
-## 启动 LOGO 的两套时钟（状态机 50 ms tick／`Title` 的 AnimationPlayer 真实时间）因此一起走，
-## 只剩「单帧长于 interval 时状态机少推一帧」那点漂移，会被标题白闪盖住。
 func _notification(what: int) -> void:
 	if _runtime == null:
 		return
@@ -373,6 +374,18 @@ func _render(paint: Dictionary) -> void:
 				PrimeTitleRuntime.NETWORK]:
 		_runtime.set_modal_regions(_prime_view.regions)
 	queue_redraw()
+
+
+## `logo` 动画 1.55 s 的方法轨到这里：走 `AudioManager` 而不是在场景里塞 `AudioStreamPlayer`，
+## 音量与声音模式（效果音关掉时不响）才跟设置一致。
+func _on_logo_sound_requested(resource_id: int) -> void:
+	_audio.play_effect(self, resource_id)
+
+
+## `logo` 动画播完 = LOGO 状态结束：状态机只等这一声，不另计时。
+func _on_logo_finished() -> void:
+	if _runtime != null and _runtime.scene == PrimeTitleRuntime.LOGO:
+		_runtime.complete_logo()
 
 
 func _apply_effects(effects: Array) -> void:

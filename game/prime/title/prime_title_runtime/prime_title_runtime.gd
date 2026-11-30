@@ -93,6 +93,11 @@ func complete_storage_check(error: int) -> void:
 	startup_runtime.complete_storage_check(self, error)
 
 
+## `logo` 动画播完（`title_visual.logo_finished`）：下一帧切 TITLE。
+func complete_logo() -> void:
+	startup_runtime.complete_logo(self)
+
+
 func complete_slot_delete(error: int) -> void:
 	slot_runtime.complete_slot_delete(self, error)
 

@@ -9,7 +9,15 @@ extends Node2D
 ##
 ## 开机 LOGO 的三段也在这条 `logo` 动画里：elogo 0–1.35 s → ensony 1.35–4.4 s → 评级徽章 4.4–7.45 s，
 ## 第三段只有右上角两枚徽章（`Grade`／`GradeDetail`），动画末尾把两条可见性轨写成 false；LOGO 期间背景
-## 走白底（`background.gd`）。这个播放器按真实时间走，和状态机的 50 ms tick 不是同一个钟。
+## 走白底（`background.gd`）。这条动画是 LOGO 唯一的钟：播完发 `logo_finished`，状态机不再自己数帧。
+
+## `logo` 动画 1.55 s 的方法轨（原生 `Prime_Logo_mRun` 第 31 帧 → `EFC_mdaPlayDATA(152)`）。
+const LOGO_AUDIO_ID := 152
+
+## LOGO 的音频点到了：由 `logo` 动画的方法轨喊，`entry` 转给 `AudioManager`。
+signal logo_sound_requested(resource_id: int)
+## `logo` 动画播完了：LOGO 状态跟着结束。
+signal logo_finished
 
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 ## 原生 `Prime_Title_Draw` 的动作 1/2 从 `run_counter+5` 帧起画；标题入场（run_counter 0）
@@ -38,6 +46,17 @@ func _ready() -> void:
 	for item in $Menu.get_children():
 		_title_sprites.append(item.get_node("Image"))
 		_menu_labels.append(item.get_node("Label"))
+	# `Player.animation_finished` 在 tscn 里连到 `_on_animation_finished`。
+
+
+## `logo` 动画 1.55 s 的方法轨：原生 `Prime_Logo_mRun` 的第 31 帧（31 × 50 ms）开始播 Logo.ogg。
+func _on_logo_sound() -> void:
+	logo_sound_requested.emit(LOGO_AUDIO_ID)
+
+
+func _on_animation_finished(animation: StringName) -> void:
+	if animation == &"logo":
+		logo_finished.emit()
 
 
 func reset() -> void:

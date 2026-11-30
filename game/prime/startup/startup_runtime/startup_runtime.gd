@@ -2,8 +2,8 @@ extends RefCounted
 ## 启动流程（阈值提示、转场）的状态机。
 ##
 ## 链路：`INIT` → `NOT_MEM`（欢迎页，计时满 3000 ms 才认确定键）→ `NET_DSP`（本地存档存储检查）→
-## `LOGO` → `TITLE`。`LOGO` 每帧 50 ms 共 149 帧 = 7.45 s，与 `title_visual.tscn` 的 `logo` 动画等长，
-## 但两边的钟不同：状态机可暂停、动画按真实时间推进（见 `entry.gd` 的 `_notification()`）。
+## `LOGO` → `TITLE`。`LOGO` 的时长与音频点都在 `title_visual.tscn` 的 `logo` 动画里，这里不另计时：
+## 等 `title_visual.logo_finished`（动画 `animation_finished`）置位才切 TITLE——整个序列只有动画一个钟。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
@@ -13,6 +13,9 @@ const PROGRESS_FULL_MS := 3000
 
 var startup_elapsed_ms := 0.0
 var storage_check_pending := false
+## `logo` 动画播完了。由 `entry` 收到 `title_visual.logo_finished` 后置位，下一帧 `run()` 消费。
+## LOGO 的时长只存在动画里，这里只等这一声。
+var logo_finished := false
 
 
 func start(context: RefCounted) -> void:
@@ -26,6 +29,7 @@ func start(context: RefCounted) -> void:
 	context._interval_ms = 50
 	context._accumulated_ms = 0.0
 	context._clear_input()
+	logo_finished = false
 
 
 func complete_storage_check(context: RefCounted, error: int) -> void:
@@ -40,6 +44,14 @@ func complete_storage_check(context: RefCounted, error: int) -> void:
 	context._clear_input()
 	if error != OK:
 		push_error("Prime local save storage check failed: %s" % error_string(error))
+
+
+## `title_visual` 的 `logo` 动画播完后由 `entry` 调这里；下一帧 `run()` 切 TITLE。
+func complete_logo(context: RefCounted) -> void:
+	if context.scene != C.LOGO:
+		push_error("Prime logo finished outside the logo scene.")
+		return
+	logo_finished = true
 
 
 ## 调试入口（仅验收用）：把 Prime 拉回欢迎页，进度条从 0 重新走一遍。
@@ -68,16 +80,13 @@ func run(context: RefCounted, effects: Array[Dictionary]) -> bool:
 	if context.scene == C.NET_DSP and not storage_check_pending:
 		storage_check_pending = true
 		effects.append({"kind": "startup-storage-check"})
-	if context.scene == C.LOGO:
-		# 149 帧 × 50 ms = 7.45 s：第 31 帧起播 Logo.ogg，跑完才切标题（帧阈值不等于时长，两者别混用）。
-		if context.frame == 31:
-			effects.append({"kind": "audio-request", "resource_id": 152})
-		if context.frame > 148:
-			effects.append({"kind": "audio-stop-all", "release": true})
-			context.scene = C.TITLE
-			context._interval_ms = 80
-			context.frame = 0
-			context._keys.clear()
-			effects.append({"kind": "scene-change", "from": C.LOGO, "to": C.TITLE})
-			return true
+	if context.scene == C.LOGO and logo_finished:
+		logo_finished = false
+		effects.append({"kind": "audio-stop-all", "release": true})
+		context.scene = C.TITLE
+		context._interval_ms = 80
+		context.frame = 0
+		context._keys.clear()
+		effects.append({"kind": "scene-change", "from": C.LOGO, "to": C.TITLE})
+		return true
 	return false
