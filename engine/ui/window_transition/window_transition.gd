@@ -163,6 +163,20 @@ static func any_open() -> bool:
 
 ## 开窗：只播开合动画。入栈／出栈由窗口自己根据相位与可见性同步，背景层由管理器挂，
 ## 页面（宿主）不再拿 `keep_previous` 或 `kind` 去调登记接口。
+## 参数化接口：页面只通过这里配置窗口内容，不直接改 `Bounds`/`Content` 的内部节点。
+func set_title(value: String) -> void:
+	$Bounds/Title.text = value
+
+
+## 把页面内容组件挂进窗口内容区：内容在页面 tscn 里是页面根的直属子节点，
+## 运行期才交给窗口，避免在 `.tscn` 里写入实例内部节点（导出会丢）。
+func set_content(node: Control) -> void:
+	if node == null:
+		return
+	if node.get_parent() != $Content:
+		node.reparent($Content, false)
+
+
 func open_window() -> void:
 	$AnimationPlayer.play("open")
 	$AnimationPlayer.advance(0)
