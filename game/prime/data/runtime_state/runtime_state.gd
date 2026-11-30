@@ -173,6 +173,10 @@ var _window_time_s := 0.0
 var _modal_time_s := 0.0
 var _slot_time_s := 0.0
 const PHASE_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
+## 栏位弹跳的末相位（停住的那一步）：0→1→2 有位移，3 回到原位。
+const SLOT_BOUNCE_LAST_PHASE := 3
+## 上一帧写进 `slot_animation_phase` 的值：页面把它改成别的值（换选中栏位、进出页）就重新起跳。
+var _slot_phase := 0
 
 ## 每帧推进窗口／模态框／栏位弹跳的相位：相位由秒数算出来，不按逻辑帧数累加。
 func advance_phases(delta: float) -> void:
@@ -186,16 +190,23 @@ func advance_phases(delta: float) -> void:
 		_modal_state = modal_step if _modal_state > 0 else -modal_step
 
 
-## 选中栏位的弹跳：只在窗口正文相位里按时间走 0→1→2→3。
+## 选中栏位的弹跳：只在窗口正文相位里按时间走 0→1→2→3，走满停在 3。
+## 页面把 `slot_animation_phase` 清零（换选中栏位）就是重新起跳 —— 原生按帧，这里按秒。
 func advance_slot_bounce(delta: float, active: bool) -> void:
 	if not active:
 		_slot_time_s = 0.0
+		_slot_phase = 0
 		return
+	if slot_animation_phase != _slot_phase:
+		_slot_time_s = 0.0
+		_slot_phase = slot_animation_phase
 	_slot_time_s += delta
+	_slot_phase = mini(int(_slot_time_s / PHASE_STEP_S), SLOT_BOUNCE_LAST_PHASE)
+	slot_animation_phase = _slot_phase
 
 
 func slot_bounce_phase() -> int:
-	return clampi(int(_slot_time_s / PHASE_STEP_S), 0, 3)
+	return slot_animation_phase
 
 
 var _keys: Array[int] = []

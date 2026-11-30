@@ -34,3 +34,15 @@ func test_slot_bounce_only_runs_while_active() -> void:
 	assert_eq(context.slot_bounce_phase(), 0, "不活跃时弹跳不累计")
 	context.advance_slot_bounce(0.12, true)
 	assert_eq(context.slot_bounce_phase(), 2, "活跃时按时间走到第 2 步")
+
+
+## 换选中栏位时页面把 `slot_animation_phase` 清零：同一个计时器要能重新起跳。
+func test_slot_bounce_restarts_when_the_page_resets_the_phase() -> void:
+	var context: RefCounted = Context.new()
+	context.advance_slot_bounce(0.5, true)
+	assert_eq(context.slot_bounce_phase(), 3, "走满停在末相位")
+	context.advance_slot_bounce(0.2, true)
+	assert_eq(context.slot_bounce_phase(), 3, "停在末相位后不再变化")
+	context.slot_animation_phase = 0
+	context.advance_slot_bounce(0.06, true)
+	assert_eq(context.slot_bounce_phase(), 1, "清零后重新按时间走到第 1 步")
