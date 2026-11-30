@@ -31,6 +31,8 @@ var messages: Dictionary = {}
 var _active_arrows: Array[Texture2D] = []
 var _inactive_arrows: Array[Texture2D] = []
 var _touch_panel: Array[Dictionary] = []
+## 上一帧的 `window_state`：开／关只在跨过 0 的那一帧播一次动画。
+var _window_state := 0
 
 
 func configure(catalog: Object, texts: Dictionary) -> bool:
@@ -98,15 +100,20 @@ func present(paint: Dictionary) -> void:
 	visible = paint.scene == SCENE and state not in [-4, 0]
 	if not visible:
 		return
-	if window.phase != state:
-		window.phase = state
-	window.set_chrome_alpha(PrimeLayout.phase_alpha(state))
+	# 开合完全交给通用窗口自己的动画：相位、内容显隐与淡入都在 `open`／`close` 轨道里，
+	# 页面只决定什么时候开、什么时候关；不手写 `Content.visible`。
+	var opening: bool = state > 0 and _window_state <= 0
+	var closing: bool = state < 0 and _window_state >= 0
+	_window_state = state
+	if opening:
+		window.open_window()
+	elif closing:
+		window.close_window()
 	window.set_title(messages[213])
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
 	$Window/Content/Body/Accept.visible = window_keys
 	$Window/Content/Body/Back.visible = window_keys
-	var open: bool = state == OPEN_PHASE
-	if not open:
+	if state != OPEN_PHASE:
 		return
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
