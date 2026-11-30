@@ -116,8 +116,8 @@ func present(paint: Dictionary) -> void:
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
 	$Window/Content/Body/Accept.visible = window_keys
 	$Window/Content/Body/Back.visible = window_keys
-	if state != OPEN_PHASE:
-		return
+	# 行文字每帧都填：首次打开的第一帧就得有字，不能等相位爬满 4（那时窗已经淡入了）。
+	# 内容什么时候真正露出来交给窗的 `open`／`close` 轨道，页面不按相位扣文字。
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
 		get_node("Window/Content/Body/Row%d" % index).present(index, paint.settings, selected,
