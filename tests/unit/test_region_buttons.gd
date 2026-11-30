@@ -26,4 +26,26 @@ func test_bind_places_buttons_and_reports_keys() -> void:
 	assert_eq(releases.size(), 1, "松开报一次释放（运行时据此清掉按住的键）")
 	var empty: Array[Dictionary] = []
 	pool.bind(empty)
-	assert_false(buttons[0].visible, "本帧没有的命中区隐藏起来")
+	assert_eq(pool.get_child_count(), 0, "本帧没有的命中区把按钮清掉（重建让 BaseButton 状态归零）")
+
+## 按下后页面立刻切页：按钮被隐藏，`button_up` 不会再来。池子要补发 released，
+## 否则运行时按住键不清、同一个键（同一个菜单项）之后再点会被忽略。
+func test_hiding_the_pressed_button_releases_the_key() -> void:
+	var pool: Control = POOL.instantiate()
+	add_child_autofree(pool)
+	var received: Array = []
+	var releases: Array = []
+	pool.activated.connect(func(key: int, repeats: int) -> void: received.append(key))
+	pool.released.connect(func() -> void: releases.append(true))
+	var regions: Array[Dictionary] = [{"x": 0, "y": 0, "width": 40, "height": 20, "key": -5, "repeats": 1}]
+	pool.bind(regions)
+	var button: Button = pool.get_children()[0]
+	button.button_down.emit()
+	var empty: Array[Dictionary] = []
+	pool.bind(empty)
+	assert_eq(releases.size(), 1, "按钮被隐藏时补发一次 released")
+	pool.bind(regions)
+	button = pool.get_children()[0]
+	button.button_down.emit()
+	assert_eq(received, [-5, -5], "同一个键再按一次仍然派发")
+

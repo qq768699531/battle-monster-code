@@ -7,30 +7,49 @@ signal activated(key: int, repeats: int)
 ## 松开：把运行时的「按住键」清回 0（原生触点抬起时也发一次 0）。
 signal released
 
+## 正在按下的那颗：页面在按下后立刻切页时按钮会先被隐藏，`button_up` 就来不了，
+## 这时要由 `bind()` 补发一次 `released`，否则运行时的按住键一直不清、同一个键再按会被忽略。
+var _active: Button = null
+var _signature := ""
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-## 重新摆放按钮：多出的隐藏，少的补齐；`rect` 是本层坐标（Prime 层根在原点）。
+## 命中区一变就重建按钮。
+##
+## 不这么做的话，`BaseButton` 会卡在「已按下」：按下的那一帧命中区就变了（比如欢迎页确认后进 LOGO），
+## 按钮在抬起之前被 `visible = false`，它永远等不到 release，内部 `press_attempt` 一直是 true，
+## 之后再按同一颗按钮就再也不发 `button_down`（表现就是「点一次之后怎么点都没反应」）。
+## 重建让状态归零，代价只是状态切换那几帧重建几颗空按钮。
 func bind(regions: Array[Dictionary]) -> void:
-	while get_child_count() < regions.size():
-		_add_button()
-	var index := 0
+	var signature := _signature_of(regions)
+	if signature == _signature:
+		return
+	_signature = signature
+	_clear_active()
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
 	for region: Dictionary in regions:
-		var button: Button = get_child(index)
+		var button := _add_button()
 		button.position = Vector2(region.x, region.y)
 		button.size = Vector2(region.width, region.height)
 		button.set_meta("key", int(region.key))
 		button.set_meta("repeats", int(region.get("repeats", 1)))
-		button.visible = true
-		index += 1
-	for hidden in range(index, get_child_count()):
-		(get_child(hidden) as Button).visible = false
 
 
-func _add_button() -> void:
+static func _signature_of(regions: Array[Dictionary]) -> String:
+	var parts: PackedStringArray = []
+	for region: Dictionary in regions:
+		parts.append("%d,%d,%d,%d,%d,%d" % [int(region.x), int(region.y), int(region.width),
+			int(region.height), int(region.key), int(region.get("repeats", 1))])
+	return "|".join(parts)
+
+
+func _add_button() -> Button:
 	var button := Button.new()
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
@@ -39,13 +58,22 @@ func _add_button() -> void:
 	button.button_down.connect(_on_button_down.bind(button))
 	button.button_up.connect(_on_button_up)
 	add_child(button)
+	return button
 
 
 func _on_button_down(button: Button) -> void:
+	_active = button
 	activated.emit(int(button.get_meta("key")), int(button.get_meta("repeats")))
 
 
 func _on_button_up() -> void:
+	_clear_active()
+
+
+func _clear_active() -> void:
+	if _active == null:
+		return
+	_active = null
 	released.emit()
 
 
