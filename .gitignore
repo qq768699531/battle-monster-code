@@ -5,6 +5,7 @@ export.cfg
 export_presets.cfg
 *.translation
 .agent
+addons/
 
 # --- Python ---
 __pycache__/
