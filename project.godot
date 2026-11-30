@@ -32,12 +32,11 @@ UiWindows="*res://engine/ui/window_manager/ui_window_manager.gd"
 window/size/viewport_width=400
 window/size/viewport_height=240
 window/size/resizable=false
-window/size/initial_position_type=1
 window/stretch/mode="canvas_items"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gut/plugin.cfg")
+enabled=PackedStringArray("res://addons/GDQuest_GDScript_formatter/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/script-ide/plugin.cfg")
 
 [gui]
 
@@ -105,7 +104,3 @@ locale/fallback="zh_CN"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
-
-[editor]
-
-export/convert_text_resources_to_binary=true

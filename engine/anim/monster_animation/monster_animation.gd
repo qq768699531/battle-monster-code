@@ -430,6 +430,3 @@ func _fail(message: String) -> bool:
 	last_error = message
 	push_error(message)
 	return false
-
-
-
