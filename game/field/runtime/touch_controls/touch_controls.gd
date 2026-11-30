@@ -40,6 +40,10 @@ var _wired: Dictionary = {}
 var _style := -1
 var held_key := 0
 var _pointer_index := -1
+## 当前按下的控件：面板里有同键码的两个按钮（MENU 与 CLR 都是 -16），
+## 按下状态要按「手指下的那一颗」画，不能按同键码把所有同键按钮一起点亮。
+var _pressed_control: Control = null
+var _pressed_key := 0
 
 
 func _ready() -> void:
@@ -87,8 +91,7 @@ func set_interactive(value: bool) -> void:
 	interactive = value
 	if not is_node_ready():
 		return
-	if not value and _pointer_index != -1:
-		_release_pointer()
+	# 变成不可点击时保留按住状态：手指还在屏上，抬起事件仍会经 `_input` 进来。
 	for control: Control in _controls():
 		control.mouse_filter = Control.MOUSE_FILTER_STOP if value \
 			else Control.MOUSE_FILTER_IGNORE
@@ -105,27 +108,50 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch and event.index == _pointer_index and \
 			(not event.pressed or event.canceled):
-		_release_pointer()
+		_release_pointer(event.position)
 	elif event is InputEventMouseButton and _pointer_index == -2 and \
 			event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and \
 			event.device != InputEvent.DEVICE_ID_EMULATION:
-		_release_pointer()
+		_release_pointer(event.position)
 
 
 func _notification(what: int) -> void:
-	if _pointer_index != -1 and (what == NOTIFICATION_APPLICATION_FOCUS_OUT or \
-			(what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree())):
+	# 只在整窗失焦时清指针：页面收起只是 `visible = false`，抬起事件仍会经 `_input`
+	# 进来；若这时替用户「松开」，按住 MENU／CLR 的按钮会在手指没抬时弹回。
+	# 万一真的漏了抬起，`_on_control_input` 的下一次按下会自愈。
+	if _pointer_index != -1 and what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_release_pointer()
 
 
-func _release_pointer() -> void:
+## 抬起：只有「正确的抬起」才触发后续事件——同一次按下的指针、且抬起点还在同一颗控件里。
+## 拖出控件、指针不匹配、或页面切换导致的清理，都只清按下态，不报键。
+## 方向盘是按住走：按下即报 key_pressed，抬起报 key_released；其它按钮是点按，抬起才报 key_pressed。
+func _release_pointer(point := Vector2(-1.0, -1.0)) -> void:
 	if _pointer_index == -1:
 		return
+	var key := _pressed_key
+	var control := _pressed_control
 	_pointer_index = -1
-	var released := held_key
+	_pressed_control = null
+	_pressed_key = 0
 	present(_style, 0)
-	if released != 0:
-		key_released.emit(released)
+	if key == 0:
+		return
+	if DIRECTIONS.has(key):
+		key_released.emit(key)
+		return
+	if control != null and is_instance_valid(control) and control.get_global_rect().has_point(point):
+		# 先让「抬起后」的面板画出去，再执行事件：否则事件里做的快照（遇敌转场、窗口底图）
+		# 会拍到按钮还按着的上一帧。
+		_emit_after_frame(key)
+
+
+func _emit_after_frame(key: int) -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	key_pressed.emit(key)
+	key_released.emit(key)
 
 
 ## 控件 → 键码：方向盘按触点相对中心取四向，其它控件用自己的 `key`。
@@ -148,13 +174,15 @@ func _on_control_input(event: InputEvent, control: Control) -> void:
 			event.device != InputEvent.DEVICE_ID_EMULATION:
 		pressing = event.pressed
 		if pressing and _pointer_index != -1:
-			return
+			# 上一次按下的抬起事件可能已丢失（页面被收起／禁用）：这里自愈一次，
+			# 否则面板会一直卡在「按住」状态，后续点击全部被忽略。
+			_release_pointer()
 		if pressing:
 			_pointer_index = -2
 	elif event is InputEventScreenTouch:
 		pressing = event.pressed and not event.canceled
 		if pressing and _pointer_index != -1:
-			return
+			_release_pointer()
 		if pressing:
 			_pointer_index = event.index
 	elif event is InputEventMouseMotion:
@@ -168,13 +196,11 @@ func _on_control_input(event: InputEvent, control: Control) -> void:
 	var key := key_at(control, event.position)
 	if not pressing:
 		return
-	if key == held_key:
-		return
-	var previous := held_key
+	_pressed_control = control
+	_pressed_key = key
 	present(_style, key)
-	if previous != 0:
-		key_released.emit(previous)
-	if key != 0:
+	# 方向键是按住走，按下就要开始；其它按钮的点按动作在正确的抬起时才报（见 `_release_pointer`）。
+	if DIRECTIONS.has(key):
 		key_pressed.emit(key)
 
 
@@ -188,9 +214,10 @@ func present(style: int, pressed_key: int) -> void:
 	if style != _style:
 		_style = style
 		_rebuild()
-	held_key = pressed_key
+	held_key = pressed_key if pressed_key != 0 else _pressed_key
 	for button: Dictionary in _buttons:
-		button.node.set_pressed(pressed_key == button.key)
+		# 按下态只认「手指下那颗控件」：MENU 与 CLR 共用 -16，按键码点亮会把两颗一起点亮。
+		button.node.set_pressed(button.node == _pressed_control)
 	visible = style != 0
 
 

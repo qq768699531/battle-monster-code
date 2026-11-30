@@ -60,3 +60,41 @@ func test_press_and_release_emit_keys() -> void:
 	controls._release_pointer()
 	assert_eq([pressed, released], [[TouchCode.Pad.RIGHT], [TouchCode.Pad.RIGHT]],
 		"按下与抬起各报一次同一个键")
+
+## 抬起事件丢失（页面被收起／`process_mode` 关掉时）不能让面板一直卡在「按住」：
+## 下一次按下要自愈，并且仍然报出键码，否则玩家会觉得点一次之后面板就死了。
+func test_lost_release_does_not_wedge_the_panel() -> void:
+	var controls := _panel()
+	var pad: Control = controls.get_node("Pad")
+	var pressed: Array = []
+	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = Vector2(83, 40)
+	controls._on_control_input(event, pad)
+	controls._on_control_input(event, pad)
+	assert_eq(pressed, [TouchCode.Pad.RIGHT, TouchCode.Pad.RIGHT],
+		"没有收到抬起时，下一次按下仍能报键")
+
+
+## 面板只是隐藏（页面切换）时不替用户松开：手指还没抬，按住状态要保留；
+## 真正的抬起由 `_input` 送来（页面隐藏时它照样收鼠标事件）。
+func test_hiding_the_panel_keeps_the_pointer_until_release() -> void:
+	var controls := _panel()
+	var pad: Control = controls.get_node("Pad")
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = Vector2(83, 40)
+	controls._on_control_input(event, pad)
+	assert_ne(controls.held_key, 0, "按下后面板处于按住状态")
+	controls.hide()
+	assert_ne(controls.held_key, 0, "面板隐藏不替用户松开")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.device = 0
+	controls._input(release)
+	assert_eq(controls.held_key, 0, "抬手后按住状态复原")
+
