@@ -16,7 +16,7 @@
 **一轮最多 3 个文件（默认 1 个）**：110 个用例是回归基线，不是每轮动作；脚本按 `$MaxTests = 3` 硬拦，
 跑全量必须先由用户明确要求、再改脚本里的这个数——不是「顺手多列几个」。
 
-现状基线：`tests\unit` 60 个 `test_*.gd`、110 个用例。保持这个量级：新改动用替换或
+现状基线：`tests\unit` 65 个 `test_*.gd`、225 个用例（GUT 实测 6.6 秒，2026-11-30）。保持这个量级：新改动用替换或
 收缩既有断言来表达，不要把它重新堆回去。
 
 **用 GUT（`addons\gut`，v9.7.1），不要再写自定义的 `extends SceneTree` 测试。** 新增测试放 `tests\unit\test_*.gd`，`extends GutTest`，用 `assert_eq`／`assert_true`／`assert_gt` 等标准断言。
@@ -49,10 +49,24 @@
 - 不要恢复旧自研 runner 管道：`extends SceneTree` + 结尾 `quit()`、`_noop()`、
   `before_all` 里的 `create_timer(...).timeout.connect(...)` 看门狗、`before_all(): pass`、
   headless 备选分支，以及 `before_all` 里 `call_deferred("_run")`（会让套件跑两遍、访问已释放的
-  `main`）。用例只保留一条真路径；超时由命令行外部兜底。
+  `main`）。用例只保留一条真路径；超时由 `run_tests.ps1` 兜底：默认 `-TimeoutSec 0` 不按墙钟杀，
+  出错／崩溃即退（见 [`../tools/run-tests.md`](../tools/run-tests.md)）。
+- **用例里不要按帧数空等一个可能永远不来的状态**：等启动流程、等动画的循环要在状态离开预期链时
+  立刻 `break` 并断言，否则窗口被挡时每帧更慢，整轮表现为「卡住直到超时」，失败原因也看不出来。
+  **不要为一条断言去驱动整套启动流程**：`test_boot_title_click`（欢迎页 → LOGO → 标题 → 点击）
+  单项 11.7 秒，占了整轮一半以上、还会随窗口帧率漂到几十秒，2026-11-30 已删；需要覆盖启动页的
+  状态/命中区就驱动对应的 runtime（`test_title_regions_source` 那种毫秒级单测）。
 - 「一个被测模块 → 一个 `test_*.gd`」，不改被测行为。文件名只加 `test_` 前缀，不要再叠加 `_test`
   后缀（`test_menu_view.gd`）。当前每个文件只有一个 `test_*` 用例
   （多数叫 `test_legacy_suite()`），内部仍按旧 `_run()` 的顺序断言，尚未拆成细粒度用例。
+- **同一个模块不为同一行为再开第二个文件**：本轮收掉了 `test_entry_title_click`／`test_title_hit_areas`
+  （并进 `test_title_regions_source`）、`test_touch_release`
+  （并进 `test_touch_input`）、`test_book_window`（并进 `test_book`）、
+  `test_status_allocation_flow`（并进 `test_status_allocation`），各自只留一份夹具。
+  同名但覆盖不同分支的用例（方向键 vs 普通按钮的自愈）保留，改成能区分的名字。
+- **等动画的用例改成直接推进状态**：关窗／开窗动画只为推进状态机时，别用 `wait_seconds()` 等它播完
+  （`test_book_confirm` 等 0.6/0.9 秒 ×4，单项 4 秒），直接调 `_transition_finished(false)` 这类
+  完成回调，或 `AnimationPlayer.advance(t)`，毫秒级拿到同一断言。
 - 用例基类 `tests\unit\gut_case.gd`：`before_each` 隐藏 `GutRunner/GutLayer`（否则像素断言全部失败），`after_each` 释放遗留在 root 的节点并复位 `Engine.time_scale`、`paused` 与窗口尺寸。单进程连跑靠它隔离，不需要逐文件重启。
 - 场景里不要留 `before_all` 里 `call_deferred("_run")` 的旧写法：那会让套件跑两遍，第二遍访问已释放的 `main`（表现为 `previously freed`、`get_tree()` 为 null、成堆孤儿节点）。
 - **被测代码里故意触发的 `push_error` 要用 `assert_push_error("片段")` 声明**，否则 GUT 把它记成用例的意外错误（`test_island_view` 的非法岛资料分支、`test_prime_startup` 的存储检查失败分支都是这么修的）。

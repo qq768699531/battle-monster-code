@@ -1,0 +1,46 @@
+extends "res://tests/unit/gut_case.gd"
+
+## 图鉴总装的最小覆盖（原先 `test_book_confirm` 用 0.6/0.9 秒的真实等待跑完整开页流程，
+## 单项 4 秒且只是等动画播完，已压成这份）：
+## - 三个页面都通过自己的 `window` 暴露开合信号，总装在 `_ready` 里收好了页面根；
+## - 切页靠「当前页关窗播完」推进（`_pending` → `_page`）——这里直接调 `_transition_finished(false)`，
+##   不按真实时间等 `WindowTransition`。
+
+const BookScene = preload("res://game/menu/book/book.tscn")
+const Story = preload("res://engine/data/story/story.gd")
+const PAGES := ["BookList", "BookMonster", "BookSkill"]
+
+
+func test_pages_expose_window_transition() -> void:
+	var book: Control = BookScene.instantiate()
+	add_child_autofree(book)
+	await get_tree().process_frame
+	var windows: Array = []
+	for page_name: String in PAGES:
+		var page: Control = book.get_node(page_name)
+		windows.append([page.window != null,
+			page.window.has_signal("transition_finished")])
+	assert_eq(windows, [[true, true], [true, true], [true, true]],
+		"三个页面都通过 `window` 暴露开合信号")
+	assert_eq(book._pages.size(), PAGES.size(), "总装在 `_ready` 里收好了页面根节点")
+
+
+func test_page_switch_waits_for_the_closing_window() -> void:
+	var assets := get_node("/root/AssetCatalog")
+	var catalog: Variant = assets.load_gameplay_catalog()
+	var book: Control = BookScene.instantiate()
+	add_child_autofree(book)
+	await get_tree().process_frame
+	assert_true(book.open(assets, catalog, Story.initial_progress(0, 2)), "图鉴总装打开目录页")
+	assert_eq(book._page, 0, "先停在目录页")
+	book._open(0)
+	assert_eq([book._page, book._pending], [0, 1], "等当前页关窗播完才切页")
+	book._transition_finished(false)
+	assert_eq([book._page, book._pending], [1, -1], "切到怪物图鉴并清掉待切页号")
+	assert_true(book.get_node("BookMonster").visible, "怪物图鉴页显示")
+	book._back_to_list()
+	book._transition_finished(false)
+	assert_eq(book._page, 0, "CLR 回目录页")
+	book._open(1)
+	book._transition_finished(false)
+	assert_eq([book._page, book.get_node("BookSkill").visible], [2, true], "切到技能书页")

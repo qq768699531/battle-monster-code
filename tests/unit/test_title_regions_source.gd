@@ -34,3 +34,19 @@ func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	for _step in range(30):
 		regions = title.prepare_paint(context, 0.02).regions
 	assert_eq(regions.size(), 5, "入场时间过去后五个菜单项各自命中")
+
+
+## 关掉菜单要回到「整屏任意点」那一块：原先是 `test_title_hit_areas` 用真实场景点五下再按
+## BACK 验的，与这条是同一份 `prepare_paint` 数据，这里直接断言产出。
+func test_closing_the_menu_restores_the_full_screen_region() -> void:
+	var context := _context()
+	var title: RefCounted = TitleRuntime.new()
+	title.menu_open = true
+	for _step in range(30):
+		title.prepare_paint(context, 0.02)
+	title.menu_open = false
+	var regions: Array = title.prepare_paint(context, 0.02).regions
+	assert_eq(regions.size(), 1, "菜单关掉后命中区回到一块")
+	var region: Dictionary = regions[0]
+	assert_eq([region.x, region.y, region.width, region.height, region.key],
+		[0, 0, 400, 240, TouchCode.Key.OK], "整屏 400×240、确认键")

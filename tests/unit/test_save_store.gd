@@ -21,7 +21,9 @@ func test_storage_check_creates_the_directory_and_writes_a_save_sized_block() ->
 	var directory := "user://storage-check-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var store := Store.new(directory)
 	assert_eq(store.check_storage(), OK, "目录不存在时也能完成写入探测")
-	assert_eq(store.check_storage(), OK, "重复探测不留残留临时文件")
+	# 原先这里把 check_storage() 再 assert 一遍，只是重跑一次同样的探测；改成检查它真的收了尾。
+	var leftovers: PackedStringArray = DirAccess.get_files_at(directory)
+	assert_eq(leftovers.size(), 0, "探测完不留临时文件")
 	_cleanup(directory)
 
 
