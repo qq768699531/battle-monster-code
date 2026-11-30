@@ -370,16 +370,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_000_idle"]
 resource_name = "action_000_idle"
 length = 0.6
@@ -657,16 +647,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_001_damaged"]
 resource_name = "action_001_damaged"
 length = 0.05
@@ -944,16 +924,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_002"]
 resource_name = "action_002"
 length = 0.05
@@ -1231,16 +1201,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_003_attack"]
 resource_name = "action_003_attack"
 length = 0.55
@@ -1518,16 +1478,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_004_skill"]
 resource_name = "action_004_skill"
 length = 0.5
@@ -1805,16 +1755,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_005_clone_a"]
 resource_name = "action_005_clone_a"
 length = 0.1
@@ -2092,16 +2032,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_006_clone_b"]
 resource_name = "action_006_clone_b"
 length = 0.05
@@ -2379,16 +2309,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_007"]
 resource_name = "action_007"
 length = 0.05
@@ -2666,16 +2586,6 @@ tracks/29/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/30/type = "value"
-tracks/30/path = NodePath("Buffer005:copy_mode")
-tracks/30/interp = 0
-tracks/30/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -2742,9 +2652,6 @@ texture = SubResource("Atlas_Texture4")
 transform = Transform2D(1, 0, 0, 1, -15, -35)
 visible = true
 material = null
-
-[node name="Buffer005" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer005" type="Sprite2D" parent="."]
 centered = false

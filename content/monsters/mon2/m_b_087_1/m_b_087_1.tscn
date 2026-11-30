@@ -915,43 +915,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -960,61 +960,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -1023,43 +1023,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -1068,7 +1068,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -1077,7 +1077,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -1086,7 +1086,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -1095,43 +1095,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -1140,61 +1140,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -1202,88 +1202,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_000_idle"]
 resource_name = "action_000_idle"
 length = 0.8
@@ -2012,43 +1930,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -2057,61 +1975,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -2120,43 +2038,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -2165,7 +2083,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -2174,7 +2092,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -2183,7 +2101,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -2192,43 +2110,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -2237,61 +2155,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -2299,88 +2217,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_001_damaged"]
 resource_name = "action_001_damaged"
 length = 0.05
@@ -3109,43 +2945,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -3154,61 +2990,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -3217,43 +3053,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -3262,7 +3098,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -3271,7 +3107,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -3280,7 +3116,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -3289,43 +3125,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -3334,61 +3170,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -3396,88 +3232,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_002"]
 resource_name = "action_002"
 length = 0.05
@@ -4206,43 +3960,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -4251,61 +4005,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -4314,43 +4068,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -4359,7 +4113,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -4368,7 +4122,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -4377,7 +4131,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -4386,43 +4140,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -4431,61 +4185,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -4493,88 +4247,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_003_attack"]
 resource_name = "action_003_attack"
 length = 1.15
@@ -5303,169 +4975,169 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
-tracks/81/interp = 0
-tracks/81/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture1"), null]
 }
-tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
-tracks/82/interp = 0
-tracks/82/keys = {
+tracks/81/type = "value"
+tracks/81/path = NodePath("Layer016:transform")
+tracks/81/interp = 0
+tracks/81/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(0, -1, 1, 0, 89, -48), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
-tracks/83/interp = 0
-tracks/83/keys = {
+tracks/82/type = "value"
+tracks/82/path = NodePath("Layer016:visible")
+tracks/82/interp = 0
+tracks/82/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
-tracks/84/interp = 0
-tracks/84/keys = {
+tracks/83/type = "value"
+tracks/83/path = NodePath("Layer016:material")
+tracks/83/interp = 0
+tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
-tracks/85/interp = 0
-tracks/85/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
-tracks/86/interp = 0
-tracks/86/keys = {
+tracks/84/type = "value"
+tracks/84/path = NodePath("Layer017:texture")
+tracks/84/interp = 0
+tracks/84/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture25"), null]
 }
-tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
-tracks/87/interp = 0
-tracks/87/keys = {
+tracks/85/type = "value"
+tracks/85/path = NodePath("Layer017:transform")
+tracks/85/interp = 0
+tracks/85/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 33, -10), Transform2D(1, 0, 0, 1, 0, 0)]
 }
+tracks/86/type = "value"
+tracks/86/path = NodePath("Layer017:visible")
+tracks/86/interp = 0
+tracks/86/keys = {
+"times": PackedFloat32Array(0, 0.9, 0.95),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/87/type = "value"
+tracks/87/path = NodePath("Layer017:material")
+tracks/87/interp = 0
+tracks/87/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [false, true, false]
-}
-tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
-tracks/89/interp = 0
-tracks/89/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
-tracks/90/interp = 0
-tracks/90/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
-tracks/91/interp = 0
-tracks/91/keys = {
-"times": PackedFloat32Array(0, 0.9, 0.95),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
 "values": [null, SubResource("Atlas_Texture26"), null]
 }
-tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
-tracks/92/interp = 0
-tracks/92/keys = {
+tracks/89/type = "value"
+tracks/89/path = NodePath("Layer018:transform")
+tracks/89/interp = 0
+tracks/89/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 51, -50), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
-tracks/93/interp = 0
-tracks/93/keys = {
+tracks/90/type = "value"
+tracks/90/path = NodePath("Layer018:visible")
+tracks/90/interp = 0
+tracks/90/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
-tracks/94/interp = 0
-tracks/94/keys = {
+tracks/91/type = "value"
+tracks/91/path = NodePath("Layer018:material")
+tracks/91/interp = 0
+tracks/91/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
-tracks/95/interp = 0
-tracks/95/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
-tracks/96/interp = 0
-tracks/96/keys = {
+tracks/92/type = "value"
+tracks/92/path = NodePath("Layer019:texture")
+tracks/92/interp = 0
+tracks/92/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture27"), null]
 }
-tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
-tracks/97/interp = 0
-tracks/97/keys = {
+tracks/93/type = "value"
+tracks/93/path = NodePath("Layer019:transform")
+tracks/93/interp = 0
+tracks/93/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 47, -33), Transform2D(1, 0, 0, 1, 0, 0)]
 }
+tracks/94/type = "value"
+tracks/94/path = NodePath("Layer019:visible")
+tracks/94/interp = 0
+tracks/94/keys = {
+"times": PackedFloat32Array(0, 0.9, 0.95),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/95/type = "value"
+tracks/95/path = NodePath("Layer019:material")
+tracks/95/interp = 0
+tracks/95/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/96/type = "value"
+tracks/96/path = NodePath("Layer020:texture")
+tracks/96/interp = 0
+tracks/96/keys = {
+"times": PackedFloat32Array(0, 0.9, 0.95),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("Atlas_Texture17"), null]
+}
+tracks/97/type = "value"
+tracks/97/path = NodePath("Layer020:transform")
+tracks/97/interp = 0
+tracks/97/keys = {
+"times": PackedFloat32Array(0, 0.9, 0.95),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 74, -38), Transform2D(1, 0, 0, 1, 0, 0)]
+}
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
@@ -5474,7 +5146,7 @@ tracks/98/keys = {
 "values": [false, true, false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -5483,195 +5155,113 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
-tracks/101/interp = 0
-tracks/101/keys = {
-"times": PackedFloat32Array(0, 0.9, 0.95),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [null, SubResource("Atlas_Texture17"), null]
-}
-tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
-tracks/102/interp = 0
-tracks/102/keys = {
-"times": PackedFloat32Array(0, 0.9, 0.95),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 74, -38), Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
-tracks/103/interp = 0
-tracks/103/keys = {
-"times": PackedFloat32Array(0, 0.9, 0.95),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [false, true, false]
-}
-tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
-tracks/104/interp = 0
-tracks/104/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
-tracks/105/interp = 0
-tracks/105/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
-tracks/106/interp = 0
-tracks/106/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture18"), null]
 }
-tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
-tracks/107/interp = 0
-tracks/107/keys = {
+tracks/101/type = "value"
+tracks/101/path = NodePath("Layer021:transform")
+tracks/101/interp = 0
+tracks/101/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 71, -57), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
-tracks/108/interp = 0
-tracks/108/keys = {
+tracks/102/type = "value"
+tracks/102/path = NodePath("Layer021:visible")
+tracks/102/interp = 0
+tracks/102/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
-tracks/109/interp = 0
-tracks/109/keys = {
+tracks/103/type = "value"
+tracks/103/path = NodePath("Layer021:material")
+tracks/103/interp = 0
+tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
-tracks/110/interp = 0
-tracks/110/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
-tracks/111/interp = 0
-tracks/111/keys = {
+tracks/104/type = "value"
+tracks/104/path = NodePath("Layer022:texture")
+tracks/104/interp = 0
+tracks/104/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture28"), null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
+tracks/105/type = "value"
+tracks/105/path = NodePath("Layer022:transform")
+tracks/105/interp = 0
+tracks/105/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 59, -39), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
+tracks/106/type = "value"
+tracks/106/path = NodePath("Layer022:visible")
+tracks/106/interp = 0
+tracks/106/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
+tracks/107/type = "value"
+tracks/107/path = NodePath("Layer022:material")
+tracks/107/interp = 0
+tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
+tracks/108/type = "value"
+tracks/108/path = NodePath("Layer023:texture")
+tracks/108/interp = 0
+tracks/108/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture9"), null]
 }
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
+tracks/109/type = "value"
+tracks/109/path = NodePath("Layer023:transform")
+tracks/109/interp = 0
+tracks/109/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(0, 1, -1, 0, 76, -53), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
+tracks/110/type = "value"
+tracks/110/path = NodePath("Layer023:visible")
+tracks/110/interp = 0
+tracks/110/keys = {
 "times": PackedFloat32Array(0, 0.9, 0.95),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
+tracks/111/type = "value"
+tracks/111/path = NodePath("Layer023:material")
+tracks/111/interp = 0
+tracks/111/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_004_skill"]
 resource_name = "action_004_skill"
 length = 0.9
@@ -6400,43 +5990,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -6445,61 +6035,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -6508,43 +6098,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -6553,7 +6143,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -6562,7 +6152,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -6571,7 +6161,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -6580,43 +6170,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -6625,61 +6215,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -6687,88 +6277,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_005_clone_a"]
 resource_name = "action_005_clone_a"
 length = 0.05
@@ -7497,43 +7005,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -7542,61 +7050,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -7605,43 +7113,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -7650,7 +7158,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -7659,7 +7167,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -7668,7 +7176,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -7677,43 +7185,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -7722,61 +7230,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -7784,88 +7292,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_006_clone_b"]
 resource_name = "action_006_clone_b"
 length = 0.95
@@ -8594,43 +8020,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -8639,61 +8065,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -8702,43 +8128,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -8747,7 +8173,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -8756,7 +8182,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -8765,7 +8191,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -8774,43 +8200,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -8819,61 +8245,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -8881,88 +8307,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_007"]
 resource_name = "action_007"
 length = 0.05
@@ -9691,43 +9035,43 @@ tracks/79/keys = {
 "values": [null]
 }
 tracks/80/type = "value"
-tracks/80/path = NodePath("Buffer015:copy_mode")
+tracks/80/path = NodePath("Layer016:texture")
 tracks/80/interp = 0
 tracks/80/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/81/type = "value"
-tracks/81/path = NodePath("Layer016:texture")
+tracks/81/path = NodePath("Layer016:transform")
 tracks/81/interp = 0
 tracks/81/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/82/type = "value"
-tracks/82/path = NodePath("Layer016:transform")
+tracks/82/path = NodePath("Layer016:visible")
 tracks/82/interp = 0
 tracks/82/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/83/type = "value"
-tracks/83/path = NodePath("Layer016:visible")
+tracks/83/path = NodePath("Layer016:material")
 tracks/83/interp = 0
 tracks/83/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/84/type = "value"
-tracks/84/path = NodePath("Layer016:material")
+tracks/84/path = NodePath("Layer017:texture")
 tracks/84/interp = 0
 tracks/84/keys = {
 "times": PackedFloat32Array(0),
@@ -9736,61 +9080,61 @@ tracks/84/keys = {
 "values": [null]
 }
 tracks/85/type = "value"
-tracks/85/path = NodePath("Buffer016:copy_mode")
+tracks/85/path = NodePath("Layer017:transform")
 tracks/85/interp = 0
 tracks/85/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/86/type = "value"
-tracks/86/path = NodePath("Layer017:texture")
+tracks/86/path = NodePath("Layer017:visible")
 tracks/86/interp = 0
 tracks/86/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/87/type = "value"
-tracks/87/path = NodePath("Layer017:transform")
+tracks/87/path = NodePath("Layer017:material")
 tracks/87/interp = 0
 tracks/87/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/88/type = "value"
-tracks/88/path = NodePath("Layer017:visible")
+tracks/88/path = NodePath("Layer018:texture")
 tracks/88/interp = 0
 tracks/88/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/89/type = "value"
-tracks/89/path = NodePath("Layer017:material")
+tracks/89/path = NodePath("Layer018:transform")
 tracks/89/interp = 0
 tracks/89/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/90/type = "value"
-tracks/90/path = NodePath("Buffer017:copy_mode")
+tracks/90/path = NodePath("Layer018:visible")
 tracks/90/interp = 0
 tracks/90/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/91/type = "value"
-tracks/91/path = NodePath("Layer018:texture")
+tracks/91/path = NodePath("Layer018:material")
 tracks/91/interp = 0
 tracks/91/keys = {
 "times": PackedFloat32Array(0),
@@ -9799,43 +9143,43 @@ tracks/91/keys = {
 "values": [null]
 }
 tracks/92/type = "value"
-tracks/92/path = NodePath("Layer018:transform")
+tracks/92/path = NodePath("Layer019:texture")
 tracks/92/interp = 0
 tracks/92/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/93/type = "value"
-tracks/93/path = NodePath("Layer018:visible")
+tracks/93/path = NodePath("Layer019:transform")
 tracks/93/interp = 0
 tracks/93/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/94/type = "value"
-tracks/94/path = NodePath("Layer018:material")
+tracks/94/path = NodePath("Layer019:visible")
 tracks/94/interp = 0
 tracks/94/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/95/type = "value"
-tracks/95/path = NodePath("Buffer018:copy_mode")
+tracks/95/path = NodePath("Layer019:material")
 tracks/95/interp = 0
 tracks/95/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/96/type = "value"
-tracks/96/path = NodePath("Layer019:texture")
+tracks/96/path = NodePath("Layer020:texture")
 tracks/96/interp = 0
 tracks/96/keys = {
 "times": PackedFloat32Array(0),
@@ -9844,7 +9188,7 @@ tracks/96/keys = {
 "values": [null]
 }
 tracks/97/type = "value"
-tracks/97/path = NodePath("Layer019:transform")
+tracks/97/path = NodePath("Layer020:transform")
 tracks/97/interp = 0
 tracks/97/keys = {
 "times": PackedFloat32Array(0),
@@ -9853,7 +9197,7 @@ tracks/97/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/98/type = "value"
-tracks/98/path = NodePath("Layer019:visible")
+tracks/98/path = NodePath("Layer020:visible")
 tracks/98/interp = 0
 tracks/98/keys = {
 "times": PackedFloat32Array(0),
@@ -9862,7 +9206,7 @@ tracks/98/keys = {
 "values": [false]
 }
 tracks/99/type = "value"
-tracks/99/path = NodePath("Layer019:material")
+tracks/99/path = NodePath("Layer020:material")
 tracks/99/interp = 0
 tracks/99/keys = {
 "times": PackedFloat32Array(0),
@@ -9871,43 +9215,43 @@ tracks/99/keys = {
 "values": [null]
 }
 tracks/100/type = "value"
-tracks/100/path = NodePath("Buffer019:copy_mode")
+tracks/100/path = NodePath("Layer021:texture")
 tracks/100/interp = 0
 tracks/100/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/101/type = "value"
-tracks/101/path = NodePath("Layer020:texture")
+tracks/101/path = NodePath("Layer021:transform")
 tracks/101/interp = 0
 tracks/101/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/102/type = "value"
-tracks/102/path = NodePath("Layer020:transform")
+tracks/102/path = NodePath("Layer021:visible")
 tracks/102/interp = 0
 tracks/102/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/103/type = "value"
-tracks/103/path = NodePath("Layer020:visible")
+tracks/103/path = NodePath("Layer021:material")
 tracks/103/interp = 0
 tracks/103/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/104/type = "value"
-tracks/104/path = NodePath("Layer020:material")
+tracks/104/path = NodePath("Layer022:texture")
 tracks/104/interp = 0
 tracks/104/keys = {
 "times": PackedFloat32Array(0),
@@ -9916,61 +9260,61 @@ tracks/104/keys = {
 "values": [null]
 }
 tracks/105/type = "value"
-tracks/105/path = NodePath("Buffer020:copy_mode")
+tracks/105/path = NodePath("Layer022:transform")
 tracks/105/interp = 0
 tracks/105/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/106/type = "value"
-tracks/106/path = NodePath("Layer021:texture")
+tracks/106/path = NodePath("Layer022:visible")
 tracks/106/interp = 0
 tracks/106/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [false]
 }
 tracks/107/type = "value"
-tracks/107/path = NodePath("Layer021:transform")
+tracks/107/path = NodePath("Layer022:material")
 tracks/107/interp = 0
 tracks/107/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [null]
 }
 tracks/108/type = "value"
-tracks/108/path = NodePath("Layer021:visible")
+tracks/108/path = NodePath("Layer023:texture")
 tracks/108/interp = 0
 tracks/108/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
+"values": [null]
 }
 tracks/109/type = "value"
-tracks/109/path = NodePath("Layer021:material")
+tracks/109/path = NodePath("Layer023:transform")
 tracks/109/interp = 0
 tracks/109/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/110/type = "value"
-tracks/110/path = NodePath("Buffer021:copy_mode")
+tracks/110/path = NodePath("Layer023:visible")
 tracks/110/interp = 0
 tracks/110/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [false]
 }
 tracks/111/type = "value"
-tracks/111/path = NodePath("Layer022:texture")
+tracks/111/path = NodePath("Layer023:material")
 tracks/111/interp = 0
 tracks/111/keys = {
 "times": PackedFloat32Array(0),
@@ -9978,88 +9322,6 @@ tracks/111/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/112/type = "value"
-tracks/112/path = NodePath("Layer022:transform")
-tracks/112/interp = 0
-tracks/112/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/113/type = "value"
-tracks/113/path = NodePath("Layer022:visible")
-tracks/113/interp = 0
-tracks/113/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/114/type = "value"
-tracks/114/path = NodePath("Layer022:material")
-tracks/114/interp = 0
-tracks/114/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/115/type = "value"
-tracks/115/path = NodePath("Buffer022:copy_mode")
-tracks/115/interp = 0
-tracks/115/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/116/type = "value"
-tracks/116/path = NodePath("Layer023:texture")
-tracks/116/interp = 0
-tracks/116/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/117/type = "value"
-tracks/117/path = NodePath("Layer023:transform")
-tracks/117/interp = 0
-tracks/117/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
-}
-tracks/118/type = "value"
-tracks/118/path = NodePath("Layer023:visible")
-tracks/118/interp = 0
-tracks/118/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/119/type = "value"
-tracks/119/path = NodePath("Layer023:material")
-tracks/119/interp = 0
-tracks/119/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [null]
-}
-tracks/120/type = "value"
-tracks/120/path = NodePath("Buffer023:copy_mode")
-tracks/120/interp = 0
-tracks/120/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -10227,18 +9489,12 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer015" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer015" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer016" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer016" type="Sprite2D" parent="."]
 centered = false
@@ -10247,18 +9503,12 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer017" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer017" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer018" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer018" type="Sprite2D" parent="."]
 centered = false
@@ -10267,18 +9517,12 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer019" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer019" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer020" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer020" type="Sprite2D" parent="."]
 centered = false
@@ -10287,9 +9531,6 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer021" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer021" type="Sprite2D" parent="."]
 centered = false
 texture = null
@@ -10297,18 +9538,12 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer022" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer022" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer023" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer023" type="Sprite2D" parent="."]
 centered = false

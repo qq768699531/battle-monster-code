@@ -445,60 +445,41 @@ tracks/40/keys = {
 "values": [null]
 }
 tracks/41/type = "value"
-tracks/41/path = NodePath("Buffer007:copy_mode")
+tracks/41/path = NodePath("Layer008:texture")
 tracks/41/interp = 0
 tracks/41/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/42/type = "value"
-tracks/42/path = NodePath("Layer008:texture")
+tracks/42/path = NodePath("Layer008:transform")
 tracks/42/interp = 0
 tracks/42/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/43/type = "value"
-tracks/43/path = NodePath("Layer008:transform")
+tracks/43/path = NodePath("Layer008:visible")
 tracks/43/interp = 0
 tracks/43/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/44/type = "value"
-tracks/44/path = NodePath("Layer008:visible")
+tracks/44/path = NodePath("Layer008:material")
 tracks/44/interp = 0
 tracks/44/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
-}
-tracks/45/type = "value"
-tracks/45/path = NodePath("Layer008:material")
-tracks/45/interp = 0
-tracks/45/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_000"]
 resource_local_to_scene = true
 resource_name = "action_000"
@@ -877,60 +858,41 @@ tracks/40/keys = {
 "values": [null]
 }
 tracks/41/type = "value"
-tracks/41/path = NodePath("Buffer007:copy_mode")
+tracks/41/path = NodePath("Layer008:texture")
 tracks/41/interp = 0
 tracks/41/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [0]
+"values": [null]
 }
 tracks/42/type = "value"
-tracks/42/path = NodePath("Layer008:texture")
+tracks/42/path = NodePath("Layer008:transform")
 tracks/42/interp = 0
 tracks/42/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [null]
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/43/type = "value"
-tracks/43/path = NodePath("Layer008:transform")
+tracks/43/path = NodePath("Layer008:visible")
 tracks/43/interp = 0
 tracks/43/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+"values": [false]
 }
 tracks/44/type = "value"
-tracks/44/path = NodePath("Layer008:visible")
+tracks/44/path = NodePath("Layer008:material")
 tracks/44/interp = 0
 tracks/44/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [false]
-}
-tracks/45/type = "value"
-tracks/45/path = NodePath("Layer008:material")
-tracks/45/interp = 0
-tracks/45/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="Animation" id="action_001"]
 resource_local_to_scene = true
 resource_name = "action_001"
@@ -1309,60 +1271,41 @@ tracks/40/keys = {
 "values": [null]
 }
 tracks/41/type = "value"
-tracks/41/path = NodePath("Buffer007:copy_mode")
+tracks/41/path = NodePath("Layer008:texture")
 tracks/41/interp = 0
 tracks/41/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-tracks/42/type = "value"
-tracks/42/path = NodePath("Layer008:texture")
-tracks/42/interp = 0
-tracks/42/keys = {
 "times": PackedFloat32Array(0, 0.78, 0.84),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Atlas_Texture14"), null]
 }
-tracks/43/type = "value"
-tracks/43/path = NodePath("Layer008:transform")
-tracks/43/interp = 0
-tracks/43/keys = {
+tracks/42/type = "value"
+tracks/42/path = NodePath("Layer008:transform")
+tracks/42/interp = 0
+tracks/42/keys = {
 "times": PackedFloat32Array(0, 0.78, 0.84),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(-1, 0, 0, 1, 8, -28), Transform2D(1, 0, 0, 1, 0, 0)]
 }
-tracks/44/type = "value"
-tracks/44/path = NodePath("Layer008:visible")
-tracks/44/interp = 0
-tracks/44/keys = {
+tracks/43/type = "value"
+tracks/43/path = NodePath("Layer008:visible")
+tracks/43/interp = 0
+tracks/43/keys = {
 "times": PackedFloat32Array(0, 0.78, 0.84),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [false, true, false]
 }
-tracks/45/type = "value"
-tracks/45/path = NodePath("Layer008:material")
-tracks/45/interp = 0
-tracks/45/keys = {
+tracks/44/type = "value"
+tracks/44/path = NodePath("Layer008:material")
+tracks/44/interp = 0
+tracks/44/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -1445,18 +1388,12 @@ transform = Transform2D(-1, 0, 0, 1, -2, -24)
 visible = true
 material = null
 
-[node name="Buffer007" type="BackBufferCopy" parent="."]
-copy_mode = 0
-
 [node name="Layer007" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer008" type="BackBufferCopy" parent="."]
-copy_mode = 0
 
 [node name="Layer008" type="Sprite2D" parent="."]
 centered = false

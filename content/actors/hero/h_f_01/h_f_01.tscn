@@ -860,18 +860,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 1
 metadata/bounds = Rect2(-14, -35, 28, 44)
 
@@ -1432,18 +1420,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 12
 metadata/bounds = Rect2(-14, -37, 28, 46)
@@ -2006,18 +1982,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 12
 metadata/bounds = Rect2(-14, -37, 28, 46)
 
@@ -2579,18 +2543,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 12
 metadata/bounds = Rect2(-14, -36, 28, 45)
 
@@ -3151,18 +3103,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 8
 metadata/bounds = Rect2(-14, -36, 28, 46)
@@ -3726,18 +3666,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 8
 metadata/bounds = Rect2(-14, -37, 28, 47)
 metadata/cycle_distance = 3
@@ -4299,18 +4227,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 8
 metadata/bounds = Rect2(-14, -36, 28, 46)
@@ -4874,18 +4790,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 6
 metadata/bounds = Rect2(-14, -34, 28, 44)
 metadata/cycle_distance = 3
@@ -5447,18 +5351,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 6
 metadata/bounds = Rect2(-14, -37, 28, 47)
@@ -6022,18 +5914,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 6
 metadata/bounds = Rect2(-16, -36, 30, 46)
 metadata/cycle_distance = 3
@@ -6596,18 +6476,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 11
 metadata/bounds = Rect2(-14, -39, 28, 49)
 
@@ -7168,18 +7036,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 11
 metadata/bounds = Rect2(-14, -38, 28, 51)
@@ -7742,18 +7598,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 11
 metadata/bounds = Rect2(-25, -35, 45, 45)
 
@@ -8314,18 +8158,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 11
 metadata/bounds = Rect2(-14, -39, 28, 50)
@@ -8888,18 +8720,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 11
 metadata/bounds = Rect2(-14, -36, 28, 49)
 
@@ -9460,18 +9280,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 11
 metadata/bounds = Rect2(-20, -35, 37, 46)
@@ -10034,18 +9842,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 1
 metadata/bounds = Rect2(-14, -34, 28, 43)
 
@@ -10606,18 +10402,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 5
 metadata/bounds = Rect2(-14, -32, 28, 42)
@@ -11180,18 +10964,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 1
 metadata/bounds = Rect2(-15, -23, 35, 33)
 
@@ -11752,18 +11524,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 26
 metadata/bounds = Rect2(-14, -39, 28, 48)
@@ -12347,18 +12107,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 8
 metadata/bounds = Rect2(-14, -37, 28, 46)
 
@@ -12919,18 +12667,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 12
 metadata/bounds = Rect2(-31, -47, 63, 60)
@@ -13493,18 +13229,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 12
 metadata/bounds = Rect2(-31, -47, 63, 60)
 
@@ -14065,18 +13789,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 12
 metadata/bounds = Rect2(-31, -47, 63, 60)
@@ -14653,18 +14365,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 10
 metadata/bounds = Rect2(-21, -39, 42, 50)
 
@@ -15232,18 +14932,6 @@ tracks/45/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
-}
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
 }
 metadata/frame_count = 7
 metadata/bounds = Rect2(-14, -103, 28, 114)
@@ -15820,18 +15508,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 10
 metadata/bounds = Rect2(-14, -103, 28, 113)
 
@@ -16393,18 +16069,6 @@ tracks/45/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/46/type = "value"
-tracks/46/imported = false
-tracks/46/enabled = true
-tracks/46/path = NodePath("Buffer008:copy_mode")
-tracks/46/interp = 0
-tracks/46/loop_wrap = true
-tracks/46/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [0]
-}
 metadata/frame_count = 4
 metadata/bounds = Rect2(-12, -22, 25, 30)
 
@@ -16509,9 +16173,6 @@ copy_mode = 0
 [node name="Layer007" type="Sprite2D" parent="." unique_id=617166882]
 visible = false
 centered = false
-
-[node name="Buffer008" type="BackBufferCopy" parent="." unique_id=1481800681]
-copy_mode = 0
 
 [node name="Layer008" type="Sprite2D" parent="." unique_id=37022015]
 visible = false
