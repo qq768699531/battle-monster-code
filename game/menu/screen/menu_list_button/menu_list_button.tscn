@@ -2,6 +2,7 @@
 [ext_resource type="Texture2D" path="res://game/menu/screen/menu_list_button/list_button.webp" id="part_list_button"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Script" path="res://game/menu/screen/menu_list_button/menu_list_button.gd" id="script"]
 
 [sub_resource type="AtlasTexture" id="Selected"]
 atlas = ExtResource("part_list_button")
@@ -16,6 +17,7 @@ texture = SubResource("Normal")
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="MenuListButton" type="Button"]
+script = ExtResource("script")
 custom_minimum_size = Vector2(49, 22)
 offset_right = 49.0
 offset_bottom = 22.0

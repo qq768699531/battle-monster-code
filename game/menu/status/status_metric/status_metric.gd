@@ -4,6 +4,8 @@ extends Panel
 ## 节点引用用类型化 @onready 成员；脚本不出现 get_node。
 
 @export var icon_texture: Texture2D
+## 无值时 `Unknown` 的占位文案；页面在根节点声明（如 `--/--`），不写组件内部。
+@export var unknown_text := "--"
 @onready var icon: TextureRect = $Icon
 @onready var number: Control = $Number
 @onready var unknown: Control = $Unknown
@@ -12,6 +14,7 @@ extends Panel
 func _ready() -> void:
 	if icon_texture != null:
 		icon.texture = icon_texture
+	unknown.set("text", unknown_text)
 
 
 func set_value(text: String) -> void:

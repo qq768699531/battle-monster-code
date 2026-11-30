@@ -131,6 +131,7 @@ mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
 [node name="MapButton" parent="Bounds" instance=ExtResource("button")]
+caption = "世界地图"
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 4.0
@@ -139,9 +140,6 @@ offset_right = 53.0
 offset_bottom = -3.0
 button_pressed = true
 tooltip_text = "打开世界地图，定位任务关联地域。"
-
-[node name="Caption" parent="Bounds/MapButton" index="0"]
-text = "世界地图"
 
 [node name="DiscardButton" parent="Bounds" instance=ExtResource("button")]
 visible = false

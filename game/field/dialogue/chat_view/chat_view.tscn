@@ -246,14 +246,10 @@ offset_right = 390.0
 offset_bottom = 50.0
 
 [node name="Exit" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_6")
+icon_texture = SubResource("Atlas_7")
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 50.0
 offset_bottom = 50.0
-
-[node name="Base" parent="Exit/Visuals" index="0"]
-texture = SubResource("Atlas_6")
-
-[node name="Icon" parent="Exit/Visuals" index="1"]
-texture = SubResource("Atlas_7")
 

@@ -28,11 +28,9 @@ texture_filter = 1
 clip_contents = true
 
 [node name="Effect" parent="StatusPortraitLayers" instance=ExtResource("2")]
+animation = "action_001"
+paused = true
 position = Vector2(34, 36)
-
-[node name="AnimationPlayer" parent="StatusPortraitLayers/Effect" index="4"]
-autoplay = "action_001"
-speed_scale = 0.0
 
 [node name="Hero" parent="StatusPortraitLayers" instance=ExtResource("1")]
 visible = false

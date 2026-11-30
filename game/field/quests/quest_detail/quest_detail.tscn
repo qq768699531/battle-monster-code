@@ -154,6 +154,7 @@ mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
 [node name="MapButton" parent="Body" instance=ExtResource("button")]
+caption = "世界地图"
 offset_left = 12
 offset_top = 169
 offset_right = 61
@@ -161,18 +162,13 @@ offset_bottom = 191
 button_pressed = true
 tooltip_text = "打开世界地图，定位任务关联地域。"
 
-[node name="Caption" parent="Body/MapButton" index="0"]
-text = "世界地图"
-
 [node name="ActionButton" parent="Body" instance=ExtResource("button")]
+caption = "接受"
 offset_left = 167
 offset_top = 169
 offset_right = 216
 offset_bottom = 191
 tooltip_text = "接受这项任务。"
-
-[node name="Caption" parent="Body/ActionButton" index="0"]
-text = "接受"
 
 [node name="BackHit" type="Button" parent="Body"]
 offset_left = 182

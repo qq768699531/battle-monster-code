@@ -82,19 +82,17 @@ offset_top = 94.0
 offset_right = 219.0
 offset_bottom = 101.0
 [node name="Metric2" parent="." instance=ExtResource("5")]
+unknown_text = "--/--"
 offset_left = 222.0
 offset_top = 85.0
 offset_right = 306.0
 offset_bottom = 92.0
-[node name="Unknown" parent="Metric2"]
-text = "--/--"
 [node name="Metric3" parent="." instance=ExtResource("5")]
+unknown_text = "--/--"
 offset_left = 222.0
 offset_top = 94.0
 offset_right = 306.0
 offset_bottom = 101.0
-[node name="Unknown" parent="Metric3"]
-text = "--/--"
 [node name="Cards" type="HBoxContainer" parent="."]
 offset_left = 167.0
 offset_top = 103.0

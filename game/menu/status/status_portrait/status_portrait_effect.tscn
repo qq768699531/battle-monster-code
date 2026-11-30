@@ -2,6 +2,7 @@
 [ext_resource type="Texture2D" path="res://game/menu/status/status_portrait/status_portrait_effect.webp" id="Sheet_obj_ui_eff"]
 
 [ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
+[ext_resource type="Script" path="res://game/menu/status/status_portrait/status_portrait_effect.gd" id="script"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_ui_eff")
@@ -743,6 +744,7 @@ _data = {
 }
 
 [node name="ui_eff" type="Node2D"]
+script = ExtResource("script")
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
