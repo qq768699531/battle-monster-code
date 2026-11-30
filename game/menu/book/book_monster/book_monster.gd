@@ -1,4 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 
 ## 原生 `Game_Book_Monster`（GAME_STATE_BOOK_MONSTER_19／`GAME_STATE_BOOK_MONSTER_16`）：228×240 窗口。
 ##
@@ -22,6 +24,7 @@ signal starter_confirmed
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
@@ -90,22 +93,22 @@ var _active_text := ""
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	for index in range(Book.MONSTER_CATEGORIES):
-		var tab: Button = $Content.get_node("Tab%d" % index)
+		var tab: Button = $Window/Content/Body.get_node("Tab%d" % index)
 		tab.pressed.connect(_select_category.bind(index))
 		# 六个页签共用同一份材质会互相覆盖灰度开关，这里各建一份。
 		var material := ShaderMaterial.new()
 		material.shader = GRAY_SHADER
 		tab.get_node("Frame").material = material
-	$Content/Grid.focused.connect(_on_grid_focused)
-	$Content/Grid.activated.connect(_on_grid_activated)
-	$Content/AcceptHit.pressed.connect(_accept)
-	$Content/BackHit.pressed.connect(_back)
-	$Confirm.transition_finished.connect(_confirm_finished)
+	$Window/Content/Body/Grid.focused.connect(_on_grid_focused)
+	$Window/Content/Body/Grid.activated.connect(_on_grid_activated)
+	$Window/Content/Body/AcceptHit.pressed.connect(_accept)
+	$Window/Content/Body/BackHit.pressed.connect(_back)
+	$Confirm.window.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# `Menu_detailDrawMonster` 先画 `obj/ui_eff` 动作 1 的底光，再画精灵；底光静止在首帧。
-	var effect: AnimationPlayer = $Content/Detail/Portrait/Clip/Effect/AnimationPlayer
+	var effect: AnimationPlayer = $Window/Content/Body/Detail/Portrait/Clip/Effect/AnimationPlayer
 	effect.speed_scale = 0.0
 	effect.play(AniAction.clip_name(effect, 1))
 	effect.advance(0.0)
@@ -117,9 +120,9 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_knowledge = knowledge
 	_messages = assets.text_messages(MONSTER_TEXT_SOURCE)
 	_load_frames()
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	mode = Mode.BOOK
 	category = 0
 	cursor = 0
@@ -128,7 +131,7 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_reset_confirm()
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 ## 原生状态 16（`Game_Book_Monster_init`）：与图鉴同一张页，只把所选流派
@@ -144,9 +147,9 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	_starter_species.sort()
 	_knowledge = {Book.BOOK_MONSTERS: _starter_species.duplicate(), Book.BOOK_SKILLS: []}
 	_load_frames()
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	mode = Mode.STARTER
 	category = mastery
 	cursor = 0
@@ -157,7 +160,7 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	# 状态 15 与 16 共用同一张 `Field_Basic_Capture` 快照（`Evt_stdPROC` case 0x20 只抓一次），
 	# 图鉴页自己开窗时也要这层模糊，否则二级页背景会变成实时画面。
 	show()
-	open_window()
+	window.open_window()
 
 
 ## 光标格在五只候选里的序号（原生 `Game_Book_Monster_mKeyPressed:71-73` 直接拿
@@ -172,11 +175,11 @@ func starter_choice() -> int:
 func clear() -> void:
 	_reset_confirm()
 	visible = false
-	stop_transition()
+	window.stop_transition()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	if _confirm == ConfirmState.OPEN:
 		return _confirm_key(key)
@@ -223,7 +226,7 @@ func _process(delta: float) -> void:
 	if not visible or _active_width <= 0.0:
 		return
 	_active_age += delta
-	var clip: Control = $Content/Detail/Skills/ActiveClip
+	var clip: Control = $Window/Content/Body/Detail/Skills/ActiveClip
 	var scrolling := _active_width > clip.size.x - 1
 	var shift := fmod(maxf(0.0, _active_age - 1.0) * 40.0, _active_width + 10.0) if scrolling else 0.0
 	var text: Control = clip.get_node("Text")
@@ -287,7 +290,7 @@ func _open_confirm() -> void:
 	_render_confirm()
 	var confirm := $Confirm as Control
 	confirm.show()
-	confirm.open_window()
+	confirm.window.open_window()
 
 
 ## 关框回列表：原生把框相位写 −1 起收拢（`Menu_win_Box2_DrawWindow` 每帧 ±1），
@@ -297,7 +300,7 @@ func _close_confirm() -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
 	_closing_confirm = true
-	($Confirm as Control).close_window()
+	($Confirm as Control).window.close_window()
 
 
 ## 宿主强制复位（`present`／`present_starter`／`clear`）：原生换页或确认时把相位直接写
@@ -307,7 +310,7 @@ func _reset_confirm() -> void:
 	_answer = Answer.NO
 	_closing_confirm = false
 	var confirm := $Confirm as Control
-	confirm.stop_transition()
+	confirm.window.stop_transition()
 	confirm.hide()
 
 
@@ -412,14 +415,14 @@ func _render() -> void:
 
 func _render_tabs() -> void:
 	for index in range(Book.MONSTER_CATEGORIES):
-		var frame: TextureRect = $Content.get_node("Tab%d/Frame" % index)
+		var frame: TextureRect = $Window/Content/Body.get_node("Tab%d/Frame" % index)
 		frame.texture = _tab_frames[index]
 		# 未选中的页签按 `GRP_MODE_GRAY` 画成灰度。
 		frame.material.set_shader_parameter("grayscale", index != category)
 
 
 func _render_grid() -> void:
-	var grid := $Content/Grid
+	var grid := $Window/Content/Body/Grid
 	grid.cell_frames = _cell_frames
 	grid.set_rows(Book.MONSTER_ROWS)
 	grid.focus_enabled = grid_mode
@@ -480,7 +483,7 @@ func _on_grid_activated(index: int) -> void:
 
 
 func _render_detail() -> void:
-	var detail: Control = $Content/Detail
+	var detail: Control = $Window/Content/Body/Detail
 	var species := _cursor_species()
 	var record: MonsterDefinition = _catalog.monster(species) if species >= 0 else null
 	var ball := Book.native_ball(_catalog, species) if species >= 0 else {}
@@ -541,10 +544,10 @@ func _stat_value(ball: Dictionary, index: int) -> int:
 ## 只在窗口中心画 `common/msg.fxt:152`「请选择精灵」。状态 19（图鉴）才画技能文本。
 func _present_prompt() -> void:
 	_active_width = 0.0
-	$Content/Detail/Skills/Arrow.visible = false
-	$Content/Detail/Skills/Active.visible = false
-	$Content/Detail/Skills/ActiveClip.visible = false
-	var prompt: Control = $Content/Detail/Skills/Prompt
+	$Window/Content/Body/Detail/Skills/Arrow.visible = false
+	$Window/Content/Body/Detail/Skills/Active.visible = false
+	$Window/Content/Body/Detail/Skills/ActiveClip.visible = false
+	var prompt: Control = $Window/Content/Body/Detail/Skills/Prompt
 	prompt.text = _assets.text_message(Msg.SOURCE, 152) if _assets != null else "请选择精灵"
 	prompt.visible = true
 
@@ -553,16 +556,16 @@ func _present_prompt() -> void:
 ## `#PF95` 是调色板定义（`(r << 20) | (g << 12) | (16 * b)` → `#F09050`），`#C0`／`#C6` 是字体
 ## 调色板下标；本工程把两段颜色直接写进 markup，颜色来源仍是场景里的 `Text.color`（与状态页同一份）。
 func _present_active(source: String) -> void:
-	$Content/Detail/Skills/Active.visible = true
-	$Content/Detail/Skills/Prompt.visible = false
-	$Content/Detail/Skills/ActiveClip.visible = true
+	$Window/Content/Body/Detail/Skills/Active.visible = true
+	$Window/Content/Body/Detail/Skills/Prompt.visible = false
+	$Window/Content/Body/Detail/Skills/ActiveClip.visible = true
 	if source == _active_text:
 		return
 	_active_text = source
 	_active_age = 0.0
-	var clip: Control = $Content/Detail/Skills/ActiveClip
+	var clip: Control = $Window/Content/Body/Detail/Skills/ActiveClip
 	# 箭头跟着正文一起出现（原生 `Menu_battleDrawIcon8` 在正文分支末尾才画）。
-	$Content/Detail/Skills/Arrow.visible = not source.is_empty()
+	$Window/Content/Body/Detail/Skills/Arrow.visible = not source.is_empty()
 	var parts := source.split("/", true, 1)
 	var title := "[%s]" % parts[0] if not source.is_empty() else ""
 	var text := title + (parts[1] if parts.size() > 1 else "")

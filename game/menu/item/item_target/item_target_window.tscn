@@ -4,13 +4,22 @@
 [ext_resource type="Script" path="res://game/menu/item/item_target/item_target_window.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party.tscn" id="party"]
 
-[node name="ItemTargetWindow" instance=ExtResource("window")]
+[node name="ItemTargetWindow" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 214)
 header_height = 16
 side_width = 1
 
-[node name="Party" parent="Content" instance=ExtResource("party")]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Party" parent="Body" instance=ExtResource("party")]
 visible = true
 position = Vector2(0, -13)

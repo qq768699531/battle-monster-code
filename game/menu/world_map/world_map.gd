@@ -1,12 +1,15 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
+@export var title_icon: Texture2D
 ## 世界地图窗口（`Menu_world_Draw` 的 228x208 Box4 窗 + `Map_worldDRAW`）。
 ##
-## 窗口本身是 `components/window_transition.tscn`（`window_size` 228×208、`side_width` 12、
-## `header_height` 12、条形相位高 18 = 头部 12 + 6）。`Menu_world_Draw` 在**每个**开合相位
+## 窗口本身是 `components/window_transition.tscn`（`window.window_size` 228×208、`window.side_width` 12、
+## `window.header_height` 12、条形相位高 18 = 头部 12 + 6）。`Menu_world_Draw` 在**每个**开合相位
 ## 都画标题（相位 1／2 的条形与相位 3 的条文都画），所以标题图 `ui_battle/frame-010` 挂在
 ## `Bounds/TitleIcon`（相对开合矩形 `rect.x+15, rect.y+7`），四向箭头与 OK／BACK
 ## （`Menu_win_Box_DrawKeyInfo`）挂在 `Content` 里、按稳态窗框相对摆位：
-## 组件开着 `content_follows_window`，相位 3 的 `y-6`／`height+12` 由 `Layout.box4_window_rect`
+## 组件开着 `window.content_follows_window`，相位 3 的 `y-6`／`height+12` 由 `Layout.box4_window_rect`
 ## 统一给，页面不再自己算偏移。关窗播完才发 `closed`。
 ##
 ## 浏览的焦点是格。取证 `Map_worldKEY`：方向键对**焦点格** `MapData.reserved_0x152[26]`／
@@ -45,19 +48,20 @@ const ARROW_DIRECTIONS := {
 var _elapsed := 0.0
 var _closing := false
 
-@onready var _canvas: WorldMapCanvas = $Content/Viewport/Canvas
+@onready var _canvas: WorldMapCanvas = $Body/Viewport/Canvas
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
+	window.set_title_icon(title_icon)
 	hide()
-	transition_finished.connect(_on_transition_finished)
-	$Content/Up.gui_input.connect(_on_arrow_input.bind(Vector2i.UP, $Content/Up/Icon))
-	$Content/Down.gui_input.connect(_on_arrow_input.bind(Vector2i.DOWN, $Content/Down/Icon))
-	$Content/Left.gui_input.connect(_on_arrow_input.bind(Vector2i.LEFT, $Content/Left/Icon))
-	$Content/Right.gui_input.connect(_on_arrow_input.bind(Vector2i.RIGHT, $Content/Right/Icon))
-	$Content/FooterOk.gui_input.connect(_on_footer_input.bind(true))
-	$Content/FooterBack.gui_input.connect(_on_footer_input.bind(false))
+	window.transition_finished.connect(_on_transition_finished)
+	$Window/Content/Body/Up.gui_input.connect(_on_arrow_input.bind(Vector2i.UP, $Window/Content/Body/Up/Icon))
+	$Window/Content/Body/Down.gui_input.connect(_on_arrow_input.bind(Vector2i.DOWN, $Window/Content/Body/Down/Icon))
+	$Window/Content/Body/Left.gui_input.connect(_on_arrow_input.bind(Vector2i.LEFT, $Window/Content/Body/Left/Icon))
+	$Window/Content/Body/Right.gui_input.connect(_on_arrow_input.bind(Vector2i.RIGHT, $Window/Content/Body/Right/Icon))
+	$Window/Content/Body/FooterOk.gui_input.connect(_on_footer_input.bind(true))
+	$Window/Content/Body/FooterBack.gui_input.connect(_on_footer_input.bind(false))
 
 
 func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, passed: Dictionary,
@@ -65,15 +69,15 @@ func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, pass
 	if not _canvas.present(catalog, data, map_id, enabled, passed, quest_pages, focus_map_id):
 		push_error("世界地图节点表缺失：未打开世界地图。")
 		return false
-	for footer: Control in [$Content/FooterOk, $Content/FooterBack]:
+	for footer: Control in [$Window/Content/Body/FooterOk, $Window/Content/Body/FooterBack]:
 		# 变体由场景的 `preset_kind` 决定（左=OK、右=BACK），这里只给图标。
-		footer.configure_option(catalog, 1 if footer == $Content/FooterBack else 0)
+		footer.configure_option(catalog, 1 if footer == $Window/Content/Body/FooterBack else 0)
 	_closing = false
 	_elapsed = 0.0
 	set_process(true)
 	# 开图那一刻的背景层由 `UiWindows` 挂在窗口下面（原生 `Field_Basic_Capture` 的位置）。
 	show()
-	open_window()
+	window.open_window()
 	return true
 
 
@@ -82,7 +86,7 @@ func close() -> void:
 		return
 	_closing = true
 	set_process(false)
-	close_window()
+	window.close_window()
 
 
 func closing() -> bool:
@@ -95,7 +99,7 @@ func closing() -> bool:
 ## `transition_finished` 回声把页面当成「刚开窗」。
 func leave() -> void:
 	_closing = false
-	stop_transition()
+	window.stop_transition()
 	set_process(false)
 	hide()
 

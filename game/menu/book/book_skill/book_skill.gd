@@ -1,4 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 
 ## 原生 `Game_Book_Skill`（GAME_STATE_BOOK_SKILL）：228×227 窗口。
 ##
@@ -38,10 +40,10 @@ var _desc_age := 0.0
 
 
 func _ready() -> void:
-	super()
-	$Content/Grid.focused.connect(_on_slot_focused)
-	$Content/Grid.activated.connect(_on_slot_focused)
-	$Content/BackHit.pressed.connect(_back)
+	window.set_content($Body)
+	$Window/Content/Body/Grid.focused.connect(_on_slot_focused)
+	$Window/Content/Body/Grid.activated.connect(_on_slot_focused)
+	$Window/Content/Body/BackHit.pressed.connect(_back)
 
 
 func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void:
@@ -51,19 +53,19 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_messages = assets.text_messages(SKILL_TEXT_SOURCE)
 	_count = mini(catalog.passives.size(), Book.SKILL_SLOTS)
 	_load_frames()
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE)
-	$Content/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
-	$Content/Accept.configure_option(assets, 0)
-	$Content/Back.configure_option(assets, 1)
+	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
+	$Window/Content/Body/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	cursor = 0
 	scroll = 0
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	match key:
 		"Escape", "Backspace":
@@ -87,7 +89,7 @@ func handle_key(key: String) -> bool:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var clip: Control = $Content/Detail/DescClip
+	var clip: Control = $Window/Content/Body/Detail/DescClip
 	if _desc_width <= 0.0:
 		return
 	_desc_age += delta
@@ -118,14 +120,14 @@ func _load_frames() -> void:
 
 func _render() -> void:
 	var slots := Book.skill_cursor_slots(_count)
-	$Content/Grid.cell_frames = _cell_frames
-	$Content/Grid.set_rows(CELL_ROWS)
-	$Content/Grid.focus_enabled = true
+	$Window/Content/Body/Grid.cell_frames = _cell_frames
+	$Window/Content/Body/Grid.set_rows(CELL_ROWS)
+	$Window/Content/Body/Grid.focus_enabled = true
 	var entries: Array = []
 	for index in range(_count):
 		entries.append(index if Book.contains(_knowledge, Book.BOOK_SKILLS, index) else null)
-	$Content/Grid.bind(entries, slots, _describe_slot)
-	$Content/Grid.set_cursor(cursor)
+	$Window/Content/Body/Grid.bind(entries, slots, _describe_slot)
+	$Window/Content/Body/Grid.set_cursor(cursor)
 	_render_detail()
 
 
@@ -148,7 +150,7 @@ func _describe_slot(index: int, _slot: int) -> Dictionary:
 
 
 func _render_detail() -> void:
-	var detail: Control = $Content/Detail
+	var detail: Control = $Window/Content/Body/Detail
 	var found := cursor < _count and Book.contains(_knowledge, Book.BOOK_SKILLS, cursor)
 	detail.get_node("Number").present("%03d" % (cursor + 1 if found else 0))
 	var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, cursor)) \

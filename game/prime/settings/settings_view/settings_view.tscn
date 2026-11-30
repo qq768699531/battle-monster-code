@@ -11,37 +11,43 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
-[node name="Settings" instance=ExtResource("window")]
+[node name="Settings" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 208)
 
-[node name="WindowTitle" parent="Bounds" instance=ExtResource("title")]
-position = Vector2(114, 11)
-
-[node name="Row0" parent="Content" instance=ExtResource("row")]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Row0" parent="Body" instance=ExtResource("row")]
 position = Vector2(141, 56)
 
-[node name="Row1" parent="Content" instance=ExtResource("row")]
+[node name="Row1" parent="Body" instance=ExtResource("row")]
 position = Vector2(141, 84)
 
-[node name="Row2" parent="Content" instance=ExtResource("row")]
+[node name="Row2" parent="Body" instance=ExtResource("row")]
 position = Vector2(141, 112)
 
-[node name="Row3" parent="Content" instance=ExtResource("row")]
+[node name="Row3" parent="Body" instance=ExtResource("row")]
 position = Vector2(141, 140)
 
-[node name="Row4" parent="Content" instance=ExtResource("row")]
+[node name="Row4" parent="Body" instance=ExtResource("row")]
 position = Vector2(141, 168)
 
-[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
+[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 209.0
 offset_right = 132.0
 offset_bottom = 221.0
 
-[node name="Back" parent="Content" instance=ExtResource("footer_right")]
+[node name="Back" parent="Body" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 209.0

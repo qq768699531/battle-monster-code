@@ -1,8 +1,11 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
+@export var title_icon: Texture2D
 ## 飞艇世界地图移动页（原生 `FIELD_STATE_WARP2`，状态 5）。
 ##
-## 窗口就是 `components/window_transition.tscn`（`window_size` 228×208、`side_width` 12、
-## `header_height` 12，矩形 (86,16)，与 `Field_Warp2_Draw` 的
+## 窗口就是 `components/window_transition.tscn`（`window.window_size` 228×208、`window.side_width` 12、
+## `window.header_height` 12，矩形 (86,16)，与 `Field_Warp2_Draw` 的
 ## `Menu_win_Box4_DrawWindow(228, 208, …, 12, 12)` 一致）；标题图是同一处的
 ## `Menu_battleDrawIcon10(rect.x+15, rect.y+7)`（`ui_battle` 第 10 帧，62×5）。
 ##
@@ -10,7 +13,7 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 ## 正文与 5 个候选节点，`0x33`（−3／−2／1／2）**只画标题图**。标题位置取
 ## `Menu_win_Box4_DrawWindow` 的第一个出参（本相位矩形），正文取第二个出参（稳态矩形），
 ## 所以标题挂在 `Bounds/TitleIcon`（跟开合矩形走、全程可见），正文 `Content` 留在稳态坐标、
-## 由动画轨道从相位 3 起才显示（`content_follows_window` 保持关）。详见 `wiki\world-map\warp-world-phases.md`。
+## 由动画轨道从相位 3 起才显示（`window.content_follows_window` 保持关）。详见 `wiki\world-map\warp-world-phases.md`。
 ##
 ## 5 个候选来自 `.rodata 0x98a9c` 的静态表 `[地图号, tile_x, tile_y, 图标中心x, 图标中心y]`：
 ## 下标 3 的三项被 `ParamData.warp_saved_map_id / warp_saved_tile_x / warp_saved_tile_y`
@@ -103,22 +106,23 @@ var _closing := false
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
+	window.set_title_icon(title_icon)
 	hide()
-	var marker_player: AnimationPlayer = $Content/Map/Marker/AnimationPlayer
+	var marker_player: AnimationPlayer = $Window/Content/Body/Map/Marker/AnimationPlayer
 	var marker_clip := AniAction.clip_name(marker_player,
 		AniAction.action_of(HERO_MARKER_ANIMATION_ID))
 	if marker_clip != &"":
 		marker_player.play(marker_clip)
 	_gray_material = _slot(Slot.TOP).get_node("Disabled").material
-	for index in range($Content/Map/Slots.get_child_count()):
+	for index in range($Window/Content/Body/Map/Slots.get_child_count()):
 		_slot(index).get_node("Touch").pressed.connect(_press_candidate.bind(index))
-	transition_finished.connect(_on_transition_finished)
+	window.transition_finished.connect(_on_transition_finished)
 	# 确认框是 `warp_confirm.tscn` 的实例：正文、光标与两只键都由它自己画，
 	# 本页只接它的「是／否／收完」三个信号（`Field_Warp2_mPaint:11-19` 与 WARP1 同一个
 	# `Menu_win_Box2_DrawSelect`）。
 	$Confirm.managed = true
-	$Confirm.transition_finished.connect(_on_confirm_finished)
+	$Confirm.window.transition_finished.connect(_on_confirm_finished)
 	$Confirm.board_requested.connect(_decide)
 	$Confirm.close_requested.connect(_cancel_confirm)
 
@@ -144,12 +148,12 @@ func open(catalog: Object, data: Variant, saved_map_id: int, saved_tile_x: int,
 	page = Page.MAP
 	selected = Slot.CURRENT
 	# 确认框回到稳态再藏起来：`warp_confirm.gd::open()` 会拒绝在动画中的框上开窗。
-	$Confirm.stop_transition()
+	$Confirm.window.stop_transition()
 	$Confirm.hide()
 	_present_candidates()
 	_apply_selection()
 	show()
-	open_window()
+	window.open_window()
 	return true
 
 
@@ -157,7 +161,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
-	close_window()
+	window.close_window()
 
 
 func closing() -> bool:
@@ -206,7 +210,7 @@ static func _static_candidates() -> Array[Destination]:
 
 
 func _slot(index: int) -> Control:
-	return $Content/Map/Slots.get_child(index)
+	return $Window/Content/Body/Map/Slots.get_child(index)
 
 
 func _step(step: Step) -> void:
@@ -297,24 +301,24 @@ func _present_candidates() -> void:
 
 func _layout_candidates() -> void:
 	var current := candidates[Slot.CURRENT].offset
-	var slots: Control = $Content/Map/Slots
+	var slots: Control = $Window/Content/Body/Map/Slots
 	for index in range(candidates.size()):
 		var slot: Control = slots.get_child(index)
 		slot.position = Vector2(candidates[index].offset) - slot.size * 0.5
-	$Content/Map/Links.position = Vector2(current)
+	$Window/Content/Body/Map/Links.position = Vector2(current)
 	var link_targets := {
 		"ToTop": Slot.TOP, "ToLeft": Slot.LEFT, "ToRight": Slot.RIGHT, "ToBottom": Slot.BOTTOM,
 	}
 	for link_name: String in link_targets:
 		var target: Destination = candidates[link_targets[link_name]]
-		var line: Line2D = $Content/Map/Links.get_node(link_name)
+		var line: Line2D = $Window/Content/Body/Map/Links.get_node(link_name)
 		line.points = PackedVector2Array([Vector2.ZERO, Vector2(target.offset - current)])
 
 
 ## 选中项由飞艇小人标出（原生 `Object_drawBASIC(icon_x, icon_y, …, 1026, run_counter, 1)`）。
 func _apply_selection() -> void:
 	var slot := _slot(selected)
-	$Content/Map/Marker.position = slot.position + slot.size / 2.0
+	$Window/Content/Body/Map/Marker.position = slot.position + slot.size / 2.0
 
 
 ## `Map_warpIsPASS`：没去过的地图图标整帧灰。

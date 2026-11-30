@@ -2,6 +2,14 @@
 extends Control
 ## 触控按钮：透明度/材质/位移由共用动画驱动，脚本只切换状态。
 
+@export var base_texture: Texture2D
+@export var icon_texture: Texture2D
+@export var base_offset := Vector2.ZERO
+@export var icon_offset := Vector2.ZERO
+@export var base_flip_h := false
+@export var base_flip_v := false
+@export var icon_flip_h := false
+@export var icon_flip_v := false
 @export var key := 0
 @export var style_mask := 0
 @export var register_touch := true
@@ -13,6 +21,20 @@ extends Control
 			$Anchor/Visuals.position = press_offset * value
 
 @onready var sprites: Array[Sprite2D] = [$Anchor/Visuals/Base, $Anchor/Visuals/Icon]
+
+
+func _ready() -> void:
+	if base_texture != null:
+		sprites[0].texture = base_texture
+	sprites[0].offset = base_offset
+	sprites[0].flip_h = base_flip_h
+	sprites[0].flip_v = base_flip_v
+	if icon_texture != null:
+		sprites[1].texture = icon_texture
+		sprites[1].visible = true
+	sprites[1].offset = icon_offset
+	sprites[1].flip_h = icon_flip_h
+	sprites[1].flip_v = icon_flip_v
 
 var _pressed := false
 var _bright := false

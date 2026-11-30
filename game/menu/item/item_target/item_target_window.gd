@@ -1,4 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 ## 道具使用／合成的二级选择窗。
 ##
 ## 原生 `Menu_Item_mPaint` 的 quest_layer 9／10（选「使用」的目标、技能书合成）不再调
@@ -21,15 +23,15 @@ var _party
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	host = get_parent()
-	$Bounds/Title.text = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE)
-	_party = $Content/Party
+	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE))
+	_party = $Window/Content/Body/Party
 	# 队伍页的 `host` 按父节点取，这里是窗口的 `Content`，改成菜单宿主。
 	_party.host = host
 	# 动作表按 `get_parent()` 三层取宿主（队伍页 → 菜单），窗内少一层，显式指定。
-	$Content/Party/ActionAnchor/Actions.host = host
-	transition_finished.connect(_transition_finished)
+	$Window/Content/Body/Party/ActionAnchor/Actions.host = host
+	window.transition_finished.connect(_transition_finished)
 
 
 ## 菜单确认「使用／合成」后调用；重复调用只刷新，不重播开窗动画。
@@ -38,7 +40,7 @@ func open_target() -> void:
 		return
 	_opened = true
 	show()
-	open_window()
+	window.open_window()
 
 
 ## 取消或结算后调用；关窗动画结束时才隐藏并交还菜单窗框。
@@ -46,15 +48,15 @@ func close_target() -> void:
 	if not _opened:
 		return
 	_opened = false
-	close_window()
+	window.close_window()
 
 
 func is_active() -> bool:
-	return _opened or is_transitioning()
+	return _opened or window.is_transitioning()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning():
+	if window.is_transitioning():
 		return true
 	return _party.handle_key(key)
 

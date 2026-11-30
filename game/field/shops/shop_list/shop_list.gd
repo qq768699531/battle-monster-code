@@ -40,6 +40,7 @@ var _story: Object
 
 
 func _ready() -> void:
+	window.set_content($Body)
 	super()
 	for index in range(MAX_ROWS):
 		_card(index).pressed.connect(_select.bind(index))

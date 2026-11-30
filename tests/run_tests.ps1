@@ -2,7 +2,8 @@ param(
 	[string[]]$Tests,
 	[switch]$List,
 	[switch]$Full,
-	[string]$Godot = ""
+	[string]$Godot = "",
+	[int]$TimeoutSec = 180
 )
 
 # 测试预算：单项 ≤ 100ms。实测见 .tmp/test_times.csv 的测量方式（逐项单跑减去约 430ms 固定开销）。
@@ -46,11 +47,25 @@ if ($Tests -and $Tests.Count -gt 0) {
 $outFile = Join-Path ([System.IO.Path]::GetTempPath()) ("gut-" + [guid]::NewGuid().ToString("N") + ".log")
 $errFile = "$outFile.err"
 try {
-	$process = Start-Process -FilePath $Godot -ArgumentList $gutArgs -NoNewWindow -Wait -PassThru `
+	$process = Start-Process -FilePath $Godot -ArgumentList $gutArgs -NoNewWindow -PassThru `
 		-RedirectStandardOutput $outFile -RedirectStandardError $errFile
-	$text = Get-Content $outFile -Raw
+	$timedOut = $false
+	try {
+		$process | Wait-Process -Timeout $TimeoutSec -ErrorAction Stop
+	} catch {
+		$timedOut = $true
+		Write-Host "TIMEOUT: 测试超过 ${TimeoutSec}s 未退出，结束测试进程树 PID=$($process.Id)"
+		& taskkill /PID $process.Id /T /F 2>&1 | Out-Null
+		Start-Sleep -Milliseconds 300
+	}
+	$text = Get-Content $outFile -Raw -ErrorAction SilentlyContinue
 	if (-not $text) {
-		$text = Get-Content $errFile -Raw
+		$text = Get-Content $errFile -Raw -ErrorAction SilentlyContinue
+	}
+	if ($timedOut) {
+		Write-Host ($text | Select-Object -Last 40)
+		Write-Host "FAILED: 测试超时（${TimeoutSec}s）"
+		exit 1
 	}
 } finally {
 	Remove-Item $outFile, $errFile -ErrorAction SilentlyContinue

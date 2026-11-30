@@ -28,13 +28,22 @@ fill_to = Vector2(1, 0.5)
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="GuildInfo" instance=ExtResource("window")]
+[node name="GuildInfo" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 208)
 side_width = 12
 
-[node name="Subtitle" parent="Content" instance=ExtResource("label")]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Subtitle" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 43.0
@@ -43,7 +52,7 @@ offset_bottom = 53.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
-[node name="Panel" type="Panel" parent="Content"]
+[node name="Panel" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 106.0
 offset_top = 59.0
@@ -52,7 +61,7 @@ offset_bottom = 206.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("PanelFrame")
 
-[node name="Separator" type="TextureRect" parent="Content"]
+[node name="Separator" type="TextureRect" parent="Body"]
 texture_filter = 1
 texture_repeat = 2
 layout_mode = 0
@@ -64,7 +73,7 @@ mouse_filter = 2
 texture = SubResource("DotTexture")
 stretch_mode = 1
 
-[node name="Label" parent="Content" instance=ExtResource("label")]
+[node name="Label" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 106.0
 offset_top = 65.0
@@ -73,7 +82,7 @@ offset_bottom = 75.0
 color = Color(1, 0.713725, 0.333333, 1)
 horizontal_alignment = 1
 
-[node name="Page" parent="Content" instance=ExtResource("label")]
+[node name="Page" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 196.0
 offset_top = 65.0
@@ -81,7 +90,7 @@ offset_right = 288.0
 offset_bottom = 75.0
 horizontal_alignment = 2
 
-[node name="Body" type="Control" parent="Content"]
+[node name="Body" type="Control" parent="Body"]
 clip_contents = true
 layout_mode = 0
 offset_left = 118.0
@@ -90,66 +99,66 @@ offset_right = 276.0
 offset_bottom = 194.0
 mouse_filter = 2
 
-[node name="Line0" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line0" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_right = 158.0
 
-[node name="Line1" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line1" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 12.0
 offset_right = 158.0
 offset_bottom = 22.0
 
-[node name="Line2" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line2" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 24.0
 offset_right = 158.0
 offset_bottom = 34.0
 
-[node name="Line3" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line3" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 36.0
 offset_right = 158.0
 offset_bottom = 46.0
 
-[node name="Line4" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line4" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 48.0
 offset_right = 158.0
 offset_bottom = 58.0
 
-[node name="Line5" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line5" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 60.0
 offset_right = 158.0
 offset_bottom = 70.0
 
-[node name="Line6" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line6" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 72.0
 offset_right = 158.0
 offset_bottom = 82.0
 
-[node name="Line7" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line7" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 84.0
 offset_right = 158.0
 offset_bottom = 94.0
 
-[node name="Line8" parent="Content/Body" instance=ExtResource("label")]
+[node name="Line8" parent="Body/Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_top = 96.0
 offset_right = 158.0
 offset_bottom = 106.0
 
-[node name="Scroll" parent="Content" instance=ExtResource("scroll")]
+[node name="Scroll" parent="Body" instance=ExtResource("scroll")]
 layout_mode = 0
 offset_left = 278.0
 offset_top = 88.0
 offset_right = 291.0
 offset_bottom = 194.0
 
-[node name="PrevHit" type="Button" parent="Content"]
+[node name="PrevHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 75.0
 offset_top = 100.0
@@ -161,7 +170,7 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="NextHit" type="Button" parent="Content"]
+[node name="NextHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 285.0
 offset_top = 100.0

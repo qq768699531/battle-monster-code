@@ -31,18 +31,27 @@ anti_aliasing = false
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="MasteryView" instance=ExtResource("window")]
+[node name="MasteryView" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 214)
 
-[node name="MasteryPage" type="Control" parent="Content"]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="MasteryPage" type="Control" parent="Body"]
 layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Frame" type="Panel" parent="Content/MasteryPage"]
+[node name="Frame" type="Panel" parent="Body/MasteryPage"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 35.0
@@ -51,7 +60,7 @@ offset_bottom = 189.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("FrameOutline")
 
-[node name="Headline" parent="Content/MasteryPage" instance=ExtResource("label")]
+[node name="Headline" parent="Body/MasteryPage" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 42.0
@@ -60,14 +69,14 @@ offset_bottom = 52.0
 color = Color(0.803922, 0.803922, 0.803922, 1)
 horizontal_alignment = 1
 
-[node name="Rule" parent="Content/MasteryPage" instance=ExtResource("rule")]
+[node name="Rule" parent="Body/MasteryPage" instance=ExtResource("rule")]
 layout_mode = 0
 offset_left = 97.0
 offset_top = 58.0
 offset_right = 303.0
 offset_bottom = 59.0
 
-[node name="FooterFrame" type="Panel" parent="Content/MasteryPage"]
+[node name="FooterFrame" type="Panel" parent="Body/MasteryPage"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 191.0
@@ -76,7 +85,7 @@ offset_bottom = 209.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("FrameOutline")
 
-[node name="Notice" parent="Content/MasteryPage" instance=ExtResource("label")]
+[node name="Notice" parent="Body/MasteryPage" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 195.0
@@ -85,42 +94,42 @@ offset_bottom = 205.0
 color = Color(0.803922, 0.803922, 0.803922, 1)
 horizontal_alignment = 1
 
-[node name="Row0" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row0" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 96.0
 offset_top = 61.0
 offset_right = 129.0
 offset_bottom = 186.0
 
-[node name="Row1" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row1" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 131.0
 offset_top = 61.0
 offset_right = 164.0
 offset_bottom = 186.0
 
-[node name="Row2" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row2" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 166.0
 offset_top = 61.0
 offset_right = 199.0
 offset_bottom = 186.0
 
-[node name="Row3" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row3" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 201.0
 offset_top = 61.0
 offset_right = 234.0
 offset_bottom = 186.0
 
-[node name="Row4" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row4" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 236.0
 offset_top = 61.0
 offset_right = 269.0
 offset_bottom = 186.0
 
-[node name="Row5" parent="Content/MasteryPage" instance=ExtResource("slot")]
+[node name="Row5" parent="Body/MasteryPage" instance=ExtResource("slot")]
 layout_mode = 0
 offset_left = 271.0
 offset_top = 61.0

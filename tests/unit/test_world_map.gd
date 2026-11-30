@@ -20,5 +20,5 @@ func test_open_shows_the_window_and_labels_the_footers() -> void:
 	var map_id := int(WorldMapData.nodes.keys()[0])
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}), "世界地图窗能打开")
 	assert_true(_window.visible, "打开后窗口要露出来")
-	assert_not_null(_window.get_node("Content/FooterOk/Accept/Icon").texture, "页脚 OK 图标已标")
-	assert_not_null(_window.get_node("Content/FooterBack/Back/Icon").texture, "页脚 BACK 图标已标")
+	assert_not_null(_window.get_node("Window/Content/Body/FooterOk/Accept/Icon").texture, "页脚 OK 图标已标")
+	assert_not_null(_window.get_node("Window/Content/Body/FooterBack/Back/Icon").texture, "页脚 BACK 图标已标")

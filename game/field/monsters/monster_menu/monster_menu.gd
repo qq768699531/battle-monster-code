@@ -22,6 +22,7 @@ const MESSAGES := [Msg.Id.MONSTER_MIX, Msg.Id.MONSTER_ENCHANT]
 
 
 func _ready() -> void:
+	window.set_content($Body)
 	super()
 	for index in range(ACTIONS.size()):
 		var card: Button = get_node("Window/Content/Body/Option%d" % index)

@@ -16,7 +16,8 @@ func test_item_target_opens_as_single_window() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var window: Control = menu.get_node("item_target")
-	var window_party: Control = window.get_node("Content/Party")
+	var win: Control = window.get_node("Window")
+	var window_party: Control = win.get_node("Content/Body/Party")
 	var menu_party: Control = menu.get_node("party")
 	menu.story_progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72],
@@ -26,7 +27,7 @@ func test_item_target_opens_as_single_window() -> void:
 		"ability_inputs": [14, 13, 12, 11, 17, 16],
 		"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
 	assert_eq(window.get_script(), WindowScript, "二级选择继承 WindowTransition")
-	assert_eq(window.window_size, Vector2i(228, 214), "原生 Menu_Monster_DrawList 窗宽高")
+	assert_eq(win.window_size, Vector2i(228, 214), "原生 Menu_Monster_DrawList 窗宽高")
 	assert_false(window.visible, "初始不显示")
 	assert_eq(window_party.get_script(), PartyScript, "正文复用 party.gd，不另写一套")
 	assert_ne(window_party, menu_party, "窗口自带独立实例")
@@ -37,7 +38,7 @@ func test_item_target_opens_as_single_window() -> void:
 	menu._render_content()
 	assert_true(window.visible, "进入二级选择时开窗")
 	await wait_seconds(0.3)
-	assert_eq(window.phase, 4, "开窗动画到稳态相位")
+	assert_eq(win.phase, 4, "开窗动画到稳态相位")
 	assert_false(menu.get_node("Frame").visible, "菜单窗框收起，只剩二级选择窗")
 	assert_false(menu_party.visible, "菜单里的队伍页同时收起")
 	# 与 PARTY 页一致：立绘与六个精灵格位都要画出来，不能裁剪。

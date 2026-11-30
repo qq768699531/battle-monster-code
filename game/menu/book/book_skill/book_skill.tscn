@@ -38,15 +38,21 @@ anti_aliasing = false
 atlas = ExtResource("part_gold_icon")
 region = Rect2(23, 0, 12, 5)
 
-[node name="BookSkill" instance=ExtResource("window")]
+[node name="BookSkill" type="Control"]
 visible = false
 script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 227)
 
-[node name="Title" parent="Bounds" index="5"]
-text = "图鉴"
-
-[node name="Subtitle" parent="Content" instance=ExtResource("label")]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Subtitle" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 33.0
@@ -54,7 +60,7 @@ offset_right = 306.0
 offset_bottom = 43.0
 horizontal_alignment = 1
 
-[node name="GridFrame" type="Panel" parent="Content"]
+[node name="GridFrame" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 49.0
@@ -63,7 +69,7 @@ offset_bottom = 181.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Outline")
 
-[node name="Grid" parent="Content" instance=ExtResource("grid")]
+[node name="Grid" parent="Body" instance=ExtResource("grid")]
 offset_left = 97.0
 offset_top = 52.0
 offset_right = 302.0
@@ -71,7 +77,7 @@ offset_bottom = 178.0
 rows = 4
 cell_scene = ExtResource("cell")
 
-[node name="Detail" type="Panel" parent="Content"]
+[node name="Detail" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 183.0
@@ -79,7 +85,7 @@ offset_right = 306.0
 offset_bottom = 215.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Outline")
-[node name="NoBox" type="Panel" parent="Content/Detail"]
+[node name="NoBox" type="Panel" parent="Body/Detail"]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 6.0
@@ -87,7 +93,7 @@ offset_right = 38.0
 offset_bottom = 15.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("BoxFill")
-[node name="NoIcon" type="TextureRect" parent="Content/Detail"]
+[node name="NoIcon" type="TextureRect" parent="Body/Detail"]
 layout_mode = 0
 offset_left = 7.0
 offset_top = 8.0
@@ -96,7 +102,7 @@ offset_bottom = 13.0
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("NoIcon")
-[node name="Number" parent="Content/Detail" instance=ExtResource("num_top")]
+[node name="Number" parent="Body/Detail" instance=ExtResource("num_top")]
 alignment = 0
 layout_mode = 0
 offset_left = 20.0
@@ -105,7 +111,7 @@ offset_right = 60.0
 offset_bottom = 14.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
-[node name="NameBox" type="Panel" parent="Content/Detail"]
+[node name="NameBox" type="Panel" parent="Body/Detail"]
 layout_mode = 0
 offset_left = 40.0
 offset_top = 3.0
@@ -113,14 +119,14 @@ offset_right = 158.0
 offset_bottom = 15.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("BoxFill")
-[node name="Name" parent="Content/Detail" instance=ExtResource("label")]
+[node name="Name" parent="Body/Detail" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 40.0
 offset_top = 4.0
 offset_right = 158.0
 offset_bottom = 14.0
 horizontal_alignment = 1
-[node name="DescClip" type="Control" parent="Content/Detail"]
+[node name="DescClip" type="Control" parent="Body/Detail"]
 layout_mode = 0
 offset_left = 5.0
 offset_top = 18.0
@@ -128,23 +134,23 @@ offset_right = 207.0
 offset_bottom = 31.0
 mouse_filter = 2
 clip_contents = true
-[node name="Desc" parent="Content/Detail/DescClip" instance=ExtResource("label")]
+[node name="Desc" parent="Body/Detail/DescClip" instance=ExtResource("label")]
 layout_mode = 0
 offset_right = 202.0
 
-[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
+[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 218.0
 offset_right = 132.0
 offset_bottom = 230.0
-[node name="Back" parent="Content" instance=ExtResource("footer_right")]
+[node name="Back" parent="Body" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 218.0
 offset_right = 310.0
 offset_bottom = 230.0
-[node name="AcceptHit" type="Button" parent="Content"]
+[node name="AcceptHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 90.0
 offset_top = 218.0
@@ -155,7 +161,7 @@ theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
-[node name="BackHit" type="Button" parent="Content"]
+[node name="BackHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 268.0
 offset_top = 218.0

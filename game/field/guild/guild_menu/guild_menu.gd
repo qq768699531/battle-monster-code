@@ -24,6 +24,7 @@ const MESSAGES := [Msg.Id.GUILD_CHALLENGE, Msg.Id.GUILD_QUEST, Msg.Id.GUILD_INFO
 
 
 func _ready() -> void:
+	window.set_content($Body)
 	super()
 	for index in range(ACTIONS.size()):
 		var card: Button = get_node("Window/Content/Body/Option%d" % index)

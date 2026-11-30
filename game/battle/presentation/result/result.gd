@@ -1,9 +1,11 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 ## 原生状态 26「战斗结果」（`Battle_Win_*`）：228×240 窗口、四行经验条、金币条与掉落列表。
 ##
 ## 窗口尺寸的原生出处是 `Battle_Win_Draw:49` 的
 ## `Menu_win_Box4_DrawWindow(&out, &outa, 228, 240, &n4, 1, 16)`：正文 228×240、两侧白边 1、
-## 头部白条 16——`result.tscn` 根节点上的 `window_size`／`side_width`／`header_height` 就是这三个值，
+## 头部白条 16——`result.tscn` 根节点上的 `window.window_size`／`window.side_width`／`window.header_height` 就是这三个值，
 ## 居中矩形由 `Layout.box4_window_frame` 算（x = (400 − 228) / 2 = 86、y = (240 − 240) / 2 = 0）。
 ##
 ## 依据：`Battle_Win_init`（`Battle_Win_SetResult` 一次算完 → 载入
@@ -19,6 +21,7 @@ signal finished
 signal items_reached
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 
@@ -49,15 +52,15 @@ var _clock := 0.0
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	for index in 4:
-		_rows.append(get_node("Content/Row%d" % index))
+		_rows.append(get_node("Window/Content/Body/Row%d" % index))
 	for index in ITEM_ROWS:
-		var row: Control = get_node("Content/Item%d" % index)
+		var row: Control = get_node("Window/Content/Body/Item%d" % index)
 		_item_rows.append(row)
 		row.get_node("Icon").set_anchors_preset(Control.PRESET_TOP_LEFT)
-	$Content/Confirm.pressed.connect(_on_confirm_pressed)
-	transition_finished.connect(_transition_finished)
+	$Window/Content/Body/Confirm.pressed.connect(_on_confirm_pressed)
+	window.transition_finished.connect(_transition_finished)
 
 
 ## `Battle_Win_init`：传入算好的结算与窗口标题（`JC_fxt2Return(13)` 战斗、`(14)` 野外事件）。
@@ -71,12 +74,12 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	_species_names = presentation.assets.text_messages("common/item_mon.dat")
 	scroll = 0
 	_clock = 0.0
-	$Bounds/Title.text = presentation.message(title_id)
-	$Content/Footer.configure_option(presentation.assets, 0)
+	window.set_title( presentation.message(title_id))
+	$Window/Content/Body/Footer.configure_option(presentation.assets, 0)
 	show()
 	_render()
 	stage = "opening"
-	open_window()
+	window.open_window()
 	return true
 
 
@@ -177,7 +180,7 @@ func _render() -> void:
 		if flash.visible:
 			flash.color.a = minf(1.0, int(data.flash) * 50.0 / 255.0)
 		_place_icon(row.get_node("Clip/Monster"), data)
-	$Content/MoneyNumber.present(CurrencyAmount.grouped(settlement.shown_money()))
+	$Window/Content/Body/MoneyNumber.present(CurrencyAmount.grouped(settlement.shown_money()))
 	_render_items()
 
 
@@ -202,7 +205,7 @@ func _render_items() -> void:
 		icon.position = -(icon_size * 0.5).floor()
 		icon.visible = icon.texture != null
 		_set_item_name(row.get_node("Name"), record, int(item.count))
-	var scrollbar: Control = $Content/Scrollbar
+	var scrollbar: Control = $Window/Content/Body/Scrollbar
 	# 原生 `Menu_Item_DrawScroll(x, y, 52, index, count - 2)`：三行可视、共 count−2 个滚动位。
 	var slots := maxi(1, settlement.items.size() - ITEM_ROWS)
 	scrollbar.call("set_page", scroll, slots + 1)

@@ -47,25 +47,24 @@ _data = {
 &"camera_move": SubResource("CameraMoveClip")
 }
 
-[node name="WorldMap" instance=ExtResource("window")]
+[node name="WorldMap" type="Control"]
 script = ExtResource("script")
-collapsed_height = 18
+title_icon = SubResource("Title")
+
+[node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 208)
-side_width = 12
 header_height = 12
+side_width = 12
 content_follows_window = true
 
-[node name="TitleIcon" type="TextureRect" parent="Bounds"]
-layout_mode = 0
-offset_left = 15.0
-offset_top = 7.0
-offset_right = 77.0
-offset_bottom = 12.0
-mouse_filter = 2
-texture_filter = 1
-texture = SubResource("Title")
-
-[node name="Viewport" type="Control" parent="Content"]
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Viewport" type="Control" parent="Body"]
 anchor_right = 1.0
 offset_left = 16.0
 offset_top = 16.0
@@ -74,27 +73,27 @@ offset_bottom = 192.0
 clip_contents = true
 mouse_filter = 2
 
-[node name="CameraRig" type="Node2D" parent="Content/Viewport"]
+[node name="CameraRig" type="Node2D" parent="Body/Viewport"]
 
-[node name="CameraMove" type="AnimationPlayer" parent="Content/Viewport"]
+[node name="CameraMove" type="AnimationPlayer" parent="Body/Viewport"]
 libraries/ = SubResource("CameraMoveLibrary")
 
-[node name="Canvas" parent="Content/Viewport" instance=ExtResource("canvas")]
+[node name="Canvas" parent="Body/Viewport" instance=ExtResource("canvas")]
 
-[node name="Overview" type="TextureRect" parent="Content/Viewport"]
+[node name="Overview" type="TextureRect" parent="Body/Viewport"]
 layout_mode = 0
 offset_right = 196.0
 offset_bottom = 176.0
 mouse_filter = 2
 texture_filter = 1
 
-[node name="Up" type="Control" parent="Content"]
+[node name="Up" type="Control" parent="Body"]
 offset_left = 89.0
 offset_top = -16.0
 offset_right = 139.0
 offset_bottom = 34.0
 
-[node name="Icon" type="TextureRect" parent="Content/Up"]
+[node name="Icon" type="TextureRect" parent="Body/Up"]
 layout_mode = 0
 offset_left = 19.0
 offset_top = 21.0
@@ -104,7 +103,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("ArrowVertical")
 
-[node name="Down" type="Control" parent="Content"]
+[node name="Down" type="Control" parent="Body"]
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 89.0
@@ -112,7 +111,7 @@ offset_top = -34.0
 offset_right = 139.0
 offset_bottom = 16.0
 
-[node name="Icon" type="TextureRect" parent="Content/Down"]
+[node name="Icon" type="TextureRect" parent="Body/Down"]
 layout_mode = 0
 offset_left = 19.0
 offset_top = 21.0
@@ -123,7 +122,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("ArrowVertical")
 
-[node name="Left" type="Control" parent="Content"]
+[node name="Left" type="Control" parent="Body"]
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = -16.0
@@ -131,7 +130,7 @@ offset_top = -25.0
 offset_right = 34.0
 offset_bottom = 25.0
 
-[node name="Icon" type="TextureRect" parent="Content/Left"]
+[node name="Icon" type="TextureRect" parent="Body/Left"]
 layout_mode = 0
 offset_left = 21.0
 offset_top = 19.0
@@ -142,7 +141,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("ArrowHorizontal")
 
-[node name="Right" type="Control" parent="Content"]
+[node name="Right" type="Control" parent="Body"]
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 194.0
@@ -150,7 +149,7 @@ offset_top = -25.0
 offset_right = 244.0
 offset_bottom = 25.0
 
-[node name="Icon" type="TextureRect" parent="Content/Right"]
+[node name="Icon" type="TextureRect" parent="Body/Right"]
 layout_mode = 0
 offset_left = 21.0
 offset_top = 19.0
@@ -160,7 +159,7 @@ mouse_filter = 2
 texture_filter = 1
 texture = SubResource("ArrowHorizontal")
 
-[node name="FooterOk" parent="Content" instance=ExtResource("footer_left")]
+[node name="FooterOk" parent="Body" instance=ExtResource("footer_left")]
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 4.0
@@ -169,7 +168,7 @@ offset_right = 46.0
 offset_bottom = -3.0
 mouse_filter = 0
 
-[node name="FooterBack" parent="Content" instance=ExtResource("footer_right")]
+[node name="FooterBack" parent="Body" instance=ExtResource("footer_right")]
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 182.0

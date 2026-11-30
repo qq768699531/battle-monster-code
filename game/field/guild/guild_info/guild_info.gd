@@ -1,4 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 
 ## 原生 `Field_Guild_Info_Detail_*`（`FieldCanvas` 状态 9）：
 ## `Field_Guild_Info_Detail_init`（`EFC_fsLoadRES("common/guild.fxt")`、开窗计数置 1）／
@@ -19,6 +21,7 @@ const INFO_SOURCE := "common/guild.fxt"
 ## 一页固定 9 行（native `y+72` 起 12 px 步距到 `y+168`）。
 const ROWS := 9
 const TEXT_WIDTH := 158.0
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 ## `FieldData+0x20`／`+0x24`／`+0x34`。
@@ -31,10 +34,10 @@ var _closing := false
 
 
 func _ready() -> void:
-	super()
-	transition_finished.connect(_transition_finished)
-	$Content/PrevHit.pressed.connect(_step_page.bind(-1))
-	$Content/NextHit.pressed.connect(_step_page.bind(1))
+	window.set_content($Body)
+	window.transition_finished.connect(_transition_finished)
+	$Window/Content/Body/PrevHit.pressed.connect(_step_page.bind(-1))
+	$Window/Content/Body/NextHit.pressed.connect(_step_page.bind(1))
 
 
 ## `start_page` = 进入本页时的 transition 参数（原生从列表页进是 0）。
@@ -47,22 +50,22 @@ func present(assets: Node, start_page: int = 0) -> void:
 		return
 	page = clampi(start_page, 0, page_count - 1)
 	scroll = 0
-	$Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_TITLE)
-	$Content/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_SUBTITLE)
+	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_TITLE))
+	$Window/Content/Body/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_SUBTITLE)
 	_render()
 	show()
-	open_window()
+	window.open_window()
 
 
 func close() -> void:
 	if _closing:
 		return
 	_closing = true
-	close_window()
+	window.close_window()
 
 
 func handle_key(key: String) -> bool:
-	if is_transitioning() or _closing:
+	if window.is_transitioning() or _closing:
 		return true
 	match key:
 		"ArrowLeft":
@@ -82,7 +85,7 @@ func handle_key(key: String) -> bool:
 
 ## 原生 `(页号 ± 1) % 页数`：换页同时把 `FieldData+0x34`（滚动）清零。
 func _step_page(step: int) -> void:
-	if _closing or is_transitioning() or page_count == 0:
+	if _closing or window.is_transitioning() or page_count == 0:
 		return
 	page = posmod(page + step, page_count)
 	scroll = 0
@@ -90,7 +93,7 @@ func _step_page(step: int) -> void:
 
 
 func _scroll_by(step: int) -> void:
-	if _closing or is_transitioning() or page_count == 0:
+	if _closing or window.is_transitioning() or page_count == 0:
 		return
 	var rows: int = _pages[page].lines.size()
 	var before := scroll
@@ -111,23 +114,23 @@ func _render() -> void:
 	var entry: Dictionary = _pages[page]
 	var lines: Array = entry.lines
 	scroll = clampi(scroll, 0, maxi(0, lines.size() - ROWS))
-	$Content/Label.text = entry.label
+	$Window/Content/Body/Label.text = entry.label
 	for index in range(ROWS):
 		var row: Control = get_node("Content/Body/Line%d" % index)
 		var at: int = scroll + index
 		row.visible = at < lines.size()
 		if row.visible:
 			row.set_line(lines[at])
-	$Content/Page.visible = page_count > 1
-	$Content/Page.text = "%d/%d" % [page + 1, page_count]
-	$Content/Scroll.visible = lines.size() > ROWS
-	if $Content/Scroll.visible:
+	$Window/Content/Body/Page.visible = page_count > 1
+	$Window/Content/Body/Page.text = "%d/%d" % [page + 1, page_count]
+	$Window/Content/Body/Scroll.visible = lines.size() > ROWS
+	if $Window/Content/Body/Scroll.visible:
 		_place_scroll(lines.size())
 
 
 ## `Menu_Item_DrawScroll(面板右−16, y+72, 106, 滚动值, 行数−8)`：拇指按行数比例占轨道。
 func _place_scroll(rows: int) -> void:
-	var bar: Control = $Content/Scroll
+	var bar: Control = $Window/Content/Body/Scroll
 	var track: float = bar.size.y - 20.0
 	var thumb: float = maxf(4.0, track * float(ROWS) / float(rows))
 	var limit: float = float(maxi(1, rows - ROWS))

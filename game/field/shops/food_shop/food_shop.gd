@@ -48,6 +48,7 @@ var _slot_count := MINIMUM_SLOTS
 
 
 func _ready() -> void:
+	window.set_content($Body)
 	super()
 	for slot in range(CELLS):
 		_cell(slot).pressed.connect(_select_slot.bind(slot))

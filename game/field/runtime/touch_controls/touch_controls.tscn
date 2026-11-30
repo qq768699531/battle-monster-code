@@ -44,6 +44,8 @@ offset_bottom = 240.0
 mouse_filter = 2
 
 [node name="Left" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b0")
+base_offset = Vector2(-7, -10)
 key = -3
 style_mask = 1
 press_offset = Vector2(-1, 0)
@@ -54,6 +56,8 @@ offset_bottom = 210.0
 register_touch = false
 
 [node name="Up" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b1")
+base_offset = Vector2(-10, -7)
 key = -1
 style_mask = 1
 press_offset = Vector2(0, -1)
@@ -64,6 +68,9 @@ offset_bottom = 177.0
 register_touch = false
 
 [node name="Right" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b0")
+base_offset = Vector2(-7, -10)
+base_flip_h = true
 key = -4
 style_mask = 1
 press_offset = Vector2(1, 0)
@@ -74,6 +81,9 @@ offset_bottom = 210.0
 register_touch = false
 
 [node name="Down" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b1")
+base_offset = Vector2(-10, -7)
+base_flip_v = true
 key = -2
 style_mask = 1
 press_offset = Vector2(0, 1)
@@ -92,6 +102,10 @@ offset_right = 380.0
 offset_bottom = 210.0
 
 [node name="Clear" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b14")
+icon_offset = Vector2(-9, -3)
 visible = false
 key = -16
 style_mask = 2
@@ -101,6 +115,10 @@ offset_right = 395.0
 offset_bottom = 150.0
 
 [node name="Menu" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b12")
+icon_offset = Vector2(-12, -3)
 key = -16
 style_mask = 4
 offset_left = 345.0
@@ -109,6 +127,10 @@ offset_right = 385.0
 offset_bottom = 165.0
 
 [node name="Help" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b11")
+icon_offset = Vector2(-12, -3)
 key = -10
 style_mask = 4
 offset_left = 10.0
@@ -117,6 +139,10 @@ offset_right = 50.0
 offset_bottom = 116.0
 
 [node name="Action" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b13")
+icon_offset = Vector2(-12, -3)
 key = 42
 style_mask = 4
 offset_left = 60.0
@@ -125,6 +151,10 @@ offset_right = 100.0
 offset_bottom = 116.0
 
 [node name="Network" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b10")
+icon_offset = Vector2(-12, -3)
 key = 48
 style_mask = 8
 offset_left = 350.0
@@ -133,78 +163,14 @@ offset_right = 390.0
 offset_bottom = 115.0
 
 [node name="Exit" parent="." instance=ExtResource("2")]
+base_texture = SubResource("Atlas_b3")
+base_offset = Vector2(-18, -18)
+icon_texture = SubResource("Atlas_b9")
+icon_offset = Vector2(-9, -3)
 key = 35
 style_mask = 16
 offset_left = 355.0
 offset_top = 25.0
 offset_right = 395.0
 offset_bottom = 65.0
-
-[node name="Base" parent="Left/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b0")
-offset = Vector2(-7, -10)
-[node name="Icon" parent="Left/Anchor/Visuals" index="3"]
-visible = false
-
-[node name="Base" parent="Up/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b1")
-offset = Vector2(-10, -7)
-[node name="Icon" parent="Up/Anchor/Visuals" index="3"]
-visible = false
-
-[node name="Base" parent="Right/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b0")
-offset = Vector2(-7, -10)
-flip_h = true
-[node name="Icon" parent="Right/Anchor/Visuals" index="3"]
-visible = false
-
-[node name="Base" parent="Down/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b1")
-offset = Vector2(-10, -7)
-flip_v = true
-[node name="Icon" parent="Down/Anchor/Visuals" index="3"]
-visible = false
-
-[node name="Base" parent="Menu/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Menu/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b12")
-offset = Vector2(-12, -3)
-
-[node name="Base" parent="Clear/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Clear/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b14")
-offset = Vector2(-9, -3)
-
-[node name="Base" parent="Help/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Help/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b11")
-offset = Vector2(-12, -3)
-
-[node name="Base" parent="Action/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Action/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b13")
-offset = Vector2(-12, -3)
-
-[node name="Base" parent="Network/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Network/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b10")
-offset = Vector2(-12, -3)
-
-[node name="Base" parent="Exit/Anchor/Visuals" index="1"]
-texture = SubResource("Atlas_b3")
-offset = Vector2(-18, -18)
-[node name="Icon" parent="Exit/Anchor/Visuals" index="3"]
-texture = SubResource("Atlas_b9")
-offset = Vector2(-9, -3)
 

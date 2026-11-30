@@ -1,4 +1,6 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
+
+@onready var window: Control = $Window
 
 ## 原生初始精灵选择的第一级：`Game_Character_Select`（`GAME_STATE_CHARACTER_SELECT_15`，六个流派
 ## 候选的立绘）。第二级 `GAME_STATE_BOOK_MONSTER_16` 与图鉴是同一张页，落点是
@@ -19,6 +21,7 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 ## Box2 确认框的页面状态：原生 `current_state_index_bits+1`（`Game_Character_Select_mKeyPressed`），
@@ -65,7 +68,7 @@ var _closing_confirm := false
 
 
 func _ready() -> void:
-	super()
+	window.set_content($Body)
 	set_process_input(true)
 	_catalog = AssetCatalog.load_gameplay_catalog()
 	$Confirm.transition_finished.connect(_confirm_finished)
@@ -85,7 +88,7 @@ func present(names: Array[String], choice: int = 0) -> bool:
 	_enter_mastery(choice)
 	if not visible:
 		visible = true
-		open_window()
+		window.open_window()
 	return true
 
 
@@ -182,15 +185,15 @@ func _confirm_key(keycode: int) -> bool:
 
 
 func _enter_mastery(choice: int) -> void:
-	window_size = MASTERY_WINDOW
-	$Bounds/Title.text = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_TITLE)
-	($Content/MasteryPage/Headline as Control).text = _mastery_headline()
+	window.window_size = MASTERY_WINDOW
+	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_TITLE))
+	($Window/Content/Body/MasteryPage/Headline as Control).text = _mastery_headline()
 	_selected = clampi(choice, 0, MASTERY_ROWS - 1)
 	_render_mastery()
 
 
 func _render_mastery() -> void:
-	($Content/MasteryPage/Notice as Control).text = _mastery_notice()
+	($Window/Content/Body/MasteryPage/Notice as Control).text = _mastery_notice()
 	for index in MASTERY_ROWS:
 		var slot: Control = _mastery_row(index)
 		var focused := index == _selected
@@ -239,7 +242,7 @@ func _open_confirm() -> void:
 	_render_confirm()
 	var confirm := $Confirm as Control
 	confirm.show()
-	confirm.open_window()
+	confirm.window.open_window()
 
 
 ## 关框回列表：原生把框相位写 −1 起收拢（`Menu_win_Box2_DrawWindow` 每帧 ±1），
@@ -249,7 +252,7 @@ func _close_confirm() -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
 	_closing_confirm = true
-	($Confirm as Control).close_window()
+	($Confirm as Control).window.close_window()
 
 
 ## 确认框正在收拢：宿主（`field_runtime.submit_mastery`）这段时间不得提交。
@@ -300,6 +303,6 @@ func _confirm_finished(opened: bool) -> void:
 
 
 func _mastery_row(index: int) -> Control:
-	return $Content/MasteryPage.get_node("Row%d" % index) as Control
+	return $Window/Content/Body/MasteryPage.get_node("Row%d" % index) as Control
 
 

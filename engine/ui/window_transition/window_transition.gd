@@ -170,6 +170,17 @@ func set_title(value: String) -> void:
 
 ## 把页面内容组件挂进窗口内容区：内容在页面 tscn 里是页面根的直属子节点，
 ## 运行期才交给窗口，避免在 `.tscn` 里写入实例内部节点（导出会丢）。
+## 窗框整体透明度（设置页按相位淡入淡出）：组件参数，页面不改 Bounds。
+func set_chrome_alpha(alpha: float) -> void:
+	$Bounds.modulate.a = alpha
+
+
+## 标题区图标（世界地图/传送页）：组件参数，页面不再覆盖 Bounds 内部节点。
+func set_title_icon(texture: Texture2D) -> void:
+	$Bounds/TitleIcon.texture = texture
+	$Bounds/TitleIcon.visible = texture != null
+
+
 func set_content(node: Control) -> void:
 	if node.get_parent() != $Content:
 		node.reparent($Content, false)
