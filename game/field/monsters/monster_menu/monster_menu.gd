@@ -22,7 +22,8 @@ const MESSAGES := [Msg.Id.MONSTER_MIX, Msg.Id.MONSTER_ENCHANT]
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	# `Body` 的挂载由 `field_window._ready` 统一做（先存 `body` 再 `set_content`）；
+	# 子页再提前挂一次会把 `$Body` 搬走，`super()` 里拿到 null 就崩在 `set_content` 的 `get_parent()`。
 	super()
 	for index in range(ACTIONS.size()):
 		var card: Button = get_node("Window/Content/Body/Option%d" % index)

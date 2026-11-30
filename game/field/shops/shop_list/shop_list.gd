@@ -40,7 +40,8 @@ var _story: Object
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	# `Body` 的挂载由 `field_window._ready` 统一做；子页别再提前 `set_content($Body)`，
+	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	super()
 	for index in range(MAX_ROWS):
 		_card(index).pressed.connect(_select.bind(index))

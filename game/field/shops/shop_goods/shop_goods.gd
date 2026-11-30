@@ -83,7 +83,8 @@ var _click_armed := false
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	# `Body` 的挂载由 `field_window._ready` 统一做；子页别再提前 `set_content($Body)`，
+	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	# 原版买／卖页的装备／道具页签是 3 行 18 格（`Field_Item_DrawList:274-289` 的页签行数表）；
 	# 技能书页签 3 才是 2 行。先把可见行数改掉，再连格子信号。
 	visible_rows = 3
