@@ -98,6 +98,8 @@ var _last_title_frame: int:
 var _last_title_animation: int:
 	get: return _title._last_title_animation
 	set(value): _title._last_title_animation = value
+## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
+var _last_paint: Dictionary = {}
 var _slot_progress: Array[Dictionary] = []
 var _title_flash: Node2D:
 	get: return _title._title_flash
@@ -161,6 +163,10 @@ func _process(delta: float) -> void:
 		return
 	var tick: Dictionary = _runtime.tick(delta)
 	if tick.is_empty():
+		# 命中区按「最新状态」每帧重摆：状态刚切换时按钮池不能还挂着上一屏的区域，
+		# 否则新画面刚出现的第一次点击会落在旧区域外面。
+		if not _last_paint.is_empty():
+			_bind_hit_areas(_last_paint)
 		return
 	_apply_effects(tick.effects)
 	if _field != null:
@@ -186,7 +192,7 @@ func _advance_startup_preload() -> void:
 
 
 ## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
-## Prime 页交给运行时；鼠标与触控不经过这里（它们是 Control 的 `gui_input`）。
+## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
@@ -309,8 +315,23 @@ func _render(paint: Dictionary) -> void:
 		_slot_window_state = int(paint.get("window_state", 4))
 	_background.present(paint.scene, _captured_background, _slot_window_state)
 	_prime_view.present(paint)
-	if paint.scene == PrimeTitleRuntime.TITLE and bool(paint.menu_open) and not paint.regions.is_empty():
-		_prime_view.bind_regions(_title.menu_regions(int(paint.selected), self))
+	_bind_hit_areas(paint)
+	_last_paint = paint
+	queue_redraw()
+
+
+## 命中区（GUI 按钮池）按当前 paint 重摆。每帧都调：页面自己的 `present()` 只在 tick 里跑，
+## 命中区不能等下一个 tick，否则状态刚切换时第一次点击会落在上一屏的旧区域上。
+func _bind_hit_areas(paint: Dictionary) -> void:
+	if paint.scene == PrimeTitleRuntime.TITLE:
+		# 标题页的命中区是运行时自己产出的：菜单未开时是一整块「TOUCH THE SCREEN」，
+		# 菜单开了才有逐项区域（用标题视图的实际矩形）。
+		if bool(paint.menu_open):
+			_prime_view.bind_regions(_title.menu_regions(int(paint.selected), self))
+		else:
+			var title_regions: Array[Dictionary] = []
+			title_regions.assign(paint.regions)
+			_prime_view.bind_regions(title_regions)
 	elif paint.scene in [PrimeTitleRuntime.SETTINGS, PrimeTitleRuntime.SAVE_SELECT]:
 		_prime_view.bind_regions(_prime_view.regions)
 	if paint.scene == PrimeTitleRuntime.NETWORK and paint.get("network_battle_zone", false):
@@ -319,7 +340,6 @@ func _render(paint: Dictionary) -> void:
 			paint.scene in [PrimeTitleRuntime.NOT_MEM, PrimeTitleRuntime.NOT_SPACE,
 				PrimeTitleRuntime.NETWORK]:
 		_prime_view.bind_regions(_prime_view.regions)
-	queue_redraw()
 
 
 ## `logo` 动画 1.55 s 的方法轨到这里：走 `AudioManager` 而不是在场景里塞 `AudioStreamPlayer`，
