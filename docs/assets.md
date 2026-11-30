@@ -236,6 +236,9 @@ battle/
 - 战斗背景是生成物：图集保留原生 identity（`battle/presentation/backdrops/atlas/map1_a_1.webp`），
   场景按背景号分目录（`backdrops/map11/{back,ground,front,top}.tscn`）；两者都由迁移期的生成脚本从
   `obj/map<N>.ani` + fbm 生成（脚本不入库），31 号沿用迁移时的 `castle_*`
+  生成时要按 ANI 图层的 `mode` 挂原生混合材质：`map1` 的 d 层是 mode 7
+  （LINEAR_DODGE），用 `native_touch_blend.gdshader` + `native_mode = 22`，否则黑底按普通
+  混合盖成黑色斜带
 
 ## 目录只有两种角色
 
