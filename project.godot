@@ -52,3 +52,7 @@ locale/fallback="zh_CN"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[editor]
+
+export/convert_text_resources_to_binary=false

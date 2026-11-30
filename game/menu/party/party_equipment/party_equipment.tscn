@@ -41,8 +41,6 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Window" parent="." instance=ExtResource("window")]
-[node name="Title" parent="Window/Bounds" index="4"]
-text = "装备道具"
 [node name="Category" type="TextureRect" parent="Window/Content"]
 offset_left = 95.0
 offset_top = 21.0
@@ -119,4 +117,3 @@ offset_left = 95.0
 offset_top = 164.0
 offset_right = 307.0
 offset_bottom = 223.0
-[editable path="Window"]
