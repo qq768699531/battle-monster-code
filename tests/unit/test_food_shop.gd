@@ -31,10 +31,11 @@ func _page(money: int, inventory: Dictionary) -> Control:
 	return page
 
 
-## 食物制作页声明的 `keep_previous`：商店列表窗由窗口栈收起来（不出栈），关页后自动恢复显示。
-func test_food_page_keeps_the_previous_window() -> void:
+## 单窗口由宿主收起商店列表「整页」完成（`field_runtime._open_food_shop`）；食物页自己
+## 不再声明 `keep_previous`——那套只看同宿主的栈规则管不到跨页面的窗口。
+func test_food_page_does_not_rely_on_the_window_stack() -> void:
 	var page: Control = FoodShopScene.instantiate()
-	assert_true(page.window.keep_previous, "食物制作页要把商店窗留在窗口栈里")
+	assert_false(page.window.keep_previous, "食物制作页不靠 keep_previous 收起商店窗")
 	page.free()
 
 

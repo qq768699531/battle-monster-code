@@ -1874,7 +1874,7 @@ func _open_food_shop() -> void:
 
 
 ## 原生 `Field_Item_Food_mRun`：关窗 −4 → `SetNext(ITEM_LIST, 2)`（光标回第三行）。
-## 商店列表页由窗口栈恢复（食物页声明的 `keep_previous`）；这里只把它重排到第三行。
+## 商店列表页整页恢复：光标放回第三行，窗口重新打开。
 func _close_food_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
 		remove_child(food_view)
