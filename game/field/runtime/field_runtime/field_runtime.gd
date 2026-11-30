@@ -1879,7 +1879,8 @@ func _close_food_shop() -> void:
 		food_view.queue_free()
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
-		shop_view.call("present", story, _assets, shop_mode_code, 2)
+		# 窗口由窗口栈恢复（食物页声明 `keep_previous`）；这里只把光标放回第三行。
+		shop_view.call("restore_cursor", 2)
 	else:
 		_close_shop()
 		return

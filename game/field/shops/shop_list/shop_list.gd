@@ -77,6 +77,12 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	window.open_window()
 
 
+## 从食物制作页回来：窗口由窗口栈恢复，这里只把光标放回第三行并重画，不重开窗口。
+func restore_cursor(index: int) -> void:
+	cursor = clampi(index, 0, maxi(0, entries.size() - 1))
+	_render()
+
+
 func handle_key(key: String) -> bool:
 	if $Goods.visible:
 		return $Goods.handle_key(key)

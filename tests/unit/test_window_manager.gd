@@ -10,6 +10,7 @@ const WindowScript = preload("res://engine/ui/window_transition/window_transitio
 const Manager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 const RuntimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 
 var _host: Control
 var _first: Control
@@ -190,15 +191,38 @@ func test_prime_pages_take_the_window_slot() -> void:
 	add_child_autofree(host)
 	host.add_child(view)
 	var settings: Control = view.get_node("Settings")
-	settings.messages = {213: "环境设定"}
-	view.present({"scene": RuntimeConstants.SETTINGS, "window_state": 2})
+	settings.configure(AssetCatalog)
+	var window: Control = settings.get_node("Window")
+	var settings_values: Dictionary = PrimeSettingsStore.DEFAULTS.duplicate(true)
+	view.present({"scene": RuntimeConstants.SETTINGS, "window_state": 2,
+		"settings": settings_values})
 	await get_tree().process_frame
-	assert_eq(UiWindows.top(Manager.Kind.WINDOW), settings, "环境设定窗占窗口槽")
+	assert_eq(UiWindows.top(Manager.Kind.WINDOW), window, "环境设定窗占窗口槽")
 	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
-	assert_eq(shade.get_parent(), view, "背景层挂在 PrimeView 这一层")
-	assert_eq(shade.get_index() + 1, settings.get_index(), "背景层排在环境设定窗前面")
+	assert_eq(shade.get_parent(), settings, "背景层挂在窗层所在的宿主（环境设定页）")
+	assert_eq(shade.get_index() + 1, window.get_index(), "背景层排在环境设定窗前面")
 	view.present({"scene": RuntimeConstants.TITLE, "window_state": 0,
 		"menu_open": true, "frame": 0})
+	await get_tree().process_frame
 	assert_false(UiWindows.any_open(), "回标题页就出栈")
 	assert_eq(UiWindows.top(Manager.Kind.WINDOW), null)
+
+## 原生一帧只有一扇窗口（Box4），换页时旧窗会被收起：窗口跨宿主也照样互相顶掉。
+## 商店列表 → 食物制作就是两个页面各自的窗口（宿主不同），不能叠着显示。
+func test_a_window_in_another_host_replaces_the_first() -> void:
+	var other_host := Control.new()
+	other_host.size = Vector2(400, 240)
+	add_child_autofree(other_host)
+	var second: Control = WindowScene.instantiate()
+	other_host.add_child(second)
+	second.hide()
+	# 食物制作页那类「旧的还要回来」的窗口：关掉后旧窗由栈恢复显示。
+	second.keep_previous = true
+	_open(_first)
+	_open(second)
+	assert_false(_first.visible, "跨宿主也只允许一扇窗口可见")
+	assert_true(second.visible, "新页面的窗口接管")
+	second.hide()
+	await get_tree().process_frame
+	assert_true(_first.visible, "关掉新窗口后，旧页面的窗口恢复显示")
