@@ -1,5 +1,6 @@
 extends Node2D
 ## 标题背景：只更新投影与颜色，不改 Scene 几何。
+## LOGO 状态 `Fill` 填白（原版开机画面就是白底），其余场景填黑。
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 var scene := -1

@@ -1,6 +1,13 @@
 extends Node2D
 ## Main：标题、选档、Prime 页面与 Field/Battle 的宿主。
 ## 显示倍率只在这里设置；业务状态交给各 runtime 与模型脚本。
+##
+## 启动链路：`_runtime.start()` → 欢迎页（计时满 3000 ms 才认确定键）→ NetDsp 本地存档检查 →
+## 开机 LOGO（149 帧 × 50 ms = 7.45 s）→ TITLE。状态在 `startup_runtime.gd`，画面由 `background`／
+## `title_visual`／`prime_view` 三个视图各自消费同一份 `paint`。
+##
+## 时钟：`_runtime.tick()` 按 `_interval_ms` 推进，失焦时 `_runtime.pause()`；`Title` 的 AnimationPlayer
+## 不在这套时钟里，按真实时间走——两边漂移的后果见 `_notification()` 与 `title_visual.gd` 的注释。
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -262,6 +269,11 @@ func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
 	return true
 
 
+## 焦点：只暂停业务状态机。`Title` 的 AnimationPlayer 不在 `_runtime` 里，它按真实时间继续跑。
+## 启动 LOGO 期间这就漂了：`logo` 动画 7.45 s 的末尾把第三段两枚徽章设成不可见，而状态机停在失焦那一帧，
+## 白底要一直露到它补完剩余帧（「第三段提前消失 + 白屏」）。场景级停动画走 `BigScenes`（见 `_ready()`）。
+## 修法（未落地）：失焦时把 `Title` 子树里的 AnimationPlayer 一起 pause、回来再 play；别改 `process_mode`，
+## 那是 `BigScenes` 的场景级开关。Godot 4.7.2 实测 `pause()` 保持位置、无参 `play()` 从原位续播。
 func _notification(what: int) -> void:
 	if _runtime == null:
 		return

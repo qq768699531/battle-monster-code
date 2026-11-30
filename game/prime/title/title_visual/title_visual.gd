@@ -6,6 +6,10 @@ extends Node2D
 ## 标题的「入场→循环」用 `current_animation` 轨道接力——animation 轨道在父动画结束时会把子
 ## 播放器一起停掉，循环接不上；而父动画一停，Godot 又把 `current_animation` 还原成该轨道的
 ## 第一个键，所以 `menu_open` 也写一条 action_001，菜单收起、重新入场时循环不会掉回入场。
+##
+## 开机 LOGO 的三段也在这条 `logo` 动画里：elogo 0–1.35 s → ensony 1.35–4.4 s → 评级徽章 4.4–7.45 s，
+## 第三段只有右上角两枚徽章（`Grade`／`GradeDetail`），动画末尾把两条可见性轨写成 false；LOGO 期间背景
+## 走白底（`background.gd`）。这个播放器按真实时间走，不受 `PrimeTitleRuntime.pause()` 影响。
 
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 ## 原生 `Prime_Title_Draw` 的动作 1/2 从 `run_counter+5` 帧起画；标题入场（run_counter 0）

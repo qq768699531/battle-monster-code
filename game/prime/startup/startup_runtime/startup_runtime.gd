@@ -1,5 +1,9 @@
 extends RefCounted
 ## 启动流程（阈值提示、转场）的状态机。
+##
+## 链路：`INIT` → `NOT_MEM`（欢迎页，计时满 3000 ms 才认确定键）→ `NET_DSP`（本地存档存储检查）→
+## `LOGO` → `TITLE`。`LOGO` 每帧 50 ms 共 149 帧 = 7.45 s，与 `title_visual.tscn` 的 `logo` 动画等长，
+## 但两边的钟不同：状态机可暂停、动画按真实时间推进（见 `entry.gd` 的 `_notification()`）。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
@@ -65,6 +69,7 @@ func run(context: RefCounted, effects: Array[Dictionary]) -> bool:
 		storage_check_pending = true
 		effects.append({"kind": "startup-storage-check"})
 	if context.scene == C.LOGO:
+		# 149 帧 × 50 ms = 7.45 s：第 31 帧起播 Logo.ogg，跑完才切标题（帧阈值不等于时长，两者别混用）。
 		if context.frame == 31:
 			effects.append({"kind": "audio-request", "resource_id": 152})
 		if context.frame > 148:

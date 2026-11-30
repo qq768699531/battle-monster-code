@@ -1,6 +1,10 @@
 extends "res://game/prime/data/runtime_state/runtime_state.gd"
 ## 标题选单的状态机：场景切换、动画相位、请求与提示。
 ## 不含绘制；视图由 PrimeView 与各 *_view 消费。
+##
+## 时钟：`tick()` 每 `_interval_ms` 走一帧，一次至多推进 1 帧（`frame += 1` 只对白名单场景）；`_accumulated_ms`
+## 用 `fmod` 留余数，单帧长于一个 interval 的部分丢掉，所以状态机会落后真实时间。`pause()`（失焦）让 tick
+## 直接返回空，`resume()` 只把 `_accumulated_ms` 清零，不补帧。
 
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 
