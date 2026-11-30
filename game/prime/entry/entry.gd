@@ -82,7 +82,6 @@ var _field_prime_page: bool:
 	get:
 		return _field != null and _field.menu_open and \
 			(_field.menu_view.settings_open or _field.menu_view.help_open)
-var _touch_index := -1
 var _prime_view_configured := false
 var _slot_window_state := 0
 var _capture_viewport: SubViewport:
@@ -105,6 +104,7 @@ var _title_flash: Node2D:
 
 
 func _ready() -> void:
+	_prime_view.region_pressed.connect(_on_region_pressed)
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
 	_startup_preload = StartupPreload.new()
@@ -187,48 +187,6 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and _field != null and not _field_prime_page:
 		if _field.handle_key(event):
 			get_viewport().set_input_as_handled()
-		return
-	# GUI may consume release after a touch opened a different view.
-	if event is InputEventScreenTouch:
-		if event.pressed and not event.canceled:
-			if _touch_index == -1:
-				_touch_index = event.index
-		elif event.index == _touch_index:
-			var handled := _handle_pointer(event.position, "up")
-			_touch_index = -1
-			if handled:
-				get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and not event.pressed and \
-			event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
-		if _handle_pointer(event.position, "up"):
-			get_viewport().set_input_as_handled()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		if event.index != _touch_index:
-			return
-		var phase := "down" if event.pressed and not event.canceled else "up"
-		if phase == "up":
-			_touch_index = -1
-		if _handle_pointer(event.position, phase):
-			get_viewport().set_input_as_handled()
-		return
-	if event is InputEventScreenDrag:
-		if event.index == _touch_index and _handle_pointer(event.position, "move"):
-			get_viewport().set_input_as_handled()
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.device == InputEvent.DEVICE_ID_EMULATION:
-			return
-		if _handle_pointer(event.position, "down" if event.pressed else "up"):
-			get_viewport().set_input_as_handled()
-		return
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		if event.device != InputEvent.DEVICE_ID_EMULATION and \
-				_handle_pointer(event.position, "move"):
-			get_viewport().set_input_as_handled()
-		return
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -258,32 +216,14 @@ func _prime_keycode(keycode: int) -> int:
 	return PrimeTitleRuntime.keycode_to_native(keycode)
 
 
-func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
-	# 野外／菜单的点击全走 Control（GUI）；这里不再做坐标映射，也不往 Prime 运行时送。
-	if _field != null and not _field_prime_page:
-		return false
-	if _runtime == null:
-		return false
-	var point := get_global_transform_with_canvas().affine_inverse() * viewport_position
-	if _runtime.boundary_target >= 0:
-		return true
-	_runtime.touch(phase, int(point.x), int(point.y))
-	return true
-
-
-## 焦点不是暂停：这个游戏没有 pause，切窗只丢掉「按住」的输入（抬起事件不会再来）。
-## 计时、动画与音乐都继续走；Android 切后台被冻结是 OS 层的事，不进游戏逻辑。
-func _notification(what: int) -> void:
+## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数）。
+func _on_region_pressed(key: int, repeats: int) -> void:
 	if _runtime == null:
 		return
-	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if _startup_preload != null:
-			_startup_preload.release()
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_touch_index = -1
-		_runtime.release_input()
-		if _field != null:
-			_field.release_input()
+	for _index in range(maxi(repeats, 1)):
+		_runtime.key_down(key)
+		if repeats > 1:
+			_runtime.key_down(0)
 
 
 func _load_resources() -> void:
@@ -363,15 +303,15 @@ func _render(paint: Dictionary) -> void:
 	_background.present(paint.scene, _captured_background, _slot_window_state)
 	_prime_view.present(paint)
 	if paint.scene == PrimeTitleRuntime.TITLE and bool(paint.menu_open) and not paint.regions.is_empty():
-		_runtime._regions.assign(_title.menu_regions(int(paint.selected), self))
+		_prime_view.bind_regions(_title.menu_regions(int(paint.selected), self))
 	elif paint.scene in [PrimeTitleRuntime.SETTINGS, PrimeTitleRuntime.SAVE_SELECT]:
-		_runtime._regions.assign(_prime_view.regions)
+		_prime_view.bind_regions(_prime_view.regions)
 	if paint.scene == PrimeTitleRuntime.NETWORK and paint.get("network_battle_zone", false):
-		_runtime._regions.assign(_prime_view.regions)
+		_prime_view.bind_regions(_prime_view.regions)
 	if paint.get("modal_state", 0) != 0 or paint.get("warning_kind", 0) != 0 or \
 			paint.scene in [PrimeTitleRuntime.NOT_MEM, PrimeTitleRuntime.NOT_SPACE,
 				PrimeTitleRuntime.NETWORK]:
-		_runtime.set_modal_regions(_prime_view.regions)
+		_prime_view.bind_regions(_prime_view.regions)
 	queue_redraw()
 
 

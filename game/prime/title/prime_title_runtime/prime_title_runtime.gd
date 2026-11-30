@@ -28,25 +28,6 @@ func key_up() -> void:
 	_push_key(0)
 
 
-func touch(kind: String, x: int = 0, y: int = 0) -> void:
-	if kind not in ["down", "move", "up"]:
-		push_error("Unknown touch event: %s" % kind)
-		return
-	if kind == "up":
-		_last_touch = Vector2i(-1000, -1000)
-	else:
-		var point := Vector2i(x, y)
-		if kind == "move" and absi(x - _last_touch.x) <= 7 and absi(y - _last_touch.y) <= 7:
-			return
-		_last_touch = point
-	_push_touch(_last_touch)
-
-
-## 失焦时按键／手指的抬起事件不会再来：只丢掉「按住」的状态，不停任何计时。
-func release_input() -> void:
-	_clear_input()
-
-
 func dismiss_boundary() -> void:
 	if boundary_target < 0:
 		push_error("There is no unavailable Prime target to dismiss.")
@@ -119,7 +100,6 @@ func tick(delta: float) -> Dictionary:
 	var elapsed_ms := _accumulated_ms
 	_accumulated_ms = fmod(_accumulated_ms, _interval_ms)
 	_pending_effects.clear()
-	_dispatch_touches()
 	while not _keys.is_empty():
 		_dispatch_key(_keys.pop_front())
 
@@ -150,7 +130,6 @@ func tick(delta: float) -> Dictionary:
 			warning_kind = 0
 			warning_state = 0
 			warning_text = ""
-	_regions = paint.regions.duplicate(true)
 	effects.append_array(_pending_effects)
 	return {
 		"elapsed_ms": elapsed_ms,
@@ -183,23 +162,6 @@ static func keycode_to_native(keycode: int) -> int:
 
 static func title_layout(selection: int, opening: int, highlight: int) -> Dictionary:
 	return TitleRuntime.title_layout(selection, opening, highlight)
-
-
-func _dispatch_touches() -> void:
-	while not _touches.is_empty():
-		var point: Vector2i = _touches.pop_front()
-		if point == Vector2i(-1000, -1000):
-			key_down(0)
-			continue
-		for index in range(_regions.size() - 1, -1, -1):
-			var region: Dictionary = _regions[index]
-			if point.x < region.x or point.x >= region.x + region.width or \
-					point.y < region.y or point.y >= region.y + region.height:
-				continue
-			for repeat in range(region.repeats):
-				key_down(region.key)
-				if region.repeats > 1:
-					key_down(0)
 
 
 func _dispatch_key(raw_key: int) -> void:
@@ -334,24 +296,12 @@ func _paint() -> Dictionary:
 	return paint
 
 
-func set_modal_regions(regions: Array[Dictionary]) -> void:
-	_regions = regions.duplicate(true)
-
-
 func _push_key(key: int) -> void:
 	if _keys.size() == 20:
 		_keys.pop_front()
 	_keys.push_back(key)
 
 
-func _push_touch(point: Vector2i) -> void:
-	if _touches.size() == 20:
-		_touches.pop_front()
-	_touches.push_back(point)
-
-
 func _clear_input() -> void:
 	_keys.clear()
-	_touches.clear()
 	_held_key = 0
-	_last_touch = Vector2i(-1000, -1000)

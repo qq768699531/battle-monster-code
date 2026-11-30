@@ -58,8 +58,6 @@ var network_battle_zone: bool:
 
 var boundary_target := -1
 
-var _regions: Array[Dictionary] = []
-
 var frame := 0
 
 var network_menu_open: bool:
@@ -96,7 +94,6 @@ var page_scroll: int:
 
 var scene := LOGO
 
-var _touches: Array[Vector2i] = []
 
 var title_animation_frame: int:
 	get: return title_runtime.title_animation_frame
@@ -106,7 +103,6 @@ var network_entry_request: bool:
 	get: return network_runtime.network_entry_request
 	set(value): network_runtime.network_entry_request = value
 
-var _last_touch := Vector2i(-1000, -1000)
 
 var startup_elapsed_ms: float:
 	get: return startup_runtime.startup_elapsed_ms

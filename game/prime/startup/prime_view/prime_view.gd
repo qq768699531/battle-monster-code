@@ -31,9 +31,26 @@ extends Node2D
 @onready var _notice: Node = $Notice
 @onready var _request: Node = $Request
 @onready var _slots: Node = $Slots
+@onready var _region_buttons: Control = $RegionButtons
+
+## 命中区按钮被点到：转给 `entry` 按原生键码派发（`repeats` 是同一区域连按次数）。
+signal region_pressed(key: int, repeats: int)
 
 var regions: Array[Dictionary] = []
 var last_error := ""
+
+
+func _ready() -> void:
+	_region_buttons.activated.connect(_on_region_activated)
+
+
+## 把当前帧的命中区交给按钮池；坐标是本层坐标（Prime 层在原点）。
+func bind_regions(regions_to_bind: Array[Dictionary]) -> void:
+	_region_buttons.bind(regions_to_bind)
+
+
+func _on_region_activated(key: int, repeats: int) -> void:
+	region_pressed.emit(key, repeats)
 
 
 ## 各页自己装自己的贴图／文案；任何一页失败就把它自己的 `last_error` 交出去。
@@ -64,6 +81,8 @@ func present(paint: Dictionary) -> void:
 				regions.assign(page_regions)
 				break
 	visible = _any_page_visible() or _dialogs.overlay_active(paint)
+	# 命中区变成真实控件：本帧汇总出来的矩形摆到按钮池上，点击走 GUI。
+	_region_buttons.bind(regions)
 
 
 ## 每个子页自己决定 `visible`；整层只在有页时渲染，比维护一张场景号清单更不容易漏。
