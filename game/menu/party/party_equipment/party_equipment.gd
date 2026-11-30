@@ -11,7 +11,7 @@ func _ready() -> void:
 			host.party_equip_open = false
 			host._render_content())
 	for slot in range(18):
-		var button: Button = %Grid.get_child(slot)
+		var button: Button = $Window/Content/Grid.get_child(slot)
 		button.pressed.connect(func():
 			host._select_party_equipment(_first_index + slot))
 
@@ -56,12 +56,12 @@ func _render_party_equipment() -> void:
 	_first_index = first_row * 6
 	host.equipment_scroll_start = _first_index
 	$Window/Bounds/Title.text = host._menu_text(76)
-	%Count.present("%d/%d" % [rows.size(), capacity])
+	$Window/Content/Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
-	(%Money as CurrencyAmount).present_balance(balance)
+	($Window/Content/Money as CurrencyAmount).present_balance(balance)
 	for slot in range(18):
 		var index := _first_index + slot
-		var cell := %Grid.get_child(slot) as ItemCell
+		var cell := $Window/Content/Grid.get_child(slot) as ItemCell
 		var selected: bool = index == host.selected_equipment_index
 		var frame: Texture2D = host._party_frames[1 if selected else 0]
 		var icon: Texture2D = null
@@ -79,6 +79,6 @@ func _render_party_equipment() -> void:
 		cell.present_cell(icon, frame, selected, grade, quantity)
 	var selected: Dictionary = rows[host.selected_equipment_index] \
 		if host.selected_equipment_index < rows.size() else {}
-	%DetailFrame.present_id(int(selected.get("id", -1)),
+	$Window/Content/DetailFrame.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
-	host._pages.items._update_scrollbar(%Scrollbar, selected_row, capacity / 6)
+	host._pages.items._update_scrollbar($Window/Content/Scrollbar, selected_row, capacity / 6)
