@@ -102,11 +102,6 @@ func tick(delta: float) -> Dictionary:
 			run_passes += 1
 
 	advance_phases(delta)
-	# 栏位弹跳只在「窗口正文相位 + 栏位页可见」时走（原生按帧，这里按秒）。
-	var slot_page := scene == SAVE_SELECT or (scene == NETWORK and network_slot_page and \
-		not network_menu_open and not network_detail and not network_request_pending)
-	advance_slot_bounce(delta, slot_page and window_state in UI.BODY_PHASES and \
-		(scene != SAVE_SELECT or slot_substate == 0))
 	var paint := _paint(delta)
 	if warning_kind != 0:
 		paint["warning_kind"] = warning_kind
@@ -201,7 +196,6 @@ func _reset_page_state() -> void:
 	modal_state = 0
 	modal_selection = 0
 	slot_substate = 0
-	slot_animation_phase = 0
 	deletion_pending = false
 	_clear_input()
 

@@ -7,8 +7,8 @@ const PORTRAIT_COUNT := 3
 
 var _portrait_positions: Dictionary = {}
 var _portraits: Array[Node2D] = []
-@onready var _backings: Array[Control] = [$Backing0, $Backing1, $Backing2]
-@onready var _clips: Array[Control] = [$Clip0, $Clip1, $Clip2]
+@onready var _backings: Array[Control] = [$Bounce/Backing0, $Bounce/Backing1, $Bounce/Backing2]
+@onready var _clips: Array[Control] = [$Bounce/Clip0, $Bounce/Clip1, $Bounce/Clip2]
 
 
 func _ready() -> void:
@@ -20,13 +20,13 @@ func _ready() -> void:
 
 
 func configure(catalog: Object) -> bool:
-	$Empty.texture.atlas = catalog.load_sprite("common/ui_name/frame-003")
+	$Bounce/Empty.texture.atlas = catalog.load_sprite("common/ui_name/frame-003")
 	var icons: Texture2D = catalog.load_window_frame(7)
-	for icon in [$Occupied/LevelCaption, $Occupied/TimeCaption, $Occupied/TimeUnit]:
+	for icon in [$Bounce/Occupied/LevelCaption, $Bounce/Occupied/TimeCaption, $Bounce/Occupied/TimeUnit]:
 		icon.texture.atlas = icons
-	$Occupied/Trait.texture.atlas = catalog.load_sprite("common/ui_battle/frame-000")
-	var success: bool = $Empty.texture.atlas != null and icons != null and $Occupied/Trait.texture.atlas != null
-	for number in [$Occupied/Level, $Occupied/Party0, $Occupied/Party1, $Occupied/Party2, $Occupied/Time]:
+	$Bounce/Occupied/Trait.texture.atlas = catalog.load_sprite("common/ui_battle/frame-000")
+	var success: bool = $Bounce/Empty.texture.atlas != null and icons != null and $Bounce/Occupied/Trait.texture.atlas != null
+	for number in [$Bounce/Occupied/Level, $Bounce/Occupied/Party0, $Bounce/Occupied/Party1, $Bounce/Occupied/Party2, $Bounce/Occupied/Time]:
 		if not number.configure(catalog):
 			success = false
 	var gameplay: GameplayData = catalog.load_gameplay_catalog()
@@ -39,21 +39,21 @@ func configure(catalog: Object) -> bool:
 
 
 func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionary) -> void:
-	$Panel.call("present", "", active)
+	$Bounce/Panel.call("present", "", active)
 	material.set_shader_parameter("grayscale", not active)
-	$Selection.visible = true
+	$Bounce/Selection.visible = true
 	_present_selection(0 if active else 1)
-	$Empty.visible = not occupied
-	$Occupied.visible = occupied and not card.is_empty()
+	$Bounce/Empty.visible = not occupied
+	$Bounce/Occupied.visible = occupied and not card.is_empty()
 	for index in range(PORTRAIT_COUNT):
 		_backings[index].visible = occupied
 		_clips[index].visible = false
-	if not $Occupied.visible:
+	if not $Bounce/Occupied.visible:
 		return
-	$Occupied/Heading.text = card.heading
-	$Occupied/Heading.color = Color.WHITE if active else Color("#B3B3B3")
-	$Occupied/Trait.texture.region.position.x = $Occupied/Trait.texture.region.size.x * card.trait
-	$Occupied/Level.present("%02d" % card.level, 0 if active else 1)
+	$Bounce/Occupied/Heading.text = card.heading
+	$Bounce/Occupied/Heading.color = Color.WHITE if active else Color("#B3B3B3")
+	$Bounce/Occupied/Trait.texture.region.position.x = $Bounce/Occupied/Trait.texture.region.size.x * card.trait
+	$Bounce/Occupied/Level.present("%02d" % card.level, 0 if active else 1)
 	var members := MenuModel.native_party_order(progress)
 	for member in range(PORTRAIT_COUNT):
 		var level := 0
@@ -61,12 +61,17 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 			var monster: Dictionary = progress.monsters[int(members[member])]
 			level = int(monster.level)
 			_present_portrait(member, monster, active)
-		get_node("Occupied/Party%d" % member).present("%02d" % level, 0 if active else 1)
-	$Occupied/Time.visible = progress.has("playedTimeMs")
-	if $Occupied/Time.visible:
+		get_node("Bounce/Occupied/Party%d" % member).present("%02d" % level, 0 if active else 1)
+	$Bounce/Occupied/Time.visible = progress.has("playedTimeMs")
+	if $Bounce/Occupied/Time.visible:
 		var seconds := int(progress.playedTimeMs / 1000)
-		$Occupied/Time.present("%02d.%02d.%02d" % [int(seconds / 3600), int(seconds / 60) % 60, seconds % 60],
+		$Bounce/Occupied/Time.present("%02d.%02d.%02d" % [int(seconds / 3600), int(seconds / 60) % 60, seconds % 60],
 			0 if active else 1)
+
+
+## 换选中栏位时播一次弹跳：时间轴、帧步长、位移量都在 tscn 的 `bounce` 里。
+func play_bounce() -> void:
+	$AnimationPlayer.play(&"bounce")
 
 
 func release_portraits() -> void:
@@ -77,7 +82,7 @@ func release_portraits() -> void:
 
 
 func _present_selection(action: int) -> void:
-	var player: AnimationPlayer = $Selection.get_node("AnimationPlayer")
+	var player: AnimationPlayer = $Bounce/Selection.get_node("AnimationPlayer")
 	var name := AniAction.clip_name(player, action)
 	if player.current_animation != name:
 		player.play(name)

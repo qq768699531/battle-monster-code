@@ -5,7 +5,6 @@ const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd"
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 
 var save_slot_selected := 0
-var slot_animation_phase := 0
 var save_slots: Array[bool] = [false, false]
 var slot_substate := 0
 var deletion_pending := false
@@ -49,7 +48,6 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 			context.window_state = -1
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		save_slot_selected = 1 - save_slot_selected
-		slot_animation_phase = 0
 	elif key == UI.PanelKey.DELETE and save_slots[save_slot_selected]:
 		slot_substate = 1
 		context.modal_selection = 1
@@ -81,11 +79,6 @@ func positions(context: RefCounted) -> Array:
 		var offset: Vector2i = panel.position - geometry.window.position
 		result[0] += offset
 		result[1] += offset
-		var bouncing: bool = context.window_state in UI.BODY_PHASES and \
-			(context.scene != C.SAVE_SELECT or slot_substate == 0)
-		slot_animation_phase = context.slot_bounce_phase() if bouncing else 3
-		if bouncing and slot_animation_phase < 3:
-			result[save_slot_selected].y += -1 if slot_animation_phase == 1 else 1
 	return result
 
 

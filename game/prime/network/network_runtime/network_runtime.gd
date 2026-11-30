@@ -197,7 +197,6 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 				context._clear_input()
 			elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 				context.save_slot_selected = 1 - context.save_slot_selected
-				context.slot_animation_phase = 0
 			elif key == TouchCode.Key.OK and context.save_slots[context.save_slot_selected]:
 				network_request_pending = true
 				network_entry_request = true

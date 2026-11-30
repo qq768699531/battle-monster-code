@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://game/prime/slots/slot_card/slot_card.gd" id="1"]
 
@@ -12,6 +12,29 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/title/ui_select/ui_select.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+
+[sub_resource type="Animation" id="Bounce"]
+resource_name = "bounce"
+length = 0.2
+step = 0.05
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Bounce:position")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Vector2(0, 1), Vector2(0, -1), Vector2(0, 1), Vector2(0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="BounceLibrary"]
+_data = {
+&"bounce": SubResource("Bounce")
+}
 
 [sub_resource type="ShaderMaterial" id="Gray"]
 resource_local_to_scene = true
@@ -42,7 +65,9 @@ script = ExtResource("1")
 material = SubResource("Gray")
 texture_filter = 1
 
-[node name="Panel" parent="." instance=ExtResource("row")]
+[node name="Bounce" type="Node2D" parent="."]
+
+[node name="Panel" parent="Bounce" instance=ExtResource("row")]
 offset_right = 210.0
 offset_bottom = 83.0
 mouse_filter = 2
@@ -53,10 +78,10 @@ selected_border_width = 2
 background_color = Color(0, 0, 0, 1)
 selected_background = Color(0.05490196, 0.105882354, 0.18431373, 1)
 
-[node name="Selection" parent="." instance=ExtResource("6")]
+[node name="Selection" parent="Bounce" instance=ExtResource("6")]
 position = Vector2(171, 42)
 
-[node name="Backing0" parent="." instance=ExtResource("5")]
+[node name="Backing0" parent="Bounce" instance=ExtResource("5")]
 offset_left = 11.0
 offset_top = 45.0
 offset_right = 35.0
@@ -65,7 +90,7 @@ border_width = 0
 background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
-[node name="Backing1" parent="." instance=ExtResource("5")]
+[node name="Backing1" parent="Bounce" instance=ExtResource("5")]
 offset_left = 57.0
 offset_top = 45.0
 offset_right = 81.0
@@ -74,7 +99,7 @@ border_width = 0
 background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
-[node name="Backing2" parent="." instance=ExtResource("5")]
+[node name="Backing2" parent="Bounce" instance=ExtResource("5")]
 offset_left = 103.0
 offset_top = 45.0
 offset_right = 127.0
@@ -83,7 +108,7 @@ border_width = 0
 background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
-[node name="Clip0" type="Control" parent="."]
+[node name="Clip0" type="Control" parent="Bounce"]
 clip_contents = true
 offset_left = 12.0
 offset_top = 46.0
@@ -91,10 +116,10 @@ offset_right = 34.0
 offset_bottom = 68.0
 mouse_filter = 2
 
-[node name="PortraitAnchor" type="Marker2D" parent="Clip0"]
+[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip0"]
 position = Vector2(22, 0)
 
-[node name="Clip1" type="Control" parent="."]
+[node name="Clip1" type="Control" parent="Bounce"]
 clip_contents = true
 offset_left = 58.0
 offset_top = 46.0
@@ -102,10 +127,10 @@ offset_right = 80.0
 offset_bottom = 68.0
 mouse_filter = 2
 
-[node name="PortraitAnchor" type="Marker2D" parent="Clip1"]
+[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip1"]
 position = Vector2(22, 0)
 
-[node name="Clip2" type="Control" parent="."]
+[node name="Clip2" type="Control" parent="Bounce"]
 clip_contents = true
 offset_left = 104.0
 offset_top = 46.0
@@ -113,10 +138,10 @@ offset_right = 126.0
 offset_bottom = 68.0
 mouse_filter = 2
 
-[node name="PortraitAnchor" type="Marker2D" parent="Clip2"]
+[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip2"]
 position = Vector2(22, 0)
 
-[node name="Empty" type="TextureRect" parent="."]
+[node name="Empty" type="TextureRect" parent="Bounce"]
 offset_left = 50
 offset_top = 40
 offset_right = 104
@@ -125,15 +150,15 @@ texture = SubResource("Empty")
 mouse_filter = 2
 use_parent_material = true
 
-[node name="Occupied" type="Node2D" parent="."]
+[node name="Occupied" type="Node2D" parent="Bounce"]
 use_parent_material = true
 
-[node name="Heading" parent="Occupied" instance=ExtResource("3")]
+[node name="Heading" parent="Bounce/Occupied" instance=ExtResource("3")]
 offset_left = 11.0
 offset_top = 23.0
 use_parent_material = true
 
-[node name="LevelCaption" type="TextureRect" parent="Occupied"]
+[node name="LevelCaption" type="TextureRect" parent="Bounce/Occupied"]
 offset_left = 12
 offset_top = 37
 offset_right = 41
@@ -142,7 +167,7 @@ texture = SubResource("LevelCaption")
 mouse_filter = 2
 use_parent_material = true
 
-[node name="TimeCaption" type="TextureRect" parent="Occupied"]
+[node name="TimeCaption" type="TextureRect" parent="Bounce/Occupied"]
 offset_left = 12
 offset_top = 72
 offset_right = 41
@@ -151,7 +176,7 @@ texture = SubResource("TimeCaption")
 mouse_filter = 2
 use_parent_material = true
 
-[node name="TimeUnit" type="TextureRect" parent="Occupied"]
+[node name="TimeUnit" type="TextureRect" parent="Bounce/Occupied"]
 offset_left = 38
 offset_top = 72
 offset_right = 67
@@ -160,7 +185,7 @@ texture = SubResource("TimeUnit")
 mouse_filter = 2
 use_parent_material = true
 
-[node name="Trait" type="TextureRect" parent="Occupied"]
+[node name="Trait" type="TextureRect" parent="Bounce/Occupied"]
 offset_left = 129
 offset_top = 22
 offset_right = 142
@@ -169,7 +194,7 @@ texture = SubResource("Trait")
 mouse_filter = 2
 use_parent_material = true
 
-[node name="Bar" type="ColorRect" parent="Occupied"]
+[node name="Bar" type="ColorRect" parent="Bounce/Occupied"]
 offset_left = 45
 offset_top = 40
 offset_right = 126
@@ -178,7 +203,7 @@ color = Color(1.0, 0.7137254901960784, 0.3333333333333333, 1)
 mouse_filter = 2
 use_parent_material = true
 
-[node name="Level" parent="Occupied" instance=ExtResource("num_small")]
+[node name="Level" parent="Bounce/Occupied" instance=ExtResource("num_small")]
 offset_left = 120
 offset_top = 37
 offset_right = 151
@@ -186,28 +211,28 @@ offset_bottom = 42
 alignment = 1
 mouse_filter = 2
 
-[node name="Party0" parent="Occupied" instance=ExtResource("num_small")]
+[node name="Party0" parent="Bounce/Occupied" instance=ExtResource("num_small")]
 offset_top = 63
 offset_right = 49
 offset_bottom = 68
 alignment = 2
 mouse_filter = 2
 
-[node name="Party1" parent="Occupied" instance=ExtResource("num_small")]
+[node name="Party1" parent="Bounce/Occupied" instance=ExtResource("num_small")]
 offset_top = 63
 offset_right = 95
 offset_bottom = 68
 alignment = 2
 mouse_filter = 2
 
-[node name="Party2" parent="Occupied" instance=ExtResource("num_small")]
+[node name="Party2" parent="Bounce/Occupied" instance=ExtResource("num_small")]
 offset_top = 63
 offset_right = 141
 offset_bottom = 68
 alignment = 2
 mouse_filter = 2
 
-[node name="Time" parent="Occupied" instance=ExtResource("num_small")]
+[node name="Time" parent="Bounce/Occupied" instance=ExtResource("num_small")]
 offset_top = 72
 offset_right = 141
 offset_bottom = 77
@@ -220,3 +245,5 @@ offset_bottom = 83
 mouse_filter = 2
 use_parent_material = true
 
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = { &"": SubResource("BounceLibrary") }

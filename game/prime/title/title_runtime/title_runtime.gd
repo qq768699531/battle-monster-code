@@ -115,7 +115,6 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context._reset_page_state()
 			context.scene = C.SAVE_SELECT
 			context.save_slot_selected = 1 if context.save_slots[1] and not context.save_slots[0] else 0
-			context.slot_animation_phase = 0
 			context.slot_substate = 0
 			context.window_state = 1
 			context.modal_state = 0
@@ -148,7 +147,6 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.modal_selection = 0
 			if target == C.NETWORK:
 				context.save_slot_selected = 1 if context.save_slots[1] and not context.save_slots[0] else 0
-				context.slot_animation_phase = 0
 				context.network_selected = 0
 				context.network_slot_page = false
 				context.network_menu_open = false

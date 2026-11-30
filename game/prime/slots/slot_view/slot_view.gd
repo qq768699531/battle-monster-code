@@ -10,6 +10,8 @@ var slot_progress: Array[Dictionary] = []
 var _slot_details: Array[Node2D] = []
 var _slot_window: Control
 var _portraits_released := true
+## 上一次画的选中栏位：换栏位时给新选中的卡片播一次弹跳（时间轴在卡片 tscn 里）。
+var _last_selected := -1
 var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
@@ -101,6 +103,7 @@ func present(paint: Dictionary) -> void:
 	visible = saving or network
 	if not visible:
 		_release_portraits()
+		_last_selected = -1
 		return
 	_portraits_released = false
 	var state: int = paint.get("window_state", 4)
@@ -125,6 +128,11 @@ func present(paint: Dictionary) -> void:
 			var progress: Dictionary = slot_progress[index] if index < slot_progress.size() else {}
 			var card := slot_card_data(progress) if not progress.is_empty() else {}
 			details.present(bool(paint.save_slots[index]), index == paint.save_slot_selected, card, progress)
+	if details_visible:
+		var selected: int = int(paint.save_slot_selected)
+		if selected != _last_selected:
+			_last_selected = selected
+			_slot_details[selected].play_bounce()
 	$Accept.visible = state == 4
 	$Back.visible = state == 4
 	$Extra.visible = saving and state == 4 and paint.save_slots[paint.save_slot_selected]
