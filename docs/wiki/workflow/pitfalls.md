@@ -76,7 +76,7 @@
   也一样，因为标签会把它压回去），表现为 logs/shader_cache/存档全部失败 + 启动页「(空间不足)」。
   判断：`icacls <exe>` 出现 `Mandatory Label\Low`（或目录出现同一个标签）。修法：对整个仓库树
   `icacls . /setintegritylevel "(OI)(CI)Medium" /T /C`（管理员），之后新建/导出的文件自然继承
-  Medium；每次导出后跑 `tools\export_check\check_artifacts.ps1`（或 `-Fix`）守住。2026-11-29 实测：
+  Medium；每次导出后要核对包内产物（文件清单与完整性），发现掉标签就重导。2026-11-29 实测：
   修前 15708 个文件全带 Low，双击的 exe 连 `%APPDATA%` 都建不了目录；修后 `%APPDATA%\BattleMonster\`
   正常出 `logs\`、`shader_cache\`、`setup.cfg`。
 - **分发包不要另备一套资源**：`export_presets.cfg` 的 `export_filter="all_resources"` 已经把项目里的资源
@@ -90,5 +90,5 @@
   规则：
   - 引用了具体实例的场景节点统一加 `[editable path="..."]`（编辑器里勾 Editable Children 即可，文本里就是这一行）；
   - **不要在实例内部挂内容**；确需内容就抽成通用组件（独立 scene），挂到实例的直接子节点或页面根上；
-  - 新增／改动场景后跑 `python tools/scan_instance_extras.py` 检查，`--apply` 会把缺的 editable 补上。
+  - 新增／改动场景后检查实例内部的覆盖：缺少 `[editable path="..."]` 就补上（编辑器里勾 Editable Children）。
   2026-11-30 实测：`party_equipment.tscn` 导出包内只有 2 个节点（编辑器 29），补 editable 后 33 个，`Window/Content/Grid` 恢复。

@@ -19,9 +19,9 @@
 
 ## 资源文件（`.tres`／`.tscn`）
 
-- 一律先 `python tools\res_outline.py <文件>`：输出 `[gd_resource]`／`[node]` 段头、顶层属性与行号，
-  多行容器只报行数不展开（`assets\text-tables.tres` 的 `payloads` 有 34685 行）。
-- 再 `code_read` 取对应窗口（≤120 行）；要按名字看资源加 `--grep 正则`，要资源清单加 `--res`。
+- 一律先拿到结构清单（`[gd_resource]`／`[node]` 段头、顶层属性与行号），再 `code_read` 取对应窗口；
+  多行容器只看行数、不展开。
+- 再 `code_read` 取对应窗口（≤120 行）；要按名字看资源加正则、要资源清单只取资源段。
 - 禁止 `read` 整读任何 `.tres`／`.tscn`；也不要对它用 `code_outline`（无规则，直接报错）。
 
 ## 同一个窗口只读一次（强制）
@@ -35,13 +35,13 @@
 ## 禁令
 
 - **`read` 只接受 ≤8 KB 的文件**（或任意文件的头尾片段，带 `offset`／`limit`）；超过 8 KB 一律局部检索：
-  `.tres`／`.tscn` 用 `res_outline.py`，脚本用 `code_read` 窗口，文档与数据用 `read` 的 `offset`／`limit`。
+  `.tres`／`.tscn` 先取结构清单，脚本用 `code_read` 窗口，文档与数据用 `read` 的 `offset`／`limit`。
 - 禁止用 `read` 整读 `.gd`／`.py` 等脚本；`read` 只用于非代码小文件、配置或文件头尾，且必须带 `offset`／`limit`。
 - 禁止以“先了解全貌”为理由通读脚本；先看定义表与搜索命中。
 - 需要跨文件追踪时，先 `code_search` 找调用点，再逐个窗口读；不要把相邻几个文件一起整读。
 
 ## 回退
 
-- `code_outline` 报无定义规则（`.tres`／`.tscn` 必然如此）→ 先 `python tools\res_outline.py <文件>`，再 `code_read` 取它给出的行号。
+- `code_outline` 报无定义规则（`.tres`／`.tscn` 必然如此）→ 先取结构清单，再 `code_read` 取它给出的行号。
 - `code_search` 无命中 → 换关键词或加 `literal`，不要退回整读。
 - 检索工具不可用（插件未加载）→ 用 `read` 带 `offset`／`limit` 分段读，并在交付说明里注明工具缺失。

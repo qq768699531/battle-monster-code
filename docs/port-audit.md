@@ -42,7 +42,7 @@
 | `script/check_conventions.py` | `decompile/tools/` | 规则表绑定旧 `AGENTS.md` 与 `script/ani_actions.py`，与本仓库结构未对齐 |
 | `wiki/` 的取证与格式页（109 页） | `decompile/wiki/` | 内容来源是原版二进制 |
 | `script/local_service/`（3 个文件） | **本仓库** `tools/local_service/` | 自有的回环服务，Python 标准库实现，不含原版内容 |
-| `script/res_outline.py` | **本仓库** `tools/res_outline.py` | 通用资源轮廓工具 |
+| `script/res_outline.py` | 未迁（本地开发脚本） | 结构清单工具绑本机约定，不入库 |
 | `script/run_tests.ps1` | **本仓库** `tests/run_tests.ps1` | 重写为适配 `tests/unit` 与无管道输出 |
 | `wiki/` 的流程页（15 页） | **本仓库** `docs/wiki/` | 仓库流程与自有工具说明 |
 | `skills/`（83 个文件，vendored MIT） | 未迁 | 方法论已被本会话的技能体系覆盖 |

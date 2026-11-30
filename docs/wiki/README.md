@@ -14,7 +14,6 @@
 | [`workflow/issue-*.md`](workflow/issue-body-format.md) | 条目类型、正文格式、验收标准 |
 | [`workflow/beads-*.md`](workflow/beads-cli.md) | 待办库（`bd` CLI）用法 |
 | [`tools/tools.md`](tools/tools.md) | 工具手册索引 |
-| [`tools/res-outline.md`](tools/res-outline.md) | `.tres`／`.tscn` 结构清单 |
 | [`tools/run-tests.md`](tools/run-tests.md) | 跑指定的 GUT 用例 |
 
 ## 不在本仓库的页
