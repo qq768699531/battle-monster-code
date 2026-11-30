@@ -1,4 +1,4 @@
-param(
+﻿param(
 	[string[]]$Tests,
 	[switch]$List,
 	[switch]$Full,
@@ -9,6 +9,10 @@ param(
 # 测试预算：单项 ≤ 100ms。实测见 .tmp/test_times.csv 的测量方式（逐项单跑减去约 430ms 固定开销）。
 # 超预算的测试直接删掉，不要改成"只跑一次"或调小并行来掩盖。
 $ErrorActionPreference = "Stop"
+# cmd / powershell -File 会把 `-Tests a,b` 当一整个字符串传进来：这里统一按逗号拆开。
+if ($Tests) {
+	$Tests = @($Tests | ForEach-Object { $_ -split ',' } | Where-Object { $_ -ne '' })
+}
 $project = Split-Path -Parent $PSScriptRoot
 $unit = Join-Path $PSScriptRoot "unit"
 
