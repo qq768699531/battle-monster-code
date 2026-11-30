@@ -45,6 +45,12 @@ window_size = Vector2i(228, 240)
 content_follows_window = true
 
 [node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 [node name="ListFrame" type="Panel" parent="Body" unique_id=1029698984]
 layout_mode = 0
 offset_left = 9.0
