@@ -190,7 +190,10 @@ func set_chrome_visible(value: bool) -> void:
 	$Bounds.visible = value
 
 
+## 开窗：先 `show()` 再播开窗。确认框收窗后会 `hide()`（`confirm_box` 的收尾），
+## 同一颗窗换页重开（逃跑选页 → 结果页）时只播动画不 show 的话，页面会停在隐藏状态。
 func open_window() -> void:
+	show()
 	$AnimationPlayer.play("open")
 	$AnimationPlayer.advance(0)
 

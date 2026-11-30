@@ -572,8 +572,16 @@ func _next() -> void:
 			_open_defeat()
 			return
 		elif battle.result == "escaped":
-			_set_note(_assets.text_message(Msg.SOURCE, Msg.Id.FLEE_SUCCEEDED) + " · 确认返回地图")
-			_button(200, "确认结果", _finish)
+			# 逃跑成功也走同一个 Box2 结果窗（原生 `Battle_Run_mRun` 子状态 2 的
+			# `Menu_win_Box2_DrawOk`），不再用「提示 + 确认结果按钮」的替身。
+			phase = "flee"
+			_flee_escaped = true
+			_flee_after_close = ""
+			$Flee.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.FLEE_SUCCEEDED))
+			$Flee.show()
+			$Flee.open_window()
+			_refresh_display()
+			return
 		else:
 			_set_note("战斗结束 · 确认结果")
 			_button(200, "确认结果", _finish)

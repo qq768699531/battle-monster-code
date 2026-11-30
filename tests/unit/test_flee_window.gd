@@ -36,3 +36,21 @@ func test_press_on_cursor_confirms() -> void:
 	assert_eq(_chosen.size(), 1, "移光标不算确认")
 	(_flee.get_node("Content/Yes") as Button).pressed.emit()
 	assert_eq(_chosen, [false, true] as Array[bool], "再点一次才确认「是」")
+
+## 两页换页：确认页收窗后 `confirm_box` 会 `hide()`，结果页重开时必须重新显示。
+## 原生 `Battle_Run_mRun` 在相位 −4 后重开同一颗 Box2 显示 msg 8／9。
+func test_result_page_reappears_after_close() -> void:
+	_flee.close_window()
+	for _i in 60:
+		await get_tree().process_frame
+		if not _flee.is_transitioning():
+			break
+	assert_false(_flee.visible, "确认页收窗后隐藏")
+	_flee.present_message("逃跑成功")
+	_flee.open_window()
+	for _i in 60:
+		await get_tree().process_frame
+		if not _flee.is_transitioning():
+			break
+	assert_true(_flee.visible, "结果页要重新显示")
+	assert_eq(_flee.body_text(), "逃跑成功", "结果页换成成功文案")
