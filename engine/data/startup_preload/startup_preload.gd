@@ -129,45 +129,17 @@ func ratio() -> float:
 func advance() -> void:
 	_build()
 	_request_more()
-	_commit_finished()
 	_load_paced()
 
 
 func _request_more() -> void:
-	while _inflight.size() < MAX_IN_FLIGHT and _index < _threaded_welcome_total:
+	var limit := mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _threaded_welcome_total)
+	while _index < limit:
 		var path := _paths[_index]
 		_issue_index[path] = _index
 		_index += 1
-		if ResourceLoader.has_cached(path):
-			_count_done(path)
-			continue
-		var error := ResourceLoader.load_threaded_request(path, "", false)
-		if error != OK:
-			push_error("Startup preload request failed for %s: %s" % [path, error_string(error)])
-			_count_done(path)
-			continue
-		_inflight.append(path)
-		_progress[path] = [0.0]
-		_requested_ms[path] = Time.get_ticks_msec()
-
-
-func _commit_finished() -> void:
-	for slot in range(_inflight.size() - 1, -1, -1):
-		var path := _inflight[slot]
-		var status := ResourceLoader.load_threaded_get_status(path, _progress[path])
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if Time.get_ticks_msec() - int(_requested_ms[path]) <= REQUEST_TIMEOUT_MS:
-				continue
-			# 自锁的请求取不回来（`load_threaded_get` 会一直等），只能丢掉、清单继续走。
-			push_error("Startup preload timed out for %s." % path)
-			_drop(path, slot)
-			continue
-		if status != ResourceLoader.THREAD_LOAD_LOADED:
-			push_error("Startup preload failed for %s (status %d)." % [path, status])
-		# 成功要取回资源并留住强引用，否则缓存条目随对象一起消失（见 `_retained`）；
-		# 失败也要取一次，把请求从加载器里清掉。
-		_retain(ResourceLoader.load_threaded_get(path))
-		_drop(path, slot)
+		_retain(load(path))
+		_count_done(path)
 
 
 ## 线程化那一档全部提交完，才开始主线程分帧那一档：避免主线程 `load()` 与工作线程同时读同一份
@@ -187,21 +159,13 @@ func _load_paced() -> void:
 
 
 func _request_background() -> void:
-	while _inflight.size() < MAX_IN_FLIGHT and _index < _paths.size():
+	var limit := mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _paths.size())
+	while _index < limit:
 		var path := _paths[_index]
 		_issue_index[path] = _index
 		_index += 1
-		if ResourceLoader.has_cached(path):
-			_count_done(path)
-			continue
-		var error := ResourceLoader.load_threaded_request(path, "", false)
-		if error != OK:
-			push_error("Startup preload request failed for %s: %s" % [path, error_string(error)])
-			_count_done(path)
-			continue
-		_inflight.append(path)
-		_progress[path] = [0.0]
-		_requested_ms[path] = Time.get_ticks_msec()
+		_retain(load(path))
+		_count_done(path)
 
 
 func _drop(path: String, slot: int) -> void:
