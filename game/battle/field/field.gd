@@ -61,6 +61,9 @@ const GRAVE_SPECIES := 999
 ## 工程改成**开局建满、运行期只按序循环复用、不新建不销毁**：实例化与释放都会打断该帧的播放，
 ## 连续命中时表现为技能／攻击抖动（bm-P1-27）。战斗里同时受击的对象最多 6 个，
 ## 一步之内最多 6 处伤害数字、6 个命中迸发、6 具分身，所以每池 6 个槽。
+## 层级：`field.tscn` 里 `Popups`（伤害数字）排在 `Foreground`／`Top` 之后——原版数字和战斗对象
+## 一起走 `Battle_objDraw()`／`Object_procDRAW`，会被背景的前景／顶层层盖住；这里把数字上提到这两层
+## 之上，保证任何贴图都不会吃掉数字（`Hits`、`Effects` 仍留在 `Actors` 之后、背景层之前）。
 const TRANSIENT_SLOTS := 6
 ## 目标横幅文字的抖动（bm-P1-33）：原生 `Battle_Target_mPaint` 把文字基线偏移取成
 ## `*((_DWORD *)&unk_97C8C + 帧计数字段 + 30)`，帧计数字段是 `BattleData.run_counter` 的 +3 号槽：

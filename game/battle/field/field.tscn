@@ -249,14 +249,14 @@ mouse_filter = 2
 [node name="Hits" type="Control" parent="."]
 mouse_filter = 2
 
-[node name="Popups" type="Control" parent="."]
-mouse_filter = 2
-
 [node name="Foreground" type="Node2D" parent="."]
 position = Vector2(-2, -82)
 
 [node name="Top" type="Node2D" parent="."]
 position = Vector2(-2, -82)
+
+[node name="Popups" type="Control" parent="."]
+mouse_filter = 2
 
 [node name="DimPlayer" type="AnimationPlayer" parent="."]
 libraries = { &"": SubResource("BackdropAnimations") }
