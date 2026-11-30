@@ -23,6 +23,9 @@ class FakeHost extends Control:
 	func _menu_text(id: int) -> String:
 		return "文本%d" % id
 
+	func _item_icon_id(_item_id: int) -> int:
+		return -1
+
 	func buy_network_offer(offer: Dictionary) -> bool:
 		bought.append(offer)
 		return true
@@ -79,3 +82,17 @@ func test_screen_confirm_opens_payment_then_buys() -> void:
 	confirm.get_node("AnimationPlayer").advance(1.0)
 	await get_tree().process_frame
 	assert_eq(confirm.form(), Box.Form.OK, "付款后换「购买完毕」的确定页")
+## 货架上限 = 商品数（34 件时就到 34），35／36 格越界画 X；越界格仍然可以被光标停上去。
+func test_offer_grid_capacity_is_the_offer_count() -> void:
+	var host := FakeHost.new()
+	add_child_autofree(host)
+	var screen: Control = NetworkScene.instantiate()
+	host.add_child(screen)
+	var grid: Control = screen.get_node("OfferGrid")
+	grid.set_rows(3)
+	grid.bind(screen._offers, screen._capacity(), func(_entry: Variant, _index: int) -> Dictionary:
+		return {})
+	assert_eq([grid.capacity, grid._navigable(), screen._offers.size()], [34, 36, 34],
+		"上限就是商品数 34；35／36 越界但仍计入光标范围")
+	grid.set_cursor(35)
+	assert_eq(grid.cursor, 35, "光标能停在被禁用的格子上")

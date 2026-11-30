@@ -76,7 +76,7 @@ func bind(data: Array, total_capacity: int, describe: Callable) -> void:
 
 
 func set_cursor(index: int) -> void:
-	cursor = clampi(index, 0, maxi(0, capacity - 1))
+	cursor = clampi(index, 0, maxi(0, _navigable() - 1))
 	_render()
 
 
@@ -93,10 +93,10 @@ func move_step(step: int) -> void:
 
 
 func _move(dx: int, dy: int) -> void:
-	var count := capacity
+	var count := _navigable()
 	if count <= 0:
 		return
-	var total_rows := maxi(1, ceili(float(capacity) / float(columns)))
+	var total_rows := maxi(1, ceili(float(count) / float(columns)))
 	var row := int(cursor / columns)
 	var col := cursor % columns
 	if dx != 0:
@@ -113,6 +113,14 @@ func _move(dx: int, dy: int) -> void:
 			if target < count:
 				_set_cursor_silent(target)
 				return
+
+
+## 光标可到的格数：按整页算，包含超出上限的禁用格（原生允许光标落在 X 格上，只是不能确认）。
+func _navigable() -> int:
+	if capacity <= 0:
+		return 0
+	var pages := maxi(1, ceili(float(capacity) / float(columns * rows)))
+	return pages * columns * rows
 
 
 func _set_cursor_silent(index: int) -> void:
@@ -136,7 +144,7 @@ func set_rows(value: int) -> void:
 		cell.queue_free()
 	_cells.clear()
 	_build_cells()
-	cursor = clampi(cursor, 0, maxi(0, _occupied() - 1))
+	cursor = clampi(cursor, 0, maxi(0, _navigable() - 1))
 	_render()
 
 
@@ -165,9 +173,10 @@ func _render() -> void:
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
-		# 三种栏位：有内容、上限内的空位、超过上限的禁用位（X 框、不可选）。
+		# 三种栏位：有内容、上限内的空位、超过上限的禁用位（X 框）；禁用位也能被光标选中，
+		# 是否禁用只靠 `_frame_for` 的框面表达，不能靠 `Button.disabled`（那会连点击和光标都收不到）。
 		var in_range := index < capacity
-		cell.disabled = not in_range
+		cell.disabled = false
 		var info: Dictionary = _describe.call(entry, index) \
 			if entry != null and _describe.is_valid() else {}
 		# 有内容的栏位至少白框（稀有度只换颜色）；空位/禁用位没有品级，不画边框但空位可选中。
@@ -193,12 +202,12 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 func _on_cell_pressed(slot: int) -> void:
 	var index := _page * columns * rows + slot
-	if index >= capacity:
+	if index >= _navigable():
 		return
 	var already := index == cursor
 	cursor = index
 	_render()
 	focused.emit(index)
-	# 鼠标第一次点新格只切光标；再点当前格才交给页面处理“确认”。
-	if already:
+	# 鼠标第一次点新格只切光标；再点当前格才交给页面处理“确认”。禁用格只能停光标，不能确认。
+	if already and index < capacity:
 		activated.emit(index)

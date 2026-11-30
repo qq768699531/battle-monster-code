@@ -94,10 +94,11 @@ func test_slots_past_capacity_are_disabled() -> void:
 	grid.bind([0, 1, 2], 12, func(_entry: Variant, _index: int) -> Dictionary:
 		return {})
 	assert_false((grid.cell(11) as Button).disabled, "上限内的空位可选")
-	assert_true((grid.cell(12) as Button).disabled, "超过上限的栏位置灰")
+	# 越界格画 X（框面表达），但按钮本身不能 disabled：否则连点击和光标都收不到。
+	assert_false((grid.cell(12) as Button).disabled, "越界格仍可点（只是不能确认）")
 	grid.set_cursor(11)
 	grid._on_cell_pressed(12)
-	assert_eq(grid.cursor, 11, "点击禁用栏位不移动光标")
+	assert_eq(grid.cursor, 12, "点击越界格只移光标")
 
 
 func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
@@ -121,3 +122,13 @@ func test_empty_bag_pages_follow_the_cursor() -> void:
 		grid.set_cursor(index)
 		pages.append(grid.get("_page"))
 	assert_eq(pages, [0, 0, 1, 1], "空袋（有容量、无物品）也按光标翻页；光标走了画面不能卡在第 1 页")
+## 越界格（超过 capacity）画 X，但仍然可以被光标选中；确认动作才算「不可用」。
+func test_disabled_cells_take_the_cursor_but_do_not_activate() -> void:
+	var grid := _grid(34, 34)
+	grid.set_rows(3)
+	var activated: Array = []
+	grid.activated.connect(func(index: int) -> void: activated.append(index))
+	grid.set_cursor(34)
+	assert_eq(grid.cursor, 34, "越过上限的禁用格也能落光标")
+	grid._on_cell_pressed(16)
+	assert_eq([grid.cursor, activated], [34, []], "点禁用格只移光标，不触发确认")

@@ -120,7 +120,8 @@ func _close_payment() -> void:
 
 
 func _capacity() -> int:
-	return ceili(_offers.size() / 18.0) * 18
+	# 上限就是货架上的条目数：多出来的格子越界，画 X 框（原生 `Menu_winDrawIcon16` 的越界格）。
+	return _offers.size()
 
 
 func _render_network() -> void:
