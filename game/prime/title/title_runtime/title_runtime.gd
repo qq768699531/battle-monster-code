@@ -3,24 +3,38 @@ extends RefCounted
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
-var title_animation_frame := 0
 var menu_open := false
 var selected := 0
-var opening_frame := 0
-var highlight_frame := 0
+## 菜单入场已走的时间（秒）。原生按 50 ms 一步放菜单项，这里把它当时间轴：帧号不再保存，
+## 每次绘制由时间算出当前这一步，任何一帧掉帧都不会改变节奏。
+var menu_time_s := 0.0
+## 进入标题页后的累计时间（秒）：TOUCH THE SCREEN 的淡入淡出节奏用它。
+var title_time_s := 0.0
+## 选中项的弹跳／闪光已经走了多久（秒）：换选项时清零，原生按 50 ms 一步。
+var bounce_time_s := 0.0
+
+## 原生 `Prime_Title_DrawItem` 的入场节奏：一步 50 ms，第 7 步起可交互。
+const MENU_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
+const MENU_INTERACTIVE_STEP := 7
 
 
-func prepare_paint(context: RefCounted) -> Dictionary:
+## 返回「跳过入场」状态：从子页回到标题时菜单已经开着，不该再播一遍入场。
+func skip_menu_entrance() -> void:
+	menu_time_s = MENU_STEP_S * MENU_INTERACTIVE_STEP
+
+
+func prepare_paint(context: RefCounted, delta: float) -> Dictionary:
+	title_time_s += delta
 	if menu_open:
-		var animation_frame := title_animation_frame
-		title_animation_frame += 1
-		var layout := title_layout(selected, opening_frame, highlight_frame)
-		if opening_frame >= 7:
-			highlight_frame += 1
-		opening_frame += 1
-		return {"animation_frame": animation_frame, "items": layout.items, "regions": layout.regions}
-	title_animation_frame = context.frame
-	return {"animation_frame": context.frame, "items": [], "regions": [{
+		menu_time_s += delta
+		var opening := clampi(int(menu_time_s / MENU_STEP_S), 0, 99)
+		if opening >= MENU_INTERACTIVE_STEP:
+			bounce_time_s += delta
+		var highlight := int(bounce_time_s / MENU_STEP_S)
+		var layout := title_layout(selected, opening, highlight)
+		return {"items": layout.items, "regions": layout.regions, "title_time_s": title_time_s}
+	menu_time_s = 0.0
+	return {"items": [], "title_time_s": title_time_s, "regions": [{
 		"x": 0, "y": 0, "width": C.LOGICAL_SIZE.x, "height": C.LOGICAL_SIZE.y,
 		"key": -5, "repeats": 1,
 	}]}
@@ -87,8 +101,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 		if key != 0:
 			menu_open = true
 			selected = 0
-			opening_frame = 0
-			highlight_frame = 0
+			menu_time_s = 0.0
 	elif key == TouchCode.Key.OK:
 		if selected == 1:
 			context._reset_page_state()
@@ -97,7 +110,6 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.settings_selected = 0
 			context.window_state = 1
 			context.modal_state = 0
-			context._interval_ms = 80
 			context._clear_input()
 		elif selected == 0:
 			context._reset_page_state()
@@ -107,7 +119,6 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.slot_substate = 0
 			context.window_state = 1
 			context.modal_state = 0
-			context._interval_ms = 80
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": C.SAVE_SELECT})
 		elif selected in [2, 3]:
@@ -156,12 +167,11 @@ func dispatch(context: RefCounted, key: int) -> void:
 				context.network_runtime.network_island_selected = 0
 				context.network_runtime.network_mail_open = false
 				context.network_runtime.network_mail_selected = 0
-			context._interval_ms = 80
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": context.scene})
 	elif key == TouchCode.Key.BACK:
 		menu_open = false
-		context.frame = 0
+		menu_time_s = 0.0
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		selected = posmod(selected + (4 if key == TouchCode.Pad.UP else 1), C.TITLE_TARGETS.size())
-		highlight_frame = 0
+		bounce_time_s = 0.0

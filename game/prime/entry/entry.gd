@@ -7,8 +7,8 @@ const GameKeys = preload("res://engine/input/game_keys.gd")
 ## 开机 LOGO（时长与音频点都在 `title_visual` 的 `logo` 动画里）→ TITLE。状态在 `startup_runtime.gd`，
 ## 画面由 `background`／`title_visual`／`prime_view` 三个视图各自消费同一份 `paint`。
 ##
-## 时钟：游戏逻辑按 `_interval_ms` 推进，没有暂停位（这个游戏没有 pause）；LOGO 不占逻辑帧，
-## 它由 Godot 的动画时间轴驱动，播完发 `logo_finished` 让状态机切 TITLE。
+## 时钟：逻辑按真实 delta 每帧推进，没有逻辑帧节流；画面时序（LOGO、标题入场、菜单展开）
+## 全在各视图的 `AnimationPlayer` 里，脚本只消费它们的 `animation_finished`。这个游戏没有 pause。
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -92,12 +92,6 @@ var _captured_background: Texture2D:
 	get: return _title._captured_background
 	set(value): _title._captured_background = value
 var _rendered_scene := -1
-var _last_title_frame: int:
-	get: return _title._last_title_frame
-	set(value): _title._last_title_frame = value
-var _last_title_animation: int:
-	get: return _title._last_title_animation
-	set(value): _title._last_title_animation = value
 ## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
 var _last_paint: Dictionary = {}
 var _slot_progress: Array[Dictionary] = []
@@ -157,7 +151,6 @@ func _process(delta: float) -> void:
 	if not _startup_error.is_empty():
 		return
 	_advance_startup_preload()
-	NativeTouchFeedback.frame_interval_ms = _runtime._interval_ms
 	if _field != null and not _field_prime_page:
 		_field.advance(delta)
 		return
@@ -308,7 +301,7 @@ func _render(paint: Dictionary) -> void:
 			_title.release_capture()
 		_rendered_scene = int(paint.scene)
 	if paint.scene == PrimeTitleRuntime.SAVE_SELECT or \
-			(paint.scene == PrimeTitleRuntime.TITLE and (bool(paint.menu_open) or int(paint.frame) > 14)):
+			(paint.scene == PrimeTitleRuntime.TITLE and (bool(paint.menu_open) or _title.title_ready)):
 		_audio.play_music(self, 101, true)
 	_title.present(paint)
 	if paint.scene == PrimeTitleRuntime.SAVE_SELECT or (paint.scene == PrimeTitleRuntime.NETWORK and paint.get("network_slot_page", false) and not paint.get("network_menu_open", false) and not paint.get("network_detail", false)):
@@ -535,7 +528,7 @@ func _finish_local_service_error(code: String, message: String) -> void:
 	_runtime.complete_network_request("local-service", 0, {
 		"error": code, "message": message,
 	})
-	_render(_runtime._paint())
+	_render(_runtime._paint(0.0))
 
 
 func _begin_local_service_auth() -> void:
@@ -700,7 +693,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
-		var paint := _runtime._paint()
+		var paint := _runtime._paint(0.0)
 		_render(paint)
 
 
@@ -753,14 +746,13 @@ func _open_field_page(page: int) -> void:
 	_runtime.scene = page
 	_runtime.window_state = 1
 	_runtime.modal_state = 0
-	_runtime._interval_ms = 80
 	if page == PrimeTitleRuntime.SETTINGS:
 		_runtime.set_settings(_field.menu_view._settings)
 		_runtime.settings_selected = 0
 		# 游戏内 OPTION 的环境设定：`EFC_mainTouchSTYLE` 对 `MENU_STATE_OPTION` 的层 4 返回 35，
 		# 底部只有半透明摇杆 + OK/CLR（没有窗口内图标）。
 		_runtime.settings_touch_style = TouchControls.Style.PAD_KEYS
-	_render(_runtime._paint())
+	_render(_runtime._paint(0.0))
 
 
 func _finish_field_page() -> void:
@@ -784,10 +776,9 @@ func _return_to_title() -> void:
 	_runtime.scene = PrimeTitleRuntime.TITLE
 	_runtime.menu_open = true
 	_runtime.selected = 0
-	_runtime.opening_frame = 7
-	_runtime.highlight_frame = 0
+	_runtime.title_runtime.skip_menu_entrance()
 	_refresh_slots()
-	_render(_runtime._paint())
+	_render(_runtime._paint(0.0))
 	queue_redraw()
 
 

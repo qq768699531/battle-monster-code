@@ -2,11 +2,16 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 ## 标题选单的状态机：场景切换、动画相位、请求与提示。
 ## 不含绘制；视图由 PrimeView 与各 *_view 消费。
 ##
-## 时钟：`tick()` 每 `_interval_ms` 走一帧，一次至多推进 1 帧（`frame += 1` 只对白名单场景）；`_accumulated_ms`
-## 用 `fmod` 留余数，单帧长于一个 interval 的部分丢掉，所以状态机会落后真实时间。这里没有暂停位：
+## 时钟：`tick(delta)` 每帧跑一次，按键队列当帧处理，不再有逻辑帧节流；画面时序（标题入场、
+## 菜单展开、窗口开合）在各视图的场景动画里，运行时只消费它们的完成信号。这里没有暂停位：
 ## 窗口失焦只调 `release_input()` 丢掉按住的键，计时照走（切后台冻结是 OS 的事，不进游戏逻辑）。
 
+
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
+const UI = preload("res://game/prime/ui/layout/layout.gd")
+
+## 警告框阶段计时（秒）：±1 相位重新开始计。
+var _warning_time_s := 0.0
 
 ## 环境设定页底部的形态由原生 `EFC_mainTouchSTYLE` 决定：Prime 画布的 4131 让
 ## `Menu_win_Box_DrawKeyInfo` 画窗口内 OK／BACK，游戏内 OPTION 层 4 的 35 只留摇杆与 OK／CLR。
@@ -94,12 +99,8 @@ func tick(delta: float) -> Dictionary:
 		# 欢迎页拿它当进度条与「确定键是否生效」的门槛（`Prime_NotMem_mPaint@0x6A53C:12`）。
 		startup_elapsed_ms += delta * 1000.0
 
-	_accumulated_ms += delta * 1000.0
-	if _accumulated_ms < _interval_ms:
-		return {}
-	var elapsed_ms := _accumulated_ms
-	_accumulated_ms = fmod(_accumulated_ms, _interval_ms)
 	_pending_effects.clear()
+	var elapsed_ms := delta * 1000.0
 	while not _keys.is_empty():
 		_dispatch_key(_keys.pop_front())
 
@@ -114,18 +115,24 @@ func tick(delta: float) -> Dictionary:
 		notice_runtime.run(self)
 		slot_runtime.run(self)
 		if scene in [LOGO, TITLE, SAVE_SELECT, SETTINGS, METHOD, INFO, NETWORK, PRESENT, ZONE]:
-			frame += 1
 			run_passes += 1
 
-	var paint := _paint()
+	advance_phases(delta)
+	# 栏位弹跳只在「窗口正文相位 + 栏位页可见」时走（原生按帧，这里按秒）。
+	var slot_page := scene == SAVE_SELECT or (scene == NETWORK and network_slot_page and \
+		not network_menu_open and not network_detail and not network_request_pending)
+	advance_slot_bounce(delta, slot_page and window_state in UI.BODY_PHASES and \
+		(scene != SAVE_SELECT or slot_substate == 0))
+	var paint := _paint(delta)
 	if warning_kind != 0:
 		paint["warning_kind"] = warning_kind
 		paint["warning_state"] = warning_state
 		paint["warning_text"] = warning_text
-		if warning_state > 0 and warning_state < 4:
-			warning_state += 1
-		elif warning_state < 0 and warning_state > -4:
-			warning_state -= 1
+		# 警告框的阶段按时间推进（原生逐帧节拍 = 50 ms 一步），同一次 tick 内不重复走。
+		_warning_time_s += delta
+		if absi(warning_state) < 4 and warning_state != 0:
+			var warning_step := clampi(1 + int(_warning_time_s / PHASE_STEP_S), 1, 4)
+			warning_state = warning_step if warning_state > 0 else -warning_step
 		if warning_state == -4:
 			warning_kind = 0
 			warning_state = 0
@@ -168,6 +175,7 @@ func _dispatch_key(raw_key: int) -> void:
 	if warning_kind > 0:
 		if normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 			warning_state = -1
+		_warning_time_s = 0.0
 		return
 	if scene == NOT_MEM:
 		# `Prime_NotMem_mKeyPressed@0x6ADA0:3-7`：计时过 3000 ms 后确定键才进状态 4（NetDsp）。
@@ -225,6 +233,7 @@ func set_warning(kind: int, text: String = "") -> void:
 	warning_kind = kind
 	warning_text = text
 	warning_state = 1
+	_warning_time_s = 0.0
 	_clear_input()
 
 
@@ -233,38 +242,31 @@ func _return_to_title(selection: int) -> void:
 	scene = TITLE
 	selected = mini(selection, 4)
 	menu_open = true
-	opening_frame = 99
-	highlight_frame = 0
+	title_runtime.skip_menu_entrance()
 	window_state = 0
 	modal_state = 0
 	_clear_input()
 	_pending_effects.append({"kind": "scene-change", "from": previous, "to": TITLE})
 
 
-func _paint() -> Dictionary:
+func _paint(delta: float) -> Dictionary:
 	var items: Array[Dictionary] = []
 	var regions: Array[Dictionary] = []
-	var animation_frame := 0
 	var slot_positions := slot_runtime.positions(self)
+	var title_time_s := 0.0
 	if scene == TITLE:
-		var title_paint := title_runtime.prepare_paint(self)
-		animation_frame = title_paint.animation_frame
+		var title_paint := title_runtime.prepare_paint(self, delta)
 		items.assign(title_paint.items)
 		regions.assign(title_paint.regions)
-	elif scene == SETTINGS:
-		animation_frame = frame
-	elif scene == SAVE_SELECT:
-		animation_frame = frame
+		title_time_s = float(title_paint.get("title_time_s", 0.0))
 	var paint := {
 		"scene": scene,
-		"frame": frame,
-		"title_animation_frame": animation_frame,
+		"title_time_s": title_time_s,
 		"menu_open": menu_open,
 		"selected": selected,
 		"save_slot_selected": save_slot_selected,
 		"save_slots": save_slots.duplicate(),
 		"slot_positions": slot_positions,
-		"opening_frame": opening_frame,
 		"items": items,
 		"regions": regions,
 		"settings": {},
@@ -282,17 +284,8 @@ func _paint() -> Dictionary:
 		notice_runtime.paint_page(self, paint)
 	if scene == NETWORK:
 		network_runtime.paint_page(self, paint)
-	if scene in [SETTINGS, METHOD, INFO, NETWORK, PRESENT, ZONE]:
-		if window_state > 0 and window_state < 4:
-			window_state += 1
-		elif window_state < 0 and window_state > -4:
-			window_state -= 1
 	if scene == SAVE_SELECT:
 		slot_runtime.paint_page(self, paint)
-	if modal_state > 0 and modal_state < 4:
-		modal_state += 1
-	elif modal_state < 0 and modal_state > -4:
-		modal_state -= 1
 	return paint
 
 

@@ -71,10 +71,6 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 func paint_page(context: RefCounted, paint: Dictionary) -> void:
 	paint.merge({"slot_substate": slot_substate, "modal_state": context.modal_state,
 		"modal_selection": context.modal_selection, "window_state": context.window_state})
-	if context.window_state > 0 and context.window_state < 4:
-		context.window_state += 1
-	elif context.window_state < 0 and context.window_state > -4:
-		context.window_state -= 1
 
 
 func positions(context: RefCounted) -> Array:
@@ -86,10 +82,11 @@ func positions(context: RefCounted) -> Array:
 		var offset: Vector2i = panel.position - geometry.window.position
 		result[0] += offset
 		result[1] += offset
-		if context.window_state in UI.BODY_PHASES and slot_animation_phase < 3 and \
-				(context.scene != C.SAVE_SELECT or slot_substate == 0):
+		var bouncing: bool = context.window_state in UI.BODY_PHASES and \
+			(context.scene != C.SAVE_SELECT or slot_substate == 0)
+		slot_animation_phase = context.slot_bounce_phase() if bouncing else 3
+		if bouncing and slot_animation_phase < 3:
 			result[save_slot_selected].y += -1 if slot_animation_phase == 1 else 1
-			slot_animation_phase += 1
 	return result
 
 

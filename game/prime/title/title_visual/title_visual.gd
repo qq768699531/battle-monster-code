@@ -28,12 +28,12 @@ var _menu_text: Array[String] = []
 var _title_textures: Array[Texture2D] = []
 var _capture_viewport: SubViewport
 var _captured_background: Texture2D
-var _last_title_frame := 17
-var _last_title_animation := 0
 var _scene := -1
+## 入场动画（`title`）与菜单入场（`menu_open`）都播完才算就绪：命中区据此开放。
+var title_ready := false
+var menu_ready := false
 var _menu_open := false
 var _playing := ""
-var _shown_frame := 0
 ## 菜单打开过的压黑一旦触发就不再取消（标题页回退/重进仍保持 50% 半透明）。
 var _menu_dimmed := false
 @onready var _fade_overlay: ColorRect = $Fade
@@ -57,13 +57,18 @@ func _on_logo_sound() -> void:
 func _on_animation_finished(animation: StringName) -> void:
 	if animation == &"logo":
 		logo_finished.emit()
+	elif animation == &"title":
+		title_ready = true
+	elif animation == &"menu_open":
+		menu_ready = true
 
 
 func reset() -> void:
 	_scene = -1
 	_menu_open = false
 	_playing = ""
-	_shown_frame = 0
+	title_ready = false
+	menu_ready = false
 	_player.stop()
 	_logo.hide()
 	_title_group.hide()
@@ -94,17 +99,13 @@ func present(paint: Dictionary) -> void:
 			_player.play("logo")
 			_playing = "logo"
 		return
-	_last_title_frame = int(paint.frame)
-	_last_title_animation = int(paint.title_animation_frame)
 	_title_group.show()
 	# 入场（菜单未开）和菜单打开后的循环／压黑都走 Scene 里的动画：`title` / `menu_open`。
 	var animation := "menu_open" if menu_open else "title"
-	if _playing != animation or (animation == "title" and int(paint.frame) < _shown_frame):
+	if _playing != animation:
 		_player.play(animation)
 		_playing = animation
-		_shown_frame = int(paint.frame)
 	_render_menu(paint.items)
-	_shown_frame = int(paint.frame)
 	# 半透明压黑：菜单一点开就是 50%，之后一直保持（不随菜单关闭/重进被取消）。
 	if _menu_dimmed:
 		_menu_dim.visible = true
@@ -172,6 +173,9 @@ func _render_menu(items: Array) -> void:
 
 func menu_regions(selection: int, coordinate_space: Node2D = null) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	if not menu_ready:
+		# 入场动画没播完之前菜单项不接受点击（原生 `interactive := opening >= 7`）。
+		return result
 	for index in range($Menu.get_child_count() - 1, -1, -1):
 		var item := $Menu.get_child(index)
 		if not item.visible:

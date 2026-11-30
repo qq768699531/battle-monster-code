@@ -20,14 +20,11 @@ var logo_finished := false
 
 func start(context: RefCounted) -> void:
 	context.scene = C.INIT
-	context.frame = 0
 	context.window_state = 0
 	context.modal_state = 0
 	startup_elapsed_ms = 0.0
 	storage_check_pending = false
 	context.boundary_target = -1
-	context._interval_ms = 50
-	context._accumulated_ms = 0.0
 	context._clear_input()
 	logo_finished = false
 
@@ -38,9 +35,6 @@ func complete_storage_check(context: RefCounted, error: int) -> void:
 		return
 	storage_check_pending = false
 	context.scene = C.LOGO if error == OK else C.NOT_SPACE
-	context.frame = 0
-	context._interval_ms = 50
-	context._accumulated_ms = 0.0
 	context._clear_input()
 	if error != OK:
 		push_error("Prime local save storage check failed: %s" % error_string(error))
@@ -60,11 +54,8 @@ func complete_logo(context: RefCounted) -> void:
 ## 的框体、点线与进度条；不进任何正常流程。
 func debug_return_to_notice(context: RefCounted) -> void:
 	context.scene = C.NOT_MEM
-	context.frame = 0
 	context.boundary_target = -1
 	startup_elapsed_ms = 0.0
-	context._interval_ms = 50
-	context._accumulated_ms = 0.0
 	context._clear_input()
 
 
@@ -84,8 +75,6 @@ func run(context: RefCounted, effects: Array[Dictionary]) -> bool:
 		logo_finished = false
 		effects.append({"kind": "audio-stop-all", "release": true})
 		context.scene = C.TITLE
-		context._interval_ms = 80
-		context.frame = 0
 		context._keys.clear()
 		effects.append({"kind": "scene-change", "from": C.LOGO, "to": C.TITLE})
 		return true

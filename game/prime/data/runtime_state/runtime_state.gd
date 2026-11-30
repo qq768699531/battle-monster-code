@@ -58,7 +58,6 @@ var network_battle_zone: bool:
 
 var boundary_target := -1
 
-var frame := 0
 
 var network_menu_open: bool:
 	get: return network_runtime.network_menu_open
@@ -78,13 +77,17 @@ var menu_open: bool:
 	get: return title_runtime.menu_open
 	set(value): title_runtime.menu_open = value
 
-var opening_frame: int:
-	get: return title_runtime.opening_frame
-	set(value): title_runtime.opening_frame = value
-
 var modal_selection := 1
 
-var window_state := 0
+## 窗口开合相位：正值 1..4 展开、负值 -1..-4 收起（0 = 没有窗口）。
+## 相位由时间推进（`advance_phases`），不再按逻辑帧数；原生一步 50 ms 在这里是常量。
+var window_state: int:
+	get: return _window_state
+	set(value):
+		_window_state = value
+		if absi(value) == 1:
+			_window_time_s = 0.0
+
 
 var warning_state := 0
 
@@ -94,10 +97,6 @@ var page_scroll: int:
 
 var scene := LOGO
 
-
-var title_animation_frame: int:
-	get: return title_runtime.title_animation_frame
-	set(value): title_runtime.title_animation_frame = value
 
 var network_entry_request: bool:
 	get: return network_runtime.network_entry_request
@@ -121,11 +120,15 @@ var network_detail: bool:
 	get: return network_runtime.network_detail
 	set(value): network_runtime.network_detail = value
 
-var _accumulated_ms := 0.0
 
-var _interval_ms := 50
 
-var modal_state := 0
+var modal_state: int:
+	get: return _modal_state
+	set(value):
+		_modal_state = value
+		if absi(value) == 1:
+			_modal_time_s = 0.0
+
 
 var network_result: Dictionary:
 	get: return network_runtime.network_result
@@ -165,6 +168,38 @@ var network_battle_stats: Dictionary:
 	get: return battle_zone_runtime.network_battle_stats
 	set(value): battle_zone_runtime.network_battle_stats = value
 
+## 相位计时（秒）：每段动画从 ±1 相位开始计时，按 `PHASE_STEP_S` 走一步。
+var _window_state := 0
+var _modal_state := 0
+var _window_time_s := 0.0
+var _modal_time_s := 0.0
+var _slot_time_s := 0.0
+const PHASE_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
+
+## 每帧推进窗口／模态框／栏位弹跳的相位：相位由秒数算出来，不按逻辑帧数累加。
+func advance_phases(delta: float) -> void:
+	_window_time_s += delta
+	if _window_state != 0 and absi(_window_state) < 4:
+		var window_step := clampi(1 + int(_window_time_s / PHASE_STEP_S), 1, 4)
+		_window_state = window_step if _window_state > 0 else -window_step
+	_modal_time_s += delta
+	if _modal_state != 0 and absi(_modal_state) < 4:
+		var modal_step := clampi(1 + int(_modal_time_s / PHASE_STEP_S), 1, 4)
+		_modal_state = modal_step if _modal_state > 0 else -modal_step
+
+
+## 选中栏位的弹跳：只在窗口正文相位里按时间走 0→1→2→3。
+func advance_slot_bounce(delta: float, active: bool) -> void:
+	if not active:
+		_slot_time_s = 0.0
+		return
+	_slot_time_s += delta
+
+
+func slot_bounce_phase() -> int:
+	return clampi(int(_slot_time_s / PHASE_STEP_S), 0, 3)
+
+
 var _keys: Array[int] = []
 
 var network_battle_selected: int:
@@ -174,10 +209,6 @@ var network_battle_selected: int:
 var storage_check_pending: bool:
 	get: return startup_runtime.storage_check_pending
 	set(value): startup_runtime.storage_check_pending = value
-
-var highlight_frame: int:
-	get: return title_runtime.highlight_frame
-	set(value): title_runtime.highlight_frame = value
 
 var _pending_effects: Array[Dictionary] = []
 
