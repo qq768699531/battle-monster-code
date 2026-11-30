@@ -31,3 +31,7 @@ visible = false
 layout_mode = 2
 [node name="Caption" parent="Discard"]
 text = "丢弃"
+[editable path="Details"]
+[editable path="Discard"]
+[editable path="Equipment"]
+[editable path="Party"]

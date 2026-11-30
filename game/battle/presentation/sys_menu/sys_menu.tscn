@@ -57,3 +57,4 @@ visible = false
 
 [node name="Prompt" parent="." instance=ExtResource("confirm_box")]
 visible = false
+[editable path="List"]

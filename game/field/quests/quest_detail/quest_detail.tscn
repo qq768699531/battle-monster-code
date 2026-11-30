@@ -206,3 +206,5 @@ visible = false
 
 [editable path="Confirm"]
 [editable path="Confirm/Bounds"]
+[editable path="Content/ActionButton"]
+[editable path="Content/MapButton"]

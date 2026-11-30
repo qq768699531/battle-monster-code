@@ -20,3 +20,5 @@ text = "使用"
 layout_mode = 2
 [node name="Caption" parent="Discard"]
 text = "丢弃"
+[editable path="Discard"]
+[editable path="Use"]

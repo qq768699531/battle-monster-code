@@ -124,4 +124,4 @@ offset_bottom = 7.0
 [node name="Number" parent="Window/Content/Price" index="1"]
 offset_top = 2.0
 offset_bottom = 7.0
-
+[editable path="Window"]

@@ -204,4 +204,5 @@ offset_bottom = 7.0
 [node name="Number" parent="Content/SellPrice"]
 offset_top = 2.0
 offset_bottom = 7.0
-
+[editable path="Content/BuyPrice"]
+[editable path="Content/SellPrice"]

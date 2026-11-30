@@ -254,5 +254,4 @@ z_index = 1
 mouse_filter = 2
 
 [node name="Actions" parent="ActionAnchor" instance=ExtResource("actions")]
-
-
+[editable path="BookDetailFrame/Cost"]

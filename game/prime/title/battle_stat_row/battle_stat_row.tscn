@@ -69,3 +69,5 @@ offset_bottom = 8.0
 text = "败"
 color = Color(0.992157, 0.760784, 0.0901961, 1)
 outline = Color(0.054902, 0.105882, 0.184314, 1)
+[editable path="Left"]
+[editable path="Right"]

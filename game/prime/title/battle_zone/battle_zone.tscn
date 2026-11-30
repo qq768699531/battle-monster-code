@@ -133,3 +133,4 @@ caption = "战斗记录"
 [editable path="Statistics/Rows/Ranked"]
 [editable path="Statistics/Rows/Friendly"]
 [editable path="Statistics/Rows/Offline"]
+[editable path="Statistics"]

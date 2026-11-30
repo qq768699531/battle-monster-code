@@ -116,3 +116,4 @@ callback_mode_process = 2
 libraries = {
 &"": SubResource("AnimationLibrary_emotion")
 }
+[editable path="NamePlate"]

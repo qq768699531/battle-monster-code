@@ -598,4 +598,16 @@ offset_right = 41.0
 offset_bottom = 10.0
 mouse_filter = 2
 texture = SubResource("PassiveText")
-
+[editable path="Brain"]
+[editable path="Equipment/Item"]
+[editable path="Experience"]
+[editable path="Feel"]
+[editable path="Food"]
+[editable path="Level"]
+[editable path="Party"]
+[editable path="Stats/Attack"]
+[editable path="Stats/Defense"]
+[editable path="Stats/HP"]
+[editable path="Stats/MagicAttack"]
+[editable path="Stats/MagicDefense"]
+[editable path="Stats/Speed"]
