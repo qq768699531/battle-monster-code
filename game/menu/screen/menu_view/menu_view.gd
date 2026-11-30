@@ -26,7 +26,8 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const TAB_LABELS := ["状态", "道具", "队伍", "任务", "选项", "网络"]
-const TAB_LABEL_WIDTHS := [33, 20, 29, 27, 17, 33]
+## 标题条（window_frame_001，159×10）按字距切成 6 段；道具段（ITEM）的取图起点在 34，前两段宽度因此是 34／19。
+const TAB_LABEL_WIDTHS := [34, 19, 29, 27, 17, 33]
 const TAB_NATIVE_INDICES := Menu.TAB_NATIVE_INDICES
 const QUEST_LABEL_WIDTHS := [68, 74, 60]
 const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
