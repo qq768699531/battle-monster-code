@@ -207,22 +207,3 @@ func test_prime_pages_take_the_window_slot() -> void:
 	await get_tree().process_frame
 	assert_false(UiWindows.any_open(), "回标题页就出栈")
 	assert_eq(UiWindows.top(Manager.Kind.WINDOW), null)
-
-## 原生一帧只有一扇窗口（Box4），换页时旧窗会被收起：窗口跨宿主也照样互相顶掉。
-## 商店列表 → 食物制作就是两个页面各自的窗口（宿主不同），不能叠着显示。
-func test_a_window_in_another_host_replaces_the_first() -> void:
-	var other_host := Control.new()
-	other_host.size = Vector2(400, 240)
-	add_child_autofree(other_host)
-	var second: Control = WindowScene.instantiate()
-	other_host.add_child(second)
-	second.hide()
-	# 食物制作页那类「旧的还要回来」的窗口：关掉后旧窗由栈恢复显示。
-	second.keep_previous = true
-	_open(_first)
-	_open(second)
-	assert_false(_first.visible, "跨宿主也只允许一扇窗口可见")
-	assert_true(second.visible, "新页面的窗口接管")
-	second.hide()
-	await get_tree().process_frame
-	assert_true(_first.visible, "关掉新窗口后，旧页面的窗口恢复显示")

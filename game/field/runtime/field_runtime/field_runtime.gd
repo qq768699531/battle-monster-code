@@ -1858,10 +1858,12 @@ func _close_shop() -> void:
 
 
 ## 原生 `Field_Item_List_mKeyPressed` 的第三行 → `SetNext(FIELD_STATE_ITEM_FOOD)`(15)。
-## 商店列表页留在窗口栈里：食物制作页声明 `keep_previous`，由栈把它收起来（不出栈），关页后自动恢复。
+## 原生一帧只有一扇窗口：商店列表页整页收起（连同它的窗口出栈），关掉食物制作后原样恢复。
 func _open_food_shop() -> void:
 	if story == null or _assets == null or food_view != null:
 		return
+	if shop_view != null and is_instance_valid(shop_view):
+		shop_view.hide()
 	food_view = FoodShopScene.instantiate()
 	food_view.z_index = 250
 	add_child(food_view)
@@ -1879,8 +1881,10 @@ func _close_food_shop() -> void:
 		food_view.queue_free()
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
-		# 窗口由窗口栈恢复（食物页声明 `keep_previous`）；这里只把光标放回第三行。
+		# 商店列表页收起来的整页恢复，光标放回第三行，窗口重新打开。
+		shop_view.show()
 		shop_view.call("restore_cursor", 2)
+		shop_view.window.open_window()
 	else:
 		_close_shop()
 		return

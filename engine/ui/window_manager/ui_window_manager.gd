@@ -115,9 +115,7 @@ func _pop(layer: CanvasItem) -> void:
 		# 被收起的那一扇只是离开栈，不是关窗：不再有「恢复旧的」这回事。
 		_sync_shade()
 		return
-	# 窗口跨宿主恢复（食物制作关掉后回到商店列表）；确认框只恢复自己宿主那一扇。
-	var latest := _latest(int(entry.kind)) if int(entry.kind) == int(Kind.WINDOW) \
-		else _latest(int(entry.kind), entry.host)
+	var latest := _latest(int(entry.kind), entry.host)
 	if latest >= 0 and bool(_entries[latest].hidden):
 		_entries[latest].hidden = false
 		var older: CanvasItem = _entries[latest].layer
@@ -233,14 +231,9 @@ func entries() -> Array:
 
 ## 一扇新窗层要进来：同宿主同类的旧窗层按 `previous` 收起。
 func _supersede(host: Node, kind: Kind, previous: Previous) -> void:
-	# 原生一帧只有一扇窗口（Box4）：窗口跨宿主也互相顶掉。确认框（Box2）是弹在窗口上的，
-	# 只管自己宿主那一扇，才能叠在窗口上。
-	var global_window := int(kind) == int(Kind.WINDOW)
 	for index in range(_entries.size() - 1, -1, -1):
 		var entry: Dictionary = _entries[index]
-		if int(entry.kind) != int(kind):
-			continue
-		if not global_window and entry.host != host:
+		if entry.host != host or int(entry.kind) != int(kind):
 			continue
 		if previous == Previous.DISMISS:
 			_entries.remove_at(index)
@@ -365,12 +358,9 @@ func _index_of(layer: CanvasItem) -> int:
 
 
 ## 同一宿主同一类里最后入栈的一层（可能已被 `KEEP_HIDDEN` 收起）。
-func _latest(kind: int, host: Node = null) -> int:
+func _latest(kind: int, host: Node) -> int:
 	var found := -1
 	for index in range(_entries.size()):
-		if int(_entries[index].kind) != kind:
-			continue
-		if host != null and _entries[index].host != host:
-			continue
-		found = index
+		if int(_entries[index].kind) == kind and _entries[index].host == host:
+			found = index
 	return found
