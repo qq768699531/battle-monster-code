@@ -112,3 +112,12 @@ func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
 		var material := (grid.cell(slot).get_node("Frame") as TextureRect).material as ShaderMaterial
 		assert_false(bool(material.get_shader_parameter("grade_enabled")),
 			"空栏位 %d 没有品级边框" % slot)
+
+func test_empty_bag_pages_follow_the_cursor() -> void:
+	var grid := _grid(0, 24)
+	grid.set_rows(2)
+	var pages := []
+	for index in [0, 6, 12, 18]:
+		grid.set_cursor(index)
+		pages.append(grid.get("_page"))
+	assert_eq(pages, [0, 0, 1, 1], "空袋（有容量、无物品）也按光标翻页；光标走了画面不能卡在第 1 页")

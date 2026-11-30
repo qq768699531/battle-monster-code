@@ -158,7 +158,8 @@ func _render() -> void:
 		return
 	var count := _occupied()
 	var per_page := columns * rows
-	_page = int(cursor / per_page) if count > 0 else 0
+	# 页号只跟光标走：袋子为空时也要能翻到下一页（否则光标能走到第 2 页而画面卡在第 1 页）。
+	_page = int(cursor / per_page) if capacity > 0 else 0
 	for slot in _cells.size():
 		var index := _page * per_page + slot
 		var entry: Variant = entries[index] if index < count else null
