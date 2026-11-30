@@ -64,7 +64,6 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 			"occupied": occupied,
 			"target": target,
 		})
-		context.boundary_target = target
 		context._clear_input()
 
 

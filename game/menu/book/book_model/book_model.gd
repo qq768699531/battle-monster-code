@@ -8,7 +8,7 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 ## 「获得过」——`skt/method_.fxt:43`：1)精灵图鉴：捕获目录 2)技能书图鉴：获得目录。
 ## 存档里按升序记录已获得的 id（怪物 0-131、技能书 0-167），没记录的 id 就是未获得。
 ## 图鉴页不直接读存档，而是读一张「知识表」（`records()` 或任意同形的字典），所以调试与剧情
-## 可以换上 `all_records()` 或自定义表来看不同的收录范围，存档本身只在获得时增长。
+## 可以换上自定义表来看不同的收录范围，存档本身只在获得时增长。
 ##
 ## 怪物分 6 类 × 22 条：`Game_Book_Monster_Load` 用 `22 * 类别 + 序号` 取物种，
 ## 而光标取模 `6 * ((22 + 5) / 6) = 24`，所以每类末两格是 X（`Menu_winDrawIcon16` 帧 2，
@@ -81,11 +81,6 @@ static func records(progress: Dictionary) -> Dictionary:
 		return {BOOK_MONSTERS: [], BOOK_SKILLS: []}
 	return {BOOK_MONSTERS: _clean(record.get(BOOK_MONSTERS), MONSTER_TOTAL),
 		BOOK_SKILLS: _clean(record.get(BOOK_SKILLS), SKILL_TOTAL)}
-
-
-## 全开的记录（调试与剧情用），与 `records()` 同形。
-static func all_records() -> Dictionary:
-	return {BOOK_MONSTERS: range(MONSTER_TOTAL), BOOK_SKILLS: range(SKILL_TOTAL)}
 
 
 ## 用给定知识表覆盖存档里的图鉴记录；有越界／非整数项时整份拒绝，不写半张表。

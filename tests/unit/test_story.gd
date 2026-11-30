@@ -373,7 +373,6 @@ func test_pseudo_money_item() -> void:
 	assert_eq(int(story.progress["parameter"]["moneyBalance"]), 2000, "组 26 直接加钱")
 	assert_true(inventory.size() == 1 and int(inventory.get("1003", 0)) == 20,
 		"钱不进背包，后面的真道具照常入包")
-	assert_true(story.boundary.is_empty(), "伪道具不落事件边界")
 	# 原生 `Item_stdAddEx@0x85BE4:56-58`：组 23–26 入账后推一条 fxt415 的无图标提示；
 	# 普通道具 `:73-76` 的提示把记录第 133 字节（`kind_specific_85_bits`）当图标帧。
 	var obtained: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
@@ -396,7 +395,7 @@ func test_pseudo_experience_item() -> void:
 	var development: Dictionary = story.progress["parameter"]["development"]
 	assert_true(int(story.progress["parameter"]["level"]) == 2 and
 		int(development["experience"]) == 135 and int(development["points"]) == 3 and
-		story.boundary.is_empty() and story.progress["inventory"].is_empty() and
+		story.progress["inventory"].is_empty() and
 		Story.validate_progress(story.progress, 0),
 		"组 25 加英雄经验：65 点升一级并给 3 点能力点，余 135 不到下一级 260；不入包且存档仍合法")
 	var capped: Dictionary = Story.initial_progress(0, 2)
@@ -435,7 +434,7 @@ func test_event_monsters_join_the_party() -> void:
 	assert_eq([obtained.size(), int(obtained[0].species), int(obtained[0].grade),
 		int(obtained[0].attribute)], [3, 49, 2, 2],
 		"事件建球同样经 Ball_stdAddEx：三只各推一条「获得」，品级 2、属性球下标 2")
-	assert_true(story.combat != null and story.boundary.is_empty(),
+	assert_true(story.combat != null,
 		"教程末尾的脚本战斗不再因为空队伍被拒")
 
 
@@ -519,14 +518,13 @@ func test_script_battle_accepts_kind_one_species() -> void:
 	state["monsters"] = members
 	state["partyOrder"] = [0, 1, 2]
 	var story = _story(provider, state)
-	assert_true(story.boundary.is_empty() and story.combat != null,
+	assert_true(story.combat != null,
 		"kind = 1 的敌人不再被判成构造输入损坏")
 	assert_eq([int(story.combat.balls[0]["species"]), int(story.combat.balls[0]["passives"][64])],
 		[1031, 33], "觉醒档写成物种 + 1000，被动 64 的数值进表")
 
 
 ## 地图全屏特效（`wiki\field\map-effects.md`）与地图滤镜：opcode 3 子模式 5 的「开／关」两档，
-## 以及 opcode 5 的未知值按原生静默忽略（不再报 boundary）。
 func test_map_effect_tiers() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.SCREEN_EFFECT,
@@ -545,7 +543,7 @@ func test_map_effect_tiers() -> void:
 	for effect: Dictionary in inert.take_effects():
 		if effect.kind == "map-filter":
 			modes.append(int(effect.mode))
-	assert_true(inert.boundary.is_empty() and not modes.is_empty() and
+	assert_true(not modes.is_empty() and
 		not modes.has(Story.MapFilter.GRAY) and not modes.has(Story.MapFilter.DARK),
 		"未确认的地图滤镜值按原生静默：不再 _block，也不切任何滤镜")
 
@@ -628,24 +626,24 @@ func test_chain_end_without_successor() -> void:
 	var provider := FixtureProvider.new()
 	provider.events[0] = {"records": [_record(Story.Trigger.ALWAYS), _record(21, [3, 0, 0, 0, 0])]}
 	var story = _story(provider)
-	assert_true(story.boundary.is_empty() and not story.running and story._pending.is_empty() and
+	assert_true(not story.running and story._pending.is_empty() and
 		story.progress["eventId"] == 1 and story._step_index_idle,
 		"后继事件不存在时安静结束：不落边界、无待办效果、事件号前进到不存在的 1")
 	assert_true(not story.trigger_interaction(0), "安静结束后不再轮询触发器（原生 step_index = -1）")
 	story.pump()
-	assert_true(story.boundary.is_empty() and story.progress["eventId"] == 1,
+	assert_true(story.progress["eventId"] == 1,
 		"pump 不再重试加载缺失事件")
 
 	var jumping := FixtureProvider.new()
 	jumping.events[0] = {"records": [_record(Story.Trigger.ALWAYS),
 		_record(Story.Op.JUMP, [99, 0, 0, 0, 0])]}
 	var jump_story = _story(jumping)
-	assert_true(jump_story.boundary.is_empty() and jump_story._step_index_idle and
+	assert_true(jump_story._step_index_idle and
 		jump_story.progress["eventId"] == 99,
 		"跳转目标不存在时同样安静结束（跳转分支也是 Evt_stdINIT）")
 
 	var continued = _story(_provider([_record(21, [3, 0, 0, 0, 0])]))
-	assert_true(continued.boundary.is_empty() and not continued._step_index_idle and
+	assert_true(not continued._step_index_idle and
 		continued.progress["eventId"] == 1 and continued.progress["cursor"] == 0,
 		"存在的后继事件照原样继续（event 1 的触发器 1 在等地图号 99）")
 
@@ -961,9 +959,7 @@ func test_remove_item_clamps_instead_of_blocking() -> void:
 	story.progress["inventory"] = {"3000": 2}
 	assert_true(story._delete_inventory_item(3000, 5), "多删只清掉持有量，不报错")
 	assert_true(not story.progress["inventory"].has("3000"), "整格清零")
-	assert_true(story.boundary.is_empty(), "不把事件推进边界")
 	assert_true(story._delete_inventory_item(3000, 1), "袋里根本没有这一项也是空操作")
-	assert_true(story.boundary.is_empty(), "同样不进边界")
 
 ## 扣除量以事件记录里的数量为准（case 0x12 的第二个参数就是数量）：多扣不会超扣，
 ## 手里还有剩余时只扣记录要求的那些。
@@ -974,4 +970,3 @@ func test_remove_item_opcode_deducts_the_recorded_quantity() -> void:
 	story.progress["inventory"] = {"3000": 4}
 	assert_true(story._instruction(Story.Op.REMOVE_ITEM, [3000, 2]), "指令照常成功")
 	assert_eq(int(story.progress["inventory"]["3000"]), 2, "只扣记录里的 2 个")
-	assert_true(story.boundary.is_empty(), "不把事件推进边界")

@@ -33,14 +33,6 @@ func key_up() -> void:
 	_push_key(0)
 
 
-func dismiss_boundary() -> void:
-	if boundary_target < 0:
-		push_error("There is no unavailable Prime target to dismiss.")
-		return
-	boundary_target = -1
-	_clear_input()
-
-
 func set_settings(values: Dictionary) -> void:
 	settings_runtime.set_settings(values)
 
@@ -69,12 +61,6 @@ func start() -> void:
 	startup_runtime.start(self)
 
 
-## 调试入口（仅验收用）：从任意页回到启动欢迎页（原生 `Menu_win_Box2_DrawPROGRESS@0x4AEF8`）。
-## 见 `startup_runtime.debug_return_to_notice`：正常启动本来就会经过这一页，这里只为反复验收。
-func debug_open_startup_page() -> void:
-	startup_runtime.debug_return_to_notice(self)
-
-
 func complete_storage_check(error: int) -> void:
 	startup_runtime.complete_storage_check(self, error)
 
@@ -91,8 +77,6 @@ func complete_slot_delete(error: int) -> void:
 func tick(delta: float) -> Dictionary:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("Prime runtime delta must be finite and nonnegative.")
-		return {}
-	if boundary_target >= 0:
 		return {}
 	if scene == NOT_MEM:
 		# `PrimeCanvas_mRun@0x6A5F4:10` 每帧累加状态计时（`PrimeCanvas_SetNext@0x6A640:33` 换状态时清零），
@@ -187,10 +171,6 @@ func _dispatch_key(raw_key: int) -> void:
 		if normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 			_pending_effects.append({"kind": "application-exit"})
 			_clear_input()
-		return
-	if boundary_target >= 0:
-		if raw_key == TouchCode.Key.BACK or raw_key == TouchCode.Key.OK:
-			dismiss_boundary()
 		return
 	if scene == SETTINGS:
 		settings_runtime._dispatch_settings_key(self, normalize_key(raw_key))

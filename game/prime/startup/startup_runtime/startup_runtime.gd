@@ -24,7 +24,6 @@ func start(context: RefCounted) -> void:
 	context.modal_state = 0
 	startup_elapsed_ms = 0.0
 	storage_check_pending = false
-	context.boundary_target = -1
 	context._clear_input()
 	logo_finished = false
 
@@ -46,17 +45,6 @@ func complete_logo(context: RefCounted) -> void:
 		push_error("Prime logo finished outside the logo scene.")
 		return
 	logo_finished = true
-
-
-## 调试入口（仅验收用）：把 Prime 拉回欢迎页，进度条从 0 重新走一遍。
-## 这一页正常启动本来就会经过（见 `run()` 的 INIT 分支与 `Prime_Beta_init@0x6ADD0:3`），
-## 这个函数只是省掉重跑整轮启动，便于反复核对 `Menu_win_Box2_DrawPROGRESS@0x4AEF8`
-## 的框体、点线与进度条；不进任何正常流程。
-func debug_return_to_notice(context: RefCounted) -> void:
-	context.scene = C.NOT_MEM
-	context.boundary_target = -1
-	startup_elapsed_ms = 0.0
-	context._clear_input()
 
 
 func run(context: RefCounted, effects: Array[Dictionary]) -> bool:

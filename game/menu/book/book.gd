@@ -39,7 +39,7 @@ func _ready() -> void:
 
 
 ## `knowledge` 是图鉴的「知识表」（`Book.records()` 同形）；留空就用存档里的获得记录，
-## 换一份表即可只显示指定收录范围（调试全开见 `Book.all_records()`）。
+## 换一份表即可只显示指定收录范围。
 func open(assets: Node, catalog: GameplayData, progress: Dictionary,
 		knowledge: Dictionary = {}) -> bool:
 	if catalog == null:

@@ -56,8 +56,6 @@ var network_battle_zone: bool:
 	get: return battle_zone_runtime.network_battle_zone
 	set(value): battle_zone_runtime.network_battle_zone = value
 
-var boundary_target := -1
-
 
 var network_menu_open: bool:
 	get: return network_runtime.network_menu_open

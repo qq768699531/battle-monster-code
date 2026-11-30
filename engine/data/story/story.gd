@@ -180,7 +180,6 @@ enum CameraMode {
 var progress: Dictionary
 var running := false
 var paused := false
-var boundary := ""
 var message := ""
 var trace: Array[String] = []
 var map: Dictionary = {}
@@ -597,7 +596,7 @@ func _init(provider: Object, state: Dictionary, random: Callable = Callable()) -
 	_random = random
 	progress = state.duplicate(true)
 	if not validate_progress(progress, int(progress.get("slot", -1))):
-		_block("原流程状态损坏/版本不兼容")
+		push_error("原流程状态损坏/版本不兼容")
 		return
 	for actor: Dictionary in progress["actors"]:
 		if actor["emotion"] != null and not actor.has("emotionRepeats"):
@@ -617,13 +616,13 @@ func _roll(limit: int) -> int:
 
 func _load(method: String, argument: Variant = null) -> Dictionary:
 	if _provider == null or not _provider.has_method(method):
-		_block("资源接口缺少 %s" % method)
+		push_error("资源接口缺少 %s" % method)
 		return {}
 	var value: Variant = _provider.call(method) if argument == null else _provider.call(method, argument)
 	if value is Resource:
 		value = value.get_meta("payload", null)
 	if not value is Dictionary or value.is_empty():
-		_block("原资源缺失: %s %s" % [method, str(argument)])
+		push_error("原资源缺失: %s %s" % [method, str(argument)])
 		return {}
 	return _native_numbers(value)
 
@@ -639,7 +638,7 @@ func _has_event(id: int) -> bool:
 ## 读不到事件资源时的收尾（原生 `Evt_stdINIT:33-38`）：`Evt_stdSTYLE` 返回 0 →
 ## `EvtData.step_index = -1`、`Evt_stdQUEST(-1)` 清任务提示。之后 `Evt_stdPROC:92` 每帧
 ## 直接 `return 0`，`Evt_stdRUN` 退出循环，`GameCanvas_mRun:13` 不看返回值 →
-## 野外拿回控制权。所以这里不写 `boundary`（那是数据缺损的报错），只留一条便于排查的 trace。
+## 野外拿回控制权。这里只留一条便于排查的 trace。
 func _mark_step_idle(id: int) -> void:
 	_step_index_idle = true
 	trace.append("Evt_stdINIT(%d):无事件资源→EvtData.step_index=-1（安静结束）" % id)
@@ -648,11 +647,11 @@ func _mark_step_idle(id: int) -> void:
 ## 玩法数据是 typed 资源，不走 `_load` 的字典载荷路径。
 func _gameplay() -> GameplayData:
 	if _provider == null or not _provider.has_method("load_gameplay"):
-		_block("资源接口缺少 load_gameplay")
+		push_error("资源接口缺少 load_gameplay")
 		return null
 	var data: GameplayData = _provider.call("load_gameplay")
 	if data == null:
-		_block("原资源缺失: load_gameplay")
+		push_error("原资源缺失: load_gameplay")
 	return data
 
 
@@ -688,13 +687,6 @@ func take_effects() -> Array[Dictionary]:
 	return result
 
 
-func _block(detail: String) -> void:
-	if boundary.is_empty():
-		boundary = "%s：%s" % [message, detail]
-		_emit("blocked", {"detail": boundary, "eventId": progress.get("eventId", -1),
-			"cursor": progress.get("cursor", -1)})
-
-
 func dispose() -> void:
 	_disposed = true
 	_pending.clear()
@@ -704,7 +696,7 @@ func dispose() -> void:
 
 
 func initialize(continuing: bool = false) -> void:
-	if _initialized or _disposed or not boundary.is_empty():
+	if _initialized or _disposed or false:
 		return
 	trace.append("Prime11→Game13:Game_Continue" if continuing else "Prime11→Game12:Game_New")
 	trace.append("Game14:Game_Next→Game1:Field")
@@ -749,7 +741,7 @@ func initialize(continuing: bool = false) -> void:
 		_load("load_event", progress["eventId"])
 	else:
 		_mark_step_idle(progress["eventId"])
-	if not boundary.is_empty() or not _populate():
+	if false or not _populate():
 		return
 	_emit("map", {"mapId": progress["mapId"], "map": map})
 	# 进图（开局／载入存档）也要报一次区域名：原生这条卷轴条只由 `Map_warpProc:54` 的
@@ -798,10 +790,10 @@ var encounter_level := 0
 
 func _populate() -> bool:
 	if not map.get("info") is Dictionary:
-		_block("地图未加载")
+		push_error("地图未加载")
 		return false
 	var catalog: GameplayData = _gameplay()
-	if catalog == null or not boundary.is_empty():
+	if catalog == null or false:
 		return false
 	var encounter: EncounterDefinition = catalog.encounter(int(map["id"]))
 	encounter_pool = []
@@ -812,7 +804,7 @@ func _populate() -> bool:
 			# `Map_mifLOAD` 的动态分支：权重按玩家等级行取、物种按稀有度现抽。
 			encounter_pool = encounter.dynamic_pool(catalog, _player_level(), _roll)
 			if encounter_pool.is_empty():
-				_block("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
+				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
 				return false
 		else:
 			encounter_pool = encounter.pool
@@ -923,7 +915,7 @@ func _trigger(opcode: int, p: Array) -> bool:
 		Trigger.LEVEL: return progress["parameter"]["level"] >= p[0]
 		# 原生 `Evt_stdIsPROC:93-94` 对 10 以上一律返回 0（永不触发），本工程按「未接通的触发器」报错；
 		# 出货数据里首记录只出现 0–9，所以这条分支不可达（见 wiki\event\event-chain-audit.md 取值表）。
-		_: _block("尚未接通原触发器 %d" % opcode)
+		_: push_error("尚未接通原触发器 %d" % opcode)
 	return false
 
 
@@ -987,7 +979,7 @@ func _hero_in_area(p: Array) -> bool:
 ## 这类交互的奖励由原版事件脚本给出（如 `evt0016.qst`／`evt0019.qst`），
 ## 通用采集兜底要让位，避免同一次动作发两份奖励。
 func pending_area_action() -> bool:
-	if _disposed or _step_index_idle or int(progress["cursor"]) != 0 or not boundary.is_empty():
+	if _disposed or _step_index_idle or int(progress["cursor"]) != 0 or false:
 		return false
 	var records := _records(int(progress["eventId"]))
 	if records.is_empty():
@@ -1001,7 +993,7 @@ func pending_area_action() -> bool:
 func _records(id: int) -> Array:
 	var event := _load("load_event", id)
 	if not event.get("records") is Array or event["records"].is_empty():
-		_block("原事件记录缺失")
+		push_error("原事件记录缺失")
 		return []
 	return event["records"]
 
@@ -1013,7 +1005,7 @@ func _next_event() -> bool:
 		_end_chain(successor)
 		return false
 	var next := _records(successor)
-	if not boundary.is_empty():
+	if false:
 		return false
 	progress["eventId"] = successor
 	progress["cursor"] = 0
@@ -1054,7 +1046,7 @@ func _jump_event(id: int) -> bool:
 	# Evt_stdPROC..0x7f8a0 calls INIT(p0), returns 1 without NEXT.
 	# INIT resets cursor/trigger flags and field effects, not the map.
 	if not _uint(id):
-		_block("原跳转事件 ID 无效")
+		push_error("原跳转事件 ID 无效")
 		return false
 	# 跳转分支也是 `Evt_stdINIT(p0)`：目标事件不存在时同样落到 `step_index = -1` 的安静收尾
 	# （跳转本身成立，只是目标没有步可以跑），所以按成功返回、由 `pump` 的 idle 判断收手。
@@ -1062,11 +1054,11 @@ func _jump_event(id: int) -> bool:
 		_end_chain(id)
 		return true
 	var records := _records(id)
-	if not boundary.is_empty():
+	if false:
 		return false
 	if not records[0] is Dictionary or not records[0].get("opcode") is int or \
 			not _integer_array(records[0].get("params"), 5):
-		_block("原跳转事件触发器构造输入损坏")
+		push_error("原跳转事件触发器构造输入损坏")
 		return false
 	_step_index_idle = false
 	progress["eventId"] = id
@@ -1087,7 +1079,7 @@ func _jump_event(id: int) -> bool:
 
 
 func pump() -> void:
-	if running or paused or _disposed or not _initialized or not boundary.is_empty() or \
+	if running or paused or _disposed or not _initialized or false or \
 			_step_index_idle:
 		return
 	if not _pending.is_empty():
@@ -1102,7 +1094,7 @@ func pump() -> void:
 		if _step_index_idle:
 			break
 		var records := _records(progress["eventId"])
-		if not boundary.is_empty():
+		if false:
 			break
 		if progress["cursor"] >= records.size():
 			if not _next_event():
@@ -1110,7 +1102,7 @@ func pump() -> void:
 			continue
 		var record: Dictionary = records[progress["cursor"]]
 		if not record.get("opcode") is int or not _integer_array(record.get("params"), 5):
-			_block("原事件构造输入损坏")
+			push_error("原事件构造输入损坏")
 			break
 		var opcode: int = record["opcode"]
 		_opcode = opcode
@@ -1128,7 +1120,7 @@ func pump() -> void:
 			var cursor: int = progress["cursor"]
 			if not _instruction(opcode, record["params"]):
 				break
-			if not _pending.is_empty() or not boundary.is_empty():
+			if not _pending.is_empty() or false:
 				break
 			if opcode not in [Op.JUMP, Op.BATTLE, Op.JUMP_AND_SAVE]:
 				progress["cursor"] += 1
@@ -1165,11 +1157,11 @@ func _schedule(steps: Array[Dictionary]) -> void:
 
 
 func advance(delta: float) -> void:
-	if delta < 0 or not is_finite(delta) or paused or _disposed or not boundary.is_empty():
+	if delta < 0 or not is_finite(delta) or paused or _disposed or false:
 		return
 	pump()
 	var available := delta
-	while _pending.get("kind") == "time" and not paused and boundary.is_empty():
+	while _pending.get("kind") == "time" and not paused and true:
 		if available + 0.000000001 < _remaining:
 			_remaining -= available
 			break
@@ -1186,7 +1178,7 @@ func advance(delta: float) -> void:
 
 
 func complete_effect(id: int) -> bool:
-	if _disposed or not boundary.is_empty():
+	if _disposed or false:
 		return false
 	if _motions.has(id):
 		var motion: Dictionary = _motions[id]
@@ -1208,7 +1200,7 @@ func complete_effect(id: int) -> bool:
 ## 镜头推进到位：原生 `Map_posFOCUS` 把 `+32` 置 1 后，`Evt_stdPROC`
 ## 的 case 0x13 才会 `goto LABEL_7` 继续下一条。几何推进在 field 侧（它才有视口与地图尺寸）。
 func complete_camera(id: int) -> bool:
-	if _disposed or not boundary.is_empty() or _pending.get("kind") != "camera" or \
+	if _disposed or false or _pending.get("kind") != "camera" or \
 			_pending.get("id") != id:
 		return false
 	_finish_pending()
@@ -1222,7 +1214,7 @@ func complete_camera(id: int) -> bool:
 ## * 第二级（`Game_Book_Monster_mKeyPressed:148-159` 校验、
 ##   `:38-94` 入队）把选中的那只写进 `progress.monsters` 并进队伍，然后放行事件。
 func complete_mastery(id: int, index: int) -> bool:
-	if _disposed or not boundary.is_empty() or _pending.get("kind") != "mastery" or \
+	if _disposed or false or _pending.get("kind") != "mastery" or \
 			_pending.get("id") != id:
 		return false
 	if _mastery_stage == MasteryStage.STARTER:
@@ -1240,7 +1232,7 @@ func complete_mastery(id: int, index: int) -> bool:
 ## `GameCanvas_SetNext(GAME_STATE_CHARACTER_SELECT_15, preferred_mastery_index)`——回第一级，
 ## 光标停回已选流派。这里只把门退回第一级，不发新效果（视图自己翻页）。
 func return_mastery() -> bool:
-	if _disposed or not boundary.is_empty() or _pending.get("kind") != "mastery" or \
+	if _disposed or false or _pending.get("kind") != "mastery" or \
 			_mastery_stage != MasteryStage.STARTER:
 		return false
 	_mastery_stage = MasteryStage.MASTERY
@@ -1275,10 +1267,10 @@ func _recruit_starter(index: int) -> bool:
 		return false
 	for species: int in recruits:
 		if catalog.monster(species) == null:
-			_block("缺少原物种 %d" % species)
+			push_error("缺少原物种 %d" % species)
 			return false
 	if progress["monsters"].size() + recruits.size() > SaveData.monster_capacity(progress):
-		_block("原怪物背包已满")
+		push_error("原怪物背包已满")
 		return false
 	Book.reset_records(progress)
 	var first: int = progress["monsters"].size()
@@ -1361,9 +1353,9 @@ func _starter_recruits(species: int, mastery: int) -> Array[int]:
 
 
 func fail_effect(id: int, detail: String) -> bool:
-	if _disposed or not boundary.is_empty() or (not _motions.has(id) and _pending.get("id") != id):
+	if _disposed or false or (not _motions.has(id) and _pending.get("id") != id):
 		return false
-	_block("原场景效果失败：%s" % detail)
+	push_error("原场景效果失败：%s" % detail)
 	return true
 
 
@@ -1412,7 +1404,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 				_set_event_music_track(p[0])
 		Op.LOAD_MAP:
 			var destination := _load("load_map", p[0])
-			if not boundary.is_empty():
+			if false:
 				return false
 			map = destination
 			s["mapId"] = p[0]
@@ -1504,7 +1496,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 			var camera_mode: int = p[1]
 			if camera_mode > CameraMode.HALF_CONVERGE:
 				# 原生 `Map_posFOCUS` 只认 1–4，其余取值两支都不置 `+32`，事件永远停在这一条。
-				_block("原指令 %d 的镜头模式 %d 在原版里永不释放" % [Op.CAMERA, camera_mode])
+				push_error("原指令 %d 的镜头模式 %d 在原版里永不释放" % [Op.CAMERA, camera_mode])
 				return false
 			s["camera"] = null if camera_mode <= CameraMode.FOLLOW else \
 				{"x": int(p[0] / 100), "y": p[0] % 100}
@@ -1523,13 +1515,13 @@ func _instruction(opcode: int, p: Array) -> bool:
 			# 兜底路径：整块画到屏幕外，但时间轴照常推进，所以这里不拦截、原样交给视图。
 			var narration_source := "evt/evt%04d.cht" % s["eventId"]
 			var narration := _load("load_dialogue", narration_source)
-			if not boundary.is_empty():
+			if false:
 				return false
 			var narration_groups: Variant = narration.get("groups")
 			if not narration_groups is Array or p[0] < 0 or p[0] >= narration_groups.size() or \
 					not narration_groups[p[0]].get("records") is Array or \
 					narration_groups[p[0]]["records"].is_empty():
-				_block("CHT 组不存在或为空")
+				push_error("CHT 组不存在或为空")
 				return false
 			_gate("narration", _emit("narration", {"source": narration_source, "group": p[0],
 				"placement": p[1], "records": narration_groups[p[0]]["records"]}))
@@ -1576,7 +1568,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 			_emit("save")
 		Op.FADE:
 			if p[0] < 0 or p[0] > 5:
-				_block("未确认淡入淡出模式")
+				push_error("未确认淡入淡出模式")
 				return false
 			var steps: Array[Dictionary] = []
 			for tick in range(9):
@@ -1593,7 +1585,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 			var ticks: int = p[0] if p[0] > 0 else \
 				int(ceil(p[1] / FramePacing.NATIVE_FRAME_SECONDS)) if p[1] > 0 else 0
 			if ticks == 0:
-				_block("原指令 %d 的空等待：原生会一直停在此处且不响应按键" % Op.WAIT)
+				push_error("原指令 %d 的空等待：原生会一直停在此处且不响应按键" % Op.WAIT)
 				return false
 			var blank := 0x000000 if p[2] == WaitCover.BLACK else 0xffffff if p[2] == WaitCover.WHITE else -1
 			var steps: Array[Dictionary] = [{"ticks": ticks}]
@@ -1610,7 +1602,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 			var group: int = 42 if s["eventId"] == 2 and p[0] == 41 else p[0]
 			if not groups is Array or group < 0 or group >= groups.size() or \
 					not groups[group].get("records") is Array or groups[group]["records"].is_empty():
-				_block("CHT 组不存在或为空")
+				push_error("CHT 组不存在或为空")
 				return false
 			_gate("dialogue", _emit("dialogue", {"source": source, "group": group,
 				"records": groups[group]["records"]}))
@@ -1639,10 +1631,10 @@ func _instruction(opcode: int, p: Array) -> bool:
 		Op.ADD_MONSTER:
 			var catalog: GameplayData = _gameplay()
 			if catalog == null or catalog.monster(int(p[0])) == null:
-				_block("缺少原物种 %d" % p[0])
+				push_error("缺少原物种 %d" % p[0])
 				return false
 			if s["monsters"].size() >= SaveData.monster_capacity(s):
-				_block("原怪物背包已满")
+				push_error("原怪物背包已满")
 				return false
 			# 同一支 `Ball_stdSet`：`feel_value` 与 `brain_current` 都传 0、`food_value` 写死 100、
 			# `brain_limit` 写死 99（`Evt_stdPROC` 的 0x1F 分支）。
@@ -1701,7 +1693,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 						"alpha": float(maxi(0, FLASH_PEAK - FLASH_STEP * tick)) / float(FLASH_PEAK)}})
 				_schedule(steps)
 			else:
-				_block("原画面效果 %d 的生命周期尚未接通" % p[0])
+				push_error("原画面效果 %d 的生命周期尚未接通" % p[0])
 				return false
 		Op.ACTOR_ANIMATION:
 			var actor := _actor(p[0])
@@ -1712,16 +1704,16 @@ func _instruction(opcode: int, p: Array) -> bool:
 			# 0 走该 resource 的 next 回调而剧情动作 100..199 在回调里同样重播——所以只有 2 会停。
 			if p[2] not in [AnimationEndMode.CALLBACK_OR_RESTART, AnimationEndMode.RESTART,
 					AnimationEndMode.HOLD_LAST_FRAME]:
-				_block("原 Object_procNEXT 结束模式 %d 不在原生枚举里" % p[2])
+				push_error("原 Object_procNEXT 结束模式 %d 不在原生枚举里" % p[2])
 				return false
 			actor["action"] = SCRIPTED_ANIMATION_FIRST + p[1]
 			actor["animationEndMode"] = p[2]
 			_actors()
 		Op.BATTLE: return _start_battle(p[0])
 		_:
-			_block("原指令 %d 尚未实现；没有跳过或发放替代奖励" % opcode)
+			push_error("原指令 %d 尚未实现；没有跳过或发放替代奖励" % opcode)
 			return false
-	return boundary.is_empty()
+	return true
 
 
 ## case 0x1A：事件地图物件表（map_id、tile_x、tile_y、frame_code），p[3] 非 0 时删除匹配项。
@@ -1766,14 +1758,14 @@ func _npc_record_update(p: Array) -> bool:
 ## case 0x1D：`Ball_stdHP／Ball_stdSP(ball, 0, 百分比)`，只补当前值，不超上限。
 func _heal_party(hp_percent: int, sp_percent: int) -> bool:
 	var catalog: GameplayData = _gameplay()
-	if catalog == null or not boundary.is_empty():
+	if catalog == null or false:
 		return false
 	for index: int in _party_indices():
 		var member: Dictionary = progress["monsters"][index]
 		var args: Array = member["nativeArguments"]
 		var nickname: Variant = member.get("nickname")
 		if not nickname is int or nickname < 0:
-			_block("原队员 %d 缺少个体性格，无法计算上限" % index)
+			push_error("原队员 %d 缺少个体性格，无法计算上限" % index)
 			return false
 		var ball: Dictionary = Battle.make_ball(catalog,
 			[args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1], nickname)
@@ -1889,10 +1881,10 @@ func _actors_animating() -> bool:
 ## 触发器 3、条件物品不足、物种匹配、`rand()%100 < 概率` 时，把该条件物品当战利品掉一件。
 ## 返回物品 id，-1 表示这次不掉。
 func event_drop_for(species: int) -> int:
-	if _disposed or not boundary.is_empty() or _step_index_idle or int(progress["cursor"]) != 0:
+	if _disposed or false or _step_index_idle or int(progress["cursor"]) != 0:
 		return -1
 	var records := _records(int(progress["eventId"]))
-	if not boundary.is_empty() or records.is_empty():
+	if false or records.is_empty():
 		return -1
 	var trigger: Dictionary = records[0]
 	if int(trigger["opcode"]) != Trigger.ITEM_COUNT:
@@ -1924,11 +1916,11 @@ func event_step() -> Dictionary:
 	if index == STEP_INDEX_ENDED:
 		return step
 	var records := _records(int(progress["eventId"]))
-	if not boundary.is_empty() or index >= records.size():
+	if false or index >= records.size():
 		return step
 	var record: Dictionary = records[index]
 	if not record.get("opcode") is int or not _integer_array(record.get("params"), 5):
-		_block("原事件构造输入损坏")
+		push_error("原事件构造输入损坏")
 		return step
 	step["kind"] = int(record["opcode"])
 	step["parameter"] = int(record["params"][0])
@@ -1937,12 +1929,12 @@ func event_step() -> Dictionary:
 
 ## 触发 4 的锁存入口：玩家在可交互对象上按确定（`Evt_stdSET(4, 定义号)`）。
 func trigger_interaction(id: int) -> bool:
-	if _disposed or not boundary.is_empty() or _step_index_idle or not _pending.is_empty():
+	if _disposed or false or _step_index_idle or not _pending.is_empty():
 		return false
 	if int(progress["cursor"]) != 0:
 		return false
 	var records := _records(int(progress["eventId"]))
-	if not boundary.is_empty() or records.is_empty():
+	if false or records.is_empty():
 		return false
 	var trigger: Dictionary = records[0]
 	if int(trigger["opcode"]) != Trigger.INTERACT_LATCH or int(trigger["params"][0]) != id:
@@ -1980,7 +1972,7 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce
 		return true
 	var index := ItemKind.index_of(item_id)
 	var catalog: GameplayData = _gameplay()
-	if catalog == null or (blocking and not boundary.is_empty()):
+	if catalog == null or (blocking and false):
 		return false
 	var record: ItemDefinition = catalog.item(item_id)
 	if record == null or record.type != type or record.index != index:
@@ -2180,28 +2172,25 @@ func refresh_quest_goal(quest_id: int) -> void:
 
 
 ## `blocking` 为 false 的调用（如开宝箱）只报告失败，不把事件执行器推进边界。
-func _inventory_block(message: String, blocking: bool) -> void:
-	if blocking:
-		_block(message)
-	else:
-		push_warning(message)
+func _inventory_block(message: String, _blocking: bool) -> void:
+	push_warning(message)
 
 
 func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	if item_id < 0 or quantity <= 0:
-		_block("原删除物品指令参数未确认")
+		push_error("原删除物品指令参数未确认")
 		return false
 	var type := ItemKind.kind_of(item_id)
 	var index := ItemKind.index_of(item_id)
 	var catalog: GameplayData = _gameplay()
-	if catalog == null or not boundary.is_empty():
+	if catalog == null or false:
 		return false
 	var record: ItemDefinition = catalog.item(item_id)
 	if record == null or record.type != type or record.index != index:
-		_block("原物品目录缺少 %d:%d" % [type, index])
+		push_error("原物品目录缺少 %d:%d" % [type, index])
 		return false
 	if _item_bag(type, index) < 0:
-		_block("原物品类型 %d 没有可用背包" % type)
+		push_error("原物品类型 %d 没有可用背包" % type)
 		return false
 
 	var inventory: Dictionary = progress["inventory"]
@@ -2209,7 +2198,7 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	for key: Variant in inventory:
 		if _canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
-				_block("原物品背包存在重复数值键")
+				push_error("原物品背包存在重复数值键")
 				return false
 			existing_key = str(key)
 	var held := 0 if existing_key.is_empty() else int(inventory[existing_key])
@@ -2247,7 +2236,7 @@ static func shop_sell_price(record: ItemDefinition, quantity: int) -> int:
 ## 原生 `Field_Item_Buy_mKeyPressed`：钱够就 `Item_stdAddEx` 入包再 `Param_moneySET(-总价)`。
 ## 返回空串表示成功，否则是给页面显示的拒绝原因。
 func buy_item(item_id: int, quantity: int) -> String:
-	if progress.is_empty() or not boundary.is_empty():
+	if progress.is_empty() or false:
 		return "存档尚未载入或流程被拦住"
 	var catalog: GameplayData = _gameplay()
 	if catalog == null:
@@ -2266,7 +2255,7 @@ func buy_item(item_id: int, quantity: int) -> String:
 
 ## 原生 `Field_Item_Sell_mKeyPressed`：有货就扣货再 `Param_moneySET(+总价)`。
 func sell_item(item_id: int, quantity: int) -> String:
-	if progress.is_empty() or not boundary.is_empty():
+	if progress.is_empty() or false:
 		return "存档尚未载入或流程被拦住"
 	var catalog: GameplayData = _gameplay()
 	if catalog == null:
@@ -2284,7 +2273,7 @@ func sell_item(item_id: int, quantity: int) -> String:
 ## 原生 `Field_Inn_mKeyPressed`：钱 **> 49** 时扣 50 并把三名出战队员的 HP／SP 回满
 ## （`Ball_stdHP／Ball_stdSP(ball, 0, 100)`），钱不够就什么都不做。
 func inn_rest() -> String:
-	if progress.is_empty() or not boundary.is_empty():
+	if progress.is_empty() or false:
 		return "存档尚未载入或流程被拦住"
 	var money := int(progress["parameter"].get("moneyBalance", 0))
 	if money < INN_COST:
@@ -2389,7 +2378,7 @@ func gather_item(item_id: int, quantity: int) -> Dictionary:
 ## 入包走与其它入手同一条 `_add_inventory_item`，所以效果流照常推 `item-obtained`（fxt 415），
 ## 野外会照标准入手栈消息处理。返回空串表示成功，否则是给页面显示的拒绝原因。
 func network_buy_item(item_id: int, quantity: int) -> String:
-	if _disposed or progress.is_empty() or not boundary.is_empty():
+	if _disposed or progress.is_empty() or false:
 		return "存档尚未载入或流程被拦住"
 	if not _add_inventory_item(item_id, quantity):
 		return "背包放不下这些道具"
@@ -2441,11 +2430,11 @@ func _start_battle(id: int) -> bool:
 		return false
 	var config: ScriptBattleDefinition = catalog.script_battle(id)
 	if config == null or config.constructors.size() != 3:
-		_block("缺少原脚本战斗配置 %d" % id)
+		push_error("缺少原脚本战斗配置 %d" % id)
 		return false
 	_battle_order = SaveData.party_order(progress).duplicate()
 	if _battle_order.size() != 3:
-		_block("原脚本战斗 %d 需要三名出战队员；当前队伍不足" % id)
+		push_error("原脚本战斗 %d 需要三名出战队员；当前队伍不足" % id)
 		return false
 	var args_list: Array = []
 	for row: PackedInt32Array in config.constructors:
@@ -2456,7 +2445,7 @@ func _start_battle(id: int) -> bool:
 		args_list.append([args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1])
 	for args: Variant in args_list:
 		if not args is Array or not _constructor_valid(catalog, args):
-			_block("原脚本战斗 %d 构造输入损坏" % id)
+			push_error("原脚本战斗 %d 构造输入损坏" % id)
 			return false
 	var balls: Array = []
 	for index in range(6):
@@ -2470,7 +2459,7 @@ func _start_battle(id: int) -> bool:
 		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots)
 		if not BattleSpeciesTable.has(Battle.combat_species(int(ball["species"]))) or not \
 				ball["passives"].all(func(_n: Variant) -> bool: return _n is int):
-			_block("原脚本战斗 %d 的物种 %d 缺少动作分段" % [id, int(ball["species"])])
+			push_error("原脚本战斗 %d 的物种 %d 缺少动作分段" % [id, int(ball["species"])])
 			return false
 		if index >= 3:
 			var member: Dictionary = progress["monsters"][_battle_order[index - 3]]
@@ -2481,7 +2470,7 @@ func _start_battle(id: int) -> bool:
 			ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
 		for effect in range(ball["passives"].size()):
 			if ball["passives"][effect] != 0 and not Battle.SUPPORTED_PASSIVE_EFFECTS.has(effect):
-				_block("原脚本战斗 %d 的被动效果 %d 尚未还原" % [id, effect])
+				push_error("原脚本战斗 %d 的被动效果 %d 尚未还原" % [id, effect])
 				return false
 		balls.append(ball)
 	for index in range(3):
@@ -2491,7 +2480,7 @@ func _start_battle(id: int) -> bool:
 	_gate("battle")
 	progress["cursor"] += 1
 	var records := _records(progress["eventId"])
-	if not boundary.is_empty():
+	if false:
 		return false
 	if progress["cursor"] >= records.size() and not _next_event():
 		return false
@@ -2540,7 +2529,7 @@ func _post_battle_trigger() -> int:
 ## 败北按战后触发器的 opcode（原生 `EvtData.step_kind`，见 `pump` 的说明）分两支：
 ## 8 → 队伍回满并继续剧情，其余 → `game-over`（`Game_out()` 回标题）。
 func complete_battle(id: int, settlement: RefCounted = null) -> bool:
-	if _disposed or not boundary.is_empty() or _pending.get("kind") != "battle" or \
+	if _disposed or false or _pending.get("kind") != "battle" or \
 			id != _battle_effect or combat == null or combat.result == null:
 		return false
 	var party: Array = combat.balls.slice(3, 6)
@@ -2558,7 +2547,7 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 		if party_args is Array and party_args.size() > 5 and member.get("nativeArguments") is Array:
 			member["nativeArguments"][2] = int(party_args[5])
 	var trigger := _post_battle_trigger()
-	if not boundary.is_empty():
+	if false:
 		return false
 	if combat.result == "won":
 		var grant: RefCounted = settlement
@@ -2599,7 +2588,7 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 ## 按像素推进，不能在这里被格坐标覆盖回去。
 func after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool = false,
 		sync_hero: bool = true) -> void:
-	if _disposed or not boundary.is_empty() or not _point_valid(position) or not destination_map.has("id"):
+	if _disposed or false or not _point_valid(position) or not destination_map.has("id"):
 		return
 	var changed: bool = progress["mapId"] != destination_map["id"]
 	map = destination_map

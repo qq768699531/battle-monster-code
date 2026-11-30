@@ -35,12 +35,6 @@ const SETTING_VIBRATION_MS := [0, 60, 100, 200]
 const VOLUME_PREVIEW_RESOURCE_ID := 123
 ## 战斗视图由野外运行时自己实例化，启动层按这个场景路径认出它来接设置项即时生效的信号。
 const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
-## 调试入口（仅验收用）：Prime 页面下按 F9 回到启动欢迎页，用来核对原生
-## `Menu_win_Box2_DrawPROGRESS@0x4AEF8` 的框体、点线与进度条。这一页不是「正常流程无法触发」的
-## 死分支——原生每次启动都会经过它（`Prime_Init_mRun@0x6ADDC:3` → `Prime_Beta_init@0x6ADD0:3`
-## 无条件进状态 2），这个键只是省掉重跑整轮启动。
-const DEBUG_STARTUP_PAGE_KEY := KEY_F9
-
 ## 事件脚本总表由本场景声明（`main.tscn` 里指向 `assets/events.tres`），运行时不再按 id 拼路径。
 @export var event_scripts: EventScripts
 
@@ -69,7 +63,6 @@ var _title_textures: Array[Texture2D]:
 var _fade_overlay: ColorRect:
 	get: return _title._fade_overlay
 	set(value): _title._fade_overlay = value
-var _startup_error := ""
 var _save_store: RefCounted
 var _local_service_client: Node
 var _local_service_process: Node
@@ -128,28 +121,22 @@ func _ready() -> void:
 	_load_resources()
 	_prime_view_configured = _prime_view.configure(AssetCatalog)
 	if not _prime_view_configured:
-		_startup_error = _prime_view.last_error
+		push_error(_prime_view.last_error)
 	else:
 		_prime_view.slot_progress = _slot_progress
-	if _startup_error.is_empty():
-		_load_prime_pages()
-		for target in [PrimeTitleRuntime.NETWORK, PrimeTitleRuntime.PRESENT, PrimeTitleRuntime.ZONE]:
-			_runtime.set_notice(target, _prime_view.notice_resource(target))
-		_runtime.start()
+	_load_prime_pages()
+	for target in [PrimeTitleRuntime.NETWORK, PrimeTitleRuntime.PRESENT, PrimeTitleRuntime.ZONE]:
+		_runtime.set_notice(target, _prime_view.notice_resource(target))
+	_runtime.start()
 	# 主菜单三个图层交给大场景管理器：进野外/战斗时整层隐藏，标题 ANI 也停推进。
 	BigScenes.bind_menu([_background, _title, _prime_view], [_title])
 	# LOGO 的两声是跨场景接线；`main.tscn` 只当入口不接线，所以连在这里。
 	_title.logo_sound_requested.connect(_on_logo_sound_requested)
 	_title.logo_finished.connect(_on_logo_finished)
 	set_process(true)
-	if not _startup_error.is_empty():
-		_show_boundary(_startup_error, true)
-		return
 
 
 func _process(delta: float) -> void:
-	if not _startup_error.is_empty():
-		return
 	_advance_startup_preload()
 	if _field != null and not _field_prime_page:
 		_field.advance(delta)
@@ -170,8 +157,6 @@ func _process(delta: float) -> void:
 			return
 		Engine.time_scale = _launch_time_scale * _runtime.speed_scale()
 	_render(tick.paint)
-	if _runtime.boundary_target >= 0:
-		_show_boundary("Prime %d is identified but has not been migrated to Godot yet." % _runtime.boundary_target, false)
 
 
 ## 预载推进：线程化组每帧轮询在飞的请求并提交（实测最坏一帧 4.3 ms），地图组按预算在主线程分帧装
@@ -200,10 +185,6 @@ func _input(event: InputEvent) -> void:
 func _handle_prime_key_event(event: InputEvent) -> bool:
 	if (_field != null and not _field_prime_page) or _runtime == null:
 		return false
-	if event is InputEventKey and event.pressed and not event.echo and \
-			event.keycode == DEBUG_STARTUP_PAGE_KEY:
-		_runtime.debug_open_startup_page()
-		return true
 	if event is InputEventKey and event.echo:
 		return false
 	var key := PrimeTitleRuntime.keycode_to_native(GameKeys.keycode_of(event))
@@ -234,7 +215,7 @@ func _on_region_released() -> void:
 
 func _load_resources() -> void:
 	if AssetCatalog.load_gameplay_catalog() == null:
-		_startup_error = "Prime monster data is unavailable."
+		push_error("Prime monster data is unavailable.")
 		return
 
 	for text_id: int in [383, 384, 385, 386, 387]:
@@ -257,14 +238,14 @@ func _load_prime_pages() -> void:
 		var resource: Variant = AssetCatalog.load_text(path)
 		if not resource is Dictionary or not resource.get("records") is Array or \
 				resource.records.size() == 0 or resource.records.size() % 2 != 0:
-			_startup_error = "Prime page resource is invalid: %s" % path
+			push_error("Prime page resource is invalid: %s" % path)
 			return
 		var pages: Array[Dictionary] = []
 		var records: Array = resource.records
 		for index in range(0, records.size(), 2):
 			if not records[index] is Dictionary or not records[index].get("text") is String or \
 					not records[index + 1] is Dictionary:
-				_startup_error = "Prime page record is invalid: %s:%d" % [path, index]
+				push_error("Prime page record is invalid: %s:%d" % [path, index])
 				return
 			var body := ""
 			if records[index + 1].get("text") is String:
@@ -272,7 +253,7 @@ func _load_prime_pages() -> void:
 			elif records[index + 1].get("text_status") == "removed-korean":
 				push_warning("Prime text was removed in the source: %s:%d" % [path, index + 1])
 			else:
-				_startup_error = "Prime page text is unavailable: %s:%d" % [path, index + 1]
+				push_error("Prime page text is unavailable: %s:%d" % [path, index + 1])
 				return
 			if target == PrimeTitleRuntime.INFO and index == 0:
 				body += "\n[color=#F0F0F0]V1.0.0[/color]"
@@ -282,8 +263,8 @@ func _load_prime_pages() -> void:
 			var body_layout := NativeTextLayout.layout(body, font, PrimeLayout.FONT_SIZE,
 				0.0 if classification else 173.0, not classification)
 			if not title_layout.error.is_empty() or not body_layout.error.is_empty():
-				_startup_error = "Prime text layout failed: %s:%d: %s %s" % [
-					path, index, title_layout.error, body_layout.error]
+				push_error("Prime text layout failed: %s:%d: %s %s" % [
+					path, index, title_layout.error, body_layout.error])
 				return
 			var lines: Array[String] = []
 			for line: Dictionary in body_layout.lines:
@@ -703,8 +684,7 @@ func _refresh_slots() -> void:
 	_slot_progress.clear()
 	for slot: Dictionary in slots:
 		if slot.status == "error":
-			_startup_error = "Prime slot %d could not be loaded: %s" % [slot.slot, error_string(slot.error)]
-			push_error(_startup_error)
+			push_error("Prime slot %d could not be loaded: %s" % [slot.slot, error_string(slot.error)])
 		_slot_progress.append(slot.get("progress", {}) if slot.occupied else {})
 	if _prime_view_configured:
 		_prime_view.slot_progress = _slot_progress
@@ -713,14 +693,12 @@ func _refresh_slots() -> void:
 func _enter_field(effect: Dictionary) -> bool:
 	if _field != null or _runtime.scene != PrimeTitleRuntime.SAVE_SELECT or \
 			int(effect.get("slot", -1)) not in [0, 1] or \
-			int(effect.get("target", -1)) not in [12, 13] or \
-			_runtime.boundary_target != int(effect.target):
+			int(effect.get("target", -1)) not in [12, 13]:
 		return false
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
-		_show_boundary(resources.last_error, false)
+		push_error(resources.last_error)
 		return false
-	_runtime.dismiss_boundary()
 	_audio.stop_all(self)
 	_field = FIELD_SCENE.instantiate()
 	add_child(_field)
@@ -840,10 +818,3 @@ func _capture_title() -> void:
 
 func _render_menu(items: Array) -> void:
 	_title._render_menu(items)
-
-func _show_boundary(message: String, fatal: bool) -> void:
-	if fatal:
-		_startup_error = message
-		push_error(message)
-	# 原生 `Game_infoInit`／`Game_infoDraw`：提示统一进全局消息栈，标题层不再单独开边界页。
-	MessageStack.say(message)

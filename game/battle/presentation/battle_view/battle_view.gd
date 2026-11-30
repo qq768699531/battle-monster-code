@@ -633,7 +633,6 @@ func _request_command(action: String) -> void:
 		_choose(action)
 		return
 	if action == "flee" and not battle.allow_flee:
-		_unsupported("此事件战逃跑")
 		return
 	_pending_command = action
 	_auto_pending = false
@@ -701,21 +700,10 @@ func _choose(action: String) -> void:
 	_refresh_display()
 
 
-func _unsupported(feature: String) -> void:
-	# 这些分支在原生流程里已实现，没有对应的 `Game_infoInit` 调用点；提示仍需可见，
-	# 所以沿用全局提示栈。
-	_set_note("%s尚未接通；未消耗行动、物品或保存。" % feature)
-	_refresh_display()
-
-
-## 原生 `Battle_Menu_mKeyPressed` 的 `case 0`（CLR，`a1 == -16`）：子状态 1 → 2、
-## 菜单动作码置 8，`Battle_Menu_mRun` 随即 `SetNext(BATTLE_STATE_CLEAR, 0)`——
-## 也就是 CLR 在指令菜单里开出「设定」4 项列表（状态 30），再由它进 31／32／33。
 func _open_sys_menu() -> void:
 	if phase != "command" or _closed:
 		return
 	if not _sys_ready:
-		_unsupported("战斗内系统菜单")
 		return
 	phase = "sys"
 	_clear_buttons()
@@ -763,8 +751,6 @@ func _touch_command(key: int) -> void:
 		elif key == TouchKey.CAPTURE:
 			if battle.allow_flee:
 				_open_items("capture")
-			else:
-				_unsupported("此事件战捕获")
 
 
 func _change_target(change: int) -> void:
@@ -862,7 +848,6 @@ func _open_target() -> void:
 	var candidates := _target_candidates()
 	if candidates.is_empty():
 		_next()
-		_unsupported("当前指令没有可选目标")
 		return
 	target = candidates[0]
 	phase = "target"
@@ -910,8 +895,6 @@ func _use_item() -> void:
 	phase = "target"
 	var response: Dictionary = battle.use_item(selected_item, target)
 	if not response.get("ok", false):
-		# 未接通的效果分支只提示、不动战场（原生这些分支也不会消耗道具）。
-		_unsupported(str(response.get("error", "道具使用")))
 		return
 	var code := int(response.get("code", 0))
 	# 原生 `Battle_Target_mKeyPressed` 是 `Game_infoInit` 的调用点之一：道具结果的记录
@@ -994,7 +977,6 @@ func _run_capture() -> void:
 	_capture_ball = shown[target].duplicate(true) if target >= 0 and target < shown.size() else {}
 	var response: Dictionary = battle.capture(selected_item, target)
 	if not response.get("ok", false):
-		_unsupported(str(response.get("error", "原捕获不受支持")))
 		return
 	_steps = response.steps
 	_capture_caught = bool(response.get("caught", false))
@@ -1044,7 +1026,6 @@ func _run(action: String, chosen_target: int) -> void:
 	var before: Array = battle.balls.duplicate(true)
 	var response: Dictionary = battle.act(action, chosen_target, _frame_counts)
 	if not response.get("ok", false):
-		_unsupported(str(response.get("error", "原行动不受支持")))
 		return
 	_steps = response.steps
 	_display_balls = battle.balls.duplicate(true)
@@ -1294,7 +1275,6 @@ func _choose_flee() -> void:
 	if phase != "command":
 		return
 	if not battle.allow_flee:
-		_unsupported("此事件战逃跑")
 		return
 	phase = "flee"
 	_flee_escaped = false
@@ -1374,7 +1354,6 @@ func _defeat_confirmed() -> void:
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
 func _defeat_revive() -> void:
 	if not battle.revive():
-		_unsupported("战斗已不在败北状态，无法复活")
 		return
 	var item_id := Battle.revive_item_id()
 	_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
@@ -1452,10 +1431,9 @@ func _flee_chosen(accepted: bool) -> void:
 	# 答案字段；关窗（相位 −4）后 `Battle_Run_mRun` 才重开窗显示 msg 8／9。
 	var response: Dictionary = battle.flee()
 	if not response.ok:
-		# 逃跑被拒（事件战／演示模式）：关窗回指令，只用提示栈说原因。
+		# 逃跑被拒（事件战／演示模式）：关窗回指令。
 		_flee_after_close = "command"
 		$Flee.close_window()
-		_unsupported(str(response.error))
 		return
 	_flee_escaped = bool(response.escaped)
 	_flee_after_close = "result"
