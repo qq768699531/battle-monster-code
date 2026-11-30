@@ -44,13 +44,13 @@ func test_discard_window_hides_its_buttons_while_the_frame_is_a_bar() -> void:
 	var window := page.get_node("Window") as Control
 	window.present_select("要丢弃吗?", 1)
 	window.show()
-	var frame := page.get_node("Window/Bounds/Box2") as Control
-	var yes := page.get_node("Window/Content/Yes") as Button
+	var frame := page.get_node("Window/WindowFrame/Bounds/Box2") as Control
+	var yes := page.get_node("Window/WindowFrame/Content/ConfirmBody/Yes") as Button
 	window.open_window()
-	window.get_node("AnimationPlayer").advance(BAR_PHASE_TIME)
+	window.get_node("WindowFrame/AnimationPlayer").advance(BAR_PHASE_TIME)
 	assert_true(frame.is_visible_in_tree(), "the Box2 frame is drawn with the collapsed bar")
 	assert_false(yes.is_visible_in_tree(), "the discard buttons wait for the strip phase")
-	window.get_node("AnimationPlayer").advance(BAR_PHASE_TIME)
+	window.get_node("WindowFrame/AnimationPlayer").advance(BAR_PHASE_TIME)
 	assert_true(yes.is_visible_in_tree(), "the discard buttons return with the strip phase")
 
 

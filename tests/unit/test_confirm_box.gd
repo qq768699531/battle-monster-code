@@ -17,11 +17,11 @@ func before_each() -> void:
 ## 两颗 44×16 键在点线下 5 px；确定页换成一颗居中键。
 func test_select_layout_matches_the_native_box2() -> void:
 	_box.present_select("要逃跑吗?")
-	var yes: Button = _box.get_node("Content/Yes")
-	var no: Button = _box.get_node("Content/No")
-	var confirm: Button = _box.get_node("Content/Confirm")
+	var yes: Button = _box.get_node("WindowFrame/Content/ConfirmBody/Yes")
+	var no: Button = _box.get_node("WindowFrame/Content/ConfirmBody/No")
+	var confirm: Button = _box.get_node("WindowFrame/Content/ConfirmBody/Confirm")
 	assert_eq(_box.window_size, Vector2i(160, 13 + 33 + 11), "单行 160 窗高 57")
-	assert_eq([_box.get_node("Content/Divider").offset_top, yes.offset_top], [29.0, 34.0],
+	assert_eq([_box.get_node("WindowFrame/Content/ConfirmBody/Divider").offset_top, yes.offset_top], [29.0, 34.0],
 		"点线与按键按 ConfirmLayout 的 5 px 间隔摆")
 	assert_eq([yes.visible, no.visible, confirm.visible], [true, true, false],
 		"选择页是「是／否」，没有确定键")
@@ -31,19 +31,23 @@ func test_select_layout_matches_the_native_box2() -> void:
 ## Content 会退化成 0×0、正文与是/否全叠在原点（导出版本里出现过）。
 func test_select_geometry_comes_from_the_script() -> void:
 	_box.present_select("前往飞艇吗?", 0)
-	var content: Control = _box.get_node("Content")
-	var lines: Control = content.get_node("Lines")
+	var content: Control = _box.get_node("WindowFrame/Content")
+	var body: Control = content.get_node("ConfirmBody")
+	var lines: Control = body.get_node("Lines")
 	assert_eq([content.size, lines.offset_left, lines.offset_right,
-		content.get_node("Yes").position.x, content.get_node("No").position.x],
+		body.get_node("Yes").position.x, body.get_node("No").position.x],
 		[Vector2(160, 57), 8.0, -8.0, 18.0, 98.0],
 		"窗宽、正文留白与是/否位置都由脚本给")
+	# 正文区铺满窗框正文格：子场景根节点上的锚点过不了二进制导出（导出包里会退回 0×0），
+	# 所以 `confirm_box._ready` 挂完 `set_content()` 后自己再落一次锚点。
+	assert_eq(body.size, content.size, "ConfirmBody 铺满 Window/Content")
 
 
 func test_ok_form_swaps_to_the_single_confirm_key() -> void:
 	_box.present_message("全部复活了")
-	var confirm: Button = _box.get_node("Content/Confirm")
-	assert_eq([_box.form(), _box.get_node("Content/Yes").visible,
-		_box.get_node("Content/Confirm").visible], [Box.Form.OK, false, true],
+	var confirm: Button = _box.get_node("WindowFrame/Content/ConfirmBody/Confirm")
+	assert_eq([_box.form(), _box.get_node("WindowFrame/Content/ConfirmBody/Yes").visible,
+		_box.get_node("WindowFrame/Content/ConfirmBody/Confirm").visible], [Box.Form.OK, false, true],
 		"确定页只留确定键")
 	assert_eq(confirm.get_node("Choice/Caption").text,
 		_box.get_node("/root/AssetCatalog").text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK),
@@ -52,7 +56,7 @@ func test_ok_form_swaps_to_the_single_confirm_key() -> void:
 ## 通用对话框正文支持原生颜色码：带 `#C5` 的行走 Rich（逐字带色），控制码不进正文。
 func test_body_accepts_native_color_codes() -> void:
 	_box.present_message("#C5任务标题")
-	var row: Control = _box.get_node("Content/Lines").get_node("Line0")
+	var row: Control = _box.get_node("WindowFrame/Content/ConfirmBody/Lines").get_node("Line0")
 	assert_true(row.get_node("Line/Normal/Rich").visible, "带颜色的行走 native_label")
 	assert_false(row.get_node("Line/Normal/Plain").visible, "Plain 标签关闭")
 	var line: Dictionary = row.get_node("Line/Normal/Rich").get("_line")
@@ -66,7 +70,7 @@ func test_close_hides_the_window() -> void:
 	_box.present_select("要购买吗?", 1)
 	_box.show()
 	_box.open_window()
-	_box.get_node("AnimationPlayer").advance(1.0)
+	_box.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	_box.close_window()
-	_box.get_node("AnimationPlayer").advance(1.0)
+	_box.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	assert_false(_box.visible, "关窗动画播完后隐藏")

@@ -64,6 +64,7 @@
 | 窗类 | 接入方式 |
 | --- | --- |
 | `WindowTransition` 及其子类 | 可见且相位不是 0／-4 就算开窗：`_ready`、可见性变化与 `phase` 赋值都会自己同步，开着的入栈、关掉的出栈；占哪个槽看 `kind`，旧窗去向看 `keep_previous`。 |
+| `confirm_box`（Box2 确认框族） | 组合页面：根是普通 `Control`，窗框是 `WindowFrame` 子实例（`window_transition`），正文与是／否在 `ConfirmBody`（`confirm_body.tscn`）里；`confirm_box.gd` 把窗口接口（`open_window`／`close_window`／`is_transitioning`／`window_size`／`phase`／`kind`／`transition_finished`／`set_content`）转发一次，宿主仍按窗口用。子类（`flee`／`defeat`／`inn`／`warp_confirm`／`status_confirmation`）直接继承该脚本，场景各自是同样的组合页面。 |
 | 自绘全屏页（如菜单 `menu_view`）| 继承 `engine/ui/self_drawn_window/self_drawn_window.gd`：可见即开窗、隐藏即关窗，`window_kind_slot`／`keep_previous` 在场景里声明。 |
 | 主菜单子页（环境设定／帮助／支持／网络连接…）| 由页里的窗框（`settings_view` 本身、各页的 `Frame`）自己入栈，宿主 `PrimeView` 只管分发 `paint`；存档槽页的窗框（`background.tscn` 的 `Box`）同理。 |
 

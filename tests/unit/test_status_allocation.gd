@@ -27,7 +27,7 @@ func test_confirmation_is_a_box2_select_defaulting_to_no() -> void:
 	dialog.present_confirmation("要分配能力点吗?")
 	assert_eq([dialog.form(), dialog.selection(), dialog.kind], [1, 1, 1],
 		"原生层 5：Box2 选择页、光标默认「否」")
-	var yes: Button = dialog.get_node("Content/Yes")
+	var yes: Button = dialog.get_node("WindowFrame/Content/ConfirmBody/Yes")
 	yes.pressed.emit()
 	assert_eq([dialog.selection(), chosen.size()], [0, 0], "第一次点只把光标移到「是」")
 	yes.pressed.emit()
@@ -93,12 +93,12 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	assert_true(confirmation.is_transitioning(), "确认窗打开时先播开窗动画")
 	assert_false(status._status_portrait_request().is_empty(),
 		"确认窗开着时立绘仍然有请求（不消失）")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	assert_eq(confirmation.selection(), 1, "确认窗默认停在「否」")
 	status.handle_key("ArrowLeft")
 	assert_eq(confirmation.selection(), 0, "第一次按左只把光标移到「是」")
 	status.handle_key("Enter")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	var development: Dictionary = menu.story_progress["parameter"]["development"]
 	assert_eq([menu.status_allocation_open, menu.status_confirmation_open,
 		development["allocated"], int(development["points"])], [true, false, [1, 1, 0], 8],
@@ -109,9 +109,9 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	menu._select_status_attribute(1)
 	status.handle_key("Enter")
 	status.handle_key("Escape")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	status.handle_key("Enter")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	assert_eq([menu.status_confirmation_open, menu.status_allocation_open,
 		menu.pending_status_allocation, int(development["points"])],
 		[false, true, [0, 0, 0], 8], "确认「否」只退回待分配点、不写存档，仍停在分配页")
@@ -126,8 +126,8 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	cards.get_child(2).pressed.emit()
 	assert_eq(menu.pending_status_allocation, [0, 0, 1], "再点当前卡才加点")
 	status.handle_key("Escape")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	status.handle_key("Enter")
-	confirmation.get_node("AnimationPlayer").advance(1.0)
+	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	assert_eq(menu.pending_status_allocation, [0, 0, 0], "取消后待分配点清 0")
 	assert_true(menu.status_allocation_open, "取消后仍停在能力分配页，不回 Status 顶层")

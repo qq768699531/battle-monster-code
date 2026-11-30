@@ -152,7 +152,7 @@ func is_open() -> bool:
 ## 新的战斗开始时复位（`battle_view.start()` 会调）：停掉残留的开合动画并整层收回。
 func reset() -> void:
 	for window: Node in [$List, $Prompt, $Settings.window, $Method/Frame]:
-		window.get_node("AnimationPlayer").stop()
+		window.stop_transition()
 	_leave()
 
 

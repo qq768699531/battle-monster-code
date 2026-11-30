@@ -1,6 +1,13 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
 ## Box2 是否确认框：原生 `Menu_win_Box2_DrawSelect`（正文 + 点线 + 是／否）与
 ## `Menu_win_Box2_DrawOk`（正文 + 点线 + 一个确定键）两个绘制入口的共用实现。
+##
+## **组合，不继承窗口**：本页根是普通 `Control`，窗框是子实例 `WindowFrame`（`window_transition.tscn`），
+## 正文、点线与按键在 `ConfirmBody`（`confirm_body.tscn`）里，`_ready` 交给 `WindowFrame.set_content()`
+## 挂进 `WindowFrame/Content`。场景根是实例的「继承场景」在导出转二进制时会把继承来的子节点属性压回
+## 默认值（见 `docs/PROGRESS.md` 的导出一节），所以本族不再用继承场景；窗口接口
+## （`open_window`／`close_window`／`window_size`／`phase`／`transition_finished`…）由本页转发一次，
+## 宿主仍把本页当窗口用。
 ##
 ## 页脚本继承本件，只传正文与形态；窗框开合、正文折行、点线与按键摆位、光标与落键都在这里：
 ## - 窗高：`ConfirmLayout.select_size(width, 折行数)`（两个入口同一个公式，`+33 + n11`）；
@@ -17,11 +24,18 @@ signal confirmed
 ## 触控/鼠标点到不在光标上的那颗键（或数量阶段的中性态）：只把光标移过去。
 ## 数量框用它在“光标还没进框”时切到是／否阶段；一般确认框直接忽略。
 signal choice_focused(index: int)
+## 开合动画播完：与 `WindowTransition.transition_finished` 同一件事，本页转发一次给宿主。
+signal transition_finished(opened: bool)
+## 相位变化：转发 `WindowTransition.phase_changed`。
+signal phase_changed(phase: int)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 ## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处：通用对话框与消息栈、对话正文共用。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+## 正文折行与字号：与窗框组件共用同一份 `Layout`（`Layout.wrap_text`／`UI_FONT`／`FONT_SIZE`）。
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## 两个绘制入口：`DrawOk` 一颗确定键、`DrawSelect` 是／否两颗。
 enum Form { OK, SELECT }
@@ -34,25 +48,65 @@ enum Form { OK, SELECT }
 ## 带价格行时整套下移 12 px（`ConfirmLayout.ITEM_SELECT_PRICE_ROW`，买卖正文顶 50）。
 @export var header_offset := 0
 
+@onready var window: WindowTransition = $WindowFrame
 @onready var _assets: Node = get_node("/root/AssetCatalog")
-@onready var _lines: Control = $Content/Lines
-@onready var _divider: Control = $Content/Divider
-@onready var _confirm: Button = $Content/Confirm
-@onready var _yes: Button = $Content/Yes
-@onready var _no: Button = $Content/No
+## `ConfirmBody` 在 `_ready` 里被 `WindowFrame.set_content()` 搬进 `WindowFrame/Content`，所以先在这里取一次
+## 引用；搬完之后 `$ConfirmBody/...` 这条路径就不成立了。
+@onready var _content: Control = $ConfirmBody
+@onready var _lines: Control = $ConfirmBody/Lines
+@onready var _divider: Control = $ConfirmBody/Divider
+@onready var _confirm: Button = $ConfirmBody/Confirm
+@onready var _yes: Button = $ConfirmBody/Yes
+@onready var _no: Button = $ConfirmBody/No
+
+
+## 窗框尺寸：与 `WindowFrame.window_size` 同一个值（`_present` 按折行数重算窗高）。
+var window_size: Vector2i:
+	get:
+		return window.window_size if window != null else Vector2i.ZERO
+	set(value):
+		if window != null:
+			window.window_size = value
+
+
+## 开合相位：与 `WindowFrame.phase` 同一个值。
+var phase: int:
+	get:
+		return window.phase if window != null else WindowTransition.BoxPhase.STABLE
+	set(value):
+		if window != null:
+			window.phase = value
+
+
+## 窗框种类：确认框在 `_ready` 里固定成 `BOX2`，这里转发给只读的宿主／测试。
+var kind: int:
+	get:
+		return window.kind if window != null else WindowTransition.BoxKind.BOX2
+	set(value):
+		if window != null:
+			window.kind = value
 
 var _form := Form.OK
 var _body := ""
 var _selected := 1
 var _neutral := false
+## 宿主用 `set_content()` 挂进来的正文节点（没挂过是 null）。
+var body: Control = null
 
 
 func _ready() -> void:
-	# Box2 的窗型与「内容跟窗走」由脚本兜底：这两项如果只写在实例根的场景覆盖里，
-	# 导出转二进制时一旦丢掉，Content 会退化成 0×0，正文与是/否全叠在原点。
-	kind = BoxKind.BOX2
-	content_follows_window = true
-	super()
+	window.kind = WindowTransition.BoxKind.BOX2
+	window.content_follows_window = true
+	# `WindowFrame._ready` 在父脚本之前跑，那时 `window_size` 还是场景默认（`ZERO`），`_normal_rect`
+	# 会退回场景里的 `Bounds` 矩形；这里先把单行窗高落一次，让 Box2 的矩形从正确的基准算。
+	window.window_size = ConfirmLayout.select_size(width, 1)
+	window.set_content($ConfirmBody)
+	# 正文区铺满窗框正文格：子场景根节点上的锚点过不了二进制导出（导出包里会退回 0，偏移保住），
+	# 所以由本组件在挂进 `Window/Content` 之后再落一次锚点，只此一处，不在各页场景里抄。
+	_content.set_anchors_preset(Control.PRESET_FULL_RECT, true)
+	window.transition_finished.connect(_on_window_transition_finished)
+	window.phase_changed.connect(func(value: int) -> void: phase_changed.emit(value))
+	# 窗口接口在本页只转发一次，页内仍用同一个 `_transition_finished` 钩子（子类会覆盖它）。
 	transition_finished.connect(_transition_finished)
 	_confirm.pressed.connect(accept)
 	_yes.pressed.connect(_choose.bind(true))
@@ -60,6 +114,47 @@ func _ready() -> void:
 	# 是/否只接鼠标/触控；键盘落键由页面（`handle_key`）决定，避免按钮抢走焦点后 Enter 被双触发。
 	for button: Button in [_confirm, _yes, _no]:
 		button.focus_mode = Control.FOCUS_NONE
+
+
+## 开窗：宿主可能把整页藏着（场景里 `visible = false`），窗口是子节点，先把本页显示出来。
+func open_window() -> void:
+	show()
+	window.open_window()
+
+
+func close_window() -> void:
+	window.close_window()
+
+
+func is_transitioning() -> bool:
+	return window.is_transitioning()
+
+
+func stop_transition() -> void:
+	window.stop_transition()
+
+
+## 宿主把自己的内容挂进窗框正文区（`item_select` 的数量／价格行就是这么挂的）。
+## 挂进来的节点记在 `body` 上：宿主之后用这个引用，不用写穿过窗口子实例的路径。
+func set_content(node: Control) -> void:
+	body = node
+	window.set_content(node)
+
+
+func set_title(value: String) -> void:
+	window.set_title(value)
+
+
+func set_chrome_alpha(alpha: float) -> void:
+	window.set_chrome_alpha(alpha)
+
+
+func set_chrome_visible(value: bool) -> void:
+	window.set_chrome_visible(value)
+
+
+func _on_window_transition_finished(opened: bool) -> void:
+	transition_finished.emit(opened)
 
 
 ## 原生 `Menu_win_Box2_DrawOk`：一段正文 + 点线 + 确定键。
@@ -180,9 +275,7 @@ func _present(text: String, form: Form, selected: int) -> void:
 		var layout := TextLayout.layout(line, Layout.UI_FONT, Layout.FONT_SIZE, 0.0, false)
 		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
 	if not header:
-		window_size = ConfirmLayout.select_size(width, lines.size())
-	# 重新应用一次几何：内容宽高、正文左右留白都由脚本给，不让场景覆盖决定。
-	_apply_geometry()
+		window.window_size = ConfirmLayout.select_size(width, lines.size())
 	_layout_body(lines.size())
 	_lines.present(plain_lines, rich_lines)
 	# `text_line_list` 的行原型最小宽度是 196（给正文页用），不归零会把 160 窗撑开、正文溢出。
