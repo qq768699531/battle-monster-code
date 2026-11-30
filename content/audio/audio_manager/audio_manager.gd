@@ -1,6 +1,6 @@
 extends Node
 ## 常驻音频管理：单个 Music 通道 + 八声部 Polyphonic SFX。
-## 页面只发请求，音量与声音模式由这里统一作用到总线。
+## 页面只发请求，音量与声音模式由这里统一作用到总线。没有暂停位：切窗不停音乐（游戏本来就没有 pause）。
 
 @onready var _music: AudioStreamPlayer = $Music
 @onready var _sfx: AudioStreamPlayer = $SFX
@@ -14,7 +14,6 @@ var _owner_id := 0
 var _volume := -1
 var _sound_mode := -1
 var _music_preview := false
-var _paused := false
 var _effects: Dictionary = {}
 var _loaded_ids: Dictionary = {}
 
@@ -80,7 +79,6 @@ func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
 		return false
 	if not _sfx.playing:
 		_sfx.play()
-		_sfx.stream_paused = _paused
 	_discard_finished_effects()
 	var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
 	var voice := playback.play_stream(stream, 0.0, 0.0, 1.0,
@@ -111,12 +109,6 @@ func stop_all(owner: Node, release: bool = true) -> void:
 		_stop_all(release)
 
 
-func set_paused(value: bool) -> void:
-	_paused = value
-	_music.stream_paused = value
-	_sfx.stream_paused = value
-
-
 func _sync_music() -> bool:
 	if music_id < 0:
 		return true
@@ -132,7 +124,6 @@ func _sync_music() -> bool:
 		return false
 	_music.stream = stream
 	_music.play()
-	_music.stream_paused = _paused
 	return true
 
 
@@ -189,12 +180,3 @@ func _owns(owner: Node) -> bool:
 		return true
 	push_warning("Ignoring audio request from inactive scene: %s" % owner.name)
 	return false
-
-
-func _notification(what: int) -> void:
-	if not is_node_ready():
-		return
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		set_paused(true)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		set_paused(false)

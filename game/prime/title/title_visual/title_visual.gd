@@ -9,7 +9,7 @@ extends Node2D
 ##
 ## 开机 LOGO 的三段也在这条 `logo` 动画里：elogo 0–1.35 s → ensony 1.35–4.4 s → 评级徽章 4.4–7.45 s，
 ## 第三段只有右上角两枚徽章（`Grade`／`GradeDetail`），动画末尾把两条可见性轨写成 false；LOGO 期间背景
-## 走白底（`background.gd`）。这个播放器按真实时间走，不受 `PrimeTitleRuntime.pause()` 影响。
+## 走白底（`background.gd`）。这个播放器按真实时间走，和状态机的 50 ms tick 不是同一个钟。
 
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 ## 原生 `Prime_Title_Draw` 的动作 1/2 从 `run_counter+5` 帧起画；标题入场（run_counter 0）

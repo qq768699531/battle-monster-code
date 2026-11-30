@@ -3,8 +3,8 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 ## 不含绘制；视图由 PrimeView 与各 *_view 消费。
 ##
 ## 时钟：`tick()` 每 `_interval_ms` 走一帧，一次至多推进 1 帧（`frame += 1` 只对白名单场景）；`_accumulated_ms`
-## 用 `fmod` 留余数，单帧长于一个 interval 的部分丢掉，所以状态机会落后真实时间。`pause()`（失焦）让 tick
-## 直接返回空，`resume()` 只把 `_accumulated_ms` 清零，不补帧。
+## 用 `fmod` 留余数，单帧长于一个 interval 的部分丢掉，所以状态机会落后真实时间。这里没有暂停位：
+## 窗口失焦只调 `release_input()` 丢掉按住的键，计时照走（切后台冻结是 OS 的事，不进游戏逻辑）。
 
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 
@@ -42,14 +42,9 @@ func touch(kind: String, x: int = 0, y: int = 0) -> void:
 	_push_touch(_last_touch)
 
 
-func pause() -> void:
-	paused = true
+## 失焦时按键／手指的抬起事件不会再来：只丢掉「按住」的状态，不停任何计时。
+func release_input() -> void:
 	_clear_input()
-
-
-func resume() -> void:
-	_accumulated_ms = 0.0
-	paused = false
 
 
 func dismiss_boundary() -> void:
@@ -106,7 +101,7 @@ func tick(delta: float) -> Dictionary:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("Prime runtime delta must be finite and nonnegative.")
 		return {}
-	if paused or boundary_target >= 0:
+	if boundary_target >= 0:
 		return {}
 	if scene == NOT_MEM:
 		# `PrimeCanvas_mRun@0x6A5F4:10` 每帧累加状态计时（`PrimeCanvas_SetNext@0x6A640:33` 换状态时清零），

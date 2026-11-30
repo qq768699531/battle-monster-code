@@ -183,8 +183,6 @@ var highlight_frame: int:
 	get: return title_runtime.highlight_frame
 	set(value): title_runtime.highlight_frame = value
 
-var paused := false
-
 var _pending_effects: Array[Dictionary] = []
 
 var network_request_pending: bool:

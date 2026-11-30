@@ -13,7 +13,6 @@ func _run() -> void:
 	first.name = "FirstScene"
 	get_tree().root.add_child(first)
 	audio.activate(first)
-	audio.set_paused(false)
 	audio.apply_settings(first, {"volume": 2, "sound_mode": 0})
 	_check(audio.play_music(first, 102) and music.playing, "scene starts music")
 	_check(audio.play_effect(first, 123) and audio.play_effect(first, 124) and

@@ -150,6 +150,8 @@ enum ServicePage {
 }
 ## 当前在用的服务页（`ServicePage.NONE` = 地图本身）。
 var service_page := ServicePage.NONE
+## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 冻结野外与各视图，页面收起恢复。
+## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
 var dialogue: Dictionary = {}
 var dialogue_index := 0
@@ -3794,13 +3796,14 @@ func _close_battle() -> void:
 
 
 
+## 野外输入层的开关（不是窗口焦点）：开 Prime 页时置 false，页面收起时由 Main 置回 true。
+## 置 false 只冻结野外与各视图，不改已推进的状态。
 func set_focused(value: bool) -> void:
 	focused = value
 	_actors.set_monster_running(value and not menu_open and not book_open and not save_open and not service_open() and
 		boundary.is_empty() and battle_view == null and _encounter.is_empty())
 	if not value:
-		handle_touch(Vector2.ZERO, "up")
-		_clear_walk_input()
+		release_input()
 	if story != null:
 		story.paused = _field_paused()
 	if encounter_view != null:
@@ -3811,6 +3814,13 @@ func set_focused(value: bool) -> void:
 		menu_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
 	if book_view != null:
 		book_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+
+
+## 失焦时按键／手指的抬起事件不会再来：松开正在走的格与触摸，别让英雄从失焦那刻一直走。
+## 这不是暂停：野外继续推进，只是不再有「按住」的输入。
+func release_input() -> void:
+	handle_touch(Vector2.ZERO, "up")
+	_clear_walk_input()
 
 
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。

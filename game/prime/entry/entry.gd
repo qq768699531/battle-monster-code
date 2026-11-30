@@ -6,8 +6,8 @@ extends Node2D
 ## 开机 LOGO（149 帧 × 50 ms = 7.45 s）→ TITLE。状态在 `startup_runtime.gd`，画面由 `background`／
 ## `title_visual`／`prime_view` 三个视图各自消费同一份 `paint`。
 ##
-## 时钟：`_runtime.tick()` 按 `_interval_ms` 推进，失焦时 `_runtime.pause()`；`Title` 的 AnimationPlayer
-## 不在这套时钟里，按真实时间走——两边漂移的后果见 `_notification()` 与 `title_visual.gd` 的注释。
+## 时钟：`_runtime.tick()` 按 `_interval_ms` 推进，没有暂停位（这个游戏没有 pause）；`Title` 的
+## AnimationPlayer 按真实时间走，两者时长对齐但节奏不同，见 `_notification()` 与 `title_visual.gd`。
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -234,7 +234,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _handle_prime_key_event(event: InputEventKey) -> bool:
-	if (_field != null and not _field_prime_page) or _runtime == null or _runtime.paused:
+	if (_field != null and not _field_prime_page) or _runtime == null:
 		return false
 	if event.pressed and not event.echo and event.keycode == DEBUG_STARTUP_PAGE_KEY:
 		_runtime.debug_open_startup_page()
@@ -260,7 +260,7 @@ func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
 		var field_point := _field.get_global_transform_with_canvas().affine_inverse() * \
 			viewport_position
 		return _field.handle_touch(field_point, phase)
-	if _runtime == null or _runtime.paused:
+	if _runtime == null:
 		return false
 	var point := get_global_transform_with_canvas().affine_inverse() * viewport_position
 	if _runtime.boundary_target >= 0:
@@ -269,11 +269,10 @@ func _handle_pointer(viewport_position: Vector2, phase: String) -> bool:
 	return true
 
 
-## 焦点：只暂停业务状态机。`Title` 的 AnimationPlayer 不在 `_runtime` 里，它按真实时间继续跑。
-## 启动 LOGO 期间这就漂了：`logo` 动画 7.45 s 的末尾把第三段两枚徽章设成不可见，而状态机停在失焦那一帧，
-## 白底要一直露到它补完剩余帧（「第三段提前消失 + 白屏」）。场景级停动画走 `BigScenes`（见 `_ready()`）。
-## 修法（未落地）：失焦时把 `Title` 子树里的 AnimationPlayer 一起 pause、回来再 play；别改 `process_mode`，
-## 那是 `BigScenes` 的场景级开关。Godot 4.7.2 实测 `pause()` 保持位置、无参 `play()` 从原位续播。
+## 焦点不是暂停：这个游戏没有 pause，切窗只丢掉「按住」的输入（抬起事件不会再来）。
+## 计时、动画与音乐都继续走；Android 切后台被冻结是 OS 层的事，不进游戏逻辑。
+## 启动 LOGO 的两套时钟（状态机 50 ms tick／`Title` 的 AnimationPlayer 真实时间）因此一起走，
+## 只剩「单帧长于 interval 时状态机少推一帧」那点漂移，会被标题白闪盖住。
 func _notification(what: int) -> void:
 	if _runtime == null:
 		return
@@ -282,13 +281,9 @@ func _notification(what: int) -> void:
 			_startup_preload.release()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_touch_index = -1
-		_runtime.pause()
+		_runtime.release_input()
 		if _field != null:
-			_field.set_focused(false)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		_runtime.resume()
-		if _field != null:
-			_field.set_focused(not _field_prime_page)
+			_field.release_input()
 
 
 func _load_resources() -> void:
@@ -792,7 +787,7 @@ func _open_field_page(page: int) -> void:
 func _finish_field_page() -> void:
 	_prime_view.hide()
 	_field.menu_view.finish_shared_page(_runtime.settings)
-	_field.set_focused(not _runtime.paused)
+	_field.set_focused(true)
 
 
 func _return_to_title() -> void:
@@ -807,7 +802,6 @@ func _return_to_title() -> void:
 	BigScenes.enter_menu()
 	Engine.time_scale = _launch_time_scale
 	_runtime.key_up()
-	_runtime.resume()
 	_runtime.scene = PrimeTitleRuntime.TITLE
 	_runtime.menu_open = true
 	_runtime.selected = 0
