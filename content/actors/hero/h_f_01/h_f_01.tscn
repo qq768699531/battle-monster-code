@@ -13421,6 +13421,9 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
+[node name="Buffer000" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer000" type="Sprite2D" parent="." unique_id=1841303284]
 material = SubResource("Blend4")
 position = Vector2(-14, -8)

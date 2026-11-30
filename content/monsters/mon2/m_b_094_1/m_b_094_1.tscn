@@ -2865,6 +2865,9 @@ transform = Transform2D(1, 0, 0, 1, -18, -12)
 visible = true
 material = null
 
+[node name="Buffer001" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture1")

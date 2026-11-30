@@ -1,3 +1,11 @@
+// 读目标缓冲区的混合（原生 GRP_MODE 的乘法／滤色／加算／取大／ALPHA／GRAYCOLOR）在
+// canvas_item 里只能靠 `hint_screen_texture` 拿底图，而 Godot 4 的屏幕纹理是**每帧一次、
+// 在第一个采样它的 CanvasItem 处惰性拷贝**，同帧后面的采样项复用同一份。所以：
+//   - 每个挂本材质的图层前面必须有一个 `BackBufferCopy`（整屏模式；ANI 场景里是 `BufferNNN`），
+//     拷贝点决定这一层读到的是哪一刻的画面；
+//   - 本 shader 是 `blend_disabled` 且收尾把 alpha 写 1，会把整个 quad 矩形写满（含全透明像素），
+//     读到旧拷贝就是把拷贝点之后画的内容整块换成旧画面 —— 表现成层次错乱，不是色差。
+// 守这条规则的是 `tests/unit/test_ani_blend_copies.gd`；场景由 `convert_ani.py` 按层输出。
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 

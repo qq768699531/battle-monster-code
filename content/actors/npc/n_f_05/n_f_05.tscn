@@ -4234,12 +4234,18 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
+[node name="Buffer000" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, -14, -8)
 visible = true
 material = SubResource("Blend4")
+
+[node name="Buffer001" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
@@ -4248,6 +4254,9 @@ transform = Transform2D(1, 0, 0, 1, -15, -11)
 visible = true
 material = SubResource("Blend7")
 
+[node name="Buffer002" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer002" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
@@ -4255,12 +4264,18 @@ transform = Transform2D(1, 0, 0, 1, -17, -11)
 visible = true
 material = SubResource("Blend7")
 
+[node name="Buffer003" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer003" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
 transform = Transform2D(1, 0, 0, 1, -17, -11)
 visible = true
 material = SubResource("Blend7")
+
+[node name="Buffer004" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer004" type="Sprite2D" parent="."]
 centered = false
@@ -4283,12 +4298,18 @@ transform = Transform2D(1, 0, 0, 1, -11, -34)
 visible = true
 material = null
 
+[node name="Buffer007" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer007" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture5")
 transform = Transform2D(1, 0, 0, 1, 6, -7)
 visible = true
 material = SubResource("Blend7")
+
+[node name="Buffer008" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer008" type="Sprite2D" parent="."]
 centered = false
@@ -4297,6 +4318,9 @@ transform = Transform2D(1, 0, 0, 1, 4, -9)
 visible = true
 material = SubResource("Blend7")
 
+[node name="Buffer009" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer009" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
@@ -4304,12 +4328,18 @@ transform = Transform2D(1, 0, 0, 1, 4, -7)
 visible = true
 material = SubResource("Blend7")
 
+[node name="Buffer010" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer010" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
 transform = Transform2D(1, 0, 0, 1, 4, -7)
 visible = true
 material = SubResource("Blend7")
+
+[node name="Buffer011" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer011" type="Sprite2D" parent="."]
 centered = false

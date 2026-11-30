@@ -4507,12 +4507,18 @@ _data = {
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
+[node name="Buffer000" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, -20, -10)
 visible = true
 material = SubResource("Blend4")
+
+[node name="Buffer001" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
