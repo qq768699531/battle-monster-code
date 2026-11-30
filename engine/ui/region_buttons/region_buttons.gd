@@ -4,6 +4,8 @@ extends Control
 ## 「别抢点击」的职责。矩形与键码仍来自页面的布局数据（同一份 paint），只是命中改由控件完成。
 
 signal activated(key: int, repeats: int)
+## 松开：把运行时的「按住键」清回 0（原生触点抬起时也发一次 0）。
+signal released
 
 
 func _ready() -> void:
@@ -33,9 +35,17 @@ func _add_button() -> void:
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.pressed.connect(_on_pressed.bind(button))
+	# 按下即派发（触屏语义），不等到抬起才生效。
+	button.button_down.connect(_on_button_down.bind(button))
+	button.button_up.connect(_on_button_up)
 	add_child(button)
 
 
-func _on_pressed(button: Button) -> void:
+func _on_button_down(button: Button) -> void:
 	activated.emit(int(button.get_meta("key")), int(button.get_meta("repeats")))
+
+
+func _on_button_up() -> void:
+	released.emit()
+
+

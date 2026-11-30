@@ -105,6 +105,7 @@ var _title_flash: Node2D:
 
 func _ready() -> void:
 	_prime_view.region_pressed.connect(_on_region_pressed)
+	_prime_view.region_released.connect(_on_region_released)
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
 	_startup_preload = StartupPreload.new()
@@ -224,6 +225,12 @@ func _on_region_pressed(key: int, repeats: int) -> void:
 		_runtime.key_down(key)
 		if repeats > 1:
 			_runtime.key_down(0)
+
+
+## 命中区按钮松开：与原生触点抬起一样，把按住的键清回 0。
+func _on_region_released() -> void:
+	if _runtime != null:
+		_runtime.key_up()
 
 
 func _load_resources() -> void:

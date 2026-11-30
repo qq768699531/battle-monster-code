@@ -35,6 +35,8 @@ extends Node2D
 
 ## 命中区按钮被点到：转给 `entry` 按原生键码派发（`repeats` 是同一区域连按次数）。
 signal region_pressed(key: int, repeats: int)
+## 命中区按钮松开：清掉运行时按住的键。
+signal region_released
 
 var regions: Array[Dictionary] = []
 var last_error := ""
@@ -42,6 +44,7 @@ var last_error := ""
 
 func _ready() -> void:
 	_region_buttons.activated.connect(_on_region_activated)
+	_region_buttons.released.connect(func() -> void: region_released.emit())
 
 
 ## 把当前帧的命中区交给按钮池；坐标是本层坐标（Prime 层在原点）。
