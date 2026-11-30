@@ -1,4 +1,5 @@
 extends Node2D
+const GameKeys = preload("res://engine/input/game_keys.gd")
 ## Main：标题、选档、Prime 页面与 Field/Battle 的宿主。
 ## 显示倍率只在这里设置；业务状态交给各 runtime 与模型脚本。
 ##
@@ -184,37 +185,36 @@ func _advance_startup_preload() -> void:
 	_runtime.startup_load_ratio = _startup_preload.ratio()
 
 
+## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
+## Prime 页交给运行时；鼠标与触控不经过这里（它们是 Control 的 `gui_input`）。
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and _field != null and not _field_prime_page:
+	if not (event is InputEventKey or event is InputEventJoypadButton):
+		return
+	if _field != null and not _field_prime_page:
 		if _field.handle_key(event):
 			get_viewport().set_input_as_handled()
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
+		return
 	if _handle_prime_key_event(event):
 		get_viewport().set_input_as_handled()
 
 
-func _handle_prime_key_event(event: InputEventKey) -> bool:
+func _handle_prime_key_event(event: InputEvent) -> bool:
 	if (_field != null and not _field_prime_page) or _runtime == null:
 		return false
-	if event.pressed and not event.echo and event.keycode == DEBUG_STARTUP_PAGE_KEY:
+	if event is InputEventKey and event.pressed and not event.echo and \
+			event.keycode == DEBUG_STARTUP_PAGE_KEY:
 		_runtime.debug_open_startup_page()
 		return true
-	var key := _prime_keycode(event.keycode)
+	if event is InputEventKey and event.echo:
+		return false
+	var key := PrimeTitleRuntime.keycode_to_native(GameKeys.keycode_of(event))
 	if key == 0:
 		return false
-	if event.pressed:
-		if event.echo:
-			return false
+	if GameKeys.is_pressed(event):
 		_runtime.key_down(key)
 	else:
 		_runtime.key_up()
 	return true
-
-
-func _prime_keycode(keycode: int) -> int:
-	return PrimeTitleRuntime.keycode_to_native(keycode)
 
 
 ## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数）。

@@ -15,6 +15,7 @@ const Story = preload("res://engine/data/story/story.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const TouchView = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
+const GameKeys = preload("res://engine/input/game_keys.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
@@ -1645,26 +1646,30 @@ func _clear_walk_input() -> void:
 	_last_walk_time = -1
 
 
-func handle_key(event: InputEventKey) -> bool:
-	var key := int(event.keycode)
+## 设备无关的按键入口：键盘／手柄先经 InputMap 折成键码（`GameKeys`），再走与触控完全相同的一支。
+func handle_key(event: InputEvent) -> bool:
+	var key := GameKeys.keycode_of(event)
+	if key == 0:
+		return false
 	if DIRECTION_KEYS.has(key):
-		if not event.pressed:
+		if GameKeys.is_released(event):
 			_release_walk_direction(DIRECTION_KEYS[key])
-		elif not event.echo:
+		elif GameKeys.is_pressed(event):
 			if _field_touch_style() != 0 and focused:
 				_begin_walk(DIRECTION_KEYS[key])
 			else:
 				press(key)
 		return true
 	if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_BACKSPACE]:
-		if event.pressed and not event.echo:
+		if GameKeys.is_pressed(event):
 			press(key)
 		return true
 	# 桌面端没有 BOOK 触控键，用 B 打开图鉴（原生触控键 42 的同一入口）。
 	if key == KEY_B:
-		if event.pressed and not event.echo and not menu_open and book_view == null:
+		if GameKeys.is_pressed(event) and not menu_open and book_view == null:
 			# Shift+B 是调试预览：换成全开知识表，看到的条目与存档无关。
-			show_book(Book.all_records() if event.shift_pressed else {})
+			var debug: bool = event is InputEventKey and (event as InputEventKey).shift_pressed
+			show_book(Book.all_records() if debug else {})
 		return true
 	return false
 
