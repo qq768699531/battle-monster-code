@@ -309,7 +309,6 @@ visible = false
 copy_mode = 2
 
 [node name="Icon" type="Sprite2D" parent="Anchor/Visuals" unique_id=895276333]
-texture = SubResource("Atlas_3")
 centered = false
 offset = Vector2(-8, -4)
 

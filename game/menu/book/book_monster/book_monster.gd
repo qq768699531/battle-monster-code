@@ -105,7 +105,7 @@ func _ready() -> void:
 	$Window/Content/Body/Grid.activated.connect(_on_grid_activated)
 	$Window/Content/Body/AcceptHit.pressed.connect(_accept)
 	$Window/Content/Body/BackHit.pressed.connect(_back)
-	$Confirm.window.transition_finished.connect(_confirm_finished)
+	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# `Menu_detailDrawMonster` 先画 `obj/ui_eff` 动作 1 的底光，再画精灵；底光静止在首帧。
 	var effect: AnimationPlayer = $Window/Content/Body/Detail/Portrait/Clip/Effect/AnimationPlayer
@@ -606,4 +606,3 @@ func _slice(texture: Texture2D, region: Rect2i) -> Texture2D:
 	sliced.atlas = texture
 	sliced.region = region
 	return sliced
-

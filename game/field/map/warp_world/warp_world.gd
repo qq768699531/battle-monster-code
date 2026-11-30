@@ -122,7 +122,7 @@ func _ready() -> void:
 	# 本页只接它的「是／否／收完」三个信号（`Field_Warp2_mPaint:11-19` 与 WARP1 同一个
 	# `Menu_win_Box2_DrawSelect`）。
 	$Confirm.managed = true
-	$Confirm.window.transition_finished.connect(_on_confirm_finished)
+	$Confirm.transition_finished.connect(_on_confirm_finished)
 	$Confirm.board_requested.connect(_decide)
 	$Confirm.close_requested.connect(_cancel_confirm)
 
@@ -148,7 +148,7 @@ func open(catalog: Object, data: Variant, saved_map_id: int, saved_tile_x: int,
 	page = Page.MAP
 	selected = Slot.CURRENT
 	# 确认框回到稳态再藏起来：`warp_confirm.gd::open()` 会拒绝在动画中的框上开窗。
-	$Confirm.window.stop_transition()
+	$Confirm.stop_transition()
 	$Confirm.hide()
 	_present_candidates()
 	_apply_selection()

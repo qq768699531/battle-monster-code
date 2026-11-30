@@ -26,15 +26,14 @@ extends Control
 func _ready() -> void:
 	if base_texture != null:
 		sprites[0].texture = base_texture
-	sprites[0].offset = base_offset
-	sprites[0].flip_h = base_flip_h
-	sprites[0].flip_v = base_flip_v
+		sprites[0].offset = base_offset
+		sprites[0].flip_h = base_flip_h
+		sprites[0].flip_v = base_flip_v
 	if icon_texture != null:
 		sprites[1].texture = icon_texture
-		sprites[1].visible = true
-	sprites[1].offset = icon_offset
-	sprites[1].flip_h = icon_flip_h
-	sprites[1].flip_v = icon_flip_v
+		sprites[1].offset = icon_offset
+		sprites[1].flip_h = icon_flip_h
+		sprites[1].flip_v = icon_flip_v
 
 var _pressed := false
 var _bright := false

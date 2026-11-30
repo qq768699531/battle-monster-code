@@ -42,7 +42,15 @@ script = ExtResource("script")
 [node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(180, 136)
 
-[node name="Subtitle" parent="Window/Content" instance=ExtResource("label")]
+
+[node name="Body" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+[node name="Subtitle" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 74.0
@@ -51,7 +59,7 @@ offset_bottom = 84.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
-[node name="Panel" type="Panel" parent="Window/Content"]
+[node name="Panel" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 95.0
@@ -60,7 +68,7 @@ offset_bottom = 169.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("PanelFrame")
 
-[node name="Fill" type="Panel" parent="Window/Content"]
+[node name="Fill" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 121.0
 offset_top = 96.0
@@ -69,7 +77,7 @@ offset_bottom = 168.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("PanelFill")
 
-[node name="RankCurrent" parent="Window/Content" instance=ExtResource("label")]
+[node name="RankCurrent" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 102.0
@@ -77,7 +85,7 @@ offset_right = 280.0
 offset_bottom = 112.0
 horizontal_alignment = 1
 
-[node name="RankOpponent" parent="Window/Content" instance=ExtResource("label")]
+[node name="RankOpponent" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 122.0
@@ -85,7 +93,7 @@ offset_right = 280.0
 offset_bottom = 132.0
 horizontal_alignment = 1
 
-[node name="Up" parent="Window/Content" instance=ExtResource("label")]
+[node name="Up" parent="Body" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 142.0
@@ -94,21 +102,21 @@ offset_bottom = 152.0
 color = Color(1, 1, 0.333333, 1)
 horizontal_alignment = 1
 
-[node name="Accept" parent="Window/Content" instance=ExtResource("footer_left")]
+[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
 layout_mode = 0
 offset_left = 114.0
 offset_top = 173.0
 offset_right = 156.0
 offset_bottom = 185.0
 
-[node name="Back" parent="Window/Content" instance=ExtResource("footer_right")]
+[node name="Back" parent="Body" instance=ExtResource("footer_right")]
 layout_mode = 0
 offset_left = 244.0
 offset_top = 173.0
 offset_right = 286.0
 offset_bottom = 185.0
 
-[node name="AcceptHit" type="Button" parent="Window/Content"]
+[node name="AcceptHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 114.0
 offset_top = 173.0
@@ -120,7 +128,7 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="BackHit" type="Button" parent="Window/Content"]
+[node name="BackHit" type="Button" parent="Body"]
 layout_mode = 0
 offset_left = 244.0
 offset_top = 173.0

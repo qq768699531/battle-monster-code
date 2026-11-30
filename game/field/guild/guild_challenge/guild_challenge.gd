@@ -54,10 +54,11 @@ var _closing := false
 
 
 func _ready() -> void:
+	$Window.set_content($Body)
 	$Window.transition_finished.connect(_window_finished)
 	$Confirm.transition_finished.connect(_confirm_finished)
-	$Window/Content/AcceptHit.pressed.connect(_open_confirm)
-	$Window/Content/BackHit.pressed.connect(close)
+	$Window/Content/Body/AcceptHit.pressed.connect(_open_confirm)
+	$Window/Content/Body/BackHit.pressed.connect(close)
 	$Confirm.chosen.connect(_on_confirm_choice)
 
 
@@ -72,8 +73,8 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	_closing = false
 	_resolve_enemies()
 	$Window/Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE)
-	$Window/Content/Accept.configure_option(assets, 0)
-	$Window/Content/Back.configure_option(assets, 1)
+	$Window/Content/Body/Accept.configure_option(assets, 0)
+	$Window/Content/Body/Back.configure_option(assets, 1)
 	_render()
 	show()
 	$Confirm.hide()
@@ -182,11 +183,11 @@ func _resolve_enemies() -> void:
 
 
 func _render() -> void:
-	$Window/Content/Subtitle.text = _assets.text_message(Msg.SOURCE,
+	$Window/Content/Body/Subtitle.text = _assets.text_message(Msg.SOURCE,
 		Msg.Id.GUILD_CHALLENGE_SUBTITLE)
-	$Window/Content/RankCurrent.text = _format(Msg.Id.GUILD_CHALLENGE_RANK, code)
-	$Window/Content/RankOpponent.text = _format(Msg.Id.GUILD_CHALLENGE_OPPONENT_RANK, code - 1)
-	$Window/Content/Up.text = _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_UP)
+	$Window/Content/Body/RankCurrent.text = _format(Msg.Id.GUILD_CHALLENGE_RANK, code)
+	$Window/Content/Body/RankOpponent.text = _format(Msg.Id.GUILD_CHALLENGE_OPPONENT_RANK, code - 1)
+	$Window/Content/Body/Up.text = _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_UP)
 	# 静态诊断行已退役：数据缺失的说明改走提示栈（错误本身仍 push_error 响亮记录）。
 	$Error.visible = false
 	if not _error.is_empty() and _error != _error_shown:

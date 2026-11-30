@@ -19,7 +19,7 @@ script = ExtResource("script")
 categories = Array[Texture2D]([SubResource("ItemCategory"), SubResource("CaptureCategory")])
 frames = Array[Texture2D]([ExtResource("normal_frame"), ExtResource("selected_frame")])
 
-[node name="Notice" parent="Window/Content" instance=ExtResource("label")]
+[node name="Notice" parent="Body" instance=ExtResource("label")]
 offset_left = 134.0
 offset_top = 30.0
 offset_right = 304.0

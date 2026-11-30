@@ -359,7 +359,7 @@ func _open_confirm() -> void:
 	$Confirm.show()
 	$Confirm.present_select(
 		_assets.text_message(Msg.SOURCE, Msg.Id.QUEST_FIELD_ACCEPT_PROMPT), _choice)
-	$Confirm.window.open_window()
+	$Confirm.open_window()
 
 
 ## `Qst_chtKeyPress` 层 2 的 `-16`（选「否」转发的是同一条，`:59`）：只把确认框的相位写 -1 起
@@ -368,7 +368,7 @@ func _close_confirm() -> void:
 	if _closing_confirm:
 		return
 	_closing_confirm = true
-	$Confirm.window.close_window()
+	$Confirm.close_window()
 
 
 ## 确认框的收拢播完（`animation_finished` 的 opened = false，即相位到 -4）才回详情层。

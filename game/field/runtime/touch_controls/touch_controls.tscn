@@ -4,6 +4,10 @@
 [ext_resource type="Script" path="res://game/field/runtime/touch_controls/touch_controls.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/touch_button/touch_button.tscn" id="2"]
 
+[sub_resource type="AtlasTexture" id="Atlas_ok"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(111, 74, 16, 9)
+
 [sub_resource type="AtlasTexture" id="Atlas_b0"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(0, 0, 14, 21)
@@ -94,6 +98,8 @@ offset_bottom = 243.0
 register_touch = false
 
 [node name="Confirm" parent="." instance=ExtResource("2")]
+icon_texture = SubResource("Atlas_ok")
+icon_offset = Vector2(-8, -4)
 key = -5
 style_mask = 32
 offset_left = 340.0
