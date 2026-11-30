@@ -125,4 +125,3 @@ func _cancel_fade() -> void:
 	_fade_tween = null
 	_fading = false
 	$Commands.modulate.a = 1.0
-
