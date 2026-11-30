@@ -27,6 +27,18 @@ func test_select_layout_matches_the_native_box2() -> void:
 		"选择页是「是／否」，没有确定键")
 
 
+## 几何由脚本落定，不依赖实例根上的场景覆盖：导出转二进制时覆盖一旦丢掉，
+## Content 会退化成 0×0、正文与是/否全叠在原点（导出版本里出现过）。
+func test_select_geometry_comes_from_the_script() -> void:
+	_box.present_select("前往飞艇吗?", 0)
+	var content: Control = _box.get_node("Content")
+	var lines: Control = content.get_node("Lines")
+	assert_eq([content.size, lines.offset_left, lines.offset_right,
+		content.get_node("Yes").position.x, content.get_node("No").position.x],
+		[Vector2(160, 57), 8.0, -8.0, 18.0, 98.0],
+		"窗宽、正文留白与是/否位置都由脚本给")
+
+
 func test_ok_form_swaps_to_the_single_confirm_key() -> void:
 	_box.present_message("全部复活了")
 	var confirm: Button = _box.get_node("Content/Confirm")

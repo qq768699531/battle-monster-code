@@ -48,6 +48,10 @@ var _neutral := false
 
 
 func _ready() -> void:
+	# Box2 的窗型与「内容跟窗走」由脚本兜底：这两项如果只写在实例根的场景覆盖里，
+	# 导出转二进制时一旦丢掉，Content 会退化成 0×0，正文与是/否全叠在原点。
+	kind = BoxKind.BOX2
+	content_follows_window = true
 	super()
 	transition_finished.connect(_transition_finished)
 	_confirm.pressed.connect(accept)
@@ -177,6 +181,8 @@ func _present(text: String, form: Form, selected: int) -> void:
 		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
 	if not header:
 		window_size = ConfirmLayout.select_size(width, lines.size())
+	# 重新应用一次几何：内容宽高、正文左右留白都由脚本给，不让场景覆盖决定。
+	_apply_geometry()
 	_layout_body(lines.size())
 	_lines.present(plain_lines, rich_lines)
 	# `text_line_list` 的行原型最小宽度是 196（给正文页用），不归零会把 160 窗撑开、正文溢出。
@@ -197,6 +203,10 @@ func _present(text: String, form: Form, selected: int) -> void:
 func _layout_body(lines: int) -> void:
 	if header:
 		# `Field_Item_DrawSelect:117-169`：正文顶 38、点线 53、按键 58，三处都是固定值，不随行数走。
+		_lines.offset_left = float(ConfirmLayout.TEXT_INSET.x)
+		_lines.offset_right = -float(ConfirmLayout.TEXT_INSET.x)
+		_divider.offset_left = float(ConfirmLayout.RULE_INSET)
+		_divider.offset_right = -float(ConfirmLayout.RULE_INSET)
 		var top := ConfirmLayout.ITEM_SELECT_TEXT_TOP + header_offset
 		_lines.offset_top = float(top)
 		_lines.offset_bottom = float(top + ConfirmLayout.LINE_STEP * lines)
@@ -207,6 +217,10 @@ func _layout_body(lines: int) -> void:
 			button.offset_bottom = float(ConfirmLayout.ITEM_SELECT_CHOICE_TOP + header_offset + ConfirmLayout.CHOICE_SIZE.y)
 		return
 	var text_bottom := ConfirmLayout.TEXT_INSET.y + ConfirmLayout.LINE_STEP * lines
+	_lines.offset_left = float(ConfirmLayout.TEXT_INSET.x)
+	_lines.offset_right = -float(ConfirmLayout.TEXT_INSET.x)
+	_divider.offset_left = float(ConfirmLayout.RULE_INSET)
+	_divider.offset_right = -float(ConfirmLayout.RULE_INSET)
 	_lines.offset_top = float(ConfirmLayout.TEXT_INSET.y)
 	_lines.offset_bottom = float(text_bottom)
 	var rule_top := text_bottom + ConfirmLayout.RULE_GAP
