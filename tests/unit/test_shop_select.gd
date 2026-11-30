@@ -82,3 +82,22 @@ func test_choice_yes_needs_two_clicks() -> void:
 	yes.pressed.emit()
 	window.get_node("AnimationPlayer").advance(1.0)
 	assert_eq(accepted, [1], "第二次点才以数量 1 确认")
+
+## 数量框里的道具格必须有图标与格底：买／卖页要把四帧格底交给框，否则格底是 null，
+## 画面上只剩一个悬空的图标。
+func test_quantity_dialog_draws_the_item_cell() -> void:
+	var page: Control = ShopSelectScene.instantiate()
+	add_child_autofree(page)
+	var icon := GradientTexture2D.new()
+	var frame: Texture2D = load("res://engine/ui/window_frame/slot_filled.tres")
+	page.present("要购买吗?", "是", "否", icon, 3, ConfirmLayout.ItemSelect.BUY, 120, frame, Color.WHITE)
+	var cell: Control = page.get_node("Window/Content/Body/Item")
+	assert_eq([cell.get_node("Icon").texture, cell.get_node("Frame").texture], [icon, frame],
+		"数量框的道具格带图标与格底")
+
+
+func test_shop_page_hands_real_frames_to_the_dialog() -> void:
+	var page: Control = load("res://game/field/shops/shop_goods/shop_goods.tscn").instantiate()
+	var frames: Array = page.get("cell_frames")
+	assert_eq(frames.size(), 4, "买/卖页把四帧格底交给数量框（否则格底缺失）")
+	page.free()

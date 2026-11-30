@@ -31,6 +31,7 @@ anti_aliasing = false
 [node name="ShopGoods" type="Control"]
 visible = false
 script = ExtResource("script")
+cell_frames = Array[Texture2D]([ExtResource("cell_filled"), ExtResource("cell_filled_focused"), ExtResource("cell_empty"), ExtResource("cell_empty_focused")])
 layout_mode = 3
 anchors_preset = 0
 anchors_preset = 0
