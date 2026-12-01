@@ -234,6 +234,11 @@ func _apply_step(step: Dictionary) -> void:
 	poses[actor] = {"action": action, "frame": int(step.frame), "counter": counter,
 		"command": _command_of(actor, action, int(step.frame)),
 		"dash": _dash_of(actor, action, counter)}
+	# 原生手写精灵把「一帧站在哪」写在自己的场景动画里（`BattleMotion` 轨道）：有就用它，
+	# 没这条轨道（老 ANI 场景）才走表里的 form／code 与 dash。两者互斥，`field` 不必判断。
+	var motion := _motion_of(actor, action)
+	if not motion.is_empty():
+		poses[actor]["offset"] = motion[counter % motion.size()]
 	if step.has("statuses"):
 		_display[actor].statuses = step["statuses"].duplicate(true)
 	auxiliary.assign(step.get("auxiliary", []).duplicate(true))
@@ -343,6 +348,16 @@ func _ball_at(index: int) -> Dictionary:
 	if index < 0 or index >= _balls.size():
 		return {}
 	return _balls[index]
+
+
+## 该物种该动作的逐帧位移（原生精灵自带）；没有声明就返回空数组，表示走表里的定位指令。
+func _motion_of(index: int, action: int) -> Array:
+	var ball := _ball_at(index)
+	if ball.is_empty():
+		return []
+	var frames: Variant = MonsterAnimation.motion_frames(
+		MonsterAnimation.battle_identity(int(ball.species))).get(action, [])
+	return frames if frames is Array else []
 
 
 ## 状态 25 的每一帧：半程收敛（原生整数除法向 0 截断），`run_counter > 10` 才收尾。

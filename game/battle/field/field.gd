@@ -418,9 +418,15 @@ func present(balls: Array, poses: Array[Dictionary],
 			var pose: Control = display.get_node("Pose")
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
 			pose.modulate.a = float(256 - 12 * int(fade.get(index, 0))) / 256.0
-			_seat(pose, index, actor, run_counter, recoil.get(index, null), shifts.get(index, null),
-				pose_state.get("command", Vector2i.ZERO), command_target,
-				float(pose_state.get("dash", 0.0)))
+			var motion: Variant = pose_state.get("offset", null)
+			if motion is Vector2 and not recoil.has(index) and not shifts.has(index):
+				# 原生精灵自带走位（场景里的 `BattleMotion` 轨道）：直接采信这份屏幕偏移，
+				# 不再叠编队槽、回合后移与冲锋；受击回弹与回槽仍优先。
+				pose.position = motion
+			else:
+				_seat(pose, index, actor, run_counter, recoil.get(index, null),
+					shifts.get(index, null), pose_state.get("command", Vector2i.ZERO),
+					command_target, float(pose_state.get("dash", 0.0)))
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):

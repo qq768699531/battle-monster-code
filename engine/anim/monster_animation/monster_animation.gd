@@ -26,6 +26,8 @@ static var _frame_counts: Dictionary = {}
 # identity → {动作号: 原生该段总帧数}。只有「本体连播多遍」的片段带 `metadata/native_frames`
 # （见 `segment_frames`），其余动作不在表里，取不到就按播一遍算。
 static var _native_frames: Dictionary = {}
+## identity → {动作号: [每帧位移]}（原生精灵写在场景动画里的走位，见 `motion_frames`）。
+static var _motion: Dictionary = {}
 
 var last_error := ""
 var _identity := ""
@@ -169,7 +171,93 @@ static func frame_counts(identity: String) -> Dictionary:
 
 
 static func _read_frame_counts(identity: String) -> Dictionary:
-	return _read_meta_frames(identity, &"frame_count")
+	var path := scene_path(identity)
+	if not ResourceLoader.exists(path):
+		return {}
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return {}
+	return frame_counts_of(packed)
+
+
+## 一份场景的「动作号 → 帧数」：先取 `metadata/frame_count`（老 ANI 场景都带），
+## 没有就按 **20 fps**（`NATIVE_FRAME_SECONDS`）从动画长度推。原生手写精灵只需把片段的
+## `length` 写成 `帧数 × 0.05`（最后一帧之后留满一格），不必加任何元数据。
+static func frame_counts_of(packed: PackedScene) -> Dictionary:
+	var counts := meta_frames(packed, &"frame_count")
+	for library: AnimationLibrary in scene_libraries(packed):
+		for clip: StringName in library.get_animation_list():
+			var action := AniAction.action_of_clip(clip)
+			if action < 0 or counts.has(action):
+				continue
+			var count := clip_frames(library.get_animation(clip))
+			if count > 0:
+				counts[action] = count
+	return counts
+
+
+## 元数据缺失时的帧数（20 fps）：`length / 0.05`。老场景有元数据，走不到这一支。
+static func clip_frames(animation: Animation) -> int:
+	return maxi(1, int(roundf(animation.length / FramePacing.NATIVE_FRAME_SECONDS)))
+
+
+## 场景里约定的位移节点名：作者在精灵场景中放一个 `BattleMotion` 节点，
+## 并在每个动作片段里给它 `position` 轨道。
+const MOTION_NODE := "BattleMotion"
+
+
+## identity → {动作号: [每帧位移]}。原生精灵把「一帧站在哪」写成场景动画里的
+## `BattleMotion:position` 轨道（值 = **相对自己编队槽的屏幕偏移**），这里按 20 fps
+## 逐帧采样；没有这条轨道（老 ANI 场景）就返回空，由 `battle_action` 走表里的
+## `form／code` 与 `dash`。
+## 采样是离散保持：轨道键写在哪一帧就生效到下一帧。
+static func motion_frames(identity: String) -> Dictionary:
+	if not _motion.has(identity):
+		var packed: PackedScene = null
+		var path := scene_path(identity)
+		if ResourceLoader.exists(path):
+			packed = load(path) as PackedScene
+		_motion[identity] = motion_of(packed) if packed != null else {}
+	return _motion[identity]
+
+
+static func motion_of(packed: PackedScene) -> Dictionary:
+	var by_action := {}
+	for library: AnimationLibrary in scene_libraries(packed):
+		for clip: StringName in library.get_animation_list():
+			var action := AniAction.action_of_clip(clip)
+			if action < 0 or by_action.has(action):
+				continue
+			var animation := library.get_animation(clip)
+			var track := _motion_track(animation)
+			if track < 0:
+				continue
+			var offsets: Array[Vector2] = []
+			for frame in clip_frames(animation):
+				offsets.append(_sample_position(animation, track, frame))
+			by_action[action] = offsets
+	return by_action
+
+
+static func _motion_track(animation: Animation) -> int:
+	for index in animation.get_track_count():
+		var path := String(animation.track_get_path(index))
+		if path.contains(MOTION_NODE + ":position"):
+			return index
+	return -1
+
+
+## 第 `frame` 帧的位移：取时间 `frame × 0.05` 之前最后一个位置键（离散保持）。
+static func _sample_position(animation: Animation, track: int, frame: int) -> Vector2:
+	var time := frame * FramePacing.NATIVE_FRAME_SECONDS
+	var value := Vector2.ZERO
+	for key in animation.track_get_key_count(track):
+		if animation.track_get_key_time(track, key) > time + 0.0001:
+			break
+		var raw: Variant = animation.track_get_key_value(track, key)
+		if raw is Vector2:
+			value = raw
+	return value
 
 
 ## 按元数据键读「动作号 → 值」：场景状态里每个动画片段的 `metadata/<meta>`。
