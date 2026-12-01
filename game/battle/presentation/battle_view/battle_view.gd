@@ -554,7 +554,7 @@ func _request_command(action: String) -> void:
 		return
 	# 原生 `Battle_Menu_mKeyPressed` 只在子状态 1（入场动画已播完）接受按键；AUTO／敌方 AI
 	# 的入场动画期间由 `_wheel_intro_finished` 选招，这里不再让手动输入插队。
-	if _auto_pending:
+	if _auto_pending or not _manual_command():
 		return
 	if action == "skill" and not Battle.skill_available(battle.balls[battle.actor]):
 		_choose(action)
@@ -650,28 +650,39 @@ func _sys_menu_closed() -> void:
 	_refresh_display()
 
 
+## 这一手是不是「玩家自己选招」：原生 `Battle_Menu_Auto` 对 0–2 号对象（敌方表）恒
+## `return 1`（自动出手），只有玩家怪且 `BattleData + 24`（AUTO）为 0 时才 `return 0`
+## 等玩家输入。所以敌方回合与 AUTO 期间的轮盘只是演出，手操输入不能替它出招。
+func _manual_command() -> bool:
+	return battle != null and battle.get_manual() and not auto_mode
+
+
 func _touch_command(key: int) -> void:
 	var keys := {TouchCode.Key.OK: "Enter", TouchCode.Key.BACK: "Escape",
 		TouchCode.Pad.UP: "ArrowUp", TouchCode.Pad.DOWN: "ArrowDown",
 		TouchCode.Pad.LEFT: "ArrowLeft", TouchCode.Pad.RIGHT: "ArrowRight"}
 	if keys.has(key):
 		press(keys[key])
-	elif key == TouchKey.AUTO and phase in ["command", "action", "target"]:
-		# 原生 `BattleCanvas_mKeyPressed:27` 在任意战斗状态下都翻转 `BattleData + 24`，
-		# 所以 AUTO 从指令窗、行动中、目标窗都能开／关；开着时下一手由 `_next()` 直接替玩家出招。
+	elif key == TouchKey.AUTO and not phase in ["loading", "result", "defeat"]:
+		# 原生 `BattleCanvas_mKeyPressed:14-59`：AUTO 键在 WIN／DIE 以外的**所有**战斗状态都
+		# 翻转 `BattleData + 24`（`:19` 的 `0x34000000` 掩掉 26／28／29）；MENU／TARGET 那两支
+		# 还要 `SetNext(state, 0)` 让这一手按新状态重来（这里对应 `_next()`）。
 		auto_mode = not auto_mode
 		if auto_mode:
 			if not _auto_announced:
 				_auto_announced = true
 				MessageStack.say_record(Msg.Id.AUTO_BATTLE)
-			if phase in ["command", "target"]:
+			# 手操的这一手立刻交给 AUTO；敌方回合与已经在自动选招时不必重开轮盘。
+			if phase in ["command", "target"] and battle.get_manual() and not _auto_pending:
 				_next()
 			else:
 				_refresh_display()
 		else:
-			_auto_pending = false
+			# 关 AUTO 只把「玩家怪这一手」还给玩家：敌方回合的自动出招不看 AUTO（原生
+			# `Battle_Menu_Auto` 对 0–2 号对象恒 return 1），清掉待定选招会让敌方这一手卡住。
+			if battle.get_manual(): _auto_pending = false
 			_refresh_display()
-	elif phase == "command":
+	elif phase == "command" and _manual_command():
 		if key == TouchKey.MON_INFO:
 			selected_action = "info"
 			_open_target()
@@ -1433,6 +1444,6 @@ func _refresh_display() -> void:
 			TouchStyle.INFO if phase == "info" else
 			TouchStyle.COMMAND, $TouchControls.held_key)
 		# 原生 `EFC_mainTouchDRAW:138-162`：自动战斗开着时 AUTO 键按 `GRP_MODE_BRIGHT` 画，亮度
-		# 取样成 64／0／64／128，即在 0 与 128 之间来回。那四档是按帧号取样的量化痕迹，本工程在
-		# `bright` 动画里做 0→128→0 的线性呼吸（0.4 秒一轮），按钮保持半透明，这里只切状态。
+		# 取样成 64／0／64／128，即在 0 与 128 之间来回。那四档是按帧号取样的量化痕迹，按钮自己
+		# 逐帧算这圈呼吸（`touch_button._apply_pulse`，0.4 秒一轮），这里只切状态。
 		$TouchExtras/Auto.set_bright(auto_mode)
