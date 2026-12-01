@@ -1,9 +1,14 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_02/obj_f_02.webp" id="Sheet_obj_obj_f_02"]
 [ext_resource type="Texture2D" path="res://game/field/runtime/fx/obj_f_effect.webp" id="Sheet_obj_obj_f_effect"]
 [ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_89/obj_f_89.webp" id="Sheet_obj_obj_f_89"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_obj_f_02")
@@ -213,24 +218,24 @@ region = Rect2(57, 126, 8, 8)
 atlas = ExtResource("Sheet_obj_obj_f_89")
 region = Rect2(171, 126, 8, 4)
 [sub_resource type="ShaderMaterial" id="Blend4"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMul")
 shader_parameter/native_mode = 20
 
 [sub_resource type="ShaderMaterial" id="Blend5"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 
 [sub_resource type="ShaderMaterial" id="Blend6"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 23
 
 [sub_resource type="ShaderMaterial" id="Blend88"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 10
 
 [sub_resource type="ShaderMaterial" id="Blend168"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 5
 
@@ -15943,18 +15948,12 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, 21, -2)
 visible = true
 material = SubResource("Blend4")
-
-[node name="Buffer001" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
@@ -15963,9 +15962,6 @@ transform = Transform2D(1, 0, 0, 1, 3, -16)
 visible = true
 material = null
 
-[node name="Buffer002" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer002" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
@@ -15973,18 +15969,12 @@ transform = Transform2D(1, 0, 0, 1, 16, -13)
 visible = true
 material = null
 
-[node name="Buffer003" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer003" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer004" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer004" type="Sprite2D" parent="."]
 centered = false
@@ -16000,18 +15990,12 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
-[node name="Buffer006" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer006" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
-
-[node name="Buffer007" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer007" type="Sprite2D" parent="."]
 centered = false

@@ -1,7 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://game/menu/book/book_monster/book_monster_effect.webp" id="Sheet_obj_ui_eff"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_ui_eff")
@@ -19,15 +20,15 @@ region = Rect2(0, 0, 64, 63)
 atlas = ExtResource("Sheet_obj_ui_eff")
 region = Rect2(0, 0, 64, 63)
 [sub_resource type="ShaderMaterial" id="Blend7"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 22
 
 [sub_resource type="ShaderMaterial" id="Blend5"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 
 [sub_resource type="ShaderMaterial" id="Blend6"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 23
 
 [sub_resource type="Animation" id="RESET"]
@@ -639,18 +640,12 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, -44, -44)
 visible = true
 material = SubResource("Blend7")
-
-[node name="Buffer001" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false

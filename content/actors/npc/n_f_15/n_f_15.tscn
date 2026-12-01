@@ -1,8 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_f_shadow/c_f_shadow.webp" id="Sheet_hero_c_f_shadow"]
 [ext_resource type="Texture2D" path="res://content/actors/npc/n_f_15/n_f_15.webp" id="Sheet_npc_n_f_15"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_hero_c_f_shadow")
@@ -20,7 +20,7 @@ region = Rect2(0, 0, 27, 25)
 atlas = ExtResource("Sheet_npc_n_f_15")
 region = Rect2(27, 25, 10, 4)
 [sub_resource type="ShaderMaterial" id="Blend4"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMul")
 shader_parameter/native_mode = 20
 
 [sub_resource type="Animation" id="RESET"]
@@ -443,9 +443,6 @@ _data = {
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
-
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false

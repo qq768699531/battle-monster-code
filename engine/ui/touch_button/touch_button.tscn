@@ -1,9 +1,9 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [ext_resource type="Script" path="res://engine/ui/touch_button/touch_button.gd" id="1"]
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="4"]
-[ext_resource type="PackedScene" path="res://engine/anim/ani_back_buffer/ani_back_buffer.tscn" id="5"]
 
 [sub_resource type="AtlasTexture" id="Atlas_2"]
 atlas = ExtResource("Sheet_touch_ui_button")
@@ -62,38 +62,13 @@ tracks/3/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Anchor/Visuals/BaseCopy:visible")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Anchor/Visuals/IconCopy:visible")
-tracks/5/interp = 0
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-
 [sub_resource type="ShaderMaterial" id="Pressed"]
-shader = ExtResource("4")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 
 [sub_resource type="ShaderMaterial" id="BrightMode"]
 resource_local_to_scene = true
-shader = ExtResource("4")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 8
 shader_parameter/native_brightness = 0
 
@@ -148,31 +123,6 @@ tracks/3/keys = {
 "update": 1,
 "values": [SubResource("Pressed")]
 }
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Anchor/Visuals/BaseCopy:visible")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Anchor/Visuals/IconCopy:visible")
-tracks/5/interp = 0
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-
 [sub_resource type="AnimationLibrary" id="Animations"]
 _data = {
 &"RESET": SubResource("Idle"),
@@ -194,18 +144,10 @@ position = Vector2(20, 20)
 [node name="Visuals" type="Node2D" parent="Anchor" unique_id=1265974934]
 modulate = Color(1, 1, 1, 0.5)
 
-[node name="BaseCopy" type="BackBufferCopy" parent="Anchor/Visuals" unique_id=209331371 instance=ExtResource("5")]
-visible = false
-copy_mode = 2
-
 [node name="Base" type="Sprite2D" parent="Anchor/Visuals" unique_id=1100059226]
 texture = SubResource("Atlas_2")
 centered = false
 offset = Vector2(-15, -14)
-
-[node name="IconCopy" type="BackBufferCopy" parent="Anchor/Visuals" unique_id=932380569 instance=ExtResource("5")]
-visible = false
-copy_mode = 2
 
 [node name="Icon" type="Sprite2D" parent="Anchor/Visuals" unique_id=895276333]
 centered = false

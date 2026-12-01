@@ -1,9 +1,14 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://game/field/runtime/fx/obj_f_effect.webp" id="Sheet_obj_obj_f_effect"]
 [ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_89/obj_f_89.webp" id="Sheet_obj_obj_f_89"]
 [ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_04/obj_f_04.webp" id="Sheet_obj_obj_f_04"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_obj_f_effect")
@@ -135,24 +140,24 @@ region = Rect2(0, 222, 8, 8)
 atlas = ExtResource("Sheet_obj_obj_f_04")
 region = Rect2(79, 222, 15, 8)
 [sub_resource type="ShaderMaterial" id="Blend5"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 
 [sub_resource type="ShaderMaterial" id="Blend6"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 23
 
 [sub_resource type="ShaderMaterial" id="Blend4"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMul")
 shader_parameter/native_mode = 20
 
 [sub_resource type="ShaderMaterial" id="Blend88"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 10
 
 [sub_resource type="ShaderMaterial" id="Blend168"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 5
 
@@ -5391,18 +5396,12 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, 2, -23)
 visible = true
 material = SubResource("Blend5")
-
-[node name="Buffer001" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false

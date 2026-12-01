@@ -86,15 +86,13 @@ func _accept_position(viewport_position: Vector2, dragging: bool) -> void:
 	for effect: Dictionary in _effects:
 		for sprite: Sprite2D in effect.sprites:
 			sprite.hide()
-		for copy: BackBufferCopy in effect.copies:
-			copy.hide()
 	if _effects.size() == EFFECT_CAPACITY:
 		var oldest: Dictionary = _effects.pop_front()
 		oldest.node.queue_free()
 	var effect := EFFECT_SCENE.instantiate()
 	$Effects.add_child(effect)
 	_effects.append({"position": Vector2(point), "frame": 0,
-		"sprites": effect.sprites, "copies": effect.copies, "node": effect})
+		"sprites": effect.sprites, "node": effect})
 	_elapsed_ms = 0.0
 	_draw_native_frame()
 
@@ -113,23 +111,17 @@ func _draw_native_frame() -> void:
 	if effect.frame >= _frames.size():
 		for sprite: Sprite2D in effect.sprites:
 			sprite.hide()
-		for copy: BackBufferCopy in effect.copies:
-			copy.hide()
 		effect.frame = _frames.size() + 1
 		return
 	# 0x3A7D4 reloads the same ring index for all four draws, not four different slots.
 	for index in range(effect.sprites.size()):
 		var sprite: Sprite2D = effect.sprites[index]
-		var copy: BackBufferCopy = effect.copies[index]
 		if effect.frame >= _frames.size():
 			sprite.hide()
-			copy.hide()
 			continue
 		var frame: Dictionary = _frames[effect.frame]
 		sprite.texture = frame.texture
 		sprite.position = effect.position + sprite.texture.get_size() / 2.0 - frame.origin
-		(sprite.material as ShaderMaterial).set_shader_parameter("native_mode", frame.mode)
-		copy.show()
 		sprite.show()
 		effect.frame += 1
 

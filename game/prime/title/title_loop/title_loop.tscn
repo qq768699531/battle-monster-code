@@ -1,10 +1,11 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 
 [ext_resource type="Texture2D" path="res://game/prime/title/title_loop/title_loop.webp" id="Sheet_title"]
 [ext_resource type="Shader" path="res://game/prime/title/title_visual/title_edge_fade.gdshader" id="EdgeShader"]
 
 [sub_resource type="ShaderMaterial" id="EdgeFadeMaterial"]
-shader = ExtResource("EdgeShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/contrast = 1.1
 
 [sub_resource type="AtlasTexture" id="Tex_Frame000"]

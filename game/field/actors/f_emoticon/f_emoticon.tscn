@@ -1,7 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Texture2D" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_f_emoticon")
@@ -100,17 +101,17 @@ region = Rect2(175, 136, 21, 24)
 atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(35, 170, 21, 24)
 [sub_resource type="ShaderMaterial" id="Blend120"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 8
 
 [sub_resource type="ShaderMaterial" id="Blend56"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 12
 
 [sub_resource type="ShaderMaterial" id="Blend200"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 3
 

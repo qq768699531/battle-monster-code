@@ -20,7 +20,7 @@ extends Control
 		press_amount = value
 		if is_node_ready():
 			$Anchor/Visuals.position = press_offset * value
-## 常亮时挂到 Base／Icon 两层上的材质：`native_mode = 8` 的读屏混合，亮度参数每帧写。
+## 常亮时挂到 Base／Icon 两层上的材质：`native_mode = 8`（朝白提亮），亮度参数每帧写。
 ## 场景里给的就是动画时代留下的 `BrightMode` 子资源（`resource_local_to_scene`，每个实例一份）。
 @export var bright_material: ShaderMaterial
 
@@ -90,8 +90,6 @@ func _apply_pulse() -> void:
 		bright_material.set_shader_parameter("native_brightness", int(round(PULSE_PEAK * triangle)))
 	for sprite: Sprite2D in sprites:
 		sprite.material = bright_material
-	$Anchor/Visuals/BaseCopy.visible = bright_material != null
-	$Anchor/Visuals/IconCopy.visible = bright_material != null
 	$Anchor/Visuals.modulate.a = lerpf(IDLE_ALPHA, PULSE_ALPHA, triangle)
 	$Anchor/Visuals.position = Vector2.ZERO
 
@@ -106,8 +104,6 @@ func _apply_animation() -> void:
 		return
 	for sprite: Sprite2D in sprites:
 		sprite.material = null
-	$Anchor/Visuals/BaseCopy.visible = false
-	$Anchor/Visuals/IconCopy.visible = false
 	var clip: StringName = &"press" if _pressed else &"idle"
 	if $AnimationPlayer.current_animation == clip:
 		return

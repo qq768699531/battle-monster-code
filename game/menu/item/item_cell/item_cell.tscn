@@ -1,4 +1,5 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [ext_resource type="Shader" path="res://game/menu/item/item_cell/item_cell_frame.gdshader" id="bright"]
@@ -14,7 +15,7 @@ region = Rect2(0, 0, 87, 28)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ftj3y"]
 resource_local_to_scene = true
-shader = ExtResource("bright")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/brightness = 0
 shader_parameter/focused = false
 shader_parameter/grade_color = Color(1, 1, 1, 1)
@@ -44,7 +45,7 @@ _data = {
 }
 
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("key")
+shader = ExtResource("NativeBlendAdd")
 
 [node name="ItemCell" type="Button" unique_id=399730211]
 custom_minimum_size = Vector2(30, 30)

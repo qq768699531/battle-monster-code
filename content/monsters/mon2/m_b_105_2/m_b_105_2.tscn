@@ -1,10 +1,12 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_b_shadow/c_b_shadow.webp" id="Sheet_hero_c_b_shadow"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_105_1/m_b_105_1.webp" id="Sheet_mon2_m_b_105_1"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_105_2/m_b_105_2.webp" id="Sheet_mon2_m_b_105_2"]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_b_effect/c_b_effect.webp" id="Sheet_hero_c_b_effect"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_hero_c_b_shadow")
@@ -118,29 +120,29 @@ region = Rect2(89, 76, 89, 26)
 atlas = ExtResource("Sheet_hero_c_b_effect")
 region = Rect2(623, 532, 84, 11)
 [sub_resource type="ShaderMaterial" id="Blend4"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMul")
 shader_parameter/native_mode = 20
 
 [sub_resource type="ShaderMaterial" id="Blend72"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 11
 
 [sub_resource type="ShaderMaterial" id="Blend168"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 5
 
 [sub_resource type="ShaderMaterial" id="Blend6"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 23
 
 [sub_resource type="ShaderMaterial" id="Blend7"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 22
 
 [sub_resource type="ShaderMaterial" id="Blend5"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 
 [sub_resource type="Animation" id="RESET"]
@@ -7495,18 +7497,12 @@ _data = {
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture0")
 transform = Transform2D(1, 0, 0, 1, -31, -14)
 visible = true
 material = SubResource("Blend4")
-
-[node name="Buffer001" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
@@ -7515,18 +7511,12 @@ transform = Transform2D(1, 0, 0, 1, 14, -16)
 visible = true
 material = null
 
-[node name="Buffer002" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer002" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture2")
 transform = Transform2D(1, 0, 0, 1, -39, -47)
 visible = true
 material = null
-
-[node name="Buffer003" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer003" type="Sprite2D" parent="."]
 centered = false
@@ -7535,18 +7525,12 @@ transform = Transform2D(1, 0, 0, 1, -4, -12)
 visible = true
 material = null
 
-[node name="Buffer004" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer004" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture4")
 transform = Transform2D(1, 0, 0, 1, -26, -11)
 visible = true
 material = null
-
-[node name="Buffer005" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer005" type="Sprite2D" parent="."]
 centered = false
@@ -7555,18 +7539,12 @@ transform = Transform2D(1, 0, 0, 1, -27, -42)
 visible = true
 material = null
 
-[node name="Buffer006" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer006" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture6")
 transform = Transform2D(1, 0, 0, 1, -16, -5)
 visible = true
 material = null
-
-[node name="Buffer007" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer007" type="Sprite2D" parent="."]
 centered = false
@@ -7575,18 +7553,12 @@ transform = Transform2D(1, 0, 0, 1, -13, -49)
 visible = true
 material = null
 
-[node name="Buffer008" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer008" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture8")
 transform = Transform2D(1, 0, 0, 1, -8, -53)
 visible = true
 material = null
-
-[node name="Buffer009" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer009" type="Sprite2D" parent="."]
 centered = false
@@ -7595,18 +7567,12 @@ transform = Transform2D(1, 0, 0, 1, 6, -41)
 visible = true
 material = null
 
-[node name="Buffer010" type="BackBufferCopy" parent="."]
-copy_mode = 2
-
 [node name="Layer010" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture10")
 transform = Transform2D(1, 0, 0, 1, -9, -51)
 visible = true
 material = null
-
-[node name="Buffer011" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer011" type="Sprite2D" parent="."]
 centered = false

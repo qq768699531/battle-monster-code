@@ -47,6 +47,5 @@ func test_turning_bright_off_returns_to_idle_look() -> void:
 	button.set_bright(true)
 	button.set_bright(false)
 	assert_eq(button.sprites[0].material, null, "关掉常亮要摘掉亮材质")
-	assert_false(button.get_node("Anchor/Visuals/BaseCopy").visible, "读屏拷贝点也要收起")
 	assert_eq(button.get_node("Anchor/Visuals").modulate.a, 0.5, "回到 idle 的半透明")
 	assert_eq(button.get_node("AnimationPlayer").current_animation, &"idle", "回 idle 片段")

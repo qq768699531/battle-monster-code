@@ -10,7 +10,7 @@ extends RefCounted
 ## a、b → 战斗对象 → c、d（`Battle_mapDraw` 的四次 `Object_drawBASIC`）。
 ##
 ## d 层在 `map1` 的 ANI 里是 `mode` 7 = `GRP_MODE_LINEAR_DODGE`（加色的叶隙光／光柱）：场景必须
-## 给该精灵挂 `native_touch_blend.gdshader`（`native_mode` 22）。漏了就按普通混合把黑底画成一条
+## 给该精灵挂 `native_blend_add.gdshader`（`native_mode` 22）。漏了就按普通混合把黑底画成一条
 ## 黑色斜带（森林背景的绘制错误就是这个）。`mode` 低 4 位是操作号，7 → 22；见
 ## `docs/formats/ani.md` 的混合模式表。
 

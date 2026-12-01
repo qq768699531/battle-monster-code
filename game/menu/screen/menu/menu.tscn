@@ -1,4 +1,5 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=39 format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [ext_resource type="Script" path="res://game/menu/screen/menu_view/menu_view.gd" id="1"]
@@ -19,7 +20,6 @@
 [ext_resource type="PackedScene" path="res://game/menu/party/party_discard/party_discard.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_discard/item_discard.tscn" id="43"]
 [ext_resource type="PackedScene" path="res://game/menu/network/network.tscn" id="19"]
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="34_p2357"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="44_saveprompt"]
 [ext_resource type="PackedScene" path="res://game/menu/screen/menu_tab/menu_tab.tscn" id="tab"]
 
@@ -112,33 +112,8 @@ tracks/3/keys = {
 "update": 1,
 "values": [null]
 }
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Anchor/Visuals/BaseCopy:visible")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Anchor/Visuals/IconCopy:visible")
-tracks/5/interp = 0
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-
 [sub_resource type="ShaderMaterial" id="Pressed"]
-shader = ExtResource("34_p2357")
+shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
 shader_parameter/native_alpha = null
 shader_parameter/native_brightness = null
@@ -195,31 +170,6 @@ tracks/3/keys = {
 "update": 1,
 "values": [SubResource("Pressed")]
 }
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Anchor/Visuals/BaseCopy:visible")
-tracks/4/interp = 0
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Anchor/Visuals/IconCopy:visible")
-tracks/5/interp = 0
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-
 [sub_resource type="AnimationLibrary" id="Animations"]
 _data = {
 &"RESET": SubResource("Idle"),

@@ -1,4 +1,5 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
@@ -40,7 +41,7 @@ region = Rect2(0, 0, 13, 7)
 atlas = SubResource("Atlas_icons")
 region = Rect2(13, 0, 13, 7)
 [sub_resource type="ShaderMaterial" id="NumberKey"]
-shader = ExtResource("key")
+shader = ExtResource("NativeBlendAdd")
 [sub_resource type="StyleBoxFlat" id="Selected"]
 bg_color = Color(0, 0, 0, 1)
 border_width_left = 1

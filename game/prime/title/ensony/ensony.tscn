@@ -1,7 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Texture2D" path="res://game/prime/title/ensony/ensony.webp" id="Sheet_obj_ensony"]
 
-[ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_ensony")
@@ -79,42 +80,42 @@ region = Rect2(36, 66, 15, 8)
 atlas = ExtResource("Sheet_obj_ensony")
 region = Rect2(0, 132, 25, 29)
 [sub_resource type="ShaderMaterial" id="Blend200"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 3
 
 [sub_resource type="ShaderMaterial" id="Blend152"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 6
 
 [sub_resource type="ShaderMaterial" id="Blend104"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 9
 
 [sub_resource type="ShaderMaterial" id="Blend56"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 12
 
 [sub_resource type="ShaderMaterial" id="Blend57"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 8
 shader_parameter/native_brightness = 51
 
 [sub_resource type="ShaderMaterial" id="Blend105"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 8
 shader_parameter/native_brightness = 102
 
 [sub_resource type="ShaderMaterial" id="Blend153"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 8
 shader_parameter/native_brightness = 153
 
 [sub_resource type="ShaderMaterial" id="Blend201"]
-shader = ExtResource("BlendShader")
+shader = ExtResource("NativeBlendMix")
 shader_parameter/native_mode = 8
 shader_parameter/native_brightness = 204
 
@@ -1169,9 +1170,6 @@ _data = {
 [node name="ensony" type="Node2D"]
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
-
-[node name="Buffer000" type="BackBufferCopy" parent="."]
-copy_mode = 2
 
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
