@@ -47,17 +47,13 @@ desktop.ini
 .idea/
 *.swp
 
-# --- 原版游戏二进制资源（本地放置，不入库；数据层 .tres 照常入库）---
-/content/audio/**/*.ogg
-/engine/ui/theme/*.ttf
-
-
-# --- 原版美术资源（图集/贴图）不入库，由本地补齐；场景用 AtlasTexture 引用 ---
+# --- 美术资源统一为无损 WebP；png/jpg 一律不收 ---
 **/*.png
 **/*.jpg
 **/*.jpeg
 
 
+# --- Godot 导入缓存（引擎生成）；字体导入参数例外，见 engine/ui/theme/*.ttf.import ---
 **/*.import
 
 # --- Godot UID 附属文件（引擎生成，不入库）---
