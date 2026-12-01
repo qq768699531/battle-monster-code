@@ -8,6 +8,9 @@ class_name ItemEffect
 ## 与 `nickname`。返回的 `code` 是原生返回码（`n << 16` 后取低半字），`Ball_stdUseEx`
 ## 用它选 `common/msg.fxt` 的提示，映射见 `message_id()`。
 
+## 精灵包的上限归存档层（`monster_capacity()`），这份分派只读它的夹断值。
+const SaveData = preload("res://engine/data/save_data/save_data.gd")
+
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里
 ## 除这些与技能书（31–34）外的游标仍未接，`supports()` 不放行。
 enum Code {
@@ -114,7 +117,9 @@ const CLEAR_PASSIVES_INDEX := 21
 ## 第 7 组 8「精灵包」：`Item_stdAddEx` 的 `0x80007` 分支 `Ball_bagPlus(20)`，上限 100。
 const CAPACITY_INDEX := 8
 const CAPACITY_GAIN := 20
-const CAPACITY_MAX := 100
+## `Ball_bagPlus` 把全局 `ItemData.monster_slot_capacity` 夹到原生可达的 100；
+## 上限归存档层（`SaveData.MONSTER_CAPACITY_MAX`），这里不再另存一份。
+const CAPACITY_MAX := SaveData.MONSTER_CAPACITY_MAX
 const ITEM_FIRST_RANDOM_BALL := 9
 const ITEM_LAST_RANDOM_BALL := 12
 ## 第 7 组 13–14「技能书」：`:988-1037` 在书表里按 `kind_specific_84_bits`（＝`grade_index`）

@@ -542,9 +542,16 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 				["emotionRevision", MAX_SAFE_INTEGER], ["lastDirection", 255]]:
 			if a.has(pair[0]) and not _uint(a[pair[0]], pair[1]):
 				return false
-	if not SaveData.monsters(p) is Array or p["monsters"].size() > 20:
+	# 怪物栏上限是存档里的 `monsterCapacity`（原生全局 `ItemData.monster_slot_capacity`：
+	# 初值 20，精灵包每次 +20，`Ball_bagSet`／`Ball_bagPlus` 都夹到 100），**不是常量 20**。
+	# 条目数不得超过这个上限，上限本身也不能超过原生可达的 100。
+	var monster_cap: Variant = p.get("monsterCapacity")
+	if not monster_cap is int or monster_cap <= 0 or monster_cap > SaveData.MONSTER_CAPACITY_MAX:
 		return false
-	for m: Variant in p["monsters"]:
+	var monsters: Variant = p.get("monsters")
+	if not monsters is Array or monsters.size() > monster_cap:
+		return false
+	for m: Variant in monsters:
 		if not m is Dictionary or not _uint(m.get("species")) or not _uint(m.get("level"), 99) or \
 				not _integer_array(m.get("nativeArguments"), 5):
 			return false
@@ -574,9 +581,6 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	for cap: Variant in item_caps:
 		if not cap is int or cap < 0:
 			return false
-	var monster_cap: Variant = p.get("monsterCapacity")
-	if not monster_cap is int or monster_cap <= 0:
-		return false
 	if p.has("book"):
 		var book: Variant = p["book"]
 		if not book is Dictionary:

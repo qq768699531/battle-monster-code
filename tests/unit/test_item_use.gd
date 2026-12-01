@@ -5,6 +5,7 @@ const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Story = preload("res://engine/data/story/story.gd")
+const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 
 func _item(group: int, index: int) -> Dictionary:
@@ -150,3 +151,32 @@ func test_expert_seal_requests_mastery_page() -> void:
 	var used: bool = menu.use_selected_item()
 	assert_true(used and requested[0] == 1, "使用印章后请求宿主开流派页")
 	assert_false(progress["inventory"].has("7016"), "印章被扣掉")
+
+
+## 精灵包扩容后继续用随机球拿第 21 只：宿主 `_menu_progress_changed` 除了逐字段对账，
+## 还要过 `Story.validate_progress`。通关校验以前把怪物数上限写死 20，第 21 只整单会被退回、
+## 弹「当前流程不稳定或菜单变更无效」；上限是存档里的运行时值（原生 `monster_slot_capacity`）。
+func test_expanded_capacity_accepts_the_twenty_first_monster() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var bag_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 8)
+	var ball_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 9)
+	var live: Dictionary = Story.initial_progress(0)
+	live["monsterCapacity"] = SaveData.INITIAL_MONSTER_CAPACITY
+	live["monsters"] = []
+	for index in SaveData.INITIAL_MONSTER_CAPACITY:
+		live["monsters"].append({"species": 49, "level": 5,
+			"nativeArguments": [49, 5, 0, -1, 0], "nickname": index % 6,
+			"hp": 5, "sp": 5})
+	live["partyOrder"] = [0]
+	live["inventory"] = {str(bag_id): 1, str(ball_id): 1}
+	for operation: Dictionary in [
+			{"kind": "use", "item_id": bag_id, "member": -1, "seed": 1},
+			{"kind": "use", "item_id": ball_id, "member": -1, "seed": 2}]:
+		var replay := Menu.replay_operation(live, catalog, operation)
+		var replayed: Variant = replay.get("progress")
+		assert_true(bool(replay.get("ok", false)) and replayed is Dictionary and
+			Story.validate_progress(replayed, 0),
+			"第 %d 号道具的改动仍过宿主校验" % int(operation["item_id"]))
+		live = (replayed as Dictionary).duplicate(true)
+	assert_eq([live["monsters"].size(), int(live["monsterCapacity"])], [21, 40],
+		"精灵包扩容后第 21 只精灵真的进包")

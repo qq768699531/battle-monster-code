@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://engine/data/story/story.gd")
+const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
@@ -124,6 +125,28 @@ func test_legacy_suite() -> void:
 	assert_eq([Story.validate_progress(restored, 0),
 		int(restored["parameter"][Story.EXP_BONUS_KEY])],
 		[true, Story.EXP_BONUS_MILLISECONDS], "经验加成窗口随存档往返并保留剩余毫秒")
+
+
+## 怪物栏上限跟着存档走：原生 `ItemData.monster_slot_capacity` 是运行时全局值
+## （`Ball_bagList` 直接返回它），`Ball_bagPlus` 每次 +20 并夹到 100。所以精灵包扩容后
+## 第 21 只起的进度仍然合法；只有「条目数 > 存档上限」或「上限 > 100」才算损坏。
+## 这里以前写死 20，菜单提交第 21 只时会被 `_menu_progress_changed` 判成无效、
+## 弹「当前流程不稳定或菜单变更无效」并把整单退回。
+func test_monster_capacity_follows_the_save() -> void:
+	var progress := Story.initial_progress(0)
+	progress["monsterCapacity"] = 40
+	progress["monsters"] = []
+	for index in 21:
+		progress["monsters"].append({"species": 1, "level": 5,
+			"nativeArguments": [1, 5, 0, -1, 0], "nickname": index % 6, "hp": 5, "sp": 5})
+	progress["partyOrder"] = [0]
+	assert_true(Story.validate_progress(progress, 0), "精灵包扩容后第 21 只仍是合法进度")
+	var over_capacity := progress.duplicate(true)
+	over_capacity["monsterCapacity"] = 20
+	assert_false(Story.validate_progress(over_capacity, 0), "条目数超过存档上限被拒绝")
+	var over_max := progress.duplicate(true)
+	over_max["monsterCapacity"] = SaveData.MONSTER_CAPACITY_MAX + 1
+	assert_false(Story.validate_progress(over_max, 0), "上限超过原生 100 被拒绝")
 
 
 ## 本轮补齐的事件执行器分支：触发器 4 锁存、opcode 28 删除、opcode 29 回复、opcode 4 字幕门。

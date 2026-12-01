@@ -12,6 +12,10 @@ const BAG_COUNT := 6
 const INITIAL_ITEM_CAPACITY := 72
 ## 新建角色时写入的初值（原生 `ParamData.monsterCapacity` 初值）。
 const INITIAL_MONSTER_CAPACITY := 20
+## 怪物栏的硬上限：原生 `Ball_bagSet` 与 `Ball_bagPlus` 都把全局的
+## `ItemData.monster_slot_capacity` 夹到 100（100 条 ×104 字节正好占满记录数组）。
+## 上限本身是**存档里的运行时值**，只有这个夹断值才是常量；逐条上限见 `monster_capacity()`。
+const MONSTER_CAPACITY_MAX := 100
 ## 装备袋（`Item_bagList` 的 1 号袋）。
 const EQUIPMENT_BAG := 1
 ## 出战位上限（`ItemData.party_monsters[0..2]`）。
