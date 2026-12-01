@@ -23,6 +23,9 @@ static var _clip_names: Dictionary = {}
 # 这里同样只读 PackedScene 自己的 `libraries` 状态（`_normalize_scene` 用的就是这一份），
 # 不实例化、不 free，所以每场战斗不再按「物种 × 动作」反复扫帧数。
 static var _frame_counts: Dictionary = {}
+# identity → {动作号: 原生该段总帧数}。只有「本体连播多遍」的片段带 `metadata/native_frames`
+# （见 `segment_frames`），其余动作不在表里，取不到就按播一遍算。
+static var _native_frames: Dictionary = {}
 
 var last_error := ""
 var _identity := ""
@@ -134,6 +137,7 @@ static func warm(identity: String) -> void:
 	if packed != null:
 		_normalize_scene(packed)
 		frame_counts(identity)
+		segment_frames(identity)
 
 
 ## identity 的动作号 → 帧数（只收帧数 >0 的动作）。首次调用从场景状态读，之后命中
@@ -145,6 +149,11 @@ static func frame_counts(identity: String) -> Dictionary:
 
 
 static func _read_frame_counts(identity: String) -> Dictionary:
+	return _read_meta_frames(identity, &"frame_count")
+
+
+## 按元数据键读「动作号 → 值」：场景状态里每个动画片段的 `metadata/<meta>`。
+static func _read_meta_frames(identity: String, meta: StringName) -> Dictionary:
 	var counts := {}
 	var path := scene_path(identity)
 	if not ResourceLoader.exists(path):
@@ -168,10 +177,24 @@ static func _read_frame_counts(identity: String) -> Dictionary:
 					var action := AniAction.action_of_clip(clip)
 					if action < 0 or counts.has(action):
 						continue
-					var count := int((library as AnimationLibrary).get_animation(clip).get_meta("frame_count", 0))
+					var count := int((library as AnimationLibrary).get_animation(clip).get_meta(meta, 0))
 					if count > 0:
 						counts[action] = count
 	return counts
+
+
+## identity 的动作号 → **原生该段总帧数**（场景里动画的 `metadata/native_frames`）。
+##
+## 原生 `Battle_Monster_procNext` 在一遍播完时按守卫再 `Object_objANI` 同一动作
+## （`same_animation_request_count <= K`，或 `frame_count * same_animation_request_count +
+## frame_index <= N`），所以本体在该段占的帧数是片段帧数的整数倍——战斗时间轴按总帧数跑，
+## 动作本身仍按片段帧数回卷（`frame_index` 每遍从 0 重新数）。只有这类片段带这个元数据；
+## 分身仍按 `metadata/frame_count` 播（`frame_counts`），两张表互不影响。
+## 数值出处：`Battle_Monster_00NN_procNext`；重生成 ANI 场景时须由转换器重新写出。
+static func segment_frames(identity: String) -> Dictionary:
+	if not _native_frames.has(identity):
+		_native_frames[identity] = _read_meta_frames(identity, &"native_frames")
+	return _native_frames[identity]
 
 
 static func battle_identity(species: int) -> String:

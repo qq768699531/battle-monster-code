@@ -1384,6 +1384,15 @@ func _frame_count(frame_counts: Dictionary, species: int, action_index: int) -> 
 	return count
 
 
+## 该段在原生里的**总帧数**：原生 `procNext` 在一遍播完时可能再播同一动作，重播遍数由 ANI
+## 场景的 `metadata/native_frames` 给出（见 `MonsterAnimation.segment_frames`）；缺这个元数据
+## 就是播一遍 = 片段帧数。分身不看它（分身按片段帧数播，见 `_clone_plan`）。
+func _segment_frame_budget(segment_frames: Dictionary, species: int, action_index: int,
+		count: int) -> int:
+	var by_action: Dictionary = segment_frames.get(species, {})
+	return maxi(count, int(by_action.get(action_index, count)))
+
+
 func _frame_count_error(species: int, action_index: int) -> String:
 	return "缺少有效动画帧数：species=%d action=%d" % [species, action_index]
 
@@ -1461,7 +1470,8 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 	return output
 
 
-func act(action: String, target: int, frame_counts: Dictionary = {}) -> Dictionary:
+func act(action: String, target: int, frame_counts: Dictionary = {},
+		segment_frames: Dictionary = {}) -> Dictionary:
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not unavailable.is_empty():
@@ -1502,9 +1512,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {}) -> Dictiona
 			var count := _frame_count(frame_counts, animation_species, clip)
 			if count <= 0:
 				return {"ok": false, "error": _frame_count_error(species, clip)}
-			var needed := count
+			var needed := _segment_frame_budget(segment_frames, animation_species, clip, count)
 			for hit: Dictionary in segment["hits"]:
-				# 命中帧可以超过单趟帧数：原生 `same_animation_request_count * frame_count + frame_index`
+				# 命中帧还可以更远：原生 `same_animation_request_count * frame_count + frame_index`
 				# 是跨循环累计的（物种 106 的分身动作只有 7 帧，命中在第 8／11 帧，即第二趟）。
 				needed = maxi(needed, int(hit["frame"]) + 1)
 			for frame in range(needed):

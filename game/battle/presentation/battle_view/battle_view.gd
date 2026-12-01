@@ -114,6 +114,9 @@ var current_step := -1
 var _resources: RefCounted
 var _assets: Node
 var _frame_counts: Dictionary = {}
+## 物种 → {动作号: 原生该段总帧数}（片段帧数 × `procNext` 的重播遍数，见
+## `MonsterAnimation.segment_frames`）。只有本体连播多遍的段才在这里，其余按片段帧数播。
+var _segment_frames: Dictionary = {}
 var _poses: Array[Dictionary] = []
 var _auxiliary: Array[Dictionary] = []
 ## 当前步骤产生的伤害数字；`present` 用过即清，不保留到下一步。
@@ -272,6 +275,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	phase = "loading"
 	# 原生没有「载入本战动作」这类提示（`Game_infoInit` 的战斗调用点里没有加载分支），所以不上屏。
 	_frame_counts.clear()
+	_segment_frames.clear()
 	_poses.clear()
 	_auxiliary.clear()
 	_steps.clear()
@@ -333,6 +337,11 @@ func _load_action(species: int, action: int) -> bool:
 	if not _frame_counts.has(species):
 		_frame_counts[species] = {}
 	_frame_counts[species][action] = count
+	var budget := int(MonsterAnimation.segment_frames(identity).get(action, 0))
+	if budget > count:
+		if not _segment_frames.has(species):
+			_segment_frames[species] = {}
+		_segment_frames[species][action] = budget
 	return true
 
 
@@ -1024,7 +1033,7 @@ func _run(action: String, chosen_target: int) -> void:
 	_acting_actor = battle.actor
 	_action_target = chosen_target
 	var before: Array = battle.balls.duplicate(true)
-	var response: Dictionary = battle.act(action, chosen_target, _frame_counts)
+	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames)
 	if not response.get("ok", false):
 		return
 	_steps = response.steps

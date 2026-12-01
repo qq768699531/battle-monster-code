@@ -1747,6 +1747,7 @@ length = 0.1
 step = 0.05
 loop_mode = 1
 metadata/frame_count = 2
+metadata/native_frames = 8
 metadata/bounds = Rect2(0, -30, 86, 36)
 tracks/0/type = "value"
 tracks/0/path = NodePath(".:metadata/frame_motion")
