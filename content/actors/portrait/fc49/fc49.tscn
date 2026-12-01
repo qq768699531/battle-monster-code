@@ -1,7 +1,6 @@
 [gd_scene format=3]
 [ext_resource type="Texture2D" path="res://content/actors/portrait/fc49/fc49.webp" id="Sheet_face_fc49"]
 
-
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_face_fc49")
 region = Rect2(0, 0, 145, 100)
@@ -11,8 +10,8 @@ region = Rect2(145, 0, 102, 101)
 [sub_resource type="AtlasTexture" id="Atlas_Texture2"]
 atlas = ExtResource("Sheet_face_fc49")
 region = Rect2(0, 101, 55, 26)
+
 [sub_resource type="Animation" id="RESET"]
-resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.08
 step = 0.08
@@ -146,7 +145,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_000"]
-resource_local_to_scene = true
 resource_name = "action_000"
 length = 1.68
 step = 0.08

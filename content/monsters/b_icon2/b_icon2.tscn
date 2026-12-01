@@ -495,7 +495,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_000_command_idle"]
 resource_name = "action_000_command_idle"
 length = 0.35
@@ -908,7 +907,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_001_command_select_attack"]
 resource_name = "action_001_command_select_attack"
 length = 0.2
@@ -1321,7 +1319,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [SubResource("Blend88"), SubResource("Blend8"), SubResource("Blend56"), SubResource("Blend88")]
 }
-
 [sub_resource type="Animation" id="action_002_command_select_skill"]
 resource_name = "action_002_command_select_skill"
 length = 0.2
@@ -1734,7 +1731,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [SubResource("Blend88"), SubResource("Blend8"), SubResource("Blend56"), SubResource("Blend88")]
 }
-
 [sub_resource type="Animation" id="action_003_command_select_guard"]
 resource_name = "action_003_command_select_guard"
 length = 0.2
@@ -2147,7 +2143,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [SubResource("Blend88"), SubResource("Blend8"), SubResource("Blend56"), SubResource("Blend88")]
 }
-
 [sub_resource type="Animation" id="action_004_command_select_flee"]
 resource_name = "action_004_command_select_flee"
 length = 0.2
@@ -2560,7 +2555,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [SubResource("Blend88"), SubResource("Blend8"), SubResource("Blend56"), SubResource("Blend88")]
 }
-
 [sub_resource type="Animation" id="action_005_command_select_item"]
 resource_name = "action_005_command_select_item"
 length = 0.2
@@ -2973,7 +2967,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [SubResource("Blend88"), SubResource("Blend8"), SubResource("Blend56"), SubResource("Blend88")]
 }
-
 [sub_resource type="Animation" id="action_006_command_press_attack"]
 resource_name = "action_006_command_press_attack"
 length = 0.15
@@ -3386,7 +3379,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_007_command_press_skill"]
 resource_name = "action_007_command_press_skill"
 length = 0.15
@@ -3799,7 +3791,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_008_command_press_guard"]
 resource_name = "action_008_command_press_guard"
 length = 0.15
@@ -4212,7 +4203,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_009_command_press_flee"]
 resource_name = "action_009_command_press_flee"
 length = 0.15
@@ -4625,7 +4615,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_010_command_press_item"]
 resource_name = "action_010_command_press_item"
 length = 0.15
@@ -5038,7 +5027,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_011_cursor_appear"]
 resource_name = "action_011_cursor_appear"
 length = 0.2
@@ -5451,7 +5439,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_012_cursor_loop"]
 resource_name = "action_012_cursor_loop"
 length = 0.05
@@ -5864,7 +5851,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_013_cursor_confirm"]
 resource_name = "action_013_cursor_confirm"
 length = 0.1
@@ -6277,7 +6263,6 @@ tracks/44/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -6381,4 +6366,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_command_idle"
 libraries = { &"": SubResource("Library") }
-

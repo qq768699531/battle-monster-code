@@ -413,4 +413,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_down"
 libraries = { &"": SubResource("Library") }
-

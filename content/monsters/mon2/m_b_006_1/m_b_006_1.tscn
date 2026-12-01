@@ -2554,4 +2554,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_idle"
 libraries = { &"": SubResource("Library") }
-

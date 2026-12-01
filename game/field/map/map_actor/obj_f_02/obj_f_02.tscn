@@ -80,24 +80,6 @@ region = Rect2(170, 288, 36, 34)
 [sub_resource type="AtlasTexture" id="Atlas_Texture24"]
 atlas = ExtResource("Sheet_obj_obj_f_02")
 region = Rect2(255, 288, 85, 96)
-[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(129, 64, 33, 61)
-[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(172, 64, 43, 64)
-[sub_resource type="AtlasTexture" id="Atlas_Texture27"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(0, 128, 43, 44)
-[sub_resource type="AtlasTexture" id="Atlas_Texture28"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(43, 128, 38, 52)
-[sub_resource type="AtlasTexture" id="Atlas_Texture29"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(86, 128, 38, 57)
-[sub_resource type="AtlasTexture" id="Atlas_Texture30"]
-atlas = ExtResource("Sheet_obj_obj_f_effect")
-region = Rect2(129, 128, 35, 59)
 [sub_resource type="AtlasTexture" id="Atlas_Texture31"]
 atlas = ExtResource("Sheet_obj_obj_f_02")
 region = Rect2(85, 384, 32, 36)
@@ -137,6 +119,24 @@ region = Rect2(170, 480, 24, 13)
 [sub_resource type="AtlasTexture" id="Atlas_Texture43"]
 atlas = ExtResource("Sheet_obj_obj_f_02")
 region = Rect2(85, 480, 19, 32)
+[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(129, 64, 33, 61)
+[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(172, 64, 43, 64)
+[sub_resource type="AtlasTexture" id="Atlas_Texture27"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(0, 128, 43, 44)
+[sub_resource type="AtlasTexture" id="Atlas_Texture28"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(43, 128, 38, 52)
+[sub_resource type="AtlasTexture" id="Atlas_Texture29"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(86, 128, 38, 57)
+[sub_resource type="AtlasTexture" id="Atlas_Texture30"]
+atlas = ExtResource("Sheet_obj_obj_f_effect")
+region = Rect2(129, 128, 35, 59)
 [sub_resource type="AtlasTexture" id="Atlas_Texture44"]
 atlas = ExtResource("Sheet_obj_obj_f_effect")
 region = Rect2(172, 0, 10, 13)
@@ -235,7 +235,6 @@ shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 5
 
 [sub_resource type="Animation" id="RESET"]
-resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.06
 step = 0.06
@@ -548,9 +547,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_000"]
-resource_local_to_scene = true
 resource_name = "action_000"
 length = 0.06
 step = 0.06
@@ -863,9 +860,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_001"]
-resource_local_to_scene = true
 resource_name = "action_001"
 length = 0.06
 step = 0.06
@@ -1178,9 +1173,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_002"]
-resource_local_to_scene = true
 resource_name = "action_002"
 length = 0.06
 step = 0.06
@@ -1493,9 +1486,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_003"]
-resource_local_to_scene = true
 resource_name = "action_003"
 length = 0.06
 step = 0.06
@@ -1808,9 +1799,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_004"]
-resource_local_to_scene = true
 resource_name = "action_004"
 length = 0.06
 step = 0.06
@@ -2123,9 +2112,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_005"]
-resource_local_to_scene = true
 resource_name = "action_005"
 length = 0.06
 step = 0.06
@@ -2438,9 +2425,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_006"]
-resource_local_to_scene = true
 resource_name = "action_006"
 length = 0.06
 step = 0.06
@@ -2753,9 +2738,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_007"]
-resource_local_to_scene = true
 resource_name = "action_007"
 length = 0.06
 step = 0.06
@@ -3068,9 +3051,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_008"]
-resource_local_to_scene = true
 resource_name = "action_008"
 length = 0.06
 step = 0.06
@@ -3383,9 +3364,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_009"]
-resource_local_to_scene = true
 resource_name = "action_009"
 length = 0.06
 step = 0.06
@@ -3698,9 +3677,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_010"]
-resource_local_to_scene = true
 resource_name = "action_010"
 length = 0.06
 step = 0.06
@@ -4013,9 +3990,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_011"]
-resource_local_to_scene = true
 resource_name = "action_011"
 length = 0.06
 step = 0.06
@@ -4328,9 +4303,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_012"]
-resource_local_to_scene = true
 resource_name = "action_012"
 length = 0.06
 step = 0.06
@@ -4643,9 +4616,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_013"]
-resource_local_to_scene = true
 resource_name = "action_013"
 length = 0.06
 step = 0.06
@@ -4958,9 +4929,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_014"]
-resource_local_to_scene = true
 resource_name = "action_014"
 length = 0.06
 step = 0.06
@@ -5273,9 +5242,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_015"]
-resource_local_to_scene = true
 resource_name = "action_015"
 length = 0.06
 step = 0.06
@@ -5588,9 +5555,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_016"]
-resource_local_to_scene = true
 resource_name = "action_016"
 length = 0.36
 step = 0.06
@@ -5903,9 +5868,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_017"]
-resource_local_to_scene = true
 resource_name = "action_017"
 length = 0.06
 step = 0.06
@@ -6218,9 +6181,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_018"]
-resource_local_to_scene = true
 resource_name = "action_018"
 length = 0.36
 step = 0.06
@@ -6533,9 +6494,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_019"]
-resource_local_to_scene = true
 resource_name = "action_019"
 length = 0.06
 step = 0.06
@@ -6848,9 +6807,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_020"]
-resource_local_to_scene = true
 resource_name = "action_020"
 length = 0.36
 step = 0.06
@@ -7163,9 +7120,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [SubResource("Blend5")]
 }
-
 [sub_resource type="Animation" id="action_021"]
-resource_local_to_scene = true
 resource_name = "action_021"
 length = 0.06
 step = 0.06
@@ -7478,9 +7433,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_022"]
-resource_local_to_scene = true
 resource_name = "action_022"
 length = 0.36
 step = 0.06
@@ -7793,9 +7746,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_023"]
-resource_local_to_scene = true
 resource_name = "action_023"
 length = 0.24
 step = 0.06
@@ -8108,9 +8059,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_024"]
-resource_local_to_scene = true
 resource_name = "action_024"
 length = 0.06
 step = 0.06
@@ -8423,9 +8372,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_025"]
-resource_local_to_scene = true
 resource_name = "action_025"
 length = 0.36
 step = 0.06
@@ -8738,9 +8685,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_026"]
-resource_local_to_scene = true
 resource_name = "action_026"
 length = 0.36
 step = 0.06
@@ -9053,9 +8998,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_027"]
-resource_local_to_scene = true
 resource_name = "action_027"
 length = 0.36
 step = 0.06
@@ -9368,9 +9311,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_028"]
-resource_local_to_scene = true
 resource_name = "action_028"
 length = 0.36
 step = 0.06
@@ -9683,9 +9624,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_029"]
-resource_local_to_scene = true
 resource_name = "action_029"
 length = 0.06
 step = 0.06
@@ -9998,9 +9937,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_030"]
-resource_local_to_scene = true
 resource_name = "action_030"
 length = 0.36
 step = 0.06
@@ -10313,9 +10250,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_031"]
-resource_local_to_scene = true
 resource_name = "action_031"
 length = 0.36
 step = 0.06
@@ -10628,9 +10563,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_032"]
-resource_local_to_scene = true
 resource_name = "action_032"
 length = 0.36
 step = 0.06
@@ -10943,9 +10876,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_033"]
-resource_local_to_scene = true
 resource_name = "action_033"
 length = 0.36
 step = 0.06
@@ -11258,9 +11189,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_034"]
-resource_local_to_scene = true
 resource_name = "action_034"
 length = 0.06
 step = 0.06
@@ -11573,9 +11502,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_035"]
-resource_local_to_scene = true
 resource_name = "action_035"
 length = 0.36
 step = 0.06
@@ -11888,9 +11815,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_036"]
-resource_local_to_scene = true
 resource_name = "action_036"
 length = 0.36
 step = 0.06
@@ -12203,9 +12128,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_037"]
-resource_local_to_scene = true
 resource_name = "action_037"
 length = 0.36
 step = 0.06
@@ -12518,9 +12441,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_038"]
-resource_local_to_scene = true
 resource_name = "action_038"
 length = 0.36
 step = 0.06
@@ -12833,9 +12754,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_039"]
-resource_local_to_scene = true
 resource_name = "action_039"
 length = 0.06
 step = 0.06
@@ -13148,9 +13067,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_040"]
-resource_local_to_scene = true
 resource_name = "action_040"
 length = 0.36
 step = 0.06
@@ -13463,9 +13380,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_041"]
-resource_local_to_scene = true
 resource_name = "action_041"
 length = 0.36
 step = 0.06
@@ -13778,9 +13693,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_042"]
-resource_local_to_scene = true
 resource_name = "action_042"
 length = 0.36
 step = 0.06
@@ -14093,9 +14006,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_043"]
-resource_local_to_scene = true
 resource_name = "action_043"
 length = 0.36
 step = 0.06
@@ -14408,9 +14319,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_044"]
-resource_local_to_scene = true
 resource_name = "action_044"
 length = 0.06
 step = 0.06
@@ -14723,9 +14632,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_045"]
-resource_local_to_scene = true
 resource_name = "action_045"
 length = 0.06
 step = 0.06
@@ -15038,9 +14945,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_046"]
-resource_local_to_scene = true
 resource_name = "action_046"
 length = 0.06
 step = 0.06
@@ -15353,9 +15258,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_047"]
-resource_local_to_scene = true
 resource_name = "action_047"
 length = 0.06
 step = 0.06
@@ -15668,9 +15571,7 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_048"]
-resource_local_to_scene = true
 resource_name = "action_048"
 length = 0.6
 step = 0.06
@@ -15983,7 +15884,6 @@ tracks/33/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -16105,4 +16005,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000"
 libraries = { &"": SubResource("Library") }
-

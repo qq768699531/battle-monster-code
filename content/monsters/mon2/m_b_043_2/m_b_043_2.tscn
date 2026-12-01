@@ -1,14 +1,95 @@
 [gd_scene format=3]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_b_shadow/c_b_shadow.webp" id="Sheet_hero_c_b_shadow"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_b_effect/c_b_effect.webp" id="Sheet_hero_c_b_effect"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_043_1/m_b_043_1.webp" id="Sheet_mon2_m_b_043_1"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_043_2/m_b_043_2.webp" id="Sheet_mon2_m_b_043_2"]
+[ext_resource type="Texture2D" path="res://content/actors/hero/c_b_effect/c_b_effect.webp" id="Sheet_hero_c_b_effect"]
 
 [ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_hero_c_b_shadow")
 region = Rect2(144, 60, 72, 30)
+[sub_resource type="AtlasTexture" id="Atlas_Texture1"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(0, 0, 16, 20)
+[sub_resource type="AtlasTexture" id="Atlas_Texture2"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(58, 0, 19, 21)
+[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(116, 0, 17, 8)
+[sub_resource type="AtlasTexture" id="Atlas_Texture5"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(174, 0, 19, 19)
+[sub_resource type="AtlasTexture" id="Atlas_Texture6"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(232, 0, 43, 24)
+[sub_resource type="AtlasTexture" id="Atlas_Texture7"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(0, 48, 45, 37)
+[sub_resource type="AtlasTexture" id="Atlas_Texture8"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(58, 48, 16, 12)
+[sub_resource type="AtlasTexture" id="Atlas_Texture9"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(116, 48, 24, 15)
+[sub_resource type="AtlasTexture" id="Atlas_Texture11"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(174, 48, 47, 20)
+[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(0, 96, 14, 11)
+[sub_resource type="AtlasTexture" id="Atlas_Texture14"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(58, 96, 15, 26)
+[sub_resource type="AtlasTexture" id="Atlas_Texture15"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(116, 96, 24, 24)
+[sub_resource type="AtlasTexture" id="Atlas_Texture16"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(174, 96, 44, 27)
+[sub_resource type="AtlasTexture" id="Atlas_Texture17"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(0, 144, 43, 33)
+[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(58, 144, 28, 15)
+[sub_resource type="AtlasTexture" id="Atlas_Texture20"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(174, 144, 10, 11)
+[sub_resource type="AtlasTexture" id="Atlas_Texture22"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(232, 96, 47, 27)
+[sub_resource type="AtlasTexture" id="Atlas_Texture23"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(232, 144, 19, 19)
+[sub_resource type="AtlasTexture" id="Atlas_Texture24"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(0, 192, 58, 48)
+[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(58, 192, 41, 12)
+[sub_resource type="AtlasTexture" id="Atlas_Texture33"]
+atlas = ExtResource("Sheet_mon2_m_b_043_1")
+region = Rect2(174, 192, 45, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture3"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(124, 0, 14, 10)
+[sub_resource type="AtlasTexture" id="Atlas_Texture10"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(62, 0, 29, 22)
+[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(0, 0, 51, 29)
+[sub_resource type="AtlasTexture" id="Atlas_Texture19"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(0, 36, 55, 32)
+[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(62, 36, 62, 36)
+[sub_resource type="AtlasTexture" id="Atlas_Texture34"]
+atlas = ExtResource("Sheet_mon2_m_b_043_2")
+region = Rect2(124, 36, 48, 32)
 [sub_resource type="AtlasTexture" id="Atlas_Texture21"]
 atlas = ExtResource("Sheet_hero_c_b_effect")
 region = Rect2(356, 76, 9, 8)
@@ -45,87 +126,6 @@ region = Rect2(712, 0, 44, 44)
 [sub_resource type="AtlasTexture" id="Atlas_Texture39"]
 atlas = ExtResource("Sheet_hero_c_b_effect")
 region = Rect2(0, 76, 44, 44)
-[sub_resource type="AtlasTexture" id="Atlas_Texture1"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(0, 0, 16, 20)
-[sub_resource type="AtlasTexture" id="Atlas_Texture2"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(58, 0, 19, 21)
-[sub_resource type="AtlasTexture" id="Atlas_Texture3"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(124, 0, 14, 10)
-[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(116, 0, 17, 8)
-[sub_resource type="AtlasTexture" id="Atlas_Texture5"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(174, 0, 19, 19)
-[sub_resource type="AtlasTexture" id="Atlas_Texture6"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(232, 0, 43, 24)
-[sub_resource type="AtlasTexture" id="Atlas_Texture7"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(0, 48, 45, 37)
-[sub_resource type="AtlasTexture" id="Atlas_Texture8"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(58, 48, 16, 12)
-[sub_resource type="AtlasTexture" id="Atlas_Texture9"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(116, 48, 24, 15)
-[sub_resource type="AtlasTexture" id="Atlas_Texture10"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(62, 0, 29, 22)
-[sub_resource type="AtlasTexture" id="Atlas_Texture11"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(174, 48, 47, 20)
-[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(0, 0, 51, 29)
-[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(0, 96, 14, 11)
-[sub_resource type="AtlasTexture" id="Atlas_Texture14"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(58, 96, 15, 26)
-[sub_resource type="AtlasTexture" id="Atlas_Texture15"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(116, 96, 24, 24)
-[sub_resource type="AtlasTexture" id="Atlas_Texture16"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(174, 96, 44, 27)
-[sub_resource type="AtlasTexture" id="Atlas_Texture17"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(0, 144, 43, 33)
-[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(58, 144, 28, 15)
-[sub_resource type="AtlasTexture" id="Atlas_Texture19"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(0, 36, 55, 32)
-[sub_resource type="AtlasTexture" id="Atlas_Texture20"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(174, 144, 10, 11)
-[sub_resource type="AtlasTexture" id="Atlas_Texture22"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(232, 96, 47, 27)
-[sub_resource type="AtlasTexture" id="Atlas_Texture23"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(232, 144, 19, 19)
-[sub_resource type="AtlasTexture" id="Atlas_Texture24"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(0, 192, 58, 48)
-[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(58, 192, 41, 12)
-[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(62, 36, 62, 36)
-[sub_resource type="AtlasTexture" id="Atlas_Texture33"]
-atlas = ExtResource("Sheet_mon2_m_b_043_1")
-region = Rect2(174, 192, 45, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture34"]
-atlas = ExtResource("Sheet_mon2_m_b_043_2")
-region = Rect2(124, 36, 48, 32)
 [sub_resource type="ShaderMaterial" id="Blend4"]
 shader = ExtResource("BlendShader")
 shader_parameter/native_mode = 20
@@ -7932,4 +7932,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_idle"
 libraries = { &"": SubResource("Library") }
-

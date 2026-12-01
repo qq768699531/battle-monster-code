@@ -11,6 +11,24 @@ region = Rect2(72, 30, 44, 22)
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_mon2_m_b_038_2")
 region = Rect2(0, 0, 15, 20)
+[sub_resource type="AtlasTexture" id="Atlas_Texture5"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(84, 0, 13, 11)
+[sub_resource type="AtlasTexture" id="Atlas_Texture6"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(42, 0, 23, 18)
+[sub_resource type="AtlasTexture" id="Atlas_Texture9"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(0, 30, 9, 7)
+[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(42, 30, 14, 12)
+[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(84, 30, 13, 11)
+[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
+atlas = ExtResource("Sheet_mon2_m_b_038_2")
+region = Rect2(0, 60, 42, 30)
 [sub_resource type="AtlasTexture" id="Atlas_Texture2"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(46, 0, 35, 8)
@@ -20,33 +38,18 @@ region = Rect2(0, 31, 38, 17)
 [sub_resource type="AtlasTexture" id="Atlas_Texture4"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(46, 31, 31, 26)
-[sub_resource type="AtlasTexture" id="Atlas_Texture5"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(84, 0, 13, 11)
-[sub_resource type="AtlasTexture" id="Atlas_Texture6"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(42, 0, 23, 18)
 [sub_resource type="AtlasTexture" id="Atlas_Texture7"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(92, 0, 35, 9)
 [sub_resource type="AtlasTexture" id="Atlas_Texture8"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(138, 0, 35, 10)
-[sub_resource type="AtlasTexture" id="Atlas_Texture9"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(0, 30, 9, 7)
 [sub_resource type="AtlasTexture" id="Atlas_Texture10"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(0, 62, 44, 29)
 [sub_resource type="AtlasTexture" id="Atlas_Texture11"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(46, 62, 34, 28)
-[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(42, 30, 14, 12)
-[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(84, 30, 13, 11)
 [sub_resource type="AtlasTexture" id="Atlas_Texture14"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(92, 93, 9, 8)
@@ -59,9 +62,6 @@ region = Rect2(138, 62, 40, 24)
 [sub_resource type="AtlasTexture" id="Atlas_Texture17"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(0, 93, 46, 31)
-[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
-atlas = ExtResource("Sheet_mon2_m_b_038_2")
-region = Rect2(0, 60, 42, 30)
 [sub_resource type="AtlasTexture" id="Atlas_Texture19"]
 atlas = ExtResource("Sheet_mon2_m_b_038_1")
 region = Rect2(46, 93, 38, 25)
@@ -7550,4 +7550,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_idle"
 libraries = { &"": SubResource("Library") }
-

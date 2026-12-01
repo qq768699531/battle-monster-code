@@ -122,7 +122,6 @@ tracks/8/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_000_idle"]
 resource_name = "action_000_idle"
 length = 0.4
@@ -211,7 +210,6 @@ tracks/8/keys = {
 "update": 1,
 "values": [null, SubResource("Blend200"), SubResource("Blend168"), SubResource("Blend104"), SubResource("Blend40"), null]
 }
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -239,4 +237,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_idle"
 libraries = { &"": SubResource("Library") }
-

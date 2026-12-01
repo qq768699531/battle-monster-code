@@ -78,7 +78,6 @@ tracks/4/keys = {
 "update": 1,
 "values": [SubResource("Blend6")]
 }
-
 [sub_resource type="Animation" id="action_000"]
 resource_name = "action_000"
 length = 0.25
@@ -131,7 +130,6 @@ tracks/4/keys = {
 "update": 1,
 "values": [SubResource("Blend6"), SubResource("Blend5"), SubResource("Blend6")]
 }
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -155,4 +153,3 @@ material = SubResource("Blend6")
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000"
 libraries = { &"": SubResource("Library") }
-

@@ -1,103 +1,103 @@
-[gd_scene load_steps=54 format=3]
+[gd_scene format=3]
+[ext_resource type="Texture2D" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
 
-[ext_resource type="Texture2D" path="res://game/field/actors/emotion/emotion.webp" id="Sheet"]
 [ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(0, 0, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
-atlas = ExtResource("Sheet")
-region = Rect2(35, 0, 21, 9)
-[sub_resource type="AtlasTexture" id="Atlas_Texture28"]
-atlas = ExtResource("Sheet")
-region = Rect2(70, 0, 29, 27)
-[sub_resource type="AtlasTexture" id="Atlas_Texture22"]
-atlas = ExtResource("Sheet")
-region = Rect2(105, 0, 35, 34)
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(140, 0, 11, 4)
 [sub_resource type="AtlasTexture" id="Atlas_Texture2"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(175, 0, 11, 4)
 [sub_resource type="AtlasTexture" id="Atlas_Texture3"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(0, 34, 11, 4)
-[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
-atlas = ExtResource("Sheet")
-region = Rect2(35, 34, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture11"]
-atlas = ExtResource("Sheet")
-region = Rect2(70, 34, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture15"]
-atlas = ExtResource("Sheet")
-region = Rect2(105, 34, 21, 22)
-[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
-atlas = ExtResource("Sheet")
-region = Rect2(140, 34, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture16"]
-atlas = ExtResource("Sheet")
-region = Rect2(175, 34, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture17"]
-atlas = ExtResource("Sheet")
-region = Rect2(0, 68, 21, 24)
+[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(35, 0, 21, 9)
 [sub_resource type="AtlasTexture" id="Atlas_Texture5"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(35, 68, 21, 23)
 [sub_resource type="AtlasTexture" id="Atlas_Texture6"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(70, 68, 22, 22)
-[sub_resource type="AtlasTexture" id="Atlas_Texture10"]
-atlas = ExtResource("Sheet")
-region = Rect2(105, 68, 21, 23)
 [sub_resource type="AtlasTexture" id="Atlas_Texture7"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(140, 68, 21, 22)
-[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
-atlas = ExtResource("Sheet")
-region = Rect2(175, 68, 21, 23)
-[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
-atlas = ExtResource("Sheet")
-region = Rect2(0, 102, 21, 22)
-[sub_resource type="AtlasTexture" id="Atlas_Texture14"]
-atlas = ExtResource("Sheet")
-region = Rect2(35, 102, 13, 14)
 [sub_resource type="AtlasTexture" id="Atlas_Texture8"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(70, 102, 8, 11)
 [sub_resource type="AtlasTexture" id="Atlas_Texture9"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(105, 102, 15, 13)
-[sub_resource type="AtlasTexture" id="Atlas_Texture27"]
-atlas = ExtResource("Sheet")
-region = Rect2(140, 102, 15, 13)
-[sub_resource type="AtlasTexture" id="Atlas_Texture24"]
-atlas = ExtResource("Sheet")
-region = Rect2(175, 102, 14, 14)
-[sub_resource type="AtlasTexture" id="Atlas_Texture23"]
-atlas = ExtResource("Sheet")
-region = Rect2(0, 136, 12, 12)
-[sub_resource type="AtlasTexture" id="Atlas_Texture21"]
-atlas = ExtResource("Sheet")
-region = Rect2(35, 136, 21, 25)
+[sub_resource type="AtlasTexture" id="Atlas_Texture10"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(105, 68, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture11"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(70, 34, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture12"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(35, 34, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture13"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(140, 34, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture14"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(35, 102, 13, 14)
+[sub_resource type="AtlasTexture" id="Atlas_Texture15"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(105, 34, 21, 22)
+[sub_resource type="AtlasTexture" id="Atlas_Texture16"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(175, 34, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture17"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(0, 68, 21, 24)
+[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(140, 136, 15, 9)
 [sub_resource type="AtlasTexture" id="Atlas_Texture19"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(70, 136, 22, 23)
 [sub_resource type="AtlasTexture" id="Atlas_Texture20"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(105, 136, 15, 9)
-[sub_resource type="AtlasTexture" id="Atlas_Texture18"]
-atlas = ExtResource("Sheet")
-region = Rect2(140, 136, 15, 9)
-[sub_resource type="AtlasTexture" id="Atlas_Texture30"]
-atlas = ExtResource("Sheet")
-region = Rect2(175, 136, 21, 24)
+[sub_resource type="AtlasTexture" id="Atlas_Texture21"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(35, 136, 21, 25)
+[sub_resource type="AtlasTexture" id="Atlas_Texture22"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(105, 0, 35, 34)
+[sub_resource type="AtlasTexture" id="Atlas_Texture23"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(0, 136, 12, 12)
+[sub_resource type="AtlasTexture" id="Atlas_Texture24"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(175, 102, 14, 14)
+[sub_resource type="AtlasTexture" id="Atlas_Texture25"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(175, 68, 21, 23)
+[sub_resource type="AtlasTexture" id="Atlas_Texture26"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(0, 102, 21, 22)
+[sub_resource type="AtlasTexture" id="Atlas_Texture27"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(140, 102, 15, 13)
+[sub_resource type="AtlasTexture" id="Atlas_Texture28"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(70, 0, 29, 27)
 [sub_resource type="AtlasTexture" id="Atlas_Texture29"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(0, 170, 21, 25)
+[sub_resource type="AtlasTexture" id="Atlas_Texture30"]
+atlas = ExtResource("Sheet_obj_f_emoticon")
+region = Rect2(175, 136, 21, 24)
 [sub_resource type="AtlasTexture" id="Atlas_Texture31"]
-atlas = ExtResource("Sheet")
+atlas = ExtResource("Sheet_obj_f_emoticon")
 region = Rect2(35, 170, 21, 24)
 [sub_resource type="ShaderMaterial" id="Blend120"]
 shader = ExtResource("BlendShader")
@@ -115,7 +115,6 @@ shader_parameter/native_mode = 14
 shader_parameter/native_alpha = 3
 
 [sub_resource type="Animation" id="RESET"]
-resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.06
 step = 0.06
@@ -249,7 +248,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_000"]
-resource_local_to_scene = true
 resource_name = "action_000"
 length = 1.08
 step = 0.06
@@ -383,7 +381,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_001"]
-resource_local_to_scene = true
 resource_name = "action_001"
 length = 0.54
 step = 0.06
@@ -517,7 +514,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_002"]
-resource_local_to_scene = true
 resource_name = "action_002"
 length = 0.54
 step = 0.06
@@ -651,7 +647,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_003"]
-resource_local_to_scene = true
 resource_name = "action_003"
 length = 0.66
 step = 0.06
@@ -785,7 +780,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_004"]
-resource_local_to_scene = true
 resource_name = "action_004"
 length = 0.36
 step = 0.06
@@ -919,7 +913,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_005"]
-resource_local_to_scene = true
 resource_name = "action_005"
 length = 0.54
 step = 0.06
@@ -1053,7 +1046,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_006"]
-resource_local_to_scene = true
 resource_name = "action_006"
 length = 0.66
 step = 0.06
@@ -1187,7 +1179,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_007"]
-resource_local_to_scene = true
 resource_name = "action_007"
 length = 0.66
 step = 0.06
@@ -1321,7 +1312,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_008"]
-resource_local_to_scene = true
 resource_name = "action_008"
 length = 0.66
 step = 0.06
@@ -1455,7 +1445,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_009"]
-resource_local_to_scene = true
 resource_name = "action_009"
 length = 0.6
 step = 0.06
@@ -1589,7 +1578,6 @@ tracks/13/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_010"]
-resource_local_to_scene = true
 resource_name = "action_010"
 length = 0.66
 step = 0.06
@@ -1722,8 +1710,7 @@ tracks/13/keys = {
 "update": 1,
 "values": [null]
 }
-[sub_resource type="Animation" id="action_011"]
-resource_local_to_scene = true
+[sub_resource type="Animation" id="action_011_quest_available"]
 resource_name = "action_011_quest_available"
 length = 0.3
 step = 0.06
@@ -1856,8 +1843,7 @@ tracks/13/keys = {
 "update": 1,
 "values": [null]
 }
-[sub_resource type="Animation" id="action_012"]
-resource_local_to_scene = true
+[sub_resource type="Animation" id="action_012_quest_completed"]
 resource_name = "action_012_quest_completed"
 length = 0.3
 step = 0.06
@@ -1990,8 +1976,7 @@ tracks/13/keys = {
 "update": 1,
 "values": [null]
 }
-[sub_resource type="Animation" id="action_013"]
-resource_local_to_scene = true
+[sub_resource type="Animation" id="action_013_quest_in_progress"]
 resource_name = "action_013_quest_in_progress"
 length = 0.3
 step = 0.06
@@ -2138,9 +2123,9 @@ _data = {
 &"action_008": SubResource("action_008"),
 &"action_009": SubResource("action_009"),
 &"action_010": SubResource("action_010"),
-&"action_011_quest_available": SubResource("action_011"),
-&"action_012_quest_completed": SubResource("action_012"),
-&"action_013_quest_in_progress": SubResource("action_013"),
+&"action_011_quest_available": SubResource("action_011_quest_available"),
+&"action_012_quest_completed": SubResource("action_012_quest_completed"),
+&"action_013_quest_in_progress": SubResource("action_013_quest_in_progress"),
 }
 
 [node name="f_emoticon" type="Node2D"]

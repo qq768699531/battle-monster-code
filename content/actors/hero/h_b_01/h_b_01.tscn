@@ -68,7 +68,6 @@ shader = ExtResource("BlendShader")
 shader_parameter/native_mode = 22
 
 [sub_resource type="Animation" id="RESET"]
-resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.06
 step = 0.06
@@ -418,7 +417,6 @@ tracks/37/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_000"]
-resource_local_to_scene = true
 resource_name = "action_000"
 length = 0.48
 step = 0.06
@@ -768,7 +766,6 @@ tracks/37/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_001"]
-resource_local_to_scene = true
 resource_name = "action_001"
 length = 0.96
 step = 0.06
@@ -1198,4 +1195,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000"
 libraries = { &"": SubResource("Library") }
-

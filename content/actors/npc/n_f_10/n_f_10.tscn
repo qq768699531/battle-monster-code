@@ -1,9 +1,12 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://content/actors/npc/n_f_10/n_f_10.webp" id="Sheet_npc_n_f_10"]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_f_shadow/c_f_shadow.webp" id="Sheet_hero_c_f_shadow"]
+[ext_resource type="Texture2D" path="res://content/actors/npc/n_f_10/n_f_10.webp" id="Sheet_npc_n_f_10"]
 
 [ext_resource type="Shader" path="res://engine/ui/touch_button/native_touch_blend.gdshader" id="BlendShader"]
 
+[sub_resource type="AtlasTexture" id="Atlas_Texture0"]
+atlas = ExtResource("Sheet_hero_c_f_shadow")
+region = Rect2(0, 0, 28, 17)
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_npc_n_f_10")
 region = Rect2(136, 30, 3, 6)
@@ -97,15 +100,11 @@ region = Rect2(136, 120, 13, 12)
 [sub_resource type="AtlasTexture" id="Atlas_Texture31"]
 atlas = ExtResource("Sheet_npc_n_f_10")
 region = Rect2(0, 150, 34, 30)
-[sub_resource type="AtlasTexture" id="Atlas_Texture0"]
-atlas = ExtResource("Sheet_hero_c_f_shadow")
-region = Rect2(0, 0, 28, 17)
 [sub_resource type="ShaderMaterial" id="Blend4"]
 shader = ExtResource("BlendShader")
 shader_parameter/native_mode = 20
 
 [sub_resource type="Animation" id="RESET"]
-resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.06
 step = 0.06
@@ -419,7 +418,6 @@ tracks/33/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_000"]
-resource_local_to_scene = true
 resource_name = "action_000"
 length = 0.72
 step = 0.06
@@ -733,7 +731,6 @@ tracks/33/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_001"]
-resource_local_to_scene = true
 resource_name = "action_001"
 length = 0.36
 step = 0.06
@@ -1047,7 +1044,6 @@ tracks/33/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_002"]
-resource_local_to_scene = true
 resource_name = "action_002"
 length = 0.36
 step = 0.06
@@ -1361,7 +1357,6 @@ tracks/33/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_003"]
-resource_local_to_scene = true
 resource_name = "action_003"
 length = 0.36
 step = 0.06
@@ -1675,7 +1670,6 @@ tracks/33/keys = {
 "values": [null]
 }
 [sub_resource type="Animation" id="action_004"]
-resource_local_to_scene = true
 resource_name = "action_004"
 length = 0.06
 step = 0.06
@@ -2065,4 +2059,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000"
 libraries = { &"": SubResource("Library") }
-

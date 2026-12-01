@@ -1412,7 +1412,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_000_hit"]
 resource_name = "action_000_hit"
 length = 0.4
@@ -2365,7 +2364,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_001_critical"]
 resource_name = "action_001_critical"
 length = 0.4
@@ -3318,7 +3316,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [SubResource("Blend7"), null]
 }
-
 [sub_resource type="Animation" id="action_002"]
 resource_name = "action_002"
 length = 0.65
@@ -4271,7 +4268,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_003"]
 resource_name = "action_003"
 length = 0.4
@@ -5224,7 +5220,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null, SubResource("Blend5"), null]
 }
-
 [sub_resource type="Animation" id="action_004"]
 resource_name = "action_004"
 length = 0.25
@@ -6177,7 +6172,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_005"]
 resource_name = "action_005"
 length = 0.3
@@ -7130,7 +7124,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_006"]
 resource_name = "action_006"
 length = 0.9
@@ -8083,7 +8076,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_007"]
 resource_name = "action_007"
 length = 0.4
@@ -9036,7 +9028,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_008"]
 resource_name = "action_008"
 length = 0.05
@@ -9989,7 +9980,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_009"]
 resource_name = "action_009"
 length = 0.2
@@ -10942,7 +10932,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_010"]
 resource_name = "action_010"
 length = 0.7
@@ -11895,7 +11884,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_011"]
 resource_name = "action_011"
 length = 0.4
@@ -12848,7 +12836,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_012"]
 resource_name = "action_012"
 length = 0.45
@@ -13801,7 +13788,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_013"]
 resource_name = "action_013"
 length = 0.3
@@ -14754,7 +14740,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_014"]
 resource_name = "action_014"
 length = 0.4
@@ -15707,7 +15692,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_015"]
 resource_name = "action_015"
 length = 0.4
@@ -16660,7 +16644,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_016"]
 resource_name = "action_016"
 length = 1.45
@@ -17613,7 +17596,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_017"]
 resource_name = "action_017"
 length = 1.05
@@ -18566,7 +18548,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_018"]
 resource_name = "action_018"
 length = 0.4
@@ -19519,7 +19500,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_019"]
 resource_name = "action_019"
 length = 0.8
@@ -20472,7 +20452,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_020"]
 resource_name = "action_020"
 length = 0.25
@@ -21425,7 +21404,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_021"]
 resource_name = "action_021"
 length = 1.6
@@ -22378,7 +22356,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_022"]
 resource_name = "action_022"
 length = 0.2
@@ -23331,7 +23308,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_023"]
 resource_name = "action_023"
 length = 1
@@ -24284,7 +24260,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_024"]
 resource_name = "action_024"
 length = 0.25
@@ -25237,7 +25212,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_025"]
 resource_name = "action_025"
 length = 0.8
@@ -26190,7 +26164,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_026"]
 resource_name = "action_026"
 length = 0.6
@@ -27143,7 +27116,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_027"]
 resource_name = "action_027"
 length = 0.6
@@ -28096,7 +28068,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_028"]
 resource_name = "action_028"
 length = 0.95
@@ -29049,7 +29020,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_029"]
 resource_name = "action_029"
 length = 0.85
@@ -30002,7 +29972,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_030"]
 resource_name = "action_030"
 length = 0.6
@@ -30955,7 +30924,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_031"]
 resource_name = "action_031"
 length = 0.45
@@ -31908,7 +31876,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_032"]
 resource_name = "action_032"
 length = 0.7
@@ -32861,7 +32828,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_033"]
 resource_name = "action_033"
 length = 0.6
@@ -33814,7 +33780,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_034"]
 resource_name = "action_034"
 length = 0.45
@@ -34767,7 +34732,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_035"]
 resource_name = "action_035"
 length = 1
@@ -35720,7 +35684,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_036"]
 resource_name = "action_036"
 length = 0.25
@@ -36673,7 +36636,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_037"]
 resource_name = "action_037"
 length = 1.55
@@ -37626,7 +37588,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_038"]
 resource_name = "action_038"
 length = 1.4
@@ -38579,7 +38540,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_039_miss"]
 resource_name = "action_039_miss"
 length = 0.2
@@ -39532,7 +39492,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_040"]
 resource_name = "action_040"
 length = 0.5
@@ -40485,7 +40444,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="Animation" id="action_041"]
 resource_name = "action_041"
 length = 0.5
@@ -41438,7 +41396,6 @@ tracks/104/keys = {
 "update": 1,
 "values": [null]
 }
-
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
@@ -41702,4 +41659,3 @@ material = null
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 autoplay = "action_000_hit"
 libraries = { &"": SubResource("Library") }
-
