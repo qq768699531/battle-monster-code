@@ -1,5 +1,9 @@
 extends Node2D
 ## 设置页内容投影：文案全用 `Msg.Id` 取，宿主不传整张翻译表。
+##
+## 行内文字顶边：标题 5、取值 4——取值比标题高 1px，这是原版两条落位通道的差：标题按
+## `Menu_win_Box2_DrawItem` 的垂直居中落位，取值是 `JC_fntDrawChars(x + 82, y + 5, …)` 的顶对齐。
+## 改一处要连另一处一起看，别把两条对齐成同一行。
 
 const Msg = preload("res://engine/ui/msg/msg.gd")
 
