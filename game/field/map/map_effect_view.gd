@@ -60,11 +60,20 @@ func _apply(state: Dictionary) -> void:
 	_set_tint(int(state["color"]))
 
 
+## 三种混合状态各一份整屏填充材质（键是原生 `GRP_MODE`：0 普通／20 乘法／22 线性减淡）。
+@export var blend_materials: Dictionary = {}
+
+
 func _set_blend(mode: int) -> void:
-	(_blend.material as ShaderMaterial).set_shader_parameter("mode", mode)
+	var material: ShaderMaterial = blend_materials.get(mode)
+	if material != null:
+		_blend.material = material
 
 
 func _set_tint(rgb: int) -> void:
-	(_blend.material as ShaderMaterial).set_shader_parameter("tint", Color(
+	var material := _blend.material as ShaderMaterial
+	if material == null:
+		return
+	material.set_shader_parameter("tint", Color(
 		float((rgb >> 16) & 255) / 255.0, float((rgb >> 8) & 255) / 255.0,
 		float(rgb & 255) / 255.0))

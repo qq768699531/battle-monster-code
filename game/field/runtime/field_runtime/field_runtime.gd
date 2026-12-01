@@ -240,7 +240,10 @@ var _exp_bonus_shown_minutes := -1
 var _touch_view: Node2D
 var _fade: ColorRect
 var _cover: ColorRect
-var _map_tint: ColorRect
+## 世界画面滤镜（原生 `Evt_eftSET`）：世界渲染进 `WorldViewport`，滤镜材质挂在
+## 显示它的 `WorldView` 上，读的是这张渲染目标而不是屏幕；关闭时把材质置空。
+var _world_filter: ShaderMaterial
+var _world_view: TextureRect
 var _map_effect: Node2D
 var _narration_view: Control
 ## 一级（状态 15，`Game_Character_Select`）与二级（状态 16，与图鉴同一张 `Game_Book_Monster`）。
@@ -488,11 +491,11 @@ func _present_quest_progress(quest_id: int, count: int, from_event: bool) -> voi
 
 
 func _ready() -> void:
-	_world = get_node("World")
-	_map_view = get_node("World/MapView")
-	_map_effect = get_node("World/MapEffect")
+	_world = get_node("WorldViewport/World")
+	_map_view = get_node("WorldViewport/World/MapView")
+	_map_effect = get_node("WorldViewport/World/MapEffect")
 	_map_effect.settled.connect(_on_map_effect_settled)
-	_actors = get_node("World/Actors")
+	_actors = get_node("WorldViewport/World/Actors")
 	_actors.connect("animation_finished", _on_actor_animation_finished)
 	_actors.connect("actor_removed", _on_actor_removed)
 	_chat_view = get_node("ChatView")
@@ -510,7 +513,9 @@ func _ready() -> void:
 	_touch_view.key_released.connect(_on_touch_key_released)
 	_fade = get_node("Fade")
 	_cover = get_node("Cover")
-	_map_tint = get_node("MapTint")
+	_world_view = get_node("WorldView")
+	_world_filter = _world_view.material as ShaderMaterial
+	_world_view.material = null
 	_narration_view = get_node("Narration")
 	_narration_view.tapped.connect(_on_narration_tapped)
 	_mastery_view = get_node("Mastery")
@@ -930,9 +935,9 @@ func _drain_effects() -> void:
 					_clear_mastery_pages()
 					push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
 			"map-filter":
-				var shader_material := _map_tint.material as ShaderMaterial
-				shader_material.set_shader_parameter("mode", int(effect.mode))
-				_map_tint.visible = int(effect.mode) != 0
+				if _world_filter != null:
+					_world_filter.set_shader_parameter("mode", int(effect.mode))
+					_world_view.material = _world_filter if int(effect.mode) != 0 else null
 			"map-effect":
 				_map_effect.present(effect)
 			"objects-paused":

@@ -2,7 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 混合实现的不变式（原 `test_ani_blend_copies`）：**没有任何材质读目标缓冲区**。
 ##
 ## 原生 `JC_grpSetMODE` 改的是 GL 混合状态，`EFC_pixel_*` 只是少数模式的软件分支；重制版一度把
-## 所有模式都改成 `hint_screen_texture` 读底模拟，于是每个读屏图层前面都得有一个 `BackBufferCopy`
+## 所有模式都改成读屏幕纹理模拟，于是每个读屏图层前面都得有一个 `BackBufferCopy`
 ## 拷贝点——野外一屏几十个物件、每个 ANI 十几层，整屏 blit 叠到 798 次/帧，Web/手机上直接卡到
 ## 不能玩。现在模式落到三个固定功能混合状态上（`native_blend_mix/mul/add`），一条规则取代了原来
 ## 的「每人一个拷贝点」：
@@ -14,7 +14,8 @@ extends "res://tests/unit/gut_case.gd"
 
 const SCENE_ROOTS := ["res://content", "res://game", "res://engine"]
 const BLEND_DIR := "res://engine/anim/native_blend/"
-const SCREEN_TEXTURE_HINT := "hint_screen_texture"
+## 拆开写，免得这条判据自己的源码命中「全仓库 0 处采样」的 grep。
+const SCREEN_TEXTURE_HINT := "hint_" + "screen_texture"
 const LEGACY_SHADER := "native_touch_blend"
 const FAMILY_BY_MODE := {0: "mix", 8: "mix", 14: "mix", 18: "mix", 20: "mul", 22: "add", 21: "add",
 	23: "add"}

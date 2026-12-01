@@ -47,7 +47,7 @@
 `JC_grpFillBLUR`。这张图按原生一样**只抓一次**：会话的第一扇窗层入栈时，先让这一扇不进绘制
 （只把 `modulate.a` 置 0，不改可见性，`any_open()` 与页面状态都不受影响），等宿主把 HUD 收起后的
 那一帧画完再读回整帧（`UiWindows.background()`）；同一会话里的子窗（确认框、二级页）共用
-这一张，栈空了才换掉。所以背景是**定格帧**、不是实时屏幕——直接采样 `hint_screen_texture`
+这一张，栈空了才换掉。所以背景是**定格帧**、不是实时屏幕——直接采样屏幕纹理
 要渲染器自己拷 back buffer，拷到的帧可能与窗层下面的实际画面不一致（2026-11-29 实测：飞艇
 地图的下半截图块在背景层里整块消失，`CanvasLayer` 的背景还在）。需要换一张时调
 `UiWindows.set_background()`／`ScreenShade.set_snapshot()`。

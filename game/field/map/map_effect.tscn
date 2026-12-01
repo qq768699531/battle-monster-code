@@ -1,13 +1,29 @@
 [gd_scene load_steps=12 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 
 [ext_resource type="Script" path="res://game/field/map/map_effect_view.gd" id="script"]
-[ext_resource type="Shader" path="res://game/field/map/map_blend.gdshader" id="blend"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 
-[sub_resource type="ShaderMaterial" id="BlendMaterial"]
+[sub_resource type="ShaderMaterial" id="BlendMix"]
+resource_local_to_scene = true
+shader = ExtResource("NativeBlendMix")
+shader_parameter/native_mode = 0
+shader_parameter/fill = true
+shader_parameter/tint = Color(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="BlendMul"]
+resource_local_to_scene = true
+shader = ExtResource("NativeBlendMul")
+shader_parameter/native_mode = 20
+shader_parameter/fill = true
+shader_parameter/tint = Color(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="BlendAdd"]
 resource_local_to_scene = true
 shader = ExtResource("NativeBlendAdd")
-shader_parameter/mode = 0
+shader_parameter/native_mode = 22
+shader_parameter/fill = true
 shader_parameter/tint = Color(1, 1, 1, 1)
 
 [sub_resource type="Animation" id="GradeWhite"]
@@ -124,13 +140,18 @@ _data = {
 
 [node name="MapEffect" type="Node2D"]
 script = ExtResource("script")
+blend_materials = {
+0: SubResource("BlendMix"),
+20: SubResource("BlendMul"),
+22: SubResource("BlendAdd")
+}
 
 [node name="Blend" type="ColorRect" parent="."]
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
-material = SubResource("BlendMaterial")
+material = SubResource("BlendMix")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {&"": SubResource("Library")}

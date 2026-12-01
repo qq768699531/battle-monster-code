@@ -15,11 +15,17 @@ uniform int native_alpha = 16;
 uniform int native_brightness = 0;
 uniform vec3 native_gray_channels = vec3(1.0);
 uniform bool grayscale = false;
+// 整屏填充（原生 `Map_eftDRAW`）：直接输出 tint，不取纹理颜色。
+uniform bool fill = false;
+uniform vec4 tint = vec4(1.0);
 
 const vec3 NATIVE_LIMITS = vec3(31.0, 63.0, 31.0);
 
 // 源像素 → 这一层要交给混合单元的颜色；alpha 缩放只用于原生 14 号（按参数与底图插值）。
 vec4 native_blend_source(vec4 source) {
+	if (fill) {
+		return vec4(tint.rgb, tint.a);
+	}
 	if (grayscale) {
 		vec3 bits = floor(source.rgb * 255.0 / vec3(8.0, 4.0, 8.0));
 		float value = bits.r * 128.0 + bits.g * 160.0 + bits.b * 64.0;

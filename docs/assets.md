@@ -237,7 +237,7 @@ battle/
   场景按背景号分目录（`backdrops/map11/{back,ground,front,top}.tscn`）；两者都由迁移期的生成脚本从
   `obj/map<N>.ani` + fbm 生成（脚本不入库），31 号沿用迁移时的 `castle_*`
   生成时要按 ANI 图层的 `mode` 挂原生混合材质：`map1` 的 d 层是 mode 7
-  （LINEAR_DODGE），用 `native_touch_blend.gdshader` + `native_mode = 22`，否则黑底按普通
+  （LINEAR_DODGE），用 `native_blend_add.gdshader` + `native_mode = 22`，否则黑底按普通
   混合盖成黑色斜带
 
 ## 目录只有两种角色
@@ -281,7 +281,7 @@ battle/
 | `native_menu_brightness` | `menu/menu/` |
 | `ani_brightness` | `core/monster_animation/` |
 | `native_number_palette` | `core/number/` |
-| `native_touch_blend` | `core/touch_button/`（391 个精灵共用） |
+| `native_blend_mix`／`mul`／`add` | `engine/anim/native_blend/`（所有 ANI 图层共用） |
 
 ## 地图三块：map 实现、map_set 地图、map_actor 物件
 
@@ -309,7 +309,7 @@ field/map_actor/      obj_f_XX.tscn + 贴图（地图可交互物件）
 - `main.webp` 保留三块：标题图 0、标题图 1、闪光图（28×21）
 - 删除自造的 `flash_glow.gdshader`，`prime_screen.gdshader` 不再需要
 - 其余着色器各归其模块（`native_number_palette` 在 `core/number/`、
-  `native_touch_blend` 在 `core/touch_button/`、`ani_brightness` 在 `core/monster_animation/` 等）
+  `native_blend_*` 在 `engine/anim/native_blend/`、`ani_brightness` 在 `core/monster_animation/` 等）
 
 ## main 只留入口，展示模块并入 prime
 

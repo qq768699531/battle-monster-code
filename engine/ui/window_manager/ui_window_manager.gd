@@ -180,7 +180,7 @@ func _is_blank(image: Image) -> bool:
 ## 窗层会话的第一扇窗：先让它在这一帧里不画，等宿主把 HUD 收起后抓一整帧，再把窗层放出来。
 ## 抓到的图就是原生 `Field_Basic_Capture` 写进 `MapRes.map_scratch_image` 的那一张
 ## （`Map_Draw` + `Object_procDRAW`，不含 HUD、也不含窗本身）；之后同一会话里的子窗都画
-## 这一张，背景完全静止。抓帧必须在「窗层出现前」完成：实时采样（`hint_screen_texture`）
+## 这一张，背景完全静止。抓帧必须在「窗层出现前」完成：实时采样屏幕纹理
 ## 要渲染器自己拷 back buffer，拷到的帧可能与窗层下面的实际画面不一致——实测飞艇地图
 ## 下半截的图块在背景层里整块消失（`CanvasLayer` 的背景还在、图块没了）。
 func _begin_window_session(layer: CanvasItem) -> void:

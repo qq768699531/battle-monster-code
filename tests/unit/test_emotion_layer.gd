@@ -51,7 +51,7 @@ func test_emotion_stays_in_the_object_layer() -> void:
 	assert_eq(_effective_z(_emotion.get_node("NamePlate")), _effective_z(_actor), "名字条同层")
 	var field: Node = FieldScene.instantiate()
 	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("ChatView")), "在对话框之下")
-	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("MapTint")), "在剧情遮罩之下")
+	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("Cover")), "在剧情遮罩之下")
 	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("HeroSummary")), "在 HUD 之下")
 	field.free()
 
