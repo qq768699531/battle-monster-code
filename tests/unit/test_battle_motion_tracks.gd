@@ -50,6 +50,23 @@ func test_motion_survives_the_binary_scene_layout() -> void:
 	assert_eq(counts, expected, "二进制场景（导出包里的存法）必须读出同一份轨道")
 
 
+## 冲刺不进轨道，而是片段元数据：原生按**动作内绝对帧号**累计，重播段（绿海龟技能第二段
+## 4 帧 × 4 遍）若逐帧烤进轨道，每遍回卷都会把位移弹回起点（表现为来回滚动）。
+func test_dash_lives_in_clip_metadata_not_in_tracks() -> void:
+	var identity := "mon2/m_b_000_1"
+	var packed: PackedScene = load(MonsterAnimation.scene_path(identity))
+	assert_not_null(packed)
+	var dashes := MonsterAnimation.dash_of(packed)
+	assert_true(dashes.has(AniAction.Clip.CLONE_B),
+		"绿海龟技能第二段（动作 6）应该带 metadata/battle_dash")
+	assert_eq(dashes[AniAction.Clip.CLONE_B], Vector2i(16, 1), "dash 与 k 要来自分段表")
+	# 轨道本身不得再带冲刺：所有值都只有定位（w 恒为 0）。
+	var motion := MonsterAnimation.motion_of(packed)
+	for action: Variant in motion:
+		for value: Variant in motion[action]:
+			assert_eq((value as Vector4).w, 0.0, "轨道里的 w 只能是 0（冲刺走元数据）")
+
+
 ## 贴身（mode 1）不是所有动作都有，但至少有物种用它——否则说明烤制规则被改坏了。
 func test_some_action_targets_the_victim() -> void:
 	var found := false

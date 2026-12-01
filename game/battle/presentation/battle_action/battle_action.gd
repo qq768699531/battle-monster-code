@@ -6,12 +6,15 @@ extends Node
 ## 一个 method key）→ `_apply()` 每步更新本模块的状态并 `emit stepped`，宿主重画；行动播完
 ## `emit finished`，宿主进 POSITION；回槽滑行也由这里的 `return` 片段逐帧推进。
 ##
-## 「一帧里怪站在哪、挨打弹多远、冲刺多少」这些公式只在本文件：
-## - 定位形态：`BattleActionProfile.command()`（原生 `Battle_Monster_procPosition` 读 ANI 帧附加字节）；
-## - 冲刺：`BattleModel.dash_offset` 的 `dash * (n + k)`（原生 `Battle_Monster_00NN_procCurr` 的
-##   `case 20／21`），系数由 `BattleActionProfile.segments()` 反查该段；
+## 「一帧里怪站在哪、挨打弹多远、冲刺多少」这些数值只在本文件合成：
+## - 定位（贴身／落点）：精灵场景的 `BattleMotion` 轨道（转换器从原生 `Battle_Monster_procPosition`
+##   的帧附加字节烤入；原生手写精灵自己写轨道）；
+## - 冲刺：片段元数据 `metadata/battle_dash` 的 `(dash, k)`，运行时按**动作内绝对帧号 n**
+##   算 `dash * (n + k)`（原生 `Battle_Monster_00NN_procCurr` 的 `case 20／21`）。它不能逐帧
+##   烤进轨道：片段会被 `procNext` 重播（绿海龟技能第二段 4 帧 × 4 遍），逐帧烤会在每遍回卷时
+##   把位移弹回起点（表现为来回滚动）；
 ## - 受击回弹：`HIT_RECOIL`（原生 `Battle_Monster_procCurr` 的 `animation_id == 12` 分支）。
-## 结果形态由 `field` 直接落地（`poses[槽].command`／`.dash`／`shifts`），它不再反查物种表。
+## 结果形态由 `field` 直接落地（`poses[槽].motion` 的 mode/x/y/dash 与 `shifts`），它不反查物种表。
 ##
 ## 宿主约定：`display` 数组由宿主持有、本模块就地改它的血／速度／状态／朝向（同一个数组对象），
 ## 所以宿主在行动期间读到的就是本帧的显示状态；`notes` 只给「该推哪条提示」的语义事件，
@@ -237,7 +240,7 @@ func _apply_step(step: Dictionary) -> void:
 		_display[actor].statuses = step["statuses"].duplicate(true)
 	auxiliary.assign(step.get("auxiliary", []).duplicate(true))
 	for entry: Dictionary in auxiliary:
-		entry["motion"] = _motion_at(int(entry.get("origin", -1)),
+		entry["motion"] = _placement_at(int(entry.get("origin", -1)),
 			int(entry.get("action", 0)), int(entry.get("frame", 0)))
 	popups.clear()
 	for hit: Dictionary in step.hits:
@@ -314,11 +317,34 @@ func _refresh_recoil() -> void:
 		recoil[raw_index] = int(HIT_RECOIL[maxi(age, 0)]) * (1 if raw_index >= 3 else -1)
 
 
-## 一帧的位移：只读精灵场景里的 `BattleMotion` 轨道（老 ANI 场景已由转换器重导烤入）。
-## 返回值 `Vector4(x, y, mode, dash)`，其中 `dash` 已按阵营取好符号（我方朝 −x、敌方朝 +x）。
-## 没有轨道就是「这一手不动」（例如墓碑这种只播待机的对象），并报一次错——
-## 新增原生精灵忘了写轨道时会在这里暴露，而不是默默站桩。
-func _motion_at(index: int, action: int, frame: int) -> Vector4:
+## 一帧的位移：定位读精灵场景的 `BattleMotion` 轨道，冲刺读片段的 `metadata/battle_dash`。
+## 返回 `Vector4(x, y, mode, dash)`，`dash` 已按阵营取好符号（我方朝 −x、敌方朝 +x）。
+##
+## 冲刺为什么不能烤进轨道：原生 `case 20／21` 按**动作内绝对帧号 n** 累计
+## （`x += dash * (n + k)`），而片段会被 `procNext` 重播（绿海龟技能第二段 4 帧 × 4 遍），
+## n 跨遍增长、`frame_index` 每遍回卷；逐帧烤会在每遍回卷时把位移弹回起点（来回滚动）。
+## 没轨道就是「这一手不动」（例如墓碑只播待机），并报一次错。
+func _motion_at(index: int, action: int, counter: int) -> Vector4:
+	var ball := _ball_at(index)
+	if ball.is_empty():
+		return Vector4.ZERO
+	var identity := MonsterAnimation.battle_identity(int(ball.species))
+	var frames: Variant = MonsterAnimation.motion_frames(identity).get(action, [])
+	if not frames is Array or (frames as Array).is_empty():
+		_warn_missing_motion(identity, action)
+		return Vector4.ZERO
+	var value: Vector4 = frames[counter % (frames as Array).size()]
+	var dash := 0.0
+	var pair: Vector2i = MonsterAnimation.battle_dash(identity).get(action, Vector2i.ZERO)
+	if pair.x != 0:
+		dash = float(pair.x * (counter + pair.y))
+	# 轨道里的 `w` 是作者写的追加位移（幅值，两边共用），与冲刺一样按方向取符号。
+	var sign := -1.0 if int(ball.direction) == BattleSide.Code.PLAYER else 1.0
+	return Vector4(value.x, value.y, value.z, (dash + value.w) * sign)
+
+
+## 只取定位（不含冲刺）：分身用——它的冲刺已经由模型算在 `aux["offset"]` 里了。
+func _placement_at(index: int, action: int, frame: int) -> Vector4:
 	var ball := _ball_at(index)
 	if ball.is_empty():
 		return Vector4.ZERO
@@ -328,9 +354,7 @@ func _motion_at(index: int, action: int, frame: int) -> Vector4:
 		_warn_missing_motion(identity, action)
 		return Vector4.ZERO
 	var value: Vector4 = frames[frame % (frames as Array).size()]
-	# 轨道里的 `dash` 是幅值（同一个场景两边共用），符号按方向在这里取。
-	var sign := -1.0 if int(ball.direction) == BattleSide.Code.PLAYER else 1.0
-	return Vector4(value.x, value.y, value.z, value.w * sign)
+	return Vector4(value.x, value.y, value.z, 0.0)
 
 
 static var _warned_motion: Dictionary = {}

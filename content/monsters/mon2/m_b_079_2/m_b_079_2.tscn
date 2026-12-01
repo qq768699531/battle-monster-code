@@ -147,7 +147,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(0, 0, 0, 0)]
+"values": [Vector3(0, 0, 0)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -568,7 +568,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(0, 0, 0, 0)]
+"values": [Vector3(0, 0, 0)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -989,7 +989,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(0, 0, 0, 0)]
+"values": [Vector3(0, 0, 0)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -1410,7 +1410,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(0, 0, 0, 0)]
+"values": [Vector3(0, 0, 0)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -1831,7 +1831,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(160, 0, 1, 0)]
+"values": [Vector3(160, 0, 1)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -2252,7 +2252,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(160, 0, 1, 0)]
+"values": [Vector3(160, 0, 1)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -2673,7 +2673,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(160, 0, 1, 0)]
+"values": [Vector3(160, 0, 1)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -3077,6 +3077,7 @@ length = 0.2
 step = 0.05
 loop_mode = 1
 metadata/frame_count = 4
+metadata/battle_dash = Vector2i(32, 1)
 metadata/bounds = Rect2(0, -54, 64, 62)
 tracks/0/type = "value"
 tracks/0/path = NodePath(".:metadata/frame_motion")
@@ -3091,10 +3092,10 @@ tracks/1/type = "value"
 tracks/1/path = NodePath("BattleMotion:position")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(160, 0, 1, 32), Vector4(160, 0, 1, 64), Vector4(160, 0, 1, 96), Vector4(160, 0, 1, 128)]
+"values": [Vector3(160, 0, 1)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
@@ -3515,7 +3516,7 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Vector4(0, 0, 0, 0)]
+"values": [Vector3(0, 0, 0)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")

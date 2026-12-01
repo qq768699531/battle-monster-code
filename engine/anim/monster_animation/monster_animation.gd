@@ -28,6 +28,8 @@ static var _frame_counts: Dictionary = {}
 static var _native_frames: Dictionary = {}
 ## identity → {动作号: [每帧位移]}（原生精灵写在场景动画里的走位，见 `motion_frames`）。
 static var _motion: Dictionary = {}
+## identity → {动作号: Vector2i(dash, addend)}：冲刺系数（见 `battle_dash`）。
+static var _dash: Dictionary = {}
 
 var last_error := ""
 var _identity := ""
@@ -313,6 +315,34 @@ static func segment_frames(identity: String) -> Dictionary:
 	if not _native_frames.has(identity):
 		_native_frames[identity] = _read_meta_frames(identity, &"native_frames")
 	return _native_frames[identity]
+
+
+## identity → {动作号: Vector2i(dash, addend)}：原生 `Battle_Monster_00NN_procCurr` 的
+## `case 20／21` 冲刺系数（`x += dash * (n + k)`）。
+## 冲刺按**动作内绝对帧号 n** 累计，而片段可能被 `procNext` 重播（绿海龟技能第二段 4 帧 × 4 遍，
+## n 跨遍增长、`frame_index` 却每遍回卷），所以它**不能**烤进逐帧的 `BattleMotion` 轨道——
+## 那样每遍都会把位移弹回起点（表现为来回滚动）。它是片段元数据 `metadata/battle_dash`。
+static func battle_dash(identity: String) -> Dictionary:
+	if not _dash.has(identity):
+		var packed: PackedScene = null
+		var path := scene_path(identity)
+		if ResourceLoader.exists(path):
+			packed = load(path) as PackedScene
+		_dash[identity] = dash_of(packed) if packed != null else {}
+	return _dash[identity]
+
+
+static func dash_of(packed: PackedScene) -> Dictionary:
+	var by_action := {}
+	for library: AnimationLibrary in scene_libraries(packed):
+		for clip: StringName in library.get_animation_list():
+			var action := AniAction.action_of_clip(clip)
+			if action < 0 or by_action.has(action):
+				continue
+			var raw: Variant = library.get_animation(clip).get_meta(&"battle_dash", Vector2i.ZERO)
+			if raw is Vector2i and (raw as Vector2i) != Vector2i.ZERO:
+				by_action[action] = raw
+	return by_action
 
 
 static func battle_identity(species: int) -> String:
