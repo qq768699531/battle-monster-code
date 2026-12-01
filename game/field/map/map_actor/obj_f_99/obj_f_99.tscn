@@ -48713,12 +48713,18 @@ transform = Transform2D(1, 0, 0, 1, 5, -3)
 visible = true
 material = SubResource("Blend4")
 
+[node name="Buffer001" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false
 texture = SubResource("Atlas_Texture1")
 transform = Transform2D(1, 0, 0, 1, 1, -15)
 visible = true
 material = null
+
+[node name="Buffer002" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer002" type="Sprite2D" parent="."]
 centered = false
@@ -48727,12 +48733,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer003" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer003" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer004" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer004" type="Sprite2D" parent="."]
 centered = false
@@ -48741,12 +48753,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer005" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer005" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer006" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer006" type="Sprite2D" parent="."]
 centered = false
@@ -48755,12 +48773,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer007" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer007" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer008" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer008" type="Sprite2D" parent="."]
 centered = false
@@ -48769,12 +48793,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer009" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer009" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer010" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer010" type="Sprite2D" parent="."]
 centered = false
@@ -48783,12 +48813,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer011" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer011" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer012" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer012" type="Sprite2D" parent="."]
 centered = false
@@ -48804,12 +48840,18 @@ transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
 
+[node name="Buffer014" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer014" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer015" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer015" type="Sprite2D" parent="."]
 centered = false
