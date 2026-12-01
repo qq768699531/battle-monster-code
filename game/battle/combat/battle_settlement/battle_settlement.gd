@@ -164,8 +164,9 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 	_build_money(combat)
 
 
-## 玩家的流派（原生 `ParamData.preferred_mastery_index`）：本工程存在
-## `parameter.preferredMastery`，事件 0x20 选过才有值，未选／老存档按 -1。
+## 玩家的流派（原生 `ParamData.preferred_mastery_index`）：存档里只有 `parameter.preferredMastery`
+## 一个键（新建档随机写、角色选择页覆盖；旧键 `trait` 在读档前已迁走，见 `Story.preferred_mastery()`）。
+## 未经 `Story.initialize()` 的数据缺键时按 -1。
 static func preferred_mastery(progress: Dictionary) -> int:
 	var parameter: Variant = progress.get("parameter")
 	if not parameter is Dictionary:

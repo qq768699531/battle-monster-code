@@ -2,6 +2,8 @@ extends "res://tests/unit/gut_case.gd"
 
 ## 存档槽选中弹跳是卡片场景里的时间轴（`bounce`），脚本只负责「现在播」。
 ## 这条用例守住三件事：没有跑回脚本计时、位移落在 `Bounce` 包装节点上、末帧回原位。
+## 另守一格：卡片画的主角流派图标取自 `card.mastery`（原生 `Prime_Game_DrawData` 的
+## `Menu_battleDrawIcon0(…, preferred_mastery_index, …)`），不是另存的旧键。
 
 const CardScene = preload("res://game/prime/slots/slot_card/slot_card.tscn")
 
@@ -29,3 +31,16 @@ func test_bounce_keys_hop_and_return_to_rest() -> void:
 	assert_eq(animation.track_get_key_value(0, 2), Vector2(0, 1))
 	assert_eq(animation.track_get_key_value(0, 3), Vector2.ZERO, "末帧回到原位")
 	card.free()
+
+
+func test_present_draws_the_saved_mastery_icon() -> void:
+	var card: Node = CardScene.instantiate()
+	add_child_autofree(card)
+	var progress := {"parameter": {"preferredMastery": 4}, "monsters": [], "partyOrder": []}
+	card.present(true, true, {"heading": "测试", "level": 7, "mastery": 4}, progress)
+	var mastery_icon: TextureRect = card.get_node("Bounce/Occupied/Trait")
+	assert_true(mastery_icon.visible, "有流派下标时画图标")
+	assert_eq(mastery_icon.texture.region.position.x, 4 * mastery_icon.texture.region.size.x,
+		"图标条按下标横向取帧（六枚 13×13 的 ui_battle/frame-000）")
+	card.present(true, true, {"heading": "测试", "level": 7, "mastery": -1}, progress)
+	assert_false(mastery_icon.visible, "流派键缺失时不画图标")

@@ -4,6 +4,7 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const Story = preload("res://engine/data/story/story.gd")
 
 var _npc_records: Array = []
 var slot_progress: Array[Dictionary] = []
@@ -91,9 +92,11 @@ func slot_card_data(progress: Dictionary) -> Dictionary:
 	if identity >= _npc_records.size() or not _npc_records[identity].name_text is String:
 		push_error("Prime slot identity has no exported NPC name: %d" % identity)
 		return {}
+	# 流派图标走存档层的唯一读点（原生 `Prime_Game_DrawData` 传 `preferred_mastery_index`）：
+	# 新存档读 `preferredMastery`，旧存档回落 `parameter.trait`，与状态页／战斗读的是同一个值。
 	var title_id := MenuModel.guild_title_record(progress)
 	return {"heading": "%s %s" % [_text(title_id), _npc_records[identity].name_text],
-		"level": int(parameter.level), "trait": int(parameter.trait)}
+		"level": int(parameter.level), "mastery": Story.preferred_mastery(progress)}
 
 
 func present(paint: Dictionary) -> void:

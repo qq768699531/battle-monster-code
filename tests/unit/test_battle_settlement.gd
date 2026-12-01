@@ -32,7 +32,7 @@ func _progress() -> Dictionary:
 			"hp": 40, "sp": 8})
 	return {
 		"parameter": {"identity": 0, "level": 1, "moneyBalance": 0,
-			"standardProgressPoints": 0, "trait": 0,
+			"standardProgressPoints": 0, "preferredMastery": 0,
 			"development": {"experience": 0, "growth": [1, 1, 1, 1, 1, 1],
 				"points": 0, "allocated": [0, 0, 0],
 				"masteryExperience": [0, 0, 0, 0, 0, 0]}},

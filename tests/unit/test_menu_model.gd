@@ -12,7 +12,7 @@ func _run() -> void:
 			Menu.GUILD_GRADE_PARTY_POINTS[0],
 		"native PARTY limit adds standard-progress bands on top of the guild grade base")
 	var progress := {"guildCode": 4, "parameter": {"identity": 2, "level": 10,
-		"trait": 1, "development": {"experience": 120, "growth": [1, 2, 3, 4, 5, 6],
+		"preferredMastery": 1, "development": {"experience": 120, "growth": [1, 2, 3, 4, 5, 6],
 			"points": 3, "allocated": [1, 0, 2]}},
 		"inventory": {"1001": 2}, "monsters": []}
 	var before: Dictionary = progress.duplicate(true)

@@ -328,14 +328,39 @@ const BOX_DROPS_INTERIOR := [
 ]
 
 
+## 主角流派的唯一存档键（原生 `ParamData.preferred_mastery_index`，一个整数）。建档时
+## `Param_stdInit` 直接写 `EFC_mainGetRAND() % 6`，之后只有 `Game_Character_Select_mKeyPressed`
+## 的确认会覆盖；存档槽卡片（`Prime_Game_DrawData` 的
+## `Menu_battleDrawIcon0(…, preferred_mastery_index, …)`）、状态页的流派图标（`Menu_Hero_Draw1`）
+## 与 `Param_expINIT` 的 120／130 系数读的都是它。早期移植把建档初值另记在 `parameter.trait`，
+## `initialize()` 把它迁到本键后删除。
+const PREFERRED_MASTERY_KEY := "preferredMastery"
+const LEGACY_TRAIT_KEY := "trait"
+
+
+## 主角流派的唯一读点：新存档读 `preferredMastery`；还没走过 `initialize()` 的旧存档回落
+## `parameter.trait`（启动页的存档预览直接读盘上原样的字典，旧键此时尚未迁移）。两个键都缺时
+## 返回 -1——原生没有这一态，显示方按「没有图标」处理。
+static func preferred_mastery(progress: Dictionary) -> int:
+	var parameter: Variant = progress.get("parameter")
+	if not parameter is Dictionary:
+		return -1
+	for key: String in [PREFERRED_MASTERY_KEY, LEGACY_TRAIT_KEY]:
+		var value: Variant = parameter.get(key)
+		if value is int and value >= 0 and value < MonsterAttribute.COUNT:
+			return value
+	return -1
+
+
 static func initial_development() -> Dictionary:
 	return {"experience": 0, "growth": [1, 1, 1, 1, 1, 1],
 		"points": 0, "allocated": [0, 0, 0],
 		"masteryExperience": MonsterAttribute.zero_points()}
 
 
-static func initial_progress(slot: int, trait_value: int = -1) -> Dictionary:
-	if slot not in [0, 1] or trait_value < -1 or trait_value > 5:
+static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictionary:
+	if slot not in [0, 1] or preferred_mastery < -1 or \
+			preferred_mastery >= MonsterAttribute.COUNT:
 		return {}
 	return {
 		"schema": "battlemonster.native-chain", "version": 1, "slot": slot,
@@ -345,7 +370,8 @@ static func initial_progress(slot: int, trait_value: int = -1) -> Dictionary:
 		"parameter": {"identity": 0, "level": 1, "moneyBalance": 0,
 			"standardProgressPoints": 0,
 			EXP_BONUS_KEY: 0,
-			"trait": randi_range(0, 5) if trait_value == -1 else trait_value,
+			PREFERRED_MASTERY_KEY: randi_range(0, MonsterAttribute.COUNT - 1) \
+				if preferred_mastery == -1 else preferred_mastery,
 			"development": initial_development(),
 			"warp_saved_map_id": WARP_SAVED_MAP_INITIAL,
 			"warp_saved_tile_x": WARP_SAVED_TILE_INITIAL,
@@ -452,10 +478,16 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	var parameter: Variant = p.get("parameter")
 	if not parameter is Dictionary or not _uint(parameter.get("identity"), 255) or \
 			not _uint(parameter.get("level"), MonsterAttribute.LEVEL_MAX) or \
-			parameter["level"] < MonsterAttribute.LEVEL_MIN or not _uint(parameter.get("trait"), 5):
+			parameter["level"] < MonsterAttribute.LEVEL_MIN:
 		return false
-	if parameter.has("preferredMastery") and not _uint(parameter["preferredMastery"], 5):
+	# 主角流派：新存档记在 `preferredMastery`，旧存档只有 `trait`（`initialize()` 迁完删除），
+	# 两个键都缺的档在原生存档结构里不存在，判损坏。
+	if not parameter.has(PREFERRED_MASTERY_KEY) and not parameter.has(LEGACY_TRAIT_KEY):
 		return false
+	for mastery_key: String in [PREFERRED_MASTERY_KEY, LEGACY_TRAIT_KEY]:
+		if parameter.has(mastery_key) and \
+				not _uint(parameter[mastery_key], MonsterAttribute.COUNT - 1):
+			return false
 	if parameter.has("moneyBalance") and not _uint(parameter["moneyBalance"], MONEY_MAX):
 		return false
 	if parameter.has("standardProgressPoints") and \
@@ -717,6 +749,13 @@ func initialize(continuing: bool = false) -> void:
 				legacy_rank >= GUILD_CODE_MIN and legacy_rank <= GUILD_CODE_MAX else \
 				GUILD_CODE_INITIAL
 		parameter.erase("rank")
+		# 主角流派同理：原生只有一个 `preferred_mastery_index`，早期移植把建档初值另记在
+		# `parameter.trait`，于是存档槽图标（读 `trait`）与状态页／战斗（读 `preferredMastery`）
+		# 对不上。已有的 `preferredMastery` 是角色选择页写过的更新值，只在缺键时迁移。
+		if not parameter.has(PREFERRED_MASTERY_KEY) and \
+				_uint(parameter.get(LEGACY_TRAIT_KEY), MonsterAttribute.COUNT - 1):
+			parameter[PREFERRED_MASTERY_KEY] = parameter[LEGACY_TRAIT_KEY]
+		parameter.erase(LEGACY_TRAIT_KEY)
 	# 老存档没有六格属性经验：按 `Param_stdInit` 的清零值补（`mastery_progress[0..5]
 	# .point_remainder = 0`，等级仍是 `growth` 里的初值 1）。
 	var legacy_development: Variant = progress["parameter"].get("development")
@@ -1622,7 +1661,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 			# （那三项的初值来自 `Param_saveINIT` 的 memset 0），所以这里沿用已记录的上船位置。
 			var previous: Dictionary = s["parameter"] if s["parameter"] is Dictionary else {}
 			s["parameter"] = {"identity": p[0], "level": p[1], "moneyBalance": 0,
-				"standardProgressPoints": 0, "trait": _roll(6),
+				"standardProgressPoints": 0, PREFERRED_MASTERY_KEY: _roll(MonsterAttribute.COUNT),
 				EXP_BONUS_KEY: 0,
 				"development": initial_development(),
 				"warp_saved_map_id": int(previous.get("warp_saved_map_id", WARP_SAVED_MAP_INITIAL)),

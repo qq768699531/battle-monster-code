@@ -89,6 +89,20 @@ func test_legacy_suite() -> void:
 	assert_true(migrated.progress["guildCode"] == 42 and
 		not migrated.progress["parameter"].has("rank"),
 		"老存档的 parameter.rank 迁到 guildCode 后只剩一处")
+	# 主角流派同理：原生只有一个 `preferred_mastery_index`，老存档把建档初值记在
+	# `parameter.trait`。启动页的存档预览读盘上原样的字典（还没 `initialize()`），靠
+	# `Story.preferred_mastery()` 回落旧键；`initialize()` 迁到 `preferredMastery` 后删旧键，
+	# 存档槽图标与状态页因此读的是同一个值。
+	assert_true(initial["parameter"].has(Story.PREFERRED_MASTERY_KEY) and
+		not initial["parameter"].has(Story.LEGACY_TRAIT_KEY), "新档只写唯一的流派键")
+	var legacy_mastery := initial.duplicate(true)
+	legacy_mastery["parameter"].erase(Story.PREFERRED_MASTERY_KEY)
+	legacy_mastery["parameter"][Story.LEGACY_TRAIT_KEY] = 4
+	assert_eq(Story.preferred_mastery(legacy_mastery), 4, "存档预览回落旧键 trait")
+	var mastery_migrated = _story(_provider([]), legacy_mastery)
+	assert_eq([int(mastery_migrated.progress["parameter"][Story.PREFERRED_MASTERY_KEY]),
+		mastery_migrated.progress["parameter"].has(Story.LEGACY_TRAIT_KEY)],
+		[4, false], "老存档的 parameter.trait 迁到 preferredMastery 后只剩一处")
 	# 上船位置：新档只剩 `Param_saveINIT` 的 memset 0（`Param_stdInit` 不碰三项），
 	# 唯一写入点是 `Field_Warp1_mKeyPressed` 的 −5 分支。
 	var parameter: Dictionary = initial["parameter"]
