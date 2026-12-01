@@ -6,7 +6,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShadeMaterial"]
 resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("blur")
 
 [node name="ScreenShade" type="ColorRect"]
 visible = false

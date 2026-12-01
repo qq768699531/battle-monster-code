@@ -1,5 +1,4 @@
 [gd_scene format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 
 [ext_resource type="Shader" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="bright"]
 
@@ -7,7 +6,7 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_3s1es"]
 resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("bright")
 shader_parameter/brightness = null
 shader_parameter/focused = false
 

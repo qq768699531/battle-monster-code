@@ -1,5 +1,4 @@
-[gd_scene load_steps=8 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://game/menu/screen/menu_tab/menu_tab.gd" id="script"]
 [ext_resource type="Shader" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="shader"]
@@ -7,7 +6,7 @@
 [sub_resource type="StyleBoxEmpty" id="Transparent"]
 [sub_resource type="ShaderMaterial" id="IconBrightness"]
 resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("shader")
 shader_parameter/brightness = 0
 shader_parameter/focused = false
 [sub_resource type="Animation" id="BreathClip"]

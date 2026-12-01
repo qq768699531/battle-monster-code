@@ -1,5 +1,4 @@
-[gd_scene load_steps=17 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/menu/status/status.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="2"]
@@ -12,7 +11,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/status/status_monster/status_monster.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("7")
 [sub_resource type="StyleBoxFlat" id="GrowthOutline"]
 draw_center = false
 border_width_left = 1

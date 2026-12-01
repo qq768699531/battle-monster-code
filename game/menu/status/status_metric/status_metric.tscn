@@ -1,5 +1,4 @@
-[gd_scene load_steps=8 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene load_steps=7 format=3]
 [ext_resource type="Script" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
@@ -9,7 +8,7 @@
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("2")
 [sub_resource type="StyleBoxFlat" id="Fill"]
 bg_color = Color(0.027451, 0.0588235, 0.105882, 1)
 corner_radius_top_left = 1

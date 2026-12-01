@@ -1,5 +1,4 @@
 [gd_scene format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://engine/ui/tab_cell/tab_cell.webp" id="part_tab_cell"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
@@ -32,7 +31,7 @@ anti_aliasing = false
 atlas = ExtResource("part_tab_cell")
 region = Rect2(33, 0, 33, 30)
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("palette")
 
 [node name="party_equipment" type="Control"]
 visible = false

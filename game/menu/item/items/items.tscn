@@ -1,5 +1,4 @@
 [gd_scene format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Script" path="res://game/menu/item/items/items.gd" id="1"]
@@ -37,7 +36,7 @@ atlas = SubResource("Atlas_bullet")
 region = Rect2(6, 0, 6, 7)
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("key")
 
 [node name="items" type="Control"]
 visible = false

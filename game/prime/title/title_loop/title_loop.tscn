@@ -1547,125 +1547,144 @@ _data = {
 &"action_001": SubResource("action_001"),
 }
 
-[node name="title_loop" type="CanvasGroup"]
-material = SubResource("EdgeFadeMaterial")
+[node name="title_loop" type="Node2D"]
 texture_filter = 1
 
 [node name="Frame008" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(137, 76)
 texture = SubResource("Tex_Frame008")
 centered = false
 
 [node name="Frame009" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(153, 80)
 texture = SubResource("Tex_Frame009")
 centered = false
 
 [node name="Frame010" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(165, 80)
 texture = SubResource("Tex_Frame010")
 centered = false
 
 [node name="Frame011" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(173, 92)
 texture = SubResource("Tex_Frame011")
 centered = false
 
 [node name="Frame012" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(184, 92)
 texture = SubResource("Tex_Frame012")
 centered = false
 
 [node name="Frame013" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(216, 97)
 texture = SubResource("Tex_Frame013")
 centered = false
 
 [node name="Frame014" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(225, 81)
 texture = SubResource("Tex_Frame014")
 centered = false
 
 [node name="Frame015" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(235, 81)
 texture = SubResource("Tex_Frame015")
 centered = false
 
 [node name="Frame016" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(245, 85)
 texture = SubResource("Tex_Frame016")
 centered = false
 
 [node name="Frame017" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(254, 77)
 texture = SubResource("Tex_Frame017")
 centered = false
 
 [node name="Frame000" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(48, -88)
 texture = SubResource("Tex_Frame000")
 centered = false
 
 [node name="Frame001" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(48, 111)
 texture = SubResource("Tex_Frame001")
 centered = false
 
 [node name="Frame002" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(167, 129)
 texture = SubResource("Tex_Frame002")
 centered = false
 
 [node name="Frame003" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(48, 129)
 texture = SubResource("Tex_Frame003")
 centered = false
 
 [node name="Frame004" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(200, -88)
 texture = SubResource("Tex_Frame004")
 centered = false
 
 [node name="Frame005" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(233, 111)
 texture = SubResource("Tex_Frame005")
 centered = false
 
 [node name="Frame006" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(200, 129)
 texture = SubResource("Tex_Frame006")
 centered = false
 
 [node name="Frame007" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(233, 129)
 texture = SubResource("Tex_Frame007")
 centered = false
 
 [node name="Frame018" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(50, -26)
 texture = SubResource("Tex_Frame018")
 centered = false
 
 [node name="Frame019" type="Sprite2D" parent="."]
+material = SubResource("EdgeFadeMaterial")
 visible = false
 position = Vector2(109, 228)
 texture = SubResource("Tex_Frame019")

@@ -1,5 +1,4 @@
 [gd_scene format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 
 [ext_resource type="Script" path="res://game/field/encounters/encounter_transition/encounter_transition.gd" id="script"]
 [ext_resource type="Shader" path="res://game/field/encounters/encounter_transition/encounter_zoom.gdshader" id="zoom"]
@@ -8,7 +7,7 @@
 
 [sub_resource type="ShaderMaterial" id="Zoom"]
 resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("zoom")
 shader_parameter/hero_uv = Vector2(0.5, 0.5)
 shader_parameter/zoom = 0.0
 

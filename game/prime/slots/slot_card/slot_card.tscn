@@ -1,5 +1,4 @@
-[gd_scene load_steps=16 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://game/prime/slots/slot_card/slot_card.gd" id="1"]
 
@@ -39,7 +38,7 @@ _data = {
 
 [sub_resource type="ShaderMaterial" id="Gray"]
 resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("2")
 
 [sub_resource type="AtlasTexture" id="Empty"]
 resource_local_to_scene = true

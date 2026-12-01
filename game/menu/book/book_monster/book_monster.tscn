@@ -1,5 +1,4 @@
-[gd_scene load_steps=34 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene load_steps=33 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -83,7 +82,7 @@ colors = PackedColorArray(0.0431373, 0.25098, 0.372549, 1, 0.215686, 0.470588, 0
 gradient = SubResource("RuleGradient")
 width = 139
 [sub_resource type="ShaderMaterial" id="NumberKey"]
-shader = ExtResource("NativeBlendAdd")
+shader = ExtResource("key")
 
 [sub_resource type="AtlasTexture" id="NoIcon"]
 atlas = ExtResource("part_gold_icon")
