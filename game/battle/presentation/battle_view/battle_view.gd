@@ -136,6 +136,9 @@ var _acting_actor := -1
 ## 本回合行动真正打的那个目标（原生 `Object_objTARGET` 存进对象的目标号），
 ## 敌人自动行动时也有效；`Battle_Monster_procPosition` 的落点就用它换算。
 var _action_target := -1
+## 本次演出的行动种类（attack／skill／guard／item／capture）。`battle.actor` 在行动结算后就指向
+## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
+var _action_kind := "attack"
 var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
 var _turn_steps := 0
@@ -931,6 +934,7 @@ func _begin_item_action(code: int) -> void:
 	_clear_buttons()
 	_acting_actor = battle.actor
 	_action_target = target
+	_action_kind = "item"
 	_steps = []
 	for step in ITEM_FRAMES:
 		var frame: Dictionary = {"actor": battle.actor, "action": AniAction.Clip.IDLE,
@@ -989,6 +993,7 @@ func _run_capture() -> void:
 		return
 	_steps = response.steps
 	_capture_caught = bool(response.get("caught", false))
+	_action_kind = "capture"
 	_capture_result_pending = true
 	_display_balls = shown
 	current_step = 0
@@ -1032,6 +1037,7 @@ func _run(action: String, chosen_target: int) -> void:
 	_clear_buttons()
 	_acting_actor = battle.actor
 	_action_target = chosen_target
+	_action_kind = action
 	var before: Array = battle.balls.duplicate(true)
 	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames)
 	if not response.get("ok", false):
@@ -1064,6 +1070,8 @@ func _render_step(step: Dictionary) -> void:
 	_poses[int(step.actor)] = {"action": int(step.action), "frame": int(step.frame),
 		"counter": int(step.get("counter", current_step)),
 		"command": _pose_command(int(step.actor), int(step.action), int(step.frame))}
+	if step.has("statuses"):
+		_display_balls[int(step.actor)].statuses = step["statuses"].duplicate(true)
 	_auxiliary.assign(step.get("auxiliary", []).duplicate(true))
 	_pending_popups.clear()
 	for hit: Dictionary in step.hits:
@@ -1547,7 +1555,7 @@ func _position(index: int) -> Vector2:
 
 
 ## 原生每个状态的 `mRun` 每帧都把镜头焦点送到 `Battle_objGetPosition2(行动者, …, a4: 70)`
-## （MENU／TARGET／RUN／CHARACTER 都是这一条；a4 只改 x，而 400 宽下 x 恒被夹住），
+## （MENU／TARGET／RUN／CHARACTER／DEFENCE 都是这一条；a4 只改 x，而 400 宽下 x 恒被夹住），
 ## ATTACK／SKILL 换成 `Battle_objPOS(行动者)` 与 `Battle_objPOS(目标)` 的中点 x + 目标 y
 ## （`Battle_Attack_mRun`、`Battle_Skill_mRun`）。状态 25 POSITION 回到
 ## `BattleCanvas_load` 存的焦点 (202, 244)，之后又会被下一位行动者拉回自己的槽位。
@@ -1558,6 +1566,11 @@ func _camera_focus(seat_actor: int) -> Vector2:
 	if phase == "position":
 		return $Field.load_focus()
 	if phase in ["action", "result"]:
+		# 防御：原生 `Battle_Defence_mRun` 每帧 `Battle_objGetPosition2(行动者, …, a4: 70)` 后
+		# `Battle_mapCAMERA`，镜头停在防御者自己的槽位（70 只改 x，400 宽下 x 恒被夹住）；
+		# 只有 ATTACK／SKILL 才取行动者与目标的中点。
+		if _action_kind == "guard":
+			return $Field.slot_position(seat_actor)
 		if seat_actor < 0 or target < 0:
 			return $Field.load_focus()
 		var actor_slot: Vector2 = $Field.slot_position(seat_actor)

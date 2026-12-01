@@ -570,3 +570,17 @@ func test_confusion_limits_auto_action_to_attack_or_guard() -> void:
 	always_first.actor = 3
 	always_first.balls[3].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
 	assert_eq(always_first.auto_action().action, "attack", "没掷中时只普攻")
+
+
+## `Battle_Defence_mRun`：`run_counter > 20` 才切 POSITION，所以防御指令是 21 帧的 DEFENCE 状态；
+## 槽在 `Battle_Defence_init` 就写好，所以第 0 步就带新的状态表（图标从第一帧开始画）。
+func test_guard_holds_the_defence_state_and_reveals_its_slot_at_once() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(), func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	var guard: Dictionary = battle.act("guard", 0)
+	assert_true(bool(guard.get("ok", false)), str(guard.get("error", "")))
+	assert_eq(guard.steps.size(), Battle.DEFENCE_FRAMES,
+		"防御要占满 DEFENCE 的 21 帧，不能一帧就滑回")
+	assert_true(guard.steps[0].get("statuses", {}).has(StatusEffect.Code.DEFENCE)
+		and not guard.steps[1].has("statuses"),
+		"防御槽在状态入场时写好，图标从第 0 步就在")

@@ -39,3 +39,14 @@ func test_sleep_faint_and_transform_have_icons() -> void:
 	assert_eq(_visible_icons(actor_like), 3, "睡眠／气绝／变身各一枚图标")
 	assert_eq([int(StatusEffect.ICONS[10]), int(StatusEffect.ICONS[2]), int(StatusEffect.ICONS[24])],
 		[14, 3, 34], "图标动作与 Param_dmg2SKILL 的 case 对应")
+
+## 原生 `Param_activeDraw` 用对象当前坐标画状态图标（已经含 `procPosition` 的逐帧位移），
+## y 轴固定 +20；所以图标要跟 `Pose` 的位移走，不能钉在槽位上。
+func test_icons_follow_the_pose_shift() -> void:
+	var actor_like: Control = ActorScene.instantiate()
+	add_child_autofree(actor_like)
+	var ball := {"direction": 0, "hp": 10, "statuses": {33: {"stacks": 1, "remaining": 17}}}
+	actor_like.get_node("Pose").position = Vector2(-5, 0)
+	actor_like.present(ball, {})
+	assert_eq(actor_like.get_node("Statuses").position, Vector2(-5, 20),
+		"图标随位移横移，y 仍是原生的 +20")

@@ -112,6 +112,10 @@ const TAKEN_DOWN_TABLE := [[0, 1, 20, 30], [0, 2, 33, 40], [0, 4, 42, 50]]
 ## 防御 33。回复槽 2–5 在清掉之前还会按下面的百分比把 HP 抬高（`50／100／150／200 × 层数`）。
 const FROZEN_SLOTS := [2, 3, 4, 5, 9, 10, 11, 24, 25, 26, StatusEffect.Code.DEFENCE]
 const REGEN_PERCENT := {2: 50, 3: 100, 4: 150, 5: 200}
+## 原生 `Battle_Defence_mRun`：每帧 `Object_procRUN` 之后 `if (run_counter > 20)` 才
+## `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`，所以防御指令整段 21 帧（0.05 秒/帧 ≈ 1.05 秒，
+## 正好是防御图标 `b_effect` 动作 17 的长度），图标在这段时间里从第 0 帧开始播。
+const DEFENCE_FRAMES := 21
 ## 复活道具：`Battle_Die_init` 用 `Item_fndCount(ITEM_KIND_UNKNOWN_7, 23)` 判有没有
 ## （第 7 组第 23 号，`item_basic.group.7.entry.23.name`＝妖姬之眼）。
 const REVIVE_ITEM_GROUP := ItemKind.Kind.GROUP_7
@@ -1556,7 +1560,15 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		# `Battle_Defence_init` → `Param_dmg2SKILL(自身, 自身, 0x21, 100)`：写槽 33
 		# （`id 1`、持续 17、层数 +1），`Param_def1ACTIVE` 每层 +100% 防御，挨打时被清掉。
 		_apply_slot(ball, StatusEffect.Code.DEFENCE, 1)
-		steps.append({"actor": actor_index, "action": AniAction.Clip.IDLE, "frame": 0, "hits": []})
+		# 槽是在状态入场（`init`）时写好的，所以防御图标从 DEFENCE 第一帧就开始画；
+		# 第 0 步带上写好的整份状态表，展示层据此换图标，不必等 `_state_25` 刷显示。
+		var revealed: Dictionary = ball["statuses"].duplicate(true)
+		for frame in range(DEFENCE_FRAMES):
+			var step := {"actor": actor_index, "action": AniAction.Clip.IDLE, "frame": 0,
+				"counter": frame, "hits": []}
+			if frame == 0:
+				step["statuses"] = revealed
+			steps.append(step)
 	else:
 		for index in range(timeline.size()):
 			var hits: Array[Dictionary] = []
