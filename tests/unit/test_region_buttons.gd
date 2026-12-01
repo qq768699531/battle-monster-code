@@ -35,7 +35,7 @@ func test_hiding_the_pressed_button_releases_the_key() -> void:
 	add_child_autofree(pool)
 	var received: Array = []
 	var releases: Array = []
-	pool.activated.connect(func(key: int, repeats: int) -> void: received.append(key))
+	pool.activated.connect(func(key: int, _repeats: int) -> void: received.append(key))
 	pool.released.connect(func() -> void: releases.append(true))
 	var regions: Array[Dictionary] = [{"x": 0, "y": 0, "width": 40, "height": 20, "key": -5, "repeats": 1}]
 	pool.bind(regions)

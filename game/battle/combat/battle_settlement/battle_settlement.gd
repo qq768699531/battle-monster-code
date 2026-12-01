@@ -279,8 +279,6 @@ func _build_mastery_experience(combat: RefCounted, result_experience: int) -> vo
 static func _base_experience(combat: RefCounted, auto_battle: bool,
 		parameter: Variant = {}) -> int:
 	var total := 0
-	var count := 0
-	var level_sum := 0
 	for index in range(3):
 		var ball: Dictionary = combat.balls[index]
 		if ball.is_empty():
@@ -288,8 +286,6 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 		var level := int(ball.level)
 		# 原生 `feel_state_code == 3`（强化怪）经验翻倍；本工程用「觉醒/强化」物种号 +1000 表示。
 		total += (160 if int(ball.species) > 999 else 80) * level
-		level_sum += level
-		count += 1
 	# 三只都被捕获（不是击倒）时也会进 WIN，但没有任何敌人留下经验来源，按 0 处理。
 	var base := int(total / 3)
 	var bonus := AUTO_EXPERIENCE_PENALTY if auto_battle else 0

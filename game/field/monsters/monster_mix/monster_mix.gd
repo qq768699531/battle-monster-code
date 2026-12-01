@@ -173,7 +173,10 @@ func _key_monster(key: String) -> bool:
 			return true
 		"Space":
 			# 原生 48（触控 OK）只在两只都选好后进子状态 1；键盘 −5 永远只选。
-			_press_mix() if primary_index >= 0 and secondary_index >= 0 else _press_ok()
+			if primary_index >= 0 and secondary_index >= 0:
+				_press_mix()
+			else:
+				_press_ok()
 			return true
 		"Escape", "Backspace":
 			close()

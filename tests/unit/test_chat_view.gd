@@ -46,7 +46,7 @@ func test_body_control_codes_and_missing_text() -> void:
 		"text": "#P0F0第一行\\n#C5第二行"}, "说话人", 1)
 	assert_eq(view._text_label.get_parsed_text(), "第一行\n第二行",
 		"body control codes are consumed and backslash-n becomes a line break")
-	assert_eq(view.body_glyphs("#C5第二行")[0]["color"], MessageText.palette_color(5),
+	assert_eq(ChatView.body_glyphs("#C5第二行")[0]["color"], MessageText.palette_color(5),
 		"#C selects the palette entry instead of printing itself")
 	view.present_record({"portrait_id": 1, "portrait_animation_1based": 1, "flags": 0},
 		"说话人", 2)

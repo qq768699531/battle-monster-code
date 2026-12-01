@@ -201,7 +201,6 @@ func _refresh_cells() -> void:
 
 ## `Menu_Item_DrawListInfo`：选中名在条左侧、持有金钱在右侧。
 func _refresh_strip() -> void:
-	var entry := _entry()
 	# 原生 `Menu_Item_DrawListInfo` 在 n6=5 时 p_item_kind 为 null，底部条画的是
 	# 本页可制作的显示项数量与总条目数（“可选/上限”），不是物品描述或名字。
 	$Window/Content/Body/Name.call("configure", _assets)

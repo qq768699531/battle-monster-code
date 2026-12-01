@@ -3526,13 +3526,13 @@ func _menu_equipment_changes(before: Variant, after: Variant) -> Variant:
 		var new_index: int = new_args[3]
 		if old_index == new_index or (old_index != -1 and new_index != -1):
 			return null
-		var item_id := ItemKind.id_of(ItemKind.Kind.EQUIPMENT,
+		var equipment_item_id := ItemKind.id_of(ItemKind.Kind.EQUIPMENT,
 			new_index if old_index == -1 else old_index)
-		if item_id < ItemKind.id_of(ItemKind.Kind.EQUIPMENT, 0) or \
-				item_id >= ItemKind.id_of(ItemKind.Kind.MATERIAL, 0) or \
-				item_directions.has(item_id):
+		if equipment_item_id < ItemKind.id_of(ItemKind.Kind.EQUIPMENT, 0) or \
+				equipment_item_id >= ItemKind.id_of(ItemKind.Kind.MATERIAL, 0) or \
+				item_directions.has(equipment_item_id):
 			return null
-		item_directions[item_id] = 1 if old_index == -1 else -1
+		item_directions[equipment_item_id] = 1 if old_index == -1 else -1
 		changed_members.append(member_index)
 	if item_directions.size() > 1:
 		return null

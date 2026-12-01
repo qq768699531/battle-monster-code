@@ -9,11 +9,11 @@ func present(paint: Dictionary) -> void:
 	$Classification.visible = classification
 	$Lines.visible = not classification
 	if classification:
-		var rows := $Classification/Labels.get_children()
-		for index in range(rows.size()):
-			rows[index].visible = index < page.lines.size()
-			if rows[index].visible:
-				_present_line(rows[index], page, index)
+		var label_rows := $Classification/Labels.get_children()
+		for index in range(label_rows.size()):
+			label_rows[index].visible = index < page.lines.size()
+			if label_rows[index].visible:
+				_present_line(label_rows[index], page, index)
 		return
 	var copyright_page: bool = paint.scene == 14 and paint.page_index == 1
 	var rows := $Lines.get_children()

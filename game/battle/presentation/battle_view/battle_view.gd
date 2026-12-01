@@ -291,7 +291,6 @@ static func animation_path(species: int) -> String:
 
 func _load_action(species: int, action: int) -> bool:
 	var identity := animation_path(species)
-	var scene_path := MonsterAnimation.scene_path(identity)
 	# 帧数由 `MonsterAnimation` 从 ANI 场景状态里一次性读出并静态缓存，
 	# 不再为「物种 × 动作」各实例化一份场景。
 	var count := int(MonsterAnimation.frame_counts(identity).get(action, 0))

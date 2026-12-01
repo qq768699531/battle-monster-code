@@ -112,12 +112,12 @@ func _render() -> void:
 		var cell := %Grid.get_child(slot) as ItemCell
 		var focused := index == selected
 		cell.present_frame(frames[int(focused)], focused)
-		var item: Dictionary = rows[index] if index < rows.size() else {}
-		cell.get_node("Icon").texture = _presentation.item_texture(item)
-		cell.set_grade(_presentation.item_color(item))
+		var cell_item: Dictionary = rows[index] if index < rows.size() else {}
+		cell.get_node("Icon").texture = _presentation.item_texture(cell_item)
+		cell.set_grade(_presentation.item_color(cell_item))
 		cell.get_node("Quantity").hide()
-		cell.get_node("QuantityNumber").visible = int(item.get("quantity", 0)) > 1
-		cell.get_node("QuantityNumber").present(str(item.get("quantity", 0)))
+		cell.get_node("QuantityNumber").visible = int(cell_item.get("quantity", 0)) > 1
+		cell.get_node("QuantityNumber").present(str(cell_item.get("quantity", 0)))
 	var item: Dictionary = rows[selected] if selected < rows.size() else {}
 	%DetailFrame.present_id(int(item.get("id", -1)), maxi(1, int(item.get("quantity", 1))),
 		4 if mode == "capture" else 0)

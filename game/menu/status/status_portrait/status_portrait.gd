@@ -13,7 +13,7 @@ var _error := ""
 
 
 ## 按请求重建立绘；空请求或层请求为空时整块收起。
-func present_request(host: Control, request: Dictionary) -> void:
+func present_request(_host: Control, request: Dictionary) -> void:
 	if request.is_empty():
 		_key = ""
 		_frame_key = ""

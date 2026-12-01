@@ -862,7 +862,7 @@ func _populate() -> bool:
 				choice -= entry.weight
 				if choice < 0:
 					var id := 1000 + entry.species
-					if actors.any(func(actor: Dictionary) -> bool: return int(actor.id) == id):
+					if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
 						id = 10000 + actors.size()
 					var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
 					actor.species = entry.species
@@ -1471,17 +1471,14 @@ func _instruction(opcode: int, p: Array) -> bool:
 			# 最后 `Object_objANI(obj, 6)`。斜向走位时 NPC 的行走帧组与镜像读的就是这里
 			# 的复合 flags，所以不能拿演员原来的朝向补齐非主轴。
 			var flags := int(actor.get("direction", 0))
-			var code := int(actor.get("lastDirection", 0))
 			if dx != 0:
 				var horizontal := _object_direct(flags,
 					FieldAction.Facing.RIGHT if dx > 0 else FieldAction.Facing.LEFT)
 				flags = horizontal[0]
-				code = horizontal[1]
 			if dy != 0:
 				var vertical := _object_direct(flags,
 					FieldAction.Facing.DOWN if dy > 0 else FieldAction.Facing.UP)
 				flags = vertical[0]
-				code = vertical[1]
 			var axis := flags & FieldAction.VERTICAL_MASK
 			if absf(dx) > absf(dy):
 				axis = flags & (FieldAction.Facing.LEFT | FieldAction.Facing.RIGHT)

@@ -29,7 +29,7 @@ func skip_menu_entrance() -> void:
 	bounce_time_s = 0.0
 
 
-func prepare_paint(context: RefCounted, delta: float) -> Dictionary:
+func prepare_paint(_context: RefCounted, delta: float) -> Dictionary:
 	title_time_s += delta
 	if menu_open:
 		menu_time_s += delta

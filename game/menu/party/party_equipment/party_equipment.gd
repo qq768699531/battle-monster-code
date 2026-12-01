@@ -66,8 +66,8 @@ func _render_party_equipment() -> void:
 	for slot in range(18):
 		var index := _first_index + slot
 		var cell := $Window/Content/Body/Grid.get_child(slot) as ItemCell
-		var selected: bool = index == host.selected_equipment_index
-		var frame: Texture2D = host._party_frames[1 if selected else 0]
+		var is_selected: bool = index == host.selected_equipment_index
+		var frame: Texture2D = host._party_frames[1 if is_selected else 0]
 		var icon: Texture2D = null
 		var grade: Variant = null
 		var quantity := 0
@@ -80,7 +80,7 @@ func _render_party_equipment() -> void:
 			if grade_index is int:
 				grade = host._native_grade_color(grade_index, false)
 			quantity = int(item.quantity)
-		cell.present_cell(icon, frame, selected, grade, quantity)
+		cell.present_cell(icon, frame, is_selected, grade, quantity)
 	var selected: Dictionary = rows[host.selected_equipment_index] \
 		if host.selected_equipment_index < rows.size() else {}
 	$Window/Content/Body/DetailFrame.present_id(int(selected.get("id", -1)),
