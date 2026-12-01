@@ -2,21 +2,18 @@ extends RefCounted
 ## 启动预载：把「第一次进入才解码」的场景与音频提前加载，消掉战斗入场、图鉴翻页、换图、
 ## 技能首次播放、菜单首次打开时的首次触发卡顿（条目 bm-P2-323）。
 ##
-## 两种装载方式，按组选（实测见 `wiki\ui\startup-preload.md`）：
-## - **线程化**（`THREADED_GROUPS`／`BACKGROUND_GROUPS`）：解码在工作线程，主线程只做状态查询与
-##   提交，实测最坏一帧 4.3 ms。同步 `load()` 全量 `monsters/` 要 35420 ms／346 个、
-##   `actors/` 6197 ms／49 个，必须走线程。
-## - **主线程分帧**（`PACED_GROUPS`）：`field/map_set` 的地形场景要建 `TileMapLayer`＋`TileSet`，
-##   在工作线程里慢 15–25 倍（274 个文件：主线程 1187 ms，单请求线程化 36700 ms），而且多张地图
-##   并发线程化会各自加载同一份 `TileSet`，实测报
-##   `Another resource is loaded from path … (possible cyclic resource inclusion)` 并偶发崩溃
-##   （0xC0000005，`_commit_finished` 里 `load_threaded_get`）。所以这一组留在主线程、每帧固定几个。
+## 装载方式只有一种：**主线程同步** `load()`。每次 `advance()` 固定装
+## `MAIN_THREAD_LOADS_PER_FRAME` 个，没有工作线程（Web 导出是单线程，本来也用不了线程）。
 ##
-## 线程化的并发数是关键：只挂一个请求时每个资源至少占一帧（855 项 × 16.7 ms ≈ 14 s 下限），
-## 纯粹的 UI/ANI 组在 1／8／16 个并发下差别很大，`MAX_IN_FLIGHT` 取 8。
+## 清单按三档排，顺序即优先级：
+## - 欢迎档（`DIRECT_WELCOME_GROUPS`）：共用组件、开场 ANI、音乐、战斗 UI、菜单、野外。
+## - 地图档（`PACED_WELCOME_GROUPS`）：地形场景与 TileSet。它要建 `TileMapLayer` + `TileSet`，
+##   单项就要 4–8 ms，单独一档装，不和菜单／战斗 UI 挤在同一帧。
+## - 后台档（`BACKGROUND_GROUPS`）：角色与怪物 ANI。欢迎页之后才走，不占进度条。
 ##
-## 两档：`*_WELCOME_GROUPS` 是欢迎页（原生状态 2 `Prime_NotMem_*`）期间走完的档，进度条只反映它；
-## `BACKGROUND_GROUPS` 是欢迎页之后继续后台走的档，不占用户时间。
+## 各组根目录展开后互不重叠：扫描某个组时，遇到另一个组的根目录就不再往下走，交给那个组。
+## 所以同一份资源只会在清单里出现一次（`game/field` 扫到 `map_set` 就把它留给地图档），
+## 组的边界也不会因为目录嵌套而被改变。
 
 ## 清单按目录扫描，扩展名不带点（与 `String.get_extension()` 的返回形态一致）。
 const SCENE_EXTENSION := "tscn"
@@ -26,15 +23,9 @@ const AUDIO_STREAM_EXTENSION := "ogg"
 ## 否则导出 exe 的预载清单会是空的（编辑器里照旧）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
 
-## 同时在飞的线程化请求数（实测依据见文件头）。
-const MAX_IN_FLIGHT := 8
-## 主线程分帧组每帧装几个：地图场景主线程实测 4–8 ms 一个，3 个约 12–24 ms，仍在欢迎页
-## （静态画面＋进度条）的可接受范围内。
+## 每次 `advance()` 同步装的条目数：地形场景 4–8 ms、怪物 ANI 平均 8 ms（本机冷加载实测），
+## 取 3 时最坏帧 20–40 ms；这是欢迎页（静态画面＋进度条）可以接受的代价。
 const MAIN_THREAD_LOADS_PER_FRAME := 3
-## 单个线程化请求的看门狗（毫秒）：超过就丢下不管、清单继续走。实测
-## `res://game/battle/field/field.tscn` 单独线程化请求会在 74.9% 自锁；正常启动它已被
-## `prime/entry.gd` 的 preload 链缓存、走不到这里，这条是兜底。
-const REQUEST_TIMEOUT_MS := 8000
 
 ## 共用界面组件：`7fac0bd` 取消 `ui/` 分类后组件按使用方归档，其中 `battle/`、`menu/`、`field/`
 ## 已由各自的分组覆盖，这一组只负责 `core/`。
@@ -49,9 +40,8 @@ const GROUP_MAPS := "res://game/field/map/map_set"
 const GROUP_ACTORS := "res://content/actors"
 const GROUP_MONSTERS := "res://content/monsters"
 
-## 第一档线程化部分（欢迎页期间走完，进度条反映它）：共用组件、开场 ANI、音乐、战斗 UI、
-## 菜单、野外。顺序即优先级。
-const THREADED_WELCOME_GROUPS := [
+## 第一档：欢迎页期间走完，进度条只反映它。
+const DIRECT_WELCOME_GROUPS := [
 	GROUP_COMPONENTS,
 	GROUP_ANI,
 	GROUP_AUDIO,
@@ -60,7 +50,7 @@ const THREADED_WELCOME_GROUPS := [
 	GROUP_FIELD,
 ]
 
-## 第一档主线程分帧部分：地形与地图（含 125 份 `TileSet`，由地形场景带进来）。
+## 第一档的地图部分：地形与地图（含 125 份 `TileSet`，由地形场景带进来）。
 const PACED_WELCOME_GROUPS := [
 	GROUP_MAPS,
 ]
@@ -77,19 +67,21 @@ var _paths := PackedStringArray()
 ## 已装载的资源必须**留着强引用**：Godot 的资源缓存只是弱引用，取回后立刻丢掉引用的话资源会被释放、
 ## 缓存条目一起消失，等于没预载。实测（`ResourceLoader.has_cached`）不保留时地图／ANI／音频全部 false。
 var _retained: Array[Resource] = []
-var _threaded_welcome_total := 0
+## 直接档（`DIRECT_WELCOME_GROUPS`）的条目数：`_paths` 里这一段之后是地图档。
+var _direct_welcome_total := 0
+## 欢迎档（直接档 + 地图档）的条目数：进度条的分母，之后是后台档。
 var _welcome_total := 0
 var _index := 0
 var _finished := 0
 var _welcome_finished := 0
-var _inflight := PackedStringArray()
-var _progress: Dictionary = {}
-var _issue_index: Dictionary = {}
-var _requested_ms: Dictionary = {}
 var _planned := false
+## 三个档里声明过的全部组根：扫描时用来认出「这里是别的组的地盘」。
+var _group_roots := {}
+## 已经扫过的组根：同一个目录被写进两个档时也只扫一次。
+var _scanned_roots := {}
 
 
-## 清单顺序（测试与 `wiki\ui\startup-preload.md` 的回归点：首组是共用 UI 组件，末组是怪物 ANI）。
+## 清单顺序是测试的回归点：首组是共用 UI 组件，末组是怪物 ANI。
 func roots() -> PackedStringArray:
 	_build()
 	return _roots
@@ -116,63 +108,35 @@ func ratio() -> float:
 	_build()
 	if _welcome_total == 0:
 		return 1.0
-	var in_flight := 0.0
-	for path in _inflight:
-		if int(_issue_index[path]) < _threaded_welcome_total:
-			in_flight += clampf(float(_progress[path][0]), 0.0, 1.0)
-	return clampf((_welcome_finished + in_flight) / float(_welcome_total), 0.0, 1.0)
+	return clampf(float(_welcome_finished) / float(_welcome_total), 0.0, 1.0)
 
 
-## 每帧调一次：补满在飞的线程化请求、轮询提交，然后按预算在主线程装分帧组。
-## 请求的 `use_sub_threads` 取 false：既然已经挂 `MAX_IN_FLIGHT` 个并发请求，再开子线程没有收益
-## （全量完成 6029 ms vs 5948 ms），但会在强制终止时报几十到上百个 `ObjectDB` 泄漏实例（见 doc）。
+## 每帧调一次：先把直接档补到本帧的额度，再按同一额度推进地图档／后台档。
 func advance() -> void:
 	_build()
-	_request_more()
+	_load_until(mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _direct_welcome_total))
 	_load_paced()
 
 
-func _request_more() -> void:
-	var limit := mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _threaded_welcome_total)
+## 装载 `_index` 到 `limit` 之前的条目。每项只 load 一次并留住强引用；
+## 位置在欢迎档之内的计入进度条分子。
+func _load_until(limit: int) -> void:
 	while _index < limit:
-		var path := _paths[_index]
-		_issue_index[path] = _index
+		_retain(load(_paths[_index]))
 		_index += 1
-		_retain(load(path))
-		_count_done(path)
+		if _index <= _welcome_total:
+			_welcome_finished += 1
+		_finished += 1
 
 
-## 线程化那一档全部提交完，才开始主线程分帧那一档：避免主线程 `load()` 与工作线程同时读同一份
-## 地形／图集（缓存里同路径并发装载是实测会崩的那种组合）。
+## 直接档装完才开始地图档：地形场景会连带把 `TileSet` 读进来，和菜单／战斗 UI 挤在一帧
+## 会把欢迎页的峰值翻倍。地图档装完后同一帧继续推进后台档。
 func _load_paced() -> void:
-	if _finished < _threaded_welcome_total:
+	if _index < _direct_welcome_total:
 		return
-	var limit := mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _welcome_total)
-	while _index < limit:
-		var path := _paths[_index]
-		_issue_index[path] = _index
-		_index += 1
-		_retain(load(path))
-		_count_done(path)
+	_load_until(mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _welcome_total))
 	if _index >= _welcome_total:
-		_request_background()
-
-
-func _request_background() -> void:
-	var limit := mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _paths.size())
-	while _index < limit:
-		var path := _paths[_index]
-		_issue_index[path] = _index
-		_index += 1
-		_retain(load(path))
-		_count_done(path)
-
-
-func _drop(path: String, slot: int) -> void:
-	_inflight.remove_at(slot)
-	_progress.erase(path)
-	_requested_ms.erase(path)
-	_count_done(path)
+		_load_until(mini(_index + MAIN_THREAD_LOADS_PER_FRAME, _paths.size()))
 
 
 ## 留住强引用（`_retained` 的说明见字段定义）；空资源（加载失败）不入表。
@@ -184,14 +148,6 @@ func _retain(resource: Resource) -> void:
 ## 退出时放掉强引用：强制终止（`--quit-after`）不会走资源缓存回收，留着会报 ObjectDB 泄漏。
 func release() -> void:
 	_retained.clear()
-	_inflight.clear()
-
-
-func _count_done(path: String) -> void:
-	if int(_issue_index[path]) < _welcome_total:
-		_welcome_finished += 1
-	_finished += 1
-	_issue_index.erase(path)
 
 
 ## 扫描扩展到目录里。音频只扫流文件，地图目录同时扫地形场景与资源；其余目录只扫场景。
@@ -209,9 +165,13 @@ func _build() -> void:
 	if _planned:
 		return
 	_planned = true
-	for root in THREADED_WELCOME_GROUPS:
+	# 先把所有组根登记下来：扫外层组时要能认出哪个子目录属于别的组。
+	for groups: Array in [DIRECT_WELCOME_GROUPS, PACED_WELCOME_GROUPS, BACKGROUND_GROUPS]:
+		for root: String in groups:
+			_group_roots[root] = true
+	for root in DIRECT_WELCOME_GROUPS:
 		_append_group(root)
-	_threaded_welcome_total = _paths.size()
+	_direct_welcome_total = _paths.size()
 	for root in PACED_WELCOME_GROUPS:
 		_append_group(root)
 	_welcome_total = _paths.size()
@@ -219,7 +179,11 @@ func _build() -> void:
 		_append_group(root)
 
 
+## 同一个根只扫一次：组表里重复写同一个目录也不会让资源进清单两次。
 func _append_group(root: String) -> void:
+	if _scanned_roots.has(root):
+		return
+	_scanned_roots[root] = true
 	_roots.append(root)
 	var found := PackedStringArray()
 	_collect(root, _extensions_of(root), found)
@@ -236,4 +200,8 @@ func _collect(root: String, extensions: PackedStringArray, found: PackedStringAr
 		if extensions.has(file_name.get_extension()):
 			found.append(root.path_join(file_name))
 	for directory_name in DirAccess.get_directories_at(root):
-		_collect(root.path_join(directory_name), extensions, found)
+		var child := root.path_join(directory_name)
+		# 另一个组的根目录归那个组，本组不再往里扫。
+		if _group_roots.has(child):
+			continue
+		_collect(child, extensions, found)

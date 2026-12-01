@@ -105,9 +105,8 @@ var startup_elapsed_ms: float:
 	get: return startup_runtime.startup_elapsed_ms
 	set(value): startup_runtime.startup_elapsed_ms = value
 
-## 欢迎页进度条读的真实预载进度（0–1）：`main.gd` 每帧从 `StartupPreload.ratio()` 写入。
-## 原生 `Menu_win_Box2_DrawPROGRESS@0x4AEF8:77` 只有计时，这里多留一份真实进度当上限，
-## 见 `wiki\ui\startup-preload.md`。
+## 欢迎页进度条读的真实预载进度（0–1）：`entry.gd` 每帧从 `StartupPreload.ratio()` 写入。
+## 原生 `Menu_win_Box2_DrawPROGRESS@0x4AEF8:77` 只有计时，这里多留一份真实进度当上限。
 var startup_load_ratio := 0.0
 
 var save_slots: Array[bool]:

@@ -159,9 +159,9 @@ func _process(delta: float) -> void:
 	_render(tick.paint)
 
 
-## 预载推进：线程化组每帧轮询在飞的请求并提交（实测最坏一帧 4.3 ms），地图组按预算在主线程分帧装
-## （实测最坏一帧 27 ms）。等欢迎页首帧画出来（`_rendered_scene` 由 `_render()` 写入）再开始，
-## 免得解码负载挤进首帧；之后片头／标题／野外期间继续推进，直到清单走完。详见 `wiki\ui\startup-preload.md`。
+## 预载推进：每帧由 `StartupPreload.advance()` 同步装 3 个资源（没有工作线程；Web 单线程导出同样这么跑）。
+## 欢迎页期间装共用组件、标题 ANI、音频、战斗 UI、菜单、野外与地图，之后片头／标题／野外继续装
+## 角色与怪物 ANI。等欢迎页首帧画出来（`_rendered_scene` 由 `_render()` 写入）再开始，免得解码负载挤进首帧。
 func _advance_startup_preload() -> void:
 	if _rendered_scene < 0 or _startup_preload.is_finished():
 		return
