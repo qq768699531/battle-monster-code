@@ -138,10 +138,13 @@ func stop() -> void:
 
 
 ## 行动播完后的收尾：清掉只在行动期间有意义的状态（宿主在 `finished` 里调）。
+## `graves` 必须在这里清：原生 `Battle_Monster_procNext` 一收尾就换墓碑，
+## 留着它会让 hp 0 的对象继续按本体画到下一手开始（表现为「死了不变墓碑」）。
 func finish() -> void:
 	auxiliary.clear()
 	recoil.clear()
 	_recoil_start.clear()
+	graves.clear()
 	clear_effects()
 
 
