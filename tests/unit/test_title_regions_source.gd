@@ -50,3 +50,31 @@ func test_closing_the_menu_restores_the_full_screen_region() -> void:
 	var region: Dictionary = regions[0]
 	assert_eq([region.x, region.y, region.width, region.height, region.key],
 		[0, 0, 400, 240, TouchCode.Key.OK], "整屏 400×240、确认键")
+
+
+## 选中项的弹跳／闪光按 50 ms 一步走；关菜单再打开、从子页回标题都要从第 0 步重来
+## （原生 `Prime_Title_mKeyPressed` 与 `PrimeCanvas_SetNext` 都清 `run_counter+4`）。
+func test_reopened_or_returned_menu_restarts_the_selected_item_flash() -> void:
+	var context := _context()
+	var title: RefCounted = TitleRuntime.new()
+	title.menu_open = true
+	var paint: Dictionary = {}
+	for _step in range(30):
+		paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
+	assert_eq(_selected_item(paint).get("flash_phase"), -1, "入场跑完后闪光已停")
+	title.menu_open = false
+	title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
+	title.dispatch(context, TouchCode.Key.OK)
+	for _step in range(TitleRuntime.MENU_INTERACTIVE_STEP + 1):
+		paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
+	assert_eq(_selected_item(paint).get("flash_phase"), 0, "重开后闪光从第 0 帧重新走")
+	title.skip_menu_entrance()
+	paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
+	assert_eq(_selected_item(paint).get("flash_phase"), 0, "从子页回标题同样重走")
+
+
+func _selected_item(paint: Dictionary) -> Dictionary:
+	for item: Dictionary in paint.items:
+		if bool(item.selected):
+			return item
+	return {}

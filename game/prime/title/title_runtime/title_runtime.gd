@@ -10,7 +10,7 @@ var selected := 0
 var menu_time_s := 0.0
 ## 进入标题页后的累计时间（秒）：TOUCH THE SCREEN 的淡入淡出节奏用它。
 var title_time_s := 0.0
-## 选中项的弹跳／闪光已经走了多久（秒）：换选项时清零，原生按 50 ms 一步。
+## 选中项的弹跳／闪光已经走了多久（秒）：换选项、打开菜单、从子页回标题都清零；原生按 50 ms 一步。
 var bounce_time_s := 0.0
 
 ## 原生 `Prime_Title_DrawItem` 的入场节奏：一步 50 ms，第 7 步起可交互。
@@ -18,9 +18,15 @@ const MENU_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
 const MENU_INTERACTIVE_STEP := 7
 
 
-## 返回「跳过入场」状态：从子页回到标题时菜单已经开着，不该再播一遍入场。
+## 返回「跳过入场」状态：从子页／野外回到标题时菜单已经开着，不该再播一遍入场
+## （原生 `PrimeCanvas_SetNext` 对「进入 11–18」与「从 11–18 回 10」都把展开计数置 99）。
+## 但选中项的弹跳／闪光计数要归零：同一函数清 `run_counter+4`（外层同样清 `+0…+4`），
+## 所以返回后选中那颗按钮仍会弹一下、再闪四帧，不是整屏一动不动。
+## 跳过入场后直接落在可交互那一步之后：0.35 s 正好压在步边界上，浮点除回来是 6.999…，
+## 会被截成第 6 步（按钮还差 10% spread）。多走一步不影响画面，但不会再差一帧。
 func skip_menu_entrance() -> void:
-	menu_time_s = MENU_STEP_S * MENU_INTERACTIVE_STEP
+	menu_time_s = MENU_STEP_S * (MENU_INTERACTIVE_STEP + 1)
+	bounce_time_s = 0.0
 
 
 func prepare_paint(context: RefCounted, delta: float) -> Dictionary:
@@ -28,9 +34,11 @@ func prepare_paint(context: RefCounted, delta: float) -> Dictionary:
 	if menu_open:
 		menu_time_s += delta
 		var opening := clampi(int(menu_time_s / MENU_STEP_S), 0, 99)
+		# 高亮计数先取用再自增：原生 `Prime_Title_DrawMenu` 用 `*p_n2` 画这一帧，到 default
+		# 分支末尾才 `++*p_n2`，所以归零后的第一帧是第 0 步（弹到最高、闪光第 0 帧）。
+		var highlight := int(bounce_time_s / MENU_STEP_S)
 		if opening >= MENU_INTERACTIVE_STEP:
 			bounce_time_s += delta
-		var highlight := int(bounce_time_s / MENU_STEP_S)
 		var layout := title_layout(selected, opening, highlight)
 		return {"items": layout.items, "regions": layout.regions, "title_time_s": title_time_s}
 	menu_time_s = 0.0
@@ -101,7 +109,9 @@ func dispatch(context: RefCounted, key: int) -> void:
 		if key != 0:
 			menu_open = true
 			selected = 0
+			# 原生 `Prime_Title_mKeyPressed` 第 44–45 行：展开计数与高亮计数一起归零。
 			menu_time_s = 0.0
+			bounce_time_s = 0.0
 	elif key == TouchCode.Key.OK:
 		if selected == 1:
 			context._reset_page_state()
