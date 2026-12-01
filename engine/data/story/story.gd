@@ -775,6 +775,18 @@ func _actors() -> void:
 	_emit("actors", {"actors": progress["actors"]})
 
 
+## 原生 `Object_objRemove`：把对象移出对象池。指令（opcode 8）与 NPC 专用末帧回调都走这里。
+## 按 id 比较，不能比较字典值相等（否则会删掉内容相同的另一个演员）。
+func remove_actor(actor_id: int) -> bool:
+	var removed := _actor(actor_id)
+	if removed.is_empty():
+		return false
+	progress["actors"] = progress["actors"].filter(
+		func(entry: Dictionary) -> bool: return int(entry["id"]) != int(removed["id"]))
+	_actors()
+	return true
+
+
 func _actor(id: int) -> Dictionary:
 	var target := 0 if id <= 1 else 1000 + id % 1000 if id > 999 else id
 	for actor: Dictionary in progress["actors"]:
@@ -1427,11 +1439,8 @@ func _instruction(opcode: int, p: Array) -> bool:
 			# 所以清场之后剧情里一个跟随精灵都不显示，直到下一次地图加载／opcode 0xB 重建。
 			_emit("summons-removed")
 		Op.REMOVE_ACTOR:
-			var removed := _actor(p[0])
-			# Compare IDs, not Dictionary value equality or a fabricated actor.
-			if not removed.is_empty():
-				s["actors"] = s["actors"].filter(func(a: Dictionary) -> bool: return a["id"] != removed["id"])
-			_actors()
+			# 原生 `Object_objRemove`：指令与 NPC 专用末帧回调共用同一条移除路径。
+			remove_actor(p[0])
 		Op.PLACE_ACTOR:
 			var id: int = 0 if p[0] <= 1 else p[0]
 			var actor := _actor(id)

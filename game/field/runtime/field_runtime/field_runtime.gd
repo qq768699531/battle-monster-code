@@ -494,6 +494,7 @@ func _ready() -> void:
 	_map_effect.settled.connect(_on_map_effect_settled)
 	_actors = get_node("World/Actors")
 	_actors.connect("animation_finished", _on_actor_animation_finished)
+	_actors.connect("actor_removed", _on_actor_removed)
 	_chat_view = get_node("ChatView")
 	# 对话窗的按钮与字幕的整屏点击都由各自 Control 报上来。
 	_chat_view.key_touched.connect(_on_chat_key_touched)
@@ -2195,6 +2196,14 @@ func _on_actor_animation_finished(actor_id: int) -> void:
 func _clear_hero_gesture(hero: Dictionary) -> void:
 	hero.action = FieldAction.Hero.IDLE
 	hero.erase("animationEndMode")
+	_sync_actors()
+
+
+## 原生 `Object_objRemove`：NPC 专用末帧回调（`Field_Npc06_procNext` 的 115 等）把对象移出对象池。
+func _on_actor_removed(actor_id: int) -> void:
+	if story == null:
+		return
+	story.remove_actor(actor_id)
 	_sync_actors()
 
 

@@ -3,8 +3,9 @@ extends Node2D
 
 const ANIMATION_SCENE = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 
-## 非循环动作播完（转发 `monster_animation.animation_finished`）；循环动作每圈也会触发，
-## 调用方要按当前 action 判定。
+## 非循环动作播完（转发 `monster_animation.animation_finished`）。循环片段**不发**这个信号：
+## Godot 4 的 AnimationPlayer 只在非循环片段到达末帧时才发 `animation_finished`，所以循环位由
+## 调用方按 `art` 的结束模式给，不能拿这个信号当「一圈结束」。
 signal animation_finished
 
 var _monster: Node2D
@@ -40,12 +41,6 @@ func present(art: Dictionary, looped: bool, report: Callable,
 func set_monster_running(value: bool) -> void:
 	if _monster != null:
 		_monster.set_running(value)
-
-
-## 播放倍率（采集与受击反应用 1.2 对齐原生 50ms 帧距）。
-func set_speed(value: float) -> void:
-	if _monster != null:
-		_monster.set_speed(value)
 
 
 ## 从第一帧重播当前动作（同一条 `present` 请求会被去重，采集两遍动作用这个）。

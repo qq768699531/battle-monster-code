@@ -38,10 +38,29 @@ const TREE_OBJECT_PATH := "obj/obj_f_01"
 ## 英雄 `action` → 待机／走跑基帧（原生 `Field_Hero_procAction`）：基帧后两帧是「朝上」「朝侧」
 ## 变体，朝下直接用基帧本身。action 1／6 都是走路，10／11 是剧情用动作。
 const HERO_ACTION_BASES := {0: 0, 1: 3, 6: 3, 2: 6, 3: 9, 4: 12, 10: 25, 11: 24}
-## 原生 ANI 每游戏帧（50ms）推一帧，转换时按 0.06 秒写场景；采集动作（hero ANI 9–14）
-## 与物件受击反应用 0.06/0.05 = 1.2 倍播放，对齐原版速度。
-const NATIVE_ANI_SPEED := 1.2
-const GATHER_ANI_ACTIONS := [9, 10, 11, 12, 13, 14]
+## 场景帧距就是原生帧距（`FramePacing.NATIVE_FRAME_SECONDS`，50 ms/帧），所以播放倍率恒 1；
+## 采集命中帧与物件受击反应读的都是 `metadata/frame_index`，不按动作号补偿。
+
+## 原生 `ObjLink.callbacks` 的 `next_animation_callback_address`：只有下面这 6 个 NPC 注册了
+## 专用回调，其余走通用 `Field_Npc_procNext`（剧情动作 100..199 在末帧重播）。`Object_procNEXT`
+## 只在 `animation_end_mode == 0`（CALLBACK_OR_RESTART）时问回调；1（RESTART）直接重播、
+## 2（HOLD_LAST_FRAME）停末帧，两者都不查这张表。
+## 键是 NPC 记录号（= actor id），值是末帧之后做什么：正数换该动作号（接下一段），
+## `NEXT_IDLE` 回待机 0，`NEXT_HOLD` 停末帧（`Field_Npc07_procNext` 的 105 直接写
+## `frame_index = frame_count - 1`），`NEXT_REMOVE` 是 `Object_objRemove`。
+## 出处：`Field_Npc02/03/05/06/07/09_procNext`。
+const NEXT_IDLE := -1
+const NEXT_HOLD := -2
+const NEXT_REMOVE := -3
+const NPC_NEXT_CALLBACKS := {
+	2: {105: 106, 110: NEXT_IDLE},
+	3: {105: 106, 107: NEXT_IDLE},
+	5: {104: 105, 106: 107},
+	6: {104: NEXT_IDLE, 105: 106, 108: 109, 110: 111, 113: NEXT_IDLE, 115: NEXT_REMOVE},
+	7: {104: 104, 105: NEXT_HOLD},
+	9: {104: NEXT_IDLE, 105: NEXT_IDLE, 106: NEXT_REMOVE},
+}
+
 
 var _catalog: Object
 var _actors: Dictionary = {}
@@ -52,6 +71,12 @@ var _dialogue_speaker := -1
 ## 原生 `Field_Basic_mRun:24` 的「当前面向对象」：`Object_objNEAR(3, -1, -1, hero.x, hero.y,
 ## direction_code, 900)` 选出的最近 NPC（30 px 内的朝向上半平面）；名字条与对话目标都读它。
 var _facing_id := -1
+
+## 最近一次 `sync()` 的入参：末帧回调要在 `advance()` 里重摆姿态，只能靠这份副本。
+var _synced_actors: Array = []
+var _bindings: Array = []
+## 已播完、等 `advance()` 接手的专用末帧回调（actor id → NPC_NEXT_CALLBACKS 的值）。
+var _pending_next: Dictionary = {}
 
 
 func configure(catalog: Object) -> void:
@@ -290,7 +315,6 @@ func react_at(tile: Vector2i, from_action: int, reaction_action: int) -> bool:
 		view["reacting"] = true
 		view["action"] = reaction_action
 		view["body"] = drawing
-		view.body_node.set_speed(NATIVE_ANI_SPEED)
 		return true
 	return false
 
@@ -330,7 +354,6 @@ func _apply_map_object_revert(view: Dictionary) -> void:
 		return
 	view["action"] = revert
 	view["body"] = drawing
-	view.body_node.set_speed(1.0)
 
 
 ## 原生 `Object_objANI(obj, 177)`：宝箱换成打开的那一帧（`obj_f_99` 动作 77）。
@@ -448,6 +471,8 @@ static func layer_rect(version: int, layer: Dictionary, image: Dictionary, direc
 
 
 func sync(actors: Array, bindings: Array = []) -> void:
+	_synced_actors = actors
+	_bindings = bindings
 	if _catalog == null:
 		_catalog = get_node_or_null("/root/AssetCatalog")
 	if _catalog == null:
@@ -482,18 +507,19 @@ func sync(actors: Array, bindings: Array = []) -> void:
 				view["npc_code"] = int(binding.get("interaction_code", 0))
 				break
 		var art := field_artwork(actor, bindings)
-		var request := [art, actor.get("action", 0), actor.get("animationEndMode", 0)]
+		var end_mode := int(actor.get("animationEndMode",
+			StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
+		var next := 0
+		if end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
+			next = npc_next_action(id, int(actor.get("action", 0)))
+		var request := [art, actor.get("action", 0), end_mode]
 		if view.get("body_request") != request:
 			var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
 				and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
 			view["body_request"] = request
-			# 原生 `Object_procNEXT`：只有 `HOLD_LAST_FRAME` 停在末帧，
-			# `CALLBACK_OR_RESTART`／`RESTART` 都重播（100..199 的剧情动作在 next 回调里同样重播）。
-			view["body"] = view.body_node.present(art,
-				int(actor.get("animationEndMode", 0)) != StoryRuntime.AnimationEndMode.HOLD_LAST_FRAME,
+			view["next_action"] = next
+			view["body"] = view.body_node.present(art, animation_repeats(next, end_mode),
 				_limit, preserve_phase)
-			view.body_node.set_speed(NATIVE_ANI_SPEED \
-				if int(art.get("action", 0)) in GATHER_ANI_ACTIONS else 1.0)
 			if art.is_empty():
 				_limit("NPC %d has no confirmed artwork binding." % id)
 		_sync_emotion(view)
@@ -506,9 +532,16 @@ func sync(actors: Array, bindings: Array = []) -> void:
 
 ## 任一角色的动作播完（转发 `actor_layers.animation_finished`，附带角色号）。
 signal animation_finished(actor_id: int)
+## 专用末帧回调要求移除该对象（原生 `Object_objRemove`）；宿主负责从剧情对象表里删掉。
+signal actor_removed(actor_id: int)
 
 
 func _on_body_animation_finished(actor_id: int) -> void:
+	# 一次播完：只有带专用末帧回调的动作需要接手（重播与停末帧都不用额外动作）。
+	var view: Dictionary = _actors.get(actor_id, {})
+	var next := int(view.get("next_action", 0))
+	if next != 0:
+		_pending_next[actor_id] = next
 	animation_finished.emit(actor_id)
 
 
@@ -611,9 +644,48 @@ func restart_hero_action() -> bool:
 	return bool(view.body_node.replay())
 
 
+## 该动作的专用末帧回调（0 = 没有，按通用 `Field_Npc_procNext` 重播）。
+static func npc_next_action(actor_id: int, action: int) -> int:
+	return int(NPC_NEXT_CALLBACKS.get(actor_id, {}).get(action, 0))
+
+
+## 片段该不该循环：停末帧、以及「播一遍后由回调接手」都不循环，其余（含 RESTART）循环。
+static func animation_repeats(next: int, end_mode: int) -> bool:
+	if end_mode == StoryRuntime.AnimationEndMode.HOLD_LAST_FRAME:
+		return false
+	return next == 0
+
+
+## 专用末帧回调的后半段：接下一段／回待机／移除对象。放在 `advance()` 开头应用，
+## 不在 AnimationPlayer 的回调栈里重摆动作（与 `_apply_map_object_revert` 同一条理由）。
+func _apply_pending_animation_next() -> void:
+	if _pending_next.is_empty():
+		return
+	var pending := _pending_next
+	_pending_next = {}
+	for actor_id: int in pending:
+		var view: Dictionary = _actors.get(actor_id, {})
+		if view.is_empty():
+			continue
+		var actor: Dictionary = view["actor"]
+		match int(pending[actor_id]):
+			NEXT_REMOVE:
+				actor_removed.emit(actor_id)
+				continue
+			NEXT_HOLD:
+				continue
+			NEXT_IDLE:
+				actor["action"] = FieldAction.Hero.IDLE
+				actor.erase("animationEndMode")
+			_:
+				actor["action"] = int(pending[actor_id])
+	sync(_synced_actors, _bindings)
+
+
 func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = true) -> void:
 	if not is_finite(delta) or delta < 0:
 		return
+	_apply_pending_animation_next()
 	_refresh_facing()
 	for view: Dictionary in _map_objects:
 		_apply_map_object_revert(view)

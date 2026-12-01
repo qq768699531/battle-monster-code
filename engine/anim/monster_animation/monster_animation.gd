@@ -33,11 +33,8 @@ var _direction := 0
 var _action := -1
 var _looped := true
 var _running := true
-## 播放倍率（只影响时间推进，不影响按位移驱动的步态）。
-var _speed := 1.0
 var _player: AnimationPlayer
 var _source_materials: Dictionary = {}
-var _clip_loops: Dictionary = {}
 var _gray_materials: Dictionary = {}
 var _grayscale := false
 var _manual := false
@@ -285,7 +282,6 @@ func clear() -> void:
 	_player = null
 	_action = -1
 	_source_materials.clear()
-	_clip_loops.clear()
 	_gray_materials.clear()
 	# 新场景的材质是原件，灰度状态必须重新从关开始。
 	_grayscale = false
@@ -328,9 +324,6 @@ func _attach_library(identity: String, looped: bool) -> void:
 	if _player.get_animation_library(&"") != target:
 		_player.remove_animation_library(&"")
 		_player.add_animation_library(&"", target)
-	_clip_loops.clear()
-	for clip_name in _player.get_animation_list():
-		_clip_loops[clip_name] = _player.get_animation(clip_name).loop_mode
 
 
 func frame_count(action: int) -> int:
@@ -359,13 +352,7 @@ func set_manual(value: bool) -> void:
 
 func advance(delta: float) -> void:
 	if _player != null and _running and is_visible_in_tree():
-		_player.advance(delta * _speed)
-
-
-## 播放倍率：原生 ANI 每游戏帧（50ms）推一帧，转换场景按 0.06 秒一帧；
-## 需要对齐原版速度的片段（采集 / 矿石与树的受击反应）按 0.06/0.05 = 1.2 倍推进。
-func set_speed(value: float) -> void:
-	_speed = value if is_finite(value) and value > 0.0 else 1.0
+		_player.advance(delta)
 
 
 ## 按实际位移推进步态。只有走跑片段声明了 cycle_distance；待机与剧情动作没有步态，

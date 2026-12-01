@@ -77,7 +77,3 @@ func test_harvest_rhythm_constants() -> void:
 	assert_eq(MapItem.harvest_limit(MapItem.Kind.NONE), 0, "非采集种类没有收获上限")
 	assert_eq([MapItem.MINE_HIT_FRAME, MapItem.SHAKE_HIT_FRAME], [6, 6],
 		"两遍动作都在第 6 帧命中（原生命中帧）")
-	assert_eq(FieldActors.NATIVE_ANI_SPEED, 1.2,
-		"转换场景按 0.06 秒一帧，原生是 50ms 一帧，采集按 1.2 倍速播")
-	assert_true(9 in FieldActors.GATHER_ANI_ACTIONS and 14 in FieldActors.GATHER_ANI_ACTIONS,
-		"hero ANI 9–14 是动作 3／4 的三方向变体")

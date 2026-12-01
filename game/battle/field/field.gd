@@ -36,10 +36,9 @@ const CAPTURE_FADE_OUT := [192, 128, 64, 0]
 ## `extended_state[534]`（淡入）档：1..4 → 64／128／192／256，之后保持不透明。
 const CAPTURE_FADE_IN := [64, 128, 192, 256]
 ## 主角投球：`Battle_Hero_resLOAD` 载入 `hero/h_b_01`，`Battle_Hero_procAction` 把
-## animation_id 18 映射成 ANI 动作 1；导出场景按 0.06 秒一帧，原生每游戏帧（0.05）推一帧。
+## animation_id 18 映射成 ANI 动作 1；场景帧距就是原生帧距（0.05 秒），播放倍率恒 1。
 const CAPTURE_HERO_IDENTITY := "hero/h_b_01"
 const CAPTURE_THROW_ACTION := 1
-const CAPTURE_ANIMATION_SPEED := 1.2
 const DamageNumber := preload("res://game/battle/presentation/damage_number/damage_number.gd")
 ## 战斗加载的镜头焦点：`BattleCanvas_load:39-40` 把它写进 `BattleData + 41318／41319`
 ## 后调 `Battle_mapCAMERA(202, 244, 1)`。全库只有这一处写那份焦点（`probe_ida.writers`），
@@ -828,7 +827,6 @@ func capture_frame(stage: int, frame: int) -> void:
 	if not _capture_hero:
 		_capture_hero = true
 		$CaptureHero.visible = true
-		$CaptureHero.set_speed(CAPTURE_ANIMATION_SPEED)
 		$CaptureHero.present(CAPTURE_HERO_IDENTITY, AniAction.Clip.IDLE,
 			BattleSide.Code.PLAYER, true)
 	if stage == BattleModel.CaptureStage.THROW and not _capture_throw_started:

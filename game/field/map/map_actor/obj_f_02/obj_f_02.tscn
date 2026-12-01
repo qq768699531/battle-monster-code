@@ -236,8 +236,8 @@ shader_parameter/native_alpha = 5
 
 [sub_resource type="Animation" id="RESET"]
 resource_name = "RESET"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 0
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -16, 39, 30)
@@ -549,8 +549,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_000"]
 resource_name = "action_000"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -16, 39, 30)
@@ -862,8 +862,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_001"]
 resource_name = "action_001"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -16, 39, 32)
@@ -1175,8 +1175,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_002"]
 resource_name = "action_002"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -14, 20, 23)
@@ -1488,8 +1488,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_003"]
 resource_name = "action_003"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -14, 20, 23)
@@ -1801,8 +1801,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_004"]
 resource_name = "action_004"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -15, 30, 26)
@@ -2114,8 +2114,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_005"]
 resource_name = "action_005"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-21, -15, 27, 26)
@@ -2427,8 +2427,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_006"]
 resource_name = "action_006"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -15, 30, 26)
@@ -2740,8 +2740,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_007"]
 resource_name = "action_007"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-21, -15, 27, 26)
@@ -3053,8 +3053,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_008"]
 resource_name = "action_008"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-6, -9, 31, 25)
@@ -3366,8 +3366,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_009"]
 resource_name = "action_009"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -14, 35, 22)
@@ -3679,8 +3679,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_010"]
 resource_name = "action_010"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-14, -16, 55, 32)
@@ -3992,8 +3992,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_011"]
 resource_name = "action_011"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-28, -16, 52, 32)
@@ -4305,8 +4305,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_012"]
 resource_name = "action_012"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, 0, 38, 15)
@@ -4618,8 +4618,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_013"]
 resource_name = "action_013"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -16, 40, 32)
@@ -4931,8 +4931,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_014"]
 resource_name = "action_014"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-31, -16, 37, 33)
@@ -5244,8 +5244,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_015"]
 resource_name = "action_015"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-46, -80, 108, 96)
@@ -5557,8 +5557,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_016"]
 resource_name = "action_016"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-46, -109, 108, 125)
@@ -5575,7 +5575,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -5728,7 +5728,7 @@ tracks/18/type = "value"
 tracks/18/path = NodePath("Layer004:texture")
 tracks/18/interp = 0
 tracks/18/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture25"), SubResource("Atlas_Texture26"), SubResource("Atlas_Texture27"), SubResource("Atlas_Texture28"), SubResource("Atlas_Texture29"), SubResource("Atlas_Texture30")]
@@ -5737,7 +5737,7 @@ tracks/19/type = "value"
 tracks/19/path = NodePath("Layer004:transform")
 tracks/19/interp = 0
 tracks/19/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -10, -106), Transform2D(1, 0, 0, 1, -14, -109), Transform2D(1, 0, 0, 1, -14, -89), Transform2D(1, 0, 0, 1, -12, -97), Transform2D(1, 0, 0, 1, -13, -102), Transform2D(1, 0, 0, 1, -11, -104)]
@@ -5870,8 +5870,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_017"]
 resource_name = "action_017"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-26, -64, 105, 80)
@@ -6183,8 +6183,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_018"]
 resource_name = "action_018"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-26, -109, 105, 125)
@@ -6201,7 +6201,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -6426,7 +6426,7 @@ tracks/26/type = "value"
 tracks/26/path = NodePath("Layer006:texture")
 tracks/26/interp = 0
 tracks/26/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture25"), SubResource("Atlas_Texture26"), SubResource("Atlas_Texture27"), SubResource("Atlas_Texture28"), SubResource("Atlas_Texture29"), SubResource("Atlas_Texture30")]
@@ -6435,7 +6435,7 @@ tracks/27/type = "value"
 tracks/27/path = NodePath("Layer006:transform")
 tracks/27/interp = 0
 tracks/27/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 5, -106), Transform2D(1, 0, 0, 1, 1, -109), Transform2D(1, 0, 0, 1, 1, -89), Transform2D(1, 0, 0, 1, 3, -97), Transform2D(1, 0, 0, 1, 2, -102), Transform2D(1, 0, 0, 1, 4, -104)]
@@ -6496,8 +6496,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_019"]
 resource_name = "action_019"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-68, -67, 102, 83)
@@ -6809,8 +6809,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_020"]
 resource_name = "action_020"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-68, -109, 102, 125)
@@ -6827,7 +6827,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -7088,7 +7088,7 @@ tracks/30/type = "value"
 tracks/30/path = NodePath("Layer007:texture")
 tracks/30/interp = 0
 tracks/30/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture25"), SubResource("Atlas_Texture26"), SubResource("Atlas_Texture27"), SubResource("Atlas_Texture28"), SubResource("Atlas_Texture29"), SubResource("Atlas_Texture30")]
@@ -7097,7 +7097,7 @@ tracks/31/type = "value"
 tracks/31/path = NodePath("Layer007:transform")
 tracks/31/interp = 0
 tracks/31/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -38, -106), Transform2D(1, 0, 0, 1, -42, -109), Transform2D(1, 0, 0, 1, -42, -89), Transform2D(1, 0, 0, 1, -40, -97), Transform2D(1, 0, 0, 1, -41, -102), Transform2D(1, 0, 0, 1, -39, -104)]
@@ -7122,8 +7122,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_021"]
 resource_name = "action_021"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-32, -64, 92, 77)
@@ -7435,8 +7435,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_022"]
 resource_name = "action_022"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-32, -109, 92, 122)
@@ -7453,7 +7453,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -7534,7 +7534,7 @@ tracks/10/type = "value"
 tracks/10/path = NodePath("Layer002:texture")
 tracks/10/interp = 0
 tracks/10/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture25"), SubResource("Atlas_Texture26"), SubResource("Atlas_Texture27"), SubResource("Atlas_Texture28"), SubResource("Atlas_Texture29"), SubResource("Atlas_Texture30")]
@@ -7543,7 +7543,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -11, -106), Transform2D(1, 0, 0, 1, -15, -109), Transform2D(1, 0, 0, 1, -15, -89), Transform2D(1, 0, 0, 1, -13, -97), Transform2D(1, 0, 0, 1, -14, -102), Transform2D(1, 0, 0, 1, -12, -104)]
@@ -7748,8 +7748,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_023"]
 resource_name = "action_023"
-length = 0.24
-step = 0.06
+length = 0.2
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 4
 metadata/bounds = Rect2(-5, -26, 30, 40)
@@ -7766,7 +7766,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3]
@@ -7847,7 +7847,7 @@ tracks/10/type = "value"
 tracks/10/path = NodePath("Layer002:texture")
 tracks/10/interp = 0
 tracks/10/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture44"), SubResource("Atlas_Texture46"), SubResource("Atlas_Texture48"), SubResource("Atlas_Texture49")]
@@ -7856,7 +7856,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 2, -23), Transform2D(1, 0, 0, 1, 2, -24), Transform2D(1, 0, 0, 1, 2, -25), Transform2D(1, 0, 0, 1, 2, -26)]
@@ -7883,7 +7883,7 @@ tracks/14/type = "value"
 tracks/14/path = NodePath("Layer003:texture")
 tracks/14/interp = 0
 tracks/14/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture45"), SubResource("Atlas_Texture47"), SubResource("Atlas_Texture45"), SubResource("Atlas_Texture47")]
@@ -7892,7 +7892,7 @@ tracks/15/type = "value"
 tracks/15/path = NodePath("Layer003:transform")
 tracks/15/interp = 0
 tracks/15/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -5, -26), Transform2D(1, 0, 0, 1, -3, -24), Transform2D(1, 0, 0, 1, -5, -26), Transform2D(1, 0, 0, 1, -3, -24)]
@@ -8061,8 +8061,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_024"]
 resource_name = "action_024"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-13, -50, 61, 67)
@@ -8374,8 +8374,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_025"]
 resource_name = "action_025"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-13, -52, 61, 71)
@@ -8392,7 +8392,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -8410,7 +8410,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -5, -14), Transform2D(1, 0, 0, 1, -5, -12), Transform2D(1, 0, 0, 1, -5, -16), Transform2D(1, 0, 0, 1, -5, -13), Transform2D(1, 0, 0, 1, -5, -14)]
@@ -8446,7 +8446,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -2, -10), Transform2D(1, 0, 0, 1, -2, -8), Transform2D(1, 0, 0, 1, -2, -12), Transform2D(1, 0, 0, 1, -2, -9), Transform2D(1, 0, 0, 1, -2, -10)]
@@ -8482,7 +8482,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -13, -50), Transform2D(1, 0, 0, 1, -13, -48), Transform2D(1, 0, 0, 1, -13, -52), Transform2D(1, 0, 0, 1, -13, -49), Transform2D(1, 0, 0, 1, -13, -50)]
@@ -8687,8 +8687,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_026"]
 resource_name = "action_026"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-13, -52, 61, 71)
@@ -8705,7 +8705,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -8723,7 +8723,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -5, -16), Transform2D(1, 0, 0, 1, -5, -12), Transform2D(1, 0, 0, 1, -5, -15), Transform2D(1, 0, 0, 1, -5, -14)]
@@ -8759,7 +8759,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -2, -12), Transform2D(1, 0, 0, 1, -2, -8), Transform2D(1, 0, 0, 1, -2, -11), Transform2D(1, 0, 0, 1, -2, -10)]
@@ -8795,7 +8795,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -13, -52), Transform2D(1, 0, 0, 1, -13, -48), Transform2D(1, 0, 0, 1, -13, -51), Transform2D(1, 0, 0, 1, -13, -50)]
@@ -9000,8 +9000,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_027"]
 resource_name = "action_027"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-15, -50, 65, 67)
@@ -9018,7 +9018,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -9036,7 +9036,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -7, -14), Transform2D(1, 0, 0, 1, -3, -14), Transform2D(1, 0, 0, 1, -6, -14), Transform2D(1, 0, 0, 1, -5, -14)]
@@ -9072,7 +9072,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -4, -10), Transform2D(1, 0, 0, 1, 0, -10), Transform2D(1, 0, 0, 1, -3, -10), Transform2D(1, 0, 0, 1, -2, -10)]
@@ -9108,7 +9108,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -15, -50), Transform2D(1, 0, 0, 1, -11, -50), Transform2D(1, 0, 0, 1, -14, -50), Transform2D(1, 0, 0, 1, -13, -50)]
@@ -9313,8 +9313,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_028"]
 resource_name = "action_028"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-15, -50, 65, 67)
@@ -9331,7 +9331,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -9349,7 +9349,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -3, -14), Transform2D(1, 0, 0, 1, -7, -14), Transform2D(1, 0, 0, 1, -4, -14), Transform2D(1, 0, 0, 1, -5, -14)]
@@ -9385,7 +9385,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, 0, -10), Transform2D(1, 0, 0, 1, -4, -10), Transform2D(1, 0, 0, 1, -1, -10), Transform2D(1, 0, 0, 1, -2, -10)]
@@ -9421,7 +9421,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -11, -50), Transform2D(1, 0, 0, 1, -15, -50), Transform2D(1, 0, 0, 1, -12, -50), Transform2D(1, 0, 0, 1, -13, -50)]
@@ -9626,8 +9626,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_029"]
 resource_name = "action_029"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-34, -50, 66, 67)
@@ -9939,8 +9939,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_030"]
 resource_name = "action_030"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-34, -52, 66, 71)
@@ -9957,7 +9957,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -9975,7 +9975,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -18, -11), Transform2D(1, 0, 0, 1, -18, -15), Transform2D(1, 0, 0, 1, -18, -12), Transform2D(1, 0, 0, 1, -18, -13)]
@@ -10011,7 +10011,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 3, -8), Transform2D(-1, 0, 0, 1, 3, -12), Transform2D(-1, 0, 0, 1, 3, -9), Transform2D(-1, 0, 0, 1, 3, -10)]
@@ -10047,7 +10047,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 14, -48), Transform2D(-1, 0, 0, 1, 14, -52), Transform2D(-1, 0, 0, 1, 14, -49), Transform2D(-1, 0, 0, 1, 14, -50)]
@@ -10252,8 +10252,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_031"]
 resource_name = "action_031"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-34, -52, 66, 71)
@@ -10270,7 +10270,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -10288,7 +10288,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -18, -15), Transform2D(1, 0, 0, 1, -18, -11), Transform2D(1, 0, 0, 1, -18, -14), Transform2D(1, 0, 0, 1, -18, -13)]
@@ -10324,7 +10324,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 3, -12), Transform2D(-1, 0, 0, 1, 3, -8), Transform2D(-1, 0, 0, 1, 3, -11), Transform2D(-1, 0, 0, 1, 3, -10)]
@@ -10360,7 +10360,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 14, -52), Transform2D(-1, 0, 0, 1, 14, -48), Transform2D(-1, 0, 0, 1, 14, -51), Transform2D(-1, 0, 0, 1, 14, -50)]
@@ -10565,8 +10565,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_032"]
 resource_name = "action_032"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-36, -50, 70, 67)
@@ -10583,7 +10583,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -10601,7 +10601,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -20, -13), Transform2D(1, 0, 0, 1, -16, -13), Transform2D(1, 0, 0, 1, -19, -13), Transform2D(1, 0, 0, 1, -18, -13)]
@@ -10637,7 +10637,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 1, -10), Transform2D(-1, 0, 0, 1, 5, -10), Transform2D(-1, 0, 0, 1, 2, -10), Transform2D(-1, 0, 0, 1, 3, -10)]
@@ -10673,7 +10673,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 12, -50), Transform2D(-1, 0, 0, 1, 16, -50), Transform2D(-1, 0, 0, 1, 13, -50), Transform2D(-1, 0, 0, 1, 14, -50)]
@@ -10878,8 +10878,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_033"]
 resource_name = "action_033"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-36, -50, 70, 67)
@@ -10896,7 +10896,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -10914,7 +10914,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -16, -13), Transform2D(1, 0, 0, 1, -20, -13), Transform2D(1, 0, 0, 1, -17, -13), Transform2D(1, 0, 0, 1, -18, -13)]
@@ -10950,7 +10950,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 5, -10), Transform2D(-1, 0, 0, 1, 1, -10), Transform2D(-1, 0, 0, 1, 4, -10), Transform2D(-1, 0, 0, 1, 3, -10)]
@@ -10986,7 +10986,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 16, -50), Transform2D(-1, 0, 0, 1, 12, -50), Transform2D(-1, 0, 0, 1, 15, -50), Transform2D(-1, 0, 0, 1, 14, -50)]
@@ -11191,8 +11191,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_034"]
 resource_name = "action_034"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-18, -58, 69, 73)
@@ -11504,8 +11504,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_035"]
 resource_name = "action_035"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-18, -60, 69, 77)
@@ -11522,7 +11522,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -11540,7 +11540,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -6, -13), Transform2D(1, 0, 0, 1, -6, -17), Transform2D(1, 0, 0, 1, -6, -14), Transform2D(1, 0, 0, 1, -6, -15)]
@@ -11576,7 +11576,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -7, -14), Transform2D(1, 0, 0, 1, -7, -18), Transform2D(1, 0, 0, 1, -7, -15), Transform2D(1, 0, 0, 1, -7, -16)]
@@ -11612,7 +11612,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -18, -56), Transform2D(1, 0, 0, 1, -18, -60), Transform2D(1, 0, 0, 1, -18, -57), Transform2D(1, 0, 0, 1, -18, -58)]
@@ -11817,8 +11817,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_036"]
 resource_name = "action_036"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-18, -60, 69, 77)
@@ -11835,7 +11835,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -11853,7 +11853,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -6, -17), Transform2D(1, 0, 0, 1, -6, -13), Transform2D(1, 0, 0, 1, -6, -16), Transform2D(1, 0, 0, 1, -6, -15)]
@@ -11889,7 +11889,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -7, -18), Transform2D(1, 0, 0, 1, -7, -14), Transform2D(1, 0, 0, 1, -7, -17), Transform2D(1, 0, 0, 1, -7, -16)]
@@ -11925,7 +11925,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -18, -60), Transform2D(1, 0, 0, 1, -18, -56), Transform2D(1, 0, 0, 1, -18, -59), Transform2D(1, 0, 0, 1, -18, -58)]
@@ -12130,8 +12130,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_037"]
 resource_name = "action_037"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-20, -58, 73, 73)
@@ -12148,7 +12148,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -12166,7 +12166,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -8, -15), Transform2D(1, 0, 0, 1, -4, -15), Transform2D(1, 0, 0, 1, -7, -15), Transform2D(1, 0, 0, 1, -6, -15)]
@@ -12202,7 +12202,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -9, -16), Transform2D(1, 0, 0, 1, -5, -16), Transform2D(1, 0, 0, 1, -8, -16), Transform2D(1, 0, 0, 1, -7, -16)]
@@ -12238,7 +12238,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -20, -58), Transform2D(1, 0, 0, 1, -16, -58), Transform2D(1, 0, 0, 1, -19, -58), Transform2D(1, 0, 0, 1, -18, -58)]
@@ -12443,8 +12443,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_038"]
 resource_name = "action_038"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-20, -58, 73, 73)
@@ -12461,7 +12461,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -12479,7 +12479,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -4, -15), Transform2D(1, 0, 0, 1, -8, -15), Transform2D(1, 0, 0, 1, -5, -15), Transform2D(1, 0, 0, 1, -6, -15)]
@@ -12515,7 +12515,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -5, -16), Transform2D(1, 0, 0, 1, -9, -16), Transform2D(1, 0, 0, 1, -6, -16), Transform2D(1, 0, 0, 1, -7, -16)]
@@ -12551,7 +12551,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -16, -58), Transform2D(1, 0, 0, 1, -20, -58), Transform2D(1, 0, 0, 1, -17, -58), Transform2D(1, 0, 0, 1, -18, -58)]
@@ -12756,8 +12756,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_039"]
 resource_name = "action_039"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-33, -58, 76, 73)
@@ -13069,8 +13069,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_040"]
 resource_name = "action_040"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-33, -60, 76, 77)
@@ -13087,7 +13087,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -13105,7 +13105,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -13, -14), Transform2D(1, 0, 0, 1, -13, -18), Transform2D(1, 0, 0, 1, -13, -15), Transform2D(1, 0, 0, 1, -13, -16)]
@@ -13141,7 +13141,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 8, -14), Transform2D(-1, 0, 0, 1, 8, -18), Transform2D(-1, 0, 0, 1, 8, -15), Transform2D(-1, 0, 0, 1, 8, -16)]
@@ -13177,7 +13177,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 19, -56), Transform2D(-1, 0, 0, 1, 19, -60), Transform2D(-1, 0, 0, 1, 19, -57), Transform2D(-1, 0, 0, 1, 19, -58)]
@@ -13382,8 +13382,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_041"]
 resource_name = "action_041"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-33, -60, 76, 77)
@@ -13400,7 +13400,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -13418,7 +13418,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -13, -18), Transform2D(1, 0, 0, 1, -13, -14), Transform2D(1, 0, 0, 1, -13, -17), Transform2D(1, 0, 0, 1, -13, -16)]
@@ -13454,7 +13454,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 8, -18), Transform2D(-1, 0, 0, 1, 8, -14), Transform2D(-1, 0, 0, 1, 8, -17), Transform2D(-1, 0, 0, 1, 8, -16)]
@@ -13490,7 +13490,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 19, -60), Transform2D(-1, 0, 0, 1, 19, -56), Transform2D(-1, 0, 0, 1, 19, -59), Transform2D(-1, 0, 0, 1, 19, -58)]
@@ -13695,8 +13695,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_042"]
 resource_name = "action_042"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-35, -58, 80, 73)
@@ -13713,7 +13713,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -13731,7 +13731,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -15, -16), Transform2D(1, 0, 0, 1, -11, -16), Transform2D(1, 0, 0, 1, -14, -16), Transform2D(1, 0, 0, 1, -13, -16)]
@@ -13767,7 +13767,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 6, -16), Transform2D(-1, 0, 0, 1, 10, -16), Transform2D(-1, 0, 0, 1, 7, -16), Transform2D(-1, 0, 0, 1, 8, -16)]
@@ -13803,7 +13803,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 17, -58), Transform2D(-1, 0, 0, 1, 21, -58), Transform2D(-1, 0, 0, 1, 18, -58), Transform2D(-1, 0, 0, 1, 19, -58)]
@@ -14008,8 +14008,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_043"]
 resource_name = "action_043"
-length = 0.36
-step = 0.06
+length = 0.3
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 6
 metadata/bounds = Rect2(-35, -58, 80, 73)
@@ -14026,7 +14026,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5]
@@ -14044,7 +14044,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -11, -16), Transform2D(1, 0, 0, 1, -15, -16), Transform2D(1, 0, 0, 1, -12, -16), Transform2D(1, 0, 0, 1, -13, -16)]
@@ -14080,7 +14080,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 10, -16), Transform2D(-1, 0, 0, 1, 6, -16), Transform2D(-1, 0, 0, 1, 9, -16), Transform2D(-1, 0, 0, 1, 8, -16)]
@@ -14116,7 +14116,7 @@ tracks/11/type = "value"
 tracks/11/path = NodePath("Layer002:transform")
 tracks/11/interp = 0
 tracks/11/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(-1, 0, 0, 1, 21, -58), Transform2D(-1, 0, 0, 1, 17, -58), Transform2D(-1, 0, 0, 1, 20, -58), Transform2D(-1, 0, 0, 1, 19, -58)]
@@ -14321,8 +14321,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_044"]
 resource_name = "action_044"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-16, -36, 55, 53)
@@ -14634,8 +14634,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_045"]
 resource_name = "action_045"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-18, -36, 46, 52)
@@ -14947,8 +14947,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_046"]
 resource_name = "action_046"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(0, -12, 27, 25)
@@ -15260,8 +15260,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_047"]
 resource_name = "action_047"
-length = 0.06
-step = 0.06
+length = 0.05
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 1
 metadata/bounds = Rect2(-20, -12, 29, 25)
@@ -15573,8 +15573,8 @@ tracks/33/keys = {
 }
 [sub_resource type="Animation" id="action_048"]
 resource_name = "action_048"
-length = 0.6
-step = 0.06
+length = 0.5
+step = 0.05
 loop_mode = 1
 metadata/frame_count = 10
 metadata/bounds = Rect2(-3, -27, 8, 33)
@@ -15591,7 +15591,7 @@ tracks/1/type = "value"
 tracks/1/path = NodePath(".:metadata/frame_index")
 tracks/1/interp = 0
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.48, 0.54),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -15600,7 +15600,7 @@ tracks/2/type = "value"
 tracks/2/path = NodePath("Layer000:texture")
 tracks/2/interp = 0
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.54),
+"times": PackedFloat32Array(0, 0.45),
 "transitions": PackedFloat32Array(1, 1),
 "update": 1,
 "values": [SubResource("Atlas_Texture66"), SubResource("Atlas_Texture68")]
@@ -15609,7 +15609,7 @@ tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
 tracks/3/interp = 0
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.3, 0.36),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.25, 0.3),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -3, 1), Transform2D(1, 0, 0, 1, -3, 2), Transform2D(1, 0, 0, 1, -3, 1), Transform2D(1, 0, 0, 1, -3, 2), Transform2D(1, 0, 0, 1, -3, 1)]
@@ -15645,7 +15645,7 @@ tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
 tracks/7/interp = 0
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [Transform2D(1, 0, 0, 1, -3, -27), Transform2D(1, 0, 0, 1, -3, -3), Transform2D(1, 0, 0, 1, -3, -4), Transform2D(1, 0, 0, 1, -3, -14), Transform2D(1, 0, 0, 1, -3, -15), Transform2D(1, 0, 0, 1, -3, -3), Transform2D(1, 0, 0, 1, -3, -6), Transform2D(1, 0, 0, 1, -3, -4)]
@@ -15663,7 +15663,7 @@ tracks/9/type = "value"
 tracks/9/path = NodePath("Layer001:material")
 tracks/9/interp = 0
 tracks/9/keys = {
-"times": PackedFloat32Array(0, 0.48, 0.54),
+"times": PackedFloat32Array(0, 0.4, 0.45),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Blend88"), SubResource("Blend168")]
