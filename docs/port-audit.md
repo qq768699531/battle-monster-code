@@ -34,7 +34,7 @@
 | 旧路径 | 去处 | 理由 |
 | --- | --- | --- |
 | `assets/`（lib、res、sources、classes.dex、resources.arsc，34 MB） | `decompile/apk/` | APK 解包产物 |
-| `legacy/assets/`（原版资源目录，21.5 MB） | `decompile/native-assets/` | 原版美术音频，本仓库 README 明确不入库 |
+| `legacy/assets/`（原版资源目录，21.5 MB） | `decompile/native-assets/` | 原生素材留在解包仓库；本仓库只收转换后的 webp／ogg／字体 |
 | `script/ida_snapshot/`（6 MB）＋ `probe_ida.py` | `decompile/ida/` | IDA 伪代码快照 |
 | `script/export_*.py`、`convert_ani.py`、`parse_qstlist.py`、`ani_actions.py`、`glyph-unicode-map.json` | `decompile/tools/` | 读原版数据格式的导出器 |
 | `script/legacy/`（64 个格式解析器）、`script/patch/` | `decompile/tools/` | 原版格式与 APK 补丁 |
@@ -48,8 +48,8 @@
 | `skills/`（83 个文件，vendored MIT） | 未迁 | 方法论已被本会话的技能体系覆盖 |
 | `.beads/`（462 MB 的 issue 库） | 未迁 | 本地状态，且与新工作流不一致 |
 
-`legacy/` 其余路径、`assets/` 旧规则见旧仓库 `.gitignore`：原版资源在旧仓库是**入库**的，
-本仓库按 README 的入库范围改为**一律不入库**，只保留本地补齐（见 [assets.md](assets.md)）。
+`legacy/` 其余路径、`assets/` 旧规则见旧仓库 `.gitignore`：原版资源在旧仓库是**入库**的；
+本仓库只收运行期用到的转换产物（webp／ogg／ttf，见 [assets.md](assets.md)），原始 APK 解包产物不入库。
 
 ## 三、连带修掉的问题
 

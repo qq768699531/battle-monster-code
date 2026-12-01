@@ -18,7 +18,7 @@ game/            玩法模块（每个模块内部按子域分组）
 content/         美术与音频内容
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
-  audio/         audio_manager 与本地 ogg
+  audio/         audio_manager 与 ogg 音频
 
 tests/           GUT 用例与测试脚本
 tools/           自有工具（资源轮廓、本地服务），带 .gdignore 不被引擎扫描

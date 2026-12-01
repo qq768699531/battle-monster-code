@@ -22,7 +22,7 @@ engine/ui/number/
   ui_number.webp    数字图集，由预设场景自身持有
 engine/ui/theme/
   ui_theme.tres     全局主题（字号、字体槽位）
-  boutique-*.ttf    原版字体，本地补齐
+  boutique-*.ttf    原版字体
 ```
 
 ## 顶层目录
@@ -44,9 +44,10 @@ engine/ui/theme/
 | 路径 | 入库 | 说明 |
 | --- | --- | --- |
 | `**/*.tscn` `**/*.gd` `**/*.tres` `**/*.gdshader` | 是 | 场景、脚本、数据表、着色器 |
-| `**/*.webp` `**/*.png` `**/*.jpg` | 否 | 原版美术与平台图标，版权归原开发方，本地补齐 |
-| `audio/ogg/*.ogg` `core/theme/*.ttf` | 否 | 原版音频与字体 |
-| `**/*.import` | 否 | Godot 导入缓存 |
+| `**/*.webp` `**/*.ogg` `**/*.ttf` | 是 | 图集、音频与原版字体，随仓库提供 |
+| `engine/ui/theme/*.ttf.import` | 是 | 字体导入参数决定点阵字形，单独入库（其余 `.import` 仍不收） |
+| `**/*.png` `**/*.jpg` | 否 | 美术资源统一为无损 WebP，不再收 png/jpg |
+| `**/*.import`（字体例外）| 否 | Godot 导入缓存 |
 
 ## 精灵图约定
 
@@ -60,26 +61,16 @@ engine/ui/theme/
   共 6,038 帧；`ResourceCatalog.load_sprite()` 据此切 `AtlasTexture`。
 - 通用组件自带图集（如 `core/number/number_*.tscn`），其余场景实例化组件，而不是各自引用贴图。
 
-## 本地补齐二进制资源
+## 资源随仓库提供
 
-克隆后只有场景/脚本/数据，运行前把原版资源按原相对路径放回：
-
-```text
-<各功能目录>/<对象>/<对象>.webp
-audio/ogg/*.ogg
-core/theme/*.ttf
-```
-
-放好后导入一次：
+贴图、音频与字体都已入库，克隆后导入一次即可运行，不需要另行准备资源：
 
 ```powershell
 godot --headless --path . --import
 ```
 
-## 缺资源时的表现
-
-缺图集或字体时启动会打印 `Failed loading resource: res://...`，场景仍可加载，对应视觉元素为空。
-这不是代码缺陷。
+字体是唯一需要跟仓库走的导入配置：`engine/ui/theme/*.ttf.import` 单独入库（其余 `.import` 仍不收），
+因为它的导入参数决定点阵字形，丢了会渲染成抗锯齿字形。参数见文末。
 
 ## 文本表
 
@@ -396,11 +387,11 @@ field/map_actor/obj_f_01  obj_f_02  obj_f_03  obj_f_04  obj_f_07  obj_f_89  obj_
   运行时用的是 `obj_f` 资源路径 + `actor_layers`，不要把这些 `.tscn` 当交互入口或删除。
 - `obj/obj_f_89` 是 `obj_f_02` / `obj_f_04` 共用的帧包。
 
-## 字体导入参数（本地，不入库）
+## 字体导入参数（随仓库提供）
 
-`core/theme/*.ttf.import` 按约定不入库（`**/*.import`），但它的参数**决定点阵字形的渲染**。
-新环境首次导入后，必须把 `core/theme/boutique-bitmap-regular-proportional-10px-round.ttf.import`
-的 `[params]` 改成与原版一致：
+`engine/ui/theme/*.ttf.import` 是唯一入库的 `.import`（其余按 `**/*.import` 不收），它的参数**决定点阵字形的渲染**。
+新环境导入后如果被覆盖回默认值，把 `engine/ui/theme/boutique-bitmap-regular-proportional-10px-round.ttf.import`
+的 `[params]` 改成与原版一致（这一节已随仓库提供，下面是校核用的值）：
 
 ```ini
 antialiasing=0
