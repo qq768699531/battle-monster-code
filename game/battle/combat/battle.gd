@@ -1452,7 +1452,7 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 
 ## 第 `index` 帧要画的分身（原生生成时 `Object_objPOS(分身, 本体 x, 本体 y + 1, 0, -1)`：分身盖在
 ## 本体上，之后每帧由 `Battle_Monster_procPosition` 按该分身动作的 form／code 摆到「**自己的**目标
-## 那一槽 ± a4」（`battle-poses.tres`，与本体同一张表），再按 `case 20／21` 逐帧
+## 那一槽 ± a4」（已烤进精灵场景的 `BattleMotion` 轨道，与本体同一份数据），再按 `case 20／21` 逐帧
 ## `x += dash * (n + k)` 冲出去）。
 ## `all` 的分身是原生对**每个**敌人各建一具（`Battle_Monster_0062_procCurr` 按 `BattleData + 20706`
 ## 的循环 `Object_objCreate`），每个都挂在自己那个敌人序号上，所以这里按 `clone_targets` 逐个展开。

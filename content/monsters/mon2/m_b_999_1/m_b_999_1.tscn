@@ -220,12 +220,18 @@ _data = {
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
+[node name="Buffer000" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
 texture = null
 transform = Transform2D(1, 0, 0, 1, 0, 0)
 visible = false
 material = null
+
+[node name="Buffer001" type="BackBufferCopy" parent="."]
+copy_mode = 2
 
 [node name="Layer001" type="Sprite2D" parent="."]
 centered = false

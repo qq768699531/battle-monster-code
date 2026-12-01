@@ -207,10 +207,16 @@ const MOTION_NODE := "BattleMotion"
 
 
 ## identity → {动作号: [每帧位移]}。原生精灵把「一帧站在哪」写成场景动画里的
-## `BattleMotion:position` 轨道（值 = **相对自己编队槽的屏幕偏移**），这里按 20 fps
-## 逐帧采样；没有这条轨道（老 ANI 场景）就返回空，由 `battle_action` 走表里的
-## `form／code` 与 `dash`。
-## 采样是离散保持：轨道键写在哪一帧就生效到下一帧。
+## `BattleMotion:position` 轨道，这里按 20 fps 逐帧采样；没有这条轨道（还没重导的老 ANI
+## 场景）就返回空，由 `battle_action` 用动作表合成同样的值（第 3 步删那段合成）。
+##
+## 轨道值的契约（三种写法都收）：
+## - `Vector4(x, y, mode, dash)`：`mode 0` = 相对自己编队槽的屏幕偏移；`mode 1` = `x` 是
+##   原生 `Battle_Monster_procPosition` 的 `a4`（「受击者槽 ± x」，受击者在哪只有运行时知道），
+##   `y` 是额外纵向偏移；`dash` 是叠加在 x 上的冲刺量。
+## - `Vector3(x, y, mode)`：`dash = 0`。
+## - `Vector2(x, y)`：`mode = 0、dash = 0`（只写相对槽位的偏移）。
+## 采样的离散保持：轨道键写在哪一帧就生效到下一帧。
 static func motion_frames(identity: String) -> Dictionary:
 	if not _motion.has(identity):
 		var packed: PackedScene = null
@@ -232,7 +238,7 @@ static func motion_of(packed: PackedScene) -> Dictionary:
 			var track := _motion_track(animation)
 			if track < 0:
 				continue
-			var offsets: Array[Vector2] = []
+			var offsets: Array[Vector4] = []
 			for frame in clip_frames(animation):
 				offsets.append(_sample_position(animation, track, frame))
 			by_action[action] = offsets
@@ -247,17 +253,26 @@ static func _motion_track(animation: Animation) -> int:
 	return -1
 
 
-## 第 `frame` 帧的位移：取时间 `frame × 0.05` 之前最后一个位置键（离散保持）。
-static func _sample_position(animation: Animation, track: int, frame: int) -> Vector2:
+## 第 `frame` 帧的位移。轨道值可以是 `Vector4(x, y, mode, dash)`（完整写法）、
+## `Vector3(x, y, mode)` 或 `Vector2(x, y)`（见 `motion_frames`）。值按帧号离散保持。
+static func _sample_position(animation: Animation, track: int, frame: int) -> Vector4:
 	var time := frame * FramePacing.NATIVE_FRAME_SECONDS
-	var value := Vector2.ZERO
+	var value := Vector4.ZERO
 	for key in animation.track_get_key_count(track):
 		if animation.track_get_key_time(track, key) > time + 0.0001:
 			break
-		var raw: Variant = animation.track_get_key_value(track, key)
-		if raw is Vector2:
-			value = raw
+		value = _as_motion(animation.track_get_key_value(track, key))
 	return value
+
+
+static func _as_motion(raw: Variant) -> Vector4:
+	if raw is Vector4:
+		return raw
+	if raw is Vector3:
+		return Vector4(raw.x, raw.y, raw.z, 0.0)
+	if raw is Vector2:
+		return Vector4(raw.x, raw.y, 0.0, 0.0)
+	return Vector4.ZERO
 
 
 ## 按元数据键读「动作号 → 值」：场景状态里每个动画片段的 `metadata/<meta>`。

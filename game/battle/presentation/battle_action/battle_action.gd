@@ -232,18 +232,12 @@ func _apply_step(step: Dictionary) -> void:
 	var action := int(step.action)
 	var counter := int(step.get("counter", current_step))
 	poses[actor] = {"action": action, "frame": int(step.frame), "counter": counter,
-		"command": _command_of(actor, action, int(step.frame)),
-		"dash": _dash_of(actor, action, counter)}
-	# 原生手写精灵把「一帧站在哪」写在自己的场景动画里（`BattleMotion` 轨道）：有就用它，
-	# 没这条轨道（老 ANI 场景）才走表里的 form／code 与 dash。两者互斥，`field` 不必判断。
-	var motion := _motion_of(actor, action)
-	if not motion.is_empty():
-		poses[actor]["offset"] = motion[counter % motion.size()]
+		"motion": _motion_at(actor, action, counter)}
 	if step.has("statuses"):
 		_display[actor].statuses = step["statuses"].duplicate(true)
 	auxiliary.assign(step.get("auxiliary", []).duplicate(true))
 	for entry: Dictionary in auxiliary:
-		entry["command"] = _command_of(int(entry.get("origin", -1)),
+		entry["motion"] = _motion_at(int(entry.get("origin", -1)),
 			int(entry.get("action", 0)), int(entry.get("frame", 0)))
 	popups.clear()
 	for hit: Dictionary in step.hits:
@@ -320,28 +314,35 @@ func _refresh_recoil() -> void:
 		recoil[raw_index] = int(HIT_RECOIL[maxi(age, 0)]) * (1 if raw_index >= 3 else -1)
 
 
-func _command_of(index: int, action: int, frame: int) -> Vector2i:
+## 一帧的位移：只读精灵场景里的 `BattleMotion` 轨道（老 ANI 场景已由转换器重导烤入）。
+## 返回值 `Vector4(x, y, mode, dash)`，其中 `dash` 已按阵营取好符号（我方朝 −x、敌方朝 +x）。
+## 没有轨道就是「这一手不动」（例如墓碑这种只播待机的对象），并报一次错——
+## 新增原生精灵忘了写轨道时会在这里暴露，而不是默默站桩。
+func _motion_at(index: int, action: int, frame: int) -> Vector4:
 	var ball := _ball_at(index)
 	if ball.is_empty():
-		return Vector2i.ZERO
-	return BattleActionProfile.command(
-		MonsterAnimation.battle_identity(int(ball.species)), action, frame)
+		return Vector4.ZERO
+	var identity := MonsterAnimation.battle_identity(int(ball.species))
+	var frames: Variant = MonsterAnimation.motion_frames(identity).get(action, [])
+	if not frames is Array or (frames as Array).is_empty():
+		_warn_missing_motion(identity, action)
+		return Vector4.ZERO
+	var value: Vector4 = frames[frame % (frames as Array).size()]
+	# 轨道里的 `dash` 是幅值（同一个场景两边共用），符号按方向在这里取。
+	var sign := -1.0 if int(ball.direction) == BattleSide.Code.PLAYER else 1.0
+	return Vector4(value.x, value.y, value.z, value.w * sign)
 
 
-## 该帧的冲刺位移：原生 `Battle_Monster_00NN_procCurr` 的 `case 20／21` 每帧把 x 推
-## `dash * (n + k)`，系数与 k 只取决于 (物种, animation_id)，所以按动作号反查分段。
-## `n` 是动作内绝对帧号（换段清 0，由模型带在 `counter` 里），不是整回合步号。
-func _dash_of(index: int, action: int, counter: int) -> float:
-	var ball := _ball_at(index)
-	if ball.is_empty():
-		return 0.0
-	for skill: bool in [false, true]:
-		for segment: Dictionary in BattleActionProfile.segments(int(ball.species), skill):
-			if AniAction.action_of(int(segment["animation"])) != action:
-				continue
-			return BattleModel.dash_offset(int(ball.direction), counter,
-				int(segment["dash"]), int(segment["dash_addend"]))
-	return 0.0
+static var _warned_motion: Dictionary = {}
+
+
+static func _warn_missing_motion(identity: String, action: int) -> void:
+	var key := "%s#%d" % [identity, action]
+	if _warned_motion.has(key):
+		return
+	_warned_motion[key] = true
+	push_error("缺少战斗位移轨道：%s 的动作 %d 没有 `BattleMotion:position`，这一手将原地不动。"
+		% [identity, action])
 
 
 func _ball_at(index: int) -> Dictionary:
@@ -349,15 +350,6 @@ func _ball_at(index: int) -> Dictionary:
 		return {}
 	return _balls[index]
 
-
-## 该物种该动作的逐帧位移（原生精灵自带）；没有声明就返回空数组，表示走表里的定位指令。
-func _motion_of(index: int, action: int) -> Array:
-	var ball := _ball_at(index)
-	if ball.is_empty():
-		return []
-	var frames: Variant = MonsterAnimation.motion_frames(
-		MonsterAnimation.battle_identity(int(ball.species))).get(action, [])
-	return frames if frames is Array else []
 
 
 ## 状态 25 的每一帧：半程收敛（原生整数除法向 0 截断），`run_counter > 10` 才收尾。

@@ -7,11 +7,12 @@ extends RefCounted
 ##
 ## 三层数据都在这里汇总，其它文件不再直接读表：
 ## - `battle-species.tres`（`BattleSpeciesTable`）：本体分段、命中帧、分身、技能码；
-## - `battle-poses.tres`（`BattlePoses`）：每帧的本体定位指令（原生 `Battle_Monster_procPosition`）；
-## - 原生写死在某个物种函数里的特例（下面的 `skill_is_guard`／`skill_cooldown`）。
+## - 原生写死在某个物种函数里的特例（下面的 `skill_is_guard`／`skill_cooldown`）；
+## - 逐帧位移（“一帧站在哪”）**不在表里**：它已经烤进精灵自己的场景动画
+##   （`BattleMotion:position` 轨道，见 `MonsterAnimation.motion_frames`）。
 ##
-## 新增一只精灵时：把 ANI 资产放好、`core/gameplay` 加一条物种记录，再让解包仓库的
-## `export_battle_species.py`／`export_battle_poses.py` 生成那两张表；本文件与演出层都不用改。
+## 新增一只精灵时：把场景（原生手写或转换器生成）放好、`core/gameplay` 加一条物种记录；
+## 动作分段仍由解包仓库的 `export_battle_species.py` 生成。本文件与演出层都不用改。
 ## 只有「原生把行为写死在 `Battle_Monster_00NN_proc*` 里、表里没有」的特例才需要在这里加一条，
 ## 并在注释里写出处——那也正是将来该由生成器补成数据键的地方。
 
@@ -39,11 +40,6 @@ static func clip_actions(species_id: int) -> Array[int]:
 	return BattleSpeciesTable.clip_actions(species_id)
 
 
-## ANI 动作第 `frame` 帧的定位指令 `(form, code)`，见 `battle_poses.gd` 的文件头。
-static func command(identity: String, action: int, frame: int) -> Vector2i:
-	return _poses().command(identity, action, frame)
-
-
 ## 原生 `Battle_Monster_0062_procSkill` 写死成防御：物种 62 的「技能」不是攻击，
 ## 而是给自身写防御槽（`Param_dmg2SKILL(自身, 自身, 0x21, 100)`），所以不进选目标流程。
 static func skill_is_guard(species_id: int) -> bool:
@@ -53,12 +49,3 @@ static func skill_is_guard(species_id: int) -> bool:
 ## 技能结束后的冷却步数（原生 `Battle_Monster_0062_procSkill` 写 2，其余分支写 1）。
 static func skill_cooldown(species_id: int) -> int:
 	return 2 if BattleSpeciesTable.key(species_id) == 62 else 1
-
-
-static var _poses_cache: Resource
-
-
-static func _poses() -> Resource:
-	if _poses_cache == null:
-		_poses_cache = load("res://game/battle/combat/battle_poses/battle-poses.tres")
-	return _poses_cache

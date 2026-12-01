@@ -12,7 +12,6 @@ const HitEffectScene = preload("res://game/battle/presentation/hit_effect/hit_ef
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
-const BattlePoses = preload("res://game/battle/combat/battle_poses/battle-poses.tres")
 ## 原生站位表 `Battle_objGetPosition` 的 10 个世界坐标槽（rodata 0x97864），
 ## 选槽规则见 `Battle_objGetPosition2`：我方 8／10／12、敌方 3／5／7，各自减去实际人数，
 ## 因此 1～2 只在战时会被摆到整列中间。减去战斗镜头偏移后即 400×240 屏幕坐标。
@@ -83,11 +82,10 @@ const TARGET_BAND_ALPHA := 128.0 / 256.0
 const TARGET_CURSOR_OFFSET := 40.0
 ## 原生 `BattleCanvas_mon_DrawUI` 的底部 HUD 滑出：`n²` 超过 50 就整块压出屏幕。
 const HUD_EXIT_LIMIT := 50
-## 原生 `Battle_Monster_procPosition` 读 ANI frame 层 0 的 `form`（`battle-poses.tres` 的
-## `Vector2i(form, code)` 的 x），取值见 `battle_poses.gd` 的 `Form`：1 = 相对受击者摆位
-## （`code` 选 a4 = 160／17／0）、2 = 固定槽（212 份 ANI 里没出现过，不实现）、
-## 0 = 本帧不写坐标（沿用上一次落点）。
-const FORM_TARGET := BattlePoses.Form.TARGET
+## 位移数据的 `mode`（`Vector4(x, y, mode, dash)` 的 z）：1 = 相对受击者摆位（`x` 就是原生
+## `Battle_Monster_procPosition` 的 a4，`code 0／1／2` → 160／17／0）；0 = 相对自己编队槽。
+## 数值由行动模块（`battle_action`）从精灵场景的 `BattleMotion` 轨道取，本层只落地坐标。
+const MOTION_TARGET := 1
 ## `$Effects` 里每个池化姿势当前画的是哪一具分身（`origin/target/action`），换对象时才重播动作。
 const CLONE_KEY := &"clone_key"
 ## 技能态底图压暗的四档：原生 `Battle_mapDraw` 在 `n4 > 0` 时把 `n4` 折成 `v9 = {208, 160, 112, 64}`
@@ -329,8 +327,7 @@ func _pick_ground_action(scene: Node) -> void:
 ## `dash` 是该段冲刺的累计横向位移（原生 `case 20／21` 的 `x += dash * (n + k)`，
 ## 见 `BattleModel.dash_offset`）。
 func _seat(pose: Control, index: int, actor: int, run_counter: int, recoil = null,
-		returning = null, command := Vector2i.ZERO, command_target := -1,
-		dash := 0.0) -> void:
+		returning = null, motion := Vector4.ZERO, command_target := -1) -> void:
 	if recoil != null:
 		pose.position.x = float(recoil)
 		return
@@ -339,55 +336,52 @@ func _seat(pose: Control, index: int, actor: int, run_counter: int, recoil = nul
 	if returning != null:
 		pose.position = returning
 		return
-	# 原生 `Battle_Monster_procPosition` 的逐帧定位：攻击／技能帧把本体搬到受击者身前。
+	# 移动由行动模块算好（`Vector4(x, y, mode, dash)`）：mode 1 = 相对受击者（`x` 是 a4），
+	# mode 0 = 相对自己编队槽。本层只把数值落成 `Pose.position`。
 	# form 2（固定槽）在 212 份 ANI 里没出现过，不实现。
-	# 冲刺段（`animation_id` 20／21）的位移叠在定位结果上：原生每帧先由 procPosition 摆位、
-	# 再由该物种的 `case 20／21` 累加 `dash`。
-	if command.x == FORM_TARGET:
-		pose.position = _command_position(index, command, command_target) + Vector2(dash, 0.0)
+	if int(motion.z) == MOTION_TARGET:
+		pose.position = _target_offset(index, command_target, motion.x) + \
+			Vector2(motion.w, motion.y)
 		return
 	var steps := 0
 	if run_counter > 0 and (index < 3) == (actor < 3):
 		steps = run_counter if index == actor else 5 * run_counter
 	# 我方在右（+x）、敌方在左（−x），后退方向因此相反。
-	pose.position = Vector2(float(steps if index >= 3 else -steps) + dash, 0.0)
+	pose.position = Vector2(float(steps if index >= 3 else -steps) + motion.x + motion.w,
+		motion.y)
 
 
-## 原生 `Battle_Monster_procPosition` 的落点：`Battle_objGetPosition2(受击者序号, a4)`——
+## mode 1 的落点：原生 `Battle_Monster_procPosition` 的 `Battle_objGetPosition2(受击者序号, a4)`——
 ## 我方槽（> 4）取 `x − a4`、敌方槽取 `x + a4`，y 取受击者槽 y；随后 `Object_objPOS(本体, x, y + 1, 0, -1)`。
-## code 0 → a4 = 160（≈ 自己那一列，等于原地打）、1 → 17（贴到受击者身前）、2 → 0（压在受击者身上）。
-## 返回**世界坐标**（未减镜头），本体与分身共用这一处换算。
-func _command_anchor(target: int, command: Vector2i) -> Vector2:
-	var distance := 160.0 if command.y == 0 else (17.0 if command.y == 1 else 0.0)
+## a4 由动作数据给（原生 code 0/1/2 → 160／17／0），这里只换算成相对自己槽的偏移。
+func _target_offset(index: int, target: int, a4: float) -> Vector2:
+	if target < 0 or target >= _balls.size() or _balls[target].is_empty():
+		return Vector2.ZERO
 	var victim := slot_position(target)
 	var side := 1.0 if target < 3 else -1.0
-	return Vector2(victim.x + side * distance, victim.y + 1.0)
-
-
-## 同上，但换算成相对自己编队槽的偏移（`_seat` 写 `Pose.position` 用）。
-func _command_position(index: int, command: Vector2i, command_target: int) -> Vector2:
-	if command_target < 0 or command_target >= _balls.size() or _balls[command_target].is_empty():
-		return Vector2.ZERO
-	return _command_anchor(command_target, command) - slot_position(index)
+	return Vector2(victim.x + side * a4, victim.y + 1.0) - slot_position(index)
 
 
 ## 分身的位置：原生生成时 `Object_objPOS(分身, 本体 x, 本体 y + 1, 0, -1)` 贴在本体当前位置，
 ## 之后每帧 `Battle_Monster_procPosition` 按**该分身自己动作**的 form／code 把它摆到
 ## 「自己的目标那一槽 ± a4」——`all` 段（每个敌人各建一具）因此各自贴到自己那个敌人身前，
-## 不再全叠在攻击者槽位上。冲刺量（`case 20／21` 的累计 `dash`）再叠在落点上；
-## `offset` 的 y（原生 `y + 1`）只在第一种落点用得上，procPosition 的落点自己带 `y + 1`。
-## 定位形态由行动模块算好后带在 `aux["command"]` 里（原生同一份帧附加字节），本层只落地坐标。
+## 不再全叠在攻击者槽位上。冲刺量（`case 20／21`）再叠在落点上；`offset` 的 y（原生 `y + 1`）
+## 只在 mode 0 用得上（mode 1 的落点自己带 `y + 1`）。
+## 位移由行动模块带在 `aux["motion"]` 里，与本体同一份数据（`BattleMotion` 轨道或过渡期的表）。
 func _clone_position(balls: Array, aux: Dictionary) -> Vector2:
 	var origin := int(aux.get("origin", -1))
 	if origin < 0 or origin >= balls.size() or balls[origin].is_empty():
 		return Vector2.ZERO
 	var offset: Vector2 = aux.get("offset", Vector2.ZERO)
-	var command: Vector2i = aux.get("command", Vector2i.ZERO)
+	var motion: Vector4 = aux.get("motion", Vector4.ZERO)
 	var target := int(aux.get("target", -1))
-	if command.x == FORM_TARGET and target >= 0 and target < _balls.size() \
+	if int(motion.z) == MOTION_TARGET and target >= 0 and target < _balls.size() \
 			and not _balls[target].is_empty():
-		return _command_anchor(target, command) - camera + Vector2(offset.x, 0.0)
-	return actor_render_position(origin) + offset
+		var victim := slot_position(target)
+		var side := 1.0 if target < 3 else -1.0
+		return Vector2(victim.x + side * motion.x, victim.y + 1.0 + motion.y) - camera \
+			+ Vector2(offset.x + motion.w, 0.0)
+	return actor_render_position(origin) + offset + Vector2(motion.x + motion.w, motion.y)
 
 
 ## 阵亡换墓碑的时序：`Ball_stdHP` 在命中帧就把血扣到 0，但攻击动作要等
@@ -418,15 +412,10 @@ func present(balls: Array, poses: Array[Dictionary],
 			var pose: Control = display.get_node("Pose")
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
 			pose.modulate.a = float(256 - 12 * int(fade.get(index, 0))) / 256.0
-			var motion: Variant = pose_state.get("offset", null)
-			if motion is Vector2 and not recoil.has(index) and not shifts.has(index):
-				# 原生精灵自带走位（场景里的 `BattleMotion` 轨道）：直接采信这份屏幕偏移，
-				# 不再叠编队槽、回合后移与冲锋；受击回弹与回槽仍优先。
-				pose.position = motion
-			else:
-				_seat(pose, index, actor, run_counter, recoil.get(index, null),
-					shifts.get(index, null), pose_state.get("command", Vector2i.ZERO),
-					command_target, float(pose_state.get("dash", 0.0)))
+			var motion: Variant = pose_state.get("motion", Vector4.ZERO)
+			_seat(pose, index, actor, run_counter, recoil.get(index, null),
+				shifts.get(index, null),
+				motion if motion is Vector4 else Vector4.ZERO, command_target)
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):

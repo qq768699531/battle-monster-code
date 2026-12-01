@@ -23,7 +23,7 @@ class_name BattleSpeciesTable
 ## `n0x31` 实参，即 `Param_dmg2SKILL` 的技能码（也是主动效果槽号，`switch` 按它选
 ## 附哪个状态、取哪个受方被动做反弹）；符号化的物种取该物种 `_procSkill` 的返回值。
 
-## 数据文件；与 `battle-poses.tres` 一样是生成物。
+## 数据文件；生成物，不要手改。
 const TABLE_PATH := "res://game/battle/combat/battle-species.tres"
 ## 觉醒／进化物种号在基础物种号上加 1000（`Ball_stdFeel` 的 `definition_id += 1000`），
 ## 这些变体共用基础物种的动作回调（`Battle_Monster_00NN_procCurr`），所以查表时取模。

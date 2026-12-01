@@ -60,19 +60,19 @@ func test_native_motion_track_is_sampled_per_frame() -> void:
 	assert_true(motion.has(AniAction.Clip.ATTACK), "认不出 BattleMotion 轨道")
 	var frames: Array = motion[AniAction.Clip.ATTACK]
 	assert_eq(frames.size(), FRAMES, "走位要按帧采样")
-	assert_eq(frames[0], Vector2(0, 0))
-	assert_eq(frames[3], Vector2(30, 0), "第 3 帧走到 +30")
-	assert_eq(frames[FRAMES - 1], Vector2(0, 0), "最后一帧收回槽位")
+	assert_eq(frames[0], Vector4(0, 0, 0, 0))
+	assert_eq(frames[3], Vector4(30, 0, 0, 0), "第 3 帧走到 +30")
+	assert_eq(frames[FRAMES - 1], Vector4(0, 0, 0, 0), "最后一帧收回槽位")
 
 
 func test_ani_scene_keeps_its_metadata_path() -> void:
-	# 老 ANI 场景没有 BattleMotion 轨道：帧数仍取元数据，走位仍交给 form／code 与 dash。
+	# 老 ANI 场景：帧数仍取元数据（重导后与 `length / 0.05` 一致），且重导后也带 `BattleMotion` 走位。
 	var path := MonsterAnimation.scene_path("mon2/m_b_013_1")
 	var packed: PackedScene = load(path)
 	assert_true(MonsterAnimation.frame_counts_of(packed).has(AniAction.Clip.IDLE),
 		"老场景的待机帧数要还在")
-	assert_false(MonsterAnimation.motion_of(packed).has(AniAction.Clip.ATTACK),
-		"老场景不应凭空长出 BattleMotion 走位")
+	assert_true(MonsterAnimation.motion_of(packed).has(AniAction.Clip.ATTACK),
+		"重导后的老场景应当带 BattleMotion 走位")
 
 
 func test_native_scene_survives_saving_as_tscn() -> void:
