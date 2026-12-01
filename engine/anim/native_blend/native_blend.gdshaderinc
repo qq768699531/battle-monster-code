@@ -7,7 +7,7 @@
 // 三份 wrapper 只差 `render_mode`，因为混合状态是编译期固定的，而原生模式落在三个方程里：
 //   native_blend_mix.gdshader  0/8/14/18  `src*a + dst*(1-a)`
 //   native_blend_mul.gdshader  20         `dst*src`（按 alpha 预混向 1，透明像素不压暗底图）
-//   native_blend_add.gdshader  22/21/23   `dst + src*a`（21／23 是近似，见该文件头）
+//   native_blend_add.gdshader  22/21/23   `dst + src*a`（21／23 只能近似，实测与结论见该文件头）
 //
 // 6 位取整（`limits = 31/63/31`）保留在源像素计算里，与原生软件路径逐位一致。
 uniform int native_mode = 0;

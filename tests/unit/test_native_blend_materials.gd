@@ -11,6 +11,10 @@ extends "res://tests/unit/gut_case.gd"
 ##   3. 场景材质的模式必须落在对应族的 shader 上（mix 0/8/14/18，mul 20，add 22/21/23）。
 ##
 ## 21（滤色）与 23（取大变亮）没有固定功能等价物，按加算近似——这是唯一允许的观感差。
+## 验收（2026-12-01，13 个混合场景 / 616 帧，对旧读屏实现逐像素比对）：差异像素 ≤1.88%、
+## 最大通道差 ≤97/255；`elogo`／`map11/12/13` 为 0 差异。光晕类最明显（加算更亮更大），
+## 试过改用标准 alpha 混合更差（2.01%／194），故保留加算；还原光晕需要恢复单次读屏，
+## 与「全仓库不采样屏幕纹理」互斥，见 `native_blend_add.gdshader` 文件头。
 
 const SCENE_ROOTS := ["res://content", "res://game", "res://engine"]
 const BLEND_DIR := "res://engine/anim/native_blend/"
