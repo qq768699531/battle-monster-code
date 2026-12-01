@@ -45,9 +45,8 @@ engine/ui/theme/
 | --- | --- | --- |
 | `**/*.tscn` `**/*.gd` `**/*.tres` `**/*.gdshader` | 是 | 场景、脚本、数据表、着色器 |
 | `**/*.webp` `**/*.ogg` `**/*.ttf` | 是 | 图集、音频与原版字体，随仓库提供 |
-| `engine/ui/theme/*.ttf.import` | 是 | 字体导入参数决定点阵字形，单独入库（其余 `.import` 仍不收） |
+| `**/*.import` `**/*.uid` | 是 | 导入参数与资源 UID；官方要求入库，缓存是 `.godot/` |
 | `**/*.png` `**/*.jpg` | 否 | 美术资源统一为无损 WebP，不再收 png/jpg |
-| `**/*.import`（字体例外）| 否 | Godot 导入缓存 |
 
 ## 精灵图约定
 
@@ -69,8 +68,8 @@ engine/ui/theme/
 godot --headless --path . --import
 ```
 
-字体是唯一需要跟仓库走的导入配置：`engine/ui/theme/*.ttf.import` 单独入库（其余 `.import` 仍不收），
-因为它的导入参数决定点阵字形，丢了会渲染成抗锯齿字形。参数见文末。
+字体的导入参数决定点阵字形，`engine/ui/theme/*.ttf.import` 的 `[params]` 必须随仓库走，
+否则字会渲染成抗锯齿轮廓。参数见文末。
 
 ## 文本表
 
@@ -389,9 +388,9 @@ field/map_actor/obj_f_01  obj_f_02  obj_f_03  obj_f_04  obj_f_07  obj_f_89  obj_
 
 ## 字体导入参数（随仓库提供）
 
-`engine/ui/theme/*.ttf.import` 是唯一入库的 `.import`（其余按 `**/*.import` 不收），它的参数**决定点阵字形的渲染**。
-新环境导入后如果被覆盖回默认值，把 `engine/ui/theme/boutique-bitmap-regular-proportional-10px-round.ttf.import`
-的 `[params]` 改成与原版一致（这一节已随仓库提供，下面是校核用的值）：
+`engine/ui/theme/*.ttf.import` 里的参数**决定点阵字形的渲染**（`.import` 一律入库，见入库范围）。
+如果导入参数被覆盖回默认值，把 `engine/ui/theme/boutique-bitmap-regular-proportional-10px-round.ttf.import`
+的 `[params]` 改成与原版一致（按仓库里的值改回即可，下面是校核用的值）：
 
 ```ini
 antialiasing=0

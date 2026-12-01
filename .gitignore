@@ -47,17 +47,11 @@ desktop.ini
 .idea/
 *.swp
 
-# --- 美术资源统一为无损 WebP；png/jpg 一律不收 ---
+# 自产资源：图集统一为无损 WebP，png/jpg 不收
 **/*.png
 **/*.jpg
 **/*.jpeg
 
-
-# --- Godot 导入缓存（引擎生成）；字体导入参数例外，见 engine/ui/theme/*.ttf.import ---
-**/*.import
-
-# --- Godot UID 附属文件（引擎生成，不入库）---
-**/*.uid
 
 # --- 测试自检产物（跑完即删，万一残留也不入库）---
 tests/.field-runtime-check-*
