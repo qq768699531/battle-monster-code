@@ -395,7 +395,8 @@ func _clone_position(balls: Array, aux: Dictionary) -> Vector2:
 
 ## 本体冲刺的位移：原生 `Battle_Monster_00NN_procCurr` 的 `case 20／21` 每帧把 x 推
 ## `dash * (n + k)`。系数与 k 只取决于 (物种, `animation_id`)——同一物种的该段在攻击与技能两条
-## 时间轴上共用同一份 `case`——所以按当前动作号反查分段即可。`frame` 是原生那个**绝对**帧号 `n`。
+## 时间轴上共用同一份 `case`——所以按当前动作号反查分段即可。`frame` 是原生那个**绝对**帧号 `n`
+## （该动作内，换段清 0，见 `_body_frame`）。
 func _body_dash(ball: Dictionary, action: int, frame: int) -> float:
 	for skill: bool in [false, true]:
 		for segment: Dictionary in BattleSpeciesTable.segments(int(ball.species), skill):
@@ -409,7 +410,9 @@ func _body_dash(ball: Dictionary, action: int, frame: int) -> float:
 ## 本体在该动作里的**绝对帧号** n（原生 `n = same_animation_request_count * frame_count +
 ## frame_index`）：`poses[index]["frame"]` 只有段内帧号（`frame % count`），而动作 5／6 的片段常常
 ## 只有 1 帧（`mon2/m_b_069_1` 的 `action_005_clone_a`），命中帧却在它之后；
-## `battle_view._render_step` 把时间轴步号一并放进姿势字典，这里直接取用。
+## `battle_view._render_step` 把 `battle.gd` 时间轴里的 `counter`（就是这个 n）原样放进姿势
+## 字典，这里直接取用——不要改用整回合步号：多段动作（绿海龟 14→20、15→21）的第二段会因此
+## 把前一段的帧数也算进冲刺位移，本体被推出槽位。
 func _body_frame(state: Dictionary) -> int:
 	return int(state.get("counter", 0))
 

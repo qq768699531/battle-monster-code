@@ -108,10 +108,13 @@ static func _ints(target: Array[int], values: Variant) -> void:
 	for value: Variant in values:
 		target.append(int(value))
 
-## 战斗用例共用的物种／被动／装备夹具（与原生 49/62/86/93/99 等条目一致）。
+## 战斗用例共用的物种／被动／装备夹具（与原生 0/49/62/86/93/99 等条目一致）。
 static func battle_catalog() -> GameplayData:
 	return data({
 		"monsters": [
+			{"id": 0, "kind": 0, "attribute_group": 1,
+				"ability_inputs": [2, 6, 5, 4, 3, 3],
+				"attribute_inputs": [18, 6, 24, 4, 7, 4]},
 			{"id": 13, "kind": 0, "attribute_group": 1,
 				"ability_inputs": [32, 37, 35, 35, 34, 33],
 				"attribute_inputs": [21, 9, 27, 7, 10, 7]},

@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
@@ -473,6 +474,26 @@ func test_dash_offset_is_per_frame() -> void:
 		Battle.dash_offset(1, 6, 16, 1)], [-16.0, -32.0, -112.0],
 		"我方冲刺每帧 −dash×(n+k)，第 6 帧是 −112 而不是满和 −448")
 	assert_eq(Battle.dash_offset(2, 6, 32, 1), 224.0, "敌方朝 +x 冲刺")
+
+
+## 冲刺用的 `n` 是**动作内**的绝对帧号（`same_animation_request_count * frame_count + frame_index`）：
+## `Object_objANI` 换 animation_id 时把 `same_animation_request_count` 清 0，所以第二段从 0 重数。
+## 绿海龟（物种 0）的技能是 15 的 16 帧接 21 的 7 帧：第二段如果拿到整回合步号（16 起），
+## `dash * (n + k)` 会算成 −272…−368px，而原生是 −16…−112px（本体被推出槽位）。
+func test_action_frame_restarts_at_each_segment() -> void:
+	var battle = Battle.new(_battle_enemies(),
+		[_ball(0, 60), _ball(62, 60), _ball(86, 62)],
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].sp = 10
+	battle.balls[3].cooldown = 0
+	var skill: Dictionary = battle.act("skill", 0,
+		{0: MonsterAnimation.frame_counts("mon2/m_b_000_1")})
+	assert_true(skill.get("ok", false), str(skill.get("error", "")))
+	var steps: Array = skill.steps
+	assert_eq([int(steps[0].action), int(steps[0].counter), int(steps[15].counter),
+		int(steps[16].action), int(steps[16].counter), int(steps[steps.size() - 1].counter)],
+		[4, 0, 15, 6, 0, 6], "第二段换动作后动作内帧号 n 从 0 重数")
 
 
 func _ball(species: int, level: int, equipment: int = -1) -> Dictionary:

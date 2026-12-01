@@ -1564,8 +1564,13 @@ func act(action: String, target: int, frame_counts: Dictionary = {}) -> Dictiona
 					else:
 						hits.append(_hit(actor_index, hit_target, skill, int(hit["percent"]),
 							pool, bool(hit["behind"])))
+			# `counter` 是原生 `n = same_animation_request_count * frame_count + frame_index`：
+			# 该动作内的绝对帧号，换段（`Object_objANI` 换 animation_id）时清 0 重数。展示侧
+			# （冲刺位移、后续帧判定）只认这个 n；整回合步号 `current_step` 会把前一段的帧数
+			# 算进来，多段动作的第二段因此被放大（见 `battle_view._render_step`）。
 			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
-				"frame": int(timeline[index]["frame"]), "hits": hits}
+				"frame": int(timeline[index]["frame"]),
+				"counter": int(timeline[index]["counter"]), "hits": hits}
 			var auxiliary := _clone_steps(clones, index, int(ball.direction), actor_index,
 				target, clone_targets)
 			if not auxiliary.is_empty():

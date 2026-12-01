@@ -1049,8 +1049,11 @@ func _run(action: String, chosen_target: int) -> void:
 
 
 func _render_step(step: Dictionary) -> void:
+	# `counter` 是这一步在该**动作内**的绝对帧号（原生 `n`，换段清 0），不是整回合步号
+	# `current_step`：多段动作（绿海龟的攻击／技能是 14→20、15→21 两段）的第二段若拿整回合
+	# 步号，冲刺位移会按前一段的帧数再乘一遍（`dash * (n + k)`），本体被推出槽位。
 	_poses[int(step.actor)] = {"action": int(step.action), "frame": int(step.frame),
-		"counter": current_step,
+		"counter": int(step.get("counter", current_step)),
 		"command": _pose_command(int(step.actor), int(step.action), int(step.frame))}
 	_auxiliary.assign(step.get("auxiliary", []).duplicate(true))
 	_pending_popups.clear()
