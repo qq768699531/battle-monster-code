@@ -5,9 +5,12 @@ extends Node2D
 ## （它们自己不收点击，见 `_apply_filters`）；页面按钮（OK／CLR／菜单自带的页按钮）各用自己
 ## 根节点上的 `key`。没有坐标命中表：谁被点到，谁就报自己的键。
 ##
-## 按住规则（鼠标与触屏走同一条路，见 `_input` 与 `_hold`）：指针按着期间，键只由「指针现在
-## 落在哪个响应区」决定——换到别的方向先报 `key_released` 再报 `key_pressed`（按住不放也能
-## 转向）；离开响应区立即报 `key_released`，按住走因此不会停不下来，面板也不留按住态。
+## 按住规则（鼠标与触屏走同一条路，见 `_input` 与 `_hold`）：方向键按住期间**不因出界而松开**
+## ——原生 `EFC_mainTouchKEY2` 对命中不到任何响应区的拖动点一个键都不发，`EFC_mainKeyPRESS`
+## 又按 `current_key_code` 去重，所以手指拖出方向盘后方向照旧；只有落进另一颗方向键的响应区
+## 才换向（先报新键 `key_pressed`、再报旧键 `key_released`，顺序的理由见 `_hold`）。点亮哪一颗
+## 只看按住的键（原生 `EFC_mainTouchBUTTON1` 比 `current_key_code`），出界后四颗方向键仍是按下态。
+## 抬手由 `_input` 收尾，报唯一的 `key_released`。
 ## 点按钮不吃这一套：按下只画按下态，正确的抬起才报 `key_pressed`＋`key_released`。
 
 signal key_pressed(key: int)
@@ -141,8 +144,8 @@ func _notification(what: int) -> void:
 
 ## 抬起：只有「正确的抬起」才触发后续事件——同一次按下的指针、且抬起点还在同一颗控件里。
 ## 拖出控件、指针不匹配、或页面切换导致的清理，都只清按下态，不报键。
-## 方向盘是按住走：按下即报 key_pressed，抬起（或按住期间离开响应区，见 `_hold`）报
-## key_released；其它按钮是点按，抬起才报 key_pressed。
+## 方向盘是按住走：按下即报 key_pressed，抬手才报 key_released（按住期间出界不松开，
+## 见 `_hold`）；其它按钮是点按，抬起才报 key_pressed。
 func _release_pointer(point := Vector2(-1.0, -1.0)) -> void:
 	if _pointer_index == -1:
 		return
@@ -172,7 +175,8 @@ func _emit_after_frame(key: int) -> void:
 
 
 ## 控件 → 键码：方向盘按触点相对中心取四向，其它控件用自己的 `key`。
-## 拖出控件范围就不算按键（原生按矩形判点，出界即抬起）。
+## 落在控件矩形外返回 0，含义是「没命中任何响应区」。方向盘把它当成「方向不变」而不是松开
+## （原生按矩形判点，出界那一下一个键都不发），见 `_hold`。
 func key_at(control: Control, local_point: Vector2) -> int:
 	if not Rect2(Vector2.ZERO, control.size).has_point(local_point):
 		return 0
@@ -220,21 +224,32 @@ func _on_control_input(event: InputEvent, control: Control) -> void:
 	_hold(control, key_at(control, event.position))
 
 
-## 按住态的唯一入口。键只由「指针现在落在哪个响应区」决定：
-## - 换了区：先松开旧键再按下新键，按住不放也能转向；
-## - 落到区外（`key` 为 0）：立即松开，面板不留按住态；
-## - 仍在同一颗点按钮里／同一颗里挪动：只更新按下态，等正确的抬起才报（见 `_release_pointer`）。
+## 按住态的唯一入口。方向键（`$Pad`）的键只跟「指针现在落进哪颗方向键的响应区」变：
+## - 出界或落回同一颗方向键（`key` 为 0／同键）：什么都不发，方向、点亮态与跑步状态一起保持；
+##   原生 `EFC_mainTouchKEY2` 对命中不到任何响应区的点一个键都不发，`EFC_mainKeyPRESS` 又按
+##   `current_key_code` 去重，点亮态比的也是它（`EFC_mainTouchBUTTON1`）。
+## - 落进另一颗方向键：**先**报新键 `key_pressed`、**再**报旧键 `key_released`。顺序是刻意的：
+##   野外按住走是一份方向栈（`field_runtime._walk_stack`），栈一空就把跑步状态清掉；先按新的，
+##   栈里始终留着一个方向，「跑着换向不掉回走、抬起手指才停」这条行为才成立。
+## 点按钮不吃这一套：只更新按下态，等正确的抬起才报（见 `_release_pointer`）。
 func _hold(control: Control, key: int) -> void:
-	var direction_hold := control == $Pad or DIRECTIONS.has(_pressed_key)
-	if direction_hold and key == _pressed_key and control == _pressed_control:
+	var arrow := control == $Pad or DIRECTIONS.has(_pressed_key)
+	if not arrow:
+		if control == _pressed_control and key == _pressed_key:
+			return
+		_pressed_control = control
+		_pressed_key = key
+		present(_style, key)
 		return
-	if direction_hold and DIRECTIONS.has(_pressed_key):
-		key_released.emit(_pressed_key)
+	if key == _pressed_key or not DIRECTIONS.has(key):
+		return
+	var previous := _pressed_key
 	_pressed_control = control
 	_pressed_key = key
 	present(_style, key)
-	if direction_hold and DIRECTIONS.has(key):
-		key_pressed.emit(key)
+	key_pressed.emit(key)
+	if DIRECTIONS.has(previous):
+		key_released.emit(previous)
 
 
 ## 要点亮哪一颗：方向键的响应区在 `Pad` 上，按住的键是方向时反过来找对应的那颗箭头。

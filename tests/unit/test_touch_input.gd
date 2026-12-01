@@ -35,6 +35,14 @@ func _press(controls: Node2D, control: Control) -> void:
 	controls._on_control_input(event, control)
 
 
+## 键事件按发生顺序记成 `[pressed|released, key]`：换向时报键的先后决定野外跑步状态能不能保住。
+func _key_log(controls: Node2D) -> Array:
+	var log: Array = []
+	controls.key_pressed.connect(func(key: int) -> void: log.append(["pressed", key]))
+	controls.key_released.connect(func(key: int) -> void: log.append(["released", key]))
+	return log
+
+
 func _release(controls: Node2D, point: Vector2) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
@@ -192,26 +200,26 @@ func test_hiding_the_panel_keeps_the_pointer_until_release() -> void:
 	assert_eq(controls.held_key, 0, "抬手后按住状态复原")
 
 
-## 按住不放要能转向：指针在面板里换到别的方向，先松开旧键再按下新键（鼠标与触屏同一条路）。
+## 按住不放要能转向：指针在面板里换到别的方向，**先按下新键再松开旧键**（鼠标与触屏同一条路）。
+## 顺序是接口契约：野外走位的方向栈一旦清空就把跑步状态清掉，先按新的才不会跑着换向掉回走。
 ## 这里用真实触摸事件而不是直调 `_on_control_input`：按在右箭头的贴图上必须落到 `Pad` 的
 ## 命中区，否则拖动事件会被那颗箭头锁住（鼠标／触控的拖动只发给按下时那颗），拖到上箭头
 ## 上也换不了向。
 func test_touch_drag_turns_while_held() -> void:
 	await get_tree().process_frame
 	var controls := _panel()
-	var pressed: Array = []
-	var released: Array = []
-	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
-	controls.key_released.connect(func(key: int) -> void: released.append(key))
 	assert_eq([(controls.get_node("Right") as Control).mouse_filter,
 		(controls.get_node("Pad") as Control).mouse_filter],
 		[Control.MOUSE_FILTER_IGNORE, Control.MOUSE_FILTER_STOP], "方向键只是贴图，命中区在 Pad 上")
+	var log := _key_log(controls)
 	_touch(Vector2(83, 190), true)
 	_drag(Vector2(50, 157))
-	assert_eq([pressed, released], [[TouchCode.Pad.RIGHT, TouchCode.Pad.UP], [TouchCode.Pad.RIGHT]],
-		"按住拖到上半边：先松开右，再按下上")
+	assert_eq(log, [["pressed", TouchCode.Pad.RIGHT], ["pressed", TouchCode.Pad.UP],
+		["released", TouchCode.Pad.RIGHT]],
+		"按住拖到上半边：先按下上，再松开右")
 	_touch(Vector2(50, 157), false)
-	assert_eq([released, controls.held_key], [[TouchCode.Pad.RIGHT, TouchCode.Pad.UP], 0],
+	assert_eq([log, controls.held_key], [[["pressed", TouchCode.Pad.RIGHT], ["pressed", TouchCode.Pad.UP],
+		["released", TouchCode.Pad.RIGHT], ["released", TouchCode.Pad.UP]], 0],
 		"抬起收尾当前方向，面板不留按住态")
 
 
@@ -220,27 +228,24 @@ func test_touch_drag_turns_while_held() -> void:
 func test_mouse_drag_turns_while_held() -> void:
 	await get_tree().process_frame
 	var controls := _panel()
-	var pressed: Array = []
-	var released: Array = []
-	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
-	controls.key_released.connect(func(key: int) -> void: released.append(key))
+	var log := _key_log(controls)
 	_mouse(Vector2(20, 190), true)
 	_motion(Vector2(83, 190))
-	assert_eq([pressed, released], [[TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT], [TouchCode.Pad.LEFT]],
-		"按住拖到右半边：先松开左，再按下右")
+	assert_eq(log, [["pressed", TouchCode.Pad.LEFT], ["pressed", TouchCode.Pad.RIGHT],
+		["released", TouchCode.Pad.LEFT]],
+		"按住拖到右半边：先按下右，再松开左")
 	_mouse(Vector2(83, 190), false)
-	assert_eq([released, controls.held_key], [[TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT], 0],
+	assert_eq([log, controls.held_key], [[["pressed", TouchCode.Pad.LEFT], ["pressed", TouchCode.Pad.RIGHT],
+		["released", TouchCode.Pad.LEFT], ["released", TouchCode.Pad.RIGHT]], 0],
 		"抬起收尾当前方向")
 
 
-## 按住时拖出面板：方向立即松开（野外靠它停住），拖回来再按下；抬起那一下不能补报第二次。
-func test_held_direction_releases_outside_the_pad() -> void:
+## 按住时拖出方向盘：方向**不松开**，点亮态也保持（原生拖动点命中不到任何响应区时一个键都不发）；
+## 拖回来落进左半边才换向；抬手只收尾当前方向，不补报第二次。
+func test_held_direction_survives_leaving_the_pad() -> void:
 	var controls := _panel()
 	var pad: Control = controls.get_node("Pad")
-	var pressed: Array = []
-	var released: Array = []
-	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
-	controls.key_released.connect(func(key: int) -> void: released.append(key))
+	var log := _key_log(controls)
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
@@ -251,13 +256,15 @@ func test_held_direction_releases_outside_the_pad() -> void:
 	out.device = 0
 	out.position = Vector2(-20, 53)
 	controls._on_control_input(out, pad)
-	assert_eq([pressed, released, controls.held_key],
-		[[TouchCode.Pad.RIGHT], [TouchCode.Pad.RIGHT], 0], "拖出响应区就松开")
+	assert_eq([log, controls.held_key, (controls.get_node("Right") as Control).get("_pressed")],
+		[[["pressed", TouchCode.Pad.RIGHT]], TouchCode.Pad.RIGHT, true], "拖出响应区仍保持按下")
 	var back := InputEventMouseMotion.new()
 	back.device = 0
 	back.position = Vector2(20, 53)
 	controls._on_control_input(back, pad)
-	assert_eq([pressed, released],
-		[[TouchCode.Pad.RIGHT, TouchCode.Pad.LEFT], [TouchCode.Pad.RIGHT]], "拖进左半边再按下左")
+	assert_eq(log, [["pressed", TouchCode.Pad.RIGHT], ["pressed", TouchCode.Pad.LEFT],
+		["released", TouchCode.Pad.RIGHT]], "拖进左半边才换向")
 	controls._release_pointer()
-	assert_eq(released, [TouchCode.Pad.RIGHT, TouchCode.Pad.LEFT], "抬起只收尾当前方向")
+	assert_eq([log, controls.held_key], [[["pressed", TouchCode.Pad.RIGHT], ["pressed", TouchCode.Pad.LEFT],
+		["released", TouchCode.Pad.RIGHT], ["released", TouchCode.Pad.LEFT]], 0],
+		"抬起只收尾当前方向")

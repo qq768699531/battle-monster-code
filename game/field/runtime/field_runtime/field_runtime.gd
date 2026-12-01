@@ -1279,11 +1279,13 @@ func _on_touch_key_pressed(key: int) -> void:
 	_refresh()
 
 
-## 面板抬起：结束按住的方向（走路）。
+## 面板抬起：结束按住的方向（走路）。换向时面板会先报新键再报旧键（见 `touch_controls._hold`），
+## 所以这里不能无条件把 `_touch_key` 清 0，否则刚按下的新方向就丢了。
 func _on_touch_key_released(key: int) -> void:
 	if TouchView.DIRECTIONS.has(key):
 		_release_walk_direction(TouchView.DIRECTIONS[key])
-	_touch_key = 0
+	if _touch_key == key:
+		_touch_key = 0
 	_touch_view.present(_field_touch_style(true), 0)
 	_refresh()
 
@@ -1396,6 +1398,8 @@ func _push_walk_direction(direction: Vector2i) -> void:
 
 
 ## 松开一个方向：从栈里移除；栈空就停，栈非空则回到底下那个按着的方向。
+## 触控换向不会把栈清空（面板先报新方向再报旧方向，见 `touch_controls._hold`），所以跑着换向
+## 不会掉回走；真正抬手才会走到「栈空 → `_running` 归 false」。
 func _release_walk_direction(direction: Vector2i) -> void:
 	if not _walk_stack.has(direction):
 		return
