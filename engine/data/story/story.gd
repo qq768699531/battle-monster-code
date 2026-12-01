@@ -237,6 +237,11 @@ const MAP_MUSIC_TOWN_MAP_IDS := [6, 36, 66]
 const MAP_MUSIC_BY_GROUP := {0: 104, 1: 106, 2: 107, 3: 105, 4: 106, 5: 103}
 const MAP_MUSIC_AIRSHIP_GROUP := 6
 const MAP_MUSIC_AIRSHIP := 110
+## 战斗曲（`GameCanvas_mdaPlay:84-92`）：战斗态固定一首。模式号由 `Game_Ready_Battle_mRun:10-23`
+## 分配——野外战与剧情战 2（特殊转场 10）、公会排名挑战 3、事件脚本公会战 4；原生按
+## 「模式 == 2 或 10」选 108，其余（公会战、联网战）109。
+const BATTLE_MUSIC := 108
+const GUILD_BATTLE_MUSIC := 109
 ## 原生 EvtData 的另一个运行时标志（不进存档）：+0x25 触发器锁存。
 var _trigger_latch := false
 var _pause_objects := false
@@ -838,6 +843,11 @@ func default_music_id() -> int:
 	if group == MAP_MUSIC_AIRSHIP_GROUP:
 		return MAP_MUSIC_AIRSHIP
 	return int(MAP_MUSIC_BY_GROUP.get(group, 0))
+
+
+## 战斗曲号：公会战（模式 3／4）→ 109，普通战（模式 2／10）→ 108。
+static func battle_music_id(guild_battle: bool) -> int:
+	return GUILD_BATTLE_MUSIC if guild_battle else BATTLE_MUSIC
 
 
 ## 按当前地图与事件曲重算一次 BGM。同一首由音频层去重（曲号没变化就不重播）。

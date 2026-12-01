@@ -760,7 +760,8 @@ func _begin_encounter(contacted: Dictionary) -> void:
 	_motions.erase(-1)
 	_actor(0).action = FieldAction.Hero.IDLE
 	_sync_actors()
-	music_requested.emit(0)
+	# 这里不停曲：原生此时是 `GAME_STATE_READY_BATTLE`(4)，`GameCanvas_mdaPlay` 只对状态 3
+	# （战斗画布）选曲，野外曲一直放到战斗画布打开（见 `_create_battle_view`）。
 	_refresh()
 	call_deferred("_capture_encounter")
 
@@ -3578,6 +3579,8 @@ func _capture_battle_transition() -> void:
 
 func _create_battle_view(id: int) -> void:
 	_battle_id = id
+	# 战斗画布一开就换战斗曲（`GameCanvas_mdaPlay:84-92`）：普通战 108、公会战 109。
+	music_requested.emit(Story.battle_music_id(guild_battle_kind != 0))
 	# 敌方 3 只在开战前补进预读队列并一次读完；队内 3 只已由 `start_slot` 排过。
 	# `battle_view.start()` 的 `_load_action` 对没读过的物种要同步 `load()` ANI 场景
 	# （冷缓存 12～15 ms／只，见 `wiki\battle\battle-performance-notes.md`）。
@@ -3645,6 +3648,8 @@ func _battle_completed(outcome: Dictionary) -> void:
 	_drain_effects()
 	# `game-over`（原事件战败北：`Game_out()`）已经把 `story.combat` 置空并回了标题，没有场景可刷。
 	if story.combat != null:
+		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
+		music_requested.emit(story.current_music_id())
 		_refresh()
 
 

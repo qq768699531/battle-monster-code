@@ -1057,3 +1057,10 @@ func test_event_music_only_while_the_event_is_running() -> void:
 	var ended := _music_tracks(story)
 	assert_eq([running, ended], [[104, 107], [104]],
 		"进图先默认曲 104，事件执行中换事件曲 107，事件链结束回 104")
+
+
+## 战斗曲（`GameCanvas_mdaPlay:84-92` 配合 `Game_Ready_Battle_mRun:10-23` 的模式号）：
+## 普通战（野外／剧情，模式 2 或 10）108，公会战（排名挑战 3、事件公会战 4）109。
+func test_battle_music_matches_the_battle_mode() -> void:
+	assert_eq([Story.battle_music_id(false), Story.battle_music_id(true)], [108, 109],
+		"普通战播 08_battle，公会战播 09_rank")
