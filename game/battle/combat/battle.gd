@@ -4,6 +4,7 @@ class_name BattleModel
 ## 不持有任何视图；界面由 battle_view 消费这里的结果。
 
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
@@ -430,7 +431,7 @@ func support_error() -> String:
 			continue
 		if ball.hp == null or not ball.has("stats"):
 			return "旧阵容没有记录完整的原生数值；请返回地图重新遭遇。"
-		if not BattleSpeciesTable.has(combat_species(int(ball.species))):
+		if not BattleActionProfile.has(combat_species(int(ball.species))):
 			return "怪物%d的动作分段尚未导出。" % int(ball.species)
 		for effect in ball.passives.size():
 			if int(ball.passives[effect]) != 0 and not SUPPORTED_PASSIVE_EFFECTS.has(effect):
@@ -1503,7 +1504,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 
 	var species := combat_species(int(ball["species"]))
 	var animation_species := int(ball.species)
-	var segments: Array = BattleSpeciesTable.segments(species, skill)
+	var segments: Array = BattleActionProfile.segments(species, skill)
 	if segments.is_empty():
 		return {"ok": false, "error": "怪物%d没有记录攻击／技能分段" % species}
 	# 本体按原生顺序播的段：每段的 ANI 动作与帧数。`Battle_Monster_procNext` 正常的
@@ -1537,7 +1538,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var attack_targets: Array = targets() if hits_all else [target]
 	# 物种的技能码（原生 `Battle_Monster_procSkill` 的返回值 = `Param_dmg2SKILL` 的 `n0x31`）：
 	# 它既是 `Param_dmg2SKILL` 的 `switch` 键，也是这条状态占的主动效果槽号。
-	var status_code := BattleSpeciesTable.status(species) if skill else 0
+	var status_code := BattleActionProfile.status(species) if skill else 0
 	var status_only := MODELED_STATUS.has(status_code)
 	var percent_hp := PERCENT_HP_CODES.has(status_code)
 	var pool: Dictionary = {}
@@ -1546,7 +1547,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			pool[index] = _base_damage(ball, balls[index], skill)
 	_delay(ball)
 	if skill:
-		ball["cooldown"] = 2 if species == 62 else 1
+		# 技能冷却：原生 `Battle_Monster_0062_procSkill` 写 2，其余分支写 1；那份物种特例
+		# 记在 `battle_action_profile.gd`，不散在这里。
+		ball["cooldown"] = BattleActionProfile.skill_cooldown(species)
 		ball["sp"] = int(ball["sp"]) - 1
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`
 		# 写成这一手的目标组（`0x34e16` 单体 1／`0x34de8` 全体 2），随后被动 64 掷中就把刚写的
@@ -1579,7 +1582,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				for hit_target: int in hit_targets:
 					if status_only:
 						hits.append(_skill_status_hit(actor_index, hit_target, status_code,
-							BattleSpeciesTable.skill_code(hit)))
+							BattleActionProfile.skill_code(hit)))
 					elif percent_hp:
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, status_code,
 							int(hit["percent"])))

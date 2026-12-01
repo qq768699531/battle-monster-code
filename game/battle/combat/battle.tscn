@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://game/battle/presentation/sys_menu/sys_menu.tscn" id="sysmenu"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="box2"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/defeat/defeat.tscn" id="defeat"]
+[ext_resource type="PackedScene" path="res://game/battle/presentation/battle_action/battle_action.tscn" id="action"]
 
 [sub_resource type="AtlasTexture" id="Atlas_ring"]
 atlas = ExtResource("Sheet_touch_ui_button")
@@ -128,8 +129,7 @@ offset_top = 25.0
 offset_right = 395.0
 offset_bottom = 65.0
 
-[node name="ActionTimeline" type="AnimationPlayer" parent="."]
-callback_mode_method = 1
+[node name="BattleAction" parent="." instance=ExtResource("action")]
 
 [node name="Shake" type="AnimationPlayer" parent="."]
 libraries = { &"": SubResource("ShakeLibrary") }

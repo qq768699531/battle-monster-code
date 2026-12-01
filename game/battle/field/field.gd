@@ -13,7 +13,6 @@ const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
 const BattlePoses = preload("res://game/battle/combat/battle_poses/battle-poses.tres")
-const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 ## 原生站位表 `Battle_objGetPosition` 的 10 个世界坐标槽（rodata 0x97864），
 ## 选槽规则见 `Battle_objGetPosition2`：我方 8／10／12、敌方 3／5／7，各自减去实际人数，
 ## 因此 1～2 只在战时会被摆到整列中间。减去战斗镜头偏移后即 400×240 屏幕坐标。
@@ -377,43 +376,18 @@ func _command_position(index: int, command: Vector2i, command_target: int) -> Ve
 ## 「自己的目标那一槽 ± a4」——`all` 段（每个敌人各建一具）因此各自贴到自己那个敌人身前，
 ## 不再全叠在攻击者槽位上。冲刺量（`case 20／21` 的累计 `dash`）再叠在落点上；
 ## `offset` 的 y（原生 `y + 1`）只在第一种落点用得上，procPosition 的落点自己带 `y + 1`。
+## 定位形态由行动模块算好后带在 `aux["command"]` 里（原生同一份帧附加字节），本层只落地坐标。
 func _clone_position(balls: Array, aux: Dictionary) -> Vector2:
 	var origin := int(aux.get("origin", -1))
 	if origin < 0 or origin >= balls.size() or balls[origin].is_empty():
 		return Vector2.ZERO
 	var offset: Vector2 = aux.get("offset", Vector2.ZERO)
-	var command: Vector2i = BattlePoses.command(
-		MonsterAnimation.battle_identity(int(balls[origin].species)),
-		int(aux.action), int(aux.frame))
+	var command: Vector2i = aux.get("command", Vector2i.ZERO)
 	var target := int(aux.get("target", -1))
 	if command.x == FORM_TARGET and target >= 0 and target < _balls.size() \
 			and not _balls[target].is_empty():
 		return _command_anchor(target, command) - camera + Vector2(offset.x, 0.0)
 	return actor_render_position(origin) + offset
-
-
-## 本体冲刺的位移：原生 `Battle_Monster_00NN_procCurr` 的 `case 20／21` 每帧把 x 推
-## `dash * (n + k)`。系数与 k 只取决于 (物种, `animation_id`)——同一物种的该段在攻击与技能两条
-## 时间轴上共用同一份 `case`——所以按当前动作号反查分段即可。`frame` 是原生那个**绝对**帧号 `n`
-## （该动作内，换段清 0，见 `_body_frame`）。
-func _body_dash(ball: Dictionary, action: int, frame: int) -> float:
-	for skill: bool in [false, true]:
-		for segment: Dictionary in BattleSpeciesTable.segments(int(ball.species), skill):
-			if AniAction.action_of(int(segment["animation"])) != action:
-				continue
-			return BattleModel.dash_offset(int(ball.direction), frame, int(segment["dash"]),
-				int(segment["dash_addend"]))
-	return 0.0
-
-
-## 本体在该动作里的**绝对帧号** n（原生 `n = same_animation_request_count * frame_count +
-## frame_index`）：`poses[index]["frame"]` 只有段内帧号（`frame % count`），而动作 5／6 的片段常常
-## 只有 1 帧（`mon2/m_b_069_1` 的 `action_005_clone_a`），命中帧却在它之后；
-## `battle_view._render_step` 把 `battle.gd` 时间轴里的 `counter`（就是这个 n）原样放进姿势
-## 字典，这里直接取用——不要改用整回合步号：多段动作（绿海龟 14→20、15→21）的第二段会因此
-## 把前一段的帧数也算进冲刺位移，本体被推出槽位。
-func _body_frame(state: Dictionary) -> int:
-	return int(state.get("counter", 0))
 
 
 ## 阵亡换墓碑的时序：`Ball_stdHP` 在命中帧就把血扣到 0，但攻击动作要等
@@ -446,8 +420,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			pose.modulate.a = float(256 - 12 * int(fade.get(index, 0))) / 256.0
 			_seat(pose, index, actor, run_counter, recoil.get(index, null), shifts.get(index, null),
 				pose_state.get("command", Vector2i.ZERO), command_target,
-				_body_dash(shown, int(pose_state.get("action", AniAction.Clip.IDLE)),
-					_body_frame(pose_state)))
+				float(pose_state.get("dash", 0.0)))
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):

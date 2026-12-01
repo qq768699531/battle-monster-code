@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/battle/presentation/battle_action/battle_action.gd" id="1"]
+
+[node name="BattleAction" type="Node"]
+script = ExtResource("1")
+
+[node name="Timeline" type="AnimationPlayer" parent="."]
+callback_mode_method = 1

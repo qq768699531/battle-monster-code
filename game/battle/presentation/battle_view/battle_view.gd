@@ -4,6 +4,11 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## The caller supplies the encounter and resources; settlement remains caller-owned.
 ## Godot players animate poses and schedule display steps; results await confirmation.
+##
+## 分工：本页只管相位机（指令／目标／道具／捕获／结算／败北）与按钮、窗口、文案；
+## 一手行动的时间轴、逐帧姿态与位移（冲刺／受击回弹／回槽）全在 `battle_action.gd`，
+## 「这个物种怎么打」（分段、命中帧、逐帧定位指令、物种特例）全在 `battle_action_profile.gd`。
+## 新增精灵不需要改本文件。
 
 signal completed(outcome: Dictionary)
 ## 逃跑／放弃：结局是回野外地图（`field_runtime._battle_abandoned()`）；事件战由系统菜单
@@ -34,7 +39,8 @@ const Settlement = preload("res://game/battle/combat/battle_settlement/battle_se
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
-const BattlePoses = preload("res://game/battle/combat/battle_poses/battle-poses.tres")
+const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
@@ -67,22 +73,9 @@ enum TouchStyle {
 ## 原生状态 28 DIE 的 Box2 页（`Battle_Die_mPaint`）：3「使用%s[%s]复活吗?」、
 ## 5「使用100元的情报使用费可以复活」、2／6「返回主菜单吗?」、4／8「全部复活了」。
 enum DefeatPage { ITEM, FEE, REVIVED, RETURN }
-## 原生 `Battle_Monster_procPosition` 的逐帧定位指令（见 `battle_poses.gd`）：
-## 攻击／技能帧会把本体摆到「受击者槽 ± 距离」，这就是怪物看起来「走到目标身前」的来源。
-func _pose_command(index: int, action: int, frame: int) -> Vector2i:
-	if battle == null or index < 0 or index >= battle.balls.size() or battle.balls[index].is_empty():
-		return Vector2i.ZERO
-	return BattlePoses.command(MonsterAnimation.battle_identity(int(battle.balls[index].species)),
-		action, frame)
-
-
-## 原生 `Battle_Monster_procCurr` 的受击回弹表：`animation_id == 12` 时按受击帧号取值，
-## 第 5 帧起回槽（`n4 > 4` → `animation_id = 0`）。我们的一个行动步就是一帧 0.05 秒。
-const HIT_RECOIL := [8, 6, 4, 2, 0]
-## 原生状态 25 POSITION（`Battle_Position_mRun`）：行动结束后每个对象
-## `x = (编队槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2`，即**每帧半程收敛**（整数除法向 0 截断）。
-## `run_counter > 10` 才切下一位行动者，所以这段滑回槽位约 11 帧（0.05 秒/帧 ≈ 0.55 秒）。
-const RETURN_FRAMES := 11
+## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
+## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
+@onready var _action: BattleAction = $BattleAction
 ## 原生 `Battle_Menu_mHide`／`Battle_Taget_mHide` 的淡出帧数上限 7：
 ## `Object_drawSPRITE` 按 `alpha = 256 − 12 * n` 画，所以最低到 172/256。
 const FADE_STEPS := 7
@@ -110,27 +103,12 @@ var battle: RefCounted
 var phase := "loading"
 var target := 0
 var selected_action := "attack"
-var current_step := -1
 var _resources: RefCounted
 var _assets: Node
 var _frame_counts: Dictionary = {}
 ## 物种 → {动作号: 原生该段总帧数}（片段帧数 × `procNext` 的重播遍数，见
 ## `MonsterAnimation.segment_frames`）。只有本体连播多遍的段才在这里，其余按片段帧数播。
 var _segment_frames: Dictionary = {}
-var _poses: Array[Dictionary] = []
-var _auxiliary: Array[Dictionary] = []
-## 当前步骤产生的伤害数字；`present` 用过即清，不保留到下一步。
-var _pending_popups: Array[Dictionary] = []
-## 本次行动已经弹过哪几条相克提示（`Msg.Id.DAMAGE_ADVANTAGE`／`DAMAGE_DISADVANTAGE`）。
-## 原生在 `Battle_Skill_init` 里**每个目标**调一次 `Param_dmg2BASIC`、由它推 407／408，
-## 而工程把伤害拆到各命中帧上，同一次攻击的多段命中会重复推同一条——这里按「一次行动一条」
-## 收住（用户要求：每次攻击只检测并弹出一次）。
-var _attribute_reported: Dictionary = {}
-## 本次行动已经推过「被动发动」（`Msg.Id.PASSIVE_ACTIVATED`）的对象序号。
-## 原生 `Param_atkPASSIVE` 每掷中一次就推一条，工程把一次攻击摊到多个命中帧，
-## 同一只的被动在一次行动里只弹一次（与 `_attribute_reported` 同一套收敛）。
-var _passive_reported: Dictionary = {}
-var _steps: Array = []
 var _display_balls: Array = []
 var _acting_actor := -1
 ## 本回合行动真正打的那个目标（原生 `Object_objTARGET` 存进对象的目标号），
@@ -142,20 +120,10 @@ var _action_kind := "attack"
 var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
 var _turn_steps := 0
-## 状态 25 POSITION 的逐帧收敛：对象序号 → 当前后移量（像素），每个 0.05 秒帧减半。
-var _return_offsets: Dictionary = {}
-var _return_frame := 0
 ## 状态 12 POISON 已经空跑的帧数（16 帧后切 MENU）。
 var _poison_steps := 0
 ## 镜头补步的 0.05 秒累计（原生 `Battle_mapCAMERA` 每个游戏帧只走一次）。
 var _camera_clock := 0.0
-## 受击回弹：目标序号 → 命中发生在第几步。`Field` 每帧按它取 `HIT_RECOIL` 的带符号位移。
-var _recoil_start: Dictionary = {}
-var _recoil: Dictionary = {}
-## 本回合行动里刚被打到 0 的受击者（序号 → true）：原生在命中帧就 `Ball_stdHP`
-## 把血扣到 0，但 999 号墓碑要等攻击动作播完（`Battle_Monster_procNext` 收尾切
-## POSITION）才换，所以这里先把它们继续按本体绘制。
-var _deferred_graves: Dictionary = {}
 ## 指令／目标窗口期间被淡出的对象（序号 → 原生 `extended_state[541]` 的帧数 0..7）。
 var _fade: Dictionary = {}
 ## 已经写进 `Field` 的步骤，用来避免每帧重复刷新。
@@ -204,16 +172,17 @@ var _defeat_previous := DefeatPage.ITEM
 var _defeat_after_close := ""
 ## 本战用掉的捕获球（原生 `Item_stdDel` 在判定前就扣）。
 var _used_items: Dictionary = {}
-## 当前步骤要播的捕获特效（`b_effect` 37／38），`present` 用过后清空。
-var _pending_effect: Dictionary = {}
-## 本步要挂的 `b_effect` 闪光（`{"slot": 槽, "action": 动作}`）：道具的 27／28、复活 29。
-var _pending_flashes: Array = []
 ## 战斗内系统菜单（原生状态 30 CLEAR → 31／32／33）是否建好；建不好就只提示、不开覆盖层。
 var _sys_ready := false
 
 
 func _ready() -> void:
-	$ActionTimeline.animation_finished.connect(_action_finished)
+	_action.stepped.connect(_action_stepped)
+	_action.finished.connect(_action_finished)
+	_action.return_stepped.connect(_return_stepped)
+	_action.return_finished.connect(_finish_return)
+	_action.hit_shake.connect(_shake_hit)
+	_action.capture_stage.connect(_show_capture_stage)
 	$TouchControls.key_pressed.connect(_touch_command)
 	$TouchControls.set_extra_buttons($TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
@@ -265,7 +234,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_capture_ball.clear()
 	_capture_caught = false
 	_capture_result_pending = false
-	_pending_effect.clear()
+	_action.clear_effects()
 	_closed = false
 	_auto_announced = false
 	_auto_pending = false
@@ -274,22 +243,17 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	# 所以新一场从手操开始。
 	auto_mode = false
 	_started = true
-	$ActionTimeline.stop()
+	_action.stop()
 	phase = "loading"
 	# 原生没有「载入本战动作」这类提示（`Game_infoInit` 的战斗调用点里没有加载分支），所以不上屏。
 	_frame_counts.clear()
 	_segment_frames.clear()
-	_poses.clear()
-	_auxiliary.clear()
-	_steps.clear()
+	_action.reset_poses(battle.balls)
 	_display_balls.clear()
 	_turn_steps = 0
 	_applied_steps = -1
 	_poison_steps = 0
 	_camera_clock = 0.0
-	_recoil_start.clear()
-	_recoil.clear()
-	_deferred_graves.clear()
 	_fade.clear()
 	_presentation = Presentation.new(_assets)
 	if _resources == null:
@@ -305,19 +269,17 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	for index in range(battle.balls.size()):
 		var ball: Dictionary = battle.balls[index]
 		if ball.is_empty():
-			_poses.append({})
 			continue
 		var species := int(ball.species)
 		ball.direction = 0 if index < 3 else 1
-		# 待机／受击必播；攻击段、技能段与分身段按该物种的导出数据取（`battle-species.tres`），
+		# 待机／受击必播；攻击段、技能段与分身段按该物种导出的动作表取，
 		# 所以 20／21 乃至物种自带的 22、23 都由数据决定，不再按物种写死。
 		var actions := [AniAction.Clip.IDLE, AniAction.Clip.DAMAGED]
-		for action: int in BattleSpeciesTable.clip_actions(Battle.combat_species(species)):
+		for action: int in BattleActionProfile.clip_actions(Battle.combat_species(species)):
 			actions.append(action)
 		for action: int in actions:
 			if not _load_action(species, action):
 				return false
-		_poses.append({"action": AniAction.Clip.IDLE, "frame": 0})
 	_display_balls = battle.balls.duplicate(true)
 	_next()
 	return not _closed
@@ -348,61 +310,25 @@ func _load_action(species: int, action: int) -> bool:
 	return true
 
 
-func _start_timeline() -> void:
-	var timeline: AnimationPlayer = $ActionTimeline
-	var library := AnimationLibrary.new()
-	var clip := Animation.new()
-	clip.length = maxf(STEP_SECONDS, _steps.size() * STEP_SECONDS)
-	var track := clip.add_track(Animation.TYPE_METHOD)
-	clip.track_set_path(track, NodePath("."))
-	for index in _steps.size():
-		clip.track_insert_key(track, index * STEP_SECONDS, {"method": "_apply_step", "args": [index]})
-	library.add_animation("action", clip)
-	_add_return_clip(library)
-	timeline.stop()
-	if timeline.has_animation_library(&""):
-		timeline.remove_animation_library(&"")
-	timeline.add_animation_library(&"", library)
-	timeline.play("action")
+## 一步已应用：把模块算好的状态落成提示，再重画。本页不再逐帧算姿态／位移。
+func _action_stepped() -> void:
+	var pending := _action.notes.duplicate()
+	_action.notes.clear()
+	if phase != "action" or _closed:
+		return
+	for note: Dictionary in pending:
+		match String(note.get("kind", "")):
+			"attribute":
+				var strength := int(note.get("strength", 0))
+				MessageStack.say_record(Msg.Id.DAMAGE_ADVANTAGE \
+					if strength == ATTRIBUTE_ADVANTAGE else Msg.Id.DAMAGE_DISADVANTAGE)
+			"passive":
+				_say_passive_activated(int(note.get("owner", 0)))
+	_refresh_display()
 
 
-## 状态 25 的滑回片段：`x = (槽 + x) / 2` 每 0.05 s 推一帧，共 `RETURN_FRAMES` 帧。
-func _add_return_clip(library: AnimationLibrary) -> void:
-	var glide := Animation.new()
-	glide.length = RETURN_FRAMES * STEP_SECONDS
-	var glide_track := glide.add_track(Animation.TYPE_METHOD)
-	glide.track_set_path(glide_track, NodePath("."))
-	for index in range(1, RETURN_FRAMES + 1):
-		glide.track_insert_key(glide_track, index * STEP_SECONDS,
-			{"method": "_apply_return_step", "args": [index]})
-	library.add_animation("return", glide)
-
-
-## 没有动作步的回合（逃跑失败）直接进 25：时间轴里还没有 return 片段，先补一条再播。
-func _play_return_timeline() -> void:
-	var timeline: AnimationPlayer = $ActionTimeline
-	if not timeline.has_animation("return"):
-		var library := AnimationLibrary.new()
-		_add_return_clip(library)
-		if timeline.has_animation_library(&""):
-			timeline.remove_animation_library(&"")
-		timeline.add_animation_library(&"", library)
-	timeline.play("return")
-
-
-func _apply_step(index: int) -> void:
-	if phase == "action" and not _closed and index > current_step:
-		current_step = index
-		_render_step(_steps[index])
-
-
-func _action_finished(_name: StringName) -> void:
+func _action_finished() -> void:
 	if phase == "action" and not _closed:
-		_auxiliary.clear()
-		_recoil_start.clear()
-		_recoil.clear()
-		# 攻击动画到此播完（原生 `Battle_Monster_procNext` 收尾 → POSITION 入场），阵亡的受击者现在才换墓碑。
-		_deferred_graves.clear()
 		_applied_steps = -1
 		if _capture_result_pending:
 			_open_capture_result()
@@ -421,43 +347,31 @@ func _action_finished(_name: StringName) -> void:
 ## 不是瞬移。动作切换由 `Battle_Monster_procNext`（14／15 播完 → `Object_objANI(obj, 0)`）
 ## 与 `Object_objANI(obj, 19)` 负责，19 映射 ANI 动作 0（待机），于是滑回期间是待机姿势。
 func _state_25() -> void:
-	_return_offsets.clear()
-	_return_frame = 0
 	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
 	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
 	var revived: int = battle.revive_by_passive()
 	if revived >= 0:
-		_deferred_graves.erase(revived)
+		_action.drop_grave(revived)
+	var from := {}
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
 			continue
 		# 起点 = 当前画出来的偏移（攻击帧摆到受击者身前的那份也算在内）。
-		_return_offsets[index] = $Field.actor_shift(index)
-		_poses[index] = {"action": AniAction.Clip.IDLE, "frame": 0}
+		from[index] = $Field.actor_shift(index)
+		_action.set_idle_pose(index)
 	phase = "position"
-	_play_return_timeline()
+	_action.begin_return(from)
 	_refresh_display()
 
 
-## 状态 25 的一帧：`x = (槽 + x) / 2`、`y = (槽y + y) / 2`（原生整数除法，向 0 截断）。
-func _apply_return_step(frame_number: int) -> void:
+## POSITION 的一帧已推进：只需重画（滑动量在模块里逐帧减半）。
+func _return_stepped(_frame: int) -> void:
 	if phase != "position" or _closed:
-		return
-	_return_frame = frame_number
-	for index: int in _return_offsets.keys():
-		var offset: Vector2 = _return_offsets[index]
-		_return_offsets[index] = Vector2(float(int(offset.x / 2.0)), float(int(offset.y / 2.0)))
-	# 原生要 `run_counter > 10` 才切下一位，所以恰好归零也不提前结束。
-	if _return_frame >= RETURN_FRAMES:
-		_finish_return()
 		return
 	_refresh_display()
 
 
 func _finish_return() -> void:
-	$ActionTimeline.stop()
-	_return_offsets.clear()
-	_return_frame = 0
 	# 全部对象已经回到编队槽，下一回合的后移从 0 重新数。
 	_turn_steps = 0
 	_applied_steps = -1
@@ -479,14 +393,14 @@ func _begin_poison() -> bool:
 		return false
 	_display_balls = battle.balls.duplicate(true)
 	# `Param_dmgNUMBER` 扣血后给受击方 `Object_objANI(12)`，所以毒发的这一跳也是受击动作。
-	_poses[index] = {"action": AniAction.Clip.DAMAGED, "frame": 0, "revision": _poison_steps + 1}
-	_pending_popups = [{"target": index, "damage": damage, "critical": false}]
+	_action.set_damaged_pose(index, _poison_steps + 1)
+	_action.popups.assign([{"target": index, "damage": damage, "critical": false}])
 	_poison_steps = 0
 	_camera_clock = 0.0
 	phase = "poison"
 	_clear_buttons()
 	# 毒发的这一跳在原生是场上数字（`Battle_Poison_init` → `Param_dmgPOISON` → `Param_dmgNUMBER`
-	# 的 kind 14 对象），不进提示栈，也没有对应的文字提示；数字由 `_pending_popups` 画。
+	# 的 kind 14 对象），不进提示栈，也没有对应的文字提示；数字由 `popups` 画。
 	_refresh_display()
 	return true
 
@@ -505,6 +419,7 @@ func _finish_poison() -> void:
 
 func _exit_tree() -> void:
 	_closed = true
+	_action.stop()
 
 
 ## 回合开始的后移跟指令图标动画同步，需要逐帧重排才会动起来（只在按键时刷新是看不到的）。
@@ -534,7 +449,7 @@ func _process(delta: float) -> void:
 			if _poison_steps >= POISON_FRAMES:
 				_finish_poison()
 		return
-	# 行动期间镜头跟着 ActionTimeline 的每一步走；POSITION 的滑回也由时间轴逐帧驱动；
+	# 行动期间镜头跟着行动模块的每一步走；POSITION 的滑回也由模块的 `return` 片段逐帧驱动；
 	# 其余阶段按原生的 0.05 秒一帧补步，让焦点与淡出都走到自己该在的位置。
 	if phase in ["action", "position"] or ($Field.camera_settled() and _fade_settled()):
 		return
@@ -553,7 +468,7 @@ func _next() -> void:
 		if battle.balls[index].is_empty():
 			continue
 		battle.balls[index].direction = 0 if index < 3 else 1
-		_poses[index] = {"action": AniAction.Clip.IDLE, "frame": 0}
+	_action.reset_poses(battle.balls)
 	_display_balls = battle.balls.duplicate(true)
 	_clear_buttons()
 	if battle.result != null:
@@ -703,7 +618,7 @@ func _choose(action: String) -> void:
 		_refresh_display()
 		return
 	selected_action = action
-	if action == "guard" or (action == "skill" and Battle.combat_species(int(ball.species)) == 62):
+	if action == "guard" or (action == "skill" and BattleActionProfile.skill_is_guard(int(ball.species))):
 		_run(action, battle.targets()[0])
 		return
 	phase = "target"
@@ -935,7 +850,7 @@ func _begin_item_action(code: int) -> void:
 	_acting_actor = battle.actor
 	_action_target = target
 	_action_kind = "item"
-	_steps = []
+	var frames: Array = []
 	for step in ITEM_FRAMES:
 		var frame: Dictionary = {"actor": battle.actor, "action": AniAction.Clip.IDLE,
 			"frame": 0, "hits": []}
@@ -954,16 +869,12 @@ func _begin_item_action(code: int) -> void:
 			if code == ItemEffect.Code.REVIVED:
 				# 原生状态 21 之后进 POSITION 时 `Battle_objANI(obj, 0)` 把复活的对象切回待机，
 				# 所以这里直接把显示动作换成待机，不留墓碑。
-				_deferred_graves.erase(target)
-		_steps.append(frame)
+				_action.drop_grave(target)
+		frames.append(frame)
 	_display_balls = battle.balls.duplicate(true)
-	current_step = 0
-	_recoil_start.clear()
-	_recoil.clear()
 	_fade.clear()
 	selected_item = {}
-	_render_step(_steps[0])
-	_start_timeline()
+	_action.play(frames, _display_balls, battle.balls)
 
 
 ## `Ball_stdUseEx` 的返回码 → 提示文本。拼装规则（HP／SP 前缀、481 的百分比）与其他
@@ -991,17 +902,10 @@ func _run_capture() -> void:
 	var response: Dictionary = battle.capture(selected_item, target)
 	if not response.get("ok", false):
 		return
-	_steps = response.steps
 	_capture_caught = bool(response.get("caught", false))
 	_action_kind = "capture"
 	_capture_result_pending = true
 	_display_balls = shown
-	current_step = 0
-	_recoil_start.clear()
-	_recoil.clear()
-	_deferred_graves.clear()
-	_attribute_reported.clear()
-	_passive_reported.clear()
 	_fade.clear()
 	if not response.record.is_empty():
 		_captures.append(response.record)
@@ -1011,8 +915,7 @@ func _run_capture() -> void:
 	selected_item = {}
 	MonsterAnimation.warm("hero/h_b_01")
 	$Field.capture_begin(target)
-	_render_step(_steps[0])
-	_start_timeline()
+	_action.play(response.steps, _display_balls, battle.balls)
 
 
 func _open_items(kind: String, previous: Dictionary = {}) -> void:
@@ -1042,7 +945,6 @@ func _run(action: String, chosen_target: int) -> void:
 	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames)
 	if not response.get("ok", false):
 		return
-	_steps = response.steps
 	_display_balls = battle.balls.duplicate(true)
 	for index in range(before.size()):
 		if before[index].is_empty():
@@ -1051,91 +953,9 @@ func _run(action: String, chosen_target: int) -> void:
 		_display_balls[index].statuses = before[index].statuses.duplicate(true)
 		_display_balls[index].direction = before[index].direction
 		_display_balls[index].speed = before[index].speed if index != _acting_actor else battle.balls[index].speed
-	current_step = 0
-	_recoil_start.clear()
-	_recoil.clear()
-	_deferred_graves.clear()
-	_attribute_reported.clear()
-	_passive_reported.clear()
 	# 离开 MENU／TARGET 时原生用 `mHide(0)` 把所有人清零。
 	_fade.clear()
-	_render_step(_steps[0])
-	_start_timeline()
-
-
-func _render_step(step: Dictionary) -> void:
-	# `counter` 是这一步在该**动作内**的绝对帧号（原生 `n`，换段清 0），不是整回合步号
-	# `current_step`：多段动作（绿海龟的攻击／技能是 14→20、15→21 两段）的第二段若拿整回合
-	# 步号，冲刺位移会按前一段的帧数再乘一遍（`dash * (n + k)`），本体被推出槽位。
-	_poses[int(step.actor)] = {"action": int(step.action), "frame": int(step.frame),
-		"counter": int(step.get("counter", current_step)),
-		"command": _pose_command(int(step.actor), int(step.action), int(step.frame))}
-	if step.has("statuses"):
-		_display_balls[int(step.actor)].statuses = step["statuses"].duplicate(true)
-	_auxiliary.assign(step.get("auxiliary", []).duplicate(true))
-	_pending_popups.clear()
-	for hit: Dictionary in step.hits:
-		var index := int(hit.target)
-		_poses[index] = {"action": AniAction.Clip.DAMAGED, "frame": 0, "revision": current_step + 1}
-		# 受击回弹从这个命中步重新计时（原生重播受击动作会让 `same_animation_request_count` 进位）。
-		_recoil_start[index] = current_step
-		_display_balls[index].hp = maxi(0, int(_display_balls[index].hp) - int(hit.damage))
-		if int(_display_balls[index].hp) <= 0:
-			_deferred_graves[index] = true
-		_display_balls[index].speed -= int(hit.get("speed_loss", 0))
-		var damage := int(hit.damage)
-		# 原生 `Param_dmg2BASIC` 的 `0x79056`：本次伤害 > 0 且相性有利／不利时，把
-		# `JC_fxt2Return(407／408)` 推进提示栈（`Game_infoInit(-1, …)`）。**只有技能会推**——
-		# `Param_dmg2BASIC` 的唯一调用点是 `Battle_Skill_init`，普攻走
-		# `Param_dmg1BASIC`，一次伤害推一条；带两段命中帧的普攻（如物种 49 的第 5／9 帧）
-		# 因此一条都不该推。同一次行动里同一条记录只推一次：原生在 `Battle_Skill_init` 阶段
-		# 就按目标逐个判定完，工程把伤害摊到各命中帧，不收敛会在一次攻击里弹好几条。
-		var strength := int(hit.get("strength", 0))
-		if damage > 0 and bool(hit.get("skill", false)) and \
-				(strength == ATTRIBUTE_ADVANTAGE or strength == ATTRIBUTE_DISADVANTAGE) and \
-				not _attribute_reported.has(strength):
-			_attribute_reported[strength] = true
-			# 记录正文自带段色标记（`zh_CN.tres` 的 `[color=#…]`），颜色由 `MessageStack` 解析。
-			MessageStack.say_record(Msg.Id.DAMAGE_ADVANTAGE
-				if strength == ATTRIBUTE_ADVANTAGE else Msg.Id.DAMAGE_DISADVANTAGE)
-		# 被动发动（原生 `Param_dmg1PASSIVE` 的两处 `Param_atkPASSIVE`）：模型把掷中的对象序号
-		# 带在命中结果里，这里按「一次行动每只一条」推 `Msg.Id.PASSIVE_ACTIVATED`。
-		for owner: int in hit.get("activated_passives", []):
-			if _passive_reported.has(owner):
-				continue
-			_passive_reported[owner] = true
-			_say_passive_activated(owner)
-		# 中毒的即时一跳（`Param_dmgPOISON` → `Param_dmgNUMBER`）也出红色数字，所以带 `status`
-		# 的命中只在它是中毒结算时画数字。
-		if damage >= 0 and (not hit.has("status") or bool(hit.get("poison", false))):
-			_pending_popups.append({"target": index, "damage": damage,
-				"critical": bool(hit.get("critical", false))})
-			# 抖动只属于「暴击且真掉血」：原生在 `v9 > 0` 且暴击倍率非 0 时才置计数，
-			# MISS（`v9 <= 0`）那一支从不设，所以 MISS 不抖。
-			if damage > 0 and bool(hit.get("critical", false)):
-				_shake_hit()
-		if hit.has("statuses"):
-			_display_balls[index].statuses = hit.statuses.duplicate(true)
-		var later_hit := false
-		for later in range(current_step + 1, _steps.size()):
-			for other: Dictionary in _steps[later].hits:
-				if int(other.target) == index:
-					later_hit = true
-		if not later_hit:
-			_display_balls[index].direction = battle.balls[index].direction
-		# 逐次伤害只是场上数字（原生 `Param_dmgNUMBER` 的 kind 14 对象）：不进提示栈，
-		# 也不画在战斗面板上。
-	_refresh_recoil()
-	# 捕获演出的每个分镜（原生 `Battle_Capture_Hide_*`／`Battle_Capture_Action_*`）：
-	# 退场位移、淡入淡出、主角投球都交给 `$Field.capture_frame`；结果帧才在目标身上放
-	# `b_effect` 37／38，成功第 21 帧才清对象并推 fxt478 入包提示。
-	var capture: Dictionary = step.get("capture", {})
-	_pending_effect.clear()
-	if not capture.is_empty():
-		_show_capture_stage(capture)
-	if step.has("flash"):
-		_pending_flashes.assign(step["flash"])
-	_refresh_display()
+	_action.play(response.steps, _display_balls, battle.balls)
 
 
 ## 原生 `Param_atkPASSIVE` 的「被动发动」提示（`"[%s] %s"` 的第一个 `%s` 是被动记录名、
@@ -1151,13 +971,10 @@ func _say_passive_activated(owner: int) -> void:
 
 ## 捕获演出的一个分镜：位移／淡入淡出／主角投球都由 `$Field.capture_frame` 按原生帧序做，
 ## 这里只接结果帧（`b_effect` 37／38）与成功第 21 帧的入包（原生 `Object_objRemove` + `Ball_stdAddEx`）。
-func _show_capture_stage(capture: Dictionary) -> void:
-	var stage := int(capture.get("stage", Battle.CaptureStage.RESULT))
-	var target := int(capture.get("target", -1))
-	$Field.capture_frame(stage, int(capture.get("frame", 0)))
-	if stage == Battle.CaptureStage.RESULT and capture.has("effect"):
-		_pending_effect = {"target": target, "effect": int(capture.effect)}
-	elif stage == Battle.CaptureStage.OBTAINED:
+func _show_capture_stage(stage: int, frame: int, target: int) -> void:
+	$Field.capture_frame(stage, frame)
+	if stage == Battle.CaptureStage.OBTAINED:
+		# 成功第 21 帧才清对象并推 fxt478 入包提示（原生 `Object_objRemove` + `Ball_stdAddEx`）。
 		if target >= 0 and target < _display_balls.size():
 			_display_balls[target] = {}
 		_say_monster_obtained()
@@ -1263,24 +1080,6 @@ func _fade_settled() -> bool:
 	return true
 
 
-## 受击回弹（原生 `Battle_Monster_procCurr`）：`HIT_RECOIL[n4]` 按受击帧号递减。
-## 原生是 `n38->x = 编队槽` 之后再按 `direction_code` 加减——1（我方）`x += knock`、
-## 2（敌方）`x -= knock`——所以受击方会被**打离攻击者**、并且丢掉回合开始的后移量（回编队槽），
-## 第 5 帧（`n4 > 4`）`Object_objANI(obj, 0)` 回待机。
-func _refresh_recoil() -> void:
-	_recoil.clear()
-	for raw_index: int in _recoil_start.keys():
-		var age := current_step - int(_recoil_start[raw_index])
-		if age >= HIT_RECOIL.size():
-			_recoil_start.erase(raw_index)
-			# 原生 `Battle_Monster_procCurr` 的 `n4 > 4` 分支 `Object_objANI(obj, 0)`：受击动作播完
-			# 必须回待机。停在受击帧会让怪物一直保持挨打姿势，而受击图帧本身带画内偏移，看起来就像站歪了。
-			if not _deferred_graves.has(raw_index):
-				_poses[raw_index] = {"action": AniAction.Clip.IDLE, "frame": 0}
-			continue
-		_recoil[raw_index] = int(HIT_RECOIL[maxi(age, 0)]) * (1 if raw_index >= 3 else -1)
-
-
 ## 原生把 `BattleData + 0x44` 置 6（`Param_dmgBASIC` 的暴击分支），`BattleCanvas_mRun`
 ## 每帧按 `(计数 − 1) & 3` 给整屏加 `(±3, ±3)` 的四相位偏移，帧末 `EFC_mainDRAW` 再清零。
 ## 所以只有暴击命中会抖，幅度 3 像素、共 6 帧，且连 UI 一起抖。
@@ -1377,12 +1176,10 @@ func _defeat_revive() -> void:
 		return
 	var item_id := Battle.revive_item_id()
 	_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
-	_deferred_graves.clear()
-	_poses.clear()
 	_display_balls = battle.balls.duplicate(true)
-	for index in range(_display_balls.size()):
-		_poses.append({"action": AniAction.Clip.IDLE, "frame": 0}
-			if not _display_balls[index].is_empty() else {})
+	_action.stop()
+	_action.graves.clear()
+	_action.reset_poses(_display_balls)
 	_show_defeat_page(DefeatPage.REVIVED)
 
 
@@ -1602,9 +1399,9 @@ func _run_counter() -> int:
 ## 的逐帧刷新上，否则技能动作一收尾横幅就整条消失、看不到收起。
 func _banner_step() -> int:
 	if phase == "action":
-		return current_step
+		return _action.current_step
 	if phase == "position":
-		return current_step + _return_frame
+		return _action.current_step + _action.return_frame
 	return -1
 
 
@@ -1615,15 +1412,13 @@ func _refresh_display() -> void:
 		(int(battle.actor) if battle != null else -1)
 	$Field.set_focus(_camera_focus(seat_actor))
 	_refresh_fade()
-	$Field.present(_display_balls, _poses, _auxiliary, _acting_actor,
+	$Field.present(_display_balls, _action.poses, _action.auxiliary, _acting_actor,
 		"command" if phase == "command_exit" else "target" if phase == "target_exit" else phase,
 		seat_actor, target,
-		_target_candidates() if phase == "target" else [], _pending_popups, _run_counter(), _recoil,
-		_fade, _return_offsets if phase == "position" else {}, _action_target, _deferred_graves,
-		_pending_effect, _pending_flashes, _banner_step())
-	_pending_popups.clear()
-	_pending_effect.clear()
-	_pending_flashes.clear()
+		_target_candidates() if phase == "target" else [], _action.popups, _run_counter(),
+		_action.recoil, _fade, _action.shifts if phase == "position" else {}, _action_target,
+		_action.graves, _action.effect, _action.flashes, _banner_step())
+	_action.clear_effects()
 	if battle != null and battle.actor >= 0:
 		$Actions.place_commands(_position(int(battle.actor)))
 	if is_node_ready():
