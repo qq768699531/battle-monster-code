@@ -40,6 +40,40 @@ var _grayscale := false
 var _manual := false
 
 
+## 场景状态里的全部动画库。同一份动画库在两种资源里有两种存法，两种都要认：
+## - 文本 `.tscn`：`AnimationPlayer.libraries` 存成一整份字典（属性名 `libraries`，值是
+##   `{库名: AnimationLibrary}`）；
+## - 二进制 `.scn`（导出的包）：按 `AnimationPlayer._get_property_list` 的
+##   `libraries/<库名>` 逐条存，属性值就是库本身。
+## 只认字典那一种时，导出包里一个库也取不到：帧数表为空 → `battle.act()` 报
+## 「缺少有效动画帧数」→ 战斗卡在行动相位（编辑器里正常，只在导出包内复现）。
+static func scene_libraries(packed: PackedScene) -> Array[AnimationLibrary]:
+	var libraries: Array[AnimationLibrary] = []
+	var seen := {}
+	var state := packed.get_state()
+	for node in range(state.get_node_count()):
+		for property in range(state.get_node_property_count(node)):
+			var property_name := String(state.get_node_property_name(node, property))
+			var value: Variant = state.get_node_property_value(node, property)
+			if property_name == "libraries" and value is Dictionary:
+				for key: Variant in value:
+					_append_library(libraries, seen, value[key])
+			elif property_name.begins_with("libraries/"):
+				_append_library(libraries, seen, value)
+	return libraries
+
+
+static func _append_library(libraries: Array[AnimationLibrary], seen: Dictionary,
+		library: Variant) -> void:
+	if not library is AnimationLibrary:
+		return
+	var id := (library as AnimationLibrary).get_instance_id()
+	if seen.has(id):
+		return
+	seen[id] = true
+	libraries.append(library)
+
+
 # 旧导出（编辑器保存过）的 ANI 场景给每个 Animation 标了 resource_local_to_scene，
 # 使每次 instantiate 都深拷贝整份动画库（obj_f_99 有 80 个动作，单次约 128ms）；
 # 当前生成器不再产出该标志。动画库按 identity 只读共享、不再逐实例改动，因此可以
@@ -48,20 +82,9 @@ static func _normalize_scene(packed: PackedScene) -> void:
 	if _normalized_scenes.has(packed):
 		return
 	_normalized_scenes[packed] = true
-	var state := packed.get_state()
-	for node in range(state.get_node_count()):
-		for property in range(state.get_node_property_count(node)):
-			if state.get_node_property_name(node, property) != &"libraries":
-				continue
-			var libraries: Variant = state.get_node_property_value(node, property)
-			if not libraries is Dictionary:
-				continue
-			for key: Variant in libraries:
-				var library: Variant = libraries[key]
-				if not library is AnimationLibrary:
-					continue
-				for clip in (library as AnimationLibrary).get_animation_list():
-					(library as AnimationLibrary).get_animation(clip).resource_local_to_scene = false
+	for library: AnimationLibrary in scene_libraries(packed):
+		for clip in library.get_animation_list():
+			library.get_animation(clip).resource_local_to_scene = false
 
 
 ## identity 形如 `命名空间/名字`（`face/fc00`、`mon1/m_f_000`、`obj/title`）。重组后命名空间与目录
@@ -151,32 +174,27 @@ static func _read_frame_counts(identity: String) -> Dictionary:
 
 ## 按元数据键读「动作号 → 值」：场景状态里每个动画片段的 `metadata/<meta>`。
 static func _read_meta_frames(identity: String, meta: StringName) -> Dictionary:
-	var counts := {}
 	var path := scene_path(identity)
 	if not ResourceLoader.exists(path):
-		return counts
+		return {}
 	var packed := load(path) as PackedScene
 	if packed == null:
-		return counts
-	var state := packed.get_state()
-	for node in range(state.get_node_count()):
-		for property in range(state.get_node_property_count(node)):
-			if state.get_node_property_name(node, property) != &"libraries":
+		return {}
+	return meta_frames(packed, meta)
+
+
+## 一份场景的「动作号 → `metadata/<meta>` 值」（只收 >0）。动画库的两种存法见 `scene_libraries`；
+## 导出包里的二进制场景走的是 `libraries/<库名>` 那一种。
+static func meta_frames(packed: PackedScene, meta: StringName) -> Dictionary:
+	var counts := {}
+	for library: AnimationLibrary in scene_libraries(packed):
+		for clip: StringName in library.get_animation_list():
+			var action := AniAction.action_of_clip(clip)
+			if action < 0 or counts.has(action):
 				continue
-			var libraries: Variant = state.get_node_property_value(node, property)
-			if not libraries is Dictionary:
-				continue
-			for key: Variant in libraries:
-				var library: Variant = libraries[key]
-				if not library is AnimationLibrary:
-					continue
-				for clip: StringName in (library as AnimationLibrary).get_animation_list():
-					var action := AniAction.action_of_clip(clip)
-					if action < 0 or counts.has(action):
-						continue
-					var count := int((library as AnimationLibrary).get_animation(clip).get_meta(meta, 0))
-					if count > 0:
-						counts[action] = count
+			var count := int(library.get_animation(clip).get_meta(meta, 0))
+			if count > 0:
+				counts[action] = count
 	return counts
 
 
