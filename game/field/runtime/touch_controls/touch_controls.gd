@@ -1,9 +1,14 @@
 extends Node2D
 ## 触控面板：方向盘与 OK／CLR 都是真实 `Control`，按下／抬起由控件自己的 `gui_input` 报出键码。
 ##
-## 方向盘整块是 `Pad`（按触点相对中心算四向），四个方向键只是它的贴图与按下动效，键码相同；
-## 页面按钮（OK／CLR／菜单自带的页按钮）各用自己根节点上的 `key`。没有坐标命中表：
-## 谁被点到，谁就报自己的键。
+## 方向盘整块是 `Pad`：指针落在哪一侧就报那一侧的方向，四颗方向键只是它的贴图与按下动效
+## （它们自己不收点击，见 `_apply_filters`）；页面按钮（OK／CLR／菜单自带的页按钮）各用自己
+## 根节点上的 `key`。没有坐标命中表：谁被点到，谁就报自己的键。
+##
+## 按住规则（鼠标与触屏走同一条路，见 `_input` 与 `_hold`）：指针按着期间，键只由「指针现在
+## 落在哪个响应区」决定——换到别的方向先报 `key_released` 再报 `key_pressed`（按住不放也能
+## 转向）；离开响应区立即报 `key_released`，按住走因此不会停不下来，面板也不留按住态。
+## 点按钮不吃这一套：按下只画按下态，正确的抬起才报 `key_pressed`＋`key_released`。
 
 signal key_pressed(key: int)
 signal key_released(key: int)
@@ -65,14 +70,27 @@ func _control_hosts() -> Array[Node]:
 	return hosts
 
 
+## 可点＝STOP，不可点＝IGNORE。四颗方向键任何时候都不收点击：命中区是 `Pad` 整块——按在
+## 箭头控件上会把拖动事件锁死在那颗控件里（鼠标／触控的拖动只发给按下时那颗），按着不放就
+## 换不了向。
+func _apply_filters(enabled: bool) -> void:
+	for control: Control in _controls():
+		var clickable := enabled and not _is_pad_arrow(control)
+		control.mouse_filter = Control.MOUSE_FILTER_STOP if clickable else Control.MOUSE_FILTER_IGNORE
+
+
+func _is_pad_arrow(control: Control) -> bool:
+	return control != $Pad and DIRECTIONS.has(int(control.get("key")))
+
+
 func _wire_controls() -> void:
 	for control: Control in _controls():
 		var id := control.get_instance_id()
 		if not _wired.has(id):
 			control.gui_input.connect(_on_control_input.bind(control))
 			_wired[id] = true
-		# 面板控件天生可点；宿主想让它只画不接点击时调 `set_interactive(false)`。
-		control.mouse_filter = Control.MOUSE_FILTER_STOP
+	# 面板控件天生可点；宿主想让它只画不接点击时调 `set_interactive(false)`。
+	_apply_filters(true)
 
 
 func _controls() -> Array[Control]:
@@ -92,9 +110,7 @@ func set_interactive(value: bool) -> void:
 	if not is_node_ready():
 		return
 	# 变成不可点击时保留按住状态：手指还在屏上，抬起事件仍会经 `_input` 进来。
-	for control: Control in _controls():
-		control.mouse_filter = Control.MOUSE_FILTER_STOP if value \
-			else Control.MOUSE_FILTER_IGNORE
+	_apply_filters(value)
 
 
 ## `Menu_win_Box_DrawKeyInfo:12`：只有 style 含 `WINDOW_KEYS` 才在窗口内画 OK／BACK，
@@ -125,7 +141,8 @@ func _notification(what: int) -> void:
 
 ## 抬起：只有「正确的抬起」才触发后续事件——同一次按下的指针、且抬起点还在同一颗控件里。
 ## 拖出控件、指针不匹配、或页面切换导致的清理，都只清按下态，不报键。
-## 方向盘是按住走：按下即报 key_pressed，抬起报 key_released；其它按钮是点按，抬起才报 key_pressed。
+## 方向盘是按住走：按下即报 key_pressed，抬起（或按住期间离开响应区，见 `_hold`）报
+## key_released；其它按钮是点按，抬起才报 key_pressed。
 func _release_pointer(point := Vector2(-1.0, -1.0)) -> void:
 	if _pointer_index == -1:
 		return
@@ -168,40 +185,68 @@ func key_at(control: Control, local_point: Vector2) -> int:
 	return int(control.get("key"))
 
 
+## 按下与拖动都走这里：指针落到的区域决定当前按住的键（见 `_hold`）。
+## 抬起不在这里——`_input` 才有屏幕坐标，能判「抬手点是否还在按钮里」。
 func _on_control_input(event: InputEvent, control: Control) -> void:
-	var pressing := false
+	var holding := false
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and \
 			event.device != InputEvent.DEVICE_ID_EMULATION:
-		pressing = event.pressed
-		if pressing and _pointer_index != -1:
+		holding = event.pressed
+		if holding and _pointer_index != -1:
 			# 上一次按下的抬起事件可能已丢失（页面被收起／禁用）：这里自愈一次，
 			# 否则面板会一直卡在「按住」状态，后续点击全部被忽略。
 			_release_pointer()
-		if pressing:
+		if holding:
 			_pointer_index = -2
 	elif event is InputEventScreenTouch:
-		pressing = event.pressed and not event.canceled
-		if pressing and _pointer_index != -1:
+		holding = event.pressed and not event.canceled
+		if holding and _pointer_index != -1:
 			_release_pointer()
-		if pressing:
+		if holding:
 			_pointer_index = event.index
 	elif event is InputEventMouseMotion:
+		# 触屏会同时给出模拟鼠标事件（device 为 −1），那一路不能当成第二个指针。
 		if _pointer_index != -2 or event.device == InputEvent.DEVICE_ID_EMULATION:
 			return
+		holding = true
 	elif event is InputEventScreenDrag:
 		if _pointer_index != event.index:
 			return
+		holding = true
 	else:
 		return
-	var key := key_at(control, event.position)
-	if not pressing:
+	if not holding:
 		return
+	_hold(control, key_at(control, event.position))
+
+
+## 按住态的唯一入口。键只由「指针现在落在哪个响应区」决定：
+## - 换了区：先松开旧键再按下新键，按住不放也能转向；
+## - 落到区外（`key` 为 0）：立即松开，面板不留按住态；
+## - 仍在同一颗点按钮里／同一颗里挪动：只更新按下态，等正确的抬起才报（见 `_release_pointer`）。
+func _hold(control: Control, key: int) -> void:
+	var direction_hold := control == $Pad or DIRECTIONS.has(_pressed_key)
+	if direction_hold and key == _pressed_key and control == _pressed_control:
+		return
+	if direction_hold and DIRECTIONS.has(_pressed_key):
+		key_released.emit(_pressed_key)
 	_pressed_control = control
 	_pressed_key = key
 	present(_style, key)
-	# 方向键是按住走，按下就要开始；其它按钮的点按动作在正确的抬起时才报（见 `_release_pointer`）。
-	if DIRECTIONS.has(key):
+	if direction_hold and DIRECTIONS.has(key):
 		key_pressed.emit(key)
+
+
+## 要点亮哪一颗：方向键的响应区在 `Pad` 上，按住的键是方向时反过来找对应的那颗箭头。
+func _lit_control() -> Control:
+	return _arrow_for(_pressed_key) if DIRECTIONS.has(_pressed_key) else _pressed_control
+
+
+func _arrow_for(key: int) -> Control:
+	for button: Dictionary in _buttons:
+		if int(button.key) == key:
+			return button.node
+	return null
 
 
 static func field_style(map_group: int, game_mode: int = 12) -> int:
@@ -215,9 +260,10 @@ func present(style: int, pressed_key: int) -> void:
 		_style = style
 		_rebuild()
 	held_key = pressed_key if pressed_key != 0 else _pressed_key
+	var lit := _lit_control()
 	for button: Dictionary in _buttons:
 		# 按下态只认「手指下那颗控件」：MENU 与 CLR 共用 -16，按键码点亮会把两颗一起点亮。
-		button.node.set_pressed(button.node == _pressed_control)
+		button.node.set_pressed(button.node == lit)
 	visible = style != 0
 
 

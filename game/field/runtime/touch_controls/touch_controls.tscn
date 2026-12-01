@@ -40,11 +40,12 @@ texture_filter = 1
 script = ExtResource("1")
 
 [node name="Pad" type="Control" parent="."]
-position = Vector2(0, 140)
-size = Vector2(100, 100)
-offset_top = 140.0
-offset_right = 100.0
-offset_bottom = 240.0
+position = Vector2(-3, 137)
+size = Vector2(106, 106)
+offset_left = -3.0
+offset_top = 137.0
+offset_right = 103.0
+offset_bottom = 243.0
 mouse_filter = 2
 
 [node name="Left" parent="." instance=ExtResource("2")]
