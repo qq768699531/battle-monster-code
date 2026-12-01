@@ -7,7 +7,6 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 signal title_requested
 signal shared_page_requested(page: int)
-signal settings_changed(settings: Dictionary, saved: bool)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
 
@@ -3188,7 +3187,6 @@ func _open_menu() -> void:
 	menu_view.shared_page_requested.connect(_menu_shared_page_requested)
 	menu_view.save_requested.connect(_menu_save_requested)
 	menu_view.progress_changed.connect(_menu_progress_changed)
-	menu_view.settings_changed.connect(_menu_settings_changed)
 	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = story_unsettled()
@@ -3263,10 +3261,6 @@ func _menu_save_requested(_progress: Dictionary) -> void:
 	save_game()
 	_menu_notice(note)
 	_note_stays_off_stack = false
-
-
-func _menu_settings_changed(settings: Dictionary, saved: bool) -> void:
-	settings_changed.emit(settings.duplicate(true), saved)
 
 
 ## 菜单提交的进度变更必须在这里逐项对照校验：只接受「当前稳定状态下合法」的改动，

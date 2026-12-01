@@ -12,7 +12,6 @@ signal title_requested
 signal shared_page_requested(page: int)
 signal save_requested(progress: Dictionary)
 signal progress_changed(progress: Dictionary)
-signal settings_changed(settings: Dictionary, saved: bool)
 signal touch_key_pressed(key: int)
 ## 第 7 组 16「专家的印章」：道具已扣，宿主须关菜单、开原生 `CHARACTER_SELECT_17` 流派页。
 signal mastery_change_requested

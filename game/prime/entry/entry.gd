@@ -396,8 +396,9 @@ func _apply_setting_effect(effect: Dictionary, settings: Dictionary) -> void:
 ## 再试听 123 号音效，振动按档位振一次。速度只存（原生只在该画布是 `CANVAS_GAME` 时才
 ## `EFC_thrSPEED`）、声音模式与画面只改字节，原生都没有即时调用，所以这里也不产生效果。
 ## **全工程唯一的一张「哪一行 → 什么效果」映射表**：Prime 设置页（`prime/settings_runtime.gd`
-## 只发 `setting-changed`）、战斗内系统菜单（`apply_setting_change`）与野外菜单
-## （`_apply_field_settings` 按前后两份设置求差）都落到这里，不要在别处再写一份。
+## 只发 `setting-changed`）与战斗内系统菜单（`apply_setting_change`）都落到这里，不要在别处再写一份。
+## 野外菜单的环境设定直接开 Prime 设置页（`shared_page_requested`），改值走同一条 `setting-changed`，
+## 所以野外没有自己的「整份设置求差」入口。
 func _setting_effects(settings: Dictionary, setting_key: String, previous_value: int) -> Array:
 	var effects: Array = []
 	if setting_key == "volume":
@@ -708,7 +709,6 @@ func _enter_field(effect: Dictionary) -> bool:
 	_apply_current_settings()
 	_field.title_requested.connect(_return_to_title)
 	_field.shared_page_requested.connect(_open_field_page)
-	_field.settings_changed.connect(_apply_field_settings)
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
@@ -782,24 +782,6 @@ func _apply_display_setting(values: Dictionary) -> void:
 	get_viewport().canvas_item_default_texture_filter = \
 		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST if int(values.display) == 0 \
 		else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
-
-
-## 野外菜单保存的设置不带行号（`_field.settings_changed` 只有整份设置与是否已写盘），所以按改前
-## 改后两份求差得出哪几行变了，再逐行交给同一张 `_setting_effects` 映射表——改音量同样会试听 123，
-## 与 Prime 设置页和战斗内系统菜单一致。
-func _apply_field_settings(values: Dictionary, saved: bool) -> void:
-	var previous: Dictionary = _runtime.settings.duplicate(true)
-	_runtime.set_settings(values)
-	for setting_key: String in previous:
-		var previous_value := int(previous[setting_key])
-		if previous_value == int(_runtime.settings[setting_key]):
-			continue
-		for effect: Dictionary in _setting_effects(_runtime.settings, setting_key, previous_value):
-			_apply_setting_effect(effect, _runtime.settings)
-	_apply_current_settings()
-	_apply_display_setting(_runtime.settings)
-	if saved:
-		_save_settings(values)
 
 
 func _field_music_requested(resource_id: int) -> void:
