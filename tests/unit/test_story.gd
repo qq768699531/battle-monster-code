@@ -1007,3 +1007,53 @@ func test_remove_item_opcode_deducts_the_recorded_quantity() -> void:
 	story.progress["inventory"] = {"3000": 4}
 	assert_true(story._instruction(Story.Op.REMOVE_ITEM, [3000, 2]), "指令照常成功")
 	assert_eq(int(story.progress["inventory"]["3000"]), 2, "只扣记录里的 2 个")
+
+
+## 取本次产生的曲目请求（效果 `music` 的 `track` 就是音频资源号）。
+func _music_tracks(story: Object) -> Array:
+	var tracks: Array = []
+	for effect: Dictionary in story.take_effects():
+		if effect.get("kind") == "music":
+			tracks.append(int(effect.get("track", 0)))
+	return tracks
+
+
+func _state_at(map_id: int) -> Dictionary:
+	var state := Story.initial_progress(0, 2)
+	state["mapId"] = map_id
+	return state
+
+
+## 没有事件曲时按地图回默认曲（`GameCanvas_mdaPlay:46-81`）：组号取 MIF 头的 `map_group`
+## （原生 `map_file_number`），城镇地图 6／36／66 不看组号一律 102。
+## 缺这张表时，从存档进图（含教程开场后停在布罗土之森2）一首 BGM 都不会起。
+func test_default_map_music_follows_the_map_group() -> void:
+	var provider := FixtureProvider.new()
+	provider.maps = {
+		38: {"id": 38, "info": {"name_text": "布罗土之森2", "map_group": 0,
+			"npcs": [], "monster_spawns": []}},
+		36: {"id": 36, "info": {"name_text": "城镇", "map_group": 3,
+			"npcs": [], "monster_spawns": []}},
+		148: {"id": 148, "info": {"name_text": "飞艇内部", "map_group": 6,
+			"npcs": [], "monster_spawns": []}},
+	}
+	var tracks: Array = []
+	for map_id: int in [38, 36, 148]:
+		tracks.append(_music_tracks(_story(provider, _state_at(map_id))))
+	assert_eq(tracks, [[104], [102], [110]],
+		"组 0 播 104（森林）、城镇地图固定 102、组 6（飞艇内部）110")
+
+## 事件正在执行记录（原生 `EvtData.step_index > 0`）才播事件曲；事件停在触发器上或链结束时
+## 原生走 `GameCanvas_mdaPlay:110` 的 `<= 0` 分支回默认曲，而不是停在最后一首事件曲上。
+func test_event_music_only_while_the_event_is_running() -> void:
+	var provider := FixtureProvider.new()
+	provider.maps = {38: {"id": 38, "info": {"name_text": "布罗土之森2", "map_group": 0,
+		"npcs": [], "monster_spawns": []}}}
+	provider.events[0] = {"records": [_record(0), _record(Story.Op.MUSIC, [7, 0, 0, 0, 0]),
+		_record(Story.Op.WAIT, [16, 0, 0, 0, 0])]}
+	var story = _story(provider, _state_at(38))
+	var running := _music_tracks(story)
+	story.advance(2.0)
+	var ended := _music_tracks(story)
+	assert_eq([running, ended], [[104, 107], [104]],
+		"进图先默认曲 104，事件执行中换事件曲 107，事件链结束回 104")

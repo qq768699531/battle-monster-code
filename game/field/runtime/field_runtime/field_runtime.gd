@@ -3745,7 +3745,8 @@ func _return_from_wild_battle() -> void:
 	_battle_id = -1
 	_restore_field_pause()
 	_clear_walk_input()
-	music_requested.emit(int(story.progress.get("music", 0)))
+	# 回图时的曲目：事件曲还在播就恢复它，否则回本图默认曲（`GameCanvas_mdaPlay:110`）。
+	music_requested.emit(story.current_music_id())
 	_refresh()
 
 

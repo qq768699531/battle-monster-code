@@ -225,11 +225,18 @@ const PAUSE_OBJECTS_ON := 1
 const MUSIC_TRACK_KEY := "music"
 ## `GameCanvas_mdaPlay:118` 的实参偏移：`EFC_mdaPlayBACK(轨道 + 100)`（资源号从 101 起）。
 const MUSIC_CHANNEL_OFFSET := 100
-## 两种「没有事件曲」的取值：`Evt_stdINIT:42` 置 −1，`GameCanvas_mdaPlay:110` 的 `<= 0` 分支。
+## 没有事件曲的取值：`Evt_stdINIT:42` 写 −1，`GameCanvas_mdaPlay:110` 按 `<= 0` 判「没有事件曲」。
 const MUSIC_TRACK_CLEARED := -1
-const MUSIC_STOP := 0
 ## 存档校验的轨道号上限（沿用既有取值；原生是否恰为轨道上限未确认）。
 const MUSIC_TRACK_MAX := 51
+## 没有事件曲时的默认曲（`GameCanvas_mdaPlay:46-81`）：`MapData.map_file_number`（＝ MIF 头的地图组）
+## 决定曲目，组 0→104、1／4→106、2→107、3→105、5→103、6→110；这三个地图号不看组号，一律 102。
+## 现有的 MIF 只用到组 0–6，所以每张图都有默认曲（组 6 只有飞艇内部的 148）。
+const MAP_MUSIC_TOWN := 102
+const MAP_MUSIC_TOWN_MAP_IDS := [6, 36, 66]
+const MAP_MUSIC_BY_GROUP := {0: 104, 1: 106, 2: 107, 3: 105, 4: 106, 5: 103}
+const MAP_MUSIC_AIRSHIP_GROUP := 6
+const MAP_MUSIC_AIRSHIP := 110
 ## 原生 EvtData 的另一个运行时标志（不进存档）：+0x25 触发器锁存。
 var _trigger_latch := false
 var _pause_objects := false
@@ -794,24 +801,58 @@ func initialize(continuing: bool = false) -> void:
 	# bm-P2-104 不重播。
 	_emit("map-name", {"text": map.info.name_text if map.get("info") is Dictionary else null})
 	_emit("focus", {"position": progress["camera"] if progress["camera"] != null else progress["player"]})
-	var music_track := int(progress[MUSIC_TRACK_KEY])
-	if music_track > 0:
-		_music(MUSIC_CHANNEL_OFFSET + music_track)
+	# 进图（开局／载入存档）的曲目：事件曲优先，没有事件曲就回本图默认曲
+	# （`GameCanvas_mdaPlay:110/118`；原生每帧重算，这里在换图与事件起止的写点上重算）。
+	_refresh_music()
 	_initialized = true
 	pump()
 
 
 ## 原生事件曲只有这一个出口：`GameCanvas_mdaPlay:118` 的 `EFC_mdaPlayBACK(轨道 + 100)`；
-## 没有事件曲（≤0）时回到默认曲，对应 `:110` 的 `<= 0` 分支。
+## 没有事件曲（≤0）时回到默认曲，对应 `:110` 的 `<= 0` 分支（见 `current_music_id`）。
 func _music(id: int) -> void:
 	_emit("music", {"track": id})
 
 
+## 当前该播的 BGM 资源号（`GameCanvas_mdaPlay:110/118`）。原生按 `EvtData.step_index` 分派：
+## 事件正在执行记录（> 0）才看事件曲，否则一律本图默认曲——停在触发器上（0）与链结束（−1）
+## 都回默认曲，事件曲字段只是继续留在存档里。
+func current_music_id() -> int:
+	if not _step_index_idle and int(progress.get("cursor", 0)) > 0:
+		var track := int(progress[MUSIC_TRACK_KEY])
+		if track > 0:
+			return MUSIC_CHANNEL_OFFSET + track
+	return default_music_id()
+
+
+## 本图的默认曲（`GameCanvas_mdaPlay:46-81` 的 `switch (MapData.map_file_number)`）。
+## 组 6（只有飞艇内部 148）原生播 110，同一分支在「对话框有文字或野外状态 > 2」时改播 111
+## （`:71-76`）；本工程没有原生那份数值状态，先只按 110。
+func default_music_id() -> int:
+	if int(progress.get("mapId", -1)) in MAP_MUSIC_TOWN_MAP_IDS:
+		return MAP_MUSIC_TOWN
+	var info: Variant = map.get("info") if map is Dictionary else null
+	if not info is Dictionary:
+		return 0
+	var group := int(info.get("map_group", -1))
+	if group == MAP_MUSIC_AIRSHIP_GROUP:
+		return MAP_MUSIC_AIRSHIP
+	return int(MAP_MUSIC_BY_GROUP.get(group, 0))
+
+
+## 按当前地图与事件曲重算一次 BGM。同一首由音频层去重（曲号没变化就不重播）。
+func _refresh_music() -> void:
+	var id := current_music_id()
+	if id > 0:
+		_music(id)
+
+
 ## 原生 `EvtData+0x4C`（`event_music_track`）的写点集中在这里：
-## `Evt_stdPROC:473-476`（case 0x18）与 `Evt_stdINIT:42`。
+## `Evt_stdPROC:473-476`（case 0x18）与 `Evt_stdINIT:42`。清掉事件曲（写 −1）不是停曲：
+## `GameCanvas_mdaPlay:110` 的 `<= 0` 分支随即回本图默认曲，所以这里也走同一条重算。
 func _set_event_music_track(track: int) -> void:
 	progress[MUSIC_TRACK_KEY] = track
-	_music(MUSIC_CHANNEL_OFFSET + track if track > 0 else MUSIC_STOP)
+	_refresh_music()
 
 
 func _actors() -> void:
@@ -1072,6 +1113,9 @@ func _next_event() -> bool:
 	_emit("cover", {"enabled": false})
 	if next[0]["opcode"] != Op.NONE:
 		_set_event_music_track(MUSIC_TRACK_CLEARED)
+	else:
+		# 新事件停在触发器上（`step_index = 0`）：曲目回本图默认曲，事件曲字段留着不动。
+		_refresh_music()
 	trace.append("Evt_stdNEXT→evt%d" % progress["eventId"])
 	return true
 
@@ -1095,6 +1139,8 @@ func _end_chain(id: int) -> void:
 	# INIT 把 `MapData.reserved_0x126` 那组镜头字段清零，镜头回到跟随英雄。
 	_emit("focus", {"position": progress["player"]})
 	_mark_step_idle(id)
+	# 链结束＝`step_index` 变回非执行态：曲目回到本图默认曲（`GameCanvas_mdaPlay:110`）。
+	_refresh_music()
 
 
 func _jump_event(id: int) -> bool:
@@ -1129,6 +1175,9 @@ func _jump_event(id: int) -> bool:
 	_emit("fade", {"color": 0, "alpha": 0.0})
 	if records[0]["opcode"] != Op.NONE:
 		_set_event_music_track(MUSIC_TRACK_CLEARED)
+	else:
+		# 跳转目标停在触发器上（`step_index = 0`）：曲目回本图默认曲。
+		_refresh_music()
 	trace.append("Evt_stdINIT→evt%d" % id)
 	return true
 
@@ -1475,6 +1524,8 @@ func _instruction(opcode: int, p: Array) -> bool:
 			_emit("map", {"mapId": p[0], "map": map})
 			_emit("map-name", {"text": map.info.name_text})
 			_actors()
+			# 换图后按新图的组号重算一次 BGM（事件曲在播时不切换，靠曲号去重）。
+			_refresh_music()
 		Op.CLEAR_ACTORS:
 			s["actors"] = s["actors"].filter(func(a: Dictionary) -> bool: return a["id"] == 0)
 			_actors()
@@ -2651,6 +2702,8 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 		return
 	if changed:
 		_emit("map", {"mapId": progress["mapId"], "map": map})
+		# 走传送换图（`Map_warpProc`）：新图没有事件曲时换成本图默认曲。
+		_refresh_music()
 	if through_warp:
 		_emit("map-name", {"text": map.info.name_text})
 	_emit("focus", {"position": position})
