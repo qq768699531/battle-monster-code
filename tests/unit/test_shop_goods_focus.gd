@@ -49,3 +49,47 @@ func test_down_enters_the_shelf_and_left_right_reach_the_other_type() -> void:
 	assert_true(page.call("handle_key", "ArrowRight"), "→ 归页面处理")
 	assert_eq(int(grid.category), 1, "→ 换到第二档（技能书）")
 	page.free()
+
+
+## 类型选择的光标呼吸：焦点在页签行时选中页签呼吸，进栏位后停。
+func test_type_row_breathes_only_while_the_type_tabs_have_focus() -> void:
+	var page: Control = await _opened()
+	var tab: Control = page.get_node("Window/Content/Body/Tab0")
+	assert_true(bool(tab.call("is_breathing")), "进页焦点在类型选择上，选中的页签呼吸")
+	page.call("handle_key", "ArrowDown")
+	assert_false(bool(tab.call("is_breathing")), "进栏位后页签不再呼吸")
+	page.call("handle_key", "Escape")
+	assert_true(bool(tab.call("is_breathing")), "回到类型选择重新呼吸")
+	page.free()
+
+
+## 同一时刻只有一层在呼吸：进页在类型行（页签呼吸、格子不呼吸），↓ 进栏位后反过来。
+func test_only_the_focused_layer_breathes() -> void:
+	var page: Control = await _opened()
+	var grid: Control = page.get_node("Window/Content/Body/Grid")
+	var tab: Control = page.get_node("Window/Content/Body/Tab0")
+	var cell: Control = grid.slot_grid.cell(0)
+	assert_true(bool(tab.call("is_breathing")), "进页：类型页签呼吸")
+	assert_false(_cell_breathing(cell), "进页：物品格没有焦点，不呼吸")
+	page.call("handle_key", "ArrowDown")
+	assert_false(bool(tab.call("is_breathing")), "进栏位：类型页签停止呼吸")
+	assert_true(_cell_breathing(cell), "进栏位：选中格开始呼吸")
+	page.free()
+
+
+## 物品格的呼吸就是格底材质的 `focused` 开关。
+func _cell_breathing(cell: Control) -> bool:
+	return bool((cell.get_node("Frame").material as ShaderMaterial).get_shader_parameter("focused"))
+
+
+## 点页签与菜单物品栏一致：换到该档并把焦点放回类型选择。
+func test_clicking_a_tab_returns_to_the_type_row() -> void:
+	var page: Control = await _opened()
+	var grid: Control = page.get_node("Window/Content/Body/Grid")
+	page.call("handle_key", "ArrowDown")
+	assert_eq(int(grid.zone), 1, "先进栏位")
+	var tab: Button = page.get_node("Window/Content/Body/Tab1")
+	tab.pressed.emit()
+	assert_eq(int(grid.zone), 0, "点页签把焦点放回类型选择")
+	assert_eq(int(grid.category), 1, "并换到该档")
+	page.free()

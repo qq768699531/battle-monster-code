@@ -28,7 +28,13 @@ var entries: Array = []
 var capacity := 0
 var cursor := 0
 ## 页面可以暂时关闭高亮（例如网络页还没进入货架导航时不画选中框）。
-var focus_enabled := true
+## 它是渲染状态的一部分：赋值即重画，页面先画后改也不会把选中框/呼吸停在上一帧。
+var focus_enabled := true:
+	set(value):
+		if focus_enabled == value:
+			return
+		focus_enabled = value
+		_render()
 
 var _cells: Array[Button] = []
 var _describe: Callable

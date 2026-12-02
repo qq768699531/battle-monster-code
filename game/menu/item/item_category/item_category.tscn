@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Shader" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="bright"]
+[ext_resource type="Script" path="res://game/menu/item/item_category/item_category.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -42,6 +43,7 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/disabled = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
+script = ExtResource("script")
 
 [node name="Icon" type="TextureRect" parent="." unique_id=1024075952]
 texture_filter = 1

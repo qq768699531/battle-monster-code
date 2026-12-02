@@ -5,6 +5,17 @@ extends GutTest
 
 const TypedScene = preload("res://engine/ui/typed_item_grid/typed_item_grid.tscn")
 const CellScene = preload("res://game/menu/item/item_cell/item_cell.tscn")
+const CategoryScene = preload("res://game/menu/item/item_category/item_category.tscn")
+const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
+const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
+
+
+## 页签控件：记录组件每次交给它的「帧 / 选中 / 呼吸」。
+class StubTab extends Button:
+	var calls: Array = []
+
+	func present(frames: Array, selected: bool, focused: bool) -> void:
+		calls.append([frames, selected, focused])
 
 
 func _make(columns: int = 3) -> Control:
@@ -69,3 +80,50 @@ func test_tabs_enter_and_leave_focus() -> void:
 	assert_eq(exits.size(), 1, "离开时通知页面收回焦点")
 	assert_false(bool(typed.navigation), "组件不再持焦点")
 	assert_false(typed.handle_key("ArrowRight"), "没焦点时方向键不归它管")
+
+
+## 页签的选中帧与呼吸由组件状态决定：只有「选中且焦点在页签行」才呼吸。
+func test_tabs_present_selected_frame_and_breath_only_on_the_type_row() -> void:
+	var typed: Control = _make()
+	var tab := StubTab.new()
+	add_child_autofree(tab)
+	typed.bind_tabs([tab])
+	typed.zone = 0
+	typed.present_tabs([["selected", "unselected"]])
+	assert_eq(tab.calls.back(), [["selected", "unselected"], true, true],
+		"焦点在页签行：选中帧 + 呼吸")
+	typed.handle_key("ArrowDown")
+	assert_eq(tab.calls.back(), [["selected", "unselected"], true, false],
+		"进格阵后仍选中，但停止呼吸")
+	typed.handle_key("Escape")
+	assert_eq(tab.calls.back(), [["selected", "unselected"], true, true],
+		"回到页签行重新呼吸")
+
+
+## 点页签与菜单物品栏一致：换档并把焦点放回页签行，格阵光标清回 0。
+func test_tab_press_selects_the_category_and_returns_to_the_type_row() -> void:
+	var typed: Control = _make()
+	var changed_categories: Array = []
+	typed.category_changed.connect(func(index: int) -> void: changed_categories.append(index))
+	typed.zone = 1
+	typed.set_cursor(4)
+	typed.press_tab(1)
+	assert_eq(int(typed.category), 1, "点页签换到该档")
+	assert_eq(int(typed.zone), 0, "焦点回到页签行")
+	assert_eq(int(typed.cursor()), 0, "换档把格阵光标清回 0")
+	assert_eq(changed_categories, [1], "换档只报一次")
+
+
+## 页签控件本身：帧跟选中态走，呼吸只由 `focused` 开关；节奏在场景的 Breath 里。
+func test_category_tab_swaps_frames_and_breathes_only_when_selected_and_focused() -> void:
+	var tab: Control = CategoryScene.instantiate()
+	add_child_autofree(tab)
+	tab.call("present", [SlotFilled, SlotEmpty], true, true)
+	assert_eq(tab.get_node("Icon").texture, SlotFilled, "选中用第 0 行")
+	assert_true(bool(tab.call("is_breathing")), "选中且焦点在页签行才呼吸")
+	tab.call("present", [SlotFilled, SlotEmpty], true, false)
+	assert_false(bool(tab.call("is_breathing")), "进入格阵后停止呼吸")
+	tab.call("present", [SlotFilled, SlotEmpty], false, true)
+	assert_eq(tab.get_node("Icon").texture, SlotEmpty, "未选中用第 1 行")
+	assert_false(bool(tab.call("is_breathing")), "未选中的页签不呼吸")
+	assert_true(tab.get_node("Icon/Breath").is_playing(), "呼吸动画常驻，只靠 focused 开关提亮")

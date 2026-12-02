@@ -81,8 +81,7 @@ var _groups: Array[int] = []
 var _first := 0
 var _click_armed := false
 @onready var _detail: Control = $Body/Detail
-@onready var _tabs: Array[TextureRect] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
-@onready var _tab_hits: Array[Button] = [$Body/TabHit0, $Body/TabHit1, $Body/TabHit2]
+@onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
 
 
 func _ready() -> void:
@@ -102,9 +101,10 @@ func _ready() -> void:
 	_typed_grid.submitted.connect(_open_select)
 	_typed_grid.exit_requested.connect(close)
 	_typed_grid.fallback = _on_grid_fallback
-	$Window/Content/Body/TabHit0.pressed.connect(_select_tab.bind(0))
-	$Window/Content/Body/TabHit1.pressed.connect(_select_tab.bind(1))
-	$Window/Content/Body/TabHit2.pressed.connect(_select_tab.bind(2))
+	# 页面只摆页签控件：选中/呼吸/点击换档都由组件按同一套焦点状态驱动。
+	_typed_grid.bind_tabs(_tabs)
+	for index in range(_tabs.size()):
+		_tabs[index].pressed.connect(_select_tab.bind(index))
 	$Select.decided.connect(_decided)
 	$Select.cancelled.connect(_cancelled)
 
@@ -348,10 +348,10 @@ func _refresh() -> void:
 	_first = int(cursor / per_page) * per_page
 	var grid := $Window/Content/Body/Grid
 	grid.set_rows(visible_rows)
+	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框、也不呼吸。
+	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
 	grid.bind(_records, capacity, _describe_record)
 	grid.set_cursor(cursor)
-	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框。
-	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
 	$Window/Content/Body/Money.present(money())
 	$Window/Content/Body/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
 	var record := _record()
@@ -418,30 +418,34 @@ func _switch_group() -> void:
 	_refresh_tabs()
 
 
-## 点页签：原版 `Field_Item_Buy_mKeyPressed` 页签行的 `-5` 是「换到该页并把焦点移进网格」。
+## 点页签：与菜单物品栏一致——换到该档并把焦点放回页签行（组件 `press_tab`）。
 func _select_tab(index: int) -> void:
 	if _closing or window.is_transitioning() or _typed_grid == null:
 		return
-	_typed_grid.select_category(index)
+	_typed_grid.press_tab(index)
 
 
-## 页签行：组数 1～2，选中行 0 / 未选中行 1；图标从 `ui_window` 第 14 帧切 33×30。
+## 页签行与菜单物品栏同一套：图集列 = 组号、行 = 选中态；贴图交给组件，
+## 选中且焦点在页签行时由组件打开呼吸（`Field_Item_DrawList` 自己只换行不提亮，
+## 这里按菜单道具页类别行的规则统一）。
 func _refresh_tabs() -> void:
 	var sheet: Variant = _assets.load_sprite(TAB_SHEET) if _assets != null else null
-	for index in range(3):
-		var tab: TextureRect = _tabs[index]
-		var hit: Button = _tab_hits[index]
-		var visible_tab: bool = index < _groups.size() and sheet is AtlasTexture
-		tab.visible = visible_tab
-		hit.visible = visible_tab
-		if not visible_tab:
-			continue
-		var code := _groups[index]
-		var row := 0 if index == _typed_grid.category else 1
-		var atlas := AtlasTexture.new()
-		atlas.atlas = (sheet as AtlasTexture).atlas
-		atlas.region = Rect2(33 * code, 30 * row, 33, 30)
-		tab.texture = atlas
+	var frames: Array = []
+	for index in range(_tabs.size()):
+		if index < _groups.size() and sheet is AtlasTexture:
+			frames.append([_tab_frame(sheet, _groups[index], 0), _tab_frame(sheet, _groups[index], 1)])
+		else:
+			frames.append([])
+	if _typed_grid != null:
+		_typed_grid.present_tabs(frames)
+
+
+## 图集 `common/ui_window/frame-014` 的 `(33 × 组号, 30 × 行)` 切 33×30。
+func _tab_frame(sheet: AtlasTexture, code: int, row: int) -> AtlasTexture:
+	var frame := AtlasTexture.new()
+	frame.atlas = sheet.atlas
+	frame.region = Rect2(33 * code, 30 * row, 33, 30)
+	return frame
 
 
 func _move(step: int) -> void:

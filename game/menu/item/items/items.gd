@@ -14,16 +14,22 @@ var _navigation: Control
 
 func _ready() -> void:
 	host = get_parent()
-	for category in range(ItemKind.BAG_COUNT):
-		var button: Button = $Categories.get_child(category)
-		button.pressed.connect(func(): host.select_bag_category(category))
 	_navigation = $Grid
 	_navigation.set_categories(ItemKind.BAG_COUNT)
+	_navigation.bind_tabs($Categories.get_children())
+	for category in range(ItemKind.BAG_COUNT):
+		var button: Button = $Categories.get_child(category)
+		button.pressed.connect(_select_category.bind(category))
 	_navigation.focused.connect(_on_item_focused)
 	_navigation.activated.connect(_on_item_activated)
 	_navigation.changed.connect(_on_navigation_changed)
 	_navigation.submitted.connect(func() -> void: host.open_selected_item_actions())
 	_navigation.fallback = _on_navigation_fallback
+
+
+## 点页签：与格阵同一套状态（换档 + 焦点回到类型行），页面只负责重画。
+func _select_category(index: int) -> void:
+	_navigation.press_tab(index)
 
 
 func _on_item_focused(index: int) -> void:
@@ -72,11 +78,16 @@ func handle_key(key: String) -> bool:
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
 	# 组件持有导航状态：把宿主字段对齐一次再交给它（渲染仍读宿主字段）。
+	_sync_navigation()
+	return _navigation.handle_key(key)
+
+
+## 宿主字段是渲染口径，组件持有导航状态；每次重画/按键前把宿主字段送进组件一次。
+func _sync_navigation() -> void:
 	_navigation.navigation = host.item_navigation_open
 	_navigation.zone = host.item_focus
 	_navigation.set_cursor(host.selected_item_index)
 	_navigation.category = host.selected_bag_category
-	return _navigation.handle_key(key)
 
 
 ## 组件的状态变了：回填宿主字段并重画（菜单的渲染入口在宿主上）。
@@ -95,6 +106,7 @@ func _on_navigation_fallback(key: String) -> bool:
 
 
 func _render_items() -> void:
+	_sync_navigation()
 	var rows: Array = host.Menu.native_inventory_rows(host.story_progress,
 		host.gameplay_catalog, host.selected_bag_category)
 	var capacity: int = host.item_capacity()
@@ -127,13 +139,8 @@ func _render_items() -> void:
 	else:
 		push_error("Native item count texture is unavailable.")
 		count.hide()
-	for category in range(ItemKind.BAG_COUNT):
-		var button: Button = $Categories.get_child(category)
-		button.disabled = host.item_actions_open or host.item_discard_open
-		var icon: TextureRect = button.get_node("Icon")
-		var selected: bool = host.item_navigation_open and category == host.selected_bag_category
-		icon.texture = host._item_frames[category][0 if selected else 1]
-		icon.material.set_shader_parameter("focused", selected and host.item_focus == 0)
+	$Grid.present_tabs(host._item_frames,
+		not (host.item_actions_open or host.item_discard_open))
 	$Grid.cell_frames = host._party_frames
 	$Grid.set_rows(visible_rows)
 	$Grid.focus_enabled = host.item_navigation_open and host.item_focus == 1

@@ -10,6 +10,10 @@ extends Control
 ## - 页签行（`zone = 0`）：←/→ 换页签（`category_changed`），↓／Enter 进格阵，↑ 退出聚焦（`exit_requested`）；
 ## - 格阵（`zone = 1`）：方向键走 `SlotGrid.move_step`，Enter 发 `submitted`，Esc 退回页签行。
 ##
+## 页签（类型行）的选中态、呼吸开关与点击换档也归这一层：页面只在 `.tscn` 里摆页签控件
+## （数量与坐标随页面），`_ready()` 里 `bind_tabs()` 登记，重画时 `present_tabs()` 交 `[选中帧, 未选中帧]`。
+## 组件保证只有「选中且焦点在页签行」才呼吸；换档把格阵光标清回 0（原生 `Menu_Item_SetMenus`）。
+##
 ## 控件全部在 `.tscn` 里：本场景自带 `SlotGrid`，格子参数是本层的导出属性。
 
 signal focused(index: int)
@@ -56,6 +60,13 @@ var zone := 1
 var category := 0
 var categories := 1
 
+## 页签控件（由页面摆放并 `bind_tabs()` 登记）；点击由页面接到 `press_tab()`。
+var tabs: Array[Button] = []
+## 每个页签的 `[选中帧, 未选中帧]`，由 `present_tabs()` 每轮重画时给。
+var tab_frames: Array = []
+## 页面可整体禁用页签（动作表／丢弃窗打开时）。
+var tabs_enabled := true
+
 @onready var slot_grid: Control = $SlotGrid
 
 
@@ -100,15 +111,46 @@ func cursor() -> int:
 func set_categories(count: int) -> void:
 	categories = maxi(1, count)
 	category = mod_helper(category, categories)
+	_refresh_tabs()
+
+
+## 构造期登记页面摆好的页签控件；之后选中态与呼吸全按组件状态重画。
+func bind_tabs(nodes: Array) -> void:
+	tabs.clear()
+	for node: Button in nodes:
+		tabs.append(node)
+	_refresh_tabs()
+
+
+## 页面重画时调用：交每个页签的 `[选中帧, 未选中帧]` 与可用状态。
+func present_tabs(frames: Array, enabled: bool = true) -> void:
+	tab_frames = frames
+	tabs_enabled = enabled
+	_refresh_tabs()
+
+
+## 点页签：与菜单物品栏一致——换到该档、把焦点放回页签行，并把格阵光标清回 0。
+func press_tab(index: int) -> void:
+	if not tabs_enabled:
+		return
+	zone = 0
+	navigation = true
+	if slot_grid != null:
+		slot_grid.set_cursor(0)
+	select_category(index)
 
 
 ## 点页签，或页签行上按左右键（连加时就是循环到相邻档）。
 func select_category(index: int) -> void:
 	var target := mod_helper(index, categories)
 	if target == category:
+		_notify()
 		return
 	category = target
-	changed.emit()
+	# 原生换档会清光标与滚动（`Menu_Item_SetMenus`）；格阵归零后页面读回的也是 0。
+	if slot_grid != null:
+		slot_grid.set_cursor(0)
+	_notify()
 	category_changed.emit(category)
 
 
@@ -127,7 +169,7 @@ func _take(key: String) -> bool:
 		if key in ["ArrowDown", "Enter", "Space"]:
 			navigation = true
 			zone = 0
-			changed.emit()
+			_notify()
 			return true
 		return false
 	if key in ["Escape", "Backspace"]:
@@ -135,19 +177,19 @@ func _take(key: String) -> bool:
 			zone = 0
 		else:
 			_leave()
-		changed.emit()
+		_notify()
 		return true
 	if key == "ArrowUp" and zone == 0:
 		_leave()
 		return true
 	if key == "ArrowDown" and zone == 0:
 		zone = 1
-		changed.emit()
+		_notify()
 		return true
 	if key in ["Enter", "Space"]:
 		if zone == 0:
 			zone = 1
-			changed.emit()
+			_notify()
 		else:
 			submitted.emit()
 		return true
@@ -157,11 +199,11 @@ func _take(key: String) -> bool:
 			select_category(category + step)
 			return true
 		slot_grid.move_step(step)
-		changed.emit()
+		_notify()
 		return true
 	if key in ["ArrowUp", "ArrowDown"] and zone == 1:
 		slot_grid.move_step(columns * (-1 if key == "ArrowUp" else 1))
-		changed.emit()
+		_notify()
 		return true
 	return false
 
@@ -169,8 +211,29 @@ func _take(key: String) -> bool:
 ## 焦点收回：组件不再吃方向键，页面自己接（菜单里就是退回标签页那一层）。
 func _leave() -> void:
 	navigation = false
-	changed.emit()
+	_notify()
 	exit_requested.emit()
+
+
+## 状态变化只有一个出口：先刷新页签的选中/呼吸，再通知页面重画。
+func _notify() -> void:
+	_refresh_tabs()
+	changed.emit()
+
+
+## 按当前状态重画页签：可见数 = 档数，选中帧 + 呼吸只在焦点位于页签行时出现。
+func _refresh_tabs() -> void:
+	for index in range(tabs.size()):
+		var tab: Button = tabs[index]
+		if not is_instance_valid(tab):
+			continue
+		var shown := index < categories
+		tab.visible = shown
+		tab.disabled = not tabs_enabled
+		if not shown or index >= tab_frames.size() or not tab.has_method("present"):
+			continue
+		var selected := navigation and index == category
+		tab.call("present", tab_frames[index], selected, selected and zone == 0)
 
 
 ## 把这一层导出的格子参数落到内部 `SlotGrid`（场景里摆好的值，不做运行期搭建）。

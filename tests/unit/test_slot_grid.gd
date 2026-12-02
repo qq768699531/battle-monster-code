@@ -53,6 +53,22 @@ func test_scrollbar_arrows_click_like_up_down_keys() -> void:
 	assert_eq(grid.cursor, 12, "首行再点上箭头 = 同列底部")
 
 
+## `focus_enabled` 是渲染状态：关掉后选中格立刻失去选中框/呼吸，打开后恢复。
+func test_focus_enabled_repaints_the_selected_cell() -> void:
+	var grid := _grid(6, 18)
+	grid.set_cursor(2)
+	assert_true(_cell_breathing(grid.cell(2)), "选中格默认在呼吸")
+	grid.focus_enabled = false
+	assert_false(_cell_breathing(grid.cell(2)), "关掉焦点后选中格停止呼吸")
+	grid.focus_enabled = true
+	assert_true(_cell_breathing(grid.cell(2)), "打开焦点后恢复呼吸")
+
+
+## 物品格的呼吸就是格底材质的 `focused` 开关。
+func _cell_breathing(cell: Control) -> bool:
+	return bool((cell.get_node("Frame").material as ShaderMaterial).get_shader_parameter("focused"))
+
+
 func _click(position: Vector2) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT

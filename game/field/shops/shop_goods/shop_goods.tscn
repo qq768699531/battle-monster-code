@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
@@ -25,8 +26,6 @@ corner_radius_top_right = 1
 corner_radius_bottom_right = 1
 corner_radius_bottom_left = 1
 anti_aliasing = false
-
-[sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="ShopGoods" type="Control"]
 visible = false
@@ -71,71 +70,26 @@ offset_bottom = 162.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="Tab0" type="TextureRect" parent="Body" unique_id=1515659316]
-visible = false
-texture_filter = 1
+[node name="Tab0" parent="Body" instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 21.0
 offset_right = 42.0
 offset_bottom = 51.0
-mouse_filter = 2
 
-[node name="TabHit0" type="Button" parent="Body" unique_id=1120780585]
-layout_mode = 0
-offset_left = 9.0
-offset_top = 21.0
-offset_right = 42.0
-offset_bottom = 51.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
-[node name="Tab1" type="TextureRect" parent="Body" unique_id=63913990]
-visible = false
-texture_filter = 1
+[node name="Tab1" parent="Body" instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 44.0
 offset_top = 21.0
 offset_right = 77.0
 offset_bottom = 51.0
-mouse_filter = 2
 
-[node name="TabHit1" type="Button" parent="Body" unique_id=342460357]
-layout_mode = 0
-offset_left = 44.0
-offset_top = 21.0
-offset_right = 77.0
-offset_bottom = 51.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
-[node name="Tab2" type="TextureRect" parent="Body" unique_id=1487023597]
-visible = false
-texture_filter = 1
+[node name="Tab2" parent="Body" instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 79.0
 offset_top = 21.0
 offset_right = 112.0
 offset_bottom = 51.0
-mouse_filter = 2
-
-[node name="TabHit2" type="Button" parent="Body" unique_id=558804983]
-layout_mode = 0
-offset_left = 79.0
-offset_top = 21.0
-offset_right = 112.0
-offset_bottom = 51.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
 
 [node name="Grid" parent="Body" instance=ExtResource("grid")]
 offset_left = 13.0

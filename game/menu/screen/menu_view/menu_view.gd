@@ -325,18 +325,6 @@ func select_tab_at(x: float, y: float) -> bool:
 	return false
 
 
-func select_bag_category(category: int) -> void:
-	if category < 0 or category >= ItemKind.BAG_COUNT or closed or item_actions_open or \
-			item_discard_open:
-		return
-	selected_bag_category = category
-	item_navigation_open = true
-	item_focus = 0
-	selected_item_index = 0
-	item_scroll_start = 0
-	_render_content()
-
-
 func _on_touch_key_pressed(key: int) -> void:
 	touch_key_pressed.emit(key)
 	press({-1: "ArrowUp", -2: "ArrowDown", -3: "ArrowLeft",
