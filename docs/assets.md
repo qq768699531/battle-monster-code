@@ -138,11 +138,11 @@ content/quests/quest_set/
 
 | 表 | 文件 | 记录数 | 体量 |
 | --- | --- | --- | --- |
-| `items` | `game/menu/item/items/items.tres` | 367 | 125 KB |
+| `items` | `content/gameplay_tables/items.tres` | 367 | 125 KB |
 | `monsters` | `content/monsters/` 对象资源 | 132 | 50 KB |
-| `passives` | `game/battle/combat/passives/passives.tres` | 168 | 26 KB |
-| `encounters` | `game/field/runtime/field_runtime/encounters.tres` | 149 | 73 KB |
-| `script_battles` | `game/battle/combat/script_battles.tres` | 98 | 32 KB |
+| `passives` | `content/gameplay_tables/passives.tres` | 168 | 26 KB |
+| `encounters` | `content/gameplay_tables/encounters.tres` | 149 | 73 KB |
+| `script_battles` | `content/gameplay_tables/script_battles.tres` | 98 | 32 KB |
 | `npcs` | `content/actors/` 对象资源 | 52 | 8 KB |
 
 这些位置配置在 `content/resource_catalog/resource_catalog.tscn` 中；

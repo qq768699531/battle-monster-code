@@ -35,8 +35,8 @@ gameplay_object_dirs = Dictionary[String, String]({
 "npcs": "res://content/actors"
 })
 gameplay_table_files = Dictionary[String, String]({
-"passives": "res://game/battle/combat/passives/passives.tres",
-"items": "res://game/menu/item/items/items.tres",
-"encounters": "res://game/field/runtime/field_runtime/encounters.tres",
-"script_battles": "res://game/battle/combat/script_battles.tres"
+"passives": "res://content/gameplay_tables/passives.tres",
+"items": "res://content/gameplay_tables/items.tres",
+"encounters": "res://content/gameplay_tables/encounters.tres",
+"script_battles": "res://content/gameplay_tables/script_battles.tres"
 })
