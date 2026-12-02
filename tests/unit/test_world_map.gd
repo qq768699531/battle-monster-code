@@ -5,7 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 抛 Invalid call 直接中断 `open()`，窗口永远不会出现。
 
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
-const WorldMapData = preload("res://game/menu/world_map/world-map.tres")
+const WorldMapData = preload("res://content/world_map/world-map.tres")
 
 var _window: Control
 

@@ -6,7 +6,7 @@
 ```text
 engine/          通用组件与游戏基础系统
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
-  data/          装载与索引、存档、剧情运行时、事件表结构、任务规则和道具分类
+  data/          装载与索引、存档、剧情运行时、事件表结构、地图规则、任务规则和道具分类
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
 game/            玩法模块（每个模块内部按子域分组）
@@ -22,6 +22,7 @@ content/         可变游戏内容
   audio/         audio_manager 与 ogg 音频
   quests/        任务定义、任务文本、事件任务文本与内容加载器
   events/        具体事件脚本
+  world_map/     世界地图节点数据
   resource_catalog/  资源目录的内容组装场景
 
 tests/           GUT 用例与测试脚本
@@ -33,7 +34,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 任务拆分的当前边界：`engine/data/quests/` 包含任务表结构、任务槽与完成类型规则，
 `engine/data/item_kind/` 定义共享道具分类；`content/quests/quest_set/` 存放各任务的
 具体条件、奖励、文本和事件旁白。野外运行时使用内容侧加载器组装任务表；
-资源目录的任务文本提供者、玩法表路径、地图目录、默认事件表和动画场景路径提供者由
+资源目录的任务文本提供者、玩法表路径、地图目录、世界地图表、默认事件表和动画场景路径提供者由
 `content/resource_catalog/` 注入。
 任务页面及剧情交互仍在各自原位置，
 其他系统及资源目录的其他内容依赖尚未完成拆分。

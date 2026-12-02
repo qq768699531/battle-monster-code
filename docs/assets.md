@@ -163,7 +163,7 @@ content/quests/quest_set/
 | 被动 `passives` / 脚本战斗 `script_battles` / 物种 | `battle/battle/` |
 | 怪物表 `monsters` / 合成表 / 精灵原点 / 名称表 | `core/monster_animation/` |
 | 遭遇表 `encounters` / NPC 定义 `npcs` | `field/field_runtime/`、`field/field_actors/` |
-| 食谱 / 商店 / 造型 / 世界地图 | `field/food_shop/`、`field/shop_goods/`、`battle/actor/`、`menu/world_map/` |
+| 食谱 / 商店 / 造型 / 世界地图 | `field/food_shop/`、`field/shop_goods/`、`battle/actor/`、`content/world_map/world-map.tres` |
 | 音频总线布局 | `default_bus_layout.tres`（项目根目录） |
 
 地图 TileSet（125 个）仍留在 `field/map_set/mN/`：同目录有地图场景与地形场景，但没有脚本——它们是编辑器资源，

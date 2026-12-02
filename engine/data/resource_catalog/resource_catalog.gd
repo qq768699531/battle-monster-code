@@ -3,7 +3,7 @@ extends Node
 ## 启动时注册 zh_CN 翻译资源，退出时移除。
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const WorldMapData = preload("res://game/menu/world_map/world_map_data/world_map_data.gd")
+const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
@@ -23,7 +23,6 @@ const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animati
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
 const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
-const WORLD_MAP_DATA: WorldMapData = preload("res://game/menu/world_map/world-map.tres")
 ## 精灵帧索引：图集合并后，`对象/frame-NNN` → [图集路径, 帧矩形]。
 const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
 const SPRITE_FRAMES: Dictionary = SpriteIndex.FRAMES
@@ -46,6 +45,7 @@ const CELL := 16.0
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
 @export var default_event_scripts: EventScripts
+@export var world_map_data: WorldMapData
 
 var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
@@ -478,10 +478,13 @@ func load_gameplay_catalog() -> GameplayData:
 
 ## 世界地图节点表（`map/mini.mmi` 导出）；只读共享，不做拷贝。
 func load_world_map() -> WorldMapData:
-	if WORLD_MAP_DATA.count() <= 0:
-		_report_error("World map table is empty: %s" % WORLD_MAP_DATA.resource_path)
+	if world_map_data == null:
+		_report_error("World map table is not configured")
 		return null
-	return WORLD_MAP_DATA
+	if world_map_data.count() <= 0:
+		_report_error("World map table is empty: %s" % world_map_data.resource_path)
+		return null
+	return world_map_data
 
 
 func load_text(source_id: String) -> Variant:

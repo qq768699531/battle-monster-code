@@ -4,12 +4,14 @@
 [ext_resource type="Script" path="res://content/quests/quest_set/quest_set.gd" id="2_quests"]
 [ext_resource type="Script" path="res://content/resource_catalog/animation_scene_paths.gd" id="3_animation"]
 [ext_resource type="Resource" path="res://content/events/event_scripts.tres" id="4_events"]
+[ext_resource type="Resource" path="res://content/world_map/world-map.tres" id="5_world_map"]
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
 quest_text_provider = ExtResource("2_quests")
 animation_scene_provider = ExtResource("3_animation")
 default_event_scripts = ExtResource("4_events")
+world_map_data = ExtResource("5_world_map")
 map_scene_directory = "res://game/field/map/map_set"
 gameplay_object_dirs = Dictionary[String, String]({
 "monsters": "res://content/monsters",

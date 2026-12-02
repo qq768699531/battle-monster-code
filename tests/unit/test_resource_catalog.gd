@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -76,3 +77,15 @@ func test_event_scripts_use_content_default_or_explicit_override() -> void:
 	assert_true(world.initialize(AssetCatalog, custom), "允许场景覆盖事件表")
 	assert_eq(world.event_ids, [123], "覆盖不混入默认事件")
 	assert_true(world.load_event(123) is Dictionary, "覆盖的事件可读取")
+
+
+func test_world_map_data_is_supplied_by_content() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_null(catalog.load_world_map(), "未配置世界地图时报错")
+	assert_push_error("World map table is not configured")
+	var custom := WorldMapData.new()
+	custom.nodes = {7: {"row": 1, "column": 2, "links": [8]}}
+	catalog.world_map_data = custom
+	assert_eq(catalog.load_world_map(), custom, "资源目录使用配置的世界地图")
+	assert_eq(catalog.load_world_map().links(7), [8], "节点数据保持完整")
+	catalog.free()
