@@ -1,0 +1,370 @@
+extends "res://engine/data/story/story_defs.gd"
+
+## 存档结构与纯规则：无状态静态函数，输入输出都是 Dictionary／数字，不碰宿主状态。
+## 上游是 `story_defs.gd`（常量、枚举、模型 preload）；宿主 `StoryRuntime` 继承本类，
+## 因此外部既有的 `StoryRuntime.initial_progress()／validate_progress()／shop_buy_price()` 调用点不变。
+## 进度表字段口径见各函数注释；改字段必须同时改 `validate_progress`。
+
+## 公会码的唯一读点：新档／新存档读 `guildCode`，老存档回落 `parameter.rank`，都缺时取
+## 原生初值 99（`Param_stdInit` 的 `0x63`）。越界值原样返回，是否损坏由
+## `validate_progress()` 判定，`MenuModel.guild_grade()` 按原生比较链落到 0 档。
+static func guild_code(progress: Dictionary) -> int:
+	var value: Variant = progress.get(GUILD_CODE_KEY)
+	if value is int:
+		return value
+	var parameter: Variant = progress.get("parameter")
+	if parameter is Dictionary and parameter.get("rank") is int:
+		return parameter.rank
+	return GUILD_CODE_INITIAL
+
+
+## 主角流派的唯一读点：新存档读 `preferredMastery`；还没走过 `initialize()` 的旧存档回落
+## `parameter.trait`（启动页的存档预览直接读盘上原样的字典，旧键此时尚未迁移）。两个键都缺时
+## 返回 -1——原生没有这一态，显示方按「没有图标」处理。
+static func preferred_mastery(progress: Dictionary) -> int:
+	var parameter: Variant = progress.get("parameter")
+	if not parameter is Dictionary:
+		return -1
+	for key: String in [PREFERRED_MASTERY_KEY, LEGACY_TRAIT_KEY]:
+		var value: Variant = parameter.get(key)
+		if value is int and value >= 0 and value < MonsterAttribute.COUNT:
+			return value
+	return -1
+
+
+static func initial_development() -> Dictionary:
+	return {"experience": 0, "growth": [1, 1, 1, 1, 1, 1],
+		"points": 0, "allocated": [0, 0, 0],
+		"masteryExperience": MonsterAttribute.zero_points()}
+
+
+static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictionary:
+	if slot not in [0, 1] or preferred_mastery < -1 or \
+			preferred_mastery >= MonsterAttribute.COUNT:
+		return {}
+	return {
+		"schema": "battlemonster.native-chain", "version": 1, "slot": slot,
+		"mapId": 0, "player": {"x": 8, "y": 8},
+		"actors": [_new_actor(0, 8, 8)], "eventId": 0, "cursor": 0,
+		"quest": 0, MUSIC_TRACK_KEY: 0, "warpEnabled": {}, "warpPassed": {},
+		"parameter": {"identity": 0, "level": 1, "moneyBalance": 0,
+			"standardProgressPoints": 0,
+			EXP_BONUS_KEY: 0,
+			PREFERRED_MASTERY_KEY: randi_range(0, MonsterAttribute.COUNT - 1) \
+				if preferred_mastery == -1 else preferred_mastery,
+			"development": initial_development(),
+			"warp_saved_map_id": WARP_SAVED_MAP_INITIAL,
+			"warp_saved_tile_x": WARP_SAVED_TILE_INITIAL,
+			"warp_saved_tile_y": WARP_SAVED_TILE_INITIAL},
+		"itemCapacity": SaveData.initial_item_capacities(),
+		"monsterCapacity": SaveData.INITIAL_MONSTER_CAPACITY,
+		"inventory": {}, "monsters": [], "extraNpcs": [], "camera": null,
+		"book": {Book.BOOK_MONSTERS: [], Book.BOOK_SKILLS: []},
+		"quests": QuestLogModel.empty_dict(),
+		"openedBoxes": [],
+		"guildCode": GUILD_CODE_INITIAL,
+		"playedTimeMs": 0,
+	}
+
+
+## 经验加成窗口的剩余毫秒（`standard_progress + 7`）：`<= 0`（未生效或老存档缺键）按 0。
+static func exp_bonus_remaining(parameter: Variant) -> int:
+	if not parameter is Dictionary:
+		return 0
+	var remaining: Variant = parameter.get(EXP_BONUS_KEY, 0)
+	return int(remaining) if remaining is int and remaining > 0 else 0
+
+
+## `Field_Quest_Complete_SetResult:40-41` 的加成：窗口内 `v2 += v2 / 5`（整数除法）。
+## 战斗那一路走 `Battle_Win_SetResult:181` 的 `n20 = 20` 百分比，两处都是 +20%。
+static func experience_with_bonus(parameter: Variant, base: int) -> int:
+	if exp_bonus_remaining(parameter) <= 0:
+		return base
+	return base + base / EXP_BONUS_DIVISOR
+
+
+static func normalize_integer_types(value: Variant) -> Variant:
+	if value is Dictionary:
+		var normalized: Dictionary = {}
+		for key: Variant in value:
+			normalized[key] = normalize_integer_types(value[key])
+		return normalized
+	if value is Array:
+		var normalized: Array = []
+		for entry: Variant in value:
+			normalized.append(normalize_integer_types(entry))
+		return normalized
+	if value is float and is_finite(value) and floor(value) == value and \
+			absf(value) <= 9007199254740991.0:
+		return int(value)
+	return value
+
+
+static func _uint(value: Variant, maximum: int = 65535) -> bool:
+	return value is int and value >= 0 and value <= maximum
+
+
+static func _point_valid(value: Variant) -> bool:
+	return value is Dictionary and _uint(value.get("x"), 255) and _uint(value.get("y"), 255)
+
+
+static func _numeric_key(value: Variant) -> bool:
+	if not value is String or value.is_empty():
+		return false
+	for character in value:
+		if character < "0" or character > "9":
+			return false
+	return true
+
+
+static func _item_bag(type: int, index: int) -> int:
+	return ItemKind.bag_of(type, index)
+
+
+static func _item_max_stack(type: int, index: int) -> int:
+	return ItemKind.max_stack(type, index)
+
+
+static func _stack_slots(quantity: int, maximum: int) -> int:
+	return int((quantity + maximum - 1) / maximum)
+
+
+static func _canonical_numeric_key(value: String) -> String:
+	var first_nonzero := 0
+	while first_nonzero < value.length() - 1 and value.substr(first_nonzero, 1) == "0":
+		first_nonzero += 1
+	return value.substr(first_nonzero)
+
+
+static func _integer_array(value: Variant, size: int) -> bool:
+	return value is Array and value.size() == size and value.all(
+		func(n: Variant) -> bool: return n is int)
+
+
+static func validate_progress(value: Variant, slot: int) -> bool:
+	if not value is Dictionary or slot not in [0, 1]:
+		return false
+	var p: Dictionary = value
+	if p.has("playedTimeMs") and not _uint(p.playedTimeMs, 4294967295):
+		return false
+	if p.get("schema") != "battlemonster.native-chain" or p.get("version") != 1 or p.get("slot") != slot:
+		return false
+	for key in ["mapId", "eventId", "cursor", "quest"]:
+		if not _uint(p.get(key)):
+			return false
+	if not (p.get(MUSIC_TRACK_KEY) == MUSIC_TRACK_CLEARED or
+			_uint(p.get(MUSIC_TRACK_KEY), MUSIC_TRACK_MAX)) or not _point_valid(p.get("player")):
+		return false
+	var parameter: Variant = p.get("parameter")
+	if not parameter is Dictionary or not _uint(parameter.get("identity"), 255) or \
+			not _uint(parameter.get("level"), MonsterAttribute.LEVEL_MAX) or \
+			parameter["level"] < MonsterAttribute.LEVEL_MIN:
+		return false
+	# 主角流派：新存档记在 `preferredMastery`，旧存档只有 `trait`（`initialize()` 迁完删除），
+	# 两个键都缺的档在原生存档结构里不存在，判损坏。
+	if not parameter.has(PREFERRED_MASTERY_KEY) and not parameter.has(LEGACY_TRAIT_KEY):
+		return false
+	for mastery_key: String in [PREFERRED_MASTERY_KEY, LEGACY_TRAIT_KEY]:
+		if parameter.has(mastery_key) and \
+				not _uint(parameter[mastery_key], MonsterAttribute.COUNT - 1):
+			return false
+	if parameter.has("moneyBalance") and not _uint(parameter["moneyBalance"], MONEY_MAX):
+		return false
+	if parameter.has("standardProgressPoints") and \
+			not _uint(parameter["standardProgressPoints"], STANDARD_PROGRESS_POINTS_MAX):
+		return false
+	# 经验加成窗口：原生是 dword，只有道具会写成 3600000（1 小时），旧存档没有这个键按 0。
+	if parameter.has(EXP_BONUS_KEY) and not _uint(parameter[EXP_BONUS_KEY], EXP_BONUS_MILLISECONDS):
+		return false
+	# 飞艇传送前的原地记录：原生类型是地图号 u16、tile x／y 各 u8。
+	if parameter.has("warp_saved_map_id") and not _uint(parameter["warp_saved_map_id"]):
+		return false
+	if parameter.has("warp_saved_tile_x") and not _uint(parameter["warp_saved_tile_x"], 255):
+		return false
+	if parameter.has("warp_saved_tile_y") and not _uint(parameter["warp_saved_tile_y"], 255):
+		return false
+	if parameter.has("development"):
+		var development: Variant = parameter["development"]
+		if not development is Dictionary or not _uint(development.get("experience"), 2147483647) or \
+				not _uint(development.get("points")) or not _integer_array(development.get("growth"), 6) or \
+				not development["growth"].all(func(n: int) -> bool: return _uint(n, 99) and n > 0) or \
+				not _integer_array(development.get("allocated"), 3) or \
+				not development["allocated"].all(func(n: int) -> bool: return _uint(n, 240)):
+			return false
+		# 六格属性经验（＝ `ParamData.mastery_progress[i].point_remainder`）。老存档没有这个键，
+		# 由 `initialize()` 补零，所以这里只在键存在时校验。
+		if development.has("masteryExperience") and \
+				(not _integer_array(development["masteryExperience"], MonsterAttribute.COUNT) or \
+				not development["masteryExperience"].all(
+					func(n: int) -> bool: return _uint(n, 2147483647))):
+			return false
+	# 公会码只认原生可达的 1..99（新档 99、每胜一场 −1、1 为最高名次）；0 是原生不存在的
+	# 未初始化值，越界一律判损坏（由 `_init` 的 `_block("原流程状态损坏/版本不兼容")` 报出），
+	# 不在这里夹断成合法值。缺这个键的老存档靠 `initialize()` 的补齐路径。
+	if p.has("guildCode") and (not p["guildCode"] is int or
+			p["guildCode"] < GUILD_CODE_MIN or p["guildCode"] > GUILD_CODE_MAX):
+		return false
+	if not p.get("actors") is Array or p["actors"].size() > 200:
+		return false
+	for a: Variant in p["actors"]:
+		if not a is Dictionary or not _uint(a.get("id")) or \
+				not (a.get("x") is int or a.get("x") is float) or \
+				not (a.get("y") is int or a.get("y") is float) or \
+				not is_finite(float(a["x"])) or not is_finite(float(a["y"])) or \
+				not _uint(a.get("action")) or not _uint(a.get("direction"), 255) or \
+				not a.has("emotion") or not (a["emotion"] == null or _uint(a["emotion"])):
+			return false
+		if a.has("animationEndMode") and a["animationEndMode"] not in [
+				AnimationEndMode.CALLBACK_OR_RESTART, AnimationEndMode.RESTART,
+				AnimationEndMode.HOLD_LAST_FRAME]:
+			return false
+		for pair in [["emotionFrame", 127], ["emotionRepeats", 127],
+				["emotionRevision", MAX_SAFE_INTEGER], ["lastDirection", 255]]:
+			if a.has(pair[0]) and not _uint(a[pair[0]], pair[1]):
+				return false
+	# 怪物栏上限是存档里的 `monsterCapacity`（原生全局 `ItemData.monster_slot_capacity`：
+	# 初值 20，精灵包每次 +20，`Ball_bagSet`／`Ball_bagPlus` 都夹到 100），**不是常量 20**。
+	# 条目数不得超过这个上限，上限本身也不能超过原生可达的 100。
+	var monster_cap: Variant = p.get("monsterCapacity")
+	if not monster_cap is int or monster_cap <= 0 or monster_cap > SaveData.MONSTER_CAPACITY_MAX:
+		return false
+	var monsters: Variant = p.get("monsters")
+	if not monsters is Array or monsters.size() > monster_cap:
+		return false
+	for m: Variant in monsters:
+		if not m is Dictionary or not _uint(m.get("species")) or not _uint(m.get("level"), 99) or \
+				not _integer_array(m.get("nativeArguments"), 5):
+			return false
+		for pair in [["nickname", 6], ["hp", 65535], ["sp", 127],
+				["brainCurrent", 255], ["brainLimit", 255]]:
+			if m.has(pair[0]) and not _uint(m[pair[0]], pair[1]):
+				return false
+		if m.has("experience") and not _uint(m["experience"], 2147483647):
+			return false
+	if p.has("partyOrder"):
+		var order: Variant = p["partyOrder"]
+		if not order is Array or order.size() > mini(3, p["monsters"].size()):
+			return false
+		var seen := {}
+		for index: Variant in order:
+			if not _uint(index, p["monsters"].size() - 1) or seen.has(index):
+				return false
+			seen[index] = true
+	if not p.get("extraNpcs") is Array:
+		return false
+	for row: Variant in p["extraNpcs"]:
+		if not _integer_array(row, 5) or not row.all(func(n: int) -> bool: return _uint(n, 255)):
+			return false
+	var item_caps: Variant = p.get("itemCapacity")
+	if not item_caps is Array or item_caps.size() != SaveData.BAG_COUNT:
+		return false
+	for cap: Variant in item_caps:
+		if not cap is int or cap < 0:
+			return false
+	if p.has("book"):
+		var book: Variant = p["book"]
+		if not book is Dictionary:
+			return false
+		# 图鉴按升序记录已获得的 id：怪物 0-131、技能书 0-167，重复或乱序都算损坏。
+		for pair in [[Book.BOOK_MONSTERS, Book.MONSTER_CATEGORIES * Book.MONSTER_SLOTS - 1],
+				[Book.BOOK_SKILLS, Book.SKILL_SLOTS - 1]]:
+			var entries: Variant = book.get(pair[0])
+			if not entries is Array or entries.size() > pair[1] + 1:
+				return false
+			var previous := -1
+			for entry: Variant in entries:
+				if not _uint(entry, pair[1]) or entry <= previous:
+					return false
+				previous = entry
+	# 任务槽（`ParamData.quests[11]`）与完成位图，布局见 `quest_log.gd`。
+	if p.has("quests") and not QuestLogModel.validate(p["quests"]):
+		return false
+	for key in ["inventory", "warpEnabled", "warpPassed"]:
+		if not p.get(key) is Dictionary:
+			return false
+		for entry: Variant in p[key]:
+			if not _numeric_key(entry):
+				return false
+			if key == "inventory":
+				if not _uint(p[key][entry]):
+					return false
+			elif not p[key][entry] is bool:
+				return false
+	# 已开的宝箱按地图号升序记录（原生 `MapData.box_missing_bits` 的逐位存档）。
+	if p.has("openedBoxes"):
+		var boxes: Variant = p["openedBoxes"]
+		if not boxes is Array or boxes.size() > 256:
+			return false
+		var previous_box := -1
+		for entry: Variant in boxes:
+			if not _uint(entry) or entry <= previous_box:
+				return false
+			previous_box = entry
+	return p.has("camera") and (p["camera"] == null or _point_valid(p["camera"]))
+
+
+static func _new_actor(id: int, x: int, y: int) -> Dictionary:
+	return {"id": id, "x": x, "y": y, "direction": 32, "action": FieldAction.Hero.IDLE, "emotion": null}
+
+
+static func _native_numbers(value: Variant) -> Variant:	# Converted .tres payloads carry integral floats; model state uses integers.
+	# Fractional/non-finite inputs remain unchanged so instruction validation fails.
+	if value is float and is_finite(value) and value == floor(value):
+		return int(value)
+	if value is Array:
+		var result: Array = []
+		for entry: Variant in value:
+			result.append(_native_numbers(entry))
+		return result
+	if value is Dictionary:
+		var result := {}
+		for key: Variant in value:
+			result[key] = _native_numbers(value[key])
+		return result
+	return value
+
+
+## 战斗曲号：公会战（模式 3／4）→ 109，普通战（模式 2／10）→ 108。
+static func battle_music_id(guild_battle: bool) -> int:
+	return GUILD_BATTLE_MUSIC if guild_battle else BATTLE_MUSIC
+
+
+## 原生 `Object_objDIRECT(obj, n16)`：`n16` 是朝向码（1 左／2 右／16 上／32 下），
+## 同时写复合的 `direction_flags` 与单一的 `direction_code`；不是朝向码的值原样写进两者。
+## 返回 `[flags, code]`。`Object_objARRIVE` 要求按顺序调用它（见 `Op.MOVE_ACTOR`）。
+static func _object_direct(flags: int, facing: int) -> Array[int]:
+	if facing == FieldAction.Facing.UP or facing == FieldAction.Facing.DOWN:
+		var horizontal := flags & (FieldAction.Facing.LEFT | FieldAction.Facing.RIGHT)
+		return [(horizontal if horizontal != 0 else FieldAction.Facing.LEFT) | facing, facing]
+	if facing == FieldAction.Facing.LEFT or facing == FieldAction.Facing.RIGHT:
+		var vertical := flags & FieldAction.VERTICAL_MASK
+		return [(vertical if vertical != 0 else FieldAction.Facing.DOWN) | facing, facing]
+	return [facing, facing]
+
+
+## 原生 `Field_Item_Buy_Price`：总价 = 记录首 dword（购买价）× 数量。
+static func shop_buy_price(record: ItemDefinition, quantity: int) -> int:
+	if record == null or quantity <= 0 or record.purchase_price < 0:
+		return 0
+	return int(record.purchase_price) * quantity
+
+
+## 原生 `Field_Item_Sell_Price`：第 2／4 组每件固定 100，其余「购买价 / 2」× 数量。
+static func shop_sell_price(record: ItemDefinition, quantity: int) -> int:
+	if record == null or quantity <= 0:
+		return 0
+	if record.type in [ItemKind.Kind.EQUIPMENT, ItemKind.Kind.SKILL_BOOK]:
+		return SELL_FIXED_PRICE * quantity
+	if record.purchase_price < 0:
+		return 0
+	return quantity * int(int(record.purchase_price) / 2)
+
+
+## 原生 `Battle_Drop_BOX`：`rand() % 表长` 抽一条 `(道具号, 数量)`。
+## 选表看该地图在世界地图记录里的列号（`Map_worldGET` 的 +38）：> 99（室内层）用 27 条表，
+## 其余用 22 条表。表里的 26000 是组 26 伪道具（`Item_stdAdd` 的 `Param_moneySET`），
+## 抽到它等于发这笔钱；入包失败（包满等）时按原生的「什么都没有」（msg.fxt:94）处理。
+static func box_drop(interior: bool, roll: int) -> Dictionary:
+	var table: Array = BOX_DROPS_INTERIOR if interior else BOX_DROPS_OUTDOOR
+	var row: Array = table[clampi(roll, 0, table.size() - 1)]
+	return {"id": int(row[0]), "count": int(row[1])}

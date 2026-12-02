@@ -1,0 +1,139 @@
+extends "res://engine/data/story/story_rules.gd"
+
+## 事件演员池：进图时按地图解析 NPC 与遇敌、放置／移除演员、查询玩家等级。
+## 演员记录就是 `progress["actors"]` 里的 Dictionary（原生对象池），本模块只读写它。
+## 链路：`initialize()` → `_populate()`；指令 opcode 7／8 与 NPC 末帧回调 → `_actor()／remove_actor()`。
+
+var _story
+
+func _init(story: Object) -> void:
+	_story = story
+
+
+## 断开对宿主的反向引用：宿主与模块互相持有，RefCounted 的环不会被回收，
+## 宿主 `dispose()` 时逐个调它。
+func release() -> void:
+	_story = null
+
+
+func _actors() -> void:
+	_story._emit("actors", {"actors": _story.progress["actors"]})
+
+
+## 原生 `Object_objRemove`：把对象移出对象池。指令（opcode 8）与 NPC 专用末帧回调都走这里。
+## 按 id 比较，不能比较字典值相等（否则会删掉内容相同的另一个演员）。
+func remove_actor(actor_id: int) -> bool:
+	var removed := _actor(actor_id)
+	if removed.is_empty():
+		return false
+	_story.progress["actors"] = _story.progress["actors"].filter(
+		func(entry: Dictionary) -> bool: return int(entry["id"]) != int(removed["id"]))
+	_actors()
+	return true
+
+
+func _actor(id: int) -> Dictionary:
+	var target := 0 if id <= 1 else 1000 + id % 1000 if id > 999 else id
+	for actor: Dictionary in _story.progress["actors"]:
+		if actor["id"] == target or (target >= 1000 and actor.get("species", -1) == target % 1000):
+			return actor
+	return {}
+
+
+func _populate() -> bool:
+	if not _story.map.get("info") is Dictionary:
+		push_error("地图未加载")
+		return false
+	var catalog: GameplayData = _story._gameplay()
+	if catalog == null or false:
+		return false
+	var encounter: EncounterDefinition = catalog.encounter(int(_story.map["id"]))
+	_story.encounter_pool = []
+	_story.encounter_level = 0
+	if encounter != null:
+		_story.encounter_level = encounter.resolved_world_level(_player_level())
+		if encounter.is_dynamic():
+			# `Map_mifLOAD` 的动态分支：权重按玩家等级行取、物种按稀有度现抽。
+			_story.encounter_pool = encounter.dynamic_pool(catalog, _player_level(), _story._roll)
+			if _story.encounter_pool.is_empty():
+				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
+				return false
+		else:
+			_story.encounter_pool = encounter.pool
+	var actors: Array = _story.progress["actors"].filter(func(a: Dictionary) -> bool: return a["id"] == 0)
+	for npc: Dictionary in _story.map["info"].get("npcs", []):
+		var actor := _new_actor(npc["resource_id"], npc["tile_x"], npc["tile_y"])
+		# `Map_npcCREATE`: `Object_objDIRECT(32)` → `Object_objDIRECT(direction_code + 1)`；
+		# MIF 的 0 = 左、1 = 右，第二次 DIRECT 保留 down 位，所以 flags 带 down、code 是左/右。
+		match int(npc.get("direction_code", 0)):
+			0:
+				actor["direction"] = FieldAction.Facing.LEFT | FieldAction.Facing.DOWN
+				actor["lastDirection"] = FieldAction.Facing.LEFT
+			1:
+				actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
+				actor["lastDirection"] = FieldAction.Facing.RIGHT
+			_:
+				actor["direction"] = FieldAction.Facing.DOWN
+				actor["lastDirection"] = FieldAction.Facing.DOWN
+		actors.append(actor)
+	for row: Array in _story.progress["extraNpcs"]:
+		if row[0] == _story.map["id"]:
+			var actor := _new_actor(row[3], row[1], row[2])
+			# `Map_npcCREATE` 的事件分支：先 `DIRECT(2)`、`DIRECT(32)`，再按 direction_code
+			# 1 = 左、2 = 右、0 = 下（0 会保留先写的右位，flags = 下|右）。
+			match int(row[4]):
+				1:
+					actor["direction"] = FieldAction.Facing.LEFT | FieldAction.Facing.DOWN
+					actor["lastDirection"] = FieldAction.Facing.LEFT
+				2:
+					actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
+					actor["lastDirection"] = FieldAction.Facing.RIGHT
+				_:
+					actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
+					actor["lastDirection"] = FieldAction.Facing.DOWN
+			actors.append(actor)
+	var total := 0
+	for entry: EncounterEntry in _story.encounter_pool:
+		total += entry.weight
+	if total > 0:
+		for spawn: Dictionary in _story.map["info"].get("monster_spawns", []):
+			var choice: int = _story._roll(total)
+			for entry: EncounterEntry in _story.encounter_pool:
+				choice -= entry.weight
+				if choice < 0:
+					var id := 1000 + entry.species
+					if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
+						id = 10000 + actors.size()
+					var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
+					actor.species = entry.species
+					actors.append(actor)
+					break
+	_story.progress["actors"] = actors
+	_actors()
+	# 原生 `Map_summonLOAD` + `Map_summonCREATE` 与地图资源在同一处（`FieldCanvas_load`、
+	# `Evt_stdPROC` 的 opcode 0xB）：重建跟随对象，之前被 `Op.CLEAR_ACTORS` 销毁的在这里回来。
+	_story._emit("summons-rebuilt")
+	return true
+
+
+func _player_level() -> int:
+	return int(_story.progress["parameter"].get("level", 1))
+
+
+func _set_emotion(actor: Dictionary, action: int, repeats: int) -> void:
+	var count := ((repeats & 255) ^ 128) - 128
+	actor["emotion"] = ((action & 255) ^ 128) - 128 if count > 0 else null
+	actor["emotionFrame"] = 0
+	actor["emotionRepeats"] = maxi(0, count)
+	actor["emotionRevision"] = actor.get("emotionRevision", 0) + 1
+
+
+## 原生 `Evt_stdPROC` case 0x10：对象池里每个 `active_state > 0` 的对象都要
+## `animation_id == 0` 才放行（见 wiki\field\field-animation-wait.md）。
+## 表情不算「在播」：它画在对象自身的 +272／+273／+274，次数用完由 `Field_Emoticon_procSet` 清
+## （`Field_Emoticon_procDraw`），不占对象池的 `animation_id`。
+func _actors_animating() -> bool:
+	for actor: Dictionary in _story.progress["actors"]:
+		if int(actor.get("action", 0)) != 0:
+			return true
+	return false
