@@ -15,7 +15,8 @@ extends Node2D
 signal warp_entered(warp: Dictionary)
 
 const TILE_SIZE := 16.0
-const BLOCK_MASK := 7
+const MapCollision = preload("res://engine/data/map_collision/map_collision.gd")
+const BLOCK_MASK := MapCollision.BLOCK_MASK
 const DIRECTION_STEP := {
 	Vector2i.LEFT: Vector2i(-1, 0),
 	Vector2i.RIGHT: Vector2i(1, 0),
@@ -95,30 +96,11 @@ func _adopt_scene_metadata() -> void:
 
 ## 静态入口：不持有场景时也能用同一套规则（Story 只有地图载荷，没有地图视图）。
 static func blocked(terrain: Dictionary, rects: Array, map_id: int, cell: Vector2i) -> bool:
-	if in_rects(rects, map_id, cell):
-		return false
-	var width := int(terrain.get("width_tiles", 0))
-	var height := int(terrain.get("height_tiles", 0))
-	if cell.x < 0 or cell.y < 0 or cell.x >= width or cell.y >= height:
-		return true
-	var rows: Variant = terrain.get("cell_flags")
-	if not rows is Array or cell.y >= rows.size() or not rows[cell.y] is Array:
-		return true
-	var row: Array = rows[cell.y]
-	if cell.x >= row.size():
-		return true
-	return (int(row[cell.x]) & BLOCK_MASK) != 0
+	return MapCollision.blocked(terrain, rects, map_id, cell)
 
 
 static func in_rects(rects: Array, map_id: int, cell: Vector2i) -> bool:
-	for rect: Array in rects:
-		if int(rect[0]) != map_id:
-			continue
-		var x := int(rect[1])
-		var y := int(rect[2])
-		if cell.x >= x and cell.y >= y and cell.x < x + int(rect[3]) and cell.y < y + int(rect[4]):
-			return true
-	return false
+	return MapCollision.in_rects(rects, map_id, cell)
 
 
 func has_cell(cell: Vector2i) -> bool:
@@ -127,14 +109,7 @@ func has_cell(cell: Vector2i) -> bool:
 
 ## 事件矩形放行：原生 `Map_tileIsMoveRect` 只认当前地图的矩形。
 func in_move_rect(cell: Vector2i) -> bool:
-	for rect: Array in move_rects:
-		if int(rect[0]) != map_id:
-			continue
-		var x := int(rect[1])
-		var y := int(rect[2])
-		if cell.x >= x and cell.y >= y and cell.x < x + int(rect[3]) and cell.y < y + int(rect[4]):
-			return true
-	return false
+	return MapCollision.in_rects(move_rects, map_id, cell)
 
 
 ## 地形阻挡：越界、标志位、缺少数据都算阻挡；事件矩形优先放行。

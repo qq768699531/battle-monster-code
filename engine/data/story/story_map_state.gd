@@ -56,10 +56,10 @@ func _npc_record_update(p: Array) -> bool:
 
 
 ## 原生 `Map_tileSetMove` 的最终通行判定：事件矩形内可走，其余按地形标志。
-## 规则实现只有一份，在 BattleMap.blocked()；这里只提供地图载荷与事件矩形。
+## 规则实现位于基础层 MapCollision；这里只提供地图载荷与事件矩形。
 func tile_blocked(x: int, y: int) -> bool:
 	var terrain: Dictionary = _story.map.get("terrain", {})
-	return BattleMap.blocked(terrain, _story._move_rects, int(_story.progress["mapId"]), Vector2i(x, y))
+	return MapCollision.blocked(terrain, _story._move_rects, int(_story.progress["mapId"]), Vector2i(x, y))
 
 
 func map_filter() -> int:

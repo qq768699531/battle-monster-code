@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://engine/data/story/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const FieldMap = preload("res://game/field/map/map.gd")
 const StoryMusic = preload("res://engine/data/story/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
@@ -97,6 +98,25 @@ func test_party_healing_uses_injected_battle_driver() -> void:
 	var driver: RefCounted = story._battle
 	story.dispose()
 	assert_null(driver.story)
+
+
+func test_story_and_map_share_terrain_and_event_rect_rules() -> void:
+	var story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), FakeBattleDriver)
+	var terrain := {"width_tiles": 2, "height_tiles": 1, "cell_flags": [[0, 7]]}
+	story.map = {"terrain": terrain}
+	story._move_rects = [[0, 1, 0, 1, 1], [0, 2, 0, 1, 1]]
+	var map := FieldMap.new()
+	assert_true(map.setup_terrain(terrain))
+	map.map_id = 0
+	map.set_move_rects(story._move_rects)
+	assert_false(story._map_state.tile_blocked(0, 0))
+	assert_false(story._map_state.tile_blocked(1, 0))
+	assert_false(map.terrain_blocked(Vector2i(1, 0)))
+	assert_false(story._map_state.tile_blocked(2, 0), "剧情事件矩形优先于越界")
+	assert_true(map.terrain_blocked(Vector2i(2, 0)), "地图视图原先先判越界")
+	assert_true(story._map_state.tile_blocked(3, 0))
+	map.free()
+	story.dispose()
 
 
 func test_legacy_suite() -> void:
