@@ -2,7 +2,7 @@ extends RefCounted
 class_name MonsterMix
 ## 精灵合成（`GAME_STATE_MONSTER_MIX` = 22）的业务规则。
 ##
-## 三张设计表已经在 `MonsterMixTable`（`game\assets\monster-mix.tres`，取证见 `wiki\growth\monster-mix.md`），
+## 三张设计表由内容目录配置给 `MonsterMixTable`（取证见 `wiki\growth\monster-mix.md`），
 ## 这里只放 `Game_Monster_Mix_Proc` 的取值顺序与门槛，不另存任何表：
 ##
 ## 1. 品级：成功 `min(品级 + 1, 5)`、失败 `max(品级 − 1, 0)`（第 223–245 行）；

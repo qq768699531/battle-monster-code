@@ -12,9 +12,6 @@ class_name MonsterMixTable
 ##
 ## 判定树是**设计表**，不是公式：同一行里 0/1 的两格取值可以不同（`(2, 4)` 的和 0 取候选 1）。
 
-## 数据文件；生成物，不要手改。
-const TABLE_PATH := "res://engine/anim/monster_animation/monster-mix.tres"
-
 ## `kind_specific_84_bits`（记录第 132 字节，`Ball_stdBasic` 用它取属性组内记录）的取值范围，
 ## 即品级：`Game_Monster_Mix_mKeyPressed` 对 `== 5` 的精灵直接弹 `msg 117`「不能合成」，
 ## `Game_Monster_Mix_Proc` 的成功分支是 `min(品级 + 1, 5)`、失败分支是 `max(品级 − 1, 0)`。
@@ -51,7 +48,14 @@ const STONE_PERCENT_SCALE := {
 
 
 static func data() -> MonsterMixTable:
-	return load(TABLE_PATH) as MonsterMixTable
+	var path: String = AssetCatalog.monster_mix_file
+	if path.is_empty():
+		push_error("Monster mix table is not configured")
+		return null
+	var table := load(path) as MonsterMixTable
+	if table == null:
+		push_error("Monster mix table could not be loaded: %s" % path)
+	return table
 
 
 ## `Game_Monster_Mix_Percent`：`percent_by_grade[品级]`，槽 0 选了合成石再乘倍率，

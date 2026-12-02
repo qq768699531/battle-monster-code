@@ -39,6 +39,7 @@ const CELL := 16.0
 @export var gameplay_table_files: Dictionary[String, String] = {}
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
+@export_file("*.tres") var monster_mix_file: String = ""
 ## 物种技能的特殊行为以基础物种号索引；未列出的物种走普通技能规则。
 @export var battle_action_overrides: Dictionary[int, Dictionary] = {}
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。

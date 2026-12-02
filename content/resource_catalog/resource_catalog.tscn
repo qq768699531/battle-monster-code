@@ -26,6 +26,7 @@ sprite_index_provider = ExtResource("8_sprite_index")
 sprite_origins = ExtResource("10_sprite_origins")
 npc_dialogue_provider = ExtResource("9_npc_dialogue")
 battle_species_file = "res://content/gameplay_tables/battle-species.tres"
+monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
 battle_action_overrides = Dictionary[int, Dictionary]({
 62: {"guard": true, "cooldown": 2}
 })

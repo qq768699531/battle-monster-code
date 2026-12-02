@@ -5,6 +5,17 @@ extends "res://tests/unit/gut_case.gd"
 ## 数据由 `script\export_monster_mix.py` 生成（纯离线），取证见 `wiki\growth\monster-mix.md`。
 
 
+func test_mix_table_uses_configured_content() -> void:
+	var original: String = AssetCatalog.monster_mix_file
+	AssetCatalog.monster_mix_file = "res://tests/unit/monster_mix_override.tres"
+	assert_eq([MonsterMixTable.percent(0), MonsterMixTable.target_group(0, 0),
+		MonsterMixTable.pick(2, 2, 0)], [25, 4, 1], "使用配置的合成表")
+	AssetCatalog.monster_mix_file = ""
+	assert_null(MonsterMixTable.data(), "缺少配置时显式拒绝")
+	assert_push_error("Monster mix table is not configured")
+	AssetCatalog.monster_mix_file = original
+
+
 func test_legacy_suite() -> void:
 	var table := MonsterMixTable.data()
 	assert_eq([table.percent_by_grade.size(), table.target_group_by_pair.size(),
