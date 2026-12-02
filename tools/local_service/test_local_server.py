@@ -168,6 +168,19 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("PUT", "/island",
                                      {"snapshot": {"level": 7, "experience": [12, 40]}}, island_owner)[0], 200)
         self.assertEqual(self.request("GET", "/islands", token=visitor)[1]["islands"][0]["level"], 7)
+        # 宝箱位图：岛主上传自己的，访客开箱改的是岛主的（原生 `Map_boxGetData`／包 293）。
+        self.assertEqual(self.request("PUT", "/island",
+                                     {"snapshot": {"level": 7, "experience": [12, 40]},
+                                      "boxes": 1 << 12}, island_owner)[0], 200)
+        self.assertEqual(self.request("GET", "/island", token=island_owner)[1]["boxes"], 1 << 12)
+        self.assertEqual(self.request("GET", f"/islands/{island_id}", token=visitor)[1]["boxes"], 1 << 12)
+        status, taken = self.request("POST", f"/islands/{island_id}/box", {"map": 110}, visitor)
+        self.assertEqual(status, 200)
+        self.assertEqual(taken["boxes"], (1 << 12) | (1 << 13))
+        self.assertEqual(self.request("GET", "/island", token=island_owner)[1]["boxes"],
+                         (1 << 12) | (1 << 13))
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/box", {"map": 5}, visitor)[0], 400)
+        self.assertEqual(self.request("PUT", "/island", {"boxes": 1 << 26}, island_owner)[0], 400)
 
     def test_rankings_battle_records_and_cash_simulation_safety(self):
         token = self.register("fighter")

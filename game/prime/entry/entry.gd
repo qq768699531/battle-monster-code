@@ -781,7 +781,7 @@ func _send_island_entry(slot: int) -> void:
 		"day": day, "stock": progress.get("islandStock", {}),
 		"boxes": Story.island_box_bitmap(progress)}
 	if not _local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
-			{"snapshot": snapshot}):
+			{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress)}):
 		_finish_local_service_error("request_failed", "无法发送未知岛资料请求。")
 
 
@@ -807,6 +807,7 @@ func _apply_island_results() -> void:
 func _enter_island(request: Dictionary) -> void:
 	if _field != null:
 		return
+	_apply_island_boxes(request)
 	var slot := int(_runtime.save_slot_selected)
 	if slot not in [0, 1] or slot >= _runtime.save_slots.size() or \
 			not _runtime.save_slots[slot]:
@@ -817,6 +818,26 @@ func _enter_island(request: Dictionary) -> void:
 		return
 	_close_prime_for_field()
 
+
+## 进岛前先换上对方的每日宝箱状态（原生 `Map_boxSetData`）：回包里的 25 位覆盖 97..121，
+## 岛群以外的地图不动。
+func _apply_island_boxes(request: Dictionary) -> void:
+	var bits := int(request.get("boxes", -1))
+	if bits < 0:
+		return
+	var slot := int(_runtime.save_slot_selected)
+	if slot not in [0, 1]:
+		return
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") == "error":
+		return
+	var progress: Dictionary = saved.get("progress", {})
+	if progress.is_empty():
+		return
+	Story.apply_island_boxes(progress, bits)
+	var save_error: int = _save_store.save(slot, progress)
+	if save_error != OK:
+		push_error("未知岛宝箱状态写盘失败：%s" % error_string(save_error))
 
 ## 野外接管后 `_process` 只推进野外、不再 tick Prime 运行时：模态相位与网络页状态必须在这里
 ## 收干净。否则 `modal_state` 会停在 −1…−3（模态框永远播不完收框动画），

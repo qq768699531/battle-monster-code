@@ -393,6 +393,19 @@ static func refresh_island(progress: Dictionary, day: int, items: Array, roll: C
 	return true
 
 
+## 原生 `Map_boxSetData`：进岛时用下发的 25 位覆盖 97..121 的宝箱状态（bit=1 = 已取走），
+## 岛群以外的地图保持本地记录。岛主自己的位图也是这样从服务器回来的。
+static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
+	var kept: Array = []
+	for entry: Variant in progress.get("openedBoxes", []):
+		var map_id := int(entry)
+		if map_id < ISLAND_MAP_FIRST or map_id > ISLAND_MAP_LAST:
+			kept.append(map_id)
+	for index in range(ISLAND_MAP_LAST - ISLAND_MAP_FIRST + 1):
+		if (bits >> index) & 1:
+			kept.append(ISLAND_MAP_FIRST + index)
+	kept.sort()
+	progress["openedBoxes"] = kept
 ## 未知岛货架取货：原生 `Field_Item_Buy_SetList` 在 97 号地图上把第 2 组（装备）与第 4 组（技能书）
 ## 分别按 `+1..+5`／`+11..+15` 逐条 `Item_stdSet`。本工程库存放道具 id，这里只做「哪一组读哪个键」。
 ## 其它组返回空数组（岛上没有别的货架）。

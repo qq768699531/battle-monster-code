@@ -295,6 +295,14 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 		"m97／m121 已开，m100/101/102 强制缺失")
 
 
+## 进岛时用对方的 25 位覆盖 97..121 的宝箱状态（原生 `Map_boxSetData`），城镇地图不动。
+func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
+	var progress := {"openedBoxes": [5, 97, 120]}
+	Story.apply_island_boxes(progress, 1 | (1 << 13))
+	assert_eq(progress["openedBoxes"], [5, 97, 110],
+		"城镇 5 保留；岛群的 120 被位图覆盖（m97 与 m110 已取走）")
+
+
 ## 岛商店取货：第 2 组读装备、第 4 组读技能书，其它组没有货架（原生 `Field_Item_Buy_SetList`）。
 func test_island_shelf_maps_item_groups_to_the_stock() -> void:
 	var stock := {"equipment": [2001, 2003], "books": [4002]}

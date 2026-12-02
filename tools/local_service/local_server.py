@@ -31,10 +31,14 @@ MAX_ISLAND_LOG = 100
 ISLAND_LEVEL_MAX = 99
 # 未知岛账户级字段；旧数据文件缺的键在 `_load` 里按这份默认值补齐。
 ISLAND_DEFAULTS = {"snapshot": None, "likes": 0, "visits": 0, "my_visits": 0,
-                   "visited": [], "liked_by": [], "favorites": [], "log": []}
+                   "visited": [], "liked_by": [], "favorites": [], "log": [],
+                   "box_taken": 0}
 # 未知岛公开编号：11 位数字，按原生电话号码的格式（`Online_phnIsERROR` 的判据）：
 # "01" 开头、第 3..6 位与第 6..10 位两组四位数字都不是 0。
 ISLAND_ID_LENGTH = 11
+# 岛群地图号范围：m97..m121，宝箱位图就是这 25 张图。
+ISLAND_MAP_FIRST = 97
+ISLAND_MAP_LAST = 121
 
 
 class ServiceError(Exception):
@@ -441,7 +445,8 @@ class LocalService:
                              "display_name": user["profile"]["display_name"],
                              "snapshot": island["snapshot"], "likes": island["likes"],
                              "visits": island["visits"], "my_visits": island["my_visits"],
-                             "favorites": len(island["favorites"])}
+                             "favorites": len(island["favorites"]),
+                             "boxes": island["box_taken"]}
             if route == "/island" and method == "PUT":
                 snapshot = body.get("snapshot")
                 if snapshot is not None:
@@ -451,6 +456,13 @@ class LocalService:
                                            "snapshot must be an object under 128 KB.")
                     self._validate_island_snapshot(snapshot)
                 island["snapshot"] = snapshot
+                # 岛屿宝箱位图（原生 `Map_boxGetData` 的 25 位）：客户端上传自己的，
+                # 访问者开箱时由 `POST /islands/{id}/box` 改它，两边看的是同一份。
+                if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
+                    if not 0 <= body["boxes"] < (1 << 25):
+                        raise ServiceError(400, "invalid_island_boxes",
+                                           "boxes must be a 25-bit integer.")
+                    island["box_taken"] = body["boxes"]
                 self._persist()
                 # 回执与 `GET /island` 同形：客户端发完自己的快照就能直接渲染信息卡。
                 return 200, {"saved": True, "id": user["island_id"], "username": username,
@@ -516,8 +528,22 @@ class LocalService:
                 island_id, target = self._island_target(parts[1])
                 return 200, {"island": self._island_summary(island_id, target),
                              "snapshot": target["island"]["snapshot"],
+                             "boxes": self._island(target)["box_taken"],
                              "liked": username in self._island(target)["liked_by"],
                              "favorite": island_id in island["favorites"]}
+            if len(parts) == 3 and parts[0] == "islands" and parts[2] == "box" and \
+                    method == "POST":
+                # 原生包 293（`Net_boxStateREQUEST`）：在别人岛上开箱后上报，改的是岛主的位图。
+                island_id, target = self._island_target(parts[1])
+                taken = self._island(target)
+                map_id = body.get("map")
+                if isinstance(map_id, bool) or not isinstance(map_id, int) or \
+                        not ISLAND_MAP_FIRST <= map_id <= ISLAND_MAP_LAST:
+                    raise ServiceError(400, "invalid_island_map",
+                                       "map must be an island map number (97-121).")
+                taken["box_taken"] = int(taken["box_taken"]) | (1 << (map_id - ISLAND_MAP_FIRST))
+                self._persist()
+                return 200, {"boxes": taken["box_taken"]}
             if len(parts) == 3 and parts[0] == "islands" and parts[2] == "visit" and \
                     method == "POST":
                 # 进入某人的未知岛（原生 `Net_unknown_3REQUEST(id, 0, 1)`）：两边计数、记两边日志。
@@ -537,6 +563,7 @@ class LocalService:
                 self._persist()
                 return 200, {"island": self._island_summary(island_id, target),
                              "snapshot": target["island"]["snapshot"],
+                             "boxes": visiting["box_taken"],
                              "my_visits": island["my_visits"]}
             if len(parts) == 3 and parts[0] == "islands" and parts[2] == "like" and method == "POST":
                 island_id, target = self._island_target(parts[1])
