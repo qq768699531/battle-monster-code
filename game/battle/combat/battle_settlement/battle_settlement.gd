@@ -1,4 +1,4 @@
-extends "res://engine/data/experience_progress/experience_progress.gd"
+extends "res://engine/data/reward_progress/reward_progress.gd"
 class_name BattleSettlement
 
 ## 原生「战斗结果」结算模型：只算数据，不画界面、不写存档。
@@ -19,12 +19,6 @@ const Book = preload("res://engine/data/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
-## `Battle_Win_SetResult` 的升级高亮帧数（`+20..+23` 写 5，`Battle_Win_Draw` 逐帧减）。
-const FLASH_FRAMES := 5
-## 原生每帧发 `阈值/100`、金币发 `总额/100`（都最少 1）：总额只有一两百时每帧 1 点要拖
-## 上几秒，总额大时又几帧就跳完。`Battle_Win_mRun` 返回的 500 单位一直没有旁证，所以窗口
-## 把剩余量均摊到这 20 帧（20 × 0.05 秒 = 1 秒）发完，升级高亮仍是原生的 5 帧。
-const GAIN_FRAMES := 20
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
 const MONEY_CHANCE := 30
 ## 原生自动战斗 `Battle_Menu_Auto` 把 `run_counter+25` 置 1，`Battle_Win_SetResult` 因此
@@ -458,68 +452,6 @@ func step(fast: bool) -> Dictionary:
 	var outcome := advance_frame(rows, gain_frames, money_left, fast)
 	money_left = int(outcome["money_left"])
 	return {"level_ups": outcome["level_ups"], "done": is_finished()}
-
-
-## 结算窗与任务完成页（`field/quest_reward`）共用的结果页推进，返回
-## `{"level_ups": Array[int], "money_left": int}`。`gain_frames` 是已经推进的帧数（调用方先自增）。
-static func advance_frame(rows: Array[Dictionary], gain_frames: int, money_left: int,
-		fast: bool) -> Dictionary:
-	var level_ups: Array[int] = []
-	var left_frames := maxi(1, GAIN_FRAMES - gain_frames + 1)
-	for index in rows.size():
-		var row: Dictionary = rows[index]
-		var left := int(row.experience_left)
-		if left <= 0:
-			continue
-		var amount := left if fast else mini(ceili(float(left) / left_frames), left)
-		row.experience_left = left - amount
-		if grant(row, amount):
-			row.flash = FLASH_FRAMES
-			level_ups.append(index)
-	if money_left > 0:
-		var amount := money_left if fast else mini(ceili(float(money_left) / left_frames), money_left)
-		money_left -= amount
-	return {"level_ups": level_ups, "money_left": money_left}
-
-
-## 结果页一行（`Battle_Win_SetResult` 的 `BattleData+16..23` 逐行字段）：
-## 阈值按 `hero_threshold`、余额从 0 起、`flash` 是升级高亮的剩余帧数。
-static func make_row(kind: String, member_index: int, species: int, nickname: int, level: int,
-		experience: int) -> Dictionary:
-	var safe_level := maxi(1, level)
-	return {
-		"kind": kind, "member_index": member_index, "species": species,
-		"nickname": nickname, "level": safe_level, "experience": maxi(0, experience),
-		"threshold": hero_threshold(safe_level),
-		"start_level": safe_level, "experience_left": 0, "points": 0, "flash": 0,
-	}
-
-
-## 原生 `Param_expSET`（主角）／`Ball_stdEXP`（队员）：逐级扣阈值升级，满级后余额归零。
-## `row.threshold` 恒等于 `hero_threshold(等级)`（`make_row` 与这里都按它写）。
-## 返回是否发生了升级。
-static func grant(row: Dictionary, amount: int) -> bool:
-	var remainder := amount + int(row.experience)
-	var outcome: Dictionary = advance_levels(int(row.level), remainder, EXPERIENCE_PER_LEVEL)
-	row.level = int(outcome["level"])
-	row.threshold = int(outcome["threshold"])
-	row.experience = int(outcome["remainder"])
-	if remainder < 0:
-		row.experience = 0
-	var levels := int(outcome["levels"])
-	if levels > 0 and row.kind == "hero":
-		row.points = int(row.points) + levels * ABILITY_POINTS_PER_LEVEL
-	return levels > 0
-
-
-## 结果页是否还有没发完的经验／金币（`Battle_Win_mRun` 子状态 1 的退出条件）。
-static func rows_finished(rows: Array[Dictionary], money_left: int) -> bool:
-	if money_left > 0:
-		return false
-	for row: Dictionary in rows:
-		if int(row.experience_left) > 0:
-			return false
-	return true
 
 
 ## 把结算结果写回进度：主角等级／经验／能力点、金币、队员等级／经验（升级后重算数值并回满）、

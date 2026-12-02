@@ -43,7 +43,8 @@ addons/          GUT 9.7.1（vendored，MIT）
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
 图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
-主角与流派的经验升级规则位于 `engine/data/experience_progress/`，战斗结算保留奖励发放时序。
+主角与流派的经验升级规则位于 `engine/data/experience_progress/`。
+任务与战斗共用的结果行和发奖节奏位于 `engine/data/reward_progress/`，各自负责奖励来源与写回。
 战斗物种动作数据由资源目录配置路径，战斗系统按需加载；内容表保持生成物，
 未进入生成表的物种技能特例也由内容目录配置。
 合成判定数据同样由内容目录提供，生成表不再放在动画组件目录中。

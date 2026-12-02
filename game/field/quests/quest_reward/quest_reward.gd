@@ -15,11 +15,11 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 ## 走 `StoryRuntime.experience_with_bonus`（经验加成窗口由第 7 组第 18 号道具开启）。
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const RewardProgress = preload("res://engine/data/reward_progress/reward_progress.gd")
 const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 
-## 阈值、节奏与逐级升级都取 `BattleSettlement` 的同一份（`Battle_Win_mRun` 的两条路径共用）；
+## 阈值、节奏与逐级升级都取 `RewardProgress` 的同一份（`Battle_Win_mRun` 的两条路径共用）；
 ## 属性进度条的除数 `v2 / 10` 属于本页。
 const ATTRIBUTE_DIVISOR := 10
 
@@ -59,7 +59,7 @@ func _build_rows(progress: Dictionary) -> void:
 	var parameter: Dictionary = progress.get("parameter", {})
 	var development: Dictionary = parameter.get("development", {})
 	var hero_level := int(parameter.get("level", 1))
-	rows.append(BattleSettlement.make_row("hero", -1, -1, 0, hero_level,
+	rows.append(RewardProgress.make_row("hero", -1, -1, 0, hero_level,
 		int(development.get("experience", 0))))
 	var monsters: Array = SaveData.monsters(progress)
 	var order: Array = MenuModel.native_party_order(progress)
@@ -73,7 +73,7 @@ func _build_rows(progress: Dictionary) -> void:
 			break
 		if int(member.get("hp", 0)) == 0:
 			continue
-		rows.append(BattleSettlement.make_row("member", index, int(member.get("species", arguments[0])),
+		rows.append(RewardProgress.make_row("member", index, int(member.get("species", arguments[0])),
 			int(member.get("nickname", 0)), int(arguments[1]), int(member.get("experience", 0))))
 	for row: Dictionary in rows:
 		row.experience_left = experience
@@ -84,14 +84,14 @@ func shown_money() -> int:
 
 
 func is_finished() -> bool:
-	return BattleSettlement.rows_finished(rows, money_left)
+	return RewardProgress.rows_finished(rows, money_left)
 
 
-## 一次 `Battle_Win_mRun` 子状态 1 的推进：剩余量按 `BattleSettlement.GAIN_FRAMES` 帧均摊，
-## 快进时一次发完；升级的行记 `BattleSettlement.FLASH_FRAMES` 帧高亮。
+## 一次 `Battle_Win_mRun` 子状态 1 的推进：剩余量按 `RewardProgress.GAIN_FRAMES` 帧均摊，
+## 快进时一次发完；升级的行记 `RewardProgress.FLASH_FRAMES` 帧高亮。
 func step(fast: bool) -> Dictionary:
 	gain_frames += 1
-	var outcome := BattleSettlement.advance_frame(rows, gain_frames, money_left, fast)
+	var outcome := RewardProgress.advance_frame(rows, gain_frames, money_left, fast)
 	money_left = int(outcome["money_left"])
 	return {"level_ups": outcome["level_ups"], "done": is_finished()}
 

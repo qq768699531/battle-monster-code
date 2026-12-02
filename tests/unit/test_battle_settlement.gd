@@ -6,6 +6,7 @@ extends "res://tests/unit/gut_case.gd"
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
+const QuestReward = preload("res://game/field/quests/quest_reward/quest_reward.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
@@ -54,6 +55,16 @@ func _progress() -> Dictionary:
 		"monsters": monsters, "partyOrder": [0, 1, 2], "inventory": {},
 		"itemCapacity": [72, 72, 72, 72, 72, 72], "monsterCapacity": 20,
 	}
+
+
+func test_quest_reward_uses_shared_paced_and_fast_grants() -> void:
+	var reward := QuestReward.new({"reward_experience": 65, "reward_money": 20}, _progress())
+	var first := reward.step(false)
+	assert_eq([reward.rows[0].experience_left, reward.money_left, first["done"]],
+		[61, 19, false], "任务奖励按同一节奏推进")
+	var fast := reward.step(true)
+	assert_eq([reward.rows[0].level, reward.rows[0].points, reward.money_left, fast["done"]],
+		[2, 3, 0, true], "快进完成升级与金币发放")
 
 
 ## 三只 10 级敌人（属性组 3 → 属性索引 2、品级 0）＋三名存活队员，已判胜。
