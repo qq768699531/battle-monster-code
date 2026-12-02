@@ -101,3 +101,15 @@ func test_audio_directory_is_supplied_by_content() -> void:
 	catalog.audio_directory = AssetCatalog.audio_directory
 	assert_not_null(catalog.load_audio(101), "配置实际音频目录后能加载")
 	catalog.free()
+
+
+func test_platform_images_use_configured_directory() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_null(catalog.load_platform_image("drawable/icon.webp"), "缺少平台图像目录时报错")
+	assert_push_error("Platform image directory is not configured")
+	catalog.platform_image_directory = "res://tests/unit/map_catalog_fixture"
+	assert_null(catalog.load_platform_image("drawable/icon.webp"), "不会回退到其他内容目录")
+	assert_push_error("Platform image is not registered: drawable/icon.webp")
+	catalog.platform_image_directory = AssetCatalog.platform_image_directory
+	assert_not_null(catalog.load_platform_image("drawable/icon.webp"), "可读取配置目录中的图像")
+	catalog.free()

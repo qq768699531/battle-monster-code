@@ -261,7 +261,7 @@ battle/
 - `core/window_frame/window_frame.webp`：窗框 box2/box4 与 13 个原生帧
 
 地图排除：`field/map_set/mN/` 下每张图层仍是独立文件，TileSet 不接受 `AtlasTexture`。
-平台图标（`main/platform-images/`）也保持独立，运行时按相对路径取。
+平台图标位于 `game/prime/data/platform-images/`，运行时按资源组装场景配置的目录和相对路径读取。
 
 ## 四位一体：着色器跟着模块走
 

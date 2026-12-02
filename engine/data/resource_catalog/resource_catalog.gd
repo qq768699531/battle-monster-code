@@ -44,6 +44,7 @@ const CELL := 16.0
 @export_dir var map_scene_directory: String = ""
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
 @export_dir var audio_directory: String = ""
+@export_dir var platform_image_directory: String = ""
 @export var default_event_scripts: EventScripts
 @export var world_map_data: WorldMapData
 
@@ -63,7 +64,7 @@ var _text_ids: Dictionary = {}
 ## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
 ## 任务与事件文本由注入的提供者装载，其他文本按来源前缀拆在对应目录（颜色与换行随正文保存在翻译资源里）、
-## 玩法表按配置合并成 `GameplayData`、平台图标 `main/platform-images/<path>`、
+## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
 	_load_origins()
@@ -581,7 +582,10 @@ func load_platform_image(relative_path: String) -> Texture2D:
 	if not relative_path.ends_with(".webp") or not _is_safe_relative_path(relative_path):
 		_report_error("Platform image is not registered: %s" % relative_path)
 		return null
-	var path: String = "res://game/prime/data/platform-images/".path_join(relative_path)
+	if platform_image_directory.is_empty():
+		_report_error("Platform image directory is not configured")
+		return null
+	var path: String = platform_image_directory.path_join(relative_path)
 	if not ResourceLoader.exists(path):
 		_report_error("Platform image is not registered: %s" % relative_path)
 		return null
