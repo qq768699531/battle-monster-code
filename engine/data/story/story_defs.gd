@@ -30,6 +30,20 @@ const QuestLogModel = preload("res://game/field/quests/quest_log/quest_log.gd")
 ## `EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → 50 ms；`EFC_thrPLAY:3-5`）。
 const STANDARD_PROGRESS_POINTS_MAX := 99000
 
+## 未知岛（原生 `Game_saveRefresh` / `Game_saveIsRefresh`）：岛群是 m97..m121 这 25 张图，
+## 「今天的岛」= 两组各 5 件的货架 + 25 张图的每日宝箱是否还在。日界按原生口径：
+## 时间 +12 小时再比日期（跨天即刷新）。
+const ISLAND_MAP_FIRST := 97
+const ISLAND_MAP_LAST := 121
+const ISLAND_STOCK_SIZE := 5
+const ISLAND_DAY_SHIFT_SECONDS := 43200
+const ISLAND_DAY_SECONDS := 86400
+## 原生道具组号（`Item_stdSet` 的第二参）：2 = 装备、4 = 技能书。
+const ITEM_GROUP_EQUIPMENT := 2
+const ITEM_GROUP_BOOK := 4
+## 原生 `Map_boxSetData` 把这三张岛图的宝箱强制记成「不存在」（数据上它们本来也没有宝箱物件）。
+const ISLAND_BOX_FORCED_MISSING := [100, 101, 102]
+
 ## `Param_stdSET@0x76B5C` 的累加常数：第 n 级需要 `20 × n` 点，满 99 级时本级阈值为 1980
 ## （`20 × 99`，也是 `Param_stdSET` 溢出分支写死的两个值）。
 const STANDARD_PROGRESS_LEVEL_COST := 20

@@ -79,6 +79,8 @@ static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictiona
 		"book": {Book.BOOK_MONSTERS: [], Book.BOOK_SKILLS: []},
 		"quests": QuestLogModel.empty_dict(),
 		"openedBoxes": [],
+		"islandDay": 0,
+		"islandStock": {},
 		"guildCode": GUILD_CODE_INITIAL,
 		"playedTimeMs": 0,
 	}
@@ -317,11 +319,92 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 			if not _uint(entry) or entry <= previous_box:
 				return false
 			previous_box = entry
+	# 未知岛的「今天的岛」：日号 + 两组货架（道具 id，各 ≤ 5 件；空字典 = 还没刷新过）。
+	if p.has("islandDay"):
+		var day: Variant = p["islandDay"]
+		if not day is int or day < 0:
+			return false
+	if p.has("islandStock"):
+		var stock: Variant = p["islandStock"]
+		if not stock is Dictionary:
+			return false
+		for group: String in ["equipment", "books"]:
+			var ids: Variant = stock.get(group, [])
+			if not ids is Array or ids.size() > ISLAND_STOCK_SIZE:
+				return false
+			for item_id: Variant in ids:
+				if not _uint(item_id):
+					return false
 	return p.has("camera") and (p["camera"] == null or _point_valid(p["camera"]))
 
 
 static func _new_actor(id: int, x: int, y: int) -> Dictionary:
 	return {"id": id, "x": x, "y": y, "direction": 32, "action": FieldAction.Hero.IDLE, "emotion": null}
+
+
+## 未知岛的日界：原生 `Game_saveIsRefresh` 把时间 +12 小时后取日期再比，跨天即刷新。
+static func island_day(unix_seconds: float) -> int:
+	return floori((unix_seconds + ISLAND_DAY_SHIFT_SECONDS) / float(ISLAND_DAY_SECONDS))
+
+
+## 未知岛每日货架：装备 5 件（道具第 2 组）+ 技能书 5 件（第 4 组）。
+## 原生存的是组内索引（`Item_stdSet(group, index)`，空位 0xFF），本工程库存放道具 id
+## （= `type * 1000 + index`），与背包／商店同一套键。`roll` 收一个上限、返回 0..limit-1，
+## 测试可以注入固定序列。
+static func island_stock(items: Array, roll: Callable) -> Dictionary:
+	var equipment: Array[int] = []
+	var books: Array[int] = []
+	for record: Variant in items:
+		if record == null:
+			continue
+		var type := int(record.get("type"))
+		if type == ITEM_GROUP_EQUIPMENT:
+			equipment.append(int(record.get("id")))
+		elif type == ITEM_GROUP_BOOK:
+			books.append(int(record.get("id")))
+	return {"equipment": _island_pick(equipment, roll), "books": _island_pick(books, roll)}
+
+
+static func _island_pick(pool: Array[int], roll: Callable) -> Array:
+	var result: Array = []
+	var shuffled: Array[int] = pool.duplicate()
+	while result.size() < ISLAND_STOCK_SIZE and not shuffled.is_empty():
+		var index := clampi(int(roll.call(shuffled.size())), 0, shuffled.size() - 1)
+		result.append(shuffled[index])
+		shuffled.remove_at(index)
+	result.sort()
+	return result
+
+
+## 进岛时的每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：同一天不动。
+## 刷新做两件事：25 张岛图的宝箱恢复成「存在」（从 `openedBoxes` 里清掉）、两组货架重掷。
+## 返回是否真的刷新了（调用方据此写盘，与原版刷完就存档一致）。
+static func refresh_island(progress: Dictionary, day: int, items: Array, roll: Callable) -> bool:
+	if int(progress.get("islandDay", 0)) == day:
+		return false
+	var kept: Array = []
+	for entry: Variant in progress.get("openedBoxes", []):
+		var map_id := int(entry)
+		if map_id < ISLAND_MAP_FIRST or map_id > ISLAND_MAP_LAST:
+			kept.append(map_id)
+	progress["openedBoxes"] = kept
+	progress["islandDay"] = day
+	progress["islandStock"] = island_stock(items, roll)
+	return true
+
+
+## 原生 `Map_boxGetData`：25 位（id 97..121 → bit 0..24，低位先），bit=1 表示该图宝箱
+## 「已取走／不存在」。`Map_boxSetData` 对 100/101/102 强制记成不存在，这里照拄。
+static func island_box_bitmap(progress: Dictionary) -> int:
+	var opened: Dictionary = {}
+	for entry: Variant in progress.get("openedBoxes", []):
+		opened[int(entry)] = true
+	var bits := 0
+	for index in range(ISLAND_MAP_LAST - ISLAND_MAP_FIRST + 1):
+		var map_id := ISLAND_MAP_FIRST + index
+		if opened.has(map_id) or map_id in ISLAND_BOX_FORCED_MISSING:
+			bits |= 1 << index
+	return bits
 
 
 ## 把存档里的主角直接摆到某张图的某个格子（进未知岛这类「读档时就落在别的地图」的用法）。

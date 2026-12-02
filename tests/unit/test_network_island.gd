@@ -270,6 +270,31 @@ func test_place_hero_moves_the_actor_record_too() -> void:
 	assert_eq([int(hero.get("x", -1)), int(hero.get("y", -1))], [15, 13], "主角演员记录同步")
 
 
+## 未知岛每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：跨天才重掷，
+## 刷新把 25 张岛图的宝箱恢复成存在，城镇地图的已开宝箱不受影响。
+func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
+	assert_eq(Story.island_day(0.0), 0, "0 秒是第 0 天（+12h 内）")
+	assert_eq(Story.island_day(43200.0), 1, "过 12 小时算下一天")
+	assert_eq(Story.island_day(86399.0), 1, "12h..36h 是同一天")
+	var items: Array = []
+	for index in range(8):
+		items.append({"id": 2000 + index, "type": 2})
+	for index in range(8):
+		items.append({"id": 4000 + index, "type": 4})
+	var roll := func(limit: int) -> int: return limit - 1
+	var progress := {"openedBoxes": [5, 109], "islandDay": 0, "islandStock": {}}
+	assert_true(Story.refresh_island(progress, 1, items, roll), "新的一天要刷新")
+	assert_eq(progress["openedBoxes"], [5], "只清 97..121 的宝箱，城镇的保留")
+	assert_eq(progress["islandStock"].equipment.size(), 5, "装备货架 5 件")
+	assert_eq(progress["islandStock"].books.size(), 5, "技能书货架 5 件")
+	assert_true(int(progress["islandStock"].equipment[0]) >= 2000, "装备取自第 2 组")
+	assert_true(int(progress["islandStock"].books[0]) >= 4000, "技能书取自第 4 组")
+	assert_false(Story.refresh_island(progress, 1, items, roll), "同一天不再刷新")
+	var bits: int = Story.island_box_bitmap({"openedBoxes": [97, 121]})
+	assert_eq(bits, 1 | (1 << 24) | (1 << 3) | (1 << 4) | (1 << 5),
+		"m97／m121 已开，m100/101/102 强制缺失")
+
+
 ## 四个页能装资源、能按一帧 paint 摆完（节点路径与 `@onready` 成员一致性）；
 ## 不用整份 `prime_view`，免得把整个菜单的开窗动画拖进单测。
 func test_island_pages_configure_and_present() -> void:

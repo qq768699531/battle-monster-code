@@ -765,8 +765,21 @@ func _send_island_entry(slot: int) -> void:
 	if parameter is Dictionary and parameter.get("standardProgressPoints") is int:
 		points = int(parameter.standardProgressPoints)
 	var level_progress: Dictionary = Story.standard_progress(points)
+	# 每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：用同步过的服务器时间算日号，
+	# 跨天则重掷两组货架并让 25 张岛图的宝箱恢复；刷完就写盘（原版刷完也存档）。
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var day := Story.island_day(Time.get_unix_time_from_system() +
+		float(_runtime.network_server_time_delta_seconds))
+	var roll := func(limit: int) -> int: return randi() % maxi(limit, 1)
+	var items: Array = catalog.items if catalog != null else []
+	if not progress.is_empty() and Story.refresh_island(progress, day, items, roll):
+		var save_error: int = _save_store.save(slot, progress)
+		if save_error != OK:
+			push_error("未知岛每日刷新后写盘失败：%s" % error_string(save_error))
 	var snapshot := {"level": int(level_progress.level),
-		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)]}
+		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)],
+		"day": day, "stock": progress.get("islandStock", {}),
+		"boxes": Story.island_box_bitmap(progress)}
 	if not _local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
 			{"snapshot": snapshot}):
 		_finish_local_service_error("request_failed", "无法发送未知岛资料请求。")
