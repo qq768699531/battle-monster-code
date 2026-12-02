@@ -256,6 +256,7 @@ var _save_view: Control
 var _motions: Dictionary = {}
 ## 进行中的采集：`{kind, tile, facing, action, from_action, play, hit}`。两遍英雄动作，
 ## 每遍第 6 帧让物件反应一次，第二遍命中帧才发道具（见 `_tick_map_harvest`）。
+## 只在主角还播着这场采集的动作时成立：动作被顶替（按移动键走／跑）就整场作废。
 var _harvest: Dictionary = {}
 var _focus := Vector2.ZERO
 var _camera_center := Vector2.ZERO
@@ -2728,8 +2729,14 @@ func _start_map_harvest(hero: Dictionary, tile: Vector2i, facing: Vector2i, kind
 func _tick_map_harvest() -> void:
 	if _harvest.is_empty():
 		return
-	var action := int(_harvest.get("action", -1))
-	if int(_actor(0).get("action", 0)) != action or bool(_harvest.get("hit", false)):
+	var hero_action := int(_actor(0).get("action", 0))
+	if not MapItemInteraction.harvest_continues(_harvest, hero_action):
+		# 采集动作被顶替（方向键 → 走／跑，见 `MapItemInteraction.harvest_continues`）：
+		# 状态跟着作废，否则 `_start_map_harvest` 会一直拒绝下一次采集
+		# （表现为按 OK 没反应，只有换图才恢复）。
+		_harvest = {}
+		return
+	if bool(_harvest.get("hit", false)):
 		return
 	var hit_frame := MapItemInteraction.MINE_HIT_FRAME \
 		if int(_harvest.kind) == MapItemInteraction.Kind.ORE else MapItemInteraction.SHAKE_HIT_FRAME

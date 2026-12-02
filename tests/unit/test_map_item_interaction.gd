@@ -77,3 +77,16 @@ func test_harvest_rhythm_constants() -> void:
 	assert_eq(MapItem.harvest_limit(MapItem.Kind.NONE), 0, "非采集种类没有收获上限")
 	assert_eq([MapItem.MINE_HIT_FRAME, MapItem.SHAKE_HIT_FRAME], [6, 6],
 		"两遍动作都在第 6 帧命中（原生命中帧）")
+
+
+## 采集进行中主角动作被顶替（按移动键走／跑）就整场作废：原生的方向键无条件
+## `Object_objANI(hero, 1／2)`，采集状态不跟着清掉就会被当成「一直在采集」，
+## 之后每次按 OK 都被 `_start_map_harvest` 拒绝，只有换图才恢复。
+func test_harvest_ends_when_hero_action_is_replaced() -> void:
+	var harvest := {"action": FieldAction.Hero.MINE_ORE}
+	assert_true(MapItem.harvest_continues(harvest, FieldAction.Hero.MINE_ORE),
+		"主角还在播采矿动作，采集继续")
+	assert_true(not MapItem.harvest_continues(harvest, FieldAction.Hero.WALK),
+		"走路动作顶掉采集动作 → 这场采集作废")
+	assert_true(not MapItem.harvest_continues({}, FieldAction.Hero.MINE_ORE),
+		"没有进行中的采集时判据为假")

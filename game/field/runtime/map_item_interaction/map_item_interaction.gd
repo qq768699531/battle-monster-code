@@ -115,6 +115,18 @@ static func harvest_limit(kind: int) -> int:
 	return 0
 
 
+## 采集是否还成立：主角当前动作（原生 `animation_id`）必须还是这场采集请求的那个动作。
+## 原生 `Field_Hero_mKeyPressed` 只对动作 10／11 吞按键，方向键无条件 `Object_objANI(hero, 1／2)`：
+## 一按方向，走路／奔跑动作就顶掉采集动作，这一遍采集作废（已给的物件反应与道具不回退），
+## 松开后能立刻重新采集；遇敌转场与事件位移同样会顶替动作。
+## 不判这一条会留下永不结束的采集状态：`FieldRuntime._start_map_harvest` 会一直认为「正在采集」
+## 而拒绝之后的每一次采集，直到换图重建物件。
+static func harvest_continues(harvest: Dictionary, hero_action: int) -> bool:
+	if harvest.is_empty():
+		return false
+	return int(harvest.get("action", -1)) == hero_action
+
+
 ## 纯函数式抽表：`roll` 由调用方给，测试可固定。越界时夹到两端。
 static func gather_drop(kind: int, roll: int) -> Dictionary:
 	var table: Array = gather_table(kind)
