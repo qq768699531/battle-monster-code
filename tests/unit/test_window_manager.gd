@@ -152,7 +152,8 @@ func test_a_black_frame_falls_back_to_the_live_screen() -> void:
 	UiWindows.set_background(black)
 	assert_null(UiWindows.background(), "全黑帧不存")
 	var frozen: Variant = UiWindows.shade().material.get_shader_parameter("frozen")
-	assert_false(bool(frozen), "背景层退回实时采样")
+	# `frozen` 可能是 null（着色器参数没设过）：`bool(null)` 会直接报错，这里按「不为 true」判。
+	assert_ne(frozen, true, "背景层退回实时采样")
 
 
 ## `keep_previous` 的旧窗只收起不出栈：本窗关掉后再露出来（菜单收 Frame 开二级窗那一类）。

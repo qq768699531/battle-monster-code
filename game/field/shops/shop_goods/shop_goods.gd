@@ -52,6 +52,7 @@ static func sell_bags(shop_mode: int) -> Array[int]:
 
 ## `Field_Item_Buy_SetList` 的货架表（`script\export_shops.py` 从反编译立即数导出）。
 const Shops = preload("res://game/field/shops/shop_goods/shops.tres")
+const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 ## 原版页签图标：`Menu_winDrawIcon14` 从 `MenuRes.window_ui_resource` 第 14 帧裁 33×30，
 ## `(33 * 页签号, 30 * (选中 0 / 未选 1))`。页签号就是组号（道具 0、装备 1、书 3）。
@@ -65,7 +66,9 @@ var mode := BUY
 var shop_mode_code := 0
 ## 档位游标（原生 `FieldData+0x20` 的组游标），与 `Field_Item_Buy_Get`／`Field_Item_Sell_Get`
 ## 的组表下标一一对应；左右键按 `(游标 + 1) % 组数` 循环。
-var group_index := 0
+## 页签与格子的键路由（页签号、方向键、焦点/激活转发）统一交给通用组件，
+## 本页只管「换档后重取哪一组货架」与页签的贴图。
+var _typed_grid: Control
 ## 货架取不到时的原因（`shops.tres` 缺条目／事件参数／目录缺记录）；空串表示正常。
 var stock_error := ""
 var quantity := 1
@@ -105,7 +108,6 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	mode = BUY if next_mode == BUY else SELL
 	shop_mode_code = 0 if next_shop_mode == 0 else 1
 	cursor = 0
-	group_index = 0
 	_first = 0
 	quantity = 1
 	notice_id = -1
@@ -113,6 +115,8 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	_closing = false
 	_catalog = assets.load_gameplay_catalog()
 	_groups = buy_groups(shop_mode_code, _map_id()) if mode == BUY else sell_bags(shop_mode_code)
+	# 档位定了再挂组件：它要按档数初始化页签。
+	_bind_typed_grid()
 	_names.clear()
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
@@ -133,16 +137,11 @@ func handle_key(key: String) -> bool:
 	if window.is_transitioning() or _closing:
 		return true
 	match key:
-		"ArrowLeft":
-			# 与菜单道具页同一套：方向键只在格子里移动，页签靠点上排页签切换（`_select_tab`），
-			# 不拿左右键去切档——那样一眼看不出「左右到底移的是格子还是页签」。
-			_move(-1)
-		"ArrowRight":
-			_move(1)
-		"ArrowUp":
-			_move(-COLUMNS)
-		"ArrowDown":
-			_move(COLUMNS)
+		"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown":
+			# 方向键的格子移动由通用组件统一处理（与菜单道具页同一套口径）。
+			if _typed_grid == null or \
+					_typed_grid.handle_key(key) == TypedItemGrid.Handled.NONE:
+				return false
 		"Enter", "Space":
 			_open_select()
 		"Escape", "Backspace":
@@ -163,7 +162,9 @@ func groups() -> Array[int]:
 
 ## 当前档位的组号（买页）或袋号（卖页）；没有档位时 −1。
 func group_code() -> int:
-	return _groups[group_index] if group_index >= 0 and group_index < _groups.size() else -1
+	if _typed_grid == null or _groups.is_empty():
+		return -1
+	return _groups[_typed_grid.category]
 
 
 ## 单笔上限：买受钱限制，卖受持有数限制。**不再用单格堆叠上限**——精灵球这类
@@ -300,6 +301,20 @@ func _load_bag() -> void:
 			_records.append(record)
 
 
+## 组件就是场景里的 `Window/Content/Body/Grid`（`.tscn` 里摆好的实例，不在脚本里搭 UI）：
+## 这里只按本页的档数初始化页签，并把换档接到「重取货架」。
+func _bind_typed_grid() -> void:
+	_typed_grid = $Window/Content/Body/Grid
+	if not _typed_grid.category_changed.is_connected(_on_category_changed):
+		_typed_grid.category_changed.connect(_on_category_changed)
+	_typed_grid.focused.connect(_on_grid_focused)
+	_typed_grid.activated.connect(_on_grid_activated)
+	_typed_grid.set_categories(_groups.size())
+
+
+func _on_category_changed(_index: int) -> void:
+	_switch_group()
+
 ## 货架缺失（组表没登记该组／原道具目录缺记录）时响亮失败：控制台报错 + 详情行显示原因，
 ## 不回退到任何自造货架。
 func _fail_stock(message: String) -> void:
@@ -380,7 +395,8 @@ func _on_grid_activated(_index: int) -> void:
 
 
 
-## 换档：`Field_Item_Buy_SetList(游标)` 重取货架，并把格子光标与滚动清零（卖页换的是袋表）。
+## 换档（组件发 `category_changed`）：`Field_Item_Buy_SetList(游标)` 重取货架，
+## 并把格子光标与滚动清零（卖页换的是袋表）。
 func _switch_group() -> void:
 	cursor = 0
 	_first = 0
@@ -392,11 +408,9 @@ func _switch_group() -> void:
 
 ## 点页签：原版 `Field_Item_Buy_mKeyPressed` 页签行的 `-5` 是「换到该页并把焦点移进网格」。
 func _select_tab(index: int) -> void:
-	if _closing or window.is_transitioning() or index < 0 or index >= _groups.size() or \
-			index == group_index:
+	if _closing or window.is_transitioning() or _typed_grid == null:
 		return
-	group_index = index
-	_switch_group()
+	_typed_grid.select_category(index)
 
 
 ## 页签行：组数 1～2，选中行 0 / 未选中行 1；图标从 `ui_window` 第 14 帧切 33×30。
@@ -411,7 +425,7 @@ func _refresh_tabs() -> void:
 		if not visible_tab:
 			continue
 		var code := _groups[index]
-		var row := 0 if index == group_index else 1
+		var row := 0 if index == _typed_grid.category else 1
 		var atlas := AtlasTexture.new()
 		atlas.atlas = (sheet as AtlasTexture).atlas
 		atlas.region = Rect2(33 * code, 30 * row, 33, 30)

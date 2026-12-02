@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/typed_item_grid/typed_item_grid.gd" id="1"]
+[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="2"]
+
+[node name="TypedItemGrid" type="Control"]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="SlotGrid" parent="." instance=ExtResource("2")]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
@@ -142,8 +142,9 @@ offset_left = 13.0
 offset_top = 55.0
 offset_right = 218.0
 offset_bottom = 149.0
-cell_scene = ExtResource("cell")
+columns = 6
 rows = 3
+cell_scene = ExtResource("cell")
 
 [node name="Count" parent="Body" instance=ExtResource("num_default")]
 anchors_preset = 0

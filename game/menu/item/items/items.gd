@@ -3,8 +3,13 @@ extends Control
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 
+const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
+const TypedItemGridScene = preload("res://engine/ui/typed_item_grid/typed_item_grid.tscn")
+
 var host: Control
 var _first_index := 0
+## 页签与格子导航（进入/离页、两档焦点、格子四向移动）由通用组件统一实现。
+var _navigation: Control
 
 
 func _ready() -> void:
@@ -12,8 +17,8 @@ func _ready() -> void:
 	for category in range(ItemKind.BAG_COUNT):
 		var button: Button = $Categories.get_child(category)
 		button.pressed.connect(func(): host.select_bag_category(category))
-	$Grid.focused.connect(_on_item_focused)
-	$Grid.activated.connect(_on_item_activated)
+	_navigation = $Grid
+	_navigation.set_categories(ItemKind.BAG_COUNT)
 
 
 func _on_item_focused(index: int) -> void:
@@ -59,55 +64,25 @@ func handle_key(key: String) -> bool:
 		return $ActionAnchor/Actions.handle_key(key)
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
-	if not host.item_navigation_open:
-		if key in ["ArrowDown", "Enter", "Space"]:
-			host.item_navigation_open = true
-			host.item_focus = 0
-			host.notice = ""
-			host._render_content()
-			return true
-		return key == "ArrowUp"
-	if key in ["Escape", "Backspace"]:
-		if host.item_focus == 1:
-			host.item_focus = 0
-		else:
-			host.item_navigation_open = false
-		host.notice = ""
-		host._render_content()
-		return true
-	if key == "ArrowUp" and host.item_focus == 0:
-		host.item_navigation_open = false
-		host.notice = ""
-		host._render_content()
-		return true
-	if key == "ArrowDown" and host.item_focus == 0:
-		host.item_focus = 1
-		host.notice = ""
-		host._render_content()
-		return true
-	if key in ["Enter", "Space"]:
-		if host.item_focus == 0:
-			host.item_focus = 1
-			host.notice = ""
-			host._render_content()
-		else:
-			host.open_selected_item_actions()
-		return true
-	if key in ["ArrowLeft", "ArrowRight"]:
-		var direction := -1 if key == "ArrowLeft" else 1
-		if host.item_focus == 0:
-			host.select_bag_category(posmod(host.selected_bag_category + direction, ItemKind.BAG_COUNT))
-		else:
-			host.selected_item_index = posmod(host.selected_item_index + direction,
-				host.item_capacity())
-			host._render_content()
-		return true
-	if key in ["ArrowUp", "ArrowDown"] and host.item_focus == 1:
-		host.selected_item_index = posmod(host.selected_item_index +
-			(-6 if key == "ArrowUp" else 6), host.item_capacity())
-		host._render_content()
-		return true
-	return false
+	# 导航规则（进入／离页、页签行与格子两档焦点、格子四向移动）由通用组件实现，
+	# 页面只把状态送进去、拿回来，再决定怎么重画。
+	var was_open: bool = host.item_navigation_open
+	_navigation.navigation = was_open
+	_navigation.zone = host.item_focus
+	_navigation.set_cursor(host.selected_item_index)
+	_navigation.category = host.selected_bag_category
+	var handled: int = _navigation.handle_key(key)
+	if handled == TypedItemGrid.Handled.NONE:
+		return key == "ArrowUp" and not was_open
+	host.item_navigation_open = _navigation.navigation
+	host.item_focus = _navigation.zone
+	host.selected_item_index = _navigation.cursor()
+	host.selected_bag_category = _navigation.category
+	host.notice = ""
+	host._render_content()
+	# `Handled.ACTIVATE` 不用在这里再开动作菜单：组件的 `activated` 已经接到
+	# `_on_item_activated`（点击与键盘走同一条）。
+	return true
 
 
 func _render_items() -> void:

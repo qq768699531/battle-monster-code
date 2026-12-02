@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Script" path="res://game/menu/item/items/items.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
@@ -241,6 +241,8 @@ offset_left = 98.0
 offset_top = 85.0
 offset_right = 303.0
 offset_bottom = 118.0
+columns = 6
+rows = 1
 cell_scene = ExtResource("2")
 
 [node name="ActionAnchor" type="Control" parent="."]
