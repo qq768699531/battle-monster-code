@@ -6,9 +6,8 @@ const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const WorldMapData = preload("res://game/menu/world_map/world_map_data/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
-const QuestSet = preload("res://content/quests/quest_set/quest_set.gd")
 ## 文本表按来源前缀拆到各功能目录：只有第一次查某个来源时才加载对应文件。
-## `qst`/`evt` 由内容侧 `QuestSet` 的切片合并；其余在这里登记单文件。
+## `qst`/`evt` 由组装层注入的提供者合并；其余在这里登记单文件。
 const TEXT_TABLE_FILES := {
 	"npc": "res://game/field/dialogue/dialogue_window/npc.tres",
 	"common": "res://engine/ui/message_stack/common.tres",
@@ -49,6 +48,9 @@ const CELL := 16.0
 ## 地图 Scene 目录：`m<地图id>.tscn`，地形在 `terrain/t<组>_<号>.tscn`。
 const MAP_SCENE_DIR := "res://game/field/map/map_set"
 
+## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
+@export var quest_text_provider: Script
+
 var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
 var _audio_ids: Dictionary = {}
@@ -64,7 +66,7 @@ var _text_ids: Dictionary = {}
 ## 资源路径全部由标识按约定推出，不再维护生成式清单：
 ## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
-## 文本按来源前缀拆在 `content/quests/quest_set`、`field/dialogue_window`、`core/message_stack`（颜色与换行随正文保存在翻译资源里）、
+## 任务与事件文本由注入的提供者装载，其他文本按来源前缀拆在对应目录（颜色与换行随正文保存在翻译资源里）、
 ## 玩法 `core/gameplay.tres`（typed `GameplayData`）、平台图标 `main/platform-images/<path>`、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
@@ -481,7 +483,13 @@ func _text_table(prefix: String) -> Variant:
 		return _text_tables[prefix]
 	var table: Variant
 	if prefix == "qst" or prefix == "evt":
-		table = QuestSet.build_text(prefix)
+		if quest_text_provider == null or not quest_text_provider.has_method("build_text"):
+			_report_error("Quest text provider must implement build_text(prefix)")
+			return null
+		table = quest_text_provider.call("build_text", prefix)
+		if not table is TextTables:
+			_report_error("Quest text provider returned an invalid table: %s" % prefix)
+			return null
 	else:
 		var path: String = TEXT_TABLE_FILES.get(prefix, TEXT_TABLE_FALLBACK)
 		table = load(path)

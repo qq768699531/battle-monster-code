@@ -21,6 +21,7 @@ content/         可变游戏内容
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
   audio/         audio_manager 与 ogg 音频
   quests/        任务定义、任务文本、事件任务文本与内容加载器
+  resource_catalog/  资源目录的内容组装场景
 
 tests/           GUT 用例与测试脚本
 tools/           自有工具（资源轮廓、本地服务），带 .gdignore 不被引擎扫描
@@ -30,14 +31,15 @@ addons/          GUT 9.7.1（vendored，MIT）
 
 任务拆分的当前边界：`engine/data/quests/` 包含任务表结构、任务槽与完成类型规则，
 `engine/data/item_kind/` 定义共享道具分类；`content/quests/quest_set/` 存放各任务的
-具体条件、奖励、文本和事件旁白。野外运行时与资源目录使用内容侧加载器组装数据；
-资源目录目前仍直接依赖该内容加载器。任务页面及剧情交互仍在各自原位置，其他系统尚未完成拆分。
+具体条件、奖励、文本和事件旁白。野外运行时使用内容侧加载器组装任务表；
+资源目录的任务文本提供者由 `content/resource_catalog/` 注入。任务页面及剧情交互仍在各自原位置，
+其他系统及资源目录的其他内容依赖尚未完成拆分。
 
 ## 全局单例（autoload）
 
 | 名字 | 资源 | 作用 |
 | --- | --- | --- |
-| AssetCatalog | ngine/data/resource_catalog/resource_catalog.gd | 贴图/音频/数据/文本的唯一入口 |
+| AssetCatalog | content/resource_catalog/resource_catalog.tscn | 贴图/音频/数据/文本的唯一入口，组装引擎目录与内容提供者 |
 | AudioManager | content/audio/audio_manager/audio_manager.tscn | 音频播放与总线 |
 | NativeTouchFeedback | game/field/runtime/native_touch_feedback/native_touch_feedback.tscn | 触控反馈 |
 | Messages | ngine/ui/message_stack/message_stack.tscn | 原生 Game_infoDraw 提示栈：全局浮层，任何脚本用 MessageStack.say* 静态入口推送，不再从主场景下发节点 |

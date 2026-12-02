@@ -1,5 +1,15 @@
 extends "res://tests/unit/gut_case.gd"
 
+const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
+
+class FixtureQuestTextProvider:
+	extends RefCounted
+
+	static func build_text(prefix: String) -> TextTables:
+		var table := TextTables.new()
+		table.payloads = {"qst/custom": {"format": "qst", "prefix": prefix}}
+		return table
+
 
 func test_legacy_suite() -> void:
 	var table: QuestTable = QuestSet.load_table()
@@ -31,3 +41,11 @@ func test_quest_content_text_sources() -> void:
 		[55, 54, 62, 61], "任务及事件文本按编号完整合并")
 	assert_true(not quest_dialogue.groups.is_empty() and not event_dialogue.groups.is_empty(),
 		"任务对话与事件旁白仍可读取")
+
+
+func test_quest_text_provider_can_be_replaced() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.quest_text_provider = FixtureQuestTextProvider
+	assert_eq(catalog.load_text("qst/custom"), {"format": "qst", "prefix": "qst"},
+		"资源目录使用注入的任务文本提供者")
+	catalog.free()
