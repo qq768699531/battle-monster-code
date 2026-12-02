@@ -99,7 +99,7 @@ func _ready() -> void:
 	_prime_view.region_released.connect(_on_region_released)
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
-	_startup_preload = StartupPreload.new()
+	_startup_preload = StartupPreload.new(AssetCatalog.map_scene_directory)
 	_save_store = SaveStore.new()
 	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。
 	var migrated := UserDirMigration.migrate()

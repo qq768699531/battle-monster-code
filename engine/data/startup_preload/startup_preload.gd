@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 清单按三档排，顺序即优先级：
 ## - 欢迎档（`DIRECT_WELCOME_GROUPS`）：共用组件、开场 ANI、音乐、战斗 UI、菜单、野外。
-## - 地图档（`PACED_WELCOME_GROUPS`）：地形场景与 TileSet。它要建 `TileMapLayer` + `TileSet`，
+## - 地图档（内容配置的地图目录）：地形场景与 TileSet。它要建 `TileMapLayer` + `TileSet`，
 ##   单项就要 4–8 ms，单独一档装，不和菜单／战斗 UI 挤在同一帧。
 ## - 后台档（`BACKGROUND_GROUPS`）：角色与怪物 ANI。欢迎页之后才走，不占进度条。
 ##
@@ -36,7 +36,6 @@ const GROUP_AUDIO := "res://content/audio/ogg"
 const GROUP_BATTLE_UI := "res://game/battle"
 const GROUP_MENU := "res://game/menu"
 const GROUP_FIELD := "res://game/field"
-const GROUP_MAPS := "res://game/field/map/map_set"
 const GROUP_ACTORS := "res://content/actors"
 const GROUP_MONSTERS := "res://content/monsters"
 
@@ -48,11 +47,6 @@ const DIRECT_WELCOME_GROUPS := [
 	GROUP_BATTLE_UI,
 	GROUP_MENU,
 	GROUP_FIELD,
-]
-
-## 第一档的地图部分：地形与地图（含 125 份 `TileSet`，由地形场景带进来）。
-const PACED_WELCOME_GROUPS := [
-	GROUP_MAPS,
 ]
 
 ## 第二档（欢迎页之后继续后台走，不占用户时间）：角色与怪物 ANI。
@@ -79,6 +73,11 @@ var _planned := false
 var _group_roots := {}
 ## 已经扫过的组根：同一个目录被写进两个档时也只扫一次。
 var _scanned_roots := {}
+var _map_directory: String
+
+
+func _init(map_directory: String) -> void:
+	_map_directory = map_directory
 
 
 ## 清单顺序是测试的回归点：首组是共用 UI 组件，末组是怪物 ANI。
@@ -151,12 +150,12 @@ func release() -> void:
 
 
 ## 扫描扩展到目录里。音频只扫流文件，地图目录同时扫地形场景与资源；其余目录只扫场景。
-static func _extensions_of(root: String) -> PackedStringArray:
+func _extensions_of(root: String) -> PackedStringArray:
+	if root == _map_directory:
+		return PackedStringArray([SCENE_EXTENSION, RESOURCE_EXTENSION])
 	match root:
 		GROUP_AUDIO:
 			return PackedStringArray([AUDIO_STREAM_EXTENSION])
-		GROUP_MAPS:
-			return PackedStringArray([SCENE_EXTENSION, RESOURCE_EXTENSION])
 		_:
 			return PackedStringArray([SCENE_EXTENSION])
 
@@ -165,14 +164,18 @@ func _build() -> void:
 	if _planned:
 		return
 	_planned = true
+	if _map_directory.is_empty():
+		push_error("Startup preload map directory is not configured")
+		return
+	var paced_welcome_groups := [_map_directory]
 	# 先把所有组根登记下来：扫外层组时要能认出哪个子目录属于别的组。
-	for groups: Array in [DIRECT_WELCOME_GROUPS, PACED_WELCOME_GROUPS, BACKGROUND_GROUPS]:
+	for groups: Array in [DIRECT_WELCOME_GROUPS, paced_welcome_groups, BACKGROUND_GROUPS]:
 		for root: String in groups:
 			_group_roots[root] = true
 	for root in DIRECT_WELCOME_GROUPS:
 		_append_group(root)
 	_direct_welcome_total = _paths.size()
-	for root in PACED_WELCOME_GROUPS:
+	for root in paced_welcome_groups:
 		_append_group(root)
 	_welcome_total = _paths.size()
 	for root in BACKGROUND_GROUPS:
