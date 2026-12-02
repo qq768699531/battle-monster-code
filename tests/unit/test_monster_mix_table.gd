@@ -10,6 +10,12 @@ func test_mix_table_uses_configured_content() -> void:
 	AssetCatalog.monster_mix_file = "res://tests/unit/monster_mix_override.tres"
 	assert_eq([MonsterMixTable.percent(0), MonsterMixTable.target_group(0, 0),
 		MonsterMixTable.pick(2, 2, 0)], [25, 4, 1], "使用配置的合成表")
+	var original_scales := AssetCatalog.monster_mix_stone_scales
+	AssetCatalog.monster_mix_stone_scales = {9: 200}
+	assert_true(MonsterMix.is_stone(7009), "合成石编号由内容配置")
+	assert_false(MonsterMix.is_stone(7004), "不保留未配置的旧编号")
+	assert_eq(MonsterMixTable.percent(0, 9), 50, "使用配置的倍率")
+	AssetCatalog.monster_mix_stone_scales = original_scales
 	AssetCatalog.monster_mix_file = ""
 	assert_null(MonsterMixTable.data(), "缺少配置时显式拒绝")
 	assert_push_error("Monster mix table is not configured")
@@ -37,8 +43,8 @@ func test_legacy_suite() -> void:
 	# 成功率：品级 0 → 90、品级 5 → 0；合成石 5 是 ×2.2（60 × 220 / 100 = 132 截到 100），
 	# 合成石 4 是 ×1.7（5 × 170 / 100 = 8，整数截断）。
 	assert_eq([MonsterMixTable.percent(0), MonsterMixTable.percent(5),
-		MonsterMixTable.percent(1, MonsterMixTable.MixStone.SCALE_220),
-		MonsterMixTable.percent(3, MonsterMixTable.MixStone.SCALE_170)],
+		MonsterMixTable.percent(1, 5),
+		MonsterMixTable.percent(3, 4)],
 		[90, 0, 100, 8], "品级成功率与合成石倍率")
 	# 组表：0–10 各一项，越界按原生初始化值 0。
 	assert_eq([MonsterMixTable.target_group(0, 0), MonsterMixTable.target_group(1, 2),

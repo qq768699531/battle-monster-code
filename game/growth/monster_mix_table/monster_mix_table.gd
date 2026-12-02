@@ -27,19 +27,6 @@ const PERCENT_CAP := 100
 ## `ItemData.selected_enchant_item_0` 为空时的定义号（原生判的是指针非空，移植侧用负值表示没选）。
 const NO_STONE := -1
 
-## `Game_Monster_Mix_SetJewel` 只收 `kind 7` 且 `(definition_id - 4) <= 1` 的道具，
-## 也就是定义号 4／5 两种合成石；`Game_Monster_Mix_Percent` 对它们分别
-## `n100 = 170 * n100 / 100` 与 `220 * n100 / 100`。两种石头的道具本名未确认，按倍率命名。
-enum MixStone {
-	SCALE_170 = 4,
-	SCALE_220 = 5,
-}
-## 合成石定义号 → 百分比倍率（百分数，170 即 ×1.7）。
-const STONE_PERCENT_SCALE := {
-	MixStone.SCALE_170: 170,
-	MixStone.SCALE_220: 220,
-}
-
 @export var percent_by_grade: Array[int] = []
 ## 两只 `kind_specific_86_bits`（记录第 134 字节＝属性组 − 1，工程里是 `attribute_group - 1`）
 ## 之和 0–10 → 后代的属性组索引。原生初始化成 0，只在 `和 <= 10` 时查表。
@@ -58,15 +45,16 @@ static func data() -> MonsterMixTable:
 	return table
 
 
-## `Game_Monster_Mix_Percent`：`percent_by_grade[品级]`，槽 0 选了合成石再乘倍率，
+## `Game_Monster_Mix_Percent`：`percent_by_grade[品级]`，槽 0 选了合成石再乘内容配置的倍率
+## （原生定义号 4／5 分别为 170%／220%），
 ## 最后 `> 100` 取 100。`stone_definition_id` 是 `ItemData.selected_enchant_item_0` 的定义号，
 ## 没选时传 `NO_STONE`。
 static func percent(grade: int, stone_definition_id: int = NO_STONE) -> int:
 	var table := data()
 	var value: int = table.percent_by_grade[clampi(grade, GRADE_MIN,
 		table.percent_by_grade.size() - 1)]
-	if STONE_PERCENT_SCALE.has(stone_definition_id):
-		value = int(STONE_PERCENT_SCALE[stone_definition_id]) * value / 100
+	if AssetCatalog.monster_mix_stone_scales.has(stone_definition_id):
+		value = AssetCatalog.monster_mix_stone_scales[stone_definition_id] * value / 100
 	return mini(value, PERCENT_CAP)
 
 

@@ -40,6 +40,8 @@ const CELL := 16.0
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
 @export_file("*.tres") var monster_mix_file: String = ""
+## 合成石定义号到成功率百分比倍率的映射。
+@export var monster_mix_stone_scales: Dictionary[int, int] = {}
 ## 物种技能的特殊行为以基础物种号索引；未列出的物种走普通技能规则。
 @export var battle_action_overrides: Dictionary[int, Dictionary] = {}
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
@@ -73,6 +75,10 @@ var _sprite_frames_loaded := false
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
+	for stone_id: int in monster_mix_stone_scales:
+		if stone_id < 0 or stone_id >= ItemKind.ID_SCALE or monster_mix_stone_scales[stone_id] <= 0:
+			_report_error("Invalid monster mix stone scale: %d" % stone_id)
+			return
 	for species_id: int in battle_action_overrides:
 		var override: Dictionary = battle_action_overrides[species_id]
 		if species_id < 0 or \

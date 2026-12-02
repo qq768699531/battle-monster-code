@@ -29,14 +29,14 @@ const ABILITY_VALUE_INDEX := 0
 const ATTRIBUTE_INDEX_COUNT := 6
 
 
-## `Game_Monster_Mix_SetJewel` 的过滤：袋 0 里 `item_kind == 7` 且定义号 4／5。
+## `Game_Monster_Mix_SetJewel` 的过滤：袋 0 里 `item_kind == 7` 且定义号存在于内容的合成石表。
 static func is_stone(item_id: int) -> bool:
 	return ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
-		MonsterMixTable.STONE_PERCENT_SCALE.has(ItemKind.index_of(item_id))
+		AssetCatalog.monster_mix_stone_scales.has(ItemKind.index_of(item_id))
 
 
 ## `ItemData.selected_enchant_item_0` → 定义号；没选或不是合成石时给
-## `MonsterMixTable.NO_STONE`（`Game_Monster_Mix_Percent` 只认 4／5）。
+## `MonsterMixTable.NO_STONE`。
 static func stone_definition_id(item_id: int) -> int:
 	return ItemKind.index_of(item_id) if is_stone(item_id) else MonsterMixTable.NO_STONE
 

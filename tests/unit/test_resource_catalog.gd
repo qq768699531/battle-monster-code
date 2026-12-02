@@ -65,6 +65,16 @@ func test_invalid_battle_action_override_is_reported() -> void:
 	catalog.free()
 
 
+func test_invalid_mix_stone_scale_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.monster_mix_stone_scales = {4: 0}
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid monster mix stone scale: 4"],
+		"无效倍率不会被默默接受")
+	assert_push_error("Invalid monster mix stone scale: 4")
+	catalog.free()
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
