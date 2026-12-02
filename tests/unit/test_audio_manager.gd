@@ -40,3 +40,26 @@ func _check(condition: bool, message: String) -> void:
 
 func test_legacy_suite() -> void:
 	await _run()
+
+
+## BGM（资源号 101–114）必须循环：原生 BGM 通道把同一首一直放着直到换曲，曲终不能静音。
+## 循环是导入参数（`.import` 的 `loop`），不是播放器属性；音效与 Logo 提示音不循环。
+func test_bgm_streams_loop() -> void:
+	var catalog: Node = get_node("/root/AssetCatalog")
+	var bgm: Array = []
+	for id: int in range(101, 115):
+		var stream: AudioStream = catalog.load_audio(id)
+		bgm.append(stream != null and stream.get("loop") == true)
+	var one_shot: Array = []
+	for id: int in [123, 152]:
+		var stream: AudioStream = catalog.load_audio(id)
+		one_shot.append(stream != null and stream.get("loop") == true)
+	assert_eq(bgm, _booleans(14, true), "曲目 101–114 全部循环（否则地图／战斗 BGM 放一遍就没了）")
+	assert_eq(one_shot, _booleans(2, false), "音效 123 与 Logo 152 不循环")
+
+
+func _booleans(count: int, value: bool) -> Array:
+	var result: Array = []
+	for _i in count:
+		result.append(value)
+	return result

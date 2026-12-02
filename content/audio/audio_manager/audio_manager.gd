@@ -1,6 +1,8 @@
 extends Node
 ## 常驻音频管理：单个 Music 通道 + 八声部 Polyphonic SFX。
 ## 页面只发请求，音量与声音模式由这里统一作用到总线。没有暂停位：切窗不停音乐（游戏本来就没有 pause）。
+## BGM 循环在导入参数里（`.ogg` 是整曲循环：原文件没有任何 vorbis 注释，拿不到「前奏 + 循环体」的分段点）：
+## 曲目 101–114 全开、音效与 Logo 不开。原生 BGM 是单通道、换曲才替换，所以这里也不在 `finished` 里重播。
 
 @onready var _music: AudioStreamPlayer = $Music
 @onready var _sfx: AudioStreamPlayer = $SFX

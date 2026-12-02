@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/11_air2.ogg-6f6989884e8c7a3d7a2adc49e9d14968.
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

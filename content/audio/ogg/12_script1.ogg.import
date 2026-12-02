@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/12_script1.ogg-2758445ea449f60909b09671d93290
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0
