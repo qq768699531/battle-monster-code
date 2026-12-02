@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://engine/data/story/story.gd")
+const StoryMusic = preload("res://engine/data/story/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -1069,6 +1070,26 @@ func test_event_music_only_while_the_event_is_running() -> void:
 	var ended := _music_tracks(story)
 	assert_eq([running, ended], [[104, 107], [104]],
 		"进图先默认曲 104，事件执行中换事件曲 107，事件链结束回 104")
+
+
+func test_music_rules_choose_without_changing_inputs() -> void:
+	var progress := {"mapId": 38, "cursor": 1, "music": 7}
+	var map := {"info": {"map_group": 0}}
+	var original := progress.duplicate(true)
+	var original_map := map.duplicate(true)
+	assert_eq([StoryMusic.current_music_id(progress, map, false),
+		StoryMusic.current_music_id(progress, map, true)], [107, 104],
+		"执行中播放事件曲，链结束即使保留事件曲也回地图曲")
+	assert_eq([progress, map], [original, original_map], "选择曲目不修改输入")
+	progress["cursor"] = 0
+	assert_eq(StoryMusic.current_music_id(progress, map, false), 104, "等待触发时回地图曲")
+
+
+func test_music_rules_handle_absent_map_and_cleared_track() -> void:
+	var progress := {"mapId": 38, "cursor": 1, "music": -1}
+	assert_eq(StoryMusic.current_music_id(progress, {}, false), 0, "没有地图曲时不请求播放")
+	progress["mapId"] = 36
+	assert_eq(StoryMusic.current_music_id(progress, {}, false), 102, "城镇曲不依赖地图组")
 
 
 ## 战斗曲（`GameCanvas_mdaPlay:84-92` 配合 `Game_Ready_Battle_mRun:10-23` 的模式号）：

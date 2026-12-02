@@ -3,8 +3,9 @@ class_name StoryRuntime
 
 ## 原生事件链的运行时宿主：状态、初始化、公共门面。
 ## 行为按功能拆在同目录的模块里（音乐、演员、事件机、指令、地图状态、队伍、背包、任务、战斗），
-## 本文件只保留：全部运行时状态、`initialize()／dispose()` 等生命周期，以及给表现层／测试的转发门面。
-## 模块在构造时注入 `_story`，通过它读写本宿主的字段；转发段列在文件末尾。
+## 本文件保留运行时状态、生命周期、音乐效果以及给表现层／测试的转发门面。
+## 有状态模块在构造时注入 `_story`；音乐选择是无宿主引用的纯规则。
+## 转发段列在文件末尾。
 ## Provider 约定：同步的 load_map／load_event／load_dialogue／load_gameplay，返回 Resource（载荷在 meta "payload"）。
 ## 效果队列：initialize／advance 之后 drain；对话与移动用 complete_effect(id) 确认，
 ## 镜头用 complete_camera(id)，战斗用 complete_battle(id)。advance(delta) 的 delta 是秒；
@@ -113,7 +114,6 @@ var encounter_level := 0
 
 # ---- 功能模块（构造见 _init，断开见 dispose） ----
 
-var _bgm: StoryMusic
 var _actor_pool: StoryActors
 var _events: StoryEvents
 var _instructions: StoryInstructions
@@ -129,7 +129,6 @@ var _battle: StoryBattle
 func _init(provider: Object, state: Dictionary, random: Callable = Callable()) -> void:
 	_provider = provider
 	_random = random
-	_bgm = StoryMusic.new(self)
 	_actor_pool = StoryActors.new(self)
 	_events = StoryEvents.new(self)
 	_instructions = StoryInstructions.new(self)
@@ -221,7 +220,7 @@ func dispose() -> void:
 	_timed.clear()
 	_battle_drops.clear()
 	# 宿主与模块互相引用；不在这里断开，RefCounted 的环永远不会被回收。
-	for module: Variant in [_bgm, _actor_pool, _events, _instructions, _map_state,
+	for module: Variant in [_actor_pool, _events, _instructions, _map_state,
 			_party, _inventory, _quests, _battle]:
 		module.release()
 
@@ -291,7 +290,7 @@ func initialize(continuing: bool = false) -> void:
 	_emit("focus", {"position": progress["camera"] if progress["camera"] != null else progress["player"]})
 	# 进图（开局／载入存档）的曲目：事件曲优先，没有事件曲就回本图默认曲
 	# （`GameCanvas_mdaPlay:110/118`；原生每帧重算，这里在换图与事件起止的写点上重算）。
-	_bgm._refresh_music()
+	_refresh_music()
 	_initialized = true
 	_events.pump()
 
@@ -315,7 +314,7 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 	if changed:
 		_emit("map", {"mapId": progress["mapId"], "map": map})
 		# 走传送换图（`Map_warpProc`）：新图没有事件曲时换成本图默认曲。
-		_bgm._refresh_music()
+		_refresh_music()
 	if through_warp:
 		_emit("map-name", {"text": map.info.name_text})
 	_emit("focus", {"position": position})
@@ -398,7 +397,20 @@ func consume_item(item_id: int, quantity: int) -> bool:
 
 
 func current_music_id() -> int:
-	return _bgm.current_music_id()
+	return StoryMusic.current_music_id(progress, map, _step_index_idle)
+
+
+## 宿主负责发出音乐效果；规则只返回曲号。音频层负责相同曲号的去重。
+func _refresh_music() -> void:
+	var id := current_music_id()
+	if id > 0:
+		_emit("music", {"track": id})
+
+
+## `Evt_stdPROC:473-476` 与 `Evt_stdINIT:42` 写事件曲；清除后回到地图默认曲。
+func _set_event_music_track(track: int) -> void:
+	progress[MUSIC_TRACK_KEY] = track
+	_refresh_music()
 
 
 func event_drop_for(species: int) -> int:

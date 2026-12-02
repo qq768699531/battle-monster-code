@@ -303,7 +303,7 @@ func _op_load_map(p: Array) -> bool:
 	_story._emit("map-name", {"text": _story.map.info.name_text})
 	_story._actor_pool._actors()
 	# 换图后按新图的组号重算一次 BGM（事件曲在播时不切换，靠曲号去重）。
-	_story._bgm._refresh_music()
+	_story._refresh_music()
 	return true
 
 
@@ -420,7 +420,7 @@ func _op_emotion(p: Array) -> bool:
 func _op_music(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	if s[MUSIC_TRACK_KEY] != p[0]:
-		_story._bgm._set_event_music_track(p[0])
+		_story._set_event_music_track(p[0])
 	return true
 
 

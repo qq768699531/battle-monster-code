@@ -140,10 +140,10 @@ func _next_event() -> bool:
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._emit("cover", {"enabled": false})
 	if next[0]["opcode"] != Op.NONE:
-		_story._bgm._set_event_music_track(MUSIC_TRACK_CLEARED)
+		_story._set_event_music_track(MUSIC_TRACK_CLEARED)
 	else:
 		# 新事件停在触发器上（`step_index = 0`）：曲目回本图默认曲，事件曲字段留着不动。
-		_story._bgm._refresh_music()
+		_story._refresh_music()
 	_story.trace.append("Evt_stdNEXT→evt%d" % _story.progress["eventId"])
 	return true
 
@@ -168,7 +168,7 @@ func _end_chain(id: int) -> void:
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._mark_step_idle(id)
 	# 链结束＝`step_index` 变回非执行态：曲目回到本图默认曲（`GameCanvas_mdaPlay:110`）。
-	_story._bgm._refresh_music()
+	_story._refresh_music()
 
 
 func _jump_event(id: int) -> bool:
@@ -202,10 +202,10 @@ func _jump_event(id: int) -> bool:
 	_story._emit("shake", {"x": 0, "y": 0})
 	_story._emit("fade", {"color": 0, "alpha": 0.0})
 	if records[0]["opcode"] != Op.NONE:
-		_story._bgm._set_event_music_track(MUSIC_TRACK_CLEARED)
+		_story._set_event_music_track(MUSIC_TRACK_CLEARED)
 	else:
 		# 跳转目标停在触发器上（`step_index = 0`）：曲目回本图默认曲。
-		_story._bgm._refresh_music()
+		_story._refresh_music()
 	_story.trace.append("Evt_stdINIT→evt%d" % id)
 	return true
 
