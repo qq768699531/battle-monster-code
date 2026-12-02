@@ -8,6 +8,10 @@ extends Control
 ##
 ## 版式号＝原生 `EvtData.required_item_quantity`（叙事脚本 p[1]），见
 ## `Evt_scrDRAW:18-35`／`:144-151`（位置与字色）与 `Evt_stdPAINT1:32-46`（填不填背景）。
+##
+## 场景根在 tscn 里给足 400×240（与 `Lines` 同一套偏移）：宿主把它挂在 `Node2D` 野外下，
+## 父节点不是 `Control` 时全 rect 锚点量到 0×0，`Back` 会缩成 0 像素——版式 1／2 的
+## 黑／白底就画不出来，字幕只剩文字叠在地图上。
 enum Format {
 	## 全屏填黑、白字，块心 `height / 2`
 	WHITE_ON_BLACK = 1,

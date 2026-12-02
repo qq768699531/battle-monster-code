@@ -47,3 +47,19 @@ func test_legacy_suite() -> void:
 	narration.get_node("Rhythm").stop()
 	narration.advance(3.0)
 	assert_false(narration.finished(), "动画停止时 advance 照 Scene 的步长走完三步，不空转也不跳步")
+
+
+## 宿主（野外）把字幕挂在 `Node2D` 下：父节点不是 `Control` 时，全 rect 锚点量到 0×0，
+## 根与 `Back` 会一起缩成 0 像素，版式 1／2 的黑／白底就画不出来（只剩文字叠在地图上）。
+## 根在 tscn 里必须按 400×240 摆（与 `Lines` 同一套偏移）。
+func test_backdrop_fills_the_screen_under_a_node2d_host() -> void:
+	var host := Node2D.new()
+	add_child_autofree(host)
+	var narration = NARRATION.instantiate()
+	host.add_child(narration)
+	assert_eq(narration.size, Vector2(400, 240), "根按 400×240 摆，不靠会量到 0 的全 rect 锚点")
+	assert_true(narration.present([{"text": "字"}], 1), "版式 1 有正文就能显示")
+	var back: ColorRect = narration.get_node("Back")
+	assert_eq(back.get_global_rect(), Rect2(Vector2.ZERO, Vector2(400, 240)),
+		"黑底盖满整屏（宿主父节点是 Node2D）")
+	narration.clear()
