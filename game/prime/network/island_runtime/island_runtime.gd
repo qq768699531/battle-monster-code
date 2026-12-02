@@ -387,7 +387,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 					my["my_visits"] = _integer(payload["my_visits"])
 				enter_request = {"map_id": ISLAND_MAP_ID, "tile_x": ISLAND_TILE.x,
 					"tile_y": ISLAND_TILE.y,
-					"boxes": int(payload.get("boxes", -1))}
+					"boxes": int(payload.get("boxes", -1)),
+					"island_id": str(target.get("id", my.get("id", "")))}
 				page = Page.LIST
 				selected = 0
 			else:

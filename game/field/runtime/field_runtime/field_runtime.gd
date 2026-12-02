@@ -9,6 +9,8 @@ signal title_requested
 signal shared_page_requested(page: int)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
+## 未知岛的每日宝箱被打开（原生 `Field_Box_mRun` 相位 5 发 293 的时机）：启动层据此上报。
+signal island_box_opened(map_id: int)
 
 const Story = preload("res://engine/data/story/story.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -2820,6 +2822,10 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		_refresh()
 		return true
 	note = "" if result.get("added", false) else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
+	# 未知岛的每日宝箱：原生 `Field_Box_mRun` 相位 5 会发包 293 把新的 25 位上报，
+	# 改的是岛主那份位图（自己的岛发空 id）。重制版把这件事交给启动层发本地服务请求。
+	if map_id >= StoryRuntime.ISLAND_MAP_FIRST and map_id <= StoryRuntime.ISLAND_MAP_LAST:
+		island_box_opened.emit(map_id)
 	_save_from_event()
 	_refresh()
 	return true

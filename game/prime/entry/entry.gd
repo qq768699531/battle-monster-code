@@ -72,6 +72,8 @@ var _local_service_configuration_error := ""
 var _service_probe_count := 0
 var _service_probe_running := false
 var _field: Node2D
+## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
+var _current_island_id := ""
 var _field_prime_page: bool:
 	get:
 		return _field != null and _field.menu_open and \
@@ -741,6 +743,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_field.shared_page_requested.connect(_open_field_page)
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
+	_field.island_box_opened.connect(_on_island_box_opened)
 	_field.child_entered_tree.connect(_on_field_child_added)
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
 	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
@@ -808,6 +811,7 @@ func _enter_island(request: Dictionary) -> void:
 	if _field != null:
 		return
 	_apply_island_boxes(request)
+	_current_island_id = str(request.get("island_id", ""))
 	var slot := int(_runtime.save_slot_selected)
 	if slot not in [0, 1] or slot >= _runtime.save_slots.size() or \
 			not _runtime.save_slots[slot]:
@@ -888,6 +892,7 @@ func _return_to_title() -> void:
 	remove_child(_field)
 	_field.queue_free()
 	_field = null
+	_current_island_id = ""
 	BigScenes.enter_menu()
 	Engine.time_scale = _launch_time_scale
 	_runtime.key_up()
@@ -933,6 +938,15 @@ func _field_music_requested(resource_id: int) -> void:
 
 func _field_effect_requested(resource_id: int) -> void:
 	_audio.play_effect(self, resource_id)
+
+
+## 未知岛每日宝箱开启（原生 `Field_Box_mRun` 相位 5 → 包 293）：把新的「该图宝箱已取走」
+## 上报给岛主那份位图。自己岛上开箱也上报，服务端只多置一位，读回来一致。
+func _on_island_box_opened(map_id: int) -> void:
+	if _current_island_id.is_empty():
+		return
+	_local_service_client.request_json("island-box", HTTPClient.METHOD_POST,
+		"/islands/%s/box" % _current_island_id.uri_encode(), {"map": map_id})
 
 
 func _capture_title() -> void:
