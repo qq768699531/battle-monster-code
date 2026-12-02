@@ -1,8 +1,8 @@
 # 工程流程
 
-**方法论文档已迁移到 `skills/superpowers/`**（vendored 的 Superpowers 技能库）。本目录只留 BattleMonster 的项目事实。
+**方法论文档由会话技能提供，不在本仓库内**。本目录只留 BattleMonster 的项目事实。
 
-索引：[`wiki/index.md`](../index.md)　方法论入口：[`skills/superpowers/using-superpowers/SKILL.md`](../../skills/superpowers/using-superpowers/SKILL.md)
+索引：[`wiki/index.md`](../index.md)
 
 | 页 | 用途 |
 | --- | --- |
