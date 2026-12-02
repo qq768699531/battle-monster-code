@@ -4,27 +4,25 @@ This standard-library Python service provides the local substitute for the
 network-facing Prime flows. It listens only on loopback; it does not accept a
 LAN host address.
 
-Start it from the repository root in PowerShell:
+Start the service separately from the game, from the repository root in PowerShell:
 
 ```powershell
-python script\local_service\local_server.py
+python tools\local_service\local_server.py
 ```
 
 The default endpoint is `http://127.0.0.1:8765/api/v1`. The Godot Prime
 Network page retains the native notice, occupied-save selection with OK/BACK footers, waiting
 dialog, and server-time synchronization before opening the four native online
-entries. Time synchronization attempts to launch the server on first use and
-does not create an account or mutate saves. Authenticated actions subsequently
-register a random local account and reuse it. A process launched by the game is
-stopped when the game exits. Its generated password is saved in Godot's
-`user://` configuration;
-the service stores only a salted PBKDF2 hash. Service data defaults to
+entries. The game only connects to the service; it never starts or stops the
+service process. If the service is unavailable, the request reports a connection
+error. Start or stop the service independently with the command above.
+Authenticated actions register a random local account and reuse it. Its generated
+password is saved in Godot's `user://` configuration; the service stores only a
+salted PBKDF2 hash. Service data defaults to
 `%LOCALAPPDATA%\BattleMonster\local-service\service.json`. Use `--data-dir`
-to select another local data directory or `--port` to select another port.
-For a game launched from a development environment, the same settings can be
-overridden with `BATTLEMONSTER_LOCAL_SERVICE_PORT` and
-`BATTLEMONSTER_LOCAL_SERVICE_DATA_DIR`; the game passes those values to its
-child service and uses the matching loopback endpoint.
+to select another local data directory or `--port` to select another port. Set
+`BATTLEMONSTER_LOCAL_SERVICE_PORT` for the game when connecting to a non-default
+service port.
 
 ## Routes
 
@@ -54,9 +52,8 @@ at 1 MiB and uses atomic replacement for persisted state.
 Run the API and Godot client tests with:
 
 ```powershell
-python -m unittest discover -s script\local_service -p "test_*.py" -v
-godot --headless --path game --script res://tests/local_service_client_test.gd
-godot --headless --path game --script res://tests/local_service_autostart_test.gd
+python -m unittest discover -s tools\local_service -p "test_*.py" -v
+.\tests\run_tests.ps1 -Tests test_local_service_client
 ```
 
 ## Compatibility boundary
@@ -92,3 +89,13 @@ groups are non-zero, so the original `Online_phnIsERROR` / `Online_phnCONVERT2`
 formatting and masking still apply. The island routes address accounts by that
 number rather than by username, and `POST /island/favorites` takes `{"id": "…"}`
 so the client can add a favorite from an ID the player typed in.
+
+## Web builds
+
+The exported Web build runs in a browser, which cannot start a local Python
+process. Start the service yourself and open the game page over plain `http`
+(an `https` page cannot call `http://127.0.0.1` because of mixed-content
+blocking). The service answers CORS preflight and sends
+`Access-Control-Allow-Origin: *`, so the page may be served from any port; the
+game's HTTP client also has a watchdog, so a blocked request surfaces as
+`request_timeout` instead of freezing the network page.

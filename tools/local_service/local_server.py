@@ -810,8 +810,23 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(encoded)
+
+    def _cors_headers(self) -> None:
+        # Web 导出的页面与本地服务不同源（游戏在 80xx，服务在 8765）：预检与
+        # 实际请求都要求这些响应头，否则 Web 版永远连不上本地服务。
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        self.send_header("Access-Control-Max-Age", "600")
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _handle(self) -> None:
         try:

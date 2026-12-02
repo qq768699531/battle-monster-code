@@ -7,6 +7,11 @@ signal response_received(operation: String, status: int, payload: Variant)
 
 const DEFAULT_BASE_URL := "http://127.0.0.1:8765/api/v1"
 const MAX_RESPONSE_BYTES := 1_048_576
+## Web 导出里 `HTTPRequest.timeout` 不一定生效（浏览器把请求挂住时不会回来），
+## 所以每个请求另起一个 `SceneTreeTimer` 看门狗：到点取消并回一个超时错误，
+## 否则 `network_request_pending` 永远挂着，网络页整页不再接受输入。
+const HEALTH_TIMEOUT_SECONDS := 1.0
+const REQUEST_TIMEOUT_SECONDS := 8.0
 
 var base_url := DEFAULT_BASE_URL
 var token := ""
@@ -19,12 +24,15 @@ func request_json(operation: String, method: int, path: String,
 		push_error("Invalid local service operation or path.")
 		return false
 	var request := HTTPRequest.new()
+	var timeout := HEALTH_TIMEOUT_SECONDS if operation == "service-health" else REQUEST_TIMEOUT_SECONDS
 	request.body_size_limit = MAX_RESPONSE_BYTES
-	request.timeout = 1.0 if operation == "service-health" else 8.0
+	request.timeout = timeout
 	add_child(request)
-	_requests[request.get_instance_id()] = operation
+	var instance_id := request.get_instance_id()
+	_requests[instance_id] = operation
 	request.request_completed.connect(_on_request_completed.bind(request),
 		CONNECT_ONE_SHOT)
+	_watch_timeout(instance_id, request, timeout)
 	var headers := PackedStringArray(["Accept: application/json"])
 	var body := ""
 	if method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH]:
@@ -34,9 +42,14 @@ func request_json(operation: String, method: int, path: String,
 		headers.append("Authorization: Bearer " + token)
 	var error := request.request(base_url + path, headers, method, body)
 	if error != OK:
-		_requests.erase(request.get_instance_id())
+		_requests.erase(instance_id)
 		request.queue_free()
 		push_error("Could not send local service request: %s" % error_string(error))
+		# 发送失败也要回一次：否则宿主的 `network_request_pending` 永远不落（Web 上尤其致命）。
+		response_received.emit(operation, 0, {
+			"error": "request_failed",
+			"message": "无法发送本地服务请求：%s" % error_string(error),
+		})
 		return false
 	return true
 
@@ -70,15 +83,37 @@ func download_save(slot: int) -> bool:
 	return request_json("download-save", HTTPClient.METHOD_GET, "/saves/%d" % slot)
 
 
+## 看门狗：到点还没回就取消请求并回一个超时错误（每个请求只会回一次）。
+func _watch_timeout(instance_id: int, request: HTTPRequest, timeout: float) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(timeout, true, false, true).timeout
+	if not _requests.has(instance_id):
+		return
+	var operation: String = _requests[instance_id]
+	_requests.erase(instance_id)
+	if is_instance_valid(request):
+		request.cancel_request()
+		request.queue_free()
+	response_received.emit(operation, 0, {
+		"error": "request_timeout",
+		"message": "本地服务请求超时（%d 秒）。" % int(timeout),
+	})
+
+
 func _on_request_completed(result: int, response_code: int,
 		_headers: PackedStringArray, body: PackedByteArray, request: HTTPRequest) -> void:
 	var instance_id := request.get_instance_id()
 	var operation: String = _requests.get(instance_id, "")
+	# 看门狗已经回过超时（或请求被取消）：不要再回第二次。
+	if operation.is_empty():
+		request.queue_free()
+		return
 	_requests.erase(instance_id)
 	if result != HTTPRequest.RESULT_SUCCESS:
 		response_received.emit(operation, 0, {
 			"error": "connection_failed",
-			"message": "本地服务连接失败；请先启动 script/local_service/local_server.py。",
+			"message": "本地服务连接失败；请先运行 python tools\\local_service\\local_server.py。",
 		})
 		request.queue_free()
 		return

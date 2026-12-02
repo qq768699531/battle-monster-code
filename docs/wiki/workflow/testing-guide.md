@@ -70,7 +70,7 @@
 - 用例基类 `tests\unit\gut_case.gd`：`before_each` 隐藏 `GutRunner/GutLayer`（否则像素断言全部失败），`after_each` 释放遗留在 root 的节点并复位 `Engine.time_scale`、`paused` 与窗口尺寸。单进程连跑靠它隔离，不需要逐文件重启。
 - 场景里不要留 `before_all` 里 `call_deferred("_run")` 的旧写法：那会让套件跑两遍，第二遍访问已释放的 `main`（表现为 `previously freed`、`get_tree()` 为 null、成堆孤儿节点）。
 - **被测代码里故意触发的 `push_error` 要用 `assert_push_error("片段")` 声明**，否则 GUT 把它记成用例的意外错误（`test_island_view` 的非法岛资料分支、`test_prime_startup` 的存储检查失败分支都是这么修的）。
-- **需要真实回环服务的用例自己拉起服务**：`LocalServiceProcess` + 探到的临时空闲端口（`_available_port()`）与独立数据目录（`user://local-service-test`），跑完 `stop()` 并删目录；不要依赖开发者先在 8765 上跑 `local_server.py`，也不要复用它的数据（`test_local_service_client`，另见 `test_local_service_autostart` 的同一套做法）。
+- **服务与游戏测试分开启动**：Python API 测试在测试进程内创建 `LocalServiceServer`，使用临时端口与独立临时数据目录；Godot 的 `test_local_service_client` 只测客户端回包/看门狗，不拉起服务。游戏运行时也不会启动或停止本地服务。
 - **只允许跑本轮测试范围内的用例；跑范围外或整套是禁止的，不是「不要求」**：改动的代码被哪个用例直接
   覆盖就只跑哪一个文件（命令见上），通过即停。范围判定按「本轮真正动到的脚本／Scene／数据字段／公共组件」
   算；无关模块（标题、市场、邮箱、本地服务等）即使没跑过也不许顺手跑，它们的通过也不作为本轮验收依据。

@@ -14,7 +14,9 @@ const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/pr
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
-const LocalServiceProcess = preload("res://game/field/network/local_service_process/local_service_process.gd")
+## 本地服务与游戏是两套独立启动的程序：游戏只访问它，**不负责拉起/停止它**（Web 上也不可能）。
+const DEFAULT_LOCAL_SERVICE_PORT := 8765
+const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
@@ -65,12 +67,9 @@ var _fade_overlay: ColorRect:
 	set(value): _title._fade_overlay = value
 var _save_store: RefCounted
 var _local_service_client: Node
-var _local_service_process: Node
 var _local_service_credentials := {}
 var _pending_local_action := {}
 var _local_service_configuration_error := ""
-var _service_probe_count := 0
-var _service_probe_running := false
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
 var _current_island_id := ""
@@ -106,12 +105,15 @@ func _ready() -> void:
 	var migrated := UserDirMigration.migrate()
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
-	_local_service_process = LocalServiceProcess.new()
-	add_child(_local_service_process)
-	if _local_service_process.configure() != OK:
-		_local_service_configuration_error = _local_service_process.last_error
+	var port := DEFAULT_LOCAL_SERVICE_PORT
+	var port_text := OS.get_environment(LOCAL_SERVICE_PORT_ENV).strip_edges()
+	if not port_text.is_empty():
+		if not port_text.is_valid_int() or port_text.to_int() < 1024 or port_text.to_int() > 65535:
+			_local_service_configuration_error = "%s must be a port between 1024 and 65535." % LOCAL_SERVICE_PORT_ENV
+		else:
+			port = port_text.to_int()
 	_local_service_client = LocalServiceClient.new()
-	_local_service_client.base_url = "http://127.0.0.1:%d/api/v1" % _local_service_process.port
+	_local_service_client.base_url = "http://127.0.0.1:%d/api/v1" % port
 	_local_service_client.response_received.connect(_on_local_service_response)
 	add_child(_local_service_client)
 	_refresh_slots()
@@ -466,53 +468,12 @@ func _on_field_child_added(child: Node) -> void:
 
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
-	_service_probe_count = 0
 	if not _local_service_configuration_error.is_empty():
 		_finish_local_service_error("invalid_service_configuration",
 			_local_service_configuration_error)
 		return
-	if not _local_service_client.request_json("service-health", HTTPClient.METHOD_GET, "/health"):
-		_start_local_service()
-
-
-func _start_local_service() -> void:
-	if _service_probe_running:
-		return
-	if not _local_service_configuration_error.is_empty():
-		_finish_local_service_error("invalid_service_configuration",
-			_local_service_configuration_error)
-		return
-	if _service_probe_count >= 12:
-		_finish_local_service_error("service_unavailable",
-			"本地服务启动失败；请安装 Python 3 或手动启动 script/local_service/local_server.py。")
-		return
-	if _local_service_process.process_id <= 0 or \
-			not OS.is_process_running(_local_service_process.process_id):
-		# 本地服务脚本随仓库走：`tools/` 带 `.gdignore`，不会被引擎当资源扫描。
-		var project_dir := ProjectSettings.globalize_path("res://")
-		var script_path := project_dir.path_join("tools/local_service/local_server.py").simplify_path()
-		var start_error: int = _local_service_process.start(script_path)
-		if start_error == ERR_FILE_NOT_FOUND:
-			_finish_local_service_error("service_script_missing",
-				"本地服务脚本不存在：%s\n请把旧仓库的 script/local_service/ 放到项目上一级目录。" % script_path)
-			return
-		if start_error != OK:
-			var message: String = _local_service_process.last_error
-			if start_error == ERR_CANT_CREATE:
-				message += " 请安装 Python 3 并加入 PATH。"
-			_finish_local_service_error("service_start_failed", message)
-			return
-	_service_probe_count += 1
-	_service_probe_running = true
-	_probe_local_service.call_deferred()
-
-
-func _probe_local_service() -> void:
-	await get_tree().create_timer(0.25).timeout
-	_service_probe_running = false
-	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
-		if not _local_service_client.request_json("service-health", HTTPClient.METHOD_GET, "/health"):
-			_start_local_service()
+	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
+	_begin_local_service_auth()
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
@@ -669,17 +630,6 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
-	if operation == "service-health":
-		if status == 200 and payload is Dictionary and payload.get("ok", false):
-			_service_probe_count = 0
-			if _pending_local_action.get("action") == "network-time" or \
-					not _local_service_client.token.is_empty():
-				_send_local_service_action()
-			else:
-				_begin_local_service_auth()
-		else:
-			_start_local_service()
-		return
 	if operation in ["register", "login"]:
 		if status >= 200 and status < 300 and payload is Dictionary and \
 				payload.get("token") is String:
