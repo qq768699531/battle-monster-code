@@ -5,6 +5,7 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -90,6 +91,30 @@ func test_configured_game_map_and_terrain_load() -> void:
 	var terrain: Variant = AssetCatalog.load_map_terrain(0)
 	assert_true(map is Dictionary and int(map.get("id", -1)) == 0 and terrain is Dictionary,
 		"默认内容的地图和地形仍可读取")
+
+
+func test_map_renderer_uses_the_same_catalog_as_world_resources() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
+	var renderer := MapRendererScene.instantiate()
+	add_child_autofree(renderer)
+	assert_true(renderer.render_map({"id": 37}, catalog), "使用指定目录中的地图场景")
+	assert_eq(renderer.map_size_tiles, Vector2i(1, 1), "渲染目录与数据目录一致")
+	assert_false(renderer.render_map({"id": 37}, null), "缺少地图目录时明确失败")
+	assert_eq(renderer.last_error, "Map scene catalog is not configured")
+	catalog.free()
+
+
+func test_map_renderer_loads_configured_game_map() -> void:
+	var world := WorldResources.new()
+	assert_true(world.initialize(AssetCatalog))
+	var map: Variant = world.load_map(0)
+	assert_true(map is Dictionary, "世界资源提供地图载荷")
+	if map is Dictionary:
+		var renderer := MapRendererScene.instantiate()
+		add_child_autofree(renderer)
+		assert_true(renderer.render_map(map, AssetCatalog), "现有地图仍可实例化")
+		assert_gt(renderer.tile_count, 0, "地图地形仍被绘制")
 
 
 func test_event_scripts_use_content_default_or_explicit_override() -> void:

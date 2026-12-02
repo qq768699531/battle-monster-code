@@ -296,7 +296,7 @@ field/map_actor/      obj_f_XX.tscn + 贴图（地图可交互物件）
 
 `field/map/` 是独立的地图实现模块；`field_runtime.tscn`
 直接实例化 `field/map/map_renderer.tscn` 与 `field/map/map_effect.tscn`。
-`field/map/map_renderer.gd` 按 id 加载 `field/map_set/m%d/m%d.tscn`。
+`field/map/map_renderer.gd` 通过注入的资源目录按 id 加载地图场景。
 地图 HUD（`map_name_view`、`minimap`）仍留在 `field/`，它们属于野外 HUD，不是地图渲染。
 
 ## 标题闪光用 native_menu_brightness

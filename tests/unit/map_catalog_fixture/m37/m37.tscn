@@ -1,3 +1,4 @@
 [gd_scene format=3]
 
 [node name="MapFixture" type="Node2D"]
+metadata/map_size_tiles = Vector2i(1, 1)

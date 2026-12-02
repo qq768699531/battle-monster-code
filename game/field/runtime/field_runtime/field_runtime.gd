@@ -844,7 +844,7 @@ func _drain_effects() -> void:
 				_motions.clear()
 				# 载荷要整个传进去：`BattleMap.setup()` 同时要 `info` 与 `terrain`，
 				# 只给 `info` 会被当成“Map rules rejected the payload”。
-				if not _map_view.render_map(effect.map):
+				if not _map_view.render_map(effect.map, _assets):
 					push_error(_map_view.last_error)
 				else:
 					_shown_map_id = int(effect.mapId)
