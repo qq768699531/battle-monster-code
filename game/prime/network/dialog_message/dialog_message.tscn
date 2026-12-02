@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/prime/network/dialog_message/dialog_message.gd" id="1"]
 
-[ext_resource type="PackedScene" path="res://game/prime/network/dialog_panel/dialog_panel.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://engine/ui/dialog_panel/dialog_panel.tscn" id="2"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="3"]
 
