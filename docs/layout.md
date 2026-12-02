@@ -1,11 +1,12 @@
 # 目录结构
 
-仓库按**分层 + 模块 + 子域**三级组织。每个对象目录里场景、脚本、数据、贴图同层（一个对象一个目录）。
+目标是将稳定的游戏基础系统和可变游戏内容分开。当前仍在逐步拆分，`game/` 与 `content/`
+都包含尚未迁移的内容或系统；下表描述的是现状，不代表边界已经完成。
 
 ```text
-engine/          与玩法无关、可复用的底层
+engine/          通用组件与游戏基础系统
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
-  data/          装载与索引：resource_catalog、sprite_index、gameplay_data、text_tables、story、save_store
+  data/          装载与索引、存档、剧情运行时、任务规则和道具分类
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
 game/            玩法模块（每个模块内部按子域分组）
@@ -15,16 +16,22 @@ game/            玩法模块（每个模块内部按子域分组）
   prime/         entry／startup／title／network／settings／slots／pages／ui／data
   growth/        怪物养成规则：属性、成长、合成、合成表
 
-content/         美术与音频内容
+content/         可变游戏内容
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
   audio/         audio_manager 与 ogg 音频
+  quests/        任务定义、任务文本、事件任务文本与内容加载器
 
 tests/           GUT 用例与测试脚本
 tools/           自有工具（资源轮廓、本地服务），带 .gdignore 不被引擎扫描
 docs/            文档：结构、资源约定、wiki、对账记录
 addons/          GUT 9.7.1（vendored，MIT）
 ```
+
+任务拆分的当前边界：`engine/data/quests/` 包含任务表结构、任务槽与完成类型规则，
+`engine/data/item_kind/` 定义共享道具分类；`content/quests/quest_set/` 存放各任务的
+具体条件、奖励、文本和事件旁白。野外运行时与资源目录使用内容侧加载器组装数据；
+资源目录目前仍直接依赖该内容加载器。任务页面及剧情交互仍在各自原位置，其他系统尚未完成拆分。
 
 ## 全局单例（autoload）
 
@@ -39,10 +46,11 @@ addons/          GUT 9.7.1（vendored，MIT）
 
 ## 三条约定
 
-1. **分层看依赖方向**：`content ← game ← engine`。`engine` 不引用 `game`/`content` 的场景；
-   `game` 可以引用 `engine` 与 `content`。
+1. **分层看依赖方向**：目标是内容依赖基础系统；基础系统通过接口接收内容，不直接依赖具体内容。
+   这是目标而非已完全实现的保证：例如 `engine/data/story/` 和资源目录仍有跨层依赖；
+   修改前应检查实际引用，不要仅凭目录推断影响范围。
 2. **模块内部再分一层子域**：一个子域放同一功能的若干对象目录（例如 `game/field/quests/` 下的
-   `quest_complete`、`quest_detail`、`quest_set`），不再把 40 多个目录平铺在一层。
+   `quest_complete`、`quest_detail`），不再把 40 多个目录平铺在一层。
 3. **对象目录不拆**：`<对象>/` 里放它自己的 `.tscn`、`.gd`、`.tres`、`.webp`，方便整目录移动。
    子域名与对象名相同时不再套一层（如 `menu/party/party/` 收成 `menu/party/`），对象文件直接与同级对象目录并列。
 

@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 
 func test_legacy_suite() -> void:
 	var table: QuestTable = QuestSet.load_table()
-	assert_gt(table.size(), 0, "任务表非空")
+	assert_eq(table.size(), 55, "任务内容完整合并")
 	# 任务 43（NPC 30）的两个前置都是「必须已完成」，分别指向任务 39／40（`Qst_stdCHECK` 的
 	# `v11[6] == 2` 分支），另要求累计进度 5。
 	var record := table.record(43)
@@ -14,3 +14,20 @@ func test_legacy_suite() -> void:
 	var missing := table.record(9999)
 	assert_push_error("不在表内")
 	assert_eq(missing, {}, "越界任务号返回空表")
+
+
+func test_quest_content_text_sources() -> void:
+	var quest_list: Variant = AssetCatalog.load_text("qst/qstlist.fxt")
+	var event_list: Variant = AssetCatalog.load_text("evt/evtlist.fxt")
+	var quest_dialogue: Variant = AssetCatalog.load_text("qst/qst0038.cht")
+	var event_dialogue: Variant = AssetCatalog.load_text("evt/evt0000.cht")
+	assert_true(quest_list is Dictionary and event_list is Dictionary and
+		quest_dialogue is Dictionary and event_dialogue is Dictionary, "任务及事件文本来源可加载")
+	if not (quest_list is Dictionary and event_list is Dictionary and
+		quest_dialogue is Dictionary and event_dialogue is Dictionary):
+		return
+	assert_eq([quest_list.records.size(), int(quest_list.records[54].index),
+		event_list.records.size(), int(event_list.records[61].index)],
+		[55, 54, 62, 61], "任务及事件文本按编号完整合并")
+	assert_true(not quest_dialogue.groups.is_empty() and not event_dialogue.groups.is_empty(),
+		"任务对话与事件旁白仍可读取")

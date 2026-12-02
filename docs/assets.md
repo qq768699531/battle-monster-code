@@ -73,13 +73,13 @@ godot --headless --path . --import
 
 ## 文本表
 
-正文按来源前缀懒加载。`qst`/`evt` 由 `field/quest_set/` 的切片合并，其余按单文件登记；
+正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余按单文件登记；
 启动只加载来源清单 `core/text_sources.gd`（149 个 id，不含正文）：
 
 | 来源前缀 | 文件 | 体量 |
 | --- | --- | --- |
-| `qst/` | `field/quest_set/qN/text.tres`（55 条 `qstlist.fxt`）+ `qN/dialogue.tres`（17 条 `qstNNNN.cht`） | 55 + 17 条 |
-| `evt/` | `field/quest_set/eN/text.tres`（62 条 `evtlist.fxt`）+ `field/quest_detail/event_text.tres`（82 条 `evtNNNN.cht`） | 62 + 82 条 |
+| `qst/` | `content/quests/quest_set/qN/text.tres`（55 条 `qstlist.fxt`）+ `qN/dialogue.tres`（17 条 `qstNNNN.cht`） | 55 + 17 条 |
+| `evt/` | `content/quests/quest_set/eN/text.tres`（62 条 `evtlist.fxt`）+ `content/quests/quest_set/event_text.tres`（82 条 `evtNNNN.cht`） | 62 + 82 条 |
 | `npc/` | `field/dialogue_window/npc.tres` | 27 条 / 14 KB |
 | `common/` | `core/message_stack/common.tres` | 11 条 / 262 KB |
 | `skt/` `ktf/` `lgt/` … | `core/monster_animation/creature_names.tres` | 10 条 / 39 KB |
@@ -91,11 +91,12 @@ godot --headless --path . --import
 
 ## quest_set：任务数据目录化
 
-任务定义与任务文本按任务号拆到 `field/quest_set/`，与 `map_set` 同构：
+任务定义与任务文本按任务号拆到 `content/quests/quest_set/`，与 `map_set` 同构：
 
 ```text
-field/quest_set/
+content/quests/quest_set/
   quest_set.gd            合并加载器（QuestSet extends QuestTable）
+  event_text.tres         事件旁白
   qN/                     QuestTable 任务（N = 0–54）
     quest.tres            单条任务定义（QuestTable.entries 一条）
     text.tres             qst/qstlist.fxt 的第 N 条记录
@@ -148,8 +149,8 @@ field/quest_set/
 
 | 数据表 | 现在的位置 |
 | --- | --- |
-| 任务定义 / 任务文本 | `field/quest_set/`（每任务一个 `qN/`） |
-| 事件任务文本 / 事件旁白 | `field/quest_set/eN/`、`field/quest_detail/event_text.tres` |
+| 任务定义 / 任务文本 | `content/quests/quest_set/`（每任务一个 `qN/`） |
+| 事件任务文本 / 事件旁白 | `content/quests/quest_set/eN/`、`content/quests/quest_set/event_text.tres` |
 | NPC 文本 | `field/dialogue_window/npc.tres` |
 | 通用文本 / 翻译 | `core/message_stack/` |
 | 主题 | `core/native_label/ui_theme.tres` |

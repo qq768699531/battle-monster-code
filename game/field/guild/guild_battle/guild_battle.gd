@@ -15,7 +15,7 @@ extends RefCounted
 ## 不生成替代阵容。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAttribute = preload("res://game/growth/monster_attribute/monster_attribute.gd")
 const Story = preload("res://engine/data/story/story.gd")

@@ -60,8 +60,8 @@ const PSEUDO_OBTAINED_LABELS := {
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 ## 事件指令 21 的文本源（`Evt_stdQUEST@0x7EA90:11` 的 `EFC_fsLoadRES("evt/evtlist.fxt")`）。
 const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
-## 任务表按 id 从 `field/quest_set/qN/quest.tres` 合并；任务门禁与头顶任务图标共用。
-const QuestSetLoader = preload("res://game/field/quests/quest_set/quest_set.gd")
+## 任务表从内容侧任务切片合并；任务门禁与头顶任务图标共用。
+const QuestSetLoader = preload("res://content/quests/quest_set/quest_set.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 像素走位的纯几何核心（逐 1px 判碰撞 + 原生侧滑扫向）。
@@ -1942,7 +1942,7 @@ func _quest_table_resource() -> QuestTable:
 	if _quests == null:
 		_quests = QuestSetLoader.load_table()
 		if _quests == null:
-			push_error("任务目录 field/quest_set 缺失；无法判定任务状态。")
+			push_error("任务内容目录缺失；无法判定任务状态。")
 	return _quests
 
 

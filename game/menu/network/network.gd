@@ -1,7 +1,7 @@
 extends Control
 
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 
 var host: Control
 var _offers: Array[Dictionary]

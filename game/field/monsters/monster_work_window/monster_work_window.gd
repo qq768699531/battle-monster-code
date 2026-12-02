@@ -12,7 +12,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。

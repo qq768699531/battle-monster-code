@@ -6,9 +6,9 @@ const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const WorldMapData = preload("res://game/menu/world_map/world_map_data/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
-const QuestSet = preload("res://game/field/quests/quest_set/quest_set.gd")
+const QuestSet = preload("res://content/quests/quest_set/quest_set.gd")
 ## 文本表按来源前缀拆到各功能目录：只有第一次查某个来源时才加载对应文件。
-## `qst`/`evt` 由 `QuestSet` 从 `field/quest_set/` 的切片合并；其余在这里登记单文件。
+## `qst`/`evt` 由内容侧 `QuestSet` 的切片合并；其余在这里登记单文件。
 const TEXT_TABLE_FILES := {
 	"npc": "res://game/field/dialogue/dialogue_window/npc.tres",
 	"common": "res://engine/ui/message_stack/common.tres",
@@ -64,7 +64,7 @@ var _text_ids: Dictionary = {}
 ## 资源路径全部由标识按约定推出，不再维护生成式清单：
 ## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
-## 文本按来源前缀拆在 `field/quest_set`、`field/dialogue_window`、`core/message_stack`（颜色与换行随正文保存在翻译资源里）、
+## 文本按来源前缀拆在 `content/quests/quest_set`、`field/dialogue_window`、`core/message_stack`（颜色与换行随正文保存在翻译资源里）、
 ## 玩法 `core/gameplay.tres`（typed `GameplayData`）、平台图标 `main/platform-images/<path>`、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:

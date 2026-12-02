@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Story = preload("res://engine/data/story/story.gd")

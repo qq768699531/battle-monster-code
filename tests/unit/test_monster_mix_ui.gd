@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 合成页 UI：选中切换／MIX 按钮／资料条。
 
 const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")

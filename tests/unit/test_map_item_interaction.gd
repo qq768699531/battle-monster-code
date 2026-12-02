@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const MapItem = preload("res://game/field/runtime/map_item_interaction/map_item_interaction.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
-const ItemKind = preload("res://game/menu/item/item_kind/item_kind.gd")
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 
 
 func test_kind_of_matches_native_hit_set() -> void:

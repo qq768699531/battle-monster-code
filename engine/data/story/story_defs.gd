@@ -23,7 +23,7 @@ const MonsterAttribute = preload("res://game/growth/monster_attribute/monster_at
 
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
-const QuestLogModel = preload("res://game/field/quests/quest_log/quest_log.gd")
+const QuestLogModel = preload("res://engine/data/quests/quest_log.gd")
 
 ## 事件记录的等待、淡入淡出、闪光与抖动都按帧计数（`Evt_stdPROC` 的 `step_count`），
 ## 折成秒一律乘 `FramePacing.NATIVE_FRAME_SECONDS`（原生默认档 50 ms/帧，
