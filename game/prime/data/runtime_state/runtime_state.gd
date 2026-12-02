@@ -170,6 +170,15 @@ var _window_time_s := 0.0
 var _modal_time_s := 0.0
 const PHASE_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
 
+## 模态框收框相位（−4）只在这里归零，由 `tick` 在跑完全部页的 `run()` 之后调用。
+## 各页在自己的 `run()` 里看到 −4 时只清自己的子状态（存档页的 `slot_substate`、未知岛的
+## `modal_id`），不再各自写 `modal_state`：这个字段是共用的，多个页一起写就会互相抢——
+## 先跑的那页把 −4 吃掉，后面的页永远等不到收尾，提示框就永久留在屏幕上。
+func close_modal_phase() -> void:
+	if _modal_state == -4:
+		_modal_state = 0
+
+
 ## 每帧推进窗口／模态框／栏位弹跳的相位：相位由秒数算出来，不按逻辑帧数累加。
 func advance_phases(delta: float) -> void:
 	_window_time_s += delta

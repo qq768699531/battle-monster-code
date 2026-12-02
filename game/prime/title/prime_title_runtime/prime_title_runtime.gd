@@ -101,6 +101,8 @@ func tick(delta: float) -> Dictionary:
 		if scene in [LOGO, TITLE, SAVE_SELECT, SETTINGS, METHOD, INFO, NETWORK, PRESENT, ZONE]:
 			run_passes += 1
 
+	# 模态框收框（−4 → 0）必须在各页的 `run()` 之后统一收尾：见 `runtime_state.close_modal_phase`。
+	close_modal_phase()
 	advance_phases(delta)
 	var paint := _paint(delta)
 	if warning_kind != 0:

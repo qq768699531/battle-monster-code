@@ -82,9 +82,10 @@ func positions(context: RefCounted) -> Array:
 	return result
 
 
+## 收框相位归零由 `runtime_state.close_modal_phase` 统一做，这里只看 −4 清掉存档页的子状态：
+## 拿到 −4→0 之前就把它写回去的话，`dialog_view` 会按残留的 `slot_substate` 重开提示框。
 func run(context: RefCounted) -> void:
 	if context.scene == C.SAVE_SELECT and context.modal_state == -4:
-		context.modal_state = 0
 		slot_substate = 0
 	if context.scene == C.SAVE_SELECT and slot_substate == 0 and context.window_state == -4:
 		context._return_to_title(0)

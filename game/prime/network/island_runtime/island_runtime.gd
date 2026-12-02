@@ -115,11 +115,10 @@ func is_open() -> bool:
 	return open
 
 
-## 每帧收尾：确认框的收起动画放到 −4 后把 `modal_state` 归零（各页同一条规则，
-## 见 `slot_runtime.run`），否则整层会被模态永久盖住。
+## 每帧收尾：确认框的收起动画放到 −4 时清本模块的子状态；`modal_state` 本身由
+## `runtime_state.close_modal_phase` 统一归零（同一帧内各页都会先看到 −4）。
 func run(context: RefCounted) -> void:
 	if context.modal_state == -4:
-		context.modal_state = 0
 		modal_id = 0
 		modal_action = Action.NONE
 		modal_subject = ""
