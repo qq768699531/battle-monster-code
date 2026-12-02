@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/prime/ui/native_gradient/native_gradient.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="8"]
 
 [sub_resource type="AtlasTexture" id="Level"]
 resource_local_to_scene = true

@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://engine/ui/native_stat_cell/native_stat_cell.gd" id="script"]
-[ext_resource type="PackedScene" path="res://game/prime/ui/native_gradient/native_gradient.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 
 [node name="NativeStatCell" type="Control"]
