@@ -7,6 +7,7 @@ class_name StoryRuntime
 ## 有状态模块在构造时注入 `_story`；音乐选择是无宿主引用的纯规则。
 ## 转发段列在文件末尾。
 ## Provider 约定：同步的 load_map／load_event／load_dialogue／load_gameplay，返回 Resource（载荷在 meta "payload"）。
+## 战斗适配器由组装方传入 Script，构造时接收本宿主；必须提供剧情战斗门、结算、建球和 release 方法。
 ## 效果队列：initialize／advance 之后 drain；对话与移动用 complete_effect(id) 确认，
 ## 镜头用 complete_camera(id)，战斗用 complete_battle(id)。advance(delta) 的 delta 是秒；
 ## 暂停／外部等待期间不计时。
@@ -21,7 +22,6 @@ const StoryMap = preload("res://engine/data/story/story_map_state.gd")
 const StoryParty = preload("res://engine/data/story/story_party.gd")
 const StoryInventory = preload("res://engine/data/story/story_inventory.gd")
 const StoryQuests = preload("res://engine/data/story/story_quests.gd")
-const StoryBattle = preload("res://engine/data/story/story_battle.gd")
 
 
 # ---- 状态 ----
@@ -121,12 +121,13 @@ var _map_state: StoryMap
 var _party: StoryParty
 var _inventory: StoryInventory
 var _quests: StoryQuests
-var _battle: StoryBattle
+var _battle: RefCounted
 
 
 # ---- 生命周期与事件宿主 ----
 
-func _init(provider: Object, state: Dictionary, random: Callable = Callable()) -> void:
+func _init(provider: Object, state: Dictionary, battle_driver: Script,
+		random: Callable = Callable()) -> void:
 	_provider = provider
 	_random = random
 	_actor_pool = StoryActors.new(self)
@@ -136,7 +137,7 @@ func _init(provider: Object, state: Dictionary, random: Callable = Callable()) -
 	_party = StoryParty.new(self)
 	_inventory = StoryInventory.new(self)
 	_quests = StoryQuests.new(self)
-	_battle = StoryBattle.new(self)
+	_battle = battle_driver.new(self)
 	progress = state.duplicate(true)
 	if not validate_progress(progress, int(progress.get("slot", -1))):
 		push_error("原流程状态损坏/版本不兼容")

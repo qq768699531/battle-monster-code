@@ -3,7 +3,7 @@ extends "res://engine/data/story/story_rules.gd"
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 
-## 战斗：开战（构造 10 个参数）、结算、掉落入包、战后触发器。
+## 注入剧情运行时的游戏战斗适配器：建球、开战、结算、掉落入包、战后触发器。
 ## 链路：opcode 33 → `_start_battle()` 发 `battle` 效果 → 表现层跑完 →
 ## `complete_battle()` 读 `BattleSettlement` → 经验／金币／掉落入账 → 事件继续。
 
@@ -17,6 +17,10 @@ func _init(story: Object) -> void:
 ## 宿主 `dispose()` 时逐个调它。
 func release() -> void:
 	_story = null
+
+
+func make_ball(catalog: GameplayData, args: Array, nickname: int) -> Dictionary:
+	return Battle.make_ball(catalog, args, nickname)
 
 
 ## 结算窗口的 `items` 阶段（`Battle_Win_mRun@0x322F0:173-191` 进入子状态 2）：这时经验与金币

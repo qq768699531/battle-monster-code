@@ -13,6 +13,7 @@ signal effect_requested(resource_id: int)
 signal island_box_opened(map_id: int)
 
 const Story = preload("res://engine/data/story/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const TouchView = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -548,7 +549,7 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 			Vector2i(int(start.get("tile_x", 0)), int(start.get("tile_y", 0))))
 	_actors.configure(assets)
 	_map_effect.clear()
-	story = Story.new(resources, loaded.progress)
+	story = Story.new(resources, loaded.progress, StoryBattle)
 	story.initialize(loaded.status == "ready")
 	# 原生 `FieldCanvas_load`：载入存档／进野外画布时，HP 归 0 的精灵恢复成 1 HP。
 	story.restore_downed_monsters()

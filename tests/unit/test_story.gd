@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://engine/data/story/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const StoryMusic = preload("res://engine/data/story/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
@@ -55,6 +56,19 @@ class FakeSettlement extends RefCounted:
 		return {"items": [], "full": []}
 
 
+class FakeBattleDriver extends RefCounted:
+	var story: Object
+
+	func _init(host: Object) -> void:
+		story = host
+
+	func make_ball(_catalog: GameplayData, _args: Array, _nickname: int) -> Dictionary:
+		return {"max_hp": 100, "max_sp": 20}
+
+	func release() -> void:
+		story = null
+
+
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
 	return {"opcode": opcode, "params": params}
 
@@ -68,9 +82,21 @@ func _provider(instructions: Array) -> FixtureProvider:
 
 func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
 	var story = Story.new(provider, state if not state.is_empty() else Story.initial_progress(0, 2),
-		func(_limit: int) -> int: return 0)
+		StoryBattle, func(_limit: int) -> int: return 0)
 	story.initialize()
 	return story
+
+
+func test_party_healing_uses_injected_battle_driver() -> void:
+	var story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), FakeBattleDriver)
+	story.progress["monsters"] = [{"nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "hp": 20, "sp": 4}]
+	story.progress["partyOrder"] = [0]
+	assert_true(story._party._heal_party(50, 50))
+	assert_eq([story.progress.monsters[0].hp, story.progress.monsters[0].sp], [70, 14])
+	var driver: RefCounted = story._battle
+	story.dispose()
+	assert_null(driver.story)
 
 
 func test_legacy_suite() -> void:

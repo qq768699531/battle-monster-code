@@ -7,6 +7,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Story = preload("res://engine/data/story/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
 class Provider extends RefCounted:
@@ -80,7 +81,7 @@ func test_actor_scenes_use_native_frame_spacing() -> void:
 
 ## 移除回调走 `Object_objRemove`：只删该 id，删不到返回 false（不伪造对象）。
 func test_remove_actor_removes_only_that_actor() -> void:
-	var story = Story.new(Provider.new(), Story.initial_progress(0))
+	var story = Story.new(Provider.new(), Story.initial_progress(0), StoryBattle)
 	story.progress["actors"].append({"id": 6})
 	assert_true(story.remove_actor(6), "6 号在场，可以移除")
 	assert_eq(story.progress["actors"].size(), 1, "只少 6 号")
