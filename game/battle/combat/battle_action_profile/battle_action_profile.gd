@@ -7,14 +7,13 @@ extends RefCounted
 ##
 ## 三层数据都在这里汇总，其它文件不再直接读表：
 ## - `battle-species.tres`（`BattleSpeciesTable`）：本体分段、命中帧、分身、技能码；
-## - 原生写死在某个物种函数里的特例（下面的 `skill_is_guard`／`skill_cooldown`）；
+## - 内容目录配置的物种技能特例（防御与冷却步数）；
 ## - 逐帧位移（“一帧站在哪”）**不在表里**：它已经烤进精灵自己的场景动画
 ##   （`BattleMotion:position` 轨道，见 `MonsterAnimation.motion_frames`）。
 ##
 ## 新增一只精灵时：把场景（原生手写或转换器生成）放好、`core/gameplay` 加一条物种记录；
 ## 动作分段仍由解包仓库的 `export_battle_species.py` 生成。本文件与演出层都不用改。
-## 只有「原生把行为写死在 `Battle_Monster_00NN_proc*` 里、表里没有」的特例才需要在这里加一条，
-## 并在注释里写出处——那也正是将来该由生成器补成数据键的地方。
+## 原生写在物种函数里、未包含在生成表中的特例由内容目录配置。
 
 ## 该物种有没有导出过动作分段；没有时整场战斗不开（`battle.support_error()` 的门槛）。
 static func has(species_id: int) -> bool:
@@ -40,12 +39,15 @@ static func clip_actions(species_id: int) -> Array[int]:
 	return BattleSpeciesTable.clip_actions(species_id)
 
 
-## 原生 `Battle_Monster_0062_procSkill` 写死成防御：物种 62 的「技能」不是攻击，
-## 而是给自身写防御槽（`Param_dmg2SKILL(自身, 自身, 0x21, 100)`），所以不进选目标流程。
+## 防御技能不进攻击目标流程；内容配置对应原生 `Battle_Monster_0062_procSkill` 的防御槽。
 static func skill_is_guard(species_id: int) -> bool:
-	return BattleSpeciesTable.key(species_id) == 62
+	var override: Dictionary = AssetCatalog.battle_action_overrides.get(
+		BattleSpeciesTable.key(species_id), {})
+	return bool(override.get("guard", false))
 
 
-## 技能结束后的冷却步数（原生 `Battle_Monster_0062_procSkill` 写 2，其余分支写 1）。
+## 普通技能冷却一步；特殊步数由内容配置。
 static func skill_cooldown(species_id: int) -> int:
-	return 2 if BattleSpeciesTable.key(species_id) == 62 else 1
+	var override: Dictionary = AssetCatalog.battle_action_overrides.get(
+		BattleSpeciesTable.key(species_id), {})
+	return int(override.get("cooldown", 1))

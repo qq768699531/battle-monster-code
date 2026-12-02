@@ -1,5 +1,18 @@
 extends "res://tests/unit/gut_case.gd"
 
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
+
+
+func test_skill_overrides_come_from_content() -> void:
+	assert_true(BattleActionProfile.skill_is_guard(1062), "变体共享基础物种防御技能")
+	assert_eq(BattleActionProfile.skill_cooldown(62), 2, "内容设置特殊冷却")
+	var original := AssetCatalog.battle_action_overrides
+	AssetCatalog.battle_action_overrides = {42: {"guard": true, "cooldown": 3}}
+	assert_true(BattleActionProfile.skill_is_guard(42), "可替换防御物种")
+	assert_eq(BattleActionProfile.skill_cooldown(42), 3, "可替换冷却")
+	assert_false(BattleActionProfile.skill_is_guard(62), "不再内置原物种")
+	AssetCatalog.battle_action_overrides = original
+
 
 func test_table_follows_configured_content_path() -> void:
 	var original: String = AssetCatalog.battle_species_file

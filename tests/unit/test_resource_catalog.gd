@@ -55,6 +55,16 @@ class FixtureNpcCatalog:
 		return {}
 
 
+func test_invalid_battle_action_override_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.battle_action_overrides = {42: {"cooldown": 0}}
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid battle action override: 42"],
+		"无效的冷却不会静默进入运行时")
+	assert_push_error("Invalid battle action override: 42")
+	catalog.free()
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()

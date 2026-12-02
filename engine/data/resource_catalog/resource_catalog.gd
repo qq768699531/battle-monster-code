@@ -39,6 +39,8 @@ const CELL := 16.0
 @export var gameplay_table_files: Dictionary[String, String] = {}
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
+## 物种技能的特殊行为以基础物种号索引；未列出的物种走普通技能规则。
+@export var battle_action_overrides: Dictionary[int, Dictionary] = {}
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
@@ -70,6 +72,18 @@ var _sprite_frames_loaded := false
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
+	for species_id: int in battle_action_overrides:
+		var override: Dictionary = battle_action_overrides[species_id]
+		if species_id < 0 or \
+				(override.has("guard") and not override["guard"] is bool) or \
+				(override.has("cooldown") and \
+				(not override["cooldown"] is int or override["cooldown"] < 1)):
+			_report_error("Invalid battle action override: %d" % species_id)
+			return
+		for key: Variant in override:
+			if key != "guard" and key != "cooldown":
+				_report_error("Invalid battle action override field: %s" % key)
+				return
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
 		return
