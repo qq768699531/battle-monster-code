@@ -9,6 +9,7 @@
 [ext_resource type="Translation" path="res://content/text_tables/zh_CN.tres" id="7_translation"]
 [ext_resource type="Script" path="res://content/sprites/sprite_index.gd" id="8_sprite_index"]
 [ext_resource type="Script" path="res://content/actors/npc_dialogue_sources.gd" id="9_npc_dialogue"]
+[ext_resource type="Resource" path="res://content/sprites/sprite-origins.tres" id="10_sprite_origins"]
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
@@ -22,6 +23,7 @@ text_table_files = Dictionary[String, String]({
 text_table_fallback = "res://content/text_tables/creature_names.tres"
 animation_scene_provider = ExtResource("3_animation")
 sprite_index_provider = ExtResource("8_sprite_index")
+sprite_origins = ExtResource("10_sprite_origins")
 npc_dialogue_provider = ExtResource("9_npc_dialogue")
 default_event_scripts = ExtResource("4_events")
 world_map_data = ExtResource("5_world_map")

@@ -163,10 +163,14 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.text_translation = Translation.new()
 	catalog.text_translation.locale = "zh_CN"
 	catalog.text_translation.add_message("custom/example.fxt:1", "fixture")
+	catalog.sprite_origins = SpriteOrigins.new()
+	catalog.sprite_origins.origins = {"fixture/frame-000": Vector2i(3, 5)}
 	add_child_autofree(catalog)
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
 	assert_eq(catalog.text_message("custom/example.fxt", 1), "fixture", "使用配置的翻译")
+	assert_eq(catalog.sprite_origin("fixture/frame-000"), Vector2i(3, 5), "使用配置的精灵原点")
+	assert_eq(catalog.sprite_origin("not-registered"), Vector2i.ZERO, "未登记的原点保持归零")
 
 
 func test_missing_text_startup_configuration_is_reported() -> void:
@@ -177,6 +181,11 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
+	var no_origins := ResourceCatalog.new()
+	no_origins.text_source_provider = FixtureTextSourceProvider
+	no_origins.text_translation = Translation.new()
+	add_child_autofree(no_origins)
+	assert_push_error("Sprite origins are not configured")
 
 
 func test_sprite_index_is_supplied_by_content() -> void:

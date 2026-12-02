@@ -10,7 +10,6 @@ const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 ## 导出的 res:// 目录里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：按目录扫描
 ## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
-const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animation/sprite-origins.tres")
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
 const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
@@ -32,6 +31,7 @@ const CELL := 16.0
 @export var animation_scene_provider: Script
 ## 组装层提供帧标识到图集路径与矩形的索引。
 @export var sprite_index_provider: Script
+@export var sprite_origins: SpriteOrigins
 ## 动态 NPC 的默认对白来源由内容配置。
 @export var npc_dialogue_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
@@ -62,13 +62,12 @@ var _sprite_frames_loaded := false
 
 
 ## 资源访问使用标识与组装配置：
-## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
+## 精灵帧索引、精灵原点表由组装层提供、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
 ## 任务与事件文本由注入的提供者装载，其他文本按配置的前缀表装载（颜色与换行随正文保存在翻译资源里）、
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
-	_load_origins()
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
 		return
@@ -80,6 +79,10 @@ func _ready() -> void:
 	if text_translation == null:
 		_report_error("Text translation is not configured")
 		return
+	if sprite_origins == null:
+		_report_error("Sprite origins are not configured")
+		return
+	_origins = sprite_origins.origins
 	for key: String in text_translation.get_message_list():
 		var parts := key.split(":", true, 1)
 		if parts.size() != 2 or parts[0].is_empty() or parts[1].is_empty():
@@ -187,10 +190,6 @@ func text_sources() -> Array[String]:
 func sprite_origin(sprite_id: String) -> Vector2i:
 	var origin: Variant = _origins.get(sprite_id)
 	return origin if origin is Vector2i else Vector2i.ZERO
-
-
-func _load_origins() -> void:
-	_origins = SPRITE_ORIGINS.origins
 
 
 func load_sprite(sprite_id: String) -> Texture2D:
