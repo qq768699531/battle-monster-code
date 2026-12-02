@@ -394,6 +394,9 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 	_player.advance(0.0)
 	if preserve_phase:
 		_player.seek(phase * _player.current_animation_length, true)
+	if _grayscale:
+		# 换动作时轨上的 material 会重写，灰度要再贴一次。
+		_apply_gray_materials()
 	return true
 
 
@@ -449,6 +452,8 @@ func replay() -> bool:
 	_player.stop()
 	_player.play(name)
 	_player.advance(0.0)
+	if _grayscale:
+		_apply_gray_materials()
 	return true
 
 
@@ -491,6 +496,8 @@ func set_running(value: bool, reset_pose: bool = false) -> void:
 	_running = value
 	if reset_pose and _player != null and _player.current_animation_position != 0.0:
 		_player.seek(0.0, true)
+		# ANI 轨里带 material（混合层），seek 会把轨上的材质写回来，盖掉刚设的灰度。
+		_apply_gray_materials()
 	_sync_active()
 
 
@@ -559,14 +566,35 @@ func set_grayscale(value: bool) -> void:
 	if value == _grayscale:
 		return
 	_grayscale = value
+	_apply_gray_materials()
+
+
+func _apply_gray_materials() -> void:
 	for sprite: Sprite2D in _source_materials:
-		if value and not _gray_materials.has(sprite):
-			var source: ShaderMaterial = _source_materials[sprite]
-			var material := source.duplicate() as ShaderMaterial if source != null else ShaderMaterial.new()
-			material.shader = source.shader if source != null else GRAYSCALE_SHADER
-			material.set_shader_parameter("grayscale", true)
-			_gray_materials[sprite] = material
-		sprite.material = _gray_materials[sprite] if value else _source_materials[sprite]
+		if _grayscale and not _gray_materials.has(sprite):
+			_gray_materials[sprite] = _gray_material_of(_source_materials[sprite])
+		sprite.material = _gray_materials[sprite] if _grayscale else _source_materials[sprite]
+
+
+## 原始材质能直接开灰度就复制一份；否则换纯灰度 shader。
+## `ani_brightness` 之外的混合层（`native_blend_*`）没有 `grayscale` uniform，
+## 只改参数不会变灰——原生 `GRP_MODE_GRAY` 是像素操作，会把该层自己的混合效果盖掉，
+## 所以这里换成纯灰度 shader（保留 alpha）。
+func _gray_material_of(source: Material) -> ShaderMaterial:
+	var gray := ShaderMaterial.new()
+	gray.shader = GRAYSCALE_SHADER
+	if source is ShaderMaterial and (source as ShaderMaterial).shader != null and \
+			_shader_has_gray(source as ShaderMaterial):
+		gray = (source as ShaderMaterial).duplicate() as ShaderMaterial
+	gray.set_shader_parameter("grayscale", true)
+	return gray
+
+
+static func _shader_has_gray(source: ShaderMaterial) -> bool:
+	for uniform: Dictionary in source.shader.get_shader_uniform_list():
+		if StringName(uniform.get("name", &"")) == &"grayscale":
+			return true
+	return false
 
 
 func playback_state() -> Dictionary:

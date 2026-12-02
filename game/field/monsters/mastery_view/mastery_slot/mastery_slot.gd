@@ -89,8 +89,9 @@ func present(species_id: int, focused: bool) -> bool:
 	if not portrait.present(MonsterAnimation.battle_identity(species_id), AniAction.Clip.IDLE, layout.z):
 		last_error = portrait.last_error
 		return false
-	portrait.set_grayscale(not focused)
+	# 先定播放状态再切灰度：`set_running(..., reset_pose)` 的 seek 会把 ANI 轨里的材质写回来。
 	portrait.set_running(focused, true)
+	portrait.set_grayscale(not focused)
 	return true
 
 

@@ -324,6 +324,21 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	assert_true(mastery.get_node("Window/Content").visible, "正文层已显示")
 	assert_true(mastery.get_node("Window/Content/Body/MasteryPage/Row0").visible, "属性格可见")
 	assert_eq(int(page.geometry().cells.size()), 6, "命中区仍取组件的 6 个格位")
+	# 选中别的属性后，上一格必须重新置灰：`set_running(..., reset_pose)` 的 seek 会把 ANI 轨里
+	# 的材质写回来，盖掉刚设的灰度（会看到旧选中格仍是彩色）。
+	page.present({"scene": 15, "network_market_open": true, "network_market_page": 2,
+		"window_state": 4, "network_market_attr": 4, "network_market_waiting": false})
+	await get_tree().process_frame
+	var old_slot: Control = mastery.get_node("Window/Content/Body/MasteryPage/Row3")
+	var portrait: Node2D = old_slot.get_node("Clip/Portrait")
+	assert_true(bool(portrait.get("_grayscale")), "取消选中后组件标了灰度")
+	var sprites: Dictionary = portrait.get("_source_materials")
+	var grays: Dictionary = portrait.get("_gray_materials")
+	var all_gray := not sprites.is_empty()
+	for sprite: Sprite2D in sprites:
+		if sprite.material != grays.get(sprite):
+			all_gray = false
+	assert_true(all_gray, "取消选中后每一层都换回灰度材质")
 	await _close_page(page)
 
 
