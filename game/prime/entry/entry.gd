@@ -28,6 +28,7 @@ const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const NativeTextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
+const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_config.gd")
 ## 振动档位 → 时长（毫秒）：档位是 `MdaData.vibration_option` 的 `&3` 取值（0 档不振）。
 ## `Menu_Setup_mKeyPressed` 行3 改完档位随即 `EFC_mdaVIBRATE()` 按档位振一次。
 const SETTING_VIBRATION_MS := [0, 60, 100, 200]
@@ -99,7 +100,7 @@ func _ready() -> void:
 	_prime_view.region_released.connect(_on_region_released)
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
-	_startup_preload = StartupPreload.new(AssetCatalog.map_scene_directory)
+	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
 	_save_store = SaveStore.new()
 	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。
 	var migrated := UserDirMigration.migrate()

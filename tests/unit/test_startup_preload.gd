@@ -1,12 +1,12 @@
 extends "res://tests/unit/gut_case.gd"
 
-const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
+const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_config.gd")
 
 ## 预载清单只扫目录、不 load 资源，所以整份构建可以在用例里跑。
 ## 回归点：组目录嵌套时，同一份地图资源不能同时进入直接档和地图档。
 
 func test_each_resource_appears_once() -> void:
-	var loader = StartupPreload.new(AssetCatalog.map_scene_directory)
+	var loader = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
 	var total: int = loader.total()
 	var paths: PackedStringArray = loader._paths
 	var unique := {}
@@ -19,7 +19,7 @@ func test_each_resource_appears_once() -> void:
 
 
 func test_map_terrain_belongs_to_the_map_tier() -> void:
-	var loader = StartupPreload.new(AssetCatalog.map_scene_directory)
+	var loader = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
 	loader.total()
 	var paths: PackedStringArray = loader._paths
 	var misplaced := 0
@@ -33,7 +33,7 @@ func test_map_terrain_belongs_to_the_map_tier() -> void:
 
 
 func test_map_tier_uses_configured_directory() -> void:
-	var loader = StartupPreload.new("res://tests/unit/map_catalog_fixture")
+	var loader = StartupPreloadConfig.create("res://tests/unit/map_catalog_fixture")
 	loader.total()
 	assert_true(loader._paths.has("res://tests/unit/map_catalog_fixture/m37/m37.tscn"),
 		"地图档扫描配置目录")

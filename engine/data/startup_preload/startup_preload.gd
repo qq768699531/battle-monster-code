@@ -6,19 +6,15 @@ extends RefCounted
 ## `MAIN_THREAD_LOADS_PER_FRAME` 个，没有工作线程（Web 导出是单线程，本来也用不了线程）。
 ##
 ## 清单按三档排，顺序即优先级：
-## - 欢迎档（`DIRECT_WELCOME_GROUPS`）：共用组件、开场 ANI、音乐、战斗 UI、菜单、野外。
-## - 地图档（内容配置的地图目录）：地形场景与 TileSet。它要建 `TileMapLayer` + `TileSet`，
-##   单项就要 4–8 ms，单独一档装，不和菜单／战斗 UI 挤在同一帧。
-## - 后台档（`BACKGROUND_GROUPS`）：角色与怪物 ANI。欢迎页之后才走，不占进度条。
+## - 直接欢迎档：优先加载，进度计入欢迎页。
+## - 节流欢迎档：直接档完成后加载，进度同样计入欢迎页。
+## - 后台档：欢迎页之后继续加载，不占进度条。
+## 每组的目录和文件扩展名由组装层提供。
 ##
 ## 各组根目录展开后互不重叠：扫描某个组时，遇到另一个组的根目录就不再往下走，交给那个组。
 ## 所以即使配置的地图目录嵌套在其他组里，同一份资源也只会在清单里出现一次，
 ## 组的边界也不会因为目录嵌套而被改变。
 
-## 清单按目录扫描，扩展名不带点（与 `String.get_extension()` 的返回形态一致）。
-const SCENE_EXTENSION := "tscn"
-const RESOURCE_EXTENSION := "tres"
-const AUDIO_STREAM_EXTENSION := "ogg"
 ## 导出包里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：扫描前先还原逻辑名，
 ## 否则导出 exe 的预载清单会是空的（编辑器里照旧）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
@@ -27,41 +23,12 @@ const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.g
 ## 取 3 时最坏帧 20–40 ms；这是欢迎页（静态画面＋进度条）可以接受的代价。
 const MAIN_THREAD_LOADS_PER_FRAME := 3
 
-## 共用界面组件：`7fac0bd` 取消 `ui/` 分类后组件按使用方归档，其中 `battle/`、`menu/`、`field/`
-## 已由各自的分组覆盖，这一组只负责 `core/`。
-const GROUP_COMPONENTS := "res://engine"
-## 启动与标题 ANI：`d7d61df` 之后入口是根目录 `main.tscn`，展示与标题模块都在 `prime/`。
-const GROUP_ANI := "res://game/prime"
-const GROUP_AUDIO := "res://content/audio/ogg"
-const GROUP_BATTLE_UI := "res://game/battle"
-const GROUP_MENU := "res://game/menu"
-const GROUP_FIELD := "res://game/field"
-const GROUP_ACTORS := "res://content/actors"
-const GROUP_MONSTERS := "res://content/monsters"
-
-## 第一档：欢迎页期间走完，进度条只反映它。
-const DIRECT_WELCOME_GROUPS := [
-	GROUP_COMPONENTS,
-	GROUP_ANI,
-	GROUP_AUDIO,
-	GROUP_BATTLE_UI,
-	GROUP_MENU,
-	GROUP_FIELD,
-]
-
-## 第二档（欢迎页之后继续后台走，不占用户时间）：角色与怪物 ANI。
-## 怪物 ANI 不能从清单里删——图鉴翻页与技能首次播放靠它。
-const BACKGROUND_GROUPS := [
-	GROUP_ACTORS,
-	GROUP_MONSTERS,
-]
-
 var _roots := PackedStringArray()
 var _paths := PackedStringArray()
 ## 已装载的资源必须**留着强引用**：Godot 的资源缓存只是弱引用，取回后立刻丢掉引用的话资源会被释放、
 ## 缓存条目一起消失，等于没预载。实测（`ResourceLoader.has_cached`）不保留时地图／ANI／音频全部 false。
 var _retained: Array[Resource] = []
-## 直接档（`DIRECT_WELCOME_GROUPS`）的条目数：`_paths` 里这一段之后是地图档。
+## 直接档的条目数：`_paths` 里这一段之后是节流欢迎档。
 var _direct_welcome_total := 0
 ## 欢迎档（直接档 + 地图档）的条目数：进度条的分母，之后是后台档。
 var _welcome_total := 0
@@ -73,14 +40,19 @@ var _planned := false
 var _group_roots := {}
 ## 已经扫过的组根：同一个目录被写进两个档时也只扫一次。
 var _scanned_roots := {}
-var _map_directory: String
+var _direct_groups: Array[Dictionary]
+var _paced_groups: Array[Dictionary]
+var _background_groups: Array[Dictionary]
 
 
-func _init(map_directory: String) -> void:
-	_map_directory = map_directory
+func _init(direct_groups: Array[Dictionary], paced_groups: Array[Dictionary],
+		background_groups: Array[Dictionary]) -> void:
+	_direct_groups = direct_groups
+	_paced_groups = paced_groups
+	_background_groups = background_groups
 
 
-## 清单顺序是测试的回归点：首组是共用 UI 组件，末组是怪物 ANI。
+## 按配置顺序返回各组根目录。
 func roots() -> PackedStringArray:
 	_build()
 	return _roots
@@ -128,8 +100,7 @@ func _load_until(limit: int) -> void:
 		_finished += 1
 
 
-## 直接档装完才开始地图档：地形场景会连带把 `TileSet` 读进来，和菜单／战斗 UI 挤在一帧
-## 会把欢迎页的峰值翻倍。地图档装完后同一帧继续推进后台档。
+## 直接档装完才开始节流欢迎档，避免两档资源挤在同一帧；完成后同一帧继续推进后台档。
 func _load_paced() -> void:
 	if _index < _direct_welcome_total:
 		return
@@ -149,47 +120,38 @@ func release() -> void:
 	_retained.clear()
 
 
-## 扫描扩展到目录里。音频只扫流文件，地图目录同时扫地形场景与资源；其余目录只扫场景。
-func _extensions_of(root: String) -> PackedStringArray:
-	if root == _map_directory:
-		return PackedStringArray([SCENE_EXTENSION, RESOURCE_EXTENSION])
-	match root:
-		GROUP_AUDIO:
-			return PackedStringArray([AUDIO_STREAM_EXTENSION])
-		_:
-			return PackedStringArray([SCENE_EXTENSION])
-
-
 func _build() -> void:
 	if _planned:
 		return
 	_planned = true
-	if _map_directory.is_empty():
-		push_error("Startup preload map directory is not configured")
-		return
-	var paced_welcome_groups := [_map_directory]
 	# 先把所有组根登记下来：扫外层组时要能认出哪个子目录属于别的组。
-	for groups: Array in [DIRECT_WELCOME_GROUPS, paced_welcome_groups, BACKGROUND_GROUPS]:
-		for root: String in groups:
-			_group_roots[root] = true
-	for root in DIRECT_WELCOME_GROUPS:
-		_append_group(root)
+	for groups: Array in [_direct_groups, _paced_groups, _background_groups]:
+		for group: Dictionary in groups:
+			if not group.has("root") or not group.has("extensions") or \
+					not group["root"] is String or group["root"].is_empty() or \
+					not group["extensions"] is PackedStringArray or group["extensions"].is_empty():
+				push_error("Invalid startup preload group: %s" % group)
+				return
+			_group_roots[group["root"]] = true
+	for group in _direct_groups:
+		_append_group(group)
 	_direct_welcome_total = _paths.size()
-	for root in paced_welcome_groups:
-		_append_group(root)
+	for group in _paced_groups:
+		_append_group(group)
 	_welcome_total = _paths.size()
-	for root in BACKGROUND_GROUPS:
-		_append_group(root)
+	for group in _background_groups:
+		_append_group(group)
 
 
 ## 同一个根只扫一次：组表里重复写同一个目录也不会让资源进清单两次。
-func _append_group(root: String) -> void:
+func _append_group(group: Dictionary) -> void:
+	var root: String = group["root"]
 	if _scanned_roots.has(root):
 		return
 	_scanned_roots[root] = true
 	_roots.append(root)
 	var found := PackedStringArray()
-	_collect(root, _extensions_of(root), found)
+	_collect(root, group["extensions"], found)
 	# 排序保证清单确定：`DirAccess` 的枚举顺序不保证稳定。
 	found.sort()
 	_paths.append_array(found)
