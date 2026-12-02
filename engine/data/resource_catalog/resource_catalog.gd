@@ -15,7 +15,7 @@ const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
 ## 记录号是整数的文本源：翻译键的后半段必须是规范整数。
 const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
-## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由 `gameplay.tres` 的 NpcDefinition 索引）。
+## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由玩法记录索引）。
 const EXTERNAL_TEXT_SOURCES := ["npc"]
 ## 地图实体节点放在格子中心，position / 16 还原成格子坐标。
 const CELL := 16.0

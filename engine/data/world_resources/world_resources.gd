@@ -4,7 +4,6 @@ extends RefCounted
 ## Loaders return null on failure; last_error contains the diagnostic (no timing or I/O here).
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const NpcDefinition = preload("res://engine/data/npc_definition/npc_definition.gd")
 
 var map_ids: Array[int] = []
 var event_ids: Array[int] = []
@@ -129,21 +128,27 @@ func npc_bindings() -> Variant:
 		return _fail("玩法数据无法加载：NPC 绑定")
 	var names: Dictionary = _assets.text_messages("npc")
 	var records: Array = []
-	for record: NpcDefinition in data.npcs:
+	for record: Resource in data.npcs:
+		if record == null:
+			return _fail("NPC 绑定记录为空")
+		var id: Variant = record.get("id")
+		var sprite_id: Variant = record.get("field_sprite_id")
+		var interaction: Variant = record.get("interaction_code")
+		var movement_gate: Variant = record.get("idle_movement_gate")
 		# 记录号必须从 0 连续：贴图与说话人名字都按这个序号索引。
-		if record.id != records.size() or record.field_sprite_id < 0 or \
-				record.field_sprite_id > 255 or record.interaction_code < 0 or \
-				record.interaction_code > 255 or record.idle_movement_gate < 0 or \
-				record.idle_movement_gate > 255:
-			return _fail("NPC 绑定记录不合法：id %d" % record.id)
-		var name: Variant = names.get(record.id)
+		if not id is int or not sprite_id is int or not interaction is int or not movement_gate is int:
+			return _fail("NPC 绑定记录字段不合法：%s" % record.resource_path)
+		if id != records.size() or sprite_id < 0 or sprite_id > 255 or interaction < 0 or \
+				interaction > 255 or movement_gate < 0 or movement_gate > 255:
+			return _fail("NPC 绑定记录不合法：id %d" % id)
+		var name: Variant = names.get(id)
 		records.append({
-			"record_index": record.id,
+			"record_index": id,
 			"name_source": "unmapped" if name == null else "verified-mapping",
 			"name_text": name,
-			"field_sprite_id": record.field_sprite_id,
-			"interaction_code": record.interaction_code,
-			"idle_movement_gate": record.idle_movement_gate,
+			"field_sprite_id": sprite_id,
+			"interaction_code": interaction,
+			"idle_movement_gate": movement_gate,
 		})
 	return records
 

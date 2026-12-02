@@ -11,7 +11,7 @@ class_name GameplayData
 @export var passives: Array[PassiveDefinition] = []
 @export var encounters: Array[EncounterDefinition] = []
 @export var script_battles: Array[ScriptBattleDefinition] = []
-@export var npcs: Array[NpcDefinition] = []
+@export var npcs: Array[Resource] = []
 
 
 func item(id: int) -> ItemDefinition:
@@ -34,7 +34,7 @@ func script_battle(id: int) -> ScriptBattleDefinition:
 	return _find(script_battles, id)
 
 
-func npc(id: int) -> NpcDefinition:
+func npc(id: int) -> Resource:
 	return _find(npcs, id)
 
 

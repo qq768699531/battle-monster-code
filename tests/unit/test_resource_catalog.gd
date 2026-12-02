@@ -34,6 +34,27 @@ class FixtureNpcDialogueProvider:
 		return "custom/%d" % npc_id
 
 
+class InvalidNpcRecord:
+	extends Resource
+
+	var id := 0
+	var field_sprite_id := "invalid"
+	var interaction_code := 0
+	var idle_movement_gate := 0
+
+
+class FixtureNpcCatalog:
+	extends Node
+
+	var gameplay := GameplayData.new()
+
+	func load_gameplay_catalog() -> GameplayData:
+		return gameplay
+
+	func text_messages(_source: String) -> Dictionary:
+		return {}
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -254,4 +275,14 @@ func test_dynamic_npc_dialogue_sources_are_supplied_by_content() -> void:
 	assert_eq(field._npc_dialogue_source(27), "custom/27", "动态 NPC 使用内容配置的默认对白")
 	assert_eq(AssetCatalog.npc_dialogue_source(27), "npc/npc0027.cht", "原有默认来源不变")
 	field.free()
+	catalog.free()
+
+
+func test_world_rejects_invalid_npc_record_fields() -> void:
+	var catalog := FixtureNpcCatalog.new()
+	catalog.gameplay.npcs.append(InvalidNpcRecord.new())
+	var world := WorldResources.new()
+	world._assets = catalog
+	assert_null(world.npc_bindings(), "无效的内容记录不会被当成合法 NPC")
+	assert_true(world.last_error.begins_with("NPC 绑定记录字段不合法"), "明确报告无效字段")
 	catalog.free()
