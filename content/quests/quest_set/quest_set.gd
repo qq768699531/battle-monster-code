@@ -4,7 +4,7 @@ extends QuestTable
 ## 每个目录自带定义、文本与对话切片；任务规则由 QuestTable 和 QuestLog 处理。
 ##
 ## 文本仍是 `TextTables` 结构；正文按原键（`qst/qstlist.fxt:<任务号>`、
-## `evt/evtlist.fxt:<事件任务号>`）从 `core/message_stack/zh_CN.tres` 取，
+## `evt/evtlist.fxt:<事件任务号>`）从 `content/text_tables/zh_CN.tres` 取，
 ## 所以拆目录不改变任何翻译键。
 
 const ROOT := "res://content/quests/quest_set"

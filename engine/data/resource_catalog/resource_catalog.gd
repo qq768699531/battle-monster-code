@@ -7,11 +7,9 @@ const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
-const TextSources = preload("res://engine/data/resource_catalog/text_sources.gd")
 ## 导出的 res:// 目录里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：按目录扫描
 ## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
-const TEXT_SOURCES: Dictionary = TextSources.IDS
 const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animation/sprite-origins.tres")
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
 const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
@@ -23,11 +21,13 @@ const SPRITE_FRAMES: Dictionary = SpriteIndex.FRAMES
 const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
 ## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由 `gameplay.tres` 的 NpcDefinition 索引）。
 const EXTERNAL_TEXT_SOURCES := ["npc"]
-const TEXT_TRANSLATION: Translation = preload("res://engine/ui/message_stack/zh_CN.tres")
 ## 地图实体节点放在格子中心，position / 16 还原成格子坐标。
 const CELL := 16.0
 ## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
 @export var quest_text_provider: Script
+## 启动时读取来源清单并注册内容提供的翻译。
+@export var text_source_provider: Script
+@export var text_translation: Translation
 ## 其他文本结构表按来源前缀懒加载；未列出的前缀使用指定的默认表。
 @export var text_table_files: Dictionary[String, String] = {}
 @export_file("*.tres") var text_table_fallback: String = ""
@@ -54,6 +54,8 @@ var _stream_cache: Dictionary = {}
 var _startup_errors: Array[String] = []
 var _text_messages: Dictionary = {}
 var _text_ids: Dictionary = {}
+var _text_source_ids: Dictionary = {}
+var _registered_translation: Translation
 
 
 ## 资源访问使用标识与组装配置：
@@ -64,7 +66,18 @@ var _text_ids: Dictionary = {}
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
 	_load_origins()
-	for key: String in TEXT_TRANSLATION.get_message_list():
+	if text_source_provider == null:
+		_report_error("Text source provider is not configured")
+		return
+	var sources: Variant = text_source_provider.get_script_constant_map().get("IDS")
+	if not sources is Dictionary:
+		_report_error("Text source provider must define an IDS dictionary")
+		return
+	_text_source_ids = sources
+	if text_translation == null:
+		_report_error("Text translation is not configured")
+		return
+	for key: String in text_translation.get_message_list():
 		var parts := key.split(":", true, 1)
 		if parts.size() != 2 or parts[0].is_empty() or parts[1].is_empty():
 			_report_error("Translation key must be source:record_id: %s" % key)
@@ -88,11 +101,14 @@ func _ready() -> void:
 			_report_error("Translation record ID is duplicated: %s" % key)
 			return
 		_text_ids[parts[0]].append(record_id)
-	TranslationServer.add_translation(TEXT_TRANSLATION)
+	_registered_translation = text_translation
+	TranslationServer.add_translation(_registered_translation)
 
 
 func _exit_tree() -> void:
-	TranslationServer.remove_translation(TEXT_TRANSLATION)
+	if _registered_translation != null:
+		TranslationServer.remove_translation(_registered_translation)
+		_registered_translation = null
 
 
 func text_messages(source_id: String) -> Dictionary:
@@ -103,7 +119,7 @@ func text_messages(source_id: String) -> Dictionary:
 		return {}
 	var messages := {}
 	for record_id: Variant in _text_ids[source_id]:
-		messages[record_id] = String(TEXT_TRANSLATION.get_message("%s:%s" % [source_id, record_id]))
+		messages[record_id] = String(text_translation.get_message("%s:%s" % [source_id, record_id]))
 	messages.make_read_only()
 	_text_messages[source_id] = messages
 	return messages
@@ -555,7 +571,7 @@ func _text_payload(source_id: String) -> Variant:
 
 func _has_text_payload(source_id: String) -> bool:
 	# 启动期只查来源清单，不加载正文表；正文在第一次取用时才载入。
-	return TEXT_SOURCES.has(source_id)
+	return _text_source_ids.has(source_id)
 
 
 ## 窗框图集拆分后的帧入口：按原生帧号取图，不再经过 `common/ui_window` 图集。
@@ -645,12 +661,14 @@ func release_audio(resource_id: int) -> void:
 
 
 func get_resource_summary() -> Dictionary:
+	if text_translation == null:
+		_report_error("Text translation is not configured")
 	return {
 		"sprites": _sprite_frame_count(),
 		"sprite_origins": _origins.size(),
 		"map_scenes": _map_scene_count(),
 		"text_tables": _text_ids.size(),
-		"text_messages": TEXT_TRANSLATION.get_message_count(),
+		"text_messages": text_translation.get_message_count() if text_translation != null else 0,
 	}
 
 

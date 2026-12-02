@@ -8,8 +8,8 @@ func before_all() -> void:
 
 
 func test_translation_resource_is_registered() -> void:
-	assert_eq(_assets.TEXT_TRANSLATION.resource_path,
-		"res://engine/ui/message_stack/zh_CN.tres", "唯一可编辑的 Translation 资源")
+	assert_eq(_assets.text_translation.resource_path,
+		"res://content/text_tables/zh_CN.tres", "唯一可编辑的 Translation 资源")
 
 
 func test_menu_messages_resolve_through_translation() -> void:
@@ -24,10 +24,10 @@ func test_translation_bodies_use_color_markup() -> void:
 		_assets.text_message(Msg.SOURCE, Msg.Id.DAMAGE_DISADVANTAGE).begins_with(
 			"[color=#F00000]")], [true, true],
 		"407 保留原生黄 0xFFFF00、408 保留原生红 0xF00000")
-	var keys: Array = _assets.TEXT_TRANSLATION.get_message_list()
+	var keys: Array = _assets.text_translation.get_message_list()
 	var coded: Array[String] = []
 	for key: String in keys:
-		var body := String(_assets.TEXT_TRANSLATION.get_message(key))
+		var body := String(_assets.text_translation.get_message(key))
 		if body.contains("#C") or body.contains("#P"):
 			coded.append(key)
 	assert_true(not keys.is_empty() and coded.is_empty(),

@@ -5,10 +5,14 @@
 [ext_resource type="Script" path="res://content/resource_catalog/animation_scene_paths.gd" id="3_animation"]
 [ext_resource type="Resource" path="res://content/events/event_scripts.tres" id="4_events"]
 [ext_resource type="Resource" path="res://content/world_map/world-map.tres" id="5_world_map"]
+[ext_resource type="Script" path="res://content/text_tables/text_sources.gd" id="6_text_sources"]
+[ext_resource type="Translation" path="res://content/text_tables/zh_CN.tres" id="7_translation"]
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
 quest_text_provider = ExtResource("2_quests")
+text_source_provider = ExtResource("6_text_sources")
+text_translation = ExtResource("7_translation")
 text_table_files = Dictionary[String, String]({
 "npc": "res://content/text_tables/npc.tres",
 "common": "res://content/text_tables/common.tres"

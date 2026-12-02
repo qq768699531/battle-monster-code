@@ -4,7 +4,7 @@ class_name Msg
 ##
 ## 记录号是原生数据里的裸数字，进逻辑前必须在这里起名——`python script\check_conventions.py`
 ## 的 `no-magic-message-id` 会拦住 `text_message("common/msg.fxt", <数字>)` 这种写法。
-## 正文本身在 `assets\translations\zh_CN.tres`（键 `common/msg.fxt:<记录号>`）。
+## 正文由组装层提供的翻译资源保存（键 `common/msg.fxt:<记录号>`）。
 
 ## 文本源标识：`assets\text-tables.tres` 里的源键，即 `text_message()`／`text_messages()` 的
 ## 第一个参数。表由原生 `EFC_fsLoadRES("common/msg.fxt")` 载入（`JC_fxt2Return` 的取值来源），

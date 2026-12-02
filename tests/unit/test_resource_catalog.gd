@@ -12,6 +12,12 @@ class FixtureAnimationSceneProvider:
 		return "res://custom/%s.tscn" % identity
 
 
+class FixtureTextSourceProvider:
+	extends RefCounted
+
+	const IDS := {"custom/example.fxt": true}
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -49,6 +55,7 @@ func test_animation_scene_provider_is_used_by_player() -> void:
 func test_map_discovery_and_loading_share_the_configured_directory() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
+	catalog.text_translation = AssetCatalog.text_translation
 	var world := WorldResources.new()
 	assert_true(world.initialize(catalog, {"scripts": {}}), "从指定目录注册地图")
 	assert_eq(world.map_ids, [37], "仅登记指定目录中存在的地图")
@@ -130,3 +137,25 @@ func test_text_tables_use_configured_paths() -> void:
 	assert_not_null(AssetCatalog.load_text("common/msg.fxt"), "原有文本表仍可加载")
 	catalog.free()
 	fallback_catalog.free()
+
+
+func test_translation_and_source_index_are_supplied_by_content() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.text_source_provider = FixtureTextSourceProvider
+	catalog.text_translation = Translation.new()
+	catalog.text_translation.locale = "zh_CN"
+	catalog.text_translation.add_message("custom/example.fxt:1", "fixture")
+	add_child_autofree(catalog)
+	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
+	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
+	assert_eq(catalog.text_message("custom/example.fxt", 1), "fixture", "使用配置的翻译")
+
+
+func test_missing_text_startup_configuration_is_reported() -> void:
+	var no_provider := ResourceCatalog.new()
+	add_child_autofree(no_provider)
+	assert_push_error("Text source provider is not configured")
+	var no_translation := ResourceCatalog.new()
+	no_translation.text_source_provider = FixtureTextSourceProvider
+	add_child_autofree(no_translation)
+	assert_push_error("Text translation is not configured")

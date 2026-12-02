@@ -78,7 +78,7 @@ godot --headless --path . --import
 ## 文本表
 
 正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余单文件与默认表在资源目录组装场景中登记；
-启动只加载来源清单 `core/text_sources.gd`（149 个 id，不含正文）：
+启动只加载来源清单 `content/text_tables/text_sources.gd`（149 个 id，不含正文）：
 
 | 来源前缀 | 文件 | 体量 |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ godot --headless --path . --import
 `QuestSet.build_text(prefix)` 在首次取用某前缀时把切片合并回一份 `TextTables`，
 `ResourceCatalog.text_message(source, id)` 接口不变；翻译键仍是
 `qst/qstlist.fxt:<任务号>`、`evt/evtlist.fxt:<事件任务号>`、`qst/qstNNNN.cht:组/记录`。
-正文继续在 `core/message_stack/zh_CN.tres`，拆表时 149 条逐条比对 sha1 一致。
+正文继续在 `content/text_tables/zh_CN.tres`，拆表时 149 条逐条比对 sha1 一致。
 
 ## quest_set：任务数据目录化
 
@@ -249,7 +249,7 @@ battle/
 `field/field_action`、`field/food_recipes`、`field/quest_goals`、`field/quest_mark`、
 `field/quests_def`、`field/shop_table`、`main/event_scripts`、`menu/item_kind`、
 `menu/slot_frame`、`menu/slot_frames`、`menu/slot_grade`、`menu/world_map_data`。
-`audio/` 的散落文件收进 `audio/audio_manager/`，`core/text_sources.gd` 并入
+`audio/` 的散落文件收进 `audio/audio_manager/`，`text_sources.gd` 曾并入
 `core/resource_catalog/`，`core/window_frame/frames/` 的图片平铺回模块根。
 
 ## 一个模块一张图
