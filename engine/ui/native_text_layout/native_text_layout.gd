@@ -35,6 +35,35 @@ static func single_line_position(font: Font, text: String, at: Vector2, anchor: 
 	return at
 
 
+## 原生 `JC_fntGetSPACE`／`JC_fntDrawText:284-289` 量宽时跳过控制码；
+## 颜色标记不占宽度，跨行时闭合并在下一行重新打开颜色。
+static func wrap_text(text: String, width: float, font: Font, font_size: int) -> Array[String]:
+	var lines: Array[String] = []
+	for paragraph: String in text.split("\n", true):
+		var line := ""
+		var visible := ""
+		var open := ""
+		var cursor := 0
+		while cursor < paragraph.length():
+			var token := markup_token_at(paragraph, cursor)
+			if not token.is_empty():
+				line += token
+				open = "" if token == COLOR_SPAN_CLOSE else token
+				cursor += token.length()
+				continue
+			var character := paragraph[cursor]
+			if not visible.is_empty() and font.get_string_size(
+					visible + character, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+				lines.append(line if open.is_empty() else line + COLOR_SPAN_CLOSE)
+				line = open
+				visible = ""
+			line += character
+			visible += character
+			cursor += 1
+		lines.append(line)
+	return lines
+
+
 ## 从 `cursor` 起的一个颜色标记；不是标记时返回空串。折行与量宽度共用一个文法。
 static func markup_token_at(text: String, cursor: int) -> String:
 	if text.substr(cursor, COLOR_SPAN_CLOSE.length()) == COLOR_SPAN_CLOSE:

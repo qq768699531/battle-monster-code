@@ -33,3 +33,12 @@ func test_single_line_anchor_positions() -> void:
 		"中心标题的横纵锚点保持不变")
 	assert_eq(lower_right - origin, Vector2(-line.get_size().x, -cell),
 		"右下锚点保持不变")
+
+
+func test_wrapping_preserves_color_across_lines() -> void:
+	var lines := Layout.wrap_text("[color=#FF0000]AB[/color]", 1.0,
+		PrimeLayout.UI_FONT, PrimeLayout.FONT_SIZE)
+	assert_eq(lines, ["[color=#FF0000]A[/color]", "[color=#FF0000]B[/color]"],
+		"折行时颜色跨度在每行闭合并重开")
+	assert_eq(PrimeLayout.wrap_text("[color=#FF0000]AB[/color]", 1.0, PrimeLayout.UI_FONT),
+		lines, "页面继续使用同一份折行规则")

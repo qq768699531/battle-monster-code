@@ -11,7 +11,7 @@ extends Control
 ##
 ## 页脚本继承本件，只传正文与形态；窗框开合、正文折行、点线与按键摆位、光标与落键都在这里：
 ## - 窗高：`ConfirmLayout.select_size(width, 折行数)`（两个入口同一个公式，`+33 + n11`）；
-## - 正文：`Layout.wrap_text(text, width − 16, UI_FONT)` 折行后交给 `text_line_list`，顶在 `(8, 11)`；
+## - 正文：`TextLayout.wrap_text` 折行后交给 `text_line_list`，顶在 `(8, 11)`；
 ## - 点线：正文末行下 5 px，`x + 4` 起、长 `宽 − 8`、1 px 高；
 ## - 按键：点线下 5 px、44×16，是／否分别居中于 `宽/4` 与 `3×宽/4`，确定键居中；
 ## - 落键：方向键换光标（`move_selection`），OK 把当前光标当答案（`accept`），CLR 在选择页等价「否」；
@@ -33,8 +33,7 @@ const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd"
 ## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处：通用对话框与消息栈、对话正文共用。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
-## 正文折行与字号：与窗框组件共用同一份 `Layout`（`Layout.wrap_text`／`UI_FONT`／`FONT_SIZE`）。
-const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## 两个绘制入口：`DrawOk` 一颗确定键、`DrawSelect` 是／否两颗。
@@ -263,7 +262,8 @@ func _present(text: String, form: Form, selected: int) -> void:
 	_body = text
 	_selected = 1 if selected != 0 else 0
 	var styled := TextMarkup.to_markup(text)
-	var lines: Array[String] = Layout.wrap_text(styled, width - ConfirmLayout.WRAP_INSET, Layout.UI_FONT)
+	var lines: Array[String] = TextLayout.wrap_text(styled, width - ConfirmLayout.WRAP_INSET,
+		UI_THEME.default_font, UI_THEME.default_font_size)
 	# 带段色的行交给 `native_label` 画彩色字形，其余行走原来的 `Plain` 标签；两边都不再自己扫控制码。
 	var plain_lines: Array[String] = []
 	var rich_lines: Array = []
@@ -272,7 +272,7 @@ func _present(text: String, form: Form, selected: int) -> void:
 		if not line.contains(TextMarkup.COLOR_SPAN_OPEN_PREFIX):
 			rich_lines.append({})
 			continue
-		var layout := TextLayout.layout(line, Layout.UI_FONT, Layout.FONT_SIZE, 0.0, false)
+		var layout := TextLayout.layout(line, UI_THEME.default_font, UI_THEME.default_font_size, 0.0, false)
 		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
 	if not header:
 		window.window_size = ConfirmLayout.select_size(width, lines.size())

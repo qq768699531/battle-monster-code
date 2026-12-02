@@ -30,34 +30,9 @@ static var UI_FONT: Font:
 	get: return UI_THEME.default_font
 
 
-## 折行按**可见正文**量宽度：颜色标记零宽（原生 `JC_fntGetSPACE`／`JC_fntDrawText:284-289`
-## 量宽时同样跳过控制码）。跨行的颜色跨度在行尾收、下一行行首重开，保证每行标记自成闭合
-## （`NativeTextLayout` 会拒绝未闭合的跨度）。
+## 折行按可见正文量宽度；颜色跨度处理由 NativeTextLayout 负责。
 static func wrap_text(text: String, width: float, font: Font) -> Array[String]:
-	var lines: Array[String] = []
-	for paragraph: String in text.split("\n", true):
-		var line := ""
-		var visible := ""
-		var open := ""
-		var cursor := 0
-		while cursor < paragraph.length():
-			var token := TextLayout.markup_token_at(paragraph, cursor)
-			if not token.is_empty():
-				line += token
-				open = "" if token == TextLayout.COLOR_SPAN_CLOSE else token
-				cursor += token.length()
-				continue
-			var character := paragraph[cursor]
-			if not visible.is_empty() and font.get_string_size(
-					visible + character, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x > width:
-				lines.append(line if open.is_empty() else line + TextLayout.COLOR_SPAN_CLOSE)
-				line = open
-				visible = ""
-			line += character
-			visible += character
-			cursor += 1
-		lines.append(line)
-	return lines
+	return TextLayout.wrap_text(text, width, font, FONT_SIZE)
 
 
 ## 正文可用宽：内容框宽加上 `Lines` 控件自身的左右内缩（各页把正文左右留白写在场景偏移里）。
