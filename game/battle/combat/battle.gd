@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://engine/data/monster_traits/monster_traits.gd"
 class_name BattleModel
 ## Battle60 战斗模型（纯逻辑）：出战队伍、行动、伤害与胜负判定。
 ## 不持有任何视图；界面由 battle_view 消费这里的结果。
@@ -180,37 +180,6 @@ enum AiTargetGroup {
 ## `rand()%100 < passives[64]`（`0x34dfe`），命中就把同一支刚写的 `ext[536]` 清回 0
 ## （`0x34e20`）——「这一手技能不用补普攻」，AI 因此可以连着放技能。
 const SKILL_BACKOFF_PASSIVE := 64
-## 原生 `Ball_stdSet` 建记录时把 `brain_limit`（+0x2C）写死 99，`brain_current`（+0x2B）
-## 由调用方给：事件 `Evt_stdPROC` 的 0x1F 传 0，驯化 `Game_Monster_Enchant_Proc`
-## 成功时 +1、失败时把上限压到当前值（`Ball_stdBrain`）。`Ball_stdBasic` 的
-## 六项数值里每一处 `level + brain_current` 都含它。
-const BRAIN_LIMIT := 99
-const BRAIN_CURRENT_INITIAL := 0
-
-## 性格（原生 `nickname_code` 0..6）对六项能力的 ±1 偏置表，逐字节等于
-## `Ball_stdNickAbils` 的 42 字节表（行＝性格、列＝atk1／def1／atk2／def2／HP／速度）。
-## 基础值在 `make_ball` 里进 `Ball_stdBasic`（`2 × (… ± 1 + 觉醒)`），伤害那一侧
-## 由 `effective_stat` 按 `Param_atk1DAMAGE` 一族补 `偏置 × 值 / 20`。
-const NICKNAMES := [
-	[0, 0, 0, 0, 0, 0], [1, -1, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 0],
-	[0, 0, 1, -1, 0, 0], [0, 0, -1, 1, 0, 0], [0, 0, 0, 0, -1, 1],
-	[0, 0, 0, 0, 1, -1],
-]
-## 「性格未指定」：`Ball_stdSet` 建记录时对最后一个实参 `nickname_code` 只有两种处理
-## ——`nickname_code >= 0` 就照抄写进记录，否则写 `EFC_mainGetRAND() % 7`。所以原生记录里
-## **永远不会留负数**，-1 只表示「让 Ball_stdSet 自己掷」。事件建怪 `Evt_stdPROC`
-## 的 0x1F 就是传 -1（调用点 `0x7ED80`）。
-## 越界正数（7..127）原生不夹取、照原样存进记录，由消费者各自回落：`Ball_stdNickAbils` 行 18
-## 按 `n6 <= 6 ? n6 : 0` 取**第 0 行**（六项全 0，不是夹到 6），`Ball_stdNickText` 行 17-21
-## 按 `n6 > 6` 返回空串（不显示性格名）。取值统一走 `nickname_bias_row`，越界值不在 `make_ball` 里被修正。
-const NICKNAME_UNSPECIFIED := -1
-
-
-## 原生 `EFC_mainGetRAND() % 7`：缺记录时掷一个合法性格号（行数就是 `NICKNAMES` 的 7 行）。
-static func roll_nickname(roll: Callable) -> int:
-	return int(roll.call(NICKNAMES.size()))
-
-
 ## `native_arguments` 就是 `Ball_stdSet` 的十项构造实参（`make_ball` 的 `args` 逐项拆开）：
 ## `+6` 是标准被动号（被动槽 0 的 `definition_id`）、`+7` 是它的等级。
 ## 原生 `Param_atkPASSIVE` 的「被动发动」提示要用这个号查被动记录名（`Item_datBasic` 类型 31
@@ -223,20 +192,6 @@ const ARGUMENT_PASSIVE_LEVEL := 7
 ## 被动等级为 0（没有被动）时仍是记录号，调用方自己按需要判空。
 static func passive_id_of(ball: Dictionary) -> int:
 	return int(ball.native_arguments[ARGUMENT_PASSIVE_ID])
-
-
-## `Ball_stdSet` 的缺省规则（行 36-39：`nickname_code >= 0` 照抄、否则写 `EFC_mainGetRAND() % 7`）：
-## 负值由建记录的人自己掷，落到球上的值因此恒 >= 0。构造方（野外降级球、事件建怪、脚本战斗、
-## 公会战）都从这里取，不要直接写 -1 穿过 `make_ball`。
-static func nickname_or_roll(nickname: int, roll: Callable) -> int:
-	return nickname if nickname >= 0 else roll_nickname(roll)
-
-
-## 性格偏置的取值（原生 `Ball_stdNickAbils` 行 18）：`*((char *)v3 + 6 * (n6 <= 6 ? n6 : 0) + n5)`。
-## `n6` 在原生是无符号，越界正数（7..127）与负数都落到**第 0 行**（六项全 0），不是夹到末行。
-## 负数本不该出现在已建好的球上（`Ball_stdSet` 只写 0..6），构造方用 `nickname_or_roll` 先掷。
-static func nickname_bias_row(nickname: int) -> Array:
-	return NICKNAMES[nickname if nickname >= 0 and nickname < NICKNAMES.size() else 0]
 
 
 ## 每个物种的动作分段（`animation_id` 序列、命中帧、分身）来自

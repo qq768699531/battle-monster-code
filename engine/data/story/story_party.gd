@@ -86,8 +86,8 @@ func _recruit_starter(index: int) -> bool:
 	for species: int in recruits:
 		_add_monster(catalog, {"species": species, "level": STARTER_LEVEL,
 			"nativeArguments": [species, STARTER_LEVEL, STARTER_AWAKENED, STARTER_MASTERY_VALUE, 0],
-			"nickname": Battle.roll_nickname(_story._roll), "experience": 0, "feel": 0, "food": ItemEffect.FOOD_MAX,
-			"brainCurrent": Battle.BRAIN_CURRENT_INITIAL, "brainLimit": Battle.BRAIN_LIMIT})
+			"nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0, "feel": 0, "food": ItemEffect.FOOD_MAX,
+			"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT})
 	var party: Array = []
 	for offset in recruits.size():
 		party.append(first + offset)

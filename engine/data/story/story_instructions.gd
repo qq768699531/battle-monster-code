@@ -496,9 +496,9 @@ func _op_add_monster(p: Array) -> bool:
 	# 同一支 `Ball_stdSet`：`feel_value` 与 `brain_current` 都传 0、`food_value` 写死 100、
 	# `brain_limit` 写死 99（`Evt_stdPROC` 的 0x1F 分支）。
 	_story._party._add_monster(catalog, {"species": p[0], "level": p[1],
-		"nativeArguments": p.duplicate(), "nickname": Battle.roll_nickname(_story._roll), "experience": 0,
+		"nativeArguments": p.duplicate(), "nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0,
 		"feel": 0, "food": ItemEffect.FOOD_MAX,
-		"brainCurrent": Battle.BRAIN_CURRENT_INITIAL, "brainLimit": Battle.BRAIN_LIMIT})
+		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT})
 	# 原生事件建球同样经 `Ball_stdAddEx`，入包后清点一次精灵袋。
 	_story._quests._check_monster_quest(int(p[0]))
 	# 原生 `Evt_stdPROC:1079-1081`：入包后再 `Ball_stdPartyOn`——第 3 个出战位

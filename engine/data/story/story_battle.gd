@@ -139,9 +139,9 @@ func _start_battle(id: int) -> bool:
 	var balls: Array = []
 	for index in range(6):
 		# 对手侧没有记录，按 `Ball_stdSet` 掷一个；我方侧照抄记录里的性格，缺记录时同样掷一次。
-		var nickname := Battle.NICKNAME_UNSPECIFIED if index < 3 else int(
-			_story.progress["monsters"][_story._battle_order[index - 3]].get("nickname", Battle.NICKNAME_UNSPECIFIED))
-		nickname = Battle.nickname_or_roll(nickname, _story._roll)
+		var nickname := MonsterTraits.NICKNAME_UNSPECIFIED if index < 3 else int(
+			_story.progress["monsters"][_story._battle_order[index - 3]].get("nickname", MonsterTraits.NICKNAME_UNSPECIFIED))
+		nickname = MonsterTraits.nickname_or_roll(nickname, _story._roll)
 		var member_slots: Array = []
 		if index >= 3:
 			member_slots = _story.progress["monsters"][_story._battle_order[index - 3]].get("passiveSlots", [])

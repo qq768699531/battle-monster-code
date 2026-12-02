@@ -1,11 +1,20 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
+const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
+
+
+func test_monster_traits_are_shared_with_battle() -> void:
+	var roll := func(limit: int) -> int: return limit - 1
+	assert_eq(MonsterTraits.nickname_or_roll(-1, roll), Battle.nickname_or_roll(-1, roll),
+		"剧情建档与战斗使用相同性格掷骰")
+	assert_eq(MonsterTraits.nickname_or_roll(8, roll), 8, "越界正数原样记录")
+	assert_eq(MonsterTraits.nickname_bias_row(8), [0, 0, 0, 0, 0, 0], "消费时回落中性")
 
 
 func test_legacy_suite() -> void:
