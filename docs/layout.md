@@ -6,7 +6,7 @@
 ```text
 engine/          通用组件与游戏基础系统
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
-  data/          装载与索引、存档、剧情运行时、事件表结构、地图及效果规则、任务规则、属性成长和道具分类
+  data/          装载与索引、存档、剧情运行时、事件表结构、地图及效果规则、任务规则、图鉴记录、属性成长和道具分类
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
 game/            玩法模块（每个模块内部按子域分组）
@@ -42,6 +42,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 `content/resource_catalog/` 注入。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
+图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
 任务页面及剧情交互仍在各自原位置，
 其他系统及资源目录的其他内容依赖尚未完成拆分。
 

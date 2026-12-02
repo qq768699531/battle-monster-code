@@ -15,7 +15,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 
-const Book = preload("res://game/menu/book/book_model/book_model.gd")
+const Book = preload("res://engine/data/book_records/book_records.gd")
 
 const MapEffectCatalog = preload("res://engine/data/map_effect/map_effect.gd")
 

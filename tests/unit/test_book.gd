@@ -7,8 +7,22 @@ extends "res://tests/unit/gut_case.gd"
 ##   不按真实时间等 `WindowTransition`。
 
 const BookScene = preload("res://game/menu/book/book.tscn")
+const BookRecords = preload("res://engine/data/book_records/book_records.gd")
+const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
 const Story = preload("res://engine/data/story/story.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
+
+
+func test_record_rules_are_shared_with_book_page() -> void:
+	var progress := {}
+	assert_true(BookRecords.discover_monster(progress, 1004), "变异物种按基础编号登记")
+	assert_true(BookRecords.discover_item(progress, 4003), "技能书登记")
+	assert_eq(BookModel.records(progress), {"monsters": [4], "skills": [3]},
+		"页面模型读取基础层写入的同一份记录")
+	assert_false(BookRecords.set_records(progress, {"monsters": [132], "skills": []}),
+		"非法记录整份拒绝")
+	assert_eq(BookModel.records(progress), {"monsters": [4], "skills": [3]},
+		"拒绝后原记录不变")
 
 
 func test_pages_expose_window_transition() -> void:

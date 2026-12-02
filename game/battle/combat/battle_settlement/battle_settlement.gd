@@ -15,7 +15,7 @@ class_name BattleSettlement
 ## 掉落表全部是 .rodata 固定表（0x97940–0x97BB8），没有可导出数据源，这里逐字节照抄。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
-const Book = preload("res://game/menu/book/book_model/book_model.gd")
+const Book = preload("res://engine/data/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
