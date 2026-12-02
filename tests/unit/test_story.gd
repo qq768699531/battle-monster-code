@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const Story = preload("res://engine/data/story/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const FieldMap = preload("res://game/field/map/map.gd")
+const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const StoryMusic = preload("res://engine/data/story/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
@@ -44,6 +45,9 @@ class FixtureProvider extends RefCounted:
 
 	func load_gameplay() -> GameplayData:
 		return gameplay
+
+	func load_box_drops() -> Resource:
+		return AssetCatalog.box_drop_tables
 
 
 class FakeSettlement extends RefCounted:
@@ -368,6 +372,28 @@ func test_map_box_open() -> void:
 	assert_true(not story.open_box(7, false).get("ok", false) and
 		Story.validate_progress(story.progress, 0),
 		"the same chest cannot be opened twice and the opened list stays valid")
+	var original: Resource = AssetCatalog.box_drop_tables
+	var changed := original.duplicate(true)
+	changed.interior[0] = [1003, 2]
+	AssetCatalog.box_drop_tables = changed
+	var custom: Dictionary = story.open_box(8, true)
+	assert_eq([custom.item.id, custom.item.count], [1003, 2], "室内宝箱使用内容配置")
+	changed.outdoor.clear()
+	var before: Dictionary = story.progress.duplicate(true)
+	assert_eq(story.open_box(9, false), {"ok": false, "error": "宝箱奖励表为空"})
+	assert_push_error("宝箱奖励表为空")
+	assert_eq(story.progress, before, "奖励表无效时不记录开启或发奖")
+	AssetCatalog.box_drop_tables = original
+
+
+func test_map_box_uses_world_resource_provider() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story = Story.new(resources, Story.initial_progress(0, 2), StoryBattle,
+		func(_limit: int) -> int: return 0)
+	var result: Dictionary = story.open_box(7, false)
+	assert_true(result.ok and result.item.id == 1003 and result.item.count == 5)
+	story.dispose()
 
 
 ## T-C2 任务槽：`ParamData.quests[11]`（槽 0 公会任务、1..10 普通任务）的接取／推进／完成，

@@ -6,7 +6,8 @@ class_name StoryRuntime
 ## 本文件保留运行时状态、生命周期、音乐效果以及给表现层／测试的转发门面。
 ## 有状态模块在构造时注入 `_story`；音乐选择是无宿主引用的纯规则。
 ## 转发段列在文件末尾。
-## Provider 约定：同步的 load_map／load_event／load_dialogue／load_gameplay，返回 Resource（载荷在 meta "payload"）。
+## Provider 约定：同步的 load_map／load_event／load_dialogue／load_gameplay／load_box_drops；
+## 地图、事件和对话 Resource 的载荷在 meta "payload"，玩法和宝箱表为 typed Resource。
 ## 战斗适配器由组装方传入 Script，构造时接收本宿主；必须提供剧情战斗门、结算、建球和 release 方法。
 ## 效果队列：initialize／advance 之后 drain；对话与移动用 complete_effect(id) 确认，
 ## 镜头用 complete_camera(id)，战斗用 complete_battle(id)。advance(delta) 的 delta 是秒；

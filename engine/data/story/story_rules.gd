@@ -597,13 +597,3 @@ static func shop_sell_price(record: ItemDefinition, quantity: int) -> int:
 	if record.purchase_price < 0:
 		return 0
 	return quantity * int(int(record.purchase_price) / 2)
-
-
-## 原生 `Battle_Drop_BOX`：`rand() % 表长` 抽一条 `(道具号, 数量)`。
-## 选表看该地图在世界地图记录里的列号（`Map_worldGET` 的 +38）：> 99（室内层）用 27 条表，
-## 其余用 22 条表。表里的 26000 是组 26 伪道具（`Item_stdAdd` 的 `Param_moneySET`），
-## 抽到它等于发这笔钱；入包失败（包满等）时按原生的「什么都没有」（msg.fxt:94）处理。
-static func box_drop(interior: bool, roll: int) -> Dictionary:
-	var table: Array = BOX_DROPS_INTERIOR if interior else BOX_DROPS_OUTDOOR
-	var row: Array = table[clampi(roll, 0, table.size() - 1)]
-	return {"id": int(row[0]), "count": int(row[1])}

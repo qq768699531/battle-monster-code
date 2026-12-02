@@ -64,6 +64,12 @@ func load_gameplay() -> GameplayData:
 	return gameplay()
 
 
+func load_box_drops() -> Resource:
+	if not _begin_load():
+		return null
+	return _assets.box_drop_tables
+
+
 func load_map(id: int) -> Variant:
 	return map(id)
 

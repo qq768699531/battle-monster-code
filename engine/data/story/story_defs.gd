@@ -16,6 +16,7 @@ const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.g
 const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
 const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")
 const MapCollision = preload("res://engine/data/map_collision/map_collision.gd")
+const BoxDropTables = preload("res://engine/data/box_drop_tables/box_drop_tables.gd")
 
 const Book = preload("res://engine/data/book_records/book_records.gd")
 
@@ -344,23 +345,6 @@ const GUILD_CODE_INITIAL := 99
 const WARP_SAVED_MAP_INITIAL := 0
 
 const WARP_SAVED_TILE_INITIAL := 0
-
-## 原生 `Battle_Drop_BOX` 的两张 (道具号, 数量) 表（.rodata 0x97BB8／0x97C10）。
-## 选哪张看该地图在世界地图记录里的列号（`Map_worldGET` 的 +38）：> 99 是室内层。
-const BOX_DROPS_OUTDOOR := [
-	[1003, 5], [1004, 5], [1006, 5], [1007, 3], [1017, 3], [1037, 5],
-	[1019, 1], [1020, 1], [1021, 1], [1022, 1], [1023, 1], [1024, 1],
-	[5000, 5], [7000, 1], [7004, 1], [7006, 1], [7013, 1], [7019, 1], [7020, 1],
-	[26000, 1000], [26000, 2000], [26000, 3000],
-]
-
-const BOX_DROPS_INTERIOR := [
-	[1003, 5], [1004, 5], [1006, 5], [1007, 5], [1017, 5],
-	[1019, 1], [1020, 1], [1021, 1], [1022, 1], [1023, 1], [1024, 1],
-	[7000, 1], [7002, 1], [7004, 1], [7005, 1], [7006, 1], [7007, 1],
-	[7009, 1], [7010, 1], [7013, 1], [7014, 1], [7019, 1], [7020, 1],
-	[26000, 2000], [26000, 3000], [26000, 4000], [26000, 5000],
-]
 
 ## 主角流派的唯一存档键（原生 `ParamData.preferred_mastery_index`，一个整数）。建档时
 ## `Param_stdInit` 直接写 `EFC_mainGetRAND() % 6`，之后只有 `Game_Character_Select_mKeyPressed`

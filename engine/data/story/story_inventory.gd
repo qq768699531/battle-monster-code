@@ -238,13 +238,26 @@ func box_opened(map_id: int) -> bool:
 ## 原生 `Field_Box_mRun`（相位 4→6）：先把该地图的宝箱记为已开
 ## （`Map_boxSetExist(map_id, 0)` 置位），再 `Battle_Drop_BOX` 抽一件道具入包。
 ## 包满或目录里没有该道具时原生只显示 msg.fxt:94，宝箱同样算开过。
+## `Battle_Drop_BOX` 从室内／室外内容表等概率抽取一项，再写已开启标记。
 func open_box(map_id: int, interior: bool) -> Dictionary:
 	if _story._disposed or _story.progress.is_empty():
 		return {"ok": false, "error": "存档尚未载入"}
 	if box_opened(map_id):
 		return {"ok": false, "error": "该地图的宝箱已经开过"}
-	var table_size := BOX_DROPS_INTERIOR.size() if interior else BOX_DROPS_OUTDOOR.size()
-	var drop: Dictionary = box_drop(interior, _story._roll(table_size))
+	if _story._provider == null or not _story._provider.has_method("load_box_drops"):
+		push_error("资源接口缺少 load_box_drops")
+		return {"ok": false, "error": "资源接口缺少 load_box_drops"}
+	var tables := _story._provider.load_box_drops() as BoxDropTables
+	if tables == null:
+		push_error("宝箱奖励表未配置或类型无效")
+		return {"ok": false, "error": "宝箱奖励表未配置或类型无效"}
+	var table_error := tables.validation_error()
+	if not table_error.is_empty():
+		push_error(table_error)
+		return {"ok": false, "error": table_error}
+	var table: Array = tables.interior if interior else tables.outdoor
+	var row: Array = table[_story._roll(table.size())]
+	var drop := {"id": int(row[0]), "count": int(row[1])}
 	var boxes: Array = _story.progress.get("openedBoxes", [])
 	boxes.append(map_id)
 	boxes.sort()
