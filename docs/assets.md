@@ -195,10 +195,11 @@ monsters/mon2/m_b_001_1/
 battle/battle/passives.tres   与 battle.tscn / battle.gd 同级
 ```
 
-NPC 表（52 条 `NpcDefinition`）仍是一个对象一个文件：
+NPC 表（52 条 `NpcDefinition`）仍是一个对象一个文件；记录类型位于
+`engine/data/npc_definition/`，具体记录位于 `content/actors/`：
 
 ```text
-actors/npc/objects/<id>/<id>.tres
+content/actors/{hero,npc}/<角色>/<id>.tres
 ```
 
 ## battle 的模块划分

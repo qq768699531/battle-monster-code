@@ -28,6 +28,8 @@ func test_gameplay_tables_are_supplied_by_content() -> void:
 	if data != null:
 		assert_eq(data.items.size(), 1, "使用替换后的道具表")
 		assert_eq(data.items[0].id, 987654, "替换表的记录保留")
+		assert_eq(data.npcs.size(), 52, "内容层的 NPC 记录仍可加载")
+		assert_eq(data.npcs[0].id, 0, "NPC 记录编号不变")
 		assert_eq(catalog.load_gameplay_catalog(), data, "重复加载使用同一份缓存")
 	catalog.free()
 

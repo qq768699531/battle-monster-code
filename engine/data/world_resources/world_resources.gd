@@ -4,7 +4,7 @@ extends RefCounted
 ## Loaders return null on failure; last_error contains the diagnostic (no timing or I/O here).
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const NpcDefinition = preload("res://game/field/actors/npc_definition/npc_definition.gd")
+const NpcDefinition = preload("res://engine/data/npc_definition/npc_definition.gd")
 
 var map_ids: Array[int] = []
 var event_ids: Array[int] = []
