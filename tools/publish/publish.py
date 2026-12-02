@@ -17,7 +17,8 @@
 
     ssh <user>@<host> "rm -rf <目录> && mv <目录>.previous <目录>"
 
-nginx 站点（HTTPS + COOP/COEP 隔离头）是一次性配置，脚本不碰。
+nginx 站点是一次性配置，脚本不碰：HTTPS 必须有（单线程包也校验 secure context），
+COOP/COEP 隔离头对单线程包不是启动必需项，但服务器上照发。
 """
 
 from __future__ import annotations

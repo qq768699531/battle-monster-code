@@ -33,8 +33,11 @@ python tools\publish\publish.py D:\build\web
    pck 要以 56MB 原样下载），并把属主改成 `nginx`、目录 755 / 文件 644；
 3. 原子换目录：旧目录改名成 `<目录>.previous`，临时目录改名成正式目录；换名失败自动换回去。
 
-站点需要 HTTPS + COOP/COEP 隔离头（线程版 Web 包要求 secure context 才能拿到
-`SharedArrayBuffer`），那是服务器上的一次性配置，脚本不碰。
+站点必须是 **HTTPS**：单线程包不读 `SharedArrayBuffer`，但引擎启动仍校验 secure context
+（不是 HTTPS 会直接报「Secure Context」），PWA 的 service worker 也要求安全上下文。
+COOP/COEP 隔离头不是启动必需项：预设开着 `progressive_web_app/ensure_cross_origin_isolation_headers`，
+引擎启动后会无条件注册 service worker 并由它给缓存响应补这两个头，服务器照发即可，
+`variant/thread_support` 重开时才重新变成硬性要求。这些都是服务器上的一次性配置，脚本不碰。
 
 ## 回滚
 
