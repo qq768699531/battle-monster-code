@@ -15,7 +15,6 @@ const ICON_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29, 10]
 enum PanelKey {
 	MIDDLE = 48,
 }
-const NUMBER_WIDTHS := [6, 3, 6, 6, 6, 6, 6, 6, 6, 6, 4, 8, 5, 5, 3, 5]
 
 
 static func control_rect(control: Control, parent: Rect2i = Rect2i()) -> Rect2i:

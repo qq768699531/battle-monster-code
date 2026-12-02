@@ -2,7 +2,7 @@ extends Control
 ## 用原数字图集拼接数值文本，保持原生字距与符号。
 
 const Glyph = preload("res://engine/ui/atlas_glyph/atlas_glyph.tscn")
-const UI = preload("res://game/prime/ui/layout/layout.gd")
+const NUMBER_WIDTHS := [6, 3, 6, 6, 6, 6, 6, 6, 6, 6, 4, 8, 5, 5, 3, 5]
 const SYMBOL_DIGITS := {".": 10, "/": 10, "%": 11, "+": 12, "-": 13, ":": 14, "X": 15}
 @export var sprite_id := "common/ui_number/frame-000"
 @export var source_y := 14
@@ -35,11 +35,11 @@ func present(text: String, row: int = 0) -> void:
 			continue
 		var character := text[index]
 		var digit: int = SYMBOL_DIGITS.get(character, text.unicode_at(index) - 48)
-		var width: int = (1 if digit == 10 else 5) if fixed_advance > 0 else UI.NUMBER_WIDTHS[digit]
+		var width: int = (1 if digit == 10 else 5) if fixed_advance > 0 else NUMBER_WIDTHS[digit]
 		source_x = 5 * digit if fixed_advance > 0 else 0
 		if fixed_advance == 0:
 			for preceding in range(digit):
-				source_x += UI.NUMBER_WIDTHS[preceding]
+				source_x += NUMBER_WIDTHS[preceding]
 		var atlas := AtlasTexture.new()
 		atlas.atlas = texture
 		atlas.region = Rect2(source_x, source_y + glyph_height * row, width, glyph_height)
