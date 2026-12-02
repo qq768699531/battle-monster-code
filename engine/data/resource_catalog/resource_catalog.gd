@@ -40,6 +40,7 @@ const CELL := 16.0
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
 @export var battle_drop_tables: Resource
+@export var encounter_weights: Resource
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}

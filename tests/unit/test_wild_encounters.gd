@@ -6,6 +6,25 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const EncounterDefinition = preload("res://game/field/encounters/encounter_definition/encounter_definition.gd")
 
 
+class DynamicStory extends RefCounted:
+	var catalog: GameplayData
+	var encounter_level := 0
+	var encounter_pool: Array = []
+	var map := {"id": 97}
+
+	func _init(data: GameplayData) -> void:
+		catalog = data
+
+	func _gameplay() -> GameplayData:
+		return catalog
+
+	func _player_level() -> int:
+		return 25
+
+	func _roll(_limit: int) -> int:
+		return 0
+
+
 func _monster(point: Vector2, state: int = 5) -> Dictionary:
 	return {"id": 10024, "species": 24, "x": point.x / 16, "y": point.y / 16,
 		"action": state, "direction": 32, "emotion": null,
@@ -48,6 +67,19 @@ func test_dynamic_pool() -> void:
 		[32, 35, 30, 2, 1], "player level 25 uses the row-2 rarity weights")
 	assert_eq(pool.map(func(entry: EncounterEntry) -> int: return entry.species),
 		[40, 41, 42, 43, 44], "each non-zero rarity column picks its own grade")
+	var original: Resource = AssetCatalog.encounter_weights
+	var changed := original.duplicate(true)
+	changed.rows[2] = [0, 0, 0, 0, 0, 7]
+	AssetCatalog.encounter_weights = changed
+	var custom: Array = encounter.dynamic_pool(catalog, 25, func(_limit: int) -> int: return 0)
+	assert_eq([custom[0].species, custom[0].weight], [45, 7], "遭遇池使用内容配置的权重")
+	changed.rows[2] = [0, 0, 0, 0, 0, 0]
+	assert_true(encounter.dynamic_pool(catalog, 25, func(_limit: int) -> int: return 0).is_empty())
+	assert_push_error("动态遭遇权重行为空")
+	assert_null(Wild.battle_entry(DynamicStory.new(catalog), {"species": 40}),
+		"无法重建遭遇池时拒绝开战")
+	assert_push_error("动态遭遇权重行为空")
+	AssetCatalog.encounter_weights = original
 
 
 ## 缺记录时的降级球不能让 `nickname` 保持 -1：原生 `Ball_stdSet` 对负数

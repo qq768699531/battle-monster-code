@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://content/actors/npc_dialogue_sources.gd" id="9_npc_dialogue"]
 [ext_resource type="Resource" path="res://content/sprites/sprite-origins.tres" id="10_sprite_origins"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/battle-drop-tables.tres" id="11_battle_drops"]
+[ext_resource type="Resource" path="res://content/gameplay_tables/encounter-weights.tres" id="12_encounter_weights"]
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
@@ -28,6 +29,7 @@ sprite_origins = ExtResource("10_sprite_origins")
 npc_dialogue_provider = ExtResource("9_npc_dialogue")
 battle_species_file = "res://content/gameplay_tables/battle-species.tres"
 battle_drop_tables = ExtResource("11_battle_drops")
+encounter_weights = ExtResource("12_encounter_weights")
 monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
 monster_mix_stone_scales = Dictionary[int, int]({
 4: 170,

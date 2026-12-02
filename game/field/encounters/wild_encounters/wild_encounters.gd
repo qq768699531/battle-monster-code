@@ -167,6 +167,11 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	if pool.is_empty():
 		var encounter: EncounterDefinition = catalog.encounter(story.map.id)
 		if encounter != null:
+			if encounter.is_dynamic():
+				var error := encounter.weight_error()
+				if not error.is_empty():
+					push_error(error)
+					return null
 			level = encounter.resolved_world_level(int(story._player_level()))
 			pool = encounter.dynamic_pool(catalog, int(story._player_level()), story._roll) \
 				if encounter.is_dynamic() else encounter.pool

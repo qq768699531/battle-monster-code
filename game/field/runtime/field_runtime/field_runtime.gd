@@ -765,7 +765,11 @@ func _begin_encounter(contacted: Dictionary) -> void:
 	if not ready_party:
 		note = "没有可行动的出战怪物；不能开始野怪战斗。"
 		return
-	story.combat = Wild.battle_entry(story, contacted)
+	var combat := Wild.battle_entry(story, contacted)
+	if combat == null:
+		note = "遭遇配置无效，不能开始野怪战斗。"
+		return
+	story.combat = combat
 	# 遇敌转场（0.75 s）期间逐帧预读本场 6 只的 ANI：首次开战的同步加载不再落在 `start()` 里。
 	_queue_battle_animations(story.combat.balls)
 	_encounter = {"stage": "capture", "actor": int(contacted.id)}
