@@ -22,6 +22,8 @@ content/         可变游戏内容
   audio/         audio_manager 与 ogg 音频
   quests/        任务定义、任务文本、事件任务文本与内容加载器
   events/        具体事件脚本
+  sprites/       精灵帧索引与原点数据
+  text_tables/   文本结构、来源索引与翻译正文
   world_map/     世界地图节点数据
   resource_catalog/  资源目录的内容组装场景
 

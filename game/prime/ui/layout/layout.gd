@@ -4,9 +4,9 @@ extends RefCounted
 
 const PANEL := Rect2i(86, 14, 228, 212)
 const SETTINGS_ROW_COUNT := 5
-const TEXT_CELL_HEIGHT := 10
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const TEXT_CELL_HEIGHT := TextLayout.TEXT_CELL_HEIGHT
 const ICON_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29, 10]
 ## prime 页面的面板按钮键码（正数）。负数码统一用 `TouchCode.Key`／`TouchCode.Pad`。
 ## 48 是窗口页脚的中键（原生 `Menu_win_Box_DrawKeyInfo` 里的 `EFC_mainTouchSET(48, 1, …)`）：
@@ -59,22 +59,6 @@ static func wrap_text(text: String, width: float, font: Font) -> Array[String]:
 			cursor += 1
 		lines.append(line)
 	return lines
-
-
-static func text_position(font: Font, text: String, at: Vector2, anchor: int = 0) -> Vector2:
-	var line := TextLine.new()
-	line.add_string(text, font, FONT_SIZE)
-	var size := line.get_size()
-	if anchor & 3 == 1:
-		at.x -= floorf(size.x / 2.0)
-	elif anchor & 3 == 2:
-		at.x -= size.x
-	if anchor & 0x30 == 0x10:
-		at.y -= TEXT_CELL_HEIGHT / 2
-	elif anchor & 0x30 == 0x20:
-		at.y -= TEXT_CELL_HEIGHT
-	at.y += ceilf((TEXT_CELL_HEIGHT - size.y) / 2.0) + line.get_line_ascent()
-	return at
 
 
 ## 正文可用宽：内容框宽加上 `Lines` 控件自身的左右内缩（各页把正文左右留白写在场景偏移里）。

@@ -2,7 +2,8 @@
 extends Control
 ## 单行文字（不逐字形排版的简化版）。
 
-const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 @export var text := "":
 	set(value):
 		text = value
@@ -22,9 +23,11 @@ const Layout = preload("res://game/prime/ui/layout/layout.gd")
 
 
 func _draw() -> void:
-	var font: Font = Layout.UI_FONT
-	var at := Layout.text_position(font, text, Vector2.ZERO, anchor)
+	var font: Font = UI_THEME.default_font
+	var font_size: int = UI_THEME.default_font_size
+	var at := TextLayout.single_line_position(
+		font, text, Vector2.ZERO, anchor, font_size, TextLayout.TEXT_CELL_HEIGHT)
 	if outlined:
 		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			Layout.FONT_SIZE, 1, Color.BLACK)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Layout.FONT_SIZE, color)
+			font_size, 1, Color.BLACK)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

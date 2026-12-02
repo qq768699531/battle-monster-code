@@ -7,6 +7,7 @@ extends RefCounted
 const SPACE_WIDTH := 6.0
 const SINGLE_BYTE_WIDTH := 6.0
 const DOUBLE_BYTE_WIDTH := 10.0
+const TEXT_CELL_HEIGHT := 10
 ## 正文里的颜色标记：`[color=#RRGGBB]…[/color]`，与文字一起存在翻译资源里
 ## （见 `wiki\index.md` 的文本一节）。原生对应 `JC_fntDrawText:265-274` 的 `#C` 换色，
 ## 两者在量宽度时都按零宽跳过（`JC_fntGetSPACE` 同样先跳控制码）。
@@ -15,6 +16,23 @@ const COLOR_SPAN_CLOSE := "[/color]"
 const COLOR_SPAN_TERMINATOR := "]"
 ## 开标记里 `#RRGGBB` 的长度（`#` + 6 位十六进制）。
 const COLOR_SPAN_HEX_LENGTH := 7
+
+
+static func single_line_position(font: Font, text: String, at: Vector2, anchor: int,
+		font_size: int, cell_height: int) -> Vector2:
+	var line := TextLine.new()
+	line.add_string(text, font, font_size)
+	var size := line.get_size()
+	if anchor & 3 == 1:
+		at.x -= floorf(size.x / 2.0)
+	elif anchor & 3 == 2:
+		at.x -= size.x
+	if anchor & 0x30 == 0x10:
+		at.y -= cell_height / 2
+	elif anchor & 0x30 == 0x20:
+		at.y -= cell_height
+	at.y += ceilf((cell_height - size.y) / 2.0) + line.get_line_ascent()
+	return at
 
 
 ## 从 `cursor` 起的一个颜色标记；不是标记时返回空串。折行与量宽度共用一个文法。

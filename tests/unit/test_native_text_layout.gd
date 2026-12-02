@@ -18,3 +18,18 @@ func test_legacy_suite() -> void:
 		"inline colors and native cells survive soft wrapping")
 	var invalid := Layout.layout("[color=#F0B090]帮助", font, PrimeLayout.FONT_SIZE)
 	assert_true(not invalid.error.is_empty(), "unterminated color spans are rejected")
+
+
+func test_single_line_anchor_positions() -> void:
+	var font: Font = PrimeLayout.UI_FONT
+	var size: int = PrimeLayout.FONT_SIZE
+	var cell := Layout.TEXT_CELL_HEIGHT
+	var line := TextLine.new()
+	line.add_string("标题", font, size)
+	var origin := Layout.single_line_position(font, "标题", Vector2.ZERO, 0, size, cell)
+	var centered := Layout.single_line_position(font, "标题", Vector2.ZERO, 17, size, cell)
+	var lower_right := Layout.single_line_position(font, "标题", Vector2.ZERO, 34, size, cell)
+	assert_eq(centered - origin, Vector2(-floorf(line.get_size().x / 2.0), -cell / 2),
+		"中心标题的横纵锚点保持不变")
+	assert_eq(lower_right - origin, Vector2(-line.get_size().x, -cell),
+		"右下锚点保持不变")

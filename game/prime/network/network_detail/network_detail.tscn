@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/prime/network/network_detail/network_detail.gd" id="1"]
 
-[ext_resource type="PackedScene" path="res://game/prime/ui/plain_label/plain_label.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="3"]
 
