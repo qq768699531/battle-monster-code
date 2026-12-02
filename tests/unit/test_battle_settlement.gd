@@ -18,6 +18,10 @@ func test_experience_rules_are_shared_with_settlement() -> void:
 	assert_eq(Settlement.advance_levels(98, 1000000, 65),
 		{"level": 99, "threshold": 637065, "remainder": 0, "levels": 1},
 		"结算继承相同的满级规则")
+	var mastery := {"growth": [1, 1, 1, 1, 1, 1], "masteryExperience": [0, 0, 0, 0, 0, 0]}
+	assert_eq(ExperienceProgress.add_mastery_experience(mastery, [120, 0, 0, 0, 0, 0], 0),
+		[0], "基础层可独立升级流派")
+	assert_eq(mastery["growth"][0], 2, "写回流派等级")
 
 
 ## 固定随机序列：序列用完后一直返回最后一项，再按 `limit` 取整。

@@ -159,16 +159,6 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 	_build_money(combat)
 
 
-## 玩家的流派（原生 `ParamData.preferred_mastery_index`）：存档里只有 `parameter.preferredMastery`
-## 一个键（新建档随机写、角色选择页覆盖；旧键 `trait` 在读档前已迁走，见 `Story.preferred_mastery()`）。
-## 未经 `Story.initialize()` 的数据缺键时按 -1。
-static func preferred_mastery(progress: Dictionary) -> int:
-	var parameter: Variant = progress.get("parameter")
-	if not parameter is Dictionary:
-		return -1
-	return int(parameter.get("preferredMastery", -1))
-
-
 ## 原生 `Battle_Win_SetResult` 的战後心情／饱食度（`Ball_stdFeel`／`Ball_stdFood`）：
 ## `n4 = 敌方平均等级 − 我方存活队员平均等级`；`n4 > 4` → 心情 +1、饱食 −2；
 ## `−3 ≤ n4 ≤ 4` → 心情 +2、饱食 −5（`n4 == 4` 时 −2）；`n4 < −3` → 心情 +3、饱食 −5。
@@ -305,40 +295,6 @@ static func _passive(ball: Dictionary, effect: int) -> int:
 ## 六格每格进多少：`Field_Quest_Complete_SetResult` 的 `v5 = v2 / 10`。
 static func mastery_gain(result_experience: int) -> int:
 	return result_experience / ATTRIBUTE_EXPERIENCE_DIVISOR
-
-
-## 把六格累加进存档并逐格判升级（原生 `Battle_Win_mRun` → `Param_expSET`）。
-## 原生只把 `> 0` 的格子交过去，随后 `point_remainder += 值`，再
-## `while 余数 >= 阈值: 余数 -= 阈值; level++`；阈值随等级重算（`Param_expINIT` 的
-## `120／130 × 等级²`，见 `MonsterAttribute.threshold`）。
-## `ability_points += 3` 只写在 `n5 > 5` 的主角等级分支，所以**属性升级不加能力点**；
-## 余数留在 `masteryExperience`（＝ `point_remainder`），99 级封顶并把余数清零
-## （`point_remainder = level != 99 ? 余数 : 0`）。返回本次升过级的槽位。
-static func add_mastery_experience(development: Dictionary, gains: Array[int],
-		preferred_mastery := -1) -> Array[int]:
-	var leveled: Array[int] = []
-	if gains.size() != MonsterAttribute.COUNT:
-		return leveled
-	var stored: Variant = development.get("masteryExperience")
-	var points: Array = stored if stored is Array and \
-		stored.size() == MonsterAttribute.COUNT else MonsterAttribute.zero_points()
-	var stored_levels: Variant = development.get("growth")
-	# `growth` 是 `mastery_progress[i].level`；没有它只累加，不改等级。
-	var levels: Array = stored_levels if stored_levels is Array and \
-		stored_levels.size() == MonsterAttribute.COUNT else []
-	for index in MonsterAttribute.COUNT:
-		var remainder := int(points[index]) + maxi(0, int(gains[index]))
-		if index < levels.size():
-			var outcome: Dictionary = advance_levels(
-				maxi(MonsterAttribute.LEVEL_MIN, int(levels[index])), remainder,
-				MonsterAttribute.threshold_factor(preferred_mastery, index))
-			remainder = int(outcome["remainder"])
-			levels[index] = int(outcome["level"])
-			if int(outcome["levels"]) > 0:
-				leveled.append(index)
-		points[index] = remainder
-	development["masteryExperience"] = points
-	return leveled
 
 
 ## `Battle_Win_SetResult` 的掉落顺序：逐只敌人的 ITEM1 → ITEM2 → ITEM3。

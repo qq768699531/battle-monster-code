@@ -44,3 +44,39 @@ static func add_hero_experience(parameter: Dictionary, amount: int) -> bool:
 		development.points = int(development.get("points", 0)) + \
 			levels * ABILITY_POINTS_PER_LEVEL
 	return levels > 0
+
+
+## 存档中的玩家流派，未经剧情初始化且缺键时返回 -1。
+static func preferred_mastery(progress: Dictionary) -> int:
+	var parameter: Variant = progress.get("parameter")
+	if not parameter is Dictionary:
+		return -1
+	return int(parameter.get("preferredMastery", -1))
+
+
+## `Battle_Win_mRun` → `Param_expSET`：六格属性各自累加经验并判定升级，
+## 属性升级不加能力点；没有 growth 时只累加，满级清零余数。
+static func add_mastery_experience(development: Dictionary, gains: Array[int],
+		preferred_mastery := -1) -> Array[int]:
+	var leveled: Array[int] = []
+	if gains.size() != MonsterAttribute.COUNT:
+		return leveled
+	var stored: Variant = development.get("masteryExperience")
+	var points: Array = stored if stored is Array and \
+		stored.size() == MonsterAttribute.COUNT else MonsterAttribute.zero_points()
+	var stored_levels: Variant = development.get("growth")
+	var levels: Array = stored_levels if stored_levels is Array and \
+		stored_levels.size() == MonsterAttribute.COUNT else []
+	for index in MonsterAttribute.COUNT:
+		var remainder := int(points[index]) + maxi(0, int(gains[index]))
+		if index < levels.size():
+			var outcome: Dictionary = advance_levels(
+				maxi(MonsterAttribute.LEVEL_MIN, int(levels[index])), remainder,
+				MonsterAttribute.threshold_factor(preferred_mastery, index))
+			remainder = int(outcome["remainder"])
+			levels[index] = int(outcome["level"])
+			if int(outcome["levels"]) > 0:
+				leveled.append(index)
+		points[index] = remainder
+	development["masteryExperience"] = points
+	return leveled

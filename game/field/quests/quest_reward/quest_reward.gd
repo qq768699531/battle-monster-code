@@ -16,6 +16,7 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 
 ## 阈值、节奏与逐级升级都取 `BattleSettlement` 的同一份（`Battle_Win_mRun` 的两条路径共用）；
@@ -132,7 +133,7 @@ func apply(progress: Dictionary, catalog: GameplayData) -> Dictionary:
 		development["points"] = int(development.get("points", 0)) + int(hero.points)
 		# `Field_Quest_Complete_SetResult` 的六格：每只在场且未阵亡的队员把自己那份
 		# `总经验 / 10` 写进 `BattleData + 10 + 属性`（**赋值**，同属性的两只共享一格、不叠加），
-		# 再由 `Battle_Win_mRun` 经 `Param_expSET` 入账；容器与阈值都在 `BattleSettlement`。
+		# 再由 `Battle_Win_mRun` 经 `Param_expSET` 入账；容器与阈值都在 `ExperienceProgress`。
 		if attribute_experience > 0:
 			var gains: Array[int] = MonsterAttribute.zero_points()
 			for index in range(1, rows.size()):
@@ -145,8 +146,8 @@ func apply(progress: Dictionary, catalog: GameplayData) -> Dictionary:
 				if slot < 0 or slot >= MonsterAttribute.COUNT:
 					continue
 				gains[slot] = attribute_experience
-			BattleSettlement.add_mastery_experience(development, gains,
-				BattleSettlement.preferred_mastery(progress))
+			ExperienceProgress.add_mastery_experience(development, gains,
+				ExperienceProgress.preferred_mastery(progress))
 	var monsters: Array = SaveData.monsters(progress)
 	for index in range(1, rows.size()):
 		var row: Dictionary = rows[index]
