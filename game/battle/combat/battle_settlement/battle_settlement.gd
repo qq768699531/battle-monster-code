@@ -17,7 +17,7 @@ class_name BattleSettlement
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MonsterAttribute = preload("res://game/growth/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 ## `Param_expINIT`：主角 `65 × 等级²`；`Ball_stdEXPS`：队员同一条公式。

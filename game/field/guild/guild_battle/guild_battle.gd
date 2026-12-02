@@ -17,7 +17,7 @@ extends RefCounted
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MonsterAttribute = preload("res://game/growth/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const Story = preload("res://engine/data/story/story.gd")
 
 ## 状态 5 = 挑战页进（`Field_Guild_Challenge_mKeyPressed` 的
