@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -42,3 +43,24 @@ func test_animation_scene_provider_is_used_by_player() -> void:
 	var path := MonsterAnimation.scene_path("mon2/example")
 	AssetCatalog.animation_scene_provider = original
 	assert_eq(path, "res://custom/mon2/example.tscn", "播放器使用内容提供的场景路径")
+
+
+func test_map_discovery_and_loading_share_the_configured_directory() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
+	var world := WorldResources.new()
+	assert_true(world.initialize(catalog, {"scripts": {}}), "从指定目录注册地图")
+	assert_eq(world.map_ids, [37], "仅登记指定目录中存在的地图")
+	assert_eq(catalog.map_scene_path(37), "res://tests/unit/map_catalog_fixture/m37/m37.tscn",
+		"地图加载使用相同目录")
+	assert_eq(int(catalog.get_resource_summary().map_scenes), 1, "地图统计使用相同目录")
+	catalog.free()
+
+
+func test_configured_game_map_and_terrain_load() -> void:
+	var ids: Variant = AssetCatalog.map_scene_ids()
+	assert_true(ids is Array and ids.has(0), "默认内容目录登记地图 0")
+	var map: Variant = AssetCatalog.load_map(0)
+	var terrain: Variant = AssetCatalog.load_map_terrain(0)
+	assert_true(map is Dictionary and int(map.get("id", -1)) == 0 and terrain is Dictionary,
+		"默认内容的地图和地形仍可读取")

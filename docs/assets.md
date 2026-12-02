@@ -168,6 +168,7 @@ content/quests/quest_set/
 
 地图 TileSet（125 个）仍留在 `field/map_set/mN/`：同目录有地图场景与地形场景，但没有脚本——它们是编辑器资源，
 给每个 TileSet 配一个脚本只会产生空壳。
+地图目录在 `content/resource_catalog/resource_catalog.tscn` 配置；世界资源登记、地图读取和资源统计共用该目录。
 
 ## 逐对象资源（monsters）
 

@@ -35,9 +35,6 @@ const EXTERNAL_TEXT_SOURCES := ["npc"]
 const TEXT_TRANSLATION: Translation = preload("res://engine/ui/message_stack/zh_CN.tres")
 ## 地图实体节点放在格子中心，position / 16 还原成格子坐标。
 const CELL := 16.0
-## 地图 Scene 目录：`m<地图id>.tscn`，地形在 `terrain/t<组>_<号>.tscn`。
-const MAP_SCENE_DIR := "res://game/field/map/map_set"
-
 ## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
 @export var quest_text_provider: Script
 ## 组装层提供带静态 scene_path(identity) 方法的脚本。
@@ -45,6 +42,8 @@ const MAP_SCENE_DIR := "res://game/field/map/map_set"
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
+## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
+@export_dir var map_scene_directory: String = ""
 
 var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
@@ -190,8 +189,35 @@ func item_icon(icon_id: int) -> Texture2D:
 	return load_sprite("common/ui_item/frame-%03d" % icon_id) if icon_id >= 0 else null
 
 
+func map_scene_path(map_id: int) -> String:
+	if map_scene_directory.is_empty():
+		_report_error("Map scene directory is not configured")
+		return ""
+	return map_scene_directory.path_join("m%d/m%d.tscn" % [map_id, map_id])
+
+
+func map_scene_ids() -> Variant:
+	if map_scene_directory.is_empty():
+		_report_error("Map scene directory is not configured")
+		return null
+	var directory := DirAccess.open(map_scene_directory)
+	if directory == null:
+		_report_error("Map scene directory is missing: %s" % map_scene_directory)
+		return null
+	var ids: Array[int] = []
+	for name: String in directory.get_directories():
+		if not name.begins_with("m") or not name.substr(1).is_valid_int():
+			continue
+		if ResourceLoader.exists(map_scene_directory.path_join("%s/%s.tscn" % [name, name])):
+			ids.append(name.substr(1).to_int())
+	ids.sort()
+	return ids
+
+
 func load_map(map_id: int) -> Variant:
-	var path := "res://game/field/map/map_set/m%d/m%d.tscn" % [map_id, map_id]
+	var path := map_scene_path(map_id)
+	if path.is_empty():
+		return null
 	if not ResourceLoader.exists(path):
 		_report_error("Map scene is not registered: %d" % map_id)
 		return null
@@ -251,7 +277,9 @@ func load_map(map_id: int) -> Variant:
 
 ## 地图 Scene 里实例化的地形子场景；不实例化地图本身。
 func _terrain_packed(map_id: int) -> Variant:
-	var path := "res://game/field/map/map_set/m%d/m%d.tscn" % [map_id, map_id]
+	var path := map_scene_path(map_id)
+	if path.is_empty():
+		return null
 	if not ResourceLoader.exists(path):
 		_report_error("Map scene is missing: %s" % path)
 		return null
@@ -621,7 +649,10 @@ func get_startup_errors() -> Array[String]:
 ## 地图场景按一个地图一个目录存放（`map_set/m<id>/m<id>.tscn`，同级还有 `t<id>_<n>.tscn`
 ## 地块场景），所以要递归扫并只数 `m*.tscn`。
 func _map_scene_count() -> int:
-	return _count_map_scenes(MAP_SCENE_DIR)
+	if map_scene_directory.is_empty():
+		_report_error("Map scene directory is not configured")
+		return 0
+	return _count_map_scenes(map_scene_directory)
 
 
 func _count_map_scenes(directory: String) -> int:

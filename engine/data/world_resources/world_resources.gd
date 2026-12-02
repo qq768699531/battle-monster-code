@@ -27,23 +27,14 @@ func initialize(asset_catalog: Node, event_scripts: Variant = null) -> bool:
 	if not is_instance_valid(asset_catalog):
 		_fail("转换资源清单格式不受支持")
 		return false
-	# 地图注册直接从 Godot 场景目录推导：一个地图组一个目录 `m<id>/`，里面是 `m<id>.tscn`。
-	var directory := DirAccess.open("res://game/field/map/map_set")
-	if directory == null:
-		_fail("地图场景目录缺失：res://game/field/map/map_set")
+	# 地图注册与资源路径由目录提供，避免与加载器使用不同的内容目录。
+	var scene_ids: Variant = asset_catalog.map_scene_ids()
+	if not scene_ids is Array:
+		_fail("地图场景目录缺失或配置无效")
 		return false
-	for name: String in directory.get_directories():
-		if not name.begins_with("m"):
-			continue
-		var digits := name.substr(1)
-		if not digits.is_valid_int():
-			continue
-		if not ResourceLoader.exists("res://game/field/map/map_set/%s/%s.tscn" % [name, name]):
-			continue
-		var id := digits.to_int()
+	for id: int in scene_ids:
 		_map_scenes[id] = true
 		map_ids.append(id)
-	map_ids.sort()
 	# 事件脚本总表：Scene 传入优先；没传就用共享的 `assets/events.tres`。
 	if _event_scripts == null:
 		_event_scripts = load("res://game/field/runtime/event_scripts/event_scripts.tres")

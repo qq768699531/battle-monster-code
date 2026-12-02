@@ -8,6 +8,7 @@
 script = ExtResource("1_catalog")
 quest_text_provider = ExtResource("2_quests")
 animation_scene_provider = ExtResource("3_animation")
+map_scene_directory = "res://game/field/map/map_set"
 gameplay_object_dirs = Dictionary[String, String]({
 "monsters": "res://content/monsters",
 "npcs": "res://content/actors"
