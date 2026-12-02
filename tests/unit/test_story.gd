@@ -528,6 +528,18 @@ func test_save_admission_follows_tutorial() -> void:
 	assert_true(story.save_admitted(), "进事件 3（教程完成）后才允许存档")
 
 
+## 岛图不写盘：未知岛（97..121）是「借某个存档槽开局」的访问会话，在岛上存档会把整槽的
+## `mapId` 改成岛图。原版 `Game_saveSAVE` 不判地图，这道门是移植口径，拒绝时仍用 38／198。
+func test_island_map_rejects_saving() -> void:
+	var story = _story(_provider([]))
+	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	assert_true(story.save_admitted() and not story.on_island_map(), "城镇里存档准入门是开的")
+	Story.place_hero(story.progress, Story.ISLAND_MAP_FIRST, Vector2i(15, 13))
+	assert_true(story.on_island_map(), "落在 m97（未知岛1）就关掉存档准入门")
+	story.progress["mapId"] = Story.ISLAND_MAP_LAST + 1
+	assert_false(story.on_island_map(), "岛群外的地图像 122 仍可存档")
+
+
 ## P0-8：脚本战斗的敌人可以是 `kind = 1` 的物种。原生建球只走 `Ball_stdSet` →
 ## `Item_stdSet` → `Item_datBasic` 的 `物种号 % 1000` 查表，没有物种种类闸门，
 ## 而出货表里 13 场脚本战斗的敌人就是 `kind = 1`（例如 51 的 31、75 的 92）。

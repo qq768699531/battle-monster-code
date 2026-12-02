@@ -2990,26 +2990,28 @@ func _enter_warp(warp: Dictionary) -> bool:
 	return true
 
 
-## 新手剧情门槛的唯一判定：原生在 `ParamData.current_event_resource_id <= 2`（剧情还没推进到
-## 3 号事件之后）时拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38
-## 「现在无法存档」、`Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
-## `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
-## 除教程门之外，还要有可写的稳定快照：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
-## 两道门任一不过就拒绝存档（放行只看两道门都过）。
-func story_unsettled() -> bool:
-	return story == null or not story.save_admitted() or story.stable_state().is_empty()
+## 野外存档的唯一准入门，三道门任一不过就拒绝（放行只看三道门都过）：
+## - 教程门：原生在 `ParamData.current_event_resource_id <= 2`（剧情还没推进到 3 号事件之后）时
+##   拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38「现在无法存档」、
+##   `Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
+##   `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
+## - 岛图门：未知岛（97..121）不写盘，理由见 `StoryRuntime.on_island_map()`。
+## - 稳定快照门：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
+func save_blocked() -> bool:
+	return story == null or not story.save_admitted() or story.on_island_map() or \
+		story.stable_state().is_empty()
 
 
 ## 原生成功提示为消息 200「存档完毕」，它是 Box2 的 `Menu_win_Box2_DrawOk` 确认框
 ## （`Field_Save_mPaint:19-21` 的第三段），不是提示栈消息。原生还要求
 ## `current_event_resource_id > 2` 才允许存档（`Field_Basic_mKeyPressed` 的 FIELD_STATE_SAVE 分支与
-## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」一起收在 `story_unsettled()` 里，
+## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」与岛图门一起收在 `save_blocked()` 里，
 ## 拒绝时回原生记录 198／38。
 func save_game() -> int:
 	if story == null:
 		note = "当前流程不稳定，无法保存。"
 		return ERR_BUSY
-	if story_unsettled():
+	if save_blocked():
 		# 原生 `Menu_Option_mKeyPressed:37-40`：层号不置 1、弹窗不开，只给一条提示栈消息 198。
 		note = _assets.text_message(Msg.SOURCE, Msg.Id.OPTION_SAVE_UNAVAILABLE)
 		return ERR_BUSY
@@ -3039,26 +3041,25 @@ func save_game() -> int:
 func _commit_save() -> int:
 	if _store == null or story == null:
 		return ERR_UNAVAILABLE
-	# 教程没走完就不写盘：手动存档两处入口与自动存盘（合成／强化等）都归这一个出口。
-	if not story.save_admitted():
+	# 手动存档的两处入口与自动存盘（合成／强化等）都归这一个出口，门与入口同一套：
+	# 教程没走完、在未知岛（`StoryRuntime.on_island_map()`）、没有稳定快照，一律不写盘。
+	if save_blocked():
 		return ERR_BUSY
 	var state: Dictionary = story.stable_state()
-	if state.is_empty():
-		return ERR_BUSY
 	return _store.save(int(state.slot), state)
 
 
 ## 原生 `Field_Basic_mKeyPressed`：HELP 键（-10）先过
 ## `ParamData.current_event_resource_id > 2` 才 `FieldCanvas_SetNext(FIELD_STATE_SAVE)`，
 ## 否则 `Game_infoInit(-1, 38)`「现在无法存档」。这道门连同「稳定快照」一起收在
-## `story_unsettled()` 里，拒绝时不进页、只推那条 38。
+## `save_blocked()` 里，拒绝时不进页、只推那条 38。
 func _open_save() -> void:
 	if save_open or service_open() or story == null or not focused or menu_open or book_open or \
 			battle_view != null or world_map_view != null or not _encounter.is_empty() or \
 			false or not dialogue.is_empty() or not narration.is_empty() or \
 			not mastery.is_empty():
 		return
-	if story_unsettled():
+	if save_blocked():
 		MessageStack.say_record(Msg.Id.FIELD_SAVE_UNAVAILABLE)
 		return
 	save_open = true
@@ -3208,7 +3209,7 @@ func _open_menu() -> void:
 	menu_view.progress_changed.connect(_menu_progress_changed)
 	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
-	menu_view.option_save_blocked = story_unsettled()
+	menu_view.option_save_blocked = save_blocked()
 	menu_view.bind(story.progress.duplicate(true) if story != null else {}, catalog, quest)
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
@@ -4063,6 +4064,10 @@ func _mastery_names(species: Array) -> Array[String]:
 func _save_from_event() -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
+		return
+	# 岛图不写盘：开每日宝箱（`Field_Box_mRun` 相位 6）也走这条自动存档，岛上写盘会把整槽
+	# 的 `mapId` 改成岛图；宝箱的已开状态由进岛回包重下与 293 上报维护，不靠本地存档。
+	if story != null and story.on_island_map():
 		return
 	var state: Dictionary = story.stable_state()
 	if state.is_empty():

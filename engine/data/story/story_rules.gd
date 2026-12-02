@@ -347,6 +347,12 @@ static func island_day(unix_seconds: float) -> int:
 	return floori((unix_seconds + ISLAND_DAY_SHIFT_SECONDS) / float(ISLAND_DAY_SECONDS))
 
 
+## 地图号是否落在未知岛岛群（m97..m121）里。岛图在野外一律不写盘，口径见
+## `StoryRuntime.on_island_map()`。
+static func is_island_map(map_id: int) -> bool:
+	return map_id >= ISLAND_MAP_FIRST and map_id <= ISLAND_MAP_LAST
+
+
 ## 未知岛每日货架：装备 5 件（道具第 2 组）+ 技能书 5 件（第 4 组）。
 ## 原生存的是组内索引（`Item_stdSet(group, index)`，空位 0xFF），本工程库存放道具 id
 ## （= `type * 1000 + index`），与背包／商店同一套键。`roll` 收一个上限、返回 0..limit-1，

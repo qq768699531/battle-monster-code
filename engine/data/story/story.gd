@@ -329,6 +329,14 @@ func save_admitted() -> bool:
 	return int(progress.get("eventId", 0)) > TUTORIAL_LAST_EVENT
 
 
+## 未知岛（97..121）不写盘：进岛是「借某个存档槽开局」的访问会话，在岛上存档会把整槽的
+## `mapId` 改成岛图，读档后主角就留在岛上。原生 `Game_saveSAVE` 只读参数、写文件，不判地图，
+## 所以这道门是移植侧的口径；野外存档的唯一准入门 `field_runtime.save_blocked()` 读它，
+## 拒绝时按原生记录给 38（HELP）／198（OPTION）「现在无法存档」。
+func on_island_map() -> bool:
+	return is_island_map(int(progress.get("mapId", 0)))
+
+
 func stable_state() -> Dictionary:
 	# This is a native in-memory snapshot, not a persistence implementation.
 	if running or not _pending.is_empty() or not _motions.is_empty() or progress["cursor"] != 0:
