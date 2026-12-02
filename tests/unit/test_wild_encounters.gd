@@ -11,6 +11,8 @@ class DynamicStory extends RefCounted:
 	var encounter_level := 0
 	var encounter_pool: Array = []
 	var map := {"id": 97}
+	var progress := {"parameter": {"level": 1, "development": {"growth": [1, 1, 1, 1, 1, 1]}},
+		"partyOrder": [], "monsters": []}
 
 	func _init(data: GameplayData) -> void:
 		catalog = data
@@ -80,6 +82,27 @@ func test_dynamic_pool() -> void:
 		"无法重建遭遇池时拒绝开战")
 	assert_push_error("动态遭遇权重行为空")
 	AssetCatalog.encounter_weights = original
+
+
+func test_wild_skill_tables_are_configurable_and_invalid_tables_stop_battle() -> void:
+	var original: Resource = AssetCatalog.wild_skill_tables
+	var changed := original.duplicate(true)
+	changed.books[0][0] = [3]
+	changed.books[0][2] = [23]
+	AssetCatalog.wild_skill_tables = changed
+	assert_eq(Wild._roll_skill(changed, 0, func(limit: int) -> int: return limit - 1), 23,
+		"野怪技能从内容配置的概率档抽取")
+	var story := DynamicStory.new(Fixtures.battle_catalog())
+	var entry := EncounterEntry.new()
+	entry.species = 49
+	entry.weight = 1
+	story.encounter_pool = [entry]
+	var battle := Wild.battle_entry(story, {"species": 49})
+	assert_eq(battle.balls[0].native_arguments[6], 3, "开战时使用内容配置的野怪技能")
+	changed.books[0][2].clear()
+	assert_null(Wild.battle_entry(DynamicStory.new(Fixtures.battle_catalog()), {"species": 49}))
+	assert_push_error("野怪技能表为空")
+	AssetCatalog.wild_skill_tables = original
 
 
 ## 缺记录时的降级球不能让 `nickname` 保持 -1：原生 `Ball_stdSet` 对负数

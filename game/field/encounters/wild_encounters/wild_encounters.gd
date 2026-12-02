@@ -3,24 +3,12 @@ extends RefCounted
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")
 const TILE := 16.0
 const CONTACT_SQUARED := 600.0
 const AGGRO_SQUARED := 4000.0
 const LEASH_SQUARED := 16000.0
 const SPEED := 80.0
-const BOOKS := [
-	[[36, 39, 42, 45, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 161],
-		[37, 40, 43, 46], [38, 41, 44, 47]],
-	[[0, 3, 6, 9, 24, 27, 30, 33, 60, 63, 66, 67, 70, 156, 158],
-		[1, 4, 7, 10, 25, 28, 31, 34, 61, 64, 67, 71, 159],
-		[2, 5, 8, 11, 26, 29, 32, 35, 62, 65, 68, 72, 160]],
-	[[12, 15, 18, 21, 48, 51, 54, 57, 91, 94, 97, 100, 103, 106, 118, 121, 124, 127, 130, 133, 157],
-		[13, 16, 19, 22, 49, 52, 55, 58, 92, 95, 98, 101, 104, 107, 119, 122, 125, 128, 131, 134],
-		[14, 17, 20, 23, 50, 53, 56, 59, 93, 96, 99, 102, 105, 108, 120, 123, 126, 129, 132, 135]],
-	[[73, 76, 79, 82, 85, 88, 109, 112, 115, 146, 149, 152, 155, 158, 165],
-		[74, 77, 80, 83, 86, 89, 110, 113, 116, 147, 150, 153, 156, 159],
-		[75, 78, 81, 84, 87, 90, 111, 114, 117, 148, 151, 154, 157, 167]],
-]
 
 
 static func bind(actors: Array, spawns: Array, assets: Node) -> void:
@@ -159,7 +147,21 @@ static func _species(catalog: GameplayData, id: int) -> MonsterDefinition:
 	return catalog.monster(id)
 
 
+static func _roll_skill(books: WildSkillTables, grade: int, roll: Callable) -> int:
+	var rarity := int(roll.call(100))
+	var table: Array = books.books[grade][0 if rarity < 80 else 1 if rarity < 95 else 2]
+	return int(table[int(roll.call(table.size()))])
+
+
 static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted:
+	var books := AssetCatalog.wild_skill_tables as WildSkillTables
+	if books == null:
+		push_error("野怪技能表未配置或类型无效")
+		return null
+	var table_error := books.validation_error()
+	if not table_error.is_empty():
+		push_error(table_error)
+		return null
 	var catalog: GameplayData = story._gameplay()
 	# 进图时 `Map_mifLOAD` 已经定好物种池与怪物等级（动态图按入口等级生成）。
 	var level: int = story.encounter_level
@@ -206,10 +208,8 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 		var enemy_level := maxi(1, level - 2 + int(story._roll(4)))
 		var awakened := int(story._roll(100)) < 5
 		var grade := species.attribute_entry
-		if int(story._roll(100)) < 30 and grade in range(BOOKS.size()):
-			var rarity := int(story._roll(100))
-			var table: Array = BOOKS[grade][0 if rarity < 80 else 1 if rarity < 95 else 2]
-			passive_id = table[int(story._roll(table.size()))]
+		if int(story._roll(100)) < 30 and grade in range(books.books.size()):
+			passive_id = _roll_skill(books, grade, story._roll)
 			passive_level = 1
 		var nickname := Battle.roll_nickname(story._roll)
 		enemies.append(Battle.make_ball(catalog,
