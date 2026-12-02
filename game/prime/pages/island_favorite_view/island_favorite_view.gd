@@ -113,7 +113,7 @@ static func _input_regions() -> Array[Dictionary]:
 static func _footer_regions() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var footers: Array = geometry().footers
-	var keys: Array[int] = [TouchCode.Key.OK, UI.PanelKey.DELETE, TouchCode.Key.BACK]
+	var keys: Array[int] = [TouchCode.Key.OK, UI.PanelKey.MIDDLE, TouchCode.Key.BACK]
 	for index in range(footers.size()):
 		result.append(UI._region(keys[index], footers[index]))
 	return result

@@ -48,7 +48,7 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 			context.window_state = -1
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		save_slot_selected = 1 - save_slot_selected
-	elif key == UI.PanelKey.DELETE and save_slots[save_slot_selected]:
+	elif key == UI.PanelKey.MIDDLE and save_slots[save_slot_selected]:
 		slot_substate = 1
 		context.modal_selection = 1
 		context.modal_state = 1

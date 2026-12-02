@@ -12,7 +12,7 @@ const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island
 const IdPad = preload("res://game/prime/pages/island_favorite_view/island_id_pad.gd")
 const LogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
 
-## 面板上的 48 键（`PanelKey.DELETE`）。
+## 面板上的 48 键（窗口页脚中键 `PanelKey.MIDDLE`）。
 const UI_PANEL_KEY := 48
 const MY_ID := "01123456789"
 const THEIR_ID := "01987654321"
@@ -370,3 +370,31 @@ func test_page_geometry_matches_the_native_windows() -> void:
 	assert_eq(LogView.row_rect(0), Rect2i(13, 25, 189, 26), "记录页首行 189×26 @ (13,25)")
 	assert_eq(LogView.row_rect(5), Rect2i(13, 165, 189, 26), "第 6 行步距 28")
 	assert_eq(FavoriteView.row_rect(4), Rect2i(13, 137, 189, 26), "喜欢页第 5 行步距 28")
+
+
+## 页脚按来源出键：资料页只有随机访问来的目标带中键（原生 style 528418 的 0x80000 → 第 8 张
+## FAVOURITE 图标＝加喜欢），本人与从喜欢列表进的目标是 style 4130，只有确定／返回；
+## 访问记录页原生没有左页脚（style 528386／4098 都不含 0x20），空表时连中键也不画。
+func test_island_page_footers_follow_the_native_touch_style() -> void:
+	var entry := {"id": THEIR_ID, "level": 4, "visits": 2, "my_visits": 1}
+	var target_paint := {"window_state": 4, "network_island_target": entry}
+	var ok_back: Array = [TouchCode.Key.OK, TouchCode.Key.BACK]
+	assert_eq(_footer_keys(TargetView.regions(target_paint)), ok_back, "本人资料页只有确定／返回")
+	target_paint["network_island_target_origin"] = 2
+	assert_eq(_footer_keys(TargetView.regions(target_paint)), ok_back, "从喜欢列表进来的资料页也没有中键")
+	target_paint["network_island_target_origin"] = 1
+	assert_eq(_footer_keys(TargetView.regions(target_paint)),
+		[TouchCode.Key.OK, UI_PANEL_KEY, TouchCode.Key.BACK], "随机访问的目标多一个 48 中键")
+	var log_regions: Array[Dictionary] = LogView.regions({"window_state": 4, "network_island_logs": []})
+	assert_eq(log_regions.size(), 1, "空记录页只剩返回键")
+	assert_eq(int(log_regions[0]["key"]), TouchCode.Key.BACK, "空记录页那颗是返回")
+	log_regions = LogView.regions({"window_state": 4, "network_island_logs": [entry]})
+	assert_eq(log_regions.size(), 3, "有记录时是 1 行 + 中键 + 返回")
+	assert_eq(int(log_regions[1]["key"]), UI_PANEL_KEY, "行之后那颗是 48 中键（加喜欢）")
+
+
+func _footer_keys(regions: Array[Dictionary]) -> Array:
+	var keys: Array = []
+	for region: Dictionary in regions:
+		keys.append(int(region["key"]))
+	return keys

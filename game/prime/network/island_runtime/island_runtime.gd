@@ -197,7 +197,7 @@ func _dispatch_target(context: RefCounted, key: int) -> void:
 		context._clear_input()
 	elif key == TouchCode.Key.OK:
 		_ask(context, Msg.Id.ISLAND_ENTER_CONFIRM, Action.VISIT, str(target.get("id", "")))
-	elif key == Layout.PanelKey.DELETE:
+	elif key == Layout.PanelKey.MIDDLE:
 		# 原生只在「随机访问」的目标上给加喜欢入口（state 23 才处理 48）。
 		if target_origin == Origin.RANDOM and not _is_self():
 			_ask(context, Msg.Id.ISLAND_FAVORITE_CONFIRM, Action.FAVORITE_ADD,
@@ -232,7 +232,7 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 		context._clear_input()
 	elif key == TouchCode.Key.OK:
 		_open_target(context, favorites[favorite_selected], Origin.FAVORITE)
-	elif key == Layout.PanelKey.DELETE:
+	elif key == Layout.PanelKey.MIDDLE:
 		_ask(context, Msg.Id.ISLAND_FAVORITE_REMOVE_CONFIRM, Action.FAVORITE_DELETE,
 			str(favorites[favorite_selected].get("id", "")))
 
@@ -288,7 +288,7 @@ func _dispatch_log(context: RefCounted, key: int) -> void:
 		log_selected = posmod(log_selected + (-1 if key == TouchCode.Pad.UP else 1),
 			log_entries.size())
 		context._clear_input()
-	elif key == Layout.PanelKey.DELETE:
+	elif key == Layout.PanelKey.MIDDLE:
 		_ask(context, Msg.Id.ISLAND_FAVORITE_CONFIRM, Action.FAVORITE_ADD,
 			str(log_entries[log_selected].get("id", "")))
 

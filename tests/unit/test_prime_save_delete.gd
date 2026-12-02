@@ -33,7 +33,7 @@ func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
 	context.save_slots = slots
 	context.window_state = 4
 
-	_press(context, UI.PanelKey.DELETE)
+	_press(context, UI.PanelKey.MIDDLE)
 	_frames(context, 10)
 	_press(context, TouchCode.Pad.LEFT)
 	var effects := _press(context, TouchCode.Key.OK)

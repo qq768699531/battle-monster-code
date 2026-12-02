@@ -47,7 +47,7 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 		result.append(UI._region(TouchCode.Key.OK, Rect2i($Accept.get_global_rect())))
 		result.append(UI._region(TouchCode.Key.BACK, Rect2i($Back.get_global_rect())))
 		if paint.save_slots[paint.save_slot_selected]:
-			result.append(UI._region(UI.PanelKey.DELETE, Rect2i($Extra.get_global_rect())))
+			result.append(UI._region(UI.PanelKey.MIDDLE, Rect2i($Extra.get_global_rect())))
 	return result
 
 

@@ -8,10 +8,12 @@ const TEXT_CELL_HEIGHT := 10
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const ICON_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29, 10]
-## prime 页面的面板按钮键码（正数）。负数码统一用 `TouchCode.Key`／`TouchCode.Pad`；
-## 正数码各页含义不同，这里只登记 prime 存档页用到的删除键。
+## prime 页面的面板按钮键码（正数）。负数码统一用 `TouchCode.Key`／`TouchCode.Pad`。
+## 48 是窗口页脚的中键（原生 `Menu_win_Box_DrawKeyInfo` 里的 `EFC_mainTouchSET(48, 1, …)`）：
+## 键码固定，图标由 `EFC_mainTouchSTYLE` 的位选（0x40＝DELETE、0x80000＝FAVOURITE／加喜欢），
+## 所以调用处按自己的动作挑图标，不把 48 当删除键。
 enum PanelKey {
-	DELETE = 48,
+	MIDDLE = 48,
 }
 const NUMBER_WIDTHS := [6, 3, 6, 6, 6, 6, 6, 6, 6, 6, 4, 8, 5, 5, 3, 5]
 

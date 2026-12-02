@@ -4,8 +4,11 @@ extends Node2D
 ## 窗口 228×212 居中于 (86, 14)，标题消息 319「访问记录」；每屏 6 行、行高 26、步距 28，
 ## 首行 (13, 25)，列表框 (8,22) 212×172，滚动条在 (204,25)。空表画 320「没有访问记录.」。
 ## 行内容在 `island_log_row.tscn`。原生本页 OK 不生效，48 对选中的那条开「加喜欢」确认（317）。
+## 页脚只有中键与返回：原生 style 528386 = 0x80000（第 8 张 FAVOURITE）| 0x1000 | 0x2，
+## 没有 0x20，所以不画左页脚；空表时 style 回 4098（0x1002），中键也不画。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SCENE_PATH := "res://game/prime/pages/island_log_view/island_log_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_log_view/island_log_row.tscn")
 const Row := preload("res://game/prime/pages/island_log_view/island_log_row.gd")
@@ -30,7 +33,7 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not $Bounds/Accept.configure_option(catalog, 0) or \
-			not $Bounds/Extra.configure_option(catalog, 2) or \
+			not $Bounds/Extra.configure_option(catalog, Footer.Glyph.FAVOURITE) or \
 			not $Bounds/Back.configure_option(catalog, 1):
 		last_error = "Unknown-island log sprites are unavailable."
 		push_error(last_error)
@@ -62,7 +65,7 @@ static func row_rect(index: int) -> Rect2i:
 	return Rect2i(ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE)
 
 
-## 页脚三键 + 每行一个命中区（同喜欢列表：选中行发 OK，其余按距离发上／下键）。
+## 页脚：中键加喜欢（只有表里有记录时才有）+ 返回；行命中区把非选中行映射成上／下键。
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if int(paint.get("window_state", 0)) != 4:
@@ -78,9 +81,9 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		region.repeats = maxi(1, absi(row - selected))
 		result.append(region)
 	var footers: Array = geometry().footers
-	var keys: Array[int] = [TouchCode.Key.OK, UI.PanelKey.DELETE, TouchCode.Key.BACK]
-	for index in range(footers.size()):
-		result.append(UI._region(keys[index], footers[index]))
+	if not entries.is_empty():
+		result.append(UI._region(UI.PanelKey.MIDDLE, footers[1]))
+	result.append(UI._region(TouchCode.Key.BACK, footers[2]))
 	return result
 
 
@@ -110,8 +113,8 @@ func present(paint: Dictionary) -> void:
 	$Bounds/ListFrame.visible = content_visible
 	$Bounds/Empty.visible = content_visible and entries.is_empty()
 	$Bounds/Scrollbar.visible = content_visible and entries.size() > 1
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Extra.visible = state == 4
+	$Bounds/Accept.visible = false  # 原生本页没有左页脚（style 528386／4098 都不含 0x20）
+	$Bounds/Extra.visible = state == 4 and not entries.is_empty()
 	$Bounds/Back.visible = state == 4
 	_present_rows(entries, selected, content_visible)
 
