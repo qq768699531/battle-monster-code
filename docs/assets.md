@@ -77,16 +77,16 @@ godot --headless --path . --import
 
 ## 文本表
 
-正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余按单文件登记；
+正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余单文件与默认表在资源目录组装场景中登记；
 启动只加载来源清单 `core/text_sources.gd`（149 个 id，不含正文）：
 
 | 来源前缀 | 文件 | 体量 |
 | --- | --- | --- |
 | `qst/` | `content/quests/quest_set/qN/text.tres`（55 条 `qstlist.fxt`）+ `qN/dialogue.tres`（17 条 `qstNNNN.cht`） | 55 + 17 条 |
 | `evt/` | `content/quests/quest_set/eN/text.tres`（62 条 `evtlist.fxt`）+ `content/quests/quest_set/event_text.tres`（82 条 `evtNNNN.cht`） | 62 + 82 条 |
-| `npc/` | `field/dialogue_window/npc.tres` | 27 条 / 14 KB |
-| `common/` | `core/message_stack/common.tres` | 11 条 / 262 KB |
-| `skt/` `ktf/` `lgt/` … | `core/monster_animation/creature_names.tres` | 10 条 / 39 KB |
+| `npc/` | `content/text_tables/npc.tres` | 27 条 / 14 KB |
+| `common/` | `content/text_tables/common.tres` | 11 条 / 262 KB |
+| `skt/` `ktf/` `lgt/` … | `content/text_tables/creature_names.tres` | 10 条 / 39 KB |
 
 `QuestSet.build_text(prefix)` 在首次取用某前缀时把切片合并回一份 `TextTables`，
 `ResourceCatalog.text_message(source, id)` 接口不变；翻译键仍是
@@ -157,7 +157,7 @@ content/quests/quest_set/
 | --- | --- |
 | 任务定义 / 任务文本 | `content/quests/quest_set/`（每任务一个 `qN/`） |
 | 事件任务文本 / 事件旁白 | `content/quests/quest_set/eN/`、`content/quests/quest_set/event_text.tres` |
-| NPC 文本 | `field/dialogue_window/npc.tres` |
+| NPC 文本 | `content/text_tables/npc.tres` |
 | 通用文本 / 翻译 | `core/message_stack/` |
 | 主题 | `core/native_label/ui_theme.tres` |
 | 事件脚本表 | `content/events/event_scripts.tres` |

@@ -113,3 +113,20 @@ func test_platform_images_use_configured_directory() -> void:
 	catalog.platform_image_directory = AssetCatalog.platform_image_directory
 	assert_not_null(catalog.load_platform_image("drawable/icon.webp"), "可读取配置目录中的图像")
 	catalog.free()
+
+
+func test_text_tables_use_configured_paths() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_null(catalog.load_text("custom/example"), "缺少文本表配置时报错")
+	assert_push_error("Text table is not configured: custom")
+	assert_push_error("Text source is not registered: custom/example")
+	catalog.text_table_files["custom"] = "res://tests/unit/text_catalog_fixture.tres"
+	assert_eq(catalog.load_text("custom/example"), {"format": "qst", "value": 42},
+		"按前缀加载配置的文本表")
+	var fallback_catalog := ResourceCatalog.new()
+	fallback_catalog.text_table_fallback = "res://tests/unit/text_catalog_fixture.tres"
+	assert_eq(fallback_catalog.load_text("custom/example"), {"format": "qst", "value": 42},
+		"未指定前缀时加载配置的默认表")
+	assert_not_null(AssetCatalog.load_text("common/msg.fxt"), "原有文本表仍可加载")
+	catalog.free()
+	fallback_catalog.free()

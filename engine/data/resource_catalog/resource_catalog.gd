@@ -7,13 +7,6 @@ const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
-## 文本表按来源前缀拆到各功能目录：只有第一次查某个来源时才加载对应文件。
-## `qst`/`evt` 由组装层注入的提供者合并；其余在这里登记单文件。
-const TEXT_TABLE_FILES := {
-	"npc": "res://game/field/dialogue/dialogue_window/npc.tres",
-	"common": "res://engine/ui/message_stack/common.tres",
-}
-const TEXT_TABLE_FALLBACK := "res://engine/anim/monster_animation/creature_names.tres"
 const TextSources = preload("res://engine/data/resource_catalog/text_sources.gd")
 ## 导出的 res:// 目录里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：按目录扫描
 ## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
@@ -35,6 +28,9 @@ const TEXT_TRANSLATION: Translation = preload("res://engine/ui/message_stack/zh_
 const CELL := 16.0
 ## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
 @export var quest_text_provider: Script
+## 其他文本结构表按来源前缀懒加载；未列出的前缀使用指定的默认表。
+@export var text_table_files: Dictionary[String, String] = {}
+@export_file("*.tres") var text_table_fallback: String = ""
 ## 组装层提供带静态 scene_path(identity) 方法的脚本。
 @export var animation_scene_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
@@ -63,7 +59,7 @@ var _text_ids: Dictionary = {}
 ## 资源访问使用标识与组装配置：
 ## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
-## 任务与事件文本由注入的提供者装载，其他文本按来源前缀拆在对应目录（颜色与换行随正文保存在翻译资源里）、
+## 任务与事件文本由注入的提供者装载，其他文本按配置的前缀表装载（颜色与换行随正文保存在翻译资源里）、
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
@@ -524,7 +520,7 @@ func load_text(source_id: String) -> Variant:
 	return localized
 
 
-## 文本资源本体：结构在 `assets/text-tables.tres` 的总表里。
+## 文本结构按前缀懒加载，首次加载结果按前缀缓存。
 func _text_table(prefix: String) -> Variant:
 	if _text_tables.has(prefix):
 		return _text_tables[prefix]
@@ -538,10 +534,14 @@ func _text_table(prefix: String) -> Variant:
 			_report_error("Quest text provider returned an invalid table: %s" % prefix)
 			return null
 	else:
-		var path: String = TEXT_TABLE_FILES.get(prefix, TEXT_TABLE_FALLBACK)
+		var path: String = text_table_files.get(prefix, text_table_fallback)
+		if path.is_empty():
+			_report_error("Text table is not configured: %s" % prefix)
+			return null
 		table = load(path)
-		if table == null:
+		if not table is TextTables:
 			_report_error("Text table could not be loaded: %s" % path)
+			return null
 	_text_tables[prefix] = table
 	return table
 

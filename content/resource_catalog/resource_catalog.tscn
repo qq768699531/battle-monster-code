@@ -9,6 +9,11 @@
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
 quest_text_provider = ExtResource("2_quests")
+text_table_files = Dictionary[String, String]({
+"npc": "res://content/text_tables/npc.tres",
+"common": "res://content/text_tables/common.tres"
+})
+text_table_fallback = "res://content/text_tables/creature_names.tres"
 animation_scene_provider = ExtResource("3_animation")
 default_event_scripts = ExtResource("4_events")
 world_map_data = ExtResource("5_world_map")
