@@ -13,6 +13,7 @@ animation_scene_provider = ExtResource("3_animation")
 default_event_scripts = ExtResource("4_events")
 world_map_data = ExtResource("5_world_map")
 map_scene_directory = "res://game/field/map/map_set"
+audio_directory = "res://content/audio/ogg"
 gameplay_object_dirs = Dictionary[String, String]({
 "monsters": "res://content/monsters",
 "npcs": "res://content/actors"

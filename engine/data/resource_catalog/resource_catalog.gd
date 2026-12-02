@@ -26,8 +26,6 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 ## 精灵帧索引：图集合并后，`对象/frame-NNN` → [图集路径, 帧矩形]。
 const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
 const SPRITE_FRAMES: Dictionary = SpriteIndex.FRAMES
-const AUDIO_ROOT := "res://content/audio/"
-const AUDIO_OGG_ROOT := "ogg/"
 ## 记录号是整数的文本源：翻译键的后半段必须是规范整数。
 const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
 ## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由 `gameplay.tres` 的 NpcDefinition 索引）。
@@ -44,6 +42,8 @@ const CELL := 16.0
 @export var gameplay_table_files: Dictionary[String, String] = {}
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
+## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
+@export_dir var audio_directory: String = ""
 @export var default_event_scripts: EventScripts
 @export var world_map_data: WorldMapData
 
@@ -596,12 +596,15 @@ func load_audio(resource_id: int) -> AudioStream:
 	var key := str(resource_id)
 	if _stream_cache.has(key):
 		return _stream_cache[key]
+	if audio_directory.is_empty():
+		_report_error("Audio directory is not configured")
+		return null
 	var files := _audio_table()
 	var relative_path: Variant = files.get(key)
 	if not relative_path is String:
 		_report_error("Audio resource is not registered: %d" % resource_id)
 		return null
-	var path: String = AUDIO_ROOT + relative_path
+	var path: String = audio_directory.path_join(relative_path)
 	var stream: Variant = load(path)
 	if not stream is AudioStream:
 		_report_error("Audio stream could not be loaded: %s" % path)
@@ -610,26 +613,26 @@ func load_audio(resource_id: int) -> AudioStream:
 	return stream
 
 
-## 音频编号 → 文件：原生编号 101..151 依次对应 `ogg/NN_<名字>.ogg`（NN = 编号 - 100），
-## 152 是 `ogg/Logo.ogg`；名字本身只在文件名里，所以按目录扫描建立一次。
+## 音频编号 → 文件：原生编号 101..151 依次对应 `NN_<名字>.ogg`（NN = 编号 - 100），
+## 152 是 `Logo.ogg`；名字本身只在文件名里，所以按目录扫描建立一次。
 func _audio_table() -> Dictionary:
 	if not _audio_ids.is_empty():
 		return _audio_ids
-	var directory := DirAccess.open(AUDIO_ROOT + AUDIO_OGG_ROOT)
+	var directory := DirAccess.open(audio_directory)
 	if directory == null:
-		_report_error("Audio directory is missing: %s%s" % [AUDIO_ROOT, AUDIO_OGG_ROOT])
+		_report_error("Audio directory is missing: %s" % audio_directory)
 		return _audio_ids
 	# 导出包里只有 `01_title.ogg.import`：要经 `ResourcePaths` 还原出 `.ogg` 才能建表。
-	for name: String in ResourcePaths.list_files(AUDIO_ROOT + AUDIO_OGG_ROOT):
+	for name: String in ResourcePaths.list_files(audio_directory):
 		if not name.ends_with(".ogg"):
 			continue
 		if name == "Logo.ogg":
-			_audio_ids["152"] = AUDIO_OGG_ROOT + name
+			_audio_ids["152"] = name
 			continue
 		var prefix := name.substr(0, 2)
 		if not prefix.is_valid_int():
 			continue
-		_audio_ids[str(100 + prefix.to_int())] = AUDIO_OGG_ROOT + name
+		_audio_ids[str(100 + prefix.to_int())] = name
 	return _audio_ids
 
 

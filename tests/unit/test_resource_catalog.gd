@@ -89,3 +89,15 @@ func test_world_map_data_is_supplied_by_content() -> void:
 	assert_eq(catalog.load_world_map(), custom, "资源目录使用配置的世界地图")
 	assert_eq(catalog.load_world_map().links(7), [8], "节点数据保持完整")
 	catalog.free()
+
+
+func test_audio_directory_is_supplied_by_content() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_null(catalog.load_audio(101), "缺少音频目录时不能加载")
+	assert_push_error("Audio directory is not configured")
+	catalog.audio_directory = "res://tests/unit/map_catalog_fixture"
+	assert_null(catalog.load_audio(101), "空内容目录不会回退到原音频")
+	assert_push_error("Audio resource is not registered: 101")
+	catalog.audio_directory = AssetCatalog.audio_directory
+	assert_not_null(catalog.load_audio(101), "配置实际音频目录后能加载")
+	catalog.free()

@@ -37,6 +37,8 @@ engine/ui/theme/
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
 | `content/audio/` | 音频管理器：`audio_manager.tscn` + `audio_manager.gd` + 本地 `ogg/`（总线布局在项目根目录） |
 
+音频目录在 `content/resource_catalog/resource_catalog.tscn` 配置；资源目录首次读取后缓存音频编号和流。
+
 脚本与场景同级：共享脚本也有同名目录（`engine/data/story/story.gd`）。
 
 ## 入库范围
