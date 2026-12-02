@@ -14,9 +14,6 @@ const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animati
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
 const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
-## 精灵帧索引：图集合并后，`对象/frame-NNN` → [图集路径, 帧矩形]。
-const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
-const SPRITE_FRAMES: Dictionary = SpriteIndex.FRAMES
 ## 记录号是整数的文本源：翻译键的后半段必须是规范整数。
 const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
 ## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由 `gameplay.tres` 的 NpcDefinition 索引）。
@@ -33,6 +30,8 @@ const CELL := 16.0
 @export_file("*.tres") var text_table_fallback: String = ""
 ## 组装层提供带静态 scene_path(identity) 方法的脚本。
 @export var animation_scene_provider: Script
+## 组装层提供帧标识到图集路径与矩形的索引。
+@export var sprite_index_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
@@ -56,6 +55,8 @@ var _text_messages: Dictionary = {}
 var _text_ids: Dictionary = {}
 var _text_source_ids: Dictionary = {}
 var _registered_translation: Translation
+var _sprite_frames: Dictionary = {}
+var _sprite_frames_loaded := false
 
 
 ## 资源访问使用标识与组装配置：
@@ -135,9 +136,12 @@ func text_message(source_id: String, record_id: Variant) -> String:
 	return TranslationServer.translate("%s:%s" % [source_id, record_id])
 
 
-## 精灵是否存在：图集合并后只有 `SPRITE_FRAMES` 一份索引，不再按 `assets/sprite/<id>.webp` 路径找文件。
+## 精灵是否存在：图集合并后按内容提供的帧索引查询。
 func sprite_exists(sprite_id: String) -> bool:
-	return _is_safe_relative_path(sprite_id) and SPRITE_FRAMES.has(sprite_id)
+	if not _is_safe_relative_path(sprite_id):
+		return false
+	var frames: Variant = _sprite_index()
+	return frames != null and frames.has(sprite_id)
 
 
 func animation_scene_path(identity: String) -> String:
@@ -182,11 +186,14 @@ func load_sprite(sprite_id: String) -> Texture2D:
 	if not _is_safe_relative_path(sprite_id):
 		_report_error("Unsafe sprite identity: %s" % sprite_id)
 		return null
-	if not SPRITE_FRAMES.has(sprite_id):
+	var frames: Variant = _sprite_index()
+	if frames == null:
+		return null
+	if not frames.has(sprite_id):
 		_report_error("Sprite frame missing: %s" % sprite_id)
 		return null
 	# 图集合并后，一帧就是图集上的一个矩形：按索引取图集再切区域。
-	var entry: Array = SPRITE_FRAMES[sprite_id]
+	var entry: Array = frames[sprite_id]
 	var sheet: Variant = load(entry[0])
 	if not sheet is Texture2D:
 		_report_error("Sprite sheet could not be loaded: %s" % entry[0])
@@ -697,10 +704,25 @@ func _count_map_scenes(directory: String) -> int:
 	return count
 
 
-## 精灵数按帧算：图集合并后一个 `.webp` 里是多帧，`SPRITE_FRAMES` 才是「一帧一个精灵」的总表
-## （`assets/sprite/<id>.webp` 那种一帧一个文件的布局已经不在了）。
+func _sprite_index() -> Variant:
+	if _sprite_frames_loaded:
+		return _sprite_frames
+	if sprite_index_provider == null:
+		_report_error("Sprite index provider is not configured")
+		return null
+	var frames: Variant = sprite_index_provider.get_script_constant_map().get("FRAMES")
+	if not frames is Dictionary:
+		_report_error("Sprite index provider must define a FRAMES dictionary")
+		return null
+	_sprite_frames = frames
+	_sprite_frames_loaded = true
+	return _sprite_frames
+
+
+## 精灵数按帧算：一个图集可能包含多帧。
 func _sprite_frame_count() -> int:
-	return SPRITE_FRAMES.size()
+	var frames: Variant = _sprite_index()
+	return frames.size() if frames != null else 0
 
 
 func _is_safe_source_id(value: String) -> bool:

@@ -58,7 +58,7 @@ engine/ui/theme/
   `values` 从 `ExtResource` 换成 `SubResource`。
 - **地图图层例外**：每层本来就是单帧整图，直接 `<对象名>.webp`，TileSet 用普通
   `Texture2D`——`AtlasTexture` 会让 Godot 拒绝创建任何 tile。
-- 运行时按 id 取帧走 `core/sprite_index.gd`：`对象/frame-NNN` → `[图集路径, 帧矩形]`，
+- 运行时按 id 取帧走组装场景配置的 `content/sprites/sprite_index.gd`：`对象/frame-NNN` → `[图集路径, 帧矩形]`，
   共 6,038 帧；`ResourceCatalog.load_sprite()` 据此切 `AtlasTexture`。
 - 通用组件自带图集（如 `core/number/number_*.tscn`），其余场景实例化组件，而不是各自引用贴图。
 - 动画 identity 到具体场景的映射由 `content/resource_catalog/animation_scene_paths.gd` 提供，

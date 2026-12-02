@@ -4,7 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## `assets/sprite/` 已经不存在；地图场景也改成一个地图一个目录（`map_set/m<id>/m<id>.tscn`）。
 ## 这两处曾经都恒为 0。
 
-const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
+const SpriteIndex = preload("res://content/sprites/sprite_index.gd")
 const MAP_SCENE_DIR := "res://game/field/map/map_set"
 
 

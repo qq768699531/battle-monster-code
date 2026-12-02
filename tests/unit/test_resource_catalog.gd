@@ -18,6 +18,13 @@ class FixtureTextSourceProvider:
 	const IDS := {"custom/example.fxt": true}
 
 
+class FixtureSpriteIndexProvider:
+	extends RefCounted
+
+	const FRAMES := {"fixture/frame-000": [
+		"res://game/battle/presentation/hud/ui_battle.webp", Rect2(0, 0, 78, 13)]}
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -58,6 +65,7 @@ func test_map_discovery_and_loading_share_the_configured_directory() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
 	catalog.text_translation = AssetCatalog.text_translation
+	catalog.sprite_index_provider = AssetCatalog.sprite_index_provider
 	var world := WorldResources.new()
 	assert_true(world.initialize(catalog, {"scripts": {}}), "从指定目录注册地图")
 	assert_eq(world.map_ids, [37], "仅登记指定目录中存在的地图")
@@ -161,3 +169,17 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
+
+
+func test_sprite_index_is_supplied_by_content() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_false(catalog.sprite_exists("fixture/frame-000"), "缺少索引时报错")
+	assert_push_error("Sprite index provider is not configured")
+	catalog.sprite_index_provider = FixtureSpriteIndexProvider
+	assert_true(catalog.sprite_exists("fixture/frame-000"), "使用配置的帧索引")
+	var texture := catalog.load_sprite("fixture/frame-000") as AtlasTexture
+	assert_not_null(texture, "从配置索引加载图集帧")
+	if texture != null:
+		assert_eq(texture.region, Rect2(0, 0, 78, 13), "保留帧矩形")
+	assert_false(catalog.sprite_exists("common/ui_battle/frame-000"), "不会回退到其他索引")
+	catalog.free()

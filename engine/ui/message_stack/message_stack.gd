@@ -165,7 +165,6 @@ const TEXT_CELL_HEIGHT := 10
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 ## 图标帧索引：没有接 catalog 时按同一份索引自己切图。
-const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
 ## 原生 `ItemRes.item_ui_resource` 就是 `common/ui_item`（`Item_Initialize:20`），帧号即图标号。
 const ICON_IDENTITY := "common/ui_item/frame-%03d"
 
@@ -366,16 +365,7 @@ func _icon_texture(frame: int) -> Texture2D:
 	if _icons.has(frame):
 		return _icons[frame]
 	var identity := ICON_IDENTITY % frame
-	# 图标帧直接查精灵索引：栈是全局浮层，不再接受实例级 catalog 注入。
-	var texture: Texture2D = null
-	var entry: Variant = SpriteIndex.FRAMES.get(identity)
-	if entry is Array and (entry as Array).size() == 2:
-		var sheet: Variant = load(entry[0])
-		if sheet is Texture2D:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = sheet
-			atlas.region = entry[1]
-			texture = atlas
+	var texture: Texture2D = AssetCatalog.load_sprite(identity)
 	_icons[frame] = texture
 	return texture
 
