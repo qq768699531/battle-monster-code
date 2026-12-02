@@ -1,5 +1,8 @@
 extends "res://engine/data/story/story_rules.gd"
 
+const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+
 ## 战斗：开战（构造 10 个参数）、结算、掉落入包、战后触发器。
 ## 链路：opcode 33 → `_start_battle()` 发 `battle` 效果 → 表现层跑完 →
 ## `complete_battle()` 读 `BattleSettlement` → 经验／金币／掉落入账 → 事件继续。
