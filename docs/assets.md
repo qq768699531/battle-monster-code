@@ -158,7 +158,7 @@ content/quests/quest_set/
 | NPC 文本 | `field/dialogue_window/npc.tres` |
 | 通用文本 / 翻译 | `core/message_stack/` |
 | 主题 | `core/native_label/ui_theme.tres` |
-| 事件脚本表 | `main/main/events.tres` |
+| 事件脚本表 | `content/events/event_scripts.tres` |
 | 物品表 | `menu/items/items.tres` |
 | 被动 `passives` / 脚本战斗 `script_battles` / 物种 | `battle/battle/` |
 | 怪物表 `monsters` / 合成表 / 精灵原点 / 名称表 | `core/monster_animation/` |

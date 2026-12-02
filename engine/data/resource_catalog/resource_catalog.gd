@@ -6,6 +6,7 @@ const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const WorldMapData = preload("res://game/menu/world_map/world_map_data/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
+const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 ## 文本表按来源前缀拆到各功能目录：只有第一次查某个来源时才加载对应文件。
 ## `qst`/`evt` 由组装层注入的提供者合并；其余在这里登记单文件。
 const TEXT_TABLE_FILES := {
@@ -44,6 +45,7 @@ const CELL := 16.0
 @export var gameplay_table_files: Dictionary[String, String] = {}
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
+@export var default_event_scripts: EventScripts
 
 var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}

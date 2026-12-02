@@ -35,10 +35,13 @@ func initialize(asset_catalog: Node, event_scripts: Variant = null) -> bool:
 	for id: int in scene_ids:
 		_map_scenes[id] = true
 		map_ids.append(id)
-	# 事件脚本总表：Scene 传入优先；没传就用共享的 `assets/events.tres`。
+	# 场景传入的事件表优先，否则使用内容组装提供的默认表。
 	if _event_scripts == null:
-		_event_scripts = load("res://game/field/runtime/event_scripts/event_scripts.tres")
-	if _event_scripts != null and not _event_scripts.scripts.is_empty():
+		_event_scripts = asset_catalog.default_event_scripts
+	if _event_scripts == null:
+		_fail("事件脚本表未配置")
+		return false
+	if not _event_scripts.scripts.is_empty():
 		for id: Variant in _event_scripts.scripts.keys():
 			_events[int(id)] = _event_scripts.scripts[id]
 	for id: Variant in _events.keys():

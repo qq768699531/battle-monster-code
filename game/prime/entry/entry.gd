@@ -22,7 +22,7 @@ const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://engine/data/story/story.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
-const EventScripts = preload("res://game/field/runtime/event_scripts/event_scripts.gd")
+const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -37,7 +37,7 @@ const SETTING_VIBRATION_MS := [0, 60, 100, 200]
 const VOLUME_PREVIEW_RESOURCE_ID := 123
 ## 战斗视图由野外运行时自己实例化，启动层按这个场景路径认出它来接设置项即时生效的信号。
 const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
-## 事件脚本总表由本场景声明（`main.tscn` 里指向 `assets/events.tres`），运行时不再按 id 拼路径。
+## 事件脚本总表可由本场景覆盖；未指定时使用资源目录配置的内容。
 @export var event_scripts: EventScripts
 
 @onready var _title = $Title
