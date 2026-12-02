@@ -13,6 +13,7 @@ extends RefCounted
 ## Call advance(_process delta in seconds). Paused/external waits accrue no time.
 const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.gd")
+const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
 
 const Book = preload("res://engine/data/book_records/book_records.gd")
 

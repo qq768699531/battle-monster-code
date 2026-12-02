@@ -10,6 +10,7 @@ class_name ItemEffect
 
 ## 精灵包的上限归存档层（`monster_capacity()`），这份分派只读它的夹断值。
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
 
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里
 ## 除这些与技能书（31–34）外的游标仍未接，`supports()` 不放行。
@@ -137,9 +138,8 @@ const ITEM_LAST_PASSIVE_UPGRADE := 24
 const PASSIVE_UPGRADE_KINDS := [1, 0, 2, 5, 4, 3]
 ## `Ball_stdPassivePlus` 的上限：`n9_1 <= 9` 才写，否则保留 9。
 const PASSIVE_LEVEL_MAX := 9
-## `Ball_stdFood` 把 `food_value` 夹在 0–100，`Ball_stdFeel` 把 `feel_value` 夹到 999。
-const FOOD_MAX := 100
-const FEEL_MAX := 999
+const FOOD_MAX := MonsterState.FOOD_MAX
+const FEEL_MAX := MonsterState.FEEL_MAX
 ## `Ball_stdUse` 用 `food_value > 30` 判「已经很饱」：饱了口味加成减半（30 → 10）。
 const FOOD_SATIATED := 30
 ## 被动 21（`extended_state + 489`）只在吃食物时加心情：`Ball_stdUse` 先把整张被动表

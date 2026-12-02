@@ -497,7 +497,7 @@ func _op_add_monster(p: Array) -> bool:
 	# `brain_limit` 写死 99（`Evt_stdPROC` 的 0x1F 分支）。
 	_story._party._add_monster(catalog, {"species": p[0], "level": p[1],
 		"nativeArguments": p.duplicate(), "nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0,
-		"feel": 0, "food": ItemEffect.FOOD_MAX,
+		"feel": 0, "food": MonsterState.FOOD_MAX,
 		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT})
 	# 原生事件建球同样经 `Ball_stdAddEx`，入包后清点一次精灵袋。
 	_story._quests._check_monster_quest(int(p[0]))

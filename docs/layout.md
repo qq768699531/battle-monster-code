@@ -45,6 +45,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
 主角与流派的经验升级规则位于 `engine/data/experience_progress/`。
 怪物记录的性格与 BRAIN 基础规则位于 `engine/data/monster_traits/`。
+怪物记录的饱食度与心情上限位于 `engine/data/monster_state/`，战斗道具沿用同一处定义。
 任务与战斗共用的结果行和发奖节奏位于 `engine/data/reward_progress/`，各自负责奖励来源与写回。
 剧情战斗适配器位于 `game/field/runtime/story_battle/`，由野外运行时注入剧情宿主；
 剧情队伍恢复所需的建球能力也通过适配器提供。
