@@ -6,6 +6,7 @@ const PANEL := Rect2i(86, 14, 228, 212)
 const SETTINGS_ROW_COUNT := 5
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const TEXT_CELL_HEIGHT := TextLayout.TEXT_CELL_HEIGHT
 const ICON_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29, 10]
 ## prime 页面的面板按钮键码（正数）。负数码统一用 `TouchCode.Key`／`TouchCode.Pad`。
@@ -117,56 +118,20 @@ static func window_rect(rect: Rect2i, state: int, title_height: int = 16) -> Rec
 	return rect
 
 
-## 原生 `Menu_win_Box2_DrawWindow@0x4ADE8` 的条形相位画的是 16px 高的条（`n16_1 = 16`，
-## `y_1 = (viewport.height - 16) / 2`），不随窗口高度变。
-const BOX2_BAR_HEIGHT := 16
-## 条形相位（原生 `Menu_win_Box4_DrawWindow@0x4F82C`／`Menu_win_Box2_DrawWindow@0x4ADE8`
-## 的 `n4 & 0x33`）：只画条。
-const BAR_PHASES := [-3, -2, 1, 2]
-## 条文相位（同一组函数的 `n4 & 0x44`）：`y-6`、`height+12`。
-const STRIP_PHASES := [-1, 3]
-## 正文相位（原生各页 `Draw` 的 `0xC4` 掩码）：只有相位 -1／3／4 画正文、认页内命中；
-## 相位 1／2／-2／-3（`BAR_PHASES`）只有条。
-const BODY_PHASES := [-1, 3, 4]
-## 半透明相位：`Menu_win_Box4_DrawWindow:42` 在相位 1 与 -3 先
-## `JC_grpSetMODE(GRP_MODE_ALPHA, 128)` 再画条，所以这两相位的窗口整体半透明。
-const FADED_PHASES := [-3, 1]
-## `GRP_MODE_ALPHA` 的参数制（`JC_grpSetMODE` 的 128 在 256 制里正好一半）。
-const FADED_ALPHA := 128.0 / 256.0
-
-
-## 原生 `Menu_win_Box2_DrawWindow@0x4ADE8`（确认框 Box2）的相位矩形：条形相位
-## `n4 & 0x33`（相位 -3／-2／1／2）画 16px 高、竖直居中的条；条文相位 `n4 & 0x44`
-## （相位 -1／3）画 `y-6`、`height+12`；相位 4 与 |相位|>3 用原矩形。
-static func box2_window_rect(rect: Rect2i, state: int) -> Rect2i:
-	if state in BAR_PHASES:
-		return Rect2i(rect.position.x, int((240 - BOX2_BAR_HEIGHT) / 2), rect.size.x, BOX2_BAR_HEIGHT)
-	if state in STRIP_PHASES:
-		return Rect2i(rect.position - Vector2i(0, 6), rect.size + Vector2i(0, 12))
-	return rect
+const BODY_PHASES := WindowGeometry.BODY_PHASES
 
 
 static func box4_window_rect(rect: Rect2i, state: int, collapsed_height: int = 22) -> Rect2i:
-	if state in BAR_PHASES:
-		return Rect2i(rect.position.x, int((240 - collapsed_height) / 2), rect.size.x, collapsed_height)
-	if state in STRIP_PHASES:
-		return Rect2i(rect.position - Vector2i(0, 6), rect.size + Vector2i(0, 12))
-	return rect
+	return WindowGeometry.box4_window_rect(rect, state, collapsed_height)
 
 
-## 窗口整体的不透明度：条形淡入／淡出相位（`FADED_PHASES`）半透明，其余相位不透明。
 static func phase_alpha(state: int) -> float:
-	return FADED_ALPHA if state in FADED_PHASES else 1.0
+	return WindowGeometry.phase_alpha(state)
 
 
-## 标题跟着开合窗框的位移走：原生各页把标题画在 `Menu_win_Box4_DrawWindow` 写回的矩形上，
-## 所以相位一变标题就要补上「本次位移 − 上次已加的位移」。返回本次位移，供下次调用接着算。
 static func follow_window_title(title: Control, delta_y: int, applied_delta: int) -> int:
-	title.offset_top += delta_y - applied_delta
-	title.offset_bottom += delta_y - applied_delta
-	return delta_y
+	return WindowGeometry.follow_window_title(title, delta_y, applied_delta)
 
 
-## 原生 `Menu_win_Box4_DrawWindow(w, h)`：窗口在 400×240 屏幕里居中（整数截断）。
 static func box4_window_frame(size: Vector2i) -> Rect2i:
-	return Rect2i(int((400 - size.x) / 2.0), int((240 - size.y) / 2.0), size.x, size.y)
+	return WindowGeometry.box4_window_frame(size)

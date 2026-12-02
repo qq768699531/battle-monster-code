@@ -15,6 +15,7 @@ signal confirmed
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 
 ## 确认键正文是 `Msg.SOURCE` 里 `Msg.Id.CONFIRM_OK` 这一条（`Menu_win_Box2_DrawOk` 的
 ## `JC_fxt2Return(138)`）；文本源标识统一走 `Msg.SOURCE`，本组件不再自带常量。
@@ -66,8 +67,8 @@ func present_fitted(text: String, form: Form) -> void:
 
 ## 实测正文宽：`NativeTextLayout` 的可见正文（颜色标记零宽）加正文左右留白。
 func _fitted_width(text: String) -> int:
-	var measured := Layout.UI_FONT.get_string_size(TextLayout.plain_text(text),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, Layout.FONT_SIZE).x
+	var measured := UI_THEME.default_font.get_string_size(TextLayout.plain_text(text),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x
 	return clampi(int(ceil(measured)) + ConfirmLayout.WRAP_INSET,
 		width, ConfirmLayout.FIT_MAX_WIDTH)
 
@@ -75,7 +76,8 @@ func _fitted_width(text: String) -> int:
 func _present(text: String, form: Form, box_width: int) -> void:
 	_form = form
 	_body = text
-	var lines: Array[String] = Layout.wrap_text(text, box_width - ConfirmLayout.WRAP_INSET, Layout.UI_FONT)
+	var lines: Array[String] = TextLayout.wrap_text(text, box_width - ConfirmLayout.WRAP_INSET,
+		UI_THEME.default_font, UI_THEME.default_font_size)
 	window_size = ConfirmLayout.message_size(box_width, lines.size()) if form == Form.MESSAGE \
 		else ConfirmLayout.ok_size(box_width, lines.size())
 	_layout_body(lines.size())

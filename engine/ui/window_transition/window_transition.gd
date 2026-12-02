@@ -17,7 +17,7 @@ extends Control
 signal transition_finished(opened: bool)
 signal phase_changed(value: int)
 
-const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 
 ## 窗框种类：原生 `Menu_win_Box4_DrawWindow@0x4F82C`（带头部白条／标题／页脚，正文窗）与
@@ -229,13 +229,13 @@ func stop_transition() -> void:
 ## `Content` 在场景里默认隐藏、只由 `open` 轨打开，所以只设 `phase` 不调这里的话，
 ## 窗框会画出来而正文整块不显示。播动画的页面不需要调。
 func sync_phase_visibility() -> void:
-	var body := phase in Layout.BODY_PHASES
+	var body := phase in WindowGeometry.BODY_PHASES
 	$Bounds.visible = phase != BoxPhase.CLOSED
 	$Content.visible = body
 	$Bounds/Body.visible = body
 	$Bounds/Footer.visible = body
 	$Bounds/Interior.visible = body
-	$Bounds.modulate.a = Layout.FADED_ALPHA if phase in Layout.FADED_PHASES else 1.0
+	$Bounds.modulate.a = WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0
 
 
 func _apply_geometry() -> void:
@@ -255,8 +255,8 @@ func _apply_geometry() -> void:
 
 func _rect_for_phase() -> Rect2i:
 	if kind == BoxKind.BOX2:
-		return Layout.box2_window_rect(_normal_rect, phase)
-	return Layout.box4_window_rect(_normal_rect, phase, collapsed_height)
+		return WindowGeometry.box2_window_rect(_normal_rect, phase)
+	return WindowGeometry.box4_window_rect(_normal_rect, phase, collapsed_height)
 
 
 ## 原生 `Menu_win_Box4_Draw`：头部白条 3 + header_height，正文两侧各留 side_width 白边，
@@ -275,7 +275,7 @@ func _apply_box4_chrome() -> void:
 	$Bounds/Body/Right.offset_left = -side_width
 	for path: String in BOX4_CHROME_NODES:
 		(get_node(path) as Control).visible = _box4_chrome_visible[path]
-	$Bounds/Title.visible = _box4_title_visible and phase in Layout.BODY_PHASES
+	$Bounds/Title.visible = _box4_title_visible and phase in WindowGeometry.BODY_PHASES
 	$Bounds/Footer.color = _box4_footer_color
 	$Bounds/Box2.visible = false
 
@@ -297,7 +297,7 @@ func _apply_box2_chrome() -> void:
 func _base_rect() -> Rect2i:
 	if window_size == Vector2i.ZERO:
 		return Rect2i($Bounds.get_rect())
-	return Layout.box4_window_frame(window_size)
+	return WindowGeometry.box4_window_frame(window_size)
 
 
 func _finished(animation: StringName) -> void:
