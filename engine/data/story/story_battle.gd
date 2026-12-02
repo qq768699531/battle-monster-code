@@ -20,6 +20,9 @@ func release() -> void:
 ## 已经发完、窗口还开着，原生逐件 `Item_stdAddEx`——入包并推 fxt416 入手提示。
 ## 经验与金币仍留给 `apply_battle_settlement`，所以这里不碰能力值、金币与队员记录。
 func apply_battle_drops(settlement: RefCounted) -> Dictionary:
+	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
+		push_error(settlement.configuration_error)
+		return {"error": settlement.configuration_error}
 	var report := {"items": [], "full": []}
 	if settlement == null:
 		return report
@@ -49,6 +52,9 @@ func apply_battle_drops(settlement: RefCounted) -> Dictionary:
 ## 随后按 `Battle_Win_mRun@0x322F0:192-197` 对每只在场的敌人推进「击倒 N 只」类任务。
 ## 掉落已在窗口的 `items` 阶段入包（`apply_battle_drops`）时，这里只写回经验与金币，报告沿用那次结果。
 func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
+	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
+		push_error(settlement.configuration_error)
+		return {"error": settlement.configuration_error}
 	var was_applied := bool(settlement.get("applied"))
 	var granted: Variant = _story._battle_drops.get(settlement.get_instance_id())
 	var report: Dictionary = settlement.apply(_story.progress,
@@ -114,6 +120,10 @@ func _constructor_valid(catalog: GameplayData, args: Array) -> bool:
 
 
 func _start_battle(id: int) -> bool:
+	var table_error := Battle.drop_table_error()
+	if not table_error.is_empty():
+		push_error(table_error)
+		return false
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null:
 		return false
@@ -213,6 +223,15 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 	if _story._disposed or false or _story._pending.get("kind") != "battle" or \
 			id != _story._battle_effect or _story.combat == null or _story.combat.result == null:
 		return false
+	if _story.combat.result == "won":
+		if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
+			push_error(settlement.configuration_error)
+			return false
+		if settlement == null:
+			var table_error := Battle.drop_table_error()
+			if not table_error.is_empty():
+				push_error(table_error)
+				return false
 	var party: Array = _story.combat.balls.slice(3, 6)
 	for index in range(3):
 		var member: Dictionary = _story.progress["monsters"][_story._battle_order[index]]

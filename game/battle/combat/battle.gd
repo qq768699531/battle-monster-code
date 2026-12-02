@@ -5,6 +5,7 @@ class_name BattleModel
 
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
+const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
@@ -380,7 +381,17 @@ func revive() -> bool:
 	return true
 
 
+static func drop_table_error() -> String:
+	var tables := AssetCatalog.battle_drop_tables as DropTables
+	if tables == null:
+		return "战斗掉落表未配置或类型无效"
+	return tables.validation_error()
+
+
 func support_error() -> String:
+	var table_error := drop_table_error()
+	if not table_error.is_empty():
+		return table_error
 	for ball: Dictionary in balls:
 		if ball.is_empty():
 			continue

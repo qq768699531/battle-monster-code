@@ -145,6 +145,9 @@ content/quests/quest_set/
 | `script_battles` | `content/gameplay_tables/script_battles.tres` | 98 | 32 KB |
 | `npcs` | `content/actors/` 对象资源 | 52 | 8 KB |
 
+战斗掉落索引表单独配置在 `content/gameplay_tables/battle-drop-tables.tres`，
+由资源目录注入战斗结算，不属于 `GameplayData` 门面。
+
 这些位置配置在 `content/resource_catalog/resource_catalog.tscn` 中；
 `ResourceCatalog.load_gameplay_catalog()` 在首次访问时按配置拼回一个 `GameplayData` 门面对象并缓存，
 所以 `catalog.monster(id)`、`catalog.item(id)` 等调用点与传入 `GameplayData` 的 40 多处签名都不用改。

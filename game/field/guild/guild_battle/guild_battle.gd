@@ -107,6 +107,9 @@ static func enemy_constructors(catalog: GameplayData, code: int) -> Dictionary:
 ## 返回 `{ok: true, battle, order}` 或 `{ok: false, error}`。
 static func create_battle(catalog: GameplayData, progress: Dictionary, constructors: Array,
 		roll := Callable()) -> Dictionary:
+	var table_error := Battle.drop_table_error()
+	if not table_error.is_empty():
+		return _failure(table_error)
 	if constructors.size() != MONSTERS:
 		return _failure("公会战对手必须是 %d 只，实际 %d 只。" % [MONSTERS, constructors.size()])
 	var enemies: Array = []

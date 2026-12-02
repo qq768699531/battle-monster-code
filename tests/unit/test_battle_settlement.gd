@@ -4,6 +4,8 @@ extends "res://tests/unit/gut_case.gd"
 ## `Battle_Drop_*`／`Param_expSET`／`Ball_stdEXP`）的数值与写回。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
+const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd")
+const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const QuestReward = preload("res://game/field/quests/quest_reward/quest_reward.gd")
@@ -65,6 +67,41 @@ func test_quest_reward_uses_shared_paced_and_fast_grants() -> void:
 	var fast := reward.step(true)
 	assert_eq([reward.rows[0].level, reward.rows[0].points, reward.money_left, fast["done"]],
 		[2, 3, 0, true], "快进完成升级与金币发放")
+
+
+func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	var original: Resource = AssetCatalog.battle_drop_tables
+	var changed := original.duplicate(true) as DropTables
+	changed.item1_grade[0] = 19
+	AssetCatalog.battle_drop_tables = changed
+	var settlement := Settlement.new(battle, _progress(), catalog, _quiet)
+	settlement._random = _sequence([0, 20])
+	assert_eq(settlement._drop_item1(0, 0), 3019, "掉落使用注入的内容表")
+	changed.item1_grade[0] = 21
+	settlement._random = _sequence([0, 20])
+	assert_eq(settlement._drop_item1(0, 0), 3019, "已创建的结算保留自己的内容快照")
+	var original_book: int = changed.books[0][0][0]
+	changed.books[0][0][0] = original_book + 1
+	settlement._random = _sequence([0, 99, 0, 0])
+	assert_eq(settlement._drop_item3(0), ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, original_book),
+		"嵌套表也属于结算快照")
+	changed.item2_low.clear()
+	assert_eq(Battle.drop_table_error(), "战斗掉落 ITEM2 表无效", "开战前验证表结构")
+	assert_eq(GuildBattle.create_battle(catalog, _progress(), []),
+		{"ok": false, "error": "战斗掉落 ITEM2 表无效"}, "公会战在构建前拒绝无效配置")
+	var invalid := Settlement.new(battle, _progress(), catalog, _quiet)
+	assert_push_error("战斗掉落 ITEM2 表无效")
+	assert_false(invalid.is_finished(), "无效结算不会显示完成")
+	var unchanged := _progress()
+	var before := unchanged.duplicate(true)
+	assert_eq(invalid.step(true), {"done": false, "error": "战斗掉落 ITEM2 表无效"},
+		"无效结算不能推进")
+	assert_eq(invalid.apply(unchanged), {"error": "战斗掉落 ITEM2 表无效"},
+		"无效配置不发放奖励")
+	assert_eq(unchanged, before, "无效结算不修改进度")
+	AssetCatalog.battle_drop_tables = original
 
 
 ## 三只 10 级敌人（属性组 3 → 属性索引 2、品级 0）＋三名存活队员，已判胜。

@@ -5,6 +5,7 @@ const StoryMusic = preload("res://engine/data/story/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const MapEffectCatalog = preload("res://engine/data/map_effect/map_effect.gd")
@@ -387,6 +388,26 @@ func test_event_battle_defeat() -> void:
 
 ## 胜利的「已打回来」标志同样读**后继事件**的触发器：原生 `EvtData.step_kind` 在战斗确认前
 ## 已经 INIT 到后继事件，7／8 才置位并继续战后剧情；其它触发器只回地图。
+func test_invalid_drop_tables_keep_event_battle_pending() -> void:
+	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
+	var before: Dictionary = story.progress.duplicate(true)
+	var original: Resource = AssetCatalog.battle_drop_tables
+	AssetCatalog.battle_drop_tables = null
+	assert_false(story._battle._start_battle(1))
+	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_false(story.complete_battle(story._battle_effect))
+	assert_push_error("战斗掉落表未配置或类型无效")
+	var invalid := Settlement.new(story.combat, story.progress, story._gameplay())
+	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_eq(story.apply_battle_settlement(invalid), {"error": invalid.configuration_error})
+	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_eq(story.apply_battle_drops(invalid), {"error": invalid.configuration_error})
+	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_eq(story.progress, before, "无效配置不写回战斗结果")
+	assert_eq(story._pending.get("kind"), "battle", "无效配置不释放剧情门")
+	AssetCatalog.battle_drop_tables = original
+
+
 func test_battle_win_uses_the_successor_trigger() -> void:
 	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
 	assert_true(story.complete_battle(story._battle_effect, FakeSettlement.new()), "胜利释放战斗门")

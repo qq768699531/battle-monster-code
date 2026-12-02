@@ -750,6 +750,11 @@ func _advance_wild(delta: float) -> void:
 func _begin_encounter(contacted: Dictionary) -> void:
 	if not _encounter.is_empty() or battle_view != null:
 		return
+	var table_error := Battle.drop_table_error()
+	if not table_error.is_empty():
+		note = table_error
+		push_error(table_error)
+		return
 	var ready_party := false
 	for index: int in MenuModel.native_party_order(story.progress):
 		var details := MenuModel.native_member_details(story.progress, _assets.load_gameplay_catalog(), index)

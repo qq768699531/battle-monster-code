@@ -530,6 +530,8 @@ func _open_result() -> void:
 		return
 	settlement = Settlement.new(battle, _progress, _presentation.catalog,
 		battle._random, auto_mode, event_drop)
+	if not settlement.configuration_error.is_empty():
+		return
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.items_reached.connect(_result_items_reached, CONNECT_ONE_SHOT)
 	$Result.open(settlement, _presentation, _progress,

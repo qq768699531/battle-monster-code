@@ -12,9 +12,10 @@ class_name BattleSettlement
 ##   子状态 2 确认 = 回地图／联网状态。
 ## * 经验阈值 `Param_expINIT`／`Ball_stdEXPS` 都是 `65 × 等级²`；
 ##   升级上限两者都是 99，满级后经验归零。
-## 掉落表全部是 .rodata 固定表（0x97940–0x97BB8），没有可导出数据源，这里逐字节照抄。
+## 掉落表由内容提供，数值来自 .rodata 固定表（0x97940–0x97BB8）。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
+const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
 const Book = preload("res://engine/data/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
@@ -38,61 +39,6 @@ const FOOD_LOSS_HARD := 2
 ## `v5` 写进六格属性经验（`BattleData + 10 + 属性`）。整数截断。
 const ATTRIBUTE_EXPERIENCE_DIVISOR := 10
 
-## `Battle_Drop_ITEM1` 的 6×6 表（.rodata 0x97B94），索引 = 属性 × 6 + 品级，
-## 取值 + 3000 得到道具号；`-1` 表示该组合不掉落。
-const ITEM1_GRADE_TABLE := [
-	0, 6, 12, 18, -1, -1,
-	1, 7, 13, 19, -1, -1,
-	2, 8, 14, 20, -1, -1,
-	3, 9, 15, 21, -1, -1,
-	4, 10, 16, 22, -1, -1,
-	5, 11, 17, 23, -1, -1,
-]
-## `Battle_Drop_ITEM1` 20% 分支里属性 4／5 的 8 项表（0x97B8C）与 3 项表（立即数 16..18）。
-const ITEM1_HIGH_TABLE := [8, 9, 10, 11, 12, 13, 14, 15]
-const ITEM1_HIGH_RARE_TABLE := [16, 17, 18]
-## `Battle_Drop_ITEM2` 的四张按属性索引的表（0x97B6C／0x97B74／0x97B7C／0x97B84）。
-const ITEM2_LOW_TABLE := [20, 19, 21, 24, 23, 22]
-const ITEM2_MIDDLE_TABLE := [25, 26, 27, 30, 28, 29]
-const ITEM2_HIGH_TABLE := [32, 31, 34, 35, 33, 36]
-const ITEM2_SPECIAL_TABLE := [2, 1, 3, 6, 5, 4]
-## `Battle_Drop_BOOK_*` 的三张表（80%／90-94%／95%+），按品级选表（0x97940–0x97A8C）。
-const BOOK_COMMON := [
-	[36, 39, 42, 45, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 161],
-	[37, 40, 43, 46],
-	[43, 46, 38, 41],
-]
-const BOOK_UNCOMMON := [
-	[0, 3, 6, 9, 24, 27, 30, 33, 60, 63, 66, 67, 70, 156, 158],
-	[1, 4, 7, 10, 25, 28, 31, 34, 61, 64, 67, 71, 159],
-	[2, 5, 8, 11, 26, 29, 32, 35, 62, 65, 68, 72, 160],
-]
-const BOOK_RARE := [
-	[12, 15, 18, 21, 48, 51, 54, 57, 91, 94, 97, 100, 103, 106, 118, 121, 124, 127,
-		130, 133, 157],
-	[13, 16, 19, 22, 49, 52, 55, 58, 92, 95, 98, 101, 104, 107, 119, 122, 125, 128,
-		131, 134],
-	[14, 17, 20, 23, 50, 53, 56, 59, 93, 96, 99, 102, 105, 108, 120, 123, 126, 129,
-		132, 135],
-]
-const BOOK_SPECIAL := [
-	[73, 76, 79, 82, 85, 88, 109, 112, 115, 146, 149, 152, 155, 158, 165],
-	[74, 77, 80, 83, 86, 89, 110, 113, 116, 147, 150, 153, 156, 159],
-	[75, 78, 81, 84, 87, 90, 111, 114, 117, 148, 151, 154, 157, 167],
-]
-const BOOK_TABLES := [BOOK_COMMON, BOOK_UNCOMMON, BOOK_RARE, BOOK_SPECIAL]
-## `Battle_Drop_EQUIP` 按品级与 `rand()%100` 选 6 项表（.rodata 0x97A9C–0x97B64）。
-const EQUIP_GRADE_0 := [[0, 2, 4, 6, 8, 10]]
-const EQUIP_GRADE_1 := [[0, 2, 4, 6, 8, 10], [1, 3, 5, 7, 9, 11]]
-const EQUIP_GRADE_2 := [[1, 3, 5, 7, 9, 11], [12, 14, 16, 18, 20, 22], [13, 15, 17, 19, 21, 23]]
-const EQUIP_GRADE_3 := [[48, 50, 52, 54, 56, 58], [49, 51, 53, 55, 57, 59],
-	[60, 62, 64, 66, 68, 70], [61, 63, 65, 67, 69, 71]]
-const EQUIP_GRADE_4 := [[13, 15, 17, 19, 21, 23], [24, 26, 28, 30, 32, 34],
-	[25, 27, 29, 31, 33, 35], [36, 38, 40, 42, 44, 46], [37, 39, 41, 43, 45, 47],
-	[48, 50, 52, 54, 56, 58], [49, 51, 53, 55, 57, 59], [60, 62, 64, 66, 68, 70]]
-const EQUIP_GRADE_5 := [[24, 26, 28, 30, 32, 34], [25, 27, 29, 31, 33, 35],
-	[36, 38, 40, 42, 44, 46], [37, 39, 41, 43, 45, 47], [48, 50, 52, 54, 56, 58],
-	[49, 51, 53, 55, 57, 59], [60, 62, 64, 66, 68, 70], [61, 63, 65, 67, 69, 71]]
 ## 四行：0 是主角（`Battle_Win_Draw` 的 `n4_1 == 0` 分支），1..3 是出战队员。
 var rows: Array[Dictionary] = []
 ## 本次入账金币（`+49`）与尚未发完的余额。
@@ -110,6 +56,8 @@ var mastery_experience: Array[int] = MonsterAttribute.zero_points()
 
 var _random: Callable
 var _catalog: GameplayData
+var _drop_tables: DropTables
+var configuration_error := ""
 var _money_before := 0
 ## `Evt_stdSET(3, 物种)` 的事件掉落（见 `story.event_drop_for`）：返回物品 id 或 -1。
 var _event_drop: Callable
@@ -120,6 +68,11 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 		event_drop: Callable = Callable(), result_experience := 0) -> void:
 	assert(combat != null and progress != null and catalog != null)
 	assert(combat.result == "won")
+	configuration_error = Battle.drop_table_error()
+	if not configuration_error.is_empty():
+		push_error(configuration_error)
+		return
+	_drop_tables = AssetCatalog.battle_drop_tables.duplicate(true) as DropTables
 	_catalog = catalog
 	_random = random if random.is_valid() else func(limit: int) -> int: return randi_range(0, limit - 1)
 	_event_drop = event_drop
@@ -330,7 +283,7 @@ func _drop_item1(attribute: int, grade: int) -> int:
 	if _roll(100) > 19:
 		if attribute < 0 or attribute > 5 or grade < 0 or grade > 5:
 			return -1
-		var value: int = ITEM1_GRADE_TABLE[attribute * 6 + grade]
+		var value: int = _drop_tables.item1_grade[attribute * 6 + grade]
 		return ItemKind.id_of(ItemKind.Kind.MATERIAL, value)
 	# 原生在 20% 分支里再抽一次（`Battle_Drop_ITEM1`）才决定分类。
 	var roll := _roll(100)
@@ -338,8 +291,8 @@ func _drop_item1(attribute: int, grade: int) -> int:
 		return -1
 	var consumable := ItemKind.Kind.CONSUMABLE
 	if attribute in [4, 5]:
-		var index: int = ITEM1_HIGH_RARE_TABLE[_roll(ITEM1_HIGH_RARE_TABLE.size())] \
-			if roll > 79 else ITEM1_HIGH_TABLE[_roll(ITEM1_HIGH_TABLE.size())]
+		var index: int = _drop_tables.item1_rare[_roll(_drop_tables.item1_rare.size())] \
+			if roll > 79 else _drop_tables.item1_high[_roll(_drop_tables.item1_high.size())]
 		return ItemKind.id_of(consumable, index)
 	if attribute in [2, 3]:
 		# 原生 `1007 - ((n79 <= 89) ? 1 : 0)`：70–89 掉 1006，90–99 掉 1007。
@@ -355,16 +308,16 @@ func _drop_item1(attribute: int, grade: int) -> int:
 func _drop_item2(attribute: int) -> int:
 	if _roll(100) > 49:
 		return -1
-	if attribute < 0 or attribute >= ITEM2_LOW_TABLE.size():
+	if attribute < 0 or attribute >= _drop_tables.item2_low.size():
 		return -1
 	var roll := _roll(100)
 	if roll <= 9:
-		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, ITEM2_LOW_TABLE[attribute])
+		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, _drop_tables.item2_low[attribute])
 	if roll <= 59:
-		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, ITEM2_MIDDLE_TABLE[attribute])
+		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, _drop_tables.item2_middle[attribute])
 	if roll <= 89:
-		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, ITEM2_HIGH_TABLE[attribute])
-	return ItemKind.id_of(ItemKind.Kind.ATTRIBUTE_BALL, ITEM2_SPECIAL_TABLE[attribute])
+		return ItemKind.id_of(ItemKind.Kind.CONSUMABLE, _drop_tables.item2_high[attribute])
+	return ItemKind.id_of(ItemKind.Kind.ATTRIBUTE_BALL, _drop_tables.item2_special[attribute])
 
 
 ## `Battle_Drop_ITEM3(品级)`：10% 起步，10% 走装备、其余按品级掉书。
@@ -373,9 +326,9 @@ func _drop_item3(grade: int) -> int:
 		return -1
 	if _roll(100) <= 9:
 		return _drop_equip(grade)
-	if grade < 0 or grade >= BOOK_TABLES.size():
+	if grade < 0 or grade >= _drop_tables.books.size():
 		return -1
-	var tables: Array = BOOK_TABLES[grade]
+	var tables: Array = _drop_tables.books[grade]
 	var roll := _roll(100)
 	var table: Array = tables[0] if roll <= 79 else tables[1] if roll <= 94 else tables[2]
 	return ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, int(table[_roll(table.size())]))
@@ -385,8 +338,7 @@ func _drop_item3(grade: int) -> int:
 func _drop_equip(grade: int) -> int:
 	var roll := _roll(100)
 	var index := _roll(6)
-	var tables: Array = [EQUIP_GRADE_0, EQUIP_GRADE_1, EQUIP_GRADE_2,
-		EQUIP_GRADE_3, EQUIP_GRADE_4, EQUIP_GRADE_5][grade] if grade in range(6) else []
+	var tables: Array = _drop_tables.equipment[grade] if grade in range(6) else []
 	if tables.is_empty():
 		return -1
 	var slot := -1
@@ -441,6 +393,8 @@ func shown_money() -> int:
 
 
 func is_finished() -> bool:
+	if not configuration_error.is_empty():
+		return false
 	return rows_finished(rows, money_left)
 
 
@@ -448,6 +402,8 @@ func is_finished() -> bool:
 ## （取整向上，最后一帧一定发完），快进（子状态 1 按确认键）时一次发完；
 ## 升级的行记 `FLASH_FRAMES` 帧高亮。
 func step(fast: bool) -> Dictionary:
+	if not configuration_error.is_empty():
+		return {"done": false, "error": configuration_error}
 	gain_frames += 1
 	var outcome := advance_frame(rows, gain_frames, money_left, fast)
 	money_left = int(outcome["money_left"])
@@ -460,6 +416,8 @@ func step(fast: bool) -> Dictionary:
 ## （因此会推 fxt416 入手提示）；直接驱动模型（没有故事／视图）时留空，用本文件同规则的 `_add_item`。
 ## 返回 `{"items": 已入包道具号, "full": 背包满未入包的道具号}`。
 func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
+	if not configuration_error.is_empty():
+		return {"error": configuration_error}
 	var report := {"items": [], "full": []}
 	if applied or rows.is_empty():
 		return report
