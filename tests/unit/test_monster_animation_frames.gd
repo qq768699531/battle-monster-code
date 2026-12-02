@@ -12,6 +12,15 @@ const IDENTITY := "mon2/m_b_013_1"
 const BINARY_PATH := "res://build/ani_frames_test.scn"
 
 
+func test_animation_paths_and_awakened_fallback() -> void:
+	assert_eq(MonsterAnimation.scene_path("obj/f_emoticon"),
+		"res://game/field/actors/f_emoticon/f_emoticon.tscn", "别名映射不变")
+	assert_true(ResourceLoader.exists(MonsterAnimation.scene_path("face/fc00")),
+		"角色肖像场景可加载")
+	assert_eq([MonsterAnimation.battle_identity(1013), MonsterAnimation.battle_identity(1000)],
+		["mon2/m_b_013_2", "mon2/m_b_000_1"], "觉醒场景存在时使用，否则回退基础形态")
+
+
 func test_frame_counts_survive_the_binary_scene_layout() -> void:
 	var text: PackedScene = load(MonsterAnimation.scene_path(IDENTITY))
 	assert_not_null(text)

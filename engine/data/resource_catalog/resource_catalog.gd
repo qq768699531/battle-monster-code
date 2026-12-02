@@ -40,6 +40,8 @@ const MAP_SCENE_DIR := "res://game/field/map/map_set"
 
 ## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
 @export var quest_text_provider: Script
+## 组装层提供带静态 scene_path(identity) 方法的脚本。
+@export var animation_scene_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
@@ -122,6 +124,17 @@ func text_message(source_id: String, record_id: Variant) -> String:
 ## 精灵是否存在：图集合并后只有 `SPRITE_FRAMES` 一份索引，不再按 `assets/sprite/<id>.webp` 路径找文件。
 func sprite_exists(sprite_id: String) -> bool:
 	return _is_safe_relative_path(sprite_id) and SPRITE_FRAMES.has(sprite_id)
+
+
+func animation_scene_path(identity: String) -> String:
+	if animation_scene_provider == null or not animation_scene_provider.has_method("scene_path"):
+		_report_error("Animation scene provider must implement scene_path(identity)")
+		return ""
+	var path: Variant = animation_scene_provider.call("scene_path", identity)
+	if not path is String or path.is_empty():
+		_report_error("Animation scene provider returned an invalid path: %s" % identity)
+		return ""
+	return path
 
 
 ## 文本源是否存在：有结构 payload，或者翻译资源里有它的记录。

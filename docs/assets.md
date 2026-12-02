@@ -59,6 +59,8 @@ engine/ui/theme/
 - 运行时按 id 取帧走 `core/sprite_index.gd`：`对象/frame-NNN` → `[图集路径, 帧矩形]`，
   共 6,038 帧；`ResourceCatalog.load_sprite()` 据此切 `AtlasTexture`。
 - 通用组件自带图集（如 `core/number/number_*.tscn`），其余场景实例化组件，而不是各自引用贴图。
+- 动画 identity 到具体场景的映射由 `content/resource_catalog/animation_scene_paths.gd` 提供，
+  在资源目录组装场景中注入；映射和动画数据会缓存，修改后需重启项目。
 
 ## 资源随仓库提供
 

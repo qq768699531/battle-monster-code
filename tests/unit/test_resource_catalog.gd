@@ -1,6 +1,13 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+
+class FixtureAnimationSceneProvider:
+	extends RefCounted
+
+	static func scene_path(identity: String) -> String:
+		return "res://custom/%s.tscn" % identity
 
 
 func test_gameplay_tables_are_supplied_by_content() -> void:
@@ -27,3 +34,11 @@ func test_missing_gameplay_configuration_is_reported() -> void:
 	assert_null(catalog_without_tables.load_gameplay_catalog(), "缺少玩法表配置时不能返回部分数据")
 	assert_push_error("Gameplay table is not configured: passives")
 	catalog_without_tables.free()
+
+
+func test_animation_scene_provider_is_used_by_player() -> void:
+	var original: Script = AssetCatalog.animation_scene_provider
+	AssetCatalog.animation_scene_provider = FixtureAnimationSceneProvider
+	var path := MonsterAnimation.scene_path("mon2/example")
+	AssetCatalog.animation_scene_provider = original
+	assert_eq(path, "res://custom/mon2/example.tscn", "播放器使用内容提供的场景路径")

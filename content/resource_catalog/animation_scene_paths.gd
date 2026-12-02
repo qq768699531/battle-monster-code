@@ -1,0 +1,41 @@
+extends RefCounted
+## 将动画 identity 映射到本游戏的场景目录；播放器只消费映射结果。
+## 结果按 identity 缓存，目录或提供者配置修改后需重启项目。
+
+static var _scene_paths: Dictionary = {}
+
+const SCENE_ALIASES := {
+	"obj/f_emoticon": "res://game/field/actors/f_emoticon/f_emoticon.tscn",
+}
+
+
+static func scene_path(identity: String) -> String:
+	if _scene_paths.has(identity):
+		return _scene_paths[identity]
+	if SCENE_ALIASES.has(identity):
+		_scene_paths[identity] = SCENE_ALIASES[identity]
+		return _scene_paths[identity]
+	var scope := identity.get_slice("/", 0)
+	var name := identity.get_file()
+	var dir := ""
+	match scope:
+		"mon1", "mon2":
+			dir = "res://content/monsters/" + identity + "/"
+		"hero":
+			dir = "res://content/actors/hero/" + name + "/"
+		"npc":
+			dir = "res://content/actors/npc/" + name + "/"
+		"face":
+			dir = "res://content/actors/portrait/" + name + "/"
+		"obj":
+			if name.begins_with("obj_f_"):
+				dir = "res://game/field/map/map_actor/" + name + "/"
+			elif name.begins_with("b_"):
+				dir = "res://content/monsters/" + name + "/"
+			else:
+				dir = "res://game/prime/title/" + name + "/"
+		_:
+			dir = "res://game/prime/title/" + name + "/"
+	var path := dir + name + ".tscn"
+	_scene_paths[identity] = path
+	return path

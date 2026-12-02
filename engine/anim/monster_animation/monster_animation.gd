@@ -4,7 +4,6 @@ extends Node2D
 
 signal animation_finished
 
-const SCENE_ROOT := "res://content/monsters/"
 const GRAYSCALE_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
 
 # 每个场景只报一次「未实现的混合模式」，避免刷屏。
@@ -91,19 +90,7 @@ static func _normalize_scene(packed: PackedScene) -> void:
 			library.get_animation(clip).resource_local_to_scene = false
 
 
-## identity 形如 `命名空间/名字`（`face/fc00`、`mon1/m_f_000`、`obj/title`）。重组后命名空间与目录
-## 不再一一对应：同名对象按用途落在 `monsters/`、`actors/{hero,npc,portrait}/`、`field/map_actor/`
-## 或 `prime/`。查过的结果缓存，避免每次实例化都拼串。
-static var _scene_paths: Dictionary = {}
-
-## 少数对象的场景文件名与 identity 不同：`obj/f_emoticon` 是野外 NPC 头顶的任务图标
-## 与表情层，目录名去了 `obj/` 前缀，图集引用改指向 `emotion.webp`。
-const SCENE_ALIASES := {
-	"obj/f_emoticon": "res://game/field/actors/f_emoticon/f_emoticon.tscn",
-}
-
-
-## `m_b_131_1` → `m_b_131`：mon2 目录按物种聚合，形态由文件名后缀区分。
+## `m_b_131_1` → `m_b_131`：去除物种名末尾的数字形态后缀。
 static func species_dir(name: String) -> String:
 	var underscore := name.rfind("_")
 	if underscore > 0 and name.substr(underscore + 1).is_valid_int():
@@ -112,41 +99,7 @@ static func species_dir(name: String) -> String:
 
 
 static func scene_path(identity: String) -> String:
-	if _scene_paths.has(identity):
-		return _scene_paths[identity]
-	if SCENE_ALIASES.has(identity):
-		_scene_paths[identity] = SCENE_ALIASES[identity]
-		return _scene_paths[identity]
-	var scope := identity.get_slice("/", 0)
-	var name := identity.get_file()
-	var dir := ""
-	match scope:
-		"mon1":
-			dir = "res://content/monsters/" + identity + "/"
-		"mon2":
-			# 同一物种的 `_1`／`_2` 形态合放一个目录（`m_b_131_1`、`m_b_131_2` 都在 `m_b_131/`）。
-			dir = "res://content/monsters/" + identity + "/"
-		"hero":
-			dir = "res://content/actors/hero/" + name + "/"
-		"npc":
-			dir = "res://content/actors/npc/" + name + "/"
-		"face":
-			dir = "res://content/actors/portrait/" + name + "/"
-		"obj":
-			# 地图交互物件 `obj/obj_f_*` 移入 `field/map_actor/`；共用特效 `obj/b_*` 仍在 `monsters/`；
-			# 其余 `obj/*` 是标题页 ANI，在 `prime/`。
-			if name.begins_with("obj_f_"):
-				dir = "res://game/field/map/map_actor/" + name + "/"
-			elif name.begins_with("b_"):
-				dir = "res://content/monsters/" + name + "/"
-			else:
-				dir = "res://game/prime/title/" + name + "/"
-		_:
-			# 标题页的 ANI（`obj/title`、`ktf/elogo`、`touch/ui_touch` 等）都在 `prime/title/` 分组里。
-			dir = "res://game/prime/title/" + name + "/"
-	var path := dir + name + ".tscn"
-	_scene_paths[identity] = path
-	return path
+	return AssetCatalog.animation_scene_path(identity)
 
 
 ## 预读 identity 的 ANI 场景并清掉 `resource_local_to_scene`（见 `_normalize_scene`）。
@@ -349,8 +302,7 @@ static func battle_identity(species: int) -> String:
 	var normal := "mon2/m_b_%03d_1" % (species % 1000)
 	var awakened := "mon2/m_b_%03d_2" % (species % 1000)
 	# Battle_Monster_resLOAD retries the base resource when the awakened ANI is absent.
-	return awakened if species > 999 and ResourceLoader.exists(
-		SCENE_ROOT + awakened + "/" + awakened.get_file() + ".tscn") else normal
+	return awakened if species > 999 and ResourceLoader.exists(scene_path(awakened)) else normal
 
 
 ## 动作号 → 当前 identity 的片段名；这个 identity 没有该动作时返回空名。
