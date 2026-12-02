@@ -23,8 +23,6 @@ class_name BattleSpeciesTable
 ## `n0x31` 实参，即 `Param_dmg2SKILL` 的技能码（也是主动效果槽号，`switch` 按它选
 ## 附哪个状态、取哪个受方被动做反弹）；符号化的物种取该物种 `_procSkill` 的返回值。
 
-## 数据文件；生成物，不要手改。
-const TABLE_PATH := "res://game/battle/combat/battle-species.tres"
 ## 觉醒／进化物种号在基础物种号上加 1000（`Ball_stdFeel` 的 `definition_id += 1000`），
 ## 这些变体共用基础物种的动作回调（`Battle_Monster_00NN_procCurr`），所以查表时取模。
 const VARIANT_OFFSET := 1000
@@ -35,15 +33,23 @@ const SKILL_CODE_UNRECORDED := -1
 
 ## 查表缓存。`load()` 每次都要走 ResourceLoader 的路径规范化与缓存查找，而战斗表现每帧都会按
 ## 物种反查分段（`field._body_dash` 每帧 6 个对象各查一次），所以这里只取一次。
-static var _table_cache: Dictionary = {}
+static var _table_cache: BattleSpeciesTable
+static var _cached_path := ""
 
 
 static func table() -> Dictionary:
-	if not _table_cache.is_empty():
-		return _table_cache
-	var loaded := load(TABLE_PATH) as BattleSpeciesTable
-	_table_cache = loaded.species if loaded != null else {}
-	return _table_cache
+	var path: String = AssetCatalog.battle_species_file
+	if path.is_empty():
+		push_error("Battle species table is not configured")
+		return {}
+	if _table_cache == null or _cached_path != path:
+		var loaded := load(path) as BattleSpeciesTable
+		if loaded == null:
+			push_error("Battle species table could not be loaded: %s" % path)
+			return {}
+		_table_cache = loaded
+		_cached_path = path
+	return _table_cache.species
 
 
 static func record(species_id: int) -> Dictionary:

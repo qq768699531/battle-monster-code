@@ -37,6 +37,8 @@ const CELL := 16.0
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
+## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
+@export_file("*.tres") var battle_species_file: String = ""
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。

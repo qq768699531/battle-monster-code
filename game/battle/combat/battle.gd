@@ -240,7 +240,7 @@ static func nickname_bias_row(nickname: int) -> Array:
 
 
 ## 每个物种的动作分段（`animation_id` 序列、命中帧、分身）来自
-## `game\assets\battle-species.tres`，由 `script\export_battle_species.py` 从
+## `content\gameplay_tables\battle-species.tres`，由 `script\export_battle_species.py` 从
 ## `Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill` 导出；模型这边不再按物种写死。
 
 var balls: Array[Dictionary] = []

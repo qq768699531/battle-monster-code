@@ -23,7 +23,7 @@ content/         可变游戏内容
   quests/        任务定义、任务文本、事件任务文本与内容加载器
   events/        具体事件脚本
   sprites/       精灵帧索引与原点数据
-  gameplay_tables/  具体道具、被动、遭遇与脚本战斗表
+  gameplay_tables/  具体道具、被动、遭遇、脚本战斗与战斗物种动作表
   maps/          地图、地形和图层资源（每个地图一个目录）
   text_tables/   文本结构、来源索引与翻译正文
   world_map/     世界地图节点数据
@@ -44,6 +44,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
 图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
 主角与流派的经验升级规则位于 `engine/data/experience_progress/`，战斗结算保留奖励发放时序。
+战斗物种动作数据由资源目录配置路径，战斗系统按需加载；内容表保持生成物。
 任务页面及剧情交互仍在各自原位置，
 其他系统及资源目录的其他内容依赖尚未完成拆分。
 

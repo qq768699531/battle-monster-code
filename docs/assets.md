@@ -208,7 +208,7 @@ content/actors/{hero,npc}/<角色>/<id>.tres
 
 ```text
 battle/
-  combat/                 战斗主场景：battle.tscn + battle.gd + script_battles.tres + battle-species.tres
+  combat/                 战斗主场景与战斗逻辑；物种动作表位于 content/gameplay_tables/
   passives/               被动：passives.gd + passives.tscn + passives.tres + passive_definition/
   battle_poses/           战斗定位表：battle_poses.gd + battle-poses.tres
   battle_side/            （原 battle/battle 的子模块，已平铺到这一级）

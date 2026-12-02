@@ -1,6 +1,14 @@
 extends "res://tests/unit/gut_case.gd"
 
 
+func test_table_follows_configured_content_path() -> void:
+	var original: String = AssetCatalog.battle_species_file
+	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
+	assert_eq(BattleSpeciesTable.status(42), 7, "使用配置的内容表")
+	AssetCatalog.battle_species_file = original
+	assert_true(BattleSpeciesTable.has(99), "恢复原表后不再使用旧缓存")
+
+
 func test_legacy_suite() -> void:
 	# 132 支 `Battle_Monster_00NN_procCurr` 全部导出；1–131 是 `item_mon.dat` 里存在的物种。
 	var missing: Array = []
