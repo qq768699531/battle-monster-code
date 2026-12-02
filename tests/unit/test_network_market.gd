@@ -7,7 +7,7 @@ const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_
 const Story = preload("res://engine/data/story/story.gd")
 const MenuView = preload("res://game/prime/pages/market_view/market_view.gd")
 const SellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
-const BuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_attr.gd")
+const BuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_attr_regions.gd")
 const BuyKindView = preload("res://game/prime/pages/market_buy_kind/market_buy_kind.gd")
 const BuyListView = preload("res://game/prime/pages/market_buy_list/market_buy_list.gd")
 const SellListView = preload("res://game/prime/pages/market_sell_list/market_sell_list.gd")
@@ -323,7 +323,8 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	# 只写相位不跑开合动画时，窗框里的正文必须自己显出来（`Content` 在场景里默认隐藏）。
 	assert_true(mastery.get_node("Window/Content").visible, "正文层已显示")
 	assert_true(mastery.get_node("Window/Content/Body/MasteryPage/Row0").visible, "属性格可见")
-	assert_eq(int(page.geometry().cells.size()), 6, "命中区仍取组件的 6 个格位")
+	assert_eq(page.layout_geometry().cells, BuyAttrView.geometry().cells,
+		"正文重挂前后的命中区一致")
 	# 选中别的属性后，上一格必须重新置灰：`set_running(..., reset_pose)` 的 seek 会把 ANI 轨里
 	# 的材质写回来，盖掉刚设的灰度（会看到旧选中格仍是彩色）。
 	page.present({"scene": 15, "network_market_open": true, "network_market_page": 2,

@@ -7,12 +7,9 @@ extends Node2D
 ## 本页不写格子、立绘、属性图标与确认框，只转发 Prime 的窗相位与选中属性，并给出命中区。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
-const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const MasteryView = preload("res://game/field/monsters/mastery_view/mastery_view.gd")
-const TEMPLATE := preload("res://game/prime/pages/market_buy_attr/market_buy_attr.tscn")
 const PAGE := 2
-const ATTR_COUNT := 6
 ## 属性名 154–159：组件只校验候选数量，名字本身不参与绘制。
 const ATTR_NAME_IDS: Array[int] = [Msg.Id.MASTERY_NAME_WATER, Msg.Id.MASTERY_NAME_FIRE,
 	Msg.Id.MASTERY_NAME_WOOD, Msg.Id.MASTERY_NAME_WIND, Msg.Id.MASTERY_NAME_LIGHT,
@@ -24,7 +21,6 @@ var _names: Array[String] = []
 ## 组件只在第一次显示或选中变化时铺内容：每帧重铺会重算 6 个立绘。
 var _presented := false
 var _shown_attr := -1
-static var _scene_geometry: Dictionary = {}
 
 
 func configure(catalog: Object) -> bool:
@@ -44,31 +40,14 @@ func configure(catalog: Object) -> bool:
 	return true
 
 
-static func geometry() -> Dictionary:
-	if _scene_geometry.is_empty():
-		var page: Node = TEMPLATE.instantiate()
-		var bounds: Control = page.get_node("Bounds")
-		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
-		_scene_geometry = {"panel": area, "cells": MasteryView.slot_rects(), "footers": footers}
-		page.free()
-	return _scene_geometry
-
-
-static func regions(paint: Dictionary) -> Array[Dictionary]:
-	var data := geometry()
-	var state := int(paint.get("window_state", 0))
-	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES:
-		return result
-	result.append_array(Common.grid_regions(data.cells,
-		int(paint.get("network_market_attr", 0)), ATTR_COUNT))
-	if state == 4:
-		result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
-		result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
-	return result
+func layout_geometry() -> Dictionary:
+	var bounds: Control = $Bounds
+	var mastery: MasteryView = $Mastery
+	var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
+	var footers: Array[Rect2i] = []
+	for footer: Control in [$Bounds/Accept, $Bounds/Back]:
+		footers.append(UI.control_rect(footer, area))
+	return {"panel": area, "cells": mastery.slot_rects(), "footers": footers}
 
 
 func present(paint: Dictionary) -> void:

@@ -1,6 +1,7 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var _rows: Array[Control] = _initial_rows()
 
 ## 原生初始精灵选择的第一级：`Game_Character_Select`（`GAME_STATE_CHARACTER_SELECT_15`，六个流派
 ## 候选的立绘）。第二级 `GAME_STATE_BOOK_MONSTER_16` 与图鉴是同一张页，落点是
@@ -169,15 +170,18 @@ func submit() -> void:
 	chosen.emit(_selected)
 
 
+## `Body` 在 `_ready` 中重挂，先保留格子引用，让重挂前后的调用都读同一份布局。
+func _initial_rows() -> Array[Control]:
+	return [$Body/MasteryPage/Row0, $Body/MasteryPage/Row1, $Body/MasteryPage/Row2,
+		$Body/MasteryPage/Row3, $Body/MasteryPage/Row4, $Body/MasteryPage/Row5]
+
+
 ## 六个属性格的屏幕矩形（复用方拿去做命中区，不靠猜坐标）。
-## 刚实例化、还没 `_ready` 时 `Body` 还挂在页根下（`set_content` 之后才搬进 `Window/Content`）。
-static func slot_rects() -> Array[Rect2i]:
-	var page: Control = preload("res://game/field/monsters/mastery_view/mastery_view.tscn").instantiate()
+func slot_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	for index in range(MASTERY_ROWS):
-		var slot: Control = page.get_node("Body/MasteryPage/Row%d" % index)
+	var rows: Array[Control] = _rows if is_node_ready() else _initial_rows()
+	for slot: Control in rows:
 		result.append(Rect2i(Vector2i(slot.position), Vector2i(slot.size)))
-	page.free()
 	return result
 
 
