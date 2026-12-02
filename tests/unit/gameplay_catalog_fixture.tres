@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GameplayData" format=3]
+
+[ext_resource type="Script" path="res://engine/data/gameplay_data/gameplay_data.gd" id="1_gameplay"]
+[ext_resource type="Script" path="res://game/menu/item/item_definition/item_definition.gd" id="2_item"]
+
+[sub_resource type="Resource" id="Item"]
+script = ExtResource("2_item")
+id = 987654
+
+[resource]
+script = ExtResource("1_gameplay")
+items = Array[ExtResource("2_item")]([SubResource("Item")])

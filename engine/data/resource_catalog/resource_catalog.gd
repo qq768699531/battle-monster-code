@@ -19,19 +19,9 @@ const TextSources = preload("res://engine/data/resource_catalog/text_sources.gd"
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
 const TEXT_SOURCES: Dictionary = TextSources.IDS
 const SPRITE_ORIGINS: SpriteOrigins = preload("res://engine/anim/monster_animation/sprite-origins.tres")
-## 玩法数值按功能拆成六份，各自放在使用它的功能目录；这里只在首次访问时拼回一个门面对象。
-## 逐对象存放的表：每个对象一个 `<对象名>.tres`，放在它自己的场景目录里。
-const GAMEPLAY_OBJECT_DIRS := {
-	"monsters": "res://content/monsters",
-	"npcs": "res://content/actors",
-}
-
-const GAMEPLAY_PARTS := {
-	"passives": "res://game/battle/combat/passives/passives.tres",
-	"items": "res://game/menu/item/items/items.tres",
-	"encounters": "res://game/field/runtime/field_runtime/encounters.tres",
-	"script_battles": "res://game/battle/combat/script_battles.tres",
-}
+## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
+const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
+const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
 const WORLD_MAP_DATA: WorldMapData = preload("res://game/menu/world_map/world-map.tres")
 ## 精灵帧索引：图集合并后，`对象/frame-NNN` → [图集路径, 帧矩形]。
 const SpriteIndex = preload("res://engine/data/sprite_index/sprite_index.gd")
@@ -50,6 +40,9 @@ const MAP_SCENE_DIR := "res://game/field/map/map_set"
 
 ## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
 @export var quest_text_provider: Script
+## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
+@export var gameplay_object_dirs: Dictionary[String, String] = {}
+@export var gameplay_table_files: Dictionary[String, String] = {}
 
 var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
@@ -63,11 +56,11 @@ var _text_messages: Dictionary = {}
 var _text_ids: Dictionary = {}
 
 
-## 资源路径全部由标识按约定推出，不再维护生成式清单：
+## 资源访问使用标识与组装配置：
 ## 精灵 `assets/sprite/<id>.webp`、精灵原点 `assets/sprite-origins.tres`、
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
 ## 任务与事件文本由注入的提供者装载，其他文本按来源前缀拆在对应目录（颜色与换行随正文保存在翻译资源里）、
-## 玩法 `core/gameplay.tres`（typed `GameplayData`）、平台图标 `main/platform-images/<path>`、
+## 玩法表按配置合并成 `GameplayData`、平台图标 `main/platform-images/<path>`、
 ## 音频按编号扫 `audio/ogg`。
 func _ready() -> void:
 	_load_origins()
@@ -414,18 +407,25 @@ func _scan_object_tree(dir_path: String, collector: Array = []) -> Array:
 func load_gameplay_catalog() -> GameplayData:
 	if _gameplay_data == null:
 		var data := GameplayData.new()
-		for key: String in GAMEPLAY_OBJECT_DIRS:
-			var records := _scan_object_tree(GAMEPLAY_OBJECT_DIRS[key])
+		for key: String in GAMEPLAY_OBJECT_FIELDS:
+			var path: String = gameplay_object_dirs.get(key, "")
+			if path.is_empty():
+				_report_error("Gameplay object directory is not configured: %s" % key)
+				return null
+			var records := _scan_object_tree(path)
 			if records.is_empty():
-				_report_error("Gameplay object tree is empty: %s" % GAMEPLAY_OBJECT_DIRS[key])
+				_report_error("Gameplay object tree is empty: %s" % path)
 				return null
 			var target: Array = data.get(key)
 			for record: Variant in records:
 				target.append(record)
-		for key: String in GAMEPLAY_PARTS:
-			var path: String = GAMEPLAY_PARTS[key]
+		for key: String in GAMEPLAY_TABLE_FIELDS:
+			var path: String = gameplay_table_files.get(key, "")
+			if path.is_empty():
+				_report_error("Gameplay table is not configured: %s" % key)
+				return null
 			var part: Variant = load(path)
-			if part == null:
+			if not part is GameplayData:
 				_report_error("Gameplay table could not be loaded: %s" % path)
 				return null
 			data.set(key, (part.get(key) as Array).duplicate(true))

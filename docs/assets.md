@@ -134,14 +134,15 @@ content/quests/quest_set/
 
 | 表 | 文件 | 记录数 | 体量 |
 | --- | --- | --- | --- |
-| `items` | `menu/items/items.tres` | 367 | 125 KB |
-| `monsters` | `core/monster_animation/monsters.tres` | 132 | 50 KB |
-| `passives` | `battle/battle/passives.tres` | 168 | 26 KB |
-| `encounters` | `field/field_runtime/encounters.tres` | 149 | 73 KB |
-| `script_battles` | `battle/battle/script_battles.tres` | 98 | 32 KB |
-| `npcs` | `field/field_actors/npcs.tres` | 52 | 8 KB |
+| `items` | `game/menu/item/items/items.tres` | 367 | 125 KB |
+| `monsters` | `content/monsters/` 对象资源 | 132 | 50 KB |
+| `passives` | `game/battle/combat/passives/passives.tres` | 168 | 26 KB |
+| `encounters` | `game/field/runtime/field_runtime/encounters.tres` | 149 | 73 KB |
+| `script_battles` | `game/battle/combat/script_battles.tres` | 98 | 32 KB |
+| `npcs` | `content/actors/` 对象资源 | 52 | 8 KB |
 
-`ResourceCatalog.load_gameplay_catalog()` 在首次访问时把六份拼回一个 `GameplayData` 门面对象，
+这些位置配置在 `content/resource_catalog/resource_catalog.tscn` 中；
+`ResourceCatalog.load_gameplay_catalog()` 在首次访问时按配置拼回一个 `GameplayData` 门面对象并缓存，
 所以 `catalog.monster(id)`、`catalog.item(id)` 等调用点与传入 `GameplayData` 的 40 多处签名都不用改。
 
 ## 数据表归属

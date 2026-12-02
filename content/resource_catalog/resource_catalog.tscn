@@ -6,3 +6,13 @@
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
 quest_text_provider = ExtResource("2_quests")
+gameplay_object_dirs = Dictionary[String, String]({
+"monsters": "res://content/monsters",
+"npcs": "res://content/actors"
+})
+gameplay_table_files = Dictionary[String, String]({
+"passives": "res://game/battle/combat/passives/passives.tres",
+"items": "res://game/menu/item/items/items.tres",
+"encounters": "res://game/field/runtime/field_runtime/encounters.tres",
+"script_battles": "res://game/battle/combat/script_battles.tres"
+})
