@@ -41,6 +41,10 @@ const ISLAND_DAY_SECONDS := 86400
 ## 原生道具组号（`Item_stdSet` 的第二参）：2 = 装备、4 = 技能书。
 const ITEM_GROUP_EQUIPMENT := 2
 const ITEM_GROUP_BOOK := 4
+## 货架组号（`shops.tres` 与 `buy_groups()` 用的编号，和道具的 `type` 不是一套）：
+## 1 = 装备货架、3 = 技能书货架。97 号地图这两组在 shops.tres 里标成 dynamic。
+const ISLAND_SHELF_EQUIPMENT := 1
+const ISLAND_SHELF_BOOKS := 3
 ## 原生 `Map_boxSetData` 把这三张岛图的宝箱强制记成「不存在」（数据上它们本来也没有宝箱物件）。
 const ISLAND_BOX_FORCED_MISSING := [100, 101, 102]
 

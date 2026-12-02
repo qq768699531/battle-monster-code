@@ -393,6 +393,16 @@ static func refresh_island(progress: Dictionary, day: int, items: Array, roll: C
 	return true
 
 
+## 进岛后岛群内部可以相互通行：原生 `Map_warpIsEnable` 只拦「没开放」的目标图，而 m97..m121
+## 只能从未知岛内部到达，所以进岛时一并置为开放（进出城镇仍走剧情开放那一套）。
+static func enable_island_cluster(progress: Dictionary) -> void:
+	var enabled: Variant = progress.get("warpEnabled", {})
+	if not enabled is Dictionary:
+		enabled = {}
+		progress["warpEnabled"] = enabled
+	for map_id in range(ISLAND_MAP_FIRST, ISLAND_MAP_LAST + 1):
+		enabled[str(map_id)] = true
+
 ## 原生 `Map_boxSetData`：进岛时用下发的 25 位覆盖 97..121 的宝箱状态（bit=1 = 已取走），
 ## 岛群以外的地图保持本地记录。岛主自己的位图也是这样从服务器回来的。
 static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
@@ -406,14 +416,14 @@ static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
 			kept.append(ISLAND_MAP_FIRST + index)
 	kept.sort()
 	progress["openedBoxes"] = kept
-## 未知岛货架取货：原生 `Field_Item_Buy_SetList` 在 97 号地图上把第 2 组（装备）与第 4 组（技能书）
-## 分别按 `+1..+5`／`+11..+15` 逐条 `Item_stdSet`。本工程库存放道具 id，这里只做「哪一组读哪个键」。
-## 其它组返回空数组（岛上没有别的货架）。
+## 未知岛货架取货：原生 `Field_Item_Buy_SetList` 在 97 号地图上把装备（`+1..+5`）与技能书（`+11..+15`）
+## 逐条 `Item_stdSet`。这里的 `group` 是**货架组号**（`shops.tres` / `buy_groups()`：1 = 装备、3 = 技能书），
+## 不是道具的 `type`（2／4）；其它组返回空数组。
 static func island_shelf(stock: Dictionary, group: int) -> Array:
 	var key := ""
-	if group == ITEM_GROUP_EQUIPMENT:
+	if group == ISLAND_SHELF_EQUIPMENT:
 		key = "equipment"
-	elif group == ITEM_GROUP_BOOK:
+	elif group == ISLAND_SHELF_BOOKS:
 		key = "books"
 	if key.is_empty():
 		return []

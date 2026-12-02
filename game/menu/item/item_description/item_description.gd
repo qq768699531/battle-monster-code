@@ -42,7 +42,10 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	row["quantity"] = maxi(1, quantity)
 	var explanation := MenuModel.native_item_explanation(row,
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
-	var item_name: String = assets.text_message("common/item_basic.dat", record.name_record) \
+	# 书类的 `name_record` 是 `item_skill.…`，正文在另一份表：不能一律用 item_basic.dat
+	# （以前硬写来源，出售页里的技能书就取不到名字）。
+	var item_name: String = assets.text_message(
+		ItemDefinition.name_source(record.name_record), record.name_record) \
 		if not record.name_record.is_empty() else ""
 	_present(row, category, item_name, explanation,
 		SlotGrade.of(int(record.grade_index), false),

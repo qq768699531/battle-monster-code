@@ -295,6 +295,13 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 		"m97／m121 已开，m100/101/102 强制缺失")
 
 
+## 进岛后岛群内部要能互相通行：m97..m121 在进岛时一并置为开放（原生 `Map_warpIsEnable`）。
+func test_island_entry_enables_the_cluster() -> void:
+	var progress := {"warpEnabled": {"5": true}}
+	Story.enable_island_cluster(progress)
+	assert_eq(progress["warpEnabled"]["5"], true, "城镇原有的开放标志不动")
+	assert_eq(progress["warpEnabled"]["98"], true, "m98 可以走")
+	assert_eq(progress["warpEnabled"]["121"], true, "m121 也可以走")
 ## 进岛时用对方的 25 位覆盖 97..121 的宝箱状态（原生 `Map_boxSetData`），城镇地图不动。
 func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
 	var progress := {"openedBoxes": [5, 97, 120]}
@@ -303,13 +310,13 @@ func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
 		"城镇 5 保留；岛群的 120 被位图覆盖（m97 与 m110 已取走）")
 
 
-## 岛商店取货：第 2 组读装备、第 4 组读技能书，其它组没有货架（原生 `Field_Item_Buy_SetList`）。
+## 岛商店取货：货架组 1 读装备、组 3 读技能书（原生 `Field_Item_Buy_SetList` 的两档）。
 func test_island_shelf_maps_item_groups_to_the_stock() -> void:
 	var stock := {"equipment": [2001, 2003], "books": [4002]}
-	assert_eq(Story.island_shelf(stock, 2), [2001, 2003], "第 2 组是装备")
-	assert_eq(Story.island_shelf(stock, 4), [4002], "第 4 组是技能书")
-	assert_eq(Story.island_shelf(stock, 1), [], "岛上没有第 1 组货架")
-	assert_eq(Story.island_shelf({}, 2), [], "还没刷新过时是空货架")
+	assert_eq(Story.island_shelf(stock, 1), [2001, 2003], "货架组 1 是装备")
+	assert_eq(Story.island_shelf(stock, 3), [4002], "货架组 3 是技能书")
+	assert_eq(Story.island_shelf(stock, 0), [], "岛上没有道具货架")
+	assert_eq(Story.island_shelf({}, 1), [], "还没刷新过时是空货架")
 
 
 ## 四个页能装资源、能按一帧 paint 摆完（节点路径与 `@onready` 成员一致性）；

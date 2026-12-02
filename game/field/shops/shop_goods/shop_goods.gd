@@ -226,6 +226,14 @@ func _title_id() -> int:
 	return Msg.Id.SHOP_ITEM_SELL_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_SELL_PAGE
 
 
+## 道具名走原生文本源：书类在 `item_skill.dat`、其余在 `item_basic.dat`（`ItemDefinition.name_source`）。
+## 成交后的「获得道具」栈消息用它；以前这个方法不存在，`trade()` 每买一件都会在取名前报错退出，
+## 页面的金钱与完成信号都不会刷新（表现就是买完东西后按键行为不对）。
+func _item_name(record: ItemDefinition) -> String:
+	if record == null or record.name_record.is_empty():
+		return ""
+	return _assets.text_message(ItemDefinition.name_source(record.name_record), record.name_record)
+
 func _record() -> ItemDefinition:
 	return _records[cursor] if cursor >= 0 and cursor < _records.size() else null
 
