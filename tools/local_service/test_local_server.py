@@ -99,30 +99,42 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("GET", "/mail", token=recipient)[1]["messages"][0]["claimed"], True)
         self.assertEqual(self.request("POST", f"/mail/{mail_id}", token=sender)[0], 404)
 
-    def test_market_ownership_purchase_and_mail_delivery(self):
+    def test_market_listings_filters_pages_cancel_collect(self):
         seller, buyer = self.register("seller"), self.register("buyer")
+        # 上架：monster 原样保存、价格校验；自己的挂单不进购买列表。
         _, created = self.request("POST", "/market",
-                                  {"monster": {"species": 4}, "price": 25}, seller)
+                                  {"monster": {"species": 4, "level": 7}, "price": 25}, seller)
         listing_id = created["listing"]["id"]
+        self.assertEqual(self.request("POST", "/market",
+                                      {"monster": {"species": 4}, "price": 0}, seller)[0], 400)
+        self.assertEqual(self.request("GET", "/market", token=seller)[1]["total"], 0)
+        _, page = self.request("GET", "/market", token=buyer)
+        self.assertEqual(page["total"], 1)
+        self.assertEqual(page["listings"][0]["monster"]["level"], 7)
+        # 属性／种族筛选与每种族最低价（原生 auction_list2 每种族一条价格）。
+        self.assertEqual(self.request("GET", "/market?attr=1", token=buyer)[1]["total"], 1)
+        self.assertEqual(self.request("GET", "/market?attr=2", token=buyer)[1]["total"], 0)
+        self.assertEqual(self.request("GET", "/market?species=4", token=buyer)[1]["total"], 1)
+        prices = self.request("GET", "/market/prices?attr=1", token=buyer)[1]["prices"]
+        self.assertEqual(prices, [{"species": 4, "price": 25}])
+        # 只有卖家能取消；取消后不再出现在「我的出售」。
         self.assertEqual(self.request("DELETE", f"/market/{listing_id}", token=buyer)[0], 403)
-        status, rejected = self.request("POST", f"/market/{listing_id}:buy", token=buyer)
-        self.assertEqual(status, 409)
-        self.assertEqual(rejected["error"], "insufficient_funds")
-        self.assertEqual(self.request("GET", "/market", token=buyer)[1]["listings"][0]["status"],
+        self.assertEqual(self.request("DELETE", f"/market/{listing_id}", token=seller)[0], 200)
+        self.assertEqual(self.request("GET", "/market/mine", token=seller)[1]["total"], 0)
+        # 重新上架 → 买家买下 → 卖家看到已售，货款只能收一次。
+        _, again = self.request("POST", "/market",
+                                {"monster": {"species": 4, "level": 3}, "price": 25}, seller)
+        listing = again["listing"]["id"]
+        self.assertEqual(self.request("GET", "/market/mine", token=seller)[1]["listings"][0]["status"],
                          "active")
-        self.assertEqual(self.request("GET", "/cash", token=buyer)[1]["balance"], 0)
+        self.assertEqual(self.request("POST", f"/market/{listing}:buy", token=buyer)[0], 200)
+        _, mine = self.request("GET", "/market/mine", token=seller)
+        self.assertEqual(mine["listings"][0]["status"], "sold")
+        self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=buyer)[0], 403)
+        self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 200)
+        self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 409)
+        # 金币在存档里，服务端的模拟 Cash 不参与精灵市场。
         self.assertEqual(self.request("GET", "/cash", token=seller)[1]["balance"], 0)
-        self.assertEqual(self.request("POST", "/cash/test-credit", {
-            "amount": 25, "confirm_simulation": True,
-        }, buyer)[0], 201)
-        self.assertEqual(self.request("POST", f"/market/{listing_id}:buy", token=buyer)[0], 200)
-        self.assertEqual(self.request("GET", "/cash", token=seller)[1]["balance"], 25)
-        self.assertEqual(self.request("GET", "/cash", token=buyer)[1]["balance"], 0)
-        self.assertEqual(self.request("GET", "/cash", token=buyer)[1]["ledger"][1]["kind"],
-                         "market-purchase")
-        self.assertEqual(self.request("GET", "/mail", token=buyer)[1]["messages"][0]["gift"],
-                         {"monster": {"species": 4}})
-        self.assertEqual(self.request("POST", f"/market/{listing_id}:buy", token=buyer)[0], 409)
 
     def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")

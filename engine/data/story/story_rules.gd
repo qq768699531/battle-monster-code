@@ -393,6 +393,45 @@ static func _island_pick(pool: Array[int], roll: Callable) -> Array:
 	return result
 
 
+## 原生 `Param_moneySET`：金币的唯一增减口径，饱和在 0…`MONEY_MAX`。精灵市场的买精灵扣款
+## （`Online_Auction_Buy_List_mRun` 的 `Param_moneySET(-价)`）与收取货款
+## （`Online_Auction_Sell_List_mRun` 的 `Item_stdAddEx({价, 组26})`）都走这里。
+## Prime 网络页没有常驻 Story 实例，所以这三个存档操作是 static：入参就是那份 progress。
+static func money_of(progress: Dictionary) -> int:
+	var parameter: Variant = progress.get("parameter")
+	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+
+
+static func add_money_to(progress: Dictionary, amount: int) -> void:
+	if amount == 0:
+		return
+	var parameter: Variant = progress.get("parameter")
+	if not parameter is Dictionary:
+		return
+	parameter["moneyBalance"] = clampi(money_of(progress) + amount, 0, MONEY_MAX)
+
+
+## 原生 `Ball_stdDel`：把球袋里的第 index 只取出并返回它的记录。出战队伍不参与上架
+## （原生 `Game_Monster_SetList(0)` 排除 `party_monsters`），所以取出后只把 `partyOrder`
+## 里大于 index 的下标左移一位；返回空字典表示下标无效。
+static func remove_monster_at(progress: Dictionary, index: int) -> Dictionary:
+	var monsters: Variant = progress.get("monsters")
+	if not monsters is Array or index < 0 or index >= monsters.size():
+		return {}
+	var record: Variant = monsters[index]
+	monsters.remove_at(index)
+	var stored: Variant = progress.get("partyOrder")
+	if stored is Array:
+		var order: Array = []
+		for member: Variant in stored:
+			var position := int(member)
+			if position == index:
+				continue
+			order.append(position - 1 if position > index else position)
+		progress["partyOrder"] = order
+	return record if record is Dictionary else {}
+
+
 ## 进岛时的每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：同一天不动
 ## （例外见下方「货架抽不出来」那条）。
 ## 刷新做两件事：25 张岛图的宝箱恢复成「存在」（从 `openedBoxes` 里清掉）、两组货架重掷。

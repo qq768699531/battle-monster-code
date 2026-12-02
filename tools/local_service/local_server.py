@@ -15,7 +15,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 
 MAX_BODY = 1_048_576
@@ -74,6 +74,46 @@ def _object(value: Any, label: str = "request") -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ServiceError(400, "invalid_input", f"{label} must be an object.")
     return value
+
+
+# 原生每个属性 22 个种族格（`Book.MONSTER_SLOTS`）；种类页只列前 17 格，但筛选按 22 分组。
+MARKET_GROUP_SIZE = 22
+
+
+def _query_int(params: dict[str, list[str]], key: str, fallback: int) -> int:
+    values = params.get(key)
+    if not values:
+        return fallback
+    try:
+        return int(values[0])
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _monster_species(listing: dict[str, Any]) -> int:
+    monster = listing.get("monster")
+    if not isinstance(monster, dict):
+        return -1
+    species = monster.get("species")
+    if isinstance(species, int):
+        return species
+    args = monster.get("nativeArguments")
+    if isinstance(args, list) and args and isinstance(args[0], int):
+        return args[0]
+    return -1
+
+
+def _monster_level(listing: dict[str, Any]) -> int:
+    monster = listing.get("monster")
+    if not isinstance(monster, dict):
+        return 0
+    level = monster.get("level")
+    if isinstance(level, int):
+        return level
+    args = monster.get("nativeArguments")
+    if isinstance(args, list) and len(args) > 1 and isinstance(args[1], int):
+        return args[1]
+    return 0
 
 
 class LocalService:
@@ -195,9 +235,58 @@ class LocalService:
     def _user(self, username: str) -> dict[str, Any]:
         return self.state["users"][username]
 
-    def request(self, method: str, path: str, body: Any, token: str | None) -> tuple[int, dict[str, Any]]:
+    ## 精灵市场的四种查询（原生 `Net_auction_2/3 REQUEST` 的服务端替身）：按属性／种类筛选、
+    ## 按排序码排序、按页取。排序码与原生一致：0／1 价格序两个方向、3／4 等级序两个方向，
+    ## 其它值保持上架顺序（原生客户端默认发 2）。
+    def _market_rows(self, viewer: str, params: dict[str, list[str]]) -> list[dict[str, Any]]:
+        rows = [item for item in self.state["listings"]
+                if item["status"] == "active" and item["seller"] != viewer]
+        species = _query_int(params, "species", -1)
+        attribute = _query_int(params, "attr", 0)
+        if species >= 0:
+            rows = [item for item in rows if _monster_species(item) == species]
+        elif attribute > 0:
+            rows = [item for item in rows if _monster_species(item) // MARKET_GROUP_SIZE == attribute - 1]
+        sort = _query_int(params, "sort", 2)
+        if sort in (0, 1):
+            rows.sort(key=lambda item: item["price"], reverse=sort == 1)
+        elif sort in (3, 4):
+            rows.sort(key=_monster_level, reverse=sort == 4)
+        return rows
+
+    def _market_page(self, viewer: str, params: dict[str, list[str]]) -> dict[str, Any]:
+        rows = self._market_rows(viewer, params)
+        page = max(1, _query_int(params, "page", 1))
+        limit = min(20, max(1, _query_int(params, "limit", 5)))
+        start = (page - 1) * limit
+        return {"total": len(rows), "page": page, "limit": limit,
+                "listings": rows[start:start + limit]}
+
+    ## 属性页的挂单价：每个种族取最低价（原生 `auction_list2` 每种族一条价格）。
+    def _market_prices(self, viewer: str, params: dict[str, list[str]]) -> dict[str, Any]:
+        attribute = max(1, _query_int(params, "attr", 1))
+        prices: dict[int, int] = {}
+        for item in self._market_rows(viewer, {"attr": [str(attribute)]}):
+            species = _monster_species(item)
+            prices[species] = min(prices.get(species, item["price"]), item["price"])
+        return {"prices": [{"species": species, "price": price}
+                           for species, price in sorted(prices.items())]}
+
+    ## 自己的出售列表：在售与已售未收款的都算（原生出售列表两种状态并存）。
+    def _market_mine(self, username: str, params: dict[str, list[str]]) -> dict[str, Any]:
+        rows = [item for item in self.state["listings"]
+                if item["seller"] == username and item["status"] in ("active", "sold")]
+        page = max(1, _query_int(params, "page", 1))
+        limit = min(20, max(1, _query_int(params, "limit", 6)))
+        start = (page - 1) * limit
+        return {"total": len(rows), "page": page, "limit": limit,
+                "listings": rows[start:start + limit]}
+
+    def request(self, method: str, path: str, body: Any, token: str | None,
+                query: str = "") -> tuple[int, dict[str, Any]]:
         body = _object(body) if body is not None else {}
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
+        params = parse_qs(query)
         with self.lock:
             if route == "/health" and method == "GET":
                 return 200, {"ok": True, "service": "battlemonster-local", "version": 1}
@@ -387,9 +476,11 @@ class LocalService:
                 return 200, {"friends": user["friends"]}
 
             if route == "/market" and method == "GET":
-                return 200, {"listings": [item for item in self.state["listings"]
-                                          if item["status"] == "active" and
-                                          item["seller"] != username]}
+                return 200, self._market_page(username, params)
+            if route == "/market/prices" and method == "GET":
+                return 200, self._market_prices(username, params)
+            if route == "/market/mine" and method == "GET":
+                return 200, self._market_mine(username, params)
             if route == "/market" and method == "POST":
                 monster = body.get("monster")
                 if not isinstance(monster, dict) or len(json.dumps(monster)) > 16_384:
@@ -402,7 +493,8 @@ class LocalService:
                 return 201, {"listing": listing}
             if len(parts) == 2 and parts[0] == "market":
                 buying = method == "POST" and parts[1].endswith(":buy")
-                listing_id = parts[1][:-4] if buying else parts[1]
+                collecting = method == "POST" and parts[1].endswith(":collect")
+                listing_id = parts[1].rsplit(":", 1)[0] if buying or collecting else parts[1]
                 listing = next((item for item in self.state["listings"]
                                 if item["id"] == listing_id), None)
                 if listing is None:
@@ -415,27 +507,38 @@ class LocalService:
                     listing["status"] = "cancelled"
                     self._persist()
                     return 200, {"listing": listing}
+                if collecting:
+                    # 原生 `Net_auction_4REQUEST` 在出售列表里的另一个用途：收取货款。
+                    if listing["seller"] != username:
+                        raise ServiceError(403, "not_owner", "Only the seller can collect this listing.")
+                    if listing["status"] != "sold":
+                        raise ServiceError(409, "listing_closed", "This listing has not been sold.")
+                    if listing.get("collected"):
+                        raise ServiceError(409, "already_collected", "This listing was already collected.")
+                    listing["collected"] = True
+                    self._persist()
+                    return 200, {"listing": listing}
                 if buying:
                     if listing["seller"] == username:
                         raise ServiceError(400, "self_purchase", "You cannot buy your own listing.")
                     if listing["status"] != "active":
                         raise ServiceError(409, "listing_closed", "This listing is no longer active.")
-                    if user["cash"]["balance"] < listing["price"]:
-                        raise ServiceError(409, "insufficient_funds",
-                                           "The local account does not have enough simulated Cash.")
+                    # 金币在存档里（`Param_moneySET`），服务端只把挂单标成已售，精灵随回包交给买家。
+
+
                     listing["status"] = "sold"
                     listing["buyer"] = username
                     listing["sold_at"] = _now()
-                    seller = self._user(listing["seller"])
-                    user["cash"]["balance"] -= listing["price"]
-                    user["cash"]["ledger"].append({"kind": "market-purchase",
-                        "amount": -listing["price"], "listing": listing_id, "created_at": _now()})
-                    seller["cash"]["balance"] += listing["price"]
-                    seller["cash"]["ledger"].append({"kind": "market-sale",
-                        "amount": listing["price"], "listing": listing_id, "created_at": _now()})
-                    user["mail"].append({"id": secrets.token_hex(8), "from": "local-market",
-                        "message": "A purchased monster is ready for local delivery.",
-                        "gift": {"monster": listing["monster"]}, "claimed": False, "created_at": _now()})
+
+
+
+
+
+
+
+
+
+
                     self._persist()
                     return 200, {"listing": listing}
 
@@ -733,7 +836,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             auth = self.headers.get("Authorization", "")
             token = auth[7:] if auth.startswith("Bearer ") else None
             status, response = self.server.service.request(
-                self.command, parsed.path, body, token)
+                self.command, parsed.path, body, token, parsed.query)
             self._send(status, response)
         except ServiceError as error:
             self._send(error.status, {"error": error.code, "message": str(error)})

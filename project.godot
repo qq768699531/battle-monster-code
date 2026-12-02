@@ -27,6 +27,19 @@ Messages="*res://engine/ui/message_stack/message_stack.tscn"
 BigScenes="*res://engine/ui/big_scene_manager/big_scene_manager.gd"
 UiWindows="*res://engine/ui/window_manager/ui_window_manager.gd"
 
+[debug]
+
+gdscript/warnings/unused_private_class_variable=0
+gdscript/warnings/unused_signal=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/shadowed_variable_base_class=0
+gdscript/warnings/shadowed_global_identifier=0
+gdscript/warnings/incompatible_ternary=0
+gdscript/warnings/missing_tool=0
+gdscript/warnings/integer_division=0
+gdscript/warnings/int_as_enum_without_cast=0
+gdscript/warnings/int_as_enum_without_match=0
+
 [display]
 
 window/size/viewport_width=400
@@ -105,16 +118,3 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
-
-[debug]
-
-gdscript/warnings/integer_division=0
-gdscript/warnings/shadowed_variable=0
-gdscript/warnings/shadowed_variable_base_class=0
-gdscript/warnings/shadowed_global_identifier=0
-gdscript/warnings/int_as_enum_without_cast=0
-gdscript/warnings/int_as_enum_without_match=0
-gdscript/warnings/incompatible_ternary=0
-gdscript/warnings/unused_private_class_variable=0
-gdscript/warnings/unused_signal=0
-gdscript/warnings/missing_tool=0

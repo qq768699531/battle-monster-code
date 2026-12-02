@@ -4,6 +4,7 @@ extends RefCounted
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/network/network_view/network_view.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
+const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
 
 var network_selected := 0
 var network_slot_page := false
@@ -15,8 +16,6 @@ var network_server_time_delta_seconds := 0
 var network_result := {}
 var network_detail_action := {}
 var network_action_confirming := false
-var network_market_open := false
-var network_market_selected := 0
 var network_mail_open := false
 var network_mail_selected := 0
 
@@ -51,6 +50,14 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		network_detail = false
 		network_result = {}
 		context.island_runtime.complete(context, operation, status,
+			payload if payload is Dictionary else {})
+		context._clear_input()
+		return
+	# 精灵市场六页同一套：请求与回包都归 `market_runtime`，宿主只转发。
+	if MarketRuntime.handles(operation):
+		network_detail = false
+		network_result = {}
+		context.market_runtime.complete(context, operation, status,
 			payload if payload is Dictionary else {})
 		context._clear_input()
 		return
@@ -108,6 +115,14 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		context.island_runtime.modal_id = 0
 		context.modal_state = 0
 		context.modal_selection = 0
+	# 精灵市场的确认框（296／299／300）走同一扇模态，开着时整页只认它。
+	if context.market_runtime.modal_id != 0:
+		if context.modal_state in [1, 2, 3, 4]:
+			context.market_runtime.dispatch_modal(context, key)
+			return
+		context.market_runtime.modal_id = 0
+		context.modal_state = 0
+		context.modal_selection = 0
 	if network_request_pending:
 		return
 	if network_detail:
@@ -142,19 +157,8 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 	if context.island_runtime.is_open():
 		context.island_runtime.dispatch(context, key)
 		return
-	if network_market_open:
-		if key == TouchCode.Key.BACK:
-			network_market_open = false
-			context.window_state = 1
-			context._clear_input()
-		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			network_market_selected = posmod(network_market_selected + (-1 if key == TouchCode.Pad.UP else 1), 3)
-		elif key == TouchCode.Key.OK:
-			context.set_warning(1, [
-				"出售精灵的选择与定价界面尚未还原。",
-				"购买精灵的属性与种类筛选界面尚未还原。",
-				"在售精灵列表与撤销界面尚未还原。",
-			][network_market_selected])
+	if context.market_runtime.is_open():
+		context.market_runtime.dispatch(context, key)
 		return
 	if network_mail_open:
 		if key == TouchCode.Key.BACK:
@@ -210,8 +214,7 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		network_selected = posmod(network_selected + (3 if key == TouchCode.Pad.UP else 1), 4)
 	elif key == TouchCode.Key.OK:
 		if network_selected == 1:
-			network_market_open = true
-			network_market_selected = 0
+			context.market_runtime.open_market(context)
 			context.window_state = 1
 			context._clear_input()
 			return
@@ -232,10 +235,6 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 	paint.merge({"notice": context._notices[context.scene], "window_state": context.window_state,
 		"modal_state": context.modal_state, "modal_selection": context.modal_selection,
 		"network_selected": network_selected, "save_slot_selected": context.save_slot_selected,
-		"network_market_open": network_market_open,
-		"network_market_selected": network_market_selected,
-		"network_mail_open": network_mail_open,
-		"network_mail_selected": network_mail_selected,
 		"network_detail": network_detail,
 		"network_slot_page": network_slot_page,
 		"network_menu_open": network_menu_open,
@@ -246,10 +245,12 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 		"network_action_confirming": network_action_confirming})
 	context.battle_zone_runtime.paint_page(paint)
 	context.island_runtime.paint_page(paint)
+	context.market_runtime.paint_page(paint)
 	paint.regions = View.network_regions(paint)
 
 
 func run(context: RefCounted) -> void:
 	context.island_runtime.run(context)
+	context.market_runtime.run(context)
 	if context.scene == C.NETWORK and context.window_state == -4:
 		context._return_to_title(4)

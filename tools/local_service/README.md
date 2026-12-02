@@ -43,7 +43,7 @@ token returned by registration or login.
 | `GET /battles/records`, `POST /battles/records` | Local result history |
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
 | `GET /ranking` | Ranking view over local recorded wins/losses |
-| `GET/POST /market`, `DELETE /market/{id}`, `POST /market/{id}:buy` | Local monster listings and purchase delivery by inbox |
+| `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species lowest price, own listings, cancel, buy and collect |
 | `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |
@@ -67,10 +67,11 @@ saves, mailbox, rankings, friends, matches, listings, islands, and the
 simulated balance are isolated to the local data directory. No real payment,
 SMS, or external network request is performed.
 
-Market listings use simulated Cash only: purchases require an explicitly
-credited test balance, debit the buyer, credit the seller, and deliver the
-listing as an inbox payload. They do not update a game save or perform real
-payments.
+Market listings are a registry only: the listing payload is the client's own
+monster record, and buying or cancelling moves that record back through the
+client. Game money lives in the save file, so no simulated Cash is debited or
+credited here, and no inbox delivery is created; `/cash` stays a separate
+simulation for account-level tests.
 
 The native battle engine is not an authoritative server simulation: a local
 match stores participant-reported results, and the ranking view reflects

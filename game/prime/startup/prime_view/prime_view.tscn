@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
@@ -18,6 +18,11 @@
 [ext_resource type="PackedScene" path="res://game/prime/pages/island_target_view/island_target_view.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/island_favorite_view/island_favorite_view.tscn" id="17"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/island_log_view/island_log_view.tscn" id="18"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_item/market_sell_item.tscn" id="19"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_attr/market_buy_attr.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_kind/market_buy_kind.tscn" id="21"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_list/market_buy_list.tscn" id="22"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
 
 [node name="PrimeView" type="Node2D"]
 script = ExtResource("1")
@@ -46,6 +51,26 @@ z_index = 1
 [node name="Info" parent="." instance=ExtResource("11")]
 
 [node name="Market" parent="." instance=ExtResource("12")]
+visible = false
+z_index = 1
+
+[node name="MarketSellItem" parent="." instance=ExtResource("19")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyAttr" parent="." instance=ExtResource("20")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyKind" parent="." instance=ExtResource("21")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyList" parent="." instance=ExtResource("22")]
+visible = false
+z_index = 1
+
+[node name="MarketSellList" parent="." instance=ExtResource("23")]
 visible = false
 z_index = 1
 

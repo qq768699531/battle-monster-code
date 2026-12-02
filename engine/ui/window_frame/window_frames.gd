@@ -10,6 +10,7 @@ const FRAMES := {
 	5: "res://engine/ui/window_frame/window_frame_005.webp",
 	7: "res://engine/ui/window_frame/window_frame_007.webp",
 	8: "res://engine/ui/window_frame/window_frame_008.webp",
+	9: "res://engine/ui/window_frame/window_frame_009.webp",
 	12: "res://engine/ui/window_frame/window_frame_012.webp",
 	13: "res://engine/ui/window_frame/window_frame_013.webp",
 	14: "res://engine/ui/window_frame/window_frame_014.webp",

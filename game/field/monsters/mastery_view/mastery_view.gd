@@ -21,7 +21,6 @@ extends Control
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
-const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 ## Box2 确认框的页面状态：原生 `current_state_index_bits+1`（`Game_Character_Select_mKeyPressed`），
@@ -56,6 +55,18 @@ const MASTERY_NAME_IDS := [
 
 var last_error := ""
 
+## —— 被其它宿主复用时的参数 ——
+## 原生这条绘制（`Menu_CharacterSelect_Draw`）有两家：初始精灵选择（96／160+161／162+163、
+## OK 弹「决定吗?」）与精灵市场属性页（287／只 161／只 162、`n5 = -1` 不弹窗）。
+## 差异全部走参数，不另建一份列表。
+@export var title_message_id := Msg.Id.MASTERY_TITLE
+@export var headline_prefix := true
+@export var footer_suffix := true
+@export var confirm_on_ok := true
+
+## `confirm_on_ok = false` 时 OK 的出口（市场属性页的宿主用它接着查挂单价）。
+signal chosen(index: int)
+
 var _mastery_names: Array[String] = []
 ## 当前选中的流派（`Game_Book_Monster_init:12` 的 `transition_parameters % 6` 就是它；
 ## 从二级页 CLR 回来时也停在它上面）。
@@ -83,6 +94,23 @@ func _ready() -> void:
 ## `choice` 是二级页 CLR 回来时要停在的流派（`GameCanvas_SetNext(CHARACTER_SELECT_15,
 ## preferred_mastery_index)`）；新开局传 0。
 func present(names: Array[String], choice: int = 0) -> bool:
+	if not _present_content(names, choice):
+		return false
+	if not visible:
+		visible = true
+		window.open_window()
+	return true
+
+
+## 被动呈现：只铺内容与选中，不播开窗动画——Prime 页按自己的 `window_state` 写相位。
+func present_passive(names: Array[String], choice: int = 0) -> bool:
+	if not _present_content(names, choice):
+		return false
+	visible = true
+	return true
+
+
+func _present_content(names: Array[String], choice: int) -> bool:
 	last_error = ""
 	_reset_confirm()
 	if names.size() != MASTERY_ROWS:
@@ -90,10 +118,67 @@ func present(names: Array[String], choice: int = 0) -> bool:
 		return false
 	_mastery_names = names.duplicate()
 	_enter_mastery(choice)
-	if not visible:
-		visible = true
-		window.open_window()
 	return true
+
+
+## 复用方（市场属性页）的模式参数：标题号、是否拼 160、是否接 163、OK 是否弹窗。
+func apply_mode(title_id: int, with_headline_prefix: bool, with_footer_suffix: bool,
+		with_confirm: bool) -> void:
+	title_message_id = title_id
+	headline_prefix = with_headline_prefix
+	footer_suffix = with_footer_suffix
+	confirm_on_ok = with_confirm
+
+
+## 外部宿主直接指定光标（不动开合、不重播确认框）。
+func select(index: int) -> void:
+	if _mastery_names.size() != MASTERY_ROWS:
+		return
+	_selected = clampi(index, 0, MASTERY_ROWS - 1)
+	_render_mastery()
+
+
+## 窗相位：复用方按自己的 `window_state` 逐帧写开合，不调 open_window。
+## 开合动画负责的 `Content`／正文／页脚显隐要自己落回去（否则窗框出来了、正文整块不显示）。
+func set_phase(value: int) -> void:
+	window.phase = value
+	window.call("sync_phase_visibility")
+
+
+## 只画不接输入：Prime 页的命中区统一由 `RegionButtons` 给，组件整棵子树必须 IGNORE，
+## 否则全屏的 Control 会把页脚/格子的点击全吃掉（表现就是页面出来了但点不动）。
+## 键盘也要交出去：`_input` 里 ENTER 会被这里 `set_input_as_handled()` 掉，
+## 宿主就收不到 Enter→OK（市场属性页的 OK 是宿主的 dispatch）。
+func ignore_input() -> void:
+	_ignore_input_recursive(self)
+	set_process_input(false)
+
+
+static func _ignore_input_recursive(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child: Node in node.get_children():
+		_ignore_input_recursive(child)
+
+
+## OK 的唯一接口：开了确认就有框，关了就直接把选中项交给宿主。
+func submit() -> void:
+	if confirm_on_ok:
+		_open_confirm()
+		return
+	chosen.emit(_selected)
+
+
+## 六个属性格的屏幕矩形（复用方拿去做命中区，不靠猜坐标）。
+## 刚实例化、还没 `_ready` 时 `Body` 还挂在页根下（`set_content` 之后才搬进 `Window/Content`）。
+static func slot_rects() -> Array[Rect2i]:
+	var page: Control = preload("res://game/field/monsters/mastery_view/mastery_view.tscn").instantiate()
+	var result: Array[Rect2i] = []
+	for index in range(MASTERY_ROWS):
+		var slot: Control = page.get_node("Body/MasteryPage/Row%d" % index)
+		result.append(Rect2i(Vector2i(slot.position), Vector2i(slot.size)))
+	page.free()
+	return result
 
 
 func move(step: int) -> void:
@@ -125,7 +210,7 @@ func press_row(index: int) -> void:
 	if index < 0 or index >= _mastery_names.size():
 		return
 	if index == _selected:
-		_open_confirm()
+		submit()
 		return
 	move(index - _selected)
 
@@ -162,7 +247,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		# 开合动画里也要拦：宿主的 OK 分支会直接提交，跳过确认框。
-		_open_confirm()
+		submit()
 		get_viewport().set_input_as_handled()
 
 
@@ -187,7 +272,7 @@ func _confirm_key(keycode: int) -> bool:
 
 func _enter_mastery(choice: int) -> void:
 	window.window_size = MASTERY_WINDOW
-	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_TITLE))
+	window.set_title(AssetCatalog.text_message(Msg.SOURCE, title_message_id))
 	($Window/Content/Body/MasteryPage/Headline as Control).text = _mastery_headline()
 	_selected = clampi(choice, 0, MASTERY_ROWS - 1)
 	_render_mastery()
@@ -206,7 +291,8 @@ func _render_mastery() -> void:
 
 ## 头部一行：fxt 160「主角的 」+ fxt 161「请确认属性」（`Menu_CharacterSelect_Draw:93-98`）。
 func _mastery_headline() -> String:
-	return AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE) + \
+	return (AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE)
+		if headline_prefix else "") + \
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE_SUFFIX)
 
 
@@ -221,7 +307,8 @@ func _mastery_notice() -> String:
 	var label := MasterySlot.attribute_label(
 		AssetCatalog.text_message(Msg.SOURCE, MASTERY_NAME_IDS[attribute]))
 	var template := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER)
-	var suffix := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER_SUFFIX)
+	var suffix := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER_SUFFIX) \
+		if footer_suffix else ""
 	# 原生模板 fxt 162 是 `[color=#FFFFFF]%s属性]精灵[/color]`，名字自带 `[水` 的换色。
 	# 这里按需求把整个 `[水属性]` 都换成属性色，只留「精灵」和 fxt 163 的白色。
 	var inner := template.substr(template.find("]") + 1)

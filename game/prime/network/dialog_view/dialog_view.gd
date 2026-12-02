@@ -20,7 +20,11 @@ func _text(id: int) -> String:
 
 func _modal_text(paint: Dictionary) -> String:
 	# 未知岛的三个确认（324 进岛／317 加喜欢／318 删喜欢）走同一扇模态，正文由消息 id 给出。
+	var market_modal: int = int(paint.get("network_market_modal", 0))
+	if market_modal != 0:
+		return _text(market_modal)
 	var island_modal: int = int(paint.get("network_island_modal", 0))
+
 	if island_modal != 0:
 		return _text(island_modal)
 	if paint.scene in [16, 17]:
@@ -32,7 +36,8 @@ func _modal_text(paint: Dictionary) -> String:
 
 func modal_layout(paint: Dictionary) -> Dictionary:
 	var island_modal: int = int(paint.get("network_island_modal", 0))
-	var width: int = $Modal.get_meta("default_width") if island_modal != 0 else \
+	var custom_modal: bool = island_modal != 0 or int(paint.get("network_market_modal", 0)) != 0
+	var width: int = $Modal.get_meta("default_width") if custom_modal else \
 		($Modal.get_meta("network_width") if paint.scene in [16, 17] else $Modal.get_meta("default_width"))
 	return $Modal.measure(UI.wrap_text(_modal_text(paint), $Modal.text_width(width), UI.UI_FONT), width)
 

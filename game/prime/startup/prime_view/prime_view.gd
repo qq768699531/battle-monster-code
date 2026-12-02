@@ -5,8 +5,8 @@ extends Node2D
 ## - 标题 `title_view`、启动欢迎页与空间不足页 `startup_view`、环境设定 `settings_view`；
 ## - 对话框与警告 `dialog_view`；帮助 `text_page_view`、支持 `info_view`；
 ## - 网络连接与提示页 `notice_view`（网络页的按钮／子页矩形与页脚命中区都在 `notice_view.regions()` 里汇总）；
-## - 存档槽 `slot_view`、战场区域 `battle_zone_scene`、市场／未知岛（菜单／目标资料／喜欢／
-##   访问记录）／邮箱各自 `*_view`。
+## - 存档槽 `slot_view`、战场区域 `battle_zone_scene`、市场六页（菜单／出售／属性／种类／购买列表／
+##   我的出售列表）、未知岛（菜单／目标资料／喜欢／访问记录）、邮箱各自 `*_view`。
 ##
 ## 子页统一实现 `present(paint)`；需要命中区的页再实现 `regions(paint)`，不在本页范围时返回空。
 ## 命中区优先级＝`_region_pages` 的顺序，对话框／警告浮层最后覆盖整页。
@@ -17,7 +17,8 @@ extends Node2D
 ## 分发顺序：每个子页自己决定 `visible`。
 @onready var _pages: Array[Node] = [
 	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
-	$Slots, $BattleZone, $Market, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
+	$Slots, $BattleZone, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
+	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
 ## 只有这些页自己产出命中区；对话框／警告由 `_dialogs` 单独覆盖，其余页的命中区由网络页汇总。
 @onready var _region_pages: Array[Node] = [
@@ -26,7 +27,8 @@ extends Node2D
 ## 需要装资源／文案的子页（标题页只有展示，没有可装的东西）。
 @onready var _configure_pages: Array[Node] = [
 	$Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
-	$Slots, $BattleZone, $Market, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
+	$Slots, $BattleZone, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
+	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
 @onready var _dialogs: Node = $Dialogs
 @onready var _notice: Node = $Notice

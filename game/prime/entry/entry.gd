@@ -119,6 +119,10 @@ func _ready() -> void:
 	_apply_display_setting(_runtime.settings)
 	Engine.time_scale = _launch_time_scale
 	_audio.activate(self)
+	# 精灵市场买卖要改当前存档槽的金币与球袋：Prime 层没有常驻 Story 实例，
+	# 所以把「读槽内 progress」与「写盘」两个钩子交给 `market_runtime`。
+	_runtime.market_read_progress = _market_progress
+	_runtime.market_write_progress = _store_market_progress
 	_audio.apply_settings(self, _runtime.settings)
 	_load_resources()
 	_prime_view_configured = _prime_view.configure(AssetCatalog)
@@ -199,14 +203,11 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 	return true
 
 
-## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数）。
+## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数，等价原生触点的 press_count）。
 func _on_region_pressed(key: int, repeats: int) -> void:
 	if _runtime == null:
 		return
-	for _index in range(maxi(repeats, 1)):
-		_runtime.key_down(key)
-		if repeats > 1:
-			_runtime.key_down(0)
+	_runtime.key_repeat(key, repeats)
 
 
 ## 命中区按钮松开：与原生触点抬起一样，把按住的键清回 0。
@@ -589,6 +590,23 @@ func _send_local_service_action() -> void:
 			})
 		"market":
 			_local_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
+		"market-prices":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
+				"/market/prices?attr=%d" % int(_pending_local_action.get("attr", 1)))
+		"market-list":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market?%s" %
+				_market_query())
+		"market-mine":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
+				_market_query())
+		"market-create":
+			if not _local_service_client.request_json(action, HTTPClient.METHOD_POST, "/market", {
+					"monster": _pending_local_action.get("monster", {}),
+					"price": int(_pending_local_action.get("price", 0))}):
+				_on_local_service_response(action, 0, {
+					"error": "request_failed", "message": "无法发送本地服务请求。"})
+		"market-buy", "market-cancel", "market-collect":
+			_send_market_detail(action)
 		"island-random":
 			_local_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -700,6 +718,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
 		_apply_island_results()
+		_apply_market_results()
 		var paint := _runtime._paint(0.0)
 		_render(paint)
 
@@ -790,6 +809,68 @@ func _send_island_entry(slot: int) -> void:
 
 ## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
 ## 与进岛（原生把 `map_id = 97`、`hero_tile = (15, 13)` 写进 MapData 后切回 GameCanvas）。
+## 精灵市场的请求参数：原生 `Net_auction_3REQUEST` 的 (种类, 属性, —, —, 页, 条数, 排序)。
+## 本地服务按这组参数在服务端筛选/排序/分页，客户端不再二次过滤。
+func _market_query() -> String:
+	return "page=%d&limit=%d&sort=%d&attr=%d&species=%d" % [
+		maxi(1, int(_pending_local_action.get("page", 1))),
+		maxi(1, int(_pending_local_action.get("limit", 5))),
+		int(_pending_local_action.get("sort", 2)),
+		int(_pending_local_action.get("attr", 0)),
+		int(_pending_local_action.get("species", -1))]
+
+
+## 对某条挂单的两条请求（原生 4REQUEST 撤销／收款、5REQUEST 购买）：
+## 取消走 DELETE，购买与收款都是 POST。
+func _send_market_detail(action: String) -> void:
+	var identifier := str(_pending_local_action.get("id", "")).uri_encode()
+	var method := HTTPClient.METHOD_POST
+	var path := "/market/%s" % identifier
+	match action:
+		"market-buy":
+			path = "/market/%s:buy" % identifier
+		"market-collect":
+			path = "/market/%s:collect" % identifier
+		"market-cancel":
+			method = HTTPClient.METHOD_DELETE
+	if not _local_service_client.request_json(action, method, path):
+		_on_local_service_response(action, 0, {
+			"error": "request_failed", "message": "无法发送本地服务请求。"})
+
+
+## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。
+func _market_progress() -> Dictionary:
+	var slot := int(_runtime.save_slot_selected)
+	if slot < 0 or slot >= _slot_progress.size():
+		return {}
+	var progress: Variant = _slot_progress[slot]
+	return progress if progress is Dictionary else {}
+
+
+## 市场改完存档就写盘（原生买/卖/销/收款四处都会 `Game_saveSAVE`）。
+func _store_market_progress(progress: Dictionary) -> void:
+	var slot := int(_runtime.save_slot_selected)
+	if slot not in [0, 1] or progress.is_empty():
+		return
+	var error: int = _save_store.save(slot, progress)
+	if error != OK:
+		push_error("精灵市场写入存档失败：%s" % error_string(error))
+
+
+## 市场状态机排队的结果提示（286／289／295／79／555）与失败正文落到 Prime 提示层。
+func _apply_market_results() -> void:
+	var market: Object = _runtime.market_runtime
+	for notice_id: int in market.take_notices():
+		_runtime.set_warning(1, AssetCatalog.text_message(Msg.SOURCE, notice_id))
+	var failure: Dictionary = market.pending_error
+	if failure.is_empty():
+		return
+	market.pending_error = {}
+	_runtime.network_detail = true
+	_runtime.network_detail_action.clear()
+	_runtime.network_result = {"operation": "market", "status": 0, "payload": failure}
+
+
 func _apply_island_results() -> void:
 	var island: Object = _runtime.island_runtime
 	for notice_id: int in island.take_notices():

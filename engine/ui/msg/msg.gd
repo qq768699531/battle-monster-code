@@ -302,6 +302,24 @@ enum Id {
 	MARKET_SELL = 280,             ## 出售
 	MARKET_BUY = 281,              ## 购买
 	MARKET_SELL_MONSTER = 282,     ## 出售精灵
+	## 精灵市场六页（原生 `Online_Auction_*`）的标题、列表与确认文案。
+	MARKET_PRICE_PROMPT = 283,     ## 请输入出售价格
+	MARKET_PRICE_LABEL = 284,      ## 出售价:
+	MARKET_SELL_TITLE = 285,       ## 精灵市场-出售
+	MARKET_LISTED = 286,           ## 出售登记完成
+	MARKET_ATTR_TITLE = 287,       ## 属性选择
+	MARKET_LIST_TITLE = 288,       ## 精灵市场 - 列表
+	MARKET_EMPTY = 289,            ## 没有出售中的精灵球.
+	MARKET_MY_LISTING = 290,       ## My道具
+	MARKET_SORT_PRICE = 291,       ## 价格序
+	MARKET_SORT_LEVEL = 293,       ## 等级顺序
+	MARKET_BALL_FULL = 295,        ## 精灵球空间不足.
+	MARKET_BUY_CONFIRM = 296,      ## 要购买吗?
+	MARKET_ON_SALE = 297,          ## 出售中
+	MARKET_SELL_LIST_TITLE = 298,  ## 精灵市场--出售列表
+	MARKET_CANCEL_CONFIRM = 299,   ## 要取消出售吗?
+	MARKET_COLLECT_CONFIRM = 300,  ## 收取出售道具获得的钱吗?
+	MARKET_NOT_SELLABLE = 555,     ## 传说级以上不可出售.
 	ISLAND_TITLE = 301,            ## 未知岛
 	ISLAND_MY = 302,               ## My未知岛
 	ISLAND_RANDOM_VISIT = 303,     ## 随机访问

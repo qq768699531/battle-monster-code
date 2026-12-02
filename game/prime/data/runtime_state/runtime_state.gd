@@ -29,6 +29,7 @@ const NoticeRuntime = preload("res://game/prime/network/notice_runtime/notice_ru
 const NetworkRuntime = preload("res://game/prime/network/network_runtime/network_runtime.gd")
 const BattleZoneRuntime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
+const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
 
 var title_runtime := TitleRuntime.new()
 var startup_runtime := StartupRuntime.new()
@@ -39,6 +40,11 @@ var notice_runtime := NoticeRuntime.new()
 var network_runtime := NetworkRuntime.new()
 var battle_zone_runtime := BattleZoneRuntime.new()
 var island_runtime := IslandRuntime.new()
+var market_runtime := MarketRuntime.new()
+## 精灵市场读写当前存档槽的两个钩子（`entry` 绑到 `_save_store`／`_slot_progress`）：
+## Prime 层没有常驻 Story 实例，买卖要改的金币与球袋只能按选中的槽取。
+var market_read_progress: Callable = Callable()
+var market_write_progress: Callable = Callable()
 
 var save_slot_selected: int:
 	get: return slot_runtime.save_slot_selected

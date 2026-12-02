@@ -225,6 +225,19 @@ func stop_transition() -> void:
 	$Bounds.modulate.a = 1.0
 
 
+## 宿主逐帧写相位（不播开合动画）时用：把动画轨道负责的显隐落回该相位应有的样子。
+## `Content` 在场景里默认隐藏、只由 `open` 轨打开，所以只设 `phase` 不调这里的话，
+## 窗框会画出来而正文整块不显示。播动画的页面不需要调。
+func sync_phase_visibility() -> void:
+	var body := phase in Layout.BODY_PHASES
+	$Bounds.visible = phase != BoxPhase.CLOSED
+	$Content.visible = body
+	$Bounds/Body.visible = body
+	$Bounds/Footer.visible = body
+	$Bounds/Interior.visible = body
+	$Bounds.modulate.a = Layout.FADED_ALPHA if phase in Layout.FADED_PHASES else 1.0
+
+
 func _apply_geometry() -> void:
 	var rect := _rect_for_phase()
 	$Bounds.position = Vector2(rect.position)

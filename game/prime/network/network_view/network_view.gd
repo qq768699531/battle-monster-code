@@ -4,6 +4,11 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const BattleZoneView = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
 const MarketView = preload("res://game/prime/pages/market_view/market_view.gd")
+const MarketSellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
+const MarketBuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_attr.gd")
+const MarketBuyKindView = preload("res://game/prime/pages/market_buy_kind/market_buy_kind.gd")
+const MarketBuyListView = preload("res://game/prime/pages/market_buy_list/market_buy_list.gd")
+const MarketSellListView = preload("res://game/prime/pages/market_sell_list/market_sell_list.gd")
 const IslandView = preload("res://game/prime/pages/island_view/island_view.gd")
 const IslandTargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const IslandFavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
@@ -96,7 +101,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 		result.append(footer_regions(panel)[1])
 		return result
 	if paint.get("network_market_open", false):
-		return MarketView.regions(paint)
+		return _market_regions(paint)
 	if paint.get("network_island_open", false):
 		match int(paint.get("network_island_page", 0)):
 			1:
@@ -137,6 +142,23 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("window_state", 0) == 4:
 		result.append_array(footer_regions(network_panel(paint)))
 	return result
+
+
+## 市场六页的命中区：按 `network_market_page` 分派到各自的静态 `regions()`。
+static func _market_regions(paint: Dictionary) -> Array[Dictionary]:
+	match int(paint.get("network_market_page", 0)):
+		1:
+			return MarketSellItemView.regions(paint)
+		2:
+			return MarketBuyAttrView.regions(paint)
+		3:
+			return MarketBuyKindView.regions(paint)
+		4:
+			return MarketBuyListView.regions(paint)
+		5:
+			return MarketSellListView.regions(paint)
+		_:
+			return MarketView.regions(paint)
 
 
 func present(paint: Dictionary) -> void:

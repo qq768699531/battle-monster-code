@@ -33,6 +33,16 @@ func key_up() -> void:
 	_push_key(0)
 
 
+## 命中区一次点击连按同一个键（原生 `EFC_mainTouchSET` 的 `press_count`）：
+## 直接把 N 次按键排进队列，交给页面一次 tick 里连续 dispatch。
+## 不要逐次 `key_down`：中间夹的 0 键会把队列撑到 20 条上限，长距离跳格（种类页 17 格）会丢步。
+func key_repeat(key: int, repeats: int) -> void:
+	key = normalize_key(key)
+	for _index in range(clampi(repeats, 1, 20)):
+		_push_key(key)
+	_held_key = 0
+
+
 func set_settings(values: Dictionary) -> void:
 	settings_runtime.set_settings(values)
 

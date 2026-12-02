@@ -71,6 +71,10 @@
 窗口只实现三个契约方法：`window_open()`（现在算不算开着）、`window_kind()`（窗口还是确认框）、
 `window_previous()`（旧窗出栈还是收起）。管理器 `sync()` 只调这三个方法，不认具体窗类。
 
+- **逐帧写相位的宿主**（不播开合动画，例如 Prime 页把 `window_state` 直接灌给组件）要自己调
+  `WindowTransition.sync_phase_visibility()`：`Content` 在窗场景里默认隐藏、只由 `open` 轨打开，
+  只设 `phase` 不调它的话，窗框会画出来而正文整块不显示。
+
 - **冻结判据**：`WindowTransition.any_open()` 转发到 `UiWindows.any_open()`，野外据此停住推进
   （`field_runtime` 的 `_field_paused()`）。
 
