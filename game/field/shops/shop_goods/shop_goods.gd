@@ -134,16 +134,11 @@ func handle_key(key: String) -> bool:
 		return true
 	match key:
 		"ArrowLeft":
-			# 卖页网格与菜单道具页一致：左右移一格，上下移一行；袋（页签）由上方页签点击切换。
-			if mode == SELL:
-				_move(-1)
-			else:
-				_horizontal(-1)
+			# 与菜单道具页同一套：方向键只在格子里移动，页签靠点上排页签切换（`_select_tab`），
+			# 不拿左右键去切档——那样一眼看不出「左右到底移的是格子还是页签」。
+			_move(-1)
 		"ArrowRight":
-			if mode == SELL:
-				_move(1)
-			else:
-				_horizontal(1)
+			_move(1)
 		"ArrowUp":
 			_move(-COLUMNS)
 		"ArrowDown":
@@ -384,19 +379,9 @@ func _on_grid_activated(_index: int) -> void:
 		_open_select()
 
 
-## 原生列表子状态 0 的左右键切档；只有一档时沿用格子内左右移格（`_move`）。
-func _horizontal(step: int) -> void:
-	if _groups.size() > 1:
-		_switch_group(step)
-	else:
-		_move(step)
 
-
-## `Field_Item_Buy_mKeyPressed` 的 `-4`／`-3`：`游标 = (游标 + 1) % 组数`／
-## `(游标 + 组数 − 1) % 组数`，随后 `Field_Item_Buy_SetList(游标)` 重取货架并把格子光标与滚动清零。
-## 卖页的 `-4`／`-3` 是同一公式，只是换的是袋表。
-func _switch_group(step: int) -> void:
-	group_index = posmod(group_index + step, _groups.size())
+## 换档：`Field_Item_Buy_SetList(游标)` 重取货架，并把格子光标与滚动清零（卖页换的是袋表）。
+func _switch_group() -> void:
 	cursor = 0
 	_first = 0
 	quantity = 1
@@ -411,12 +396,7 @@ func _select_tab(index: int) -> void:
 			index == group_index:
 		return
 	group_index = index
-	cursor = 0
-	_first = 0
-	quantity = 1
-	notice_id = -1
-	_rebuild()
-	_refresh_tabs()
+	_switch_group()
 
 
 ## 页签行：组数 1～2，选中行 0 / 未选中行 1；图标从 `ui_window` 第 14 帧切 33×30。
