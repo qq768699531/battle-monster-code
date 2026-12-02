@@ -470,6 +470,23 @@ static func layer_rect(version: int, layer: Dictionary, image: Dictionary, direc
 		"flipX": bool(flip & 1), "flipY": bool(flip & 2), "rotation": quarter_turn}
 
 
+## 取演员视图：没有就建。创建与信号连接都归这里，`sync()` 每帧都会走这条路，
+## 调用方不再自己 has() 判断再取一次。
+func _actor_view(id: int) -> Dictionary:
+	if _actors.has(id):
+		return _actors[id]
+	var group := ACTOR_SCENE.instantiate() as Node2D
+	group.name = "Actor_%d" % id
+	add_child(group)
+	var body: Node2D = group.get_node("Body")
+	var emotion: Node2D = group.get_node("Emotion")
+	if id >= 1000:
+		emotion.use_monster_anchor()
+	_actors[id] = {"group": group, "body_node": body, "emotion_node": emotion,
+		"body": {}, "emotion": {}, "actor": {}, "name_text": "", "npc_code": 0}
+	body.animation_finished.connect(_on_body_animation_finished.bind(id))
+	return _actors[id]
+
 func sync(actors: Array, bindings: Array = []) -> void:
 	_synced_actors = actors
 	_bindings = bindings
@@ -485,18 +502,7 @@ func sync(actors: Array, bindings: Array = []) -> void:
 			_limit("Duplicate field actor id: %d" % id)
 			continue
 		retained[id] = true
-		if not _actors.has(id):
-			var group := ACTOR_SCENE.instantiate() as Node2D
-			group.name = "Actor_%d" % id
-			add_child(group)
-			var body: Node2D = group.get_node("Body")
-			var emotion: Node2D = group.get_node("Emotion")
-			if id >= 1000:
-				emotion.use_monster_anchor()
-			_actors[id] = {"group": group, "body_node": body, "emotion_node": emotion,
-				"body": {}, "emotion": {}, "actor": actor, "name_text": "", "npc_code": 0}
-			body.animation_finished.connect(_on_body_animation_finished.bind(id))
-		var view: Dictionary = _actors[id]
+		var view: Dictionary = _actor_view(id)
 		view["actor"] = actor
 		view["name_text"] = ""
 		for binding: Dictionary in bindings:

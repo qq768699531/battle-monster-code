@@ -19,6 +19,11 @@ func _ready() -> void:
 		button.pressed.connect(func(): host.select_bag_category(category))
 	_navigation = $Grid
 	_navigation.set_categories(ItemKind.BAG_COUNT)
+	_navigation.focused.connect(_on_item_focused)
+	_navigation.activated.connect(_on_item_activated)
+	_navigation.changed.connect(_on_navigation_changed)
+	_navigation.submitted.connect(func() -> void: host.open_selected_item_actions())
+	_navigation.fallback = _on_navigation_fallback
 
 
 func _on_item_focused(index: int) -> void:
@@ -57,6 +62,8 @@ func _scroll(direction: int) -> void:
 	host._render_content()
 
 
+## 分级按键：子页（丢弃/动作/转移目标）先吃掉，剩下全部交给通用栏位组件。
+## 页面不再写方向键/Enter/Esc 的分支；状态变化由组件的 `changed` 回填宿主字段并重画。
 func handle_key(key: String) -> bool:
 	if host.item_discard_open:
 		return host._pages.item_discard.handle_key(key)
@@ -64,25 +71,27 @@ func handle_key(key: String) -> bool:
 		return $ActionAnchor/Actions.handle_key(key)
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
-	# 导航规则（进入／离页、页签行与格子两档焦点、格子四向移动）由通用组件实现，
-	# 页面只把状态送进去、拿回来，再决定怎么重画。
-	var was_open: bool = host.item_navigation_open
-	_navigation.navigation = was_open
+	# 组件持有导航状态：把宿主字段对齐一次再交给它（渲染仍读宿主字段）。
+	_navigation.navigation = host.item_navigation_open
 	_navigation.zone = host.item_focus
 	_navigation.set_cursor(host.selected_item_index)
 	_navigation.category = host.selected_bag_category
-	var handled: int = _navigation.handle_key(key)
-	if handled == TypedItemGrid.Handled.NONE:
-		return key == "ArrowUp" and not was_open
+	return _navigation.handle_key(key)
+
+
+## 组件的状态变了：回填宿主字段并重画（菜单的渲染入口在宿主上）。
+func _on_navigation_changed() -> void:
 	host.item_navigation_open = _navigation.navigation
 	host.item_focus = _navigation.zone
 	host.selected_item_index = _navigation.cursor()
 	host.selected_bag_category = _navigation.category
 	host.notice = ""
 	host._render_content()
-	# `Handled.ACTIVATE` 不用在这里再开动作菜单：组件的 `activated` 已经接到
-	# `_on_item_activated`（点击与键盘走同一条）。
-	return true
+
+
+## 页面层：还没进导航时按 ↑ 由页面吃掉（原生在这里返回 true 但不做事）。
+func _on_navigation_fallback(key: String) -> bool:
+	return key == "ArrowUp" and not host.item_navigation_open
 
 
 func _render_items() -> void:

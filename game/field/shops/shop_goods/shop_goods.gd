@@ -93,8 +93,15 @@ func _ready() -> void:
 	visible_rows = 3
 	cells = COLUMNS * visible_rows
 	super()
-	$Window/Content/Body/Grid.focused.connect(_on_grid_focused)
-	$Window/Content/Body/Grid.activated.connect(_on_grid_activated)
+	# 信号在构造时接一次：`present()` 每次打开都会调用，把 connect 放那里就会重复连接。
+	_typed_grid = $Window/Content/Body/Grid
+	_typed_grid.focused.connect(_on_grid_focused)
+	_typed_grid.activated.connect(_on_grid_activated)
+	_typed_grid.changed.connect(_on_grid_changed)
+	_typed_grid.category_changed.connect(_on_category_changed)
+	_typed_grid.submitted.connect(_open_select)
+	_typed_grid.exit_requested.connect(close)
+	_typed_grid.fallback = _on_grid_fallback
 	$Window/Content/Body/TabHit0.pressed.connect(_select_tab.bind(0))
 	$Window/Content/Body/TabHit1.pressed.connect(_select_tab.bind(1))
 	$Window/Content/Body/TabHit2.pressed.connect(_select_tab.bind(2))
@@ -116,7 +123,7 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	_catalog = assets.load_gameplay_catalog()
 	_groups = buy_groups(shop_mode_code, _map_id()) if mode == BUY else sell_bags(shop_mode_code)
 	# 档位定了再挂组件：它要按档数初始化页签。
-	_bind_typed_grid()
+	_prepare_typed_grid()
 	_names.clear()
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
@@ -131,24 +138,29 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	window.open_window()
 
 
+## 分级按键：数量选择（最上层）→ 通用栏位组件（页签/格子/焦点）→ 页面兜底。
+## 页面不重复写方向键/Enter/Esc 分支，只把「组件不吃的键」交给 `_on_grid_fallback`。
 func handle_key(key: String) -> bool:
 	if $Select.visible:
 		return $Select.handle_key(key)
 	if window.is_transitioning() or _closing:
 		return true
-	match key:
-		"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown":
-			# 方向键的格子移动由通用组件统一处理（与菜单道具页同一套口径）。
-			if _typed_grid == null or \
-					_typed_grid.handle_key(key) == TypedItemGrid.Handled.NONE:
-				return false
-		"Enter", "Space":
-			_open_select()
-		"Escape", "Backspace":
-			close()
-		_:
-			return false
-	return true
+	return _typed_grid.handle_key(key)
+
+
+## 页面层：页签行上再退一次就关窗（与原生 CLR 同义）。
+func _on_grid_fallback(key: String) -> bool:
+	if key in ["Escape", "Backspace"]:
+		close()
+		return true
+	return false
+
+
+## 组件改变了光标/焦点：重画（`SlotGrid` 自己不发移动信号）。
+func _on_grid_changed() -> void:
+	cursor = _typed_grid.cursor()
+	notice_id = -1
+	_refresh()
 
 
 func selected_id() -> int:
@@ -301,15 +313,13 @@ func _load_bag() -> void:
 			_records.append(record)
 
 
-## 组件就是场景里的 `Window/Content/Body/Grid`（`.tscn` 里摆好的实例，不在脚本里搭 UI）：
-## 这里只按本页的档数初始化页签，并把换档接到「重取货架」。
-func _bind_typed_grid() -> void:
-	_typed_grid = $Window/Content/Body/Grid
-	if not _typed_grid.category_changed.is_connected(_on_category_changed):
-		_typed_grid.category_changed.connect(_on_category_changed)
-	_typed_grid.focused.connect(_on_grid_focused)
-	_typed_grid.activated.connect(_on_grid_activated)
+## 每次打开只做这两件事：按本页档数初始化页签、把焦点放回类型选择（与菜单物品栏一致）。
+## 信号连接在 `_ready()` 里做一次，不随打开次数重复。
+func _prepare_typed_grid() -> void:
 	_typed_grid.set_categories(_groups.size())
+	_typed_grid.category = 0
+	_typed_grid.navigation = true
+	_typed_grid.zone = 0
 
 
 func _on_category_changed(_index: int) -> void:
@@ -340,6 +350,8 @@ func _refresh() -> void:
 	grid.set_rows(visible_rows)
 	grid.bind(_records, capacity, _describe_record)
 	grid.set_cursor(cursor)
+	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框。
+	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
 	$Window/Content/Body/Money.present(money())
 	$Window/Content/Body/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
 	var record := _record()
