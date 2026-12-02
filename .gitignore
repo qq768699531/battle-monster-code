@@ -16,6 +16,9 @@ venv/
 .ruff_cache/
 .mypy_cache/
 
+# --- Godot Android 构建模板（Install Android Build Template 生成，勿入库）---
+android/
+
 # --- 本地状态与构建产物 ---
 .beads/
 .dolt/
