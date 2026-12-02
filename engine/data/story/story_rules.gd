@@ -339,7 +339,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 
 
 static func _new_actor(id: int, x: int, y: int) -> Dictionary:
-	return {"id": id, "x": x, "y": y, "direction": 32, "action": FieldAction.Hero.IDLE, "emotion": null}
+	return {"id": id, "x": x, "y": y, "direction": 32, "action": FieldActorState.Action.IDLE, "emotion": null}
 
 
 ## 未知岛的日界：原生 `Game_saveIsRefresh` 把时间 +12 小时后取日期再比，跨天即刷新。
@@ -572,12 +572,12 @@ static func battle_music_id(guild_battle: bool) -> int:
 ## 同时写复合的 `direction_flags` 与单一的 `direction_code`；不是朝向码的值原样写进两者。
 ## 返回 `[flags, code]`。`Object_objARRIVE` 要求按顺序调用它（见 `Op.MOVE_ACTOR`）。
 static func _object_direct(flags: int, facing: int) -> Array[int]:
-	if facing == FieldAction.Facing.UP or facing == FieldAction.Facing.DOWN:
-		var horizontal := flags & (FieldAction.Facing.LEFT | FieldAction.Facing.RIGHT)
-		return [(horizontal if horizontal != 0 else FieldAction.Facing.LEFT) | facing, facing]
-	if facing == FieldAction.Facing.LEFT or facing == FieldAction.Facing.RIGHT:
-		var vertical := flags & FieldAction.VERTICAL_MASK
-		return [(vertical if vertical != 0 else FieldAction.Facing.DOWN) | facing, facing]
+	if facing == FieldActorState.Facing.UP or facing == FieldActorState.Facing.DOWN:
+		var horizontal := flags & (FieldActorState.Facing.LEFT | FieldActorState.Facing.RIGHT)
+		return [(horizontal if horizontal != 0 else FieldActorState.Facing.LEFT) | facing, facing]
+	if facing == FieldActorState.Facing.LEFT or facing == FieldActorState.Facing.RIGHT:
+		var vertical := flags & FieldActorState.VERTICAL_MASK
+		return [(vertical if vertical != 0 else FieldActorState.Facing.DOWN) | facing, facing]
 	return [facing, facing]
 
 

@@ -183,7 +183,7 @@ func _op_place_actor(p: Array) -> bool:
 	var facing_code: int = PLACE_DIRECTION_CODES[p[2]] if p[2] >= 0 and p[2] <= 3 else 0
 	actor["direction"] = facing
 	actor["lastDirection"] = facing_code
-	actor["action"] = FieldAction.Hero.IDLE
+	actor["action"] = FieldActorState.Action.IDLE
 	actor.erase("animationEndMode")
 	if id == 0:
 		s["player"] = {"x": actor["x"], "y": actor["y"]}
@@ -213,15 +213,15 @@ func _op_move_actor(p: Array) -> bool:
 	var flags := int(actor.get("direction", 0))
 	if dx != 0:
 		var horizontal := _object_direct(flags,
-			FieldAction.Facing.RIGHT if dx > 0 else FieldAction.Facing.LEFT)
+			FieldActorState.Facing.RIGHT if dx > 0 else FieldActorState.Facing.LEFT)
 		flags = horizontal[0]
 	if dy != 0:
 		var vertical := _object_direct(flags,
-			FieldAction.Facing.DOWN if dy > 0 else FieldAction.Facing.UP)
+			FieldActorState.Facing.DOWN if dy > 0 else FieldActorState.Facing.UP)
 		flags = vertical[0]
-	var axis := flags & FieldAction.VERTICAL_MASK
+	var axis := flags & FieldActorState.VERTICAL_MASK
 	if absf(dx) > absf(dy):
-		axis = flags & (FieldAction.Facing.LEFT | FieldAction.Facing.RIGHT)
+		axis = flags & (FieldActorState.Facing.LEFT | FieldActorState.Facing.RIGHT)
 	var dominant := _object_direct(flags, axis)
 	actor["direction"] = dominant[0]
 	actor["lastDirection"] = dominant[1]
@@ -231,7 +231,7 @@ func _op_move_actor(p: Array) -> bool:
 	for motion_id: int in _story._motions.keys():
 		if int(_story._motions[motion_id].actor.get("id", -1)) == int(actor.get("id", -1)):
 			_story._motions.erase(motion_id)
-	actor["action"] = FieldAction.Hero.SCRIPT_WALK
+	actor["action"] = FieldActorState.Action.SCRIPT_WALK
 	actor.erase("animationEndMode")
 	_story._actor_pool._actors()
 	var id: int = _story._emit("move", {"actor": actor, "destination": point, "follow": p[2] > 0})

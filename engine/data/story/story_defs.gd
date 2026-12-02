@@ -14,6 +14,7 @@ extends RefCounted
 const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.gd")
 const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
+const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")
 
 const Book = preload("res://engine/data/book_records/book_records.gd")
 
@@ -169,15 +170,15 @@ const SCRIPTED_ANIMATION_FIRST := 100
 ## 原生 `Object_objDIRECT` 的方向表：下标 0–3 依次是左／右／下／上。
 ## `PLACE_DIRECTION_FLAGS` 写复合的 `direction_flags`，`PLACE_DIRECTION_CODES` 写 `direction_code`。
 const PLACE_DIRECTION_FLAGS := [
-	FieldAction.Facing.LEFT | FieldAction.Facing.DOWN,
-	FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN,
-	FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN,
-	FieldAction.Facing.RIGHT | FieldAction.Facing.UP,
+	FieldActorState.Facing.LEFT | FieldActorState.Facing.DOWN,
+	FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN,
+	FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN,
+	FieldActorState.Facing.RIGHT | FieldActorState.Facing.UP,
 ]
 
 const PLACE_DIRECTION_CODES := [
-	FieldAction.Facing.LEFT, FieldAction.Facing.RIGHT,
-	FieldAction.Facing.DOWN, FieldAction.Facing.UP,
+	FieldActorState.Facing.LEFT, FieldActorState.Facing.RIGHT,
+	FieldActorState.Facing.DOWN, FieldActorState.Facing.UP,
 ]
 
 ## JSON 数值上限（存档里 `emotionRevision` 只要求是非负整数）。

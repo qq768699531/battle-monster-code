@@ -318,7 +318,7 @@ func complete_effect(id: int) -> bool:
 		var actor: Dictionary = motion["actor"]
 		actor["x"] = motion["destination"]["x"]
 		actor["y"] = motion["destination"]["y"]
-		actor["action"] = FieldAction.Hero.IDLE
+		actor["action"] = FieldActorState.Action.IDLE
 		if actor["id"] == 0:
 			_story.progress["player"] = motion["destination"].duplicate()
 		_story._actor_pool._actors()

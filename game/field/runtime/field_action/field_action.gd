@@ -5,10 +5,12 @@ class_name FieldAction
 ## 只登记能对上原生分支的取值；剧情给的动作码（3／4／10／11 的基帧表在
 ## `field_actors.gd` 的 `HERO_ACTION_BASES`、`100 + N` 是物件动作）不在这里命名。
 
+const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")
+
 enum Hero {
-	IDLE = 0,
-	WALK = 1,
-	RUN = 2,
+	IDLE = FieldActorState.Action.IDLE,
+	WALK = FieldActorState.Action.WALK,
+	RUN = FieldActorState.Action.RUN,
 	## 原生 `Field_Basic_mKeyPressed` 的 `Object_objHIT` 分支 `case 152: Object_objANI(hero, 3)`：
 	## 面向帧 152 那一组宽物件（152–155，`Map_objCREATE` 的 16×8 档）按确认键时，英雄原地播一次
 	## 动作 3。语义由数据对照确定：公共图组 `obj/obj_f_99` 动作 52 是水晶矿，地图 14 的 (9,5)
@@ -20,19 +22,14 @@ enum Hero {
 	## 0／10 的树，对应任务文本是「敲击树木」/「寻找掉落在树丛中的锤子」。
 	## 这三帧的物件只有第 0 组才被 `Map_objCREATE:88-100` 置 `active_state = 3`。
 	SHAKE_TREE = 4,
-	SCRIPT_WALK = 6,   ## 事件脚本的逐格移动（`story.gd` 的 move 指令），与走路同基帧
+	SCRIPT_WALK = FieldActorState.Action.SCRIPT_WALK,   ## 事件脚本逐格移动，与走路同基帧
 	WARP = 10,         ## `Field_Hero_procNext` case 10：飞艇登船／出发，播完才 `Map_warpProc`
 	ARRIVE = 11,       ## 同一函数的 case 11：换图后的落地动作，播完回待机
 }
 
 ## 地图角色的朝向位（`lastDirection` / `direction_flags` 的低位）。
 ## 见 `field_runtime.gd` 的 `FACING_TILES` 与 `Field_Basic` 的移动方向表。
-enum Facing {
-	LEFT = 1,
-	RIGHT = 2,
-	UP = 16,
-	DOWN = 32,
-}
+const Facing := FieldActorState.Facing
 
 ## 上下朝向的位掩码（`direction & VERTICAL_MASK` 判断是否朝上／下）。
-const VERTICAL_MASK := 48
+const VERTICAL_MASK := FieldActorState.VERTICAL_MASK

@@ -67,14 +67,14 @@ func _populate() -> bool:
 		# MIF 的 0 = 左、1 = 右，第二次 DIRECT 保留 down 位，所以 flags 带 down、code 是左/右。
 		match int(npc.get("direction_code", 0)):
 			0:
-				actor["direction"] = FieldAction.Facing.LEFT | FieldAction.Facing.DOWN
-				actor["lastDirection"] = FieldAction.Facing.LEFT
+				actor["direction"] = FieldActorState.Facing.LEFT | FieldActorState.Facing.DOWN
+				actor["lastDirection"] = FieldActorState.Facing.LEFT
 			1:
-				actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
-				actor["lastDirection"] = FieldAction.Facing.RIGHT
+				actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
+				actor["lastDirection"] = FieldActorState.Facing.RIGHT
 			_:
-				actor["direction"] = FieldAction.Facing.DOWN
-				actor["lastDirection"] = FieldAction.Facing.DOWN
+				actor["direction"] = FieldActorState.Facing.DOWN
+				actor["lastDirection"] = FieldActorState.Facing.DOWN
 		actors.append(actor)
 	for row: Array in _story.progress["extraNpcs"]:
 		if row[0] == _story.map["id"]:
@@ -83,14 +83,14 @@ func _populate() -> bool:
 			# 1 = 左、2 = 右、0 = 下（0 会保留先写的右位，flags = 下|右）。
 			match int(row[4]):
 				1:
-					actor["direction"] = FieldAction.Facing.LEFT | FieldAction.Facing.DOWN
-					actor["lastDirection"] = FieldAction.Facing.LEFT
+					actor["direction"] = FieldActorState.Facing.LEFT | FieldActorState.Facing.DOWN
+					actor["lastDirection"] = FieldActorState.Facing.LEFT
 				2:
-					actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
-					actor["lastDirection"] = FieldAction.Facing.RIGHT
+					actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
+					actor["lastDirection"] = FieldActorState.Facing.RIGHT
 				_:
-					actor["direction"] = FieldAction.Facing.RIGHT | FieldAction.Facing.DOWN
-					actor["lastDirection"] = FieldAction.Facing.DOWN
+					actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
+					actor["lastDirection"] = FieldActorState.Facing.DOWN
 			actors.append(actor)
 	var total := 0
 	for entry: EncounterEntry in _story.encounter_pool:
