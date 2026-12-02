@@ -45,6 +45,11 @@ const ITEM_GROUP_BOOK := 4
 ## 1 = 装备货架、3 = 技能书货架。97 号地图这两组在 shops.tres 里标成 dynamic。
 const ISLAND_SHELF_EQUIPMENT := 1
 const ISLAND_SHELF_BOOKS := 3
+## 书货架只收「没有品级」的书：`Game_saveRefresh` 遍历第 4 组时，只有
+## `Item_datBasic` 回来后 `kind_specific_84_bits == 0` 的记录才进候选表（记录字节 0x84）。
+## 这一位在书上是 `grade_index`；其余品级的书原表没有购买价（字段为空 → 0），
+## 抽进店也只能拒绝成交（`Field_Item_Buy_Price` ≤ 0 → msg 80）。
+const ISLAND_SHELF_BOOK_GRADE := 0
 ## 原生 `Map_boxSetData` 把这三张岛图的宝箱强制记成「不存在」（数据上它们本来也没有宝箱物件）。
 const ISLAND_BOX_FORCED_MISSING := [100, 101, 102]
 

@@ -279,8 +279,11 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 	var items: Array = []
 	for index in range(8):
 		items.append({"id": 2000 + index, "type": 2})
-	for index in range(8):
+	for index in range(6):
 		items.append({"id": 4000 + index, "type": 4})
+	# 有品级的书原表没有购买价（进店只能拒绝成交），原版抽货架时也不收进候选表。
+	items.append({"id": 4006, "type": 4, "grade_index": 1})
+	items.append({"id": 4007, "type": 4, "grade_index": 2})
 	var roll := func(limit: int) -> int: return limit - 1
 	var progress := {"openedBoxes": [5, 109], "islandDay": 0, "islandStock": {}}
 	assert_true(Story.refresh_island(progress, 1, items, roll), "新的一天要刷新")
@@ -289,6 +292,8 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 	assert_eq(progress["islandStock"].books.size(), 5, "技能书货架 5 件")
 	assert_true(int(progress["islandStock"].equipment[0]) >= 2000, "装备取自第 2 组")
 	assert_true(int(progress["islandStock"].books[0]) >= 4000, "技能书取自第 4 组")
+	assert_false(progress["islandStock"].books.has(4006), "有品级的书不进书货架")
+	assert_false(progress["islandStock"].books.has(4007), "两档有品级的书都不进")
 	assert_false(Story.refresh_island(progress, 1, items, roll), "同一天不再刷新")
 	var bits: int = Story.island_box_bitmap({"openedBoxes": [97, 121]})
 	assert_eq(bits, 1 | (1 << 24) | (1 << 3) | (1 << 4) | (1 << 5),
@@ -308,6 +313,25 @@ func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
 	Story.apply_island_boxes(progress, 1 | (1 << 13))
 	assert_eq(progress["openedBoxes"], [5, 97, 110],
 		"城镇 5 保留；岛群的 120 被位图覆盖（m97 与 m110 已取走）")
+
+
+## 旧版把没有购买价的技能书也收进了候选表，存档里因此可能留着「按今天的规则抽不出来」的书。
+## 同一天进岛也要把这种货架重掷一次，且不碰宝箱（不能把当天已经开掉的箱子还回去）。
+func test_island_repairs_a_shelf_that_the_rules_cannot_produce() -> void:
+	var items: Array = []
+	for index in range(6):
+		items.append({"id": 2000 + index, "type": 2})
+		items.append({"id": 4000 + index, "type": 4})
+	var roll := func(limit: int) -> int: return limit - 1
+	var progress := {"openedBoxes": [5], "islandDay": 3,
+		"islandStock": {"equipment": [2000], "books": [4006]}}
+	assert_true(Story.refresh_island(progress, 3, items, roll), "抽不出来的书 → 同一天也重掷")
+	assert_false(progress["islandStock"].books.has(4006), "重掷后不再出现没有购买价的书")
+	assert_eq(progress["islandStock"].books.size(), 5, "重掷后书货架仍是 5 件")
+	assert_eq(progress["openedBoxes"], [5], "只重掷货架，宝箱不动")
+	var valid := {"openedBoxes": [5], "islandDay": 3,
+		"islandStock": {"equipment": [2000], "books": [4000]}}
+	assert_false(Story.refresh_island(valid, 3, items, roll), "规则内抽得出的货架同一天不动")
 
 
 ## 岛商店取货：货架组 1 读装备、组 3 读技能书（原生 `Field_Item_Buy_SetList` 的两档）。

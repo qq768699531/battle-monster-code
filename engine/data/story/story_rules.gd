@@ -358,17 +358,28 @@ static func is_island_map(map_id: int) -> bool:
 ## （= `type * 1000 + index`），与背包／商店同一套键。`roll` 收一个上限、返回 0..limit-1，
 ## 测试可以注入固定序列。
 static func island_stock(items: Array, roll: Callable) -> Dictionary:
+	var pools := _island_pools(items)
+	return {"equipment": _island_pick(pools["equipment"], roll),
+		"books": _island_pick(pools["books"], roll)}
+
+
+## 货架的两份候选池：`Game_saveRefresh` 第一段从第 2 组抽装备（`rand()%60` 选索引），
+## 第二段遍历第 4 组、只把「没有品级」的书收进候选表（`ISLAND_SHELF_BOOK_GRADE`）。
+static func _island_pools(items: Array) -> Dictionary:
 	var equipment: Array[int] = []
 	var books: Array[int] = []
 	for record: Variant in items:
 		if record == null:
 			continue
 		var type := int(record.get("type"))
+		# 记录可能只是带 id／type 的表（测试与存档侧数据），缺 grade_index 时按 0 级书处理。
+		var grade: Variant = record.get("grade_index")
+		var grade_index := 0 if grade == null else int(grade)
 		if type == ITEM_GROUP_EQUIPMENT:
 			equipment.append(int(record.get("id")))
-		elif type == ITEM_GROUP_BOOK:
+		elif type == ITEM_GROUP_BOOK and grade_index == ISLAND_SHELF_BOOK_GRADE:
 			books.append(int(record.get("id")))
-	return {"equipment": _island_pick(equipment, roll), "books": _island_pick(books, roll)}
+	return {"equipment": equipment, "books": books}
 
 
 static func _island_pick(pool: Array[int], roll: Callable) -> Array:
@@ -382,20 +393,47 @@ static func _island_pick(pool: Array[int], roll: Callable) -> Array:
 	return result
 
 
-## 进岛时的每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：同一天不动。
+## 进岛时的每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：同一天不动
+## （例外见下方「货架抽不出来」那条）。
 ## 刷新做两件事：25 张岛图的宝箱恢复成「存在」（从 `openedBoxes` 里清掉）、两组货架重掷。
 ## 返回是否真的刷新了（调用方据此写盘，与原版刷完就存档一致）。
 static func refresh_island(progress: Dictionary, day: int, items: Array, roll: Callable) -> bool:
-	if int(progress.get("islandDay", 0)) == day:
+	var same_day := int(progress.get("islandDay", 0)) == day
+	# 同一天还要再看一眼货架本身：旧版把没有购买价的技能书也收进了候选表，存档里因此可能留着
+	# 「按今天的规则抽不出来」的书（进店只能拒绝成交）。这类数据违反抽表规则，按今天的规则重掷；
+	# 只重掷货架，**不碰宝箱**——否则会把当天已经开掉的箱子还回去。
+	if same_day and _island_stock_matches(progress.get("islandStock", {}), items):
 		return false
-	var kept: Array = []
-	for entry: Variant in progress.get("openedBoxes", []):
-		var map_id := int(entry)
-		if map_id < ISLAND_MAP_FIRST or map_id > ISLAND_MAP_LAST:
-			kept.append(map_id)
-	progress["openedBoxes"] = kept
-	progress["islandDay"] = day
+	if not same_day:
+		var kept: Array = []
+		for entry: Variant in progress.get("openedBoxes", []):
+			var map_id := int(entry)
+			if map_id < ISLAND_MAP_FIRST or map_id > ISLAND_MAP_LAST:
+				kept.append(map_id)
+		progress["openedBoxes"] = kept
+		progress["islandDay"] = day
 	progress["islandStock"] = island_stock(items, roll)
+	return true
+
+
+## 存档里的两组货架是不是当前规则能掷出来的：都在件数上限内，且每件都在候选池里。
+## 目录没载入（候选池为空）时判不出真伪，按有效处理，别把有效货架清空。
+static func _island_stock_matches(stock: Variant, items: Array) -> bool:
+	var pools := _island_pools(items)
+	var equipment_pool: Array = pools["equipment"]
+	var book_pool: Array = pools["books"]
+	if equipment_pool.is_empty() or book_pool.is_empty():
+		return true
+	if not stock is Dictionary:
+		return false
+	for group: String in ["equipment", "books"]:
+		var ids: Variant = stock.get(group, [])
+		if not ids is Array or ids.size() > ISLAND_STOCK_SIZE:
+			return false
+		var pool: Array = pools[group]
+		for item_id: Variant in ids:
+			if not pool.has(int(item_id)):
+				return false
 	return true
 
 
