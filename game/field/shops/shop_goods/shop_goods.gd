@@ -226,13 +226,10 @@ func _title_id() -> int:
 	return Msg.Id.SHOP_ITEM_SELL_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_SELL_PAGE
 
 
-## 道具名走原生文本源：书类在 `item_skill.dat`、其余在 `item_basic.dat`（`ItemDefinition.name_source`）。
-## 成交后的「获得道具」栈消息用它；以前这个方法不存在，`trade()` 每买一件都会在取名前报错退出，
-## 页面的金钱与完成信号都不会刷新（表现就是买完东西后按键行为不对）。
+## 成交后的「获得道具」栈消息要道具名：取名走 `ItemDefinition.display_name`（唯一入口），
+## 不在这里另抄一份文本源判断。
 func _item_name(record: ItemDefinition) -> String:
-	if record == null or record.name_record.is_empty():
-		return ""
-	return _assets.text_message(ItemDefinition.name_source(record.name_record), record.name_record)
+	return ItemDefinition.display_name(_assets, record)
 
 func _record() -> ItemDefinition:
 	return _records[cursor] if cursor >= 0 and cursor < _records.size() else null
@@ -266,17 +263,12 @@ func _load_shelf(map_id: int) -> void:
 		return
 	var dynamic := Shops.dynamic_source(group, map_id)
 	if not dynamic.is_empty():
-		# 原生这块货架不是常量表：97 号地图上第 2 组（装备）与第 4 组（技能书）由
+		# 原生这块货架不是常量表：97 号地图上货架组 1（装备）与组 3（技能书）由
 		# `ParamData.event_map_npc_count +1..+5`／`+11..+15` 逐条 `Item_stdSet` 填，
 		# 而那 10 字节就是未知岛当天的两组货架（`Story.refresh_island` 每日重掷）。
 		_load_island_shelf(group)
 		return
-	for item_id: int in Shops.stock(group, map_id):
-		var record: ItemDefinition = _catalog.item(item_id)
-		if record == null:
-			_fail_stock("原道具目录缺少货架上的 %d" % item_id)
-			return
-		_records.append(record)
+	_append_shelf(Shops.stock(group, map_id))
 
 
 ## 未知岛货架：装备 5 件、技能书 5 件，取存档里的当日库存（跨天由 `refresh_island` 重掷）。
@@ -289,10 +281,15 @@ func _load_island_shelf(group: int) -> void:
 	if shelf.is_empty():
 		_fail_stock("未知岛的 %d 号组今天没有商品" % group)
 		return
-	for item_id: Variant in shelf:
+	_append_shelf(shelf)
+
+
+## 货架 → 记录：普通货架与未知岛货架共用这一段（记录缺失即响亮失败，不猜替代品）。
+func _append_shelf(item_ids: Array) -> void:
+	for item_id: Variant in item_ids:
 		var record: ItemDefinition = _catalog.item(int(item_id))
 		if record == null:
-			_fail_stock("原道具目录缺少未知岛货架上的 %d" % int(item_id))
+			_fail_stock("原道具目录缺少货架上的 %d" % int(item_id))
 			return
 		_records.append(record)
 

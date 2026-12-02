@@ -99,8 +99,7 @@ func _monster_name(species: MonsterDefinition, nickname: int) -> String:
 
 
 func _item_name(record: ItemDefinition) -> String:
-	return _assets.text_message("common/item_basic.dat", record.name_record) \
-		if record != null and not record.name_record.is_empty() else ""
+	return ItemDefinition.display_name(_assets, record)
 
 
 func _inventory() -> Dictionary:

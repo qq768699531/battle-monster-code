@@ -432,9 +432,7 @@ func _present_item_obtained(item_id: int, count: int, icon_frame: int) -> void:
 	var record: ItemDefinition = catalog.item(item_id)
 	if record == null:
 		return
-	# 书类（`item_skill.dat`）与普通道具（`item_basic.dat`）的名称在不同文本源，按记录键选源。
-	var item_name: String = _assets.text_message(
-		ItemDefinition.name_source(record.name_record), record.name_record)
+	var item_name := ItemDefinition.display_name(_assets, record)
 	MessageStack.push_item(item_name, count, icon_frame, int(record.grade_index))
 
 
