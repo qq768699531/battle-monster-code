@@ -117,6 +117,22 @@ func test_map_renderer_loads_configured_game_map() -> void:
 		assert_gt(renderer.tile_count, 0, "地图地形仍被绘制")
 
 
+func test_configured_map_scenes_can_be_instantiated() -> void:
+	var ids: Variant = AssetCatalog.map_scene_ids()
+	assert_true(ids is Array and not ids.is_empty(), "内容目录中存在地图场景")
+	if not ids is Array:
+		return
+	for map_id: int in ids:
+		var path: String = AssetCatalog.map_scene_path(map_id)
+		var scene := load(path) as PackedScene
+		assert_not_null(scene, "地图场景可加载：%s" % path)
+		if scene != null:
+			var instance := scene.instantiate()
+			assert_not_null(instance, "地图场景可实例化：%s" % path)
+			if instance != null:
+				instance.free()
+
+
 func test_event_scripts_use_content_default_or_explicit_override() -> void:
 	var world := WorldResources.new()
 	assert_true(world.initialize(AssetCatalog), "默认事件表来自内容配置")

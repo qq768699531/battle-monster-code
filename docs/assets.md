@@ -12,7 +12,7 @@ content/monsters/mon1/m_f_000/
 game/field/shops/food_shop/
   food_shop.tscn    场景
   food_shop.gd      该场景的脚本
-game/field/map/map_set/m0/
+content/maps/m0/
   m0.tscn           地图场景（挂 `game/field/map/map.gd` 的 BattleMap 基类）
   t0_0.tscn         地形层
   m0_0.tres         TileSet（普通 Texture2D 引用，不能用 AtlasTexture）
@@ -168,7 +168,7 @@ content/quests/quest_set/
 | 食谱 / 商店 / 造型 / 世界地图 | `field/food_shop/`、`field/shop_goods/`、`battle/actor/`、`content/world_map/world-map.tres` |
 | 音频总线布局 | `default_bus_layout.tres`（项目根目录） |
 
-地图 TileSet（125 个）仍留在 `field/map_set/mN/`：同目录有地图场景与地形场景，但没有脚本——它们是编辑器资源，
+地图 TileSet（125 个）与地图场景、地形场景一起放在 `content/maps/mN/`，没有脚本——它们是编辑器资源，
 给每个 TileSet 配一个脚本只会产生空壳。
 地图目录在 `content/resource_catalog/resource_catalog.tscn` 配置；世界资源登记、地图读取和资源统计共用该目录。
 
@@ -230,7 +230,7 @@ battle/
 - 模块只有一张图时，文件名 = 模块目录名（`menu/items/items.webp`、`battle/castle_back/castle_back.webp`）
 - 模块有多张图时，以模块名作前缀：`core/window_frame/window_frame_box2.webp`、
   `core/window_frame/frames/window_frame_016.webp`、`main/main/main_title-0.webp`
-- 地图是例外：一个地图组目录下有多张图层（`field/map_set/m0/m0_0.webp` …），各自的 TileSet 直接引用，
+- 地图是例外：一个地图组目录下有多张图层（`content/maps/m0/m0_0.webp` …），各自的 TileSet 直接引用，
   无法合成单张图（TileSet 不接受 AtlasTexture），因此保留 `mN_K` 命名
 - 战斗背景是生成物：图集保留原生 identity（`battle/presentation/backdrops/atlas/map1_a_1.webp`），
   场景按背景号分目录（`backdrops/map11/{back,ground,front,top}.tscn`）；两者都由迁移期的生成脚本从
@@ -261,7 +261,7 @@ battle/
 - `menu/status_skill/status_skill.webp`：状态页标题条、空图鉴位、锁标记，场景内用 `AtlasTexture`
 - `core/window_frame/window_frame.webp`：窗框 box2/box4 与 13 个原生帧
 
-地图排除：`field/map_set/mN/` 下每张图层仍是独立文件，TileSet 不接受 `AtlasTexture`。
+地图排除：`content/maps/mN/` 下每张图层仍是独立文件，TileSet 不接受 `AtlasTexture`。
 平台图标位于 `game/prime/data/platform-images/`，运行时按资源组装场景配置的目录和相对路径读取。
 
 ## 四位一体：着色器跟着模块走
@@ -284,13 +284,13 @@ battle/
 
 ## 地图三块：map 实现、map_set 地图、map_actor 物件
 
-`field/map/` 放地图实现；具体地图与地图物件分别放 `field/map_set/`、`field/map_actor/`：
+`field/map/` 放地图实现；具体地图与地图物件分别放 `content/maps/`、`field/map_actor/`：
 
 ```text
 field/map/            map.gd（BattleMap：通行、传送、占格规则）
                       map_renderer.tscn + map_renderer.gd
                       map_effect.tscn + map_effect_view.gd + map_effect.gd + map_blend.gdshader
-field/map_set/mN/     mN.tscn + 地形层 + TileSet + 图层（根节点挂 field/map/map.gd）
+content/maps/mN/      mN.tscn + 地形层 + TileSet + 图层（根节点挂 field/map/map.gd）
 field/map_actor/      obj_f_XX.tscn + 贴图（地图可交互物件）
 ```
 

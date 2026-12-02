@@ -3,8 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
 
 ## 预载清单只扫目录、不 load 资源，所以整份构建可以在用例里跑。
-## 回归点：`game/field` 递归包含 `map_set`，地图又有自己的地图档；两边都扫的话
-## 274 个地形场景会进清单两次（清单 1333 项里只有 1059 个唯一资源）。
+## 回归点：组目录嵌套时，同一份地图资源不能同时进入直接档和地图档。
 
 func test_each_resource_appears_once() -> void:
 	var loader = StartupPreload.new(AssetCatalog.map_scene_directory)

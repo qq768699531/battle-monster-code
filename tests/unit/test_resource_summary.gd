@@ -5,7 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 这两处曾经都恒为 0。
 
 const SpriteIndex = preload("res://content/sprites/sprite_index.gd")
-const MAP_SCENE_DIR := "res://game/field/map/map_set"
+const MAP_SCENE_DIR := "res://content/maps"
 
 
 func test_sprites_count_frames_from_the_index() -> void:
