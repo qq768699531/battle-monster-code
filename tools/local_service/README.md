@@ -44,7 +44,7 @@ token returned by registration or login.
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
 | `GET /ranking` | Ranking view over local recorded wins/losses |
 | `GET/POST /market`, `DELETE /market/{id}`, `POST /market/{id}:buy` | Local monster listings and purchase delivery by inbox |
-| `GET/PUT /island`, `GET /islands`, `GET /islands/{username}`, `POST /islands/{username}/like`, `GET /island/visits` | Local island snapshots, visits, likes, and visit history |
+| `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |
 
@@ -77,3 +77,17 @@ match stores participant-reported results, and the ranking view reflects
 recorded wins/losses rather than claiming the original ranking formula.
 Likewise, island snapshots and gifts are user-supplied local payloads; the
 original inventory/economy rules are not inferred by this service.
+
+The island routes keep the native view/enter split: `GET /islands/{id}`
+only reads a profile, while `POST /islands/{id}/visit` records the visit
+on both sides (the owner's received-visit count and the visitor's own log) and
+is what the game sends when a target is confirmed. Favorite lists are capped at
+ten entries, and `level`/`experience` in a snapshot are self-reported by the
+client rather than derived from the uploaded save.
+
+Every account gets an 11-digit island number at registration (`id`), shaped like
+the phone number the native client used: it starts with `01` and both four-digit
+groups are non-zero, so the original `Online_phnIsERROR` / `Online_phnCONVERT2`
+formatting and masking still apply. The island routes address accounts by that
+number rather than by username, and `POST /island/favorites` takes `{"id": "…"}`
+so the client can add a favorite from an ID the player typed in.

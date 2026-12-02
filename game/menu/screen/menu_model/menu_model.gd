@@ -40,8 +40,6 @@ const PARTY_COSTS := [1, 2, 4, 7, 8, 9]
 ## 每档公会给出的 PARTY 点基数（`Ball_guildPartys` 的栈上表 `v5[0..10]`：
 ## 4, 5, 7, 9, 11, 13, 14, 15, 16, 17, 27），下标是 `guild_grade()` 的档位号。
 const GUILD_GRADE_PARTY_POINTS := [4, 5, 7, 9, 11, 13, 14, 15, 16, 17, 27]
-## 标准进度：升一级要 `Param_stdSET` 的 `20 * level`，等级上限取 `MonsterAttribute.LEVEL_MAX`（99，满级）。
-const STANDARD_PROGRESS_LEVEL_COST := 20
 ## PARTY 点上限的等级加成（`Ball_guildPartys`）：`v6.level / 0x14`，满级 99 再 +2。
 const PARTY_POINTS_PER_LEVEL_BAND := 20
 const PARTY_POINTS_FULL_LEVEL_BONUS := 2
@@ -225,6 +223,7 @@ static func party_point_limit(progress: Dictionary) -> Variant:
 
 ## 原生 `Param_stdSET`：标准进度点数按每级 `20 * level` 累计换算成等级（上限 99）。
 ## 未记录（缺字段／超范围）时返回 -1；捕获率与 PARTY 点上限都用这一个等级。
+## 折算本身只有一处（`StoryRuntime.standard_progress`），这里只取 level 字段。
 static func standard_level(progress: Dictionary) -> int:
 	var parameter: Variant = progress.get("parameter")
 	if not parameter is Dictionary:
@@ -232,12 +231,7 @@ static func standard_level(progress: Dictionary) -> int:
 	var points: Variant = parameter.get("standardProgressPoints", 0)
 	if not points is int or points < 0 or points > Story.STANDARD_PROGRESS_POINTS_MAX:
 		return -1
-	var remaining: int = points
-	var level := 1
-	while level < MonsterAttribute.LEVEL_MAX and remaining >= level * STANDARD_PROGRESS_LEVEL_COST:
-		remaining -= level * STANDARD_PROGRESS_LEVEL_COST
-		level += 1
-	return level
+	return int(Story.standard_progress(points).level)
 
 
 ## 原生 `Ball_stdIsPartyOn`：队伍满（−2／`msg 470`）、PARTY 点超上限（−3／`msg 471`）、

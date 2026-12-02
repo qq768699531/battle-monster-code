@@ -1,0 +1,138 @@
+extends Node2D
+## 未知岛 - 访问记录页（原生 `Online_Unknown_Log_DrawList@0x5D1C4`）。
+##
+## 窗口 228×212 居中于 (86, 14)，标题消息 319「访问记录」；每屏 6 行、行高 26、步距 28，
+## 首行 (13, 25)，列表框 (8,22) 212×172，滚动条在 (204,25)。空表画 320「没有访问记录.」。
+## 行内容在 `island_log_row.tscn`。原生本页 OK 不生效，48 对选中的那条开「加喜欢」确认（317）。
+
+const UI = preload("res://game/prime/ui/layout/layout.gd")
+const SCENE_PATH := "res://game/prime/pages/island_log_view/island_log_view.tscn"
+const ROW_SCENE := preload("res://game/prime/pages/island_log_view/island_log_row.tscn")
+const Row := preload("res://game/prime/pages/island_log_view/island_log_row.gd")
+
+## 每屏行数（原生 `DrawList` 把可见行夹到 6，`JC_knlSTART(...,1,6)` 同值）。
+const VISIBLE_ROWS := 6
+const ROW_STEP := 28
+const ROW_ORIGIN := Vector2i(13, 25)
+const ROW_SIZE := Vector2i(189, 26)
+
+var last_error := ""
+var _catalog: Object
+var _title_delta_y := 0
+var _rows: Array[Row] = []
+static var _scene_geometry: Dictionary = {}
+
+
+func _text(id: int) -> String:
+	return _catalog.text_message(Msg.SOURCE, id)
+
+
+func configure(catalog: Object) -> bool:
+	_catalog = catalog
+	if not $Bounds/Accept.configure_option(catalog, 0) or \
+			not $Bounds/Extra.configure_option(catalog, 2) or \
+			not $Bounds/Back.configure_option(catalog, 1):
+		last_error = "Unknown-island log sprites are unavailable."
+		push_error(last_error)
+		return false
+	$Bounds/Empty.text = _text(Msg.Id.ISLAND_LOG_EMPTY)
+	$Bounds/Title.text = _text(Msg.Id.ISLAND_LOG_TITLE)
+	return true
+
+
+static func geometry() -> Dictionary:
+	if _scene_geometry.is_empty():
+		var page: Node = load(SCENE_PATH).instantiate()
+		var bounds: Control = page.get_node("Bounds")
+		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
+		var footers: Array[Rect2i] = []
+		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
+				page.get_node("Bounds/Back")]:
+			footers.append(UI.control_rect(footer, area))
+		_scene_geometry = {"panel": area, "footers": footers}
+		page.free()
+	return _scene_geometry
+
+
+func layout_geometry() -> Dictionary:
+	return geometry()
+
+
+static func row_rect(index: int) -> Rect2i:
+	return Rect2i(ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE)
+
+
+## 页脚三键 + 每行一个命中区（同喜欢列表：选中行发 OK，其余按距离发上／下键）。
+static func regions(paint: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if int(paint.get("window_state", 0)) != 4:
+		return result
+	var entries: Array = paint.get("network_island_logs", [])
+	var selected := int(paint.get("network_island_log_selected", 0))
+	var count := mini(entries.size(), VISIBLE_ROWS)
+	var first := _first_row(entries.size(), selected)
+	for index in range(count):
+		var row := index + first
+		var region := UI._region(TouchCode.Key.OK if row == selected else
+			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN), row_rect(index))
+		region.repeats = maxi(1, absi(row - selected))
+		result.append(region)
+	var footers: Array = geometry().footers
+	var keys: Array[int] = [TouchCode.Key.OK, UI.PanelKey.DELETE, TouchCode.Key.BACK]
+	for index in range(footers.size()):
+		result.append(UI._region(keys[index], footers[index]))
+	return result
+
+
+static func _first_row(count: int, selected: int) -> int:
+	if count <= VISIBLE_ROWS:
+		return 0
+	return clampi(selected - VISIBLE_ROWS + 1, 0, count - VISIBLE_ROWS)
+
+
+func present(paint: Dictionary) -> void:
+	var state := int(paint.get("window_state", 0))
+	visible = paint.scene == 15 and paint.get("network_island_open", false) and \
+		int(paint.get("network_island_page", 0)) == 3 and \
+		not paint.get("network_detail", false) and state != -4
+	if not visible:
+		return
+	var bounds: Control = $Bounds
+	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
+	var rect := UI.box4_window_rect(normal, state)
+	var delta := rect.position - normal.position
+	$Frame.phase = state
+	modulate.a = UI.phase_alpha(state)
+	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
+	var entries: Array = paint.get("network_island_logs", [])
+	var selected := int(paint.get("network_island_log_selected", 0))
+	var content_visible := state in UI.BODY_PHASES
+	$Bounds/ListFrame.visible = content_visible
+	$Bounds/Empty.visible = content_visible and entries.is_empty()
+	$Bounds/Scrollbar.visible = content_visible and entries.size() > 1
+	$Bounds/Accept.visible = state == 4
+	$Bounds/Extra.visible = state == 4
+	$Bounds/Back.visible = state == 4
+	_present_rows(entries, selected, content_visible)
+
+
+func _present_rows(entries: Array, selected: int, content_visible: bool) -> void:
+	var first := _first_row(entries.size(), selected)
+	var count := mini(entries.size(), VISIBLE_ROWS)
+	_ensure_rows(count)
+	for index in range(_rows.size()):
+		var row: Row = _rows[index]
+		row.visible = content_visible and index < count
+		if not row.visible:
+			continue
+		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
+		row.present(entries[index + first], index + first == selected)
+	if entries.size() > 1:
+		$Bounds/Scrollbar.set_page(first, entries.size())
+
+
+func _ensure_rows(count: int) -> void:
+	while _rows.size() < count:
+		var row := ROW_SCENE.instantiate() as Row
+		$Bounds.add_child(row)
+		_rows.append(row)

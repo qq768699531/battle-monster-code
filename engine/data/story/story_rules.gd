@@ -38,6 +38,23 @@ static func initial_development() -> Dictionary:
 		"masteryExperience": MonsterAttribute.zero_points()}
 
 
+## 原生 `Param_stdSET@0x76B5C`：把「标准进度点数」按每级 `20 × level` 累计折算成等级进度
+## （等级／本级剩余点数／下一级阈值）。满 99000 点后原生写死成 99 级、1980／1980。
+## 未知岛信息卡的 LEVEL 与 EXP 都取这一处（原生同一函数），不要再在页面里累加一遍。
+static func standard_progress(points: int) -> Dictionary:
+	var remaining := points
+	var level := 1
+	while remaining >= level * STANDARD_PROGRESS_LEVEL_COST:
+		remaining -= level * STANDARD_PROGRESS_LEVEL_COST
+		level += 1
+	if level > MonsterAttribute.LEVEL_MAX:
+		return {"level": MonsterAttribute.LEVEL_MAX,
+			"point_remainder": STANDARD_PROGRESS_MAX_REMAINDER,
+			"next_level_threshold": STANDARD_PROGRESS_MAX_REMAINDER}
+	return {"level": level, "point_remainder": remaining,
+		"next_level_threshold": level * STANDARD_PROGRESS_LEVEL_COST}
+
+
 static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictionary:
 	if slot not in [0, 1] or preferred_mastery < -1 or \
 			preferred_mastery >= MonsterAttribute.COUNT:
@@ -305,6 +322,24 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 
 static func _new_actor(id: int, x: int, y: int) -> Dictionary:
 	return {"id": id, "x": x, "y": y, "direction": 32, "action": FieldAction.Hero.IDLE, "emotion": null}
+
+
+## 把存档里的主角直接摆到某张图的某个格子（进未知岛这类「读档时就落在别的地图」的用法）。
+## 与运行期的 `after_move` 同一套规则：`mapId`、`player`、**主角演员记录**三处一起改；
+## 只改 `player` 会让模型说落在 (x, y)、而演员池里的主角还站在存档的原坐标上（画面上就是位置不对，
+## 换到形体不同的图上还可能直接站在墙里）。非本人的演员记录不动，`_populate` 会按新图重建 NPC。
+static func place_hero(progress: Dictionary, map_id: int, tile: Vector2i) -> void:
+	progress["mapId"] = map_id
+	progress["player"] = {"x": tile.x, "y": tile.y}
+	if progress.has("camera"):
+		progress["camera"] = null
+	var actors: Variant = progress.get("actors")
+	if not actors is Array:
+		return
+	for actor: Variant in actors:
+		if actor is Dictionary and int(actor.get("id", -1)) == 0:
+			actor["x"] = tile.x
+			actor["y"] = tile.y
 
 
 static func _native_numbers(value: Variant) -> Variant:	# Converted .tres payloads carry integral floats; model state uses integers.

@@ -28,6 +28,7 @@ const TextPageRuntime = preload("res://game/prime/pages/text_page_runtime/text_p
 const NoticeRuntime = preload("res://game/prime/network/notice_runtime/notice_runtime.gd")
 const NetworkRuntime = preload("res://game/prime/network/network_runtime/network_runtime.gd")
 const BattleZoneRuntime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
+const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 
 var title_runtime := TitleRuntime.new()
 var startup_runtime := StartupRuntime.new()
@@ -37,6 +38,7 @@ var text_page_runtime := TextPageRuntime.new()
 var notice_runtime := NoticeRuntime.new()
 var network_runtime := NetworkRuntime.new()
 var battle_zone_runtime := BattleZoneRuntime.new()
+var island_runtime := IslandRuntime.new()
 
 var save_slot_selected: int:
 	get: return slot_runtime.save_slot_selected

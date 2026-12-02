@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
@@ -15,6 +15,9 @@
 [ext_resource type="PackedScene" path="res://game/prime/pages/island_view/island_view.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/mail_view/mail_view.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://engine/ui/region_buttons/region_buttons.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/island_target_view/island_target_view.tscn" id="16"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/island_favorite_view/island_favorite_view.tscn" id="17"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/island_log_view/island_log_view.tscn" id="18"]
 
 [node name="PrimeView" type="Node2D"]
 script = ExtResource("1")
@@ -47,6 +50,18 @@ visible = false
 z_index = 1
 
 [node name="Island" parent="." instance=ExtResource("13")]
+visible = false
+z_index = 1
+
+[node name="IslandTarget" parent="." instance=ExtResource("16")]
+visible = false
+z_index = 1
+
+[node name="IslandFavorite" parent="." instance=ExtResource("17")]
+visible = false
+z_index = 1
+
+[node name="IslandLog" parent="." instance=ExtResource("18")]
 visible = false
 z_index = 1
 

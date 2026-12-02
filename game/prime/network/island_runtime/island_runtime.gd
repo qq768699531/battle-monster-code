@@ -1,0 +1,521 @@
+extends RefCounted
+## 未知岛功能模块的状态机：原生 `Online_Unknown_List`／`Target`／`Favorite`／`Log` 四页共用一份。
+##
+## 链路：`network_runtime._dispatch_network_key` → 本模块 `dispatch()`；要发的请求追加进宿主的
+## `_pending_effects`（`local-service-request`／`local-service-detail-action`），回包经
+## `network_runtime.complete_network_request` → 本模块 `complete()` 落位。每帧 `paint_page()`
+## 把页面状态并进 paint，四个页面脚本只读 paint、不自己决定去哪。
+##
+## 确认框走 Prime 的统一模态（`modal_state`／`modal_selection`，绘制在 `dialog_view` 的 `$Modal`），
+## 本模块只给消息 id 与「接受后做什么」；结果提示走 Prime 的警告框（宿主 `set_warning`，单键确定）。
+## 这两处都不新增场景，也不自己数时间。
+##
+## **口径（本地替身，不是原生协议）**：原生用电话号码当身份、喜欢列表靠数字键盘输入号码添加；
+## 本地账户是用户名，没有号码输入，所以加入喜欢列表只走「随机访问目标页 48 键」与「访问记录页 48 键」。
+## 其余行为按原生：`Online_Unknown_List_mKeyPressed`（四入口）、`Online_Unknown_Target_mKeyPressed`
+## （324 进岛确认／317 加喜欢确认）、`Online_Unknown_Favorite_mKeyPressed`（OK 进目标、48 删除确认 318）、
+## `Online_Unknown_Log_mKeyPressed`（48 加喜欢确认 317）。
+
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const IslandId = preload("res://engine/data/island_id/island_id.gd")
+
+## 喜欢列表上限由本地服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
+## 未知岛的目的地图与落点：原生 `Online_Unknown_Target_mRun` 的进岛分支写
+## `MapData.map_id = 97`、`hero_tile = (15, 13)`；与 `warp_world.gd` 的「未知岛1」同一张图。
+const ISLAND_MAP_ID := 97
+const ISLAND_TILE := Vector2i(15, 13)
+
+enum Page {
+	LIST,
+	TARGET,
+	FAVORITE,
+	LOG,
+}
+## 目标资料页的三种来源（原生 ONLINE_STATE_TARGET_USER_PROFILE_22／23／24），只影响标题与 BACK 去向。
+enum Origin {
+	SELF,
+	RANDOM,
+	FAVORITE,
+}
+## 确认框接受后执行的动作。
+enum Action {
+	NONE,
+	VISIT,
+	FAVORITE_ADD,
+	FAVORITE_DELETE,
+}
+
+## 数字键盘的键码。原生用 ASCII `'0'..'9'`（48..57），本工程的 `normalize_key` 已把 50／52／53／54／56
+## 重新映射成 Prime 面板键，所以数字键改到 100…109。「添加」按钮原生发 -1，只有光标在 0 时才能进输入态；
+## 这里给一个专用键，点哪一行都能打开输入行。
+const KEY_DIGIT_0 := 100
+const KEY_DIGIT_9 := 109
+const KEY_ADD := 110
+## 编号长度（本地服务分配 11 位，见 `engine/data/island_id/island_id.gd`）。
+const ISLAND_ID_LENGTH := 11
+
+var open := false
+var page := Page.LIST
+## 主页四入口光标（0 My未知岛／1 随机访问／2 喜欢／3 访问记录）。
+var selected := 0
+## 自己的未知岛资料：username／display_name／level／experience／visits／my_visits／likes。
+var my: Dictionary = {}
+var target: Dictionary = {}
+var target_origin := Origin.SELF
+## 发资料请求前记下来源：回包里只有资料，来源由这里补回。
+var target_origin_pending := Origin.RANDOM
+var favorites: Array = []
+var favorite_selected := 0
+## 喜欢页的「按编号添加」输入态（原生子状态 1）：输入缓冲最多 11 位数字。
+var input_open := false
+var input_text := ""
+var log_entries: Array = []
+var log_selected := 0
+## 确认框正文的消息 id（0 = 没有确认框）与接受后的动作。
+var modal_id := 0
+var modal_action := Action.NONE
+var modal_subject := ""
+## 待宿主处理的结果提示（消息 id 队列）、进岛请求与失败回包的正文。
+var notices: Array[int] = []
+var enter_request: Dictionary = {}
+## 服务端给了错误时交给宿主的通用详情窗（和市场上架失败同一条路）。
+var pending_error: Dictionary = {}
+
+
+func reset() -> void:
+	open = false
+	page = Page.LIST
+	selected = 0
+	my = {}
+	target = {}
+	target_origin = Origin.SELF
+	target_origin_pending = Origin.RANDOM
+	favorites = []
+	favorite_selected = 0
+	input_open = false
+	input_text = ""
+	log_entries = []
+	log_selected = 0
+	modal_id = 0
+	modal_action = Action.NONE
+	modal_subject = ""
+	notices.clear()
+	enter_request = {}
+	pending_error = {}
+
+
+## 本模块接不接这条回包：只认自己发出去的那些 operation。
+static func handles(operation: String) -> bool:
+	return operation in ["island-entry", "island-target", "island-random-list", "island-visit",
+		"island-favorite-add", "island-favorite-delete", "island-favorites", "island-logs"]
+
+
+## 未知岛菜单（四个入口）是否开着：宿主据此把键交给本模块而不是网络菜单。
+func is_open() -> bool:
+	return open
+
+
+## 每帧收尾：确认框的收起动画放到 −4 后把 `modal_state` 归零（各页同一条规则，
+## 见 `slot_runtime.run`），否则整层会被模态永久盖住。
+func run(context: RefCounted) -> void:
+	if context.modal_state == -4:
+		context.modal_state = 0
+		modal_id = 0
+		modal_action = Action.NONE
+		modal_subject = ""
+
+
+func take_notices() -> Array[int]:
+	var result := notices.duplicate()
+	notices.clear()
+	return result
+
+
+func dispatch(context: RefCounted, key: int) -> void:
+	match page:
+		Page.LIST:
+			_dispatch_list(context, key)
+		Page.TARGET:
+			_dispatch_target(context, key)
+		Page.FAVORITE:
+			_dispatch_favorite(context, key)
+		Page.LOG:
+			_dispatch_log(context, key)
+
+
+## 确认框收键（`dialog_view` 的 `$Modal` 已按原生把 是／否 摆好）。
+func dispatch_modal(context: RefCounted, key: int) -> void:
+	if context.modal_state not in [2, 3, 4]:
+		return
+	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+		context.modal_selection = 1 - int(context.modal_selection)
+		context._clear_input()
+	elif key == TouchCode.Key.OK:
+		if int(context.modal_selection) == 0:
+			_accept_modal(context)
+		else:
+			_close_modal(context)
+		context._clear_input()
+	elif key == TouchCode.Key.BACK:
+		_close_modal(context)
+		context._clear_input()
+
+
+## 主页：四个入口 + BACK（原生 `Online_Unknown_List_mKeyPressed`）。
+func _dispatch_list(context: RefCounted, key: int) -> void:
+	if key == TouchCode.Key.BACK:
+		open = false
+		selected = 2
+		context.window_state = 1
+		context._clear_input()
+		return
+	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
+		return
+	if key != TouchCode.Key.OK:
+		return
+	match selected:
+		0:
+			# My未知岛：本人的资料在进模块时已经拿到（`island-entry`），不再发一次请求。
+			target = my.duplicate(true)
+			target_origin = Origin.SELF
+			page = Page.TARGET
+		1:
+			# 随机访问：先取候选列表，回包里随机挑一个再请求它的资料（原生发
+			# `Net_unknown_3REQUEST("0000", 0, 0)`，由服务器挑）。
+			_send(context, "island-random")
+		2:
+			_send(context, "island-favorites")
+		3:
+			_send(context, "island-logs")
+
+
+## 目标资料页：OK 开进岛确认（324），48 在随机访问来的目标上开加喜欢确认（317）。
+func _dispatch_target(context: RefCounted, key: int) -> void:
+	if key == TouchCode.Key.BACK:
+		page = Page.FAVORITE if target_origin == Origin.FAVORITE else Page.LIST
+		context.window_state = 1
+		context._clear_input()
+	elif key == TouchCode.Key.OK:
+		_ask(context, Msg.Id.ISLAND_ENTER_CONFIRM, Action.VISIT, str(target.get("id", "")))
+	elif key == Layout.PanelKey.DELETE:
+		# 原生只在「随机访问」的目标上给加喜欢入口（state 23 才处理 48）。
+		if target_origin == Origin.RANDOM and not _is_self():
+			_ask(context, Msg.Id.ISLAND_FAVORITE_CONFIRM, Action.FAVORITE_ADD,
+				str(target.get("id", "")))
+
+
+## 喜欢列表：上下选、OK 进目标资料、48 删除确认、BACK 回主页；光标到两端再往下就进「按编号添加」
+## 输入态（原生用 -1／-2 到达两端时进子状态 1）。
+func _dispatch_favorite(context: RefCounted, key: int) -> void:
+	if input_open:
+		_dispatch_favorite_input(context, key)
+		return
+	if key == TouchCode.Key.BACK:
+		page = Page.LIST
+		context.window_state = 1
+		context._clear_input()
+		return
+	if key == KEY_ADD:
+		_open_input(context)
+		return
+	if favorites.is_empty():
+		return
+	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		if key == TouchCode.Pad.UP and favorite_selected == 0:
+			_open_input(context)
+			return
+		if key == TouchCode.Pad.DOWN and favorite_selected == favorites.size() - 1:
+			_open_input(context)
+			return
+		favorite_selected = posmod(favorite_selected + (-1 if key == TouchCode.Pad.UP else 1),
+			favorites.size())
+		context._clear_input()
+	elif key == TouchCode.Key.OK:
+		_open_target(context, favorites[favorite_selected], Origin.FAVORITE)
+	elif key == Layout.PanelKey.DELETE:
+		_ask(context, Msg.Id.ISLAND_FAVORITE_REMOVE_CONFIRM, Action.FAVORITE_DELETE,
+			str(favorites[favorite_selected].get("id", "")))
+
+
+## 输入态（原生喜欢页子状态 1）：数字键追加，BACK 退格，OK 提交，上下键清空并回列表。
+func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
+	if key >= KEY_DIGIT_0 and key <= KEY_DIGIT_9:
+		if input_text.length() < ISLAND_ID_LENGTH:
+			input_text += str(key - KEY_DIGIT_0)
+		context._clear_input()
+	elif key == TouchCode.Key.BACK:
+		if input_text.is_empty():
+			input_open = false
+		else:
+			input_text = input_text.substr(0, input_text.length() - 1)
+		context._clear_input()
+	elif key == TouchCode.Key.OK:
+		if input_text.is_empty():
+			notices.append(Msg.Id.ISLAND_INPUT_EMPTY)
+		elif not IslandId.is_valid(input_text):
+			notices.append(Msg.Id.ISLAND_INPUT_INVALID)
+		elif input_text == str(my.get("id", "")):
+			notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
+		else:
+			_request(context, "island-favorite-add", input_text)
+		context._clear_input()
+	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		input_text = ""
+		input_open = false
+		if key == TouchCode.Pad.UP:
+			favorite_selected = maxi(favorites.size() - 1, 0)
+		else:
+			favorite_selected = 0
+		context._clear_input()
+
+
+func _open_input(context: RefCounted) -> void:
+	input_open = true
+	input_text = ""
+	context._clear_input()
+
+
+## 访问记录：上下选、48 对选中的岛加喜欢（原生本页 OK 不生效）。
+func _dispatch_log(context: RefCounted, key: int) -> void:
+	if key == TouchCode.Key.BACK:
+		page = Page.LIST
+		context.window_state = 1
+		context._clear_input()
+		return
+	if log_entries.is_empty():
+		return
+	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		log_selected = posmod(log_selected + (-1 if key == TouchCode.Pad.UP else 1),
+			log_entries.size())
+		context._clear_input()
+	elif key == Layout.PanelKey.DELETE:
+		_ask(context, Msg.Id.ISLAND_FAVORITE_CONFIRM, Action.FAVORITE_ADD,
+			str(log_entries[log_selected].get("id", "")))
+
+
+## 开确认框：正文 id + 接受后的动作；光标默认停在「是」（原生 324／317／318 都是 0 起）。
+func _ask(context: RefCounted, message_id: int, action: Action, subject: String) -> void:
+	if subject.is_empty():
+		return
+	modal_id = message_id
+	modal_action = action
+	modal_subject = subject
+	context.modal_selection = 0
+	context.modal_state = 1
+	context._clear_input()
+
+
+func _accept_modal(context: RefCounted) -> void:
+	var action := modal_action
+	var subject := modal_subject
+	_close_modal(context)
+	match action:
+		Action.VISIT:
+			_request(context, "island-visit", subject)
+		Action.FAVORITE_ADD:
+			_request(context, "island-favorite-add", subject)
+		Action.FAVORITE_DELETE:
+			_request(context, "island-favorite-delete", subject)
+
+
+func _close_modal(context: RefCounted) -> void:
+	context.modal_state = -1
+
+
+func _send(context: RefCounted, action: String) -> void:
+	context.network_request_pending = true
+	context._pending_effects.append({"kind": "local-service-request", "action": action,
+		"slot": context.save_slot_selected})
+	context._clear_input()
+
+
+func _request(context: RefCounted, kind: String, island_id: String) -> void:
+	context.network_request_pending = true
+	context._pending_effects.append({"kind": "local-service-detail-action",
+		"action": {"kind": kind, "id": island_id}})
+	context._clear_input()
+
+
+func _open_target(context: RefCounted, entry: Dictionary, origin: Origin) -> void:
+	var island_id := str(entry.get("id", ""))
+	if island_id.is_empty():
+		return
+	target_origin_pending = origin
+	_request(context, "island-target", island_id)
+
+
+func _is_self() -> bool:
+	var mine := str(my.get("id", ""))
+	return not mine.is_empty() and str(target.get("id", "")) == mine
+
+
+## 回包落位。HTTP 层失败（含服务端业务错误码）用 `island-error` 交宿主把服务端文案放进
+## 通用详情窗；能对上原生消息的业务分支用页内/警告框提示（312／313／314／315／316）。
+func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
+	var ok := status >= 200 and status < 300
+	match operation:
+		"island-entry":
+			_apply_my(payload)
+			open = true
+			page = Page.LIST
+			selected = 0
+		"island-random-list":
+			var candidates: Array = _entries(payload.get("islands", []))
+			if candidates.is_empty():
+				notices.append(Msg.Id.ISLAND_NOT_REGISTERED)
+			else:
+				target_origin_pending = Origin.RANDOM
+				_request(context, "island-target",
+					str(candidates[randi() % candidates.size()].get("username", "")))
+				return
+		"island-target":
+			if ok:
+				target = _profile_from(payload)
+				target_origin = target_origin_pending
+				page = Page.TARGET
+			else:
+				page = Page.LIST
+				selected = 1
+				pending_error = _error_payload(payload)
+		"island-visit":
+			if ok:
+				target = _profile_from(payload)
+				# 回包里带的是「对方的岛」，只能拿 `my_visits` 这一项刷新自己；
+				# 拿整份回包去过 `_apply_my` 会把自己的等级／次数冲成对方的。
+				if payload.has("my_visits"):
+					my["my_visits"] = _integer(payload["my_visits"])
+				enter_request = {"map_id": ISLAND_MAP_ID, "tile_x": ISLAND_TILE.x,
+					"tile_y": ISLAND_TILE.y}
+				page = Page.LIST
+				selected = 0
+			else:
+				pending_error = _error_payload(payload)
+		"island-favorite-add":
+			_favorite_added(context, status, payload)
+		"island-favorite-delete":
+			if ok:
+				favorites = _entries(payload.get("favorites", favorites))
+				favorite_selected = clampi(favorite_selected, 0, maxi(favorites.size() - 1, 0))
+				notices.append(Msg.Id.ISLAND_FAVORITE_REMOVED)
+			else:
+				pending_error = _error_payload(payload)
+		"island-favorites":
+			favorites = _entries(payload.get("favorites", []))
+			favorite_selected = 0
+			page = Page.FAVORITE
+		"island-logs":
+			log_entries = _entries(payload.get("logs", []))
+			log_selected = 0
+			page = Page.LOG
+	context.window_state = 1
+
+
+func _favorite_added(context: RefCounted, status: int, payload: Dictionary) -> void:
+	# 原生加完就清空输入缓冲；成功时回包里带新列表，不用再取一次。
+	input_open = false
+	input_text = ""
+	match status:
+		200, 201:
+			favorites = _entries(payload.get("favorites", favorites))
+			notices.append(Msg.Id.ISLAND_FAVORITE_ADDED)
+		409:
+			# 已经在列表里按「已添加」处理；超出 10 人是单独的错误码。
+			notices.append(Msg.Id.ISLAND_FAVORITE_LIMIT
+				if str(payload.get("error", "")) == "favorite_limit"
+				else Msg.Id.ISLAND_FAVORITE_ADDED)
+		400:
+			notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
+		404:
+			notices.append(Msg.Id.ISLAND_NOT_REGISTERED)
+		_:
+			pending_error = _error_payload(payload)
+
+
+## 失败回包交宿主：原生 `Online_netDrawMessage` 按错误码选通用网络错误文案；
+## 本地替身直接用服务端给的 `message`，没有就给一句固定的。
+static func _error_payload(payload: Dictionary) -> Dictionary:
+	var message := str(payload.get("message", ""))
+	return {"message": message if not message.is_empty() else "本地服务没有返回结果。"}
+
+
+## `GET/PUT /island` 的回包（`PUT` 回执同形）：自己的资料卡。缺字段时保留旧值
+## （进岛回包只带对方资料，不能拿它把自己的计数冲成未知）。
+func _apply_my(payload: Dictionary) -> void:
+	var snapshot := _snapshot(payload)
+	my = {
+		"id": str(payload.get("id", my.get("id", ""))),
+		"username": str(payload.get("username", my.get("username", ""))),
+		"display_name": str(payload.get("display_name", my.get("display_name", ""))),
+		"level": _integer(payload.get("level", snapshot.get("level", my.get("level", -1)))),
+		"experience": _experience(payload.get("experience",
+			snapshot.get("experience", my.get("experience", [])))),
+		"visits": _integer(payload.get("visits", my.get("visits", -1))),
+		"my_visits": _integer(payload.get("my_visits", my.get("my_visits", -1))),
+		"likes": _integer(payload.get("likes", my.get("likes", -1))),
+	}
+
+
+func _profile_from(payload: Dictionary) -> Dictionary:
+	var island: Variant = payload.get("island", {})
+	var snapshot: Dictionary = _snapshot(payload)
+	var source: Dictionary = island if island is Dictionary else {}
+	return {
+		"id": str(source.get("id", "")),
+		"username": str(source.get("username", "")),
+		"display_name": str(source.get("display_name", "")),
+		"level": _integer(snapshot.get("level", source.get("level"))),
+		"experience": _experience(snapshot.get("experience", source.get("experience"))),
+		"visits": _integer(source.get("visits")),
+		"my_visits": _integer(source.get("my_visits")),
+		"likes": _integer(source.get("likes")),
+	}
+
+
+static func _snapshot(payload: Dictionary) -> Dictionary:
+	var snapshot: Variant = payload.get("snapshot")
+	return snapshot if snapshot is Dictionary else {}
+
+
+static func _entries(value: Variant) -> Array:
+	var result: Array = []
+	if value is Array:
+		for entry: Variant in value:
+			if entry is Dictionary and entry.get("id") is String:
+				result.append(entry)
+	return result
+
+
+static func _integer(value: Variant) -> int:
+	if (value is int or value is float) and is_finite(value) and value == int(value) and \
+			value >= -2147483647 and value <= 2147483647:
+		return int(value)
+	return -1
+
+
+static func _experience(value: Variant) -> Array:
+	if value is Array and value.size() == 2:
+		var current := _integer(value[0])
+		var threshold := _integer(value[1])
+		if current >= 0 and threshold > 0:
+			return [current, threshold]
+	return []
+
+
+## 把本帧的未知岛状态并进 paint；四个页面脚本只读这些键。
+func paint_page(paint: Dictionary) -> void:
+	paint.merge({
+		"network_island_open": open,
+		"network_island_selected": selected,
+		"network_island_page": page,
+		"network_island_my": my.duplicate(true),
+		"network_island_target": target.duplicate(true),
+		"network_island_target_origin": target_origin,
+		"network_island_favorites": favorites.duplicate(true),
+		"network_island_favorite_selected": favorite_selected,
+		"network_island_input": input_open,
+		"network_island_input_text": input_text,
+		"network_island_logs": log_entries.duplicate(true),
+		"network_island_log_selected": log_selected,
+		"network_island_modal": modal_id,
+	})

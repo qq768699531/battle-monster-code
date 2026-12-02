@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import hmac
 import json
@@ -22,6 +23,18 @@ MAX_NAME = 24
 MAX_PASSWORD = 128
 PBKDF2_ROUNDS = 180_000
 API_PREFIX = "/api/v1"
+# 喜欢列表上限：原生消息 314「喜欢列表的上限是10人」。
+MAX_ISLAND_FAVORITES = 10
+# 访问记录上限（收到／发出各留 100 条，和原生日志环形缓冲同量级）。
+MAX_ISLAND_LOG = 100
+# 未知岛快照里客户端自报的等级进度上限（`Param_stdSET` 的 level 上限同主角等级 99）。
+ISLAND_LEVEL_MAX = 99
+# 未知岛账户级字段；旧数据文件缺的键在 `_load` 里按这份默认值补齐。
+ISLAND_DEFAULTS = {"snapshot": None, "likes": 0, "visits": 0, "my_visits": 0,
+                   "visited": [], "liked_by": [], "favorites": [], "log": []}
+# 未知岛公开编号：11 位数字，按原生电话号码的格式（`Online_phnIsERROR` 的判据）：
+# "01" 开头、第 3..6 位与第 6..10 位两组四位数字都不是 0。
+ISLAND_ID_LENGTH = 11
 
 
 class ServiceError(Exception):
@@ -44,6 +57,13 @@ def _positive_int(value: Any, label: str, maximum: int = 2_000_000_000) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0 or value > maximum:
         raise ServiceError(400, "invalid_input", f"{label} must be a positive integer.")
     return value
+
+
+def _valid_island_id(value: Any) -> bool:
+    """未知岛编号：11 位数字、`01` 开头、两组四位数字都不是 0（原生 `Online_phnIsERROR`）。"""
+    if not isinstance(value, str) or len(value) != ISLAND_ID_LENGTH or not value.isdigit():
+        return False
+    return value.startswith("01") and int(value[3:7]) > 0 and int(value[7:11]) > 0
 
 
 def _object(value: Any, label: str = "request") -> dict[str, Any]:
@@ -75,6 +95,25 @@ class LocalService:
                 not isinstance(data.get("listings"), list) or \
                 not isinstance(data.get("matches"), list):
             raise RuntimeError("Local service data has an unsupported or invalid structure.")
+        # 旧数据文件里的未知岛只有 snapshot／likes／visits／visited／liked_by，
+        # 新字段（my_visits／favorites／log）在这里补默认值；读到时补齐，不必升版本号。
+        for user in data["users"].values():
+            if not isinstance(user, dict):
+                raise RuntimeError("Local service data has an invalid user record.")
+            island = user.setdefault("island", {})
+            if not isinstance(island, dict):
+                raise RuntimeError("Local service data has an invalid island record.")
+            for key, default in ISLAND_DEFAULTS.items():
+                island.setdefault(key, copy.deepcopy(default))
+        # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
+        seen: set[str] = set()
+        for user in data["users"].values():
+            current = user.get("island_id")
+            if _valid_island_id(current) and current not in seen:
+                seen.add(current)
+                continue
+            user["island_id"] = self._new_island_id(seen)
+            seen.add(user["island_id"])
         return data
 
     def _persist(self) -> None:
@@ -111,6 +150,7 @@ class LocalService:
             raise ServiceError(409, "name_taken", "This local username is already registered.")
         user = {
             "username": username,
+            "island_id": self._new_island_id(),
             "password": self._password_record(password),
             "created_at": _now(),
             "profile": {"display_name": username, "bio": ""},
@@ -118,13 +158,22 @@ class LocalService:
             "mail": [],
             "friends": [],
             "battle": {"rating": 1000, "wins": 0, "losses": 0, "draws": 0, "log": []},
-            "island": {"snapshot": None, "likes": 0, "visits": 0, "visited": [],
-                       "liked_by": []},
+            "island": copy.deepcopy(ISLAND_DEFAULTS),
             "cash": {"balance": 0, "ledger": []},
         }
         self.state["users"][username] = user
         self._persist()
         return user
+
+    def _new_island_id(self, taken: set[str] | None = None) -> str:
+        """分配一个未被占用的 11 位未知岛编号（原生电话号码形态，`Online_phnIsERROR` 可校验）。"""
+        used = taken if taken is not None else {
+            str(user.get("island_id", "")) for user in self.state["users"].values()}
+        while True:
+            candidate = "01" + str(secrets.randbelow(10)) + \
+                str(secrets.randbelow(9000) + 1000) + str(secrets.randbelow(9000) + 1000)
+            if candidate not in used:
+                return candidate
 
     def _issue_token(self, username: str) -> str:
         token = secrets.token_urlsafe(32)
@@ -386,49 +435,120 @@ class LocalService:
                     self._persist()
                     return 200, {"listing": listing}
 
+            island = self._island(user)
             if route == "/island" and method == "GET":
-                return 200, {"snapshot": user["island"]["snapshot"],
-                             "likes": user["island"]["likes"],
-                             "visits": user["island"]["visits"]}
+                return 200, {"id": user["island_id"], "username": username,
+                             "display_name": user["profile"]["display_name"],
+                             "snapshot": island["snapshot"], "likes": island["likes"],
+                             "visits": island["visits"], "my_visits": island["my_visits"],
+                             "favorites": len(island["favorites"])}
             if route == "/island" and method == "PUT":
                 snapshot = body.get("snapshot")
-                if snapshot is not None and (not isinstance(snapshot, dict) or
-                                             len(json.dumps(snapshot)) > 128_000):
-                    raise ServiceError(400, "invalid_island", "snapshot must be an object under 128 KB.")
-                user["island"]["snapshot"] = snapshot
+                if snapshot is not None:
+                    _object(snapshot, "snapshot")
+                    if len(json.dumps(snapshot)) > 128_000:
+                        raise ServiceError(400, "invalid_island",
+                                           "snapshot must be an object under 128 KB.")
+                    self._validate_island_snapshot(snapshot)
+                island["snapshot"] = snapshot
                 self._persist()
-                return 200, {"saved": True}
+                # 回执与 `GET /island` 同形：客户端发完自己的快照就能直接渲染信息卡。
+                return 200, {"saved": True, "id": user["island_id"], "username": username,
+                             "display_name": user["profile"]["display_name"],
+                             "snapshot": island["snapshot"],
+                             "likes": island["likes"], "visits": island["visits"],
+                             "my_visits": island["my_visits"],
+                             "favorites": len(island["favorites"])}
+            if route == "/island/visits" and method == "GET":
+                return 200, {"visits": island["visited"]}
+            if route == "/island/logs" and method == "GET":
+                # 我访问过的岛，最新在前（原生日志列表按时间倒序显示）。
+                # 每条带上对方当时的公开资料，客户端不用再逐条查询。
+                entries = []
+                for entry in reversed(island["log"]):
+                    target = self.state["users"].get(entry["username"])
+                    if target is None:
+                        continue
+                    row = self._island_summary(str(target["island_id"]), target)
+                    row["at"] = entry["at"]
+                    entries.append(row)
+                return 200, {"logs": entries}
+            if route == "/island/favorites" and method == "GET":
+                return 200, {"favorites": self._island_favorites(island)}
+            if route == "/island/favorites" and method == "POST":
+                # 原生靠输入对方的电话号码加喜欢（`Net_favorite_1REQUEST`）；本地替身按
+                # 服务端分配的 11 位未知岛编号找账户。
+                island_id = body.get("id")
+                if not _valid_island_id(island_id):
+                    raise ServiceError(400, "invalid_island_id",
+                                       "id must be an 11-digit island number.")
+                if island_id == user["island_id"]:
+                    raise ServiceError(400, "self_favorite",
+                                       "You cannot favorite your own island.")
+                target = self._find_by_island_id(island_id)
+                if target is None or self._island(target)["snapshot"] is None:
+                    raise ServiceError(404, "island_missing", "Island not found.")
+                if island_id in island["favorites"]:
+                    raise ServiceError(409, "already_favorite",
+                                       "This island is already in the favorite list.")
+                if len(island["favorites"]) >= MAX_ISLAND_FAVORITES:
+                    raise ServiceError(409, "favorite_limit",
+                                       "The favorite list holds ten islands.")
+                island["favorites"].append(island_id)
+                self._persist()
+                return 201, {"favorites": self._island_favorites(island)}
+            if len(parts) == 3 and parts[0] == "island" and parts[1] == "favorites" and \
+                    method == "DELETE":
+                island_id = unquote(parts[2])
+                kept = [entry for entry in island["favorites"] if entry != island_id]
+                if len(kept) == len(island["favorites"]):
+                    raise ServiceError(404, "favorite_missing",
+                                       "This island is not in the favorite list.")
+                island["favorites"] = kept
+                self._persist()
+                return 200, {"favorites": self._island_favorites(island)}
             if route == "/islands" and method == "GET":
-                return 200, {"islands": [self._island_summary(name, entry)
+                return 200, {"islands": [self._island_summary(entry["island_id"], entry)
                                          for name, entry in self.state["users"].items()
                                          if name != username and entry["island"]["snapshot"] is not None]}
             if len(parts) == 2 and parts[0] == "islands" and method == "GET":
-                owner = unquote(parts[1])
-                target = self.state["users"].get(owner)
-                if target is None or target["island"]["snapshot"] is None:
-                    raise ServiceError(404, "island_missing", "Island not found.")
-                target["island"]["visits"] += 1
-                target["island"]["visited"].append({"username": username, "at": _now()})
-                target["island"]["visited"] = target["island"]["visited"][-100:]
+                # 只读资料：不计数、不写日志（原生 `Net_unknown_3REQUEST(id, 0, 0)`）。
+                island_id, target = self._island_target(parts[1])
+                return 200, {"island": self._island_summary(island_id, target),
+                             "snapshot": target["island"]["snapshot"],
+                             "liked": username in self._island(target)["liked_by"],
+                             "favorite": island_id in island["favorites"]}
+            if len(parts) == 3 and parts[0] == "islands" and parts[2] == "visit" and \
+                    method == "POST":
+                # 进入某人的未知岛（原生 `Net_unknown_3REQUEST(id, 0, 1)`）：两边计数、记两边日志。
+                island_id, target = self._island_target(parts[1])
+                visiting = self._island(target)
+                if island_id == user["island_id"]:
+                    return 200, {"island": self._island_summary(island_id, target),
+                                 "snapshot": target["island"]["snapshot"], "self": True}
+                now = _now()
+                visiting["visits"] += 1
+                visiting["visited"] = (visiting["visited"] + [{"username": username, "at": now}]) \
+                    [-MAX_ISLAND_LOG:]
+                island["my_visits"] += 1
+                owner = str(target["username"])
+                island["log"] = (island["log"] + [{"username": owner, "at": now}]) \
+                    [-MAX_ISLAND_LOG:]
                 self._persist()
-                return 200, {"island": self._island_summary(owner, target),
-                             "snapshot": target["island"]["snapshot"]}
+                return 200, {"island": self._island_summary(island_id, target),
+                             "snapshot": target["island"]["snapshot"],
+                             "my_visits": island["my_visits"]}
             if len(parts) == 3 and parts[0] == "islands" and parts[2] == "like" and method == "POST":
-                owner = unquote(parts[1])
-                if owner == username:
+                island_id, target = self._island_target(parts[1])
+                liking = self._island(target)
+                if island_id == user["island_id"]:
                     raise ServiceError(400, "self_like", "You cannot like your own island.")
-                target = self.state["users"].get(owner)
-                if target is None or target["island"]["snapshot"] is None:
-                    raise ServiceError(404, "island_missing", "Island not found.")
-                liked_by = target["island"].setdefault("liked_by", [])
-                if username in liked_by:
+                if username in liking["liked_by"]:
                     raise ServiceError(409, "already_liked", "You already liked this local island.")
-                liked_by.append(username)
-                target["island"]["likes"] += 1
+                liking["liked_by"].append(username)
+                liking["likes"] += 1
                 self._persist()
-                return 200, {"likes": target["island"]["likes"]}
-            if route == "/island/visits" and method == "GET":
-                return 200, {"visits": user["island"]["visited"]}
+                return 200, {"likes": liking["likes"]}
 
             if route == "/cash" and method == "GET":
                 return 200, {"balance": user["cash"]["balance"], "ledger": user["cash"]["ledger"],
@@ -463,9 +583,65 @@ class LocalService:
         return {"username": user["username"], "profile": user["profile"]}
 
     @staticmethod
-    def _island_summary(username: str, user: dict[str, Any]) -> dict[str, Any]:
-        return {"username": username, "display_name": user["profile"]["display_name"],
-                "likes": user["island"]["likes"], "visits": user["island"]["visits"]}
+    def _island(user: dict[str, Any]) -> dict[str, Any]:
+        """取账户的未知岛记录，顺便补齐旧数据文件缺的字段。"""
+        island = user.setdefault("island", {})
+        if not isinstance(island, dict):
+            raise RuntimeError("Local service data has an invalid island record.")
+        for key, default in ISLAND_DEFAULTS.items():
+            island.setdefault(key, copy.deepcopy(default))
+        return island
+
+    def _find_by_island_id(self, island_id: str) -> dict[str, Any] | None:
+        return next((user for user in self.state["users"].values()
+                     if user.get("island_id") == island_id), None)
+
+    def _island_target(self, raw_id: str) -> tuple[str, dict[str, Any]]:
+        """按未知岛编号找人：返回值第一项就是编号本身（客户端只认编号，不认账户名）。"""
+        island_id = unquote(raw_id)
+        target = self._find_by_island_id(island_id)
+        if target is None or self._island(target)["snapshot"] is None:
+            raise ServiceError(404, "island_missing", "Island not found.")
+        return island_id, target
+
+    def _island_favorites(self, island: dict[str, Any]) -> list[dict[str, Any]]:
+        result = []
+        for island_id in island["favorites"]:
+            target = self._find_by_island_id(island_id)
+            if target is not None and self._island(target)["snapshot"] is not None:
+                result.append(self._island_summary(island_id, target))
+        return result
+
+    @staticmethod
+    def _validate_island_snapshot(snapshot: dict[str, Any]) -> None:
+        """只校验客户端自报的等级进度；其余键按不透明负载保存。"""
+        level = snapshot.get("level")
+        if level is not None and (isinstance(level, bool) or not isinstance(level, int) or
+                                  not 1 <= level <= ISLAND_LEVEL_MAX):
+            raise ServiceError(400, "invalid_island",
+                               f"level must be an integer from 1 to {ISLAND_LEVEL_MAX}.")
+        experience = snapshot.get("experience")
+        if experience is not None:
+            valid = isinstance(experience, list) and len(experience) == 2 and \
+                all(isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                    for value in experience) and experience[1] > 0
+            if not valid:
+                raise ServiceError(400, "invalid_island",
+                                   "experience must be [current, threshold] nonnegative integers.")
+
+    @staticmethod
+    def _island_summary(island_id: str, user: dict[str, Any]) -> dict[str, Any]:
+        island = user["island"]
+        snapshot = island["snapshot"] if isinstance(island.get("snapshot"), dict) else {}
+        level = snapshot.get("level")
+        experience = snapshot.get("experience")
+        return {"id": island_id, "username": user["username"],
+                "display_name": user["profile"]["display_name"],
+                "likes": island["likes"], "visits": island["visits"],
+                "my_visits": island["my_visits"],
+                "level": level if isinstance(level, int) and not isinstance(level, bool) else None,
+                "experience": experience if isinstance(experience, list) and len(experience) == 2
+                else None}
 
     @staticmethod
     def _record_battle(user: dict[str, Any], result: str, mode: str) -> None:

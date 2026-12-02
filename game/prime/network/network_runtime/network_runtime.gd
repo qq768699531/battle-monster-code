@@ -3,6 +3,7 @@ extends RefCounted
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/network/network_view/network_view.gd")
+const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 
 var network_selected := 0
 var network_slot_page := false
@@ -16,8 +17,6 @@ var network_detail_action := {}
 var network_action_confirming := false
 var network_market_open := false
 var network_market_selected := 0
-var network_island_open := false
-var network_island_selected := 0
 var network_mail_open := false
 var network_mail_selected := 0
 
@@ -46,23 +45,21 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		context.window_state = 1
 		context._clear_input()
 		return
+	# 未知岛四个页面自带状态机：回包自己去落位，不走下面这扇通用详情窗
+	# （失败时由状态机把正文交给宿主，再由 entry 开详情窗）。
+	if IslandRuntime.handles(operation):
+		network_detail = false
+		network_result = {}
+		context.island_runtime.complete(context, operation, status,
+			payload if payload is Dictionary else {})
+		context._clear_input()
+		return
 	network_detail = true
 	network_result = {
 		"operation": operation,
 		"status": status,
 		"payload": payload if payload is Dictionary else {},
 	}
-	if operation == "island-entry":
-		if status == 200 and payload is Dictionary and payload.has("snapshot") and \
-				(payload.snapshot == null or payload.snapshot is Dictionary):
-			network_island_open = true
-			network_island_selected = 0
-			network_detail = false
-			network_result.clear()
-		elif status == 200:
-			network_result.payload = {"message": "未知岛资料响应无效。"}
-			push_error("Local unknown-island entry response does not contain a valid snapshot.")
-		context.window_state = 1
 	if operation == "battle-records" and status == 200:
 		context.battle_zone_runtime.open(context, network_result.payload)
 		network_detail = false
@@ -97,20 +94,20 @@ func _network_action_for_result(operation: String, payload: Dictionary) -> Dicti
 				if price > 0:
 					return {"kind": "buy-market", "id": listing.id,
 						"seller": str(listing.get("seller", "")), "price": price}
-	elif operation == "island":
-		var islands: Variant = payload.get("islands", [])
-		if islands is Array:
-			for island in islands:
-				if island is Dictionary and island.get("username") is String:
-					return {"kind": "visit-island", "username": island.username}
-	elif operation == "visit-island":
-		var island: Variant = payload.get("island", {})
-		if island is Dictionary and island.get("username") is String:
-			return {"kind": "like-island", "username": island.username}
 	return {}
 
 
 func _dispatch_network_key(context: RefCounted, key: int) -> void:
+	# 未知岛的进岛／加喜欢／删喜欢确认框走 Prime 统一模态：开着时整页只认它。
+	# 相位已经不在开合中（`modal_state` 停在负数或 0）时把框整个收掉——只清 `modal_id`
+	# 会让一个负数相位继续被 `dialog_view` 画出来，而那里按存档页的 `slot_substate` 取正文。
+	if context.island_runtime.modal_id != 0:
+		if context.modal_state in [1, 2, 3, 4]:
+			context.island_runtime.dispatch_modal(context, key)
+			return
+		context.island_runtime.modal_id = 0
+		context.modal_state = 0
+		context.modal_selection = 0
 	if network_request_pending:
 		return
 	if network_detail:
@@ -142,6 +139,9 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 	if context.network_battle_zone:
 		context.battle_zone_runtime.dispatch(context, key)
 		return
+	if context.island_runtime.is_open():
+		context.island_runtime.dispatch(context, key)
+		return
 	if network_market_open:
 		if key == TouchCode.Key.BACK:
 			network_market_open = false
@@ -155,22 +155,6 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 				"购买精灵的属性与种类筛选界面尚未还原。",
 				"在售精灵列表与撤销界面尚未还原。",
 			][network_market_selected])
-		return
-	if network_island_open:
-		if key == TouchCode.Key.BACK:
-			network_island_open = false
-			network_selected = 2
-			context.window_state = 1
-			context._clear_input()
-		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			network_island_selected = posmod(network_island_selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
-		elif key == TouchCode.Key.OK:
-			context.set_warning(1, [
-				"My未知岛的资料详情与进入确认界面尚未还原。",
-				"随机访问的目标资料与进入确认界面尚未还原。",
-				"喜欢列表界面尚未还原。",
-				"访问记录列表界面尚未还原。",
-			][network_island_selected])
 		return
 	if network_mail_open:
 		if key == TouchCode.Key.BACK:
@@ -250,8 +234,6 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 		"network_selected": network_selected, "save_slot_selected": context.save_slot_selected,
 		"network_market_open": network_market_open,
 		"network_market_selected": network_market_selected,
-		"network_island_open": network_island_open,
-		"network_island_selected": network_island_selected,
 		"network_mail_open": network_mail_open,
 		"network_mail_selected": network_mail_selected,
 		"network_detail": network_detail,
@@ -263,9 +245,11 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 		"network_detail_action": network_detail_action.duplicate(true),
 		"network_action_confirming": network_action_confirming})
 	context.battle_zone_runtime.paint_page(paint)
+	context.island_runtime.paint_page(paint)
 	paint.regions = View.network_regions(paint)
 
 
 func run(context: RefCounted) -> void:
+	context.island_runtime.run(context)
 	if context.scene == C.NETWORK and context.window_state == -4:
 		context._return_to_title(4)

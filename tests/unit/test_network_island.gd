@@ -1,0 +1,323 @@
+extends "res://tests/unit/gut_case.gd"
+
+## 未知岛功能模块：状态机（原生 Online_Unknown_List/Target/Favorite/Log）、编号格式、
+## 等级换算与页面几何。
+
+const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Story = preload("res://engine/data/story/story.gd")
+const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
+const IslandId = preload("res://engine/data/island_id/island_id.gd")
+const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
+const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
+const IdPad = preload("res://game/prime/pages/island_favorite_view/island_id_pad.gd")
+const LogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
+
+## 面板上的 48 键（`PanelKey.DELETE`）。
+const UI_PANEL_KEY := 48
+const MY_ID := "01123456789"
+const THEIR_ID := "01987654321"
+
+
+## `Param_stdSET@0x76B5C`：每级 `20 × level` 累加，满 99000 点写死成 99 级／1980／1980。
+func test_standard_progress_folds_like_param_std_set() -> void:
+	assert_eq(Story.standard_progress(0), {"level": 1, "point_remainder": 0,
+		"next_level_threshold": 20}, "0 点就是 1 级、本级 0/20")
+	assert_eq(Story.standard_progress(20), {"level": 2, "point_remainder": 0,
+		"next_level_threshold": 40}, "20 点刚好升到 2 级")
+	assert_eq(Story.standard_progress(35), {"level": 2, "point_remainder": 15,
+		"next_level_threshold": 40}, "余点落本级")
+	assert_eq(Story.standard_progress(99000), {"level": 99, "point_remainder": 1980,
+		"next_level_threshold": 1980}, "满点走原生的钳位分支")
+
+
+## 编号的 3-4-4 分组、中间四位掩码与合法性判定（原生 `Online_phnCONVERT2`／`Online_phnIsERROR`）。
+func test_island_id_formatting_matches_the_native_helpers() -> void:
+	assert_eq(IslandId.grouped_text(MY_ID), "011-2345-6789", "本人编号按 3-4-4 分组")
+	assert_eq(IslandId.masked(MY_ID), "011-XXXX-6789", "别人的编号掩掉中间四位")
+	assert_true(IslandId.is_valid(MY_ID), "11 位、01 开头、两组四位非 0")
+	assert_false(IslandId.is_valid("0112345678"), "10 位不算")
+	assert_false(IslandId.is_valid("02123456789"), "不是 01 开头不算")
+	assert_false(IslandId.is_valid("01100006789"), "中间四位全 0 不算")
+	assert_false(IslandId.is_valid("01123450000"), "末四位全 0 不算")
+
+
+## 进未知岛菜单：`PUT/GET /island` 的回执直接就是信息卡数据，光标从 0 起。
+func test_entry_opens_the_menu_with_my_profile() -> void:
+	var context: RefCounted = Context.new()
+	context.island_runtime.complete(context, "island-entry", 200, {
+		"id": MY_ID, "username": "player_a", "display_name": "A",
+		"snapshot": {"level": 7, "experience": [12, 40]},
+		"visits": 3, "my_visits": 5, "likes": 1,
+	})
+	var island: Object = context.island_runtime
+	assert_true(island.open, "回执有效就进主页")
+	assert_eq(int(island.page), island.Page.LIST, "落在四入口菜单")
+	assert_eq(str(island.my.id), MY_ID, "自己的未知岛编号来自服务端")
+	assert_eq(int(island.my.level), 7, "等级取自快照")
+	assert_eq(island.my.experience, [12, 40], "经验取本级剩余／阈值")
+	assert_eq([int(island.my.visits), int(island.my.my_visits)], [3, 5], "两个访问次数各自落位")
+
+
+## 主页 OK 进本人资料页不再发请求；再按 OK 开「要进入未知岛吗?」确认。
+func test_my_island_target_and_enter_confirmation() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(island.page), island.Page.TARGET, "0 号入口开资料页")
+	assert_eq(int(island.target_origin), island.Origin.SELF, "来源是本人")
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(context.modal_state), 1, "OK 开模态确认框")
+	assert_eq(int(island.modal_id), Msg.Id.ISLAND_ENTER_CONFIRM, "正文是 324 要进入未知岛吗?")
+	assert_eq(int(context.modal_selection), 0, "光标默认停在「是」")
+	context.advance_phases(0.2)
+	island.dispatch_modal(context, TouchCode.Key.OK)
+	var effect: Dictionary = context._pending_effects.back()
+	assert_eq(str(effect.action.kind), "island-visit", "选「是」发进岛请求")
+	assert_eq(str(effect.action.id), MY_ID, "进岛请求带的是编号")
+	assert_eq(int(context.modal_state), -1, "确认后开始收框")
+
+
+## 进岛回包：把访问计数刷新回来，并请求宿主落到未知岛地图（原生 map 97 / tile 15,13）。
+func test_visit_result_requests_the_island_map() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+	island.complete(context, "island-visit", 200, {
+		"island": {"id": THEIR_ID, "display_name": "B", "visits": 4, "my_visits": 6},
+		"snapshot": {"level": 9, "experience": [3, 360]},
+	})
+	assert_eq(int(island.enter_request.map_id), 97, "目的地图是未知岛 m97")
+	assert_eq([int(island.enter_request.tile_x), int(island.enter_request.tile_y)], [15, 13],
+		"落点是原生 hero_tile (15, 13)")
+	assert_eq(int(island.page), island.Page.LIST, "回包后回主页")
+	assert_eq(int(island.my.level), 2, "进岛回包不能把自己的等级冲成对方的")
+	assert_eq(int(island.my.visits), 0, "进岛回包不能把自己的计数冲成未知")
+	assert_eq(int(island.target.level), 9, "资料页数据来自对方快照")
+
+
+## 喜欢列表：OK 进目标资料页（state 24），48 开删除确认，接受后按编号发删除请求。
+func test_favorite_list_opens_target_and_confirms_delete() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-favorites", 200, {"favorites": [
+		{"id": "01000000001", "display_name": "B", "level": 5, "visits": 2, "my_visits": 1},
+		{"id": THEIR_ID, "display_name": "C", "level": 6, "visits": 3, "my_visits": 2},
+	]})
+	assert_eq(int(island.page), island.Page.FAVORITE, "落在喜欢列表页")
+	island.dispatch(context, TouchCode.Pad.DOWN)
+	assert_eq(int(island.favorite_selected), 1, "下键移动光标")
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(str(context._pending_effects.back().action.kind), "island-target",
+		"OK 先取选中那条的资料")
+	island.complete(context, "island-target", 200, {"island": {"id": THEIR_ID,
+		"display_name": "C", "visits": 3, "my_visits": 2},
+		"snapshot": {"level": 6, "experience": [0, 120]}})
+	assert_eq(int(island.page), island.Page.TARGET, "回执到后进目标资料页")
+	assert_eq(int(island.target_origin), island.Origin.FAVORITE, "来源是喜欢列表")
+	island.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(int(island.page), island.Page.FAVORITE, "BACK 回喜欢列表")
+	island.dispatch(context, UI_PANEL_KEY)
+	assert_eq(int(island.modal_id), Msg.Id.ISLAND_FAVORITE_REMOVE_CONFIRM, "48 开 318 删除确认")
+	context.advance_phases(0.2)
+	island.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(str(context._pending_effects.back().action.kind), "island-favorite-delete",
+		"选「是」发删除请求")
+	assert_eq(str(context._pending_effects.back().action.id), THEIR_ID, "删的是选中那条的编号")
+
+
+## 访问记录：原生本页 OK 不生效，48 才对选中的那条开「加喜欢」确认（317）。
+func test_log_page_uses_the_48_key_only() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-logs", 200, {"logs": [
+		{"id": THEIR_ID, "display_name": "B", "level": 3, "visits": 1, "at": 1700000000},
+	]})
+	assert_eq(int(island.page), island.Page.LOG, "落在访问记录页")
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(island.modal_id), 0, "OK 在浏览态不生效")
+	island.dispatch(context, UI_PANEL_KEY)
+	assert_eq(int(island.modal_id), Msg.Id.ISLAND_FAVORITE_CONFIRM, "48 开 317 加喜欢确认")
+	context.advance_phases(0.2)
+	island.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(str(context._pending_effects.back().action.kind), "island-favorite-add",
+		"选「是」发加喜欢请求")
+	assert_eq(str(context._pending_effects.back().action.id), THEIR_ID, "加的是选中那条的编号")
+
+
+## 不加喜欢进自己：随机访问页的 48 只在 origin 不是本人时开确认。
+func test_like_confirmation_is_not_offered_for_my_own_island() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 1, "experience": [0, 20]}})
+	island.dispatch(context, TouchCode.Key.OK)
+	island.dispatch(context, UI_PANEL_KEY)
+	assert_eq(int(island.modal_id), 0, "本人资料页没有加喜欢入口")
+
+
+## 喜欢页的「添加」：数字键盘输入对方编号，满 11 位不再追加，提交后发加喜欢请求。
+func test_favorite_input_types_an_id_and_submits() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 1, "experience": [0, 20]}})
+	island.complete(context, "island-favorites", 200, {"favorites": []})
+	island.dispatch(context, IslandRuntime.KEY_ADD)
+	assert_true(island.input_open, "「添加」按钮打开输入态")
+	for digit: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
+		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + digit)
+	assert_eq(str(island.input_text), THEIR_ID, "数字键按顺序追加")
+	island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + 7)
+	assert_eq(str(island.input_text), THEIR_ID, "满 11 位后不再追加")
+	island.dispatch(context, TouchCode.Key.OK)
+	var effect: Dictionary = context._pending_effects.back()
+	assert_eq([str(effect.action.kind), str(effect.action.id)], ["island-favorite-add", THEIR_ID],
+		"提交按输入的编号加喜欢")
+	island.complete(context, "island-favorite-add", 201, {"favorites": [
+		{"id": THEIR_ID, "level": 3, "visits": 0, "my_visits": 0}]})
+	assert_false(island.input_open, "回包后关输入态")
+	assert_eq(island.favorites.size(), 1, "回包带回新的喜欢列表")
+
+
+## 输入态的三个拒绝分支：空提交／格式错／自己。
+func test_favorite_input_rejects_empty_invalid_and_self() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 1, "experience": [0, 20]}})
+	island.complete(context, "island-favorites", 200, {"favorites": []})
+	island.dispatch(context, IslandRuntime.KEY_ADD)
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(island.take_notices(), [Msg.Id.ISLAND_INPUT_EMPTY], "空输入提示 275")
+	for digit: int in [0, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9]:
+		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + digit)
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(island.take_notices(), [Msg.Id.ISLAND_INPUT_INVALID], "不是 01 开头提示 276")
+	# 上下键清空并退出输入态（原生 LEFT／RIGHT 的清空分支），再重新打开。
+	island.dispatch(context, TouchCode.Pad.DOWN)
+	assert_false(island.input_open, "清空后回浏览态")
+	island.dispatch(context, IslandRuntime.KEY_ADD)
+	for index in range(MY_ID.length()):
+		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + int(MY_ID[index]))
+	assert_eq(str(island.input_text), MY_ID, "输入满 11 位")
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(island.take_notices(), [Msg.Id.ISLAND_FAVORITE_SELF], "加自己提示 312")
+
+
+## 模态相位已经停了（例如进岛后 Prime 不再 tick）时不能把键永远吃掉：路由会把这个框丢掉，
+## 下一次按键回到正常派发。这是「进岛后整屏按键都没反应」那类卡死的兜底判断。
+func test_stale_modal_does_not_swallow_every_key() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = 15
+	context.network_menu_open = true
+	context.network_selected = 0
+	context.island_runtime.modal_id = Msg.Id.ISLAND_ENTER_CONFIRM
+	context.modal_state = -1
+	context.network_runtime._dispatch_network_key(context, TouchCode.Pad.DOWN)
+	assert_eq(int(context.island_runtime.modal_id), 0, "相位不在开合中的框被丢掉")
+	assert_eq(int(context.modal_state), 0, "相位也归零（否则渲染层会拿负数去画框）")
+	assert_eq(int(context.network_selected), 1, "同一次按键继续交给网络菜单")
+
+
+## 网络页的 paint 没有 `slot_substate`（那是存档页的键）：模态框照样要能画出来。
+## 曾经因为属性访问直接报「Invalid access to property or key 'slot_substate'」把游戏打崩。
+func test_network_modal_paints_without_slot_substate() -> void:
+	var dialog: Node = load("res://game/prime/network/dialog_view/dialog_view.tscn").instantiate()
+	add_child_autofree(dialog)
+	assert_true(dialog.configure(get_node("/root/AssetCatalog")), "对话框页装得上资源")
+	var paint := {"scene": 15, "modal_state": 2, "modal_selection": 0}
+	dialog.present(paint)
+	assert_true(dialog.overlay_active(paint), "模态开着一律压整层")
+	assert_gt(dialog.modal_layout(paint).size(), 0, "兜底正文也能算出来")
+	assert_eq(dialog._modal_regions(paint).size(), 2, "是／否两颗键")
+
+
+## 网络页的按键入口（`network_runtime._dispatch_network_key`）：未知岛没开时菜单自己收键，
+## 开着时交给本模块——这是宿主唯一入口，单独守一次（`is_open` 这类接口少一个就在这里炸）。
+func test_network_key_router_hands_keys_to_the_island_module() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = 15
+	context.window_state = 4
+	context.network_menu_open = true
+	context.network_selected = 0
+	context.network_runtime._dispatch_network_key(context, TouchCode.Pad.DOWN)
+	assert_eq(int(context.network_selected), 1, "未知岛没开时网络菜单自己收键")
+	context.island_runtime.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 1, "experience": [0, 20]}})
+	context.network_runtime._dispatch_network_key(context, TouchCode.Pad.DOWN)
+	assert_eq(int(context.island_runtime.selected), 1, "未知岛开着时键交给它")
+	context.network_runtime._dispatch_network_key(context, TouchCode.Key.BACK)
+	assert_false(context.island_runtime.is_open(), "BACK 关掉未知岛菜单")
+	assert_eq(int(context.island_runtime.selected), 2, "关掉后光标回到网络菜单的未知岛一项")
+
+
+## 进岛时「读档就落在别的图上」要三处一起改：`mapId`、`player` 与**主角演员记录**。
+## 只改 `player` 的话画面上的主角还留在存档的原坐标（换到 40×30 的岛上可能直接站在墙里）。
+func test_place_hero_moves_the_actor_record_too() -> void:
+	var progress: Dictionary = Story.initial_progress(0)
+	progress["camera"] = {"x": 3, "y": 4}
+	Story.place_hero(progress, 97, Vector2i(15, 13))
+	assert_eq(int(progress["mapId"]), 97, "地图号写进去")
+	assert_eq(progress["player"], {"x": 15, "y": 13}, "模型坐标写进去")
+	assert_eq(progress["camera"], null, "旧相机全空，焦点改跟主角")
+	var hero: Dictionary = {}
+	for actor: Variant in progress["actors"]:
+		if actor is Dictionary and int(actor.get("id", -1)) == 0:
+			hero = actor
+	assert_eq([int(hero.get("x", -1)), int(hero.get("y", -1))], [15, 13], "主角演员记录同步")
+
+
+## 四个页能装资源、能按一帧 paint 摆完（节点路径与 `@onready` 成员一致性）；
+## 不用整份 `prime_view`，免得把整个菜单的开窗动画拖进单测。
+func test_island_pages_configure_and_present() -> void:
+	var catalog: Node = get_node("/root/AssetCatalog")
+	var pages: Array = [
+		["res://game/prime/pages/island_view/island_view.tscn", 0],
+		["res://game/prime/pages/island_target_view/island_target_view.tscn", 1],
+		["res://game/prime/pages/island_favorite_view/island_favorite_view.tscn", 2],
+		["res://game/prime/pages/island_log_view/island_log_view.tscn", 3],
+	]
+	var entry := {"id": THEIR_ID, "display_name": "B", "level": 4,
+		"experience": [7, 80], "visits": 2, "my_visits": 1, "at": 1700000000}
+	for pair: Array in pages:
+		var page: Node = load(str(pair[0])).instantiate()
+		add_child_autofree(page)
+		assert_true(page.configure(catalog), "%s 装得上资源：%s" % [pair[0], page.last_error])
+		page.present({"scene": 15, "window_state": 4, "network_island_open": true,
+			"network_island_page": int(pair[1]), "network_island_my": entry,
+			"network_island_target": entry, "network_island_favorites": [entry],
+			"network_island_logs": [entry]})
+		assert_true(page.visible, "%s 在自己那一页可见" % pair[0])
+
+
+## 喜欢页的输入态换成数字键盘：12 个格子各占一个命中区。
+func test_favorite_page_switches_to_the_id_pad() -> void:
+	var catalog: Node = get_node("/root/AssetCatalog")
+	var page: Node = load("res://game/prime/pages/island_favorite_view/island_favorite_view.tscn").instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(catalog), "喜欢页装得上资源")
+	var entry := {"id": THEIR_ID, "level": 4, "visits": 2, "my_visits": 1}
+	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
+		"network_island_page": 2, "network_island_favorites": [entry]})
+	assert_false(page.get_node("Bounds/IdPad").visible, "浏览态不显示数字键盘")
+	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
+		"network_island_page": 2, "network_island_input": true, "network_island_input_text": "011"})
+	assert_true(page.get_node("Bounds/IdPad").visible, "输入态显示数字键盘")
+	assert_eq(page.get_node("Bounds/InputText").text, "011", "输入行显示已输入的编号")
+	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
+	assert_eq(regions.size(), 15, "12 个键位 + 3 个页脚")
+	assert_eq(IdPad.page_rects()[0], Rect2i(16, 26, 60, 28), "键位 1 在列表区左上角")
+
+
+func test_page_geometry_matches_the_native_windows() -> void:
+	assert_eq(TargetView.geometry().panel, Rect2i(100, 31, 200, 177), "资料页 200×177 居中")
+	assert_eq(TargetView.geometry().footers, [Rect2i(104, 193, 42, 12), Rect2i(179, 193, 42, 12),
+		Rect2i(254, 193, 42, 12)], "三个页脚 42×12，中键在 48 键槽")
+	assert_eq(FavoriteView.geometry().panel, Rect2i(86, 14, 228, 212), "喜欢页 228×212 居中")
+	assert_eq(LogView.geometry().panel, Rect2i(86, 14, 228, 212), "记录页 228×212 居中")
+	assert_eq(LogView.row_rect(0), Rect2i(13, 25, 189, 26), "记录页首行 189×26 @ (13,25)")
+	assert_eq(LogView.row_rect(5), Rect2i(13, 165, 189, 26), "第 6 行步距 28")
+	assert_eq(FavoriteView.row_rect(4), Rect2i(13, 137, 189, 26), "喜欢页第 5 行步距 28")

@@ -5,6 +5,9 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const BattleZoneView = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
 const MarketView = preload("res://game/prime/pages/market_view/market_view.gd")
 const IslandView = preload("res://game/prime/pages/island_view/island_view.gd")
+const IslandTargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
+const IslandFavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
+const IslandLogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
 const MailView = preload("res://game/prime/pages/mail_view/mail_view.gd")
 ## 五个入口按钮（原生 `JC_fxt2Return(244 + 序号)`）。
 const BUTTON_IDS: Array[int] = [Msg.Id.NETWORK_BATTLE_ZONE, Msg.Id.NETWORK_MARKET,
@@ -95,7 +98,15 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("network_market_open", false):
 		return MarketView.regions(paint)
 	if paint.get("network_island_open", false):
-		return IslandView.regions(paint)
+		match int(paint.get("network_island_page", 0)):
+			1:
+				return IslandTargetView.regions(paint)
+			2:
+				return IslandFavoriteView.regions(paint)
+			3:
+				return IslandLogView.regions(paint)
+			_:
+				return IslandView.regions(paint)
 	if paint.get("network_mail_open", false):
 		return MailView.regions(paint)
 	if paint.get("network_battle_zone", false):

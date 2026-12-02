@@ -171,8 +171,8 @@ func dispatch(context: RefCounted, key: int) -> void:
 				context.network_result = {}
 				context.network_runtime.network_market_open = false
 				context.network_runtime.network_market_selected = 0
-				context.network_runtime.network_island_open = false
-				context.network_runtime.network_island_selected = 0
+				context.island_runtime.reset()
+				context.modal_state = 0
 				context.network_runtime.network_mail_open = false
 				context.network_runtime.network_mail_selected = 0
 			context._clear_input()

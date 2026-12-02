@@ -124,18 +124,50 @@ class LocalServiceTest(unittest.TestCase):
                          {"monster": {"species": 4}})
         self.assertEqual(self.request("POST", f"/market/{listing_id}:buy", token=buyer)[0], 409)
 
-    def test_island_visits_and_likes_are_scoped_and_persisted(self):
+    def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")
+        # 每个账户注册时就有一个 11 位未知岛编号（原生电话号码形态）。
+        _, mine = self.request("GET", "/island", token=island_owner)
+        island_id = mine["id"]
+        self.assertEqual(len(island_id), 11)
+        self.assertTrue(island_id.startswith("01") and island_id.isdigit())
+        self.assertNotEqual(self.request("GET", "/island", token=visitor)[1]["id"], island_id)
         self.assertEqual(self.request("PUT", "/island", {"snapshot": {"map": "local"}}, island_owner)[0], 200)
-        self.assertEqual(self.request("GET", "/islands", token=visitor)[1]["islands"][0]["username"],
-                         "islander")
-        _, visit = self.request("GET", "/islands/islander", token=visitor)
-        self.assertEqual(visit["snapshot"], {"map": "local"})
-        self.assertEqual(self.request("POST", "/islands/islander/like", token=visitor)[1]["likes"], 1)
-        self.assertEqual(self.request("POST", "/islands/islander/like", token=visitor)[0], 409)
-        self.assertEqual(self.request("POST", "/islands/islander/like", token=island_owner)[0], 400)
+        _, listing = self.request("GET", "/islands", token=visitor)
+        self.assertEqual(listing["islands"][0]["id"], island_id)
+        # 读资料不计数：与原生 `Net_unknown_3REQUEST(id, 0, 0)` 只取资料一致。
+        _, profile = self.request("GET", f"/islands/{island_id}", token=visitor)
+        self.assertEqual(profile["snapshot"], {"map": "local"})
+        self.assertFalse(profile["liked"])
+        self.assertEqual(self.request("GET", "/island/visits", token=island_owner)[1]["visits"], [])
+        # 进入才计数（`Net_unknown_3REQUEST(id, 0, 1)`），两边各自记账。
+        status, visited = self.request("POST", f"/islands/{island_id}/visit", token=visitor)
+        self.assertEqual(status, 200)
+        self.assertEqual(visited["island"]["visits"], 1)
+        self.assertEqual(self.request("GET", "/island", token=visitor)[1]["my_visits"], 1)
         self.assertEqual(self.request("GET", "/island/visits", token=island_owner)[1]["visits"][0]["username"],
                          "visitor")
+        logs = self.request("GET", "/island/logs", token=visitor)[1]["logs"]
+        self.assertEqual([logs[0]["id"], logs[0]["username"]], [island_id, "islander"])
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/like", token=visitor)[1]["likes"], 1)
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/like", token=visitor)[0], 409)
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/like", token=island_owner)[0], 400)
+        # 按编号加喜欢：重复、自己、格式错、不存在、删除，以及快照里自报的等级进度。
+        status, favorites = self.request("POST", "/island/favorites", {"id": island_id}, visitor)
+        self.assertEqual(status, 201)
+        self.assertEqual([entry["id"] for entry in favorites["favorites"]], [island_id])
+        self.assertEqual(self.request("POST", "/island/favorites", {"id": island_id}, visitor)[0], 409)
+        own_id = self.request("GET", "/island", token=visitor)[1]["id"]
+        self.assertEqual(self.request("POST", "/island/favorites", {"id": own_id}, visitor)[0], 400)
+        self.assertEqual(self.request("POST", "/island/favorites", {"id": "12"}, visitor)[0], 400)
+        self.assertEqual(self.request("POST", "/island/favorites", {"id": "01999999999"}, visitor)[0], 404)
+        self.assertIsNone(self.request("GET", "/island/favorites", token=visitor)[1]["favorites"][0]["level"])
+        self.assertEqual(self.request("DELETE", f"/island/favorites/{island_id}", token=visitor)[0], 200)
+        self.assertEqual(self.request("GET", "/island/favorites", token=visitor)[1]["favorites"], [])
+        self.assertEqual(self.request("PUT", "/island", {"snapshot": {"level": 0}}, island_owner)[0], 400)
+        self.assertEqual(self.request("PUT", "/island",
+                                     {"snapshot": {"level": 7, "experience": [12, 40]}}, island_owner)[0], 200)
+        self.assertEqual(self.request("GET", "/islands", token=visitor)[1]["islands"][0]["level"], 7)
 
     def test_rankings_battle_records_and_cash_simulation_safety(self):
         token = self.register("fighter")

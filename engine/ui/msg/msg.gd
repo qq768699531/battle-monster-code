@@ -306,10 +306,33 @@ enum Id {
 	ISLAND_MY = 302,               ## My未知岛
 	ISLAND_RANDOM_VISIT = 303,     ## 随机访问
 	ISLAND_FAVORITE = 304,         ## 喜欢
+	ISLAND_HISTORY = 305,          ## 访问记录
 	ISLAND_MY_INFO = 306,          ## My未知岛信息
 	ISLAND_MY_VISITS = 307,        ## My访问次数
 	ISLAND_VISITS_COUNT = 308,     ## %d次
 	ISLAND_TOTAL_VISITS = 309,     ## 总访问次数
+	## 喜欢列表页与目标资料页共用的小标题（`Online_Unknown_Favorite_DrawList`、
+	## `Online_Unknown_Target_DrawInfo` 的状态 24 标题）；与 304 同文、不同记录。
+	ISLAND_FAVORITE_TITLE = 310,   ## 喜欢
+	ISLAND_FAVORITE_EMPTY = 311,   ## 没有喜欢列表.
+	ISLAND_FAVORITE_SELF = 312,    ## 不能将自己添加到喜欢的列表.
+	ISLAND_FAVORITE_ADDED = 313,   ## 成功添加到喜欢列表.
+	ISLAND_FAVORITE_LIMIT = 314,   ## 喜欢列表的上限是10人.
+	ISLAND_NOT_REGISTERED = 315,   ## 该用户ID未注册未知岛.
+	ISLAND_FAVORITE_REMOVED = 316, ## 从喜欢列表中删除了.
+	ISLAND_FAVORITE_CONFIRM = 317, ## 要添加到喜欢列表中么?
+	ISLAND_FAVORITE_REMOVE_CONFIRM = 318, ## 从喜欢列表中删除吗?
+	ISLAND_LOG_TITLE = 319,        ## 访问记录（记录列表页标题）
+	ISLAND_LOG_EMPTY = 320,        ## 没有访问记录.
+	## 目标资料页（`Online_Unknown_Target`）按来源分三个标题：本人 22／随机访问 23／从喜欢列表进 24。
+	ISLAND_MY_TITLE = 321,         ## My未知岛
+	ISLAND_RANDOM_TITLE = 322,     ## 随机访问
+	ISLAND_FAVORITE_PAGE_TITLE = 323, ## 喜欢
+	ISLAND_ENTER_CONFIRM = 324,    ## 要进入未知岛吗?
+	## 喜欢列表的「按编号添加」（原生 `Online_Unknown_Favorite` 状态 1／2 与 `Menu_win_Box2_DrawSelect`）。
+	ISLAND_ADD = 274,              ## 添加（输入行的按钮）
+	ISLAND_INPUT_EMPTY = 275,      ## 请输入电话号码（本地替身是服务端分配的 11 位编号）
+	ISLAND_INPUT_INVALID = 276,    ## 电话号码错误
 	MAIL_TITLE = 329,              ## 邮箱
 	MAIL_GIFT_BALL = 325,          ## 赠送精灵球
 	MAIL_GIFT_MONEY = 326,         ## 赠送金币

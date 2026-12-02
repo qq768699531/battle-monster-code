@@ -289,7 +289,14 @@ func _render(paint: Dictionary) -> void:
 		_slot_window_state = int(paint.get("window_state", 4))
 	_background.present(paint.scene, _captured_background, _slot_window_state)
 	_prime_view.present(paint)
-	_bind_hit_areas(paint)
+	# 野外已经接管画面时，Prime 层必须保持隐藏：`present()` 会按「有页面可见」或「模态相位未走完」
+	# 把整层重新显示出来，而那一帧之后 `_process` 只推进野外、再没人关它——野外面就被一张静止
+	# 的 Prime 页盖住，表现正是「进岛后卡死、地图迟迟不出来」。进岛确认框还在收框（`modal_state`
+	# 为负）时回包到达，就正好撞上这个时间点。
+	if _field != null:
+		_prime_view.hide()
+	else:
+		_bind_hit_areas(paint)
 	_last_paint = paint
 	queue_redraw()
 
@@ -580,11 +587,17 @@ func _send_local_service_action() -> void:
 			})
 		"market":
 			_local_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
-		"island":
-			_local_service_client.request_json("island", HTTPClient.METHOD_GET, "/islands")
+		"island-random":
+			_local_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
+				"/islands")
+		"island-favorites":
+			_local_service_client.request_json("island-favorites", HTTPClient.METHOD_GET,
+				"/island/favorites")
+		"island-logs":
+			_local_service_client.request_json("island-logs", HTTPClient.METHOD_GET,
+				"/island/logs")
 		"island-entry":
-			if not _local_service_client.request_json("island-entry", HTTPClient.METHOD_GET, "/island"):
-				_finish_local_service_error("request_failed", "无法发送未知岛资料请求。")
+			_send_island_entry(slot)
 		"cash":
 			_local_service_client.request_json("cash", HTTPClient.METHOD_GET, "/cash")
 		"detail-action":
@@ -597,10 +610,11 @@ func _send_local_service_action() -> void:
 
 func _send_local_service_detail_action(detail: Dictionary) -> void:
 	var identifier := str(detail.get("id", ""))
-	var username := str(detail.get("username", "")).uri_encode()
+	var island_id := str(detail.get("id", "")).uri_encode()
 	var operation := ""
 	var path := ""
 	var method := HTTPClient.METHOD_POST
+	var body := {}
 	match str(detail.get("kind", "")):
 		"claim-mail":
 			operation = "claim-mail"
@@ -608,19 +622,27 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 		"buy-market":
 			operation = "buy-market"
 			path = "/market/%s:buy" % identifier
-		"visit-island":
-			operation = "visit-island"
-			path = "/islands/%s" % username
+		"island-target":
+			operation = "island-target"
+			path = "/islands/%s" % island_id
 			method = HTTPClient.METHOD_GET
-		"like-island":
-			operation = "like-island"
-			path = "/islands/%s/like" % username
+		"island-visit":
+			operation = "island-visit"
+			path = "/islands/%s/visit" % island_id
+		"island-favorite-add":
+			operation = "island-favorite-add"
+			path = "/island/favorites"
+			body = {"id": str(detail.get("id", ""))}
+		"island-favorite-delete":
+			operation = "island-favorite-delete"
+			path = "/island/favorites/%s" % island_id
+			method = HTTPClient.METHOD_DELETE
 		_:
 			_on_local_service_response("detail-action", 0, {
 				"error": "unsupported_action", "message": "此本地服务操作尚未接入。",
 			})
 			return
-	if not _local_service_client.request_json(operation, method, path):
+	if not _local_service_client.request_json(operation, method, path, body):
 		_on_local_service_response(operation, 0, {
 			"error": "request_failed", "message": "无法发送本地服务请求。",
 		})
@@ -675,6 +697,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
+		_apply_island_results()
 		var paint := _runtime._paint(0.0)
 		_render(paint)
 
@@ -696,6 +719,13 @@ func _enter_field(effect: Dictionary) -> bool:
 			int(effect.get("slot", -1)) not in [0, 1] or \
 			int(effect.get("target", -1)) not in [12, 13]:
 		return false
+	return _start_field(int(effect.slot))
+
+
+## 建野外并读档。`start` 非空时直接落在指定地图与格子上：未知岛从网络页进岛走这条
+## （原生 `Online_Unknown_Target_mRun` 的进岛分支在切回 GameCanvas 前就写好了
+## `MapData.map_id` 与 `hero_tile`，所以不是「先读档再传送」）。
+func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
 		push_error(resources.last_error)
@@ -712,9 +742,85 @@ func _enter_field(effect: Dictionary) -> bool:
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
-	_field.start_slot(_save_store, int(effect.slot), resources, AssetCatalog)
+	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
+	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
+		push_error("野外载入失败：存档槽 %d" % slot)
+		remove_child(_field)
+		_field.queue_free()
+		_field = null
+		BigScenes.enter_menu()
+		return false
 	queue_redraw()
 	return true
+
+
+## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。
+## 等级／本级剩余点数／阈值由 `StoryRuntime.standard_progress` 从存档的标准进度点数折算
+## （原生进未知岛菜单时发 `Net_unknown_3REQUEST(nullptr, ParamData.standard_progress+3, 0)`）。
+func _send_island_entry(slot: int) -> void:
+	var saved: Dictionary = _save_store.load_slot(slot)
+	var progress: Dictionary = saved.get("progress", {}) if saved.get("status") != "error" else {}
+	var parameter: Variant = progress.get("parameter")
+	var points := 0
+	if parameter is Dictionary and parameter.get("standardProgressPoints") is int:
+		points = int(parameter.standardProgressPoints)
+	var level_progress: Dictionary = Story.standard_progress(points)
+	var snapshot := {"level": int(level_progress.level),
+		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)]}
+	if not _local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
+			{"snapshot": snapshot}):
+		_finish_local_service_error("request_failed", "无法发送未知岛资料请求。")
+
+
+## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
+## 与进岛（原生把 `map_id = 97`、`hero_tile = (15, 13)` 写进 MapData 后切回 GameCanvas）。
+func _apply_island_results() -> void:
+	var island: Object = _runtime.island_runtime
+	for notice_id: int in island.take_notices():
+		_runtime.set_warning(1, AssetCatalog.text_message(Msg.SOURCE, notice_id))
+	var failure: Dictionary = island.pending_error
+	if not failure.is_empty():
+		island.pending_error = {}
+		_runtime.network_detail = true
+		_runtime.network_result = {"operation": "island", "status": 0, "payload": failure}
+	var request: Dictionary = island.enter_request
+	if not request.is_empty():
+		island.enter_request = {}
+		_enter_island(request)
+
+
+## 进岛：未知岛是野外地图（`m97`），所以要用网络页选定的存档把野外开起来并直接落在岛上。
+## 没选存档就没法开图——这时访问已经计在服务端，只把边界说清楚。
+func _enter_island(request: Dictionary) -> void:
+	if _field != null:
+		return
+	var slot := int(_runtime.save_slot_selected)
+	if slot not in [0, 1] or slot >= _runtime.save_slots.size() or \
+			not _runtime.save_slots[slot]:
+		_runtime.set_warning(1, "没有可用的存档槽，无法打开未知岛地图；本次访问已记录。")
+		return
+	if not _start_field(slot, request):
+		_runtime.set_warning(1, "未知岛地图加载失败；本次访问已记录。")
+		return
+	_close_prime_for_field()
+
+
+## 野外接管后 `_process` 只推进野外、不再 tick Prime 运行时：模态相位与网络页状态必须在这里
+## 收干净。否则 `modal_state` 会停在 −1…−3（模态框永远播不完收框动画），
+## 而 `island_runtime.modal_id` 又把每一个键都丢给那个收不掉的框——表现就是全屏卡死、什么都不响应。
+func _close_prime_for_field() -> void:
+	_runtime.modal_state = 0
+	_runtime.modal_selection = 0
+	_runtime.island_runtime.reset()
+	_runtime.network_menu_open = false
+	_runtime.network_request_pending = false
+	_runtime.network_detail = false
+	_runtime.network_result = {}
+	_runtime.network_entry_request = false
+	_runtime.window_state = 0
+	_prime_view.hide()
+	var no_regions: Array[Dictionary] = []
+	_prime_view.bind_regions(no_regions)
 
 
 func _open_field_page(page: int) -> void:

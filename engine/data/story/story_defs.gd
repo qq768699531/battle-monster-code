@@ -30,6 +30,11 @@ const QuestLogModel = preload("res://game/field/quests/quest_log/quest_log.gd")
 ## `EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → 50 ms；`EFC_thrPLAY:3-5`）。
 const STANDARD_PROGRESS_POINTS_MAX := 99000
 
+## `Param_stdSET@0x76B5C` 的累加常数：第 n 级需要 `20 × n` 点，满 99 级时本级阈值为 1980
+## （`20 × 99`，也是 `Param_stdSET` 溢出分支写死的两个值）。
+const STANDARD_PROGRESS_LEVEL_COST := 20
+const STANDARD_PROGRESS_MAX_REMAINDER := 1980
+
 ## 经验 +20% 的剩余窗口毫秒数（`ParamData.standard_progress + 7`，随存档保存的运行时字段）。
 ## 道具 `Ball_stdUse:1060-1070` 写 3600000（1 小时），`GameCanvas_mPaint:29-40` 逐帧递减，
 ## 两处结算（`Battle_Win_SetResult:180`／`Field_Quest_Complete_SetResult:40`）在 `> 0` 时加成。

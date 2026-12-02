@@ -527,7 +527,8 @@ func _ready() -> void:
 	_save_view.closed.connect(_close_save)
 
 
-func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node) -> bool:
+func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
+		start: Dictionary = {}) -> bool:
 	_store = store
 	_resources = resources
 	_assets = assets
@@ -539,6 +540,12 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node) -
 		push_error("存档 %d 无法读取：%s；未覆盖损坏存档。" % [slot + 1, error_string(loaded.error)])
 		_refresh()
 		return false
+	# 未知岛：从网络页进岛时直接落在目标地图上（原生 `Online_Unknown_Target_mRun` 的进岛分支
+	# 在切回 GameCanvas 前就写好了 `MapData.map_id` 与 `hero_tile`，不是「先读档再传送」）。
+	if not start.is_empty():
+		Story.place_hero(loaded.progress,
+			int(start.get("map_id", loaded.progress.get("mapId", 0))),
+			Vector2i(int(start.get("tile_x", 0)), int(start.get("tile_y", 0))))
 	_actors.configure(assets)
 	_map_effect.clear()
 	story = Story.new(resources, loaded.progress)

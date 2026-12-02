@@ -19,13 +19,21 @@ func _text(id: int) -> String:
 
 
 func _modal_text(paint: Dictionary) -> String:
+	# 未知岛的三个确认（324 进岛／317 加喜欢／318 删喜欢）走同一扇模态，正文由消息 id 给出。
+	var island_modal: int = int(paint.get("network_island_modal", 0))
+	if island_modal != 0:
+		return _text(island_modal)
 	if paint.scene in [16, 17]:
 		return _text(Msg.Id.NETWORK_CONNECT_PROMPT)
-	return _text(Msg.Id.MODAL_DELETE_SAVE if paint.slot_substate == 1 else Msg.Id.MODAL_DELETE_DONE)
+	# `slot_substate` 是存档页的键，网络页等其它场景的 paint 里没有它（以前用属性访问会直接报错）。
+	return _text(Msg.Id.MODAL_DELETE_SAVE if int(paint.get("slot_substate", 0)) == 1 \
+		else Msg.Id.MODAL_DELETE_DONE)
 
 
 func modal_layout(paint: Dictionary) -> Dictionary:
-	var width: int = $Modal.get_meta("network_width") if paint.scene in [16, 17] else $Modal.get_meta("default_width")
+	var island_modal: int = int(paint.get("network_island_modal", 0))
+	var width: int = $Modal.get_meta("default_width") if island_modal != 0 else \
+		($Modal.get_meta("network_width") if paint.scene in [16, 17] else $Modal.get_meta("default_width"))
 	return $Modal.measure(UI.wrap_text(_modal_text(paint), $Modal.text_width(width), UI.UI_FONT), width)
 
 
@@ -34,7 +42,7 @@ func _modal_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.modal_state not in [-1, 2, 3, 4]:
 		return result
 	var layout := modal_layout(paint)
-	var single: bool = paint.scene == 11 and paint.slot_substate == 2
+	var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
 	var rects: Array[Rect2i] = $Modal.button_rects(layout, single)
 	for index in range(rects.size()):
 		result.append(UI._region(TouchCode.Key.OK if single or index == paint.modal_selection else (TouchCode.Pad.LEFT if index == 0 else TouchCode.Pad.RIGHT), rects[index]))
@@ -52,7 +60,7 @@ func present(paint: Dictionary) -> void:
 	var modal_state: int = paint.get("modal_state", 0)
 	$Modal.visible = modal_state != 0 and modal_state != -4
 	if $Modal.visible:
-		var single: bool = paint.scene == 11 and paint.slot_substate == 2
+		var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
 		var labels := [_text(Msg.Id.CONFIRM_OK)] if single else [_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO)]
 		$Modal.present(modal_layout(paint), modal_state, labels, 0 if single else int(paint.modal_selection))
 	$Warning.visible = paint.get("warning_kind", 0) != 0
