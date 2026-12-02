@@ -4,6 +4,7 @@ extends Node2D
 
 signal animation_finished
 
+const SpriteDirection = preload("res://engine/anim/sprite_direction/sprite_direction.gd")
 const GRAYSCALE_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
 
 # 每个场景只报一次「未实现的混合模式」，避免刷屏。
@@ -329,7 +330,7 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 		_attach_library(identity, looped)
 	_direction = direction
 	# Object_drawSPRITE 的镜像位：只翻转内容容器，不重建实例也不重播动作。
-	$Content.scale.x = -1.0 if direction == BattleSide.Code.PLAYER else 1.0
+	$Content.scale.x = -1.0 if direction == SpriteDirection.MIRRORED else 1.0
 	if frame_count(action) == 0 and fallback >= 0:
 		action = fallback if frame_count(fallback) > 0 else 0
 	var name := _clip(action)
