@@ -32,7 +32,7 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce
 			# `player_progress`（余数 `development.experience`、等级 `parameter.level`），
 			# 每升一级 `ability_points += 3`（＝ `development.points`）。
 			ItemKind.Pseudo.EXPERIENCE:
-				BattleSettlementModel.add_hero_experience(_story.progress["parameter"], quantity)
+				ExperienceProgress.add_hero_experience(_story.progress["parameter"], quantity)
 			_:
 				# 组 23／24：原生 `LABEL_58` 只把记录清零后返回成功，不入包也不报错。
 				pass

@@ -5,8 +5,19 @@ extends "res://tests/unit/gut_case.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+
+
+func test_experience_rules_are_shared_with_settlement() -> void:
+	var parameter := {"level": 1, "development": {"experience": 0, "points": 0}}
+	assert_true(ExperienceProgress.add_hero_experience(parameter, 325), "跨两级")
+	assert_eq(parameter, {"level": 3, "development": {"experience": 0, "points": 6}},
+		"主角经验与能力点同时更新")
+	assert_eq(Settlement.advance_levels(98, 1000000, 65),
+		{"level": 99, "threshold": 637065, "remainder": 0, "levels": 1},
+		"结算继承相同的满级规则")
 
 
 ## 固定随机序列：序列用完后一直返回最后一项，再按 `limit` 取整。

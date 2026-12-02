@@ -14,6 +14,7 @@ extends RefCounted
 const Battle = preload("res://game/battle/combat/battle.gd")
 
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
 
 const Book = preload("res://engine/data/book_records/book_records.gd")
 

@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://engine/data/experience_progress/experience_progress.gd"
 class_name BattleSettlement
 
 ## 原生「战斗结果」结算模型：只算数据，不画界面、不写存档。
@@ -17,13 +17,8 @@ class_name BattleSettlement
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Book = preload("res://engine/data/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
-## `Param_expINIT`：主角 `65 × 等级²`；`Ball_stdEXPS`：队员同一条公式。
-const EXPERIENCE_PER_LEVEL := 65
-## `Param_expSET` 每升一级给 3 点能力点（只对主角）。
-const ABILITY_POINTS_PER_LEVEL := 3
 ## `Battle_Win_SetResult` 的升级高亮帧数（`+20..+23` 写 5，`Battle_Win_Draw` 逐帧减）。
 const FLASH_FRAMES := 5
 ## 原生每帧发 `阈值/100`、金币发 `总额/100`（都最少 1）：总额只有一两百时每帧 1 点要拖
@@ -544,31 +539,6 @@ static func make_row(kind: String, member_index: int, species: int, nickname: in
 	}
 
 
-## 下一级阈值：原生 `Param_expINIT` 的主角／队员同一条公式 `65 × 等级²`。
-static func hero_threshold(level: int) -> int:
-	return EXPERIENCE_PER_LEVEL * level * level
-
-
-## 原生 `Param_expSET` 的升级循环（`point_remainder` 已经加进 `remainder`）：
-## `while 余数 >= 阈值 { 余数 -= 阈值; 等级 += 1; 阈值 = Param_expINIT(等级) }`。
-## `Param_expINIT` 两种阈值都是「系数 × 等级²」，所以按系数传入——主角 65（`hero_threshold`）、
-## 六格流派 120／130（`MonsterAttribute.threshold_factor`）。`level > 0x62` 才 break，所以
-## 99 级封顶；末行 `point_remainder = level != 99 ? 余数 : 0` 让满级余数清零。
-## 主角（结果页 `grant`、存档 `add_hero_experience`）与六格流派共用这一段。
-## 返回 `{"level", "threshold", "remainder", "levels"}`，`levels` 是本次升了几级。
-static func advance_levels(level: int, remainder: int, factor: int) -> Dictionary:
-	var threshold := factor * level * level
-	var levels := 0
-	while level < MonsterAttribute.LEVEL_MAX and remainder >= threshold:
-		remainder -= threshold
-		level += 1
-		threshold = factor * level * level
-		levels += 1
-	if level >= MonsterAttribute.LEVEL_MAX:
-		remainder = 0
-	return {"level": level, "threshold": threshold, "remainder": remainder, "levels": levels}
-
-
 ## 原生 `Param_expSET`（主角）／`Ball_stdEXP`（队员）：逐级扣阈值升级，满级后余额归零。
 ## `row.threshold` 恒等于 `hero_threshold(等级)`（`make_row` 与这里都按它写）。
 ## 返回是否发生了升级。
@@ -583,30 +553,6 @@ static func grant(row: Dictionary, amount: int) -> bool:
 	var levels := int(outcome["levels"])
 	if levels > 0 and row.kind == "hero":
 		row.points = int(row.points) + levels * ABILITY_POINTS_PER_LEVEL
-	return levels > 0
-
-
-## `Item_stdAdd:93` 的组 25 伪道具 → `Param_expSET(6u, 数量)`：把数量直接写进存档里的主角进度
-## （`ParamData.player_progress`）——余数落 `parameter.development.experience`
-## （＝ `point_remainder`）、等级落 `parameter.level`；每升一级
-## `ParamData.ability_points += 3`（`Param_expSET:26-27` 的 `n5 > 5` 分支），
-## 本工程的能力点就是 `parameter.development.points`（`Param_abilPlus`／`Param_abilApply`
-## 扣的是同一份余额）。升级循环与六格流派共用 `advance_levels`，只是系数取主角的 65。
-## 返回是否升了级。
-static func add_hero_experience(parameter: Dictionary, amount: int) -> bool:
-	var development: Variant = parameter.get("development")
-	if amount <= 0 or not development is Dictionary:
-		return false
-	var level := maxi(MonsterAttribute.LEVEL_MIN,
-		int(parameter.get("level", MonsterAttribute.LEVEL_MIN)))
-	var remainder := int(development.get("experience", 0)) + amount
-	var outcome: Dictionary = advance_levels(level, remainder, EXPERIENCE_PER_LEVEL)
-	parameter.level = int(outcome["level"])
-	development.experience = int(outcome["remainder"])
-	var levels := int(outcome["levels"])
-	if levels > 0:
-		development.points = int(development.get("points", 0)) + \
-			levels * ABILITY_POINTS_PER_LEVEL
 	return levels > 0
 
 
