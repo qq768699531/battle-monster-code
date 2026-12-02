@@ -2585,10 +2585,10 @@ func _free_guild_pages() -> void:
 
 ## 原生 `Field_Basic_Chat` 按 NPC 记录的 `resource_id` 播 `npc/npcNNNN.cht` 组 0。
 ## 静态 NPC 的对白源由地图节点的 `metadata/npc_dialogue` 声明（「谁用谁声明」）；事件
-## `Op.NPC_RECORDS` 生成的 NPC 没有场景节点，退回 `NpcDefinition.dialogue_source()` 这一处规则。
+## `Op.NPC_RECORDS` 生成的 NPC 没有场景节点，默认对白源由内容配置提供。
 func _npc_dialogue_source(npc_id: int) -> String:
 	if story == null or not story.map.get("info") is Dictionary:
-		return NpcDefinition.dialogue_source(npc_id)
+		return _default_npc_dialogue_source(npc_id)
 	var npcs: Variant = story.map.info.get("npcs", [])
 	if npcs is Array:
 		for npc: Variant in npcs:
@@ -2596,7 +2596,14 @@ func _npc_dialogue_source(npc_id: int) -> String:
 				var declared: Variant = npc.get("npc_dialogue", "")
 				return declared if declared is String else ""
 	# 事件 `Op.NPC_RECORDS`（`progress.extraNpcs`）生成的 NPC 没有地图节点，按 NPC 记录号取默认源。
-	return NpcDefinition.dialogue_source(npc_id)
+	return _default_npc_dialogue_source(npc_id)
+
+
+func _default_npc_dialogue_source(npc_id: int) -> String:
+	if _assets == null or not _assets.has_method("npc_dialogue_source"):
+		push_error("NPC 默认对白来源未配置")
+		return ""
+	return _assets.npc_dialogue_source(npc_id)
 
 
 ## `Field_Basic_Chat:32-42` 的 CHT 装载：`Evt_chtINIT(RES, n3, 0)` 里 `n3` 选组，

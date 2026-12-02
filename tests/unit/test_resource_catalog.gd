@@ -4,6 +4,7 @@ const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_cat
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -23,6 +24,13 @@ class FixtureSpriteIndexProvider:
 
 	const FRAMES := {"fixture/frame-000": [
 		"res://game/battle/presentation/hud/ui_battle.webp", Rect2(0, 0, 78, 13)]}
+
+
+class FixtureNpcDialogueProvider:
+	extends RefCounted
+
+	static func dialogue_source(npc_id: int) -> String:
+		return "custom/%d" % npc_id
 
 
 func test_gameplay_tables_are_supplied_by_content() -> void:
@@ -182,4 +190,18 @@ func test_sprite_index_is_supplied_by_content() -> void:
 	if texture != null:
 		assert_eq(texture.region, Rect2(0, 0, 78, 13), "保留帧矩形")
 	assert_false(catalog.sprite_exists("common/ui_battle/frame-000"), "不会回退到其他索引")
+	catalog.free()
+
+
+func test_dynamic_npc_dialogue_sources_are_supplied_by_content() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_eq(catalog.npc_dialogue_source(27), "", "缺少对白来源提供者时报错")
+	assert_push_error("NPC dialogue provider must implement dialogue_source(npc_id)")
+	catalog.npc_dialogue_provider = FixtureNpcDialogueProvider
+	assert_eq(catalog.npc_dialogue_source(27), "custom/27", "使用配置的内容规则")
+	var field := FieldRuntime.new()
+	field._assets = catalog
+	assert_eq(field._npc_dialogue_source(27), "custom/27", "动态 NPC 使用内容配置的默认对白")
+	assert_eq(AssetCatalog.npc_dialogue_source(27), "npc/npc0027.cht", "原有默认来源不变")
+	field.free()
 	catalog.free()
