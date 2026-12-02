@@ -295,6 +295,15 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 		"m97／m121 已开，m100/101/102 强制缺失")
 
 
+## 岛商店取货：第 2 组读装备、第 4 组读技能书，其它组没有货架（原生 `Field_Item_Buy_SetList`）。
+func test_island_shelf_maps_item_groups_to_the_stock() -> void:
+	var stock := {"equipment": [2001, 2003], "books": [4002]}
+	assert_eq(Story.island_shelf(stock, 2), [2001, 2003], "第 2 组是装备")
+	assert_eq(Story.island_shelf(stock, 4), [4002], "第 4 组是技能书")
+	assert_eq(Story.island_shelf(stock, 1), [], "岛上没有第 1 组货架")
+	assert_eq(Story.island_shelf({}, 2), [], "还没刷新过时是空货架")
+
+
 ## 四个页能装资源、能按一帧 paint 摆完（节点路径与 `@onready` 成员一致性）；
 ## 不用整份 `prime_view`，免得把整个菜单的开窗动画拖进单测。
 func test_island_pages_configure_and_present() -> void:

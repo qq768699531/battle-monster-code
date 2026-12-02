@@ -258,14 +258,33 @@ func _load_shelf(map_id: int) -> void:
 		return
 	var dynamic := Shops.dynamic_source(group, map_id)
 	if not dynamic.is_empty():
-		# 原生这里按 `ParamData.event_map_npc_count` 逐条 `Item_stdSet`，参数为 0 时循环 0 次；
-		# 本工程没有这条剧情通道，所以照实显示空货架，只在详情行说明原因。
-		stock_error = "%d 号组货架由事件参数 %s 提供，本工程未建模" % [group, dynamic]
+		# 原生这块货架不是常量表：97 号地图上第 2 组（装备）与第 4 组（技能书）由
+		# `ParamData.event_map_npc_count +1..+5`／`+11..+15` 逐条 `Item_stdSet` 填，
+		# 而那 10 字节就是未知岛当天的两组货架（`Story.refresh_island` 每日重掷）。
+		_load_island_shelf(group)
 		return
 	for item_id: int in Shops.stock(group, map_id):
 		var record: ItemDefinition = _catalog.item(item_id)
 		if record == null:
 			_fail_stock("原道具目录缺少货架上的 %d" % item_id)
+			return
+		_records.append(record)
+
+
+## 未知岛货架：装备 5 件、技能书 5 件，取存档里的当日库存（跨天由 `refresh_island` 重掷）。
+func _load_island_shelf(group: int) -> void:
+	var stock: Variant = _story.progress.get("islandStock", {})
+	if not stock is Dictionary:
+		_fail_stock("未知岛的货架缺少当日库存")
+		return
+	var shelf: Array = StoryRuntime.island_shelf(stock, group)
+	if shelf.is_empty():
+		_fail_stock("未知岛的 %d 号组今天没有商品" % group)
+		return
+	for item_id: Variant in shelf:
+		var record: ItemDefinition = _catalog.item(int(item_id))
+		if record == null:
+			_fail_stock("原道具目录缺少未知岛货架上的 %d" % int(item_id))
 			return
 		_records.append(record)
 

@@ -14,7 +14,9 @@ class_name ShopTable
 ##
 ## 结构：组号 → { 地图号 → 道具 id 数组 }，地图号 −1 是该组的默认货架。
 ## 97 号地图的两组记成 `{"dynamic": "…"}`：原生那时从 `ParamData.event_map_npc_count`
-## 取事件参数（`+1..+5` 装备、`+11..+15` 书），本工程没有这条剧情通道，所以不伪造 id。
+## 取 `+1..+5` 装备、`+11..+15` 书——那两段 10 字节就是未知岛当天的两组货架。
+## 重制版由 `StoryRuntime.refresh_island` 每日重掷并存进存档 `islandStock`，
+## 商店页看到 `dynamic` 标记就改读它（`shop_goods._load_island_shelf`），不伪造 id。
 
 const DEFAULT_MAP := -1
 
@@ -36,7 +38,7 @@ func stock(group_code: int, map_id: int) -> Array:
 	return (entry as Array).duplicate() if entry is Array else []
 
 
-## 非空表示这张货架在原生里由事件参数填（`ParamData.event_map_npc_count`），本工程未建模。
+## 非空表示这张货架由未知岛当日库存（`progress.islandStock`）填，不是 `stocks` 里的常量表。
 func dynamic_source(group_code: int, map_id: int) -> String:
 	var entry: Variant = _entry(group_code, map_id)
 	return str(entry.get("dynamic", "")) if entry is Dictionary else ""
