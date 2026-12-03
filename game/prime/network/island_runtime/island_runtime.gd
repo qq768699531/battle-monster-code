@@ -392,6 +392,9 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 					"tile_y": ISLAND_TILE.y,
 					"boxes": int(payload.get("boxes", -1)),
 					"island_id": str(target.get("id", my.get("id", "")))}
+				var day := _integer(_snapshot(payload).get("day"))
+				if day >= 0:
+					enter_request["island_day"] = day
 				page = Page.LIST
 				selected = 0
 			else:

@@ -83,6 +83,12 @@ is what the game sends when a target is confirmed. Favorite lists are capped at
 ten entries, and `level`/`experience` in a snapshot are self-reported by the
 client rather than derived from the uploaded save.
 
+For snapshots with a `day`, same-day box bitmaps are merged with visitor
+updates; a later day starts a new bitmap, and older uploads are rejected.
+`POST /islands/{id}/box` accepts an optional visit `day` and rejects it if the
+island has since refreshed. Legacy requests without a day remain supported.
+Box updates are not an atomic transaction with the visitor's local rewards.
+
 Every account gets an 11-digit island number at registration (`id`), shaped like
 the phone number the native client used: it starts with `01` and both four-digit
 groups are non-zero, so the original `Online_phnIsERROR` / `Online_phnCONVERT2`

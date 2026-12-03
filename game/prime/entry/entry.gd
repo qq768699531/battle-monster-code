@@ -80,6 +80,7 @@ var _local_service_configuration_error := ""
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
 var _current_island_id := ""
+var _current_island_day := -1
 var _field_prime_page: bool:
 	get:
 		return _field != null and _field.menu_open and \
@@ -713,8 +714,10 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
 	if operation == "island-box":
+		var boxes: Variant = payload.get("boxes") if payload is Dictionary else null
 		if status < 200 or status >= 300 or not payload is Dictionary or \
-				not payload.get("boxes") is int:
+				not (boxes is int or boxes is float) or not is_finite(boxes) or \
+				boxes != int(boxes) or boxes < 0 or boxes >= (1 << 25):
 			var message := "未知岛宝箱状态未确认，可能未同步到岛主。"
 			if _field != null:
 				MessageStack.say(message)
@@ -1067,6 +1070,7 @@ func _enter_island(request: Dictionary) -> void:
 		_runtime.set_warning(1, "未知岛地图加载失败；本次访问已记录。")
 		return
 	_current_island_id = str(request.get("island_id", ""))
+	_current_island_day = int(request.get("island_day", -1))
 	_close_prime_for_field()
 
 
@@ -1139,6 +1143,7 @@ func _return_to_title() -> void:
 	_field.queue_free()
 	_field = null
 	_current_island_id = ""
+	_current_island_day = -1
 	BigScenes.enter_menu()
 	Engine.time_scale = _launch_time_scale
 	_runtime.key_up()
@@ -1191,8 +1196,11 @@ func _field_effect_requested(resource_id: int) -> void:
 func _on_island_box_opened(map_id: int) -> void:
 	if _current_island_id.is_empty():
 		return
+	var body := {"map": map_id}
+	if _current_island_day >= 0:
+		body["day"] = _current_island_day
 	_local_service_client.request_json("island-box", HTTPClient.METHOD_POST,
-		"/islands/%s/box" % _current_island_id.uri_encode(), {"map": map_id})
+		"/islands/%s/box" % _current_island_id.uri_encode(), body)
 
 
 func _capture_title() -> void:

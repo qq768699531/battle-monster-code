@@ -33,7 +33,7 @@ ISLAND_LEVEL_MAX = 99
 # 未知岛账户级字段；旧数据文件缺的键在 `_load` 里按这份默认值补齐。
 ISLAND_DEFAULTS = {"snapshot": None, "likes": 0, "visits": 0, "my_visits": 0,
                    "visited": [], "liked_by": [], "favorites": [], "log": [],
-                   "box_taken": 0}
+                   "box_taken": 0, "box_day": None}
 # 未知岛公开编号：11 位数字，按原生电话号码的格式（`Online_phnIsERROR` 的判据）：
 # "01" 开头、第 3..6 位与第 6..10 位两组四位数字都不是 0。
 ISLAND_ID_LENGTH = 11
@@ -167,8 +167,15 @@ class LocalService:
             island = user.setdefault("island", {})
             if not isinstance(island, dict):
                 raise RuntimeError("Local service data has an invalid island record.")
+            if "box_day" not in island:
+                snapshot = island.get("snapshot")
+                day = snapshot.get("day") if isinstance(snapshot, dict) else None
+                island["box_day"] = day if type(day) is int and day >= 0 else None
             for key, default in ISLAND_DEFAULTS.items():
                 island.setdefault(key, copy.deepcopy(default))
+            if island["box_day"] is not None and \
+                    (type(island["box_day"]) is not int or island["box_day"] < 0):
+                raise RuntimeError("Local service data has an invalid island box day.")
         # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
         seen: set[str] = set()
         for user in data["users"].values():
@@ -633,12 +640,20 @@ class LocalService:
                              "boxes": island["box_taken"]}
             if route == "/island" and method == "PUT":
                 snapshot = body.get("snapshot")
+                day = None
                 if snapshot is not None:
                     _object(snapshot, "snapshot")
                     if len(json.dumps(snapshot)) > 128_000:
                         raise ServiceError(400, "invalid_island",
                                            "snapshot must be an object under 128 KB.")
                     self._validate_island_snapshot(snapshot)
+                    day = snapshot.get("day")
+                    if day is not None and (type(day) is not int or day < 0):
+                        raise ServiceError(400, "invalid_island_day",
+                                           "day must be a nonnegative integer.")
+                old_day = island["box_day"]
+                if day is not None and old_day is not None and day < old_day:
+                    raise ServiceError(409, "stale_island_day", "Island snapshot is from an earlier day.")
                 # 岛屿宝箱位图（原生 `Map_boxGetData` 的 25 位）：客户端上传自己的，
                 # 访问者开箱时由 `POST /islands/{id}/box` 改它，两边看的是同一份。
                 if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
@@ -647,7 +662,12 @@ class LocalService:
                                            "boxes must be a 25-bit integer.")
                 island["snapshot"] = snapshot
                 if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
-                    island["box_taken"] = body["boxes"]
+                    if day is not None and old_day is not None and day > old_day:
+                        island["box_taken"] = body["boxes"]
+                    else:
+                        island["box_taken"] |= body["boxes"]
+                    if day is not None:
+                        island["box_day"] = day
                 self._persist()
                 # 回执与 `GET /island` 同形：客户端发完自己的快照就能直接渲染信息卡。
                 return 200, {"saved": True, "id": user["island_id"], "username": username,
@@ -726,6 +746,12 @@ class LocalService:
                         not ISLAND_MAP_FIRST <= map_id <= ISLAND_MAP_LAST:
                     raise ServiceError(400, "invalid_island_map",
                                        "map must be an island map number (97-121).")
+                day = body.get("day")
+                if day is not None and (type(day) is not int or day < 0):
+                    raise ServiceError(400, "invalid_island_day",
+                                       "day must be a nonnegative integer.")
+                if day is not None and day != taken["box_day"]:
+                    raise ServiceError(409, "stale_island_day", "Island day changed before the box update.")
                 taken["box_taken"] = int(taken["box_taken"]) | (1 << (map_id - ISLAND_MAP_FIRST))
                 self._persist()
                 return 200, {"boxes": taken["box_taken"]}
@@ -736,7 +762,8 @@ class LocalService:
                 visiting = self._island(target)
                 if island_id == user["island_id"]:
                     return 200, {"island": self._island_summary(island_id, target),
-                                 "snapshot": target["island"]["snapshot"], "self": True}
+                                 "snapshot": target["island"]["snapshot"],
+                                 "boxes": visiting["box_taken"], "self": True}
                 now = _now()
                 visiting["visits"] += 1
                 visiting["visited"] = (visiting["visited"] + [{"username": username, "at": now}]) \

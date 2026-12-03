@@ -48,6 +48,14 @@ class IslandEntry extends "res://game/prime/entry/entry.gd":
 		prime_closed = true
 
 
+class IslandClient extends Node:
+	var body: Dictionary = {}
+
+	func request_json(_operation: String, _method: int, _path: String, value: Dictionary) -> bool:
+		body = value
+		return true
+
+
 func test_enter_island_requires_saved_state_and_no_pending_market_transaction() -> void:
 	var store := IslandStore.new()
 	var entry := IslandEntry.new()
@@ -80,13 +88,26 @@ func test_box_response_does_not_consume_an_unrelated_network_request() -> void:
 	entry._runtime = Context.new()
 	entry._pending_local_action = {"action": "network-time", "slot": 0}
 	entry._runtime.network_request_pending = true
-	entry._on_local_service_response("island-box", 200, {"boxes": 1})
+	entry._on_local_service_response("island-box", 200, {"boxes": 1.0})
 	assert_eq(entry._pending_local_action.action, "network-time")
 	assert_true(entry._runtime.network_request_pending)
+	assert_eq(entry._runtime.warning_kind, 0)
 	entry._on_local_service_response("island-box", 0, {"message": "timeout"})
 	assert_eq(entry._pending_local_action.action, "network-time")
 	assert_true(entry._runtime.network_request_pending)
 	assert_true(entry._runtime.warning_text.contains("未确认"))
+	entry.free()
+
+
+func test_box_request_preserves_visit_day() -> void:
+	var entry := IslandEntry.new()
+	var client := IslandClient.new()
+	entry._local_service_client = client
+	entry._current_island_id = THEIR_ID
+	entry._current_island_day = 10
+	entry._on_island_box_opened(98)
+	assert_eq(client.body, {"map": 98, "day": 10})
+	client.free()
 	entry.free()
 
 
@@ -169,7 +190,7 @@ func test_visit_result_requests_the_island_map() -> void:
 		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
 	island.complete(context, "island-visit", 200, {
 		"island": {"id": THEIR_ID, "display_name": "B", "visits": 4, "my_visits": 6},
-		"snapshot": {"level": 9, "experience": [3, 360]},
+		"snapshot": {"level": 9, "experience": [3, 360], "day": 12.0},
 	})
 	assert_eq(int(island.enter_request.map_id), 97, "目的地图是未知岛 m97")
 	assert_eq([int(island.enter_request.tile_x), int(island.enter_request.tile_y)], [15, 13],
@@ -178,6 +199,7 @@ func test_visit_result_requests_the_island_map() -> void:
 	assert_eq(int(island.my.level), 2, "进岛回包不能把自己的等级冲成对方的")
 	assert_eq(int(island.my.visits), 0, "进岛回包不能把自己的计数冲成未知")
 	assert_eq(int(island.target.level), 9, "资料页数据来自对方快照")
+	assert_eq(island.enter_request.island_day, 12)
 
 
 ## 喜欢列表：OK 进目标资料页（state 24），48 开删除确认，接受后按编号发删除请求。

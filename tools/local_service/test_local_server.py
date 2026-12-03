@@ -283,7 +283,7 @@ class LocalServiceTest(unittest.TestCase):
         self.assertNotEqual(self.request("GET", "/island", token=visitor)[1]["id"], island_id)
         self.assertEqual(self.request("PUT", "/island", {"snapshot": {"map": "local"}}, island_owner)[0], 200)
         _, listing = self.request("GET", "/islands", token=visitor)
-        self.assertEqual(listing["islands"][0]["id"], island_id)
+        self.assertIn(island_id, [entry["id"] for entry in listing["islands"]])
         # 读资料不计数：与原生 `Net_unknown_3REQUEST(id, 0, 0)` 只取资料一致。
         _, profile = self.request("GET", f"/islands/{island_id}", token=visitor)
         self.assertEqual(profile["snapshot"], {"map": "local"})
@@ -316,7 +316,8 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("PUT", "/island", {"snapshot": {"level": 0}}, island_owner)[0], 400)
         self.assertEqual(self.request("PUT", "/island",
                                      {"snapshot": {"level": 7, "experience": [12, 40]}}, island_owner)[0], 200)
-        self.assertEqual(self.request("GET", "/islands", token=visitor)[1]["islands"][0]["level"], 7)
+        islands = self.request("GET", "/islands", token=visitor)[1]["islands"]
+        self.assertEqual(next(entry["level"] for entry in islands if entry["id"] == island_id), 7)
         # 宝箱位图：岛主上传自己的，访客开箱改的是岛主的（原生 `Map_boxGetData`／包 293）。
         self.assertEqual(self.request("PUT", "/island",
                                      {"snapshot": {"level": 7, "experience": [12, 40]},
@@ -330,6 +331,37 @@ class LocalServiceTest(unittest.TestCase):
                          (1 << 12) | (1 << 13))
         self.assertEqual(self.request("POST", f"/islands/{island_id}/box", {"map": 5}, visitor)[0], 400)
         self.assertEqual(self.request("PUT", "/island", {"boxes": 1 << 26}, island_owner)[0], 400)
+
+    def test_island_box_updates_preserve_same_day_and_reject_stale_days(self):
+        owner, visitor = self.register("boxowner"), self.register("boxvisitor")
+        island_id = self.request("GET", "/island", token=owner)[1]["id"]
+        upload = {"snapshot": {"day": 10}, "boxes": 1}
+        self.assertEqual(self.request("PUT", "/island", upload, owner)[0], 200)
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/box",
+                                      {"map": 98, "day": 10}, visitor)[0], 200)
+        self.assertEqual(self.request("PUT", "/island", upload, owner)[0], 200)
+        self.assertEqual(self.request("GET", "/island", token=owner)[1]["boxes"], 3)
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/visit",
+                                      token=owner)[1]["boxes"], 3)
+        self.assertEqual(self.request("PUT", "/island",
+                                      {"snapshot": {"day": 11}, "boxes": 0}, owner)[0], 200)
+        self.assertEqual(self.request("GET", "/island", token=owner)[1]["boxes"], 0)
+        self.assertEqual(self.request("PUT", "/island", upload, owner)[0], 409)
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/box",
+                                      {"map": 98, "day": 10}, visitor)[0], 409)
+        self.assertEqual(self.request("GET", "/island", token=owner)[1]["boxes"], 0)
+
+    def test_island_box_day_migrates_from_existing_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, account = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "dayowner", "password": "safe-test-pass"}, None)
+            service.request("PUT", "/api/v1/island", {"snapshot": {"day": 7}, "boxes": 3},
+                            account["token"])
+            del service.state["users"]["dayowner"]["island"]["box_day"]
+            service._persist()
+            restarted = LocalService(Path(directory))
+            self.assertEqual(restarted.state["users"]["dayowner"]["island"]["box_day"], 7)
 
     def test_rankings_battle_records_and_cash_simulation_safety(self):
         token = self.register("fighter")
