@@ -138,6 +138,13 @@ func _start_battle(id: int) -> bool:
 	if config == null or config.constructors.size() != 3:
 		push_error("缺少原脚本战斗配置 %d" % id)
 		return false
+	var records: Array = _story._events._records(_story.progress["eventId"])
+	if records.is_empty():
+		return false
+	if _story.progress["cursor"] + 1 >= records.size():
+		var successor: int = _story.progress["eventId"] + 1
+		if _story._has_event(successor) and _story._events._records(successor).is_empty():
+			return false
 	_story._battle_order = SaveData.party_order(_story.progress).duplicate()
 	if _story._battle_order.size() != 3:
 		push_error("原脚本战斗 %d 需要三名出战队员；当前队伍不足" % id)
@@ -185,9 +192,6 @@ func _start_battle(id: int) -> bool:
 	_story.combat.catalog = catalog
 	_story._events._gate("battle")
 	_story.progress["cursor"] += 1
-	var records: Array = _story._events._records(_story.progress["eventId"])
-	if false:
-		return false
 	if _story.progress["cursor"] >= records.size() and not _story._events._next_event():
 		return false
 	_story.trace.append("Game6:Game_Guild_Battle_init(%d)→Game3(type4)" % id)

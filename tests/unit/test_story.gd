@@ -822,6 +822,19 @@ func test_event_monsters_join_the_party() -> void:
 		"事件建球同样经 Ball_stdAddEx：三只各推一条「获得」，品级 2、属性球下标 2")
 	assert_true(story.combat != null,
 		"教程末尾的脚本战斗不再因为空队伍被拒")
+	story.combat = null
+	story._pending.clear()
+	story.progress.eventId = 0
+	story.progress.cursor = 1
+	provider.events[0] = {"records": [_record(0), _record(Story.Op.BATTLE, [9, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": []}
+	var before: Dictionary = story.progress.duplicate(true)
+	assert_false(story._battle._start_battle(9))
+	assert_push_error("原事件记录缺失")
+	assert_eq(story.progress, before, "后继事件损坏时不改存档")
+	assert_true(story.combat == null and story._pending.is_empty(),
+		"后继事件损坏时不建立战斗或等待门")
+	story.dispose()
 
 
 ## 队伍已满时再建一只：先把 0 号踢下去，再补进队尾（原生 `Ball_stdPartyOff` + `PartyOn`）。
