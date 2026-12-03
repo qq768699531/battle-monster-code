@@ -5,6 +5,7 @@ const NetworkScene = preload("res://game/menu/network/network.tscn")
 const Box = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 
 
 class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
@@ -96,6 +97,34 @@ func test_replay_reproduces_the_network_purchase() -> void:
 		"count": 6})
 	assert_true(bool(replay.get("ok", false)), "重放认得 network-buy")
 	assert_eq(replay["progress"], snapshot, "重放结果与提交快照逐字段相等")
+
+
+func test_menu_progress_change_accepts_equipment_and_rejects_unrelated_mutations() -> void:
+	var live: Dictionary = Story.initial_progress(0, 2)
+	live.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}]
+	live.partyOrder = []
+	live.inventory = {"2000": 1}
+	var before: Dictionary = live.duplicate(true)
+	var proposed: Dictionary = live.duplicate(true)
+	proposed.monsters[0].nativeArguments[3] = 0
+	proposed.inventory.erase("2000")
+	var change := MenuProgressChange.new(live, AssetCatalog.load_gameplay_catalog())
+	var candidate: Variant = change.evaluate(proposed, {})
+	assert_eq(candidate, proposed, "装备与背包变更一起生效")
+	assert_eq(live, before, "对账不直接修改活进度")
+	proposed.monsters[0].level = 6
+	assert_null(change.evaluate(proposed, {}), "装备操作不能夹带其他字段变更")
+	assert_eq(live, before, "拒绝时活进度不变")
+
+
+func test_menu_progress_change_rejects_mismatched_replay() -> void:
+	var live: Dictionary = Story.initial_progress(0, 2)
+	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
+	var proposed: Dictionary = Menu.replay_operation(live, null, operation).progress
+	proposed.inventory["7000"] = 2
+	var change := MenuProgressChange.new(live, null)
+	assert_null(change.evaluate(proposed, operation), "提交快照必须与重放结果一致")
+	assert_false(live.inventory.has("7000"))
 
 
 func test_screen_reports_rejected_purchase() -> void:
