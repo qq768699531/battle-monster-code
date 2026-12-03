@@ -61,8 +61,6 @@ const PSEUDO_OBTAINED_LABELS := {
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 ## 事件指令 21 的文本源（`Evt_stdQUEST@0x7EA90:11` 的 `EFC_fsLoadRES("evt/evtlist.fxt")`）。
 const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
-## 任务表从内容侧任务切片合并；任务门禁与头顶任务图标共用。
-const QuestSetLoader = preload("res://content/quests/quest_set/quest_set.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 像素走位的纯几何核心（逐 1px 判碰撞 + 原生侧滑扫向）。
@@ -1071,8 +1069,8 @@ func _sync_quest_icons() -> void:
 
 
 ## `Qst_icoGET` 的返回码（0 无／2 可接／3 进行中／4 达成／5 事件任务）；任务表或任务日志取不到时
-## 返回 −1 表示「未知」，这时不覆盖对象上已有的任务码、也不报错——缺表是移植侧的问题，报错归
-## `_quest_table_resource()` 在真正需要任务门禁的路径上做。
+## 返回 −1 表示「未知」，这时不覆盖对象上已有的任务码。任务表由注入的资源目录提供，
+## 内容加载配置错误由资源目录报告。
 func _quest_icon_code(npc_id: int, step: Dictionary) -> int:
 	if story == null:
 		return -1
@@ -1086,11 +1084,10 @@ func _quest_icon_code(npc_id: int, step: Dictionary) -> int:
 	var log: QuestLog = story.quest_log()
 	if log == null:
 		return -1
-	if _quests == null:
-		_quests = QuestSetLoader.load_table()
-		if _quests == null:
-			return -1
-	return log.status(_quests, npc_id, _quest_context())
+	var table: QuestTable = _quest_table_resource()
+	if table == null:
+		return -1
+	return log.status(table, npc_id, _quest_context())
 
 
 static func _point(point: Dictionary) -> Vector2:
@@ -1950,9 +1947,15 @@ func _quest_context() -> Dictionary:
 
 func _quest_table_resource() -> QuestTable:
 	if _quests == null:
-		_quests = QuestSetLoader.load_table()
-		if _quests == null:
-			push_error("任务内容目录缺失；无法判定任务状态。")
+		if _assets == null or not _assets.has_method("load_quest_table"):
+			push_error("资源目录未提供任务表加载能力；无法判定任务状态。")
+			return null
+		var table: Variant = _assets.call("load_quest_table")
+		if not table is QuestTable:
+			if table != null:
+				push_error("资源目录返回了无效任务表；无法判定任务状态。")
+			return null
+		_quests = table
 	return _quests
 
 

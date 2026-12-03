@@ -5,6 +5,7 @@ extends Node
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
+const QuestTableData = preload("res://engine/data/quests/quest_table.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
@@ -21,8 +22,8 @@ const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
 const EXTERNAL_TEXT_SOURCES := ["npc"]
 ## 地图实体节点放在格子中心，position / 16 还原成格子坐标。
 const CELL := 16.0
-## 组装层提供带静态 build_text(prefix) 方法的脚本，返回 TextTables。
-@export var quest_text_provider: Script
+## 组装层提供任务与文本切片加载脚本；游戏层经此目录读取任务表。
+@export var quest_set_provider: Script
 ## 启动时读取来源清单并注册内容提供的翻译。
 @export var text_source_provider: Script
 @export var text_translation: Translation
@@ -548,6 +549,18 @@ func load_gameplay_catalog() -> GameplayData:
 	return _gameplay_data
 
 
+## 任务定义由内容提供者合并；游戏层不直接依赖 QuestSet 脚本。
+func load_quest_table() -> QuestTableData:
+	if quest_set_provider == null or not quest_set_provider.has_method("load_table"):
+		_report_error("Quest set provider must implement load_table()")
+		return null
+	var table: Variant = quest_set_provider.call("load_table")
+	if not table is QuestTableData:
+		_report_error("Quest set provider returned an invalid quest table")
+		return null
+	return table
+
+
 ## NPC 绑定记录属于内容目录，不混入通用玩法表；返回的资源只读共享。
 func load_npc_definitions() -> Array[Resource]:
 	if not _npc_definitions.is_empty():
@@ -620,10 +633,10 @@ func _text_table(prefix: String) -> Variant:
 		return _text_tables[prefix]
 	var table: Variant
 	if prefix == "qst" or prefix == "evt":
-		if quest_text_provider == null or not quest_text_provider.has_method("build_text"):
+		if quest_set_provider == null or not quest_set_provider.has_method("build_text"):
 			_report_error("Quest text provider must implement build_text(prefix)")
 			return null
-		table = quest_text_provider.call("build_text", prefix)
+		table = quest_set_provider.call("build_text", prefix)
 		if not table is TextTables:
 			_report_error("Quest text provider returned an invalid table: %s" % prefix)
 			return null

@@ -109,9 +109,9 @@ content/quests/quest_set/
     text.tres             evt/evtlist.fxt 的第 N 条记录
 ```
 
-`field_runtime` 不再加载整份 `quests.tres`，而是 `QuestSet.load_table()` 合并
-`qN/quest.tres`；`ResourceCatalog` 对 `qst`/`evt` 前缀调用组装场景注入的
-`QuestSet.build_text()`。
+`field_runtime` 不直接依赖内容侧 `QuestSet` 脚本，而是经资源目录调用
+`QuestSet.load_table()` 合并 `qN/quest.tres`；`ResourceCatalog` 对 `qst`/`evt`
+前缀调用同一提供者的 `QuestSet.build_text()`。
 `event_text.tres` 只保留 82 条 `evtNNNN.cht` 事件旁白；`qst.tres`、`quests.tres` 已删除。
 
 ## 窗框图集的拆分

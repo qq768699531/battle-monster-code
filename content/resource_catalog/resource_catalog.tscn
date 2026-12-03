@@ -19,7 +19,7 @@
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
-quest_text_provider = ExtResource("2_quests")
+quest_set_provider = ExtResource("2_quests")
 text_source_provider = ExtResource("6_text_sources")
 text_translation = ExtResource("7_translation")
 text_table_files = Dictionary[String, String]({

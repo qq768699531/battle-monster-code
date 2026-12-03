@@ -2,8 +2,13 @@ extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
 
-class FixtureQuestTextProvider:
+class FixtureQuestSetProvider:
 	extends RefCounted
+
+	static func load_table() -> QuestTable:
+		var table := QuestTable.new()
+		table.entries.append({"id": 123})
+		return table
 
 	static func build_text(prefix: String) -> TextTables:
 		var table := TextTables.new()
@@ -12,7 +17,7 @@ class FixtureQuestTextProvider:
 
 
 func test_legacy_suite() -> void:
-	var table: QuestTable = QuestSet.load_table()
+	var table: QuestTable = AssetCatalog.load_quest_table()
 	assert_eq(table.size(), 55, "任务内容完整合并")
 	# 任务 43（NPC 30）的两个前置都是「必须已完成」，分别指向任务 39／40（`Qst_stdCHECK` 的
 	# `v11[6] == 2` 分支），另要求累计进度 5。
@@ -43,9 +48,17 @@ func test_quest_content_text_sources() -> void:
 		"任务对话与事件旁白仍可读取")
 
 
-func test_quest_text_provider_can_be_replaced() -> void:
+func test_quest_set_provider_can_be_replaced() -> void:
 	var catalog := ResourceCatalog.new()
-	catalog.quest_text_provider = FixtureQuestTextProvider
+	catalog.quest_set_provider = FixtureQuestSetProvider
+	assert_eq(catalog.load_quest_table().size(), 1, "资源目录使用注入的任务表提供者")
 	assert_eq(catalog.load_text("qst/custom"), {"format": "qst", "prefix": "qst"},
-		"资源目录使用注入的任务文本提供者")
+		"同一内容提供者继续提供任务文本切片")
+	catalog.free()
+
+
+func test_missing_quest_table_provider_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	assert_null(catalog.load_quest_table(), "缺少提供者时不返回伪造任务表")
+	assert_push_error("Quest set provider must implement load_table()")
 	catalog.free()
