@@ -6,6 +6,13 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
+class TrackingStory extends Story:
+	var advance_count := 0
+
+	func advance(_delta: float) -> void:
+		advance_count += 1
+
+
 func test_failed_narration_stops_story_and_offers_title() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)
@@ -55,6 +62,18 @@ func test_failed_map_render_stops_following_effects() -> void:
 	assert_true(field._story_error)
 	assert_true(music.is_empty(), "加载失败后不执行队列中的后续效果")
 	field._refresh()
+
+
+func test_failed_effect_stops_current_field_frame() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	var story := TrackingStory.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story = story
+	story._emit("map", {"mapId": 1, "map": {"id": 1}})
+	field.advance(0.01)
+	assert_push_error("地图无法显示：")
+	assert_true(field._story_error)
+	assert_eq(story.advance_count, 0, "效果失败后同一帧不能继续推进剧情")
 
 
 func test_failed_dialogue_completion_offers_title() -> void:
