@@ -14,21 +14,17 @@ static func bag_monster_count(progress: Dictionary, species: int) -> int:
 	for index in monsters.size():
 		if party.has(index):
 			continue
-		var args: Variant = monsters[index].get("nativeArguments", [])
-		if not args is Array or args.is_empty():
-			continue
+		var args: Array = monsters[index]["nativeArguments"]
 		if int(args[0]) % ItemKind.ID_SCALE == species % ItemKind.ID_SCALE:
 			count += 1
 	return count
 
 
 static func material_count(progress: Dictionary, target: int) -> int:
-	var inventory: Dictionary = progress.get("inventory", {})
+	var inventory: Dictionary = progress["inventory"]
 	var count := 0
 	for key: Variant in inventory:
 		var key_text := str(key)
-		if not key_text.is_valid_int():
-			continue
 		var item_id := int(key_text)
 		if ItemKind.kind_of(item_id) != ItemKind.Kind.MATERIAL or \
 				ItemKind.index_of(item_id) != target:

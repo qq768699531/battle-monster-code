@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Store = preload("res://engine/data/save_store/save_store.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
 class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
@@ -65,6 +66,29 @@ func test_legacy_suite() -> void:
 	assert_eq(loaded["summary"], Story.save_summary(0, state), "game save summary is injected")
 	assert_true(store.save(0, Story.initial_progress(1, 0)) == ERR_INVALID_DATA and
 		store.load_slot(0)["progress"] == state, "wrong slot write rejected")
+	_cleanup(directory)
+
+
+func test_quest_counts_follow_live_progress_not_the_saved_file() -> void:
+	var directory := "user://quest-save-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	var log := QuestLog.new(progress["quests"])
+	assert_true(log.accept(table, 42))
+	assert_eq(store.save(0, progress), OK)
+	var story := Story.new(null, store.load_slot(0).progress, StoryBattle)
+	story.progress.inventory["3004"] = 5
+	var live_log: QuestLog = story.quest_log()
+	var disk: Dictionary = store.load_slot(0).progress
+	assert_eq(live_log.status(table, 29, {}, story.progress), 4, "活存档显示收集达标")
+	assert_eq(QuestLog.new(disk.quests).status(table, 29, {}, disk), 3, "磁盘存档尚未改变")
+	assert_eq(store.save(0, story.stable_state()), OK)
+	disk = store.load_slot(0).progress
+	assert_eq(QuestLog.new(disk.quests).status(table, 29, {}, disk), 4, "保存后磁盘记录达标")
+	story.dispose()
 	_cleanup(directory)
 
 
