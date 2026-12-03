@@ -207,3 +207,21 @@ func test_completed_after_timeout_does_not_emit_again() -> void:
 	client._on_request_completed(HTTPRequest.RESULT_CANT_CONNECT, 0,
 		PackedStringArray(), PackedByteArray(), request)
 	assert_eq(received.size(), 0, "迟到/取消的完成回调不重复回包")
+
+
+func test_invalid_success_response_is_not_reported_as_success() -> void:
+	var client: Node = Client.new()
+	add_child_autofree(client)
+	var received: Array = []
+	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
+		received.append([operation, status, payload]))
+	for body: String in ["{", "[]", "null"]:
+		var request := HTTPRequest.new()
+		client.add_child(request)
+		client._requests[request.get_instance_id()] = "market-prices"
+		client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200,
+			PackedStringArray(), body.to_utf8_buffer(), request)
+	assert_eq(received.size(), 3)
+	for response: Array in received:
+		assert_eq(response[1], 0, "无效响应不能保留 HTTP 成功状态")
+		assert_eq(response[2].error, "invalid_response")

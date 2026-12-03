@@ -143,10 +143,10 @@ func _on_request_completed(result: int, response_code: int,
 		return
 	var json := JSON.new()
 	var parse_error := json.parse(body.get_string_from_utf8())
-	if parse_error != OK:
-		response_received.emit(operation, response_code, {
+	if parse_error != OK or not json.data is Dictionary:
+		response_received.emit(operation, 0, {
 			"error": "invalid_response",
-			"message": "本地服务返回了无效 JSON。",
+			"message": "本地服务返回了无效的 JSON 对象。",
 		})
 	else:
 		var payload: Variant = json.data
