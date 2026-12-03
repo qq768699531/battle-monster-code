@@ -18,6 +18,7 @@ const LocalServiceClient = preload("res://game/field/network/local_service_clien
 const DEFAULT_LOCAL_SERVICE_PORT := 8765
 const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -386,8 +387,12 @@ func _apply_effects(effects: Array) -> void:
 			"save-slot-selected":
 				_enter_field(effect)
 			"save-slot-delete":
-				var error: int = _save_store.delete_slot(int(effect.slot))
+				var slot := int(effect.slot)
+				var blocked := _market_slot_error(slot)
+				var error: int = ERR_BUSY if not blocked.is_empty() else _save_store.delete_slot(slot)
 				_runtime.complete_slot_delete(error)
+				if not blocked.is_empty():
+					_runtime.set_warning(1, blocked)
 				if error == OK:
 					_refresh_slots()
 			"local-account":
@@ -478,6 +483,11 @@ func _on_field_child_added(child: Node) -> void:
 
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
+	if action.has("slot") and str(action.get("action", "")) != "network-time":
+		var blocked := _market_slot_error(int(action.slot))
+		if not blocked.is_empty():
+			_finish_local_service_error("local_save_blocked", blocked)
+			return
 	if not _local_service_configuration_error.is_empty():
 		_finish_local_service_error("invalid_service_configuration",
 			_local_service_configuration_error)
@@ -670,7 +680,12 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			if payload is Dictionary else null
 		var slot := int(_pending_local_action.get("slot", -1))
 		save_data = Story.normalize_integer_types(save_data)
-		if not save_data is Dictionary or not Story.validate_progress(save_data, slot):
+		var blocked := _market_slot_error(slot)
+		if not blocked.is_empty():
+			status = 409
+			payload = {"error": "local_save_blocked", "message": blocked}
+		elif not save_data is Dictionary or not Story.validate_progress(save_data, slot) or \
+				save_data.has(MarketTransaction.KEY):
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
@@ -715,6 +730,10 @@ func _enter_field(effect: Dictionary) -> bool:
 ## （原生 `Online_Unknown_Target_mRun` 的进岛分支在切回 GameCanvas 前就写好了
 ## `MapData.map_id` 与 `hero_tile`，所以不是「先读档再传送」）。
 func _start_field(slot: int, start: Dictionary = {}) -> bool:
+	var blocked := _market_slot_error(slot)
+	if not blocked.is_empty():
+		_runtime.set_warning(1, blocked)
+		return false
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
 		push_error(resources.last_error)
@@ -742,6 +761,18 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		return false
 	queue_redraw()
 	return true
+
+
+func _market_slot_error(slot: int) -> String:
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") == "error":
+		return "无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ)))
+	var progress: Variant = saved.get("progress", {})
+	if not progress is Dictionary:
+		return "存档内容无效，无法检查市场交易。"
+	if progress.has(MarketTransaction.KEY):
+		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
+	return ""
 
 
 ## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。
