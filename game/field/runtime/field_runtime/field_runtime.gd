@@ -708,6 +708,10 @@ func advance(delta: float) -> void:
 			_apply_pending_warp()
 			return
 		var manual_movement := false
+		# 镜头等交接可能已排入新的移动指令，先同步它们，不能让旧目标抢先推进。
+		_drain_effects()
+		if _story_error:
+			return
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
 		var remaining := 0.0 if objects_paused else _advance_motions(delta)
 		if _story_error:
