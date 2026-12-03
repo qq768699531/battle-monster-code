@@ -281,6 +281,27 @@ func _portal_enabled(record: Dictionary, info: Dictionary, map_state: Dictionary
 	return false
 
 
+## 剧情改变开放状态后，只重选传送门帧；其他物件的动画与交互状态不能重建。
+func refresh_portals(info: Dictionary, map_state: Dictionary) -> bool:
+	for view: Dictionary in _map_objects:
+		var record: Dictionary = view.record
+		if int(record.frame_id) not in PORTAL_FRAME_IDS:
+			continue
+		var action := _frame_for(record, info, map_state)
+		if action == int(view.action):
+			continue
+		var drawing: Dictionary = view.body_node.present(
+			{"path": view.path, "action": action % 100, "direction": 0}, true, _limit)
+		if drawing.is_empty():
+			push_error("Cannot update portal at (%d, %d): action %d." % [
+				int(record.tile_x), int(record.tile_y), action])
+			return false
+		view["action"] = action
+		view["resting_action"] = action
+		view["body"] = drawing
+	return true
+
+
 func _clear_map_objects() -> void:
 	for view: Dictionary in _map_objects:
 		remove_child(view.group)

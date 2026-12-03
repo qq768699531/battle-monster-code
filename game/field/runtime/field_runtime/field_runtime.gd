@@ -963,6 +963,11 @@ func _drain_effects() -> void:
 						_map_object_state(int(story.map.get("id", -1)))):
 					_stop_story_on_error("地图物件绘制失败，请查看资源错误。")
 					return
+			"warp-enabled":
+				if not _actors.refresh_portals(story.map.info,
+						_map_object_state(int(story.map.get("id", -1)))):
+					_stop_story_on_error("传送门绘制失败，请查看资源错误。")
+					return
 			"save":
 				_save_from_event(effect.progress)
 			"fade":

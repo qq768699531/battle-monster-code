@@ -244,6 +244,42 @@ func test_failed_destination_population_keeps_live_state() -> void:
 	story.dispose()
 
 
+func test_warp_enable_updates_current_portals_without_rebuilding_other_objects() -> void:
+	var story := _story(_provider([]))
+	story.map.info = {
+		"map_group": 2,
+		"map_objects": [
+			{"frame_id": 164, "tile_x": 3, "tile_y": 1},
+			{"frame_id": 164, "tile_x": 29, "tile_y": 39},
+			{"frame_id": 166, "tile_x": 5, "tile_y": 5},
+		],
+		"warps": [
+			{"tile_x": 3, "tile_y": 1, "destination_map_id": 42},
+			{"tile_x": 29, "tile_y": 39, "destination_map_id": 38},
+		],
+	}
+	story.take_effects()
+	var field := FieldRuntime.new()
+	field.story = story
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	field._actors = actors
+	assert_true(actors.set_map_objects(story.map.info, [], field._map_object_state(41)))
+	assert_true(actors.switch_object_at(Vector2i(5, 5), 166, 167))
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165)
+	assert_true(story._instructions._op_warp_enable([42, 1]))
+	field._drain_effects()
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 164, "开放目标后更新门的显示")
+	assert_eq(actors.object_action_at(Vector2i(29, 39)), 165, "其他目标保持关闭")
+	assert_eq(actors.object_action_at(Vector2i(5, 5)), 167, "其他物件状态不重置")
+	assert_true(story._instructions._op_warp_enable([42, 0]))
+	field._drain_effects()
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165, "关闭目标后恢复灰色")
+	field.free()
+	story.dispose()
+
+
 func test_failed_warp_population_does_not_mark_destination_passed() -> void:
 	var provider := _provider([])
 	provider.maps[1] = {

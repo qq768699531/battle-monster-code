@@ -279,6 +279,7 @@ func _op_clear_actors(_p: Array) -> bool:
 func _op_warp_enable(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	s["warpEnabled"][str(p[0])] = (p[1] & 255) == 1
+	_story._emit("warp-enabled")
 	return true
 
 
