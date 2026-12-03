@@ -161,6 +161,24 @@ func test_island_entry_does_not_upload_unsaved_refresh() -> void:
 	entry.free()
 
 
+func test_island_entry_preserves_save_when_item_catalog_is_empty() -> void:
+	var entry := FixtureEntry.new()
+	var client := FailingRequestClient.new()
+	var store := UnwritableStore.new()
+	entry._local_service_client = client
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	var previous: GameplayData = AssetCatalog._gameplay_data
+	AssetCatalog._gameplay_data = GameplayData.new()
+	entry._send_island_entry(0)
+	AssetCatalog._gameplay_data = previous
+	assert_eq(store.save_attempts, 0)
+	assert_eq(entry.auth_error, "island_content_error")
+	assert_eq(client.requests, 0)
+	client.free()
+	entry.free()
+
+
 func test_watchdog_emits_one_timeout() -> void:
 	var client: Node = Client.new()
 	add_child_autofree(client)

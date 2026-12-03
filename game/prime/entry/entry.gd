@@ -919,10 +919,13 @@ func _send_island_entry(slot: int) -> void:
 	# 每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：用同步过的服务器时间算日号，
 	# 跨天则重掷两组货架并让 25 张岛图的宝箱恢复；刷完就写盘（原版刷完也存档）。
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null or catalog.items.is_empty():
+		_finish_local_service_error("island_content_error", "未知岛道具数据不可用；未刷新或上传岛屿资料。")
+		return
 	var day := Story.island_day(Time.get_unix_time_from_system() +
 		float(_runtime.network_server_time_delta_seconds))
 	var roll := func(limit: int) -> int: return randi() % maxi(limit, 1)
-	var items: Array = catalog.items if catalog != null else []
+	var items: Array = catalog.items
 	if not progress.is_empty() and Story.refresh_island(progress, day, items, roll):
 		var save_error: int = _save_store.save(slot, progress)
 		if save_error != OK:
