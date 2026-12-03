@@ -72,6 +72,9 @@ var _fade_overlay: ColorRect:
 	set(value): _title._fade_overlay = value
 var _save_store: RefCounted
 var _local_service_client: Node
+var _network_busy_task := 0
+var _network_timeout_task := 0
+var _network_timeout_message := ""
 var _local_service_credentials := {}
 var _pending_local_action := {}
 var _market_service_id := ""
@@ -146,6 +149,8 @@ func _ready() -> void:
 	_local_service_client = LocalServiceClient.new()
 	_local_service_client.base_url = "http://127.0.0.1:%d/api/v1" % port
 	_local_service_client.response_received.connect(_on_local_service_response)
+	_local_service_client.busy_changed.connect(_on_network_busy_changed)
+	BusyOverlay.confirmation_closed.connect(_on_network_timeout_confirmed)
 	add_child(_local_service_client)
 	_refresh_slots()
 	_runtime.set_settings(PrimeSettingsStore.load_settings())
@@ -212,6 +217,10 @@ func _advance_startup_preload() -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
+	if BusyOverlay.is_active() and event.is_pressed():
+		BusyOverlay.handle_key_event(event)
+		get_viewport().set_input_as_handled()
+		return
 	if _field != null and not _field_prime_page:
 		if _field.handle_key(event):
 			get_viewport().set_input_as_handled()
@@ -221,6 +230,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_prime_key_event(event: InputEvent) -> bool:
+	if BusyOverlay.is_active() and event.is_pressed():
+		return BusyOverlay.handle_key_event(event)
 	if (_field != null and not _field_prime_page) or _runtime == null:
 		return false
 	if event is InputEventKey and event.echo:
@@ -237,7 +248,7 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 
 ## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数，等价原生触点的 press_count）。
 func _on_region_pressed(key: int, repeats: int) -> void:
-	if _runtime == null:
+	if _runtime == null or BusyOverlay.is_active():
 		return
 	_runtime.key_repeat(key, repeats)
 
@@ -503,6 +514,31 @@ func _on_field_child_added(child: Node) -> void:
 	child.connect("abandoned", _battle_finished)
 
 
+## HTTP 客户端只报告活动状态；提示正文与全局 UI 的配对归宿主，传输层不依赖界面。
+func _on_network_busy_changed(active: bool) -> void:
+	if active:
+		_network_timeout_message = ""
+		_runtime.key_up()
+		_network_busy_task = BusyOverlay.begin_task(
+			AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
+	elif _network_busy_task != 0:
+		if not _network_timeout_message.is_empty():
+			_network_timeout_task = _network_busy_task
+		BusyOverlay.end_task(_network_busy_task, _network_timeout_message)
+		_network_busy_task = 0
+		_network_timeout_message = ""
+
+
+func _on_network_timeout_confirmed(task: int) -> void:
+	if task != _network_timeout_task:
+		return
+	_network_timeout_task = 0
+	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_detail:
+		_runtime.network_runtime.dismiss_result(_runtime)
+		if _prime_view_configured:
+			_render(_runtime._paint(0.0))
+
+
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
 	_market_service_id = ""
@@ -739,6 +775,9 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	# 先保留传输层的超时原因，再让原有失败分支完成事务／页面收尾；不能把不确定交易当作失败回滚。
+	if payload is Dictionary and payload.get("error") == "request_timeout":
+		_network_timeout_message = str(payload.get("message", "网络请求超时。"))
 	if operation == "island-box-health":
 		if not _island_box_recovering:
 			return

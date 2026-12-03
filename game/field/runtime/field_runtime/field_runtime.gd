@@ -1219,7 +1219,7 @@ func _service_key_name(key: int) -> String:
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
 func _on_touch_key_pressed(key: int) -> void:
-	if _story_error or not focused:
+	if _story_error or not focused or BusyOverlay.is_active():
 		return
 	_touch_key = key
 	if service_open():
@@ -3607,7 +3607,7 @@ func release_input() -> void:
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。
 ## 切页不等于松开，按键释放由 Main 统一处理。
 func press(key: int) -> void:
-	if _story_error:
+	if _story_error or BusyOverlay.is_active():
 		return
 	if not focused or (not _encounter.is_empty() and _encounter.stage != "battle"):
 		return

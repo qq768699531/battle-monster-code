@@ -2,8 +2,10 @@ class_name LocalServiceClient
 extends Node
 ## 本地兼容服务的 HTTP 客户端；响应经信号交回调用方。
 ## 这是本机模拟服务，不代表原版在线协议。
+## busy_changed 覆盖所有在途请求；回包交给宿主后才更新，认证／重试接续请求不会闪收提示框。
 
 signal response_received(operation: String, status: int, payload: Variant)
+signal busy_changed(active: bool)
 
 const DEFAULT_BASE_URL := "http://127.0.0.1:8765/api/v1"
 const MAX_RESPONSE_BYTES := 1_048_576
@@ -16,6 +18,19 @@ const REQUEST_TIMEOUT_SECONDS := 8.0
 var base_url := DEFAULT_BASE_URL
 var token := ""
 var _requests: Dictionary = {}
+var _busy := false
+
+
+func _sync_busy() -> void:
+	var active := not _requests.is_empty()
+	if active != _busy:
+		_busy = active
+		busy_changed.emit(active)
+
+
+func _exit_tree() -> void:
+	_requests.clear()
+	_sync_busy()
 
 
 func request_json(operation: String, method: int, path: String,
@@ -45,6 +60,7 @@ func request_json(operation: String, method: int, path: String,
 	add_child(request)
 	var instance_id := request.get_instance_id()
 	_requests[instance_id] = operation
+	_sync_busy()
 	request.request_completed.connect(_on_request_completed.bind(request),
 		CONNECT_ONE_SHOT)
 	_watch_timeout(instance_id, request, timeout)
@@ -68,6 +84,7 @@ func request_json(operation: String, method: int, path: String,
 			"error": "request_failed",
 			"message": "无法发送本地服务请求：%s" % error_string(error),
 		})
+		_sync_busy()
 		return false
 	return true
 
@@ -119,10 +136,15 @@ func _watch_timeout(instance_id: int, request: HTTPRequest, timeout: float) -> v
 	if is_instance_valid(request):
 		request.cancel_request()
 		request.queue_free()
-	response_received.emit(operation, 0, {
+	response_received.emit(operation, 0, _timeout_payload(timeout))
+	_sync_busy()
+
+
+func _timeout_payload(timeout: float) -> Dictionary:
+	return {
 		"error": "request_timeout",
 		"message": "本地服务请求超时（%d 秒）。" % int(timeout),
-	})
+	}
 
 
 func _on_request_completed(result: int, response_code: int,
@@ -135,10 +157,12 @@ func _on_request_completed(result: int, response_code: int,
 		return
 	_requests.erase(instance_id)
 	if result != HTTPRequest.RESULT_SUCCESS:
-		response_received.emit(operation, 0, {
+		var failure := _timeout_payload(request.timeout) if result == HTTPRequest.RESULT_TIMEOUT else {
 			"error": "connection_failed",
 			"message": "本地服务连接失败；请先运行 python tools\\local_service\\local_server.py。",
-		})
+		}
+		response_received.emit(operation, 0, failure)
+		_sync_busy()
 		request.queue_free()
 		return
 	var json := JSON.new()
@@ -151,4 +175,5 @@ func _on_request_completed(result: int, response_code: int,
 	else:
 		var payload: Variant = json.data
 		response_received.emit(operation, response_code, payload)
+	_sync_busy()
 	request.queue_free()

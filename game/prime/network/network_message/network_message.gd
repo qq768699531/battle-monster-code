@@ -1,5 +1,5 @@
 extends Node2D
-## 网络页的提示消息框。
+## 网络入口失败的结果消息框；请求中的纯消息框由宿主交给引擎 BusyOverlay，不在页面重复绘制。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
@@ -30,11 +30,8 @@ func configure(catalog: Object) -> void:
 
 ## 网络页的提示浮层入口：可见性与版式都在这里，宿主只负责转发 paint。
 func present_page(paint: Dictionary) -> void:
-	var show: bool = int(paint.get("scene", -1)) == C.NETWORK and (
-		paint.get("network_entry_request", false) or
-		paint.get("network_result", {}).get("entry_error", false) or
-		(paint.get("network_battle_zone", false) and not paint.get("network_detail", false) and
-			paint.get("network_request_pending", false)))
+	var show: bool = int(paint.get("scene", -1)) == C.NETWORK and \
+		paint.get("network_result", {}).get("entry_error", false)
 	visible = show
 	if show:
 		present(paint, NetworkView.network_message_layout(paint),

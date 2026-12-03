@@ -24,7 +24,6 @@ static var _scene_geometry: Dictionary = {}
 
 func configure(catalog: Object) -> void:
 	_catalog = catalog
-	$Message.configure(catalog)
 
 
 func _text(id: int) -> String:
@@ -174,9 +173,6 @@ func present(paint: Dictionary) -> void:
 		for index in range(buttons.size()):
 			buttons[index].caption = _text(BUTTON_IDS[index])
 			buttons[index].selected = index == int(paint.network_selected)
-	$Message.visible = $Buttons.visible and paint.get("network_request_pending", false)
-	if $Message.visible:
-		$Message.present(paint, network_message_layout(paint), _text(Msg.Id.CONFIRM_OK))
 
 
 static func network_message_layout(paint: Dictionary) -> Dictionary:

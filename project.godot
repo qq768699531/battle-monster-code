@@ -26,6 +26,7 @@ NativeTouchFeedback="*res://game/field/runtime/native_touch_feedback/native_touc
 Messages="*res://engine/ui/message_stack/message_stack.tscn"
 BigScenes="*res://engine/ui/big_scene_manager/big_scene_manager.gd"
 UiWindows="*res://engine/ui/window_manager/ui_window_manager.gd"
+BusyOverlay="*res://engine/ui/busy_overlay/busy_overlay.tscn"
 
 [debug]
 

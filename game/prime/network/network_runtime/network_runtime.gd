@@ -104,6 +104,18 @@ func _network_action_for_result(operation: String, payload: Dictionary) -> Dicti
 	return {}
 
 
+## 页面结果与全局超时确认共用同一收尾，确认后不再露出第二个入口错误框。
+func dismiss_result(context: RefCounted) -> void:
+	if network_result.get("entry_error", false):
+		network_slot_page = false
+		context.window_state = 1
+	network_detail = false
+	network_result.clear()
+	network_detail_action.clear()
+	network_action_confirming = false
+	context._clear_input()
+
+
 func _dispatch_network_key(context: RefCounted, key: int) -> void:
 	# 未知岛的进岛／加喜欢／删喜欢确认框走 Prime 统一模态：开着时整页只认它。
 	# 相位已经不在开合中（`modal_state` 停在负数或 0）时把框整个收掉——只清 `modal_id`
@@ -128,11 +140,7 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 	if network_detail:
 		if network_result.get("entry_error", false):
 			if key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
-				network_detail = false
-				network_slot_page = false
-				network_result.clear()
-				context.window_state = 1
-				context._clear_input()
+				dismiss_result(context)
 			return
 		if key == TouchCode.Key.BACK:
 			network_detail = false

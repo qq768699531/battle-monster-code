@@ -97,6 +97,37 @@ func test_invalid_request_emits_one_failure() -> void:
 	client.free()
 
 
+func test_request_activity_stays_busy_across_chained_responses() -> void:
+	var client := Client.new()
+	add_child_autofree(client)
+	var activity: Array = []
+	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
+	client.response_received.connect(func(operation: String, _status: int, _payload: Variant) -> void:
+		if operation == "login":
+			client.request_json("mail", HTTPClient.METHOD_GET, "/mail"))
+	assert_true(client.request_json("login", HTTPClient.METHOD_GET, "/profile"))
+	var first: HTTPRequest = client.get_child(0)
+	first.cancel_request()
+	client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200,
+		PackedStringArray(), "{}".to_utf8_buffer(), first)
+	assert_eq(activity, [true], "认证后接续业务请求时提示框不闪收")
+	var second: HTTPRequest = client.get_child(1)
+	second.cancel_request()
+	client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200,
+		PackedStringArray(), "{}".to_utf8_buffer(), second)
+	assert_eq(activity, [true, false])
+
+
+func test_freeing_client_clears_request_activity() -> void:
+	var client := Client.new()
+	add_child(client)
+	var activity: Array = []
+	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
+	assert_true(client.request_json("mail", HTTPClient.METHOD_GET, "/mail"))
+	client.free()
+	assert_eq(activity, [true, false], "客户端释放不能遗留等待框")
+
+
 func test_invalid_save_slot_completes_request() -> void:
 	var client: Node = Client.new()
 	var received := []
@@ -186,6 +217,9 @@ func test_watchdog_emits_one_timeout() -> void:
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		received.append([operation, status, payload]))
 	client._requests[4242] = "probe"
+	var activity: Array = []
+	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
+	client._sync_busy()
 	client._watch_timeout(4242, null, 0.01)
 	await get_tree().create_timer(0.1, true, false, true).timeout
 	assert_eq(received.size(), 1, "超时只回一次")
@@ -193,6 +227,7 @@ func test_watchdog_emits_one_timeout() -> void:
 	assert_eq(int(received[0][1]), 0, "超时的状态码是 0")
 	assert_eq(str(received[0][2].get("error", "")), "request_timeout", "错误码是 request_timeout")
 	assert_false(client._requests.has(4242), "看门狗把登记清掉了")
+	assert_eq(activity, [true, false], "超时后必须收起等待提示")
 
 
 func test_completed_after_timeout_does_not_emit_again() -> void:
@@ -207,6 +242,26 @@ func test_completed_after_timeout_does_not_emit_again() -> void:
 	client._on_request_completed(HTTPRequest.RESULT_CANT_CONNECT, 0,
 		PackedStringArray(), PackedByteArray(), request)
 	assert_eq(received.size(), 0, "迟到/取消的完成回调不重复回包")
+
+
+func test_http_request_timeout_preserves_the_timeout_error() -> void:
+	var client := Client.new()
+	add_child_autofree(client)
+	var received: Array = []
+	var activity: Array = []
+	client.response_received.connect(func(_operation: String, _status: int, payload: Variant) -> void:
+		received.append(payload))
+	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
+	var request := HTTPRequest.new()
+	request.timeout = Client.REQUEST_TIMEOUT_SECONDS
+	client.add_child(request)
+	client._requests[request.get_instance_id()] = "mail"
+	client._sync_busy()
+	client._on_request_completed(HTTPRequest.RESULT_TIMEOUT, 0,
+		PackedStringArray(), PackedByteArray(), request)
+	assert_eq(received[0].error, "request_timeout", "引擎先超时也必须触发超时确认")
+	assert_true(str(received[0].message).contains("8"))
+	assert_eq(activity, [true, false])
 
 
 func test_invalid_success_response_is_not_reported_as_success() -> void:
