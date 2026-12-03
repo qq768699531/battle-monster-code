@@ -13,6 +13,7 @@
 engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
   data/          装载与索引、存档等基础设施（现存游戏规则待迁入 game/）
+  audio/         常驻音频播放与总线管理
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
 game/            游戏逻辑块：本作规则与流程（每个模块内部按子域分组）
@@ -27,7 +28,7 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
 content/         游戏数据块：游戏数据与内容设计，不承载运行逻辑
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
-  audio/         ogg 音频（audio_manager 当前错放于此，目标归入 engine/）
+  audio/         ogg 音频
   quests/        任务定义、任务文本与事件任务文本
   events/        具体事件脚本
   sprites/       精灵帧索引与原点数据
@@ -88,7 +89,7 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 | 名字 | 资源 | 作用 |
 | --- | --- | --- |
 | AssetCatalog | content/resource_catalog/resource_catalog.tscn | 贴图/音频/数据/文本的唯一入口，组装引擎目录与内容提供者 |
-| AudioManager | content/audio/audio_manager/audio_manager.tscn | 音频播放与总线 |
+| AudioManager | engine/audio/audio_manager/audio_manager.tscn | 音频播放与总线 |
 | NativeTouchFeedback | game/field/runtime/native_touch_feedback/native_touch_feedback.tscn | 触控反馈 |
 | Messages | ngine/ui/message_stack/message_stack.tscn | 原生 Game_infoDraw 提示栈：全局浮层，任何脚本用 MessageStack.say* 静态入口推送，不再从主场景下发节点 |
 | BigScenes | engine/ui/big_scene_manager/big_scene_manager.gd | 大型场景（菜单／野外／战斗）同一时刻只让一个渲染 |

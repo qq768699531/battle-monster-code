@@ -33,12 +33,13 @@ engine/ui/theme/
 | `engine/ui/` | 通用界面组件（窗框、数字、标签、消息栈、触控、主题等），每个目录内场景+脚本+图集同层 |
 | `engine/data/` | 资源访问、索引、存档与数据契约；`item_kind/` 还混有本作背包和堆叠规则 |
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
+| `engine/audio/` | 常驻音频播放管理与总线控制 |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
 | `game/monsters/` | 跨战斗、剧情与养成使用的怪物规则 |
 | `game/rewards/` | 战斗与任务共用的奖励进度规则 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
-| `content/audio/` | 音频数据（本地 `ogg/`）；`audio_manager.tscn`／`.gd` 是引擎播放机制，当前错放于此 |
+| `content/audio/` | 音频数据（本地 `ogg/`） |
 
 `engine/` 与 `game/` 按职责区分，不以是否能跨游戏复用为标准：Godot/平台接入、输入、界面、动画播放、
 资源访问和存档等技术机制归引擎；战斗、剧情、任务、养成等本作规则归游戏逻辑，即使多个玩法系统共用也不因此变成引擎能力。
@@ -273,7 +274,7 @@ engine/data/script_battle_definition/
 `field/field_action`、`field/food_recipes`、`field/quest_goals`、`field/quest_mark`、
 `field/quests_def`、`field/shop_table`、`main/event_scripts`、`menu/item_kind`、
 `menu/slot_frame`、`menu/slot_frames`、`menu/slot_grade`、`menu/world_map_data`。
-`audio/` 的散落文件收进 `audio/audio_manager/`，`text_sources.gd` 曾并入
+`AudioManager` 与场景现位于 `engine/audio/audio_manager/`；`text_sources.gd` 曾并入
 `core/resource_catalog/`，`core/window_frame/frames/` 的图片平铺回模块根。
 
 ## 一个模块一张图
