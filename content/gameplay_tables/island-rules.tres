@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="IslandRules" format=3]
+
+[ext_resource type="Script" path="res://engine/data/island_rules/island_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+map_first = 97
+map_last = 121
+stock_size = 5
+day_shift_seconds = 43200
+day_seconds = 86400
+item_group_equipment = 2
+item_group_book = 4
+shelf_group_equipment = 1
+shelf_group_books = 3
+shelf_book_grade = 0
+forced_missing_box_ids = Array[int]([100, 101, 102])

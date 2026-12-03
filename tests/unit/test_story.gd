@@ -631,9 +631,9 @@ func test_island_map_rejects_saving() -> void:
 	var story = _story(_provider([]))
 	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
 	assert_true(story.save_admitted() and not story.on_island_map(), "城镇里存档准入门是开的")
-	Story.place_hero(story.progress, Story.ISLAND_MAP_FIRST, Vector2i(15, 13))
+	Story.place_hero(story.progress, AssetCatalog.island_rules.map_first, Vector2i(15, 13))
 	assert_true(story.on_island_map(), "落在 m97（未知岛1）就关掉存档准入门")
-	story.progress["mapId"] = Story.ISLAND_MAP_LAST + 1
+	story.progress["mapId"] = AssetCatalog.island_rules.map_last + 1
 	assert_false(story.on_island_map(), "岛群外的地图像 122 仍可存档")
 
 

@@ -343,6 +343,44 @@ func test_island_shelf_maps_item_groups_to_the_stock() -> void:
 	assert_eq(Story.island_shelf({}, 1), [], "还没刷新过时是空货架")
 
 
+func test_island_rules_are_loaded_from_content() -> void:
+	var original: IslandRules = AssetCatalog.island_rules
+	var rules: IslandRules = original.duplicate(true) as IslandRules
+	rules.map_first = 200
+	rules.map_last = 201
+	rules.day_shift_seconds = 0
+	rules.day_seconds = 10
+	rules.stock_size = 1
+	rules.item_group_equipment = 8
+	rules.item_group_book = 9
+	rules.shelf_group_equipment = 6
+	rules.shelf_group_books = 7
+	rules.shelf_book_grade = 2
+	rules.forced_missing_box_ids = [200]
+	AssetCatalog.island_rules = rules
+	var roll := func(_limit: int) -> int: return 0
+	var stock: Dictionary = Story.island_stock([
+		{"id": 8001, "type": 8},
+		{"id": 8002, "type": 8},
+		{"id": 9001, "type": 9, "grade_index": 2},
+		{"id": 9002, "type": 9, "grade_index": 1},
+	], roll)
+	var actual: Array = [
+		Story.island_day(10.0),
+		Story.is_island_map(200),
+		Story.is_island_map(97),
+		stock,
+		Story.island_shelf(stock, 6),
+		Story.island_shelf(stock, 7),
+		Story.island_box_bitmap({}),
+	]
+	AssetCatalog.island_rules = original
+	assert_eq(actual, [
+		1, true, false, {"equipment": [8001], "books": [9001]},
+		[8001], [9001], 1,
+	], "未知岛范围、日界、货架和宝箱参数均由内容资源驱动")
+
+
 ## 四个页能装资源、能按一帧 paint 摆完（节点路径与 `@onready` 成员一致性）；
 ## 不用整份 `prime_view`，免得把整个菜单的开窗动画拖进单测。
 func test_island_pages_configure_and_present() -> void:

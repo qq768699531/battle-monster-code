@@ -1,7 +1,7 @@
 extends RefCounted
 
-## 剧情／事件模型的词汇表：opcode、触发条件、地图滤镜、镜头模式等枚举，以及全部数值常量。
-## 每条常量的出处写在注释里（原生函数名 + 行号）；行为模块只消费这里的名字，不另抄数字。
+## 剧情／事件模型的词汇表：opcode、触发条件、地图滤镜、镜头模式等枚举与固定协议常量。
+## 可变内容规则由资源目录注入，不在词汇表里硬编码。
 ## 放在最底层：`story_rules.gd` 与所有行为模块都 `extends` 它，所以各模块里可直接写名字。
 
 ## Original native-chain event model, independent of scenes and persistence.
@@ -32,29 +32,6 @@ const QuestLogModel = preload("res://engine/data/quests/quest_log.gd")
 ## 折成秒一律乘 `FramePacing.NATIVE_FRAME_SECONDS`（原生默认档 50 ms/帧，
 ## `EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → 50 ms；`EFC_thrPLAY:3-5`）。
 const STANDARD_PROGRESS_POINTS_MAX := 99000
-
-## 未知岛（原生 `Game_saveRefresh` / `Game_saveIsRefresh`）：岛群是 m97..m121 这 25 张图，
-## 「今天的岛」= 两组各 5 件的货架 + 25 张图的每日宝箱是否还在。日界按原生口径：
-## 时间 +12 小时再比日期（跨天即刷新）。
-const ISLAND_MAP_FIRST := 97
-const ISLAND_MAP_LAST := 121
-const ISLAND_STOCK_SIZE := 5
-const ISLAND_DAY_SHIFT_SECONDS := 43200
-const ISLAND_DAY_SECONDS := 86400
-## 原生道具组号（`Item_stdSet` 的第二参）：2 = 装备、4 = 技能书。
-const ITEM_GROUP_EQUIPMENT := 2
-const ITEM_GROUP_BOOK := 4
-## 货架组号（`shops.tres` 与 `buy_groups()` 用的编号，和道具的 `type` 不是一套）：
-## 1 = 装备货架、3 = 技能书货架。97 号地图这两组在 shops.tres 里标成 dynamic。
-const ISLAND_SHELF_EQUIPMENT := 1
-const ISLAND_SHELF_BOOKS := 3
-## 书货架只收「没有品级」的书：`Game_saveRefresh` 遍历第 4 组时，只有
-## `Item_datBasic` 回来后 `kind_specific_84_bits == 0` 的记录才进候选表（记录字节 0x84）。
-## 这一位在书上是 `grade_index`；其余品级的书原表没有购买价（字段为空 → 0），
-## 抽进店也只能拒绝成交（`Field_Item_Buy_Price` ≤ 0 → msg 80）。
-const ISLAND_SHELF_BOOK_GRADE := 0
-## 原生 `Map_boxSetData` 把这三张岛图的宝箱强制记成「不存在」（数据上它们本来也没有宝箱物件）。
-const ISLAND_BOX_FORCED_MISSING := [100, 101, 102]
 
 ## `Param_stdSET@0x76B5C` 的累加常数：第 n 级需要 `20 × n` 点，满 99 级时本级阈值为 1980
 ## （`20 × 99`，也是 `Param_stdSET` 溢出分支写死的两个值）。

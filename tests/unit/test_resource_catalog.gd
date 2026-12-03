@@ -75,6 +75,18 @@ func test_invalid_mix_stone_scale_is_reported() -> void:
 	catalog.free()
 
 
+func test_invalid_island_rules_are_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	var rules: IslandRules = AssetCatalog.island_rules.duplicate(true) as IslandRules
+	rules.stock_size = 0
+	catalog.island_rules = rules
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid island rules: 未知岛货架数量无效"],
+		"无效的未知岛配置会在启动时明确报告")
+	assert_push_error("Invalid island rules: 未知岛货架数量无效")
+	catalog.free()
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -255,6 +267,7 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.text_translation.add_message("custom/example.fxt:1", "fixture")
 	catalog.sprite_origins = SpriteOrigins.new()
 	catalog.sprite_origins.origins = {"fixture/frame-000": Vector2i(3, 5)}
+	catalog.island_rules = AssetCatalog.island_rules
 	add_child_autofree(catalog)
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
@@ -265,13 +278,16 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 
 func test_missing_text_startup_configuration_is_reported() -> void:
 	var no_provider := ResourceCatalog.new()
+	no_provider.island_rules = AssetCatalog.island_rules
 	add_child_autofree(no_provider)
 	assert_push_error("Text source provider is not configured")
 	var no_translation := ResourceCatalog.new()
+	no_translation.island_rules = AssetCatalog.island_rules
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
 	var no_origins := ResourceCatalog.new()
+	no_origins.island_rules = AssetCatalog.island_rules
 	no_origins.text_source_provider = FixtureTextSourceProvider
 	no_origins.text_translation = Translation.new()
 	add_child_autofree(no_origins)

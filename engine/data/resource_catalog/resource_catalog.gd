@@ -1,9 +1,10 @@
 extends Node
-## 资源目录（autoload AssetCatalog）：图片、音频、玩法数据与统一文本的唯一入口。
+## 资源目录（autoload AssetCatalog）：图片、音频、玩法数据、可变规则与统一文本的唯一入口。
 ## 启动时注册 zh_CN 翻译资源，退出时移除。
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
+const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
@@ -46,6 +47,7 @@ const CELL := 16.0
 @export var wild_skill_tables: Resource
 @export var box_drop_tables: Resource
 @export var music_rules: Resource
+@export var island_rules: IslandRules
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}
@@ -81,7 +83,7 @@ var _sprite_frames_loaded := false
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
 ## 任务与事件文本由注入的提供者装载，其他文本按配置的前缀表装载（颜色与换行随正文保存在翻译资源里）、
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
-## 音频按编号扫 `audio/ogg`。
+## 音频按编号扫 `audio/ogg`，未知岛规则由 `IslandRules` 配置并在启动时校验。
 func _ready() -> void:
 	for stone_id: int in monster_mix_stone_scales:
 		if stone_id < 0 or stone_id >= ItemKind.ID_SCALE or monster_mix_stone_scales[stone_id] <= 0:
@@ -99,6 +101,13 @@ func _ready() -> void:
 			if key != "guard" and key != "cooldown":
 				_report_error("Invalid battle action override field: %s" % key)
 				return
+	if island_rules == null:
+		_report_error("Island rules are not configured")
+		return
+	var island_error := island_rules.validation_error()
+	if not island_error.is_empty():
+		_report_error("Invalid island rules: %s" % island_error)
+		return
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
 		return
