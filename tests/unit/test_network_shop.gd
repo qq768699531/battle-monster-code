@@ -38,6 +38,9 @@ class FixtureWorld extends RefCounted:
 	func load_event(_id: int) -> Dictionary:
 		return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}
 
+	func has_event(id: int) -> bool:
+		return id == 0
+
 
 ## NET 页的宿主（`menu_view`）在测试里只留确认时真正用到的接口。
 class FakeHost extends Control:

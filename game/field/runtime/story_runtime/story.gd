@@ -172,12 +172,9 @@ func _load(method: String, argument: Variant = null) -> Dictionary:
 	return _native_numbers(value)
 
 
-## 事件表里有没有这一号（原生 `Evt_stdSTYLE:20` 的 `JC_memGET(...) == nullptr`）：
-## provider 没有这项查询能力时按「存在」处理，让 `_load` 走原来的报错路径，不静默吞掉缺表。
+## 事件表里有没有这一号（原生 `Evt_stdSTYLE:20` 的 `JC_memGET(...) == nullptr`）。
 func _has_event(id: int) -> bool:
-	if _provider != null and _provider.has_method("has_event"):
-		return bool(_provider.call("has_event", id))
-	return true
+	return bool(_provider.call("has_event", id))
 
 
 ## 读不到事件资源时的收尾（原生 `Evt_stdINIT:33-38`）：`Evt_stdSTYLE` 返回 0 →
