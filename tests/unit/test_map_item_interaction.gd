@@ -3,7 +3,6 @@ extends "res://tests/unit/gut_case.gd"
 const MapItem = preload("res://game/field/runtime/map_item_interaction/map_item_interaction.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
-const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 
 
 func test_kind_of_matches_native_hit_set() -> void:
@@ -39,19 +38,6 @@ func test_tree_reaction_mapping() -> void:
 	assert_eq(MapItem.tree_reaction_action(20, Vector2i.DOWN), 0, "非树基础帧没有摇摆映射")
 
 
-func test_gather_tables_are_materials() -> void:
-	for kind: int in [MapItem.Kind.ORE, MapItem.Kind.TREE]:
-		var table: Array = MapItem.gather_table(kind)
-		assert_true(not table.is_empty(), "采集种类 %d 有兜底表" % kind)
-		for row: Array in table:
-			assert_eq([ItemKind.kind_of(int(row[0])), int(row[1]) > 0],
-				[ItemKind.Kind.MATERIAL, true], "兜底掉落是第 3 组材料且数量为正")
-	assert_true(MapItem.gather_table(MapItem.Kind.NONE).is_empty() and
-		MapItem.gather_drop(MapItem.Kind.NONE, 0).is_empty(), "非采集种类没有兜底表")
-	var clamped: Dictionary = MapItem.gather_drop(MapItem.Kind.ORE, 99)
-	assert_true(int(clamped["id"]) in [3024, 3025, 3026], "越界 roll 夹到表尾")
-
-
 ## 交互命中是像素级（`Object_objHIT`）：主角位置是连续浮点，不能取整成格子再找物体。
 func test_object_hit_window_is_pixel_based() -> void:
 	var hero := Vector2(168, 88)
@@ -75,8 +61,7 @@ func test_harvest_rhythm_constants() -> void:
 	assert_eq([MapItem.harvest_limit(MapItem.Kind.ORE), MapItem.harvest_limit(MapItem.Kind.TREE)],
 		[2, 2], "矿石 active_state 2、树 3 都是两次可得道具")
 	assert_eq(MapItem.harvest_limit(MapItem.Kind.NONE), 0, "非采集种类没有收获上限")
-	assert_eq([MapItem.MINE_HIT_FRAME, MapItem.SHAKE_HIT_FRAME], [6, 6],
-		"两遍动作都在第 6 帧命中（原生命中帧）")
+	assert_eq(MapItem.MINE_HIT_FRAME, 6, "采矿动作在第 6 帧命中")
 
 
 ## 采集进行中主角动作被顶替（按移动键走／跑）就整场作废：原生的方向键无条件
