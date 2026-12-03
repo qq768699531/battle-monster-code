@@ -632,6 +632,20 @@ func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
 	assert_eq(hit_counts, [2, 2, 2], "本体和分身每次命中各自的目标")
 	assert_eq(cloned_targets, [1, 2], "第一目标由本体处理，其余由分身处理")
 
+
+func test_skill_hit_uses_per_frame_code_for_recoil() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].species = 17
+	battle.balls[3].max_hp = 10000
+	battle.balls[3].hp = 10000
+	battle.balls[3].pending = 100
+	var result: Dictionary = battle.act("skill", 0,
+		{17: {AniAction.Clip.SKILL: 20, AniAction.Clip.CLONE_B: 20}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_eq(int(battle.balls[3].hp), 9900, "后续 49 号命中消费施术者的残余伤害池")
+
 ## 状态槽按行动 tick（原生 Battle_Delay_Proc）：3 → 2 → 1 → 清；12／13 只在普攻后、14–17 只在技能后。
 func test_status_ids_tick_per_action() -> void:
 	var battle = Battle.new(_battle_enemies(), _battle_party(),

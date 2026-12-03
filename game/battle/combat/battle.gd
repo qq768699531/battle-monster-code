@@ -1097,7 +1097,7 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## 清掉；中毒档位由 `Param_dmgPOISON` 自己递减。所以这里不再逐回合动 `ball.statuses`。
 ## `Param_dmgBASIC2` 消费目标的 PINFO 伤害／治疗池；施术者的池非空时也消费一次。
 func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
-		pool: Dictionary, healing_pool: Dictionary) -> Array:
+		pool: Dictionary, healing_pool: Dictionary, normal_skill_pool := false) -> Array:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	var critical := _roll(100) < _critical_chance(attacker, defender, _strength(attacker, defender))
@@ -1117,6 +1117,9 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var healing_base := healing_budget * absi(percent) / 100
 		var bonus := critical_bonus if pass_index == 0 else 0
 		var damage := damage_base + damage_base * bonus / 100
+		if normal_skill_pool and pass_index == 0 and \
+				ball.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
+			damage = 1
 		var healing := healing_base + healing_base * bonus / 100
 		pool[index] = damage_budget - damage_base
 		healing_pool[index] = healing_budget - healing_base
@@ -1128,7 +1131,8 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var damage_applied := previous - int(ball.hp)
 		if damage_applied > 0:
 			output.append({"target": index, "damage": damage_applied,
-				"critical": critical and pass_index == 0, "speed_loss": 0})
+				"critical": critical and pass_index == 0, "speed_loss": 0,
+				"skill": pass_index == 0, "strength": _strength(attacker, defender)})
 		var after_damage := int(ball.hp)
 		ball.hp = mini(int(ball.max_hp), int(ball.hp) + healing)
 		var healing_applied := int(ball.hp) - after_damage
@@ -1576,11 +1580,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				if bool(clone.get("skip_first", false)):
 					target = candidates[0]
 	var attack_targets: Array = candidates if hits_all or target_all else [target]
-	# 物种的技能码（原生 `Battle_Monster_procSkill` 的返回值 = `Param_dmg2SKILL` 的 `n0x31`）：
-	# 它既是 `Param_dmg2SKILL` 的 `switch` 键，也是这条状态占的主动效果槽号。
+	# 初始化技能池使用物种的 procSkill 返回值；命中时的 switch 键由各帧的 skill_code 决定。
 	var status_code := BattleActionProfile.status(species) if skill else 0
 	var status_only := MODELED_STATUS.has(status_code)
-	var percent_hp := PERCENT_HP_CODES.has(status_code)
 	var pool: Dictionary = {}
 	var healing_pool: Dictionary = {}
 	if action != "guard" and not status_only:
@@ -1622,14 +1624,17 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			for hit: Dictionary in timeline[index]["hits"]:
 				if int(hit["frame"]) != int(timeline[index]["counter"]):
 					continue
+				var recorded_skill_code := BattleActionProfile.skill_code(hit) if skill else 0
+				var skill_code := status_code if recorded_skill_code == \
+					BattleSpeciesTable.SKILL_CODE_UNRECORDED else recorded_skill_code
 				var hit_targets: Array = candidates if bool(hit["all"]) else [target]
 				for hit_target: int in hit_targets:
-					if status_only:
-						hits.append(_skill_status_hit(actor_index, hit_target, status_code,
-							BattleActionProfile.skill_code(hit)))
-					elif percent_hp:
-						hits.append_array(_percent_hp_hit(actor_index, hit_target, status_code,
-							int(hit["percent"]), pool, healing_pool))
+					if MODELED_STATUS.has(skill_code):
+						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
+							recorded_skill_code))
+					elif PERCENT_HP_CODES.has(skill_code):
+						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,
+							int(hit["percent"]), pool, healing_pool, status_code == 0))
 					else:
 						hits.append(_hit(actor_index, hit_target, skill, int(hit["percent"]),
 							pool, bool(hit["behind"])))
