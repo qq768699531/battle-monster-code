@@ -156,6 +156,7 @@ var service_page := ServicePage.NONE
 ## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 冻结野外与各视图，页面收起恢复。
 ## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
+var _island_box_transaction_pending := false
 var dialogue: Dictionary = {}
 var dialogue_index := 0
 ## 原生 Evt_scr 全屏字幕（opcode 4）与流派选择（opcode 32）各占一个模态层。
@@ -652,7 +653,7 @@ func _sync_exp_bonus_hud(style: int) -> void:
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。
 ## 返回到处保持幂等——任何分支都只影响自己的部分。
 func advance(delta: float) -> void:
-	if _story_error:
+	if _story_error or _island_box_transaction_pending:
 		return
 	# 原生 `Object_procRUN:13`：事件执行中（`EvtData.step_index > 0`）且暂停位（`EvtData+12`，
 	# 事件 opcode 22 的首个参数）恰为 1 时，整轮对象池推进被跳过——帧位移
@@ -3873,6 +3874,11 @@ func _close_battle() -> void:
 
 ## 野外输入层的开关（不是窗口焦点）：开 Prime 页时置 false，页面收起时由 Main 置回 true。
 ## 置 false 只冻结野外与各视图，不改已推进的状态。
+func set_island_box_pending(value: bool) -> void:
+	_island_box_transaction_pending = value
+	set_focused(not value)
+
+
 func set_focused(value: bool) -> void:
 	focused = value
 	_actors.set_monster_running(value and not menu_open and not book_open and not save_open and not service_open() and

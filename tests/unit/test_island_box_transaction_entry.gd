@@ -43,8 +43,8 @@ class FixtureField extends Node2D:
 	var focused := true
 	var completed := 0
 
-	func set_focused(value: bool) -> void:
-		focused = value
+	func set_island_box_pending(value: bool) -> void:
+		focused = not value
 
 	func prepare_island_box(saved: Dictionary, _map: int, _tile: Vector2i,
 			_interior: bool) -> Dictionary:

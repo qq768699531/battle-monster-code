@@ -802,7 +802,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				_runtime.set_warning(1, "宝箱未领取：%s。请重新进入未知岛。" %
 					str(settled.result.get("message", "")))
 				return
-			_field.set_focused(true)
+			_field.set_island_box_pending(false)
 			return
 		_island_box_recovering = false
 		_pending_local_action = {"action": "network-time", "slot": slot}
@@ -1058,7 +1058,7 @@ func _island_box_fail(message: String) -> void:
 			_return_to_title()
 			_runtime.set_warning(1, message + " 请进入网络页恢复宝箱事务。")
 		else:
-			_field.set_focused(true)
+			_field.set_island_box_pending(false)
 			MessageStack.say(message)
 		return
 	var slot := int(_pending_local_action.get("slot", -1))
@@ -1361,7 +1361,7 @@ func _field_effect_requested(resource_id: int) -> void:
 func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
 	if _field == null or _island_box_live:
 		return
-	_field.set_focused(false)
+	_field.set_island_box_pending(true)
 	_island_box_live = true
 	_island_box_journal_saved = false
 	_island_box_auth_retried = false

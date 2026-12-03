@@ -84,6 +84,9 @@ class FakeBattleDriver extends RefCounted:
 class BoxActors extends Node2D:
 	var opened := false
 
+	func set_monster_running(_value: bool) -> void:
+		pass
+
 	func has_unopened_box(_tile: Vector2i) -> bool:
 		return not opened
 
@@ -435,6 +438,10 @@ func test_island_box_preview_preserves_home_location_and_live_progress() -> void
 	field._resources = provider
 	var actors := BoxActors.new()
 	field._actors = actors
+	story.progress.parameter[Story.EXP_BONUS_KEY] = 10000
+	field.set_island_box_pending(true)
+	field.advance(1.0)
+	assert_eq(story.progress.parameter[Story.EXP_BONUS_KEY], 10000)
 	var result: Dictionary = field.prepare_island_box(saved, 97, Vector2i.ZERO, false)
 	assert_true(result.ok)
 	assert_eq(result.base.mapId, saved.mapId)
@@ -445,6 +452,7 @@ func test_island_box_preview_preserves_home_location_and_live_progress() -> void
 	assert_eq(result.rewarded.openedBoxes, saved.openedBoxes)
 	assert_eq(story.progress.inventory["1003"], 1)
 	assert_false(actors.opened)
+	field.set_island_box_pending(false)
 	assert_true(field.finish_island_box(97, Vector2i.ZERO, result.item, result.added))
 	assert_eq(story.progress.inventory, result.rewarded.inventory)
 	assert_true(actors.opened)
