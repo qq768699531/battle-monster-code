@@ -4,6 +4,7 @@ const IslandRulesConfig = preload("res://game/field/runtime/story_runtime/island
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const MAX_INVENTORY_ID := "9223372036854775807"
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
 ## 上游是 `story_defs.gd`（常量、枚举、模型 preload）；宿主 `StoryRuntime` 继承本类，
@@ -332,10 +333,17 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	for key in ["inventory", "warpEnabled", "warpPassed"]:
 		if not p.get(key) is Dictionary:
 			return false
+		var inventory_ids := {}
 		for entry: Variant in p[key]:
 			if not _numeric_key(entry):
 				return false
 			if key == "inventory":
+				var item_id := _canonical_numeric_key(entry)
+				if item_id.length() > MAX_INVENTORY_ID.length() or \
+						(item_id.length() == MAX_INVENTORY_ID.length() and item_id > MAX_INVENTORY_ID) or \
+						inventory_ids.has(item_id):
+					return false
+				inventory_ids[item_id] = true
 				if not _uint(p[key][entry]):
 					return false
 			elif not p[key][entry] is bool:

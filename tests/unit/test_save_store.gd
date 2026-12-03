@@ -92,6 +92,27 @@ func test_quest_counts_follow_live_progress_not_the_saved_file() -> void:
 	_cleanup(directory)
 
 
+func test_inventory_keys_are_unambiguous_and_representable_in_saved_progress() -> void:
+	var directory := "user://inventory-key-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	progress.inventory = {"0003004": 2, "9223372036854775807": 1}
+	assert_eq(store.save(0, progress), OK, "合法前导零和整数上限可往返")
+	assert_eq(store.load_slot(0).progress.inventory, progress.inventory)
+	progress.inventory = {"3004": 2, "0003004": 3}
+	assert_eq(store.save(0, progress), ERR_INVALID_DATA, "同一物品不能以不同键重复计数")
+	progress.inventory = {"9223372036854775808": 1}
+	assert_eq(store.save(0, progress), ERR_INVALID_DATA, "超过整数上限的键不能转换成其他物品")
+	var config := ConfigFile.new()
+	assert_eq(config.load(store.slot_path(0)), OK)
+	config.set_value("save", "progress", progress)
+	assert_eq(config.save(store.slot_path(0)), OK)
+	assert_eq(store.load_slot(0).status, "error", "损坏文件不可视为有效存档")
+	_cleanup(directory)
+
+
 func test_interrupted_replacement_recovers_previous_save_and_delete_removes_backup() -> void:
 	var directory := "user://native-save-interrupt-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
