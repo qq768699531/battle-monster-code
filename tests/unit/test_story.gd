@@ -402,6 +402,20 @@ func test_map_box_uses_world_resource_provider() -> void:
 	story.dispose()
 
 
+func test_box_drop_can_be_prepared_before_applying() -> void:
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
+	var story = _story(provider)
+	var before: Dictionary = story.progress.duplicate(true)
+	var prepared: Dictionary = story.draw_box_drop(false)
+	assert_true(prepared.ok)
+	assert_eq(story.progress, before, "抽取奖励不会提前开启宝箱或修改背包")
+	var result: Dictionary = story.apply_box_drop(7, prepared.item)
+	assert_true(result.ok and result.added and story.box_opened(7))
+	assert_eq(int(story.progress.inventory["1003"]), 5)
+	assert_false(story.apply_box_drop(7, prepared.item).ok, "同一宝箱不能重复结算")
+
+
 ## T-C2 任务槽：`ParamData.quests[11]`（槽 0 公会任务、1..10 普通任务）的接取／推进／完成，
 ## 判定照 `Qst_stdQuest`（前置／公会档／事件号区间）与 `Qst_stdEmpty` 的区间选择。
 func test_quest_slots() -> void:

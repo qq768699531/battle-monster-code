@@ -244,6 +244,13 @@ func open_box(map_id: int, interior: bool) -> Dictionary:
 		return {"ok": false, "error": "存档尚未载入"}
 	if box_opened(map_id):
 		return {"ok": false, "error": "该地图的宝箱已经开过"}
+	var drop := draw_box_drop(interior)
+	if not drop.get("ok", false):
+		return drop
+	return apply_box_drop(map_id, drop.item)
+
+
+func draw_box_drop(interior: bool) -> Dictionary:
 	if _story._provider == null or not _story._provider.has_method("load_box_drops"):
 		push_error("资源接口缺少 load_box_drops")
 		return {"ok": false, "error": "资源接口缺少 load_box_drops"}
@@ -257,7 +264,17 @@ func open_box(map_id: int, interior: bool) -> Dictionary:
 		return {"ok": false, "error": table_error}
 	var table: Array = tables.interior if interior else tables.outdoor
 	var row: Array = table[_story._roll(table.size())]
-	var drop := {"id": int(row[0]), "count": int(row[1])}
+	return {"ok": true, "item": {"id": int(row[0]), "count": int(row[1])}}
+
+
+func apply_box_drop(map_id: int, drop: Dictionary) -> Dictionary:
+	if _story._disposed or _story.progress.is_empty():
+		return {"ok": false, "error": "存档尚未载入"}
+	if box_opened(map_id):
+		return {"ok": false, "error": "该地图的宝箱已经开过"}
+	if not drop.get("id") is int or int(drop.id) < 0 or not drop.get("count") is int or \
+			int(drop.count) <= 0:
+		return {"ok": false, "error": "宝箱奖励无效"}
 	var boxes: Array = _story.progress.get("openedBoxes", [])
 	boxes.append(map_id)
 	boxes.sort()

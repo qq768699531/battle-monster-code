@@ -465,6 +465,14 @@ func open_box(map_id: int, interior: bool) -> Dictionary:
 	return _inventory.open_box(map_id, interior)
 
 
+func draw_box_drop(interior: bool) -> Dictionary:
+	return _inventory.draw_box_drop(interior)
+
+
+func apply_box_drop(map_id: int, drop: Dictionary) -> Dictionary:
+	return _inventory.apply_box_drop(map_id, drop)
+
+
 func pending_area_action() -> bool:
 	return _events.pending_area_action()
 
