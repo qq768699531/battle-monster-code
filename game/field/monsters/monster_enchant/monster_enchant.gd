@@ -15,15 +15,31 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 ## - 资料条 `Game_Monster_DrawInfo1` @ (94, 92) 212×29：等级条 (97, 96) 68×7、
 ##   亲密度条 (97, 110) 68×7、名字 (169, 108)；
 ## - 确认框（子状态 1）面板 (94, 22) 212×99，两个 112×18 按钮 @ (144, 33)／(144, 66)，
-##   分隔线 (97, 93) 206×1，`msg 125` + 概率 @ (106, 102)，`msg 126` + 费用 100 @ (203, 102)；
+##   分隔线 (97, 93) 206×1，淡黄标签 `msg 125`／`126` @ (106, 102)／(203, 102)；
+##   白色概率数字右上锚点 (171, 104)，费用框 (249, 103) 44×9，图标及小号数字顶边 105；
 ## - 强化剂表（子状态 2）面板 (94, 43) 212×78，6 格 @ (97 + 32c, 46)，分隔线 (97, 78)，
-##   名称 (103, 82)、说明 (106, 95)；
+##   名称 (103, 82)、说明 (106, 95)；物品栏和说明共用外框，说明组件不另画边框；
 ## - 子状态 3／4／5 复用精灵表 + `Game_Monster_DrawInfo2`（`msg 106`／`108`／`110`）。
+## 下半部的圆环与精灵从 (142, 172)/(142, 204) 移至中央；材料行位于 (205, 140)/(205, 175)。
+## 结算时圆环回到左侧，右侧显示结果资料；复用合成页的结果动画。
+## 强化期间沿用合成页的圆环旋转：`RunPlayer` 在 1.25 秒内转一周，返回选择页时归零。
+## 成功／失败爆点与成功震屏由基类共用，返回时同时停止并复位震屏。
 ##
 ## 关窗（`Game_Monster_Enchant_mRun` 相位 −4）回 `GAME_STATE_MONSTER_LIST`(21) 且 `transition = 1`
 ## ——关窗只是回上一页，不是回野外。
 
 signal completed
+signal effect_requested(resource_id: int)
+
+const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
+const EMPTY_SLOT_MESSAGE := 120
+const PORTRAIT_DIRECTION := 2
+## `Game_Monster_Enchant_Draw` 结算失败／成功调用 `EFC_mdaPlayEFFECT(120/121)`。
+const FAILED_SOUND := 120
+const SUCCEEDED_SOUND := 121
 
 ## `GameData.current_state_index_bits + 1`（原生 `current_state_index_bits[1]`）的六个子状态。
 enum Phase {
@@ -49,6 +65,21 @@ var choice := Choice.ITEM
 var selected_super := false
 ## `ItemData.selected_enchant_item_1` 的定义号，−1 表示没选。
 var orb_index := -1
+var _result_tween: Tween
+
+@onready var ring: Sprite2D = $Body/Ring
+@onready var result_effect: Node2D = $Body/Effect
+@onready var run_player: AnimationPlayer = $RunPlayer
+@onready var primary_material: ItemCell = $Body/Materials/Primary
+@onready var secondary_material: ItemCell = $Body/Materials/Secondary
+@onready var result_name: Control = $Body/Outcome/Name
+@onready var item_grid: Control = $Body/Items/Grid
+@onready var item_panel: Panel = $Body/Items/Panel
+@onready var item_description: Panel = $Body/Items/Info
+@onready var percent_label: Control = $Body/Confirm/PercentLabel
+@onready var fee_label: Control = $Body/Confirm/FeeLabel
+@onready var percent_amount: Control = $Body/Confirm/Percent
+@onready var fee_amount: CurrencyAmount = $Body/Confirm/Fee
 
 
 func _ready() -> void:
@@ -58,6 +89,8 @@ func _ready() -> void:
 	$Window/Content/Body/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
 	$Window/Content/Body/Items/Grid.focused.connect(_on_item_focused)
 	$Window/Content/Body/Items/Grid.activated.connect(_select_item)
+	$Window/Content/Body/EnchantButton.pressed.connect(_press_enchant)
+	$Window/Content/Body/Effect.animation_finished.connect(_effect_finished)
 
 
 func present(story: Object, assets: Node) -> void:
@@ -78,6 +111,8 @@ func present(story: Object, assets: Node) -> void:
 	$Window/Content/Body/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
 	$Window/Content/Body/Confirm/Percent.configure(assets)
 	$Window/Content/Body/ListCount.configure(assets)
+	$Window/Content/Body/EnchantFooter.configure_option(assets, 6)
+	_configure_result_footer(assets)
 	_monsters = SaveData.monsters(story.progress)
 	_rebuild_items()
 	_refresh()
@@ -100,6 +135,7 @@ func handle_key(key: String) -> bool:
 		_:
 			# 子状态 4／5：`-16`／`-5` 都只回子状态 0。
 			if key == "Enter" or key == "Space" or key == "Escape" or key == "Backspace":
+				_reset_animation()
 				sub_state = Phase.MONSTER
 				_refresh()
 				return true
@@ -174,6 +210,8 @@ func _key_item(key: String) -> bool:
 
 ## `48`／−5 选精灵：`brain_current >= brain_limit` 时只弹 `msg 127`，否则进确认框。
 func _choose_monster() -> void:
+	if cursor < 0 or cursor >= _monsters.size():
+		return
 	var monster: Dictionary = _monsters[cursor]
 	if int(monster["brainCurrent"]) >= int(monster["brainLimit"]):
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_FULL)
@@ -183,6 +221,11 @@ func _choose_monster() -> void:
 	selected_super = false
 	orb_index = -1
 	_refresh()
+
+
+func _press_enchant() -> void:
+	if not _closing and not is_transitioning() and sub_state == Phase.MONSTER:
+		_choose_monster()
 
 
 ## 子状态 1 的 `-5`：选项 0 → 强化剂表；选项 1 先查钱（`> 99`）再查强化剂（`_IsProc`）。
@@ -213,10 +256,42 @@ func _run_finished(animation: StringName) -> void:
 	_resolve()
 
 
+func _effect_finished() -> void:
+	result_effect.hide()
+
+
+func _reset_animation() -> void:
+	$RunPlayer.stop()
+	_stop_screen_shake()
+	if _result_tween != null and _result_tween.is_valid():
+		_result_tween.kill()
+	$Window/Content/Body/Ring.position.x = 142.0
+	ring.rotation = 0.0
+	$Window/Content/Body/Portrait.position.x = 142.0
+	$Window/Content/Body/Portrait.scale = Vector2.ONE
+	$Window/Content/Body/Materials.modulate.a = 1.0
+	result_effect.clear()
+	result_effect.hide()
+
+
 ## `Game_Monster_Enchant_Proc`：掷骰加成 → 扣强化剂 → 扣钱 → 判定 → `Ball_stdBrain` → 存档。
 func _resolve() -> void:
 	var monster: Dictionary = _monsters[cursor]
 	var species: MonsterDefinition = _catalog().monster(int(monster["species"]))
+	if species == null:
+		push_error("强化精灵的物种定义不存在：%s" % monster["species"])
+		_reset_animation()
+		sub_state = Phase.CONFIRM
+		_refresh()
+		return
+	if _money() < MonsterGrowth.FEE or not _ready_to_enhance(monster) or \
+			(orb_index >= 0 and _owned(_orb_item_id()) < 1):
+		push_error("强化结算时金币或强化剂不足，未执行强化。")
+		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_SHORTAGE)
+		_reset_animation()
+		sub_state = Phase.CONFIRM
+		_refresh()
+		return
 	var percent := MonsterGrowth.percent(int(monster["brainCurrent"]),
 		orb_index if orb_index >= 0 else -1)
 	var bonus := MonsterGrowth.ability_bonus(_ability(), MonsterGrowth.grade_of(species),
@@ -226,9 +301,25 @@ func _resolve() -> void:
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_BONUS, [bonus])
 	var need := MonsterGrowth.enhancer_requirement(species, int(monster["brainCurrent"]),
 		_super_ready(), AssetCatalog.default_enhancer_item_indexes())
-	_story.consume_item(int(need["id"]), int(need["count"]))
+	var inventory: Dictionary = _story.progress["inventory"]
+	var inventory_before := inventory.duplicate(true)
+	if not _story.consume_item(int(need["id"]), int(need["count"])):
+		push_error("强化剂扣除失败，未执行强化。")
+		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_SHORTAGE)
+		_reset_animation()
+		sub_state = Phase.CONFIRM
+		_refresh()
+		return
 	if orb_index >= 0 and _orb_item_id() >= 0:
-		_story.consume_item(_orb_item_id(), 1)
+		if not _story.consume_item(_orb_item_id(), 1):
+			inventory.clear()
+			inventory.merge(inventory_before)
+			push_error("强化宝珠扣除失败，未执行强化。")
+			MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_SHORTAGE)
+			_reset_animation()
+			sub_state = Phase.CONFIRM
+			_refresh()
+			return
 	_story.progress["parameter"]["moneyBalance"] = maxi(0, _money() - MonsterGrowth.FEE)
 	selected_super = false
 	orb_index = -1
@@ -237,8 +328,14 @@ func _resolve() -> void:
 	MonsterGrowth.apply_brain(monster, success)
 	sub_state = Phase.SUCCEEDED if success else Phase.FAILED
 	completed.emit()
+	effect_requested.emit(SUCCEEDED_SOUND if success else FAILED_SOUND)
 	_rebuild_items()
 	_refresh()
+	_play_result_effect(result_effect, success)
+	if success:
+		_shake_screen()
+	_result_tween = _animate_result($Window/Content/Body/Ring, $Window/Content/Body/Portrait,
+		$Window/Content/Body/Outcome, 142.0)
 
 
 ## `Game_Monster_Enchant_GetJewel` 的槽 0：超级强化剂还在包里才算选中，否则回默认强化剂。
@@ -271,7 +368,7 @@ func _toggle_item() -> void:
 
 func _monster_focused(_index: int) -> void:
 	if sub_state == Phase.MONSTER:
-		_refresh_info()
+		_refresh()
 
 
 func _monster_activated() -> void:
@@ -315,6 +412,7 @@ func _refresh() -> void:
 	$Window/Content/Body/ListStrip.visible = $Window/Content/Body/ListFrame.visible
 	$Window/Content/Body/ListMoney.visible = $Window/Content/Body/ListFrame.visible
 	$Window/Content/Body/ListCount.visible = $Window/Content/Body/ListFrame.visible
+	$Window/Content/Body/MonsterGrid.visible = $Window/Content/Body/ListFrame.visible
 	$Window/Content/Body/Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
 	$Window/Content/Body/Confirm.visible = sub_state == Phase.CONFIRM
 	$Window/Content/Body/Items.visible = sub_state == Phase.ITEM
@@ -324,15 +422,25 @@ func _refresh() -> void:
 	$Window/Content/Body/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
 		else Color("#186385")
 	$Window/Content/Body/Confirm/Option1/Outer.modulate = $Window/Content/Body/Confirm/Option1/Inner.modulate
-	$Window/Content/Body/Confirm/Percent.present(str(MonsterGrowth.percent(_brain_current(),
-		orb_index if orb_index >= 0 else -1)))
+	$Window/Content/Body/Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(),
+		orb_index if orb_index >= 0 else -1))
 	$Window/Content/Body/Confirm/Fee.present(MonsterGrowth.FEE)
 	$Window/Content/Body/ListMoney.present(_money())
-	$Window/Content/Body/ListCount.present("%d/%d" % [mini(_monsters.size(), MONSTER_COLUMNS),
-		_monsters.size()])
+	$Window/Content/Body/ListCount.present("%d/%d" % [_monsters.size(),
+		SaveData.monster_capacity(_story.progress)])
+	$Window/Content/Body/ListCount.modulate = Color("#F0A030")
+	$Window/Content/Body/Subtitle.modulate = Color("#F0F0A0")
+	$Window/Content/Body/EnchantFooter.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
+	$Window/Content/Body/EnchantButton.visible = $Window/Content/Body/EnchantFooter.visible
+	result_footer.visible = sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()
+	_refresh_lower()
+
+
+func _monster_slot_capacity() -> int:
+	return SaveData.monster_capacity(_story.progress)
 
 
 ## 出战位（`partyOrder` 里的下标）画角标。
@@ -355,6 +463,12 @@ func _refresh_info() -> void:
 	if species != null:
 		name = _monster_name(species, int(monster.get("nickname", -1)))
 	$Window/Content/Body/Info/Name.text = name
+	$Window/Content/Body/Info/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
+	$Window/Content/Body/Info/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+	var grade := int(species.attribute_entry) if species != null else -1
+	var rarity := $Window/Content/Body/Info/Rarity as TextureRect
+	if grade >= 0 and grade < GRADE_STRIP_WIDTHS.size():
+		_set_rarity(rarity, grade)
 	$Window/Content/Body/Info/Level/Number.present(str(int(monster.get("level", 0))))
 	$Window/Content/Body/Info/Brain/Number.present("%d/%d" % [int(monster.get("brainCurrent", 0)),
 		int(monster.get("brainLimit", 0))])
@@ -370,6 +484,77 @@ func _refresh_info() -> void:
 	$Window/Content/Body/Info/Result.visible = not result.is_empty()
 	for node: Control in [$Window/Content/Body/Info/Name, $Window/Content/Body/Info/Level, $Window/Content/Body/Info/Brain]:
 		node.visible = result.is_empty()
+	rarity.visible = result.is_empty() and grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
+
+
+func _set_rarity(rarity: TextureRect, grade: int) -> void:
+	var left := 0
+	for index in range(grade):
+		left += GRADE_STRIP_WIDTHS[index]
+	rarity.texture = _frame_slice(4, Rect2(left, 0, GRADE_STRIP_WIDTHS[grade], 10))
+	rarity.size.x = GRADE_STRIP_WIDTHS[grade]
+
+
+func _frame_slice(frame: int, region: Rect2) -> Texture2D:
+	var sheet: Texture2D = _assets.load_window_frame(frame)
+	if sheet == null:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = region
+	return atlas
+
+
+func _refresh_lower() -> void:
+	var monster: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
+	var species: MonsterDefinition = _catalog().monster(int(monster["species"])) \
+		if not monster.is_empty() else null
+	$Window/Content/Body/Ring.texture = _assets.load_sprite("obj/ui_eff/frame-000")
+	var portrait: Node2D = $Window/Content/Body/Portrait
+	portrait.visible = species != null
+	if species != null:
+		portrait.present(MonsterAnimation.battle_identity(int(monster["species"])),
+			AniAction.Clip.IDLE, PORTRAIT_DIRECTION)
+	var materials: Control = $Window/Content/Body/Materials
+	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
+	materials.visible = not result
+	$Window/Content/Body/Outcome.visible = result
+	if result and species != null:
+		$Window/Content/Body/Outcome/Name.text = _monster_name(species, int(monster["nickname"]))
+		$Window/Content/Body/Outcome/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
+		$Window/Content/Body/Outcome/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+		$Window/Content/Body/Outcome/Level/Number.present(str(int(monster["level"])))
+		$Window/Content/Body/Outcome/Brain/Number.present("%d/%d" % [
+			int(monster["brainCurrent"]), int(monster["brainLimit"])])
+		var grade := int(species.attribute_entry)
+		var rarity := $Window/Content/Body/Outcome/Rarity as TextureRect
+		rarity.visible = grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
+		if rarity.visible:
+			_set_rarity(rarity, grade)
+	var primary_id := -1
+	var count := 0
+	if species != null:
+		var need := MonsterGrowth.enhancer_requirement(species, int(monster["brainCurrent"]),
+			_super_ready(), AssetCatalog.default_enhancer_item_indexes())
+		primary_id = int(need["id"])
+		count = int(need["count"])
+	_present_material($Window/Content/Body/Materials/Primary,
+		$Window/Content/Body/Materials/PrimaryName, primary_id)
+	$Window/Content/Body/Materials/PrimaryCount.text = "%d / %d" % [_owned(primary_id), count] \
+		if primary_id >= 0 else ""
+	_present_material($Window/Content/Body/Materials/Secondary,
+		$Window/Content/Body/Materials/SecondaryName, _orb_item_id())
+
+
+func _present_material(cell: ItemCell, label: Control, item_id: int) -> void:
+	var record: ItemDefinition = _catalog().item(item_id) if item_id >= 0 else null
+	if record == null:
+		cell.present_cell(null, SlotFilled, false)
+		label.text = _text(EMPTY_SLOT_MESSAGE)
+		return
+	var icon: Texture2D = _assets.item_icon(record.icon) if record.icon >= 0 else null
+	cell.present_cell(icon, SlotFilled, false, SlotGrade.of(int(record.grade_index), false))
+	label.text = _item_name(record)
 
 
 func _marked_item(item_id: int) -> bool:

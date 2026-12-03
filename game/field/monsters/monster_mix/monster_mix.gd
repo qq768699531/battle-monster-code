@@ -30,7 +30,6 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 signal completed
 
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
-const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -52,10 +51,6 @@ enum Choice { STONE = 0, RUN = 1 }
 ## `_DrawMonster` 的朝向参数：主位传 2、副位传 1（`Object_drawSPRITE` 只把 1 当镜像档）。
 const PRIMARY_DIRECTION := 2
 const SECONDARY_DIRECTION := 1
-## `_Draw` 第 562／568 行的爆点：失败固定用动作 34（`0x22`，语义未确认，按动作号），
-## 成功那条把 `destination_y` 置 1，即 `obj/b_effect` 的动作 1。
-const FAILED_EFFECT_ACTION := 34
-const SUCCEEDED_EFFECT_ACTION := AniAction.Effect.CRITICAL
 
 var sub_state := Phase.MONSTER
 var choice := Choice.STONE
@@ -76,6 +71,9 @@ var _primary_home := 0.0
 var _secondary_home := 0.0
 var _result_anim_started := false
 var _effect_finished := false
+var _result_tween: Tween
+
+@onready var stone_cell: ItemCell = $Body/StoneCell
 
 
 func _ready() -> void:
@@ -102,6 +100,7 @@ func present(story: Object, assets: Node) -> void:
 	_assets = assets
 	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
 	$Window/Content/Body/MixFooter.configure_option(assets, 5)
+	_configure_result_footer(assets)
 	sub_state = Phase.MONSTER
 	cursor = 0
 	item_cursor = 0
@@ -146,6 +145,9 @@ func handle_key(key: String) -> bool:
 		_:
 			# 子状态 4／5：`-16`／`-5` 都只回子状态 0。
 			if key == "Enter" or key == "Space" or key == "Escape" or key == "Backspace":
+				if _result_tween != null and _result_tween.is_valid():
+					_result_tween.kill()
+				_stop_screen_shake()
 				sub_state = Phase.MONSTER
 				cursor = 0
 				_result_anim_started = false
@@ -488,6 +490,7 @@ func _refresh() -> void:
 	$Window/Content/Body/MixButton.visible = sub_state == Phase.MONSTER and \
 		primary_index >= 0 and secondary_index >= 0
 	$Window/Content/Body/MixFooter.visible = $Window/Content/Body/MixButton.visible
+	result_footer.visible = sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED
 	$Window/Content/Body/Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()
@@ -508,30 +511,22 @@ func _monster_equipped(_slot: int, entry: Dictionary) -> bool:
 
 
 func _refresh_stone_cell() -> void:
-	var cell := $Window/Content/Body/StoneCell as ItemCell
+	var cell := stone_cell
 	# 原生 `Game_Monster_Mix_Draw` 只在子状态 1–3（确认/选石/合成中）画圆环中心那一格。
 	var shown: bool = sub_state == Phase.CONFIRM or sub_state == Phase.STONE \
 		or sub_state == Phase.RUNNING
 	cell.visible = shown
 	if not shown:
 		return
-	# 没有选中就是空栏位（空框）；选中后换填充框并按道具品级改描边色。
+	# 未选时只清空内容和品级，仍用可用格底，不使用带 X 的禁用格。
 	if stone_index < 0:
-		cell.present_cell(null, SlotEmpty, false, null, 0)
+		cell.present_cell(null, SlotFilled, false, null, 0)
 		return
 	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index)
 	var record: ItemDefinition = _catalog().item(item_id)
 	var icon: Texture2D = _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null
 	cell.present_cell(icon, SlotFilled, false,
 		SlotGrade.of(int(record.grade_index), false) if record != null else null, 0)
-
-
-func _shake_screen() -> void:
-	var home := position
-	var shake := create_tween()
-	for offset in [Vector2(2, -1), Vector2(-2, 1), Vector2(1, 2), Vector2(-1, -2),
-			Vector2(2, 1), Vector2(-1, 1), Vector2(0, 0)]:
-		shake.tween_property(self, "position", home + offset, 0.035)
 
 
 func _on_effect_finished() -> void:
@@ -623,18 +618,8 @@ func _refresh_portraits() -> void:
 		_result_anim_started = true
 		_effect_finished = false
 		var outcome: Control = $Window/Content/Body/Outcome
-		outcome.modulate.a = 0.0
-		outcome.scale = Vector2(0.9, 0.9)
 		var merged_node: Node2D = $Window/Content/Body/Portraits/Merged
-		merged_node.position.x = 200.0
-		merged_node.scale = Vector2(0.7, 0.7)
-		var tween := create_tween().set_parallel(true)
-		# 先出现在中间，再向左滑到圆环里；右侧信息同时淡入。
-		tween.tween_property(merged_node, "position:x", 141.0, 0.4).set_delay(0.08)
-		tween.tween_property($Window/Content/Body/Ring/Circle, "position:x", 141.0, 0.4).set_delay(0.08)
-		tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
-		tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
-		tween.tween_property(merged_node, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
+		_result_tween = _animate_result(circle, merged_node, outcome, 141.0)
 		if sub_state == Phase.SUCCEEDED:
 			_shake_screen()
 	var merged: Node2D = $Window/Content/Body/Portraits/Merged
@@ -647,12 +632,8 @@ func _refresh_portraits() -> void:
 	if merged_species >= 0:
 		merged.present(MonsterAnimation.battle_identity(merged_species), AniAction.Clip.IDLE,
 			PRIMARY_DIRECTION)
-	var action := SUCCEEDED_EFFECT_ACTION if sub_state == Phase.SUCCEEDED \
-		else FAILED_EFFECT_ACTION
 	if not _effect_finished:
-		effect.present("obj/b_effect", action, 0, false)
-		# `present` 对相同 action 会去重；结果重播必须强制从第一帧开始。
-		effect.replay()
+		_play_result_effect(effect, sub_state == Phase.SUCCEEDED)
 	var species: MonsterDefinition = _catalog().monster(merged_species)
 	$Window/Content/Body/Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
 		if species != null else ""

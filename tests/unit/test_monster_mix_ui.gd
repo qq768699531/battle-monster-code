@@ -5,8 +5,8 @@ extends "res://tests/unit/gut_case.gd"
 const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
 
 class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
@@ -14,6 +14,13 @@ class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime
 
 	func _commit_save() -> int:
 		return save_result
+
+
+class FakeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
 
 
 class FakeStory extends RefCounted:
@@ -27,15 +34,20 @@ class FakeStory extends RefCounted:
 
 
 func test_monster_change_reports_autosave_failure() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	MessageStack.active = stack
 	var field := FixtureField.new()
-	field._note_stays_off_stack = true
 	field.save_result = ERR_FILE_CANT_WRITE
 	field._monster_mix_completed()
-	assert_true(field.note.contains("自动存档失败"), "合成写盘失败要提示")
+	assert_true("\n".join(stack.messages).contains("自动存档失败"), "合成写盘失败要提示")
 	field.save_result = ERR_BUSY
 	field._monster_enchant_completed()
-	assert_true(field.note.contains("不允许自动存档"), "强化被存档准入门阻止时要提示")
+	assert_true("\n".join(stack.messages).contains("不允许自动存档"), "强化被存档准入门阻止时要提示")
+	assert_eq(stack.messages.size(), 2, "两次失败分别发送提示")
 	field.free()
+	MessageStack.active = previous
+	stack.free()
 
 
 func _view(count := 3) -> Control:
@@ -116,14 +128,14 @@ func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 func test_selected_stone_shows_center_cell_and_marker() -> void:
 	var view := _view()
 	view.sub_state = 2
-	var center: Control = view.get_node("Window/Content/Body/StoneCell")
+	var center: ItemCell = view.stone_cell
 	view._refresh_stone_cell()
-	assert_true(center.visible and center.get_node("Frame").texture == SlotEmpty,
-		"没选时圆环中心是空栏位（空框）")
+	assert_true(center.visible and center.frame_view.texture == SlotFilled,
+		"没选时圆环中心是普通空栏位，不是带 X 的禁用格")
 	view._select_stone(0)
 	assert_true(view.stone_index >= 0, "选中合成石")
 	assert_true(center.visible and center.get_node("Icon").texture != null, "圆环中心显示合成石")
-	assert_eq(center.get_node("Frame").texture, SlotFilled, "选中后换填充框")
+	assert_eq(center.frame_view.texture, SlotFilled, "选中后仍使用可用格底")
 	var record: ItemDefinition = view._catalog().item(ItemKind.id_of(ItemKind.Kind.GROUP_7,
 		view.stone_index))
 	var material: ShaderMaterial = center.get_node("Frame").material
@@ -137,6 +149,23 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	var cell: Control = view.get_node("Window/Content/Body/Items/Grid").cell(0)
 	assert_true(cell.get_node("Marker").visible and cell.get_node("Marker").texture != null,
 		"选中格子左上角显示标记")
+	view._select_stone(0)
+	assert_eq(center.frame_view.texture, SlotFilled, "取消合成石后恢复普通空栏位")
+	assert_false(bool(material.get_shader_parameter("grade_enabled")), "空栏位不保留道具品级边框")
+
+
+func test_result_footer_buttons_return_to_monster_selection() -> void:
+	var view := _view()
+	assert_false(view.result_footer.visible, "选择精灵时不显示结果页脚")
+	for phase in [view.Phase.FAILED, view.Phase.SUCCEEDED]:
+		for button: Button in [view.result_accept_button, view.result_back_button]:
+			view.sub_state = phase
+			view._refresh()
+			assert_true(view.result_accept.is_visible_in_tree() and view.result_back.is_visible_in_tree(),
+				"成功和失败都显示 OK／BACK")
+			button.pressed.emit()
+			assert_eq(view.sub_state, view.Phase.MONSTER, "结果页两按钮均回精灵选择")
+			assert_false(view.result_footer.visible)
 
 
 func test_process_effect_changes_and_result_info_is_visible() -> void:

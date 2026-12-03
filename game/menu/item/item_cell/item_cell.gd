@@ -3,7 +3,7 @@ class_name ItemCell
 ## 通用物品格（30×30）：格底贴图、选中呼吸与品级描边。
 ##
 ## 原生 `Menu_Item_DrawItem@0x55238` 三层：按 `Menu_winDrawIcon16` 的帧号画格底
-## （`(有内容 ? 0 : 2) + (选中 ? 1 : 0)`，见 `SlotFrame`）→ 用品级色画 1px、四角各切 1px 的描边
+## （`(容量内 ? 0 : 2) + (选中 ? 1 : 0)`，见 `SlotFrame`）→ 用品级色画 1px、四角各切 1px 的描边
 ## （`JC_grpDrawRoundRECT(1, x, y, 30, 30)`）→ 画图标与数量。呼吸亮度来自 `GRP_MODE_BRIGHT` 的
 ## `8 * frames % 128`，由 `Frame/Breath` 轨驱动。
 ##
@@ -15,6 +15,9 @@ class_name ItemCell
 ## 空槽外观由页面在格子根节点声明；页面不写 `Frame`／`Quantity` 内部节点。
 @export var frame_texture: Texture2D
 @export var show_quantity := true
+
+@onready var frame_view: TextureRect = $Frame
+@onready var selection_marker: TextureRect = $Marker
 
 
 func _ready() -> void:
@@ -37,10 +40,9 @@ func present_cell(icon: Texture2D, frame: Texture2D, focused: bool, grade: Varia
 	$QuantityNumber.visible = quantity > 1
 	if quantity > 1:
 		$QuantityNumber.present(str(quantity))
-	var marker: TextureRect = $Marker
-	marker.visible = marked
+	selection_marker.visible = marked
 	if marker_texture != null:
-		marker.texture = marker_texture
+		selection_marker.texture = marker_texture
 	var equipment: TextureRect = get_node_or_null("EquipmentMarker") as TextureRect
 	if equipment != null:
 		equipment.visible = equipped
@@ -54,7 +56,7 @@ func present_frame(texture: Texture2D, focused: bool) -> void:
 
 ## 只换格底贴图，不动呼吸开关：图鉴格停掉了呼吸轨（`book_monster._ready`），不该再写 `focused`。
 func set_frame_texture(texture: Texture2D) -> void:
-	($Frame as TextureRect).texture = texture
+	frame_view.texture = texture
 
 
 ## `color` 是 `Color` 时用品级色画描边；`null` 表示这一格不显示品级（空位或该页不画品级）。

@@ -31,4 +31,18 @@ func test_left_middle_right_use_glyph_enum() -> void:
 	assert_eq(icon.stretch_mode, TextureRect.STRETCH_KEEP_CENTERED,
 		"MIX 图标固定居中，不拉伸")
 	assert_eq(icon.texture.get_size(), Vector2(24, 8), "MIX 图标保持原尺寸")
-	assert_eq(icon.size, Vector2(36, 8), "图标矩形仍是场景里的固定尺寸")
+	assert_eq(icon.size, Vector2(24, 8), "图标矩形按实际字形尺寸计算")
+
+
+func test_glyphs_remain_centered_when_width_changes() -> void:
+	for scene: PackedScene in [Left, Right, Middle]:
+		var footer := _present(scene, 6)
+		var frames: Array[TextureRect] = [footer.accept_frame, footer.back_frame, footer.middle_frame]
+		var icons: Array[TextureRect] = [footer.accept_icon, footer.back_icon, footer.middle_icon]
+		var frame := frames[footer.preset_kind]
+		var icon := icons[footer.preset_kind]
+		for glyph in [6, 5, 0]:
+			assert_true(footer.configure_option(AssetCatalog, glyph))
+			assert_true(icon.get_rect().get_center().distance_to(frame.get_rect().get_center()) <= 0.5,
+				"ENCHANT、MIX 和 OK 均按各自宽度在底框内像素对齐居中")
+			assert_true(frame.get_rect().encloses(icon.get_rect()), "字形不越过按钮底框")

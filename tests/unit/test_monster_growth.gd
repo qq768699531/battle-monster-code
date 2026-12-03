@@ -16,3 +16,12 @@ func test_default_enhancer_requirement_uses_injected_indexes() -> void:
 		"持有该组默认强化剂足量时可以强化")
 	assert_false(Growth.is_ready({expected_id: 2}, species, 2, false, item_indexes),
 		"数量不足时不能强化")
+
+
+func test_failed_enchant_locks_current_brain_and_success_increases_it() -> void:
+	var monster := {"brainCurrent": 7, "brainLimit": 99}
+	Growth.apply_brain(monster, false)
+	assert_eq(monster["brainLimit"], 7)
+	var other := {"brainCurrent": 7, "brainLimit": 99}
+	Growth.apply_brain(other, true)
+	assert_eq(other["brainCurrent"], 8)

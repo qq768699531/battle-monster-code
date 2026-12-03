@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=21 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [ext_resource type="Script" path="res://game/field/monsters/monster_enchant/monster_enchant.gd" id="script"]
@@ -15,6 +15,13 @@
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
+[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
+
+[sub_resource type="StyleBoxEmpty" id="EmptyButton"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -60,6 +67,42 @@ tracks/0/keys = {
 "transitions": PackedFloat32Array(1, 1),
 "update": 1,
 "values": [1.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Window/Content/Body/Ring:position:x")
+tracks/1/interp = 1
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [142.0, 200.0]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Window/Content/Body/Portrait:position:x")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [142.0, 200.0]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Window/Content/Body/Materials:modulate:a")
+tracks/3/interp = 1
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.0]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Window/Content/Body/Ring:rotation")
+tracks/4/interp = 1
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 1.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 6.283185]
 }
 
 [sub_resource type="AnimationLibrary" id="RunLibrary"]
@@ -154,6 +197,14 @@ offset_top = 14.0
 offset_right = 209.0
 offset_bottom = 24.0
 
+[node name="Rarity" type="TextureRect" parent="Body/Info"]
+offset_left = 75.0
+offset_top = 3.0
+offset_right = 128.0
+offset_bottom = 13.0
+mouse_filter = 2
+texture_filter = 1
+
 [node name="Result" parent="Body/Info" instance=ExtResource("label")]
 visible = false
 offset_left = 3.0
@@ -201,12 +252,13 @@ offset_left = 106.0
 offset_top = 102.0
 offset_right = 166.0
 offset_bottom = 112.0
+color = Color(1, 1, 0.6666667, 1)
 
 [node name="Percent" parent="Body/Confirm" instance=ExtResource("num_top")]
 offset_left = 131.0
-offset_top = 103.0
+offset_top = 104.0
 offset_right = 171.0
-offset_bottom = 112.0
+offset_bottom = 111.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
@@ -215,14 +267,15 @@ offset_left = 203.0
 offset_top = 102.0
 offset_right = 249.0
 offset_bottom = 112.0
+color = Color(1, 1, 0.6666667, 1)
 
 [node name="Fee" parent="Body/Confirm" instance=ExtResource("money")]
 length = 44.0
 height = 9.0
 offset_left = 249.0
-offset_top = 102.0
+offset_top = 103.0
 offset_right = 293.0
-offset_bottom = 111.0
+offset_bottom = 112.0
 
 [node name="Items" type="Control" parent="Body"]
 visible = false
@@ -253,11 +306,147 @@ offset_right = 302.0
 offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 
-[node name="ItemName" parent="Body/Items" instance=ExtResource("label")]
-offset_left = 103.0
+[node name="Info" parent="Body/Items" instance=ExtResource("description")]
+theme_override_styles/panel = SubResource("EmptyButton")
+content_height = 39.0
+offset_left = 94.0
 offset_top = 82.0
-offset_right = 303.0
-offset_bottom = 92.0
+offset_right = 306.0
+offset_bottom = 121.0
+
+[node name="Ring" type="Sprite2D" parent="Body"]
+position = Vector2(142, 172)
+
+[node name="Portrait" parent="Body" instance=ExtResource("ani")]
+position = Vector2(142, 204)
+
+[node name="Effect" parent="Body" instance=ExtResource("ani")]
+visible = false
+position = Vector2(164, 212)
+
+[node name="Materials" type="Control" parent="Body"]
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Primary" parent="Body/Materials" instance=ExtResource("cell")]
+offset_left = 205.0
+offset_top = 140.0
+offset_right = 235.0
+offset_bottom = 170.0
+mouse_filter = 2
+
+[node name="PrimaryName" parent="Body/Materials" instance=ExtResource("label")]
+offset_left = 240.0
+offset_top = 144.0
+offset_right = 306.0
+offset_bottom = 154.0
+
+[node name="PrimaryCount" parent="Body/Materials" instance=ExtResource("label")]
+offset_left = 235.0
+offset_top = 156.0
+offset_right = 295.0
+offset_bottom = 166.0
+horizontal_alignment = 1
+
+[node name="Secondary" parent="Body/Materials" instance=ExtResource("cell")]
+offset_left = 205.0
+offset_top = 175.0
+offset_right = 235.0
+offset_bottom = 205.0
+mouse_filter = 2
+
+[node name="SecondaryName" parent="Body/Materials" instance=ExtResource("label")]
+offset_left = 240.0
+offset_top = 185.0
+offset_right = 306.0
+offset_bottom = 195.0
+
+[node name="Outcome" type="Control" parent="Body"]
+visible = false
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Name" parent="Body/Outcome" instance=ExtResource("label")]
+offset_left = 212.0
+offset_top = 141.0
+offset_right = 306.0
+offset_bottom = 151.0
+horizontal_alignment = 0
+
+[node name="Rarity" type="TextureRect" parent="Body/Outcome"]
+offset_left = 212.0
+offset_top = 161.0
+offset_right = 265.0
+offset_bottom = 171.0
+mouse_filter = 2
+texture_filter = 1
+
+[node name="Level" parent="Body/Outcome" instance=ExtResource("metric")]
+offset_left = 212.0
+offset_top = 181.0
+offset_right = 280.0
+offset_bottom = 188.0
+
+[node name="Brain" parent="Body/Outcome" instance=ExtResource("metric")]
+offset_left = 212.0
+offset_top = 195.0
+offset_right = 280.0
+offset_bottom = 202.0
+
+[node name="EnchantFooter" parent="Body" instance=ExtResource("footer")]
+offset_left = 179.0
+offset_top = 225.0
+offset_right = 221.0
+offset_bottom = 237.0
+mouse_filter = 2
+
+[node name="EnchantButton" type="Button" parent="Body"]
+offset_left = 179.0
+offset_top = 225.0
+offset_right = 221.0
+offset_bottom = 237.0
+theme_override_styles/normal = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
+theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/focus = SubResource("EmptyButton")
+
+[node name="ResultFooter" type="Control" parent="Body"]
+visible = false
+offset_left = 90.0
+offset_top = 225.0
+offset_right = 310.0
+offset_bottom = 237.0
+mouse_filter = 2
+
+[node name="Accept" parent="Body/ResultFooter" instance=ExtResource("footer_left")]
+
+[node name="Back" parent="Body/ResultFooter" instance=ExtResource("footer_right")]
+offset_left = 178.0
+offset_right = 220.0
+
+[node name="AcceptHit" type="Button" parent="Body/ResultFooter"]
+offset_right = 42.0
+offset_bottom = 12.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
+theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/focus = SubResource("EmptyButton")
+
+[node name="BackHit" type="Button" parent="Body/ResultFooter"]
+offset_left = 178.0
+offset_right = 220.0
+offset_bottom = 12.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
+theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/focus = SubResource("EmptyButton")
 
 [node name="RunPlayer" type="AnimationPlayer" parent="."]
 libraries/ = SubResource("RunLibrary")
+
+[connection signal="pressed" from="Body/ResultFooter/AcceptHit" to="." method="handle_key" binds=["Enter"]]
+[connection signal="pressed" from="Body/ResultFooter/BackHit" to="." method="handle_key" binds=["Escape"]]

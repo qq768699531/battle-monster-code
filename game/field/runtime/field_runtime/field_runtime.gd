@@ -2340,6 +2340,7 @@ func _open_monster_enchant() -> bool:
 	add_child(monster_enchant_view)
 	monster_enchant_view.closed.connect(_close_monster_enchant)
 	monster_enchant_view.completed.connect(_monster_enchant_completed)
+	monster_enchant_view.effect_requested.connect(effect_requested.emit)
 	monster_enchant_view.call("present", story, _assets)
 	service_page = ServicePage.MONSTER_ENCHANT
 	_clear_walk_input()

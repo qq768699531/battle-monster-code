@@ -15,15 +15,22 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
 const MONSTER_COLUMNS := 6
 ## 确认框的两个选项（原生 `transition_parameter_bits + 6` 的游标取值）。
 const CHOICE_COUNT := 2
+## 合成与强化共用 `obj/b_effect` 的成功爆点（动作 1）和失败爆点（动作 34）。
+const SUCCEEDED_EFFECT_ACTION := AniAction.Effect.CRITICAL
+const FAILED_EFFECT_ACTION := 34
 
 var cursor := 0
 var item_cursor := 0
+
+var _shake_tween: Tween
+var _shake_home := Vector2.ZERO
 
 var _story: Object
 var _assets: Node
@@ -32,6 +39,12 @@ var _assets: Node
 var _monsters: Array = []
 ## 子状态 2 的道具表（强化剂或合成石），袋内顺序即道具号升序（原生 `Item_bagList`）。
 var _items: Array[int] = []
+
+@onready var result_footer: Control = $Body/ResultFooter
+@onready var result_accept: Control = $Body/ResultFooter/Accept
+@onready var result_back: Control = $Body/ResultFooter/Back
+@onready var result_accept_button: Button = $Body/ResultFooter/AcceptHit
+@onready var result_back_button: Button = $Body/ResultFooter/BackHit
 
 
 func _ready() -> void:
@@ -156,6 +169,56 @@ func _refresh() -> void:
 	pass
 
 
+## 结果态的 OK／BACK 复用通用页脚，点击由页面场景转发为现有确认／返回键。
+func _configure_result_footer(catalog: Object) -> void:
+	result_accept.configure_option(catalog, Footer.Glyph.OK)
+	result_back.configure_option(catalog, Footer.Glyph.BACK)
+
+
+func _play_result_effect(effect: Node2D, success: bool) -> void:
+	effect.show()
+	effect.present("obj/b_effect", SUCCEEDED_EFFECT_ACTION if success else FAILED_EFFECT_ACTION,
+		0, false)
+	effect.replay()
+
+
+## 两页沿用合成的成功震屏；重播或退出时先还原基准，避免把中途偏移累加到下一次。
+func _shake_screen() -> void:
+	_stop_screen_shake()
+	_shake_home = position
+	_shake_tween = create_tween()
+	for offset in [Vector2(2, -1), Vector2(-2, 1), Vector2(1, 2), Vector2(-1, -2),
+			Vector2(2, 1), Vector2(-1, 1), Vector2.ZERO]:
+		_shake_tween.tween_property(self, "position", _shake_home + offset, 0.035)
+
+
+func _stop_screen_shake() -> void:
+	if _shake_tween != null and _shake_tween.is_valid():
+		_shake_tween.kill()
+		position = _shake_home
+
+
+func _begin_close() -> void:
+	_stop_screen_shake()
+	super()
+
+
+## 合成与强化的结果从中央回到左侧，资料同时显现；调用方持有并在退出结果页时停止动画。
+func _animate_result(circle: Sprite2D, portrait: Node2D, outcome: Control, target_x: float) -> Tween:
+	circle.position.x = 200.0
+	portrait.position.x = 200.0
+	portrait.scale = Vector2(0.7, 0.7)
+	outcome.modulate.a = 0.0
+	outcome.scale = Vector2(0.9, 0.9)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(portrait, "position:x", target_x, 0.4).set_delay(0.08)
+	tween.tween_property(circle, "position:x", target_x, 0.4).set_delay(0.08)
+	tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
+	tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
+	tween.tween_property(portrait, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
+	return tween
+
+
 ## 袋里还持有、且 `accepts` 认的道具号，按道具号升序（原生 `Item_bagList` 的袋内顺序）。
 func _owned_item_ids(accepts: Callable) -> Array[int]:
 	var inventory := _inventory()
@@ -254,6 +317,7 @@ func _describe_item(entry: Variant, _index: int) -> Dictionary:
 		marker = atlas
 	return {
 		"icon": _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
+		"quantity": _owned(item_id),
 		"marked": marked,
 		"marker_texture": marker,
 	}
