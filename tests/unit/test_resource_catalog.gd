@@ -1,8 +1,9 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
+const NativeTextAdapter = preload("res://game/field/text/native_text_adapter/native_text_adapter.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
-const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
@@ -66,6 +67,13 @@ func _new_catalog() -> ResourceCatalog:
 	catalog.island_rules_validator = IslandRulesConfig
 	catalog.monster_attribute_validator = MonsterAttribute
 	catalog.monster_mix_stones = AssetCatalog.monster_mix_stones
+	catalog.map_scene_reader = AssetCatalog.map_scene_reader
+	catalog.item_icon_sprite_prefix = AssetCatalog.item_icon_sprite_prefix
+	catalog.text_adapter = AssetCatalog.text_adapter
+	catalog.generated_text_prefixes = AssetCatalog.generated_text_prefixes.duplicate()
+	catalog.translation_external_sources = AssetCatalog.translation_external_sources.duplicate()
+	catalog.translation_source_prefixes = AssetCatalog.translation_source_prefixes.duplicate()
+	catalog.translation_integer_suffixes = AssetCatalog.translation_integer_suffixes.duplicate()
 	return catalog
 
 
@@ -303,6 +311,14 @@ func test_configured_game_map_and_terrain_load() -> void:
 		"默认内容的地图和地形仍可读取")
 
 
+func test_missing_map_scene_reader_is_reported() -> void:
+	var catalog := _new_catalog()
+	catalog.map_scene_reader = null
+	assert_null(catalog.load_map(0))
+	assert_push_error("Map scene reader is not configured")
+	catalog.free()
+
+
 func test_map_renderer_uses_the_same_catalog_as_world_resources() -> void:
 	var catalog := _new_catalog()
 	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
@@ -391,6 +407,20 @@ func test_platform_images_use_configured_directory() -> void:
 	catalog.free()
 
 
+func test_native_text_adapter_localizes_without_mutating_sources() -> void:
+	var lookup := func(source: String, id: Variant) -> String: return "%s:%s" % [source, id]
+	var fxt := {"format": "battlemonster.fxt", "records": [{"index": 2, "text": "old"}]}
+	var localized: Dictionary = NativeTextAdapter.localize("example", fxt, lookup)
+	assert_eq(localized.records[0].text, "example:2")
+	assert_eq(fxt.records[0].text, "old", "翻译不修改源数据")
+	var cht := {"format": "cht", "groups": [{"records": [{"text": "old"}]}]}
+	assert_eq(NativeTextAdapter.localize("example", cht, lookup).groups[0].records[0].text,
+		"example:0/0")
+	var qst := {"format": "qst", "records": []}
+	assert_true(is_same(NativeTextAdapter.localize("example", qst, lookup), qst))
+	assert_null(NativeTextAdapter.localize("example", {"format": "unknown"}, lookup))
+
+
 func test_text_tables_use_configured_paths() -> void:
 	var catalog := _new_catalog()
 	assert_null(catalog.load_text("custom/example"), "缺少文本表配置时报错")
@@ -414,6 +444,10 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.text_translation = Translation.new()
 	catalog.text_translation.locale = "zh_CN"
 	catalog.text_translation.add_message("custom/example.fxt:1", "fixture")
+	catalog.text_translation.add_message("foreign:2", "external")
+	catalog.text_translation.add_message("place/example:name", "location")
+	catalog.translation_external_sources = ["foreign"]
+	catalog.translation_source_prefixes = ["place/"]
 	catalog.sprite_origins = SpriteOrigins.new()
 	catalog.sprite_origins.origins = {"fixture/frame-000": Vector2i(3, 5)}
 	catalog.island_rules = AssetCatalog.island_rules
@@ -424,6 +458,8 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
 	assert_eq(catalog.text_message("custom/example.fxt", 1), "fixture", "使用配置的翻译")
+	assert_eq(catalog.text_message("foreign", 2), "external", "外部来源使用配置的整数记录")
+	assert_eq(catalog.text_message("place/example", "name"), "location", "额外前缀使用配置")
 	assert_eq(catalog.sprite_origin("fixture/frame-000"), Vector2i(3, 5), "使用配置的精灵原点")
 	assert_eq(catalog.sprite_origin("not-registered"), Vector2i.ZERO, "未登记的原点保持归零")
 
@@ -453,6 +489,18 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_origins.text_translation = Translation.new()
 	add_child_autofree(no_origins)
 	assert_push_error("Sprite origins are not configured")
+
+
+func test_item_icon_uses_configured_sprite_prefix() -> void:
+	var catalog := _new_catalog()
+	catalog.sprite_index_provider = FixtureSpriteIndexProvider
+	catalog.item_icon_sprite_prefix = "fixture/frame-"
+	assert_not_null(catalog.item_icon(0), "图标从配置的帧前缀读取")
+	assert_null(catalog.item_icon(-1), "负图标号表示没有图标")
+	catalog.item_icon_sprite_prefix = ""
+	assert_null(catalog.item_icon(0), "缺少帧前缀时报错")
+	assert_push_error("Item icon sprite prefix is not configured")
+	catalog.free()
 
 
 func test_sprite_index_is_supplied_by_content() -> void:

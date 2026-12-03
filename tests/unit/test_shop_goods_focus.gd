@@ -37,6 +37,27 @@ func test_shop_page_opens_on_the_type_tabs() -> void:
 	page.free()
 
 
+func test_shop_uses_catalog_shelf_configuration() -> void:
+	var original: Resource = AssetCatalog.shop_tables
+	var custom := ShopTable.new()
+	custom.stocks = {1: {97: [2004]}}
+	AssetCatalog.shop_tables = custom
+	var page: Control = await _opened()
+	assert_eq(page.selected_id(), 2004)
+	AssetCatalog.shop_tables = original
+	page.free()
+
+
+func test_missing_catalog_shelf_is_reported() -> void:
+	var original: Resource = AssetCatalog.shop_tables
+	AssetCatalog.shop_tables = null
+	var page: Control = await _opened()
+	assert_push_error("野外商店：资源目录未提供有效货架表")
+	assert_ne(page.stock_error, "")
+	AssetCatalog.shop_tables = original
+	page.free()
+
+
 func test_down_enters_the_shelf_and_left_right_reach_the_other_type() -> void:
 	var page: Control = await _opened()
 	var grid: Control = page.get_node("Window/Content/Body/Grid")

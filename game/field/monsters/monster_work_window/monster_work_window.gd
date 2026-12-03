@@ -90,7 +90,7 @@ func _ball_texture(species: MonsterDefinition) -> Texture2D:
 		AssetCatalog.ball_icon_frames())
 	if icon_id == null:
 		return null
-	return _assets.load_sprite("common/ui_item/frame-%03d" % int(icon_id))
+	return _assets.item_icon(int(icon_id))
 
 
 func _monster_name(species: MonsterDefinition, nickname: int) -> String:

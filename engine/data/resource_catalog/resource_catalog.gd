@@ -13,17 +13,18 @@ const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.g
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
 const GAMEPLAY_OBJECT_FIELDS := ["monsters"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
-## 记录号是整数的文本源：翻译键的后半段必须是规范整数。
-const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
-## 只存在于翻译资源、没有结构文件的正文源（NPC 名字由玩法记录索引）。
-const EXTERNAL_TEXT_SOURCES := ["npc"]
-## 地图实体节点放在格子中心，position / 16 还原成格子坐标。
-const CELL := 16.0
 ## 组装层提供任务与文本切片加载脚本；游戏层经此目录读取任务表。
 @export var quest_set_provider: Script
 ## 启动时读取来源清单并注册内容提供的翻译。
 @export var text_source_provider: Script
 @export var text_translation: Translation
+## 内容组装提供文本结构适配与由任务提供者生成的前缀。
+@export var text_adapter: Script
+@export var generated_text_prefixes: Array[String] = []
+## 翻译键的源标识与数字记录约定由内容组装提供。
+@export var translation_external_sources: Array[String] = []
+@export var translation_source_prefixes: Array[String] = []
+@export var translation_integer_suffixes: Array[String] = []
 ## 其他文本结构表按来源前缀懒加载；未列出的前缀使用指定的默认表。
 @export var text_table_files: Dictionary[String, String] = {}
 @export_file("*.tres") var text_table_fallback: String = ""
@@ -31,6 +32,8 @@ const CELL := 16.0
 @export var animation_scene_provider: Script
 ## 组装层提供帧标识到图集路径与矩形的索引。
 @export var sprite_index_provider: Script
+## 道具图标编号对应的精灵帧前缀由内容组装提供。
+@export var item_icon_sprite_prefix: String = ""
 @export var sprite_origins: SpriteOrigins
 ## 动态 NPC 的默认对白来源由内容配置。
 @export var npc_dialogue_provider: Script
@@ -43,6 +46,8 @@ const CELL := 16.0
 @export var battle_drop_tables: Resource
 @export var encounter_weights: Resource
 @export var wild_skill_tables: Resource
+@export var food_recipes: Resource
+@export var shop_tables: Resource
 @export var box_drop_tables: Resource
 @export var music_rules: Resource
 @export var island_rules: Resource
@@ -62,6 +67,8 @@ const CELL := 16.0
 @export var monster_mix_stones: Resource
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
+## 地图场景适配由组装层提供。
+@export var map_scene_reader: Script
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
 @export_dir var audio_directory: String = ""
 @export_dir var platform_image_directory: String = ""
@@ -136,13 +143,14 @@ func _ready() -> void:
 			_report_error("Translation key must be source:record_id: %s" % key)
 			return
 		# 这里不能用 has_text()：_text_ids 正在本循环里逐条构建。
-		var kind_ok := _has_text_payload(parts[0]) or \
-			EXTERNAL_TEXT_SOURCES.has(parts[0]) or parts[0].begins_with("map/")
+		var kind_ok := _has_text_payload(parts[0]) or translation_external_sources.has(parts[0])
+		for prefix: String in translation_source_prefixes:
+			kind_ok = kind_ok or parts[0].begins_with(prefix)
 		if not kind_ok:
 			_report_error("Translation key references an unregistered text source: %s" % key)
 			return
-		var numeric := EXTERNAL_TEXT_SOURCES.has(parts[0])
-		for suffix: String in INTEGER_ID_SUFFIXES:
+		var numeric := translation_external_sources.has(parts[0])
+		for suffix: String in translation_integer_suffixes:
 			numeric = numeric or parts[0].ends_with(suffix)
 		if numeric and (not parts[1].is_valid_int() or parts[1] != str(int(parts[1]))):
 			_report_error("Translation record requires an integer ID: %s" % key)
@@ -264,10 +272,14 @@ func load_sprite(sprite_id: String) -> Texture2D:
 	return atlas
 
 
-## 道具图标：原生记录里的 `icon` 字段就是 `common/ui_item` 的帧号，没有单独的图标表。
 ## `icon_id < 0` 表示该道具没有图标，返回 null。
 func item_icon(icon_id: int) -> Texture2D:
-	return load_sprite("common/ui_item/frame-%03d" % icon_id) if icon_id >= 0 else null
+	if icon_id < 0:
+		return null
+	if item_icon_sprite_prefix.is_empty():
+		_report_error("Item icon sprite prefix is not configured")
+		return null
+	return load_sprite(item_icon_sprite_prefix + ("%03d" % icon_id))
 
 
 func map_scene_path(map_id: int) -> String:
@@ -295,218 +307,26 @@ func map_scene_ids() -> Variant:
 	return ids
 
 
+func _map_scene_reader_instance() -> RefCounted:
+	if map_scene_reader == null:
+		_report_error("Map scene reader is not configured")
+		return null
+	var reader: RefCounted = map_scene_reader.new(
+		Callable(self, "map_scene_path"), Callable(self, "_report_error"))
+	if reader == null or not reader.has_method("load_map") or not reader.has_method("load_map_terrain"):
+		_report_error("Map scene reader must implement load_map and load_map_terrain")
+		return null
+	return reader
+
+
 func load_map(map_id: int) -> Variant:
-	var path := map_scene_path(map_id)
-	if path.is_empty():
-		return null
-	if not ResourceLoader.exists(path):
-		_report_error("Map scene is not registered: %d" % map_id)
-		return null
-	var packed := load(path) as PackedScene
-	if packed == null:
-		_report_error("Map scene could not be loaded: %s" % path)
-		return null
-	var state := packed.get_state()
-	if state.get_node_count() == 0:
-		_report_error("Map scene has no root node: %s" % path)
-		return null
-	var root := _state_metadata(state, 0)
-	if not root.get("map_id") is int or int(root.map_id) != map_id or \
-			not root.get("map_group") is int or not root.get("map_index") is int:
-		_report_error("Map scene identity metadata is missing: %s" % path)
-		return null
-	var info := {
-		"schema": "battlemonster.mif.runtime",
-		"schema_version": 1,
-		"map_group": int(root.map_group),
-		"map_index": int(root.map_index),
-		"name_text": null,
-		"name_text_status": "unmapped",
-		"palette_indices": _ints_from(root.get("map_palette_indices", PackedInt32Array())),
-		"map_objects": _objects_from(root.get("map_objects", PackedInt32Array())),
-		"npcs": [],
-		"warps": [],
-		"monster_spawns": [],
-	}
-	for node in range(state.get_node_count()):
-		var meta := _state_metadata(state, node)
-		if meta.has("map_warp"):
-			info.warps.append(_warp_from(meta, _state_tile(state, node)))
-		elif meta.has("map_npc"):
-			info.npcs.append(_npc_from(meta, _state_tile(state, node)))
-		elif meta.has("map_spawn"):
-			info.monster_spawns.append(_tile_dict(_state_tile(state, node)))
-	var terrain_packed: Variant = _terrain_packed(map_id)
-	if terrain_packed == null:
-		return null
-	var terrain_state := (terrain_packed as PackedScene).get_state()
-	var sheets: Array = _sheets_from_state(terrain_state)
-	if sheets.is_empty():
-		_report_error("Map terrain has no bound tile set sources: %s" % path)
-		return null
-	var terrain: Variant = _grid_from_state(terrain_state)
-	if terrain == null:
-		_report_error("Map passage grid is inconsistent: %s" % path)
-		return null
-	return {
-		"id": map_id,
-		"info": info,
-		"layout": terrain,
-		"images": sheets,
-	}
+	var reader := _map_scene_reader_instance()
+	return reader.call("load_map", map_id) if reader != null else null
 
 
-## 地图 Scene 里实例化的地形子场景；不实例化地图本身。
-func _terrain_packed(map_id: int) -> Variant:
-	var path := map_scene_path(map_id)
-	if path.is_empty():
-		return null
-	if not ResourceLoader.exists(path):
-		_report_error("Map scene is missing: %s" % path)
-		return null
-	var packed := load(path) as PackedScene
-	if packed == null:
-		_report_error("Map scene could not be loaded: %s" % path)
-		return null
-	var state := packed.get_state()
-	for node in range(state.get_node_count()):
-		var instance: Variant = state.get_node_instance(node)
-		if instance is PackedScene:
-			return instance
-	_report_error("Map scene has no terrain instance: %s" % path)
-	return null
-
-
-## 图集／调色板绑定从地形场景的 TileSet atlas source 派生：
-## 每个 source 携带 `sprite_id` 与 `palette_index` 元数据，渲染用的也是这份 TileSet，
-## 因此不再需要单独的资源清单。
-func _sheets_from_state(terrain_state: SceneState) -> Array:
-	for node in range(terrain_state.get_node_count()):
-		for property in range(terrain_state.get_node_property_count(node)):
-			if terrain_state.get_node_property_name(node, property) != &"tile_set":
-				continue
-			var tile_set: Variant = terrain_state.get_node_property_value(node, property)
-			if not tile_set is TileSet:
-				continue
-			return _sheets_of(tile_set)
-	return []
-
-
-func _sheets_of(tile_set: TileSet) -> Array:
-	var result: Array = []
-	for index in tile_set.get_source_count():
-		var slot := tile_set.get_source_id(index)
-		var source := tile_set.get_source(slot) as TileSetAtlasSource
-		if source == null:
-			continue
-		result.append({
-			"slot": slot,
-			"status": "resolved" if source.texture != null else "unbound",
-			"sprite_id": String(source.get_meta("sprite_id", "")),
-			"palette_index": int(source.get_meta("palette_index", 0)),
-		})
-	return result
-
-
-## 地图 Scene 里 `metadata/*` 形式的属性集合；用于按语义标记识别交互实体节点。
-func _state_metadata(state: SceneState, node: int) -> Dictionary:
-	var result := {}
-	for property in range(state.get_node_property_count(node)):
-		var name := state.get_node_property_name(node, property)
-		if name.begins_with("metadata/"):
-			result[String(name).trim_prefix("metadata/")] = state.get_node_property_value(node, property)
-	return result
-
-
-## 实体节点放在格子中心，回到格子坐标用 position / 16 向下取整。
-func _state_tile(state: SceneState, node: int) -> Vector2i:
-	for property in range(state.get_node_property_count(node)):
-		if state.get_node_property_name(node, property) == &"position":
-			var position: Variant = state.get_node_property_value(node, property)
-			if position is Vector2:
-				return Vector2i(floori(position.x / float(CELL)), floori(position.y / float(CELL)))
-	return Vector2i.ZERO
-
-
-func _tile_dict(tile: Vector2i) -> Dictionary:
-	return {"tile_x": tile.x, "tile_y": tile.y}
-
-
-func _warp_from(meta: Dictionary, tile: Vector2i) -> Dictionary:
-	var record: Variant = meta.map_warp
-	var result := _tile_dict(tile)
-	result["destination_map_id"] = int(record.get("target_map_id", 0))
-	var target: Variant = record.get("target_tile", Vector2i.ZERO)
-	result["destination_tile_x"] = int(target.x)
-	result["destination_tile_y"] = int(target.y)
-	return result
-
-
-## 对白源由地图节点自己声明（`metadata/npc_dialogue` = 原生 CHT 源标识，如 `npc/npc0027.cht`）；
-## 没有声明时留空，由 `field_runtime.interact_npc()` 显式报错，这里不猜编号。
-func _npc_from(meta: Dictionary, tile: Vector2i) -> Dictionary:
-	var record: Variant = meta.map_npc
-	var result := _tile_dict(tile)
-	result["resource_id"] = int(record.get("resource_id", 0))
-	result["direction_code"] = int(record.get("direction_code", 0))
-	result["npc_dialogue"] = str(meta.get("npc_dialogue", ""))
-	return result
-
-
-func _ints_from(values: Variant) -> Array:
-	var result: Array = []
-	if values is PackedInt32Array:
-		for value in values:
-			result.append(int(value))
-	return result
-
-
-func _objects_from(values: Variant) -> Array:
-	var result: Array = []
-	if values is PackedInt32Array:
-		for index in range(0, values.size() - 2, 3):
-			result.append({"frame_id": values[index], "tile_x": values[index + 1],
-				"tile_y": values[index + 2]})
-	return result
-
-
-## 从地形子场景根节点元数据还原每格通行标志，地形场景是唯一来源。
-## `metadata/map_cell_flags` 按行优先保存每格原始字节；低 3 位是原生通行掩码（非 0 不可走），
-## bit3-5 是原生可见性标志。不实例化地图，直接读 PackedScene 属性表与子场景引用。
 func load_map_terrain(map_id: int) -> Variant:
-	var terrain: Variant = _terrain_packed(map_id)
-	if terrain == null:
-		return null
-	return _grid_from_state((terrain as PackedScene).get_state())
-
-
-func _grid_from_state(terrain_state: SceneState) -> Variant:
-	if terrain_state.get_node_count() == 0:
-		return null
-	var size: Variant = null
-	var bytes: Variant = null
-	for property in range(terrain_state.get_node_property_count(0)):
-		match terrain_state.get_node_property_name(0, property):
-			&"metadata/map_size_tiles":
-				size = terrain_state.get_node_property_value(0, property)
-			&"metadata/map_cell_flags":
-				bytes = terrain_state.get_node_property_value(0, property)
-	if not size is Vector2i or not bytes is PackedByteArray:
-		return null
-	var width: int = size.x
-	var height: int = size.y
-	if width <= 0 or height <= 0 or bytes.size() != width * height:
-		return null
-	var grid: Array = []
-	grid.resize(height)
-	for y in height:
-		var row: Array = []
-		row.resize(width)
-		for x in width:
-			row[x] = bytes[y * width + x]
-		grid[y] = row
-	return {"width_tiles": width, "height_tiles": height, "cell_flags": grid}
-
+	var reader := _map_scene_reader_instance()
+	return reader.call("load_map_terrain", map_id) if reader != null else null
 
 
 ## 递归扫描目录树，收集同类对象（按 `id` 排序）。用于"一对象一 tres、放在各自场景目录"的表。
@@ -674,27 +494,16 @@ func load_text(source_id: String) -> Variant:
 	if not source is Dictionary:
 		_report_error("Text source is not registered: %s" % source_id)
 		return null
-	if source.get("format") == "qst":
-		return source
-	var localized: Dictionary = source.duplicate(true)
-	match localized.get("format", localized.get("schema", "")):
-		"battlemonster.fxt", "battlemonster.dat.item-text":
-			for record: Dictionary in localized.records:
-				if record.text is String:
-					record.text = text_message(source_id,
-						int(record.index) if localized.get("format") == "battlemonster.fxt" else record.id)
-		"cht":
-			for group_index in range(localized.groups.size()):
-				var records: Array = localized.groups[group_index].records
-				for index in range(records.size()):
-					if records[index].text is String:
-						records[index].text = text_message(source_id, "%d/%d" % [group_index, index])
-		"battlemonster.mif.runtime":
-			localized.name_text = text_message(source_id, "name")
-		_:
-			_data_cache.erase(cache_key)
-			_report_error("Native text format is unsupported: %s" % source_id)
-			return null
+	if text_adapter == null or not text_adapter.has_method("localize"):
+		_report_error("Text adapter must implement localize(source_id, source, text_message)")
+		return null
+	var localized: Variant = text_adapter.call("localize", source_id, source,
+		Callable(self, "text_message"))
+	if not localized is Dictionary:
+		_report_error("Native text format is unsupported: %s" % source_id)
+		return null
+	if is_same(localized, source):
+		return localized
 	_data_cache[cache_key] = localized
 	return localized
 
@@ -704,7 +513,7 @@ func _text_table(prefix: String) -> Variant:
 	if _text_tables.has(prefix):
 		return _text_tables[prefix]
 	var table: Variant
-	if prefix == "qst" or prefix == "evt":
+	if generated_text_prefixes.has(prefix):
 		if quest_set_provider == null or not quest_set_provider.has_method("build_text"):
 			_report_error("Quest text provider must implement build_text(prefix)")
 			return null

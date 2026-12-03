@@ -21,7 +21,7 @@ const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/it
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
-const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
@@ -65,6 +65,7 @@ var story_progress: Dictionary = {}
 ## 菜单只声明「做了哪个操作」，宿主持活状态用 `MenuModel.replay_operation` 重放对账；
 ## 随机球／技能书把本次种子一并带出，回放才能得到同一只怪／同一本书。
 var last_progress_operation: Dictionary = {}
+var _progress_change_rejected := false
 func item_capacity(category: int = -1) -> int:
 	var bag := selected_bag_category if category < 0 else category
 	return SaveData.item_capacity(story_progress, bag)
@@ -913,9 +914,10 @@ func buy_network_offer(offer: Dictionary) -> bool:
 	notice = ""
 	last_progress_operation = {"kind": "network-buy", "item_id": int(offer.id),
 		"count": int(offer.quantity)}
+	_progress_change_rejected = false
 	progress_changed.emit(story_progress.duplicate(true))
 	_render_content()
-	return true
+	return not _progress_change_rejected
 
 
 func _selected_inventory_item() -> Dictionary:
@@ -1040,6 +1042,10 @@ func take_progress_operation() -> Dictionary:
 	var operation := last_progress_operation
 	last_progress_operation = {}
 	return operation
+
+
+func reject_progress_change() -> void:
+	_progress_change_rejected = true
 
 
 func _native_item_explanation(item: Dictionary) -> String:
@@ -1270,7 +1276,7 @@ func _party_icon(member: Variant) -> Texture2D:
 		AssetCatalog.ball_icon_frames())
 	if icon_id == null:
 		return null
-	return _assets.call("load_sprite", "common/ui_item/frame-%03d" % int(icon_id))
+	return _assets.call("item_icon", int(icon_id))
 
 
 func _party_grade_color(member: Variant) -> Variant:

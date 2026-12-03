@@ -161,10 +161,6 @@ const TEXT_CELL_HEIGHT := 10
 ## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处；消息栈只按段绘制。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
-## 图标帧索引：没有接 catalog 时按同一份索引自己切图。
-## 原生 `ItemRes.item_ui_resource` 就是 `common/ui_item`（`Item_Initialize:20`），帧号即图标号。
-const ICON_IDENTITY := "common/ui_item/frame-%03d"
-
 var _slots: Array[Dictionary] = []
 var _head := 0
 var _serial := 0
@@ -361,8 +357,7 @@ func _ordered() -> Array[int]:
 func _icon_texture(frame: int) -> Texture2D:
 	if _icons.has(frame):
 		return _icons[frame]
-	var identity := ICON_IDENTITY % frame
-	var texture: Texture2D = AssetCatalog.load_sprite(identity)
+	var texture: Texture2D = AssetCatalog.item_icon(frame)
 	_icons[frame] = texture
 	return texture
 

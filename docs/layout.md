@@ -35,7 +35,7 @@ content/         游戏数据块：游戏数据与内容设计，不承载运行
   quests/        任务定义、任务文本与事件任务文本
   events/        具体事件脚本
   sprites/       精灵帧索引与原点数据
-  gameplay_tables/  具体道具、被动、遭遇、脚本战斗、战斗物种动作、掉落与合成表
+  gameplay_tables/  具体道具、被动、遭遇、脚本战斗、战斗物种动作、掉落、食谱、货架与合成表
   maps/          地图、地形和图层资源（每个地图一个目录）
   text_tables/   文本结构、来源索引与翻译正文
   world_map/     世界地图节点数据
@@ -73,6 +73,9 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 采矿、摇树等具体动作仍在游戏层。
 地图地形和事件矩形的通行判定属于本作地图规则，位于 `game/field/map/map_collision/`；地图特效档位、
 事件参数与动画映射位于 `game/field/map/map_effect_catalog/`。
+地图场景元数据到世界数据的适配位于 `game/field/map/map_scene_reader/`，资源目录提供寻址与错误记录。
+世界数据的地图、NPC、事件与对白契约校验位于 `game/field/world_resources/`。
+原生文本结构的正文替换位于 `game/field/text/native_text_adapter/`，翻译与缓存仍由资源目录负责。
 世界地图层划分、节点去重与显示范围位于 `game/field/map/world_map_rules/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。
 地图与战斗的音乐资源号由内容数据提供，选曲由 `game/field/runtime/story_runtime/story_music.gd` 实现，

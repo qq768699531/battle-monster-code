@@ -21,7 +21,7 @@ const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
-const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
@@ -104,7 +104,15 @@ func _ready() -> void:
 	_save_store = SaveStore.new("user://", Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。
-	var migrated := UserDirMigration.migrate()
+	var migration_files: Array[String] = [
+		_save_store.slot_path(0).get_file(), _save_store.slot_path(1).get_file(),
+		PrimeSettingsStore.SETTINGS_PATH.get_file(),
+	]
+	var migrated := UserDirMigration.migrate(migration_files)
+	if migrated < 0:
+		OS.alert("旧存档迁移失败，游戏未启动。请检查用户目录权限和磁盘空间后重新启动。\n错误：%s\n旧文件未删除。" % error_string(-migrated), "存档迁移失败")
+		get_tree().quit(1)
+		return
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
 	var port := DEFAULT_LOCAL_SERVICE_PORT
@@ -479,11 +487,12 @@ func _begin_local_service_action(action: Dictionary) -> void:
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
-	_pending_local_action.clear()
-	_runtime.complete_network_request("local-service", 0, {
+	var action := str(_pending_local_action.get("action", "local-service"))
+	if action == "island-random":
+		action = "island-random-list"
+	_on_local_service_response(action, 0, {
 		"error": code, "message": message,
 	})
-	_render(_runtime._paint(0.0))
 
 
 func _begin_local_service_auth() -> void:
@@ -500,18 +509,37 @@ func _begin_local_service_auth() -> void:
 			_local_service_credentials = {"username": username, "password": password}
 			_local_service_client.login(username, password)
 			return
+		_finish_local_service_error("credentials_unavailable", "本地账户设置不完整；未创建新账户。")
+		return
 	elif load_error != ERR_FILE_NOT_FOUND:
 		_finish_local_service_error("credentials_unavailable",
 			"本地账户设置无法读取：%s" % error_string(load_error))
 		return
+	_register_new_local_account()
+
+
+func _register_new_local_account() -> void:
 	var random_bytes := Crypto.new().generate_random_bytes(24)
 	var random_value := random_bytes.hex_encode()
 	_local_service_credentials = {
 		"username": "player_" + random_value.substr(0, 12),
 		"password": random_value,
 	}
+	var save_error := _save_local_service_credentials()
+	if save_error != OK:
+		_local_service_credentials.clear()
+		_finish_local_service_error("credentials_unavailable",
+			"无法保存本地账户设置：%s；未创建新账户。" % error_string(save_error))
+		return
 	_local_service_client.register(_local_service_credentials.username,
 		_local_service_credentials.password)
+
+
+func _save_local_service_credentials() -> Error:
+	var config := ConfigFile.new()
+	config.set_value("account", "username", _local_service_credentials.username)
+	config.set_value("account", "password", _local_service_credentials.password)
+	return config.save("user://local-prime-account.cfg")
 
 
 func _send_local_service_action() -> void:
@@ -521,8 +549,7 @@ func _send_local_service_action() -> void:
 	var slot := int(_pending_local_action.get("slot", 0))
 	match action:
 		"network-time":
-			if not _local_service_client.request_json("network-time", HTTPClient.METHOD_GET, "/time"):
-				_finish_local_service_error("request_failed", "无法发送服务器时间请求。")
+			_local_service_client.request_json("network-time", HTTPClient.METHOD_GET, "/time")
 		"profile":
 			_local_service_client.request_json("profile", HTTPClient.METHOD_GET, "/profile")
 		"upload-save":
@@ -563,11 +590,9 @@ func _send_local_service_action() -> void:
 			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
 				_market_query())
 		"market-create":
-			if not _local_service_client.request_json(action, HTTPClient.METHOD_POST, "/market", {
+			_local_service_client.request_json(action, HTTPClient.METHOD_POST, "/market", {
 					"monster": _pending_local_action.get("monster", {}),
-					"price": int(_pending_local_action.get("price", 0))}):
-				_on_local_service_response(action, 0, {
-					"error": "request_failed", "message": "无法发送本地服务请求。"})
+					"price": int(_pending_local_action.get("price", 0))})
 		"market-buy", "market-cancel", "market-collect":
 			_send_market_detail(action)
 		"island-random":
@@ -625,10 +650,7 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 				"error": "unsupported_action", "message": "此本地服务操作尚未接入。",
 			})
 			return
-	if not _local_service_client.request_json(operation, method, path, body):
-		_on_local_service_response(operation, 0, {
-			"error": "request_failed", "message": "无法发送本地服务请求。",
-		})
+	_local_service_client.request_json(operation, method, path, body)
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
@@ -636,12 +658,6 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if status >= 200 and status < 300 and payload is Dictionary and \
 				payload.get("token") is String:
 			_local_service_client.token = payload.token
-			var config := ConfigFile.new()
-			config.set_value("account", "username", _local_service_credentials.username)
-			config.set_value("account", "password", _local_service_credentials.password)
-			var save_error := config.save("user://local-prime-account.cfg")
-			if save_error != OK:
-				push_error("Could not save local service credentials: %s" % error_string(save_error))
 			_send_local_service_action()
 			return
 		if operation == "login" and int(status) == 401:
@@ -733,7 +749,12 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 ## （原生进未知岛菜单时发 `Net_unknown_3REQUEST(nullptr, ParamData.standard_progress+3, 0)`）。
 func _send_island_entry(slot: int) -> void:
 	var saved: Dictionary = _save_store.load_slot(slot)
-	var progress: Dictionary = saved.get("progress", {}) if saved.get("status") != "error" else {}
+	if saved.get("status") == "error":
+		_finish_local_service_error("local_save_error",
+			"本地存档无法读取：%s；未上传未知岛资料。" %
+			error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
+		return
+	var progress: Dictionary = saved.get("progress", {})
 	var parameter: Variant = progress.get("parameter")
 	var points := 0
 	if parameter is Dictionary and parameter.get("standardProgressPoints") is int:
@@ -749,14 +770,15 @@ func _send_island_entry(slot: int) -> void:
 	if not progress.is_empty() and Story.refresh_island(progress, day, items, roll):
 		var save_error: int = _save_store.save(slot, progress)
 		if save_error != OK:
-			push_error("未知岛每日刷新后写盘失败：%s" % error_string(save_error))
+			_finish_local_service_error("local_save_error",
+				"未知岛每日刷新后写盘失败：%s；未上传未知岛资料。" % error_string(save_error))
+			return
 	var snapshot := {"level": int(level_progress.level),
 		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)],
 		"day": day, "stock": progress.get("islandStock", {}),
 		"boxes": Story.island_box_bitmap(progress)}
-	if not _local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
-			{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress)}):
-		_finish_local_service_error("request_failed", "无法发送未知岛资料请求。")
+	_local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
+		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress)})
 
 
 ## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
@@ -785,9 +807,7 @@ func _send_market_detail(action: String) -> void:
 			path = "/market/%s:collect" % identifier
 		"market-cancel":
 			method = HTTPClient.METHOD_DELETE
-	if not _local_service_client.request_json(action, method, path):
-		_on_local_service_response(action, 0, {
-			"error": "request_failed", "message": "无法发送本地服务请求。"})
+	_local_service_client.request_json(action, method, path)
 
 
 ## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。

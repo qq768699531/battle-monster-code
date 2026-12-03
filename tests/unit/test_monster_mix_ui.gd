@@ -9,6 +9,13 @@ const SlotEmpty = preload("res://engine/ui/window_frame/slot_empty.tres")
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 
 
+class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
+	var save_result := OK
+
+	func _commit_save() -> int:
+		return save_result
+
+
 class FakeStory extends RefCounted:
 	var progress: Dictionary = {}
 
@@ -17,6 +24,18 @@ class FakeStory extends RefCounted:
 			return "怪物背包已满"
 		progress["monsters"].append(record)
 		return ""
+
+
+func test_monster_change_reports_autosave_failure() -> void:
+	var field := FixtureField.new()
+	field._note_stays_off_stack = true
+	field.save_result = ERR_FILE_CANT_WRITE
+	field._monster_mix_completed()
+	assert_true(field.note.contains("自动存档失败"), "合成写盘失败要提示")
+	field.save_result = ERR_BUSY
+	field._monster_enchant_completed()
+	assert_true(field.note.contains("不允许自动存档"), "强化被存档准入门阻止时要提示")
+	field.free()
 
 
 func _view(count := 3) -> Control:

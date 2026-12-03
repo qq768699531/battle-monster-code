@@ -1,6 +1,70 @@
 extends "res://tests/unit/gut_case.gd"
 
 const NARRATION = preload("res://game/field/dialogue/narration_view/narration_view.tscn")
+const FIELD = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+func test_failed_narration_stops_story_and_offers_title() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	var story: RefCounted = field.story
+	var effect_id: int = story._emit("narration", {"records": [], "placement": 1})
+	story._events._gate("narration", effect_id)
+	field._drain_effects()
+	assert_push_error("原叙事字幕无法显示：")
+	assert_true(field._story_error)
+	assert_eq(int(story._pending.id), effect_id, "失败没有放行剧情等待")
+	field.advance(1.0)
+	assert_eq(int(story._pending.id), effect_id, "失败状态不继续推进")
+	var exits := []
+	field.title_requested.connect(func() -> void: exits.append(true))
+	field.get_node("StoryError").confirmed.emit()
+	assert_eq(exits.size(), 1, "确认错误后返回标题")
+
+
+func test_failed_starter_page_keeps_story_gate_closed() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	var story: RefCounted = field.story
+	var effect_id: int = story._emit("mastery-select", {
+		"species": [], "stage": Story.MasteryStage.STARTER})
+	story._events._gate("mastery", effect_id)
+	field._drain_effects()
+	assert_push_error("原初始精灵页无法显示：")
+	assert_true(field._story_error)
+	assert_eq(int(story._pending.id), effect_id)
+	field.submit_mastery()
+	assert_eq(int(story._pending.id), effect_id, "页面失败后确认不能放行事件")
+
+
+func test_failed_map_render_stops_following_effects() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	var story: RefCounted = field.story
+	story._emit("map", {"mapId": 1, "map": {"id": 1}})
+	story._emit("music", {"track": 7})
+	var music := []
+	field.music_requested.connect(func(track: int) -> void: music.append(track))
+	field._drain_effects()
+	assert_push_error("地图无法显示：")
+	assert_true(field._story_error)
+	assert_true(music.is_empty(), "加载失败后不执行队列中的后续效果")
+	field._refresh()
+
+
+func test_failed_dialogue_completion_offers_title() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.dialogue = {"id": 123}
+	assert_false(field.cancel_dialogue())
+	assert_push_error("原生对话退出未能完成对应剧情门")
+	assert_true(field._story_error)
 
 
 ## opcode 4 的叙事字幕（`Evt_scrDRAW`）：版式 3 不盖背景、块心在 `height / 3`；1–3 之外的版式号

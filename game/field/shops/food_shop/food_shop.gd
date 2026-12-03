@@ -12,8 +12,8 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ## `item_food.dat` 实测：25–36 共 12 组各有一条记录（其余 26 组记录数为 0）；记录的 detail 槽
 ## 0／1／2 是 `<材料索引(u8) | 件数(u8) << 8>`（`Menu_Item_DrawInfoFood` 与
 ## `Field_Item_Food_Proc` 都按低字节取 basic 第 3 组材料、高字节取件数）。
-## 食谱表由 `script\export_food_recipes.py` 从 `item_food.dat` 原字节导成 `assets/food-recipes.tres`
-## （`FoodRecipes`），本页只读资源；资源缺失或空表就报错，不回退到任何自造表。
+## 食谱表由解包仓库的生成器从 `item_food.dat` 导出，并由资源目录注入；
+## 资源缺失或空表就报错，不回退到任何自造表。
 ##
 ## 页面几何（`Field_Item_Food_mPaint` → `Field_Item_DrawList` 的 n6 = 5）：
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)` 即 (86, 0)；标题 `msg 78`；
@@ -34,11 +34,6 @@ const MONEY_COST := 100
 const MINIMUM_MONEY := MONEY_COST - 1
 ## `Field_Item_Food_Proc` 的 `LOWORD(v9) = 1`：产品写回 basic 第 1 组，索引不变。
 const PRODUCT_KIND := 1
-## `Menu_Item_DrawInfoFood` 的 `JC_grpSetCHANGE(0, 0, 16711935)`：材料不够时数字换品红。
-## `item_food.dat` 的 12 条食谱（`assets/food-recipes.tres`，由 `script\export_food_recipes.py`
-## 从原字节导出）；取不到就报错，不在脚本里留第二份表。
-const RECIPE_PATH := "res://game/field/shops/food_shop/food-recipes.tres"
-
 ## 食谱资源缺失／空表时的原因；非空串时显示在详情面板的提示行。
 var load_error := ""
 
@@ -64,7 +59,7 @@ func present(story: Object, assets: Node) -> void:
 	_closing = false
 	_catalog = assets.load_gameplay_catalog()
 	_names = assets.text_messages("common/item_basic.dat")
-	_recipes = load(RECIPE_PATH) as FoodRecipes
+	_recipes = assets.food_recipes as FoodRecipes
 	window.set_title(_text(Msg.Id.FOOD_CRAFT_TITLE))
 	_build_entries()
 	_refresh()
@@ -137,10 +132,10 @@ func craft() -> int:
 func _build_entries() -> void:
 	_entries.clear()
 	load_error = ""
-	MessageStack.say(load_error)
 	if _recipes == null or _recipes.size() == 0:
-		load_error = "食物制作：%s 缺失或没有食谱。" % RECIPE_PATH
+		load_error = "食物制作：资源目录未提供有效食谱。"
 		push_error(load_error)
+		MessageStack.say(load_error)
 		_slot_count = MINIMUM_SLOTS
 		return
 	for recipe: Dictionary in _recipes.entries:

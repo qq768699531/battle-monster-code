@@ -4,6 +4,161 @@ extends "res://tests/unit/gut_case.gd"
 ## 没有看门狗会让网络页的 `network_request_pending` 永远不落）。
 
 const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+
+
+class StubAuthClient extends Node:
+	var registrations: Array = []
+
+	func register(username: String, password: String) -> bool:
+		registrations.append({"username": username, "password": password})
+		return true
+
+
+class FixtureEntry extends "res://game/prime/entry/entry.gd":
+	var save_result: Error = OK
+	var saved_credentials: Dictionary = {}
+	var auth_error := ""
+	var responses: Array = []
+
+	func _save_local_service_credentials() -> Error:
+		if save_result == OK:
+			saved_credentials = _local_service_credentials.duplicate()
+		return save_result
+
+	func _finish_local_service_error(code: String, _message: String) -> void:
+		auth_error = code
+
+	func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+		responses.append([operation, status, payload])
+
+
+class RoutingEntry extends "res://game/prime/entry/entry.gd":
+	var responses: Array = []
+
+	func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+		responses.append([operation, status, payload])
+
+
+class FailingRequestClient extends Node:
+	var receiver: Callable
+	var requests := 0
+
+	func request_json(operation: String, _method: int, _path: String,
+			_body: Dictionary = {}) -> bool:
+		requests += 1
+		receiver.call(operation, 0, {"error": "request_failed"})
+		return false
+
+
+class UnreadableStore extends RefCounted:
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "error", "error": ERR_FILE_CANT_READ}
+
+
+class UnwritableStore extends RefCounted:
+	var save_attempts := 0
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": Story.initial_progress(0, 2)}
+
+	func save(_slot: int, _progress: Dictionary) -> int:
+		save_attempts += 1
+		return ERR_FILE_CANT_WRITE
+
+
+func test_registration_requires_saved_credentials() -> void:
+	var entry := FixtureEntry.new()
+	var client := StubAuthClient.new()
+	entry._local_service_client = client
+	entry.save_result = ERR_CANT_CREATE
+	entry._register_new_local_account()
+	assert_eq(entry.auth_error, "credentials_unavailable")
+	assert_true(client.registrations.is_empty(), "保存失败时不创建无法恢复的远端账号")
+	assert_true(entry._local_service_credentials.is_empty())
+	entry.save_result = OK
+	entry._register_new_local_account()
+	assert_eq(client.registrations.size(), 1)
+	assert_eq(client.registrations[0], entry.saved_credentials, "先保存的凭据与注册使用的一致")
+	client.free()
+	entry.free()
+
+
+func test_invalid_request_emits_one_failure() -> void:
+	var client: Node = Client.new()
+	var received := []
+	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
+		received.append([operation, status, payload]))
+	assert_false(client.request_json("probe", HTTPClient.METHOD_GET, "invalid"))
+	assert_push_error("Invalid local service operation or path.")
+	assert_eq(received.size(), 1)
+	assert_eq(received[0][2]["error"], "invalid_request")
+	client.free()
+
+
+func test_invalid_save_slot_completes_request() -> void:
+	var client: Node = Client.new()
+	var received := []
+	client.response_received.connect(func(operation: String, _status: int, _payload: Variant) -> void:
+		received.append(operation))
+	assert_false(client.upload_save(2, {}))
+	assert_push_error("Local service save slot must be 0 or 1.")
+	assert_false(client.download_save(-1))
+	assert_push_error("Local service save slot must be 0 or 1.")
+	assert_eq(received, ["upload-save", "download-save"])
+	client.free()
+
+
+func test_synchronous_request_failure_is_not_delivered_twice() -> void:
+	var entry := FixtureEntry.new()
+	var client := FailingRequestClient.new()
+	client.receiver = entry._on_local_service_response
+	entry._local_service_client = client
+	entry._pending_local_action = {"id": "listing"}
+	entry._send_market_detail("market-buy")
+	assert_eq(entry.responses.size(), 1)
+	client.free()
+	entry.free()
+
+
+func test_auth_failure_preserves_pending_operation() -> void:
+	var entry := RoutingEntry.new()
+	entry._pending_local_action = {"action": "market-create"}
+	entry._finish_local_service_error("credentials_unavailable", "凭据不可用")
+	assert_eq(entry.responses[0][0], "market-create")
+	assert_eq(entry.responses[0][1], 0)
+	entry._pending_local_action = {"action": "island-random"}
+	entry._finish_local_service_error("credentials_unavailable", "凭据不可用")
+	assert_eq(entry.responses[1][0], "island-random-list")
+	entry.free()
+
+
+func test_island_entry_does_not_upload_unreadable_save() -> void:
+	var entry := FixtureEntry.new()
+	var client := FailingRequestClient.new()
+	entry._local_service_client = client
+	entry._save_store = UnreadableStore.new()
+	entry._send_island_entry(0)
+	assert_eq(entry.auth_error, "local_save_error")
+	assert_eq(client.requests, 0)
+	client.free()
+	entry.free()
+
+
+func test_island_entry_does_not_upload_unsaved_refresh() -> void:
+	var entry := FixtureEntry.new()
+	var client := FailingRequestClient.new()
+	var store := UnwritableStore.new()
+	entry._local_service_client = client
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._send_island_entry(0)
+	assert_eq(store.save_attempts, 1)
+	assert_eq(entry.auth_error, "local_save_error")
+	assert_eq(client.requests, 0)
+	client.free()
+	entry.free()
 
 
 func test_watchdog_emits_one_timeout() -> void:

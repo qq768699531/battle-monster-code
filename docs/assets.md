@@ -235,7 +235,7 @@ engine/data/encounter_definition/、encounter_entry/
                          遭遇记录结构，由引擎侧玩法数据与内容表共用
 game/field/encounters/encounter_weights/、encounter_rules/
                          本作动态遭遇权重表校验、等级分档与抽取规则
-  battle_poses/           战斗定位表：battle_poses.gd + battle-poses.tres
+  presentation/pose/      战斗姿态与动作播放封装
   battle_side/            （原 battle/battle 的子模块，已平铺到这一级）
   battle_species/
   frame_pacing/

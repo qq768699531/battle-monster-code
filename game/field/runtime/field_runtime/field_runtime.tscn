@@ -117,3 +117,10 @@ z_index = 201
 [node name="Save" parent="." instance=ExtResource("13")]
 z_index = 202
 
+[node name="StoryError" type="AcceptDialog" parent="."]
+title = "剧情无法继续"
+ok_button_text = "返回标题"
+dialog_close_on_escape = false
+
+[connection signal="confirmed" from="StoryError" to="." method="_back_to_title"]
+[connection signal="close_requested" from="StoryError" to="." method="_back_to_title"]

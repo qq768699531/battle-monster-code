@@ -13,15 +13,13 @@ extends RefCounted
 
 ## 迁移标记：存在即表示这个用户目录已经搬过。
 const MARKER_FILE := ".migrated-from-default-user-dir"
-## 要搬的用户文件：原生双槽存档（`SaveStore`）与设置项（`PrimeSettingsStore`）。
-const MIGRATED_FILES := ["native-slot-0.cfg", "native-slot-1.cfg", "setup.cfg"]
 ## 默认布局里 Godot 的目录名：Windows／macOS 是 `Godot`，Linux 是全小写 `godot`。
 const DEFAULT_LAYOUT_DIRS := ["Godot", "godot"]
 
 
-## 搬一次；返回搬过来的文件数（不需要搬、没有旧目录、两者都不写时为 0，不是致命路径）。
+## 搬一次；返回搬过来的文件数，不需要搬时为 0，失败时为负的 Godot Error。
 ## `target`／`base` 只为用例服务：真实调用都留空，用当前的 `user://` 与它的上一级。
-static func migrate(target := "", base := "") -> int:
+static func migrate(file_names: Array[String], target := "", base := "") -> int:
 	# 移动端 / Web 的 `user://` 是应用私有或虚拟文件系统，不存在旧布局（也不适合 globalize）。
 	if target.is_empty() and not OS.has_feature("pc"):
 		return 0
@@ -31,18 +29,32 @@ static func migrate(target := "", base := "") -> int:
 	var legacy := legacy_directory(into, base)
 	if legacy.is_empty() or not DirAccess.dir_exists_absolute(legacy):
 		return 0
-	DirAccess.make_dir_recursive_absolute(into)
+	var error := DirAccess.make_dir_recursive_absolute(into)
+	if error != OK:
+		push_error("Cannot create migration target %s: %s" % [into, error_string(error)])
+		return -error
 	var copied := 0
-	for file_name: String in MIGRATED_FILES:
+	for file_name: String in file_names:
 		var source := legacy.path_join(file_name)
 		if not FileAccess.file_exists(source):
 			continue
 		var destination := into.path_join(file_name)
 		if FileAccess.file_exists(destination):
 			continue
-		if DirAccess.copy_absolute(source, destination) == OK:
-			copied += 1
-	_write_marker(into, legacy)
+		var temporary := into.path_join(".migration-" + file_name + ".tmp")
+		error = DirAccess.copy_absolute(source, temporary)
+		if error != OK:
+			push_error("Cannot copy legacy file %s: %s" % [source, error_string(error)])
+			return -error
+		error = DirAccess.rename_absolute(temporary, destination)
+		if error != OK:
+			push_error("Cannot move migrated file to %s: %s" % [destination, error_string(error)])
+			return -error
+		copied += 1
+	error = _write_marker(into, legacy)
+	if error != OK:
+		push_error("Cannot write migration marker in %s: %s" % [into, error_string(error)])
+		return -error
 	return copied
 
 
@@ -72,9 +84,18 @@ static func _safe_directory_name(value: String) -> String:
 	return name.strip_edges()
 
 
-static func _write_marker(into: String, legacy: String) -> void:
-	var marker := FileAccess.open(into.path_join(MARKER_FILE), FileAccess.WRITE)
+static func _write_marker(into: String, legacy: String) -> Error:
+	var temporary := into.path_join(MARKER_FILE + ".tmp")
+	var marker := FileAccess.open(temporary, FileAccess.WRITE)
 	if marker == null:
-		return
-	marker.store_line(legacy)
+		return FileAccess.get_open_error()
+	if not marker.store_string(legacy + "\n"):
+		var error := marker.get_error()
+		marker.close()
+		return error if error != OK else ERR_FILE_CANT_WRITE
+	marker.flush()
+	var error := marker.get_error()
 	marker.close()
+	if error != OK:
+		return error
+	return DirAccess.rename_absolute(temporary, into.path_join(MARKER_FILE))

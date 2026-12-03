@@ -56,6 +56,27 @@ func test_recipes_and_craft() -> void:
 	assert_eq(story.progress.inventory.get("3018", 0), 8, "材料 3018 −2")
 
 
+func test_food_page_uses_catalog_recipe_configuration() -> void:
+	var original: Resource = AssetCatalog.food_recipes
+	var custom := FoodRecipes.new()
+	custom.entries.assign([(original as FoodRecipes).entries[1].duplicate(true)])
+	AssetCatalog.food_recipes = custom
+	var page := _page(1000, {})
+	assert_eq(page.entry_count(), 1)
+	assert_eq(page.selected_id(), int(custom.entries[0].product_id))
+	AssetCatalog.food_recipes = original
+
+
+func test_missing_catalog_recipe_is_reported() -> void:
+	var original: Resource = AssetCatalog.food_recipes
+	AssetCatalog.food_recipes = null
+	var page := _page(1000, {})
+	assert_push_error("食物制作：资源目录未提供有效食谱。")
+	assert_eq(page.entry_count(), 0)
+	assert_ne(page.load_error, "")
+	AssetCatalog.food_recipes = original
+
+
 func test_missing_money() -> void:
 	var page := _page(50, {"3024": 10, "3012": 10, "3018": 10})
 	assert_eq(page.call("craft"), Msg.Id.SHOP_NOT_ENOUGH_MONEY, "金钱 ≤ 99 时拒绝")

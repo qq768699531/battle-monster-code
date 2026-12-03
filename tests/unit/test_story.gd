@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const FieldMap = preload("res://game/field/map/map.gd")
-const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")

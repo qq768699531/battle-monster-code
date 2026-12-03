@@ -12,8 +12,8 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ##   `Field_Item_Sell_DrawPrice` 48×9 在 `(窗x + 170, 210)`，`#024562` 圆角底 + 金币图标。
 ## - 数量／确认框走 `Field_Item_DrawSelect`（`shop_select.tscn`）。
 ##
-## 货架来源：买页的商品 id 全部来自 `Field_Item_Buy_SetList`（`assets/shops.tres`，
-## 由 `script\export_shops.py` 从反编译立即数导出），不在运行时按目录自造；
+## 货架来源：买页的商品 id 全部来自 `Field_Item_Buy_SetList`（解包仓库生成、资源目录注入），
+## 不在运行时按目录自造；
 ## 查不到该组／该地图的条目就直接报错而不是回退。原生那时由事件参数填的组（97 号地图）与
 ## 空货架（`Item_stdSet` 循环 0 次）都照实显示成空列表，原因写在详情行。
 ##
@@ -50,8 +50,6 @@ static func sell_bags(shop_mode: int) -> Array[int]:
 	return bags
 
 
-## `Field_Item_Buy_SetList` 的货架表（`script\export_shops.py` 从反编译立即数导出）。
-const Shops = preload("res://game/field/shops/shop_goods/shops.tres")
 const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 ## 原版页签图标：`Menu_winDrawIcon14` 从 `MenuRes.window_ui_resource` 第 14 帧裁 33×30，
@@ -79,6 +77,7 @@ var quantity := 1
 var capacity := 0
 
 var _records: Array[ItemDefinition] = []
+var _shops: ShopTable
 var _groups: Array[int] = []
 var _first := 0
 var _click_armed := false
@@ -123,6 +122,7 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	stock_error = ""
 	_closing = false
 	_catalog = assets.load_gameplay_catalog()
+	_shops = assets.shop_tables as ShopTable
 	_groups = buy_groups(shop_mode_code, _map_id()) if mode == BUY else sell_bags(shop_mode_code)
 	# 档位定了再挂组件：它要按档数初始化页签。
 	_prepare_typed_grid()
@@ -268,17 +268,20 @@ func _rebuild() -> void:
 ## `Field_Item_Buy_mKeyPressed` 的列表子状态 0；卖页同 `Field_Item_Sell_mKeyPressed`。
 func _load_shelf(map_id: int) -> void:
 	var group := group_code()
-	if not Shops.has(group, map_id):
+	if _shops == null:
+		_fail_stock("资源目录未提供有效货架表")
+		return
+	if not _shops.has(group, map_id):
 		_fail_stock("shops.tres 缺少 %d 号组（地图 %d）的货架" % [group, map_id])
 		return
-	var dynamic := Shops.dynamic_source(group, map_id)
+	var dynamic := _shops.dynamic_source(group, map_id)
 	if not dynamic.is_empty():
 		# 原生这块货架不是常量表：97 号地图上货架组 1（装备）与组 3（技能书）由
 		# `ParamData.event_map_npc_count +1..+5`／`+11..+15` 逐条 `Item_stdSet` 填，
 		# 而那 10 字节就是未知岛当天的两组货架（`Story.refresh_island` 每日重掷）。
 		_load_island_shelf(group)
 		return
-	_append_shelf(Shops.stock(group, map_id))
+	_append_shelf(_shops.stock(group, map_id))
 
 
 ## 未知岛货架：装备 5 件、技能书 5 件，取存档里的当日库存（跨天由 `refresh_island` 重掷）。

@@ -3,6 +3,40 @@ extends "res://tests/unit/gut_case.gd"
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const NetworkScene = preload("res://game/menu/network/network.tscn")
 const Box = preload("res://engine/ui/confirm_box/confirm_box.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
+	var rejected := false
+	var drained := false
+
+	func _reject_menu_progress() -> void:
+		rejected = true
+
+	func _drain_effects() -> void:
+		drained = true
+
+
+class FixtureOperationMenu extends Control:
+	var gameplay_catalog: GameplayData
+	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
+
+	func take_progress_operation() -> Dictionary:
+		return operation
+
+
+class FixtureMenu extends "res://game/menu/screen/menu_view/menu_view.gd":
+	func _render_content() -> void:
+		pass
+
+
+class FixtureWorld extends RefCounted:
+	func load_gameplay() -> GameplayData:
+		return AssetCatalog.load_gameplay_catalog()
+
+	func load_event(_id: int) -> Dictionary:
+		return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}
 
 
 ## NET 页的宿主（`menu_view`）在测试里只留确认时真正用到的接口。
@@ -59,6 +93,53 @@ func test_replay_reproduces_the_network_purchase() -> void:
 		"count": 6})
 	assert_true(bool(replay.get("ok", false)), "重放认得 network-buy")
 	assert_eq(replay["progress"], snapshot, "重放结果与提交快照逐字段相等")
+
+
+func test_screen_reports_rejected_purchase() -> void:
+	var menu := FixtureMenu.new()
+	menu.story_progress = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72]}
+	menu.progress_changed.connect(func(_progress: Dictionary) -> void: menu.reject_progress_change())
+	assert_false(menu.buy_network_offer({"id": 7000, "quantity": 1}),
+		"宿主拒绝时不显示购买成功")
+	menu.free()
+
+
+func test_rejected_network_purchase_does_not_change_live_progress() -> void:
+	var field := FixtureField.new()
+	var menu := FixtureOperationMenu.new()
+	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
+	field.menu_view = menu
+	field.menu_open = true
+	field.focused = false
+	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	var before: Dictionary = field.story.progress.duplicate(true)
+	var replay := Menu.replay_operation(before, menu.gameplay_catalog, menu.operation)
+	field._menu_progress_changed(replay.progress)
+	assert_true(field.rejected, "不稳定状态拒绝购买")
+	assert_eq(field.story.progress, before, "拒绝前不修改活存档")
+	assert_true(field.story.take_effects().is_empty(), "拒绝前不产生入手效果")
+	field.story.dispose()
+	field.free()
+	menu.free()
+
+
+func test_valid_network_purchase_runs_story_item_effect() -> void:
+	var field := FixtureField.new()
+	var menu := FixtureOperationMenu.new()
+	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
+	field.menu_view = menu
+	field.menu_open = true
+	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	var replay := Menu.replay_operation(field.story.progress, menu.gameplay_catalog, menu.operation)
+	field._menu_progress_changed(replay.progress)
+	assert_false(field.rejected, "合法购买被接受")
+	assert_true(field.drained, "入手效果交给野外层")
+	assert_eq(int(field.story.progress.inventory.get("7000", 0)), 1, "道具由 Story 入包")
+	var effects := field.story.take_effects()
+	assert_true(effects.any(func(effect: Dictionary) -> bool: return effect.kind == "item-obtained"))
+	field.story.dispose()
+	field.free()
+	menu.free()
 
 
 ## 原生 `Menu_Network_mKeyPressed` 组 1 的 −5：先开付款确认窗（光标停在「否」），

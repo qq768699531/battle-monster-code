@@ -54,6 +54,8 @@ func test_quest_content_text_sources() -> void:
 func test_quest_set_provider_can_be_replaced() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.quest_set_provider = FixtureQuestSetProvider
+	catalog.generated_text_prefixes = ["qst"]
+	catalog.text_adapter = AssetCatalog.text_adapter
 	var table := catalog.load_quest_table() as QuestTable
 	assert_not_null(table, "资源目录接受通用 Resource 任务表")
 	assert_eq(table.size(), 1, "资源目录使用注入的任务表提供者")

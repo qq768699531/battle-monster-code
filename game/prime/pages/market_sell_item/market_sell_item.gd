@@ -156,7 +156,7 @@ func _icon(icon_id: int) -> Texture2D:
 	if icon_id < 0 or _catalog == null:
 		return null
 	if not _icons.has(icon_id):
-		_icons[icon_id] = _catalog.load_sprite("common/ui_item/frame-%03d" % icon_id)
+		_icons[icon_id] = _catalog.item_icon(icon_id)
 	return _icons[icon_id]
 
 

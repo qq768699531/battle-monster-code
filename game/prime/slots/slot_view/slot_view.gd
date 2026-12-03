@@ -3,7 +3,7 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 var _npc_records: Array = []
