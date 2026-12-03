@@ -12,6 +12,7 @@ const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
@@ -159,6 +160,17 @@ func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
 		StoryBattle, func(_limit: int) -> int: return 0)
 	story.initialize()
 	return story
+
+
+func test_legacy_mastery_experience_is_migrated_before_rewards() -> void:
+	var progress := Story.initial_progress(0, 2)
+	progress.parameter.development.erase("masteryExperience")
+	var story := _story(_provider([]), progress)
+	var development: Dictionary = story.progress.parameter.development
+	assert_eq(development.masteryExperience, [0, 0, 0, 0, 0, 0])
+	ExperienceProgress.add_mastery_experience(development, [120, 0, 0, 0, 0, 0], 0)
+	assert_eq([development.growth[0], development.masteryExperience[0]], [2, 0])
+	story.dispose()
 
 
 func test_airship_boarding_records_current_map_and_player_tile() -> void:
