@@ -103,6 +103,9 @@ class BoxField extends FieldRuntime:
 class FailedBattleField extends FieldRuntime:
 	var failure := ""
 
+	func _refresh() -> void:
+		pass
+
 	func _close_battle() -> void:
 		pass
 
@@ -115,6 +118,14 @@ class FailedBattleField extends FieldRuntime:
 
 class FinishedCombat extends RefCounted:
 	var result := "won"
+
+
+class FinishedChat extends Control:
+	func is_text_page_complete() -> bool:
+		return true
+
+	func advance_text_page() -> bool:
+		return false
 
 
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
@@ -498,6 +509,21 @@ func test_failed_story_battle_completion_stops_field() -> void:
 	assert_true(field.failure.contains("剧情战结算"))
 	story.dispose()
 	field.story = null
+	field.free()
+
+
+func test_failed_dialogue_completion_stops_field() -> void:
+	var story = _story(_provider([]))
+	var field := FailedBattleField.new()
+	field.story = story
+	var chat := FinishedChat.new()
+	field._chat_view = chat
+	field.dialogue = {"id": 123, "records": ["text"]}
+	assert_false(field.confirm_dialogue())
+	assert_true(field.failure.contains("对话结束"))
+	story.dispose()
+	field.story = null
+	chat.free()
 	field.free()
 
 

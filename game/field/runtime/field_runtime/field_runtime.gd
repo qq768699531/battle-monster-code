@@ -1257,6 +1257,9 @@ func confirm_dialogue() -> bool:
 			_dispatch_npc_service(npc_id)
 		else:
 			completed = story.complete_effect(id)
+			if not completed:
+				_stop_story_on_error("对话结束后未能完成剧情等待。")
+				return false
 			_drain_effects()
 		_refresh()
 		return completed
