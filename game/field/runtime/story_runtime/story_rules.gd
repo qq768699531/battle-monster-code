@@ -2,6 +2,7 @@ extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
 const IslandRulesConfig = preload("res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
 ## 上游是 `story_defs.gd`（常量、枚举、模型 preload）；宿主 `StoryRuntime` 继承本类，
@@ -182,6 +183,8 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if not value is Dictionary or slot not in [0, 1]:
 		return false
 	var p: Dictionary = value
+	if p.has(MarketTransaction.KEY) and not MarketTransaction.valid(p[MarketTransaction.KEY]):
+		return false
 	if p.has("playedTimeMs") and not _uint(p.playedTimeMs, 4294967295):
 		return false
 	if p.get("schema") != "battlemonster.native-chain" or p.get("version") != 1 or p.get("slot") != slot:
