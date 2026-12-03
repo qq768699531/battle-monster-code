@@ -33,7 +33,7 @@ func size() -> int:
 func record(id: int) -> Dictionary:
 	if _index.size() != entries.size():
 		for entry in entries:
-			_index[int(entry.get("id", -1))] = entry
+			_index[int(entry["id"])] = entry
 	var found: Variant = _index.get(id)
 	if not found is Dictionary:
 		push_error("QuestTable: 任务 %d 不在表内" % id)
@@ -44,4 +44,4 @@ func record(id: int) -> Dictionary:
 ## 该任务的要求是否按「累计进度」判定（`Qst_stdCHECK` 读 `progress_value`），
 ## 而不是清点背包里的精灵／素材。
 func tracks_progress(id: int) -> bool:
-	return int(record(id).get("goal_kind", GOAL_PROGRESS)) == GOAL_PROGRESS
+	return int(record(id)["goal_kind"]) == GOAL_PROGRESS

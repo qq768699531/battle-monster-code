@@ -335,7 +335,7 @@ func status(table: QuestTable, npc_id: int, context: Dictionary, counts: Diction
 ## `Qst_stdNPC`：该 NPC 是否还有没完成的任务（公会页用它决定挑战／提示）。
 func npc_pending(table: QuestTable, npc_id: int) -> bool:
 	for entry: Dictionary in table.entries:
-		if int(entry.get("npc", -1)) == npc_id and not is_completed(int(entry.get("id", -1))):
+		if int(entry["npc"]) == npc_id and not is_completed(int(entry["id"])):
 			return true
 	return false
 
@@ -343,9 +343,9 @@ func npc_pending(table: QuestTable, npc_id: int) -> bool:
 ## `Qst_datFindNPC` 的遍历：按表内顺序取该 NPC 的第一条「可重复或未完成」记录。
 func _chain_head(table: QuestTable, npc_id: int) -> Dictionary:
 	for entry: Dictionary in table.entries:
-		if int(entry.get("npc", -1)) != npc_id:
+		if int(entry["npc"]) != npc_id:
 			continue
-		if int(entry.get("repeatable", 0)) != 0 or not is_completed(int(entry.get("id", -1))):
+		if int(entry["repeatable"]) != 0 or not is_completed(int(entry["id"])):
 			return entry
 	return {}
 
@@ -356,20 +356,20 @@ func _eligible(record: Dictionary, context: Dictionary) -> bool:
 		push_error("QuestLog: 判定上下文缺少 guild_code／event_id")
 		return false
 	for pair: Array in [["prereq_kind", "prereq_quest"], ["prereq2_kind", "prereq2_quest"]]:
-		var kind := int(record.get(pair[0], 0))
-		var other := int(record.get(pair[1], 0))
+		var kind := int(record[pair[0]])
+		var other := int(record[pair[1]])
 		if kind == QuestTable.PREREQ_ACCEPTED:
 			if not is_completed(other) and not is_active(other):
 				return false
 		elif kind == QuestTable.PREREQ_COMPLETED:
 			if not is_completed(other):
 				return false
-	var rank := int(record.get("guild_rank", 0))
+	var rank := int(record["guild_rank"])
 	if rank != 0 and int(context["guild_code"]) > rank:
 		return false
 	var event_id := int(context["event_id"]) % 1000
-	var low := int(record.get("event_low", 0))
-	var high := int(record.get("event_high", 0))
+	var low := int(record["event_low"])
+	var high := int(record["event_high"])
 	if low >= high:
 		return event_id >= low
 	return event_id >= low and event_id <= high
