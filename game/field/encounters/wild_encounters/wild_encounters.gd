@@ -1,6 +1,7 @@
 extends RefCounted
 ## 野外遭遇：野怪移动/接触判定与遭遇池的纯逻辑。
 
+const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")
@@ -169,14 +170,15 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	if pool.is_empty():
 		var encounter: EncounterDefinition = catalog.encounter(story.map.id)
 		if encounter != null:
-			if encounter.is_dynamic():
-				var error := encounter.weight_error()
+			if EncounterRules.is_dynamic(encounter):
+				var error := EncounterRules.weight_error()
 				if not error.is_empty():
 					push_error(error)
 					return null
-			level = encounter.resolved_world_level(int(story._player_level()))
-			pool = encounter.dynamic_pool(catalog, int(story._player_level()), story._roll) \
-				if encounter.is_dynamic() else encounter.pool
+			level = EncounterRules.resolved_world_level(encounter, int(story._player_level()))
+			pool = EncounterRules.dynamic_pool(catalog, encounter,
+				int(story._player_level()), story._roll) \
+				if EncounterRules.is_dynamic(encounter) else encounter.pool
 	var count := int(story._roll(2)) + 1 + (1 if level > 9 else 0)
 	var enemies: Array = []
 	var party: Array = []

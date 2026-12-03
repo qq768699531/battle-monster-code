@@ -1,5 +1,7 @@
 extends "res://engine/data/story/story_rules.gd"
 
+const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
+
 ## 事件演员池：进图时按地图解析 NPC 与遇敌、放置／移除演员、查询玩家等级。
 ## 演员记录就是 `progress["actors"]` 里的 Dictionary（原生对象池），本模块只读写它。
 ## 链路：`initialize()` → `_populate()`；指令 opcode 7／8 与 NPC 末帧回调 → `_actor()／remove_actor()`。
@@ -51,10 +53,11 @@ func _populate() -> bool:
 	_story.encounter_pool = []
 	_story.encounter_level = 0
 	if encounter != null:
-		_story.encounter_level = encounter.resolved_world_level(_player_level())
-		if encounter.is_dynamic():
+		_story.encounter_level = EncounterRules.resolved_world_level(encounter, _player_level())
+		if EncounterRules.is_dynamic(encounter):
 			# `Map_mifLOAD` 的动态分支：权重按玩家等级行取、物种按稀有度现抽。
-			_story.encounter_pool = encounter.dynamic_pool(catalog, _player_level(), _story._roll)
+			_story.encounter_pool = EncounterRules.dynamic_pool(
+				catalog, encounter, _player_level(), _story._roll)
 			if _story.encounter_pool.is_empty():
 				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
 				return false

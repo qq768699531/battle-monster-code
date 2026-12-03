@@ -3,7 +3,9 @@ extends "res://tests/unit/gut_case.gd"
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
-const EncounterDefinition = preload("res://game/field/encounters/encounter_definition/encounter_definition.gd")
+const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
+const EncounterDefinition = preload("res://engine/data/encounter_definition/encounter_definition.gd")
+const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
 
 
 class DynamicStory extends RefCounted:
@@ -64,19 +66,24 @@ func test_dynamic_pool() -> void:
 		"encounters": {97: {"mode": "native-dynamic-unimplemented", "world_level": 0}},
 	})
 	var encounter: EncounterDefinition = catalog.encounter(97)
-	var pool: Array = encounter.dynamic_pool(catalog, 25, func(_limit: int) -> int: return 0)
+	var pool: Array = EncounterRules.dynamic_pool(catalog, encounter, 25,
+		func(_limit: int) -> int: return 0)
 	assert_eq(pool.map(func(entry: EncounterEntry) -> int: return entry.weight),
 		[32, 35, 30, 2, 1], "player level 25 uses the row-2 rarity weights")
 	assert_eq(pool.map(func(entry: EncounterEntry) -> int: return entry.species),
 		[40, 41, 42, 43, 44], "each non-zero rarity column picks its own grade")
-	var original: Resource = AssetCatalog.encounter_weights
-	var changed := original.duplicate(true)
+	assert_eq(EncounterRules.dynamic_monster_level(encounter, 25), 20,
+		"dynamic monster level uses the resolved level row")
+	var original: EncounterWeights = AssetCatalog.encounter_weights
+	var changed := original.duplicate(true) as EncounterWeights
 	changed.rows[2] = [0, 0, 0, 0, 0, 7]
 	AssetCatalog.encounter_weights = changed
-	var custom: Array = encounter.dynamic_pool(catalog, 25, func(_limit: int) -> int: return 0)
+	var custom: Array = EncounterRules.dynamic_pool(catalog, encounter, 25,
+		func(_limit: int) -> int: return 0)
 	assert_eq([custom[0].species, custom[0].weight], [45, 7], "遭遇池使用内容配置的权重")
 	changed.rows[2] = [0, 0, 0, 0, 0, 0]
-	assert_true(encounter.dynamic_pool(catalog, 25, func(_limit: int) -> int: return 0).is_empty())
+	assert_true(EncounterRules.dynamic_pool(catalog, encounter, 25,
+		func(_limit: int) -> int: return 0).is_empty())
 	assert_push_error("动态遭遇权重行为空")
 	assert_null(Wild.battle_entry(DynamicStory.new(catalog), {"species": 40}),
 		"无法重建遭遇池时拒绝开战")

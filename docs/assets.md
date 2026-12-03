@@ -219,6 +219,8 @@ engine/data/item_definition/
                          道具记录结构及规范名称文本源选择
 engine/data/monster_definition/
                          物种记录结构与图标锚点换算；物种记录资源仍在 content/monsters/
+engine/data/encounter_definition/、encounter_entry/、encounter_weights/、encounter_rules/
+                         遭遇记录结构、内容权重表结构与等级分档／动态抽取规则
   battle_poses/           战斗定位表：battle_poses.gd + battle-poses.tres
   battle_side/            （原 battle/battle 的子模块，已平铺到这一级）
   battle_species/

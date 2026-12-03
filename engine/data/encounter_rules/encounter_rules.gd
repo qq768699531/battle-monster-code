@@ -1,0 +1,62 @@
+extends RefCounted
+class_name EncounterRules
+
+## 动态地图遭遇规则：使用内容权重表按世界等级抽取每个稀有度的物种。
+
+const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
+const DYNAMIC_MODE := "native-dynamic-unimplemented"
+
+
+static func is_dynamic(encounter: EncounterDefinition) -> bool:
+	return encounter != null and encounter.mode == DYNAMIC_MODE
+
+
+static func weight_error() -> String:
+	var weights := AssetCatalog.encounter_weights
+	if weights == null:
+		return "动态遭遇权重表未配置或类型无效"
+	return weights.validation_error()
+
+
+## 原生 `Map_worldLEVEL`：97–121 号图直接用玩家当前等级，其余用 `world_level`。
+static func resolved_world_level(encounter: EncounterDefinition, player_level: int) -> int:
+	return player_level if is_dynamic(encounter) else encounter.world_level
+
+
+## 原生 `Map_mifLOAD` 的动态分支：每个稀有度按对应权重行抽一只物种。
+## 权重对应原生 `.rodata` 0x9AF7C（10 行 × 6 列）；没有候选物种的档位丢弃。
+static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
+		player_level: int, roll: Callable) -> Array[EncounterEntry]:
+	var entries: Array[EncounterEntry] = []
+	if catalog == null:
+		return entries
+	var error := weight_error()
+	if not error.is_empty():
+		push_error(error)
+		return entries
+	var table := AssetCatalog.encounter_weights
+	var row := clampi(resolved_world_level(encounter, player_level) / 10,
+		0, EncounterWeights.LEVEL_ROWS - 1)
+	var weights: Array = table.rows[row]
+	for grade in weights.size():
+		var weight := int(weights[grade])
+		if weight <= 0:
+			continue
+		var candidates: Array[int] = []
+		for record: MonsterDefinition in catalog.monsters:
+			if int(record.attribute_entry) == grade:
+				candidates.append(int(record.id))
+		if candidates.is_empty():
+			continue
+		var entry := EncounterEntry.new()
+		entry.species = candidates[int(roll.call(candidates.size()))]
+		entry.weight = weight
+		entries.append(entry)
+	return entries
+
+
+## 原生 `Map_mifLOAD` 写的 `MapData+0x6E`：动态图野外怪物等级 = `clamp(10 × 行, 5, 85)`。
+static func dynamic_monster_level(encounter: EncounterDefinition, player_level: int) -> int:
+	var row := clampi(resolved_world_level(encounter, player_level) / 10,
+		0, EncounterWeights.LEVEL_ROWS - 1)
+	return 5 if row == 0 else mini(10 * row, 85)
