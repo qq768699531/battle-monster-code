@@ -4,7 +4,7 @@ extends RefCounted
 ## 字段名与 `scripts/data/*` 的 `@export` 保持一致；缺省字段取记录里的默认值。
 
 const ItemDefinition = preload("res://engine/data/item_definition/item_definition.gd")
-const MonsterDefinition = preload("res://content/monsters/monster_definition/monster_definition.gd")
+const MonsterDefinition = preload("res://engine/data/monster_definition/monster_definition.gd")
 const PassiveDefinition = preload("res://engine/data/passive_definition/passive_definition.gd")
 const EncounterDefinition = preload("res://game/field/encounters/encounter_definition/encounter_definition.gd")
 const EncounterEntry = preload("res://game/field/encounters/encounter_entry/encounter_entry.gd")
