@@ -710,21 +710,13 @@ func advance(delta: float) -> void:
 		var manual_movement := false
 		# 镜头等交接可能已排入新的移动指令，先同步它们，不能让旧目标抢先推进。
 		_drain_effects()
-		if _story_error:
-			return
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
 		var remaining := 0.0 if objects_paused else _advance_motions(delta)
-		if _story_error:
-			return
 		_drain_effects()
-		if _story_error:
-			return
 		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
 		if not objects_paused and _motions.is_empty() and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
 			manual_movement = _advance_manual_walk(remaining)
 		_drain_effects()
-		if _story_error:
-			return
 		# 松开按键立刻停在当前像素位置（原版走位不是整格步进）。
 		if _walk_direction == Vector2i.ZERO and int(_actor(0).action) in \
 				[FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
@@ -733,8 +725,6 @@ func advance(delta: float) -> void:
 		if not dialogue.get("ordinary", false):
 			story.advance(delta)
 		_drain_effects()
-		if _story_error:
-			return
 		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
 		# `_mark_event_screen_black()` 落地，这里只补可见性翻转时那一次 sync。
 		if not Followers.event_step_running(story.progress):
@@ -744,8 +734,6 @@ func advance(delta: float) -> void:
 		_actors.advance(delta, not objects_paused, not manual_movement)
 		_tick_map_harvest()
 		_drain_effects()
-		if _story_error:
-			return
 		_chat_view.advance(delta)
 		_advance_wild(delta)
 	_refresh()
@@ -1248,9 +1236,7 @@ func _advance_motions(delta: float) -> float:
 		if next != destination:
 			continue
 		_motions.erase(id)
-		if not story.complete_effect(id):
-			_stop_story_on_error("角色移动到位后未能完成剧情效果。")
-			return remaining
+		story.complete_effect(id)
 		_sync_actors()
 	return remaining
 
@@ -3770,8 +3756,6 @@ func _battle_completed(outcome: Dictionary) -> void:
 		_stop_story_on_error("剧情战结算未能完成，进度未能继续。")
 		return
 	_drain_effects()
-	if _story_error:
-		return
 	# `game-over`（原事件战败北：`Game_out()`）已经把 `story.combat` 置空并回了标题，没有场景可刷。
 	if story.combat != null:
 		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
