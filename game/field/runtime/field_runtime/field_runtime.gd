@@ -982,7 +982,7 @@ func _drain_effects() -> void:
 					_stop_story_on_error("地图物件绘制失败，请查看资源错误。")
 					return
 			"save":
-				_save_from_event()
+				_save_from_event(effect.progress)
 			"fade":
 				var color := int(effect.color)
 				_fade.color = Color(float((color >> 16) & 255) / 255.0,
@@ -4165,14 +4165,15 @@ func _mastery_names(species: Array) -> Array[String]:
 
 
 ## 原生 opcode 34：Evt_stdINIT 之后同一帧 Game_saveSAVE()。
-func _save_from_event() -> void:
+func _save_from_event(snapshot: Dictionary = {}) -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
 	# 岛图不经此出口写盘，避免把整槽位置改成岛图；宝箱事务单独保存原位置和奖励快照。
-	if story != null and story.on_island_map():
+	var map_id := int(snapshot.get("mapId", story.progress.get("mapId", -1)))
+	if Story.is_island_map(map_id):
 		return
-	var state: Dictionary = story.stable_state()
+	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
 	var error: int = _store.save(int(state.get("slot", 0)), state)

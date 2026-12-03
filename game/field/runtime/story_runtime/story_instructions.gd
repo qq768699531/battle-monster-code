@@ -528,5 +528,8 @@ func _op_battle(p: Array) -> bool:
 func _op_jump_and_save(p: Array) -> bool:
 	if not _story._events._jump_event(p[0]):
 		return false
-	_story._emit("save")
+	var snapshot: Dictionary = _story.progress.duplicate(true)
+	for actor: Dictionary in snapshot.actors:
+		actor.erase("wild")
+	_story._emit("save", {"progress": snapshot})
 	return true

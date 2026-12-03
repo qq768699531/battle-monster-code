@@ -128,6 +128,14 @@ class FinishedChat extends Control:
 		return false
 
 
+class CaptureStore extends RefCounted:
+	var progress := {}
+
+	func save(_slot: int, state: Dictionary) -> int:
+		progress = state.duplicate(true)
+		return OK
+
+
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
 	return {"opcode": opcode, "params": params}
 
@@ -525,6 +533,29 @@ func test_failed_dialogue_completion_stops_field() -> void:
 	field.story = null
 	chat.free()
 	field.free()
+
+
+func test_jump_and_save_captures_state_before_next_event() -> void:
+	var provider := _provider([_record(Story.Op.JUMP_AND_SAVE, [1, 0, 0, 0, 0])])
+	provider.events[1] = {"records": [_record(0),
+		_record(Story.Op.ADD_ITEM, [26000, 50, 0, 0, 0])]}
+	var story = _story(provider)
+	var saves: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "save")
+	assert_eq(saves.size(), 1)
+	assert_eq(int(saves[0].progress.eventId), 1)
+	assert_eq(int(saves[0].progress.cursor), 0)
+	assert_eq(int(saves[0].progress.parameter.moneyBalance), 0)
+	assert_eq(int(story.progress.parameter.moneyBalance), 50)
+	var field := BoxField.new()
+	var store := CaptureStore.new()
+	field.story = story
+	field._store = store
+	field._save_from_event(saves[0].progress)
+	assert_eq(int(store.progress.parameter.moneyBalance), 0)
+	field.story = null
+	field.free()
+	story.dispose()
 
 
 func test_box_drop_can_be_prepared_before_applying() -> void:
