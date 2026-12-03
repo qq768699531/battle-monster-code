@@ -208,6 +208,16 @@ class LocalServiceTest(unittest.TestCase):
             self.assertEqual(replay, result)
             self.assertEqual(len(restarted.state["listings"]), 1)
 
+    def test_service_identity_is_persisted_before_health_reports_it(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            service = LocalService(Path(first))
+            _, health = service.request("GET", "/api/v1/health", {}, None)
+            self.assertTrue(health["market_transactions"])
+            self.assertEqual(health["service_id"],
+                             LocalService(Path(first)).state["service_id"])
+            self.assertNotEqual(health["service_id"],
+                                LocalService(Path(second)).state["service_id"])
+
     def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")
         # 每个账户注册时就有一个 11 位未知岛编号（原生电话号码形态）。

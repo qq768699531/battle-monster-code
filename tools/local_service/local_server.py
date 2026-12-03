@@ -127,6 +127,12 @@ class LocalService:
         self.lock = threading.RLock()
         self.tokens: dict[str, str] = {}
         self.state = self._load()
+        if "service_id" not in self.state:
+            self.state["service_id"] = secrets.token_hex(16)
+            self._persist()
+        elif not isinstance(self.state["service_id"], str) or \
+                not re.fullmatch(r"[0-9a-f]{32}", self.state["service_id"]):
+            raise RuntimeError("Local service data has an invalid service identifier.")
 
     def _load(self) -> dict[str, Any]:
         if not self.path.exists():
@@ -382,7 +388,9 @@ class LocalService:
         params = parse_qs(query)
         with self.lock:
             if route == "/health" and method == "GET":
-                return 200, {"ok": True, "service": "battlemonster-local", "version": 1}
+                return 200, {"ok": True, "service": "battlemonster-local", "version": 1,
+                             "service_id": self.state["service_id"],
+                             "market_transactions": True}
             if route == "/time" and method == "GET":
                 return 200, {"server_time": _now()}
             if route == "/capabilities" and method == "GET":
