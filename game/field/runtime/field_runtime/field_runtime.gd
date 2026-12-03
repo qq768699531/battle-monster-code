@@ -153,7 +153,7 @@ enum ServicePage {
 }
 ## 当前在用的服务页（`ServicePage.NONE` = 地图本身）。
 var service_page := ServicePage.NONE
-## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 冻结野外与各视图，页面收起恢复。
+## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 暂停输入与剧情，页面收起恢复。
 ## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
 var _island_box_transaction_pending := false
@@ -3874,13 +3874,13 @@ func _close_battle() -> void:
 
 
 
-## 野外输入层的开关（不是窗口焦点）：开 Prime 页时置 false，页面收起时由 Main 置回 true。
-## 置 false 只冻结野外与各视图，不改已推进的状态。
+## 宝箱事务期间连经验加成计时也冻结，保证活现场与已保存的预演快照一致。
 func set_island_box_pending(value: bool) -> void:
 	_island_box_transaction_pending = value
 	set_focused(not value)
 
 
+## 野外输入层开关；经验加成计时仍按原有规则推进。
 func set_focused(value: bool) -> void:
 	focused = value
 	_actors.set_monster_running(value and not menu_open and not book_open and not save_open and not service_open() and
@@ -4166,8 +4166,7 @@ func _save_from_event() -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
-	# 岛图不写盘：开每日宝箱（`Field_Box_mRun` 相位 6）也走这条自动存档，岛上写盘会把整槽
-	# 的 `mapId` 改成岛图；宝箱的已开状态由进岛回包重下与 293 上报维护，不靠本地存档。
+	# 岛图不经此出口写盘，避免把整槽位置改成岛图；宝箱事务单独保存原位置和奖励快照。
 	if story != null and story.on_island_map():
 		return
 	var state: Dictionary = story.stable_state()
