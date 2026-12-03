@@ -61,7 +61,8 @@ func _run() -> void:
 			[Menu.ITEM_ACTION_DISCARD],
 		"item action lists follow the native bag/kind table")
 	assert_true(Menu.menu_item_bag(1, 0) == 0 and Menu.menu_item_bag(2, 0) == 1
-		and Menu.menu_item_bag(4, 0) == 3 and Menu.menu_item_bag(7, 6) == 4,
+		and Menu.menu_item_bag(4, 0) == 3 and Menu.menu_item_bag(7, 6) == 4
+		and Menu.menu_item_bag(7, 7) == 4 and Menu.menu_item_bag(7, 8) == 0,
 		"item bag ownership follows the native inventory mapping")
 	assert_true(Menu.item_stack_limit({"type": 1, "index": 0}) == 99
 		and Menu.item_stack_limit({"type": 1, "index": 19}) == 10
@@ -69,6 +70,7 @@ func _run() -> void:
 		and Menu.item_stack_limit({"type": 4, "index": 0}) == 10
 		and Menu.item_stack_limit({"type": 7, "index": 0}) == 20
 		and Menu.item_stack_limit({"type": 7, "index": 6}) == 1
+		and Menu.item_stack_limit({"type": 7, "index": 7}) == 1
 		and Menu.item_stack_limit({"type": 2, "index": 0}) == 1,
 		"item stack limits follow Item_stdMax")
 	# `Item_stdExplain@0x82F70` 的 case 3 只置 `n220 = 220`，记录号由 `:136-138` 的

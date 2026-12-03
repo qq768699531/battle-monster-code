@@ -90,6 +90,8 @@ const CURE_ALL := 16
 ## 31–36 按物种属性判口味，37 只回饱食度。
 const ITEM_FIRST_FOOD := 31
 const ITEM_LAST_FOOD := 37
+## 第 7 组第 20 号：`Ball_stdUse` 先按饱食度加心情，再补满饱食度。
+const SUPER_MARBLE_INDEX := 20
 ## 经验 +20% 窗口道具：`Ball_stdUse:1060-1070` 的 `SHIWORD(n4) == 18` 一支。它在第 7 组
 ## （同一张分派表里第 20 号就是超级大理石），不是第 1 组——第 1 组的 17／18 号在
 ## `Ball_stdUse:120-121` 就直接跳去复活分支了。HUD 图标也用这件道具
@@ -157,7 +159,7 @@ const FLAG_SP_FULL := 0x20
 
 
 static func super_marble_id() -> int:
-	return ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemKind.SUPER_MARBLE_INDEX)
+	return ItemKind.id_of(ItemKind.Kind.GROUP_7, SUPER_MARBLE_INDEX)
 
 
 ## 道具记录里的效果值槽；不合法时返回空数组。食物分支不读槽，所以允许为空。
@@ -196,7 +198,7 @@ static func supports(item: Dictionary) -> bool:
 		return index > 0
 	if kind == ItemKind.Kind.GROUP_7:
 		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
-			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, ItemKind.SUPER_MARBLE_INDEX,
+			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, SUPER_MARBLE_INDEX,
 			MASTERY_CHANGE_INDEX, UNUSABLE_INDEX] or \
 			(index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK)
 	if kind != ItemKind.Kind.CONSUMABLE:

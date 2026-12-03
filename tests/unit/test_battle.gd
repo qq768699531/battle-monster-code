@@ -45,6 +45,10 @@ func test_legacy_suite() -> void:
 	assert_true(Battle.capture_rating(target, plain, 99, 0, -1, 0) == 60 and
 		Battle.capture_rating(target, {"type": 5, "index": 5}, 99, 0, -1, 0) == 90,
 		"capture rating uses the grade base and the matching attribute ball")
+	assert_eq([Battle.capture_rating(target, {"type": 7, "index": 6}, 99, 0, -1, 0),
+		Battle.capture_rating(target, {"type": 7, "index": 7}, 99, 0, -1, 0),
+		Battle.capture_rating(target, {"type": 7, "index": 8}, 99, 0, -1, 0)],
+		[132, 168, 60], "capture ball multipliers apply only to their native indices")
 	target.hp = int(target.max_hp) / 2
 	assert_eq(Battle.capture_rating(target, plain, 99, 0, -1, 0), 75)
 	var capture := Battle.new(_battle_enemies(), _battle_party(),

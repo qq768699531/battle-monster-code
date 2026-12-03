@@ -31,14 +31,6 @@ enum Pseudo {
 ## 组 23–26 都在 `Item_stdAdd` 查袋之前分派，永不进入任何背包。
 const PSEUDO_KINDS := [Pseudo.GROUP_23, Pseudo.GROUP_24, Pseudo.EXPERIENCE, Pseudo.MONEY]
 
-## 捕获球在原生第 7 组里的两个索引（`Battle_Capture_Action_IsCapture` 单独调权）。
-const CAPTURE_BALL_INDEX := 6
-const CAPTURE_BALL_STRONG_INDEX := 7
-## 第 7 组第 20 号「超级大理石」：`Ball_stdUse` 的 `SHIWORD(n4) == 20` 分支
-## （`feel += food > 30 ? 70 : 140` 后再 `Ball_stdFood(ball, 100)`）。
-const SUPER_MARBLE_INDEX := 20
-
-
 static func kind_of(item_id: int) -> int:
 	return int(item_id / ID_SCALE)
 

@@ -3,6 +3,7 @@ extends RefCounted
 ## 本作背包归属与堆叠规则；道具编号编码和类别契约由引擎侧 ItemKind 定义。
 
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
+const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 
 enum Bag {
 	ITEMS = 0,          ## 原生袋 0：第 1／7 组，战斗道具窗口的普通道具页
@@ -22,7 +23,7 @@ static func bag_of(kind: int, index: int) -> int:
 	if kind >= ItemKind.Kind.EQUIPMENT and kind <= ItemKind.Kind.GROUP_6:
 		return kind - 1
 	if kind == ItemKind.Kind.GROUP_7 and \
-			index in [ItemKind.CAPTURE_BALL_INDEX, ItemKind.CAPTURE_BALL_STRONG_INDEX]:
+			index in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]:
 		return Bag.CAPTURE_BALLS
 	if kind == ItemKind.Kind.CONSUMABLE or kind == ItemKind.Kind.GROUP_7:
 		return Bag.ITEMS
@@ -40,5 +41,5 @@ static func max_stack(kind: int, index: int) -> int:
 			return 10
 		ItemKind.Kind.GROUP_7:
 			return 1 if index in [
-				ItemKind.CAPTURE_BALL_INDEX, ItemKind.CAPTURE_BALL_STRONG_INDEX] else 20
+				CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG] else 20
 	return 1

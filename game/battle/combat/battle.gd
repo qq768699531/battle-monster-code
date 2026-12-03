@@ -6,6 +6,7 @@ class_name BattleModel
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
+const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
@@ -1234,9 +1235,9 @@ static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int
 	if type == ItemKind.Kind.ATTRIBUTE_BALL and index >= 1 and index <= 6 and \
 			index - 1 == int(target.get("attribute", -1)):
 		rating = CAPTURE_ATTRIBUTE_BALL_PERCENT * rating / 100
-	elif type == ItemKind.Kind.GROUP_7 and index == ItemKind.CAPTURE_BALL_INDEX:
+	elif type == ItemKind.Kind.GROUP_7 and index == CaptureBall.Index.NORMAL:
 		rating = CAPTURE_BALL_PERCENT * rating / 100
-	elif type == ItemKind.Kind.GROUP_7 and index == ItemKind.CAPTURE_BALL_STRONG_INDEX:
+	elif type == ItemKind.Kind.GROUP_7 and index == CaptureBall.Index.STRONG:
 		rating = CAPTURE_STRONG_BALL_PERCENT * rating / 100
 	if int(target.get("species", 0)) > 999:
 		rating /= 8
