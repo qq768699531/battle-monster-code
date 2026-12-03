@@ -3,7 +3,6 @@ extends Node
 ## 启动时注册 zh_CN 翻译资源，退出时移除。
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
@@ -52,6 +51,8 @@ const CELL := 16.0
 @export var mastery_species_ids: Array[int] = []
 ## 流派候选编号的游戏规则由内容组装注入的校验脚本负责。
 @export var mastery_species_validator: Script
+## 属性组配置的游戏规则由组装层注入。
+@export var monster_attribute_validator: Script
 ## 属性组 0..5 对应的属性球图标帧。
 @export var ball_icon_frame_ids: Array[int] = []
 ## `Game_Monster_Enchant_GetJewel` 的默认强化剂定义号，按属性组 0..5 排列。
@@ -612,13 +613,13 @@ func ball_icon_frames() -> Array[int]:
 
 
 func _ball_icon_validation_error() -> String:
-	if ball_icon_frame_ids.size() != MonsterAttribute.COUNT:
-		return "Ball icon list must contain one frame per monster attribute"
-	for attribute_index: int in range(MonsterAttribute.COUNT):
-		var frame_id: int = ball_icon_frame_ids[attribute_index]
-		if frame_id < 0:
-			return "Invalid ball icon frame for attribute %d: %d" % [attribute_index, frame_id]
-	return ""
+	if monster_attribute_validator == null or \
+			not monster_attribute_validator.has_method("validate_ball_icon_frames"):
+		return "Monster attribute validator must implement validate_ball_icon_frames(ids)"
+	var error: Variant = monster_attribute_validator.call("validate_ball_icon_frames", ball_icon_frame_ids)
+	if not error is String:
+		return "Monster attribute ball icon validator returned an invalid result"
+	return error
 
 
 ## 返回副本，供强化规则按物种属性组选择默认强化剂。
@@ -627,13 +628,14 @@ func default_enhancer_item_indexes() -> Array[int]:
 
 
 func _attribute_enhancer_validation_error() -> String:
-	if attribute_enhancer_item_indexes.size() != MonsterAttribute.COUNT:
-		return "Default enhancer list must contain one item per monster attribute"
-	for attribute_index: int in range(MonsterAttribute.COUNT):
-		var item_index: int = attribute_enhancer_item_indexes[attribute_index]
-		if item_index < 0:
-			return "Invalid default enhancer item for attribute %d: %d" % [attribute_index, item_index]
-	return ""
+	if monster_attribute_validator == null or \
+			not monster_attribute_validator.has_method("validate_default_enhancer_items"):
+		return "Monster attribute validator must implement validate_default_enhancer_items(ids)"
+	var error: Variant = monster_attribute_validator.call(
+		"validate_default_enhancer_items", attribute_enhancer_item_indexes)
+	if not error is String:
+		return "Monster attribute enhancer validator returned an invalid result"
+	return error
 
 
 ## NPC 绑定记录属于内容目录，不混入通用玩法表；返回的资源只读共享。

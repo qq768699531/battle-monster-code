@@ -3,7 +3,7 @@ extends Node2D
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MONSTER_SCENE = preload("res://engine/anim/monster_animation/monster_animation.tscn")
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const PORTRAIT_COUNT := 3
 
 var _portrait_positions: Dictionary = {}

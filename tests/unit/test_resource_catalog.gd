@@ -7,6 +7,7 @@ const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 
@@ -62,6 +63,7 @@ func _new_catalog() -> ResourceCatalog:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
 	catalog.mastery_species_validator = BookRecords
 	catalog.island_rules_validator = IslandRulesConfig
+	catalog.monster_attribute_validator = MonsterAttribute
 	return catalog
 
 
@@ -154,6 +156,19 @@ func test_invalid_ball_icon_frame_count_is_reported() -> void:
 		["Ball icon list must contain one frame per monster attribute"],
 		"属性球帧表必须覆盖全部属性组")
 	assert_push_error("Ball icon list must contain one frame per monster attribute")
+	catalog.free()
+
+
+func test_missing_monster_attribute_validator_is_reported() -> void:
+	var catalog := _new_catalog()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.monster_attribute_validator = null
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Monster attribute validator must implement validate_ball_icon_frames(ids)"],
+		"缺少属性组校验器时明确报告")
+	assert_push_error("Monster attribute validator must implement validate_ball_icon_frames(ids)")
 	catalog.free()
 
 

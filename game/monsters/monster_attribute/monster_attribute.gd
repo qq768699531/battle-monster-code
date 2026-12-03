@@ -62,3 +62,23 @@ static func threshold_factor(preferred_mastery: int, index: int) -> int:
 ## `preferred_mastery` 是 `ParamData.preferred_mastery_index`，未选／老存档用 -1。
 static func threshold(preferred_mastery: int, index: int, level: int) -> int:
 	return threshold_factor(preferred_mastery, index) * level * level
+
+
+static func validate_ball_icon_frames(frame_ids: Array[int]) -> String:
+	if frame_ids.size() != COUNT:
+		return "Ball icon list must contain one frame per monster attribute"
+	for attribute_index: int in range(COUNT):
+		var frame_id: int = frame_ids[attribute_index]
+		if frame_id < 0:
+			return "Invalid ball icon frame for attribute %d: %d" % [attribute_index, frame_id]
+	return ""
+
+
+static func validate_default_enhancer_items(item_indexes: Array[int]) -> String:
+	if item_indexes.size() != COUNT:
+		return "Default enhancer list must contain one item per monster attribute"
+	for attribute_index: int in range(COUNT):
+		var item_index: int = item_indexes[attribute_index]
+		if item_index < 0:
+			return "Invalid default enhancer item for attribute %d: %d" % [attribute_index, item_index]
+	return ""

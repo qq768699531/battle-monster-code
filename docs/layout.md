@@ -59,6 +59,7 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 图鉴记录与物种编号规则现位于 `game/collection/book_records/`；怪物状态常量现位于
 `game/monsters/monster_state/`。
 怪物性格与 BRAIN 规则现位于 `game/monsters/monster_traits/`。
+怪物属性与成长阈值位于 `game/monsters/monster_attribute/`，资源目录通过注入校验器检查属性配置。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。
 地图演员的朝向与基础动作状态现位于 `game/field/actors/field_actor_state/`；`engine/anim/` 只负责通用动画播放机制。

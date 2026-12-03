@@ -2,7 +2,7 @@ extends Control
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 ## 状态页：顶部页签下的人物/怪物切换与能力分配入口。
 
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
 
 ## 六格流派进度条的几何：`Menu_Hero_Draw1` 逐格调 `Menu_Attr_Draw`，

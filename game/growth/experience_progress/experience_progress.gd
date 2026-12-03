@@ -1,7 +1,7 @@
 extends RefCounted
 ## 主角与流派共用的等级经验规则；不负责战斗结果的发放时序。
 
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 
 ## `Param_expINIT`：主角／队员阈值为 65 × 等级²；主角每升一级获得 3 点能力点。
 const EXPERIENCE_PER_LEVEL := 65

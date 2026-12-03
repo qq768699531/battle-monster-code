@@ -22,7 +22,7 @@ const Book = preload("res://game/collection/book_records/book_records.gd")
 
 const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
 
-const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
