@@ -1,0 +1,121 @@
+extends "res://tests/unit/gut_case.gd"
+
+const Entry = preload("res://game/prime/entry/entry.gd")
+const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const Transaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const BoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
+
+
+class FixtureStore extends RefCounted:
+	var progress: Dictionary
+	var save_error := OK
+	var saves := 0
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+	func save(_slot: int, value: Dictionary) -> int:
+		saves += 1
+		if save_error != OK:
+			return save_error
+		progress = value.duplicate(true)
+		return OK
+
+
+class FixtureClient extends Node:
+	var token := "token"
+	var requests: Array = []
+
+	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
+			key: String = "", encoded: String = "", service_id: String = "") -> bool:
+		requests.append({"operation": operation, "method": method, "path": path, "body": body,
+			"key": key, "encoded": encoded, "service_id": service_id})
+		return true
+
+
+func _entry(store: FixtureStore, client: FixtureClient) -> Node:
+	var entry := Entry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "player", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	return entry
+
+
+func _prepared() -> Dictionary:
+	var base: Dictionary = Story.initial_progress(0, 2)
+	var rewarded := base.duplicate(true)
+	rewarded.inventory["1003"] = 5
+	var details := {"id": "a".repeat(32), "service_id": "b".repeat(32), "username": "player",
+		"island_id": "01123456789", "map": 97, "day": 10,
+		"item": {"id": 1003, "count": 5}, "added": true}
+	return BoxRuntime.prepare(base, rewarded, details).progress
+
+
+func _health(entry: Node, service := "b".repeat(32)) -> void:
+	entry._on_local_service_response("island-box-health", 200,
+		{"island_box_transactions": true, "service_id": service})
+
+
+func test_recovery_replays_exact_request_and_preserves_failed_save() -> void:
+	var store := FixtureStore.new()
+	store.progress = _prepared()
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	assert_eq(client.requests.back().operation, "island-box-health")
+	_health(entry, "c".repeat(32))
+	assert_true(store.progress.has(Transaction.KEY), "不向其他服务重放")
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	assert_eq(client.requests.back().key, pending.id)
+	assert_eq(client.requests.back().body, {"map": 97, "day": 10})
+	assert_eq(client.requests.back().service_id, pending.service_id)
+	entry._on_local_service_response("island-box-transaction", 0, {"error": "timeout"})
+	assert_true(store.progress.has(Transaction.KEY), "丢回包不得结算")
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	assert_true(store.progress.has(Transaction.KEY), "写盘失败保留事务")
+	store.save_error = OK
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(int(store.progress.inventory["1003"]), 5)
+	assert_eq(client.requests.back().operation, "network-time")
+	var saves := store.saves
+	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	assert_eq(store.saves, saves, "重复回包不重复发奖")
+	entry.free()
+	client.free()
+
+
+func test_recovery_rejects_wrong_account_and_settles_recorded_rejection() -> void:
+	var store := FixtureStore.new()
+	store.progress = _prepared()
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._local_service_credentials.username = "other"
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	assert_eq(client.requests.back().operation, "island-box-health", "账户不同不发送领取")
+	assert_true(store.progress.has(Transaction.KEY))
+	entry._local_service_credentials.username = "player"
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"error": "island_box_taken", "message": "already claimed"}}
+	entry._on_local_service_response("island-box-transaction", 409, receipt)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_false(store.progress.inventory.has("1003"), "其他访问者先取时不发奖")
+	assert_eq(client.requests.back().operation, "network-time")
+	entry.free()
+	client.free()
