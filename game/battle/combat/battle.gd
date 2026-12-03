@@ -1011,7 +1011,14 @@ func _status_hit(attacker_index: int, target_index: int, code: int) -> Dictionar
 ## 结算、只是角色对调——它按 `6 × 相性档 − 3` 取强度档，对调后算出的正好是原生的 `v33`
 ## （攻击方相性不利才 +3），照常附给受方时是 `v14`（攻击方相性有利才 +3）。
 ## 技能码没有记录（老数据）时不做反弹判定。
-func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_code: int) -> Dictionary:
+func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_code: int,
+		damage_pool := -1) -> Dictionary:
+	# 原生每次技能结算都先掷暴击；状态技能不使用结果，但后续随机数必须保持顺序。
+	_roll(100)
+	var requires_damage := (code >= 1 and code <= 11) or (code >= 21 and code <= 32) or \
+		SLOW_CODES.has(code)
+	if requires_damage and damage_pool == 0:
+		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": 0}
 	var reflect := int(SKILL_REFLECT_PASSIVES.get(skill_code, 0))
 	if reflect > 0 and _roll(100) < int(balls[target_index].passives[reflect]):
 		return _status_hit(target_index, attacker_index, code)
@@ -1615,12 +1622,13 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var status_only := MODELED_STATUS.has(status_code)
 	var pool: Dictionary = {}
 	var healing_pool: Dictionary = {}
-	if action != "guard" and not status_only:
+	if action != "guard":
 		for index in attack_targets:
 			if skill and (target_flags & 3) == 2:
 				pool[index] = int(balls[index].get("pending", 0))
-				healing_pool[index] = maxi(int(balls[index].get("drain", 0)),
-					_skill_healing(ball, balls[index]))
+				var skill_healing := _skill_healing(ball, balls[index])
+				healing_pool[index] = int(balls[index].get("drain", 0)) if status_only else \
+					maxi(int(balls[index].get("drain", 0)), skill_healing)
 			else:
 				pool[index] = _base_damage(ball, balls[index], skill, status_code)
 				healing_pool[index] = int(balls[index].get("drain", 0))
@@ -1661,7 +1669,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				for hit_target: int in hit_targets:
 					if MODELED_STATUS.has(skill_code):
 						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
-							recorded_skill_code))
+							recorded_skill_code, int(pool.get(hit_target, 0))))
 					elif PERCENT_HP_CODES.has(skill_code) or (skill_code >= SKILL_DRAIN_FIRST and \
 							skill_code < SKILL_LETHAL_FIRST + SKILL_LETHAL_PERCENT.size()):
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,

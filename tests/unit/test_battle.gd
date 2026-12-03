@@ -597,6 +597,34 @@ func test_skill_lethal_reflection_is_settled_on_hit() -> void:
 	assert_eq(int(battle.balls[0].hp), 10000, "反噬时目标不受伤")
 
 
+func test_status_skill_uses_hit_pool_without_dealing_damage() -> void:
+	var missed := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return 999 if limit == 1000 else 0)
+	missed.actor = 3
+	missed.balls[3].species = 2
+	missed.balls[3].level = 1
+	missed.balls[0].level = 99
+	missed.balls[3].stats[2] = 2000
+	missed.balls[0].stats[3] = 0
+	var target_hp := int(missed.balls[0].hp)
+	var failed: Dictionary = missed.act("skill", 0, {2: {AniAction.Clip.SKILL: 16}})
+	assert_true(failed.ok, str(failed.get("error", "")))
+	assert_false(missed.balls[0].statuses.has(1), "未命中不附状态")
+	assert_eq(int(missed.balls[0].hp), target_hp)
+
+	var landed := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	landed.actor = 3
+	landed.balls[3].species = 2
+	landed.balls[3].stats[2] = 2000
+	landed.balls[0].stats[3] = 0
+	target_hp = int(landed.balls[0].hp)
+	var result: Dictionary = landed.act("skill", 0, {2: {AniAction.Clip.SKILL: 16}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_true(landed.balls[0].statuses.has(1), "伤害池大于零时附状态")
+	assert_eq(int(landed.balls[0].hp), target_hp, "状态技能不消费伤害池")
+
+
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
 ## 所以每帧位移是单帧的 `dash * (n + k)`，不是逐帧累加（累加会让怪物飞出画面）。
 func test_dash_offset_is_per_frame() -> void:
