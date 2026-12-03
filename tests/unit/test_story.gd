@@ -182,6 +182,19 @@ func test_missing_event_records_do_not_advance_the_story() -> void:
 	story.dispose()
 
 
+func test_missing_destination_map_does_not_replace_live_state() -> void:
+	var story := _story(_provider([]))
+	var before: Dictionary = story.progress.duplicate(true)
+	var original_map: Dictionary = story.map.duplicate(true)
+	story.take_effects()
+	assert_false(story._instructions._op_load_map([999, 1, 0, 0, 0]))
+	assert_push_error("原资源缺失: load_map 999")
+	assert_eq(story.progress, before, "地图加载失败时不移动主角或更改进度")
+	assert_eq(story.map, original_map, "地图加载失败时保留当前地图")
+	assert_true(story.take_effects().is_empty(), "失败时不能通知表现层换图")
+	story.dispose()
+
+
 func test_legacy_mastery_experience_is_migrated_before_rewards() -> void:
 	var progress := Story.initial_progress(0, 2)
 	progress.parameter.development.erase("masteryExperience")

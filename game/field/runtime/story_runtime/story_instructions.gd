@@ -286,7 +286,7 @@ func _op_warp_enable(p: Array) -> bool:
 func _op_load_map(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	var destination: Dictionary = _story._load("load_map", p[0])
-	if false:
+	if destination.is_empty():
 		return false
 	_story.map = destination
 	s["mapId"] = p[0]
