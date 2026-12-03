@@ -12,6 +12,8 @@ class_name MonsterMixTable
 ##
 ## 判定树是**设计表**，不是公式：同一行里 0/1 的两格取值可以不同（`(2, 4)` 的和 0 取候选 1）。
 
+const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
+
 ## `kind_specific_84_bits`（记录第 132 字节，`Ball_stdBasic` 用它取属性组内记录）的取值范围，
 ## 即品级：`Game_Monster_Mix_mKeyPressed` 对 `== 5` 的精灵直接弹 `msg 117`「不能合成」，
 ## `Game_Monster_Mix_Proc` 的成功分支是 `min(品级 + 1, 5)`、失败分支是 `max(品级 − 1, 0)`。
@@ -53,8 +55,9 @@ static func percent(grade: int, stone_definition_id: int = NO_STONE) -> int:
 	var table := data()
 	var value: int = table.percent_by_grade[clampi(grade, GRADE_MIN,
 		table.percent_by_grade.size() - 1)]
-	if AssetCatalog.monster_mix_stone_scales.has(stone_definition_id):
-		value = AssetCatalog.monster_mix_stone_scales[stone_definition_id] * value / 100
+	var stones := AssetCatalog.monster_mix_stones as MonsterMixStones
+	if stones.scales.has(stone_definition_id):
+		value = stones.scales[stone_definition_id] * value / 100
 	return mini(value, PERCENT_CAP)
 
 

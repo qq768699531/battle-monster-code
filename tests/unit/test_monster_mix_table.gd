@@ -1,5 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
+const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
+
 ## 合成页（`GAME_STATE_MONSTER_MIX` = 22）的数据表：`Game_Monster_Mix_Proc` 的候选判定树、
 ## `.rodata` 0x990CC 的属性组表和 `Game_Monster_Mix_Percent` 的品级成功率表。
 ## 数据由 `script\export_monster_mix.py` 生成（纯离线），取证见 `wiki\growth\monster-mix.md`。
@@ -10,12 +12,14 @@ func test_mix_table_uses_configured_content() -> void:
 	AssetCatalog.monster_mix_file = "res://tests/unit/monster_mix_override.tres"
 	assert_eq([MonsterMixTable.percent(0), MonsterMixTable.target_group(0, 0),
 		MonsterMixTable.pick(2, 2, 0)], [25, 4, 1], "使用配置的合成表")
-	var original_scales := AssetCatalog.monster_mix_stone_scales
-	AssetCatalog.monster_mix_stone_scales = {9: 200}
+	var original_stones: Resource = AssetCatalog.monster_mix_stones
+	var stones := MonsterMixStones.new()
+	stones.scales = {9: 200}
+	AssetCatalog.monster_mix_stones = stones
 	assert_true(MonsterMix.is_stone(7009), "合成石编号由内容配置")
 	assert_false(MonsterMix.is_stone(7004), "不保留未配置的旧编号")
 	assert_eq(MonsterMixTable.percent(0, 9), 50, "使用配置的倍率")
-	AssetCatalog.monster_mix_stone_scales = original_scales
+	AssetCatalog.monster_mix_stones = original_stones
 	AssetCatalog.monster_mix_file = ""
 	assert_null(MonsterMixTable.data(), "缺少配置时显式拒绝")
 	assert_push_error("Monster mix table is not configured")

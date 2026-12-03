@@ -14,6 +14,8 @@ class_name MonsterMix
 ##    （第 324–662 行，`MonsterMixTable.pick`）；`LABEL_96` 在原生置 `v15 = 0`，即结算成物种 0；
 ## 5. 结算：删两只、`Param_moneySET(-200)`、按 `Ball_stdSet` 建新记录（第 655–777 行）。
 
+const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
+
 ## `Game_Monster_Mix_Proc` 第 660 行的 `Param_moneySET(-200)`。
 const FEE := 200
 ## `Game_Monster_Mix_mKeyPressed` 子状态 1 的门槛：`ParamData.money_balance > 0xC7`，
@@ -31,8 +33,9 @@ const ATTRIBUTE_INDEX_COUNT := 6
 
 ## `Game_Monster_Mix_SetJewel` 的过滤：袋 0 里 `item_kind == 7` 且定义号存在于内容的合成石表。
 static func is_stone(item_id: int) -> bool:
+	var stones := AssetCatalog.monster_mix_stones as MonsterMixStones
 	return ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
-		AssetCatalog.monster_mix_stone_scales.has(ItemKind.index_of(item_id))
+		stones.scales.has(ItemKind.index_of(item_id))
 
 
 ## `ItemData.selected_enchant_item_0` → 定义号；没选或不是合成石时给

@@ -8,6 +8,7 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 
@@ -64,16 +65,38 @@ func _new_catalog() -> ResourceCatalog:
 	catalog.mastery_species_validator = BookRecords
 	catalog.island_rules_validator = IslandRulesConfig
 	catalog.monster_attribute_validator = MonsterAttribute
+	catalog.monster_mix_stones = AssetCatalog.monster_mix_stones
 	return catalog
 
 
 func test_invalid_mix_stone_scale_is_reported() -> void:
 	var catalog := _new_catalog()
-	catalog.monster_mix_stone_scales = {4: 0}
+	var stones := MonsterMixStones.new()
+	stones.scales = {4: 0}
+	catalog.monster_mix_stones = stones
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(), ["Invalid monster mix stone scale: 4"],
 		"无效倍率不会被默默接受")
 	assert_push_error("Invalid monster mix stone scale: 4")
+	catalog.free()
+
+
+func test_mix_stones_validation_boundaries() -> void:
+	var stones := MonsterMixStones.new()
+	stones.scales = {-1: 100}
+	assert_eq(stones.validation_error(), "Invalid monster mix stone scale: -1")
+	stones.scales = {ItemKind.ID_SCALE: 100}
+	assert_eq(stones.validation_error(), "Invalid monster mix stone scale: %d" % ItemKind.ID_SCALE)
+	stones.scales = {0: 1, ItemKind.ID_SCALE - 1: 100}
+	assert_eq(stones.validation_error(), "")
+
+
+func test_missing_mix_stones_are_reported() -> void:
+	var catalog := _new_catalog()
+	catalog.monster_mix_stones = null
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Monster mix stones must implement validation_error()"])
+	assert_push_error("Monster mix stones must implement validation_error()")
 	catalog.free()
 
 
@@ -91,6 +114,7 @@ func test_invalid_island_rules_are_reported() -> void:
 
 func test_missing_island_rules_validator_is_reported() -> void:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.monster_mix_stones = AssetCatalog.monster_mix_stones
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(),
@@ -114,6 +138,7 @@ func test_invalid_mastery_species_are_reported() -> void:
 
 func test_missing_mastery_species_validator_is_reported() -> void:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.monster_mix_stones = AssetCatalog.monster_mix_stones
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.island_rules_validator = IslandRulesConfig
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids

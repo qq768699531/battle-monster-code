@@ -58,8 +58,8 @@ const CELL := 16.0
 ## `Game_Monster_Enchant_GetJewel` 的默认强化剂定义号，按属性组 0..5 排列。
 @export var attribute_enhancer_item_indexes: Array[int] = []
 @export_file("*.tres") var monster_mix_file: String = ""
-## 合成石定义号到成功率百分比倍率的映射。
-@export var monster_mix_stone_scales: Dictionary[int, int] = {}
+## 合成石配置由游戏层资源提供并自行校验。
+@export var monster_mix_stones: Resource
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
@@ -92,10 +92,10 @@ var _sprite_frames_loaded := false
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
 ## 音频按编号扫 `audio/ogg`，未知岛规则与校验器由组装层注入。
 func _ready() -> void:
-	for stone_id: int in monster_mix_stone_scales:
-		if stone_id < 0 or stone_id >= ItemKind.ID_SCALE or monster_mix_stone_scales[stone_id] <= 0:
-			_report_error("Invalid monster mix stone scale: %d" % stone_id)
-			return
+	var mix_stones_error := _mix_stones_validation_error()
+	if not mix_stones_error.is_empty():
+		_report_error(mix_stones_error)
+		return
 	if island_rules == null:
 		_report_error("Island rules are not configured")
 		return
@@ -570,6 +570,15 @@ func load_quest_table() -> Resource:
 ## 返回副本，调用方可以构造效果数据而不修改共享内容配置。
 func mastery_species_choices() -> Array[int]:
 	return mastery_species_ids.duplicate()
+
+
+func _mix_stones_validation_error() -> String:
+	if monster_mix_stones == null or not monster_mix_stones.has_method("validation_error"):
+		return "Monster mix stones must implement validation_error()"
+	var error: Variant = monster_mix_stones.call("validation_error")
+	if not error is String:
+		return "Monster mix stones returned an invalid validation result"
+	return error
 
 
 func _island_rules_validation_error() -> String:

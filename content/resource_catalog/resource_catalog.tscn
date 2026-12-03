@@ -19,6 +19,14 @@
 [ext_resource type="Script" path="res://game/collection/book_records/book_records.gd" id="17_book_records"]
 [ext_resource type="Script" path="res://game/field/runtime/story_runtime/island_rules/island_rules.gd" id="18_island_rules_validator"]
 [ext_resource type="Script" path="res://game/monsters/monster_attribute/monster_attribute.gd" id="19_monster_attribute"]
+[ext_resource type="Script" path="res://game/growth/monster_mix/monster_mix_stones.gd" id="20_mix_stones"]
+
+[sub_resource type="Resource" id="MonsterMixStones"]
+script = ExtResource("20_mix_stones")
+scales = Dictionary[int, int]({
+4: 170,
+5: 220
+})
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
@@ -48,10 +56,7 @@ monster_attribute_validator = ExtResource("19_monster_attribute")
 ball_icon_frame_ids = Array[int]([153, 152, 154, 157, 156, 155])
 attribute_enhancer_item_indexes = Array[int]([25, 26, 27, 30, 28, 29])
 monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
-monster_mix_stone_scales = Dictionary[int, int]({
-4: 170,
-5: 220
-})
+monster_mix_stones = SubResource("MonsterMixStones")
 default_event_scripts = ExtResource("4_events")
 world_map_data = ExtResource("5_world_map")
 map_scene_directory = "res://content/maps"
