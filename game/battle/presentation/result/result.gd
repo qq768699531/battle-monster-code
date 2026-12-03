@@ -24,6 +24,7 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 
 ## 原生 `Battle_Win_mRun` 返回 500（单位未取证）；这里与战斗其它步进一致用 0.05 秒一帧，
 ## 剩余量由 `BattleSettlement.GAIN_FRAMES`（20 帧 = 1 秒）均摊。
@@ -282,6 +283,6 @@ func _place_icon(icon: Node2D, data: Dictionary) -> void:
 		identity = MonsterAnimation.battle_identity(int(data.species))
 		var species: MonsterDefinition = _presentation.catalog.monster(
 			Battle.combat_species(int(data.species)))
-		anchor = MonsterDefinition.icon_anchor(species)
+		anchor = MonsterIconAnchor.of(species)
 	icon.position = anchor
 	icon.visible = icon.present(identity, 0, 0, true)

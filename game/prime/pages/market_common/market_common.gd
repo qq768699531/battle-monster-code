@@ -2,11 +2,12 @@ extends RefCounted
 ## 精灵市场各页共用的小工具：静帧立绘的挂载与摆位，以及行／页脚的整数格式。
 ##
 ## 立绘与图鉴格走同一条路（`book_monster._render_grid`）：`MonsterAnimation` 的 `battle_identity`
-## ＋ `MonsterDefinition.icon_anchor`。原生这几处是 `Object_drawBASIC(…, 12, 物种号, …)`，
+## ＋ `MonsterIconAnchor`。原生这几处是 `Object_drawBASIC(…, 12, 物种号, …)`，
 ## 动作号 0、方向 0；市场里不播动画（原生只有当前光标格的立绘推进帧计数），统一 `set_running(false)`。
 
 const MONSTER_SCENE = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 
 
@@ -40,7 +41,7 @@ static func present_portrait(portrait: Node2D, species: int, catalog: Object, an
 		portrait.visible = false
 		return false
 	portrait.visible = true
-	portrait.position = anchor + MonsterDefinition.icon_anchor(definition)
+	portrait.position = anchor + MonsterIconAnchor.of(definition)
 	return true
 
 

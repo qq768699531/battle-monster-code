@@ -24,6 +24,7 @@ signal starter_confirmed
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
@@ -596,7 +597,7 @@ func _cursor_species() -> int:
 
 
 func _icon_anchor(species: int) -> Vector2:
-	return MonsterDefinition.icon_anchor(_catalog.monster(species) if _catalog != null else null)
+	return MonsterIconAnchor.of(_catalog.monster(species) if _catalog != null else null)
 
 
 func _slice(texture: Texture2D, region: Rect2i) -> Texture2D:

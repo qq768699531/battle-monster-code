@@ -10,7 +10,19 @@ const BookScene = preload("res://game/menu/book/book.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
+
+
+func test_monster_icon_anchor_uses_native_encoding() -> void:
+	var monster := MonsterDefinition.new()
+	monster.prime_portrait_position = 1532
+	assert_eq(MonsterIconAnchor.of(monster), Vector2(15, 32))
+	monster.prime_portrait_position = -1532
+	assert_eq(MonsterIconAnchor.of(monster), Vector2(-15, 32))
+	monster.prime_portrait_position = 0
+	assert_eq(MonsterIconAnchor.of(monster), Vector2(12, 31))
+	assert_eq(MonsterIconAnchor.of(null), Vector2(12, 31))
 
 
 func test_record_rules_are_shared_with_book_page() -> void:
