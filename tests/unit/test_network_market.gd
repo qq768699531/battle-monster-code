@@ -77,6 +77,19 @@ func test_failed_queries_preserve_page_and_report_error() -> void:
 		assert_eq(market.pending_error.message, "连接失败")
 
 
+func test_invalid_price_response_does_not_replace_market_state() -> void:
+	var context := _context(_progress([]))
+	var market: Object = context.market_runtime
+	market.page = market.Page.BUY_ATTR
+	market.kind_prices = {3: 50}
+	market.waiting = true
+	market.complete(context, "market-prices", 200,
+		{"prices": [{"species": 4, "price": 80}, {"species": 5}]})
+	assert_eq(int(market.page), market.Page.BUY_ATTR)
+	assert_eq(market.kind_prices, {3: 50}, "错误回包不能提交部分结果")
+	assert_eq(market.pending_error.message, "市场价格响应格式无效。")
+
+
 ## 出售候选：出战的三只不上架；传说品级按 555 拒绝。
 func test_sell_skips_party_members_and_rejects_legendary() -> void:
 	var normal := _species(0, 3, 16)

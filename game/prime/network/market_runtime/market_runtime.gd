@@ -460,7 +460,10 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 		return
 	match operation:
 		"market-prices":
-			_apply_prices(payload)
+			if not _apply_prices(payload):
+				pending_error = {"message": "市场价格响应格式无效。"}
+				context.window_state = 1
+				return
 			page = Page.BUY_KIND
 			kind_cursor = 0
 			kind_scroll = 0
@@ -483,19 +486,21 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 	context.window_state = 1
 
 
-func _apply_prices(payload: Dictionary) -> void:
-	kind_prices = {}
-	var prices: Variant = payload.get("prices", [])
+func _apply_prices(payload: Dictionary) -> bool:
+	var prices: Variant = payload.get("prices")
 	if not prices is Array:
-		return
+		return false
+	var next_prices := {}
 	for entry: Variant in prices:
 		if not entry is Dictionary:
-			continue
+			return false
 		var species := _integer(entry.get("species"), -1)
-		var price := _integer(entry.get("price"), 0)
+		var price := _integer(entry.get("price"), -1)
 		if species < 0 or price <= 0:
-			continue
-		kind_prices[species] = mini(price, int(kind_prices.get(species, price)))
+			return false
+		next_prices[species] = mini(price, int(next_prices.get(species, price)))
+	kind_prices = next_prices
+	return true
 
 
 func _apply_list(payload: Dictionary) -> void:
