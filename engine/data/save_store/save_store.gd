@@ -66,6 +66,14 @@ func load_slot(slot: int) -> Dictionary:
 	if folder.dir_exists(filename):
 		return _result(slot, "error", ERR_FILE_CANT_READ)
 	if not folder.file_exists(filename):
+		var backup := slot_path(slot) + ".backup"
+		if folder.dir_exists(backup.get_file()):
+			return _result(slot, "error", ERR_FILE_CANT_READ)
+		if folder.file_exists(backup.get_file()):
+			var recovered := _read(backup, slot)
+			if recovered.status == "ready":
+				recovered["recovered_from_backup"] = true
+			return recovered
 		var progress: Variant = _initial_progress.call(slot)
 		if not progress is Dictionary:
 			push_error("SaveStore initial progress provider must return a Dictionary")
@@ -88,7 +96,17 @@ func delete_slot(slot: int) -> int:
 		return existing.error
 	if existing.status == "empty":
 		return OK
-	return DirAccess.remove_absolute(ProjectSettings.globalize_path(slot_path(slot)))
+	var path := slot_path(slot)
+	var backup := path + ".backup"
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(backup)):
+		return ERR_FILE_CANT_WRITE
+	if FileAccess.file_exists(backup):
+		var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(backup))
+		if error != OK:
+			return error
+	if not FileAccess.file_exists(path):
+		return OK
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func slots() -> Array:
@@ -156,7 +174,7 @@ func _probe_write(path: String) -> int:
 
 
 ## Write and validate a same-directory staging file before replacing the slot.
-## A failed write/validation/rename leaves the previous committed file intact.
+## Windows 的 rename 会先删除目标；先验证备份，主文件缺失时由 load_slot 恢复。
 ## Interrupted staging files are never treated as committed progress.
 func save(slot: int, progress: Dictionary) -> int:
 	if slot not in [0, 1]:
@@ -185,9 +203,38 @@ func save(slot: int, progress: Dictionary) -> int:
 	if existing["status"] == "error":
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(pending))
 		return existing["error"]
+	if FileAccess.file_exists(path):
+		error = _backup_slot(path, slot, existing["progress"])
+		if error != OK:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(pending))
+			return error
+		var current := _read(path, slot)
+		if current.status != "ready" or not _same_progress(current.progress, existing.progress):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(pending))
+			return ERR_BUSY
 	error = _commit_save(pending, path)
 	if error != OK:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(pending))
+	return error
+
+
+func _backup_slot(path: String, slot: int, expected: Dictionary) -> int:
+	var backup := path + ".backup"
+	var temporary := backup + ".pending"
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(temporary)):
+		return ERR_FILE_CANT_WRITE
+	var error := DirAccess.copy_absolute(ProjectSettings.globalize_path(path),
+		ProjectSettings.globalize_path(temporary))
+	if error != OK:
+		return error
+	var verified := _read(temporary, slot)
+	if verified.status != "ready" or not _same_progress(verified.progress, expected):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
+		return ERR_INVALID_DATA
+	error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),
+		ProjectSettings.globalize_path(backup))
+	if error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 	return error
 
 

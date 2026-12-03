@@ -96,6 +96,7 @@ var _rendered_scene := -1
 ## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
 var _last_paint: Dictionary = {}
 var _slot_progress: Array[Dictionary] = []
+var _reported_slot_recovery := {}
 var _title_flash: Node2D:
 	get: return _title._title_flash
 	set(value): _title._title_flash = value
@@ -816,10 +817,19 @@ func _refresh_slots() -> void:
 	var slots: Array = [_save_store.load_slot(0), _save_store.load_slot(1)]
 	_runtime.save_slots = [bool(slots[0].occupied), bool(slots[1].occupied)]
 	_slot_progress.clear()
+	var recovered_slots: Array[String] = []
 	for slot: Dictionary in slots:
 		if slot.status == "error":
 			push_error("Prime slot %d could not be loaded: %s" % [slot.slot, error_string(slot.error)])
+		if slot.get("recovered_from_backup", false) and not _reported_slot_recovery.has(slot.slot):
+			_reported_slot_recovery[slot.slot] = true
+			recovered_slots.append(str(int(slot.slot) + 1))
+		elif not slot.get("recovered_from_backup", false):
+			_reported_slot_recovery.erase(slot.slot)
 		_slot_progress.append(slot.get("progress", {}) if slot.occupied else {})
+	if not recovered_slots.is_empty():
+		_runtime.set_warning(1, "存档槽 %s 的主文件缺失，已读取上一次保存前的备份；最近一次进度可能未保存。" %
+			"、".join(recovered_slots))
 	if _prime_view_configured:
 		_prime_view.slot_progress = _slot_progress
 

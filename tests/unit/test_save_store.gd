@@ -4,6 +4,12 @@ const Store = preload("res://engine/data/save_store/save_store.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
+class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
+	func _commit_save(_pending: String, path: String) -> int:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return ERR_FILE_CANT_WRITE
+
+
 func _cleanup(path: String) -> void:
 	var folder := DirAccess.open(path)
 	if folder == null:
@@ -59,4 +65,44 @@ func test_legacy_suite() -> void:
 	assert_eq(loaded["summary"], Story.save_summary(0, state), "game save summary is injected")
 	assert_true(store.save(0, Story.initial_progress(1, 0)) == ERR_INVALID_DATA and
 		store.load_slot(0)["progress"] == state, "wrong slot write rejected")
+	_cleanup(directory)
+
+
+func test_interrupted_replacement_recovers_previous_save_and_delete_removes_backup() -> void:
+	var directory := "user://native-save-interrupt-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var original: Dictionary = Story.initial_progress(0, 0)
+	original.quest = 100
+	assert_eq(store.save(0, original), OK)
+	var interrupted := InterruptedStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var changed := original.duplicate(true)
+	changed.quest = 101
+	assert_eq(interrupted.save(0, changed), ERR_FILE_CANT_WRITE)
+	assert_false(FileAccess.file_exists(store.slot_path(0)))
+	var recovered: Dictionary = store.load_slot(0)
+	assert_eq(recovered.status, "ready")
+	assert_true(recovered.recovered_from_backup)
+	assert_eq(recovered.progress, original)
+	assert_eq(store.save(0, changed), OK)
+	assert_eq(store.load_slot(0).progress, changed)
+	assert_eq(store.delete_slot(0), OK)
+	assert_eq(store.load_slot(0).status, "empty", "删除后备份不能让存档复活")
+	_cleanup(directory)
+
+
+func test_backup_failure_does_not_replace_primary() -> void:
+	var directory := "user://native-save-backup-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var original: Dictionary = Story.initial_progress(0, 0)
+	assert_eq(store.save(0, original), OK)
+	DirAccess.make_dir_recursive_absolute(store.slot_path(0) + ".backup.pending")
+	var changed := original.duplicate(true)
+	changed.quest = 101
+	assert_ne(store.save(0, changed), OK)
+	assert_eq(store.load_slot(0).progress, original)
 	_cleanup(directory)
