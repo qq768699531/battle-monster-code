@@ -1382,7 +1382,7 @@ static func awaken_record(member: Dictionary) -> void:
 ## msg.fxt:12／11 由视图的 Box2 结果窗显示，成功第 21 帧再推一条 fxt478 的入包提示。
 ## 与原生一致：**球先扣**（`Item_stdDel(item, 1, 1)` 在 `IsCapture` 里）、判定失败也照样消耗；
 ## 捕获成功的对象随即移出战斗（原生 `Object_objRemove`），留下 `record` 给调用方入包。
-func capture(item: Dictionary, target_index: int) -> Dictionary:
+func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dictionary:
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not unavailable.is_empty():
@@ -1393,7 +1393,8 @@ func capture(item: Dictionary, target_index: int) -> Dictionary:
 		return {"ok": false, "error": "标准进度未记录，无法确认捕获率"}
 	if not targets().has(target_index):
 		return {"ok": false, "error": "目标不在原有效敌方候选中"}
-	if not item.get("type") is int or not item.get("index") is int:
+	if not item.get("id") is int or not item.get("type") is int or not item.get("index") is int \
+			or not consume_item.is_valid():
 		return {"ok": false, "error": "捕获道具记录不可用"}
 	var target: Dictionary = balls[target_index]
 	var arguments: Variant = target.get("native_arguments")
@@ -1401,6 +1402,8 @@ func capture(item: Dictionary, target_index: int) -> Dictionary:
 		return {"ok": false, "error": "对手没有记录原始参数；未执行捕获"}
 	var rating := capture_rating(target, item, _roll(100),
 		hero_ability, preferred_mastery, standard_level)
+	if not consume_item.call(int(item.id), 1):
+		return {"ok": false, "error": "捕获道具数量不足或背包不可用"}
 	var caught := _roll(1000) < 10 * rating
 	var record := capture_record(target) if caught else {}
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)

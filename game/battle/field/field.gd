@@ -69,14 +69,8 @@ const TRANSIENT_SLOTS := 6
 ## 关键帧压缩在 `field.tscn` 的 `Hud/TargetShake`（0.05 秒一步，末帧回原位），脚本只在换目标时 `play()`。
 const TARGET_SHAKE_OFFSETS: Array[int] = [-2, 2, -1]
 const TARGET_SHAKE_CLIP := &"target_shake"
-## 目标横幅的淡入（`Battle_Target_mPaint:58-60`）：黑带 alpha 取
-## `n128 = 进目标态后的帧计数 <= 2 ? 64 : 128`（256 制），文字 alpha 是 `2 * n128`
-## —— 也就是进入后第 1、2 帧带子 25%／文字 50%，第 3 帧起 50%／不透明。
-## 帧计数由 `BattleCanvas_mRun` 每帧 +1（先 Run 后 Paint，所以首帧计数是 1）、`BattleCanvas_SetNext`
-## 进状态清 0。退出侧原生没有对应分支：全库只有 `Battle_Target_mPaint` 画这条带，退出即消失。
-const TARGET_FADE_COUNTER_MAX := 2
-const TARGET_BAND_ALPHA_FADING := 64.0 / 256.0
-const TARGET_BAND_ALPHA := 128.0 / 256.0
+## 目标横幅淡入由场景的 TargetFade 按 `Battle_Target_mPaint` 的两帧半透明时序播放，
+## 不依赖镜头或其他战斗画面刷新。
 ## 目标光标的横向距离：原生 `Battle_Target_mPaint` 传 `n40: 40` 给
 ## `Battle_objPOS`，我方（`direction_code == 1`）取 `x - 40`、敌方取 `x + 40`。
 const TARGET_CURSOR_OFFSET := 40.0
@@ -133,8 +127,10 @@ var _balls: Array = []
 var _cursor_target := -1
 ## 上方目标横幅当前显示的序号（−1 = 横幅没开）；换目标或重新进目标态时重播一次抖动。
 var _banner_target := -1
-## 进目标态后的帧计数（原生 `BattleData.run_counter`）：首帧 1，用于横幅淡入。
-var _target_frames := 0
+## 进入目标态时只启动一次淡入；切换目标不重播淡入。
+var _target_active := false
+@onready var _target_fade: AnimationPlayer = $Hud/TargetFade
+@onready var _target_caption: Control = $Hud/TargetInfo/Shake
 ## 底部 HUD 滑出进度：−1 = 未开始／已滑完，否则是进入结果阶段后的帧数。
 var _hud_exit_frame := -1
 ## 底部 HUD 六个节点的场景原始位置（top, height），滑出与复位都从它算。
@@ -471,11 +467,10 @@ func present(balls: Array, poses: Array[Dictionary],
 		$Hud/Skill/Description.text = skill[1] if skill.size() > 1 else ""
 	$Hud/TargetInfo.visible = phase == "target"
 	if phase == "target":
-		# 原生 `BattleCanvas_mRun` 先 +1 再画，所以首帧计数是 1；`<= 2` 的两帧是淡入段。
-		_target_frames += 1
-		var band_alpha: float = TARGET_BAND_ALPHA_FADING \
-			if _target_frames <= TARGET_FADE_COUNTER_MAX else TARGET_BAND_ALPHA
-		$Hud/TargetInfo.color = Color(0, 0, 0, band_alpha)
+		if not _target_active:
+			_target_active = true
+			_target_fade.play("target_fade")
+			_target_fade.advance(0.0)
 		var ball: Dictionary = balls[target]
 		var nickname := int(ball.nickname)
 		var prefix: String = _assets.text_message(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + nickname) + " " if nickname > 0 else ""
@@ -498,14 +493,12 @@ func present(balls: Array, poses: Array[Dictionary],
 			push_error(layout.error)
 			return
 		label.set_line(layout.lines[0])
-		# 文字 alpha 是 `2 * n128`（`Battle_Target_mPaint:105`）：淡入期 50%，之后不透明。
-		$Hud/TargetInfo/Shake.modulate.a = minf(1.0, band_alpha * 2.0)
 		if _banner_target != target:
 			_banner_target = target
 			$Hud/TargetShake.play(TARGET_SHAKE_CLIP)
 	else:
 		_banner_target = -1
-		_target_frames = 0
+		_target_active = false
 
 
 ## 原生 `Game_monDraw@0x41360:22` 给每张友方卡片画的第一项是底部 FOOD 条：

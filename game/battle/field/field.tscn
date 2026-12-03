@@ -157,6 +157,34 @@ _data = {
 &"target_shake": SubResource("TargetShakeClip")
 }
 
+[sub_resource type="Animation" id="TargetFadeClip"]
+resource_name = "target_fade"
+length = 0.1
+step = 0.05
+tracks/0/type = "value"
+tracks/0/path = NodePath("TargetInfo:color")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.5)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("TargetInfo/Shake:modulate")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [Color(1, 1, 1, 0.5), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="TargetFadeAnimations"]
+_data = {
+&"target_fade": SubResource("TargetFadeClip")
+}
+
 [sub_resource type="Animation" id="DimBackdrop"]
 resource_name = "dim"
 length = 0.2
@@ -274,6 +302,9 @@ libraries = { &"": SubResource("HudAnimations") }
 
 [node name="TargetShake" type="AnimationPlayer" parent="Hud"]
 libraries = { &"": SubResource("TargetShakeAnimations") }
+
+[node name="TargetFade" type="AnimationPlayer" parent="Hud"]
+libraries = { &"": SubResource("TargetFadeAnimations") }
 
 [node name="TopShade" type="ColorRect" parent="Hud"]
 offset_right = 400.0

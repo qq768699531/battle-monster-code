@@ -41,7 +41,7 @@ func test_legacy_suite() -> void:
 	# 捕获（`Battle_Capture_Action_IsCapture`）：品级 0、满血、无加成 = 90 − 30 = 60%；
 	# 同属性球 ×1.5（物种 93 的属性是 4，即 type 5 index 5），血越少越高（50% → +15）。
 	var target := _ball(93, 41)
-	var plain := {"type": 5, "index": 0}
+	var plain := {"id": 5000, "type": 5, "index": 0}
 	assert_true(Battle.capture_rating(target, plain, 99, 0, -1, 0) == 60 and
 		Battle.capture_rating(target, {"type": 5, "index": 5}, 99, 0, -1, 0) == 90,
 		"capture rating uses the grade base and the matching attribute ball")
@@ -54,10 +54,26 @@ func test_legacy_suite() -> void:
 	var capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	capture.allow_flee = true
-	var attempt: Dictionary = capture.capture(plain, 0)
+	var inventory := {"5000": 2}
+	var consume := func(item_id: int, count: int) -> bool:
+		var key := str(item_id)
+		if int(inventory.get(key, 0)) < count:
+			return false
+		inventory[key] -= count
+		return true
+	var attempt: Dictionary = capture.capture(plain, 0, consume)
 	assert_true(attempt.ok and attempt.caught and capture.balls[0].is_empty() and
-		attempt.steps.size() == 56 and int(attempt.record.species) == 93,
+		attempt.steps.size() == 56 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
 		"a successful capture removes the enemy and yields a party record")
+	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	failed_capture.allow_flee = true
+	var failed_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
+	assert_true(failed_attempt.ok and not failed_attempt.caught and inventory["5000"] == 0,
+		"failed capture consumes the ball immediately")
+	var empty_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
+	assert_true(not empty_attempt.ok and not failed_capture.balls[0].is_empty(),
+		"an empty inventory cannot capture a target")
 	# 捕获演出分镜：退场 6 → 空跑 6 → 投球 16 → 结果 28，成功第 21 帧（总第 49 帧）入包。
 	assert_true(int(attempt.steps[0].capture.stage) == Battle.CaptureStage.HIDE and
 		int(attempt.steps[6].capture.stage) == Battle.CaptureStage.WAIT and

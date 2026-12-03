@@ -8,6 +8,7 @@ extends "res://tests/unit/gut_case.gd"
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
+const FieldScene = preload("res://game/battle/field/field.tscn")
 
 class TargetSelectionView:
 	extends "res://game/battle/presentation/battle_view/battle_view.gd"
@@ -34,6 +35,17 @@ const CARRIERS := {
 }
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
+
+
+func test_target_banner_fade_finishes_without_field_refresh() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	var fade: AnimationPlayer = field._target_fade
+	fade.play("target_fade")
+	fade.advance(0.0)
+	assert_eq(field._target_caption.modulate.a, 0.5)
+	fade.advance(0.1)
+	assert_eq(field._target_caption.modulate.a, 1.0, "目标横幅淡入无需战斗画面继续刷新")
 
 
 func test_window_carriers_do_not_eat_panel_taps() -> void:

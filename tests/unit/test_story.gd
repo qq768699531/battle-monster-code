@@ -20,6 +20,7 @@ const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_ef
 const QuestMarkModel = preload("res://game/field/quests/quest_mark/quest_mark.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
@@ -522,6 +523,23 @@ func test_capture_party_add() -> void:
 		story.progress["book"][Book.BOOK_MONSTERS].has(49) and
 		story.consume_item(5001, 1) and story.progress["inventory"].is_empty(),
 		"a captured individual joins the box, is recorded in the book and consumes its ball")
+
+
+func test_capture_uses_live_story_inventory() -> void:
+	var story = _story(_provider([]))
+	story.progress["inventory"] = {"5001": 2}
+	var args := [49, 10, -1, 0, 0, 0, 0, 0, -1, -1]
+	var enemy := Battle.make_ball(story._gameplay(), args, 0)
+	var ally := Battle.make_ball(story._gameplay(), args, 0)
+	var battle := Battle.new([enemy, {}, {}], [ally, {}, {}], func(_limit: int) -> int: return 0)
+	battle.allow_flee = true
+	battle.actor = 3
+	var result: Dictionary = battle.capture({"id": 5001, "type": 5, "index": 1}, 0, story.consume_item)
+	assert_true(result.ok and result.caught and story.progress.inventory["5001"] == 1,
+		"捕获判定直接扣减内存存档，不等战斗结束")
+	var rows := Menu.native_inventory_rows(story.progress, story._gameplay(),
+		ItemInventoryRules.Bag.CAPTURE_BALLS)
+	assert_true(rows.size() == 1 and rows[0].quantity == 1, "重新打开背包时读取已扣减的数量")
 
 
 ## 原生 `FieldCanvas_load`：进入野外画布时 HP 归 0 的个体恢复 1 HP（只改 HP，不动 SP；

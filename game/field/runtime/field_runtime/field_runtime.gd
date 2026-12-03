@@ -3401,7 +3401,7 @@ func _create_battle_view(id: int) -> void:
 	battle_view.title_requested.connect(_battle_title_requested)
 	battle_view.settlement_drops.connect(_battle_settlement_drops)
 	# 原生战斗态一套 `height − 51`（`0x788B` 掩码外的状态）；在 `start()` 之前切，战斗内第一条提示就落在基线。
-	battle_view.start(story.combat, _resources, _assets, story.progress)
+	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item)
 
 
 func _battle_completed(outcome: Dictionary) -> void:
@@ -3419,8 +3419,7 @@ func _battle_completed(outcome: Dictionary) -> void:
 		if story.combat.result == "lost":
 			# 原生状态 28 DIE → `Battle_Die_mRun` 的确认段调用 Game_out()，
 			# 非联网战斗走 `EFC_mainSetNEXT(CANVAS_PRIME, 10)`：直接回标题，不回到地图。
-			# 这一场用掉的复活道具仍然要扣（`Battle_Die_Revival` 之前就 `Item_stdDel` 了）。
-			_apply_used_items(outcome)
+			# 复活道具已经在使用时扣除。
 			_back_to_title()
 			return
 		_apply_captures(outcome)
@@ -3434,7 +3433,6 @@ func _battle_completed(outcome: Dictionary) -> void:
 		_return_from_wild_battle()
 		return
 	_close_battle()
-	_apply_used_items(outcome)
 	# 剧情战收尾兜底：转场层若还在先拆掉，再清 `_encounter`、交回暂停，
 	# `story.complete_battle()` 里的 `pump()` 才能继续战后事件。
 	if encounter_view != null:
@@ -3474,22 +3472,10 @@ func _stop_story_on_error(detail: String) -> void:
 	$StoryError.popup_centered()
 
 
-## 战斗内用掉的背包物品（捕获球、复活道具）在离开战斗时一次性落实（原生是在战斗里
-## `Item_stdDel(item, 1, 1)` 使用时直接写回，本工程由战斗视图记进 outcome 的 `items`）。
-func _apply_used_items(outcome: Dictionary) -> void:
-	var used: Variant = outcome.get("items")
-	if not used is Dictionary:
-		return
-	for key: Variant in used:
-		if not story.consume_item(int(key), int(used[key])):
-			note = "道具数量与背包记录不一致；未扣除 %s。" % str(key)
-
-
-## 捕获与捕获球的消耗：捕获只在野外战开放，入包记录同样来自 outcome。
+## 捕获只在野外战开放，入包记录来自 outcome；捕获球已在投球判定时扣除。
 ## 入包提示（fxt478）已在捕获演出第 21 帧由 `battle_view._say_monster_obtained` 推过，
 ## 跟原生 `Ball_stdAddEx` 同一刻，这里不再重复推一条。
 func _apply_captures(outcome: Dictionary) -> void:
-	_apply_used_items(outcome)
 	var captures: Variant = outcome.get("captures")
 	if not captures is Array:
 		return
@@ -3527,9 +3513,7 @@ func _battle_settlement_drops(settlement: RefCounted) -> void:
 		note = "背包已满：%d 件道具未入包" % full.size()
 
 
-## 逃跑／放弃／逃生战边界：回野外地图。`outcome` 里是战斗视图交出的本战已用道具与已捕获
-## 个体——原生在战斗内使用时就已经 `Item_stdDel`／`Item_stdDels` 写回、捕获成功第 21 帧就
-## `Ball_stdAddEx` 入包，所以每条离开战斗的结局都要先兑现再收尾。
+## 逃跑／放弃／逃生战边界：道具已在战斗内写入内存存档，捕获个体由 outcome 交出。
 func _battle_abandoned(outcome: Dictionary) -> void:
 	_apply_captures(outcome)
 	if _battle_id == -2:
@@ -3543,8 +3527,7 @@ func _battle_abandoned(outcome: Dictionary) -> void:
 ## 系统菜单主菜单的「是」：原生 `Battle_MainMenu_mRun` 返回码 1 → `Game_out()` →
 ## `EFC_mainSetNEXT(CANVAS_PRIME, PRIME_STATE_TITLE)`。与「逃跑／放弃」（`_battle_abandoned` 回地图）
 ## 不同，这条不回地图、不结算、不写存档，直接交给启动层回标题（`wiki\battle\battle-exit.md`）。
-## `items`／`captures` 与 `abandoned` 同形（原生在战斗内使用时就已经 `Item_stdDel` 写回、
-## 捕获成功第 21 帧就已入包），先兑现再走。
+## 捕获个体与 `abandoned` 同形，先兑现再走；道具已写入内存存档。
 func _battle_title_requested(outcome: Dictionary) -> void:
 	_apply_captures(outcome)
 	_back_to_title()

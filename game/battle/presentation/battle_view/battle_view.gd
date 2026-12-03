@@ -13,14 +13,12 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 signal completed(outcome: Dictionary)
 ## 逃跑／放弃：结局是回野外地图（`field_runtime._battle_abandoned()`）；事件战由系统菜单
 ## 回标题（`title_requested`）。
-## `outcome` 与 `completed` 同形：`items`（道具号 → 个数）是原生在战斗内使用时就已经
-## `Item_stdDel`／`Item_stdDels` 写回的东西（`Battle_Capture_Action_IsCapture:123`、
-## `Battle_Die_mKeyPressed` 的 `0x31DD0`），`captures` 是捕获成功、原生第 21 帧就
+## `outcome` 与 `completed` 同形：道具在使用时写入内存存档，`captures` 是捕获成功、原生第 21 帧就
 ## `Ball_stdAddEx` 入包的个体——逃跑之前的捕获不能因为这条出口就丢掉。
 signal abandoned(outcome: Dictionary)
 ## 原生 `Battle_MainMenu_mRun` 返回码 1 的 `Game_out()`：离开这一战**回标题**，
 ## 与 `abandoned` 是两条不同结局（`wiki\battle\battle-exit.md`）。`outcome` 与 `completed` 同形：
-## 战斗内已经写回的已用道具与已捕获个体都得跟着这条出口交出。
+## 捕获个体通过出口交出；道具已写入内存存档。
 signal title_requested(outcome: Dictionary)
 ## 战斗内系统菜单的环境设定改值当场生效（原生 `Menu_Setup_mKeyPressed` 的
 ## `EFC_mdaVOLUME`／`EFC_mdaPlayDATA(123)`／`EFC_mdaVIBRATE`）。音频所有者与总线音量都在启动层，
@@ -152,6 +150,7 @@ var _flee_after_close := ""
 var _pending_command := ""
 var selected_item: Dictionary = {}
 var _progress: Dictionary = {}
+var _consume_item: Callable
 var _presentation: RefCounted
 ## 胜利结算（原生状态 26）：`Battle_Win_SetResult` 一次算好的经验／金币／掉落，
 ## 由 `Result` 窗口播放；调用方确认时才用 `apply()` 写回进度。
@@ -171,8 +170,6 @@ var _capture_result_pending := false
 var _defeat_page := DefeatPage.ITEM
 var _defeat_previous := DefeatPage.ITEM
 var _defeat_after_close := ""
-## 本战用掉的捕获球（原生 `Item_stdDel` 在判定前就扣）。
-var _used_items: Dictionary = {}
 ## 战斗内系统菜单（原生状态 30 CLEAR → 31／32／33）是否建好；建不好就只提示、不开覆盖层。
 var _sys_ready := false
 
@@ -213,11 +210,12 @@ func _ready() -> void:
 
 
 func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
-		progress: Dictionary = {}) -> bool:
+		progress: Dictionary = {}, consume_item: Callable = Callable()) -> bool:
 	battle = model
 	_resources = resources
 	_assets = assets if assets != null else get_node_or_null("/root/AssetCatalog")
-	_progress = progress.duplicate(true)
+	_progress = progress
+	_consume_item = consume_item
 	$Info.hide()
 	$Items.hide()
 	$Result.hide()
@@ -231,7 +229,6 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Field.reset_hud()
 	settlement = null
 	_captures.clear()
-	_used_items.clear()
 	_capture_ball.clear()
 	_capture_caught = false
 	_capture_result_pending = false
@@ -846,6 +843,11 @@ func _target_accepted(index: int) -> void:
 ## 所以「HP 已满」这类结果只是显示 msg.fxt 482／483／484，道具不消耗、仍停在选目标。
 func _use_item() -> void:
 	phase = "target"
+	var item_id := int(selected_item.get("id", -1))
+	if item_id < 0 or _inventory_count(item_id) <= 0 or not _consume_item.is_valid():
+		_set_note("道具数量不足或背包不可用。")
+		_refresh_display()
+		return
 	var response: Dictionary = battle.use_item(selected_item, target)
 	if not response.get("ok", false):
 		return
@@ -854,9 +856,13 @@ func _use_item() -> void:
 	# （msg.fxt 482／483／484 等）由 `_item_message` 取出后进提示栈。
 	_set_note(_item_message(code))
 	# 扣道具只看 `Ball_stdUse` 的 `v6`：经验窗口、随机生成等分支也要扣，并不止会播特效的那几种。
-	var item_id := int(selected_item.get("id", -1))
-	if bool(response.get("consumed", false)) and item_id >= 0:
-		_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
+	if bool(response.get("consumed", false)) and not _consume_item.call(item_id, 1):
+		phase = "settlement_error"
+		_set_note("道具扣除失败；返回标题后请读取存档。")
+		$Actions.show()
+		_button(200, "返回标题", _exit_to_title)
+		_refresh_display()
+		return
 	# 原生 switch 只处理 0..17；18（吃不下了）不推进状态，只弹 495，仍停在选目标。
 	if not [ItemEffect.Code.HP, ItemEffect.Code.SP, ItemEffect.Code.BOTH, ItemEffect.Code.REVIVED,
 			ItemEffect.Code.CURED, ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD,
@@ -916,6 +922,12 @@ func _item_message(code: int) -> String:
 func _run_capture() -> void:
 	if phase in ["action", "result"] or _closed:
 		return
+	var item_id := int(selected_item.get("id", -1))
+	if item_id < 0 or _inventory_count(item_id) <= 0 or not _consume_item.is_valid():
+		phase = "target"
+		_set_note("捕获道具数量不足，无法捕获。")
+		_refresh_display()
+		return
 	phase = "action"
 	_clear_buttons()
 	_acting_actor = battle.actor
@@ -925,8 +937,11 @@ func _run_capture() -> void:
 	# 目标可能在判定成功时就被 `battle.capture` 清掉，所以球要先把整份快照存下来：
 	# 入包提示（fxt478）与结果窗都要它的物种、性格与品级。
 	_capture_ball = shown[target].duplicate(true) if target >= 0 and target < shown.size() else {}
-	var response: Dictionary = battle.capture(selected_item, target)
+	var response: Dictionary = battle.capture(selected_item, target, _consume_item)
 	if not response.get("ok", false):
+		phase = "target"
+		_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
+		_refresh_display()
 		return
 	_capture_caught = bool(response.get("caught", false))
 	_action_kind = "capture"
@@ -935,9 +950,6 @@ func _run_capture() -> void:
 	_fade.clear()
 	if not response.record.is_empty():
 		_captures.append(response.record)
-	var item_id := int(selected_item.get("id", -1))
-	if item_id >= 0:
-		_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
 	selected_item = {}
 	MonsterAnimation.warm("hero/h_b_01")
 	$Field.capture_begin(target)
@@ -1204,10 +1216,13 @@ func _defeat_confirmed() -> void:
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
 func _defeat_revive() -> void:
-	if not battle.revive():
+	if battle.result != "lost":
 		return
 	var item_id := Battle.revive_item_id()
-	_used_items[item_id] = int(_used_items.get(item_id, 0)) + 1
+	if not _consume_item.is_valid() or not _consume_item.call(item_id, 1):
+		_set_note("复活道具数量不足或背包不可用。")
+		return
+	battle.revive()
 	_display_balls = battle.balls.duplicate(true)
 	_action.stop()
 	_action.graves.clear()
@@ -1236,10 +1251,10 @@ func _defeat_transition_finished(opened: bool) -> void:
 
 
 ## 背包里还剩几个复活道具：`_progress.inventory` 的键可能是数字或数字字符串
-## （`Story` 的背包校验接受两种写法），本场已经用掉的要从库存里扣掉。
+## （`Story` 的背包校验接受两种写法），使用后直接从内存存档扣除。
 func _revive_available() -> bool:
 	var item_id := Battle.revive_item_id()
-	return _inventory_count(item_id) - int(_used_items.get(item_id, 0)) > 0
+	return _inventory_count(item_id) > 0
 
 
 func _inventory_count(item_id: int) -> int:
@@ -1334,8 +1349,6 @@ func _finish() -> void:
 		outcome["settlement"] = settlement
 	if not _captures.is_empty():
 		outcome["captures"] = _captures.duplicate(true)
-	if not _used_items.is_empty():
-		outcome["items"] = _used_items.duplicate()
 	completed.emit(outcome)
 
 
@@ -1355,10 +1368,9 @@ func _exit_to_title() -> void:
 	title_requested.emit(_exit_payload())
 
 
-## 非结算出口（逃跑／放弃、系统菜单回标题）要交出的东西：原生在战斗内就已经写回了
-## `Item_stdDel` 与 `Ball_stdAddEx`，所以已用道具与已捕获个体都得跟着走。
+## 非结算出口交出捕获个体；道具已在使用时写入内存存档。
 func _exit_payload() -> Dictionary:
-	return {"items": _used_items.duplicate(), "captures": _captures.duplicate(true)}
+	return {"captures": _captures.duplicate(true)}
 
 
 ## 战斗里的文字提示统一走原生全局提示栈（`Game_infoInit` / `Game_infoDraw`，
