@@ -36,9 +36,7 @@ const ABILITY_BONUS := [[5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 
 const SUPER_ENHANCER_INDEX := 19
 ## `Game_Monster_Enchant_SetJewel` 的筛选位掩码 `0x80007`：定义号 0／1／2／19。
 const ENHANCER_INDEXES := [0, 1, 2, SUPER_ENHANCER_INDEX]
-## `Game_Monster_Enchant_GetJewel` 的默认强化剂表（栈上 6 字节 `1E1B1A19` + `1D1C`）：
-## 按 `byte_134`（属性组 − 1）取 `kind 1` 的定义号，依次是水／火／木／风／光／暗之强化剂。
-const ENHANCER_BY_ATTRIBUTE_GROUP := [25, 26, 27, 30, 28, 29]
+## 默认强化剂属于道具第 1 组（消费品）；具体定义号由内容资源目录提供。
 const ENHANCER_KIND := ItemKind.Kind.CONSUMABLE
 
 
@@ -49,12 +47,13 @@ static func grade_of(species: MonsterDefinition) -> int:
 
 
 ## `Game_Monster_Enchant_GetJewel` 的默认强化剂：属性组（1–6）→ `byte_134`（0–5）。
-static func attribute_enhancer_id(species: MonsterDefinition) -> int:
+static func attribute_enhancer_id(species: MonsterDefinition,
+		item_indexes_by_attribute: Array[int]) -> int:
 	var group_index := 0
 	if species != null:
 		group_index = clampi(int(species.attribute_group) - 1, 0,
-			ENHANCER_BY_ATTRIBUTE_GROUP.size() - 1)
-	return ItemKind.id_of(ENHANCER_KIND, ENHANCER_BY_ATTRIBUTE_GROUP[group_index])
+			item_indexes_by_attribute.size() - 1)
+	return ItemKind.id_of(ENHANCER_KIND, item_indexes_by_attribute[group_index])
 
 
 ## `Game_Monster_Enchant_SetJewel` 的过滤：`kind 7` 且定义号在 `0x80007` 的位里。
@@ -99,16 +98,18 @@ static func ability_bonus(ability: int, grade: int, roll: int) -> int:
 ## `Game_Monster_Enchant_GetJewel` 的一次强化消耗：`{id, count}`。
 ## 槽 0 选了超级强化剂就是它 1 个，否则是属性组对应的默认强化剂 `brain_current + 1` 个。
 static func enhancer_requirement(species: MonsterDefinition, brain_current: int,
-		super_selected: bool) -> Dictionary:
+		super_selected: bool, item_indexes_by_attribute: Array[int]) -> Dictionary:
 	if super_selected:
 		return {"id": ItemKind.id_of(ItemKind.Kind.GROUP_7, SUPER_ENHANCER_INDEX), "count": 1}
-	return {"id": attribute_enhancer_id(species), "count": brain_current + 1}
+	return {"id": attribute_enhancer_id(species, item_indexes_by_attribute),
+		"count": brain_current + 1}
 
 
 ## `Game_Monster_Enchant_IsProc`：持有量够不够这次消耗。
 static func is_ready(owned: Dictionary, species: MonsterDefinition, brain_current: int,
-		super_selected: bool) -> bool:
-	var need := enhancer_requirement(species, brain_current, super_selected)
+		super_selected: bool, item_indexes_by_attribute: Array[int]) -> bool:
+	var need := enhancer_requirement(species, brain_current, super_selected,
+		item_indexes_by_attribute)
 	return int(owned.get(int(need["id"]), 0)) >= int(need["count"])
 
 

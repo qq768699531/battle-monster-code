@@ -140,6 +140,38 @@ func test_ball_icon_frames_are_supplied_by_content() -> void:
 		"保留原生属性球图标映射")
 
 
+func test_invalid_default_enhancer_count_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = []
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Default enhancer list must contain one item per monster attribute"],
+		"默认强化剂表必须覆盖全部属性组")
+	assert_push_error("Default enhancer list must contain one item per monster attribute")
+	catalog.free()
+
+
+func test_negative_default_enhancer_index_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = [25, 26, -1, 30, 28, 29]
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid default enhancer item for attribute 2: -1"],
+		"默认强化剂定义号不能为负")
+	assert_push_error("Invalid default enhancer item for attribute 2: -1")
+	catalog.free()
+
+
+func test_default_enhancer_item_indexes_are_supplied_by_content() -> void:
+	assert_eq(AssetCatalog.default_enhancer_item_indexes(), [25, 26, 27, 30, 28, 29],
+		"按属性组使用原生默认强化剂定义号")
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -323,6 +355,7 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
 	add_child_autofree(catalog)
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
@@ -336,12 +369,14 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_provider.island_rules = AssetCatalog.island_rules
 	no_provider.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_provider.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	no_provider.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
 	add_child_autofree(no_provider)
 	assert_push_error("Text source provider is not configured")
 	var no_translation := ResourceCatalog.new()
 	no_translation.island_rules = AssetCatalog.island_rules
 	no_translation.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_translation.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	no_translation.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
@@ -349,6 +384,7 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_origins.island_rules = AssetCatalog.island_rules
 	no_origins.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_origins.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	no_origins.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
 	no_origins.text_source_provider = FixtureTextSourceProvider
 	no_origins.text_translation = Translation.new()
 	add_child_autofree(no_origins)

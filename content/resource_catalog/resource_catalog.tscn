@@ -40,6 +40,7 @@ music_rules = ExtResource("15_music_rules")
 island_rules = ExtResource("16_island_rules")
 mastery_species_ids = Array[int]([21, 43, 65, 87, 109, 131])
 ball_icon_frame_ids = Array[int]([153, 152, 154, 157, 156, 155])
+attribute_enhancer_item_indexes = Array[int]([25, 26, 27, 30, 28, 29])
 monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
 monster_mix_stone_scales = Dictionary[int, int]({
 4: 170,

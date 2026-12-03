@@ -225,7 +225,7 @@ func _resolve() -> void:
 		percent += bonus
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_BONUS, [bonus])
 	var need := MonsterGrowth.enhancer_requirement(species, int(monster["brainCurrent"]),
-		_super_ready())
+		_super_ready(), AssetCatalog.default_enhancer_item_indexes())
 	_story.consume_item(int(need["id"]), int(need["count"]))
 	if orb_index >= 0 and _orb_item_id() >= 0:
 		_story.consume_item(_orb_item_id(), 1)
@@ -251,7 +251,7 @@ func _super_ready() -> bool:
 func _ready_to_enhance(monster: Dictionary) -> bool:
 	var species: MonsterDefinition = _catalog().monster(int(monster["species"]))
 	return MonsterGrowth.is_ready(_inventory(), species, int(monster["brainCurrent"]),
-		_super_ready())
+		_super_ready(), AssetCatalog.default_enhancer_item_indexes())
 
 
 ## 子状态 2 的 `-5`：超级强化剂进槽 0，其余进槽 1（同名再按一次取消）。

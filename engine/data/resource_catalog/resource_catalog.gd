@@ -55,6 +55,8 @@ const CELL := 16.0
 @export var mastery_species_ids: Array[int] = []
 ## 属性组 0..5 对应的属性球图标帧。
 @export var ball_icon_frame_ids: Array[int] = []
+## `Game_Monster_Enchant_GetJewel` 的默认强化剂定义号，按属性组 0..5 排列。
+@export var attribute_enhancer_item_indexes: Array[int] = []
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}
@@ -122,6 +124,10 @@ func _ready() -> void:
 	var ball_icon_error := _ball_icon_validation_error()
 	if not ball_icon_error.is_empty():
 		_report_error(ball_icon_error)
+		return
+	var enhancer_item_error := _attribute_enhancer_validation_error()
+	if not enhancer_item_error.is_empty():
+		_report_error(enhancer_item_error)
 		return
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
@@ -603,6 +609,21 @@ func _ball_icon_validation_error() -> String:
 		var frame_id: int = ball_icon_frame_ids[attribute_index]
 		if frame_id < 0:
 			return "Invalid ball icon frame for attribute %d: %d" % [attribute_index, frame_id]
+	return ""
+
+
+## 返回副本，供强化规则按物种属性组选择默认强化剂。
+func default_enhancer_item_indexes() -> Array[int]:
+	return attribute_enhancer_item_indexes.duplicate()
+
+
+func _attribute_enhancer_validation_error() -> String:
+	if attribute_enhancer_item_indexes.size() != MonsterAttribute.COUNT:
+		return "Default enhancer list must contain one item per monster attribute"
+	for attribute_index: int in range(MonsterAttribute.COUNT):
+		var item_index: int = attribute_enhancer_item_indexes[attribute_index]
+		if item_index < 0:
+			return "Invalid default enhancer item for attribute %d: %d" % [attribute_index, item_index]
 	return ""
 
 

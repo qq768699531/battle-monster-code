@@ -1,22 +1,25 @@
 # 目录结构
 
-目标是将稳定的游戏基础系统和可变游戏内容分开。当前仍在逐步拆分，`game/` 与 `content/`
-都包含尚未迁移的内容或系统；下表描述的是现状，不代表边界已经完成。
+目标按三个职责块划分：`engine/` 保存可复用的引擎机制，`game/` 保存本作的游戏逻辑但不承载引擎逻辑，
+`content/` 只保存游戏数据与内容设计。游戏逻辑通过引擎接口消费内容数据；引擎不反向依赖游戏逻辑或具体内容。
+当前仍在逐步拆分；下表描述物理目录现状，不代表职责边界已经完成。
+现存混放包括 `engine/data/story/` 中的本作剧情规则，以及
+`content/quests/quest_set/` 的加载脚本和 `content/audio/` 的播放管理器；后续按实际职责归入游戏逻辑或引擎块。
 
 ```text
-engine/          通用组件与游戏基础系统
+engine/          引擎块：跨游戏复用的通用机制与能力
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
   data/          装载与索引、存档、剧情运行时、事件表结构、地图及效果规则、任务规则、图鉴记录、经验与属性成长、道具分类
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
-game/            玩法模块（每个模块内部按子域分组）
+game/            游戏逻辑块：本作规则与流程（每个模块内部按子域分组）
   battle/        combat（逻辑与数据）／presentation（画面与表现）／field（战场场景）
   field/         runtime／map／quests／guild／shops／dialogue／encounters／monsters／actors／network
   menu/          screen／book／item／party／status／quest／world_map／options／network
   prime/         entry／startup／title／network／settings／slots／pages／ui／data
   growth/        怪物养成规则：属性、成长、合成、合成表
 
-content/         可变游戏内容
+content/         游戏数据块：游戏数据与内容设计，不承载运行逻辑
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
   audio/         audio_manager 与 ogg 音频
@@ -57,6 +60,7 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 流派选择页的候选物种编号由 `content/resource_catalog/resource_catalog.tscn` 配置，
 剧情层按列表顺序映射流派与图鉴类别。
 属性球图标帧也由资源目录配置，消息栈和菜单模型共用同一映射。
+默认强化剂的属性组定义号由资源目录提供，`MonsterGrowth` 保留通用选择与消耗规则。
 任务与战斗共用的结果行和发奖节奏位于 `engine/data/reward_progress/`，各自负责奖励来源与写回。
 剧情战斗适配器位于 `game/field/runtime/story_battle/`，由野外运行时注入剧情宿主；
 剧情队伍恢复所需的建球能力也通过适配器提供。

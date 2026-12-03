@@ -169,7 +169,7 @@ static func slots_of(item: Dictionary) -> Array:
 
 
 ## `Ball_stdUse` 覆盖到的种类：第 1 组索引 0–18、19–24 与 31–37，以及第 7 组的 3、9–18、20、21。
-## 第 1 组 25–30 是强化剂（走 `MonsterGrowth` 的强化页，不在道具使用里）；第 7 组 16 扣一件后由
+## 默认强化剂由属性组在资源目录映射（走 `MonsterGrowth` 的强化页，不在道具使用里）；第 7 组 16 扣一件后由
 ## 菜单宿主开原生 `CHARACTER_SELECT_17` 页（返回码 27）；17 原生落 `LABEL_11` 返回 0 且不扣
 ## （`Ball_stdUseEx` 默认 510「无法使用」）。19 没有「使用」动作，`item_actions` 不会放行。
 ## `Menu_Item_SetMenuList@0x4A49C` 给第二层填的状态号：第 7 组 9–18（随机球／随机书／能力恢复／

@@ -3,7 +3,8 @@
 > 2026-11-24 目录已按分层重构，整体结构见 [layout.md](layout.md)。本页下文若出现旧路径
 >（`core/`、`actors/`、`battle/battle_view/` 这类），按“对象名不变、只换了上层目录”理解。
 
-仓库按**用途**分目录，不按文件类型分层。一个对象的场景、脚本、数据与贴图放在同一个目录：
+先按职责分为引擎、游戏逻辑和游戏数据三块，再按用途组织资源。脚本归 `engine/` 或 `game/`；
+`content/` 只保存数据与内容设计。同一对象的数据资源可聚合在内容目录，但不因此把运行逻辑搬进内容目录：
 
 ```text
 content/monsters/mon1/m_f_000/
@@ -35,7 +36,7 @@ engine/ui/theme/
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
-| `content/audio/` | 音频管理器：`audio_manager.tscn` + `audio_manager.gd` + 本地 `ogg/`（总线布局在项目根目录） |
+| `content/audio/` | 音频数据（本地 `ogg/`）；`audio_manager.tscn`／`.gd` 当前仍混放于此，属于待迁移的运行逻辑 |
 
 音频目录在 `content/resource_catalog/resource_catalog.tscn` 配置；资源目录首次读取后缓存音频编号和流。
 
