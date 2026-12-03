@@ -281,8 +281,7 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 			count)
 
 	elif key == TouchCode.Key.OK:
-		if _grade_of_species(int(sell_slots[sell_cursor].get("species", -1))) >= \
-				NOT_SELLABLE_GRADE:
+		if int(sell_slots[sell_cursor]["grade"]) >= NOT_SELLABLE_GRADE:
 			notices.append(Msg.Id.MARKET_NOT_SELLABLE)
 			return
 		sell_price = 0
@@ -540,7 +539,9 @@ func _finish_listing(context: RefCounted, ok: bool, payload: Dictionary) -> void
 	else:
 		pending_error = _error_payload(payload)
 	var progress_after := _progress(context)
-	_rebuild_sell_slots(progress_after)
+	var error := _rebuild_sell_slots(progress_after)
+	if not error.is_empty() and pending_error.is_empty():
+		pending_error = {"message": error}
 	sell_substate = SellSubstate.BROWSE
 	sell_price = 0
 	sell_confirm = 0
@@ -649,8 +650,11 @@ func _open_sell_item(context: RefCounted) -> void:
 	if progress.is_empty():
 		context.set_warning(1, "没有可用的存档，精灵市场读不到球袋。")
 		return
+	var error := _rebuild_sell_slots(progress)
+	if not error.is_empty():
+		context.set_warning(1, error)
+		return
 	sell_cursor = 0
-	_rebuild_sell_slots(progress)
 	sell_price = 0
 	sell_confirm = 0
 	sell_substate = SellSubstate.BROWSE
@@ -661,31 +665,40 @@ func _open_sell_item(context: RefCounted) -> void:
 ## 球袋 → 只读取景：`index` 是 `progress.monsters` 的下标，上架按它取出这只。
 ## 球图标／品级／装备标记就是原生 `Menu_Party_DrawBall` 的三个输入，由状态机算好交给
 ## `SlotGrid` 的绘制回调，页面不解物种、不查品级。
-func _rebuild_sell_slots(progress: Dictionary) -> void:
+func _rebuild_sell_slots(progress: Dictionary) -> String:
+	if progress.is_empty():
+		return "没有可用的存档，精灵市场读不到球袋。"
 	var result: Array = []
-	var monsters: Array = SaveData.monsters(progress)
+	var monsters: Array = progress["monsters"]
 	var party := SaveData.party_order(progress)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null:
+		return "精灵市场缺少玩法数据。"
+	var ball_icons: Array[int] = AssetCatalog.ball_icon_frames()
 	for index in range(monsters.size()):
-		if party.has(index) or not monsters[index] is Dictionary:
+		if party.has(index):
 			continue
 		var record: Dictionary = monsters[index]
-		var species := _species(record)
-		var definition := _definition(species)
-		var icon: Variant = MenuModel.menu_ball_icon(int(definition.attribute_group),
-			AssetCatalog.ball_icon_frames()) \
-			if definition != null else null
-		var arguments: Variant = record.get("nativeArguments")
+		var species: int = record["species"]
+		var definition: MonsterDefinition = catalog.monster(species)
+		if definition == null:
+			return "精灵市场缺少物种 %d 的定义。" % species
+		var icon: Variant = MenuModel.menu_ball_icon(definition.attribute_group, ball_icons)
+		if icon == null:
+			return "精灵市场缺少物种 %d 的球图标配置。" % species
+		var arguments: Array = record["nativeArguments"]
 		result.append({
 			"index": index,
 			"species": species,
-			"level": _level(record),
-			"icon_id": int(icon) if icon != null else -1,
-			"grade": int(definition.attribute_entry) if definition != null else -1,
+			"level": record["level"],
+			"icon_id": int(icon),
+			"grade": definition.attribute_entry,
 			"marked": false,
-			"equipped": arguments is Array and arguments.size() > 3 and int(arguments[3]) >= 0,
+			"equipped": arguments[3] >= 0,
 		})
 	sell_slots = result
 	sell_cursor = clampi(sell_cursor, 0, maxi(sell_slots.size() - 1, 0))
+	return ""
 
 
 func _sync_kind_scroll() -> void:
@@ -715,12 +728,6 @@ func _kind_rows() -> Array:
 		result.append({"species": species, "price": int(kind_prices.get(species, 0)),
 			"has_listing": int(kind_prices.get(species, 0)) > 0})
 	return result
-
-
-## 物种在原物种表里的定义（立绘、品级、球图标都从它取）。
-static func _definition(species: int) -> MonsterDefinition:
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	return catalog.monster(species) if catalog != null else null
 
 
 ## 服务端回包的一页记录 → 页面用的行数据（只留绘制与购买需要的字段）。
@@ -763,35 +770,6 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 		}
 		result.append(row)
 	return {"rows": result, "total": total, "page": page_number}
-
-
-static func _species(record: Dictionary) -> int:
-	var value: Variant = record.get("species")
-	if value is int:
-		return value
-	var args: Variant = record.get("nativeArguments")
-	if args is Array and not args.is_empty() and args[0] is int:
-		return int(args[0])
-	return -1
-
-
-static func _level(record: Dictionary) -> int:
-	var value: Variant = record.get("level")
-	if value is int:
-		return value
-	var args: Variant = record.get("nativeArguments")
-	if args is Array and args.size() > 1 and args[1] is int:
-		return int(args[1])
-	return 0
-
-
-## 品级（原生 `Ball_datBasic[132]`）：原物种表的 `attribute_entry`，4/5 是传说级以上。
-static func _grade_of_species(species: int) -> int:
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null:
-		return -1
-	var definition: MonsterDefinition = catalog.monster(species)
-	return int(definition.attribute_entry) if definition != null else -1
 
 
 static func _error_payload(payload: Dictionary) -> Dictionary:

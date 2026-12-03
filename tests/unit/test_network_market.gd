@@ -140,6 +140,17 @@ func test_sell_skips_party_members_and_rejects_legendary() -> void:
 	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "被拒绝时停在浏览态")
 
 
+func test_sell_rejects_missing_species_definition_without_partial_slots() -> void:
+	var species := _species(0, 3, 16)
+	var context := _context(_progress([_monster(species), _monster(65535)]))
+	var market: Object = context.market_runtime
+	market.sell_slots = [{"index": 99}]
+	market.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(market.page), market.Page.LIST)
+	assert_eq(market.sell_slots, [{"index": 99}], "物种缺失时不能显示部分出售列表")
+	assert_eq(context.warning_text, "精灵市场缺少物种 65535 的定义。")
+
+
 ## 输价子状态：数字逐位追加、上限 20000、BACK 退一位；确认后先取出精灵再发上架请求。
 func test_price_entry_and_listing_moves_the_monster() -> void:
 	var species := _species(0, 3, 16)
