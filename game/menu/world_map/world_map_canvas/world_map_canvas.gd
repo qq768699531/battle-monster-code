@@ -22,6 +22,7 @@ extends Control
 ## 镜头位移交给 Scene 里的线性动画（`CameraMove` 的唯一一条 value 轨道驱动 `CameraRig` 的
 ## `position`），本节点每帧只把它的位置取整成 `_camera` 做像素精确绘制。
 
+const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const CELL := Vector2i(68, 58)
 const NODE_OFFSET := Vector2i(34, 24)
 ## 原生 `Map_worldDRAW` 的节点屏幕 y 是 `58*行 + 24 - 镜头y`（`v40 = -5 - 镜头y` 与 `+29` 相抵），
@@ -149,13 +150,13 @@ func present(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, p
 	var anchor := focus_map_id if not data.node(focus_map_id).is_empty() else map_id
 	# `reserved_0x152[18]`：`-5` 用它把焦点格写回去，所以这里存一份。
 	_anchor = anchor
-	_interior = bool(data.interior(anchor)) if data.has_method("interior") else false
-	var extents: Vector2i = data.extents(_interior)
+	_interior = WorldMapRules.interior(data, anchor)
+	var extents: Vector2i = WorldMapRules.extents(data, _interior)
 	_columns = extents.x
 	_rows = extents.y
 	_enabled = enabled
 	_passed = passed
-	_layer = data.layer_ids(_interior)
+	_layer = WorldMapRules.layer_ids(data, _interior)
 	_icons.clear()
 	for index in range(DISABLED_ICON + 1):
 		_icons.append(catalog.load_sprite(ICON_FORMAT % index))

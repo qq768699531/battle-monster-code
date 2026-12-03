@@ -72,6 +72,7 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 采矿、摇树等具体动作仍在游戏层。
 地图地形和事件矩形的通行判定属于本作地图规则，位于 `game/field/map/map_collision/`；地图特效档位、
 事件参数与动画映射位于 `game/field/map/map_effect_catalog/`。
+世界地图层划分、节点去重与显示范围位于 `game/field/map/world_map_rules/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。
 地图与战斗的音乐资源号由内容数据提供，选曲由 `game/field/runtime/story_runtime/story_music.gd` 实现，
 配置资源及字段校验位于 `game/field/runtime/story_runtime/music_rules/`。

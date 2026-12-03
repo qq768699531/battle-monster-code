@@ -6,8 +6,25 @@ extends "res://tests/unit/gut_case.gd"
 
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMapData = preload("res://content/world_map/world-map.tres")
+const WorldMapDataScript = preload("res://engine/data/world_map/world_map_data.gd")
+const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 
 var _window: Control
+
+
+func test_world_map_projection_preserves_layer_and_duplicate_selection() -> void:
+	var data := WorldMapDataScript.new()
+	data.nodes = {
+		1: {"column": 1, "row": 2, "links": []},
+		2: {"column": 1, "row": 2, "links": [3]},
+		3: {"column": 3, "row": 0, "links": []},
+		4: {"column": 101, "row": 1, "links": []},
+		5: {"column": 99, "row": 99, "links": []},
+	}
+	assert_eq(WorldMapRules.layer_ids(data, false), [2, 3])
+	assert_eq(WorldMapRules.extents(data, false), Vector2i(4, 3))
+	assert_true(WorldMapRules.interior(data, 4))
+	assert_eq(WorldMapRules.layer_ids(data, true), [4])
 
 
 func before_each() -> void:

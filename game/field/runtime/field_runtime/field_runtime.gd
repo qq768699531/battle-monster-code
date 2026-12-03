@@ -2,6 +2,7 @@ extends Node2D
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 
 ## 可行动状态（地图）的总控：驱动 Story、角色绘制、镜头、HUD、菜单与战斗的切换。
 ## 对应原生 Field_Basic / Map_* / Evt_* 这一层；具体规则由 story.gd 与各模型脚本承担，
@@ -2829,9 +2830,8 @@ func _open_map_chest(tile: Vector2i) -> bool:
 	var catalog: Node = get_node_or_null("/root/AssetCatalog")
 	var world: Variant = catalog.call("load_world_map") \
 		if catalog != null and catalog.has_method("load_world_map") else null
-	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层（`WorldMapData.interior`）。
-	var interior: bool = world != null and world.has_method("interior") and \
-		bool(world.interior(map_id))
+	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层。
+	var interior: bool = world != null and WorldMapRules.interior(world, map_id)
 	var result: Dictionary = story.open_box(map_id, interior)
 	if not result.get("ok", false):
 		push_error(str(result.get("error", "宝箱流程未接通")))
