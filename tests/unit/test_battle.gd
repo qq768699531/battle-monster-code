@@ -641,6 +641,33 @@ func test_skill_status_reflection_and_poison_power() -> void:
 				"减速反弹到施术者")
 
 
+func test_freeze_changes_damage_pool_not_hp() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	var target: Dictionary = battle.balls[0]
+	target.max_hp = 10000
+	target.hp = 10000
+	target.statuses = {2: {"stacks": 1}, 9: {"stacks": 1}, 24: {"stacks": 1},
+		StatusEffect.Code.DEFENCE: {"stacks": 1}}
+	var pool := {0: 100}
+	var hit: Dictionary = battle._hit(3, 0, false, 50, pool, false)
+	assert_eq(int(hit.damage), 75, "槽 2 增加整份伤害池，再消费 50%")
+	assert_eq([int(target.hp), int(pool[0])], [9925, 75])
+	assert_false(target.statuses.has(2))
+	assert_false(target.statuses.has(9))
+	assert_false(target.statuses.has(StatusEffect.Code.DEFENCE))
+	assert_true(target.statuses.has(24), "减伤槽不在伤害结算时清除")
+	target.statuses[2] = {"stacks": 1}
+	target.statuses[9] = {"stacks": 1}
+	target.statuses[StatusEffect.Code.DEFENCE] = {"stacks": 1}
+	assert_eq(battle._freeze(target, 0), 0)
+	assert_true(target.statuses.has(2) and target.statuses.has(9), "零伤害保留增伤槽与护盾")
+	assert_false(target.statuses.has(StatusEffect.Code.DEFENCE), "零伤害仍清除防御槽")
+	var skill_pool := {0: 100}
+	battle._percent_hp_hit(3, 0, 36, 50, skill_pool, {})
+	assert_eq(int(skill_pool[0]), 75, "技能同样先放大伤害池再分段消费")
+
+
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
 ## 所以每帧位移是单帧的 `dash * (n + k)`，不是逐帧累加（累加会让怪物飞出画面）。
 func test_dash_offset_is_per_frame() -> void:

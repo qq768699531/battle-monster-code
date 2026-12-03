@@ -114,9 +114,9 @@ const POISON_PERCENT := [[10, 30, 50], [20, 40, 60], [20, 40, 70]]
 ## （`0x1E140100`／`0x28210200`／`0x322A0400` → 0／1／20／30、0／2／33／40、0／4／42／50%）。
 const TAKEN_UP_TABLE := [0, 76, 63, 100]
 const TAKEN_DOWN_TABLE := [[0, 1, 20, 30], [0, 2, 33, 40], [0, 4, 42, 50]]
-## `Param_dmgFREEZE`：挨打时一次性清掉的槽——回复 2–5、护盾 9／10／11、减伤 24／25／26、
-## 防御 33。回复槽 2–5 在清掉之前还会按下面的百分比把 HP 抬高（`50／100／150／200 × 层数`）。
-const FROZEN_SLOTS := [2, 3, 4, 5, 9, 10, 11, 24, 25, 26, StatusEffect.Code.DEFENCE]
+## `Param_dmgFREEZE`：正伤害池会清掉槽 2–5 和护盾 9–11；槽 2–5 按层数增加伤害池。
+## 防御槽 33 无论伤害池是否为零都清除。
+const FROZEN_SLOTS := [2, 3, 4, 5, 9, 10, 11]
 const REGEN_PERCENT := {2: 50, 3: 100, 4: 150, 5: 200}
 ## 原生 `Battle_Defence_mRun`：每帧 `Object_procRUN` 之后 `if (run_counter > 20)` 才
 ## `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`，所以防御指令整段 21 帧（0.05 秒/帧 ≈ 1.05 秒，
@@ -887,7 +887,7 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	var attacker_passives: Array = attacker["passives"]
 	if reverse:
 		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
-	_freeze(defender)
+	remaining = _freeze(defender, remaining)
 	var portion := int(remaining * percent / 100)
 	pool[target_index] = remaining - portion
 	# 原生 `Param_dmgBASIC1` 只在满命中（`n100 == 100`）且本次伤害 > 0 时抽查被动附状态；
@@ -1147,7 +1147,7 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		if pass_index == 1 and damage_budget <= 0 and healing_budget <= 0:
 			continue
 		var ball: Dictionary = balls[index]
-		_freeze(ball)
+		damage_budget = _freeze(ball, damage_budget)
 		var damage_base := damage_budget * absi(percent) / 100
 		var healing_base := healing_budget * absi(percent) / 100
 		var bonus := critical_bonus if pass_index == 0 else 0
@@ -1179,19 +1179,18 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 	return output
 
 
-## 原生 `Param_dmgFREEZE`（`Param_dmgBASIC1`／`Param_dmgBASIC2` 在结算伤害前
-## 都会先调）：槽 2–5 各按 `50／100／150／200 × 层数` 求和，把 **HP** 抬高该百分比；随后清掉这四个
-## 槽与护盾 9／10／11、减伤 24／25／26、防御 33。护盾与防御对**这一击**仍然有效，因为伤害是先算好的。
-## 原生同时把 `PINFO[2]` 写成与 HP 相同的值，那个字段本工程没有（按 HP 镜像处理）。
-func _freeze(defender: Dictionary) -> void:
-	var regen := 0
+## `Param_dmgFREEZE` 在结算前放大尚未消费的伤害池，不修改生命值；只在伤害池为正时清除
+## 槽 2–5 和护盾。防御槽始终清除，减伤槽 24–26 不在此处清除。
+func _freeze(defender: Dictionary, damage_pool: int) -> int:
+	defender.statuses.erase(StatusEffect.Code.DEFENCE)
+	if damage_pool <= 0:
+		return damage_pool
+	var increase := 0
 	for code: int in REGEN_PERCENT:
-		regen += int(REGEN_PERCENT[code]) * _slot_count(defender, code)
-	if regen > 0:
-		defender.hp = mini(int(defender.max_hp),
-			int(defender.hp) + int(defender.hp) * regen / 100)
+		increase += int(REGEN_PERCENT[code]) * _slot_count(defender, code)
 	for code: int in FROZEN_SLOTS:
 		defender.statuses.erase(code)
+	return damage_pool + damage_pool * increase / 100
 
 
 ## 原生 `Battle_Delay_Proc`：行动后 `Ball_stdSPEED(ball, -200, 0)`，被动 65 掷中时不减速
