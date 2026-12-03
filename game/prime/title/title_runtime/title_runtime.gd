@@ -177,9 +177,6 @@ func dispatch(context: RefCounted, key: int) -> void:
 				context.network_runtime.network_mail_selected = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": context.scene})
-	elif key == TouchCode.Key.BACK:
-		menu_open = false
-		menu_time_s = 0.0
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		selected = posmod(selected + (4 if key == TouchCode.Pad.UP else 1), C.TITLE_TARGETS.size())
 		bounce_time_s = 0.0

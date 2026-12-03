@@ -4,6 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 菜单未开时是一整块「TOUCH THE SCREEN」，开了才有逐项区域。
 
 const TitleRuntime = preload("res://game/prime/title/title_runtime/title_runtime.gd")
+const PrimeRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Context = preload("res://game/prime/data/runtime_state/runtime_state.gd")
 const RuntimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
@@ -36,20 +37,20 @@ func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	assert_eq(regions.size(), 5, "入场时间过去后五个菜单项各自命中")
 
 
-## 关掉菜单要回到「整屏任意点」那一块：原先是 `test_title_hit_areas` 用真实场景点五下再按
-## BACK 验的，与这条是同一份 `prepare_paint` 数据，这里直接断言产出。
-func test_closing_the_menu_restores_the_full_screen_region() -> void:
-	var context := _context()
-	var title: RefCounted = TitleRuntime.new()
-	title.menu_open = true
-	for _step in range(30):
-		title.prepare_paint(context, 0.02)
-	title.menu_open = false
-	var regions: Array = title.prepare_paint(context, 0.02).regions
-	assert_eq(regions.size(), 1, "菜单关掉后命中区回到一块")
-	var region: Dictionary = regions[0]
-	assert_eq([region.x, region.y, region.width, region.height, region.key],
-		[0, 0, 400, 240, TouchCode.Key.OK], "整屏 400×240、确认键")
+func test_escape_keeps_the_title_menu_open() -> void:
+	var context: RefCounted = PrimeRuntime.new()
+	context.scene = RuntimeConstants.TITLE
+	context.key_down(TouchCode.Key.OK)
+	context.tick(0.5)
+	context.key_up()
+	context.tick(0.0)
+	var event := InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.pressed = true
+	context.key_down(PrimeRuntime.keycode_to_native(GameKeys.keycode_of(event)))
+	var paint: Dictionary = context.tick(0.02).paint
+	assert_true(context.menu_open, "ESC 不应将主菜单退回点击进入画面")
+	assert_eq(paint.regions.size(), 5, "主菜单仍保留五个可交互的菜单项")
 
 
 ## 选中项的弹跳／闪光按 50 ms 一步走；关菜单再打开、从子页回标题都要从第 0 步重来
