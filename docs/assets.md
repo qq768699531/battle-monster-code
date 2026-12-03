@@ -166,21 +166,20 @@ content/quests/quest_set/
 
 ## 数据表归属
 
-数据表不再单独躺在功能根目录，而是移入使用它的场景目录（该目录同时有 `.tscn` 和 `.gd`）：
+内容数据集中在 `content/`，规则与读取机制分别由 `game/` 和 `engine/` 提供：
 
 | 数据表 | 现在的位置 |
 | --- | --- |
 | 任务定义 / 任务文本 | `content/quests/quest_set/`（每任务一个 `qN/`） |
 | 事件任务文本 / 事件旁白 | `content/quests/quest_set/eN/`、`content/quests/quest_set/event_text.tres` |
 | NPC 文本 | `content/text_tables/npc.tres` |
-| 通用文本 / 翻译 | `core/message_stack/` |
-| 主题 | `core/native_label/ui_theme.tres` |
+| 通用文本 / 翻译 | `content/text_tables/common.tres`、`content/text_tables/zh_CN.tres` |
+| 主题 | `engine/ui/native_label/ui_theme.tres` |
 | 事件脚本表 | `content/events/event_scripts.tres` |
-| 物品表 | `menu/items/items.tres` |
-| 被动 `passives` / 脚本战斗 `script_battles` / 物种 | `battle/battle/` |
-| 怪物表 `monsters` / 合成表 / 精灵原点 / 名称表 | `core/monster_animation/` |
-| 遭遇表 `encounters` / NPC 定义 `npcs` | `field/field_runtime/`、`field/field_actors/` |
-| 食谱 / 商店 / 造型 / 世界地图 | `field/food_shop/`、`field/shop_goods/`、`battle/actor/`、`content/world_map/world-map.tres` |
+| 物品 / 被动 / 剧情战 / 遭遇 | `content/gameplay_tables/items.tres`、`passives.tres`、`script_battles.tres`、`encounters.tres` |
+| 怪物定义 / 合成表 / 精灵原点 / 名称表 | `content/monsters/`、`content/gameplay_tables/monster-mix.tres`、`content/sprites/sprite-origins.tres`、`content/text_tables/creature_names.tres` |
+| NPC 定义 | `content/actors/` |
+| 食谱 / 商店 / 世界地图 | `content/gameplay_tables/food-recipes.tres`、`shops.tres`、`content/world_map/world-map.tres` |
 | 音频总线布局 | `default_bus_layout.tres`（项目根目录） |
 
 地图 TileSet（125 个）与地图场景、地形场景一起放在 `content/maps/mN/`，没有脚本——它们是编辑器资源，
@@ -189,25 +188,25 @@ content/quests/quest_set/
 
 ## 逐对象资源（monsters）
 
-131 个怪物对象各自放在它的动画目录里，和场景、图集同级：
+132 个怪物对象各自放在它的动画目录里，和场景、图集同级：
 
 ```text
-monsters/mon2/m_b_001_1/
+content/monsters/mon2/m_b_001_1/
   m_b_001_1.tres    MonsterDefinition
   m_b_001_1.tscn    ANI 场景
   m_b_001_1.webp    图集
 ```
 
-`ResourceCatalog` 递归扫描 `res://monsters` 收集这些对象并按 `id` 排序，`catalog.monster(id)` 不变。
-原表里有一条没有 `id` 的空记录（`fcfde`），拆表时已丢弃。
+`ResourceCatalog` 递归扫描配置的 `res://content/monsters` 收集这些对象并按 `id` 排序，
+由 `catalog.monster(id)` 查询。
 
 ## 被动表（passives）不拆
 
 `PassiveDefinition` 是被动技能的效果数值（`base` / `effect` / `increment`，效果编号 0–65），
-不是图标也不是逐个对象，没有对应的场景。因此它保持为一张表，放在消费它的战斗场景同级：
+不是图标也不是逐个对象，没有对应的场景。因此它保持为一张表：
 
 ```text
-battle/battle/passives.tres   与 battle.tscn / battle.gd 同级
+content/gameplay_tables/passives.tres
 ```
 
 NPC 表（52 条 `NpcDefinition`）仍是一个对象一个文件；记录类型与具体记录都位于
