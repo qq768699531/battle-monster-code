@@ -31,12 +31,15 @@ engine/ui/theme/
 | 目录 | 用途 |
 | --- | --- |
 | `engine/ui/` | 通用界面组件（窗框、数字、标签、消息栈、触控、主题等），每个目录内场景+脚本+图集同层 |
-| `engine/data/` | 装载与索引：`resource_catalog`、`sprite_index`、`gameplay_data`、`text_tables`、`story`、`save_store`、`world_resources` |
+| `engine/data/` | 资源访问、索引与存档基础设施；当前还混有应迁入 `game/` 的本作规则（如 `story`、任务、养成） |
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
-| `content/audio/` | 音频数据（本地 `ogg/`）；`audio_manager.tscn`／`.gd` 当前仍混放于此，属于待迁移的运行逻辑 |
+| `content/audio/` | 音频数据（本地 `ogg/`）；`audio_manager.tscn`／`.gd` 是引擎播放机制，当前错放于此 |
+
+`engine/` 与 `game/` 按职责区分，不以是否能跨游戏复用为标准：Godot/平台接入、输入、界面、动画播放、
+资源访问和存档等技术机制归引擎；战斗、剧情、任务、养成等本作规则归游戏逻辑，即使多个玩法系统共用也不因此变成引擎能力。
 
 音频目录在 `content/resource_catalog/resource_catalog.tscn` 配置；资源目录首次读取后缓存音频编号和流。
 

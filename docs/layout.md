@@ -1,15 +1,17 @@
 # 目录结构
 
-目标按三个职责块划分：`engine/` 保存可复用的引擎机制，`game/` 保存本作的游戏逻辑但不承载引擎逻辑，
-`content/` 只保存游戏数据与内容设计。游戏逻辑通过引擎接口消费内容数据；引擎不反向依赖游戏逻辑或具体内容。
+目标按三个职责块划分：`engine/` 保存技术机制与运行基础设施，`game/` 保存本作规则、状态与流程，
+`content/` 只保存游戏数据与内容设计。是否能跨游戏复用不是分层标准；本作特有的战斗、剧情、任务、
+养成与遭遇规则仍属于游戏逻辑。游戏逻辑通过引擎接口消费内容数据；引擎不反向依赖游戏逻辑或具体内容。
 当前仍在逐步拆分；下表描述物理目录现状，不代表职责边界已经完成。
-现存混放包括 `engine/data/story/` 中的本作剧情规则，以及
-`content/quests/quest_set/` 的加载脚本和 `content/audio/` 的播放管理器；后续按实际职责归入游戏逻辑或引擎块。
+现存错位包括 `engine/data/story/`、`engine/data/quests/` 的游戏规则，以及
+`content/quests/quest_set/` 的加载脚本（目标归入 `game/`）；`content/audio/` 的播放管理器则应归入 `engine/`。
+这些路径是待迁移的现状，不能据此把游戏规则认作引擎能力。
 
 ```text
-engine/          引擎块：跨游戏复用的通用机制与能力
+engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
   ui/            通用控件：窗框、数字、标签、触控、消息栈、主题…
-  data/          装载与索引、存档、剧情运行时、事件表结构、地图及效果规则、任务规则、图鉴记录、经验与属性成长、道具分类
+  data/          装载与索引、存档等基础设施（现存游戏规则待迁入 game/）
   anim/          ANI 播放器：monster_animation、ani_action、ani_back_buffer
 
 game/            游戏逻辑块：本作规则与流程（每个模块内部按子域分组）
@@ -22,8 +24,8 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
 content/         游戏数据块：游戏数据与内容设计，不承载运行逻辑
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
-  audio/         audio_manager 与 ogg 音频
-  quests/        任务定义、任务文本、事件任务文本与内容加载器
+  audio/         ogg 音频（audio_manager 当前错放于此，目标归入 engine/）
+  quests/        任务定义、任务文本与事件任务文本（加载器目标归入 game/）
   events/        具体事件脚本
   sprites/       精灵帧索引与原点数据
   gameplay_tables/  具体道具、被动、遭遇、脚本战斗、战斗物种动作、掉落与合成表
@@ -38,37 +40,37 @@ docs/            文档：结构、资源约定、wiki、对账记录
 addons/          GUT 9.7.1（vendored，MIT）
 ```
 
-任务拆分的当前边界：`engine/data/quests/` 包含任务表结构、任务槽与完成类型规则，
-`engine/data/item_kind/` 定义共享道具分类；`content/quests/quest_set/` 存放各任务的
-具体条件、奖励、文本和事件旁白。野外运行时经资源目录调用内容侧加载器组装任务表，不直接依赖内容脚本；
-资源目录的任务表与文本提供者、文本来源清单与翻译、文本结构表、精灵帧索引与原点、NPC 默认对白来源、玩法表路径、地图／音频／平台图像目录、世界地图表、默认事件表和动画场景路径提供者由
+任务系统的目标边界：任务表结构、任务槽、完成类型与任务加载流程属于 `game/` 的规则；
+`content/quests/quest_set/` 只保留具体条件、奖励数据、文本和事件旁白。
+当前 `engine/data/quests/`、`engine/data/item_kind/` 与 `content/quests/quest_set/` 的加载脚本仍在旧位置，
+后续迁移时逐项保留调用契约。资源目录的任务表与文本提供者、文本来源清单与翻译、文本结构表、
+精灵帧索引与原点、NPC 默认对白来源、玩法表路径、地图／音频／平台图像目录、世界地图表、默认事件表和动画场景路径提供者由
 `content/resource_catalog/` 注入。
 NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
-图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
-主角与流派的经验升级规则位于 `engine/data/experience_progress/`。
-怪物记录的性格与 BRAIN 基础规则位于 `engine/data/monster_traits/`。
-怪物记录的饱食度与心情上限位于 `engine/data/monster_state/`，战斗道具沿用同一处定义。
-地图演员的通用朝向与基础动作状态位于 `engine/data/field_actor_state/`；
+图鉴记录与物种编号、经验升级、怪物性格与 BRAIN、饱食度与心情上限均为本作规则，目标归入 `game/`；
+当前分别位于 `engine/data/book_records/`、`experience_progress/`、`monster_traits/` 与 `monster_state/`。
+地图演员的朝向与基础动作状态也属于游戏逻辑，目标归入 `game/`；`engine/anim/` 只负责通用动画播放机制。
 采矿、摇树等具体动作仍在游戏层。
-地图地形和事件矩形的通行判定位于 `engine/data/map_collision/`，剧情和地图视图共用。
+地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `engine/data/map_collision/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。
-地图与战斗的音乐资源号由内容音乐规则提供，剧情侧只根据地图组和战斗类型选曲。
+地图与战斗的音乐资源号由内容数据提供，按地图组和战斗类型选曲属于游戏逻辑。
 未知岛地图范围、日界、货架和宝箱例外由 `content/gameplay_tables/island-rules.tres` 提供，
-`StoryRules` 保留算法并读取资源目录注入的规则。
+岛屿日界、货架与宝箱规则由游戏逻辑读取资源目录注入的数据执行。
 流派选择页的候选物种编号由 `content/resource_catalog/resource_catalog.tscn` 配置，
-剧情层按列表顺序映射流派与图鉴类别。
+游戏逻辑按列表顺序映射流派与图鉴类别。
 属性球图标帧也由资源目录配置，消息栈和菜单模型共用同一映射。
-默认强化剂的属性组定义号由资源目录提供，`MonsterGrowth` 保留通用选择与消耗规则。
-任务与战斗共用的结果行和发奖节奏位于 `engine/data/reward_progress/`，各自负责奖励来源与写回。
+默认强化剂的属性组定义号由资源目录提供，`MonsterGrowth` 保留本作的选择与消耗规则。
+任务与战斗共用的结果行和发奖节奏属于本作奖励流程，目标归入 `game/`；当前位于 `engine/data/reward_progress/`。
 剧情战斗适配器位于 `game/field/runtime/story_battle/`，由野外运行时注入剧情宿主；
 剧情队伍恢复所需的建球能力也通过适配器提供。
 战斗物种动作数据由资源目录配置路径，战斗系统按需加载；内容表保持生成物，
 未进入生成表的物种技能特例也由内容目录配置。
 合成判定数据及合成石编号／倍率由内容目录提供，生成表不再放在动画组件目录中。
 战斗掉落索引表由内容目录提供；结算读取结构校验后的表并保留本场快照。
-动态地图遭遇的权重数据由内容表提供，遭遇记录、权重校验、等级分档及抽取规则位于引擎数据层。
+动态地图遭遇的权重数据由内容表提供，遭遇记录、权重校验、等级分档及抽取规则属于游戏逻辑；
+当前仍位于引擎数据层。
 野怪携带的技能索引也由内容表提供，与战斗胜利掉落表分开维护。
 室内和室外宝箱奖励由内容表提供，剧情通过世界资源接口读取并在抽取前校验。
 任务页面及剧情交互仍在各自原位置，
