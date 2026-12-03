@@ -261,26 +261,6 @@ const MUSIC_TRACK_CLEARED := -1
 ## 存档校验的轨道号上限（沿用既有取值；原生是否恰为轨道上限未确认）。
 const MUSIC_TRACK_MAX := 51
 
-## 没有事件曲时的默认曲（`GameCanvas_mdaPlay:46-81`）：`MapData.map_file_number`（＝ MIF 头的地图组）
-## 决定曲目，组 0→104、1／4→106、2→107、3→105、5→103、6→110；这三个地图号不看组号，一律 102。
-## 现有的 MIF 只用到组 0–6，所以每张图都有默认曲（组 6 只有飞艇内部的 148）。
-const MAP_MUSIC_TOWN := 102
-
-const MAP_MUSIC_TOWN_MAP_IDS := [6, 36, 66]
-
-const MAP_MUSIC_BY_GROUP := {0: 104, 1: 106, 2: 107, 3: 105, 4: 106, 5: 103}
-
-const MAP_MUSIC_AIRSHIP_GROUP := 6
-
-const MAP_MUSIC_AIRSHIP := 110
-
-## 战斗曲（`GameCanvas_mdaPlay:84-92`）：战斗态固定一首。模式号由 `Game_Ready_Battle_mRun:10-23`
-## 分配——野外战与剧情战 2（特殊转场 10）、公会排名挑战 3、事件脚本公会战 4；原生按
-## 「模式 == 2 或 10」选 108，其余（公会战、联网战）109。
-const BATTLE_MUSIC := 108
-
-const GUILD_BATTLE_MUSIC := 109
-
 ## Game_Character_Select_init 载入的六个流派候选（Object_resLOAD(12, n + 1000)）。
 ## 每 22 个物种一组（`Book.MONSTER_SLOTS`），这六只是每组最后一只（`22 * m + 21`）。
 const MASTERY_SPECIES := [21, 43, 65, 87, 109, 131]

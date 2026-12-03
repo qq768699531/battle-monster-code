@@ -14,6 +14,7 @@
 [ext_resource type="Resource" path="res://content/gameplay_tables/encounter-weights.tres" id="12_encounter_weights"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/wild-skill-tables.tres" id="13_wild_skills"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/box-drop-tables.tres" id="14_box_drops"]
+[ext_resource type="Resource" path="res://content/gameplay_tables/music-rules.tres" id="15_music_rules"]
 
 [node name="AssetCatalog" type="Node"]
 script = ExtResource("1_catalog")
@@ -34,6 +35,7 @@ battle_drop_tables = ExtResource("11_battle_drops")
 encounter_weights = ExtResource("12_encounter_weights")
 wild_skill_tables = ExtResource("13_wild_skills")
 box_drop_tables = ExtResource("14_box_drops")
+music_rules = ExtResource("15_music_rules")
 monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
 monster_mix_stone_scales = Dictionary[int, int]({
 4: 170,

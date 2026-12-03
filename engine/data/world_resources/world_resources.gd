@@ -70,6 +70,12 @@ func load_box_drops() -> Resource:
 	return _assets.box_drop_tables
 
 
+func load_music_rules() -> Resource:
+	if not _begin_load():
+		return null
+	return _assets.music_rules
+
+
 func load_map(id: int) -> Variant:
 	return map(id)
 

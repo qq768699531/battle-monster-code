@@ -43,6 +43,7 @@ const CELL := 16.0
 @export var encounter_weights: Resource
 @export var wild_skill_tables: Resource
 @export var box_drop_tables: Resource
+@export var music_rules: Resource
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}

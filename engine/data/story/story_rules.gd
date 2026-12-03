@@ -563,11 +563,6 @@ static func _native_numbers(value: Variant) -> Variant:	# Converted .tres payloa
 	return value
 
 
-## 战斗曲号：公会战（模式 3／4）→ 109，普通战（模式 2／10）→ 108。
-static func battle_music_id(guild_battle: bool) -> int:
-	return GUILD_BATTLE_MUSIC if guild_battle else BATTLE_MUSIC
-
-
 ## 原生 `Object_objDIRECT(obj, n16)`：`n16` 是朝向码（1 左／2 右／16 上／32 下），
 ## 同时写复合的 `direction_flags` 与单一的 `direction_code`；不是朝向码的值原样写进两者。
 ## 返回 `[flags, code]`。`Object_objARRIVE` 要求按顺序调用它（见 `Op.MOVE_ACTOR`）。

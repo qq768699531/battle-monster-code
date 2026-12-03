@@ -399,7 +399,17 @@ func consume_item(item_id: int, quantity: int) -> bool:
 
 
 func current_music_id() -> int:
-	return StoryMusic.current_music_id(progress, map, _step_index_idle)
+	if _provider == null or not _provider.has_method("load_music_rules"):
+		push_error("资源接口缺少 load_music_rules")
+		return 0
+	return StoryMusic.current_music_id(progress, map, _step_index_idle, _provider.load_music_rules())
+
+
+func battle_music_id(guild_battle: bool) -> int:
+	if _provider == null or not _provider.has_method("load_music_rules"):
+		push_error("资源接口缺少 load_music_rules")
+		return 0
+	return StoryMusic.battle_music_id(guild_battle, _provider.load_music_rules())
 
 
 ## 宿主负责发出音乐效果；规则只返回曲号。音频层负责相同曲号的去重。

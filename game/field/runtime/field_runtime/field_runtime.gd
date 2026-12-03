@@ -3616,7 +3616,7 @@ func _capture_battle_transition() -> void:
 func _create_battle_view(id: int) -> void:
 	_battle_id = id
 	# 战斗画布一开就换战斗曲（`GameCanvas_mdaPlay:84-92`）：普通战 108、公会战 109。
-	music_requested.emit(Story.battle_music_id(guild_battle_kind != 0))
+	music_requested.emit(story.battle_music_id(guild_battle_kind != 0))
 	# 敌方 3 只在开战前补进预读队列并一次读完；队内 3 只已由 `start_slot` 排过。
 	# `battle_view.start()` 的 `_load_action` 对没读过的物种要同步 `load()` ANI 场景
 	# （冷缓存 12～15 ms／只，见 `wiki\battle\battle-performance-notes.md`）。
