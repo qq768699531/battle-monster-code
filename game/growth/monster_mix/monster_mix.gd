@@ -72,13 +72,8 @@ static func attribute_index(species: MonsterDefinition) -> int:
 ## `Game_Monster_Mix_Proc` 第 223–662 行的候选与判定树。
 ## 返回 `{species, grade, group, position, candidates}`；`position` 是判定树给的下标，
 ## `MonsterMixTable.PICK_NONE` 时 `species` 落到 `FALLBACK_SPECIES`（原生 `v15 = 0`）。
-static func resolve(catalog: GameplayData, primary_species: int, secondary_species: int,
+static func resolve(catalog: GameplayData, primary: MonsterDefinition, secondary: MonsterDefinition,
 		success: bool) -> Dictionary:
-	var primary := catalog.monster(primary_species)
-	var secondary := catalog.monster(secondary_species)
-	if primary == null or secondary == null:
-		return {"species": FALLBACK_SPECIES, "grade": MonsterMixTable.GRADE_MIN, "group": 0,
-			"position": MonsterMixTable.PICK_NONE, "candidates": []}
 	var grade := grade_after(int(primary.attribute_entry), success)
 	var group := MonsterMixTable.target_group(attribute_index(primary), attribute_index(secondary))
 	var scan := _scan(catalog, group, grade, primary, secondary)

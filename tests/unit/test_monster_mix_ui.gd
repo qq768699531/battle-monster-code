@@ -71,6 +71,21 @@ func test_resolve_consumes_both_parents() -> void:
 		"合成消耗两只原精灵，只新增一只结果")
 
 
+func test_resolve_rejects_missing_parent_definition() -> void:
+	var view := _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	var before: Dictionary = view._story.progress.duplicate(true)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var definitions: Array[MonsterDefinition] = catalog.monsters.duplicate()
+	catalog.monsters = catalog.monsters.filter(func(definition: MonsterDefinition) -> bool:
+		return definition.id != 1)
+	view._resolve()
+	catalog.monsters = definitions
+	assert_eq(view._story.progress, before, "物种定义缺失时不能消耗素材或生成虚构精灵")
+	assert_push_error("合成精灵的物种定义不存在")
+
+
 func test_first_click_moves_cursor_second_click_selects() -> void:
 	var view := _view()
 	var grid: Control = view.get_node("Window/Content/Body/MonsterGrid")

@@ -311,6 +311,7 @@ func _resolve() -> void:
 	var primary_species := _catalog().monster(int(primary.get("species", -1)))
 	var secondary_species := _catalog().monster(int(secondary.get("species", -1)))
 	if primary_species == null or secondary_species == null:
+		push_error("合成精灵的物种定义不存在")
 		sub_state = Phase.MONSTER
 		_refresh()
 		return
@@ -324,8 +325,7 @@ func _resolve() -> void:
 		_story.consume_item(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index), 1)
 		stone_index = MonsterMixTable.NO_STONE
 	var success := MonsterMix.is_success(percent, randi() % MonsterGrowth.ROLL_MODULUS)
-	var result := MonsterMix.resolve(_catalog(), int(primary_species.id), int(secondary_species.id),
-		success)
+	var result := MonsterMix.resolve(_catalog(), primary_species, secondary_species, success)
 	var record := _child_record(result, primary, secondary)
 	var removed := [primary_index, secondary_index]
 	removed.sort()
