@@ -19,9 +19,15 @@ var _requests: Dictionary = {}
 
 
 func request_json(operation: String, method: int, path: String,
-		payload: Dictionary = {}) -> bool:
-	if operation.is_empty() or not path.begins_with("/") or path.contains(".."):
+		payload: Dictionary = {}, idempotency_key: String = "") -> bool:
+	if operation.is_empty() or not path.begins_with("/") or path.contains("..") or \
+			(not idempotency_key.is_empty() and (idempotency_key.length() != 32 or \
+			not idempotency_key.is_valid_hex_number(false) or \
+			idempotency_key.to_lower() != idempotency_key)):
 		push_error("Invalid local service operation or path.")
+		response_received.emit(operation, 0, {
+			"error": "invalid_request", "message": "本地服务请求参数无效。",
+		})
 		return false
 	var request := HTTPRequest.new()
 	var timeout := HEALTH_TIMEOUT_SECONDS if operation == "service-health" else REQUEST_TIMEOUT_SECONDS
@@ -34,6 +40,8 @@ func request_json(operation: String, method: int, path: String,
 		CONNECT_ONE_SHOT)
 	_watch_timeout(instance_id, request, timeout)
 	var headers := PackedStringArray(["Accept: application/json"])
+	if not idempotency_key.is_empty():
+		headers.append("Idempotency-Key: " + idempotency_key)
 	var body := ""
 	if method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH]:
 		headers.append("Content-Type: application/json")
@@ -71,6 +79,9 @@ func logout() -> bool:
 func upload_save(slot: int, save: Dictionary) -> bool:
 	if slot not in [0, 1]:
 		push_error("Local service save slot must be 0 or 1.")
+		response_received.emit("upload-save", 0, {
+			"error": "invalid_request", "message": "本地存档槽编号无效。",
+		})
 		return false
 	return request_json("upload-save", HTTPClient.METHOD_PUT, "/saves/%d" % slot,
 		{"save": save})
@@ -79,6 +90,9 @@ func upload_save(slot: int, save: Dictionary) -> bool:
 func download_save(slot: int) -> bool:
 	if slot not in [0, 1]:
 		push_error("Local service save slot must be 0 or 1.")
+		response_received.emit("download-save", 0, {
+			"error": "invalid_request", "message": "本地存档槽编号无效。",
+		})
 		return false
 	return request_json("download-save", HTTPClient.METHOD_GET, "/saves/%d" % slot)
 
