@@ -1513,8 +1513,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			pool[index] = _base_damage(ball, balls[index], skill)
 	_delay(ball)
 	if skill:
-		# 技能冷却：原生 `Battle_Monster_0062_procSkill` 写 2，其余分支写 1；那份物种特例
-		# 记在 `battle_action_profile.gd`，不散在这里。
+		# 冷却步数由物种技能配置提供，默认一步。
 		ball["cooldown"] = BattleActionProfile.skill_cooldown(species)
 		ball["sp"] = int(ball["sp"]) - 1
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`

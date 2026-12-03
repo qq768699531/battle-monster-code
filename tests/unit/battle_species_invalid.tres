@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BattleSpeciesTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/battle/combat/battle_species/battle_species.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+species = {42: {"attack": [], "skill": [], "status": 0, "skill_cooldown": 0}}

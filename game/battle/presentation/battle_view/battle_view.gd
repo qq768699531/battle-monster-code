@@ -620,7 +620,8 @@ func _choose(action: String) -> void:
 		_refresh_display()
 		return
 	selected_action = action
-	if action == "guard" or (action == "skill" and BattleActionProfile.skill_is_guard(int(ball.species))):
+	if action == "guard" or (action == "skill" and \
+			not BattleActionProfile.skill_selects_target(int(ball.species))):
 		_run(action, battle.targets()[0])
 		return
 	phase = "target"

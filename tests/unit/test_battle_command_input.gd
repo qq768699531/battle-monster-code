@@ -9,6 +9,20 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 
+class TargetSelectionView:
+	extends "res://game/battle/presentation/battle_view/battle_view.gd"
+
+	var executed := false
+
+	func _run(_action: String, _chosen_target: int) -> void:
+		executed = true
+
+	func _clear_buttons() -> void:
+		pass
+
+	func _refresh_display() -> void:
+		pass
+
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
 	"res://game/menu/party/party_equipment/party_equipment.tscn": "Body",
@@ -51,4 +65,24 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	assert_true(page._manual_command(), "玩家怪的这一手归玩家")
 	page.auto_mode = true
 	assert_false(page._manual_command(), "AUTO 开着时手操选招让位给自动选择")
+	page.free()
+
+
+func test_skill_target_selection_uses_species_configuration() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
+	var page := TargetSelectionView.new()
+	page.battle = model
+	page.phase = "command"
+	model.actor = 4
+	model.balls[4]["sp"] = 1
+	page._choose("skill")
+	assert_true(page.executed, "配置为无需选择目标的技能直接执行")
+	page.executed = false
+	page.phase = "command"
+	model.actor = 5
+	model.balls[5]["sp"] = 1
+	page._choose("skill")
+	assert_false(page.executed, "默认技能不直接执行")
+	assert_eq(page.phase, "target", "默认技能进入目标选择")
 	page.free()

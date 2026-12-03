@@ -4,10 +4,11 @@ class_name BattleSpeciesTable
 ## 什么时候生成分身、技能附带什么状态码。
 ##
 ## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`），
-## 由 `script\export_battle_species.py` 从伪代码快照生成（不需要 IDA），不要手改本文件：
+## 由解包仓库的 `tools\export_battle_species.py` 合并伪代码与技能配置生成：
 ##
 ##     species = {
-##       6: {"attack": [segment], "skill": [segment], "status": 0},
+##       6: {"attack": [segment], "skill": [segment], "status": 0,
+##           "skill_select_target": true, "skill_cooldown": 1},
 ##     }
 ##     segment = {
 ##       "animation": 14 | 15 | 20 | …,           # 原生 `animation_id`
@@ -47,6 +48,10 @@ static func table() -> Dictionary:
 		if loaded == null:
 			push_error("Battle species table could not be loaded: %s" % path)
 			return {}
+		var error := loaded.skill_configuration_error()
+		if not error.is_empty():
+			push_error(error)
+			return {}
 		_table_cache = loaded
 		_cached_path = path
 	return _table_cache.species
@@ -62,6 +67,27 @@ static func has(species_id: int) -> bool:
 
 static func key(species_id: int) -> int:
 	return species_id % VARIANT_OFFSET
+
+
+func skill_configuration_error() -> String:
+	for id: Variant in species:
+		var record: Variant = species[id]
+		if not record is Dictionary:
+			return "Invalid battle species record: %s" % id
+		if record.has("skill_select_target") and not record["skill_select_target"] is bool:
+			return "Invalid skill target selection: %s" % id
+		if record.has("skill_cooldown") and \
+				(not record["skill_cooldown"] is int or record["skill_cooldown"] < 1):
+			return "Invalid skill cooldown: %s" % id
+	return ""
+
+
+static func skill_selects_target(species_id: int) -> bool:
+	return record(species_id).get("skill_select_target", true)
+
+
+static func skill_cooldown(species_id: int) -> int:
+	return record(species_id).get("skill_cooldown", 1)
 
 
 ## 攻击／技能的播放分段（按顺序）。
