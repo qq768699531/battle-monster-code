@@ -499,6 +499,59 @@ func test_percent_skill_critical_scales_healing_but_not_pool_consumption() -> vo
 	assert_false(normal_result[0].critical)
 
 
+func test_skill_drain_and_reflection_use_the_damage_pool() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var attacker: Dictionary = battle.balls[3]
+	var target: Dictionary = battle.balls[0]
+	attacker.attribute = 0
+	target.attribute = 0
+	attacker.stats[2] = 1000
+	target.stats[3] = 0
+	target.passives[40] = 100
+	var damage := battle._base_damage(attacker, target, true, 41)
+	assert_true(damage > 0, "吸血技能不走普通技能的属性免疫")
+	assert_eq(int(attacker.drain), damage * 50 / 100)
+	attacker.drain = 0
+	target.passives[55] = 100
+	assert_eq(battle._base_damage(attacker, target, true, 41), 0)
+	assert_eq([int(attacker.pending), int(target.drain)], [damage, damage * 50 / 100])
+	var missed := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return 999 if limit == 1000 else 0)
+	missed.balls[3].level = 1
+	missed.balls[0].level = 99
+	assert_eq(missed._base_damage(missed.balls[3], missed.balls[0], true, 41), 0)
+	assert_eq(int(missed.balls[3].get("drain", 0)), 0, "未命中不建立吸血池")
+
+
+func test_skill_drain_is_settled_on_hit() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].species = 117
+	battle.balls[3].max_hp = 10000
+	battle.balls[3].hp = 1000
+	battle.balls[0].max_hp = 10000
+	battle.balls[0].hp = 10000
+	var result: Dictionary = battle.act("skill", 0, {117: {AniAction.Clip.SKILL: 16}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_true(int(battle.balls[3].hp) > 1000, "命中后按比例消费施术者的治疗池")
+	assert_true(int(battle.balls[0].hp) < 10000, "吸血技能仍对目标造成伤害")
+	var reflected := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	reflected.actor = 3
+	reflected.balls[3].species = 117
+	reflected.balls[3].max_hp = 10000
+	reflected.balls[3].hp = 10000
+	reflected.balls[0].max_hp = 10000
+	reflected.balls[0].hp = 5000
+	reflected.balls[0].passives[55] = 100
+	var countered: Dictionary = reflected.act("skill", 0, {117: {AniAction.Clip.SKILL: 16}})
+	assert_true(countered.ok, str(countered.get("error", "")))
+	assert_true(int(reflected.balls[3].hp) < 10000, "反吸血伤害由施术者承受")
+	assert_true(int(reflected.balls[0].hp) > 5000, "反吸血治疗目标")
+
+
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
 ## 所以每帧位移是单帧的 `dash * (n + k)`，不是逐帧累加（累加会让怪物飞出画面）。
 func test_dash_offset_is_per_frame() -> void:

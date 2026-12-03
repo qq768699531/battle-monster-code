@@ -98,6 +98,9 @@ const SLOW_VALUES := [30, 50, 70]
 ## 槽 0 的消费者没定位到，所以这里只做清槽。
 const CLEAR_STATUS := 35
 const CLEAR_CODES := [27, 28, 29, 6, 8, 1, 9, 10, 11, 2, 3, 4, 5, 7, 24, 25, 26]
+## `Param_dmg2BASIC` 的技能吸血比例，按技能码 41–44 排列。
+const SKILL_DRAIN_PERCENT := [50, 60, 70, 80]
+const SKILL_DRAIN_FIRST := 41
 ## 状态码 36／37／49 消费预先计算的伤害／治疗池；49 会先翻转目标朝向。
 const PERCENT_HP_CODES := [36, 37, 49]
 const FLIP_DIRECTION := 49
@@ -695,7 +698,7 @@ func _active_defense(ball: Dictionary) -> int:
 	return maxi(0, percent)
 
 
-func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool) -> int:
+func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill_code := 0) -> int:
 	var level_difference := int(attacker["level"]) - int(defender["level"])
 	var threshold := 1000 if level_difference > 10 else 950 if level_difference >= -9 else \
 		900 if level_difference >= -19 else 850
@@ -738,7 +741,18 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool) -> in
 			damage += int(SKILL_ADVANTAGE_DAMAGE_PERCENT * damage / 100)
 		elif relation == -1:
 			damage += int(SKILL_DISADVANTAGE_DAMAGE_PERCENT * damage / -100)
-		damage = _skill_passives(attacker, defender, damage)
+		damage = _skill_passives(attacker, defender, damage if hit else 0, skill_code)
+		var drain_index := skill_code - SKILL_DRAIN_FIRST
+		if drain_index >= 0 and drain_index < SKILL_DRAIN_PERCENT.size() and damage > 0:
+			var drain_percent: int = SKILL_DRAIN_PERCENT[drain_index]
+			if _roll(100) < int(defender.passives[55]):
+				attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
+				var reflected := damage * (drain_percent + (20 if relation == -1 else 0)) / 100
+				defender["drain"] = maxi(int(defender.get("drain", 0)), reflected)
+				damage = 0
+			else:
+				var drain := damage * (drain_percent + (20 if relation == 1 else 0)) / 100
+				attacker["drain"] = maxi(int(attacker.get("drain", 0)), drain)
 	else:
 		damage = _physical_passives(attacker, defender, damage)
 	# 原生 `Param_dmg1BASIC` 的 `v6[1] = max(伤害, PINFO[1])`：`PINFO[1]` 是被 47／55 反噬时
@@ -751,7 +765,7 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool) -> in
 	# 或 35／36 写进去的值），把这**一击**的伤害按 `539%` 缩放（`0x7972a`／`0x79794`）。
 	if int(attacker["priority"]) > 0:
 		damage = damage * int(attacker["priority"]) / 100
-	return damage if hit else 0
+	return damage
 
 
 ## `Param_dmg2BASIC` 的友方目标把技能攻击值写入治疗池，不走命中掷骰或防御扣减。
@@ -829,11 +843,12 @@ func _physical_passives(attacker: Dictionary, defender: Dictionary, damage: int)
 ##   34 = 相性不利时受方闪避（`v44 == 1` 即不利，`rand()%100 < 受方被动值` → 伤害归零）；
 ##   40–45 = `case 0`（普通技能伤害）里按**攻击方属性**取的六档免疫
 ##   （`*(&n40 + 攻击方属性)`，`rand()%100 < 受方被动值` → 伤害归零）。
-func _skill_passives(attacker: Dictionary, defender: Dictionary, damage: int) -> int:
+func _skill_passives(attacker: Dictionary, defender: Dictionary, damage: int,
+		skill_code := 0) -> int:
 	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[34]):
 		return 0
 	var attribute := int(attacker.get("attribute", -1))
-	if attribute >= 0 and attribute < 6 and \
+	if skill_code == 0 and attribute >= 0 and attribute < 6 and \
 			_roll(100) < int(defender.passives[40 + attribute]):
 		return 0
 	return damage
@@ -1592,7 +1607,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				healing_pool[index] = maxi(int(balls[index].get("drain", 0)),
 					_skill_healing(ball, balls[index]))
 			else:
-				pool[index] = _base_damage(ball, balls[index], skill)
+				pool[index] = _base_damage(ball, balls[index], skill, status_code)
 				healing_pool[index] = int(balls[index].get("drain", 0))
 	_delay(ball)
 	if skill:
@@ -1632,7 +1647,8 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 					if MODELED_STATUS.has(skill_code):
 						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
 							recorded_skill_code))
-					elif PERCENT_HP_CODES.has(skill_code):
+					elif PERCENT_HP_CODES.has(skill_code) or (skill_code >= SKILL_DRAIN_FIRST and \
+							skill_code < SKILL_DRAIN_FIRST + SKILL_DRAIN_PERCENT.size()):
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,
 							int(hit["percent"]), pool, healing_pool, status_code == 0))
 					else:
