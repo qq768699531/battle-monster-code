@@ -14,6 +14,73 @@ class Provider extends RefCounted:
 	pass
 
 
+func test_unchanged_and_horizontal_sync_do_not_reorder_feet() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actors := [
+		{"id": 0, "x": 10.0, "y": 10.0, "action": 0, "direction": 32},
+		{"id": 6, "x": 11.0, "y": 9.0, "action": 0, "direction": 32},
+	]
+	var bindings := [{"record_index": 6, "field_sprite_id": 6}]
+	field.sync(actors, bindings)
+	var reorders := [0]
+	field.child_order_changed.connect(func() -> void: reorders[0] += 1)
+	field.sync(actors, bindings)
+	actors[0].x += 1.0
+	field.update_position(actors[0])
+	field.sync(actors, bindings)
+	actors[0].y += 0.0625
+	field.update_position(actors[0])
+	field.advance(0.0, false)
+	assert_eq(reorders[0], 0, "相同状态及未跨脚点的移动不重排绘制节点")
+
+
+func test_vertical_moves_are_sorted_together_before_drawing() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actors := [
+		{"id": 0, "x": 10.0, "y": 10.0, "action": 0, "direction": 32},
+		{"id": 6, "x": 11.0, "y": 9.0, "action": 0, "direction": 32},
+	]
+	field.sync(actors, [{"record_index": 6, "field_sprite_id": 6}])
+	assert_true(field.set_map_objects({"map_group": 0, "map_objects": [
+		{"frame_id": 156, "tile_x": 10, "tile_y": 20},
+		{"frame_id": 0, "tile_x": 10, "tile_y": 10},
+	]}))
+	var reorders := [0]
+	field.child_order_changed.connect(func() -> void: reorders[0] += 1)
+	actors[0].y = 8.0
+	field.update_position(actors[0])
+	actors[1].y = 10.0
+	field.update_position(actors[1])
+	assert_eq(reorders[0], 0, "先收集本帧全部位移")
+	field.advance(0.0, false)
+	var snapshot := field.snapshot()
+	assert_lt(int(snapshot[0].order), int(snapshot[1].order), "绘制前按最终脚点排序")
+	actors[0].y = actors[1].y
+	field.update_position(actors[0])
+	field.advance(0.0, false)
+	snapshot = field.snapshot()
+	assert_gt(int(snapshot[0].order), int(snapshot[1].order), "同脚点仍将主角画在 NPC 之后")
+	assert_eq(int(snapshot[1].order), 2, "背景绘制序优先，同脚点物件仍画在角色之前")
+
+
+func test_static_map_object_still_completes_its_one_shot_reaction() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var tile := Vector2i(2, 2)
+	assert_true(field.set_map_objects({"map_group": 0,
+		"map_objects": [{"frame_id": 152, "tile_x": tile.x, "tile_y": tile.y}]}))
+	field.advance(1.0)
+	assert_true(field.react_at(tile, 152, 153), "静态矿石仍可切到一次性受击动作")
+	field.advance(2.0)
+	field.advance(0.0)
+	assert_eq(field.object_action_at(tile), 152, "末帧回调仍将矿石收回静态动作")
+
+
 ## 表逐条对上反编译（`Field_Npc06_procNext` 的 case 用字符常量：'h'=104、'i'=105、'l'=108、
 ## 'n'=110、'q'=113、's'=115）。
 func test_npc_special_callbacks_match_pseudocode() -> void:

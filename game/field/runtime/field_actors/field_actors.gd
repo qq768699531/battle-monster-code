@@ -4,6 +4,8 @@ extends Node2D
 ## Actor dictionaries are retained by reference (including finite emotion state).
 ## ANI layers support native multiply/screen/lighten; other modes remain reported.
 ## Optionally set_visible_world_rect(camera_bounds) to freeze offscreen emotions.
+## 脚点只在成员／纵坐标变化时排序；位移先合并，到 sync()/advance() 绘制前落地。
+## 单帧循环物件保持 present() 摆好的静态姿态；一次性受击仍推进并回报末帧。
 
 const HERO := "hero/h_f_01"
 const TILE := 16.0
@@ -77,6 +79,7 @@ var _synced_actors: Array = []
 var _bindings: Array = []
 ## 已播完、等 `advance()` 接手的专用末帧回调（actor id → NPC_NEXT_CALLBACKS 的值）。
 var _pending_next: Dictionary = {}
+var _feet_dirty := false
 
 
 func configure(catalog: Object) -> void:
@@ -283,6 +286,7 @@ func _clear_map_objects() -> void:
 		remove_child(view.group)
 		view.group.free()
 	_map_objects.clear()
+	_feet_dirty = true
 
 
 ## 宝箱交互（原生 `Field_Basic_mKeyPressed` 的 `Object_objHIT` 命中 `animation_id == 176`）：
@@ -484,6 +488,7 @@ func _actor_view(id: int) -> Dictionary:
 		emotion.use_monster_anchor()
 	_actors[id] = {"group": group, "body_node": body, "emotion_node": emotion,
 		"body": {}, "emotion": {}, "actor": {}, "name_text": "", "npc_code": 0}
+	_feet_dirty = true
 	body.animation_finished.connect(_on_body_animation_finished.bind(id))
 	return _actors[id]
 
@@ -601,17 +606,23 @@ func refresh_emotions() -> void:
 
 func update_position(actor: Dictionary) -> void:
 	_update_position(actor)
-	_sort_feet()
 
 
 func _update_position(actor: Dictionary) -> void:
 	var view: Dictionary = _actors.get(int(actor["id"]), {})
 	if view.is_empty():
 		return
-	view["group"].position = Vector2(float(actor["x"]) * 16 + 8, float(actor["y"]) * 16 + 8)
+	var group: Node2D = view["group"]
+	var foot := Vector2(float(actor["x"]) * 16 + 8, float(actor["y"]) * 16 + 8)
+	if group.position.y != foot.y:
+		_feet_dirty = true
+	group.position = foot
 
 
 func _sort_feet() -> void:
+	if not _feet_dirty:
+		return
+	_feet_dirty = false
 	var views: Array = _actors.values()
 	views.append_array(_map_objects)
 	views.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -627,7 +638,9 @@ func _sort_feet() -> void:
 			return int(a.actor.id) != 0 and int(b.actor.id) == 0
 		return int(a.group.get_meta("map_object_index")) > int(b.group.get_meta("map_object_index")))
 	for index in range(views.size()):
-		move_child(views[index]["group"], index)
+		var group: Node2D = views[index]["group"]
+		if group.get_index() != index:
+			move_child(group, index)
 
 
 func set_monster_running(value: bool) -> void:
@@ -692,10 +705,11 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 	if not is_finite(delta) or delta < 0:
 		return
 	_apply_pending_animation_next()
+	_sort_feet()
 	_refresh_facing()
 	for view: Dictionary in _map_objects:
 		_apply_map_object_revert(view)
-		if animate_bodies:
+		if animate_bodies and (bool(view.reacting) or int(view.body.frames) > 1):
 			view.body_node.advance(delta)
 			view.body.frame = view.body_node.frame_index()
 	for view: Dictionary in _actors.values():
@@ -759,6 +773,7 @@ func remove(actor_id: int) -> void:
 		return
 	var group: Node2D = _actors[actor_id]["group"]
 	_actors.erase(actor_id)
+	_feet_dirty = true
 	remove_child(group)
 	group.free()
 
@@ -771,6 +786,7 @@ func clear() -> void:
 
 
 func snapshot() -> Array[Dictionary]:
+	_sort_feet()
 	var result: Array[Dictionary] = []
 	for id: int in _actors:
 		var view: Dictionary = _actors[id]
