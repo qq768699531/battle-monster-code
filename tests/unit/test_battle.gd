@@ -625,6 +625,22 @@ func test_status_skill_uses_hit_pool_without_dealing_damage() -> void:
 	assert_eq(int(landed.balls[0].hp), target_hp, "状态技能不消费伤害池")
 
 
+func test_skill_status_reflection_and_poison_power() -> void:
+	for entry: Array in [[7, 53], [8, 54], [9, 50], [27, 48], [38, 49]]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(_limit: int) -> int: return 0)
+		var code: int = entry[0]
+		battle.balls[0].passives[entry[1]] = 100
+		var hit: Dictionary = battle._skill_status_hit(3, 0, code, code, 100)
+		assert_eq(int(hit.target), 3, "反弹状态 %d" % code)
+		if code == 27:
+			assert_eq(int(battle.balls[3].statuses[code].value), 100,
+				"中毒强度来自目标的命中池")
+		if code == 38:
+			assert_true(int(battle.balls[3].speed) < int(battle.balls[3].stats[5]),
+				"减速反弹到施术者")
+
+
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
 ## 所以每帧位移是单帧的 `dash * (n + k)`，不是逐帧累加（累加会让怪物飞出画面）。
 func test_dash_offset_is_per_frame() -> void:

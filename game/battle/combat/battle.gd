@@ -33,7 +33,7 @@ const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 ## 全表，`support_error()` 的被动闸不再挡住任何编号。
 ## 普攻侧的 30（吸血）／31／32／33（无效化）／35／36（被打后立即反击）／37／38／39（必杀）／
 ## 47（必杀反噬）／55（反吸血）由 `_physical_passives` 读，技能侧的 34（相性不利闪避）与 40–45
-## （按攻击方属性的六档免疫）由 `_skill_passives` 读；46／51／52 是技能附状态时「受方掷中就把这条
+## （按攻击方属性的六档免疫）由 `_skill_passives` 读；46、48–54 是技能附状态时「受方掷中就把这条
 ## 状态改附给施术者」的反弹，在 `_skill_status_hit` 里读（`Param_dmg2SKILL`）；
 ## 56／62 是战後结算（回 HP／回满 SP）、
 ## 65 是行动后不减速、59 是开场抢在所有人之前行动（`Battle_Ready_Set`，见 `PRIORITY_PASSIVE`）。
@@ -82,15 +82,14 @@ const REFLECT_SKILL_6_PASSIVE := 52
 ## 技能码 24／25／26 的受方反弹被动：同函数的 `case 0x18／0x19／0x1A` 掷受方 `ext[519]`
 ## （`0x7a436`）。
 const REFLECT_SKILL_18_PASSIVE := 51
-## 原生 `Param_dmg2SKILL` 的「受方掷中就把这条状态改附给施术者」三支，键是技能码：
-##   1 → `case 1`（附 active 12）；6 → `case 6`（附封印 7）；24／25／26 → `case 0x18／0x19／0x1A`
-##   （附 active 34）。没有被动的受方，或者掷不中，照常附给受方。
+## `Param_dmg2SKILL` 的反弹按技能码选择受方被动，反弹时施加到施术者。
 const SKILL_REFLECT_PASSIVES := {1: REFLECT_SKILL_1_PASSIVE, 6: REFLECT_SKILL_6_PASSIVE,
-	24: REFLECT_SKILL_18_PASSIVE, 25: REFLECT_SKILL_18_PASSIVE, 26: REFLECT_SKILL_18_PASSIVE}
+	7: 53, 8: 54, 9: 50, 10: 50, 11: 50,
+	24: REFLECT_SKILL_18_PASSIVE, 25: REFLECT_SKILL_18_PASSIVE, 26: REFLECT_SKILL_18_PASSIVE,
+	27: 48, 28: 48, 29: 48, 38: 49, 39: 49, 40: 49}
 ## 状态码 38／39／40（原生 `Param_dmg2SKILL` 的 `case 0x26…0x28`）：不打伤害，按 30／50／70
-## 减一次速度（`Ball_stdSPEED(ball, 0, -v)`）。48–54 这一族的抗性／反弹分在
-## `_passive_status` 的 `INFLICT_PASSIVES`（48／49／50／53／54，普攻侧的 26 → 减速 38 就是其中一支）
-## 与 `_skill_status_hit` 的 `SKILL_REFLECT_PASSIVES`（46／51／52），这里只管减速本身。
+## 减一次速度（`Ball_stdSPEED(ball, 0, -v)`）。反弹分别由普攻侧的 `_passive_status`
+## 与技能侧的 `_skill_status_hit` 判定，这里只管减速本身。
 const SLOW_CODES := [38, 39, 40]
 const SLOW_VALUES := [30, 50, 70]
 ## 状态码 35（原生 `case 0x23`）：不打伤害，把**目标**的这 17 个槽清空（毒 27–29、6、8、1、
@@ -977,7 +976,7 @@ static func _apply_slot(ball: Dictionary, code: int, id: int, value := 0) -> voi
 	statuses[code] = status
 
 
-func _status_hit(attacker_index: int, target_index: int, code: int) -> Dictionary:
+func _status_hit(attacker_index: int, target_index: int, code: int, poison_power := -1) -> Dictionary:
 	if SLOW_CODES.has(code):
 		var slow: int = SLOW_VALUES[SLOW_CODES.find(code)]
 		balls[target_index].speed = maxi(0, int(balls[target_index].speed) - slow)
@@ -989,14 +988,13 @@ func _status_hit(attacker_index: int, target_index: int, code: int) -> Dictionar
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": 0,
 			"status": code, "statuses": balls[target_index].statuses.duplicate(true)}
 	var receiver := target_index
-	if code == StatusEffect.Code.SEAL and _roll(100) < int(balls[target_index].passives[53]):
-		receiver = attacker_index
 	var ball: Dictionary = balls[receiver]
 	# 友方增益 12–17 固定 id 1，18–20 固定 id 3；其他状态按相性取档。
 	var status_id := 1 if code >= 12 and code <= 17 else 3 if code >= 18 and code <= 20 else \
 		3 if _strength(balls[attacker_index], balls[receiver]) == 1 else -3
 	_apply_slot(ball, code, status_id,
-		int(ball.hp) if StatusEffect.POISON_CODES.has(code) else 0)
+		(poison_power if poison_power >= 0 else int(ball.hp)) \
+			if StatusEffect.POISON_CODES.has(code) else 0)
 	var tick := 0
 	if StatusEffect.POISON_CODES.has(code):
 		# 施加中毒的同一帧原生就调一次 `Param_dmgPOISON(obj)`（`Param_dmg2SKILL` 的毒分支直接调用，
@@ -1021,8 +1019,8 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": 0}
 	var reflect := int(SKILL_REFLECT_PASSIVES.get(skill_code, 0))
 	if reflect > 0 and _roll(100) < int(balls[target_index].passives[reflect]):
-		return _status_hit(target_index, attacker_index, code)
-	return _status_hit(attacker_index, target_index, code)
+		return _status_hit(target_index, attacker_index, code, damage_pool)
+	return _status_hit(attacker_index, target_index, code, damage_pool)
 
 
 ## 原生的目标解析：`Battle_objARMY(n2, n2_1)` 在 `+156`（槽 8）非 0 时返回
