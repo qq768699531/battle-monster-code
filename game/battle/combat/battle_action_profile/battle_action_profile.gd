@@ -15,6 +15,20 @@ extends RefCounted
 ## 动作分段仍由解包仓库的 `export_battle_species.py` 生成。本文件与演出层都不用改。
 ## 原生写在物种函数里、未包含在生成表中的特例由内容目录配置。
 
+static func validate_action_overrides(overrides: Dictionary[int, Dictionary]) -> String:
+	for species_id: int in overrides:
+		var override: Dictionary = overrides[species_id]
+		if species_id < 0 or \
+				(override.has("guard") and not override["guard"] is bool) or \
+				(override.has("cooldown") and \
+				(not override["cooldown"] is int or override["cooldown"] < 1)):
+			return "Invalid battle action override: %d" % species_id
+		for key: Variant in override:
+			if key != "guard" and key != "cooldown":
+				return "Invalid battle action override field: %s" % key
+	return ""
+
+
 ## 该物种有没有导出过动作分段；没有时整场战斗不开（`battle.support_error()` 的门槛）。
 static func has(species_id: int) -> bool:
 	return BattleSpeciesTable.has(species_id)

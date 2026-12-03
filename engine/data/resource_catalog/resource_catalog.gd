@@ -62,6 +62,7 @@ const CELL := 16.0
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}
 ## 物种技能的特殊行为以基础物种号索引；未列出的物种走普通技能规则。
 @export var battle_action_overrides: Dictionary[int, Dictionary] = {}
+@export var battle_action_validator: Script
 ## 地图目录包含 `m<id>/m<id>.tscn`；地形由地图场景引用。
 @export_dir var map_scene_directory: String = ""
 ## 音频编号与文件名的约定由加载器解释，具体目录由内容组装提供。
@@ -98,18 +99,10 @@ func _ready() -> void:
 		if stone_id < 0 or stone_id >= ItemKind.ID_SCALE or monster_mix_stone_scales[stone_id] <= 0:
 			_report_error("Invalid monster mix stone scale: %d" % stone_id)
 			return
-	for species_id: int in battle_action_overrides:
-		var override: Dictionary = battle_action_overrides[species_id]
-		if species_id < 0 or \
-				(override.has("guard") and not override["guard"] is bool) or \
-				(override.has("cooldown") and \
-				(not override["cooldown"] is int or override["cooldown"] < 1)):
-			_report_error("Invalid battle action override: %d" % species_id)
-			return
-		for key: Variant in override:
-			if key != "guard" and key != "cooldown":
-				_report_error("Invalid battle action override field: %s" % key)
-				return
+	var battle_action_error := _battle_action_validation_error()
+	if not battle_action_error.is_empty():
+		_report_error(battle_action_error)
+		return
 	if island_rules == null:
 		_report_error("Island rules are not configured")
 		return
@@ -584,6 +577,17 @@ func load_quest_table() -> Resource:
 ## 返回副本，调用方可以构造效果数据而不修改共享内容配置。
 func mastery_species_choices() -> Array[int]:
 	return mastery_species_ids.duplicate()
+
+
+func _battle_action_validation_error() -> String:
+	if battle_action_validator == null or \
+			not battle_action_validator.has_method("validate_action_overrides"):
+		return "Battle action validator must implement validate_action_overrides(overrides)"
+	var error: Variant = battle_action_validator.call(
+		"validate_action_overrides", battle_action_overrides)
+	if not error is String:
+		return "Battle action validator returned an invalid result"
+	return error
 
 
 func _island_rules_validation_error() -> String:

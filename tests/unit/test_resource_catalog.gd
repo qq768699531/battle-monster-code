@@ -8,6 +8,7 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 
@@ -64,6 +65,7 @@ func _new_catalog() -> ResourceCatalog:
 	catalog.mastery_species_validator = BookRecords
 	catalog.island_rules_validator = IslandRulesConfig
 	catalog.monster_attribute_validator = MonsterAttribute
+	catalog.battle_action_validator = BattleActionProfile
 	return catalog
 
 
@@ -74,6 +76,17 @@ func test_invalid_battle_action_override_is_reported() -> void:
 	assert_eq(catalog.get_startup_errors(), ["Invalid battle action override: 42"],
 		"无效的冷却不会静默进入运行时")
 	assert_push_error("Invalid battle action override: 42")
+	catalog.free()
+
+
+func test_missing_battle_action_validator_is_reported() -> void:
+	var catalog := _new_catalog()
+	catalog.battle_action_validator = null
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Battle action validator must implement validate_action_overrides(overrides)"],
+		"缺少战斗动作校验器时明确报告")
+	assert_push_error("Battle action validator must implement validate_action_overrides(overrides)")
 	catalog.free()
 
 
@@ -101,6 +114,7 @@ func test_invalid_island_rules_are_reported() -> void:
 
 func test_missing_island_rules_validator_is_reported() -> void:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.battle_action_validator = BattleActionProfile
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(),
@@ -124,6 +138,7 @@ func test_invalid_mastery_species_are_reported() -> void:
 
 func test_missing_mastery_species_validator_is_reported() -> void:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.battle_action_validator = BattleActionProfile
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.island_rules_validator = IslandRulesConfig
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
