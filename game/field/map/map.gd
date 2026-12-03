@@ -15,7 +15,7 @@ extends Node2D
 signal warp_entered(warp: Dictionary)
 
 const TILE_SIZE := 16.0
-const MapCollision = preload("res://engine/data/map_collision/map_collision.gd")
+const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
 const BLOCK_MASK := MapCollision.BLOCK_MASK
 const DIRECTION_STEP := {
 	Vector2i.LEFT: Vector2i(-1, 0),

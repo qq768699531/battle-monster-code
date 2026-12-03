@@ -15,7 +15,7 @@ const ExperienceProgress = preload("res://game/growth/experience_progress/experi
 const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
 const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")
-const MapCollision = preload("res://engine/data/map_collision/map_collision.gd")
+const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
 const BoxDropTables = preload("res://engine/data/box_drop_tables/box_drop_tables.gd")
 
 const Book = preload("res://engine/data/book_records/book_records.gd")
