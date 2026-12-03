@@ -1,7 +1,7 @@
 extends "res://game/rewards/reward_progress/reward_progress.gd"
 class_name BattleSettlement
 
-## 原生「战斗结果」结算模型：只算数据，不画界面、不写存档。
+## 战斗结果模型：算奖励并发放；数字展示进度独立于实际发放时机。
 ##
 ## 依据（`libjconvertor.so`）：
 ## * `Battle_Win_init` → `Battle_Win_SetResult`：进状态 26 时一次算好
@@ -20,6 +20,7 @@ const Book = preload("res://game/collection/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
 const MONEY_CHANCE := 30
@@ -119,14 +120,14 @@ func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 	var party_total := 0
 	var party_count := 0
 	for index in range(3):
-		var ball: Dictionary = combat.balls[index]
+		var ball: Dictionary = combat.settlement_enemy(index)
 		if ball.is_empty():
 			continue
 		enemy_total += int(ball.level)
 		enemy_count += 1
 	for slot in range(3, combat.balls.size()):
 		var ball: Dictionary = combat.balls[slot]
-		if ball.is_empty() or int(ball.hp) == 0:
+		if ball.is_empty() or int(MemberState.value(ball, "hp")) == 0:
 			continue
 		party_total += int(ball.level)
 		party_count += 1
@@ -199,7 +200,7 @@ func _build_mastery_experience(combat: RefCounted, result_experience: int) -> vo
 	var gain := mastery_gain(result_experience)
 	for index in range(3, combat.balls.size()):
 		var ball: Dictionary = combat.balls[index]
-		if ball.is_empty() or int(ball.hp) == 0:
+		if ball.is_empty() or int(MemberState.value(ball, "hp")) == 0:
 			continue
 		var attribute := int(ball.attribute)
 		if attribute < 0 or attribute >= MonsterAttribute.COUNT:
@@ -214,20 +215,19 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 		parameter: Variant = {}) -> int:
 	var total := 0
 	for index in range(3):
-		var ball: Dictionary = combat.balls[index]
+		var ball: Dictionary = combat.settlement_enemy(index)
 		if ball.is_empty():
 			continue
 		var level := int(ball.level)
 		# 原生 `feel_state_code == 3`（强化怪）经验翻倍；本工程用「觉醒/强化」物种号 +1000 表示。
 		total += (160 if int(ball.species) > 999 else 80) * level
-	# 三只都被捕获（不是击倒）时也会进 WIN，但没有任何敌人留下经验来源，按 0 处理。
 	var base := int(total / 3)
 	var bonus := AUTO_EXPERIENCE_PENALTY if auto_battle else 0
 	if StoryRuntime.exp_bonus_remaining(parameter) > 0:
 		bonus += EXP_BONUS_PERCENT
 	for slot in range(3, combat.balls.size()):
 		var ball: Dictionary = combat.balls[slot]
-		if ball.is_empty() or int(ball.hp) == 0:
+		if ball.is_empty() or int(MemberState.value(ball, "hp")) == 0:
 			continue
 		bonus += int(_passive(ball, 24))
 	return int(base * bonus / 100) + base
@@ -251,7 +251,7 @@ static func mastery_gain(result_experience: int) -> int:
 func _build_items(combat: RefCounted) -> void:
 	items.clear()
 	for index in range(3):
-		var ball: Dictionary = combat.balls[index]
+		var ball: Dictionary = combat.settlement_enemy(index)
 		if ball.is_empty():
 			continue
 		var species: MonsterDefinition = _catalog.monster(Battle.combat_species(int(ball.species)))
@@ -367,7 +367,7 @@ func _drop_equip(grade: int) -> int:
 func _build_money(combat: RefCounted) -> void:
 	var total := 0
 	for index in range(3):
-		var ball: Dictionary = combat.balls[index]
+		var ball: Dictionary = combat.settlement_enemy(index)
 		if ball.is_empty():
 			continue
 		if _roll(100) <= MONEY_CHANCE - 1:
@@ -375,7 +375,7 @@ func _build_money(combat: RefCounted) -> void:
 	var bonus := 0
 	for slot in range(3, combat.balls.size()):
 		var ball: Dictionary = combat.balls[slot]
-		if ball.is_empty() or int(ball.hp) == 0:
+		if ball.is_empty() or int(MemberState.value(ball, "hp")) == 0:
 			continue
 		bonus += _passive(ball, 61)
 	money = total + (total * bonus + 99) / 100
@@ -388,7 +388,7 @@ func _roll(limit: int) -> int:
 	return value
 
 
-## 当前展示的金币（原生 Draw 画的是已经入账的 `ParamData.money_balance`）。
+## 当前展示的金币：独立推进，不作为实际余额。
 func shown_money() -> int:
 	return _money_before + money - money_left
 
@@ -423,11 +423,12 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 	if applied or rows.is_empty():
 		return report
 	applied = true
-	# 原生只有子状态 2（经验与金币都发完）才允许离开；直接写回时先把剩余量快进发完。
+	# 展示行继续独立推进，发放时用副本算出完整结果，不跳过或依赖数字动画。
+	var final_rows: Array[Dictionary] = rows.duplicate(true)
 	if not is_finished():
-		step(true)
+		advance_frame(final_rows, gain_frames + 1, money_left, true)
 	var parameter: Dictionary = progress.get("parameter", {})
-	var hero: Dictionary = rows[0]
+	var hero: Dictionary = final_rows[0]
 	parameter.level = int(hero.level)
 	parameter.moneyBalance = mini(999999999, int(parameter.get("moneyBalance", 0)) + money)
 	var development: Variant = parameter.get("development")
@@ -437,8 +438,8 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 		add_mastery_experience(development, mastery_experience,
 			preferred_mastery(progress))
 	var monsters: Array = SaveData.monsters(progress)
-	for index in range(1, rows.size()):
-		var row: Dictionary = rows[index]
+	for index in range(1, final_rows.size()):
+		var row: Dictionary = final_rows[index]
 		var member_index := int(row.member_index)
 		if member_index < 0 or member_index >= monsters.size():
 			continue

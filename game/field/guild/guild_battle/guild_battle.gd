@@ -134,6 +134,11 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 		party.append(ball)
 	var battle: RefCounted = Battle.new(enemies, party, roll)
 	battle.catalog = catalog
+	for slot in order.size():
+		var member: Dictionary = progress.monsters[int(order[slot])]
+		member.hp = int(party[slot].hp)
+		member.sp = int(party[slot].sp)
+	battle.bind_party(progress, order)
 	battle.hero_level = int(progress.get("parameter", {}).get("level", 0))
 	return {"ok": true, "battle": battle, "order": order}
 

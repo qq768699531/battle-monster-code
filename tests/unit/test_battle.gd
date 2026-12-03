@@ -4,6 +4,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
@@ -15,6 +16,83 @@ func test_monster_traits_are_shared_with_battle() -> void:
 		"剧情建档与战斗使用相同性格掷骰")
 	assert_eq(MonsterTraits.nickname_or_roll(8, roll), 8, "越界正数原样记录")
 	assert_eq(MonsterTraits.nickname_bias_row(8), [0, 0, 0, 0, 0, 0], "消费时回落中性")
+
+
+func test_party_vitals_are_isolated_and_other_member_data_is_live() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var progress := {"monsters": []}
+	for slot in range(3, 6):
+		var ball: Dictionary = battle.balls[slot]
+		progress.monsters.append({"hp": int(ball.hp), "sp": int(ball.sp), "feel": 50,
+			"food": 10, "nativeArguments": [int(ball.species), int(ball.level), 0, -1, 0]})
+	battle.bind_party(progress, [0, 1, 2])
+	var member: Dictionary = progress.monsters[0]
+	battle.balls[3].hp = 0
+	battle.balls[3].sp = 0
+	assert_false(Battle.skill_available(battle.balls[3]),
+		"战斗使用自己的生命和技能点")
+	assert_true(int(member.hp) > 0 and int(member.sp) > 0,
+		"战斗损耗不会立即修改队员生命和技能点")
+	battle.revive_by_passive()
+	battle.result = "lost"
+	battle.revive()
+	var taste: int = ItemEffect.FOOD_ATTRIBUTES.find(int(battle.balls[3].attribute))
+	battle.use_item({"id": 1000 + ItemEffect.ITEM_FIRST_FOOD + taste, "detail_slots": []}, 3)
+	assert_eq([member.feel, member.food], [80, ItemEffect.FOOD_MAX],
+		"食物效果直接写入成员记录")
+	battle.balls[3].hp = 7
+	battle.balls[3].sp = 1
+	battle.commit_party_vitals()
+	assert_eq([member.hp, member.sp], [7, 1], "普通战斗在写回边界保存损耗")
+	battle.commit_party_vitals(true)
+	assert_eq([member.hp, member.sp], [battle.balls[3].max_hp, battle.balls[3].max_sp],
+		"公会战胜利不保留战斗损耗")
+
+
+func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 0
+	battle.balls[0].species = 49
+	battle.balls[0].stats[0] = 10000
+	var target: Dictionary = battle.balls[3]
+	target.hp = 10000
+	target.max_hp = 10000
+	var response: Dictionary = battle.act("attack", 3,
+		{49: MonsterAnimation.frame_counts("mon2/m_b_049_1")}, {}, true)
+	assert_true(response.ok, str(response.get("error", "")))
+	assert_eq([target.hp, battle.turns], [10000, 0], "准备行动不会提前扣血或切换回合")
+	var display := battle.presentation_balls()
+	var action: Node = BattleActionScene.instantiate()
+	get_tree().root.add_child(action)
+	action.reset_poses(battle.balls)
+	action.play(response.steps, display, battle.balls, battle.resolve_action_step)
+	var reached_hit := false
+	for index in range(response.steps.size()):
+		if index > 0:
+			action._apply(index)
+		assert_eq(int(display[3].hp), int(target.hp), "画面与命中结算同步")
+		if not response.steps[index].hits.is_empty():
+			reached_hit = true
+			assert_true(int(target.hp) < 10000, "命中步骤才修改战斗生命")
+			break
+		assert_eq(int(target.hp), 10000, "命中前的步骤不修改生命")
+	assert_true(reached_hit, "行动包含实际命中步骤")
+	action.stop()
+	action.free()
+	battle.finish_deferred_action()
+	assert_eq(battle.turns, 1, "行动结束后才推进回合")
+
+
+func test_unsupported_party_does_not_bind_incomplete_records() -> void:
+	var party := _battle_party()
+	party[0] = {"species": 49, "hp": null}
+	var battle := Battle.new(_battle_enemies(), party, func(_limit: int) -> int: return 0)
+	var progress := {"monsters": [{}, {}, {}]}
+	battle.bind_party(progress, [0, 1, 2])
+	assert_false(battle.unavailable.is_empty(), "缺少数值的队员应显式拒绝战斗")
+	assert_eq(progress.monsters, [{}, {}, {}], "不可用战斗不能改写成员记录")
 
 
 func test_legacy_suite() -> void:
@@ -63,8 +141,9 @@ func test_legacy_suite() -> void:
 		return true
 	var attempt: Dictionary = capture.capture(plain, 0, consume)
 	assert_true(attempt.ok and attempt.caught and capture.balls[0].is_empty() and
+		int(capture.settlement_enemy(0).hp) == 0 and
 		attempt.steps.size() == 56 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
-		"a successful capture removes the enemy and yields a party record")
+		"a successful capture removes the enemy while retaining its defeated record")
 	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
 	failed_capture.allow_flee = true

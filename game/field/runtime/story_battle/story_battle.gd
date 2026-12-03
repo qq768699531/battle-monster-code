@@ -4,8 +4,8 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 
 ## 注入剧情运行时的游戏战斗适配器：建球、开战、结算、掉落入包、战后触发器。
-## 链路：opcode 33 → `_start_battle()` 发 `battle` 效果 → 表现层跑完 →
-## `complete_battle()` 读 `BattleSettlement` → 经验／金币／掉落入账 → 事件继续。
+## 链路：opcode 33 → `_start_battle()` 发 `battle` 效果 → 结果窗口打开后奖励入账 →
+## `complete_battle()` 继续事件；无视图直接驱动时由它完成结算。
 
 var _story
 
@@ -57,7 +57,7 @@ func apply_battle_drops(settlement: RefCounted) -> Dictionary:
 ## 战斗胜利结算的唯一入口（原生 `Battle_Win_SetResult`）：奖励与掉落由 `BattleSettlement` 算，
 ## 掉落入包走本文件唯一的背包规则（`Item_stdAddEx@0x85BE4`），因此会推 fxt416 入手提示与素材任务进度；
 ## 随后按 `Battle_Win_mRun@0x322F0:192-197` 对每只在场的敌人推进「击倒 N 只」类任务。
-## 掉落已在窗口的 `items` 阶段入包（`apply_battle_drops`）时，这里只写回经验与金币，报告沿用那次结果。
+## 如调用方已单独入包掉落，这里只发放其余奖励，报告沿用那次结果。
 func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
 		push_error(settlement.configuration_error)
@@ -86,7 +86,7 @@ func _check_defeated_monster_quests() -> void:
 	if _story.combat == null:
 		return
 	for index in range(3):
-		var ball: Dictionary = _story.combat.balls[index]
+		var ball: Dictionary = _story.combat.settlement_enemy(index)
 		if not ball.is_empty():
 			_story._quests._check_monster_quest(Battle.combat_species(int(ball.species)))
 
@@ -190,6 +190,7 @@ func _start_battle(id: int) -> bool:
 		_story.progress["monsters"][_story._battle_order[index]]["nickname"] = balls[index + 3]["nickname"]
 	_story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6), _story._random)
 	_story.combat.catalog = catalog
+	_story.combat.bind_party(_story.progress, _story._battle_order)
 	_story._events._gate("battle")
 	var battle_gate: Dictionary = _story._pending.duplicate()
 	_story.progress["cursor"] += 1
@@ -232,7 +233,7 @@ func _post_battle_trigger() -> int:
 ## The scene runs the emitted combat model; outcomes are never supplied/invented
 ## by the caller. Only BattleModel's terminal result can release this gate.
 ## `settlement` 是胜利时战斗视图算好的 `BattleSettlement`（原生状态 26 `Battle_Win_SetResult`）：
-## 由它发经验、金币与掉落，故事层只负责写回进度并继续事件。
+## 有视图时奖励已在结果窗口打开后入账；直接驱动时由这里发奖并继续事件。
 ## 败北按战后触发器的 opcode（原生 `EvtData.step_kind`，见 `pump` 的说明）分两支：
 ## 8 → 队伍回满并继续剧情，其余 → `game-over`（`Game_out()` 回标题）。
 func complete_battle(id: int, settlement: RefCounted = null) -> bool:
@@ -249,28 +250,20 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 				push_error(table_error)
 				return false
 	var party: Array = _story.combat.balls.slice(3, 6)
-	for index in range(3):
-		var member: Dictionary = _story.progress["monsters"][_story._battle_order[index]]
-		member["hp"] = party[index]["hp"]
-		member["sp"] = party[index]["sp"]
-		# 战斗里吃食物改的是球记录上的 `feel_value`／`food_value`（原生 `Ball_stdFeel`／`Ball_stdFood`）。
-		member["feel"] = party[index].get("feel", 0)
-		member["food"] = party[index].get("food", ItemEffect.FOOD_MAX)
-		# 心情到顶时 `Ball_stdFeel` 直接改记录本身：物种号 +1000（记录的 `species`
-		# 仍存基础号）与标准被动槽 2–5。本工程用 `nativeArguments[2]` 的觉醒档表达，
-		# 战斗球把它放在 `native_arguments[5]`。
-		var party_args: Variant = party[index].get("native_arguments")
-		if party_args is Array and party_args.size() > 5 and member.get("nativeArguments") is Array:
-			member["nativeArguments"][2] = int(party_args[5])
+	var already_settled: bool = settlement is BattleSettlementModel and settlement.applied
 	var trigger := _post_battle_trigger()
 	if false:
 		return false
+	if not already_settled and (_story.combat.result == "won" or \
+			(_story.combat.result == "lost" and trigger == Trigger.BATTLE_RETURNED_ALT)):
+		_story.combat.commit_party_vitals()
 	if _story.combat.result == "won":
 		var grant: RefCounted = settlement
 		if grant == null:
 			# 没有战斗视图（例如直接驱动模型）时按同一套原生规则结算，不另造奖励。
 			grant = BattleSettlementModel.new(_story.combat, _story.progress, _story._gameplay(), _story._random)
-		apply_battle_settlement(grant)
+		if not already_settled:
+			apply_battle_settlement(grant)
 		# 原生 `Battle_Win_mKeyPressed` 的子状态 2：只有 `EvtData.step_kind ∈ {7, 8}`（战斗之后那个
 		# 事件的触发器是 7／8）才把「已打回来」标志置 1，其余触发器直接
 		# `EFC_mainSetNEXT(GAME_STATE_FIELD, 1)` 回地图、不置标志。

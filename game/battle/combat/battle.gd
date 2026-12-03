@@ -7,6 +7,7 @@ const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
 const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
+const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
@@ -203,11 +204,14 @@ static func passive_id_of(ball: Dictionary) -> int:
 ## `Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill` 导出；模型这边不再按物种写死。
 
 var balls: Array[Dictionary] = []
+## 捕获移除战斗对象，但原生敌方记录仍供胜利结算使用。
+var _captured_enemies: Dictionary = {}
 var actor := -1
 var result: Variant = null
 var turns := 0
 var log: Array[String] = []
 var _random: Callable
+var _deferred_action: Dictionary = {}
 var unavailable := ""
 var allow_flee := false
 var hero_level := 0
@@ -356,6 +360,35 @@ static func combat_species(species: int) -> int:
 	return species if species == 1099 else species % 1000
 
 
+func settlement_enemy(index: int) -> Dictionary:
+	return _captured_enemies[index] if _captured_enemies.has(index) else balls[index]
+
+
+func bind_party(progress: Dictionary, order: Array) -> void:
+	if not unavailable.is_empty():
+		return
+	for slot in order.size():
+		MemberState.bind(balls[slot + ENEMY_SLOTS], progress.monsters[int(order[slot])])
+
+
+## 普通战斗写回当前 HP／SP；公会战胜利恢复至满值，不保留战斗损耗。
+func commit_party_vitals(full := false) -> void:
+	for index in range(ENEMY_SLOTS, balls.size()):
+		var ball: Dictionary = balls[index]
+		if ball.is_empty() or not ball.has(MemberState.RECORD_KEY):
+			continue
+		var member: Dictionary = ball[MemberState.RECORD_KEY]
+		member["hp"] = int(ball["max_hp"] if full else ball["hp"])
+		member["sp"] = int(ball["max_sp"] if full else ball["sp"])
+
+
+func presentation_balls() -> Array[Dictionary]:
+	var shown: Array[Dictionary] = []
+	for ball: Dictionary in balls:
+		shown.append(MemberState.snapshot(ball))
+	return shown
+
+
 ## 复活道具的原生道具号（`type * 1000 + index`，见 `ItemKind`）。
 static func revive_item_id() -> int:
 	return ItemKind.id_of(REVIVE_ITEM_GROUP, REVIVE_ITEM_INDEX)
@@ -373,8 +406,8 @@ func revive() -> bool:
 		var ball: Dictionary = balls[index]
 		if ball.is_empty():
 			continue
-		ball.hp = int(ball.max_hp)
-		ball.sp = int(ball.max_sp)
+		MemberState.set_value(ball, "hp", int(ball.max_hp))
+		MemberState.set_value(ball, "sp", int(ball.max_sp))
 		ball.speed = int(ball.stats[5])
 		# `Battle_Die_Revival` 的 `0x31bfe` 在按模式重置之前先清 `ext[536]`。
 		ball["ai_target_group"] = AiTargetGroup.NONE
@@ -397,7 +430,7 @@ func support_error() -> String:
 	for ball: Dictionary in balls:
 		if ball.is_empty():
 			continue
-		if ball.hp == null or not ball.has("stats"):
+		if MemberState.value(ball, "hp") == null or not ball.has("stats"):
 			return "旧阵容没有记录完整的原生数值；请返回地图重新遭遇。"
 		if not BattleActionProfile.has(combat_species(int(ball.species))):
 			return "怪物%d的动作分段尚未导出。" % int(ball.species)
@@ -421,6 +454,9 @@ func use_item(item: Dictionary, target: int) -> Dictionary:
 func _awaken(ball: Dictionary) -> String:
 	var failure := awaken_ball(ball, catalog)
 	if failure.is_empty():
+		if ball.has(MemberState.RECORD_KEY):
+			var member: Dictionary = ball[MemberState.RECORD_KEY]
+			member["nativeArguments"][2] = int(ball["native_arguments"][5])
 		log.append("%d 觉醒为 %d" % [int(ball["native_arguments"][0]), int(ball["species"])])
 	return failure
 
@@ -448,10 +484,10 @@ static func awaken_ball(ball: Dictionary, catalog: GameplayData) -> String:
 			"passives", "max_hp", "max_sp", "speed"]:
 		ball[field] = evolved[field]
 	ball["native_arguments"] = args
-	ball["feel"] = 0
+	MemberState.set_value(ball, "feel", 0)
 	ball["feel_state"] = ItemEffect.FeelState.AWAKENED
-	ball["hp"] = int(ball["max_hp"])
-	ball["sp"] = int(ball["max_sp"])
+	MemberState.set_value(ball, "hp", int(ball["max_hp"]))
+	MemberState.set_value(ball, "sp", int(ball["max_sp"]))
 	return ""
 
 
@@ -525,7 +561,7 @@ func _roll_opening_priority() -> void:
 func _designated_alive(ball: Dictionary) -> bool:
 	var index := int(ball["designated_target"])
 	return index >= 0 and index < balls.size() and not balls[index].is_empty() and \
-		int(balls[index]["hp"]) > 0
+		int(MemberState.value(balls[index], "hp")) > 0
 
 
 ## 原生 `Param_dmg1BASIC` 的 `0x79938` 用 `Battle_objINDEX(攻击方)` 写 `obj+264`。
@@ -544,7 +580,7 @@ func get_manual() -> bool:
 func targets() -> Array[int]:
 	var output: Array[int] = []
 	for index in range(balls.size()):
-		if not balls[index].is_empty() and int(balls[index]["hp"]) > 0 and (index < 3) != (actor < 3):
+		if not balls[index].is_empty() and int(MemberState.value(balls[index], "hp")) > 0 and (index < 3) != (actor < 3):
 			output.append(index)
 	return output
 
@@ -557,7 +593,7 @@ func action_targets(action: String) -> Array[int]:
 	var charmed: bool = balls[actor].get("statuses", {}).has(StatusEffect.Code.CHARM)
 	var output: Array[int] = []
 	for index in range(balls.size()):
-		if balls[index].is_empty() or int(balls[index]["hp"]) <= 0:
+		if balls[index].is_empty() or int(MemberState.value(balls[index], "hp")) <= 0:
 			continue
 		var same_side := (index < 3) == (actor < 3)
 		if same_side == (friendly != charmed):
@@ -567,17 +603,17 @@ func action_targets(action: String) -> Array[int]:
 		output.append(actor)
 	if not friendly and output.is_empty() and charmed:
 		for index in range(balls.size()):
-			if not balls[index].is_empty() and int(balls[index]["hp"]) > 0 and \
+			if not balls[index].is_empty() and int(MemberState.value(balls[index], "hp")) > 0 and \
 					(index < 3) != (actor < 3):
 				output.append(index)
 	return output
 
 
 func select_actor() -> void:
-	if balls.slice(3).all(func(ball: Dictionary) -> bool: return ball.is_empty() or int(ball["hp"]) == 0):
+	if balls.slice(3).all(func(ball: Dictionary) -> bool: return ball.is_empty() or int(MemberState.value(ball, "hp")) == 0):
 		result = "lost"
 		return
-	if balls.slice(0, 3).all(func(ball: Dictionary) -> bool: return ball.is_empty() or int(ball["hp"]) == 0):
+	if balls.slice(0, 3).all(func(ball: Dictionary) -> bool: return ball.is_empty() or int(MemberState.value(ball, "hp")) == 0):
 		result = "won"
 		return
 	var choose := func() -> int:
@@ -588,7 +624,7 @@ func select_actor() -> void:
 			if ball.is_empty():
 				continue
 			var value := int(ball["speed"])
-			if int(ball["hp"]) > 0:
+			if int(MemberState.value(ball, "hp")) > 0:
 				# 原生 `Battle_Character_init`：行动值 = `100000 × ext[539] + speed`，
 				# 539 非 0 时先校验 `obj+264` 指向的对象还活着（`0x353f4`／`0x35522`），死了就清 0。
 				if int(ball["priority"]) > 0 and not _designated_alive(ball):
@@ -601,7 +637,7 @@ func select_actor() -> void:
 	actor = choose.call()
 	if actor < 0:
 		for ball: Dictionary in balls:
-			if not ball.is_empty() and int(ball["hp"]) > 0:
+			if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
 				ball["speed"] = int(ball["stats"][5])
 		actor = choose.call()
 	assert(actor >= 0)
@@ -714,11 +750,11 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 	var attack_percent := _active_attack(attacker, skill)
 	if int(defender.kind) in [0, 1]:
 		attack_percent += int(attack_passives[(4 if skill else 0) + int(defender.kind)])
-	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
+	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		attack_percent += int(attack_passives[6 if skill else 2])
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC`：攻击方饱食度 0 时把
 	# `atk1／atk2` 的「`active + passive` 之和」减半，防御方饱食度 0 时把 `def1／def2` 减半。
-	if int(attacker.get("food", ItemEffect.FOOD_MAX)) == 0:
+	if int(MemberState.value(attacker, "food", ItemEffect.FOOD_MAX)) == 0:
 		attack_percent /= 2
 	attacker_value = int(attacker_value * maxi(0, attack_percent) / 100)
 	var defense_index := offset + 1
@@ -728,10 +764,10 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 		if int(attacker.kind) in [0, 1] else 0
 	if _strength(attacker, defender) == -1:
 		passive_defense += int(passive_values[18 if skill else 14])
-	if int(defender.hp) < int(30 * int(defender.max_hp) / 100):
+	if int(MemberState.value(defender, "hp")) < int(30 * int(defender.max_hp) / 100):
 		passive_defense += int(passive_values[19 if skill else 15])
 	var defense_percent := _active_defense(defender) + passive_defense
-	if int(defender.get("food", ItemEffect.FOOD_MAX)) == 0:
+	if int(MemberState.value(defender, "food", ItemEffect.FOOD_MAX)) == 0:
 		defense_percent /= 2
 	var damage := maxi(0, attacker_value - maxi(0, int(defense * defense_percent / 100)))
 	# 相性倍率只落在技能这一支（`Param_dmg2BASIC:98-105`）；普攻取到的同一张表只当闸门、
@@ -760,10 +796,10 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 			if _roll(100) < int(defender.passives[47]):
 				if _roll(100) < lethal_percent + (5 if relation == -1 else 0):
 					attacker["pending"] = maxi(int(attacker.get("pending", 0)),
-						int(attacker.hp))
+						int(MemberState.value(attacker, "hp")))
 				damage = 0
 			elif _roll(100) < lethal_percent + (5 if relation == 1 else 0):
-				damage = int(defender.hp)
+				damage = int(MemberState.value(defender, "hp"))
 			else:
 				damage /= 2
 	else:
@@ -788,9 +824,9 @@ func _skill_healing(attacker: Dictionary, defender: Dictionary) -> int:
 	var percent := _active_attack(attacker, true)
 	if int(defender.kind) in [0, 1]:
 		percent += int(attacker.passives[4 + int(defender.kind)])
-	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
+	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		percent += int(attacker.passives[6])
-	if int(attacker.get("food", ItemEffect.FOOD_MAX)) == 0:
+	if int(MemberState.value(attacker, "food", ItemEffect.FOOD_MAX)) == 0:
 		percent /= 2
 	return int(value * maxi(0, percent) / 100)
 
@@ -875,7 +911,7 @@ static func _absorb_drain(ball: Dictionary) -> void:
 	if pool <= 0:
 		return
 	ball["drain"] = 0
-	ball.hp = mini(int(ball.max_hp), int(ball.hp) + pool)
+	MemberState.set_value(ball, "hp", mini(int(ball.max_hp), int(MemberState.value(ball, "hp")) + pool))
 
 
 func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
@@ -901,8 +937,8 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC` 的 `+132`（槽 6 = 石化）非 0 时把伤害强制成 1。
 	if defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
 		damage = 1
-	var previous := int(defender["hp"])
-	defender["hp"] = maxi(0, previous - damage)
+	var previous := int(MemberState.value(defender, "hp"))
+	MemberState.set_value(defender, "hp", maxi(0, previous - damage))
 	_feel_on_death(defender, previous)
 	_absorb_drain(defender)
 	defender["pending"] = 0
@@ -927,7 +963,7 @@ func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int)
 		chance += int(attacker_passives[8 + int(defender.kind)])
 	if advantage == 1:
 		chance += int(attacker_passives[10])
-	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
+	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		chance += int(attacker_passives[11])
 	return chance
 
@@ -939,7 +975,7 @@ func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int)
 func _passive_status(attacker_index: int, target_index: int, damage: int) -> Array[int]:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
-	if damage <= 0 or damage >= int(defender.hp):
+	if damage <= 0 or damage >= int(MemberState.value(defender, "hp")):
 		return []
 	for entry: Array in INFLICT_PASSIVES:
 		if _roll(100) >= int(attacker.passives[entry[0]]):
@@ -958,12 +994,12 @@ func _passive_status(attacker_index: int, target_index: int, damage: int) -> Arr
 ## 原生 `Param_dmgNUMBER`：扣血后 HP 归零、且原来非 0 时 `Ball_stdFeel(ball, -20)`。
 ## 同一函数还带一个「对战类型 − 4 > 5」的闸（联网／公会战不扣心情），本工程没有那些类型。
 static func _feel_on_death(ball: Dictionary, previous_hp: int) -> void:
-	if previous_hp > 0 and int(ball.hp) == 0:
-		ball["feel"] = maxi(0, int(ball.get("feel", 0)) - 20)
+	if previous_hp > 0 and int(MemberState.value(ball, "hp")) == 0:
+		MemberState.set_value(ball, "feel", maxi(0, int(MemberState.value(ball, "feel", 0)) - 20))
 
 
 static func skill_available(ball: Dictionary) -> bool:
-	return int(ball["ai_target_group"]) == AiTargetGroup.NONE and int(ball.sp) > 0 and \
+	return int(ball["ai_target_group"]) == AiTargetGroup.NONE and int(MemberState.value(ball, "sp")) > 0 and \
 		not ball.get("statuses", {}).has(StatusEffect.Code.SEAL)
 
 
@@ -994,7 +1030,7 @@ func _status_hit(attacker_index: int, target_index: int, code: int, poison_power
 	var status_id := 1 if code >= 12 and code <= 17 else 3 if code >= 18 and code <= 20 else \
 		3 if _strength(balls[attacker_index], balls[receiver]) == 1 else -3
 	_apply_slot(ball, code, status_id,
-		(poison_power if poison_power >= 0 else int(ball.hp)) \
+		(poison_power if poison_power >= 0 else int(MemberState.value(ball, "hp"))) \
 			if StatusEffect.POISON_CODES.has(code) else 0)
 	var tick := 0
 	if StatusEffect.POISON_CODES.has(code):
@@ -1069,9 +1105,9 @@ func _charm_target(actor_index: int, target: int) -> int:
 		return target
 	# 同侧目标已经空／倒下时，原生拿同一侧最近的一只；拿不到则保持原目标。
 	var first := 0 if actor_index < 3 else 3
-	if next < 0 or next >= balls.size() or balls[next].is_empty() or int(balls[next].hp) <= 0:
+	if next < 0 or next >= balls.size() or balls[next].is_empty() or int(MemberState.value(balls[next], "hp")) <= 0:
 		for index in range(first, first + 3):
-			if index < balls.size() and not balls[index].is_empty() and int(balls[index].hp) > 0:
+			if index < balls.size() and not balls[index].is_empty() and int(MemberState.value(balls[index], "hp")) > 0:
 				return index
 		return target
 	return next
@@ -1099,11 +1135,11 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 	if ball.is_empty():
 		return {"damage": 0}
 	var statuses: Dictionary = ball.statuses
-	var previous := int(ball.hp)
+	var previous := int(MemberState.value(ball, "hp"))
 	if poison_state_init and _has_poison(statuses):
-		ball.hp = ItemEffect.restored(int(ball.max_hp), previous, 0,
-			int(ball.passives[POISON_HEAL_PASSIVE]))
-		previous = int(ball.hp)
+		MemberState.set_value(ball, "hp", ItemEffect.restored(int(ball.max_hp), previous, 0,
+			int(ball.passives[POISON_HEAL_PASSIVE])))
+		previous = int(MemberState.value(ball, "hp"))
 	var total := 0
 	for slot in StatusEffect.POISON_CODES.size():
 		var code: int = StatusEffect.POISON_CODES[slot]
@@ -1122,9 +1158,9 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 			statuses.erase(code)
 	if total <= 0:
 		return {"damage": 0}
-	ball.hp = maxi(0, previous - total)
+	MemberState.set_value(ball, "hp", maxi(0, previous - total))
 	_feel_on_death(ball, previous)
-	return {"damage": total, "died": int(ball.hp) == 0}
+	return {"damage": total, "died": int(MemberState.value(ball, "hp")) == 0}
 
 
 ## 行动后的速度／冷却结算。原生没有「状态按回合递减」这一环：槽的 `+4` 持续值只被写、没有任何
@@ -1158,17 +1194,17 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		healing_pool[index] = healing_budget - healing_base
 		ball["pending"] = int(pool[index])
 		ball["drain"] = int(healing_pool[index])
-		var previous := int(ball.hp)
-		ball.hp = maxi(0, previous - damage)
+		var previous := int(MemberState.value(ball, "hp"))
+		MemberState.set_value(ball, "hp", maxi(0, previous - damage))
 		_feel_on_death(ball, previous)
-		var damage_applied := previous - int(ball.hp)
+		var damage_applied := previous - int(MemberState.value(ball, "hp"))
 		if damage_applied > 0:
 			output.append({"target": index, "damage": damage_applied,
 				"critical": critical and pass_index == 0, "speed_loss": 0,
 				"skill": pass_index == 0, "strength": _strength(attacker, defender)})
-		var after_damage := int(ball.hp)
-		ball.hp = mini(int(ball.max_hp), int(ball.hp) + healing)
-		var healing_applied := int(ball.hp) - after_damage
+		var after_damage := int(MemberState.value(ball, "hp"))
+		MemberState.set_value(ball, "hp", mini(int(ball.max_hp), after_damage + healing))
+		var healing_applied := int(MemberState.value(ball, "hp")) - after_damage
 		if healing_applied > 0:
 			output.append({"target": index, "damage": -healing_applied,
 				"critical": critical and pass_index == 0, "speed_loss": 0})
@@ -1213,7 +1249,7 @@ func revive_by_passive() -> int:
 	var revived := -1
 	for index in range(3, balls.size()):
 		var ball: Dictionary = balls[index]
-		if ball.is_empty() or int(ball.hp) > 0 or bool(ball.get("revived_by_passive", false)):
+		if ball.is_empty() or int(MemberState.value(ball, "hp")) > 0 or bool(ball.get("revived_by_passive", false)):
 			continue
 		ball["revived_by_passive"] = true
 		var percent := int(ball.passives[58])
@@ -1221,8 +1257,8 @@ func revive_by_passive() -> int:
 			continue
 		# 58 走的也是 `Battle_Die_Revival` 这个入口，同一个 `0x31bfe` 会清 `ext[536]`。
 		ball["ai_target_group"] = AiTargetGroup.NONE
-		ball.hp = maxi(1, int(int(ball.max_hp) * percent / 100))
-		ball.sp = int(ball.max_sp)
+		MemberState.set_value(ball, "hp", maxi(1, int(int(ball.max_hp) * percent / 100)))
+		MemberState.set_value(ball, "sp", int(ball.max_sp))
 		if revived < 0:
 			revived = index
 	return revived
@@ -1238,7 +1274,7 @@ func flee() -> Dictionary:
 	var difference := hero_level - maximum_level
 	var chance := 70 if difference > 3 else 50 if difference >= -3 else 30 if difference >= -7 else 10
 	for ball: Dictionary in balls.slice(3):
-		if not ball.is_empty() and int(ball.hp) > 0:
+		if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
 			chance += int(ball.passives[63])
 	var escaped := _roll(100) < chance
 	if escaped:
@@ -1408,6 +1444,9 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 	var record := capture_record(target) if caught else {}
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
 	if caught:
+		target["hp"] = 0
+		target["sp"] = 0
+		_captured_enemies[target_index] = target
 		balls[target_index] = {}
 	log.append("%d 捕获%s" % [int(balls[actor]["species"]), "成功" if caught else "失败"])
 	turns += 1
@@ -1546,9 +1585,11 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 
 
 func act(action: String, target: int, frame_counts: Dictionary = {},
-		segment_frames: Dictionary = {}) -> Dictionary:
+		segment_frames: Dictionary = {}, defer_resolution := false) -> Dictionary:
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
+	if not _deferred_action.is_empty():
+		return {"ok": false, "error": "上一手行动尚未结束"}
 	if not unavailable.is_empty():
 		return {"ok": false, "error": unavailable}
 	if not ["attack", "skill", "guard"].has(action):
@@ -1632,7 +1673,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				healing_pool[index] = int(balls[index].get("drain", 0))
 	_delay(ball)
 	if skill:
-		ball["sp"] = int(ball["sp"]) - 1
+		MemberState.set_value(ball, "sp", int(MemberState.value(ball, "sp")) - 1)
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`
 		# 写成这一手的目标组（`0x34e16` 单体 1／`0x34de8` 全体 2），随后被动 64 掷中就把刚写的
 		# 清回 0（`0x34dfe` → `0x34e20`）。
@@ -1641,6 +1682,8 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			ball["ai_target_group"] = AiTargetGroup.NONE
 
 	var steps: Array[Dictionary] = []
+	var context := {"actor": actor_index, "target": target, "candidates": candidates,
+		"skill": skill, "status_code": status_code, "pool": pool, "healing_pool": healing_pool}
 	if action == "guard":
 		# `Battle_Defence_init` → `Param_dmg2SKILL(自身, 自身, 0x21, 100)`：写槽 33
 		# （`id 1`、持续 17、层数 +1），`Param_def1ACTIVE` 每层 +100% 防御，挨打时被清掉。
@@ -1656,39 +1699,75 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			steps.append(step)
 	else:
 		for index in range(timeline.size()):
-			var hits: Array[Dictionary] = []
+			var pending_hits: Array = []
+			var scheduled_targets: Array = []
 			for hit: Dictionary in timeline[index]["hits"]:
-				if int(hit["frame"]) != int(timeline[index]["counter"]):
-					continue
-				var recorded_skill_code := BattleActionProfile.skill_code(hit) if skill else 0
-				var skill_code := status_code if recorded_skill_code == \
-					BattleSpeciesTable.SKILL_CODE_UNRECORDED else recorded_skill_code
-				var hit_targets: Array = candidates if bool(hit["all"]) else [target]
-				for hit_target: int in hit_targets:
-					if MODELED_STATUS.has(skill_code):
-						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
-							recorded_skill_code, int(pool.get(hit_target, 0))))
-					elif skill:
-						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,
-							int(hit["percent"]), pool, healing_pool))
-					else:
-						hits.append(_hit(actor_index, hit_target, skill, int(hit["percent"]),
-							pool, bool(hit["behind"])))
+				if int(hit["frame"]) == int(timeline[index]["counter"]):
+					pending_hits.append(hit)
+					for hit_target: int in candidates if bool(hit["all"]) else [target]:
+						if not scheduled_targets.has(hit_target):
+							scheduled_targets.append(hit_target)
 			# `counter` 是原生 `n = same_animation_request_count * frame_count + frame_index`：
 			# 该动作内的绝对帧号，换段（`Object_objANI` 换 animation_id）时清 0 重数。展示侧
 			# （冲刺位移、后续帧判定）只认这个 n；整回合步号 `current_step` 会把前一段的帧数
 			# 算进来，多段动作的第二段因此被放大（见 `battle_view._render_step`）。
 			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
 				"frame": int(timeline[index]["frame"]),
-				"counter": int(timeline[index]["counter"]), "hits": hits}
+				"counter": int(timeline[index]["counter"]), "hits": [],
+				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets}
+			if not defer_resolution:
+				step["hits"] = _resolve_action_hits(context, pending_hits)
 			var auxiliary := _clone_steps(clones, index, int(ball.direction), actor_index,
 				target, clone_targets)
 			if not auxiliary.is_empty():
 				step["auxiliary"] = auxiliary
 			steps.append(step)
 
-	log.append("%d %s" % [int(ball["species"]),
+	if defer_resolution:
+		context["action"] = action
+		_deferred_action = context
+	else:
+		_finish_action(actor_index, action)
+	return {"ok": true, "steps": steps, "target": target}
+
+
+func _resolve_action_hits(context: Dictionary, pending_hits: Array) -> Array[Dictionary]:
+	var hits: Array[Dictionary] = []
+	var skill: bool = context.skill
+	var pool: Dictionary = context.pool
+	var healing_pool: Dictionary = context.healing_pool
+	for hit: Dictionary in pending_hits:
+		var recorded_skill_code := BattleActionProfile.skill_code(hit) if skill else 0
+		var skill_code: int = context.status_code if recorded_skill_code == \
+			BattleSpeciesTable.SKILL_CODE_UNRECORDED else recorded_skill_code
+		var hit_targets: Array = context.candidates if bool(hit["all"]) else [int(context.target)]
+		for hit_target: int in hit_targets:
+			if MODELED_STATUS.has(skill_code):
+				hits.append(_skill_status_hit(int(context.actor), hit_target, skill_code,
+					recorded_skill_code, int(pool.get(hit_target, 0))))
+			elif skill:
+				hits.append_array(_percent_hp_hit(int(context.actor), hit_target, skill_code,
+					int(hit["percent"]), pool, healing_pool))
+			else:
+				hits.append(_hit(int(context.actor), hit_target, false, int(hit["percent"]),
+					pool, bool(hit["behind"])))
+	return hits
+
+
+func resolve_action_step(step: Dictionary) -> Array[Dictionary]:
+	assert(not _deferred_action.is_empty())
+	return _resolve_action_hits(_deferred_action, step.get("pending_hits", []))
+
+
+func finish_deferred_action() -> void:
+	assert(not _deferred_action.is_empty())
+	var context := _deferred_action
+	_deferred_action = {}
+	_finish_action(int(context.actor), String(context.action))
+
+
+func _finish_action(actor_index: int, action: String) -> void:
+	log.append("%d %s" % [int(balls[actor_index]["species"]),
 		"攻击" if action == "attack" else "技能" if action == "skill" else "防御"])
 	turns += 1
 	select_actor()
-	return {"ok": true, "steps": steps, "target": target}

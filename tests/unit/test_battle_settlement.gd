@@ -105,6 +105,24 @@ func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
 	AssetCatalog.battle_drop_tables = original
 
 
+func test_guild_battle_does_not_persist_vitals_loss() -> void:
+	var progress := _progress()
+	var constructors: Array = []
+	for _index in range(3):
+		constructors.append([49, 10, -1, 0, 0, 0, 0, 0, -1, -1])
+	var entry := GuildBattle.create_battle(Fixtures.battle_catalog(), progress, constructors, _quiet)
+	assert_true(entry.ok, str(entry.get("error", "")))
+	var battle: RefCounted = entry.battle
+	var member: Dictionary = progress.monsters[0]
+	var full_hp := int(member.hp)
+	var full_sp := int(member.sp)
+	battle.balls[3].hp = 1
+	battle.balls[3].sp = 0
+	assert_eq([member.hp, member.sp], [full_hp, full_sp], "公会战中的损耗只影响战斗副本")
+	battle.commit_party_vitals(true)
+	assert_eq([member.hp, member.sp], [full_hp, full_sp], "公会战胜利恢复队伍生命与技能点")
+
+
 ## 三只 10 级敌人（属性组 3 → 属性索引 2、品级 0）＋三名存活队员，已判胜。
 func _won_battle(catalog: GameplayData, enemy_level := 10) -> RefCounted:
 	var enemies: Array = []
@@ -136,6 +154,31 @@ func test_battle_grants_attribute_experience() -> void:
 		if not ball.is_empty() and int(ball.hp) != 0:
 			expected[int(ball.attribute)] = 80
 	assert_eq(gains, expected, "战斗结束按总经验 / 10 增加在场队员的属性经验")
+
+
+func test_captured_enemy_contributes_to_victory_rewards() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var defeated := _won_battle(catalog)
+	var captured := _won_battle(catalog)
+	captured.result = null
+	captured.balls[0].hp = captured.balls[0].max_hp
+	captured.allow_flee = true
+	captured.actor = 3
+	captured._random = func(_limit: int) -> int: return 0
+	var attempt: Dictionary = captured.capture({"id": 5001, "type": 5, "index": 1}, 0,
+		func(_id: int, _count: int) -> bool: return true)
+	var event_drop := func(_species: int) -> int: return 1000
+	var expected := Settlement.new(defeated, _progress(), catalog, _quiet, false, event_drop)
+	var actual := Settlement.new(captured, _progress(), catalog, _quiet, false, event_drop)
+	expected._random = func(_limit: int) -> int: return 0
+	actual._random = func(_limit: int) -> int: return 0
+	expected._build_money(defeated)
+	actual._build_money(captured)
+	assert_true(attempt.caught and captured.result == "won")
+	assert_eq([actual.rows[0].experience_gain, actual.items, actual.money],
+		[expected.rows[0].experience_gain, expected.items, expected.money],
+		"捕获与击败同样产生经验和道具")
+	assert_true(actual.rows[0].experience_gain > 0 and actual.items.size() == 3 and actual.money == 180)
 
 
 func test_legacy_suite() -> void:

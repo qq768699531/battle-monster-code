@@ -12,6 +12,7 @@ const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
@@ -24,6 +25,23 @@ const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
+
+class CaptureField extends Node:
+	func capture_frame(_stage: int, _frame: int) -> void:
+		pass
+
+class CaptureView extends BattleView:
+	var notice := ""
+	func _set_note(text: String) -> void:
+		notice = text
+
+class SettlementField extends FieldRuntime:
+	func _drain_effects() -> void:
+		pass
+
+class SettlementResult extends "res://game/battle/presentation/result/result.gd":
+	func _render() -> void:
+		pass
 
 class FixtureProvider extends RefCounted:
 	var events: Dictionary = {}
@@ -542,6 +560,31 @@ func test_capture_uses_live_story_inventory() -> void:
 	assert_true(rows.size() == 1 and rows[0].quantity == 1, "重新打开背包时读取已扣减的数量")
 
 
+func test_capture_obtained_frame_updates_live_story() -> void:
+	var story = _story(_provider([]))
+	var view := CaptureView.new()
+	var field := CaptureField.new()
+	field.name = "Field"
+	view.add_child(field)
+	view._capture_monster = story.capture_monster
+	view._display_balls = [{"species": 49}]
+	view._capture_record = {"species": 49, "level": 10,
+		"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0}
+	view._show_capture_stage(Battle.CaptureStage.RESULT, 20, 0)
+	assert_eq(story.progress.monsters.size(), 0, "获得帧之前尚未入包")
+	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+	assert_true(story.progress.monsters.size() == 1 and
+		story.progress.book[Book.BOOK_MONSTERS].has(49),
+		"获得帧立即入包并登记图鉴，重复回调不重复入包")
+	story.progress.monsterCapacity = 1
+	view._capture_record = {"species": 49, "level": 10}
+	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+	assert_true(story.progress.monsters.size() == 1 and not view.notice.is_empty(),
+		"背包已满时不伪造获得结果")
+	view.free()
+
+
 ## 原生 `FieldCanvas_load`：进入野外画布时 HP 归 0 的个体恢复 1 HP（只改 HP，不动 SP；
 ## 记录里没有 `hp` 键的个体按「未记录当前值＝满血」处理，不碰）。
 func test_downed_monsters_restore_to_one_hp() -> void:
@@ -833,6 +876,41 @@ func test_invalid_drop_tables_keep_event_battle_pending() -> void:
 	assert_eq(story.progress, before, "无效配置不写回战斗结果")
 	assert_eq(story._pending.get("kind"), "battle", "无效配置不释放剧情门")
 	AssetCatalog.battle_drop_tables = original
+
+
+func test_battle_rewards_are_granted_when_result_window_opens() -> void:
+	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
+	for slot in range(3, 6):
+		story.combat.balls[slot].hp = 10
+	var settlement := Settlement.new(story.combat, story.progress, story._gameplay(),
+		func(_limit: int) -> int: return 0, false, func(_species: int) -> int: return 1000)
+	var field := SettlementField.new()
+	field.story = story
+	var result := SettlementResult.new()
+	result.settlement = settlement
+	result.stage = "opening"
+	result.ready_to_grant.connect(func(): field._battle_settlement_ready(settlement))
+	var before: Dictionary = story.progress.duplicate(true)
+	result._transition_finished(false)
+	assert_true(not settlement.applied and story.progress == before,
+		"结算窗口尚未打开时不发放奖励")
+	result._transition_finished(true)
+	var granted: Dictionary = story.progress.duplicate(true)
+	assert_true(settlement.applied and int(granted.parameter.moneyBalance) > 0 and
+		int(granted.parameter.level) > int(before.parameter.level) and
+		int(granted.inventory.get("1000", 0)) == 3,
+		"窗口打开后立即发放经验、金币和道具")
+	assert_true(result.stage == "gain" and not settlement.is_finished(),
+		"发奖不依赖经验展示完成")
+	result._settlement_step(true)
+	field._battle_settlement_ready(settlement)
+	story.complete_battle(story._battle_effect, settlement)
+	assert_true(story.progress.parameter == granted.parameter and
+		story.progress.inventory == granted.inventory and
+		int(story.progress.monsters[0].hp) == int(granted.monsters[0].hp),
+		"重复回调和离场不重复发奖或覆盖升级后的生命")
+	result.free()
+	field.free()
 
 
 func test_battle_win_uses_the_successor_trigger() -> void:
@@ -1154,6 +1232,7 @@ func _battle_story(result: String, trigger: int) -> RefCounted:
 		func(_limit: int) -> int: return 0)
 	for ball: Dictionary in story.combat.balls:
 		ball.hp = 0
+	story.combat.bind_party(story.progress, story._battle_order)
 	story.combat.result = result
 	story.progress["cursor"] = 1
 	story._battle_returned = false

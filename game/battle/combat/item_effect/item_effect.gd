@@ -11,6 +11,7 @@ class_name ItemEffect
 ## 精灵包的上限归存档层（`monster_capacity()`），这份分派只读它的夹断值。
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
+const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里
 ## 除这些与技能书（31–34）外的游标仍未接，`supports()` 不放行。
@@ -335,7 +336,7 @@ static func apply(subject: Dictionary, item: Dictionary,
 	var slots := slots_of(item)
 	if ItemKind.kind_of(int(item["id"])) == ItemKind.Kind.SKILL_BOOK:
 		return _mix(subject, index)
-	var hp := int(subject.get("hp", 0))
+	var hp := int(MemberState.value(subject, "hp", 0))
 	# 原生 `Ball_stdUse:123-127` 的守卫只在 `n2 != 0` 时生效：没传目标（直用）就不查倒下。
 	var guarded := not subject.is_empty()
 	if ItemKind.kind_of(int(item["id"])) == ItemKind.Kind.GROUP_7:
@@ -371,17 +372,17 @@ static func apply(subject: Dictionary, item: Dictionary,
 		# `SHIWORD(n4) == 20`：超级大理石。原生在「对象已倒下」的检查之后，加心情前叠加被动 21。
 		if guarded and hp <= 0:
 			return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
-		var sated := int(subject.get("food", FOOD_MAX)) > FOOD_SATIATED
+		var sated := int(MemberState.value(subject, "food", FOOD_MAX)) > FOOD_SATIATED
 		return _feed(subject, 70 if sated else 140, Code.FEEL_GOOD, on_awaken)
 	if index >= ITEM_FIRST_REVIVE and index <= ITEM_LAST_REVIVE:
 		# `LABEL_25`：先把 34 个状态槽全部 `Param_activeInit` 清空，再按道具值回 HP。
 		if hp > 0:
 			return {"ok": true, "code": Code.NOT_DOWN, "consumed": false}
 		subject["statuses"] = {}
-		subject["hp"] = restored(int(subject["max_hp"]), 0, int(slots[ITEM_HP_FLAT]),
-			int(slots[ITEM_HP_PERCENT]))
+		MemberState.set_value(subject, "hp", restored(int(subject["max_hp"]), 0,
+			int(slots[ITEM_HP_FLAT]), int(slots[ITEM_HP_PERCENT])))
 		return {"ok": true, "code": Code.REVIVED, "consumed": true,
-			"hp_restored": int(subject["hp"]) - hp}
+			"hp_restored": int(MemberState.value(subject, "hp")) - hp}
 	if hp <= 0:
 		return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
 	if index >= ITEM_FIRST_PASSIVE_UPGRADE and index <= ITEM_LAST_PASSIVE_UPGRADE:
@@ -541,9 +542,9 @@ static func _exp_bonus(item: Dictionary, hp: int, guarded: bool = true) -> Dicti
 
 ## 第 7 组 3：只有 `brain_current > 98` 的守卫，没有 `brain_limit` 检查——原生直接写 99。
 static func _brain_boost(subject: Dictionary) -> Dictionary:
-	if int(subject.get("brain_current", 0)) > BRAIN_BOOSTED - 1:
+	if int(MemberState.value(subject, "brain_current", 0)) > BRAIN_BOOSTED - 1:
 		return {"ok": true, "code": Code.BRAIN_MAX, "consumed": false}
-	subject["brain_current"] = BRAIN_BOOSTED
+	MemberState.set_value(subject, "brain_current", BRAIN_BOOSTED)
 	return {"ok": true, "code": Code.BRAIN_UP, "consumed": true}
 
 
@@ -592,20 +593,20 @@ static func _heal(subject: Dictionary, slots: Array) -> Dictionary:
 	var restored_hp := 0
 	var restored_sp := 0
 	if int(slots[ITEM_HP_FLAT]) > 0 or int(slots[ITEM_HP_PERCENT]) > 0:
-		if int(subject.get("hp", 0)) < int(subject["max_hp"]):
-			var before := int(subject["hp"])
-			subject["hp"] = restored(int(subject["max_hp"]), before, int(slots[ITEM_HP_FLAT]),
-				int(slots[ITEM_HP_PERCENT]))
-			restored_hp = int(subject["hp"]) - before
+		if int(MemberState.value(subject, "hp", 0)) < int(subject["max_hp"]):
+			var before := int(MemberState.value(subject, "hp"))
+			MemberState.set_value(subject, "hp", restored(int(subject["max_hp"]), before,
+				int(slots[ITEM_HP_FLAT]), int(slots[ITEM_HP_PERCENT])))
+			restored_hp = int(MemberState.value(subject, "hp")) - before
 			flags |= FLAG_HP
 		else:
 			flags |= FLAG_HP_FULL
 	if int(slots[ITEM_SP_FLAT]) > 0 or int(slots[ITEM_SP_PERCENT]) > 0:
-		if int(subject.get("sp", 0)) < int(subject["max_sp"]):
-			var before := int(subject["sp"])
-			subject["sp"] = restored(int(subject["max_sp"]), before, int(slots[ITEM_SP_FLAT]),
-				int(slots[ITEM_SP_PERCENT]))
-			restored_sp = int(subject["sp"]) - before
+		if int(MemberState.value(subject, "sp", 0)) < int(subject["max_sp"]):
+			var before := int(MemberState.value(subject, "sp"))
+			MemberState.set_value(subject, "sp", restored(int(subject["max_sp"]), before,
+				int(slots[ITEM_SP_FLAT]), int(slots[ITEM_SP_PERCENT])))
+			restored_sp = int(MemberState.value(subject, "sp")) - before
 			flags |= FLAG_SP
 		else:
 			flags |= FLAG_SP_FULL
@@ -634,12 +635,12 @@ static func _heal(subject: Dictionary, slots: Array) -> Dictionary:
 
 ## 索引 31–36 按口味加心情，37 只回饱食度（`food > 99` 时返回 18 且不扣）。
 static func _food(subject: Dictionary, index: int, on_awaken: Callable) -> Dictionary:
-	var food := int(subject.get("food", FOOD_MAX))
+	var food := int(MemberState.value(subject, "food", FOOD_MAX))
 	if index == ITEM_LAST_FOOD:
 		if food > FOOD_MAX - 1:
 			return {"ok": true, "code": Code.FOOD_STUFFED, "consumed": false}
 		var gained := FOOD_MAX - food
-		subject["food"] = FOOD_MAX
+		MemberState.set_value(subject, "food", FOOD_MAX)
 		return {"ok": true, "code": Code.FOOD_RESTORED, "consumed": true, "food_restored": gained}
 	var matched := int(FOOD_ATTRIBUTES[index - ITEM_FIRST_FOOD]) == int(
 		subject.get("attribute", -1))
@@ -656,7 +657,7 @@ static func _feed(subject: Dictionary, feel_gain: int, code: int,
 	# 负的被动 21 不参与心情累加（`0x86ed6`／`0x87178`）。
 	if passives is Array and FEEL_PASSIVE < passives.size() and int(passives[FEEL_PASSIVE]) > 0:
 		feel_gain += int(passives[FEEL_PASSIVE])
-	var feel := int(subject.get("feel", 0))
+	var feel := int(MemberState.value(subject, "feel", 0))
 	var evolved := false
 	if feel + feel_gain >= FEEL_MAX and \
 			int(subject.get("feel_state", FeelState.NORMAL)) == FeelState.NORMAL:
@@ -667,10 +668,11 @@ static func _feed(subject: Dictionary, feel_gain: int, code: int,
 			return {"ok": false, "error": failure}
 		evolved = true
 	elif feel + feel_gain >= FEEL_MAX:
-		subject["feel"] = FEEL_MAX
+		MemberState.set_value(subject, "feel", FEEL_MAX)
 	else:
 		# `Ball_stdFeel` 的 `n999 < 0` 支把 `feel_value` 写 0。
-		subject["feel"] = maxi(0, feel + feel_gain)
-	subject["food"] = mini(FOOD_MAX, int(subject.get("food", FOOD_MAX)) + 100)
+		MemberState.set_value(subject, "feel", maxi(0, feel + feel_gain))
+	MemberState.set_value(subject, "food", mini(FOOD_MAX,
+		int(MemberState.value(subject, "food", FOOD_MAX)) + 100))
 	return {"ok": true, "code": code, "consumed": true, "evolved": evolved,
-		"feel": int(subject["feel"]), "food": int(subject["food"])}
+		"feel": int(MemberState.value(subject, "feel")), "food": int(MemberState.value(subject, "food"))}

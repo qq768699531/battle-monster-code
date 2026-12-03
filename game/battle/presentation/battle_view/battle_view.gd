@@ -1,6 +1,4 @@
 extends Control
-const SaveData = preload("res://game/save/save_data/save_data.gd")
-
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## The caller supplies the encounter and resources; settlement remains caller-owned.
 ## Godot players animate poses and schedule display steps; results await confirmation.
@@ -13,23 +11,21 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 signal completed(outcome: Dictionary)
 ## 逃跑／放弃：结局是回野外地图（`field_runtime._battle_abandoned()`）；事件战由系统菜单
 ## 回标题（`title_requested`）。
-## `outcome` 与 `completed` 同形：道具在使用时写入内存存档，`captures` 是捕获成功、原生第 21 帧就
-## `Ball_stdAddEx` 入包的个体——逃跑之前的捕获不能因为这条出口就丢掉。
+## 道具和捕获个体在战斗内写入内存存档。
 signal abandoned(outcome: Dictionary)
 ## 原生 `Battle_MainMenu_mRun` 返回码 1 的 `Game_out()`：离开这一战**回标题**，
 ## 与 `abandoned` 是两条不同结局（`wiki\battle\battle-exit.md`）。`outcome` 与 `completed` 同形：
-## 捕获个体通过出口交出；道具已写入内存存档。
+## 道具和捕获个体已写入内存存档。
 signal title_requested(outcome: Dictionary)
 ## 战斗内系统菜单的环境设定改值当场生效（原生 `Menu_Setup_mKeyPressed` 的
 ## `EFC_mdaVOLUME`／`EFC_mdaPlayDATA(123)`／`EFC_mdaVIBRATE`）。音频所有者与总线音量都在启动层，
 ## 所以本 Scene 只把 `sys_menu` 的请求原样转出去，由 `main.gd` 接（见 `wiki\battle\battle-sysmenu.md`）。
 signal setting_changed(settings: Dictionary, key: String, previous_value: int)
-## 结算窗口进入 `items` 阶段（原生 `Battle_Win_mRun@0x322F0:173-191` 的子状态 2）：
-## 经验与金币已经发完、窗口还开着，掉落该在这一刻入包并各推一条 fxt416 入手提示。
-## 调用方在这一刻写回掉落（`story.apply_battle_drops`），确认离开战斗时只写回其余结算。
-signal settlement_drops(settlement: RefCounted)
+## 结算窗口打开后发放本场奖励。
+signal settlement_ready(settlement: RefCounted)
 
 const Battle = preload("res://game/battle/combat/battle.gd")
+const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 const Resources = preload("res://game/field/world_resources/world_resources.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
@@ -151,14 +147,15 @@ var _pending_command := ""
 var selected_item: Dictionary = {}
 var _progress: Dictionary = {}
 var _consume_item: Callable
+var _capture_monster: Callable
 var _presentation: RefCounted
 ## 胜利结算（原生状态 26）：`Battle_Win_SetResult` 一次算好的经验／金币／掉落，
-## 由 `Result` 窗口播放；调用方确认时才用 `apply()` 写回进度。
+## 由 `Result` 窗口展示，窗口打开后由调用方发放奖励。
 var settlement: RefCounted
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
-## 本战捕获到的个体（原生 `Ball_stdAddEx` 在战斗内就入包；这里等战斗结束由调用方写回）。
-var _captures: Array[Dictionary] = []
+## 等待演出到第 21 帧的捕获记录。
+var _capture_record: Dictionary = {}
 
 ## 捕获演出的现场：演出开始前被捕获对象那一整份球（结果窗与 fxt478 提示要它的物种／性格／品级）。
 ## `_capture_caught` = 本次判定结果；`_capture_result_pending` = 动作播完要开结果窗。
@@ -210,12 +207,14 @@ func _ready() -> void:
 
 
 func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
-		progress: Dictionary = {}, consume_item: Callable = Callable()) -> bool:
+		progress: Dictionary = {}, consume_item: Callable = Callable(),
+		capture_monster: Callable = Callable()) -> bool:
 	battle = model
 	_resources = resources
 	_assets = assets if assets != null else get_node_or_null("/root/AssetCatalog")
 	_progress = progress
 	_consume_item = consume_item
+	_capture_monster = capture_monster
 	$Info.hide()
 	$Items.hide()
 	$Result.hide()
@@ -228,7 +227,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Actions.show()
 	$Field.reset_hud()
 	settlement = null
-	_captures.clear()
+	_capture_record.clear()
 	_capture_ball.clear()
 	_capture_caught = false
 	_capture_result_pending = false
@@ -263,7 +262,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Field.reset_camera()
 	$SysMenu.reset()
 	_sys_ready = $SysMenu.configure(_assets)
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	for index in range(battle.balls.size()):
 		var ball: Dictionary = battle.balls[index]
 		if ball.is_empty():
@@ -278,7 +277,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		for action: int in actions:
 			if not _load_action(species, action):
 				return false
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	_next()
 	return not _closed
 
@@ -330,6 +329,8 @@ func _action_finished() -> void:
 		if _capture_result_pending:
 			_open_capture_result()
 			return
+		if _action_kind in ["attack", "skill", "guard"]:
+			battle.finish_deferred_action()
 		_state_25()
 
 
@@ -388,7 +389,7 @@ func _begin_poison() -> bool:
 	var damage := int(response.get("damage", 0))
 	if damage <= 0:
 		return false
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	# `Param_dmgNUMBER` 扣血后给受击方 `Object_objANI(12)`，所以毒发的这一跳也是受击动作。
 	_action.set_damaged_pose(index, _poison_steps + 1)
 	_action.popups.assign([{"target": index, "damage": damage, "critical": false}])
@@ -408,7 +409,7 @@ func _finish_poison() -> void:
 		return
 	if battle.result == null:
 		var index := int(battle.actor)
-		if index >= 0 and not battle.balls[index].is_empty() and int(battle.balls[index].hp) <= 0:
+		if index >= 0 and not battle.balls[index].is_empty() and int(MemberState.value(battle.balls[index], "hp")) <= 0:
 			# 被毒打倒：原生走 `BattleCanvas_SetNext(POSITION)` 让状态 25 处理阵亡并换下一位。
 			battle.select_actor()
 	_next()
@@ -466,7 +467,7 @@ func _next() -> void:
 			continue
 		battle.balls[index].direction = 0 if index < 3 else 1
 	_action.reset_poses(battle.balls)
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	_clear_buttons()
 	if battle.result != null:
 		phase = "result"
@@ -522,7 +523,7 @@ func _begin_victory() -> void:
 ## 原生状态 26 WIN：`Battle_Win_init` 先 `Battle_Win_SetResult` 算好经验／金币／掉落，
 ## 再载入 `common/ui_window.fbm` 开 228×240 窗口；标题按 `Battle_Win_Draw` 取
 ## `JC_fxt2Return(13)`（一般战斗）或 `(14)`（`GameState == GAME_STATE_FIELD`，即剧情事件战）。
-## 掉落在窗口进入 `items` 阶段时才交给调用方（原生子状态 2），不是开窗那一刻。
+## 奖励在窗口打开完成后交给调用方，数字展示不决定发放时机。
 func _open_result() -> void:
 	if phase != "result" or battle == null or battle.result != "won" or settlement != null:
 		return
@@ -535,15 +536,15 @@ func _open_result() -> void:
 		_button(200, "返回标题", _exit_to_title)
 		return
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
-	$Result.items_reached.connect(_result_items_reached, CONNECT_ONE_SHOT)
+	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
 	$Result.open(settlement, _presentation, _progress,
 		13 if battle.allow_flee else 14)
 
 
-func _result_items_reached() -> void:
+func _result_ready_to_grant() -> void:
 	if settlement == null:
 		return
-	settlement_drops.emit(settlement)
+	settlement_ready.emit(settlement)
 
 
 func _command_buttons() -> void:
@@ -616,7 +617,7 @@ func _choose(action: String) -> void:
 	if action == "skill" and not Battle.skill_available(ball):
 		# 指令窗里的不可用提示：原生同类反馈经 `Game_infoInit` 进栈
 		# （`Battle_Menu_mKeyPressed` 是它的调用点之一），所以走提示栈而不是战斗面板。
-		_set_note("SP不足。" if ball.sp <= 0 else "技能被封印。" if
+		_set_note("SP不足。" if int(MemberState.value(ball, "sp")) <= 0 else "技能被封印。" if
 			ball.statuses.has(7) else "技能冷却尚未结束。")
 		_refresh_display()
 		return
@@ -788,7 +789,7 @@ func _target_candidates() -> Array[int]:
 			continue
 		# 道具要能对倒下的同伴用（复活道具就是索引 17／18 那两件，`Ball_stdUse` 对它们的
 		# 「HP 非 0」检查是反过来用的），所以只有情报／捕获跳过倒下的对象。
-		if selected_action != "item" and int(ball.hp) <= 0:
+		if selected_action != "item" and int(MemberState.value(ball, "hp")) <= 0:
 			continue
 		output.append(index)
 	return output
@@ -827,7 +828,7 @@ func _target_accepted(index: int) -> void:
 	phase = "target"
 	if selected_action == "info":
 		phase = "info"
-		$Info.open_monster(battle.balls[target], _presentation)
+		$Info.open_monster(MemberState.snapshot(battle.balls[target]), _presentation)
 		_refresh_display()
 	elif selected_action == "capture":
 		_run_capture()
@@ -903,7 +904,7 @@ func _begin_item_action(code: int) -> void:
 				# 所以这里直接把显示动作换成待机，不留墓碑。
 				_action.drop_grave(target)
 		frames.append(frame)
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	_fade.clear()
 	selected_item = {}
 	_action.play(frames, _display_balls, battle.balls)
@@ -917,7 +918,7 @@ func _item_message(code: int) -> String:
 
 
 ## 捕获执行：原生 MENU → CAPTURE_ITEM（bag 4）→ CAPTURE_HIDE → CAPTURE_ACTION。
-## 判定与步骤都在 `battle.capture`，这里只管扣球、演出与把入包记录带给调用方。
+## 判定与步骤都在 `battle.capture`，入包发生在演出的获得帧。
 ## 原生在 `Battle_Capture_Action_IsCapture` 里先 `Item_stdDel(item, 1, 1)`，判定失败也照样消耗。
 func _run_capture() -> void:
 	if phase in ["action", "result"] or _closed:
@@ -948,8 +949,7 @@ func _run_capture() -> void:
 	_capture_result_pending = true
 	_display_balls = shown
 	_fade.clear()
-	if not response.record.is_empty():
-		_captures.append(response.record)
+	_capture_record = response.record
 	selected_item = {}
 	MonsterAnimation.warm("hero/h_b_01")
 	$Field.capture_begin(target)
@@ -979,8 +979,8 @@ func _run(action: String, chosen_target: int) -> void:
 	_acting_actor = battle.actor
 	_action_target = chosen_target
 	_action_kind = action
-	var before: Array = battle.balls.duplicate(true)
-	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames)
+	var before: Array = battle.presentation_balls()
+	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames, true)
 	if not response.get("ok", false):
 		phase = "settlement_error"
 		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
@@ -989,7 +989,7 @@ func _run(action: String, chosen_target: int) -> void:
 		_refresh_display()
 		return
 	_action_target = int(response.target)
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	for index in range(before.size()):
 		if before[index].is_empty():
 			continue
@@ -999,7 +999,7 @@ func _run(action: String, chosen_target: int) -> void:
 		_display_balls[index].speed = before[index].speed if index != _acting_actor else battle.balls[index].speed
 	# 离开 MENU／TARGET 时原生用 `mHide(0)` 把所有人清零。
 	_fade.clear()
-	_action.play(response.steps, _display_balls, battle.balls)
+	_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
 
 
 ## 原生 `Param_atkPASSIVE` 的「被动发动」提示（`"[%s] %s"` 的第一个 `%s` 是被动记录名、
@@ -1018,10 +1018,19 @@ func _say_passive_activated(owner: int) -> void:
 func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 	$Field.capture_frame(stage, frame)
 	if stage == Battle.CaptureStage.OBTAINED:
-		# 成功第 21 帧才清对象并推 fxt478 入包提示（原生 `Object_objRemove` + `Ball_stdAddEx`）。
 		if target >= 0 and target < _display_balls.size():
 			_display_balls[target] = {}
-		_say_monster_obtained()
+		var record := _capture_record
+		_capture_record = {}
+		if not _capture_monster.is_valid():
+			_set_note("无法入包：捕获入口不可用。")
+			push_error("捕获入口不可用")
+		elif not record.is_empty():
+			var failure: String = _capture_monster.call(record)
+			if failure.is_empty():
+				_say_monster_obtained()
+			else:
+				_set_note(failure)
 
 
 ## 原生 `Ball_stdAddEx@0x85310`：捕获成功入包后推一条提示——图标帧是球记录的
@@ -1031,12 +1040,6 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 ## + fxt478「%s获得」。
 func _say_monster_obtained() -> void:
 	if _capture_ball.is_empty() or _assets == null or _presentation == null:
-		return
-	# 原生 `Ball_stdAdd` 在怪物背包满时返回空指针，`Ball_stdAddEx` 也就不推这条提示；
-	# 本工程的入包推迟到战斗结束，所以用同一条容量规则先判一次（`_captures` 已含本次）。
-	var capacity := int(SaveData.monster_capacity(_progress))
-	var monsters: Variant = SaveData.monsters(_progress)
-	if capacity > 0 and monsters is Array and monsters.size() + _captures.size() > capacity:
 		return
 	var species := int(_capture_ball.get("species", 0))
 	var grade := int(_capture_ball.get("grade", 0))
@@ -1223,7 +1226,7 @@ func _defeat_revive() -> void:
 		_set_note("复活道具数量不足或背包不可用。")
 		return
 	battle.revive()
-	_display_balls = battle.balls.duplicate(true)
+	_display_balls = battle.presentation_balls()
 	_action.stop()
 	_action.graves.clear()
 	_action.reset_poses(_display_balls)
@@ -1347,8 +1350,6 @@ func _finish() -> void:
 	var outcome := {"result": battle.result, "party": battle.balls.slice(3).duplicate(true)}
 	if settlement != null:
 		outcome["settlement"] = settlement
-	if not _captures.is_empty():
-		outcome["captures"] = _captures.duplicate(true)
 	completed.emit(outcome)
 
 
@@ -1368,9 +1369,9 @@ func _exit_to_title() -> void:
 	title_requested.emit(_exit_payload())
 
 
-## 非结算出口交出捕获个体；道具已在使用时写入内存存档。
+## 非结算出口的变更已在战斗中写入内存存档。
 func _exit_payload() -> Dictionary:
-	return {"captures": _captures.duplicate(true)}
+	return {}
 
 
 ## 战斗里的文字提示统一走原生全局提示栈（`Game_infoInit` / `Game_infoDraw`，

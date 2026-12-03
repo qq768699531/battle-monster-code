@@ -8,6 +8,8 @@ extends "res://tests/unit/gut_case.gd"
 ## 文件名的 `zz_probe_blend` 是旧探针留下的（沙箱不允许删除／改名），内容已换成这些次序断言。
 
 const FIELD_SCENE := "res://game/battle/field/field.tscn"
+const MonsterScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
+const Battle = preload("res://game/battle/combat/battle.gd")
 
 
 func _sibling_order() -> Dictionary:
@@ -28,3 +30,41 @@ func test_damage_numbers_draw_above_the_backdrop_layers() -> void:
 	var order := _sibling_order()
 	assert_gt(int(order["Popups"]), int(order["Foreground"]), "伤害数字排在背景前景层之后")
 	assert_gt(int(order["Popups"]), int(order["Top"]), "伤害数字排在背景顶层层之后")
+
+
+func test_capture_hero_does_not_fade_again_before_throw() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	get_tree().root.add_child(field)
+	field.capture_begin(0)
+	for frame in range(6):
+		field.capture_frame(Battle.CaptureStage.WAIT, frame)
+	var hero: Node2D = field.capture_hero
+	assert_eq(hero.modulate.a, 1.0, "主角入场后保持不透明")
+	field.capture_frame(Battle.CaptureStage.THROW, 0)
+	for frame in range(2):
+		hero.seek_frame(frame)
+		var faded := 0
+		for sprite: Sprite2D in hero.visible_sprites():
+			if sprite.material is ShaderMaterial and \
+					int(sprite.material.get_shader_parameter("native_mode")) == 14:
+				faded += 1
+		assert_eq(faded, 0, "投球前第 %d 帧不能再次按图层淡入" % frame)
+	assert_eq(hero.modulate.a, 1.0, "投球时对象透明度保持不变")
+	hero.seek_frame(6)
+	var additive := 0
+	for sprite: Sprite2D in hero.visible_sprites():
+		if sprite.material is ShaderMaterial and \
+				int(sprite.material.get_shader_parameter("native_mode")) == 22:
+			additive += 1
+	assert_gt(additive, 0, "锁定透明度不移除精灵球的加色效果")
+	var ordinary: Node2D = MonsterScene.instantiate()
+	get_tree().root.add_child(ordinary)
+	ordinary.present("hero/h_b_01", 1, 0, false)
+	var ordinary_fades := 0
+	for sprite: Sprite2D in ordinary.visible_sprites():
+		if sprite.material is ShaderMaterial and \
+				int(sprite.material.get_shader_parameter("native_mode")) == 14:
+			ordinary_fades += 1
+	assert_gt(ordinary_fades, 0, "不影响未锁定的原始动画库")
+	ordinary.free()
+	field.free()

@@ -249,6 +249,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 		party.append({})
 	var battle := Battle.new(enemies, party)
 	battle.catalog = catalog
+	battle.bind_party(story.progress, MenuModel.native_party_order(story.progress))
 	battle.allow_flee = true
 	battle.hero_level = int(story.progress.parameter.level)
 	# 捕获率用到的三个主角参数（`Battle_Capture_Action_IsCapture`）。

@@ -151,6 +151,7 @@ var _capture_hide_frame := -1
 var _capture_action_frame := 0
 var _capture_hero := false
 var _capture_throw_started := false
+@onready var capture_hero: Node2D = $CaptureHero
 
 
 func _ready() -> void:
@@ -167,7 +168,9 @@ func _ready() -> void:
 		var slot := index
 		actor.get_node("TargetHit").pressed.connect(func(): target_pressed.emit(slot))
 	$Cursor/AnimationPlayer.animation_finished.connect(_cursor_finished)
-	$CaptureHero.animation_finished.connect(_capture_throw_finished)
+	# 原生 ext[534] 在淡入完成后仍锁定对象 alpha，投球素材的图层透明档不能再次淡入。
+	capture_hero.set_alpha_locked(true)
+	capture_hero.animation_finished.connect(_capture_throw_finished)
 	for node: Control in _hud_exit_nodes():
 		_hud_rest.append(Vector2(node.offset_top, node.offset_bottom - node.offset_top))
 	_set_camera(BATTLE_CAMERA)

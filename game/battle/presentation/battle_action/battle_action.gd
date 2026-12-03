@@ -2,8 +2,8 @@ extends Node
 
 ## 一手行动的演出：时间轴、步骤游标与这一手期间的全部逐帧状态。
 ##
-## 链路：`battle.act()` 出一整手 `steps`（模型只算数值）→ `play()` 生成时间轴（每步 0.05 秒
-## 一个 method key）→ `_apply()` 每步更新本模块的状态并 `emit stepped`，宿主重画；行动播完
+## 链路：`battle.act()` 生成行动步骤 → `play()` 创建时间轴（每步 0.05 秒一个 method key）→
+## `_apply()` 在命中帧调用模型结算并更新显示状态，`emit stepped` 后宿主重画；行动播完
 ## `emit finished`，宿主进 POSITION；回槽滑行也由这里的 `return` 片段逐帧推进。
 ##
 ## 「一帧里怪站在哪、挨打弹多远、冲刺多少」这些数值只在本文件合成：
@@ -72,6 +72,7 @@ var _reported_strength: Dictionary = {}
 var _reported_passive: Dictionary = {}
 var _balls: Array = []
 var _display: Array = []
+var _resolve_step: Callable
 
 @onready var _timeline: AnimationPlayer = $Timeline
 
@@ -104,10 +105,11 @@ func set_damaged_pose(index: int, revision: int) -> void:
 
 ## 开演一手：`steps` 来自模型，`display` 是宿主持有的显示用球（本模块就地改它），
 ## `balls` 是模型侧的球（读朝向与状态）。步 0 立即应用，随后时间轴每 0.05 秒推一步。
-func play(new_steps: Array, display: Array, balls: Array) -> void:
+func play(new_steps: Array, display: Array, balls: Array, resolve_step: Callable = Callable()) -> void:
 	steps = new_steps
 	_display = display
 	_balls = balls
+	_resolve_step = resolve_step
 	current_step = -1
 	auxiliary.clear()
 	recoil.clear()
@@ -234,6 +236,8 @@ func _apply(index: int) -> void:
 
 ## 一帧的全部结算：姿态与位移、命中（血／速度／状态／朝向）、回弹、墓碑、数字、特效与提示。
 func _apply_step(step: Dictionary) -> void:
+	if _resolve_step.is_valid():
+		step["hits"] = _resolve_step.call(step)
 	var actor := int(step.actor)
 	var action := int(step.action)
 	var counter := int(step.get("counter", current_step))
@@ -304,6 +308,8 @@ func _apply_hit(hit: Dictionary) -> void:
 
 func _has_later_hit(index: int) -> bool:
 	for later in range(current_step + 1, steps.size()):
+		if index in steps[later].get("scheduled_targets", []):
+			return true
 		for other: Dictionary in steps[later].hits:
 			if int(other.target) == index:
 				return true

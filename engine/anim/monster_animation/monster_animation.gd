@@ -6,6 +6,7 @@ signal animation_finished
 
 const SpriteDirection = preload("res://engine/anim/sprite_direction/sprite_direction.gd")
 const GRAYSCALE_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
+const NATIVE_BLEND_MIX := preload("res://engine/anim/native_blend/native_blend_mix.gdshader")
 
 # 每个场景只报一次「未实现的混合模式」，避免刷屏。
 static var _reported_blends: Dictionary = {}
@@ -16,6 +17,7 @@ static var _normalized_scenes: Dictionary = {}
 static var _scene_libraries: Dictionary = {}
 # identity → 全部动作改为 LOOP_NONE 的副本，只有非循环播放的调用方用得到。
 static var _non_looping_libraries: Dictionary = {}
+static var _alpha_locked_libraries: Dictionary = {}
 # identity → {动作号: 片段名}。片段名形如 `action_003_attack`，语义后缀由
 # `script\ani_actions.py` 按原生映射生成；解析只看前三位数字，未命名的动作照样能取到。
 static var _clip_names: Dictionary = {}
@@ -42,6 +44,7 @@ var _source_materials: Dictionary = {}
 var _gray_materials: Dictionary = {}
 var _grayscale := false
 var _manual := false
+var _alpha_locked := false
 
 
 ## 场景状态里的全部动画库。同一份动画库在两种资源里有两种存法，两种都要认：
@@ -412,6 +415,13 @@ func replay() -> bool:
 
 # 循环播放直接用场景自带库（共享只读）；不循环时才取按 identity 缓存的 LOOP_NONE 变体。
 # 注意：共享库不可被任何实例改写，否则会污染同 identity 的其他实例。
+## 原生对象锁定 alpha 混合时，图层的普通／透明混合不再覆盖对象透明度。
+## 必须在首次加载场景前设置；只修改独立的动画库副本。
+func set_alpha_locked(value: bool) -> void:
+	assert(_player == null)
+	_alpha_locked = value
+
+
 func _attach_library(identity: String, looped: bool) -> void:
 	if not _scene_libraries.has(identity):
 		_scene_libraries[identity] = _player.get_animation_library(&"")
@@ -423,13 +433,29 @@ func _attach_library(identity: String, looped: bool) -> void:
 			if index >= 0:
 				names[index] = clip
 		_clip_names[identity] = names
+	if _alpha_locked:
+		if not _alpha_locked_libraries.has(identity):
+			var locked := target.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as AnimationLibrary
+			for clip: StringName in locked.get_animation_list():
+				var animation := locked.get_animation(clip)
+				for track in animation.get_track_count():
+					if animation.track_get_type(track) != Animation.TYPE_VALUE or \
+							animation.track_get_path(track).get_concatenated_subnames() != "material":
+						continue
+					for key in animation.track_get_key_count(track):
+						var material: Variant = animation.track_get_key_value(track, key)
+						if material is ShaderMaterial and material.shader == NATIVE_BLEND_MIX:
+							animation.track_set_key_value(track, key, null)
+			_alpha_locked_libraries[identity] = locked
+		target = _alpha_locked_libraries[identity]
 	if not looped:
-		if not _non_looping_libraries.has(identity):
+		var library_key := identity + "|alpha_locked" if _alpha_locked else identity
+		if not _non_looping_libraries.has(library_key):
 			var copy := target.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as AnimationLibrary
 			for clip in copy.get_animation_list():
 				copy.get_animation(clip).loop_mode = Animation.LOOP_NONE
-			_non_looping_libraries[identity] = copy
-		target = _non_looping_libraries[identity]
+			_non_looping_libraries[library_key] = copy
+		target = _non_looping_libraries[library_key]
 	if _player.get_animation_library(&"") != target:
 		_player.remove_animation_library(&"")
 		_player.add_animation_library(&"", target)

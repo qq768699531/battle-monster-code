@@ -10,15 +10,14 @@ extends Control
 ##
 ## 依据：`Battle_Win_init`（`Battle_Win_SetResult` 一次算完 → 载入
 ## `common/ui_window.fbm` → 开窗计数置 1）、`Battle_Win_mRun`（子状态 0 等开窗动画，
-## 子状态 1 每次推进发经验与金币、升级的行走 5 帧高亮，子状态 2 入包等确认）、
+## 子状态 1 展示经验与金币、升级的行走 5 帧高亮，子状态 2 展示掉落并等确认）、
 ## `Battle_Win_Draw`／`Battle_Win_DrawGage`（坐标与配色）、
 ## `Battle_Win_mKeyPressed`（子状态 1 确认 = 快进，子状态 2 确认 = 离开）。
 ## 数值全部来自 `BattleSettlement`（`Param_expSET`／`Ball_stdEXP` 的同一套阈值）。
 
 signal finished
-## 进入 `items` 阶段：原生 `Battle_Win_mRun@0x322F0:173-191` 在经验与金币都发完（`n4 == 4`）后
-## 才进子状态 2，这时逐件 `Item_stdAddEx`（掉落入包 + fxt416 入手提示），窗口本身早已开着。
-signal items_reached
+## 结算窗口完全打开后通知宿主发放奖励，与数字展示的推进无关。
+signal ready_to_grant
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
@@ -88,6 +87,7 @@ func _transition_finished(opened: bool) -> void:
 	if not opened or stage != "opening":
 		return
 	stage = "gain"
+	ready_to_grant.emit()
 	_render()
 
 
@@ -124,7 +124,6 @@ func _settlement_step(fast: bool) -> void:
 	_render()
 	if bool(response.done):
 		stage = "items"
-		items_reached.emit()
 
 
 ## 原生 `Battle_Win_mPaint` 在窗口左下角放的 OK 页脚只是提示，触摸区在 `EFC_mainTouchSET`

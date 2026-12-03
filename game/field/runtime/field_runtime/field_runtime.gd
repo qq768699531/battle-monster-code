@@ -3399,9 +3399,17 @@ func _create_battle_view(id: int) -> void:
 	battle_view.completed.connect(_battle_completed)
 	battle_view.abandoned.connect(_battle_abandoned)
 	battle_view.title_requested.connect(_battle_title_requested)
-	battle_view.settlement_drops.connect(_battle_settlement_drops)
+	battle_view.settlement_ready.connect(_battle_settlement_ready)
 	# 原生战斗态一套 `height − 51`（`0x788B` 掩码外的状态）；在 `start()` 之前切，战斗内第一条提示就落在基线。
-	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item)
+	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item,
+		_battle_capture_monster)
+
+
+func _battle_capture_monster(record: Dictionary) -> String:
+	var failure: String = story.capture_monster(record)
+	if failure.is_empty():
+		_drain_effects()
+	return failure
 
 
 func _battle_completed(outcome: Dictionary) -> void:
@@ -3409,21 +3417,16 @@ func _battle_completed(outcome: Dictionary) -> void:
 		push_error("战斗尚未产生真实终局；未释放原战斗门。")
 		return
 	if _battle_id == -2:
-		var order: Array = MenuModel.native_party_order(story.progress)
-		for slot in order.size():
-			var ball: Dictionary = story.combat.balls[3 + slot]
-			story.progress.monsters[order[slot]].hp = int(ball.hp)
-			story.progress.monsters[order[slot]].sp = int(ball.sp)
-			story.progress.monsters[order[slot]].feel = int(ball.get("feel", 0))
-			story.progress.monsters[order[slot]].food = int(ball.get("food", ItemEffect.FOOD_MAX))
+		var settled: Variant = outcome.get("settlement")
 		if story.combat.result == "lost":
 			# 原生状态 28 DIE → `Battle_Die_mRun` 的确认段调用 Game_out()，
 			# 非联网战斗走 `EFC_mainSetNEXT(CANVAS_PRIME, 10)`：直接回标题，不回到地图。
 			# 复活道具已经在使用时扣除。
 			_back_to_title()
 			return
-		_apply_captures(outcome)
-		_apply_settlement(outcome)
+		if settled == null or not settled.applied:
+			story.combat.commit_party_vitals(guild_battle_kind != 0)
+			_apply_settlement(outcome)
 		# 原生 `Battle_Win_mRun` 只对 `kind == 3` 结算名次（`guild_code > 1` 时自减）。
 		if guild_battle_kind != 0:
 			var ranked := GuildBattle.apply_win(story.progress, guild_battle_kind)
@@ -3472,22 +3475,7 @@ func _stop_story_on_error(detail: String) -> void:
 	$StoryError.popup_centered()
 
 
-## 捕获只在野外战开放，入包记录来自 outcome；捕获球已在投球判定时扣除。
-## 入包提示（fxt478）已在捕获演出第 21 帧由 `battle_view._say_monster_obtained` 推过，
-## 跟原生 `Ball_stdAddEx` 同一刻，这里不再重复推一条。
-func _apply_captures(outcome: Dictionary) -> void:
-	var captures: Variant = outcome.get("captures")
-	if not captures is Array:
-		return
-	for record: Dictionary in captures:
-		var failure: String = story.capture_monster(record)
-		if not failure.is_empty():
-			note = failure
-			continue
-
-
-## 原生胜利结算（`Battle_Win_SetResult`）在战斗内就写回了能力值、金币与背包；
-## 本工程由战斗视图算好（`BattleSettlement`），这里在离开战斗时一次性写回进度。
+## 结算窗口打开后一次性写回进度；离场路径仅处理没有视图的结算。
 func _apply_settlement(outcome: Dictionary) -> void:
 	var settlement: Variant = outcome.get("settlement")
 	if settlement == null or story == null or story.progress.is_empty():
@@ -3500,23 +3488,18 @@ func _apply_settlement(outcome: Dictionary) -> void:
 		note = "背包已满：%d 件道具未入包" % full.size()
 
 
-## 原生 `Battle_Win_mRun@0x322F0:179-191` 的子状态 2：经验与金币发完、结算窗口还开着，
-## 这时才逐件 `Item_stdAddEx`——掉落入包并各推一条 fxt416 入手提示。
-## 确认离开战斗时只写回其余结算（`_apply_settlement`／`story.complete_battle`），不会重复入包。
-func _battle_settlement_drops(settlement: RefCounted) -> void:
-	if settlement == null or story == null or story.progress.is_empty():
+## 窗口完成打开时发奖；数字展示和确认离场不再发放。
+func _battle_settlement_ready(settlement: RefCounted) -> void:
+	if settlement == null or settlement.applied or story == null or story.progress.is_empty():
 		return
-	var report: Dictionary = story.apply_battle_drops(settlement)
-	_drain_effects()
-	var full: Array = report.get("full", [])
-	if not full.is_empty():
-		note = "背包已满：%d 件道具未入包" % full.size()
+	story.combat.commit_party_vitals(guild_battle_kind != 0)
+	_apply_settlement({"settlement": settlement})
 
 
-## 逃跑／放弃／逃生战边界：道具已在战斗内写入内存存档，捕获个体由 outcome 交出。
-func _battle_abandoned(outcome: Dictionary) -> void:
-	_apply_captures(outcome)
+## 逃跑／放弃／逃生战边界：道具和捕获个体已在战斗内写入内存存档。
+func _battle_abandoned(_outcome: Dictionary) -> void:
 	if _battle_id == -2:
+		story.combat.commit_party_vitals()
 		_return_from_wild_battle()
 		return
 	push_error("原战斗视图到达未迁移边界；未跳过战斗或发放奖励。")
@@ -3527,9 +3510,8 @@ func _battle_abandoned(outcome: Dictionary) -> void:
 ## 系统菜单主菜单的「是」：原生 `Battle_MainMenu_mRun` 返回码 1 → `Game_out()` →
 ## `EFC_mainSetNEXT(CANVAS_PRIME, PRIME_STATE_TITLE)`。与「逃跑／放弃」（`_battle_abandoned` 回地图）
 ## 不同，这条不回地图、不结算、不写存档，直接交给启动层回标题（`wiki\battle\battle-exit.md`）。
-## 捕获个体与 `abandoned` 同形，先兑现再走；道具已写入内存存档。
-func _battle_title_requested(outcome: Dictionary) -> void:
-	_apply_captures(outcome)
+## 捕获个体和道具已在战斗内写入内存存档。
+func _battle_title_requested(_outcome: Dictionary) -> void:
 	_back_to_title()
 
 

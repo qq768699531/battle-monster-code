@@ -37,7 +37,11 @@ class FailedActionBattle extends RefCounted:
 	var actor := 0
 	var balls := [{}]
 
-	func act(_action: String, _target: int, _frames: Dictionary, _segments: Dictionary) -> Dictionary:
+	func presentation_balls() -> Array:
+		return balls.duplicate(true)
+
+	func act(_action: String, _target: int, _frames: Dictionary, _segments: Dictionary,
+			_deferred := false) -> Dictionary:
 		return {"ok": false, "error": "动作数据缺失"}
 
 
