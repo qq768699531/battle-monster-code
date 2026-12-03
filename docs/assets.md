@@ -1,7 +1,7 @@
 # 目录与资源约定
 
-> 2026-11-24 目录已按分层重构，整体结构见 [layout.md](layout.md)。本页下文若出现旧路径
->（`core/`、`actors/`、`battle/battle_view/` 这类），按“对象名不变、只换了上层目录”理解。
+> 整体结构见 [layout.md](layout.md)。历史示例中的旧路径不能机械替换上层目录；
+> 请以当前场景引用和文件位置为准。
 
 先按职责分为引擎、游戏逻辑和游戏数据三块，再按用途组织资源。脚本归 `engine/` 或 `game/`；
 `content/` 只保存数据与内容设计。同一对象的数据资源可聚合在内容目录，但不因此把运行逻辑搬进内容目录：
@@ -21,8 +21,9 @@ content/maps/m0/
 engine/ui/number/
   number_default.tscn / number_top.tscn / number_small.tscn / number_compact.tscn
   ui_number.webp    数字图集，由预设场景自身持有
-engine/ui/theme/
+engine/ui/native_label/
   ui_theme.tres     全局主题（字号、字体槽位）
+engine/ui/theme/
   boutique-*.ttf    原版字体
 ```
 
@@ -70,7 +71,7 @@ engine/ui/theme/
   `Texture2D`——`AtlasTexture` 会让 Godot 拒绝创建任何 tile。
 - 运行时按 id 取帧走组装场景配置的 `content/sprites/sprite_index.gd`：`对象/frame-NNN` → `[图集路径, 帧矩形]`，
   共 6,038 帧；`ResourceCatalog.load_sprite()` 据此切 `AtlasTexture`。
-- 通用组件自带图集（如 `core/number/number_*.tscn`），其余场景实例化组件，而不是各自引用贴图。
+- 通用组件自带图集（如 `engine/ui/number/number_*.tscn`），其余场景实例化组件，而不是各自引用贴图。
 - 动画 identity 到具体场景的映射由 `content/resource_catalog/animation_scene_paths.gd` 提供，
   在资源目录组装场景中注入；映射和动画数据会缓存，修改后需重启项目。
 
@@ -131,16 +132,14 @@ content/quests/quest_set/
 
 | 区域 | 去处 | 说明 |
 | --- | --- | --- |
-| 被多个场景使用 | `core/ui_parts/<name>/` | `gold_icon`、`plus_minus`、`tab_cell`、`stat_icon`、`party_heading`、`mix_marker`，每个目录内 `.webp` + `.tscn` + `.gd` |
+| 被多个场景使用 | `engine/ui/<name>/` | `gold_icon`、`plus_minus`、`tab_cell`、`stat_icon`、`party_heading`、`mix_marker` |
 | 只被一个场景使用 | 该场景同目录 | `status_header`、`empty_book`、`lock`、`quest_row`、`list_button`、`rarity_bar` |
-| 窗框本体 | `core/window_frame/box4.webp`、`box2.webp` | 由 `window_frame.tscn` 持有 |
+| 窗框本体 | `engine/ui/window_frame/window_frame_box4.webp`、`window_frame_box2.webp` | 由 `window_frame.tscn` 持有 |
 
 整张 `ui_window.webp` 已删除，不再有脚本从图集取帧：
 
-- 运行时仍需要的 13 个原生帧裁成独立图片，放在 `core/window_frame/frames/window-NNN.webp`；
-- 脚本改用 `ResourceCatalog.load_window_frame(N)` 取图，不再经过精灵 id；
-- `core/sprite_index` 里 22 条 `common/ui_window/frame-NNN` 记录一并删除；
-- `core/window_frame/slot/` 的四个 30×30 格底样式改为直接引用 `frames/window-016.webp`。
+- 原生帧裁成独立图片，放在 `engine/ui/window_frame/window_frame_NNN.webp`；
+- 窗框资源由对应组件持有，不再通过旧的精灵 id 取帧。
 
 ## 玩法数据表
 
@@ -218,31 +217,25 @@ content/actors/{hero,npc}/<角色>/<id>.tres
 
 ## battle 的模块划分
 
-`battle/` 只是分类层，不放文件；里面的每个模块各自一个目录：
+战斗按模型、野外衔接和表现分组：
 
 ```text
-battle/
-  combat/                 战斗主场景与战斗逻辑；物种动作表位于 content/gameplay_tables/
-  passives/               被动模块：passives.gd + passives.tscn + passives.tres
+game/battle/
+  combat/                 战斗模型、规则与被动模块
+  field/                  野外战斗衔接
+  presentation/           战斗视图、姿态、背景及表现
 engine/data/passive_definition/
-                         被动记录结构，由引擎侧玩法数据与内容表共用
+                         被动记录结构
 engine/data/item_definition/
-                         道具记录结构及规范名称文本源选择
+                         道具记录结构
 engine/data/monster_definition/
-                         物种记录结构与图标锚点换算；物种记录资源仍在 content/monsters/
+                         物种记录结构；物种记录资源在 content/monsters/
 engine/data/encounter_definition/、encounter_entry/
-                         遭遇记录结构，由引擎侧玩法数据与内容表共用
+                         遭遇记录结构
 game/field/encounters/encounter_weights/、encounter_rules/
-                         本作动态遭遇权重表校验、等级分档与抽取规则
-  presentation/pose/      战斗姿态与动作播放封装
-  battle_side/            （原 battle/battle 的子模块，已平铺到这一级）
-  battle_species/
-  frame_pacing/
-  item_effect/
+                         本作动态遭遇权重与抽取规则
 engine/data/script_battle_definition/
-                         脚本战斗配置结构，由引擎侧玩法数据与内容表共用
-  status_effect/
-  actor/ battle_view/ field/ …（其余模块）
+                         脚本战斗配置结构
 ```
 
 被动逻辑（66 项效果折算）从 `battle.gd` 抽到 `passives.gd`，`battle.gd` 只保留
@@ -264,19 +257,10 @@ engine/data/script_battle_definition/
   （LINEAR_DODGE），用 `native_blend_add.gdshader` + `native_mode = 22`，否则黑底按普通
   混合盖成黑色斜带
 
-## 目录只有两种角色
+## 目录组织
 
-- **分类层**：只放子目录，不放任何 `.gd` / `.tscn` / `.tres`（如 `battle/`、`core/`、`field/`）
-- **模块**：只放自己的场景、脚本、数据与图集，不再嵌套其他模块
-
-原先嵌在业务模块里的定义已全部提到分类层：`core/msg`、`core/text_tables`、
-`core/ani_action`、`core/monster_attribute`、`core/monster_growth`、`core/monster_mix`、
-`core/monster_mix_table`、`core/sprite_origins`、`core/touch_code`、`field/encounter_entry`、
-`field/field_action`、`field/food_recipes`、`field/quest_goals`、`field/quest_mark`、
-`field/quests_def`、`field/shop_table`、`main/event_scripts`、`menu/item_kind`、
-`menu/slot_frame`、`menu/slot_frames`、`menu/slot_grade`、`menu/world_map_data`。
-`AudioManager` 与场景现位于 `engine/audio/audio_manager/`；`text_sources.gd` 曾并入
-`core/resource_catalog/`，`core/window_frame/frames/` 的图片平铺回模块根。
+按职责区分引擎机制、游戏规则和内容数据；较大的玩法模块可以继续按子域组织。
+具体文件位置和场景依赖以当前代码为准，不再沿用旧的 `core/` 等路径。
 
 ## 一个模块一张图
 
