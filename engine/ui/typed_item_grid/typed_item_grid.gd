@@ -36,7 +36,7 @@ var fallback: Callable = Callable()
 		_apply_grid()
 @export var rows := 1:
 	set(value):
-		rows = value
+		rows = maxi(1, value)
 		_apply_grid()
 @export var cell_scene: PackedScene:
 	set(value):
@@ -90,8 +90,7 @@ func bind(entries: Array, capacity: int, describe: Callable = Callable()) -> voi
 
 
 func set_rows(value: int) -> void:
-	if slot_grid != null:
-		slot_grid.set_rows(value)
+	rows = value
 
 
 func set_cursor(index: int) -> void:
@@ -242,12 +241,15 @@ func _apply_grid() -> void:
 	if target == null:
 		return
 	target.columns = columns
-	target.rows = rows
 	target.cell_size = cell_size
 	if cell_scene != null:
 		target.cell_scene = cell_scene
 	if not cell_frames.is_empty():
 		target.cell_frames = cell_frames
+	if target.is_node_ready():
+		target.set_rows(rows)
+	else:
+		target.rows = rows
 
 
 func _on_slot_grid_focused(index: int) -> void:

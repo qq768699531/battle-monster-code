@@ -29,6 +29,23 @@ func _make(columns: int = 3) -> Control:
 	return typed
 
 
+func test_runtime_rows_survive_redraw_and_category_switches() -> void:
+	var typed: Control = _make(6)
+	var frames: Array[Texture2D] = [SlotFilled, SlotEmpty, SlotFilled, SlotEmpty]
+	typed.set_rows(2)
+	typed.cell_frames = frames
+	typed.set_rows(1)
+	assert_not_null(typed.slot_grid.cell(5), "技能书页保留第六格")
+	assert_null(typed.slot_grid.cell(6), "技能书页只显示一行")
+	typed.cell_frames = frames
+	typed.set_rows(1)
+	assert_null(typed.slot_grid.cell(6), "重复重绘不恢复第二行")
+	typed.set_rows(2)
+	assert_not_null(typed.slot_grid.cell(11), "切回其他分类恢复两行")
+	typed.rows = 1
+	assert_null(typed.slot_grid.cell(6), "运行期设置导出行数也会重建格子")
+
+
 func test_arrows_move_inside_the_grid_and_keep_the_category() -> void:
 	var typed: Control = _make()
 	var submissions: Array = []
