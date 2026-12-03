@@ -234,7 +234,7 @@ tracks/5/keys = {
 tracks/6/type = "value"
 tracks/6/imported = false
 tracks/6/enabled = true
-tracks/6/path = NodePath("TitleGroup/Loop/AnimationPlayer:current_animation")
+tracks/6/path = NodePath("TitleGroup/Loop/Viewport/Artwork/AnimationPlayer:current_animation")
 tracks/6/interp = 0
 tracks/6/loop_wrap = true
 tracks/6/keys = {
@@ -323,7 +323,7 @@ tracks/5/keys = {
 tracks/6/type = "value"
 tracks/6/imported = false
 tracks/6/enabled = true
-tracks/6/path = NodePath("TitleGroup/Loop/AnimationPlayer:current_animation")
+tracks/6/path = NodePath("TitleGroup/Loop/Viewport/Artwork/AnimationPlayer:current_animation")
 tracks/6/interp = 0
 tracks/6/loop_wrap = true
 tracks/6/keys = {
@@ -379,9 +379,21 @@ visible = false
 visible = false
 z_index = 20
 
-[node name="Loop" parent="TitleGroup" unique_id=1078743487 instance=ExtResource("10")]
+[node name="Loop" type="SubViewportContainer" parent="TitleGroup" unique_id=1078743487]
 visible = false
 z_index = 20
+texture_filter = 1
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Viewport" type="SubViewport" parent="TitleGroup/Loop"]
+transparent_bg = true
+disable_3d = true
+size = Vector2i(400, 240)
+render_target_update_mode = 4
+
+[node name="Artwork" parent="TitleGroup/Loop/Viewport" instance=ExtResource("10")]
 
 [node name="Detail" parent="TitleGroup" unique_id=358203160 instance=ExtResource("8")]
 visible = false

@@ -2,6 +2,7 @@ extends Node2D
 ## 标题画面：开机 LOGO、标题动画与白闪都在 Scene 的 AnimationPlayer 里，脚本只切状态与绑定数据。
 ## 标题侧按 title.ani 的动作拆成三个 Scene，每个 Scene 只放一个动作：`TitleGroup/Enter`（动作 0
 ## 入场：版权 + 两块闪光）、`TitleGroup/Loop`（动作 1 立绘循环）、`TitleGroup/Detail`（动作 2 静态叠层）。
+## 循环立绘的拼块先在 400×240 的透明 SubViewport 合成，再整体缩放，避免非整数缩放时拼块之间露缝。
 ## 子场景的动画由 Scene 的 Animation 资源接入：`logo` 用 animation 轨道驱动 ElLogo／EnsOny；
 ## 标题的「入场→循环」用 `current_animation` 轨道接力——animation 轨道在父动画结束时会把子
 ## 播放器一起停掉，循环接不上；而父动画一停，Godot 又把 `current_animation` 还原成该轨道的
@@ -41,8 +42,10 @@ var _menu_dimmed := false
 @onready var _player: AnimationPlayer = $Player
 @onready var _logo: Node2D = $Logo
 @onready var _title_group: Node2D = $TitleGroup
+@onready var _loop_viewport: SubViewport = $TitleGroup/Loop/Viewport
 
 func _ready() -> void:
+	_loop_viewport.world_2d = World2D.new()
 	for item in $Menu.get_children():
 		_title_sprites.append(item.get_node("Image"))
 		_menu_labels.append(item.get_node("Label"))
@@ -130,6 +133,8 @@ func _capture_title() -> void:
 		if not group.visible:
 			continue
 		var copy := group.duplicate() as Node2D
+		for viewport: SubViewport in copy.find_children("*", "SubViewport", true, false):
+			viewport.world_2d = World2D.new()
 		_capture_viewport.get_node("Layers").add_child(copy)
 		_copy_animation_state(group, copy)
 	_captured_background = _capture_viewport.get_texture()

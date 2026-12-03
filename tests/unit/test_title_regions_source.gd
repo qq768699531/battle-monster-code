@@ -7,6 +7,7 @@ const TitleRuntime = preload("res://game/prime/title/title_runtime/title_runtime
 const PrimeRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Context = preload("res://game/prime/data/runtime_state/runtime_state.gd")
 const RuntimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const TitleVisual = preload("res://game/prime/title/title_visual/title_visual.tscn")
 
 
 func _context() -> RefCounted:
@@ -51,6 +52,34 @@ func test_escape_keeps_the_title_menu_open() -> void:
 	var paint: Dictionary = context.tick(0.02).paint
 	assert_true(context.menu_open, "ESC 不应将主菜单退回点击进入画面")
 	assert_eq(paint.regions.size(), 5, "主菜单仍保留五个可交互的菜单项")
+
+
+func test_title_loop_is_composited_and_captured_with_its_animation() -> void:
+	var title = TitleVisual.instantiate()
+	add_child_autofree(title)
+	title.present({"scene": PrimeRuntime.TITLE, "menu_open": true, "items": []})
+	title._player.advance(0.01)
+	var containers := title.find_children("*", "SubViewportContainer", true, false)
+	assert_eq(containers.size(), 1, "标题循环立绘应整体合成")
+	if containers.size() != 1:
+		return
+	var container: SubViewportContainer = containers[0]
+	var viewport: SubViewport = container.get_child(0)
+	assert_eq(viewport.size, Vector2i(400, 240), "先按逻辑分辨率合成")
+	assert_true(viewport.transparent_bg, "合成图层不得遮挡其他标题元素")
+	assert_eq(container.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "整体缩放保持像素清晰")
+	var player: AnimationPlayer = viewport.find_children("*", "AnimationPlayer", true, false)[0]
+	assert_eq(player.current_animation, &"action_001", "菜单动画应驱动循环立绘")
+	title._capture_title()
+	var copies: Array[Node] = title._capture_viewport.find_children("*", "SubViewportContainer", true, false)
+	assert_eq(copies.size(), 1, "标题快照保留循环立绘")
+	if copies.size() == 1:
+		var captured_viewport: SubViewport = copies[0].get_child(0)
+		assert_ne(captured_viewport.world_2d, viewport.world_2d, "快照与实时画面使用独立画布")
+		var captured_players: Array[Node] = copies[0].find_children("*", "AnimationPlayer", true, false)
+		assert_eq(captured_players.size(), 1)
+		if captured_players.size() == 1:
+			assert_eq(captured_players[0].assigned_animation, player.current_animation, "快照保留动画状态")
 
 
 ## 选中项的弹跳／闪光按 50 ms 一步走；关菜单再打开、从子页回标题都要从第 0 步重来
