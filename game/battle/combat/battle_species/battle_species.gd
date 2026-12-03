@@ -1,7 +1,7 @@
 extends Resource
 class_name BattleSpeciesTable
 ## 每个战斗物种的动作分段：本体按顺序播哪几段 `animation_id`、每段在哪一帧命中、
-## 什么时候生成分身、技能附带什么状态码。
+## 什么时候生成分身、动作音效及技能附带什么状态码。
 ##
 ## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`／
 ## `_procTarget`），由解包仓库的 `tools\export_battle_species.py` 生成：
@@ -13,6 +13,7 @@ class_name BattleSpeciesTable
 ##     segment = {
 ##       "animation": 14 | 15 | 20 | …,           # 原生 `animation_id`
 ##       "hits": [{"frame", "percent", "status", "behind", "all"}, …],
+##       "sounds": [{"frame", "id"}, …],          # 不依赖命中结果的音效
 ##       "clones": [{"frame", "animation", "dash", "dash_addend", "all"}, …],
 ##       "dash": int,                              # 本体在该段每帧 `x += dash * (n + dash_addend)`
 ##       "dash_addend": int,                       # 括号里那个常数 k（`~n`／`(n + 1)` 是 +1，`x -= dash * n` 是 0）
@@ -23,6 +24,8 @@ class_name BattleSpeciesTable
 ## 技能命中（`Battle_dmg2SKILL`／`Param_dmg2SKILL`）的那一条另带 `skill_code`：调用点写死的
 ## `n0x31` 实参，即 `Param_dmg2SKILL` 的技能码（也是主动效果槽号，`switch` 按它选
 ## 附哪个状态、取哪个受方被动做反弹）；符号化的物种取该物种 `_procSkill` 的返回值。
+## 命中记录的 `sound` 只在原生伤害／状态处理返回成功时播放；`miss_sound` 表示
+## 调用经 `Battle_dmg1SKILL`／`Battle_dmg2SKILL` 包装，失败时播放 138。
 
 ## 觉醒／进化物种号在基础物种号上加 1000（`Ball_stdFeel` 的 `definition_id += 1000`），
 ## 这些变体共用基础物种的动作回调（`Battle_Monster_00NN_procCurr`），所以查表时取模。

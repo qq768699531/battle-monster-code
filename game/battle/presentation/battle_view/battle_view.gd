@@ -23,6 +23,10 @@ signal title_requested(outcome: Dictionary)
 signal setting_changed(settings: Dictionary, key: String, previous_value: int)
 ## 结算窗口打开后发放本场奖励。
 signal settlement_ready(settlement: RefCounted)
+signal effect_requested(resource_id: int)
+signal exclusive_effect_requested(resource_id: int)
+signal audio_stop_requested
+signal battle_music_requested
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
@@ -39,6 +43,14 @@ const BattleActionProfile = preload("res://game/battle/combat/battle_action_prof
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
+## 原生 Battle_Defence_init、Battle_Capture_Action_*、Battle_Win_init。
+enum Sound {
+	VICTORY = 115,
+	CAPTURE_START = 116,
+	CAPTURE_SUCCESS = 117,
+	CAPTURE_FAILURE = 118,
+	DEFENCE = 134,
+}
 ## 状态 12 POISON 空跑 16 帧（`Battle_Poison_mRun` 的 `run_counter > 15` 才切 MENU）。
 const POISON_FRAMES := 16
 ## 战斗页触控键（`battle.tscn` 的 `TouchExtras` 子按钮；按钮挂在页面根上、不进 `TouchControls`
@@ -177,6 +189,7 @@ func _ready() -> void:
 	_action.return_stepped.connect(_return_stepped)
 	_action.return_finished.connect(_finish_return)
 	_action.hit_shake.connect(_shake_hit)
+	_action.effect_requested.connect(effect_requested.emit)
 	_action.capture_stage.connect(_show_capture_stage)
 	$TouchControls.key_pressed.connect(_touch_command)
 	$TouchControls.set_extra_buttons($TouchExtras)
@@ -201,6 +214,7 @@ func _ready() -> void:
 	$SysMenu.closed.connect(_sys_menu_closed)
 	$SysMenu.title_requested.connect(_exit_to_title)
 	$SysMenu.setting_changed.connect(setting_changed.emit)
+	$Result.effect_requested.connect(effect_requested.emit)
 	if battle != null and not _started:
 		start(battle, _resources, _assets)
 	_refresh_display()
@@ -512,6 +526,8 @@ func _next() -> void:
 ## 底部友方怪物信息按 `BattleCanvas_mon_DrawUI` 的平方序列滑出并隐藏，右侧常驻触控键
 ## （OK／MON INFO／AUTO／CAPTURE／CLR）由 `EFC_mainTouchINIT` 全部撤掉，滑完才开 228×240 窗口。
 func _begin_victory() -> void:
+	audio_stop_requested.emit()
+	exclusive_effect_requested.emit(Sound.VICTORY)
 	_clear_buttons()
 	$Actions.hide()
 	$Field.hud_exit_finished.connect(_open_result, CONNECT_ONE_SHOT)
@@ -999,6 +1015,8 @@ func _run(action: String, chosen_target: int) -> void:
 		_display_balls[index].speed = before[index].speed if index != _acting_actor else battle.balls[index].speed
 	# 离开 MENU／TARGET 时原生用 `mHide(0)` 把所有人清零。
 	_fade.clear()
+	if action == "guard":
+		effect_requested.emit(Sound.DEFENCE)
 	_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
 
 
@@ -1017,7 +1035,12 @@ func _say_passive_activated(owner: int) -> void:
 ## 这里只接结果帧（`b_effect` 37／38）与成功第 21 帧的入包（原生 `Object_objRemove` + `Ball_stdAddEx`）。
 func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 	$Field.capture_frame(stage, frame)
+	if stage == Battle.CaptureStage.WAIT and frame == 0:
+		exclusive_effect_requested.emit(Sound.CAPTURE_START)
+	if stage == Battle.CaptureStage.RESULT and frame == 27 and not _capture_caught:
+		effect_requested.emit(Sound.CAPTURE_FAILURE)
 	if stage == Battle.CaptureStage.OBTAINED:
+		effect_requested.emit(Sound.CAPTURE_SUCCESS)
 		if target >= 0 and target < _display_balls.size():
 			_display_balls[target] = {}
 		var record := _capture_record
@@ -1078,6 +1101,7 @@ func _capture_box_finished(opened: bool) -> void:
 		return
 	$CaptureBox.hide()
 	$Field.capture_end()
+	battle_music_requested.emit()
 	_state_25()
 
 

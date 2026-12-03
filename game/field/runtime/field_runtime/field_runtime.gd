@@ -11,6 +11,8 @@ signal title_requested
 signal shared_page_requested(page: int)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
+signal exclusive_effect_requested(resource_id: int)
+signal audio_stop_requested
 ## 未知岛宝箱先由启动层确认事务，回执落盘后才在野外发奖。
 signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
 
@@ -3393,9 +3395,18 @@ func _create_battle_view(id: int) -> void:
 	battle_view.abandoned.connect(_battle_abandoned)
 	battle_view.title_requested.connect(_battle_title_requested)
 	battle_view.settlement_ready.connect(_battle_settlement_ready)
+	battle_view.effect_requested.connect(effect_requested.emit)
+	battle_view.exclusive_effect_requested.connect(exclusive_effect_requested.emit)
+	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
+	battle_view.battle_music_requested.connect(_resume_battle_music)
 	# 原生战斗态一套 `height − 51`（`0x788B` 掩码外的状态）；在 `start()` 之前切，战斗内第一条提示就落在基线。
 	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item,
 		_battle_capture_monster)
+
+
+## GameCanvas_mdaPlay 在 CAPTURE_ACTION 切回 POSITION 后重新选择本场战斗曲。
+func _resume_battle_music() -> void:
+	music_requested.emit(story.battle_music_id(guild_battle_kind != 0))
 
 
 func _battle_capture_monster(record: Dictionary) -> String:

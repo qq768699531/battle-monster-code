@@ -1000,6 +1000,8 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_field.shared_page_requested.connect(_open_field_page)
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
+	_field.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
+	_field.audio_stop_requested.connect(_field_audio_stop_requested)
 	_field.island_box_requested.connect(_on_island_box_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
@@ -1337,6 +1339,8 @@ func _return_to_title() -> void:
 	_audio.stop_all(self)
 	_field.music_requested.disconnect(_field_music_requested)
 	_field.effect_requested.disconnect(_field_effect_requested)
+	_field.exclusive_effect_requested.disconnect(_field_exclusive_effect_requested)
+	_field.audio_stop_requested.disconnect(_field_audio_stop_requested)
 	remove_child(_field)
 	_field.queue_free()
 	_field = null
@@ -1389,6 +1393,14 @@ func _field_music_requested(resource_id: int) -> void:
 
 func _field_effect_requested(resource_id: int) -> void:
 	_audio.play_effect(self, resource_id)
+
+
+func _field_exclusive_effect_requested(resource_id: int) -> void:
+	_audio.play_effect_exclusive(self, resource_id)
+
+
+func _field_audio_stop_requested() -> void:
+	_audio.stop_all(self, false)
 
 
 ## 岛上宝箱只在开箱时请求；服务身份来自进岛回包，不额外探测或轮询。

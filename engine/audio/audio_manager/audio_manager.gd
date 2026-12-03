@@ -93,6 +93,16 @@ func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
 	return true
 
 
+## 原生 EFC_mdaPlayEFFECT2：仅在音效模式允许时停止所有通道并播放一次。
+func play_effect_exclusive(owner: Node, resource_id: int) -> bool:
+	if not _owns(owner):
+		return false
+	if _volume == 0 or _sound_mode == 2:
+		return true
+	_stop_all(false)
+	return play_effect(owner, resource_id)
+
+
 func is_effect_playing(resource_id: int) -> bool:
 	_discard_finished_effects()
 	for effect: Dictionary in _effects.values():

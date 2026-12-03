@@ -85,6 +85,46 @@ func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
 	assert_eq(battle.turns, 1, "行动结束后才推进回合")
 
 
+func _action_sounds(species: int, kind: String, force_miss: bool) -> Array:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 0
+	battle.balls[0].species = species
+	battle.balls[0].sp = 10
+	battle.balls[0].stats[2] = 10000
+	battle.balls[3].hp = 10000
+	battle.balls[3].max_hp = 10000
+	var clip := AniAction.Clip.SKILL if kind == "skill" else AniAction.Clip.ATTACK
+	var response: Dictionary = battle.act(kind, 3, {species: {clip: 16}}, {}, true)
+	assert_true(response.ok, str(response.get("error", "")))
+	if force_miss:
+		battle._deferred_action.pool[3] = 0
+		battle._deferred_action.healing_pool[3] = 0
+	var action: Node = BattleActionScene.instantiate()
+	get_tree().root.add_child(action)
+	action.reset_poses(battle.balls)
+	var sounds: Array = []
+	action.effect_requested.connect(func(id: int): sounds.append([action.current_step, id]))
+	action.play(response.steps, battle.presentation_balls(), battle.balls, battle.resolve_action_step)
+	for index in range(1, response.steps.size()):
+		action._apply(index)
+	action.stop()
+	action.free()
+	battle.finish_deferred_action()
+	return sounds
+
+
+func test_species_sound_frames_and_miss() -> void:
+	assert_eq(_action_sounds(1, "attack", false), [[4, 129]], "普攻命中使用该物种的音效")
+	assert_eq(_action_sounds(1, "attack", true), [[4, 138]], "未命中不播放命中音效")
+	assert_eq(_action_sounds(1, "skill", false), [[2, 131], [6, 130]],
+		"技能准备和命中音效分别按原生帧播放")
+	assert_eq(_action_sounds(1, "skill", true), [[2, 131], [6, 138]],
+		"技能未命中仍保留准备音效")
+	assert_eq(_action_sounds(10, "attack", false), [[6, 135], [10, 135]],
+		"共享命中分支的多段攻击逐次播放")
+
+
 func test_unsupported_party_does_not_bind_incomplete_records() -> void:
 	var party := _battle_party()
 	party[0] = {"species": 49, "hp": null}
@@ -142,7 +182,7 @@ func test_legacy_suite() -> void:
 	var attempt: Dictionary = capture.capture(plain, 0, consume)
 	assert_true(attempt.ok and attempt.caught and capture.balls[0].is_empty() and
 		int(capture.settlement_enemy(0).hp) == 0 and
-		attempt.steps.size() == 56 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
+		attempt.steps.size() == 60 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
 		"a successful capture removes the enemy while retaining its defeated record")
 	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
@@ -150,10 +190,11 @@ func test_legacy_suite() -> void:
 	var failed_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
 	assert_true(failed_attempt.ok and not failed_attempt.caught and inventory["5000"] == 0,
 		"failed capture consumes the ball immediately")
+	assert_eq(failed_attempt.steps.size(), 57, "失败结果演出包括第 28 帧")
 	var empty_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
 	assert_true(not empty_attempt.ok and not failed_capture.balls[0].is_empty(),
 		"an empty inventory cannot capture a target")
-	# 捕获演出分镜：退场 6 → 空跑 6 → 投球 16 → 结果 28，成功第 21 帧（总第 49 帧）入包。
+	# 捕获演出分镜：退场 6 → 空跑 6 → 投球 16 → 结果成功 32／失败 29。
 	assert_true(int(attempt.steps[0].capture.stage) == Battle.CaptureStage.HIDE and
 		int(attempt.steps[6].capture.stage) == Battle.CaptureStage.WAIT and
 		int(attempt.steps[12].capture.stage) == Battle.CaptureStage.THROW and
@@ -795,6 +836,7 @@ func test_action_frame_restarts_at_each_segment() -> void:
 		[6, 0, 15], "第二段换动作后 n 从 0 重数，共 4 遍 × 4 帧")
 	assert_eq([int(steps[16].frame), int(steps[19].frame), int(steps[20].frame)], [0, 3, 0],
 		"显示帧每 4 帧回卷（原生 frame_index 每遍从 0 重数）")
+	assert_eq(steps[22].sounds, [130], "第二段按动作内第 6 帧播放技能音效")
 	assert_eq(Battle.dash_offset(1, int(steps[31].counter), 16, 1), -256.0,
 		"末帧冲刺位移 −16×(15+1)，而不是整回合步号那份 −16×(31+1)")
 

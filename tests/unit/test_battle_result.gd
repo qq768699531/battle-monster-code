@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 个滚动位；左右键不参与。
 
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
+const Battle = preload("res://game/battle/combat/battle.gd")
 
 
 class StubBattle extends RefCounted:
@@ -30,6 +31,9 @@ class FixtureBattleView extends "res://game/battle/presentation/battle_view/batt
 		pass
 
 	func _refresh_display() -> void:
+		pass
+
+	func _state_25() -> void:
 		pass
 
 
@@ -63,6 +67,60 @@ class StubSettlement:
 
 	func shown_money() -> int:
 		return 0
+
+
+class CaptureField extends Control:
+	func capture_frame(_stage: int, _frame: int) -> void:
+		pass
+
+	func capture_end() -> void:
+		pass
+
+
+func test_capture_sounds_follow_outcome_frames() -> void:
+	var view := FixtureBattleView.new()
+	var field := CaptureField.new()
+	field.name = "Field"
+	view.add_child(field)
+	var sounds: Array[int] = []
+	var exclusive: Array[int] = []
+	view.effect_requested.connect(func(id: int): sounds.append(id))
+	view.exclusive_effect_requested.connect(func(id: int): exclusive.append(id))
+	view._capture_monster = func(_record: Dictionary) -> String: return ""
+	view._capture_caught = false
+	view._show_capture_stage(Battle.CaptureStage.HIDE, 0, 0)
+	assert_eq(exclusive, [], "退场期间不提前播放捕获音效")
+	view._show_capture_stage(Battle.CaptureStage.WAIT, 0, 0)
+	view._show_capture_stage(Battle.CaptureStage.WAIT, 1, 0)
+	assert_eq(exclusive, [116], "进入捕获动作时播放一次捕获音效")
+	view._show_capture_stage(Battle.CaptureStage.RESULT, 21, 0)
+	view._show_capture_stage(Battle.CaptureStage.RESULT, 27, 0)
+	assert_eq(sounds, [118], "失败音效只在结果第 27 帧播放")
+	sounds.clear()
+	view._capture_caught = true
+	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+	view._show_capture_stage(Battle.CaptureStage.RESULT, 27, 0)
+	assert_eq(sounds, [117], "成功音效只在入包帧播放")
+	view.free()
+
+
+func test_capture_result_resumes_battle_music_when_closed() -> void:
+	var view := FixtureBattleView.new()
+	var field := CaptureField.new()
+	field.name = "Field"
+	view.add_child(field)
+	var box := Control.new()
+	box.name = "CaptureBox"
+	view.add_child(box)
+	var resumed: Array[bool] = []
+	view.battle_music_requested.connect(func(): resumed.append(true))
+	view.phase = "capture_result"
+	view._capture_caught = false
+	view._capture_box_finished(true)
+	assert_eq(resumed.size(), 0, "结果窗打开时不恢复音乐")
+	view._capture_box_finished(false)
+	assert_eq(resumed.size(), 1, "失败结果窗关闭并回到战斗时恢复音乐")
+	view.free()
 
 
 func test_invalid_settlement_offers_title_without_completing_battle() -> void:

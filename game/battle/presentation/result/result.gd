@@ -18,6 +18,7 @@ extends Control
 signal finished
 ## 结算窗口完全打开后通知宿主发放奖励，与数字展示的推进无关。
 signal ready_to_grant
+signal effect_requested(resource_id: int)
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
@@ -28,6 +29,8 @@ const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monst
 ## 原生 `Battle_Win_mRun` 返回 500（单位未取证）；这里与战斗其它步进一致用 0.05 秒一帧，
 ## 剩余量由 `BattleSettlement.GAIN_FRAMES`（20 帧 = 1 秒）均摊。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
+## Battle_Win_mRun：每个升级的角色播放资源 128。
+const LEVEL_UP_SOUND := 128
 ## `Battle_Win_DrawGage` 的条长 = 150 − 38。
 const GAGE_WIDTH := 112
 const ITEM_ROWS := 3
@@ -118,6 +121,8 @@ func _decay_flash() -> void:
 
 func _settlement_step(fast: bool) -> void:
 	var response: Dictionary = settlement.step(fast)
+	for _index: int in response.level_ups:
+		effect_requested.emit(LEVEL_UP_SOUND)
 	for row: Dictionary in settlement.rows:
 		if int(row.flash) > 0:
 			row.flash = int(row.flash) - 1

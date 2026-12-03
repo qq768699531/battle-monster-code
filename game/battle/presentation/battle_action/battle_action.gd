@@ -24,6 +24,7 @@ signal stepped
 signal finished
 signal return_stepped(frame: int)
 signal return_finished
+signal effect_requested(resource_id: int)
 ## 暴击命中要抖屏（原生把 `BattleData + 0x44` 置 6）：整屏偏移由宿主的播放器做。
 signal hit_shake
 ## 捕获演出的分镜，交给宿主转发给场地（`$Field.capture_frame`）；`target` 是目标槽。
@@ -238,6 +239,8 @@ func _apply(index: int) -> void:
 func _apply_step(step: Dictionary) -> void:
 	if _resolve_step.is_valid():
 		step["hits"] = _resolve_step.call(step)
+	for resource_id: int in step.get("sounds", []):
+		effect_requested.emit(resource_id)
 	var actor := int(step.actor)
 	var action := int(step.action)
 	var counter := int(step.get("counter", current_step))

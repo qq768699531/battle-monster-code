@@ -1177,6 +1177,7 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 	if code == FLIP_DIRECTION:
 		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
 	var output: Array = []
+	var native_success := false
 	for pass_index in 2:
 		var index := target_index if pass_index == 0 else attacker_index
 		var damage_budget := int(pool.get(index, balls[index].get("pending", 0)))
@@ -1187,6 +1188,7 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		damage_budget = _freeze(ball, damage_budget)
 		var damage_base := damage_budget * absi(percent) / 100
 		var healing_base := healing_budget * absi(percent) / 100
+		native_success = damage_base > 0 or healing_base > 0
 		var bonus := critical_bonus if pass_index == 0 else 0
 		var damage := damage_base + damage_base * bonus / 100
 		var healing := healing_base + healing_base * bonus / 100
@@ -1210,6 +1212,8 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 				"critical": critical and pass_index == 0, "speed_loss": 0})
 		elif damage_applied == 0:
 			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0})
+	if not output.is_empty():
+		output[0]["native_success"] = native_success
 	return output
 
 
@@ -1296,14 +1300,15 @@ const CAPTURE_BONUS := [[5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 
 ## 捕获演出的两段状态：`Battle_Capture_Hide_mRun` 先把非目标对象往两侧退开（6 帧，
 ## `run_counter > 5` 切走），`Battle_Capture_Action_mRun` 子状态 0 再空跑 6 帧才投球；
 ## 投球是主角对象（kind 11、`hero/h_b_01`）的 ANI 动作 18 → 导出动作 1，共 16 帧。
-## 结果子状态 2（失败）／3（成功）在 `run_counter == 28`／`31` 收尾，这里按 28 帧算。
+## 结果子状态 2（失败）／3（成功）在 `run_counter == 28`／`31` 收尾，计入第 0 帧。
 ## `CAPTURE_HIDE_FRAMES` = `Battle_Capture_Hide_mRun` 的 6 帧退场（`run_counter > 5` 切状态）。
 const CAPTURE_HIDE_FRAMES := 6
 ## `Battle_Capture_Action_mRun` 子状态 0 的空跑帧数（`run_counter > 5` 才 `Object_objANI(…, 18)`）。
 const CAPTURE_WAIT_FRAMES := 6
 ## 投球动画帧数：`hero/h_b_01` 的 ANI 动作 1（场景 `metadata/frame_count` = 16）。
 const CAPTURE_THROW_FRAMES := 16
-const CAPTURE_RESULT_FRAMES := 28
+const CAPTURE_FAILURE_FRAMES := 29
+const CAPTURE_SUCCESS_FRAMES := 32
 ## 成功时 `Ball_stdAddEx` 在结果子状态第 21 帧执行（入包、图鉴登记与 fxt478 提示）。
 const CAPTURE_OBTAINED_FRAME := 21
 ## `Ball_stdGradeINDEX` 的品级 → 行内换色码（原生 0x9C208..0x9C21C 的六个 4 字节串）：
@@ -1414,7 +1419,7 @@ static func awaken_record(member: Dictionary) -> void:
 ## 原生 `Battle_Capture_Item_init`：捕获道具只列 `Battle_Item_Capture_Get` 的 bag 4，
 ## 选中后 `Battle_Capture_Hide_*` → `Battle_Capture_Action_*`（投球 ANI 18 播完才算
 ## `IsCapture`）。演出按 `capture_timeline()` 的 56 步走：退场 6 帧、主角就位 6 帧、
-## `hero/h_b_01` 投球 16 帧、结果 28 帧；结果帧播 `b_effect` 的 37（成功）／38（失败），
+## `hero/h_b_01` 投球 16 帧、结果失败 29 帧／成功 32 帧；结果帧播 `b_effect` 的 37／38，
 ## msg.fxt:12／11 由视图的 Box2 结果窗显示，成功第 21 帧再推一条 fxt478 的入包提示。
 ## 与原生一致：**球先扣**（`Item_stdDel(item, 1, 1)` 在 `IsCapture` 里）、判定失败也照样消耗；
 ## 捕获成功的对象随即移出战斗（原生 `Object_objRemove`），留下 `record` 给调用方入包。
@@ -1456,14 +1461,14 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 
 
 ## 捕获演出的分镜表：一帧一步，`capture.stage` 是 `CaptureStage`、`capture.frame` 是该分镜内的
-## 帧号。时间线 = 退场 6 + 空跑 6 + 投球 16 + 结果 28 = 56 帧（2.8 秒）；`RESULT` 第 0 帧带
+## 帧号。时间线 = 退场 6 + 空跑 6 + 投球 16 + 结果失败 29／成功 32 帧；`RESULT` 第 0 帧带
 ## 爆开效果号，成功时结果第 21 帧改成 `OBTAINED`（原生到这一帧才 `Ball_stdAddEx`）。
 func capture_timeline(target_index: int, caught: bool) -> Array[Dictionary]:
 	var steps: Array[Dictionary] = []
 	var hide_end := CAPTURE_HIDE_FRAMES
 	var wait_end := hide_end + CAPTURE_WAIT_FRAMES
 	var throw_end := wait_end + CAPTURE_THROW_FRAMES
-	var total := throw_end + CAPTURE_RESULT_FRAMES
+	var total := throw_end + (CAPTURE_SUCCESS_FRAMES if caught else CAPTURE_FAILURE_FRAMES)
 	for frame in total:
 		var stage := CaptureStage.RESULT
 		var stage_frame := frame - throw_end
@@ -1634,9 +1639,11 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				# 命中帧还可以更远：原生 `same_animation_request_count * frame_count + frame_index`
 				# 是跨循环累计的（物种 106 的分身动作只有 7 帧，命中在第 8／11 帧，即第二趟）。
 				needed = maxi(needed, int(hit["frame"]) + 1)
+			for sound: Dictionary in segment.get("sounds", []):
+				needed = maxi(needed, int(sound["frame"]) + 1)
 			for frame in range(needed):
 				timeline.append({"action": clip, "frame": frame % count, "counter": frame,
-					"hits": segment["hits"]})
+					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
 		var plan: Variant = _clone_plan(segments, frame_counts, animation_species)
 		if plan is String:
 			return {"ok": false, "error": plan}
@@ -1701,6 +1708,12 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		for index in range(timeline.size()):
 			var pending_hits: Array = []
 			var scheduled_targets: Array = []
+			var sounds: Array[int] = []
+			for sound: Dictionary in timeline[index]["sounds"]:
+				if int(sound["frame"]) == int(timeline[index]["counter"]):
+					var repeats := candidates.size() if bool(sound.get("all", false)) else 1
+					for _repeat in repeats:
+						sounds.append(int(sound["id"]))
 			for hit: Dictionary in timeline[index]["hits"]:
 				if int(hit["frame"]) == int(timeline[index]["counter"]):
 					pending_hits.append(hit)
@@ -1714,9 +1727,10 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
 				"frame": int(timeline[index]["frame"]),
 				"counter": int(timeline[index]["counter"]), "hits": [],
-				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets}
+				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
+				"sounds": sounds}
 			if not defer_resolution:
-				step["hits"] = _resolve_action_hits(context, pending_hits)
+				step["hits"] = _resolve_action_hits(context, pending_hits, sounds)
 			var auxiliary := _clone_steps(clones, index, int(ball.direction), actor_index,
 				target, clone_targets)
 			if not auxiliary.is_empty():
@@ -1731,7 +1745,12 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	return {"ok": true, "steps": steps, "target": target}
 
 
-func _resolve_action_hits(context: Dictionary, pending_hits: Array) -> Array[Dictionary]:
+## 原生 Battle_dmg1SKILL／Battle_dmg2SKILL 在失败时播放资源 138。
+const HIT_FAILURE_SOUND := 138
+
+
+## 物种记录中的命中音效仅在对应目标成功时播放。
+func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Array) -> Array[Dictionary]:
 	var hits: Array[Dictionary] = []
 	var skill: bool = context.skill
 	var pool: Dictionary = context.pool
@@ -1742,21 +1761,33 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array) -> Array[Dic
 			BattleSpeciesTable.SKILL_CODE_UNRECORDED else recorded_skill_code
 		var hit_targets: Array = context.candidates if bool(hit["all"]) else [int(context.target)]
 		for hit_target: int in hit_targets:
+			var resolved: Array = []
+			var succeeded := false
 			if MODELED_STATUS.has(skill_code):
-				hits.append(_skill_status_hit(int(context.actor), hit_target, skill_code,
-					recorded_skill_code, int(pool.get(hit_target, 0))))
+				var status_hit := _skill_status_hit(int(context.actor), hit_target, skill_code,
+					recorded_skill_code, int(pool.get(hit_target, 0)))
+				resolved.append(status_hit)
+				succeeded = status_hit.has("status")
 			elif skill:
-				hits.append_array(_percent_hp_hit(int(context.actor), hit_target, skill_code,
-					int(hit["percent"]), pool, healing_pool))
+				resolved = _percent_hp_hit(int(context.actor), hit_target, skill_code,
+					int(hit["percent"]), pool, healing_pool)
+				succeeded = not resolved.is_empty() and bool(resolved[0]["native_success"])
 			else:
-				hits.append(_hit(int(context.actor), hit_target, false, int(hit["percent"]),
-					pool, bool(hit["behind"])))
+				var attack_hit := _hit(int(context.actor), hit_target, false, int(hit["percent"]),
+					pool, bool(hit["behind"]))
+				resolved.append(attack_hit)
+				succeeded = int(attack_hit.damage) > 0
+			hits.append_array(resolved)
+			if succeeded and hit.has("sound"):
+				sounds.append(int(hit["sound"]))
+			elif not succeeded and bool(hit.get("miss_sound", false)):
+				sounds.append(HIT_FAILURE_SOUND)
 	return hits
 
 
 func resolve_action_step(step: Dictionary) -> Array[Dictionary]:
 	assert(not _deferred_action.is_empty())
-	return _resolve_action_hits(_deferred_action, step.get("pending_hits", []))
+	return _resolve_action_hits(_deferred_action, step.get("pending_hits", []), step["sounds"])
 
 
 func finish_deferred_action() -> void:
