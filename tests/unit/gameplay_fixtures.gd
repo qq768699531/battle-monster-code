@@ -5,7 +5,7 @@ extends RefCounted
 
 const ItemDefinition = preload("res://game/menu/item/item_definition/item_definition.gd")
 const MonsterDefinition = preload("res://content/monsters/monster_definition/monster_definition.gd")
-const PassiveDefinition = preload("res://game/battle/combat/passive_definition/passive_definition.gd")
+const PassiveDefinition = preload("res://engine/data/passive_definition/passive_definition.gd")
 const EncounterDefinition = preload("res://game/field/encounters/encounter_definition/encounter_definition.gd")
 const EncounterEntry = preload("res://game/field/encounters/encounter_entry/encounter_entry.gd")
 const ScriptBattleDefinition = preload("res://game/battle/combat/script_battle_definition/script_battle_definition.gd")

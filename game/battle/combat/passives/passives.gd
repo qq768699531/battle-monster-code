@@ -1,6 +1,6 @@
 extends Node
 ## 被动技能：把 0–5 号槽位折算成 66 项效果表（原生 `Param_passiveSet`）。
-## 数据在同目录 `passives.tres`，条目类型在 `passive_definition/`。
+## 数据在同目录 `passives.tres`，条目结构见 `engine/data/passive_definition/`。
 
 const PASSIVE_EFFECT_COUNT := 66
 

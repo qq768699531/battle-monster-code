@@ -212,7 +212,9 @@ content/actors/{hero,npc}/<角色>/<id>.tres
 ```text
 battle/
   combat/                 战斗主场景与战斗逻辑；物种动作表位于 content/gameplay_tables/
-  passives/               被动：passives.gd + passives.tscn + passives.tres + passive_definition/
+  passives/               被动模块：passives.gd + passives.tscn + passives.tres
+engine/data/passive_definition/
+                         被动记录结构，由引擎侧玩法数据与内容表共用
   battle_poses/           战斗定位表：battle_poses.gd + battle-poses.tres
   battle_side/            （原 battle/battle 的子模块，已平铺到这一级）
   battle_species/
