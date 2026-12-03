@@ -465,6 +465,10 @@ func _dispatch_sell_list(context: RefCounted, key: int) -> void:
 func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
 	var ok := status >= 200 and status < 300
 	waiting = false
+	if not ok and operation in ["market-prices", "market-list", "market-mine"]:
+		pending_error = _error_payload(payload)
+		context.window_state = 1
+		return
 	match operation:
 		"market-prices":
 			_apply_prices(payload)

@@ -66,6 +66,18 @@ func test_menu_moves_between_the_three_entries() -> void:
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "对应自己的挂单列表")
 
 
+func test_failed_queries_preserve_page_and_report_error() -> void:
+	var context := _context(_progress([]))
+	var market: Object = context.market_runtime
+	market.page = market.Page.BUY_ATTR
+	for operation in ["market-prices", "market-list", "market-mine"]:
+		market.waiting = true
+		market.complete(context, operation, 0, {"message": "连接失败"})
+		assert_eq(int(market.page), market.Page.BUY_ATTR)
+		assert_false(market.waiting)
+		assert_eq(market.pending_error.message, "连接失败")
+
+
 ## 出售候选：出战的三只不上架；传说品级按 555 拒绝。
 func test_sell_skips_party_members_and_rejects_legendary() -> void:
 	var normal := _species(0, 3, 16)

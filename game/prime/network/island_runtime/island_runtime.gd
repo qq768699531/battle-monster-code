@@ -353,6 +353,10 @@ func _is_self() -> bool:
 ## 通用详情窗；能对上原生消息的业务分支用页内/警告框提示（312／313／314／315／316）。
 func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
 	var ok := status >= 200 and status < 300
+	if not ok and operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]:
+		pending_error = _error_payload(payload)
+		context.window_state = 1
+		return
 	match operation:
 		"island-entry":
 			_apply_my(payload)

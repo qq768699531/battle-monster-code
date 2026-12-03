@@ -44,6 +44,16 @@ func test_island_id_formatting_matches_the_native_helpers() -> void:
 
 
 ## 进未知岛菜单：`PUT/GET /island` 的回执直接就是信息卡数据，光标从 0 起。
+func test_failed_queries_do_not_open_or_replace_pages() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	for operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]:
+		island.complete(context, operation, 0, {"message": "连接失败"})
+		assert_false(island.open)
+		assert_eq(island.pending_error.message, "连接失败")
+		assert_true(island.notices.is_empty())
+
+
 func test_entry_opens_the_menu_with_my_profile() -> void:
 	var context: RefCounted = Context.new()
 	context.island_runtime.complete(context, "island-entry", 200, {
