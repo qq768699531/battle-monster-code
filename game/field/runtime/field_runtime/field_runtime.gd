@@ -16,6 +16,7 @@ signal effect_requested(resource_id: int)
 signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
@@ -76,12 +77,6 @@ const SCRIPT_MOVE_SPEED := 4.0
 ## 原生 `Field_Basic_mRun` 每帧调一次 `Map_posFOCUS`，所以镜头推进与跟随
 ## 收敛都以一帧为步长；移植侧一帧按 50ms 基准间隔（`EFC_thrSPEED` 的档位）算。
 const CAMERA_FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
-## `Map_posFOCUS` 模式 2／3 走 `Map_posMOVE`，它的 `n7` 就是每帧位移：7／4 px。
-const CAMERA_PAN_FAST_STEP := 7.0
-const CAMERA_PAN_SLOW_STEP := 4.0
-## `Map_posCENTER` 用整数除法做半程收敛，相邻 1px 时算出的结果可能不再变化
-## （返回 2 → 原生 `+32 = 1`），所以「到位」的容差就是 1px。
-const CAMERA_SETTLE_PIXELS := 1.0
 ## 事件淡入淡出的黑色值（`Op.FADE` 的 `color`，原生 `Evt_stdPAINT2:58-60` 的 `JC_grpSetRGB(0)`）。
 const BLACK_RGB := 0x000000
 ## 完全不透明的 alpha（`Evt_stdPAINT2:49` 的 `32 * 8` 满档）。
@@ -264,15 +259,7 @@ var _motions: Dictionary = {}
 ## 每遍第 6 帧让物件反应一次，第二遍命中帧才发道具（见 `_tick_map_harvest`）。
 ## 只在主角还播着这场采集的动作时成立：动作被顶替（按移动键走／跑）就整场作废。
 var _harvest: Dictionary = {}
-var _focus := Vector2.ZERO
-var _camera_center := Vector2.ZERO
-var _camera_initialized := false
-## 进行中的事件镜头推进（原生 `MapData+26` 的模式 + `+32` 未置位）：`{"id", "mode"}`。
-var _camera_pan: Dictionary = {}
-## 原生 `MapData +6` 的镜头锁定对象（`Evt_stdPROC` case 9 的 `MOVE_ACTOR` 带跟随参数时
-## 把该对象挂上去、`+31=1`）。锁着时相机跟这个对象；否则按 `Map_posFRONT` 跟主角并
-## 按面向偏移（垂直 30 px、水平 50 px）。-1 表示没有对象锁。
-var _camera_actor := -1
+var _camera := FieldCamera.new()
 ## NPC 待机游走（原生 `Field_Npc_procNext` → `Field_procNext(npc, 40)`）：
 ## 无事件时每段待机结束有 50% 概率在**出生点** ±40 px 内随机走一段（`Object_objARRIVE`
 ## 的目标就是 `&y+3/+4` 的 home 坐标），走近主角 30 px 内则 `Object_objLOOK` 转向主角。
@@ -869,9 +856,7 @@ func _drain_effects() -> void:
 					return
 				else:
 					_shown_map_id = int(effect.mapId)
-					_camera_initialized = false
-					_camera_pan.clear()
-					_camera_actor = -1
+					_camera.reset()
 					if switched:
 						_map_name_source = MapNameView.Source.WARP
 					_minimap.set_map(effect.map)
@@ -905,15 +890,12 @@ func _drain_effects() -> void:
 				_summons_removed = false
 				_sync_actors()
 			"focus":
-				_camera_actor = -1
-				_focus = _point(effect.position)
+				_camera.set_focus(_point(effect.position))
 				_position_camera()
 			"camera-pan":
 				# `Map_posFOCUS` 的模式 2／3／4：目标瓦片挂进 `+10`／`+14` 后逐帧推进，
-				# 到位那一刻才置 `+32`（由 `_step_camera_pan` 回调 `story.complete_camera`）。
-				_camera_actor = -1
-				_focus = _point(effect.position)
-				_camera_pan = {"id": int(effect.id), "mode": int(effect.mode)}
+				# 到位那一刻才置 `+32`，由宿主完成剧情等待。
+				_camera.begin_pan(_point(effect.position), int(effect.id), int(effect.mode))
 			"move":
 				var actor: Dictionary = _actor(int(effect.actor.id))
 				if actor.is_empty():
@@ -932,7 +914,7 @@ func _drain_effects() -> void:
 					# `p[2] > 0`：原版把移动对象本身锁成镜头目标（`+6`），相机跟着它走；
 					# 这条锁会持续到下一次 `Evt_camSET`／事件链结束，不是只跟一段。
 					if bool(effect.follow):
-						_camera_actor = int(actor.id)
+						_camera.actor_id = int(actor.id)
 			"item-obtained":
 				_present_item_obtained(int(effect.itemId), int(effect.count),
 					int(effect.iconFrame))
@@ -1116,90 +1098,22 @@ static func _point(point: Dictionary) -> Vector2:
 
 func _position_camera(delta: float = 0.0) -> void:
 	var dimensions := Vector2(_map_view.map_size_tiles) * TILE
-	# `Map_posFOCUS` 的 `+33 == 1` 是事件锁定的镜头：`+6` 有对象就锁对象（`MOVE_ACTOR` 带
-	# 跟随参数时写进去），否则锁 `+10/+14` 的瓦片。`+33 == 0` 时跟主角，并按 `Map_posFRONT`
-	# 把目标往面向方向偏（水平 50、垂直 30），所以剧情里主角一转身镜头也跟着变，
-	# 面向侧的头顶表情不会被自己的取景框切掉。
 	var idle: bool = not story.running and int(story.progress.cursor) == 0 and \
 		story._pending.is_empty() and story._motions.is_empty()
-	if idle:
-		_camera_actor = -1
-	var fixed_tile: bool = story.progress.camera != null
-	var fixed_actor := false
-	var target: Vector2
-	# 原生 `Map_posFOCUS`：`+33 == 1` 时 `+6` 有对象就跟对象（`MOVE_ACTOR` 带跟随参数会写进去），
-	# 没有对象才用 `+10`／`+14` 的事件瓦片；两者都没有才回 `Map_posFRONT` 跟主角。
-	# 顺序不能反：剧情里先 `camSET` 再 `MOVE_ACTOR(跟随)` 时，镜头要跟着走的那只，不是钉在瓦片上。
-	if _camera_actor >= 0:
-		var locked := _actor(_camera_actor)
-		if locked.is_empty():
-			_camera_actor = -1
-		else:
-			fixed_actor = true
-			target = _point(locked)
-	if not fixed_actor and fixed_tile:
-		target = _point(story.progress.camera)
-	if not fixed_tile and not fixed_actor:
-		var hero := _actor(0)
-		target = _focus if hero.is_empty() else _point(hero)
-		if not hero.is_empty():
-			var direction := int(hero.get("lastDirection", int(hero.direction) & FieldAction.VERTICAL_MASK))
-			match direction:
-				FieldAction.Facing.LEFT: target.x -= 50
-				FieldAction.Facing.RIGHT: target.x += 50
-				FieldAction.Facing.UP: target.y -= 30
-				FieldAction.Facing.DOWN: target.y += 30
-	target = Vector2(
-		dimensions.x / 2 if dimensions.x < 400 else clampf(target.x, 200, dimensions.x - 200),
-		dimensions.y / 2 if dimensions.y < 240 else clampf(target.y, 120, dimensions.y - 120))
-	if not _camera_initialized:
-		_camera_center = target
-		_camera_initialized = true
-	elif not _camera_pan.is_empty():
-		_camera_center = _step_camera_pan(target, delta)
-	elif fixed_tile or fixed_actor:
-		# `+33 == 1` 的模式 1／4：原生每次都按 `Map_posCENTER(x, y, 1)` 立即定位。
-		_camera_center = target
-	elif delta > 0:
-		# Map_posFRONT retains three quarters per native frame; keep the Godot motion continuous.
-		_camera_center = _camera_center.lerp(target,
-			1.0 - pow(0.75, delta / CAMERA_FRAME_SECONDS))
-	_world.position = Vector2(200, 120) - _camera_center + _shake
+	var locked := _actor(_camera.actor_id) if not idle and _camera.actor_id >= 0 else {}
+	_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
+	_complete_camera_pan()
+	_world.position = Vector2(200, 120) - _camera.center + _shake
 	# 特效层在 World 里夹在 MapView 与 Actors 之间，要自己抵消镜头偏移才始终盖满视口
 	# （原生 `Map_eftDRAW` 填的就是整个屏幕矩形）。
 	_map_effect.position = -_world.position
 	_actors.set_visible_world_rect(Rect2(Vector2.ZERO, Vector2(400, 240)))
 
 
-## `Map_posFOCUS` 在 `+33 == 1` 且 `+26` 为 2／3／4 时的那一步推进。
-## `delta <= 0`（特效即时重排）时原样返回当前中心，不动镜头。
-static func camera_step(center: Vector2, target: Vector2, mode: int, delta: float) -> Vector2:
-	if delta <= 0.0:
-		return center
-	var native_frames := delta / CAMERA_FRAME_SECONDS
-	match mode:
-		Story.CameraMode.PAN_FAST:
-			return center.move_toward(target, CAMERA_PAN_FAST_STEP * native_frames)
-		Story.CameraMode.PAN_SLOW:
-			return center.move_toward(target, CAMERA_PAN_SLOW_STEP * native_frames)
-		Story.CameraMode.HALF_CONVERGE:
-			return center.lerp(target, 1.0 - pow(0.75, native_frames))
-	return center
-
-
-## 推进中镜头：模式 2／3 精确吸附到目标（`Map_posMOVE` 返回 0），模式 4 距离 ≤ 1px 即视为
-## `Map_posCENTER` 返回 2。到位后把 `+32` 交给 `story.complete_camera` 放行事件。
-func _step_camera_pan(target: Vector2, delta: float) -> Vector2:
-	var mode := int(_camera_pan["mode"])
-	var center := camera_step(_camera_center, target, mode, delta)
-	var settle := CAMERA_SETTLE_PIXELS if mode == Story.CameraMode.HALF_CONVERGE else 0.0
-	if center.distance_to(target) > settle:
-		return center
-	var id := int(_camera_pan["id"])
-	_camera_pan = {}
-	if not story.complete_camera(id):
+func _complete_camera_pan() -> void:
+	var id: Variant = _camera.take_completed_pan()
+	if id != null and not story.complete_camera(id):
 		_stop_story_on_error("镜头到位后未能完成剧情等待。")
-	return center
 
 
 func _advance_motions(delta: float) -> float:
@@ -1230,7 +1144,7 @@ func _advance_motions(delta: float) -> float:
 		else:
 			_actors.update_position(actor)
 		if motion.follow:
-			_focus = _point(actor)
+			_camera.focus = _point(actor)
 			_position_camera()
 		if next != destination:
 			continue
@@ -3011,7 +2925,7 @@ func _advance_manual_walk(delta: float) -> bool:
 		not Followers.event_step_running(story.progress))
 	_actors.update_position(hero)
 	_actors.advance_hero_motion(float(moved) / TILE)
-	_focus = _point(hero)
+	_camera.focus = _point(hero)
 	var stopped := _follow_walk_tile(hero)
 	_sync_actors()
 	_position_camera()

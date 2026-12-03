@@ -10,6 +10,7 @@ const IslandRulesConfig = preload(
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
@@ -658,12 +659,41 @@ func test_failed_camera_completion_stops_field() -> void:
 	var story = _story(_provider([]))
 	var field := FailedBattleField.new()
 	field.story = story
-	field._camera_pan = {"id": 123, "mode": Story.CameraMode.PAN_FAST}
-	field._step_camera_pan(Vector2.ZERO, 0.05)
+	field._camera.begin_pan(Vector2.ZERO, 123, Story.CameraMode.PAN_FAST)
+	field._camera.step_pan(Vector2.ZERO, 0.05)
+	field._complete_camera_pan()
 	assert_true(field.failure.contains("镜头到位"))
 	story.dispose()
 	field.story = null
 	field.free()
+
+
+func test_field_camera_prioritizes_actor_and_resets_on_map_change() -> void:
+	var camera := FieldCamera.new()
+	var hero := {"x": 20, "y": 20, "direction": FieldAction.Facing.RIGHT}
+	var actor := {"x": 30, "y": 20}
+	var dimensions := Vector2(1000, 1000)
+	camera.actor_id = 2
+	camera.update(dimensions, false, {"x": 40, "y": 30}, actor, hero, 0.05)
+	assert_eq(camera.center, Vector2(488, 328), "事件角色优先于事件瓦片")
+	camera.update(dimensions, true, null, actor, hero, 0.05)
+	assert_eq(camera.actor_id, -1, "事件结束解除角色锁定")
+	camera.begin_pan(Vector2.ZERO, 8, Story.CameraMode.PAN_FAST)
+	camera.reset()
+	camera.update(Vector2(100, 100), true, null, {}, hero, 0.05)
+	assert_eq(camera.center, Vector2(50, 50), "换图后立即定位并清除旧镜头推进")
+	assert_true(camera.pan.is_empty())
+
+
+func test_field_camera_pan_completes_only_at_target() -> void:
+	var camera := FieldCamera.new()
+	camera.begin_pan(Vector2(14, 0), 42, Story.CameraMode.PAN_FAST)
+	camera.step_pan(Vector2(14, 0), 0.05)
+	assert_eq(camera.center, Vector2(7, 0))
+	assert_null(camera.take_completed_pan())
+	camera.step_pan(Vector2(14, 0), 0.05)
+	assert_eq(camera.take_completed_pan(), 42)
+	assert_null(camera.take_completed_pan(), "等待门只完成一次")
 
 
 func test_jump_and_save_captures_state_before_next_event() -> void:
