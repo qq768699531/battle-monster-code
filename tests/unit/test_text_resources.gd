@@ -34,6 +34,15 @@ func test_translation_bodies_use_color_markup() -> void:
 		"全表正文里残留的原生 #C／#P 控制码为 0 条")
 
 
+func test_method_twin_text_preserves_real_line_breaks() -> void:
+	var original: String = _assets.text_message("skt/method.fxt", 55)
+	assert_true(original.contains("\n"))
+	for source in ["ktf/method.fxt", "ktf2/method.fxt", "ktfA/method.fxt",
+			"lgt/method.fxt", "lgt2/method.fxt", "lgtA/method.fxt",
+			"skt/method_.fxt", "skt2/method.fxt", "sktA/method.fxt"]:
+		assert_eq(_assets.text_message(source, 55), original)
+
+
 func test_startup_reports_no_errors() -> void:
 	assert_eq(_assets.get_startup_errors(), [], "启动期没有资源错误")
 
