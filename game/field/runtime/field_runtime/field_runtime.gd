@@ -549,9 +549,8 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 	# 未知岛：从网络页进岛时直接落在目标地图上（原生 `Online_Unknown_Target_mRun` 的进岛分支
 	# 在切回 GameCanvas 前就写好了 `MapData.map_id` 与 `hero_tile`，不是「先读档再传送」）。
 	if not start.is_empty():
-		Story.place_hero(loaded.progress,
-			int(start.get("map_id", loaded.progress.get("mapId", 0))),
-			Vector2i(int(start.get("tile_x", 0)), int(start.get("tile_y", 0))))
+		Story.place_hero(loaded.progress, int(start["map_id"]),
+			Vector2i(int(start["tile_x"]), int(start["tile_y"])))
 	_actors.configure(assets)
 	_map_effect.clear()
 	story = Story.new(resources, loaded.progress, StoryBattle)
@@ -1966,7 +1965,7 @@ func _quest_gate(code: int, npc_id: int) -> bool:
 ## 与状态页 RANK、公会任务判定读同一个值。
 func _quest_context() -> Dictionary:
 	return {"guild_code": Story.guild_code(story.progress),
-		"event_id": int(story.progress.get("eventId", 0))}
+		"event_id": int(story.progress["eventId"])}
 
 
 func _quest_table_resource() -> QuestTable:
@@ -2204,7 +2203,7 @@ func _apply_pending_warp() -> void:
 			_sync_actors()
 		_refresh()
 		return
-	if int(story.progress.get("cursor", 0)) <= 0:
+	if int(story.progress["cursor"]) <= 0:
 		var passed: Variant = story.progress.get("warpPassed")
 		if not passed is Dictionary:
 			passed = {}

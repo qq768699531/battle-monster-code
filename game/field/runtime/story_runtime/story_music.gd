@@ -11,7 +11,7 @@ const MusicRules = preload("res://game/field/runtime/story_runtime/music_rules/m
 ## 都回默认曲，事件曲字段只是继续留在存档里。
 static func current_music_id(progress: Dictionary, map: Dictionary, step_idle: bool,
 		rules: MusicRules) -> int:
-	if not step_idle and int(progress.get("cursor", 0)) > 0:
+	if not step_idle and int(progress["cursor"]) > 0:
 		var track: int = int(progress[MUSIC_TRACK_KEY])
 		if track > 0:
 			return MUSIC_CHANNEL_OFFSET + track
@@ -26,7 +26,7 @@ static func default_music_id(progress: Dictionary, map: Dictionary, rules: Music
 	if not error.is_empty():
 		push_error(error)
 		return 0
-	if int(progress.get("mapId", -1)) in rules.town_map_ids:
+	if int(progress["mapId"]) in rules.town_map_ids:
 		return rules.town_track
 	var info: Variant = map.get("info")
 	if not info is Dictionary:
