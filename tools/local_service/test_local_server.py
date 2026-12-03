@@ -368,7 +368,7 @@ class LocalServiceTest(unittest.TestCase):
             restarted = LocalService(Path(directory))
             self.assertEqual(restarted.state["users"]["dayowner"]["island"]["box_day"], 7)
 
-    def test_island_box_claim_is_exclusive_and_replayable(self):
+    def test_island_box_updates_merge_and_are_replayable(self):
         owner = self.register("claimowner")
         visitors = [self.register("claimvisitorone"), self.register("claimvisitortwo")]
         island_id = self.request("GET", "/island", token=owner)[1]["id"]
@@ -381,18 +381,17 @@ class LocalServiceTest(unittest.TestCase):
             results = list(executor.map(
                 lambda index: self.request("POST", path, body, visitors[index], keys[index]),
                 range(2)))
-        self.assertEqual(sorted(status for status, _ in results), [200, 409])
-        winner = next(i for i, result in enumerate(results) if result[0] == 200)
-        self.assertEqual(self.request("POST", path, body, visitors[winner], keys[winner]),
-                         results[winner])
+        self.assertEqual([status for status, _ in results], [200, 200])
+        for index in range(2):
+            self.assertEqual(self.request("POST", path, body, visitors[index], keys[index]),
+                             results[index])
         self.assertEqual(self.request("POST", path, {"map": 99, "day": 10},
-                                      visitors[winner], keys[winner])[0], 409)
+                                      visitors[0], keys[0])[0], 409)
         self.assertEqual(self.request("PUT", "/island",
                                       {"snapshot": {"day": 11}, "boxes": 0}, owner)[0], 200)
-        self.assertEqual(self.request("POST", path, body, visitors[winner], keys[winner]),
-                         results[winner])
-        self.assertEqual(self.request("POST", path, body, visitors[1 - winner], "c" * 32)[0], 409)
-        self.assertEqual(self.request("POST", path, body, visitors[winner])[0], 400)
+        self.assertEqual(self.request("POST", path, body, visitors[0], keys[0]), results[0])
+        self.assertEqual(self.request("POST", path, body, visitors[1], "c" * 32)[0], 409)
+        self.assertEqual(self.request("POST", path, body, visitors[0])[0], 400)
 
     def test_island_box_claim_survives_restart_and_failed_persistence(self):
         with tempfile.TemporaryDirectory() as directory:

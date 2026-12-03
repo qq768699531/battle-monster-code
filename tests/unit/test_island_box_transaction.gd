@@ -56,7 +56,7 @@ func test_box_receipt_must_match_and_rejection_preserves_base() -> void:
 	receipt.service_id = "c".repeat(32)
 	assert_false(Runtime.settle(prepared.progress, 200, receipt).ok, "服务身份不符")
 	receipt.service_id = details.service_id
-	receipt.result = {"error": "island_box_taken", "message": "already claimed"}
+	receipt.result = {"error": "stale_island_day", "message": "day changed"}
 	var rejected: Dictionary = Runtime.settle(prepared.progress, 409, receipt)
 	assert_true(rejected.ok)
 	assert_eq(rejected.progress, base)

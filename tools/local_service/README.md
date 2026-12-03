@@ -91,8 +91,9 @@ Box updates are not an atomic transaction with the visitor's local rewards.
 The separate `POST /islands/{id}/box-claim` route requires `map`, `day`,
 `Idempotency-Key` and `X-Service-Id`. It atomically reserves an unopened box
 and persists a receipt that can be replayed after a restart or day rollover.
-Only one claim for an island, map and day can succeed. The client records its
-intent before claiming and applies the saved reward only after a matching receipt.
+Updates from visits to the same snapshot are merged; they are not an exclusive
+real-time reservation. The client records its intent before reporting the box
+and applies the saved reward only after a matching receipt.
 Visit responses identify the service so a different service cannot claim the box.
 
 Every account gets an 11-digit island number at registration (`id`), shaped like

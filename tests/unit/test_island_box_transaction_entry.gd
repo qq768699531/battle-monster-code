@@ -251,7 +251,7 @@ func test_live_rejection_saves_without_reward_and_returns_to_title() -> void:
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	entry._on_local_service_response("island-box-transaction", 409,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
-			"result": {"error": "island_box_taken", "message": "already claimed"}})
+			"result": {"error": "stale_island_day", "message": "day changed"}})
 	assert_true(entry.returned_to_title)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_false(store.progress.inventory.has("1003"))
@@ -276,10 +276,10 @@ func test_recovery_rejects_wrong_account_and_settles_recorded_rejection() -> voi
 	entry._begin_local_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
-		"result": {"error": "island_box_taken", "message": "already claimed"}}
+		"result": {"error": "stale_island_day", "message": "day changed"}}
 	entry._on_local_service_response("island-box-transaction", 409, receipt)
 	assert_false(store.progress.has(Transaction.KEY))
-	assert_false(store.progress.inventory.has("1003"), "其他访问者先取时不发奖")
+	assert_false(store.progress.inventory.has("1003"), "日期不匹配时不发奖")
 	assert_eq(client.requests.back().operation, "network-time")
 	entry.free()
 	client.free()
