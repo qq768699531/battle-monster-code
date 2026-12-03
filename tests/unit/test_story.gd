@@ -100,6 +100,13 @@ class BoxField extends FieldRuntime:
 		pass
 
 
+class BoardField extends FieldRuntime:
+	var destination := Vector3i.ZERO
+
+	func _begin_pending_warp(map_id: int, tile_x: int, tile_y: int) -> void:
+		destination = Vector3i(map_id, tile_x, tile_y)
+
+
 class FailedBattleField extends FieldRuntime:
 	var failure := ""
 
@@ -152,6 +159,19 @@ func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
 		StoryBattle, func(_limit: int) -> int: return 0)
 	story.initialize()
 	return story
+
+
+func test_airship_boarding_records_current_map_and_player_tile() -> void:
+	var field := BoardField.new()
+	field.story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
+	field.story.map = {"id": 14}
+	field.story.progress.player = {"x": 9, "y": 5}
+	field._board_airship()
+	var parameter: Dictionary = field.story.progress.parameter
+	assert_eq([parameter.warp_saved_map_id, parameter.warp_saved_tile_x, parameter.warp_saved_tile_y],
+		[14, 9, 5])
+	assert_eq(field.destination, Vector3i(148, 7, 12))
+	field.free()
 
 
 func test_party_healing_uses_injected_battle_driver() -> void:

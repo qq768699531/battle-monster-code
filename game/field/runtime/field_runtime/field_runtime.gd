@@ -2142,16 +2142,11 @@ func _close_warp_confirm() -> void:
 func _board_airship() -> void:
 	if story == null or not _pending_warp.is_empty():
 		return
-	var parameter: Variant = story.progress.get("parameter")
-	var player: Variant = story.progress.get("player")
-	if not parameter is Dictionary:
-		return
-	var hero := _actor(0)
-	var fallback_x := int(hero.x) if not hero.is_empty() else 0
-	var fallback_y := int(hero.y) if not hero.is_empty() else 0
-	parameter["warp_saved_map_id"] = int(story.map.get("id", 0))
-	parameter["warp_saved_tile_x"] = int(player.get("x", fallback_x)) if player is Dictionary else fallback_x
-	parameter["warp_saved_tile_y"] = int(player.get("y", fallback_y)) if player is Dictionary else fallback_y
+	var parameter: Dictionary = story.progress["parameter"]
+	var player: Dictionary = story.progress["player"]
+	parameter["warp_saved_map_id"] = story.map["id"]
+	parameter["warp_saved_tile_x"] = player["x"]
+	parameter["warp_saved_tile_y"] = player["y"]
 	_begin_pending_warp(AIRSHIP_MAP_ID, AIRSHIP_TILE.x, AIRSHIP_TILE.y)
 
 
