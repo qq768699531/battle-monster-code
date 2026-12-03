@@ -712,6 +712,15 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	if operation == "island-box":
+		if status < 200 or status >= 300 or not payload is Dictionary or \
+				not payload.get("boxes") is int:
+			var message := "未知岛宝箱状态未确认，可能未同步到岛主。"
+			if _field != null:
+				MessageStack.say(message)
+			else:
+				_runtime.set_warning(1, message)
+		return
 	if operation in MarketTransaction.ACTIONS and not _market_request_inflight and \
 			operation != str(_pending_local_action.get("action", "")):
 		return

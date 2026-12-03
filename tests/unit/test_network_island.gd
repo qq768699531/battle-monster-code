@@ -75,6 +75,21 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	entry.free()
 
 
+func test_box_response_does_not_consume_an_unrelated_network_request() -> void:
+	var entry := IslandEntry.new()
+	entry._runtime = Context.new()
+	entry._pending_local_action = {"action": "network-time", "slot": 0}
+	entry._runtime.network_request_pending = true
+	entry._on_local_service_response("island-box", 200, {"boxes": 1})
+	assert_eq(entry._pending_local_action.action, "network-time")
+	assert_true(entry._runtime.network_request_pending)
+	entry._on_local_service_response("island-box", 0, {"message": "timeout"})
+	assert_eq(entry._pending_local_action.action, "network-time")
+	assert_true(entry._runtime.network_request_pending)
+	assert_true(entry._runtime.warning_text.contains("未确认"))
+	entry.free()
+
+
 ## `Param_stdSET@0x76B5C`：每级 `20 × level` 累加，满 99000 点写死成 99 级／1980／1980。
 func test_standard_progress_folds_like_param_std_set() -> void:
 	assert_eq(Story.standard_progress(0), {"level": 1, "point_remainder": 0,
