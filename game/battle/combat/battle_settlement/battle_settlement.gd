@@ -16,7 +16,7 @@ class_name BattleSettlement
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
-const Book = preload("res://engine/data/book_records/book_records.gd")
+const Book = preload("res://game/collection/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 

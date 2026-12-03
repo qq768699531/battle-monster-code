@@ -18,7 +18,7 @@ const FieldActorState = preload("res://engine/data/field_actor_state/field_actor
 const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
 const BoxDropTables = preload("res://engine/data/box_drop_tables/box_drop_tables.gd")
 
-const Book = preload("res://engine/data/book_records/book_records.gd")
+const Book = preload("res://game/collection/book_records/book_records.gd")
 
 const MapEffectCatalog = preload("res://engine/data/map_effect/map_effect.gd")
 

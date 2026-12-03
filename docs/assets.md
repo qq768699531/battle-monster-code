@@ -38,6 +38,7 @@ engine/ui/theme/
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
 | `game/monsters/` | 跨战斗、剧情与养成使用的怪物规则 |
 | `game/rewards/` | 战斗与任务共用的奖励进度规则 |
+| `game/collection/` | 图鉴获得记录及候选物种编号规则 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
 | `content/audio/` | 音频数据（本地 `ogg/`） |
 

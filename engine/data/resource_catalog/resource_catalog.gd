@@ -4,7 +4,6 @@ extends Node
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
-const BookRecords = preload("res://engine/data/book_records/book_records.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
@@ -51,6 +50,8 @@ const CELL := 16.0
 @export var island_rules: IslandRules
 ## `Game_Character_Select_init` 的流派候选物种：每类最后一只，顺序对应图鉴类别。
 @export var mastery_species_ids: Array[int] = []
+## 流派候选编号的游戏规则由内容组装注入的校验脚本负责。
+@export var mastery_species_validator: Script
 ## 属性组 0..5 对应的属性球图标帧。
 @export var ball_icon_frame_ids: Array[int] = []
 ## `Game_Monster_Enchant_GetJewel` 的默认强化剂定义号，按属性组 0..5 排列。
@@ -585,14 +586,14 @@ func mastery_species_choices() -> Array[int]:
 
 
 func _mastery_species_validation_error() -> String:
-	if mastery_species_ids.size() != BookRecords.MONSTER_CATEGORIES:
-		return "Mastery species list must contain one species per monster category"
-	for category: int in range(BookRecords.MONSTER_CATEGORIES):
-		var species_id: int = mastery_species_ids[category]
-		var first_id: int = category * BookRecords.MONSTER_SLOTS
-		if species_id < first_id or species_id >= first_id + BookRecords.MONSTER_SLOTS:
-			return "Invalid mastery species for category %d: %d" % [category, species_id]
-	return ""
+	if mastery_species_validator == null or \
+			not mastery_species_validator.has_method("validate_mastery_species"):
+		return "Mastery species validator must implement validate_mastery_species(ids)"
+	var error: Variant = mastery_species_validator.call(
+		"validate_mastery_species", mastery_species_ids)
+	if not error is String:
+		return "Mastery species validator returned an invalid result"
+	return error
 
 
 ## 返回副本，供消息提示和菜单投影读取属性球图标帧。

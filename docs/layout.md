@@ -6,8 +6,7 @@
 当前仍在逐步拆分；下表描述物理目录现状，不代表职责边界已经完成。
 边界判断：引擎提供抽象契约与技术机制，游戏逻辑在契约上实现本作规则，内容只提供声明式数据，
 不放脚本、回调或自定义逻辑。需要新能力时扩展明确的契约和对应实现，不把逻辑塞进内容资源。
-现存混合职责包括 `engine/data/item_kind/` 同时包含物品编号／类别契约与本作背包、堆叠规则，
-以及 `content/audio/` 中应归入 `engine/` 的播放管理器。
+现存混合职责包括 `engine/data/item_kind/` 同时包含物品编号／类别契约与本作背包、堆叠规则。
 
 ```text
 engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
@@ -20,6 +19,7 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
   battle/        combat（逻辑与数据）／presentation（画面与表现）／field（战场场景）
   field/         runtime／map／quests／guild／shops／dialogue／encounters／monsters／actors／network
   menu/          screen／book／item／party／status／quest／world_map／options／network
+  collection/    跨菜单与剧情共用的图鉴记录规则
   prime/         entry／startup／title／network／settings／slots／pages／ui／data
   growth/        怪物养成规则：属性、成长、合成、合成表
   monsters/      战斗、剧情与养成共用的怪物规则
@@ -55,8 +55,8 @@ addons/          GUT 9.7.1（vendored，MIT）
 NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
-图鉴记录与物种编号、饱食度与心情上限均为本作规则，目标归入 `game/`；
-图鉴记录仍位于 `engine/data/book_records/`，怪物状态常量现位于 `game/monsters/monster_state/`。
+图鉴记录与物种编号规则现位于 `game/collection/book_records/`；怪物状态常量现位于
+`game/monsters/monster_state/`。
 怪物性格与 BRAIN 规则现位于 `game/monsters/monster_traits/`。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。

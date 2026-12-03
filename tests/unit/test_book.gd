@@ -7,7 +7,7 @@ extends "res://tests/unit/gut_case.gd"
 ##   不按真实时间等 `WindowTransition`。
 
 const BookScene = preload("res://game/menu/book/book.tscn")
-const BookRecords = preload("res://engine/data/book_records/book_records.gd")
+const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]

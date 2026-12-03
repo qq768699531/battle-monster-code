@@ -1,8 +1,8 @@
-extends "res://engine/data/book_records/book_records.gd"
+extends "res://game/collection/book_records/book_records.gd"
 
 ## 图鉴（原生 `Game_Book_List`／`Game_Book_Monster`／`Game_Book_Skill`）的数据投影与导航规则。
 ##
-## 获得记录与物种编号见基础层 `book_records.gd`；这里保留页面导航及战斗个体投影。
+## 获得记录与物种编号见共享图鉴记录模块；这里保留页面导航及战斗个体投影。
 ##
 ## 怪物分 6 类 × 22 条：`Game_Book_Monster_Load` 用 `22 * 类别 + 序号` 取物种，
 ## 而光标取模 `6 * ((22 + 5) / 6) = 24`，所以每类末两格是 X（`Menu_winDrawIcon16` 帧 2，

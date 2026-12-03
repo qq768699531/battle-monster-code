@@ -19,6 +19,17 @@ static func monster_id(category: int, cursor: int) -> int:
 	return category * MONSTER_SLOTS + cursor
 
 
+static func validate_mastery_species(species_ids: Array[int]) -> String:
+	if species_ids.size() != MONSTER_CATEGORIES:
+		return "Mastery species list must contain one species per monster category"
+	for category: int in range(MONSTER_CATEGORIES):
+		var species_id: int = species_ids[category]
+		var first_id: int = category * MONSTER_SLOTS
+		if species_id < first_id or species_id >= first_id + MONSTER_SLOTS:
+			return "Invalid mastery species for category %d: %d" % [category, species_id]
+	return ""
+
+
 static func is_discovered(progress: Dictionary, key: String, value: int) -> bool:
 	return contains(records(progress), key, value)
 

@@ -19,7 +19,7 @@ extends Control
 ## 取值、几何与差异见 wiki\growth\starter-select.md。
 ## `field_runtime` 只调用 `present`／`move`／`row_at`／`press_row`／`selected`／`clear`。
 
-const Book = preload("res://engine/data/book_records/book_records.gd")
+const Book = preload("res://game/collection/book_records/book_records.gd")
 const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")

@@ -6,6 +6,7 @@ const WorldResources = preload("res://engine/data/world_resources/world_resource
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
+const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -55,8 +56,14 @@ class FixtureNpcCatalog:
 		return {}
 
 
+func _new_catalog() -> ResourceCatalog:
+	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.mastery_species_validator = BookRecords
+	return catalog
+
+
 func test_invalid_battle_action_override_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.battle_action_overrides = {42: {"cooldown": 0}}
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(), ["Invalid battle action override: 42"],
@@ -66,7 +73,7 @@ func test_invalid_battle_action_override_is_reported() -> void:
 
 
 func test_invalid_mix_stone_scale_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.monster_mix_stone_scales = {4: 0}
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(), ["Invalid monster mix stone scale: 4"],
@@ -76,7 +83,7 @@ func test_invalid_mix_stone_scale_is_reported() -> void:
 
 
 func test_invalid_island_rules_are_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	var rules: IslandRules = AssetCatalog.island_rules.duplicate(true) as IslandRules
 	rules.stock_size = 0
 	catalog.island_rules = rules
@@ -88,7 +95,7 @@ func test_invalid_island_rules_are_reported() -> void:
 
 
 func test_invalid_mastery_species_are_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = []
 	catalog._ready()
@@ -99,8 +106,20 @@ func test_invalid_mastery_species_are_reported() -> void:
 	catalog.free()
 
 
+func test_missing_mastery_species_validator_is_reported() -> void:
+	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Mastery species validator must implement validate_mastery_species(ids)"],
+		"缺少游戏层候选编号校验器时明确报告")
+	assert_push_error("Mastery species validator must implement validate_mastery_species(ids)")
+	catalog.free()
+
+
 func test_mastery_species_must_match_category_order() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = [22, 43, 65, 87, 109, 131]
 	catalog._ready()
@@ -111,7 +130,7 @@ func test_mastery_species_must_match_category_order() -> void:
 
 
 func test_invalid_ball_icon_frame_count_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog.ball_icon_frame_ids = []
@@ -124,7 +143,7 @@ func test_invalid_ball_icon_frame_count_is_reported() -> void:
 
 
 func test_negative_ball_icon_frame_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog.ball_icon_frame_ids = [153, 152, -1, 157, 156, 155]
@@ -141,7 +160,7 @@ func test_ball_icon_frames_are_supplied_by_content() -> void:
 
 
 func test_invalid_default_enhancer_count_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
@@ -155,7 +174,7 @@ func test_invalid_default_enhancer_count_is_reported() -> void:
 
 
 func test_negative_default_enhancer_index_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
@@ -173,7 +192,7 @@ func test_default_enhancer_item_indexes_are_supplied_by_content() -> void:
 
 
 func test_gameplay_tables_are_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
 	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
 	catalog.npc_definition_directory = AssetCatalog.npc_definition_directory
@@ -192,16 +211,16 @@ func test_gameplay_tables_are_supplied_by_content() -> void:
 
 
 func test_missing_gameplay_configuration_is_reported() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_null(catalog.load_gameplay_catalog(), "缺少内容配置时不能返回空表")
 	assert_push_error("Gameplay object directory is not configured: monsters")
 	catalog.free()
-	var catalog_without_npcs := ResourceCatalog.new()
+	var catalog_without_npcs := _new_catalog()
 	assert_true(catalog_without_npcs.load_npc_definitions().is_empty(),
 		"缺少 NPC 内容目录时不能返回伪造记录")
 	assert_push_error("NPC definition directory is not configured")
 	catalog_without_npcs.free()
-	var catalog_without_tables := ResourceCatalog.new()
+	var catalog_without_tables := _new_catalog()
 	catalog_without_tables.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
 	assert_null(catalog_without_tables.load_gameplay_catalog(), "缺少玩法表配置时不能返回部分数据")
 	assert_push_error("Gameplay table is not configured: passives")
@@ -217,7 +236,7 @@ func test_animation_scene_provider_is_used_by_player() -> void:
 
 
 func test_map_discovery_and_loading_share_the_configured_directory() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
 	catalog.text_translation = AssetCatalog.text_translation
 	catalog.sprite_index_provider = AssetCatalog.sprite_index_provider
@@ -240,7 +259,7 @@ func test_configured_game_map_and_terrain_load() -> void:
 
 
 func test_map_renderer_uses_the_same_catalog_as_world_resources() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.map_scene_directory = "res://tests/unit/map_catalog_fixture"
 	var renderer := MapRendererScene.instantiate()
 	add_child_autofree(renderer)
@@ -292,7 +311,7 @@ func test_event_scripts_use_content_default_or_explicit_override() -> void:
 
 
 func test_world_map_data_is_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_null(catalog.load_world_map(), "未配置世界地图时报错")
 	assert_push_error("World map table is not configured")
 	var custom := WorldMapData.new()
@@ -304,7 +323,7 @@ func test_world_map_data_is_supplied_by_content() -> void:
 
 
 func test_audio_directory_is_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_null(catalog.load_audio(101), "缺少音频目录时不能加载")
 	assert_push_error("Audio directory is not configured")
 	catalog.audio_directory = "res://tests/unit/map_catalog_fixture"
@@ -316,7 +335,7 @@ func test_audio_directory_is_supplied_by_content() -> void:
 
 
 func test_platform_images_use_configured_directory() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_null(catalog.load_platform_image("drawable/icon.webp"), "缺少平台图像目录时报错")
 	assert_push_error("Platform image directory is not configured")
 	catalog.platform_image_directory = "res://tests/unit/map_catalog_fixture"
@@ -328,14 +347,14 @@ func test_platform_images_use_configured_directory() -> void:
 
 
 func test_text_tables_use_configured_paths() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_null(catalog.load_text("custom/example"), "缺少文本表配置时报错")
 	assert_push_error("Text table is not configured: custom")
 	assert_push_error("Text source is not registered: custom/example")
 	catalog.text_table_files["custom"] = "res://tests/unit/text_catalog_fixture.tres"
 	assert_eq(catalog.load_text("custom/example"), {"format": "qst", "value": 42},
 		"按前缀加载配置的文本表")
-	var fallback_catalog := ResourceCatalog.new()
+	var fallback_catalog := _new_catalog()
 	fallback_catalog.text_table_fallback = "res://tests/unit/text_catalog_fixture.tres"
 	assert_eq(fallback_catalog.load_text("custom/example"), {"format": "qst", "value": 42},
 		"未指定前缀时加载配置的默认表")
@@ -345,7 +364,7 @@ func test_text_tables_use_configured_paths() -> void:
 
 
 func test_translation_and_source_index_are_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	catalog.text_source_provider = FixtureTextSourceProvider
 	catalog.text_translation = Translation.new()
 	catalog.text_translation.locale = "zh_CN"
@@ -365,14 +384,14 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 
 
 func test_missing_text_startup_configuration_is_reported() -> void:
-	var no_provider := ResourceCatalog.new()
+	var no_provider := _new_catalog()
 	no_provider.island_rules = AssetCatalog.island_rules
 	no_provider.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_provider.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
 	no_provider.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
 	add_child_autofree(no_provider)
 	assert_push_error("Text source provider is not configured")
-	var no_translation := ResourceCatalog.new()
+	var no_translation := _new_catalog()
 	no_translation.island_rules = AssetCatalog.island_rules
 	no_translation.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_translation.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
@@ -380,7 +399,7 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
-	var no_origins := ResourceCatalog.new()
+	var no_origins := _new_catalog()
 	no_origins.island_rules = AssetCatalog.island_rules
 	no_origins.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_origins.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
@@ -392,7 +411,7 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 
 
 func test_sprite_index_is_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_false(catalog.sprite_exists("fixture/frame-000"), "缺少索引时报错")
 	assert_push_error("Sprite index provider is not configured")
 	catalog.sprite_index_provider = FixtureSpriteIndexProvider
@@ -406,7 +425,7 @@ func test_sprite_index_is_supplied_by_content() -> void:
 
 
 func test_dynamic_npc_dialogue_sources_are_supplied_by_content() -> void:
-	var catalog := ResourceCatalog.new()
+	var catalog := _new_catalog()
 	assert_eq(catalog.npc_dialogue_source(27), "", "缺少对白来源提供者时报错")
 	assert_push_error("NPC dialogue provider must implement dialogue_source(npc_id)")
 	catalog.npc_dialogue_provider = FixtureNpcDialogueProvider

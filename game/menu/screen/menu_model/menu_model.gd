@@ -6,7 +6,7 @@ class_name MenuModel
 ## Member projections never mutate progress or invent missing individual/resource values.
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
-const Book = preload("res://engine/data/book_records/book_records.gd")
+const Book = preload("res://game/collection/book_records/book_records.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
