@@ -4,6 +4,7 @@ extends Panel
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 
 @export var content_height := 59.0:
 	set(value):
@@ -42,7 +43,7 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	row["quantity"] = maxi(1, quantity)
 	var explanation := MenuModel.native_item_explanation(row,
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
-	var item_name := ItemDefinition.display_name(assets, record)
+	var item_name := ItemText.display_name(assets, record)
 	_present(row, category, item_name, explanation,
 		SlotGrade.of(int(record.grade_index), false),
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))

@@ -6,6 +6,21 @@ const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+
+
+class FixtureItemText:
+	func text_message(source: String, key: String) -> String:
+		return "%s:%s" % [source, key]
+
+
+func test_item_name_uses_the_record_source() -> void:
+	var record := ItemDefinition.new()
+	var assets := FixtureItemText.new()
+	record.name_record = "item_skill.42"
+	assert_eq(ItemText.display_name(assets, record), "common/item_skill.dat:item_skill.42")
+	record.name_record = "item_basic.3"
+	assert_eq(ItemText.display_name(assets, record), "common/item_basic.dat:item_basic.3")
 
 
 func _item(group: int, index: int) -> Dictionary:

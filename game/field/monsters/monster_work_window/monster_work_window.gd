@@ -14,6 +14,7 @@ const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
@@ -101,7 +102,7 @@ func _monster_name(species: MonsterDefinition, nickname: int) -> String:
 
 
 func _item_name(record: ItemDefinition) -> String:
-	return ItemDefinition.display_name(_assets, record)
+	return ItemText.display_name(_assets, record)
 
 
 func _inventory() -> Dictionary:

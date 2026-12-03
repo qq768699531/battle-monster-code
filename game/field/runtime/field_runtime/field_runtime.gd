@@ -1,5 +1,6 @@
 extends Node2D
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 
 ## 可行动状态（地图）的总控：驱动 Story、角色绘制、镜头、HUD、菜单与战斗的切换。
 ## 对应原生 Field_Basic / Map_* / Evt_* 这一层；具体规则由 story.gd 与各模型脚本承担，
@@ -431,7 +432,7 @@ func _present_item_obtained(item_id: int, count: int, icon_frame: int) -> void:
 	var record: ItemDefinition = catalog.item(item_id)
 	if record == null:
 		return
-	var item_name := ItemDefinition.display_name(_assets, record)
+	var item_name := ItemText.display_name(_assets, record)
 	MessageStack.push_item(item_name, count, icon_frame, int(record.grade_index))
 
 
