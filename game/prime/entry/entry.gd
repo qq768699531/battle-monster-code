@@ -1037,38 +1037,44 @@ func _apply_island_results() -> void:
 func _enter_island(request: Dictionary) -> void:
 	if _field != null:
 		return
-	_apply_island_state(request)
-	_current_island_id = str(request.get("island_id", ""))
 	var slot := int(_runtime.save_slot_selected)
 	if slot not in [0, 1] or slot >= _runtime.save_slots.size() or \
 			not _runtime.save_slots[slot]:
 		_runtime.set_warning(1, "没有可用的存档槽，无法打开未知岛地图；本次访问已记录。")
 		return
+	var blocked := _market_slot_error(slot)
+	if not blocked.is_empty():
+		_runtime.set_warning(1, blocked)
+		return
+	var save_error := _apply_island_state(request)
+	if save_error != OK:
+		_runtime.set_warning(1, "未知岛状态保存失败：%s；无法进入，本次访问已记录。" %
+			error_string(save_error))
+		return
 	if not _start_field(slot, request):
 		_runtime.set_warning(1, "未知岛地图加载失败；本次访问已记录。")
 		return
+	_current_island_id = str(request.get("island_id", ""))
 	_close_prime_for_field()
 
 
 ## 进岛时把「岛的状态」落到存档：先让岛群内部互相可通行（原生 `Map_warpIsEnable` 只拦没开放的
 ## 目标图），再按回包那 25 位换上对方的每日宝箱（原生 `Map_boxSetData`）。改完写盘。
-func _apply_island_state(request: Dictionary) -> void:
+func _apply_island_state(request: Dictionary) -> int:
 	var slot := int(_runtime.save_slot_selected)
 	if slot not in [0, 1]:
-		return
+		return ERR_INVALID_PARAMETER
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") == "error":
-		return
+		return int(saved.get("error", ERR_FILE_CANT_READ))
 	var progress: Dictionary = saved.get("progress", {})
 	if progress.is_empty():
-		return
+		return ERR_INVALID_DATA
 	Story.enable_island_cluster(progress)
 	var bits := int(request.get("boxes", -1))
 	if bits >= 0:
 		Story.apply_island_boxes(progress, bits)
-	var save_error: int = _save_store.save(slot, progress)
-	if save_error != OK:
-		push_error("未知岛状态写盘失败：%s" % error_string(save_error))
+	return _save_store.save(slot, progress)
 
 
 ## 野外接管后 `_process` 只推进野外、不再 tick Prime 运行时：模态相位与网络页状态必须在这里
