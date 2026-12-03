@@ -4169,13 +4169,13 @@ func _save_from_event(snapshot: Dictionary = {}) -> void:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
 	# 岛图不经此出口写盘，避免把整槽位置改成岛图；宝箱事务单独保存原位置和奖励快照。
-	var map_id := int(snapshot.get("mapId", story.progress.get("mapId", -1)))
+	var map_id := int(snapshot["mapId"] if not snapshot.is_empty() else story.progress["mapId"])
 	if Story.is_island_map(map_id):
 		return
 	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
-	var error: int = _store.save(int(state.get("slot", 0)), state)
+	var error: int = _store.save(int(state["slot"]), state)
 	if error != OK:
 		note = "原指令 34 的自动存档失败：%s；原存档保留。" % error_string(error)
 
