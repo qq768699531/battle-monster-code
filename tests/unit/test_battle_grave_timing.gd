@@ -23,3 +23,15 @@ func test_grave_stays_deferred_until_the_action_ends() -> void:
 	action.graves[2] = true
 	action.clear_effects()
 	assert_true(action.graves.has(2), "行动没播完就不能提前换墓碑")
+
+
+func test_healing_hit_updates_display_without_damage_pose() -> void:
+	var action: Node = SCENE.instantiate()
+	add_child_autofree(action)
+	var display := [{"hp": 50, "max_hp": 100, "speed": 10, "direction": 1}]
+	action.reset_poses(display)
+	action.play([{"actor": 0, "action": 0, "frame": 0,
+		"hits": [{"target": 0, "damage": -20, "critical": false}]}], display, [{}])
+	assert_eq(int(display[0].hp), 70)
+	assert_eq(int(action.popups[0].damage), -20)
+	assert_eq(int(action.poses[0].action), 0, "治疗不播放受击姿态")

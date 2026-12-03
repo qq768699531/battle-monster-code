@@ -7,6 +7,40 @@ extends "res://tests/unit/gut_case.gd"
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
 
 
+class StubBattle extends RefCounted:
+	var result := "won"
+	var _random := Callable()
+
+
+class SettlementPresentation extends RefCounted:
+	var catalog := GameplayData.new()
+
+
+class FixtureBattleView extends "res://game/battle/presentation/battle_view/battle_view.gd":
+	var failure_message := ""
+	var exit_action := Callable()
+
+	func _set_note(text: String) -> void:
+		failure_message = text
+
+	func _button(_x: float, _text: String, callback: Callable, _enabled := true) -> void:
+		exit_action = callback
+
+	func _clear_buttons() -> void:
+		pass
+
+	func _refresh_display() -> void:
+		pass
+
+
+class FailedActionBattle extends RefCounted:
+	var actor := 0
+	var balls := [{}]
+
+	func act(_action: String, _target: int, _frames: Dictionary, _segments: Dictionary) -> Dictionary:
+		return {"ok": false, "error": "动作数据缺失"}
+
+
 class StubCatalog:
 	func item(_id: int) -> ItemDefinition:
 		return null
@@ -25,6 +59,47 @@ class StubSettlement:
 
 	func shown_money() -> int:
 		return 0
+
+
+func test_invalid_settlement_offers_title_without_completing_battle() -> void:
+	var original: Resource = AssetCatalog.battle_drop_tables
+	AssetCatalog.battle_drop_tables = null
+	var view := FixtureBattleView.new()
+	var actions := Control.new()
+	actions.name = "Actions"
+	view.add_child(actions)
+	view.battle = StubBattle.new()
+	view._presentation = SettlementPresentation.new()
+	view.phase = "result"
+	var completions := []
+	var exits := []
+	view.completed.connect(func(outcome: Dictionary) -> void: completions.append(outcome))
+	view.title_requested.connect(func(outcome: Dictionary) -> void: exits.append(outcome))
+	view._open_result()
+	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_eq(view.phase, "settlement_error")
+	assert_string_contains(view.failure_message, "读取存档")
+	assert_true(actions.visible)
+	assert_true(view.exit_action.is_valid())
+	view.press("Enter")
+	assert_eq(exits.size(), 1)
+	assert_eq(completions.size(), 0, "配置失败不能伪造胜利结算")
+	view.free()
+	AssetCatalog.battle_drop_tables = original
+
+
+func test_failed_action_offers_title_instead_of_freezing() -> void:
+	var view := FixtureBattleView.new()
+	var actions := Control.new()
+	actions.name = "Actions"
+	view.add_child(actions)
+	view.battle = FailedActionBattle.new()
+	view.phase = "command"
+	view._run("skill", 0)
+	assert_eq(view.phase, "settlement_error")
+	assert_string_contains(view.failure_message, "动作数据缺失")
+	assert_true(view.exit_action.is_valid())
+	view.free()
 
 
 func test_drop_list_scrolls_with_up_down() -> void:

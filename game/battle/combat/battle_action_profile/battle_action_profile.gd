@@ -36,10 +36,6 @@ static func clip_actions(species_id: int) -> Array[int]:
 	return BattleSpeciesTable.clip_actions(species_id)
 
 
-## 是否由玩家选择技能目标；不选目标不意味着技能是防御动作。
-static func skill_selects_target(species_id: int) -> bool:
-	return BattleSpeciesTable.skill_selects_target(species_id)
-
-
-static func skill_cooldown(species_id: int) -> int:
-	return BattleSpeciesTable.skill_cooldown(species_id)
+## 原生 `Battle_Monster_procTarget`：低位是目标阵营，0x20／0x40 为单体／全体。
+static func skill_target_flags(species_id: int) -> int:
+	return BattleSpeciesTable.skill_target_flags(species_id)

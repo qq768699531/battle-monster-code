@@ -3,12 +3,12 @@ class_name BattleSpeciesTable
 ## 每个战斗物种的动作分段：本体按顺序播哪几段 `animation_id`、每段在哪一帧命中、
 ## 什么时候生成分身、技能附带什么状态码。
 ##
-## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`），
-## 由解包仓库的 `tools\export_battle_species.py` 合并伪代码与技能配置生成：
+## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`／
+## `_procTarget`），由解包仓库的 `tools\export_battle_species.py` 生成：
 ##
 ##     species = {
 ##       6: {"attack": [segment], "skill": [segment], "status": 0,
-##           "skill_select_target": true, "skill_cooldown": 1},
+##           "skill_target_flags": 33},
 ##     }
 ##     segment = {
 ##       "animation": 14 | 15 | 20 | …,           # 原生 `animation_id`
@@ -29,6 +29,8 @@ class_name BattleSpeciesTable
 const VARIANT_OFFSET := 1000
 ## 命中记录里没有 `skill_code` 时的返回值（原生技能码只到 0x31，负数不会与真实值冲突）。
 const SKILL_CODE_UNRECORDED := -1
+const DEFAULT_SKILL_TARGET_FLAGS := 33
+const SKILL_TARGET_FLAGS := [33, 34, 65, 66]
 
 @export var species: Dictionary = {}
 
@@ -74,20 +76,15 @@ func skill_configuration_error() -> String:
 		var record: Variant = species[id]
 		if not record is Dictionary:
 			return "Invalid battle species record: %s" % id
-		if record.has("skill_select_target") and not record["skill_select_target"] is bool:
-			return "Invalid skill target selection: %s" % id
-		if record.has("skill_cooldown") and \
-				(not record["skill_cooldown"] is int or record["skill_cooldown"] < 1):
-			return "Invalid skill cooldown: %s" % id
+		if record.has("skill_target_flags") and \
+				(not record["skill_target_flags"] is int or \
+				not SKILL_TARGET_FLAGS.has(record["skill_target_flags"])):
+			return "Invalid skill target flags: %s" % id
 	return ""
 
 
-static func skill_selects_target(species_id: int) -> bool:
-	return record(species_id).get("skill_select_target", true)
-
-
-static func skill_cooldown(species_id: int) -> int:
-	return record(species_id).get("skill_cooldown", 1)
+static func skill_target_flags(species_id: int) -> int:
+	return record(species_id).get("skill_target_flags", DEFAULT_SKILL_TARGET_FLAGS)
 
 
 ## 攻击／技能的播放分段（按顺序）。

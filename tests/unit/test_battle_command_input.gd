@@ -13,9 +13,11 @@ class TargetSelectionView:
 	extends "res://game/battle/presentation/battle_view/battle_view.gd"
 
 	var executed := false
+	var executed_target := -1
 
-	func _run(_action: String, _chosen_target: int) -> void:
+	func _run(_action: String, chosen_target: int) -> void:
 		executed = true
+		executed_target = chosen_target
 
 	func _clear_buttons() -> void:
 		pass
@@ -85,4 +87,14 @@ func test_skill_target_selection_uses_species_configuration() -> void:
 	page._choose("skill")
 	assert_false(page.executed, "默认技能不直接执行")
 	assert_eq(page.phase, "target", "默认技能进入目标选择")
+	page.phase = "command"
+	model.balls[5].species = 32
+	page._choose("skill")
+	assert_false(page.executed, "单体友方技能进入选择")
+	assert_eq(page._target_candidates(), [3, 4, 5], "选择同伴而非敌方")
+	page.phase = "command"
+	model.balls[5].species = 4
+	page._choose("skill")
+	assert_true(page.executed, "全体友方技能直接执行")
+	assert_eq(page.executed_target, 3, "全体友方首目标来自友方候选")
 	page.free()

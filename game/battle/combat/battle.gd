@@ -95,12 +95,10 @@ const SLOW_CODES := [38, 39, 40]
 const SLOW_VALUES := [30, 50, 70]
 ## 状态码 35（原生 `case 0x23`）：不打伤害，把**目标**的这 17 个槽清空（毒 27–29、6、8、1、
 ## 护盾 9–11、回复 2–5、封印 7、减伤 24–26），随后给槽 0 写一条「持续 29」的计数。
-## 槽 0 的消费者没定位到（它紧挨着 `cooldown`），所以这里只做清槽。
+## 槽 0 的消费者没定位到，所以这里只做清槽。
 const CLEAR_STATUS := 35
 const CLEAR_CODES := [27, 28, 29, 6, 8, 1, 9, 10, 11, 2, 3, 4, 5, 7, 24, 25, 26]
-## 状态码 36／37／49（原生 `case 0x24／0x25／0x31`）：`Param_dmgBASIC2(目标, |percent|, n20)`，
-## 伤害是**目标当前 HP 的百分比**；只要攻击方 HP 非 0 就按同一数值再打自己一次（`LABEL_21` 第二支）。
-## 49 会先把目标的 `direction_code` 翻转。判定用的暴击倍率同 `Param_atk2CRITICAL`，本模型不叠暴击。
+## 状态码 36／37／49 消费预先计算的伤害／治疗池；49 会先翻转目标朝向。
 const PERCENT_HP_CODES := [36, 37, 49]
 const FLIP_DIRECTION := 49
 ## `Param_dmgPOISON` 的等级 → 百分比表（行 = 三段槽 27／28／29，列 = |槽 id| 1／2／3）：
@@ -324,7 +322,6 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 		"sp": max_sp,
 		"max_sp": max_sp,
 		"speed": stats[5],
-		"cooldown": 0,
 		"direction": 0,
 		"statuses": {},
 		# 原生 `Ball_stdSet...` 把 `feel_value` 取记录值、`food_value` 写死 100；
@@ -364,7 +361,7 @@ static func revive_item_id() -> int:
 ## 100, 100, 100, 100)` 把流派按 -1 保留、速度／HP／SP 都按 100% 回满，再 `Object_objANI(obj, 0)`
 ## 回待机；`Battle_Die_mRun` 的 4／8 段随后 `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`，
 ## 也就是「复活后这场战斗继续」，而不是回标题。`Ball_stdInit` 不碰 `Param` 效果槽，所以这里
-## 也不清 `guard`／`cooldown`。
+## 也不清 `guard`。
 func revive() -> bool:
 	if result != "lost":
 		return false
@@ -548,6 +545,30 @@ func targets() -> Array[int]:
 	return output
 
 
+## `Battle_Target_init` 用目标标志选敌／友，诱惑会交换阵营；友方列表始终包含行动者。
+func action_targets(action: String) -> Array[int]:
+	var flags := BattleActionProfile.skill_target_flags(int(balls[actor]["species"])) \
+		if action == "skill" else BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
+	var friendly := (flags & 0x1f) == 2
+	var charmed: bool = balls[actor].get("statuses", {}).has(StatusEffect.Code.CHARM)
+	var output: Array[int] = []
+	for index in range(balls.size()):
+		if balls[index].is_empty() or int(balls[index]["hp"]) <= 0:
+			continue
+		var same_side := (index < 3) == (actor < 3)
+		if same_side == (friendly != charmed):
+			if friendly or index != actor:
+				output.append(index)
+	if friendly and not output.has(actor):
+		output.append(actor)
+	if not friendly and output.is_empty() and charmed:
+		for index in range(balls.size()):
+			if not balls[index].is_empty() and int(balls[index]["hp"]) > 0 and \
+					(index < 3) != (actor < 3):
+				output.append(index)
+	return output
+
+
 func select_actor() -> void:
 	if balls.slice(3).all(func(ball: Dictionary) -> bool: return ball.is_empty() or int(ball["hp"]) == 0):
 		result = "lost"
@@ -585,18 +606,19 @@ func select_actor() -> void:
 func auto_action() -> Dictionary:
 	assert(result == null)
 	var ball: Dictionary = balls[actor]
-	var candidates := targets()
 	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
 	# （普攻或防御），不会选技能。
 	if ball.get("statuses", {}).has(StatusEffect.Code.CONFUSION):
+		var candidates := action_targets("attack")
 		return {"action": "guard" if _roll(2) != 0 else "attack",
 			"target": candidates[_roll(candidates.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
-	var may_cast := skill_available(ball) and \
-		int(ball["ai_target_group"]) == AiTargetGroup.NONE
+	var may_cast := skill_available(ball)
+	var action := "skill" if may_cast and _roll(2) != 0 else "attack"
+	var candidates := action_targets(action)
 	return {
-		"action": "skill" if may_cast and _roll(2) != 0 else "attack",
+		"action": action,
 		"target": candidates[_roll(candidates.size())],
 	}
 
@@ -730,6 +752,20 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool) -> in
 	if int(attacker["priority"]) > 0:
 		damage = damage * int(attacker["priority"]) / 100
 	return damage if hit else 0
+
+
+## `Param_dmg2BASIC` 的友方目标把技能攻击值写入治疗池，不走命中掷骰或防御扣减。
+func _skill_healing(attacker: Dictionary, defender: Dictionary) -> int:
+	var stats: Array = attacker["stats"]
+	var value := effective_stat(attacker, 2) + int(int(stats[2]) * _roll(3) / 100)
+	var percent := _active_attack(attacker, true)
+	if int(defender.kind) in [0, 1]:
+		percent += int(attacker.passives[4 + int(defender.kind)])
+	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
+		percent += int(attacker.passives[6])
+	if int(attacker.get("food", ItemEffect.FOOD_MAX)) == 0:
+		percent /= 2
+	return int(value * maxi(0, percent) / 100)
 
 
 ## 原生 `Param_dmg1BASIC` 里的被动分支（普攻命中时，按代码顺序）：
@@ -892,7 +928,7 @@ static func _feel_on_death(ball: Dictionary, previous_hp: int) -> void:
 
 
 static func skill_available(ball: Dictionary) -> bool:
-	return int(ball.cooldown) == 0 and int(ball.sp) > 0 and \
+	return int(ball["ai_target_group"]) == AiTargetGroup.NONE and int(ball.sp) > 0 and \
 		not ball.get("statuses", {}).has(StatusEffect.Code.SEAL)
 
 
@@ -921,8 +957,10 @@ func _status_hit(attacker_index: int, target_index: int, code: int) -> Dictionar
 	if code == StatusEffect.Code.SEAL and _roll(100) < int(balls[target_index].passives[53]):
 		receiver = attacker_index
 	var ball: Dictionary = balls[receiver]
-	# `Param_dmg2SKILL` 的 `switch`：`id = 6 × 相性档 − 3`；中毒槽的强度取施加瞬间的 HP 且只涨不落。
-	_apply_slot(ball, code, 3 if _strength(balls[attacker_index], balls[receiver]) == 1 else -3,
+	# 友方增益 12–17 固定 id 1，18–20 固定 id 3；其他状态按相性取档。
+	var status_id := 1 if code >= 12 and code <= 17 else 3 if code >= 18 and code <= 20 else \
+		3 if _strength(balls[attacker_index], balls[receiver]) == 1 else -3
+	_apply_slot(ball, code, status_id,
 		int(ball.hp) if StatusEffect.POISON_CODES.has(code) else 0)
 	var tick := 0
 	if StatusEffect.POISON_CODES.has(code):
@@ -1052,29 +1090,42 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## 递减点（`Param_activeIsNext/IsContinue/IsEffAni` 只服务绘制），槽只会被治疗道具（`Ball_stdUse`
 ## 的 `Param_activeInit`）、`0x23` 全清、阵亡清理（`Battle_objNextPosition`）与 `Param_dmgFREEZE`
 ## 清掉；中毒档位由 `Param_dmgPOISON` 自己递减。所以这里不再逐回合动 `ball.statuses`。
-## 状态码 36／37／49 的命中：`Param_dmgBASIC2(目标, |percent|, n20)` = 「先 `Param_dmgFREEZE`
-## 再 `Param_dmgBASIC`」，而 `Param_dmgBASIC` 的伤害是 `percent × 目标当前 HP / 100`；`LABEL_21`
-## 的第二支在攻击方 HP 非 0 时对**攻击方自己**再算一次同样的伤害。49 先把目标的朝向翻转。
-func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int) -> Array:
+## `Param_dmgBASIC2` 消费目标的 PINFO 伤害／治疗池；施术者的池非空时也消费一次。
+func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
+		pool: Dictionary, healing_pool: Dictionary) -> Array:
 	var defender: Dictionary = balls[target_index]
 	if code == FLIP_DIRECTION:
 		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
-	_freeze(defender)
 	var output: Array = []
-	for index: int in [target_index, attacker_index]:
-		# 第二支的条件是「攻击方 HP 或吸血池非 0」；本工程没有吸血池，按 HP 判。
-		if index == attacker_index and int(balls[index].hp) == 0:
+	for pass_index in 2:
+		var index := target_index if pass_index == 0 else attacker_index
+		var damage_budget := int(pool.get(index, balls[index].get("pending", 0)))
+		var healing_budget := int(healing_pool.get(index, balls[index].get("drain", 0)))
+		if pass_index == 1 and damage_budget <= 0 and healing_budget <= 0:
 			continue
 		var ball: Dictionary = balls[index]
-		if int(ball.hp) == 0:
-			continue
-		var damage := int(ball.hp) * absi(percent) / 100
-		if ball.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
-			damage = 1
+		_freeze(ball)
+		var damage := damage_budget * absi(percent) / 100
+		var healing := healing_budget * absi(percent) / 100
+		pool[index] = damage_budget - damage
+		healing_pool[index] = healing_budget - healing
+		ball["pending"] = int(pool[index])
+		ball["drain"] = int(healing_pool[index])
 		var previous := int(ball.hp)
-		ball.hp = previous - damage
+		ball.hp = maxi(0, previous - damage)
 		_feel_on_death(ball, previous)
-		output.append({"target": index, "damage": damage, "critical": false, "speed_loss": 0})
+		var damage_applied := previous - int(ball.hp)
+		if damage_applied > 0:
+			output.append({"target": index, "damage": damage_applied,
+				"critical": false, "speed_loss": 0})
+		var after_damage := int(ball.hp)
+		ball.hp = mini(int(ball.max_hp), int(ball.hp) + healing)
+		var healing_applied := int(ball.hp) - after_damage
+		if healing_applied > 0:
+			output.append({"target": index, "damage": -healing_applied,
+				"critical": false, "speed_loss": 0})
+		elif damage_applied == 0:
+			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0})
 	return output
 
 
@@ -1096,14 +1147,13 @@ func _freeze(defender: Dictionary) -> void:
 ## 原生 `Battle_Delay_Proc`：行动后 `Ball_stdSPEED(ball, -200, 0)`，被动 65 掷中时不减速
 ## （`Param_atkPASSIVE(…, 65)`）。开头先消费 `ext[539]`：非 0 就清 0 并**直接返回**（`0x34ade`／
 ## `0x34ae2`），连 `ext[536]` 自减与 34 个主动状态槽的 tick（`0x34b16` 起）都跳过——本模型的
-## `cooldown` 与 `ai_target_group` 自减写在同一段里，所以抢先行动这一手也不扣冷却、不减目标组计数。
+## 抢先行动这一手不减目标组计数。
 func _delay(ball: Dictionary) -> void:
 	if int(ball["priority"]) > 0:
 		ball["priority"] = 0
 		return
 	if _roll(100) >= int(ball.passives[65]):
 		ball.speed = maxi(0, int(ball.speed) - 200)
-	ball.cooldown = maxi(0, int(ball.cooldown) - 1)
 	if int(ball["ai_target_group"]) > 0:
 		ball["ai_target_group"] = int(ball["ai_target_group"]) - 1
 
@@ -1412,7 +1462,8 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 				continue
 			plan.append({"start": offset + int(clone["frame"]), "action": clone_clip,
 				"frames": frames, "dash": int(clone["dash"]),
-				"dash_addend": int(clone["dash_addend"]), "all": bool(clone["all"])})
+				"dash_addend": int(clone["dash_addend"]), "all": bool(clone["all"]),
+				"skip_first": bool(clone.get("skip_first", false))})
 		offset += count
 	return plan
 
@@ -1435,6 +1486,8 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 			continue
 		var dash := dash_offset(direction, step, int(clone["dash"]), int(clone["dash_addend"]))
 		var clone_targets_for_clone: Array = clone_targets if bool(clone["all"]) else [action_target]
+		if bool(clone.get("skip_first", false)):
+			clone_targets_for_clone = clone_targets_for_clone.slice(1)
 		for clone_target: int in clone_targets_for_clone:
 			output.append({"origin": actor_index, "target": clone_target,
 				"action": int(clone["action"]), "frame": step,
@@ -1452,6 +1505,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		return {"ok": false, "error": "无效行动"}
 	var actor_index := actor
 	var ball: Dictionary = balls[actor_index]
+	var candidates: Array[int] = []
+	if action != "guard":
+		candidates = action_targets(action)
 	# 原生 `Battle_Delay_init` → `Battle_Delay_Proc`：出手前先 tick 主动状态槽。
 	# 技能（行动类型 2）只 tick 14–17，普攻（1）只 tick 12／13，其余槽两种都 tick；
 	# 25、27–30 在这条函数里不 tick（毒槽由 `Param_dmgPOISON` 自己递减）。
@@ -1461,13 +1517,11 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		return {"ok": false, "error": "原技能冷却中或SP不足" if not ball.statuses.has(StatusEffect.Code.SEAL) else "技能被封印"}
 	# 原生 `Battle_Attack_init`／`Battle_Attack_mRun`：`ext[539]` 非 0 时目标与镜头
 	# 都取 `obj+264`，玩家在目标面板选的都不算。
-	if action != "guard" and int(ball["priority"]) > 0:
+	var designated := action == "attack" and int(ball["priority"]) > 0 and _designated_alive(ball)
+	if designated:
 		target = int(ball["designated_target"])
-	# 原生 `Battle_objARMY`／`Battle_objENEMY`：诱惑（槽 8）把目标换到自己一侧。
-	if action != "guard" and ball.get("statuses", {}).has(StatusEffect.Code.CHARM):
-		target = _charm_target(actor_index, target)
-	if action != "guard" and not targets().has(target):
-		return {"ok": false, "error": "目标不在原有效敌方候选中"}
+	if action != "guard" and not designated and not candidates.has(target):
+		return {"ok": false, "error": "目标不在有效候选中"}
 
 	var species := combat_species(int(ball["species"]))
 	var animation_species := int(ball.species)
@@ -1499,28 +1553,41 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	# 分身的敌人名单在**行动开始时**就固定（原生 `BattleData + 20676` 那张目标表由
 	# `Battle_Attack_init`／`Battle_Skill_init` 建档，中途死人也不会缩短循环次数），
 	# 所以要在结算任何命中之前取，不能边走时间轴边问 `targets()`。
-	var clone_targets: Array = targets() if action != "guard" else []
+	var clone_targets: Array = candidates
 
 	var hits_all := _hits_all(segments)
-	var attack_targets: Array = targets() if hits_all else [target]
+	var target_flags := BattleActionProfile.skill_target_flags(species) if skill else \
+		BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
+	var target_all := skill and (target_flags & 0x60) == 0x40
+	if target_all:
+		for segment: Dictionary in segments:
+			for clone: Dictionary in segment["clones"]:
+				if bool(clone.get("skip_first", false)):
+					target = candidates[0]
+	var attack_targets: Array = candidates if hits_all or target_all else [target]
 	# 物种的技能码（原生 `Battle_Monster_procSkill` 的返回值 = `Param_dmg2SKILL` 的 `n0x31`）：
 	# 它既是 `Param_dmg2SKILL` 的 `switch` 键，也是这条状态占的主动效果槽号。
 	var status_code := BattleActionProfile.status(species) if skill else 0
 	var status_only := MODELED_STATUS.has(status_code)
 	var percent_hp := PERCENT_HP_CODES.has(status_code)
 	var pool: Dictionary = {}
-	if action != "guard" and not status_only and not percent_hp:
+	var healing_pool: Dictionary = {}
+	if action != "guard" and not status_only:
 		for index in attack_targets:
-			pool[index] = _base_damage(ball, balls[index], skill)
+			if skill and (target_flags & 3) == 2:
+				pool[index] = int(balls[index].get("pending", 0))
+				healing_pool[index] = maxi(int(balls[index].get("drain", 0)),
+					_skill_healing(ball, balls[index]))
+			else:
+				pool[index] = _base_damage(ball, balls[index], skill)
+				healing_pool[index] = int(balls[index].get("drain", 0))
 	_delay(ball)
 	if skill:
-		# 冷却步数由物种技能配置提供，默认一步。
-		ball["cooldown"] = BattleActionProfile.skill_cooldown(species)
 		ball["sp"] = int(ball["sp"]) - 1
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`
 		# 写成这一手的目标组（`0x34e16` 单体 1／`0x34de8` 全体 2），随后被动 64 掷中就把刚写的
 		# 清回 0（`0x34dfe` → `0x34e20`）。
-		ball["ai_target_group"] = AiTargetGroup.ALL if hits_all else AiTargetGroup.SINGLE
+		ball["ai_target_group"] = AiTargetGroup.ALL if target_all else AiTargetGroup.SINGLE
 		if _roll(100) < int(ball.passives[SKILL_BACKOFF_PASSIVE]):
 			ball["ai_target_group"] = AiTargetGroup.NONE
 
@@ -1544,14 +1611,14 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			for hit: Dictionary in timeline[index]["hits"]:
 				if int(hit["frame"]) != int(timeline[index]["counter"]):
 					continue
-				var hit_targets: Array = targets() if bool(hit["all"]) else [target]
+				var hit_targets: Array = candidates if bool(hit["all"]) else [target]
 				for hit_target: int in hit_targets:
 					if status_only:
 						hits.append(_skill_status_hit(actor_index, hit_target, status_code,
 							BattleActionProfile.skill_code(hit)))
 					elif percent_hp:
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, status_code,
-							int(hit["percent"])))
+							int(hit["percent"]), pool, healing_pool))
 					else:
 						hits.append(_hit(actor_index, hit_target, skill, int(hit["percent"]),
 							pool, bool(hit["behind"])))
@@ -1572,4 +1639,4 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		"攻击" if action == "attack" else "技能" if action == "skill" else "防御"])
 	turns += 1
 	select_actor()
-	return {"ok": true, "steps": steps}
+	return {"ok": true, "steps": steps, "target": target}

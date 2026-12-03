@@ -268,7 +268,6 @@ func test_legacy_suite() -> void:
 	backoff.act("skill", 0, {49: {AniAction.Clip.SKILL: 16, AniAction.Clip.CLONE_B: 3}})
 	var written := int(backoff.balls[3]["ai_target_group"])
 	backoff.actor = 3
-	backoff.balls[3].cooldown = 0
 	backoff.balls[3].sp = int(backoff.balls[3].max_sp)
 	var gated := String(backoff.auto_action()["action"])
 	backoff.balls[3]["ai_target_group"] = Battle.AiTargetGroup.NONE
@@ -460,7 +459,7 @@ func test_legacy_suite() -> void:
 		int(slowed.balls[0].speed) == int(slowed.balls[0].stats[5]) - 50,
 		"the slow status takes 50 speed off the target without damage")
 	# 状态码 35（原生 `case 0x23`）清目标的 17 个槽（毒／封印／护盾／回复／减伤），不动攻防加成槽；
-	# 36／37／49（`LABEL_21`）按目标当前 HP 的百分比打伤害，并对自己再打一次同样的数值。
+	# 36／37／49（`LABEL_21`）按预先计算的伤害／治疗池结算。
 	var purged := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	purged.balls[0].statuses = {
@@ -473,11 +472,11 @@ func test_legacy_suite() -> void:
 		func(_limit: int) -> int: return 0)
 	var target_hp := int(recoil.balls[0].hp)
 	var actor_hp := int(recoil.balls[3].hp)
-	var shares: Array = recoil._percent_hp_hit(3, 0, 36, 50)
+	var shares: Array = recoil._percent_hp_hit(3, 0, 36, 50, {0: 120, 3: 20}, {})
 	assert_eq([shares.size(), target_hp - int(recoil.balls[0].hp),
 		actor_hp - int(recoil.balls[3].hp)],
-		[2, target_hp / 2, actor_hp / 2],
-		"the percent-HP hit damages the target and the caster by the same share")
+		[2, 60, 10],
+		"the hit consumes a percentage of each damage budget, not current HP")
 
 
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
@@ -500,7 +499,6 @@ func test_action_frame_restarts_at_each_segment() -> void:
 		func(_limit: int) -> int: return 0)
 	battle.actor = 3
 	battle.balls[3].sp = 10
-	battle.balls[3].cooldown = 0
 	var skill: Dictionary = battle.act("skill", 0,
 		{0: MonsterAnimation.frame_counts("mon2/m_b_000_1")},
 		{0: MonsterAnimation.segment_frames("mon2/m_b_000_1")})
@@ -548,6 +546,71 @@ func test_charm_redirects_targets_to_the_same_side() -> void:
 	assert_eq([battle._charm_target(3, 0), battle._charm_target(3, 4),
 		battle._charm_target(0, 4), battle._charm_target(0, 1)], [3, 4, 1, 1],
 		"我方被诱惑打我方 0 号，敌方被诱惑打敌方 1 号；已在本侧的不动")
+
+
+func test_skill_target_groups_follow_native_flags() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.balls[3].species = 32
+	battle.balls[4].species = 4
+	battle.actor = 3
+	assert_eq(battle.action_targets("attack"), [0, 1, 2])
+	assert_eq(battle.action_targets("skill"), [3, 4, 5], "单体友方可选择自己")
+	battle.balls[4].hp = 0
+	assert_eq(battle.action_targets("skill"), [3, 5], "倒下的同伴不进入候选")
+	battle.balls[3].statuses[StatusEffect.Code.CHARM] = {"stacks": 1, "remaining": 3}
+	assert_eq(battle.action_targets("skill"), [0, 1, 2, 3], "诱惑交换友方阵营并保留自身")
+	assert_eq(battle.action_targets("attack"), [5], "诱惑下敌方候选排除自己")
+	battle.balls[5].hp = 0
+	assert_eq(battle.action_targets("attack"), [0, 1, 2], "诱惑时没有候选则回退敌方")
+	battle.balls[3].statuses.clear()
+	battle.actor = 5
+	assert_eq(battle.action_targets("skill"), [0, 1, 2], "全体敌方使用同一候选表")
+
+
+func test_allied_skill_applies_only_to_selected_allies() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.balls[3].species = 32
+	battle.balls[4].species = 4
+	battle.balls[5].species = 65
+	battle.actor = 3
+	var result: Dictionary = battle.act("skill", 4, {32: {AniAction.Clip.SKILL: 20}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_true(battle.balls[4].statuses.has(12), "单体增益作用于所选同伴")
+	assert_false(battle.balls[0].statuses.has(12), "敌方不受友方增益")
+	assert_eq(int(battle.balls[4].statuses[12].remaining), 1)
+
+	battle.actor = 5
+	for index in range(3, 6):
+		battle.balls[index].hp = int(battle.balls[index].max_hp) / 2
+	var before := [battle.balls[3].hp, battle.balls[4].hp, battle.balls[5].hp]
+	var healing: Dictionary = battle.act("skill", 3, {65: {AniAction.Clip.SKILL: 20}})
+	assert_true(healing.ok, str(healing.get("error", "")))
+	for index in range(3, 6):
+		assert_true(int(battle.balls[index].hp) > int(before[index - 3]), "全体友方技能治疗每个候选")
+	assert_eq(int(battle.balls[5].ai_target_group), Battle.AiTargetGroup.ALL)
+
+
+func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
+	var battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].species = 106
+	var result: Dictionary = battle.act("skill", 2,
+		{106: {AniAction.Clip.SKILL: 1, AniAction.Clip.CLONE_B: 12, 22: 12, 23: 8}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_eq(int(result.target), 0, "并行分身的本体始终指向首目标")
+	var hit_counts := [0, 0, 0]
+	var cloned_targets: Array = []
+	for step: Dictionary in result.steps:
+		for hit: Dictionary in step.hits:
+			hit_counts[int(hit.target)] += 1
+		for clone: Dictionary in step.get("auxiliary", []):
+			if int(clone.action) == 22 and not cloned_targets.has(int(clone.target)):
+				cloned_targets.append(int(clone.target))
+	assert_eq(hit_counts, [2, 2, 2], "本体和分身每次命中各自的目标")
+	assert_eq(cloned_targets, [1, 2], "第一目标由本体处理，其余由分身处理")
 
 ## 状态槽按行动 tick（原生 Battle_Delay_Proc）：3 → 2 → 1 → 清；12／13 只在普攻后、14–17 只在技能后。
 func test_status_ids_tick_per_action() -> void:

@@ -262,10 +262,13 @@ func _apply_step(step: Dictionary) -> void:
 func _apply_hit(hit: Dictionary) -> void:
 	var index := int(hit.target)
 	# 受击方切受击动作；`revision` 变了 `Pose` 才从头播（同一次受击的后续帧不重头）。
-	poses[index] = {"action": AniAction.Clip.DAMAGED, "frame": 0, "revision": current_step + 1}
+	if int(hit.damage) >= 0:
+		poses[index] = {"action": AniAction.Clip.DAMAGED, "frame": 0, "revision": current_step + 1}
 	# 受击回弹从这个命中步重新计时（原生重播受击动作会让 `same_animation_request_count` 进位）。
-	_recoil_start[index] = current_step
-	_display[index].hp = maxi(0, int(_display[index].hp) - int(hit.damage))
+	if int(hit.damage) >= 0:
+		_recoil_start[index] = current_step
+	_display[index].hp = clampi(int(_display[index].hp) - int(hit.damage), 0,
+		int(_display[index].max_hp))
 	if int(_display[index].hp) <= 0:
 		graves[index] = true
 	_display[index].speed -= int(hit.get("speed_loss", 0))
@@ -291,6 +294,8 @@ func _apply_hit(hit: Dictionary) -> void:
 		# 抖动只属于「暴击且真掉血」（原生 `v9 > 0` 且暴击倍率非 0），MISS 不抖。
 		if damage > 0 and bool(hit.get("critical", false)):
 			hit_shake.emit()
+	elif damage < 0:
+		popups.append({"target": index, "damage": damage, "critical": false})
 	if hit.has("statuses"):
 		_display[index].statuses = hit.statuses.duplicate(true)
 	if not _has_later_hit(index):

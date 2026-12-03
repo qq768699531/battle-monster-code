@@ -32,7 +32,7 @@ signal setting_changed(settings: Dictionary, key: String, previous_value: int)
 signal settlement_drops(settlement: RefCounted)
 
 const Battle = preload("res://game/battle/combat/battle.gd")
-const Resources = preload("res://engine/data/world_resources/world_resources.gd")
+const Resources = preload("res://game/field/world_resources/world_resources.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
@@ -532,6 +532,10 @@ func _open_result() -> void:
 	settlement = Settlement.new(battle, _progress, _presentation.catalog,
 		battle._random, auto_mode, event_drop)
 	if not settlement.configuration_error.is_empty():
+		phase = "settlement_error"
+		_set_note("战斗结算配置错误，无法发放奖励；返回标题后请读取存档。")
+		$Actions.show()
+		_button(200, "返回标题", _exit_to_title)
 		return
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.items_reached.connect(_result_items_reached, CONNECT_ONE_SHOT)
@@ -620,12 +624,17 @@ func _choose(action: String) -> void:
 		_refresh_display()
 		return
 	selected_action = action
+	var candidates: Array[int] = battle.action_targets(action)
+	if candidates.is_empty():
+		_set_note("没有可用目标。")
+		_refresh_display()
+		return
 	if action == "guard" or (action == "skill" and \
-			not BattleActionProfile.skill_selects_target(int(ball.species))):
-		_run(action, battle.targets()[0])
+			(BattleActionProfile.skill_target_flags(int(ball.species)) & 0x60) == 0x40):
+		_run(action, candidates[0])
 		return
 	phase = "target"
-	target = _target_candidates()[0]
+	target = candidates[0]
 	_clear_buttons()
 	_refresh_display()
 
@@ -666,7 +675,7 @@ func _touch_command(key: int) -> void:
 		TouchCode.Pad.LEFT: "ArrowLeft", TouchCode.Pad.RIGHT: "ArrowRight"}
 	if keys.has(key):
 		press(keys[key])
-	elif key == TouchKey.AUTO and not phase in ["loading", "result", "defeat"]:
+	elif key == TouchKey.AUTO and not phase in ["loading", "result", "defeat", "settlement_error"]:
 		# 原生 `BattleCanvas_mKeyPressed:14-59`：AUTO 键在 WIN／DIE 以外的**所有**战斗状态都
 		# 翻转 `BattleData + 24`（`:19` 的 `0x34000000` 掩掉 26／28／29）；MENU／TARGET 那两支
 		# 还要 `SetNext(state, 0)` 让这一手按新状态重来（这里对应 `_next()`）。
@@ -732,6 +741,9 @@ func press(key: String) -> void:
 		# 原生 `Battle_Capture_Action_mKeyPressed`：只有结果窗稳态时 OK 才关窗（相位 4 → -1）。
 		if confirm and not $CaptureBox.is_transitioning():
 			$CaptureBox.close_window()
+	elif phase == "settlement_error":
+		if confirm:
+			_exit_to_title()
 	elif phase == "result":
 		if settlement != null:
 			$Result.handle_key(key)
@@ -767,7 +779,7 @@ func press(key: String) -> void:
 
 func _target_candidates() -> Array[int]:
 	if selected_action not in ["info", "item", "capture"]:
-		return battle.targets()
+		return battle.action_targets(selected_action)
 	var output: Array[int] = []
 	for index in battle.balls.size():
 		var ball: Dictionary = battle.balls[index]
@@ -958,7 +970,13 @@ func _run(action: String, chosen_target: int) -> void:
 	var before: Array = battle.balls.duplicate(true)
 	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames)
 	if not response.get("ok", false):
+		phase = "settlement_error"
+		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
+		$Actions.show()
+		_button(200, "返回标题", _exit_to_title)
+		_refresh_display()
 		return
+	_action_target = int(response.target)
 	_display_balls = battle.balls.duplicate(true)
 	for index in range(before.size()):
 		if before[index].is_empty():

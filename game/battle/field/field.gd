@@ -714,8 +714,11 @@ func _show_popups(popups: Array, balls: Array) -> void:
 		var center := bounds.get_center()
 		# 数字以受击怪物为水平中心，底边贴在怪物上方；`damage_number` 内部按 RISE 逐帧上浮。
 		var number := _next_popup()
-		number.present(Vector2(center.x, bounds.position.y + DamageNumber.RISE[0]), damage,
-			&"critical" if critical else (&"damage" if damage > 0 else &"miss"))
+		number.present(Vector2(center.x, bounds.position.y + DamageNumber.RISE[0]), absi(damage),
+			&"heal" if damage < 0 else &"critical" if critical else \
+			(&"damage" if damage > 0 else &"miss"))
+		if damage < 0:
+			continue
 		# 命中迸发 / MISS 闪光：原生 `Param_atkEFFECT` 把 kind 14 对象放在 `victim.x ± 36`——
 		# `direction_code == 2`（敌方）取 −36、其余（我方）取 +36。`b_effect` 图集重心偏在原点
 		# 右侧 +34，我方又会按 `direction == 1` 水平翻转，所以这 ±36 正好把迸发压回受击者身上。

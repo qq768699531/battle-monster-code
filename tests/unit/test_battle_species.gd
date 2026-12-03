@@ -4,27 +4,26 @@ const BattleActionProfile = preload("res://game/battle/combat/battle_action_prof
 
 
 func test_skill_configuration_comes_from_species_table() -> void:
-	assert_false(BattleActionProfile.skill_selects_target(1062), "变体共享基础物种目标选择")
-	assert_eq(BattleActionProfile.skill_cooldown(62), 2, "内容设置特殊冷却")
-	assert_true(BattleActionProfile.skill_selects_target(42), "未配置时选择目标")
-	assert_eq(BattleActionProfile.skill_cooldown(42), 1, "未配置时冷却一步")
+	assert_eq(BattleActionProfile.skill_target_flags(1062), 65, "变体共享基础物种目标标志")
+	assert_eq(BattleActionProfile.skill_target_flags(32), 34, "读取单体友方目标标志")
+	assert_eq(BattleActionProfile.skill_target_flags(4), 66, "读取全体友方目标标志")
+	assert_eq(BattleActionProfile.skill_target_flags(42), 33, "无回调时使用原生默认值")
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
-	assert_false(BattleActionProfile.skill_selects_target(42), "读取替换表中的目标选择")
-	assert_eq(BattleActionProfile.skill_cooldown(42), 3, "可替换冷却")
+	assert_eq(BattleActionProfile.skill_target_flags(42), 66, "读取替换表中的目标标志")
 	AssetCatalog.battle_species_file = original
 
 
 func test_invalid_skill_configuration_is_reported() -> void:
 	var table := BattleSpeciesTable.new()
-	table.species = {42: {"skill_cooldown": 0}}
-	assert_eq(table.skill_configuration_error(), "Invalid skill cooldown: 42")
-	table.species = {42: {"skill_select_target": 1}}
-	assert_eq(table.skill_configuration_error(), "Invalid skill target selection: 42")
+	table.species = {42: {"skill_target_flags": 0}}
+	assert_eq(table.skill_configuration_error(), "Invalid skill target flags: 42")
+	table.species = {42: {"skill_target_flags": true}}
+	assert_eq(table.skill_configuration_error(), "Invalid skill target flags: 42")
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_invalid.tres"
 	assert_false(BattleSpeciesTable.has(42), "加载时拒绝无效的技能配置")
-	assert_push_error("Invalid skill cooldown: 42")
+	assert_push_error("Invalid skill target flags: 42")
 	AssetCatalog.battle_species_file = original
 
 

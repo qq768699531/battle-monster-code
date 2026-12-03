@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1")
-species = {42: {"attack": [], "skill": [], "status": 0, "skill_cooldown": 0}}
+species = {42: {"attack": [], "skill": [], "status": 0, "skill_target_flags": 0}}
