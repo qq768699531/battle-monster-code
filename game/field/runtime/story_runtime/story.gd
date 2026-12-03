@@ -324,7 +324,7 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 ## 手动存档准入：事件号还在新手教程（`<= 2`）时拒绝存档，做完教程后永久放行。
 ## 事件号随进度写入存档，所以读档后仍然成立（原生 `ParamData.current_event_resource_id` 同理）。
 func save_admitted() -> bool:
-	return int(progress.get("eventId", 0)) > TUTORIAL_LAST_EVENT
+	return int(progress["eventId"]) > TUTORIAL_LAST_EVENT
 
 
 ## 未知岛（97..121）不写盘：进岛是「借某个存档槽开局」的访问会话，在岛上存档会把整槽的
@@ -332,7 +332,7 @@ func save_admitted() -> bool:
 ## 所以这道门是移植侧的口径；野外存档的唯一准入门 `field_runtime.save_blocked()` 读它，
 ## 拒绝时按原生记录给 38（HELP）／198（OPTION）「现在无法存档」。
 func on_island_map() -> bool:
-	return is_island_map(int(progress.get("mapId", 0)))
+	return is_island_map(int(progress["mapId"]))
 
 
 func stable_state() -> Dictionary:
