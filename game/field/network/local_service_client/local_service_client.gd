@@ -19,11 +19,17 @@ var _requests: Dictionary = {}
 
 
 func request_json(operation: String, method: int, path: String,
-		payload: Dictionary = {}, idempotency_key: String = "") -> bool:
+		payload: Dictionary = {}, idempotency_key: String = "",
+		encoded_payload: String = "") -> bool:
+	var encoded_valid := true
+	if not encoded_payload.is_empty():
+		var parser := JSON.new()
+		encoded_valid = method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH] \
+			and parser.parse(encoded_payload) == OK and parser.data is Dictionary
 	if operation.is_empty() or not path.begins_with("/") or path.contains("..") or \
 			(not idempotency_key.is_empty() and (idempotency_key.length() != 32 or \
 			not idempotency_key.is_valid_hex_number(false) or \
-			idempotency_key.to_lower() != idempotency_key)):
+			idempotency_key.to_lower() != idempotency_key)) or not encoded_valid:
 		push_error("Invalid local service operation or path.")
 		response_received.emit(operation, 0, {
 			"error": "invalid_request", "message": "本地服务请求参数无效。",
@@ -45,7 +51,7 @@ func request_json(operation: String, method: int, path: String,
 	var body := ""
 	if method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH]:
 		headers.append("Content-Type: application/json")
-		body = JSON.stringify(payload)
+		body = encoded_payload if not encoded_payload.is_empty() else JSON.stringify(payload)
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var error := request.request(base_url + path, headers, method, body)
