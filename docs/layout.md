@@ -70,6 +70,7 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 配置资源及字段校验位于 `game/field/runtime/story_runtime/music_rules/`。
 未知岛地图范围、日界、货架和宝箱例外由 `content/gameplay_tables/island-rules.tres` 提供，
 规则资源与字段校验位于 `game/field/runtime/story_runtime/island_rules/`，剧情逻辑读取资源目录注入的数据执行。
+线上岛编号的格式和校验位于 `game/prime/network/island_id/`。
 流派选择页的候选物种编号由 `content/resource_catalog/resource_catalog.tscn` 配置，
 游戏逻辑按列表顺序映射流派与图鉴类别。
 属性球图标帧也由资源目录配置，消息栈和菜单模型共用同一映射。

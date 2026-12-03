@@ -17,7 +17,7 @@ extends RefCounted
 ## `Online_Unknown_Log_mKeyPressed`（48 加喜欢确认 317）。
 
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
-const IslandId = preload("res://engine/data/island_id/island_id.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 ## 喜欢列表上限由本地服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
 ## 未知岛的目的地图与落点：原生 `Online_Unknown_Target_mRun` 的进岛分支写
@@ -51,7 +51,7 @@ enum Action {
 const KEY_DIGIT_0 := 100
 const KEY_DIGIT_9 := 109
 const KEY_ADD := 110
-## 编号长度（本地服务分配 11 位，见 `engine/data/island_id/island_id.gd`）。
+## 编号长度（本地服务分配 11 位，见 `game/prime/network/island_id/island_id.gd`）。
 const ISLAND_ID_LENGTH := 11
 
 var open := false

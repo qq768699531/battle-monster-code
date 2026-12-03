@@ -8,7 +8,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
-const IslandId = preload("res://engine/data/island_id/island_id.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
 const IdPad = preload("res://game/prime/pages/island_favorite_view/island_id_pad.gd")

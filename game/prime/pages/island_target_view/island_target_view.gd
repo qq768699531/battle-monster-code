@@ -15,7 +15,7 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
-const IslandId = preload("res://engine/data/island_id/island_id.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const SCENE_PATH := "res://game/prime/pages/island_target_view/island_target_view.tscn"
 
 ## 三种来源的标题（原生 321／322／323，按 `current_state_index_bits` 22／23／24 选）。

@@ -10,7 +10,7 @@ extends Control
 const SELECTED_COLOR := Color(0.0235294, 0.792157, 0.913725)
 const NORMAL_COLOR := Color(0.0980392, 0.392157, 0.521569)
 
-const IslandId = preload("res://engine/data/island_id/island_id.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 @onready var _frame: Control = $Frame
 @onready var _level: Control = $Level
