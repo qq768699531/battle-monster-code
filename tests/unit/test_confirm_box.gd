@@ -53,6 +53,19 @@ func test_ok_form_swaps_to_the_single_confirm_key() -> void:
 		_box.get_node("/root/AssetCatalog").text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK),
 		"确定键文案取原生 85／86 之外的 OK")
 
+
+func test_status_matches_native_message_geometry_and_has_no_actions() -> void:
+	var answers: Array = []
+	_box.confirmed.connect(func() -> void: answers.append(true))
+	_box.chosen.connect(func(_accepted: bool) -> void: answers.append(true))
+	_box.present_status("连接中... -__")
+	assert_eq(_box.window_size, Vector2i(160, 31), "DrawMessage 单行窗高 13 + 18")
+	_box.accept()
+	_box.cancel()
+	assert_true(answers.is_empty(), "等待窗不能由确认／取消提前结束")
+	_box.present_status("第一行\n第二行")
+	assert_eq(_box.window_size, Vector2i(160, 44), "多行仍按 DrawMessage 定高")
+
 ## 通用对话框正文支持原生颜色码：带 `#C5` 的行走 Rich（逐字带色），控制码不进正文。
 func test_body_accepts_native_color_codes() -> void:
 	_box.present_message("#C5任务标题")

@@ -1,6 +1,5 @@
 extends Control
-## Box2 是否确认框：原生 `Menu_win_Box2_DrawSelect`（正文 + 点线 + 是／否）与
-## `Menu_win_Box2_DrawOk`（正文 + 点线 + 一个确定键）两个绘制入口的共用实现。
+## Box2 提示框：共用原生 DrawSelect（是／否）、DrawOk（确定）与 DrawMessage（无按钮）的正文及窗框。
 ##
 ## **组合，不继承窗口**：本页根是普通 `Control`，窗框是子实例 `WindowFrame`（`window_transition.tscn`），
 ## 正文、点线与按键在 `ConfirmBody`（`confirm_body.tscn`）里，`_ready` 交给 `WindowFrame.set_content()`
@@ -10,9 +9,9 @@ extends Control
 ## 宿主仍把本页当窗口用。
 ##
 ## 页脚本继承本件，只传正文与形态；窗框开合、正文折行、点线与按键摆位、光标与落键都在这里：
-## - 窗高：`ConfirmLayout.select_size(width, 折行数)`（两个入口同一个公式，`+33 + n11`）；
+## - 窗高：按绘制入口与折行数交给 `ConfirmLayout`，纯消息不留点线与按键区；
 ## - 正文：`TextLayout.wrap_text` 折行后交给 `text_line_list`，顶在 `(8, 11)`；
-## - 点线：正文末行下 5 px，`x + 4` 起、长 `宽 − 8`、1 px 高；
+## - 确认形态的点线：正文末行下 5 px，`x + 4` 起、长 `宽 − 8`、1 px 高；
 ## - 按键：点线下 5 px、44×16，是／否分别居中于 `宽/4` 与 `3×宽/4`，确定键居中；
 ## - 落键：方向键换光标（`move_selection`），OK 把当前光标当答案（`accept`），CLR 在选择页等价「否」；
 ##   触控/鼠标按到非光标的那颗键只移光标，再按一次才确认（原生按光标分配触控键：选中那颗发 −5，另一颗发 −3／−4）。
@@ -36,8 +35,8 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
-## 两个绘制入口：`DrawOk` 一颗确定键、`DrawSelect` 是／否两颗。
-enum Form { OK, SELECT }
+## `DrawMessage` 只画正文，不接受确认或取消。
+enum Form { OK, SELECT, MESSAGE }
 
 ## 窗宽：原生 `Menu_win_Box2_DrawSelect(&width__0, …)` 的 160；正文按 `宽 − 16` 折行。
 @export var width := 160
@@ -161,6 +160,11 @@ func present_message(text: String) -> void:
 	_present(text, Form.OK, 0)
 
 
+## 原生 `Menu_win_Box2_DrawMessage`：纯正文，供网络连接、加载等尚未完成的操作使用。
+func present_status(text: String) -> void:
+	_present(text, Form.MESSAGE, 0)
+
+
 ## 原生 `Menu_win_Box2_DrawSelect`：一段正文 + 点线 + 是／否。`selected` 默认落在「否」。
 func present_select(text: String, selected: int = 1) -> void:
 	_present(text, Form.SELECT, selected)
@@ -190,7 +194,7 @@ func set_choices_enabled(enabled: bool) -> void:
 
 ## OK／触控确认：确定页直接回报，选择页把当前光标当答案。
 func accept() -> void:
-	if is_transitioning():
+	if _form == Form.MESSAGE or is_transitioning():
 		return
 	if _form == Form.OK:
 		confirmed.emit()
@@ -201,7 +205,7 @@ func accept() -> void:
 ## CLR：选择页等价于「否」（原生 `Battle_Run_mKeyPressed` 的 answer = 0 走回 MENU）；
 ## 确定页与 OK 同义（`Battle_Run_mKeyPressed` 的子状态 1 把 CLR 和 OK 都当推进）。
 func cancel() -> void:
-	if is_transitioning():
+	if _form == Form.MESSAGE or is_transitioning():
 		return
 	if _form == Form.SELECT:
 		chosen.emit(false)
@@ -275,20 +279,21 @@ func _present(text: String, form: Form, selected: int) -> void:
 		var layout := TextLayout.layout(line, UI_THEME.default_font, UI_THEME.default_font_size, 0.0, false)
 		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
 	if not header:
-		window.window_size = ConfirmLayout.select_size(width, lines.size())
+		window.window_size = ConfirmLayout.message_size(width, lines.size()) if form == Form.MESSAGE \
+			else ConfirmLayout.select_size(width, lines.size())
 	_layout_body(lines.size())
 	_lines.present(plain_lines, rich_lines)
 	# `text_line_list` 的行原型最小宽度是 196（给正文页用），不归零会把 160 窗撑开、正文溢出。
 	for index in range(1, _lines.get_child_count()):
 		var row: Control = _lines.get_child(index)
 		row.custom_minimum_size.x = 0.0
-	_divider.visible = true
+	_divider.visible = form != Form.MESSAGE
 	_confirm.visible = form == Form.OK
 	_yes.visible = form == Form.SELECT
 	_no.visible = form == Form.SELECT
 	if form == Form.OK:
 		_confirm.get_node("Choice").present(_assets.text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK), true)
-	else:
+	elif form == Form.SELECT:
 		_refresh_choices()
 
 
