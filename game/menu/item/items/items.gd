@@ -34,6 +34,8 @@ func _select_category(index: int) -> void:
 
 
 func _on_item_focused(index: int) -> void:
+	if index != host.selected_item_index:
+		host.item_actions_open = false
 	host.selected_item_index = index
 	host.item_focus = 1
 	host.item_navigation_open = true

@@ -47,6 +47,30 @@ func test_item_actions_open_on_first_and_scrolled_rows() -> void:
 		assert_true(menu.item_actions_open, "动作菜单保持打开")
 
 
+func test_clicking_another_item_closes_the_actions_menu() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {}
+	for index in range(1, 3):
+		progress["inventory"][str(ItemKind.id_of(ItemKind.Kind.CONSUMABLE, index))] = 1
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	menu.open_selected_item_actions()
+	var grid: Control = menu._pages.items._navigation
+	grid.cell(1).pressed.emit()
+	assert_eq([menu.selected_item_index, menu.item_actions_open], [1, false],
+		"切换到另一个道具时关闭原动作菜单")
+	grid.cell(1).pressed.emit()
+	assert_true(menu.item_actions_open, "再次点击新道具可打开其动作菜单")
+	grid.cell(2).pressed.emit()
+	assert_eq([menu.selected_item_index, menu.item_actions_open], [2, false],
+		"切换到空栏位也关闭动作菜单")
+
+
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
 func test_capacity_item_expands_monster_capacity() -> void:
 	assert_true(Menu.item_actions(_item(ItemKind.Kind.GROUP_7, 8)).has(Menu.ITEM_ACTION_USE),
