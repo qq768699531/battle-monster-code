@@ -65,7 +65,8 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 采矿、摇树等具体动作仍在游戏层。
 地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `game/field/map/map_collision/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。
-地图与战斗的音乐资源号由内容数据提供，按地图组和战斗类型选曲属于游戏逻辑。
+地图与战斗的音乐资源号由内容数据提供，选曲由 `game/field/runtime/story_runtime/story_music.gd` 实现，
+配置资源及字段校验位于 `game/field/runtime/story_runtime/music_rules/`。
 未知岛地图范围、日界、货架和宝箱例外由 `content/gameplay_tables/island-rules.tres` 提供，
 岛屿日界、货架与宝箱规则由游戏逻辑读取资源目录注入的数据执行。
 流派选择页的候选物种编号由 `content/resource_catalog/resource_catalog.tscn` 配置，

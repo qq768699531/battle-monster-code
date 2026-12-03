@@ -1,6 +1,6 @@
 extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
-const MusicRules = preload("res://engine/data/music_rules/music_rules.gd")
+const MusicRules = preload("res://game/field/runtime/story_runtime/music_rules/music_rules.gd")
 
 ## BGM 选择的纯规则：根据事件进度、地图和事件是否结束返回资源号，不修改状态或发出效果。
 ## 宿主负责写事件曲、发出 music 效果；野外切回时读曲号，同一首由音频层去重。

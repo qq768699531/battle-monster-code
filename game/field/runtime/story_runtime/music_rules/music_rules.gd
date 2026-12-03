@@ -1,6 +1,6 @@
 extends Resource
 
-## 地图组和战斗模式使用的音乐资源号映射。
+## 本作地图与战斗选曲使用的配置资源及字段校验。
 @export var town_map_ids: Array[int] = []
 @export var town_track := 0
 @export var tracks_by_map_group: Dictionary[int, int] = {}
