@@ -109,6 +109,36 @@ func test_failed_queries_do_not_open_or_replace_pages() -> void:
 		assert_true(island.notices.is_empty())
 
 
+func test_random_visit_uses_island_id_not_account_name() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-random-list", 200,
+		{"islands": [{"id": THEIR_ID, "username": "different_account"}]})
+	var action: Dictionary = context._pending_effects.back().action
+	assert_eq([action.kind, action.id], ["island-target", THEIR_ID])
+	assert_eq(int(island.target_origin_pending), island.Origin.RANDOM)
+
+
+func test_invalid_lists_do_not_replace_existing_state_or_report_success() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.favorites = [{"id": MY_ID}]
+	island.log_entries = [{"id": THEIR_ID}]
+	island.page = island.Page.LIST
+	for pair in [["island-random-list", "islands"], ["island-favorites", "favorites"],
+			["island-logs", "logs"], ["island-favorite-delete", "favorites"],
+			["island-favorite-add", "favorites"]]:
+		for value in [null, [{"id": THEIR_ID}, {"id": "bad"}]]:
+			var payload: Dictionary = {pair[1]: value}
+			island.complete(context, pair[0], 200, payload)
+			assert_eq(island.pending_error.message, "未知岛列表响应格式无效。")
+			assert_eq(int(island.page), island.Page.LIST)
+			assert_eq(island.favorites, [{"id": MY_ID}])
+			assert_eq(island.log_entries, [{"id": THEIR_ID}])
+			assert_true(island.take_notices().is_empty())
+	assert_true(context._pending_effects.is_empty(), "坏随机列表不能发访问请求")
+
+
 func test_entry_opens_the_menu_with_my_profile() -> void:
 	var context: RefCounted = Context.new()
 	context.island_runtime.complete(context, "island-entry", 200, {
@@ -173,7 +203,7 @@ func test_favorite_list_opens_target_and_confirms_delete() -> void:
 	var context: RefCounted = Context.new()
 	var island: Object = context.island_runtime
 	island.complete(context, "island-favorites", 200, {"favorites": [
-		{"id": "01000000001", "display_name": "B", "level": 5, "visits": 2, "my_visits": 1},
+		{"id": "01234567890", "display_name": "B", "level": 5, "visits": 2, "my_visits": 1},
 		{"id": THEIR_ID, "display_name": "C", "level": 6, "visits": 3, "my_visits": 2},
 	]})
 	assert_eq(int(island.page), island.Page.FAVORITE, "落在喜欢列表页")

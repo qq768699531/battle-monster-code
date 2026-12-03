@@ -10,8 +10,7 @@ extends RefCounted
 ## 本模块只给消息 id 与「接受后做什么」；结果提示走 Prime 的警告框（宿主 `set_warning`，单键确定）。
 ## 这两处都不新增场景，也不自己数时间。
 ##
-## **口径（本地替身，不是原生协议）**：原生用电话号码当身份、喜欢列表靠数字键盘输入号码添加；
-## 本地账户是用户名，没有号码输入，所以加入喜欢列表只走「随机访问目标页 48 键」与「访问记录页 48 键」。
+## **口径（本地替身，不是原生协议）**：服务为本地账户分配未知岛编号，按编号查询并添加喜欢。
 ## 其余行为按原生：`Online_Unknown_List_mKeyPressed`（四入口）、`Online_Unknown_Target_mKeyPressed`
 ## （324 进岛确认／317 加喜欢确认）、`Online_Unknown_Favorite_mKeyPressed`（OK 进目标、48 删除确认 318）、
 ## `Online_Unknown_Log_mKeyPressed`（48 加喜欢确认 317）。
@@ -364,13 +363,15 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			page = Page.LIST
 			selected = 0
 		"island-random-list":
-			var candidates: Array = _entries(payload.get("islands", []))
+			var candidates: Variant = _entries(payload.get("islands"))
+			if candidates == null:
+				pending_error = {"message": "未知岛列表响应格式无效。"}
+				context.window_state = 1
+				return
 			if candidates.is_empty():
 				notices.append(Msg.Id.ISLAND_NOT_REGISTERED)
 			else:
-				target_origin_pending = Origin.RANDOM
-				_request(context, "island-target",
-					str(candidates[randi() % candidates.size()].get("username", "")))
+				_open_target(context, candidates[randi() % candidates.size()], Origin.RANDOM)
 				return
 		"island-target":
 			if ok:
@@ -404,29 +405,50 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			_favorite_added(context, status, payload)
 		"island-favorite-delete":
 			if ok:
-				favorites = _entries(payload.get("favorites", favorites))
+				var entries: Variant = _entries(payload.get("favorites"))
+				if entries == null:
+					pending_error = {"message": "未知岛列表响应格式无效。"}
+					context.window_state = 1
+					return
+				favorites = entries
 				favorite_selected = clampi(favorite_selected, 0, maxi(favorites.size() - 1, 0))
 				notices.append(Msg.Id.ISLAND_FAVORITE_REMOVED)
 			else:
 				pending_error = _error_payload(payload)
 		"island-favorites":
-			favorites = _entries(payload.get("favorites", []))
+			var entries: Variant = _entries(payload.get("favorites"))
+			if entries == null:
+				pending_error = {"message": "未知岛列表响应格式无效。"}
+				context.window_state = 1
+				return
+			favorites = entries
 			favorite_selected = 0
 			page = Page.FAVORITE
 		"island-logs":
-			log_entries = _entries(payload.get("logs", []))
+			var entries: Variant = _entries(payload.get("logs"))
+			if entries == null:
+				pending_error = {"message": "未知岛列表响应格式无效。"}
+				context.window_state = 1
+				return
+			log_entries = entries
 			log_selected = 0
 			page = Page.LOG
 	context.window_state = 1
 
 
 func _favorite_added(context: RefCounted, status: int, payload: Dictionary) -> void:
+	var entries: Variant = null
+	if status in [200, 201]:
+		entries = _entries(payload.get("favorites"))
+		if entries == null:
+			pending_error = {"message": "未知岛列表响应格式无效。"}
+			return
 	# 原生加完就清空输入缓冲；成功时回包里带新列表，不用再取一次。
 	input_open = false
 	input_text = ""
 	match status:
 		200, 201:
-			favorites = _entries(payload.get("favorites", favorites))
+			favorites = entries
 			notices.append(Msg.Id.ISLAND_FAVORITE_ADDED)
 		409:
 			# 已经在列表里按「已添加」处理；超出 10 人是单独的错误码。
@@ -486,13 +508,14 @@ static func _snapshot(payload: Dictionary) -> Dictionary:
 	return snapshot if snapshot is Dictionary else {}
 
 
-static func _entries(value: Variant) -> Array:
-	var result: Array = []
-	if value is Array:
-		for entry: Variant in value:
-			if entry is Dictionary and entry.get("id") is String:
-				result.append(entry)
-	return result
+static func _entries(value: Variant) -> Variant:
+	if not value is Array:
+		return null
+	for entry: Variant in value:
+		if not entry is Dictionary or not entry.get("id") is String or \
+				not IslandId.is_valid(entry["id"]):
+			return null
+	return value.duplicate(true)
 
 
 static func _integer(value: Variant) -> int:
