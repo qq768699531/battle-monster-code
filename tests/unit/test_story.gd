@@ -757,6 +757,52 @@ func test_field_camera_pan_completes_only_at_target() -> void:
 	assert_null(camera.take_completed_pan(), "等待门只完成一次")
 
 
+func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
+	var story = _story(_provider([]))
+	var field := FieldRuntime.new()
+	field.story = story
+	field._world = Node2D.new()
+	field.add_child(field._world)
+	field._map_view = preload("res://game/field/map/map_renderer.gd").new()
+	field.add_child(field._map_view)
+	field._map_view.map_size_tiles = Vector2i(64, 64)
+	field._map_effect = Node2D.new()
+	field._world.add_child(field._map_effect)
+	field._actors = FieldActors.new()
+	field._world.add_child(field._actors)
+	var hero := {"id": 0, "x": 30.125, "y": 25.25,
+		"direction": FieldAction.Facing.RIGHT, "lastDirection": FieldAction.Facing.RIGHT}
+	story.progress.actors = [hero]
+	story.progress.camera = null
+	field._camera.initialized = true
+	field._camera.center = Vector2(400.25, 300.75)
+	var offsets: Array[Vector2] = []
+	var expected_offsets: Array[Vector2] = []
+	var effect_offsets: Array[Vector2] = []
+	var fractional_center := false
+	for direction in [FieldAction.Facing.RIGHT, FieldAction.Facing.DOWN,
+			FieldAction.Facing.LEFT, FieldAction.Facing.UP]:
+		hero.direction = direction
+		hero.lastDirection = direction
+		hero.x += 0.125
+		hero.y += 0.0625
+		field._shake = Vector2(-0.25, 0.75)
+		field._position_camera(1.0 / 60.0)
+		offsets.append(field._world.position)
+		expected_offsets.append(
+			(Vector2(200, 120) - field._camera.center + field._shake).round())
+		effect_offsets.append(field._world.position + field._map_effect.position)
+		fractional_center = fractional_center or \
+			field._camera.center != field._camera.center.round()
+	assert_eq(offsets, expected_offsets, "移动转向与震屏共用最终取整后的地图原点")
+	assert_true(fractional_center, "绘制对齐不应量化镜头跟随状态")
+	assert_eq(effect_offsets, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO],
+		"全屏特效使用同一绘制原点抵消镜头")
+	story.dispose()
+	field.story = null
+	field.free()
+
+
 func test_jump_and_save_captures_state_before_next_event() -> void:
 	var provider := _provider([_record(Story.Op.JUMP_AND_SAVE, [1, 0, 0, 0, 0])])
 	provider.events[1] = {"records": [_record(0),

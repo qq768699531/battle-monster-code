@@ -1100,7 +1100,9 @@ func _position_camera(delta: float = 0.0) -> void:
 	var locked := _actor(_camera.actor_id) if not idle and _camera.actor_id >= 0 else {}
 	_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
 	_complete_camera_pan()
-	_world.position = Vector2(200, 120) - _camera.center + _shake
+	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
+	# 只对最终绘制位移取整（含震屏），保留镜头中心的精度用于跟随收敛与事件到位判定。
+	_world.position = (Vector2(200, 120) - _camera.center + _shake).round()
 	# 特效层在 World 里夹在 MapView 与 Actors 之间，要自己抵消镜头偏移才始终盖满视口
 	# （原生 `Map_eftDRAW` 填的就是整个屏幕矩形）。
 	_map_effect.position = -_world.position
