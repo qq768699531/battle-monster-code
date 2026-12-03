@@ -475,8 +475,28 @@ func test_legacy_suite() -> void:
 	var shares: Array = recoil._percent_hp_hit(3, 0, 36, 50, {0: 120, 3: 20}, {})
 	assert_eq([shares.size(), target_hp - int(recoil.balls[0].hp),
 		actor_hp - int(recoil.balls[3].hp)],
-		[2, 60, 10],
-		"the hit consumes a percentage of each damage budget, not current HP")
+		[2, 72, 10],
+		"the critical target hit increases damage, but recoil consumes its base budget")
+
+
+func test_percent_skill_critical_scales_healing_but_not_pool_consumption() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.balls[0].hp = 1
+	battle.balls[3].passives[60] = 30
+	var healing := {0: 100}
+	var result: Array = battle._percent_hp_hit(3, 0, 36, 50, {}, healing)
+	assert_eq(int(battle.balls[0].hp), 76)
+	assert_eq(int(healing[0]), 50)
+	assert_true(result[0].critical)
+	var normal := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	normal.balls[0].hp = 1
+	var normal_pool := {0: 100}
+	var normal_result: Array = normal._percent_hp_hit(3, 0, 36, 50, {}, normal_pool)
+	assert_eq(int(normal.balls[0].hp), 51)
+	assert_eq(int(normal_pool[0]), 50)
+	assert_false(normal_result[0].critical)
 
 
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，

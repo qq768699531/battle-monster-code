@@ -853,20 +853,9 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	var remaining := int(pool[target_index])
-	var level_difference := int(attacker["level"]) - int(defender["level"])
 	var strength := _strength(attacker, defender)
-	var advantage := 1 if strength == 1 else 0
-	var bonus := ADVANTAGE_CRITICAL_PERCENT * advantage
-	var chance := 30 + bonus if level_difference > 5 else \
-		20 + bonus if level_difference >= -2 else 5 if level_difference >= -8 else 1
+	var critical := _roll(100) < _critical_chance(attacker, defender, strength)
 	var attacker_passives: Array = attacker["passives"]
-	if int(defender.kind) in [0, 1]:
-		chance += int(attacker_passives[8 + int(defender.kind)])
-	if advantage == 1:
-		chance += int(attacker_passives[10])
-	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
-		chance += int(attacker_passives[11])
-	var critical := _roll(100) < chance
 	if reverse:
 		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
 	_freeze(defender)
@@ -895,6 +884,22 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	if not activated.is_empty():
 		hit["activated_passives"] = activated
 	return hit
+
+
+func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int) -> int:
+	var level_difference := int(attacker["level"]) - int(defender["level"])
+	var advantage := 1 if strength == 1 else 0
+	var bonus := ADVANTAGE_CRITICAL_PERCENT * advantage
+	var chance := 30 + bonus if level_difference > 5 else \
+		20 + bonus if level_difference >= -2 else 5 if level_difference >= -8 else 1
+	var attacker_passives: Array = attacker["passives"]
+	if int(defender.kind) in [0, 1]:
+		chance += int(attacker_passives[8 + int(defender.kind)])
+	if advantage == 1:
+		chance += int(attacker_passives[10])
+	if int(attacker.hp) < int(30 * int(attacker.max_hp) / 100):
+		chance += int(attacker_passives[11])
+	return chance
 
 
 ## 原生 `Param_dmg1PASSIVE`：见 `INFLICT_PASSIVES` 的说明。返回本次「被动发动」要提示的对象序号
@@ -1093,7 +1098,10 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## `Param_dmgBASIC2` 消费目标的 PINFO 伤害／治疗池；施术者的池非空时也消费一次。
 func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
 		pool: Dictionary, healing_pool: Dictionary) -> Array:
+	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
+	var critical := _roll(100) < _critical_chance(attacker, defender, _strength(attacker, defender))
+	var critical_bonus := 20 + maxi(0, int(attacker.passives[60])) if critical else 0
 	if code == FLIP_DIRECTION:
 		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
 	var output: Array = []
@@ -1105,10 +1113,13 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 			continue
 		var ball: Dictionary = balls[index]
 		_freeze(ball)
-		var damage := damage_budget * absi(percent) / 100
-		var healing := healing_budget * absi(percent) / 100
-		pool[index] = damage_budget - damage
-		healing_pool[index] = healing_budget - healing
+		var damage_base := damage_budget * absi(percent) / 100
+		var healing_base := healing_budget * absi(percent) / 100
+		var bonus := critical_bonus if pass_index == 0 else 0
+		var damage := damage_base + damage_base * bonus / 100
+		var healing := healing_base + healing_base * bonus / 100
+		pool[index] = damage_budget - damage_base
+		healing_pool[index] = healing_budget - healing_base
 		ball["pending"] = int(pool[index])
 		ball["drain"] = int(healing_pool[index])
 		var previous := int(ball.hp)
@@ -1117,13 +1128,13 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var damage_applied := previous - int(ball.hp)
 		if damage_applied > 0:
 			output.append({"target": index, "damage": damage_applied,
-				"critical": false, "speed_loss": 0})
+				"critical": critical and pass_index == 0, "speed_loss": 0})
 		var after_damage := int(ball.hp)
 		ball.hp = mini(int(ball.max_hp), int(ball.hp) + healing)
 		var healing_applied := int(ball.hp) - after_damage
 		if healing_applied > 0:
 			output.append({"target": index, "damage": -healing_applied,
-				"critical": false, "speed_loss": 0})
+				"critical": critical and pass_index == 0, "speed_loss": 0})
 		elif damage_applied == 0:
 			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0})
 	return output
