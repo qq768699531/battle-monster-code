@@ -34,11 +34,11 @@ func before_each() -> void:
 	_second = _window()
 
 
-## 用例里裸实例化的窗默认可见，要先收起：可见＝开窗，宿主页里都由各自的场景声明初始隐藏。
+## 裸实例化的窗默认可见，进树前先收起，避免准备节点时就开启抓帧会话。
 func _window() -> Control:
 	var window: Control = WindowScene.instantiate()
-	_host.add_child(window)
 	window.hide()
+	_host.add_child(window)
 	return window
 
 
@@ -122,6 +122,30 @@ func test_the_frozen_frame_is_captured_without_the_shade() -> void:
 	var center: Vector2i = Vector2i(UiWindows.shade().get_global_rect().get_center())
 	center = center.clamp(Vector2i.ZERO, frozen.get_size() - Vector2i.ONE)
 	assert_gt(frozen.get_pixelv(center).r, 0.9, "快照是原画面，没有先被背景层压暗")
+
+
+func test_capture_waits_for_the_frame_with_the_hud_hidden() -> void:
+	for _frame in Manager.SESSION_GRACE_FRAMES + 1:
+		await get_tree().process_frame
+	var hud := ColorRect.new()
+	hud.color = Color.RED
+	hud.size = _host.size
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_host.add_child(hud)
+	hud.global_position = Vector2.ZERO
+	await RenderingServer.frame_post_draw
+	var previous_frame := get_viewport().get_texture().get_image()
+	assert_lt(previous_frame.get_pixelv(previous_frame.get_size() / 2).g, 0.1, "开窗前 HUD 已画入视口")
+	_open(_first)
+	# 宿主在下一帧逻辑更新时才收起 HUD；process_frame 发出时视口里仍是上一帧的红色。
+	get_tree().process_frame.connect(hud.hide, CONNECT_ONE_SHOT)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen, "HUD 收起后抓到背景")
+	if frozen != null:
+		assert_gt(frozen.get_pixelv(frozen.get_size() / 2).g, 0.9, "背景不能包含上一帧的红色 HUD")
+	assert_eq(_first.modulate.a, 1.0, "背景绘制完成后恢复窗口")
 
 
 ## 换页（前一扇收起、后一扇入栈）不能重新抓帧、也不能在中间收掉背景层：栈空只是一瞬间，

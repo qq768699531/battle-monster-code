@@ -42,7 +42,7 @@ var _shade: ScreenShade
 ## 背景层挂载会动树（reparent／move_child），不能在可见性传播、节点进出树的途中做，统一推到空闲帧。
 var _shade_queued := false
 ## 开窗那一刻定格的整帧（原生 `Field_Basic_Capture` 写 `MapRes.map_scratch_image`）：
-## 栈空时第一扇窗层入栈前抓一次，同一栈里的子窗（确认框、二级页）都复用它；
+## 栈空时第一扇窗层入栈后、绘制前抓一次，同一栈里的子窗（确认框、二级页）都复用它；
 ## 栈空了才放掉，下一次开窗重新抓。
 var _background: Image
 ## 正在抓帧的会话数。抓帧期间背景层必须保持不画：快照要的是窗层下面的原始画面，
@@ -195,9 +195,10 @@ func _begin_window_session(layer: CanvasItem) -> void:
 		_shade.hide()
 	# 只改 modulate.a、不改可见性：`any_open()` 与页面状态照旧，宿主这一帧照常收 HUD。
 	layer.modulate.a = 0.0
-	# 用 process_frame 而不是 frame_post_draw：后者要渲染器真的画完一帧才发，窗口不重绘
-	# 时永远等不到，窗层会停在 modulate 0（窗口开了却不显示）。`process_frame` 一定回来。
+	# process_frame 在宿主的 _process 之前发出，视口仍可能保留带 HUD 的上一帧。
+	# 先留出完整的逻辑更新，再等这一帧实际画完；读取纹理后才能恢复窗层与背景层。
 	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	var viewport := get_viewport()
 	var texture: ViewportTexture = viewport.get_texture() if viewport != null else null
 	set_background(texture.get_image() if texture != null else null)
