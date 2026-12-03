@@ -55,13 +55,13 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
 图鉴记录与物种编号、饱食度与心情上限均为本作规则，目标归入 `game/`；
-当前分别位于 `engine/data/book_records/` 与 `engine/data/monster_state/`。
+图鉴记录仍位于 `engine/data/book_records/`，怪物状态常量现位于 `game/monsters/monster_state/`。
 怪物性格与 BRAIN 规则现位于 `game/monsters/monster_traits/`。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。
 地图演员的朝向与基础动作状态也属于游戏逻辑，目标归入 `game/`；`engine/anim/` 只负责通用动画播放机制。
 采矿、摇树等具体动作仍在游戏层。
-地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `engine/data/map_collision/`。
+地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `game/field/map/map_collision/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。
 地图与战斗的音乐资源号由内容数据提供，按地图组和战斗类型选曲属于游戏逻辑。
 未知岛地图范围、日界、货架和宝箱例外由 `content/gameplay_tables/island-rules.tres` 提供，
