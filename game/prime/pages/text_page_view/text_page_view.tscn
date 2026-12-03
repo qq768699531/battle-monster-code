@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/text_page_view/text_page_view.gd" id="1"]
 
@@ -8,9 +8,12 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/pages/text_page_body/text_page_body.tscn" id="4"]
 
-[ext_resource type="PackedScene" path="res://game/prime/ui/page_navigation/page_navigation.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
+[sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="TextPage" type="Node2D"]
 script = ExtResource("1")
@@ -20,6 +23,43 @@ visible = false
 window_size = Vector2i(228, 212)
 side_width = 12
 
+[node name="PreviousArrow" parent="." instance=ExtResource("arrow")]
+offset_left = 75.0
+offset_top = 100.0
+offset_right = 115.0
+offset_bottom = 140.0
+points_left = true
+
+[node name="NextArrow" parent="." instance=ExtResource("arrow")]
+offset_left = 285.0
+offset_top = 100.0
+offset_right = 325.0
+offset_bottom = 140.0
+
+[node name="Back" parent="." instance=ExtResource("footer")]
+offset_left = 268.0
+offset_top = 211.0
+offset_right = 310.0
+offset_bottom = 223.0
+
+[node name="Scroll" parent="." instance=ExtResource("scroll")]
+offset_left = 284.0
+offset_top = 61.0
+offset_right = 297.0
+offset_bottom = 203.0
+native_hit_areas = true
+
+[node name="BackHit" type="Button" parent="."]
+offset_left = 268.0
+offset_top = 211.0
+offset_right = 310.0
+offset_bottom = 223.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+
 [node name="Title" parent="." instance=ExtResource("3")]
 offset_left = 200.0
 offset_top = 25.0
@@ -28,11 +68,15 @@ z_index = 4
 [node name="Body" parent="." instance=ExtResource("4")]
 mouse_filter = 2
 
-[node name="Navigation" parent="." instance=ExtResource("5")]
+[node name="PageNumber" parent="." instance=ExtResource("5")]
+offset_left = 100.0
+offset_top = 40.0
+offset_right = 289.0
+offset_bottom = 47.0
 mouse_filter = 2
+use_parent_material = false
 
-[node name="Back" parent="." instance=ExtResource("footer_right")]
-offset_left = 268.0
-offset_top = 211.0
-offset_right = 310.0
-offset_bottom = 223.0
+[connection signal="pressed" from="PreviousArrow" to="." method="_page_step" binds= [-1]]
+[connection signal="pressed" from="NextArrow" to="." method="_page_step" binds= [1]]
+[connection signal="scrolled" from="Scroll" to="." method="_scroll_step"]
+[connection signal="pressed" from="BackHit" to="." method="_back"]

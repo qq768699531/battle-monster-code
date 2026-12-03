@@ -451,9 +451,11 @@ func _clip_rect() -> Rect2i:
 
 
 func _draw_links() -> void:
-	for map_id: Variant in _data.nodes.keys():
-		var a := node_center(int(map_id))
-		for target: int in _data.links(int(map_id)):
+	for map_id: int in _layer:
+		var a := node_center(map_id)
+		for target: int in _data.links(map_id):
+			if _data.node(target).is_empty() or _data.links(target).is_empty():
+				continue
 			var b := node_center(target)
 			if a.x == b.x:
 				_line(a, b)
@@ -491,7 +493,8 @@ func _line(from: Vector2, to: Vector2) -> void:
 			exit = minf(exit, ratio)
 		if enter > exit:
 			return
-	draw_line(from + delta * enter, from + delta * exit, Color.WHITE)
+	# 宽度 -1 是不随画布缩放的硬件细线；正宽度才能让三条线在缩放后仍连续。
+	draw_line(from + delta * enter, from + delta * exit, Color.WHITE, 1.0)
 
 
 func _draw_node(map_id: int) -> void:

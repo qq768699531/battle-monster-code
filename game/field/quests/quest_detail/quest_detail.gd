@@ -1,6 +1,9 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var body: Control = $Body
+@onready var guild_quest_type: TextureRect = $Body/GuildQuestType
+@onready var side_quest_type: TextureRect = $Body/SideQuestType
 
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -13,6 +16,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## `JC_fxt2Return(513)`［公会任务］／`(514)`［支线任务］；正文整块交给
 ## `Menu_Quest_DrawDetail`（先进来的矩形 `y -= 28`、`height += 28`，即 y = 2、高 224）：
 ## 类型条 `#04070C` (x+9, y+51, w−18, 11)、正文底 `#0E1B2F` (x+9, y+62, w−18, h−81)、
+## `Menu_winDrawIcon13` 在类型条的 (x+12, y+54) 按上下文 2／3 画公会／支线切片、
 ## 圆角外框 `#CFCCCC` 1 px (x+8, y+50, w−16, h−68)、标题 `[ 标题 ]` `#FFFFAA` 在 (x+12, y+66)、
 ## 说明 `JC_fntDrawCharsEx(…, w−24)` 从 (x+12, y+80) 起、`[结束NPC]`／`[道具]` 两组标签
 ## （`#6DB6FF`）与正文各 +14、`[关联地域]`（`#B6FF55`）在地域名上一行、
@@ -118,7 +122,7 @@ var _world_map: Node
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	window.set_content(body)
 	window.transition_finished.connect(_transition_finished)
 	$Window/Content/Body/MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
 	$Window/Content/Body/ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
@@ -167,6 +171,8 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	window.set_title(assets.text_message(Msg.SOURCE,
 		Msg.Id.QUEST_GUILD_DETAIL_TITLE if quest_context == QuestLog.CONTEXT_GUILD
 		else Msg.Id.QUEST_SIDE_DETAIL_TITLE))
+	guild_quest_type.visible = quest_context == QuestLog.CONTEXT_GUILD
+	side_quest_type.visible = quest_context == QuestLog.CONTEXT_NPC
 	# `Menu_Quest_DrawDetail` 的页脚正文：左项固定 msg 191，右项按 `Qst_stdFind` 取 193／192。
 	$Window/Content/Body/MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
 	$Window/Content/Body/ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
@@ -308,13 +314,13 @@ func _open_map() -> void:
 	# 整段不画。这里按「窗口栈」处理：详情页三块可见层收起（根节点与它那一层定格背景保留），
 	# 地图窗压在最上面并复用详情页的遮罩／快照——不重新抓帧，所以不会把详情窗拍进背景里。
 	window.set_chrome_visible(false)
-	$Body.visible = false
+	body.visible = false
 	$Confirm.hide()
 	if not _world_map.open(_assets, data, int(_progress.get("mapId", 0)),
 			_progress.get("warpEnabled", {}), _progress.get("warpPassed", {}),
 			segments, focus_map_id):
 		window.set_chrome_visible(true)
-		$Body.visible = true
+		body.visible = true
 		return
 	_layer = LAYER_WORLD_MAP
 
@@ -343,7 +349,7 @@ func _close_world_map() -> void:
 	_layer = LAYER_DETAIL
 	# 窗口栈出栈：恢复详情页的可见层，相位从条形重放（原生写回 1）。
 	window.set_chrome_visible(true)
-	$Body.visible = true
+	body.visible = true
 	window.open_window()
 
 

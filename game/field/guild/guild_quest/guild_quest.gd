@@ -39,17 +39,17 @@ var pending_rank := 0
 
 ## `context` 必须带 `guild_code`／`event_id`（宿主 `_quest_context()` 的两个量，
 ## 对应 `ParamData.guild_code_bits` 与 `current_event_resource_id % 1000`）。
-## `counts` 是 `goal_kind` 1／2 的现场清点，透传给详情页的目标行。
+## `counts` 是 `goal_kind` 1／2 的现场清点；`progress` 供世界地图显示角色位置与传送状态。
 ## 返回 false 表示该 NPC 现在没有可接任务，此时读 `notice_id`／`notice`。
 func present_for_npc(assets: Node, table: QuestTable, log: QuestLog, guild_npc_id: int,
-		context: Dictionary, counts: Dictionary = {}) -> bool:
+		context: Dictionary, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	npc_id = guild_npc_id
 	notice_id = -1
 	notice = ""
 	pending_rank = 0
 	var ordered := log.offered(table, guild_npc_id, context)
 	if ordered >= 0:
-		return present(assets, table, log, ordered, QuestLog.CONTEXT_GUILD, counts)
+		return present(assets, table, log, ordered, QuestLog.CONTEXT_GUILD, counts, progress)
 	notice_id = _refusal(table, log, context)
 	notice = assets.text_message(Msg.SOURCE, notice_id)
 	if notice_id == Msg.Id.GUILD_QUEST_RANK:

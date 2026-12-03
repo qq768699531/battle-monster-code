@@ -2429,15 +2429,12 @@ func _open_guild_quest() -> bool:
 	guild_quest_view.closed.connect(_close_guild_quest)
 	guild_quest_view.accepted.connect(_quest_accepted)
 	var shown: bool = guild_quest_view.call("present_for_npc", _assets, table,
-		story.quest_log(), guild_npc_id, _quest_context())
+		story.quest_log(), guild_npc_id, _quest_context(), {}, story.progress)
 	if not shown:
 		# 原生这时不建窗口，改用 `Game_infoInit` 弹一行野外信息（47 可接受排名／48 没有任务／49 已最高），
 		# 所以走提示栈而不是 `_stop`——「今天没任务」不是代码缺陷。
 		var notice := str(guild_quest_view.get("notice"))
-		var record := int(guild_quest_view.get("notice_id"))
-		if record >= 0:
-			MessageStack.say_record(record)
-		else:
+		if not notice.is_empty():
 			MessageStack.say(notice)
 		_reopen_guild_menu(1)
 		return true
@@ -2489,7 +2486,7 @@ func _close_guild_challenge() -> void:
 ## `Item_datBasic` 类型 28 的组 `99 − code%1000`。战斗沿用野外战那条回收分支（`_battle_id == -2`
 ## 会写回队员数值并落结算），胜利时额外调 `GuildBattle.apply_win()` 把名次推进一格。
 func _start_guild_challenge(constructors: Array) -> void:
-	if story == null or _assets == null:
+	if story == null or _assets == null or not _encounter.is_empty() or battle_view != null:
 		return
 	var catalog: Variant = _resources.call("load_gameplay") if _resources != null and \
 		_resources.has_method("load_gameplay") else null
@@ -2504,7 +2501,7 @@ func _start_guild_challenge(constructors: Array) -> void:
 	close_service_page()
 	story.combat = built.battle
 	guild_battle_kind = GuildBattle.KIND_CHALLENGE
-	_open_battle(-2)
+	_begin_battle_transition(-2)
 
 
 ## 原生交互码 1 → 6 → 9：`Field_Guild_Info_Detail_*/0x3FFFC/0x3B61C/0x3E9B0`，
@@ -3335,10 +3332,8 @@ func _reject_menu_progress() -> void:
 	_menu_notice("当前流程不稳定或菜单变更无效；没有改变原流程记录。")
 
 
-## 原生 `Evt_stdPROC` case 0x21：先把现场抓成一帧（`Field_Basic_Capture` 的 50% 黑 + 3×3 模糊），
-## 播完 `Game_Ready_Battle` 的 15 帧后才 `GameCanvas_SetNext(GAME_STATE_GUILD_BATTLE_6, p0)`。
-## 所以剧情战也要走和野外接触相同的「战斗准备 → Battle_Ready 淡出」转场，不能直接盖上战斗界面。
-## `id == -2` 是已经播过转场或自己负责进场的两条路（野外接触、公会挑战）。
+## 原生 `GameCanvas_Link` 的野外、公会和剧情战共用 `Game_Ready_Battle_mRun/mPaint`：
+## 战斗准备 15 帧后进入战斗，再由 `Battle_Ready` 淡出。野外战的 `-2` 在转场回调中建画面。
 func _open_battle(id: int) -> void:
 	if id != -2:
 		if _encounter.is_empty():
@@ -3347,7 +3342,7 @@ func _open_battle(id: int) -> void:
 	_create_battle_view(id)
 
 
-## 剧情战的 `Field_Basic_Capture` 起点：先抓一帧现场，再建转场层。
+## 公会战和剧情战的 `Field_Basic_Capture` 起点：先抓一帧现场，再建转场层。
 func _begin_battle_transition(id: int) -> void:
 	_battle_id = id
 	_encounter = {"stage": "capture", "battle_id": id}

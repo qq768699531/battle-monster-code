@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## 本工程把一组三条记录存成一条 `GameplayData.items` 记录：`type = 28`、`index = 组号`、
 ## `detail_slots` = 三条 × 5 槽（原生 `item_guild.dat` 的字段顺序）、`name_record` = 三条共用的
-## 数字参数（原生 `atoi(首条记录名)`，1–99）。**表里没有这个组就返回 `{ok: false, error}`**，
+## 等级（原生 `atoi(首条记录名)`，1–99），`guild_mastery`／`guild_brain`／`guild_feel`
+## 是首条记录的建球参数。**表里没有这个组就返回 `{ok: false, error}`**，
 ## 不生成替代阵容。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -28,10 +29,10 @@ const KIND_CHALLENGE := 3
 const KIND_EVENT := 4
 ## `Item_datBasic` 的类型号：28 = `item_guild.dat`（`wiki\data-format\dat-item-guild.md`）。
 const GROUP_TYPE := 28
-## 组号换算式 `99 − code % 1000` 里的基数；`item_guild.dat` 真实样本有 98 组，所以组号 1–98。
+## `Item_datBuff` 按零起始下标读组；`item_guild.dat` 共 98 组。
 const GROUP_BASE := 99
-const GROUP_MIN := 1
-const GROUP_MAX := 98
+const GROUP_MIN := 0
+const GROUP_MAX := 97
 ## 每组记录的槽序（原生 `item_guild.dat` 的三条 × 5 字段）。
 enum Slot { SPECIES, AWAKENED, PASSIVE, PASSIVE_LEVEL, EQUIPMENT_PLUS_ONE }
 const MONSTERS := 3
@@ -94,9 +95,7 @@ static func enemy_constructors(catalog: GameplayData, code: int) -> Dictionary:
 			if item == null or item.detail_slots.size() < 14:
 				return _failure("组 %d 第 %d 只的装备 %d 没有可用的原装备属性。" %
 					[group, index + 1, equipment])
-		# 成长 -1、加成 0、觉醒值 0：`item_guild.dat` 只存这 5 个槽，其余实参与我方
-		# `nativeArguments` 走同一档缺省（`menu_model.native_member_details` 亦然）。
-		constructors.append([species_id, level, -1, 0, 0,
+		constructors.append([species_id, level, record.guild_mastery, record.guild_brain, record.guild_feel,
 			slots[base + Slot.AWAKENED], passive_id, passive_level, equipment, -1])
 	return {"ok": true, "code": code, "group": group, "level": level, "constructors": constructors}
 

@@ -8,20 +8,18 @@ static func interior(data: Resource, map_id: int) -> bool:
 	return data.column(map_id) > 99
 
 
-## 同格优先保留带连线的节点；该选择来自现有显示结果，不代表原生逻辑已确认。
+## `Map_worldDRAW` 只画 `Map_worldGET` 返回 1 的记录：四个邻接号至少有一个非负。
 static func layer_ids(data: Resource, interior_layer: bool) -> Array:
 	var cells := {}
 	for map_id: Variant in data.nodes.keys():
 		var id := int(map_id)
-		if interior(data, id) != interior_layer or data.row(id) >= PLACEMENT_MISSING:
+		if interior(data, id) != interior_layer or data.row(id) >= PLACEMENT_MISSING \
+				or data.links(id).is_empty():
 			continue
 		var cell := Vector2i(data.column(id) % 100, data.row(id))
 		if not cells.has(cell):
 			cells[cell] = id
 			continue
-		var previous: int = cells[cell]
-		if data.links(previous).is_empty() and not data.links(id).is_empty():
-			cells[cell] = id
 	var result: Array = []
 	for cell: Variant in cells.keys():
 		result.append(int(cells[cell]))

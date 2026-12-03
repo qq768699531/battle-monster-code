@@ -1,0 +1,125 @@
+extends "res://tests/unit/gut_case.gd"
+
+const CHALLENGE_SCENE := preload("res://game/field/guild/guild_challenge/guild_challenge.tscn")
+const GuildBattle := preload("res://game/field/guild/guild_battle/guild_battle.gd")
+const FieldRuntime := preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const Story := preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle := preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+class FixtureResources extends RefCounted:
+	func load_gameplay() -> GameplayData:
+		return AssetCatalog.load_gameplay_catalog()
+
+
+class TransitionField extends FieldRuntime:
+	var opened_battle_id := 0
+
+	func _ready() -> void:
+		pass
+
+	func _sync_actors() -> void:
+		pass
+
+	func _refresh() -> void:
+		pass
+
+	func _capture_battle_transition() -> void:
+		if _encounter.get("stage") != "capture":
+			return
+		_encounter.stage = "transition"
+		_create_encounter_view()
+		encounter_view.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+
+	func _create_battle_view(id: int) -> void:
+		opened_battle_id = id
+		battle_view = Control.new()
+		add_child(battle_view)
+
+
+func test_rank_panel_uses_native_fill_color() -> void:
+	var state := CHALLENGE_SCENE.get_state()
+	var fill_style: StyleBoxFlat
+	for node_index in range(state.get_node_count()):
+		if state.get_node_name(node_index) != "Fill":
+			continue
+		for property_index in range(state.get_node_property_count(node_index)):
+			if state.get_node_property_name(node_index, property_index) == "theme_override_styles/panel":
+				fill_style = state.get_node_property_value(node_index, property_index)
+	assert_not_null(fill_style, "排名面板应有填充样式")
+	if fill_style != null:
+		assert_eq(fill_style.bg_color, Color("#0e1b2f"), "排名面板使用原版深蓝色")
+
+
+func test_challenge_text_uses_native_vertical_positions() -> void:
+	var state := CHALLENGE_SCENE.get_state()
+	var positions := {}
+	for node_index in range(state.get_node_count()):
+		var node_name := str(state.get_node_name(node_index))
+		if node_name not in ["Subtitle", "RankCurrent", "RankOpponent", "Up"]:
+			continue
+		for property_index in range(state.get_node_property_count(node_index)):
+			if state.get_node_property_name(node_index, property_index) == "offset_top":
+				positions[node_name] = state.get_node_property_value(node_index, property_index)
+	assert_eq(positions, {
+		"Subtitle": 79.0, "RankCurrent": 107.0, "RankOpponent": 127.0, "Up": 147.0,
+	}, "文字顶端与原版窗口 y+27、55、75、95 一致")
+
+
+func test_native_guild_rosters_cover_every_challenge_rank() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var failures: Array[String] = []
+	for rank in range(2, 100):
+		var result := GuildBattle.enemy_constructors(catalog, rank)
+		if not result.ok:
+			failures.append("%d: %s" % [rank, result.error])
+	assert_eq(failures, [], "排名 99–2 均能读取原版对手")
+	var first := GuildBattle.enemy_constructors(catalog, 99)
+	assert_eq(first.constructors, [
+		[66, 2, 1, 0, 100, 0, 0, 0, 7, -1],
+		[88, 2, 1, 0, 100, 0, 0, 0, 7, -1],
+		[110, 2, 1, 0, 100, 0, 0, 0, 7, -1],
+	], "第 99 名使用原版零号组及首条记录的建球参数")
+	var last := GuildBattle.enemy_constructors(catalog, 2)
+	assert_eq(last.constructors[0], [92, 99, 80, 80, 900, 0, 82, 9, 66, -1],
+		"第 2 名使用原版末组的对手参数")
+	assert_false(GuildBattle.enemy_constructors(catalog, 1).ok, "没有第一名之后的对手组")
+
+
+func test_rank_99_opens_confirmation() -> void:
+	var page: Control = CHALLENGE_SCENE.instantiate()
+	add_child_autofree(page)
+	page.present(AssetCatalog, AssetCatalog.load_gameplay_catalog(), 99)
+	watch_signals(page)
+	await get_tree().create_timer(0.3).timeout
+	page.handle_key("Enter")
+	assert_eq(page.page, page.Page.CONFIRM, "第 99 名可以打开挑战确认框")
+	await get_tree().create_timer(0.3).timeout
+	page.handle_key("ArrowLeft")
+	page.handle_key("Enter")
+	assert_signal_emitted(page, "started", "确认挑战后发送对手阵容并开始战斗")
+
+
+func test_ranked_battle_waits_for_transition() -> void:
+	var field := TransitionField.new()
+	add_child_autofree(field)
+	field._assets = AssetCatalog
+	field._resources = FixtureResources.new()
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.progress.monsters = [
+		{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1},
+		{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1},
+		{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1},
+	]
+	field.story.progress.partyOrder = [0, 1, 2]
+	var opponents := GuildBattle.enemy_constructors(AssetCatalog.load_gameplay_catalog(), 99)
+	field._start_guild_challenge(opponents.constructors)
+	assert_eq(field._encounter.stage, "capture", "公会战先进入战斗准备")
+	assert_null(field.battle_view, "准备动画之前不能打开战斗画面")
+	await get_tree().create_timer(0.9).timeout
+	assert_eq(field.opened_battle_id, -2, "准备动画结束后才打开公会战")
+	assert_not_null(field.encounter_view, "战斗画面打开时继续播放淡出")
+	await get_tree().create_timer(0.4).timeout
+	assert_null(field.encounter_view, "淡出后移除转场层")
+	field.story.dispose()
+	field.story = null

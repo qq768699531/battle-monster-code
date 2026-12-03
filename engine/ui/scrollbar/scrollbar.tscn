@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Script" path="res://engine/ui/scrollbar/scrollbar.gd" id="1_script"]
 [sub_resource type="AtlasTexture" id="Atlas_sheet"]
@@ -7,6 +7,7 @@ region = Rect2(422, 0, 21, 13)
 [sub_resource type="AtlasTexture" id="Arrow"]
 atlas = SubResource("Atlas_sheet")
 region = Rect2(0, 0, 13, 8)
+[sub_resource type="StyleBoxEmpty" id="Empty"]
 [node name="Scrollbar" type="Control"]
 offset_right = 13.0
 offset_bottom = 33.0
@@ -47,3 +48,31 @@ offset_bottom = 13.0
 mouse_filter = 2
 color = Color(0.0745098, 0.4, 1, 1)
 
+[node name="UpHit" type="Button" parent="."]
+visible = false
+offset_left = -13.0
+offset_top = -5.0
+offset_right = 27.0
+offset_bottom = 35.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+
+[node name="DownHit" type="Button" parent="."]
+visible = false
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -13.0
+offset_top = -38.0
+offset_right = 27.0
+offset_bottom = 2.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+
+[connection signal="pressed" from="UpHit" to="." method="_on_arrow_pressed" binds= [-1]]
+[connection signal="pressed" from="DownHit" to="." method="_on_arrow_pressed" binds= [1]]

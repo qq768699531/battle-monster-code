@@ -7,7 +7,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## `mPaint` → `Field_Guild_Challenge_Draw` ＋ `Menu_win_Box2_DrawSelect`。
 ##
 ## 窗口 180×136 @ (110, 52)、侧白边 1、header 16，标题 `msg 54`。正文只在 Box4 全开时画：
-## `msg 55`（`0xFFFFAA`）居中于 `y+27`，外框 `#196485` `(x+10, y+43, 160, 74)`、底 `#E1B2F`
+## `msg 55`（`0xFFFFAA`）居中于 `y+27`，外框 `#196485` `(x+10, y+43, 160, 74)`、底 `#0E1B2F`
 ## `(x+11, y+44, 158, 72)`，`msg 56`（现在的排名 = `guild_code`）`y+55`、`msg 57`（对手的排名 =
 ## `guild_code − 1`）`y+75` 白、`msg 58`（胜利后排名上升一位）`y+95` `#FFFF55`，三行都居中于 `x+90`。
 ##
@@ -21,7 +21,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## 免得连按 OK 直接开战，按 ←／→ 或点另一只键切到「是」才发 `started`。
 ##
 ## 对手阵容读不出来时不在本页造替代阵容：`GuildBattle.enemy_constructors()` 失败即
-## `push_error` ＋ 底部错误行（原生没有这一行，是本工程响亮失败的出口），确认框也不开。
+## `push_error` ＋ 提示栈（原生没有这一行，是本工程响亮失败的出口），确认框也不开。
 
 ## 确认「是」：`constructors` 是 `Game_Guild_Battle_init` 的三条实参，宿主据此开战
 ## （`guild_battle.create_battle()`），`kind` 恒为 `guild_battle.KIND_CHALLENGE`。

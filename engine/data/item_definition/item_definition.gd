@@ -16,6 +16,11 @@ class_name ItemDefinition
 @export var name_record: String
 @export var detail_slots: Array[int] = []
 
+## 原生公会对手组首条记录的建球参数（`Game_Guild_Battle_init`）。
+@export var guild_mastery: int
+@export var guild_brain: int
+@export var guild_feel: int
+
 ## 书类特有的结果条目；普通道具为空字符串。
 @export var result_name_record: String = ""
 @export var result_description_record: String = ""

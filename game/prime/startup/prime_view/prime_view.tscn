@@ -95,3 +95,5 @@ visible = false
 z_index = 1
 
 [node name="RegionButtons" parent="." instance=ExtResource("15")]
+
+[connection signal="navigation_key" from="TextPage" to="." method="_on_help_navigation"]

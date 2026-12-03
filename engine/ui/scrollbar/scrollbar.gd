@@ -4,15 +4,28 @@ signal scrolled(steps: int)
 ## 通用滚动条：原生 `Menu_Item_DrawScroll` 的蓝色拇指 + 灰色轴 + 上下箭头。
 ##
 ## 所有页面只给「可见首行 / 总页数」，不再各自算 Track／Thumb 的尺寸和位置。
-## 原生这里另登记了触摸，但本工程统一走页面的方向键／触摸十字，箭头只画不响应。
+## 可选原生 40×40 箭头热区；默认仅滚动条本身响应，避免改变已有页面的命中区域。
 
 ## 轨道上下各留出的箭头区域高度。
 @export var track_inset := 10.0
 ## 拇指宽度（原生 `JC_grpFillRECT(..., 3, ...)`）。
 @export var thumb_width := 3
+## `Menu_Item_DrawScroll` 为上下箭头登记的扩展触控区域。
+@export var native_hit_areas := false
 
 @onready var _track: ColorRect = $Track
 @onready var _thumb: ColorRect = $Thumb
+@onready var _up_hit: Button = $UpHit
+@onready var _down_hit: Button = $DownHit
+
+
+func _ready() -> void:
+	_up_hit.visible = native_hit_areas
+	_down_hit.visible = native_hit_areas
+
+
+func _on_arrow_pressed(step: int) -> void:
+	scrolled.emit(step)
 
 
 ## 鼠标：滚轮同上下键；点击顶部/底部箭头也同一次上下键。

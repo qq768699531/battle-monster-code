@@ -1,9 +1,11 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://game/field/guild/guild_info/guild_info.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer"]
 
 [sub_resource type="StyleBoxFlat" id="PanelFrame"]
 draw_center = false
@@ -152,33 +154,45 @@ offset_top = 96.0
 offset_right = 158.0
 offset_bottom = 106.0
 
-[node name="Scroll" parent="Body" instance=ExtResource("scroll")]
-layout_mode = 0
-offset_left = 278.0
-offset_top = 88.0
-offset_right = 291.0
-offset_bottom = 194.0
-
-[node name="PrevHit" type="Button" parent="Body"]
-layout_mode = 0
+[node name="PreviousArrow" parent="Body" instance=ExtResource("arrow")]
 offset_left = 75.0
 offset_top = 100.0
 offset_right = 115.0
 offset_bottom = 140.0
+points_left = true
+
+[node name="NextArrow" parent="Body" instance=ExtResource("arrow")]
+offset_left = 285.0
+offset_top = 100.0
+offset_right = 325.0
+offset_bottom = 140.0
+
+[node name="Back" parent="Body" instance=ExtResource("footer")]
+offset_left = 268.0
+offset_top = 209.0
+offset_right = 310.0
+offset_bottom = 221.0
+
+[node name="Scroll" parent="Body" instance=ExtResource("scroll")]
+offset_left = 278.0
+offset_top = 88.0
+offset_right = 291.0
+offset_bottom = 194.0
+native_hit_areas = true
+
+[node name="BackHit" type="Button" parent="Body"]
+offset_left = 268.0
+offset_top = 209.0
+offset_right = 310.0
+offset_bottom = 221.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="NextHit" type="Button" parent="Body"]
-layout_mode = 0
-offset_left = 285.0
-offset_top = 100.0
-offset_right = 325.0
-offset_bottom = 140.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
+[connection signal="phase_changed" from="Window" to="." method="_on_phase_changed"]
+[connection signal="pressed" from="Body/PreviousArrow" to="." method="_step_page" binds= [-1]]
+[connection signal="pressed" from="Body/NextArrow" to="." method="_step_page" binds= [1]]
+[connection signal="scrolled" from="Body/Scroll" to="." method="_scroll_by"]
+[connection signal="pressed" from="Body/BackHit" to="." method="close"]

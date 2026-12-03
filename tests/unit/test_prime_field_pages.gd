@@ -10,6 +10,8 @@ class FieldPageEntry extends Entry:
 	func _ready() -> void:
 		# 只初始化共享页面，不启动预载、网络及用户存档迁移。
 		_runtime = PrimeTitleRuntime.new()
+		_prime_view.region_pressed.connect(_on_region_pressed)
+		_prime_view.region_released.connect(_on_region_released)
 		_prime_view_configured = _prime_view.configure(AssetCatalog)
 		_load_prime_pages()
 		set_process(false)
@@ -67,17 +69,44 @@ func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
 
 func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 	var entry := _entry()
+	var lines: Array = []
+	lines.resize(20)
+	lines.fill("text")
+	entry._runtime.set_pages(Prime.METHOD, [
+		{"title": "First", "lines": lines},
+		{"title": "Second", "lines": ["text"]},
+	])
 	entry._field.menu_view._activate_option(2)
 	assert_true(entry._prime_view.is_visible_in_tree(), "野外存在时仍应显示主动打开的帮助")
 	entry._runtime.window_state = 4
 	entry._render(entry._runtime._paint(0.0))
-	assert_false(entry._prime_view.regions.is_empty(), "帮助页保留触控命中区")
-	entry._runtime.key_repeat(TouchCode.Pad.RIGHT, 1)
+	_click(Vector2(290, 197))
 	entry._runtime.tick(0.0)
-	assert_eq(entry._runtime.page_index, 1, "帮助页可翻页")
+	assert_eq(entry._runtime.page_scroll, 1, "点击下箭头滚动一行")
+	entry._render(entry._runtime._paint(0.0))
+	_click(Vector2(290, 65))
+	entry._runtime.tick(0.0)
+	assert_eq(entry._runtime.page_scroll, 0, "点击上箭头滚回一行")
+	_click(Vector2(305, 120))
+	entry._runtime.tick(0.0)
+	assert_eq(entry._runtime.page_index, 1, "点击角标可翻页一次")
+	entry._render(entry._runtime._paint(0.0))
+	_click(Vector2(289, 215))
+	entry._runtime.tick(0.0)
+	assert_lt(entry._runtime.window_state, 0, "点击 BACK 开始关窗")
 	_close_page(entry)
 	assert_eq([entry._prime_view.visible, entry._field.focused,
 		entry._field.menu_view.help_open], [false, true, false])
+
+
+func _click(point: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		get_tree().root.push_input(event, true)
 
 
 func test_field_without_shared_page_keeps_stale_prime_overlay_hidden() -> void:

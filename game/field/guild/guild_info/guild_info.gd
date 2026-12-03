@@ -1,6 +1,19 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var _lines: Array[Control] = [
+	$Body/Body/Line0, $Body/Body/Line1, $Body/Body/Line2,
+	$Body/Body/Line3, $Body/Body/Line4, $Body/Body/Line5,
+	$Body/Body/Line6, $Body/Body/Line7, $Body/Body/Line8,
+]
+@onready var _subtitle: Control = $Body/Subtitle
+@onready var _label: Control = $Body/Label
+@onready var _page_label: Control = $Body/Page
+@onready var _previous: Button = $Body/PreviousArrow
+@onready var _next: Button = $Body/NextArrow
+@onready var _scroll_bar: Control = $Body/Scroll
+@onready var _back: Control = $Body/Back
+@onready var _back_hit: Button = $Body/BackHit
 
 ## 原生 `Field_Guild_Info_Detail_*`（`FieldCanvas` 状态 9）：
 ## `Field_Guild_Info_Detail_init`（`EFC_fsLoadRES("common/guild.fxt")`、开窗计数置 1）／
@@ -14,6 +27,8 @@ extends Control
 ## 正文 = 记录 `2·页号+1`（白色，`JC_fntGetPage` 最大行宽 158、最多 9 行，`y+72` 起每行 +12）。
 ## `FieldData+0x20` 页号、`+0x24` 页数、`+0x34` 行滚动（夹在 `0 .. 行数−9`）；`−3` 上页、`−4` 下页
 ## （换页把滚动清零）、`−1`/`−2` 行滚动、`−16` 关窗（回列表页，参数 2）。
+## 左右角标中心位于窗左右边各向内 9 像素、纵向居中；滚动箭头按 `Menu_Item_DrawScroll`
+## 使用 40×40 热区，滚动控件在翻页热区上层以免丢失点击。
 
 signal closed
 
@@ -36,8 +51,6 @@ var _closing := false
 func _ready() -> void:
 	window.set_content($Body)
 	window.transition_finished.connect(_transition_finished)
-	$Window/Content/Body/PrevHit.pressed.connect(_step_page.bind(-1))
-	$Window/Content/Body/NextHit.pressed.connect(_step_page.bind(1))
 
 
 ## `start_page` = 进入本页时的 transition 参数（原生从列表页进是 0）。
@@ -51,7 +64,10 @@ func present(assets: Node, start_page: int = 0) -> void:
 	page = clampi(start_page, 0, page_count - 1)
 	scroll = 0
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_TITLE))
-	$Window/Content/Body/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_SUBTITLE)
+	if not _previous.configure(assets) or not _next.configure(assets) or \
+			not _back.configure_option(assets, 1):
+		push_error("会长建议页无法加载导航图标。")
+	_subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_SUBTITLE)
 	_render()
 	show()
 	window.open_window()
@@ -114,29 +130,23 @@ func _render() -> void:
 	var entry: Dictionary = _pages[page]
 	var lines: Array = entry.lines
 	scroll = clampi(scroll, 0, maxi(0, lines.size() - ROWS))
-	$Window/Content/Body/Label.text = entry.label
+	_label.text = entry.label
 	for index in range(ROWS):
-		var row: Control = get_node("Content/Body/Line%d" % index)
+		var row: Control = _lines[index]
 		var at: int = scroll + index
 		row.visible = at < lines.size()
 		if row.visible:
 			row.set_line(lines[at])
-	$Window/Content/Body/Page.visible = page_count > 1
-	$Window/Content/Body/Page.text = "%d/%d" % [page + 1, page_count]
-	$Window/Content/Body/Scroll.visible = lines.size() > ROWS
-	if $Window/Content/Body/Scroll.visible:
-		_place_scroll(lines.size())
+	_page_label.visible = page_count > 1
+	_page_label.text = "%d/%d" % [page + 1, page_count]
+	_scroll_bar.visible = lines.size() > ROWS
+	if _scroll_bar.visible:
+		_scroll_bar.set_page(scroll, lines.size() - ROWS + 1)
 
 
-## `Menu_Item_DrawScroll(面板右−16, y+72, 106, 滚动值, 行数−8)`：拇指按行数比例占轨道。
-func _place_scroll(rows: int) -> void:
-	var bar: Control = $Window/Content/Body/Scroll
-	var track: float = bar.size.y - 20.0
-	var thumb: float = maxf(4.0, track * float(ROWS) / float(rows))
-	var limit: float = float(maxi(1, rows - ROWS))
-	var at: float = 10.0 + (track - thumb) * float(scroll) / limit
-	bar.get_node("Thumb").offset_top = at
-	bar.get_node("Thumb").offset_bottom = at + thumb
+func _on_phase_changed(phase: int) -> void:
+	_back.visible = phase == 4
+	_back_hit.visible = phase == 4
 
 
 ## `common/guild.fxt` 的记录是「标签, 正文」成对出现的；正文按原生最大行宽 158 折行。

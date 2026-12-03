@@ -8,8 +8,16 @@ const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMapData = preload("res://content/world_map/world-map.tres")
 const WorldMapDataScript = preload("res://engine/data/world_map/world_map_data.gd")
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
+const WorldMapCanvas = preload("res://game/menu/world_map/world_map_canvas/world_map_canvas.gd")
 
 var _window: Control
+
+
+class RecordingCanvas extends WorldMapCanvas:
+	var lines: Array = []
+
+	func _line(from: Vector2, to: Vector2) -> void:
+		lines.append([from, to])
 
 
 func test_world_map_projection_preserves_layer_and_duplicate_selection() -> void:
@@ -17,14 +25,38 @@ func test_world_map_projection_preserves_layer_and_duplicate_selection() -> void
 	data.nodes = {
 		1: {"column": 1, "row": 2, "links": []},
 		2: {"column": 1, "row": 2, "links": [3]},
-		3: {"column": 3, "row": 0, "links": []},
-		4: {"column": 101, "row": 1, "links": []},
+		3: {"column": 3, "row": 0, "links": [2]},
+		4: {"column": 101, "row": 1, "links": [4]},
 		5: {"column": 99, "row": 99, "links": []},
+		6: {"column": 0, "row": 0, "links": []},
 	}
 	assert_eq(WorldMapRules.layer_ids(data, false), [2, 3])
 	assert_eq(WorldMapRules.extents(data, false), Vector2i(4, 3))
 	assert_true(WorldMapRules.interior(data, 4))
 	assert_eq(WorldMapRules.layer_ids(data, true), [4])
+
+
+func test_links_and_labels_only_include_original_visible_nodes() -> void:
+	var data := WorldMapDataScript.new()
+	data.nodes = {
+		0: {"column": 1, "row": 0, "links": [1]},
+		1: {"column": 1, "row": 1, "links": [0]},
+		2: {"column": 0, "row": 0, "links": []},
+		3: {"column": 100, "row": 0, "links": [4]},
+		4: {"column": 101, "row": 0, "links": [3]},
+		5: {"column": 2, "row": 0, "links": [2]},
+	}
+	var canvas := RecordingCanvas.new()
+	canvas._data = data
+	canvas._layer = WorldMapRules.layer_ids(data, false)
+	canvas._draw_links()
+	assert_eq(canvas.lines.size(), 6, "只连接本层有效节点，每条连接绘制三条实线")
+	canvas.free()
+	assert_false(WorldMapRules.layer_ids(WorldMapData, false).has(147), "民居没有邻接，不是世界地图节点")
+	for interior in [false, true]:
+		for map_id: int in WorldMapRules.layer_ids(WorldMapData, interior):
+			assert_ne(AssetCatalog.text_message("map/m%d.mif" % map_id, "name"), "",
+				"每个有效节点都应有地名")
 
 
 func before_each() -> void:

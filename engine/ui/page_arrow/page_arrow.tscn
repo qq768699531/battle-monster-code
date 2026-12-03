@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/page_arrow/page_arrow.gd" id="script"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="PageArrow" type="Button"]
+offset_right = 40.0
+offset_bottom = 40.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+script = ExtResource("script")
+
+[node name="Icon" type="TextureRect" parent="."]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 24.0
+offset_bottom = 27.0
+mouse_filter = 2
+texture_filter = 1

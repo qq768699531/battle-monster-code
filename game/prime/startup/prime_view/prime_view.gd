@@ -59,6 +59,19 @@ func _on_region_activated(key: int, repeats: int) -> void:
 	region_pressed.emit(key, repeats)
 
 
+func _on_help_navigation(key: String) -> void:
+	var touch_key: int
+	match key:
+		"ArrowLeft": touch_key = TouchCode.Pad.LEFT
+		"ArrowRight": touch_key = TouchCode.Pad.RIGHT
+		"ArrowUp": touch_key = TouchCode.Pad.UP
+		"ArrowDown": touch_key = TouchCode.Pad.DOWN
+		"Escape": touch_key = TouchCode.Key.BACK
+		_: return
+	region_pressed.emit(touch_key, 1)
+	region_released.emit()
+
+
 ## 各页自己装自己的贴图／文案；任何一页失败就把它自己的 `last_error` 交出去。
 func configure(catalog: Object) -> bool:
 	_notice.bind_network_pages(_slots, $BattleZone, $Market, $Island, $Mail)

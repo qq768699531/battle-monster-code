@@ -105,10 +105,11 @@ func _ready() -> void:
 	$List.set_content($Body)
 	$List.hide()
 	$Prompt.hide()
-	for window: Node in [$List, $Prompt, $Settings.window, $Method/Frame]:
+	for window: Node in [$List, $Prompt, $Settings.window, $Method.window]:
 		window.transition_finished.connect(_transition_finished)
 	$Settings.window.phase_changed.connect(_phase_changed)
-	$Method/Frame.phase_changed.connect(_phase_changed)
+	$Method.window.phase_changed.connect(_phase_changed)
+	$Method.navigation_key.connect(handle_key)
 	$List/Content/Body/Option0.pressed.connect(_select.bind(0))
 	$List/Content/Body/Option1.pressed.connect(_select.bind(1))
 	$List/Content/Body/Option2.pressed.connect(_select.bind(2))
@@ -151,7 +152,7 @@ func is_open() -> bool:
 
 ## 新的战斗开始时复位（`battle_view.start()` 会调）：停掉残留的开合动画并整层收回。
 func reset() -> void:
-	for window: Node in [$List, $Prompt, $Settings.window, $Method/Frame]:
+	for window: Node in [$List, $Prompt, $Settings.window, $Method.window]:
 		window.stop_transition()
 	_leave()
 
@@ -312,7 +313,7 @@ func _close_to(next: int, next_cursor: int = 0, exit_after := false) -> void:
 		Page.SETUP:
 			$Settings.window.close_window()
 		Page.METHOD:
-			$Method/Frame.close_window()
+			$Method.window.close_window()
 		Page.MAINMENU:
 			$Prompt.close_window()
 
@@ -353,7 +354,7 @@ func _enter(next: int) -> void:
 		Page.METHOD:
 			_help_index = 0
 			_help_scroll = 0
-			$Method/Frame.open_window()
+			$Method.window.open_window()
 		Page.MAINMENU:
 			# `Battle_MainMenu_init` 把游标置 1（＝「否」）。
 			_prompt_selected = PromptChoice.NO
@@ -375,7 +376,7 @@ func _leave() -> void:
 
 func _busy() -> bool:
 	return $List.is_transitioning() or $Prompt.is_transitioning() or \
-		$Settings.window.is_transitioning() or $Method/Frame.is_transitioning()
+		$Settings.window.is_transitioning() or $Method.window.is_transitioning()
 
 
 func _phase_changed(_value: int) -> void:
@@ -393,7 +394,7 @@ func _refresh_pages() -> void:
 				"settings_selected": settings_selected})
 		Page.METHOD:
 			$Method.present({"scene": PrimeConstants.METHOD,
-				"window_state": $Method/Frame.phase, "page": _help_pages[_help_index],
+				"window_state": $Method.window.phase, "page": _help_pages[_help_index],
 				"page_index": _help_index, "page_count": _help_pages.size(),
 				"page_scroll": _help_scroll, "modal_state": 0})
 	_presenting = false

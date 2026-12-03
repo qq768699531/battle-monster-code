@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="world_map"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_013.webp" id="quest_types"]
 
 [sub_resource type="StyleBoxFlat" id="Frame"]
 draw_center = false
@@ -25,6 +26,14 @@ corner_radius_bottom_right = 1
 anti_aliasing = false
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[sub_resource type="AtlasTexture" id="GuildQuestType"]
+atlas = ExtResource("quest_types")
+region = Rect2(68, 0, 74, 6)
+
+[sub_resource type="AtlasTexture" id="SideQuestType"]
+atlas = ExtResource("quest_types")
+region = Rect2(142, 0, 60, 6)
 
 [node name="QuestDetail" type="Control"]
 visible = false
@@ -65,6 +74,25 @@ offset_right = 220
 offset_bottom = 194
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Frame")
+
+[node name="GuildQuestType" type="TextureRect" parent="Body"]
+offset_left = 12.0
+offset_top = 26.0
+offset_right = 86.0
+offset_bottom = 32.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("GuildQuestType")
+
+[node name="SideQuestType" type="TextureRect" parent="Body"]
+visible = false
+offset_left = 12.0
+offset_top = 26.0
+offset_right = 72.0
+offset_bottom = 32.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("SideQuestType")
 
 [node name="Name" parent="Body" instance=ExtResource("label")]
 offset_left = 12

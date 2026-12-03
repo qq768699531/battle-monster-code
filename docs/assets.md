@@ -147,7 +147,7 @@ content/quests/quest_set/
 
 | 表 | 文件 | 记录数 | 体量 |
 | --- | --- | --- | --- |
-| `items` | `content/gameplay_tables/items.tres` | 367 | 125 KB |
+| `items` | `content/gameplay_tables/items.tres` | 465（含 98 组公会对手） | — |
 | `monsters` | `content/monsters/` 对象资源 | 132 | 50 KB |
 | `passives` | `content/gameplay_tables/passives.tres` | 168 | 26 KB |
 | `encounters` | `content/gameplay_tables/encounters.tres` | 149 | 73 KB |
