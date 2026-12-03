@@ -2234,7 +2234,7 @@ func _on_actor_animation_finished(actor_id: int) -> void:
 		_warp_ready = true
 	elif action in [FieldAction.Hero.MINE_ORE, FieldAction.Hero.SHAKE_TREE]:
 		# 采集是「一遍一播 + 显式重播」：每遍末帧算一次，第二遍结束才收回待机并结算。
-		if not _harvest.is_empty() and int(_harvest.get("action", -1)) == action:
+		if not _harvest.is_empty() and int(_harvest["action"]) == action:
 			_next_map_harvest_play()
 		else:
 			_clear_hero_gesture(hero)
@@ -2788,26 +2788,26 @@ func _tick_map_harvest() -> void:
 		# （表现为按 OK 没反应，只有换图才恢复）。
 		_harvest = {}
 		return
-	if bool(_harvest.get("hit", false)):
+	if bool(_harvest["hit"]):
 		return
 	var hit_frame := MapItemInteraction.MINE_HIT_FRAME \
 		if int(_harvest.kind) == MapItemInteraction.Kind.ORE else MapItemInteraction.SHAKE_HIT_FRAME
 	if _actors.hero_frame() < hit_frame:
 		return
 	_harvest["hit"] = true
-	_map_harvest_hit(int(_harvest.get("play", 0)) > 0)
+	_map_harvest_hit(int(_harvest["play"]) > 0)
 
 
 ## 一次命中：物件反应；第二遍命中才结算道具与 active_state。
 func _map_harvest_hit(second: bool) -> void:
-	var tile: Vector2i = _harvest.get("tile", Vector2i.ZERO)
-	var facing: Vector2i = _harvest.get("facing", Vector2i.DOWN)
-	var kind := int(_harvest.get("kind", MapItemInteraction.Kind.NONE))
+	var tile: Vector2i = _harvest["tile"]
+	var facing: Vector2i = _harvest["facing"]
+	var kind := int(_harvest["kind"])
 	if kind == MapItemInteraction.Kind.ORE:
 		_actors.react_at(tile, MapItemInteraction.ORE_FRAME,
 			MapItemInteraction.reaction_action(facing))
 	else:
-		var from_action := int(_harvest.get("from_action", 0))
+		var from_action := int(_harvest["from_action"])
 		var reaction := MapItemInteraction.tree_reaction_action(from_action, facing)
 		if reaction > 0:
 			_actors.react_at(tile, from_action, reaction)
@@ -2830,10 +2830,10 @@ func _next_map_harvest_play() -> void:
 		_harvest = {}
 		return
 	# 低帧率把命中帧整帧跳掉时补一次，避免漏发反应与道具。
-	if not bool(_harvest.get("hit", false)):
+	if not bool(_harvest["hit"]):
 		_harvest["hit"] = true
-		_map_harvest_hit(int(_harvest.get("play", 0)) > 0)
-	var play := int(_harvest.get("play", 0)) + 1
+		_map_harvest_hit(int(_harvest["play"]) > 0)
+	var play := int(_harvest["play"]) + 1
 	if play < MapItemInteraction.HARVEST_SWINGS:
 		_harvest["play"] = play
 		_harvest["hit"] = false

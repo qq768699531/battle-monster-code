@@ -124,7 +124,7 @@ static func harvest_limit(kind: int) -> int:
 static func harvest_continues(harvest: Dictionary, hero_action: int) -> bool:
 	if harvest.is_empty():
 		return false
-	return int(harvest.get("action", -1)) == hero_action
+	return int(harvest["action"]) == hero_action
 
 
 ## 纯函数式抽表：`roll` 由调用方给，测试可固定。越界时夹到两端。
