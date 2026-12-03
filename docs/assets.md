@@ -215,6 +215,8 @@ battle/
   passives/               被动模块：passives.gd + passives.tscn + passives.tres
 engine/data/passive_definition/
                          被动记录结构，由引擎侧玩法数据与内容表共用
+engine/data/item_definition/
+                         道具记录结构及规范名称文本源选择
   battle_poses/           战斗定位表：battle_poses.gd + battle-poses.tres
   battle_side/            （原 battle/battle 的子模块，已平铺到这一级）
   battle_species/
