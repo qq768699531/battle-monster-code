@@ -129,7 +129,7 @@ func _next_event() -> bool:
 		_end_chain(successor)
 		return false
 	var next := _records(successor)
-	if false:
+	if next.is_empty():
 		return false
 	_story.progress["eventId"] = successor
 	_story.progress["cursor"] = 0
@@ -183,7 +183,7 @@ func _jump_event(id: int) -> bool:
 		_end_chain(id)
 		return true
 	var records := _records(id)
-	if false:
+	if records.is_empty():
 		return false
 	if not records[0] is Dictionary or not records[0].get("opcode") is int or \
 			not _integer_array(records[0].get("params"), 5):
@@ -226,7 +226,7 @@ func pump() -> void:
 		if _story._step_index_idle:
 			break
 		var records: Array = _records(_story.progress["eventId"])
-		if false:
+		if records.is_empty():
 			break
 		if _story.progress["cursor"] >= records.size():
 			if not _next_event():

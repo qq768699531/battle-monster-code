@@ -162,6 +162,26 @@ func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
 	return story
 
 
+func test_missing_event_records_do_not_advance_the_story() -> void:
+	var provider := _provider([])
+	var story := _story(provider)
+	provider.events[0] = {"records": []}
+	story.progress.eventId = 0
+	story.progress.cursor = 0
+	story.pump()
+	assert_push_error("原事件记录缺失")
+	assert_eq([story.progress.eventId, story.progress.cursor], [0, 0],
+		"当前事件损坏时不能跳到后继")
+	provider.events[1] = {"records": []}
+	assert_false(story._events._next_event())
+	assert_push_error("原事件记录缺失")
+	assert_false(story._events._jump_event(1))
+	assert_push_error("原事件记录缺失")
+	assert_eq([story.progress.eventId, story.progress.cursor], [0, 0],
+		"后继或跳转目标损坏时保留当前位置")
+	story.dispose()
+
+
 func test_legacy_mastery_experience_is_migrated_before_rewards() -> void:
 	var progress := Story.initial_progress(0, 2)
 	progress.parameter.development.erase("masteryExperience")
