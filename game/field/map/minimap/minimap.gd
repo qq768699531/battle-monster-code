@@ -28,6 +28,9 @@ const QuestMark = preload("res://game/field/quests/quest_mark/quest_mark.gd")
 @export var disabled_warp_color := Color.RED
 @export var marker_border_color := Color.BLACK
 
+@onready var bounds: Control = $Bounds
+@onready var slide: AnimationPlayer = $Slide
+
 var _warps: Array = []
 var _warp_views: Array[ColorRect] = []
 var _actors: Array = []
@@ -82,7 +85,7 @@ func set_map(map: Dictionary) -> void:
 				((pixel >> 5) & 63) << 2, (pixel & 31) << 3))
 	$Bounds/Terrain.texture = ImageTexture.create_from_image(image)
 	$Bounds/Terrain.modulate.a = terrain_opacity
-	$Bounds.size = image.get_size()
+	bounds.size = image.get_size()
 	_warps = map.info.warps
 	for dot: ColorRect in _warp_views:
 		dot.free()
@@ -125,8 +128,8 @@ func _show_anchor() -> void:
 		return
 	_target_left_edge = target
 	if not _positioned:
-		$Slide.stop()
-		$Bounds.position = Vector2(target, $Bounds.position.y)
+		slide.stop()
+		bounds.position = Vector2(target, bounds.position.y)
 		_positioned = true
 		return
 	_slide_to(target)
@@ -135,22 +138,24 @@ func _show_anchor() -> void:
 ## 两种锚点各对应一个箱体左边界：右锚对齐箱体右边缘（原生 `n110 = viewport.width - 52`），
 ## 左锚对齐箱体左边缘（原生 `n110 = 110`）；箱体宽度随地图变化，所以端点按当前宽度换算。
 func _target_left_edge_of(left: bool) -> float:
-	return $LeftAnchor.position.x if left else $RightAnchor.position.x - $Bounds.size.x
+	return $LeftAnchor.position.x if left else $RightAnchor.position.x - bounds.size.x
 
 
 ## 轨道端点按「起点 = 当前左边界、终点 = 目标左边界」写一次，逐帧位移全在 `Bounds:position:x` 上。
+## 同名动画的 play() 不会重置播放进度；反向前保留当前坐标并停止旧段，避免新轨道从中途采样而跳变。
 func _slide_to(left_edge: float) -> void:
-	var animation: Animation = $Slide.get_animation(SLIDE_ANIMATION)
-	var start: float = $Bounds.position.x
+	var animation: Animation = slide.get_animation(SLIDE_ANIMATION)
+	var start: float = bounds.position.x
+	slide.stop(true)
 	var span := left_edge - start
 	for index in _slide_shape.size():
 		animation.track_set_key_value(SLIDE_TRACK, index, start + span * _slide_shape[index])
-	$Slide.play(SLIDE_ANIMATION)
+	slide.play(SLIDE_ANIMATION)
 
 
 ## 场景轨道的归一化形状：原生每帧取一半，前段快后段缓，与 `(n110 + x) >> 1` 的收敛一致。
 func _scene_slide_shape() -> PackedFloat32Array:
-	var animation: Animation = $Slide.get_animation(SLIDE_ANIMATION)
+	var animation: Animation = slide.get_animation(SLIDE_ANIMATION)
 	var count := animation.track_get_key_count(SLIDE_TRACK)
 	var first: float = animation.track_get_key_value(SLIDE_TRACK, 0)
 	var last: float = animation.track_get_key_value(SLIDE_TRACK, count - 1)
@@ -178,7 +183,7 @@ func _refresh_warps() -> void:
 func _draw() -> void:
 	if not _has_map:
 		return
-	var origin: Vector2 = $Bounds.position
+	var origin: Vector2 = bounds.position
 	for actor: Dictionary in _actors:
 		# Object kinds: hero=1, monster=2, NPC=3. Packaged NM marker bytes are all zero.
 		if int(actor.id) < MONSTER_ID_MIN:
