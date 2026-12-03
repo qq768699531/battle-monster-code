@@ -61,7 +61,7 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 怪物性格与 BRAIN 规则现位于 `game/monsters/monster_traits/`。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。
-地图演员的朝向与基础动作状态也属于游戏逻辑，目标归入 `game/`；`engine/anim/` 只负责通用动画播放机制。
+地图演员的朝向与基础动作状态现位于 `game/field/actors/field_actor_state/`；`engine/anim/` 只负责通用动画播放机制。
 采矿、摇树等具体动作仍在游戏层。
 地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `game/field/map/map_collision/`。
 ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层映射。

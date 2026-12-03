@@ -1,6 +1,6 @@
 extends RefCounted
 
-## 地图演员的通用动作与方向位，供剧情和野外运行时共享。
+## 地图角色动作状态与朝向位，供剧情事件和野外运行时共享。
 enum Action {
 	IDLE = 0,
 	WALK = 1,

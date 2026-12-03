@@ -5,7 +5,7 @@ class_name FieldAction
 ## 只登记能对上原生分支的取值；剧情给的动作码（3／4／10／11 的基帧表在
 ## `field_actors.gd` 的 `HERO_ACTION_BASES`、`100 + N` 是物件动作）不在这里命名。
 
-const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 
 enum Hero {
 	IDLE = FieldActorState.Action.IDLE,
