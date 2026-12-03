@@ -552,6 +552,51 @@ func test_skill_drain_is_settled_on_hit() -> void:
 	assert_true(int(reflected.balls[0].hp) > 5000, "反吸血治疗目标")
 
 
+func test_skill_lethal_and_reflection_use_current_hp() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var attacker: Dictionary = battle.balls[3]
+	var target: Dictionary = battle.balls[0]
+	attacker.attribute = 0
+	target.attribute = 0
+	attacker.stats[2] = 1000
+	target.stats[3] = 0
+	attacker.hp = 700
+	target.hp = 900
+	target.passives[40] = 100
+	assert_eq(battle._base_damage(attacker, target, true, 45), 900,
+		"必杀技能使用目标当前 HP，不走普通技能属性免疫")
+	target.passives[47] = 100
+	assert_eq(battle._base_damage(attacker, target, true, 45), 0)
+	assert_eq(int(attacker.pending), 700, "反必杀使用施术者当前 HP")
+
+	var normal := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return 99 if limit == 100 else 0)
+	normal.balls[3].attribute = 0
+	normal.balls[0].attribute = 0
+	normal.balls[3].stats[2] = 1000
+	normal.balls[0].stats[3] = 0
+	var base := normal._base_damage(normal.balls[3], normal.balls[0], true)
+	assert_eq(normal._base_damage(normal.balls[3], normal.balls[0], true, 45), base / 2,
+		"未触发必杀时伤害减半")
+
+
+func test_skill_lethal_reflection_is_settled_on_hit() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].species = 30
+	battle.balls[3].max_hp = 10000
+	battle.balls[3].hp = 1000
+	battle.balls[0].max_hp = 10000
+	battle.balls[0].hp = 10000
+	battle.balls[0].passives[47] = 100
+	var result: Dictionary = battle.act("skill", 0, {30: {AniAction.Clip.SKILL: 20}})
+	assert_true(result.ok, str(result.get("error", "")))
+	assert_eq(int(battle.balls[3].hp), 0, "命中时结算施术者的必杀反噬池")
+	assert_eq(int(battle.balls[0].hp), 10000, "反噬时目标不受伤")
+
+
 ## 原生 `Object_procCURR` 先跑 procPosition（把 x 写回落点）再跑物种 procCurr 的冲刺加法，
 ## 所以每帧位移是单帧的 `dash * (n + k)`，不是逐帧累加（累加会让怪物飞出画面）。
 func test_dash_offset_is_per_frame() -> void:

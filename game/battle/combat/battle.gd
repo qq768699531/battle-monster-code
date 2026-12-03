@@ -101,6 +101,9 @@ const CLEAR_CODES := [27, 28, 29, 6, 8, 1, 9, 10, 11, 2, 3, 4, 5, 7, 24, 25, 26]
 ## `Param_dmg2BASIC` 的技能吸血比例，按技能码 41–44 排列。
 const SKILL_DRAIN_PERCENT := [50, 60, 70, 80]
 const SKILL_DRAIN_FIRST := 41
+## `Param_dmg2BASIC` 的技能必杀概率，按技能码 45–48 排列。
+const SKILL_LETHAL_PERCENT := [10, 15, 20, 25]
+const SKILL_LETHAL_FIRST := 45
 ## 状态码 36／37／49 消费预先计算的伤害／治疗池；49 会先翻转目标朝向。
 const PERCENT_HP_CODES := [36, 37, 49]
 const FLIP_DIRECTION := 49
@@ -753,6 +756,18 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 			else:
 				var drain := damage * (drain_percent + (20 if relation == 1 else 0)) / 100
 				attacker["drain"] = maxi(int(attacker.get("drain", 0)), drain)
+		var lethal_index := skill_code - SKILL_LETHAL_FIRST
+		if lethal_index >= 0 and lethal_index < SKILL_LETHAL_PERCENT.size() and damage > 0:
+			var lethal_percent: int = SKILL_LETHAL_PERCENT[lethal_index]
+			if _roll(100) < int(defender.passives[47]):
+				if _roll(100) < lethal_percent + (5 if relation == -1 else 0):
+					attacker["pending"] = maxi(int(attacker.get("pending", 0)),
+						int(attacker.hp))
+				damage = 0
+			elif _roll(100) < lethal_percent + (5 if relation == 1 else 0):
+				damage = int(defender.hp)
+			else:
+				damage /= 2
 	else:
 		damage = _physical_passives(attacker, defender, damage)
 	# 原生 `Param_dmg1BASIC` 的 `v6[1] = max(伤害, PINFO[1])`：`PINFO[1]` 是被 47／55 反噬时
@@ -1648,7 +1663,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
 							recorded_skill_code))
 					elif PERCENT_HP_CODES.has(skill_code) or (skill_code >= SKILL_DRAIN_FIRST and \
-							skill_code < SKILL_DRAIN_FIRST + SKILL_DRAIN_PERCENT.size()):
+							skill_code < SKILL_LETHAL_FIRST + SKILL_LETHAL_PERCENT.size()):
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,
 							int(hit["percent"]), pool, healing_pool, status_code == 0))
 					else:
