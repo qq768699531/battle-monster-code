@@ -21,6 +21,8 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
   menu/          screen／book／item／party／status／quest／world_map／options／network
   prime/         entry／startup／title／network／settings／slots／pages／ui／data
   growth/        怪物养成规则：属性、成长、合成、合成表
+  monsters/      战斗、剧情与养成共用的怪物规则
+  rewards/       战斗与任务共用的奖励进度规则
 
 content/         游戏数据块：游戏数据与内容设计，不承载运行逻辑
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
@@ -52,8 +54,9 @@ addons/          GUT 9.7.1（vendored，MIT）
 NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
-图鉴记录与物种编号、怪物性格与 BRAIN、饱食度与心情上限均为本作规则，目标归入 `game/`；
-当前分别位于 `engine/data/book_records/`、`monster_traits/` 与 `monster_state/`。
+图鉴记录与物种编号、饱食度与心情上限均为本作规则，目标归入 `game/`；
+当前分别位于 `engine/data/book_records/` 与 `engine/data/monster_state/`。
+怪物性格与 BRAIN 规则现位于 `game/monsters/monster_traits/`。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。
 地图演员的朝向与基础动作状态也属于游戏逻辑，目标归入 `game/`；`engine/anim/` 只负责通用动画播放机制。

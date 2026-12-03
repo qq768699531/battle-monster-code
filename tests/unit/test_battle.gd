@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
-const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.gd")
+const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")

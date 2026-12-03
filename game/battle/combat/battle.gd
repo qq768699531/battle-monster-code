@@ -1,4 +1,4 @@
-extends "res://engine/data/monster_traits/monster_traits.gd"
+extends "res://game/monsters/monster_traits/monster_traits.gd"
 class_name BattleModel
 ## Battle60 战斗模型（纯逻辑）：出战队伍、行动、伤害与胜负判定。
 ## 不持有任何视图；界面由 battle_view 消费这里的结果。

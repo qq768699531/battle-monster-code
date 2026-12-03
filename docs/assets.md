@@ -35,6 +35,7 @@ engine/ui/theme/
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
+| `game/monsters/` | 跨战斗、剧情与养成使用的怪物规则 |
 | `game/rewards/` | 战斗与任务共用的奖励进度规则 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
 | `content/audio/` | 音频数据（本地 `ogg/`）；`audio_manager.tscn`／`.gd` 是引擎播放机制，当前错放于此 |
