@@ -34,6 +34,21 @@ func test_legacy_suite() -> void:
 	assert_eq(missing, {}, "越界任务号返回空表")
 
 
+func test_status_counts_current_bag_for_collection_quests() -> void:
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var log := QuestLog.new()
+	assert_true(log.accept(table, 0))
+	assert_true(log.accept(table, 42))
+	var progress := {"monsters": [{"nativeArguments": [89, 1, 0, -1, 0]}],
+		"partyOrder": [], "inventory": {"3004": 5}}
+	assert_eq([log.status(table, 46, {}, progress), log.status(table, 29, {}, progress)],
+		[4, 4], "精灵和素材达标时可交任务")
+	progress.partyOrder = [0]
+	progress.inventory["3004"] = 4
+	assert_eq([log.status(table, 46, {}, progress), log.status(table, 29, {}, progress)],
+		[3, 3], "上阵精灵不计入背包，材料不足时仍未达标")
+
+
 func test_quest_content_text_sources() -> void:
 	var quest_list: Variant = AssetCatalog.load_text("qst/qstlist.fxt")
 	var event_list: Variant = AssetCatalog.load_text("evt/evtlist.fxt")

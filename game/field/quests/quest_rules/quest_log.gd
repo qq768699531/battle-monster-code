@@ -307,8 +307,8 @@ func available(table: QuestTable, npc_id: int, context: Dictionary) -> Array[int
 ## 正常流程 `progress_value` 只增不减（`Qst_stdCHECK` 上界是 goal），负值只可能来自手改存档，
 ## 这里照这个兜底。码 5（事件任务）要求 `EvtData.step_kind == 4 且 item_condition_parameter == npc`，
 ## 工程还没有事件步类型建模，**不是静默返回 0**，而是没有入口。
-## `counts` 用于 `goal_kind` 1／2 的现场清点（任务号 → 当前持有量），0 走 `progress_value`。
-func status(table: QuestTable, npc_id: int, context: Dictionary, counts: Dictionary = {}) -> int:
+## `goal_kind` 1／2 读取当前背包，0 走 `progress_value`。
+func status(table: QuestTable, npc_id: int, context: Dictionary, progress: Dictionary) -> int:
 	# `Qst_icoGET:19-45`：先扫普通槽 1..10，最后才扫公会槽 0；同一 NPC 同时挂在两类槽时，
 	# 原版显示普通任务的状态，公会槽不抢先。
 	var order: Array[int] = []
@@ -319,10 +319,12 @@ func status(table: QuestTable, npc_id: int, context: Dictionary, counts: Diction
 		var slot: Dictionary = slots[index]
 		if slot.is_empty() or int(slot["npc"]) != npc_id:
 			continue
-		var quest_id := int(slot["quest"])
 		var count := int(slot["progress"])
-		if int(slot["goal_kind"]) != QuestTable.GOAL_PROGRESS:
-			count = int(counts.get(quest_id, 0))
+		match int(slot["goal_kind"]):
+			QuestTable.GOAL_MONSTER:
+				count = QuestGoals.bag_monster_count(progress, int(slot["goal_target"]))
+			QuestTable.GOAL_MATERIAL:
+				count = QuestGoals.material_count(progress, int(slot["goal_target"]))
 		if count < 0:
 			return 2
 		return 4 if count >= int(slot["goal_count"]) else 3

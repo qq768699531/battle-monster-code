@@ -1107,7 +1107,7 @@ func _quest_icon_code(npc_id: int, step: Dictionary) -> int:
 	var table: QuestTable = _quest_table_resource()
 	if table == null:
 		return -1
-	return log.status(table, npc_id, _quest_context())
+	return log.status(table, npc_id, _quest_context(), story.progress)
 
 
 static func _point(point: Dictionary) -> Vector2:
@@ -1947,7 +1947,7 @@ func _quest_gate(code: int, npc_id: int) -> bool:
 	if log == null:
 		return false
 	var context := _quest_context()
-	var state := log.status(table, npc_id, context)
+	var state := log.status(table, npc_id, context, story.progress)
 	if state == QuestMark.Code.GOAL_REACHED:
 		var active := log.active_for(npc_id)
 		if active >= 0:
