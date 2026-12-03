@@ -100,6 +100,23 @@ class BoxField extends FieldRuntime:
 		pass
 
 
+class FailedBattleField extends FieldRuntime:
+	var failure := ""
+
+	func _close_battle() -> void:
+		pass
+
+	func _restore_field_pause() -> void:
+		pass
+
+	func _stop_story_on_error(detail: String) -> void:
+		failure = detail
+
+
+class FinishedCombat extends RefCounted:
+	var result := "won"
+
+
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
 	return {"opcode": opcode, "params": params}
 
@@ -467,6 +484,19 @@ func test_island_box_preview_preserves_home_location_and_live_progress() -> void
 	assert_eq(full.rewarded.openedBoxes, [97])
 	story.dispose()
 	actors.free()
+	field.story = null
+	field.free()
+
+
+func test_failed_story_battle_completion_stops_field() -> void:
+	var story = _story(_provider([]))
+	story.combat = FinishedCombat.new()
+	var field := FailedBattleField.new()
+	field.story = story
+	field._battle_id = 123
+	field._battle_completed({})
+	assert_true(field.failure.contains("剧情战结算"))
+	story.dispose()
 	field.story = null
 	field.free()
 

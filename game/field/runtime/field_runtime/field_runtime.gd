@@ -3744,7 +3744,9 @@ func _battle_completed(outcome: Dictionary) -> void:
 		encounter_view = null
 	_encounter.clear()
 	_restore_field_pause()
-	story.complete_battle(_battle_id, outcome.get("settlement"))
+	if not story.complete_battle(_battle_id, outcome.get("settlement")):
+		_stop_story_on_error("剧情战结算未能完成，进度未能继续。")
+		return
 	_drain_effects()
 	# `game-over`（原事件战败北：`Game_out()`）已经把 `story.combat` 置空并回了标题，没有场景可刷。
 	if story.combat != null:
