@@ -112,7 +112,7 @@ func test_random_ball_pushes_a_stack_message() -> void:
 	assert_true(str(stack.last[0][1]).contains("获得"), "正文应含「获得」：" + str(stack.last[0][1]))
 	# `push_monster` 的属性参数是 0–5 的球图标下标；`MonsterDefinition.attribute_group` 是原生 1–6。
 	var group := int(AssetCatalog.load_gameplay_catalog().monster(113).attribute_group)
-	assert_eq(int(stack.last[0][0]), MessageStack.BALL_ICONS[group - 1],
+	assert_eq(int(stack.last[0][0]), AssetCatalog.ball_icon_frames()[group - 1],
 		"图标是按属性号取的球帧（与捕获提示同一套）")
 
 ## 忘却的咒语书（第 7 组 15）：直用类道具在菜单里也要按 Ball_stdUseEx 推 msg 500

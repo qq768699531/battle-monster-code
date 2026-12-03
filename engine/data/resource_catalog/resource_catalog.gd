@@ -6,6 +6,7 @@ const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 const BookRecords = preload("res://engine/data/book_records/book_records.gd")
+const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const QuestTableData = preload("res://engine/data/quests/quest_table.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
@@ -52,6 +53,8 @@ const CELL := 16.0
 @export var island_rules: IslandRules
 ## `Game_Character_Select_init` 的流派候选物种：每类最后一只，顺序对应图鉴类别。
 @export var mastery_species_ids: Array[int] = []
+## 属性组 0..5 对应的属性球图标帧。
+@export var ball_icon_frame_ids: Array[int] = []
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}
@@ -115,6 +118,10 @@ func _ready() -> void:
 	var mastery_species_error := _mastery_species_validation_error()
 	if not mastery_species_error.is_empty():
 		_report_error(mastery_species_error)
+		return
+	var ball_icon_error := _ball_icon_validation_error()
+	if not ball_icon_error.is_empty():
+		_report_error(ball_icon_error)
 		return
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
@@ -581,6 +588,21 @@ func _mastery_species_validation_error() -> String:
 		var first_id: int = category * BookRecords.MONSTER_SLOTS
 		if species_id < first_id or species_id >= first_id + BookRecords.MONSTER_SLOTS:
 			return "Invalid mastery species for category %d: %d" % [category, species_id]
+	return ""
+
+
+## 返回副本，供消息提示和菜单投影读取属性球图标帧。
+func ball_icon_frames() -> Array[int]:
+	return ball_icon_frame_ids.duplicate()
+
+
+func _ball_icon_validation_error() -> String:
+	if ball_icon_frame_ids.size() != MonsterAttribute.COUNT:
+		return "Ball icon list must contain one frame per monster attribute"
+	for attribute_index: int in range(MonsterAttribute.COUNT):
+		var frame_id: int = ball_icon_frame_ids[attribute_index]
+		if frame_id < 0:
+			return "Invalid ball icon frame for attribute %d: %d" % [attribute_index, frame_id]
 	return ""
 
 

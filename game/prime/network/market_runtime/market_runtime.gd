@@ -687,7 +687,8 @@ func _rebuild_sell_slots(progress: Dictionary) -> void:
 		var record: Dictionary = monsters[index]
 		var species := _species(record)
 		var definition := _definition(species)
-		var icon: Variant = MenuModel.menu_ball_icon(int(definition.attribute_group)) \
+		var icon: Variant = MenuModel.menu_ball_icon(int(definition.attribute_group),
+			AssetCatalog.ball_icon_frames()) \
 			if definition != null else null
 		var arguments: Variant = record.get("nativeArguments")
 		result.append({

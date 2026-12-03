@@ -994,7 +994,7 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 
 ## 原生 `Ball_stdAddEx@0x85310`：捕获成功入包后推一条提示——图标帧是球记录的
 ## `kind_specific_85_bits`（`Item_datBasic` 类型 29 的 `表[属性] − 104` 存成无符号字节，
-## 即 `common/ui_item` 的 152–157，与 `MenuModel.BALL_ICONS` 同一套属性球图标），正文是
+## 即 `common/ui_item` 的 152–157，与资源目录的属性球图标映射相同），正文是
 ## `Ball_stdGradeINDEX` 的品级色 + 性格名（`Ball_stdNickText` 的 fxt472..477，性格 0 是空串）
 ## + fxt478「%s获得」。
 func _say_monster_obtained() -> void:

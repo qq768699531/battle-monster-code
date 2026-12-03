@@ -110,6 +110,36 @@ func test_mastery_species_must_match_category_order() -> void:
 	catalog.free()
 
 
+func test_invalid_ball_icon_frame_count_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = []
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Ball icon list must contain one frame per monster attribute"],
+		"属性球帧表必须覆盖全部属性组")
+	assert_push_error("Ball icon list must contain one frame per monster attribute")
+	catalog.free()
+
+
+func test_negative_ball_icon_frame_is_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = [153, 152, -1, 157, 156, 155]
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid ball icon frame for attribute 2: -1"],
+		"属性球帧不能使用无图标哨兵值")
+	assert_push_error("Invalid ball icon frame for attribute 2: -1")
+	catalog.free()
+
+
+func test_ball_icon_frames_are_supplied_by_content() -> void:
+	assert_eq(AssetCatalog.ball_icon_frames(), [153, 152, 154, 157, 156, 155],
+		"保留原生属性球图标映射")
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -292,6 +322,7 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.sprite_origins.origins = {"fixture/frame-000": Vector2i(3, 5)}
 	catalog.island_rules = AssetCatalog.island_rules
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
 	add_child_autofree(catalog)
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
@@ -304,17 +335,20 @@ func test_missing_text_startup_configuration_is_reported() -> void:
 	var no_provider := ResourceCatalog.new()
 	no_provider.island_rules = AssetCatalog.island_rules
 	no_provider.mastery_species_ids = AssetCatalog.mastery_species_ids
+	no_provider.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
 	add_child_autofree(no_provider)
 	assert_push_error("Text source provider is not configured")
 	var no_translation := ResourceCatalog.new()
 	no_translation.island_rules = AssetCatalog.island_rules
 	no_translation.mastery_species_ids = AssetCatalog.mastery_species_ids
+	no_translation.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
 	var no_origins := ResourceCatalog.new()
 	no_origins.island_rules = AssetCatalog.island_rules
 	no_origins.mastery_species_ids = AssetCatalog.mastery_species_ids
+	no_origins.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
 	no_origins.text_source_provider = FixtureTextSourceProvider
 	no_origins.text_translation = Translation.new()
 	add_child_autofree(no_origins)

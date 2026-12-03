@@ -84,7 +84,8 @@ func _text(message_id: int) -> String:
 func _ball_texture(species: MonsterDefinition) -> Texture2D:
 	if species == null:
 		return null
-	var icon_id: Variant = Menu.menu_ball_icon(int(species.attribute_group))
+	var icon_id: Variant = Menu.menu_ball_icon(int(species.attribute_group),
+		AssetCatalog.ball_icon_frames())
 	if icon_id == null:
 		return null
 	return _assets.load_sprite("common/ui_item/frame-%03d" % int(icon_id))

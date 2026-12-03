@@ -6,6 +6,10 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 
 func _run() -> void:
+	var ball_icon_frames: Array[int] = [153, 152, 154, 157, 156, 155]
+	assert_true(Menu.menu_ball_icon(5, ball_icon_frames) == 156
+		and Menu.menu_ball_icon(0, ball_icon_frames) == null,
+		"menu ball icons use the injected attribute-frame mapping")
 	assert_true(Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 0}}) == 27
 		and Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 97020}}) == 33
 		and Menu.party_point_limit({"guildCode": 100, "parameter": {"standardProgressPoints": 0}}) == \

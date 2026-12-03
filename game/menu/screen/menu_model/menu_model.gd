@@ -32,7 +32,6 @@ const NETWORK_PACKAGES := [
 	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2],
 ]
 const NETWORK_PRICES := [100, 500, 1000, 3000, 4000]
-const BALL_ICONS := [153, 152, 154, 157, 156, 155]
 ## 每只怪占的 PARTY 点（`Ball_stdParty` 读 `CSWTCH.125[n5 + 18]`：1, 2, 4, 7, 8, 9），
 ## 下标是品级 `kind_specific_84`（本工程 `MonsterDefinition.attribute_entry`，0..5）；
 ## 超过 5 品级原生返回 0（本工程按资料缺失处理）。
@@ -1065,10 +1064,10 @@ static func native_inventory_rows(progress: Dictionary, catalog: GameplayData,
 	return rows
 
 
-static func menu_ball_icon(attribute_group: int) -> Variant:
-	if attribute_group < 1 or attribute_group > BALL_ICONS.size():
+static func menu_ball_icon(attribute_group: int, ball_icon_frames: Array[int]) -> Variant:
+	if attribute_group < 1 or attribute_group > ball_icon_frames.size():
 		return null
-	return BALL_ICONS[attribute_group - 1]
+	return ball_icon_frames[attribute_group - 1]
 
 
 static func menu_visible_start(index: int, count: int, columns: int, rows: int) -> int:
