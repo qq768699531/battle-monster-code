@@ -119,12 +119,9 @@ var story: StoryRuntime
 var note := "":
 	set(value):
 		note = value
-		if value.is_empty() or _note_stays_off_stack:
+		if value.is_empty():
 			return
 		MessageStack.say(value)
-## 「只走弹窗、不进提示栈」的一次性开关：OPTION 页的存档反馈全由 Box2 弹窗承担
-## （`Menu_Option_mPaint` 的层 1／2／3，`Game_saveSAVE` 也不调 `Game_infoInit`）。
-var _note_stays_off_stack := false
 var menu_open := false
 var book_open := false
 ## 原生 `FieldCanvas` 状态 2（`Field_Save_*`）；页面自己在 `$Save` 里跑开窗／写盘／确认三段。
@@ -3030,8 +3027,7 @@ func save_blocked() -> bool:
 		story.stable_state().is_empty()
 
 
-## 原生成功提示为消息 200「存档完毕」，它是 Box2 的 `Menu_win_Box2_DrawOk` 确认框
-## （`Field_Save_mPaint:19-21` 的第三段），不是提示栈消息。原生还要求
+## 成功提示复用保存页的 msg 41「已存档」确认框，不是提示栈消息。原生还要求
 ## `current_event_resource_id > 2` 才允许存档（`Field_Basic_mKeyPressed` 的 FIELD_STATE_SAVE 分支与
 ## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」与岛图门一起收在 `save_blocked()` 里，
 ## 拒绝时回原生记录 198／38。
@@ -3052,12 +3048,7 @@ func save_game() -> int:
 	if error == ERR_BUSY:
 		note = "仅在原触发条件等待的稳定场景保存；对话/脚本/战斗期间不可保存。"
 	elif error == OK:
-		# OPTION 页自己那张同一个确认框在跑时（`_note_stays_off_stack`）只把正文交回去，
-		# 由菜单换成层 3；其余入口直接开野外存档页的确认框。
-		if _note_stays_off_stack:
-			note = _assets.text_message(Msg.SOURCE, Msg.Id.SAVE_DONE)
-		else:
-			_open_save_result(Msg.Id.SAVE_DONE)
+		_open_save_result(Msg.Id.FIELD_SAVE_DONE)
 	else:
 		note = "保存失败：%s；原存档保留。" % error_string(error)
 	_refresh()
@@ -3092,12 +3083,12 @@ func _open_save() -> void:
 		return
 	save_open = true
 	_clear_walk_input()
-	_save_view.open(_assets.text_messages(Msg.SOURCE), Msg.Id.FIELD_SAVE_IN_PROGRESS, true)
+	_save_view.open(_assets.text_messages(Msg.SOURCE))
 	_refresh()
 
 
 func _save_page_requested() -> void:
-	_save_view.finish_save(_commit_save() == OK)
+	_save_view.finish_save(_commit_save())
 
 
 ## 菜单外的存档入口（脚本／调试直接调 `save_game()`）的成功收尾：原生
@@ -3300,15 +3291,15 @@ func _menu_notice(message: String) -> void:
 
 
 func _menu_save_requested(_progress: Dictionary) -> void:
-	if not focused or not menu_open:
+	if not focused or not menu_open or battle_view != null or not _encounter.is_empty() or \
+			not narration.is_empty() or not mastery.is_empty() or not _motions.is_empty() or \
+			not dialogue.is_empty():
+		menu_view.finish_save(ERR_BUSY)
 		return
 	# Never write the view's snapshot wholesale; the host owns the live checkpoint.
-	# OPTION 页的存档反馈只有 Box2 弹窗（`Menu_Option_mPaint`），这里写盘产生的 note
-	# 不进提示栈——原生 `Game_saveSAVE` 也不推消息。
-	_note_stays_off_stack = true
-	save_game()
-	_menu_notice(note)
-	_note_stays_off_stack = false
+	# 两处手动保存均把实际写盘结果交回共享 save_view，不借 note／notice 传递状态。
+	menu_view.finish_save(_commit_save())
+	_refresh()
 
 
 ## 菜单副本经独立模块对照活进度后，宿主仍负责稳定性检查与提交。

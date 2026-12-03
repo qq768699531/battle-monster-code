@@ -22,7 +22,6 @@ const TouchControls = preload("res://game/field/runtime/touch_controls/touch_con
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
-const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const TAB_LABELS := ["状态", "道具", "队伍", "任务", "选项", "网络"]
@@ -39,23 +38,8 @@ const TAB_LABEL_REGIONS := [
 const TAB_NATIVE_INDICES := Menu.TAB_NATIVE_INDICES
 const QUEST_LABEL_WIDTHS := [68, 74, 60]
 const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
-## 选项页「存档」的两段 Box2 弹窗：原生 `Menu_Option_mPaint` 的 `quest_layer`
-## 1→2→3——层 1／2 画 `Menu_win_Box2_DrawMessage` 的 msg 199「存档中...」，层 2 里调
-## `Game_saveSAVE()`，层 3 换成 `Menu_win_Box2_DrawOk` 的 msg 200「存档完毕」。
-## `Menu_Option_mRun:26-29` 在开窗计数到 4 时把层号从 1 推到 2，写盘发生在开窗之后。
-enum OptionSavePhase {
-	## 没有弹窗，选项页在跑。
-	CLOSED,
-	## 层 1／2：只画「存档中...」，等开窗动画走完再交给宿主写盘。
-	SAVING,
-	## 层 3：「存档完毕」的确认框，等确认。
-	DONE,
-	## 关窗动画中（原生 `Menu_Option_mRun:8-18` 在窗口关到底才把层号写回 0）。
-	CLOSING,
-}
-# Box2 弹窗的几何（`Menu_win_Box2_DrawWindow`）：宽是 `Menu_win_Box2_DrawMessage` 的立即数 0xA0（160），
-# 高 `13 × 行数 + 18`（纯消息）／`13 × 行数 + 44`（带确认按钮），在 400×240 里居中。
-# 窗宽与窗高都由 `components/box2_prompt` 按 `confirm_layout.gd` 的公式算，本文件不摆窗口几何。
+## OPTION 保存复用野外 save_view，文案、开合时序和确认行为均由该组件维护。
+@onready var option_save_view: Control = $OptionSave
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 该袋在原生道具列表里只有一行（袋号 3 本身的含义未确认，这里只记录列表高度差异）。
 const ITEM_SINGLE_ROW_BAG := 3
@@ -123,7 +107,6 @@ var option_navigation_open := false
 var option_return_open := false
 var selected_option_return := 1
 var option_return_accepted := false
-var option_save_phase := OptionSavePhase.CLOSED
 var selected_setting_index := 0
 var settings_open := false
 var help_open := false
@@ -141,16 +124,6 @@ var closed := false
 var notice := "":
 	set(value):
 		notice = value
-		if option_save_phase == OptionSavePhase.SAVING:
-			# 只有非空的回填才是写盘结果；`_menu_notice("")` 这类清状态不能当成结果，
-			# 否则弹窗在拿到结果前就被关掉，「存档中...」一闪而过、页面上什么都不留。
-			if not value.is_empty():
-				_show_option_save_result(value)
-			return
-		if option_save_phase != OptionSavePhase.CLOSED:
-			# 弹窗还开着（DONE／CLOSING）时再写一次同一次写盘的文案是回声，不再推栈：
-			# 原生 `Game_saveSAVE` 不推消息，这条文案宿主写 `note` 时已经进过栈。
-			return
 		if value.is_empty():
 			return
 		MessageStack.say(value)
@@ -197,8 +170,6 @@ func _ready() -> void:
 		push_error(_status_attribute_error)
 	_pages.world_map.close_requested.connect(_close_world_map)
 	_pages.status_confirmation.chosen.connect(_resolve_status_confirmation)
-	$OptionSaveLayer/Window.transition_finished.connect(_option_save_transition_finished)
-	$OptionSaveLayer/Window.confirmed.connect(_finish_option_save)
 	if not _native_ui_error.is_empty():
 		push_error(_native_ui_error)
 		notice = _native_ui_error
@@ -255,7 +226,6 @@ func bind(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
 	option_return_open = false
 	selected_option_return = 1
 	option_return_accepted = false
-	option_save_phase = OptionSavePhase.CLOSED
 	selected_setting_index = 0
 	settings_open = false
 	help_open = false
@@ -280,7 +250,7 @@ func open(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
 func select_tab(index: int) -> void:
 	if not _may_leave_party(selected_tab, index):
 		return
-	if index < 0 or index >= Menu.MENU_TABS.size() or closed or \
+	if index < 0 or index >= Menu.MENU_TABS.size() or closed or option_save_view.visible or \
 			status_allocation_open or status_confirmation_open or party_actions_open or party_equip_open \
 			or item_actions_open or item_discard_open or party_details_open or party_discard_open or quest_detail_open \
 			or option_return_open:
@@ -345,6 +315,10 @@ func set_touch_key(key: int) -> void:
 func request_save() -> void:
 	if not closed:
 		save_requested.emit(story_progress.duplicate(true))
+
+
+func finish_save(error: int) -> void:
+	option_save_view.finish_save(error)
 
 
 ## 原生 `Menu_Party_mKeyPressed@0x4D37C:41-42`：队伍页按 −16 时先看 `Ball_stdPartys()`，
@@ -523,8 +497,8 @@ func unequip_selected_party_member() -> bool:
 func press(key: String) -> void:
 	if closed:
 		return
-	if option_save_phase != OptionSavePhase.CLOSED:
-		_option_save_press(key)
+	if option_save_view.visible:
+		option_save_view.press(key)
 		return
 	# 二级选择窗（含开关动画）自己收键，菜单页签与道具页此时不可操作。
 	if _pages.item_target.is_active():
@@ -710,8 +684,6 @@ func _build_frame() -> void:
 func _render_content() -> void:
 	if not is_node_ready():
 		return
-	# 存档弹窗期间整层吞掉鼠标（选项页仍画在下面，与 `Menu_Option_mPaint` 一致）。
-	$OptionSaveLayer.visible = option_save_phase != OptionSavePhase.CLOSED
 	# 模态层会盖住页签与底框，避免与下面的页面同时可见。
 	var option_modal := selected_tab == MenuModel.Tab.OPTIONS and (help_open or settings_open)
 	# 环境设定是从菜单开出的 Prime 页（`main._open_field_page`）：原生 style 35 把半透明方向盘
@@ -1167,59 +1139,12 @@ func finish_shared_page(values: Dictionary) -> void:
 	_render_content()
 
 
-## 选项页「存档」第一步：开 `Menu_win_Box2_DrawMessage` 的「存档中...」，不写盘。
-## 写盘要等开窗动画走完（`Menu_Option_mRun:26-29` 的层 1 → 层 2）。
+## 开窗结束后由共享页面发出 save_requested；宿主通过 finish_save 回填实际错误码。
 func _begin_option_save() -> void:
 	if option_save_blocked:
 		MessageStack.say_record(Msg.Id.OPTION_SAVE_UNAVAILABLE)
 		return
-	option_save_phase = OptionSavePhase.SAVING
-	$OptionSaveLayer.show()
-	$OptionSaveLayer/Window.present(_menu_text(Msg.Id.SAVE_IN_PROGRESS), Box2Prompt.Form.MESSAGE)
-	$OptionSaveLayer/Window.open_window()
-	_render_content()
-
-
-## 宿主把写盘结果写回 `notice`（`field_runtime._menu_save_requested` → `_menu_notice`）。
-## 成功那一条的正文就是 msg 200，换成 `Menu_win_Box2_DrawOk` 的确认框（原生层 3）。
-## 失败文案原生没有形态（`Menu_Option_mPaint:41-43` 只有层 1／2／3，`Game_saveSAVE` 的返回码
-## 从不被读取），所以照样用同一个 `DrawOk` 句柄和同一个确认键收尾，只把窗宽按实测正文宽撑开
-## （`Box2Prompt.present_fitted`），失败原因整句留在框里——不再关窗把它让给提示栈。
-func _show_option_save_result(message: String) -> void:
-	option_save_phase = OptionSavePhase.DONE
-	var window: Control = $OptionSaveLayer/Window
-	if message == _menu_text(Msg.Id.SAVE_DONE):
-		window.present(message, Box2Prompt.Form.OK)
-	else:
-		window.present_fitted(message, Box2Prompt.Form.OK)
-	_render_content()
-
-
-## 弹窗打开期间只有层 3 的确认键生效（原生 DrawOk 只注册 `EFC_mainTouchSET(-5, …)` 那一个矩形）。
-func _option_save_press(key: String) -> void:
-	if option_save_phase != OptionSavePhase.DONE or \
-			$OptionSaveLayer/Window.is_transitioning():
-		return
-	if key in ["Enter", "Space"]:
-		_finish_option_save()
-
-
-func _finish_option_save() -> void:
-	if option_save_phase != OptionSavePhase.DONE or \
-			$OptionSaveLayer/Window.is_transitioning():
-		return
-	option_save_phase = OptionSavePhase.CLOSING
-	$OptionSaveLayer/Window.close_window()
-
-
-## 开窗动画走完才写盘（原生 `Menu_Option_mRun:26-29` 把层 1 推到层 2）。
-func _option_save_transition_finished(opened: bool) -> void:
-	if opened:
-		if option_save_phase == OptionSavePhase.SAVING:
-			request_save()
-		return
-	option_save_phase = OptionSavePhase.CLOSED
-	$OptionSaveLayer.hide()
+	option_save_view.open(_assets.text_messages(Msg.SOURCE))
 	_render_content()
 
 

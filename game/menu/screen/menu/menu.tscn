@@ -20,7 +20,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/party/party_discard/party_discard.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_discard/item_discard.tscn" id="43"]
 [ext_resource type="PackedScene" path="res://game/menu/network/network.tscn" id="19"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="44_saveprompt"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="44_saveprompt"]
 [ext_resource type="PackedScene" path="res://game/menu/screen/menu_tab/menu_tab.tscn" id="tab"]
 
 [sub_resource type="AtlasTexture" id="Atlas_32_ygt0d"]
@@ -383,12 +383,14 @@ autowrap_mode = 3
 [node name="TouchControls" parent="." unique_id=242083043 instance=ExtResource("14")]
 interactive = true
 
-[node name="OptionSaveLayer" type="Control" parent="."]
-visible = false
+[node name="OptionSave" parent="." instance=ExtResource("44_saveprompt")]
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 400.0
 offset_bottom = 240.0
-
-[node name="Window" parent="OptionSaveLayer" instance=ExtResource("44_saveprompt")]
+mouse_filter = 0
 
 [connection signal="key_pressed" from="TouchControls" to="." method="_on_touch_key_pressed"]
+[connection signal="save_requested" from="OptionSave" to="." method="request_save"]
+[connection signal="closed" from="OptionSave" to="." method="_render_content"]
 

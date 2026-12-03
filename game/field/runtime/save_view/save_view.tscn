@@ -16,3 +16,7 @@ script = ExtResource("1")
 [node name="SavingWindow" parent="." instance=ExtResource("2")]
 
 [node name="Window" parent="." instance=ExtResource("2")]
+
+[connection signal="transition_finished" from="SavingWindow" to="." method="_saving_finished"]
+[connection signal="transition_finished" from="Window" to="." method="_done_finished"]
+[connection signal="confirmed" from="Window" to="." method="_accept"]
