@@ -5,6 +5,16 @@ extends RefCounted
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 
+## `Item_stdAdd` 在查袋前分派伪道具；23／24 只发提示，25／26 分别入账经验与金币。
+enum Pseudo {
+	GROUP_23 = 23,
+	GROUP_24 = 24,
+	EXPERIENCE = 25,
+	MONEY = 26,
+}
+
+const PSEUDO_KINDS := [Pseudo.GROUP_23, Pseudo.GROUP_24, Pseudo.EXPERIENCE, Pseudo.MONEY]
+
 enum Bag {
 	ITEMS = 0,          ## 原生袋 0：第 1／7 组，战斗道具窗口的普通道具页
 	SKILL_BOOKS = 3,    ## 原生袋 3：第 4 组（技能书）。`Item_fndBag` 把 `IK_BOOK` 映到
@@ -16,6 +26,10 @@ enum Bag {
 ## 原生袋号 1、2、5 只由 `bag_of` 的「组 2–6 → 袋 组号−1」规则产生，尚无消费点可证语义，故不登记。
 ## 菜单道具页的袋数是 0–5 共 6 个。
 const BAG_COUNT := 6
+
+
+static func is_pseudo(kind: int) -> bool:
+	return PSEUDO_KINDS.has(kind)
 
 
 ## 原生 ``Menu_Item_*`` 的背包归属；不属于任何袋时返回 -1。

@@ -16,6 +16,7 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
 const QuestMarkModel = preload("res://game/field/quests/quest_mark/quest_mark.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
@@ -526,7 +527,7 @@ func test_pseudo_money_item() -> void:
 ## 等级写 `parameter.level`，每升一级 `ability_points += 3`（`development.points`）；
 ## 99 级封顶且余数清零（`point_remainder = level != 99 ? 余数 : 0`）。
 func test_pseudo_experience_item() -> void:
-	var experience_id := ItemKind.id_of(ItemKind.Pseudo.EXPERIENCE, 0)
+	var experience_id := ItemKind.id_of(ItemInventoryRules.Pseudo.EXPERIENCE, 0)
 	var story = _story(_provider([_record(Story.Op.ADD_ITEM, [experience_id, 200, 0, 0, 0])]))
 	var development: Dictionary = story.progress["parameter"]["development"]
 	assert_true(int(story.progress["parameter"]["level"]) == 2 and
@@ -542,6 +543,21 @@ func test_pseudo_experience_item() -> void:
 	assert_true(int(story_capped.progress["parameter"]["level"]) == MonsterAttribute.LEVEL_MAX and
 		int(capped_development["experience"]) == 0 and int(capped_development["points"]) == 0,
 		"99 级再吃经验不升级、余数清零")
+
+
+func test_pseudo_placeholder_items_only_emit_notifications() -> void:
+	var story = _story(_provider([
+		_record(Story.Op.ADD_ITEM, [23000, 7, 0, 0, 0]),
+		_record(Story.Op.ADD_ITEM, [24000, 9, 0, 0, 0])]))
+	var effects: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "item-obtained")
+	assert_true(story.progress["inventory"].is_empty() and
+		int(story.progress["parameter"]["moneyBalance"]) == 0 and
+		int(story.progress["parameter"]["development"]["experience"]) == 0,
+		"组 23／24 不入包、不重复增加经验或金币")
+	assert_true(effects.size() == 2 and int(effects[0].itemId) == 23000 and
+		int(effects[1].itemId) == 24000 and int(effects[0].iconFrame) == -1 and
+		int(effects[1].iconFrame) == -1, "组 23／24 仍分别发出无图标提示")
 
 
 ## 原生 `Evt_stdPROC:1079-1081`：`Op.ADD_MONSTER` 入包后还要 `Ball_stdPartyOn`——有空位补进

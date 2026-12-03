@@ -18,19 +18,6 @@ enum Kind {
 	GROUP_7 = 7,      ## 原生第 7 组，具体用途依消费点确认
 }
 
-## 伪道具：`Item_stdAdd` 在查袋之前先按组号分派，这几组**不进任何背包**。
-## 道具号编码与真道具相同（组号 × 1000 + 索引），所以 26000 就是「2000 块钱」。
-## 事件 2 的初始包里有 `Op.ADD_ITEM(26000, 2000)`，宝箱表的 26000 也是钱（`Battle_Drop_BOX`）。
-enum Pseudo {
-	GROUP_23 = 23,   ## 含义未确认；`Item_stdAdd` 只把记录清零并返回成功
-	GROUP_24 = 24,   ## 同上
-	EXPERIENCE = 25, ## `Param_expSET(6, 数量)`：加进英雄 `player_progress`
-	MONEY = 26,      ## `Param_moneySET(数量)`：加进 `money_balance`
-}
-
-## 组 23–26 都在 `Item_stdAdd` 查袋之前分派，永不进入任何背包。
-const PSEUDO_KINDS := [Pseudo.GROUP_23, Pseudo.GROUP_24, Pseudo.EXPERIENCE, Pseudo.MONEY]
-
 static func kind_of(item_id: int) -> int:
 	return int(item_id / ID_SCALE)
 
@@ -41,8 +28,3 @@ static func index_of(item_id: int) -> int:
 
 static func id_of(kind: int, index: int) -> int:
 	return kind * ID_SCALE + index
-
-
-## 伪道具（组 23–26）：`Item_stdAdd` 不查袋、不登记图鉴，但仍推 `Item_stdAddEx` 的入手提示。
-static func is_pseudo(kind: int) -> bool:
-	return PSEUDO_KINDS.has(kind)

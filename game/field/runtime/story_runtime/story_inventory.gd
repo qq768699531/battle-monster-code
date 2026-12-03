@@ -21,17 +21,17 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce
 		_inventory_block("原添加物品指令参数未确认", blocking)
 		return false
 	var type := ItemKind.kind_of(item_id)
-	if ItemKind.is_pseudo(type):
+	if ItemInventoryRules.is_pseudo(type):
 		match type:
 			# 原生 `Item_stdAdd` 组 26 → `Param_moneySET(数量)`：直接加 `parameter.moneyBalance`，
 			# 不入任何背包、不登记图鉴。事件 2 初始包的 `Op.ADD_ITEM(26000, 2000)` 就是 2000 块钱。
-			ItemKind.Pseudo.MONEY:
+			ItemInventoryRules.Pseudo.MONEY:
 				_story.progress["parameter"]["moneyBalance"] = mini(MONEY_MAX,
 					int(_story.progress["parameter"].get("moneyBalance", 0)) + quantity)
 			# 原生 `Item_stdAdd:93` 的组 25 → `Param_expSET(6u, 数量)`：数量直接加进主角
 			# `player_progress`（余数 `development.experience`、等级 `parameter.level`），
 			# 每升一级 `ability_points += 3`（＝ `development.points`）。
-			ItemKind.Pseudo.EXPERIENCE:
+			ItemInventoryRules.Pseudo.EXPERIENCE:
 				ExperienceProgress.add_hero_experience(_story.progress["parameter"], quantity)
 			_:
 				# 组 23／24：原生 `LABEL_58` 只把记录清零后返回成功，不入包也不报错。
@@ -107,9 +107,9 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce
 ## 组 23／24 在 `Item_stdAdd` 里只清记录、不改进度，所以数值只取已经写回的那一份。
 func _present_gain_messages(experience_gain: int, money_gain: int) -> void:
 	if experience_gain > 0:
-		_add_inventory_item(ItemKind.id_of(ItemKind.Pseudo.GROUP_23, 0), experience_gain, false)
+		_add_inventory_item(ItemKind.id_of(ItemInventoryRules.Pseudo.GROUP_23, 0), experience_gain, false)
 	if money_gain > 0:
-		_add_inventory_item(ItemKind.id_of(ItemKind.Pseudo.GROUP_24, 0), money_gain, false)
+		_add_inventory_item(ItemKind.id_of(ItemInventoryRules.Pseudo.GROUP_24, 0), money_gain, false)
 
 
 ## `blocking` 为 false 的调用（如开宝箱）只报告失败，不把事件执行器推进边界。

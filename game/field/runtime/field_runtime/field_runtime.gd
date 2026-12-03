@@ -1,6 +1,7 @@
 extends Node2D
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 ## 可行动状态（地图）的总控：驱动 Story、角色绘制、镜头、HUD、菜单与战斗的切换。
 ## 对应原生 Field_Basic / Map_* / Evt_* 这一层；具体规则由 story.gd 与各模型脚本承担，
@@ -54,10 +55,10 @@ const WorldMap = preload("res://game/menu/world_map/world_map.gd")
 ## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
 ## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
 const PSEUDO_OBTAINED_LABELS := {
-	ItemKind.Pseudo.GROUP_23: Msg.Id.EXPERIENCE_LABEL,
-	ItemKind.Pseudo.GROUP_24: Msg.Id.MONEY_LABEL,
-	ItemKind.Pseudo.EXPERIENCE: Msg.Id.EXPERIENCE_LABEL,
-	ItemKind.Pseudo.MONEY: Msg.Id.MONEY_LABEL,
+	ItemInventoryRules.Pseudo.GROUP_23: Msg.Id.EXPERIENCE_LABEL,
+	ItemInventoryRules.Pseudo.GROUP_24: Msg.Id.MONEY_LABEL,
+	ItemInventoryRules.Pseudo.EXPERIENCE: Msg.Id.EXPERIENCE_LABEL,
+	ItemInventoryRules.Pseudo.MONEY: Msg.Id.MONEY_LABEL,
 }
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 ## 事件指令 21 的文本源（`Evt_stdQUEST@0x7EA90:11` 的 `EFC_fsLoadRES("evt/evtlist.fxt")`）。
