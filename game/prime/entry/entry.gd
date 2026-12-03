@@ -742,7 +742,7 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
 	if operation == "island-box-health":
-		if not _island_box_recovering and not _island_box_live:
+		if not _island_box_recovering:
 			return
 		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
 		var progress: Variant = saved.get("progress")
@@ -751,13 +751,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				saved.get("status") != "ready" or not progress is Dictionary:
 			_island_box_fail("无法确认宝箱事务所属的本地服务，存档未更改。")
 			return
-		if _island_box_recovering and (not IslandBoxTransaction.valid(
+		if not IslandBoxTransaction.valid(
 				progress.get(IslandBoxTransaction.KEY)) or \
-				progress[IslandBoxTransaction.KEY].service_id != payload.service_id):
+				progress[IslandBoxTransaction.KEY].service_id != payload.service_id:
 			_island_box_fail("宝箱事务所属的本地服务不匹配。")
-			return
-		if _island_box_live and payload.service_id != _current_island_service_id:
-			_island_box_fail("当前服务与访问未知岛的服务不匹配。")
 			return
 		_island_box_service_id = payload.service_id
 		_begin_local_service_auth()
@@ -1357,7 +1354,7 @@ func _field_effect_requested(resource_id: int) -> void:
 	_audio.play_effect(self, resource_id)
 
 
-## 岛上宝箱先冻结现场，确认服务和账户，再写入可重放的事务意图。
+## 岛上宝箱只在开箱时请求；服务身份来自进岛回包，不额外探测或轮询。
 func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
 	if _field == null or _island_box_live:
 		return
@@ -1376,7 +1373,8 @@ func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> vo
 	if not _local_service_configuration_error.is_empty():
 		_island_box_fail(_local_service_configuration_error)
 		return
-	_local_service_client.request_json("island-box-health", HTTPClient.METHOD_GET, "/health")
+	_island_box_service_id = _current_island_service_id
+	_begin_local_service_auth()
 
 
 func _capture_title() -> void:

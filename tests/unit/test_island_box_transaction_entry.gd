@@ -142,12 +142,13 @@ func test_live_claim_persists_before_sending_and_before_awarding() -> void:
 	entry._current_island_username = "player"
 	entry._on_island_box_requested(97, Vector2i(1, 2), false)
 	assert_false(field.focused)
-	_health(entry)
 	assert_true(store.progress.has(Transaction.KEY))
 	assert_false(store.progress.inventory.has("1003"))
 	assert_eq(field.completed, 0)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	assert_eq(client.requests.back().key, pending.id)
+	assert_eq(client.requests.size(), 1, "开箱只发送一次领取请求，不额外探测")
+	assert_eq(client.requests.back().service_id, entry._current_island_service_id)
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
 	entry._on_local_service_response("island-box-transaction", 200, receipt)
@@ -174,7 +175,6 @@ func test_live_unknown_response_preserves_journal_and_leaves_field() -> void:
 	entry._current_island_service_id = "b".repeat(32)
 	entry._current_island_username = "player"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	_health(entry)
 	entry._on_local_service_response("island-box-transaction", 0, {"error": "timeout"})
 	assert_true(entry.returned_to_title)
 	assert_true(store.progress.has(Transaction.KEY))
@@ -184,7 +184,7 @@ func test_live_unknown_response_preserves_journal_and_leaves_field() -> void:
 	client.free()
 
 
-func test_live_rejects_other_service_and_keeps_field_available() -> void:
+func test_live_wrong_service_keeps_journal_for_recovery() -> void:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	var client := FixtureClient.new()
@@ -196,10 +196,10 @@ func test_live_rejects_other_service_and_keeps_field_available() -> void:
 	entry._current_island_service_id = "b".repeat(32)
 	entry._current_island_username = "player"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	_health(entry, "c".repeat(32))
-	assert_true(field.focused)
-	assert_false(store.progress.has(Transaction.KEY))
-	assert_eq(client.requests.back().operation, "island-box-health")
+	entry._on_local_service_response("island-box-transaction", 409, {"error": "wrong_service"})
+	assert_true(entry.returned_to_title)
+	assert_true(store.progress.has(Transaction.KEY))
+	assert_eq(field.completed, 0)
 	field.free()
 	entry.free()
 	client.free()
@@ -218,13 +218,11 @@ func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
 	entry._current_island_username = "player"
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	_health(entry)
 	assert_true(field.focused)
 	assert_false(store.progress.has(Transaction.KEY))
-	assert_eq(client.requests.back().operation, "island-box-health")
+	assert_true(client.requests.is_empty())
 	store.save_error = OK
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	_health(entry)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_local_service_response("island-box-transaction", 200,
@@ -250,7 +248,6 @@ func test_live_rejection_saves_without_reward_and_returns_to_title() -> void:
 	entry._current_island_service_id = "b".repeat(32)
 	entry._current_island_username = "player"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	_health(entry)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	entry._on_local_service_response("island-box-transaction", 409,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
