@@ -535,6 +535,18 @@ func test_failed_dialogue_completion_stops_field() -> void:
 	field.free()
 
 
+func test_failed_camera_completion_stops_field() -> void:
+	var story = _story(_provider([]))
+	var field := FailedBattleField.new()
+	field.story = story
+	field._camera_pan = {"id": 123, "mode": Story.CameraMode.PAN_FAST}
+	field._step_camera_pan(Vector2.ZERO, 0.05)
+	assert_true(field.failure.contains("镜头到位"))
+	story.dispose()
+	field.story = null
+	field.free()
+
+
 func test_jump_and_save_captures_state_before_next_event() -> void:
 	var provider := _provider([_record(Story.Op.JUMP_AND_SAVE, [1, 0, 0, 0, 0])])
 	provider.events[1] = {"records": [_record(0),

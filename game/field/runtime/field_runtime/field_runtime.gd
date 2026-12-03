@@ -678,6 +678,8 @@ func advance(delta: float) -> void:
 	_advance_battle_warmup()
 	# 镜头每帧都推进：事件 `camSET` 的平移/收敛不能因为窗体、字幕或流派选择页停住。
 	_position_camera(delta)
+	if _story_error:
+		return
 	if menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open():
 		return
 	if not narration.is_empty():
@@ -1194,7 +1196,8 @@ func _step_camera_pan(target: Vector2, delta: float) -> Vector2:
 		return center
 	var id := int(_camera_pan["id"])
 	_camera_pan = {}
-	story.complete_camera(id)
+	if not story.complete_camera(id):
+		_stop_story_on_error("镜头到位后未能完成剧情等待。")
 	return center
 
 
