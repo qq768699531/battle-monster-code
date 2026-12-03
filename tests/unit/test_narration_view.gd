@@ -4,6 +4,7 @@ const NARRATION = preload("res://game/field/dialogue/narration_view/narration_vi
 const FIELD = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 
 
 class TrackingStory extends Story:
@@ -74,6 +75,24 @@ func test_failed_effect_stops_current_field_frame() -> void:
 	assert_push_error("地图无法显示：")
 	assert_true(field._story_error)
 	assert_eq(story.advance_count, 0, "效果失败后同一帧不能继续推进剧情")
+
+
+func test_failed_movement_completion_stops_story() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	var story := TrackingStory.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story = story
+	story.map = {"info": {"monster_spawns": [], "npc_bindings": []}}
+	var actor: Dictionary = story.progress.actors[0].duplicate(true)
+	actor.id = 1
+	actor.action = FieldAction.Hero.SCRIPT_WALK
+	story.progress.actors.append(actor)
+	field._motions[123] = {"actor": actor, "destination": {"x": actor.x, "y": actor.y},
+		"follow": false}
+	field.advance(0.01)
+	assert_push_error("角色移动到位后未能完成剧情效果。")
+	assert_true(field._story_error)
+	assert_eq(story.advance_count, 0, "移动交接失败后同一帧不能推进剧情")
 
 
 func test_failed_dialogue_completion_offers_title() -> void:

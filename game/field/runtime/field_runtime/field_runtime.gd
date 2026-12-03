@@ -710,6 +710,8 @@ func advance(delta: float) -> void:
 		var manual_movement := false
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
 		var remaining := 0.0 if objects_paused else _advance_motions(delta)
+		if _story_error:
+			return
 		_drain_effects()
 		if _story_error:
 			return
@@ -1242,7 +1244,9 @@ func _advance_motions(delta: float) -> float:
 		if next != destination:
 			continue
 		_motions.erase(id)
-		story.complete_effect(id)
+		if not story.complete_effect(id):
+			_stop_story_on_error("角色移动到位后未能完成剧情效果。")
+			return remaining
 		_sync_actors()
 	return remaining
 
