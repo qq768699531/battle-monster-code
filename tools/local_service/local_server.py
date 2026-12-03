@@ -316,7 +316,7 @@ class LocalService:
         if existing is not None:
             if existing["fingerprint"] != fingerprint:
                 raise ServiceError(409, "transaction_conflict", "Market transaction request differs.")
-            return existing["status"], copy.deepcopy(existing["payload"])
+            return existing["status"], self._market_receipt(key, existing["payload"])
 
         before = copy.deepcopy(self.state)
         try:
@@ -334,7 +334,11 @@ class LocalService:
         except Exception:
             self.state = before
             raise
-        return status, payload
+        return status, self._market_receipt(key, payload) if key is not None else payload
+
+    def _market_receipt(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {"transaction_id": key, "service_id": self.state["service_id"],
+                "result": copy.deepcopy(payload)}
 
     def _apply_market_mutation(self, username: str, method: str, route: str,
                                body: dict[str, Any]) -> tuple[int, dict[str, Any]]:

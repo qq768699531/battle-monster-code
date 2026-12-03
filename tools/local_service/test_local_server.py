@@ -167,7 +167,9 @@ class LocalServiceTest(unittest.TestCase):
         key = "a" * 32
         created = self.request("POST", "/market", body, seller, key)
         self.assertEqual(created[0], 201)
-        identifier = created[1]["listing"]["id"]
+        self.assertEqual(created[1]["transaction_id"], key)
+        self.assertEqual(created[1]["service_id"], self.service.state["service_id"])
+        identifier = created[1]["result"]["listing"]["id"]
         self.assertEqual(self.request("POST", f"/market/{identifier}:buy",
                                       token=buyer, transaction="b" * 32)[0], 200)
         self.assertEqual(self.request("POST", "/market", body, seller, key), created)
@@ -175,7 +177,7 @@ class LocalServiceTest(unittest.TestCase):
                                       {"monster": {"species": 7}, "price": 26}, seller, key)[0], 409)
         status, transaction = self.request("GET", f"/market/transactions/{key}", token=seller)
         self.assertEqual((status, transaction["status"], transaction["payload"]),
-                         (200, 201, created[1]))
+                         (200, 201, created[1]["result"]))
         self.assertEqual(self.request("GET", f"/market/transactions/{key}", token=buyer)[0], 404)
         self.assertEqual(self.request("POST", "/market", body, seller, "bad")[0], 400)
         collect = self.request("POST", f"/market/{identifier}:collect", token=seller,
