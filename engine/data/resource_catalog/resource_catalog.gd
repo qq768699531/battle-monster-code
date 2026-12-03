@@ -11,7 +11,7 @@ const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 ## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
-const GAMEPLAY_OBJECT_FIELDS := ["monsters", "npcs"]
+const GAMEPLAY_OBJECT_FIELDS := ["monsters"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
 ## 记录号是整数的文本源：翻译键的后半段必须是规范整数。
 const INTEGER_ID_SUFFIXES := [".fxt", ".nm"]
@@ -37,6 +37,7 @@ const CELL := 16.0
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
+@export_dir var npc_definition_directory: String = ""
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
 @export var battle_drop_tables: Resource
@@ -61,6 +62,7 @@ var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
 var _audio_ids: Dictionary = {}
 var _gameplay_data: GameplayData
+var _npc_definitions: Array[Resource] = []
 var _data_cache: Dictionary = {}
 var _sprite_cache: Dictionary = {}
 var _stream_cache: Dictionary = {}
@@ -534,6 +536,25 @@ func load_gameplay_catalog() -> GameplayData:
 			data.set(key, (part.get(key) as Array).duplicate(true))
 		_gameplay_data = data
 	return _gameplay_data
+
+
+## NPC 绑定记录属于内容目录，不混入通用玩法表；返回的资源只读共享。
+func load_npc_definitions() -> Array[Resource]:
+	if not _npc_definitions.is_empty():
+		return _npc_definitions
+	if npc_definition_directory.is_empty():
+		_report_error("NPC definition directory is not configured")
+		return []
+	var records := _scan_object_tree(npc_definition_directory)
+	if records.is_empty():
+		_report_error("NPC definition directory is empty: %s" % npc_definition_directory)
+		return []
+	for record: Variant in records:
+		if not record is Resource:
+			_report_error("NPC definition could not be loaded: %s" % npc_definition_directory)
+			return []
+		_npc_definitions.append(record)
+	return _npc_definitions
 
 
 ## 世界地图节点表（`map/mini.mmi` 导出）；只读共享，不做拷贝。

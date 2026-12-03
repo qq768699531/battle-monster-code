@@ -50,9 +50,9 @@ map_scene_directory = "res://content/maps"
 audio_directory = "res://content/audio/ogg"
 platform_image_directory = "res://game/prime/data/platform-images"
 gameplay_object_dirs = Dictionary[String, String]({
-"monsters": "res://content/monsters",
-"npcs": "res://content/actors"
+"monsters": "res://content/monsters"
 })
+npc_definition_directory = "res://content/actors"
 gameplay_table_files = Dictionary[String, String]({
 "passives": "res://content/gameplay_tables/passives.tres",
 "items": "res://content/gameplay_tables/items.tres",

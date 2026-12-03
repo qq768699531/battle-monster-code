@@ -46,10 +46,10 @@ class InvalidNpcRecord:
 class FixtureNpcCatalog:
 	extends Node
 
-	var gameplay := GameplayData.new()
+	var npc_definitions: Array[Resource] = []
 
-	func load_gameplay_catalog() -> GameplayData:
-		return gameplay
+	func load_npc_definitions() -> Array[Resource]:
+		return npc_definitions
 
 	func text_messages(_source: String) -> Dictionary:
 		return {}
@@ -79,15 +79,18 @@ func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
 	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
+	catalog.npc_definition_directory = AssetCatalog.npc_definition_directory
 	catalog.gameplay_table_files["items"] = "res://tests/unit/gameplay_catalog_fixture.tres"
 	var data: GameplayData = catalog.load_gameplay_catalog()
 	assert_not_null(data, "按配置加载玩法表")
 	if data != null:
 		assert_eq(data.items.size(), 1, "使用替换后的道具表")
 		assert_eq(data.items[0].id, 987654, "替换表的记录保留")
-		assert_eq(data.npcs.size(), 52, "内容层的 NPC 记录仍可加载")
-		assert_eq(data.npcs[0].id, 0, "NPC 记录编号不变")
 		assert_eq(catalog.load_gameplay_catalog(), data, "重复加载使用同一份缓存")
+	var npc_definitions: Array[Resource] = catalog.load_npc_definitions()
+	assert_eq(npc_definitions.size(), 52, "NPC 记录由独立内容目录加载")
+	assert_eq(npc_definitions[0].get("id"), 0, "NPC 记录编号不变")
+	assert_eq(catalog.load_npc_definitions(), npc_definitions, "NPC 记录缓存只读复用")
 	catalog.free()
 
 
@@ -96,6 +99,11 @@ func test_missing_gameplay_configuration_is_reported() -> void:
 	assert_null(catalog.load_gameplay_catalog(), "缺少内容配置时不能返回空表")
 	assert_push_error("Gameplay object directory is not configured: monsters")
 	catalog.free()
+	var catalog_without_npcs := ResourceCatalog.new()
+	assert_true(catalog_without_npcs.load_npc_definitions().is_empty(),
+		"缺少 NPC 内容目录时不能返回伪造记录")
+	assert_push_error("NPC definition directory is not configured")
+	catalog_without_npcs.free()
 	var catalog_without_tables := ResourceCatalog.new()
 	catalog_without_tables.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
 	assert_null(catalog_without_tables.load_gameplay_catalog(), "缺少玩法表配置时不能返回部分数据")
@@ -300,7 +308,7 @@ func test_dynamic_npc_dialogue_sources_are_supplied_by_content() -> void:
 
 func test_world_rejects_invalid_npc_record_fields() -> void:
 	var catalog := FixtureNpcCatalog.new()
-	catalog.gameplay.npcs.append(InvalidNpcRecord.new())
+	catalog.npc_definitions.append(InvalidNpcRecord.new())
 	var world := WorldResources.new()
 	world._assets = catalog
 	assert_null(world.npc_bindings(), "无效的内容记录不会被当成合法 NPC")

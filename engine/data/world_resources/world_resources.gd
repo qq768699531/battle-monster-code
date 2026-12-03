@@ -132,15 +132,15 @@ func map(id: int) -> Variant:
 	return {"id": id, "info": info, "terrain": terrain.duplicate(true), "sheets": sheets.duplicate(true)}
 
 
-## NPC 绑定来自玩法数据 `gameplay.tres` 的 `npcs`；名字单独按 `npc:<id>` 存在翻译资源里。
+## NPC 绑定来自内容目录；名字单独按 `npc:<id>` 存在翻译资源里。
 ## 每次调用都重新构造记录，调用方改动返回值不会污染缓存。
 func npc_bindings() -> Variant:
-	var data: GameplayData = _assets.load_gameplay_catalog()
-	if data == null:
-		return _fail("玩法数据无法加载：NPC 绑定")
+	var definitions: Array[Resource] = _assets.load_npc_definitions()
+	if definitions.is_empty():
+		return _fail("NPC 绑定记录缺失")
 	var names: Dictionary = _assets.text_messages("npc")
 	var records: Array = []
-	for record: Resource in data.npcs:
+	for record: Resource in definitions:
 		if record == null:
 			return _fail("NPC 绑定记录为空")
 		var id: Variant = record.get("id")

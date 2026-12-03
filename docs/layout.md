@@ -40,6 +40,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 具体条件、奖励、文本和事件旁白。野外运行时使用内容侧加载器组装任务表；
 资源目录的任务文本提供者、文本来源清单与翻译、文本结构表、精灵帧索引与原点、NPC 默认对白来源、玩法表路径、地图／音频／平台图像目录、世界地图表、默认事件表和动画场景路径提供者由
 `content/resource_catalog/` 注入。
+NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
 图鉴获得记录与物种编号规则位于 `engine/data/book_records/`，图鉴页面保留导航和战斗个体投影。
