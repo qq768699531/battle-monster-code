@@ -391,7 +391,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 				enter_request = {"map_id": ISLAND_MAP_ID, "tile_x": ISLAND_TILE.x,
 					"tile_y": ISLAND_TILE.y,
 					"boxes": int(payload.get("boxes", -1)),
-					"island_id": str(target.get("id", my.get("id", "")))}
+					"island_id": str(target.get("id", my.get("id", ""))),
+					"service_id": str(payload.get("service_id", ""))}
 				var day := _integer(_snapshot(payload).get("day"))
 				if day >= 0:
 					enter_request["island_day"] = day

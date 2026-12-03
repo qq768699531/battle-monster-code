@@ -797,7 +797,8 @@ class LocalService:
                 if island_id == user["island_id"]:
                     return 200, {"island": self._island_summary(island_id, target),
                                  "snapshot": target["island"]["snapshot"],
-                                 "boxes": visiting["box_taken"], "self": True}
+                                 "boxes": visiting["box_taken"], "self": True,
+                                 "service_id": self.state["service_id"]}
                 now = _now()
                 visiting["visits"] += 1
                 visiting["visited"] = (visiting["visited"] + [{"username": username, "at": now}]) \
@@ -810,7 +811,8 @@ class LocalService:
                 return 200, {"island": self._island_summary(island_id, target),
                              "snapshot": target["island"]["snapshot"],
                              "boxes": visiting["box_taken"],
-                             "my_visits": island["my_visits"]}
+                             "my_visits": island["my_visits"],
+                             "service_id": self.state["service_id"]}
             if len(parts) == 3 and parts[0] == "islands" and parts[2] == "like" and method == "POST":
                 island_id, target = self._island_target(parts[1])
                 liking = self._island(target)

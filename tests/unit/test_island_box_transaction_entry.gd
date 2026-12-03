@@ -34,8 +34,40 @@ class FixtureClient extends Node:
 		return true
 
 
+class FixtureStory extends RefCounted:
+	var progress := {"slot": 0}
+
+
+class FixtureField extends Node2D:
+	var story := FixtureStory.new()
+	var focused := true
+	var completed := 0
+
+	func set_focused(value: bool) -> void:
+		focused = value
+
+	func prepare_island_box(saved: Dictionary, _map: int, _tile: Vector2i,
+			_interior: bool) -> Dictionary:
+		var rewarded := saved.duplicate(true)
+		rewarded.inventory["1003"] = 5
+		return {"ok": true, "base": saved, "rewarded": rewarded,
+			"item": {"id": 1003, "count": 5}, "added": true}
+
+	func finish_island_box(_map: int, _tile: Vector2i, _item: Dictionary, _added: bool) -> bool:
+		completed += 1
+		return true
+
+
+class FixtureEntry extends Entry:
+	var returned_to_title := false
+
+	func _return_to_title() -> void:
+		returned_to_title = true
+		_field = null
+
+
 func _entry(store: FixtureStore, client: FixtureClient) -> Node:
-	var entry := Entry.new()
+	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
 	entry._local_service_credentials = {"username": "player", "password": "unused"}
@@ -93,6 +125,141 @@ func test_recovery_replays_exact_request_and_preserves_failed_save() -> void:
 	var saves := store.saves
 	entry._on_local_service_response("island-box-transaction", 200, receipt)
 	assert_eq(store.saves, saves, "重复回包不重复发奖")
+	entry.free()
+	client.free()
+
+
+func test_live_claim_persists_before_sending_and_before_awarding() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "player"
+	entry._on_island_box_requested(97, Vector2i(1, 2), false)
+	assert_false(field.focused)
+	_health(entry)
+	assert_true(store.progress.has(Transaction.KEY))
+	assert_false(store.progress.inventory.has("1003"))
+	assert_eq(field.completed, 0)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	assert_eq(client.requests.back().key, pending.id)
+	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
+	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(int(store.progress.inventory["1003"]), 5)
+	assert_eq(field.completed, 1)
+	assert_true(field.focused)
+	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	assert_eq(field.completed, 1)
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_live_unknown_response_preserves_journal_and_leaves_field() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "player"
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	_health(entry)
+	entry._on_local_service_response("island-box-transaction", 0, {"error": "timeout"})
+	assert_true(entry.returned_to_title)
+	assert_true(store.progress.has(Transaction.KEY))
+	assert_eq(field.completed, 0)
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_live_rejects_other_service_and_keeps_field_available() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "player"
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	_health(entry, "c".repeat(32))
+	assert_true(field.focused)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(client.requests.back().operation, "island-box-health")
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "player"
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	_health(entry)
+	assert_true(field.focused)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(client.requests.back().operation, "island-box-health")
+	store.save_error = OK
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("island-box-transaction", 200,
+		{"transaction_id": pending.id, "service_id": pending.service_id,
+			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
+	assert_true(entry.returned_to_title)
+	assert_true(store.progress.has(Transaction.KEY))
+	assert_eq(field.completed, 0)
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_live_rejection_saves_without_reward_and_returns_to_title() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "player"
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._on_local_service_response("island-box-transaction", 409,
+		{"transaction_id": pending.id, "service_id": pending.service_id,
+			"result": {"error": "island_box_taken", "message": "already claimed"}})
+	assert_true(entry.returned_to_title)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_false(store.progress.inventory.has("1003"))
+	assert_eq(field.completed, 0)
+	field.free()
 	entry.free()
 	client.free()
 

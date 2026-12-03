@@ -293,6 +293,10 @@ class LocalServiceTest(unittest.TestCase):
         # 进入才计数（`Net_unknown_3REQUEST(id, 0, 1)`），两边各自记账。
         status, visited = self.request("POST", f"/islands/{island_id}/visit", token=visitor)
         self.assertEqual(status, 200)
+        self.assertEqual(visited["service_id"], self.service.state["service_id"])
+        self.assertEqual(self.request("POST", f"/islands/{island_id}/visit",
+                                      token=island_owner)[1]["service_id"],
+                         self.service.state["service_id"])
         self.assertEqual(visited["island"]["visits"], 1)
         self.assertEqual(self.request("GET", "/island", token=visitor)[1]["my_visits"], 1)
         self.assertEqual(self.request("GET", "/island/visits", token=island_owner)[1]["visits"][0]["username"],

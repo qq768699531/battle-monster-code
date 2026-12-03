@@ -9,6 +9,7 @@ const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
@@ -78,6 +79,22 @@ class FakeBattleDriver extends RefCounted:
 
 	func release() -> void:
 		story = null
+
+
+class BoxActors extends Node2D:
+	var opened := false
+
+	func has_unopened_box(_tile: Vector2i) -> bool:
+		return not opened
+
+	func open_box_at(_tile: Vector2i) -> bool:
+		opened = true
+		return true
+
+
+class BoxField extends FieldRuntime:
+	func _refresh() -> void:
+		pass
 
 
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
@@ -400,6 +417,50 @@ func test_map_box_uses_world_resource_provider() -> void:
 	var result: Dictionary = story.open_box(7, false)
 	assert_true(result.ok and result.item.id == 1003 and result.item.count == 5)
 	story.dispose()
+
+
+func test_island_box_preview_preserves_home_location_and_live_progress() -> void:
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
+	var saved: Dictionary = Story.initial_progress(0, 2)
+	saved.openedBoxes = [97]
+	var story = _story(provider, saved)
+	story.progress.mapId = 97
+	story.progress.player = {"x": 5, "y": 6}
+	story.progress.openedBoxes = []
+	story.progress.inventory["1003"] = 1
+	story.map = {"id": 97}
+	var field := BoxField.new()
+	field.story = story
+	field._resources = provider
+	var actors := BoxActors.new()
+	field._actors = actors
+	var result: Dictionary = field.prepare_island_box(saved, 97, Vector2i.ZERO, false)
+	assert_true(result.ok)
+	assert_eq(result.base.mapId, saved.mapId)
+	assert_eq(result.base.player, saved.player)
+	assert_eq(result.base.inventory["1003"], 1)
+	assert_eq(result.base.openedBoxes, [])
+	assert_eq(result.rewarded.inventory["1003"], 6)
+	assert_eq(result.rewarded.openedBoxes, saved.openedBoxes)
+	assert_eq(story.progress.inventory["1003"], 1)
+	assert_false(actors.opened)
+	assert_true(field.finish_island_box(97, Vector2i.ZERO, result.item, result.added))
+	assert_eq(story.progress.inventory, result.rewarded.inventory)
+	assert_true(actors.opened)
+	story.progress.itemCapacity = [0, 0, 0, 0, 0, 0]
+	story.progress.inventory = {}
+	story.progress.openedBoxes = []
+	actors.opened = false
+	var full: Dictionary = field.prepare_island_box(saved, 97, Vector2i.ZERO, false)
+	assert_true(full.ok)
+	assert_false(full.added)
+	assert_true(full.rewarded.inventory.is_empty())
+	assert_eq(full.rewarded.openedBoxes, [97])
+	story.dispose()
+	actors.free()
+	field.story = null
+	field.free()
 
 
 func test_box_drop_can_be_prepared_before_applying() -> void:

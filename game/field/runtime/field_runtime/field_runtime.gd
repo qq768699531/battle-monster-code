@@ -12,8 +12,8 @@ signal title_requested
 signal shared_page_requested(page: int)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
-## 未知岛的每日宝箱被打开（原生 `Field_Box_mRun` 相位 5 发 293 的时机）：启动层据此上报。
-signal island_box_opened(map_id: int)
+## 未知岛宝箱先由启动层确认事务，回执落盘后才在野外发奖。
+signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
@@ -2850,6 +2850,9 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		if catalog != null and catalog.has_method("load_world_map") else null
 	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层。
 	var interior: bool = world != null and WorldMapRules.interior(world, map_id)
+	if StoryRuntime.is_island_map(map_id):
+		island_box_requested.emit(map_id, tile, interior)
+		return true
 	var result: Dictionary = story.open_box(map_id, interior)
 	if not result.get("ok", false):
 		push_error(str(result.get("error", "宝箱流程未接通")))
@@ -2860,11 +2863,51 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		_refresh()
 		return true
 	note = "" if result.get("added", false) else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
-	# 未知岛的每日宝箱：原生 `Field_Box_mRun` 相位 5 会发包 293 把新的 25 位上报，
-	# 改的是岛主那份位图（自己的岛发空 id）。重制版把这件事交给启动层发本地服务请求。
-	if StoryRuntime.is_island_map(map_id):
-		island_box_opened.emit(map_id)
 	_save_from_event()
+	_refresh()
+	return true
+
+
+## 预演使用独立 Story；岛上现场的变化保留，但持久化位置来自原槽。
+func prepare_island_box(saved: Dictionary, map_id: int, tile: Vector2i,
+		interior: bool) -> Dictionary:
+	var live: Dictionary = story.stable_state()
+	if live.is_empty() or int(live.get("mapId", -1)) != map_id or \
+			not _actors.has_unopened_box(tile):
+		return {"ok": false, "error": "当前野外状态不能安全保存。"}
+	var drop: Dictionary = story.draw_box_drop(interior)
+	if not drop.get("ok", false):
+		return drop
+	var preview := Story.new(_resources, live, StoryBattle)
+	var result: Dictionary = preview.apply_box_drop(map_id, drop.item)
+	var rewarded: Dictionary = preview.progress.duplicate(true)
+	preview.dispose()
+	if not result.get("ok", false):
+		return result
+	var base := live.duplicate(true)
+	for key in ["mapId", "player", "actors", "camera", "music"]:
+		if saved.has(key):
+			base[key] = saved[key].duplicate(true) if saved[key] is Dictionary or saved[key] is Array \
+				else saved[key]
+			rewarded[key] = base[key].duplicate(true) if base[key] is Dictionary or base[key] is Array \
+				else base[key]
+		else:
+			base.erase(key)
+			rewarded.erase(key)
+	return {"ok": true, "base": base, "rewarded": rewarded,
+		"item": drop.item, "added": result.added}
+
+
+func finish_island_box(map_id: int, tile: Vector2i, item: Dictionary, added: bool) -> bool:
+	if story == null or int(story.map.get("id", -1)) != map_id or \
+			not _actors.has_unopened_box(tile):
+		push_error("宝箱回执已落盘，但野外宝箱状态不匹配。")
+		return false
+	var result: Dictionary = story.apply_box_drop(map_id, item)
+	if not result.get("ok", false) or result.get("added") != added or not _actors.open_box_at(tile):
+		push_error("宝箱回执已落盘，但野外结算与预演不一致。")
+		return false
+	note = "" if added else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
 	_refresh()
 	return true
 
