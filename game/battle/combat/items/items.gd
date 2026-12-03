@@ -5,6 +5,7 @@ signal chosen(item: Dictionary)
 signal cancelled
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 @export var categories: Array[Texture2D] = []
 @export var frames: Array[Texture2D] = []
@@ -32,7 +33,7 @@ func open_items(kind: String, progress: Dictionary, presentation: RefCounted,
 	_progress = progress
 	_presentation = presentation
 	rows = Menu.native_inventory_rows(progress, presentation.catalog,
-		ItemKind.Bag.CAPTURE_BALLS if mode == "capture" else ItemKind.Bag.ITEMS)
+		ItemInventoryRules.Bag.CAPTURE_BALLS if mode == "capture" else ItemInventoryRules.Bag.ITEMS)
 	if mode == "item":
 		# 普通道具页只列消耗品（19–30 号是属性提升类，归战斗外使用）加上 7020 这件战斗道具。
 		rows = rows.filter(func(item: Dictionary) -> bool:

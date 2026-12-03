@@ -60,6 +60,9 @@ func _run() -> void:
 		and Menu.item_actions({"id": 2001, "type": 2, "index": 1}) ==
 			[Menu.ITEM_ACTION_DISCARD],
 		"item action lists follow the native bag/kind table")
+	assert_true(Menu.menu_item_bag(1, 0) == 0 and Menu.menu_item_bag(2, 0) == 1
+		and Menu.menu_item_bag(4, 0) == 3 and Menu.menu_item_bag(7, 6) == 4,
+		"item bag ownership follows the native inventory mapping")
 	assert_true(Menu.item_stack_limit({"type": 1, "index": 0}) == 99
 		and Menu.item_stack_limit({"type": 1, "index": 19}) == 10
 		and Menu.item_stack_limit({"type": 3, "index": 0}) == 99

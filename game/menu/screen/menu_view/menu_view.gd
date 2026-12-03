@@ -17,6 +17,7 @@ signal touch_key_pressed(key: int)
 signal mastery_change_requested
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
@@ -86,7 +87,7 @@ var status_allocation_open := false
 var status_confirmation_open := false
 var selected_status_attribute := 0
 var pending_status_allocation: Array[int] = [0, 0, 0]
-var selected_bag_category := ItemKind.Bag.ITEMS
+var selected_bag_category := ItemInventoryRules.Bag.ITEMS
 var item_navigation_open := false
 var item_focus := 0
 var selected_item_index := 0

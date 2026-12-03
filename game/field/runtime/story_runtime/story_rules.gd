@@ -1,6 +1,7 @@
 extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的 IslandRules 读取。
 ## 上游是 `story_defs.gd`（常量、枚举、模型 preload）；宿主 `StoryRuntime` 继承本类，
@@ -154,11 +155,11 @@ static func _numeric_key(value: Variant) -> bool:
 
 
 static func _item_bag(type: int, index: int) -> int:
-	return ItemKind.bag_of(type, index)
+	return ItemInventoryRules.bag_of(type, index)
 
 
 static func _item_max_stack(type: int, index: int) -> int:
-	return ItemKind.max_stack(type, index)
+	return ItemInventoryRules.max_stack(type, index)
 
 
 static func _stack_slots(quantity: int, maximum: int) -> int:

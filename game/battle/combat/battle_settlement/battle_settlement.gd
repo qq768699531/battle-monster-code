@@ -18,6 +18,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
@@ -496,7 +497,7 @@ func _add_item(progress: Dictionary, item_id: int, count: int) -> bool:
 		return false
 	var type := ItemKind.kind_of(item_id)
 	var index := ItemKind.index_of(item_id)
-	var bag := ItemKind.bag_of(type, index)
+	var bag := ItemInventoryRules.bag_of(type, index)
 	if bag < 0:
 		return false
 	var key := str(item_id)
@@ -507,11 +508,11 @@ func _add_item(progress: Dictionary, item_id: int, count: int) -> bool:
 		if str(entry) == key:
 			continue
 		var other := int(str(entry))
-		if ItemKind.bag_of(ItemKind.kind_of(other), ItemKind.index_of(other)) != bag:
+		if ItemInventoryRules.bag_of(ItemKind.kind_of(other), ItemKind.index_of(other)) != bag:
 			continue
 		occupied += _stack_slots(int(inventory[entry]),
-			ItemKind.max_stack(ItemKind.kind_of(other), ItemKind.index_of(other)))
-	var slots := occupied + _stack_slots(previous + count, ItemKind.max_stack(type, index))
+			ItemInventoryRules.max_stack(ItemKind.kind_of(other), ItemKind.index_of(other)))
+	var slots := occupied + _stack_slots(previous + count, ItemInventoryRules.max_stack(type, index))
 	if slots > capacity:
 		return false
 	inventory[key] = previous + count

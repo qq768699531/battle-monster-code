@@ -6,7 +6,7 @@
 当前仍在逐步拆分；下表描述物理目录现状，不代表职责边界已经完成。
 边界判断：引擎提供抽象契约与技术机制，游戏逻辑在契约上实现本作规则，内容只提供声明式数据，
 不放脚本、回调或自定义逻辑。需要新能力时扩展明确的契约和对应实现，不把逻辑塞进内容资源。
-现存混合职责包括 `engine/data/item_kind/` 同时包含物品编号／类别契约与本作背包、堆叠规则。
+物品编号与类别契约位于 `engine/data/item_kind/`；本作背包归属和堆叠规则位于 `game/inventory/item_inventory_rules/`。
 
 ```text
 engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
@@ -20,6 +20,7 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
   field/         runtime／map／quests／guild／shops／dialogue／encounters／monsters／actors／network
   menu/          screen／book／item／party／status／quest／world_map／options／network
   collection/    跨菜单与剧情共用的图鉴记录规则
+  inventory/     本作背包归属与堆叠规则
   prime/         entry／startup／title／network／settings／slots／pages／ui／data
   growth/        怪物养成规则：属性、成长、合成、合成表
   monsters/      战斗、剧情与养成共用的怪物规则

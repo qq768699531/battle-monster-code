@@ -61,6 +61,7 @@ const TAB_SHEET := "common/ui_window/frame-014"
 ## （标题 `[ 名 X 数量 ]`／品级色、说明箭头、4 行属性、换行说明），菜单道具页与商店共用。
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 var mode := BUY
 var shop_mode_code := 0
@@ -307,7 +308,7 @@ func _load_bag() -> void:
 	var bag := group_code()
 	for item_id: int in _owned.keys():
 		var record: ItemDefinition = _catalog.item(int(item_id))
-		if record == null or ItemKind.bag_of(record.type, record.index) != bag:
+		if record == null or ItemInventoryRules.bag_of(record.type, record.index) != bag:
 			continue
 		if StoryRuntime.shop_sell_price(record, 1) > 0:
 			_records.append(record)

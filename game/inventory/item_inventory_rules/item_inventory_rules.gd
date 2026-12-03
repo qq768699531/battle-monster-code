@@ -1,0 +1,44 @@
+extends RefCounted
+
+## 本作背包归属与堆叠规则；道具编号编码和类别契约由引擎侧 ItemKind 定义。
+
+const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
+
+enum Bag {
+	ITEMS = 0,          ## 原生袋 0：第 1／7 组，战斗道具窗口的普通道具页
+	SKILL_BOOKS = 3,    ## 原生袋 3：第 4 组（技能书）。`Item_fndBag` 把 `IK_BOOK` 映到
+	                    ## `INVENTORY_BAG_BOOK` = 3，`Menu_Item_SetMenuList` 的 `case 3` 给
+	                    ## 「合成」（`Menu_List_Set(0xAu)` → 文案 177）＋「丢弃」（`Menu_List_Set(6u)`）
+	CAPTURE_BALLS = 4,  ## 原生袋 4：捕获球页（`Battle_Item_Capture_Get` 只列这一袋）
+}
+
+## 原生袋号 1、2、5 只由 `bag_of` 的「组 2–6 → 袋 组号−1」规则产生，尚无消费点可证语义，故不登记。
+## 菜单道具页的袋数是 0–5 共 6 个。
+const BAG_COUNT := 6
+
+
+## 原生 ``Menu_Item_*`` 的背包归属；不属于任何袋时返回 -1。
+static func bag_of(kind: int, index: int) -> int:
+	if kind >= ItemKind.Kind.EQUIPMENT and kind <= ItemKind.Kind.GROUP_6:
+		return kind - 1
+	if kind == ItemKind.Kind.GROUP_7 and \
+			index in [ItemKind.CAPTURE_BALL_INDEX, ItemKind.CAPTURE_BALL_STRONG_INDEX]:
+		return Bag.CAPTURE_BALLS
+	if kind == ItemKind.Kind.CONSUMABLE or kind == ItemKind.Kind.GROUP_7:
+		return Bag.ITEMS
+	return -1
+
+
+## 原生 `Item_stdMax`：单格堆叠上限；等于 1 时跳过丢弃数量选择。
+static func max_stack(kind: int, index: int) -> int:
+	match kind:
+		ItemKind.Kind.CONSUMABLE:
+			return 10 if index >= 19 and index <= 24 else 99
+		ItemKind.Kind.MATERIAL:
+			return 99
+		ItemKind.Kind.SKILL_BOOK:
+			return 10
+		ItemKind.Kind.GROUP_7:
+			return 1 if index in [
+				ItemKind.CAPTURE_BALL_INDEX, ItemKind.CAPTURE_BALL_STRONG_INDEX] else 20
+	return 1

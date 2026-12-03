@@ -2,6 +2,7 @@ extends Control
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
 const TypedItemGridScene = preload("res://engine/ui/typed_item_grid/typed_item_grid.tscn")
@@ -15,9 +16,9 @@ var _navigation: Control
 func _ready() -> void:
 	host = get_parent()
 	_navigation = $Grid
-	_navigation.set_categories(ItemKind.BAG_COUNT)
+	_navigation.set_categories(ItemInventoryRules.BAG_COUNT)
 	_navigation.bind_tabs($Categories.get_children())
-	for category in range(ItemKind.BAG_COUNT):
+	for category in range(ItemInventoryRules.BAG_COUNT):
 		var button: Button = $Categories.get_child(category)
 		button.pressed.connect(_select_category.bind(category))
 	_navigation.focused.connect(_on_item_focused)

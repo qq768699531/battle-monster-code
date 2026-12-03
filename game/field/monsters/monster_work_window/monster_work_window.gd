@@ -13,6 +13,7 @@ const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
@@ -190,7 +191,7 @@ func _monster_slot_capacity() -> int:
 
 ## 道具表上限：袋子容量由全局存档数据决定。
 func _item_slot_capacity() -> int:
-	var bag := ItemKind.bag_of(ItemKind.Kind.GROUP_7, 0)
+	var bag := ItemInventoryRules.bag_of(ItemKind.Kind.GROUP_7, 0)
 	return SaveData.item_capacity(_story.progress, bag)
 
 

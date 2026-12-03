@@ -7,6 +7,7 @@ class_name MenuModel
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
@@ -687,7 +688,7 @@ static func replay_operation(progress: Dictionary, catalog: GameplayData,
 		var bought := buy_network_offer(candidate, {"id": item_id, "quantity":
 			int(operation.get("count", 1))})
 		return {"ok": bool(bought.get("ok", false)), "progress": candidate, "result": bought}
-	var category := int(operation.get("category", ItemKind.Bag.ITEMS))
+	var category := int(operation.get("category", ItemInventoryRules.Bag.ITEMS))
 	var row := _inventory_row(candidate, catalog, item_id, category)
 	if row.is_empty():
 		return {"ok": false, "progress": candidate, "result": {"error": "背包中没有该道具"}}
@@ -783,9 +784,9 @@ static func menu_footer_at(x: float, y: float) -> Variant:
 	return null
 
 
-## 背包归属：原生 ``Menu_Item_*`` 的袋号，同一套规则也用在事件与结算里（见 `ItemKind`）。
+## 背包归属：原生 ``Menu_Item_*`` 的袋号，同一套规则也用在事件与结算里（见 `ItemInventoryRules`）。
 static func menu_item_bag(type: int, index: int) -> int:
-	return ItemKind.bag_of(type, index)
+	return ItemInventoryRules.bag_of(type, index)
 
 
 ## `Menu_Item_SetMenuList`（按袋号组动作表）＋`Menu_List_Set`（参数 → 文案记录号：
@@ -799,9 +800,9 @@ static func item_actions(item: Dictionary) -> Array[int]:
 	var type: int = item.type
 	var index: int = item.index
 	var bag := menu_item_bag(type, index)
-	if bag == ItemKind.Bag.SKILL_BOOKS:
+	if bag == ItemInventoryRules.Bag.SKILL_BOOKS:
 		return [ITEM_ACTION_MIX, ITEM_ACTION_DISCARD]
-	if bag == ItemKind.Bag.ITEMS:
+	if bag == ItemInventoryRules.Bag.ITEMS:
 		if type == ItemKind.Kind.CONSUMABLE and \
 				(index <= 7 or (index >= 19 and index <= 24) or (index >= 31 and index <= 37)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
@@ -944,13 +945,13 @@ static func _add_generated_item(progress: Dictionary, item_id: int, count := 1) 
 		return false
 	var type := ItemKind.kind_of(item_id)
 	var index := ItemKind.index_of(item_id)
-	var bag := ItemKind.bag_of(type, index)
+	var bag := ItemInventoryRules.bag_of(type, index)
 	if bag < 0:
 		return false
 	var key := str(item_id)
 	var current := int(inventory.get(key, 0))
 	var capacity := SaveData.item_capacity(progress, bag)
-	var occupied := _generated_stack_slots(current + count, ItemKind.max_stack(type, index))
+	var occupied := _generated_stack_slots(current + count, ItemInventoryRules.max_stack(type, index))
 	for other: Variant in inventory:
 		var other_key := str(other)
 		if other_key == key or not other_key.is_valid_int():
@@ -958,9 +959,9 @@ static func _add_generated_item(progress: Dictionary, item_id: int, count := 1) 
 		var other_id := int(other_key)
 		var other_type := ItemKind.kind_of(other_id)
 		var other_index := ItemKind.index_of(other_id)
-		if ItemKind.bag_of(other_type, other_index) == bag:
+		if ItemInventoryRules.bag_of(other_type, other_index) == bag:
 			occupied += _generated_stack_slots(int(inventory[other]),
-				ItemKind.max_stack(other_type, other_index))
+				ItemInventoryRules.max_stack(other_type, other_index))
 	if occupied > capacity:
 		return false
 	inventory[key] = current + count
@@ -976,7 +977,7 @@ static func _generated_stack_slots(count: int, limit: int) -> int:
 static func item_stack_limit(item: Dictionary) -> int:
 	if not item.get("type") is int or not item.get("index") is int:
 		return 1
-	return ItemKind.max_stack(item.type, item.index)
+	return ItemInventoryRules.max_stack(item.type, item.index)
 
 
 ## `Item_stdDels`（`a4 = 1`）：跨同种堆叠扣掉 count 个，随后重排该袋。

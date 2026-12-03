@@ -37,6 +37,7 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
@@ -1239,7 +1240,8 @@ func _inventory_count(item_id: int) -> int:
 ## 复活道具的显示名：优先取背包行的名字（与道具窗口同一套记录），拿不到再按道具记录取。
 func _revive_item_name() -> String:
 	var item_id := Battle.revive_item_id()
-	var rows: Array = Menu.native_inventory_rows(_progress, _presentation.catalog, ItemKind.Bag.ITEMS)
+	var rows: Array = Menu.native_inventory_rows(_progress, _presentation.catalog,
+		ItemInventoryRules.Bag.ITEMS)
 	for row: Dictionary in rows:
 		if int(row.get("id", -1)) == item_id:
 			return _presentation.item_name(row)

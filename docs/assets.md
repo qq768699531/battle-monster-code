@@ -31,7 +31,7 @@ engine/ui/theme/
 | 目录 | 用途 |
 | --- | --- |
 | `engine/ui/` | 通用界面组件（窗框、数字、标签、消息栈、触控、主题等），每个目录内场景+脚本+图集同层 |
-| `engine/data/` | 资源访问、索引、存档与数据契约；`item_kind/` 还混有本作背包和堆叠规则 |
+| `engine/data/` | 资源访问、索引、存档与数据契约（包括物品编号与类别契约） |
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
 | `engine/audio/` | 常驻音频播放管理与总线控制 |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
@@ -39,6 +39,7 @@ engine/ui/theme/
 | `game/monsters/` | 跨战斗、剧情与养成使用的怪物规则 |
 | `game/rewards/` | 战斗与任务共用的奖励进度规则 |
 | `game/collection/` | 图鉴获得记录及候选物种编号规则 |
+| `game/inventory/` | 本作背包归属与堆叠规则 |
 | `content/actors/` `content/monsters/` | 按对象/怪物组存放的角色、怪物 |
 | `content/audio/` | 音频数据（本地 `ogg/`） |
 
