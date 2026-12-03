@@ -727,6 +727,20 @@ func test_petrify_caps_damage_at_one() -> void:
 	assert_eq([int(battle._hit(3, 0, false, 100, pool, false).damage),
 		int(battle._hit(3, 0, true, 100, pool, false).damage)], [1, 1],
 		"石化把普攻与技能伤害都压到 1")
+	var split := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	split.balls[3].attribute = 0
+	split.balls[0].attribute = 0
+	split.balls[0].statuses[StatusEffect.Code.PETRIFY] = {"stacks": 1, "remaining": 3}
+	split.balls[0].passives[40] = 100
+	var budget := split._base_damage(split.balls[3], split.balls[0], true)
+	assert_eq(budget, 1, "石化在初始化时将普通技能池设为 1，跳过属性免疫")
+	var split_pool := {0: budget}
+	var before := int(split.balls[0].hp)
+	split._percent_hp_hit(3, 0, 0, 50, split_pool, {})
+	assert_eq([int(split.balls[0].hp), int(split_pool[0])], [before, 1])
+	split._percent_hp_hit(3, 0, 0, 100, split_pool, {})
+	assert_eq(int(split.balls[0].hp), before - 1)
 
 ## 诱惑（槽 8）：原生 Battle_objARMY／ENEMY 把目标翻到自己一侧（±3）。
 func test_charm_redirects_targets_to_the_same_side() -> void:
@@ -806,14 +820,20 @@ func test_skill_hit_uses_per_frame_code_for_recoil() -> void:
 	var battle = Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	battle.actor = 3
-	battle.balls[3].species = 17
+	battle.balls[3].species = 18
 	battle.balls[3].max_hp = 10000
 	battle.balls[3].hp = 10000
 	battle.balls[3].pending = 100
 	var result: Dictionary = battle.act("skill", 0,
-		{17: {AniAction.Clip.SKILL: 20, AniAction.Clip.CLONE_B: 20}})
+		{18: {AniAction.Clip.SKILL: 1, AniAction.Clip.CLONE_B: 12}})
 	assert_true(result.ok, str(result.get("error", "")))
-	assert_eq(int(battle.balls[3].hp), 9900, "后续 49 号命中消费施术者的残余伤害池")
+	var recoil: Array[int] = []
+	for step: Dictionary in result.steps:
+		for hit: Dictionary in step.hits:
+			if int(hit.target) == 3 and int(hit.damage) > 0:
+				recoil.append(int(hit.damage))
+	assert_eq(recoil, [30, 35, 35], "普通命中与后续 49 号命中分段消费施术者的伤害池")
+	assert_eq(int(battle.balls[3].hp), 9900)
 
 ## 状态槽按行动 tick（原生 Battle_Delay_Proc）：3 → 2 → 1 → 清；12／13 只在普攻后、14–17 只在技能后。
 func test_status_ids_tick_per_action() -> void:

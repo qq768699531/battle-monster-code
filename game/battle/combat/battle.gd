@@ -103,8 +103,7 @@ const SKILL_DRAIN_FIRST := 41
 ## `Param_dmg2BASIC` 的技能必杀概率，按技能码 45–48 排列。
 const SKILL_LETHAL_PERCENT := [10, 15, 20, 25]
 const SKILL_LETHAL_FIRST := 45
-## 状态码 36／37／49 消费预先计算的伤害／治疗池；49 会先翻转目标朝向。
-const PERCENT_HP_CODES := [36, 37, 49]
+## 技能码 49 在消费伤害／治疗池前翻转目标朝向。
 const FLIP_DIRECTION := 49
 ## `Param_dmgPOISON` 的等级 → 百分比表（行 = 三段槽 27／28／29，列 = |槽 id| 1／2／3）：
 ## 第一段 10／30／50、第二段 20／40／60、第三段 20／40／70。
@@ -860,7 +859,9 @@ func _physical_passives(attacker: Dictionary, defender: Dictionary, damage: int)
 func _skill_passives(attacker: Dictionary, defender: Dictionary, damage: int,
 		skill_code := 0) -> int:
 	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[34]):
-		return 0
+		damage = 0
+	if skill_code == 0 and defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
+		return 1
 	var attribute := int(attacker.get("attribute", -1))
 	if skill_code == 0 and attribute >= 0 and attribute < 6 and \
 			_roll(100) < int(defender.passives[40 + attribute]):
@@ -1132,7 +1133,7 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## 清掉；中毒档位由 `Param_dmgPOISON` 自己递减。所以这里不再逐回合动 `ball.statuses`。
 ## `Param_dmgBASIC2` 消费目标的 PINFO 伤害／治疗池；施术者的池非空时也消费一次。
 func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
-		pool: Dictionary, healing_pool: Dictionary, normal_skill_pool := false) -> Array:
+		pool: Dictionary, healing_pool: Dictionary) -> Array:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	var critical := _roll(100) < _critical_chance(attacker, defender, _strength(attacker, defender))
@@ -1152,9 +1153,6 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var healing_base := healing_budget * absi(percent) / 100
 		var bonus := critical_bonus if pass_index == 0 else 0
 		var damage := damage_base + damage_base * bonus / 100
-		if normal_skill_pool and pass_index == 0 and \
-				ball.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
-			damage = 1
 		var healing := healing_base + healing_base * bonus / 100
 		pool[index] = damage_budget - damage_base
 		healing_pool[index] = healing_budget - healing_base
@@ -1667,10 +1665,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 					if MODELED_STATUS.has(skill_code):
 						hits.append(_skill_status_hit(actor_index, hit_target, skill_code,
 							recorded_skill_code, int(pool.get(hit_target, 0))))
-					elif PERCENT_HP_CODES.has(skill_code) or (skill_code >= SKILL_DRAIN_FIRST and \
-							skill_code < SKILL_LETHAL_FIRST + SKILL_LETHAL_PERCENT.size()):
+					elif skill:
 						hits.append_array(_percent_hp_hit(actor_index, hit_target, skill_code,
-							int(hit["percent"]), pool, healing_pool, status_code == 0))
+							int(hit["percent"]), pool, healing_pool))
 					else:
 						hits.append(_hit(actor_index, hit_target, skill, int(hit["percent"]),
 							pool, bool(hit["behind"])))
