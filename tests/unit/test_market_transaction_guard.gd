@@ -39,7 +39,7 @@ class FixtureAudio extends Node:
 func _pending() -> Dictionary:
 	return {"version": 1, "id": "a".repeat(32), "service_id": "b".repeat(32),
 		"username": "player_123", "action": "market-buy", "listing_id": "c".repeat(16),
-		"body_json": "", "removed_index": -1, "removed_monster": {}}
+		"body_json": "{\"expected_price\":25}", "removed_index": -1, "removed_monster": {}}
 
 
 func test_pending_transaction_blocks_game_and_remote_operations() -> void:

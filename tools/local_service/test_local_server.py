@@ -171,8 +171,12 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(created[1]["transaction_id"], key)
         self.assertEqual(created[1]["service_id"], self.service.state["service_id"])
         identifier = created[1]["result"]["listing"]["id"]
-        self.assertEqual(self.request("POST", f"/market/{identifier}:buy",
-                                      token=buyer, transaction="b" * 32)[0], 200)
+        rejected = self.request("POST", f"/market/{identifier}:buy", {"expected_price": 24},
+                                buyer, "1" * 32)
+        self.assertEqual(rejected[0], 409)
+        self.assertEqual(rejected[1]["result"]["error"], "price_changed")
+        self.assertEqual(self.request("POST", f"/market/{identifier}:buy", {"expected_price": 25},
+                                      buyer, "b" * 32)[0], 200)
         self.assertEqual(self.request("POST", "/market", body, seller, key), created)
         self.assertEqual(self.request("POST", "/market",
                                       {"monster": {"species": 7}, "price": 26}, seller, key)[0], 409)

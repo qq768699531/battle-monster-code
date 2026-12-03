@@ -324,7 +324,8 @@ class LocalService:
         before = copy.deepcopy(self.state)
         try:
             try:
-                status, payload = self._apply_market_mutation(username, method, route, body)
+                status, payload = self._apply_market_mutation(
+                    username, method, route, body, key is not None)
             except ServiceError as error:
                 if key is None:
                     raise
@@ -344,7 +345,7 @@ class LocalService:
                 "result": copy.deepcopy(payload)}
 
     def _apply_market_mutation(self, username: str, method: str, route: str,
-                               body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+                               body: dict[str, Any], transactional: bool) -> tuple[int, dict[str, Any]]:
         if route == "/market" and method == "POST":
             monster = body.get("monster")
             if not isinstance(monster, dict) or len(json.dumps(monster)) > 16_384:
@@ -383,6 +384,9 @@ class LocalService:
                 raise ServiceError(400, "self_purchase", "You cannot buy your own listing.")
             if listing["status"] != "active":
                 raise ServiceError(409, "listing_closed", "This listing is no longer active.")
+            if transactional and (type(body.get("expected_price")) is not int or
+                                  body["expected_price"] != listing["price"]):
+                raise ServiceError(409, "price_changed", "Market listing price does not match.")
             listing["status"] = "sold"
             listing["buyer"] = username
             listing["sold_at"] = _now()

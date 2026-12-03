@@ -41,8 +41,17 @@ static func valid(value: Variant) -> bool:
 		return false
 	var action: String = value.action
 	if action != "market-create":
-		return _hex(value.get("listing_id"), 16) and value.body_json == "" and \
-			value.get("removed_index") == -1 and value.get("removed_monster") == {}
+		if not _hex(value.get("listing_id"), 16) or value.get("removed_index") != -1 or \
+				value.get("removed_monster") != {}:
+			return false
+		if action != "market-buy":
+			return value.body_json == ""
+		var buy_parser := JSON.new()
+		if buy_parser.parse(value.body_json) != OK or not buy_parser.data is Dictionary:
+			return false
+		var buy_price: Variant = buy_parser.data.get("expected_price")
+		return (buy_price is int or buy_price is float) and is_finite(float(buy_price)) and \
+			floor(float(buy_price)) == float(buy_price) and buy_price > 0 and buy_price <= 1000000
 	if value.get("listing_id") != "" or not value.get("removed_index") is int or \
 			value.removed_index < 0 or not value.get("removed_monster") is Dictionary or \
 			value.removed_monster.is_empty():

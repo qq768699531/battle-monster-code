@@ -27,6 +27,13 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 		pending.removed_index = index
 		pending.removed_monster = record
 		pending.body_json = JSON.stringify({"monster": record, "price": price}, "", true, true)
+	elif action == "market-buy":
+		var price: Variant = parameters.get("price")
+		if not price is int or price <= 0 or price > 1000000 or Story.money_of(next) < price or \
+				SaveData.monsters(next).size() >= SaveData.monster_capacity(next):
+			return {"ok": false, "error": "金币不足、精灵球袋已满或购买价格无效。"}
+		pending.listing_id = parameters.get("id", "")
+		pending.body_json = JSON.stringify({"expected_price": price})
 	else:
 		pending.listing_id = parameters.get("id", "")
 	if not Transaction.valid(pending):
@@ -105,7 +112,11 @@ static func _valid_listing(pending: Dictionary, listing: Variant) -> bool:
 	if listing.id != pending.listing_id:
 		return false
 	if action == "market-buy":
-		return listing.get("buyer") == pending.username and listing.get("status") == "sold"
+		var parser := JSON.new()
+		if parser.parse(pending.body_json) != OK:
+			return false
+		return listing.get("buyer") == pending.username and listing.get("status") == "sold" and \
+			listing.price == parser.data.expected_price
 	if action == "market-cancel":
 		return listing.get("seller") == pending.username and listing.get("status") == "cancelled"
 	return listing.get("seller") == pending.username and listing.get("status") == "sold" and \

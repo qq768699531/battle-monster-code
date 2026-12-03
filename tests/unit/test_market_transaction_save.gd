@@ -39,7 +39,7 @@ func test_other_transaction_requires_exact_request_identity() -> void:
 	var pending := {
 		"version": 1, "id": "a".repeat(32), "service_id": "b".repeat(32),
 		"username": "player_123", "action": "market-buy", "listing_id": "c".repeat(16),
-		"body_json": "", "removed_index": -1, "removed_monster": {},
+		"body_json": "{\"expected_price\":25}", "removed_index": -1, "removed_monster": {},
 	}
 	assert_true(Transaction.valid(pending))
 	pending.listing_id = ""

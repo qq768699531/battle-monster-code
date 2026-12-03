@@ -50,7 +50,7 @@ func test_listing_rejection_restores_order_and_does_not_mutate_source() -> void:
 
 func test_verified_buy_applies_once_and_unverified_result_is_held() -> void:
 	var original := _progress()
-	var prepared := Runtime.prepare(original, "market-buy", {"id": LISTING}, SERVICE, USER, ID)
+	var prepared := Runtime.prepare(original, "market-buy", {"id": LISTING, "price": 25}, SERVICE, USER, ID)
 	assert_true(prepared.ok)
 	var listing := {"id": LISTING, "status": "sold", "buyer": USER,
 		"seller": "other", "price": 25.0, "monster": _monster(4)}
@@ -66,6 +66,8 @@ func test_verified_buy_applies_once_and_unverified_result_is_held() -> void:
 	assert_false(Runtime.settle(settled.progress, 200, _receipt({"listing": listing})).ok)
 	listing.price = 101
 	assert_false(Runtime.settle(prepared.progress, 200, _receipt({"listing": listing})).ok)
+	assert_false(Runtime.prepare(original, "market-buy", {"id": LISTING, "price": 101},
+		SERVICE, USER, ID).ok)
 
 
 func test_cancel_collect_and_invalid_success() -> void:
