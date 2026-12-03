@@ -17,7 +17,6 @@ const SellListView = preload("res://game/prime/pages/market_sell_list/market_sel
 func _context(progress: Dictionary) -> RefCounted:
 	var context: RefCounted = Context.new()
 	context.market_read_progress = func() -> Dictionary: return progress
-	context.market_write_progress = func(_value: Dictionary) -> void: pass
 	context.market_runtime.open_market(context)
 	return context
 
@@ -113,11 +112,12 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(int(market.sell_substate), market.SellSubstate.CONFIRM, "OK 进是/否确认")
 	market.dispatch(context, TouchCode.Key.OK)
-	assert_eq(int(progress.monsters.size()), 2, "上架时先从球袋取出")
+	assert_eq(int(progress.monsters.size()), 3, "页面不在写盘前修改球袋")
 	var effect: Dictionary = context._pending_effects.back()
 	assert_eq(str(effect.action), "market-create", "发上架请求")
 	assert_eq(int(effect.price), 2000, "请求带售价")
-	assert_eq(int(effect.monster.species), species, "请求带这只精灵的记录")
+	assert_eq(int(effect.index), 1, "请求带球袋下标供宿主持久化")
+	Story.remove_monster_at(progress, effect.index)
 	market.complete(context, "market-create", 201, {"listing": {"id": "x", "price": 2000}})
 	assert_eq(int(market.notices.back()), Msg.Id.MARKET_LISTED, "成功提示 286")
 	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "成功后回浏览态")
@@ -126,7 +126,7 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.dispatch(context, 100 + 5)
 	market.dispatch(context, TouchCode.Key.OK)
 	market.dispatch(context, TouchCode.Key.OK)
-	assert_eq(int(progress.monsters.size()), 1, "第二次上架也先取出")
+	assert_eq(int(progress.monsters.size()), 2, "未结算前页面不修改球袋")
 	market.complete(context, "market-create", 409, {"message": "挂单已关闭。"})
 	assert_eq(int(progress.monsters.size()), 2, "失败后精灵放回球袋")
 	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "失败也回浏览态")
@@ -176,6 +176,9 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	context.advance_phases(0.2)
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-buy", "选「是」发购买请求")
+	assert_eq(int(context._pending_effects.back().price), 300, "购买请求绑定确认过的价格")
+	progress.parameter.moneyBalance = 200
+	progress.monsters.append(_monster(species))
 	market.complete(context, "market-buy", 200, {"listing": {"id": "abc", "price": 300,
 		"monster": _monster(species)}})
 	assert_eq(int(progress["parameter"]["moneyBalance"]), 200, "买精灵扣款")
@@ -203,6 +206,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	context.modal_selection = 0
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-cancel", "选「是」发取消请求")
+	progress.monsters.append(_monster(species))
 	market.complete(context, "market-cancel", 200, {"listing": {"id": "a",
 		"monster": _monster(species)}})
 	assert_eq(int(progress.monsters.size()), 1, "取消后精灵回球袋")
@@ -221,6 +225,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	context.modal_selection = 0
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-collect", "发收款请求")
+	progress.parameter.moneyBalance = 80
 	market.complete(context, "market-collect", 200, {"listing": {"id": "s", "price": 80}})
 	assert_eq(Story.money_of(progress), 80, "货款进存档金币")
 	var paint := {}

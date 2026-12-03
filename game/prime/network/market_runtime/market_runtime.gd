@@ -11,10 +11,7 @@ extends RefCounted
 ## 出售页与每次改存档（上架取出/失败放回）后重建，paint 只切缓存。存档只在
 ## `open_market()` 与买卖那几个落点读一次。
 ##
-## 存档：Prime 层没有常驻 Story 实例，买卖改的金币与球袋都在存档槽里，所以经宿主的两个
-## Callable（`market_read_progress`／`market_write_progress`，`entry` 绑到 `_save_store` 与
-## `_slot_progress`）读写。原生改的是同一份 `ParamData`：买精灵 `Param_moneySET(-价)` 与
-## `Ball_stdAddEx`、取消出售 `Ball_stdAddEx`、收取货款 `Item_stdAddEx(组26)`。
+## 存档：宿主负责持久化事务与结算，本页面通过 `market_read_progress` 读取已提交的槽位。
 ##
 ## 与原生对齐：BACK 链（出售→列表、购买列表→种类→属性→列表、出售列表→列表）、属性 6 格
 ## （水/火/木/风/光/暗，代表怪 21+22×属性）、种类页每属性前 17 格、购买 5 条/页、出售列表 6 条/页、
@@ -97,7 +94,6 @@ var sell_price := 0
 ## 价格确认框的光标：0 是、1 否。
 var sell_confirm := 0
 ## 已从球袋取出、等着回包的记录（成功就清掉，失败原样放回）。
-var sell_pending_record: Dictionary = {}
 ## 市场里显示的金币：进市场与每次改存档后刷新，paint 同样不读存档。
 var money := 0
 
@@ -139,7 +135,6 @@ func reset() -> void:
 	sell_cursor = 0
 	sell_price = 0
 	sell_confirm = 0
-	sell_pending_record = {}
 	money = 0
 	attr = 0
 	kind_cursor = 0
@@ -337,20 +332,14 @@ func _sell_confirm(context: RefCounted, key: int) -> void:
 	_submit_listing(context)
 
 
-## 上架：先从球袋取出这只（原生在选中时 `Ball_stdDel`，这里挪到提交这一下，失败原样放回），
-## 再发 `Net_auction_1REQUEST(怪, 价)` 的替身请求。
+## 上架请求只携带槽位下标；宿主在发送前持久化取出精灵和事务记录。
 func _submit_listing(context: RefCounted) -> void:
-	var progress := _progress(context)
 	var index := int(sell_slots[sell_cursor].get("index", -1)) \
 		if sell_cursor < sell_slots.size() else -1
-	var record := Story.remove_monster_at(progress, index)
-	if record.is_empty():
+	if index < 0:
 		notices.append(Msg.Id.MARKET_PRICE_PROMPT)
 		return
-	_store(context, progress)
-	sell_pending_record = record
-	_rebuild_sell_slots(progress)
-	_send(context, "market-create", {"monster": record, "price": sell_price})
+	_send(context, "market-create", {"index": index, "price": sell_price})
 
 
 ## 属性页（原生 `Online_Auction_Buy_Attr_mKeyPressed`）：左右选 6 格，OK 查该属性的挂单价。
@@ -524,17 +513,11 @@ func _apply_mine(payload: Dictionary) -> void:
 	my_cursor = clampi(my_cursor, 0, maxi(my_rows.size() - 1, 0))
 
 
-## 上架回包：成功提示 286 并重建候选；失败把取出的那只原样放回球袋。
+## 宿主已完成存档结算或保留待确认事务；这里只更新页面状态。
 func _finish_listing(context: RefCounted, ok: bool, payload: Dictionary) -> void:
-	var record := sell_pending_record
-	sell_pending_record = {}
 	if ok:
 		notices.append(Msg.Id.MARKET_LISTED)
 	else:
-		var progress := _progress(context)
-		if not record.is_empty():
-			progress["monsters"].append(record)
-			_store(context, progress)
 		pending_error = _error_payload(payload)
 	var progress_after := _progress(context)
 	_rebuild_sell_slots(progress_after)
@@ -548,12 +531,6 @@ func _finish_cancel(context: RefCounted, ok: bool, payload: Dictionary) -> void:
 	if not ok:
 		pending_error = _error_payload(payload)
 		return
-	var progress := _progress(context)
-	var listing: Variant = payload.get("listing", {})
-	var monster: Variant = (listing as Dictionary).get("monster", {}) if listing is Dictionary else {}
-	if monster is Dictionary and not (monster as Dictionary).is_empty():
-		progress["monsters"].append(Story.normalize_integer_types(monster))
-		_store(context, progress)
 	_send_mine(context, my_page)
 
 
@@ -562,12 +539,6 @@ func _finish_collect(context: RefCounted, ok: bool, payload: Dictionary) -> void
 	if not ok:
 		pending_error = _error_payload(payload)
 		return
-	var listing: Variant = payload.get("listing", {})
-	var price := _integer((listing as Dictionary).get("price", 0), 0) \
-		if listing is Dictionary else 0
-	var progress := _progress(context)
-	Story.add_money_to(progress, price)
-	_store(context, progress)
 	_refresh_money(context)
 	_send_mine(context, my_page)
 
@@ -577,21 +548,6 @@ func _finish_buy(context: RefCounted, ok: bool, payload: Dictionary) -> void:
 	if not ok:
 		pending_error = _error_payload(payload)
 		return
-	var listing: Variant = payload.get("listing", {})
-	if not listing is Dictionary:
-		pending_error = _error_payload({})
-		return
-	var monster: Variant = (listing as Dictionary).get("monster", {})
-	var price := _integer((listing as Dictionary).get("price", 0), 0)
-	var progress := _progress(context)
-	if not monster is Dictionary or (monster as Dictionary).is_empty() or \
-			SaveData.monsters(progress).size() >= SaveData.monster_capacity(progress):
-		notices.append(Msg.Id.MARKET_BALL_FULL)
-		return
-	Story.add_money_to(progress, -price)
-	# 原生 `Ball_stdInit(…,100,100,100,100)` ＋ `Ball_stdAddEx`：入包并登记图鉴。
-	progress["monsters"].append(Story.normalize_integer_types(monster))
-	_store(context, progress)
 	_refresh_money(context)
 	_send_list(context, listing_page)
 
@@ -651,7 +607,11 @@ func _begin_buy(context: RefCounted, identifier: String) -> void:
 	if _ball_full(context):
 		notices.append(Msg.Id.MARKET_BALL_FULL)
 		return
-	_send(context, "market-buy", {"id": identifier})
+	for row: Dictionary in listing_rows:
+		if row.get("id") == identifier:
+			_send(context, "market-buy", {"id": identifier, "price": int(row.price)})
+			return
+	pending_error = _error_payload({"message": "购买的挂单已不在列表中。"})
 
 
 func _close_modal(context: RefCounted) -> void:
@@ -824,14 +784,6 @@ static func _progress(context: RefCounted) -> Dictionary:
 		if value is Dictionary:
 			return value
 	return {}
-
-
-static func _store(context: RefCounted, progress: Dictionary) -> void:
-	if progress.is_empty():
-		return
-	var writer: Variant = context.get("market_write_progress")
-	if writer is Callable and (writer as Callable).is_valid():
-		(writer as Callable).call(progress)
 
 
 ## 金币缓存的唯一刷新点：进市场、买精灵、收取货款（都是本模块改存档的那一刻）。

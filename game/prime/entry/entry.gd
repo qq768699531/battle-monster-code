@@ -19,6 +19,7 @@ const DEFAULT_LOCAL_SERVICE_PORT := 8765
 const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -71,6 +72,10 @@ var _save_store: RefCounted
 var _local_service_client: Node
 var _local_service_credentials := {}
 var _pending_local_action := {}
+var _market_service_id := ""
+var _market_recovering := false
+var _market_request_inflight := false
+var _market_auth_retried := false
 var _local_service_configuration_error := ""
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
@@ -133,9 +138,8 @@ func _ready() -> void:
 	Engine.time_scale = _launch_time_scale
 	_audio.activate(self)
 	# 精灵市场买卖要改当前存档槽的金币与球袋：Prime 层没有常驻 Story 实例，
-	# 所以把「读槽内 progress」与「写盘」两个钩子交给 `market_runtime`。
+	# 市场页面只读取已提交的槽位；交易写盘由入口协调。
 	_runtime.market_read_progress = _market_progress
-	_runtime.market_write_progress = _store_market_progress
 	_audio.apply_settings(self, _runtime.settings)
 	_load_resources()
 	_prime_view_configured = _prime_view.configure(AssetCatalog)
@@ -400,8 +404,13 @@ func _apply_effects(effects: Array) -> void:
 			"local-service-request":
 				_begin_local_service_action(effect)
 			"local-service-detail-action":
-				_begin_local_service_action({"action": "detail-action",
-					"detail": effect.action})
+				if effect.action.get("kind") == "buy-market":
+					_begin_local_service_action({"action": "market-buy",
+						"slot": _runtime.save_slot_selected, "id": effect.action.get("id", ""),
+						"price": effect.action.get("price", 0), "detail": true})
+				else:
+					_begin_local_service_action({"action": "detail-action",
+						"detail": effect.action})
 
 
 ## 三种「设置效果」的落点：`audio-request`（`EFC_mdaPlayDATA`，123 号是音量试听）、
@@ -483,6 +492,9 @@ func _on_field_child_added(child: Node) -> void:
 
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
+	_market_service_id = ""
+	_market_recovering = false
+	_market_auth_retried = false
 	if action.has("slot") and str(action.get("action", "")) != "network-time":
 		var blocked := _market_slot_error(int(action.slot))
 		if not blocked.is_empty():
@@ -492,8 +504,41 @@ func _begin_local_service_action(action: Dictionary) -> void:
 		_finish_local_service_error("invalid_service_configuration",
 			_local_service_configuration_error)
 		return
+	if action.get("action") == "network-time":
+		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
+		if saved.get("status") == "error":
+			_finish_local_service_error("local_save_error",
+				"无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
+			return
+		var progress: Variant = saved.get("progress")
+		if progress is Dictionary and progress.has(MarketTransaction.KEY):
+			var pending: Dictionary = progress[MarketTransaction.KEY]
+			_market_recovering = true
+			_pending_local_action = {"action": pending.action, "slot": action.slot}
+			_start_market_health()
+			return
+	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
+		_start_market_health()
+		return
 	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
 	_begin_local_service_auth()
+
+
+func _start_market_health() -> void:
+	_local_service_client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
+
+
+func _market_fail(message: String) -> void:
+	_market_request_inflight = false
+	if _market_recovering:
+		var slot := int(_pending_local_action.get("slot", -1))
+		_market_recovering = false
+		_pending_local_action = {"action": "network-time", "slot": slot}
+		_on_local_service_response("network-time", 0, {"error": "market_recovery", "message": message})
+		return
+	var operation := "buy-market" if _pending_local_action.get("detail", false) else \
+		str(_pending_local_action.get("action", "market"))
+	_on_local_service_response(operation, 0, {"error": "market_transaction", "message": message})
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
@@ -510,7 +555,7 @@ func _begin_local_service_auth() -> void:
 		_send_local_service_action()
 		return
 	var config := ConfigFile.new()
-	var load_error := config.load("user://local-prime-account.cfg")
+	var load_error := _load_local_service_credentials(config)
 	if load_error == OK:
 		var username: Variant = config.get_value("account", "username", "")
 		var password: Variant = config.get_value("account", "password", "")
@@ -525,7 +570,16 @@ func _begin_local_service_auth() -> void:
 		_finish_local_service_error("credentials_unavailable",
 			"本地账户设置无法读取：%s" % error_string(load_error))
 		return
+	if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
+		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		if saved.get("status") != "ready" or saved.get("progress", {}).has(MarketTransaction.KEY):
+			_market_fail("找不到市场事务的原账户设置，未创建新账户。")
+			return
 	_register_new_local_account()
+
+
+func _load_local_service_credentials(config: ConfigFile) -> Error:
+	return config.load("user://local-prime-account.cfg")
 
 
 func _register_new_local_account() -> void:
@@ -599,12 +653,8 @@ func _send_local_service_action() -> void:
 		"market-mine":
 			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
 				_market_query())
-		"market-create":
-			_local_service_client.request_json(action, HTTPClient.METHOD_POST, "/market", {
-					"monster": _pending_local_action.get("monster", {}),
-					"price": int(_pending_local_action.get("price", 0))})
-		"market-buy", "market-cancel", "market-collect":
-			_send_market_detail(action)
+		"market-create", "market-buy", "market-cancel", "market-collect":
+			_send_market_transaction()
 		"island-random":
 			_local_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -637,9 +687,6 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 		"claim-mail":
 			operation = "claim-mail"
 			path = "/mail/%s" % identifier
-		"buy-market":
-			operation = "buy-market"
-			path = "/market/%s:buy" % identifier
 		"island-target":
 			operation = "island-target"
 			path = "/islands/%s" % island_id
@@ -664,6 +711,59 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	if operation in MarketTransaction.ACTIONS and not _market_request_inflight and \
+			operation != str(_pending_local_action.get("action", "")):
+		return
+	if operation == "market-service-health":
+		if status != 200 or not payload is Dictionary or payload.get("market_transactions") != true or \
+				not MarketTransaction._hex(payload.get("service_id"), 32):
+			_market_fail("无法确认支持事务恢复的本地服务，未发送市场交易。")
+			return
+		_market_service_id = payload.service_id
+		if _market_recovering:
+			var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+			var progress: Variant = saved.get("progress")
+			if saved.get("status") != "ready" or not progress is Dictionary or \
+					not MarketTransaction.valid(progress.get(MarketTransaction.KEY)) or \
+					progress[MarketTransaction.KEY].service_id != _market_service_id:
+				_market_fail("本地服务与待恢复交易不匹配，存档未更改。")
+				return
+		_begin_local_service_auth()
+		return
+	if _market_request_inflight and operation == str(_pending_local_action.get("action", "")):
+		_market_request_inflight = false
+		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
+				not _market_auth_retried:
+			_market_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		var slot := int(_pending_local_action.get("slot", -1))
+		var saved: Dictionary = _save_store.load_slot(slot)
+		if saved.get("status") != "ready":
+			_market_fail("无法读取待确认交易；请重新进入网络页恢复。")
+			return
+		var settled := MarketTransactionRuntime.settle(saved.progress, status, payload)
+		if not settled.ok:
+			_market_fail(str(settled.error) + " 请重新进入网络页恢复。")
+			return
+		var save_error: int = _save_store.save(slot, settled.progress)
+		if save_error != OK:
+			_market_fail("市场回执已确认，但存档写入失败：%s；请重新进入网络页恢复。" %
+				error_string(save_error))
+			return
+		if slot >= 0 and slot < _slot_progress.size():
+			_slot_progress[slot] = settled.progress
+		payload = settled.result
+		if _market_recovering:
+			_market_recovering = false
+			_pending_local_action = {"action": "network-time", "slot": slot}
+			if status >= 400:
+				_runtime.set_warning(1, "市场交易已恢复：%s" % str(payload.get("message", "")))
+			_send_local_service_action()
+			return
+		if _pending_local_action.get("detail", false):
+			operation = "buy-market"
 	if operation in ["register", "login"]:
 		if status >= 200 and status < 300 and payload is Dictionary and \
 				payload.get("token") is String:
@@ -671,6 +771,12 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_send_local_service_action()
 			return
 		if operation == "login" and int(status) == 401:
+			if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
+				var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+				if saved.get("status") != "ready" or \
+						saved.get("progress", {}).has(MarketTransaction.KEY):
+					_market_fail("市场事务账户登录失败，未创建新账户。")
+					return
 			_local_service_client.register(_local_service_credentials.username,
 				_local_service_credentials.password)
 			return
@@ -825,12 +931,46 @@ func _market_query() -> String:
 		int(_pending_local_action.get("species", -1))]
 
 
-## 对某条挂单的两条请求（原生 4REQUEST 撤销／收款、5REQUEST 购买）：
-## 取消走 DELETE，购买与收款都是 POST。
-func _send_market_detail(action: String) -> void:
-	var identifier := str(_pending_local_action.get("id", "")).uri_encode()
+## 操作和回执必须先分别持久化；失败时保留槽内日志，之后进入网络页重发同一请求。
+func _send_market_transaction() -> void:
+	var slot := int(_pending_local_action.get("slot", -1))
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") != "ready":
+		_market_fail("无法读取市场交易的存档。")
+		return
+	var progress: Dictionary = saved.progress
+	var action := str(_pending_local_action.get("action", ""))
+	var pending: Variant = progress.get(MarketTransaction.KEY)
+	if pending == null:
+		if _market_recovering:
+			_market_fail("待恢复的市场交易已不存在。")
+			return
+		var id := Crypto.new().generate_random_bytes(16).hex_encode()
+		var prepared := MarketTransactionRuntime.prepare(progress, action, _pending_local_action,
+			_market_service_id, str(_local_service_credentials.get("username", "")), id)
+		if not prepared.ok:
+			_market_fail(str(prepared.error))
+			return
+		var error: int = _save_store.save(slot, prepared.progress)
+		if error != OK:
+			_market_fail("无法保存市场事务：%s；未发送请求。" % error_string(error))
+			return
+		saved = _save_store.load_slot(slot)
+		if saved.get("status") != "ready":
+			_market_fail("市场事务已写入，但无法重新读取；请重新进入网络页恢复。")
+			return
+		progress = saved.progress
+		pending = progress.get(MarketTransaction.KEY)
+	if not MarketTransaction.valid(pending) or pending.action != action or \
+			pending.service_id != _market_service_id or \
+			pending.username != str(_local_service_credentials.get("username", "")):
+		_market_fail("市场事务的账户或服务身份不匹配，未发送请求。")
+		return
+	if slot >= 0 and slot < _slot_progress.size():
+		_slot_progress[slot] = progress
+	var identifier: String = pending.listing_id
 	var method := HTTPClient.METHOD_POST
-	var path := "/market/%s" % identifier
+	var path := "/market"
 	match action:
 		"market-buy":
 			path = "/market/%s:buy" % identifier
@@ -838,7 +978,10 @@ func _send_market_detail(action: String) -> void:
 			path = "/market/%s:collect" % identifier
 		"market-cancel":
 			method = HTTPClient.METHOD_DELETE
-	_local_service_client.request_json(action, method, path)
+			path = "/market/%s" % identifier
+	_market_request_inflight = true
+	_local_service_client.request_json(action, method, path, {}, pending.id,
+		pending.body_json, pending.service_id)
 
 
 ## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。
@@ -848,16 +991,6 @@ func _market_progress() -> Dictionary:
 		return {}
 	var progress: Variant = _slot_progress[slot]
 	return progress if progress is Dictionary else {}
-
-
-## 市场改完存档就写盘（原生买/卖/销/收款四处都会 `Game_saveSAVE`）。
-func _store_market_progress(progress: Dictionary) -> void:
-	var slot := int(_runtime.save_slot_selected)
-	if slot not in [0, 1] or progress.is_empty():
-		return
-	var error: int = _save_store.save(slot, progress)
-	if error != OK:
-		push_error("精灵市场写入存档失败：%s" % error_string(error))
 
 
 ## 市场状态机排队的结果提示（286／289／295／79／555）与失败正文落到 Prime 提示层。

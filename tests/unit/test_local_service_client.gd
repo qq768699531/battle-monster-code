@@ -115,8 +115,8 @@ func test_synchronous_request_failure_is_not_delivered_twice() -> void:
 	var client := FailingRequestClient.new()
 	client.receiver = entry._on_local_service_response
 	entry._local_service_client = client
-	entry._pending_local_action = {"id": "listing"}
-	entry._send_market_detail("market-buy")
+	entry._pending_local_action = {"action": "network-time"}
+	entry._send_local_service_action()
 	assert_eq(entry.responses.size(), 1)
 	client.free()
 	entry.free()

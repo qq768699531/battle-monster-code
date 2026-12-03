@@ -44,7 +44,6 @@ var market_runtime := MarketRuntime.new()
 ## 精灵市场读写当前存档槽的两个钩子（`entry` 绑到 `_save_store`／`_slot_progress`）：
 ## Prime 层没有常驻 Story 实例，买卖要改的金币与球袋只能按选中的槽取。
 var market_read_progress: Callable = Callable()
-var market_write_progress: Callable = Callable()
 
 var save_slot_selected: int:
 	get: return slot_runtime.save_slot_selected
