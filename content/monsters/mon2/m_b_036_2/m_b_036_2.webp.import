@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6v0tvcnvr5vy"
-path="res://.godot/imported/m_b_036_2.webp-3b78f0b9fca4cc3306feeab28b1f06e3.ctex"
+path="res://.godot/imported/m_b_036_2.webp-2b304e8989ccbc032d270f0f90ebe58f.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://content/monsters/mon2/m_b_036_2/m_b_036_2.webp"
-dest_files=["res://.godot/imported/m_b_036_2.webp-3b78f0b9fca4cc3306feeab28b1f06e3.ctex"]
+dest_files=["res://.godot/imported/m_b_036_2.webp-2b304e8989ccbc032d270f0f90ebe58f.ctex"]
 
 [params]
 
