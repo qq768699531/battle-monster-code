@@ -101,6 +101,14 @@ class BoxField extends FieldRuntime:
 		pass
 
 
+class WarpFailureField extends FieldRuntime:
+	func _refresh() -> void:
+		pass
+
+	func _sync_actors() -> void:
+		pass
+
+
 class BoardField extends FieldRuntime:
 	var destination := Vector3i.ZERO
 
@@ -192,6 +200,52 @@ func test_missing_destination_map_does_not_replace_live_state() -> void:
 	assert_eq(story.progress, before, "地图加载失败时不移动主角或更改进度")
 	assert_eq(story.map, original_map, "地图加载失败时保留当前地图")
 	assert_true(story.take_effects().is_empty(), "失败时不能通知表现层换图")
+	story.dispose()
+
+
+func test_failed_destination_population_keeps_live_state() -> void:
+	var provider := _provider([])
+	provider.maps[1] = {"id": 1, "info": {"name_text": "目标地图", "npcs": [], "monster_spawns": []}}
+	var story := _story(provider)
+	provider.gameplay = Fixtures.data({"encounters": {1: {"mode": "native-dynamic-unimplemented"}}})
+	var before: Dictionary = story.progress.duplicate(true)
+	var original_map: Dictionary = story.map.duplicate(true)
+	var original_pool: Array = story.encounter_pool.duplicate()
+	var original_level: int = story.encounter_level
+	story.take_effects()
+	assert_false(story._instructions._op_load_map([1, 1, 0, 0, 0]))
+	assert_push_error("原动态地图怪物池无法生成")
+	assert_false(story.after_move(provider.maps[1], {"x": 4, "y": 5}, true))
+	assert_push_error("原动态地图怪物池无法生成")
+	assert_eq(story.progress, before, "无法生成遭遇时不改变进度")
+	assert_eq(story.map, original_map, "无法生成遭遇时不替换地图")
+	assert_eq([story.encounter_pool, story.encounter_level], [original_pool, original_level])
+	assert_true(story.take_effects().is_empty(), "失败时不能通知表现层换图")
+	story.dispose()
+
+
+func test_failed_warp_population_does_not_mark_destination_passed() -> void:
+	var provider := _provider([])
+	provider.maps[1] = {
+		"id": 1, "info": {"name_text": "目标地图", "npcs": [], "monster_spawns": []},
+		"terrain": {"width_tiles": 20, "height_tiles": 20}, "sheets": [],
+	}
+	var story := _story(provider)
+	provider.gameplay = Fixtures.data({"encounters": {1: {"mode": "native-dynamic-unimplemented"}}})
+	story.progress.warpEnabled["1"] = true
+	var field := WarpFailureField.new()
+	field.story = story
+	field._resources = provider
+	var before: Dictionary = story.progress.duplicate(true)
+	var warp := {"destination_map_id": 1, "destination_tile_x": 4, "destination_tile_y": 5}
+	assert_true(field._enter_warp(warp))
+	assert_push_error("原动态地图怪物池无法生成")
+	assert_eq(story.progress, before, "普通传送失败不记录已通过或改变主角")
+	field._pending_warp = {"map_id": 1, "tile_x": 4, "tile_y": 5}
+	field._apply_pending_warp()
+	assert_push_error("原动态地图怪物池无法生成")
+	assert_eq(story.progress, before, "飞艇传送失败不记录已通过或换图")
+	field.free()
 	story.dispose()
 
 

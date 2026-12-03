@@ -43,28 +43,36 @@ func _actor(id: int) -> Dictionary:
 
 
 func _populate() -> bool:
-	if not _story.map.get("info") is Dictionary:
+	var population := _prepare_population(_story.map)
+	if population.is_empty():
+		return false
+	_apply_population(population)
+	return true
+
+
+func _prepare_population(target_map: Dictionary) -> Dictionary:
+	if not target_map.get("info") is Dictionary:
 		push_error("地图未加载")
-		return false
+		return {}
 	var catalog: GameplayData = _story._gameplay()
-	if catalog == null or false:
-		return false
-	var encounter: EncounterDefinition = catalog.encounter(int(_story.map["id"]))
-	_story.encounter_pool = []
-	_story.encounter_level = 0
+	if catalog == null:
+		return {}
+	var encounter: EncounterDefinition = catalog.encounter(int(target_map["id"]))
+	var encounter_pool: Array = []
+	var encounter_level := 0
 	if encounter != null:
-		_story.encounter_level = EncounterRules.resolved_world_level(encounter, _player_level())
+		encounter_level = EncounterRules.resolved_world_level(encounter, _player_level())
 		if EncounterRules.is_dynamic(encounter):
 			# `Map_mifLOAD` 的动态分支：权重按玩家等级行取、物种按稀有度现抽。
-			_story.encounter_pool = EncounterRules.dynamic_pool(
+			encounter_pool = EncounterRules.dynamic_pool(
 				catalog, encounter, _player_level(), _story._roll)
-			if _story.encounter_pool.is_empty():
+			if encounter_pool.is_empty():
 				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
-				return false
+				return {}
 		else:
-			_story.encounter_pool = encounter.pool
+			encounter_pool = encounter.pool
 	var actors: Array = _story.progress["actors"].filter(func(a: Dictionary) -> bool: return a["id"] == 0)
-	for npc: Dictionary in _story.map["info"].get("npcs", []):
+	for npc: Dictionary in target_map["info"].get("npcs", []):
 		var actor := _new_actor(npc["resource_id"], npc["tile_x"], npc["tile_y"])
 		# `Map_npcCREATE`: `Object_objDIRECT(32)` → `Object_objDIRECT(direction_code + 1)`；
 		# MIF 的 0 = 左、1 = 右，第二次 DIRECT 保留 down 位，所以 flags 带 down、code 是左/右。
@@ -80,7 +88,7 @@ func _populate() -> bool:
 				actor["lastDirection"] = FieldActorState.Facing.DOWN
 		actors.append(actor)
 	for row: Array in _story.progress["extraNpcs"]:
-		if row[0] == _story.map["id"]:
+		if row[0] == target_map["id"]:
 			var actor := _new_actor(row[3], row[1], row[2])
 			# `Map_npcCREATE` 的事件分支：先 `DIRECT(2)`、`DIRECT(32)`，再按 direction_code
 			# 1 = 左、2 = 右、0 = 下（0 会保留先写的右位，flags = 下|右）。
@@ -96,12 +104,12 @@ func _populate() -> bool:
 					actor["lastDirection"] = FieldActorState.Facing.DOWN
 			actors.append(actor)
 	var total := 0
-	for entry: EncounterEntry in _story.encounter_pool:
+	for entry: EncounterEntry in encounter_pool:
 		total += entry.weight
 	if total > 0:
-		for spawn: Dictionary in _story.map["info"].get("monster_spawns", []):
+		for spawn: Dictionary in target_map["info"].get("monster_spawns", []):
 			var choice: int = _story._roll(total)
-			for entry: EncounterEntry in _story.encounter_pool:
+			for entry: EncounterEntry in encounter_pool:
 				choice -= entry.weight
 				if choice < 0:
 					var id := 1000 + entry.species
@@ -111,12 +119,17 @@ func _populate() -> bool:
 					actor.species = entry.species
 					actors.append(actor)
 					break
-	_story.progress["actors"] = actors
+	return {"actors": actors, "encounter_pool": encounter_pool, "encounter_level": encounter_level}
+
+
+func _apply_population(population: Dictionary) -> void:
+	_story.encounter_pool = population["encounter_pool"]
+	_story.encounter_level = population["encounter_level"]
+	_story.progress["actors"] = population["actors"]
 	_actors()
 	# 原生 `Map_summonLOAD` + `Map_summonCREATE` 与地图资源在同一处（`FieldCanvas_load`、
 	# `Evt_stdPROC` 的 opcode 0xB）：重建跟随对象，之前被 `Op.CLEAR_ACTORS` 销毁的在这里回来。
 	_story._emit("summons-rebuilt")
-	return true
 
 
 func _player_level() -> int:

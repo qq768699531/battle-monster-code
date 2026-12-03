@@ -297,10 +297,15 @@ func initialize(continuing: bool = false) -> void:
 ## `sync_hero=false` 只更新存档坐标与事件触发（野外像素走位用）：主角位置由调用方
 ## 按像素推进，不能在这里被格坐标覆盖回去。
 func after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool = false,
-		sync_hero: bool = true) -> void:
+		sync_hero: bool = true) -> bool:
 	if _disposed or false or not _point_valid(position) or not destination_map.has("id"):
-		return
+		return false
 	var changed: bool = progress["mapId"] != destination_map["id"]
+	var population: Dictionary = {}
+	if changed:
+		population = _actor_pool._prepare_population(destination_map)
+		if population.is_empty():
+			return false
 	map = destination_map
 	progress["mapId"] = map["id"]
 	progress["player"] = position.duplicate()
@@ -308,9 +313,8 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 	if not hero.is_empty() and (sync_hero or changed):
 		hero["x"] = position["x"]
 		hero["y"] = position["y"]
-	if changed and not _actor_pool._populate():
-		return
 	if changed:
+		_actor_pool._apply_population(population)
 		_emit("map", {"mapId": progress["mapId"], "map": map})
 		# 走传送换图（`Map_warpProc`）：新图没有事件曲时换成本图默认曲。
 		_refresh_music()
@@ -319,6 +323,7 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 	_emit("focus", {"position": position})
 	_actor_pool._actors()
 	_events.pump()
+	return true
 
 
 ## 手动存档准入：事件号还在新手教程（`<= 2`）时拒绝存档，做完教程后永久放行。

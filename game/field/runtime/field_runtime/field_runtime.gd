@@ -2203,15 +2203,26 @@ func _apply_pending_warp() -> void:
 			_sync_actors()
 		_refresh()
 		return
+	var passed: Dictionary = story.progress["warpPassed"]
+	var key := str(target)
+	var had_passed := passed.has(key)
+	var previous_passed: Variant = passed.get(key)
 	if int(story.progress["cursor"]) <= 0:
-		var passed: Variant = story.progress.get("warpPassed")
-		if not passed is Dictionary:
-			passed = {}
-			story.progress["warpPassed"] = passed
-		passed[str(target)] = true
+		passed[key] = true
+	if not story.after_move(loaded, {"x": tile_x, "y": tile_y}, true):
+		if had_passed:
+			passed[key] = previous_passed
+		else:
+			passed.erase(key)
+		var failed := _actor(0)
+		if not failed.is_empty():
+			failed.action = FieldAction.Hero.IDLE
+			failed.erase("animationEndMode")
+			_sync_actors()
+		_refresh()
+		return
 	# 换图成功：原生 `Map_warpProc:54` 无条件 `Game_msgInit(1, …)`，目标图就是当前图也弹。
 	_map_name_source = MapNameView.Source.WARP
-	story.after_move(loaded, {"x": tile_x, "y": tile_y}, true)
 	var hero := _actor(0)
 	if not hero.is_empty():
 		hero.action = FieldAction.Hero.ARRIVE
@@ -3013,7 +3024,8 @@ func _follow_walk_tile(hero: Dictionary) -> bool:
 	if tile == _walk_tile:
 		return false
 	_walk_tile = tile
-	story.after_move(story.map, {"x": tile.x, "y": tile.y}, false, false)
+	if not story.after_move(story.map, {"x": tile.x, "y": tile.y}, false, false):
+		return true
 	if false:
 		return true
 	for warp: Dictionary in story.map.info.get("warps", []):
@@ -3061,15 +3073,31 @@ func _enter_warp(warp: Dictionary) -> bool:
 		return true
 	# 原生在脚点矩形刚与传送格相交时就换图，不等走完这一格：
 	# 记通行标志、把角色放到目标格中心并回到站立动作，跟随者随位置同步。
-	story.progress.warpPassed[str(target)] = true
+	var passed: Dictionary = story.progress["warpPassed"]
+	var key := str(target)
+	var had_passed := passed.has(key)
+	var previous_passed: Variant = passed.get(key)
+	var previous_action: Variant = hero["action"]
+	var had_end_mode := hero.has("animationEndMode")
+	var previous_end_mode: Variant = hero.get("animationEndMode")
+	passed[key] = true
 	hero.action = FieldAction.Hero.IDLE
 	hero.erase("animationEndMode")
+	if not story.after_move(loaded, {"x": int(warp.destination_tile_x),
+			"y": int(warp.destination_tile_y)}, true):
+		if had_passed:
+			passed[key] = previous_passed
+		else:
+			passed.erase(key)
+		hero["action"] = previous_action
+		if had_end_mode:
+			hero["animationEndMode"] = previous_end_mode
+		_refresh()
+		return true
 	_walk_tile = Vector2i(int(warp.destination_tile_x), int(warp.destination_tile_y))
 	_clear_walk_input()
 	# 换图成功：原生 `Map_warpProc:54` 无条件 `Game_msgInit(1, …)`，目标图就是当前图也弹。
 	_map_name_source = MapNameView.Source.WARP
-	story.after_move(loaded, {"x": int(warp.destination_tile_x),
-		"y": int(warp.destination_tile_y)}, true)
 	note = ""
 	_drain_effects()
 	_refresh()

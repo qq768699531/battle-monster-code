@@ -288,6 +288,9 @@ func _op_load_map(p: Array) -> bool:
 	var destination: Dictionary = _story._load("load_map", p[0])
 	if destination.is_empty():
 		return false
+	var population: Dictionary = _story._actor_pool._prepare_population(destination)
+	if population.is_empty():
+		return false
 	_story.map = destination
 	s["mapId"] = p[0]
 	var hero: Dictionary = _story._actor_pool._actor(0)
@@ -295,8 +298,7 @@ func _op_load_map(p: Array) -> bool:
 		hero["x"] = 246
 		hero["y"] = 246
 		s["player"] = {"x": 246, "y": 246}
-	if not _story._actor_pool._populate():
-		return false
+	_story._actor_pool._apply_population(population)
 	if p[1] > 0:
 		s["warpPassed"][str(p[0])] = true
 	_story._emit("map", {"mapId": p[0], "map": _story.map})
