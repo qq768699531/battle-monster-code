@@ -6,6 +6,7 @@
 script = ExtResource("1")
 map_first = 97
 map_last = 121
+interior_map_id = 146
 stock_size = 5
 day_shift_seconds = 43200
 day_seconds = 86400

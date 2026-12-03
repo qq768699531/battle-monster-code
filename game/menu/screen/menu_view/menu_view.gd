@@ -57,7 +57,7 @@ func item_capacity(category: int = -1) -> int:
 
 ## 原生 `Menu_Option_mKeyPressed:37-40`：`ParamData.current_event_resource_id <= 2` 时存档项
 ## 不开窗（层号不置 1），只推一条 `common/msg.fxt` 198「现在无法存档」。本项目事件号推进与
-## 原生不等价，宿主按 `field_runtime.save_blocked()`（教程没走完／在未知岛／没有稳定快照）
+## 原生不等价，宿主按 `field_runtime.save_blocked()`（教程没走完／没有稳定快照）
 ## 折算成这道门，开菜单时写进本字段。
 var option_save_blocked := false
 var gameplay_catalog: GameplayData

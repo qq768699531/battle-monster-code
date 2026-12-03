@@ -10,6 +10,7 @@ const IslandRulesConfig = preload(
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
@@ -1183,17 +1184,32 @@ func test_save_admission_follows_tutorial() -> void:
 	assert_true(story.save_admitted(), "进事件 3（教程完成）后才允许存档")
 
 
-## 岛图不写盘：未知岛（97..121）是「借某个存档槽开局」的访问会话，在岛上存档会把整槽的
-## `mapId` 改成岛图。原版 `Game_saveSAVE` 不判地图，这道门是移植口径，拒绝时仍用 38／198。
-func test_island_map_rejects_saving() -> void:
-	var story = _story(_provider([]))
-	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
-	assert_true(story.save_admitted() and not story.on_island_map(), "城镇里存档准入门是开的")
+func test_island_save_preserves_the_map_and_position() -> void:
+	var progress := Story.initial_progress(0, 2)
+	progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	var story := _story(_provider([]), progress)
 	var island_rules: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
 	Story.place_hero(story.progress, island_rules.map_first, Vector2i(15, 13))
-	assert_true(story.on_island_map(), "落在 m97（未知岛1）就关掉存档准入门")
-	story.progress["mapId"] = island_rules.map_last + 1
-	assert_false(story.on_island_map(), "岛群外的地图像 122 仍可存档")
+	var directory := "user://island-save-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var field := FieldRuntime.new()
+	field.story = story
+	field._store = store
+	assert_eq(field._commit_save(), OK, "未知岛允许通过野外的统一出口写盘")
+	var loaded: Dictionary = store.load_slot(0)
+	assert_eq([loaded.status, loaded.progress.get("mapId"), loaded.progress.get("player")],
+		["ready", island_rules.map_first, {"x": 15, "y": 13}], "读档保留岛图和落点")
+	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT
+	assert_true(field.save_blocked(), "岛上仍受教程门槛约束")
+	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	story.running = true
+	assert_true(field.save_blocked(), "岛上仍不能保存不稳定的剧情状态")
+	store.delete_slot(0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
+	field.free()
+	story.dispose()
 
 
 ## P0-8：脚本战斗的敌人可以是 `kind = 1` 的物种。原生建球只走 `Ball_stdSet` →

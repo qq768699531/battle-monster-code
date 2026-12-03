@@ -3020,21 +3020,20 @@ func _enter_warp(warp: Dictionary) -> bool:
 	return true
 
 
-## 野外存档的唯一准入门，三道门任一不过就拒绝（放行只看三道门都过）：
+## 野外存档的唯一准入门；原生 `Game_saveSAVE` 不按地图限制存档，未知岛也可保存。
 ## - 教程门：原生在 `ParamData.current_event_resource_id <= 2`（剧情还没推进到 3 号事件之后）时
 ##   拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38「现在无法存档」、
 ##   `Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
 ##   `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
-## - 岛图门：未知岛（97..121）不写盘，理由见 `StoryRuntime.on_island_map()`。
 ## - 稳定快照门：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
 func save_blocked() -> bool:
-	return story == null or not story.save_admitted() or story.on_island_map() or \
+	return story == null or not story.save_admitted() or \
 		story.stable_state().is_empty()
 
 
 ## 成功提示复用保存页的 msg 41「已存档」确认框，不是提示栈消息。原生还要求
 ## `current_event_resource_id > 2` 才允许存档（`Field_Basic_mKeyPressed` 的 FIELD_STATE_SAVE 分支与
-## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」与岛图门一起收在 `save_blocked()` 里，
+## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」一起收在 `save_blocked()` 里，
 ## 拒绝时回原生记录 198／38。
 func save_game() -> int:
 	if story == null:
@@ -3066,7 +3065,7 @@ func _commit_save() -> int:
 	if _store == null or story == null:
 		return ERR_UNAVAILABLE
 	# 手动存档的两处入口与自动存盘（合成／强化等）都归这一个出口，门与入口同一套：
-	# 教程没走完、在未知岛（`StoryRuntime.on_island_map()`）、没有稳定快照，一律不写盘。
+	# 教程没走完或没有稳定快照时不写盘。
 	if save_blocked():
 		return ERR_BUSY
 	var state: Dictionary = story.stable_state()

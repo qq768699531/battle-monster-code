@@ -5,6 +5,7 @@ class_name UnknownIslandRules
 
 @export var map_first: int = -1
 @export var map_last: int = -1
+@export var interior_map_id: int = -1
 @export var stock_size: int = 0
 @export var day_shift_seconds: int = 0
 @export var day_seconds: int = 0
@@ -22,6 +23,9 @@ static func validate_island_rules(resource: Resource) -> String:
 		return "未知岛规则类型无效"
 	if rules.map_first < 0 or rules.map_last < rules.map_first:
 		return "未知岛地图范围无效"
+	if rules.interior_map_id < 0 or \
+			(rules.interior_map_id >= rules.map_first and rules.interior_map_id <= rules.map_last):
+		return "未知岛民居地图无效"
 	if rules.stock_size <= 0:
 		return "未知岛货架数量无效"
 	if rules.day_seconds <= 0 or rules.day_shift_seconds < 0 or \

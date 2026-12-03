@@ -400,13 +400,17 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 		"m97／m121 已开，m100/101/102 强制缺失")
 
 
-## 进岛后岛群内部要能互相通行：m97..m121 在进岛时一并置为开放（原生 `Map_warpIsEnable`）。
+## 进岛同时开放岛群与民居25，不开放其他民居，也不扩大每日宝箱范围。
 func test_island_entry_enables_the_cluster() -> void:
-	var progress := {"warpEnabled": {"5": true}}
+	var progress := {"warpEnabled": {"5": true, "146": false, "145": false}}
 	Story.enable_island_cluster(progress)
 	assert_eq(progress["warpEnabled"]["5"], true, "城镇原有的开放标志不动")
 	assert_eq(progress["warpEnabled"]["98"], true, "m98 可以走")
 	assert_eq(progress["warpEnabled"]["121"], true, "m121 也可以走")
+	assert_true(progress["warpEnabled"]["146"] and progress["warpEnabled"]["97"],
+		"民居25与未知岛1的往返目标都开放")
+	assert_false(progress["warpEnabled"]["145"] or Story.is_island_map(146),
+		"不开放相邻民居，不把民居25计入岛群宝箱范围")
 ## 进岛时用对方的 25 位覆盖 97..121 的宝箱状态（原生 `Map_boxSetData`），城镇地图不动。
 func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
 	var progress := {"openedBoxes": [5, 97, 120]}
@@ -448,6 +452,7 @@ func test_island_rules_are_loaded_from_content() -> void:
 	var rules: IslandRulesConfig = original.duplicate(true) as IslandRulesConfig
 	rules.map_first = 200
 	rules.map_last = 201
+	rules.interior_map_id = 202
 	rules.day_shift_seconds = 0
 	rules.day_seconds = 10
 	rules.stock_size = 1
@@ -474,10 +479,13 @@ func test_island_rules_are_loaded_from_content() -> void:
 		Story.island_shelf(stock, 7),
 		Story.island_box_bitmap({}),
 	]
+	var progress := {"warpEnabled": {}}
+	Story.enable_island_cluster(progress)
+	actual.append(progress.warpEnabled)
 	AssetCatalog.island_rules = original
 	assert_eq(actual, [
 		1, true, false, {"equipment": [8001], "books": [9001]},
-		[8001], [9001], 1,
+		[8001], [9001], 1, {"200": true, "201": true, "202": true},
 	], "未知岛范围、日界、货架和宝箱参数均由内容资源驱动")
 
 

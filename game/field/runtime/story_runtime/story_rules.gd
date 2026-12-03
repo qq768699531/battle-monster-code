@@ -399,8 +399,7 @@ static func island_day(unix_seconds: float) -> int:
 	return floori((unix_seconds + rules.day_shift_seconds) / float(rules.day_seconds))
 
 
-## 地图号是否落在未知岛岛群（m97..m121）里。岛图在野外一律不写盘，口径见
-## `StoryRuntime.on_island_map()`。
+## 地图号是否落在未知岛岛群（m97..m121）里；每日宝箱位图只覆盖这个范围。
 static func is_island_map(map_id: int) -> bool:
 	var rules: IslandRulesConfig = _island_config()
 	return map_id >= rules.map_first and map_id <= rules.map_last
@@ -531,8 +530,8 @@ static func _island_stock_matches(stock: Variant, items: Array, rules: IslandRul
 	return true
 
 
-## 进岛后岛群内部可以相互通行：原生 `Map_warpIsEnable` 只拦「没开放」的目标图，而 m97..m121
-## 只能从未知岛内部到达，所以进岛时一并置为开放（进出城镇仍走剧情开放那一套）。
+## 原生 `Map_warpIsEnable` 按目标图的开放位判定。进岛时同时开放岛群与入口的民居25
+## （m97 的 MIF 指向 m146，民居出口返回 m97），民居不计入每日宝箱的 25 位范围。
 static func enable_island_cluster(progress: Dictionary) -> void:
 	var rules: IslandRulesConfig = _island_config()
 	var enabled: Variant = progress.get("warpEnabled", {})
@@ -541,6 +540,7 @@ static func enable_island_cluster(progress: Dictionary) -> void:
 		progress["warpEnabled"] = enabled
 	for map_id in range(rules.map_first, rules.map_last + 1):
 		enabled[str(map_id)] = true
+	enabled[str(rules.interior_map_id)] = true
 
 ## 原生 `Map_boxSetData`：进岛时用下发的 25 位覆盖 97..121 的宝箱状态（bit=1 = 已取走），
 ## 岛群以外的地图保持本地记录。岛主自己的位图也是这样从服务器回来的。
