@@ -52,8 +52,10 @@ addons/          GUT 9.7.1（vendored，MIT）
 NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
 启动预载的扫描与分档规则位于 `engine/data/startup_preload/`，具体目录和扩展名由
 `game/prime/entry/startup_preload_config.gd` 组装；地图目录仍由资源目录配置。
-图鉴记录与物种编号、经验升级、怪物性格与 BRAIN、饱食度与心情上限均为本作规则，目标归入 `game/`；
-当前分别位于 `engine/data/book_records/`、`experience_progress/`、`monster_traits/` 与 `monster_state/`。
+图鉴记录与物种编号、怪物性格与 BRAIN、饱食度与心情上限均为本作规则，目标归入 `game/`；
+当前分别位于 `engine/data/book_records/`、`monster_traits/` 与 `monster_state/`。
+经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
+`game/rewards/reward_progress/`。
 地图演员的朝向与基础动作状态也属于游戏逻辑，目标归入 `game/`；`engine/anim/` 只负责通用动画播放机制。
 采矿、摇树等具体动作仍在游戏层。
 地图地形和事件矩形的通行判定属于本作地图规则，目标归入 `game/`；当前位于 `engine/data/map_collision/`。
@@ -65,7 +67,6 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 游戏逻辑按列表顺序映射流派与图鉴类别。
 属性球图标帧也由资源目录配置，消息栈和菜单模型共用同一映射。
 默认强化剂的属性组定义号由资源目录提供，`MonsterGrowth` 保留本作的选择与消耗规则。
-任务与战斗共用的结果行和发奖节奏属于本作奖励流程，目标归入 `game/`；当前位于 `engine/data/reward_progress/`。
 剧情战斗适配器位于 `game/field/runtime/story_battle/`，由野外运行时注入剧情宿主；
 剧情队伍恢复所需的建球能力也通过适配器提供。
 战斗物种动作数据由资源目录配置路径，战斗系统按需加载；内容表保持生成物，

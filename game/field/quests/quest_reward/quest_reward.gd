@@ -15,8 +15,8 @@ const SaveData = preload("res://engine/data/save_data/save_data.gd")
 ## 走 `StoryRuntime.experience_with_bonus`（经验加成窗口由第 7 组第 18 号道具开启）。
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const RewardProgress = preload("res://engine/data/reward_progress/reward_progress.gd")
-const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
+const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
+const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 
 ## 阈值、节奏与逐级升级都取 `RewardProgress` 的同一份（`Battle_Win_mRun` 的两条路径共用）；

@@ -1,4 +1,4 @@
-extends "res://engine/data/reward_progress/reward_progress.gd"
+extends "res://game/rewards/reward_progress/reward_progress.gd"
 class_name BattleSettlement
 
 ## 原生「战斗结果」结算模型：只算数据，不画界面、不写存档。

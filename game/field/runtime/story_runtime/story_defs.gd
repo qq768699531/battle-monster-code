@@ -11,7 +11,7 @@ extends RefCounted
 ## with complete_effect(id); camera pans with complete_camera(id); battle effects
 ## with complete_battle(id).
 ## Call advance(_process delta in seconds). Paused/external waits accrue no time.
-const ExperienceProgress = preload("res://engine/data/experience_progress/experience_progress.gd")
+const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const MonsterTraits = preload("res://engine/data/monster_traits/monster_traits.gd")
 const MonsterState = preload("res://engine/data/monster_state/monster_state.gd")
 const FieldActorState = preload("res://engine/data/field_actor_state/field_actor_state.gd")

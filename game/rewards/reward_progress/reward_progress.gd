@@ -1,4 +1,4 @@
-extends "res://engine/data/experience_progress/experience_progress.gd"
+extends "res://game/growth/experience_progress/experience_progress.gd"
 ## 战斗及任务完成共用的结果行与发奖节奏。
 ##
 ## `Battle_Win_Draw` 的升级高亮为 5 帧。原生发奖按阈值或金币总额的 1% 每帧发放，
