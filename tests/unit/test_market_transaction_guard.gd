@@ -4,6 +4,8 @@ const Entry = preload("res://game/prime/entry/entry.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const IslandBoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
 
 
 class FixtureStore extends RefCounted:
@@ -83,4 +85,36 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 	entry._on_local_service_response("download-save", 200,
 		{"save": {"data": Story.initial_progress(0, 2)}})
 	assert_eq(store.saves, 0, "回包到达前已产生的待确认事务不能被覆盖")
+	store.progress = Story.initial_progress(0, 2)
+	var details := {"id": "a".repeat(32), "service_id": "b".repeat(32), "username": "player",
+		"island_id": "01123456789", "map": 97, "day": 10,
+		"item": {"id": 1003, "count": 5}, "added": true}
+	var island_pending: Dictionary = IslandBoxRuntime.prepare(store.progress, store.progress, details)
+	assert_true(island_pending.ok)
+	entry._on_local_service_response("download-save", 200,
+		{"save": {"data": island_pending.progress}})
+	assert_eq(store.saves, 0, "不可导入其他存档的宝箱待确认事务")
+	entry.free()
+
+
+func test_pending_island_box_blocks_slot_operations() -> void:
+	var entry := FixtureEntry.new()
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress[IslandBoxTransaction.KEY] = {}
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	assert_false(entry._start_field(0), "宝箱待确认时不能进入野外")
+	entry._begin_local_service_action({"action": "upload-save", "slot": 0})
+	assert_true(entry.failure.contains("宝箱"), "宝箱待确认时不能上传")
+	entry.failure = ""
+	entry._begin_local_service_action({"action": "download-save", "slot": 0})
+	assert_true(entry.failure.contains("宝箱"), "宝箱待确认时不能覆盖")
+	var audio := FixtureAudio.new()
+	entry._audio = audio
+	entry._runtime.slot_runtime.deletion_pending = true
+	entry._apply_effects([{"kind": "save-slot-delete", "slot": 0}])
+	assert_push_error("Prime slot deletion failed")
+	assert_eq(store.deletes, 0)
+	audio.free()
 	entry.free()

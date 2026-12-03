@@ -19,6 +19,7 @@ const DEFAULT_LOCAL_SERVICE_PORT := 8765
 const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
@@ -804,7 +805,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			status = 409
 			payload = {"error": "local_save_blocked", "message": blocked}
 		elif not save_data is Dictionary or not Story.validate_progress(save_data, slot) or \
-				save_data.has(MarketTransaction.KEY):
+				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY):
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
@@ -900,6 +901,8 @@ func _market_slot_error(slot: int) -> String:
 		return "存档内容无效，无法检查市场交易。"
 	if progress.has(MarketTransaction.KEY):
 		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
+	if progress.has(IslandBoxTransaction.KEY):
+		return "该存档有待确认的未知岛宝箱，请连接原本地服务恢复交易后再操作。"
 	return ""
 
 
