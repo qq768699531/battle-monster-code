@@ -302,9 +302,12 @@ class LocalService:
                 "listings": rows[start:start + limit]}
 
     def _market_mutation(self, username: str, method: str, route: str,
-                         body: dict[str, Any], key: str | None) -> tuple[int, dict[str, Any]]:
+                         body: dict[str, Any], key: str | None,
+                         expected_service_id: str | None) -> tuple[int, dict[str, Any]]:
         if key is not None and not re.fullmatch(r"[0-9a-f]{32}", key):
             raise ServiceError(400, "invalid_transaction", "Invalid market transaction identifier.")
+        if key is not None and expected_service_id != self.state["service_id"]:
+            raise ServiceError(409, "wrong_service", "Market transaction belongs to a different service.")
         try:
             serialized = json.dumps([method, route, body], sort_keys=True, ensure_ascii=False,
                                     separators=(",", ":"), allow_nan=False)
@@ -386,7 +389,8 @@ class LocalService:
         return 200, {"listing": listing}
 
     def request(self, method: str, path: str, body: Any, token: str | None,
-                query: str = "", idempotency_key: str | None = None) -> tuple[int, dict[str, Any]]:
+                query: str = "", idempotency_key: str | None = None,
+                expected_service_id: str | None = None) -> tuple[int, dict[str, Any]]:
         body = _object(body) if body is not None else {}
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
         params = parse_qs(query)
@@ -593,7 +597,8 @@ class LocalService:
                 return 200, copy.deepcopy(transaction)
             if (route == "/market" and method == "POST") or \
                     (len(parts) == 2 and parts[0] == "market" and method in ("POST", "DELETE")):
-                return self._market_mutation(username, method, route, body, idempotency_key)
+                return self._market_mutation(
+                    username, method, route, body, idempotency_key, expected_service_id)
 
             island = self._island(user)
             if route == "/island" and method == "GET":
@@ -871,7 +876,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         # Web 导出的页面与本地服务不同源（游戏在 80xx，服务在 8765）：预检与
         # 实际请求都要求这些响应头，否则 Web 版永远连不上本地服务。
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key")
+        self.send_header("Access-Control-Allow-Headers",
+                         "Content-Type, Authorization, Idempotency-Key, X-Service-Id")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Max-Age", "600")
 
@@ -905,7 +911,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             token = auth[7:] if auth.startswith("Bearer ") else None
             status, response = self.server.service.request(
                 self.command, parsed.path, body, token, parsed.query,
-                self.headers.get("Idempotency-Key"))
+                self.headers.get("Idempotency-Key"), self.headers.get("X-Service-Id"))
             self._send(status, response)
         except ServiceError as error:
             self._send(error.status, {"error": error.code, "message": str(error)})

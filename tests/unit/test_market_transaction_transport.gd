@@ -10,7 +10,8 @@ func test_transaction_identifier_is_sent_on_delete() -> void:
 	add_child(client)
 	client.base_url = "http://127.0.0.1:%d/api/v1" % server.get_local_port()
 	var key := "0123456789abcdef0123456789abcdef"
-	assert_true(client.request_json("cancel", HTTPClient.METHOD_DELETE, "/market/123", {}, key))
+	var service := "a".repeat(32)
+	assert_true(client.request_json("cancel", HTTPClient.METHOD_DELETE, "/market/123", {}, key, "", service))
 	var peer: StreamPeerTCP
 	for _frame in 120:
 		await get_tree().process_frame
@@ -29,6 +30,7 @@ func test_transaction_identifier_is_sent_on_delete() -> void:
 					break
 			await get_tree().process_frame
 		assert_true(request.contains("Idempotency-Key: " + key), "取消请求携带原事务标识")
+		assert_true(request.contains("X-Service-Id: " + service), "请求绑定原服务身份")
 		peer.disconnect_from_host()
 	server.stop()
 	client.free()
@@ -54,7 +56,7 @@ func test_recovery_preserves_encoded_json() -> void:
 	client.base_url = "http://127.0.0.1:%d/api/v1" % server.get_local_port()
 	var body := "{\"price\":25,\"monster\":{\"species\":7}}"
 	assert_true(client.request_json("create", HTTPClient.METHOD_POST, "/market",
-		{}, "a".repeat(32), body))
+		{}, "a".repeat(32), body, "b".repeat(32)))
 	var peer: StreamPeerTCP
 	for _frame in 120:
 		await get_tree().process_frame

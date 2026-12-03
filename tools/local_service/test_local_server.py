@@ -6,7 +6,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from local_server import LocalService, LocalServiceServer
+from local_server import LocalService, LocalServiceServer, ServiceError
 
 
 class LocalServiceTest(unittest.TestCase):
@@ -37,6 +37,7 @@ class LocalServiceTest(unittest.TestCase):
             headers["Authorization"] = "Bearer " + token
         if transaction is not None:
             headers["Idempotency-Key"] = transaction
+            headers["X-Service-Id"] = self.service.state["service_id"]
         connection.request(method, "/api/v1" + path, encoded, headers)
         response = connection.getresponse()
         result = json.loads(response.read())
@@ -200,15 +201,27 @@ class LocalServiceTest(unittest.TestCase):
             before = json.dumps(service.state, sort_keys=True)
             with patch.object(service, "_persist", side_effect=OSError("write failed")):
                 with self.assertRaises(OSError):
-                    service.request("POST", "/api/v1/market", body, token, "", "e" * 32)
+                    service.request("POST", "/api/v1/market", body, token, "", "e" * 32,
+                                    service.state["service_id"])
             self.assertEqual(json.dumps(service.state, sort_keys=True), before)
-            result = service.request("POST", "/api/v1/market", body, token, "", "e" * 32)
+            result = service.request("POST", "/api/v1/market", body, token, "", "e" * 32,
+                                     service.state["service_id"])
             restarted = LocalService(Path(directory))
             _, login = restarted.request("POST", "/api/v1/auth/login",
                                          {"username": "restarttx", "password": "safe-test-pass"}, None)
-            replay = restarted.request("POST", "/api/v1/market", body, login["token"], "", "e" * 32)
+            replay = restarted.request("POST", "/api/v1/market", body, login["token"], "", "e" * 32,
+                                       restarted.state["service_id"])
             self.assertEqual(replay, result)
             self.assertEqual(len(restarted.state["listings"]), 1)
+
+    def test_market_transaction_refuses_another_service_before_mutating(self):
+        token = self.register("wrongservice")
+        before = json.dumps(self.service.state, sort_keys=True)
+        with self.assertRaisesRegex(ServiceError, "different service"):
+            self.service.request("POST", "/api/v1/market",
+                                 {"monster": {"species": 7}, "price": 25}, token,
+                                 "", "f" * 32, "0" * 32)
+        self.assertEqual(json.dumps(self.service.state, sort_keys=True), before)
 
     def test_service_identity_is_persisted_before_health_reports_it(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:

@@ -20,7 +20,7 @@ var _requests: Dictionary = {}
 
 func request_json(operation: String, method: int, path: String,
 		payload: Dictionary = {}, idempotency_key: String = "",
-		encoded_payload: String = "") -> bool:
+		encoded_payload: String = "", service_id: String = "") -> bool:
 	var encoded_valid := true
 	if not encoded_payload.is_empty():
 		var parser := JSON.new()
@@ -29,7 +29,10 @@ func request_json(operation: String, method: int, path: String,
 	if operation.is_empty() or not path.begins_with("/") or path.contains("..") or \
 			(not idempotency_key.is_empty() and (idempotency_key.length() != 32 or \
 			not idempotency_key.is_valid_hex_number(false) or \
-			idempotency_key.to_lower() != idempotency_key)) or not encoded_valid:
+			idempotency_key.to_lower() != idempotency_key)) or not encoded_valid or \
+			(idempotency_key.is_empty() != service_id.is_empty()) or \
+			(not service_id.is_empty() and (service_id.length() != 32 or \
+			not service_id.is_valid_hex_number(false) or service_id.to_lower() != service_id)):
 		push_error("Invalid local service operation or path.")
 		response_received.emit(operation, 0, {
 			"error": "invalid_request", "message": "本地服务请求参数无效。",
@@ -48,6 +51,7 @@ func request_json(operation: String, method: int, path: String,
 	var headers := PackedStringArray(["Accept: application/json"])
 	if not idempotency_key.is_empty():
 		headers.append("Idempotency-Key: " + idempotency_key)
+		headers.append("X-Service-Id: " + service_id)
 	var body := ""
 	if method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH]:
 		headers.append("Content-Type: application/json")
