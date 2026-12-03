@@ -220,7 +220,8 @@ engine/data/passive_definition/
   battle_species/
   frame_pacing/
   item_effect/
-  script_battle_definition/
+engine/data/script_battle_definition/
+                         脚本战斗配置结构，由引擎侧玩法数据与内容表共用
   status_effect/
   actor/ battle_view/ field/ …（其余模块）
 ```
