@@ -834,6 +834,24 @@ func test_event_monsters_join_the_party() -> void:
 	assert_eq(story.progress, before, "后继事件损坏时不改存档")
 	assert_true(story.combat == null and story._pending.is_empty(),
 		"后继事件损坏时不建立战斗或等待门")
+	provider.events.erase(1)
+	assert_true(story._battle._start_battle(9), "链末尾没有后继事件仍须进入战斗")
+	assert_true(story._step_index_idle and story.progress.eventId == 1 and \
+		story._pending.kind == "battle" and story.combat != null,
+		"事件结束后仍保留战斗完成门")
+	assert_eq(story._battle._post_battle_trigger(), Story.Trigger.ALWAYS)
+	story.combat.result = "won"
+	assert_true(story.complete_battle(story._battle_effect, FakeSettlement.new()))
+	assert_true(story._step_index_idle and story._pending.is_empty(),
+		"胜利后保持事件结束且释放战斗门")
+	story._step_index_idle = false
+	story.progress.eventId = 0
+	story.progress.cursor = 1
+	assert_true(story._battle._start_battle(9))
+	story.combat.result = "lost"
+	assert_true(story.complete_battle(story._battle_effect))
+	assert_true(story.take_effects().any(func(effect: Dictionary) -> bool:
+		return effect.kind == "game-over"), "无后继触发器的败北回到标题")
 	story.dispose()
 
 

@@ -127,7 +127,7 @@ func _next_event() -> bool:
 	var successor: int = _story.progress["eventId"] + 1
 	if not _story._has_event(successor):
 		_end_chain(successor)
-		return false
+		return true
 	var next := _records(successor)
 	if next.is_empty():
 		return false

@@ -191,9 +191,12 @@ func _start_battle(id: int) -> bool:
 	_story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6), _story._random)
 	_story.combat.catalog = catalog
 	_story._events._gate("battle")
+	var battle_gate: Dictionary = _story._pending.duplicate()
 	_story.progress["cursor"] += 1
 	if _story.progress["cursor"] >= records.size() and not _story._events._next_event():
 		return false
+	# 链结束会清除事件等待，但原生已切换到战斗，必须保留战斗完成门。
+	_story._pending = battle_gate
 	_story.trace.append("Game6:Game_Guild_Battle_init(%d)→Game3(type4)" % id)
 	_story._battle_returned = false
 	_story._battle_effect = _story._emit("battle", {"scriptId": id})
@@ -208,6 +211,8 @@ func _start_battle(id: int) -> bool:
 ## 战斗记录本来就是本事件最后一条时（事件 1 的序章战），`_start_battle` 已经 INIT 到后继，
 ## 此时当前事件的首记录就是战后触发器。
 func _post_battle_trigger() -> int:
+	if _story._step_index_idle:
+		return Trigger.ALWAYS
 	var event_id: int = int(_story.progress["eventId"])
 	# 战斗记录本来就是本事件最后一条时，`_start_battle` 已经 `_next_event()` 把当前事件
 	# 换成后继（cursor 回到 0）；这时战后触发器就是当前事件的首记录。
