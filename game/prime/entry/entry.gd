@@ -324,11 +324,9 @@ func _render(paint: Dictionary) -> void:
 		_slot_window_state = int(paint.get("window_state", 4))
 	_background.present(paint.scene, _captured_background, _slot_window_state)
 	_prime_view.present(paint)
-	# 野外已经接管画面时，Prime 层必须保持隐藏：`present()` 会按「有页面可见」或「模态相位未走完」
-	# 把整层重新显示出来，而那一帧之后 `_process` 只推进野外、再没人关它——野外面就被一张静止
-	# 的 Prime 页盖住，表现正是「进岛后卡死、地图迟迟不出来」。进岛确认框还在收框（`modal_state`
-	# 为负）时回包到达，就正好撞上这个时间点。
-	if _field != null:
+	# 只有野外独占推进时才压住 Prime 的陈旧页面／收框相位，避免进岛回包重新显示静止的覆盖层。
+	# OPTION 主动打开的设置／帮助仍由 Prime 推进，必须保留画面与命中区（与 `_process` 同一判据）。
+	if _field != null and not _field_prime_page:
 		_prime_view.hide()
 	else:
 		_bind_hit_areas(paint)
