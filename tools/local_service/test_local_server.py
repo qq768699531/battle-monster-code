@@ -10,6 +10,10 @@ from unittest.mock import patch
 from local_server import LocalService, LocalServiceServer, ServiceError
 
 
+def monster(species, level=5):
+    return {"species": species, "level": level, "nativeArguments": [species, level, 0, -1, 0]}
+
+
 class LocalServiceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -130,10 +134,10 @@ class LocalServiceTest(unittest.TestCase):
         seller, buyer = self.register("seller"), self.register("buyer")
         # 上架：monster 原样保存、价格校验；自己的挂单不进购买列表。
         _, created = self.request("POST", "/market",
-                                  {"monster": {"species": 4, "level": 7}, "price": 25}, seller)
+                                  {"monster": monster(4, 7), "price": 25}, seller)
         listing_id = created["listing"]["id"]
         self.assertEqual(self.request("POST", "/market",
-                                      {"monster": {"species": 4}, "price": 0}, seller)[0], 400)
+                                      {"monster": monster(4), "price": 0}, seller)[0], 400)
         self.assertEqual(self.request("GET", "/market", token=seller)[1]["total"], 0)
         _, page = self.request("GET", "/market", token=buyer)
         self.assertEqual(page["total"], 1)
@@ -150,7 +154,7 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("GET", "/market/mine", token=seller)[1]["total"], 0)
         # 重新上架 → 买家买下 → 卖家看到已售，货款只能收一次。
         _, again = self.request("POST", "/market",
-                                {"monster": {"species": 4, "level": 3}, "price": 25}, seller)
+                                {"monster": monster(4, 3), "price": 25}, seller)
         listing = again["listing"]["id"]
         self.assertEqual(self.request("GET", "/market/mine", token=seller)[1]["listings"][0]["status"],
                          "active")
@@ -160,12 +164,13 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=buyer)[0], 403)
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 200)
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 409)
+        self.assertEqual(self.request("GET", "/market/mine", token=seller)[1]["total"], 0)
         # 金币在存档里，服务端的模拟 Cash 不参与精灵市场。
         self.assertEqual(self.request("GET", "/cash", token=seller)[1]["balance"], 0)
 
     def test_market_transactions_replay_and_reject_conflicts(self):
         seller, buyer = self.register("txseller"), self.register("txbuyer")
-        body = {"monster": {"species": 7}, "price": 25}
+        body = {"monster": monster(7), "price": 25}
         key = "a" * 32
         created = self.request("POST", "/market", body, seller, key)
         self.assertEqual(created[0], 201)
@@ -180,7 +185,7 @@ class LocalServiceTest(unittest.TestCase):
                                       buyer, "b" * 32)[0], 200)
         self.assertEqual(self.request("POST", "/market", body, seller, key), created)
         self.assertEqual(self.request("POST", "/market",
-                                      {"monster": {"species": 7}, "price": 26}, seller, key)[0], 409)
+                                      {"monster": monster(7), "price": 26}, seller, key)[0], 409)
         status, transaction = self.request("GET", f"/market/transactions/{key}", token=seller)
         self.assertEqual((status, transaction["status"], transaction["payload"]),
                          (200, 201, created[1]["result"]))
@@ -196,13 +201,50 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("DELETE", f"/market/{identifier}", token=seller,
                                       transaction="d" * 32), rejected)
 
+    def test_market_rejects_incomplete_records_without_fabricating_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, account = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "seller", "password": "safe-test-pass"}, None)
+            seller = account["token"]
+            _, account = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "buyer", "password": "safe-test-pass"}, None)
+            buyer = account["token"]
+            with self.assertRaises(ServiceError) as invalid:
+                service.request("POST", "/api/v1/market", {"monster": {"species": 4}, "price": 25}, seller)
+            self.assertEqual(invalid.exception.status, 400)
+            legacy = monster(4)
+            _, created = service.request("POST", "/api/v1/market", {"monster": legacy, "price": 25}, seller)
+            self.assertEqual(service.request("GET", "/api/v1/market", {}, buyer)[1]["listings"][0]["monster"],
+                             legacy, "legacy optional fields are not invented")
+            service.state["listings"][0]["monster"] = {"species": 4}
+            service._persist()
+            restarted = LocalService(Path(directory))
+            _, account = restarted.request("POST", "/api/v1/auth/login",
+                                           {"username": "buyer", "password": "safe-test-pass"}, None)
+            buyer = account["token"]
+            _, account = restarted.request("POST", "/api/v1/auth/login",
+                                           {"username": "seller", "password": "safe-test-pass"}, None)
+            seller = account["token"]
+            for path in ("/api/v1/market", "/api/v1/market/prices"):
+                with self.assertRaises(ServiceError) as invalid:
+                    restarted.request("GET", path, {}, buyer)
+                self.assertEqual(invalid.exception.status, 409)
+            with self.assertRaises(ServiceError) as invalid:
+                restarted.request("GET", "/api/v1/market/mine", {}, seller)
+            self.assertEqual(invalid.exception.status, 409)
+            with self.assertRaises(ServiceError) as invalid:
+                restarted.request("POST", f"/api/v1/market/{created['listing']['id']}:buy", {}, buyer)
+            self.assertEqual(invalid.exception.status, 409)
+            self.assertEqual(restarted.state["listings"][0]["status"], "active")
+
     def test_market_transaction_survives_restart_and_rolls_back_failed_persistence(self):
         with tempfile.TemporaryDirectory() as directory:
             service = LocalService(Path(directory))
             _, account = service.request("POST", "/api/v1/auth/register",
                                          {"username": "restarttx", "password": "safe-test-pass"}, None)
             token = account["token"]
-            body = {"monster": {"species": 8}, "price": 30}
+            body = {"monster": monster(8), "price": 30}
             before = json.dumps(service.state, sort_keys=True)
             with patch.object(service, "_persist", side_effect=OSError("write failed")):
                 with self.assertRaises(OSError):
@@ -260,7 +302,7 @@ class LocalServiceTest(unittest.TestCase):
         before = json.dumps(self.service.state, sort_keys=True)
         with self.assertRaisesRegex(ServiceError, "different service"):
             self.service.request("POST", "/api/v1/market",
-                                 {"monster": {"species": 7}, "price": 25}, token,
+                                 {"monster": monster(7), "price": 25}, token,
                                  "", "f" * 32, "0" * 32)
         self.assertEqual(json.dumps(self.service.state, sort_keys=True), before)
 

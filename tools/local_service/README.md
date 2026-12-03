@@ -70,6 +70,12 @@ client. Game money lives in the save file, so no simulated Cash is debited or
 credited here, and no inbox delivery is created; `/cash` stays a separate
 simulation for account-level tests.
 
+Listings require the save's species, level and five native arguments; optional
+legacy monster fields remain optional and are not fabricated by the service.
+Invalid stored listings cause an explicit error on queries or transactions
+that need them; they are not silently filtered or rewritten. Collected sales no
+longer appear in the seller's list.
+
 The native battle engine is not an authoritative server simulation: a local
 match stores participant-reported results, and the ranking view reflects
 recorded wins/losses rather than claiming the original ranking formula.

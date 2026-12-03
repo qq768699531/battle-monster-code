@@ -92,30 +92,34 @@ def _query_int(params: dict[str, list[str]], key: str, fallback: int) -> int:
         return fallback
 
 
-def _monster_species(listing: dict[str, Any]) -> int:
-    monster = listing.get("monster")
+def _valid_monster(monster: Any) -> bool:
     if not isinstance(monster, dict):
-        return -1
-    species = monster.get("species")
-    if isinstance(species, int):
-        return species
+        return False
+    for key, maximum in (("species", 65535), ("level", 99)):
+        if type(monster.get(key)) is not int or not 0 <= monster[key] <= maximum:
+            return False
     args = monster.get("nativeArguments")
-    if isinstance(args, list) and args and isinstance(args[0], int):
-        return args[0]
-    return -1
+    if not isinstance(args, list) or len(args) != 5 or any(
+            type(value) is not int or abs(value) > 9007199254740991 for value in args):
+        return False
+    for key, maximum in (("nickname", 6), ("hp", 65535), ("sp", 127),
+                         ("brainCurrent", 255), ("brainLimit", 255),
+                         ("experience", 2147483647)):
+        if key in monster and (type(monster[key]) is not int or not 0 <= monster[key] <= maximum):
+            return False
+    return True
 
 
-def _monster_level(listing: dict[str, Any]) -> int:
-    monster = listing.get("monster")
-    if not isinstance(monster, dict):
-        return 0
-    level = monster.get("level")
-    if isinstance(level, int):
-        return level
-    args = monster.get("nativeArguments")
-    if isinstance(args, list) and len(args) > 1 and isinstance(args[1], int):
-        return args[1]
-    return 0
+def _require_market_listing(listing: Any) -> None:
+    if not isinstance(listing, dict) or not isinstance(listing.get("id"), str) or \
+            not re.fullmatch(r"[0-9a-f]{16}", listing["id"]) or \
+            not _valid_name(listing.get("seller")) or \
+            type(listing.get("price")) is not int or not 0 < listing["price"] <= 1_000_000 or \
+            listing.get("status") not in ("active", "sold", "cancelled") or \
+            (listing["status"] == "sold" and not _valid_name(listing.get("buyer"))) or \
+            ("collected" in listing and type(listing["collected"]) is not bool) or \
+            not _valid_monster(listing.get("monster")):
+        raise ServiceError(409, "invalid_listing", "Stored market listing is invalid.")
 
 
 class LocalService:
@@ -269,19 +273,26 @@ class LocalService:
     ## 按排序码排序、按页取。排序码与原生一致：0／1 价格序两个方向、3／4 等级序两个方向，
     ## 其它值保持上架顺序（原生客户端默认发 2）。
     def _market_rows(self, viewer: str, params: dict[str, list[str]]) -> list[dict[str, Any]]:
-        rows = [item for item in self.state["listings"]
-                if item["status"] == "active" and item["seller"] != viewer]
+        rows = []
+        for item in self.state["listings"]:
+            if not isinstance(item, dict) or item.get("status") not in ("active", "sold", "cancelled") \
+                    or not _valid_name(item.get("seller")):
+                raise ServiceError(409, "invalid_listing", "Stored market listing is invalid.")
+            if item["status"] == "active" and item["seller"] != viewer:
+                _require_market_listing(item)
+                rows.append(item)
         species = _query_int(params, "species", -1)
         attribute = _query_int(params, "attr", 0)
         if species >= 0:
-            rows = [item for item in rows if _monster_species(item) == species]
+            rows = [item for item in rows if item["monster"]["species"] == species]
         elif attribute > 0:
-            rows = [item for item in rows if _monster_species(item) // MARKET_GROUP_SIZE == attribute - 1]
+            rows = [item for item in rows
+                    if item["monster"]["species"] // MARKET_GROUP_SIZE == attribute - 1]
         sort = _query_int(params, "sort", 2)
         if sort in (0, 1):
             rows.sort(key=lambda item: item["price"], reverse=sort == 1)
         elif sort in (3, 4):
-            rows.sort(key=_monster_level, reverse=sort == 4)
+            rows.sort(key=lambda item: item["monster"]["level"], reverse=sort == 4)
         return rows
 
     def _market_page(self, viewer: str, params: dict[str, list[str]]) -> dict[str, Any]:
@@ -297,15 +308,22 @@ class LocalService:
         attribute = max(1, _query_int(params, "attr", 1))
         prices: dict[int, int] = {}
         for item in self._market_rows(viewer, {"attr": [str(attribute)]}):
-            species = _monster_species(item)
+            species = item["monster"]["species"]
             prices[species] = min(prices.get(species, item["price"]), item["price"])
         return {"prices": [{"species": species, "price": price}
                            for species, price in sorted(prices.items())]}
 
     ## 自己的出售列表：在售与已售未收款的都算（原生出售列表两种状态并存）。
     def _market_mine(self, username: str, params: dict[str, list[str]]) -> dict[str, Any]:
-        rows = [item for item in self.state["listings"]
-                if item["seller"] == username and item["status"] in ("active", "sold")]
+        rows = []
+        for item in self.state["listings"]:
+            if not isinstance(item, dict) or item.get("status") not in ("active", "sold", "cancelled") \
+                    or not _valid_name(item.get("seller")):
+                raise ServiceError(409, "invalid_listing", "Stored market listing is invalid.")
+            if item["seller"] == username and item["status"] in ("active", "sold"):
+                _require_market_listing(item)
+                if not item.get("collected", False):
+                    rows.append(item)
         page = max(1, _query_int(params, "page", 1))
         limit = min(20, max(1, _query_int(params, "limit", 6)))
         start = (page - 1) * limit
@@ -382,8 +400,8 @@ class LocalService:
                                body: dict[str, Any], transactional: bool) -> tuple[int, dict[str, Any]]:
         if route == "/market" and method == "POST":
             monster = body.get("monster")
-            if not isinstance(monster, dict) or len(json.dumps(monster)) > 16_384:
-                raise ServiceError(400, "invalid_listing", "monster must be an object under 16 KB.")
+            if not _valid_monster(monster) or len(json.dumps(monster)) > 16_384:
+                raise ServiceError(400, "invalid_listing", "monster does not match the save format.")
             price = _positive_int(body.get("price"), "price", 1_000_000)
             listing = {"id": secrets.token_hex(8), "seller": username, "monster": monster,
                        "price": price, "status": "active", "created_at": _now()}
@@ -396,9 +414,11 @@ class LocalService:
         if not (buying or collecting or method == "DELETE"):
             raise ServiceError(404, "not_found", "Route not found.")
         listing_id = part.rsplit(":", 1)[0] if buying or collecting else part
-        listing = next((item for item in self.state["listings"] if item["id"] == listing_id), None)
+        listing = next((item for item in self.state["listings"]
+                        if isinstance(item, dict) and item.get("id") == listing_id), None)
         if listing is None:
             raise ServiceError(404, "listing_missing", "Market listing not found.")
+        _require_market_listing(listing)
         if method == "DELETE":
             if listing["seller"] != username:
                 raise ServiceError(403, "not_owner", "Only the seller can cancel this listing.")
