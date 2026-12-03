@@ -3,7 +3,6 @@ extends Node
 ## 启动时注册 zh_CN 翻译资源，退出时移除。
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 const BookRecords = preload("res://engine/data/book_records/book_records.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
@@ -45,7 +44,7 @@ const CELL := 16.0
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
 @export var battle_drop_tables: Resource
-@export var encounter_weights: EncounterWeights
+@export var encounter_weights: Resource
 @export var wild_skill_tables: Resource
 @export var box_drop_tables: Resource
 @export var music_rules: Resource

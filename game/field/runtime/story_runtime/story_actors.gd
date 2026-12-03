@@ -1,6 +1,6 @@
 extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
-const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
+const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 
 ## 事件演员池：进图时按地图解析 NPC 与遇敌、放置／移除演员、查询玩家等级。
 ## 演员记录就是 `progress["actors"]` 里的 Dictionary（原生对象池），本模块只读写它。

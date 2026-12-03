@@ -1,7 +1,7 @@
 extends RefCounted
 ## 野外遭遇：野怪移动/接触判定与遭遇池的纯逻辑。
 
-const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
+const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")

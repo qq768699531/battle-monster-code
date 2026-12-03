@@ -3,7 +3,7 @@ class_name EncounterRules
 
 ## 动态地图遭遇规则：使用内容权重表按世界等级抽取每个稀有度的物种。
 
-const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
+const EncounterWeights = preload("res://game/field/encounters/encounter_weights/encounter_weights.gd")
 const DYNAMIC_MODE := "native-dynamic-unimplemented"
 
 
@@ -12,7 +12,7 @@ static func is_dynamic(encounter: EncounterDefinition) -> bool:
 
 
 static func weight_error() -> String:
-	var weights := AssetCatalog.encounter_weights
+	var weights: EncounterWeights = AssetCatalog.encounter_weights as EncounterWeights
 	if weights == null:
 		return "动态遭遇权重表未配置或类型无效"
 	return weights.validation_error()
@@ -34,7 +34,7 @@ static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
 	if not error.is_empty():
 		push_error(error)
 		return entries
-	var table := AssetCatalog.encounter_weights
+	var table: EncounterWeights = AssetCatalog.encounter_weights as EncounterWeights
 	var row := clampi(resolved_world_level(encounter, player_level) / 10,
 		0, EncounterWeights.LEVEL_ROWS - 1)
 	var weights: Array = table.rows[row]

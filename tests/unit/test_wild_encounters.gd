@@ -3,9 +3,9 @@ extends "res://tests/unit/gut_case.gd"
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
-const EncounterRules = preload("res://engine/data/encounter_rules/encounter_rules.gd")
+const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 const EncounterDefinition = preload("res://engine/data/encounter_definition/encounter_definition.gd")
-const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
+const EncounterWeights = preload("res://game/field/encounters/encounter_weights/encounter_weights.gd")
 
 
 class DynamicStory extends RefCounted:
@@ -74,7 +74,11 @@ func test_dynamic_pool() -> void:
 		[40, 41, 42, 43, 44], "each non-zero rarity column picks its own grade")
 	assert_eq(EncounterRules.dynamic_monster_level(encounter, 25), 20,
 		"dynamic monster level uses the resolved level row")
-	var original: EncounterWeights = AssetCatalog.encounter_weights
+	var original: EncounterWeights = AssetCatalog.encounter_weights as EncounterWeights
+	AssetCatalog.encounter_weights = Resource.new()
+	assert_eq(EncounterRules.weight_error(), "动态遭遇权重表未配置或类型无效",
+		"拒绝非遭遇权重类型的资源")
+	AssetCatalog.encounter_weights = original
 	var changed := original.duplicate(true) as EncounterWeights
 	changed.rows[2] = [0, 0, 0, 0, 0, 7]
 	AssetCatalog.encounter_weights = changed
