@@ -11,7 +11,7 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 

@@ -1,5 +1,5 @@
 extends Node2D
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 ## 可行动状态（地图）的总控：驱动 Story、角色绘制、镜头、HUD、菜单与战斗的切换。
 ## 对应原生 Field_Basic / Map_* / Evt_* 这一层；具体规则由 story.gd 与各模型脚本承担，

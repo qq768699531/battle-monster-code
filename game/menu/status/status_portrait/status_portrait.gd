@@ -1,5 +1,5 @@
 extends Control
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 精灵立绘组件：自己持有 `Hero`／`Monster` 两个 ANI 层与边框，谁把这份场景放进页面，
 ## 谁就在自己的渲染里调 `present_request()`。不再由 STATUS 页或菜单宿主跨页面驱动。
 ##

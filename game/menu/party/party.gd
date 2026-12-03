@@ -1,5 +1,5 @@
 extends Control
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 队伍页：球列表与怪物资料。
 
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")

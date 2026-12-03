@@ -1,5 +1,5 @@
 extends RefCounted
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 原生 `Field_Quest_Complete_SetResult` 的奖励模型。
 ##
 ## 任务完成页（状态 11）整页复用战斗结算窗（`Battle_Win_mPaint`／`mRun`／`mKeyPressed`），

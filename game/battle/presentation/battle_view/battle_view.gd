@@ -1,5 +1,5 @@
 extends Control
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## The caller supplies the encounter and resources; settlement remains caller-owned.

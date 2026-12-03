@@ -56,7 +56,7 @@ enum OptionSavePhase {
 # Box2 弹窗的几何（`Menu_win_Box2_DrawWindow`）：宽是 `Menu_win_Box2_DrawMessage` 的立即数 0xA0（160），
 # 高 `13 × 行数 + 18`（纯消息）／`13 × 行数 + 44`（带确认按钮），在 400×240 里居中。
 # 窗宽与窗高都由 `components/box2_prompt` 按 `confirm_layout.gd` 的公式算，本文件不摆窗口几何。
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 该袋在原生道具列表里只有一行（袋号 3 本身的含义未确认，这里只记录列表高度差异）。
 const ITEM_SINGLE_ROW_BAG := 3
 const WINDOW_RULE := Color("#196485")

@@ -7,7 +7,7 @@ const WorldResources = preload("res://engine/data/world_resources/world_resource
 const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")

@@ -5,7 +5,7 @@ const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 
 func _item(group: int, index: int) -> Dictionary:

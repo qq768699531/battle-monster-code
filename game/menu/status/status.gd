@@ -1,5 +1,5 @@
 extends Control
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 状态页：顶部页签下的人物/怪物切换与能力分配入口。
 
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")

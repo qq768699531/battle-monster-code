@@ -27,7 +27,7 @@ extends RefCounted
 ## 客户端不做二次筛选。列表页的「0 键详情」（原生 `Menu_Monster_DrawDetail`）没有移植：
 ## 那份只读详情窗与队伍页的 `party_detail` 是同一个原生组件，市场这里不需要它也能完成交易。
 
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 

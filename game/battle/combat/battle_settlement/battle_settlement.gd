@@ -19,7 +19,7 @@ const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_d
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
 const MONEY_CHANCE := 30

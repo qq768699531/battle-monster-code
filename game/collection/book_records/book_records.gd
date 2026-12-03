@@ -4,7 +4,7 @@ extends RefCounted
 ## `Ball_stdAdd` 与 `Item_stdAdd` 记录获得过的怪物和技能书；存档按升序保存编号。
 ## 怪物按 6 类、每类 22 条编号，技能书共有 168 条。
 
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 const MONSTER_CATEGORIES := 6
 const MONSTER_SLOTS := 22

@@ -25,6 +25,7 @@ game/            游戏逻辑块：本作规则与流程（每个模块内部按
   growth/        怪物养成规则：属性、成长、合成、合成表
   monsters/      战斗、剧情与养成共用的怪物规则
   rewards/       战斗与任务共用的奖励进度规则
+  save/          本作存档状态与容量规则
 
 content/         游戏数据块：游戏数据与内容设计，不承载运行逻辑
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
@@ -46,7 +47,8 @@ addons/          GUT 9.7.1（vendored，MIT）
 ```
 
 剧情事件宿主与本作规则现位于 `game/field/runtime/story_runtime/`。
-`engine/data/save_store/` 只负责槽位文件与原子写入，存档默认值、合法性和摘要由游戏层注入。
+`engine/data/save_store/` 只负责槽位文件与原子写入，存档默认值、合法性和摘要由游戏层注入；
+本作存档的物品、怪物和队伍状态访问及容量规则位于 `game/save/save_data/`。
 
 任务模型、任务槽、完成类型与加载流程现位于 `game/field/quests/quest_rules/` 和
 `game/field/quests/quest_set/`；`content/quests/quest_set/` 只保留具体条件、奖励数据、文本和事件旁白。

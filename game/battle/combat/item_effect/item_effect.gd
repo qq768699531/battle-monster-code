@@ -9,7 +9,7 @@ class_name ItemEffect
 ## 用它选 `common/msg.fxt` 的提示，映射见 `message_id()`。
 
 ## 精灵包的上限归存档层（`monster_capacity()`），这份分派只读它的夹断值。
-const SaveData = preload("res://engine/data/save_data/save_data.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
 
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里

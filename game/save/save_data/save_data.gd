@@ -1,5 +1,5 @@
 extends RefCounted
-## 存档数据的唯一入口：角色、物品栏、怪物栏、持有数等所有可变数据。
+## 本作存档数据的访问规则：角色、物品栏、怪物栏、持有数等可变数据。
 ##
 ## 原生这些值都在 `ParamData`（存档里的 `itemCapacity`／`monsterCapacity`／`monsters`／
 ## `inventory` 等），菜单、商店、战斗结算、剧情共用同一份。模块只从这里按 `progress` 读，
