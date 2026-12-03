@@ -429,13 +429,13 @@ func test_text_tables_use_configured_paths() -> void:
 	catalog.text_table_files["custom"] = "res://tests/unit/text_catalog_fixture.tres"
 	assert_eq(catalog.load_text("custom/example"), {"format": "qst", "value": 42},
 		"按前缀加载配置的文本表")
-	var fallback_catalog := _new_catalog()
-	fallback_catalog.text_table_fallback = "res://tests/unit/text_catalog_fixture.tres"
-	assert_eq(fallback_catalog.load_text("custom/example"), {"format": "qst", "value": 42},
-		"未指定前缀时加载配置的默认表")
+	var assembled := AssetCatalog.duplicate() as ResourceCatalog
+	assert_null(assembled.load_text("unknown/example"), "未登记的前缀不能使用其他表")
+	assert_push_error("Text table is not configured: unknown")
+	assert_push_error("Text source is not registered: unknown/example")
 	assert_not_null(AssetCatalog.load_text("common/msg.fxt"), "原有文本表仍可加载")
+	assembled.free()
 	catalog.free()
-	fallback_catalog.free()
 
 
 func test_translation_and_source_index_are_supplied_by_content() -> void:

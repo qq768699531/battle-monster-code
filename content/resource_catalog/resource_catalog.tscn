@@ -44,9 +44,17 @@ translation_source_prefixes = Array[String](["map/"])
 translation_integer_suffixes = Array[String]([".fxt", ".nm"])
 text_table_files = Dictionary[String, String]({
 "npc": "res://content/text_tables/npc.tres",
-"common": "res://content/text_tables/common.tres"
+"common": "res://content/text_tables/common.tres",
+"ktf": "res://content/text_tables/creature_names.tres",
+"ktf2": "res://content/text_tables/creature_names.tres",
+"ktfA": "res://content/text_tables/creature_names.tres",
+"lgt": "res://content/text_tables/creature_names.tres",
+"lgt2": "res://content/text_tables/creature_names.tres",
+"lgtA": "res://content/text_tables/creature_names.tres",
+"skt": "res://content/text_tables/creature_names.tres",
+"skt2": "res://content/text_tables/creature_names.tres",
+"sktA": "res://content/text_tables/creature_names.tres"
 })
-text_table_fallback = "res://content/text_tables/creature_names.tres"
 animation_scene_provider = ExtResource("3_animation")
 sprite_index_provider = ExtResource("8_sprite_index")
 item_icon_sprite_prefix = "common/ui_item/frame-"

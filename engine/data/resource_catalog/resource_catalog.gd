@@ -27,7 +27,6 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 @export var translation_integer_suffixes: Array[String] = []
 ## 其他文本结构表按来源前缀懒加载；未列出的前缀使用指定的默认表。
 @export var text_table_files: Dictionary[String, String] = {}
-@export_file("*.tres") var text_table_fallback: String = ""
 ## 组装层提供带静态 scene_path(identity) 方法的脚本。
 @export var animation_scene_provider: Script
 ## 组装层提供帧标识到图集路径与矩形的索引。
@@ -522,7 +521,7 @@ func _text_table(prefix: String) -> Variant:
 			_report_error("Quest text provider returned an invalid table: %s" % prefix)
 			return null
 	else:
-		var path: String = text_table_files.get(prefix, text_table_fallback)
+		var path: String = text_table_files.get(prefix, "")
 		if path.is_empty():
 			_report_error("Text table is not configured: %s" % prefix)
 			return null

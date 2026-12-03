@@ -88,7 +88,7 @@ godot --headless --path . --import
 
 ## 文本表
 
-正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余单文件与默认表在资源目录组装场景中登记；
+正文按来源前缀懒加载。`qst`/`evt` 由 `content/quests/quest_set/` 的切片合并，其余前缀在资源目录组装场景中显式登记；
 启动只加载来源清单 `content/text_tables/text_sources.gd`（149 个 id，不含正文）：
 
 | 来源前缀 | 文件 | 体量 |
