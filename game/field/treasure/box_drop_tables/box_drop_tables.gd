@@ -1,6 +1,6 @@
 extends Resource
 
-## 室外与室内宝箱的可选奖励，条目为 [道具号, 数量]。
+## 室外与室内宝箱的可选奖励，条目为 [道具号, 数量]；开箱前校验两张表。
 @export var outdoor: Array = []
 @export var interior: Array = []
 

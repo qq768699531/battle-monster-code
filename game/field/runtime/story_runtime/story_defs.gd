@@ -16,7 +16,7 @@ const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
-const BoxDropTables = preload("res://engine/data/box_drop_tables/box_drop_tables.gd")
+const BoxDropTables = preload("res://game/field/treasure/box_drop_tables/box_drop_tables.gd")
 
 const Book = preload("res://game/collection/book_records/book_records.gd")
 
