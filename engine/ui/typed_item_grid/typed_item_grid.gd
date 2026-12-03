@@ -107,6 +107,10 @@ func cursor() -> int:
 	return int(slot_grid.cursor) if slot_grid != null else -1
 
 
+func cell(slot: int) -> Button:
+	return slot_grid.cell(slot) if slot_grid != null else null
+
+
 func set_categories(count: int) -> void:
 	categories = maxi(1, count)
 	category = mod_helper(category, categories)

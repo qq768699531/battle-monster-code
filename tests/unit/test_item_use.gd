@@ -28,6 +28,25 @@ func _item(group: int, index: int) -> Dictionary:
 		"quantity": 1, "name": "测试"}
 
 
+func test_item_actions_open_on_first_and_scrolled_rows() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {}
+	for index in range(1, 14):
+		progress["inventory"][str(ItemKind.id_of(ItemKind.Kind.CONSUMABLE, index))] = 1
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	for index in [0, 12]:
+		menu.item_actions_open = false
+		menu.selected_item_index = index
+		menu._render_content()
+		assert_true(menu.open_selected_item_actions(), "选中道具可以打开动作菜单")
+		assert_true(menu.item_actions_open, "动作菜单保持打开")
+
+
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
 func test_capacity_item_expands_monster_capacity() -> void:
 	assert_true(Menu.item_actions(_item(ItemKind.Kind.GROUP_7, 8)).has(Menu.ITEM_ACTION_USE),
