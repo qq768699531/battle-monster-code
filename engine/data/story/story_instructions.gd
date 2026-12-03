@@ -512,7 +512,7 @@ func _op_add_monster(p: Array) -> bool:
 ## → 状态 16。两级都在这道门里：先六个流派候选，再所选流派的五只初始精灵。
 func _op_mastery_select(_p: Array) -> bool:
 	_story._mastery_stage = MasteryStage.MASTERY
-	_story._events._gate("mastery", _story._emit("mastery-select", {"species": MASTERY_SPECIES.duplicate(),
+	_story._events._gate("mastery", _story._emit("mastery-select", {"species": mastery_species_choices(),
 		"stage": _story._mastery_stage}))
 	return true
 

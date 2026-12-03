@@ -238,10 +238,6 @@ const MUSIC_TRACK_CLEARED := -1
 ## 存档校验的轨道号上限（沿用既有取值；原生是否恰为轨道上限未确认）。
 const MUSIC_TRACK_MAX := 51
 
-## Game_Character_Select_init 载入的六个流派候选（Object_resLOAD(12, n + 1000)）。
-## 每 22 个物种一组（`Book.MONSTER_SLOTS`），这六只是每组最后一只（`22 * m + 21`）。
-const MASTERY_SPECIES := [21, 43, 65, 87, 109, 131]
-
 ## 二级页的可选格：`Game_Book_Monster_init:18-26` 把 `22 * 流派 + 4 .. + 8` 的
 ## `Param_bookIsMonster` 位置 1（其余清零），`:151` 确认前再按同一式子校验。
 const STARTER_FIRST_SLOT := 4

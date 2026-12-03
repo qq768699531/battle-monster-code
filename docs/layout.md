@@ -54,6 +54,8 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 地图与战斗的音乐资源号由内容音乐规则提供，剧情侧只根据地图组和战斗类型选曲。
 未知岛地图范围、日界、货架和宝箱例外由 `content/gameplay_tables/island-rules.tres` 提供，
 `StoryRules` 保留算法并读取资源目录注入的规则。
+流派选择页的候选物种编号由 `content/resource_catalog/resource_catalog.tscn` 配置，
+剧情层按列表顺序映射流派与图鉴类别。
 任务与战斗共用的结果行和发奖节奏位于 `engine/data/reward_progress/`，各自负责奖励来源与写回。
 剧情战斗适配器位于 `game/field/runtime/story_battle/`，由野外运行时注入剧情宿主；
 剧情队伍恢复所需的建球能力也通过适配器提供。

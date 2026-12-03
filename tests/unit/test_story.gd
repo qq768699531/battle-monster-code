@@ -838,7 +838,7 @@ func test_starter_select() -> void:
 	var story = _story(provider)
 	var first := _mastery_effect(story)
 	assert_eq([first.get("species"), int(first.get("stage"))],
-		[Story.MASTERY_SPECIES, Story.MasteryStage.MASTERY],
+		[Story.mastery_species_choices(), Story.MasteryStage.MASTERY],
 		"一级给出六个流派候选（Game_Character_Select_init）")
 	assert_true(story.complete_mastery(int(first.get("id", -1)), 0),
 		"一级确认写 preferredMastery 并换到二级候选")
@@ -859,7 +859,8 @@ func test_starter_select() -> void:
 		"选中的那只等级 1 入包并进队伍，另赠两只同伴一起进队，事件继续跑到后面的记录")
 	assert_eq([int(story.progress["monsters"][1]["species"]) / Book.MONSTER_SLOTS,
 		int(story.progress["monsters"][2]["species"]) / Book.MONSTER_SLOTS],
-		[(0 + 4) % Story.MASTERY_SPECIES.size(), (0 + 2) % Story.MASTERY_SPECIES.size()],
+		[(0 + 4) % Story.mastery_species_choices().size(),
+			(0 + 2) % Story.mastery_species_choices().size()],
 		"两只同伴分别落在「流派 + 4」「流派 + 2」那一组（Game_Book_Monster_mKeyPressed:85-94）")
 	var obtained: Array = story.take_effects().filter(
 		func(effect: Dictionary) -> bool: return effect.kind == "monster-obtained")

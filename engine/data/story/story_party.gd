@@ -28,7 +28,8 @@ func complete_mastery(id: int, index: int) -> bool:
 		return false
 	if _story._mastery_stage == MasteryStage.STARTER:
 		return _recruit_starter(index)
-	if index < 0 or index >= MASTERY_SPECIES.size():
+	var choices: Array[int] = mastery_species_choices()
+	if index < 0 or index >= choices.size():
 		return false
 	_story.progress["parameter"]["preferredMastery"] = index
 	_story._mastery_stage = MasteryStage.STARTER
@@ -52,7 +53,8 @@ func return_mastery() -> bool:
 ## 把这几格标成 `Param_bookIsMonster` = 1。
 func starter_candidates(mastery: int) -> Array[int]:
 	var result: Array[int] = []
-	if mastery < 0 or mastery >= MASTERY_SPECIES.size():
+	var choices: Array[int] = mastery_species_choices()
+	if mastery < 0 or mastery >= choices.size():
 		return result
 	for slot in STARTER_COUNT:
 		result.append(Book.monster_id(mastery, STARTER_FIRST_SLOT + slot))
@@ -155,8 +157,9 @@ func _join_party(s: Dictionary, index: int) -> void:
 ## `EFC_mainGetRAND() % 4 + 22 * ((流派 + 4) % 6)`／`% 4 + 22 * ((流派 + 2) % 6)`。
 func _starter_recruits(species: int, mastery: int) -> Array[int]:
 	var result: Array[int] = [species]
+	var category_count: int = mastery_species_choices().size()
 	for shift: int in COMPANION_GROUP_SHIFTS:
-		var group := (mastery + shift) % MASTERY_SPECIES.size()
+		var group := (mastery + shift) % category_count
 		result.append(Book.MONSTER_SLOTS * group + _story._roll(COMPANION_SLOT_COUNT))
 	return result
 

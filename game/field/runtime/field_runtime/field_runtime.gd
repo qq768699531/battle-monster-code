@@ -3264,7 +3264,7 @@ func _menu_mastery_change_requested() -> void:
 	var parameter: Variant = story.progress.get("parameter")
 	var choice := int(parameter.get("preferredMastery", 0)) \
 		if parameter is Dictionary else 0
-	if not _mastery_view.present(_mastery_names(Story.MASTERY_SPECIES), choice):
+	if not _mastery_view.present(_mastery_names(Story.mastery_species_choices()), choice):
 		_mastery_item_active = false
 		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
 		return
@@ -3994,7 +3994,7 @@ func submit_mastery() -> void:
 func _submit_mastery_item() -> void:
 	var index: int = _mastery_view.selected()
 	var parameter: Variant = story.progress.get("parameter") if story != null else null
-	if index < 0 or index >= Story.MASTERY_SPECIES.size() or not parameter is Dictionary:
+	if index < 0 or index >= Story.mastery_species_choices().size() or not parameter is Dictionary:
 		push_error("流派选择结果无法写回存档参数")
 		return
 	parameter["preferredMastery"] = index
@@ -4034,7 +4034,7 @@ func _return_starter() -> void:
 		return
 	_starter_view.clear()
 	_mastery_stage = Story.MasteryStage.MASTERY
-	if not _mastery_view.present(_mastery_names(Story.MASTERY_SPECIES),
+	if not _mastery_view.present(_mastery_names(Story.mastery_species_choices()),
 			int(story.progress["parameter"].get("preferredMastery", 0))):
 		mastery = {}
 		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)

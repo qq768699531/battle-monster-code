@@ -7,6 +7,11 @@ const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 ## 因此外部既有的 `StoryRuntime.initial_progress()／validate_progress()／shop_buy_price()` 调用点不变。
 ## 进度表字段口径见各函数注释；改字段必须同时改 `validate_progress`。
 
+## 流派候选物种由内容资源目录提供，返回副本供事件和页面安全消费。
+static func mastery_species_choices() -> Array[int]:
+	return AssetCatalog.mastery_species_choices()
+
+
 ## 公会码的唯一读点：新档／新存档读 `guildCode`，老存档回落 `parameter.rank`，都缺时取
 ## 原生初值 99（`Param_stdInit` 的 `0x63`）。越界值原样返回，是否损坏由
 ## `validate_progress()` 判定，`MenuModel.guild_grade()` 按原生比较链落到 0 档。

@@ -87,6 +87,29 @@ func test_invalid_island_rules_are_reported() -> void:
 	catalog.free()
 
 
+func test_invalid_mastery_species_are_reported() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = []
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Mastery species list must contain one species per monster category"],
+		"流派候选表必须覆盖全部物种类别")
+	assert_push_error("Mastery species list must contain one species per monster category")
+	catalog.free()
+
+
+func test_mastery_species_must_match_category_order() -> void:
+	var catalog := ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = [22, 43, 65, 87, 109, 131]
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(), ["Invalid mastery species for category 0: 22"],
+		"流派候选编号必须与图鉴类别顺序一致")
+	assert_push_error("Invalid mastery species for category 0: 22")
+	catalog.free()
+
+
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
@@ -268,6 +291,7 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	catalog.sprite_origins = SpriteOrigins.new()
 	catalog.sprite_origins.origins = {"fixture/frame-000": Vector2i(3, 5)}
 	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	add_child_autofree(catalog)
 	assert_eq(catalog.get_startup_errors(), [], "配置的来源与翻译可用于启动校验")
 	assert_true(catalog.has_text("custom/example.fxt"), "使用配置的来源索引")
@@ -279,15 +303,18 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 func test_missing_text_startup_configuration_is_reported() -> void:
 	var no_provider := ResourceCatalog.new()
 	no_provider.island_rules = AssetCatalog.island_rules
+	no_provider.mastery_species_ids = AssetCatalog.mastery_species_ids
 	add_child_autofree(no_provider)
 	assert_push_error("Text source provider is not configured")
 	var no_translation := ResourceCatalog.new()
 	no_translation.island_rules = AssetCatalog.island_rules
+	no_translation.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_translation.text_source_provider = FixtureTextSourceProvider
 	add_child_autofree(no_translation)
 	assert_push_error("Text translation is not configured")
 	var no_origins := ResourceCatalog.new()
 	no_origins.island_rules = AssetCatalog.island_rules
+	no_origins.mastery_species_ids = AssetCatalog.mastery_species_ids
 	no_origins.text_source_provider = FixtureTextSourceProvider
 	no_origins.text_translation = Translation.new()
 	add_child_autofree(no_origins)

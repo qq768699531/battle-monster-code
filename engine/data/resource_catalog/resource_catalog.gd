@@ -5,6 +5,7 @@ extends Node
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_weights.gd")
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
+const BookRecords = preload("res://engine/data/book_records/book_records.gd")
 const QuestTableData = preload("res://engine/data/quests/quest_table.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
@@ -49,6 +50,8 @@ const CELL := 16.0
 @export var box_drop_tables: Resource
 @export var music_rules: Resource
 @export var island_rules: IslandRules
+## `Game_Character_Select_init` 的流派候选物种：每类最后一只，顺序对应图鉴类别。
+@export var mastery_species_ids: Array[int] = []
 @export_file("*.tres") var monster_mix_file: String = ""
 ## 合成石定义号到成功率百分比倍率的映射。
 @export var monster_mix_stone_scales: Dictionary[int, int] = {}
@@ -108,6 +111,10 @@ func _ready() -> void:
 	var island_error := island_rules.validation_error()
 	if not island_error.is_empty():
 		_report_error("Invalid island rules: %s" % island_error)
+		return
+	var mastery_species_error := _mastery_species_validation_error()
+	if not mastery_species_error.is_empty():
+		_report_error(mastery_species_error)
 		return
 	if text_source_provider == null:
 		_report_error("Text source provider is not configured")
@@ -559,6 +566,22 @@ func load_quest_table() -> QuestTableData:
 		_report_error("Quest set provider returned an invalid quest table")
 		return null
 	return table
+
+
+## 返回副本，调用方可以构造效果数据而不修改共享内容配置。
+func mastery_species_choices() -> Array[int]:
+	return mastery_species_ids.duplicate()
+
+
+func _mastery_species_validation_error() -> String:
+	if mastery_species_ids.size() != BookRecords.MONSTER_CATEGORIES:
+		return "Mastery species list must contain one species per monster category"
+	for category: int in range(BookRecords.MONSTER_CATEGORIES):
+		var species_id: int = mastery_species_ids[category]
+		var first_id: int = category * BookRecords.MONSTER_SLOTS
+		if species_id < first_id or species_id >= first_id + BookRecords.MONSTER_SLOTS:
+			return "Invalid mastery species for category %d: %d" % [category, species_id]
+	return ""
 
 
 ## NPC 绑定记录属于内容目录，不混入通用玩法表；返回的资源只读共享。
