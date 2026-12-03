@@ -13,6 +13,7 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -147,18 +148,19 @@ class LocalService:
                 not isinstance(data.get("listings"), list) or \
                 not isinstance(data.get("matches"), list):
             raise RuntimeError("Local service data has an unsupported or invalid structure.")
-        transactions = data.setdefault("market_transactions", {})
-        if not isinstance(transactions, dict) or any(
-                not isinstance(owner, str) or not isinstance(records, dict) or any(
-                    not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{32}", key) or
-                    not isinstance(record, dict) or
-                    not isinstance(record.get("fingerprint"), str) or
-                    not re.fullmatch(r"[0-9a-f]{64}", record["fingerprint"]) or
-                    type(record.get("status")) is not int or
-                    not isinstance(record.get("payload"), dict)
-                    for key, record in records.items())
-                for owner, records in transactions.items()):
-            raise RuntimeError("Local service data has invalid market transactions.")
+        for namespace in ("market_transactions", "island_box_transactions"):
+            transactions = data.setdefault(namespace, {})
+            if not isinstance(transactions, dict) or any(
+                    not isinstance(owner, str) or not isinstance(records, dict) or any(
+                        not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{32}", key) or
+                        not isinstance(record, dict) or
+                        not isinstance(record.get("fingerprint"), str) or
+                        not re.fullmatch(r"[0-9a-f]{64}", record["fingerprint"]) or
+                        type(record.get("status")) is not int or
+                        not isinstance(record.get("payload"), dict)
+                        for key, record in records.items())
+                    for owner, records in transactions.items()):
+                raise RuntimeError(f"Local service data has invalid {namespace}.")
         # 旧数据文件里的未知岛只有 snapshot／likes／visits／visited／liked_by，
         # 新字段（my_visits／favorites／log）在这里补默认值；读到时补齐，不必升版本号。
         for user in data["users"].values():
@@ -313,45 +315,70 @@ class LocalService:
     def _market_mutation(self, username: str, method: str, route: str,
                          body: dict[str, Any], key: str | None,
                          expected_service_id: str | None) -> tuple[int, dict[str, Any]]:
+        return self._transactional_mutation(
+            username, method, route, body, key, expected_service_id, "market_transactions",
+            lambda: self._apply_market_mutation(username, method, route, body, key is not None))
+
+    def _transactional_mutation(self, username: str, method: str, route: str,
+                                body: dict[str, Any], key: str | None,
+                                expected_service_id: str | None, namespace: str,
+                                apply: Callable[[], tuple[int, dict[str, Any]]]
+                                ) -> tuple[int, dict[str, Any]]:
         if key is not None and not re.fullmatch(r"[0-9a-f]{32}", key):
             raise ServiceError(400, "invalid_transaction", "Invalid market transaction identifier.")
         if key is not None and expected_service_id != self.state["service_id"]:
-            raise ServiceError(409, "wrong_service", "Market transaction belongs to a different service.")
+            raise ServiceError(409, "wrong_service", "Transaction belongs to a different service.")
         try:
             serialized = json.dumps([method, route, body], sort_keys=True, ensure_ascii=False,
                                     separators=(",", ":"), allow_nan=False)
         except (ValueError, TypeError) as error:
             raise ServiceError(400, "invalid_input", "Market request must be valid JSON.") from error
         fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
-        transactions = self.state.get("market_transactions", {}).get(username, {})
+        transactions = self.state.get(namespace, {}).get(username, {})
         existing = transactions.get(key) if key is not None else None
         if existing is not None:
             if existing["fingerprint"] != fingerprint:
-                raise ServiceError(409, "transaction_conflict", "Market transaction request differs.")
-            return existing["status"], self._market_receipt(key, existing["payload"])
+                raise ServiceError(409, "transaction_conflict", "Transaction request differs.")
+            return existing["status"], self._transaction_receipt(key, existing["payload"])
 
         before = copy.deepcopy(self.state)
         try:
             try:
-                status, payload = self._apply_market_mutation(
-                    username, method, route, body, key is not None)
+                status, payload = apply()
             except ServiceError as error:
                 if key is None:
                     raise
                 status, payload = error.status, {"error": error.code, "message": str(error)}
             if key is not None:
-                records = self.state.setdefault("market_transactions", {}).setdefault(username, {})
+                records = self.state.setdefault(namespace, {}).setdefault(username, {})
                 records[key] = {"fingerprint": fingerprint, "status": status,
                                 "payload": copy.deepcopy(payload)}
             self._persist()
         except Exception:
             self.state = before
             raise
-        return status, self._market_receipt(key, payload) if key is not None else payload
+        return status, self._transaction_receipt(key, payload) if key is not None else payload
 
-    def _market_receipt(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def _transaction_receipt(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
         return {"transaction_id": key, "service_id": self.state["service_id"],
                 "result": copy.deepcopy(payload)}
+
+    def _claim_island_box(self, raw_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        island_id, target = self._island_target(raw_id)
+        island = self._island(target)
+        map_id, day = body.get("map"), body.get("day")
+        if type(map_id) is not int or not ISLAND_MAP_FIRST <= map_id <= ISLAND_MAP_LAST:
+            raise ServiceError(400, "invalid_island_map", "map must be an island map number (97-121).")
+        if type(day) is not int or day < 0:
+            raise ServiceError(400, "invalid_island_day", "day must be a nonnegative integer.")
+        if day != island["box_day"]:
+            raise ServiceError(409, "stale_island_day", "Island day changed before the box claim.")
+        bit = 1 << (map_id - ISLAND_MAP_FIRST)
+        if int(island["box_taken"]) & bit:
+            raise ServiceError(409, "island_box_taken", "This island box has already been claimed.")
+        island["box_taken"] = int(island["box_taken"]) | bit
+        return 200, {"island_id": island_id, "map": map_id, "day": day,
+                     "boxes": island["box_taken"]}
 
     def _apply_market_mutation(self, username: str, method: str, route: str,
                                body: dict[str, Any], transactional: bool) -> tuple[int, dict[str, Any]]:
@@ -428,7 +455,7 @@ class LocalService:
             if route == "/health" and method == "GET":
                 return 200, {"ok": True, "service": "battlemonster-local", "version": 1,
                              "service_id": self.state["service_id"],
-                             "market_transactions": True}
+                             "market_transactions": True, "island_box_transactions": True}
             if route == "/time" and method == "GET":
                 return 200, {"server_time": _now()}
             if route == "/capabilities" and method == "GET":
@@ -736,6 +763,13 @@ class LocalService:
                              "boxes": self._island(target)["box_taken"],
                              "liked": username in self._island(target)["liked_by"],
                              "favorite": island_id in island["favorites"]}
+            if len(parts) == 3 and parts[0] == "islands" and parts[2] == "box-claim" and \
+                    method == "POST":
+                if idempotency_key is None:
+                    raise ServiceError(400, "invalid_transaction", "A box transaction identifier is required.")
+                return self._transactional_mutation(
+                    username, method, route, body, idempotency_key, expected_service_id,
+                    "island_box_transactions", lambda: self._claim_island_box(parts[1], body))
             if len(parts) == 3 and parts[0] == "islands" and parts[2] == "box" and \
                     method == "POST":
                 # 原生包 293（`Net_boxStateREQUEST`）：在别人岛上开箱后上报，改的是岛主的位图。

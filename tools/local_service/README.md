@@ -88,6 +88,11 @@ updates; a later day starts a new bitmap, and older uploads are rejected.
 `POST /islands/{id}/box` accepts an optional visit `day` and rejects it if the
 island has since refreshed. Legacy requests without a day remain supported.
 Box updates are not an atomic transaction with the visitor's local rewards.
+The separate `POST /islands/{id}/box-claim` route requires `map`, `day`,
+`Idempotency-Key` and `X-Service-Id`. It atomically reserves an unopened box
+and persists a receipt that can be replayed after a restart or day rollover.
+Only one claim for an island, map and day can succeed. The current game client
+does not yet use this route, so it does not yet protect local rewards.
 
 Every account gets an 11-digit island number at registration (`id`), shaped like
 the phone number the native client used: it starts with `01` and both four-digit

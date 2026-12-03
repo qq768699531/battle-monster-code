@@ -4,6 +4,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 from local_server import LocalService, LocalServiceServer, ServiceError
@@ -362,6 +363,61 @@ class LocalServiceTest(unittest.TestCase):
             service._persist()
             restarted = LocalService(Path(directory))
             self.assertEqual(restarted.state["users"]["dayowner"]["island"]["box_day"], 7)
+
+    def test_island_box_claim_is_exclusive_and_replayable(self):
+        owner = self.register("claimowner")
+        visitors = [self.register("claimvisitorone"), self.register("claimvisitortwo")]
+        island_id = self.request("GET", "/island", token=owner)[1]["id"]
+        self.assertEqual(self.request("PUT", "/island",
+                                      {"snapshot": {"day": 10}, "boxes": 0}, owner)[0], 200)
+        path = f"/islands/{island_id}/box-claim"
+        body = {"map": 98, "day": 10}
+        keys = ["a" * 32, "b" * 32]
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(
+                lambda index: self.request("POST", path, body, visitors[index], keys[index]),
+                range(2)))
+        self.assertEqual(sorted(status for status, _ in results), [200, 409])
+        winner = next(i for i, result in enumerate(results) if result[0] == 200)
+        self.assertEqual(self.request("POST", path, body, visitors[winner], keys[winner]),
+                         results[winner])
+        self.assertEqual(self.request("POST", path, {"map": 99, "day": 10},
+                                      visitors[winner], keys[winner])[0], 409)
+        self.assertEqual(self.request("PUT", "/island",
+                                      {"snapshot": {"day": 11}, "boxes": 0}, owner)[0], 200)
+        self.assertEqual(self.request("POST", path, body, visitors[winner], keys[winner]),
+                         results[winner])
+        self.assertEqual(self.request("POST", path, body, visitors[1 - winner], "c" * 32)[0], 409)
+        self.assertEqual(self.request("POST", path, body, visitors[winner])[0], 400)
+
+    def test_island_box_claim_survives_restart_and_failed_persistence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, owner = service.request("POST", "/api/v1/auth/register",
+                                       {"username": "restartowner", "password": "safe-test-pass"}, None)
+            _, visitor = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "restartvisitor", "password": "safe-test-pass"}, None)
+            island_id = service.request("GET", "/api/v1/island", None, owner["token"])[1]["id"]
+            service.request("PUT", "/api/v1/island", {"snapshot": {"day": 20}, "boxes": 0},
+                            owner["token"])
+            path = f"/api/v1/islands/{island_id}/box-claim"
+            body, key, service_id = {"map": 97, "day": 20}, "d" * 32, service.state["service_id"]
+            with self.assertRaises(ServiceError) as wrong_service:
+                service.request("POST", path, body, visitor["token"],
+                                idempotency_key=key, expected_service_id="e" * 32)
+            self.assertEqual(wrong_service.exception.code, "wrong_service")
+            with patch.object(service, "_persist", side_effect=OSError("write failed")):
+                with self.assertRaises(OSError):
+                    service.request("POST", path, body, visitor["token"],
+                                    idempotency_key=key, expected_service_id=service_id)
+            self.assertEqual(service.request("GET", "/api/v1/island", None, owner["token"])[1]["boxes"], 0)
+            claimed = service.request("POST", path, body, visitor["token"],
+                                      idempotency_key=key, expected_service_id=service_id)
+            restarted = LocalService(Path(directory))
+            _, login = restarted.request("POST", "/api/v1/auth/login",
+                                         {"username": "restartvisitor", "password": "safe-test-pass"}, None)
+            self.assertEqual(restarted.request("POST", path, body, login["token"],
+                                               idempotency_key=key, expected_service_id=service_id), claimed)
 
     def test_rankings_battle_records_and_cash_simulation_safety(self):
         token = self.register("fighter")
