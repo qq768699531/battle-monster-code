@@ -60,7 +60,8 @@ func _progress() -> Dictionary:
 
 
 func test_quest_reward_uses_shared_paced_and_fast_grants() -> void:
-	var reward := QuestReward.new({"reward_experience": 65, "reward_money": 20}, _progress())
+	var reward := QuestReward.new({"reward_experience": 65, "reward_money": 20,
+		"reward_item": 0, "reward_item_count": 0}, _progress())
 	var first := reward.step(false)
 	assert_eq([reward.rows[0].experience_left, reward.money_left, first["done"]],
 		[61, 19, false], "任务奖励按同一节奏推进")

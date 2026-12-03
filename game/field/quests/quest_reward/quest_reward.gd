@@ -42,14 +42,14 @@ func _init(record: Dictionary, progress: Dictionary) -> void:
 	# `Field_Quest_Complete_SetResult:39-41`：`v2 = record+23`，经验加成窗口内在
 	# `BattleData+16` 落库前先 `v2 += v2 / 5`，六格进度也用加成后的 `v2 / 10`。
 	experience = StoryRuntime.experience_with_bonus(parameter,
-		int(record.get("reward_experience", 0)))
+		int(record["reward_experience"]))
 	attribute_experience = experience / ATTRIBUTE_DIVISOR
-	money = int(record.get("reward_money", 0))
+	money = int(record["reward_money"])
 	money_left = money
 	_money_before = int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
 	_build_rows(progress)
-	var item := int(record.get("reward_item", 0))
-	var count := int(record.get("reward_item_count", 0))
+	var item := int(record["reward_item"])
+	var count := int(record["reward_item_count"])
 	if item != 0 and count > 0:
 		items.append({"id": item, "count": count})
 

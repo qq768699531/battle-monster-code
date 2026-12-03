@@ -462,11 +462,11 @@ func _render() -> void:
 func _reward_text() -> String:
 	var parts := PackedStringArray()
 	parts.append("%s %d" % [_assets.text_message(Msg.SOURCE, MESSAGE_EXPERIENCE),
-		int(_record.get("reward_experience", 0))])
+		int(_record["reward_experience"])])
 	parts.append("%s %d" % [_assets.text_message(Msg.SOURCE, MESSAGE_MONEY),
-		int(_record.get("reward_money", 0))])
-	var item := int(_record.get("reward_item", 0))
+		int(_record["reward_money"])])
+	var item := int(_record["reward_item"])
 	if item != 0:
 		parts.append("%s %d×%d" % [_assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL), item,
-			int(_record.get("reward_item_count", 0))])
+			int(_record["reward_item_count"])])
 	return "  ".join(parts)
