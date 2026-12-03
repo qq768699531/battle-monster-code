@@ -9,6 +9,8 @@ extends QuestTable
 
 const ROOT := "res://content/quests/quest_set"
 const EVENT_TEXT_TABLE := "res://content/quests/quest_set/event_text.tres"
+## `Qst_stdSET` 按任务号从该来源取正文，任务页与野外详情共用。
+const QUEST_SOURCE := "qst/qstlist.fxt"
 
 
 ## 合并 `qN/quest.tres` 里的单条定义，返回可直接当 `QuestTable` 用的表。

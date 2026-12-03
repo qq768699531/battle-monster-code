@@ -459,7 +459,7 @@ func _present_monster_obtained(effect: Dictionary) -> void:
 ## （`Evt_stdPROC@0x7EC3C:462` → `Evt_msgSET@0x7CFC8:14-32`，文本源 `evt/evtlist.fxt`）、
 ## 任务页接受（`Qst_chtKeyPress@0x943A0:87` → `Qst_stdSET@0x93B34:37-43`）与任务完成
 ## （`Qst_stdComplete@0x93730:15-21`）是同一句文案，只有文本源与后缀记录不同。
-func _present_quest_set(quest_id: int, source := TextTables.QUEST_SOURCE,
+func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 		suffix_record := Msg.Id.QUEST_ACCEPT_SUFFIX) -> void:
 	if quest_id < 0 or _assets == null:
 		return
@@ -487,7 +487,7 @@ func _quest_goal_text(quest_id: int, source: String, count: int) -> String:
 func _present_quest_progress(quest_id: int, count: int, from_event: bool) -> void:
 	if quest_id < 0 or _assets == null:
 		return
-	var source := EVENT_QUEST_TEXT_SOURCE if from_event else TextTables.QUEST_SOURCE
+	var source := EVENT_QUEST_TEXT_SOURCE if from_event else QuestSet.QUEST_SOURCE
 	MessageStack.push_quest_progress(_quest_title(quest_id, source),
 		_quest_goal_text(quest_id, source, count))
 
@@ -2018,7 +2018,7 @@ func _quest_accepted(quest_id: int, _slot: int) -> void:
 
 ## 任务／事件提示记录的第一页（标题）：原生 `JC_fxtPAGE(resource, 0)`，页分隔是制表符
 ## （`JC_fntCHANGE(resource, 9, 10)` 把它换成换行，见 `Qst_stdSET@0x93B34:34`）。
-func _quest_title(quest_id: int, source := TextTables.QUEST_SOURCE) -> String:
+func _quest_title(quest_id: int, source := QuestSet.QUEST_SOURCE) -> String:
 	if _assets == null:
 		return ""
 	var payload: String = _assets.text_message(source, quest_id)
@@ -2035,7 +2035,7 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 	# 原生 `Field_Quest_Complete_SetResult@0x3E490:72-76` 先 `Item_stdAddEx`（奖励道具的
 	# 入手提示）再 `Qst_stdComplete`（「#C5」+任务标题+「(完成)」），所以先把道具提示落地再推完成提示。
 	_drain_effects()
-	_present_quest_set(quest_id, TextTables.QUEST_SOURCE, Msg.Id.QUEST_DONE)
+	_present_quest_set(quest_id, QuestSet.QUEST_SOURCE, Msg.Id.QUEST_DONE)
 	_refresh()
 
 

@@ -53,6 +53,7 @@ addons/          GUT 9.7.1（vendored，MIT）
 
 任务模型、任务槽、完成类型与加载流程现位于 `game/field/quests/quest_rules/` 和
 `game/field/quests/quest_set/`；`content/quests/quest_set/` 只保留具体条件、奖励数据、文本和事件旁白。
+任务正文来源由任务数据组装定义，通用文本表只保存文本结构。
 引擎资源目录通过通用 `Resource` 接口接收任务表，不依赖任务模型类；文本来源清单与翻译、文本结构表、
 精灵帧索引与原点、NPC 默认对白来源、玩法表路径、地图／音频／平台图像目录、世界地图表、默认事件表和动画场景路径提供者由
 `content/resource_catalog/` 注入。

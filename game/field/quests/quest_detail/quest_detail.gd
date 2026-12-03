@@ -37,7 +37,7 @@ signal accepted(quest_id: int, slot: int)
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 
-## 任务正文走 `TextTables.QUEST_SOURCE`（`qst/qstlist.fxt:<任务号>`），payload 是
+## 任务正文走 `QuestSet.QUEST_SOURCE`（`qst/qstlist.fxt:<任务号>`），payload 是
 ## 「标题 \t 说明 \t 目标 \t 关联地域号 \t 目标地域号 \t 地域名」六段（尾段可能整体缺失）。
 ## 第 4／5 段正是 `QuestMark` 的两个标记页（原生 `JC_fxtQINDEX(res, 3, n)`／`(res, 4, 0)`）。
 ## 本页自有的两处 `JC_fxt2Return`：奖励三项里原生详情页没有的标签（本移植新增的展示）。
@@ -148,9 +148,9 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	_record = table.record(id)
 	if _record.is_empty():
 		return false
-	segments = split_segments(assets.text_message(TextTables.QUEST_SOURCE, id))
+	segments = split_segments(assets.text_message(QuestSet.QUEST_SOURCE, id))
 	if segments.size() < MIN_SEGMENTS:
-		push_error("任务 %d 的 %s 正文不足 %d 段：%d" % [id, TextTables.QUEST_SOURCE, MIN_SEGMENTS, segments.size()])
+		push_error("任务 %d 的 %s 正文不足 %d 段：%d" % [id, QuestSet.QUEST_SOURCE, MIN_SEGMENTS, segments.size()])
 		return false
 	_closing = false
 	_layer = LAYER_DETAIL
