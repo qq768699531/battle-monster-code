@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from local_server import LocalService, LocalServiceServer
 
 
@@ -25,7 +26,7 @@ class LocalServiceTest(unittest.TestCase):
         cls.thread.join(timeout=3)
         cls.temporary.cleanup()
 
-    def request(self, method, path, body=None, token=None):
+    def request(self, method, path, body=None, token=None, transaction=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         headers = {}
         encoded = None
@@ -34,6 +35,8 @@ class LocalServiceTest(unittest.TestCase):
             headers["Content-Type"] = "application/json"
         if token:
             headers["Authorization"] = "Bearer " + token
+        if transaction is not None:
+            headers["Idempotency-Key"] = transaction
         connection.request(method, "/api/v1" + path, encoded, headers)
         response = connection.getresponse()
         result = json.loads(response.read())
@@ -157,6 +160,53 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 409)
         # 金币在存档里，服务端的模拟 Cash 不参与精灵市场。
         self.assertEqual(self.request("GET", "/cash", token=seller)[1]["balance"], 0)
+
+    def test_market_transactions_replay_and_reject_conflicts(self):
+        seller, buyer = self.register("txseller"), self.register("txbuyer")
+        body = {"monster": {"species": 7}, "price": 25}
+        key = "a" * 32
+        created = self.request("POST", "/market", body, seller, key)
+        self.assertEqual(created[0], 201)
+        identifier = created[1]["listing"]["id"]
+        self.assertEqual(self.request("POST", f"/market/{identifier}:buy",
+                                      token=buyer, transaction="b" * 32)[0], 200)
+        self.assertEqual(self.request("POST", "/market", body, seller, key), created)
+        self.assertEqual(self.request("POST", "/market",
+                                      {"monster": {"species": 7}, "price": 26}, seller, key)[0], 409)
+        status, transaction = self.request("GET", f"/market/transactions/{key}", token=seller)
+        self.assertEqual((status, transaction["status"], transaction["payload"]),
+                         (200, 201, created[1]))
+        self.assertEqual(self.request("GET", f"/market/transactions/{key}", token=buyer)[0], 404)
+        self.assertEqual(self.request("POST", "/market", body, seller, "bad")[0], 400)
+        collect = self.request("POST", f"/market/{identifier}:collect", token=seller,
+                               transaction="c" * 32)
+        self.assertEqual(self.request("POST", f"/market/{identifier}:collect", token=seller,
+                                      transaction="c" * 32), collect)
+        rejected = self.request("DELETE", f"/market/{identifier}", token=seller,
+                                transaction="d" * 32)
+        self.assertEqual(rejected[0], 409)
+        self.assertEqual(self.request("DELETE", f"/market/{identifier}", token=seller,
+                                      transaction="d" * 32), rejected)
+
+    def test_market_transaction_survives_restart_and_rolls_back_failed_persistence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, account = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "restarttx", "password": "safe-test-pass"}, None)
+            token = account["token"]
+            body = {"monster": {"species": 8}, "price": 30}
+            before = json.dumps(service.state, sort_keys=True)
+            with patch.object(service, "_persist", side_effect=OSError("write failed")):
+                with self.assertRaises(OSError):
+                    service.request("POST", "/api/v1/market", body, token, "", "e" * 32)
+            self.assertEqual(json.dumps(service.state, sort_keys=True), before)
+            result = service.request("POST", "/api/v1/market", body, token, "", "e" * 32)
+            restarted = LocalService(Path(directory))
+            _, login = restarted.request("POST", "/api/v1/auth/login",
+                                         {"username": "restarttx", "password": "safe-test-pass"}, None)
+            replay = restarted.request("POST", "/api/v1/market", body, login["token"], "", "e" * 32)
+            self.assertEqual(replay, result)
+            self.assertEqual(len(restarted.state["listings"]), 1)
 
     def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")

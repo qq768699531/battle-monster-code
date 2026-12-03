@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -139,6 +140,18 @@ class LocalService:
                 not isinstance(data.get("listings"), list) or \
                 not isinstance(data.get("matches"), list):
             raise RuntimeError("Local service data has an unsupported or invalid structure.")
+        transactions = data.setdefault("market_transactions", {})
+        if not isinstance(transactions, dict) or any(
+                not isinstance(owner, str) or not isinstance(records, dict) or any(
+                    not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{32}", key) or
+                    not isinstance(record, dict) or
+                    not isinstance(record.get("fingerprint"), str) or
+                    not re.fullmatch(r"[0-9a-f]{64}", record["fingerprint"]) or
+                    type(record.get("status")) is not int or
+                    not isinstance(record.get("payload"), dict)
+                    for key, record in records.items())
+                for owner, records in transactions.items()):
+            raise RuntimeError("Local service data has invalid market transactions.")
         # 旧数据文件里的未知岛只有 snapshot／likes／visits／visited／liked_by，
         # 新字段（my_visits／favorites／log）在这里补默认值；读到时补齐，不必升版本号。
         for user in data["users"].values():
@@ -282,8 +295,88 @@ class LocalService:
         return {"total": len(rows), "page": page, "limit": limit,
                 "listings": rows[start:start + limit]}
 
+    def _market_mutation(self, username: str, method: str, route: str,
+                         body: dict[str, Any], key: str | None) -> tuple[int, dict[str, Any]]:
+        if key is not None and not re.fullmatch(r"[0-9a-f]{32}", key):
+            raise ServiceError(400, "invalid_transaction", "Invalid market transaction identifier.")
+        try:
+            serialized = json.dumps([method, route, body], sort_keys=True, ensure_ascii=False,
+                                    separators=(",", ":"), allow_nan=False)
+        except (ValueError, TypeError) as error:
+            raise ServiceError(400, "invalid_input", "Market request must be valid JSON.") from error
+        fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+        transactions = self.state.get("market_transactions", {}).get(username, {})
+        existing = transactions.get(key) if key is not None else None
+        if existing is not None:
+            if existing["fingerprint"] != fingerprint:
+                raise ServiceError(409, "transaction_conflict", "Market transaction request differs.")
+            return existing["status"], copy.deepcopy(existing["payload"])
+
+        before = copy.deepcopy(self.state)
+        try:
+            try:
+                status, payload = self._apply_market_mutation(username, method, route, body)
+            except ServiceError as error:
+                if key is None:
+                    raise
+                status, payload = error.status, {"error": error.code, "message": str(error)}
+            if key is not None:
+                records = self.state.setdefault("market_transactions", {}).setdefault(username, {})
+                records[key] = {"fingerprint": fingerprint, "status": status,
+                                "payload": copy.deepcopy(payload)}
+            self._persist()
+        except Exception:
+            self.state = before
+            raise
+        return status, payload
+
+    def _apply_market_mutation(self, username: str, method: str, route: str,
+                               body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        if route == "/market" and method == "POST":
+            monster = body.get("monster")
+            if not isinstance(monster, dict) or len(json.dumps(monster)) > 16_384:
+                raise ServiceError(400, "invalid_listing", "monster must be an object under 16 KB.")
+            price = _positive_int(body.get("price"), "price", 1_000_000)
+            listing = {"id": secrets.token_hex(8), "seller": username, "monster": monster,
+                       "price": price, "status": "active", "created_at": _now()}
+            self.state["listings"].append(listing)
+            return 201, {"listing": listing}
+
+        part = route.removeprefix("/market/")
+        buying = method == "POST" and part.endswith(":buy")
+        collecting = method == "POST" and part.endswith(":collect")
+        if not (buying or collecting or method == "DELETE"):
+            raise ServiceError(404, "not_found", "Route not found.")
+        listing_id = part.rsplit(":", 1)[0] if buying or collecting else part
+        listing = next((item for item in self.state["listings"] if item["id"] == listing_id), None)
+        if listing is None:
+            raise ServiceError(404, "listing_missing", "Market listing not found.")
+        if method == "DELETE":
+            if listing["seller"] != username:
+                raise ServiceError(403, "not_owner", "Only the seller can cancel this listing.")
+            if listing["status"] != "active":
+                raise ServiceError(409, "listing_closed", "This listing is no longer active.")
+            listing["status"] = "cancelled"
+        elif collecting:
+            if listing["seller"] != username:
+                raise ServiceError(403, "not_owner", "Only the seller can collect this listing.")
+            if listing["status"] != "sold":
+                raise ServiceError(409, "listing_closed", "This listing has not been sold.")
+            if listing.get("collected"):
+                raise ServiceError(409, "already_collected", "This listing was already collected.")
+            listing["collected"] = True
+        else:
+            if listing["seller"] == username:
+                raise ServiceError(400, "self_purchase", "You cannot buy your own listing.")
+            if listing["status"] != "active":
+                raise ServiceError(409, "listing_closed", "This listing is no longer active.")
+            listing["status"] = "sold"
+            listing["buyer"] = username
+            listing["sold_at"] = _now()
+        return 200, {"listing": listing}
+
     def request(self, method: str, path: str, body: Any, token: str | None,
-                query: str = "") -> tuple[int, dict[str, Any]]:
+                query: str = "", idempotency_key: str | None = None) -> tuple[int, dict[str, Any]]:
         body = _object(body) if body is not None else {}
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
         params = parse_qs(query)
@@ -481,66 +574,14 @@ class LocalService:
                 return 200, self._market_prices(username, params)
             if route == "/market/mine" and method == "GET":
                 return 200, self._market_mine(username, params)
-            if route == "/market" and method == "POST":
-                monster = body.get("monster")
-                if not isinstance(monster, dict) or len(json.dumps(monster)) > 16_384:
-                    raise ServiceError(400, "invalid_listing", "monster must be an object under 16 KB.")
-                price = _positive_int(body.get("price"), "price", 1_000_000)
-                listing = {"id": secrets.token_hex(8), "seller": username, "monster": monster,
-                           "price": price, "status": "active", "created_at": _now()}
-                self.state["listings"].append(listing)
-                self._persist()
-                return 201, {"listing": listing}
-            if len(parts) == 2 and parts[0] == "market":
-                buying = method == "POST" and parts[1].endswith(":buy")
-                collecting = method == "POST" and parts[1].endswith(":collect")
-                listing_id = parts[1].rsplit(":", 1)[0] if buying or collecting else parts[1]
-                listing = next((item for item in self.state["listings"]
-                                if item["id"] == listing_id), None)
-                if listing is None:
-                    raise ServiceError(404, "listing_missing", "Market listing not found.")
-                if method == "DELETE":
-                    if listing["seller"] != username:
-                        raise ServiceError(403, "not_owner", "Only the seller can cancel this listing.")
-                    if listing["status"] != "active":
-                        raise ServiceError(409, "listing_closed", "This listing is no longer active.")
-                    listing["status"] = "cancelled"
-                    self._persist()
-                    return 200, {"listing": listing}
-                if collecting:
-                    # 原生 `Net_auction_4REQUEST` 在出售列表里的另一个用途：收取货款。
-                    if listing["seller"] != username:
-                        raise ServiceError(403, "not_owner", "Only the seller can collect this listing.")
-                    if listing["status"] != "sold":
-                        raise ServiceError(409, "listing_closed", "This listing has not been sold.")
-                    if listing.get("collected"):
-                        raise ServiceError(409, "already_collected", "This listing was already collected.")
-                    listing["collected"] = True
-                    self._persist()
-                    return 200, {"listing": listing}
-                if buying:
-                    if listing["seller"] == username:
-                        raise ServiceError(400, "self_purchase", "You cannot buy your own listing.")
-                    if listing["status"] != "active":
-                        raise ServiceError(409, "listing_closed", "This listing is no longer active.")
-                    # 金币在存档里（`Param_moneySET`），服务端只把挂单标成已售，精灵随回包交给买家。
-
-
-                    listing["status"] = "sold"
-                    listing["buyer"] = username
-                    listing["sold_at"] = _now()
-
-
-
-
-
-
-
-
-
-
-                    self._persist()
-                    return 200, {"listing": listing}
+            if len(parts) == 3 and parts[:2] == ["market", "transactions"] and method == "GET":
+                transaction = self.state.get("market_transactions", {}).get(username, {}).get(parts[2])
+                if transaction is None:
+                    raise ServiceError(404, "transaction_missing", "Market transaction not found.")
+                return 200, copy.deepcopy(transaction)
+            if (route == "/market" and method == "POST") or \
+                    (len(parts) == 2 and parts[0] == "market" and method in ("POST", "DELETE")):
+                return self._market_mutation(username, method, route, body, idempotency_key)
 
             island = self._island(user)
             if route == "/island" and method == "GET":
@@ -818,7 +859,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         # Web 导出的页面与本地服务不同源（游戏在 80xx，服务在 8765）：预检与
         # 实际请求都要求这些响应头，否则 Web 版永远连不上本地服务。
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Max-Age", "600")
 
@@ -851,7 +892,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             auth = self.headers.get("Authorization", "")
             token = auth[7:] if auth.startswith("Bearer ") else None
             status, response = self.server.service.request(
-                self.command, parsed.path, body, token, parsed.query)
+                self.command, parsed.path, body, token, parsed.query,
+                self.headers.get("Idempotency-Key"))
             self._send(status, response)
         except ServiceError as error:
             self._send(error.status, {"error": error.code, "message": str(error)})
