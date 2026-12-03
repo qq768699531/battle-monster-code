@@ -262,10 +262,7 @@ func initialize(continuing: bool = false) -> void:
 	# （`brain_limit` 恒 99、`brain_current` 由调用方给，事件 0x1F 那支传 0）。
 	for legacy_member: Variant in SaveData.monsters(progress):
 		if legacy_member is Dictionary:
-			if not legacy_member.has("brainCurrent"):
-				legacy_member["brainCurrent"] = MonsterTraits.BRAIN_CURRENT_INITIAL
-			if not legacy_member.has("brainLimit"):
-				legacy_member["brainLimit"] = MonsterTraits.BRAIN_LIMIT
+			migrate_legacy_monster(legacy_member)
 	# 旧版本在教程中允许存档，留下过「教程临时精灵已入包、出战队伍为空」的档；
 	# 现在教程期已禁止存档（`save_admitted()`），读档时按 `Op.ADD_MONSTER` 的入队规则补一次。
 	_party._repair_tutorial_party()

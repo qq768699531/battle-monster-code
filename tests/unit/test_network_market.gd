@@ -90,6 +90,41 @@ func test_invalid_price_response_does_not_replace_market_state() -> void:
 	assert_eq(market.pending_error.message, "市场价格响应格式无效。")
 
 
+func test_invalid_listing_response_preserves_the_whole_page() -> void:
+	var context := _context(_progress([]))
+	var market: Object = context.market_runtime
+	market.page = market.Page.BUY_ATTR
+	market.listing_rows = [{"id": "previous"}]
+	market.my_rows = [{"id": "previous"}]
+	var good := {"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 25,
+		"status": "active", "monster": _monster(4)}
+	var bad := {"id": "bbbbbbbbbbbbbbbb", "seller": "other", "price": 25,
+		"status": "active", "monster": {"species": 4}}
+	for operation in ["market-list", "market-mine"]:
+		market.waiting = true
+		market.complete(context, operation, 200, {"total": 2, "page": 1,
+			"limit": 5 if operation == "market-list" else 6, "listings": [good, bad]})
+		assert_eq(int(market.page), market.Page.BUY_ATTR)
+		assert_eq(market.pending_error.message, "市场列表响应格式无效。")
+		assert_eq(market.listing_rows, [{"id": "previous"}])
+		assert_eq(market.my_rows, [{"id": "previous"}])
+
+
+func test_legacy_listing_migrates_brain_on_a_copy_for_display() -> void:
+	var context := _context(_progress([]))
+	var market: Object = context.market_runtime
+	var legacy := _monster(4)
+	legacy.erase("brainCurrent")
+	legacy.erase("brainLimit")
+	var payload := {"total": 1.0, "page": 1.0, "limit": 5.0, "listings": [
+		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 25.0,
+			"status": "active", "monster": legacy}]}
+	market.complete(context, "market-list", 200, payload)
+	assert_eq([market.listing_rows[0].brain_current, market.listing_rows[0].brain_limit], [0, 99])
+	assert_false(legacy.has("brainCurrent"), "显示迁移不能修改收到的旧记录")
+	assert_false(legacy.has("brainLimit"))
+
+
 ## 出售候选：出战的三只不上架；传说品级按 555 拒绝。
 func test_sell_skips_party_members_and_rejects_legendary() -> void:
 	var normal := _species(0, 3, 16)
@@ -172,8 +207,8 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	var list_effect: Dictionary = context._pending_effects.back()
 	assert_eq(str(list_effect.action), "market-list", "种类页 OK 取列表")
 	assert_eq(int(list_effect.species), species, "请求带种族")
-	market.complete(context, "market-list", 200, {"total": 1, "page": 1, "listings": [
-		{"id": "abc", "seller": "other", "price": 300, "status": "active",
+	market.complete(context, "market-list", 200, {"total": 1, "page": 1, "limit": 5, "listings": [
+		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 300, "status": "active",
 			"monster": _monster(species)}]})
 	assert_eq(int(market.page), market.Page.BUY_LIST, "回包后进购买列表")
 	assert_eq(int(market.listing_rows.size()), 1, "一行在售记录")
@@ -192,7 +227,7 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	assert_eq(int(context._pending_effects.back().price), 300, "购买请求绑定确认过的价格")
 	progress.parameter.moneyBalance = 200
 	progress.monsters.append(_monster(species))
-	market.complete(context, "market-buy", 200, {"listing": {"id": "abc", "price": 300,
+	market.complete(context, "market-buy", 200, {"listing": {"id": "aaaaaaaaaaaaaaaa", "price": 300,
 		"monster": _monster(species)}})
 	assert_eq(int(progress["parameter"]["moneyBalance"]), 200, "买精灵扣款")
 	assert_eq(int(progress.monsters.size()), 2, "精灵入袋")
@@ -207,9 +242,9 @@ func test_sell_list_cancel_and_collect() -> void:
 	var market: Object = context.market_runtime
 	market.selected = 2
 	market.dispatch(context, TouchCode.Key.OK)
-	market.complete(context, "market-mine", 200, {"total": 2, "page": 1, "listings": [
-		{"id": "a", "price": 120, "status": "active", "monster": _monster(species)},
-		{"id": "s", "price": 80, "status": "sold", "buyer": "other",
+	market.complete(context, "market-mine", 200, {"total": 2, "page": 1, "limit": 6, "listings": [
+		{"id": "aaaaaaaaaaaaaaaa", "seller": "player", "price": 120, "status": "active", "monster": _monster(species)},
+		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "price": 80, "status": "sold", "buyer": "other",
 			"monster": _monster(species)}]})
 	assert_eq(int(market.page), market.Page.SELL_LIST, "回包后进出售列表")
 	market.dispatch(context, TouchCode.Key.OK)
@@ -220,7 +255,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-cancel", "选「是」发取消请求")
 	progress.monsters.append(_monster(species))
-	market.complete(context, "market-cancel", 200, {"listing": {"id": "a",
+	market.complete(context, "market-cancel", 200, {"listing": {"id": "aaaaaaaaaaaaaaaa",
 		"monster": _monster(species)}})
 	assert_eq(int(progress.monsters.size()), 1, "取消后精灵回球袋")
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "取消后重取列表")
@@ -228,8 +263,8 @@ func test_sell_list_cancel_and_collect() -> void:
 	context.modal_state = -4
 	market.run(context)
 	assert_eq(int(market.modal_id), 0, "收框后不再吞键")
-	market.complete(context, "market-mine", 200, {"total": 1, "page": 1, "listings": [
-		{"id": "s", "price": 80, "status": "sold", "buyer": "other",
+	market.complete(context, "market-mine", 200, {"total": 1, "page": 1, "limit": 6, "listings": [
+		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "price": 80, "status": "sold", "buyer": "other",
 			"monster": _monster(species)}]})
 	market.my_cursor = 0
 	market.dispatch(context, TouchCode.Key.OK)
@@ -239,7 +274,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-collect", "发收款请求")
 	progress.parameter.moneyBalance = 80
-	market.complete(context, "market-collect", 200, {"listing": {"id": "s", "price": 80}})
+	market.complete(context, "market-collect", 200, {"listing": {"id": "bbbbbbbbbbbbbbbb", "price": 80}})
 	assert_eq(Story.money_of(progress), 80, "货款进存档金币")
 	var paint := {}
 	market.paint_page(paint)

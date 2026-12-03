@@ -181,6 +181,25 @@ static func _integer_array(value: Variant, size: int) -> bool:
 		func(n: Variant) -> bool: return n is int)
 
 
+static func valid_monster(value: Variant) -> bool:
+	if not value is Dictionary or not _uint(value.get("species")) or \
+			not _uint(value.get("level"), 99) or not _integer_array(value.get("nativeArguments"), 5):
+		return false
+	for pair in [["nickname", 6], ["hp", 65535], ["sp", 127],
+			["brainCurrent", 255], ["brainLimit", 255]]:
+		if value.has(pair[0]) and not _uint(value[pair[0]], pair[1]):
+			return false
+	return not value.has("experience") or _uint(value["experience"], 2147483647)
+
+
+## 旧文件可缺少这两项；与进入野外时的迁移使用同一份原生建球初值。
+static func migrate_legacy_monster(record: Dictionary) -> void:
+	if not record.has("brainCurrent"):
+		record["brainCurrent"] = MonsterTraits.BRAIN_CURRENT_INITIAL
+	if not record.has("brainLimit"):
+		record["brainLimit"] = MonsterTraits.BRAIN_LIMIT
+
+
 static func validate_progress(value: Variant, slot: int) -> bool:
 	if not value is Dictionary or slot not in [0, 1]:
 		return false
@@ -283,14 +302,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if not monsters is Array or monsters.size() > monster_cap:
 		return false
 	for m: Variant in monsters:
-		if not m is Dictionary or not _uint(m.get("species")) or not _uint(m.get("level"), 99) or \
-				not _integer_array(m.get("nativeArguments"), 5):
-			return false
-		for pair in [["nickname", 6], ["hp", 65535], ["sp", 127],
-				["brainCurrent", 255], ["brainLimit", 255]]:
-			if m.has(pair[0]) and not _uint(m[pair[0]], pair[1]):
-				return false
-		if m.has("experience") and not _uint(m["experience"], 2147483647):
+		if not valid_monster(m):
 			return false
 	if p.has("partyOrder"):
 		var order: Variant = p["partyOrder"]

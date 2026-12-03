@@ -27,6 +27,7 @@ extends RefCounted
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 
 ## 原生 `ONLINE_STATE_AUCTION_*`（13–18）六页。
 enum Page {
@@ -468,11 +469,17 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			kind_cursor = 0
 			kind_scroll = 0
 		"market-list":
-			_apply_list(payload)
+			if not _apply_list(payload):
+				pending_error = {"message": "市场列表响应格式无效。"}
+				context.window_state = 1
+				return
 			listing_cursor = 0
 			page = Page.BUY_LIST
 		"market-mine":
-			_apply_mine(payload)
+			if not _apply_mine(payload):
+				pending_error = {"message": "市场列表响应格式无效。"}
+				context.window_state = 1
+				return
 			my_cursor = 0
 			page = Page.SELL_LIST
 		"market-create":
@@ -503,19 +510,27 @@ func _apply_prices(payload: Dictionary) -> bool:
 	return true
 
 
-func _apply_list(payload: Dictionary) -> void:
-	listing_rows = _rows(payload, true)
-	listing_total = maxi(_integer(payload.get("total"), listing_rows.size()), listing_rows.size())
-	listing_page = clampi(_integer(payload.get("page"), listing_page), 1,
+func _apply_list(payload: Dictionary) -> bool:
+	var parsed: Variant = _rows(payload, true)
+	if parsed == null:
+		return false
+	listing_rows = parsed.rows
+	listing_total = parsed.total
+	listing_page = clampi(parsed.page, 1,
 		_page_count(listing_total, BUY_PAGE_SIZE))
 	listing_cursor = clampi(listing_cursor, 0, maxi(listing_rows.size() - 1, 0))
+	return true
 
 
-func _apply_mine(payload: Dictionary) -> void:
-	my_rows = _rows(payload, false)
-	my_total = maxi(_integer(payload.get("total"), my_rows.size()), my_rows.size())
-	my_page = clampi(_integer(payload.get("page"), my_page), 1, _page_count(my_total, SELL_PAGE_SIZE))
+func _apply_mine(payload: Dictionary) -> bool:
+	var parsed: Variant = _rows(payload, false)
+	if parsed == null:
+		return false
+	my_rows = parsed.rows
+	my_total = parsed.total
+	my_page = clampi(parsed.page, 1, _page_count(my_total, SELL_PAGE_SIZE))
 	my_cursor = clampi(my_cursor, 0, maxi(my_rows.size() - 1, 0))
+	return true
 
 
 ## 宿主已完成存档结算或保留待确认事务；这里只更新页面状态。
@@ -709,33 +724,45 @@ static func _definition(species: int) -> MonsterDefinition:
 
 
 ## 服务端回包的一页记录 → 页面用的行数据（只留绘制与购买需要的字段）。
-static func _rows(payload: Dictionary, buying: bool) -> Array:
+static func _rows(payload: Dictionary, buying: bool) -> Variant:
+	var normalized: Dictionary = Story.normalize_integer_types(payload)
+	var listings: Variant = normalized.get("listings")
+	var total: Variant = normalized.get("total")
+	var page_number: Variant = normalized.get("page")
+	var limit: Variant = normalized.get("limit")
+	var page_size: int = BUY_PAGE_SIZE if buying else SELL_PAGE_SIZE
+	if not listings is Array or not total is int or total < 0 or \
+			not page_number is int or page_number < 1 or limit != page_size or \
+			listings.size() > page_size or listings.size() > total:
+		return null
 	var result: Array = []
-	var listings: Variant = payload.get("listings", [])
-	if not listings is Array:
-		return result
+	var seen := {}
 	for entry: Variant in listings:
-		if not entry is Dictionary:
-			continue
-		var monster: Variant = entry.get("monster", {})
-		if not monster is Dictionary:
-			continue
+		if not entry is Dictionary or not MarketTransaction._hex(entry.get("id"), 16) or \
+				seen.has(entry.id) or not entry.get("seller") is String or entry.seller.is_empty() or \
+				not entry.get("price") is int or entry.price <= 0 or entry.price > 1000000 or \
+				entry.get("status") not in (["active"] if buying else ["active", "sold"]) or \
+				(entry.status == "sold" and \
+				(not entry.get("buyer") is String or entry.buyer.is_empty())) or \
+				not Story.valid_monster(entry.get("monster")):
+			return null
+		seen[entry.id] = true
+		var monster: Dictionary = entry.monster
+		Story.migrate_legacy_monster(monster)
 		var row := {
-			"id": str(entry.get("id", "")),
-			"price": _integer(entry.get("price"), 0),
-			"seller": str(entry.get("seller", "")),
-			"status": str(entry.get("status", "")),
-			"on_sale": str(entry.get("status", "")) != "sold",
+			"id": entry.id,
+			"price": entry.price,
+			"seller": entry.seller,
+			"status": entry.status,
+			"on_sale": entry.status != "sold",
 			"buyer": str(entry.get("buyer", "")),
-			"species": _species(monster),
-			"level": _level(monster),
-			"brain_current": _integer(monster.get("brainCurrent"), -1),
-			"brain_limit": _integer(monster.get("brainLimit"), -1),
+			"species": monster.species,
+			"level": monster.level,
+			"brain_current": monster.brainCurrent,
+			"brain_limit": monster.brainLimit,
 		}
-		if buying and int(row.price) <= 0:
-			continue
 		result.append(row)
-	return result
+	return {"rows": result, "total": total, "page": page_number}
 
 
 static func _species(record: Dictionary) -> int:
