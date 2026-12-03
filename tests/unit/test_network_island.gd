@@ -5,6 +5,8 @@ extends "res://tests/unit/gut_case.gd"
 
 const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const IslandRulesConfig = preload(
+	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const IslandId = preload("res://engine/data/island_id/island_id.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
@@ -344,8 +346,8 @@ func test_island_shelf_maps_item_groups_to_the_stock() -> void:
 
 
 func test_island_rules_are_loaded_from_content() -> void:
-	var original: IslandRules = AssetCatalog.island_rules
-	var rules: IslandRules = original.duplicate(true) as IslandRules
+	var original: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
+	var rules: IslandRulesConfig = original.duplicate(true) as IslandRulesConfig
 	rules.map_first = 200
 	rules.map_last = 201
 	rules.day_shift_seconds = 0

@@ -7,6 +7,8 @@ const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
+const IslandRulesConfig = preload(
+	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted
@@ -59,6 +61,7 @@ class FixtureNpcCatalog:
 func _new_catalog() -> ResourceCatalog:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
 	catalog.mastery_species_validator = BookRecords
+	catalog.island_rules_validator = IslandRulesConfig
 	return catalog
 
 
@@ -84,13 +87,24 @@ func test_invalid_mix_stone_scale_is_reported() -> void:
 
 func test_invalid_island_rules_are_reported() -> void:
 	var catalog := _new_catalog()
-	var rules: IslandRules = AssetCatalog.island_rules.duplicate(true) as IslandRules
+	var rules: IslandRulesConfig = AssetCatalog.island_rules.duplicate(true) as IslandRulesConfig
 	rules.stock_size = 0
 	catalog.island_rules = rules
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(), ["Invalid island rules: 未知岛货架数量无效"],
 		"无效的未知岛配置会在启动时明确报告")
 	assert_push_error("Invalid island rules: 未知岛货架数量无效")
+	catalog.free()
+
+
+func test_missing_island_rules_validator_is_reported() -> void:
+	var catalog: ResourceCatalog = ResourceCatalog.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog._ready()
+	assert_eq(catalog.get_startup_errors(),
+		["Invalid island rules: Island rules validator must implement validate_island_rules(rules)"],
+		"缺少游戏层岛屿规则校验器时明确报告")
+	assert_push_error("Invalid island rules: Island rules validator must implement validate_island_rules(rules)")
 	catalog.free()
 
 
@@ -109,6 +123,7 @@ func test_invalid_mastery_species_are_reported() -> void:
 func test_missing_mastery_species_validator_is_reported() -> void:
 	var catalog: ResourceCatalog = ResourceCatalog.new()
 	catalog.island_rules = AssetCatalog.island_rules
+	catalog.island_rules_validator = IslandRulesConfig
 	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
 	catalog._ready()
 	assert_eq(catalog.get_startup_errors(),

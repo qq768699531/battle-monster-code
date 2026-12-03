@@ -3,7 +3,6 @@ extends Node
 ## 启动时注册 zh_CN 翻译资源，退出时移除。
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
-const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
@@ -47,7 +46,8 @@ const CELL := 16.0
 @export var wild_skill_tables: Resource
 @export var box_drop_tables: Resource
 @export var music_rules: Resource
-@export var island_rules: IslandRules
+@export var island_rules: Resource
+@export var island_rules_validator: Script
 ## `Game_Character_Select_init` 的流派候选物种：每类最后一只，顺序对应图鉴类别。
 @export var mastery_species_ids: Array[int] = []
 ## 流派候选编号的游戏规则由内容组装注入的校验脚本负责。
@@ -91,7 +91,7 @@ var _sprite_frames_loaded := false
 ## 动画全部是 `scenes/monsters`、`scenes/actors`、`scenes/ani` 下的动画 Scene、
 ## 任务与事件文本由注入的提供者装载，其他文本按配置的前缀表装载（颜色与换行随正文保存在翻译资源里）、
 ## 玩法表按配置合并成 `GameplayData`、平台图标按配置目录与相对路径查找、
-## 音频按编号扫 `audio/ogg`，未知岛规则由 `IslandRules` 配置并在启动时校验。
+## 音频按编号扫 `audio/ogg`，未知岛规则与校验器由组装层注入。
 func _ready() -> void:
 	for stone_id: int in monster_mix_stone_scales:
 		if stone_id < 0 or stone_id >= ItemKind.ID_SCALE or monster_mix_stone_scales[stone_id] <= 0:
@@ -112,7 +112,7 @@ func _ready() -> void:
 	if island_rules == null:
 		_report_error("Island rules are not configured")
 		return
-	var island_error := island_rules.validation_error()
+	var island_error := _island_rules_validation_error()
 	if not island_error.is_empty():
 		_report_error("Invalid island rules: %s" % island_error)
 		return
@@ -583,6 +583,16 @@ func load_quest_table() -> Resource:
 ## 返回副本，调用方可以构造效果数据而不修改共享内容配置。
 func mastery_species_choices() -> Array[int]:
 	return mastery_species_ids.duplicate()
+
+
+func _island_rules_validation_error() -> String:
+	if island_rules_validator == null or \
+			not island_rules_validator.has_method("validate_island_rules"):
+		return "Island rules validator must implement validate_island_rules(rules)"
+	var error: Variant = island_rules_validator.call("validate_island_rules", island_rules)
+	if not error is String:
+		return "Island rules validator returned an invalid result"
+	return error
 
 
 func _mastery_species_validation_error() -> String:

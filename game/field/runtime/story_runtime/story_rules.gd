@@ -1,9 +1,9 @@
 extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
-const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
+const IslandRulesConfig = preload("res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
-## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的 IslandRules 读取。
+## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
 ## 上游是 `story_defs.gd`（常量、枚举、模型 preload）；宿主 `StoryRuntime` 继承本类，
 ## 因此外部既有的 `StoryRuntime.initial_progress()／validate_progress()／shop_buy_price()` 调用点不变。
 ## 进度表字段口径见各函数注释；改字段必须同时改 `validate_progress`。
@@ -362,14 +362,14 @@ static func _new_actor(id: int, x: int, y: int) -> Dictionary:
 
 ## 未知岛的日界：原生 `Game_saveIsRefresh` 把时间 +12 小时后取日期再比，跨天即刷新。
 static func island_day(unix_seconds: float) -> int:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	return floori((unix_seconds + rules.day_shift_seconds) / float(rules.day_seconds))
 
 
 ## 地图号是否落在未知岛岛群（m97..m121）里。岛图在野外一律不写盘，口径见
 ## `StoryRuntime.on_island_map()`。
 static func is_island_map(map_id: int) -> bool:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	return map_id >= rules.map_first and map_id <= rules.map_last
 
 
@@ -378,7 +378,7 @@ static func is_island_map(map_id: int) -> bool:
 ## （= `type * 1000 + index`），与背包／商店同一套键。`roll` 收一个上限、返回 0..limit-1，
 ## 测试可以注入固定序列。
 static func island_stock(items: Array, roll: Callable) -> Dictionary:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var pools := _island_pools(items, rules)
 	return {"equipment": _island_pick(pools["equipment"], rules.stock_size, roll),
 		"books": _island_pick(pools["books"], rules.stock_size, roll)}
@@ -386,7 +386,7 @@ static func island_stock(items: Array, roll: Callable) -> Dictionary:
 
 ## 货架的两份候选池：`Game_saveRefresh` 第一段从第 2 组抽装备（`rand()%60` 选索引），
 ## 第二段遍历技能书组、只把配置品级的书收进候选表。
-static func _island_pools(items: Array, rules: IslandRules) -> Dictionary:
+static func _island_pools(items: Array, rules: IslandRulesConfig) -> Dictionary:
 	var equipment: Array[int] = []
 	var books: Array[int] = []
 	for record: Variant in items:
@@ -458,7 +458,7 @@ static func remove_monster_at(progress: Dictionary, index: int) -> Dictionary:
 ## 刷新做两件事：25 张岛图的宝箱恢复成「存在」（从 `openedBoxes` 里清掉）、两组货架重掷。
 ## 返回是否真的刷新了（调用方据此写盘，与原版刷完就存档一致）。
 static func refresh_island(progress: Dictionary, day: int, items: Array, roll: Callable) -> bool:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var same_day := int(progress.get("islandDay", 0)) == day
 	# 同一天还要再看一眼货架本身：旧版把没有购买价的技能书也收进了候选表，存档里因此可能留着
 	# 「按今天的规则抽不出来」的书（进店只能拒绝成交）。这类数据违反抽表规则，按今天的规则重掷；
@@ -479,7 +479,7 @@ static func refresh_island(progress: Dictionary, day: int, items: Array, roll: C
 
 ## 存档里的两组货架是不是当前规则能掷出来的：都在件数上限内，且每件都在候选池里。
 ## 目录没载入（候选池为空）时判不出真伪，按有效处理，别把有效货架清空。
-static func _island_stock_matches(stock: Variant, items: Array, rules: IslandRules) -> bool:
+static func _island_stock_matches(stock: Variant, items: Array, rules: IslandRulesConfig) -> bool:
 	var pools := _island_pools(items, rules)
 	var equipment_pool: Array = pools["equipment"]
 	var book_pool: Array = pools["books"]
@@ -501,7 +501,7 @@ static func _island_stock_matches(stock: Variant, items: Array, rules: IslandRul
 ## 进岛后岛群内部可以相互通行：原生 `Map_warpIsEnable` 只拦「没开放」的目标图，而 m97..m121
 ## 只能从未知岛内部到达，所以进岛时一并置为开放（进出城镇仍走剧情开放那一套）。
 static func enable_island_cluster(progress: Dictionary) -> void:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var enabled: Variant = progress.get("warpEnabled", {})
 	if not enabled is Dictionary:
 		enabled = {}
@@ -512,7 +512,7 @@ static func enable_island_cluster(progress: Dictionary) -> void:
 ## 原生 `Map_boxSetData`：进岛时用下发的 25 位覆盖 97..121 的宝箱状态（bit=1 = 已取走），
 ## 岛群以外的地图保持本地记录。岛主自己的位图也是这样从服务器回来的。
 static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var kept: Array = []
 	for entry: Variant in progress.get("openedBoxes", []):
 		var map_id := int(entry)
@@ -527,7 +527,7 @@ static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
 ## 逐条 `Item_stdSet`。这里的 `group` 是**货架组号**（`shops.tres` / `buy_groups()`：1 = 装备、3 = 技能书），
 ## 不是道具的 `type`（2／4）；其它组返回空数组。
 static func island_shelf(stock: Dictionary, group: int) -> Array:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var key := ""
 	if group == rules.shelf_group_equipment:
 		key = "equipment"
@@ -542,7 +542,7 @@ static func island_shelf(stock: Dictionary, group: int) -> Array:
 ## 原生 `Map_boxGetData`：25 位（id 97..121 → bit 0..24，低位先），bit=1 表示该图宝箱
 ## 「已取走／不存在」。`Map_boxSetData` 对 100/101/102 强制记成不存在，这里照拄。
 static func island_box_bitmap(progress: Dictionary) -> int:
-	var rules: IslandRules = _island_config()
+	var rules: IslandRulesConfig = _island_config()
 	var opened: Dictionary = {}
 	for entry: Variant in progress.get("openedBoxes", []):
 		opened[int(entry)] = true
@@ -554,8 +554,8 @@ static func island_box_bitmap(progress: Dictionary) -> int:
 	return bits
 
 
-static func _island_config() -> IslandRules:
-	return AssetCatalog.island_rules
+static func _island_config() -> IslandRulesConfig:
+	return AssetCatalog.island_rules as IslandRulesConfig
 
 
 ## 把存档里的主角直接摆到某张图的某个格子（进未知岛这类「读档时就落在别的地图」的用法）。

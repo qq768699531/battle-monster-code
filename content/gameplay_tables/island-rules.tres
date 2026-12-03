@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="IslandRules" format=3]
+[gd_resource type="Resource" script_class="UnknownIslandRules" format=3]
 
-[ext_resource type="Script" path="res://engine/data/island_rules/island_rules.gd" id="1"]
+[ext_resource type="Script" path="res://game/field/runtime/story_runtime/island_rules/island_rules.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

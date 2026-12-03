@@ -5,6 +5,8 @@ const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.
 const FieldMap = preload("res://game/field/map/map.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
+const IslandRulesConfig = preload(
+	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -631,9 +633,10 @@ func test_island_map_rejects_saving() -> void:
 	var story = _story(_provider([]))
 	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
 	assert_true(story.save_admitted() and not story.on_island_map(), "城镇里存档准入门是开的")
-	Story.place_hero(story.progress, AssetCatalog.island_rules.map_first, Vector2i(15, 13))
+	var island_rules: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
+	Story.place_hero(story.progress, island_rules.map_first, Vector2i(15, 13))
 	assert_true(story.on_island_map(), "落在 m97（未知岛1）就关掉存档准入门")
-	story.progress["mapId"] = AssetCatalog.island_rules.map_last + 1
+	story.progress["mapId"] = island_rules.map_last + 1
 	assert_false(story.on_island_map(), "岛群外的地图像 122 仍可存档")
 
 
