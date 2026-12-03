@@ -8,7 +8,7 @@ extends "res://tests/unit/gut_case.gd"
 const ConfirmationScene = preload("res://game/menu/status/status_confirmation/status_confirmation.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
 func _visible_glyphs(number: Control) -> int:

@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_defs.gd"
+extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 
@@ -90,6 +90,16 @@ static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictiona
 		"islandStock": {},
 		"guildCode": GUILD_CODE_INITIAL,
 		"playedTimeMs": 0,
+	}
+
+
+static func save_summary(slot: int, progress: Dictionary) -> Dictionary:
+	return {
+		"slot": slot,
+		"mapId": progress["mapId"],
+		"quest": progress["quest"],
+		"eventId": progress["eventId"],
+		"level": progress["parameter"]["level"],
 	}
 
 

@@ -4,7 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## `Sell_List` 六页）：状态机、买卖对存档的改动与页面几何。
 
 const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuView = preload("res://game/prime/pages/market_view/market_view.gd")
 const SellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
 const BuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_attr_regions.gd")

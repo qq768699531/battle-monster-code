@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 队伍与初始精灵：入包／入队、教程存档修复、流派 → 初始精灵的两级选择、补血与复活。
 ## 链路：opcode 31（`Ball_stdAddEx`）→ `_add_monster()`；opcode 32 的两级选择 →

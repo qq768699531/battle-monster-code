@@ -31,7 +31,7 @@ engine/ui/theme/
 | 目录 | 用途 |
 | --- | --- |
 | `engine/ui/` | 通用界面组件（窗框、数字、标签、消息栈、触控、主题等），每个目录内场景+脚本+图集同层 |
-| `engine/data/` | 资源访问、索引与存档基础设施；当前还混有应迁入 `game/` 的本作规则（如 `story`、任务、养成） |
+| `engine/data/` | 资源访问、索引与存档基础设施；当前还混有应迁入 `game/` 的任务、养成等本作规则 |
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
@@ -43,7 +43,7 @@ engine/ui/theme/
 
 音频目录在 `content/resource_catalog/resource_catalog.tscn` 配置；资源目录首次读取后缓存音频编号和流。
 
-脚本与场景同级：共享脚本也有同名目录（`engine/data/story/story.gd`）。
+脚本与场景同级：剧情运行时也按功能模块同目录组织（`game/field/runtime/story_runtime/story.gd`）。
 
 ## 入库范围
 

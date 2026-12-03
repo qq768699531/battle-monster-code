@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 地图运行时状态：滤镜、全屏特效、通行矩形、事件物件表、NPC 记录、物件暂停。
 ## 这些表都在存档／事件表里（原生 `MapData.reserved_0x152`、`ParamData` 的物件表），

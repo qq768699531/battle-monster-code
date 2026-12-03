@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")

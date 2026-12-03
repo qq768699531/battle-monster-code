@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_defs.gd"
+extends "res://game/field/runtime/story_runtime/story_defs.gd"
 
 const MusicRules = preload("res://engine/data/music_rules/music_rules.gd")
 

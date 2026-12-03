@@ -12,7 +12,7 @@ signal effect_requested(resource_id: int)
 ## 未知岛的每日宝箱被打开（原生 `Field_Box_mRun` 相位 5 发 293 的时机）：启动层据此上报。
 signal island_box_opened(map_id: int)
 
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")

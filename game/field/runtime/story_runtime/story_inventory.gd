@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 背包与商店：入包／删包（含堆叠与上限）、买卖、旅店、宝箱、采集、捕获。
 ## 入口统一走 `_add_inventory_item()`：入库 → 任务清点 → 获得提示；事件与战斗共用同一条规则，

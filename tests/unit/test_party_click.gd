@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## PARTY 页：鼠标第一次点精灵只移光标，再次点当前格才打开动作菜单。
 
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
 func test_party_second_click_opens_actions() -> void:

@@ -4,7 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 等级换算与页面几何。
 
 const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const IslandId = preload("res://engine/data/island_id/island_id.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")

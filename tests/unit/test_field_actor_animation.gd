@@ -6,7 +6,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 剧情动作号是 `100 + p[1]`，所以表里用完整动作号（小丑的 104／113 就是 p[1] = 4／13）。
 
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 

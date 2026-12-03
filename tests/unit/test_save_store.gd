@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Store = preload("res://engine/data/save_store/save_store.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
 func _cleanup(path: String) -> void:
@@ -19,7 +19,8 @@ func _cleanup(path: String) -> void:
 ## 目录不存在时要先建出来（不能把「还没建目录」当成空间不足）。
 func test_storage_check_creates_the_directory_and_writes_a_save_sized_block() -> void:
 	var directory := "user://storage-check-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	var store := Store.new(directory)
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	assert_eq(store.check_storage(), OK, "目录不存在时也能完成写入探测")
 	# 原先这里把 check_storage() 再 assert 一遍，只是重跑一次同样的探测；改成检查它真的收了尾。
 	var leftovers: PackedStringArray = DirAccess.get_files_at(directory)
@@ -34,7 +35,8 @@ func test_storage_check_reports_an_unwritable_directory() -> void:
 	var file := FileAccess.open(blocker, FileAccess.WRITE)
 	file.store_string("x")
 	file.close()
-	var store := Store.new(blocker)
+	var store := Store.new(blocker, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	assert_ne(store.check_storage(), OK, "目录不可写时返回错误")
 	assert_eq(store.directory, blocker, "报错时也不换存档目录")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocker))
@@ -43,7 +45,8 @@ func test_storage_check_reports_an_unwritable_directory() -> void:
 func test_legacy_suite() -> void:
 	var directory := "user://native-save-store-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
-	var store := Store.new(directory)
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	var state: Dictionary = Story.initial_progress(0, 0)
 	state["quest"] = 100
 	state["actors"][0]["x"] = 8.5
@@ -53,6 +56,7 @@ func test_legacy_suite() -> void:
 	var loaded: Dictionary = store.load_slot(0)
 	assert_true(saved and loaded["occupied"] and loaded["status"] == "ready" and
 		loaded["progress"] == state, "native save round trip")
+	assert_eq(loaded["summary"], Story.save_summary(0, state), "game save summary is injected")
 	assert_true(store.save(0, Story.initial_progress(1, 0)) == ERR_INVALID_DATA and
 		store.load_slot(0)["progress"] == state, "wrong slot write rejected")
 	_cleanup(directory)

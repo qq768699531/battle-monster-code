@@ -28,7 +28,7 @@ extends RefCounted
 ## 那份只读详情窗与队伍页的 `party_detail` 是同一个原生组件，市场这里不需要它也能完成交易。
 
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 
 ## 原生 `ONLINE_STATE_AUCTION_*`（13–18）六页。

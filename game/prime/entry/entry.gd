@@ -20,7 +20,7 @@ const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
@@ -101,7 +101,8 @@ func _ready() -> void:
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
 	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
-	_save_store = SaveStore.new()
+	_save_store = SaveStore.new("user://", Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。
 	var migrated := UserDirMigration.migrate()
 	if migrated > 0:

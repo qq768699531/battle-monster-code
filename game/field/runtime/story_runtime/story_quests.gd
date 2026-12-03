@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 任务槽：推进计数、清点触发、奖励入账、槽视图。
 ## 槽数据是 `progress["quests"]`（原生 `ParamData.quests`），视图句柄见 `quest_log()`；

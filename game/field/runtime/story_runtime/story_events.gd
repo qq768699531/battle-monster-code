@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 事件链状态机：触发条件判定、记录推进、等待／挂起与效果完成。
 ## 链路：`pump()` 读当前记录 → `_trigger()` 判首记录 → 指令分派 → `_schedule()` 挂起 →

@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## PARTY 丢弃：动作菜单选「丢弃」后开确认框，确认「是」删除非出战成员。
 
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
 func test_party_discard_opens_and_removes_member() -> void:

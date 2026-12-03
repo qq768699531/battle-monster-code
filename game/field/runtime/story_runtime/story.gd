@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 class_name StoryRuntime
 
 ## 原生事件链的运行时宿主：状态、初始化、公共门面。
@@ -15,14 +15,14 @@ class_name StoryRuntime
 
 # ---- 依赖 ----
 
-const StoryMusic = preload("res://engine/data/story/story_music.gd")
-const StoryActors = preload("res://engine/data/story/story_actors.gd")
-const StoryEvents = preload("res://engine/data/story/story_events.gd")
-const StoryInstructions = preload("res://engine/data/story/story_instructions.gd")
-const StoryMap = preload("res://engine/data/story/story_map_state.gd")
-const StoryParty = preload("res://engine/data/story/story_party.gd")
-const StoryInventory = preload("res://engine/data/story/story_inventory.gd")
-const StoryQuests = preload("res://engine/data/story/story_quests.gd")
+const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
+const StoryActors = preload("res://game/field/runtime/story_runtime/story_actors.gd")
+const StoryEvents = preload("res://game/field/runtime/story_runtime/story_events.gd")
+const StoryInstructions = preload("res://game/field/runtime/story_runtime/story_instructions.gd")
+const StoryMap = preload("res://game/field/runtime/story_runtime/story_map_state.gd")
+const StoryParty = preload("res://game/field/runtime/story_runtime/story_party.gd")
+const StoryInventory = preload("res://game/field/runtime/story_runtime/story_inventory.gd")
+const StoryQuests = preload("res://game/field/runtime/story_runtime/story_quests.gd")
 
 
 # ---- 状态 ----

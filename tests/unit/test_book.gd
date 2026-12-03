@@ -9,7 +9,7 @@ extends "res://tests/unit/gut_case.gd"
 const BookScene = preload("res://game/menu/book/book.tscn")
 const BookRecords = preload("res://engine/data/book_records/book_records.gd")
 const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
 
 

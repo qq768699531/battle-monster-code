@@ -2,9 +2,8 @@ extends RefCounted
 
 ## Two independent native ConfigFile slots. The directory must already exist.
 ## load_slot returns an envelope: status (empty/ready/error), occupied, error,
-## progress, and summary. Only empty slots get StoryRuntime.initial_progress().
+## progress, and summary. Game-specific defaults, validation and summary are injected by the caller.
 ## Errors remain occupied and save refuses to overwrite them.
-const Story = preload("res://engine/data/story/story.gd")
 ## 两份原生 ConfigFile 存档槽。存档只写 `user://`（%APPDATA%\Godot\app_userdata\<project>），
 ## 与编辑器共用同一批档，不往可执行文件旁边写。
 const FORMAT := "battlemonster.native-save"
@@ -15,9 +14,17 @@ const STORAGE_RETRY_DELAY_MSEC := 40
 
 var directory: String
 
+var _initial_progress: Callable
+var _validate_progress: Callable
+var _summarize_progress: Callable
 
-func _init(save_directory: String = "user://") -> void:
+
+func _init(save_directory: String, initial_progress: Callable,
+		validate_progress: Callable, summarize_progress: Callable) -> void:
 	directory = save_directory
+	_initial_progress = initial_progress
+	_validate_progress = validate_progress
+	_summarize_progress = summarize_progress
 
 
 func slot_path(slot: int) -> String:
@@ -27,10 +34,7 @@ func slot_path(slot: int) -> String:
 func _result(slot: int, status: String, error: int, progress: Dictionary = {}) -> Dictionary:
 	var summary := {}
 	if status == "ready":
-		summary = {
-			"slot": slot, "mapId": progress["mapId"], "quest": progress["quest"],
-			"eventId": progress["eventId"], "level": progress["parameter"]["level"],
-		}
+		summary = _summarize_progress.call(slot, progress)
 	return {
 		"slot": slot, "status": status, "occupied": status != "empty",
 		"error": error, "progress": progress, "summary": summary,
@@ -47,7 +51,7 @@ func _read(path: String, slot: int) -> Dictionary:
 			config.get_value("save", "slot", null) != slot:
 		return _result(slot, "error", ERR_INVALID_DATA)
 	var progress: Variant = config.get_value("save", "progress", null)
-	if not Story.validate_progress(progress, slot):
+	if not _validate_progress.call(progress, slot):
 		return _result(slot, "error", ERR_INVALID_DATA)
 	return _result(slot, "ready", OK, progress.duplicate(true))
 
@@ -62,7 +66,11 @@ func load_slot(slot: int) -> Dictionary:
 	if folder.dir_exists(filename):
 		return _result(slot, "error", ERR_FILE_CANT_READ)
 	if not folder.file_exists(filename):
-		return _result(slot, "empty", OK, Story.initial_progress(slot))
+		var progress: Variant = _initial_progress.call(slot)
+		if not progress is Dictionary:
+			push_error("SaveStore initial progress provider must return a Dictionary")
+			return _result(slot, "error", ERR_INVALID_DATA)
+		return _result(slot, "empty", OK, progress)
 	return _read(slot_path(slot), slot)
 
 
@@ -153,7 +161,7 @@ func _probe_write(path: String) -> int:
 func save(slot: int, progress: Dictionary) -> int:
 	if slot not in [0, 1]:
 		return ERR_INVALID_PARAMETER
-	if not Story.validate_progress(progress, slot):
+	if not _validate_progress.call(progress, slot):
 		return ERR_INVALID_DATA
 	var existing := load_slot(slot)
 	if existing["status"] == "error":

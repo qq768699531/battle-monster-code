@@ -1,10 +1,10 @@
 extends "res://tests/unit/gut_case.gd"
 
-const Story = preload("res://engine/data/story/story.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const FieldMap = preload("res://game/field/map/map.gd")
 const WorldResources = preload("res://engine/data/world_resources/world_resources.gd")
-const StoryMusic = preload("res://engine/data/story/story_music.gd")
+const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
 const SaveData = preload("res://engine/data/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")

@@ -1,4 +1,4 @@
-extends "res://engine/data/story/story_rules.gd"
+extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## opcode 指令分派：原生 `Evt_stdPROC` 的 case 表。
 ## `_instruction()` 只按 opcode 数值顺序把记录转给 `_op_*()`；每条指令的参数解析、校验与
