@@ -218,6 +218,42 @@ class LocalServiceTest(unittest.TestCase):
             self.assertEqual(replay, result)
             self.assertEqual(len(restarted.state["listings"]), 1)
 
+    def test_failed_nonmarket_mutations_do_not_leak_into_later_saves(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, account = service.request("POST", "/api/v1/auth/register",
+                                         {"username": "rollback", "password": "safe-test-pass"}, None)
+            token = account["token"]
+            original = json.dumps(service.state, sort_keys=True)
+            with self.assertRaises(ServiceError):
+                service.request("PUT", "/api/v1/island",
+                                {"snapshot": {"level": 3}, "boxes": 1 << 26}, token)
+            self.assertEqual(json.dumps(service.state, sort_keys=True), original)
+            with patch.object(service, "_persist", side_effect=OSError("write failed")):
+                with self.assertRaises(OSError):
+                    service.request("PUT", "/api/v1/saves/0", {"save": {"level": 7}}, token)
+                with self.assertRaises(OSError):
+                    service.request("POST", "/api/v1/auth/register",
+                                    {"username": "failed", "password": "safe-test-pass"}, None)
+            self.assertEqual(json.dumps(service.state, sort_keys=True), original)
+            service.request("PUT", "/api/v1/profile", {"display_name": "ok"}, token)
+            restarted = LocalService(Path(directory))
+            self.assertNotIn("failed", restarted.state["users"])
+            user = restarted.state["users"]["rollback"]
+            self.assertEqual(user["saves"], {})
+            self.assertIsNone(user["island"]["snapshot"])
+
+    def test_response_failure_after_persistence_keeps_committed_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            with patch.object(service, "_public_user", side_effect=RuntimeError("response failed")):
+                with self.assertRaises(RuntimeError):
+                    service.request("POST", "/api/v1/auth/register",
+                                    {"username": "committed", "password": "safe-test-pass"}, None)
+            restarted = LocalService(Path(directory))
+            self.assertIn("committed", service.state["users"])
+            self.assertEqual(service.state["users"], restarted.state["users"])
+
     def test_market_transaction_refuses_another_service_before_mutating(self):
         token = self.register("wrongservice")
         before = json.dumps(self.service.state, sort_keys=True)

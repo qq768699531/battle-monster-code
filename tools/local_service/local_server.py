@@ -126,6 +126,7 @@ class LocalService:
         self.path = self.data_dir / "service.json"
         self.lock = threading.RLock()
         self.tokens: dict[str, str] = {}
+        self._persist_count = 0
         self.state = self._load()
         if "service_id" not in self.state:
             self.state["service_id"] = secrets.token_hex(16)
@@ -187,6 +188,7 @@ class LocalService:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, self.path)
+        self._persist_count += 1
 
     @staticmethod
     def _password_record(password: str, salt: bytes | None = None) -> dict[str, str]:
@@ -395,6 +397,23 @@ class LocalService:
     def request(self, method: str, path: str, body: Any, token: str | None,
                 query: str = "", idempotency_key: str | None = None,
                 expected_service_id: str | None = None) -> tuple[int, dict[str, Any]]:
+        with self.lock:
+            before = copy.deepcopy(self.state) if method in ("POST", "PUT", "DELETE", "PATCH") else None
+            tokens = self.tokens.copy()
+            persisted = self._persist_count
+            try:
+                return self._request(method, path, body, token, query, idempotency_key,
+                                     expected_service_id)
+            except Exception:
+                # Once persisted, the on-disk state is authoritative even if response construction fails.
+                if before is not None and self._persist_count == persisted:
+                    self.state = before
+                    self.tokens = tokens
+                raise
+
+    def _request(self, method: str, path: str, body: Any, token: str | None,
+                 query: str = "", idempotency_key: str | None = None,
+                 expected_service_id: str | None = None) -> tuple[int, dict[str, Any]]:
         body = _object(body) if body is not None else {}
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
         params = parse_qs(query)
@@ -620,13 +639,14 @@ class LocalService:
                         raise ServiceError(400, "invalid_island",
                                            "snapshot must be an object under 128 KB.")
                     self._validate_island_snapshot(snapshot)
-                island["snapshot"] = snapshot
                 # 岛屿宝箱位图（原生 `Map_boxGetData` 的 25 位）：客户端上传自己的，
                 # 访问者开箱时由 `POST /islands/{id}/box` 改它，两边看的是同一份。
                 if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
                     if not 0 <= body["boxes"] < (1 << 25):
                         raise ServiceError(400, "invalid_island_boxes",
                                            "boxes must be a 25-bit integer.")
+                island["snapshot"] = snapshot
+                if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
                     island["box_taken"] = body["boxes"]
                 self._persist()
                 # 回执与 `GET /island` 同形：客户端发完自己的快照就能直接渲染信息卡。
