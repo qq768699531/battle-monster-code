@@ -1,5 +1,4 @@
 extends RefCounted
-class_name MapEffect
 ## 全屏地图特效（原生 `Map_eft*` 一族）的档位表。
 ##
 ## 取证见 `wiki\field\map-effects.md`：`Map_eftSET(slot, kind, sub, color, repaint)` 写
@@ -55,7 +54,7 @@ const STATIC_STATES := {
 }
 
 ## 分级档位 → 爬坡用的模式、Scene 里的爬坡片段名、5 帧后的终态。
-## 爬坡值本身在 `scenes\field\map_effect.tscn` 的 `grade_*` 轨道里（原生是 `Map_eftMODE`
+## 爬坡值本身在 `game\field\map\map_effect.tscn` 的 `grade_*` 轨道里（原生是 `Map_eftMODE`
 ## 里的内联 5 字节常量表，见 `wiki\field\map-effects.md` 第 5 节）。
 const GRADES := {
 	Kind.GRADE_WHITE: {

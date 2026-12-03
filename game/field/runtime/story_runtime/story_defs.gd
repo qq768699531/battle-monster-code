@@ -20,7 +20,7 @@ const BoxDropTables = preload("res://engine/data/box_drop_tables/box_drop_tables
 
 const Book = preload("res://game/collection/book_records/book_records.gd")
 
-const MapEffectCatalog = preload("res://engine/data/map_effect/map_effect.gd")
+const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
 
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
 

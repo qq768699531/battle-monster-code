@@ -4,12 +4,12 @@ extends Node2D
 ## 原生 `Map_eftDRAW` 每次都用当前的绘制组模式整屏填充，槽 1 还会让
 ## `Map_Proc` 跳掉地图绘制；本层固定在 `World/MapView` 之后、`Actors` 之前，
 ## 所以黑场盖住地块、角色照常画在上面（与原生分开缓冲一致）。
-## 档位与颜色在同目录 `map_effect.gd`，5 帧爬坡轨道在 `map_effect.tscn`；
+## 档位与颜色由 `map_effect_catalog/` 提供，5 帧爬坡轨道在 `map_effect.tscn`；
 ## 这里只负责「切哪一档、播哪段、播完回报」。
 
 signal settled(effect_id: int)
 
-const Catalog = preload("res://engine/data/map_effect/map_effect.gd")
+const Catalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
 
 @onready var _blend: ColorRect = $Blend
 @onready var _player: AnimationPlayer = $AnimationPlayer
