@@ -31,7 +31,7 @@ engine/ui/theme/
 | 目录 | 用途 |
 | --- | --- |
 | `engine/ui/` | 通用界面组件（窗框、数字、标签、消息栈、触控、主题等），每个目录内场景+脚本+图集同层 |
-| `engine/data/` | 资源访问、索引与存档基础设施；当前还混有应迁入 `game/` 的任务、养成等本作规则 |
+| `engine/data/` | 资源访问、索引、存档与数据契约；`item_kind/` 还混有本作背包和堆叠规则 |
 | `engine/anim/` | ANI 播放器：`monster_animation`、`ani_action`、`ani_back_buffer` |
 | `game/{battle,field,menu,prime}/` | 玩法模块，模块内再按子域分组（`combat`、`map`、`quests`、`book`、`title`…） |
 | `game/growth/` | 怪物养成规则：属性、成长、合成、合成表 |
@@ -40,6 +40,7 @@ engine/ui/theme/
 
 `engine/` 与 `game/` 按职责区分，不以是否能跨游戏复用为标准：Godot/平台接入、输入、界面、动画播放、
 资源访问和存档等技术机制归引擎；战斗、剧情、任务、养成等本作规则归游戏逻辑，即使多个玩法系统共用也不因此变成引擎能力。
+保持抽象与实现分离：引擎定义契约和技术机制，游戏逻辑实现本作行为，内容只提供声明式数据，不承载脚本逻辑。
 
 音频目录在 `content/resource_catalog/resource_catalog.tscn` 配置；资源目录首次读取后缓存音频编号和流。
 
@@ -103,7 +104,6 @@ godot --headless --path . --import
 
 ```text
 content/quests/quest_set/
-  quest_set.gd            合并加载器（QuestSet extends QuestTable）
   event_text.tres         事件旁白
   qN/                     QuestTable 任务（N = 0–54）
     quest.tres            单条任务定义（QuestTable.entries 一条）
@@ -113,7 +113,8 @@ content/quests/quest_set/
     text.tres             evt/evtlist.fxt 的第 N 条记录
 ```
 
-`field_runtime` 不直接依赖内容侧 `QuestSet` 脚本，而是经资源目录调用
+合并加载器 `game/field/quests/quest_set/quest_set.gd` 属于游戏逻辑，不放在内容目录。
+`field_runtime` 不直接依赖 `QuestSet`，而是经资源目录调用
 `QuestSet.load_table()` 合并 `qN/quest.tres`；`ResourceCatalog` 对 `qst`/`evt`
 前缀调用同一提供者的 `QuestSet.build_text()`。
 `event_text.tres` 只保留 82 条 `evtNNNN.cht` 事件旁白；`qst.tres`、`quests.tres` 已删除。

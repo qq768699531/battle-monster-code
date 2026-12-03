@@ -17,7 +17,10 @@ class FixtureQuestSetProvider:
 
 
 func test_legacy_suite() -> void:
-	var table: QuestTable = AssetCatalog.load_quest_table()
+	var table := AssetCatalog.load_quest_table() as QuestTable
+	assert_not_null(table, "资源目录提供任务表资源")
+	if table == null:
+		return
 	assert_eq(table.size(), 55, "任务内容完整合并")
 	# 任务 43（NPC 30）的两个前置都是「必须已完成」，分别指向任务 39／40（`Qst_stdCHECK` 的
 	# `v11[6] == 2` 分支），另要求累计进度 5。
@@ -51,7 +54,9 @@ func test_quest_content_text_sources() -> void:
 func test_quest_set_provider_can_be_replaced() -> void:
 	var catalog := ResourceCatalog.new()
 	catalog.quest_set_provider = FixtureQuestSetProvider
-	assert_eq(catalog.load_quest_table().size(), 1, "资源目录使用注入的任务表提供者")
+	var table := catalog.load_quest_table() as QuestTable
+	assert_not_null(table, "资源目录接受通用 Resource 任务表")
+	assert_eq(table.size(), 1, "资源目录使用注入的任务表提供者")
 	assert_eq(catalog.load_text("qst/custom"), {"format": "qst", "prefix": "qst"},
 		"同一内容提供者继续提供任务文本切片")
 	catalog.free()

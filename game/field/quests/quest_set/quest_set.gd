@@ -1,7 +1,7 @@
 class_name QuestSet
 extends QuestTable
-## 内容侧任务资源加载：`qN/`（常规任务）与 `eN/`（事件任务），
-## 每个目录自带定义、文本与对话切片；任务规则由 QuestTable 和 QuestLog 处理。
+## 游戏侧任务数据组装：从 content 的 `qN/`（常规任务）与 `eN/`（事件任务）读取切片，
+## 合并加载交给调用方；具体任务记录、文本和对话仍只存放在 content。
 ##
 ## 文本仍是 `TextTables` 结构；正文按原键（`qst/qstlist.fxt:<任务号>`、
 ## `evt/evtlist.fxt:<事件任务号>`）从 `content/text_tables/zh_CN.tres` 取，

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/data/resource_catalog/resource_catalog.gd" id="1_catalog"]
-[ext_resource type="Script" path="res://content/quests/quest_set/quest_set.gd" id="2_quests"]
+[ext_resource type="Script" path="res://game/field/quests/quest_set/quest_set.gd" id="2_quests"]
 [ext_resource type="Script" path="res://content/resource_catalog/animation_scene_paths.gd" id="3_animation"]
 [ext_resource type="Resource" path="res://content/events/event_scripts.tres" id="4_events"]
 [ext_resource type="Resource" path="res://content/world_map/world-map.tres" id="5_world_map"]

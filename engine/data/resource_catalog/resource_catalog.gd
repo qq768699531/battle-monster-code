@@ -7,7 +7,6 @@ const EncounterWeights = preload("res://engine/data/encounter_weights/encounter_
 const IslandRules = preload("res://engine/data/island_rules/island_rules.gd")
 const BookRecords = preload("res://engine/data/book_records/book_records.gd")
 const MonsterAttribute = preload("res://engine/data/monster_attribute/monster_attribute.gd")
-const QuestTableData = preload("res://engine/data/quests/quest_table.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const SpriteOrigins = preload("res://engine/data/sprite_origins/sprite_origins.gd")
 const TextTables = preload("res://engine/data/text_tables/text_tables.gd")
@@ -570,12 +569,12 @@ func load_gameplay_catalog() -> GameplayData:
 
 
 ## 任务定义由内容提供者合并；游戏层不直接依赖 QuestSet 脚本。
-func load_quest_table() -> QuestTableData:
+func load_quest_table() -> Resource:
 	if quest_set_provider == null or not quest_set_provider.has_method("load_table"):
 		_report_error("Quest set provider must implement load_table()")
 		return null
 	var table: Variant = quest_set_provider.call("load_table")
-	if not table is QuestTableData:
+	if not table is Resource:
 		_report_error("Quest set provider returned an invalid quest table")
 		return null
 	return table

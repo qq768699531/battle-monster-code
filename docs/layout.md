@@ -4,9 +4,10 @@
 `content/` 只保存游戏数据与内容设计。是否能跨游戏复用不是分层标准；本作特有的战斗、剧情、任务、
 养成与遭遇规则仍属于游戏逻辑。游戏逻辑通过引擎接口消费内容数据；引擎不反向依赖游戏逻辑或具体内容。
 当前仍在逐步拆分；下表描述物理目录现状，不代表职责边界已经完成。
-现存错位包括 `engine/data/quests/` 中的游戏规则，以及
-`content/quests/quest_set/` 的加载脚本（目标归入 `game/`）；`content/audio/` 的播放管理器则应归入 `engine/`。
-这些路径是待迁移的现状，不能据此把游戏规则认作引擎能力。
+边界判断：引擎提供抽象契约与技术机制，游戏逻辑在契约上实现本作规则，内容只提供声明式数据，
+不放脚本、回调或自定义逻辑。需要新能力时扩展明确的契约和对应实现，不把逻辑塞进内容资源。
+现存混合职责包括 `engine/data/item_kind/` 同时包含物品编号／类别契约与本作背包、堆叠规则，
+以及 `content/audio/` 中应归入 `engine/` 的播放管理器。
 
 ```text
 engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
@@ -25,7 +26,7 @@ content/         游戏数据块：游戏数据与内容设计，不承载运行
   actors/        hero／npc／portrait（每个对象一个目录：场景 + 图集）
   monsters/      mon1／mon2（怪物 ANI 场景与定义）／b_effect／b_icon／b_icon2
   audio/         ogg 音频（audio_manager 当前错放于此，目标归入 engine/）
-  quests/        任务定义、任务文本与事件任务文本（加载器目标归入 game/）
+  quests/        任务定义、任务文本与事件任务文本
   events/        具体事件脚本
   sprites/       精灵帧索引与原点数据
   gameplay_tables/  具体道具、被动、遭遇、脚本战斗、战斗物种动作、掉落与合成表
@@ -43,10 +44,9 @@ addons/          GUT 9.7.1（vendored，MIT）
 剧情事件宿主与本作规则现位于 `game/field/runtime/story_runtime/`。
 `engine/data/save_store/` 只负责槽位文件与原子写入，存档默认值、合法性和摘要由游戏层注入。
 
-任务系统的目标边界：任务表结构、任务槽、完成类型与任务加载流程属于 `game/` 的规则；
-`content/quests/quest_set/` 只保留具体条件、奖励数据、文本和事件旁白。
-当前 `engine/data/quests/`、`engine/data/item_kind/` 与 `content/quests/quest_set/` 的加载脚本仍在旧位置，
-后续迁移时逐项保留调用契约。资源目录的任务表与文本提供者、文本来源清单与翻译、文本结构表、
+任务模型、任务槽、完成类型与加载流程现位于 `game/field/quests/quest_rules/` 和
+`game/field/quests/quest_set/`；`content/quests/quest_set/` 只保留具体条件、奖励数据、文本和事件旁白。
+引擎资源目录通过通用 `Resource` 接口接收任务表，不依赖任务模型类；文本来源清单与翻译、文本结构表、
 精灵帧索引与原点、NPC 默认对白来源、玩法表路径、地图／音频／平台图像目录、世界地图表、默认事件表和动画场景路径提供者由
 `content/resource_catalog/` 注入。
 NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 `GameplayData` 玩法表。
