@@ -106,6 +106,8 @@ const BOX4_CHROME_NODES := [
 ## true = 旧窗层留在栈里先收起，本级关掉后自动恢复（菜单收起 `Frame` 再开二级选择窗那种）。
 ## 窗口栈、背景层与冻结判据都归 `UiWindows`（`engine/ui/window_manager`）。
 @export var keep_previous := false
+## 开合动画播放倍率；默认保持原生逐相位时长，页面可按表现需求单独调整。
+@export_range(0.1, 10.0, 0.1) var transition_speed := 1.0
 
 var _normal_rect: Rect2i
 ## Box4 稳态下场景自己声明的构件显隐与页脚颜色（见 `BOX4_CHROME_NODES`）。
@@ -115,6 +117,7 @@ var _box4_footer_color: Color
 
 
 func _ready() -> void:
+	$AnimationPlayer.speed_scale = transition_speed
 	_normal_rect = _base_rect()
 	_box4_title_visible = $Bounds/Title.visible
 	_box4_footer_color = $Bounds/Footer.color

@@ -60,10 +60,10 @@ func test_save_view_keeps_its_confirm_button_under_the_tracked_content() -> void
 	var confirm := page.get_node("Window/Content/Confirm") as Button
 	assert_true(content.is_ancestor_of(confirm), "the confirm button must ride `Window/Content`")
 	page.get_node("Window").open_window()
-	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME)
+	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_false(content.is_visible_in_tree(), "save view content waits for the strip phase")
-	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME)
-	assert_true(content.is_visible_in_tree(), "save view content returns with the strip phase")
+	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	assert_true(content.is_visible_in_tree(), "save view reaches the strip phase in half the normal time")
 
 
 ## 原生 `Menu_win_Box4_Draw` 只在 `0xC4` 掩码（相位 -1／3／4）画标题，`0x33` 掩码只画条。

@@ -26,7 +26,11 @@ func test_option_save_uses_the_field_page_and_returns_to_options() -> void:
 	add_child_autofree(view)
 	view.select_tab(MenuModel.Tab.OPTIONS)
 	view.press("Enter")
-	view.save_requested.connect(func(_progress: Dictionary) -> void: view.finish_save(OK))
+	view.save_requested.connect(func(_progress: Dictionary) -> void:
+		view.finish_save(OK)
+		assert_eq(view.option_save_view.substate(), 2, "写盘后先收拢存档窗")
+		assert_false(view.option_save_view.press("Enter"), "切换期间不能确认")
+	)
 	watch_signals(view)
 	view.press("Enter")
 	var page: Control = view.option_save_view
@@ -54,7 +58,10 @@ func test_shared_save_page_reports_the_actual_write_failure() -> void:
 	Engine.time_scale = 100.0
 	var page: Control = SaveScene.instantiate()
 	add_child_autofree(page)
-	page.save_requested.connect(func() -> void: page.finish_save(ERR_CANT_CREATE))
+	page.save_requested.connect(func() -> void:
+		page.finish_save(ERR_CANT_CREATE)
+		assert_eq(page.substate(), 2, "写盘失败也先收拢存档窗")
+	)
 	page.open(AssetCatalog.text_messages(Msg.SOURCE))
 	assert_false(page.press("Enter"), "存档中不能提前确认")
 	for _frame in range(12):
