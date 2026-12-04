@@ -21,10 +21,20 @@ var _battle_zone: Node
 var _market: Node
 var _island: Node
 var _mail: Node
+@onready var _content: Control = $Content
+@onready var _body: Node2D = $Content/Body
+@onready var _network: Node2D = $Content/Network
+@onready var _title: Control = $Content/Title
+@onready var _accept: Control = $Content/Accept
+@onready var _back: Control = $Content/Back
 @onready var _frame_rect := UI.box4_window_frame($Frame.window_size)
-@onready var _title_origin: Vector2 = $Title.position
-@onready var _accept_origin: Vector2 = $Accept.position
-@onready var _back_origin: Vector2 = $Back.position
+@onready var _title_origin: Vector2 = _title.position
+@onready var _accept_origin: Vector2 = _accept.position
+@onready var _back_origin: Vector2 = _back.position
+
+
+func _ready() -> void:
+	$Frame.set_content(_content)
 
 
 func _text(id: int) -> String:
@@ -33,8 +43,8 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	$Network.configure(catalog)
-	if not ($Accept.configure_option(catalog, 0) and $Back.configure_option(catalog, 1)):
+	_network.configure(catalog)
+	if not (_accept.configure_option(catalog, 0) and _back.configure_option(catalog, 1)):
 		last_error = "Prime notice footer sprites are unavailable."
 		return false
 	return true
@@ -63,8 +73,7 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 	var layout_paint := paint.duplicate()
 	var button_rects: Array[Rect2i] = []
-	for button: Control in $Network/Buttons.get_children():
-		button_rects.append(Rect2i(button.get_global_rect()))
+	button_rects.assign(_network.button_rects())
 	layout_paint.network_button_rects = button_rects
 	if paint.get("network_market_open", false) and not paint.get("network_detail", false):
 		layout_paint.network_market_geometry = _market.layout_geometry()
@@ -77,10 +86,11 @@ func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result := NetworkView.network_regions(layout_paint)
 	for region: Dictionary in result:
 		if region.get("footer", false):
-			var footer: Control = get_node("Accept" if region.key == TouchCode.Key.OK else "Back")
 			if _slots != null and _slots.visible:
-				footer = _slots.get_node("Accept" if region.key == TouchCode.Key.OK else "Back")
-			region.merge(UI._region(region.key, Rect2i(footer.get_global_rect())), true)
+				region.merge(UI._region(region.key, _slots.footer_rect(region.key)), true)
+			else:
+				var footer: Control = _accept if region.key == TouchCode.Key.OK else _back
+				region.merge(UI._region(region.key, Rect2i(footer.get_global_rect())), true)
 	return result
 
 
@@ -94,8 +104,8 @@ static func notice_regions(paint: Dictionary) -> Array[Dictionary]:
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if paint.modal_state == 0 and paint.window_state == 4:
-		result.append(UI._region(TouchCode.Key.OK, Rect2i($Accept.get_global_rect())))
-		result.append(UI._region(TouchCode.Key.BACK, Rect2i($Back.get_global_rect())))
+		result.append(UI._region(TouchCode.Key.OK, Rect2i(_accept.get_global_rect())))
+		result.append(UI._region(TouchCode.Key.BACK, Rect2i(_back.get_global_rect())))
 	return result
 
 
@@ -124,9 +134,11 @@ func present(paint: Dictionary) -> void:
 		paint.get("network_result", {}).get("entry_error", false)
 	var slots: bool = paint.get("network_slot_page", false) and \
 		not paint.get("network_menu_open", false) and not paint.get("network_detail", false)
+	var battle_page: bool = paint.get("network_battle_zone", false) and \
+		int(paint.get("network_battle_page", 0)) != 0 and not paint.get("network_detail", false)
 	visible = paint.scene in [C.NETWORK, C.PRESENT, C.ZONE] and state != -4 and not (network and (message or slots or
 		((paint.get("network_market_open", false) or paint.get("network_island_open", false) or \
-		paint.get("network_mail_open", false)) and \
+		paint.get("network_mail_open", false) or battle_page) and \
 		not paint.get("network_detail", false))))
 	if not visible:
 		return
@@ -136,18 +148,19 @@ func present(paint: Dictionary) -> void:
 	modulate.a = UI.phase_alpha(state)
 	$Frame.window_size = Vector2i(panel.size)
 	$Frame.phase = state
-	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	$Title.text = _text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title
+	$Frame.sync_phase_visibility()
+	_title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
+	_title.text = _text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title
 	var content_visible := state in UI.BODY_PHASES
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))
-	$Network.visible = content_visible and show_network
-	$Body.visible = content_visible and not show_network
-	if $Network.visible:
-		$Network.present(paint)
-	if $Body.visible:
-		$Body.present(paint, rect)
-	$Accept.visible = state == 4
-	$Back.visible = state == 4
-	$Accept.position = _accept_origin + Vector2(0, rect.end.y - _frame_rect.end.y)
-	$Back.position = _back_origin + Vector2(0, rect.end.y - _frame_rect.end.y)
+	_network.visible = content_visible and show_network
+	_body.visible = content_visible and not show_network
+	if _network.visible:
+		_network.present(paint)
+	if _body.visible:
+		_body.present(paint, rect, _frame_rect)
+	_accept.visible = state == 4
+	_back.visible = state == 4
+	_accept.position = _accept_origin + Vector2(0, rect.end.y - _frame_rect.end.y)
+	_back.position = _back_origin + Vector2(0, rect.end.y - _frame_rect.end.y)

@@ -9,6 +9,9 @@ const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_d
 const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 
+## `Game_Ready_Battle_mRun` 的联网战斗类型；普通战斗不需要指定类型。
+enum Kind { STANDARD = 0, QUICK = 5, RANKED = 6, FRIENDLY = 7, CHALLENGE = 8, REMATCH = 9 }
+
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
 ##   `Param_atk1PASSIVE`（普攻加成）：0／1 = 目标属性 0／1、2 = 自身 HP < 30%、
@@ -214,6 +217,7 @@ var _random: Callable
 var _deferred_action: Dictionary = {}
 var unavailable := ""
 var allow_flee := false
+var kind: Kind = Kind.STANDARD
 var hero_level := 0
 ## 捕获需要的主角参数（原生 `ParamData.ability_values[2]`、`preferred_mastery_index`）与
 ## `standard_progress` 换算出的等级（`Param_stdSET`）。`standard_level < 0` 表示未记录。

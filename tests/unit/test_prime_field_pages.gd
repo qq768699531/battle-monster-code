@@ -99,6 +99,42 @@ func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 		entry._field.menu_view.help_open], [false, true, false])
 
 
+func test_friend_account_accepts_keyboard_input() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._prime_view.battle_friend_focus_requested.connect(entry._on_battle_friend_focus)
+	entry._prime_view.battle_friend_name_changed.connect(entry._on_battle_friend_name)
+	entry._prime_view.battle_friend_name_submitted.connect(entry._on_battle_friend_submit)
+	entry.set_process_input(true)
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+	await get_tree().process_frame
+	_click(Vector2(160, 194))
+	assert_true(zone.friend_input)
+	assert_true(get_viewport().gui_get_focus_owner() is LineEdit, "好友输入框应获得焦点")
+	assert_false(BusyOverlay.is_active())
+	var event := InputEventKey.new()
+	event.keycode = KEY_P
+	event.physical_keycode = KEY_P
+	event.unicode = 112
+	event.pressed = true
+	get_tree().root.push_input(event, true)
+	assert_eq((get_viewport().gui_get_focus_owner() as LineEdit).text, "p", "键盘文本应进入输入框")
+	event = InputEventKey.new()
+	event.keycode = KEY_ENTER
+	event.pressed = true
+	get_tree().root.push_input(event, true)
+	assert_eq(zone.friend_name, "p")
+	assert_false(zone.friend_input)
+	assert_eq(zone.modal_id, 271)
+
+
 func _click(point: Vector2) -> void:
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -116,3 +152,61 @@ func test_field_without_shared_page_keeps_stale_prime_overlay_hidden() -> void:
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
 	entry._render(entry._runtime._paint(0.0))
 	assert_false(entry._prime_view.visible, "普通野外仍压住网络回包遗留的 Prime 收框层")
+
+
+func test_network_and_save_contents_belong_to_their_windows() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+	var notice: Node = entry._prime_view._notice
+	var notice_window: CanvasItem = notice._content.get_parent().get_parent()
+	assert_eq(notice_window.name, &"Frame", "网络提示正文属于窗口，不会进入背景快照")
+	assert_true(notice._body.is_visible_in_tree(), "提示正文在初始网络页显示")
+	entry._runtime.network_menu_open = true
+	entry._render(entry._runtime._paint(0.0))
+	assert_false(notice._body.visible, "连接成功后不再显示提示正文")
+
+	entry._runtime.scene = Prime.SAVE_SELECT
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+	var slots: Node = entry._prime_view._slots
+	var slot_window: CanvasItem = slots._content.get_parent().get_parent()
+	assert_eq(slot_window.name, &"Window", "存档页内容与窗框一起排除在背景快照之外")
+	assert_true(slots._content.is_visible_in_tree(), "开始游戏的存档页内容可见")
+
+
+func test_network_and_save_background_captures_exclude_window_contents() -> void:
+	for _frame in 5:
+		await get_tree().process_frame
+	var entry := _entry()
+	entry._field = null
+	var backdrop := ColorRect.new()
+	backdrop.color = Color.GREEN
+	backdrop.size = Vector2(400, 240)
+	entry._background.add_child(backdrop)
+	var notice: Node = entry._prime_view._notice
+	var slots: Node = entry._prime_view._slots
+	for page in [notice, slots]:
+		var marker := ColorRect.new()
+		marker.color = Color.RED
+		marker.position = Vector2(10, 10)
+		marker.size = Vector2(20, 20)
+		page._content.add_child(marker)
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	for scene in [Prime.NETWORK, Prime.SAVE_SELECT]:
+		entry._runtime.scene = scene
+		entry._runtime.window_state = 4
+		entry._render(entry._runtime._paint(0.0))
+		for _frame in 3:
+			await get_tree().process_frame
+		var frozen: Image = UiWindows.background()
+		assert_not_null(frozen, "开窗后应保存背景快照")
+		if frozen != null:
+			var pixel := Vector2i(Vector2(frozen.get_size()) * Vector2(20.0 / 400.0, 20.0 / 240.0))
+			assert_gt(frozen.get_pixelv(pixel).g, 0.9, "背景快照不能包含红色窗口内容")
+		entry._prime_view.hide()
+		for _frame in 5:
+			await get_tree().process_frame

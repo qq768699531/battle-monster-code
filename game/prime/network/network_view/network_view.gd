@@ -3,6 +3,7 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const BattleZoneView = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
+const BattlePagesView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const MarketView = preload("res://game/prime/pages/market_view/market_view.gd")
 const MarketSellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
 const MarketBuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_attr_regions.gd")
@@ -30,15 +31,22 @@ func _text(id: int) -> String:
 	return _catalog.text_message(Msg.SOURCE, id)
 
 
+func button_rects() -> Array[Rect2i]:
+	var result: Array[Rect2i] = []
+	for button: Control in $Buttons.get_children():
+		result.append(Rect2i(button.get_global_rect()))
+	return result
+
+
 static func geometry() -> Dictionary:
 	if _scene_geometry.is_empty():
 		var scene = load("res://game/prime/network/notice_view/notice_view.tscn").instantiate()
 		var buttons: Array[Rect2i] = []
-		for button: Control in scene.get_node("Network/Buttons").get_children():
+		for button: Control in scene.get_node("Content/Network/Buttons").get_children():
 			buttons.append(UI.control_rect(button))
 		_scene_geometry = {"panel": UI.box4_window_frame(scene.get_node("Frame").window_size),
 			"menu": UI.control_rect(scene.get_node("MenuGeometry")), "buttons": buttons,
-			"footers": [UI.control_rect(scene.get_node("Accept")), UI.control_rect(scene.get_node("Back"))]}
+			"footers": [UI.control_rect(scene.get_node("Content/Accept")), UI.control_rect(scene.get_node("Content/Back"))]}
 		scene.free()
 	return _scene_geometry
 
@@ -72,6 +80,9 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 			result.append(UI._region(TouchCode.Key.OK, component.okay_rect(layout)))
 			component.free()
 		return result
+	if paint.get("network_battle_zone", false) and not paint.get("network_detail", false) and \
+			int(paint.get("network_battle_page", 0)) != 0:
+		return BattlePagesView.regions(paint)
 	if not paint.get("network_slot_page", false) and \
 			not paint.get("network_menu_open", false) and \
 			not paint.get("network_detail", false):

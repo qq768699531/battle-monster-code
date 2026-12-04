@@ -17,7 +17,7 @@ extends Node2D
 ## 分发顺序：每个子页自己决定 `visible`。
 @onready var _pages: Array[Node] = [
 	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
-	$Slots, $BattleZone, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
+	$Slots, $BattleZone, $BattlePages, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
 	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
 ## 只有这些页自己产出命中区；对话框／警告由 `_dialogs` 单独覆盖，其余页的命中区由网络页汇总。
@@ -27,7 +27,7 @@ extends Node2D
 ## 需要装资源／文案的子页（标题页只有展示，没有可装的东西）。
 @onready var _configure_pages: Array[Node] = [
 	$Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
-	$Slots, $BattleZone, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
+	$Slots, $BattleZone, $BattlePages, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
 	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
 @onready var _dialogs: Node = $Dialogs
@@ -40,6 +40,9 @@ extends Node2D
 signal region_pressed(key: int, repeats: int)
 ## 命中区按钮松开：清掉运行时按住的键。
 signal region_released
+signal battle_friend_focus_requested
+signal battle_friend_name_changed(value: String)
+signal battle_friend_name_submitted
 
 var regions: Array[Dictionary] = []
 var last_error := ""
@@ -48,6 +51,9 @@ var last_error := ""
 func _ready() -> void:
 	_region_buttons.activated.connect(_on_region_activated)
 	_region_buttons.released.connect(func() -> void: region_released.emit())
+	$BattlePages.friend_focus_requested.connect(func() -> void: battle_friend_focus_requested.emit())
+	$BattlePages.friend_name_changed.connect(func(value: String) -> void: battle_friend_name_changed.emit(value))
+	$BattlePages.friend_name_submitted.connect(func() -> void: battle_friend_name_submitted.emit())
 
 
 ## 把当前帧的命中区交给按钮池；坐标是本层坐标（Prime 层在原点）。

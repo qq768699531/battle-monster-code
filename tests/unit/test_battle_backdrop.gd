@@ -43,6 +43,15 @@ func test_field_mounts_the_backdrop_for_the_map() -> void:
 	assert_gt(field.get_node("Ground").get_child_count(), 0, "地面层已装")
 	field.free()
 
+
+func test_field_mounts_network_backdrop() -> void:
+	var field: Control = FieldScene.instantiate()
+	field.configure(AssetCatalog)
+	assert_true(field.present_network_backdrop())
+	assert_true(field.backdrop_id in BattleBackdrop.NETWORK_TABLE)
+	field.free()
+
+
 ## 森林背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
 ## 否则那一层的黑底会按普通混合盖成一条黑色斜带。
 func test_forest_top_layer_draws_with_linear_dodge() -> void:

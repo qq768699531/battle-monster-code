@@ -1,5 +1,5 @@
 extends Control
-## 窗口页脚（左/中/右三个通用选项）；字形按实际宽度在底框内居中，并取整避免半像素。
+## 窗口页脚（左/中/右三个通用选项）；字形按原生 `Menu_win_Box_DrawKeyInfo` 的锚点定位。
 
 ## `Menu_battleDrawIcon17` 的图标顺序与宽度；页脚只认这些预定义图标，不接受自定义文本。
 enum Glyph {
@@ -7,6 +7,7 @@ enum Glyph {
 	DETAIL, SEND,
 }
 const GLYPH_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29]
+const GLYPH_CENTERS := [19, 23, 21]
 ## 场景可预设左/右/中变体；-1 时由内部 `icon` 记录上一次变体。
 @export var preset_kind := -1
 
@@ -56,8 +57,10 @@ func configure_option(catalog: Object, glyph: Glyph) -> bool:
 	atlas.atlas = sheet.atlas
 	atlas.region = Rect2(sheet.region.position + Vector2(left, 0), Vector2(width, 8))
 	var label_icon: TextureRect = glyphs[index]
-	var frame: TextureRect = frames[index]
 	label_icon.texture = atlas
 	label_icon.size = Vector2(width, 8)
-	label_icon.position = (frame.position + (frame.size - label_icon.size) / 2.0).round()
+	var center: int = GLYPH_CENTERS[index]
+	if index == 0 and glyph == Glyph.SEND:
+		center = 20
+	label_icon.position = Vector2(center - int(width / 2), 2)
 	return true

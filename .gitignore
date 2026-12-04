@@ -41,6 +41,7 @@ out/
 *.key
 *.pem
 secrets/
+/server-config.tres
 
 # --- 操作系统与编辑器 ---
 .DS_Store

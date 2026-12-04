@@ -3,20 +3,96 @@ extends RefCounted
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const UI = preload("res://game/prime/ui/layout/layout.gd")
+const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const FRIEND_INPUT_KEY := 150
+
+enum Page { HOME, RANKED, FRIENDLY, RANKING, LOG, TARGET, CHALLENGE }
 
 var network_battle_zone := false
 var network_battle_selected := 0
 var network_battle_stats := {}
+var page := Page.HOME
+var entries: Array = []
+var selected := 0
+var target := {}
+var target_source := Page.HOME
+var target_candidate := {}
+var own_username := ""
+var modal_id := 0
+var modal_action := ""
+var modal_subject := ""
+var pending_friend := ""
+var friend_input := false
+var friend_name := ""
 
 
 func open(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_zone = true
 	network_battle_selected = 0
 	network_battle_stats = _battle_zone_stats(payload)
+	page = Page.HOME
+	entries.clear()
+	target.clear()
+	own_username = str(payload.get("username", ""))
+	modal_id = 0
+	modal_action = ""
+	modal_subject = ""
+	pending_friend = ""
+	friend_input = false
+	friend_name = ""
 	context.window_state = 1
 
 
+func run(context: RefCounted) -> void:
+	if context.modal_state == -4:
+		modal_id = 0
+		modal_action = ""
+		modal_subject = ""
+
+
+func dispatch_modal(context: RefCounted, key: int) -> void:
+	if context.modal_state not in [2, 3, 4]:
+		return
+	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+		context.modal_selection = 1 - int(context.modal_selection)
+	elif key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		context.modal_state = -1
+		if key == TouchCode.Key.OK and context.modal_selection == 0:
+			pending_friend = modal_subject
+			_request(context, modal_action, {"username": modal_subject})
+	context._clear_input()
+
+
+func _ask_friend(context: RefCounted, action: String, username: String) -> void:
+	if username.is_empty():
+		context.set_warning(1, "该记录没有可用的玩家账号。")
+		return
+	if username == own_username:
+		context.set_warning(1, "不能添加自己的账号。")
+		return
+	modal_id = 278 if action == "battle-friend-delete" else 271
+	modal_action = action
+	modal_subject = username
+	context.modal_selection = 1 if action == "battle-friend-delete" else 0
+	context.modal_state = 1
+	context._clear_input()
+
+
+func submit_friend_name(context: RefCounted) -> void:
+	friend_input = false
+	if not Journal._valid_name(friend_name):
+		context.set_warning(1, "请输入有效的好友账号。")
+		context._clear_input()
+		return
+	_ask_friend(context, "battle-friend-add", friend_name)
+
+
 func dispatch(context: RefCounted, key: int) -> void:
+	if page != Page.HOME:
+		_dispatch_page(context, key)
+		return
 	if key == TouchCode.Key.BACK:
 		network_battle_zone = false
 		context.window_state = 1
@@ -25,6 +101,11 @@ func dispatch(context: RefCounted, key: int) -> void:
 		network_battle_selected = posmod(network_battle_selected + (-1 if key == TouchCode.Pad.UP else 1),
 			View.BUTTON_COUNT)
 	elif key == TouchCode.Key.OK:
+		if network_battle_selected == 3:
+			page = Page.CHALLENGE
+			context.window_state = 1
+			context._clear_input()
+			return
 		context.network_request_pending = true
 		context._pending_effects.append({"kind": "local-service-request",
 			"action": ["battle-quick", "battle-ranked", "battle-friendly",
@@ -33,10 +114,164 @@ func dispatch(context: RefCounted, key: int) -> void:
 		context._clear_input()
 
 
+func _dispatch_page(context: RefCounted, key: int) -> void:
+	if page == Page.FRIENDLY and friend_input:
+		if key == TouchCode.Key.OK or key == FRIEND_INPUT_KEY:
+			submit_friend_name(context)
+		elif key == TouchCode.Key.BACK:
+			friend_input = false
+			context._clear_input()
+		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN] and not entries.is_empty():
+			friend_input = false
+			selected = entries.size() - 1 if key == TouchCode.Pad.UP else 0
+			context._clear_input()
+		return
+	if key == TouchCode.Key.BACK:
+		page = target_source if page == Page.TARGET else Page.HOME
+		context.window_state = 1
+		context._clear_input()
+	elif page == Page.FRIENDLY and key == FRIEND_INPUT_KEY:
+		friend_input = true
+		context._clear_input()
+	elif page == Page.FRIENDLY and entries.is_empty() and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		friend_input = true
+		context._clear_input()
+	elif key == UI.PanelKey.MIDDLE and page == Page.TARGET and \
+			target_source in [Page.HOME, Page.RANKED, Page.CHALLENGE, Page.LOG]:
+		_ask_friend(context, "battle-friend-add", str(target.get("username", "")))
+	elif key == UI.PanelKey.MIDDLE and page in [Page.FRIENDLY, Page.RANKING] and not entries.is_empty():
+		_ask_friend(context, "battle-friend-delete" if page == Page.FRIENDLY else "battle-friend-add",
+			str(entries[selected].get("username", "")))
+	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
+		_request(context, "battle-challenge")
+	elif page == Page.TARGET and key == TouchCode.Key.OK:
+		var mode: String = {Page.HOME: "quick", Page.RANKED: "ranked", Page.FRIENDLY: "friendly",
+			Page.CHALLENGE: "challenge", Page.LOG: "rematch"}.get(target_source, "")
+		if mode.is_empty() or not target.get("username") is String or target.username.is_empty():
+			context.set_warning(1, "对局来源或对手无效。")
+			context._clear_input()
+			return
+		_request(context, "battle-start", {"mode": mode, "opponent": target.username})
+	elif page in [Page.RANKED, Page.FRIENDLY, Page.RANKING, Page.LOG] and not entries.is_empty():
+		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			if page == Page.FRIENDLY and ((key == TouchCode.Pad.DOWN and selected == entries.size() - 1) or \
+					(key == TouchCode.Pad.UP and selected == 0)):
+				friend_input = true
+			else:
+				selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), entries.size())
+		elif key == TouchCode.Key.OK and page != Page.RANKING:
+			var entry: Variant = entries[selected]
+			var username: Variant = entry.get("opponent") if page == Page.LOG else entry.get("username")
+			if not username is String or username.is_empty():
+				context.set_warning(1, "该记录没有可用的对手资料。")
+			else:
+				target_candidate = entry.duplicate(true)
+				target_candidate["username"] = username
+				target_source = page
+				_request(context, "battle-target", {"username": username})
+			context._clear_input()
+
+
+func _request(context: RefCounted, action: String, extra: Dictionary = {}) -> void:
+	context.network_request_pending = true
+	var effect := {"kind": "local-service-request", "action": action,
+		"slot": context.save_slot_selected}
+	effect.merge(extra)
+	context._pending_effects.append(effect)
+	context._clear_input()
+
+
+## 回包只接受完整的列表／队伍形状；失败交给网络页显示原始错误。
+func complete(context: RefCounted, operation: String, payload: Dictionary) -> bool:
+	if operation in ["battle-friend-add", "battle-friend-delete"]:
+		var friends: Variant = payload.get("friends")
+		if not friends is Array or not friends.all(func(value: Variant) -> bool: return value is String):
+			return false
+		if operation == "battle-friend-delete":
+			if pending_friend.is_empty() or friends.has(pending_friend):
+				return false
+			pending_friend = ""
+			_request(context, "battle-friendly")
+		else:
+			if pending_friend.is_empty() or not friends.has(pending_friend):
+				return false
+			pending_friend = ""
+			context.set_warning(1, "已添加好友。")
+		return true
+	if operation == "battle-target":
+		if payload.get("username") != target_candidate.get("username") or \
+				not payload.get("team") is Array or not _valid_summary(payload.get("own")) or \
+				not _valid_summary(payload.get("opponent")) or \
+				payload.opponent.username != payload.username or payload.opponent.team != payload.team:
+			return false
+		target = target_candidate.duplicate(true)
+		target.merge(payload, true)
+		page = Page.TARGET
+		context.window_state = 1
+		return true
+	if operation == "battle-log":
+		if not payload.get("log") is Array:
+			return false
+		for record: Variant in payload.log:
+			if not record is Dictionary or not record.get("opponent", "") is String or \
+					record.get("result") not in ["win", "loss", "draw"]:
+				return false
+		entries = payload.log.duplicate(true)
+		entries.reverse()
+		page = Page.LOG
+	elif operation in ["battle-ranked", "battle-friendly", "battle-ranking",
+			"battle-quick", "battle-challenge"]:
+		if not payload.get("entries") is Array:
+			return false
+		for entry: Variant in payload.entries:
+			if not entry is Dictionary or not entry.get("username") is String or \
+					entry.username.is_empty() or not entry.get("display_name", "") is String:
+				return false
+			for key in ["rank", "wins", "losses"]:
+				if entry.has(key) and (_battle_integer(entry[key]) == null or entry[key] < 0):
+					return false
+		entries = payload.entries.duplicate(true)
+		if operation in ["battle-quick", "battle-challenge"]:
+			if entries.is_empty():
+				context.set_warning(1, "没有可用的对手队伍。")
+				return true
+			target_source = Page.HOME if operation == "battle-quick" else Page.CHALLENGE
+			target_candidate = entries[randi() % entries.size()].duplicate(true)
+			_request(context, "battle-target", {"username": target_candidate.username})
+			return true
+		page = {"battle-ranked": Page.RANKED, "battle-friendly": Page.FRIENDLY,
+			"battle-ranking": Page.RANKING}[operation]
+	else:
+		return false
+	selected = 0
+	context.window_state = 1
+	return true
+
+
+static func _valid_summary(value: Variant) -> bool:
+	if not value is Dictionary or not value.get("username") is String or value.username.is_empty() or \
+			not value.get("display_name") is String or not value.get("team") is Array or \
+			value.team.size() > 3:
+		return false
+	for field in ["rank", "wins", "losses"]:
+		var count: Variant = _battle_integer(value.get(field))
+		if count == null or count < (1 if field == "rank" else 0):
+			return false
+	for member: Variant in value.team:
+		var normalized: Variant = Story.normalize_integer_types(member)
+		if not Story.valid_monster(normalized) or int(normalized.level) == 0:
+			return false
+	return true
+
+
 func paint_page(paint: Dictionary) -> void:
 	paint.merge({"network_battle_zone": network_battle_zone,
 		"network_battle_selected": network_battle_selected,
-		"network_battle_stats": network_battle_stats.duplicate(true)})
+		"network_battle_stats": network_battle_stats.duplicate(true),
+		"network_battle_page": page, "network_battle_entries": entries.duplicate(true),
+		"network_battle_list_selected": selected, "network_battle_target": target.duplicate(true),
+		"network_battle_target_source": target_source, "network_battle_modal": modal_id,
+		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name})
 
 
 static func _battle_integer(value: Variant) -> Variant:
@@ -52,6 +287,19 @@ static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 	for mode in ["ranked", "friendly", "offline"]:
 		for result in ["wins", "losses"]:
 			stats[mode + "_" + result] = null
+	var counts: Variant = payload.get("mode_counts")
+	if counts is Dictionary:
+		for mode in ["ranked", "friendly", "offline"]:
+			if not counts.get(mode) is Dictionary:
+				return stats
+			for result in ["wins", "losses"]:
+				var value: Variant = _battle_integer(counts[mode].get(result))
+				if value == null or value < 0:
+					return stats
+		for mode in ["ranked", "friendly", "offline"]:
+			for result in ["wins", "losses"]:
+				stats[mode + "_" + result] = _battle_integer(counts[mode][result])
+		return stats
 	var log: Variant = payload.get("log")
 	if not log is Array:
 		return stats
@@ -74,7 +322,7 @@ static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 					stats[key] = null
 			return stats
 		var mode := str(record.get("mode", ""))
-		if mode in ["quick", "ranked"]:
+		if mode in ["quick", "ranked", "challenge", "rematch"]:
 			mode = "ranked"
 		elif mode in ["local", "offline"]:
 			mode = "offline"

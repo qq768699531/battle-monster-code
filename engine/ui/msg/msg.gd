@@ -18,6 +18,11 @@ enum Id {
 	FLEE_PROMPT = 7,          ## 要逃跑吗?
 	FLEE_SUCCEEDED = 8,       ## 逃跑成功
 	FLEE_FAILED = 9,          ## 逃跑失败
+	NETWORK_DEFEAT_QUICK = 26,
+	NETWORK_DEFEAT_RANKED = 27,
+	NETWORK_DEFEAT_FRIENDLY = 28,
+	NETWORK_DEFEAT_REMATCH = 29,
+	NETWORK_DEFEAT_SUFFIX = 30,
 	CAPTURE_FAILED = 11,      ## 抓捕失败
 	CAPTURE_SUCCEEDED = 12,   ## 抓捕成功
 	## 相性伤害增减（`Param_dmg2BASIC` 的 `0x79056`：本次伤害 `v25 > 0`、

@@ -22,35 +22,40 @@ visible = false
 window_size = Vector2i(228, 212)
 z_index = -200
 
-[node name="Card0" parent="." instance=ExtResource("3")]
+[node name="Content" type="Control" parent="."]
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Card0" parent="Content" instance=ExtResource("3")]
 position = Vector2(95, 37)
 mouse_filter = 2
 
-[node name="Card1" parent="." instance=ExtResource("3")]
+[node name="Card1" parent="Content" instance=ExtResource("3")]
 position = Vector2(95, 124)
 mouse_filter = 2
 
-[node name="Title" parent="." instance=ExtResource("4")]
+[node name="Title" parent="Content" instance=ExtResource("4")]
 offset_left = 200.0
 offset_top = 25.0
 z_index = 4
 
-[node name="Names" parent="." instance=ExtResource("5")]
+[node name="Names" parent="Content" instance=ExtResource("5")]
 mouse_filter = 2
 
-[node name="Accept" parent="." instance=ExtResource("fl")]
+[node name="Accept" parent="Content" instance=ExtResource("fl")]
 offset_left = 90
 offset_top = 211.0
 offset_right = 132
 offset_bottom = 223.0
 
-[node name="Back" parent="." instance=ExtResource("fr")]
+[node name="Back" parent="Content" instance=ExtResource("fr")]
 offset_left = 268
 offset_top = 211.0
 offset_right = 310
 offset_bottom = 223.0
 
-[node name="Extra" parent="." instance=ExtResource("fm")]
+[node name="Extra" parent="Content" instance=ExtResource("fm")]
 offset_left = 179
 offset_top = 211.0
 offset_right = 221

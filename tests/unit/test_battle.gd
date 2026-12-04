@@ -6,8 +6,152 @@ const BattleSettlement = preload("res://game/battle/combat/battle_settlement/bat
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+const NetworkBattleSetup = preload("res://game/prime/network/battle_setup/battle_setup.gd")
+const BattleZoneRuntime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
+const PrimeContext = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.tscn")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
+
+
+func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {})
+	assert_true(zone.complete(context, "battle-ranked", {"entries": [
+		{"username": "rival", "rank": 2, "display_name": "Rival", "wins": 1}]}))
+	context.window_state = 4
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	var paint := {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_true(view.visible)
+	assert_eq(view.regions(paint).size(), 3)
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().username, "rival")
+	var own := {"username": "self", "display_name": "Self", "rank": 1,
+		"wins": 0, "losses": 0, "team": []}
+	var rival := {"username": "rival", "display_name": "Rival", "rank": 2,
+		"wins": 1, "losses": 0, "team": [{"species": 49, "level": 5,
+			"nativeArguments": [49, 5, 0, -1, 0]}]}
+	assert_false(zone.complete(context, "battle-target", {"username": "rival", "team": rival.team}))
+	assert_true(zone.complete(context, "battle-target",
+		{"username": "rival", "team": rival.team, "own": own, "opponent": rival}))
+	context.window_state = 4
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_true(view.visible)
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.page, BattleZoneRuntime.Page.RANKED)
+
+
+func test_battle_page_scroll_and_invalid_or_legacy_records() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {})
+	var entries := []
+	for index in 8:
+		entries.append({"username": "rival%d" % index, "rank": index + 1})
+	assert_true(zone.complete(context, "battle-ranked", {"entries": entries}))
+	zone.selected = 7
+	var paint := {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	view.present(paint)
+	var regions: Array = view.regions(paint)
+	assert_eq(regions.size(), 8)
+	assert_eq(regions[0].repeats, 5)
+	assert_eq(regions[5].key, TouchCode.Key.OK)
+	assert_false(zone.complete(context, "battle-ranked",
+		{"entries": [{"username": "rival", "rank": "invalid"}]}))
+	assert_true(zone.complete(context, "battle-log",
+		{"log": [{"mode": "ranked", "result": "win"}]}))
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_true(context.warning_text.contains("对手"))
+
+
+func test_battle_zone_uses_lifetime_counts_when_log_is_truncated() -> void:
+	var stats := BattleZoneRuntime._battle_zone_stats({"rank": 3, "log": [],
+		"wins": 101, "losses": 1, "draws": 0, "mode_counts": {
+			"ranked": {"wins": 101, "losses": 0},
+			"friendly": {"wins": 0, "losses": 1},
+			"offline": {"wins": 0, "losses": 0}}})
+	assert_eq(stats.ranked_wins, 101)
+	assert_eq(stats.friendly_losses, 1)
+
+
+func test_battle_friend_confirmation_and_refresh() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	assert_true(zone.complete(context, "battle-ranking", {"entries": [
+		{"username": "other", "display_name": "Other", "rank": 2}]}))
+	zone.dispatch(context, 48)
+	assert_eq(zone.modal_id, 271)
+	context.modal_state = 4
+	zone.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().action, "battle-friend-add")
+	context.modal_state = -4
+	zone.run(context)
+	assert_true(zone.complete(context, "battle-friend-add", {"friends": ["other"]}))
+	assert_eq(context.warning_kind, 1)
+	context.warning_kind = 0
+	context.modal_state = 0
+	assert_true(zone.complete(context, "battle-friendly", {"entries": [
+		{"username": "other", "display_name": "Other", "rank": 2}]}))
+	zone.dispatch(context, 48)
+	assert_eq(zone.modal_id, 278)
+	assert_eq(context.modal_selection, 1)
+	context.modal_state = 4
+	zone.dispatch_modal(context, TouchCode.Pad.LEFT)
+	zone.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().action, "battle-friend-delete")
+	context.modal_state = -4
+	zone.run(context)
+	assert_true(zone.complete(context, "battle-friend-delete", {"friends": []}))
+	assert_eq(context._pending_effects.back().action, "battle-friendly")
+
+
+func test_friend_account_input_opens_confirmation() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	assert_true(zone.complete(context, "battle-friendly", {"entries": []}))
+	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
+	assert_true(zone.friend_input)
+	zone.friend_name = "player_123"
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_false(zone.friend_input)
+	assert_eq(zone.modal_id, 271)
+	context.modal_state = 4
+	zone.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().username, "player_123")
+
+
+func test_network_battle_builds_isolated_parties_and_rejects_bad_records() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 1, "sp": 1}
+	var progress := {"monsters": [member], "partyOrder": [0], "parameter": {"level": 5}}
+	var result := NetworkBattleSetup.create(CATALOG, progress, [member], Battle.Kind.QUICK,
+		func(_limit: int) -> int: return 0)
+	assert_true(result.ok, str(result.get("error", "")))
+	if result.ok:
+		assert_eq(result.battle.balls[0].hp, result.battle.balls[0].max_hp)
+		assert_eq(result.battle.balls[3].hp, result.battle.balls[3].max_hp)
+		assert_eq(member.hp, 1, "准备战斗不修改原存档")
+		assert_true(result.battle.balls[1].is_empty())
+		assert_eq(result.battle.kind, Battle.Kind.QUICK)
+	assert_false(NetworkBattleSetup.create(CATALOG, progress, [], Battle.Kind.QUICK, Callable()).ok)
+	var invalid := member.duplicate(true)
+	invalid.passiveSlots = [[9999, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	assert_false(NetworkBattleSetup.create(CATALOG, progress, [invalid], Battle.Kind.QUICK, Callable()).ok)
+	invalid = member.duplicate(true)
+	invalid.food = "bad"
+	assert_false(NetworkBattleSetup.create(CATALOG, progress, [invalid], Battle.Kind.QUICK, Callable()).ok)
 
 
 func test_monster_traits_are_shared_with_battle() -> void:

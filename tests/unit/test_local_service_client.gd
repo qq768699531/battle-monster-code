@@ -6,6 +6,7 @@ extends "res://tests/unit/gut_case.gd"
 const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Entry = preload("res://game/prime/entry/entry.gd")
 
 
 class StubAuthClient extends Node:
@@ -55,6 +56,78 @@ class FailingRequestClient extends Node:
 class UnreadableStore extends RefCounted:
 	func load_slot(_slot: int) -> Dictionary:
 		return {"status": "error", "error": ERR_FILE_CANT_READ}
+
+
+class BattleTeamStore extends RefCounted:
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": {
+			"monsters": [
+				{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]},
+				{"species": 2, "level": 5, "nativeArguments": [2, 5, 0, -1, 0]},
+				{"species": 3, "level": 5, "nativeArguments": [3, 5, 0, -1, 0]}],
+			"partyOrder": [2, 0],
+		}}
+
+
+class RecordingClient extends Node:
+	var calls: Array = []
+
+	func request_json(operation: String, method: int, path: String, body: Dictionary = {}) -> bool:
+		calls.append([operation, method, path, body])
+		return true
+
+
+func test_friend_actions_use_local_service_endpoints() -> void:
+	var entry := Entry.new()
+	var client := RecordingClient.new()
+	entry._local_service_client = client
+	entry._pending_local_action = {"action": "battle-friend-add", "username": "player_123"}
+	entry._send_local_service_action()
+	assert_eq(client.calls.back(), ["battle-friend-add", HTTPClient.METHOD_POST,
+		"/friends", {"username": "player_123"}])
+	entry._pending_local_action = {"action": "battle-friend-delete", "username": "player_123"}
+	entry._send_local_service_action()
+	assert_eq(client.calls.back(), ["battle-friend-delete", HTTPClient.METHOD_DELETE,
+		"/friends/player_123", {}])
+	entry.free()
+	client.free()
+
+
+func test_service_url_requires_tls_for_remote_servers() -> void:
+	assert_eq(Client.configured_base_url("", "9000").url, "http://127.0.0.1:9000/api/v1")
+	assert_false(Client.configured_base_url("", "70000").ok)
+	assert_eq(Client.configured_base_url("https://GAME.example:8443/api/v1/", "").url,
+		"https://game.example:8443/api/v1")
+	assert_true(Client.configured_base_url("http://localhost:8765/api/v1", "").ok)
+	for address in ["game.example:8443", "http://example.com/api/v1", "https://user@example.com/api/v1",
+			"https://example.com/api/v1?redirect=x", "https://example.com:99999/api/v1",
+			"https://example.com/other"]:
+		assert_false(Client.configured_base_url(address, "").ok, address)
+
+
+func test_service_config_loads_resource_and_rejects_bad_values() -> void:
+	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
+	assert_eq(Client.load_service_config(path, "9000").url, "http://127.0.0.1:9000/api/v1")
+	var config := Resource.new()
+	config.set_meta("service_url", "https://game.example/api/v1")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_eq(Client.load_service_config(path, "").url, "https://game.example/api/v1")
+	config.set_meta("service_url", "http://game.example/api/v1")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_false(Client.load_service_config(path, "").ok)
+	config.set_meta("service_url", 42)
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_false(Client.load_service_config(path, "").ok)
+	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
+func test_remote_account_credentials_are_isolated_by_server() -> void:
+	assert_eq(Client.credentials_path("http://127.0.0.1:8765/api/v1"),
+		"user://local-prime-account.cfg")
+	var first := Client.credentials_path("https://one.example/api/v1")
+	assert_ne(first, Client.credentials_path("https://two.example/api/v1"))
+	assert_ne(first, Client.credentials_path("http://127.0.0.1:8765/api/v1"))
+	assert_eq(first, Client.credentials_path("https://one.example/api/v1"))
 
 
 class UnwritableStore extends RefCounted:
@@ -107,6 +180,7 @@ func test_request_activity_stays_busy_across_chained_responses() -> void:
 			client.request_json("mail", HTTPClient.METHOD_GET, "/mail"))
 	assert_true(client.request_json("login", HTTPClient.METHOD_GET, "/profile"))
 	var first: HTTPRequest = client.get_child(0)
+	assert_eq(first.max_redirects, 0)
 	first.cancel_request()
 	client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200,
 		PackedStringArray(), "{}".to_utf8_buffer(), first)
@@ -149,6 +223,31 @@ func test_synchronous_request_failure_is_not_delivered_twice() -> void:
 	entry._pending_local_action = {"action": "network-time"}
 	entry._send_local_service_action()
 	assert_eq(entry.responses.size(), 1)
+	client.free()
+	entry.free()
+
+
+func test_battle_zone_registers_selected_party_before_loading_records() -> void:
+	var entry := Entry.new()
+	var client := RecordingClient.new()
+	entry._runtime = Prime.new()
+	entry._save_store = BattleTeamStore.new()
+	entry._local_service_client = client
+	entry._pending_local_action = {"action": "battle-records", "slot": 0}
+	entry._send_local_service_action()
+	assert_eq(client.calls[0], ["battle-team-register", HTTPClient.METHOD_PUT,
+		"/battles/team", {"team": [
+			{"species": 3, "level": 5, "nativeArguments": [3, 5, 0, -1, 0]},
+			{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]}])
+	entry._on_local_service_response("battle-team-register", 200, {"registered": true})
+	assert_eq(client.calls[1][0], "battle-records")
+	entry._pending_local_action.clear()
+	entry._on_local_service_response("battle-team-register", 200, {"registered": true})
+	assert_eq(client.calls.size(), 2)
+	entry._pending_local_action = {"action": "battle-records", "slot": 0}
+	entry._on_local_service_response("battle-team-register", 400, {"error": "invalid_battle_team"})
+	assert_true(entry._pending_local_action.is_empty())
+	assert_eq(client.calls.size(), 2, "登记失败不能继续请求战绩")
 	client.free()
 	entry.free()
 

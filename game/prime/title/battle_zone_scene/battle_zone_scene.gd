@@ -48,6 +48,7 @@ func configure(catalog: Object) -> bool:
 
 func present(paint: Dictionary) -> void:
 	visible = paint.scene == 15 and paint.get("network_battle_zone", false) and \
+		int(paint.get("network_battle_page", 0)) == 0 and \
 		not paint.get("network_detail", false) and paint.get("window_state", 0) in UI.BODY_PHASES
 	if not visible:
 		return

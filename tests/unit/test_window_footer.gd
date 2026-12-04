@@ -34,15 +34,18 @@ func test_left_middle_right_use_glyph_enum() -> void:
 	assert_eq(icon.size, Vector2(24, 8), "图标矩形按实际字形尺寸计算")
 
 
-func test_glyphs_remain_centered_when_width_changes() -> void:
+func test_glyphs_follow_native_anchors_when_width_changes() -> void:
+	var allowed_glyphs := [[0, 11], [1], [2, 3, 4, 5, 6, 7, 8, 9]]
 	for scene: PackedScene in [Left, Right, Middle]:
 		var footer := _present(scene, 6)
 		var frames: Array[TextureRect] = [footer.accept_frame, footer.back_frame, footer.middle_frame]
 		var icons: Array[TextureRect] = [footer.accept_icon, footer.back_icon, footer.middle_icon]
 		var frame := frames[footer.preset_kind]
 		var icon := icons[footer.preset_kind]
-		for glyph in [6, 5, 0]:
+		for glyph in allowed_glyphs[footer.preset_kind]:
 			assert_true(footer.configure_option(AssetCatalog, glyph))
-			assert_true(icon.get_rect().get_center().distance_to(frame.get_rect().get_center()) <= 0.5,
-				"ENCHANT、MIX 和 OK 均按各自宽度在底框内像素对齐居中")
+			var anchors := [19, 23, 21]
+			var center: int = 20 if footer.preset_kind == 0 and glyph == 11 else anchors[footer.preset_kind]
+			assert_eq(icon.position.x, float(center - int(icon.size.x / 2)),
+				"字形按原生页脚锚点像素对齐")
 			assert_true(frame.get_rect().encloses(icon.get_rect()), "字形不越过按钮底框")

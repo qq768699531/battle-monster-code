@@ -15,12 +15,17 @@ const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/pr
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
-## 本地服务与游戏是两套独立启动的程序：游戏只访问它，**不负责拉起/停止它**（Web 上也不可能）。
-const DEFAULT_LOCAL_SERVICE_PORT := 8765
+## 服务与游戏独立启动；发布地址由不纳入版本控制的资源预设指定。
 const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
+const SERVICE_CONFIG_PATH := "res://server-config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const BattleTransactionRuntime = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
+const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
+const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const IslandBoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
 const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
@@ -83,6 +88,15 @@ var _market_service_id := ""
 var _market_recovering := false
 var _market_request_inflight := false
 var _market_auth_retried := false
+var _battle_recovering := false
+var _battle_service_id := ""
+var _battle_auth_retried := false
+var _battle_request_inflight := false
+var _battle_starting := false
+var _battle_live_report := false
+var _battle_live_result := ""
+var _battle_challenge_continuing := false
+var _battle_session: Node2D
 var _island_box_recovering := false
 var _island_box_inflight := false
 var _island_box_auth_retried := false
@@ -104,7 +118,6 @@ var _field_prime_page: bool:
 		return _field != null and _field.menu_open and \
 			(_field.menu_view.settings_open or _field.menu_view.help_open)
 var _prime_view_configured := false
-var _slot_window_state := 0
 var _capture_viewport: SubViewport:
 	get: return _title._capture_viewport
 	set(value): _title._capture_viewport = value
@@ -124,6 +137,9 @@ var _title_flash: Node2D:
 func _ready() -> void:
 	_prime_view.region_pressed.connect(_on_region_pressed)
 	_prime_view.region_released.connect(_on_region_released)
+	_prime_view.battle_friend_focus_requested.connect(_on_battle_friend_focus)
+	_prime_view.battle_friend_name_changed.connect(_on_battle_friend_name)
+	_prime_view.battle_friend_name_submitted.connect(_on_battle_friend_submit)
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
 	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
@@ -141,15 +157,14 @@ func _ready() -> void:
 		return
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
-	var port := DEFAULT_LOCAL_SERVICE_PORT
 	var port_text := OS.get_environment(LOCAL_SERVICE_PORT_ENV).strip_edges()
-	if not port_text.is_empty():
-		if not port_text.is_valid_int() or port_text.to_int() < 1024 or port_text.to_int() > 65535:
-			_local_service_configuration_error = "%s must be a port between 1024 and 65535." % LOCAL_SERVICE_PORT_ENV
-		else:
-			port = port_text.to_int()
+	var service_config := LocalServiceClient.load_service_config(SERVICE_CONFIG_PATH, port_text)
 	_local_service_client = LocalServiceClient.new()
-	_local_service_client.base_url = "http://127.0.0.1:%d/api/v1" % port
+	if service_config.ok:
+		_local_service_client.base_url = service_config.url
+		_local_service_client.trusted_ca = service_config.get("trusted_ca")
+	else:
+		_local_service_configuration_error = str(service_config.error)
 	_local_service_client.response_received.connect(_on_local_service_response)
 	_local_service_client.busy_changed.connect(_on_network_busy_changed)
 	BusyOverlay.confirmation_closed.connect(_on_network_timeout_confirmed)
@@ -184,6 +199,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_gamepad_hints()
 	_advance_startup_preload()
+	if _battle_session != null:
+		return
 	if _field != null and not _field_prime_page:
 		_field.advance(delta)
 		return
@@ -224,6 +241,20 @@ func _input(event: InputEvent) -> void:
 	if BusyOverlay.is_active() and event.is_pressed():
 		BusyOverlay.handle_key_event(event)
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and _runtime != null and \
+			_runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_battle_zone and \
+			_runtime.battle_zone_runtime.page == _runtime.battle_zone_runtime.Page.FRIENDLY and \
+			_runtime.battle_zone_runtime.friend_input and _runtime.warning_kind == 0 and \
+			_runtime.modal_state == 0:
+		if event.pressed and event.keycode == KEY_ESCAPE:
+			_runtime.battle_zone_runtime.friend_input = false
+			_runtime._clear_input()
+			get_viewport().set_input_as_handled()
+		return
+	if _battle_session != null:
+		if _battle_session.handle_key(event):
+			get_viewport().set_input_as_handled()
 		return
 	if _field != null and not _field_prime_page:
 		if _field.handle_key(event):
@@ -289,6 +320,22 @@ func _on_region_pressed(key: int, repeats: int) -> void:
 func _on_region_released() -> void:
 	if _runtime != null:
 		_runtime.key_up()
+
+
+func _on_battle_friend_focus() -> void:
+	if _runtime != null and _runtime.network_battle_zone and \
+			_runtime.battle_zone_runtime.page == _runtime.battle_zone_runtime.Page.FRIENDLY:
+		_runtime.battle_zone_runtime.friend_input = true
+
+
+func _on_battle_friend_name(value: String) -> void:
+	if _runtime != null:
+		_runtime.battle_zone_runtime.friend_name = value
+
+
+func _on_battle_friend_submit() -> void:
+	if _runtime != null and _runtime.battle_zone_runtime.friend_input:
+		_runtime.battle_zone_runtime.submit_friend_name(_runtime)
 
 
 func _load_resources() -> void:
@@ -363,9 +410,7 @@ func _render(paint: Dictionary) -> void:
 			(paint.scene == PrimeTitleRuntime.TITLE and (bool(paint.menu_open) or _title.title_ready)):
 		_audio.play_music(self, 101, true)
 	_title.present(paint)
-	if paint.scene == PrimeTitleRuntime.SAVE_SELECT or (paint.scene == PrimeTitleRuntime.NETWORK and paint.get("network_slot_page", false) and not paint.get("network_menu_open", false) and not paint.get("network_detail", false)):
-		_slot_window_state = int(paint.get("window_state", 4))
-	_background.present(paint.scene, _captured_background, _slot_window_state)
+	_background.present(paint.scene, _captured_background)
 	_prime_view.present(paint)
 	# 只有野外独占推进时才压住 Prime 的陈旧页面／收框相位，避免进岛回包重新显示静止的覆盖层。
 	# OPTION 主动打开的设置／帮助仍由 Prime 推进，必须保留画面与命中区（与 `_process` 同一判据）。
@@ -578,6 +623,13 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	_market_auth_retried = false
 	_island_box_recovering = false
 	_island_box_auth_retried = false
+	_battle_recovering = false
+	_battle_auth_retried = false
+	_battle_request_inflight = false
+	_battle_starting = false
+	_battle_live_report = false
+	_battle_live_result = ""
+	_battle_challenge_continuing = false
 	if action.has("slot") and str(action.get("action", "")) != "network-time":
 		var blocked := _market_slot_error(int(action.slot))
 		if not blocked.is_empty():
@@ -587,6 +639,16 @@ func _begin_local_service_action(action: Dictionary) -> void:
 		_finish_local_service_error("invalid_service_configuration",
 			_local_service_configuration_error)
 		return
+	if action.get("action") == "battle-challenge":
+		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
+		var progress: Variant = saved.get("progress")
+		if progress is Dictionary and progress.has(BattleChallenge.KEY):
+			var challenge: Variant = progress[BattleChallenge.KEY]
+			var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
+			if BattleChallenge.valid(challenge) and challenge.completed_at > 0 and \
+					Story.island_day(challenge.completed_at) == Story.island_day(now):
+				_finish_local_service_error("challenge_completed", "今天已经完成挑战赛。")
+				return
 	if action.get("action") == "network-time":
 		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
 		if saved.get("status") == "error":
@@ -594,6 +656,11 @@ func _begin_local_service_action(action: Dictionary) -> void:
 				"无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
 			return
 		var progress: Variant = saved.get("progress")
+		if progress is Dictionary and progress.has(BattleTransaction.KEY):
+			_battle_recovering = true
+			_pending_local_action = {"action": "battle-recovery", "slot": action.slot}
+			_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+			return
 		if progress is Dictionary and progress.has(IslandBoxTransaction.KEY):
 			_island_box_recovering = true
 			_pending_local_action = {"action": "island-box-transaction", "slot": action.slot}
@@ -605,6 +672,11 @@ func _begin_local_service_action(action: Dictionary) -> void:
 			_pending_local_action = {"action": pending.action, "slot": action.slot}
 			_start_market_health()
 			return
+	if action.get("action") == "battle-start":
+		_battle_recovering = true
+		_battle_starting = true
+		_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+		return
 	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
 		_start_market_health()
 		return
@@ -630,6 +702,9 @@ func _market_fail(message: String) -> void:
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
+	if _battle_recovering:
+		_battle_recovery_fail(message)
+		return
 	if _island_box_recovering or _island_box_live:
 		_island_box_fail(message)
 		return
@@ -639,6 +714,19 @@ func _finish_local_service_error(code: String, message: String) -> void:
 	_on_local_service_response(action, 0, {
 		"error": code, "message": message,
 	})
+
+
+func _battle_recovery_fail(message: String) -> void:
+	var slot := int(_pending_local_action.get("slot", -1))
+	_battle_recovering = false
+	_battle_request_inflight = false
+	var operation := "battle-start" if _battle_starting or _battle_live_report else "network-time"
+	_battle_starting = false
+	_battle_live_report = false
+	_battle_live_result = ""
+	_battle_challenge_continuing = false
+	_pending_local_action = {"action": operation, "slot": slot}
+	_on_local_service_response(operation, 0, {"error": "battle_recovery", "message": message})
 
 
 func _begin_local_service_auth() -> void:
@@ -669,11 +757,14 @@ func _begin_local_service_auth() -> void:
 	if _island_box_recovering or _island_box_live:
 		_island_box_fail("找不到宝箱事务的原账户设置，未创建新账户。")
 		return
+	if _battle_recovering:
+		_battle_recovery_fail("找不到对局原账户设置，未创建新账户。")
+		return
 	_register_new_local_account()
 
 
 func _load_local_service_credentials(config: ConfigFile) -> Error:
-	return config.load("user://local-prime-account.cfg")
+	return config.load(LocalServiceClient.credentials_path(_local_service_client.base_url))
 
 
 func _register_new_local_account() -> void:
@@ -697,7 +788,7 @@ func _save_local_service_credentials() -> Error:
 	var config := ConfigFile.new()
 	config.set_value("account", "username", _local_service_credentials.username)
 	config.set_value("account", "password", _local_service_credentials.password)
-	return config.save("user://local-prime-account.cfg")
+	return config.save(LocalServiceClient.credentials_path(_local_service_client.base_url))
 
 
 func _send_local_service_action() -> void:
@@ -724,18 +815,35 @@ func _send_local_service_action() -> void:
 		"mail":
 			_local_service_client.request_json("mail", HTTPClient.METHOD_GET, "/mail")
 		"battle-records":
-			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET,
-				"/battles/records")
-		"battle-quick", "battle-ranked", "battle-ranking":
+			_register_battle_team(slot)
+		"battle-recovery", "battle-start":
+			_send_battle_recovery()
+		"battle-ranking":
 			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/ranking")
-		"battle-friendly":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/friends")
+		"battle-friend-add":
+			_local_service_client.request_json(action, HTTPClient.METHOD_POST,
+				"/friends", {"username": str(_pending_local_action.get("username", ""))})
+		"battle-friend-delete":
+			_local_service_client.request_json(action, HTTPClient.METHOD_DELETE,
+				"/friends/" + str(_pending_local_action.get("username", "")).uri_encode())
+		"battle-challenge-next":
+			var saved: Dictionary = _save_store.load_slot(slot)
+			var progress: Variant = saved.get("progress")
+			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
+			if saved.get("status") != "ready" or not BattleChallenge.valid(challenge) or \
+					not challenge.active or challenge.username != str(_local_service_credentials.get("username", "")):
+				_battle_recovery_fail("挑战赛所属账户不匹配。")
+				return
+			_battle_request_inflight = true
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/opponents?mode=challenge")
+		"battle-quick", "battle-ranked", "battle-friendly", "battle-challenge":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
+				"/battles/opponents?mode=" + action.trim_prefix("battle-"))
+		"battle-target":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
+				"/battles/teams/" + str(_pending_local_action.get("username", "")).uri_encode())
 		"battle-log":
 			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/records")
-		"battle-challenge":
-			_on_local_service_response(action, 0, {
-				"error": "unsupported_action", "message": "挑战赛后续界面尚未还原。",
-			})
 		"market":
 			_local_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
 		"market-prices":
@@ -806,10 +914,181 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 	_local_service_client.request_json(operation, method, path, body)
 
 
+## 原版进入战斗区域前上传出战三格；这里先保存原始存档记录，战斗初始化另负责恢复能力值。
+func _register_battle_team(slot: int) -> void:
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") != "ready":
+		_finish_local_service_error("local_save_error", "无法读取出战队伍的存档。")
+		return
+	var team := SaveData.party_monsters(saved.progress)
+	_local_service_client.request_json("battle-team-register", HTTPClient.METHOD_PUT,
+		"/battles/team", {"team": team})
+
+
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	if operation == "battle-create-team":
+		if not _battle_request_inflight:
+			return
+		_battle_request_inflight = false
+		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
+				not _battle_auth_retried:
+			_battle_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		if status != 200 or not payload is Dictionary or payload.get("registered") != true:
+			_battle_recovery_fail("出战队伍登记失败；对局日志已保留，可重新连接后恢复。")
+			return
+		_send_battle_create()
+		return
+	if operation == "battle-team-register":
+		if _pending_local_action.get("action") != "battle-records":
+			return
+		if status == 200 and payload is Dictionary and payload.get("registered") == true:
+			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET,
+				"/battles/records")
+			return
+		if status == 200:
+			status = 0
+			payload = {"error": "invalid_response", "message": "出战队伍登记响应无效。"}
+		operation = "battle-records"
 	# 先保留传输层的超时原因，再让原有失败分支完成事务／页面收尾；不能把不确定交易当作失败回滚。
 	if payload is Dictionary and payload.get("error") == "request_timeout":
 		_network_timeout_message = str(payload.get("message", "网络请求超时。"))
+	if operation == "battle-service-health":
+		if not _battle_recovering:
+			return
+		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		var progress: Variant = saved.get("progress")
+		if status != 200 or not payload is Dictionary or payload.get("battle_encounters") != true or \
+				not MarketTransaction._hex(payload.get("service_id"), 32) or \
+				saved.get("status") != "ready" or not progress is Dictionary:
+			_battle_recovery_fail("无法确认对局所属的本地服务，存档未更改。")
+			return
+		if not _battle_starting and (not BattleTransaction.valid(progress.get(BattleTransaction.KEY)) or \
+				progress[BattleTransaction.KEY].service_id != payload.service_id):
+			_battle_recovery_fail("对局所属的本地服务不匹配，存档未更改。")
+			return
+		if _battle_challenge_continuing:
+			var challenge: Variant = progress.get(BattleChallenge.KEY)
+			if not BattleChallenge.valid(challenge) or not challenge.active or \
+					challenge.service_id != payload.service_id:
+				_battle_recovery_fail("挑战赛所属的本地服务不匹配。")
+				return
+		_battle_service_id = payload.service_id
+		var pending: Variant = progress.get(BattleTransaction.KEY)
+		if _battle_challenge_continuing or _pending_local_action.get("mode") == "challenge" or \
+				(BattleTransaction.valid(pending) and pending.mode == "challenge"):
+			_local_service_client.request_json("battle-service-time", HTTPClient.METHOD_GET, "/time")
+			return
+		_begin_local_service_auth()
+		return
+	if operation == "battle-service-time":
+		if not _battle_recovering:
+			return
+		var timestamp: Variant = payload.get("server_time") if payload is Dictionary else null
+		if status != 200 or not (timestamp is int or timestamp is float) or \
+				not is_finite(float(timestamp)) or timestamp != int(timestamp) or \
+				timestamp <= 0 or timestamp > 2147483647:
+			_battle_recovery_fail("无法确认服务器时间，挑战赛进度未更改。")
+			return
+		_runtime.network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
+		_begin_local_service_auth()
+		return
+	if operation == "battle-challenge-next":
+		if not _battle_request_inflight or not _battle_challenge_continuing:
+			return
+		_battle_request_inflight = false
+		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
+				not _battle_auth_retried:
+			_battle_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		var entries: Variant = payload.get("entries") if payload is Dictionary else null
+		if status != 200 or not entries is Array or entries.is_empty():
+			_battle_recovery_fail("没有可用的挑战赛对手；连胜进度已保留。")
+			return
+		for candidate: Variant in entries:
+			if not candidate is Dictionary or not BattleTransaction._valid_name(candidate.get("username")) or \
+					candidate.username == str(_local_service_credentials.get("username", "")):
+				_battle_recovery_fail("挑战赛对手列表无效；连胜进度已保留。")
+				return
+		var slot := int(_pending_local_action.get("slot", -1))
+		var opponent: String = entries[randi_range(0, entries.size() - 1)].username
+		_pending_local_action = {"action": "battle-start", "slot": slot,
+			"mode": "challenge", "opponent": opponent}
+		_battle_challenge_continuing = false
+		_send_battle_recovery()
+		return
+	if operation == "battle-recovery":
+		if not _battle_request_inflight:
+			return
+		_battle_request_inflight = false
+		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
+				not _battle_auth_retried:
+			_battle_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		var slot := int(_pending_local_action.get("slot", -1))
+		var saved: Dictionary = _save_store.load_slot(slot)
+		if saved.get("status") != "ready":
+			_battle_recovery_fail("无法读取待确认的对局。")
+			return
+		var pending: Variant = saved.progress.get(BattleTransaction.KEY)
+		if not BattleTransaction.valid(pending):
+			_battle_recovery_fail("对局日志无效。")
+			return
+		if pending.phase == "active":
+			if not BattleTransactionRuntime.matches_active(saved.progress, status, payload):
+				_battle_recovery_fail("服务器对局快照不匹配，存档未更改。")
+				return
+			_open_network_battle(slot)
+			return
+		var confirmed := BattleTransactionRuntime.activate(saved.progress, status, payload) \
+			if pending.phase == "create" else \
+			BattleTransactionRuntime.acknowledge(saved.progress, status, payload)
+		if not confirmed.ok:
+			_battle_recovery_fail(str(confirmed.error))
+			return
+		var save_error: int = _save_store.save(slot, confirmed.progress)
+		if save_error != OK:
+			_battle_recovery_fail("对局回执已确认，但存档写入失败：%s。" % error_string(save_error))
+			return
+		if slot >= 0 and slot < _slot_progress.size():
+			_slot_progress[slot] = confirmed.progress
+		if pending.phase == "create":
+			_open_network_battle(slot)
+			return
+		_battle_recovering = false
+		var challenge: Variant = confirmed.progress.get(BattleChallenge.KEY)
+		if BattleChallenge.valid(challenge) and challenge.active and challenge.wins > 0:
+			_battle_live_report = false
+			_battle_live_result = ""
+			_start_challenge_next(slot)
+			return
+		if _battle_live_report:
+			_battle_live_report = false
+			if _battle_live_result == "loss":
+				_battle_live_result = ""
+				_pending_local_action.clear()
+				_runtime.network_request_pending = false
+				_runtime.network_battle_zone = false
+				_runtime.scene = PrimeTitleRuntime.TITLE
+				_runtime.menu_open = true
+				_runtime.selected = 0
+				_runtime.title_runtime.skip_menu_entrance()
+				_refresh_slots()
+				_render(_runtime._paint(0.0))
+				return
+			_battle_live_result = ""
+			_pending_local_action = {"action": "battle-records", "slot": slot}
+			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET, "/battles/records")
+			return
+		_pending_local_action = {"action": "network-time", "slot": slot}
+		_send_local_service_action()
+		return
 	if operation == "island-box-health":
 		if not _island_box_recovering:
 			return
@@ -938,6 +1217,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if _island_box_recovering or _island_box_live:
 			_island_box_fail("宝箱事务账户认证失败，未创建新账户。")
 			return
+		if _battle_recovering:
+			_battle_recovery_fail("对局原账户登录失败，未创建新账户。")
+			return
 		if operation == "login" and int(status) == 401:
 			if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
 				var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
@@ -959,7 +1241,8 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			status = 409
 			payload = {"error": "local_save_blocked", "message": blocked}
 		elif not save_data is Dictionary or not Story.validate_progress(save_data, slot) or \
-				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY):
+				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
+				save_data.has(BattleTransaction.KEY):
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
@@ -971,9 +1254,18 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			else:
 				_refresh_slots()
 				payload = {"slot": slot, "downloaded": true}
+	var response_slot := int(_pending_local_action.get("slot", -1))
+	var resume_challenge := operation == "network-time" and status == 200 and _runtime.network_entry_request
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
+		if resume_challenge and not _runtime.network_detail:
+			var saved: Dictionary = _save_store.load_slot(response_slot)
+			var progress: Variant = saved.get("progress")
+			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
+			if BattleChallenge.valid(challenge) and challenge.active and challenge.wins > 0 and \
+					not progress.has(BattleTransaction.KEY):
+				_start_challenge_next(response_slot)
 		_apply_island_results()
 		_apply_market_results()
 		var paint := _runtime._paint(0.0)
@@ -1059,6 +1351,11 @@ func _market_slot_error(slot: int) -> String:
 		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
 	if progress.has(IslandBoxTransaction.KEY):
 		return "该存档有待确认的未知岛宝箱，请连接原本地服务恢复交易后再操作。"
+	if progress.has(BattleTransaction.KEY):
+		return "该存档有待确认的联网对局，不能继续其他操作。"
+	var challenge: Variant = progress.get(BattleChallenge.KEY)
+	if BattleChallenge.valid(challenge) and challenge.active:
+		return "该存档有进行中的挑战赛，请连接原本地服务继续挑战。"
 	return ""
 
 
@@ -1185,6 +1482,137 @@ func _send_island_box_transaction() -> void:
 	_local_service_client.request_json("island-box-transaction", HTTPClient.METHOD_POST,
 		"/islands/%s/box-claim" % pending.island_id.uri_encode(),
 		{"map": pending.map, "day": pending.day}, pending.id, "", pending.service_id)
+
+
+func _send_battle_recovery() -> void:
+	var slot := int(_pending_local_action.get("slot", -1))
+	var saved: Dictionary = _save_store.load_slot(slot)
+	var progress: Variant = saved.get("progress")
+	if saved.get("status") != "ready" or not progress is Dictionary:
+		_battle_recovery_fail("无法读取待确认的对局。")
+		return
+	if _battle_starting and not progress.has(BattleTransaction.KEY):
+		var prepared := BattleTransactionRuntime.prepare(progress, _battle_service_id,
+			str(_local_service_credentials.get("username", "")),
+			Crypto.new().generate_random_bytes(16).hex_encode(),
+			str(_pending_local_action.get("opponent", "")), str(_pending_local_action.get("mode", "")),
+			int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds)
+		if not prepared.ok:
+			_battle_recovery_fail(str(prepared.error))
+			return
+		var error: int = _save_store.save(slot, prepared.progress)
+		if error != OK:
+			_battle_recovery_fail("无法保存对局日志：%s；未发送对局请求。" % error_string(error))
+			return
+		progress = prepared.progress
+		if slot >= 0 and slot < _slot_progress.size():
+			_slot_progress[slot] = progress
+	if not BattleTransaction.valid(progress.get(BattleTransaction.KEY)):
+		_battle_recovery_fail("无法读取待确认的对局。")
+		return
+	var pending: Dictionary = progress[BattleTransaction.KEY]
+	if pending.service_id != _battle_service_id or \
+			pending.username != str(_local_service_credentials.get("username", "")):
+		_battle_recovery_fail("对局的账户或服务身份不匹配。")
+		return
+	if pending.phase == "create":
+		_battle_request_inflight = true
+		_local_service_client.request_json("battle-create-team", HTTPClient.METHOD_PUT,
+			"/battles/team", {"team": SaveData.party_monsters(progress)})
+		return
+	var method := HTTPClient.METHOD_POST if pending.phase == "result" else HTTPClient.METHOD_GET
+	var body := {"username": pending.username, "result": pending.result} if pending.phase == "result" else {}
+	_battle_request_inflight = true
+	_local_service_client.request_json("battle-recovery", method,
+		"/battles/encounters/" + pending.id, body,
+		pending.id, "", pending.service_id)
+
+
+func _send_battle_create() -> void:
+	var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+	var progress: Variant = saved.get("progress")
+	if saved.get("status") != "ready" or not progress is Dictionary or \
+			not BattleTransaction.valid(progress.get(BattleTransaction.KEY)):
+		_battle_recovery_fail("无法读取待创建的对局。")
+		return
+	var pending: Dictionary = progress[BattleTransaction.KEY]
+	if pending.phase != "create" or pending.service_id != _battle_service_id or \
+			pending.username != str(_local_service_credentials.get("username", "")):
+		_battle_recovery_fail("待创建对局的账户或服务身份不匹配。")
+		return
+	_battle_request_inflight = true
+	_local_service_client.request_json("battle-recovery", HTTPClient.METHOD_PUT,
+		"/battles/encounters/" + pending.id,
+		{"username": pending.username, "opponent": pending.opponent, "mode": pending.mode},
+		pending.id, "", pending.service_id)
+
+
+func _start_challenge_next(slot: int) -> void:
+	_battle_recovering = true
+	_battle_starting = true
+	_battle_challenge_continuing = true
+	_battle_auth_retried = false
+	_battle_request_inflight = false
+	_pending_local_action = {"action": "battle-challenge-next", "slot": slot}
+	_runtime.network_request_pending = true
+	_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+
+
+func _open_network_battle(slot: int) -> void:
+	var resources := WorldResources.new()
+	if not resources.initialize(AssetCatalog, event_scripts):
+		_battle_recovery_fail("无法载入对战资源：" + resources.last_error)
+		return
+	var session := BattleSession.new()
+	add_child(session)
+	if not session.start(_save_store, slot, resources, AssetCatalog, _runtime.network_server_time_delta_seconds):
+		var error: String = session.last_error
+		session.queue_free()
+		_battle_recovery_fail(error)
+		return
+	_battle_session = session
+	session.finished.connect(_network_battle_finished.bind(slot))
+	session.effect_requested.connect(_field_effect_requested)
+	session.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
+	session.audio_stop_requested.connect(_field_audio_stop_requested)
+	_battle_recovering = false
+	_battle_starting = false
+	_pending_local_action.clear()
+	_runtime.network_request_pending = false
+	_runtime.network_entry_request = false
+	_runtime.network_menu_open = true
+	_runtime.network_detail = false
+	_runtime._clear_input()
+	BigScenes.enter_battle(session.battle_view)
+	_audio.stop_all(self)
+	_audio.play_music(self, session.story.battle_music_id(false))
+
+
+func _network_battle_finished(result: String, error: String, slot: int) -> void:
+	call_deferred("_close_network_battle", result, error, slot)
+
+
+func _close_network_battle(result: String, error: String, slot: int) -> void:
+	if _battle_session == null:
+		return
+	_audio.stop_all(self)
+	_battle_session.queue_free()
+	_battle_session = null
+	BigScenes.enter_menu()
+	_runtime.window_state = 1
+	_runtime._clear_input()
+	if not error.is_empty():
+		_runtime.set_warning(1, error)
+		_render(_runtime._paint(0.0))
+		return
+	_battle_recovering = true
+	_battle_live_report = true
+	_battle_live_result = result
+	_battle_auth_retried = false
+	_pending_local_action = {"action": "battle-recovery", "slot": slot}
+	_runtime.network_request_pending = true
+	_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+	_render(_runtime._paint(0.0))
 
 
 func _send_market_transaction() -> void:

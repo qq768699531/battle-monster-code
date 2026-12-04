@@ -259,6 +259,12 @@ func present_backdrop(map_id: int) -> bool:
 	return _fill_backdrop()
 
 
+## `BattleCanvas_load` 在联网战斗中从九种背景选择，而不读取地图图标。
+func present_network_backdrop() -> bool:
+	backdrop_id = BattleBackdrop.id_for_network(randi() % BattleBackdrop.NETWORK_TABLE.size())
+	return _fill_backdrop()
+
+
 func _fill_backdrop() -> bool:
 	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
 		for child: Node in host.get_children():

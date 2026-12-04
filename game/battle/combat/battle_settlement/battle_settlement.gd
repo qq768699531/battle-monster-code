@@ -221,6 +221,12 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 		var level := int(ball.level)
 		# 原生 `feel_state_code == 3`（强化怪）经验翻倍；本工程用「觉醒/强化」物种号 +1000 表示。
 		total += (160 if int(ball.species) > 999 else 80) * level
+	# 原生先对总额取整，再除以三个队伍槽，不能在最后直接除以 6／12。
+	if combat.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED,
+			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
+		total = int(total / 2)
+	elif combat.kind == Battle.Kind.FRIENDLY:
+		total = int(total / 4)
 	var base := int(total / 3)
 	var bonus := AUTO_EXPERIENCE_PENALTY if auto_battle else 0
 	if StoryRuntime.exp_bonus_remaining(parameter) > 0:
@@ -245,9 +251,7 @@ static func mastery_gain(result_experience: int) -> int:
 	return result_experience / ATTRIBUTE_EXPERIENCE_DIVISOR
 
 
-## `Battle_Win_SetResult` 的掉落顺序：逐只敌人的 ITEM1 → ITEM2 → ITEM3。
-## `Evt_stdSET(3, 物种)` 的事件掉落与 `Battle_Drop_RANKING`（5/6/8/9 号对战类型）在
-## 本工程没有对应数据源，这里不生成，也不拿别的表顶替。
+## `Battle_Win_SetResult`：逐只敌人的事件掉落及 ITEM1 → ITEM2 → ITEM3，最后抽排名掉落。
 func _build_items(combat: RefCounted) -> void:
 	items.clear()
 	for index in range(3):
@@ -265,6 +269,17 @@ func _build_items(combat: RefCounted) -> void:
 		_add_drop(_drop_item1(attribute, grade))
 		_add_drop(_drop_item2(attribute))
 		_add_drop(_drop_item3(grade))
+	if combat.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED,
+			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
+		_add_drop(_drop_ranking())
+
+
+## `Battle_Drop_RANKING`：2% 概率，从七条道具中均匀选一条。
+func _drop_ranking() -> int:
+	if _roll(100) > 1:
+		return -1
+	return ItemKind.id_of(ItemKind.Kind.GROUP_7,
+		_drop_tables.ranking[_roll(_drop_tables.ranking.size())])
 
 
 func _add_drop(id: int) -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
@@ -23,6 +23,7 @@
 [ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_kind/market_buy_kind.tscn" id="21"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_list/market_buy_list.tscn" id="22"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_pages.tscn" id="24"]
 
 [node name="PrimeView" type="Node2D"]
 script = ExtResource("1")
@@ -45,6 +46,10 @@ z_index = 2
 [node name="Slots" parent="." instance=ExtResource("9")]
 
 [node name="BattleZone" parent="." instance=ExtResource("10")]
+visible = false
+z_index = 1
+
+[node name="BattlePages" parent="." instance=ExtResource("24")]
 visible = false
 z_index = 1
 

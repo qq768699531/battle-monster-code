@@ -4,6 +4,8 @@ const IslandRulesConfig = preload("res://game/field/runtime/story_runtime/island
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const MAX_INVENTORY_ID := "9223372036854775807"
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
@@ -204,6 +206,18 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if not value is Dictionary or slot not in [0, 1]:
 		return false
 	var p: Dictionary = value
+	if p.has(BattleChallenge.KEY) and not BattleChallenge.valid(p[BattleChallenge.KEY]):
+		return false
+	if p.has(BattleTransaction.KEY):
+		var battle: Variant = p[BattleTransaction.KEY]
+		if p.has(MarketTransaction.KEY) or p.has(IslandBoxTransaction.KEY) or \
+				not BattleTransaction.valid(battle):
+			return false
+		if battle.phase != "create":
+			for team in [battle.own_team, battle.team]:
+				for member: Variant in team:
+					if not valid_monster(member) or member.level == 0:
+						return false
 	if p.has(MarketTransaction.KEY) and not MarketTransaction.valid(p[MarketTransaction.KEY]):
 		return false
 	if p.has(IslandBoxTransaction.KEY):
@@ -211,7 +225,8 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		if p.has(MarketTransaction.KEY) or not IslandBoxTransaction.valid(pending):
 			return false
 		var rewarded: Dictionary = pending.reward_progress
-		if rewarded.has(MarketTransaction.KEY) or not validate_progress(rewarded, slot) or \
+		if rewarded.has(MarketTransaction.KEY) or rewarded.has(BattleTransaction.KEY) or \
+				not validate_progress(rewarded, slot) or \
 				rewarded.get("mapId") != p.get("mapId") or \
 				rewarded.get("player") != p.get("player") or rewarded.get("actors") != p.get("actors"):
 			return false

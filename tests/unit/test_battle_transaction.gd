@@ -1,0 +1,526 @@
+extends "res://tests/unit/gut_case.gd"
+
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const Transactions = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
+const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+const Entry = preload("res://game/prime/entry/entry.gd")
+const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Session = preload("res://game/prime/network/battle_session/battle_session.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+class FixtureStore extends RefCounted:
+	var progress: Dictionary
+	var error := OK
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+	func save(_slot: int, value: Dictionary) -> int:
+		if error != OK:
+			return error
+		progress = value.duplicate(true)
+		return OK
+
+
+class FixtureClient extends Node:
+	var token := "token"
+	var requests: Array = []
+
+	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
+			key: String = "", encoded: String = "", service_id: String = "") -> bool:
+		requests.append({"operation": operation, "method": method, "path": path,
+			"body": body, "key": key, "service_id": service_id})
+		return true
+
+
+class FixtureEntry extends Entry:
+	var opened_slot := -1
+
+	func _open_network_battle(slot: int) -> void:
+		opened_slot = slot
+
+
+class FixtureSession extends Session:
+	var failure := ""
+
+	func _fail(message: String) -> void:
+		failure = message
+
+
+func test_entry_persists_create_before_request_and_recovers_active_snapshot() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var client := FixtureClient.new()
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+		"opponent": "bob", "mode": "ranked"})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	var pending: Dictionary = store.progress[Journal.KEY]
+	assert_eq(pending.phase, "create")
+	assert_eq(client.requests.back().operation, "battle-create-team")
+	assert_eq(client.requests.back().body.team, [member])
+	entry._on_local_service_response("battle-create-team", 200, {"registered": true})
+	assert_eq(client.requests.back().method, HTTPClient.METHOD_PUT)
+	assert_eq(client.requests.back().key, pending.id)
+	assert_eq(client.requests.back().service_id, pending.service_id)
+	var receipt := {"service_id": pending.service_id, "username": "alice",
+		"encounter": {"id": pending.id, "opponent": "bob", "mode": "ranked",
+			"status": "active", "own_team": [member], "team": [member]}}
+	entry._on_local_service_response("battle-recovery", 201, receipt)
+	assert_eq(store.progress[Journal.KEY].phase, "active")
+	assert_eq(entry.opened_slot, 0)
+	entry.opened_slot = -1
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	assert_eq(client.requests.back().method, HTTPClient.METHOD_GET)
+	assert_eq(client.requests.back().key, pending.id)
+	var changed_receipt := receipt.duplicate(true)
+	changed_receipt.encounter.team[0].level = 6
+	entry._on_local_service_response("battle-recovery", 200, changed_receipt)
+	assert_eq(entry.opened_slot, -1)
+	assert_eq(store.progress[Journal.KEY].phase, "active")
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	entry._on_local_service_response("battle-recovery", 200, receipt)
+	assert_eq(entry.opened_slot, 0)
+	entry.free()
+	client.free()
+
+
+func test_failed_create_save_does_not_send_team_or_encounter() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0]}]
+	store.progress.partyOrder = [0]
+	store.error = ERR_FILE_CANT_WRITE
+	var client := FixtureClient.new()
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+		"opponent": "bob", "mode": "ranked"})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	assert_eq(client.requests.size(), 1)
+	assert_false(store.progress.has(Journal.KEY))
+	assert_eq(entry.opened_slot, -1)
+	entry.free()
+	client.free()
+
+
+func test_session_persists_network_defeat_before_exit() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 1, "sp": 1}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "ranked")
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+			"status": "active", "own_team": [member], "team": [member]}}
+	var active := Transactions.activate(prepared.progress, 201, receipt)
+	assert_true(active.ok)
+	store.progress = active.progress
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var session := Session.new()
+	add_child_autofree(session)
+	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	if session.story == null or session.battle_view == null:
+		return
+	session._network_defeat_ready()
+	assert_eq(store.progress[Journal.KEY].phase, "result")
+	assert_eq(store.progress[Journal.KEY].result, "loss")
+	assert_gt(store.progress.monsters[0].hp, 1)
+
+
+func test_session_keeps_active_encounter_when_result_save_fails() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "ranked")
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+			"status": "active", "own_team": [member], "team": [member]}}
+	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var session := FixtureSession.new()
+	add_child_autofree(session)
+	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	if session.story == null or session.battle_view == null:
+		return
+	store.error = ERR_FILE_CANT_WRITE
+	session._network_defeat_ready()
+	assert_eq(store.progress[Journal.KEY].phase, "active")
+	assert_true(session.failure.contains("保存失败"))
+
+
+func test_session_persists_victory_and_rewards_together_once() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "ranked")
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+			"status": "active", "own_team": [member], "team": [member]}}
+	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var session := Session.new()
+	add_child_autofree(session)
+	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	if session.story == null or session.battle_view == null:
+		return
+	session.story.combat.result = "won"
+	var settlement := Settlement.new(session.story.combat, session.story.progress,
+		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
+	session._settlement_ready(settlement)
+	assert_eq(store.progress[Journal.KEY].phase, "result")
+	assert_eq(store.progress[Journal.KEY].result, "win")
+	assert_true(settlement.applied)
+	var saved := store.progress.duplicate(true)
+	session._settlement_ready(settlement)
+	assert_eq(store.progress, saved)
+
+
+func test_challenge_ten_wins_reward_and_daily_refresh() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	var now := 2000000000
+	var day := Story.island_day(now)
+	var started := Challenge.start(progress, "a".repeat(32), "alice", now, day, 0)
+	assert_true(started.ok)
+	var granted: Array = []
+	var grant := func(item: int, count: int) -> bool:
+		granted.append([item, count])
+		return true
+	for index in 9:
+		var result := Challenge.finish(progress, "win", now,
+			func(_limit: int) -> int: return 14, grant)
+		assert_false(result.complete)
+		assert_eq(progress[Challenge.KEY].wins, index + 1)
+	assert_true(granted.is_empty())
+	var final := Challenge.finish(progress, "win", now,
+		func(_limit: int) -> int: return 14, grant)
+	assert_true(final.complete)
+	assert_eq(granted, [[26000, 20000]])
+	assert_false(progress[Challenge.KEY].active)
+	assert_false(Challenge.finish(progress, "win", now, Callable(), grant).ok)
+	assert_false(Challenge.start(progress, "a".repeat(32), "alice", now, day, day).ok)
+	assert_true(Challenge.start(progress, "a".repeat(32), "alice", now + 86400, day + 1, day).ok)
+	assert_eq(progress[Challenge.KEY].wins, 0)
+
+
+func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 9,
+		"completed_at": 0, "service_id": "a".repeat(32), "username": "alice"}
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "challenge", 2000000000)
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
+			"status": "active", "own_team": [member], "team": [member]}}
+	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var session := Session.new()
+	add_child_autofree(session)
+	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	if session.story == null or session.battle_view == null:
+		return
+	session.story.combat.result = "won"
+	var settlement := Settlement.new(session.story.combat, session.story.progress,
+		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
+	session._settlement_ready(settlement)
+	assert_eq(store.progress[Journal.KEY].result, "win")
+	assert_eq(store.progress[Challenge.KEY].wins, 10)
+	assert_false(store.progress[Challenge.KEY].active)
+	assert_gt(store.progress[Challenge.KEY].completed_at, 0)
+	assert_true(Story.validate_progress(store.progress, 0))
+	var saved := store.progress.duplicate(true)
+	session._settlement_ready(settlement)
+	assert_eq(store.progress, saved)
+
+
+func test_challenge_defeat_discards_unsaved_battle_changes() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "challenge", 2000000000)
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
+			"status": "active", "own_team": [member], "team": [member]}}
+	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var session := Session.new()
+	add_child_autofree(session)
+	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	if session.story == null or session.battle_view == null:
+		return
+	session.story.progress.parameter.moneyBalance = 123
+	session._completed({"result": "lost"})
+	assert_eq(store.progress.parameter.moneyBalance, 0)
+	assert_eq(store.progress[Journal.KEY].result, "loss")
+	assert_false(store.progress[Challenge.KEY].active)
+
+
+func test_each_challenge_reward_can_be_granted() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	for index in Challenge.REWARDS.size():
+		var story := Story.new(resources, Story.initial_progress(0, 0), StoryBattle)
+		assert_true(Challenge.start(story.progress, "a".repeat(32), "alice",
+			2000000000, Story.island_day(2000000000), 0).ok)
+		story.progress[Challenge.KEY].wins = 9
+		var result := Challenge.finish(story.progress, "win", 2000000000,
+			func(_limit: int) -> int: return index,
+			func(item: int, count: int) -> bool: return story._add_inventory_item(item, count, false, false))
+		assert_true(result.ok and result.added, "挑战奖励 %d 无法入账" % index)
+		if result.reward[0] == 26000:
+			assert_eq(story.progress.parameter.moneyBalance, result.reward[1])
+		else:
+			assert_eq(story.progress.inventory.get(str(result.reward[0]), 0), result.reward[1])
+		story.dispose()
+
+
+func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 1,
+		"completed_at": 0, "service_id": "a".repeat(32), "username": "alice"}
+	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
+		"service_id": "a".repeat(32), "username": "alice", "opponent": "bob",
+		"mode": "challenge", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
+	var client := FixtureClient.new()
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	assert_eq(client.requests.back().operation, "battle-service-time")
+	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
+			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
+	entry._on_local_service_response("battle-recovery", 200, receipt)
+	assert_false(store.progress.has(Journal.KEY))
+	assert_eq(client.requests.back().operation, "battle-service-health")
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+	assert_eq(client.requests.back().operation, "battle-challenge-next")
+	entry._on_local_service_response("battle-challenge-next", 200,
+		{"entries": [{"username": "bob"}]})
+	assert_eq(store.progress[Journal.KEY].mode, "challenge")
+	assert_eq(store.progress[Journal.KEY].phase, "create")
+	assert_eq(store.progress[Challenge.KEY].wins, 1)
+	assert_eq(client.requests.back().operation, "battle-create-team")
+	entry.free()
+	client.free()
+
+
+func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var client := FixtureClient.new()
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var health := {"battle_encounters": true, "service_id": "a".repeat(32)}
+	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+		"opponent": "bob", "mode": "challenge"})
+	entry._on_local_service_response("battle-service-health", 200, health)
+	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+	for win in range(1, 11):
+		var own_team: Array = JSON.parse_string(JSON.stringify(client.requests.back().body.team))
+		var pending: Dictionary = store.progress[Journal.KEY]
+		entry._on_local_service_response("battle-create-team", 200, {"registered": true})
+		var receipt := {"service_id": health.service_id, "username": "alice",
+			"encounter": {"id": pending.id, "opponent": "bob", "mode": "challenge",
+				"status": "active", "own_team": own_team, "team": [member]}}
+		var activation := Transactions.activate(store.progress, 201, receipt)
+		assert_true(activation.ok, "场次 %s：%s" % [win, activation.get("error", "")])
+		entry.opened_slot = -1
+		entry._on_local_service_response("battle-recovery", 201, receipt)
+		assert_eq(entry.opened_slot, 0, "场次 %s，阶段 %s" % [win, store.progress[Journal.KEY].phase])
+		if entry.opened_slot != 0:
+			entry.free()
+			client.free()
+			return
+		var session := Session.new()
+		add_child(session)
+		assert_true(session.start(store, 0, resources, AssetCatalog,
+			entry._runtime.network_server_time_delta_seconds), session.last_error)
+		session.story.combat.result = "won"
+		var settlement := Settlement.new(session.story.combat, session.story.progress,
+			AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
+		session._settlement_ready(settlement)
+		session.free()
+		assert_eq(store.progress[Challenge.KEY].wins, win)
+		assert_eq(store.progress[Journal.KEY].phase, "result")
+		entry._begin_local_service_action({"action": "network-time", "slot": 0})
+		entry._on_local_service_response("battle-service-health", 200, health)
+		entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+		receipt.encounter.status = "complete"
+		receipt.encounter.result = "win"
+		entry._on_local_service_response("battle-recovery", 200, receipt)
+		assert_false(store.progress.has(Journal.KEY))
+		if win < 10:
+			assert_eq(client.requests.back().operation, "battle-service-health")
+			entry._on_local_service_response("battle-service-health", 200, health)
+			entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+			entry._on_local_service_response("battle-challenge-next", 200,
+				{"entries": [{"username": "bob"}]})
+			assert_eq(client.requests.back().operation, "battle-create-team")
+	assert_false(store.progress[Challenge.KEY].active)
+	assert_gt(store.progress[Challenge.KEY].completed_at, 0)
+	entry.free()
+	client.free()
+
+
+func test_encounter_snapshot_result_and_restart_recovery() -> void:
+	var folder := "user://battle-transaction-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	assert_eq(DirAccess.make_dir_recursive_absolute(folder), OK)
+	var store := SaveStore.new(folder, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	progress.monsters = [member]
+	progress.partyOrder = [0]
+	var prepared := Transactions.prepare(progress, "a".repeat(32), "alice",
+		"b".repeat(32), "bob", "ranked")
+	assert_true(prepared.ok, str(prepared.get("error", "")))
+	assert_false(progress.has(Journal.KEY))
+	var encounter := {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+		"status": "active", "own_team": [member], "team": [member]}
+	var receipt := {"service_id": "a".repeat(32), "username": "alice", "encounter": encounter}
+	assert_false(Transactions.activate(prepared.progress, 200,
+		{"service_id": "c".repeat(32), "username": "alice", "encounter": encounter}).ok)
+	var active := Transactions.activate(prepared.progress, 201, receipt)
+	assert_true(active.ok, str(active.get("error", "")))
+	var changed: Dictionary = prepared.progress.duplicate(true)
+	changed.monsters[0].level = 6
+	assert_false(Transactions.activate(changed, 201, receipt).ok)
+	active.progress.parameter.moneyBalance = 123
+	var completed := Transactions.record_result(active.progress, "win")
+	assert_true(completed.ok)
+	assert_eq(store.save(0, completed.progress), OK)
+	var restarted := SaveStore.new(folder, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var recovered: Dictionary = restarted.load_slot(0).progress
+	assert_eq(recovered.parameter.moneyBalance, 123)
+	assert_eq(recovered[Journal.KEY].result, "win")
+	encounter.status = "complete"
+	encounter.result = "loss"
+	assert_false(Transactions.acknowledge(recovered, 200, receipt).ok)
+	encounter.result = "win"
+	var acknowledged := Transactions.acknowledge(recovered, 200, receipt)
+	assert_true(acknowledged.ok)
+	assert_eq(acknowledged.progress.parameter.moneyBalance, 123)
+	assert_false(acknowledged.progress.has(Journal.KEY))
+	assert_false(Transactions.record_result(recovered, "win").ok, "已记录结果不能再次发奖")
+	assert_eq(restarted.delete_slot(0), OK)
+	assert_eq(DirAccess.remove_absolute(folder), OK)
+
+
+func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	store.progress.parameter.moneyBalance = 123
+	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
+		"service_id": "a".repeat(32), "username": "alice", "opponent": "bob",
+		"mode": "ranked", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
+	var client := FixtureClient.new()
+	var entry := Entry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	assert_eq(client.requests.back().operation, "battle-service-health")
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "c".repeat(32)})
+	assert_true(store.progress.has(Journal.KEY))
+	assert_eq(client.requests.size(), 1)
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	assert_eq(client.requests.back().key, "b".repeat(32))
+	assert_eq(client.requests.back().body, {"username": "alice", "result": "win"})
+	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
+	store.error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("battle-recovery", 200, receipt)
+	assert_true(store.progress.has(Journal.KEY))
+	store.error = OK
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	entry._on_local_service_response("battle-recovery", 200, receipt)
+	assert_false(store.progress.has(Journal.KEY))
+	assert_eq(store.progress.parameter.moneyBalance, 123)
+	assert_eq(client.requests.back().operation, "network-time")
+	entry._on_local_service_response("battle-recovery", 200, receipt)
+	assert_eq(store.progress.parameter.moneyBalance, 123)
+	entry.free()
+	client.free()

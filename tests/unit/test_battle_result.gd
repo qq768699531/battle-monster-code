@@ -77,6 +77,47 @@ class CaptureField extends Control:
 		pass
 
 
+class DefeatWindow extends Control:
+	var message := ""
+	var closed := false
+
+	func present_message(text: String) -> void:
+		message = text
+
+	func open_window() -> void:
+		pass
+
+	func close_window() -> void:
+		closed = true
+
+
+class DefeatAssets extends Node:
+	func text_message(_source: String, id: int) -> String:
+		return str(id) + " "
+
+
+class DefeatedBattle extends RefCounted:
+	var result := "lost"
+	var kind := Battle.Kind.QUICK
+
+
+func test_network_defeat_uses_native_message_and_finishes_after_confirmation() -> void:
+	var view := FixtureBattleView.new()
+	var window := DefeatWindow.new()
+	window.name = "Defeat"
+	view.add_child(window)
+	var assets := DefeatAssets.new()
+	view.add_child(assets)
+	view._assets = assets
+	view.battle = DefeatedBattle.new()
+	view._open_defeat()
+	assert_eq(view._defeat_page, view.DefeatPage.NETWORK)
+	assert_eq(window.message, "%d %d " % [Msg.Id.NETWORK_DEFEAT_QUICK, Msg.Id.NETWORK_DEFEAT_SUFFIX])
+	view._defeat_confirmed()
+	assert_true(window.closed)
+	view.free()
+
+
 func test_capture_sounds_follow_outcome_frames() -> void:
 	var view := FixtureBattleView.new()
 	var field := CaptureField.new()

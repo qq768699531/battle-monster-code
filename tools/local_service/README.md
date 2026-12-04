@@ -1,8 +1,8 @@
-# Local Prime service
+# Prime compatibility service
 
-This standard-library Python service provides the local substitute for the
-network-facing Prime flows. It listens only on loopback; it does not accept a
-LAN host address.
+This standard-library Python service provides a substitute for the original
+Prime server. Its backend listens only on loopback; an HTTPS reverse proxy can
+make one shared instance available to players on other devices.
 
 Start the service separately from the game, from the repository root in PowerShell:
 
@@ -16,13 +16,106 @@ dialog, and server-time synchronization before opening the four native online
 entries. The game only connects to the service; it never starts or stops the
 service process. If the service is unavailable, the request reports a connection
 error. Start or stop the service independently with the command above.
-Authenticated actions register a random local account and reuse it. Its generated
-password is saved in Godot's `user://` configuration; the service stores only a
-salted PBKDF2 hash. Service data defaults to
+
+The publisher selects the endpoint before export in the ignored file
+`server-config.tres` at the project root:
+
+```ini
+[gd_resource type="Resource" format=3]
+
+[resource]
+metadata/service_url = "https://game.example.com/api/v1"
+```
+
+An empty URL or absent file selects the local default. Remote URLs require HTTPS;
+HTTP is accepted only for `localhost` and `127.0.0.1`. With an empty URL,
+`BATTLEMONSTER_LOCAL_SERVICE_PORT` can select a different local port. Godot's
+`all_resources` export includes the `.tres`; ensure the export preset does not
+exclude it, and verify the exported pack after changing it. The file is not
+committed, but the address and certificate are visible to anyone with the build:
+do not place secrets in it.
+
+For a private/self-signed certificate, the publisher may additionally set
+`metadata/trusted_certificate` to its PEM text (with line breaks encoded as
+`\n`). Native clients still verify the certificate's hostname and validity; a
+certificate change requires updating the config and publishing a new build.
+For Web, the browser controls certificate trust: users must trust the certificate
+or the server must use a publicly trusted certificate.
+
+Authenticated actions register a random account and reuse it. Credentials are
+stored in Godot's `user://` configuration separately for each remote address;
+the existing local account is retained. The service stores a salted PBKDF2 hash.
+Changing servers does not move accounts or pending transactions; return to the
+original server to recover an unfinished transaction. Service data defaults to
 `%LOCALAPPDATA%\BattleMonster\local-service\service.json`. Use `--data-dir`
-to select another local data directory or `--port` to select another port. Set
-`BATTLEMONSTER_LOCAL_SERVICE_PORT` for the game when connecting to a non-default
-service port.
+to select another local data directory or `--port` to select another port.
+
+## Shared server deployment
+
+Run **one** backend process on the server's loopback interface, with a persistent
+data directory and shared mode enabled:
+
+```sh
+python3 tools/local_service/local_server.py --host 127.0.0.1 --port 8765 \
+  --data-dir /var/lib/battlemonster --shared
+```
+
+Run it under a dedicated unprivileged user with write access to that directory,
+use a process supervisor to restart it, and back up the directory securely.
+Do not run multiple instances against the same directory: the JSON store and
+locks are single-process. Keep the backend port private, including from other
+hosts or containers. `--shared` disables test credits and legacy direct battle
+record/match writes; ordinary idempotent encounter endpoints remain enabled.
+
+Terminate TLS at a reverse proxy using a valid certificate for the public domain.
+The proxy must preserve the `/api/v1` path, `Authorization`, `Idempotency-Key`,
+and `X-Service-Id` headers, and must not redirect API requests. For example,
+the following Nginx directives belong in its `http` configuration (replace the
+domain and certificate paths, and configure certificate renewal separately):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=battle_api:10m rate=5r/s;
+limit_req_zone $binary_remote_addr zone=battle_auth:10m rate=10r/m;
+
+server {
+    listen 443 ssl;
+    server_name game.example.com;
+    ssl_certificate /etc/letsencrypt/live/game.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/game.example.com/privkey.pem;
+    client_max_body_size 1m;
+    client_body_timeout 10s;
+
+    location = /api/v1/auth/register {
+        limit_req zone=battle_api burst=20 nodelay;
+        limit_req zone=battle_auth burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8765;
+        proxy_set_header Host $host;
+    }
+    location = /api/v1/auth/login {
+        limit_req zone=battle_api burst=20 nodelay;
+        limit_req zone=battle_auth burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8765;
+        proxy_set_header Host $host;
+    }
+    location /api/v1/ {
+        limit_req zone=battle_api burst=20 nodelay;
+        proxy_pass http://127.0.0.1:8765;
+        proxy_set_header Host $host;
+    }
+}
+```
+
+Set the publisher's endpoint to `https://game.example.com/api/v1` after DNS,
+firewall and TLS are configured. Tune rate limits for shared IPs and monitor and
+back up the service. Enable Internet permission in each Android export preset.
+Web exports require a secure origin and browser-compatible CORS.
+
+**Trust boundary:** this is a shared-service prototype, not an authoritative or
+production-hardened game backend. Clients still supply saves, teams and battle
+results; a modified client can fabricate them and influence rankings. The JSON
+store, unmoderated account registration and other simulated features are not
+suitable for valuable items, real payments, or competitive anti-cheat. HTTPS
+and proxy rate limits do not solve those problems.
 
 ## Routes
 
@@ -39,6 +132,9 @@ token returned by registration or login.
 | `GET/POST /mail`, `POST /mail/{id}` | Local inbox, gift messages, and claim state |
 | `GET/POST /friends`, `DELETE /friends/{username}` | Username-based local friend list, capped at ten |
 | `GET /battles/records`, `POST /battles/records` | Local result history |
+| `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records |
+| `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or local friend list |
+| `PUT/GET/POST /battles/encounters/{id}` | Start or retrieve a quick, ranked, friendly, challenge or log-rematch encounter with both teams snapshotted, and finish it with an idempotent client-reported result |
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
 | `GET /ranking` | Ranking view over local recorded wins/losses |
 | `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species lowest price, own listings, cancel, buy and collect |
@@ -48,6 +144,15 @@ token returned by registration or login.
 
 JSON errors have `error` and `message` fields. The service caps request bodies
 at 1 MiB and uses atomic replacement for persisted state.
+Encounter results are reported by the game client, not independently verified by the service.
+Each encounter request requires `Idempotency-Key` equal to the encounter ID and
+`X-Service-Id` equal to the ID returned by `/health`; its response identifies both
+the service and authenticated username. PUT and POST bodies must also contain the
+same `username` as the authenticated account. Retrying the same result cannot award a
+second recorded win. The Godot client saves an encounter journal before creating
+the encounter, starts the local battle from the saved snapshots, and retries
+unconfirmed results after reconnecting. Challenge streaks and rewards are saved
+with the battle result before it is reported.
 
 Run the API and Godot client tests with:
 
@@ -56,13 +161,17 @@ python -m unittest discover -s tools\local_service -p "test_*.py" -v
 .\tests\run_tests.ps1 -Tests test_local_service_client
 ```
 
+For the battle transport integration test, start an isolated disposable service,
+set `BM_TEST_SERVICE_URL` to its `/api/v1` URL, and run
+`.\tests\run_tests.ps1 -Tests test_battle_transport`. The test creates accounts
+and records a battle in that service's data directory.
+
 ## Compatibility boundary
 
-These are local protocol substitutes, not a reconstruction of the defunct
-original server. The game connects only to loopback. Account credentials,
-saves, mailbox, rankings, friends, matches, listings, islands, and the
-simulated balance are isolated to the local data directory. No real payment,
-SMS, or external network request is performed.
+These are protocol substitutes, not a reconstruction of the defunct original
+server. Account credentials, saves, mailbox, rankings, friends, matches,
+listings, islands, and simulated balance belong to the selected service's data
+directory. No real payment or SMS is performed.
 
 Market listings are a registry only: the listing payload is the client's own
 monster record, and buying or cancelling moves that record back through the

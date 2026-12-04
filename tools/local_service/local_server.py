@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loopback-only local service for the reconstructed Prime online features."""
+"""Loopback backend for local use or an HTTPS reverse-proxied shared service."""
 
 from __future__ import annotations
 
@@ -125,8 +125,9 @@ def _require_market_listing(listing: Any) -> None:
 class LocalService:
     """Persistent account-scoped data and explicit local simulation capabilities."""
 
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, shared: bool = False):
         self.data_dir = data_dir
+        self.shared = shared
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.path = self.data_dir / "service.json"
         self.lock = threading.RLock()
@@ -235,7 +236,8 @@ class LocalService:
             "saves": {},
             "mail": [],
             "friends": [],
-            "battle": {"rating": 1000, "wins": 0, "losses": 0, "draws": 0, "log": []},
+            "battle": {"rating": 1000, "wins": 0, "losses": 0, "draws": 0, "log": [],
+                       "mode_counts": self._empty_battle_mode_counts()},
             "island": copy.deepcopy(ISLAND_DEFAULTS),
             "cash": {"balance": 0, "ledger": []},
         }
@@ -470,10 +472,16 @@ class LocalService:
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
         params = parse_qs(query)
         with self.lock:
+            if self.shared and method == "POST" and (
+                    route == "/cash/test-credit" or route == "/battles/records" or
+                    route == "/battles/matches" or route.startswith("/battles/matches/")):
+                raise ServiceError(403, "shared_endpoint_disabled",
+                                   "This simulation endpoint is disabled on a shared service.")
             if route == "/health" and method == "GET":
                 return 200, {"ok": True, "service": "battlemonster-local", "version": 1,
                              "service_id": self.state["service_id"],
-                             "market_transactions": True, "island_box_transactions": True}
+                             "market_transactions": True, "island_box_transactions": True,
+                             "battle_encounters": True}
             if route == "/time" and method == "GET":
                 return 200, {"server_time": _now()}
             if route == "/capabilities" and method == "GET":
@@ -565,16 +573,126 @@ class LocalService:
                 return 200, {"message": message}
 
             if route == "/battles/records" and method == "GET":
-                ranking = sorted(
-                    self.state["users"].values(),
-                    key=lambda entry: (-entry["battle"]["wins"], entry["battle"]["losses"],
-                                       entry["username"].casefold()))
+                ranking = self._battle_ranking()
                 rank = next(index + 1 for index, entry in enumerate(ranking)
                             if entry["username"] == username)
-                return 200, {"rating": user["battle"]["rating"], "wins": user["battle"]["wins"],
+                return 200, {"username": username, "rating": user["battle"]["rating"], "wins": user["battle"]["wins"],
                              "losses": user["battle"]["losses"], "draws": user["battle"]["draws"],
                              "rank": rank, "log": user["battle"]["log"],
+                             "mode_counts": self._battle_mode_counts(user["battle"]),
                              "ranking_basis": "local-recorded-wins-losses"}
+            if route == "/battles/opponents" and method == "GET":
+                mode = params.get("mode", [""])[0]
+                if mode not in ("quick", "ranked", "friendly", "challenge"):
+                    raise ServiceError(400, "invalid_mode", "Unsupported battle mode.")
+                ranking = self._battle_ranking()
+                own_rank = next(index + 1 for index, entry in enumerate(ranking)
+                                if entry["username"] == username)
+                indexed = list(enumerate(ranking, start=1))
+                if mode in ("quick", "ranked"):
+                    start = max(1, own_rank - 5)
+                    indexed = indexed[start - 1:start - 1 + 10]
+                elif mode == "challenge":
+                    start = max(1, own_rank - 30)
+                    indexed = indexed[start - 1:start - 1 + 35]
+                else:
+                    indexed = [(rank, entry) for rank, entry in indexed
+                               if entry["username"] in user["friends"]]
+                return 200, {"entries": [
+                    {"username": entry["username"], "display_name": entry["profile"]["display_name"],
+                     "rank": rank, "wins": entry["battle"]["wins"],
+                     "losses": entry["battle"]["losses"]}
+                    for rank, entry in indexed if entry["username"] != username and
+                    isinstance(entry["battle"].get("team"), list) and entry["battle"]["team"]]}
+            if route == "/battles/team" and method == "PUT":
+                # Online_Basic_List_mKeyPressed submits the three party slots before
+                # opening the battle zone. This is a local save-record substitute,
+                # not the original packed wire format.
+                team = body.get("team")
+                if not isinstance(team, list) or len(team) > 3 or any(
+                        not _valid_monster(member) or member["level"] == 0 for member in team):
+                    raise ServiceError(400, "invalid_battle_team", "Invalid battle team.")
+                user["battle"]["team"] = copy.deepcopy(team)
+                self._persist()
+                return 200, {"registered": True}
+            if len(parts) == 3 and parts[:2] == ["battles", "teams"] and method == "GET":
+                owner = self.state["users"].get(unquote(parts[2]))
+                if owner is None or "team" not in owner["battle"]:
+                    raise ServiceError(404, "battle_team_missing", "Battle team not registered.")
+                ranking = self._battle_ranking()
+                def summary(entry: dict[str, Any]) -> dict[str, Any]:
+                    return {"username": entry["username"],
+                            "display_name": entry["profile"]["display_name"],
+                            "rank": next(index + 1 for index, ranked in enumerate(ranking)
+                                         if ranked["username"] == entry["username"]),
+                            "wins": entry["battle"]["wins"], "losses": entry["battle"]["losses"],
+                            "team": copy.deepcopy(entry["battle"].get("team", []))}
+                return 200, {"username": owner["username"],
+                             "team": copy.deepcopy(owner["battle"]["team"]),
+                             "opponent": summary(owner), "own": summary(user)}
+            if len(parts) == 3 and parts[:2] == ["battles", "encounters"]:
+                encounter_id = parts[2]
+                if not re.fullmatch(r"[0-9a-f]{32}", encounter_id):
+                    raise ServiceError(400, "invalid_encounter", "Invalid encounter identifier.")
+                if idempotency_key != encounter_id or expected_service_id != self.state["service_id"]:
+                    raise ServiceError(409, "encounter_identity_mismatch",
+                                       "Encounter identifier or local service does not match.")
+                if method in ("PUT", "POST") and body.get("username") != username:
+                    raise ServiceError(409, "encounter_account_mismatch",
+                                       "Encounter account does not match the authenticated user.")
+                def receipt(value: dict[str, Any]) -> dict[str, Any]:
+                    return {"service_id": self.state["service_id"], "username": username,
+                            "encounter": copy.deepcopy(value)}
+                encounters = user["battle"].get("encounters", {})
+                if not isinstance(encounters, dict):
+                    raise ServiceError(409, "invalid_encounters", "Stored encounters are invalid.")
+                encounter = encounters.get(encounter_id)
+                if method == "PUT":
+                    mode, opponent_name = body.get("mode"), body.get("opponent")
+                    if mode not in ("quick", "ranked", "friendly", "challenge", "rematch") or \
+                            not isinstance(opponent_name, str) or opponent_name == username:
+                        raise ServiceError(400, "invalid_encounter", "Invalid mode or opponent.")
+                    if encounter is not None:
+                        if encounter["mode"] != mode or encounter["opponent"] != opponent_name:
+                            raise ServiceError(409, "encounter_conflict",
+                                               "Encounter identifier already used.")
+                        return 200, receipt(encounter)
+                    opponent = self.state["users"].get(opponent_name)
+                    team = opponent["battle"].get("team") if opponent is not None else None
+                    own_team = user["battle"].get("team")
+                    if not isinstance(own_team, list) or not own_team or \
+                            not isinstance(team, list) or not team or \
+                            len(own_team) > 3 or len(team) > 3 or \
+                            any(not _valid_monster(member) or member["level"] == 0
+                                for member in own_team + team):
+                        raise ServiceError(404, "battle_team_missing", "Both players need a battle team.")
+                    encounter = {"id": encounter_id, "mode": mode, "opponent": opponent_name,
+                                 "team": copy.deepcopy(team), "own_team": copy.deepcopy(own_team),
+                                 "status": "active",
+                                 "created_at": _now()}
+                    encounters[encounter_id] = encounter
+                    user["battle"]["encounters"] = encounters
+                    self._persist()
+                    return 201, receipt(encounter)
+                if encounter is None:
+                    raise ServiceError(404, "encounter_missing", "Battle encounter not found.")
+                if method == "GET":
+                    return 200, receipt(encounter)
+                if method == "POST":
+                    result = body.get("result")
+                    if result not in ("win", "loss", "draw"):
+                        raise ServiceError(400, "invalid_result", "Invalid battle result.")
+                    if encounter["status"] == "complete":
+                        if encounter["result"] != result:
+                            raise ServiceError(409, "result_conflict", "A different result was recorded.")
+                        return 200, receipt(encounter)
+                    if encounter["status"] != "active":
+                        raise ServiceError(409, "invalid_encounter", "Stored encounter is invalid.")
+                    encounter["result"] = result
+                    encounter["status"] = "complete"
+                    self._record_battle(user, result, encounter["mode"], encounter["opponent"])
+                    self._persist()
+                    return 200, receipt(encounter)
             if route == "/battles/records" and method == "POST":
                 # The server records only a result explicitly supplied by the game client.
                 result = body.get("result")
@@ -627,15 +745,11 @@ class LocalService:
                     self._persist()
                     return 200, {"match": match, "simulation": True}
             if route == "/ranking" and method == "GET":
-                ranking = sorted(
-                    ({"username": entry["username"],
-                      "display_name": entry["profile"]["display_name"],
-                      "rating": entry["battle"]["rating"],
-                      "wins": entry["battle"]["wins"],
-                      "losses": entry["battle"]["losses"]}
-                     for entry in self.state["users"].values()),
-                    key=lambda entry: (-entry["wins"], entry["losses"],
-                                       entry["username"].casefold()))
+                ranking = [
+                    {"rank": index + 1, "username": entry["username"], "display_name": entry["profile"]["display_name"],
+                     "rating": entry["battle"]["rating"], "wins": entry["battle"]["wins"],
+                     "losses": entry["battle"]["losses"]}
+                    for index, entry in enumerate(self._battle_ranking())]
                 return 200, {"entries": ranking}
 
             if route == "/friends" and method == "GET":
@@ -936,16 +1050,55 @@ class LocalService:
                 "experience": experience if isinstance(experience, list) and len(experience) == 2
                 else None}
 
+    def _battle_ranking(self) -> list[dict[str, Any]]:
+        return sorted(self.state["users"].values(),
+                      key=lambda entry: (-entry["battle"]["wins"], entry["battle"]["losses"],
+                                         entry["username"].casefold()))
+
     @staticmethod
-    def _record_battle(user: dict[str, Any], result: str, mode: str) -> None:
+    def _empty_battle_mode_counts() -> dict[str, dict[str, int]]:
+        return {mode: {"wins": 0, "losses": 0} for mode in ("ranked", "friendly", "offline")}
+
+    @classmethod
+    def _battle_mode_counts(cls, battle: dict[str, Any]) -> dict[str, Any] | None:
+        if "mode_counts" in battle:
+            return copy.deepcopy(battle["mode_counts"])
+        if sum(battle[key] for key in ("wins", "losses", "draws")) != len(battle["log"]):
+            return None
+        counts = cls._empty_battle_mode_counts()
+        for record in battle["log"]:
+            if not isinstance(record, dict) or not isinstance(record.get("mode"), str) or \
+                    record.get("result") not in ("win", "loss", "draw"):
+                return None
+            cls._add_battle_mode_count(counts, record["mode"], record["result"])
+        return counts
+
+    @staticmethod
+    def _add_battle_mode_count(counts: dict[str, Any], mode: str, result: str) -> None:
+        # Battle_Network_mRun uses the same ranking update for types 5, 6, 8 and 9.
+        group = {"quick": "ranked", "ranked": "ranked", "challenge": "ranked",
+                 "rematch": "ranked", "friendly": "friendly",
+                 "local": "offline", "offline": "offline"}.get(mode)
+        if group is not None and result in ("win", "loss"):
+            counts[group]["wins" if result == "win" else "losses"] += 1
+
+    @classmethod
+    def _record_battle(cls, user: dict[str, Any], result: str, mode: str, opponent: str = "") -> None:
         battle = user["battle"]
+        counts = cls._battle_mode_counts(battle)
+        if counts is not None:
+            cls._add_battle_mode_count(counts, mode, result)
+        battle["mode_counts"] = counts
         if result == "win":
             battle["wins"] += 1
         elif result == "loss":
             battle["losses"] += 1
         else:
             battle["draws"] += 1
-        battle["log"].append({"result": result, "mode": mode, "at": _now()})
+        record = {"result": result, "mode": mode, "at": _now()}
+        if opponent:
+            record["opponent"] = opponent
+        battle["log"].append(record)
         battle["log"] = battle["log"][-100:]
 
 
@@ -1041,12 +1194,14 @@ def main() -> None:
                         help="must be a loopback address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path, default=default_data_dir)
+    parser.add_argument("--shared", action="store_true",
+                        help="disable local-only simulation writes for an HTTPS-proxied shared service")
     args = parser.parse_args()
     if args.host not in ["127.0.0.1", "::1", "localhost"]:
         parser.error("this service is loopback-only; use 127.0.0.1 or ::1")
     if not 0 <= args.port <= 65535:
         parser.error("port must be in range 0-65535")
-    service = LocalService(args.data_dir)
+    service = LocalService(args.data_dir, shared=args.shared)
     server = LocalServiceServer((args.host, args.port), service)
     print(f"BattleMonster local service listening at http://{args.host}:{server.server_port}")
     try:

@@ -61,6 +61,23 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 			payload if payload is Dictionary else {})
 		context._clear_input()
 		return
+	if operation in ["battle-friend-add", "battle-friend-delete"] and status in [200, 201]:
+		if payload is Dictionary and context.battle_zone_runtime.complete(context, operation, payload):
+			network_detail = false
+			network_result.clear()
+			context._clear_input()
+			return
+		status = 0
+		payload = {"error": "invalid_response", "message": "好友操作响应格式无效。"}
+	if operation in ["battle-quick", "battle-ranked", "battle-friendly", "battle-challenge",
+			"battle-ranking", "battle-log", "battle-target"] and status == 200:
+		if payload is Dictionary and context.battle_zone_runtime.complete(context, operation, payload):
+			network_detail = false
+			network_result.clear()
+			context._clear_input()
+			return
+		status = 0
+		payload = {"error": "invalid_response", "message": "战斗区域响应格式无效。"}
 	network_detail = true
 	network_result = {
 		"operation": operation,
@@ -117,6 +134,13 @@ func dismiss_result(context: RefCounted) -> void:
 
 
 func _dispatch_network_key(context: RefCounted, key: int) -> void:
+	if context.battle_zone_runtime.modal_id != 0:
+		if context.modal_state in [1, 2, 3, 4]:
+			context.battle_zone_runtime.dispatch_modal(context, key)
+			return
+		context.battle_zone_runtime.modal_id = 0
+		context.modal_state = 0
+		context.modal_selection = 0
 	# 未知岛的进岛／加喜欢／删喜欢确认框走 Prime 统一模态：开着时整页只认它。
 	# 相位已经不在开合中（`modal_state` 停在负数或 0）时把框整个收掉——只清 `modal_id`
 	# 会让一个负数相位继续被 `dialog_view` 画出来，而那里按存档页的 `slot_substate` 取正文。
@@ -258,6 +282,7 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 
 
 func run(context: RefCounted) -> void:
+	context.battle_zone_runtime.run(context)
 	context.island_runtime.run(context)
 	context.market_runtime.run(context)
 	if context.scene == C.NETWORK and context.window_state == -4:

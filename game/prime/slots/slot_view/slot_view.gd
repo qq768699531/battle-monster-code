@@ -8,29 +8,38 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 var _npc_records: Array = []
 var slot_progress: Array[Dictionary] = []
-var _slot_details: Array[Node2D] = []
-var _slot_window: Control
 var _portraits_released := true
 ## 上一次画的选中栏位：换栏位时给新选中的卡片播一次弹跳（时间轴在卡片 tscn 里）。
 var _last_selected := -1
 var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
-@onready var _title_origin: Vector2 = $Title.position
-@onready var _footer_origins: Array[Vector2] = [$Accept.position, $Back.position]
+@onready var _content: Control = $Content
+@onready var _title: Control = $Content/Title
+@onready var _names: Node = $Content/Names
+@onready var _accept: Control = $Content/Accept
+@onready var _back: Control = $Content/Back
+@onready var _extra: Control = $Content/Extra
+@onready var _slot_details: Array[Node2D] = [$Content/Card0, $Content/Card1]
+@onready var _title_origin: Vector2 = _title.position
+@onready var _footer_origins: Array[Vector2] = [_accept.position, _back.position]
 static var _scene_geometry: Dictionary = {}
+
+
+func _ready() -> void:
+	$Window.set_content(_content)
 
 
 static func geometry() -> Dictionary:
 	if _scene_geometry.is_empty():
 		var scene = load("res://game/prime/slots/slot_view/slot_view.tscn").instantiate()
 		var cards: Array[Rect2i] = []
-		for card: Node2D in [scene.get_node("Card0"), scene.get_node("Card1")]:
+		for card: Node2D in [scene.get_node("Content/Card0"), scene.get_node("Content/Card1")]:
 			cards.append(UI.control_rect(card.get_node("Hit"), Rect2i(Vector2i(card.position), Vector2i.ZERO)))
 		_scene_geometry = {"window": UI.box4_window_frame(scene.get_node("Window").window_size),
 		"cards": cards,
-			"footers": [UI.control_rect(scene.get_node("Accept")), UI.control_rect(scene.get_node("Back"))],
-			"extra": UI.control_rect(scene.get_node("Extra"))}
+			"footers": [UI.control_rect(scene.get_node("Content/Accept")), UI.control_rect(scene.get_node("Content/Back"))],
+			"extra": UI.control_rect(scene.get_node("Content/Extra"))}
 		scene.free()
 	return _scene_geometry
 
@@ -40,14 +49,14 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("slot_substate", 0) != 0 or paint.window_state not in [-1, 2, 3, 4]:
 		return result
 	for index in range(2):
-		var card := get_node("Card%d/Hit" % index) as Control
+		var card := _slot_details[index].get_node("Hit") as Control
 		result.append(UI._region(TouchCode.Key.OK if index == paint.save_slot_selected else (TouchCode.Pad.UP if index == 0 else TouchCode.Pad.DOWN),
 			Rect2i(card.get_global_rect())))
 	if paint.window_state == 4:
-		result.append(UI._region(TouchCode.Key.OK, Rect2i($Accept.get_global_rect())))
-		result.append(UI._region(TouchCode.Key.BACK, Rect2i($Back.get_global_rect())))
+		result.append(UI._region(TouchCode.Key.OK, footer_rect(TouchCode.Key.OK)))
+		result.append(UI._region(TouchCode.Key.BACK, footer_rect(TouchCode.Key.BACK)))
 		if paint.save_slots[paint.save_slot_selected]:
-			result.append(UI._region(UI.PanelKey.MIDDLE, Rect2i($Extra.get_global_rect())))
+			result.append(UI._region(UI.PanelKey.MIDDLE, Rect2i(_extra.get_global_rect())))
 	return result
 
 
@@ -60,13 +69,11 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	_slot_window = $Window
-	_slot_details.assign([$Card0, $Card1])
-	if not $Names.configure(catalog) or \
-			not $Card0.configure(catalog) or not $Card1.configure(catalog) or \
-			not $Accept.configure_option(catalog, 0) or \
-			not $Back.configure_option(catalog, 1) or \
-			not $Extra.configure_option(catalog, 2):
+	if not _names.configure(catalog) or \
+			not _slot_details[0].configure(catalog) or not _slot_details[1].configure(catalog) or \
+			not _accept.configure_option(catalog, 0) or \
+			not _back.configure_option(catalog, 1) or \
+			not _extra.configure_option(catalog, 2):
 		last_error = "Prime slot sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -84,6 +91,10 @@ func configure(catalog: Object) -> bool:
 
 func _text(id: int) -> String:
 	return _catalog.text_message(Msg.SOURCE, id)
+
+
+func footer_rect(key: int) -> Rect2i:
+	return Rect2i((_accept if key == TouchCode.Key.OK else _back).get_global_rect())
 
 
 func slot_card_data(progress: Dictionary) -> Dictionary:
@@ -111,18 +122,19 @@ func present(paint: Dictionary) -> void:
 	_portraits_released = false
 	var state: int = paint.get("window_state", 4)
 	var rect := UI.box4_window_rect(_frame_rect, state)
-	$Window.visible = network and state != -4
+	$Window.visible = state not in [0, -4]
 	if $Window.visible:
 		$Window.phase = state
-		$Window.modulate.a = UI.phase_alpha(state)
-	$Title.visible = state != -4
-	$Title.text = _text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START)
-	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	$Title.modulate.a = UI.phase_alpha(state)
+		$Window.sync_phase_visibility()
+		$Window.set_chrome_alpha(UI.phase_alpha(state))
+	_title.visible = state != -4
+	_title.text = _text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START)
+	_title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
+	_title.modulate.a = UI.phase_alpha(state)
 	var details_visible := (saving and state in UI.BODY_PHASES) or (network and state in [3, 4])
-	$Names.visible = details_visible
+	_names.visible = details_visible
 	if details_visible:
-		$Names.present(paint)
+		_names.present(paint)
 	for index in range(2):
 		var details = _slot_details[index]
 		details.visible = details_visible
@@ -136,11 +148,11 @@ func present(paint: Dictionary) -> void:
 		if selected != _last_selected:
 			_last_selected = selected
 			_slot_details[selected].play_bounce()
-	$Accept.visible = state == 4
-	$Back.visible = state == 4
-	$Extra.visible = saving and state == 4 and paint.save_slots[paint.save_slot_selected]
+	_accept.visible = state == 4
+	_back.visible = state == 4
+	_extra.visible = saving and state == 4 and paint.save_slots[paint.save_slot_selected]
 	for index in range(2):
-		var footer := $Accept if index == 0 else $Back
+		var footer := _accept if index == 0 else _back
 		footer.position = _footer_origins[index] + Vector2(0, rect.end.y - _frame_rect.end.y)
 
 

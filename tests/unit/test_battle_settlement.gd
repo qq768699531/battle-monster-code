@@ -138,6 +138,33 @@ func _won_battle(catalog: GameplayData, enemy_level := 10) -> RefCounted:
 	return battle
 
 
+func test_network_experience_uses_native_mode_divisor() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 800)
+	battle.kind = Battle.Kind.RANKED
+	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 400)
+	battle.kind = Battle.Kind.FRIENDLY
+	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 200)
+
+
+func test_ranked_battle_adds_ranking_drop() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var item := ItemDefinition.new()
+	item.id = 7000
+	item.type = ItemKind.Kind.GROUP_7
+	item.index = 0
+	catalog.items.append(item)
+	var battle := _won_battle(catalog)
+	battle.kind = Battle.Kind.RANKED
+	var settlement := Settlement.new(battle, _progress(), catalog, _quiet)
+	settlement._random = _sequence([99, 99, 99, 99, 99, 99, 99, 99, 99, 1, 0])
+	settlement._build_items(battle)
+	assert_eq(settlement.items, [{"id": 7000, "type": ItemKind.Kind.GROUP_7, "index": 0, "count": 1}])
+	settlement._random = _sequence([2])
+	assert_eq(settlement._drop_ranking(), -1)
+
+
 func test_battle_grants_attribute_experience() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)

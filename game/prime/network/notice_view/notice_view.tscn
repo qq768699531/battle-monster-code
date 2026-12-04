@@ -28,24 +28,29 @@ offset_bottom = 224
 visible = false
 mouse_filter = 2
 
-[node name="Title" parent="." instance=ExtResource("3")]
+[node name="Content" type="Control" parent="."]
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Title" parent="Content" instance=ExtResource("3")]
 offset_left = 200.0
 offset_top = 25.0
 z_index = 4
 
-[node name="Body" parent="." instance=ExtResource("4")]
+[node name="Body" parent="Content" instance=ExtResource("4")]
 mouse_filter = 2
 
-[node name="Network" parent="." instance=ExtResource("5")]
+[node name="Network" parent="Content" instance=ExtResource("5")]
 mouse_filter = 2
 
-[node name="Accept" parent="." instance=ExtResource("footer_left")]
+[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
 offset_left = 90
 offset_top = 211.0
 offset_right = 132
 offset_bottom = 223.0
 
-[node name="Back" parent="." instance=ExtResource("footer_right")]
+[node name="Back" parent="Content" instance=ExtResource("footer_right")]
 offset_left = 268
 offset_top = 211.0
 offset_right = 310

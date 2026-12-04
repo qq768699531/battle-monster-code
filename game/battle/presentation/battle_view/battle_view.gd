@@ -23,6 +23,7 @@ signal title_requested(outcome: Dictionary)
 signal setting_changed(settings: Dictionary, key: String, previous_value: int)
 ## 结算窗口打开后发放本场奖励。
 signal settlement_ready(settlement: RefCounted)
+signal network_defeat_ready
 signal effect_requested(resource_id: int)
 signal exclusive_effect_requested(resource_id: int)
 signal audio_stop_requested
@@ -79,7 +80,7 @@ enum TouchStyle {
 ## `Battle_Character_init`（被动／开场）；边界态也走这里，不再单独开浮层。
 ## 原生状态 28 DIE 的 Box2 页（`Battle_Die_mPaint`）：3「使用%s[%s]复活吗?」、
 ## 5「使用100元的情报使用费可以复活」、2／6「返回主菜单吗?」、4／8「全部复活了」。
-enum DefeatPage { ITEM, FEE, REVIVED, RETURN }
+enum DefeatPage { ITEM, FEE, REVIVED, RETURN, NETWORK }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
@@ -271,8 +272,11 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		_resources = Resources.new()
 		_resources.initialize(_assets)
 	$Field.configure(_assets)
-	# 原生 `BattleCanvas_load:56`：当前地图（`Map_worldGET`）的图标选背景，`Battle_Map_resLOAD` 装层。
-	$Field.present_backdrop(int(_progress.get("mapId", 0)))
+	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY,
+			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
+		$Field.present_network_backdrop()
+	else:
+		$Field.present_backdrop(int(_progress.get("mapId", 0)))
 	$Field.reset_camera()
 	$SysMenu.reset()
 	_sys_ready = $SysMenu.configure(_assets)
@@ -1195,7 +1199,11 @@ func _open_defeat() -> void:
 	phase = "defeat"
 	_clear_buttons()
 	$Defeat.show()
-	_show_defeat_page(DefeatPage.ITEM if _revive_available() else DefeatPage.FEE)
+	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY, Battle.Kind.REMATCH]:
+		network_defeat_ready.emit()
+		_show_defeat_page(DefeatPage.NETWORK)
+	else:
+		_show_defeat_page(DefeatPage.ITEM if _revive_available() else DefeatPage.FEE)
 	$Defeat.open_window()
 	_refresh_display()
 
@@ -1213,6 +1221,14 @@ func _show_defeat_page(page: int) -> void:
 			$Defeat.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.REVIVE_DONE))
 		DefeatPage.RETURN:
 			$Defeat.present_select(_assets.text_message(Msg.SOURCE, Msg.Id.RETURN_TO_MENU), 1)
+		DefeatPage.NETWORK:
+			# `Battle_Die2_mPaint` 依类型拼两条原生文案；挑战战（类型 8）仍走普通复活页。
+			var text_ids := {Battle.Kind.QUICK: Msg.Id.NETWORK_DEFEAT_QUICK,
+				Battle.Kind.RANKED: Msg.Id.NETWORK_DEFEAT_RANKED,
+				Battle.Kind.FRIENDLY: Msg.Id.NETWORK_DEFEAT_FRIENDLY,
+				Battle.Kind.REMATCH: Msg.Id.NETWORK_DEFEAT_REMATCH}
+			$Defeat.present_message(_assets.text_message(Msg.SOURCE, text_ids[battle.kind]) +
+				_assets.text_message(Msg.SOURCE, Msg.Id.NETWORK_DEFEAT_SUFFIX))
 	_refresh_display()
 
 
@@ -1247,6 +1263,8 @@ func _defeat_confirmed() -> void:
 			_show_defeat_page(DefeatPage.RETURN)
 		DefeatPage.REVIVED:
 			_defeat_exit("resume")
+		DefeatPage.NETWORK:
+			_defeat_exit("title")
 
 
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队

@@ -25,8 +25,8 @@ static func _matches_json(original: Variant, decoded: Variant) -> bool:
 		if original.size() != decoded.size():
 			return false
 		for key: Variant in original:
-			if not key is String or not decoded.has(key) or \
-					not _matches_json(original[key], decoded[key]):
+			if not (key is String or key is StringName) or not decoded.has(str(key)) or \
+					not _matches_json(original[key], decoded[str(key)]):
 				return false
 		return true
 	return original == decoded
