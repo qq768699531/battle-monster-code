@@ -241,7 +241,9 @@ func _advance_startup_preload() -> void:
 ## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
 ## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
-	_gamepad_hints.observe(event)
+	if _gamepad_hints.observe(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if BusyOverlay.is_active() and event.is_pressed():

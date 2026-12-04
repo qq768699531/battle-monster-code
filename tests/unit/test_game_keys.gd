@@ -99,24 +99,41 @@ func test_press_and_release_detection() -> void:
 		[true, false, true], "自动重复不算新按下，松开能识别")
 
 
-func test_gamepad_hints_follow_the_last_input_device() -> void:
+func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
 	var hints: CanvasLayer = GamepadHints.instantiate()
 	add_child_autofree(hints)
 	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_BACK
+	button.pressed = true
+	assert_true(hints.observe(button))
+	hints.present("A:确认 B:返回")
+	var bar: Control = hints.get_node("Bar")
+	var animation: AnimationPlayer = hints.get_node("AnimationPlayer")
+	animation.advance(0.1)
+	assert_true(bar.position.y > -15.0 and bar.position.y < 0.0, "手柄按键让提示滑入")
+	button.pressed = false
+	assert_true(hints.observe(button), "松开切换键也不会传给游戏")
 	button.pressed = true
 	hints.observe(button)
-	hints.present("A:确认 B:返回")
-	assert_true(hints.get_node("Bar").visible)
-	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回")
+	animation.advance(0.2)
+	assert_eq(bar.position.y, -15.0, "滑入途中再次按键能反向滑出")
+	hints.observe(button)
+	animation.advance(0.2)
+	assert_eq(bar.position.y, 0.0)
+	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回  VIEW:提示")
 	var label: Label = hints.get_node("Bar/Label")
-	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇"
+	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇  VIEW:提示"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	assert_lte(width, label.size.x, "野外手柄提示不能溢出屏幕")
 	var key := _key(KEY_ENTER)
 	key.pressed = true
-	hints.observe(key)
-	assert_false(hints.get_node("Bar").visible)
+	assert_false(hints.observe(key))
+	animation.advance(0.2)
+	assert_eq(bar.position.y, -15.0, "键盘输入收起提示")
+	button.button_index = JOY_BUTTON_A
+	assert_false(hints.observe(button))
+	assert_eq(bar.position.y, -15.0, "其他手柄按键不会重新展开")
 
 
 func test_number_pad_reads_physical_and_keypad_digits() -> void:
