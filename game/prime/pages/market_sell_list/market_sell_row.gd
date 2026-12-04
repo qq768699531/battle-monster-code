@@ -7,9 +7,6 @@ extends Control
 
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 
-const SELECTED_COLOR := Color("#06CAE9")
-const NORMAL_COLOR := Color("#196485")
-
 var _on_sale := "出售中"
 
 
@@ -22,8 +19,7 @@ func configure(catalog: Object) -> void:
 
 
 func present(row: Dictionary, selected: bool) -> void:
-	$Frame.border_color = SELECTED_COLOR if selected else NORMAL_COLOR
-	$Selection.visible = selected
+	$Frame.selected = selected
 	$Level.text = Common.level_text(int(row.get("level", 0)))
 	$Brain.present("%d/%d" % [maxi(int(row.get("brain_current", -1)), 0),
 		maxi(int(row.get("brain_limit", -1)), 0)])

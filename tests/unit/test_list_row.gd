@@ -35,3 +35,61 @@ func test_row_size_follows_parameters() -> void:
 	row.row_height = 23
 	assert_eq(row.custom_minimum_size, Vector2(208, 23), "custom_minimum_size 跟着参数")
 	assert_eq(row.size, Vector2(208, 23), "挂在 Node2D 下时按参数撑开尺寸")
+
+
+func test_custom_colors_and_outer_border_follow_selection() -> void:
+	var row: Button = ListRowScene.instantiate()
+	add_child_autofree(row)
+	row.idle_border_color = Color("#196485")
+	row.selected_border_color = Color("#06cae9")
+	row.idle_border_width = 1
+	row.selected_border_width = 1
+	row.selected_outer_border = true
+	row.present("列表", false)
+	assert_eq(row.get_node("Panel").border_color, Color("#196485"))
+	assert_eq(row.get_node("Label").color, Color("#196485"))
+	assert_false(row.get_node("OuterBorder").visible)
+	row.present("列表", true)
+	assert_eq(row.get_node("Panel").border_color, Color("#06cae9"))
+	assert_eq(row.get_node("Panel").border_width, 1)
+	assert_eq(row.get_node("OuterBorder").border_color, Color("#06cae9"))
+	assert_true(row.get_node("OuterBorder").visible)
+	row.selected_outer_border = false
+	assert_false(row.get_node("OuterBorder").visible)
+
+
+func test_network_menu_rows_keep_their_sizes_and_input_routing() -> void:
+	var cases := [
+		["res://game/prime/network/network_view/network_view.tscn", "Buttons/Battle", 118],
+		["res://game/prime/title/battle_zone/battle_zone.tscn", "Buttons/Quick", 80],
+		["res://game/prime/pages/island_view/island_view.tscn", "Bounds/Buttons/MyIsland", 80],
+		["res://game/prime/pages/market_view/market_view.tscn", "Bounds/Buttons/Sell", 118],
+		["res://game/prime/pages/mail_view/mail_view.tscn", "Bounds/Buttons/SendBall", 118],
+	]
+	for test_case: Array in cases:
+		var page: Node = load(test_case[0]).instantiate()
+		var row: Button = page.get_node(test_case[1])
+		assert_eq(row.custom_minimum_size, Vector2(test_case[2], 20))
+		assert_eq(row.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_true(row.idle_border_color.is_equal_approx(Color("#196485")))
+		page.free()
+
+
+func test_network_record_rows_keep_frame_and_outer_border_styles() -> void:
+	var cases := [
+		["res://game/prime/pages/island_favorite_view/island_favorite_row.tscn", 26, false],
+		["res://game/prime/pages/island_log_view/island_log_row.tscn", 26, false],
+		["res://game/prime/pages/market_buy_kind/market_kind_row.tscn", 29, true],
+		["res://game/prime/pages/market_buy_list/market_buy_row.tscn", 23, true],
+		["res://game/prime/pages/market_sell_list/market_sell_row.tscn", 23, true],
+	]
+	for test_case: Array in cases:
+		var page: Node = load(test_case[0]).instantiate()
+		var frame: Button = page.get_node("Frame")
+		assert_eq(frame.custom_minimum_size, Vector2(189, test_case[1]))
+		assert_eq(frame.idle_border_width, 1)
+		assert_eq(frame.selected_border_width, 1)
+		assert_true(frame.selected_border_color.is_equal_approx(Color("#06cae9")))
+		frame.present("", true)
+		assert_eq(frame.get_node("OuterBorder").visible, test_case[2])
+		page.free()

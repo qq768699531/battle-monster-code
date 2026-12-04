@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://game/prime/pages/island_view/island_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/prime/ui/native_button/native_button.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
@@ -59,19 +59,31 @@ theme_override_constants/separation = 17
 
 [node name="MyIsland" parent="Bounds/Buttons" instance=ExtResource("4")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "My未知岛"
 selected = true
 
 [node name="Random" parent="Bounds/Buttons" instance=ExtResource("4")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "随机访问"
 
 [node name="Favorites" parent="Bounds/Buttons" instance=ExtResource("4")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "喜欢"
 
 [node name="History" parent="Bounds/Buttons" instance=ExtResource("4")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "访问记录"
 
 [node name="Information" type="Panel" parent="Bounds"]

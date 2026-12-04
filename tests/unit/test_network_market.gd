@@ -453,9 +453,9 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 	assert_true(bool(row.get_node("PriceBox").background_color.v < 0.3), "价格框底板是深色")
 	assert_true(bool(row.get_node("Clip").clip_contents), "单行立绘也被裁切")
 	assert_eq(row.get_node("Name").outline, Color.BLACK, "精灵名称有黑色描边")
-	assert_false(bool(row.get_node("Selection").visible), "未选中行没有外侧描边")
+	assert_false(bool(row.get_node("Frame").selected), "未选中行没有外侧描边")
 	var picked: Control = page.get_node("Bounds/RowsClip/Rows").get_child(2)
-	assert_true(bool(picked.get_node("Selection").visible), "选中行多一圈朝外的描边")
+	assert_true(bool(picked.get_node("Frame").selected), "选中行多一圈朝外的描边")
 	await _close_page(page)
 
 

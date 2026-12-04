@@ -6,7 +6,7 @@ extends Button
 ## 边框取设置页单行（`settings_row` 的 `Panel`）的样式——`native_panel`、2px 描边、
 ## 选中 `#7AD0FA`、常态 `#195573`；`caption` 为空时只画边框（设置页那种把内容放在行外的用法）。
 ##
-## 选项菜单、战斗指令菜单、公会／精灵管理所／商店／图鉴列表与设置页单行都挂这一件。
+## 可配置边框颜色和选中外框，供不同列表复用；空文字时行内容由页面组合。
 
 const BORDER := Color("#195573")
 const SELECTED_BORDER := Color("#7AD0FA")
@@ -35,6 +35,18 @@ const SELECTED_BORDER := Color("#7AD0FA")
 @export var selected_border_width := 2:
 	set(value):
 		selected_border_width = value
+		_refresh()
+@export var idle_border_color := BORDER:
+	set(value):
+		idle_border_color = value
+		_refresh()
+@export var selected_border_color := SELECTED_BORDER:
+	set(value):
+		selected_border_color = value
+		_refresh()
+@export var selected_outer_border := false:
+	set(value):
+		selected_outer_border = value
 		_refresh()
 @export var background_color := Color("#0E1B2F"):
 	set(value):
@@ -70,9 +82,13 @@ func _refresh() -> void:
 	if label != null:
 		label.text = caption
 		label.visible = not caption.is_empty()
-		label.color = Color.WHITE if selected else BORDER
+		label.color = Color.WHITE if selected else idle_border_color
 	var panel := get_node_or_null("Panel") as Control
 	if panel != null:
 		panel.border_width = selected_border_width if selected else idle_border_width
-		panel.border_color = SELECTED_BORDER if selected else BORDER
+		panel.border_color = selected_border_color if selected else idle_border_color
 		panel.background_color = selected_background if selected else background_color
+	var outer_border := get_node_or_null("OuterBorder") as Control
+	if outer_border != null:
+		outer_border.visible = selected and selected_outer_border
+		outer_border.border_color = selected_border_color

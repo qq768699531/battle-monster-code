@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/prime/title/battle_stat_row/battle_stat_row.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/prime/ui/native_button/native_button.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="5"]
 [ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="7"]
 
@@ -90,26 +90,44 @@ theme_override_constants/separation = 7
 
 [node name="Quick" parent="Buttons" unique_id=920398128 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "快速战斗"
 selected = true
 
 [node name="Ranked" parent="Buttons" unique_id=473450350 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排名战"
 
 [node name="Friendly" parent="Buttons" unique_id=1069611411 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "友谊战"
 
 [node name="Challenge" parent="Buttons" unique_id=1042187015 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "挑战赛"
 
 [node name="Ranking" parent="Buttons" unique_id=696278493 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排行"
 
 [node name="Log" parent="Buttons" unique_id=426068700 instance=ExtResource("5")]
 layout_mode = 2
+mouse_filter = 2
+row_width = 80
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "战斗记录"
 

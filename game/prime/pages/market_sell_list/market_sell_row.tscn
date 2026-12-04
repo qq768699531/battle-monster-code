@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_sell_list/market_sell_row.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
 
 [node name="SellRow" type="Control"]
 offset_right = 189.0
@@ -11,11 +12,18 @@ offset_bottom = 23.0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="Frame" parent="." instance=ExtResource("2")]
+[node name="Frame" parent="." instance=ExtResource("row")]
 layout_mode = 0
 offset_right = 189.0
 offset_bottom = 23.0
 mouse_filter = 2
+row_width = 189
+row_height = 23
+idle_border_width = 1
+selected_border_width = 1
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+selected_border_color = Color(0.0235294, 0.792157, 0.913725, 1)
+selected_outer_border = true
 
 [node name="Block" parent="." instance=ExtResource("2")]
 layout_mode = 0
@@ -73,14 +81,3 @@ offset_bottom = 17.0
 mouse_filter = 2
 horizontal_alignment = 2
 text = "0G"
-
-[node name="Selection" parent="." instance=ExtResource("2")]
-visible = false
-layout_mode = 0
-offset_left = -1.0
-offset_top = -1.0
-offset_right = 190.0
-offset_bottom = 24.0
-mouse_filter = 2
-border_color = Color(0.0235294, 0.792157, 0.913725, 1)
-background_color = Color(0, 0, 0, 0)

@@ -7,10 +7,6 @@ extends Control
 ## 头像／时钟／电话／计数四个 `ui_battle` 图标靠 19 项宽度表在图集里取片，宽度表不在快照里，
 ## 所以这里只画数值与账号名，槽位与原生一致。
 
-## 行边框：选中 0x06CAE9，未选中 0x196485（与喜欢列表同一套）。
-const SELECTED_COLOR := Color(0.0235294, 0.792157, 0.913725)
-const NORMAL_COLOR := Color(0.0980392, 0.392157, 0.521569)
-
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 @onready var _frame: Control = $Frame
@@ -23,7 +19,7 @@ const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 ## `entry` 是一条访问记录：id／display_name／level／visits／my_visits／at（Unix 秒）。
 func present(entry: Dictionary, selected: bool) -> void:
-	_frame.border_color = SELECTED_COLOR if selected else NORMAL_COLOR
+	_frame.selected = selected
 	_level.text = "%02d" % maxi(0, int(entry.get("level", 0)))
 	_identity.text = IslandId.masked(str(entry.get("id", "")))
 	_visits.text = _number(entry.get("visits", -1))
