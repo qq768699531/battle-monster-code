@@ -43,6 +43,9 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	row["quantity"] = maxi(1, quantity)
 	var explanation := MenuModel.native_item_explanation(row,
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
+	if not record.result_description_record.is_empty():
+		explanation = str(assets.text_message(ItemText.text_source(record.result_description_record),
+			record.result_description_record))
 	var item_name := ItemText.display_name(assets, record)
 	_present(row, category, item_name, explanation,
 		SlotGrade.of(int(record.grade_index), false),

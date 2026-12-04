@@ -22,9 +22,9 @@ func item_name(item: Dictionary) -> String:
 	var record_key := str(item.get("name_record", ""))
 	if not record_key.is_empty():
 		# 名称记录键决定文本源：书类是 `common/item_skill.dat`、普通道具是
-		# `common/item_basic.dat`（`ItemText.name_source`；原生 `Item_stdAddEx:73-76`
+		# `common/item_basic.dat`（`ItemText.text_source`；原生 `Item_stdAddEx:73-76`
 		# 与结算窗口都按道具记录自己的名字取，不能只查一份表）。
-		var messages: Dictionary = assets.text_messages(ItemText.name_source(record_key))
+		var messages: Dictionary = assets.text_messages(ItemText.text_source(record_key))
 		var text := str(messages.get(record_key, ""))
 		if not text.is_empty():
 			return text

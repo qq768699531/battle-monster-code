@@ -72,6 +72,21 @@ func test_down_enters_the_shelf_and_left_right_reach_the_other_type() -> void:
 	page.free()
 
 
+func test_island_skill_book_description_uses_shared_item_description() -> void:
+	var page: Control = await _opened()
+	page.call("handle_key", "ArrowRight")
+	var record: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4000)
+	var expected := AssetCatalog.text_message("common/item_skill.dat",
+		record.result_description_record)
+	var detail: Control = page.get_node("Window/Content/Body/Detail")
+	var displayed := ""
+	for line: Node in detail.get_node("Lines").get_children():
+		if line.get("visible"):
+			displayed += str(line.get("text"))
+	assert_eq(displayed, expected, "未知岛技能书说明从技能书文本表显示")
+	page.free()
+
+
 ## 类型选择的光标呼吸：焦点在页签行时选中页签呼吸，进栏位后停。
 func test_type_row_breathes_only_while_the_type_tabs_have_focus() -> void:
 	var page: Control = await _opened()
