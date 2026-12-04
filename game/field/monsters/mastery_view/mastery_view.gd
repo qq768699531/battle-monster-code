@@ -17,7 +17,7 @@ extends Control
 ##
 ## 确认框是嵌套在同一个 Box4 窗里的 `components/window_transition`（Box2 相位），
 ## 取值、几何与差异见 wiki\growth\starter-select.md。
-## `field_runtime` 只调用 `present`／`move`／`row_at`／`press_row`／`selected`／`clear`。
+## `field_runtime` 统一分派键盘和手柄，先由 `handle_key` 处理确认框，再处理未消费的键。
 
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
@@ -81,7 +81,6 @@ var _closing_confirm := false
 
 func _ready() -> void:
 	window.set_content($Body)
-	set_process_input(true)
 	_catalog = AssetCatalog.load_gameplay_catalog()
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
@@ -148,11 +147,8 @@ func set_phase(value: int) -> void:
 
 ## 只画不接输入：Prime 页的命中区统一由 `RegionButtons` 给，组件整棵子树必须 IGNORE，
 ## 否则全屏的 Control 会把页脚/格子的点击全吃掉（表现就是页面出来了但点不动）。
-## 键盘也要交出去：`_input` 里 ENTER 会被这里 `set_input_as_handled()` 掉，
-## 宿主就收不到 Enter→OK（市场属性页的 OK 是宿主的 dispatch）。
 func ignore_input() -> void:
 	_ignore_input_recursive(self)
-	set_process_input(false)
 
 
 static func _ignore_input_recursive(node: Node) -> void:
@@ -235,24 +231,14 @@ func clear() -> void:
 	_selected = 0
 
 
-## 确认框打开时这里拦框内的键：−4／−3 翻选项、−5／−16 关框回列表，只有右「否」这一侧
-## 关框（原生 `Game_Character_Select_mKeyPressed:54-61` 的 `transition+6 != 0` 分支）。
-func _input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
+## 确认框优先于宿主处理输入；「是」返回 false，交给宿主提交选择。
+func handle_key(keycode: int) -> bool:
 	if _confirm == ConfirmState.OPEN:
-		if _confirm_key(key.keycode):
-			get_viewport().set_input_as_handled()
-		return
-	if key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		# 开合动画里也要拦：宿主的 OK 分支会直接提交，跳过确认框。
+		return _confirm_key(keycode)
+	if keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		submit()
-		get_viewport().set_input_as_handled()
+		return true
+	return false
 
 
 ## 确认框内的按键。返回 true 表示事件已处理（拦住不外传）。

@@ -16,6 +16,7 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const IdPad = preload("res://engine/ui/number_pad/number_pad.gd")
 const TEMPLATE := preload("res://game/prime/pages/market_sell_item/market_sell_item.tscn")
 const PAGE := 1
 const SLOT_COUNT := 6
@@ -84,9 +85,12 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 				(TouchCode.Pad.LEFT if index == 0 else TouchCode.Pad.RIGHT)
 			result.append(UI._region(key, data.yes if index == 0 else data.no))
 	elif price_open:
-		# 原生把整块数值区注册成 -1（回到确认态的入口），这里映射成上键。
-		result.append(UI._region(TouchCode.Pad.UP,
-			Rect2i(data.dialog.position + Vector2i(12, 13), Vector2i(138, 32))))
+		var origin: Vector2i = data.panel.position + Vector2i(34, 25)
+		var rects: Array[Rect2i] = IdPad.cell_rects()
+		for index in rects.size():
+			var rect := Rect2i(origin + Vector2i(Vector2(rects[index].position) * 0.75),
+				Vector2i(Vector2(rects[index].size) * 0.75))
+			result.append(UI._region(UI.NUMBER_PAD_KEYS[index], rect))
 	else:
 		var cursor := int(paint.get("network_market_sell_selected", 0))
 		result.append_array(Common.grid_regions(data.slots, cursor % SLOT_COUNT, SLOT_COUNT))
@@ -117,11 +121,15 @@ func present(paint: Dictionary) -> void:
 	var slots: Array = paint.get("network_market_sell_slots", [])
 	var selected := clampi(int(paint.get("network_market_sell_selected", 0)),
 		0, maxi(slots.size() - 1, 0))
-	$Bounds/Strip.visible = content
-	$Bounds/PortraitPanel.visible = content
-	$Bounds/PortraitClip.visible = content
-	$Bounds/Name.visible = content
-	_present_slots(slots, selected, content)
+	var browsing := content and not price_open
+	$Bounds/Strip.visible = browsing
+	$Bounds/PortraitPanel.visible = browsing
+	$Bounds/PortraitClip.visible = browsing
+	$Bounds/Name.visible = browsing
+	$Bounds/IdPad.visible = content and price_open and not confirming
+	if price_open and not confirming:
+		$Bounds/IdPad.set_cursor(int(paint.get("network_market_sell_price_cursor", 0)))
+	_present_slots(slots, selected, browsing)
 	_present_detail(slots, selected)
 	_present_dialog(paint, price_open, confirming, content)
 	$Bounds/Accept.visible = state == 4 and confirming
@@ -177,6 +185,7 @@ func _present_dialog(paint: Dictionary, price_open: bool, confirming: bool, cont
 	dialog.visible = content and price_open
 	if not dialog.visible:
 		return
+	dialog.position = Vector2(34, 67 if confirming else 130)
 	$Bounds/Dialog/Prompt.text = _text(Msg.Id.MARKET_PRICE_PROMPT)
 	$Bounds/Dialog/Label.text = _text(Msg.Id.MARKET_PRICE_LABEL)
 	$Bounds/Dialog/Value.text = str(int(paint.get("network_market_sell_price", 0)))
@@ -186,3 +195,5 @@ func _present_dialog(paint: Dictionary, price_open: bool, confirming: bool, cont
 	var choice := int(paint.get("network_market_sell_confirm", 0))
 	$Bounds/Dialog/Yes.present(_text(Msg.Id.ANSWER_YES), choice == 0)
 	$Bounds/Dialog/No.present(_text(Msg.Id.ANSWER_NO), choice == 1)
+	$Bounds/Dialog/Yes.visible = confirming
+	$Bounds/Dialog/No.visible = confirming

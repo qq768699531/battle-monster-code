@@ -1197,6 +1197,7 @@ func _field_touch_style(allow_service: bool = false) -> int:
 			world_map_view != null or not _pending_warp.is_empty() or \
 			not _encounter.is_empty() or false or \
 			not dialogue.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
+			_mastery_item_active or \
 			story.stable_state().is_empty() or not _motions.is_empty():
 		return 0
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
@@ -1625,10 +1626,26 @@ func handle_key(event: InputEvent) -> bool:
 		if GameKeys.is_pressed(event):
 			press(key)
 		return true
-	# 桌面端没有 BOOK 触控键，用 B 打开图鉴（原生触控键 42 的同一入口）。
+	# 同一物理键在战斗中对应 AUTO，在野外对应图鉴。
 	if key == KEY_B:
-		if GameKeys.is_pressed(event) and not menu_open and book_view == null:
-			show_book({})
+		if GameKeys.is_pressed(event) and focused and not _story_error:
+			if battle_view != null:
+				battle_view.press("Book")
+			elif _field_touch_style() != 0:
+				show_book({})
+		return true
+	if key in [KEY_A, KEY_M, KEY_S, KEY_N, KEY_I, KEY_C]:
+		if not GameKeys.is_pressed(event) or not focused or _story_error:
+			return true
+		if battle_view != null:
+			if key in [KEY_A, KEY_M, KEY_S, KEY_I, KEY_C]:
+				battle_view.press({KEY_A: "Book", KEY_M: "Info", KEY_I: "Info",
+					KEY_S: "Capture", KEY_C: "Capture"}[key])
+		elif _field_touch_style() != 0:
+			match key:
+				KEY_M: _press_field_key(FieldKey.MAP)
+				KEY_S: _press_field_key(TouchCode.Key.HELP)
+				KEY_N: _press_field_key(FieldKey.NETWORK)
 		return true
 	return false
 
@@ -3621,6 +3638,9 @@ func press(key: int) -> void:
 			if starter_keys.has(key):
 				_starter_view.handle_key(starter_keys[key])
 		else:
+			if _mastery_view.handle_key(key):
+				_refresh()
+				return
 			match key:
 				KEY_LEFT:
 					_mastery_view.move(-1)

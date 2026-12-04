@@ -11,6 +11,7 @@ const BuyAttrView = preload("res://game/prime/pages/market_buy_attr/market_buy_a
 const BuyKindView = preload("res://game/prime/pages/market_buy_kind/market_buy_kind.gd")
 const BuyListView = preload("res://game/prime/pages/market_buy_list/market_buy_list.gd")
 const SellListView = preload("res://game/prime/pages/market_sell_list/market_sell_list.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 
 ## 宿主绑定的两个钩子：读槽内 progress、写盘（测试里写盘只记下最后一份）。
@@ -189,6 +190,27 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.complete(context, "market-create", 409, {"message": "挂单已关闭。"})
 	assert_eq(int(progress.monsters.size()), 2, "失败后精灵放回球袋")
 	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "失败也回浏览态")
+
+
+func test_gamepad_price_keypad_enters_and_confirms_price() -> void:
+	var species := _species(0, 3, 16)
+	var context := _context(_progress([_monster(species)]))
+	var market: Object = context.market_runtime
+	market.dispatch(context, TouchCode.Key.OK)
+	market.dispatch(context, TouchCode.Key.OK)
+	context.scene = context.NETWORK
+	context.window_state = 4
+	var regions := SellItemView.regions({"window_state": 4,
+		"network_market_sell_price_open": true, "network_market_sell_confirming": false})
+	assert_eq(regions.size(), 13, "输价键盘及返回键均有触控区域")
+	assert_eq([regions[0].x, regions[0].y, regions[0].key], [126, 41, 101])
+	market.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
+	market.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
+	assert_eq(market.sell_price, 2)
+	market.dispatch(context, NumberPad.Key.UP)
+	market.dispatch(context, NumberPad.Key.RIGHT)
+	market.dispatch(context, NumberPad.Key.ACCEPT)
+	assert_eq(int(market.sell_substate), market.SellSubstate.CONFIRM, "选中 OK 后进入确认")
 
 
 ## 购买链路：属性页查价 → 种类页 → 列表页；金币不足提示 79，够钱走 296 确认后扣款入袋。

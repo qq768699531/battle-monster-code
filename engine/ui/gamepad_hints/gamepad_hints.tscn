@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/gamepad_hints/gamepad_hints.gd" id="1"]
+
+[node name="GamepadHints" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1")
+
+[node name="Bar" type="ColorRect" parent="."]
+visible = false
+offset_right = 400.0
+offset_bottom = 15.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="Label" type="Label" parent="Bar"]
+offset_left = 3.0
+offset_right = 397.0
+offset_bottom = 15.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+vertical_alignment = 1

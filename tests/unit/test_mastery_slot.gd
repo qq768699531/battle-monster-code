@@ -4,6 +4,8 @@ extends "res://tests/unit/gut_case.gd"
 
 const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd")
 const SlotScene = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.tscn")
+const MasteryScene = preload("res://game/field/monsters/mastery_view/mastery_view.tscn")
+const GameKeys = preload("res://engine/input/game_keys.gd")
 
 
 func test_attribute_resolution_follows_the_species_group() -> void:
@@ -24,3 +26,25 @@ func test_slot_presents_the_attribute_icon_frame() -> void:
 		"图标取 frame-014 的 33×30 一格")
 	assert_true(slot.get_node("Selected").visible and slot.get_node("Outline").visible,
 		"选中态的渐变与白框可见")
+
+
+func test_gamepad_mastery_confirmation_requires_yes() -> void:
+	var view: Control = MasteryScene.instantiate()
+	add_child_autofree(view)
+	var names: Array[String] = ["水", "火", "木", "风", "光", "暗"]
+	assert_true(view.present(names))
+	var accept := InputEventJoypadButton.new()
+	accept.button_index = JOY_BUTTON_A
+	accept.pressed = true
+	var left := InputEventJoypadButton.new()
+	left.button_index = JOY_BUTTON_DPAD_LEFT
+	left.pressed = true
+	assert_true(view.handle_key(GameKeys.keycode_of(accept)), "首次确认打开确认框")
+	await wait_seconds(0.5)
+	assert_true(view.handle_key(GameKeys.keycode_of(left)), "方向键选择是")
+	assert_false(view.handle_key(GameKeys.keycode_of(accept)), "选择是后交由宿主提交")
+	view.clear()
+	assert_true(view.present(names))
+	assert_true(view.handle_key(GameKeys.keycode_of(accept)))
+	assert_true(view.handle_key(GameKeys.keycode_of(accept)), "默认否不会提交")
+	assert_true(view.confirm_closing())

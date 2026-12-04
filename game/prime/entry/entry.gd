@@ -1,5 +1,6 @@
 extends Node2D
 const GameKeys = preload("res://engine/input/game_keys.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 ## Main：标题、选档、Prime 页面与 Field/Battle 的宿主。
 ## 显示倍率只在这里设置；业务状态交给各 runtime 与模型脚本。
 ##
@@ -48,6 +49,7 @@ const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
 @onready var _title = $Title
 @onready var _background = $Background
 @onready var _prime_view: Node2D = $PrimeView
+@onready var _gamepad_hints: CanvasLayer = $GamepadHints
 ## 消息栈是 autoload（`Messages`）：全局唯一浮层，这里只取引用传给野外运行时。
 @onready var _messages: Control = get_node_or_null("/root/Messages") as Control
 @onready var _audio: Node = get_node("/root/AudioManager")
@@ -180,6 +182,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_gamepad_hints()
 	_advance_startup_preload()
 	if _field != null and not _field_prime_page:
 		_field.advance(delta)
@@ -215,6 +218,7 @@ func _advance_startup_preload() -> void:
 ## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
 ## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
+	_gamepad_hints.observe(event)
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if BusyOverlay.is_active() and event.is_pressed():
@@ -229,6 +233,30 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _update_gamepad_hints() -> void:
+	var text := "方向:选择  A:确认  B:返回"
+	if _field != null and not _field_prime_page:
+		if _field.battle_view != null:
+			var battle: Control = _field.battle_view
+			if battle.phase == "command" and battle._manual_command():
+				text = "方向:选择  A:确认  B:返回  Y:自动  LB:信息  RB:捕获"
+			elif battle.phase not in ["loading", "result", "defeat", "settlement_error"]:
+				text = "方向:选择  A:确认  B:返回  Y:自动"
+		elif _field._field_touch_style() != 0:
+			text = "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:网络"
+	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
+		if _runtime.island_runtime.input_open or \
+				(_runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
+				_runtime.market_runtime.SellSubstate.PRICE):
+			text = "方向:选数字  A:输入  B:退格"
+		elif _runtime.market_runtime.is_open() and \
+				_runtime.market_runtime.page == _runtime.market_runtime.Page.BUY_LIST:
+			text = "方向:选择  A:确认  B:返回  LB/RB:排序"
+		else:
+			text = "方向:选择  A:确认  B:返回  Y:功能"
+	_gamepad_hints.present(text)
+
+
 func _handle_prime_key_event(event: InputEvent) -> bool:
 	if BusyOverlay.is_active() and event.is_pressed():
 		return BusyOverlay.handle_key_event(event)
@@ -236,7 +264,11 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 		return false
 	if event is InputEventKey and event.echo:
 		return false
-	var key := PrimeTitleRuntime.keycode_to_native(GameKeys.keycode_of(event))
+	var key := _runtime.device_keycode_to_native(GameKeys.keycode_of(event))
+	if _runtime.number_pad_active():
+		var digit := NumberPad.digit_of(event)
+		if digit >= 0:
+			key = PrimeLayout.NUMBER_PAD_DIGIT_0 + digit
 	if key == 0:
 		return false
 	if GameKeys.is_pressed(event):

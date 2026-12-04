@@ -28,6 +28,8 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
 
 ## 原生 `ONLINE_STATE_AUCTION_*`（13–18）六页。
 enum Page {
@@ -71,7 +73,7 @@ const SORT_DEFAULT := 2
 const NOT_SELLABLE_GRADE := 4
 ## 数字键码：原生是 ASCII 48…57，本工程的 `normalize_key` 已把 50／52／53／54／56 映射成面板键，
 ## 所以数字键改到 100…109（与未知岛编号键盘同一套）。
-const KEY_DIGIT_0 := 100
+const KEY_DIGIT_0 := Layout.NUMBER_PAD_DIGIT_0
 ## 面板 42（`*`）切价格序、35（`#`）切等级顺序（原生 `Buy_List_mKeyPressed:143-151`）。
 const KEY_SORT_PRICE := 42
 const KEY_SORT_LEVEL := 35
@@ -92,6 +94,7 @@ var sell_substate := SellSubstate.BROWSE
 var sell_slots: Array = []
 var sell_cursor := 0
 var sell_price := 0
+var sell_price_cursor := 0
 ## 价格确认框的光标：0 是、1 否。
 var sell_confirm := 0
 ## 已从球袋取出、等着回包的记录（成功就清掉，失败原样放回）。
@@ -135,6 +138,7 @@ func reset() -> void:
 	sell_slots = []
 	sell_cursor = 0
 	sell_price = 0
+	sell_price_cursor = 0
 	sell_confirm = 0
 	money = 0
 	attr = 0
@@ -285,6 +289,7 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 			notices.append(Msg.Id.MARKET_NOT_SELLABLE)
 			return
 		sell_price = 0
+		sell_price_cursor = 0
 		sell_confirm = 0
 		sell_substate = SellSubstate.PRICE
 		context._clear_input()
@@ -292,6 +297,13 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 
 ## 输价子状态：数字逐位追加（上限 20000），BACK 退一位／清空，OK 进是/否确认。
 func _sell_price(context: RefCounted, key: int) -> void:
+	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+		sell_price_cursor = NumberPad.move(sell_price_cursor, key)
+		context._clear_input()
+		return
+	if key == NumberPad.Key.ACCEPT:
+		_sell_price(context, Layout.NUMBER_PAD_KEYS[sell_price_cursor])
+		return
 	if key >= KEY_DIGIT_0 and key <= KEY_DIGIT_0 + 9:
 		sell_price = mini(sell_price * 10 + (key - KEY_DIGIT_0), PRICE_MAX)
 		context._clear_input()
@@ -819,6 +831,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_sell_count": sell_slots.size(),
 		"network_market_sell_selected": sell_cursor,
 		"network_market_sell_price": sell_price,
+		"network_market_sell_price_cursor": sell_price_cursor,
 		"network_market_sell_confirm": sell_confirm,
 		"network_market_attr": attr,
 		"network_market_kind_selected": kind_cursor - kind_scroll,

@@ -9,6 +9,7 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 ## 警告框阶段计时（秒）：±1 相位重新开始计。
 var _warning_time_s := 0.0
@@ -155,7 +156,31 @@ static func keycode_to_native(keycode: int) -> int:
 		KEY_RIGHT: return -4
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: return -5
 		KEY_ESCAPE, KEY_BACKSPACE: return -16
+		KEY_B: return UI.PanelKey.MIDDLE
+		KEY_M, KEY_P: return 42
+		KEY_S, KEY_L: return 35
 		_: return 0
+
+
+## Physical controls navigate the visible number pad; touch retains its existing region codes.
+func device_keycode_to_native(keycode: int) -> int:
+	if number_pad_active():
+		var pad_key := NumberPad.from_keycode(keycode)
+		if pad_key != 0:
+			return pad_key
+	return keycode_to_native(keycode)
+
+
+func number_pad_active() -> bool:
+	if scene == NETWORK and window_state == 4 and warning_state == 0 and modal_state == 0 \
+			and not network_detail and not network_runtime.network_request_pending:
+		var island_pad: bool = island_runtime.is_open() and \
+			island_runtime.page == island_runtime.Page.FAVORITE and island_runtime.input_open
+		var market_pad: bool = market_runtime.is_open() and \
+			market_runtime.page == market_runtime.Page.SELL_ITEM and \
+			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE
+		return island_pad or market_pad
+	return false
 
 
 static func title_layout(selection: int, opening: int, highlight: int) -> Dictionary:

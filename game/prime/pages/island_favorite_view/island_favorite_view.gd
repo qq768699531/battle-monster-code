@@ -5,14 +5,13 @@ extends Node2D
 ## 首行 (13, 25)，列表框 (8,22) 212×144，滚动条在 (204,25)。空表画 311「没有喜欢列表.」。
 ## 行内容在 `island_favorite_row.tscn`；OK 进目标资料页（state 24）、48 开删除确认（318）。
 ##
-## **口径**：原生底部还有一条「添加」输入行（消息 274 + 数字键盘输入电话号码），本地替身按用户名
-## 标识、没有号码输入，所以那条输入行不做；加入喜欢列表走随机访问目标页与访问记录页的 48 键。
+## 编号输入使用本地服务的岛编号与屏幕数字键盘；方向键和手柄可选择键位。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const SCENE_PATH := "res://game/prime/pages/island_favorite_view/island_favorite_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.tscn")
 const Row := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.gd")
-const IdPad := preload("res://game/prime/pages/island_favorite_view/island_id_pad.gd")
+const IdPad := preload("res://engine/ui/number_pad/number_pad.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 
 ## 「添加」按钮的矩形（原生输入行的绿键 (10,170,40,22)）。
@@ -97,15 +96,11 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 ## 输入态：12 个格子（1…9、退格、0、确定）+ 页脚三键。
 static func _input_regions() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var rects: Array[Rect2i] = IdPad.page_rects()
-	var keys: Array[int] = [IslandRuntime.KEY_DIGIT_0 + 1, IslandRuntime.KEY_DIGIT_0 + 2,
-		IslandRuntime.KEY_DIGIT_0 + 3, IslandRuntime.KEY_DIGIT_0 + 4,
-		IslandRuntime.KEY_DIGIT_0 + 5, IslandRuntime.KEY_DIGIT_0 + 6,
-		IslandRuntime.KEY_DIGIT_0 + 7, IslandRuntime.KEY_DIGIT_0 + 8,
-		IslandRuntime.KEY_DIGIT_0 + 9, TouchCode.Key.BACK, IslandRuntime.KEY_DIGIT_0,
-		TouchCode.Key.OK]
+	var rects: Array[Rect2i] = IdPad.cell_rects()
+	var keys: Array = UI.NUMBER_PAD_KEYS
 	for index in range(mini(rects.size(), keys.size())):
-		result.append(UI._region(keys[index], rects[index]))
+		result.append(UI._region(keys[index], Rect2i(rects[index].position +
+			geometry().panel.position + Vector2i(8, 22), rects[index].size)))
 	result.append_array(_footer_regions())
 	return result
 
@@ -147,6 +142,8 @@ func present(paint: Dictionary) -> void:
 	$Bounds/Empty.visible = content_visible and not input_open and entries.is_empty()
 	$Bounds/Scrollbar.visible = content_visible and not input_open and entries.size() > 1
 	$Bounds/IdPad.visible = content_visible and input_open
+	if input_open:
+		$Bounds/IdPad.set_cursor(int(paint.get("network_island_input_cursor", 0)))
 	$Bounds/InputFrame.visible = content_visible
 	$Bounds/AddButton.visible = content_visible
 	$Bounds/InputCaret.visible = content_visible and input_open

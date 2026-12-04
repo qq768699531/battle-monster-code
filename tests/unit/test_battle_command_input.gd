@@ -26,6 +26,15 @@ class TargetSelectionView:
 	func _refresh_display() -> void:
 		pass
 
+
+class TouchShortcutView:
+	extends "res://game/battle/presentation/battle_view/battle_view.gd"
+
+	var keys: Array[int] = []
+
+	func _touch_command(key: int) -> void:
+		keys.append(key)
+
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
 	"res://game/menu/party/party_equipment/party_equipment.tscn": "Body",
@@ -79,6 +88,31 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	assert_true(page._manual_command(), "玩家怪的这一手归玩家")
 	page.auto_mode = true
 	assert_false(page._manual_command(), "AUTO 开着时手操选招让位给自动选择")
+	page.free()
+
+
+func test_book_action_toggles_auto_in_battle() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
+	var page := TargetSelectionView.new()
+	page.battle = model
+	page.phase = "command"
+	page._auto_announced = true
+	model.actor = 0
+	page.press("Book")
+	assert_true(page.auto_mode)
+	page.press("Book")
+	assert_false(page.auto_mode)
+	page.free()
+
+
+func test_battle_shortcuts_use_the_touch_actions() -> void:
+	var page := TouchShortcutView.new()
+	page.press("Book")
+	page.press("Info")
+	page.press("Capture")
+	assert_eq(page.keys, [BattleView.TouchKey.AUTO, BattleView.TouchKey.MON_INFO,
+		BattleView.TouchKey.CAPTURE])
 	page.free()
 
 

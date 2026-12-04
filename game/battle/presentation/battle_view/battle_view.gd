@@ -726,6 +726,15 @@ func _change_target(change: int) -> void:
 func press(key: String) -> void:
 	if _closed:
 		return
+	if key == "Book":
+		_touch_command(TouchKey.AUTO)
+		return
+	if key == "Info":
+		_touch_command(TouchKey.MON_INFO)
+		return
+	if key == "Capture":
+		_touch_command(TouchKey.CAPTURE)
+		return
 	if phase == "sys":
 		$SysMenu.handle_key(key)
 		return

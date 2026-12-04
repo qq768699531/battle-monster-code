@@ -11,7 +11,8 @@ const IslandRuntime = preload("res://game/prime/network/island_runtime/island_ru
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
-const IdPad = preload("res://game/prime/pages/island_favorite_view/island_id_pad.gd")
+const IdPad = preload("res://engine/ui/number_pad/number_pad.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const LogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
 
 ## 面板上的 48 键（窗口页脚中键 `PanelKey.MIDDLE`）。
@@ -282,6 +283,34 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 	assert_eq(island.favorites.size(), 1, "回包带回新的喜欢列表")
 
 
+func test_empty_favorites_and_gamepad_number_pad() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.open = true
+	island.complete(context, "island-favorites", 200, {"favorites": []})
+	island.dispatch(context, TouchCode.Pad.DOWN)
+	assert_true(island.input_open, "空列表也可以进入编号输入")
+	context.scene = context.NETWORK
+	context.window_state = 4
+	assert_eq(context.device_keycode_to_native(KEY_RIGHT), NumberPad.Key.RIGHT)
+	island.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
+	island.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
+	assert_eq(island.input_text, "2", "方向选择数字后确认输入")
+	island.dispatch(context, NumberPad.Key.DOWN)
+	island.dispatch(context, NumberPad.Key.LEFT)
+	island.dispatch(context, NumberPad.Key.ACCEPT)
+	assert_eq(island.input_text, "24")
+	var entry := IslandEntry.new()
+	entry._runtime = context
+	var digit := InputEventKey.new()
+	digit.physical_keycode = KEY_3
+	digit.pressed = true
+	assert_true(entry._handle_prime_key_event(digit))
+	context._dispatch_key(context._keys.pop_front())
+	assert_eq(island.input_text, "243", "数字键经过入口和页面分派输入编号")
+	entry.free()
+
+
 ## 输入态的三个拒绝分支：空提交／格式错／自己。
 func test_favorite_input_rejects_empty_invalid_and_self() -> void:
 	var context: RefCounted = Context.new()
@@ -528,7 +557,7 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 	assert_eq(page.get_node("Bounds/InputText").text, "011", "输入行显示已输入的编号")
 	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
 	assert_eq(regions.size(), 15, "12 个键位 + 3 个页脚")
-	assert_eq(IdPad.page_rects()[0], Rect2i(16, 26, 60, 28), "键位 1 在列表区左上角")
+	assert_eq(IdPad.cell_rects()[0], Rect2i(8, 4, 60, 28), "键位 1 在键盘左上角")
 
 
 func test_page_geometry_matches_the_native_windows() -> void:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_sell_item/market_sell_item.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="11"]
 
 [node name="SellItem" type="Node2D"]
 script = ExtResource("1")
@@ -73,6 +74,14 @@ offset_bottom = 85.0
 mouse_filter = 2
 horizontal_alignment = 2
 text = ""
+
+[node name="IdPad" parent="Bounds" instance=ExtResource("11")]
+visible = false
+offset_left = 34.0
+offset_top = 25.0
+offset_right = 246.0
+offset_bottom = 169.0
+scale = Vector2(0.75, 0.75)
 
 [node name="Dialog" parent="Bounds" instance=ExtResource("4")]
 visible = false

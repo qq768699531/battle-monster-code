@@ -1,7 +1,7 @@
 class_name GameKeys
 ## 键盘／手柄 → 游戏键码的唯一翻译表。
 ##
-## 绑定本身在 `project.godot` 的 InputMap 里（`game_up/down/left/right/accept/space/cancel/book`）：
+## 绑定本身在 `project.godot` 的 InputMap 里：
 ## 加手柄键、改键位、做重绑定界面都只动工程设置，不用改脚本。这里只做「动作 → 页面认的键码」，
 ## 后面的页面逻辑仍然按原生键码走（-1…-4 方向、-5 确认、-16 返回、48 触控 OK、42 图鉴）。
 ##
@@ -16,6 +16,14 @@ const ACTION_KEYCODE := {
 	"game_space": KEY_SPACE,
 	"game_cancel": KEY_ESCAPE,
 	"game_book": KEY_B,
+	"game_map": KEY_M,
+	"game_save": KEY_S,
+	"game_network": KEY_N,
+	"game_auto": KEY_A,
+	"game_info": KEY_I,
+	"game_capture": KEY_C,
+	"game_sort_price": KEY_P,
+	"game_sort_level": KEY_L,
 }
 
 

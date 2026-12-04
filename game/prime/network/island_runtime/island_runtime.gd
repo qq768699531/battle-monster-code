@@ -17,6 +17,7 @@ extends RefCounted
 
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 ## 喜欢列表上限由本地服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
 ## 未知岛的目的地图与落点：原生 `Online_Unknown_Target_mRun` 的进岛分支写
@@ -47,8 +48,8 @@ enum Action {
 ## 数字键盘的键码。原生用 ASCII `'0'..'9'`（48..57），本工程的 `normalize_key` 已把 50／52／53／54／56
 ## 重新映射成 Prime 面板键，所以数字键改到 100…109。「添加」按钮原生发 -1，只有光标在 0 时才能进输入态；
 ## 这里给一个专用键，点哪一行都能打开输入行。
-const KEY_DIGIT_0 := 100
-const KEY_DIGIT_9 := 109
+const KEY_DIGIT_0 := Layout.NUMBER_PAD_DIGIT_0
+const KEY_DIGIT_9 := KEY_DIGIT_0 + 9
 const KEY_ADD := 110
 ## 编号长度（本地服务分配 11 位，见 `game/prime/network/island_id/island_id.gd`）。
 const ISLAND_ID_LENGTH := 11
@@ -68,6 +69,7 @@ var favorite_selected := 0
 ## 喜欢页的「按编号添加」输入态（原生子状态 1）：输入缓冲最多 11 位数字。
 var input_open := false
 var input_text := ""
+var input_cursor := 0
 var log_entries: Array = []
 var log_selected := 0
 ## 确认框正文的消息 id（0 = 没有确认框）与接受后的动作。
@@ -93,6 +95,7 @@ func reset() -> void:
 	favorite_selected = 0
 	input_open = false
 	input_text = ""
+	input_cursor = 0
 	log_entries = []
 	log_selected = 0
 	modal_id = 0
@@ -218,6 +221,8 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 		_open_input(context)
 		return
 	if favorites.is_empty():
+		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			_open_input(context)
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		if key == TouchCode.Pad.UP and favorite_selected == 0:
@@ -238,6 +243,13 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 
 ## 输入态（原生喜欢页子状态 1）：数字键追加，BACK 退格，OK 提交，上下键清空并回列表。
 func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
+	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+		input_cursor = NumberPad.move(input_cursor, key)
+		context._clear_input()
+		return
+	if key == NumberPad.Key.ACCEPT:
+		_dispatch_favorite_input(context, Layout.NUMBER_PAD_KEYS[input_cursor])
+		return
 	if key >= KEY_DIGIT_0 and key <= KEY_DIGIT_9:
 		if input_text.length() < ISLAND_ID_LENGTH:
 			input_text += str(key - KEY_DIGIT_0)
@@ -271,6 +283,7 @@ func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
 func _open_input(context: RefCounted) -> void:
 	input_open = true
 	input_text = ""
+	input_cursor = 0
 	context._clear_input()
 
 
@@ -547,6 +560,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_island_favorite_selected": favorite_selected,
 		"network_island_input": input_open,
 		"network_island_input_text": input_text,
+		"network_island_input_cursor": input_cursor,
 		"network_island_logs": log_entries.duplicate(true),
 		"network_island_log_selected": log_selected,
 		"network_island_modal": modal_id,

@@ -17,6 +17,13 @@ enum PanelKey {
 	MIDDLE = 48,
 }
 
+## 数字键绕开 Prime 对原生数字键码的方向键归一化。
+const NUMBER_PAD_DIGIT_0 := 100
+const NUMBER_PAD_KEYS := [NUMBER_PAD_DIGIT_0 + 1, NUMBER_PAD_DIGIT_0 + 2,
+	NUMBER_PAD_DIGIT_0 + 3, NUMBER_PAD_DIGIT_0 + 4, NUMBER_PAD_DIGIT_0 + 5,
+	NUMBER_PAD_DIGIT_0 + 6, NUMBER_PAD_DIGIT_0 + 7, NUMBER_PAD_DIGIT_0 + 8,
+	NUMBER_PAD_DIGIT_0 + 9, TouchCode.Key.BACK, NUMBER_PAD_DIGIT_0, TouchCode.Key.OK]
+
 
 static func control_rect(control: Control, parent: Rect2i = Rect2i()) -> Rect2i:
 	var start := Vector2(parent.position) + Vector2(parent.size) * Vector2(

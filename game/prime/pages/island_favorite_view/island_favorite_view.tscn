@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/island_favorite_view/island_id_pad.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="9"]
 
 [node name="IslandFavorite" type="Node2D"]
 script = ExtResource("1")
