@@ -3084,17 +3084,14 @@ func _commit_save() -> int:
 
 
 ## 岛上手动／自动存档只更新角色数据；位置沿用磁盘上的上次存档，不改变正在游玩的现场。
-## 原槽缺失、损坏或已在岛内时明确失败，不猜一个岛外落点。
+## 空槽沿用 SaveStore 的新档初始地点；旧档已在岛上也不拒绝保存角色数据。
+## 只有实际的读写错误才报保存失败，不因保留地点而拒绝保存。
 func _persist_state(state: Dictionary) -> int:
 	var slot := int(state["slot"])
 	if Story.is_island_location(int(state["mapId"])):
 		var saved: Dictionary = _store.load_slot(slot)
 		if saved.status == "error":
 			return int(saved.error)
-		if saved.status != "ready":
-			return ERR_DOES_NOT_EXIST
-		if Story.is_island_location(int(saved.progress["mapId"])):
-			return ERR_INVALID_DATA
 		state = Story.with_saved_location(state, saved.progress)
 	return _store.save(slot, state)
 

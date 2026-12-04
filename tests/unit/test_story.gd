@@ -122,6 +122,13 @@ class BoxField extends FieldRuntime:
 		pass
 
 
+class SaveResultField extends BoxField:
+	var saved_message := -1
+
+	func _open_save_result(message_id: int) -> void:
+		saved_message = message_id
+
+
 class WarpFailureField extends FieldRuntime:
 	func _refresh() -> void:
 		pass
@@ -1228,8 +1235,42 @@ func test_island_save_updates_progress_without_overwriting_saved_location() -> v
 	assert_eq(field._commit_save(), OK)
 	assert_eq(store.load_slot(0).progress, story.stable_state(), "离岛后恢复保存当前位置")
 	store.delete_slot(0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
+	field.free()
+	story.dispose()
+
+
+func test_island_save_succeeds_for_empty_and_previously_island_slots() -> void:
+	var progress := Story.initial_progress(0, 2)
+	progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
+	var story := _story(_provider([]), progress)
+	var directory := "user://island-save-result-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var field := SaveResultField.new()
+	field.story = story
+	field._store = store
+	var initial: Dictionary = store.load_slot(0).progress
+	var island_rules: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
 	Story.place_hero(story.progress, island_rules.map_first, Vector2i(15, 13))
-	assert_eq(field._commit_save(), ERR_DOES_NOT_EXIST, "原槽缺失时明确失败，不生成岛上存档")
+	story.progress["inventory"] = {"1003": 2}
+	assert_eq(field.save_game(), OK, "岛上首次保存也实际写盘并提示成功")
+	var saved: Dictionary = store.load_slot(0).progress
+	assert_eq([field.saved_message, saved.mapId, saved.player, saved.inventory],
+		[Msg.Id.FIELD_SAVE_DONE, initial.mapId, initial.player, {"1003": 2}],
+		"成功提示与角色数据落盘一致，地点沿用空槽的初始位置")
+	var old_island: Dictionary = story.stable_state()
+	assert_eq(store.save(0, old_island), OK)
+	Story.place_hero(story.progress, island_rules.map_last, Vector2i(2, 3))
+	story.progress["parameter"]["moneyBalance"] = 10
+	field.saved_message = -1
+	assert_eq(field.save_game(), OK, "旧档地点已在岛上不应阻止保存")
+	var expected := old_island.duplicate(true)
+	expected["parameter"]["moneyBalance"] = 10
+	assert_eq([field.saved_message, store.load_slot(0).progress],
+		[Msg.Id.FIELD_SAVE_DONE, expected], "显示已存档并更新角色数据，不覆盖旧档地点")
+	store.delete_slot(0)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
 	field.free()
 	story.dispose()
