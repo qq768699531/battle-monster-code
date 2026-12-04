@@ -122,6 +122,11 @@ static func draws_window_keys(style: int) -> bool:
 	return style & Mask.WINDOW_KEYS != 0
 
 
+func key_rects() -> Dictionary:
+	return {TouchCode.Key.OK: Rect2i($Confirm.get_rect()),
+		TouchCode.Key.BACK: Rect2i($Clear.get_rect())}
+
+
 func _input(event: InputEvent) -> void:
 	if _pointer_index == -1:
 		return

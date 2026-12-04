@@ -21,6 +21,8 @@ const SERVICE_CONFIG_PATH := "res://server-config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const MailTransactionRuntime = preload("res://game/prime/network/mail_transaction_runtime/mail_transaction_runtime.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleTransactionRuntime = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
@@ -88,6 +90,10 @@ var _market_service_id := ""
 var _market_recovering := false
 var _market_request_inflight := false
 var _market_auth_retried := false
+var _mail_service_id := ""
+var _mail_recovering := false
+var _mail_request_inflight := false
+var _mail_auth_retried := false
 var _battle_recovering := false
 var _battle_service_id := ""
 var _battle_auth_retried := false
@@ -621,6 +627,10 @@ func _on_network_timeout_confirmed(task: int) -> void:
 
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
+	_mail_service_id = ""
+	_mail_recovering = false
+	_mail_request_inflight = false
+	_mail_auth_retried = false
 	_market_service_id = ""
 	_market_recovering = false
 	_market_auth_retried = false
@@ -659,6 +669,11 @@ func _begin_local_service_action(action: Dictionary) -> void:
 				"无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
 			return
 		var progress: Variant = saved.get("progress")
+		if progress is Dictionary and progress.has(MailTransaction.KEY):
+			_mail_recovering = true
+			_pending_local_action = {"action": progress[MailTransaction.KEY].action, "slot": action.slot}
+			_local_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
+			return
 		if progress is Dictionary and progress.has(BattleTransaction.KEY):
 			_battle_recovering = true
 			_pending_local_action = {"action": "battle-recovery", "slot": action.slot}
@@ -683,6 +698,9 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
 		_start_market_health()
 		return
+	if str(action.get("action", "")) in MailTransaction.ACTIONS:
+		_local_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
+		return
 	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
 	_begin_local_service_auth()
 
@@ -705,6 +723,9 @@ func _market_fail(message: String) -> void:
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
+	if _mail_recovering:
+		_mail_fail(message)
+		return
 	if _battle_recovering:
 		_battle_recovery_fail(message)
 		return
@@ -756,6 +777,11 @@ func _begin_local_service_auth() -> void:
 		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
 		if saved.get("status") != "ready" or saved.get("progress", {}).has(MarketTransaction.KEY):
 			_market_fail("找不到市场事务的原账户设置，未创建新账户。")
+			return
+	if str(_pending_local_action.get("action", "")) in MailTransaction.ACTIONS:
+		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		if saved.get("status") != "ready" or saved.get("progress", {}).has(MailTransaction.KEY):
+			_mail_fail("找不到邮箱事务的原账户设置，未创建新账户。")
 			return
 	if _island_box_recovering or _island_box_live:
 		_island_box_fail("找不到宝箱事务的原账户设置，未创建新账户。")
@@ -817,6 +843,12 @@ func _send_local_service_action() -> void:
 			_local_service_client.download_save(slot)
 		"mail":
 			_local_service_client.request_json("mail", HTTPClient.METHOD_GET, "/mail")
+		"mail-list":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox")
+		"mail-present":
+			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox/present")
+		"mail-send", "mail-claim", "mail-delete":
+			_send_mail_transaction()
 		"battle-records":
 			_register_battle_team(slot)
 		"battle-recovery", "battle-start":
@@ -958,6 +990,59 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	# 先保留传输层的超时原因，再让原有失败分支完成事务／页面收尾；不能把不确定交易当作失败回滚。
 	if payload is Dictionary and payload.get("error") == "request_timeout":
 		_network_timeout_message = str(payload.get("message", "网络请求超时。"))
+	if operation == "mail-service-health":
+		if status != 200 or not payload is Dictionary or payload.get("mail_transactions") != true or \
+				not MarketTransaction._hex(payload.get("service_id"), 32):
+			_mail_fail("无法确认支持事务恢复的邮箱服务，未发送交易。")
+			return
+		_mail_service_id = payload.service_id
+		var paid_required := int(_pending_local_action.get("price", 0)) > 0
+		if _mail_recovering:
+			var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+			var progress: Variant = saved.get("progress")
+			if saved.get("status") != "ready" or not progress is Dictionary or \
+					not MailTransaction.valid(progress.get(MailTransaction.KEY)) or \
+					progress[MailTransaction.KEY].service_id != _mail_service_id:
+				_mail_fail("邮箱事务所属服务不匹配，存档未更改。")
+				return
+			var body: Variant = JSON.parse_string(progress[MailTransaction.KEY].body_json)
+			paid_required = body is Dictionary and int(body.get("price", 0)) > 0
+		if paid_required and payload.get("mail_paid_gifts") != true:
+			_mail_fail("服务不支持要求付款的邮件交易，未发送请求。")
+			return
+		_begin_local_service_auth()
+		return
+	if _mail_request_inflight and operation == str(_pending_local_action.get("action", "")):
+		_mail_request_inflight = false
+		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
+				not _mail_auth_retried:
+			_mail_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		var slot := int(_pending_local_action.get("slot", -1))
+		var saved: Dictionary = _save_store.load_slot(slot)
+		if saved.get("status") != "ready":
+			_mail_fail("无法读取邮箱事务，请重新进入网络页恢复。")
+			return
+		var settled := MailTransactionRuntime.settle(saved.progress, status, payload)
+		if not settled.ok:
+			_mail_fail(str(settled.error) + " 请重新进入网络页恢复。")
+			return
+		var save_error: int = _save_store.save(slot, settled.progress)
+		if save_error != OK:
+			_mail_fail("邮箱回执已确认，但存档写入失败：%s；请重新连接恢复。" % error_string(save_error))
+			return
+		if slot >= 0 and slot < _slot_progress.size():
+			_slot_progress[slot] = settled.progress
+		payload = settled.result
+		if _mail_recovering:
+			_mail_recovering = false
+			_pending_local_action = {"action": "network-time", "slot": slot}
+			if status >= 400:
+				_runtime.set_warning(1, "邮箱事务已恢复：%s" % str(payload.get("message", "")))
+			_send_local_service_action()
+			return
 	if operation == "battle-service-health":
 		if not _battle_recovering:
 			return
@@ -1223,6 +1308,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if _battle_recovering:
 			_battle_recovery_fail("对局原账户登录失败，未创建新账户。")
 			return
+		if _mail_recovering or (_mail_auth_retried and \
+				str(_pending_local_action.get("action", "")) in MailTransaction.ACTIONS):
+			_mail_fail("邮箱事务原账户登录失败，未创建新账户。")
+			return
 		if operation == "login" and int(status) == 401:
 			if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
 				var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
@@ -1245,7 +1334,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			payload = {"error": "local_save_blocked", "message": blocked}
 		elif not save_data is Dictionary or not Story.validate_progress(save_data, slot) or \
 				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
-				save_data.has(BattleTransaction.KEY):
+				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY):
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
@@ -1356,10 +1445,75 @@ func _market_slot_error(slot: int) -> String:
 		return "该存档有待确认的未知岛宝箱，请连接原本地服务恢复交易后再操作。"
 	if progress.has(BattleTransaction.KEY):
 		return "该存档有待确认的联网对局，不能继续其他操作。"
+	if progress.has(MailTransaction.KEY):
+		return "该存档有待确认的邮箱交易，请连接原服务恢复后再操作。"
 	var challenge: Variant = progress.get(BattleChallenge.KEY)
 	if BattleChallenge.valid(challenge) and challenge.active:
 		return "该存档有进行中的挑战赛，请连接原本地服务继续挑战。"
 	return ""
+
+
+func _mail_fail(message: String) -> void:
+	_mail_request_inflight = false
+	var operation := str(_pending_local_action.get("action", "mail-list"))
+	if _mail_recovering:
+		var slot := int(_pending_local_action.get("slot", -1))
+		_mail_recovering = false
+		operation = "network-time"
+		_pending_local_action = {"action": operation, "slot": slot}
+	_on_local_service_response(operation, 0, {"error": "mail_transaction", "message": message})
+
+
+func _send_mail_transaction() -> void:
+	var slot := int(_pending_local_action.get("slot", -1))
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") != "ready":
+		_mail_fail("无法读取邮箱事务的存档。")
+		return
+	var progress: Dictionary = saved.progress
+	var action := str(_pending_local_action.get("action", ""))
+	var pending: Variant = progress.get(MailTransaction.KEY)
+	if pending == null:
+		if _mail_recovering:
+			_mail_fail("待恢复的邮箱事务已不存在。")
+			return
+		var resources: Object = null
+		var gift: Variant = _pending_local_action.get("gift")
+		if gift is Dictionary and (action == "mail-claim" and gift.get("kind") != "money" or \
+				action == "mail-send" and gift.get("kind") == "monster"):
+			resources = WorldResources.new()
+			if not resources.initialize(AssetCatalog, event_scripts):
+				_mail_fail("无法读取邮件附件所需的游戏资源。")
+				return
+		var id := Crypto.new().generate_random_bytes(16).hex_encode()
+		var prepared := MailTransactionRuntime.prepare(progress, action, _pending_local_action,
+			_mail_service_id, str(_local_service_credentials.get("username", "")), id, resources)
+		if not prepared.ok:
+			_mail_fail(str(prepared.error))
+			return
+		var error: int = _save_store.save(slot, prepared.progress)
+		if error != OK:
+			_mail_fail("无法保存邮箱事务：%s；未发送请求。" % error_string(error))
+			return
+		saved = _save_store.load_slot(slot)
+		if saved.get("status") != "ready":
+			_mail_fail("邮箱事务已写入，但无法重新读取；请重新连接恢复。")
+			return
+		progress = saved.progress
+		pending = progress.get(MailTransaction.KEY)
+	if not MailTransaction.valid(pending) or pending.action != action or \
+			pending.service_id != _mail_service_id or \
+			pending.username != str(_local_service_credentials.get("username", "")):
+		_mail_fail("邮箱事务的账户或服务身份不匹配，未发送请求。")
+		return
+	if slot >= 0 and slot < _slot_progress.size():
+		_slot_progress[slot] = progress
+	var path := "/mailbox"
+	if action != "mail-send":
+		path += "/%s/%s" % [pending.mail_id, "claim" if action == "mail-claim" else "delete"]
+	_mail_request_inflight = true
+	_local_service_client.request_json(action, HTTPClient.METHOD_POST, path, {}, pending.id,
+		pending.body_json, pending.service_id)
 
 
 ## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。

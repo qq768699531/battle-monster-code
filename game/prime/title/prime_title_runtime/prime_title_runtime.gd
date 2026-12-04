@@ -164,6 +164,10 @@ static func keycode_to_native(keycode: int) -> int:
 
 ## Physical controls navigate the visible number pad; touch retains its existing region codes.
 func device_keycode_to_native(keycode: int) -> int:
+	if scene == NETWORK and network_runtime.network_mail_open and \
+			network_runtime.mail_runtime.page == network_runtime.mail_runtime.Page.MONSTERS and \
+			keycode in [KEY_0, KEY_KP_0]:
+		return network_runtime.mail_runtime.EQUIPMENT_KEY
 	if number_pad_active():
 		var pad_key := NumberPad.from_keycode(keycode)
 		if pad_key != 0:
@@ -179,7 +183,9 @@ func number_pad_active() -> bool:
 		var market_pad: bool = market_runtime.is_open() and \
 			market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE
-		return island_pad or market_pad
+		var mail_pad: bool = network_runtime.network_mail_open and \
+			network_runtime.mail_runtime.number_pad_active()
+		return island_pad or market_pad or mail_pad
 	return false
 
 
@@ -189,9 +195,9 @@ static func title_layout(selection: int, opening: int, highlight: int) -> Dictio
 
 func _dispatch_key(raw_key: int) -> void:
 	if warning_kind > 0:
-		if normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		if warning_state > 0 and normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 			warning_state = -1
-		_warning_time_s = 0.0
+			_warning_time_s = 0.0
 		return
 	if scene == NOT_MEM:
 		# `Prime_NotMem_mKeyPressed@0x6ADA0:3-7`：计时过 3000 ms 后确定键才进状态 4（NetDsp）。

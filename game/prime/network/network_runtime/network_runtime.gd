@@ -5,6 +5,7 @@ const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd"
 const View = preload("res://game/prime/network/network_view/network_view.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
+const MailRuntime = preload("res://game/prime/network/mail_runtime/mail_runtime.gd")
 
 var network_selected := 0
 var network_slot_page := false
@@ -18,6 +19,7 @@ var network_detail_action := {}
 var network_action_confirming := false
 var network_mail_open := false
 var network_mail_selected := 0
+var mail_runtime := MailRuntime.new()
 
 
 func complete_network_request(context: RefCounted, operation: String, status: int, payload: Variant) -> void:
@@ -25,6 +27,10 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		push_error("Local service response arrived outside a pending network action.")
 		return
 	network_request_pending = false
+	if operation in ["mail-list", "mail-present", "mail-send", "mail-claim", "mail-delete"]:
+		mail_runtime.complete(context, operation, status, payload if payload is Dictionary else {})
+		context._clear_input()
+		return
 	if network_entry_request:
 		network_entry_request = false
 		var timestamp: Variant = payload.get("server_time") if payload is Dictionary else null
@@ -159,6 +165,9 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		context.market_runtime.modal_id = 0
 		context.modal_state = 0
 		context.modal_selection = 0
+	if mail_runtime.modal_action != mail_runtime.ModalAction.NONE:
+		mail_runtime.dispatch_modal(context, key)
+		return
 	if network_request_pending:
 		return
 	if network_detail:
@@ -193,20 +202,14 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		context.market_runtime.dispatch(context, key)
 		return
 	if network_mail_open:
-		if key == TouchCode.Key.BACK:
+		if context.window_state != 4:
+			return
+		if not mail_runtime.dispatch(context, key):
 			network_mail_open = false
 			network_selected = 3
 			context.window_state = 1
 			context._clear_input()
-		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			network_mail_selected = posmod(network_mail_selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
-		elif key == TouchCode.Key.OK:
-			context.set_warning(1, [
-				"赠送精灵球的收取人、选择与确认界面尚未还原。",
-				"赠送金币的收取人、金额与确认界面尚未还原。",
-				"赠送礼物的每日限制与确认界面尚未还原。",
-				"道具收件列表与收取、删除确认界面尚未还原。",
-			][network_mail_selected])
+		network_mail_selected = mail_runtime.selected
 		return
 	if not network_menu_open:
 		if network_slot_page:
@@ -253,6 +256,7 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		if network_selected == 3:
 			network_mail_open = true
 			network_mail_selected = 0
+			mail_runtime.open()
 			context.window_state = 1
 			context._clear_input()
 			return
@@ -272,12 +276,15 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 		"network_menu_open": network_menu_open,
 		"network_request_pending": network_request_pending,
 		"network_entry_request": network_entry_request,
+		"network_mail_open": network_mail_open,
+		"network_mail_selected": network_mail_selected,
 		"network_result": network_result.duplicate(true),
 		"network_detail_action": network_detail_action.duplicate(true),
 		"network_action_confirming": network_action_confirming})
 	context.battle_zone_runtime.paint_page(paint)
 	context.island_runtime.paint_page(paint)
 	context.market_runtime.paint_page(paint)
+	mail_runtime.paint(context, paint)
 	paint.regions = View.network_regions(paint)
 
 
@@ -285,5 +292,6 @@ func run(context: RefCounted) -> void:
 	context.battle_zone_runtime.run(context)
 	context.island_runtime.run(context)
 	context.market_runtime.run(context)
+	mail_runtime.run(context)
 	if context.scene == C.NETWORK and context.window_state == -4:
 		context._return_to_title(4)

@@ -24,6 +24,7 @@ const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const TAB_LABELS := ["状态", "道具", "队伍", "任务", "选项", "网络"]
 ## 标题条（`window_frame_001`，159×10）每段的取图矩形：状态段 33 宽，之后 1px 间隔，道具段从 34 起；
 ## 五、六两段是网络与选项（原生 NET 排在 OPTION 前面）。
@@ -627,12 +628,7 @@ func _load_status_npc_records() -> void:
 
 
 func _native_item_name(item: Dictionary) -> String:
-	var name_record: Variant = item.get("name_record")
-	if name_record is String and _item_names.has(name_record):
-		return str(_item_names[name_record])
-	var name: Variant = item.get("name")
-	return str(name) if name is String and not name.is_empty() else \
-		"原道具 %d:%d" % [int(item.get("type", -1)), int(item.get("index", -1))]
+	return PartyPresentation.item_name(item, _item_names)
 
 
 func _load_ui_sprite(sprite_id: String, expected_size: Vector2) -> Texture2D:
@@ -1189,35 +1185,15 @@ func _party_display_members() -> Array[int]:
 
 
 func _party_icon(member: Variant) -> Texture2D:
-	if not member is Dictionary:
-		return null
-	var args: Variant = member.get("nativeArguments")
-	if not args is Array or args.size() < 1 or not args[0] is int:
-		return null
-	var species: MonsterDefinition = _party_species_record(int(args[0]))
-	if species == null:
-		return null
-	var icon_id: Variant = Menu.menu_ball_icon(species.attribute_group,
-		AssetCatalog.ball_icon_frames())
-	if icon_id == null:
-		return null
-	return _assets.call("item_icon", int(icon_id))
+	return PartyPresentation.icon(gameplay_catalog, _assets, member)
 
 
 func _party_grade_color(member: Variant) -> Variant:
-	if not member is Dictionary:
-		return null
-	var args: Variant = member.get("nativeArguments")
-	if not args is Array or args.size() < 1 or not args[0] is int:
-		return null
-	var species: MonsterDefinition = _party_species_record(int(args[0]))
-	if species == null:
-		return null
-	return _native_grade_color(species.attribute_entry, true)
+	return PartyPresentation.grade(gameplay_catalog, member)
 
 
 func _party_species_record(species_id: int) -> MonsterDefinition:
-	return gameplay_catalog.monster(species_id) if gameplay_catalog != null else null
+	return PartyPresentation.species(gameplay_catalog, species_id)
 
 
 func _native_grade_color(grade_index: int, party_member: bool) -> Variant:
@@ -1229,33 +1205,18 @@ func _status_page_count() -> int:
 
 
 func _member_attribute_group(member: Variant) -> int:
-	if not member is Dictionary:
-		return -1
-	var args: Variant = member.get("nativeArguments")
-	if not args is Array or args.is_empty() or not args[0] is int:
-		return -1
-	var species: MonsterDefinition = gameplay_catalog.monster(int(args[0])) \
-		if gameplay_catalog != null else null
-	return species.attribute_group if species != null else -1
+	return PartyPresentation.attribute(gameplay_catalog, member)
 
 
 ## 图标帧号随物品记录登记，按物品 id 查询。
 func _item_icon_id(item_id: int) -> int:
-	if gameplay_catalog == null:
-		return -1
-	var record: ItemDefinition = gameplay_catalog.item(item_id)
-	return record.icon if record != null else -1
+	return PartyPresentation.item_icon(gameplay_catalog, item_id)
 
 
 ## 立绘偏移是原生菜单按物种登记的位移，缺省为 `Vector2.ZERO`；
 ## `variant` 为 0 普通形态、1 变异形态。
 func portrait_offset(species_id: int, variant: int) -> Vector2:
-	if gameplay_catalog == null:
-		return Vector2.ZERO
-	var record: MonsterDefinition = gameplay_catalog.monster(species_id)
-	if record == null or variant < 0 or variant >= record.portrait_offset.size():
-		return Vector2.ZERO
-	return record.portrait_offset[variant]
+	return PartyPresentation.portrait_offset(gameplay_catalog, species_id, variant)
 
 
 func _select_status_page(index: int) -> void:

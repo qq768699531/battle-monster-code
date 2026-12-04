@@ -6,6 +6,7 @@ const MarketTransaction = preload("res://game/save/market_transaction/market_tra
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
+const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
 const MAX_INVENTORY_ID := "9223372036854775807"
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
@@ -206,6 +207,17 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if not value is Dictionary or slot not in [0, 1]:
 		return false
 	var p: Dictionary = value
+	if p.has(MailTransaction.KEY):
+		var mail: Variant = p[MailTransaction.KEY]
+		if p.has(MarketTransaction.KEY) or p.has(IslandBoxTransaction.KEY) or \
+				p.has(BattleTransaction.KEY) or not MailTransaction.valid(mail):
+			return false
+		var completed: Dictionary = mail.success_progress
+		if completed.has(MarketTransaction.KEY) or completed.has(IslandBoxTransaction.KEY) or \
+				completed.has(BattleTransaction.KEY) or not validate_progress(completed, slot) or \
+				completed.get("mapId") != p.get("mapId") or \
+				completed.get("player") != p.get("player") or completed.get("actors") != p.get("actors"):
+			return false
 	if p.has(BattleChallenge.KEY) and not BattleChallenge.valid(p[BattleChallenge.KEY]):
 		return false
 	if p.has(BattleTransaction.KEY):

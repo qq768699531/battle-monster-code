@@ -1,0 +1,467 @@
+extends RefCounted
+## 邮箱页面状态与事务请求；存档结算由 entry 的邮箱事务处理。
+## 切页复用 Prime 的窗口相位：新页面从相位 1 展开，稳态前不接收输入。
+
+const UI = preload("res://game/prime/ui/layout/layout.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const Transaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
+const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
+const LabeledField = preload("res://engine/ui/labeled_field/labeled_field.gd")
+const MailTransactionRuntime = preload("res://game/prime/network/mail_transaction_runtime/mail_transaction_runtime.gd")
+
+enum Page { HOME, RECIPIENT, AMOUNT, MONSTERS, INBOX, CONFIRM_SEND, CONFIRM_CLAIM, CONFIRM_DELETE, FORM, CONFIRM_BALL }
+const VISIBLE_ROWS := 5
+enum ModalAction { NONE, CLAIM, DELETE }
+const FIELD_KEY_BASE := 200
+const BALL_KEY_BASE := 210
+const BALLS_PER_ROW := 6
+const EQUIPMENT_KEY := 220
+
+var page := Page.HOME
+var selected := 0
+var cursor := 0
+var input := ""
+var recipient := ""
+var kind := 0
+var gift := {}
+var present_day := ""
+var entries: Array = []
+var monster_indices: Array[int] = []
+var monster_index := -1
+var refresh_pending := false
+var gift_cost := ""
+var quarantined := 0
+var form_focus := 0
+var price := 0
+var amount := 0
+var ball_slots: Array = []
+var equipment_open := false
+var modal_action := ModalAction.NONE
+var modal_confirmed := false
+
+
+func open() -> void:
+	page = Page.HOME
+	selected = 0
+	input = ""
+	entries.clear()
+	refresh_pending = false
+	quarantined = 0
+	modal_action = ModalAction.NONE
+	modal_confirmed = false
+
+
+func run(context: RefCounted) -> void:
+	if modal_action != ModalAction.NONE and context.modal_state == -4:
+		var action := modal_action
+		modal_action = ModalAction.NONE
+		if modal_confirmed and selected < entries.size():
+			var message: Dictionary = entries[selected]
+			_send(context, "mail-claim" if action == ModalAction.CLAIM else "mail-delete",
+				{"mail_id": message.id, "gift": message.gift,
+					"price": int(message.get("price", 0))})
+		modal_confirmed = false
+	if refresh_pending:
+		refresh_pending = false
+		_send(context, "mail-list")
+
+
+func _change_page(context: RefCounted, next: Page) -> void:
+	if page == next:
+		return
+	page = next
+	context.window_state = 1
+	context._clear_input()
+
+
+func number_pad_active() -> bool:
+	return page in [Page.RECIPIENT, Page.AMOUNT] or \
+		(page == Page.FORM and _form_number_focus())
+
+
+func _form_number_focus() -> bool:
+	return _form_content_type() in [LabeledField.ContentType.RECIPIENT_ID, LabeledField.ContentType.MONEY]
+
+
+func _form_content_type() -> int:
+	if form_focus == 0:
+		return LabeledField.ContentType.RECIPIENT_ID
+	if form_focus == 1 and kind == 0:
+		return LabeledField.ContentType.MONSTER_SELECTION
+	if form_focus == 1 and kind == 2:
+		return LabeledField.ContentType.ITEM_SELECTION
+	if form_focus == (2 if kind == 0 else 1):
+		return LabeledField.ContentType.MONEY
+	return LabeledField.ContentType.DISPLAY
+
+
+func _send(context: RefCounted, action: String, parameters: Dictionary = {}) -> void:
+	context.network_request_pending = true
+	var effect := {"kind": "local-service-request", "action": action,
+		"slot": context.save_slot_selected}
+	effect.merge(parameters)
+	context._pending_effects.append(effect)
+	context._clear_input()
+
+
+func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
+	if status not in [200, 201]:
+		context.set_warning(1, str(payload.get("message", "邮箱连接失败。")))
+		return
+	match operation:
+		"mail-present":
+			if not payload.get("available") is bool or not payload.get("day") is String or \
+					not Transaction.valid_gift(payload.get("gift")) or \
+					payload.gift.kind not in ["money", "item"]:
+				context.set_warning(1, "每日礼物响应无效。")
+				return
+			if not payload.available:
+				context.set_warning(1, "今天的礼物已经赠送。")
+				return
+			gift = Story.normalize_integer_types(payload.gift)
+			present_day = payload.day
+			_change_page(context, Page.FORM)
+			form_focus = 0
+			recipient = ""
+			cursor = 0
+		"mail-list":
+			if not payload.get("messages") is Array or \
+					not Transaction._integer(payload.get("quarantined", 0), 0, 2147483647):
+				context.set_warning(1, "邮件列表响应无效。")
+				return
+			var messages: Array = Story.normalize_integer_types(payload.messages)
+			for message: Variant in messages:
+				if not message is Dictionary or not MarketTransaction._hex(message.get("id"), 16) \
+						or not message.get("from") is String or not IslandId.is_valid(message.from) \
+						or not Transaction.valid_gift(message.get("gift")) \
+						or not Transaction._integer(message.get("price", 0), 0, Transaction.MAX_PRICE) \
+						or (int(message.get("price", 0)) > 0 and message.gift.kind != "monster"):
+					context.set_warning(1, "邮件列表包含无效附件。")
+					return
+				if message.gift.kind == "monster" and \
+						(not Story.valid_monster(message.gift.monster) or \
+						not message.gift.monster.get("level") is int or message.gift.monster.level <= 0):
+					context.set_warning(1, "邮件列表包含无效精灵。")
+					return
+			entries = messages.duplicate(true)
+			quarantined = int(payload.get("quarantined", 0))
+			selected = clampi(selected, 0, maxi(entries.size() - 1, 0))
+			_change_page(context, Page.INBOX)
+		"mail-send":
+			_change_page(context, Page.HOME)
+			selected = kind
+			context.set_warning(1, "赠送成功。")
+		"mail-claim", "mail-delete":
+			refresh_pending = true
+
+
+func _begin_recipient(context: RefCounted) -> void:
+	_change_page(context, Page.RECIPIENT)
+	input = ""
+	cursor = 0
+
+
+func dispatch(context: RefCounted, key: int) -> bool:
+	if page == Page.HOME:
+		if key == TouchCode.Key.BACK:
+			return false
+		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
+		elif key == TouchCode.Key.OK:
+			kind = selected
+			gift = {}
+			present_day = ""
+			gift_cost = ""
+			if kind == 3:
+				selected = 0
+				_send(context, "mail-list")
+			elif kind == 2:
+				_send(context, "mail-present")
+			else:
+				_change_page(context, Page.FORM)
+				form_focus = 0
+				recipient = ""
+				price = 0
+				amount = 0
+				monster_index = -1
+				cursor = 0
+		return true
+	if page == Page.FORM:
+		_dispatch_form(context, key)
+		return true
+	if number_pad_active():
+		_dispatch_number(context, key)
+		return true
+	if key == TouchCode.Key.BACK:
+		if page == Page.CONFIRM_BALL:
+			gift = {}
+			monster_index = -1
+			_change_page(context, Page.MONSTERS)
+		elif page == Page.MONSTERS and kind == 0:
+			_change_page(context, Page.FORM)
+			form_focus = 1
+		else:
+			_change_page(context, Page.HOME)
+			selected = kind
+		return true
+	if page in [Page.INBOX, Page.MONSTERS]:
+		var count := entries.size() if page == Page.INBOX else monster_indices.size()
+		if page == Page.MONSTERS and key == EQUIPMENT_KEY:
+			equipment_open = not equipment_open
+		elif page == Page.MONSTERS and key >= BALL_KEY_BASE and key < BALL_KEY_BASE + BALLS_PER_ROW:
+			var target := int(selected / BALLS_PER_ROW) * BALLS_PER_ROW + key - BALL_KEY_BASE
+			selected = target
+			if target < count:
+				_select_monster(context)
+		elif (count > 0 or page == Page.MONSTERS) and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN, TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+			var step := -1 if key in [TouchCode.Pad.UP, TouchCode.Pad.LEFT] else 1
+			if page == Page.MONSTERS and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+				step *= BALLS_PER_ROW
+			var navigable := ceili(float(maxi(count, 1)) / BALLS_PER_ROW) * BALLS_PER_ROW \
+				if page == Page.MONSTERS else count
+			selected = posmod(selected + step, navigable)
+		elif selected < count and key == TouchCode.Key.OK:
+			if page == Page.INBOX:
+				if int(entries[selected].get("price", 0)) > \
+						Story.money_of(context.market_read_progress.call()):
+					context.set_warning(1, "金币不足，无法领取此邮件。")
+				else:
+					_open_modal(context, ModalAction.CLAIM)
+			else:
+				_select_monster(context)
+		elif count > 0 and page == Page.INBOX and key == UI.PanelKey.MIDDLE:
+			_open_modal(context, ModalAction.DELETE)
+		return true
+	if key == TouchCode.Key.OK:
+		match page:
+			Page.CONFIRM_BALL:
+				_change_page(context, Page.FORM)
+				form_focus = 1
+			Page.CONFIRM_SEND:
+				var parameters := {"recipient_id": recipient, "gift": gift}
+				if kind == 0:
+					parameters["index"] = monster_index
+					parameters["price"] = price
+				if kind == 2:
+					parameters["present_day"] = present_day
+				_send(context, "mail-send", parameters)
+	return true
+
+
+func _open_modal(context: RefCounted, action: ModalAction) -> void:
+	modal_action = action
+	modal_confirmed = false
+	context.modal_selection = 0 if action == ModalAction.CLAIM else 1
+	context.modal_state = 1
+	context._clear_input()
+
+
+func dispatch_modal(context: RefCounted, key: int) -> void:
+	if context.modal_state not in [2, 3, 4]:
+		return
+	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+		context.modal_selection = 1 - int(context.modal_selection)
+	elif key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		modal_confirmed = key == TouchCode.Key.OK and context.modal_selection == 0
+		context.modal_state = -1
+	context._clear_input()
+
+
+func _open_monsters(context: RefCounted) -> void:
+	var result := MarketRuntime.build_ball_slots(context.market_read_progress.call())
+	if not result.ok:
+		context.set_warning(1, result.error)
+		return
+	ball_slots = result.slots
+	monster_indices.clear()
+	for slot: Dictionary in ball_slots:
+		monster_indices.append(slot.index)
+	selected = 0
+	equipment_open = false
+	_change_page(context, Page.MONSTERS)
+
+
+func _select_monster(context: RefCounted) -> void:
+	var progress: Dictionary = context.market_read_progress.call()
+	var high_grade := int(ball_slots[selected].grade) > MailTransactionRuntime.FREE_GIFT_GRADE_MAX
+	if high_grade:
+		var count := 0
+		for item_id: Variant in progress.inventory:
+			if str(item_id).is_valid_int() and int(item_id) == MailTransactionRuntime.HIGH_GRADE_GIFT_ITEM:
+				count += int(progress.inventory[item_id])
+		if count < 1:
+			context.set_warning(1, "赠送高品级精灵需要道具 7022。")
+			return
+	monster_index = monster_indices[selected]
+	gift = {"kind": "monster", "monster": progress.monsters[monster_index].duplicate(true)}
+	gift_cost = "消耗道具 7022 ×1" if high_grade else ""
+	_change_page(context, Page.CONFIRM_BALL if high_grade else Page.FORM)
+	form_focus = 1
+
+
+func _dispatch_form(context: RefCounted, key: int) -> void:
+	if key >= FIELD_KEY_BASE and key < FIELD_KEY_BASE + 4:
+		var target := key - FIELD_KEY_BASE
+		if kind in [1, 2] and target == 2:
+			return
+		form_focus = target
+		if _form_content_type() == LabeledField.ContentType.MONSTER_SELECTION:
+			_open_monsters(context)
+		elif form_focus == 3:
+			_submit_form(context)
+		return
+	if key in [TouchCode.Pad.UP, NumberPad.Key.UP, TouchCode.Pad.DOWN, NumberPad.Key.DOWN]:
+		form_focus = posmod(form_focus + (-1 if key in [TouchCode.Pad.UP, NumberPad.Key.UP] else 1), 4)
+		if kind in [1, 2] and form_focus == 2:
+			form_focus = 1 if key in [TouchCode.Pad.UP, NumberPad.Key.UP] else 3
+		return
+	if _form_number_focus():
+		if key in [NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+			cursor = posmod(cursor + (-1 if key == NumberPad.Key.LEFT else 1), TouchNumberPad.DIGITS.size())
+			return
+		if key == NumberPad.Key.ACCEPT:
+			key = UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[cursor]
+		if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
+			var digit := key - UI.NUMBER_PAD_DIGIT_0
+			if _form_content_type() == LabeledField.ContentType.RECIPIENT_ID:
+				if recipient.length() < 11:
+					recipient += str(digit)
+			elif kind == 0:
+				price = mini(price * 10 + digit, Transaction.MAX_PRICE)
+			else:
+				amount = mini(amount * 10 + digit, Story.money_of(context.market_read_progress.call()))
+			return
+		if key == TouchCode.Key.BACK:
+			if form_focus == 0 and not recipient.is_empty():
+				recipient = recipient.left(-1)
+				return
+			if kind == 0 and form_focus == 2 and price > 0:
+				price = int(price / 10)
+				return
+			if kind == 1 and form_focus == 1 and amount > 0:
+				amount = int(amount / 10)
+				return
+	if key == TouchCode.Key.BACK:
+		_change_page(context, Page.HOME)
+		selected = kind
+	elif key == TouchCode.Key.OK:
+		if _form_content_type() == LabeledField.ContentType.MONSTER_SELECTION:
+			_open_monsters(context)
+		elif form_focus == 3:
+			_submit_form(context)
+
+
+func _submit_form(context: RefCounted) -> void:
+	if not IslandId.is_valid(recipient):
+		context.set_warning(1, "请输入有效的 11 位编号。")
+	elif kind == 1:
+		if amount < 1:
+			context.set_warning(1, "请输入赠送金币数量。")
+		elif amount > Story.money_of(context.market_read_progress.call()):
+			context.set_warning(1, "金币不足，无法赠送。")
+		else:
+			gift = {"kind": "money", "amount": amount}
+			_send(context, "mail-send", {"recipient_id": recipient, "gift": gift})
+	elif kind == 2:
+		_send(context, "mail-send", {"recipient_id": recipient, "gift": gift,
+			"present_day": present_day})
+	elif monster_index < 0 or gift.is_empty():
+		context.set_warning(1, "请选择赠送的精灵球。")
+	else:
+		_send(context, "mail-send", {"recipient_id": recipient, "gift": gift,
+			"index": monster_index, "price": price})
+
+
+func _dispatch_number(context: RefCounted, key: int) -> void:
+	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+		cursor = NumberPad.move(cursor, key)
+		return
+	if key == NumberPad.Key.ACCEPT:
+		key = UI.NUMBER_PAD_KEYS[cursor]
+	if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
+		if input.length() < (11 if page == Page.RECIPIENT else 9):
+			input += str(key - UI.NUMBER_PAD_DIGIT_0)
+		return
+	if key == TouchCode.Key.BACK:
+		if input.is_empty():
+			_change_page(context, Page.HOME)
+			selected = kind
+		else:
+			input = input.left(input.length() - 1)
+		return
+	if key != TouchCode.Key.OK:
+		return
+	if page == Page.RECIPIENT:
+		if not IslandId.is_valid(input):
+			context.set_warning(1, "请输入有效的 11 位编号。")
+			return
+		recipient = input
+		if kind == 1:
+			_change_page(context, Page.AMOUNT)
+			input = ""
+		elif kind == 2:
+			_change_page(context, Page.CONFIRM_SEND)
+		else:
+			var progress: Dictionary = context.market_read_progress.call()
+			if not progress.get("monsters") is Array:
+				context.set_warning(1, "无法读取精灵球袋。")
+				return
+			monster_indices.clear()
+			var party := SaveData.party_order(progress)
+			for index in range(progress.monsters.size()):
+				if index not in party:
+					monster_indices.append(index)
+			selected = 0
+			_change_page(context, Page.MONSTERS)
+	else:
+		if not input.is_valid_int() or int(input) < 1:
+			context.set_warning(1, "请输入赠送金币数量。")
+			return
+		gift = {"kind": "money", "amount": int(input)}
+		_change_page(context, Page.CONFIRM_SEND)
+
+
+func paint(context: RefCounted, paint: Dictionary) -> void:
+	var first := 0
+	var visible_entries: Array = []
+	if page == Page.INBOX:
+		var count := entries.size()
+		first = clampi(selected - VISIBLE_ROWS + 1, 0, maxi(count - VISIBLE_ROWS, 0))
+		for index in range(first, mini(first + VISIBLE_ROWS, count)):
+			visible_entries.append(entries[index])
+	var prompt := ""
+	match page:
+		Page.RECIPIENT: prompt = "收件人编号"
+		Page.AMOUNT: prompt = "赠送金币"
+		Page.MONSTERS: prompt = "没有可赠送的精灵" if monster_indices.is_empty() else "选择赠送的精灵"
+		Page.INBOX:
+			prompt = "没有礼物" if entries.is_empty() else "收件箱（中键删除）"
+		Page.CONFIRM_SEND: prompt = "确认赠送 %s\n给 %s？" % [_gift_text(gift), recipient]
+		Page.CONFIRM_BALL: prompt = "赠送高品级精灵\n将消耗道具 7022 ×1，确定？"
+	paint.merge({"mail_page": page, "mail_input": input, "mail_cursor": cursor,
+		"mail_prompt": prompt, "mail_first": first,
+		"mail_entries": visible_entries, "mail_total": entries.size(), "mail_quarantined": quarantined,
+		"mail_modal_action": modal_action,
+		"mail_modal_text": ("要接受吗？" if int(entries[selected].get("price", 0)) == 0 else \
+			"付款 %d G，确认领取？" % int(entries[selected].get("price", 0))) \
+			if modal_action == ModalAction.CLAIM and selected < entries.size() else "确认删除邮件？",
+		"mail_selected": selected, "mail_cost": gift_cost if page in [Page.FORM, Page.CONFIRM_SEND] else "",
+		"mail_kind": kind, "mail_form_focus": form_focus, "mail_recipient": recipient, "mail_price": price,
+		"mail_amount": amount, "mail_balance": Story.money_of(context.market_read_progress.call()) \
+			if page == Page.FORM and kind == 1 else 0,
+		"mail_ball_slots": ball_slots, "mail_gift": gift, "mail_monster_index": monster_index,
+		"mail_progress": context.market_read_progress.call() if page == Page.MONSTERS else {},
+		"mail_equipment_open": equipment_open})
+
+
+static func _gift_text(value: Dictionary) -> String:
+	match value.get("kind"):
+		"money": return "金币 %s" % value.amount
+		"item": return "道具 %s ×%s" % [value.id, value.quantity]
+		"monster": return "精灵 %s Lv.%s" % [value.monster.species, value.monster.level]
+	return "未知附件"

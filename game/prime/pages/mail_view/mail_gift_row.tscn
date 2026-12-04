@@ -1,0 +1,51 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://game/prime/pages/mail_view/mail_gift_row.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/detail_list_row/detail_list_row.tscn" id="row"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="cell"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_summary/party_summary.tscn" id="summary"]
+
+[sub_resource type="AtlasTexture" id="Phone"]
+atlas = ExtResource("battle")
+region = Rect2(919, 0, 26, 7)
+
+[node name="MailGiftRow" type="Control"]
+custom_minimum_size = Vector2(189, 34)
+offset_right = 189.0
+offset_bottom = 34.0
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Row" parent="." instance=ExtResource("row")]
+sender_icon = SubResource("Phone")
+
+[node name="Body" type="Control" parent="."]
+offset_right = 120.0
+offset_bottom = 30.0
+mouse_filter = 2
+
+[node name="ItemBackground" type="ColorRect" parent="Body"]
+offset_left = 30.0
+offset_right = 120.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.00784314, 0.309804, 0.521569, 1)
+
+[node name="Cell" parent="Body" instance=ExtResource("cell")]
+offset_right = 30.0
+offset_bottom = 30.0
+mouse_filter = 2
+
+[node name="ItemText" parent="Body" instance=ExtResource("label")]
+offset_left = 34.0
+offset_top = 9.0
+offset_right = 120.0
+offset_bottom = 21.0
+mouse_filter = 2
+
+[node name="Monster" parent="Body" instance=ExtResource("summary")]
+offset_right = 120.0
+offset_bottom = 30.0
+mouse_filter = 2

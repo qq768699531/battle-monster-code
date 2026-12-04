@@ -1,0 +1,239 @@
+extends "res://tests/unit/gut_case.gd"
+
+const Entry = preload("res://game/prime/entry/entry.gd")
+const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const Transaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+
+class FixtureStore extends RefCounted:
+	var progress: Dictionary
+	var save_error := OK
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+	func save(_slot: int, value: Dictionary) -> int:
+		if save_error != OK:
+			return save_error
+		progress = value.duplicate(true)
+		return OK
+
+
+class FixtureClient extends Node:
+	var token := "token"
+	var requests: Array = []
+
+	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
+			key: String = "", encoded: String = "", service_id: String = "") -> bool:
+		requests.append({"operation": operation, "method": method, "path": path,
+			"body": body, "key": key, "encoded": encoded, "service_id": service_id})
+		return true
+
+
+func _entry(store: FixtureStore, client: Node, username: String) -> Node:
+	var entry := Entry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	entry._local_service_credentials = {"username": username, "password": "safe-test-pass"}
+	entry._runtime = Prime.new()
+	entry._slot_progress = [store.progress.duplicate(true)]
+	return entry
+
+
+func _next(queue: Array) -> Array:
+	for _frame in 600:
+		if not queue.is_empty():
+			return queue.pop_front()
+		await get_tree().process_frame
+	return []
+
+
+func test_failed_save_does_not_send_and_lost_reply_is_replayed() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 100
+	var client := FixtureClient.new()
+	var entry := _entry(store, client, "sender")
+	store.save_error = ERR_FILE_CANT_WRITE
+	var action := {"action": "mail-send", "slot": 0, "recipient_id": "01212345678",
+		"gift": {"kind": "money", "amount": 30}}
+	entry._begin_local_service_action(action)
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	assert_eq(client.requests.size(), 1)
+	assert_false(store.progress.has(Transaction.KEY))
+	store.save_error = OK
+	entry._begin_local_service_action(action)
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	assert_eq(client.requests.back().key, pending.id)
+	entry._on_local_service_response("mail-send", 0, {"error": "request_timeout"})
+	assert_true(store.progress.has(Transaction.KEY))
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	assert_eq(client.requests.back().key, pending.id)
+	assert_eq(client.requests.back().encoded, pending.body_json)
+	entry.free()
+	client.free()
+
+
+func test_paid_request_requires_service_capability() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client, "sender")
+	entry._begin_local_service_action({"action": "mail-send", "slot": 0, "price": 1})
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	assert_eq(client.requests.size(), 1)
+	assert_false(store.progress.has(Transaction.KEY))
+	entry.free()
+	client.free()
+
+
+func test_real_service_send_recovery_and_claim() -> void:
+	if not OS.has_environment("BM_TEST_SERVICE_URL"):
+		pending("此集成用例需要独立的临时本地服务")
+		return
+	var clients: Array[Node] = []
+	var queues := [[], []]
+	var usernames := ["mail_a_" + str(OS.get_process_id()), "mail_b_" + str(OS.get_process_id())]
+	for index in 2:
+		var client := Client.new()
+		add_child(client)
+		clients.append(client)
+		client.base_url = OS.get_environment("BM_TEST_SERVICE_URL")
+		var queue: Array = queues[index]
+		client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
+			queue.append([operation, status, payload]))
+		client.register(usernames[index], "safe-test-pass")
+		var response: Array = await _next(queue)
+		assert_eq(response.size(), 3)
+		if response.size() != 3:
+			return
+		assert_eq(response[1], 201)
+		client.token = response[2].token
+	clients[1].request_json("island", HTTPClient.METHOD_GET, "/island")
+	var response: Array = await _next(queues[1])
+	assert_eq(response.size(), 3)
+	if response.size() != 3:
+		return
+	var recipient: String = response[2].id
+	var sender_store := FixtureStore.new()
+	sender_store.progress = Story.initial_progress(0, 2)
+	sender_store.progress.parameter.moneyBalance = 100
+	var sender := _entry(sender_store, clients[0], usernames[0])
+	sender._begin_local_service_action({"action": "mail-send", "slot": 0,
+		"recipient_id": recipient, "gift": {"kind": "money", "amount": 30}})
+	response = await _next(queues[0])
+	assert_eq(response[0], "mail-service-health")
+	sender._on_local_service_response(response[0], response[1], response[2])
+	response = await _next(queues[0])
+	assert_eq(response[1], 201)
+	var pending: Dictionary = sender_store.progress[Transaction.KEY]
+	sender._on_local_service_response("mail-send", 0, {"error": "request_timeout"})
+	assert_true(sender_store.progress.has(Transaction.KEY))
+	sender._begin_local_service_action({"action": "network-time", "slot": 0})
+	response = await _next(queues[0])
+	sender._on_local_service_response(response[0], response[1], response[2])
+	response = await _next(queues[0])
+	assert_eq(response[2].transaction_id, pending.id)
+	sender._on_local_service_response(response[0], response[1], response[2])
+	assert_eq(sender_store.progress.parameter.moneyBalance, 70)
+	assert_false(sender_store.progress.has(Transaction.KEY))
+	await _next(queues[0])
+	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+	response = await _next(queues[1])
+	assert_eq(response[2].messages.size(), 1)
+	var message: Dictionary = Story.normalize_integer_types(response[2].messages[0])
+	var recipient_store := FixtureStore.new()
+	recipient_store.progress = Story.initial_progress(0, 2)
+	var receiver := _entry(recipient_store, clients[1], usernames[1])
+	receiver._begin_local_service_action({"action": "mail-claim", "slot": 0,
+		"mail_id": message.id, "gift": message.gift})
+	response = await _next(queues[1])
+	receiver._on_local_service_response(response[0], response[1], response[2])
+	response = await _next(queues[1])
+	assert_eq(response[1], 200)
+	receiver._on_local_service_response(response[0], response[1], response[2])
+	assert_eq(recipient_store.progress.parameter.moneyBalance, 30)
+	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+	response = await _next(queues[1])
+	assert_eq(response[2].messages.size(), 0)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var species := -1
+	for definition: MonsterDefinition in catalog.monsters:
+		if definition.attribute_entry > 3:
+			species = definition.id
+			break
+	assert_gte(species, 0)
+	if species >= 0:
+		var monster := {"species": species, "level": 5, "nativeArguments": [species, 5, 0, 0, 0]}
+		sender_store.progress.monsters = [monster]
+		sender_store.progress.inventory["7022"] = 1
+		sender._begin_local_service_action({"action": "mail-send", "slot": 0,
+			"recipient_id": recipient, "gift": {"kind": "monster", "monster": monster},
+			"index": 0, "price": 20})
+		response = await _next(queues[0])
+		sender._on_local_service_response(response[0], response[1], response[2])
+		response = await _next(queues[0])
+		assert_eq(response[1], 201)
+		sender._on_local_service_response(response[0], response[1], response[2])
+		assert_true(sender_store.progress.monsters.is_empty())
+		assert_false(sender_store.progress.inventory.has("7022"))
+		clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+		response = await _next(queues[1])
+		message = Story.normalize_integer_types(response[2].messages[0])
+		receiver._begin_local_service_action({"action": "mail-claim", "slot": 0,
+			"mail_id": message.id, "gift": message.gift, "price": message.price})
+		response = await _next(queues[1])
+		receiver._on_local_service_response(response[0], response[1], response[2])
+		response = await _next(queues[1])
+		assert_eq(response[1], 200)
+		receiver._on_local_service_response("mail-claim", 0, {"error": "request_timeout"})
+		assert_true(recipient_store.progress.has(Transaction.KEY))
+		receiver._begin_local_service_action({"action": "network-time", "slot": 0})
+		response = await _next(queues[1])
+		receiver._on_local_service_response(response[0], response[1], response[2])
+		response = await _next(queues[1])
+		receiver._on_local_service_response(response[0], response[1], response[2])
+		assert_eq(recipient_store.progress.monsters.size(), 1)
+		assert_eq(recipient_store.progress.parameter.moneyBalance, 10)
+		await _next(queues[1])
+		clients[0].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+		response = await _next(queues[0])
+		assert_eq(response[2].messages.size(), 1)
+		assert_eq(int(response[2].messages[0].gift.amount), 20)
+	clients[0].request_json("mail-present", HTTPClient.METHOD_GET, "/mailbox/present")
+	response = await _next(queues[0])
+	var daily: Dictionary = Story.normalize_integer_types(response[2])
+	assert_true(daily.available)
+	sender._begin_local_service_action({"action": "mail-send", "slot": 0,
+		"recipient_id": recipient, "gift": daily.gift, "present_day": daily.day})
+	response = await _next(queues[0])
+	sender._on_local_service_response(response[0], response[1], response[2])
+	response = await _next(queues[0])
+	assert_eq(response[1], 201)
+	sender._on_local_service_response(response[0], response[1], response[2])
+	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+	response = await _next(queues[1])
+	message = Story.normalize_integer_types(response[2].messages[0])
+	receiver._begin_local_service_action({"action": "mail-claim", "slot": 0,
+		"mail_id": message.id, "gift": message.gift})
+	response = await _next(queues[1])
+	receiver._on_local_service_response(response[0], response[1], response[2])
+	response = await _next(queues[1])
+	assert_eq(response[1], 200)
+	receiver._on_local_service_response(response[0], response[1], response[2])
+	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
+	response = await _next(queues[1])
+	assert_true(response[2].messages.is_empty())
+	sender.free()
+	receiver.free()
+	for client in clients:
+		client.free()

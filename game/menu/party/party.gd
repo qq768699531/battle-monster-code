@@ -33,6 +33,16 @@ func slot_count() -> int:
 	return maxi(1, count)
 
 
+func selection_geometry() -> Dictionary:
+	var grid: Control = $Grid
+	var origin := Vector2i(position + grid.position)
+	var cells: Array[Rect2i] = []
+	for index in range(grid.columns):
+		cells.append(Rect2i(origin + Vector2i(int(index * (grid.cell_size.x + grid.horizontal_gap)), 0),
+			Vector2i(grid.cell_size)))
+	return {"slots": cells, "toggle": $Monster.toggle_rect(Vector2i(position))}
+
+
 func _move_selection(direction: int) -> void:
 	$Grid.move_step(direction)
 
@@ -107,19 +117,25 @@ func _render_party() -> void:
 	var monsters: Variant = SaveData.monsters(host.story_progress)
 	if not monsters is Array:
 		monsters = []
+	var indices: Array[int] = host._party_display_members()
+	var displayed: Array = []
+	for index in indices:
+		if index >= 0 and index < monsters.size():
+			displayed.append(monsters[index])
 	var order: Array = host.Menu.native_party_order(host.story_progress)
 	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
 	_present_summary(monsters, order)
-	host.selected_party_member_index = clampi(host.selected_party_member_index, 0, slot_count() - 1)
+	var navigable: int = ceili(float(slot_count()) / float($Grid.columns)) * $Grid.columns
+	host.selected_party_member_index = clampi(host.selected_party_member_index, 0, navigable - 1)
 	var selected_index: int = host.selected_party_member_index
 	$Grid.focus_enabled = host.party_navigation_open
-	$Grid.bind(monsters, slot_count(), _describe_party_member)
+	$Grid.bind(displayed, slot_count(), _describe_party_member)
 	$Grid.set_cursor(selected_index)
 	var has_slots: bool = not monsters.is_empty() or (capacity is int and capacity >= 0)
 	$EmptyNotice.visible = not has_slots
 	$Monster.hide()
 	$Error.hide()
-	var has_selected_member: bool = host.party_navigation_open and selected_index < monsters.size()
+	var has_selected_member: bool = host.party_navigation_open and selected_index < displayed.size()
 	$ActionAnchor/Actions.present()
 	if host.party_actions_open:
 		var cell: Control = $Grid.cell(selected_index % 6)
@@ -130,15 +146,15 @@ func _render_party() -> void:
 			cell.global_position.y)
 	$Portrait.visible = has_slots and not host.party_details_open and not host.party_equip_open
 	# 立绘由持有它的本页自己画；道具二级窗用的是本页的另一个实例，也走这里。
-	var portrait_index: int = host.selected_party_member_index \
-		if host.party_navigation_open else -1
+	var portrait_index: int = indices[selected_index] \
+		if host.party_navigation_open and selected_index < indices.size() else -1
 	$Portrait.present_request(host, StatusPortrait.member_request(host, portrait_index))
 	if not has_selected_member:
 		if has_slots:
 			$Monster.present_empty()
 			$Monster.visible = not host.party_details_open and not host.party_equip_open
 		return
-	var member_index: int = host.selected_party_member_index
+	var member_index: int = indices[selected_index]
 	var member: Variant = monsters[member_index] if member_index >= 0 and member_index < monsters.size() else null
 	var details = host.Menu.native_member_details(host.story_progress, host.gameplay_catalog, member_index)
 	if details.get("ok", false):
@@ -154,7 +170,7 @@ func _describe_party_member(monster: Variant, index: int) -> Dictionary:
 	return {
 		"icon": host._party_icon(monster),
 		"grade": host._party_grade_color(monster),
-		"marked": order.has(index),
+		"marked": order.has(host._party_display_members()[index]),
 		"equipped": monster.nativeArguments[3] >= 0,
 	}
 

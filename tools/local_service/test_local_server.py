@@ -150,6 +150,105 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("GET", "/mail", token=recipient)[1]["messages"][0]["claimed"], True)
         self.assertEqual(self.request("POST", f"/mail/{mail_id}", token=sender)[0], 404)
 
+    def test_mailbox_transactions_are_private_and_replay_after_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            _, sender = service.request("POST", "/api/v1/auth/register",
+                                        {"username": "sender", "password": "safe-test-pass"}, None)
+            _, recipient = service.request("POST", "/api/v1/auth/register",
+                                           {"username": "recipient", "password": "safe-test-pass"}, None)
+            sender_token, recipient_token = sender["token"], recipient["token"]
+            recipient_id = service.state["users"]["recipient"]["island_id"]
+            service_id = service.state["service_id"]
+            gift = {"kind": "money", "amount": 42}
+            body = {"recipient_id": recipient_id, "gift": gift}
+            sent = service.request("POST", "/api/v1/mailbox", body, sender_token,
+                                   idempotency_key="a" * 32, expected_service_id=service_id)
+            self.assertEqual(sent[0], 201)
+            self.assertEqual(service.request("POST", "/api/v1/mailbox", body, sender_token,
+                                             idempotency_key="a" * 32,
+                                             expected_service_id=service_id), sent)
+            mail_id = sent[1]["result"]["message"]["id"]
+            self.assertEqual(service.request("GET", "/api/v1/mailbox", {}, sender_token)[1]["messages"], [])
+            path = f"/api/v1/mailbox/{mail_id}/claim"
+            claim = service.request("POST", path, {"gift": gift}, recipient_token,
+                                    idempotency_key="b" * 32, expected_service_id=service_id)
+            self.assertEqual(claim[0], 200)
+            self.assertEqual(service.request("GET", "/api/v1/mailbox", {}, recipient_token)[1]["messages"], [])
+            service = LocalService(Path(directory))
+            _, logged_in = service.request("POST", "/api/v1/auth/login",
+                                           {"username": "recipient", "password": "safe-test-pass"}, None)
+            self.assertEqual(service.request("POST", path, {"gift": gift}, logged_in["token"],
+                                             idempotency_key="b" * 32,
+                                             expected_service_id=service_id), claim)
+            duplicate = service.request("POST", path, {"gift": gift}, logged_in["token"],
+                                        idempotency_key="c" * 32, expected_service_id=service_id)
+            self.assertEqual(duplicate[0], 404)
+
+    def test_mailbox_quarantines_legacy_and_requires_matching_gift(self):
+        sender, recipient = self.register("mail_v2_sender"), self.register("mail_v2_recipient")
+        self.request("POST", "/mail", {"recipient": "mail_v2_recipient", "gift": {"money": 999}}, sender)
+        recipient_id = self.service.state["users"]["mail_v2_recipient"]["island_id"]
+        gift = {"kind": "item", "id": 1001, "quantity": 1}
+        body = {"recipient_id": recipient_id, "gift": gift}
+        self.assertEqual(self.request("POST", "/mailbox", body, sender)[0], 400)
+        status, sent = self.request("POST", "/mailbox", body, sender, "d" * 32)
+        self.assertEqual(status, 201)
+        _, mailbox = self.request("GET", "/mailbox", token=recipient)
+        self.assertEqual((len(mailbox["messages"]), mailbox["quarantined"]), (1, 1))
+        path = "/mailbox/" + sent["result"]["message"]["id"] + "/claim"
+        self.assertEqual(self.request("POST", path,
+                                      {"gift": {"kind": "money", "amount": 1}},
+                                      recipient, "e" * 32)[0], 409)
+        self.assertEqual(len(self.request("GET", "/mailbox", token=recipient)[1]["messages"]), 1)
+        path = path.removesuffix("/claim") + "/delete"
+        removed = self.request("POST", path, {}, recipient, "f" * 32)
+        self.assertEqual(removed[0], 200)
+        self.assertEqual(self.request("POST", path, {}, recipient, "f" * 32), removed)
+        self.assertEqual(self.request("GET", "/mailbox", token=recipient)[1]["messages"], [])
+
+    def test_daily_mail_present_is_once_per_day_and_retryable(self):
+        sender, recipient = self.register("daily_mail_sender"), self.register("daily_mail_recipient")
+        recipient_id = self.service.state["users"]["daily_mail_recipient"]["island_id"]
+        _, present = self.request("GET", "/mailbox/present", token=sender)
+        body = {"recipient_id": recipient_id, "gift": present["gift"],
+                "present_day": present["day"]}
+        sent = self.request("POST", "/mailbox", body, sender, "1" * 32)
+        self.assertEqual(sent[0], 201)
+        self.assertEqual(self.request("POST", "/mailbox", body, sender, "1" * 32), sent)
+        self.assertFalse(self.request("GET", "/mailbox/present", token=sender)[1]["available"])
+        self.assertEqual(self.request("POST", "/mailbox", body, sender, "2" * 32)[0], 409)
+        self.assertEqual(len(self.request("GET", "/mailbox", token=recipient)[1]["messages"]), 1)
+
+    def test_paid_monster_claim_queues_payment_once(self):
+        sender, recipient = self.register("paid_sender"), self.register("paid_recipient")
+        recipient_id = self.service.state["users"]["paid_recipient"]["island_id"]
+        gift = {"kind": "monster", "monster": {
+            "species": 2, "level": 5, "nativeArguments": [2, 5, 0, 0, 0]}}
+        sent = self.request("POST", "/mailbox",
+                            {"recipient_id": recipient_id, "gift": gift, "price": 20000},
+                            sender, "1" * 32)
+        self.assertEqual(sent[0], 201)
+        path = "/mailbox/" + sent[1]["result"]["message"]["id"] + "/claim"
+        self.assertEqual(self.request("POST", path, {"gift": gift}, recipient, "2" * 32)[0], 409)
+        self.assertEqual(self.request("GET", "/mailbox", token=sender)[1]["messages"], [])
+        claim = self.request("POST", path, {"gift": gift, "price": 20000}, recipient, "3" * 32)
+        self.assertEqual(claim[0], 200)
+        self.assertEqual(self.request("POST", path, {"gift": gift, "price": 20000},
+                                      recipient, "3" * 32), claim)
+        payments = self.request("GET", "/mailbox", token=sender)[1]["messages"]
+        self.assertEqual(len(payments), 1)
+        self.assertEqual(payments[0]["gift"], {"kind": "money", "amount": 20000})
+        self.assertEqual(self.request("GET", "/mailbox", token=recipient)[1]["messages"], [])
+        restarted = LocalService(Path(self.temporary.name))
+        _, logged_in = restarted.request("POST", "/api/v1/auth/login",
+                                        {"username": "paid_recipient", "password": "safe-test-pass"}, None)
+        replay = restarted.request("POST", "/api/v1" + path, {"gift": gift, "price": 20000},
+                                   logged_in["token"], idempotency_key="3" * 32,
+                                   expected_service_id=restarted.state["service_id"])
+        self.assertEqual(replay, claim)
+        self.assertEqual(len(restarted.state["users"]["paid_sender"]["mailbox"]), 1)
+
     def test_market_listings_filters_pages_cancel_collect(self):
         seller, buyer = self.register("seller"), self.register("buyer")
         # 上架：monster 原样保存、价格校验；自己的挂单不进购买列表。

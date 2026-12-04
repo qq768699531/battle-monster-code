@@ -164,7 +164,8 @@ token returned by registration or login.
 | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Local accounts; no phone or SMS verification |
 | `GET/PUT /profile` | Local display name and profile |
 | `GET /saves`, `GET/PUT/DELETE /saves/{0,1}` | Per-account copies of the two game slots |
-| `GET/POST /mail`, `POST /mail/{id}` | Local inbox, gift messages, and claim state |
+| `GET/POST /mail`, `POST /mail/{id}` | Legacy mailbox API; its messages are isolated from the game mailbox |
+| `GET/POST /mailbox`, `GET /mailbox/present`, `POST /mailbox/{id}/claim`, `POST /mailbox/{id}/delete` | Transactional mailbox, daily gift preview, claim and deletion |
 | `GET/POST /friends`, `DELETE /friends/{username}` | Username-based local friend list, capped at ten |
 | `GET /battles/records`, `POST /battles/records` | Local result history |
 | `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records |
@@ -189,6 +190,21 @@ the encounter, starts the local battle from the saved snapshots, and retries
 unconfirmed results after reconnecting. Challenge streaks and rewards are saved
 with the battle result before it is reported.
 
+Mailbox writes require `Idempotency-Key` and `X-Service-Id`; the client saves
+the request and its success snapshot before sending, then replays an uncertain
+request against the original service and account. A successful claim removes
+the message; replay returns the same receipt. Mail created through the legacy
+`/mail` API is retained but quarantined because its attachments were not tied
+to a save transaction. Monster gifts may request 0–20,000 G; a paid claim saves
+the recipient's deduction with the received monster and atomically creates one
+claimable money mail for the sender. This payment mail is the compatibility
+service's design, not a confirmed behavior of the original server. Older
+services lack `mail_paid_gifts` and cannot process paid gifts. As with other
+client-side save transactions, the service cannot independently verify a
+modified client's balance. The daily gift uses the service's local clock shifted
+by 12 hours and a stable account-derived selection. Deploy the updated service
+before using this mailbox on a shared server.
+
 Run the API and Godot client tests with:
 
 ```powershell
@@ -207,6 +223,10 @@ These are protocol substitutes, not a reconstruction of the defunct original
 server. Account credentials, saves, mailbox, rankings, friends, matches,
 listings, islands, and simulated balance belong to the selected service's data
 directory. No real payment or SMS is performed.
+
+Mailbox asset changes are calculated from the client save and are not
+server-authoritative; the service cannot prevent a modified client from
+creating gifts without owning the assets.
 
 Market listings are a registry only: the listing payload is the client's own
 monster record, and buying or cancelling moves that record back through the

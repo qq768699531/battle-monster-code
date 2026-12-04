@@ -58,6 +58,10 @@ func toggle_equipment() -> void:
 	host._render_content()
 
 
+func toggle_rect(origin: Vector2i) -> Rect2i:
+	return Rect2i(origin + Vector2i(position + $Toggle.position), Vector2i($Toggle.size))
+
+
 func present(member: Dictionary, details: Dictionary) -> void:
 	var host: Control = _controller.host
 	var args: Array = member.nativeArguments

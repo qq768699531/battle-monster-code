@@ -146,6 +146,14 @@ func _present_slots(slots: Array, selected: int, content: bool) -> void:
 	grid.call("set_cursor", selected)
 
 
+func set_accept_visible(value: bool) -> void:
+	$Bounds/Accept.visible = value
+
+
+func set_title(value: String) -> void:
+	$Bounds/Title.text = value
+
+
 ## `SlotGrid` 的绘制回调：球图标／品级色／队伍与装备标记都是状态机算好的字段。
 func _describe_slot(entry: Variant, _index: int) -> Dictionary:
 	if not entry is Dictionary:

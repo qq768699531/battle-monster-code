@@ -678,14 +678,23 @@ func _open_sell_item(context: RefCounted) -> void:
 ## 球图标／品级／装备标记就是原生 `Menu_Party_DrawBall` 的三个输入，由状态机算好交给
 ## `SlotGrid` 的绘制回调，页面不解物种、不查品级。
 func _rebuild_sell_slots(progress: Dictionary) -> String:
+	var result := build_ball_slots(progress)
+	if not result.ok:
+		return result.error
+	sell_slots = result.slots
+	sell_cursor = clampi(sell_cursor, 0, maxi(sell_slots.size() - 1, 0))
+	return ""
+
+
+static func build_ball_slots(progress: Dictionary) -> Dictionary:
 	if progress.is_empty():
-		return "没有可用的存档，精灵市场读不到球袋。"
+		return {"ok": false, "error": "没有可用的存档，精灵市场读不到球袋。"}
 	var result: Array = []
 	var monsters: Array = progress["monsters"]
 	var party := SaveData.party_order(progress)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	if catalog == null:
-		return "精灵市场缺少玩法数据。"
+		return {"ok": false, "error": "精灵市场缺少玩法数据。"}
 	var ball_icons: Array[int] = AssetCatalog.ball_icon_frames()
 	for index in range(monsters.size()):
 		if party.has(index):
@@ -694,10 +703,10 @@ func _rebuild_sell_slots(progress: Dictionary) -> String:
 		var species: int = record["species"]
 		var definition: MonsterDefinition = catalog.monster(species)
 		if definition == null:
-			return "精灵市场缺少物种 %d 的定义。" % species
+			return {"ok": false, "error": "精灵市场缺少物种 %d 的定义。" % species}
 		var icon: Variant = MenuModel.menu_ball_icon(definition.attribute_group, ball_icons)
 		if icon == null:
-			return "精灵市场缺少物种 %d 的球图标配置。" % species
+			return {"ok": false, "error": "精灵市场缺少物种 %d 的球图标配置。" % species}
 		var arguments: Array = record["nativeArguments"]
 		result.append({
 			"index": index,
@@ -708,9 +717,7 @@ func _rebuild_sell_slots(progress: Dictionary) -> String:
 			"marked": false,
 			"equipped": arguments[3] >= 0,
 		})
-	sell_slots = result
-	sell_cursor = clampi(sell_cursor, 0, maxi(sell_slots.size() - 1, 0))
-	return ""
+	return {"ok": true, "slots": result}
 
 
 func _sync_kind_scroll() -> void:

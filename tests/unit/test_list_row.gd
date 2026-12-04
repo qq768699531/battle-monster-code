@@ -4,6 +4,25 @@ extends "res://tests/unit/gut_case.gd"
 
 const ListRowScene = preload("res://engine/ui/list_row/list_row.tscn")
 const ListRow = preload("res://engine/ui/list_row/list_row.gd")
+const MailScene = preload("res://game/prime/pages/mail_view/mail_view.tscn")
+
+
+class MailCatalog extends RefCounted:
+	var requested: Array[int] = []
+
+	func text_message(_source: String, id: int) -> String:
+		requested.append(id)
+		return str(id)
+
+
+func test_mail_home_renders_all_four_options() -> void:
+	var page = MailScene.instantiate()
+	add_child_autofree(page)
+	var catalog := MailCatalog.new()
+	page._catalog = catalog
+	page.present({"scene": 15, "network_mail_open": true, "window_state": 4})
+	for id in [329, 325, 326, 327, 328]:
+		assert_true(id in catalog.requested)
 
 
 func test_present_switches_border_and_caption() -> void:

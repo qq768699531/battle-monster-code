@@ -19,6 +19,8 @@ func _text(id: int) -> String:
 
 
 func _modal_text(paint: Dictionary) -> String:
+	if int(paint.get("mail_modal_action", 0)) != 0:
+		return str(paint.get("mail_modal_text", ""))
 	var battle_modal: int = int(paint.get("network_battle_modal", 0))
 	if battle_modal != 0:
 		return _text(battle_modal)
@@ -40,7 +42,7 @@ func _modal_text(paint: Dictionary) -> String:
 func modal_layout(paint: Dictionary) -> Dictionary:
 	var island_modal: int = int(paint.get("network_island_modal", 0))
 	var custom_modal: bool = island_modal != 0 or int(paint.get("network_market_modal", 0)) != 0 \
-		or int(paint.get("network_battle_modal", 0)) != 0
+		or int(paint.get("network_battle_modal", 0)) != 0 or int(paint.get("mail_modal_action", 0)) != 0
 	var width: int = $Modal.get_meta("default_width") if custom_modal else \
 		($Modal.get_meta("network_width") if paint.scene in [16, 17] else $Modal.get_meta("default_width"))
 	return $Modal.measure(UI.wrap_text(_modal_text(paint), $Modal.text_width(width), UI.UI_FONT), width)
@@ -87,7 +89,7 @@ func overlay_active(paint: Dictionary) -> bool:
 func regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("warning_kind", 0) != 0:
 		var result: Array[Dictionary] = []
-		if paint.warning_state in [-1, 2, 3, 4]:
+		if paint.warning_state in [2, 3, 4]:
 			var layout := warning_layout(paint)
 			result.append(UI._region(TouchCode.Key.OK, $Warning.button_rects(layout, true)[0]))
 		return result

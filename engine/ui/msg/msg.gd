@@ -358,8 +358,11 @@ enum Id {
 	ISLAND_INPUT_INVALID = 276,    ## 电话号码错误
 	MAIL_TITLE = 329,              ## 邮箱
 	MAIL_GIFT_BALL = 325,          ## 赠送精灵球
+	MAIL_PICK_BALL_TITLE = 341,    ## 邮箱精灵选择窗标题
 	MAIL_GIFT_MONEY = 326,         ## 赠送金币
 	MAIL_GIFT_ITEM = 327,          ## 赠送礼物
+	MAIL_RECEIVE = 328,            ## 接受道具
+	MAIL_INBOX_TITLE = 345,        ## 接受道具列表标题
 	## 战斗区域页（原生 `Prime_Network_DrawBattleZone` 一类）：250–257 是小标题，258–263 是六个按钮。
 	BATTLE_ZONE_MY_RANK = 250,        ## 我的排名
 	BATTLE_ZONE_RANK_CHANGE = 251,    ## 排名 变动
