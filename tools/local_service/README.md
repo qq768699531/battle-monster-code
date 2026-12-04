@@ -52,12 +52,47 @@ to select another local data directory or `--port` to select another port.
 
 ## Shared server deployment
 
+To publish the API over SSH, create `tools/local_service/.env` (ignored by Git):
+
+```ini
+BM_API_SSH=root@example.com
+BM_API_SSH_PORT=22
+BM_API_PORT=18765
+BM_API_INSTALL_DIR=/opt/battlemonster-service
+BM_API_DATA_DIR=/var/lib/battlemonster-service
+```
+
+The SSH target is required; the remaining values shown are defaults and can be
+overridden by environment variables with the same names. The client needs
+Python 3 and OpenSSH with the server host key already trusted. The remote host
+must be Linux with root SSH access, Python 3.10+ at `/usr/bin/python3`, systemd,
+`useradd` and `groupadd`. Run from the repository root:
+
+```powershell
+python tools\local_service\deploy.py
+```
+
+The script uploads `local_server.py`, creates a dedicated service account and
+systemd unit on a fresh installation, starts the shared-mode service on loopback,
+and verifies `/health`. For an existing installation, its unit, account, port
+and paths must match the configuration; mismatches stop deployment rather than
+overwriting an unrelated service. A deployment lock prevents concurrent runs.
+If restart or health verification fails, the previous code is restored and
+restarted when possible. This is a **code rollback only**: back up the data
+directory before deployment, since data changes or migrations are not reversed.
+The deployment restarts the service, invalidating active login tokens.
+
+The script never changes Nginx or TLS certificates. Configure the HTTPS proxy
+separately as below, using the configured loopback API port. The game endpoint
+and certificate are separately configured in `server-config.tres`; changing
+deployment settings does not update or republish the game.
+
 Run **one** backend process on the server's loopback interface, with a persistent
 data directory and shared mode enabled:
 
 ```sh
-python3 tools/local_service/local_server.py --host 127.0.0.1 --port 8765 \
-  --data-dir /var/lib/battlemonster --shared
+python3 tools/local_service/local_server.py --host 127.0.0.1 --port 18765 \
+  --data-dir /var/lib/battlemonster-service --shared
 ```
 
 Run it under a dedicated unprivileged user with write access to that directory,
@@ -88,18 +123,18 @@ server {
     location = /api/v1/auth/register {
         limit_req zone=battle_api burst=20 nodelay;
         limit_req zone=battle_auth burst=5 nodelay;
-        proxy_pass http://127.0.0.1:8765;
+        proxy_pass http://127.0.0.1:18765;
         proxy_set_header Host $host;
     }
     location = /api/v1/auth/login {
         limit_req zone=battle_api burst=20 nodelay;
         limit_req zone=battle_auth burst=5 nodelay;
-        proxy_pass http://127.0.0.1:8765;
+        proxy_pass http://127.0.0.1:18765;
         proxy_set_header Host $host;
     }
     location /api/v1/ {
         limit_req zone=battle_api burst=20 nodelay;
-        proxy_pass http://127.0.0.1:8765;
+        proxy_pass http://127.0.0.1:18765;
         proxy_set_header Host $host;
     }
 }

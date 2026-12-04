@@ -1,0 +1,216 @@
+"""Remote half of deploy.py, executed as root over SSH; never edits service data."""
+
+from __future__ import annotations
+
+import base64
+import fcntl
+import grp
+import json
+import os
+import pwd
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+SERVICE = "battlemonster-service"
+UNIT = Path("/etc/systemd/system") / f"{SERVICE}.service"
+LOCK = Path("/run/lock") / f"{SERVICE}-deploy.lock"
+PYTHON = "/usr/bin/python3"
+
+
+def systemctl(*args: str) -> str:
+    try:
+        return subprocess.run(["systemctl", *args], check=True, capture_output=True,
+                              text=True, timeout=30).stdout.strip()
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(f"systemctl {' '.join(args)}: {error.stderr.strip()}") from error
+
+
+def health(port: int) -> str:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health", timeout=2) as response:
+        result = json.load(response)
+    service_id = result.get("service_id")
+    if response.status != 200 or result.get("battle_encounters") is not True or \
+            not isinstance(service_id, str) or not re.fullmatch(r"[0-9a-f]{32}", service_id):
+        raise RuntimeError("API health response is invalid")
+    return service_id
+
+
+def wait_for_health(port: int, expected: str | None) -> None:
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            service_id = health(port)
+            if expected is not None and service_id != expected:
+                raise ValueError("service ID changed; refusing to accept a different data store")
+            if systemctl("is-active", SERVICE) != "active":
+                raise RuntimeError("service is not active")
+            return
+        except (OSError, RuntimeError) as error:
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"health check failed: {error}") from error
+            time.sleep(0.5)
+
+
+def replace_file(path: Path, contents: bytes, mode: int = 0o644) -> None:
+    descriptor, temporary = tempfile.mkstemp(prefix=".deploy-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(contents)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def verify_existing(config: dict) -> None:
+    properties = {}
+    for key in ("LoadState", "FragmentPath", "User", "Group", "ExecStart"):
+        properties[key] = systemctl("show", SERVICE, "-p", key, "--value")
+    expected = [PYTHON, "-u", f"{config['install_dir']}/local_server.py", "--host",
+                "127.0.0.1", "--port", str(config["port"]), "--data-dir",
+                config["data_dir"], "--shared"]
+    match = re.search(r"argv\[\]=(.*?)\s*;", properties["ExecStart"])
+    if properties["LoadState"] != "loaded" or properties["FragmentPath"] != str(UNIT) or \
+            properties["User"] != SERVICE or properties["Group"] != SERVICE or \
+            match is None or shlex.split(match.group(1)) != expected:
+        raise RuntimeError("existing systemd unit does not match the deployment configuration")
+
+
+def create_unit(config: dict) -> None:
+    unit = f"""[Unit]
+Description=Battle Monster shared compatibility service
+After=network.target
+
+[Service]
+Type=simple
+User={SERVICE}
+Group={SERVICE}
+ExecStart={PYTHON} -u {config['install_dir']}/local_server.py --host 127.0.0.1 --port {config['port']} --data-dir {config['data_dir']} --shared
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={config['data_dir']}
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+"""
+    with UNIT.open("x", encoding="utf-8") as file:
+        try:
+            os.fchmod(file.fileno(), 0o644)
+            file.write(unit)
+        except OSError:
+            UNIT.unlink()
+            raise
+
+
+def prepare_directories(config: dict) -> Path:
+    try:
+        group = grp.getgrnam(SERVICE)
+    except KeyError:
+        subprocess.run(["groupadd", "--system", SERVICE], check=True, timeout=30)
+        group = grp.getgrnam(SERVICE)
+    try:
+        account = pwd.getpwnam(SERVICE)
+    except KeyError:
+        subprocess.run(["useradd", "--system", "--no-create-home", "--shell",
+                        "/usr/sbin/nologin", "--gid", SERVICE, SERVICE], check=True, timeout=30)
+        account = pwd.getpwnam(SERVICE)
+    if account.pw_uid == 0 or group.gr_gid == 0:
+        raise RuntimeError("the service account and group must not be root")
+    install, data = Path(config["install_dir"]), Path(config["data_dir"])
+    for directory in (install, data):
+        if directory.is_symlink():
+            raise RuntimeError(f"directory must not be a symlink: {directory}")
+    install.mkdir(parents=True, exist_ok=True)
+    if not data.exists():
+        data.mkdir(parents=True, mode=0o700)
+        os.chown(data, account.pw_uid, group.gr_gid)
+    elif data.stat().st_uid != account.pw_uid:
+        raise RuntimeError(f"existing data directory is not owned by {SERVICE}: {data}")
+    return install / "local_server.py"
+
+
+def deploy(config: dict) -> None:
+    if os.geteuid() != 0:
+        raise RuntimeError("SSH must connect as root")
+    if sys.version_info < (3, 10) or not Path(PYTHON).is_file():
+        raise RuntimeError("the server requires Python 3.10+ at /usr/bin/python3")
+    subprocess.run([PYTHON, "-c", "import sys; assert sys.version_info >= (3, 10)"],
+                   check=True, timeout=10)
+    source = base64.b64decode(config["source"], validate=True)
+    compile(source, "local_server.py", "exec")
+    with LOCK.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        state = systemctl("show", SERVICE, "-p", "LoadState", "--value")
+        existing = state != "not-found"
+        if existing:
+            verify_existing(config)
+        elif UNIT.exists() or UNIT.is_symlink():
+            raise RuntimeError(f"unloaded unit already exists: {UNIT}")
+        old_service_id = None
+        was_active = existing and systemctl("show", SERVICE, "-p", "ActiveState", "--value") == "active"
+        if was_active:
+            old_service_id = health(config["port"])
+        target = prepare_directories(config)
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise RuntimeError(f"invalid installation file: {target}")
+        previous = target.read_bytes() if target.exists() else None
+        if not existing and previous is not None:
+            raise RuntimeError(f"refusing to overwrite an unmanaged installation: {target}")
+        if was_active and previous is None:
+            raise RuntimeError(f"active service has no installation file: {target}")
+        previous_mode = target.stat().st_mode & 0o777 if previous is not None else 0o644
+        created_unit = False
+        try:
+            replace_file(target, source)
+            if not existing:
+                create_unit(config)
+                created_unit = True
+                systemctl("daemon-reload")
+                systemctl("enable", SERVICE)
+            systemctl("restart", SERVICE)
+            wait_for_health(config["port"], old_service_id)
+        except Exception as error:
+            try:
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    replace_file(target, previous, previous_mode)
+                if was_active and previous is not None:
+                    systemctl("restart", SERVICE)
+                    wait_for_health(config["port"], old_service_id)
+                elif existing:
+                    systemctl("stop", SERVICE)
+                elif created_unit:
+                    systemctl("disable", "--now", SERVICE)
+                    UNIT.unlink()
+                    systemctl("daemon-reload")
+            except Exception as rollback_error:
+                raise RuntimeError(f"deployment failed: {error}; rollback failed: {rollback_error}") from error
+            raise RuntimeError(f"deployment failed and code was rolled back: {error}") from error
+    print(f"API deployed and healthy on 127.0.0.1:{config['port']}; data preserved.")
+
+
+def main() -> None:
+    try:
+        deploy(json.load(sys.stdin))
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"Remote deployment failed: {error}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

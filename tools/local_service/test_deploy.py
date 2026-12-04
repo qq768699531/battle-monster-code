@@ -1,0 +1,130 @@
+import base64
+import importlib
+import json
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import deploy
+
+if sys.platform == "win32":
+    with mock.patch.dict(sys.modules, {"fcntl": types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4,
+                                                                      flock=lambda *_: None),
+                                      "grp": types.SimpleNamespace(),
+                                      "pwd": types.SimpleNamespace()}):
+        remote = importlib.import_module("deploy_remote")
+else:
+    import deploy_remote as remote
+
+
+class ConfigTests(unittest.TestCase):
+    def test_config_uses_ignored_file_and_environment_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / ".env"
+            path.write_text("BM_API_SSH=root@example.com\nBM_API_PORT=12345\n", encoding="utf-8")
+            config = deploy.load_config(path, {"BM_API_SSH_PORT": "2222", "BM_API_PORT": "18765"})
+            self.assertEqual((config["target"], config["ssh_port"], config["port"]),
+                             ("root@example.com", 2222, 18765))
+
+    def test_invalid_targets_ports_and_overlapping_directories_are_rejected(self):
+        for values in (
+            {"BM_API_SSH": "-oProxyCommand=bad"},
+            {"BM_API_SSH": "root@example.com", "BM_API_PORT": "0"},
+            {"BM_API_SSH": "root@example.com", "BM_API_DATA_DIR": "/opt/battlemonster-service/data"},
+        ):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                deploy.load_config(Path("missing-config"), values)
+
+    @mock.patch("deploy.subprocess.run")
+    def test_ssh_receives_source_without_shell_and_verifies_host_key(self, run):
+        config = deploy.load_config(Path("missing-config"), {"BM_API_SSH": "root@example.com"})
+        deploy.deploy(config)
+        args, kwargs = run.call_args
+        self.assertIn("StrictHostKeyChecking=yes", args[0])
+        self.assertEqual(args[0][-2], "root@example.com")
+        payload = json.loads(kwargs["input"])
+        self.assertIn(b"class LocalService", base64.b64decode(payload["source"]))
+        self.assertTrue(kwargs["check"])
+
+
+class RemoteDeploymentTests(unittest.TestCase):
+    def test_existing_unit_must_match_configured_port_and_paths(self):
+        config = {"port": 18765, "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
+        properties = {
+            "LoadState": "loaded", "FragmentPath": str(remote.UNIT),
+            "User": remote.SERVICE, "Group": remote.SERVICE,
+            "ExecStart": "{ argv[]=/usr/bin/python3 -u /opt/example/local_server.py "
+                         "--host 127.0.0.1 --port 18765 --data-dir /var/lib/example --shared ; }",
+        }
+        with mock.patch.object(remote, "systemctl", side_effect=lambda *args: properties[args[3]]):
+            remote.verify_existing(config)
+            config["port"] = 18766
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                remote.verify_existing(config)
+
+    def test_existing_service_success_and_failed_health_restore_code(self):
+        for should_fail in (False, True):
+            with self.subTest(failed=should_fail), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                target = root / "local_server.py"
+                target.write_bytes(b"old version")
+                service_id = "a" * 32
+                calls = []
+
+                def systemctl(*args):
+                    calls.append(args)
+                    if args == ("show", remote.SERVICE, "-p", "LoadState", "--value"):
+                        return "loaded"
+                    if args == ("show", remote.SERVICE, "-p", "ActiveState", "--value"):
+                        return "active"
+                    return "active"
+
+                config = {"source": base64.b64encode(b"print('new')").decode(),
+                          "port": 18765, "install_dir": "/opt/example",
+                          "data_dir": "/var/lib/example"}
+                checks = [RuntimeError("new version failed"), None] if should_fail else [None]
+                with mock.patch.object(remote, "LOCK", root / "lock"), \
+                        mock.patch.object(remote, "PYTHON", sys.executable), \
+                        mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \
+                        mock.patch.object(remote.os, "fchmod", create=True), \
+                        mock.patch.object(remote.subprocess, "run"), \
+                        mock.patch.object(remote, "systemctl", side_effect=systemctl), \
+                        mock.patch.object(remote, "verify_existing"), \
+                        mock.patch.object(remote, "prepare_directories", return_value=target), \
+                        mock.patch.object(remote, "health", return_value=service_id), \
+                        mock.patch.object(remote, "wait_for_health", side_effect=checks) as check:
+                    if should_fail:
+                        with self.assertRaisesRegex(RuntimeError, "rolled back"):
+                            remote.deploy(config)
+                        self.assertEqual(target.read_bytes(), b"old version")
+                        self.assertEqual(calls.count(("restart", remote.SERVICE)), 2)
+                    else:
+                        remote.deploy(config)
+                        self.assertEqual(target.read_bytes(), b"print('new')")
+                    check.assert_called_with(18765, service_id)
+
+    def test_first_deployment_creates_unit_and_enables_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "local_server.py"
+            config = {"source": base64.b64encode(b"print('new')").decode(), "port": 18765,
+                      "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
+            with mock.patch.object(remote, "LOCK", root / "lock"), \
+                    mock.patch.object(remote, "UNIT", root / "service.unit"), \
+                    mock.patch.object(remote, "PYTHON", sys.executable), \
+                    mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \
+                    mock.patch.object(remote.os, "fchmod", create=True), \
+                    mock.patch.object(remote.subprocess, "run"), \
+                    mock.patch.object(remote, "systemctl", return_value="not-found") as systemctl, \
+                    mock.patch.object(remote, "prepare_directories", return_value=target), \
+                    mock.patch.object(remote, "wait_for_health"):
+                remote.deploy(config)
+                self.assertIn("--shared", remote.UNIT.read_text(encoding="utf-8"))
+                systemctl.assert_any_call("enable", remote.SERVICE)
+
+
+if __name__ == "__main__":
+    unittest.main()
