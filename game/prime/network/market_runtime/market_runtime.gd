@@ -18,8 +18,9 @@ extends RefCounted
 ## `*`(42) 切价格序、`#`(35) 切等级顺序、上架前拒传说品级（4/5，555）、购买前查金币（79）与
 ## 球袋空位（295）、取消出售把精灵放回球袋、收取货款把售价加进金币。确认框走 Prime 统一模态
 ## （296／299／300），结果提示走 Prime 警告框（286／289／295／79／555）。
+## 取消成功提示等确认框收完后再打开，列表刷新不关闭它，必须由用户明确确认结束。
 ##
-## 本地替身口径（唯一与原生不同处）：原生由服务端按属性／种类／页／排序分页回包；本地服务
+## 本地替身分页口径：原生由服务端按属性／种类／页／排序分页回包；本地服务
 ## 一次按参数算好再回，所以请求就是原生那组参数（`attr`／`species`／`page`／`limit`／`sort`），
 ## 客户端不做二次筛选。出售列表的「0 键详情」直接复用队伍的 party_detail：
 ## 保留挂单记录快照，详情输入交给视图，收窗完成前不允许操作下方列表。
@@ -128,6 +129,7 @@ var my_cursor := 0
 var my_page := 1
 var my_total := 0
 var mine_detail_open := false
+var _cancel_notice_pending := false
 
 ## 确认框正文的消息 id（0 = 没有确认框）、接受后的动作与被操作的那条记录 id。
 var modal_id := 0
@@ -168,6 +170,7 @@ func reset() -> void:
 	my_page = 1
 	my_total = 0
 	mine_detail_open = false
+	_cancel_notice_pending = false
 	modal_id = 0
 	modal_action = Confirm.NONE
 	modal_subject = ""
@@ -202,6 +205,9 @@ func run(context: RefCounted) -> void:
 		modal_id = 0
 		modal_action = Confirm.NONE
 		modal_subject = ""
+	if _cancel_notice_pending and context.modal_state in [0, -4] and context.warning_kind == 0:
+		_cancel_notice_pending = false
+		context.set_warning(1, "取消出售成功。")
 
 
 func take_notices() -> Array[int]:
@@ -212,7 +218,7 @@ func take_notices() -> Array[int]:
 
 func dispatch(context: RefCounted, key: int) -> void:
 	# 确认框开着时键全归 `dispatch_modal`（宿主已先分流），等回包时整页吞键。
-	if modal_id != 0 or waiting:
+	if modal_id != 0 or waiting or _cancel_notice_pending:
 		return
 	if mine_detail_open:
 		detail_key_pressed.emit(key)
@@ -640,6 +646,7 @@ func _finish_cancel(context: RefCounted, ok: bool, payload: Dictionary) -> void:
 	if not ok:
 		pending_error = _error_payload(payload)
 		return
+	_cancel_notice_pending = true
 	_send_mine(context, my_page)
 
 

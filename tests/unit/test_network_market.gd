@@ -375,6 +375,19 @@ func test_sell_list_cancel_and_collect() -> void:
 	assert_eq(int(paint.network_market_money), 80, "paint 用的是缓存金币")
 
 
+func test_failed_cancel_keeps_the_error_without_a_success_notice() -> void:
+	var context := _context(_progress([]))
+	context.scene = Context.NETWORK
+	context._notices[Context.NETWORK] = []
+	var market: Object = context.market_runtime
+	market.page = market.Page.SELL_LIST
+	market.complete(context, "market-cancel", 409, {"message": "挂单已售出。"})
+	context.tick(0.2)
+	context.tick(0.2)
+	assert_eq(market.pending_error.get("message"), "挂单已售出。")
+	assert_eq(context.warning_kind, 0, "取消失败不能弹出成功提示")
+
+
 ## paint 不读存档：进市场读一次取金币，之后每帧只读缓存。
 func test_paint_never_reads_the_save() -> void:
 	var context: RefCounted = Context.new()

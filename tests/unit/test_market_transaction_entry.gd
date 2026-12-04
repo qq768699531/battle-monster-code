@@ -226,7 +226,7 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	context.key_repeat(TouchCode.Pad.LEFT, 1)
 	context.tick(0.0)
 	context.key_repeat(TouchCode.Key.OK, 1)
-	var accepted: Dictionary = context.tick(0.2)
+	var accepted: Dictionary = context.tick(0.02)
 	assert_eq(accepted.effects.size(), 1, "确认取消只发出一份交易")
 	if accepted.effects.size() != 1:
 		return
@@ -238,6 +238,7 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 		"id": LISTING, "status": "cancelled", "seller": USER, "price": 25,
 		"monster": _monster(2)}}))
 	assert_false(store.progress.has(Transaction.KEY), "成功回执先完成持久化")
+	assert_eq(context.warning_kind, 0, "快速回包也要等确认框收完，不能叠加两扇提示窗")
 	var refreshed: Dictionary = context.tick(0.2)
 	assert_eq(refreshed.effects.size(), 1, "异步回包产生的刷新请求必须跨过下一逻辑帧")
 	if refreshed.effects.size() != 1:
@@ -249,6 +250,16 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	assert_true(context.tick(0.2).effects.is_empty(), "刷新不能重复发送取消或查询请求")
 	assert_false(market.waiting or context.network_request_pending)
 	assert_eq(store.progress.monsters.size(), 2, "取消的精灵只回袋一次")
+	context.tick(0.2)
+	assert_eq([context.modal_state, context.warning_kind, context.warning_state],
+		[0, 1, 4], "确认框关闭后保留取消成功提示，不被列表刷新跳过")
+	assert_eq(context.warning_text, "取消出售成功。")
+	context.key_repeat(TouchCode.Key.BACK, 1)
+	context.tick(0.2)
+	assert_eq(market.page, market.Page.SELL_LIST, "返回键先关闭成功提示，不透传给列表")
+	assert_eq(context.warning_kind, 0)
+	context.tick(0.2)
+	assert_eq(context.warning_kind, 0, "成功提示确认后不重复弹出")
 	context.key_repeat(TouchCode.Key.BACK, 1)
 	context.tick(0.0)
 	assert_eq(market.page, market.Page.LIST, "空列表仍能正常返回，不再卡住")
