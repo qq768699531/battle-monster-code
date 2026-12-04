@@ -28,6 +28,10 @@ func _on_arrow_pressed(step: int) -> void:
 	scrolled.emit(step)
 
 
+func arrow_rects() -> Array[Rect2i]:
+	return [Rect2i($Up.get_rect()), Rect2i($Down.get_rect())]
+
+
 ## 鼠标：滚轮同上下键；点击顶部/底部箭头也同一次上下键。
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed:

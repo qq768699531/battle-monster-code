@@ -52,6 +52,35 @@ class FixtureSession extends Session:
 		failure = message
 
 
+class FixtureStatusEntry extends Entry:
+	var last_paint := {}
+
+	func _render(paint: Dictionary) -> void:
+		last_paint = paint
+
+
+func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void:
+	for completed_today in [false, true]:
+		var store := FixtureStore.new()
+		store.progress = Story.initial_progress(0, 0)
+		store.progress[Challenge.KEY] = {"version": 1, "active": false, "wins": 10,
+			"completed_at": 2000000000 if completed_today else 1999913600,
+			"service_id": "a".repeat(32), "username": "alice"}
+		var entry := FixtureStatusEntry.new()
+		entry._save_store = store
+		entry._runtime = Prime.new()
+		entry._runtime.scene = Prime.NETWORK
+		entry._runtime._notices = {Prime.NETWORK: ""}
+		entry._runtime.network_request_pending = true
+		entry._runtime.network_server_time_delta_seconds = 2000000000 - int(Time.get_unix_time_from_system())
+		entry._pending_local_action = {"action": "battle-records", "slot": 0}
+		entry._on_local_service_response("battle-records", 200,
+			{"username": "alice", "rank": 1, "rating": 1000, "wins": 10, "losses": 0, "log": []})
+		assert_eq(entry.last_paint.network_battle_challenge_completed, completed_today,
+			"今日状态来自实际选中存档，不依赖服务端并不存在的状态字段")
+		entry.free()
+
+
 func test_entry_persists_create_before_request_and_recovers_active_snapshot() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 	var store := FixtureStore.new()

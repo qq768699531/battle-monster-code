@@ -33,10 +33,14 @@ offset_left = 96.0
 offset_top = 44.0
 offset_right = 216.0
 offset_bottom = 200.0
+mouse_filter = 2
 
 [node name="Panel" parent="Statistics" instance=ExtResource("2")]
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+
 [node name="Heading" parent="Statistics" unique_id=1393971491 instance=ExtResource("3")]
 offset_top = 5.0
 offset_right = 120.0
@@ -54,7 +58,8 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="Rank" parent="Statistics/Rows" unique_id=1793235487 instance=ExtResource("4")]
-left_unit = "位"
+left_unit_id = 252
+right_unit_id = 0
 right_number_width = 54.0
 layout_mode = 2
 heading_id = 251

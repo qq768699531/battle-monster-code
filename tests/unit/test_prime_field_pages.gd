@@ -116,6 +116,8 @@ func test_friend_account_accepts_keyboard_input() -> void:
 	entry._render(entry._runtime._paint(0.0))
 	await get_tree().process_frame
 	_click(Vector2(160, 194))
+	entry._render(entry._runtime.tick(0.0).paint)
+	await get_tree().process_frame
 	assert_true(zone.friend_input)
 	assert_true(get_viewport().gui_get_focus_owner() is LineEdit, "好友输入框应获得焦点")
 	assert_false(BusyOverlay.is_active())

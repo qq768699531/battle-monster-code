@@ -6,6 +6,7 @@ const View = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const FRIEND_INPUT_KEY := 150
 
 enum Page { HOME, RANKED, FRIENDLY, RANKING, LOG, TARGET, CHALLENGE }
@@ -26,15 +27,22 @@ var modal_subject := ""
 var pending_friend := ""
 var friend_input := false
 var friend_name := ""
+var challenge_completed: Variant = null
+var _challenge_completed_at: Variant = null
+var _challenge_time_delta := 0
+var ranking_own := {}
 
 
 func open(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_zone = true
 	network_battle_selected = 0
 	network_battle_stats = _battle_zone_stats(payload)
+	challenge_completed = null
+	_challenge_completed_at = null
 	page = Page.HOME
 	entries.clear()
 	target.clear()
+	ranking_own.clear()
 	own_username = str(payload.get("username", ""))
 	modal_id = 0
 	modal_action = ""
@@ -43,6 +51,26 @@ func open(context: RefCounted, payload: Dictionary) -> void:
 	friend_input = false
 	friend_name = ""
 	context.window_state = 1
+
+
+## 与挑战开战校验共用存档完成时间和校正后的时钟；跨过每日刷新点不继续显示昨日 YES。
+func configure_challenge(progress: Dictionary, now: int) -> bool:
+	var state: Variant = progress.get(Challenge.KEY)
+	challenge_completed = null
+	_challenge_completed_at = null
+	if now <= 0 or (state != null and not Challenge.valid(state)):
+		return false
+	_challenge_completed_at = int(state.completed_at) if state is Dictionary else 0
+	_challenge_time_delta = now - int(Time.get_unix_time_from_system())
+	_update_challenge_status()
+	return true
+
+
+func _update_challenge_status() -> void:
+	if _challenge_completed_at != null:
+		var now := int(Time.get_unix_time_from_system()) + _challenge_time_delta
+		challenge_completed = _challenge_completed_at > 0 and \
+			Story.island_day(_challenge_completed_at) == Story.island_day(now)
 
 
 func run(context: RefCounted) -> void:
@@ -139,9 +167,10 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 	elif key == UI.PanelKey.MIDDLE and page == Page.TARGET and \
 			target_source in [Page.HOME, Page.RANKED, Page.CHALLENGE, Page.LOG]:
 		_ask_friend(context, "battle-friend-add", str(target.get("username", "")))
-	elif key == UI.PanelKey.MIDDLE and page in [Page.FRIENDLY, Page.RANKING] and not entries.is_empty():
+	elif key == UI.PanelKey.MIDDLE and page in [Page.RANKED, Page.FRIENDLY, Page.RANKING,
+			Page.LOG] and not entries.is_empty():
 		_ask_friend(context, "battle-friend-delete" if page == Page.FRIENDLY else "battle-friend-add",
-			str(entries[selected].get("username", "")))
+			str(entries[selected].get("opponent" if page == Page.LOG else "username", "")))
 	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
 		_request(context, "battle-challenge")
 	elif page == Page.TARGET and key == TouchCode.Key.OK:
@@ -223,11 +252,19 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			"battle-quick", "battle-challenge"]:
 		if not payload.get("entries") is Array:
 			return false
+		if operation == "battle-ranking":
+			var own: Variant = payload.get("own", {})
+			if not own is Dictionary:
+				return false
+			for field in ["rank", "rating"]:
+				if own.has(field) and (_battle_integer(own[field]) == null or own[field] < 0):
+					return false
+			ranking_own = own.duplicate(true)
 		for entry: Variant in payload.entries:
 			if not entry is Dictionary or not entry.get("username") is String or \
 					entry.username.is_empty() or not entry.get("display_name", "") is String:
 				return false
-			for key in ["rank", "wins", "losses"]:
+			for key in ["rank", "wins", "losses", "score", "rating"]:
 				if entry.has(key) and (_battle_integer(entry[key]) == null or entry[key] < 0):
 					return false
 		entries = payload.entries.duplicate(true)
@@ -265,12 +302,15 @@ static func _valid_summary(value: Variant) -> bool:
 
 
 func paint_page(paint: Dictionary) -> void:
+	_update_challenge_status()
 	paint.merge({"network_battle_zone": network_battle_zone,
 		"network_battle_selected": network_battle_selected,
 		"network_battle_stats": network_battle_stats.duplicate(true),
 		"network_battle_page": page, "network_battle_entries": entries.duplicate(true),
 		"network_battle_list_selected": selected, "network_battle_target": target.duplicate(true),
 		"network_battle_target_source": target_source, "network_battle_modal": modal_id,
+		"network_battle_challenge_completed": challenge_completed,
+		"network_battle_ranking_own": ranking_own.duplicate(true),
 		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name})
 
 

@@ -1,0 +1,50 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/icon_scroll_list/icon_scroll_list.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
+
+[node name="IconScrollList" type="Control"]
+offset_right = 212.0
+offset_bottom = 160.0
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Frame" parent="." instance=ExtResource("panel")]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+background_color = Color(0, 0, 0, 0.3)
+
+[node name="Content" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="RowsClip" type="Control" parent="Content"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 2.0
+offset_right = -17.0
+offset_bottom = -2.0
+clip_contents = true
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="Content/RowsClip"]
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 190.0
+theme_override_constants/separation = 2
+mouse_filter = 2
+
+[node name="Scrollbar" parent="Content" instance=ExtResource("scrollbar")]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -16.0
+offset_top = 3.0
+offset_right = -3.0
+offset_bottom = -3.0
+mouse_filter = 2

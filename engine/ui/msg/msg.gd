@@ -366,7 +366,10 @@ enum Id {
 	## 战斗区域页（原生 `Prime_Network_DrawBattleZone` 一类）：250–257 是小标题，258–263 是六个按钮。
 	BATTLE_ZONE_MY_RANK = 250,        ## 我的排名
 	BATTLE_ZONE_RANK_CHANGE = 251,    ## 排名 变动
+	BATTLE_ZONE_RANK_UNIT = 252,      ## 排名单位（位）
 	BATTLE_ZONE_RANK_RECORD = 253,    ## 排名战战绩
+	BATTLE_ZONE_WIN_UNIT = 254,       ## 胜场单位
+	BATTLE_ZONE_LOSS_UNIT = 255,      ## 败场单位
 	BATTLE_ZONE_FRIENDLY_RECORD = 256, ## 友谊战 战绩
 	BATTLE_ZONE_OFFLINE_RESULT = 257, ## 离线中 战斗 结果
 	BATTLE_ZONE_QUICK = 258,          ## 快速战斗

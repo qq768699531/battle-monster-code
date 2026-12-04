@@ -4,21 +4,29 @@ extends Control
 @export var heading_id := 0
 @export var left_key := ""
 @export var right_key := ""
-## 单位与右列数字区宽度：页面在行根节点声明（排名行要「位」与更宽的数字区）。
-@export var left_unit := ""
-@export var right_unit := ""
+## 单位取原生 DrawInfo 的消息 252／254／255；排名右列没有单位。
+@export var left_unit_id := Msg.Id.BATTLE_ZONE_WIN_UNIT
+@export var right_unit_id := Msg.Id.BATTLE_ZONE_LOSS_UNIT
 @export var right_number_width := 0.0
+
+@onready var heading: Control = $Heading
+@onready var left_cell: Control = $Left
+@onready var right_cell: Control = $Right
 
 
 func _ready() -> void:
-	$Left.set_unit(left_unit)
-	$Right.set_unit(right_unit)
 	if right_number_width > 0.0:
-		$Right.set_number_width(right_number_width)
+		right_cell.set_number_width(right_number_width)
+
+
+func configure_units(units: Dictionary) -> void:
+	left_cell.set_unit(units[left_unit_id])
+	right_cell.set_unit(units[right_unit_id] if right_unit_id != 0 else "", Color("#fdc217"))
 
 
 func present(headings: Dictionary, stats: Dictionary) -> void:
-	get_node("Heading").set_line(headings[heading_id])
-	for column in ["Left", "Right"]:
-		var value: Variant = stats.get(left_key if column == "Left" else right_key)
-		get_node(column).set_value("--" if value == null else str(value))
+	heading.set_line(headings[heading_id])
+	var left_value: Variant = stats.get(left_key)
+	var right_value: Variant = stats.get(right_key)
+	left_cell.set_value("--" if left_value == null else str(left_value))
+	right_cell.set_value("--" if right_value == null else str(right_value))

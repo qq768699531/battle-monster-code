@@ -1,6 +1,7 @@
 @tool
 extends Control
-## 战斗区域页面的展示层。
+## 战斗区域首页：Online_Battle_Zone_DrawInfo 的 120×156 战绩面板与六个入口。
+## 数值行的单位由消息 252／254／255 提供；正文窗与页脚由 notice_view 持有。
 
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -20,12 +21,19 @@ const BUTTON_IDS: Array[int] = [Msg.Id.BATTLE_ZONE_QUICK, Msg.Id.BATTLE_ZONE_RAN
 	Msg.Id.BATTLE_ZONE_FRIENDLY, Msg.Id.BATTLE_ZONE_CHALLENGE, Msg.Id.BATTLE_ZONE_RANKING,
 	Msg.Id.BATTLE_ZONE_RECORD]
 static var _default_button_rects: Array[Rect2i] = []
+@onready var statistics_panel: Control = $Statistics/Panel
+@onready var stat_rows: Array[Node] = $Statistics/Rows.get_children()
+@onready var _rows_container: VBoxContainer = $Statistics/Rows
+@onready var _heading: Control = $Statistics/Heading
+@onready var _buttons: VBoxContainer = $Buttons
+@onready var _frame_preview: Control = $FramePreview
+@onready var _title_preview: Control = $TitlePreview
 
 
 func _ready() -> void:
 	var preview := Engine.is_editor_hint() or get_tree().current_scene == self
-	get_node("FramePreview").visible = preview
-	get_node("TitlePreview").visible = preview
+	_frame_preview.visible = preview
+	_title_preview.visible = preview
 
 
 func configure(catalog: Object) -> bool:
@@ -43,6 +51,17 @@ func configure(catalog: Object) -> bool:
 			push_error(last_error)
 			return false
 		_battle_headings[id] = layout.lines[0]
+	var units: Dictionary = {}
+	for id: int in [Msg.Id.BATTLE_ZONE_RANK_UNIT, Msg.Id.BATTLE_ZONE_WIN_UNIT,
+			Msg.Id.BATTLE_ZONE_LOSS_UNIT]:
+		var text: String = _catalog.text_message(Msg.SOURCE, id)
+		if text.is_empty():
+			last_error = "Battle-zone unit is unavailable: %d" % id
+			push_error(last_error)
+			return false
+		units[id] = text
+	for row: Control in stat_rows:
+		row.configure_units(units)
 	return true
 
 
@@ -52,12 +71,12 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_detail", false) and paint.get("window_state", 0) in UI.BODY_PHASES
 	if not visible:
 		return
-	get_node("Buttons").notification(Container.NOTIFICATION_SORT_CHILDREN)
-	get_node("Statistics/Rows").notification(Container.NOTIFICATION_SORT_CHILDREN)
-	get_node("Statistics/Heading").set_line(_battle_headings[Msg.Id.BATTLE_ZONE_MY_RANK])
-	for row in get_node("Statistics/Rows").get_children():
+	_buttons.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	_rows_container.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	_heading.set_line(_battle_headings[Msg.Id.BATTLE_ZONE_MY_RANK])
+	for row: Control in stat_rows:
 		row.present(_battle_headings, paint.get("network_battle_stats", {}))
-	var buttons := get_node("Buttons").get_children()
+	var buttons := _buttons.get_children()
 	for index in range(buttons.size()):
 		buttons[index].caption = _catalog.text_message(Msg.SOURCE, BUTTON_IDS[index])
 		buttons[index].selected = index == int(paint.get("network_battle_selected", 0))
@@ -74,7 +93,7 @@ static func battle_zone_button_rect(index: int) -> Rect2i:
 
 func button_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	var buttons: VBoxContainer = get_node("Buttons")
+	var buttons: VBoxContainer = $Buttons
 	var y := 0.0
 	for button: Control in buttons.get_children():
 		if is_inside_tree():

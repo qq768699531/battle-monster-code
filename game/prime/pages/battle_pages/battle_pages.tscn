@@ -1,18 +1,44 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_pages.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/challenge_view.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_team.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="title"]
+[ext_resource type="PackedScene" path="res://engine/ui/icon_scroll_list/icon_scroll_list.tscn" id="list"]
+[ext_resource type="PackedScene" path="res://engine/ui/icon_triplet_row/icon_triplet_row.tscn" id="row"]
+[ext_resource type="PackedScene" path="res://engine/ui/add_value_row/add_value_row.tscn" id="add"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_log_row.tscn" id="log_row"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
+
+[sub_resource type="AtlasTexture" id="Rank"]
+atlas = ExtResource("sheet")
+region = Rect2(1081, 0, 21, 7)
+
+[sub_resource type="AtlasTexture" id="Score"]
+atlas = ExtResource("sheet")
+region = Rect2(1055, 0, 26, 7)
+
+[sub_resource type="AtlasTexture" id="Phone"]
+atlas = ExtResource("sheet")
+region = Rect2(919, 0, 26, 7)
+
+[sub_resource type="AtlasTexture" id="RankingBattle"]
+atlas = ExtResource("sheet")
+region = Rect2(1186, 0, 64, 7)
+
+[sub_resource type="AtlasTexture" id="BattleLog"]
+atlas = ExtResource("sheet")
+region = Rect2(1221, 0, 45, 7)
 
 [node name="BattlePages" type="Node2D"]
 script = ExtResource("1")
+ranking_heading = SubResource("RankingBattle")
+log_heading = SubResource("BattleLog")
 
 [node name="Frame" parent="." instance=ExtResource("2")]
 window_size = Vector2i(228, 212)
@@ -24,19 +50,69 @@ offset_right = 314.0
 offset_bottom = 226.0
 mouse_filter = 2
 
-[node name="Title" parent="Bounds" instance=ExtResource("3")]
+[node name="Title" parent="Bounds" instance=ExtResource("title")]
+anchor_left = 0.5
+anchor_right = 0.5
 offset_top = 11.0
-offset_right = 228.0
-offset_bottom = 21.0
-horizontal_alignment = 1
+offset_bottom = 11.0
 
-[node name="ListFrame" parent="Bounds" instance=ExtResource("4")]
+[node name="ListHeading" type="TextureRect" parent="Bounds"]
+offset_left = 13.0
+offset_top = 23.0
+offset_right = 77.0
+offset_bottom = 30.0
+texture = SubResource("RankingBattle")
+mouse_filter = 2
+texture_filter = 1
+
+[node name="RankedList" parent="Bounds" instance=ExtResource("list")]
 offset_left = 8.0
-offset_top = 28.0
+offset_top = 32.0
 offset_right = 220.0
-offset_bottom = 188.0
-background_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+offset_bottom = 192.0
+row_scene = ExtResource("row")
+icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource("Phone")])
+
+[node name="RankingHeading" type="TextureRect" parent="Bounds"]
+offset_left = 13.0
+offset_top = 24.0
+offset_right = 61.0
+offset_bottom = 29.0
+mouse_filter = 2
+texture_filter = 1
+
+[node name="RankingList" parent="Bounds" instance=ExtResource("list")]
+offset_left = 8.0
+offset_top = 32.0
+offset_right = 220.0
+offset_bottom = 192.0
+row_scene = ExtResource("row")
+icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource("Phone")])
+visible_rows = 5
+footer_height = 26
+
+[node name="RankingOwn" parent="Bounds" instance=ExtResource("row")]
+offset_left = 13.0
+offset_top = 165.0
+offset_right = 215.0
+offset_bottom = 189.0
+
+[node name="FriendlyList" parent="Bounds" instance=ExtResource("list")]
+offset_left = 8.0
+offset_top = 22.0
+offset_right = 220.0
+offset_bottom = 166.0
+row_scene = ExtResource("row")
+icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource("Phone")])
+row_size = Vector2i(189, 26)
+visible_rows = 5
+
+[node name="LogList" parent="Bounds" instance=ExtResource("list")]
+offset_left = 8.0
+offset_top = 32.0
+offset_right = 220.0
+offset_bottom = 192.0
+row_scene = ExtResource("log_row")
 
 [node name="Empty" parent="Bounds" instance=ExtResource("3")]
 offset_left = 23.0
@@ -44,52 +120,30 @@ offset_top = 43.0
 offset_right = 205.0
 offset_bottom = 53.0
 
-[node name="Scrollbar" parent="Bounds" instance=ExtResource("9")]
-offset_left = 204.0
-offset_top = 30.0
-offset_right = 217.0
-offset_bottom = 188.0
-
 [node name="TargetOwn" parent="Bounds" instance=ExtResource("7")]
-offset_left = 14.0
+offset_left = 8.0
 offset_top = 28.0
-offset_right = 214.0
+offset_right = 220.0
 offset_bottom = 104.0
 
 [node name="TargetOpponent" parent="Bounds" instance=ExtResource("7")]
-offset_left = 14.0
-offset_top = 108.0
-offset_right = 214.0
-offset_bottom = 184.0
+offset_left = 8.0
+offset_top = 112.0
+offset_right = 220.0
+offset_bottom = 188.0
+enemy = true
 
 [node name="Challenge" parent="Bounds" instance=ExtResource("6")]
-offset_left = 21.0
-offset_top = 35.0
-offset_right = 207.0
-offset_bottom = 47.0
+offset_left = 8.0
+offset_top = 24.0
+offset_right = 220.0
+offset_bottom = 193.0
 
-[node name="FriendInputFrame" parent="Bounds" instance=ExtResource("4")]
+[node name="AddEntry" parent="Bounds" instance=ExtResource("add")]
 offset_left = 8.0
 offset_top = 168.0
 offset_right = 220.0
 offset_bottom = 194.0
-mouse_filter = 2
-
-[node name="FriendAdd" parent="Bounds" instance=ExtResource("3")]
-offset_left = 10.0
-offset_top = 175.0
-offset_right = 52.0
-offset_bottom = 188.0
-horizontal_alignment = 1
-
-[node name="FriendInput" type="LineEdit" parent="Bounds"]
-offset_left = 54.0
-offset_top = 169.0
-offset_right = 218.0
-offset_bottom = 193.0
-max_length = 24
-placeholder_text = "好友账号"
-virtual_keyboard_enabled = true
 
 [node name="Accept" parent="Bounds" instance=ExtResource("5")]
 offset_left = 4.0
@@ -104,11 +158,11 @@ offset_right = 224.0
 offset_bottom = 209.0
 
 [node name="Extra" parent="Bounds" instance=ExtResource("10")]
-offset_left = 86.0
+offset_left = 93.0
 offset_top = 197.0
-offset_right = 142.0
+offset_right = 135.0
 offset_bottom = 209.0
 
-[connection signal="focus_entered" from="Bounds/FriendInput" to="." method="_friend_focus_entered"]
-[connection signal="text_changed" from="Bounds/FriendInput" to="." method="_friend_text_changed"]
-[connection signal="text_submitted" from="Bounds/FriendInput" to="." method="_friend_text_submitted"]
+[connection signal="focus_entered_input" from="Bounds/AddEntry" to="." method="_friend_focus_entered"]
+[connection signal="value_changed" from="Bounds/AddEntry" to="." method="_friend_text_changed"]
+[connection signal="value_submitted" from="Bounds/AddEntry" to="." method="_friend_text_submitted"]

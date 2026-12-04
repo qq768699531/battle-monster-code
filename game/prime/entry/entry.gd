@@ -1358,6 +1358,13 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
+		if operation == "battle-records" and status == 200 and not _runtime.network_detail:
+			var saved: Dictionary = _save_store.load_slot(response_slot)
+			var progress: Variant = saved.get("progress")
+			var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
+			if saved.get("status") != "ready" or not progress is Dictionary or \
+					not _runtime.battle_zone_runtime.configure_challenge(progress, now):
+				_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
 		if resume_challenge and not _runtime.network_detail:
 			var saved: Dictionary = _save_store.load_slot(response_slot)
 			var progress: Variant = saved.get("progress")

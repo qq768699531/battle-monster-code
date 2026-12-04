@@ -556,10 +556,10 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 		"network_island_input": true, "network_island_input_text": "9999999999"})
 	assert_true(page.get_node("TouchNumberPad").visible, "输入态显示数字键盘")
 	assert_true(page.get_node("Bounds/ListFrame").visible, "输入态保留列表")
-	assert_eq(page.get_node("Bounds/InputText").text, "999-999-9999", "输入中的号码按原版动态分组")
-	assert_eq(page.get_node("Bounds/InputText").get_rect(), Rect2(51, 176, 131, 10),
+	assert_eq(page.add_row.value_text(), "999-999-9999", "输入中的号码按原版动态分组")
+	assert_eq(page.add_row.layout_geometry().value, Rect2(51, 176, 131, 10),
 		"输入数字与光标处于同一行，右侧留出加号间距")
-	assert_eq(page.get_node("Bounds/AddIcon").get_rect(), Rect2(194, 169, 25, 24),
+	assert_eq(page.add_row.layout_geometry().plus, Rect2(194, 169, 25, 24),
 		"加号按原版右上锚点放入添加行")
 	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
 	assert_eq(regions.size(), 12, "10 个数字键 + OK／CLR")

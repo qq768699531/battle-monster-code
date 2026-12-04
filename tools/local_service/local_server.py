@@ -753,7 +753,8 @@ class LocalService:
                 return 200, {"entries": [
                     {"username": entry["username"], "display_name": entry["profile"]["display_name"],
                      "rank": rank, "wins": entry["battle"]["wins"],
-                     "losses": entry["battle"]["losses"]}
+                     "losses": entry["battle"]["losses"], "rating": entry["battle"]["rating"],
+                     "id": entry["island_id"]}
                     for rank, entry in indexed if entry["username"] != username and
                     isinstance(entry["battle"].get("team"), list) and entry["battle"]["team"]]}
             if route == "/battles/team" and method == "PUT":
@@ -778,6 +779,7 @@ class LocalService:
                             "rank": next(index + 1 for index, ranked in enumerate(ranking)
                                          if ranked["username"] == entry["username"]),
                             "wins": entry["battle"]["wins"], "losses": entry["battle"]["losses"],
+                            "id": entry["island_id"],
                             "team": copy.deepcopy(entry["battle"].get("team", []))}
                 return 200, {"username": owner["username"],
                              "team": copy.deepcopy(owner["battle"]["team"]),
@@ -843,6 +845,11 @@ class LocalService:
                     encounter["result"] = result
                     encounter["status"] = "complete"
                     self._record_battle(user, result, encounter["mode"], encounter["opponent"])
+                    opponent = self.state["users"].get(encounter["opponent"])
+                    if opponent is not None:
+                        rank = next(index + 1 for index, entry in enumerate(self._battle_ranking())
+                                    if entry["username"] == encounter["opponent"])
+                        user["battle"]["log"][-1].update({"rank": rank, "id": opponent["island_id"]})
                     self._persist()
                     return 200, receipt(encounter)
             if route == "/battles/records" and method == "POST":
@@ -900,14 +907,18 @@ class LocalService:
                 ranking = [
                     {"rank": index + 1, "username": entry["username"], "display_name": entry["profile"]["display_name"],
                      "rating": entry["battle"]["rating"], "wins": entry["battle"]["wins"],
-                     "losses": entry["battle"]["losses"]}
+                     "losses": entry["battle"]["losses"], "id": entry["island_id"]}
                     for index, entry in enumerate(self._battle_ranking())]
-                return 200, {"entries": ranking}
+                return 200, {"entries": ranking,
+                             "own": copy.deepcopy(next(entry for entry in ranking if entry["username"] == username))}
 
             if route == "/friends" and method == "GET":
                 return 200, {"friends": user["friends"]}
             if route == "/friends" and method == "POST":
                 friend = body.get("username")
+                if isinstance(friend, str) and friend not in self.state["users"]:
+                    friend = next((name for name, entry in self.state["users"].items()
+                                   if entry["island_id"] == friend), friend)
                 if not isinstance(friend, str) or friend not in self.state["users"] or friend == username:
                     raise ServiceError(404, "friend_missing", "A different local account is required.")
                 if friend in user["friends"]:

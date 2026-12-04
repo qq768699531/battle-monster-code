@@ -16,4 +16,6 @@ const FRAMES := {
 	14: "res://engine/ui/window_frame/window_frame_014.webp",
 	16: "res://engine/ui/window_frame/window_frame_016.webp",
 	17: "res://engine/ui/window_frame/window_frame_017.webp",
+	20: "res://engine/ui/window_frame/window_frame_020.webp",
+	21: "res://engine/ui/window_frame/window_frame_021.webp",
 }

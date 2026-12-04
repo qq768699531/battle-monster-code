@@ -591,6 +591,9 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(records["wins"], 1)
         self.assertEqual(records["ranking_basis"], "local-recorded-wins-losses")
         _, ranking = self.request("GET", "/ranking", token=token)
+        self.assertEqual(ranking["own"], next(entry for entry in ranking["entries"]
+                                             if entry["username"] == "fighter"))
+        self.assertRegex(ranking["own"]["id"], r"^\d{11}$")
         fighter_rank = next(index + 1 for index, entry in enumerate(ranking["entries"])
                             if entry["username"] == "fighter")
         self.assertEqual(records["rank"], fighter_rank)
@@ -614,6 +617,8 @@ class LocalServiceTest(unittest.TestCase):
         details = self.request("GET", "/battles/teams/team-alice", token=bob)[1]
         self.assertEqual(details["team"], team)
         self.assertEqual(details["opponent"]["team"], team)
+        self.assertEqual(details["opponent"]["id"],
+                         self.request("GET", "/island", token=alice)[1]["id"])
         self.assertEqual(details["own"]["username"], "team-bob")
         self.assertEqual(details["own"]["team"], [])
         self.assertGreater(details["opponent"]["rank"], 0)
@@ -647,10 +652,14 @@ class LocalServiceTest(unittest.TestCase):
         self.register("opponents-empty")
         self.assertEqual(self.request("PUT", "/battles/team", {"team": [monster(1)]}, alice)[0], 200)
         self.assertEqual(self.request("PUT", "/battles/team", {"team": [monster(2)]}, bob)[0], 200)
-        self.assertEqual(self.request("POST", "/friends", {"username": "opponents-bob"}, alice)[0], 201)
+        bob_id = self.service.state["users"]["opponents-bob"]["island_id"]
+        self.assertEqual(self.request("POST", "/friends", {"username": bob_id}, alice)[0], 201)
         status, response = self.request("GET", "/battles/opponents?mode=friendly", token=alice)
         self.assertEqual(status, 200)
         self.assertEqual([entry["username"] for entry in response["entries"]], ["opponents-bob"])
+        self.assertEqual((response["entries"][0]["rating"], response["entries"][0]["id"]),
+                         (self.service.state["users"]["opponents-bob"]["battle"]["rating"],
+                          self.service.state["users"]["opponents-bob"]["island_id"]))
         status, response = self.request("GET", "/battles/opponents?mode=challenge", token=alice)
         self.assertEqual(status, 200)
         names = [entry["username"] for entry in response["entries"]]
@@ -666,7 +675,8 @@ class LocalServiceTest(unittest.TestCase):
                 name = f"window-{index:02}"
                 service.state["users"][name] = {
                     "username": name, "profile": {"display_name": name}, "friends": [],
-                    "battle": {"wins": 40 - index, "losses": 0, "team": [monster(1)]}}
+                    "island_id": f"010{index + 1:04d}0001",
+                    "battle": {"rating": 1000, "wins": 40 - index, "losses": 0, "team": [monster(1)]}}
             token = service._issue_token("window-31")
             for mode, expected in (("quick", list(range(27, 37))),
                                    ("ranked", list(range(27, 37))),
@@ -712,6 +722,8 @@ class LocalServiceTest(unittest.TestCase):
         records = self.request("GET", "/battles/records", token=alice)[1]
         self.assertEqual(records["wins"], 1)
         self.assertEqual(records["log"][0]["opponent"], "encounter-bob")
+        self.assertEqual(records["log"][0]["id"], self.service.state["users"]["encounter-bob"]["island_id"])
+        self.assertGreater(records["log"][0]["rank"], 0)
         restarted = LocalService(Path(self.temporary.name))
         token = restarted.request("POST", "/auth/login",
                                   {"username": "encounter-alice", "password": "safe-test-pass"}, None)[1]["token"]

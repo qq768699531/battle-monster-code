@@ -72,7 +72,7 @@ func present(text: String, is_selected: bool) -> void:
 func _apply() -> void:
 	custom_minimum_size = Vector2(row_width, row_height)
 	# 挂在 Control 下由锚点／偏移决定尺寸；挂在 Node2D 下才按参数撑开。
-	if not get_parent() is Control:
+	if get_parent() != null and not get_parent() is Control:
 		size = Vector2(row_width, row_height)
 	_refresh()
 

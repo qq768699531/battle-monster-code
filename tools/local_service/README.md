@@ -166,13 +166,13 @@ token returned by registration or login.
 | `GET /saves`, `GET/PUT/DELETE /saves/{0,1}` | Per-account copies of the two game slots |
 | `GET/POST /mail`, `POST /mail/{id}` | Legacy mailbox API; its messages are isolated from the game mailbox |
 | `GET/POST /mailbox`, `GET /mailbox/present`, `POST /mailbox/{id}/claim`, `POST /mailbox/{id}/delete` | Transactional mailbox, daily gift preview, claim and deletion |
-| `GET/POST /friends`, `DELETE /friends/{username}` | Username-based local friend list, capped at ten |
+| `GET/POST /friends`, `DELETE /friends/{username}` | Local friend list, capped at ten; POST accepts a username or the player's island identifier |
 | `GET /battles/records`, `POST /battles/records` | Local result history |
-| `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records |
+| `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records; own/opponent summaries include rank, wins, losses and island identifier |
 | `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or local friend list |
 | `PUT/GET/POST /battles/encounters/{id}` | Start or retrieve a quick, ranked, friendly, challenge or log-rematch encounter with both teams snapshotted, and finish it with an idempotent client-reported result |
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
-| `GET /ranking` | Ranking view over local recorded wins/losses |
+| `GET /ranking` | Ranking view over local recorded wins/losses, with identifiers and a separate authenticated player's `own` row |
 | `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species lowest price, own listings, cancel, buy and collect |
 | `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
@@ -180,6 +180,12 @@ token returned by registration or login.
 
 JSON errors have `error` and `message` fields. The service caps request bodies
 at 1 MiB and uses atomic replacement for persisted state.
+Opponent rows include the player's `id` and local `rating` for the masked PHONE
+and SCORE columns; recorded wins are not a score substitute. New encounter-result
+history records snapshot the opponent's rank and identifier at completion.
+Older records without these fields retain unknown-value placeholders in the UI.
+The challenge description reads today's completion from the saved challenge state
+and the server-corrected clock, using the same daily boundary as the start check.
 Encounter results are reported by the game client, not independently verified by the service.
 Each encounter request requires `Idempotency-Key` equal to the encounter ID and
 `X-Service-Id` equal to the ID returned by `/health`; its response identifies both

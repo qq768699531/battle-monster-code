@@ -32,6 +32,9 @@ var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 
 
+@onready var add_row: Control = $Bounds/AddEntry
+
+
 func _ready() -> void:
 	$TouchKeys.set_interactive(false)
 
@@ -50,7 +53,7 @@ func configure(catalog: Object) -> bool:
 		return false
 	$Bounds/Empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
 	$Bounds/Title.text = _text(Msg.Id.ISLAND_FAVORITE_TITLE)
-	$Bounds/AddLabel.text = _text(Msg.Id.ISLAND_ADD)
+	add_row.set_caption(_text(Msg.Id.ISLAND_ADD))
 	return true
 
 
@@ -157,13 +160,9 @@ func present(paint: Dictionary) -> void:
 		TouchCode.Key.OK if cursor == 11 else 0
 	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
 		if $TouchNumberPad.visible else TouchControls.Style.NONE, focused_key)
-	$Bounds/InputFrame.visible = content_visible
-	$Bounds/InputFrame.border_color = Color("#06cae9") if input_open else Color("#196485")
-	$Bounds/AddButton.visible = content_visible
-	$Bounds/AddIcon.visible = content_visible
-	$Bounds/InputCaret.visible = content_visible and input_open
-	$Bounds/InputText.text = IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
-		if input_open else ""
+	add_row.visible = content_visible
+	add_row.present(IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
+		if input_open else "", input_open)
 	$Bounds/Accept.visible = state == 4 and not input_open
 	$Bounds/Extra.visible = state == 4 and not input_open
 	$Bounds/Back.visible = state == 4 and not input_open

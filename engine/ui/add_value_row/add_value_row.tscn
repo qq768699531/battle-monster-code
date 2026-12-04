@@ -1,0 +1,81 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/add_value_row/add_value_row.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="plus"]
+[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="theme"]
+
+[sub_resource type="AtlasTexture" id="AddIcon"]
+atlas = ExtResource("plus")
+region = Rect2(25, 0, 25, 24)
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="AddValueRow" type="Control"]
+offset_right = 212.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="Frame" parent="." instance=ExtResource("panel")]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+
+[node name="CaptionBackground" parent="." instance=ExtResource("panel")]
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 42.0
+offset_bottom = 24.0
+border_width = 0
+background_color = Color(0.00784314, 0.309804, 0.521569, 1)
+
+[node name="Caption" parent="." instance=ExtResource("label")]
+offset_left = 2.0
+offset_top = 7.0
+offset_right = 42.0
+offset_bottom = 17.0
+horizontal_alignment = 1
+
+[node name="Value" parent="." instance=ExtResource("label")]
+offset_left = 43.0
+offset_top = 8.0
+offset_right = 174.0
+offset_bottom = 18.0
+horizontal_alignment = 2
+
+[node name="Caret" type="ColorRect" parent="."]
+visible = false
+offset_left = 176.0
+offset_top = 8.0
+offset_right = 177.0
+offset_bottom = 18.0
+mouse_filter = 2
+
+[node name="Plus" type="TextureRect" parent="."]
+offset_left = 186.0
+offset_top = 1.0
+offset_right = 211.0
+offset_bottom = 25.0
+texture = SubResource("AddIcon")
+mouse_filter = 2
+
+[node name="Input" type="LineEdit" parent="."]
+visible = false
+offset_left = 43.0
+offset_top = 1.0
+offset_right = 177.0
+offset_bottom = 25.0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+theme_override_styles/read_only = SubResource("Empty")
+alignment = 2
+max_length = 24
+virtual_keyboard_enabled = true
+
+[connection signal="focus_entered" from="Input" to="." method="_on_focus_entered"]
+[connection signal="text_changed" from="Input" to="." method="_on_text_changed"]
+[connection signal="text_submitted" from="Input" to="." method="_on_text_submitted"]

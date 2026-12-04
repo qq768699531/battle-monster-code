@@ -10,8 +10,34 @@ const NetworkBattleSetup = preload("res://game/prime/network/battle_setup/battle
 const BattleZoneRuntime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
 const PrimeContext = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.tscn")
+const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.tscn")
+const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
+
+
+func test_battle_zone_home_panel_and_record_units() -> void:
+	var view = BattleZoneScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	view.present({"scene": 15, "window_state": 4, "network_battle_zone": true,
+		"network_battle_stats": {"rank": 12, "rank_change": 340, "ranked_wins": 18,
+			"ranked_losses": 12, "friendly_wins": 3, "friendly_losses": 4,
+			"offline_wins": 1, "offline_losses": 2}})
+	assert_eq(Rect2i(view.statistics_panel.get_global_rect()), Rect2i(96, 44, 120, 156),
+		"战绩底板不叠加默认偏移，不再超出窗框遮住按钮和页脚")
+	var rank = view.stat_rows[0]
+	var ranked = view.stat_rows[1]
+	assert_true(rank.left_cell.unit.visible, "排名单位已确认为位")
+	assert_eq(rank.left_cell.unit.text, "位")
+	assert_eq([rank.left_cell.number.text, rank.right_cell.number.text,
+		rank.left_cell.unit.text, rank.right_cell.unit.visible],
+		["12", "340", AssetCatalog.text_message(Msg.SOURCE, Msg.Id.BATTLE_ZONE_RANK_UNIT), false])
+	assert_eq([ranked.left_cell.unit.text, ranked.right_cell.unit.text,
+		ranked.left_cell.unit.visible, ranked.right_cell.unit.visible, ranked.right_cell.unit.color],
+		[AssetCatalog.text_message(Msg.SOURCE, Msg.Id.BATTLE_ZONE_WIN_UNIT),
+			AssetCatalog.text_message(Msg.SOURCE, Msg.Id.BATTLE_ZONE_LOSS_UNIT),
+			true, true, Color("#fdc217")], "胜负单位使用原文，败场单位为黄色")
 
 
 func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
@@ -28,7 +54,7 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	zone.paint_page(paint)
 	view.present(paint)
 	assert_true(view.visible)
-	assert_eq(view.regions(paint).size(), 3)
+	assert_eq(view.regions(paint).size(), 6, "行、上下箭头及 OK／FRIEND／BACK")
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "rival")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,
@@ -40,11 +66,107 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	assert_true(zone.complete(context, "battle-target",
 		{"username": "rival", "team": rival.team, "own": own, "opponent": rival}))
 	context.window_state = 4
+	paint = {"scene": 15, "window_state": 4}
 	zone.paint_page(paint)
 	view.present(paint)
 	assert_true(view.visible)
 	zone.dispatch(context, TouchCode.Key.BACK)
 	assert_eq(zone.page, BattleZoneRuntime.Page.RANKED)
+
+
+func test_challenge_description_and_ready_team_preview() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	assert_true(zone.configure_challenge({}, 2000000000))
+	zone.network_battle_selected = 3
+	zone.dispatch(context, TouchCode.Key.OK)
+	context.window_state = 4
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	var paint := {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_true(view.challenge_view.visible)
+	assert_eq([view.challenge_view.description_frame.background_color.a,
+		view.challenge_view.status_frame.background_color.a], [0.0, 0.0],
+		"说明与今日状态只画边框，不遮住窗口后的背景")
+	assert_string_contains(view.challenge_view.status_label.text, "[color=#90D060]NO[/color]")
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().action, "battle-challenge")
+	assert_true(zone.complete(context, "battle-challenge",
+		{"entries": [{"username": "rival", "rank": 24}]}))
+	var monster := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var own := {"username": "self", "display_name": "Self", "rank": 12,
+		"wins": 18, "losses": 12, "team": [monster, monster.duplicate(true)]}
+	var rival := {"username": "rival", "display_name": "Rival", "rank": 24,
+		"id": "13912349000", "wins": 8, "losses": 10, "team": [monster]}
+	assert_true(zone.complete(context, "battle-target",
+		{"username": "rival", "team": rival.team, "own": own, "opponent": rival}))
+	context.window_state = 4
+	paint = {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_eq([view.own_team.panel.members[0].visible, view.own_team.panel.members[1].visible,
+		view.own_team.panel.members[2].visible, view.opponent_team.panel.members[1].visible],
+		[true, true, false, false], "上下复用同一面板，不足三个的槽不显示")
+	assert_eq(view.opponent_team.panel.identity_label.text, "139-XXXX-9000")
+	assert_string_contains(view.own_team.panel.left_stat.text, "18")
+	assert_string_contains(view.own_team.panel.left_stat.text, "胜")
+	assert_eq(view.regions(paint).map(func(region: Dictionary) -> int: return region.key),
+		[TouchCode.Key.OK, view.UI.PanelKey.MIDDLE, TouchCode.Key.BACK],
+		"准备页保留 OK／FRIEND／BACK")
+	zone.dispatch(context, view.UI.PanelKey.MIDDLE)
+	assert_eq([zone.modal_action, zone.modal_subject], ["battle-friend-add", "rival"])
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_eq([context._pending_effects.back().action, context._pending_effects.back().mode],
+		["battle-start", "challenge"])
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.page, BattleZoneRuntime.Page.CHALLENGE)
+	paint = {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_false(view.own_team.panel.members[0].visible, "离开准备页释放头像")
+	assert_false(view.opponent_team.panel.members[0].visible)
+	view.challenge_view.present(null)
+	assert_true(view.challenge_view.status_label.text.ends_with("--"), "未绑定存档时不伪造为 NO")
+	var completed := {zone.Challenge.KEY: {"version": 1, "active": false, "wins": 10,
+		"completed_at": 2000000000, "service_id": "a".repeat(32), "username": "self"}}
+	assert_true(zone.configure_challenge(completed, 2000000000))
+	assert_true(zone.challenge_completed)
+	assert_true(zone.configure_challenge(completed, 2000086400))
+	assert_false(zone.challenge_completed, "跨日刷新后，昨日的十连胜不显示 YES")
+
+
+func test_ranking_uses_shared_list_and_fixed_self_row() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {})
+	var entries: Array = []
+	for index in range(8):
+		entries.append({"username": "rival%d" % index, "rank": index + 1,
+			"rating": 340, "id": "13812348000"})
+	var own := {"username": "self", "rank": 12.0, "rating": 340.0, "id": "13912349000"}
+	assert_true(zone.complete(context, "battle-ranking", {"entries": entries, "own": own}))
+	zone.selected = 7
+	context.window_state = 4
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	var paint := {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_eq([view.ranking_list.get_script(), view.ranking_list.rows[0].get_script()],
+		[view.ranked_list.get_script(), view.ranking_own.get_script()], "列表与本人行复用已有组件")
+	assert_eq([view.ranking_list.first_visible, view.ranking_list.rows.size()], [3, 5])
+	assert_eq(view.ranking_own.identity_label.text, AssetCatalog.text_message(Msg.SOURCE, 231))
+	assert_eq(Rect2i(view.ranking_own.get_global_rect()), Rect2i(99, 179, 202, 24))
+	var regions: Array = view.regions(paint)
+	assert_false(regions.any(func(region: Dictionary) -> bool:
+		return region.key == TouchCode.Key.OK and region.y >= 211), "排行页无 OK 页脚")
+	assert_true(regions.any(func(region: Dictionary) -> bool: return region.key == view.UI.PanelKey.MIDDLE))
+	assert_eq(paint.network_battle_ranking_own, own)
 
 
 func test_battle_page_scroll_and_invalid_or_legacy_records() -> void:
@@ -63,15 +185,66 @@ func test_battle_page_scroll_and_invalid_or_legacy_records() -> void:
 	assert_true(view.configure(AssetCatalog))
 	view.present(paint)
 	var regions: Array = view.regions(paint)
-	assert_eq(regions.size(), 8)
+	assert_eq(regions.size(), 11)
 	assert_eq(regions[0].repeats, 5)
 	assert_eq(regions[5].key, TouchCode.Key.OK)
+	assert_eq(view.ranked_list.first_visible, 2, "选中第八行时共用列表滚动到第三行")
 	assert_false(zone.complete(context, "battle-ranked",
 		{"entries": [{"username": "rival", "rank": "invalid"}]}))
 	assert_true(zone.complete(context, "battle-log",
 		{"log": [{"mode": "ranked", "result": "win"}]}))
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_true(context.warning_text.contains("对手"))
+
+
+func test_battle_lists_bind_score_identity_and_share_friend_actions() -> void:
+	assert_eq(BattlePageView.score_values({"rank": 12.0, "rating": 340.0, "id": "13812348000"}),
+		["12", "340", "138-XXXX-8000"], "JSON 数值绑定图标数字，不把胜场当成积分")
+	assert_eq(BattlePageView.score_values({"wins": 340}), ["XXXX", "--", "XXX-XXXX-XXXX"])
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	for operation: String in ["battle-ranked", "battle-log"]:
+		var payload := {"entries": [{"username": "rival", "rank": 12, "rating": 340,
+			"id": "13812348000"}]} if operation == "battle-ranked" else \
+			{"log": [{"opponent": "rival", "rank": 12, "id": "13812348000",
+				"at": 1796097600, "mode": "ranked", "result": "loss"}]}
+		assert_true(zone.complete(context, operation, payload))
+		context.modal_state = 0
+		zone.dispatch(context, 48)
+		assert_eq([zone.modal_id, zone.modal_subject], [271, "rival"],
+			"排名战与记录的 FRIEND 均操作选中的真实对手")
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	var paint := {"scene": 15, "window_state": 4}
+	zone.paint_page(paint)
+	view.present(paint)
+	assert_true(view.log_list.visible and view.log_list.rows.size() == 1,
+		"记录中的日期、号码与结果图标均能实例化并绑定")
+
+
+func test_friendly_list_uses_shared_scrolling_and_full_add_row() -> void:
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	var entries := []
+	for index in 7:
+		entries.append({"username": "rival%d" % index, "rank": index + 1, "rating": 340})
+	var paint := {"scene": 15, "window_state": 4, "network_battle_zone": true,
+		"network_battle_page": BattleZoneRuntime.Page.FRIENDLY, "network_battle_entries": entries,
+		"network_battle_list_selected": 6}
+	view.present(paint)
+	await get_tree().process_frame
+	assert_eq([view.friendly_list.first_visible,
+		Rect2i(view.friendly_list.rows[0].get_global_rect()), view.add_row.get_rect()],
+		[2, Rect2i(99, 39, 189, 26), Rect2(8, 168, 212, 26)])
+	var regions: Array = view.regions(paint)
+	var add_region: Dictionary = regions.filter(func(region: Dictionary) -> bool:
+		return region.key == BattleZoneRuntime.FRIEND_INPUT_KEY)[0]
+	assert_eq(Rect2i(add_region.x, add_region.y, add_region.width, add_region.height),
+		Rect2i(94, 182, 212, 26),
+		"添加整行可点击，包含右侧复用加号")
 
 
 func test_battle_zone_uses_lifetime_counts_when_log_is_truncated() -> void:

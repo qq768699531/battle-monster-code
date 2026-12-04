@@ -5,6 +5,7 @@ extends Control
 enum Glyph {
 	OK, BACK, DELETE, EQUIP, PASSIVE, MIX, ENCHANT, PRESENT, FAVOURITE, DETAIL,
 	SEND = 11,
+	FRIEND = 7,
 }
 const GLYPH_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29]
 const GLYPH_CENTERS := [19, 23, 21]
