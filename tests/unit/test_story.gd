@@ -1234,6 +1234,14 @@ func test_island_save_updates_progress_without_overwriting_saved_location() -> v
 	Story.place_hero(story.progress, 0, Vector2i(9, 10))
 	assert_eq(field._commit_save(), OK)
 	assert_eq(store.load_slot(0).progress, story.stable_state(), "离岛后恢复保存当前位置")
+	var saved_location: Dictionary = store.load_slot(0).progress
+	Story.place_hero(story.progress, 0, Vector2i(11, 12))
+	story.progress["inventory"] = {"1003": 3}
+	saved_location["inventory"] = {"1003": 3}
+	assert_eq(field._persist_state(story.stable_state(), false), OK)
+	assert_eq(store.load_slot(0).progress, saved_location, "false 参数在普通地图也只保留位置、更新角色数据")
+	assert_eq(field._persist_state(story.stable_state()), OK)
+	assert_eq(store.load_slot(0).progress, story.stable_state(), "参数默认 true，正常保存当前位置")
 	store.delete_slot(0)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
 	field.free()
