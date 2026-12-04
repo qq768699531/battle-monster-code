@@ -164,6 +164,11 @@ func cell(slot: int) -> Button:
 	return _cells[slot] if slot >= 0 and slot < _cells.size() else null
 
 
+## 页面补画格内内容时，与格框、点击命中共用同一份可见窗口映射。
+func visible_index(slot: int) -> int:
+	return _first_row * columns + slot
+
+
 func _occupied() -> int:
 	return mini(capacity, entries.size())
 
@@ -184,7 +189,7 @@ func _render() -> void:
 			_first_row = cursor_row - rows + 1
 		_first_row = clampi(_first_row, 0, count_rows - rows)
 	for slot in _cells.size():
-		var index := (_first_row + int(slot / columns)) * columns + slot % columns
+		var index := visible_index(slot)
 		var entry: Variant = entries[index] if index < count else null
 		var cell := _cells[slot]
 		cell.visible = true
@@ -216,7 +221,7 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 
 func _on_cell_pressed(slot: int) -> void:
-	var index := (_first_row + int(slot / columns)) * columns + slot % columns
+	var index := visible_index(slot)
 	if index >= _navigable():
 		return
 	var already := index == cursor

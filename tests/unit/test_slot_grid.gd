@@ -130,6 +130,20 @@ func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
 		assert_false(bool(material.get_shader_parameter("grade_enabled")),
 			"空栏位 %d 没有品级边框" % slot)
 
+func test_visible_indices_follow_scrolling_and_clicks() -> void:
+	var grid := _grid(22, 22)
+	grid.set_rows(2)
+	var windows := []
+	for index in [6, 12, 18, 12, 6, 0]:
+		grid.set_cursor(index)
+		windows.append([grid.visible_index(0), grid.visible_index(11)])
+	assert_eq(windows, [[0, 11], [6, 17], [12, 23], [12, 23], [6, 17], [0, 11]],
+		"上下滚动共用真实窗口，末行包含两个越界格")
+	grid.set_cursor(12)
+	grid._on_cell_pressed(0)
+	assert_eq(grid.cursor, grid.visible_index(0), "首格的绘制索引与点击索引一致")
+
+
 func test_empty_bag_scrolls_one_row_at_a_time() -> void:
 	var grid := _grid(0, 24)
 	grid.set_rows(2)

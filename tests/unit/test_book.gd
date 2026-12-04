@@ -14,6 +14,35 @@ const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monst
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
 
 
+class MonsterPageProbe extends "res://game/menu/book/book_monster/book_monster.gd":
+	var rendered_species: Array[int] = []
+
+	func _icon_anchor(species: int) -> Vector2:
+		rendered_species.append(species)
+		return super._icon_anchor(species)
+
+
+func test_monster_images_follow_the_row_scrolling_window() -> void:
+	var assets: Node = $"/root/AssetCatalog"
+	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()
+	page.set_script(MonsterPageProbe)
+	add_child_autofree(page)
+	page.present(assets, assets.load_gameplay_catalog(), {"monsters": range(22), "skills": []})
+	page.window.stop_transition()
+	page.grid_mode = true
+	var rendered_rows := []
+	for key in ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "ArrowUp"]:
+		page.rendered_species.clear()
+		page.handle_key(key)
+		rendered_rows.append(page.rendered_species.duplicate())
+	assert_eq(rendered_rows, [range(12), range(6, 18), range(12, 22),
+		range(12, 22), range(6, 18), range(12)],
+		"精灵图像随窗口逐行移动，上滚保持窗口且末行不画越界物种")
+	page.rendered_species.clear()
+	page._select_category(1)
+	assert_true(page.rendered_species.is_empty(), "切到未获得类别后清除原有精灵图像")
+
+
 func test_monster_icon_anchor_uses_native_encoding() -> void:
 	var monster := MonsterDefinition.new()
 	monster.prime_portrait_position = 1532

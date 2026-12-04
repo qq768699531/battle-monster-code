@@ -4,6 +4,8 @@ extends Control
 
 ## 原生 `Game_Book_Monster`（GAME_STATE_BOOK_MONSTER_19／`GAME_STATE_BOOK_MONSTER_16`）：228×240 窗口。
 ##
+## 格内精灵按 SlotGrid 的可见索引补画，与格框和点击共用逐行滚动窗口。
+##
 ## 依据：
 ## * `Game_Book_Monster_init`（开窗、按类别装载）与 `Game_Book_Monster_Load`
 ##   （切类别时把光标与滚动清零，按 `22 * 类别 + 序号` 取物种）。
@@ -438,10 +440,8 @@ func _render_grid() -> void:
 	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
 		grid.cell(slot).get_node("Frame/Breath").stop()
-	var page_start := int(cursor / (Book.MONSTER_COLUMNS * Book.MONSTER_ROWS)) * \
-		(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS)
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
-		var row := page_start + slot
+		var row: int = grid.visible_index(slot)
 		var cell := grid.cell(slot) as ItemCell
 		var found := Book.monster_slot_exists(category, row) and \
 			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
