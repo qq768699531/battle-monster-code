@@ -6,6 +6,8 @@ extends Control
 ## `Battle_Ready_mPaint` 用 5 帧把黑幕 alpha 从 256 收到 0（就是「淡出战斗准备动画」），
 ## 同时 BATTLE／MONSTER 两个图案每帧右移 10px；`Battle_Ready_mRun` 在
 ## `run_counter > 5` 才切 `BATTLE_STATE_BASIC` 正式开打。
+## 场景 Timeline 是唯一时钟：缩放、遮罩、退场位移和透明度连续线性插值，
+## 保留原生采样点与两段时长；可见性、精灵帧序列和音效触发仍是离散事件。
 
 signal battle_ready
 signal completed
@@ -14,16 +16,18 @@ signal effect_requested(resource_id: int)
 var effect_played := false
 var finished := false
 
-
-func _ready() -> void:
-	$Timeline.animation_finished.connect(_finished)
+@onready var timeline: AnimationPlayer = $Timeline
+@onready var snapshot: TextureRect = $Snapshot
+@onready var shade: ColorRect = $Shade
+@onready var hero_visual: Node2D = $Hero
+@onready var runner: Node2D = $Runner
 
 
 func present(image: Image, hero: Vector2) -> void:
 	effect_played = false
-	$Snapshot.texture = ImageTexture.create_from_image(image)
-	$Snapshot.material.set_shader_parameter("hero_uv", hero / Vector2(399, 239))
-	$Timeline.play("encounter")
+	snapshot.texture = ImageTexture.create_from_image(image)
+	snapshot.material.set_shader_parameter("hero_uv", hero / Vector2(399, 239))
+	timeline.play("encounter")
 
 
 func _play_effect() -> void:
@@ -36,7 +40,7 @@ func _play_effect() -> void:
 func _finished(animation: StringName) -> void:
 	if animation == &"encounter":
 		battle_ready.emit()
-		$Timeline.play("ready")
+		timeline.play("ready")
 		return
 	if not finished:
 		finished = true

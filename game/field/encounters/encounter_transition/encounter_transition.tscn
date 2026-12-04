@@ -21,16 +21,16 @@ tracks/0/interp = 1
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [0.0, 0.25, 0.3, 0.35, 0.5, 0.5]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Shade:color")
-tracks/1/interp = 0
+tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0, 0, 0, 0), Color(0, 0, 0, 1), Color(1, 1, 1, 1), Color(0, 0, 0, 0), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.5), Color(0, 0, 0, 1)]
 }
 tracks/2/type = "value"
@@ -104,30 +104,30 @@ tracks/1/keys = {
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Hero:position")
-tracks/2/interp = 0
+tracks/2/interp = 1
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
-"update": 1,
-"values": [Vector2(360, 210), Vector2(370, 210), Vector2(380, 210), Vector2(390, 210), Vector2(400, 210)]
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(360, 210), Vector2(400, 210)]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Runner:position")
-tracks/3/interp = 0
+tracks/3/interp = 1
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
-"update": 1,
-"values": [Vector2(360, 220), Vector2(370, 220), Vector2(380, 220), Vector2(390, 220), Vector2(400, 220)]
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(360, 220), Vector2(400, 220)]
 }
 tracks/4/type = "value"
 tracks/4/path = NodePath(".:modulate")
-tracks/4/interp = 0
+tracks/4/interp = 1
 tracks/4/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)]
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
 }
 
 [sub_resource type="AnimationLibrary" id="Library"]
@@ -171,4 +171,4 @@ position = Vector2(200, 80)
 libraries = {&"": SubResource("Library")}
 callback_mode_method = 1
 
-
+[connection signal="animation_finished" from="Timeline" to="." method="_finished"]
