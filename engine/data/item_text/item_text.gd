@@ -1,5 +1,5 @@
 extends RefCounted
-## 原生道具文本按记录键选择来源；书类和普通道具使用不同的文本表。
+## 原生道具文本按记录键选择来源；UI 与消息栈共用，书类和普通道具使用不同的文本表。
 
 
 static func display_name(assets: Variant, record: ItemDefinition) -> String:

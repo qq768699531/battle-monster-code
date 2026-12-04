@@ -4,7 +4,7 @@ extends Panel
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 @export var content_height := 59.0:
 	set(value):

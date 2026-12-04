@@ -26,14 +26,33 @@ func after_each() -> void:
 	super()
 
 
+func test_item_id_resolves_basic_text_and_defaults_to_one() -> void:
+	var item: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(1003)
+	MessageStack.push_item(item.id)
+	var expected := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
+		MessageStack.ITEM_GRADE_COLORS[item.grade_index],
+		AssetCatalog.text_message("common/item_basic.dat", item.name_record), 1]
+	assert_eq(_stack.pushed, [[item.icon, expected]],
+		"普通物品由编号解析文本、图标与品级色，默认数量为一")
+
+
+func test_unknown_item_is_reported_without_pushing_a_message() -> void:
+	var pushed := MessageStack.push_item(-1)
+	assert_push_error("消息提示栈：道具 -1 不存在")
+	assert_false(pushed, "不存在的物品明确报错")
+	assert_true(_stack.pushed.is_empty(), "不伪造获得消息")
+
+
 ## 提示的形态是固定的：调用方只给类型和数据，图标／高亮色／格式都由 `message_stack` 拼。
 func test_typed_entries_build_the_fixed_styles() -> void:
-	MessageStack.push_item("宝珠", 3, 12, 1)
+	var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4001)
+	MessageStack.push_item(book.id, 3)
 	assert_eq(_stack.pushed.size(), 1, "一条获得提示")
-	assert_eq(int(_stack.pushed[0][0]), 12, "图标帧由调用方给")
+	assert_eq(int(_stack.pushed[0][0]), book.icon, "图标帧从物品编号解析")
 	assert_eq(String(_stack.pushed[0][1]),
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) %
-			[MessageStack.ITEM_GRADE_COLORS[1], "宝珠", 3],
+			[MessageStack.ITEM_GRADE_COLORS[book.grade_index],
+				AssetCatalog.text_message("common/item_skill.dat", book.name_record), 3],
 		"正文按 fxt 416 的固定格式拼")
 
 	MessageStack.push_monster("毛球兽", 1, 2, 4)

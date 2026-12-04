@@ -60,7 +60,6 @@ const TAB_SHEET := "common/ui_window/frame-014"
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
-const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 
 var mode := BUY
 var shop_mode_code := 0
@@ -218,15 +217,13 @@ func trade(count: int) -> int:
 		reason = _story.sell_item(record.id, count)
 		if not reason.is_empty():
 			return _note(Msg.Id.SHOP_CANNOT_SELL)
-	var bought_name := _item_name(record) if mode == BUY else ""
-	var bought_icon := record.icon
-	var bought_grade := record.grade_index
+	var item_id := record.id
 	_rebuild()
 	completed.emit()
 	# 原生 `Item_stdAddEx` 成功后走 `Game_infoInit` 的「获得道具」栈消息（与捡道具同一套），
 	# 不是商店自己的静态提示行。
 	if mode == BUY:
-		MessageStack.push_item(bought_name, count, bought_icon, bought_grade)
+		MessageStack.push_item(item_id, count)
 	return -1
 
 
@@ -235,11 +232,6 @@ func _title_id() -> int:
 		return Msg.Id.SHOP_ITEM_BUY_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_BUY_PAGE
 	return Msg.Id.SHOP_ITEM_SELL_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_SELL_PAGE
 
-
-## 成交后的「获得道具」栈消息要道具名：取名走 `ItemText.display_name`，
-## 不在这里另抄一份文本源判断。
-func _item_name(record: ItemDefinition) -> String:
-	return ItemText.display_name(_assets, record)
 
 func _record() -> ItemDefinition:
 	return _records[cursor] if cursor >= 0 and cursor < _records.size() else null

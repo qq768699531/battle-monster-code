@@ -1,5 +1,4 @@
 extends Node2D
-const ItemText = preload("res://game/inventory/item_text/item_text.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 
@@ -51,10 +50,6 @@ const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMap = preload("res://game/menu/world_map/world_map.gd")
-## `Game_infoInit` 的任务图标帧（原生立即数 `0x94`）。
-## `Item_stdAddEx@0x85BE4:73` 的 `JC_fxt2Return(416)`：正文「获得%s%s X %d」
-## （`common/msg.fxt:416`），三个实参依次是品级颜色码、道具名、数量；记录号在 `Msg.Id.ITEM_OBTAINED`。
-## `Item_stdGradeINDEX@0x812C8`：品级 0–3 → 行内颜色码（`#C6`–`#C9`），其余品级返回空串。
 ## 伪道具（组 23–26）的入手提示文案记录（`Item_datBasic@0x843D8:54-64`）：组 23／25 取
 ## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
 ## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
@@ -402,11 +397,8 @@ func _push_message(icon_frame: int, text: String) -> void:
 	MessageStack.notify(icon_frame, text)
 
 
-## 原生 `Item_stdAddEx@0x85BE4:47-76` 的两种入手提示：普通道具进袋后推「获得<品级色>名字
-## X 数量」，图标帧是道具记录第 133 字节（`kind_specific_85_bits`，即 `ItemDefinition.icon` 的
-## `common/ui_item` 帧号）；组 23–26 的伪道具不入袋，按 `Item_datBasic` 的 detail_text 与数量推
-## 「获得经验值／金币 N」，无图标。查不到记录时原生整条提示都不发（`Item_datBasic` 失败返回 0）。
-func _present_item_obtained(item_id: int, count: int, icon_frame: int) -> void:
+## 伪道具不入袋、按种类提示经验／金币；普通道具交给消息栈按编号解析。
+func _present_item_obtained(item_id: int, count: int) -> void:
 	if _assets == null:
 		return
 	var type := ItemKind.kind_of(item_id)
@@ -414,16 +406,7 @@ func _present_item_obtained(item_id: int, count: int, icon_frame: int) -> void:
 		MessageStack.push_pseudo_item(
 			_assets.text_message(Msg.SOURCE, PSEUDO_OBTAINED_LABELS[type]), count)
 		return
-	if _resources == null or not _resources.has_method("load_gameplay"):
-		return
-	var catalog: Variant = _resources.call("load_gameplay")
-	if not catalog is GameplayData:
-		return
-	var record: ItemDefinition = catalog.item(item_id)
-	if record == null:
-		return
-	var item_name := ItemText.display_name(_assets, record)
-	MessageStack.push_item(item_name, count, icon_frame, int(record.grade_index))
+	MessageStack.push_item(item_id, count)
 
 
 ## 原生 `Ball_stdAddEx@0x85310:20-34` 的「获得精灵」：品级色／性格名／属性球图标都由
@@ -915,8 +898,7 @@ func _drain_effects() -> void:
 					if bool(effect.follow):
 						_camera.actor_id = int(actor.id)
 			"item-obtained":
-				_present_item_obtained(int(effect.itemId), int(effect.count),
-					int(effect.iconFrame))
+				_present_item_obtained(int(effect.itemId), int(effect.count))
 			"monster-obtained":
 				_present_monster_obtained(effect)
 			"quest-set":

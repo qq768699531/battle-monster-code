@@ -790,12 +790,15 @@ func use_selected_item() -> bool:
 		notice = ""
 		# 原生 `Ball_stdUseEx` 的返回码照样要拼 `common/msg.fxt`：忘却的咒语书（第 7 组 15）
 		# → 500「主人公能力值初始化.」／501「没有可初始化的主人公能力值.」；随机球／书、
-		# 经验窗口这类 `message_id()` 为 0 的返回码保持静默。
+		# 经验窗口这类 `message_id()` 为 0 的返回码没有额外结果提示；随机球／书另推获得消息。
 		notice = ItemEffect.describe(int(direct.get("code", 0)),
 			item.get("detail_slots", []), func(id: int) -> String: return _menu_text(id))
 		if int(direct.get("generated_species", -1)) >= 0:
 			_say_generated_monster(int(direct["generated_species"]),
 				int(direct.get("generated_grade", -1)), int(direct.get("generated_nickname", 0)))
+		# `Item_stdAddEx` 成功入包后用 fxt 416 推送实际抽到的书，不是消耗掉的随机书道具。
+		if int(direct.get("generated_item", -1)) >= 0:
+			MessageStack.push_item(int(direct["generated_item"]))
 		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
 			"seed": direct_seed}
 		progress_changed.emit(story_progress.duplicate(true))

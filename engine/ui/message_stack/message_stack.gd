@@ -16,6 +16,7 @@ extends Control
 ## 把原生 `#C`／`#P` 的调色板语义展开成 `JC_fntGetRGB` 的 `0xRRGGBB`），`text_segments()` 同一遍扫描里也认它。
 
 const FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const SLOT_COUNT := 8
 ## 一条消息的存活帧数（`v3[2] = 80`）。
 const SLOT_LIFETIME := 80
@@ -40,12 +41,24 @@ const QUEST_ICON := 148
 
 ## 道具品级的颜色码：`Item_datBasic` 的 `grade_index` 0..3 → `#C6..#C9`。
 const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
-## 获得道具：调用方只给数据（名称／数量／记录里的图标帧／品级号），颜色在这里取。
-static func push_item(item_name: String, count: int, icon_frame: int, grade_index: int) -> bool:
+## 获得道具（`Item_stdAddEx`）：调用方只给编号与数量，名称、图标、品级从资源目录解析。
+static func push_item(item_id: int, count: int = 1) -> bool:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null:
+		push_error("消息提示栈：玩法目录不可用，无法解析道具 %d" % item_id)
+		return false
+	var record: ItemDefinition = catalog.item(item_id)
+	if record == null:
+		push_error("消息提示栈：道具 %d 不存在" % item_id)
+		return false
+	var item_name := ItemText.display_name(AssetCatalog, record)
+	if item_name.is_empty():
+		push_error("消息提示栈：道具 %d 没有名称" % item_id)
+		return false
 	var color := ""
-	if grade_index >= 0 and grade_index < ITEM_GRADE_COLORS.size():
-		color = ITEM_GRADE_COLORS[grade_index]
-	return say_record_icon(icon_frame, Msg.Id.ITEM_OBTAINED, [color, item_name, count])
+	if record.grade_index >= 0 and record.grade_index < ITEM_GRADE_COLORS.size():
+		color = ITEM_GRADE_COLORS[record.grade_index]
+	return say_record_icon(record.icon, Msg.Id.ITEM_OBTAINED, [color, item_name, count])
 
 
 ## 获得伪道具（经验／金币）：无图标、无品级色。

@@ -3,7 +3,7 @@ extends RefCounted
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 var assets: Node
 var catalog: GameplayData

@@ -4,9 +4,10 @@ const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd"
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const Msg = preload("res://engine/ui/msg/msg.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
-const ItemText = preload("res://game/inventory/item_text/item_text.gd")
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 
 class FixtureItemText:
@@ -172,6 +173,57 @@ func test_random_ball_pushes_a_stack_message() -> void:
 	var group := int(AssetCatalog.load_gameplay_catalog().monster(113).attribute_group)
 	assert_eq(int(stack.last[0][0]), AssetCatalog.ball_icon_frames()[group - 1],
 		"图标是按属性号取的球帧（与捕获提示同一套）")
+
+func test_random_books_push_the_obtained_book_message() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	for index in [13, 14]:
+		var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, index)
+		var progress: Dictionary = Story.initial_progress(0, 2)
+		progress["inventory"] = {str(item_id): 1}
+		menu.bind(progress, catalog, null)
+		menu.set("_assets", AssetCatalog)
+		menu.selected_item_index = 0
+		stack.last.clear()
+		var previous = MessageStack.active
+		MessageStack.active = stack
+		var used: bool = menu.use_selected_item()
+		MessageStack.active = previous
+		assert_true(used and not progress["inventory"].has(str(item_id)),
+			"随机技能书使用成功且扣除")
+		assert_eq(stack.last.size(), 1, "只推一条获得消息")
+		var book_id := int(progress["inventory"].keys()[0])
+		var book: ItemDefinition = catalog.item(book_id)
+		var expected_text := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
+			MessageStack.ITEM_GRADE_COLORS[index - 13],
+			ItemText.display_name(AssetCatalog, book), 1]
+		assert_eq(stack.last, [[book.icon, expected_text]],
+			"消息包含实际入包技能书的名称、数量、图标与品级色")
+
+
+func test_full_book_bag_does_not_push_an_obtained_message() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {"7013": 1}
+	progress["itemCapacity"] = [0, 0, 0, 0, 0, 0]
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_item_index = 0
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous = MessageStack.active
+	MessageStack.active = stack
+	menu.use_selected_item()
+	MessageStack.active = previous
+	assert_eq(progress["inventory"], {"7013": 1}, "书袋满时不入包、不扣随机书")
+	assert_eq(stack.last.size(), 1, "只推书袋已满提示，不伪造获得消息")
+	assert_eq(str(stack.last[0][1]),
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_SKILL_BOOK_STORAGE_FULL),
+		"保留书袋已满提示")
+
 
 ## 忘却的咒语书（第 7 组 15）：直用类道具在菜单里也要按 Ball_stdUseEx 推 msg 500
 ## 「主人公能力值初始化.」，之前直用分支清掉 notice、什么都不推。
