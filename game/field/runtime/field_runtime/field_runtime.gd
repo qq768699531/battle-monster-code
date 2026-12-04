@@ -3062,15 +3062,15 @@ func _commit_save() -> int:
 	if save_blocked():
 		return ERR_BUSY
 	var state: Dictionary = story.stable_state()
-	return _persist_state(state)
+	return _persist_state(state, not Story.is_island_location(int(state["mapId"])))
 
 
-## 岛上手动／自动存档只更新角色数据；位置沿用磁盘上的上次存档，不改变正在游玩的现场。
+## `save_location=false` 只更新角色数据，地点及配套现场沿用原槽；是否保存位置由调用方决定。
 ## 空槽沿用 SaveStore 的新档初始地点；旧档已在岛上也不拒绝保存角色数据。
 ## 只有实际的读写错误才报保存失败，不因保留地点而拒绝保存。
-func _persist_state(state: Dictionary) -> int:
+func _persist_state(state: Dictionary, save_location: bool = true) -> int:
 	var slot := int(state["slot"])
-	if Story.is_island_location(int(state["mapId"])):
+	if not save_location:
 		var saved: Dictionary = _store.load_slot(slot)
 		if saved.status == "error":
 			return int(saved.error)
@@ -3846,7 +3846,7 @@ func _save_from_event(snapshot: Dictionary = {}) -> void:
 	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
-	var error: int = _persist_state(state)
+	var error: int = _persist_state(state, not Story.is_island_location(int(state["mapId"])))
 	if error != OK:
 		note = "原指令 34 的自动存档失败：%s；原存档保留。" % error_string(error)
 
