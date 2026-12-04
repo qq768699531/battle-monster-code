@@ -3,7 +3,7 @@ class_name StatusEffect
 ## 战斗状态码（`ball.statuses` 的键）与它们在 `obj/b_effect` 上的图标动作。
 ##
 ## 状态码是原生 `Param_*`／`Battle_Monster_procCurr` 里直接比较的数值；
-## 图标是相邻两个动作——第一个播完接着播后一个（循环）。
+## 图标按原版后继／循环表播放；变形烟雾为一次性动作，主体另画青蛙替身。
 ##
 ## 状态码同时是**主动效果槽**的下标：槽地址 = 球记录 + 60 + 12 × 状态码，12 字节一槽
 ## （`Param_activeSet` 写、`Param_activeInit` 清）：
@@ -31,6 +31,17 @@ enum Code {
 ## 中毒的三段槽，下标与 `battle.gd` 的 `POISON_PERCENT` 对应。
 const POISON_CODES := [Code.POISON_HIGH, Code.POISON_MID, Code.POISON_LOW]
 
+## `Battle_Character_init` 逐槽检查，命中就按行动类型 9 消费延迟并重新选人。
+const ACTION_BLOCKING_CODES := [2, 3, 4, 5, 6, 9, 10, 11, 24, 25, 26]
+## `Object_drawSPRITE` 的槽 24–26 改画 `Battle_Frog_resLOAD` 加载的替身。
+const TRANSFORM_CODES := [24, 25, 26]
+const TRANSFORM_IDENTITY := "mon2/m_b_998_1"
+
+## `Param_activeIsNext`／`Param_activeIsContinue` 的字节表；34 是一次性变形烟雾，
+## 不接 35（技能攻击增益），持续变形由主体替身负责。
+const ICON_NEXT_ACTIONS := [3, 7, 10, 12, 14, 17, 19, 21, 23, 30, 32, 35]
+const ICON_LOOP_ACTIONS := [4, 8, 11, 13, 15, 18, 20, 22, 24, 31, 33, 36]
+
 ## 槽的语义：6 石化、7 沉默、8 诱惑、1 混乱、10／11 睡眠、27–29 中毒——这组由
 ## `Ball_stdUse` 的 `CURE_SLOTS`（治疗道具清哪几槽）与 `common/msg.fxt` 417–424 的状态名对上；
 ## 其余按 `Param_atk1/2ACTIVE`／`Param_def1/2ACTIVE` 的读取点命名，只用于本工程的说明文字。
@@ -42,7 +53,7 @@ const LABELS := {
 	18: "受伤↑", 19: "受伤↑", 20: "受伤↑",
 	21: "弱点",
 	22: "攻击↓", 23: "攻击↓",
-	24: "变身状态", 25: "受伤↓", 26: "变身状态",
+	24: "变蛙", 25: "变蛙", 26: "变蛙",
 	27: "中毒", 28: "中毒", 29: "中毒",
 	30: "狂暴", 31: "狂暴", 32: "狂暴",
 	33: "防御",

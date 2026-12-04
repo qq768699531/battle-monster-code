@@ -8,6 +8,8 @@ var _status_nodes: Dictionary = {}
 
 const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 
+@onready var status_icons: Node2D = $Statuses
+
 
 func present(ball: Dictionary, pose: Dictionary) -> void:
 	visible = true
@@ -31,6 +33,7 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 
 ## 按当前状态表重建图标：只画 `StatusEffect.ICONS` 里已取证的槽；
 ## 位置与原生 `Param_activeDraw` 一样都放在同一锚点，后插入的（槽号大的）盖在前面的上面。
+## 动画结束走原版后继／循环表，一次性动画只在状态新施加时重播，不因隐藏而重播。
 func _present_statuses(ball: Dictionary) -> void:
 	var statuses: Dictionary = ball.get("statuses", {})
 	var wanted: Array[int] = []
@@ -45,30 +48,36 @@ func _present_statuses(ball: Dictionary) -> void:
 				stale.visible = false
 				stale.queue_free()
 			_status_nodes.erase(code)
+			_status_stacks.erase(code)
 	for code: int in wanted:
 		var node: Node2D = _status_nodes.get(code)
 		if node == null or not is_instance_valid(node):
 			node = StatusIconScene.instantiate()
-			$Statuses.add_child(node)
+			status_icons.add_child(node)
 			node.position = Vector2(-36, 0)
 			node.visible = false
+			node.animation_finished.connect(_status_started.bind(node, int(StatusEffect.ICONS[code])))
 			_status_nodes[code] = node
 		_present_status(node, ball, code, int(StatusEffect.ICONS[code]))
 
 
 func _present_status(effect: Node2D, ball: Dictionary, code: int, action: int) -> void:
 	var active: bool = ball.get("statuses", {}).has(code) and ball.hp != null and ball.hp > 0
-	if active and (not effect.visible or _status_stacks.get(code, 0) != ball.statuses[code].stacks):
+	if not active:
+		effect.visible = false
+		return
+	if _status_stacks.get(code, 0) != ball.statuses[code].stacks:
 		effect.restore_playback({"identity": "obj/b_effect", "action": action,
 			"direction": 0, "looped": false, "time": 0.0})
-		var player: AnimationPlayer = effect.get_node("Content").get_child(0).get_node("AnimationPlayer")
-		if not player.animation_finished.is_connected(_status_started.bind(effect, action)):
-			player.animation_finished.connect(_status_started.bind(effect, action))
-	if active:
+		effect.visible = true
 		_status_stacks[code] = ball.statuses[code].stacks
-	effect.visible = active
 
 
-func _status_started(_animation: StringName, effect: Node2D, action: int) -> void:
+func _status_started(effect: Node2D, action: int) -> void:
 	if effect.visible:
-		effect.present("obj/b_effect", action + 1, int(effect.playback_state().direction), true)
+		if StatusEffect.ICON_NEXT_ACTIONS.has(action):
+			var next := action + 1
+			effect.present("obj/b_effect", next, int(effect.playback_state().direction),
+				StatusEffect.ICON_LOOP_ACTIONS.has(next))
+		else:
+			effect.visible = false

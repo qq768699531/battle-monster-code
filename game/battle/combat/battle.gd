@@ -634,13 +634,23 @@ func select_actor() -> void:
 					selected = index
 					best_value = value
 		return selected
-	actor = choose.call()
-	if actor < 0:
-		for ball: Dictionary in balls:
-			if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
-				ball["speed"] = int(ball["stats"][5])
+	while true:
 		actor = choose.call()
-	assert(actor >= 0)
+		if actor < 0:
+			for ball: Dictionary in balls:
+				if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
+					ball["speed"] = int(ball["stats"][5])
+			actor = choose.call()
+		assert(actor >= 0)
+		var ball: Dictionary = balls[actor]
+		if not StatusEffect.ACTION_BLOCKING_CODES.any(
+				func(code: int) -> bool: return ball.statuses.has(code)):
+			return
+		# 原生以类型 9 消费受控单位的这一手，不执行攻击／技能，也不消耗专属增益。
+		var priority := int(ball["priority"]) > 0
+		_delay(ball)
+		if not priority:
+			_tick_statuses(actor, 9)
 
 
 func auto_action() -> Dictionary:
@@ -1065,8 +1075,8 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 ## 0–2 敌方、3–5 我方 编号，所以诱惑把目标在 `±3` 上翻边。
 ## `Battle_Delay_Proc` 的逐槽递减：id −3 → −2，3 → 2 → 1，其余（1／−2 等）直接清槽。
 ## `kind` 是行动类型（1 普攻、2 技能、3 防御）；槽 12／13 只在普攻后 tick，14–17 只在技能后 tick，
-## 25、27–30 在这里不 tick。
-const STATUS_TICK_OLD := [25, 27, 28, 29, 30]
+## 位掩码 `0x238000` 的位号以槽 12 为起点：27–29 与 33 不在这里 tick。
+const STATUS_TICK_OLD := [27, 28, 29, 33]
 
 func _tick_statuses(actor_index: int, kind: int) -> void:
 	if actor_index < 0 or actor_index >= balls.size() or balls[actor_index].is_empty():
@@ -1606,8 +1616,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		candidates = action_targets(action)
 	# 原生 `Battle_Delay_init` → `Battle_Delay_Proc`：出手前先 tick 主动状态槽。
 	# 技能（行动类型 2）只 tick 14–17，普攻（1）只 tick 12／13，其余槽两种都 tick；
-	# 25、27–30 在这条函数里不 tick（毒槽由 `Param_dmgPOISON` 自己递减）。
-	_tick_statuses(actor_index, 2 if action == "skill" else 3 if action == "guard" else 1)
+	# 27–29 与 33 不在这条函数里 tick；抢先行动绕过整次延迟，包括状态递减。
+	if int(ball["priority"]) == 0:
+		_tick_statuses(actor_index, 2 if action == "skill" else 3 if action == "guard" else 1)
 	var skill := action == "skill"
 	if skill and not skill_available(ball):
 		return {"ok": false, "error": "原技能冷却中或SP不足" if not ball.statuses.has(StatusEffect.Code.SEAL) else "技能被封印"}

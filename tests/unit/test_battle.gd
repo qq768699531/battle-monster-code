@@ -972,6 +972,61 @@ func test_skill_hit_uses_per_frame_code_for_recoil() -> void:
 	assert_eq(recoil, [30, 35, 35], "普通命中与后续 49 号命中分段消费施术者的伤害池")
 	assert_eq(int(battle.balls[3].hp), 9900)
 
+func test_control_statuses_skip_actions_and_expire() -> void:
+	for code: int in [2, 3, 4, 5, 6, 9, 10, 11, 24, 25, 26]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(limit: int) -> int: return limit - 1)
+		for ball: Dictionary in battle.balls:
+			ball.speed = 0
+		battle.balls[0].speed = 300
+		battle.balls[3].speed = 200
+		battle.balls[0].statuses[code] = {"stacks": 1, "remaining": 3}
+		battle.balls[0].statuses[12] = {"stacks": 1, "remaining": 1}
+		battle.balls[0].statuses[14] = {"stacks": 1, "remaining": 1}
+		battle.select_actor()
+		assert_eq([battle.actor, int(battle.balls[0].speed),
+			int(battle.balls[0].statuses[code].remaining)], [3, 100, 2],
+			"受控槽 %d 跳过行动并消费一次延迟" % code)
+		assert_true(battle.balls[0].statuses.has(12) and battle.balls[0].statuses.has(14),
+			"跳过行动不消耗普攻／技能专属增益")
+
+	var all_controlled := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	for ball: Dictionary in all_controlled.balls:
+		ball.statuses[25] = {"stacks": 1, "remaining": 1}
+	all_controlled.select_actor()
+	assert_false(all_controlled.balls[all_controlled.actor].statuses.has(25),
+		"全员变蛙时也能消费控制并选到已恢复者，不会永久卡住")
+
+
+func test_control_consumes_priority_without_ticking_and_keeps_non_control_buffs() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	for ball: Dictionary in battle.balls:
+		ball.speed = 0
+	battle.balls[0].speed = 300
+	battle.balls[3].speed = 200
+	battle.balls[0].priority = 100
+	battle.balls[0].designated_target = 3
+	battle.balls[0].statuses[24] = {"stacks": 1, "remaining": 3}
+	battle.select_actor()
+	assert_eq([battle.actor, int(battle.balls[0].priority),
+		int(battle.balls[0].statuses[24].remaining)], [3, 0, 2],
+		"抢先机会只清优先级，随后正常跳过才递减控制")
+	battle.balls[0].statuses = {
+		1: {"stacks": 1, "remaining": 3}, 7: {"stacks": 1, "remaining": 3},
+		12: {"stacks": 1, "remaining": 1}, 30: {"stacks": 1, "remaining": 3},
+		33: {"stacks": 1, "remaining": 1},
+	}
+	battle.balls[0].speed = 300
+	battle.select_actor()
+	assert_eq(battle.actor, 0, "混乱、封印、攻防增益不禁止整手行动")
+	battle._tick_statuses(0, 9)
+	assert_true(battle.balls[0].statuses.has(33) and
+		int(battle.balls[0].statuses[30].remaining) == 2,
+		"防御槽保留到受击清理，狂暴槽正常递减")
+
+
 ## 状态槽按行动 tick（原生 Battle_Delay_Proc）：3 → 2 → 1 → 清；12／13 只在普攻后、14–17 只在技能后。
 func test_status_ids_tick_per_action() -> void:
 	var battle = Battle.new(_battle_enemies(), _battle_party(),

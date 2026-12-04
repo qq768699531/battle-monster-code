@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 战斗状态图标：石化（槽 6）与中毒（槽 27–29）在 actor 上显隐。
 
 const ActorScene = preload("res://game/battle/combat/actor/actor.tscn")
+const PoseScene = preload("res://game/battle/presentation/pose/pose.tscn")
 
 
 func test_petrify_and_poison_icons_follow_statuses() -> void:
@@ -50,3 +51,40 @@ func test_icons_follow_the_pose_shift() -> void:
 	actor_like.present(ball, {})
 	assert_eq(actor_like.get_node("Statuses").position, Vector2(-5, 20),
 		"图标随位移横移，y 仍是原生的 +20")
+
+
+func test_transform_replaces_pose_and_restores_original_species() -> void:
+	var pose: Control = PoseScene.instantiate()
+	add_child_autofree(pose)
+	var ball := {"species": 49, "direction": 0, "statuses": {}}
+	for code: int in [24, 25, 26]:
+		ball.statuses = {code: {"stacks": 1, "remaining": 3}}
+		pose.present(ball, 99, 1.0, true, true)
+		assert_eq([pose.monster.playback_state().identity, pose.monster.playback_state().action],
+			["mon2/m_b_998_1", 0], "变蛙替身缺少请求动作时回待机")
+	ball.statuses.clear()
+	pose.present(ball, 0, 1.0, true)
+	assert_eq([pose.monster.playback_state().identity, int(ball.species)],
+		["mon2/m_b_049_1", 49], "解除变形恢复原外观，不修改实际物种")
+
+
+func test_transform_smoke_finishes_once_while_petrify_icon_loops() -> void:
+	var actor: Control = ActorScene.instantiate()
+	add_child_autofree(actor)
+	var ball := {"direction": 0, "hp": 10, "statuses": {
+		24: {"stacks": 1, "remaining": 3}, 6: {"stacks": 1, "remaining": 3},
+	}}
+	actor.present(ball, {})
+	var icons: Array[Node] = actor.status_icons.get_children()
+	for icon: Node2D in icons:
+		icon.set_manual(true)
+		icon.advance(10.0)
+	actor.present(ball, {})
+	assert_eq(_visible_icons(actor), 1, "变形烟雾播完隐藏，不误接技能增益图标或每帧重播")
+	for icon: Node2D in icons:
+		if icon.visible:
+			assert_eq([icon.playback_state().action, icon.playback_state().looped],
+				[8, true], "石化入场仍接循环图标")
+	ball.statuses[24].stacks = 2
+	actor.present(ball, {})
+	assert_eq(_visible_icons(actor), 2, "再次施加变形才重播烟雾")

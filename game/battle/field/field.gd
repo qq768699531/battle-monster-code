@@ -403,6 +403,8 @@ func present(balls: Array, poses: Array[Dictionary],
 			if int(shown.get("hp", 1)) <= 0 and not _deferred_graves.has(index):
 				shown = shown.duplicate()
 				shown["species"] = GRAVE_SPECIES
+				# 原生死亡动作优先于变蛙替身；这里只清表现副本，不改战斗状态。
+				shown["statuses"] = {}
 				# 墓碑朝向固定，不跟受击方自己的 direction 镜像。
 				shown["direction"] = 0
 				pose_state = {"action": AniAction.Clip.IDLE, "frame": 0}
