@@ -125,8 +125,8 @@ func present_record(species_id: int, level: int, details: Dictionary, presentati
 	_present_metric($Party, presentation.party_cost)
 	# 原生 `Menu_detailDrawAbil1`：BRAIN 取 `brain_current/brain_limit`、EXP 取
 	# `experience_current/experience_threshold`、FEEL 取 `feel_value/999`，FOOD 是单值。
-	# 三个占位常量只在调用方确实拿不到记录时兜底（当前只有战斗情报页的 EXP 一项），
-	# 不是首选画法——原生 `Menu_Abil_Draw1` 没有 `--` 分支，缺记录时画 `0`／`0/0`。
+	# 原生 `Menu_Abil_Draw1` 没有 `--` 分支，缺记录时画 `0`／`0/0`；
+	# 正常展示统一经 present() 传入成员指标，战斗情报也使用这条链路。
 	var metrics: Dictionary = presentation.get("metrics", {})
 	_present_ratio($Brain, metrics.get("brain_current"), metrics.get("brain_limit"), BRAIN_UNKNOWN)
 	_present_ratio($Experience, metrics.get("experience"), metrics.get("experience_threshold"),

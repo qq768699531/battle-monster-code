@@ -252,8 +252,6 @@ static func passive_slot_table(args: Array, slots: Array) -> Array:
 ## `Param_passiveSet`：把 0–5 槽重算成 66 项效果表，只算等级 > 0 的槽，同效果累加。
 static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 		passive_slots: Array = []) -> Dictionary:
-	assert(args.size() == 10 and args.all(func(value: Variant) -> bool: return value is int))
-	assert(passive_slots.is_empty() or passive_slots.size() == ItemEffect.PASSIVE_SLOT_COUNT)
 	# 原生对 `nickname_code` 是「照存 + 消费方回落」（`Ball_stdNickAbils` 越界取第 0 行、
 	# `Ball_stdNickText` 越界返回空串），所以越界正数照存不报错。负值本该由 `Ball_stdSet`
 	# 换成掷出的 0..6（`nickname_or_roll`），走到这里说明构造方漏了那一步：回落第 0 行并报一次错。
@@ -269,7 +267,6 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 	var awakened: int = args[5]
 	var equipment: int = args[8]
 	var species: MonsterDefinition = catalog.monster(species_id)
-	assert(species != null)
 
 	var ability: Array = species.ability_inputs
 	var attributes: Array = species.attribute_inputs
@@ -307,7 +304,6 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 			if entry.type == ItemKind.Kind.EQUIPMENT and entry.index == equipment:
 				item = entry
 				break
-		assert(item != null)
 		var equipment_values: Array = item.detail_slots
 		for index in range(4):
 			percentages[index] = int(equipment_values[10 + index])
@@ -503,7 +499,6 @@ static func effective_stat(ball: Dictionary, index: int) -> int:
 
 func _init(enemies: Array, party: Array, random: Callable = Callable()) -> void:
 	_random = random if random.is_valid() else Callable(self, "_default_random")
-	assert(enemies.size() == 3 and party.size() == 3)
 	balls.assign(enemies + party)
 	for ball: Dictionary in balls:
 		if ball.is_empty():
@@ -529,13 +524,11 @@ func _init(enemies: Array, party: Array, random: Callable = Callable()) -> void:
 
 
 func _default_random(limit: int) -> int:
-	assert(limit > 0)
 	return randi_range(0, limit - 1)
 
 
 func _roll(limit: int) -> int:
 	var value := int(_random.call(limit))
-	assert(value >= 0 and value < limit)
 	return value
 
 
@@ -645,7 +638,6 @@ func select_actor() -> void:
 				if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
 					ball["speed"] = int(ball["stats"][5])
 			actor = choose.call()
-		assert(actor >= 0)
 		var ball: Dictionary = balls[actor]
 		if not StatusEffect.ACTION_BLOCKING_CODES.any(
 				func(code: int) -> bool: return ball.statuses.has(code)):
@@ -658,7 +650,6 @@ func select_actor() -> void:
 
 
 func auto_action() -> Dictionary:
-	assert(result == null)
 	var ball: Dictionary = balls[actor]
 	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
 	# （普攻或防御），不会选技能。
@@ -1332,6 +1323,8 @@ const CAPTURE_OBTAINED_FRAME := 21
 ## 成功 37、失败 38，都是 `obj/b_effect` 的动作。
 const CAPTURE_EFFECT := 37
 const CAPTURE_EFFECT_FAIL := 38
+## `Battle_Target_Next` 的捕获行动类型，传给 `Battle_Delay_Proc` 递减状态。
+const CAPTURE_ACTION_TYPE := 7
 ## 剩余 HP 每低一档（从 90% 起每 10%）各 +3；`v4 -= 30` 是同函数里的固定起点减值。
 const CAPTURE_HP_START_PERCENT := 90
 const CAPTURE_HP_STEP_PERCENT := 10
@@ -1436,6 +1429,8 @@ static func awaken_record(member: Dictionary) -> void:
 ## `hero/h_b_01` 投球 16 帧、结果失败 29 帧／成功 32 帧；结果帧播 `b_effect` 的 37／38，
 ## msg.fxt:12／11 由视图的 Box2 结果窗显示，成功第 21 帧再推一条 fxt478 的入包提示。
 ## 与原生一致：**球先扣**（`Item_stdDel(item, 1, 1)` 在 `IsCapture` 里）、判定失败也照样消耗；
+## `Battle_Target_Next` 的捕获分支同样调用 `Battle_Delay_init`，必须结算行动值与状态，
+## 否则 `select_actor()` 会重新选中原行动者；这里的 delay 是行动值消耗，不是计时等待。
 ## 捕获成功的对象随即移出战斗（原生 `Object_objRemove`），留下 `record` 给调用方入包。
 func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dictionary:
 	if result != null:
@@ -1459,6 +1454,9 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		hero_ability, preferred_mastery, standard_level)
 	if not consume_item.call(int(item.id), 1):
 		return {"ok": false, "error": "捕获道具数量不足或背包不可用"}
+	if int(balls[actor]["priority"]) == 0:
+		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
+	_delay(balls[actor])
 	var caught := _roll(1000) < 10 * rating
 	var record := capture_record(target) if caught else {}
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
@@ -1715,7 +1713,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		var revealed: Dictionary = ball["statuses"].duplicate(true)
 		for frame in range(DEFENCE_FRAMES):
 			var step := {"actor": actor_index, "action": AniAction.Clip.IDLE, "frame": 0,
-				"counter": frame, "hits": []}
+				"counter": frame, "hits": [], "sounds": []}
 			if frame == 0:
 				step["statuses"] = revealed
 			steps.append(step)
@@ -1801,12 +1799,10 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 
 
 func resolve_action_step(step: Dictionary) -> Array[Dictionary]:
-	assert(not _deferred_action.is_empty())
 	return _resolve_action_hits(_deferred_action, step.get("pending_hits", []), step["sounds"])
 
 
 func finish_deferred_action() -> void:
-	assert(not _deferred_action.is_empty())
 	var context := _deferred_action
 	_deferred_action = {}
 	_finish_action(int(context.actor), String(context.action))

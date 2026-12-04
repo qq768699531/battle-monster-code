@@ -1,5 +1,6 @@
 extends Control
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 ## 精灵立绘组件：自己持有 `Hero`／`Monster` 两个 ANI 层与边框，谁把这份场景放进页面，
 ## 谁就在自己的渲染里调 `present_request()`。不再由 STATUS 页或菜单宿主跨页面驱动。
 ##
@@ -81,9 +82,10 @@ static func member_request(host: Control, member_index: int) -> Dictionary:
 		return {}
 	var species_id: int = args[0]
 	var base_species := species_id % 1000
-	var form := 2 if species_id > 999 else 1
-	var path := "mon2/m_b_%03d_%d" % [base_species, form]
-	var offset: Vector2 = host.portrait_offset(base_species, form - 1)
+	# 战斗快照和队伍记录的物种号保留基础号，觉醒档单独存于 nativeArguments[2]。
+	var form := 2 if species_id > 999 or (args.size() > 2 and args[2] == 1) else 1
+	var path := MonsterAnimation.battle_identity(base_species + (1000 if form == 2 else 0))
+	var offset: Vector2 = host.portrait_offset(base_species, int(path.ends_with("_2")))
 	layers.append({"path": path, "action": 0, "direction": 0,
 		"offset": Vector2(offset.x, -offset.y)})
 	return {"key": "member:%d:%s" % [member_index, path], "layers": layers, "monster": true}

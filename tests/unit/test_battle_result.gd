@@ -1,11 +1,69 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 战斗结算（`Battle_Win`）的掉落列表滚动：原生 `Battle_Win_mKeyPressed` 子状态 2 用
+## 战斗情报复用与战斗结算（`Battle_Win`）的掉落列表滚动：原生 `Battle_Win_mKeyPressed` 子状态 2 用
 ## 上／下（−1／−2）改 `BattleData.transition_parameter_bits`，三行可视、共 `items − 3`
 ## 个滚动位；左右键不参与。
 
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const InfoScene = preload("res://game/battle/presentation/info/info.tscn")
+const PartyPresentationHost = preload("res://game/menu/party/party_presentation_host.gd")
+const Presentation = preload("res://game/battle/presentation/presentation.gd")
+const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
+const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
+
+
+func test_battle_info_reuses_party_detail_with_live_read_only_values() -> void:
+	var info: Control = InfoScene.instantiate()
+	add_child_autofree(info)
+	assert_true(info is PartyPresentationHost, "战斗情报使用共用详情数据宿主，不替换详情窗口脚本")
+	if not info is PartyPresentationHost:
+		return
+	var presentation := Presentation.new(AssetCatalog)
+	var ball := Battle.make_ball(presentation.catalog,
+		[93, 41, -1, 0, 0, 0, 0, 0, -1, -1], 1)
+	var member := {"experience": 321, "feel": 42, "food": 67, "brainCurrent": 0}
+	MemberState.bind(ball, member)
+	ball.hp = 123
+	ball.sp = 2
+	ball.speed = 77
+	ball.stats[0] = 999
+	assert_true(info.open_monster(ball, presentation))
+	assert_eq(info.detail.scene_file_path,
+		"res://game/menu/party/party_detail/party_detail.tscn", "直接组合共用详细情报窗口")
+	assert_eq([info._details.ball.hp, info._details.ball.sp, info._details.ball.speed,
+		info._details.ball.stats[0], info.story_progress.monsters[0].experience,
+		info.story_progress.monsters[0].feel], [123, 2, 77, 999, 321, 42],
+		"详情使用本手战斗数值和持久记录，不重算成另一份属性")
+	info.detail.window.stop_transition()
+	info.handle_key("ArrowRight")
+	info.handle_key("0")
+	assert_eq([info.selected_party_detail_skill, info.party_equipment_display_open,
+		ball.hp, ball.sp, member.experience, member.feel], [1, true, 123, 2, 321, 42],
+		"技能与装备切换交给共用详情，不修改战斗或存档")
+	watch_signals(info)
+	info.handle_key("Escape")
+	await wait_until(func() -> bool: return not info.visible, 1.0)
+	assert_false(info.party_details_open, "收窗后退出情报状态")
+	assert_signal_emitted(info, "closed", "复用窗口关闭后仍通知战斗宿主")
+
+
+func test_battle_info_keeps_awakened_wild_monster_portrait() -> void:
+	var info: Control = InfoScene.instantiate()
+	add_child_autofree(info)
+	assert_true(info is PartyPresentationHost)
+	if not info is PartyPresentationHost:
+		return
+	var presentation := Presentation.new(AssetCatalog)
+	for expected: Array in [[9, "mon2/m_b_009_2"], [93, "mon2/m_b_093_1"]]:
+		var ball := Battle.make_ball(presentation.catalog,
+			[expected[0], 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+		var before := ball.duplicate(true)
+		info.open_monster(ball, presentation)
+		var portrait := StatusPortrait.member_request(info, 0)
+		assert_eq(portrait.layers[1].path, expected[1],
+			"野生精灵没有队伍记录，共用立绘请求仍沿用战斗形态资源选择")
+		assert_eq(ball, before, "查看情报不为野生精灵补写存档字段")
 
 
 class StubBattle extends RefCounted:

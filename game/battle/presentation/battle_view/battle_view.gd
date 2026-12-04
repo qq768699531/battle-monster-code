@@ -857,7 +857,7 @@ func _target_accepted(index: int) -> void:
 	phase = "target"
 	if selected_action == "info":
 		phase = "info"
-		$Info.open_monster(MemberState.snapshot(battle.balls[target]), _presentation)
+		$Info.open_monster(battle.balls[target], _presentation)
 		_refresh_display()
 	elif selected_action == "capture":
 		_run_capture()

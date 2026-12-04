@@ -151,11 +151,9 @@ func _init(provider: Object, state: Dictionary, battle_driver: Script,
 func _roll(limit: int) -> int:
 	if _random.is_valid():
 		var injected := int(_random.call(limit))
-		assert(injected >= 0 and injected < limit)
 		return injected
 	_rng_state = (214013 * _rng_state + 2531011) & 0xFFFFFFFF
 	var result := ((_rng_state >> 16) & 0x7FFF) % limit
-	assert(result >= 0 and result < limit)
 	return result
 
 

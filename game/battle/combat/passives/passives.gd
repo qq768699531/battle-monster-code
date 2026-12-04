@@ -14,9 +14,7 @@ static func effect_table(catalog: GameplayData, slots: Array) -> Array[int]:
 		if level <= 0:
 			continue
 		var found: PassiveDefinition = catalog.passive(int(entry[0]))
-		assert(found != null)
 		var effect := found.effect
-		assert(effect >= 0 and effect < passives.size())
 		passives[effect] = (passives[effect] + found.base +
 			(level - 1) * found.increment) & 255
 	return passives

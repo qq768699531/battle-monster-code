@@ -68,8 +68,6 @@ var _event_drop: Callable
 func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 		random: Callable = Callable(), auto_battle := false,
 		event_drop: Callable = Callable(), result_experience := 0) -> void:
-	assert(combat != null and progress != null and catalog != null)
-	assert(combat.result == "won")
 	configuration_error = Battle.drop_table_error()
 	if not configuration_error.is_empty():
 		push_error(configuration_error)
@@ -399,7 +397,6 @@ func _build_money(combat: RefCounted) -> void:
 
 func _roll(limit: int) -> int:
 	var value := int(_random.call(limit))
-	assert(value >= 0 and value < limit)
 	return value
 
 

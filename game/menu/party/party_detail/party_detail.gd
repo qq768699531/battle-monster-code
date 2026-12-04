@@ -1,5 +1,5 @@
 extends Control
-## 队伍与只读精灵检查器共用的详细情报窗口；资料、技能与装备使用同一份布局和渲染。
+## 队伍、战斗与只读精灵检查器共用的详细情报窗口；资料、技能与装备使用同一份布局和渲染。
 
 @onready var window: Control = $Window
 @onready var monster: Control = %Monster
@@ -66,12 +66,16 @@ func toggle_equipment() -> void:
 
 
 func _render_party_detail() -> void:
-	window.set_title(host._menu_text(153))
-	_portrait.present_request(host,
-		StatusPortrait.member_request(host, host.selected_party_member_index))
 	var member: Dictionary = host.story_progress.monsters[host.selected_party_member_index]
 	var details: Dictionary = host.Menu.native_member_details(host.story_progress,
 		host.gameplay_catalog, host.selected_party_member_index)
+	present(member, details)
+
+
+func present(member: Dictionary, details: Dictionary) -> void:
+	window.set_title(host._menu_text(153))
+	_portrait.present_request(host,
+		StatusPortrait.member_request(host, host.selected_party_member_index))
 	_error.visible = not details.get("ok", false)
 	monster.visible = not _error.visible
 	if _error.visible:

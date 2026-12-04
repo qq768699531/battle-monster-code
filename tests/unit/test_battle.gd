@@ -402,6 +402,39 @@ func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
 	assert_eq(battle.turns, 1, "行动结束后才推进回合")
 
 
+func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void:
+	var outcomes: Array[int] = [999, 0]
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return outcomes.pop_front() if limit == 1000 else limit - 1)
+	battle.allow_flee = true
+	for ball: Dictionary in battle.balls:
+		ball.speed = 50
+		ball.priority = 0
+		ball.passives[65] = 0
+	battle.balls[3].speed = 200
+	battle.balls[4].speed = 150
+	battle.balls[5].speed = 100
+	battle.select_actor()
+	var inventory := {"5000": 2}
+	var consume := func(_id: int, count: int) -> bool:
+		if inventory["5000"] < count:
+			return false
+		inventory["5000"] -= count
+		return true
+	var item := {"id": 5000, "type": 5, "index": 0}
+	var first: Dictionary = battle.capture(item, 0, consume)
+	assert_eq([first.ok, first.caught, int(first.steps[0].actor),
+		battle.turns, battle.actor, inventory["5000"], int(battle.balls[3].speed)],
+		[true, false, 3, 1, 4, 1, 0], "首次失败扣球并消耗行动，轮到下一只我方精灵")
+	var second: Dictionary = battle.capture(item, 0, consume)
+	assert_eq([second.ok, second.caught, int(second.steps[0].actor),
+		battle.turns, battle.actor, inventory["5000"], battle.balls[0].is_empty()],
+		[true, true, 4, 2, 5, 0, true], "下一只精灵重新判定捕获，不沿用失败结果")
+	var exhausted: Dictionary = battle.capture(item, 1, consume)
+	assert_eq([exhausted.ok, battle.turns, battle.actor, int(battle.balls[5].speed)],
+		[false, 2, 5, 100], "背包不足、未执行捕获时不消耗行动")
+
+
 func _action_sounds(species: int, kind: String, force_miss: bool) -> Array:
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -1392,3 +1425,12 @@ func test_guard_holds_the_defence_state_and_reveals_its_slot_at_once() -> void:
 	assert_true(guard.steps[0].get("statuses", {}).has(StatusEffect.Code.DEFENCE)
 		and not guard.steps[1].has("statuses"),
 		"防御槽在状态入场时写好，图标从第 0 步就在")
+	var deferred := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	deferred.actor = 3
+	var pending: Dictionary = deferred.act("guard", 0, {}, {}, true)
+	assert_true(pending.ok and pending.steps[0].has("sounds"),
+		"延迟防御步骤提供音效字段")
+	assert_true(deferred.resolve_action_step(pending.steps[0]).is_empty(),
+		"延迟防御步骤可安全通过命中结算")
+	deferred.finish_deferred_action()

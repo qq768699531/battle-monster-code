@@ -3,6 +3,13 @@
 [ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="layout"]
 [ext_resource type="Script" path="res://game/battle/presentation/info/info.gd" id="script"]
 
-[node name="Info" instance=ExtResource("layout")]
+[node name="Info" type="Control"]
+visible = false
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
 script = ExtResource("script")
 
+[node name="Detail" parent="." instance=ExtResource("layout")]
+
+[connection signal="closed" from="Detail" to="." method="_on_closed"]

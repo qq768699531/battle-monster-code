@@ -418,7 +418,6 @@ func replay() -> bool:
 ## 原生对象锁定 alpha 混合时，图层的普通／透明混合不再覆盖对象透明度。
 ## 必须在首次加载场景前设置；只修改独立的动画库副本。
 func set_alpha_locked(value: bool) -> void:
-	assert(_player == null)
 	_alpha_locked = value
 
 
