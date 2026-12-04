@@ -1184,12 +1184,14 @@ func test_save_admission_follows_tutorial() -> void:
 	assert_true(story.save_admitted(), "进事件 3（教程完成）后才允许存档")
 
 
-func test_island_save_preserves_the_map_and_position() -> void:
+func test_island_save_updates_progress_without_overwriting_saved_location() -> void:
 	var progress := Story.initial_progress(0, 2)
 	progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
-	var story := _story(_provider([]), progress)
-	var island_rules: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
-	Story.place_hero(story.progress, island_rules.map_first, Vector2i(15, 13))
+	progress["camera"] = {"x": 4, "y": 5}
+	progress["monsters"] = [{"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "experience": 0, "hp": 1, "sp": 0}]
+	var story := _story(_provider([]), progress.duplicate(true))
+	progress = story.stable_state()
 	var directory := "user://island-save-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
@@ -1197,16 +1199,37 @@ func test_island_save_preserves_the_map_and_position() -> void:
 	var field := FieldRuntime.new()
 	field.story = story
 	field._store = store
-	assert_eq(field._commit_save(), OK, "未知岛允许通过野外的统一出口写盘")
-	var loaded: Dictionary = store.load_slot(0)
-	assert_eq([loaded.status, loaded.progress.get("mapId"), loaded.progress.get("player")],
-		["ready", island_rules.map_first, {"x": 15, "y": 13}], "读档保留岛图和落点")
+	assert_eq(store.save(0, progress), OK)
+	var expected := progress.duplicate(true)
+	var island_rules: IslandRulesConfig = AssetCatalog.island_rules as IslandRulesConfig
+	for map_id: int in [island_rules.map_first, island_rules.map_last, island_rules.interior_map_id]:
+		Story.place_hero(story.progress, map_id, Vector2i(15, 13))
+		story.progress["music"] = 2
+		story.progress["inventory"] = {"1003": map_id}
+		story.progress["monsters"][0]["experience"] += 1
+		expected["inventory"] = {"1003": map_id}
+		expected["monsters"][0]["experience"] += 1
+		var live: Dictionary = story.stable_state()
+		assert_eq(field._commit_save(), OK, "岛群与岛内民居均可保存角色数据")
+		var loaded: Dictionary = store.load_slot(0)
+		assert_eq(loaded.progress, expected, "角色数据更新，地图／演员／镜头／曲目沿用原槽")
+		assert_eq(story.stable_state(), live, "存档不传送正在岛上游玩的角色")
+		story.progress["parameter"]["moneyBalance"] += 1
+		expected["parameter"]["moneyBalance"] += 1
+		field._save_from_event()
+		assert_eq(store.load_slot(0).progress, expected, "岛上自动存档同样保留原位置")
 	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT
 	assert_true(field.save_blocked(), "岛上仍受教程门槛约束")
 	story.progress["eventId"] = Story.TUTORIAL_LAST_EVENT + 1
 	story.running = true
 	assert_true(field.save_blocked(), "岛上仍不能保存不稳定的剧情状态")
+	story.running = false
+	Story.place_hero(story.progress, 0, Vector2i(9, 10))
+	assert_eq(field._commit_save(), OK)
+	assert_eq(store.load_slot(0).progress, story.stable_state(), "离岛后恢复保存当前位置")
 	store.delete_slot(0)
+	Story.place_hero(story.progress, island_rules.map_first, Vector2i(15, 13))
+	assert_eq(field._commit_save(), ERR_DOES_NOT_EXIST, "原槽缺失时明确失败，不生成岛上存档")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
 	field.free()
 	story.dispose()

@@ -432,6 +432,24 @@ static func is_island_map(map_id: int) -> bool:
 	return map_id >= rules.map_first and map_id <= rules.map_last
 
 
+## 存档位置保护也覆盖岛内民居；宝箱位图仍只用 `is_island_map()` 的岛群范围。
+static func is_island_location(map_id: int) -> bool:
+	return is_island_map(map_id) or map_id == _island_config().interior_map_id
+
+
+## 岛上只更新角色进度；地图、演员、镜头和曲目必须一起沿用原槽，避免读档混入岛上现场。
+## 手动／自动存档与宝箱事务共用；不修改现场快照或原槽。
+static func with_saved_location(state: Dictionary, saved: Dictionary) -> Dictionary:
+	var result := state.duplicate(true)
+	for key: String in ["mapId", "player", "actors", "camera", "music"]:
+		if saved.has(key):
+			var value: Variant = saved[key]
+			result[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+		else:
+			result.erase(key)
+	return result
+
+
 ## 未知岛每日货架：装备 5 件（道具第 2 组）+ 技能书 5 件（第 4 组）。
 ## 原生存的是组内索引（`Item_stdSet(group, index)`，空位 0xFF），本工程库存放道具 id
 ## （= `type * 1000 + index`），与背包／商店同一套键。`roll` 收一个上限、返回 0..limit-1，

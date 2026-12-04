@@ -2833,16 +2833,8 @@ func prepare_island_box(saved: Dictionary, map_id: int, tile: Vector2i,
 	preview.dispose()
 	if not result.get("ok", false):
 		return result
-	var base := live.duplicate(true)
-	for key in ["mapId", "player", "actors", "camera", "music"]:
-		if saved.has(key):
-			base[key] = saved[key].duplicate(true) if saved[key] is Dictionary or saved[key] is Array \
-				else saved[key]
-			rewarded[key] = base[key].duplicate(true) if base[key] is Dictionary or base[key] is Array \
-				else base[key]
-		else:
-			base.erase(key)
-			rewarded.erase(key)
+	var base := Story.with_saved_location(live, saved)
+	rewarded = Story.with_saved_location(rewarded, saved)
 	return {"ok": true, "base": base, "rewarded": rewarded,
 		"item": drop.item, "added": result.added}
 
@@ -3039,7 +3031,7 @@ func _enter_warp(warp: Dictionary) -> bool:
 	return true
 
 
-## 野外存档的唯一准入门；原生 `Game_saveSAVE` 不按地图限制存档，未知岛也可保存。
+## 野外存档的唯一准入门；未知岛也可保存，但落盘位置由 `_persist_state()` 保留原槽。
 ## - 教程门：原生在 `ParamData.current_event_resource_id <= 2`（剧情还没推进到 3 号事件之后）时
 ##   拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38「现在无法存档」、
 ##   `Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
@@ -3088,7 +3080,23 @@ func _commit_save() -> int:
 	if save_blocked():
 		return ERR_BUSY
 	var state: Dictionary = story.stable_state()
-	return _store.save(int(state.slot), state)
+	return _persist_state(state)
+
+
+## 岛上手动／自动存档只更新角色数据；位置沿用磁盘上的上次存档，不改变正在游玩的现场。
+## 原槽缺失、损坏或已在岛内时明确失败，不猜一个岛外落点。
+func _persist_state(state: Dictionary) -> int:
+	var slot := int(state["slot"])
+	if Story.is_island_location(int(state["mapId"])):
+		var saved: Dictionary = _store.load_slot(slot)
+		if saved.status == "error":
+			return int(saved.error)
+		if saved.status != "ready":
+			return ERR_DOES_NOT_EXIST
+		if Story.is_island_location(int(saved.progress["mapId"])):
+			return ERR_INVALID_DATA
+		state = Story.with_saved_location(state, saved.progress)
+	return _store.save(slot, state)
 
 
 ## 原生 `Field_Basic_mKeyPressed`：HELP 键（-10）先过
@@ -3856,14 +3864,10 @@ func _save_from_event(snapshot: Dictionary = {}) -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
-	# 岛图不经此出口写盘，避免把整槽位置改成岛图；宝箱事务单独保存原位置和奖励快照。
-	var map_id := int(snapshot["mapId"] if not snapshot.is_empty() else story.progress["mapId"])
-	if Story.is_island_map(map_id):
-		return
 	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
-	var error: int = _store.save(int(state["slot"]), state)
+	var error: int = _persist_state(state)
 	if error != OK:
 		note = "原指令 34 的自动存档失败：%s；原存档保留。" % error_string(error)
 
