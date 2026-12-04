@@ -21,8 +21,10 @@ extends RefCounted
 ##
 ## 本地替身口径（唯一与原生不同处）：原生由服务端按属性／种类／页／排序分页回包；本地服务
 ## 一次按参数算好再回，所以请求就是原生那组参数（`attr`／`species`／`page`／`limit`／`sort`），
-## 客户端不做二次筛选。列表页的「0 键详情」（原生 `Menu_Monster_DrawDetail`）没有移植：
-## 那份只读详情窗与队伍页的 `party_detail` 是同一个原生组件，市场这里不需要它也能完成交易。
+## 客户端不做二次筛选。出售列表的「0 键详情」直接复用队伍的 party_detail：
+## 保留挂单记录快照，详情输入交给视图，收窗完成前不允许操作下方列表。
+
+signal detail_key_pressed(key: int)
 
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -46,6 +48,8 @@ enum SellSubstate {
 	PRICE,
 	CONFIRM,
 }
+## 收窗信号只标记待提交；上架请求由 run() 生成，保持窗口状态与提交时序一致。
+enum PriceTransition { NONE, OPENING, CLOSING, SUBMITTING, READY_TO_SUBMIT }
 ## 确认框接受后执行的动作。
 enum Confirm {
 	NONE,
@@ -92,9 +96,13 @@ var waiting := false
 # 那里不能读存档。
 var sell_substate := SellSubstate.BROWSE
 var sell_slots: Array = []
+## 完整选择窗所需的只读存档快照，与候选列表一起重建，不在 paint 时读取存档。
+var sell_progress: Dictionary = {}
 var sell_cursor := 0
+var sell_equipment := false
 var sell_price := 0
 var sell_price_cursor := 0
+var sell_price_transition := PriceTransition.NONE
 ## 价格确认框的光标：0 是、1 否。
 var sell_confirm := 0
 ## 已从球袋取出、等着回包的记录（成功就清掉，失败原样放回）。
@@ -119,6 +127,7 @@ var my_rows: Array = []
 var my_cursor := 0
 var my_page := 1
 var my_total := 0
+var mine_detail_open := false
 
 ## 确认框正文的消息 id（0 = 没有确认框）、接受后的动作与被操作的那条记录 id。
 var modal_id := 0
@@ -136,9 +145,12 @@ func reset() -> void:
 	waiting = false
 	sell_substate = SellSubstate.BROWSE
 	sell_slots = []
+	sell_progress = {}
 	sell_cursor = 0
+	sell_equipment = false
 	sell_price = 0
 	sell_price_cursor = 0
+	sell_price_transition = PriceTransition.NONE
 	sell_confirm = 0
 	money = 0
 	attr = 0
@@ -155,6 +167,7 @@ func reset() -> void:
 	my_cursor = 0
 	my_page = 1
 	my_total = 0
+	mine_detail_open = false
 	modal_id = 0
 	modal_action = Confirm.NONE
 	modal_subject = ""
@@ -180,8 +193,11 @@ func open_market(context: RefCounted) -> void:
 	_refresh_money(context)
 
 
-## 每帧收尾：确认框收完（相位 −4）才清本模块的框状态；相位本身由 `runtime_state` 归零。
+## 动画回调排队的上架请求在逻辑帧内生成；确认框相位仍由 `runtime_state` 归零。
 func run(context: RefCounted) -> void:
+	if sell_price_transition == PriceTransition.READY_TO_SUBMIT:
+		sell_price_transition = PriceTransition.NONE
+		_submit_listing(context)
 	if context.modal_state == -4:
 		modal_id = 0
 		modal_action = Confirm.NONE
@@ -197,6 +213,9 @@ func take_notices() -> Array[int]:
 func dispatch(context: RefCounted, key: int) -> void:
 	# 确认框开着时键全归 `dispatch_modal`（宿主已先分流），等回包时整页吞键。
 	if modal_id != 0 or waiting:
+		return
+	if mine_detail_open:
+		detail_key_pressed.emit(key)
 		return
 	match page:
 		Page.LIST:
@@ -252,12 +271,16 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 			# 原生进属性页不发请求：6 格是静态的代表怪，点 OK 才查该属性的挂单价。
 			attr = 0
 			page = Page.BUY_ATTR
+			context.window_state = 1
+			context._clear_input()
 		2:
 			_send(context, "market-mine", {"page": 1, "limit": SELL_PAGE_SIZE, "sort": SORT_DEFAULT})
 
 
 ## 出售选择页（原生 `Online_Auction_Sell_Item_mKeyPressed`）。
 func _dispatch_sell_item(context: RefCounted, key: int) -> void:
+	if sell_price_transition != PriceTransition.NONE:
+		return
 	match sell_substate:
 		SellSubstate.BROWSE:
 			_sell_browse(context, key)
@@ -272,6 +295,10 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 		page = Page.LIST
 		selected = 0
 		context.window_state = 1
+		context._clear_input()
+		return
+	if key == Layout.PanelKey.MIDDLE:
+		sell_equipment = not sell_equipment
 		context._clear_input()
 		return
 	var count := sell_slots.size()
@@ -292,10 +319,34 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 		sell_price_cursor = 0
 		sell_confirm = 0
 		sell_substate = SellSubstate.PRICE
+		sell_price_transition = PriceTransition.OPENING
 		context._clear_input()
 
 
-## 输价子状态：数字逐位追加（上限 20000），BACK 退一位／清空，OK 进是/否确认。
+func _close_sell_price(context: RefCounted, submit := false) -> void:
+	sell_price_transition = PriceTransition.SUBMITTING if submit else PriceTransition.CLOSING
+	context._clear_input()
+
+
+## 由视图转发通用窗口的 animation_finished；本模块不另设动画计时器。
+func finish_price_transition(context: RefCounted, opened: bool) -> void:
+	if not open or page != Page.SELL_ITEM:
+		return
+	if opened:
+		if sell_price_transition == PriceTransition.OPENING:
+			sell_price_transition = PriceTransition.NONE
+			context._clear_input()
+		return
+	if sell_price_transition not in [PriceTransition.CLOSING, PriceTransition.SUBMITTING]:
+		return
+	var submit := sell_price_transition == PriceTransition.SUBMITTING
+	sell_price_transition = PriceTransition.READY_TO_SUBMIT if submit else PriceTransition.NONE
+	sell_substate = SellSubstate.BROWSE
+	context._clear_input()
+
+
+## 输价子状态：数字逐位追加（上限 20000），BACK 退一位／空值取消，OK 进是/否确认。
+## 触摸确认键先切入确认阶段；硬件方向键仍只移动数字键盘光标。
 func _sell_price(context: RefCounted, key: int) -> void:
 	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
 		sell_price_cursor = NumberPad.move(sell_price_cursor, key)
@@ -312,36 +363,42 @@ func _sell_price(context: RefCounted, key: int) -> void:
 		if sell_price > 0:
 			sell_price = int(sell_price / 10)
 		else:
-			sell_substate = SellSubstate.BROWSE
+			_close_sell_price(context)
 		context._clear_input()
 		return
-	if key == TouchCode.Key.OK:
-		sell_confirm = 0
+	if key in [TouchCode.Key.OK, TouchCode.Pad.UP, TouchCode.Pad.DOWN,
+			TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+		if key == TouchCode.Pad.RIGHT:
+			sell_confirm = 1
+		elif key == TouchCode.Pad.LEFT:
+			sell_confirm = 0
 		sell_substate = SellSubstate.CONFIRM
 		context._clear_input()
 
 
-## 价格确认子状态：左右切是/否，OK 提交（否回输价，价 0 提示 283）。
+## 价格确认子状态：左右切是/否，上下回数值行；否／CLR 关框，价 0 提示 283。
 func _sell_confirm(context: RefCounted, key: int) -> void:
-	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		sell_substate = SellSubstate.PRICE
+		context._clear_input()
+		return
+	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		sell_confirm = 1 - sell_confirm
 		context._clear_input()
 		return
 	if key == TouchCode.Key.BACK:
-		sell_substate = SellSubstate.PRICE
-		context._clear_input()
+		_close_sell_price(context)
 		return
 	if key != TouchCode.Key.OK:
 		return
 	if sell_confirm != 0:
-		sell_substate = SellSubstate.PRICE
-		context._clear_input()
+		_close_sell_price(context)
 		return
 	if sell_price <= 0:
 		notices.append(Msg.Id.MARKET_PRICE_PROMPT)
 		context._clear_input()
 		return
-	_submit_listing(context)
+	_close_sell_price(context, true)
 
 
 ## 上架请求只携带槽位下标；宿主在发送前持久化取出精灵和事务记录。
@@ -371,7 +428,8 @@ func _dispatch_buy_attr(context: RefCounted, key: int) -> void:
 		_send(context, "market-prices", {"attr": attr + 1})
 
 
-## 种类页（原生 `Online_Auction_Buy_Kind_mKeyPressed`）：上下选 17 格，OK 进列表（无挂单提示 289）。
+## 种类页：报价只是查询时的快照，OK 必须重查挂单；只有服务端确认列表为空才提示 289，
+## 避免属性页返回重进或新增挂单时，用缓存的零报价误判库存。
 func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
 		page = Page.BUY_ATTR
@@ -383,9 +441,6 @@ func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 		_sync_kind_scroll()
 	elif key == TouchCode.Key.OK:
 		var species := attr * GROUP_SIZE + kind_cursor
-		if int(kind_prices.get(species, 0)) <= 0:
-			notices.append(Msg.Id.MARKET_EMPTY)
-			return
 		listing_species = species
 		listing_cursor = 0
 		sort_value = SORT_DEFAULT
@@ -435,6 +490,14 @@ func _dispatch_buy_list(context: RefCounted, key: int) -> void:
 ## 出售列表（原生 `Online_Auction_Sell_List_mKeyPressed`）：上下选、左右翻页、
 ## OK 开确认（未售 299 / 已售 300）、BACK 回主菜单。
 func _dispatch_sell_list(context: RefCounted, key: int) -> void:
+	if key == Layout.PanelKey.MIDDLE and not my_rows.is_empty():
+		var member: Variant = my_rows[my_cursor].get("monster")
+		if not member is Dictionary or member.is_empty():
+			pending_error = {"message": "挂单未提供完整精灵记录，无法查看详细情报。"}
+			return
+		mine_detail_open = true
+		context._clear_input()
+		return
 	if key == TouchCode.Key.BACK:
 		page = Page.LIST
 		selected = 2
@@ -462,6 +525,14 @@ func _dispatch_sell_list(context: RefCounted, key: int) -> void:
 		_ask(context, Msg.Id.MARKET_CANCEL_CONFIRM, Confirm.CANCEL, identifier, 1)
 
 
+func finish_mine_detail(context: RefCounted) -> void:
+	if not mine_detail_open:
+		return
+	mine_detail_open = false
+	context.window_state = 1
+	context._clear_input()
+
+
 ## 回包落位。服务端错误只在其业务分支里能对上原生消息，其余交宿主开通用详情窗。
 func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
 	var ok := status >= 200 and status < 300
@@ -483,6 +554,10 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			if not _apply_list(payload):
 				pending_error = {"message": "市场列表响应格式无效。"}
 				context.window_state = 1
+				return
+			if page == Page.BUY_KIND and listing_total == 0:
+				kind_prices.erase(listing_species)
+				notices.append(Msg.Id.MARKET_EMPTY)
 				return
 			listing_cursor = 0
 			page = Page.BUY_LIST
@@ -555,6 +630,7 @@ func _finish_listing(context: RefCounted, ok: bool, payload: Dictionary) -> void
 	if not error.is_empty() and pending_error.is_empty():
 		pending_error = {"message": error}
 	sell_substate = SellSubstate.BROWSE
+	sell_price_transition = PriceTransition.NONE
 	sell_price = 0
 	sell_confirm = 0
 
@@ -667,21 +743,23 @@ func _open_sell_item(context: RefCounted) -> void:
 		context.set_warning(1, error)
 		return
 	sell_cursor = 0
+	sell_equipment = false
 	sell_price = 0
 	sell_confirm = 0
 	sell_substate = SellSubstate.BROWSE
 	page = Page.SELL_ITEM
+	context.window_state = 1
 	context._clear_input()
 
 
 ## 球袋 → 只读取景：`index` 是 `progress.monsters` 的下标，上架按它取出这只。
-## 球图标／品级／装备标记就是原生 `Menu_Party_DrawBall` 的三个输入，由状态机算好交给
-## `SlotGrid` 的绘制回调，页面不解物种、不查品级。
+## 候选列表与完整资料快照保持同一版本，显示由共用精灵选择窗负责。
 func _rebuild_sell_slots(progress: Dictionary) -> String:
 	var result := build_ball_slots(progress)
 	if not result.ok:
 		return result.error
 	sell_slots = result.slots
+	sell_progress = progress.duplicate(true)
 	sell_cursor = clampi(sell_cursor, 0, maxi(sell_slots.size() - 1, 0))
 	return ""
 
@@ -749,7 +827,7 @@ func _kind_rows() -> Array:
 	return result
 
 
-## 服务端回包的一页记录 → 页面用的行数据（只留绘制与购买需要的字段）。
+## 服务端回包的一页记录 → 页面用的行数据；出售挂单保留独立精灵快照供通用详情窗展示。
 static func _rows(payload: Dictionary, buying: bool) -> Variant:
 	var normalized: Dictionary = Story.normalize_integer_types(payload)
 	var listings: Variant = normalized.get("listings")
@@ -787,6 +865,8 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 			"brain_current": monster.brainCurrent,
 			"brain_limit": monster.brainLimit,
 		}
+		if not buying:
+			row["monster"] = monster.duplicate(true)
 		result.append(row)
 	return {"rows": result, "total": total, "page": page_number}
 
@@ -832,10 +912,15 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_modal": modal_id,
 		"network_market_sell_substate": sell_substate,
 		"network_market_sell_price_open": sell_substate != SellSubstate.BROWSE,
+		"network_market_sell_price_transitioning": sell_price_transition != PriceTransition.NONE,
+		"network_market_sell_price_closing": sell_price_transition in \
+			[PriceTransition.CLOSING, PriceTransition.SUBMITTING],
 		"network_market_sell_confirming": sell_substate == SellSubstate.CONFIRM,
 		"network_market_sell_slots": sell_slots.duplicate(true) \
 			if open and page == Page.SELL_ITEM else [],
 		"network_market_sell_count": sell_slots.size(),
+		"network_market_progress": sell_progress if open and page == Page.SELL_ITEM else {},
+		"network_market_sell_equipment": sell_equipment,
 		"network_market_sell_selected": sell_cursor,
 		"network_market_sell_price": sell_price,
 		"network_market_sell_price_cursor": sell_price_cursor,
@@ -860,4 +945,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_mine_page_index": my_page,
 		"network_market_mine_page_count": _page_count(my_total, SELL_PAGE_SIZE),
 		"network_market_mine_total": my_total,
+		"network_market_mine_detail_open": mine_detail_open,
+		"network_market_mine_detail_monster": my_rows[my_cursor].get("monster", {}).duplicate(true) \
+			if mine_detail_open and my_cursor in range(my_rows.size()) else {},
 	})

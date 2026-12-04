@@ -146,8 +146,13 @@ func _ready() -> void:
 	_prime_view.battle_friend_focus_requested.connect(_on_battle_friend_focus)
 	_prime_view.battle_friend_name_changed.connect(_on_battle_friend_name)
 	_prime_view.battle_friend_name_submitted.connect(_on_battle_friend_submit)
+	_prime_view.market_price_transition_finished.connect(
+		func(opened: bool) -> void: _runtime.market_runtime.finish_price_transition(_runtime, opened))
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
+	_runtime.market_runtime.detail_key_pressed.connect(_prime_view.handle_market_detail_key)
+	_prime_view.market_detail_closed.connect(
+		func() -> void: _runtime.market_runtime.finish_mine_detail(_runtime))
 	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
 	_save_store = SaveStore.new("user://", Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))

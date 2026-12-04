@@ -36,6 +36,13 @@ class FixtureClient extends Node:
 		return true
 
 
+class FixtureEntry extends "res://game/prime/entry/entry.gd":
+	var last_paint: Dictionary = {}
+
+	func _render(paint: Dictionary) -> void:
+		last_paint = paint
+
+
 class MissingCredentialsEntry extends "res://game/prime/entry/entry.gd":
 	var registered := false
 
@@ -51,7 +58,7 @@ func _monster(species: int) -> Dictionary:
 
 
 func _entry(store: FixtureStore, client: FixtureClient) -> Node:
-	var entry := Entry.new()
+	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
 	entry._local_service_credentials = {"username": USER, "password": "unused"}
@@ -130,6 +137,121 @@ func test_failed_initial_save_never_sends_market_request() -> void:
 	assert_eq(store.progress.monsters.size(), 1)
 	entry.free()
 	client.free()
+
+
+## 动画在 tick 之间结束；走真实价格窗、逻辑帧、事务写盘和宿主回包，不能手动排出请求绕过 tick。
+func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.monsters = [_monster(1), _monster(2)]
+	store.progress.partyOrder = [0]
+	var client: FixtureClient = autofree(FixtureClient.new())
+	var entry: Node = autofree(_entry(store, client))
+	var context: RefCounted = entry._runtime
+	context.scene = Prime.NETWORK
+	context._notices[Prime.NETWORK] = []
+	context.save_slot_selected = 0
+	context.market_read_progress = func() -> Dictionary: return store.progress.duplicate(true)
+	var market: Object = context.market_runtime
+	market.open_market(context)
+	market.dispatch(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	var page: Node = load("res://game/prime/pages/market_sell_item/market_sell_item.tscn").instantiate()
+	add_child_autofree(page)
+	assert_true(bool(page.configure(AssetCatalog)))
+	page.price_transition_finished.connect(func(opened: bool) -> void:
+		market.finish_price_transition(context, opened))
+	market.dispatch(context, TouchCode.Key.OK)
+	for _frame in range(60):
+		var tick: Dictionary = context.tick(1.0 / 60.0)
+		page.present(tick.paint)
+		await get_tree().process_frame
+		if market.sell_price_transition == market.PriceTransition.NONE:
+			break
+	market.dispatch(context, 102)
+	market.dispatch(context, 105)
+	market.dispatch(context, TouchCode.Key.OK)
+	market.dispatch(context, TouchCode.Key.OK)
+	var requests := 0
+	for _frame in range(60):
+		var tick: Dictionary = context.tick(1.0 / 60.0)
+		for effect: Dictionary in tick.effects:
+			if effect.get("action") == "market-create":
+				requests += 1
+				entry._begin_local_service_action(effect)
+		page.present(tick.paint)
+		await get_tree().process_frame
+		if requests > 0 and not page.price_dialog.is_active():
+			break
+	context.window_state = 0
+	page.present(context._paint(0.0))
+	page.hide()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(requests, 1, "收窗后上架请求必须跨过 tick 清理，且只发送一次")
+	if requests != 1:
+		return
+	_health(entry)
+	assert_eq(client.requests.back().operation, "market-create")
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	var listing := {"id": LISTING, "status": "active", "seller": USER, "price": 25,
+		"monster": pending.removed_monster}
+	entry._on_local_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
+	assert_false(market.waiting or context.network_request_pending,
+		"真实宿主结算后退出等待，页面恢复输入")
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(store.progress.monsters.size(), 1, "精灵只取出一次")
+	assert_true(context.tick(0.0).effects.is_empty(), "结算后不重复提交")
+
+
+func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.monsters = [_monster(1)]
+	store.progress.partyOrder = [0]
+	var client: FixtureClient = autofree(FixtureClient.new())
+	var entry: Node = autofree(_entry(store, client))
+	var context: RefCounted = entry._runtime
+	context.scene = Prime.NETWORK
+	context._notices[Prime.NETWORK] = []
+	context.market_read_progress = func() -> Dictionary: return store.progress.duplicate(true)
+	var market: Object = context.market_runtime
+	market.open_market(context)
+	market.page = market.Page.SELL_LIST
+	market.my_rows = [{"id": LISTING, "status": "active", "price": 25}]
+	market.my_total = 1
+	context.window_state = 4
+	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.2)
+	context.key_repeat(TouchCode.Pad.LEFT, 1)
+	context.tick(0.0)
+	context.key_repeat(TouchCode.Key.OK, 1)
+	var accepted: Dictionary = context.tick(0.2)
+	assert_eq(accepted.effects.size(), 1, "确认取消只发出一份交易")
+	if accepted.effects.size() != 1:
+		return
+	entry._begin_local_service_action(accepted.effects[0])
+	_health(entry)
+	assert_eq(client.requests.back().operation, "market-cancel")
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._on_local_service_response("market-cancel", 200, _receipt(pending, {"listing": {
+		"id": LISTING, "status": "cancelled", "seller": USER, "price": 25,
+		"monster": _monster(2)}}))
+	assert_false(store.progress.has(Transaction.KEY), "成功回执先完成持久化")
+	var refreshed: Dictionary = context.tick(0.2)
+	assert_eq(refreshed.effects.size(), 1, "异步回包产生的刷新请求必须跨过下一逻辑帧")
+	if refreshed.effects.size() != 1:
+		return
+	assert_eq(refreshed.effects[0].action, "market-mine")
+	entry._begin_local_service_action(refreshed.effects[0])
+	entry._on_local_service_response("market-mine", 200,
+		{"total": 0, "page": 1, "limit": 6, "listings": []})
+	assert_true(context.tick(0.2).effects.is_empty(), "刷新不能重复发送取消或查询请求")
+	assert_false(market.waiting or context.network_request_pending)
+	assert_eq(store.progress.monsters.size(), 2, "取消的精灵只回袋一次")
+	context.key_repeat(TouchCode.Key.BACK, 1)
+	context.tick(0.0)
+	assert_eq(market.page, market.Page.LIST, "空列表仍能正常返回，不再卡住")
 
 
 func test_recovery_does_not_replace_missing_account() -> void:

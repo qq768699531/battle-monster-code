@@ -9,6 +9,7 @@ const MONSTER_SCENE = preload("res://engine/anim/monster_animation/monster_anima
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const Currency = preload("res://engine/ui/currency_amount/currency_amount.gd")
 
 
 ## 一条命中区（`UI._region` 的薄封装，多带 `repeats`）。
@@ -58,8 +59,9 @@ static func brain_text(current: int, limit: int) -> String:
 
 
 ## 金币右对齐显示用；负数按 0 处理（存档金币不会为负）。
-static func money_text(value: int) -> String:
-	return str(maxi(value, 0))
+static func money_text(value: int, grouped := false) -> String:
+	var amount := maxi(value, 0)
+	return Currency.grouped(amount).replace(Currency.GROUP_SEPARATOR, ",") if grouped else str(amount)
 
 
 ## 滚动条两端的箭头命中区（原生 `Menu_Item_DrawScroll` 里的 `EFC_mainTouchSET(-1/-2, ...)`）：

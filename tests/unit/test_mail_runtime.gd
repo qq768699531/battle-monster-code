@@ -10,6 +10,8 @@ const PrimeView = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 const Field = preload("res://engine/ui/labeled_field/labeled_field.gd")
 const FieldScene = preload("res://engine/ui/labeled_field/labeled_field.tscn")
 const PartyScript = preload("res://game/menu/party/party.gd")
+const PartySummaryScene = preload("res://game/menu/party/party_summary/party_summary.tscn")
+const AtlasNumber = preload("res://engine/ui/atlas_number/atlas_number.gd")
 const MailGiftRow = preload("res://game/prime/pages/mail_view/mail_gift_row.gd")
 const MailGiftRowScene = preload("res://game/prime/pages/mail_view/mail_gift_row.tscn")
 
@@ -213,6 +215,23 @@ func test_ball_form_selects_directly_and_limits_requested_payment() -> void:
 	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
 	assert_eq(context._pending_effects.back().price, 20000)
 	assert_eq(context._pending_effects.back().recipient_id, "01212345678")
+
+
+func test_monster_summary_numbers_stay_inside_the_stat_column() -> void:
+	var summary: Control = PartySummaryScene.instantiate()
+	add_child_autofree(summary)
+	summary.configure(AssetCatalog, AssetCatalog.text_messages("common/item_mon.dat"))
+	summary.present({"species": 1, "level": 5, "brainCurrent": 0, "brainLimit": 99},
+		null, null)
+	for width in [134, 120]:
+		summary.size.x = width
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for control: Control in summary.find_children("*", "Control", true, false):
+			if control.get_script() == AtlasNumber:
+				var column := control.get_parent() as Control
+				assert_true(column.get_global_rect().encloses(control.get_global_rect()),
+					"赠送表单／附件行的数值必须留在属性列内，不能继承数字预设的默认宽度")
 
 
 func test_ball_picker_reuses_party_and_maps_filtered_members() -> void:

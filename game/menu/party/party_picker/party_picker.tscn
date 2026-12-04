@@ -1,13 +1,13 @@
 [gd_scene load_steps=7 format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/mail_view/mail_party_picker.gd" id="script"]
+[ext_resource type="Script" path="res://game/menu/party/party_picker/party_picker.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party.tscn" id="party"]
 [ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="title"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="accept"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="back"]
 
-[node name="MailPartyPicker" type="Control"]
+[node name="PartyPicker" type="Control"]
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2

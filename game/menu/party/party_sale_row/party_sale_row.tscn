@@ -1,12 +1,23 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=10 format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/market_sell_list/market_sell_row.gd" id="1"]
+[ext_resource type="Script" path="res://game/menu/party/party_sale_row/party_sale_row.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
+[ext_resource type="Texture2D" path="res://engine/ui/party_heading/party_heading.webp" id="heading"]
 
-[node name="SellRow" type="Control"]
+[sub_resource type="AtlasTexture" id="LevelIcon"]
+atlas = ExtResource("battle")
+region = Rect2(870, 0, 14, 7)
+
+[sub_resource type="AtlasTexture" id="BrainIcon"]
+atlas = ExtResource("heading")
+region = Rect2(0, 30, 29, 5)
+
+[node name="PartySaleRow" type="Control"]
+custom_minimum_size = Vector2(189, 23)
 offset_right = 189.0
 offset_bottom = 23.0
 mouse_filter = 2
@@ -35,23 +46,41 @@ mouse_filter = 2
 border_width = 0
 background_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
-[node name="Level" parent="." instance=ExtResource("3")]
+[node name="LevelIcon" type="TextureRect" parent="."]
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 18.0
+offset_bottom = 11.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("LevelIcon")
+
+[node name="Level" parent="." instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 12.0
 offset_right = 20.0
-offset_bottom = 22.0
+offset_bottom = 19.0
 mouse_filter = 2
-horizontal_alignment = 1
-text = "00"
+alignment = 1
+
+[node name="BrainIcon" type="TextureRect" parent="."]
+offset_left = 23.0
+offset_top = 5.0
+offset_right = 52.0
+offset_bottom = 10.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("BrainIcon")
 
 [node name="Brain" parent="." instance=ExtResource("4")]
 layout_mode = 0
-offset_left = 23.0
-offset_top = 10.0
-offset_right = 55.0
-offset_bottom = 18.0
+offset_left = 22.0
+offset_top = 12.0
+offset_right = 52.0
+offset_bottom = 19.0
 mouse_filter = 2
+alignment = 1
 
 [node name="StatusBlock" parent="." instance=ExtResource("2")]
 layout_mode = 0
@@ -66,18 +95,30 @@ background_color = Color(0.00784314, 0.309804, 0.521569, 1)
 [node name="Status" parent="." instance=ExtResource("3")]
 layout_mode = 0
 offset_left = 60.0
-offset_top = 7.0
+offset_top = 0.0
 offset_right = 117.0
-offset_bottom = 17.0
+offset_bottom = 23.0
 mouse_filter = 2
 text = "出售中"
+vertical_alignment = 1
 
 [node name="Price" parent="." instance=ExtResource("3")]
 layout_mode = 0
 offset_left = 126.0
-offset_top = 7.0
-offset_right = 186.0
-offset_bottom = 17.0
+offset_top = 0.0
+offset_right = 176.0
+offset_bottom = 23.0
 mouse_filter = 2
 horizontal_alignment = 2
-text = "0G"
+text = "0"
+vertical_alignment = 1
+
+[node name="Gold" parent="." instance=ExtResource("3")]
+offset_left = 177.0
+offset_top = 0.0
+offset_right = 187.0
+offset_bottom = 23.0
+mouse_filter = 2
+text = "G"
+color = Color(1, 0.572549, 0, 1)
+vertical_alignment = 1

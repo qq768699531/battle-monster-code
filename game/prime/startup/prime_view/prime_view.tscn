@@ -102,3 +102,5 @@ z_index = 1
 [node name="RegionButtons" parent="." instance=ExtResource("15")]
 
 [connection signal="navigation_key" from="TextPage" to="." method="_on_help_navigation"]
+[connection signal="price_transition_finished" from="MarketSellItem" to="." method="_on_market_price_transition_finished"]
+[connection signal="detail_closed" from="MarketSellList" to="." method="_on_market_detail_closed"]

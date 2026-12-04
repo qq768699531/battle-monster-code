@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="detail"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="back"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="PartyInspector" type="Control"]
+visible = false
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Detail" parent="." instance=ExtResource("detail")]
+
+[node name="Back" parent="." instance=ExtResource("back")]
+visible = false
+offset_left = 268.0
+offset_top = 204.0
+offset_right = 310.0
+offset_bottom = 216.0
+
+[node name="BackHit" type="Button" parent="."]
+visible = false
+offset_left = 268.0
+offset_top = 204.0
+offset_right = 310.0
+offset_bottom = 216.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
+theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/focus = SubResource("Empty")
+
+[connection signal="closed" from="Detail" to="." method="_on_closed"]
+[connection signal="phase_changed" from="Detail" to="." method="_on_phase_changed"]
+[connection signal="pressed" from="BackHit" to="." method="_request_close"]

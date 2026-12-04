@@ -199,7 +199,8 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		context.island_runtime.dispatch(context, key)
 		return
 	if context.market_runtime.is_open():
-		context.market_runtime.dispatch(context, key)
+		if context.window_state == 4:
+			context.market_runtime.dispatch(context, key)
 		return
 	if network_mail_open:
 		if context.window_state != 4:

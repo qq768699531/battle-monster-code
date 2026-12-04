@@ -1,9 +1,16 @@
 extends Control
+## 队伍与只读精灵检查器共用的详细情报窗口；资料、技能与装备使用同一份布局和渲染。
 
 @onready var window: Control = $Window
+@onready var monster: Control = %Monster
+@onready var _portrait: Control = $Body/Portrait
+@onready var _caption: Control = %Caption
+@onready var _attribute: TextureRect = %Attribute
+@onready var _error: Control = %Error
 
 var body: Control
-## 队伍页的详细情报窗口。
+signal closed
+signal phase_changed(phase: int)
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
@@ -14,12 +21,21 @@ var host: Control
 func _ready() -> void:
 	window.set_content($Body)
 	host = get_parent()
-	window.transition_finished.connect(func(opened: bool):
-		if not opened:
-			host.party_details_open = false
-			host._render_content())
-	window.phase_changed.connect(func(phase: int):
-		%Monster.get_node("Toggle").visible = phase == 4)
+	_on_phase_changed(window.phase)
+
+
+func _on_transition_finished(opened: bool) -> void:
+	if not opened:
+		host.party_details_open = false
+		host._render_content()
+		closed.emit()
+
+
+func _on_phase_changed(phase: int) -> void:
+	if not is_node_ready():
+		return
+	monster.toggle.visible = phase == 4
+	phase_changed.emit(phase)
 
 
 func handle_key(key: String) -> bool:
@@ -51,26 +67,24 @@ func toggle_equipment() -> void:
 
 func _render_party_detail() -> void:
 	window.set_title(host._menu_text(153))
-	$Window/Content/Body/Portrait.present_request(host,
+	_portrait.present_request(host,
 		StatusPortrait.member_request(host, host.selected_party_member_index))
 	var member: Dictionary = host.story_progress.monsters[host.selected_party_member_index]
 	var details: Dictionary = host.Menu.native_member_details(host.story_progress,
 		host.gameplay_catalog, host.selected_party_member_index)
-	%Error.visible = not details.get("ok", false)
-	%Monster.visible = not %Error.visible
-	if %Error.visible:
-		%Error.text = "详情不可用：%s" % details.get("error", "原始成员记录缺失")
+	_error.visible = not details.get("ok", false)
+	monster.visible = not _error.visible
+	if _error.visible:
+		_error.text = "详情不可用：%s" % details.get("error", "原始成员记录缺失")
 		return
-	%Monster.present(member, details)
-	var nickname: String = %Monster.get_node("Nickname").text
-	var caption: Control = %Caption
-	caption.text = (nickname + " " if not nickname.is_empty() else "") + %Monster.get_node("Name").text
-	var layout: Dictionary = TextLayout.layout(caption.text, caption.theme.default_font,
-		caption.theme.default_font_size)
+	monster.present(member, details)
+	var nickname: String = monster.nickname_label.text
+	_caption.text = (nickname + " " if not nickname.is_empty() else "") + monster.name_label.text
+	var layout: Dictionary = TextLayout.layout(_caption.text, _caption.theme.default_font,
+		_caption.theme.default_font_size)
 	if not layout.error.is_empty():
 		push_error(layout.error)
 		return
-	caption.custom_minimum_size.x = layout.lines[0].width
-	var attribute: TextureRect = %Monster.get_node("Vitals/Attribute")
-	%Attribute.texture = attribute.texture
-	%Attribute.visible = attribute.visible
+	_caption.custom_minimum_size.x = layout.lines[0].width
+	_attribute.texture = monster.attribute_icon.texture
+	_attribute.visible = monster.attribute_icon.visible

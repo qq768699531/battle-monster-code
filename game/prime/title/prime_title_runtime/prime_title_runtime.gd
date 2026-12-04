@@ -5,6 +5,7 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 ## 时钟：`tick(delta)` 每帧跑一次，按键队列当帧处理，不再有逻辑帧节流；画面时序（标题入场、
 ## 菜单展开、窗口开合）在各视图的场景动画里，运行时只消费它们的完成信号。这里没有暂停位：
 ## 窗口失焦只调 `release_input()` 丢掉按住的键，计时照走（切后台冻结是 OS 的事，不进游戏逻辑）。
+## 请求队列也接收两帧之间的异步回包；tick 取出后才清空，不能在帧开始时丢弃尚未交给宿主的请求。
 
 
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -94,7 +95,6 @@ func tick(delta: float) -> Dictionary:
 		# 欢迎页拿它当进度条与「确定键是否生效」的门槛（`Prime_NotMem_mPaint@0x6A53C:12`）。
 		startup_elapsed_ms += delta * 1000.0
 
-	_pending_effects.clear()
 	var elapsed_ms := delta * 1000.0
 	while not _keys.is_empty():
 		_dispatch_key(_keys.pop_front())
@@ -130,6 +130,7 @@ func tick(delta: float) -> Dictionary:
 			warning_state = 0
 			warning_text = ""
 	effects.append_array(_pending_effects)
+	_pending_effects.clear()
 	return {
 		"elapsed_ms": elapsed_ms,
 		"run_passes": run_passes,
@@ -164,6 +165,12 @@ static func keycode_to_native(keycode: int) -> int:
 
 ## Physical controls navigate the visible number pad; touch retains its existing region codes.
 func device_keycode_to_native(keycode: int) -> int:
+	if scene == NETWORK and market_runtime.is_open() and \
+			(market_runtime.page == market_runtime.Page.SELL_LIST or \
+			(market_runtime.page == market_runtime.Page.SELL_ITEM and \
+			market_runtime.sell_substate == market_runtime.SellSubstate.BROWSE)) and \
+			keycode in [KEY_0, KEY_KP_0]:
+		return UI.PanelKey.MIDDLE
 	if scene == NETWORK and network_runtime.network_mail_open and \
 			network_runtime.mail_runtime.page == network_runtime.mail_runtime.Page.MONSTERS and \
 			keycode in [KEY_0, KEY_KP_0]:
@@ -182,7 +189,8 @@ func number_pad_active() -> bool:
 			island_runtime.page == island_runtime.Page.FAVORITE and island_runtime.input_open
 		var market_pad: bool = market_runtime.is_open() and \
 			market_runtime.page == market_runtime.Page.SELL_ITEM and \
-			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE
+			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
+			market_runtime.sell_price_transition == market_runtime.PriceTransition.NONE
 		var mail_pad: bool = network_runtime.network_mail_open and \
 			network_runtime.mail_runtime.number_pad_active()
 		return island_pad or market_pad or mail_pad

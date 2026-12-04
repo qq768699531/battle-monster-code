@@ -3,8 +3,8 @@ extends Control
 
 ## `Menu_battleDrawIcon17` 的图标顺序与宽度；页脚只认这些预定义图标，不接受自定义文本。
 enum Glyph {
-	OK, BACK, DELETE, EQUIP, PASSIVE, MIX, ENCHANT, PRESENT, FAVOURITE, CHECK,
-	DETAIL, SEND,
+	OK, BACK, DELETE, EQUIP, PASSIVE, MIX, ENCHANT, PRESENT, FAVOURITE, DETAIL,
+	SEND = 11,
 }
 const GLYPH_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29]
 const GLYPH_CENTERS := [19, 23, 21]

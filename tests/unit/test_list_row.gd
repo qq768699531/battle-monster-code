@@ -100,7 +100,7 @@ func test_network_record_rows_keep_frame_and_outer_border_styles() -> void:
 		["res://game/prime/pages/island_log_view/island_log_row.tscn", 26, false],
 		["res://game/prime/pages/market_buy_kind/market_kind_row.tscn", 29, true],
 		["res://game/prime/pages/market_buy_list/market_buy_row.tscn", 23, true],
-		["res://game/prime/pages/market_sell_list/market_sell_row.tscn", 23, true],
+		["res://game/menu/party/party_sale_row/party_sale_row.tscn", 23, true],
 	]
 	for test_case: Array in cases:
 		var page: Node = load(test_case[0]).instantiate()

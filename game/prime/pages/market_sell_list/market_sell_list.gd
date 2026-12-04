@@ -3,15 +3,21 @@ extends Node2D
 ## 标题 298「精灵市场--出售列表」。
 ##
 ## 列表底板 (94,36,212,154)，行 189×23 从 (99,39) 起步进 25、每屏 6 行；空列表画 289。
-## 底部页码框 `(120,192,50,16)` 与金币框 `(210,192,96,16)`，左右翻页箭头在 (86,189)／(156,189)
+## 底部页码框 `(120,192,50,16)` 与金币框 `(210,192,96,16)`，左右翻页点击区在 (90,187)／(160,187)
 ## 各 40×25。OK 按行的状态分两条确认：未售出「要取消出售吗?」（299，默认停在「否」）、
-## 已售出「收取出售道具获得的钱吗?」（300）。行绘制在 `market_sell_row`。
+## 已售出「收取出售道具获得的钱吗?」（300）。
+## 精灵摘要复用 party_sale_row，由 VBoxContainer 批量排列；翻页复用 page_arrow，
+## 点击仍统一交给 RegionButtons，角标自身不再接第二遍输入。
+## DETAIL 先隐藏整个列表窗再开通用详细情报窗，避免不同宿主的窗框同时显示。
+## 详情关闭信号沿 PrimeView 返回模型，保留原页码与光标并重新播放列表开窗。
+
+signal detail_closed
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
-const Row = preload("res://game/prime/pages/market_sell_list/market_sell_row.gd")
-const ROW_SCENE := preload("res://game/prime/pages/market_sell_list/market_sell_row.tscn")
+const Row = preload("res://game/menu/party/party_sale_row/party_sale_row.gd")
+const ROW_SCENE := preload("res://game/menu/party/party_sale_row/party_sale_row.tscn")
 const TEMPLATE := preload("res://game/prime/pages/market_sell_list/market_sell_list.tscn")
 const PAGE := 5
 const VISIBLE_ROWS := 6
@@ -22,8 +28,19 @@ const ROW_SIZE := Vector2i(189, 23)
 var last_error := ""
 var _catalog: Object
 var _title_delta_y := 0
-var _rows: Array[Row] = []
+var rows: Array[Row] = []
+var _on_sale := ""
 static var _scene_geometry: Dictionary = {}
+@onready var previous_arrow: Button = $Bounds/Previous
+@onready var next_arrow: Button = $Bounds/Next
+@onready var page_box: Control = $Bounds/PageBox
+@onready var page_text: Control = $Bounds/PageText
+@onready var money_box: Control = $Bounds/MoneyBox
+@onready var balance: Control = $Bounds/Money
+@onready var _row_container: VBoxContainer = $Bounds/RowsClip/Rows
+@onready var inspector: Control = $Inspector
+@onready var detail_footer: Control = $Bounds/Detail
+@onready var window: Control = $Frame
 
 
 func _ready() -> void:
@@ -37,41 +54,47 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK):
-		last_error = "Market sell-list footer sprites are unavailable."
+			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK) or \
+			not detail_footer.configure_option(catalog, Footer.Glyph.DETAIL) or \
+			not inspector.configure(catalog) or \
+			not previous_arrow.configure(catalog) or not next_arrow.configure(catalog):
+		last_error = "Market sell-list navigation sprites are unavailable."
 		push_error(last_error)
 		return false
 	$Bounds/Title.text = _text(Msg.Id.MARKET_SELL_LIST_TITLE)
 	$Bounds/Empty.text = _text(Msg.Id.MARKET_EMPTY)
-	for row in _rows:
-		row.configure(catalog)
+	_on_sale = _text(Msg.Id.MARKET_ON_SALE)
 	return true
 
 
 static func geometry() -> Dictionary:
 	if _scene_geometry.is_empty():
 		var page: Node = TEMPLATE.instantiate()
-		var bounds: Control = page.get_node("Bounds")
-		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-		var rows: Array[Rect2i] = []
-		for index in range(VISIBLE_ROWS):
-			rows.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
-		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
-		_scene_geometry = {"panel": area, "rows": rows, "footers": footers,
-			"scrollbar": Rect2i(area.position + Vector2i(204, 25), Vector2i(13, 148)),
-			"previous": Rect2i(area.position + Vector2i(0, 175), Vector2i(40, 25)),
-			"next": Rect2i(area.position + Vector2i(70, 175), Vector2i(40, 25))}
+		_scene_geometry = page.layout_geometry()
 		page.free()
 	return _scene_geometry
+
+
+func layout_geometry() -> Dictionary:
+	var bounds: Control = $Bounds
+	var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
+	var row_rects: Array[Rect2i] = []
+	for index in range(VISIBLE_ROWS):
+		row_rects.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
+	return {"panel": area, "rows": row_rects,
+		"footers": [UI.control_rect($Bounds/Accept, area), UI.control_rect($Bounds/Back, area),
+			UI.control_rect($Bounds/Detail, area)],
+		"scrollbar": UI.control_rect($Bounds/Scrollbar, area),
+		"previous": UI.control_rect($Bounds/Previous, area),
+		"next": UI.control_rect($Bounds/Next, area)}
 
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var data := geometry()
 	var state := int(paint.get("window_state", 0))
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES:
+	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES or \
+			paint.get("network_market_mine_detail_open", false):
 		return result
 	var rows: Array = paint.get("network_market_mine_rows", [])
 	result.append_array(Common.list_regions(data.rows.slice(0, mini(rows.size(), VISIBLE_ROWS)),
@@ -83,6 +106,8 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	if state == 4:
 		result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
 		result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
+		if not rows.is_empty():
+			result.append(UI._region(UI.PanelKey.MIDDLE, data.footers[2]))
 	return result
 
 
@@ -93,11 +118,18 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_detail", false) and state != -4
 	if not visible:
 		return
+	if paint.get("network_market_mine_detail_open", false):
+		window.hide()
+		$Bounds.hide()
+		inspector.open_member(paint.get("network_market_mine_detail_monster", {}))
+		return
+	$Bounds.show()
+	window.show()
 	var bounds: Control = $Bounds
 	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
 	var rect := UI.box4_window_rect(normal, state)
 	var delta := rect.position - normal.position
-	$Frame.phase = state
+	window.phase = state
 	modulate.a = UI.phase_alpha(state)
 	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
 	var content := state in UI.BODY_PHASES
@@ -112,25 +144,39 @@ func present(paint: Dictionary) -> void:
 	$Bounds/Money.visible = content
 	$Bounds/Previous.visible = content
 	$Bounds/Next.visible = content
-	var rows: Array = paint.get("network_market_mine_rows", [])
+	var listings: Array = paint.get("network_market_mine_rows", [])
 	var selected := int(paint.get("network_market_mine_selected", 0))
-	$Bounds/Empty.visible = content and rows.is_empty()
-	for index in range(_rows.size()):
-		var row: Row = _rows[index]
-		row.visible = content and index < rows.size()
+	$Bounds/Empty.visible = content and listings.is_empty()
+	for index in range(rows.size()):
+		var row: Row = rows[index]
+		row.visible = content and index < listings.size()
 		if not row.visible:
 			continue
-		row.position = Vector2(0, ROW_STEP * index)
-		row.present(rows[index], index == selected)
+		var listing: Dictionary = listings[index]
+		var on_sale := bool(listing.get("on_sale", str(listing.get("status", "")) != "sold"))
+		row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
+			int(listing.get("brain_limit", 0)), _on_sale if on_sale else str(listing.get("buyer", "")),
+			int(listing.get("price", 0)), index == selected)
 	$Bounds/PageText.text = "%d/%d" % [int(paint.get("network_market_mine_page_index", 1)),
 		int(paint.get("network_market_mine_page_count", 1))]
-	$Bounds/Money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
+	balance.text = "%s [color=#FF9200]G[/color]" % \
+		Common.money_text(int(paint.get("network_market_money", 0)), true)
 	$Bounds/Accept.visible = state == 4
 	$Bounds/Back.visible = state == 4
+	detail_footer.visible = state == 4 and not listings.is_empty()
+
+
+func handle_detail_key(key: int) -> void:
+	if inspector.is_active():
+		inspector.handle_key(key)
+
+
+func _on_detail_closed() -> void:
+	detail_closed.emit()
 
 
 func _ensure_rows(count: int) -> void:
-	while _rows.size() < count:
+	while rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds/RowsClip/Rows.add_child(row)
-		_rows.append(row)
+		_row_container.add_child(row)
+		rows.append(row)

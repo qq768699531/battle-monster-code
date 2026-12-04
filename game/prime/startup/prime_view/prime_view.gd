@@ -43,6 +43,8 @@ signal region_released
 signal battle_friend_focus_requested
 signal battle_friend_name_changed(value: String)
 signal battle_friend_name_submitted
+signal market_price_transition_finished(opened: bool)
+signal market_detail_closed
 
 var regions: Array[Dictionary] = []
 var last_error := ""
@@ -54,6 +56,18 @@ func _ready() -> void:
 	$BattlePages.friend_focus_requested.connect(func() -> void: battle_friend_focus_requested.emit())
 	$BattlePages.friend_name_changed.connect(func(value: String) -> void: battle_friend_name_changed.emit(value))
 	$BattlePages.friend_name_submitted.connect(func() -> void: battle_friend_name_submitted.emit())
+
+
+func _on_market_price_transition_finished(opened: bool) -> void:
+	market_price_transition_finished.emit(opened)
+
+
+func handle_market_detail_key(key: int) -> void:
+	$MarketSellList.handle_detail_key(key)
+
+
+func _on_market_detail_closed() -> void:
+	market_detail_closed.emit()
 
 
 ## 把当前帧的命中区交给按钮池；坐标是本层坐标（Prime 层在原点）。

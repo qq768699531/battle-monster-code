@@ -91,5 +91,6 @@ texture = SubResource("Brain")
 [node name="Brain" parent="Stats" instance=ExtResource("number")]
 anchor_right = 1.0
 offset_top = 21.0
+offset_right = 0.0
 offset_bottom = 28.0
 alignment = 1

@@ -280,7 +280,11 @@ func present(paint: Dictionary) -> void:
 		if entry_row.visible:
 			entry_row.present_message(inbox_entries[index],
 				int(paint.get("mail_first", 0)) + index == int(paint.get("mail_selected", 0)))
-	$BallPicker.present(paint, picker_open, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
+	$BallPicker.visible = picker_open
+	if picker_open:
+		$BallPicker.present(paint.get("mail_progress", {}), paint.get("mail_ball_slots", []),
+			int(paint.get("mail_selected", 0)), bool(paint.get("mail_equipment_open", false)),
+			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
 	$TouchNumberPad.visible = number_focus
 	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible)
 	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK if \

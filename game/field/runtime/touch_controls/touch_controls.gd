@@ -122,9 +122,13 @@ static func draws_window_keys(style: int) -> bool:
 	return style & Mask.WINDOW_KEYS != 0
 
 
-func key_rects() -> Dictionary:
-	return {TouchCode.Key.OK: Rect2i($Confirm.get_rect()),
+func key_rects(include_pad := false) -> Dictionary:
+	var result := {TouchCode.Key.OK: Rect2i($Confirm.get_rect()),
 		TouchCode.Key.BACK: Rect2i($Clear.get_rect())}
+	if include_pad:
+		for arrow: Control in [$Up, $Down, $Left, $Right]:
+			result[arrow.key] = Rect2i(arrow.get_rect())
+	return result
 
 
 func _input(event: InputEvent) -> void:

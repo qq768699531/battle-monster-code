@@ -25,6 +25,10 @@ var _monster_text: Dictionary = {}
 var _active_width := 0.0
 var _active_age := 0.0
 var _active_text := ""
+@onready var nickname_label: Control = $Nickname
+@onready var name_label: Control = $Name
+@onready var attribute_icon: TextureRect = $Vitals/Attribute
+@onready var toggle: Button = $Toggle
 @onready var _equipment_name_color: Color = $Equipment/Name.color
 @onready var _controller: Control = get_node(controller_path)
 
