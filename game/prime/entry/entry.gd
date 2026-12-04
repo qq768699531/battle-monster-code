@@ -273,6 +273,9 @@ func _update_gamepad_hints() -> void:
 				text = "方向:选择  A:确认  B:返回  Y:自动  LB:信息  RB:捕获"
 			elif battle.phase not in ["loading", "result", "defeat", "settlement_error"]:
 				text = "方向:选择  A:确认  B:返回  Y:自动"
+		elif not _field.dialogue.is_empty() and _field._chat_view != null and \
+				_field._chat_view.is_visible_in_tree():
+			text = "A:继续  B:退出"
 		elif _field._field_touch_style() != 0:
 			text = "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:

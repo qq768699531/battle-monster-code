@@ -3678,18 +3678,20 @@ func press(key: int) -> void:
 			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
 		if keys.has(key):
 			menu_view.press(keys[key])
+	elif not dialogue.is_empty():
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			confirm_dialogue()
+		elif key in [KEY_ESCAPE, KEY_BACKSPACE]:
+			cancel_dialogue()
 	elif key == KEY_ESCAPE:
 		_open_menu()
 	elif false:
 		return
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		if dialogue.is_empty():
-			# 原生 `Field_Basic_mKeyPressed`：先看对话目标，再 `Object_objHIT` 找面前的可交互物件。
-			# 键盘的 OK 与触控 OK 走同一条：NPC 没命中就试地图物件（宝箱／矿石／树／发光石）。
-			if not interact_npc():
-				interact_map_object()
-		else:
-			confirm_dialogue()
+		# 原生 `Field_Basic_mKeyPressed`：先看对话目标，再 `Object_objHIT` 找面前的可交互物件。
+		# 键盘的 OK 与触控 OK 走同一条：NPC 没命中就试地图物件（宝箱／矿石／树／发光石）。
+		if not interact_npc():
+			interact_map_object()
 	else:
 		if DIRECTION_KEYS.has(key):
 			_start_manual_walk(DIRECTION_KEYS[key])

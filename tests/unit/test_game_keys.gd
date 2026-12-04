@@ -15,6 +15,26 @@ class AirshipField:
 	func _press_field_key(key: int) -> void:
 		received_keys.append(key)
 
+
+class DialogueField:
+	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
+
+	var actions: Array[String] = []
+
+	func confirm_dialogue() -> bool:
+		actions.append("confirm")
+		return true
+
+	func cancel_dialogue() -> bool:
+		actions.append("cancel")
+		return true
+
+	func _open_menu() -> void:
+		actions.append("menu")
+
+	func _refresh() -> void:
+		pass
+
 ## 键盘/手柄经 InputMap 动作折成游戏键码；鼠标与触控不走这里（它们是 Control）。
 
 func _key(keycode: int) -> InputEventKey:
@@ -47,6 +67,25 @@ func test_gamepad_buttons_use_the_same_actions() -> void:
 		GameKeys.keycode_of(_key(KEY_C)), GameKeys.keycode_of(_key(KEY_S)),
 		GameKeys.keycode_of(_key(KEY_W))], [KEY_A, KEY_I, KEY_C, KEY_S, KEY_W],
 		"附加快捷键使用对应功能的首字母")
+
+
+func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
+	var field := DialogueField.new()
+	field.dialogue = {"ordinary": true}
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_A
+	button.pressed = true
+	field.handle_key(button)
+	button.button_index = JOY_BUTTON_B
+	field.handle_key(button)
+	button.pressed = false
+	field.handle_key(button)
+	assert_eq(field.actions, ["confirm", "cancel"], "手柄 A 继续、B 退出，松开不重复触发")
+	field.dialogue = {}
+	button.pressed = true
+	field.handle_key(button)
+	assert_eq(field.actions, ["confirm", "cancel", "menu"], "没有对话时 B 仍打开菜单")
+	field.free()
 
 
 func test_press_and_release_detection() -> void:
