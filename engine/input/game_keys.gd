@@ -18,7 +18,7 @@ const ACTION_KEYCODE := {
 	"game_book": KEY_B,
 	"game_map": KEY_M,
 	"game_save": KEY_S,
-	"game_network": KEY_N,
+	"game_warp": KEY_W,
 	"game_auto": KEY_A,
 	"game_info": KEY_I,
 	"game_capture": KEY_C,

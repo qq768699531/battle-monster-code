@@ -1634,7 +1634,7 @@ func handle_key(event: InputEvent) -> bool:
 			elif _field_touch_style() != 0:
 				show_book({})
 		return true
-	if key in [KEY_A, KEY_M, KEY_S, KEY_N, KEY_I, KEY_C]:
+	if key in [KEY_A, KEY_M, KEY_S, KEY_W, KEY_I, KEY_C]:
 		if not GameKeys.is_pressed(event) or not focused or _story_error:
 			return true
 		if battle_view != null:
@@ -1645,7 +1645,7 @@ func handle_key(event: InputEvent) -> bool:
 			match key:
 				KEY_M: _press_field_key(FieldKey.MAP)
 				KEY_S: _press_field_key(TouchCode.Key.HELP)
-				KEY_N: _press_field_key(FieldKey.NETWORK)
+				KEY_W: _press_field_key(FieldKey.NETWORK)
 		return true
 	return false
 

@@ -4,6 +4,17 @@ const GameKeys = preload("res://engine/input/game_keys.gd")
 const GamepadHints = preload("res://engine/ui/gamepad_hints/gamepad_hints.tscn")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
+class AirshipField:
+	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
+
+	var received_keys: Array[int] = []
+
+	func _field_touch_style(_allow_service: bool = false) -> int:
+		return 1
+
+	func _press_field_key(key: int) -> void:
+		received_keys.append(key)
+
 ## 键盘/手柄经 InputMap 动作折成游戏键码；鼠标与触控不走这里（它们是 Control）。
 
 func _key(keycode: int) -> InputEventKey:
@@ -34,7 +45,7 @@ func test_gamepad_buttons_use_the_same_actions() -> void:
 	assert_eq(GameKeys.keycode_of(shoulder), KEY_M, "左肩键进入地图或战斗信息")
 	assert_eq([GameKeys.keycode_of(_key(KEY_A)), GameKeys.keycode_of(_key(KEY_I)),
 		GameKeys.keycode_of(_key(KEY_C)), GameKeys.keycode_of(_key(KEY_S)),
-		GameKeys.keycode_of(_key(KEY_N))], [KEY_A, KEY_I, KEY_C, KEY_S, KEY_N],
+		GameKeys.keycode_of(_key(KEY_W))], [KEY_A, KEY_I, KEY_C, KEY_S, KEY_W],
 		"附加快捷键使用对应功能的首字母")
 
 
@@ -59,7 +70,7 @@ func test_gamepad_hints_follow_the_last_input_device() -> void:
 	assert_true(hints.get_node("Bar").visible)
 	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回")
 	var label: Label = hints.get_node("Bar/Label")
-	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:网络"
+	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	assert_lte(width, label.size.x, "野外手柄提示不能溢出屏幕")
@@ -73,3 +84,28 @@ func test_number_pad_reads_physical_and_keypad_digits() -> void:
 	assert_eq(NumberPad.digit_of(_key(KEY_2)), 2)
 	assert_eq(NumberPad.digit_of(_key(KEY_KP_9)), 9)
 	assert_eq(NumberPad.digit_of(_key(KEY_A)), -1)
+
+
+func test_airship_shortcuts_route_to_the_field_button() -> void:
+	var field := AirshipField.new()
+	var airship := _key(KEY_W)
+	airship.pressed = true
+	var legacy := _key(KEY_N)
+	legacy.pressed = true
+	var start := InputEventJoypadButton.new()
+	start.button_index = JOY_BUTTON_START
+	start.pressed = true
+	field.handle_key(airship)
+	field.handle_key(legacy)
+	field.handle_key(start)
+	assert_eq(field.received_keys, [field.FieldKey.NETWORK,
+		field.FieldKey.NETWORK], "W 和手柄开始键走相同的飞艇入口，N 不再触发")
+	var auto := _key(KEY_A)
+	auto.pressed = true
+	field.handle_key(auto)
+	start.pressed = false
+	field.handle_key(start)
+	field.focused = false
+	field.handle_key(airship)
+	assert_eq(field.received_keys.size(), 2, "A、松开或失焦不触发入口")
+	field.free()

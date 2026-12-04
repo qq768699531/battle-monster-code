@@ -243,7 +243,7 @@ func _update_gamepad_hints() -> void:
 			elif battle.phase not in ["loading", "result", "defeat", "settlement_error"]:
 				text = "方向:选择  A:确认  B:返回  Y:自动"
 		elif _field._field_touch_style() != 0:
-			text = "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:网络"
+			text = "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
 		if _runtime.island_runtime.input_open or \
 				(_runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
