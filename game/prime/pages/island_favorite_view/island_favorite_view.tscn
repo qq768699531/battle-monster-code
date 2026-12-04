@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/island_favorite_view/island_favorite_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
@@ -9,7 +9,13 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="10"]
+[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="11"]
+
+[sub_resource type="AtlasTexture" id="add_icon"]
+atlas = ExtResource("11")
+region = Rect2(25, 0, 25, 24)
 
 [node name="IslandFavorite" type="Node2D"]
 script = ExtResource("1")
@@ -36,6 +42,7 @@ offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 166.0
+background_color = Color(0, 0, 0, 0.3)
 
 [node name="Empty" parent="Bounds" instance=ExtResource("7")]
 offset_left = 23.0
@@ -50,12 +57,12 @@ offset_top = 25.0
 offset_right = 217.0
 offset_bottom = 163.0
 
-[node name="IdPad" parent="Bounds" instance=ExtResource("9")]
+[node name="TouchNumberPad" parent="." instance=ExtResource("9")]
 visible = false
-offset_left = 8.0
-offset_top = 22.0
-offset_right = 220.0
-offset_bottom = 166.0
+
+[node name="TouchKeys" parent="." instance=ExtResource("10")]
+visible = false
+interactive = true
 
 [node name="InputFrame" parent="Bounds" instance=ExtResource("6")]
 offset_left = 8.0
@@ -68,6 +75,8 @@ offset_left = 10.0
 offset_top = 170.0
 offset_right = 50.0
 offset_bottom = 192.0
+border_width = 0
+background_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
 [node name="AddLabel" parent="Bounds" instance=ExtResource("7")]
 offset_left = 10.0
@@ -77,11 +86,19 @@ offset_bottom = 185.0
 text = "添加"
 horizontal_alignment = 1
 
+[node name="AddIcon" type="TextureRect" parent="Bounds"]
+offset_left = 194.0
+offset_top = 169.0
+offset_right = 219.0
+offset_bottom = 193.0
+mouse_filter = 2
+texture = SubResource("add_icon")
+
 [node name="InputText" parent="Bounds" instance=ExtResource("7")]
-offset_left = 92.0
-offset_top = 172.0
+offset_left = 51.0
+offset_top = 176.0
 offset_right = 182.0
-offset_bottom = 192.0
+offset_bottom = 186.0
 text = ""
 horizontal_alignment = 2
 

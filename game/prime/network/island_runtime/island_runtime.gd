@@ -47,7 +47,7 @@ enum Action {
 
 ## 数字键盘的键码。原生用 ASCII `'0'..'9'`（48..57），本工程的 `normalize_key` 已把 50／52／53／54／56
 ## 重新映射成 Prime 面板键，所以数字键改到 100…109。「添加」按钮原生发 -1，只有光标在 0 时才能进输入态；
-## 这里给一个专用键，点哪一行都能打开输入行。
+## 这里给添加行一个专用键，点击行内任意位置都能打开输入。
 const KEY_DIGIT_0 := Layout.NUMBER_PAD_DIGIT_0
 const KEY_DIGIT_9 := KEY_DIGIT_0 + 9
 const KEY_ADD := 110

@@ -11,11 +11,13 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const SCENE_PATH := "res://game/prime/pages/island_favorite_view/island_favorite_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.tscn")
 const Row := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.gd")
-const IdPad := preload("res://engine/ui/number_pad/number_pad.gd")
+const TouchNumberPad := preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
+const TouchControls := preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
-## 「添加」按钮的矩形（原生输入行的绿键 (10,170,40,22)）。
-const ADD_BUTTON := Rect2i(10, 170, 40, 22)
+## 添加行的矩形；整行都能打开输入。
+const ADD_BUTTON := Rect2i(8, 168, 212, 26)
 
 ## 每屏行数（原生 `DrawList` 把可见行夹到 5）、行步距、首行位置与行尺寸。
 const VISIBLE_ROWS := 5
@@ -28,6 +30,10 @@ var _catalog: Object
 var _title_delta_y := 0
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
+
+
+func _ready() -> void:
+	$TouchKeys.set_interactive(false)
 
 
 func _text(id: int) -> String:
@@ -57,7 +63,8 @@ static func geometry() -> Dictionary:
 		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
 				page.get_node("Bounds/Back")]:
 			footers.append(UI.control_rect(footer, area))
-		_scene_geometry = {"panel": area, "footers": footers}
+		_scene_geometry = {"panel": area, "footers": footers,
+			"touch_keys": page.get_node("TouchKeys").key_rects()}
 		page.free()
 	return _scene_geometry
 
@@ -71,7 +78,7 @@ static func row_rect(index: int) -> Rect2i:
 
 
 ## 页脚三键 + 「添加」按钮 + 每行一个命中区：选了的那行发 OK，其余按与光标的距离发上／下键
-## （原生 `EFC_mainTouchSET` 的 press_count 同理）。输入态换成数字键盘的 12 个格子。
+## （原生 `EFC_mainTouchSET` 的 press_count 同理）。输入态用两侧的数字和确认键。
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if int(paint.get("window_state", 0)) != 4:
@@ -85,23 +92,24 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	for index in range(count):
 		var row := index + first
 		var region := UI._region(TouchCode.Key.OK if row == selected else
-			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN), row_rect(index))
+			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN),
+			Rect2i(geometry().panel.position + row_rect(index).position, ROW_SIZE))
 		region.repeats = maxi(1, absi(row - selected))
 		result.append(region)
-	result.append(UI._region(IslandRuntime.KEY_ADD, ADD_BUTTON))
+	result.append(UI._region(IslandRuntime.KEY_ADD,
+		Rect2i(geometry().panel.position + ADD_BUTTON.position, ADD_BUTTON.size)))
 	result.append_array(_footer_regions())
 	return result
 
 
-## 输入态：12 个格子（1…9、退格、0、确定）+ 页脚三键。
+## 输入态：左侧数字键和右侧 OK／CLR。
 static func _input_regions() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var rects: Array[Rect2i] = IdPad.cell_rects()
-	var keys: Array = UI.NUMBER_PAD_KEYS
-	for index in range(mini(rects.size(), keys.size())):
-		result.append(UI._region(keys[index], Rect2i(rects[index].position +
-			geometry().panel.position + Vector2i(8, 22), rects[index].size)))
-	result.append_array(_footer_regions())
+	var rects := TouchNumberPad.digit_rects()
+	for index in rects.size():
+		result.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
+	for key: int in geometry().touch_keys:
+		result.append(UI._region(key, geometry().touch_keys[key]))
 	return result
 
 
@@ -138,24 +146,31 @@ func present(paint: Dictionary) -> void:
 	var selected := int(paint.get("network_island_favorite_selected", 0))
 	var content_visible := state in UI.BODY_PHASES
 	var input_open: bool = paint.get("network_island_input", false)
-	$Bounds/ListFrame.visible = content_visible and not input_open
-	$Bounds/Empty.visible = content_visible and not input_open and entries.is_empty()
-	$Bounds/Scrollbar.visible = content_visible and not input_open and entries.size() > 1
-	$Bounds/IdPad.visible = content_visible and input_open
-	if input_open:
-		$Bounds/IdPad.set_cursor(int(paint.get("network_island_input_cursor", 0)))
+	$Bounds/ListFrame.visible = content_visible
+	$Bounds/Empty.visible = content_visible and entries.is_empty()
+	$Bounds/Scrollbar.visible = content_visible and entries.size() > 1
+	$TouchNumberPad.visible = content_visible and input_open
+	var cursor := int(paint.get("network_island_input_cursor", 0))
+	$TouchNumberPad.set_cursor(9 if cursor == 10 else cursor,
+		$TouchNumberPad.visible and cursor not in [9, 11])
+	var focused_key := TouchCode.Key.BACK if cursor == 9 else \
+		TouchCode.Key.OK if cursor == 11 else 0
+	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
+		if $TouchNumberPad.visible else TouchControls.Style.NONE, focused_key)
 	$Bounds/InputFrame.visible = content_visible
+	$Bounds/InputFrame.border_color = Color("#06cae9") if input_open else Color("#196485")
 	$Bounds/AddButton.visible = content_visible
+	$Bounds/AddIcon.visible = content_visible
 	$Bounds/InputCaret.visible = content_visible and input_open
-	$Bounds/InputText.text = str(paint.get("network_island_input_text", "")) \
+	$Bounds/InputText.text = IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
 		if input_open else ""
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Extra.visible = state == 4
-	$Bounds/Back.visible = state == 4
-	_present_rows(entries, selected, content_visible and not input_open)
+	$Bounds/Accept.visible = state == 4 and not input_open
+	$Bounds/Extra.visible = state == 4 and not input_open
+	$Bounds/Back.visible = state == 4 and not input_open
+	_present_rows(entries, selected, content_visible, input_open)
 
 
-func _present_rows(entries: Array, selected: int, content_visible: bool) -> void:
+func _present_rows(entries: Array, selected: int, content_visible: bool, input_open: bool) -> void:
 	var first := _first_row(entries.size(), selected)
 	var count := mini(entries.size(), VISIBLE_ROWS)
 	_ensure_rows(count)
@@ -165,7 +180,7 @@ func _present_rows(entries: Array, selected: int, content_visible: bool) -> void
 		if not row.visible:
 			continue
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
-		row.present(entries[index + first], index + first == selected)
+		row.present(entries[index + first], not input_open and index + first == selected)
 	if entries.size() > 1:
 		$Bounds/Scrollbar.set_page(first, entries.size())
 

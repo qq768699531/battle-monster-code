@@ -11,7 +11,7 @@ const IslandRuntime = preload("res://game/prime/network/island_runtime/island_ru
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
-const IdPad = preload("res://engine/ui/number_pad/number_pad.gd")
+const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const LogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
 
@@ -541,7 +541,7 @@ func test_island_pages_configure_and_present() -> void:
 		assert_true(page.visible, "%s 在自己那一页可见" % pair[0])
 
 
-## 喜欢页的输入态换成数字键盘：12 个格子各占一个命中区。
+## 输入时保留列表，数字键盘和确认／清除键位于窗口两侧。
 func test_favorite_page_switches_to_the_id_pad() -> void:
 	var catalog: Node = get_node("/root/AssetCatalog")
 	var page: Node = load("res://game/prime/pages/island_favorite_view/island_favorite_view.tscn").instantiate()
@@ -550,14 +550,25 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 	var entry := {"id": THEIR_ID, "level": 4, "visits": 2, "my_visits": 1}
 	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry]})
-	assert_false(page.get_node("Bounds/IdPad").visible, "浏览态不显示数字键盘")
+	assert_false(page.get_node("TouchNumberPad").visible, "浏览态不显示数字键盘")
 	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
-		"network_island_page": 2, "network_island_input": true, "network_island_input_text": "011"})
-	assert_true(page.get_node("Bounds/IdPad").visible, "输入态显示数字键盘")
-	assert_eq(page.get_node("Bounds/InputText").text, "011", "输入行显示已输入的编号")
+		"network_island_page": 2, "network_island_favorites": [entry],
+		"network_island_input": true, "network_island_input_text": "9999999999"})
+	assert_true(page.get_node("TouchNumberPad").visible, "输入态显示数字键盘")
+	assert_true(page.get_node("Bounds/ListFrame").visible, "输入态保留列表")
+	assert_eq(page.get_node("Bounds/InputText").text, "999-999-9999", "输入中的号码按原版动态分组")
+	assert_eq(page.get_node("Bounds/InputText").get_rect(), Rect2(51, 176, 131, 10),
+		"输入数字与光标处于同一行，右侧留出加号间距")
+	assert_eq(page.get_node("Bounds/AddIcon").get_rect(), Rect2(194, 169, 25, 24),
+		"加号按原版右上锚点放入添加行")
 	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
-	assert_eq(regions.size(), 15, "12 个键位 + 3 个页脚")
-	assert_eq(IdPad.cell_rects()[0], Rect2i(8, 4, 60, 28), "键位 1 在键盘左上角")
+	assert_eq(regions.size(), 12, "10 个数字键 + OK／CLR")
+	assert_eq(Vector2i(regions[0].x, regions[0].y), TouchNumberPad.digit_rects()[0].position,
+		"数字键的命中区域与左侧键盘一致")
+	var browse: Array[Dictionary] = page.regions({"window_state": 4,
+		"network_island_favorites": [entry]})
+	assert_eq(Vector2i(browse[0].x, browse[0].y), Vector2i(99, 39), "列表行命中区使用画布坐标")
+	assert_eq(Vector2i(browse[1].x, browse[1].y), Vector2i(94, 182), "整条添加行可点击")
 
 
 func test_page_geometry_matches_the_native_windows() -> void:

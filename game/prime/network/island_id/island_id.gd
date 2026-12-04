@@ -39,6 +39,22 @@ static func grouped_text(value: String) -> String:
 	return "-".join(parts)
 
 
+## 原生 Online_phnCONVERT：前三位固定，余下从右向左按四位分组；输入十位时为 3-3-4。
+static func input_text(value: String) -> String:
+	if value.length() <= _FIRST_GROUP:
+		return value
+	var parts: Array[String] = [value.left(_FIRST_GROUP)]
+	var index := _FIRST_GROUP
+	var width := (value.length() - index) % _GROUP
+	if width == 0:
+		width = _GROUP
+	while index < value.length():
+		parts.append(value.substr(index, width))
+		index += width
+		width = _GROUP
+	return "-".join(parts)
+
+
 ## 原生 `Online_phnIsERROR`：长度不对、不是 `01` 开头、或任一组四位为 0 都算错。
 static func is_valid(value: String) -> bool:
 	if value.length() != LENGTH or not value.is_valid_int():
