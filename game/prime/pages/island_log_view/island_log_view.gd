@@ -18,6 +18,8 @@ const VISIBLE_ROWS := 6
 const ROW_STEP := 28
 const ROW_ORIGIN := Vector2i(13, 25)
 const ROW_SIZE := Vector2i(189, 26)
+## scrollbar.tscn 的 Arrow 切片高度；点击区与实际箭头一致。
+const SCROLL_ARROW_HEIGHT := 8
 
 var last_error := ""
 var _catalog: Object
@@ -52,7 +54,8 @@ static func geometry() -> Dictionary:
 		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
 				page.get_node("Bounds/Back")]:
 			footers.append(UI.control_rect(footer, area))
-		_scene_geometry = {"panel": area, "footers": footers}
+		_scene_geometry = {"panel": area, "footers": footers,
+			"scrollbar": UI.control_rect(page.get_node("Bounds/Scrollbar"), area)}
 		page.free()
 	return _scene_geometry
 
@@ -77,9 +80,17 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	for index in range(count):
 		var row := index + first
 		var region := UI._region(TouchCode.Key.OK if row == selected else
-			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN), row_rect(index))
+			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN),
+			Rect2i(geometry().panel.position + row_rect(index).position, ROW_SIZE))
 		region.repeats = maxi(1, absi(row - selected))
 		result.append(region)
+	if not entries.is_empty():
+		var scrollbar: Rect2i = geometry().scrollbar
+		result.append(UI._region(TouchCode.Pad.UP,
+			Rect2i(scrollbar.position, Vector2i(scrollbar.size.x, SCROLL_ARROW_HEIGHT))))
+		result.append(UI._region(TouchCode.Pad.DOWN,
+			Rect2i(scrollbar.end - Vector2i(scrollbar.size.x, SCROLL_ARROW_HEIGHT),
+				Vector2i(scrollbar.size.x, SCROLL_ARROW_HEIGHT))))
 	var footers: Array = geometry().footers
 	if not entries.is_empty():
 		result.append(UI._region(UI.PanelKey.MIDDLE, footers[1]))
@@ -112,7 +123,7 @@ func present(paint: Dictionary) -> void:
 	var content_visible := state in UI.BODY_PHASES
 	$Bounds/ListFrame.visible = content_visible
 	$Bounds/Empty.visible = content_visible and entries.is_empty()
-	$Bounds/Scrollbar.visible = content_visible and entries.size() > 1
+	$Bounds/Scrollbar.visible = content_visible
 	$Bounds/Accept.visible = false  # 原生本页没有左页脚（style 528386／4098 都不含 0x20）
 	$Bounds/Extra.visible = state == 4 and not entries.is_empty()
 	$Bounds/Back.visible = state == 4
@@ -130,8 +141,7 @@ func _present_rows(entries: Array, selected: int, content_visible: bool) -> void
 			continue
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
 		row.present(entries[index + first], index + first == selected)
-	if entries.size() > 1:
-		$Bounds/Scrollbar.set_page(first, entries.size())
+	$Bounds/Scrollbar.set_page(selected, entries.size())
 
 
 func _ensure_rows(count: int) -> void:

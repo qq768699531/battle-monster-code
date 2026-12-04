@@ -599,8 +599,22 @@ func test_island_page_footers_follow_the_native_touch_style() -> void:
 	assert_eq(log_regions.size(), 1, "空记录页只剩返回键")
 	assert_eq(int(log_regions[0]["key"]), TouchCode.Key.BACK, "空记录页那颗是返回")
 	log_regions = LogView.regions({"window_state": 4, "network_island_logs": [entry]})
-	assert_eq(log_regions.size(), 3, "有记录时是 1 行 + 中键 + 返回")
-	assert_eq(int(log_regions[1]["key"]), UI_PANEL_KEY, "行之后那颗是 48 中键（加喜欢）")
+	assert_eq(log_regions.size(), 5, "有记录时是 1 行 + 滚动箭头 + 中键 + 返回")
+	assert_eq(int(log_regions[3]["key"]), UI_PANEL_KEY, "滚动箭头之后是 48 中键（加喜欢）")
+
+
+func test_log_scrolling_regions_follow_the_visible_rows() -> void:
+	var entries: Array = []
+	for index in range(LogView.VISIBLE_ROWS + 1):
+		entries.append({"id": THEIR_ID})
+	var regions := LogView.regions({"window_state": 4, "network_island_logs": entries,
+		"network_island_log_selected": LogView.VISIBLE_ROWS})
+	assert_eq([regions[0].x, regions[0].y, regions[0].key, regions[0].repeats],
+		[99, 39, TouchCode.Pad.UP, 5], "滚动后的首行仍按画布坐标命中，选择回到该条记录")
+	assert_eq([regions[6].key, regions[6].x, regions[6].y,
+		regions[7].key, regions[7].x, regions[7].y],
+		[TouchCode.Pad.UP, 290, 39, TouchCode.Pad.DOWN, 290, 197],
+		"上下滚动区与右侧箭头一致")
 
 
 func _footer_keys(regions: Array[Dictionary]) -> Array:
