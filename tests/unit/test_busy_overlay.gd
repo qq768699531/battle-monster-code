@@ -54,16 +54,16 @@ func test_network_activity_uses_one_global_prompt_and_keeps_errors_on_page() -> 
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
 	var message := NetworkMessage.instantiate()
 	add_child_autofree(message)
-	message.configure(AssetCatalog)
+	assert_false(message._box.window.window_open(), "未显示时不占用窗口名额")
 	var paint := {"scene": Prime.NETWORK, "window_state": 4,
 		"network_entry_request": true, "network_request_pending": true}
-	message.present_page(paint)
+	message.present(paint)
 	assert_false(message.visible, "页面不重复绘制等待框")
 	entry._on_network_busy_changed(false)
 	assert_false(BusyOverlay.is_busy())
 	paint.network_request_pending = false
 	paint.network_result = {"entry_error": true, "payload": {"message": "连接失败"}}
-	message.present_page(paint)
+	message.present(paint)
 	assert_true(message.visible, "等待结束后的错误仍可确认")
 	entry.free()
 

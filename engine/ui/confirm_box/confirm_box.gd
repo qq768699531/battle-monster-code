@@ -203,6 +203,12 @@ func set_choices_enabled(enabled: bool) -> void:
 		button.disabled = not enabled
 
 
+## 外部宿主统一管理触控命中区时，不让内部按钮抢走同一份输入。
+func set_choice_mouse_enabled(enabled: bool) -> void:
+	for button: Button in [_confirm, _yes, _no]:
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+
+
 ## OK／触控确认：确定页直接回报，选择页把当前光标当答案。
 func accept() -> void:
 	if _form == Form.MESSAGE or is_transitioning():
@@ -259,6 +265,23 @@ func set_body_alignment(alignment: int) -> void:
 
 func selection() -> int:
 	return _selected
+
+
+## 按稳态窗口矩形提供按键命中区，供外部输入宿主使用。
+func choice_rects(rect: Rect2i) -> Array[Rect2i]:
+	var result: Array[Rect2i] = []
+	var buttons: Array[Button] = []
+	if _form == Form.OK:
+		buttons.append(_confirm)
+	else:
+		buttons.assign([_yes, _no])
+	for button: Button in buttons:
+		var start := Vector2(rect.position) + Vector2(rect.size) * Vector2(
+			button.anchor_left, button.anchor_top) + Vector2(button.offset_left, button.offset_top)
+		var end := Vector2(rect.position) + Vector2(rect.size) * Vector2(
+			button.anchor_right, button.anchor_bottom) + Vector2(button.offset_right, button.offset_bottom)
+		result.append(Rect2i(Vector2i(start), Vector2i(end - start)))
+	return result
 
 
 ## 宿主直接指定光标（原生各页的 cursor 与确认框共用同一个值）。

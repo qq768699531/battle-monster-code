@@ -1,58 +1,38 @@
 extends Node2D
-## 网络入口失败的结果消息框；请求中的纯消息框由宿主交给引擎 BusyOverlay，不在页面重复绘制。
+## 网络入口失败使用共用确认框；页面播放器是开窗相位的唯一时钟。
 
-const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-const NetworkView = preload("res://game/prime/network/network_view/network_view.gd")
-var _catalog: Object
-@export var center := Vector2.ZERO
-@export var waiting_padding := 0
-@export var complete_padding := 0
+const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
+
+@onready var _box: Control = $ConfirmBox
+var _message := ""
 
 
-func measure(lines: Array, waiting: bool) -> Dictionary:
-	var width := int($Content.size.x)
-	var height: int = $Content/Lines.line_step() * lines.size() + (waiting_padding if waiting else complete_padding)
-	return {"rect": Rect2i(Vector2i(center - Vector2(width, height) / 2), Vector2i(width, height)), "lines": lines}
+func _ready() -> void:
+	_box.set_choice_mouse_enabled(false)
 
 
-func text_width() -> int:
-	return UI.content_text_width($Content.size.x, $Content/Lines)
+func presentation_window() -> Control:
+	return _box.window
 
 
-func okay_rect(layout: Dictionary) -> Rect2i:
-	return UI.control_rect($Content/Okay, layout.rect)
+func okay_rect() -> Rect2i:
+	return _box.choice_rects(WindowGeometry.box4_window_frame(_box.window_size))[0]
 
 
-func configure(catalog: Object) -> void:
-	_catalog = catalog
-
-
-## 网络页的提示浮层入口：可见性与版式都在这里，宿主只负责转发 paint。
-func present_page(paint: Dictionary) -> void:
-	var show: bool = int(paint.get("scene", -1)) == C.NETWORK and \
+func present(paint: Dictionary) -> void:
+	visible = int(paint.get("scene", -1)) == C.NETWORK and \
 		paint.get("network_result", {}).get("entry_error", false)
-	visible = show
-	if show:
-		present(paint, NetworkView.network_message_layout(paint),
-			_catalog.text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK))
-
-
-func present(paint: Dictionary, layout: Dictionary, ok_text: String) -> void:
-	var state: int = paint.window_state
-	var waiting: bool = paint.get("network_request_pending", false)
-	modulate.a = UI.phase_alpha(state)
-	var animated := UI.window_rect(layout.rect, state, int($Content.get_meta("title_height")))
-	$Panel.position = animated.position
-	$Panel.size = animated.size
-	$Content.position = layout.rect.position
-	$Content.size = layout.rect.size
-	$Content.visible = state in UI.BODY_PHASES
-	var rich: Array = layout.lines
-	var lines: Array = []
-	for line: Dictionary in rich:
-		lines.append(line.text)
-	$Content/Lines.present(lines, rich)
-	$Content/Divider.visible = not waiting
-	$Content/Okay.visible = not waiting
-	$Content/Okay.present(ok_text, true)
+	if not visible:
+		_box.window.present_player_phase(0)
+		_box.hide()
+		_message = ""
+		return
+	var message: String = str(paint.network_result.get("payload", {}).get("message", ""))
+	if message.is_empty():
+		message = "网络连接失败。"
+	if message != _message:
+		_message = message
+		_box.present_message(message)
+	_box.show()
+	_box.window.present_player_phase(int(paint.window_state))

@@ -3,6 +3,8 @@ extends "res://tests/unit/gut_case.gd"
 const Context = preload("res://tests/unit/prime_presented_context.gd")
 const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const StartupView = preload("res://game/prime/startup/startup_view/startup_view.tscn")
+const DialogMessage = preload("res://game/prime/network/dialog_message/dialog_message.tscn")
+const ConfirmBox = preload("res://engine/ui/confirm_box/confirm_box.gd")
 
 func test_window_phases_follow_scene_animation() -> void:
 	var context: RefCounted = Context.new()
@@ -75,6 +77,48 @@ func test_modal_and_warning_are_independent_and_cancelable() -> void:
 	context.view._dialogs.warning.advance_transition(0.16)
 	context.apply_presentation(context.view.presentation_state())
 	assert_eq(context.warning_state, 4)
+
+
+func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> void:
+	var dialog: Node2D = DialogMessage.instantiate()
+	add_child_autofree(dialog)
+	var layout: Dictionary = dialog.measure(["取消出售？"], 200)
+	dialog.present(layout, 1, ["是", "否"], 1)
+	dialog.advance_transition(0.2)
+	var box: ConfirmBox = dialog._box
+	assert_eq(box.form(), ConfirmBox.Form.SELECT)
+	assert_eq(box.selection(), 1)
+	assert_eq(box._yes.mouse_filter, Control.MOUSE_FILTER_IGNORE, "输入由 Prime 命中区统一派发")
+	assert_eq(dialog.presentation_phase().x, 4)
+	var regions: Array[Rect2i] = dialog.button_rects(layout, false)
+	assert_eq(regions[0], Rect2i(box._yes.get_global_rect()))
+	assert_eq(regions[1], Rect2i(box._no.get_global_rect()))
+	dialog.present(layout, 4, ["是", "否"], 0)
+	assert_eq(box.selection(), 0)
+
+
+func test_network_error_uses_shared_window_clock_and_button_region() -> void:
+	var context := Context.new()
+	context.scene = context.NETWORK
+	context._notices[context.NETWORK] = context.view.notice_resource(context.NETWORK)
+	context.window_state = 1
+	context.network_runtime.network_detail = true
+	context.network_runtime.network_result = {
+		"entry_error": true, "payload": {"message": "[color=#ff0000]连接失败[/color]"}}
+	context.advance_phases(0.16)
+	assert_eq(context.window_state, 4, "入口错误由确认框播放器推进到稳态")
+	var request: Node = context.view._request
+	var box: ConfirmBox = request._box
+	assert_eq(box.form(), ConfirmBox.Form.OK)
+	assert_eq(box.body_text(), "[color=#ff0000]连接失败[/color]")
+	var region: Dictionary = context.view.regions[0]
+	assert_eq(Rect2i(region.x, region.y, region.width, region.height), Rect2i(box._confirm.get_global_rect()))
+	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.0)
+	context.advance_phases(0.16)
+	assert_false(request.visible, "错误清除后不遗留确认框")
+	assert_true(context.network_runtime.network_result.is_empty())
+	assert_eq(context.window_state, 4, "确认错误后网络入口窗口正常重新展开")
 
 
 func test_welcome_requires_strictly_more_than_scene_duration() -> void:

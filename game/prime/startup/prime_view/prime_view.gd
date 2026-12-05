@@ -16,7 +16,7 @@ extends Node2D
 
 ## 分发顺序：每个子页自己决定 `visible`。
 @onready var _pages: Array[Node] = [
-	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
+	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice, $Request,
 	$Slots, $BattleZone, $BattlePages, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
 	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
@@ -128,8 +128,7 @@ func _on_help_navigation(key: String) -> void:
 
 ## 各页自己装自己的贴图／文案；任何一页失败就把它自己的 `last_error` 交出去。
 func configure(catalog: Object) -> bool:
-	_notice.bind_network_pages(_slots, $BattleZone, $Market, $Island, $Mail)
-	_request.configure(catalog)
+	_notice.bind_network_pages(_slots, $BattleZone, $Market, $Island, $Mail, _request)
 	for page: Node in _configure_pages:
 		if not page.configure(catalog):
 			last_error = str(page.get("last_error"))
@@ -143,7 +142,6 @@ func configure(catalog: Object) -> bool:
 func present(paint: Dictionary) -> void:
 	for page: Node in _pages:
 		page.present(paint)
-	_request.present_page(paint)
 	if _dialogs.overlay_active(paint):
 		regions.assign(_dialogs.regions(paint))
 	else:

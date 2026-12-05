@@ -74,11 +74,6 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("network_request_pending", false):
 		return result
 	if paint.get("network_result", {}).get("entry_error", false):
-		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) in UI.BODY_PHASES:
-			var layout := network_message_layout(paint)
-			var component = load("res://game/prime/network/network_message/network_message.tscn").instantiate()
-			result.append(UI._region(TouchCode.Key.OK, component.okay_rect(layout)))
-			component.free()
 		return result
 	if paint.get("network_battle_zone", false) and not paint.get("network_detail", false) and \
 			int(paint.get("network_battle_page", 0)) != 0:
@@ -181,16 +176,3 @@ func present(paint: Dictionary) -> void:
 		for index in range(buttons.size()):
 			buttons[index].caption = _text(BUTTON_IDS[index])
 			buttons[index].selected = index == int(paint.network_selected)
-
-
-static func network_message_layout(paint: Dictionary) -> Dictionary:
-	var waiting: bool = paint.get("network_request_pending", false)
-	var text: String = str(paint.get("notice", {}).get("wait_text", "连接中...")) if waiting else str(
-		paint.get("network_result", {}).get("payload", {}).get("message", ""))
-	if text.is_empty():
-		text = "网络连接失败。"
-	var component = load("res://game/prime/network/network_message/network_message.tscn").instantiate()
-	var layout := UI.TextLayout.layout(text, UI.UI_FONT, UI.FONT_SIZE, component.text_width(), true)
-	var measured: Dictionary = component.measure(layout.lines, waiting)
-	component.free()
-	return measured

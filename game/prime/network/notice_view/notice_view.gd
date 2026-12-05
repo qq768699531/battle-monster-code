@@ -21,6 +21,7 @@ var _battle_zone: Node
 var _market: Node
 var _island: Node
 var _mail: Node
+var _request: Node
 @onready var _content: Control = $Content
 @onready var _body: Node2D = $Content/Body
 @onready var _network: Node2D = $Content/Network
@@ -51,12 +52,14 @@ func configure(catalog: Object) -> bool:
 
 
 ## 网络页的同伴页。只做绑定，不做绘制：每个子页自己的窗口实现仍在它自己的目录里。
-func bind_network_pages(slots: Node, battle_zone: Node, market: Node, island: Node, mail: Node) -> void:
+func bind_network_pages(slots: Node, battle_zone: Node, market: Node, island: Node, mail: Node,
+		request: Node) -> void:
 	_slots = slots
 	_battle_zone = battle_zone
 	_market = market
 	_island = island
 	_mail = mail
+	_request = request
 
 
 ## 本页负责的场景：网络连接（15）与两张提示页（16／17）。
@@ -71,6 +74,11 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 
 ## 网络页命中区：按钮／子页矩形喂给 `NetworkView.network_regions`，footer 用当前可见页的页脚。
 func _network_regions(paint: Dictionary) -> Array[Dictionary]:
+	if paint.get("network_result", {}).get("entry_error", false):
+		if not paint.get("network_request_pending", false) and \
+				paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) in UI.BODY_PHASES:
+			return [UI._region(TouchCode.Key.OK, _request.okay_rect())]
+		return []
 	var layout_paint := paint.duplicate()
 	var button_rects: Array[Rect2i] = []
 	button_rects.assign(_network.button_rects())
