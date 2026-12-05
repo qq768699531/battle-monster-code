@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const BattleBackdrop = preload("res://game/battle/presentation/battle_backdrop/battle_backdrop.gd")
 const FieldScene = preload("res://game/battle/field/field.tscn")
+const SkillBannerScene = preload("res://game/battle/presentation/skill_banner/skill_banner.tscn")
 
 
 ## 12 字节图标表：图标 0/1/2/3/4/5 各两套；图标 1、2、5 两套相同。
@@ -140,6 +141,42 @@ func test_skill_dim_reaches_each_backdrop_layer() -> void:
 	for role: String in BattleBackdrop.ROLES:
 		assert_eq(field._backdrop_host(role).modulate, Color.WHITE)
 	field.queue_free()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
+
+func test_skill_banner_uses_native_portrait_anchor_and_clip() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(400, 240)
+	screen.transparent_bg = true
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(screen)
+	var banner: Control = SkillBannerScene.instantiate()
+	screen.add_child(banner)
+	banner.show_skill({"species": 13, "direction": BattleSide.Code.PLAYER}, 5, "")
+	assert_eq([banner.portrait.scale, banner.portrait.position],
+		[Vector2.ONE, Vector2(253, 19)], "立绘保持原尺寸和原生锚点")
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var with_portrait := screen.get_texture().get_image()
+	banner.portrait.visible = false
+	await RenderingServer.frame_post_draw
+	var without_portrait := screen.get_texture().get_image()
+	var inside := 0
+	var outside := 0
+	for y in range(240):
+		for x in range(400):
+			if with_portrait.get_pixel(x, y) != without_portrait.get_pixel(x, y):
+				if y >= 44 and y < 82:
+					inside += 1
+				else:
+					outside += 1
+	assert_true(inside > 0 and outside == 0, "立绘只在黑带的裁剪范围内绘制")
+	banner.show_skill({"species": 13, "direction": BattleSide.Code.ENEMY}, 0, "")
+	assert_eq([banner.portrait.scale, banner.portrait.position],
+		[Vector2.ONE, Vector2(51, 1)], "敌方开场窄带也保留原尺寸和镜像锚点")
+	screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	screen.queue_free()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 
