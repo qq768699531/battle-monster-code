@@ -112,6 +112,7 @@ func _ready() -> void:
 	$Settings.window.phase_changed.connect(_phase_changed)
 	$Method.window.phase_changed.connect(_phase_changed)
 	$Method.navigation_key.connect(handle_key)
+	$SettingsRegions.activated.connect(_settings_region_pressed)
 	$List/Content/BodyClip/Body/Option0.pressed.connect(_select.bind(0))
 	$List/Content/BodyClip/Body/Option1.pressed.connect(_select.bind(1))
 	$List/Content/BodyClip/Body/Option2.pressed.connect(_select.bind(2))
@@ -231,6 +232,16 @@ func _setup_key(key: String) -> void:
 			_close_to(Page.CLEAR, ReturnCode.SETUP)
 
 
+func _settings_region_pressed(key: int, repeats: int) -> void:
+	var keys := {TouchCode.Pad.UP: "ArrowUp", TouchCode.Pad.DOWN: "ArrowDown",
+		TouchCode.Pad.LEFT: "ArrowLeft", TouchCode.Pad.RIGHT: "ArrowRight",
+		TouchCode.Key.OK: "Enter", TouchCode.Key.BACK: "Escape"}
+	if not keys.has(key) or page != Page.SETUP:
+		return
+	for _index in repeats:
+		handle_key(keys[key])
+
+
 ## 行的值按 `PrimeSettingsStore.RANGES` 轮回；原生每行的取值范围与它一致
 ## （`ThreadData.speed_index` %5、`MdaData[232]` %3、音量 6 档、`vibration_option` &3、
 ## `ParamRes.menu_choice_4_bits` &1）。行序沿用 `DEFAULTS` 的声明顺序，与
@@ -343,6 +354,8 @@ func _transition_finished(opened: bool) -> void:
 
 func _enter(next: int) -> void:
 	page = next
+	var empty_regions: Array[Dictionary] = []
+	$SettingsRegions.bind(empty_regions)
 	match next:
 		Page.CLEAR:
 			$List.show()
@@ -367,6 +380,8 @@ func _enter(next: int) -> void:
 
 func _leave() -> void:
 	_opened = false
+	var empty_regions: Array[Dictionary] = []
+	$SettingsRegions.bind(empty_regions)
 	_pending_page = NO_PAGE
 	cursor = ReturnCode.MENU
 	$List.hide()
@@ -391,9 +406,11 @@ func _refresh_pages() -> void:
 	_presenting = true
 	match page:
 		Page.SETUP:
-			$Settings.present({"scene": PrimeConstants.SETTINGS,
+			var paint := {"scene": PrimeConstants.SETTINGS,
 				"window_state": $Settings.window.phase, "settings": settings,
-				"settings_selected": settings_selected})
+				"settings_selected": settings_selected}
+			$Settings.present(paint)
+			$SettingsRegions.bind($Settings.live_regions(paint))
 		Page.METHOD:
 			$Method.present({"scene": PrimeConstants.METHOD,
 				"window_state": $Method.window.phase, "page": _help_pages[_help_index],

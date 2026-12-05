@@ -13,6 +13,7 @@
 
 [node name="Settings" type="Control"]
 visible = false
+mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Window" parent="." instance=ExtResource("window")]

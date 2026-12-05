@@ -4,6 +4,30 @@ extends "res://tests/unit/gut_case.gd"
 ## 环境设定页是组合页（根 Control + 内部 `window`），系统菜单要拿 `$Settings.window` 做窗口操作。
 
 const SysMenuScene = preload("res://game/battle/presentation/sys_menu/sys_menu.tscn")
+const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const Battle = preload("res://game/battle/combat/battle.gd")
+
+
+class SettingsInputProbe:
+	extends "res://game/battle/presentation/sys_menu/sys_menu.gd"
+	var back_requested := false
+
+	func _setup_key(key: String) -> void:
+		if key == "Escape":
+			back_requested = true
+			_close_to(Page.CLEAR, ReturnCode.SETUP)
+			return
+		super._setup_key(key)
+
+
+func _tap(position: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = position
+		event.global_position = position
+		get_tree().root.push_input(event, true)
 
 
 func test_configure_builds_the_help_page() -> void:
@@ -40,3 +64,49 @@ func test_help_navigation_buttons() -> void:
 		get_tree().root.push_input(event, true)
 	await get_tree().create_timer(0.5).timeout
 	assert_eq(menu.page, menu.Page.CLEAR, "点击 BACK 返回战斗菜单")
+
+
+func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy := Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party := Battle.make_ball(catalog, [49, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	var menu: Control = view.get_node("SysMenu")
+	menu.set_script(SettingsInputProbe)
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view.phase = "command"
+	view.press("Escape")
+	await get_tree().create_timer(0.25).timeout
+	view.press("ArrowDown")
+	view.press("Enter")
+	await get_tree().create_timer(0.5).timeout
+	assert_eq(menu.page, menu.Page.SETUP)
+
+	_tap(Vector2(50, 222))
+	assert_eq(menu.settings_selected, 1, "方向盘可切换设置项")
+	var old_value: int = menu.settings.sound_mode
+	_tap(Vector2(360, 190))
+	await get_tree().process_frame
+	assert_ne(menu.settings.sound_mode, old_value, "外侧 OK 可修改设置")
+	var settings_view: Control = menu.get_node("Settings")
+	var accept: Control = settings_view.get_node("Window/Content/Body/Accept")
+	old_value = menu.settings.sound_mode
+	_tap(accept.get_global_rect().get_center())
+	assert_ne(menu.settings.sound_mode, old_value, "窗口内 OK 可修改设置")
+	_tap(Vector2(375, 130))
+	await get_tree().process_frame
+	assert_true(menu.back_requested, "外侧 CLR 可返回")
+	await get_tree().create_timer(0.5).timeout
+	assert_eq(menu.page, menu.Page.CLEAR)
+	view.press("Enter")
+	await get_tree().create_timer(0.5).timeout
+	assert_eq(menu.page, menu.Page.SETUP)
+	menu.back_requested = false
+	var back: Control = settings_view.get_node("Window/Content/Body/Back")
+	_tap(back.get_global_rect().get_center())
+	assert_true(menu.back_requested, "窗口内 BACK 可返回")
+	await get_tree().create_timer(0.5).timeout
+	assert_eq(menu.page, menu.Page.CLEAR)
