@@ -67,8 +67,9 @@ var selected_super := false
 var orb_index := -1
 var _result_tween: Tween
 
-@onready var ring: Sprite2D = $Body/Ring
-@onready var result_effect: Node2D = $Body/Effect
+## 整组挂入内框，保留动画关键帧和结果缓动所使用的页面坐标。
+@onready var ring: Sprite2D = $Body/Display/Ring
+@onready var result_effect: Node2D = $Body/Display/Effect
 @onready var run_player: AnimationPlayer = $RunPlayer
 @onready var primary_material: ItemCell = $Body/Materials/Primary
 @onready var secondary_material: ItemCell = $Body/Materials/Secondary

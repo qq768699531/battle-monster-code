@@ -114,6 +114,10 @@ func test_failed_enchant_requests_failure_sound() -> void:
 	assert_eq(get_signal_parameters(view, "effect_requested"), [120])
 	assert_eq(view.result_effect.playback_state()["action"], 34, "失败爆点与合成共用动作 34")
 	assert_null(view._shake_tween, "失败时不触发成功震屏")
+	view._result_tween.custom_step(0.5)
+	var portrait: Node2D = view.get_node("%Portrait")
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
 
 
 func test_result_sound_resources_are_available() -> void:
@@ -161,6 +165,31 @@ func test_shared_result_animation_moves_ring_and_portrait_together() -> void:
 	assert_almost_eq(portrait.position.x, ring.position.x, 0.01)
 	tween.custom_step(0.3)
 	assert_almost_eq(ring.position.x, 142.0, 0.01)
+
+
+func test_enchant_motion_stays_in_page_coordinates() -> void:
+	var view := _view()
+	var portrait: Node2D = view.get_node("%Portrait")
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
+	view._press_enchant()
+	view.choice = view.Choice.RUN
+	view._confirm()
+	view.run_player.advance(0.2)
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 171.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 171.0, 0.01)
+	view.run_player.advance(0.2)
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 200.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 200.0, 0.01)
+	view._resolve()
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 200.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 200.0, 0.01)
+	view._result_tween.custom_step(0.5)
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
+	view.handle_key("Escape")
+	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
+	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
 
 
 func test_material_slots_and_selected_orb_use_native_positions() -> void:

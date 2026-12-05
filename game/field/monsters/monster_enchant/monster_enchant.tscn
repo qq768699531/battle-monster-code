@@ -69,7 +69,7 @@ tracks/0/keys = {
 "values": [1.0, 1.0]
 }
 tracks/1/type = "value"
-tracks/1/path = NodePath("Window/Content/BodyClip/Ring:position:x")
+tracks/1/path = NodePath("Window/Content/BodyClip/Display/Ring:position:x")
 tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.4),
@@ -78,7 +78,7 @@ tracks/1/keys = {
 "values": [142.0, 200.0]
 }
 tracks/2/type = "value"
-tracks/2/path = NodePath("Window/Content/BodyClip/Portrait:position:x")
+tracks/2/path = NodePath("Window/Content/BodyClip/Display/Portrait:position:x")
 tracks/2/interp = 1
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.4),
@@ -96,7 +96,7 @@ tracks/3/keys = {
 "values": [1.0, 0.0]
 }
 tracks/4/type = "value"
-tracks/4/path = NodePath("Window/Content/BodyClip/Ring:rotation")
+tracks/4/path = NodePath("Window/Content/BodyClip/Display/Ring:rotation")
 tracks/4/interp = 1
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 1.25),
@@ -323,15 +323,20 @@ offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 121.0
 
-[node name="Ring" type="Sprite2D" parent="Body"]
+[node name="Display" type="Control" parent="Body"]
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+
+[node name="Ring" type="Sprite2D" parent="Body/Display"]
 unique_name_in_owner = true
 position = Vector2(142, 172)
 
-[node name="Portrait" parent="Body" instance=ExtResource("ani")]
+[node name="Portrait" parent="Body/Display" instance=ExtResource("ani")]
 unique_name_in_owner = true
 position = Vector2(142, 204)
 
-[node name="Effect" parent="Body" instance=ExtResource("ani")]
+[node name="Effect" parent="Body/Display" instance=ExtResource("ani")]
 unique_name_in_owner = true
 visible = false
 position = Vector2(164, 212)
