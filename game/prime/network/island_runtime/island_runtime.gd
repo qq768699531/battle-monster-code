@@ -415,7 +415,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			else:
 				pending_error = _error_payload(payload)
 		"island-favorite-add":
-			_favorite_added(context, status, payload)
+			_favorite_added(status, payload)
 		"island-favorite-delete":
 			if ok:
 				var entries: Variant = _entries(payload.get("favorites"))
@@ -449,7 +449,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 	context.window_state = 1
 
 
-func _favorite_added(context: RefCounted, status: int, payload: Dictionary) -> void:
+func _favorite_added(status: int, payload: Dictionary) -> void:
 	var entries: Variant = null
 	if status in [200, 201]:
 		entries = _entries(payload.get("favorites"))

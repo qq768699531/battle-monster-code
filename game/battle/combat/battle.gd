@@ -654,9 +654,9 @@ func auto_action() -> Dictionary:
 	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
 	# （普攻或防御），不会选技能。
 	if ball.get("statuses", {}).has(StatusEffect.Code.CONFUSION):
-		var candidates := action_targets("attack")
+		var confused_targets := action_targets("attack")
 		return {"action": "guard" if _roll(2) != 0 else "attack",
-			"target": candidates[_roll(candidates.size())]}
+			"target": confused_targets[_roll(confused_targets.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
 	var may_cast := skill_available(ball)

@@ -16,6 +16,10 @@ enum TouchKey {
 const FACE_TEXT_OFFSETS := {
 	5: 160, 6: 140, 9: 140, 47: 160, 49: 140,
 }
+## 原版对话记录引用了这些不存在的立绘，加载失败时按无立绘排版。
+const ABSENT_FACE_FIRST := 25
+const ABSENT_FACE_LAST := 45
+const ABSENT_FACE_IDS := [50, 51, 231]
 const TEXT_SETTLE_TICKS := 4
 ## 原生把三种写法都当换行：`\n`（0x0A）、`\r\n`（0x0D 0x0A）、反斜杠 + `n`（0x5C 0x6E），
 ## 依据 `JC_fntGetSPACE:70-92` 与 `JC_fntDrawText:290-307`。
@@ -409,7 +413,8 @@ func _load_portrait() -> void:
 	_portrait_action_valid = false
 	_portrait_render_action = -1
 	last_error = ""
-	if portrait_id == 999:
+	if portrait_id == 999 or portrait_id in ABSENT_FACE_IDS \
+			or (portrait_id >= ABSENT_FACE_FIRST and portrait_id <= ABSENT_FACE_LAST):
 		return
 	var path := "face/fc%02d" % portrait_id
 	if not ResourceLoader.exists(_portrait.scene_path(path)):

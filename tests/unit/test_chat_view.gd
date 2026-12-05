@@ -4,6 +4,17 @@ const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const CHAT_SCENE = preload("res://game/field/dialogue/chat_view/chat_view.tscn")
 const MessageText = preload("res://engine/ui/message_stack/message_stack.gd")
 
+func test_native_absent_portrait_uses_full_width_without_warning() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	view.present_record({"portrait_id": 51, "portrait_animation_1based": 1,
+		"flags": 0, "text": "对话"}, "说话人")
+	assert_true(view.last_error.is_empty() and not view._portrait_loaded
+		and view._text_label.size.x == 384.0,
+		"原版没有的 fc51 不报错，正文使用无立绘布局")
+
+
 func test_typing_uses_scene_progress_and_pauses_with_its_player() -> void:
 	var view: ChatView = CHAT_SCENE.instantiate()
 	add_child_autofree(view)

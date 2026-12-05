@@ -90,9 +90,9 @@ static func _write_marker(into: String, legacy: String) -> Error:
 	if marker == null:
 		return FileAccess.get_open_error()
 	if not marker.store_string(legacy + "\n"):
-		var error := marker.get_error()
+		var store_error := marker.get_error()
 		marker.close()
-		return error if error != OK else ERR_FILE_CANT_WRITE
+		return store_error if store_error != OK else ERR_FILE_CANT_WRITE
 	marker.flush()
 	var error := marker.get_error()
 	marker.close()

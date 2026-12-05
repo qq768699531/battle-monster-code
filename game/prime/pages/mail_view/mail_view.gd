@@ -128,8 +128,8 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	if state != UI.WINDOW_PHASE.STABLE:
 		return []
+	var regions: Array[Dictionary] = []
 	if page == MailRuntime.Page.FORM:
-		var regions: Array[Dictionary] = []
 		var kind := int(paint.get("mail_kind", 0))
 		var fields: Array = layout.money_form if kind == 1 else layout.gift_form if kind == 2 else layout.form
 		for index in range(fields.size()):
@@ -147,7 +147,6 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			regions.append(UI._region(TouchCode.Key.BACK, back))
 		return regions
 	if page == MailRuntime.Page.MONSTERS:
-		var regions: Array[Dictionary] = []
 		var picker: Dictionary = layout.ball_picker
 		for index in range(MailRuntime.BALLS_PER_ROW):
 			regions.append(UI._region(MailRuntime.BALL_KEY_BASE + index, picker.slots[index]))
@@ -156,7 +155,6 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		regions.append(UI._region(TouchCode.Key.BACK, picker.footers[1]))
 		return regions
 	if page in [MailRuntime.Page.RECIPIENT, MailRuntime.Page.AMOUNT]:
-		var regions: Array[Dictionary] = []
 		var rects: Array[Rect2i] = IdPad.cell_rects()
 		for index in rects.size():
 			regions.append(UI._region(UI.NUMBER_PAD_KEYS[index], Rect2i(
@@ -165,7 +163,6 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		return regions
 	if page == MailRuntime.Page.HOME:
 		return UI.menu_regions(layout, int(paint.get("network_mail_selected", 0)), state)
-	var regions: Array[Dictionary] = []
 	if page == MailRuntime.Page.INBOX:
 		var entries: Array = paint.get("mail_entries", [])
 		var selected := int(paint.get("mail_selected", 0))
