@@ -4,6 +4,7 @@ const Entry = preload("res://game/prime/entry/entry.gd")
 const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const USER := "01123456789"
 const LISTING := "cccccccccccccccc"
@@ -37,6 +38,18 @@ class FixtureClient extends Node:
 		return true
 
 
+class FixtureMessages extends Control:
+	var pushed: Array = []
+
+	func push(icon_frame: int, text: String) -> void:
+		pushed.append([icon_frame, text])
+
+
+class FixtureAudio extends Node:
+	func apply_settings(_host: Node, _settings: Dictionary) -> void:
+		pass
+
+
 class FixtureEntry extends "res://game/prime/entry/entry.gd":
 	var last_paint: Dictionary = {}
 
@@ -53,6 +66,8 @@ func _entry(store: FixtureStore, client: FixtureClient) -> Node:
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
+	entry._audio = FixtureAudio.new()
+	entry.add_child(entry._audio)
 	entry._local_service_id = USER
 	entry._local_service_slot = 0
 	entry._authenticated_id = store.progress.networkId
@@ -199,7 +214,7 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 	assert_true(context.tick(0.0).effects.is_empty(), "结算后不重复提交")
 
 
-func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> void:
+func test_cancel_receipt_refresh_starts_once_and_restores_input() -> void:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	store.progress.monsters = [_monster(1)]
@@ -222,7 +237,10 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	context.tick(0.0)
 	context.key_repeat(TouchCode.Key.OK, 1)
 	var accepted: Dictionary = context.tick(0.02)
-	assert_eq(accepted.effects.size(), 1, "确认取消只发出一份交易")
+	assert_true(accepted.effects.is_empty(), "确认取消在收框完成前不发交易")
+	assert_true(context.tick(0.2).effects.is_empty(), "播放器推进关闭时仍不提前发交易")
+	accepted = context.tick(0.0)
+	assert_eq(accepted.effects.size(), 1, "关闭完成后确认取消只发出一份交易")
 	if accepted.effects.size() != 1:
 		return
 	entry._begin_local_service_action(accepted.effects[0])
@@ -234,12 +252,8 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 		"monster": _monster(2)}}))
 	assert_false(store.progress.has(Transaction.KEY), "成功回执先完成持久化")
 	assert_eq(context.warning_kind, 0, "快速回包也要等确认框收完，不能叠加两扇提示窗")
-	var refreshed: Dictionary = context.tick(0.2)
-	assert_eq(refreshed.effects.size(), 1, "异步回包产生的刷新请求必须跨过下一逻辑帧")
-	if refreshed.effects.size() != 1:
-		return
-	assert_eq(refreshed.effects[0].action, "market-mine")
-	entry._begin_local_service_action(refreshed.effects[0])
+	assert_eq(client.requests.back().operation, "market-mine", "回包后立即启动列表刷新")
+	assert_true(context.tick(0.2).effects.is_empty(), "刷新请求不能在下一帧重复发送")
 	entry._on_local_service_response("market-mine", 200,
 		{"total": 0, "page": 1, "limit": 6, "listings": []})
 	assert_true(context.tick(0.2).effects.is_empty(), "刷新不能重复发送取消或查询请求")
@@ -257,12 +271,17 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	context.tick(0.2)
 	assert_eq(context.warning_kind, 0, "成功提示确认后不重复弹出")
 	context.key_repeat(TouchCode.Key.BACK, 1)
+	context.tick(0.2)
 	context.tick(0.0)
 	assert_eq(market.page, market.Page.LIST, "空列表仍能正常返回，不再卡住")
 
 
 func test_buy_cancel_and_collect_save_only_verified_results() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
 	for action in ["market-buy", "market-cancel", "market-collect"]:
+		messages.pushed.clear()
 		var store := FixtureStore.new()
 		store.progress = Story.initial_progress(0, 2)
 		store.progress.parameter.moneyBalance = 100
@@ -272,8 +291,10 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 		_health(entry)
 		var pending: Dictionary = store.progress[Transaction.KEY]
 		assert_eq(client.requests.back().key, pending.id)
+		var monster := _monster(2)
+		monster["nickname"] = 2
 		var listing := {"id": LISTING, "status": "sold", "seller": USER, "buyer": USER,
-			"price": 25, "monster": _monster(2), "collected": true}
+			"price": 25, "monster": monster, "collected": true}
 		if action == "market-cancel":
 			listing.status = "cancelled"
 		entry._on_local_service_response(action, 200, _receipt(pending, {"listing": listing}))
@@ -281,9 +302,111 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 		if action == "market-buy":
 			assert_eq(Story.money_of(store.progress), 75)
 			assert_eq(store.progress.monsters.size(), 1)
+			var definition: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(2)
+			var names: Dictionary = AssetCatalog.text_messages("common/item_mon.dat")
+			assert_eq(messages.pushed.size(), 1, "购买成功后提示获得精灵")
+			assert_eq(messages.pushed[0][0], AssetCatalog.ball_icon_frames()[definition.attribute_group - 1])
+			assert_true(str(messages.pushed[0][1]).contains(str(names[definition.name_record])))
+			assert_true(str(messages.pushed[0][1]).begins_with(MessageStack.GRADE_COLORS[definition.attribute_entry]))
+			assert_true(str(messages.pushed[0][1]).contains(AssetCatalog.text_message(
+				Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + 2)))
 		elif action == "market-cancel":
 			assert_eq(store.progress.monsters.size(), 1)
+			assert_eq(messages.pushed.size(), 0)
 		else:
 			assert_eq(Story.money_of(store.progress), 125)
+			assert_eq(messages.pushed.size(), 1, "收取货款后提示获得金币")
+			assert_eq(messages.pushed[0][0], -1)
+			assert_eq(messages.pushed[0][1], AssetCatalog.text_message(Msg.SOURCE,
+				Msg.Id.PSEUDO_ITEM_OBTAINED) % [AssetCatalog.text_message(Msg.SOURCE,
+				Msg.Id.MONEY_LABEL), 25])
 		entry.free()
 		client.free()
+	MessageStack.active = previous
+	messages.free()
+
+
+func test_buy_notice_waits_for_save_and_recovery_only_announces_once() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 100
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	entry._begin_local_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	var listing := {"id": LISTING, "status": "sold", "seller": USER, "buyer": USER,
+		"price": 25, "monster": _monster(2)}
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(messages.pushed.size(), 0, "存档失败不提示获得")
+	assert_true(store.progress.has(Transaction.KEY))
+	store.save_error = OK
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	entry._on_local_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(messages.pushed.size(), 1, "恢复并写盘后提示一次")
+	assert_eq(store.progress.monsters.size(), 1)
+	entry._on_local_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
+	entry.free()
+	client.free()
+	MessageStack.active = previous
+	messages.free()
+
+
+func test_rejected_buy_does_not_announce_a_monster() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 100
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	entry._begin_local_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._on_local_service_response("market-buy", 409,
+		_receipt(pending, {"error": "sold", "message": "商品已售出"}))
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(store.progress.monsters.size(), 0)
+	assert_eq(messages.pushed.size(), 0, "失败回执不提示获得")
+	entry.free()
+	client.free()
+	MessageStack.active = previous
+	messages.free()
+
+
+func test_collect_notice_waits_for_save_and_recovery() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	entry._begin_local_service_action({"action": "market-collect", "slot": 0, "id": LISTING})
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	var listing := {"id": LISTING, "status": "sold", "seller": USER, "price": 25,
+		"monster": _monster(2), "collected": true}
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(messages.pushed.size(), 0, "写盘失败不提示金币")
+	assert_eq(Story.money_of(store.progress), 0)
+	store.save_error = OK
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	_health(entry)
+	entry._on_local_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(Story.money_of(store.progress), 25)
+	assert_eq(messages.pushed.size(), 1, "恢复成功后只提示一次")
+	entry._on_local_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
+	assert_eq(messages.pushed.size(), 1)
+	entry.free()
+	client.free()
+	MessageStack.active = previous
+	messages.free()

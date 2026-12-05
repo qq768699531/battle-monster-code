@@ -217,13 +217,8 @@ func trade(count: int) -> int:
 		reason = _story.sell_item(record.id, count)
 		if not reason.is_empty():
 			return _note(Msg.Id.SHOP_CANNOT_SELL)
-	var item_id := record.id
 	_rebuild()
 	completed.emit()
-	# 原生 `Item_stdAddEx` 成功后走 `Game_infoInit` 的「获得道具」栈消息（与捡道具同一套），
-	# 不是商店自己的静态提示行。
-	if mode == BUY:
-		MessageStack.push_item(item_id, count)
 	return -1
 
 

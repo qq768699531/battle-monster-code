@@ -175,9 +175,7 @@ var event_drop: Callable = Callable()
 ## 等待演出到第 21 帧的捕获记录。
 var _capture_record: Dictionary = {}
 
-## 捕获演出的现场：演出开始前被捕获对象那一整份球（结果窗与 fxt478 提示要它的物种／性格／品级）。
 ## `_capture_caught` = 本次判定结果；`_capture_result_pending` = 动作播完要开结果窗。
-var _capture_ball: Dictionary = {}
 var _capture_caught := false
 var _capture_result_pending := false
 ## 原生状态 28 DIE 的 Box2 页（见 `DefeatPage`）；`_defeat_previous` 是「返回主菜单吗?」
@@ -248,7 +246,6 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Field.reset_hud()
 	settlement = null
 	_capture_record.clear()
-	_capture_ball.clear()
 	_capture_caught = false
 	_capture_result_pending = false
 	_action.clear_effects()
@@ -981,9 +978,6 @@ func _run_capture() -> void:
 	_action_target = target
 	# 捕获成功时敌人在结果帧才消失，所以这 0.05 秒一步的演出从动作前的快照开始。
 	var shown: Array = _display_balls.duplicate(true)
-	# 目标可能在判定成功时就被 `battle.capture` 清掉，所以球要先把整份快照存下来：
-	# 入包提示（fxt478）与结果窗都要它的物种、性格与品级。
-	_capture_ball = shown[target].duplicate(true) if target >= 0 and target < shown.size() else {}
 	var response: Dictionary = battle.capture(selected_item, target, _consume_item)
 	if not response.get("ok", false):
 		phase = "target"
@@ -1080,31 +1074,8 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 			push_error("捕获入口不可用")
 		elif not record.is_empty():
 			var failure: String = _capture_monster.call(record)
-			if failure.is_empty():
-				_say_monster_obtained()
-			else:
+			if not failure.is_empty():
 				_set_note(failure)
-
-
-## 原生 `Ball_stdAddEx@0x85310`：捕获成功入包后推一条提示——图标帧是球记录的
-## `kind_specific_85_bits`（`Item_datBasic` 类型 29 的 `表[属性] − 104` 存成无符号字节，
-## 即 `common/ui_item` 的 152–157，与资源目录的属性球图标映射相同），正文是
-## `Ball_stdGradeINDEX` 的品级色 + 性格名（`Ball_stdNickText` 的 fxt472..477，性格 0 是空串）
-## + fxt478「%s获得」。
-func _say_monster_obtained() -> void:
-	if _capture_ball.is_empty() or _assets == null or _presentation == null:
-		return
-	var species := int(_capture_ball.get("species", 0))
-	var grade := int(_capture_ball.get("grade", 0))
-	var nickname := int(_capture_ball.get("nickname", 0))
-	var names: Dictionary = _assets.text_messages("common/item_mon.dat")
-	var name_text := "#%d" % Battle.combat_species(species)
-	var definition: MonsterDefinition = _presentation.catalog.monster(
-		Battle.combat_species(species))
-	if definition != null and not definition.name_record.is_empty():
-		name_text = str(names.get(definition.name_record, name_text))
-	# 图标与品级色都由 `message_stack` 决定：这里只把球记录里的属性号交出去。
-	MessageStack.push_monster(name_text, grade, nickname, int(_capture_ball.get("attribute", -1)))
 
 
 ## 原生 `Battle_Capture_Action_mPaint`：演出收尾后开 Box2 结果窗（`Menu_win_Box2_DrawOk`），

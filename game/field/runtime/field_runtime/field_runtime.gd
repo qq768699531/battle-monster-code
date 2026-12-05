@@ -17,6 +17,7 @@ signal audio_stop_requested
 signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -415,15 +416,14 @@ func _present_item_obtained(item_id: int, count: int) -> void:
 
 
 ## 原生 `Ball_stdAddEx@0x85310:20-34` 的「获得精灵」：品级色／性格名／属性球图标都由
-## `MessageStack.push_monster` 按数据拼，这里只解析物种名——与捕获提示
-## （`battle_view._say_monster_obtained`）取的是同一张 `common/item_mon.dat`。
+## `MessageStack.push_monster` 按数据拼，这里只解析物种名。
 func _present_monster_obtained(effect: Dictionary) -> void:
 	if _assets == null:
 		return
 	var species := int(effect.get("species", -1))
 	var name_text := "#%d" % species
 	var catalog := _gameplay_catalog()
-	var definition: MonsterDefinition = catalog.monster(species) if catalog != null else null
+	var definition: MonsterDefinition = catalog.monster(species % 1000) if catalog != null else null
 	if definition != null and not definition.name_record.is_empty():
 		var names: Dictionary = _assets.text_messages("common/item_mon.dat")
 		name_text = str(names.get(definition.name_record, name_text))
@@ -1867,6 +1867,7 @@ func _close_food_shop() -> void:
 
 ## 成交过就把 HUD 的金钱重画一遍（`_refresh()` 会带 `_hero_summary`）。
 func _shop_completed() -> void:
+	_drain_effects()
 	_refresh()
 
 
@@ -3354,9 +3355,11 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 				Battle.record_awakened(candidate.monsters[member_index]):
 			var member: Dictionary = candidate.monsters[member_index]
 			story.progress = candidate.duplicate(true)
+			RewardGrant.present_effects(change.gain_effects)
 			_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
 			return
 	story.progress = candidate.duplicate(true)
+	RewardGrant.present_effects(change.gain_effects)
 
 
 func _reject_menu_progress() -> void:

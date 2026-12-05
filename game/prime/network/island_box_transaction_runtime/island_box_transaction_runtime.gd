@@ -1,9 +1,10 @@
 extends RefCounted
-## 宝箱事务只生成存档副本；宿主负责持久化后发送、核对回执后再次持久化。
+## 宝箱事务保存预检快照；回执确认后重放本地发奖，再由宿主持久化结果。
 
 const Transaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Market = preload("res://game/save/market_transaction/market_transaction.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
 static func prepare(progress: Dictionary, rewarded: Dictionary, details: Dictionary) -> Dictionary:
@@ -22,7 +23,8 @@ static func prepare(progress: Dictionary, rewarded: Dictionary, details: Diction
 	return {"ok": true, "progress": next}
 
 
-static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dictionary:
+static func settle(progress: Dictionary, status: int, receipt: Variant,
+		resources: Object = null) -> Dictionary:
 	var slot := int(progress.get("slot", -1))
 	if not Story.validate_progress(progress, slot):
 		return {"ok": false, "error": "未知岛宝箱事务存档无效。"}
@@ -31,7 +33,27 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		return {"ok": false, "error": "未知岛宝箱回执无法确认，存档未更改。"}
 	var next: Dictionary = pending.reward_progress.duplicate(true) if status == 200 else \
 		progress.duplicate(true)
+	var gain_effects: Array = []
+	if status == 200 and pending.get("deferred_grant", false):
+		if resources == null:
+			return {"ok": false, "error": "无法读取宝箱奖励所需的游戏资源。"}
+		var current := progress.duplicate(true)
+		current.erase(Transaction.KEY)
+		var story := Story.new(resources, current, StoryBattle)
+		var granted: Dictionary = story.apply_box_drop(pending.map, pending.item)
+		if not granted.get("ok", false) or granted.get("added") != pending.added or \
+				story.progress != pending.reward_progress:
+			story.dispose()
+			return {"ok": false, "error": "宝箱奖励与预检结果不一致。"}
+		for effect: Dictionary in story.take_effects():
+			if effect.kind in ["item-obtained", "monster-obtained"]:
+				gain_effects.append(effect)
+		next = story.progress.duplicate(true)
+		story.dispose()
+	elif status == 200 and pending.added:
+		gain_effects.append({"itemId": pending.item.id, "count": pending.item.count})
 	next.erase(Transaction.KEY)
 	if not Story.validate_progress(next, slot):
 		return {"ok": false, "error": "未知岛宝箱结算结果无效。"}
-	return {"ok": true, "progress": next, "result": receipt.result, "status": status}
+	return {"ok": true, "progress": next, "result": receipt.result, "status": status,
+		"gain_effects": gain_effects}

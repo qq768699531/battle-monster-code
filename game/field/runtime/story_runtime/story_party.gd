@@ -107,19 +107,10 @@ func _recruit_starter(index: int) -> bool:
 ## `Op.ADD_MONSTER`（`Evt_stdPROC:1076`）与初始精灵三只（`Game_Book_Monster_mKeyPressed:38-94`），
 ## 提示跟着入包一起发，没有「排队等对话结束」这种特例。
 func _add_monster(catalog: GameplayData, record: Dictionary) -> void:
-	var species := int(record.get("species", -1))
-	_story.progress["monsters"].append(record)
-	Book.discover_monster(_story.progress, species)
-	var definition: MonsterDefinition = catalog.monster(species)
-	if definition == null:
-		return
-	_story._emit("monster-obtained", {
-		"species": species,
-		# `kind_specific_84_bits` 是品级、`kind_specific_85_bits` 是属性（0–5）。
-		"grade": int(definition.attribute_entry),
-		"nickname": int(record.get("nickname", 0)),
-		"attribute": int(definition.attribute_group) - 1,
-	})
+	var failure: String = RewardGrant.monster(_story.progress, record, catalog,
+		Callable(_story, "_emit"))
+	if not failure.is_empty():
+		push_error(failure)
 
 
 ## 教程期旧存档的空队伍修复：只对没做完新手教程、背包里有精灵但出战队伍为空的档动手；
@@ -224,11 +215,10 @@ func _party_indices() -> Array:
 func capture_monster(record: Dictionary) -> String:
 	if _story._disposed or _story.progress.is_empty():
 		return "存档尚未载入"
-	var monsters: Array = _story.progress["monsters"]
-	if monsters.size() >= SaveData.monster_capacity(_story.progress):
-		return "怪物背包已满，捕获到的精灵没有入包"
-	monsters.append(record)
-	Book.discover_monster(_story.progress, int(record["species"]))
+	var failure: String = RewardGrant.monster(_story.progress, record, _story._gameplay(),
+		Callable(_story, "_emit"))
+	if not failure.is_empty():
+		return failure
 	# 原生捕获走 `Ball_stdAddEx@0x85310:35`，入包后清点一次精灵袋。
 	_story._quests._check_monster_quest(int(record["species"]))
 	return ""

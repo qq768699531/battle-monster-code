@@ -520,8 +520,8 @@ func _add_battle_drop(item_id: int, count: int) -> bool:
 	return _battle._add_battle_drop(item_id, count)
 
 
-func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce := true) -> bool:
-	return _inventory._add_inventory_item(item_id, quantity, blocking, announce)
+func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
+	return _inventory._add_inventory_item(item_id, quantity, blocking)
 
 
 func _delete_inventory_item(item_id: int, quantity: int) -> bool:

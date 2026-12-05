@@ -501,16 +501,16 @@ static func _island_pick(pool: Array[int], stock_size: int, roll: Callable) -> A
 	return result
 
 
-## 原生 `Param_moneySET`：金币的唯一增减口径，饱和在 0…`MONEY_MAX`。精灵市场的买精灵扣款
-## （`Online_Auction_Buy_List_mRun` 的 `Param_moneySET(-价)`）与收取货款
-## （`Online_Auction_Sell_List_mRun` 的 `Item_stdAddEx({价, 组26})`）都走这里。
-## Prime 网络页没有常驻 Story 实例，所以这三个存档操作是 static：入参就是那份 progress。
+## 金币支出不产生入手提示；收入统一走 RewardGrant.money。
 static func money_of(progress: Dictionary) -> int:
 	var parameter: Variant = progress.get("parameter")
 	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
 
 
 static func add_money_to(progress: Dictionary, amount: int) -> void:
+	if amount > 0:
+		push_error("金币收入必须使用 RewardGrant.money")
+		return
 	if amount == 0:
 		return
 	var parameter: Variant = progress.get("parameter")

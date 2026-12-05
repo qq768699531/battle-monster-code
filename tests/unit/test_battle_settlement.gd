@@ -70,6 +70,29 @@ func test_quest_reward_uses_shared_paced_and_fast_grants() -> void:
 		[2, 3, 0, true], "快进完成升级与金币发放")
 
 
+func test_quest_grant_matches_display_after_partial_progress_and_at_level_cap() -> void:
+	for level: int in [1, 98, 99]:
+		var progress := _progress()
+		progress.monsters = []
+		progress.partyOrder = []
+		progress.parameter.level = level
+		progress.parameter.development.experience = \
+			ExperienceProgress.hero_threshold(level) - 20 if level < 99 else 0
+		progress.parameter.development.points = 7
+		var reward := QuestReward.new({"reward_experience": 100, "reward_money": 20,
+			"reward_item": 0, "reward_item_count": 0}, progress)
+		reward.step(false)
+		reward.step(true)
+		var row: Dictionary = reward.rows[0]
+		var effects: Array = []
+		reward.apply(progress, null,
+			func(_kind: String, effect: Dictionary) -> void: effects.append(effect))
+		assert_eq([progress.parameter.level, progress.parameter.development.experience,
+			progress.parameter.development.points],
+			[row.level, row.experience, 7 + row.points])
+		assert_eq(effects.size(), 2)
+
+
 func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)

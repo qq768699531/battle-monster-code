@@ -15,6 +15,7 @@ const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const QuestReward = preload("res://game/field/quests/quest_reward/quest_reward.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
@@ -85,8 +86,10 @@ class FakeSettlement extends RefCounted:
 	var money := 300
 	var items: Array = []
 
-	func apply(_progress: Dictionary, _add_item: Callable) -> Dictionary:
+	func apply(progress: Dictionary, _add_item: Callable, emit_gain: Callable) -> Dictionary:
 		applied = true
+		Story.RewardGrant.experience(progress, 120, emit_gain)
+		Story.RewardGrant.money(progress, 300, emit_gain)
 		return {"items": [], "full": []}
 
 
@@ -119,6 +122,14 @@ class BoxActors extends Node2D:
 
 class BoxField extends FieldRuntime:
 	func _refresh() -> void:
+		pass
+
+
+class BoxHud extends Control:
+	func set_animation_active(_active: bool) -> void:
+		pass
+
+	func set_pulse_active(_active: bool) -> void:
 		pass
 
 
@@ -536,6 +547,25 @@ func test_settlement_gain_messages() -> void:
 		"经验与金币按原版各推一条「获得经验值／金币」提示")
 
 
+func test_quest_reward_grants_item_and_messages_only_once() -> void:
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
+	var story = _story(provider)
+	story.take_effects()
+	var reward := QuestReward.new({"reward_experience": 65, "reward_money": 20,
+		"reward_item": 1003, "reward_item_count": 2}, story.progress)
+	story.grant_quest_reward(reward)
+	var first: Dictionary = story.progress.duplicate(true)
+	var effects: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "item-obtained")
+	assert_eq(effects.size(), 3)
+	assert_eq(first.inventory.get("1003", 0), 2)
+	story.grant_quest_reward(reward)
+	assert_eq(story.progress, first)
+	assert_true(story.take_effects().is_empty())
+	story.dispose()
+
+
 ## 通用采集入口：兜底材料走与开宝箱同一条非阻塞入包口径。
 func test_gather_item() -> void:
 	var story = _story(_provider([]))
@@ -697,6 +727,12 @@ func test_island_box_preview_preserves_home_location_and_live_progress() -> void
 	var field := BoxField.new()
 	field.story = story
 	field._resources = provider
+	field._map_name_view = BoxHud.new()
+	field._warp_blocked_bar = BoxHud.new()
+	field._minimap = BoxHud.new()
+	field.add_child(field._map_name_view)
+	field.add_child(field._warp_blocked_bar)
+	field.add_child(field._minimap)
 	var actors := BoxActors.new()
 	field._actors = actors
 	story.progress.parameter[Story.EXP_BONUS_KEY] = 10000
@@ -977,6 +1013,11 @@ func test_battle_rewards_are_granted_when_result_window_opens() -> void:
 	var field := SettlementField.new()
 	field.story = story
 	var result := SettlementResult.new()
+	result.progress_player = AnimationPlayer.new()
+	result.add_child(result.progress_player)
+	var library := AnimationLibrary.new()
+	library.add_animation("gain", Animation.new())
+	result.progress_player.add_animation_library("", library)
 	result.settlement = settlement
 	result.stage = "opening"
 	result.ready_to_grant.connect(func(): field._battle_settlement_ready(settlement))

@@ -16,7 +16,7 @@ func release() -> void:
 	_story = null
 
 
-func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce := true) -> bool:
+func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 	if item_id < 0 or quantity <= 0:
 		_inventory_block("原添加物品指令参数未确认", blocking)
 		return false
@@ -26,90 +26,34 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true, announce
 			# 原生 `Item_stdAdd` 组 26 → `Param_moneySET(数量)`：直接加 `parameter.moneyBalance`，
 			# 不入任何背包、不登记图鉴。事件 2 初始包的 `Op.ADD_ITEM(26000, 2000)` 就是 2000 块钱。
 			ItemInventoryRules.Pseudo.MONEY:
-				_story.progress["parameter"]["moneyBalance"] = mini(MONEY_MAX,
-					int(_story.progress["parameter"].get("moneyBalance", 0)) + quantity)
+				RewardGrant.money(_story.progress, quantity, Callable(_story, "_emit"))
 			# 原生 `Item_stdAdd:93` 的组 25 → `Param_expSET(6u, 数量)`：数量直接加进主角
 			# `player_progress`（余数 `development.experience`、等级 `parameter.level`），
 			# 每升一级 `ability_points += 3`（＝ `development.points`）。
 			ItemInventoryRules.Pseudo.EXPERIENCE:
-				ExperienceProgress.add_hero_experience(_story.progress["parameter"], quantity)
+				RewardGrant.experience(_story.progress, quantity, Callable(_story, "_emit"))
 			_:
 				# 组 23／24：原生 `LABEL_58` 只把记录清零后返回成功，不入包也不报错。
 				pass
 		# 原生 `Item_stdAddEx@0x85BE4:47-59`：组 23–26 入账后一律由 `Item_datBasic` 填好的
 		# detail_text（组 23／25「经验值」、组 24／26「金币」）与数量套 `JC_fxt2Return(415)`，
 		# 最后 `Game_infoInit(0xFFFFFFFF, s)` 推一条**无图标**的入手提示。
-		if announce:
+		if type in [ItemInventoryRules.Pseudo.GROUP_23, ItemInventoryRules.Pseudo.GROUP_24]:
 			_story._emit("item-obtained", {"itemId": item_id, "count": quantity, "iconFrame": -1})
 		return true
-	var index := ItemKind.index_of(item_id)
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null or (blocking and false):
 		return false
-	var record: ItemDefinition = catalog.item(item_id)
-	if record == null or record.type != type or record.index != index:
-		_inventory_block("原物品目录缺少 %d:%d" % [type, index], blocking)
+	var failure: String = RewardGrant.item(_story.progress, item_id, quantity,
+		catalog.item(item_id), Callable(_story, "_emit"))
+	if not failure.is_empty():
+		_inventory_block(failure, blocking)
 		return false
-	var bag := _item_bag(type, index)
-	if bag < 0:
-		_inventory_block("原物品类型 %d 没有可用背包" % type, blocking)
-		return false
-
-	var inventory: Dictionary = _story.progress["inventory"]
-	var existing_key := ""
-	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
-			if not existing_key.is_empty():
-				_inventory_block("原物品背包存在重复数值键", blocking)
-				return false
-			existing_key = str(key)
-	var previous: int = inventory[existing_key] if not existing_key.is_empty() else 0
-	if previous + quantity > 65535:
-		_inventory_block("原物品数量超出可保存范围", blocking)
-		return false
-	var occupied := 0
-	for key: Variant in inventory:
-		if str(key) == existing_key:
-			continue
-		var numeric_key := _canonical_numeric_key(str(key))
-		if numeric_key.length() > 9:
-			_inventory_block("原物品背包键无法判定容量分类", blocking)
-			return false
-		var existing_id := int(numeric_key)
-		var existing_type := ItemKind.kind_of(existing_id)
-		var existing_index := ItemKind.index_of(existing_id)
-		if _item_bag(existing_type, existing_index) == bag:
-			occupied += _stack_slots(int(inventory[key]),
-				_item_max_stack(existing_type, existing_index))
-	var final_slots := occupied + _stack_slots(previous + quantity,
-		_item_max_stack(type, index))
-	if final_slots > SaveData.item_capacity(_story.progress, bag):
-		_inventory_block("原物品包已满（分类 %d）" % bag, blocking)
-		return false
-	if existing_key.is_empty():
-		existing_key = str(item_id)
-	inventory[existing_key] = previous + quantity
-	Book.discover_item(_story.progress, item_id)
-	# 原生 `Item_stdAddEx@0x85BE4:73-76`：普通道具真正进袋的分支推一条
-	# `Game_infoInit(kind_specific_85_bits, fxt416)`，图标帧就是道具记录第 133 字节
-	# （`ItemDefinition.icon`，`common/ui_item` 的帧号）。伪道具走 fxt415（无图标），不在此列。
-	if announce:
-		_story._emit("item-obtained", {"itemId": item_id, "count": quantity, "iconFrame": record.icon})
 	# 原生 `Item_stdAddEx@0x85BE4:77-78`：入袋后先 `Qst_stdCHECK(2, 道具号)`（素材袋清点），
 	# 再 `Evt_stdCHECK(3, 道具号)`（当前事件步的「持有数量」条件）。
 	_story._quests._check_material_quest(item_id)
 	_story._quests._check_event_item_quest(item_id)
 	return true
-
-
-## 原生 `Battle_Win_SetResult:586-590` 与 `Field_Quest_Complete_SetResult:72-75`：
-## 经验与金币各用组 23／24 伪道具推一条 fxt415「获得经验值／金币 N」。
-## 组 23／24 在 `Item_stdAdd` 里只清记录、不改进度，所以数值只取已经写回的那一份。
-func _present_gain_messages(experience_gain: int, money_gain: int) -> void:
-	if experience_gain > 0:
-		_add_inventory_item(ItemKind.id_of(ItemInventoryRules.Pseudo.GROUP_23, 0), experience_gain, false)
-	if money_gain > 0:
-		_add_inventory_item(ItemKind.id_of(ItemInventoryRules.Pseudo.GROUP_24, 0), money_gain, false)
 
 
 ## `blocking` 为 false 的调用（如开宝箱）只报告失败，不把事件执行器推进边界。
@@ -170,7 +114,7 @@ func buy_item(item_id: int, quantity: int) -> String:
 	var money: int = int(_story.progress["parameter"].get("moneyBalance", 0))
 	if money < total:
 		return "金币不足"
-	if not _add_inventory_item(item_id, quantity, true, false):
+	if not _add_inventory_item(item_id, quantity):
 		return "背包放不下这些道具"
 	_story.progress["parameter"]["moneyBalance"] = money - total
 	return ""
@@ -188,8 +132,7 @@ func sell_item(item_id: int, quantity: int) -> String:
 		return "原物品目录缺少 %d 的出手价" % item_id
 	if not consume_item(item_id, quantity):
 		return "背包里没有这么多"
-	_story.progress["parameter"]["moneyBalance"] = mini(MONEY_MAX,
-		int(_story.progress["parameter"].get("moneyBalance", 0)) + total)
+	RewardGrant.money(_story.progress, total, Callable(_story, "_emit"))
 	return ""
 
 

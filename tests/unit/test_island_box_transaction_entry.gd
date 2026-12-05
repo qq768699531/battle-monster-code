@@ -51,6 +51,7 @@ class FixtureField extends Node2D:
 			_interior: bool) -> Dictionary:
 		var rewarded := saved.duplicate(true)
 		rewarded.inventory["1003"] = 5
+		rewarded["openedBoxes"] = [97]
 		return {"ok": true, "base": saved, "rewarded": rewarded,
 			"item": {"id": 1003, "count": 5}, "added": true}
 

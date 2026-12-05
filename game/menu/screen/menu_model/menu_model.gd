@@ -9,6 +9,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
 const MENU_TABS := ["status", "items", "party", "quests", "options", "network"]
@@ -615,18 +616,24 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		return result
 	# 第 7 组 9–12：原生 `Ball_stdAddEx` 成功才 `v6 = 1` 扣道具；怪包满时返回 22、不扣。
 	var generated_monster: Variant = result.get("generated_monster")
+	var gain_effects: Array = []
+	var collect_gain := func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect)
 	if generated_monster is Dictionary:
 		if monsters.size() >= SaveData.monster_capacity(progress):
 			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
-		var species := int(generated_monster.get("species", 0))
-		monsters.append(_generated_monster_record(generated_monster, random_seed))
-		Book.discover_monster(progress, species)
+		progress["monsters"] = monsters
+		var failure := RewardGrant.monster(progress, _generated_monster_record(generated_monster, random_seed),
+			catalog, collect_gain, ItemKind.index_of(item_id) - ItemEffect.ITEM_FIRST_RANDOM_BALL)
+		if not failure.is_empty():
+			push_error(failure)
+			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
 	# 第 7 组 13–14：书袋满时 `Item_stdAddEx` 返回 0 → 24、不扣。
 	var generated_item: Variant = result.get("generated_item")
 	if generated_item is int:
-		if not _add_generated_item(progress, int(generated_item)):
+		var failure := RewardGrant.item(progress, int(generated_item), 1,
+			catalog.item(int(generated_item)), collect_gain)
+		if not failure.is_empty():
 			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BOOK_FULL)
-		Book.discover_item(progress, int(generated_item))
 	if bool(result.get("consumed", false)):
 		inventory[inventory_key] -= 1
 		if inventory[inventory_key] == 0:
@@ -661,6 +668,7 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		generated_nickname = int(monsters.back().get("nickname", 0)) \
 			if not monsters.is_empty() and monsters.back() is Dictionary else 0
 	return {"ok": true, "item": selected, "member_index": member_index, "code": code,
+		"gain_effects": gain_effects,
 		"generated_species": generated_species, "generated_grade": generated_grade,
 		"generated_nickname": generated_nickname,
 		"generated_item": int(generated_item) if generated_item is int else -1,
@@ -766,9 +774,15 @@ static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictio
 	var count := int(offer.get("quantity", 0))
 	if item_id <= 0 or count <= 0:
 		return {"ok": false, "error": "NET 商品数据不完整"}
-	if not _add_generated_item(progress, item_id, count):
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null:
+		return {"ok": false, "error": "原道具目录未载入"}
+	var gain_effects: Array = []
+	var failure := RewardGrant.item(progress, item_id, count, catalog.item(item_id),
+		func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
+	if not failure.is_empty():
 		return {"ok": false, "error": "背包放不下这些道具"}
-	return {"ok": true, "id": item_id, "count": count}
+	return {"ok": true, "id": item_id, "count": count, "gain_effects": gain_effects}
 
 
 ## 同一条入包规则的试算：NET 页开付款确认前先核对背包放不放得下（原生 `Item_stdIsAdd`）。
@@ -941,40 +955,6 @@ static func _generated_failure(item: Dictionary, member_index: int, code: int) -
 
 ## `Item_stdAddEx` 的背包写入：按 `Item_stdMax` 折算格数并核 `itemCapacity[袋号]`。
 ## 技能书走袋 3，与剧情／宝箱的 `_add_inventory_item` 同一套堆叠与容量规则。
-static func _add_generated_item(progress: Dictionary, item_id: int, count := 1) -> bool:
-	var inventory: Variant = progress.get("inventory")
-	if not inventory is Dictionary or count <= 0:
-		return false
-	var type := ItemKind.kind_of(item_id)
-	var index := ItemKind.index_of(item_id)
-	var bag := ItemInventoryRules.bag_of(type, index)
-	if bag < 0:
-		return false
-	var key := str(item_id)
-	var current := int(inventory.get(key, 0))
-	var capacity := SaveData.item_capacity(progress, bag)
-	var occupied := _generated_stack_slots(current + count, ItemInventoryRules.max_stack(type, index))
-	for other: Variant in inventory:
-		var other_key := str(other)
-		if other_key == key or not other_key.is_valid_int():
-			continue
-		var other_id := int(other_key)
-		var other_type := ItemKind.kind_of(other_id)
-		var other_index := ItemKind.index_of(other_id)
-		if ItemInventoryRules.bag_of(other_type, other_index) == bag:
-			occupied += _generated_stack_slots(int(inventory[other]),
-				ItemInventoryRules.max_stack(other_type, other_index))
-	if occupied > capacity:
-		return false
-	inventory[key] = current + count
-	progress["inventory"] = inventory
-	return true
-
-
-## `Item_stdMax` 的堆叠上限 → 占几格（向上取整；0 个不占格）。
-static func _generated_stack_slots(count: int, limit: int) -> int:
-	return 0 if count <= 0 or limit <= 0 else (count + limit - 1) / limit
-
 ## `Item_stdMax`：该道具的单格堆叠上限；等于 1 时原生跳过丢弃数量选择。
 static func item_stack_limit(item: Dictionary) -> int:
 	if not item.get("type") is int or not item.get("index") is int:

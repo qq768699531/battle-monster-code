@@ -79,10 +79,11 @@ func refresh_quest_goal(quest_id: int) -> void:
 ## `apply()` 按战斗结算同一套阈值写回；道具走本文件唯一的背包规则（`_add_inventory_item`）。
 ## 返回 `{"items": 已入包道具号, "full": 背包满未入包的道具号}`。
 func grant_quest_reward(model: RefCounted) -> Dictionary:
-	if _story.progress.is_empty():
+	if _story.progress.is_empty() or bool(model.get("applied")):
 		return {"items": [], "full": []}
-	var was_applied := bool(model.get("applied"))
-	var report: Dictionary = model.apply(_story.progress, _story._gameplay())
+	var report: Dictionary = model.apply(_story.progress, _story._gameplay(), Callable(_story, "_emit"))
+	if not bool(model.get("applied")):
+		return report
 	for item: Dictionary in model.items:
 		var id := int(item.get("id", 0))
 		var count := int(item.get("count", 0))
@@ -90,8 +91,6 @@ func grant_quest_reward(model: RefCounted) -> Dictionary:
 			report.items.append(id)
 		else:
 			report.full.append(id)
-	if not was_applied and bool(model.get("applied")):
-		_story._inventory._present_gain_messages(int(model.get("experience")), int(model.get("money")))
 	return report
 
 

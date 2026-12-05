@@ -12,6 +12,7 @@ extends RefCounted
 ## with complete_battle(id).
 ## Call advance(_process delta in seconds). Paused/external waits accrue no time.
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
@@ -53,7 +54,7 @@ const EXP_BONUS_DIVISOR := 5
 
 ## 存档校验上限：`validate_progress` 用 `_uint(parameter["moneyBalance"], MONEY_MAX)` 判钱；
 ## 加钱一律夹到这个上限（原生 `Param_moneySET` 的饱和值）。
-const MONEY_MAX := 999999999
+const MONEY_MAX := RewardGrant.MONEY_MAX
 
 ## 手动存档准入：原生 `ParamData.current_event_resource_id > 2` 才允许存档
 ## （`Field_Basic_mKeyPressed` 与 `Menu_Option_mKeyPressed` 两处入口同一道门）。

@@ -18,6 +18,7 @@ const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 ## 阈值、节奏与逐级升级都取 `RewardProgress` 的同一份（`Battle_Win_mRun` 的两条路径共用）；
 ## 属性进度条的除数 `v2 / 10` 属于本页。
@@ -114,7 +115,7 @@ func payload() -> Dictionary:
 ## 与 `BattleSettlement.apply` 同一条规则：先把剩余量快进发完，再落盘；升级的队员按
 ## `Ball_stdBasic` 重算数值并回满 HP／SP。**道具不在这里入包**——背包规则只在 `story.gd` 里有一份，
 ## 由 `Story.grant_quest_reward()` 用 `items` 逐条走 `_add_inventory_item`。
-func apply(progress: Dictionary, catalog: GameplayData) -> Dictionary:
+func apply(progress: Dictionary, catalog: GameplayData, emit_gain := Callable()) -> Dictionary:
 	var report := {"items": [], "full": []}
 	if applied or rows.is_empty():
 		return report
@@ -124,13 +125,10 @@ func apply(progress: Dictionary, catalog: GameplayData) -> Dictionary:
 	var parameter: Dictionary = progress.get("parameter", {})
 	if parameter.is_empty():
 		return report
-	var hero: Dictionary = rows[0]
-	parameter["level"] = int(hero.level)
-	parameter["moneyBalance"] = mini(999999999, int(parameter.get("moneyBalance", 0)) + money)
+	RewardGrant.experience(progress, experience, emit_gain)
+	RewardGrant.money(progress, money, emit_gain)
 	var development: Variant = parameter.get("development")
 	if development is Dictionary:
-		development["experience"] = int(hero.experience)
-		development["points"] = int(development.get("points", 0)) + int(hero.points)
 		# `Field_Quest_Complete_SetResult` 的六格：每只在场且未阵亡的队员把自己那份
 		# `总经验 / 10` 写进 `BattleData + 10 + 属性`（**赋值**，同属性的两只共享一格、不叠加），
 		# 再由 `Battle_Win_mRun` 经 `Param_expSET` 入账；容器与阈值都在 `ExperienceProgress`。

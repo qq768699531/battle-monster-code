@@ -5,6 +5,7 @@ const Client = preload("res://game/field/network/local_service_client/local_serv
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 
@@ -32,6 +33,13 @@ class FixtureClient extends Node:
 		requests.append({"operation": operation, "method": method, "path": path,
 			"body": body, "key": key, "encoded": encoded, "service_id": service_id})
 		return true
+
+
+class FixtureMessages extends Control:
+	var pushed: Array = []
+
+	func push(icon_frame: int, text: String) -> void:
+		pushed.append([icon_frame, text])
 
 
 func _entry(store: FixtureStore, client: Node, username: String) -> Node:
@@ -102,6 +110,89 @@ func test_paid_request_requires_service_capability() -> void:
 	assert_false(store.progress.has(Transaction.KEY))
 	entry.free()
 	client.free()
+
+
+func test_money_claim_announces_only_after_successful_save() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client, "01123456789")
+	var mail_id := "bbbbbbbbbbbbbbbb"
+	var gift := {"kind": "money", "amount": 30}
+	entry._begin_local_service_action({"action": "mail-claim", "slot": 0, "mail_id": mail_id, "gift": gift})
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	var receipt := {"transaction_id": pending.id, "service_id": SERVICE, "result": {
+		"message": {"id": mail_id, "from": "01212345678", "gift": gift, "price": 0}}}
+	assert_eq(messages.pushed.size(), 0, "准备快照时不提示")
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_local_service_response("mail-claim", 200, receipt)
+	assert_eq(messages.pushed.size(), 0, "写盘失败不提示")
+	store.save_error = OK
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._on_local_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	entry._on_local_service_response("mail-claim", 200, receipt)
+	assert_eq(Story.money_of(store.progress), 30)
+	assert_eq(messages.pushed.size(), 1)
+	entry._on_local_service_response("mail-claim", 200, receipt)
+	assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
+	entry.free()
+	client.free()
+	MessageStack.active = previous
+	messages.free()
+
+
+func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
+	var previous: Control = MessageStack.active
+	var messages := FixtureMessages.new()
+	MessageStack.active = messages
+	var gifts := [
+		{"kind": "item", "id": 1003, "quantity": 5},
+		{"kind": "monster", "monster": {"species": 1, "level": 5,
+			"nativeArguments": [1, 5, 0, 0, 0]}},
+	]
+	for gift: Dictionary in gifts:
+		messages.pushed.clear()
+		var store := FixtureStore.new()
+		store.progress = Story.initial_progress(0, 2)
+		var client := FixtureClient.new()
+		var entry := _entry(store, client, "01123456789")
+		var mail_id := "bbbbbbbbbbbbbbbb"
+		entry._begin_local_service_action({"action": "mail-claim", "slot": 0,
+			"mail_id": mail_id, "gift": gift})
+		entry._on_local_service_response("mail-service-health", 200,
+			{"mail_transactions": true, "service_id": SERVICE})
+		var pending: Dictionary = store.progress[Transaction.KEY]
+		assert_true(pending.deferred_claim)
+		assert_true(pending.success_progress.inventory.is_empty() and
+			pending.success_progress.monsters.is_empty(), "回执前不提交奖励")
+		var receipt := {"transaction_id": pending.id, "service_id": SERVICE, "result": {
+			"message": {"id": mail_id, "from": "01212345678", "gift": gift, "price": 0}}}
+		store.save_error = ERR_FILE_CANT_WRITE
+		entry._on_local_service_response("mail-claim", 200, receipt)
+		assert_true(messages.pushed.is_empty() and store.progress.has(Transaction.KEY))
+		store.save_error = OK
+		entry._begin_local_service_action({"action": "network-time", "slot": 0})
+		entry._on_local_service_response("mail-service-health", 200,
+			{"mail_transactions": true, "service_id": SERVICE})
+		entry._on_local_service_response("mail-claim", 200, receipt)
+		assert_false(store.progress.has(Transaction.KEY))
+		if gift.kind == "item":
+			assert_eq(store.progress.inventory.get("1003", 0), 5)
+		else:
+			assert_eq(store.progress.monsters.size(), 1)
+		assert_eq(messages.pushed.size(), 1)
+		entry._on_local_service_response("mail-claim", 200, receipt)
+		assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
+		entry.free()
+		client.free()
+	MessageStack.active = previous
+	messages.free()
 
 
 func test_real_service_send_recovery_and_claim() -> void:

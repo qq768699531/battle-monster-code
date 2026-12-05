@@ -8,6 +8,8 @@ const Msg = preload("res://engine/ui/msg/msg.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemText = preload("res://engine/data/item_text/item_text.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 
 
 class FixtureItemText:
@@ -156,21 +158,21 @@ func test_random_ball_adds_a_monster_to_the_live_progress() -> void:
 
 
 func test_random_ball_pushes_a_stack_message() -> void:
-	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
-	add_child_autofree(menu)
-	await get_tree().process_frame
-	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
-	menu.set("_assets", AssetCatalog)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7009": 1}
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	var previous = MessageStack.active
 	MessageStack.active = stack
-	menu._say_generated_monster(113)
+	var used := Menu.use_item(progress, catalog, 7009, -1, 424242)
+	assert_true(stack.last.is_empty(), "预演不发送提示")
+	RewardGrant.present_effects(used.gain_effects)
 	MessageStack.active = previous
 	assert_eq(stack.last.size(), 1, "推了一条栈消息")
 	assert_true(str(stack.last[0][1]).contains("获得"), "正文应含「获得」：" + str(stack.last[0][1]))
 	# `push_monster` 的属性参数是 0–5 的球图标下标；`MonsterDefinition.attribute_group` 是原生 1–6。
-	var group := int(AssetCatalog.load_gameplay_catalog().monster(113).attribute_group)
+	var group := int(catalog.monster(int(used.generated_species)).attribute_group)
 	assert_eq(int(stack.last[0][0]), AssetCatalog.ball_icon_frames()[group - 1],
 		"图标是按属性号取的球帧（与捕获提示同一套）")
 
@@ -185,12 +187,19 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var progress: Dictionary = Story.initial_progress(0, 2)
 		progress["inventory"] = {str(item_id): 1}
 		menu.bind(progress, catalog, null)
+		var before := progress.duplicate(true)
+		var apply_change := func(proposed: Dictionary) -> void:
+			var change := MenuProgressChange.new(before, catalog)
+			if change.evaluate(proposed, menu.take_progress_operation()) != null:
+				RewardGrant.present_effects(change.gain_effects)
+		menu.progress_changed.connect(apply_change)
 		menu.set("_assets", AssetCatalog)
 		menu.selected_item_index = 0
 		stack.last.clear()
 		var previous = MessageStack.active
 		MessageStack.active = stack
 		var used: bool = menu.use_selected_item()
+		menu.progress_changed.disconnect(apply_change)
 		MessageStack.active = previous
 		assert_true(used and not progress["inventory"].has(str(item_id)),
 			"随机技能书使用成功且扣除")

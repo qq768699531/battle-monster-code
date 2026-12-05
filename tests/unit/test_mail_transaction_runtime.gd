@@ -117,7 +117,11 @@ func test_item_claim_respects_capacity_before_removing_mail() -> void:
 	var prepared := Runtime.prepare(original, "mail-claim", parameters, SERVICE, "recipient", ID, resources)
 	assert_true(prepared.ok, str(prepared.get("error", "")))
 	if prepared.ok:
-		assert_eq(prepared.progress[Transaction.KEY].success_progress.inventory["1003"], 10)
+		assert_false(prepared.progress[Transaction.KEY].success_progress.inventory.has("1003"))
+		var message := {"id": MAIL_ID, "from": SENDER, "gift": parameters.gift}
+		var settled := Runtime.settle(prepared.progress, 200, _receipt({"message": message}), resources)
+		assert_true(settled.ok)
+		assert_eq(settled.progress.inventory["1003"], 10)
 		assert_false(original.inventory.has("1003"))
 	original.inventory["1003"] = 65530
 	assert_false(Runtime.prepare(original, "mail-claim", parameters, SERVICE, "recipient", ID, resources).ok)
@@ -132,7 +136,11 @@ func test_monster_claim_respects_bag_capacity() -> void:
 	var prepared := Runtime.prepare(original, "mail-claim", parameters, SERVICE, "recipient", ID, resources)
 	assert_true(prepared.ok, str(prepared.get("error", "")))
 	if prepared.ok:
-		assert_eq(prepared.progress[Transaction.KEY].success_progress.monsters.size(), 1)
+		assert_true(prepared.progress[Transaction.KEY].success_progress.monsters.is_empty())
+		var message := {"id": MAIL_ID, "from": SENDER, "gift": parameters.gift}
+		var settled := Runtime.settle(prepared.progress, 200, _receipt({"message": message}), resources)
+		assert_true(settled.ok)
+		assert_eq(settled.progress.monsters.size(), 1)
 		assert_true(original.monsters.is_empty())
 	original.monsterCapacity = 1
 	original.monsters = [monster]
@@ -157,10 +165,33 @@ func test_paid_monster_claim_verifies_price_and_deducts_once() -> void:
 	var message := {"id": MAIL_ID, "from": SENDER, "gift": gift, "price": 49}
 	assert_false(Runtime.settle(prepared.progress, 200, _receipt({"message": message})).ok)
 	message.price = 50
-	var settled := Runtime.settle(prepared.progress, 200, _receipt({"message": message}))
+	var settled := Runtime.settle(prepared.progress, 200, _receipt({"message": message}), resources)
 	assert_true(settled.ok)
 	assert_eq(settled.progress.parameter.moneyBalance, 0)
 	assert_eq(settled.progress.monsters.size(), 1)
+
+
+func test_legacy_claim_snapshot_recovers_reward_message() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var original: Dictionary = Story.initial_progress(0, 2)
+	var gifts := [{"kind": "money", "amount": 30},
+		{"kind": "item", "id": 1003, "quantity": 5},
+		{"kind": "monster", "monster": {"species": 1, "level": 5,
+			"nativeArguments": [1, 5, 0, 0, 0]}}]
+	for gift: Dictionary in gifts:
+		var prepared := Runtime.prepare(original, "mail-claim", {"mail_id": MAIL_ID, "gift": gift},
+			SERVICE, "recipient", ID, resources)
+		assert_true(prepared.ok)
+		var preview := Runtime._claim(original, gift, 0, resources)
+		var pending: Dictionary = prepared.progress[Transaction.KEY]
+		pending.erase("deferred_claim")
+		pending.success_progress = preview.progress
+		var message := {"id": MAIL_ID, "from": SENDER, "gift": gift}
+		var settled := Runtime.settle(prepared.progress, 200, _receipt({"message": message}))
+		assert_true(settled.ok)
+		assert_eq(settled.progress, preview.progress)
+		assert_eq(settled.gain_effects.size(), 1)
 
 
 func test_pending_mail_and_settlement_survive_disk_reload() -> void:

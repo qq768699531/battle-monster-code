@@ -1,10 +1,11 @@
 extends RefCounted
-## 邮箱操作先保存意图及成功快照；回执校验通过后才提交快照。
+## 邮箱操作先保存意图；领取在回执确认后走本地奖励入口，再由宿主写盘并展示提示。
 
 const Transaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const HIGH_GRADE_GIFT_ITEM := 7022
 const FREE_GIFT_GRADE_MAX := 3
 
@@ -74,31 +75,9 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 		if not Transaction._integer(price, 0, Transaction.MAX_PRICE) or \
 				(int(price) > 0 and gift.kind != "monster"):
 			return {"ok": false, "error": "邮件付款金额无效。"}
-		if int(price) > Story.money_of(next):
-			return {"ok": false, "error": "金币不足，无法领取此邮件。"}
-		Story.add_money_to(next, -int(price))
-		if gift.kind == "money":
-			if int(gift.amount) > Story.MONEY_MAX - Story.money_of(next):
-				return {"ok": false, "error": "金币已达上限，无法领取此邮件。"}
-			Story.add_money_to(next, int(gift.amount))
-		else:
-			if resources == null:
-				return {"ok": false, "error": "无法读取领取附件所需的游戏资源。"}
-			var story := Story.new(resources, next, StoryBattle)
-			if gift.kind == "monster":
-				if not Story.valid_monster(gift.monster) or \
-						not gift.monster.level is int or gift.monster.level <= 0:
-					story.dispose()
-					return {"ok": false, "error": "邮件精灵数据无效。"}
-				var error: String = story.capture_monster(gift.monster.duplicate(true))
-				if not error.is_empty():
-					story.dispose()
-					return {"ok": false, "error": error}
-			elif not story._add_inventory_item(int(gift.id), int(gift.quantity), false, false):
-				story.dispose()
-				return {"ok": false, "error": "背包已满或邮件道具无效。"}
-			next = story.progress.duplicate(true)
-			story.dispose()
+		var preview := _claim(next, gift, int(price), resources)
+		if not preview.ok:
+			return preview
 		body = {"gift": gift}
 		if int(price) > 0:
 			body["price"] = int(price)
@@ -109,6 +88,8 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 	var pending := {"version": Transaction.VERSION, "id": id, "service_id": service_id,
 		"username": username, "action": action, "mail_id": mail_id,
 		"body_json": JSON.stringify(body, "", true, true), "success_progress": next}
+	if action == "mail-claim":
+		pending["deferred_claim"] = true
 	var saved := progress.duplicate(true)
 	saved[Transaction.KEY] = pending
 	if not Transaction.valid(pending) or not Story.validate_progress(saved, slot):
@@ -116,7 +97,8 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 	return {"ok": true, "progress": saved}
 
 
-static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dictionary:
+static func settle(progress: Dictionary, status: int, receipt: Variant,
+		resources: Object = null) -> Dictionary:
 	var slot := int(progress.get("slot", -1))
 	if not Story.validate_progress(progress, slot):
 		return {"ok": false, "error": "邮箱事务存档无效。"}
@@ -124,8 +106,72 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 	if not Transaction.valid(pending) or not Transaction.receipt_matches(pending, status, receipt):
 		return {"ok": false, "error": "邮箱事务回执无法确认，存档未更改。"}
 	var succeeded := status == 200 or status == 201
+	var gain_effects: Array = []
 	var next: Dictionary = pending.success_progress.duplicate(true) if succeeded else progress.duplicate(true)
+	if succeeded and pending.action == "mail-claim" and pending.get("deferred_claim", false):
+		var body: Dictionary = JSON.parse_string(pending.body_json)
+		var current := progress.duplicate(true)
+		current.erase(Transaction.KEY)
+		var granted := _claim(current, Story.normalize_integer_types(body.gift),
+			int(body.get("price", 0)), resources)
+		if not granted.ok:
+			return granted
+		next = granted.progress
+		gain_effects = granted.gain_effects
 	next.erase(Transaction.KEY)
 	if not Story.validate_progress(next, slot):
 		return {"ok": false, "error": "邮箱事务结算结果无效。"}
-	return {"ok": true, "progress": next, "result": receipt.result, "status": status}
+	if succeeded and pending.action == "mail-claim" and not pending.get("deferred_claim", false):
+		var body: Dictionary = JSON.parse_string(pending.body_json)
+		if pending.has("gain_effects"):
+			gain_effects = pending.gain_effects
+		elif body.gift.kind == "money":
+			gain_effects = [RewardGrant.money_effect(int(body.gift.amount))]
+		elif body.gift.kind == "item":
+			gain_effects = [{"itemId": int(body.gift.id), "count": int(body.gift.quantity)}]
+		else:
+			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+			var definition: MonsterDefinition = catalog.monster(int(body.gift.monster.species) % 1000) \
+				if catalog != null else null
+			if definition == null:
+				return {"ok": false, "error": "无法读取领取精灵的资料。"}
+			gain_effects = [RewardGrant.monster_effect(body.gift.monster, definition)]
+	return {"ok": true, "progress": next, "result": receipt.result, "status": status,
+		"gain_effects": gain_effects}
+
+
+static func _claim(progress: Dictionary, gift: Dictionary, price: int,
+		resources: Object) -> Dictionary:
+	if price > Story.money_of(progress):
+		return {"ok": false, "error": "金币不足，无法领取此邮件。"}
+	var next := progress.duplicate(true)
+	var gain_effects: Array = []
+	Story.add_money_to(next, -price)
+	if gift.kind == "money":
+		if int(gift.amount) > Story.MONEY_MAX - Story.money_of(next):
+			return {"ok": false, "error": "金币已达上限，无法领取此邮件。"}
+		RewardGrant.money(next, int(gift.amount),
+			func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
+	else:
+		if resources == null:
+			return {"ok": false, "error": "无法读取领取附件所需的游戏资源。"}
+		var story := Story.new(resources, next, StoryBattle)
+		if gift.kind == "monster":
+			if not Story.valid_monster(gift.monster) or \
+					not gift.monster.level is int or gift.monster.level <= 0:
+				story.dispose()
+				return {"ok": false, "error": "邮件精灵数据无效。"}
+			var error: String = story.capture_monster(gift.monster.duplicate(true))
+			if not error.is_empty():
+				story.dispose()
+				return {"ok": false, "error": error}
+		elif not story._add_inventory_item(int(gift.id), int(gift.quantity), false):
+			story.dispose()
+			return {"ok": false, "error": "背包已满或邮件道具无效。"}
+		for effect: Dictionary in story.take_effects():
+			if effect.kind in ["item-obtained", "monster-obtained"]:
+				effect.erase("id")
+				gain_effects.append(effect)
+		next = story.progress.duplicate(true)
+		story.dispose()
+	return {"ok": true, "progress": next, "gain_effects": gain_effects}

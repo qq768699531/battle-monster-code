@@ -4,6 +4,7 @@ extends RefCounted
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 
 static func prepare(progress: Dictionary, action: String, parameters: Dictionary,
@@ -54,6 +55,7 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		return {"ok": false, "error": "市场事务回执无法确认，存档未更改。"}
 	var result: Dictionary = receipt.result
 	var next := progress.duplicate(true)
+	var gain_effects: Array = []
 	var action: String = pending.action
 	if status >= 400 and status < 500:
 		if not result.get("error") is String or str(result.error).is_empty() or \
@@ -71,20 +73,29 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		if action in ["market-buy", "market-cancel"]:
 			if SaveData.monsters(next).size() >= SaveData.monster_capacity(next):
 				return {"ok": false, "error": "精灵球袋已满，市场交易尚未结算。"}
-			next.monsters.append(Story.normalize_integer_types(listing.monster))
+			var monster: Dictionary = Story.normalize_integer_types(listing.monster)
+			if action == "market-buy":
+				var failure := RewardGrant.monster(next, monster, AssetCatalog.load_gameplay_catalog(),
+					func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
+				if not failure.is_empty():
+					return {"ok": false, "error": failure}
+			else:
+				next.monsters.append(monster)
 		if action == "market-buy":
 			var price := int(listing.price)
 			if Story.money_of(next) < price:
 				return {"ok": false, "error": "金币不足，市场交易尚未结算。"}
 			Story.add_money_to(next, -price)
 		elif action == "market-collect":
-			Story.add_money_to(next, int(listing.price))
+			RewardGrant.money(next, int(listing.price),
+				func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
 	else:
 		return {"ok": false, "error": "市场事务状态无法确认，存档未更改。"}
 	next.erase(Transaction.KEY)
 	if not Story.validate_progress(next, slot):
 		return {"ok": false, "error": "市场事务结果不符合存档格式。"}
-	return {"ok": true, "progress": next, "result": result, "status": status}
+	return {"ok": true, "progress": next, "result": result, "status": status,
+		"gain_effects": gain_effects}
 
 
 ## 放弃未确认的旧账户事务时只恢复本地预留，不声称服务端请求未执行。

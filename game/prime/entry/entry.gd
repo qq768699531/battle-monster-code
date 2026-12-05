@@ -13,6 +13,7 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
 ## 服务与游戏独立启动；发布地址由不纳入版本控制的资源预设指定。
@@ -1088,7 +1089,18 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if saved.get("status") != "ready":
 			_mail_fail("无法读取邮箱事务，请重新进入网络页恢复。")
 			return
-		var settled := MailTransactionRuntime.settle(saved.progress, status, payload)
+		var claim_resources: Object = null
+		var pending_mail: Variant = saved.progress.get(MailTransaction.KEY)
+		if status == 200 and pending_mail is Dictionary and \
+				pending_mail.get("deferred_claim", false):
+			var body: Variant = JSON.parse_string(str(pending_mail.get("body_json", "")))
+			if body is Dictionary and body.get("gift") is Dictionary and \
+					body.gift.get("kind") != "money":
+				claim_resources = WorldResources.new()
+				if not claim_resources.initialize(AssetCatalog, event_scripts):
+					_mail_fail("无法读取邮件附件所需的游戏资源。")
+					return
+		var settled := MailTransactionRuntime.settle(saved.progress, status, payload, claim_resources)
 		if not settled.ok:
 			_mail_fail(str(settled.error) + " 请重新进入网络页恢复。")
 			return
@@ -1098,6 +1110,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		if slot >= 0 and slot < _slot_progress.size():
 			_slot_progress[slot] = settled.progress
+		RewardGrant.present_effects(settled.gain_effects)
 		payload = settled.result
 		if _mail_recovering:
 			_mail_recovering = false
@@ -1274,7 +1287,13 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_island_box_fail("无法读取待确认的宝箱事务。")
 			return
 		var pending: Dictionary = saved.progress.get(IslandBoxTransaction.KEY, {})
-		var settled := IslandBoxRuntime.settle(saved.progress, status, payload)
+		var box_resources: Object = null
+		if status == 200 and pending.get("deferred_grant", false):
+			box_resources = WorldResources.new()
+			if not box_resources.initialize(AssetCatalog, event_scripts):
+				_island_box_fail("无法读取宝箱奖励所需的游戏资源。")
+				return
+		var settled := IslandBoxRuntime.settle(saved.progress, status, payload, box_resources)
 		if not settled.ok:
 			_island_box_fail(str(settled.error))
 			return
@@ -1300,6 +1319,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				return
 			_field.set_island_box_pending(false)
 			return
+		RewardGrant.present_effects(settled.gain_effects)
 		_island_box_recovering = false
 		_pending_local_action = {"action": "network-time", "slot": slot}
 		if status >= 400:
@@ -1350,6 +1370,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if slot >= 0 and slot < _slot_progress.size():
 			_slot_progress[slot] = settled.progress
 		payload = settled.result
+		RewardGrant.present_effects(settled.gain_effects)
 		if _market_recovering:
 			_market_recovering = false
 			_pending_local_action = {"action": "network-time", "slot": slot}
@@ -1357,8 +1378,6 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				_runtime.set_warning(1, "市场交易已恢复：%s" % str(payload.get("message", "")))
 			_send_local_service_action()
 			return
-		if _pending_local_action.get("detail", false):
-			operation = "buy-market"
 	if operation != "save-id" and status == 401 and payload is Dictionary and \
 			payload.get("error") == "unauthorized" and not _pending_local_action.is_empty() and \
 			not _local_service_auth_retried:
@@ -1720,7 +1739,7 @@ func _send_island_box_transaction() -> void:
 			"service_id": _island_box_service_id,
 			"username": _local_service_id,
 			"island_id": _current_island_id, "map": _island_box_map, "day": _current_island_day,
-			"item": preview.item, "added": preview.added}
+			"item": preview.item, "added": preview.added, "deferred_grant": true}
 		var prepared := IslandBoxRuntime.prepare(preview.base, preview.rewarded, details)
 		if not prepared.ok:
 			_island_box_fail(str(prepared.error))

@@ -7,6 +7,7 @@ const MAX_PRICE := 20000
 const ACTIONS := ["mail-send", "mail-claim", "mail-delete"]
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 
 static func _integer(value: Variant, minimum: int, maximum: int) -> bool:
@@ -42,6 +43,14 @@ static func valid(value: Variant) -> bool:
 	if parser.parse(value.body_json) != OK or not parser.data is Dictionary:
 		return false
 	var body: Dictionary = parser.data
+	if value.has("deferred_claim") and (value.action != "mail-claim" or \
+			value.deferred_claim != true or value.has("gain_effects")):
+		return false
+	if value.has("gain_effects"):
+		if value.action != "mail-claim" or not body.get("gift") is Dictionary or \
+				body.gift.get("kind") != "money" or not valid_gift(body.gift) or \
+				value.gain_effects != [RewardGrant.money_effect(int(body.gift.amount))]:
+			return false
 	if value.action == "mail-send":
 		if body.has("present_day"):
 			if body.size() != 3 or not body.present_day is String or \

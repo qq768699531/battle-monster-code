@@ -793,12 +793,6 @@ func use_selected_item() -> bool:
 		# 经验窗口这类 `message_id()` 为 0 的返回码没有额外结果提示；随机球／书另推获得消息。
 		notice = ItemEffect.describe(int(direct.get("code", 0)),
 			item.get("detail_slots", []), func(id: int) -> String: return _menu_text(id))
-		if int(direct.get("generated_species", -1)) >= 0:
-			_say_generated_monster(int(direct["generated_species"]),
-				int(direct.get("generated_grade", -1)), int(direct.get("generated_nickname", 0)))
-		# `Item_stdAddEx` 成功入包后用 fxt 416 推送实际抽到的书，不是消耗掉的随机书道具。
-		if int(direct.get("generated_item", -1)) >= 0:
-			MessageStack.push_item(int(direct["generated_item"]))
 		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
 			"seed": direct_seed}
 		progress_changed.emit(story_progress.duplicate(true))
@@ -825,21 +819,6 @@ func use_selected_item() -> bool:
 	notice = ""
 	_render_content()
 	return true
-
-
-## 原生 `Ball_stdAddEx`：随机球把精灵入包后推一条栈消息，fxt 478「%s获得」，
-## 图标取该精灵属性的球图标（`Menu_Party_DrawBall:32` 与捕获时同一条）。
-func _say_generated_monster(species: int, grade: int = -1, nickname: int = 0) -> void:
-	if species < 0 or gameplay_catalog == null or _assets == null:
-		return
-	var definition: MonsterDefinition = gameplay_catalog.monster(species)
-	var name_text := "#%d" % species
-	if definition != null and not definition.name_record.is_empty():
-		if _assets.has_method("text_messages"):
-			var names: Dictionary = _assets.text_messages("common/item_mon.dat")
-			name_text = str(names.get(definition.name_record, name_text))
-	MessageStack.push_monster(name_text, grade, nickname,
-		int(definition.attribute_group) - 1 if definition != null else -1)
 
 
 ## 原生状态 11 选「丢弃」：数量从持有总数起算，堆叠上限为 1 的道具跳过数量选择。

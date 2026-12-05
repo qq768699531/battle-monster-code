@@ -16,6 +16,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const GameKeys = preload("res://engine/input/game_keys.gd")
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 const KINDS := {"quick": Battle.Kind.QUICK, "ranked": Battle.Kind.RANKED,
 	"friendly": Battle.Kind.FRIENDLY, "challenge": Battle.Kind.CHALLENGE,
@@ -140,6 +141,9 @@ func _persist_result(result: String) -> void:
 		_fail("对局结果保存失败：%s；原对局仍可重试。" % error_string(error))
 		return
 	_recorded = true
+	var gains: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
+		return effect.kind in ["item-obtained", "monster-obtained"])
+	RewardGrant.present_effects(gains)
 
 
 func _completed(outcome: Dictionary) -> void:

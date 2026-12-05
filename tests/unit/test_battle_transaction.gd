@@ -402,7 +402,7 @@ func test_each_challenge_reward_can_be_granted() -> void:
 		story.progress[Challenge.KEY].wins = 9
 		var result := Challenge.finish(story.progress, "win", 2000000000,
 			func(_limit: int) -> int: return index,
-			func(item: int, count: int) -> bool: return story._add_inventory_item(item, count, false, false))
+			func(item: int, count: int) -> bool: return story._add_inventory_item(item, count, false))
 		assert_true(result.ok and result.added, "挑战奖励 %d 无法入账" % index)
 		if result.reward[0] == 26000:
 			assert_eq(story.progress.parameter.moneyBalance, result.reward[1])

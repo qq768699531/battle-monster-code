@@ -25,6 +25,8 @@ static func valid(value: Variant) -> bool:
 			not value.item.get("count") is int or value.item.count <= 0 or value.item.count > 65535 or \
 			not value.get("added") is bool or not value.get("reward_progress") is Dictionary:
 		return false
+	if value.has("deferred_grant") and value.deferred_grant != true:
+		return false
 	return not value.reward_progress.has(KEY)
 
 

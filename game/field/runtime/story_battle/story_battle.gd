@@ -62,10 +62,9 @@ func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
 		push_error(settlement.configuration_error)
 		return {"error": settlement.configuration_error}
-	var was_applied := bool(settlement.get("applied"))
 	var granted: Variant = _story._battle_drops.get(settlement.get_instance_id())
 	var report: Dictionary = settlement.apply(_story.progress,
-		_keep_granted_drop if granted is Dictionary else _add_battle_drop)
+		_keep_granted_drop if granted is Dictionary else _add_battle_drop, Callable(_story, "_emit"))
 	if granted is Dictionary:
 		report.items = granted.get("items", [])
 		report.full = granted.get("full", [])
@@ -73,11 +72,6 @@ func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 	else:
 		# 没有经历结算窗口的路径（直接驱动模型）在这里补一次击倒类任务的清点。
 		_check_defeated_monster_quests()
-	if not was_applied and bool(settlement.get("applied")):
-		var rows: Variant = settlement.get("rows")
-		var hero_gain := int(rows[0].get("experience_gain", 0)) \
-			if rows is Array and not rows.is_empty() else 0
-		_story._inventory._present_gain_messages(hero_gain, int(settlement.get("money")))
 	return report
 
 

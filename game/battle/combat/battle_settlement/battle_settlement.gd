@@ -18,11 +18,10 @@ signal evolution_requested(species: int, nickname: int)
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
-const Book = preload("res://game/collection/book_records/book_records.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
 const MONEY_CHANCE := 30
@@ -428,9 +427,9 @@ func step(fast: bool) -> Dictionary:
 ## 把结算结果写回进度：主角等级／经验／能力点、金币、队员等级／经验（升级后重算数值并回满）、
 ## 掉落入包、六格属性经验与流派升级（`development.masteryExperience`／`development.growth`）。
 ## `add_item` 是入包入口：传故事层的背包规则时，掉落在结算内就走同一条 `Item_stdAddEx` 等价路径
-## （因此会推 fxt416 入手提示）；直接驱动模型（没有故事／视图）时留空，用本文件同规则的 `_add_item`。
+## （因此会推 fxt416 入手提示）；直接驱动模型时也走相同奖励入口。
 ## 返回 `{"items": 已入包道具号, "full": 背包满未入包的道具号}`。
-func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
+func apply(progress: Dictionary, add_item := Callable(), emit_gain := Callable()) -> Dictionary:
 	if not configuration_error.is_empty():
 		return {"error": configuration_error}
 	var report := {"items": [], "full": []}
@@ -442,13 +441,10 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 	if not is_finished():
 		advance_frame(final_rows, gain_frames + 1, money_left, true)
 	var parameter: Dictionary = progress.get("parameter", {})
-	var hero: Dictionary = final_rows[0]
-	parameter.level = int(hero.level)
-	parameter.moneyBalance = mini(999999999, int(parameter.get("moneyBalance", 0)) + money)
+	RewardGrant.experience(progress, int(final_rows[0].experience_gain), emit_gain)
+	RewardGrant.money(progress, money, emit_gain)
 	var development: Variant = parameter.get("development")
 	if development is Dictionary:
-		development.experience = int(hero.experience)
-		development.points = int(development.get("points", 0)) + int(hero.points)
 		add_mastery_experience(development, mastery_experience,
 			preferred_mastery(progress))
 	var monsters: Array = SaveData.monsters(progress)
@@ -497,7 +493,7 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 		var item_id := int(item.id)
 		var count := int(item.count)
 		var added: bool = bool(add_item.call(item_id, count)) if add_item.is_valid() \
-			else _add_item(progress, item_id, count)
+			else _add_item(progress, item_id, count, emit_gain)
 		if added:
 			report.items.append(item_id)
 		else:
@@ -507,34 +503,8 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 
 ## 背包规则与 `story.gd::_add_inventory_item` 相同（分类包、堆叠上限），区别是背包满
 ## 时不中断原流程：原生在这一步只弹一条「背包已满」（`Param_ballFULL`）。返回是否入包。
-func _add_item(progress: Dictionary, item_id: int, count: int) -> bool:
-	var inventory: Variant = progress.get("inventory")
-	if not inventory is Dictionary:
-		return false
-	var type := ItemKind.kind_of(item_id)
-	var index := ItemKind.index_of(item_id)
-	var bag := ItemInventoryRules.bag_of(type, index)
-	if bag < 0:
-		return false
-	var key := str(item_id)
-	var previous := int(inventory.get(key, 0))
-	var capacity := SaveData.item_capacity(progress, bag)
-	var occupied := 0
-	for entry: Variant in inventory:
-		if str(entry) == key:
-			continue
-		var other := int(str(entry))
-		if ItemInventoryRules.bag_of(ItemKind.kind_of(other), ItemKind.index_of(other)) != bag:
-			continue
-		occupied += _stack_slots(int(inventory[entry]),
-			ItemInventoryRules.max_stack(ItemKind.kind_of(other), ItemKind.index_of(other)))
-	var slots := occupied + _stack_slots(previous + count, ItemInventoryRules.max_stack(type, index))
-	if slots > capacity:
-		return false
-	inventory[key] = previous + count
-	Book.discover_item(progress, item_id)
-	return true
-
-
-static func _stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
+func _add_item(progress: Dictionary, item_id: int, count: int, emit_gain: Callable) -> bool:
+	var failure := RewardGrant.item(progress, item_id, count, _catalog.item(item_id), emit_gain)
+	if not failure.is_empty():
+		push_warning(failure)
+	return failure.is_empty()

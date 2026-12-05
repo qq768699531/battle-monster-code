@@ -7,6 +7,7 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 var _live: Dictionary
 var _catalog: GameplayData
+var gain_effects: Array = []
 
 
 func _init(live: Dictionary, catalog: GameplayData) -> void:
@@ -21,6 +22,7 @@ func evaluate(proposed: Dictionary, operation: Dictionary) -> Variant:
 		var replayed: Variant = replay.get("progress")
 		if not bool(replay.get("ok", false)) or not replayed is Dictionary or replayed != proposed:
 			return null
+		gain_effects = replay.get("result", {}).get("gain_effects", [])
 		return replayed
 	if proposed.get("parameter") != _live.get("parameter"):
 		var status_change := MenuModel.status_allocation_change(_live, proposed)
