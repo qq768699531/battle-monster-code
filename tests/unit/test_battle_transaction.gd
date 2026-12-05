@@ -29,6 +29,7 @@ class FixtureStore extends RefCounted:
 
 class FixtureClient extends Node:
 	var token := "token"
+	var base_url := "http://127.0.0.1:8765/api/v1"
 	var requests: Array = []
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
@@ -59,13 +60,21 @@ class FixtureStatusEntry extends Entry:
 		last_paint = paint
 
 
+func _bind_account(entry: Node, store: FixtureStore, client: FixtureClient) -> void:
+	store.progress["networkId"] = "01123456789"
+	entry._local_service_slot = 0
+	entry._local_service_id = store.progress.networkId
+	entry._authenticated_id = store.progress.networkId
+	entry._authenticated_service = client.base_url
+
+
 func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void:
 	for completed_today in [false, true]:
 		var store := FixtureStore.new()
 		store.progress = Story.initial_progress(0, 0)
 		store.progress[Challenge.KEY] = {"version": 1, "active": false, "wins": 10,
 			"completed_at": 2000000000 if completed_today else 1999913600,
-			"service_id": "a".repeat(32), "username": "alice"}
+			"service_id": "a".repeat(32), "username": "01123456789"}
 		var entry := FixtureStatusEntry.new()
 		entry._save_store = store
 		entry._runtime = Prime.new()
@@ -75,7 +84,7 @@ func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void
 		entry._runtime.network_server_time_delta_seconds = 2000000000 - int(Time.get_unix_time_from_system())
 		entry._pending_local_action = {"action": "battle-records", "slot": 0}
 		entry._on_local_service_response("battle-records", 200,
-			{"username": "alice", "rank": 1, "rating": 1000, "wins": 10, "losses": 0, "log": []})
+			{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 10, "losses": 0, "log": []})
 		assert_eq(entry.last_paint.network_battle_challenge_completed, completed_today,
 			"今日状态来自实际选中存档，不依赖服务端并不存在的状态字段")
 		entry.free()
@@ -91,7 +100,7 @@ func test_entry_persists_create_before_request_and_recovers_active_snapshot() ->
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
@@ -106,7 +115,7 @@ func test_entry_persists_create_before_request_and_recovers_active_snapshot() ->
 	assert_eq(client.requests.back().method, HTTPClient.METHOD_PUT)
 	assert_eq(client.requests.back().key, pending.id)
 	assert_eq(client.requests.back().service_id, pending.service_id)
-	var receipt := {"service_id": pending.service_id, "username": "alice",
+	var receipt := {"service_id": pending.service_id, "username": "01123456789",
 		"encounter": {"id": pending.id, "opponent": "bob", "mode": "ranked",
 			"status": "active", "own_team": [member], "team": [member]}}
 	entry._on_local_service_response("battle-recovery", 201, receipt)
@@ -143,7 +152,7 @@ func test_failed_create_save_does_not_send_team_or_encounter() -> void:
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
 		"opponent": "bob", "mode": "ranked"})
@@ -163,9 +172,9 @@ func test_session_persists_network_defeat_before_exit() -> void:
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "ranked")
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 			"status": "active", "own_team": [member], "team": [member]}}
 	var active := Transactions.activate(prepared.progress, 201, receipt)
@@ -191,9 +200,9 @@ func test_session_keeps_active_encounter_when_result_save_fails() -> void:
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "ranked")
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
@@ -217,9 +226,9 @@ func test_session_persists_victory_and_rewards_together_once() -> void:
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "ranked")
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
@@ -246,7 +255,7 @@ func test_challenge_ten_wins_reward_and_daily_refresh() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 0)
 	var now := 2000000000
 	var day := Story.island_day(now)
-	var started := Challenge.start(progress, "a".repeat(32), "alice", now, day, 0)
+	var started := Challenge.start(progress, "a".repeat(32), "01123456789", now, day, 0)
 	assert_true(started.ok)
 	var granted: Array = []
 	var grant := func(item: int, count: int) -> bool:
@@ -264,8 +273,8 @@ func test_challenge_ten_wins_reward_and_daily_refresh() -> void:
 	assert_eq(granted, [[26000, 20000]])
 	assert_false(progress[Challenge.KEY].active)
 	assert_false(Challenge.finish(progress, "win", now, Callable(), grant).ok)
-	assert_false(Challenge.start(progress, "a".repeat(32), "alice", now, day, day).ok)
-	assert_true(Challenge.start(progress, "a".repeat(32), "alice", now + 86400, day + 1, day).ok)
+	assert_false(Challenge.start(progress, "a".repeat(32), "01123456789", now, day, day).ok)
+	assert_true(Challenge.start(progress, "a".repeat(32), "01123456789", now + 86400, day + 1, day).ok)
 	assert_eq(progress[Challenge.KEY].wins, 0)
 
 
@@ -277,10 +286,10 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 9,
-		"completed_at": 0, "service_id": "a".repeat(32), "username": "alice"}
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+		"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "challenge", 2000000000)
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
@@ -312,9 +321,9 @@ func test_challenge_defeat_discards_unsaved_battle_changes() -> void:
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "alice",
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "challenge", 2000000000)
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
@@ -337,7 +346,7 @@ func test_each_challenge_reward_can_be_granted() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	for index in Challenge.REWARDS.size():
 		var story := Story.new(resources, Story.initial_progress(0, 0), StoryBattle)
-		assert_true(Challenge.start(story.progress, "a".repeat(32), "alice",
+		assert_true(Challenge.start(story.progress, "a".repeat(32), "01123456789",
 			2000000000, Story.island_day(2000000000), 0).ok)
 		story.progress[Challenge.KEY].wins = 9
 		var result := Challenge.finish(story.progress, "win", 2000000000,
@@ -358,15 +367,15 @@ func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() ->
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 1,
-		"completed_at": 0, "service_id": "a".repeat(32), "username": "alice"}
+		"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
 	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
-		"service_id": "a".repeat(32), "username": "alice", "opponent": "bob",
+		"service_id": "a".repeat(32), "username": "01123456789", "opponent": "bob",
 		"mode": "challenge", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
 	var client := FixtureClient.new()
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_local_service_action({"action": "network-time", "slot": 0})
@@ -374,7 +383,7 @@ func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() ->
 		{"battle_encounters": true, "service_id": "a".repeat(32)})
 	assert_eq(client.requests.back().operation, "battle-service-time")
 	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
 			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
 	entry._on_local_service_response("battle-recovery", 200, receipt)
@@ -405,7 +414,7 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	var resources := WorldResources.new()
@@ -419,7 +428,7 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 		var own_team: Array = JSON.parse_string(JSON.stringify(client.requests.back().body.team))
 		var pending: Dictionary = store.progress[Journal.KEY]
 		entry._on_local_service_response("battle-create-team", 200, {"registered": true})
-		var receipt := {"service_id": health.service_id, "username": "alice",
+		var receipt := {"service_id": health.service_id, "username": "01123456789",
 			"encounter": {"id": pending.id, "opponent": "bob", "mode": "challenge",
 				"status": "active", "own_team": own_team, "team": [member]}}
 		var activation := Transactions.activate(store.progress, 201, receipt)
@@ -471,15 +480,15 @@ func test_encounter_snapshot_result_and_restart_recovery() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 0)
 	progress.monsters = [member]
 	progress.partyOrder = [0]
-	var prepared := Transactions.prepare(progress, "a".repeat(32), "alice",
+	var prepared := Transactions.prepare(progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "ranked")
 	assert_true(prepared.ok, str(prepared.get("error", "")))
 	assert_false(progress.has(Journal.KEY))
 	var encounter := {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 		"status": "active", "own_team": [member], "team": [member]}
-	var receipt := {"service_id": "a".repeat(32), "username": "alice", "encounter": encounter}
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789", "encounter": encounter}
 	assert_false(Transactions.activate(prepared.progress, 200,
-		{"service_id": "c".repeat(32), "username": "alice", "encounter": encounter}).ok)
+		{"service_id": "c".repeat(32), "username": "01123456789", "encounter": encounter}).ok)
 	var active := Transactions.activate(prepared.progress, 201, receipt)
 	assert_true(active.ok, str(active.get("error", "")))
 	var changed: Dictionary = prepared.progress.duplicate(true)
@@ -515,13 +524,13 @@ func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
 	store.progress.partyOrder = [0]
 	store.progress.parameter.moneyBalance = 123
 	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
-		"service_id": "a".repeat(32), "username": "alice", "opponent": "bob",
+		"service_id": "a".repeat(32), "username": "01123456789", "opponent": "bob",
 		"mode": "ranked", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
 	var client := FixtureClient.new()
 	var entry := Entry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": "alice", "password": "unused"}
+	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_local_service_action({"action": "network-time", "slot": 0})
@@ -534,8 +543,8 @@ func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
 	entry._on_local_service_response("battle-service-health", 200,
 		{"battle_encounters": true, "service_id": "a".repeat(32)})
 	assert_eq(client.requests.back().key, "b".repeat(32))
-	assert_eq(client.requests.back().body, {"username": "alice", "result": "win"})
-	var receipt := {"service_id": "a".repeat(32), "username": "alice",
+	assert_eq(client.requests.back().body, {"username": "01123456789", "result": "win"})
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
 	store.error = ERR_FILE_CANT_WRITE

@@ -66,13 +66,6 @@ static func configured_base_url(configured: String, local_port: String) -> Dicti
 	return {"ok": true, "url": url.to_lower()}
 
 
-static func credentials_path(base: String) -> String:
-	if base.begins_with("http://127.0.0.1:") or base.begins_with("http://localhost:") or \
-			base.begins_with("http://127.0.0.1/") or base.begins_with("http://localhost/"):
-		return "user://local-prime-account.cfg"
-	return "user://prime-account-%s.cfg" % base.sha256_text()
-
-
 func _sync_busy() -> void:
 	var active := not _requests.is_empty()
 	if active != _busy:
@@ -145,14 +138,9 @@ func request_json(operation: String, method: int, path: String,
 	return true
 
 
-func register(username: String, password: String) -> bool:
-	return request_json("register", HTTPClient.METHOD_POST, "/auth/register",
-		{"username": username, "password": password})
-
-
-func login(username: String, password: String) -> bool:
-	return request_json("login", HTTPClient.METHOD_POST, "/auth/login",
-		{"username": username, "password": password})
+func connect_save_id(island_id: String) -> bool:
+	return request_json("save-id", HTTPClient.METHOD_POST, "/auth/save-id",
+		{"island_id": island_id})
 
 
 func logout() -> bool:

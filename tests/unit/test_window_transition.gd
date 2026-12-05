@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const WindowScene = preload("res://engine/ui/window_transition/window_transition.tscn")
 const WindowScript = preload("res://engine/ui/window_transition/window_transition.gd")
 const FooterScene = preload("res://engine/ui/window_footer/footer_left.tscn")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const ShadeScene = preload("res://engine/ui/screen_shade/screen_shade.tscn")
 ## 原生 `Menu_win_Box4_DrawWindow` 每帧推进 1／2／3／4 四个相位，每相位一帧；
 ## 动画把每相位摆成 0.05 s，所以 0.05 是相位 1／2 的条形，0.1 是相位 3 的条文。
@@ -32,6 +33,20 @@ func test_content_stays_visible_and_clipped_while_opening() -> void:
 	assert_eq(_content().get_rect(), _window.window_rect())
 	_player().advance(BAR_PHASE_TIME)
 	assert_true(_content().visible)
+
+
+func test_common_footer_slots_track_window_bounds() -> void:
+	_window.window_size = Vector2i(228, 208)
+	for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:
+		assert_true(_window.configure_footer(AssetCatalog, slot, Footer.Glyph.OK))
+		_window.set_footer_visible(slot, true)
+	_window.open_window()
+	_player().advance(0.075)
+	var frame: Rect2 = _window.window_rect()
+	assert_eq(_window.footer_rect(WindowScript.FooterSlot.LEFT).position.x, int(frame.position.x) + 4)
+	assert_almost_eq(_window.footer_rect(WindowScript.FooterSlot.MIDDLE).get_center().x,
+		frame.get_center().x, 1.0)
+	assert_eq(_window.footer_rect(WindowScript.FooterSlot.RIGHT).end.x, int(frame.end.x) - 4)
 
 
 func test_mounted_body_clips_to_inner_frame_without_resizing() -> void:
@@ -67,12 +82,15 @@ func test_mounted_footer_tracks_bottom_during_transition_and_resize() -> void:
 	footer.position = Vector2(100, 200)
 	_window.set_content(body)
 	var bottom_offset: float = footer.global_position.y - _window.window_rect().end.y
-	_window.present_timed_phase(WindowScript.BoxPhase.BAR, 0.5)
+	_window.open_window()
+	_player().advance(0.075)
 	assert_almost_eq(footer.global_position.y - _window.window_rect().end.y, bottom_offset, 0.01)
-	_window.present_timed_phase(WindowScript.BoxPhase.CLOSING_BAR, 0.5)
+	_window.close_window()
+	_player().advance(0.075)
 	assert_almost_eq(footer.global_position.y - _window.window_rect().end.y, bottom_offset, 0.01)
+	_window.open_window()
+	_player().advance(0.15)
 	_window.window_size = Vector2i(200, 100)
-	_window.present_timed_phase(WindowScript.BoxPhase.STABLE, 0.0)
 	assert_almost_eq(footer.global_position.y - _window.window_rect().end.y, bottom_offset, 0.01)
 
 
@@ -135,12 +153,11 @@ func test_close_reverses_open_geometry_and_alpha() -> void:
 		assert_almost_eq(bounds.modulate.a, float(expected.alpha), 0.001)
 
 
-func test_sine_easing_matches_external_clock_on_open_and_close() -> void:
+func test_sine_easing_uses_window_player_on_open_and_close() -> void:
 	_window.open_window()
 	_player().advance(0.0125)
 	var quarter_alpha := 0.5 + 0.5 * (1.0 - cos(PI / 4.0)) / 2.0
 	assert_almost_eq(_window.get_node("Bounds").modulate.a, quarter_alpha, 0.001)
-	assert_almost_eq(_window.present_timed_phase(1, 0.25), quarter_alpha, 0.001)
 	_player().stop()
 	_window.open_window()
 	_player().advance(0.05)
@@ -151,26 +168,27 @@ func test_sine_easing_matches_external_clock_on_open_and_close() -> void:
 	var expanded: Rect2 = _window.window_rect()
 	var eased := (1.0 - cos(PI / 4.0)) / 2.0
 	assert_almost_eq(quarter.size.y, lerpf(bar.size.y, expanded.size.y, eased), 0.01)
-	_window.present_timed_phase(2, 0.25)
-	assert_almost_eq(_window.window_rect().size.y, quarter.size.y, 0.01)
-	_window.present_timed_phase(-2, 0.75)
-	assert_almost_eq(_window.window_rect().size.y, quarter.size.y, 0.01)
 	_window.close_window()
-	_player().advance(0.1375)
+	_player().advance(0.0875)
+	assert_almost_eq(_window.window_rect().size.y, quarter.size.y, 0.01)
+	_player().advance(0.05)
 	assert_almost_eq(_window.get_node("Bounds").modulate.a, quarter_alpha, 0.001)
-	assert_almost_eq(_window.present_timed_phase(-3, 0.75), quarter_alpha, 0.001)
 
 
-func test_external_animation_values_do_not_start_a_second_player() -> void:
-	_window.open_window()
-	_player().advance(0.0625)
-	var expected: Rect2 = _window.window_rect()
-	var geometry: float = _window.geometry_phase
-	var alpha: float = _window.transition_alpha
-	_player().stop()
-	_window.present_animated_phase(2, geometry, alpha)
-	assert_false(_window.is_transitioning())
-	assert_almost_eq(_window.window_rect().size.y, expected.size.y, 0.001)
+func test_repeated_phase_requests_do_not_restart_window_player() -> void:
+	_window.present_player_phase(WindowScript.BoxPhase.BAR_FADED)
+	_player().advance(0.075)
+	var progress := _player().current_animation_position
+	_window.present_player_phase(WindowScript.BoxPhase.BAR_FADED)
+	assert_almost_eq(_player().current_animation_position, progress, 0.001)
+	_window.present_player_phase(WindowScript.BoxPhase.STABLE)
+	assert_almost_eq(_player().current_animation_position, progress, 0.001)
+	assert_true(_window.is_transitioning(), "稳态请求不应跳过正在播放的开窗动画")
+	_player().advance(0.075)
+	assert_eq(_window.phase, WindowScript.BoxPhase.STABLE)
+	_window.present_player_phase(WindowScript.BoxPhase.CLOSING_BODY)
+	_player().advance(0.15)
+	assert_eq(_window.phase, WindowScript.BoxPhase.CLOSED)
 
 
 func test_interior_fill_remains_visible_during_opening() -> void:

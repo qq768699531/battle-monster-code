@@ -2,7 +2,7 @@ extends RefCounted
 ## 未知岛编号的格式与校验：全工程唯一一处（原生 `Online_phnCONVERT2@0x5A614`／
 ## `Online_phnIsERROR@0x6288C`）。
 ##
-## 编号由本地服务在注册时分配：11 位数字，`01` 开头，后面两组四位数字都不是 0——
+## 编号由存档生成并持有：11 位数字，`01` 开头，后面两组四位数字都不是 0——
 ## 与原生电话号码的形态一致，所以分组、掩码与「号码错误」判定都能照原生做。
 ## 页面只管调这里，不自己写分组或掩码。
 
@@ -10,6 +10,12 @@ const LENGTH := 11
 ## 原生 `Online_phnCONVERT2` 的分组宽度：首组 3、之后每 4 位一组。
 const _FIRST_GROUP := 3
 const _GROUP := 4
+
+
+static func generate() -> String:
+	var bytes := Crypto.new().generate_random_bytes(12)
+	return "01%d%04d%04d" % [bytes.decode_u32(0) % 10,
+		bytes.decode_u32(4) % 9000 + 1000, bytes.decode_u32(8) % 9000 + 1000]
 
 
 ## 原生 `Online_phnCONVERT2`：按 3-4-4 插 `-`，再把中间那组四位掩码成 `X`。

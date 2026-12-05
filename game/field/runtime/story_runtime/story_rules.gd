@@ -7,6 +7,7 @@ const IslandBoxTransaction = preload("res://game/save/island_box_transaction/isl
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const MAX_INVENTORY_ID := "9223372036854775807"
 
 ## 存档结构与纯规则：静态函数不写宿主状态；未知岛参数只从资源目录注入的规则资源读取。
@@ -50,6 +51,10 @@ static func initial_development() -> Dictionary:
 	return {"experience": 0, "growth": [1, 1, 1, 1, 1, 1],
 		"points": 0, "allocated": [0, 0, 0],
 		"masteryExperience": MonsterAttribute.zero_points()}
+
+
+static func generate_network_id() -> String:
+	return IslandId.generate()
 
 
 ## 原生 `Param_stdSET@0x76B5C`：把「标准进度点数」按每级 `20 × level` 累计折算成等级进度
@@ -207,6 +212,9 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if not value is Dictionary or slot not in [0, 1]:
 		return false
 	var p: Dictionary = value
+	if p.has("networkId") and (not p["networkId"] is String or \
+			not IslandId.is_valid(p["networkId"])):
+		return false
 	if p.has(MailTransaction.KEY):
 		var mail: Variant = p[MailTransaction.KEY]
 		if p.has(MarketTransaction.KEY) or p.has(IslandBoxTransaction.KEY) or \
@@ -215,6 +223,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		var completed: Dictionary = mail.success_progress
 		if completed.has(MarketTransaction.KEY) or completed.has(IslandBoxTransaction.KEY) or \
 				completed.has(BattleTransaction.KEY) or not validate_progress(completed, slot) or \
+				completed.get("networkId") != p.get("networkId") or \
 				completed.get("mapId") != p.get("mapId") or \
 				completed.get("player") != p.get("player") or completed.get("actors") != p.get("actors"):
 			return false
@@ -239,6 +248,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		var rewarded: Dictionary = pending.reward_progress
 		if rewarded.has(MarketTransaction.KEY) or rewarded.has(BattleTransaction.KEY) or \
 				not validate_progress(rewarded, slot) or \
+				rewarded.get("networkId") != p.get("networkId") or \
 				rewarded.get("mapId") != p.get("mapId") or \
 				rewarded.get("player") != p.get("player") or rewarded.get("actors") != p.get("actors"):
 			return false

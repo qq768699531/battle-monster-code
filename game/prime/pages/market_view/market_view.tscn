@@ -1,11 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_view/market_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [node name="Market" type="Node2D"]
 script = ExtResource("1")
@@ -19,14 +16,6 @@ offset_top = 16.0
 offset_right = 314.0
 offset_bottom = 224.0
 mouse_filter = 2
-
-[node name="Title" parent="Bounds" instance=ExtResource("3")]
-layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "精灵市场"
 
 [node name="BodyClip" type="Control" parent="Bounds"]
 anchor_right = 1.0
@@ -72,23 +61,3 @@ custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "出售精灵"
-
-[node name="Accept" parent="Bounds" instance=ExtResource("footer_left")]
-layout_mode = 1
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Back" parent="Bounds" instance=ExtResource("footer_right")]
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0

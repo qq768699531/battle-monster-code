@@ -518,6 +518,8 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 		push_error("存档 %d 无法读取：%s；未覆盖损坏存档。" % [slot + 1, error_string(loaded.error)])
 		_refresh()
 		return false
+	if loaded.status == "empty":
+		loaded.progress["networkId"] = Story.generate_network_id()
 	# 未知岛：从网络页进岛时直接落在目标地图上（原生 `Online_Unknown_Target_mRun` 的进岛分支
 	# 在切回 GameCanvas 前就写好了 `MapData.map_id` 与 `hero_tile`，不是「先读档再传送」）。
 	if not start.is_empty():

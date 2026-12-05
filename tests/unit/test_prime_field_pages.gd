@@ -51,7 +51,15 @@ func _close_page(entry: Node2D) -> void:
 			entry._finish_field_page()
 			return
 		entry._render(tick.paint)
+		entry._prime_view.advance_presentations(0.05)
+		entry._runtime.apply_presentation(entry._prime_view.presentation_state())
 	fail_test("共享页面未在有限帧内关闭")
+
+
+func _advance_page(entry: Node2D, delta: float) -> void:
+	entry._prime_view.advance_presentations(delta)
+	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
+	entry._render(entry._runtime.tick(0.0).paint)
 
 
 func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
@@ -60,6 +68,7 @@ func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
 	assert_true(entry._prime_view.is_visible_in_tree(), "野外存在时仍应显示主动打开的设置")
 	entry._runtime.window_state = 4
 	entry._render(entry._runtime._paint(0.0))
+	_advance_page(entry, 0.15)
 	assert_false(entry._prime_view.regions.is_empty(), "设置页保留触控命中区")
 	entry._runtime.key_repeat(TouchCode.Pad.DOWN, 1)
 	entry._runtime.tick(0.0)
@@ -82,6 +91,7 @@ func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 	assert_true(entry._prime_view.is_visible_in_tree(), "野外存在时仍应显示主动打开的帮助")
 	entry._runtime.window_state = 4
 	entry._render(entry._runtime._paint(0.0))
+	_advance_page(entry, 0.15)
 	_click(Vector2(290, 197))
 	entry._runtime.tick(0.0)
 	assert_eq(entry._runtime.page_scroll, 1, "点击下箭头滚动一行")
@@ -103,6 +113,7 @@ func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 
 func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 	var entry := _entry()
+	entry._field = null
 	entry._runtime.set_pages(Prime.METHOD, [{"title": "Help", "lines": ["text"]}])
 	entry._runtime.set_pages(Prime.INFO, [{"title": "Info", "lines": ["text"]}])
 	for page in [
@@ -112,18 +123,20 @@ func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 	]:
 		entry._runtime.scene = page.scene
 		entry._runtime.window_state = 1
-		entry._render(entry._runtime.tick(0.05).paint)
+		entry._render(entry._runtime.tick(0.0).paint)
 		var window: Control = entry._prime_view.get_node(page.path)
+		_advance_page(entry, 0.05)
 		var start: float = window.window_rect().size.y
-		entry._render(entry._runtime.tick(0.025).paint)
+		_advance_page(entry, 0.025)
 		var middle: float = window.window_rect().size.y
-		entry._render(entry._runtime.tick(0.025).paint)
+		_advance_page(entry, 0.025)
 		var finish: float = window.window_rect().size.y
+		assert_gt(finish, start, page.path)
 		assert_almost_eq(middle, (start + finish) / 2.0, 0.01, page.path)
 		assert_eq(entry._runtime.window_state, 3, "插值不改变页面相位推进")
 		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
 			"正文在展开过程中随窗裁切")
-		entry._render(entry._runtime.tick(0.05).paint)
+		_advance_page(entry, 0.05)
 		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
 			"开窗完成后显示正文")
 		entry._runtime.window_state = -1
@@ -291,6 +304,10 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 	entry._runtime.network_menu_open = true
 	entry._render(entry._runtime._paint(0.0))
 	assert_false(notice._body.visible, "连接成功后不再显示提示正文")
+	var notice_title: Control = notice.presentation_window().get_node("Bounds/Title")
+	assert_almost_eq(notice_title.get_global_rect().get_center().y,
+		notice.presentation_window().window_rect().position.y + 11.0, 0.01,
+		"网络菜单的标题跟随调整后的窗框")
 
 	entry._runtime.scene = Prime.SAVE_SELECT
 	entry._runtime.window_state = 4
@@ -299,6 +316,31 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 	var slot_window: CanvasItem = slots._content.get_parent().get_parent()
 	assert_eq(slot_window.name, &"Window", "存档页内容与窗框一起排除在背景快照之外")
 	assert_true(slots._content.is_visible_in_tree(), "开始游戏的存档页内容可见")
+
+
+func test_market_home_content_follows_its_window() -> void:
+	for config in [
+		{"path": "res://game/prime/pages/market_view/market_view.tscn",
+			"paint": {"network_market_open": true, "network_market_page": 0}},
+		{"path": "res://game/prime/pages/market_buy_kind/market_buy_kind.tscn",
+			"paint": {"network_market_open": true, "network_market_page": 3}},
+		{"path": "res://game/prime/pages/island_view/island_view.tscn",
+			"paint": {"network_island_open": true, "network_island_page": 0}},
+	]:
+		var page: Node = load(config.path).instantiate()
+		add_child_autofree(page)
+		assert_true(page.configure(AssetCatalog))
+		var paint: Dictionary = config.paint.duplicate()
+		paint.merge({"scene": Prime.NETWORK, "window_state": 1})
+		page.present(paint)
+		var frame: Control = page.presentation_window()
+		assert_true(frame.is_ancestor_of(page._body_clip))
+		frame.advance_transition(0.075)
+		var title: Control = frame.get_node("Bounds/Title")
+		assert_almost_eq(title.get_global_rect().get_center().y,
+			frame.window_rect().position.y + 11.0, 0.01)
+		assert_almost_eq(page._body_clip.global_position.y, frame.window_rect().position.y, 0.01)
+		page.hide()
 
 
 func test_network_and_save_background_captures_exclude_window_contents() -> void:

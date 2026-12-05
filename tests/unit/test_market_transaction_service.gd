@@ -30,7 +30,10 @@ func _entry(store: FixtureStore, client: Node, username: String) -> Node:
 	var entry := Entry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": username, "password": "safe-test-pass"}
+	entry._local_service_id = username
+	entry._local_service_slot = 0
+	entry._authenticated_id = store.progress.networkId
+	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
@@ -49,15 +52,16 @@ func test_service_replays_a_committed_listing_after_lost_reply() -> void:
 	var responses: Array = []
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload]))
-	var username := "tx_" + str(OS.get_process_id())
-	client.register(username, "safe-test-pass")
+	var username: String = Story.generate_network_id()
+	client.connect_save_id(username)
 	var response: Array = await _next(responses)
 	assert_eq(response.size(), 3, "注册必须在有限帧数内回包")
 	if response.size() != 3:
 		client.free()
 		return
-	assert_eq(response[1], 201)
+	assert_eq(response[1], 200)
 	client.token = response[2].token
+	store.progress["networkId"] = response[2].user.island_id
 	var entry := _entry(store, client, username)
 	entry._begin_local_service_action({"action": "market-create", "slot": 0, "index": 0, "price": 25})
 	response = await _next(responses)

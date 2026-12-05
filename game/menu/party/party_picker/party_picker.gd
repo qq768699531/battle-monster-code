@@ -3,6 +3,9 @@ extends "res://game/menu/party/party_presentation_host.gd"
 ## 宿主负责输入与候选规则，本组件只接收只读投影，不打开队伍动作菜单。
 
 const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 var last_error := ""
 @export var show_accept := true
@@ -21,8 +24,9 @@ func _ready() -> void:
 
 
 func configure(catalog: Object) -> bool:
-	if not configure_presentation(catalog) or not $Bounds/Accept.configure_option(catalog, 0) \
-			or not $Bounds/Back.configure_option(catalog, 1):
+	if not configure_presentation(catalog) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Monster picker resources are unavailable."
 		push_error(last_error)
 		return false
@@ -42,18 +46,12 @@ func layout_geometry() -> Dictionary:
 		var toggle: Rect2i = result.toggle
 		toggle.position += offset
 		result["toggle"] = toggle
-	var bounds := Rect2i($Bounds.get_rect())
+	var bounds := Rect2i($Frame.window_rect()) if is_node_ready() else \
+		WindowGeometry.box4_window_frame($Frame.window_size)
 	result["panel"] = bounds
-	result["footers"] = [Rect2i(bounds.position + Vector2i($Bounds/Accept.position),
-		Vector2i($Bounds/Accept.size)), Rect2i(bounds.position + Vector2i($Bounds/Back.position),
-		Vector2i($Bounds/Back.size))]
+	result["footers"] = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
 	return result
-
-
-func present(progress: Dictionary, slots: Array, selected: int, equipment: bool,
-		state: int, title: String, fraction := 0.0) -> void:
-	modulate.a = $Frame.present_timed_phase(state, fraction, false)
-	_present_content(progress, slots, selected, equipment, state, title)
 
 
 func presentation_window() -> Control:
@@ -68,12 +66,10 @@ func present_player(progress: Dictionary, slots: Array, selected: int, equipment
 
 func _present_content(progress: Dictionary, slots: Array, selected: int, equipment: bool,
 		state: int, title: String) -> void:
-	$Frame.fit_overlay($Bounds)
-	$Bounds/Title.text = title
-	$Bounds/Title.visible = true
+	$Frame.set_title(title)
 	party_page.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	$Bounds/Accept.visible = show_accept
-	$Bounds/Back.visible = show_back
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, show_accept)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, show_back)
 	if not party_page.visible:
 		return
 	var indices: Array[int] = []

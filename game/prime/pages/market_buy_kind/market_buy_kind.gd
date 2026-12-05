@@ -11,6 +11,7 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Row = preload("res://game/prime/pages/market_buy_kind/market_kind_row.gd")
 const ROW_SCENE := preload("res://game/prime/pages/market_buy_kind/market_kind_row.tscn")
 const TEMPLATE := preload("res://game/prime/pages/market_buy_kind/market_buy_kind.tscn")
@@ -28,9 +29,19 @@ var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 ## 物种 → 品级（原生 `Ball_stdGradeRGB` 的输入 `kind_specific_84_bits`，即 `attribute_entry`）。
 var _grades: Dictionary = {}
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _inner: Control = $Bounds/BodyClip/Body/Inner
+@onready var _ranking: Control = $Bounds/BodyClip/Body/Ranking
+@onready var _rows_clip: Control = $Bounds/BodyClip/Body/RowsClip
+@onready var _rows_container: Control = $Bounds/BodyClip/Body/RowsClip/Rows
+@onready var _scrollbar: Control = $Bounds/BodyClip/Body/Scrollbar
 
 
 func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ensure_rows(VISIBLE_ROWS)
 
 
@@ -40,12 +51,12 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Market kind footer sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Title.text = _text(Msg.Id.MARKET_LIST_TITLE)
+	$Frame.set_title(_text(Msg.Id.MARKET_LIST_TITLE))
 	var gameplay: GameplayData = catalog.load_gameplay_catalog()
 	_grades.clear()
 	if gameplay != null:
@@ -65,8 +76,9 @@ static func geometry() -> Dictionary:
 		for index in range(VISIBLE_ROWS):
 			rows.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
 		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
+		var frame: Control = page.get_node("Frame")
+		footers.append(frame.footer_rect(WindowTransition.FooterSlot.LEFT))
+		footers.append(frame.footer_rect(WindowTransition.FooterSlot.RIGHT))
 		var scrollbar := Rect2i(area.position + Vector2i(204, 35), Vector2i(13, 154))
 		_scene_geometry = {"panel": area, "rows": rows, "footers": footers, "scrollbar": scrollbar}
 		page.free()
@@ -102,18 +114,16 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var content := true
-	$Bounds/BodyClip/Body/Inner.visible = content
-	$Bounds/BodyClip/Body/Ranking.visible = content
-	$Bounds/BodyClip/Body/RowsClip.visible = content
-	$Bounds/BodyClip/Body/Scrollbar.visible = content
+	_inner.visible = content
+	_ranking.visible = content
+	_rows_clip.visible = content
+	_scrollbar.visible = content
 	var rows: Array = paint.get("network_market_kind_rows", [])
 	var scroll := int(paint.get("network_market_kind_scroll", 0))
 	var selected := int(paint.get("network_market_kind_selected", 0))
 	var cursor := int(paint.get("network_market_kind_cursor", scroll + selected))
-	$Bounds/BodyClip/Body/Scrollbar.call("set_page", cursor, KIND_COUNT)
+	_scrollbar.call("set_page", cursor, KIND_COUNT)
 	var count := mini(rows.size() - scroll, VISIBLE_ROWS)
 	for index in range(_rows.size()):
 		var row: Row = _rows[index]
@@ -123,12 +133,12 @@ func present(paint: Dictionary) -> void:
 		row.position = Vector2(0, ROW_STEP * index)
 		var entry: Dictionary = rows[scroll + index]
 		row.present(entry, index == selected, int(_grades.get(int(entry.get("species", -1)), -1)))
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds/BodyClip/Body/RowsClip/Rows.add_child(row)
+		_rows_container.add_child(row)
 		_rows.append(row)

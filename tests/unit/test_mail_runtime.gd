@@ -81,6 +81,10 @@ func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	assert_eq(layout.money_form[1], Rect2i(107, 110, 185, 26))
 	assert_eq(layout.money_form[2], Rect2i(107, 141, 130, 22))
 	assert_eq(layout.money_form[3], Rect2i(242, 141, 49, 22))
+	assert_eq(Rect2i(page._mail_money_recipient_box.get_global_rect()), layout.money_form[0],
+		"输入框与触摸命中区一致")
+	assert_eq(Rect2i(page._mail_money_send_button.get_global_rect()), layout.money_form[3],
+		"发送按钮与触摸命中区一致")
 	assert_eq(paint.mail_balance, 245)
 	assert_eq(UiWindows.top(0).window_size, Vector2i(209, 141))
 
@@ -91,30 +95,48 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 	add_child_autofree(page)
 	assert_true(page.configure(AssetCatalog))
 	var cases := [
-		[Mail.Page.HOME, 0, "Bounds", "Frame"],
-		[Mail.Page.INBOX, 0, "InboxBounds", "Frame"],
-		[Mail.Page.FORM, 0, "FormBounds", "FormFrame"],
-		[Mail.Page.FORM, 1, "MoneyBounds", "FormFrame"],
-		[Mail.Page.FORM, 2, "GiftBounds", "FormFrame"],
+		[Mail.Page.HOME, 0, page._home_clip, page.get_node("Frame")],
+		[Mail.Page.INBOX, 0, page._inbox_clip, page.get_node("Frame")],
+		[Mail.Page.FORM, 0, page._form_clip, page.get_node("FormFrame")],
+		[Mail.Page.FORM, 1, page._money_clip, page.get_node("FormFrame")],
+		[Mail.Page.FORM, 2, page._gift_clip, page.get_node("FormFrame")],
 	]
 	for test_case: Array in cases:
 		var paint: Dictionary = context._paint(0.0)
 		paint.mail_page = test_case[0]
 		paint.mail_kind = test_case[1]
 		paint.window_geometry_phase = 2.5
-		var bounds: Control = page.get_node(test_case[2])
-		var clip: Control = bounds.get_node("BodyClip")
+		var clip: Control = test_case[2]
 		var body: Control = clip.get_node("Body")
 		var original_size := body.size
 		for state in [UI.WINDOW_PHASE.BAR, UI.WINDOW_PHASE.CLOSING_BAR]:
 			paint.window_state = state
 			page.present(paint)
-			var frame: Control = page.get_node(test_case[3])
-			assert_true(clip.clip_contents)
+			var frame: Control = test_case[3]
+			assert_true(frame.is_ancestor_of(clip))
+			assert_true(clip.get_parent().clip_contents)
 			assert_almost_eq(clip.get_global_rect().end.y,
 				frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 			assert_eq(body.size, original_size)
-			assert_eq(bounds.get_node("Back").get_parent(), bounds)
+			assert_true(frame.get_node("Bounds/FooterRight").get_parent() == frame.get_node("Bounds"))
+		paint.window_state = UI.WINDOW_PHASE.STABLE
+		page.present(paint)
+		assert_true(clip.is_visible_in_tree())
+		assert_eq(page.presentation_window(), test_case[3])
+		assert_false(page.get_node("FormFrame" if test_case[3] == page.get_node("Frame") else "Frame").visible)
+
+	var paint: Dictionary = context._paint(0.0)
+	paint.window_state = UI.WINDOW_PHASE.STABLE
+	paint.mail_page = Mail.Page.FORM
+	paint.mail_kind = 1
+	paint.mail_form_focus = 3
+	page.present(paint)
+	assert_eq(page.presentation_window().get_node("Bounds/Title").text,
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MAIL_GIFT_MONEY))
+	assert_true(page.presentation_window().get_node("Bounds/FooterRight").visible)
+	paint.mail_form_focus = 1
+	page.present(paint)
+	assert_false(page.presentation_window().get_node("Bounds/FooterRight").visible)
 
 
 func test_labeled_field_mounts_arbitrary_right_content() -> void:

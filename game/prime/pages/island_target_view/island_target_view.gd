@@ -15,6 +15,7 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const SCENE_PATH := "res://game/prime/pages/island_target_view/island_target_view.tscn"
 
@@ -32,6 +33,22 @@ enum Origin {
 var last_error := ""
 var _catalog: Object
 static var _scene_geometry: Dictionary = {}
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _information: Control = $Bounds/BodyClip/Body/Information
+@onready var _level_icon: TextureRect = $Bounds/BodyClip/Body/Information/LevelIcon
+@onready var _experience_icon: TextureRect = $Bounds/BodyClip/Body/Information/ExperienceIcon
+@onready var _identity: Control = $Bounds/BodyClip/Body/Information/Identity
+@onready var _level: Control = $Bounds/BodyClip/Body/Information/Level
+@onready var _experience_label: Control = $Bounds/BodyClip/Body/Information/Experience
+@onready var _my_visits: Control = $Bounds/BodyClip/Body/Information/MyVisits
+@onready var _total_visits: Control = $Bounds/BodyClip/Body/Information/TotalVisits
+
+
+func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _text(id: int) -> String:
@@ -41,14 +58,14 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	var icons: Texture2D = catalog.load_window_frame(7)
-	if icons == null or not $Bounds/Accept.configure_option(catalog, 0) or \
-			not $Bounds/Extra.configure_option(catalog, Footer.Glyph.FAVOURITE) or \
-			not $Bounds/Back.configure_option(catalog, 1):
+	if icons == null or not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.FAVOURITE) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Unknown-island target sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/BodyClip/Body/Information/LevelIcon.texture.atlas = icons
-	$Bounds/BodyClip/Body/Information/ExperienceIcon.texture.atlas = icons
+	_level_icon.texture.atlas = icons
+	_experience_icon.texture.atlas = icons
 	return true
 
 
@@ -58,9 +75,10 @@ static func geometry() -> Dictionary:
 		var bounds: Control = page.get_node("Bounds")
 		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
 		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
-				page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
+		var frame: Control = page.get_node("Frame")
+		for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.MIDDLE,
+				WindowTransition.FooterSlot.RIGHT]:
+			footers.append(frame.footer_rect(slot))
 		_scene_geometry = {"panel": area, "footers": footers}
 		page.free()
 	return _scene_geometry
@@ -100,22 +118,20 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var origin := _origin(paint)
-	$Bounds/Title.text = _text(TITLE_IDS[origin])
-	$Bounds/BodyClip/Body/Information.visible = true
-	$Bounds/Accept.visible = true
-	$Bounds/Extra.visible = origin == Origin.RANDOM
-	$Bounds/Back.visible = true
+	$Frame.set_title(_text(TITLE_IDS[origin]))
+	_information.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, origin == Origin.RANDOM)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	var target: Dictionary = paint.get("network_island_target", {})
 	# 本人的编号要完整读得出来（好告诉别人）；别人的照原生 `Online_phnCONVERT2` 掩码。
-	$Bounds/BodyClip/Body/Information/Identity.text = IslandId.grouped_text(str(target.get("id", ""))) \
+	_identity.text = IslandId.grouped_text(str(target.get("id", ""))) \
 		if origin == Origin.SELF else IslandId.masked(str(target.get("id", "")))
-	$Bounds/BodyClip/Body/Information/Level.text = _number(target.get("level", -1))
-	$Bounds/BodyClip/Body/Information/Experience.text = _experience(target.get("experience", []))
-	$Bounds/BodyClip/Body/Information/MyVisits.text = _visits(target.get("my_visits", -1))
-	$Bounds/BodyClip/Body/Information/TotalVisits.text = _visits(target.get("visits", -1))
+	_level.text = _number(target.get("level", -1))
+	_experience_label.text = _experience(target.get("experience", []))
+	_my_visits.text = _visits(target.get("my_visits", -1))
+	_total_visits.text = _visits(target.get("visits", -1))
 
 
 static func _number(value: Variant) -> String:

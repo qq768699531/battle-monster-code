@@ -29,6 +29,8 @@ enum BoxKind {
 	BOX2,
 }
 
+enum FooterSlot { LEFT, RIGHT, MIDDLE }
+
 ## 开合相位。原生 `Menu_win_Box4_DrawWindow@0x4F82C` 与 `Menu_win_Box2_DrawWindow@0x4ADE8`
 ## 的 `n4`（`*a5`）取值与掩码完全一致：`n4 & 0x33`（相位 1／2／-2／-3）只画条形，
 ## `n4 & 0x44`（相位 3／-1）画 `y-6`、`height+12` 的条文，`n4 & 0x80`（相位 4）画稳态全窗；
@@ -222,6 +224,35 @@ func set_title(value: String) -> void:
 	$Bounds/Title.text = value
 
 
+func configure_footer(catalog: Object, slot: FooterSlot, glyph: WindowFooter.Glyph) -> bool:
+	return _footer(slot).configure_option(catalog, glyph)
+
+
+func set_footer_visible(slot: FooterSlot, value: bool) -> void:
+	_footer(slot).visible = value
+
+
+func footer_rect(slot: FooterSlot) -> Rect2i:
+	var footer: Control = _footer(slot)
+	if is_inside_tree():
+		return Rect2i(footer.get_global_rect())
+	var panel := Rect2(_base_rect())
+	var start := panel.position + panel.size * Vector2(footer.anchor_left, footer.anchor_top) + \
+		Vector2(footer.offset_left, footer.offset_top)
+	var end := panel.position + panel.size * Vector2(footer.anchor_right, footer.anchor_bottom) + \
+		Vector2(footer.offset_right, footer.offset_bottom)
+	return Rect2i(start, end - start)
+
+
+func _footer(slot: FooterSlot) -> Control:
+	match slot:
+		FooterSlot.LEFT: return $Bounds/FooterLeft
+		FooterSlot.RIGHT: return $Bounds/FooterRight
+		FooterSlot.MIDDLE: return $Bounds/FooterMiddle
+	push_error("Unknown window footer slot: %s" % slot)
+	return null
+
+
 ## 把页面内容组件挂进窗口内容区：内容在页面 tscn 里是页面根的直属子节点，
 ## 运行期才交给窗口，避免在 `.tscn` 里写入实例内部节点（导出会丢）。
 ## 窗框整体透明度（设置页按相位淡入淡出）：组件参数，页面不改 Bounds。
@@ -240,38 +271,6 @@ static func _sine_ease(value: float) -> float:
 static func _sine_alpha(value: float) -> float:
 	return lerpf(WindowGeometry.FADED_ALPHA, 1.0,
 		_sine_ease((value - WindowGeometry.FADED_ALPHA) / (1.0 - WindowGeometry.FADED_ALPHA)))
-
-
-## 外部状态机已有时钟时，采样同一场景动画，而不启动第二个窗口时钟。
-func present_timed_phase(state: int, fraction: float, apply_alpha := true) -> float:
-	phase = state
-	sync_phase_visibility()
-	var alpha := 1.0
-	if state != BoxPhase.HIDDEN and absi(state) < BoxPhase.STABLE:
-		var clip: Animation = $AnimationPlayer.get_animation("open" if state > BoxPhase.HIDDEN else "close")
-		var time := (float(absi(state) - 1) + clampf(fraction, 0.0, 1.0)) * clip.step
-		var geometry_track := clip.find_track(^".:geometry_phase", Animation.TYPE_VALUE)
-		var alpha_track := clip.find_track(^".:transition_alpha", Animation.TYPE_VALUE)
-		geometry_phase = float(clip.value_track_interpolate(geometry_track, time))
-		alpha = _sine_alpha(float(clip.value_track_interpolate(alpha_track, time)))
-	if apply_alpha:
-		set_chrome_alpha(alpha)
-	else:
-		set_chrome_alpha(1.0)
-	return alpha
-
-
-## 消费外部 AnimationPlayer 的轨道值；调用方不得另外采样或推进本组件的播放器。
-func present_animated_phase(state: int, geometry: float, alpha: float, apply_alpha := true) -> float:
-	phase = state
-	sync_phase_visibility()
-	if state != BoxPhase.HIDDEN and absi(state) < BoxPhase.STABLE:
-		geometry_phase = geometry
-		alpha = _sine_alpha(alpha)
-	else:
-		alpha = 1.0
-	set_chrome_alpha(alpha if apply_alpha else 1.0)
-	return alpha
 
 
 func advance_transition(delta: float) -> void:
@@ -294,10 +293,14 @@ func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasIt
 				open_window()
 			else:
 				close_window()
+		elif state == BoxPhase.STABLE and is_transitioning() and \
+				$AnimationPlayer.current_animation == &"open":
+			pass
 		elif not is_transitioning() or state in [BoxPhase.HIDDEN, BoxPhase.CLOSED] \
 				or (state == BoxPhase.STABLE and phase != state):
 			$AnimationPlayer.stop(true)
-			present_timed_phase(state, 0.0, apply_alpha)
+			phase = state
+			_sync_phase_visibility()
 	var alpha := _sine_alpha(transition_alpha) if is_transitioning() else \
 		WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0
 	set_chrome_alpha(alpha if apply_alpha else 1.0)
@@ -321,20 +324,6 @@ func content_alpha() -> float:
 
 func content_visible() -> bool:
 	return $Content.is_visible_in_tree()
-
-
-## 外置页面内容与窗框同级时，由窗口提供裁切矩形；内容自身的锚点决定各控件如何跟随。
-func fit_overlay(overlay: Control, body_clip: Control = null) -> void:
-	overlay.position = _current_rect.position
-	overlay.size = _current_rect.size
-	overlay.clip_contents = true
-	if body_clip != null:
-		body_clip.offset_bottom = $Bounds/Body.offset_bottom
-
-
-func fit_body_overlay(overlay: Control) -> void:
-	fit_overlay(overlay)
-	overlay.size.y = maxf(0.0, _current_rect.size.y + $Bounds/Body.offset_bottom)
 
 
 ## 标题区图标（世界地图/传送页）：组件参数，页面不再覆盖 Bounds 内部节点。
@@ -438,10 +427,8 @@ func stop_transition() -> void:
 	set_chrome_alpha(1.0)
 
 
-## 宿主逐帧写相位（不播开合动画）时用：把动画轨道负责的显隐落回该相位应有的样子。
-## `Content` 在场景里默认隐藏、只由 `open` 轨打开，所以只设 `phase` 不调这里的话，
-## 窗框会画出来而正文整块不显示。播动画的页面不需要调。
-func sync_phase_visibility() -> void:
+## 恢复窗口已到达的离散状态时，保持轨道负责的显隐一致。
+func _sync_phase_visibility() -> void:
 	var body := phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
 	$Bounds.visible = body
 	$Content.visible = body

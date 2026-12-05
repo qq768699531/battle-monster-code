@@ -127,6 +127,108 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("POST", "/auth/register",
                                       {"username": "ALICE", "password": "safe-test-pass"})[0], 409)
 
+    def test_registration_reserves_the_save_id(self):
+        body = {"username": "save_id_owner", "password": "safe-test-pass",
+                "island_id": "01123456789"}
+        status, response = self.request("POST", "/auth/register", body)
+        self.assertEqual(status, 201)
+        self.assertEqual(response["user"]["island_id"], body["island_id"])
+        self.assertEqual(self.request("GET", "/island", token=response["token"])[1]["id"],
+                         body["island_id"])
+        body["username"] = "save_id_duplicate"
+        status, response = self.request("POST", "/auth/register", body)
+        self.assertEqual((status, response["error"]), (409, "island_id_taken"))
+        body["island_id"] = "bad"
+        status, response = self.request("POST", "/auth/register", body)
+        self.assertEqual((status, response["error"]), (400, "invalid_island_id"))
+
+    def test_save_id_alone_selects_or_creates_server_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            first = "01255993228"
+            second = "01345678912"
+            _, account = service.request("POST", "/auth/save-id", {"island_id": first}, None)
+            service.request("PUT", "/profile", {"display_name": "first"}, account["token"])
+            _, other = service.request("POST", "/auth/save-id", {"island_id": second}, None)
+            self.assertNotEqual(other["user"]["profile"]["display_name"], "first")
+            service = LocalService(Path(directory))
+            _, reopened = service.request("POST", "/auth/save-id", {"island_id": first}, None)
+            self.assertEqual(reopened["user"]["island_id"], first)
+            self.assertEqual(reopened["user"]["profile"]["display_name"], "first")
+            self.assertEqual(set(service.state["users"]), {first, second})
+            with self.assertRaises(ServiceError) as caught:
+                service.request("POST", "/auth/save-id", {"island_id": "invalid"}, None)
+            self.assertEqual(caught.exception.code, "invalid_island_id")
+
+    def test_save_id_does_not_bind_legacy_account_with_same_public_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            island_id = "01255993228"
+            _, legacy = service.request("POST", "/auth/register", {
+                "username": "legacy_owner", "password": "safe-test-pass", "island_id": island_id,
+            }, None)
+            service.request("PUT", "/profile", {"display_name": "legacy"}, legacy["token"])
+            _, current = service.request("POST", "/auth/save-id", {"island_id": island_id}, None)
+            self.assertEqual(current["user"]["username"], island_id)
+            self.assertNotEqual(current["user"]["profile"]["display_name"], "legacy")
+            service = LocalService(Path(directory))
+            self.assertEqual(service._find_by_island_id(island_id)["username"], island_id)
+            self.assertEqual(service.state["users"]["legacy_owner"]["island_id"], island_id)
+
+    def test_save_id_relocates_legacy_account_with_same_username(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            save_id = "01255993228"
+            _, legacy = service.request("POST", "/auth/register", {
+                "username": save_id, "password": "safe-test-pass",
+            }, None)
+            _, peer = service.request("POST", "/auth/register", {
+                "username": "peer", "password": "safe-test-pass",
+            }, None)
+            service.request("PUT", "/profile", {"display_name": "legacy"}, legacy["token"])
+            service.state["listings"].append({
+                "id": "a" * 16, "seller": save_id, "monster": monster(4),
+                "price": 25, "status": "active",
+            })
+            service.state["matches"].append({
+                "id": "b" * 16, "players": [save_id, "peer"], "results": {save_id: "win"},
+            })
+            service.state["users"]["peer"]["friends"].append(save_id)
+            service.state["market_transactions"] = {save_id: {
+                "c" * 32: {"fingerprint": "d" * 64, "status": 200, "payload": {}},
+            }}
+            _, current = service.request("POST", "/auth/save-id", {"island_id": save_id}, None)
+            relocated = service.authenticate(legacy["token"])
+            self.assertNotEqual(relocated, save_id)
+            self.assertEqual(service.request("GET", "/profile", {}, legacy["token"])[1]
+                             ["profile"]["display_name"], "legacy")
+            self.assertNotEqual(current["user"]["profile"]["display_name"], "legacy")
+            self.assertEqual(service.state["listings"][0]["seller"], relocated)
+            self.assertEqual(service.state["matches"][0]["players"][0], relocated)
+            self.assertIn(relocated, service.state["matches"][0]["results"])
+            self.assertEqual(service.state["users"]["peer"]["friends"], [relocated])
+            self.assertIn(relocated, service.state["market_transactions"])
+            self.assertEqual(service.request("GET", "/market/mine", {}, current["token"])[1]
+                             ["listings"], [])
+            service = LocalService(Path(directory))
+            _, reopened = service.request("POST", "/auth/save-id", {"island_id": save_id}, None)
+            self.assertEqual(reopened["user"]["username"], save_id)
+            self.assertEqual(service.state["users"][relocated]["profile"]["display_name"], "legacy")
+
+    def test_legacy_relocation_rolls_back_if_persistence_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            save_id = "01255993228"
+            _, legacy = service.request("POST", "/auth/register", {
+                "username": save_id, "password": "safe-test-pass",
+            }, None)
+            before = json.dumps(service.state, sort_keys=True)
+            with patch.object(service, "_persist", side_effect=OSError("write failed")):
+                with self.assertRaises(OSError):
+                    service.request("POST", "/auth/save-id", {"island_id": save_id}, None)
+            self.assertEqual(json.dumps(service.state, sort_keys=True), before)
+            self.assertEqual(service.authenticate(legacy["token"]), save_id)
+
     def test_save_slots_validate_range_and_survive_service_restart(self):
         token = self.register("saver")
         self.assertEqual(self.request("PUT", "/saves/2", {"save": {}}, token)[0], 400)

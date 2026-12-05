@@ -51,15 +51,14 @@ func test_real_service_battle_result_and_replay() -> void:
 	var responses: Array = []
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload]))
-	var prefix := "bt_" + str(OS.get_process_id())
-	var opponent := prefix + "_b"
-	var username := prefix + "_a"
-	client.register(opponent, "safe-test-pass")
+	var opponent: String = Story.generate_network_id()
+	var username: String = Story.generate_network_id()
+	client.connect_save_id(opponent)
 	var response: Array = await _next(responses)
 	assert_eq(response.size(), 3)
 	if response.size() == 3:
-		assert_eq(response[1], 201, str(response))
-	if response.size() != 3 or response[1] != 201:
+		assert_eq(response[1], 200, str(response))
+	if response.size() != 3 or response[1] != 200:
 		return
 	client.token = response[2].token
 	client.request_json("team", HTTPClient.METHOD_PUT, "/battles/team", {"team": [member]})
@@ -69,23 +68,27 @@ func test_real_service_battle_result_and_replay() -> void:
 		assert_eq(response[1], 200, str(response))
 	if response.size() != 3 or response[1] != 200:
 		return
-	client.register(username, "safe-test-pass")
+	client.connect_save_id(username)
 	response = await _next(responses)
 	assert_eq(response.size(), 3)
 	if response.size() == 3:
-		assert_eq(response[1], 201, str(response))
-	if response.size() != 3 or response[1] != 201:
+		assert_eq(response[1], 200, str(response))
+	if response.size() != 3 or response[1] != 200:
 		return
 	client.token = response[2].token
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
+	store.progress["networkId"] = response[2].user.island_id
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	var entry := FixtureEntry.new()
 	autofree(entry)
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": username, "password": "safe-test-pass"}
+	entry._local_service_id = username
+	entry._local_service_slot = 0
+	entry._authenticated_id = store.progress.networkId
+	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_local_service_action({"action": "battle-start", "slot": 0,

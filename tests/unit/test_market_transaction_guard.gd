@@ -48,6 +48,7 @@ func test_pending_transaction_blocks_game_and_remote_operations() -> void:
 	var entry := FixtureEntry.new()
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
+	store.progress["networkId"] = "01123456789"
 	store.progress[Transaction.KEY] = _pending()
 	entry._save_store = store
 	entry._runtime = Prime.new()
@@ -80,6 +81,7 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 	entry._on_local_service_response("download-save", 200, {"save": {"data": downloaded}})
 	assert_eq(store.saves, 0, "不可导入其他存档的待确认事务")
 	store.progress = Story.initial_progress(0, 2)
+	store.progress["networkId"] = "01123456789"
 	store.progress[Transaction.KEY] = _pending()
 	entry._pending_local_action = {"slot": 0}
 	entry._on_local_service_response("download-save", 200,
@@ -101,6 +103,7 @@ func test_pending_island_box_blocks_slot_operations() -> void:
 	var entry := FixtureEntry.new()
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
+	store.progress["networkId"] = "01123456789"
 	store.progress[IslandBoxTransaction.KEY] = {}
 	entry._save_store = store
 	entry._runtime = Prime.new()

@@ -1,12 +1,9 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_buy_kind/market_buy_kind.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="8"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_009.webp" id="9"]
 
@@ -22,14 +19,6 @@ offset_top = 14.0
 offset_right = 314.0
 offset_bottom = 226.0
 mouse_filter = 2
-
-[node name="Title" parent="Bounds" instance=ExtResource("3")]
-layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "精灵市场 - 列表"
 
 [node name="BodyClip" type="Control" parent="Bounds"]
 anchor_right = 1.0
@@ -85,23 +74,3 @@ offset_left = 204.0
 offset_top = 35.0
 offset_right = 217.0
 offset_bottom = 189.0
-
-[node name="Accept" parent="Bounds" instance=ExtResource("6")]
-layout_mode = 1
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Back" parent="Bounds" instance=ExtResource("7")]
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0

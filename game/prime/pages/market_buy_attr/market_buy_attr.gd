@@ -8,6 +8,8 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const MasteryView = preload("res://game/field/monsters/mastery_view/mastery_view.gd")
 const PAGE := 2
 ## 属性名 154–159：组件只校验候选数量，名字本身不参与绘制。
@@ -32,8 +34,9 @@ func configure(catalog: Object) -> bool:
 	# 组件原本是给野外用的整页（根 Control 会 STOP 吃点击）：市场页的命中区由 Prime 的
 	# RegionButtons 统一给，这里把整棵子树切成只画不接输入。
 	$Mastery.call("ignore_input")
-	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK):
+	var frame: Control = $Mastery.presentation_window()
+	if not frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Market attribute footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -41,17 +44,16 @@ func configure(catalog: Object) -> bool:
 
 
 func layout_geometry() -> Dictionary:
-	var bounds: Control = $Bounds
 	var mastery: MasteryView = $Mastery
-	var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var footers: Array[Rect2i] = []
-	for footer: Control in [$Bounds/Accept, $Bounds/Back]:
-		footers.append(UI.control_rect(footer, area))
+	var frame: Control = mastery.presentation_window()
+	var area := WindowGeometry.box4_window_frame(frame.window_size)
+	var footers: Array[Rect2i] = [frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
 	return {"panel": area, "cells": mastery.slot_rects(), "footers": footers}
 
 
 func presentation_window() -> Control:
-	return $Mastery.window
+	return $Mastery.presentation_window()
 
 
 func present(paint: Dictionary) -> void:
@@ -67,7 +69,7 @@ func present(paint: Dictionary) -> void:
 	mastery.visible = true
 	var attr := int(paint.get("network_market_attr", 0))
 	if not _presented:
-		if not bool(mastery.call("present_passive", _names, attr)):
+		if not bool(mastery.call("set_choices", _names, attr)):
 			last_error = str(mastery.get("last_error"))
 			push_error(last_error)
 			return
@@ -77,6 +79,5 @@ func present(paint: Dictionary) -> void:
 		_shown_attr = attr
 		mastery.call("select", attr)
 	mastery.window.present_player_phase(state)
-	mastery.window.fit_overlay($Bounds)
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
+	mastery.window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	mastery.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

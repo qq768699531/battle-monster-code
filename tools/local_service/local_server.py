@@ -75,7 +75,8 @@ def _positive_int(value: Any, label: str, maximum: int = 2_000_000_000) -> int:
 
 def _valid_island_id(value: Any) -> bool:
     """未知岛编号：11 位数字、`01` 开头、两组四位数字都不是 0（原生 `Online_phnIsERROR`）。"""
-    if not isinstance(value, str) or len(value) != ISLAND_ID_LENGTH or not value.isdigit():
+    if not isinstance(value, str) or len(value) != ISLAND_ID_LENGTH or \
+            not value.isascii() or not value.isdigit():
         return False
     return value.startswith("01") and int(value[3:7]) > 0 and int(value[7:11]) > 0
 
@@ -211,6 +212,11 @@ class LocalService:
         # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
         seen: set[str] = set()
         for user in data["users"].values():
+            if user.get("save_id_account"):
+                if not _valid_island_id(user.get("island_id")) or \
+                        user.get("username") != user["island_id"]:
+                    raise RuntimeError("Local service data has an invalid save ID account.")
+                continue
             current = user.get("island_id")
             if _valid_island_id(current) and current not in seen:
                 seen.add(current)
@@ -236,7 +242,9 @@ class LocalService:
         return {"salt": salt.hex(), "digest": digest.hex()}
 
     @staticmethod
-    def _password_matches(password: str, record: dict[str, str]) -> bool:
+    def _password_matches(password: str, record: Any) -> bool:
+        if not isinstance(record, dict):
+            return False
         try:
             salt = bytes.fromhex(record["salt"])
             expected = bytes.fromhex(record["digest"])
@@ -245,17 +253,73 @@ class LocalService:
         actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS)
         return hmac.compare_digest(actual, expected)
 
-    def _new_user(self, username: str, password: str) -> dict[str, Any]:
+    def _relocate_legacy_username(self, username: str) -> None:
+        # 旧用户名与存档 ID 共用索引；迁走旧记录及其引用，避免新存档继承旧数据。
+        users = self.state["users"]
+        while True:
+            replacement = "legacy_" + secrets.token_hex(8)
+            if replacement.casefold() not in {name.casefold() for name in users}:
+                break
+        legacy = users.pop(username)
+        legacy["username"] = replacement
+        users[replacement] = legacy
+        for token, owner in self.tokens.items():
+            if owner == username:
+                self.tokens[token] = replacement
+        for namespace in ("market_transactions", "island_box_transactions", "mail_transactions"):
+            records = self.state.get(namespace, {})
+            if username in records:
+                records[replacement] = records.pop(username)
+        for listing in self.state["listings"]:
+            for key in ("seller", "buyer"):
+                if listing.get(key) == username:
+                    listing[key] = replacement
+        for match in self.state["matches"]:
+            match["players"] = [replacement if player == username else player
+                                for player in match["players"]]
+            if username in match["results"]:
+                match["results"][replacement] = match["results"].pop(username)
+        for user in users.values():
+            user["friends"] = [replacement if friend == username else friend
+                               for friend in user["friends"]]
+            for message in user["mail"]:
+                if message.get("from") == username:
+                    message["from"] = replacement
+            battle = user["battle"]
+            for record in battle["log"]:
+                if record.get("opponent") == username:
+                    record["opponent"] = replacement
+            for encounter in battle.get("encounters", {}).values():
+                if encounter.get("opponent") == username:
+                    encounter["opponent"] = replacement
+            island = user["island"]
+            island["liked_by"] = [replacement if name == username else name
+                                   for name in island["liked_by"]]
+            for key in ("visited", "log"):
+                for record in island[key]:
+                    if record.get("username") == username:
+                        record["username"] = replacement
+
+    def _new_user(self, username: str, password: str | None, island_id: Any = None,
+                  save_id: bool = False) -> dict[str, Any]:
         if not _valid_name(username):
             raise ServiceError(400, "invalid_username", "Use 1-24 letters, numbers, '_' or '-'.")
-        if not isinstance(password, str) or not 8 <= len(password) <= MAX_PASSWORD:
+        if not save_id and (not isinstance(password, str) or not 8 <= len(password) <= MAX_PASSWORD):
             raise ServiceError(400, "invalid_password", "Password must contain 8-128 characters.")
         if username.casefold() in {key.casefold() for key in self.state["users"]}:
             raise ServiceError(409, "name_taken", "This local username is already registered.")
+        if island_id is not None:
+            if not _valid_island_id(island_id):
+                raise ServiceError(400, "invalid_island_id", "Invalid save identifier.")
+            if not save_id and self._find_by_island_id(island_id) is not None:
+                raise ServiceError(409, "island_id_taken", "This save identifier is already registered.")
+        else:
+            island_id = self._new_island_id()
         user = {
             "username": username,
-            "island_id": self._new_island_id(),
-            "password": self._password_record(password),
+            "island_id": island_id,
+            "password": None if save_id else self._password_record(password),
+            "save_id_account": save_id,
             "created_at": _now(),
             "profile": {"display_name": username, "bio": ""},
             "saves": {},
@@ -609,15 +673,37 @@ class LocalService:
                 return 200, {"server_time": _now()}
             if route == "/capabilities" and method == "GET":
                 return 200, {
-                    "authentication": "local-password",
+                    "authentication": "save-id",
                     "sms": "disabled",
                     "payment": "simulated-only",
                     "features": ["profile", "saves", "mail", "battle-records",
                                  "battle-lobbies", "friends", "ranking", "market",
                                  "island", "cash-simulation"],
                 }
+            if route == "/auth/save-id" and method == "POST":
+                island_id = body.get("island_id")
+                if not _valid_island_id(island_id):
+                    raise ServiceError(400, "invalid_island_id", "Invalid save identifier.")
+                user = self.state["users"].get(island_id)
+                if user is not None and not user.get("save_id_account"):
+                    previous_state = copy.deepcopy(self.state)
+                    previous_tokens = self.tokens.copy()
+                    created = False
+                    try:
+                        self._relocate_legacy_username(island_id)
+                        user = self._new_user(island_id, None, island_id, save_id=True)
+                        created = True
+                    finally:
+                        if not created:
+                            self.state = previous_state
+                            self.tokens = previous_tokens
+                if user is None:
+                    user = self._new_user(island_id, None, island_id, save_id=True)
+                elif not user.get("save_id_account") or user.get("island_id") != island_id:
+                    raise ServiceError(409, "island_id_taken", "This identifier belongs to a legacy account.")
+                return 200, {"token": self._issue_token(island_id), "user": self._public_user(user)}
             if route == "/auth/register" and method == "POST":
-                user = self._new_user(body.get("username"), body.get("password"))
+                user = self._new_user(body.get("username"), body.get("password"), body.get("island_id"))
                 session = self._issue_token(user["username"])
                 return 201, {"token": session, "user": self._public_user(user)}
             if route == "/auth/login" and method == "POST":
@@ -1150,7 +1236,8 @@ class LocalService:
 
     @staticmethod
     def _public_user(user: dict[str, Any]) -> dict[str, Any]:
-        return {"username": user["username"], "profile": user["profile"]}
+        return {"username": user["username"], "profile": user["profile"],
+                "island_id": user["island_id"]}
 
     @staticmethod
     def _island(user: dict[str, Any]) -> dict[str, Any]:
@@ -1163,6 +1250,10 @@ class LocalService:
         return island
 
     def _find_by_island_id(self, island_id: str) -> dict[str, Any] | None:
+        current = self.state["users"].get(island_id)
+        if current is not None and current.get("save_id_account") and \
+                current.get("island_id") == island_id:
+            return current
         return next((user for user in self.state["users"].values()
                      if user.get("island_id") == island_id), None)
 

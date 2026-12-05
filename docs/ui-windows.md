@@ -71,9 +71,12 @@
 窗口只实现三个契约方法：`window_open()`（现在算不算开着）、`window_kind()`（窗口还是确认框）、
 `window_previous()`（旧窗出栈还是收起）。管理器 `sync()` 只调这三个方法，不认具体窗类。
 
-- **逐帧写相位的宿主**（不播开合动画，例如 Prime 页把 `window_state` 直接灌给组件）要自己调
-  `WindowTransition.sync_phase_visibility()`：`Content` 在窗场景里默认隐藏、只由 `open` 轨打开，
-  只设 `phase` 不调它的话，窗框会画出来而正文整块不显示。
+- 标题由 `WindowTransition.set_title()` 设置，统一使用窗口自身的标题样式。左、中、右页脚通过
+  `FooterSlot` 枚举交给 `configure_footer()`、`set_footer_visible()` 和 `footer_rect()` 管理；
+  图标使用 `WindowFooter.Glyph`，正文通过 `set_content()` / `set_body_content()` 交给窗口。
+
+- 窗口开合始终由自身的 `AnimationPlayer` 播放。宿主只请求开关并读取相位和结束事件，
+  不自行计时、插值或采样动画轨道。
 
 - **冻结判据**：`WindowTransition.any_open()` 转发到 `UiWindows.any_open()`，野外据此停住推进
   （`field_runtime` 的 `_field_paused()`）。

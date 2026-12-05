@@ -24,6 +24,7 @@ class FixtureStore extends RefCounted:
 
 class FixtureClient extends Node:
 	var token := "token"
+	var base_url := "http://127.0.0.1:8765/api/v1"
 	var requests: Array = []
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
@@ -34,10 +35,17 @@ class FixtureClient extends Node:
 
 
 func _entry(store: FixtureStore, client: Node, username: String) -> Node:
+	if not store.progress.has("networkId"):
+		store.progress["networkId"] = username
+	if store.progress.has(Transaction.KEY):
+		store.progress[Transaction.KEY].success_progress["networkId"] = store.progress.networkId
 	var entry := Entry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": username, "password": "safe-test-pass"}
+	entry._local_service_id = username
+	entry._local_service_slot = 0
+	entry._authenticated_id = store.progress.networkId
+	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
@@ -56,7 +64,7 @@ func test_failed_save_does_not_send_and_lost_reply_is_replayed() -> void:
 	store.progress = Story.initial_progress(0, 2)
 	store.progress.parameter.moneyBalance = 100
 	var client := FixtureClient.new()
-	var entry := _entry(store, client, "sender")
+	var entry := _entry(store, client, "01123456789")
 	store.save_error = ERR_FILE_CANT_WRITE
 	var action := {"action": "mail-send", "slot": 0, "recipient_id": "01212345678",
 		"gift": {"kind": "money", "amount": 30}}
@@ -86,7 +94,7 @@ func test_paid_request_requires_service_capability() -> void:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	var client := FixtureClient.new()
-	var entry := _entry(store, client, "sender")
+	var entry := _entry(store, client, "01123456789")
 	entry._begin_local_service_action({"action": "mail-send", "slot": 0, "price": 1})
 	entry._on_local_service_response("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
@@ -102,7 +110,8 @@ func test_real_service_send_recovery_and_claim() -> void:
 		return
 	var clients: Array[Node] = []
 	var queues := [[], []]
-	var usernames := ["mail_a_" + str(OS.get_process_id()), "mail_b_" + str(OS.get_process_id())]
+	var account_ids: Array[String] = []
+	var usernames := [Story.generate_network_id(), Story.generate_network_id()]
 	for index in 2:
 		var client := Client.new()
 		add_child(client)
@@ -111,13 +120,14 @@ func test_real_service_send_recovery_and_claim() -> void:
 		var queue: Array = queues[index]
 		client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 			queue.append([operation, status, payload]))
-		client.register(usernames[index], "safe-test-pass")
+		client.connect_save_id(usernames[index])
 		var response: Array = await _next(queue)
 		assert_eq(response.size(), 3)
 		if response.size() != 3:
 			return
-		assert_eq(response[1], 201)
+		assert_eq(response[1], 200)
 		client.token = response[2].token
+		account_ids.append(response[2].user.island_id)
 	clients[1].request_json("island", HTTPClient.METHOD_GET, "/island")
 	var response: Array = await _next(queues[1])
 	assert_eq(response.size(), 3)
@@ -126,6 +136,7 @@ func test_real_service_send_recovery_and_claim() -> void:
 	var recipient: String = response[2].id
 	var sender_store := FixtureStore.new()
 	sender_store.progress = Story.initial_progress(0, 2)
+	sender_store.progress["networkId"] = account_ids[0]
 	sender_store.progress.parameter.moneyBalance = 100
 	var sender := _entry(sender_store, clients[0], usernames[0])
 	sender._begin_local_service_action({"action": "mail-send", "slot": 0,
@@ -153,6 +164,7 @@ func test_real_service_send_recovery_and_claim() -> void:
 	var message: Dictionary = Story.normalize_integer_types(response[2].messages[0])
 	var recipient_store := FixtureStore.new()
 	recipient_store.progress = Story.initial_progress(0, 2)
+	recipient_store.progress["networkId"] = account_ids[1]
 	var receiver := _entry(recipient_store, clients[1], usernames[1])
 	receiver._begin_local_service_action({"action": "mail-claim", "slot": 0,
 		"mail_id": message.id, "gift": message.gift})

@@ -33,6 +33,7 @@ const MarketTransactionRuntime = preload("res://game/prime/network/market_transa
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
@@ -86,7 +87,11 @@ var _local_service_client: Node
 var _network_busy_task := 0
 var _network_timeout_task := 0
 var _network_timeout_message := ""
-var _local_service_credentials := {}
+var _local_service_id := ""
+var _authenticated_id := ""
+var _local_service_slot := -1
+var _authenticated_service := ""
+var _local_service_auth_retried := false
 var _pending_local_action := {}
 var _market_service_id := ""
 var _market_recovering := false
@@ -544,7 +549,7 @@ func _apply_effects(effects: Array) -> void:
 				if error == OK:
 					_refresh_slots()
 			"local-account":
-				_begin_local_service_action({"action": "profile"})
+				_begin_local_service_action({"action": "profile", "slot": _runtime.save_slot_selected})
 			"local-service-request":
 				_begin_local_service_action(effect)
 			"local-service-detail-action":
@@ -554,7 +559,7 @@ func _apply_effects(effects: Array) -> void:
 						"price": effect.action.get("price", 0), "detail": true})
 				else:
 					_begin_local_service_action({"action": "detail-action",
-						"detail": effect.action})
+						"slot": _runtime.save_slot_selected, "detail": effect.action})
 
 
 ## 三种「设置效果」的落点：`audio-request`（`EFC_mdaPlayDATA`，123 号是音量试听）、
@@ -661,6 +666,7 @@ func _on_network_timeout_confirmed(task: int) -> void:
 
 func _begin_local_service_action(action: Dictionary) -> void:
 	_pending_local_action = action.duplicate(true)
+	_local_service_auth_retried = false
 	_mail_service_id = ""
 	_mail_recovering = false
 	_mail_request_inflight = false
@@ -697,12 +703,19 @@ func _begin_local_service_action(action: Dictionary) -> void:
 				_finish_local_service_error("challenge_completed", "今天已经完成挑战赛。")
 				return
 	if action.get("action") == "network-time":
-		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
+		var slot := int(action.get("slot", -1))
+		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") == "error":
 			_finish_local_service_error("local_save_error",
 				"无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
 			return
 		var progress: Variant = saved.get("progress")
+		if saved.get("status") == "ready" and progress is Dictionary:
+			var discarded := _discard_legacy_if_needed(slot, progress)
+			if not discarded.ok:
+				_finish_local_service_error("local_save_error", discarded.error)
+				return
+			progress = discarded.progress
 		if progress is Dictionary and progress.has(MailTransaction.KEY):
 			_mail_recovering = true
 			_pending_local_action = {"action": progress[MailTransaction.KEY].action, "slot": action.slot}
@@ -739,6 +752,43 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	_begin_local_service_auth()
 
 
+func _has_legacy_network_state(progress: Dictionary) -> bool:
+	return progress.has(MarketTransaction.KEY) or progress.has(MailTransaction.KEY) or \
+		progress.has(IslandBoxTransaction.KEY) or progress.has(BattleTransaction.KEY) or \
+		progress.has(BattleChallenge.KEY)
+
+
+func _discard_legacy_if_needed(slot: int, progress: Dictionary) -> Dictionary:
+	if not progress.has("networkIdentities") and \
+			(progress.has("networkId") or not _has_legacy_network_state(progress)):
+		return {"ok": true, "progress": progress}
+	var discarded := _discard_legacy_network_state(slot, progress)
+	if discarded.ok and _has_legacy_network_state(progress):
+		_runtime.set_warning(1, "旧账户及未确认联网记录已放弃；旧服务上的操作可能已经执行。")
+	return discarded
+
+
+## 旧账户不再接入：仅还原本地预留，未知的服务端结果不当作失败回执。
+func _discard_legacy_network_state(slot: int, progress: Dictionary) -> Dictionary:
+	var next := progress.duplicate(true)
+	if next.has(MarketTransaction.KEY):
+		var abandoned := MarketTransactionRuntime.abandon(next)
+		if not abandoned.ok:
+			return abandoned
+		next = abandoned.progress
+	for key: String in [MailTransaction.KEY, IslandBoxTransaction.KEY,
+			BattleTransaction.KEY, BattleChallenge.KEY, "networkIdentities"]:
+		next.erase(key)
+	if not Story.validate_progress(next, slot):
+		return {"ok": false, "error": "无法放弃旧账户的联网记录：存档无效。"}
+	var error: int = _save_store.save(slot, next)
+	if error != OK:
+		return {"ok": false, "error": "无法保存旧账户的处理结果：%s。" % error_string(error)}
+	if slot >= 0 and slot < _slot_progress.size():
+		_slot_progress[slot] = next
+	return {"ok": true, "progress": next}
+
+
 func _start_market_health() -> void:
 	_local_service_client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
 
@@ -757,6 +807,9 @@ func _market_fail(message: String) -> void:
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
+	if _market_recovering:
+		_market_fail(message)
+		return
 	if _mail_recovering:
 		_mail_fail(message)
 		return
@@ -787,71 +840,52 @@ func _battle_recovery_fail(message: String) -> void:
 	_on_local_service_response(operation, 0, {"error": "battle_recovery", "message": message})
 
 
+## 使用所选存档的 ID 连接；切换 ID 或服务时不能复用旧令牌。
 func _begin_local_service_auth() -> void:
-	if not _local_service_client.token.is_empty():
+	var slot := int(_pending_local_action.get("slot", -1))
+	var id_result := _ensure_save_network_id(slot)
+	if not id_result.ok:
+		_finish_local_service_error("local_save_error", id_result.error)
+		return
+	_local_service_id = id_result.id
+	if slot == _local_service_slot and _authenticated_id == _local_service_id and \
+			_authenticated_service == _local_service_client.base_url and \
+			not _local_service_client.token.is_empty():
 		_send_local_service_action()
 		return
-	var config := ConfigFile.new()
-	var load_error := _load_local_service_credentials(config)
-	if load_error == OK:
-		var username: Variant = config.get_value("account", "username", "")
-		var password: Variant = config.get_value("account", "password", "")
-		if username is String and password is String and not username.is_empty() and \
-				not password.is_empty():
-			_local_service_credentials = {"username": username, "password": password}
-			_local_service_client.login(username, password)
-			return
-		_finish_local_service_error("credentials_unavailable", "本地账户设置不完整；未创建新账户。")
-		return
-	elif load_error != ERR_FILE_NOT_FOUND:
-		_finish_local_service_error("credentials_unavailable",
-			"本地账户设置无法读取：%s" % error_string(load_error))
-		return
-	if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
-		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
-		if saved.get("status") != "ready" or saved.get("progress", {}).has(MarketTransaction.KEY):
-			_market_fail("找不到市场事务的原账户设置，未创建新账户。")
-			return
-	if str(_pending_local_action.get("action", "")) in MailTransaction.ACTIONS:
-		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
-		if saved.get("status") != "ready" or saved.get("progress", {}).has(MailTransaction.KEY):
-			_mail_fail("找不到邮箱事务的原账户设置，未创建新账户。")
-			return
-	if _island_box_recovering or _island_box_live:
-		_island_box_fail("找不到宝箱事务的原账户设置，未创建新账户。")
-		return
-	if _battle_recovering:
-		_battle_recovery_fail("找不到对局原账户设置，未创建新账户。")
-		return
-	_register_new_local_account()
+	_local_service_client.token = ""
+	_authenticated_id = ""
+	_authenticated_service = ""
+	_local_service_slot = slot
+	_local_service_client.connect_save_id(_local_service_id)
 
 
-func _load_local_service_credentials(config: ConfigFile) -> Error:
-	return config.load(LocalServiceClient.credentials_path(_local_service_client.base_url))
+func _ensure_save_network_id(slot: int) -> Dictionary:
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") != "ready":
+		return {"ok": false, "error": "无法读取联网存档。"}
+	var progress: Dictionary = saved.progress
+	if progress.has("networkId"):
+		if not progress.networkId is String or not IslandId.is_valid(progress.networkId):
+			return {"ok": false, "error": "存档编号无效，未创建新编号。"}
+		return {"ok": true, "id": progress.networkId}
+	if _has_legacy_network_state(progress):
+		return {"ok": false, "error": "存档有未完成的联网记录，无法生成新编号。"}
+	if _field != null and _field_slot == slot:
+		return {"ok": false, "error": "存档正在使用，无法生成编号。"}
+	progress["networkId"] = Story.generate_network_id()
+	var error: int = _save_store.save(slot, progress)
+	if error != OK:
+		return {"ok": false, "error": "无法保存存档编号：%s。" % error_string(error)}
+	if slot >= 0 and slot < _slot_progress.size():
+		_slot_progress[slot] = progress
+	return {"ok": true, "id": progress.networkId}
 
 
-func _register_new_local_account() -> void:
-	var random_bytes := Crypto.new().generate_random_bytes(24)
-	var random_value := random_bytes.hex_encode()
-	_local_service_credentials = {
-		"username": "player_" + random_value.substr(0, 12),
-		"password": random_value,
-	}
-	var save_error := _save_local_service_credentials()
-	if save_error != OK:
-		_local_service_credentials.clear()
-		_finish_local_service_error("credentials_unavailable",
-			"无法保存本地账户设置：%s；未创建新账户。" % error_string(save_error))
-		return
-	_local_service_client.register(_local_service_credentials.username,
-		_local_service_credentials.password)
-
-
-func _save_local_service_credentials() -> Error:
-	var config := ConfigFile.new()
-	config.set_value("account", "username", _local_service_credentials.username)
-	config.set_value("account", "password", _local_service_credentials.password)
-	return config.save(LocalServiceClient.credentials_path(_local_service_client.base_url))
+func _selected_save_id_matches(slot: int) -> bool:
+	var saved: Dictionary = _save_store.load_slot(slot)
+	return saved.get("status") == "ready" and \
+			saved.progress.get("networkId") == _local_service_id
 
 
 func _send_local_service_action() -> void:
@@ -900,7 +934,7 @@ func _send_local_service_action() -> void:
 			var progress: Variant = saved.get("progress")
 			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
 			if saved.get("status") != "ready" or not BattleChallenge.valid(challenge) or \
-					not challenge.active or challenge.username != str(_local_service_credentials.get("username", "")):
+					not challenge.active or challenge.username != _local_service_id:
 				_battle_recovery_fail("挑战赛所属账户不匹配。")
 				return
 			_battle_request_inflight = true
@@ -1133,7 +1167,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		for candidate: Variant in entries:
 			if not candidate is Dictionary or not BattleTransaction._valid_name(candidate.get("username")) or \
-					candidate.username == str(_local_service_credentials.get("username", "")):
+					candidate.username == _local_service_id:
 				_battle_recovery_fail("挑战赛对手列表无效；连胜进度已保留。")
 				return
 		var slot := int(_pending_local_action.get("slot", -1))
@@ -1330,10 +1364,24 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		if _pending_local_action.get("detail", false):
 			operation = "buy-market"
-	if operation in ["register", "login"]:
+	if operation != "save-id" and status == 401 and payload is Dictionary and \
+			payload.get("error") == "unauthorized" and not _pending_local_action.is_empty() and \
+			not _local_service_auth_retried:
+		_local_service_auth_retried = true
+		_local_service_client.token = ""
+		_begin_local_service_auth()
+		return
+	if operation == "save-id":
 		if status >= 200 and status < 300 and payload is Dictionary and \
 				payload.get("token") is String:
+			if not payload.get("user") is Dictionary or \
+					payload.user.get("island_id") != _local_service_id:
+				_finish_local_service_error("identity_mismatch",
+					"服务器账户编号与存档不一致；联网操作未执行。")
+				return
 			_local_service_client.token = payload.token
+			_authenticated_id = _local_service_id
+			_authenticated_service = _local_service_client.base_url
 			_send_local_service_action()
 			return
 		if _island_box_recovering or _island_box_live:
@@ -1346,32 +1394,31 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				str(_pending_local_action.get("action", "")) in MailTransaction.ACTIONS):
 			_mail_fail("邮箱事务原账户登录失败，未创建新账户。")
 			return
-		if operation == "login" and int(status) == 401:
-			if str(_pending_local_action.get("action", "")) in MarketTransaction.ACTIONS:
-				var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
-				if saved.get("status") != "ready" or \
-						saved.get("progress", {}).has(MarketTransaction.KEY):
-					_market_fail("市场事务账户登录失败，未创建新账户。")
-					return
-			_local_service_client.register(_local_service_credentials.username,
-				_local_service_credentials.password)
-			return
 		operation = str(_pending_local_action.get("action", "local-account"))
 	elif operation == "download-save" and status >= 200 and status < 300:
-		var save_data: Variant = payload.get("save", {}).get("data") \
-			if payload is Dictionary else null
+		var cloud_save: Variant = payload.get("save") if payload is Dictionary else null
+		var save_data: Variant = cloud_save.get("data") if cloud_save is Dictionary else null
 		var slot := int(_pending_local_action.get("slot", -1))
 		save_data = Story.normalize_integer_types(save_data)
 		var blocked := _market_slot_error(slot)
 		if not blocked.is_empty():
 			status = 409
 			payload = {"error": "local_save_blocked", "message": blocked}
-		elif not save_data is Dictionary or not Story.validate_progress(save_data, slot) or \
-				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
-				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY):
+		elif not _selected_save_id_matches(slot):
+			status = 409
+			payload = {"error": "local_save_changed", "message": "联网期间所选存档已更换；本地存档未更改。"}
+		elif not save_data is Dictionary:
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
+			save_data["networkId"] = _local_service_id
+		if status >= 200 and status < 300 and (not Story.validate_progress(save_data, slot) or \
+				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
+				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY)):
+			status = 422
+			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
+		elif status >= 200 and status < 300:
+			save_data.erase("networkIdentities")
 			var save_error: int = _save_store.save(slot, save_data)
 			if save_error != OK:
 				status = 500
@@ -1442,6 +1489,12 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	if not blocked.is_empty():
 		_runtime.set_warning(1, blocked)
 		return false
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") == "ready":
+		var id_result := _ensure_save_network_id(slot)
+		if not id_result.ok:
+			_runtime.set_warning(1, id_result.error)
+			return false
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
 		push_error(resources.last_error)
@@ -1483,6 +1536,11 @@ func _market_slot_error(slot: int) -> String:
 	var progress: Variant = saved.get("progress", {})
 	if not progress is Dictionary:
 		return "存档内容无效，无法检查市场交易。"
+	if saved.get("status") == "ready":
+		var discarded := _discard_legacy_if_needed(slot, progress)
+		if not discarded.ok:
+			return discarded.error
+		progress = discarded.progress
 	if progress.has(MarketTransaction.KEY):
 		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
 	if progress.has(IslandBoxTransaction.KEY):
@@ -1531,7 +1589,7 @@ func _send_mail_transaction() -> void:
 				return
 		var id := Crypto.new().generate_random_bytes(16).hex_encode()
 		var prepared := MailTransactionRuntime.prepare(progress, action, _pending_local_action,
-			_mail_service_id, str(_local_service_credentials.get("username", "")), id, resources)
+			_mail_service_id, _local_service_id, id, resources)
 		if not prepared.ok:
 			_mail_fail(str(prepared.error))
 			return
@@ -1547,7 +1605,7 @@ func _send_mail_transaction() -> void:
 		pending = progress.get(MailTransaction.KEY)
 	if not MailTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _mail_service_id or \
-			pending.username != str(_local_service_credentials.get("username", "")):
+			pending.username != _local_service_id:
 		_mail_fail("邮箱事务的账户或服务身份不匹配，未发送请求。")
 		return
 	if slot >= 0 and slot < _slot_progress.size():
@@ -1646,7 +1704,7 @@ func _send_island_box_transaction() -> void:
 		return
 	if _island_box_live and not progress.has(IslandBoxTransaction.KEY):
 		if _current_island_username.is_empty() or \
-				_current_island_username != str(_local_service_credentials.get("username", "")):
+				_current_island_username != _local_service_id:
 			_island_box_fail("当前账户与访问未知岛的账户不匹配。")
 			return
 		var preview: Dictionary = _field.prepare_island_box(progress, _island_box_map,
@@ -1656,7 +1714,7 @@ func _send_island_box_transaction() -> void:
 			return
 		var details := {"id": Crypto.new().generate_random_bytes(16).hex_encode(),
 			"service_id": _island_box_service_id,
-			"username": str(_local_service_credentials.get("username", "")),
+			"username": _local_service_id,
 			"island_id": _current_island_id, "map": _island_box_map, "day": _current_island_day,
 			"item": preview.item, "added": preview.added}
 		var prepared := IslandBoxRuntime.prepare(preview.base, preview.rewarded, details)
@@ -1676,7 +1734,7 @@ func _send_island_box_transaction() -> void:
 		return
 	var pending: Dictionary = progress[IslandBoxTransaction.KEY]
 	if pending.service_id != _island_box_service_id or \
-			pending.username != str(_local_service_credentials.get("username", "")):
+			pending.username != _local_service_id:
 		_island_box_fail("宝箱事务的账户或服务身份不匹配。")
 		return
 	_island_box_inflight = true
@@ -1694,7 +1752,7 @@ func _send_battle_recovery() -> void:
 		return
 	if _battle_starting and not progress.has(BattleTransaction.KEY):
 		var prepared := BattleTransactionRuntime.prepare(progress, _battle_service_id,
-			str(_local_service_credentials.get("username", "")),
+			_local_service_id,
 			Crypto.new().generate_random_bytes(16).hex_encode(),
 			str(_pending_local_action.get("opponent", "")), str(_pending_local_action.get("mode", "")),
 			int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds)
@@ -1713,7 +1771,7 @@ func _send_battle_recovery() -> void:
 		return
 	var pending: Dictionary = progress[BattleTransaction.KEY]
 	if pending.service_id != _battle_service_id or \
-			pending.username != str(_local_service_credentials.get("username", "")):
+			pending.username != _local_service_id:
 		_battle_recovery_fail("对局的账户或服务身份不匹配。")
 		return
 	if pending.phase == "create":
@@ -1738,7 +1796,7 @@ func _send_battle_create() -> void:
 		return
 	var pending: Dictionary = progress[BattleTransaction.KEY]
 	if pending.phase != "create" or pending.service_id != _battle_service_id or \
-			pending.username != str(_local_service_credentials.get("username", "")):
+			pending.username != _local_service_id:
 		_battle_recovery_fail("待创建对局的账户或服务身份不匹配。")
 		return
 	_battle_request_inflight = true
@@ -1836,7 +1894,7 @@ func _send_market_transaction() -> void:
 			return
 		var id := Crypto.new().generate_random_bytes(16).hex_encode()
 		var prepared := MarketTransactionRuntime.prepare(progress, action, _pending_local_action,
-			_market_service_id, str(_local_service_credentials.get("username", "")), id)
+			_market_service_id, _local_service_id, id)
 		if not prepared.ok:
 			_market_fail(str(prepared.error))
 			return
@@ -1852,7 +1910,7 @@ func _send_market_transaction() -> void:
 		pending = progress.get(MarketTransaction.KEY)
 	if not MarketTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _market_service_id or \
-			pending.username != str(_local_service_credentials.get("username", "")):
+			pending.username != _local_service_id:
 		_market_fail("市场事务的账户或服务身份不匹配，未发送请求。")
 		return
 	if slot >= 0 and slot < _slot_progress.size():
@@ -1936,7 +1994,7 @@ func _enter_island(request: Dictionary) -> void:
 	_current_island_id = str(request.get("island_id", ""))
 	_current_island_day = int(request.get("island_day", -1))
 	_current_island_service_id = str(request.get("service_id", ""))
-	_current_island_username = str(_local_service_credentials.get("username", ""))
+	_current_island_username = _local_service_id
 	_close_prime_for_field()
 
 

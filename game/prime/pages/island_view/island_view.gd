@@ -2,10 +2,18 @@ extends Node2D
 ## 未知岛主页。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SCENE_PATH := "res://game/prime/pages/island_view/island_view.tscn"
 
 var last_error := ""
 var _catalog: Object
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _information: Control = $Bounds/BodyClip/Body/Information
+@onready var _level_icon: TextureRect = $Bounds/BodyClip/Body/Information/LevelIcon
+@onready var _experience_icon: TextureRect = $Bounds/BodyClip/Body/Information/ExperienceIcon
+@onready var _buttons: VBoxContainer = $Bounds/BodyClip/Body/Buttons
 ## 入口按钮（302 My未知岛／303 随机访问／304 喜欢／305 访问记录）。
 const BUTTON_IDS: Array[int] = [Msg.Id.ISLAND_MY, Msg.Id.ISLAND_RANDOM_VISIT,
 	Msg.Id.ISLAND_FAVORITE, Msg.Id.ISLAND_HISTORY]
@@ -18,6 +26,12 @@ const BUTTON_IDS: Array[int] = [Msg.Id.ISLAND_MY, Msg.Id.ISLAND_RANDOM_VISIT,
 @onready var _total_visits: Control = $Bounds/BodyClip/Body/Information/TotalVisits
 
 
+func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 func _text(id: int) -> String:
 	return _catalog.text_message(Msg.SOURCE, id)
 
@@ -25,12 +39,13 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	var icons: Texture2D = catalog.load_window_frame(7)
-	if icons == null or not $Bounds/Accept.configure_option(catalog, 0) or not $Bounds/Back.configure_option(catalog, 1):
+	if icons == null or not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Unknown-island interface sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/BodyClip/Body/Information/LevelIcon.texture.atlas = icons
-	$Bounds/BodyClip/Body/Information/ExperienceIcon.texture.atlas = icons
+	_level_icon.texture.atlas = icons
+	_experience_icon.texture.atlas = icons
 	return true
 
 
@@ -39,7 +54,12 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
-	return UI.page_geometry(self)
+	var bounds: Control = _bounds if is_node_ready() else $Bounds
+	var buttons: VBoxContainer = _buttons if is_node_ready() else $Bounds/BodyClip/Body/Buttons
+	var result := UI.menu_geometry(bounds, buttons, [])
+	result.footers = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
+	return result
 
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
@@ -59,14 +79,12 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
-	$Bounds/Title.text = _text(Msg.Id.ISLAND_TITLE)
+	$Frame.set_title(_text(Msg.Id.ISLAND_TITLE))
 	var content_visible := true
-	$Bounds/BodyClip/Body/Buttons.visible = content_visible
-	$Bounds/BodyClip/Body/Information.visible = content_visible
+	_buttons.visible = content_visible
+	_information.visible = content_visible
 	for index in range(BUTTON_IDS.size()):
-		var button = $Bounds/BodyClip/Body/Buttons.get_child(index)
+		var button = _buttons.get_child(index)
 		button.caption = _text(BUTTON_IDS[index])
 		button.selected = index == int(paint.get("network_island_selected", 0))
 	var my: Dictionary = paint.get("network_island_my", {})
@@ -81,8 +99,8 @@ func present(paint: Dictionary) -> void:
 		if int(my.get("my_visits", -1)) >= 0 else "--"
 	_total_visits.text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("visits", -1)) \
 		if int(my.get("visits", -1)) >= 0 else "--"
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 ## 未拿到的数值画 `--`（原生没有「未知」形态，但本地服务确实可能还没有快照）。

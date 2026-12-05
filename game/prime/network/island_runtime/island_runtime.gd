@@ -51,7 +51,7 @@ enum Action {
 const KEY_DIGIT_0 := Layout.NUMBER_PAD_DIGIT_0
 const KEY_DIGIT_9 := KEY_DIGIT_0 + 9
 const KEY_ADD := 110
-## 编号长度（本地服务分配 11 位，见 `game/prime/network/island_id/island_id.gd`）。
+## 编号长度（存档生成 11 位，见 `game/prime/network/island_id/island_id.gd`）。
 const ISLAND_ID_LENGTH := 11
 
 var open := false

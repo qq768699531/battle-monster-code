@@ -4,7 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 回归的是「共用的 `modal_state` 被先跑的页抢先归零」——收框相位 −4 一旦被吃掉，
 ## `slot_substate` 就停在 1／2，存档页把每个键都当成提示框的键，永远回不到槽位选择。
 
-const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 

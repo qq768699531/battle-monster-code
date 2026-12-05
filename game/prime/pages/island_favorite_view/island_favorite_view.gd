@@ -8,6 +8,8 @@ extends Node2D
 ## 编号输入使用本地服务的岛编号与屏幕数字键盘；方向键和手柄可选择键位。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SCENE_PATH := "res://game/prime/pages/island_favorite_view/island_favorite_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.tscn")
 const Row := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.gd")
@@ -32,10 +34,18 @@ static var _scene_geometry: Dictionary = {}
 
 
 @onready var add_row: Control = $Bounds/BodyClip/Body/AddEntry
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _list_frame: Control = $Bounds/BodyClip/Body/ListFrame
+@onready var _empty: Control = $Bounds/BodyClip/Body/Empty
+@onready var _scrollbar: Control = $Bounds/BodyClip/Body/Scrollbar
 
 
 func _ready() -> void:
 	$TouchKeys.set_interactive(false)
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _text(id: int) -> String:
@@ -44,14 +54,14 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, 0) or \
-			not $Bounds/Extra.configure_option(catalog, 2) or \
-			not $Bounds/Back.configure_option(catalog, 1):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DELETE) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Unknown-island favorite sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
-	$Bounds/Title.text = _text(Msg.Id.ISLAND_FAVORITE_TITLE)
+	_empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
+	$Frame.set_title(_text(Msg.Id.ISLAND_FAVORITE_TITLE))
 	add_row.set_caption(_text(Msg.Id.ISLAND_ADD))
 	return true
 
@@ -62,9 +72,10 @@ static func geometry() -> Dictionary:
 		var bounds: Control = page.get_node("Bounds")
 		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
 		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
-				page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
+		var frame: Control = page.get_node("Frame")
+		for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.MIDDLE,
+				WindowTransition.FooterSlot.RIGHT]:
+			footers.append(frame.footer_rect(slot))
 		_scene_geometry = {"panel": area, "footers": footers,
 			"touch_keys": page.get_node("TouchKeys").key_rects()}
 		page.free()
@@ -142,15 +153,13 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var entries: Array = paint.get("network_island_favorites", [])
 	var selected := int(paint.get("network_island_favorite_selected", 0))
 	var content_visible := true
 	var input_open: bool = paint.get("network_island_input", false)
-	$Bounds/BodyClip/Body/ListFrame.visible = content_visible
-	$Bounds/BodyClip/Body/Empty.visible = content_visible and entries.is_empty()
-	$Bounds/BodyClip/Body/Scrollbar.visible = content_visible and entries.size() > 1
+	_list_frame.visible = content_visible
+	_empty.visible = content_visible and entries.is_empty()
+	_scrollbar.visible = content_visible and entries.size() > 1
 	$TouchNumberPad.visible = state == UI.WINDOW_PHASE.STABLE and input_open
 	var cursor := int(paint.get("network_island_input_cursor", 0))
 	$TouchNumberPad.set_cursor(9 if cursor == 10 else cursor,
@@ -162,9 +171,9 @@ func present(paint: Dictionary) -> void:
 	add_row.visible = content_visible
 	add_row.present(IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
 		if input_open else "", input_open)
-	$Bounds/Accept.visible = not input_open
-	$Bounds/Extra.visible = not input_open
-	$Bounds/Back.visible = not input_open
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not input_open)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not input_open)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not input_open)
 	_present_rows(entries, selected, content_visible, input_open)
 
 
@@ -180,11 +189,11 @@ func _present_rows(entries: Array, selected: int, content_visible: bool, input_o
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
 		row.present(entries[index + first], not input_open and index + first == selected)
 	if entries.size() > 1:
-		$Bounds/BodyClip/Body/Scrollbar.set_page(first, entries.size())
+		_scrollbar.set_page(first, entries.size())
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds.add_child(row)
+		_body_clip.add_child(row)
 		_rows.append(row)

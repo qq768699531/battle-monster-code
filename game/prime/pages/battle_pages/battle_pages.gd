@@ -12,6 +12,7 @@ signal friend_name_submitted
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Runtime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const IconList = preload("res://engine/ui/icon_scroll_list/icon_scroll_list.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
@@ -38,12 +39,8 @@ static var _geometry: Dictionary = {}
 @onready var ranking_heading_icon: TextureRect = $Bounds/BodyClip/Body/RankingHeading
 @onready var _bounds: Control = $Bounds
 @onready var _body_clip: Control = $Bounds/BodyClip
-@onready var _title: Control = $Bounds/Title
 @onready var _list_heading: TextureRect = $Bounds/BodyClip/Body/ListHeading
 @onready var _empty: Control = $Bounds/BodyClip/Body/Empty
-@onready var _accept: Control = $Bounds/Accept
-@onready var _back: Control = $Bounds/Back
-@onready var _extra: Control = $Bounds/Extra
 @onready var number_pad: Node2D = $TouchNumberPad
 @onready var touch_keys: Node2D = $TouchKeys
 
@@ -71,9 +68,9 @@ func configure(catalog: Object) -> bool:
 	heading.region = Rect2(0, 0, 48, 5)
 	ranking_heading_icon.texture = heading
 	ranking_own.set_icons(ranking_list.icons)
-	if not _accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not _back.configure_option(catalog, Footer.Glyph.BACK) or \
-			not _extra.configure_option(catalog, _extra_glyph):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, _extra_glyph):
 		last_error = "Battle page footer sprites are unavailable."
 		return false
 	return true
@@ -89,8 +86,9 @@ static func _first(count: int, selected: int, limit: int) -> int:
 
 func layout_geometry() -> Dictionary:
 	var panel := Rect2i(Vector2i($Bounds.position), Vector2i($Bounds.size))
-	return {"panel": panel, "accept": UI.control_rect($Bounds/Accept, panel),
-		"back": UI.control_rect($Bounds/Back, panel), "extra": UI.control_rect($Bounds/Extra, panel),
+	return {"panel": panel, "accept": $Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		"back": $Frame.footer_rect(WindowTransition.FooterSlot.RIGHT),
+		"extra": $Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE),
 		"friend_add": UI.control_rect($Bounds/BodyClip/Body/AddEntry, panel),
 		"touch_keys": $TouchKeys.key_rects(),
 		"icon_lists": {
@@ -185,9 +183,8 @@ func present(paint: Dictionary) -> void:
 		var source := int(paint.get("network_battle_target_source", Runtime.Page.HOME))
 		title_id = {Runtime.Page.HOME: 234, Runtime.Page.RANKED: 235, Runtime.Page.FRIENDLY: 236,
 			Runtime.Page.CHALLENGE: 237, Runtime.Page.LOG: 238}.get(source, 234)
-	_title.text = _catalog.text_message(Msg.SOURCE, title_id)
+	$Frame.set_title(_catalog.text_message(Msg.SOURCE, title_id))
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	_title.visible = true
 	var content := true
 	var list := page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG]
 	var icon_page := list
@@ -222,14 +219,15 @@ func present(paint: Dictionary) -> void:
 	add_row.present(friend_name if editing else "", editing, true,
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0 and \
 		not paint.get("network_request_pending", false))
-	_accept.visible = not editing and page != Runtime.Page.RANKING and \
-		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE])
-	_back.visible = not editing
-	_extra.visible = not editing and _has_extra(paint, page, entries)
-	if _extra.visible:
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and page != Runtime.Page.RANKING and \
+		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
+	var extra_visible := not editing and _has_extra(paint, page, entries)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, extra_visible)
+	if extra_visible:
 		var glyph := Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND
 		if glyph != _extra_glyph:
-			if not _extra.configure_option(_catalog, glyph):
+			if not $Frame.configure_footer(_catalog, WindowTransition.FooterSlot.MIDDLE, glyph):
 				push_error("Battle page extra footer sprites are unavailable.")
 			_extra_glyph = glyph
 	if page == Runtime.Page.TARGET:

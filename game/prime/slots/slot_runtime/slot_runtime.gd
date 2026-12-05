@@ -70,16 +70,9 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 		"modal_selection": context.modal_selection, "window_state": context.window_state})
 
 
-func positions(context: RefCounted) -> Array:
+func positions(_context: RefCounted) -> Array:
 	var geometry: Dictionary = load("res://game/prime/slots/slot_view/slot_view.gd").geometry()
-	var result := [geometry.cards[0].position, geometry.cards[1].position]
-	if context.scene == C.SAVE_SELECT or (context.scene == C.NETWORK and context.network_slot_page and
-			not context.network_menu_open and not context.network_detail and not context.network_request_pending):
-		var panel := UI.box4_window_rect(geometry.window, context.window_state)
-		var offset: Vector2i = panel.position - geometry.window.position
-		result[0] += offset
-		result[1] += offset
-	return result
+	return [geometry.cards[0].position, geometry.cards[1].position]
 
 
 ## 收框相位归零由 `runtime_state.close_modal_phase` 统一做，这里只看 −4 清掉存档页的子状态：

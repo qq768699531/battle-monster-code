@@ -5,13 +5,24 @@ extends Node2D
 ## 其余五页各自的窗口与绘制在自己的目录里。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const BUTTON_COUNT := 3
 const SCENE_PATH := "res://game/prime/pages/market_view/market_view.tscn"
 
 var last_error := ""
 var _catalog: Object
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _buttons: VBoxContainer = $Bounds/BodyClip/Body/Buttons
 ## 交易入口按钮（原生 `JC_fxt2Return(280 + 序号)`：出售／购买／出售精灵）。
 const BUTTON_IDS: Array[int] = [Msg.Id.MARKET_SELL, Msg.Id.MARKET_BUY, Msg.Id.MARKET_SELL_MONSTER]
+
+
+func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _text(id: int) -> String:
@@ -20,7 +31,8 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, 0) or not $Bounds/Back.configure_option(catalog, 1):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Market footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -32,7 +44,12 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
-	return UI.page_geometry(self)
+	var bounds: Control = _bounds if is_node_ready() else $Bounds
+	var buttons: VBoxContainer = _buttons if is_node_ready() else $Bounds/BodyClip/Body/Buttons
+	var result := UI.menu_geometry(bounds, buttons, [])
+	result.footers = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
+	return result
 
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
@@ -55,14 +72,12 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
-	$Bounds/Title.text = _text(Msg.Id.MARKET_TITLE)
-	$Bounds/BodyClip/Body/Buttons.visible = true
+	$Frame.set_title(_text(Msg.Id.MARKET_TITLE))
+	_buttons.visible = true
 	var selected := int(paint.get("network_market_selected", 0))
 	for index in range(BUTTON_COUNT):
-		var button = $Bounds/BodyClip/Body/Buttons.get_child(index)
+		var button = _buttons.get_child(index)
 		button.caption = _text(BUTTON_IDS[index])
 		button.selected = index == selected
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

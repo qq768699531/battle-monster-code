@@ -6,6 +6,9 @@ extends "res://tests/unit/gut_case.gd"
 ## `Menu_battleDrawIcon0(…, preferred_mastery_index, …)`），不是另存的旧键。
 
 const CardScene = preload("res://game/prime/slots/slot_card/slot_card.tscn")
+const SlotScene = preload("res://game/prime/slots/slot_view/slot_view.tscn")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
 
 func test_card_owns_the_bounce_timeline() -> void:
@@ -44,3 +47,20 @@ func test_present_draws_the_saved_mastery_icon() -> void:
 		"图标条按下标横向取帧（六枚 13×13 的 ui_battle/frame-000）")
 	card.present(true, true, {"heading": "测试", "level": 7, "mastery": -1}, progress)
 	assert_false(mastery_icon.visible, "流派键缺失时不画图标")
+
+
+func test_slot_window_owns_title_and_footers() -> void:
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var paint := {
+		"scene": C.NETWORK, "network_slot_page": true, "window_state": 4,
+		"slot_positions": [Vector2(95, 37), Vector2(95, 124)],
+		"save_slots": [false, false], "save_slot_selected": 0,
+	}
+	page.present(paint)
+	var window: Control = page.presentation_window()
+	assert_eq(window.get_node("Bounds/Title").text, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.TITLE_MENU_NETWORK))
+	assert_eq(page.footer_rect(TouchCode.Key.OK), window.footer_rect(WindowTransition.FooterSlot.LEFT))
+	assert_eq(page.footer_rect(TouchCode.Key.BACK), window.footer_rect(WindowTransition.FooterSlot.RIGHT))
+	assert_eq(page.geometry().footers, [page.footer_rect(TouchCode.Key.OK), page.footer_rect(TouchCode.Key.BACK)])

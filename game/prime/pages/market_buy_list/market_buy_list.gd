@@ -9,6 +9,7 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Row = preload("res://game/prime/pages/market_buy_list/market_buy_row.gd")
 const ROW_SCENE := preload("res://game/prime/pages/market_buy_list/market_buy_row.tscn")
 const TEMPLATE := preload("res://game/prime/pages/market_buy_list/market_buy_list.tscn")
@@ -27,9 +28,29 @@ var last_error := ""
 var _catalog: Object
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _inner: Control = $Bounds/BodyClip/Body/Inner
+@onready var _rows_clip: Control = $Bounds/BodyClip/Body/RowsClip
+@onready var _rows_container: Control = $Bounds/BodyClip/Body/RowsClip/Rows
+@onready var _scrollbar: Control = $Bounds/BodyClip/Body/Scrollbar
+@onready var _sort_price: Control = $Bounds/BodyClip/Body/SortPrice
+@onready var _sort_level: Control = $Bounds/BodyClip/Body/SortLevel
+@onready var _sort_price_label: Control = $Bounds/BodyClip/Body/SortPrice/Label
+@onready var _sort_level_label: Control = $Bounds/BodyClip/Body/SortLevel/Label
+@onready var _page_box: Control = $Bounds/BodyClip/Body/PageBox
+@onready var _page_text: Control = $Bounds/BodyClip/Body/PageText
+@onready var _money_box: Control = $Bounds/BodyClip/Body/MoneyBox
+@onready var _money: Control = $Bounds/BodyClip/Body/Money
+@onready var _previous: Control = $Bounds/BodyClip/Body/Previous
+@onready var _next: Control = $Bounds/BodyClip/Body/Next
+@onready var _empty: Control = $Bounds/BodyClip/Body/Empty
 
 
 func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ensure_rows(VISIBLE_ROWS)
 
 
@@ -39,15 +60,15 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Market buy footer sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Title.text = _text(Msg.Id.MARKET_LIST_TITLE)
-	$Bounds/BodyClip/Body/SortPrice/Label.text = _text(Msg.Id.MARKET_SORT_PRICE)
-	$Bounds/BodyClip/Body/SortLevel/Label.text = _text(Msg.Id.MARKET_SORT_LEVEL)
-	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.MARKET_EMPTY)
+	$Frame.set_title(_text(Msg.Id.MARKET_LIST_TITLE))
+	_sort_price_label.text = _text(Msg.Id.MARKET_SORT_PRICE)
+	_sort_level_label.text = _text(Msg.Id.MARKET_SORT_LEVEL)
+	_empty.text = _text(Msg.Id.MARKET_EMPTY)
 	for row in _rows:
 		if not bool(row.configure(catalog)):
 			last_error = "Market buy row number sheet is unavailable."
@@ -65,8 +86,9 @@ static func geometry() -> Dictionary:
 		for index in range(VISIBLE_ROWS):
 			rows.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
 		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
+		var frame: Control = page.get_node("Frame")
+		footers.append(frame.footer_rect(WindowTransition.FooterSlot.LEFT))
+		footers.append(frame.footer_rect(WindowTransition.FooterSlot.RIGHT))
 		_scene_geometry = {"panel": area, "rows": rows, "footers": footers,
 			"scrollbar": Rect2i(area.position + Vector2i(204, 48), Vector2i(13, 123)),
 			"sort": [Rect2i(area.position + Vector2i(13, 22), Vector2i(50, 21)),
@@ -109,25 +131,23 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var content := true
-	$Bounds/BodyClip/Body/Inner.visible = content
-	$Bounds/BodyClip/Body/RowsClip.visible = content
-	$Bounds/BodyClip/Body/Scrollbar.visible = content
-	$Bounds/BodyClip/Body/Scrollbar.call("set_page", int(paint.get("network_market_row_cursor", 0)),
+	_inner.visible = content
+	_rows_clip.visible = content
+	_scrollbar.visible = content
+	_scrollbar.call("set_page", int(paint.get("network_market_row_cursor", 0)),
 		maxi(int(paint.get("network_market_total", 0)), 1))
-	$Bounds/BodyClip/Body/SortPrice.visible = content
-	$Bounds/BodyClip/Body/SortLevel.visible = content
-	$Bounds/BodyClip/Body/PageBox.visible = content
-	$Bounds/BodyClip/Body/PageText.visible = content
-	$Bounds/BodyClip/Body/MoneyBox.visible = content
-	$Bounds/BodyClip/Body/Money.visible = content
-	$Bounds/BodyClip/Body/Previous.visible = content
-	$Bounds/BodyClip/Body/Next.visible = content
+	_sort_price.visible = content
+	_sort_level.visible = content
+	_page_box.visible = content
+	_page_text.visible = content
+	_money_box.visible = content
+	_money.visible = content
+	_previous.visible = content
+	_next.visible = content
 	var rows: Array = paint.get("network_market_rows", [])
 	var selected := int(paint.get("network_market_row_selected", 0))
-	$Bounds/BodyClip/Body/Empty.visible = content and rows.is_empty()
+	_empty.visible = content and rows.is_empty()
 	for index in range(_rows.size()):
 		var row: Row = _rows[index]
 		row.visible = content and index < rows.size()
@@ -135,19 +155,19 @@ func present(paint: Dictionary) -> void:
 			continue
 		row.position = Vector2(0, ROW_STEP * index)
 		row.present(rows[index], index == selected)
-	$Bounds/BodyClip/Body/PageText.text = "%d/%d" % [int(paint.get("network_market_page_index", 1)),
+	_page_text.text = "%d/%d" % [int(paint.get("network_market_page_index", 1)),
 		int(paint.get("network_market_page_count", 1))]
-	$Bounds/BodyClip/Body/Money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
-	$Bounds/BodyClip/Body/SortPrice.background_color = Color("#024F85") \
+	_money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
+	_sort_price.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_price_active", false)) else Color("#0E1B2F")
-	$Bounds/BodyClip/Body/SortLevel.background_color = Color("#024F85") \
+	_sort_level.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_level_active", false)) else Color("#0E1B2F")
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds/BodyClip/Body/RowsClip/Rows.add_child(row)
+		_rows_container.add_child(row)
 		_rows.append(row)

@@ -1,17 +1,14 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/prime/network/notice_view/notice_view.gd" id="1"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 
 [ext_resource type="PackedScene" path="res://game/prime/network/notice_body/notice_body.tscn" id="4"]
 
 [ext_resource type="PackedScene" path="res://game/prime/network/network_view/network_view.tscn" id="5"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [node name="Notice" type="Node2D"]
 script = ExtResource("1")
@@ -33,25 +30,8 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Title" parent="Content" instance=ExtResource("3")]
-offset_left = 200.0
-offset_top = 25.0
-z_index = 4
-
 [node name="Body" parent="Content" instance=ExtResource("4")]
 mouse_filter = 2
 
 [node name="Network" parent="Content" instance=ExtResource("5")]
 mouse_filter = 2
-
-[node name="Accept" parent="Content" instance=ExtResource("footer_left")]
-offset_left = 90
-offset_top = 211.0
-offset_right = 132
-offset_bottom = 223.0
-
-[node name="Back" parent="Content" instance=ExtResource("footer_right")]
-offset_left = 268
-offset_top = 211.0
-offset_right = 310
-offset_bottom = 223.0

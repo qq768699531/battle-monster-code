@@ -5,7 +5,7 @@ const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-const USER := "player_test"
+const USER := "01123456789"
 const LISTING := "cccccccccccccccc"
 
 
@@ -27,6 +27,7 @@ class FixtureStore extends RefCounted:
 
 class FixtureClient extends Node:
 	var token := "token"
+	var base_url := "http://127.0.0.1:8765/api/v1"
 	var requests: Array = []
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
@@ -43,25 +44,19 @@ class FixtureEntry extends "res://game/prime/entry/entry.gd":
 		last_paint = paint
 
 
-class MissingCredentialsEntry extends "res://game/prime/entry/entry.gd":
-	var registered := false
-
-	func _load_local_service_credentials(_config: ConfigFile) -> Error:
-		return ERR_FILE_NOT_FOUND
-
-	func _register_new_local_account() -> void:
-		registered = true
-
-
 func _monster(species: int) -> Dictionary:
 	return {"species": species, "level": 5, "nativeArguments": [species, 5, 0, 0, 0]}
 
 
 func _entry(store: FixtureStore, client: FixtureClient) -> Node:
+	store.progress["networkId"] = USER
 	var entry := FixtureEntry.new()
 	entry._save_store = store
 	entry._local_service_client = client
-	entry._local_service_credentials = {"username": USER, "password": "unused"}
+	entry._local_service_id = USER
+	entry._local_service_slot = 0
+	entry._authenticated_id = store.progress.networkId
+	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
@@ -264,28 +259,6 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	context.key_repeat(TouchCode.Key.BACK, 1)
 	context.tick(0.0)
 	assert_eq(market.page, market.Page.LIST, "空列表仍能正常返回，不再卡住")
-
-
-func test_recovery_does_not_replace_missing_account() -> void:
-	var store := FixtureStore.new()
-	store.progress = Story.initial_progress(0, 2)
-	store.progress[Transaction.KEY] = {"version": 1, "id": "b".repeat(32),
-		"service_id": SERVICE, "username": USER, "action": "market-buy", "listing_id": LISTING,
-		"body_json": "{\"expected_price\":25}", "removed_index": -1, "removed_monster": {}}
-	var client := FixtureClient.new()
-	client.token = ""
-	var entry := MissingCredentialsEntry.new()
-	entry._save_store = store
-	entry._local_service_client = client
-	entry._runtime = Prime.new()
-	entry._pending_local_action = {"action": "market-buy", "slot": 0}
-	entry._market_recovering = true
-	entry._begin_local_service_auth()
-	assert_false(entry.registered)
-	assert_true(store.progress.has(Transaction.KEY))
-	assert_true(client.requests.is_empty())
-	entry.free()
-	client.free()
 
 
 func test_buy_cancel_and_collect_save_only_verified_results() -> void:

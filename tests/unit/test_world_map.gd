@@ -93,6 +93,10 @@ func test_map_content_is_clipped_above_the_footer_during_transition() -> void:
 	var clip: Control = _window._viewport.get_parent()
 	assert_true(clip.clip_contents)
 	assert_eq(_window._viewport.size.y, 176.0, "裁剪不能改变地图视口及镜头尺寸")
-	for phase in [2, 3, 4, -1, -2]:
-		frame.present_timed_phase(phase, 0.5)
+	for _sample in range(3):
+		frame.advance_transition(0.05)
+		assert_almost_eq(clip.get_global_rect().end.y, frame.window_rect().end.y - 15.0, 0.01)
+	frame.close_window()
+	for _sample in range(3):
+		frame.advance_transition(0.05)
 		assert_almost_eq(clip.get_global_rect().end.y, frame.window_rect().end.y - 15.0, 0.01)

@@ -2,6 +2,8 @@ extends Node2D
 ## 邮箱主页（四入口）。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SCENE_PATH := "res://game/prime/pages/mail_view/mail_view.tscn"
 const MailRuntime = preload("res://game/prime/network/mail_runtime/mail_runtime.gd")
 const IdPad = preload("res://engine/ui/number_pad/number_pad.gd")
@@ -26,17 +28,62 @@ var _names: Dictionary = {}
 var _item_names: Dictionary = {}
 var _gameplay_catalog: GameplayData
 var _missing_gift_item := -1
+var _layout: Dictionary = {}
 @onready var ball_picker: Control = $BallPicker
+@onready var _home_bounds: Control = $Bounds
+@onready var _inbox_bounds: Control = $InboxBounds
+@onready var _form_bounds: Control = $FormBounds
+@onready var _money_bounds: Control = $MoneyBounds
+@onready var _gift_bounds: Control = $GiftBounds
+@onready var _home_clip: Control = $Bounds/BodyClip
+@onready var _inbox_clip: Control = $InboxBounds/BodyClip
+@onready var _form_clip: Control = $FormBounds/BodyClip
+@onready var _money_clip: Control = $MoneyBounds/BodyClip
+@onready var _gift_clip: Control = $GiftBounds/BodyClip
 @onready var _ball_details: Control = $FormBounds/BodyClip/Body/BallDetails
 @onready var _gift_details: Control = $GiftBounds/BodyClip/Body/ItemDetails
 @onready var _gift_icon: Control = $GiftBounds/BodyClip/Body/ItemDetails/Icon
 @onready var _gift_name: Control = $GiftBounds/BodyClip/Body/ItemDetails/Name
 
+@onready var _mail_home_buttons: Control = $Bounds/BodyClip/Body/Buttons
+@onready var _mail_home_cost: Control = $Bounds/BodyClip/Body/Cost
+@onready var _mail_home_detail: Control = $Bounds/BodyClip/Body/Detail
+@onready var _mail_home_id_pad: Control = $Bounds/BodyClip/Body/IdPad
+@onready var _mail_home_input_text: Control = $Bounds/BodyClip/Body/InputText
+@onready var _mail_home_prompt: Control = $Bounds/BodyClip/Body/Prompt
+@onready var _mail_form_backdrop: Control = $FormBounds/BodyClip/Body/Backdrop
+@onready var _mail_form_ball_box: Control = $FormBounds/BodyClip/Body/BallBox
+@onready var _mail_form_price_box: Control = $FormBounds/BodyClip/Body/PriceBox
+@onready var _mail_form_recipient_box: Control = $FormBounds/BodyClip/Body/RecipientBox
+@onready var _mail_form_send_button: Control = $FormBounds/BodyClip/Body/SendButton
+@onready var _mail_gift_backdrop: Control = $GiftBounds/BodyClip/Body/Backdrop
+@onready var _mail_gift_item_box: Control = $GiftBounds/BodyClip/Body/ItemBox
+@onready var _mail_gift_recipient_box: Control = $GiftBounds/BodyClip/Body/RecipientBox
+@onready var _mail_gift_send_button: Control = $GiftBounds/BodyClip/Body/SendButton
+@onready var _mail_inbox_backdrop: Control = $InboxBounds/BodyClip/Body/Backdrop
+@onready var _mail_inbox_empty: Control = $InboxBounds/BodyClip/Body/Empty
+@onready var _mail_inbox_quarantine: Control = $InboxBounds/BodyClip/Body/Quarantine
+@onready var _mail_inbox_rows: Control = $InboxBounds/BodyClip/Body/Rows
+@onready var _mail_inbox_scrollbar: Control = $InboxBounds/BodyClip/Body/Scrollbar
+@onready var _mail_money_amount_box: Control = $MoneyBounds/BodyClip/Body/AmountBox
+@onready var _mail_money_backdrop: Control = $MoneyBounds/BodyClip/Body/Backdrop
+@onready var _mail_money_balance_box: Control = $MoneyBounds/BodyClip/Body/BalanceBox
+@onready var _mail_money_recipient_box: Control = $MoneyBounds/BodyClip/Body/RecipientBox
+@onready var _mail_money_send_button: Control = $MoneyBounds/BodyClip/Body/SendButton
+
 
 func _ready() -> void:
+	_layout = geometry()
 	$TouchKeys.set_interactive(false)
 	$FormBounds/BodyClip/Body/BallBox.set_content(_ball_details)
 	$GiftBounds/BodyClip/Body/ItemBox.set_content(_gift_details)
+	for pair: Array in [[$Frame, _home_bounds, _home_clip], [$Frame, _inbox_bounds, _inbox_clip],
+			[$FormFrame, _form_bounds, _form_clip], [$FormFrame, _money_bounds, _money_clip],
+			[$FormFrame, _gift_bounds, _gift_clip]]:
+		var frame: Control = pair[0]
+		frame.set_content(pair[1])
+		frame.set_body_content(pair[2])
+		(pair[2] as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _text(id: int) -> String:
@@ -54,22 +101,17 @@ func configure(catalog: Object) -> bool:
 		push_error(last_error)
 		return false
 	_ball_details.configure(catalog, _names)
-	if not $Bounds/Accept.configure_option(catalog, 0) or \
-			not $Bounds/Back.configure_option(catalog, 1) or \
-			not $Bounds/Extra.configure_option(catalog, 2) or \
-			not $FormBounds/Back.configure_option(catalog, 1) or \
-			not $MoneyBounds/Back.configure_option(catalog, 1) or \
-			not $GiftBounds/Back.configure_option(catalog, 1) or \
-			not $InboxBounds/Accept.configure_option(catalog, 0) or \
-			not $InboxBounds/Back.configure_option(catalog, 1) or \
-			not $InboxBounds/Extra.configure_option(catalog, 2):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DELETE) or \
+			not $FormFrame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Mail footer sprites are unavailable."
 		push_error(last_error)
 		return false
 	if not $BallPicker.configure(catalog):
 		last_error = $BallPicker.last_error
 		return false
-	for row: Control in $InboxBounds/BodyClip/Body/Rows.get_children():
+	for row: Control in _mail_inbox_rows.get_children():
 		row.configure(catalog, _gameplay_catalog, _item_names, _names)
 	return true
 
@@ -79,13 +121,22 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
-	var geometry := UI.page_geometry(self)
-	geometry["extra"] = UI.control_rect($Bounds/Extra, geometry.panel)
+	if not _layout.is_empty():
+		var current := _layout.duplicate(true)
+		current.buttons = UI.menu_geometry(_home_bounds, _mail_home_buttons, []).buttons
+		current.inbox_rows = UI.menu_geometry(_inbox_bounds, _mail_inbox_rows, []).buttons
+		return current
+	var geometry := UI.menu_geometry($Bounds, $Bounds/BodyClip/Body/Buttons, [])
+	geometry["footers"] = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
+	geometry["extra"] = $Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE)
 	var inbox_panel := UI.control_rect($InboxBounds)
 	geometry["inbox_rows"] = UI.menu_geometry($InboxBounds, $InboxBounds/BodyClip/Body/Rows, []).buttons
-	geometry["inbox_footers"] = [UI.control_rect($InboxBounds/Accept, inbox_panel),
-		UI.control_rect($InboxBounds/Back, inbox_panel)]
-	geometry["inbox_extra"] = UI.control_rect($InboxBounds/Extra, inbox_panel)
+	$Frame.window_size = Vector2i(228, 226)
+	geometry["inbox_footers"] = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
+	geometry["inbox_extra"] = $Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE)
+	$Frame.window_size = Vector2i(228, 208)
 	geometry["inbox_scrollbar"] = UI.control_rect($InboxBounds/BodyClip/Body/Scrollbar, inbox_panel)
 	var form_panel := UI.control_rect($FormBounds)
 	geometry["form"] = [
@@ -94,7 +145,7 @@ func layout_geometry() -> Dictionary:
 		UI.control_rect($FormBounds/BodyClip/Body/PriceBox, form_panel),
 		UI.control_rect($FormBounds/BodyClip/Body/SendButton, form_panel),
 	]
-	geometry["form_back"] = UI.control_rect($FormBounds/Back, form_panel)
+	geometry["form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
 	var money_panel := UI.control_rect($MoneyBounds)
 	geometry["money_form"] = [
 		UI.control_rect($MoneyBounds/BodyClip/Body/RecipientBox, money_panel),
@@ -102,7 +153,8 @@ func layout_geometry() -> Dictionary:
 		UI.control_rect($MoneyBounds/BodyClip/Body/BalanceBox, money_panel),
 		UI.control_rect($MoneyBounds/BodyClip/Body/SendButton, money_panel),
 	]
-	geometry["money_form_back"] = UI.control_rect($MoneyBounds/Back, money_panel)
+	$FormFrame.window_size = Vector2i(209, 141)
+	geometry["money_form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
 	var gift_panel := UI.control_rect($GiftBounds)
 	geometry["gift_form"] = [
 		UI.control_rect($GiftBounds/BodyClip/Body/RecipientBox, gift_panel),
@@ -110,7 +162,9 @@ func layout_geometry() -> Dictionary:
 		Rect2i(),
 		UI.control_rect($GiftBounds/BodyClip/Body/SendButton, gift_panel),
 	]
-	geometry["gift_form_back"] = UI.control_rect($GiftBounds/Back, gift_panel)
+	$FormFrame.window_size = Vector2i(209, 149)
+	geometry["gift_form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
+	$FormFrame.window_size = Vector2i(209, 180)
 	geometry["touch_keys"] = $TouchKeys.key_rects()
 	geometry["ball_picker"] = $BallPicker.layout_geometry()
 	return geometry
@@ -204,72 +258,58 @@ func present(paint: Dictionary) -> void:
 	var gift_form := form_page and int(paint.get("mail_kind", 0)) == 2
 	$Frame.window_size = Vector2i(228, 226 if inbox else 208)
 	$FormFrame.window_size = Vector2i(209, 141 if money_form else 149 if gift_form else 180)
-	$Frame.visible = not picker_open and not form_page
-	$FormFrame.visible = form_page
+	if picker_open:
+		$Frame.hide()
+		$FormFrame.hide()
+	elif form_page:
+		$Frame.hide()
+		$BallPicker.hide()
+		$FormFrame.show()
+	else:
+		$FormFrame.hide()
+		$BallPicker.hide()
+		$Frame.show()
 	modulate.a = 1.0
 	if not picker_open:
 		var frame: Control = $FormFrame if form_page else $Frame
 		modulate.a = frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Frame.fit_overlay($InboxBounds, $InboxBounds/BodyClip)
-	if form_page:
-		if money_form:
-			$FormFrame.fit_overlay($MoneyBounds, $MoneyBounds/BodyClip)
-		elif gift_form:
-			$FormFrame.fit_overlay($GiftBounds, $GiftBounds/BodyClip)
-		else:
-			$FormFrame.fit_overlay($FormBounds, $FormBounds/BodyClip)
-	$Bounds/Title.visible = true
-	$Bounds/Title.text = _text(Msg.Id.MAIL_GIFT_BALL) if \
-		int(paint.get("mail_page", MailRuntime.Page.HOME)) in \
-		[MailRuntime.Page.FORM, MailRuntime.Page.MONSTERS, MailRuntime.Page.CONFIRM_BALL] \
-		else _text(Msg.Id.MAIL_TITLE)
+	for clip: Control in [_home_clip, _inbox_clip, _form_clip, _money_clip, _gift_clip]:
+		clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	$Frame.set_title(_text(Msg.Id.MAIL_INBOX_TITLE if inbox else Msg.Id.MAIL_GIFT_BALL if \
+		page == MailRuntime.Page.CONFIRM_BALL else Msg.Id.MAIL_TITLE))
+	$FormFrame.set_title(_text(Msg.Id.MAIL_GIFT_MONEY if money_form else \
+		Msg.Id.MAIL_GIFT_ITEM if gift_form else Msg.Id.MAIL_GIFT_BALL))
 	var form := form_page
 	var number_focus := form and state == UI.WINDOW_PHASE.STABLE and _form_number_focus(paint)
-	$Frame.visible = not picker_open and not form_page
-	$Bounds.visible = not picker_open and not form_page and not inbox
-	$InboxBounds.visible = inbox
-	$FormFrame.visible = form_page
-	$FormBounds.visible = form_page and not money_form and not gift_form
-	$MoneyBounds.visible = money_form
-	$GiftBounds.visible = gift_form
-	$FormBounds/Title.text = _text(Msg.Id.MAIL_GIFT_BALL)
-	$FormBounds/Title.visible = true
-	for node: Control in [$FormBounds/BodyClip/Body/Backdrop, $FormBounds/BodyClip/Body/RecipientBox,
-			$FormBounds/BodyClip/Body/BallBox, _ball_details, $FormBounds/BodyClip/Body/PriceBox, $FormBounds/BodyClip/Body/SendButton]:
+	_home_clip.visible = not picker_open and not form_page and not inbox
+	_inbox_clip.visible = inbox
+	_form_clip.visible = form_page and not money_form and not gift_form
+	_money_clip.visible = money_form
+	_gift_clip.visible = gift_form
+	for node: Control in [_mail_form_backdrop, _mail_form_recipient_box,
+			_mail_form_ball_box, _ball_details, _mail_form_price_box, _mail_form_send_button]:
 		node.visible = form
-	$FormBounds/Back.visible = not number_focus
-	$MoneyBounds/Title.text = _text(Msg.Id.MAIL_GIFT_MONEY)
-	$MoneyBounds/Title.visible = true
-	for node: Control in [$MoneyBounds/BodyClip/Body/Backdrop, $MoneyBounds/BodyClip/Body/RecipientBox,
-			$MoneyBounds/BodyClip/Body/AmountBox, $MoneyBounds/BodyClip/Body/BalanceBox, $MoneyBounds/BodyClip/Body/SendButton]:
+	for node: Control in [_mail_money_backdrop, _mail_money_recipient_box,
+			_mail_money_amount_box, _mail_money_balance_box, _mail_money_send_button]:
 		node.visible = form
-	$MoneyBounds/Back.visible = not number_focus
-	$GiftBounds/Title.text = _text(Msg.Id.MAIL_GIFT_ITEM)
-	$GiftBounds/Title.visible = true
-	for node: Control in [$GiftBounds/BodyClip/Body/Backdrop, $GiftBounds/BodyClip/Body/RecipientBox,
-			$GiftBounds/BodyClip/Body/ItemBox, _gift_details, $GiftBounds/BodyClip/Body/SendButton]:
+	for node: Control in [_mail_gift_backdrop, _mail_gift_recipient_box,
+			_mail_gift_item_box, _gift_details, _mail_gift_send_button]:
 		node.visible = form
-	$GiftBounds/Back.visible = not number_focus
-	$InboxBounds/Title.text = _text(Msg.Id.MAIL_INBOX_TITLE)
-	$InboxBounds/Title.visible = true
+	$FormFrame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not number_focus)
 	var inbox_body := inbox
 	var inbox_entries: Array = paint.get("mail_entries", [])
-	$InboxBounds/BodyClip/Body/Backdrop.visible = inbox_body
-	$InboxBounds/BodyClip/Body/Rows.visible = inbox_body
-	$InboxBounds/BodyClip/Body/Empty.visible = inbox_body and inbox_entries.is_empty()
-	$InboxBounds/BodyClip/Body/Empty.text = str(paint.get("mail_prompt", ""))
+	_mail_inbox_backdrop.visible = inbox_body
+	_mail_inbox_rows.visible = inbox_body
+	_mail_inbox_empty.visible = inbox_body and inbox_entries.is_empty()
+	_mail_inbox_empty.text = str(paint.get("mail_prompt", ""))
 	var quarantined := int(paint.get("mail_quarantined", 0))
-	$InboxBounds/BodyClip/Body/Quarantine.visible = inbox_body and inbox_entries.is_empty() and quarantined > 0
-	$InboxBounds/BodyClip/Body/Quarantine.text = "旧邮件已隔离 %d 封" % quarantined
-	$InboxBounds/BodyClip/Body/Scrollbar.visible = inbox_body
-	$InboxBounds/BodyClip/Body/Scrollbar.set_page(int(paint.get("mail_first", 0)),
+	_mail_inbox_quarantine.visible = inbox_body and inbox_entries.is_empty() and quarantined > 0
+	_mail_inbox_quarantine.text = "旧邮件已隔离 %d 封" % quarantined
+	_mail_inbox_scrollbar.visible = inbox_body
+	_mail_inbox_scrollbar.set_page(int(paint.get("mail_first", 0)),
 		maxi(1, int(paint.get("mail_total", 0)) - MailRuntime.VISIBLE_ROWS + 1))
-	$InboxBounds/Accept.visible = not inbox_entries.is_empty()
-	$InboxBounds/Extra.visible = not inbox_entries.is_empty()
-	$InboxBounds/Back.visible = true
 	for index in range(MailRuntime.VISIBLE_ROWS):
-		var entry_row: Control = $InboxBounds/BodyClip/Body/Rows.get_child(index)
+		var entry_row: Control = _mail_inbox_rows.get_child(index)
 		entry_row.visible = index < inbox_entries.size()
 		if entry_row.visible:
 			entry_row.present_message(inbox_entries[index],
@@ -291,36 +331,37 @@ func present(paint: Dictionary) -> void:
 		else:
 			_present_form(paint)
 	var input_open := page in [MailRuntime.Page.RECIPIENT, MailRuntime.Page.AMOUNT]
-	$Bounds/BodyClip/Body/Buttons.visible = page == MailRuntime.Page.HOME
+	_mail_home_buttons.visible = page == MailRuntime.Page.HOME
 	var selected := int(paint.get("mail_selected", 0))
 	for index in range(4):
-		var button = $Bounds/BodyClip/Body/Buttons.get_child(index)
+		var button = _mail_home_buttons.get_child(index)
 		button.caption = _text(BUTTON_IDS[index])
 		button.selected = index == selected
-	$Bounds/BodyClip/Body/IdPad.visible = input_open
+	_mail_home_id_pad.visible = input_open
 	if input_open:
-		$Bounds/BodyClip/Body/IdPad.set_cursor(int(paint.get("mail_cursor", 0)))
-	$Bounds/BodyClip/Body/Prompt.visible = page not in \
+		_mail_home_id_pad.set_cursor(int(paint.get("mail_cursor", 0)))
+	_mail_home_prompt.visible = page not in \
 		[MailRuntime.Page.HOME, MailRuntime.Page.FORM, MailRuntime.Page.MONSTERS] and not input_open
 	var prompt_lines := str(paint.get("mail_prompt", "")).split("\n", false, 1)
-	$Bounds/BodyClip/Body/Prompt.text = prompt_lines[0] if not prompt_lines.is_empty() else ""
-	$Bounds/BodyClip/Body/Detail.visible = $Bounds/BodyClip/Body/Prompt.visible and prompt_lines.size() > 1
-	$Bounds/BodyClip/Body/Detail.text = prompt_lines[1] if prompt_lines.size() > 1 else ""
-	$Bounds/BodyClip/Body/Cost.text = str(paint.get("mail_cost", ""))
-	$Bounds/BodyClip/Body/Cost.visible = $Bounds/BodyClip/Body/Prompt.visible and not $Bounds/BodyClip/Body/Cost.text.is_empty()
-	$Bounds/BodyClip/Body/InputText.visible = input_open
-	$Bounds/BodyClip/Body/InputText.text = "%s: %s" % [paint.get("mail_prompt", ""), paint.get("mail_input", "")]
-	$Bounds/Accept.visible = not input_open and not form
-	$Bounds/Back.visible = true
-	$Bounds/Extra.visible = false
+	_mail_home_prompt.text = prompt_lines[0] if not prompt_lines.is_empty() else ""
+	_mail_home_detail.visible = _mail_home_prompt.visible and prompt_lines.size() > 1
+	_mail_home_detail.text = prompt_lines[1] if prompt_lines.size() > 1 else ""
+	_mail_home_cost.text = str(paint.get("mail_cost", ""))
+	_mail_home_cost.visible = _mail_home_prompt.visible and not _mail_home_cost.text.is_empty()
+	_mail_home_input_text.visible = input_open
+	_mail_home_input_text.text = "%s: %s" % [paint.get("mail_prompt", ""), paint.get("mail_input", "")]
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT,
+		not inbox_entries.is_empty() if inbox else not input_open and not form)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, inbox and not inbox_entries.is_empty())
 
 
 func _present_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	$FormBounds/BodyClip/Body/RecipientBox.present(str(paint.get("mail_recipient", "")), focus == 0)
-	$FormBounds/BodyClip/Body/BallBox.present("", focus == 1)
-	$FormBounds/BodyClip/Body/PriceBox.present(_money_text(int(paint.get("mail_price", 0))), focus == 2)
-	$FormBounds/BodyClip/Body/SendButton.button_pressed = focus == 3
+	_mail_form_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
+	_mail_form_ball_box.present("", focus == 1)
+	_mail_form_price_box.present(_money_text(int(paint.get("mail_price", 0))), focus == 2)
+	_mail_form_send_button.button_pressed = focus == 3
 	var gift: Dictionary = paint.get("mail_gift", {})
 	var monster: Dictionary = gift.get("monster", {}).duplicate(true)
 	var icon: Texture2D = null
@@ -341,17 +382,17 @@ func _present_form(paint: Dictionary) -> void:
 
 func _present_money_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	$MoneyBounds/BodyClip/Body/RecipientBox.present(str(paint.get("mail_recipient", "")), focus == 0)
-	$MoneyBounds/BodyClip/Body/AmountBox.present(_money_text(int(paint.get("mail_amount", 0))), focus == 1)
-	$MoneyBounds/BodyClip/Body/BalanceBox.present(_money_text(int(paint.get("mail_balance", 0)), false), false)
-	$MoneyBounds/BodyClip/Body/SendButton.button_pressed = focus == 3
+	_mail_money_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
+	_mail_money_amount_box.present(_money_text(int(paint.get("mail_amount", 0))), focus == 1)
+	_mail_money_balance_box.present(_money_text(int(paint.get("mail_balance", 0)), false), false)
+	_mail_money_send_button.button_pressed = focus == 3
 
 
 func _present_gift_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	$GiftBounds/BodyClip/Body/RecipientBox.present(str(paint.get("mail_recipient", "")), focus == 0)
-	$GiftBounds/BodyClip/Body/ItemBox.present("", focus == 1)
-	$GiftBounds/BodyClip/Body/SendButton.button_pressed = focus == 3
+	_mail_gift_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
+	_mail_gift_item_box.present("", focus == 1)
+	_mail_gift_send_button.button_pressed = focus == 3
 	var gift: Dictionary = paint.get("mail_gift", {})
 	if gift.get("kind") == "money":
 		_gift_icon.present_cell(_catalog.item_icon(MONEY_GIFT_ICON), BALL_FRAME, false,

@@ -8,6 +8,8 @@ extends Node2D
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const NetworkView = preload("res://game/prime/network/network_view/network_view.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 var _catalog: Object
 ## 三个提示页的标题与小标题（原生 `JC_fxt2Return(219..221)` 与 `(222..224)`）。
 const NOTICE_TITLES := {C.NETWORK: Msg.Id.NOTICE_TITLE_NETWORK,
@@ -25,11 +27,7 @@ var _request: Node
 @onready var _content: Control = $Content
 @onready var _body: Node2D = $Content/Body
 @onready var _network: Node2D = $Content/Network
-@onready var _title: Control = $Content/Title
-@onready var _accept: Control = $Content/Accept
-@onready var _back: Control = $Content/Back
 @onready var _frame_rect := UI.box4_window_frame($Frame.window_size)
-@onready var _title_origin: Vector2 = _title.position
 
 
 func _ready() -> void:
@@ -45,7 +43,8 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	_network.configure(catalog)
-	if not (_accept.configure_option(catalog, 0) and _back.configure_option(catalog, 1)):
+	if not ($Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) and \
+			$Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK)):
 		last_error = "Prime notice footer sprites are unavailable."
 		return false
 	return true
@@ -98,8 +97,9 @@ func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 			if _slots != null and _slots.visible:
 				region.merge(UI._region(region.key, _slots.footer_rect(region.key)), true)
 			else:
-				var footer: Control = _accept if region.key == TouchCode.Key.OK else _back
-				region.merge(UI._region(region.key, Rect2i(footer.get_global_rect())), true)
+				var slot := WindowTransition.FooterSlot.LEFT if region.key == TouchCode.Key.OK \
+					else WindowTransition.FooterSlot.RIGHT
+				region.merge(UI._region(region.key, $Frame.footer_rect(slot)), true)
 	return result
 
 
@@ -113,8 +113,8 @@ static func notice_regions(paint: Dictionary) -> Array[Dictionary]:
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if paint.modal_state == 0 and paint.window_state == UI.WINDOW_PHASE.STABLE:
-		result.append(UI._region(TouchCode.Key.OK, Rect2i(_accept.get_global_rect())))
-		result.append(UI._region(TouchCode.Key.BACK, Rect2i(_back.get_global_rect())))
+		result.append(UI._region(TouchCode.Key.OK, $Frame.footer_rect(WindowTransition.FooterSlot.LEFT)))
+		result.append(UI._region(TouchCode.Key.BACK, $Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)))
 	return result
 
 
@@ -161,9 +161,7 @@ func present(paint: Dictionary) -> void:
 	$Frame.window_size = Vector2i(panel.size)
 	modulate.a = $Frame.present_player_phase(state, false, self)
 	var rect: Rect2 = $Frame.window_rect()
-	_title.position = _title_origin
-	_title.visible = true
-	_title.text = _text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title
+	$Frame.set_title(_text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title)
 	var content_visible := true
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))
@@ -173,5 +171,5 @@ func present(paint: Dictionary) -> void:
 		_network.present(paint)
 	if _body.visible:
 		_body.present(paint, Rect2(Vector2(_frame_rect.position), rect.size), _frame_rect)
-	_accept.visible = true
-	_back.visible = true
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

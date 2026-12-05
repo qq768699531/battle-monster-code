@@ -16,6 +16,7 @@ signal detail_closed
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Row = preload("res://game/menu/party/party_sale_row/party_sale_row.gd")
 const ROW_SCENE := preload("res://game/menu/party/party_sale_row/party_sale_row.tscn")
 const TEMPLATE := preload("res://game/prime/pages/market_sell_list/market_sell_list.tscn")
@@ -38,11 +39,19 @@ static var _scene_geometry: Dictionary = {}
 @onready var balance: Control = $Bounds/BodyClip/Body/Money
 @onready var _row_container: VBoxContainer = $Bounds/BodyClip/Body/RowsClip/Rows
 @onready var inspector: Control = $Inspector
-@onready var detail_footer: Control = $Bounds/Detail
 @onready var window: Control = $Frame
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _list_frame: Control = $Bounds/BodyClip/Body/ListFrame
+@onready var _rows_clip: Control = $Bounds/BodyClip/Body/RowsClip
+@onready var _scrollbar: Control = $Bounds/BodyClip/Body/Scrollbar
+@onready var _empty: Control = $Bounds/BodyClip/Body/Empty
 
 
 func _ready() -> void:
+	window.set_content(_bounds)
+	window.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ensure_rows(VISIBLE_ROWS)
 
 
@@ -52,16 +61,16 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK) or \
-			not detail_footer.configure_option(catalog, Footer.Glyph.DETAIL) or \
+	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
+			not window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DETAIL) or \
 			not inspector.configure(catalog) or \
 			not previous_arrow.configure(catalog) or not next_arrow.configure(catalog):
 		last_error = "Market sell-list navigation sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Title.text = _text(Msg.Id.MARKET_SELL_LIST_TITLE)
-	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.MARKET_EMPTY)
+	window.set_title(_text(Msg.Id.MARKET_SELL_LIST_TITLE))
+	_empty.text = _text(Msg.Id.MARKET_EMPTY)
 	_on_sale = _text(Msg.Id.MARKET_ON_SALE)
 	return true
 
@@ -75,14 +84,17 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
+	if is_node_ready():
+		return geometry()
 	var bounds: Control = $Bounds
 	var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
 	var row_rects: Array[Rect2i] = []
 	for index in range(VISIBLE_ROWS):
 		row_rects.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
 	return {"panel": area, "rows": row_rects,
-		"footers": [UI.control_rect($Bounds/Accept, area), UI.control_rect($Bounds/Back, area),
-			UI.control_rect($Bounds/Detail, area)],
+		"footers": [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
+			$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT),
+			$Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE)],
 		"scrollbar": UI.control_rect($Bounds/BodyClip/Body/Scrollbar, area),
 		"previous": UI.control_rect($Bounds/BodyClip/Body/Previous, area),
 		"next": UI.control_rect($Bounds/BodyClip/Body/Next, area)}
@@ -122,29 +134,25 @@ func present(paint: Dictionary) -> void:
 		return
 	if paint.get("network_market_mine_detail_open", false):
 		window.hide()
-		$Bounds.hide()
 		inspector.open_member(paint.get("network_market_mine_detail_monster", {}))
 		return
-	$Bounds.show()
 	window.show()
 	modulate.a = window.present_player_phase(state, false, self)
-	window.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var content := true
-	$Bounds/BodyClip/Body/ListFrame.visible = content
-	$Bounds/BodyClip/Body/RowsClip.visible = content
-	$Bounds/BodyClip/Body/Scrollbar.visible = content
-	$Bounds/BodyClip/Body/Scrollbar.call("set_page", int(paint.get("network_market_mine_cursor", 0)),
+	_list_frame.visible = content
+	_rows_clip.visible = content
+	_scrollbar.visible = content
+	_scrollbar.call("set_page", int(paint.get("network_market_mine_cursor", 0)),
 		maxi(int(paint.get("network_market_mine_total", 0)), 1))
-	$Bounds/BodyClip/Body/PageBox.visible = content
-	$Bounds/BodyClip/Body/PageText.visible = content
-	$Bounds/BodyClip/Body/MoneyBox.visible = content
-	$Bounds/BodyClip/Body/Money.visible = content
-	$Bounds/BodyClip/Body/Previous.visible = content
-	$Bounds/BodyClip/Body/Next.visible = content
+	page_box.visible = content
+	page_text.visible = content
+	money_box.visible = content
+	balance.visible = content
+	previous_arrow.visible = content
+	next_arrow.visible = content
 	var listings: Array = paint.get("network_market_mine_rows", [])
 	var selected := int(paint.get("network_market_mine_selected", 0))
-	$Bounds/BodyClip/Body/Empty.visible = content and listings.is_empty()
+	_empty.visible = content and listings.is_empty()
 	for index in range(rows.size()):
 		var row: Row = rows[index]
 		row.visible = content and index < listings.size()
@@ -155,13 +163,13 @@ func present(paint: Dictionary) -> void:
 		row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
 			int(listing.get("brain_limit", 0)), _on_sale if on_sale else str(listing.get("buyer", "")),
 			int(listing.get("price", 0)), index == selected)
-	$Bounds/BodyClip/Body/PageText.text = "%d/%d" % [int(paint.get("network_market_mine_page_index", 1)),
+	page_text.text = "%d/%d" % [int(paint.get("network_market_mine_page_index", 1)),
 		int(paint.get("network_market_mine_page_count", 1))]
 	balance.text = "%s [color=#FF9200]G[/color]" % \
 		Common.money_text(int(paint.get("network_market_money", 0)), true)
-	$Bounds/Accept.visible = true
-	$Bounds/Back.visible = true
-	detail_footer.visible = not listings.is_empty()
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
+	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not listings.is_empty())
 
 
 func handle_detail_key(key: int) -> void:

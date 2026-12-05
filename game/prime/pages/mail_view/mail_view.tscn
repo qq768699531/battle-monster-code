@@ -1,12 +1,8 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/mail_view/mail_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer_middle"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="pad"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
@@ -49,13 +45,6 @@ offset_top = 30.0
 offset_right = 304.0
 offset_bottom = 210.0
 mouse_filter = 2
-
-[node name="Title" parent="FormBounds" instance=ExtResource("3")]
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "赠送精灵球"
 
 [node name="BodyClip" type="Control" parent="FormBounds"]
 anchor_right = 1.0
@@ -119,16 +108,6 @@ offset_bottom = 154.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="Back" parent="FormBounds" instance=ExtResource("footer_right")]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0
-
 [node name="MoneyBounds" type="Control" parent="."]
 visible = false
 offset_left = 95.0
@@ -136,13 +115,6 @@ offset_top = 49.0
 offset_right = 304.0
 offset_bottom = 190.0
 mouse_filter = 2
-
-[node name="Title" parent="MoneyBounds" instance=ExtResource("3")]
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "赠送金币"
 
 [node name="BodyClip" type="Control" parent="MoneyBounds"]
 anchor_right = 1.0
@@ -198,16 +170,6 @@ offset_bottom = 114.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="Back" parent="MoneyBounds" instance=ExtResource("footer_right")]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0
-
 [node name="GiftBounds" type="Control" parent="."]
 visible = false
 offset_left = 95.0
@@ -215,12 +177,6 @@ offset_top = 45.0
 offset_right = 304.0
 offset_bottom = 194.0
 mouse_filter = 2
-
-[node name="Title" parent="GiftBounds" instance=ExtResource("3")]
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
 
 [node name="BodyClip" type="Control" parent="GiftBounds"]
 anchor_right = 1.0
@@ -289,16 +245,6 @@ offset_bottom = 122.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="Back" parent="GiftBounds" instance=ExtResource("footer_right")]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0
-
 [node name="InboxBounds" type="Control" parent="."]
 visible = false
 offset_left = 86.0
@@ -306,12 +252,6 @@ offset_top = 7.0
 offset_right = 314.0
 offset_bottom = 233.0
 mouse_filter = 2
-
-[node name="Title" parent="InboxBounds" instance=ExtResource("3")]
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
 
 [node name="BodyClip" type="Control" parent="InboxBounds"]
 anchor_right = 1.0
@@ -379,46 +319,12 @@ offset_right = 217.0
 offset_bottom = 204.0
 mouse_filter = 2
 
-[node name="Accept" parent="InboxBounds" instance=ExtResource("footer_left")]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Back" parent="InboxBounds" instance=ExtResource("footer_right")]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0
-
-[node name="Extra" parent="InboxBounds" instance=ExtResource("footer_middle")]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 93.0
-offset_top = -15.0
-offset_right = 135.0
-offset_bottom = -3.0
-
 [node name="Bounds" type="Control" parent="."]
 offset_left = 86.0
 offset_top = 16.0
 offset_right = 314.0
 offset_bottom = 224.0
 mouse_filter = 2
-
-[node name="Title" parent="Bounds" instance=ExtResource("3")]
-layout_mode = 1
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "邮箱"
 
 [node name="BodyClip" type="Control" parent="Bounds"]
 anchor_right = 1.0
@@ -506,32 +412,3 @@ offset_top = 90.0
 offset_right = 218.0
 offset_bottom = 102.0
 horizontal_alignment = 1
-
-[node name="Accept" parent="Bounds" instance=ExtResource("footer_left")]
-layout_mode = 1
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Back" parent="Bounds" instance=ExtResource("footer_right")]
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0
-
-[node name="Extra" parent="Bounds" instance=ExtResource("footer_middle")]
-layout_mode = 1
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 93.0
-offset_top = -15.0
-offset_right = 135.0
-offset_bottom = -3.0

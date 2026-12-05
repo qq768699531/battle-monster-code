@@ -541,8 +541,9 @@ func test_island_pages_configure_and_present() -> void:
 			"network_island_logs": [entry]}
 		page.present(paint)
 		assert_true(page.visible, "%s 在自己那一页可见" % pair[0])
-		var clip: Control = page.get_node("Bounds/BodyClip")
-		var body: Control = clip.get_node("Body")
+		var body_clip: Control = page._body_clip
+		var clip: Control = body_clip.get_parent()
+		var body: Control = body_clip.get_node("Body")
 		var original_size := body.size
 		for state in [2, -2]:
 			paint.window_state = state
@@ -553,7 +554,6 @@ func test_island_pages_configure_and_present() -> void:
 			assert_almost_eq(clip.get_global_rect().end.y,
 				frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 			assert_eq(body.size, original_size, "正文尺寸在开合时不应改变")
-			assert_eq(page.get_node("Bounds/Back").get_parent(), page.get_node("Bounds"), "页脚不在正文裁剪内")
 
 
 ## 输入时保留列表，数字键盘和确认／清除键位于窗口两侧。
@@ -572,7 +572,7 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 		"network_island_page": 2, "network_island_favorites": [entry],
 		"network_island_input": true, "network_island_input_text": "9999999999"})
 	assert_true(page.get_node("TouchNumberPad").visible, "输入态显示数字键盘")
-	assert_true(page.get_node("Bounds/BodyClip/Body/ListFrame").visible, "输入态保留列表")
+	assert_true(page._list_frame.visible, "输入态保留列表")
 	assert_eq(page.add_row.value_text(), "999-999-9999", "输入中的号码按原版动态分组")
 	assert_eq(page.add_row.layout_geometry().value, Rect2(51, 176, 131, 10),
 		"输入数字与光标处于同一行，右侧留出加号间距")

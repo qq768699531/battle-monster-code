@@ -2,6 +2,7 @@ extends Node2D
 ## 网络页装配与槽位命中。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const BattleZoneView = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
 const BattlePagesView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const MarketView = preload("res://game/prime/pages/market_view/market_view.gd")
@@ -46,7 +47,8 @@ static func geometry() -> Dictionary:
 			buttons.append(UI.control_rect(button))
 		_scene_geometry = {"panel": UI.box4_window_frame(scene.get_node("Frame").window_size),
 			"menu": UI.control_rect(scene.get_node("MenuGeometry")), "buttons": buttons,
-			"footers": [UI.control_rect(scene.get_node("Content/Accept")), UI.control_rect(scene.get_node("Content/Back"))]}
+			"footers": [scene.get_node("Frame").footer_rect(WindowTransition.FooterSlot.LEFT),
+				scene.get_node("Frame").footer_rect(WindowTransition.FooterSlot.RIGHT)]}
 		scene.free()
 	return _scene_geometry
 

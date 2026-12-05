@@ -9,6 +9,7 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const SCENE_PATH := "res://game/prime/pages/island_log_view/island_log_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_log_view/island_log_row.tscn")
 const Row := preload("res://game/prime/pages/island_log_view/island_log_row.gd")
@@ -25,6 +26,17 @@ var last_error := ""
 var _catalog: Object
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _list_frame: Control = $Bounds/BodyClip/Body/ListFrame
+@onready var _empty: Control = $Bounds/BodyClip/Body/Empty
+@onready var _scrollbar: Control = $Bounds/BodyClip/Body/Scrollbar
+
+
+func _ready() -> void:
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _text(id: int) -> String:
@@ -33,14 +45,14 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Bounds/Accept.configure_option(catalog, 0) or \
-			not $Bounds/Extra.configure_option(catalog, Footer.Glyph.FAVOURITE) or \
-			not $Bounds/Back.configure_option(catalog, 1):
+	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.FAVOURITE) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Unknown-island log sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.ISLAND_LOG_EMPTY)
-	$Bounds/Title.text = _text(Msg.Id.ISLAND_LOG_TITLE)
+	_empty.text = _text(Msg.Id.ISLAND_LOG_EMPTY)
+	$Frame.set_title(_text(Msg.Id.ISLAND_LOG_TITLE))
 	return true
 
 
@@ -50,9 +62,10 @@ static func geometry() -> Dictionary:
 		var bounds: Control = page.get_node("Bounds")
 		var area := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
 		var footers: Array[Rect2i] = []
-		for footer: Control in [page.get_node("Bounds/Accept"), page.get_node("Bounds/Extra"),
-				page.get_node("Bounds/Back")]:
-			footers.append(UI.control_rect(footer, area))
+		var frame: Control = page.get_node("Frame")
+		for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.MIDDLE,
+				WindowTransition.FooterSlot.RIGHT]:
+			footers.append(frame.footer_rect(slot))
 		_scene_geometry = {"panel": area, "footers": footers,
 			"scrollbar": UI.control_rect(page.get_node("Bounds/BodyClip/Body/Scrollbar"), area)}
 		page.free()
@@ -115,17 +128,15 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
 	var entries: Array = paint.get("network_island_logs", [])
 	var selected := int(paint.get("network_island_log_selected", 0))
 	var content_visible := true
-	$Bounds/BodyClip/Body/ListFrame.visible = content_visible
-	$Bounds/BodyClip/Body/Empty.visible = content_visible and entries.is_empty()
-	$Bounds/BodyClip/Body/Scrollbar.visible = content_visible
-	$Bounds/Accept.visible = false  # 原生本页没有左页脚（style 528386／4098 都不含 0x20）
-	$Bounds/Extra.visible = not entries.is_empty()
-	$Bounds/Back.visible = true
+	_list_frame.visible = content_visible
+	_empty.visible = content_visible and entries.is_empty()
+	_scrollbar.visible = content_visible
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, false)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not entries.is_empty())
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_present_rows(entries, selected, content_visible)
 
 
@@ -140,11 +151,11 @@ func _present_rows(entries: Array, selected: int, content_visible: bool) -> void
 			continue
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
 		row.present(entries[index + first], index + first == selected)
-	$Bounds/BodyClip/Body/Scrollbar.set_page(selected, entries.size())
+	_scrollbar.set_page(selected, entries.size())
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds.add_child(row)
+		_body_clip.add_child(row)
 		_rows.append(row)

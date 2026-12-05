@@ -42,10 +42,23 @@ certificate change requires updating the config and publishing a new build.
 For Web, the browser controls certificate trust: users must trust the certificate
 or the server must use a publicly trusted certificate.
 
-Authenticated actions register a random account and reuse it. Credentials are
-stored in Godot's `user://` configuration separately for each remote address;
-the existing local account is retained. The service stores a salted PBKDF2 hash.
-Changing servers does not move accounts or pending transactions; return to the
+The selected save stores its randomly generated 11-digit public ID, reused across
+servers. Old saves without an ID get one on selection and save it immediately;
+new games save their ID with their progress. Connecting with an ID creates its
+server record if necessary or opens the existing record. No additional client
+account binding or password is used. **Anyone who knows an ID can access its
+server data and act as that player**, including changing cloud saves and items;
+this is not suitable for private or valuable data.
+
+Existing password-based accounts are not automatically attached to saves. On
+first accessing a save, legacy
+account bindings and their pending operations and challenges are discarded; a
+monster reserved for a pending market listing is restored locally. The old server
+may already have processed an abandoned operation and its data is not deleted.
+If a legacy username equals a save ID, the service relocates the legacy username
+and its account references before creating the new save-ID record; the new record
+does not inherit the legacy account's data.
+Changing servers does not move records or pending transactions; return to the
 original server to recover an unfinished transaction. Service data defaults to
 `%LOCALAPPDATA%\BattleMonster\local-service\service.json`. Use `--data-dir`
 to select another local data directory or `--port` to select another port.
@@ -126,6 +139,12 @@ server {
         proxy_pass http://127.0.0.1:18765;
         proxy_set_header Host $host;
     }
+    location = /api/v1/auth/save-id {
+        limit_req zone=battle_api burst=20 nodelay;
+        limit_req zone=battle_auth burst=5 nodelay;
+        proxy_pass http://127.0.0.1:18765;
+        proxy_set_header Host $host;
+    }
     location = /api/v1/auth/login {
         limit_req zone=battle_api burst=20 nodelay;
         limit_req zone=battle_auth burst=5 nodelay;
@@ -161,7 +180,8 @@ token returned by registration or login.
 |---|---|
 | `GET /health`, `GET /capabilities` | Readiness and explicit simulation limits |
 | `GET /time` | Unix time for the native connection handshake; no authentication or state mutation |
-| `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Local accounts; no phone or SMS verification |
+| `POST /auth/save-id`, `POST /auth/logout` | Select or create a record by save ID; no ownership verification |
+| `POST /auth/register`, `POST /auth/login` | Legacy password-based API, not used by the game |
 | `GET/PUT /profile` | Local display name and profile |
 | `GET /saves`, `GET/PUT/DELETE /saves/{0,1}` | Per-account copies of the two game slots |
 | `GET/POST /mail`, `POST /mail/{id}` | Legacy mailbox API; its messages are isolated from the game mailbox |
@@ -272,7 +292,7 @@ real-time reservation. The client records its intent before reporting the box
 and applies the saved reward only after a matching receipt.
 Visit responses identify the service so a different service cannot claim the box.
 
-Every account gets an 11-digit island number at registration (`id`), shaped like
+Every save uses an 11-digit island number (`id`), shaped like
 the phone number the native client used: it starts with `01` and both four-digit
 groups are non-zero, so the original `Online_phnIsERROR` / `Online_phnCONVERT2`
 formatting and masking still apply. The island routes address accounts by that

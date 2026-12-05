@@ -5,6 +5,9 @@
 [ext_resource type="PackedScene" path="res://engine/ui/dialog_panel/dialog_panel.tscn" id="dialog"]
 [ext_resource type="Script" path="res://engine/ui/window_transition/window_transition.gd" id="script"]
 [ext_resource type="Script" path="res://engine/ui/window_transition/window_content.gd" id="content_script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer_middle"]
 
 [sub_resource type="StyleBoxFlat" id="BodyEdge"]
 draw_center = false
@@ -331,6 +334,37 @@ offset_right = -4.0
 offset_bottom = 16.0
 color = Color(0, 0, 0.5, 1)
 horizontal_alignment = 1
+
+[node name="FooterLeft" parent="Bounds" instance=ExtResource("footer_left")]
+visible = false
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -15.0
+offset_right = 46.0
+offset_bottom = -3.0
+
+[node name="FooterRight" parent="Bounds" instance=ExtResource("footer_right")]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -46.0
+offset_top = -15.0
+offset_right = -4.0
+offset_bottom = -3.0
+
+[node name="FooterMiddle" parent="Bounds" instance=ExtResource("footer_middle")]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -21.0
+offset_top = -15.0
+offset_right = 21.0
+offset_bottom = -3.0
 
 [node name="Content" type="Control" parent="." unique_id=1621759792]
 mouse_filter = 2

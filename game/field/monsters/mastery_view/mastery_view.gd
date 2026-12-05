@@ -104,12 +104,9 @@ func present(names: Array[String], choice: int = 0) -> bool:
 	return true
 
 
-## 被动呈现：只铺内容与选中，不播开窗动画——Prime 页按自己的 `window_state` 写相位。
-func present_passive(names: Array[String], choice: int = 0) -> bool:
-	if not _present_content(names, choice):
-		return false
-	visible = true
-	return true
+## 复用方只设置候选内容；窗口开合由通用窗口的播放器负责。
+func set_choices(names: Array[String], choice: int = 0) -> bool:
+	return _present_content(names, choice)
 
 
 func _present_content(names: Array[String], choice: int) -> bool:
@@ -138,11 +135,6 @@ func select(index: int) -> void:
 		return
 	_selected = clampi(index, 0, MASTERY_ROWS - 1)
 	_render_mastery()
-
-
-## 复用方按自己的时钟采样公共窗口动画，不启动第二个时钟。
-func set_phase(value: int, fraction := 0.0) -> void:
-	window.present_timed_phase(value, fraction)
 
 
 ## 只画不接输入：Prime 页的命中区统一由 `RegionButtons` 给，组件整棵子树必须 IGNORE，
@@ -179,6 +171,10 @@ func slot_rects() -> Array[Rect2i]:
 	for slot: Control in rows:
 		result.append(Rect2i(Vector2i(slot.position), Vector2i(slot.size)))
 	return result
+
+
+func presentation_window() -> Control:
+	return window if is_node_ready() else $Window
 
 
 func move(step: int) -> void:

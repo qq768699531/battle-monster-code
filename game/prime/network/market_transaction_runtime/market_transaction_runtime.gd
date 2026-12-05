@@ -59,16 +59,10 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		if not result.get("error") is String or str(result.error).is_empty() or \
 				not result.get("message") is String:
 			return {"ok": false, "error": "市场事务失败回执无效，存档未更改。"}
-		if action == "market-create":
-			var index: int = pending.removed_index
-			var monsters: Array = next.monsters
-			if index > monsters.size():
-				return {"ok": false, "error": "无法恢复出售精灵的位置。"}
-			monsters.insert(index, pending.removed_monster.duplicate(true))
-			if next.get("partyOrder") is Array:
-				for i in next.partyOrder.size():
-					if int(next.partyOrder[i]) >= index:
-						next.partyOrder[i] = int(next.partyOrder[i]) + 1
+		var abandoned := abandon(progress)
+		if not abandoned.ok:
+			return abandoned
+		next = abandoned.progress
 	elif (status == 201 and action == "market-create") or \
 			(status == 200 and action != "market-create"):
 		var listing: Variant = result.get("listing")
@@ -91,6 +85,29 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 	if not Story.validate_progress(next, slot):
 		return {"ok": false, "error": "市场事务结果不符合存档格式。"}
 	return {"ok": true, "progress": next, "result": result, "status": status}
+
+
+## 放弃未确认的旧账户事务时只恢复本地预留，不声称服务端请求未执行。
+static func abandon(progress: Dictionary) -> Dictionary:
+	var slot := int(progress.get("slot", -1))
+	var pending: Variant = progress.get(Transaction.KEY)
+	if not Story.validate_progress(progress, slot) or not Transaction.valid(pending):
+		return {"ok": false, "error": "待放弃的市场事务无效。"}
+	var next := progress.duplicate(true)
+	if pending.action == "market-create":
+		var index: int = pending.removed_index
+		var monsters: Array = next.monsters
+		if index > monsters.size():
+			return {"ok": false, "error": "无法恢复出售精灵的位置。"}
+		monsters.insert(index, pending.removed_monster.duplicate(true))
+		if next.get("partyOrder") is Array:
+			for i in next.partyOrder.size():
+				if int(next.partyOrder[i]) >= index:
+					next.partyOrder[i] = int(next.partyOrder[i]) + 1
+	next.erase(Transaction.KEY)
+	if not Story.validate_progress(next, slot):
+		return {"ok": false, "error": "恢复出售精灵后的存档无效。"}
+	return {"ok": true, "progress": next}
 
 
 static func _valid_listing(pending: Dictionary, listing: Variant) -> bool:

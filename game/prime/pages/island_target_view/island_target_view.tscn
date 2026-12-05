@@ -1,11 +1,7 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/island_target_view/island_target_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer_middle"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="8"]
@@ -39,13 +35,6 @@ offset_top = 31.0
 offset_right = 300.0
 offset_bottom = 208.0
 mouse_filter = 2
-
-[node name="Title" parent="Bounds" instance=ExtResource("3")]
-anchor_left = 0.5
-anchor_right = 0.5
-offset_top = 11.0
-offset_bottom = 11.0
-text = "My未知岛"
 
 [node name="BodyClip" type="Control" parent="Bounds"]
 anchor_right = 1.0
@@ -198,29 +187,3 @@ offset_right = 145.0
 offset_bottom = 127.0
 text = "--"
 horizontal_alignment = 2
-
-[node name="Accept" parent="Bounds" instance=ExtResource("footer_left")]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Extra" parent="Bounds" instance=ExtResource("footer_middle")]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 79.0
-offset_top = -15.0
-offset_right = 121.0
-offset_bottom = -3.0
-
-[node name="Back" parent="Bounds" instance=ExtResource("footer_right")]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -46.0
-offset_top = -15.0
-offset_right = -4.0
-offset_bottom = -3.0

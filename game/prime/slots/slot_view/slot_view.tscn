@@ -6,13 +6,7 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/slots/slot_card/slot_card.tscn" id="3"]
 
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="4"]
-
 [ext_resource type="PackedScene" path="res://game/prime/slots/slot_names/slot_names.tscn" id="5"]
-
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="fl"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="fr"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="fm"]
 
 [node name="Slots" type="Node2D"]
 script = ExtResource("1")
@@ -35,28 +29,5 @@ mouse_filter = 2
 position = Vector2(95, 124)
 mouse_filter = 2
 
-[node name="Title" parent="Content" instance=ExtResource("4")]
-offset_left = 200.0
-offset_top = 25.0
-z_index = 4
-
 [node name="Names" parent="Content" instance=ExtResource("5")]
 mouse_filter = 2
-
-[node name="Accept" parent="Content" instance=ExtResource("fl")]
-offset_left = 90
-offset_top = 211.0
-offset_right = 132
-offset_bottom = 223.0
-
-[node name="Back" parent="Content" instance=ExtResource("fr")]
-offset_left = 268
-offset_top = 211.0
-offset_right = 310
-offset_bottom = 223.0
-
-[node name="Extra" parent="Content" instance=ExtResource("fm")]
-offset_left = 179
-offset_top = 211.0
-offset_right = 221
-offset_bottom = 223.0

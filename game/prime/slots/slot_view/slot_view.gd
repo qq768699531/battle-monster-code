@@ -3,6 +3,8 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -16,14 +18,8 @@ var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
 @onready var _content: Control = $Content
-@onready var _title: Control = $Content/Title
 @onready var _names: Node2D = $Content/Names
-@onready var _accept: Control = $Content/Accept
-@onready var _back: Control = $Content/Back
-@onready var _extra: Control = $Content/Extra
 @onready var _slot_details: Array[Node2D] = [$Content/Card0, $Content/Card1]
-@onready var _title_origin: Vector2 = _title.position
-@onready var _extra_origin: Vector2 = _extra.position
 static var _scene_geometry: Dictionary = {}
 
 
@@ -40,10 +36,11 @@ static func geometry() -> Dictionary:
 		var cards: Array[Rect2i] = []
 		for card: Node2D in [scene.get_node("Content/Card0"), scene.get_node("Content/Card1")]:
 			cards.append(UI.control_rect(card.get_node("Hit"), Rect2i(Vector2i(card.position), Vector2i.ZERO)))
-		_scene_geometry = {"window": UI.box4_window_frame(scene.get_node("Window").window_size),
+		var window: Control = scene.get_node("Window")
+		_scene_geometry = {"window": UI.box4_window_frame(window.window_size),
 		"cards": cards,
-			"footers": [UI.control_rect(scene.get_node("Content/Accept")), UI.control_rect(scene.get_node("Content/Back"))],
-			"extra": UI.control_rect(scene.get_node("Content/Extra"))}
+			"footers": [window.footer_rect(WindowTransition.FooterSlot.LEFT), window.footer_rect(WindowTransition.FooterSlot.RIGHT)],
+			"extra": window.footer_rect(WindowTransition.FooterSlot.MIDDLE)}
 		scene.free()
 	return _scene_geometry
 
@@ -59,8 +56,8 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.window_state == WindowPhase.STABLE:
 		result.append(UI._region(TouchCode.Key.OK, footer_rect(TouchCode.Key.OK)))
 		result.append(UI._region(TouchCode.Key.BACK, footer_rect(TouchCode.Key.BACK)))
-		if paint.save_slots[paint.save_slot_selected]:
-			result.append(UI._region(UI.PanelKey.MIDDLE, Rect2i(_extra.get_global_rect())))
+		if paint.scene == C.SAVE_SELECT and paint.save_slots[paint.save_slot_selected]:
+			result.append(UI._region(UI.PanelKey.MIDDLE, $Window.footer_rect(WindowTransition.FooterSlot.MIDDLE)))
 	return result
 
 
@@ -75,9 +72,9 @@ func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not _names.configure(catalog) or \
 			not _slot_details[0].configure(catalog) or not _slot_details[1].configure(catalog) or \
-			not _accept.configure_option(catalog, 0) or \
-			not _back.configure_option(catalog, 1) or \
-			not _extra.configure_option(catalog, 2):
+			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, WindowFooter.Glyph.OK) or \
+			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, WindowFooter.Glyph.BACK) or \
+			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, WindowFooter.Glyph.DELETE):
 		last_error = "Prime slot sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -98,7 +95,7 @@ func _text(id: int) -> String:
 
 
 func footer_rect(key: int) -> Rect2i:
-	return Rect2i((_accept if key == TouchCode.Key.OK else _back).get_global_rect())
+	return $Window.footer_rect(WindowTransition.FooterSlot.LEFT if key == TouchCode.Key.OK else WindowTransition.FooterSlot.RIGHT)
 
 
 func slot_card_data(progress: Dictionary) -> Dictionary:
@@ -131,25 +128,16 @@ func present(paint: Dictionary) -> void:
 	var state: int = paint.get("window_state", WindowPhase.STABLE)
 	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	$Window.present_player_phase(state)
-	var rect: Rect2 = $Window.window_rect()
-	var discrete_rect := UI.box4_window_rect(_frame_rect, state)
-	var positions: Array = paint.slot_positions.duplicate()
-	for index in range(positions.size()):
-		positions[index] = Vector2(positions[index]) - Vector2(discrete_rect.position - _frame_rect.position)
-	var adjusted_paint := paint.duplicate()
-	adjusted_paint.slot_positions = positions
-	_title.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	_title.text = _text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START)
-	_title.position = _title_origin
+	$Window.set_title(_text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START))
 	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	_names.visible = details_visible
 	if details_visible:
-		_names.present(adjusted_paint)
+		_names.present(paint)
 	for index in range(2):
 		var details = _slot_details[index]
 		details.visible = details_visible
 		if details_visible:
-			details.position = positions[index] - Vector2(_frame_rect.position)
+			details.position = Vector2(paint.slot_positions[index]) - Vector2(_frame_rect.position)
 			var progress: Dictionary = slot_progress[index] if index < slot_progress.size() else {}
 			var card := slot_card_data(progress) if not progress.is_empty() else {}
 			details.present(bool(paint.save_slots[index]), index == paint.save_slot_selected, card, progress)
@@ -158,10 +146,9 @@ func present(paint: Dictionary) -> void:
 		if selected != _last_selected:
 			_last_selected = selected
 			_slot_details[selected].play_bounce()
-	_accept.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	_back.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	_extra.visible = saving and state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED] and paint.save_slots[paint.save_slot_selected]
-	_extra.position.y = _extra_origin.y + rect.size.y - _frame_rect.size.y
+	$Window.set_footer_visible(WindowTransition.FooterSlot.LEFT, details_visible)
+	$Window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, details_visible)
+	$Window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, saving and details_visible and paint.save_slots[paint.save_slot_selected])
 
 
 func _release_portraits() -> void:
