@@ -1,0 +1,50 @@
+extends Node2D
+## 以屏幕坐标裁剪的水平色带光柱。调用方提供帧配置、原点与方向；
+## 本组件不认识物种，也不持有时钟。外侧四对色带与中心色带由资源分别指定。
+## 有 ANI 末端色带时，按连接边与色带高度识别其矩形，共用其纵向锚点；
+## 没有贴图末端的纯程序光柱仍使用原版坐标参数。
+
+var _rectangles: Array[Dictionary] = []
+
+
+func present(profiles: Array, origin: Vector2, to_left: bool, viewport_width: float,
+		endcaps: Array[Rect2] = []) -> void:
+	_rectangles.clear()
+	for profile: Dictionary in profiles:
+		var start := -origin.x if to_left else float(profile.x)
+		var end := -float(profile.x) if to_left else viewport_width - origin.x
+		if end <= start:
+			continue
+		var top := -1.0 - float(profile.y)
+		var attachment_x := -float(profile.x) if to_left else float(profile.x)
+		for cap: Rect2 in endcaps:
+			var edge := cap.position.x if to_left else cap.end.x
+			if is_equal_approx(edge, attachment_x) \
+					and is_equal_approx(cap.size.y, float(profile.height)):
+				top = cap.position.y
+				break
+		var bottom := top + float(profile.height)
+		for band in range(4):
+			var height := float(profile.bands[band])
+			if height > 0:
+				_add_rect(Rect2(start, top, end - start, height), int(profile.colors[band]))
+				_add_rect(Rect2(start, bottom - height, end - start, height),
+					int(profile.colors[band]))
+			top += height
+			bottom -= height
+		if bottom > top:
+			_add_rect(Rect2(start, top, end - start, bottom - top), int(profile.colors[4]))
+	queue_redraw()
+
+
+func rectangles() -> Array[Dictionary]:
+	return _rectangles.duplicate()
+
+
+func _add_rect(rect: Rect2, rgb: int) -> void:
+	_rectangles.append({"rect": rect, "color": Color.hex(((rgb & 0xFFFFFF) << 8) | 0xFF)})
+
+
+func _draw() -> void:
+	for fill: Dictionary in _rectangles:
+		draw_rect(fill.rect, fill.color)
