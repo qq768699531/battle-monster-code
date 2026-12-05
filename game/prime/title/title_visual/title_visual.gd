@@ -19,6 +19,7 @@ const LOGO_AUDIO_ID := 152
 signal logo_sound_requested(resource_id: int)
 ## `logo` 动画播完了：LOGO 状态跟着结束。
 signal logo_finished
+signal menu_ready_changed(ready: bool)
 
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 ## 原生 `Prime_Title_Draw` 的动作 1/2 从 `run_counter+5` 帧起画；标题入场（run_counter 0）
@@ -30,9 +31,16 @@ var _title_textures: Array[Texture2D] = []
 var _capture_viewport: SubViewport
 var _captured_background: Texture2D
 var _scene := -1
-## 入场动画（`title`）与菜单入场（`menu_open`）都播完才算就绪：命中区据此开放。
+## 标题入场与菜单入场分别由场景播放器结束事件开放命中区。
 var title_ready := false
 var menu_ready := false
+var menu_opacity := 0.5
+var menu_count := 0
+var menu_y0 := 109.0
+var menu_y1 := 109.0
+var menu_y2 := 109.0
+var menu_y3 := 109.0
+var menu_y4 := 109.0
 var _menu_open := false
 var _playing := ""
 ## 菜单打开过的压黑一旦触发就不再取消（标题页回退/重进仍保持 50% 半透明）。
@@ -40,6 +48,7 @@ var _menu_dimmed := false
 @onready var _fade_overlay: ColorRect = $Fade
 @onready var _menu_dim: ColorRect = $MenuDim
 @onready var _player: AnimationPlayer = $Player
+@onready var _menu_player: AnimationPlayer = $MenuPlayer
 @onready var _logo: Node2D = $Logo
 @onready var _title_group: Node2D = $TitleGroup
 @onready var _loop_viewport: SubViewport = $TitleGroup/Loop/Viewport
@@ -62,8 +71,12 @@ func _on_animation_finished(animation: StringName) -> void:
 		logo_finished.emit()
 	elif animation == &"title":
 		title_ready = true
-	elif animation == &"menu_open":
+
+
+func _on_menu_animation_finished(animation: StringName) -> void:
+	if animation == &"entrance":
 		menu_ready = true
+		menu_ready_changed.emit(true)
 
 
 func reset() -> void:
@@ -72,12 +85,15 @@ func reset() -> void:
 	_playing = ""
 	title_ready = false
 	menu_ready = false
+	menu_ready_changed.emit(false)
+	menu_count = 0
 	_player.stop()
+	_menu_player.stop()
 	_logo.hide()
 	_title_group.hide()
 	for image in _title_sprites: image.hide()
 	for label in _menu_labels: label.hide()
-	for item in $Menu.get_children(): item.hide()
+	for item in $Menu.get_children(): item.reset_menu()
 	$MenuDim.hide()
 	_fade_overlay.visible = false
 
@@ -96,6 +112,15 @@ func present(paint: Dictionary) -> void:
 	_menu_open = menu_open
 	if menu_open:
 		_menu_dimmed = true
+		if not menu_ready and not _menu_player.is_playing():
+			if bool(paint.get("skip_menu_entrance", false)):
+				_menu_player.play(&"settled")
+				_menu_player.advance(0)
+				menu_ready = true
+				menu_ready_changed.emit(true)
+			else:
+				_menu_player.play(&"entrance")
+				_menu_player.advance(0)
 	if scene == Runtime.LOGO:
 		_logo.show()
 		if _playing != "logo":
@@ -165,6 +190,7 @@ func _freeze_title_capture(viewport: SubViewport) -> void:
 func _render_menu(items: Array) -> void:
 	if not _menu_open:
 		return
+	var positions := [menu_y0, menu_y1, menu_y2, menu_y3, menu_y4]
 	for item_value: Variant in items:
 		if not item_value is Dictionary:
 			continue
@@ -173,7 +199,9 @@ func _render_menu(items: Array) -> void:
 		if index < 0 or index >= _menu_labels.size():
 			continue
 		var display := $Menu.get_child(index)
-		display.present(item, _menu_text[index], _title_textures[int(item.image)])
+		display.present(item, _menu_text[index], _title_textures[1])
+		display.set_menu_pose(positions[index], menu_opacity, index < menu_count,
+			bool(item.selected), menu_ready, _title_textures[0])
 
 
 func menu_regions(selection: int, coordinate_space: Node2D = null) -> Array[Dictionary]:

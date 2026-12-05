@@ -49,6 +49,40 @@ signal market_detail_closed
 var regions: Array[Dictionary] = []
 var last_error := ""
 
+func _presented_window() -> Control:
+	var closed_window: Control
+	for page: Node in _pages:
+		if page.is_visible_in_tree() and page.has_method("presentation_window"):
+			var window: Control = page.presentation_window()
+			if window.is_visible_in_tree():
+				return window
+			if window.phase == window.BoxPhase.CLOSED:
+				closed_window = window
+	return closed_window
+
+
+func presentation_state() -> Dictionary:
+	var state: Dictionary = $Dialogs.presentation_state()
+	var window := _presented_window()
+	if window != null:
+		state["window"] = window.presentation_phase()
+	if $Startup.visible:
+		state.merge($Startup.presentation_state())
+	return state
+
+
+## 快进仍推进实际页面的同一播放器，不创建替代时钟。
+func advance_presentations(delta: float) -> void:
+	var window := _presented_window()
+	if window != null:
+		window.advance_transition(delta)
+	$Dialogs.advance_presentations(delta)
+	advance_welcome(delta)
+
+
+func advance_welcome(delta: float) -> void:
+	$Startup.advance_welcome(delta)
+
 
 func _ready() -> void:
 	_region_buttons.activated.connect(_on_region_activated)

@@ -4,8 +4,28 @@ extends Node2D
 const TITLE_SHINE = preload("res://game/prime/title/title_item/title_shine.gdshader")
 const TITLE_GLEAM = preload("res://game/prime/title/title_item/title_gleam.webp")
 
-var _motion := Vector2.ZERO
 var _shine_material: ShaderMaterial
+var _base_y := 109.0
+var _selected := false
+var _interactive := false
+var _dark_texture: Texture2D
+var _bright_texture: Texture2D
+var bounce_offset := 12.0:
+	set(value):
+		bounce_offset = value
+		if is_node_ready():
+			_apply_position()
+var flash_phase := -1:
+	set(value):
+		flash_phase = value
+		if is_node_ready():
+			_shine_material.set_shader_parameter("phase", value)
+			$Shine.visible = value >= 0
+var selected_bright := false:
+	set(value):
+		selected_bright = value
+		if is_node_ready():
+			_apply_selection()
 
 
 func _ready() -> void:
@@ -18,24 +38,52 @@ func _ready() -> void:
 	$Shine.material = _shine_material
 	$Shine.hide()
 
-func present(item: Dictionary, text: String, texture: Texture2D) -> void:
-	# Native opening spread and selection bounce are offsets from the authored layout.
-	var next_motion := Vector2(float(item.x) - 200, float(item.y) - (52 + 28 * int(item.index)))
-	position += next_motion - _motion
-	_motion = next_motion
-	modulate.a = float(item.opacity)
-	$Image.texture = texture
-	$Shine.texture = texture
-	# 源码 `*p_n2` 每帧加一，n2=0..3 画闪光，第 4 帧起停止。
-	var phase := int(item.get("flash_phase", -1))
-	if _shine_material != null:
-		_shine_material.set_shader_parameter("phase", phase)
-	$Shine.visible = phase >= 0 and phase <= 3
+func present(_item: Dictionary, text: String, texture: Texture2D) -> void:
+	_dark_texture = texture
 	$Image.show()
 	$Label.text = text
 	$Label.show()
-	$Label.add_theme_color_override("font_color", Color.WHITE if int(item.image) == 0 else Color("#7b7b7b"))
-	show()
+	_apply_selection()
+
+
+func set_menu_pose(base_y: float, opacity: float, shown: bool, selected: bool,
+		interactive: bool, bright_texture: Texture2D) -> void:
+	_base_y = base_y
+	_bright_texture = bright_texture
+	var changed := selected != _selected or interactive != _interactive
+	_selected = selected
+	_interactive = interactive
+	visible = shown
+	modulate.a = opacity
+	if changed:
+		$AnimationPlayer.stop()
+		flash_phase = -1
+		selected_bright = false
+		if selected and interactive:
+			$AnimationPlayer.play(&"highlight")
+			$AnimationPlayer.advance(0)
+	_apply_position()
+	_apply_selection()
+
+
+func reset_menu() -> void:
+	$AnimationPlayer.stop()
+	_selected = false
+	_interactive = false
+	flash_phase = -1
+	selected_bright = false
+	hide()
+
+
+func _apply_position() -> void:
+	position = Vector2(200, _base_y + (11.0 - bounce_offset if _selected and _interactive else 0.0))
+
+
+func _apply_selection() -> void:
+	var bright := _selected and _interactive and selected_bright
+	$Image.texture = _bright_texture if bright else _dark_texture
+	$Shine.texture = $Image.texture
+	$Label.add_theme_color_override("font_color", Color.WHITE if bright else Color("#7b7b7b"))
 
 
 func hit_rect() -> Rect2:

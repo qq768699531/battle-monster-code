@@ -109,6 +109,10 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	return result
 
 
+func presentation_window() -> Control:
+	return window
+
+
 func present(paint: Dictionary) -> void:
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
@@ -123,7 +127,7 @@ func present(paint: Dictionary) -> void:
 		return
 	$Bounds.show()
 	window.show()
-	modulate.a = window.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	modulate.a = window.present_player_phase(state, false, self)
 	window.fit_overlay($Bounds, $Bounds/BodyClip)
 	$Bounds/Title.visible = true
 	var content := true

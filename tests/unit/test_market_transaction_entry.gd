@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Entry = preload("res://game/prime/entry/entry.gd")
-const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -257,6 +257,7 @@ func test_cancel_receipt_refresh_survives_the_next_tick_and_restores_input() -> 
 	context.key_repeat(TouchCode.Key.BACK, 1)
 	context.tick(0.2)
 	assert_eq(market.page, market.Page.SELL_LIST, "返回键先关闭成功提示，不透传给列表")
+	context.tick(0.0)
 	assert_eq(context.warning_kind, 0)
 	context.tick(0.2)
 	assert_eq(context.warning_kind, 0, "成功提示确认后不重复弹出")

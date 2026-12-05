@@ -53,6 +53,21 @@ func layout_geometry() -> Dictionary:
 func present(progress: Dictionary, slots: Array, selected: int, equipment: bool,
 		state: int, title: String, fraction := 0.0) -> void:
 	modulate.a = $Frame.present_timed_phase(state, fraction, false)
+	_present_content(progress, slots, selected, equipment, state, title)
+
+
+func presentation_window() -> Control:
+	return $Frame
+
+
+func present_player(progress: Dictionary, slots: Array, selected: int, equipment: bool,
+		state: int, title: String) -> void:
+	modulate.a = $Frame.present_player_phase(state, false, self)
+	_present_content(progress, slots, selected, equipment, state, title)
+
+
+func _present_content(progress: Dictionary, slots: Array, selected: int, equipment: bool,
+		state: int, title: String) -> void:
 	$Frame.fit_overlay($Bounds)
 	$Bounds/Title.text = title
 	$Bounds/Title.visible = true

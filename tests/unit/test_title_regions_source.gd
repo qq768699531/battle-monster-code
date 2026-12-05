@@ -1,7 +1,6 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 标题页的命中区由运行时自己产出（`title_runtime.prepare_paint`）：
-## 菜单未开时是一整块「TOUCH THE SCREEN」，开了才有逐项区域。
+## 菜单未开时命中区由运行时提供，菜单展开后由场景播放器与按钮实际位置共同决定。
 
 const TitleRuntime = preload("res://game/prime/title/title_runtime/title_runtime.gd")
 const PrimeRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
@@ -30,44 +29,56 @@ func test_closed_menu_is_one_full_screen_region() -> void:
 func test_title_prompt_fades_between_native_samples() -> void:
 	var overlay := TitleOverlay.instantiate()
 	add_child_autofree(overlay)
-	overlay.present({"scene": 10, "menu_open": false, "title_time_s": 0.875})
+	overlay.present({"scene": 10, "menu_open": false})
+	overlay._player.advance(0.875)
 	assert_true(overlay.prompt.visible)
 	assert_almost_eq(overlay.prompt.modulate.a, 0.125, 0.001)
-	overlay.present({"scene": 10, "menu_open": false, "title_time_s": 1.075})
+	overlay._player.advance(0.2)
 	assert_almost_eq(overlay.prompt.modulate.a, 0.875, 0.001)
+	overlay._player.advance(0.175)
+	assert_eq(overlay._player.current_animation, &"prompt_loop")
+	overlay._player.advance(0.1)
+	assert_almost_eq(overlay.prompt.modulate.a, 0.5, 0.001)
+	overlay.present({"scene": 10, "menu_open": false})
+	assert_eq(overlay._player.current_animation, &"prompt_loop", "重复绘制不能重启动画")
+	overlay.present({"scene": 10, "menu_open": true})
+	assert_false(overlay.prompt.visible)
+	overlay.present({"scene": 10, "menu_open": false})
+	overlay._player.advance(0.1)
+	assert_false(overlay.prompt.visible, "重新进入时先等待提示入场")
 
 
 func test_open_menu_exposes_item_regions_once_interactive() -> void:
-	var context := _context()
-	var title: RefCounted = TitleRuntime.new()
-	title.menu_open = true
-	var first: Dictionary = title.prepare_paint(context, 0.02)
-	assert_true(first.regions.is_empty(), "入场刚开始还没到可交互")
-	var regions: Array = []
-	for _step in range(30):
-		regions = title.prepare_paint(context, 0.02).regions
-	assert_eq(regions.size(), 5, "入场时间过去后五个菜单项各自命中")
+	var title = _menu_visual()
+	var paint := _menu_paint()
+	title.present(paint)
+	title._menu_player.advance(0.1)
+	title.present(paint)
+	assert_true(title.menu_regions(0).is_empty(), "入场刚开始还没到可交互")
+	assert_eq(title.get_node("Menu").get_children().filter(func(item: Node) -> bool:
+		return item.visible).size(), 1, "首个原生入场阶段只显示一项")
+	title._menu_player.advance(0.05)
+	title.present(paint)
+	assert_eq(title.get_node("Menu").get_children().filter(func(item: Node) -> bool:
+		return item.visible).size(), 5)
+	title._menu_player.advance(0.2)
+	title.present(paint)
+	assert_eq(title.menu_regions(0).size(), 5, "播放器结束后五个菜单项各自命中")
 
 
 func test_title_menu_entrance_uses_sine_interpolation() -> void:
-	for fraction in [0.25, 0.75]:
-		var title: RefCounted = TitleRuntime.new()
-		title.menu_open = true
-		title.menu_time_s = TitleRuntime.MENU_STEP_S * 3.0
-		var paint: Dictionary = title.prepare_paint(_context(), TitleRuntime.MENU_STEP_S * fraction)
-		var before: Array = TitleRuntime.title_layout(0, 3, 0).items
-		var after: Array = TitleRuntime.title_layout(0, 4, 0).items
-		var eased: float = (1.0 - cos(PI * fraction)) / 2.0
-		for index in range(5):
-			var expected := lerpf(float(before[index].y), float(after[index].y), eased)
-			assert_almost_eq(float(paint.items[index].y), expected, 0.001, "五个按钮都使用正弦缓动")
-		assert_true(paint.regions.is_empty(), "帧间插值不提前启用输入")
-	var title: RefCounted = TitleRuntime.new()
-	title.menu_open = true
-	title.menu_time_s = TitleRuntime.MENU_STEP_S * 2.0
-	var paint: Dictionary = title.prepare_paint(_context(), TitleRuntime.MENU_STEP_S * 0.25)
+	var title = _menu_visual()
+	title.present(_menu_paint())
+	title._menu_player.advance(0.1625)
+	var before: Array = TitleRuntime.title_layout(0, 3, 0).items
+	var after: Array = TitleRuntime.title_layout(0, 4, 0).items
+	var ys := [title.menu_y0, title.menu_y1, title.menu_y2, title.menu_y3, title.menu_y4]
 	var eased := (1.0 - cos(PI * 0.25)) / 2.0
-	assert_almost_eq(float(paint.items[0].opacity), lerpf(0.5, 1.0, eased), 0.001)
+	for index in range(5):
+		var first: Dictionary = before[index]
+		var second: Dictionary = after[index]
+		assert_almost_eq(float(ys[first.index]), lerpf(float(first.y), float(second.y), eased), 0.001)
+	assert_true(title.menu_regions(0).is_empty(), "帧间插值不提前启用输入")
 
 
 func test_escape_keeps_the_title_menu_open() -> void:
@@ -75,6 +86,7 @@ func test_escape_keeps_the_title_menu_open() -> void:
 	context.scene = RuntimeConstants.TITLE
 	context.key_down(TouchCode.Key.OK)
 	context.tick(0.5)
+	context.title_runtime.menu_interactive = true
 	context.key_up()
 	context.tick(0.0)
 	var event := InputEventKey.new()
@@ -84,6 +96,22 @@ func test_escape_keeps_the_title_menu_open() -> void:
 	var paint: Dictionary = context.tick(0.02).paint
 	assert_true(context.menu_open, "ESC 不应将主菜单退回点击进入画面")
 	assert_eq(paint.regions.size(), 5, "主菜单仍保留五个可交互的菜单项")
+
+
+func test_menu_input_waits_for_scene_entrance() -> void:
+	var context: RefCounted = PrimeRuntime.new()
+	context.scene = RuntimeConstants.TITLE
+	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.0)
+	context.key_repeat(TouchCode.Pad.DOWN, 1)
+	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.0)
+	assert_eq(context.scene, RuntimeConstants.TITLE)
+	assert_eq(context.selected, 0)
+	context.title_runtime.menu_interactive = true
+	context.key_repeat(TouchCode.Pad.DOWN, 1)
+	context.tick(0.0)
+	assert_eq(context.selected, 1)
 
 
 func test_title_loop_is_composited_and_captured_with_its_animation() -> void:
@@ -117,26 +145,42 @@ func test_title_loop_is_composited_and_captured_with_its_animation() -> void:
 ## 选中项的弹跳／闪光按 50 ms 一步走；关菜单再打开、从子页回标题都要从第 0 步重来
 ## （原生 `Prime_Title_mKeyPressed` 与 `PrimeCanvas_SetNext` 都清 `run_counter+4`）。
 func test_reopened_or_returned_menu_restarts_the_selected_item_flash() -> void:
-	var context := _context()
-	var title: RefCounted = TitleRuntime.new()
-	title.menu_open = true
-	var paint: Dictionary = {}
-	for _step in range(30):
-		paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
-	assert_eq(_selected_item(paint).get("flash_phase"), -1, "入场跑完后闪光已停")
-	title.menu_open = false
-	title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
-	title.dispatch(context, TouchCode.Key.OK)
-	for _step in range(TitleRuntime.MENU_INTERACTIVE_STEP + 1):
-		paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
-	assert_eq(_selected_item(paint).get("flash_phase"), 0, "重开后闪光从第 0 帧重新走")
-	title.skip_menu_entrance()
-	paint = title.prepare_paint(context, TitleRuntime.MENU_STEP_S)
-	assert_eq(_selected_item(paint).get("flash_phase"), 0, "从子页回标题同样重走")
+	var title = _menu_visual()
+	var paint := _menu_paint()
+	title.present(paint)
+	title._menu_player.advance(0.35)
+	title.present(paint)
+	var selected = title.get_node("Menu/Item0")
+	selected.get_node("AnimationPlayer").advance(0.2)
+	assert_eq(selected.flash_phase, -1, "闪光结束")
+	title.present({"scene": PrimeRuntime.SETTINGS, "menu_open": true, "items": []})
+	paint["skip_menu_entrance"] = true
+	title.present(paint)
+	assert_true(title.menu_ready, "返回标题立即恢复菜单输入")
+	assert_eq(title.menu_count, 5, "返回标题显示全部菜单项")
+	assert_eq(title.menu_y0, 52.0, "返回标题使用场景中的最终菜单位置")
+	assert_eq(title.menu_y4, 164.0, "返回标题使用场景中的最终菜单位置")
+	assert_eq(title.menu_opacity, 1.0, "返回标题使用场景中的最终透明度")
+	selected.get_node("AnimationPlayer").advance(0.001)
+	assert_eq(selected.flash_phase, 0, "从子页回标题重走闪光")
+	selected.get_node("AnimationPlayer").advance(0.1)
+	title.present(paint)
+	assert_eq(selected.flash_phase, 2, "重复绘制不重启选中动画")
+	paint.items = TitleRuntime.title_layout(1, 7, 4).items
+	title.present(paint)
+	var next = title.get_node("Menu/Item1")
+	next.get_node("AnimationPlayer").advance(0.001)
+	assert_eq(next.flash_phase, 0, "切换选中项从首个闪光关键帧开始")
 
 
-func _selected_item(paint: Dictionary) -> Dictionary:
-	for item: Dictionary in paint.items:
-		if bool(item.selected):
-			return item
-	return {}
+func _menu_visual() -> Node:
+	var title = TitleVisual.instantiate()
+	add_child_autofree(title)
+	title._menu_text.assign(["0", "1", "2", "3", "4"])
+	title._title_textures.assign([GradientTexture2D.new(), GradientTexture2D.new()])
+	return title
+
+
+func _menu_paint() -> Dictionary:
+	return {"scene": PrimeRuntime.TITLE, "menu_open": true,
+		"items": TitleRuntime.title_layout(0, 7, 4).items}

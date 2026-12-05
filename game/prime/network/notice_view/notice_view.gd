@@ -127,6 +127,10 @@ func notice_resource(target: int) -> Dictionary:
 		"wait_text": _text(Msg.Id.NETWORK_CONNECTING)}
 
 
+func presentation_window() -> Control:
+	return $Frame
+
+
 func present(paint: Dictionary) -> void:
 	var state: int = paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)
 	var network: bool = paint.scene == C.NETWORK
@@ -146,7 +150,7 @@ func present(paint: Dictionary) -> void:
 	var panel := UI.control_rect($MenuGeometry) if network and paint.get("network_menu_open", false) and \
 		not paint.get("network_battle_zone", false) else _frame_rect
 	$Frame.window_size = Vector2i(panel.size)
-	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	modulate.a = $Frame.present_player_phase(state, false, self)
 	if _battle_zone != null:
 		_battle_zone.set_window_frame($Frame, modulate.a)
 	var rect: Rect2 = $Frame.window_rect()

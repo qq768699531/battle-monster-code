@@ -5,7 +5,7 @@ extends Control
 ## 环境设定页：原生 Box4 窗框、五行选项与标题／页脚。
 ##
 ## 窗口主体复用 `components/window_transition.tscn`：正文尺寸由场景里的 `window.window_size`
-## （原生 228×208）声明，paint 的 `window_state` 触发公共开合动画。标题在 `Bounds` 里，
+## （原生 228×208）声明，paint 携带公共场景播放器的开合轨道值。标题在 `Bounds` 里，
 ## 选项行按正文内框裁切；页脚独立于正文裁切区，跟随窗口底部移动。
 ## 页脚 OK／BACK 图标本身就是原生的窗口内按键行（`Menu_win_Box_DrawKeyInfo`），只有
 ## paint 里的 `settings_touch_style` 含 `Mask.WINDOW_KEYS` 时才画；游戏内 OPTION 的 style 35
@@ -32,9 +32,6 @@ var _active_arrows: Array[Texture2D] = []
 var _inactive_arrows: Array[Texture2D] = []
 var _touch_panel: Array[Dictionary] = []
 var _catalog: Object
-## 上一帧的 `window_state`：开／关只在跨过 0 的那一帧播一次动画。
-var _window_state := PrimeLayout.WINDOW_PHASE.HIDDEN
-
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
@@ -98,26 +95,22 @@ func _touch_style(paint: Dictionary) -> int:
 	return int(paint.get("settings_touch_style", TouchControls.Style.PRIME_WINDOW))
 
 
+func presentation_window() -> Control:
+	return window
+
+
 func present(paint: Dictionary) -> void:
 	var state: int = int(paint.get("window_state", PrimeLayout.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == SCENE and state not in [PrimeLayout.WINDOW_PHASE.CLOSED, PrimeLayout.WINDOW_PHASE.HIDDEN]
 	if not visible:
 		return
-	# 开合完全交给通用窗口自己的动画：相位、内容显隐与淡入都在 `open`／`close` 轨道里，
-	# 页面只决定什么时候开、什么时候关；不手写 `Content.visible`。
-	var opening: bool = state > PrimeLayout.WINDOW_PHASE.HIDDEN and _window_state <= PrimeLayout.WINDOW_PHASE.HIDDEN
-	var closing: bool = state < PrimeLayout.WINDOW_PHASE.HIDDEN and _window_state >= PrimeLayout.WINDOW_PHASE.HIDDEN
-	_window_state = state
-	if opening:
-		window.open_window()
-	elif closing:
-		window.close_window()
+	window.present_player_phase(state)
 	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.SETTINGS_TITLE))
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
 	$Window/Content/Body/Accept.visible = window_keys
 	$Window/Content/Body/Back.visible = window_keys
 	# 行文字每帧都填：首次打开的第一帧就得有字，不能等相位爬满 4（那时窗已经淡入了）。
-	# 内容什么时候真正露出来交给窗的 `open`／`close` 轨道，页面不按相位扣文字。
+	# 内容显隐由窗口组件根据播放器的相位处理，页面不按相位扣文字。
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
 		_rows.get_child(index).present(index, paint.settings, selected,

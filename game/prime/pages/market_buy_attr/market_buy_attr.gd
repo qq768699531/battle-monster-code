@@ -50,6 +50,10 @@ func layout_geometry() -> Dictionary:
 	return {"panel": area, "cells": mastery.slot_rects(), "footers": footers}
 
 
+func presentation_window() -> Control:
+	return $Mastery.window
+
+
 func present(paint: Dictionary) -> void:
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
@@ -72,7 +76,7 @@ func present(paint: Dictionary) -> void:
 	elif attr != _shown_attr:
 		_shown_attr = attr
 		mastery.call("select", attr)
-	mastery.call("set_phase", state, float(paint.get("window_phase_fraction", 0.0)))
+	mastery.window.present_player_phase(state)
 	mastery.window.fit_overlay($Bounds)
 	$Bounds/Accept.visible = true
 	$Bounds/Back.visible = true

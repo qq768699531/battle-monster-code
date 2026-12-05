@@ -3,10 +3,12 @@ extends "res://tests/unit/gut_case.gd"
 const SettingsScene = preload("res://game/prime/settings/settings_view/settings_view.tscn")
 const SettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
+const Context = preload("res://game/prime/data/runtime_state/runtime_state.gd")
 
 
-func _present(view: Control, state: int) -> void:
-	view.present({"scene": 12, "window_state": state, "settings": SettingsStore.load_settings(),
+func _present(view: Control, context: RefCounted) -> void:
+	view.present({"scene": 12, "window_state": context.window_state,
+		"settings": SettingsStore.load_settings(),
 		"settings_selected": 0, "settings_touch_style": TouchControls.Style.PRIME_WINDOW})
 
 
@@ -16,7 +18,9 @@ func test_first_frame_fills_row_text() -> void:
 	add_child_autofree(view)
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
 	assert_true(view.configure(catalog), "设定页配置成功")
-	_present(view, 1)
+	var context := Context.new()
+	context.window_state = 1
+	_present(view, context)
 	var caption = view.get_node("Window/Content/BodyClip/Rows/Row0/Content/Caption")
 	assert_true(view.window.is_transitioning(), "首帧就开始播通用窗口的 open 动画")
 	assert_eq([view.window.get_node("Bounds/Title").text, caption.text], ["环境设定", "速度"],
@@ -30,9 +34,11 @@ func test_open_phase_shows_window_content() -> void:
 	add_child_autofree(view)
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
 	view.configure(catalog)
-	_present(view, 4)
-	# 动画 0.15 s；用例里直接推到尾，不真等——内容显隐就在这条轨道上。
-	(view.window.get_node("AnimationPlayer") as AnimationPlayer).advance(0.2)
+	var context := Context.new()
+	context.window_state = 1
+	_present(view, context)
+	view.window.advance_transition(0.2)
+	_present(view, context)
 	var body: Control = view.get_node("Window/Content/Body")
 	assert_eq([view.window.get_node("Content").visible, body.mouse_filter],
 		[true, Control.MOUSE_FILTER_IGNORE], "开窗后内容可见，且整页不吃鼠标")
@@ -43,8 +49,9 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	add_child_autofree(view)
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
 	assert_true(view.configure(catalog))
-	_present(view, 1)
-	var player := view.window.get_node("AnimationPlayer") as AnimationPlayer
+	var context := Context.new()
+	context.window_state = 1
+	_present(view, context)
 	var body := view.get_node("Window/Content/Body") as Control
 	var accept := view.get_node("Window/Content/Body/Accept") as Control
 	var row := view.get_node("Window/Content/BodyClip/Rows/Row0") as Node2D
@@ -59,21 +66,26 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	assert_true(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
 	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 40.0, 0.01)
-	player.advance(0.1)
+	view.window.advance_transition(0.1)
+	_present(view, context)
 	assert_almost_eq(body_clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
-	player.advance(0.05)
+	view.window.advance_transition(0.05)
+	_present(view, context)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
-	_present(view, -1)
+	context.window_state = -1
+	_present(view, context)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
-	player.advance(0.075)
+	view.window.advance_transition(0.075)
+	_present(view, context)
 	assert_almost_eq(body_clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
-	player.advance(0.075)
+	view.window.advance_transition(0.075)
+	_present(view, context)
 	assert_false(body.is_visible_in_tree())

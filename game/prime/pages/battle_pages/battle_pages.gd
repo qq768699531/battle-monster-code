@@ -133,6 +133,10 @@ static func _has_extra(paint: Dictionary, page: int, entries: Array) -> bool:
 			[Runtime.Page.HOME, Runtime.Page.RANKED, Runtime.Page.CHALLENGE, Runtime.Page.LOG])
 
 
+func presentation_window() -> Control:
+	return $Frame
+
+
 func present(paint: Dictionary) -> void:
 	var page := int(paint.get("network_battle_page", 0))
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
@@ -154,7 +158,7 @@ func present(paint: Dictionary) -> void:
 		title_id = {Runtime.Page.HOME: 234, Runtime.Page.RANKED: 235, Runtime.Page.FRIENDLY: 236,
 			Runtime.Page.CHALLENGE: 237, Runtime.Page.LOG: 238}.get(source, 234)
 	$Bounds/Title.text = _catalog.text_message(Msg.SOURCE, title_id)
-	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	modulate.a = $Frame.present_player_phase(state, false, self)
 	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
 	$Bounds/Title.visible = true
 	var content := true

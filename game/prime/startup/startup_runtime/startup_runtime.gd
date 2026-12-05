@@ -7,11 +7,6 @@ extends RefCounted
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
-## 欢迎页进度条的满格时长（毫秒）：`Prime_NotMem_mPaint@0x6A53C:12,20` 的 `3000`。
-## 超过它改画 `Menu_win_Box2_DrawOk@0x4B11C`，`Prime_NotMem_mKeyPressed@0x6ADA0:3` 也在这之后才认确定键。
-const PROGRESS_FULL_MS := 3000
-
-var startup_elapsed_ms := 0.0
 var storage_check_pending := false
 ## `logo` 动画播完了。由 `entry` 收到 `title_visual.logo_finished` 后置位，下一帧 `run()` 消费。
 ## LOGO 的时长只存在动画里，这里只等这一声。
@@ -22,7 +17,8 @@ func start(context: RefCounted) -> void:
 	context.scene = C.INIT
 	context.window_state = 0
 	context.modal_state = 0
-	startup_elapsed_ms = 0.0
+	context.startup_progress = 0.0
+	context.startup_ready = false
 	storage_check_pending = false
 	context._clear_input()
 	logo_finished = false
@@ -54,7 +50,6 @@ func run(context: RefCounted, effects: Array[Dictionary]) -> bool:
 		# （`Prime_NotMem_*`，文案 562／563 是汉化组名单），计时满 3 秒按确定键才进状态 4（NetDsp）。
 		# 所以这条跳转保持无条件。
 		context.scene = C.NOT_MEM
-		startup_elapsed_ms = 0.0
 		context._clear_input()
 	if context.scene == C.NET_DSP and not storage_check_pending:
 		storage_check_pending = true

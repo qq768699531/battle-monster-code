@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 未知岛功能模块：状态机（原生 Online_Unknown_List/Target/Favorite/Log）、编号格式、
 ## 等级换算与页面几何。
 
-const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Context = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
@@ -534,7 +534,8 @@ func test_island_pages_configure_and_present() -> void:
 		var page: Node = load(str(pair[0])).instantiate()
 		add_child_autofree(page)
 		assert_true(page.configure(catalog), "%s 装得上资源：%s" % [pair[0], page.last_error])
-		var paint := {"scene": 15, "window_state": 4, "network_island_open": true,
+		var paint := {"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
+			"window_transition_alpha": 1.0, "network_island_open": true,
 			"network_island_page": int(pair[1]), "network_island_my": entry,
 			"network_island_target": entry, "network_island_favorites": [entry],
 			"network_island_logs": [entry]}
@@ -545,7 +546,7 @@ func test_island_pages_configure_and_present() -> void:
 		var original_size := body.size
 		for state in [2, -2]:
 			paint.window_state = state
-			paint.window_phase_fraction = 0.5
+			paint.window_geometry_phase = 2.5
 			page.present(paint)
 			var frame: Control = page.get_node("Frame")
 			assert_true(clip.clip_contents)
@@ -562,10 +563,12 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 	add_child_autofree(page)
 	assert_true(page.configure(catalog), "喜欢页装得上资源")
 	var entry := {"id": THEIR_ID, "level": 4, "visits": 2, "my_visits": 1}
-	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
+	page.present({"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
+		"window_transition_alpha": 1.0, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry]})
 	assert_false(page.get_node("TouchNumberPad").visible, "浏览态不显示数字键盘")
-	page.present({"scene": 15, "window_state": 4, "network_island_open": true,
+	page.present({"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
+		"window_transition_alpha": 1.0, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry],
 		"network_island_input": true, "network_island_input_text": "9999999999"})
 	assert_true(page.get_node("TouchNumberPad").visible, "输入态显示数字键盘")

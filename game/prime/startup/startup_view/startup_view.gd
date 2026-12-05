@@ -24,12 +24,36 @@ extends Node2D
 
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-const StartupRuntime = preload("res://game/prime/startup/startup_runtime/startup_runtime.gd")
 
 ## 原生 `Prime_NotMem_mPaint@0x6A53C:7-8` 的 `JC_fxt2Return(562)`／`(563)`；
 ## `Prime_NotSpace_mPaint@0x6925C:7-8` 的 `(361)`／`(362)`。记录号统一在 `Msg.Id`。
 @export var center := Vector2.ZERO
 var _catalog: Object
+var startup_progress := 0.0:
+	set(value):
+		startup_progress = value
+var startup_ready := false
+@onready var welcome_player: AnimationPlayer = $WelcomePlayer
+
+
+func start_welcome() -> void:
+	startup_ready = false
+	welcome_player.stop()
+	welcome_player.play(&"welcome")
+	welcome_player.advance(0.0)
+
+
+func advance_welcome(delta: float) -> void:
+	if welcome_player.is_playing():
+		welcome_player.advance(delta)
+
+
+func _welcome_finished(_animation: StringName) -> void:
+	startup_ready = true
+
+
+func presentation_state() -> Dictionary:
+	return {"startup_progress": startup_progress, "startup_ready": startup_ready}
 
 
 func configure(catalog: Object) -> bool:
@@ -60,16 +84,19 @@ func startup_layout(paint: Dictionary) -> Dictionary:
 
 
 func present(paint: Dictionary) -> void:
+	var was_visible := visible
 	visible = paint.scene in [C.NOT_MEM, C.NOT_SPACE]
 	if not visible:
 		return
+	if not was_visible and paint.scene == C.NOT_MEM:
+		start_welcome()
 	var layout := startup_layout(paint)
 	$Content.position = layout.rect.position
 	$Content.size = layout.rect.size
 	$Content/Heading.text = _text(_title_id(paint.scene))
 	$Content/Lines.present(layout.lines)
-	$Content/Footer.present(int(paint.startup_elapsed_ms),
-		paint.scene == C.NOT_MEM and paint.startup_elapsed_ms <= StartupRuntime.PROGRESS_FULL_MS,
+	$Content/Footer.present(startup_progress,
+		paint.scene == C.NOT_MEM and not startup_ready,
 		_text(Msg.Id.CONFIRM_OK),
 		float(paint.get("startup_load_ratio", 1.0)))
 
@@ -85,6 +112,6 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not visible:
 		return result
-	if paint.scene == C.NOT_SPACE or paint.startup_elapsed_ms > StartupRuntime.PROGRESS_FULL_MS:
+	if paint.scene == C.NOT_SPACE or startup_ready:
 		result.append(Layout._region(TouchCode.Key.OK, okay_rect(paint)))
 	return result

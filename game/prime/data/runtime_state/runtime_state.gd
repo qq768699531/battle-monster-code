@@ -86,16 +86,22 @@ var menu_open: bool:
 var modal_selection := 1
 
 ## 窗口开合相位：正值 1..4 展开、负值 -1..-4 收起（0 = 没有窗口）。
-## 相位由时间推进（`advance_phases`），不再按逻辑帧数；原生一步 50 ms 在这里是常量。
+## 相位由实际页面播放器回传；逻辑层只保存状态，不创建或推进演出节点。
+
 var window_state: int:
 	get: return _window_state
 	set(value):
 		_window_state = value
-		if absi(value) == 1:
-			_window_time_s = 0.0
+		_window_request = value
+		_window_request_pending = true
 
 
-var warning_state := 0
+var warning_state: int:
+	get: return _warning_state
+	set(value):
+		_warning_state = value
+		_warning_request = value
+		_warning_request_pending = true
 
 var page_scroll: int:
 	get: return text_page_runtime.page_scroll
@@ -109,9 +115,8 @@ var network_entry_request: bool:
 	set(value): network_runtime.network_entry_request = value
 
 
-var startup_elapsed_ms: float:
-	get: return startup_runtime.startup_elapsed_ms
-	set(value): startup_runtime.startup_elapsed_ms = value
+var startup_progress := 0.0
+var startup_ready := false
 
 ## 欢迎页进度条读的真实预载进度（0–1）：`entry.gd` 每帧从 `StartupPreload.ratio()` 写入。
 ## 原生 `Menu_win_Box2_DrawPROGRESS@0x4AEF8:77` 只有计时，这里多留一份真实进度当上限。
@@ -131,8 +136,8 @@ var modal_state: int:
 	get: return _modal_state
 	set(value):
 		_modal_state = value
-		if absi(value) == 1:
-			_modal_time_s = 0.0
+		_modal_request = value
+		_modal_request_pending = true
 
 
 var network_result: Dictionary:
@@ -169,18 +174,35 @@ var network_battle_stats: Dictionary:
 	get: return battle_zone_runtime.network_battle_stats
 	set(value): battle_zone_runtime.network_battle_stats = value
 
-## 相位计时（秒）：每段动画从 ±1 相位开始计时，按 `PHASE_STEP_S` 走一步。
 var _window_state := WindowPhase.HIDDEN
 var _modal_state := 0
-var _window_time_s := 0.0
-var _modal_time_s := 0.0
-const PHASE_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
-
-
-func window_phase_fraction() -> float:
-	if _window_state == WindowPhase.HIDDEN or absi(_window_state) >= WindowPhase.STABLE:
-		return 0.0
-	return clampf(_window_time_s / PHASE_STEP_S - float(absi(_window_state) - WindowPhase.BAR_FADED), 0.0, 1.0)
+var _warning_state := 0
+var _window_request := 0
+var _modal_request := 0
+var _warning_request := 0
+var _window_request_pending := false
+var _modal_request_pending := false
+var _warning_request_pending := false
+## 只消费页面播放器的状态；未交给页面的新播放请求不能被旧状态覆盖。
+func apply_presentation(state: Dictionary) -> void:
+	if state.has("window"):
+		var sample: Vector2i = state.window
+		if not _window_request_pending or _window_request == sample.y:
+			_window_state = sample.x
+			_window_request_pending = false
+	if state.has("modal"):
+		var sample: Vector2i = state.modal
+		if not _modal_request_pending or _modal_request == sample.y:
+			_modal_state = sample.x
+			_modal_request_pending = false
+	if state.has("warning"):
+		var sample: Vector2i = state.warning
+		if not _warning_request_pending or _warning_request == sample.y:
+			_warning_state = sample.x
+			_warning_request_pending = false
+	if state.has("startup_progress"):
+		startup_progress = state.startup_progress
+		startup_ready = state.startup_ready
 
 ## 模态框收框相位（−4）只在这里归零，由 `tick` 在跑完全部页的 `run()` 之后调用。
 ## 各页在自己的 `run()` 里看到 −4 时只清自己的子状态（存档页的 `slot_substate`、未知岛的
@@ -189,19 +211,6 @@ func window_phase_fraction() -> float:
 func close_modal_phase() -> void:
 	if _modal_state == -4:
 		_modal_state = 0
-
-
-## 每帧推进窗口／模态框／栏位弹跳的相位：相位由秒数算出来，不按逻辑帧数累加。
-func advance_phases(delta: float) -> void:
-	_window_time_s += delta
-	if _window_state != WindowPhase.HIDDEN and absi(_window_state) < WindowPhase.STABLE:
-		var window_step := clampi(WindowPhase.BAR_FADED + int(_window_time_s / PHASE_STEP_S),
-			WindowPhase.BAR_FADED, WindowPhase.STABLE)
-		_window_state = window_step if _window_state > WindowPhase.HIDDEN else -window_step
-	_modal_time_s += delta
-	if _modal_state != 0 and absi(_modal_state) < 4:
-		var modal_step := clampi(1 + int(_modal_time_s / PHASE_STEP_S), 1, 4)
-		_modal_state = modal_step if _modal_state > 0 else -modal_step
 
 
 var _keys: Array[int] = []

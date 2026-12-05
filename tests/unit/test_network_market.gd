@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 精灵市场模块（原生 `Online_Auction_List`／`Sell_Item`／`Buy_Attr`／`Buy_Kind`／`Buy_List`／
 ## `Sell_List` 六页）：状态机、买卖对存档的改动与页面几何。
 
-const Context = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Context = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuView = preload("res://game/prime/pages/market_view/market_view.gd")
 const SellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
@@ -493,14 +493,17 @@ func test_sell_page_reuses_the_complete_monster_picker() -> void:
 	var equip_regions: Array = page.regions(paint).filter(func(region: Dictionary) -> bool:
 		return region.key == SellItemView.EQUIPMENT_KEY)
 	assert_eq(equip_regions.size(), 1, "EQUIP 按钮由页面提供单一命中区")
+	paint.window_state = 1
+	page.present(paint)
+	var frame: Control = page.presentation_window()
+	frame.advance_transition(0.0625)
 	paint.window_state = 2
-	paint.window_phase_fraction = 0.25
 	page.present(paint)
-	var opening: float = page.picker.get_node("Frame").window_rect().size.y
+	var opening: float = frame.window_rect().size.y
 	assert_true(page.picker.party_page.visible, "选择窗打开期间正文随窗裁切")
-	paint.window_phase_fraction = 0.75
+	frame.advance_transition(0.025)
 	page.present(paint)
-	assert_gt(page.picker.get_node("Frame").window_rect().size.y, opening,
+	assert_gt(frame.window_rect().size.y, opening,
 		"选择窗跟随公共动画连续展开")
 	await _close_page(page)
 
@@ -604,7 +607,8 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	add_child_autofree(page)
 	assert_true(bool(page.configure(AssetCatalog)), "属性页装资源")
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 2,
-		"window_state": 4, "network_market_attr": 3, "network_market_waiting": false}
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_attr": 3, "network_market_waiting": false}
 	page.present(paint)
 	var mastery: Control = page.get_node("Mastery")
 	assert_true(mastery.visible, "复用组件在页面上显示")
@@ -621,7 +625,7 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 		"正文重挂前后的命中区一致")
 	for state in [2, -2]:
 		paint.window_state = state
-		paint.window_phase_fraction = 0.5
+		paint.window_geometry_phase = 2.5
 		page.present(paint)
 		var frame: Control = mastery.get_node("Window")
 		var clip: Control = frame.get_node("Content/BodyClip")
@@ -631,7 +635,8 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	# 选中别的属性后，上一格必须重新置灰：`set_running(..., reset_pose)` 的 seek 会把 ANI 轨里
 	# 的材质写回来，盖掉刚设的灰度（会看到旧选中格仍是彩色）。
 	page.present({"scene": 15, "network_market_open": true, "network_market_page": 2,
-		"window_state": 4, "network_market_attr": 4, "network_market_waiting": false})
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_attr": 4, "network_market_waiting": false})
 	await get_tree().process_frame
 	var old_slot: Control = mastery.get_node("Window/Content/BodyClip/Body/MasteryPage/Row3")
 	var portrait: Node2D = old_slot.get_node("Clip/Portrait")
@@ -656,7 +661,8 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 	for index in range(17):
 		rows.append({"species": species, "price": 0, "has_listing": false})
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 3,
-		"window_state": 4, "network_market_attr": 1, "network_market_kind_scroll": 1,
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_attr": 1, "network_market_kind_scroll": 1,
 		"network_market_kind_selected": 2, "network_market_kind_cursor": 3,
 		"network_market_kind_rows": rows, "network_market_waiting": false}
 	page.present(paint)
@@ -695,7 +701,8 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 	add_child_autofree(buy)
 	assert_true(bool(buy.configure(AssetCatalog)), "购买列表装资源")
 	buy.present({"scene": 15, "network_market_open": true, "network_market_page": 4,
-		"window_state": 4, "network_market_rows": [listing, listing],
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_rows": [listing, listing],
 		"network_market_row_selected": 1, "network_market_row_cursor": 6,
 		"network_market_total": 12, "network_market_page_index": 2,
 		"network_market_page_count": 3, "network_market_sort": 2,
@@ -711,7 +718,8 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 	add_child_autofree(sell)
 	assert_true(bool(sell.configure(AssetCatalog)), "出售列表装资源")
 	sell.present({"scene": 15, "network_market_open": true, "network_market_page": 5,
-		"window_state": 4, "network_market_mine_rows": [listing, listing],
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_mine_rows": [listing, listing],
 		"network_market_mine_selected": 0, "network_market_mine_cursor": 1,
 		"network_market_mine_total": 7, "network_market_mine_page_index": 1,
 		"network_market_mine_page_count": 2, "network_market_money": 100,
@@ -734,7 +742,8 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 	listings[1].status = "sold"
 	listings[1].buyer = "buyer"
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 5,
-		"window_state": 4, "network_market_mine_rows": listings,
+		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
+		"network_market_mine_rows": listings,
 		"network_market_mine_selected": 0, "network_market_money": 1275}
 	sell.present(paint)
 	await get_tree().process_frame
@@ -885,7 +894,8 @@ func test_clicking_a_far_kind_row_jumps_directly() -> void:
 ## 每个页面都能装资源并画一帧：节点路径、文案与开合相位的下限。
 func test_pages_present_a_frame_without_missing_nodes() -> void:
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 0,
-		"network_detail": false, "window_state": 4, "network_market_selected": 0,
+		"network_detail": false, "window_state": 4, "window_geometry_phase": 4.0,
+		"window_transition_alpha": 1.0, "network_market_selected": 0,
 		"network_market_money": 120, "network_market_waiting": false,
 		"network_market_sell_substate": 2, "network_market_sell_price_open": true,
 		"network_market_sell_confirming": true, "network_market_sell_price": 150,
@@ -919,7 +929,7 @@ func test_pages_present_a_frame_without_missing_nodes() -> void:
 			var original_size := body.size
 			for state in [2, -2]:
 				paint.window_state = state
-				paint.window_phase_fraction = 0.5
+				paint.window_geometry_phase = 2.5
 				page.present(paint)
 				var frame: Control = page.get_node("Frame")
 				assert_true(clip.clip_contents)
@@ -928,7 +938,7 @@ func test_pages_present_a_frame_without_missing_nodes() -> void:
 				assert_eq(body.size, original_size, "正文尺寸在开合时不应改变")
 				assert_eq(page.get_node("Bounds/Back").get_parent(), page.get_node("Bounds"))
 			paint.window_state = 4
-			paint.window_phase_fraction = 0.0
+			paint.window_geometry_phase = 4.0
 		await _close_page(page)
 
 

@@ -2,8 +2,8 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 ## 标题选单的状态机：场景切换、动画相位、请求与提示。
 ## 不含绘制；视图由 PrimeView 与各 *_view 消费。
 ##
-## 时钟：`tick(delta)` 每帧跑一次，按键队列当帧处理，不再有逻辑帧节流；画面时序（标题入场、
-## 菜单展开、窗口开合）在各视图的场景动画里，运行时只消费它们的完成信号。这里没有暂停位：
+## `tick(delta)` 只处理逻辑与按键；演出由实际页面播放器自行推进，入口只回传播放状态。
+## 这里没有暂停位：
 ## 窗口失焦只调 `release_input()` 丢掉按住的键，计时照走（切后台冻结是 OS 的事，不进游戏逻辑）。
 ## 请求队列也接收两帧之间的异步回包；tick 取出后才清空，不能在帧开始时丢弃尚未交给宿主的请求。
 
@@ -11,9 +11,6 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
-
-## 警告框阶段计时（秒）：±1 相位重新开始计。
-var _warning_time_s := 0.0
 
 ## 环境设定页底部的形态由原生 `EFC_mainTouchSTYLE` 决定：Prime 画布的 4131 让
 ## `Menu_win_Box_DrawKeyInfo` 画窗口内 OK／BACK，游戏内 OPTION 层 4 的 35 只留摇杆与 OK／CLR。
@@ -90,10 +87,6 @@ func tick(delta: float) -> Dictionary:
 	if not is_finite(delta) or delta < 0.0:
 		push_error("Prime runtime delta must be finite and nonnegative.")
 		return {}
-	if scene == NOT_MEM:
-		# `PrimeCanvas_mRun@0x6A5F4:10` 每帧累加状态计时（`PrimeCanvas_SetNext@0x6A640:33` 换状态时清零），
-		# 欢迎页拿它当进度条与「确定键是否生效」的门槛（`Prime_NotMem_mPaint@0x6A53C:12`）。
-		startup_elapsed_ms += delta * 1000.0
 
 	var elapsed_ms := delta * 1000.0
 	while not _keys.is_empty():
@@ -114,17 +107,11 @@ func tick(delta: float) -> Dictionary:
 
 	# 模态框收框（−4 → 0）必须在各页的 `run()` 之后统一收尾：见 `runtime_state.close_modal_phase`。
 	close_modal_phase()
-	advance_phases(delta)
 	var paint := _paint(delta)
 	if warning_kind != 0:
 		paint["warning_kind"] = warning_kind
 		paint["warning_state"] = warning_state
 		paint["warning_text"] = warning_text
-		# 警告框的阶段按时间推进（原生逐帧节拍 = 50 ms 一步），同一次 tick 内不重复走。
-		_warning_time_s += delta
-		if absi(warning_state) < 4 and warning_state != 0:
-			var warning_step := clampi(1 + int(_warning_time_s / PHASE_STEP_S), 1, 4)
-			warning_state = warning_step if warning_state > 0 else -warning_step
 		if warning_state == -4:
 			warning_kind = 0
 			warning_state = 0
@@ -205,11 +192,9 @@ func _dispatch_key(raw_key: int) -> void:
 	if warning_kind > 0:
 		if warning_state > 0 and normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 			warning_state = -1
-			_warning_time_s = 0.0
 		return
 	if scene == NOT_MEM:
-		# `Prime_NotMem_mKeyPressed@0x6ADA0:3-7`：计时过 3000 ms 后确定键才进状态 4（NetDsp）。
-		if normalize_key(raw_key) == TouchCode.Key.OK and startup_elapsed_ms > StartupRuntime.PROGRESS_FULL_MS:
+		if normalize_key(raw_key) == TouchCode.Key.OK and startup_ready:
 			scene = NET_DSP
 			_clear_input()
 		return
@@ -258,7 +243,6 @@ func set_warning(kind: int, text: String = "") -> void:
 	warning_kind = kind
 	warning_text = text
 	warning_state = 1
-	_warning_time_s = 0.0
 	_clear_input()
 
 
@@ -278,21 +262,18 @@ func _paint(delta: float) -> Dictionary:
 	var items: Array[Dictionary] = []
 	var regions: Array[Dictionary] = []
 	var slot_positions := slot_runtime.positions(self)
-	var title_time_s := 0.0
 	if scene == TITLE:
 		var title_paint := title_runtime.prepare_paint(self, delta)
 		items.assign(title_paint.items)
 		regions.assign(title_paint.regions)
-		title_time_s = float(title_paint.get("title_time_s", 0.0))
 	var paint := {
 		"scene": scene,
-		"title_time_s": title_time_s,
 		"menu_open": menu_open,
+		"skip_menu_entrance": title_runtime.skip_entrance,
 		"selected": selected,
 		"save_slot_selected": save_slot_selected,
 		"save_slots": save_slots.duplicate(),
 		"slot_positions": slot_positions,
-		"window_phase_fraction": window_phase_fraction(),
 		"items": items,
 		"regions": regions,
 		"settings": {},
@@ -300,7 +281,8 @@ func _paint(delta: float) -> Dictionary:
 		"settings_touch_style": settings_touch_style,
 	}
 	if scene in [NOT_MEM, NOT_SPACE]:
-		paint["startup_elapsed_ms"] = startup_elapsed_ms
+		paint["startup_progress"] = startup_progress
+		paint["startup_ready"] = startup_ready
 		paint["startup_load_ratio"] = startup_load_ratio
 	if scene == SETTINGS:
 		settings_runtime.paint_page(self, paint)

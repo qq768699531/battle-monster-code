@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/prime/startup/startup_view/startup_view.gd" id="1"]
 
@@ -10,10 +10,30 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/startup/startup_footer/startup_footer.tscn" id="5"]
 
+[sub_resource type="Animation" id="Welcome"]
+resource_name = "welcome"
+length = 3.001
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:startup_progress")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 3, 3.001),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="WelcomeLibrary"]
+_data = {&"welcome": SubResource("Welcome")}
+
 [node name="Startup" type="Node2D"]
 script = ExtResource("1")
 visible = false
 center = Vector2(200, 120)
+
+[node name="WelcomePlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("WelcomeLibrary")}
+
+[connection signal="animation_finished" from="WelcomePlayer" to="." method="_welcome_finished"]
 
 [node name="Content" type="Control" parent="."]
 offset_left = 110

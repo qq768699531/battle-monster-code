@@ -1,6 +1,6 @@
 extends "res://tests/unit/gut_case.gd"
 
-const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const MailView = preload("res://game/prime/pages/mail_view/mail_view.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -101,7 +101,7 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 		var paint: Dictionary = context._paint(0.0)
 		paint.mail_page = test_case[0]
 		paint.mail_kind = test_case[1]
-		paint.window_phase_fraction = 0.5
+		paint.window_geometry_phase = 2.5
 		var bounds: Control = page.get_node(test_case[2])
 		var clip: Control = bounds.get_node("BodyClip")
 		var body: Control = clip.get_node("Body")
@@ -140,6 +140,7 @@ func test_money_form_touch_digit_clear_and_send() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	mail.selected = 1
 	context._dispatch_key(TouchCode.Key.OK)
@@ -329,6 +330,7 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	mail.dispatch(context, TouchCode.Key.OK)
 	context.advance_phases(0.2)
@@ -360,6 +362,7 @@ func test_mail_windows_open_in_phases_and_ignore_input_until_stable() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	context._dispatch_key(TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.window_state, 1)
@@ -542,6 +545,7 @@ func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	mail.selected = 2
 	context._dispatch_key(TouchCode.Key.OK)
@@ -592,6 +596,7 @@ func test_warning_close_does_not_restart_on_repeated_input() -> void:
 	context._dispatch_key(TouchCode.Key.OK)
 	assert_eq(context.warning_state, -2)
 	context.tick(0.1)
+	context.tick(0.0)
 	assert_eq(context.warning_state, 0)
 
 
@@ -616,7 +621,8 @@ func test_send_success_warning_closes_once() -> void:
 	for _step in 3:
 		var result: Dictionary = context.tick(0.051)
 		phases.append(int(result.paint.warning_state))
-	assert_eq(phases, [-1, -2, -3])
+	assert_eq(phases, [-2, -3, -4])
+	context.tick(0.0)
 	assert_eq(context.warning_kind, 0)
 
 
@@ -669,6 +675,7 @@ func test_inbox_five_rows_scroll_and_confirmation_overlays_list() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	var paint: Dictionary = context._paint(0.0)
 	view.present(paint)
 	assert_eq(paint.mail_first, 1)
@@ -712,6 +719,7 @@ func test_inbox_row_touch_selects_then_opens_confirmation() -> void:
 	var view := PrimeView.instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
+	context.use_view(view)
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	view.present(context._paint(0.0))
 	await get_tree().process_frame

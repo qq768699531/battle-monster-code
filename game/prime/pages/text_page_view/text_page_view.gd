@@ -57,13 +57,17 @@ static func page_scroll_origin(scene: int) -> Vector2i:
 	return origin
 
 
+func presentation_window() -> Control:
+	return window
+
+
 func present(paint: Dictionary) -> void:
 	var state: int = paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)
 	visible = paint.scene == C.METHOD and state not in [UI.WINDOW_PHASE.CLOSED, UI.WINDOW_PHASE.HIDDEN]
 	_navigation_enabled = visible and paint.modal_state == 0 and state == UI.WINDOW_PHASE.STABLE
 	if not visible:
 		return
-	modulate.a = window.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	modulate.a = window.present_player_phase(state, false, self)
 	var rect: Rect2 = window.window_rect()
 	_title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.HELP_TITLE)
 	_back_hit.position.y = _back_hit_y + rect.size.y - _frame_rect.size.y

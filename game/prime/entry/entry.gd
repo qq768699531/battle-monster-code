@@ -204,6 +204,7 @@ func _ready() -> void:
 	# LOGO 的两声是跨场景接线；`main.tscn` 只当入口不接线，所以连在这里。
 	_title.logo_sound_requested.connect(_on_logo_sound_requested)
 	_title.logo_finished.connect(_on_logo_finished)
+	_title.menu_ready_changed.connect(func(ready: bool) -> void: _runtime.title_runtime.menu_interactive = ready)
 	set_process(true)
 
 
@@ -215,6 +216,7 @@ func _process(delta: float) -> void:
 	if _field != null and not _field_prime_page:
 		_field.advance(delta)
 		return
+	_runtime.apply_presentation(_prime_view.presentation_state())
 	var tick: Dictionary = _runtime.tick(delta)
 	if tick.is_empty():
 		# 命中区按「最新状态」每帧重摆：状态刚切换时按钮池不能还挂着上一屏的区域，

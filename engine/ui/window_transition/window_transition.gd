@@ -139,7 +139,14 @@ var transition_alpha := 1.0:
 	set(value):
 		transition_alpha = value
 		if is_node_ready():
-			set_chrome_alpha(_sine_alpha(value))
+			var alpha := _sine_alpha(value)
+			set_chrome_alpha(alpha if _player_apply_alpha else 1.0)
+			if _alpha_owner != null:
+				_alpha_owner.modulate.a = alpha
+
+var _player_request := BoxPhase.HIDDEN
+var _player_apply_alpha := true
+var _alpha_owner: CanvasItem
 
 var _normal_rect: Rect2i
 var _current_rect: Rect2
@@ -167,6 +174,8 @@ func _ready() -> void:
 ## 可见性就是窗口的开合：整页被宿主收起、关窗动画走到隐藏，都从这里出栈。
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not is_visible_in_tree() and _player_request > BoxPhase.HIDDEN:
+			_player_request = BoxPhase.HIDDEN
 		_sync_membership()
 
 
@@ -244,6 +253,56 @@ func present_timed_phase(state: int, fraction: float, apply_alpha := true) -> fl
 	else:
 		set_chrome_alpha(1.0)
 	return alpha
+
+
+## 消费外部 AnimationPlayer 的轨道值；调用方不得另外采样或推进本组件的播放器。
+func present_animated_phase(state: int, geometry: float, alpha: float, apply_alpha := true) -> float:
+	phase = state
+	sync_phase_visibility()
+	if state != BoxPhase.HIDDEN and absi(state) < BoxPhase.STABLE:
+		geometry_phase = geometry
+		alpha = _sine_alpha(alpha)
+	else:
+		alpha = 1.0
+	set_chrome_alpha(alpha if apply_alpha else 1.0)
+	return alpha
+
+
+func advance_transition(delta: float) -> void:
+	$AnimationPlayer.advance(delta)
+
+
+func presentation_phase() -> Vector2i:
+	return Vector2i(phase, _player_request)
+
+
+## 状态只请求播放；中间相位、几何、透明度与结束均来自本窗口自己的播放器。
+func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasItem = null) -> float:
+	_player_apply_alpha = apply_alpha
+	_alpha_owner = alpha_owner
+	if state != _player_request:
+		_player_request = state
+		if state == BoxPhase.BAR_FADED or state == BoxPhase.CLOSING_BODY:
+			$AnimationPlayer.stop(true)
+			if state > 0:
+				open_window()
+			else:
+				close_window()
+		elif not is_transitioning() or state in [BoxPhase.HIDDEN, BoxPhase.CLOSED] \
+				or (state == BoxPhase.STABLE and phase != state):
+			$AnimationPlayer.stop(true)
+			present_timed_phase(state, 0.0, apply_alpha)
+	var alpha := _sine_alpha(transition_alpha) if is_transitioning() else \
+		WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0
+	set_chrome_alpha(alpha if apply_alpha else 1.0)
+	return alpha
+
+
+func phase_fraction() -> float:
+	if not $AnimationPlayer.is_playing():
+		return 0.0
+	var animation: Animation = $AnimationPlayer.get_animation($AnimationPlayer.current_animation)
+	return clampf($AnimationPlayer.current_animation_position / animation.step - float(absi(phase) - 1), 0.0, 1.0)
 
 
 func window_rect() -> Rect2:

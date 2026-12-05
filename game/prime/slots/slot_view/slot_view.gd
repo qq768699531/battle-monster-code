@@ -114,6 +114,10 @@ func slot_card_data(progress: Dictionary) -> Dictionary:
 		"level": int(parameter.level), "mastery": Story.preferred_mastery(progress)}
 
 
+func presentation_window() -> Control:
+	return $Window
+
+
 func present(paint: Dictionary) -> void:
 	var network: bool = paint.scene == C.NETWORK and paint.get("network_slot_page", false) and \
 		not paint.get("network_menu_open", false) and not paint.get("network_detail", false)
@@ -126,7 +130,7 @@ func present(paint: Dictionary) -> void:
 	_portraits_released = false
 	var state: int = paint.get("window_state", WindowPhase.STABLE)
 	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	$Window.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)))
+	$Window.present_player_phase(state)
 	var rect: Rect2 = $Window.window_rect()
 	var discrete_rect := UI.box4_window_rect(_frame_rect, state)
 	var positions: Array = paint.slot_positions.duplicate()

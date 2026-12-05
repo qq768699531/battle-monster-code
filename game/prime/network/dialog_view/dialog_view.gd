@@ -3,6 +3,19 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 var _catalog: Object
+@onready var modal: Node2D = $Modal
+@onready var warning: Node2D = $Warning
+
+
+func presentation_state() -> Dictionary:
+	return {"modal": $Modal.presentation_phase(), "warning": $Warning.presentation_phase()}
+
+
+func advance_presentations(delta: float) -> void:
+	if $Modal.visible:
+		$Modal.advance_transition(delta)
+	if $Warning.visible:
+		$Warning.advance_transition(delta)
 ## 警告框正文（原生 `Prime_Warning_*`）：下标 2–7 对应 `warning_kind`。
 const WARNING_IDS: Array[int] = [0, 0, Msg.Id.PARTY_REQUIRED, Msg.Id.WARNING_BALL_STORAGE_FULL,
 	Msg.Id.WARNING_CANNOT_BUY, Msg.Id.WARNING_ITEM_STORAGE_FULL, Msg.Id.WARNING_GXG_UNSUPPORTED,
@@ -70,11 +83,15 @@ func warning_layout(paint: Dictionary) -> Dictionary:
 func present(paint: Dictionary) -> void:
 	var modal_state: int = paint.get("modal_state", 0)
 	$Modal.visible = modal_state != 0 and modal_state != -4
+	if not $Modal.visible:
+		$Modal.dismiss()
 	if $Modal.visible:
 		var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
 		var labels := [_text(Msg.Id.CONFIRM_OK)] if single else [_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO)]
 		$Modal.present(modal_layout(paint), modal_state, labels, 0 if single else int(paint.modal_selection))
 	$Warning.visible = paint.get("warning_kind", 0) != 0
+	if not $Warning.visible:
+		$Warning.dismiss()
 	if $Warning.visible:
 		$Warning.present(warning_layout(paint), int(paint.warning_state), [_text(Msg.Id.CONFIRM_OK)], 0)
 	visible = $Modal.visible or $Warning.visible

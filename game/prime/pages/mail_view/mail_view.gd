@@ -187,6 +187,12 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	return regions
 
 
+func presentation_window() -> Control:
+	if $BallPicker.visible:
+		return $BallPicker.presentation_window()
+	return $FormFrame if $FormFrame.visible else $Frame
+
+
 func present(paint: Dictionary) -> void:
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_mail_open", false) and \
@@ -199,12 +205,14 @@ func present(paint: Dictionary) -> void:
 	var form_page := page == MailRuntime.Page.FORM
 	var money_form := form_page and int(paint.get("mail_kind", 0)) == 1
 	var gift_form := form_page and int(paint.get("mail_kind", 0)) == 2
-	var fraction := float(paint.get("window_phase_fraction", 0.0))
 	$Frame.window_size = Vector2i(228, 226 if inbox else 208)
 	$FormFrame.window_size = Vector2i(209, 141 if money_form else 149 if gift_form else 180)
-	var frame_alpha: float = $Frame.present_timed_phase(state, fraction, false)
-	modulate.a = 1.0 if picker_open else frame_alpha
-	$FormFrame.present_timed_phase(state, fraction, false)
+	$Frame.visible = not picker_open and not form_page
+	$FormFrame.visible = form_page
+	modulate.a = 1.0
+	if not picker_open:
+		var frame: Control = $FormFrame if form_page else $Frame
+		modulate.a = frame.present_player_phase(state, false, self)
 	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
 	$Frame.fit_overlay($InboxBounds, $InboxBounds/BodyClip)
 	if form_page:
@@ -271,9 +279,9 @@ func present(paint: Dictionary) -> void:
 				int(paint.get("mail_first", 0)) + index == int(paint.get("mail_selected", 0)))
 	$BallPicker.visible = picker_open
 	if picker_open:
-		$BallPicker.present(paint.get("mail_progress", {}), paint.get("mail_ball_slots", []),
+		$BallPicker.present_player(paint.get("mail_progress", {}), paint.get("mail_ball_slots", []),
 			int(paint.get("mail_selected", 0)), bool(paint.get("mail_equipment_open", false)),
-			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE), fraction)
+			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
 	$TouchNumberPad.visible = number_focus
 	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible)
 	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK if \

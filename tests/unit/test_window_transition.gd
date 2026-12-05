@@ -161,6 +161,18 @@ func test_sine_easing_matches_external_clock_on_open_and_close() -> void:
 	assert_almost_eq(_window.present_timed_phase(-3, 0.75), quarter_alpha, 0.001)
 
 
+func test_external_animation_values_do_not_start_a_second_player() -> void:
+	_window.open_window()
+	_player().advance(0.0625)
+	var expected: Rect2 = _window.window_rect()
+	var geometry: float = _window.geometry_phase
+	var alpha: float = _window.transition_alpha
+	_player().stop()
+	_window.present_animated_phase(2, geometry, alpha)
+	assert_false(_window.is_transitioning())
+	assert_almost_eq(_window.window_rect().size.y, expected.size.y, 0.001)
+
+
 func test_interior_fill_remains_visible_during_opening() -> void:
 	var interior := _window.get_node("Bounds/Interior") as Control
 	_window.open_window()
