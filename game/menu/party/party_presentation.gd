@@ -1,6 +1,8 @@
 extends RefCounted
+
 ## 队伍页与嵌入式选择窗共用的精灵展示查询。
 
+const AWAKENED_NAME_COLOR := Color("#fccf45")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 

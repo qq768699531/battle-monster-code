@@ -45,6 +45,8 @@ var _shade_queued := false
 ## 栈空时第一扇窗层入栈后、绘制前抓一次，同一栈里的子窗（确认框、二级页）都复用它；
 ## 栈空了才放掉，下一次开窗重新抓。
 var _background: Image
+## 原版 MapRes.map_scratch_image 在关窗后仍存在，进化演出会复用上一张。
+var _last_background: Image
 ## 正在抓帧的会话数。抓帧期间背景层必须保持不画：快照要的是窗层下面的原始画面，
 ## 背景层自己要是也被抓进去，画快照时就会再压暗一次（两次各压 50% ≈ 只余四分之一亮度），
 ## 看起来就是「不透明黑」而不是半透明模糊。
@@ -152,9 +154,15 @@ func background() -> Image:
 	return _background
 
 
+func last_background() -> Image:
+	return _last_background
+
+
 ## 换掉定格的整帧并立刻让背景层改用它（抓帧器与用例的入口）。
 func set_background(image: Image) -> void:
 	_background = image if image != null and not image.is_empty() and not _is_blank(image) else null
+	if _background != null:
+		_last_background = _background
 	if _shade != null and is_instance_valid(_shade):
 		_shade.set_snapshot(_background)
 
@@ -185,6 +193,11 @@ func _is_blank(image: Image) -> bool:
 ## 下半截的图块在背景层里整块消失（`CanvasLayer` 的背景还在、图块没了）。
 func _begin_window_session(layer: CanvasItem) -> void:
 	if layer == null:
+		return
+	if layer.has_method("window_reuses_background") and layer.call("window_reuses_background"):
+		_session_open = true
+		_background = _last_background
+		_sync_shade()
 		return
 	# 这一帧先不把窗层画进去：只关绘制、不改可见性，`any_open()` 与页面状态都不受影响。
 	# 背景层同样不能画：上一会话刚收起时它的隐藏还排在空中帧里，不先压住就会连自己

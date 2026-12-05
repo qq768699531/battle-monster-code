@@ -86,6 +86,7 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	monster.present(member, details)
 	var nickname: String = monster.nickname_label.text
 	_caption.text = (nickname + " " if not nickname.is_empty() else "") + monster.name_label.text
+	_caption.color = monster.name_label.color
 	var layout: Dictionary = TextLayout.layout(_caption.text, _caption.theme.default_font,
 		_caption.theme.default_font_size)
 	if not layout.error.is_empty():

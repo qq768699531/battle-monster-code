@@ -131,6 +131,20 @@ func test_the_session_freezes_one_frame_for_nested_windows() -> void:
 	assert_eq(UiWindows.background(), frozen, "确认框复用同一张定格帧")
 
 
+func test_window_can_reuse_previous_capture_without_recapturing() -> void:
+	for _frame in Manager.SESSION_GRACE_FRAMES + 1:
+		await get_tree().process_frame
+	var previous := Image.create(400, 240, false, Image.FORMAT_RGBA8)
+	previous.fill(Color.RED)
+	UiWindows.set_background(previous)
+	_first.reuse_previous_background = true
+	_first.show()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_same(UiWindows.background(), previous, "演出窗口复用原快照")
+	assert_same(UiWindows.last_background(), previous, "演出不能覆盖下一个演出的快照")
+
+
 ## 定格帧必须是窗层下面的原画面：抓帧那一帧背景层自己不能画进去，否则快照已经压暗过一次，
 ## 背景层再画这张快照时又压一次，场景只剩四分之一亮度——看起来就是「不透明黑」。
 func test_the_frozen_frame_is_captured_without_the_shade() -> void:

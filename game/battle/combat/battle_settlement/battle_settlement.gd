@@ -1,6 +1,8 @@
 extends "res://game/rewards/reward_progress/reward_progress.gd"
 class_name BattleSettlement
 
+signal evolution_requested(species: int, nickname: int)
+
 ## 战斗结果模型：算奖励并发放；数字展示进度独立于实际发放时机。
 ##
 ## 依据（`libjconvertor.so`）：
@@ -466,6 +468,7 @@ func apply(progress: Dictionary, add_item := Callable()) -> Dictionary:
 		var evolved := feel >= ItemEffect.FEEL_MAX and not Battle.record_awakened(member)
 		if evolved:
 			Battle.awaken_record(member)
+			evolution_requested.emit(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
 		else:
 			member.feel = mini(ItemEffect.FEEL_MAX, feel)
 		var arguments: Array = member.nativeArguments

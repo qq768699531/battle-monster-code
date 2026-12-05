@@ -188,6 +188,24 @@ func _run() -> void:
 		and int(food_progress.monsters[0]["food"]) == ItemEffect.FOOD_MAX
 		and not food_progress.inventory.has("1031"),
 		"full hunger rejects 37 without consuming, while 31-36 still add feel and refill")
+	var awakening_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
+			"nickname": 0, "hp": 5, "sp": 5, "food": 10, "feel": 998,
+			"passiveSlots": [[2, 1], [1, 1], [2, 1], [1, 1], [0, 0], [0, 0]]}],
+		"partyOrder": [0], "inventory": {"1031": 1}, "parameter": {}}
+	var awakened := Menu.use_item(awakening_progress, use_catalog, 1031, 0)
+	assert_true(awakened.get("evolved", false)
+		and awakening_progress.monsters[0].passiveSlots ==
+			[[2, 1], [1, 1], [0, 0], [0, 0], [0, 0], [0, 0]],
+		"menu awakening persists the cleared slots and keeps slots 0 and 1")
+	awakening_progress.inventory["1031"] = 2
+	var fed_again := Menu.use_item(awakening_progress, use_catalog, 1031, 0)
+	assert_true(not fed_again.get("evolved", false) and int(awakening_progress.monsters[0].feel) > 0,
+		"feeding after awakening increases feel again")
+	awakening_progress.monsters[0].feel = ItemEffect.FEEL_MAX - 1
+	var fed_at_cap := Menu.use_item(awakening_progress, use_catalog, 1031, 0)
+	assert_true(not fed_at_cap.get("evolved", false) and awakening_progress.monsters[0].feel == ItemEffect.FEEL_MAX
+		and awakening_progress.monsters[0].nativeArguments[2] == 1,
+		"awakened monsters stay capped without a second evolution")
 	# 第 7 组 3：才能写 99；已满返回 20 且不扣。第 7 组 15：退回已分配能力点。
 	var brain_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5, "brainCurrent": 5}], "partyOrder": [0],
@@ -253,7 +271,7 @@ func _run() -> void:
 		"group-7 index 17 reports code 0 with msg 510 and keeps the item")
 	# 技能书袋（原生袋 3）的「合成」：`Menu_Item_SetMenuList` 的 case 3 给合成＋丢弃，
 	# `Menu_Item_Mix_IsPossible` 按 detail[1]／[2]（低字节材料、高字节数量，0 即不需要）核材料，
-	# 确认时原生先查余额（199 以下报 79）；第 4 组效果未落地，所以扣钱之前就拒绝、钱不动。
+	# 确认时原生先查余额（199 以下报 79），再扣费并应用技能书效果。
 	var book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 1),
 		"type": ItemKind.Kind.SKILL_BOOK, "index": 1,
 		"detail_slots": [0, 0x0201, 0x0002]}
@@ -302,6 +320,19 @@ func _run() -> void:
 	assert_true(full.get("code") == ItemEffect.Code.MIX_NO_SLOT
 		and int(occupied.parameter.moneyBalance) == 300,
 		"six occupied slots report 34 after the fee")
+	var slots_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
+		"passiveSlots": [[10, 1], [11, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}],
+		"inventory": {}, "parameter": {"moneyBalance": 1000}}
+	var no_recipe_book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 12),
+		"type": ItemKind.Kind.SKILL_BOOK, "index": 12, "detail_slots": [0, 0, 0]}
+	assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0).code, ItemEffect.Code.MIX_NO_SLOT,
+		"unevolved monsters cannot use locked slots")
+	slots_progress.monsters[0].nativeArguments[2] = 1
+	for slot in range(2, 6):
+		no_recipe_book.index = 10 + slot
+		no_recipe_book.id = ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 10 + slot)
+		assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0).slot, slot,
+			"awakening opens each of the remaining passive slots")
 
 	# 第 1 组 19–24：属性技能上升卡。原生先按 kind 核卡属性，再把 0–5 槽里 1–8 级的
 	# 被动各升一级；全空 13、全部到 9 级 12，这两支不扣卡。

@@ -110,7 +110,11 @@ func test_battle_info_keeps_awakened_wild_monster_portrait() -> void:
 		var portrait := StatusPortrait.member_request(info, 0)
 		assert_eq(portrait.layers[1].path, expected[1],
 			"野生精灵没有队伍记录，共用立绘请求仍沿用战斗形态资源选择")
+		assert_eq(info.detail.monster.name_label.color, Color("#fccf45"), "觉醒精灵名称描黄")
 		assert_eq(ball, before, "查看情报不为野生精灵补写存档字段")
+	var normal := Battle.make_ball(presentation.catalog, [93, 41, -1, 0, 0, 0, 0, 0, -1, -1], 1)
+	info.open_monster(normal, presentation)
+	assert_eq(info.detail.monster.name_label.color, Color.WHITE, "复用面板时普通精灵恢复白色")
 
 
 class StubBattle extends RefCounted:

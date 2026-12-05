@@ -278,10 +278,19 @@ func test_legacy_suite() -> void:
 	# 的 LABEL_5）：觉醒档置 1、心情归 0、HP／SP 按 `Ball_stdBasic` 重算后的上限回满。
 	var awakening := _progress()
 	awakening.monsters[0]["feel"] = ItemEffect.FEEL_MAX - 1
-	Settlement.new(_won_battle(catalog), awakening, catalog, _quiet).apply(awakening)
+	awakening.monsters[0]["passiveSlots"] = [[3, 1], [39, 1], [3, 1], [39, 1], [0, 0], [0, 0]]
+	var evolution_settlement := Settlement.new(_won_battle(catalog), awakening, catalog, _quiet)
+	watch_signals(evolution_settlement)
+	evolution_settlement.apply(awakening)
+	evolution_settlement.apply(awakening)
+	assert_signal_emit_count(evolution_settlement, "evolution_requested", 1, "重复结算不得重复入队")
+	assert_eq(get_signal_parameters(evolution_settlement, "evolution_requested"),
+		[int(awakening.monsters[0].nativeArguments[0]), 0])
 	var evolved: Dictionary = awakening.monsters[0]
 	var evolved_ball: Variant = Menu.native_member_details(awakening, catalog, 0).ball
 	assert_eq([int(evolved.nativeArguments[2]), int(evolved.feel), int(evolved.hp),
 		int(evolved.sp), int(evolved_ball.max_hp)],
 		[1, 0, int(evolved_ball.max_hp), int(evolved_ball.max_sp), int(evolved_ball.max_hp)],
 		"feel 999 awakens the record: awakened flag, feel reset and HP/SP refilled")
+	assert_eq(evolved.passiveSlots, [[3, 1], [39, 1], [0, 0], [0, 0], [0, 0], [0, 0]],
+		"settlement clears the awakened member's slots 2-5")

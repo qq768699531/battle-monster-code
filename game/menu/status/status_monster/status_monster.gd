@@ -8,6 +8,7 @@ extends Control
 const Battle = preload("res://game/battle/combat/battle.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 
 ## 记录缺失这四项时的占位：原生直接画记录里的字节，本工程取不到就不伪造数值。
 const BRAIN_UNKNOWN := "--/--"
@@ -87,7 +88,8 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		if equipment is Dictionary and not equipment.is_empty() else -1
 	var level := int(args[1])
 	present_record(int(args[0]), level, details, {
-		"species": species, "party_cost": host.Menu.PARTY_COSTS[rarity] if rarity is int and rarity in range(6) else null,
+		"species": species, "awakened": Battle.record_awakened(member),
+		"party_cost": host.Menu.PARTY_COSTS[rarity] if rarity is int and rarity in range(6) else null,
 		"nickname": host._menu_text(471 + nickname) if nickname is int and nickname in range(1, 7) else
 			"" if nickname is int and nickname == 0 else "--",
 		"attribute": host._member_attribute_group(member), "equipment_open": equipment_open,
@@ -119,6 +121,9 @@ func present_record(species_id: int, level: int, details: Dictionary, presentati
 	var species: MonsterDefinition = presentation.species
 	$Nickname.text = presentation.nickname
 	$Name.text = _monster_text.get("item_mon.group.%d.name" % species_id, "--")
+	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if presentation.get("awakened", false) else Color.WHITE
+	nickname_label.color = name_color
+	name_label.color = name_color
 	var rarity: Variant = species.attribute_entry if species != null else null
 	$Rarity.visible = rarity is int and rarity in range(rarity_frames.size())
 	if $Rarity.visible:

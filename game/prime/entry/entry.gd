@@ -36,6 +36,8 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
+const EVOLUTION_SCENE = preload("res://game/growth/monster_evolution/monster_evolution.tscn")
+const EVOLUTION_SOUND := 119
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const NativeTextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -103,6 +105,16 @@ var _battle_live_report := false
 var _battle_live_result := ""
 var _battle_challenge_continuing := false
 var _battle_session: Node2D
+var _evolution_queue: Array[Dictionary] = []
+var _evolution_view: Node2D
+var _evolution_source := 0
+var _evolution_field_mode := Node.PROCESS_MODE_INHERIT
+var _evolution_field_visible := false
+var _evolution_message_mode := Node.PROCESS_MODE_INHERIT
+var _evolution_message_visible := false
+var _evolution_hints_visible := false
+var _field_slot := -1
+var _evolution_blocked := false
 var _island_box_recovering := false
 var _island_box_inflight := false
 var _island_box_auth_retried := false
@@ -209,6 +221,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _evolution_view != null:
+		return
+	if _field != null and _battle_session == null and not _field_prime_page and _field.battle_view == null and \
+			_field.focused and _start_queued_evolution():
+		return
+	if _field != null and not _field_prime_page and _field.battle_view == null:
+		_field.resume_after_evolutions()
+		if _field == null:
+			return
 	_update_gamepad_hints()
 	_advance_startup_preload()
 	if _battle_session != null:
@@ -248,6 +269,9 @@ func _advance_startup_preload() -> void:
 ## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
 ## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
+	if _evolution_view != null:
+		get_viewport().set_input_as_handled()
+		return
 	if _gamepad_hints.observe(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1434,6 +1458,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
 	_field.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
+	_field.evolution_requested.connect(_queue_evolution.bind(slot, _field.get_instance_id()))
 	_field.audio_stop_requested.connect(_field_audio_stop_requested)
 	_field.island_box_requested.connect(_on_island_box_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
@@ -1445,6 +1470,8 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		_field = null
 		BigScenes.enter_menu()
 		return false
+	_field_slot = slot
+	_evolution_blocked = false
 	queue_redraw()
 	return true
 
@@ -1748,6 +1775,7 @@ func _open_network_battle(slot: int) -> void:
 	session.finished.connect(_network_battle_finished.bind(slot))
 	session.effect_requested.connect(_field_effect_requested)
 	session.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
+	session.evolution_requested.connect(_queue_evolution.bind(slot, session.get_instance_id()))
 	session.audio_stop_requested.connect(_field_audio_stop_requested)
 	_battle_recovering = false
 	_battle_starting = false
@@ -1769,6 +1797,10 @@ func _network_battle_finished(result: String, error: String, slot: int) -> void:
 func _close_network_battle(result: String, error: String, slot: int) -> void:
 	if _battle_session == null:
 		return
+	if not error.is_empty():
+		var source := _battle_session.get_instance_id()
+		_evolution_queue = _evolution_queue.filter(func(item: Dictionary) -> bool:
+			return int(item.source) != source)
 	_audio.stop_all(self)
 	_battle_session.queue_free()
 	_battle_session = null
@@ -1970,6 +2002,9 @@ func _finish_field_page() -> void:
 func _return_to_title() -> void:
 	if _field == null:
 		return
+	var source := _field.get_instance_id()
+	_evolution_queue = _evolution_queue.filter(func(item: Dictionary) -> bool:
+		return int(item.source) != source)
 	_audio.stop_all(self)
 	_field.music_requested.disconnect(_field_music_requested)
 	_field.effect_requested.disconnect(_field_effect_requested)
@@ -2031,6 +2066,66 @@ func _field_effect_requested(resource_id: int) -> void:
 
 func _field_exclusive_effect_requested(resource_id: int) -> void:
 	_audio.play_effect_exclusive(self, resource_id)
+
+
+## 原版在 Game_Evolve_Set 时播音效；队列在回到 GameCanvas 后从末尾消费。
+func _queue_evolution(species: int, nickname: int, slot: int, source: int) -> void:
+	_evolution_queue.append({"species": species, "nickname": nickname, "slot": slot, "source": source})
+	_field_exclusive_effect_requested(EVOLUTION_SOUND)
+
+
+func _start_queued_evolution() -> bool:
+	if _evolution_blocked:
+		return false
+	var index := _evolution_queue.size() - 1
+	while index >= 0 and int(_evolution_queue[index].slot) != _field_slot:
+		index -= 1
+	if index < 0:
+		return false
+	var evolution: Dictionary = _evolution_queue[index]
+	var background: Image = UiWindows.last_background()
+	_evolution_field_visible = _field.visible
+	_field.visible = false
+	_evolution_view = EVOLUTION_SCENE.instantiate()
+	add_child(_evolution_view)
+	if not _evolution_view.start(int(evolution.species), int(evolution.nickname), AssetCatalog,
+			background):
+		_evolution_view.hide()
+		_evolution_view.queue_free()
+		_evolution_view = null
+		_field.visible = _evolution_field_visible
+		_evolution_blocked = true
+		_field._stop_story_on_error("进化演出无法加载，队列尚未消费")
+		return false
+	_evolution_queue.remove_at(index)
+	_evolution_source = int(evolution.source)
+	_evolution_field_mode = _field.process_mode
+	_field.release_input()
+	_field.process_mode = Node.PROCESS_MODE_DISABLED
+	if _messages != null:
+		_evolution_message_mode = _messages.process_mode
+		_evolution_message_visible = _messages.visible
+		_messages.process_mode = Node.PROCESS_MODE_DISABLED
+		_messages.visible = false
+	_evolution_hints_visible = _gamepad_hints.visible
+	_gamepad_hints.visible = false
+	_evolution_view.finished.connect(_evolution_finished)
+	return true
+
+
+func _evolution_finished() -> void:
+	_evolution_view.hide()
+	_evolution_view.queue_free()
+	_evolution_view = null
+	if _field != null:
+		_field.visible = _evolution_field_visible
+		_field.process_mode = _evolution_field_mode
+		if _field.get_instance_id() == _evolution_source:
+			_field.evolution_finished()
+	if _messages != null:
+		_messages.process_mode = _evolution_message_mode
+		_messages.visible = _evolution_message_visible
+	_gamepad_hints.visible = _evolution_hints_visible
 
 
 func _field_audio_stop_requested() -> void:

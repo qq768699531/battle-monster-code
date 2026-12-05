@@ -3,6 +3,8 @@ class_name BattleModel
 ## Battle60 战斗模型（纯逻辑）：出战队伍、行动、伤害与胜负判定。
 ## 不持有任何视图；界面由 battle_view 消费这里的结果。
 
+signal evolution_requested(species: int, nickname: int)
+
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_drop_tables.gd")
@@ -450,7 +452,7 @@ func use_item(item: Dictionary, target: int) -> Dictionary:
 	return ItemEffect.apply(balls[target], item, _awaken)
 
 
-## `ItemEffect.apply` 的觉醒 callback：多一行战报（原生 `Game_Evolve_Set` 的可见提示不在本模型）。
+## 只在实际战斗觉醒时发事件；菜单预演也调用 awaken_ball，但不能由预演入队。
 func _awaken(ball: Dictionary) -> String:
 	var failure := awaken_ball(ball, catalog)
 	if failure.is_empty():
@@ -458,6 +460,7 @@ func _awaken(ball: Dictionary) -> String:
 			var member: Dictionary = ball[MemberState.RECORD_KEY]
 			member["nativeArguments"][2] = int(ball["native_arguments"][5])
 		log.append("%d 觉醒为 %d" % [int(ball["native_arguments"][0]), int(ball["species"])])
+		evolution_requested.emit(int(ball["native_arguments"][0]), int(ball["nickname"]))
 	return failure
 
 
@@ -465,8 +468,7 @@ func _awaken(ball: Dictionary) -> String:
 ## （必为 0，所以觉醒后心情从 0 重新累计）、`definition_id % 1000 + 1000`、清标准被动槽 2–5、
 ## `Game_Evolve_Set`（进进化队列 ＋ EFC 特效 119）、`Ball_stdBasic` 按新物种重算、
 ## `Ball_stdHP(ball, 0, 100)`／`Ball_stdSP(ball, 0, 100)` 把 HP／SP 按 100% 回满。
-## 返回空串表示成功。`Game_Evolve_mPaint` 的整屏进化演出（200×200 窗口、标题 msg.fxt 132、
-## 帧 0–19 基础形 / 20–50 觉醒形）尚未还原，本轮只落状态与数值。
+## 返回空串表示成功；演出入队由实际提交方负责。
 ## 战斗（`_awaken`）与菜单（`MenuModel.use_item`）都调这一处，避免两份觉醒规则。
 static func awaken_ball(ball: Dictionary, catalog: GameplayData) -> String:
 	if catalog == null:
@@ -476,10 +478,9 @@ static func awaken_ball(ball: Dictionary, catalog: GameplayData) -> String:
 		return "这只球没有原始参数，无法按新物种重算觉醒后的数值"
 	args[4] = 0
 	args[5] = 1
-	if args[6] in ItemEffect.AWAKENING_CLEARED_PASSIVES:
-		args[6] = 0
-		args[7] = 0
-	var evolved := make_ball(catalog, args, int(ball["nickname"]))
+	var slots: Array = ball["passive_slots"]
+	clear_awakened_passive_slots(slots)
+	var evolved := make_ball(catalog, args, int(ball["nickname"]), slots)
 	for field: String in ["species", "attribute", "kind", "grade", "stats", "percentages",
 			"passives", "max_hp", "max_sp", "speed"]:
 		ball[field] = evolved[field]
@@ -489,6 +490,12 @@ static func awaken_ball(ball: Dictionary, catalog: GameplayData) -> String:
 	MemberState.set_value(ball, "hp", int(ball["max_hp"]))
 	MemberState.set_value(ball, "sp", int(ball["max_sp"]))
 	return ""
+
+
+## `Ball_stdFeel` 清的是槽位 2–5，而非被动定义号；原地修改以保留存档绑定。
+static func clear_awakened_passive_slots(slots: Array) -> void:
+	for index in range(2, ItemEffect.PASSIVE_SLOT_COUNT):
+		slots[index] = [0, 0]
 
 
 static func effective_stat(ball: Dictionary, index: int) -> int:
@@ -1416,11 +1423,12 @@ static func record_awakened(member: Dictionary) -> bool:
 
 ## 存档记录侧的觉醒（结算 `Battle_Win_SetResult` 的 `Ball_stdFeel` 与菜单侧
 ## `Ball_stdUse` 改的都是记录本身）：心情归 0（`Ball_stdFeel` 把旧状态码 0 写回 `feel_value`）、
-## 觉醒档置 1。HP／SP 由调用方按 `Ball_stdBasic` 重算后的上限回满；记录不带被动表，
-## 标准被动槽 2–5 的清理只落在战斗内那只球的 `passives` 上（见 `_awaken`）。
+## 觉醒档置 1，清理记录的标准被动槽 2–5。HP／SP 由调用方按重算后的上限回满。
 static func awaken_record(member: Dictionary) -> void:
 	member["feel"] = 0
 	member["nativeArguments"][2] = 1
+	if member.has("passiveSlots"):
+		clear_awakened_passive_slots(member["passiveSlots"])
 
 
 ## 原生 `Battle_Capture_Item_init`：捕获道具只列 `Battle_Item_Capture_Get` 的 bag 4，

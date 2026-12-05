@@ -4,6 +4,7 @@ extends Node2D
 signal finished(result: String, error: String)
 signal effect_requested(resource_id: int)
 signal exclusive_effect_requested(resource_id: int)
+signal evolution_requested(species: int, nickname: int)
 signal audio_stop_requested
 
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
@@ -54,6 +55,7 @@ func start(store: RefCounted, slot: int, resources: Object, assets: Node,
 		story = null
 		return false
 	story.combat = setup.battle
+	story.combat.evolution_requested.connect(evolution_requested.emit)
 	story.combat.bind_party(story.progress, story.progress.partyOrder)
 	battle_view = BattleScene.instantiate()
 	add_child(battle_view)
@@ -89,6 +91,7 @@ func _settlement_ready(settlement: RefCounted) -> void:
 	if _recorded or _ended:
 		return
 	story.combat.commit_party_vitals()
+	settlement.evolution_requested.connect(evolution_requested.emit)
 	var report: Dictionary = story.apply_battle_settlement(settlement)
 	if report.has("error") or not settlement.applied:
 		_fail("战斗奖励无法结算，原对局仍可重试。")

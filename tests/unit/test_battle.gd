@@ -726,9 +726,11 @@ func test_legacy_suite() -> void:
 	# 这里是 `n999 > 999` 那一支（998 + 30 = 1028）：第 20 行把 `feel_value` 夹到 999 后
 	# 顺序落进 `LABEL_5`，溢出同样觉醒。
 	var evolving := Battle.new(_battle_enemies(),
-		[Battle.make_ball(CATALOG, [49, 66, -1, 0, 0, 0, 3, 1, -1, -1], 0), _ball(62, 60),
+		[Battle.make_ball(CATALOG, [49, 66, -1, 0, 0, 0, 3, 1, -1, -1], 0,
+			[[3, 1], [39, 1], [3, 1], [39, 1], [0, 0], [0, 0]]), _ball(62, 60),
 			_ball(86, 62)], func(_limit: int) -> int: return 0)
 	evolving.catalog = CATALOG
+	watch_signals(evolving)
 	var grown: Dictionary = evolving.balls[3]
 	var passive_effect := int(CATALOG.passive(3).effect)
 	var before_awaken := int(grown.passives[passive_effect])
@@ -736,12 +738,17 @@ func test_legacy_suite() -> void:
 	grown.food = 10
 	var awakening: Dictionary = evolving.use_item(
 		food_item.call(ItemEffect.FOOD_ATTRIBUTES.find(int(grown.attribute))), 3)
+	assert_eq(get_signal_parameters(evolving, "evolution_requested"), [49, 0],
+		"战斗里实际觉醒只发一次进化事件")
 	assert_eq([int(grown.species), int(grown.feel_state), int(grown.feel),
 		before_awaken, int(grown.passives[passive_effect]), int(grown.hp), int(grown.max_hp),
 		bool(awakening.get("evolved", false))],
 		[49 + Battle.AWAKENED_SPECIES_OFFSET, ItemEffect.FeelState.AWAKENED, 0,
-			int(CATALOG.passive(3).base), 0, int(grown.max_hp), int(grown.max_hp), true],
+			int(CATALOG.passive(3).base) * 2, int(CATALOG.passive(3).base),
+			int(grown.max_hp), int(grown.max_hp), true],
 		"feel 999 awakens: species +1000, state 3, passive slots 2-5 cleared, HP refilled")
+	assert_eq(grown.passive_slots, [[3, 1], [39, 1], [0, 0], [0, 0], [0, 0], [0, 0]],
+		"awakening clears slots, not passive IDs")
 	# 吃饱（`food > 30`）时对口味只 `feel += 10`（`Ball_stdUse` 的 31–36 分支）。
 	var satisfied_gain := 10
 	var below := Battle.new(_battle_enemies(), _battle_party(),

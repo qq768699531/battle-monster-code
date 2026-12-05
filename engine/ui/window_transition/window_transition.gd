@@ -119,6 +119,8 @@ const BOX4_CHROME_NODES := [
 ## true = 旧窗层留在栈里先收起，本级关掉后自动恢复（菜单收起 `Frame` 再开二级选择窗那种）。
 ## 窗口栈、背景层与冻结判据都归 `UiWindows`（`engine/ui/window_manager`）。
 @export var keep_previous := false
+## 某些原生演出重放上一张抓帧，而不是重新抓取当前画面。
+@export var reuse_previous_background := false
 ## 开合动画播放倍率；默认保持原生逐相位时长，页面可按表现需求单独调整。
 @export_range(0.1, 10.0, 0.1) var transition_speed := 1.0
 
@@ -183,6 +185,10 @@ func _notification(what: int) -> void:
 ## 相位 0／-4 是「一点窗框都不画」，即使节点还可见也不算开着。
 func window_open() -> bool:
 	return is_inside_tree() and is_visible_in_tree() and phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
+
+
+func window_reuses_background() -> bool:
+	return reuse_previous_background
 
 
 ## 原生 `Menu_win_Box4_DrawWindow` 是页窗口、`Menu_win_Box2_DrawWindow` 是确认框：

@@ -640,6 +640,7 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 			# 与战后写回同一条规则：觉醒档存在 `nativeArguments[2]`
 			# （`Ball_stdFeel` 的 `definition_id + 1000`）。
 			member["nativeArguments"][2] = int(ball["native_arguments"][5])
+			member["passiveSlots"] = ball["passive_slots"]
 		member["hp"] = int(ball["hp"])
 		member["sp"] = int(ball["sp"])
 		member["feel"] = int(ball["feel"])
@@ -843,8 +844,6 @@ static func material_recipe_possible(progress: Dictionary, item: Dictionary) -> 
 ## 原生先查余额（`money_balance <= 0xC7` 即 199 时 `Game_infoInit` 报 `msg 79` 且**不**扣钱），
 ## 再 `Param_moneySET(-200)`，最后 `Ball_stdUseEx(ball, 0, record)`。材料够不够在选动作那一步
 ## 已经查过（`Menu_Item_Mix_IsPossible`），原生这里不再查。
-## 已登记偏差：第 4 组的合成效果还没落地，原生是「先扣钱再见效果」，这里在扣钱之前先问
-## `ItemEffect.supports`，不支持就直接返回提示、不扣钱，避免白扣 200。
 static func mix_item(progress: Dictionary, item: Dictionary, member_index: int) -> Dictionary:
 	var monsters: Variant = SaveData.monsters(progress)
 	if not monsters is Array or member_index < 0 or member_index >= monsters.size() or \
@@ -866,7 +865,9 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int) 
 			"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
 	var member: Dictionary = monsters[member_index]
 	var passive_slots := _member_passive_slots(member)
-	var result := ItemEffect.apply({"passive_slots": passive_slots}, item)
+	var result := ItemEffect.apply({"passive_slots": passive_slots,
+		"feel_state": ItemEffect.FeelState.AWAKENED if Battle.record_awakened(member)
+			else ItemEffect.FeelState.NORMAL}, item)
 	if not result.get("ok", false):
 		return result
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:

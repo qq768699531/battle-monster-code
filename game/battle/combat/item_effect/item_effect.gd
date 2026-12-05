@@ -149,9 +149,6 @@ const FOOD_SATIATED := 30
 ## 重算进本地 66 字节副本（`0x86ec2`／`0x8716c` 的 `Param_passiveSet`），再
 ## `if ((char)v106[21] > 0) n10 += (char)v106[21];`（`0x86ed6`／`0x87178`），之后才 `Ball_stdFeel`。
 const FEEL_PASSIVE := 21
-## 觉醒时清空的标准被动槽：`Ball_stdFeel` 依次 `Ball_stdPassive(a1, 2..5, 0, 0)`。
-const AWAKENING_CLEARED_PASSIVES := [2, 3, 4, 5]
-
 ## `Ball_stdUse` 的四个标志位（`n16`）：1／2 = HP／SP 已回复，0x10／0x20 = HP／SP 已满。
 const FLAG_HP := 1
 const FLAG_SP := 2
@@ -395,13 +392,18 @@ static func apply(subject: Dictionary, item: Dictionary,
 
 
 ## 第 4 组（技能书）：`Ball_stdUse:189-310` 的槽扫描。等级 > 0 且被动号相同判 32，
-## 首个「等级 0 且号 0」的槽判 31 并写入，六槽全占判 34；材料够不够由菜单侧按
+## 首个开放的空槽判 31 并写入；未觉醒只开放 0–1，觉醒后开放全部六槽。
+## 可用槽全占判 34；材料够不够由菜单侧按
 ## `Menu_Item_Mix_IsPossible` 先核（33），`Ball_stdPassive(球, 槽, 被动号, 1)` 只写槽。
 static func _mix(subject: Dictionary, passive_id: int) -> Dictionary:
 	var slots: Variant = subject.get("passive_slots")
 	if not slots is Array or slots.size() != PASSIVE_SLOT_COUNT:
 		return {"ok": false, "error": "成员记录没有 0–5 号被动槽"}
-	for slot: int in range(PASSIVE_SLOT_COUNT):
+	if not subject.has("feel_state"):
+		return {"ok": false, "error": "成员记录缺少觉醒状态，无法确定开放的被动槽"}
+	var unlocked := PASSIVE_SLOT_COUNT if int(subject["feel_state"]) == FeelState.AWAKENED else 2
+	var available := -1
+	for slot: int in range(unlocked):
 		var entry: Variant = slots[slot]
 		if not entry is Array or entry.size() != 2:
 			return {"ok": false, "error": "被动槽 %d 数据损坏" % slot}
@@ -409,8 +411,11 @@ static func _mix(subject: Dictionary, passive_id: int) -> Dictionary:
 			if int(entry[0]) == passive_id:
 				return {"ok": true, "code": Code.MIX_DUPLICATE, "consumed": false}
 			continue
-		slots[slot] = [passive_id, 1]
-		return {"ok": true, "code": Code.MIX_DONE, "slot": slot, "consumed": true}
+		if int(entry[1]) == 0 and available < 0:
+			available = slot
+	if available >= 0:
+		slots[available] = [passive_id, 1]
+		return {"ok": true, "code": Code.MIX_DONE, "slot": available, "consumed": true}
 	return {"ok": true, "code": Code.MIX_NO_SLOT, "consumed": false}
 
 

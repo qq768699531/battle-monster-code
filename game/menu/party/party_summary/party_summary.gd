@@ -3,6 +3,8 @@ extends Control
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const FRAME = preload("res://engine/ui/window_frame/slot_filled.tres")
+const Battle = preload("res://game/battle/combat/battle.gd")
+const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 
 var _assets: Object
 var _names: Dictionary
@@ -27,6 +29,9 @@ func present(source: Dictionary, icon: Texture2D, grade: Variant, equipped := fa
 	var nickname := int(monster.get("nickname", 0))
 	_nickname.text = _assets.text_message(Msg.SOURCE, 471 + nickname) if nickname in range(1, 7) else ""
 	_name.text = str(_names.get("item_mon.group.%d.name" % int(monster.get("species", -1)), ""))
+	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if Battle.record_awakened(monster) else Color.WHITE
+	_nickname.color = name_color
+	_name.color = name_color
 	_stats.visible = not monster.is_empty()
 	if not monster.is_empty():
 		_level.present("%02d" % clampi(int(monster.get("level", 0)), 0, 99))

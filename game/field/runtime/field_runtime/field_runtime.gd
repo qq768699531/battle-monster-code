@@ -11,6 +11,7 @@ signal shared_page_requested(page: int)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
 signal exclusive_effect_requested(resource_id: int)
+signal evolution_requested(species: int, nickname: int)
 signal audio_stop_requested
 ## 未知岛宝箱先由启动层确认事务，回执落盘后才在野外发奖。
 signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
@@ -153,6 +154,8 @@ var narration: Dictionary = {}
 var _story_error := false
 var mastery: Dictionary = {}
 var battle_view: Control
+var _pending_evolutions := 0
+var _deferred_battle_outcome: Dictionary = {}
 var menu_view: Control
 var book_view: Control
 var world_map_view: WorldMap
@@ -781,6 +784,7 @@ func _capture_encounter() -> void:
 
 
 func _complete_encounter_capture(image: Image) -> void:
+	UiWindows.set_background(image)
 	story.progress.actors = story.progress.actors.filter(
 		func(actor: Dictionary) -> bool: return int(actor.id) != int(_encounter.actor))
 	_sync_actors()
@@ -3333,6 +3337,15 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 			return
 		_drain_effects()
 		return
+	if str(operation.get("kind", "")) == "use":
+		var member_index := int(operation.get("member", -1))
+		if member_index >= 0 and member_index < story.progress.monsters.size() and \
+				not Battle.record_awakened(story.progress.monsters[member_index]) and \
+				Battle.record_awakened(candidate.monsters[member_index]):
+			var member: Dictionary = candidate.monsters[member_index]
+			story.progress = candidate.duplicate(true)
+			_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
+			return
 	story.progress = candidate.duplicate(true)
 
 
@@ -3371,8 +3384,9 @@ func _capture_battle_transition() -> void:
 		return
 	_encounter.stage = "transition"
 	_create_encounter_view()
-	encounter_view.present(get_viewport().get_texture().get_image(),
-		_world.position + _point(_actor(0)))
+	var image := get_viewport().get_texture().get_image()
+	UiWindows.set_background(image)
+	encounter_view.present(image, _world.position + _point(_actor(0)))
 
 
 func _create_battle_view(id: int) -> void:
@@ -3383,6 +3397,7 @@ func _create_battle_view(id: int) -> void:
 	# `battle_view.start()` 的 `_load_action` 对没读过的物种要同步 `load()` ANI 场景
 	# （冷缓存 12～15 ms／只，见 `wiki\battle\battle-performance-notes.md`）。
 	if story != null and story.combat != null:
+		story.combat.evolution_requested.connect(_record_evolution)
 		_queue_battle_animations(story.combat.balls)
 		_flush_battle_warmup()
 	battle_view = BattleScene.instantiate()
@@ -3452,6 +3467,13 @@ func _battle_completed(outcome: Dictionary) -> void:
 		encounter_view = null
 	_encounter.clear()
 	_restore_field_pause()
+	if _pending_evolutions > 0:
+		_deferred_battle_outcome = outcome
+		return
+	_finish_story_battle(outcome)
+
+
+func _finish_story_battle(outcome: Dictionary) -> void:
 	if not story.complete_battle(_battle_id, outcome.get("settlement")):
 		_stop_story_on_error("剧情战结算未能完成，进度未能继续。")
 		return
@@ -3461,6 +3483,23 @@ func _battle_completed(outcome: Dictionary) -> void:
 		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
 		music_requested.emit(story.current_music_id())
 		_refresh()
+
+
+func _record_evolution(species: int, nickname: int) -> void:
+	_pending_evolutions += 1
+	evolution_requested.emit(species, nickname)
+
+
+func evolution_finished() -> void:
+	_pending_evolutions -= 1
+
+
+func resume_after_evolutions() -> void:
+	if _pending_evolutions != 0 or _deferred_battle_outcome.is_empty():
+		return
+	var outcome := _deferred_battle_outcome
+	_deferred_battle_outcome = {}
+	_finish_story_battle(outcome)
 
 
 ## 原生 `Game_out()`：非联网战斗的两条路（败北、系统菜单主菜单「是」）都回标题
@@ -3488,6 +3527,8 @@ func _apply_settlement(outcome: Dictionary) -> void:
 	var settlement: Variant = outcome.get("settlement")
 	if settlement == null or story == null or story.progress.is_empty():
 		return
+	if not settlement.evolution_requested.is_connected(_record_evolution):
+		settlement.evolution_requested.connect(_record_evolution)
 	# 掉落走故事层唯一的背包规则（原生 `Item_stdAddEx`），入包提示与任务进度在本结算内进栈。
 	var report: Dictionary = story.apply_battle_settlement(settlement)
 	_drain_effects()
