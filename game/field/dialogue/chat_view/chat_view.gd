@@ -44,7 +44,14 @@ var _text_pages: Array[String] = []
 var _text_page_colors: Array[PackedColorArray] = []
 var _text_page_index := 0
 var _visible_characters := 0
-var _text_elapsed := 0.0
+var _text_character_count := 0
+var text_progress := 0.0:
+	set(value):
+		text_progress = value
+		_visible_characters = mini(_text_character_count,
+			floori(value * _text_character_count + 0.000001))
+		if is_node_ready():
+			_update_text_page()
 var _font: Font
 var _portrait_loaded := false
 var _portrait_action_valid := false
@@ -57,12 +64,18 @@ var _exiting := false
 
 
 func _on_entry_finished(animation_name: StringName) -> void:
+	if animation_name == &"enter":
+		_entry_frame = 0
+		_update_layout()
+		_start_text()
+		return
+	if animation_name == &"text_character":
+		_visible_characters = _text_character_count
+		_update_text_page()
+		return
 	if animation_name != &"exit":
 		return
-	_exiting = false
-	_entry_player.pause()
-	_clear_portrait()
-	visible = false
+	_finish_dialogue()
 
 
 func _ready() -> void:
@@ -148,11 +161,13 @@ func present_record(record: Dictionary, speaker: String, record_identity: int = 
 	var previous_portrait := portrait_id
 	var previous_action := portrait_action
 	var previous_flags := portrait_flags
+	_exiting = false
 	_record_key = key
 	portrait_id = id
 	portrait_action = (animation_1based - 1) & 255
 	portrait_flags = flags & 1
-	_entry_player.stop()
+	_entry_player.stop(true)
+	_entry_player.speed_scale = 1.0
 	_entry_player.play(&"enter")
 	_entry_player.advance(0.0)
 	if previous_portrait == id or id == 999:
@@ -166,9 +181,10 @@ func present_record(record: Dictionary, speaker: String, record_identity: int = 
 	_paginate_body(text)
 	_text_page_index = 0
 	_visible_characters = 0
-	_text_elapsed = 0.0
 	_update_text_page()
 	visible = true
+	if _entry_frame == 0:
+		_start_text()
 	queue_redraw()
 
 
@@ -186,20 +202,27 @@ func advance(delta: float) -> void:
 	if _portrait_loaded:
 		_portrait_sprites.assign(_portrait.visible_sprites())
 	if _entry_frame > 0:
-		_entry_player.advance(delta)
+		if _entry_player.is_playing():
+			_entry_player.advance(delta)
 		_update_layout()
 		return
-	# 逐字间隔就是 `text_character` 的长度：原生 `Evt_chtPROC:14-15` 每帧把
-	# `visible_byte_limit_bits` 加 4（＝ 2 个双字节字形），帧间隔 50 ms（`EFC_thrPLAY:3-5`），
-	# 所以一个字的时长是 0.025 s。
-	var text_interval := _entry_player.get_animation(&"text_character").length
-	_text_elapsed += minf(delta, text_interval)
-	if _text_elapsed + 0.000000001 < text_interval:
+	if _entry_player.is_playing():
+		_entry_player.advance(delta)
+
+
+## 场景定义单字 0.025 秒；按本页字数缩放同一片段，进度轨道负责显字与末尾四拍收敛。
+func _start_text() -> void:
+	# 快显或翻页不能打断立绘入场；入场结束后才播放当前正文页。
+	if _entry_frame > 0 and _entry_player.is_playing():
 		return
-	_text_elapsed = maxf(0.0, _text_elapsed - text_interval)
-	if not is_text_page_complete():
-		_visible_characters += 1
-		_update_text_page()
+	if is_text_page_complete():
+		_entry_player.pause()
+		return
+	_text_character_count = _current_page_text().length() + TEXT_SETTLE_TICKS
+	_entry_player.stop(true)
+	_entry_player.speed_scale = 1.0 / _text_character_count
+	_entry_player.play(&"text_character")
+	_entry_player.advance(0.0)
 
 
 func is_text_page_complete() -> bool:
@@ -212,6 +235,8 @@ func has_more_text_pages() -> bool:
 
 
 func reveal_text_page() -> void:
+	if _entry_player.assigned_animation == &"text_character":
+		_entry_player.pause()
 	_visible_characters = _current_page_text().length() + TEXT_SETTLE_TICKS
 	_update_text_page()
 
@@ -221,8 +246,8 @@ func advance_text_page() -> bool:
 		return false
 	_text_page_index += 1
 	_visible_characters = 0
-	_text_elapsed = 0.0
 	_update_text_page()
+	_start_text()
 	return true
 
 
@@ -234,7 +259,8 @@ func clear_dialogue() -> void:
 	# 否则（没立绘／不在树里）保持原来的立即隐藏。
 	_exiting = visible and _portrait_loaded and _entry_player.is_inside_tree()
 	if _exiting:
-		_entry_player.stop()
+		_entry_player.stop(true)
+		_entry_player.speed_scale = 1.0
 		_entry_player.play(&"exit")
 		_entry_player.advance(0.0)
 	_record_key.clear()
@@ -242,19 +268,23 @@ func clear_dialogue() -> void:
 	_text_page_colors.clear()
 	_text_page_index = 0
 	_visible_characters = 0
-	_text_elapsed = 0.0
+	_text_character_count = 0
+	if not _exiting:
+		_finish_dialogue()
+
+
+func _finish_dialogue() -> void:
+	_exiting = false
+	_entry_player.pause()
+	_clear_portrait()
 	portrait_id = 999
 	portrait_action = -1
 	portrait_flags = 0
 	_entry_frame = 0
-	if not _exiting:
-		_entry_player.pause()
 	_portrait_loaded = false
 	_portrait_action_valid = false
 	_portrait_render_action = -1
-	if not _exiting:
-		_clear_portrait()
-		visible = false
+	visible = false
 
 
 ## 原生正文 → 「逐字 + 颜色」。`#C`／`#P`／`[color=…]` 由 `TextMarkup.segments()` 消费，

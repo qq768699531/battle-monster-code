@@ -121,25 +121,20 @@ func present(records: Array, layout: int) -> bool:
 
 ## 原生把每帧的毫秒数累进 `page + 220`（`Evt_scrDRAW:136-140`），满 1000 ms 就把
 ## `page + 228`（步号）+1；推进本身交给 Scene 的 `Rhythm/step`。这里按**整步数**结算：
-## 每满一步就调一次 `_on_rhythm_finished`（与动画自己的 `animation_finished` 同一入口），
-## 余量再灌给新起的这一步。
-##
-## 不用 `current_animation_length - current_animation_position` 当步长：动画刚播完那一刻
-## 位置等于长度、`_on_rhythm_finished` 里的 `play()` 也不保证立刻把位置清零，算出来是 0，
-## `remaining` 就永远减不下去——`test_narration_view` 因此空转挂住过。
+## 大步长分段交给播放器消费；推进步骤只能来自真实 animation_finished，不旁路调用结束函数。
+## 重播先 stop/play/advance(0)，保证下一段从零开始，不会在片段尾部算出零长度而空转。
 func advance(delta: float) -> void:
 	if not visible or _done or not is_finite(delta) or delta <= 0.0:
 		return
-	var step_seconds: float = _rhythm.get_animation(RHYTHM_ANIMATION).length
-	if step_seconds <= 0.0:
-		# 场景里没有这一步动画就没有可推的步长；宁可不动，也不能空转。
-		return
 	var remaining := delta
-	while remaining >= step_seconds and not _done:
-		remaining -= step_seconds
-		_on_rhythm_finished(RHYTHM_ANIMATION)
-	if not _done and remaining > 0.0:
-		_rhythm.advance(remaining)
+	while remaining > 0.0 and not _done and _rhythm.is_playing():
+		var left := _rhythm.current_animation_length - _rhythm.current_animation_position
+		if left <= 0.0:
+			push_error("Narration rhythm did not restart after reaching its endpoint.")
+			return
+		var consumed := minf(remaining, left)
+		_rhythm.advance(consumed)
+		remaining -= consumed
 	_present_page()
 
 
@@ -155,7 +150,9 @@ func _on_rhythm_finished(_finished_animation: StringName) -> void:
 			return
 		_page += 1
 		_step = 1
+	_rhythm.stop()
 	_rhythm.play(RHYTHM_ANIMATION)
+	_rhythm.advance(0.0)
 
 
 ## 确定键：`Evt_stdKEY:51-55` 在字幕步骤只放行键码 35（确定）并直接置 `+10`，

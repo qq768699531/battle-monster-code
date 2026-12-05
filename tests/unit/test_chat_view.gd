@@ -4,6 +4,64 @@ const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const CHAT_SCENE = preload("res://game/field/dialogue/chat_view/chat_view.tscn")
 const MessageText = preload("res://engine/ui/message_stack/message_stack.gd")
 
+func test_typing_uses_scene_progress_and_pauses_with_its_player() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	view.present_record({"portrait_id": 999, "portrait_animation_1based": 1,
+		"flags": 0, "text": "甲乙丙丁"}, "说话人")
+	view.advance(0.05)
+	assert_eq(view._visible_characters, 2, "一帧按原生节奏显示两个字")
+	view._entry_player.pause()
+	view.advance(1.0)
+	assert_eq(view._visible_characters, 2, "暂停播放器后脚本不能继续显字")
+	view._entry_player.play(&"text_character")
+	view.advance(0.15)
+	assert_true(view.is_text_page_complete(), "同一片段同时驱动显字与末尾收敛")
+
+
+func test_reveal_and_page_changes_do_not_interrupt_portrait_entry() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	view.present_record({"portrait_id": 1, "portrait_animation_1based": 1,
+		"flags": 0, "text": "第一行\n第二行\n第三行\n第四行"}, "说话人")
+	view.advance(0.12)
+	view.reveal_text_page()
+	view.advance(0.2)
+	assert_true(view.is_text_page_complete(), "入场结束不能清掉已经快显的正文")
+	view.present_record({"portrait_id": 2, "portrait_animation_1based": 1,
+		"flags": 0, "text": "第一行\n第二行\n第三行\n第四行"}, "说话人", 1)
+	view.advance(0.12)
+	view.reveal_text_page()
+	assert_true(view.advance_text_page())
+	assert_eq(view._entry_player.assigned_animation, &"enter", "入场期间翻页只更新正文状态")
+	view.advance(0.2)
+	view.advance(0.05)
+	assert_true(view._text_label.is_visible_in_tree() and view._visible_characters == 2,
+		"立绘完成入场后，下一页正常逐字显示：phase=%d chars=%d visible=%s clip=%s" %
+		[view._entry_frame, view._visible_characters, view._text_label.is_visible_in_tree(),
+		view._entry_player.assigned_animation])
+
+
+func test_right_portrait_exit_keeps_its_side_and_can_be_interrupted() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	var record := {"portrait_id": 1, "portrait_animation_1based": 1,
+		"flags": 1, "text": "对话"}
+	view.present_record(record, "说话人")
+	view.advance(0.32)
+	var home := view.portrait_layers.position
+	view.clear_dialogue()
+	view.advance(0.1)
+	assert_almost_eq(view.portrait_layers.position.x, home.x + 8.0, 0.01,
+		"右侧立绘沿右侧退场，不跳到左侧")
+	view.present_record(record, "说话人", 1)
+	view.advance(0.05)
+	assert_false(view._exiting, "新记录中断旧退场")
+	assert_eq(view._visible_characters, 2, "新记录仍正常逐字显示")
+
 
 func test_legacy_suite() -> void:
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
