@@ -29,7 +29,6 @@ var _request: Variant = null
 var _quest_action := -1
 var _actor: Dictionary = {}
 var _name_text := ""
-var _name_phase := 0
 var _name_wanted := false
 ## NPC 记录第 18 字节（`NpcDefinition.interaction_code`）；`Field_Npc_resGET` 把它写进
 ## `out[34]`，`Field_Emoticon_procDraw` 用 `BYTE2(out_bytes[8]) - 1` 取 `ui_battle/frame-015`
@@ -58,8 +57,7 @@ func clear_layers() -> void:
 	_request = null
 	_quest_action = -1
 	_name_wanted = false
-	_name_phase = 0
-	_name_plate.visible = false
+	_name_plate.clear()
 	_clear_emote_layers()
 	hide()
 
@@ -98,7 +96,7 @@ func _present_layers(actor: Dictionary, speaking: bool, explicit: bool, report: 
 	_request = request
 	if request == null:
 		_clear_emote_layers()
-		if not _name_wanted:
+		if not _name_wanted and not _name_plate.visible:
 			hide()
 		return
 	show()
@@ -148,7 +146,10 @@ func _sync_quest(actor: Dictionary, allowed: bool, report: Callable) -> void:
 
 
 func advance(delta: float) -> void:
-	_advance_name_plate()
+	_name_plate.advance(delta)
+	if not _name_wanted and not _name_plate.visible and not _talking.visible and \
+			not _scripted.visible and not _quest.visible:
+		hide()
 	if not visible:
 		return
 	if _talking.visible:
@@ -160,26 +161,10 @@ func advance(delta: float) -> void:
 		_quest.advance(delta)
 
 
-## 名字条相位推进：面向时 1→4 展开、离开时 −1→−3 收起（原生 `+264 += sign(+264)`）。
-func _advance_name_plate() -> void:
-	if _name_phase > 0 and _name_phase < 4:
-		_name_phase += 1
-	elif _name_phase < 0 and _name_phase > -4:
-		_name_phase -= 1
-	_apply_name_plate()
-	if _name_phase <= -4 and not _name_wanted and not _talking.visible and \
-			not _scripted.visible and not _quest.visible:
-		hide()
-
-
 func _set_name_wanted(wanted: bool) -> void:
 	_name_wanted = wanted
 	if wanted:
 		show()
-		if _name_phase <= 0:
-			_name_phase = 1
-	elif _name_phase > 0:
-		_name_phase = -1
 	_apply_name_plate()
 
 
@@ -188,7 +173,7 @@ func _set_name_wanted(wanted: bool) -> void:
 ## 原生 12/16 px 的两档只调 `Menu_win_Box2_Draw`，文字/图标在 `v24 < 0`（相位 4）分支里。
 func _apply_name_plate() -> void:
 	var icon_index := _npc_code - 1 if _npc_code >= 1 and _npc_code <= 6 else -1
-	_name_plate.present(_name_phase, _name_text,
+	_name_plate.present(_name_wanted, _name_text,
 		_icon_texture(icon_index) if icon_index >= 0 else null, icon_index >= 0)
 
 

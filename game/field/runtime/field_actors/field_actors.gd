@@ -744,7 +744,7 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 			if not body_bounds.intersects(_visible_world_rect, true):
 				continue
 		# 名字条的相位与朝向每帧都要重算，所以即使当前没有气泡／任务图标也推进并同步。
-		view.emotion_node.advance(delta)
+		view.emotion_node.advance(delta if animate_bodies else 0.0)
 		_sync_emotion(view)
 	_apply_occlusion_fade()
 

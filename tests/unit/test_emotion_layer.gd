@@ -56,6 +56,23 @@ func test_emotion_stays_in_the_object_layer() -> void:
 	field.free()
 
 
+func test_name_plate_uses_object_delta_for_linear_open_and_close() -> void:
+	_emotion.present({}, false, func(_error: String) -> void: pass, true, "NPC")
+	var plate: Control = _emotion.get_node("NamePlate")
+	_emotion.advance(0.1)
+	var bar_height := plate.size.y
+	_emotion.advance(0.025)
+	var halfway_height := plate.size.y
+	_emotion.advance(0.0)
+	assert_almost_eq(plate.size.y, halfway_height, 0.001, "零时间不推进名字条")
+	_emotion.advance(0.025)
+	assert_almost_eq(halfway_height, (bar_height + plate.size.y) / 2.0, 0.01,
+		"展开的中间帧按时间线性插值")
+	_emotion.present({}, false, func(_error: String) -> void: pass, false, "NPC")
+	_emotion.advance(0.15)
+	assert_false(plate.visible, "离开后收窗完成才隐藏")
+
+
 ## `z_as_relative` 的累加：子树里最高的那个有效层就是它画到哪一层。
 func _effective_z(item: CanvasItem) -> int:
 	var z := 0
