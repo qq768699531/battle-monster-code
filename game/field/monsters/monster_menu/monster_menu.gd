@@ -22,6 +22,8 @@ const MESSAGES := [Msg.Id.MONSTER_MIX, Msg.Id.MONSTER_ENCHANT]
 
 
 func _ready() -> void:
+	# 取消背景与选项同属正文层，先挂背景，避免它从外层盖住选项的点击。
+	window.set_body_content(%CancelHit)
 	# `Body` 的挂载由 `field_window._ready` 统一做（先存 `body` 再 `set_content`）；
 	# 子页再提前挂一次会把 `$Body` 搬走，`super()` 里拿到 null 就崩在 `set_content` 的 `get_parent()`。
 	super()

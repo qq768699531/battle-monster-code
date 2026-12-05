@@ -9,6 +9,42 @@ const MonsterMenuScene = preload("res://game/field/monsters/monster_menu/monster
 const ROW_FILL := Color("#0e1b2f")
 
 
+func test_mouse_selects_management_actions_instead_of_cancel() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	for index in range(2):
+		var menu: Control = MonsterMenuScene.instantiate()
+		viewport.add_child(menu)
+		var actions: Array[String] = []
+		var closed_pages: Array[bool] = []
+		menu.selected.connect(func(action: String) -> void: actions.append(action))
+		menu.closed.connect(func() -> void: closed_pages.append(true))
+		menu.present(AssetCatalog)
+		menu.stop_transition()
+		await get_tree().process_frame
+		var point := Vector2(200, 93 + 57 * index)
+		_click(viewport, point)
+		if index == 1:
+			_click(viewport, point)
+		assert_eq(actions, ["mix" if index == 0 else "enchant"],
+			"鼠标命中精灵管理所对应选项")
+		assert_true(closed_pages.is_empty(), "选项点击不应被取消背景吞掉")
+		menu.free()
+
+
+func _click(viewport: SubViewport, point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = pressed
+		viewport.push_input(event, true)
+
+
 func test_legacy_suite() -> void:
 	var assets := get_node("/root/AssetCatalog")
 	var menu: Control = MonsterMenuScene.instantiate()
