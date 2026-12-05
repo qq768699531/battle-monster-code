@@ -693,6 +693,10 @@ func advance(delta: float) -> void:
 		if not dialogue.get("ordinary", false):
 			story.advance(delta)
 		_drain_effects()
+		var interpolated_alpha: float = story.timed_fade_alpha()
+		if interpolated_alpha >= 0.0:
+			_fade.color.a = interpolated_alpha
+			_fade.visible = interpolated_alpha > 0.0
 		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
 		# `_mark_event_screen_black()` 落地，这里只补可见性翻转时那一次 sync。
 		if not Followers.event_step_running(story.progress):

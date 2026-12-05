@@ -210,6 +210,11 @@ func take_effects() -> Array[Dictionary]:
 	return result
 
 
+## 表现层只读取当前事件时钟的帧间遮罩透明度，不改变事件或效果队列。
+func timed_fade_alpha() -> float:
+	return _events.timed_fade_alpha()
+
+
 func dispose() -> void:
 	_disposed = true
 	_pending.clear()

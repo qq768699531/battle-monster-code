@@ -1699,6 +1699,23 @@ func test_screen_effect_playback() -> void:
 	assert_eq(int(story.progress["quest"]), 5, "两条子模式 6 记录都立即推进到下一条")
 
 
+func test_flash_interpolation_uses_story_time() -> void:
+	var story = _story(_provider([
+		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.FLASH, 0, 0, 0, 0]),
+		_record(Story.Op.SET_QUEST, [5, 0, 0, 0, 0])]))
+	story.advance(0.025)
+	assert_almost_eq(story.timed_fade_alpha(), 0.9, 0.001)
+	story.paused = true
+	story.advance(0.1)
+	assert_almost_eq(story.timed_fade_alpha(), 0.9, 0.001, "暂停时插值不推进")
+	story.paused = false
+	story.advance(0.1)
+	assert_almost_eq(story.timed_fade_alpha(), 0.5, 0.001, "跨越多个采样点后仍使用剩余时间")
+	story.advance(1.0)
+	assert_eq(story.timed_fade_alpha(), -1.0)
+	assert_eq(int(story.progress["quest"]), 5, "淡出完成后事件正常推进")
+
+
 ## `Evt_stdPROC:306-325`：`WAIT` 的 `p[0]` 是帧数，一帧 = 原生默认 50 ms
 ## （`EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → `EFC_thrSLEEP(50)`，见 `wiki\ui\frame-pacing.md`）。
 func test_wait_counts_native_frames() -> void:

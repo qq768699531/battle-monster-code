@@ -309,6 +309,23 @@ func advance(delta: float) -> void:
 				_story._emit(_story._timed[0]["kind"], _story._timed[0].get("data", {}))
 
 
+## 返回当前淡入／淡出与下一采样点之间的透明度；-1 表示当前没有可插值的遮罩。
+func timed_fade_alpha() -> float:
+	if _story._pending.get("kind") != "time" or _story._timed.size() < 2:
+		return -1.0
+	var current: Dictionary = _story._timed[0]
+	var next: Dictionary = _story._timed[1]
+	if current.get("kind") != "fade" or next.get("kind") != "fade":
+		return -1.0
+	var from: Dictionary = current["data"]
+	var to: Dictionary = next["data"]
+	if int(from["color"]) != int(to["color"]):
+		return -1.0
+	var duration := FramePacing.seconds_of_frames(current.get("ticks", 1))
+	var fraction := clampf(1.0 - _story._remaining / duration, 0.0, 1.0)
+	return lerpf(float(from["alpha"]), float(to["alpha"]), fraction)
+
+
 func complete_effect(id: int) -> bool:
 	if _story._disposed or false:
 		return false
