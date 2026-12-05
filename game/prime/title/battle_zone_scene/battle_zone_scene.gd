@@ -26,6 +26,7 @@ static var _default_button_rects: Array[Rect2i] = []
 @onready var _rows_container: VBoxContainer = $Bounds/Statistics/Rows
 @onready var _heading: Control = $Bounds/Statistics/Heading
 @onready var _buttons: VBoxContainer = $Bounds/Buttons
+@onready var _bounds: Control = $Bounds
 @onready var _frame_preview: Control = $FramePreview
 @onready var _title_preview: Control = $TitlePreview
 
@@ -65,9 +66,10 @@ func configure(catalog: Object) -> bool:
 	return true
 
 
-func set_window_frame(window: Control, alpha: float) -> void:
-	window.fit_body_overlay($Bounds)
-	modulate.a = alpha
+func attach_window(window: Control) -> void:
+	_bounds.visible = false
+	window.set_content(_bounds)
+	window.set_body_content(_bounds)
 
 
 func present(paint: Dictionary) -> void:
@@ -76,6 +78,7 @@ func present(paint: Dictionary) -> void:
 		int(paint.get("network_battle_page", 0)) == 0 and \
 		not paint.get("network_detail", false) and \
 		state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
+	_bounds.visible = visible
 	if not visible:
 		return
 	_buttons.notification(Container.NOTIFICATION_SORT_CHILDREN)
@@ -100,13 +103,14 @@ static func battle_zone_button_rect(index: int) -> Rect2i:
 
 func button_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	var buttons: VBoxContainer = $Bounds/Buttons
+	var bounds: Control = _bounds if is_inside_tree() else $Bounds
+	var buttons: VBoxContainer = _buttons if is_inside_tree() else $Bounds/Buttons
 	var y := 0.0
 	for button: Control in buttons.get_children():
 		if is_inside_tree():
 			result.append(Rect2i(button.get_global_rect()))
 		else:
 			var minimum := button.get_combined_minimum_size()
-			result.append(Rect2i($Bounds.position + buttons.position + Vector2(0, y), Vector2(buttons.size.x, minimum.y)))
+			result.append(Rect2i(bounds.position + buttons.position + Vector2(0, y), Vector2(buttons.size.x, minimum.y)))
 			y += minimum.y + buttons.get_theme_constant("separation")
 	return result

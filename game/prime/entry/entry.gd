@@ -295,6 +295,7 @@ func _update_gamepad_hints() -> void:
 			text = "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
 		if _runtime.island_runtime.input_open or \
+				(_runtime.network_battle_zone and _runtime.battle_zone_runtime.friend_input) or \
 				(_runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
 				_runtime.market_runtime.SellSubstate.PRICE):
 			text = "方向:选数字  A:输入  B:退格"

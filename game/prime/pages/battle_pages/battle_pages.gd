@@ -3,6 +3,7 @@ extends Node2D
 ## 排名战／排行／友谊战／战斗记录复用 engine 的 icon_scroll_list；行几何分别对照
 ## Online_Basic_DrawRankingData、Online_Friendly_List_DrawItem、Online_Basic_DrawLogData。
 ## SCORE 使用本地服务 rating，不拿 wins 代替积分；PHONE 使用真实编号，缺字段不造数。
+## 标题、正文与页脚交给通用窗口，开合时由同一播放器驱动裁切和位置。
 
 signal friend_focus_requested
 signal friend_name_changed(value: String)
@@ -13,6 +14,8 @@ const Runtime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const IconList = preload("res://engine/ui/icon_scroll_list/icon_scroll_list.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
+const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const PANEL_ORIGIN := Vector2i(86, 14)
 
 @export var ranking_heading: Texture2D
@@ -33,6 +36,23 @@ static var _geometry: Dictionary = {}
 @onready var ranking_list: Control = $Bounds/BodyClip/Body/RankingList
 @onready var ranking_own: Control = $Bounds/BodyClip/Body/RankingOwn
 @onready var ranking_heading_icon: TextureRect = $Bounds/BodyClip/Body/RankingHeading
+@onready var _bounds: Control = $Bounds
+@onready var _body_clip: Control = $Bounds/BodyClip
+@onready var _title: Control = $Bounds/Title
+@onready var _list_heading: TextureRect = $Bounds/BodyClip/Body/ListHeading
+@onready var _empty: Control = $Bounds/BodyClip/Body/Empty
+@onready var _accept: Control = $Bounds/Accept
+@onready var _back: Control = $Bounds/Back
+@onready var _extra: Control = $Bounds/Extra
+@onready var number_pad: Node2D = $TouchNumberPad
+@onready var touch_keys: Node2D = $TouchKeys
+
+
+func _ready() -> void:
+	touch_keys.set_interactive(false)
+	$Frame.set_content(_bounds)
+	$Frame.set_body_content(_body_clip)
+	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func configure(catalog: Object) -> bool:
@@ -51,9 +71,9 @@ func configure(catalog: Object) -> bool:
 	heading.region = Rect2(0, 0, 48, 5)
 	ranking_heading_icon.texture = heading
 	ranking_own.set_icons(ranking_list.icons)
-	if not $Bounds/Accept.configure_option(catalog, Footer.Glyph.OK) or \
-			not $Bounds/Back.configure_option(catalog, Footer.Glyph.BACK) or \
-			not $Bounds/Extra.configure_option(catalog, _extra_glyph):
+	if not _accept.configure_option(catalog, Footer.Glyph.OK) or \
+			not _back.configure_option(catalog, Footer.Glyph.BACK) or \
+			not _extra.configure_option(catalog, _extra_glyph):
 		last_error = "Battle page footer sprites are unavailable."
 		return false
 	return true
@@ -72,6 +92,7 @@ func layout_geometry() -> Dictionary:
 	return {"panel": panel, "accept": UI.control_rect($Bounds/Accept, panel),
 		"back": UI.control_rect($Bounds/Back, panel), "extra": UI.control_rect($Bounds/Extra, panel),
 		"friend_add": UI.control_rect($Bounds/BodyClip/Body/AddEntry, panel),
+		"touch_keys": $TouchKeys.key_rects(),
 		"icon_lists": {
 			Runtime.Page.RANKED: $Bounds/BodyClip/Body/RankedList.hit_regions(6, 0),
 			Runtime.Page.RANKING: $Bounds/BodyClip/Body/RankingList.hit_regions(5, 0),
@@ -98,6 +119,13 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var entries: Array = paint.get("network_battle_entries", [])
 	var selected := int(paint.get("network_battle_list_selected", 0))
 	var editing: bool = paint.get("network_battle_friend_input", false)
+	if page == Runtime.Page.FRIENDLY and editing:
+		var rects := TouchNumberPad.digit_rects()
+		for index in rects.size():
+			result.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
+		for key: int in geometry().touch_keys:
+			result.append(UI._region(key, geometry().touch_keys[key]))
+		return result
 	if page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG] and not editing:
 		var limit := _visible_rows(page)
 		var first := _first(entries.size(), selected, limit)
@@ -157,43 +185,51 @@ func present(paint: Dictionary) -> void:
 		var source := int(paint.get("network_battle_target_source", Runtime.Page.HOME))
 		title_id = {Runtime.Page.HOME: 234, Runtime.Page.RANKED: 235, Runtime.Page.FRIENDLY: 236,
 			Runtime.Page.CHALLENGE: 237, Runtime.Page.LOG: 238}.get(source, 234)
-	$Bounds/Title.text = _catalog.text_message(Msg.SOURCE, title_id)
+	_title.text = _catalog.text_message(Msg.SOURCE, title_id)
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
-	$Bounds/Title.visible = true
+	_title.visible = true
 	var content := true
 	var list := page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG]
 	var icon_page := list
-	$Bounds/BodyClip/Body/ListHeading.visible = content and page in [Runtime.Page.RANKED, Runtime.Page.LOG]
-	if $Bounds/BodyClip/Body/ListHeading.visible:
-		$Bounds/BodyClip/Body/ListHeading.texture = ranking_heading if page == Runtime.Page.RANKED else log_heading
-		$Bounds/BodyClip/Body/ListHeading.size = $Bounds/BodyClip/Body/ListHeading.texture.get_size()
+	_list_heading.visible = content and page in [Runtime.Page.RANKED, Runtime.Page.LOG]
+	if _list_heading.visible:
+		_list_heading.texture = ranking_heading if page == Runtime.Page.RANKED else log_heading
+		_list_heading.size = _list_heading.texture.get_size()
 	ranked_list.visible = content and page == Runtime.Page.RANKED
 	ranking_list.visible = content and page == Runtime.Page.RANKING
 	ranking_own.visible = ranking_list.visible
 	ranking_heading_icon.visible = ranking_list.visible
 	friendly_list.visible = content and page == Runtime.Page.FRIENDLY
 	log_list.visible = content and page == Runtime.Page.LOG
-	$Bounds/BodyClip/Body/TargetOwn.visible = content and page == Runtime.Page.TARGET
-	$Bounds/BodyClip/Body/TargetOpponent.visible = content and page == Runtime.Page.TARGET
-	$Bounds/BodyClip/Body/Challenge.visible = content and page == Runtime.Page.CHALLENGE
+	own_team.visible = content and page == Runtime.Page.TARGET
+	opponent_team.visible = content and page == Runtime.Page.TARGET
+	challenge_view.visible = content and page == Runtime.Page.CHALLENGE
 	var entries: Array = paint.get("network_battle_entries", [])
 	var friendly := page == Runtime.Page.FRIENDLY and content
 	var editing := friendly and bool(paint.get("network_battle_friend_input", false)) and \
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0
+	number_pad.visible = editing and state == UI.WINDOW_PHASE.STABLE and \
+		not paint.get("network_request_pending", false)
+	var cursor := int(paint.get("network_battle_friend_cursor", 0))
+	number_pad.set_cursor(9 if cursor == 10 else cursor,
+		number_pad.visible and cursor not in [9, 11])
+	var focused_key := TouchCode.Key.BACK if cursor == 9 else \
+		TouchCode.Key.OK if cursor == 11 else 0
+	touch_keys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
+		if number_pad.visible else TouchControls.Style.NONE, focused_key)
 	add_row.visible = friendly
 	var friend_name := str(paint.get("network_battle_friend_name", ""))
 	add_row.present(friend_name if editing else "", editing, true,
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0 and \
 		not paint.get("network_request_pending", false))
-	$Bounds/Accept.visible = page != Runtime.Page.RANKING and \
+	_accept.visible = not editing and page != Runtime.Page.RANKING and \
 		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE])
-	$Bounds/Back.visible = true
-	$Bounds/Extra.visible = not editing and _has_extra(paint, page, entries)
-	if $Bounds/Extra.visible:
+	_back.visible = not editing
+	_extra.visible = not editing and _has_extra(paint, page, entries)
+	if _extra.visible:
 		var glyph := Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND
 		if glyph != _extra_glyph:
-			if not $Bounds/Extra.configure_option(_catalog, glyph):
+			if not _extra.configure_option(_catalog, glyph):
 				push_error("Battle page extra footer sprites are unavailable.")
 			_extra_glyph = glyph
 	if page == Runtime.Page.TARGET:
@@ -207,12 +243,12 @@ func present(paint: Dictionary) -> void:
 		ranking_own.present(score_values(paint.get("network_battle_ranking_own", {})), false)
 		ranking_own.set_identity(_catalog.text_message(Msg.SOURCE, 231))
 	var selected := int(paint.get("network_battle_list_selected", 0))
-	$Bounds/BodyClip/Body/Empty.visible = content and list and entries.is_empty()
-	if $Bounds/BodyClip/Body/Empty.visible:
+	_empty.visible = content and list and entries.is_empty()
+	if _empty.visible:
 		if icon_page:
-			$Bounds/BodyClip/Body/Empty.position.y = 35 if page == Runtime.Page.FRIENDLY else 45
+			_empty.position.y = 35 if page == Runtime.Page.FRIENDLY else 45
 		var empty_id := 243 if page == Runtime.Page.LOG else (273 if page == Runtime.Page.FRIENDLY else 229)
-		$Bounds/BodyClip/Body/Empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
+		_empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
 	_present_rows(entries, selected, page, content and list, not editing)
 
 

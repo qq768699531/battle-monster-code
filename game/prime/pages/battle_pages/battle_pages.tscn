@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/add_value_row/add_value_row.tscn" id="add"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_log_row.tscn" id="log_row"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="touch_pad"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
 
 [sub_resource type="AtlasTexture" id="Rank"]
 atlas = ExtResource("sheet")
@@ -174,6 +176,12 @@ offset_left = 93.0
 offset_top = 197.0
 offset_right = 135.0
 offset_bottom = 209.0
+
+[node name="TouchNumberPad" parent="." instance=ExtResource("touch_pad")]
+visible = false
+
+[node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
+visible = false
 
 [connection signal="focus_entered_input" from="Bounds/BodyClip/Body/AddEntry" to="." method="_friend_focus_entered"]
 [connection signal="value_changed" from="Bounds/BodyClip/Body/AddEntry" to="." method="_friend_text_changed"]

@@ -1,5 +1,5 @@
 extends RefCounted
-## 战斗区域页面的状态机。
+## 战斗区域页面的状态机；返回时等当前通用窗口收完，再打开上一级。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
@@ -7,6 +7,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const FRIEND_INPUT_KEY := 150
 
 enum Page { HOME, RANKED, FRIENDLY, RANKING, LOG, TARGET, CHALLENGE }
@@ -27,6 +28,8 @@ var modal_subject := ""
 var pending_friend := ""
 var friend_input := false
 var friend_name := ""
+var friend_input_cursor := 0
+var _returning := false
 var challenge_completed: Variant = null
 var _challenge_completed_at: Variant = null
 var _challenge_time_delta := 0
@@ -50,6 +53,8 @@ func open(context: RefCounted, payload: Dictionary) -> void:
 	pending_friend = ""
 	friend_input = false
 	friend_name = ""
+	friend_input_cursor = 0
+	_returning = false
 	context.window_state = 1
 
 
@@ -78,6 +83,10 @@ func run(context: RefCounted) -> void:
 		modal_id = 0
 		modal_action = ""
 		modal_subject = ""
+	if network_battle_zone and _returning and context.window_state == UI.WINDOW_PHASE.CLOSED:
+		page = target_source if page == Page.TARGET else Page.HOME
+		_returning = false
+		context.window_state = UI.WINDOW_PHASE.BAR_FADED
 
 
 func dispatch_modal(context: RefCounted, key: int) -> void:
@@ -118,6 +127,8 @@ func submit_friend_name(context: RefCounted) -> void:
 
 
 func dispatch(context: RefCounted, key: int) -> void:
+	if _returning:
+		return
 	if page != Page.HOME:
 		_dispatch_page(context, key)
 		return
@@ -144,10 +155,22 @@ func dispatch(context: RefCounted, key: int) -> void:
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
-		if key == TouchCode.Key.OK or key == FRIEND_INPUT_KEY:
+		if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+			friend_input_cursor = NumberPad.move(friend_input_cursor, key)
+			context._clear_input()
+		elif key == NumberPad.Key.ACCEPT:
+			_dispatch_page(context, UI.NUMBER_PAD_KEYS[friend_input_cursor])
+		elif key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
+			if friend_name.length() < Journal.NAME_MAX_LENGTH:
+				friend_name += str(key - UI.NUMBER_PAD_DIGIT_0)
+			context._clear_input()
+		elif key == TouchCode.Key.OK or key == FRIEND_INPUT_KEY:
 			submit_friend_name(context)
 		elif key == TouchCode.Key.BACK:
-			friend_input = false
+			if friend_name.is_empty():
+				friend_input = false
+			else:
+				friend_name = friend_name.substr(0, friend_name.length() - 1)
 			context._clear_input()
 		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN] and not entries.is_empty():
 			friend_input = false
@@ -155,8 +178,8 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 			context._clear_input()
 		return
 	if key == TouchCode.Key.BACK:
-		page = target_source if page == Page.TARGET else Page.HOME
-		context.window_state = 1
+		_returning = true
+		context.window_state = UI.WINDOW_PHASE.CLOSING_BODY
 		context._clear_input()
 	elif page == Page.FRIENDLY and key == FRIEND_INPUT_KEY:
 		friend_input = true
@@ -311,7 +334,8 @@ func paint_page(paint: Dictionary) -> void:
 		"network_battle_target_source": target_source, "network_battle_modal": modal_id,
 		"network_battle_challenge_completed": challenge_completed,
 		"network_battle_ranking_own": ranking_own.duplicate(true),
-		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name})
+		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name,
+		"network_battle_friend_cursor": friend_input_cursor})
 
 
 static func _battle_integer(value: Variant) -> Variant:

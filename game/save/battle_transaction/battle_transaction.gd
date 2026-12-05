@@ -6,10 +6,11 @@ const VERSION := 1
 const MODES := ["quick", "ranked", "friendly", "challenge", "rematch"]
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const NAME_CHARS := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+const NAME_MAX_LENGTH := 24
 
 
 static func _valid_name(value: Variant) -> bool:
-	if not value is String or value.is_empty() or value.length() > 24:
+	if not value is String or value.is_empty() or value.length() > NAME_MAX_LENGTH:
 		return false
 	for index in value.length():
 		if not NAME_CHARS.contains(value.substr(index, 1)):

@@ -13,6 +13,7 @@ const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.ts
 const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.tscn")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
+const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
 
@@ -42,15 +43,18 @@ func test_battle_zone_home_panel_and_record_units() -> void:
 	var frame = load("res://engine/ui/window_transition/window_transition.tscn").instantiate()
 	add_child_autofree(frame)
 	frame.window_size = Vector2i(228, 212)
-	frame.present_timed_phase(WindowPhase.BAR, 0.5)
-	view.set_window_frame(frame, 0.75)
-	view.present({"scene": 15, "window_state": WindowPhase.BAR, "network_battle_zone": true})
+	view.attach_window(frame)
+	view.present({"scene": 15, "window_state": WindowPhase.BAR_FADED, "network_battle_zone": true})
+	frame.present_player_phase(WindowPhase.BAR_FADED)
+	frame.advance_transition(0.06)
 	assert_true(view.visible)
-	assert_true(view.statistics_panel.get_parent().get_parent().clip_contents)
-	assert_almost_eq(view.statistics_panel.get_parent().get_parent().get_global_rect().end.y,
-		frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30))
-	assert_almost_eq(view.modulate.a, 0.75, 0.001)
+	frame.present_player_phase(WindowPhase.CLOSING_BODY)
+	frame.advance_transition(0.06)
+	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30),
+		"正文在收窗动画中由通用窗口实时定位，无需再次 present")
+	view.present({"scene": 15, "window_state": WindowPhase.STABLE, "network_battle_zone": false})
+	assert_false(view.statistics_panel.is_visible_in_tree(), "离开战斗区域后隐藏已挂载的正文")
 
 
 func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
@@ -68,19 +72,19 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	view.present(paint)
 	assert_true(view.visible)
 	assert_eq(view.regions(paint).size(), 6, "行、上下箭头及 OK／FRIEND／BACK")
-	var clip: Control = view.get_node("Bounds/BodyClip")
-	var body: Control = clip.get_node("Body")
+	var clip: Control = view._body_clip
+	var body: Control = clip.get_child(0)
 	var original_size := body.size
 	for phase in [WindowPhase.BAR, WindowPhase.CLOSING_BAR]:
 		paint.window_state = phase
 		paint.window_phase_fraction = 0.5
 		view.present(paint)
-		var frame: Control = view.get_node("Frame")
+		var frame: Control = view.presentation_window()
 		assert_true(clip.clip_contents)
 		assert_almost_eq(clip.get_global_rect().end.y,
 			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 		assert_eq(body.size, original_size)
-		assert_eq(view.get_node("Bounds/Back").get_parent(), view.get_node("Bounds"))
+		assert_eq(view._back.get_parent(), view._bounds)
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "rival")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,
@@ -97,7 +101,14 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	view.present(paint)
 	assert_true(view.visible)
 	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.page, BattleZoneRuntime.Page.TARGET, "收窗期间保留当前页面")
+	assert_eq(context.window_state, WindowPhase.CLOSING_BODY)
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.page, BattleZoneRuntime.Page.TARGET, "收窗期间不能重复返回")
+	context.window_state = WindowPhase.CLOSED
+	zone.run(context)
 	assert_eq(zone.page, BattleZoneRuntime.Page.RANKED)
+	assert_eq(context.window_state, WindowPhase.BAR_FADED, "上一级通过通用窗口重新展开")
 
 
 func test_challenge_description_and_ready_team_preview() -> void:
@@ -149,6 +160,9 @@ func test_challenge_description_and_ready_team_preview() -> void:
 	assert_eq([context._pending_effects.back().action, context._pending_effects.back().mode],
 		["battle-start", "challenge"])
 	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.page, BattleZoneRuntime.Page.TARGET)
+	context.window_state = WindowPhase.CLOSED
+	zone.run(context)
 	assert_eq(zone.page, BattleZoneRuntime.Page.CHALLENGE)
 	paint = {"scene": 15, "window_state": 4}
 	zone.paint_page(paint)
@@ -329,6 +343,46 @@ func test_friend_account_input_opens_confirmation() -> void:
 	context.modal_state = 4
 	zone.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "player_123")
+
+
+func test_friend_number_pad_input_and_navigation() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	assert_true(zone.complete(context, "battle-friendly", {"entries": []}))
+	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
+	context.scene = context.NETWORK
+	context.window_state = WindowPhase.STABLE
+	assert_true(context.number_pad_active())
+	zone.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
+	zone.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
+	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 3)
+	assert_eq(zone.friend_name, "23")
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.friend_name, "2", "CLR 删除最后一位")
+	zone.friend_name = "2".repeat(24)
+	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 1)
+	assert_eq(zone.friend_name.length(), 24, "屏幕数字与键盘输入使用同一账号长度限制")
+	zone.friend_name = "2"
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_eq(zone.modal_id, 271)
+	assert_eq(zone.modal_subject, "2")
+
+
+func test_friend_number_pad_uses_shared_touch_controls() -> void:
+	var page = BattlePages.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var paint := {"scene": 15, "window_state": 4, "network_battle_zone": true,
+		"network_battle_page": BattleZoneRuntime.Page.FRIENDLY, "network_battle_friend_input": true}
+	page.present(paint)
+	assert_true(page.number_pad.is_visible_in_tree())
+	assert_true(page.touch_keys.is_visible_in_tree())
+	assert_eq(BattlePageView.regions(paint).size(), 12, "十个数字和 OK／CLR 均有触控区域")
+	paint["modal_state"] = 1
+	page.present(paint)
+	assert_false(page.number_pad.visible, "确认框打开时隐藏数字键盘")
+	assert_false(page.touch_keys.visible)
 
 
 func test_network_battle_builds_isolated_parties_and_rejects_bad_records() -> void:

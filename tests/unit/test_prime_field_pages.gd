@@ -4,6 +4,8 @@ const Entry = preload("res://game/prime/entry/entry.gd")
 const MainScene = preload("res://main.tscn")
 const MenuView = preload("res://game/menu/screen/menu_view/menu_view.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
+const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
 
 
 class FieldPageEntry extends Entry:
@@ -166,6 +168,94 @@ func test_friend_account_accepts_keyboard_input() -> void:
 	assert_eq(zone.friend_name, "p")
 	assert_false(zone.friend_input)
 	assert_eq(zone.modal_id, 271)
+
+
+func test_battle_zone_content_follows_notice_window_and_hides_on_return() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	entry._render(entry._runtime._paint(0.0))
+	var notice: Node = entry._prime_view._notice
+	var frame: Control = notice.presentation_window()
+	var view: Control = notice._battle_zone
+	frame.advance_transition(0.06)
+	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30))
+	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
+	entry._render(entry._runtime._paint(0.0))
+	assert_false(view.statistics_panel.is_visible_in_tree(), "返回网络页时不残留战绩正文")
+	zone.open(entry._runtime, {"username": "self"})
+	entry._render(entry._runtime._paint(0.0))
+	assert_true(view.statistics_panel.is_visible_in_tree(), "再次打开战斗区域时正文重新显示")
+
+
+func test_battle_subpage_closes_before_returning_home() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+	var frame: Control = entry._prime_view._presented_window()
+	var page: Node = frame.get_parent()
+	var initial_height: float = frame.window_rect().size.y
+	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
+	entry._render(entry._runtime._paint(0.0))
+	assert_true(frame.is_transitioning())
+	frame.advance_transition(0.075)
+	assert_eq(zone.page, zone.Page.FRIENDLY, "收窗完成前保留友谊战界面")
+	assert_lt(frame.window_rect().size.y, initial_height)
+	assert_eq(page._body_clip.global_position, frame.window_rect().position,
+		"正文随通用窗框实时移动")
+	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.page, zone.Page.FRIENDLY)
+	frame.advance_transition(0.1)
+	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.page, zone.Page.HOME)
+	assert_eq(entry._runtime.window_state, 1)
+	assert_ne(entry._prime_view._presented_window(), frame, "收窗结束后切回战斗区域窗口")
+	await get_tree().process_frame
+
+
+func test_friend_number_pad_touch_input() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+	await get_tree().process_frame
+	_click(Vector2(160, 194))
+	entry._render(entry._runtime.tick(0.0).paint)
+	await get_tree().process_frame
+	assert_true(zone.friend_input)
+	var digit: Rect2i = TouchNumberPad.digit_rects()[0]
+	_click(Vector2(digit.get_center()))
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.friend_name, "1")
+	var keys: Dictionary = BattlePageView.geometry().touch_keys
+	_click(Vector2((keys[TouchCode.Key.BACK] as Rect2i).get_center()))
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.friend_name, "", "触控 CLR 退格")
+	_click(Vector2(digit.get_center()))
+	entry._render(entry._runtime.tick(0.0).paint)
+	_click(Vector2((keys[TouchCode.Key.OK] as Rect2i).get_center()))
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.modal_id, 271, "触控 OK 打开添加好友确认")
+	await get_tree().process_frame
 
 
 func _click(point: Vector2) -> void:

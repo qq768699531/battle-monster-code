@@ -56,6 +56,7 @@ func bind_network_pages(slots: Node, battle_zone: Node, market: Node, island: No
 		request: Node) -> void:
 	_slots = slots
 	_battle_zone = battle_zone
+	_battle_zone.attach_window($Frame)
 	_market = market
 	_island = island
 	_mail = mail
@@ -159,8 +160,6 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_battle_zone", false) else _frame_rect
 	$Frame.window_size = Vector2i(panel.size)
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	if _battle_zone != null:
-		_battle_zone.set_window_frame($Frame, modulate.a)
 	var rect: Rect2 = $Frame.window_rect()
 	_title.position = _title_origin
 	_title.visible = true
@@ -169,7 +168,7 @@ func present(paint: Dictionary) -> void:
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))
 	_network.visible = content_visible and show_network
-	_body.visible = content_visible and not show_network
+	_body.visible = content_visible and not show_network and not paint.get("network_battle_zone", false)
 	if _network.visible:
 		_network.present(paint)
 	if _body.visible:

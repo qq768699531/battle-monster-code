@@ -180,7 +180,10 @@ func number_pad_active() -> bool:
 			market_runtime.sell_price_transition == market_runtime.PriceTransition.NONE
 		var mail_pad: bool = network_runtime.network_mail_open and \
 			network_runtime.mail_runtime.number_pad_active()
-		return island_pad or market_pad or mail_pad
+		var battle_pad: bool = network_battle_zone and \
+			battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and \
+			battle_zone_runtime.friend_input
+		return island_pad or market_pad or mail_pad or battle_pad
 	return false
 
 
