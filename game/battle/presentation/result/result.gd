@@ -1,6 +1,9 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var _body: Control = $Body
+@onready var _rows: Array[Control] = [$Body/Row0, $Body/Row1, $Body/Row2, $Body/Row3]
+@onready var _item_rows: Array[Control] = [$Body/Item0, $Body/Item1, $Body/Item2]
 ## 原生状态 26「战斗结果」（`Battle_Win_*`）：228×240 窗口、四行经验条、金币条与掉落列表。
 ##
 ## 窗口尺寸的原生出处是 `Battle_Win_Draw:49` 的
@@ -25,6 +28,8 @@ const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
+const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 
 ## 原生 `Battle_Win_mRun` 返回 500（单位未取证）；这里与战斗其它步进一致用 0.05 秒一帧，
 ## 剩余量由 `BattleSettlement.GAIN_FRAMES`（20 帧 = 1 秒）均摊。
@@ -48,21 +53,19 @@ var stage := "closed"
 
 var _presentation: RefCounted
 var _progress: Dictionary = {}
-var _rows: Array[Control] = []
-var _item_rows: Array[Control] = []
 var _species_names: Dictionary = {}
 var _clock := 0.0
 
 
 func _ready() -> void:
-	window.set_content($Body)
-	for index in 4:
-		_rows.append(get_node("Window/Content/Body/Row%d" % index))
-	for index in ITEM_ROWS:
-		var row: Control = get_node("Window/Content/Body/Item%d" % index)
-		_item_rows.append(row)
+	window.set_content(_body)
+	var footer: Array[Node] = [
+		%Footer, %Confirm,
+	]
+	window.set_body_children(_body, footer)
+	for row: Control in _item_rows:
 		row.get_node("Icon").set_anchors_preset(Control.PRESET_TOP_LEFT)
-	$Window/Content/Body/Confirm.pressed.connect(_on_confirm_pressed)
+	%Confirm.pressed.connect(_on_confirm_pressed)
 	window.transition_finished.connect(_transition_finished)
 
 
@@ -78,7 +81,7 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	scroll = 0
 	_clock = 0.0
 	window.set_title( presentation.message(title_id))
-	$Window/Content/Body/Footer.configure_option(presentation.assets, 0)
+	%Footer.configure_option(presentation.assets, 0)
 	show()
 	_render()
 	stage = "opening"
@@ -94,19 +97,24 @@ func _transition_finished(opened: bool) -> void:
 	_render()
 
 
-## 子状态 1：每个 0.05 秒帧推进一次经验／金钱；子状态 2 只剩升级高亮收尾
-## （原生在 `Battle_Win_Draw` 里每次绘制都 `--*v14`，与子状态无关）。
+## 子状态 1 的结算仍按 0.05 秒推进；条形和数字用同一个时钟在本帧与下一帧之间插值。
+## 子状态 2 只剩升级高亮收尾（原生在 `Battle_Win_Draw` 里每次绘制都 `--*v14`）。
 func _process(delta: float) -> void:
 	if stage not in ["gain", "items"] or settlement == null:
 		return
 	_clock += delta
 	if _clock < STEP_SECONDS:
+		if stage == "gain":
+			_render_gain()
+		_render_flash()
 		return
 	_clock -= STEP_SECONDS
 	if stage == "gain":
 		_settlement_step(false)
+		_render_gain()
 	else:
 		_decay_flash()
+	_render_flash()
 
 
 func _decay_flash() -> void:
@@ -172,21 +180,49 @@ func _render() -> void:
 			continue
 		var data: Dictionary = settlement.rows[index]
 		_set_name(row.get_node("Name"), data)
-		var percent := int(100 * int(data.experience) / maxi(1, int(data.threshold)))
-		row.get_node("Gage/Percent").present("%d%%" % percent)
 		row.get_node("Gage/Level").present(str(int(data.level)))
-		var ratio := clampf(float(data.experience) / float(maxi(1, int(data.threshold))), 0.0, 1.0)
-		var width := floorf(GAGE_WIDTH * ratio)
-		for name: String in ["FillTop", "FillBottom"]:
-			var fill: ColorRect = row.get_node("Gage/" + name)
-			fill.offset_right = 13.0 + width
-		var flash: ColorRect = row.get_node("Flash")
-		flash.visible = int(data.flash) > 0
-		if flash.visible:
-			flash.color.a = minf(1.0, int(data.flash) * 50.0 / 255.0)
 		_place_icon(row.get_node("Clip/Monster"), data)
-	$Window/Content/Body/MoneyNumber.present(CurrencyAmount.grouped(settlement.shown_money()))
+	_render_gain()
+	_render_flash()
 	_render_items()
+
+
+## 只预览下一次结算的增长，不修改经验、等级或金币；升级与快进仍由结算帧处理。
+func _render_gain() -> void:
+	var fraction := clampf(_clock / STEP_SECONDS, 0.0, 1.0) if stage == "gain" else 0.0
+	for index in mini(_rows.size(), settlement.rows.size()):
+		var data: Dictionary = settlement.rows[index]
+		var ratio := _experience_ratio(data, settlement.gain_frames, fraction)
+		_rows[index].get_node("Gage/Percent").present("%d%%" % int(ratio * 100.0))
+		for name: String in ["FillTop", "FillBottom"]:
+			var fill: ColorRect = _rows[index].get_node("Gage/" + name)
+			fill.offset_right = 13.0 + GAGE_WIDTH * ratio
+	var money: int = settlement.shown_money()
+	if stage == "gain":
+		money += int(_gain_increment(settlement.money_left, settlement.gain_frames) * fraction)
+	%MoneyNumber.present(CurrencyAmount.grouped(money))
+
+
+func _render_flash() -> void:
+	var fraction := clampf(_clock / STEP_SECONDS, 0.0, 1.0) if stage in ["gain", "items"] else 0.0
+	for index in mini(_rows.size(), settlement.rows.size()):
+		var remaining := int(settlement.rows[index].flash)
+		var flash: ColorRect = _rows[index].get_node("Flash")
+		flash.visible = remaining > 0
+		if flash.visible:
+			flash.color.a = minf(1.0, maxf(0.0, remaining - fraction) * 50.0 / 255.0)
+
+
+static func _experience_ratio(row: Dictionary, elapsed_frames: int, fraction: float) -> float:
+	var experience := float(row.experience)
+	if int(row.level) < MonsterAttribute.LEVEL_MAX:
+		experience += _gain_increment(int(row.experience_left), elapsed_frames) * fraction
+	return clampf(experience / float(maxi(1, int(row.threshold))), 0.0, 1.0)
+
+
+static func _gain_increment(left: int, elapsed_frames: int) -> int:
+	var remaining_frames := maxi(1, RewardProgress.GAIN_FRAMES - elapsed_frames)
+	return mini(ceili(float(left) / remaining_frames), left)
 
 
 func _render_items() -> void:
@@ -210,7 +246,7 @@ func _render_items() -> void:
 		icon.position = -(icon_size * 0.5).floor()
 		icon.visible = icon.texture != null
 		_set_item_name(row.get_node("Name"), record, int(item.count))
-	var scrollbar: Control = $Window/Content/Body/Scrollbar
+	var scrollbar: Control = %Scrollbar
 	# 原生 `Menu_Item_DrawScroll(x, y, 52, index, count - 2)`：三行可视、共 count−2 个滚动位。
 	var slots := maxi(1, settlement.items.size() - ITEM_ROWS)
 	scrollbar.call("set_page", scroll, slots + 1)

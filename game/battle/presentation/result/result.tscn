@@ -144,6 +144,7 @@ texture_filter = 1
 texture = SubResource("MoneyIcon")
 
 [node name="MoneyNumber" parent="Body" instance=ExtResource("num_compact")]
+unique_name_in_owner = true
 offset_left = 245.0
 offset_top = 140.0
 offset_right = 301.0
@@ -604,18 +605,21 @@ offset_right = 175.0
 offset_bottom = 5.0
 
 [node name="Scrollbar" parent="Body" instance=ExtResource("scroll")]
+unique_name_in_owner = true
 offset_left = 286.0
 offset_top = 160.0
 offset_right = 299.0
 offset_bottom = 212.0
 
 [node name="Footer" parent="Body" instance=ExtResource("footer_left")]
+unique_name_in_owner = true
 offset_left = 90.0
 offset_top = 225.0
 offset_right = 132.0
 offset_bottom = 237.0
 
 [node name="Confirm" type="Button" parent="Body"]
+unique_name_in_owner = true
 offset_left = 90.0
 offset_top = 225.0
 offset_right = 132.0

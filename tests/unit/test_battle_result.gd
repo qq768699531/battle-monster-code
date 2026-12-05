@@ -5,12 +5,27 @@ extends "res://tests/unit/gut_case.gd"
 ## 个滚动位；左右键不参与。
 
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
+const ResultPage = preload("res://game/battle/presentation/result/result.gd")
+const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const InfoScene = preload("res://game/battle/presentation/info/info.tscn")
 const PartyPresentationHost = preload("res://game/menu/party/party_presentation_host.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
+
+
+func test_experience_preview_interpolates_without_changing_settlement() -> void:
+	var row := RewardProgress.make_row("hero", 0, 0, 0, 1, 10)
+	row.experience_left = 40
+	var original := row.duplicate()
+	assert_almost_eq(ResultPage._experience_ratio(row, 0, 0.5), 11.0 / 65.0, 0.0001)
+	assert_eq(row, original, "预览不能提前发经验或升级")
+	row.experience = 64
+	assert_eq(ResultPage._experience_ratio(row, 0, 1.0), 1.0, "升级前经验条最多填满")
+	row.level = 99
+	row.experience = 0
+	assert_eq(ResultPage._experience_ratio(row, 0, 0.5), 0.0, "满级后不预览经验增长")
 
 
 func test_battle_info_reuses_party_detail_with_live_read_only_values() -> void:

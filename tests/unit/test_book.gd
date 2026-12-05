@@ -80,6 +80,48 @@ func test_pages_expose_window_transition() -> void:
 	assert_eq(book._pages.size(), PAGES.size(), "总装在 `_ready` 里收好了页面根节点")
 
 
+func test_book_pages_clip_body_but_keep_footer_outside() -> void:
+	var book: Control = BookScene.instantiate()
+	add_child_autofree(book)
+	for index in range(PAGES.size()):
+		var page: Control = book.get_node(PAGES[index])
+		var window: Control = page.window
+		var clip: Control = window.get_node("Content/BodyClip")
+		var content_name: String = ["Option0", "Grid", "Grid"][index]
+		assert_not_null(clip.get_node_or_null(content_name))
+		assert_not_null(window.get_node_or_null("Content/Body/Back"))
+		page.show()
+		window.open_window()
+		var player: AnimationPlayer = window.get_node("AnimationPlayer")
+		player.advance(0.075)
+		assert_almost_eq(clip.get_global_rect().end.y,
+			window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+		window.close_window()
+		player.advance(0.025)
+		assert_almost_eq(clip.get_global_rect().end.y,
+			window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+		page.hide()
+
+
+func test_battle_result_clips_body_but_not_footer() -> void:
+	var result: Control = preload("res://game/battle/presentation/result/result.tscn").instantiate()
+	add_child_autofree(result)
+	var window: Control = result.window
+	var clip: Control = window.get_node("Content/BodyClip")
+	assert_not_null(clip.get_node_or_null("Row0"))
+	assert_not_null(window.get_node_or_null("Content/Body/Footer"))
+	result.show()
+	window.open_window()
+	var player: AnimationPlayer = window.get_node("AnimationPlayer")
+	player.advance(0.075)
+	assert_almost_eq(clip.get_global_rect().end.y,
+		window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+	window.close_window()
+	player.advance(0.025)
+	assert_almost_eq(clip.get_global_rect().end.y,
+		window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+
+
 func test_page_switch_waits_for_the_closing_window() -> void:
 	var assets := get_node("/root/AssetCatalog")
 	var catalog: Variant = assets.load_gameplay_catalog()
