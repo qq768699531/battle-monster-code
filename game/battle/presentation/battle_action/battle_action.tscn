@@ -1,9 +1,71 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/battle/presentation/battle_action/battle_action.gd" id="1"]
+
+[sub_resource type="Animation" id="Return"]
+resource_name = "return"
+length = 0.55
+step = 0.05
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:return_progress_frame")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.55),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 11.0]
+}
+tracks/1/type = "method"
+tracks/1/path = NodePath(".")
+tracks/1/keys = {
+"times": PackedFloat32Array(0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"values": [{
+"args": [1],
+"method": &"_apply_return_step"
+}, {
+"args": [2],
+"method": &"_apply_return_step"
+}, {
+"args": [3],
+"method": &"_apply_return_step"
+}, {
+"args": [4],
+"method": &"_apply_return_step"
+}, {
+"args": [5],
+"method": &"_apply_return_step"
+}, {
+"args": [6],
+"method": &"_apply_return_step"
+}, {
+"args": [7],
+"method": &"_apply_return_step"
+}, {
+"args": [8],
+"method": &"_apply_return_step"
+}, {
+"args": [9],
+"method": &"_apply_return_step"
+}, {
+"args": [10],
+"method": &"_apply_return_step"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="Library"]
+resource_local_to_scene = true
+_data = {
+&"return": SubResource("Return")
+}
 
 [node name="BattleAction" type="Node"]
 script = ExtResource("1")
 
 [node name="Timeline" type="AnimationPlayer" parent="."]
 callback_mode_method = 1
+libraries = {
+&"": SubResource("Library")
+}
+
+[connection signal="animation_finished" from="Timeline" to="." method="_timeline_finished"]

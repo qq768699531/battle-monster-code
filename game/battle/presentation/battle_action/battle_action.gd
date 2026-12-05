@@ -4,7 +4,8 @@ extends Node
 ##
 ## 链路：`battle.act()` 生成行动步骤 → `play()` 创建时间轴（每步 0.05 秒一个 method key）→
 ## `_apply()` 在命中帧调用模型结算并更新显示状态，`emit stepped` 后宿主重画；行动播完
-## `emit finished`，宿主进 POSITION；回槽滑行也由这里的 `return` 片段逐帧推进。
+## `emit finished`，宿主进 POSITION；回槽的关键帧、连续进度与时长在 `battle_action.tscn`。
+## 同一个 Timeline 播放器驱动回槽，脚本只用轨道进度计算指数位移并消费结束事件。
 ##
 ## 「一帧里怪站在哪、挨打弹多远、冲刺多少」这些数值只在本文件合成：
 ## - 定位（贴身／落点）：精灵场景的 `BattleMotion` 轨道（转换器从原生 `Battle_Monster_procPosition`
@@ -37,16 +38,15 @@ var notes: Array[Dictionary] = []
 const BattleModel = preload("res://game/battle/combat/battle.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
-const CosineMotion = preload("res://engine/anim/cosine_motion/cosine_motion.gd")
 ## 原生 `Battle._strength`（`Param_attrStrength`）的三档：1 有利、−1 不利、0 无关。
 const ATTRIBUTE_ADVANTAGE := 1
 const ATTRIBUTE_DISADVANTAGE := -1
 
 ## 原生每游戏帧 50 ms（`EFC_thrSPEED` 的基准档）；一个行动步就是一帧。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
-## POSITION 保留原生 `run_counter > 10` 的结束时机：11 帧（0.05 秒/帧 ≈ 0.55 秒）。
-## 回槽从固定起点到零偏移使用整段一次 cos 缓动，不再采用原版逐帧减半。
-const RETURN_FRAMES := 11
+## 场景的 POSITION 片段保留原生 `run_counter > 10` 的结束时机：11 帧（约 0.55 秒）。
+## 回槽用 `起始偏移 * 2^(-经过帧数)` 连续表达原版逐帧减半，不做整数截断。
+## 第 11 帧清除剩余尾差，结束时机不变。
 ## 原生 `Battle_Monster_procCurr` 的受击回弹表：`animation_id == 12` 时按受击帧号取值，
 ## 第 5 帧起回槽（`n4 > 4` → `animation_id = 0`）。
 const HIT_RECOIL := [8, 6, 4, 2, 0]
@@ -69,6 +69,8 @@ var graves: Dictionary = {}
 ## POSITION 阶段每槽的滑回偏移（`field` 的 `shifts`）。
 var shifts: Dictionary = {}
 var return_frame := 0
+## 由场景的连续属性轨道写入，不在脚本中累计时间或推算进度。
+var return_progress_frame := 0.0
 
 var _return_offsets: Dictionary = {}
 var _recoil_start: Dictionary = {}
@@ -79,10 +81,6 @@ var _display: Array = []
 var _resolve_step: Callable
 
 @onready var _timeline: AnimationPlayer = $Timeline
-
-
-func _ready() -> void:
-	_timeline.animation_finished.connect(_timeline_finished)
 
 
 ## 重摆各槽的待机姿态（回合开始、回槽收尾用）。空槽保留空字典。
@@ -175,17 +173,11 @@ func is_playing() -> bool:
 
 func visual_shifts() -> Dictionary:
 	var result := shifts.duplicate()
-	if _timeline.current_animation != &"return":
+	if _timeline.assigned_animation != &"return":
 		return result
-	var progress := _timeline.current_animation_position / _timeline.current_animation_length
 	for index: int in _return_offsets:
-		result[index] = CosineMotion.between(_return_offsets[index], Vector2.ZERO, progress)
+		result[index] = _return_shift_at(index, return_progress_frame)
 	return result
-
-
-func _frame_progress(frame: int) -> float:
-	return clampf((_timeline.current_animation_position - frame * STEP_SECONDS) / STEP_SECONDS,
-		0.0, 1.0)
 
 
 ## 开始 POSITION 回槽：`from` 是各槽当前画出来的偏移（宿主的 `$Field.actor_shift`）。
@@ -196,52 +188,37 @@ func begin_return(from: Dictionary) -> void:
 		shifts[index] = from[index]
 		_return_offsets[index] = from[index]
 	return_frame = 0
-	_start_return_clip()
+	return_progress_frame = 0.0
 	_timeline.play(&"return")
+	_timeline.advance(0.0)
 
 
 func _start_timeline() -> void:
-	var library := AnimationLibrary.new()
+	_timeline.stop()
+	var library := _timeline.get_animation_library(&"")
 	var clip := Animation.new()
 	clip.length = maxf(STEP_SECONDS, steps.size() * STEP_SECONDS)
 	var track := clip.add_track(Animation.TYPE_METHOD)
 	clip.track_set_path(track, NodePath("."))
 	for index in steps.size():
 		clip.track_insert_key(track, index * STEP_SECONDS, {"method": "_apply", "args": [index]})
+	if library.has_animation(&"action"):
+		library.remove_animation(&"action")
 	library.add_animation(&"action", clip)
-	_add_return_clip(library)
-	_timeline.stop()
-	if _timeline.has_animation_library(&""):
-		_timeline.remove_animation_library(&"")
-	_timeline.add_animation_library(&"", library)
 	_timeline.play(&"action")
 	# 怪物动画启动时也会 advance(0)：两个播放器必须在同一帧完成首次求值，
 	# 否则行动时间轴跳过首个 delta，怪物会提前回卷到动作首帧。
 	_timeline.advance(0.0)
 
 
-func _add_return_clip(library: AnimationLibrary) -> void:
-	var glide := Animation.new()
-	glide.length = RETURN_FRAMES * STEP_SECONDS
-	var track := glide.add_track(Animation.TYPE_METHOD)
-	glide.track_set_path(track, NodePath("."))
-	for index in range(1, RETURN_FRAMES + 1):
-		glide.track_insert_key(track, index * STEP_SECONDS,
-			{"method": "_apply_return_step", "args": [index]})
-	library.add_animation(&"return", glide)
-
-
-func _start_return_clip() -> void:
-	if _timeline.has_animation(&"return"):
-		return
-	var library := AnimationLibrary.new()
-	_add_return_clip(library)
-	if _timeline.has_animation_library(&""):
-		_timeline.remove_animation_library(&"")
-	_timeline.add_animation_library(&"", library)
-
-
 func _timeline_finished(animation: StringName) -> void:
+	if animation == &"return":
+		shifts.clear()
+		_return_offsets.clear()
+		return_frame = 0
+		return_progress_frame = 0.0
+		return_finished.emit()
+		return
 	if animation != &"action":
 		return
 	finish()
@@ -422,17 +399,14 @@ func _ball_at(index: int) -> Dictionary:
 
 
 
-## POSITION 关键帧只采样整段曲线；起点不变，仍在第 11 帧收尾。
+func _return_shift_at(index: int, frame: float) -> Vector2:
+	var start: Vector2 = _return_offsets[index]
+	return start * pow(0.5, frame)
+
+
+## POSITION 关键帧与画面采样共用指数曲线；起点不变，仍在第 11 帧收尾。
 func _apply_return_step(frame_number: int) -> void:
 	return_frame = frame_number
 	for index: int in _return_offsets.keys():
-		shifts[index] = CosineMotion.between(_return_offsets[index], Vector2.ZERO,
-			float(frame_number) / RETURN_FRAMES)
-	if return_frame >= RETURN_FRAMES:
-		_timeline.stop()
-		shifts.clear()
-		_return_offsets.clear()
-		return_frame = 0
-		return_finished.emit()
-		return
+		shifts[index] = _return_shift_at(index, frame_number)
 	return_stepped.emit(frame_number)

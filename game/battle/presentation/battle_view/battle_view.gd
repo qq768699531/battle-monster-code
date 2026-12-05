@@ -364,7 +364,7 @@ func _action_finished() -> void:
 ## 与 `Object_objANI(obj, 19)` 负责，19 映射 ANI 动作 0（待机），于是滑回期间是待机姿势。
 ## 工程衔接还将动作图层相对待机的横向锚点差移交给回位起点（见 `pose.idle_return_shift`），
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
-## 工程回槽曲线见 `battle_action.gd`，采用整段 cos 缓动而非原版逐帧减半。
+## 工程回槽曲线见 `battle_action.gd`，用指数衰减连续表达原版逐帧减半。
 func _state_25() -> void:
 	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
 	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。

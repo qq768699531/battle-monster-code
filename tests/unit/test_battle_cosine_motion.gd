@@ -104,7 +104,7 @@ func test_attack_and_skill_keep_visible_anchor_when_returning_to_idle() -> void:
 			timeline.advance(STEP * 0.5)
 			view._process(STEP * 0.5)
 			assert_lt(absf(field.actor_shift(actor).x), absf(start.x), "待机后继续平滑回槽")
-			timeline.advance((view._action.RETURN_FRAMES + 1) * STEP)
+			timeline.advance(timeline.get_animation(&"return").length + STEP)
 			assert_almost_eq(field.actor_shift(actor).x, 0.0, 0.001,
 				"回槽结束必须清除图层交接位移")
 			break
@@ -167,25 +167,32 @@ func test_action_motion_keeps_native_frames() -> void:
 		MonsterAnimation._motion[identity] = original
 
 
-func test_return_uses_one_cosine_curve_for_the_whole_duration() -> void:
+func test_return_continuously_halves_each_native_frame() -> void:
 	for start in [Vector2(40, 20), Vector2(-37.5, -13.25)]:
 		var action: Node = ActionScene.instantiate()
 		add_child_autofree(action)
 		action.begin_return({0: start})
 		var duration: float = action._timeline.current_animation_length
-		assert_almost_eq(duration, action.RETURN_FRAMES * STEP, 0.001, "保持原回槽时长")
+		assert_almost_eq(duration, 11 * STEP, 0.001, "保持原回槽时长")
 		assert_eq(action.visual_shifts()[0], start, "进入回槽时不跳动")
-		action._timeline.advance(duration * 0.25)
+		action._timeline.advance(STEP * 0.5)
 		var offset: Vector2 = action.visual_shifts()[0]
-		var remaining := (1.0 + cos(PI * 0.25)) * 0.5
-		assert_almost_eq(offset.x, start.x * remaining, 0.001, "四分之一时程采样整段曲线")
-		assert_almost_eq(offset.y, start.y * remaining, 0.001)
-		action._timeline.advance(duration * 0.25)
+		assert_almost_eq(offset.x, start.x / sqrt(2.0), 0.001, "半帧也连续衰减")
+		assert_almost_eq(offset.y, start.y / sqrt(2.0), 0.001)
+		action._timeline.pause()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(action.visual_shifts()[0], offset, "暂停播放器时没有另一套时钟推进位移")
+		action._timeline.play(&"return")
+		action._timeline.advance(STEP)
+		assert_eq(action.shifts[0], start * 0.5, "第一帧关键帧仍归还一半")
+		action._timeline.advance(STEP * 0.5)
 		offset = action.visual_shifts()[0]
-		assert_almost_eq(offset.x, start.x * 0.5, 0.001, "半程时位移恰好归还一半")
-		assert_almost_eq(offset.y, start.y * 0.5, 0.001)
+		assert_almost_eq(offset.x, start.x * 0.25, 0.001, "两帧后剩余四分之一")
+		assert_almost_eq(offset.y, start.y * 0.25, 0.001)
+		action._timeline.advance(duration - STEP * 2.5)
 		assert_true(action._timeline.is_playing(), "不能因偏移变小而提前结束")
-		action._timeline.advance(duration * 0.5)
+		action._timeline.advance(STEP * 0.5)
 		assert_true(action.visual_shifts().is_empty(), "结束后清除回槽偏移")
 
 

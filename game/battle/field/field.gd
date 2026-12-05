@@ -323,7 +323,7 @@ func _pick_ground_action(scene: Node) -> void:
 ## 之后 MENU／TARGET／ATTACK 都不再重排。**状态 25 POSITION 才是回位**：每帧
 ## `x = (编队槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2` 半程收敛（整数除法向 0 截断），
 ## `run_counter > 10` 才切下一位行动者，所以后移位是「滑」回槽位的（25 → 12 → 6 → 3 → 1 → 0）。
-## 工程回槽曲线见 `battle_action.gd`，已改为整段 cos 缓动，保留原生时长。
+## 工程回槽曲线见 `battle_action.gd`，使用连续指数衰减，保留原生时长。
 ## `animation_id` 13／19 不在场时不参与。
 ##
 ## 受击回弹是原生唯一会挪动战斗对象的逐帧位移：`Battle_Monster_procCurr` 只在
