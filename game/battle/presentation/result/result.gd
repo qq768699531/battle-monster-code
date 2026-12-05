@@ -31,9 +31,6 @@ const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monst
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 
-## 原生 `Battle_Win_mRun` 返回 500（单位未取证）；这里与战斗其它步进一致用 0.05 秒一帧，
-## 剩余量由 `BattleSettlement.GAIN_FRAMES`（20 帧 = 1 秒）均摊。
-const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## Battle_Win_mRun：每个升级的角色播放资源 128。
 const LEVEL_UP_SOUND := 128
 ## `Battle_Win_DrawGage` 的条长 = 150 − 38。
@@ -54,7 +51,20 @@ var stage := "closed"
 var _presentation: RefCounted
 var _progress: Dictionary = {}
 var _species_names: Dictionary = {}
-var _clock := 0.0
+@onready var progress_player: AnimationPlayer = $ProgressPlayer
+var _sampled_frame := 0
+## 场景进度同时驱动结算步骤、条形插值和升级高亮，不累计另一份时间。
+var progress_frame := 0.0:
+	set(value):
+		progress_frame = value
+		if not is_node_ready():
+			return
+		while _sampled_frame < floori(value) and stage in ["gain", "items"]:
+			_sampled_frame += 1
+			if stage == "gain":
+				_settlement_step(false)
+			else:
+				_decay_flash()
 
 
 func _ready() -> void:
@@ -79,7 +89,8 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	_progress = progress
 	_species_names = presentation.assets.text_messages("common/item_mon.dat")
 	scroll = 0
-	_clock = 0.0
+	progress_player.stop()
+	_sampled_frame = 0
 	window.set_title( presentation.message(title_id))
 	%Footer.configure_option(presentation.assets, 0)
 	show()
@@ -94,26 +105,17 @@ func _transition_finished(opened: bool) -> void:
 		return
 	stage = "gain"
 	ready_to_grant.emit()
+	progress_player.play(&"gain")
+	progress_player.advance(0.0)
 	_render()
 
 
-## 子状态 1 的结算仍按 0.05 秒推进；条形和数字用同一个时钟在本帧与下一帧之间插值。
-## 子状态 2 只剩升级高亮收尾（原生在 `Battle_Win_Draw` 里每次绘制都 `--*v14`）。
-func _process(delta: float) -> void:
+## 场景的 20 帧结算与 5 帧高亮收尾独占时钟；这里只投影已采样的进度。
+func _process(_delta: float) -> void:
 	if stage not in ["gain", "items"] or settlement == null:
 		return
-	_clock += delta
-	if _clock < STEP_SECONDS:
-		if stage == "gain":
-			_render_gain()
-		_render_flash()
-		return
-	_clock -= STEP_SECONDS
 	if stage == "gain":
-		_settlement_step(false)
 		_render_gain()
-	else:
-		_decay_flash()
 	_render_flash()
 
 
@@ -157,6 +159,7 @@ func handle_key(key: String) -> void:
 			_settlement_step(true)
 		else:
 			stage = "closed"
+			progress_player.stop()
 			finished.emit()
 	elif key in ["ArrowUp", "ArrowDown"]:
 		# 原生 `Battle_Win_mKeyPressed` 子状态 2：-1（上）`--scroll`、-2（下）`++scroll`。
@@ -189,7 +192,7 @@ func _render() -> void:
 
 ## 只预览下一次结算的增长，不修改经验、等级或金币；升级与快进仍由结算帧处理。
 func _render_gain() -> void:
-	var fraction := clampf(_clock / STEP_SECONDS, 0.0, 1.0) if stage == "gain" else 0.0
+	var fraction := fposmod(progress_frame, 1.0) if stage == "gain" else 0.0
 	for index in mini(_rows.size(), settlement.rows.size()):
 		var data: Dictionary = settlement.rows[index]
 		var ratio := _experience_ratio(data, settlement.gain_frames, fraction)
@@ -204,7 +207,7 @@ func _render_gain() -> void:
 
 
 func _render_flash() -> void:
-	var fraction := clampf(_clock / STEP_SECONDS, 0.0, 1.0) if stage in ["gain", "items"] else 0.0
+	var fraction := fposmod(progress_frame, 1.0) if stage in ["gain", "items"] else 0.0
 	for index in mini(_rows.size(), settlement.rows.size()):
 		var remaining := int(settlement.rows[index].flash)
 		var flash: ColorRect = _rows[index].get_node("Flash")

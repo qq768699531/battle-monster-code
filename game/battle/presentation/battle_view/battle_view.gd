@@ -53,7 +53,6 @@ enum Sound {
 	DEFENCE = 134,
 }
 ## 状态 12 POISON 空跑 16 帧（`Battle_Poison_mRun` 的 `run_counter > 15` 才切 MENU）。
-const POISON_FRAMES := 16
 ## 战斗页触控键（`battle.tscn` 的 `TouchExtras` 子按钮；按钮挂在页面根上、不进 `TouchControls`
 ## 实例内部，否则二进制导出会把它们丢掉）。键码就是原生 `EFC_mainTouch` 的数值
 ## （同一个数字在地图页含义不同，所以按本页命名；方向盘与 OK／CLR 沿用负数码）：
@@ -128,10 +127,16 @@ var _action_kind := "attack"
 var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
 var _turn_steps := 0
-## 状态 12 POISON 已经空跑的帧数（16 帧后切 MENU）。
-var _poison_steps := 0
-## 镜头补步的 0.05 秒累计（原生 `Battle_mapCAMERA` 每个游戏帧只走一次）。
-var _camera_clock := 0.0
+## 状态 12 POISON 的 16 帧等待由战斗场景播放器持有，结束事件切 MENU。
+@onready var _poison_player: AnimationPlayer = $PoisonPlayer
+@onready var _fade_player: AnimationPlayer = $ObjectFade
+var _fade_targets_active: Array = []
+var _fade_from: Dictionary = {}
+var object_fade_frame := 0.0:
+	set(value):
+		object_fade_frame = value
+		for index: int in _fade_from:
+			_fade[index] = minf(float(_fade_from[index]) + value, FADE_STEPS)
 ## 指令／目标窗口期间被淡出的对象（序号 → 原生 `extended_state[541]` 的帧数 0..7）。
 var _fade: Dictionary = {}
 ## 已经写进 `Field` 的步骤，用来避免每帧重复刷新。
@@ -264,8 +269,10 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_display_balls.clear()
 	_turn_steps = 0
 	_applied_steps = -1
-	_poison_steps = 0
-	_camera_clock = 0.0
+	_poison_player.stop()
+	_fade_player.stop()
+	_fade_targets_active.clear()
+	_fade_from.clear()
 	_fade.clear()
 	_presentation = Presentation.new(_assets)
 	if _resources == null:
@@ -412,11 +419,10 @@ func _begin_poison() -> bool:
 		return false
 	_display_balls = battle.presentation_balls()
 	# `Param_dmgNUMBER` 扣血后给受击方 `Object_objANI(12)`，所以毒发的这一跳也是受击动作。
-	_action.set_damaged_pose(index, _poison_steps + 1)
+	_action.set_damaged_pose(index, 1)
 	_action.popups.assign([{"target": index, "damage": damage, "critical": false}])
-	_poison_steps = 0
-	_camera_clock = 0.0
 	phase = "poison"
+	_poison_player.play(&"poison")
 	_clear_buttons()
 	# 毒发的这一跳在原生是场上数字（`Battle_Poison_init` → `Param_dmgPOISON` → `Param_dmgNUMBER`
 	# 的 kind 14 对象），不进提示栈，也没有对应的文字提示；数字由 `popups` 画。
@@ -425,7 +431,6 @@ func _begin_poison() -> bool:
 
 
 func _finish_poison() -> void:
-	_poison_steps = 0
 	if _closed:
 		return
 	if battle.result == null:
@@ -442,7 +447,7 @@ func _exit_tree() -> void:
 
 
 ## 回合开始的后移跟指令图标动画同步，需要逐帧重排才会动起来（只在按键时刷新是看不到的）。
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not _started or _closed or battle == null:
 		return
 	if phase == "command":
@@ -460,18 +465,12 @@ func _process(delta: float) -> void:
 	# 状态 26 的进场：等待场景动画按平方序列滑出底部信息，再开窗口。
 	if phase == "result" and not $Field.hud_exited():
 		return
-	# 状态 12 POISON：`Battle_Poison_mRun` 每帧只跑 `Object_procRUN` + `Battle_mapFOCUS`，
-	# `run_counter > 15` 才切 MENU。
+	# POISON 的 16 帧等待由场景片段结束事件推进，不按渲染帧累计或丢弃时间余量。
 	if phase == "poison":
-		_camera_clock += delta
-		if _camera_clock >= STEP_SECONDS:
-			_camera_clock = 0.0
-			_poison_steps += 1
-			if _poison_steps >= POISON_FRAMES:
-				_finish_poison()
+		_refresh_display()
 		return
 	# 行动期间镜头跟着行动模块的每一步走；POSITION 的滑回也由模块的 `return` 片段逐帧驱动；
-	# 其余阶段按原生的 0.05 秒一帧补步，让焦点与淡出都走到自己该在的位置。
+	# 其余阶段只采样场景驱动的镜头和淡出，不再另建补步时钟。
 	if phase in ["action", "position"]:
 		var seat_actor := _acting_actor if phase == "action" else int(battle.actor)
 		# 行动、分身和受击保持原生关键帧，只有结束后的回槽插值。
@@ -481,10 +480,16 @@ func _process(delta: float) -> void:
 		return
 	if $Field.camera_settled() and _fade_settled():
 		return
-	_camera_clock += delta
-	if _camera_clock < STEP_SECONDS:
-		return
-	_camera_clock = 0.0
+	_refresh_display()
+
+
+func _poison_finished(_animation: StringName) -> void:
+	if phase == "poison":
+		_finish_poison()
+
+
+func _object_fade_finished(_animation: StringName) -> void:
+	object_fade_frame = float(FADE_STEPS)
 	_refresh_display()
 
 
@@ -1142,11 +1147,19 @@ func _capture_box_finished(opened: bool) -> void:
 ## （原生那一只在其中），并同样以每 0.05 秒 +1 的节奏走到 7 帧。
 func _refresh_fade() -> void:
 	var targets := _fade_targets()
-	for index: int in _fade.keys():
-		if not targets.has(index):
-			_fade.erase(index)
+	if targets == _fade_targets_active:
+		return
+	_fade_player.stop()
+	_fade_targets_active.assign(targets)
+	var previous := _fade.duplicate()
+	_fade.clear()
+	_fade_from.clear()
 	for index: int in targets:
-		_fade[index] = mini(int(_fade.get(index, 0)) + 1, FADE_STEPS)
+		_fade_from[index] = float(previous.get(index, 0.0))
+		_fade[index] = _fade_from[index]
+	if not targets.is_empty():
+		_fade_player.play(&"fade")
+		_fade_player.advance(0.0)
 
 
 ## 指令窗口：行动方除行动者之外的所有在场怪物；目标窗口：原生那一只（`主体 + 1`）。
@@ -1171,7 +1184,7 @@ func _fade_targets() -> Array:
 
 func _fade_settled() -> bool:
 	for index: int in _fade_targets():
-		if int(_fade.get(index, 0)) < FADE_STEPS:
+		if float(_fade.get(index, 0)) < FADE_STEPS:
 			return false
 	return true
 

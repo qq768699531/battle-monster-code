@@ -13,6 +13,55 @@ const ActionsScene = preload("res://game/battle/combat/actions/actions.tscn")
 const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 const ItemsScene = preload("res://game/battle/combat/items/items.tscn")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
+const BattleScene = preload("res://game/battle/combat/battle.tscn")
+
+class ClockView extends "res://game/battle/presentation/battle_view/battle_view.gd":
+	var poison_completions := 0
+
+	func _refresh_display() -> void:
+		pass
+
+	func _finish_poison() -> void:
+		poison_completions += 1
+		phase = "command"
+
+
+func test_object_fade_has_one_clock_even_when_display_is_refreshed() -> void:
+	var page: Control = BattleScene.instantiate()
+	page.set_script(ClockView)
+	add_child_autofree(page)
+	page.battle = Battle.new([_ball(0), _ball(13)], [], func(_limit: int) -> int: return 0)
+	page._display_balls = page.battle.presentation_balls()
+	page.phase = "command"
+	page._refresh_fade()
+	page._fade_player.advance(0.075)
+	var sampled: Dictionary = page._fade.duplicate()
+	page._refresh_fade()
+	assert_eq(page._fade, sampled, "画面刷新不得重复推进淡出")
+	page._fade_player.pause()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(page._fade, sampled, "暂停播放器也暂停淡出")
+	page._fade_player.play(&"fade")
+	page._fade_player.advance(0.35)
+	assert_almost_eq(page._fade[1], 7.0, 0.001, "由片段结束归到原生淡出上限")
+
+
+func test_poison_wait_ends_on_the_scene_clock_without_frame_loss() -> void:
+	var page: Control = BattleScene.instantiate()
+	page.set_script(ClockView)
+	add_child_autofree(page)
+	page.phase = "poison"
+	page._poison_player.play(&"poison")
+	page._poison_player.advance(0.4)
+	assert_eq(page.poison_completions, 0)
+	page._poison_player.pause()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(page.poison_completions, 0, "暂停期间不能由脚本提前完成")
+	page._poison_player.play(&"poison")
+	page._poison_player.advance(0.4)
+	assert_eq(page.poison_completions, 1, "原生16帧等待在0.8秒结束，不按渲染帧重数")
 
 class TargetSelectionView:
 	extends "res://game/battle/presentation/battle_view/battle_view.gd"
@@ -134,6 +183,10 @@ func test_manual_command_waits_for_wheel_intro() -> void:
 	var actions: Control = ActionsScene.instantiate()
 	page.add_child(actions)
 	page.add_child(BattleActionScene.instantiate())
+	for clock_name in ["PoisonPlayer", "ObjectFade"]:
+		var player := AnimationPlayer.new()
+		player.name = clock_name
+		page.add_child(player)
 	add_child_autofree(page)
 	page.battle = model
 	page.phase = "command"

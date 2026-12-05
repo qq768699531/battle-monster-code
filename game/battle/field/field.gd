@@ -121,6 +121,14 @@ var _card_base_offsets: Array[Vector2] = []
 ## 背景、地面、前景与所有对象都减它换屏幕坐标。
 var camera := BATTLE_CAMERA
 var _focus := LOAD_FOCUS
+var _camera_from := BATTLE_CAMERA
+var _camera_to := BATTLE_CAMERA
+var camera_frame := 0.0:
+	set(value):
+		camera_frame = value
+		if is_node_ready():
+			_set_camera(_camera_to + (_camera_from - _camera_to) * pow(0.75, value))
+@onready var camera_player: AnimationPlayer = $CameraPlayer
 ## 最近一次 `present()` 的在场阵容，用来把对象序号换成编队世界坐标（镜头焦点从这里取）。
 var _balls: Array = []
 ## 目标光标当前指向的序号；换怪时按原生 `Battle_Target_mKeyPressed` 把帧计数清 0（重播 appear）。
@@ -198,14 +206,26 @@ func camera_target(focus: Vector2) -> Vector2:
 	return Vector2(BATTLE_CAMERA.x, clampi(int(focus.y), 120, 200) - 118)
 
 
-## a3 = 0 的双半程插值：`v = ((target + cur + half) / 2 + cur + half) / 2`，整数截断后
-## 等价于每个游戏帧只走掉 1/4 的误差（20 像素的差第一帧走 5 像素，约 6 帧收敛）。
+## 原生每帧归还 1/4 误差；场景进度连续表达同一衰减，重复刷新只改目标，不另行推进镜头。
 ## `snap` 对应 a3 != 0 的立即定位（战斗加载用 focus (202, 244) 直接落到 (2, 82)）。
 func set_focus(focus: Vector2, snap: bool = false) -> void:
 	_focus = focus
 	var target := camera_target(focus)
-	var next_y := (int(target.y) + 3 * int(camera.y)) >> 2
-	_set_camera(target if snap else Vector2(target.x, next_y))
+	if snap:
+		camera_player.stop()
+		_camera_from = target
+		_camera_to = target
+		_set_camera(target)
+	elif target != _camera_to:
+		camera_player.stop()
+		_camera_from = camera
+		_camera_to = target
+		camera_player.play(&"focus")
+		camera_player.advance(0.0)
+
+
+func _camera_finished(_animation: StringName) -> void:
+	_set_camera(_camera_to)
 
 
 ## 战斗加载：`BattleCanvas_load` 用 focus `LOAD_FOCUS` 立即定位到 (2, 82)。
@@ -448,7 +468,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			display.modulate.a = _capture_alpha(index)
 			var pose: Control = display.get_node("Pose")
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
-			pose.modulate.a = float(256 - 12 * int(fade.get(index, 0))) / 256.0
+			pose.modulate.a = (256.0 - 12.0 * float(fade.get(index, 0))) / 256.0
 			var motion: Variant = pose_state.get("motion", Vector4.ZERO)
 			_seat(pose, index, actor, run_counter, recoil.get(index, null),
 				shifts.get(index, null),
@@ -811,7 +831,7 @@ func capture_frame(stage: int, frame: int) -> void:
 		_capture_hide_frame = -1
 		_capture_action_frame = 0
 	else:
-		# 淡入只看「进了动作阶段之后画了几帧」，所以要单调递增，不能按分镜帧号重置。
+		# 淡入消费动作阶段的场景步骤，游标不能随每个分镜的局部帧号重置。
 		_capture_action_frame += 1
 	# `Battle_Capture_Action_init` 建出主角对象（kind 11）时就让它以待机姿势在场：
 	# 退场结束的第一帧开始淡入，空跑 6 帧后才切投球动作。

@@ -58,7 +58,13 @@ func test_camera_and_backdrop_layers_share_integer_pixels() -> void:
 	field.set_focus(Vector2(202.7, 167.8), true)
 	assert_eq(field.camera, Vector2(2, 49))
 	field.set_focus(Vector2(202.3, 184.7))
+	assert_eq(field.camera, Vector2(2, 49), "设置焦点不再自行推进镜头")
+	field.camera_player.advance(0.05)
 	assert_eq(field.camera, Vector2(2, 53))
+	field.set_focus(Vector2(202.3, 184.7))
+	assert_eq(field.camera, Vector2(2, 53), "重复刷新不改变同一动画的进度")
+	field.camera_player.advance(0.8)
+	assert_eq(field.camera, Vector2(2, 66), "片段结束归到目标像素，不能留下整数尾差")
 	for name: String in ["BackdropBase/Viewport/Background", "BackdropBase/Viewport/Ground",
 			"BackdropFront/Viewport/Foreground", "Top"]:
 		assert_eq((field.get_node(name) as Node2D).position, -field.camera,

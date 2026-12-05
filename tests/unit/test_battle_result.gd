@@ -14,6 +14,38 @@ const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
 
+class ClockSettlement extends RefCounted:
+	var rows: Array = []
+	var items: Array = []
+	var money_left := 20
+	var gain_frames := 0
+
+	func step(fast: bool) -> Dictionary:
+		gain_frames = 20 if fast else gain_frames + 1
+		return {"level_ups": [], "done": gain_frames >= 20}
+
+	func shown_money() -> int:
+		return gain_frames
+
+
+func test_settlement_and_preview_follow_the_same_scene_progress() -> void:
+	var page: Control = ResultScene.instantiate()
+	add_child_autofree(page)
+	var model := ClockSettlement.new()
+	page.settlement = model
+	page.stage = "gain"
+	page.progress_player.play(&"gain")
+	page.progress_player.advance(0.125)
+	assert_eq(model.gain_frames, 2, "场景进度只结算已到达的完整帧")
+	page.progress_player.pause()
+	page._process(10.0)
+	assert_eq(model.gain_frames, 2, "显示刷新不能另行推进结算")
+	page.progress_player.play(&"gain")
+	page.progress_player.advance(0.875)
+	assert_eq(model.gain_frames, 20, "一秒完成原生20帧结算")
+	page.progress_player.advance(0.25)
+	assert_eq(model.gain_frames, 20, "末尾高亮收敛不能多发经验或金币")
+
 
 func test_experience_preview_interpolates_without_changing_settlement() -> void:
 	var row := RewardProgress.make_row("hero", 0, 0, 0, 1, 10)

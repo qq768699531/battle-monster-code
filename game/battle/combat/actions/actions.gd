@@ -8,14 +8,11 @@ signal command_finished
 ## 和玩家走同一套「轮盘入场 → 接受 → 退出 → 淡出」流程。
 signal intro_finished
 
-## 退出动画（动作 6–10，3 帧）播完后整块轮盘淡出的帧数与时长（0.05 秒/帧）。
-const EXIT_FADE_FRAMES := 4
-const EXIT_FADE_SECONDS := FramePacing.NATIVE_FRAME_SECONDS * EXIT_FADE_FRAMES
-
 var buttons: Array[Button] = []
 var _callbacks: Dictionary = {}
 var _feedback := 0
-var _fade_tween: Tween
+## 退出动作播完后，由场景 FadePlayer 播放四个原生帧（0.2 秒）的轮盘淡出。
+@onready var fade_player: AnimationPlayer = $FadePlayer
 var _fading := false
 
 
@@ -111,14 +108,12 @@ func _fade_out() -> void:
 	if _fading:
 		return
 	_fading = true
-	_fade_tween = create_tween()
-	_fade_tween.tween_property($Commands, "modulate:a", 0.0, EXIT_FADE_SECONDS)
-	_fade_tween.finished.connect(_fade_finished)
+	fade_player.play(&"fade")
+	fade_player.advance(0.0)
 
 
-func _fade_finished() -> void:
+func _fade_finished(_animation: StringName) -> void:
 	_fading = false
-	_fade_tween = null
 	$Commands.hide()
 	$Commands.modulate.a = 1.0
 	command_finished.emit()
@@ -126,8 +121,6 @@ func _fade_finished() -> void:
 
 ## 中途清掉指令窗（换目标、逃跑、结束战斗）时终止淡出并复位透明度。
 func _cancel_fade() -> void:
-	if _fade_tween != null and _fade_tween.is_valid():
-		_fade_tween.kill()
-	_fade_tween = null
+	fade_player.stop(true)
 	_fading = false
 	$Commands.modulate.a = 1.0
