@@ -41,6 +41,7 @@ const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
+const CosineMotion = preload("res://engine/anim/cosine_motion/cosine_motion.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
@@ -444,16 +445,18 @@ func _process(delta: float) -> void:
 		return
 	if phase == "command":
 		var steps := _run_counter()
-		if steps != _applied_steps:
+		var changed := steps != _applied_steps
+		if changed:
 			_applied_steps = steps
 			_refresh_display()
+		$Field.present_motion(_action.poses, int(battle.actor), _visual_run_counter(steps),
+			_action.recoil, {}, _action_target, _action.graves)
+		if battle.actor >= 0:
+			$Actions.place_commands(_position(int(battle.actor)))
+		if changed:
 			return
-	# 状态 26 的进场：底部友方怪物信息按原生平方序列滑出（0.05 秒一帧），滑完才开窗口。
+	# 状态 26 的进场：等待场景动画按平方序列滑出底部信息，再开窗口。
 	if phase == "result" and not $Field.hud_exited():
-		_camera_clock += delta
-		if _camera_clock >= STEP_SECONDS:
-			_camera_clock = 0.0
-			$Field.advance_hud_exit()
 		return
 	# 状态 12 POISON：`Battle_Poison_mRun` 每帧只跑 `Object_procRUN` + `Battle_mapFOCUS`，
 	# `run_counter > 15` 才切 MENU。
@@ -467,7 +470,13 @@ func _process(delta: float) -> void:
 		return
 	# 行动期间镜头跟着行动模块的每一步走；POSITION 的滑回也由模块的 `return` 片段逐帧驱动；
 	# 其余阶段按原生的 0.05 秒一帧补步，让焦点与淡出都走到自己该在的位置。
-	if phase in ["action", "position"] or ($Field.camera_settled() and _fade_settled()):
+	if phase in ["action", "position"]:
+		var seat_actor := _acting_actor if phase == "action" else int(battle.actor)
+		$Field.present_motion(_action.visual_poses(), seat_actor, _run_counter(),
+			_action.visual_recoil(), _action.visual_shifts() if phase == "position" else {},
+			_action_target, _action.graves, _action.visual_auxiliary())
+		return
+	if $Field.camera_settled() and _fade_settled():
 		return
 	_camera_clock += delta
 	if _camera_clock < STEP_SECONDS:
@@ -578,7 +587,7 @@ func _request_command(action: String) -> void:
 		return
 	# 原生 `Battle_Menu_mKeyPressed` 只在子状态 1（入场动画已播完）接受按键；AUTO／敌方 AI
 	# 的入场动画期间由 `_wheel_intro_finished` 选招，这里不再让手动输入插队。
-	if _auto_pending or not _manual_command():
+	if _auto_pending or not _manual_command() or $Actions.is_intro_playing():
 		return
 	if action == "skill" and not Battle.skill_available(battle.balls[battle.actor]):
 		_choose(action)
@@ -1490,6 +1499,15 @@ func _run_counter() -> int:
 	return _turn_steps
 
 
+## 后移与指令图标共用场景动画的时钟；取消目标选择重播图标时不倒退。
+func _visual_run_counter(steps: int) -> float:
+	var player: AnimationPlayer = $Actions/Commands/Art/AnimationPlayer
+	if steps >= 5 or player.current_animation.is_empty():
+		return float(steps)
+	var progress := player.current_animation_position / STEP_SECONDS - float(steps)
+	return float(steps) + CosineMotion.weight(progress)
+
+
 ## 技能横幅的帧计数：原生是技能状态自己的 `run_counter`（`Battle_Skill_mPaint` 用
 ## `run_counter - 2` 折算横幅帧）。行动期间就是时间轴步号；动作比横幅表短的技能在状态 25
 ## POSITION 里接着数——原生的横幅 16 帧本来就都落在 SKILL 状态里，工程把收带段接到 POSITION
@@ -1512,7 +1530,8 @@ func _refresh_display() -> void:
 	$Field.present(_display_balls, _action.poses, _action.auxiliary, _acting_actor,
 		"command" if phase == "command_exit" else "target" if phase == "target_exit" else phase,
 		seat_actor, target,
-		_target_candidates() if phase == "target" else [], _action.popups, _run_counter(),
+		_target_candidates() if phase == "target" else [], _action.popups,
+		_visual_run_counter(_run_counter()) if phase == "command" else float(_run_counter()),
 		_action.recoil, _fade, _action.shifts if phase == "position" else {}, _action_target,
 		_action.graves, _action.effect, _action.flashes, _banner_step())
 	_action.clear_effects()

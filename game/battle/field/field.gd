@@ -74,8 +74,6 @@ const TARGET_SHAKE_CLIP := &"target_shake"
 ## 目标光标的横向距离：原生 `Battle_Target_mPaint` 传 `n40: 40` 给
 ## `Battle_objPOS`，我方（`direction_code == 1`）取 `x - 40`、敌方取 `x + 40`。
 const TARGET_CURSOR_OFFSET := 40.0
-## 原生 `BattleCanvas_mon_DrawUI` 的底部 HUD 滑出：`n²` 超过 50 就整块压出屏幕。
-const HUD_EXIT_LIMIT := 50
 ## 位移数据的 `mode`（`Vector4(x, y, mode, dash)` 的 z）：1 = 相对受击者摆位（`x` 就是原生
 ## `Battle_Monster_procPosition` 的 a4，`code 0／1／2` → 160／17／0）；0 = 相对自己编队槽。
 ## 数值由行动模块（`battle_action`）从精灵场景的 `BattleMotion` 轨道取，本层只落地坐标。
@@ -131,10 +129,9 @@ var _banner_target := -1
 var _target_active := false
 @onready var _target_fade: AnimationPlayer = $Hud/TargetFade
 @onready var _target_caption: Control = $Hud/TargetInfo/Shake
-## 底部 HUD 滑出进度：−1 = 未开始／已滑完，否则是进入结果阶段后的帧数。
-var _hud_exit_frame := -1
-## 底部 HUD 六个节点的场景原始位置（top, height），滑出与复位都从它算。
-var _hud_rest: Array[Vector2] = []
+## 结果阶段的 HUD 位移和结束时刻由场景动画共同驱动。
+var _hud_exiting := false
+@onready var _hud_exit_player: AnimationPlayer = $HudExitPlayer
 ## 槽位序号 → `$Actors` 的节点。绘制序按原生规则重排过（见 `_sort_actors()`），
 ## 所以任何地方都不能再用 `$Actors.get_child(序号)` 当代号。
 var _actors: Array = []
@@ -156,6 +153,7 @@ var _capture_throw_started := false
 
 func _ready() -> void:
 	$Hud/TransitionPlayer.animation_finished.connect(_transition_finished)
+	_hud_exit_player.animation_finished.connect(_hud_exit_finished)
 	# 一次性表现的槽位开局建满：运行期只循环复用，不再临时创建／销毁。
 	_fill_slots($Popups, DamageNumberScene, "Number")
 	_fill_slots($Hits, HitEffectScene, "Hit")
@@ -171,8 +169,6 @@ func _ready() -> void:
 	# 原生 ext[534] 在淡入完成后仍锁定对象 alpha，投球素材的图层透明档不能再次淡入。
 	capture_hero.set_alpha_locked(true)
 	capture_hero.animation_finished.connect(_capture_throw_finished)
-	for node: Control in _hud_exit_nodes():
-		_hud_rest.append(Vector2(node.offset_top, node.offset_bottom - node.offset_top))
 	_set_camera(BATTLE_CAMERA)
 
 
@@ -195,7 +191,7 @@ func _play_cursor(action: int) -> void:
 ## 所以横向原点恒为 0；纵向 `clamp(focus_y, 120, 200) − 120`（舞台 320 高、可视 240）。
 ## 函数末尾统一 `+= 2` 存、读时 `− 2`，因此场上用的存值等于真原点 + (2, 2)。
 func camera_target(focus: Vector2) -> Vector2:
-	return Vector2(BATTLE_CAMERA.x, clampf(focus.y, 120.0, 200.0) - 118.0)
+	return Vector2(BATTLE_CAMERA.x, clampi(int(focus.y), 120, 200) - 118)
 
 
 ## a3 = 0 的双半程插值：`v = ((target + cur + half) / 2 + cur + half) / 2`，整数截断后
@@ -204,7 +200,8 @@ func camera_target(focus: Vector2) -> Vector2:
 func set_focus(focus: Vector2, snap: bool = false) -> void:
 	_focus = focus
 	var target := camera_target(focus)
-	_set_camera(target if snap else Vector2(target.x, floorf(target.y * 0.25 + camera.y * 0.75)))
+	var next_y := (int(target.y) + 3 * int(camera.y)) >> 2
+	_set_camera(target if snap else Vector2(target.x, next_y))
 
 
 ## 战斗加载：`BattleCanvas_load` 用 focus `LOAD_FOCUS` 立即定位到 (2, 82)。
@@ -222,7 +219,7 @@ func camera_settled() -> bool:
 
 
 func _set_camera(value: Vector2) -> void:
-	camera = value
+	camera = Vector2(Vector2i(value))
 	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
 		host.position = -camera
 
@@ -331,7 +328,7 @@ func _pick_ground_action(scene: Node) -> void:
 ## knock 值（`null` 表示不在受击中），由 `battle_view` 按行动步数（一步 = 原生一帧）算好传进来。
 ## `dash` 是该段冲刺的累计横向位移（原生 `case 20／21` 的 `x += dash * (n + k)`，
 ## 见 `BattleModel.dash_offset`）。
-func _seat(pose: Control, index: int, actor: int, run_counter: int, recoil = null,
+func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = null,
 		returning = null, motion := Vector4.ZERO, command_target := -1) -> void:
 	if recoil != null:
 		pose.position.x = float(recoil)
@@ -348,7 +345,7 @@ func _seat(pose: Control, index: int, actor: int, run_counter: int, recoil = nul
 		pose.position = _target_offset(index, command_target, motion.x) + \
 			Vector2(motion.w, motion.y)
 		return
-	var steps := 0
+	var steps := 0.0
 	if run_counter > 0 and (index < 3) == (actor < 3):
 		steps = run_counter if index == actor else 5 * run_counter
 	# 我方在右（+x）、敌方在左（−x），后退方向因此相反。
@@ -389,12 +386,34 @@ func _clone_position(balls: Array, aux: Dictionary) -> Vector2:
 	return actor_render_position(origin) + offset + Vector2(motion.x + motion.w, motion.y)
 
 
+## 行动与回槽之间的画面采样不重跑伤害、特效或 UI，只更新精灵位移。
+func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
+		recoil: Dictionary, shifts: Dictionary, command_target: int,
+		deferred_graves: Dictionary, auxiliary: Array[Dictionary] = []) -> void:
+	for index in range(mini(_actors.size(), _balls.size())):
+		var display: Control = _actors[index]
+		if not display.visible or _balls[index].is_empty():
+			continue
+		var pose_state: Dictionary = poses[index] if index < poses.size() else {}
+		if int(_balls[index].get("hp", 1)) <= 0 and not deferred_graves.has(index):
+			pose_state = {}
+		var motion: Variant = pose_state.get("motion", Vector4.ZERO)
+		_seat(display.get_node("Pose"), index, actor, run_counter, recoil.get(index, null),
+			shifts.get(index, null), motion if motion is Vector4 else Vector4.ZERO,
+			command_target)
+		display.sync_motion()
+	for index in mini(auxiliary.size(), $Effects.get_child_count()):
+		var clone: Node = $Effects.get_child(index)
+		if clone.visible:
+			clone.position = _clone_position(_balls, auxiliary[index])
+
+
 ## 阵亡换墓碑的时序：`Ball_stdHP` 在命中帧就把血扣到 0，但攻击动作要等
 ## `Battle_Monster_procNext` 收尾才切 POSITION，所以墓碑等动画播完再换。
 func present(balls: Array, poses: Array[Dictionary],
 		auxiliary: Array[Dictionary], acting_actor: int, phase: String,
 		actor: int, target: int, candidates: Array = [], popups: Array = [],
-		run_counter: int = 0, recoil: Dictionary = {}, fade: Dictionary = {},
+		run_counter: float = 0.0, recoil: Dictionary = {}, fade: Dictionary = {},
 		shifts: Dictionary = {}, command_target: int = -1,
 		_deferred_graves: Dictionary = {}, effect: Dictionary = {},
 		flashes: Array = [], action_step: int = -1) -> void:
@@ -423,6 +442,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			_seat(pose, index, actor, run_counter, recoil.get(index, null),
 				shifts.get(index, null),
 				motion if motion is Vector4 else Vector4.ZERO, command_target)
+			display.sync_motion()
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):
@@ -447,7 +467,7 @@ func present(balls: Array, poses: Array[Dictionary],
 	_show_action_effects(flashes, balls)
 	_present_skill_banner(balls, poses, acting_actor, action_step)
 	# 结果阶段（原生状态 26）不再画战斗 HUD：友方信息正在按平方序列滑出，顶部血条已经收掉。
-	if _hud_exit_frame >= 0 or not $Hud.visible:
+	if _hud_exiting or not $Hud.visible:
 		return
 	for index in mini(3, balls.size()):
 		var enemy: Control = $Hud.get_node("Enemy%d" % index)
@@ -564,64 +584,36 @@ func _request_pose(expanded: bool) -> void:
 ## 顶部敌方血条不进这段滑出：状态 26 的 `Battle_Win_mPaint` 只画冻结底图与窗口，
 ## 所以这里一进结果阶段就收掉。
 func start_hud_exit() -> void:
-	if _hud_exit_frame >= 0:
+	if _hud_exiting:
 		return
-	_hud_exit_frame = 0
+	_hud_exiting = true
 	for index in 3:
 		$Hud.get_node("Enemy%d" % index).hide()
 	$Hud/TopShade.hide()
 	$Hud/TransitionPlayer.stop()
-	_apply_hud_exit(0)
+	_hud_exit_player.play(&"exit")
+	_hud_exit_player.advance(0.0)
 
 
-## 每 0.05 秒一帧（原生每个游戏帧调用一次 `mon_DrawUI`），滑到位后整块 HUD 隐藏。
-func advance_hud_exit() -> void:
-	if _hud_exit_frame < 0:
-		return
-	_hud_exit_frame += 1
-	_apply_hud_exit(_hud_exit_frame)
-	if _hud_exit_frame * _hud_exit_frame <= HUD_EXIT_LIMIT:
-		return
-	_hud_exit_frame = -1
+func _hud_exit_finished(_animation: StringName) -> void:
+	_hud_exiting = false
 	$Hud.hide()
 	hud_exit_finished.emit()
 
 
 func hud_exited() -> bool:
-	return _hud_exit_frame < 0
+	return not _hud_exiting
 
 
 ## 新的一场战斗要回到战斗 HUD 的原位（原生重进 BASIC 状态会重新画 HUD）。
 func reset_hud() -> void:
-	_hud_exit_frame = -1
-	var nodes := _hud_exit_nodes()
-	if _hud_rest.is_empty():
-		for node: Control in nodes:
-			_hud_rest.append(Vector2(node.offset_top, node.offset_bottom - node.offset_top))
-	for index in nodes.size():
-		nodes[index].offset_top = _hud_rest[index].x
-		nodes[index].offset_bottom = _hud_rest[index].x + _hud_rest[index].y
+	_hud_exit_player.stop()
+	_hud_exiting = false
+	$Hud.position.y = 0.0
 	$Hud.show()
 	$Hud/TopShade.show()
 	for index in 3:
 		$Hud.get_node("Enemy%d" % index).show()
-
-
-func _hud_exit_nodes() -> Array[Control]:
-	return [$Hud/BottomShade, $Hud/Party0, $Hud/Party1, $Hud/Party2, $Hud/Current, $Hud/Skill]
-
-
-func _apply_hud_exit(frame: int) -> void:
-	var offset := frame * frame
-	var nodes := _hud_exit_nodes()
-	for index in nodes.size():
-		var rest: Vector2 = _hud_rest[index]
-		# 平方序列推下去；`n²` 超过 50 后原生直接把底部条放到 height + 27。
-		var shift: float = (240.0 - rest.x + 27.0) if offset > HUD_EXIT_LIMIT else float(offset)
-		nodes[index].offset_top = rest.x + shift
-		nodes[index].offset_bottom = rest.x + shift + rest.y
-
-
 
 
 func _start_transition(expanded: bool) -> void:

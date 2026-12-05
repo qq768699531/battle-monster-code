@@ -52,38 +52,38 @@ length = 0.45
 step = 0.05
 tracks/0/type = "value"
 tracks/0/path = NodePath("Current:offset_top")
-tracks/0/interp = 0
+tracks/0/interp = 1
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Current:offset_bottom")
-tracks/1/interp = 0
+tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Skill:offset_top")
-tracks/2/interp = 0
+tracks/2/interp = 1
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Skill:offset_bottom")
-tracks/3/interp = 0
+tracks/3/interp = 1
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
 }
 
@@ -93,38 +93,38 @@ length = 0.45
 step = 0.05
 tracks/0/type = "value"
 tracks/0/path = NodePath("Current:offset_top")
-tracks/0/interp = 0
+tracks/0/interp = 1
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Current:offset_bottom")
-tracks/1/interp = 0
+tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Skill:offset_top")
-tracks/2/interp = 0
+tracks/2/interp = 1
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Skill:offset_bottom")
-tracks/3/interp = 0
+tracks/3/interp = 1
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
 }
 
@@ -132,6 +132,24 @@ tracks/3/keys = {
 _data = {
 &"expand": SubResource("ExpandParty"),
 &"collapse": SubResource("CollapseParty")
+}
+
+[sub_resource type="Animation" id="HudExit"]
+resource_name = "exit"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/path = NodePath("Hud:position:y")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 65.0]
+}
+
+[sub_resource type="AnimationLibrary" id="HudExitAnimations"]
+_data = {
+&"exit": SubResource("HudExit")
 }
 
 [sub_resource type="Animation" id="TargetShakeClip"]
@@ -163,20 +181,20 @@ length = 0.1
 step = 0.05
 tracks/0/type = "value"
 tracks/0/path = NodePath("TargetInfo:color")
-tracks/0/interp = 0
+tracks/0/interp = 1
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.1),
 "transitions": PackedFloat32Array(1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.5)]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("TargetInfo/Shake:modulate")
-tracks/1/interp = 0
+tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.1),
 "transitions": PackedFloat32Array(1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(1, 1, 1, 0.5), Color(1, 1, 1, 1)]
 }
 
@@ -192,39 +210,39 @@ step = 0.05
 loop_mode = 0
 tracks/0/type = "value"
 tracks/0/path = NodePath("Background:modulate")
-tracks/0/interp = 0
+tracks/0/interp = 1
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Ground:modulate")
-tracks/1/interp = 0
+tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Foreground:modulate")
-tracks/2/interp = 0
+tracks/2/interp = 1
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
 }
 
 tracks/3/type = "value"
 tracks/3/path = NodePath("Top:modulate")
-tracks/3/interp = 0
+tracks/3/interp = 1
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
+"update": 0,
 "values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
 }
 
@@ -288,6 +306,9 @@ mouse_filter = 2
 
 [node name="DimPlayer" type="AnimationPlayer" parent="."]
 libraries = { &"": SubResource("BackdropAnimations") }
+
+[node name="HudExitPlayer" type="AnimationPlayer" parent="."]
+libraries = { &"": SubResource("HudExitAnimations") }
 
 [node name="Cursor" parent="." instance=ExtResource("cursor")]
 visible = false

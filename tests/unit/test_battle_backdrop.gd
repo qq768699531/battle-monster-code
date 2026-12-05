@@ -52,6 +52,18 @@ func test_field_mounts_network_backdrop() -> void:
 	field.free()
 
 
+func test_camera_and_backdrop_layers_share_integer_pixels() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	field.set_focus(Vector2(202.7, 167.8), true)
+	assert_eq(field.camera, Vector2(2, 49))
+	field.set_focus(Vector2(202.3, 184.7))
+	assert_eq(field.camera, Vector2(2, 53))
+	for name: String in ["Background", "Ground", "Foreground", "Top"]:
+		assert_eq((field.get_node(name) as Node2D).position, -field.camera,
+			"每层使用相同的整数镜头原点")
+
+
 ## 森林背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
 ## 否则那一层的黑底会按普通混合盖成一条黑色斜带。
 func test_forest_top_layer_draws_with_linear_dodge() -> void:

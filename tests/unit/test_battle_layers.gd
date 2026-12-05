@@ -32,6 +32,23 @@ func test_damage_numbers_draw_above_the_backdrop_layers() -> void:
 	assert_gt(int(order["Popups"]), int(order["Top"]), "伤害数字排在背景顶层层之后")
 
 
+func test_hud_exit_interpolates_and_finishes_at_scene_end() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	watch_signals(field)
+	field.start_hud_exit()
+	var player: AnimationPlayer = field._hud_exit_player
+	player.advance(0.075)
+	assert_false(field.hud_exited())
+	var animation := player.get_animation(&"exit")
+	assert_almost_eq(float(animation.value_track_interpolate(0, 0.075)), 2.5, 0.001)
+	player.advance(0.326)
+	assert_true(field.hud_exited())
+	assert_signal_emit_count(field, "hud_exit_finished", 1)
+	field.reset_hud()
+	assert_true(field.hud_exited(), "复位不能残留正在退场的状态")
+
+
 func test_capture_hero_does_not_fade_again_before_throw() -> void:
 	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
 	get_tree().root.add_child(field)

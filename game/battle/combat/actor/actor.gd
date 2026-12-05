@@ -31,6 +31,10 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 	_present_statuses(ball)
 
 
+func sync_motion() -> void:
+	$Statuses.position.x = $Pose.position.x
+
+
 ## 按当前状态表重建图标：只画 `StatusEffect.ICONS` 里已取证的槽；
 ## 位置与原生 `Param_activeDraw` 一样都放在同一锚点，后插入的（槽号大的）盖在前面的上面。
 ## 动画结束走原版后继／循环表，一次性动画只在状态新施加时重播，不因隐藏而重播。
