@@ -363,6 +363,8 @@ func _action_finished() -> void:
 ## （整数除法向 0 截断）的**半程收敛**，`run_counter > 10` 才切下一位——所以是逐帧滑回去的动画，
 ## 不是瞬移。动作切换由 `Battle_Monster_procNext`（14／15 播完 → `Object_objANI(obj, 0)`）
 ## 与 `Object_objANI(obj, 19)` 负责，19 映射 ANI 动作 0（待机），于是滑回期间是待机姿势。
+## 工程衔接还将动作图层相对待机的横向锚点差移交给回位起点（见 `pose.idle_return_shift`），
+## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
 func _state_25() -> void:
 	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
 	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
@@ -373,8 +375,8 @@ func _state_25() -> void:
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
 			continue
-		# 切待机只换姿态，回位起点直接沿用当前位移，不按动画图层重新计算坐标。
-		from[index] = $Field.actor_shift(index)
+		# 回位起点包含动作图层相对待机的横向平移，保证可见锚点在换姿态时不跳动。
+		from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
 	_action.begin_return(from)

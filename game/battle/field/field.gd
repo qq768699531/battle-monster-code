@@ -682,6 +682,10 @@ func actor_shift(index: int) -> Vector2:
 	return _actors[index].get_node("Pose").position
 
 
+func actor_idle_return_shift(index: int, ball: Dictionary) -> Vector2:
+	return _actors[index].idle_return_shift(ball)
+
+
 ## 怪物当前帧的实际绘制范围（含朝向翻转）。命中特效、伤害数字都按它定位，
 ## 这样不管物种原图偏移多少，都落在「被击中的怪物」身上。
 func actor_bounds(index: int) -> Rect2:

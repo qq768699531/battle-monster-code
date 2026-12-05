@@ -48,10 +48,12 @@ func test_attack_stays_on_battle_clock_until_return() -> void:
 	assert_false(rewound, "普攻结束前不应回卷到首帧")
 
 
-func test_attack_and_skill_keep_actor_position_when_returning_to_idle() -> void:
+func test_attack_and_skill_keep_visible_anchor_when_returning_to_idle() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	for scenario in [[13, "attack", 3], [49, "skill", 3], [13, "attack", 0],
-			[35, "attack", 3], [35, "skill", 3], [35, "attack", 0], [35, "skill", 0]]:
+	for scenario in [[13, "attack", 3], [13, "skill", 3], [49, "skill", 3],
+			[13, "attack", 0], [13, "skill", 0],
+			[35, "attack", 3], [35, "skill", 3], [35, "attack", 0], [35, "skill", 0],
+			[0, "skill", 3], [0, "skill", 0]]:
 		var species: int = scenario[0]
 		var actor: int = scenario[2]
 		var enemy: Dictionary = Battle.make_ball(catalog,
@@ -73,25 +75,41 @@ func test_attack_and_skill_keep_actor_position_when_returning_to_idle() -> void:
 		monster.set_manual(true)
 		var timeline: AnimationPlayer = view._action._timeline
 		var reached_return := false
+		var repeated_frames_match := true
+		var mismatch := ""
 		for tick in (view._action.steps.size() + 1) * 2:
 			view._process(STEP * 0.5)
-			var previous_position: Vector2 = field.actor_render_position(actor)
-			var previous_shift: Vector2 = field.actor_shift(actor)
-			var previous_camera: Vector2 = field.camera
+			var shadow: Sprite2D = monster.visible_sprites()[0]
+			var previous_anchor := shadow.global_transform * shadow.get_rect().get_center()
 			monster._player.advance(STEP * 0.5)
 			timeline.advance(STEP * 0.5)
 			if view.phase != "position":
+				var pose: Dictionary = view._action.poses[actor]
+				# 在半帧处采样，避开动画长度的 float32 边界舍入。
+				if species == 0 and tick % 2 == 0 and int(pose.get("counter", 0)) >= \
+						monster.frame_count(int(pose.action)):
+					if repeated_frames_match and monster.frame_index() != int(pose.frame):
+						mismatch = "action=%d counter=%d expected=%d actual=%d time=%f" % [
+							int(pose.action), int(pose.counter), int(pose.frame),
+							monster.frame_index(), monster._player.current_animation_position]
+					repeated_frames_match = repeated_frames_match \
+						and monster.frame_index() == int(pose.frame)
 				continue
 			reached_return = true
-			assert_eq(field.actor_shift(actor), previous_shift, "切回待机时保持当前位移")
-			assert_eq(field.actor_render_position(actor) + field.camera,
-				previous_position + previous_camera, "切回待机时保持世界坐标")
+			shadow = monster.visible_sprites()[0]
+			var anchor := shadow.global_transform * shadow.get_rect().get_center()
+			assert_almost_eq(anchor.x, previous_anchor.x, 0.001,
+				"切回待机时阴影锚点不能横向跳动：%s" % str(scenario))
 			var start: Vector2 = field.actor_shift(actor)
 			timeline.advance(STEP * 0.5)
 			view._process(STEP * 0.5)
 			assert_lt(absf(field.actor_shift(actor).x), absf(start.x), "待机后继续平滑回槽")
+			timeline.advance((view._action.RETURN_FRAMES + 1) * STEP)
+			assert_almost_eq(field.actor_shift(actor).x, 0.0, 0.001,
+				"回槽结束必须清除图层交接位移")
 			break
 		assert_true(reached_return, "行动应进入回槽")
+		assert_true(repeated_frames_match, "跨循环段仍按原生步骤播放：%s" % mismatch)
 
 
 func test_command_retreat_follows_the_command_animation_clock() -> void:

@@ -1654,8 +1654,11 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				needed = maxi(needed, int(hit["frame"]) + 1)
 			for sound: Dictionary in segment.get("sounds", []):
 				needed = maxi(needed, int(sound["frame"]) + 1)
+			# 最后一遍停在末帧，不能先回卷首帧再由行动时间轴切待机。
+			var last_cycle := (needed - 1) / count * count
 			for frame in range(needed):
 				timeline.append({"action": clip, "frame": frame % count, "counter": frame,
+					"looped": frame < last_cycle,
 					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
 		var plan: Variant = _clone_plan(segments, frame_counts, animation_species)
 		if plan is String:
@@ -1739,6 +1742,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			# 算进来，多段动作的第二段因此被放大（见 `battle_view._render_step`）。
 			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
 				"frame": int(timeline[index]["frame"]),
+				"looped": bool(timeline[index]["looped"]),
 				"counter": int(timeline[index]["counter"]), "hits": [],
 				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
 				"sounds": sounds}

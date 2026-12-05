@@ -7,8 +7,14 @@ var _status_stacks: Dictionary = {}
 var _status_nodes: Dictionary = {}
 
 const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
+const BattlePose = preload("res://game/battle/presentation/pose/pose.gd")
 
 @onready var status_icons: Node2D = $Statuses
+@onready var battle_pose: BattlePose = $Pose
+
+
+func idle_return_shift(ball: Dictionary) -> Vector2:
+	return battle_pose.idle_return_shift(ball)
 
 
 func present(ball: Dictionary, pose: Dictionary) -> void:
@@ -16,11 +22,10 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 	$Pose.visible = not pose.is_empty()
 	if not pose.is_empty():
 		var revision := int(pose.get("revision", 0))
-		# 原生 `Object_procCURR` 只把 `frame_index` 往前推，`Battle_Monster_procNext` 按
-		# `same_animation_request_count * frame_count + frame_index` 跨循环判断命中帧——
-		# 所以攻击／技能／分身动作在行动结束前一直循环，不是播一遍停在末帧。
+		# 需要跨循环的动作由步骤声明；最后一遍不循环，避免切待机之前提前回卷首帧。
+		# 待机与受击未声明 looped，仍沿用其持续播放约定。
 		$Pose.present(ball, int(pose.action), 1.0,
-			ball.hp == null or ball.hp > 0,
+			(ball.hp == null or ball.hp > 0) and bool(pose.get("looped", true)),
 			revision != _hit_revision)
 		_hit_revision = revision
 	$Statuses.scale.x = -1.0 if int(ball.direction) == 1 else 1.0

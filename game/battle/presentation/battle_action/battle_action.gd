@@ -51,7 +51,7 @@ const HIT_RECOIL := [8, 6, 4, 2, 0]
 
 var steps: Array = []
 var current_step := -1
-## 每槽本帧姿态。`field` 直接读：`action`／`frame`／`command`（定位形态）／`dash`（冲刺位移）。
+## 每槽本帧姿态。`field` 直接读 `action`／`frame`／`motion`；`looped` 只允许非末轮重播。
 var poses: Array[Dictionary] = []
 ## 本帧的分身／特效附属对象（原生 `Object_objCreate` 建出来的那些，带 `command`）。
 var auxiliary: Array[Dictionary] = []
@@ -328,6 +328,7 @@ func _apply_step(step: Dictionary) -> void:
 	var action := int(step.action)
 	var counter := int(step.get("counter", current_step))
 	poses[actor] = {"action": action, "frame": int(step.frame), "counter": counter,
+		"looped": bool(step.get("looped", action == AniAction.Clip.IDLE)),
 		"motion": _motion_at(actor, action, counter)}
 	if step.has("statuses"):
 		_display[actor].statuses = step["statuses"].duplicate(true)
