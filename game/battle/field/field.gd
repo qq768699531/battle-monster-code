@@ -513,7 +513,8 @@ func present(balls: Array, poses: Array[Dictionary],
 		_party_available[index] = index + 3 < balls.size() and not balls[index + 3].is_empty()
 		if _party_available[index]:
 			_has_party = true
-			card.present(balls[index + 3], _species[int(balls[index + 3].species) % 1000])
+			card.present(balls[index + 3], _species[int(balls[index + 3].species) % 1000],
+				index + 3 == actor)
 			_present_food(card, int(balls[index + 3].get("food", ItemEffect.FOOD_MAX)))
 	var expanded: bool = phase == "command" and actor >= 3 and actor < balls.size() \
 		and not balls[actor].is_empty()
@@ -726,8 +727,7 @@ func actor_idle_return_shift(index: int, ball: Dictionary) -> Vector2:
 	return _actors[index].idle_return_shift(ball)
 
 
-## 怪物当前帧的实际绘制范围（含朝向翻转）。命中特效、伤害数字都按它定位，
-## 这样不管物种原图偏移多少，都落在「被击中的怪物」身上。
+## 怪物当前帧的实际绘制范围（含朝向翻转）；伤害数字按它定位，命中特效使用对象坐标。
 func actor_bounds(index: int) -> Rect2:
 	var display: Control = _actors[index]
 	var pose: Control = display.get_node("Pose")
@@ -738,8 +738,8 @@ func actor_bounds(index: int) -> Rect2:
 ## 命中表现一律以【被击中的怪物】为准，不用攻击者的位置。
 ## 原生 `Param_atkEFFECT` 新建 kind 14 特效对象时写的是
 ## `x = victim.x + (direction_code == 2 ? -36 : +36)`、`y = victim.y + y_offset`，
-## 其中 y_offset 查 `CSWTCH.95_0`（0x9B738，下标 = 动作号 − 25）：25／26 → 5、27–39 → 4、40／41 → 6；
-## 命中迸发用动作 0／1、MISS 闪光用 39，都落在默认的 4。这 ±36 是为了抵消 `b_effect` 图集
+## 绘制时还要加上 `Object_objPOS` 的图层基准 `20 - y_offset`，因此特效图层的 y 为 victim.y + 20。
+## 这 ±36 是为了抵消 `b_effect` 图集
 ## 偏在原点右侧的 34 像素（配合我方的水平翻转），所以迸发绘制重心仍在受击者身上；
 ## 伤害数字由 `Param_activeDraw` 显式把这 ±36 减回去，同样以受击者为水平中心。
 func _show_popups(popups: Array, balls: Array) -> void:
@@ -773,7 +773,7 @@ func _show_popups(popups: Array, balls: Array) -> void:
 
 ## 复活／道具闪光：原生 `Battle_Die_mKeyPressed` 的 4／8 段与 `Battle_Target_mKeyPressed`
 ## 都用 `Param_atkEFFECT(obj.x, obj.y, 1, 动作, 0)` 在受术对象身上建一个 kind 14 对象，
-## 动作 27 = HP 回复、28 = SP 回复、29 = 复活，y 偏移都落在 `CSWTCH.95_0` 的默认 4。
+## 动作 27 = HP 回复、28 = SP 回复、29 = 复活，图层基准与对象坐标合计偏移 20。
 func _show_action_effects(flashes: Array, balls: Array) -> void:
 	for flash: Dictionary in flashes:
 		var slot := int(flash.get("slot", -1))
@@ -789,7 +789,7 @@ func _show_action_effects(flashes: Array, balls: Array) -> void:
 
 ## 捕获演出：原生 `Battle_Capture_Action_mRun` 在结果子状态第 0 帧调
 ## `Param_atkEFFECT(受击方 x, y, 1, 37／38, 0)`，也就是 `b_effect` 的 37（成功）／38（失败），
-## 锚点与命中迸发同一套（`victim.x ± 36`、`victim.y + 4`，我方按 direction 镜像）。
+## 锚点与命中迸发同一套（`victim.x ± 36`、绘制 y 为 `victim.y + 20`，我方按 direction 镜像）。
 func _show_capture_effect(effect: Dictionary, balls: Array) -> void:
 	if effect.is_empty():
 		return

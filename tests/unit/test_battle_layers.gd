@@ -10,6 +10,7 @@ extends "res://tests/unit/gut_case.gd"
 const FIELD_SCENE := "res://game/battle/field/field.tscn"
 const MonsterScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
 
 
 func _sibling_order() -> Dictionary:
@@ -24,6 +25,32 @@ func test_hit_effects_draw_after_actors() -> void:
 	var order := _sibling_order()
 	assert_gt(int(order["Effects"]), int(order["Actors"]), "分身排在 Actors 之后")
 	assert_gt(int(order["Hits"]), int(order["Actors"]), "命中迸发排在 Actors 之后")
+
+
+func test_hit_effect_uses_native_layer_offset() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var ball: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	field._actors[0].present(ball, {"action": 0})
+	field._actors[0].position = Vector2(100, 100)
+	field._show_popups([{"target": 0, "damage": 10}], [ball])
+	var effect: Node2D = field.get_node("Hits").get_child(0)
+	assert_almost_eq(effect.position.y, field.actor_render_position(0).y + 20.0, 0.01)
+
+
+func test_party_portrait_only_animates_for_active_actor() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var ball: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var card: Control = PartyCardScene.instantiate()
+	add_child_autofree(card)
+	var portrait: Node2D = card.get_node("Clip/Monster")
+	card.present(ball, catalog.monsters[13], false)
+	assert_false(card.get_node("Gradient").visible)
+	assert_false(portrait._running)
+	card.present(ball, catalog.monsters[13], true)
+	assert_true(card.get_node("Gradient").visible)
+	assert_true(portrait._running)
 
 
 func test_damage_numbers_draw_above_the_backdrop_layers() -> void:

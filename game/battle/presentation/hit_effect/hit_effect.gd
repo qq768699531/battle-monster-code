@@ -19,10 +19,11 @@ const REVIVE_ACTION := AniAction.Effect.REVIVE
 const ITEM_HP_ACTION := AniAction.Effect.ITEM_HP
 const ITEM_SP_ACTION := AniAction.Effect.ITEM_SP
 ## `Param_atkEFFECT`：特效对象落在 `victim.x ± 36`（`direction_code == 2` 敌方取 −36、
-## 我方取 +36）、`victim.y + 4`（动作 0／1／39 在 `CSWTCH.95_0` 都取默认 4）。
+## 我方取 +36）。`Object_objPOS` 的 y 和图层基准分别为 `victim.y + 4`、`20 - 4`；
+## 绘制时两者相加，特效图层的原点因此是 `victim.y + 20`。
 ## 这 ±36 抵消 `b_effect` 图集重心偏在原点右侧，所以绘制重心仍在受击者身上。
 const OFFSET_X := 36.0
-const OFFSET_Y := 4.0
+const OFFSET_Y := 20.0
 
 @onready var _flash: Node2D = $Flash
 
