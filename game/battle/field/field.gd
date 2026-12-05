@@ -323,6 +323,7 @@ func _pick_ground_action(scene: Node) -> void:
 ## 之后 MENU／TARGET／ATTACK 都不再重排。**状态 25 POSITION 才是回位**：每帧
 ## `x = (编队槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2` 半程收敛（整数除法向 0 截断），
 ## `run_counter > 10` 才切下一位行动者，所以后移位是「滑」回槽位的（25 → 12 → 6 → 3 → 1 → 0）。
+## 工程回槽曲线见 `battle_action.gd`，已改为整段 cos 缓动，保留原生时长。
 ## `animation_id` 13／19 不在场时不参与。
 ##
 ## 受击回弹是原生唯一会挪动战斗对象的逐帧位移：`Battle_Monster_procCurr` 只在
@@ -339,7 +340,7 @@ func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = n
 	if recoil != null:
 		pose.position.x = float(recoil)
 		return
-	# 状态 25 POSITION 逐帧减半的收敛量优先级最高：动作已经播完，逐帧定位指令不再生效，
+	# 状态 25 POSITION 的回槽偏移优先级最高：动作已经播完，逐帧定位指令不再生效，
 	# 但攻击帧留下的位移要跟着一起收回去（原生收敛的是当前坐标）。
 	if returning != null:
 		pose.position = returning
@@ -683,7 +684,7 @@ func actor_render_position(index: int) -> Vector2:
 	return display.position + display.get_node("Pose").position
 
 
-## 当前横向偏移（`Battle_Character_mRun` 的回合后移量）；状态 25 POSITION 会把它逐帧减半收回去。
+## 当前横向偏移（`Battle_Character_mRun` 的回合后移量）；POSITION 的平滑回槽见 `battle_action.gd`。
 ## 状态 25 POSITION 的起点：对象**当前画出来的偏移**（本回合后移量，或攻击帧把本体摆到受击者
 ## 身前留下的位移）。原生 `Battle_Position_init` 只调 `Battle_objNextPosition`
 ## 抹掉 `Object_objPOS` 那份临时绘制偏移（`a4`／`a5` → `Object_objPOS(obj, obj->x, 0x18 + obj->y, 0, 0)`，

@@ -181,17 +181,26 @@ func test_action_interpolates_on_the_battle_clock_and_keeps_mode_changes_discret
 	MonsterAnimation._motion.erase(identity)
 
 
-func test_return_interpolates_without_changing_return_steps() -> void:
-	var action: Node = ActionScene.instantiate()
-	add_child_autofree(action)
-	action.begin_return({0: Vector2(40, 20)})
-	action._timeline.advance(STEP * 0.25)
-	var offset: Vector2 = action.visual_shifts()[0]
-	assert_almost_eq(offset.x, 40.0 - 20.0 * (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
-	assert_eq(action.shifts[0], Vector2(40, 20), "回槽结算保持逐帧减半")
-	action._timeline.advance(STEP * 0.75)
-	assert_eq(action.shifts[0], Vector2(20, 10))
-	assert_eq(action.visual_shifts()[0], Vector2(20, 10), "关键帧到达预定位置")
+func test_return_uses_one_cosine_curve_for_the_whole_duration() -> void:
+	for start in [Vector2(40, 20), Vector2(-37.5, -13.25)]:
+		var action: Node = ActionScene.instantiate()
+		add_child_autofree(action)
+		action.begin_return({0: start})
+		var duration: float = action._timeline.current_animation_length
+		assert_almost_eq(duration, action.RETURN_FRAMES * STEP, 0.001, "保持原回槽时长")
+		assert_eq(action.visual_shifts()[0], start, "进入回槽时不跳动")
+		action._timeline.advance(duration * 0.25)
+		var offset: Vector2 = action.visual_shifts()[0]
+		var remaining := (1.0 + cos(PI * 0.25)) * 0.5
+		assert_almost_eq(offset.x, start.x * remaining, 0.001, "四分之一时程采样整段曲线")
+		assert_almost_eq(offset.y, start.y * remaining, 0.001)
+		action._timeline.advance(duration * 0.25)
+		offset = action.visual_shifts()[0]
+		assert_almost_eq(offset.x, start.x * 0.5, 0.001, "半程时位移恰好归还一半")
+		assert_almost_eq(offset.y, start.y * 0.5, 0.001)
+		assert_true(action._timeline.is_playing(), "不能因偏移变小而提前结束")
+		action._timeline.advance(duration * 0.5)
+		assert_true(action.visual_shifts().is_empty(), "结束后清除回槽偏移")
 
 
 func test_repeated_hits_restart_recoil_on_the_hit_frame() -> void:

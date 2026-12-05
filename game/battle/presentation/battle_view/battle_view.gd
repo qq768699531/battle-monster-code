@@ -359,12 +359,13 @@ func _action_finished() -> void:
 ## 保留 x，只把 `Battle_Monster_procPosition` 留下的临时绘制偏移（`a4`=0x14／`a5`=0x18）抹掉；
 ## 写回槽位的那一支（`Battle_objGetPosition2(槽, 0)` ＋ `Object_objPOS(槽x, 槽y, …)` ＋
 ## `Object_objANI(obj, 19)`）是按 `extended_state` 里的帧描述符判定的另一支。
-## 回槽本身是 `Battle_Position_mRun` 每帧 `x = (槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2`
+## 原版回槽是 `Battle_Position_mRun` 每帧 `x = (槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2`
 ## （整数除法向 0 截断）的**半程收敛**，`run_counter > 10` 才切下一位——所以是逐帧滑回去的动画，
 ## 不是瞬移。动作切换由 `Battle_Monster_procNext`（14／15 播完 → `Object_objANI(obj, 0)`）
 ## 与 `Object_objANI(obj, 19)` 负责，19 映射 ANI 动作 0（待机），于是滑回期间是待机姿势。
 ## 工程衔接还将动作图层相对待机的横向锚点差移交给回位起点（见 `pose.idle_return_shift`），
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
+## 工程回槽曲线见 `battle_action.gd`，采用整段 cos 缓动而非原版逐帧减半。
 func _state_25() -> void:
 	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
 	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
@@ -383,7 +384,7 @@ func _state_25() -> void:
 	_refresh_display()
 
 
-## POSITION 的一帧已推进：只需重画（滑动量在模块里逐帧减半）。
+## POSITION 的一个关键帧已推进：只需重画（模块采样整段回槽曲线）。
 func _return_stepped(_frame: int) -> void:
 	if phase != "position" or _closed:
 		return

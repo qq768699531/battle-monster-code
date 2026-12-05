@@ -44,8 +44,8 @@ const ATTRIBUTE_DISADVANTAGE := -1
 
 ## 原生每游戏帧 50 ms（`EFC_thrSPEED` 的基准档）；一个行动步就是一帧。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
-## 原生状态 25 POSITION（`Battle_Position_mRun`）：每帧 `x = (编队槽 + 当前x) / 2` 的半程收敛，
-## `run_counter > 10` 才切下一位行动者，所以是 11 帧滑回去（0.05 秒/帧 ≈ 0.55 秒）。
+## POSITION 保留原生 `run_counter > 10` 的结束时机：11 帧（0.05 秒/帧 ≈ 0.55 秒）。
+## 回槽从固定起点到零偏移使用整段一次 cos 缓动，不再采用原版逐帧减半。
 const RETURN_FRAMES := 11
 ## 原生 `Battle_Monster_procCurr` 的受击回弹表：`animation_id == 12` 时按受击帧号取值，
 ## 第 5 帧起回槽（`n4 > 4` → `animation_id = 0`）。
@@ -239,11 +239,9 @@ func visual_shifts() -> Dictionary:
 	var result := shifts.duplicate()
 	if _timeline.current_animation != &"return":
 		return result
-	var progress := _frame_progress(return_frame)
-	for index: int in shifts:
-		var from: Vector2 = shifts[index]
-		var to := Vector2(float(int(from.x / 2.0)), float(int(from.y / 2.0)))
-		result[index] = CosineMotion.between(from, to, progress)
+	var progress := _timeline.current_animation_position / _timeline.current_animation_length
+	for index: int in _return_offsets:
+		result[index] = CosineMotion.between(_return_offsets[index], Vector2.ZERO, progress)
 	return result
 
 
@@ -486,14 +484,12 @@ func _ball_at(index: int) -> Dictionary:
 
 
 
-## 状态 25 的每一帧：半程收敛（原生整数除法向 0 截断），`run_counter > 10` 才收尾。
+## POSITION 关键帧只采样整段曲线；起点不变，仍在第 11 帧收尾。
 func _apply_return_step(frame_number: int) -> void:
 	return_frame = frame_number
 	for index: int in _return_offsets.keys():
-		var offset: Vector2 = _return_offsets[index]
-		_return_offsets[index] = Vector2(float(int(offset.x / 2.0)), float(int(offset.y / 2.0)))
-		shifts[index] = _return_offsets[index]
-	# 原生要 `run_counter > 10` 才切下一位，所以恰好归零也不提前结束。
+		shifts[index] = CosineMotion.between(_return_offsets[index], Vector2.ZERO,
+			float(frame_number) / RETURN_FRAMES)
 	if return_frame >= RETURN_FRAMES:
 		_timeline.stop()
 		shifts.clear()
