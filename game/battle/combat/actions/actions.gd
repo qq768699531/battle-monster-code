@@ -1,5 +1,6 @@
 extends Control
 ## 战斗指令窗口的展示与选择状态。
+## 入场沿半径正弦缓动扩大的圆弧旋转半圈，再转过八分之一圈并回摆；选中动作仍按帧切换贴图与显隐。
 
 signal command_finished
 ## 五向轮盘的入场动画（`obj/b_icon2` 的动作 0，7 帧 / 0.35 秒）播完。原生
@@ -63,6 +64,11 @@ func add_button(_x: float, text: String, callback: Callable, enabled := true) ->
 
 func place_commands(at: Vector2) -> void:
 	$Commands.position = Vector2(at.x, minf(at.y - 20, 150))
+
+
+func is_intro_playing() -> bool:
+	var animation: AnimationPlayer = $Commands/Art/AnimationPlayer
+	return animation.is_playing() and AniAction.action_of_clip(animation.current_animation) == AniAction.Icon.IDLE
 
 
 func select_command(action: String) -> void:
