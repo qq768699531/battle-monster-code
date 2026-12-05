@@ -122,7 +122,7 @@ func _ready() -> void:
 	%Grid.focused.connect(_on_grid_focused)
 	%Grid.activated.connect(_on_grid_activated)
 	%AcceptHit.pressed.connect(_accept)
-	%BackHit.pressed.connect(_back)
+	%BackHit.pressed.connect(_on_back_pressed)
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# `Menu_detailDrawMonster` 先画 `obj/ui_eff` 动作 1 的底光，再画精灵；底光静止在首帧。
@@ -241,6 +241,11 @@ func handle_key(key: String) -> bool:
 ## （`v18 = WIDTH + 10`），两份始终隔 `WIDTH + 10`，所以重复文本不会和正文叠在一起。
 func _back() -> void:
 	back_requested.emit()
+
+
+func _on_back_pressed() -> void:
+	if _confirm == ConfirmState.BROWSE and not _closing_confirm:
+		_back()
 
 
 ## 底部确定条：原生状态 19 的格子里 OK 没有动作（只有状态 16 会确认），所以图鉴模式下

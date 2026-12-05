@@ -25,6 +25,43 @@ class FakeStack extends Control:
 		messages.append(text)
 
 
+func test_quest_confirmation_blocks_underlying_back_button() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var field := FixtureField.new()
+	viewport.add_child(field)
+	field._assets = AssetCatalog
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.progress["guildCode"] = 97
+	field.guild_npc_id = 46
+	assert_true(field._open_guild_quest())
+	var detail := field.guild_quest_view as QuestDetail
+	detail.window.stop_transition()
+	detail._on_page_pressed(detail.PAGE_ACTION)
+	detail._on_page_pressed(detail.PAGE_ACTION)
+	await get_tree().create_timer(0.3).timeout
+	assert_eq(detail._layer, detail.LAYER_CONFIRM, "任务确认框已打开")
+	var point: Vector2 = detail.get_node("%BackHit").get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = down
+		viewport.push_input(event, true)
+	assert_false(detail._closing, "确认框期间，点击框外不能关闭任务详情")
+	detail.handle_key("Escape")
+	await get_tree().create_timer(0.3).timeout
+	detail.handle_key("Escape")
+	assert_true(detail._closing, "取消确认后仍可返回")
+	field._free_guild_pages()
+	field.story.dispose()
+	field.story = null
+
+
 func test_guild_quest_rank_notice_uses_pending_quest_requirement() -> void:
 	var previous: Control = MessageStack.active
 	var stack := FakeStack.new()

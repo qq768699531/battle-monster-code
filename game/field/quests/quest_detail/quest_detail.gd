@@ -132,7 +132,7 @@ func _ready() -> void:
 	window.transition_finished.connect(_transition_finished)
 	%MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
 	%ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
-	%BackHit.pressed.connect(close)
+	%BackHit.pressed.connect(_on_back_pressed)
 	# 原生 `Menu_win_Box_DrawKeyInfo` 在 Box4 稳态画的两颗页脚键：左 OK＝执行当前
 	# 页脚项（同键盘 Enter），右 CLR＝关窗（`Qst_chtKeyPress` 层 0 的 -16）。
 	%AcceptHit.pressed.connect(_activate_page)
@@ -200,6 +200,11 @@ func close() -> void:
 		if not is_inside_tree():
 			return
 	window.close_window()
+
+
+func _on_back_pressed() -> void:
+	if _layer == LAYER_DETAIL:
+		close()
 
 
 ## `Qst_chtKeyPress` 的三个层：0 详情（左右换页脚项、OK 执行选中项、CLR 关窗）、

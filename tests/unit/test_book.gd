@@ -22,6 +22,36 @@ class MonsterPageProbe extends "res://game/menu/book/book_monster/book_monster.g
 		return super._icon_anchor(species)
 
 
+func test_starter_confirmation_blocks_underlying_back_button() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()
+	viewport.add_child(page)
+	var closed: Array[bool] = []
+	page.back_requested.connect(func() -> void: closed.append(true))
+	page.present_starter(AssetCatalog, AssetCatalog.load_gameplay_catalog(), 0, [0, 1])
+	page.window.stop_transition()
+	page.handle_key("Enter")
+	await get_tree().create_timer(0.3).timeout
+	assert_eq(page._confirm, page.ConfirmState.OPEN, "精灵选择确认框已打开")
+	var point: Vector2 = page.get_node("%BackHit").get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = down
+		viewport.push_input(event, true)
+	assert_eq(closed, [], "确认框期间，点击框外不能退出精灵选择")
+	page.handle_key("Escape")
+	await get_tree().create_timer(0.3).timeout
+	page.handle_key("Escape")
+	assert_eq(closed, [true], "取消确认后仍可返回")
+
+
 func test_monster_images_follow_the_row_scrolling_window() -> void:
 	var assets: Node = $"/root/AssetCatalog"
 	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()

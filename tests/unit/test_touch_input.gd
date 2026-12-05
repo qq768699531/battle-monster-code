@@ -132,6 +132,52 @@ func test_pad_maps_points_to_directions() -> void:
 		"普通按钮用自己的 `key`")
 
 
+func test_noninteractive_panel_does_not_dispatch_mouse_or_touch() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var controls: Node2D = FIELD_TOUCH_SCENE.instantiate()
+	controls.set_interactive(false)
+	viewport.add_child(controls)
+	controls.present(TouchControls.Style.PAD_KEYS, 0)
+	var extras := Node2D.new()
+	viewport.add_child(extras)
+	controls.set_extra_buttons(extras)
+	var pressed: Array[int] = []
+	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
+	await get_tree().process_frame
+	var point: Vector2 = controls.get_node("Clear").get_global_rect().get_center()
+	for touch in [false, true]:
+		for down in [true, false]:
+			if touch:
+				var event := InputEventScreenTouch.new()
+				event.position = point
+				event.pressed = down
+				viewport.push_input(event, true)
+			else:
+				var event := InputEventMouseButton.new()
+				event.position = point
+				event.global_position = point
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.pressed = down
+				viewport.push_input(event, true)
+		await get_tree().process_frame
+	assert_eq(pressed, [], "仅用于绘制的面板不能响应鼠标或触摸")
+	controls.set_interactive(true)
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		viewport.push_input(event, true)
+	await get_tree().process_frame
+	assert_eq(pressed, [TouchCode.Key.BACK], "重新启用后 CLR 仍可使用")
+
+
 ## 按下报 key_pressed，抬起报 key_released（野外靠这两个信号开始/结束按住的方向）。
 func test_press_and_release_emit_keys() -> void:
 	var controls := _panel()

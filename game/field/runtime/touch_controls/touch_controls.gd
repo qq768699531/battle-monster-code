@@ -16,7 +16,7 @@ extends Node2D
 signal key_pressed(key: int)
 signal key_released(key: int)
 
-@export var interactive := false
+@export var interactive := true
 
 const DIRECTIONS := {TouchCode.Pad.UP: Vector2i.UP, TouchCode.Pad.DOWN: Vector2i.DOWN,
 	TouchCode.Pad.LEFT: Vector2i.LEFT, TouchCode.Pad.RIGHT: Vector2i.RIGHT}
@@ -92,8 +92,7 @@ func _wire_controls() -> void:
 		if not _wired.has(id):
 			control.gui_input.connect(_on_control_input.bind(control))
 			_wired[id] = true
-	# 面板控件天生可点；宿主想让它只画不接点击时调 `set_interactive(false)`。
-	_apply_filters(true)
+	_apply_filters(interactive)
 
 
 func _controls() -> Array[Control]:

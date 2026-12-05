@@ -63,7 +63,7 @@ func _ready() -> void:
 	$Window.transition_finished.connect(_window_finished)
 	$Confirm.transition_finished.connect(_confirm_finished)
 	%AcceptHit.pressed.connect(_open_confirm)
-	%BackHit.pressed.connect(close)
+	%BackHit.pressed.connect(_on_back_pressed)
 	$Confirm.chosen.connect(_on_confirm_choice)
 
 
@@ -91,6 +91,11 @@ func close() -> void:
 		return
 	_closing = true
 	$Window.close_window()
+
+
+func _on_back_pressed() -> void:
+	if page == Page.MAIN:
+		close()
 
 
 func handle_key(key: String) -> bool:
