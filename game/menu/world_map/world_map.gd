@@ -31,7 +31,6 @@ extends Control
 signal close_requested
 signal closed
 
-const TICK_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const PRESSED_MODULATE := Color(1.6, 1.6, 1.6)
 
 const WorldMapCanvas = preload("res://game/menu/world_map/world_map_canvas/world_map_canvas.gd")
@@ -45,10 +44,10 @@ const ARROW_DIRECTIONS := {
 	"ArrowRight": Vector2i.RIGHT,
 }
 
-var _elapsed := 0.0
 var _closing := false
 
 @onready var _canvas: WorldMapCanvas = $Body/Viewport/Canvas
+@onready var _phase_player: AnimationPlayer = $Body/Viewport/Phase
 
 
 func _ready() -> void:
@@ -73,8 +72,9 @@ func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, pass
 		# 变体由场景的 `preset_kind` 决定（左=OK、右=BACK），这里只给图标。
 		footer.configure_option(catalog, 1 if footer == $Window/Content/Body/FooterBack else 0)
 	_closing = false
-	_elapsed = 0.0
-	set_process(true)
+	_phase_player.stop()
+	_phase_player.play(&"phase")
+	_phase_player.advance(0)
 	# 开图那一刻的背景层由 `UiWindows` 挂在窗口下面（原生 `Field_Basic_Capture` 的位置）。
 	show()
 	window.open_window()
@@ -85,7 +85,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
-	set_process(false)
+	_phase_player.stop()
 	window.close_window()
 
 
@@ -100,7 +100,7 @@ func closing() -> bool:
 func leave() -> void:
 	_closing = false
 	window.stop_transition()
-	set_process(false)
+	_phase_player.stop()
 	hide()
 
 
@@ -119,15 +119,6 @@ func handle_key(key: String) -> bool:
 ## 焦点变更的唯一入口（UI 箭头与键盘方向键共用）：镜头位移由画布的 `move_focus()` 起停。
 func _press_arrow(direction: Vector2i) -> void:
 	_canvas.move_focus(direction)
-
-
-## `TICK_SECONDS` 驱动总览点／标记闪烁的相位（镜头位移不在这里：它由 Scene 的 `CameraMove`
-## 线性动画按真实时间推进，画布在动画播放期间每帧取整并重绘）。
-func _process(delta: float) -> void:
-	_elapsed += delta
-	while _elapsed >= TICK_SECONDS:
-		_elapsed -= TICK_SECONDS
-		_canvas.advance()
 
 
 func _on_arrow_input(event: InputEvent, direction: Vector2i, icon: TextureRect) -> void:

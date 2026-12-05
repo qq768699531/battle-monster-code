@@ -1,12 +1,26 @@
 extends Node2D
 ## 触控按下时的屏幕提亮效果（原生 `EFC_mainTouchDRAW` 的触环）。
-## 四个 `Sprite2D` 共用一张图集、各自一份 `native_blend_*` 材质；提亮本身走固定功能混合，
-## 不需要读屏，也就不需要拷贝点。
+## 使用原触环场景的 `feedback` 轨道，播放速度按当前原生帧间隔调整。
 
-var sprites: Array[Sprite2D] = []
+@onready var player: AnimationPlayer = $Touch/AnimationPlayer
 
 
-func _ready() -> void:
-	for child in get_children():
-		if child is Sprite2D:
-			sprites.append(child)
+func start(interval_ms: int) -> void:
+	show()
+	set_interval(interval_ms)
+	player.play(&"feedback")
+	player.advance(0)
+
+
+func set_interval(interval_ms: int) -> void:
+	player.speed_scale = FramePacing.NATIVE_FRAME_SECONDS * 1000.0 / float(interval_ms)
+
+
+func stop_effect() -> void:
+	player.stop()
+	hide()
+
+
+func _on_animation_finished(animation: StringName) -> void:
+	if animation == &"feedback":
+		hide()

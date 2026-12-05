@@ -106,8 +106,14 @@ var _icons: Array[Texture2D] = []
 var _gray_icons: Dictionary = {}
 var _labels: Array[Control] = []
 var _label_scene: PackedScene
-## 画布计数（每 `advance()` 加一）：总览点闪烁与标记浮动的相位都从它推。
-var _ticks := 0
+## 场景相位轨在两组循环的最小公倍数处回到起点。
+@export var phase_progress := 0.0:
+	set(value):
+		var previous := floori(phase_progress)
+		phase_progress = value
+		if is_node_ready() and _data != null and floori(value) != previous:
+			_refresh_overview()
+			queue_redraw()
 ## 地图号 → `QuestMark.MapMark`（原生 `Map_worldDRAW` 的 mark 表，由调用方传入）。
 var _marks: Dictionary = {}
 var _mark_sheet: Texture2D
@@ -163,7 +169,6 @@ func present(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, p
 	_gray_icons.clear()
 	_mark_sheet = catalog.load_window_frame(MARK_FRAME)
 	_marks = QuestMark.marks_from_pages(quest_pages)
-	_ticks = 0
 	_cells.clear()
 	for layer_id: int in _layer:
 		if not _cells.has(_cell(layer_id)):
@@ -216,20 +221,9 @@ func recenter() -> void:
 	_start_camera_move()
 
 
-func advance() -> void:
-	_ticks += 1
-	if _sync_camera():
-		_sync_labels()
-		_sync_marker()
-	_refresh_overview()
-	queue_redraw()
-
-
-## 镜头动画按真实时间推进；逻辑拍只有 20 fps（`world_map.gd` 的 `TICK_SECONDS`），若只在
-## `advance()` 里取整，60 fps 渲染下每段位移仍是 8 个台阶。所以动画播放期间每帧取整并重绘，
-## 让线性位移真正连续；钟点、总览点阵等按拍推进的内容仍留在 `advance()` 里。
+## 镜头轨道和相位轨各自拥有播放器，互不影响。
 func _process(_delta: float) -> void:
-	if _data == null or not _camera_player.is_playing():
+	if _data == null:
 		return
 	if _sync_camera():
 		_sync_labels()
@@ -377,7 +371,7 @@ func mark_icon_origin(map_id: int) -> Vector2i:
 
 ## 图标浮动：画布计数 `% 10` 的三角波 5,4,3,2,1,0,1,2,3,4（加到 y 上，0–5 像素）。
 func _mark_float() -> int:
-	var phase := _ticks % MARK_FLOAT_PERIOD
+	var phase := floori(phase_progress) % MARK_FLOAT_PERIOD
 	return MARK_FLOAT_AMPLITUDE - phase if phase <= MARK_FLOAT_AMPLITUDE else phase - MARK_FLOAT_AMPLITUDE
 
 
@@ -618,7 +612,7 @@ func _fill_box_outline(image: Image, rect: Rect2i, color: Color) -> void:
 ## `Map_worldDRAW` 的总览点颜色，优先级：当前地图 → mark 1 → mark 2 → 可 warp → 其余。
 ## 闪烁相位是 `(frames_since_canvas_change << 29 >> 30)` 的四档，逐拍取一档（不是「两拍一档」）。
 func _dot_color(map_id: int) -> Color:
-	var phase := _ticks % BLINK.size()
+	var phase := floori(phase_progress) % BLINK.size()
 	if map_id == _map_id:
 		return BLINK[phase]
 	match mark_of(map_id):

@@ -99,12 +99,14 @@ var _rarity_frames: Array[Texture2D] = []
 var _stat_labels: Array[Texture2D] = []
 var _attribute_frames: Array[Texture2D] = []
 var _active_width := 0.0
-var _active_age := 0.0
+var _active_scroll: Node2D
 var _active_text := ""
 
 
 func _ready() -> void:
 	window.set_content(body)
+	_active_scroll = preload("res://engine/ui/scroll_text/scroll_text.tscn").instantiate()
+	%Detail/Skills/ActiveClip.add_child(_active_scroll)
 	var footer: Array[Node] = [
 		%Accept, %Back,
 		%AcceptHit, %BackHit,
@@ -235,23 +237,8 @@ func handle_key(key: String) -> bool:
 	return true
 
 
-## `_process` 只为详情栏的 ACTIVE SKILL 横向滚动与立绘待机推进计时。
 ## `Menu_Monster_Draw3@0x575E8:112-119`：第一份画在 `x_1 - v20`，第二份画在 `v18 + x_1 - v20`
 ## （`v18 = WIDTH + 10`），两份始终隔 `WIDTH + 10`，所以重复文本不会和正文叠在一起。
-func _process(delta: float) -> void:
-	if not visible or _active_width <= 0.0:
-		return
-	_active_age += delta
-	var clip: Control = %Detail/Skills/ActiveClip
-	var scrolling := _active_width > clip.size.x - 1
-	var shift := fmod(maxf(0.0, _active_age - 1.0) * 40.0, _active_width + 10.0) if scrolling else 0.0
-	var text: Control = clip.get_node("Text")
-	var second_copy: Control = clip.get_node("Repeat")
-	text.position.x = -floorf(shift)
-	second_copy.position.x = text.position.x + _active_width + 10.0
-	second_copy.visible = scrolling
-
-
 func _back() -> void:
 	back_requested.emit()
 
@@ -576,7 +563,6 @@ func _present_active(source: String) -> void:
 	if source == _active_text:
 		return
 	_active_text = source
-	_active_age = 0.0
 	var clip: Control = %Detail/Skills/ActiveClip
 	# 箭头跟着正文一起出现（原生 `Menu_battleDrawIcon8` 在正文分支末尾才画）。
 	%Detail/Skills/Arrow.visible = not source.is_empty()
@@ -595,6 +581,8 @@ func _present_active(source: String) -> void:
 	for node in [clip.get_node("Text"), clip.get_node("Repeat")]:
 		node.text = text
 		node.set_line(layout.lines[0])
+	_active_scroll.configure(clip.get_node("Text"), clip.get_node("Repeat"),
+		_active_width, clip.size.x - 1, 10.0)
 
 
 ## 光标格有物种且已获得才给详情；原生对未获得／X 格只画空记录（NO.000、0 数值）。

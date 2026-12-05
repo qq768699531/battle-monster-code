@@ -1,41 +1,12 @@
-[gd_scene load_steps=9 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/runtime/touch_effect/touch_effect.gd" id="1"]
-
-[sub_resource type="ShaderMaterial" id="Blend"]
-resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
-
-[sub_resource type="ShaderMaterial" id="Blend1"]
-resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
-
-[sub_resource type="ShaderMaterial" id="Blend2"]
-resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
-
-[sub_resource type="ShaderMaterial" id="Blend3"]
-resource_local_to_scene = true
-shader = ExtResource("NativeBlendAdd")
+[ext_resource type="PackedScene" path="res://game/prime/title/ui_touch/ui_touch.tscn" id="2"]
 
 [node name="TouchEffect" type="Node2D"]
 texture_filter = 1
 script = ExtResource("1")
 
-[node name="Draw0" type="Sprite2D" parent="."]
-visible = false
-material = SubResource("Blend")
+[node name="Touch" parent="." instance=ExtResource("2")]
 
-[node name="Draw1" type="Sprite2D" parent="."]
-visible = false
-material = SubResource("Blend1")
-
-[node name="Draw2" type="Sprite2D" parent="."]
-visible = false
-material = SubResource("Blend2")
-
-[node name="Draw3" type="Sprite2D" parent="."]
-visible = false
-material = SubResource("Blend3")
-
+[connection signal="animation_finished" from="Touch/AnimationPlayer" to="." method="_on_animation_finished"]

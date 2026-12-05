@@ -14,6 +14,39 @@ func test_scroll_motion_interpolates_and_holds() -> void:
 	assert_almost_eq(float(animation.value_track_interpolate(track, 1.0)), 0.0, 0.001)
 
 
+func test_warp_restarts_while_reveal_is_playing() -> void:
+	var view := ViewScene.instantiate()
+	add_child_autofree(view)
+	view._animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	view.present("风之城", MapNameView.Source.WARP)
+	view._animation.advance(1.0)
+	view.present("风之城", MapNameView.Source.WARP)
+	assert_almost_eq(view._animation.current_animation_position, 0.0, 0.001)
+	assert_true(view.visible)
+
+
+func test_host_can_pause_and_resume_reveal() -> void:
+	var view := ViewScene.instantiate()
+	add_child_autofree(view)
+	view.present("风之城", MapNameView.Source.WARP)
+	view.set_animation_active(false)
+	var paused_at: float = view._animation.current_animation_position
+	await get_tree().create_timer(0.1).timeout
+	assert_almost_eq(view._animation.current_animation_position, paused_at, 0.001)
+	view.set_animation_active(true)
+	await get_tree().create_timer(0.1).timeout
+	assert_true(view._animation.current_animation_position > paused_at)
+
+
+func test_warp_initializes_while_host_is_paused() -> void:
+	var view := ViewScene.instantiate()
+	add_child_autofree(view)
+	view.set_animation_active(false)
+	view.present("风之城", MapNameView.Source.WARP)
+	assert_true(view.visible)
+	assert_almost_eq(view._animation.current_animation_position, 0.0, 0.001)
+
+
 func test_name_is_clipped_and_centered_during_open_and_close() -> void:
 	var view := ViewScene.instantiate()
 	add_child_autofree(view)
@@ -39,13 +72,13 @@ func test_legacy_suite() -> void:
 	view.present("风之城\n城门", MapNameView.Source.WARP)
 	assert_true(view.visible and text.text == "风之城 城门",
 		"native name strip opens and normalizes line breaks")
-	view.advance(3.0)
+	view._animation.advance(3.0)
 	assert_true(not view.visible, "all native display frames finish without looping")
 	# 同图传送：原生 `Map_warpProc:54` 在 `GameCanvas_mapLOAD` 之后无条件
 	# `Game_msgInit(1, MapData.reserved_0x10)`，名字没变也要重播。
 	view.present("风之城\n城门", MapNameView.Source.WARP)
 	assert_true(view.visible and text.text == "风之城 城门", "同图传送：同名也重播")
-	view.advance(3.0)
+	view._animation.advance(3.0)
 	# 剧情 opcode 14 载入的仍是当前地图时不换图，不重播。
 	view.present("风之城\n城门", MapNameView.Source.STORY)
 	assert_true(not view.visible, "剧情载入当前图不重播")

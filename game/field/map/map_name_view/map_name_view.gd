@@ -22,14 +22,12 @@ const BAR_STEP_PX := 20.0
 @export_range(0, 1) var bar_index := 1
 
 var map_name := ""
-var elapsed := 0.0
 
 @onready var _text: Label = $Bounds/Roll/Text
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 
 
 func _ready() -> void:
-	_animation.assigned_animation = &"reveal"
 	var bounds: Control = $Bounds
 	var lift := BAR_STEP_PX * (1 - bar_index)
 	bounds.offset_top -= lift
@@ -41,25 +39,28 @@ func present(text: Variant, source: Source) -> void:
 	var requested: String = "" if text == null else text.replace("\n", " ")
 	if requested.is_empty():
 		map_name = requested
-		elapsed = 0.0
 		refresh()
 		return
 	if source == Source.STORY:
 		return
 	map_name = requested
-	elapsed = 0.0
 	refresh()
+	var was_active := _animation.active
+	_animation.active = true
+	_animation.stop()
+	_animation.play(&"reveal")
+	_animation.advance(0)
+	_animation.active = was_active
 
 
-func advance(delta: float) -> void:
-	if visible:
-		elapsed += delta
-		refresh()
+## 宿主控制野外暂停；停用播放器不改变当前片段或播放位置。
+func set_animation_active(active: bool) -> void:
+	_animation.active = active
 
 
 func refresh() -> void:
 	_text.text = map_name
 	if map_name.is_empty():
+		_animation.stop()
 		hide()
 		return
-	_animation.seek(minf(elapsed, _animation.get_animation(&"reveal").length), true)

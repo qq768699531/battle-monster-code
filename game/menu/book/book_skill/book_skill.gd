@@ -20,6 +20,7 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const ScrollText = preload("res://engine/ui/scroll_text/scroll_text.tscn")
 const SKILL_TEXT_SOURCE := "common/item_skill.dat"
 const CELL_COLUMNS := 6
 const CELL_ROWS := 4
@@ -37,7 +38,7 @@ var _messages: Dictionary = {}
 var _cell_frames: Array[Texture2D] = []
 var _count := 0
 var _desc_width := 0.0
-var _desc_age := 0.0
+var _desc_scroll: Node2D
 
 
 func _ready() -> void:
@@ -47,6 +48,8 @@ func _ready() -> void:
 		%AcceptHit, %BackHit,
 	]
 	window.set_body_children(body, footer)
+	_desc_scroll = ScrollText.instantiate()
+	%Detail/DescClip.add_child(_desc_scroll)
 	%Grid.focused.connect(_on_slot_focused)
 	%Grid.activated.connect(_on_slot_focused)
 	%BackHit.pressed.connect(_back)
@@ -90,18 +93,6 @@ func handle_key(key: String) -> bool:
 		_:
 			return false
 	return true
-
-
-func _process(delta: float) -> void:
-	if not visible:
-		return
-	var clip: Control = %Detail/DescClip
-	if _desc_width <= 0.0:
-		return
-	_desc_age += delta
-	var scrolling := _desc_width > clip.size.x
-	var shift := fmod(maxf(0.0, _desc_age - 1.0) * 40.0, _desc_width + 40.0) if scrolling else 0.0
-	clip.get_node("Desc").position.x = -floorf(shift)
 
 
 func _back() -> void:
@@ -172,15 +163,16 @@ func _render_detail() -> void:
 	_paint_line(name_label, name_label.text, _grade_color(record))
 	var label: Control = detail.get_node("DescClip/Desc")
 	label.text = description
-	_desc_age = 0.0
 	_desc_width = 0.0
 	label.position.x = 0.0
+	_desc_scroll.configure(label, null, 0.0, %Detail/DescClip.size.x, 40.0)
 	if description.is_empty():
 		return
 	var layout := _paint_line(label, description, SlotGrade.ITEM_GRADE_RGB[WHITE_GRADE_INDEX])
 	if layout.is_empty():
 		return
 	_desc_width = layout.lines[0].width if not layout.lines.is_empty() else 0.0
+	_desc_scroll.configure(label, null, _desc_width, %Detail/DescClip.size.x, 40.0)
 
 
 ## 品级 → 文字颜色：`Item_stdGradeINDEX@0x812C8` 只在品级 0..3 返回 `#C6..#C9`，

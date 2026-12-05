@@ -30,6 +30,7 @@ const QuestMark = preload("res://game/field/quests/quest_mark/quest_mark.gd")
 
 @onready var bounds: Control = $Bounds
 @onready var slide: AnimationPlayer = $Slide
+@onready var pulse_player: AnimationPlayer = $Pulse
 
 var _warps: Array = []
 var _warp_views: Array[ColorRect] = []
@@ -39,8 +40,12 @@ var _warp_enabled: Dictionary = {}
 var _slide_shape := PackedFloat32Array()
 var _target_left_edge := 0.0
 var _left := false
-var _elapsed := 0.0
-var _tick := 0
+@export var pulse := 0.0:
+	set(value):
+		pulse = value
+		if is_node_ready():
+			_refresh_warps()
+			queue_redraw()
 var _has_map := false
 var _positioned := false
 
@@ -99,8 +104,12 @@ func set_map(map: Dictionary) -> void:
 		_warp_views.append(dot)
 	_has_map = true
 	_positioned = false
-	_elapsed = 0.0
-	_tick = 0
+	var was_active := pulse_player.active
+	pulse_player.active = true
+	pulse_player.stop()
+	pulse_player.play(&"pulse")
+	pulse_player.advance(0)
+	pulse_player.active = was_active
 
 
 func present(actors: Array, warp_enabled: Dictionary, hero_screen: Vector2) -> void:
@@ -112,13 +121,9 @@ func present(actors: Array, warp_enabled: Dictionary, hero_screen: Vector2) -> v
 	queue_redraw()
 
 
-func advance(delta: float) -> void:
-	_elapsed += delta
-	while _elapsed >= FramePacing.NATIVE_FRAME_SECONDS:
-		_elapsed -= FramePacing.NATIVE_FRAME_SECONDS
-		_tick += 1
-	_refresh_warps()
-	queue_redraw()
+## 只暂停标记相位；锚点滑动仍由独立的 Slide 轨道负责。
+func set_pulse_active(active: bool) -> void:
+	pulse_player.active = active
 
 
 ## 首次出现与换图后直接落到目标左边界；之后锚点翻转才由场景轨道滑过去。
@@ -167,14 +172,11 @@ func _scene_slide_shape() -> PackedFloat32Array:
 
 
 func _refresh_warps() -> void:
-	var pulse := (_tick * 16) % 256
-	if pulse > 127:
-		pulse = 255 - pulse
 	for index in _warps.size():
 		var warp: Dictionary = _warps[index]
 		var enabled: bool = bool(_warp_enabled.get(str(int(warp.destination_map_id)), false))
 		var color := enabled_warp_color if enabled else disabled_warp_color
-		var brightness := float(pulse) / 255.0
+		var brightness := pulse / 255.0
 		color = color + Color(brightness, brightness, brightness, 0) if enabled else \
 			color - Color(brightness, brightness, brightness, 0)
 		_warp_views[index].color = color.clamp()

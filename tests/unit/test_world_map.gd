@@ -71,3 +71,16 @@ func test_open_shows_the_window_and_labels_the_footers() -> void:
 	assert_true(_window.visible, "打开后窗口要露出来")
 	assert_not_null(_window.get_node("Window/Content/Body/FooterOk/Accept/Icon").texture, "页脚 OK 图标已标")
 	assert_not_null(_window.get_node("Window/Content/Body/FooterBack/Back/Icon").texture, "页脚 BACK 图标已标")
+
+
+func test_phase_animation_resets_on_reopen_and_stops_on_close() -> void:
+	var map_id := int(WorldMapData.nodes.keys()[0])
+	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
+	var player: AnimationPlayer = _window._phase_player
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.advance(0.1)
+	assert_eq(floori(_window._canvas.phase_progress), 2)
+	_window.close()
+	assert_false(player.is_playing())
+	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
+	assert_eq(floori(_window._canvas.phase_progress), 0)

@@ -78,14 +78,47 @@ func _motion(point: Vector2) -> void:
 func test_touch_feedback_draws_first_frame() -> void:
 	await get_tree().process_frame
 	var feedback := get_tree().root.get_node("NativeTouchFeedback")
-	feedback.set_process(false)
 	_mouse(Vector2(50, 60), true)
-	var effect: Dictionary = feedback._effects.back()
-	assert_true(effect.frame == 4 and effect.sprites[0].visible and
-		effect.sprites[0].texture.get_size() == Vector2(46, 45),
+	var effect: Node2D = feedback._effects.back()
+	effect.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var frame: Sprite2D = effect.get_node("Touch/Layer000")
+	var extra_layers: Node2D = effect.get_node("Touch/FeedbackLayers")
+	assert_true(effect.position == Vector2(50, 60) and frame.visible and
+		frame.texture.get_size() == Vector2(46, 45),
 		"global touch feedback draws the native first frame at the press point")
+	assert_true(extra_layers.visible and extra_layers.get_child_count() == 3,
+		"首拍同时显示另外三个原生图层")
+	effect.player.advance(0.05)
+	assert_eq(frame.texture.get_size(), Vector2(20, 20), "第二拍显示末帧")
+	assert_false(extra_layers.visible)
+	effect.player.advance(0.05)
+	assert_false(effect.visible, "播放结束后隐藏")
+	effect.show()
+	effect.player.play(&"action_000")
+	effect.player.advance(0.0)
+	assert_eq(frame.texture.get_size(), Vector2(46, 45))
+	assert_false(extra_layers.visible, "普通动画不显示反馈专用图层")
 	_mouse(Vector2(50, 60), false)
 	feedback._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+
+
+func test_touch_feedback_drag_capacity_and_speed() -> void:
+	var feedback := get_tree().root.get_node("NativeTouchFeedback")
+	feedback._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	feedback.frame_interval_ms = 100
+	feedback._accept_position(Vector2(50, 60), false)
+	feedback._accept_position(Vector2(57, 67), true)
+	assert_eq(feedback._effects.size(), 1, "七像素内的拖动不新建触环")
+	for x in [58, 66, 74, 82]:
+		feedback._accept_position(Vector2(x, 60), true)
+	assert_eq(feedback._effects.size(), 4, "环形容量保持四个")
+	var effect: Node2D = feedback._effects.back()
+	effect.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	effect.player.advance(0.1)
+	var frame: Sprite2D = effect.get_node("Touch/Layer000")
+	assert_eq(frame.texture.get_size(), Vector2(20, 20), "速度档位改变原生拍间隔")
+	feedback._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	feedback.frame_interval_ms = feedback.DEFAULT_FRAME_INTERVAL_MS
 
 
 ## 面板是真实控件：方向盘按触点方位取四向、其它按钮用自己的 `key`，没有坐标命中表。

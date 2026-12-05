@@ -23,7 +23,7 @@ const FEEL_UNKNOWN := "--/%d" % ItemEffect.FEEL_MAX
 
 var _monster_text: Dictionary = {}
 var _active_width := 0.0
-var _active_age := 0.0
+var _active_scroll: Node2D
 var _active_text := ""
 @onready var nickname_label: Control = $Nickname
 @onready var name_label: Control = $Name
@@ -34,6 +34,8 @@ var _active_text := ""
 
 
 func _ready() -> void:
+	_active_scroll = preload("res://engine/ui/scroll_text/scroll_text.tscn").instantiate()
+	$Skills/ActiveClip.add_child(_active_scroll)
 	_monster_text = get_node("/root/AssetCatalog").text_messages("common/item_mon.dat")
 	$Toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
@@ -270,7 +272,6 @@ func _present_active(source: String) -> void:
 	if source == _active_text:
 		return
 	_active_text = source
-	_active_age = 0.0
 	var parts := source.split("/", true, 1)
 	var title: String = "[%s]" % parts[0] if not source.is_empty() else "--"
 	var text := title + (parts[1] if parts.size() > 1 else "")
@@ -285,15 +286,5 @@ func _present_active(source: String) -> void:
 	for node in [$Skills/ActiveClip/Text, $Skills/ActiveClip/Repeat]:
 		node.text = text
 		node.set_line(layout.lines[0])
-
-
-func _process(delta: float) -> void:
-	if not is_visible_in_tree() or not $Skills.visible:
-		return
-	_active_age += delta
-	var clip: Control = $Skills/ActiveClip
-	var scrolling := _active_width > clip.size.x - 1
-	var shift := fmod(maxf(0.0, _active_age - 1.0) * 40.0, _active_width + 10.0) if scrolling else 0.0
-	$Skills/ActiveClip/Text.position.x = -floorf(shift)
-	$Skills/ActiveClip/Repeat.visible = scrolling
-	$Skills/ActiveClip/Repeat.position.x = _active_width + 10.0 - floorf(shift)
+	_active_scroll.configure($Skills/ActiveClip/Text, $Skills/ActiveClip/Repeat,
+		_active_width, $Skills/ActiveClip.size.x - 1, 10.0)

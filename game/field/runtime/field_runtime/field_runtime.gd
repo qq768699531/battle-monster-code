@@ -621,6 +621,14 @@ func _sync_exp_bonus_hud(style: int) -> void:
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。
 ## 返回到处保持幂等——任何分支都只影响自己的部分。
 func advance(delta: float) -> void:
+	var hud_active := not _story_error and not _island_box_transaction_pending \
+		and story != null and focused and is_finite(delta) and delta >= 0.0
+	_map_name_view.set_animation_active(hud_active)
+	_warp_blocked_bar.set_animation_active(hud_active)
+	_minimap.set_pulse_active(hud_active and _minimap.visible \
+		and not (menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open()) \
+		and narration.is_empty() and not _mastery_item_active and mastery.is_empty() \
+		and (_encounter.is_empty() or _encounter.stage == "battle"))
 	if _story_error or _island_box_transaction_pending:
 		return
 	# 原生 `Object_procRUN:13`：事件执行中（`EvtData.step_index > 0`）且暂停位（`EvtData+12`，
@@ -640,8 +648,6 @@ func advance(delta: float) -> void:
 	if story == null or not focused or false or \
 			not is_finite(delta) or delta < 0:
 		return
-	_map_name_view.advance(delta)
-	_warp_blocked_bar.advance(delta)
 	# 预读排在菜单／转场／对话这些等待帧里做，不额外占一帧。
 	_advance_battle_warmup()
 	# 镜头每帧都推进：事件 `camSET` 的平移/收敛不能因为窗体、字幕或流派选择页停住。
@@ -660,8 +666,6 @@ func advance(delta: float) -> void:
 		return
 	if not _encounter.is_empty() and _encounter.stage != "battle":
 		return
-	if _minimap.visible:
-		_minimap.advance(delta)
 	# 原生存的是环绕的毫秒累计，这里按整数毫秒进位后回写，保持与原版一致的回绕行为。
 	if story.progress.has("playedTimeMs"):
 		_played_time_remainder += delta * 1000.0
