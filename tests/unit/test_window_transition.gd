@@ -178,7 +178,7 @@ func test_discard_window_keeps_its_buttons_in_the_clipped_content() -> void:
 	window.present_select("要丢弃吗?", 1)
 	window.show()
 	var frame := page.get_node("Window/WindowFrame/Bounds/Box2") as Control
-	var yes := page.get_node("Window/WindowFrame/Content/ConfirmBody/Yes") as Button
+	var yes := page.get_node("Window/ContentClip/ConfirmBody/Yes") as Button
 	window.open_window()
 	window.get_node("WindowFrame/AnimationPlayer").advance(BAR_PHASE_TIME)
 	assert_true(frame.is_visible_in_tree(), "the Box2 frame is drawn with the collapsed bar")
@@ -197,6 +197,10 @@ func test_save_view_keeps_its_confirm_button_under_the_tracked_content() -> void
 	page.get_node("Window").open_window()
 	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save content is clipped to the frame")
+	var frame: Control = page.get_node("Window/Bounds")
+	assert_eq(content.clip_children, CanvasItem.CLIP_CHILDREN_ONLY)
+	assert_eq(content.clip_inset, 3.0, "提示框的裁剪边界是三层边框的内侧")
+	assert_eq(content.get_rect(), frame.get_rect())
 	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree())
 	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)

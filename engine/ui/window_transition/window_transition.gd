@@ -13,6 +13,9 @@ extends Control
 
 signal transition_finished(opened: bool)
 signal phase_changed(value: int)
+signal content_geometry_changed
+signal content_opacity_changed
+signal content_visibility_changed
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
@@ -45,6 +48,8 @@ enum BoxPhase {
 ## 页脚白条颜色：Box2 没有页脚（`Menu_win_Box2_Draw` 只画三层描边与填充），页脚设透明而
 ## 不是隐藏，因为 `Bounds/Footer:visible` 挂在开合轨道上。
 const BOX2_FOOTER_COLOR := Color.TRANSPARENT
+## Box2 的三层边框在内容之下绘制，内容裁剪必须停在内侧。
+const BOX2_BORDER_WIDTH := 3.0
 ## Box4 的头部／正文内框构件。有些页在场景里主动把它们关掉（`inn`／`warp_confirm`／
 ## `guild_challenge` 与 `mastery_view` 的确认窗自带内框，所以藏起 `Header`／`Title`／
 ## `Body` 的 `Edge`／`Background`／`Left`／`Right`），所以切到 Box2 再切回来时按场景声明恢复，
@@ -154,6 +159,7 @@ func _ready() -> void:
 	for path: String in BOX4_CHROME_NODES:
 		_box4_chrome_visible[path] = (get_node(path) as Control).visible
 	$AnimationPlayer.animation_finished.connect(_finished)
+	$Content.visibility_changed.connect(func() -> void: content_visibility_changed.emit())
 	_apply_geometry()
 	_sync_membership()
 
@@ -207,6 +213,8 @@ func set_title(value: String) -> void:
 func set_chrome_alpha(alpha: float) -> void:
 	$Bounds.modulate.a = alpha
 	$Content.modulate.a = alpha
+	$Content.refresh_mask_alpha()
+	content_opacity_changed.emit()
 
 
 static func _sine_ease(value: float) -> float:
@@ -240,6 +248,14 @@ func present_timed_phase(state: int, fraction: float, apply_alpha := true) -> fl
 
 func window_rect() -> Rect2:
 	return _current_rect
+
+
+func content_alpha() -> float:
+	return $Content.modulate.a
+
+
+func content_visible() -> bool:
+	return $Content.is_visible_in_tree()
 
 
 ## 外置页面内容与窗框同级时，由窗口提供裁切矩形；内容自身的锚点决定各控件如何跟随。
@@ -380,11 +396,14 @@ func _apply_rect(rect: Rect2) -> void:
 	$Bounds.size = rect.size
 	$Content.position = rect.position
 	$Content.size = rect.size
+	$Content.clip_inset = BOX2_BORDER_WIDTH if kind == BoxKind.BOX2 else 0.0
+	$Content.queue_redraw()
 	_move_footers()
 	if kind == BoxKind.BOX2:
 		_apply_box2_chrome()
 	else:
 		_apply_box4_chrome()
+	content_geometry_changed.emit()
 
 
 func _rect_for_state(state: int) -> Rect2i:

@@ -27,7 +27,7 @@ func test_confirmation_is_a_box2_select_defaulting_to_no() -> void:
 	dialog.present_confirmation("要分配能力点吗?")
 	assert_eq([dialog.form(), dialog.selection(), dialog.kind], [1, 1, 1],
 		"原生层 5：Box2 选择页、光标默认「否」")
-	var yes: Button = dialog.get_node("WindowFrame/Content/ConfirmBody/Yes")
+	var yes: Button = dialog.get_node("ContentClip/ConfirmBody/Yes")
 	yes.pressed.emit()
 	assert_eq([dialog.selection(), chosen.size()], [0, 0], "第一次点只把光标移到「是」")
 	yes.pressed.emit()

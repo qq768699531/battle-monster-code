@@ -36,7 +36,7 @@ func test_legacy_suite() -> void:
 		"数字按 48×9 排版：右缩进 3 px，竖直居中")
 	assert_eq(price.size.x - (number.position.x + number.size.x), 3.0,
 		"数字右沿离牌右沿 3 px（原生 `Menu_num2DrawNumber`）")
-	assert_eq(buy.get_node("Window/WindowFrame/Content/ConfirmBody/Lines").offset_top, 50.0,
+	assert_eq(buy.get_node("Window/ContentClip/ConfirmBody/Lines").offset_top, 50.0,
 		"价格行把正文压到窗顶 + 50（`Field_Item_DrawSelect:121-138`）")
 	assert_true(buy.get_node("Window/WindowFrame/Content/Body/Price/Number").get_child_count() > 0,
 		"价格牌按单价 × 数量写金额")
@@ -56,7 +56,7 @@ func test_choice_click_moves_cursor_then_confirms() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var window: Control = page.get_node("Window")
 	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
-	var no: Button = window.get_node("WindowFrame/Content/ConfirmBody/No")
+	var no: Button = window.get_node("ContentClip/ConfirmBody/No")
 	var cancelled := [0]
 	page.cancelled.connect(func() -> void: cancelled[0] += 1)
 	assert_eq([page.step, window.selection()], [0, 1], "数量阶段是中性格，光标还没进框")
@@ -74,7 +74,7 @@ func test_choice_yes_needs_two_clicks() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var window: Control = page.get_node("Window")
 	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
-	var yes: Button = window.get_node("WindowFrame/Content/ConfirmBody/Yes")
+	var yes: Button = window.get_node("ContentClip/ConfirmBody/Yes")
 	var accepted: Array[int] = []
 	page.decided.connect(func(count: int) -> void: accepted.append(count))
 	yes.pressed.emit()
