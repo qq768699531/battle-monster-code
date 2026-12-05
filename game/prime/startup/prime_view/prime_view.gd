@@ -40,9 +40,6 @@ extends Node2D
 signal region_pressed(key: int, repeats: int)
 ## 命中区按钮松开：清掉运行时按住的键。
 signal region_released
-signal battle_friend_focus_requested
-signal battle_friend_name_changed(value: String)
-signal battle_friend_name_submitted
 signal market_price_transition_finished(opened: bool)
 signal market_detail_closed
 
@@ -87,9 +84,6 @@ func advance_welcome(delta: float) -> void:
 func _ready() -> void:
 	_region_buttons.activated.connect(_on_region_activated)
 	_region_buttons.released.connect(func() -> void: region_released.emit())
-	$BattlePages.friend_focus_requested.connect(func() -> void: battle_friend_focus_requested.emit())
-	$BattlePages.friend_name_changed.connect(func(value: String) -> void: battle_friend_name_changed.emit(value))
-	$BattlePages.friend_name_submitted.connect(func() -> void: battle_friend_name_submitted.emit())
 
 
 func _on_market_price_transition_finished(opened: bool) -> void:

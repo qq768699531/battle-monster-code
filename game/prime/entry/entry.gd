@@ -164,9 +164,6 @@ var _title_flash: Node2D:
 func _ready() -> void:
 	_prime_view.region_pressed.connect(_on_region_pressed)
 	_prime_view.region_released.connect(_on_region_released)
-	_prime_view.battle_friend_focus_requested.connect(_on_battle_friend_focus)
-	_prime_view.battle_friend_name_changed.connect(_on_battle_friend_name)
-	_prime_view.battle_friend_name_submitted.connect(_on_battle_friend_submit)
 	_prime_view.market_price_transition_finished.connect(
 		func(opened: bool) -> void: _runtime.market_runtime.finish_price_transition(_runtime, opened))
 	_launch_time_scale = Engine.time_scale
@@ -307,16 +304,6 @@ func _input(event: InputEvent) -> void:
 		BusyOverlay.handle_key_event(event)
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and _runtime != null and \
-			_runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_battle_zone and \
-			_runtime.battle_zone_runtime.page == _runtime.battle_zone_runtime.Page.FRIENDLY and \
-			_runtime.battle_zone_runtime.friend_input and _runtime.warning_kind == 0 and \
-			_runtime.modal_state == 0:
-		if event.pressed and event.keycode == KEY_ESCAPE:
-			_runtime.battle_zone_runtime.friend_input = false
-			_runtime._clear_input()
-			get_viewport().set_input_as_handled()
-		return
 	if _battle_session != null:
 		if _battle_session.handle_key(event):
 			get_viewport().set_input_as_handled()
@@ -389,22 +376,6 @@ func _on_region_pressed(key: int, repeats: int) -> void:
 func _on_region_released() -> void:
 	if _runtime != null:
 		_runtime.key_up()
-
-
-func _on_battle_friend_focus() -> void:
-	if _runtime != null and _runtime.network_battle_zone and \
-			_runtime.battle_zone_runtime.page == _runtime.battle_zone_runtime.Page.FRIENDLY:
-		_runtime.battle_zone_runtime.friend_input = true
-
-
-func _on_battle_friend_name(value: String) -> void:
-	if _runtime != null:
-		_runtime.battle_zone_runtime.friend_name = value
-
-
-func _on_battle_friend_submit() -> void:
-	if _runtime != null and _runtime.battle_zone_runtime.friend_input:
-		_runtime.battle_zone_runtime.submit_friend_name(_runtime)
 
 
 func _load_resources() -> void:

@@ -86,10 +86,10 @@ func test_friend_actions_use_local_service_endpoints() -> void:
 	var entry := Entry.new()
 	var client := RecordingClient.new()
 	entry._local_service_client = client
-	entry._pending_local_action = {"action": "battle-friend-add", "username": "player_123"}
+	entry._pending_local_action = {"action": "battle-friend-add", "username": "01987654321"}
 	entry._send_local_service_action()
 	assert_eq(client.calls.back(), ["battle-friend-add", HTTPClient.METHOD_POST,
-		"/friends", {"username": "player_123"}])
+		"/friends", {"username": "01987654321"}])
 	entry._pending_local_action = {"action": "battle-friend-delete", "username": "player_123"}
 	entry._send_local_service_action()
 	assert_eq(client.calls.back(), ["battle-friend-delete", HTTPClient.METHOD_DELETE,

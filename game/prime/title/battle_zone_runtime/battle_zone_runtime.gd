@@ -5,9 +5,9 @@ const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd"
 const View = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
-const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
-const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const FRIEND_INPUT_KEY := 150
 
 enum Page { HOME, RANKED, FRIENDLY, RANKING, LOG, TARGET, CHALLENGE }
@@ -141,11 +141,15 @@ func _ask_friend(context: RefCounted, action: String, username: String) -> void:
 
 
 func submit_friend_name(context: RefCounted) -> void:
-	friend_input = false
-	if not Journal._valid_name(friend_name):
-		context.set_warning(1, "请输入有效的好友账号。")
+	if not IslandId.is_valid(friend_name):
+		context.set_warning(1, "请输入有效的好友编号。")
 		context._clear_input()
 		return
+	if friend_name == own_username:
+		context.set_warning(1, "不能添加自己的编号。")
+		context._clear_input()
+		return
+	friend_input = false
 	_ask_friend(context, "battle-friend-add", friend_name)
 
 
@@ -171,27 +175,17 @@ func dispatch(context: RefCounted, key: int) -> void:
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
-		if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-			friend_input_cursor = NumberPad.move(friend_input_cursor, key)
-			context._clear_input()
-		elif key == NumberPad.Key.ACCEPT:
-			_dispatch_page(context, UI.NUMBER_PAD_KEYS[friend_input_cursor])
-		elif key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-			if friend_name.length() < Journal.NAME_MAX_LENGTH:
-				friend_name += str(key - UI.NUMBER_PAD_DIGIT_0)
-			context._clear_input()
-		elif key == TouchCode.Key.OK or key == FRIEND_INPUT_KEY:
+		var result := IdInput.edit(friend_name, friend_input_cursor, key)
+		friend_name = result.text
+		friend_input_cursor = result.cursor
+		if result.action == IdInput.Action.SUBMIT:
 			submit_friend_name(context)
-		elif key == TouchCode.Key.BACK:
-			if friend_name.is_empty():
-				friend_input = false
-			else:
-				friend_name = friend_name.substr(0, friend_name.length() - 1)
-			context._clear_input()
-		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN] and not entries.is_empty():
+		elif result.action == IdInput.Action.EXIT:
 			friend_input = false
-			selected = entries.size() - 1 if key == TouchCode.Pad.UP else 0
-			context._clear_input()
+		elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
+			friend_input = false
+			selected = maxi(entries.size() - 1, 0) if result.action == IdInput.Action.EXIT_UP else 0
+		context._clear_input()
 		return
 	if key == TouchCode.Key.BACK:
 		_returning = true
@@ -199,9 +193,13 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 		context._clear_input()
 	elif page == Page.FRIENDLY and key == FRIEND_INPUT_KEY:
 		friend_input = true
+		friend_name = ""
+		friend_input_cursor = 0
 		context._clear_input()
 	elif page == Page.FRIENDLY and entries.is_empty() and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		friend_input = true
+		friend_name = ""
+		friend_input_cursor = 0
 		context._clear_input()
 	elif key == UI.PanelKey.MIDDLE and page == Page.TARGET and \
 			target_source in [Page.HOME, Page.RANKED, Page.CHALLENGE, Page.LOG]:
@@ -226,6 +224,8 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 			if page == Page.FRIENDLY and ((key == TouchCode.Pad.DOWN and selected == entries.size() - 1) or \
 					(key == TouchCode.Pad.UP and selected == 0)):
 				friend_input = true
+				friend_name = ""
+				friend_input_cursor = 0
 			else:
 				selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), entries.size())
 		elif key == TouchCode.Key.OK and page != Page.RANKING:
@@ -263,10 +263,15 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			pending_friend = ""
 			_request(context, "battle-friendly")
 		else:
-			if pending_friend.is_empty() or not friends.has(pending_friend):
+			var friend: Variant = payload.get("friend", pending_friend)
+			var friend_id: Variant = payload.get("id", pending_friend)
+			if pending_friend.is_empty() or not friend is String or not friend_id is String or \
+					not friends.has(friend) or pending_friend not in [friend, friend_id]:
 				return false
 			pending_friend = ""
 			context.set_warning(1, "已添加好友。")
+			if page == Page.FRIENDLY:
+				_request(context, "battle-friendly")
 		return true
 	if operation == "battle-target":
 		if payload.get("username") != target_candidate.get("username") or \

@@ -1030,7 +1030,8 @@ class LocalService:
                     raise ServiceError(409, "friend_limit", "The local friend list is limited to 10 accounts.")
                 user["friends"].append(friend)
                 self._persist()
-                return 201, {"friends": user["friends"]}
+                return 201, {"friends": user["friends"], "friend": friend,
+                             "id": self.state["users"][friend]["island_id"]}
             if len(parts) == 2 and parts[0] == "friends" and method == "DELETE":
                 friend = unquote(parts[1])
                 if friend not in user["friends"]:

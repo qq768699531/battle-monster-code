@@ -5,18 +5,13 @@ extends Node2D
 ## SCORE 使用本地服务 rating，不拿 wins 代替积分；PHONE 使用真实编号，缺字段不造数。
 ## 标题、正文与页脚交给通用窗口，开合时由同一播放器驱动裁切和位置。
 
-signal friend_focus_requested
-signal friend_name_changed(value: String)
-signal friend_name_submitted
-
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Runtime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const IconList = preload("res://engine/ui/icon_scroll_list/icon_scroll_list.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
-const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
-const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
+const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
 const PANEL_ORIGIN := Vector2i(86, 14)
 
 @export var ranking_heading: Texture2D
@@ -30,7 +25,7 @@ static var _geometry: Dictionary = {}
 @onready var ranked_list: Control = $Bounds/BodyClip/Body/RankedList
 @onready var friendly_list: Control = $Bounds/BodyClip/Body/FriendlyList
 @onready var log_list: Control = $Bounds/BodyClip/Body/LogList
-@onready var add_row: Control = $Bounds/BodyClip/Body/AddEntry
+@onready var id_input: Node2D = $IdInput
 @onready var own_team: Control = $Bounds/BodyClip/Body/TargetOwn
 @onready var opponent_team: Control = $Bounds/BodyClip/Body/TargetOpponent
 @onready var challenge_view: Control = $Bounds/BodyClip/Body/Challenge
@@ -41,12 +36,10 @@ static var _geometry: Dictionary = {}
 @onready var _body_clip: Control = $Bounds/BodyClip
 @onready var _list_heading: TextureRect = $Bounds/BodyClip/Body/ListHeading
 @onready var _empty: Control = $Bounds/BodyClip/Body/Empty
-@onready var number_pad: Node2D = $TouchNumberPad
-@onready var touch_keys: Node2D = $TouchKeys
 
 
 func _ready() -> void:
-	touch_keys.set_interactive(false)
+	id_input.mount_row($Bounds/BodyClip/Body)
 	$Frame.set_content(_bounds)
 	$Frame.set_body_content(_body_clip)
 	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -54,7 +47,7 @@ func _ready() -> void:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	add_row.set_caption(catalog.text_message(Msg.SOURCE, 274))
+	id_input.set_caption(catalog.text_message(Msg.SOURCE, 274))
 	if not own_team.configure(catalog) or not opponent_team.configure(catalog):
 		last_error = "Battle team preview resources are unavailable."
 		return false
@@ -89,8 +82,8 @@ func layout_geometry() -> Dictionary:
 	return {"panel": panel, "accept": $Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
 		"back": $Frame.footer_rect(WindowTransition.FooterSlot.RIGHT),
 		"extra": $Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE),
-		"friend_add": UI.control_rect($Bounds/BodyClip/Body/AddEntry, panel),
-		"touch_keys": $TouchKeys.key_rects(),
+		"friend_add": $IdInput.row_rect(panel),
+		"touch_keys": $IdInput.key_rects(),
 		"icon_lists": {
 			Runtime.Page.RANKED: $Bounds/BodyClip/Body/RankedList.hit_regions(6, 0),
 			Runtime.Page.RANKING: $Bounds/BodyClip/Body/RankingList.hit_regions(5, 0),
@@ -118,12 +111,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var selected := int(paint.get("network_battle_list_selected", 0))
 	var editing: bool = paint.get("network_battle_friend_input", false)
 	if page == Runtime.Page.FRIENDLY and editing:
-		var rects := TouchNumberPad.digit_rects()
-		for index in rects.size():
-			result.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
-		for key: int in geometry().touch_keys:
-			result.append(UI._region(key, geometry().touch_keys[key]))
-		return result
+		return IdInput.regions(geometry().touch_keys)
 	if page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG] and not editing:
 		var limit := _visible_rows(page)
 		var first := _first(entries.size(), selected, limit)
@@ -205,20 +193,10 @@ func present(paint: Dictionary) -> void:
 	var friendly := page == Runtime.Page.FRIENDLY and content
 	var editing := friendly and bool(paint.get("network_battle_friend_input", false)) and \
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0
-	number_pad.visible = editing and state == UI.WINDOW_PHASE.STABLE and \
-		not paint.get("network_request_pending", false)
 	var cursor := int(paint.get("network_battle_friend_cursor", 0))
-	number_pad.set_cursor(9 if cursor == 10 else cursor,
-		number_pad.visible and cursor not in [9, 11])
-	var focused_key := TouchCode.Key.BACK if cursor == 9 else \
-		TouchCode.Key.OK if cursor == 11 else 0
-	touch_keys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
-		if number_pad.visible else TouchControls.Style.NONE, focused_key)
-	add_row.visible = friendly
 	var friend_name := str(paint.get("network_battle_friend_name", ""))
-	add_row.present(friend_name if editing else "", editing, true,
-		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0 and \
-		not paint.get("network_request_pending", false))
+	id_input.present(friendly, editing, editing and state == UI.WINDOW_PHASE.STABLE and \
+		not paint.get("network_request_pending", false), friend_name, cursor)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and page != Runtime.Page.RANKING and \
 		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
@@ -248,19 +226,6 @@ func present(paint: Dictionary) -> void:
 		var empty_id := 243 if page == Runtime.Page.LOG else (273 if page == Runtime.Page.FRIENDLY else 229)
 		_empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
 	_present_rows(entries, selected, page, content and list, not editing)
-
-
-func _friend_focus_entered() -> void:
-	friend_focus_requested.emit()
-
-
-func _friend_text_changed(value: String) -> void:
-	friend_name_changed.emit(value)
-
-
-func _friend_text_submitted(value: String) -> void:
-	friend_name_changed.emit(value)
-	friend_name_submitted.emit()
 
 
 func _present_rows(entries: Array, selected: int, page: int, content: bool, highlight := true) -> void:

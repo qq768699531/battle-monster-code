@@ -808,7 +808,10 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("PUT", "/battles/team", {"team": [monster(1)]}, alice)[0], 200)
         self.assertEqual(self.request("PUT", "/battles/team", {"team": [monster(2)]}, bob)[0], 200)
         bob_id = self.service.state["users"]["opponents-bob"]["island_id"]
-        self.assertEqual(self.request("POST", "/friends", {"username": bob_id}, alice)[0], 201)
+        status, added = self.request("POST", "/friends", {"username": bob_id}, alice)
+        self.assertEqual(status, 201)
+        self.assertEqual((added["friend"], added["id"], added["friends"]),
+                         ("opponents-bob", bob_id, ["opponents-bob"]))
         status, response = self.request("GET", "/battles/opponents?mode=friendly", token=alice)
         self.assertEqual(status, 200)
         self.assertEqual([entry["username"] for entry in response["entries"]], ["opponents-bob"])

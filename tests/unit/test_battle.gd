@@ -302,7 +302,7 @@ func test_friendly_list_uses_shared_scrolling_and_full_add_row() -> void:
 	view.present(paint)
 	await get_tree().process_frame
 	assert_eq([view.friendly_list.first_visible,
-		Rect2i(view.friendly_list.rows[0].get_global_rect()), view.add_row.get_rect()],
+		Rect2i(view.friendly_list.rows[0].get_global_rect()), view.id_input.row.get_rect()],
 		[2, Rect2i(99, 39, 189, 26), Rect2(8, 168, 212, 26)])
 	var regions: Array = view.regions(paint)
 	var add_region: Dictionary = regions.filter(func(region: Dictionary) -> bool:
@@ -354,14 +354,14 @@ func test_battle_friend_confirmation_and_refresh() -> void:
 	assert_eq(context._pending_effects.back().action, "battle-friendly")
 
 
-func test_friend_account_input_opens_confirmation() -> void:
+func test_friend_id_input_opens_confirmation() -> void:
 	var context := PrimeContext.new()
 	var zone := context.battle_zone_runtime
 	zone.open(context, {"username": "self"})
 	assert_true(zone.complete(context, "battle-friendly", {"entries": []}))
 	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
 	assert_true(zone.friend_input)
-	zone.friend_name = "player_123"
+	zone.friend_name = "01987654321"
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_false(zone.friend_input)
 	assert_eq(zone.modal_id, 271)
@@ -369,7 +369,12 @@ func test_friend_account_input_opens_confirmation() -> void:
 	zone.dispatch_modal(context, TouchCode.Key.OK)
 	context.modal_state = -4
 	zone.run(context)
-	assert_eq(context._pending_effects.back().username, "player_123")
+	assert_eq(context._pending_effects.back().username, "01987654321")
+	assert_false(zone.complete(context, "battle-friend-add", {
+		"friends": ["legacy"], "friend": "legacy", "id": "01123456789"}))
+	assert_true(zone.complete(context, "battle-friend-add", {
+		"friends": ["legacy"], "friend": "legacy", "id": "01987654321"}))
+	assert_eq(context._pending_effects.back().action, "battle-friendly")
 
 
 func test_friend_number_pad_input_and_navigation() -> void:
@@ -387,13 +392,13 @@ func test_friend_number_pad_input_and_navigation() -> void:
 	assert_eq(zone.friend_name, "23")
 	zone.dispatch(context, TouchCode.Key.BACK)
 	assert_eq(zone.friend_name, "2", "CLR 删除最后一位")
-	zone.friend_name = "2".repeat(24)
+	zone.friend_name = "2".repeat(11)
 	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 1)
-	assert_eq(zone.friend_name.length(), 24, "屏幕数字与键盘输入使用同一账号长度限制")
+	assert_eq(zone.friend_name.length(), 11, "编号最多输入 11 位")
 	zone.friend_name = "2"
 	zone.dispatch(context, TouchCode.Key.OK)
-	assert_eq(zone.modal_id, 271)
-	assert_eq(zone.modal_subject, "2")
+	assert_eq(zone.modal_id, 0)
+	assert_true(zone.friend_input, "无效编号保留输入")
 
 
 func test_friend_number_pad_uses_shared_touch_controls() -> void:
@@ -403,13 +408,16 @@ func test_friend_number_pad_uses_shared_touch_controls() -> void:
 	var paint := {"scene": 15, "window_state": 4, "network_battle_zone": true,
 		"network_battle_page": BattleZoneRuntime.Page.FRIENDLY, "network_battle_friend_input": true}
 	page.present(paint)
-	assert_true(page.number_pad.is_visible_in_tree())
-	assert_true(page.touch_keys.is_visible_in_tree())
+	assert_true(page.id_input.number_pad.is_visible_in_tree())
+	assert_true(page.id_input.touch_keys.is_visible_in_tree())
 	assert_eq(BattlePageView.regions(paint).size(), 12, "十个数字和 OK／CLR 均有触控区域")
+	paint["network_battle_friend_name"] = "0198765432"
+	page.present(paint)
+	assert_eq(page.id_input.row.value_text(), "019-876-5432")
 	paint["modal_state"] = 1
 	page.present(paint)
-	assert_false(page.number_pad.visible, "确认框打开时隐藏数字键盘")
-	assert_false(page.touch_keys.visible)
+	assert_false(page.id_input.number_pad.visible, "确认框打开时隐藏数字键盘")
+	assert_false(page.id_input.touch_keys.visible)
 
 
 func test_network_battle_builds_isolated_parties_and_rejects_bad_records() -> void:

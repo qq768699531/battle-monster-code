@@ -186,7 +186,7 @@ token returned by registration or login.
 | `GET /saves`, `GET/PUT/DELETE /saves/{0,1}` | Per-account copies of the two game slots |
 | `GET/POST /mail`, `POST /mail/{id}` | Legacy mailbox API; its messages are isolated from the game mailbox |
 | `GET/POST /mailbox`, `GET /mailbox/present`, `POST /mailbox/{id}/claim`, `POST /mailbox/{id}/delete` | Transactional mailbox, daily gift preview, claim and deletion |
-| `GET/POST /friends`, `DELETE /friends/{username}` | Local friend list, capped at ten; POST accepts a username or the player's island identifier |
+| `GET/POST /friends`, `DELETE /friends/{username}` | Local friend list, capped at ten; POST accepts a username or the player's island identifier and returns the resolved `friend` username and `id` alongside `friends` |
 | `GET /battles/records`, `POST /battles/records` | Local result history |
 | `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records; own/opponent summaries include rank, wins, losses and island identifier |
 | `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or local friend list |

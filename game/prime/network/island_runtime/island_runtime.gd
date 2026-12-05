@@ -17,7 +17,7 @@ extends RefCounted
 
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
-const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
 
 ## 喜欢列表上限由本地服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
 ## 未知岛的目的地图与落点：原生 `Online_Unknown_Target_mRun` 的进岛分支写
@@ -52,7 +52,7 @@ const KEY_DIGIT_0 := Layout.NUMBER_PAD_DIGIT_0
 const KEY_DIGIT_9 := KEY_DIGIT_0 + 9
 const KEY_ADD := 110
 ## 编号长度（存档生成 11 位，见 `game/prime/network/island_id/island_id.gd`）。
-const ISLAND_ID_LENGTH := 11
+const ISLAND_ID_LENGTH := IslandId.LENGTH
 
 var open := false
 var page := Page.LIST
@@ -263,24 +263,10 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 
 ## 输入态（原生喜欢页子状态 1）：数字键追加，BACK 退格，OK 提交，上下键清空并回列表。
 func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
-	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-		input_cursor = NumberPad.move(input_cursor, key)
-		context._clear_input()
-		return
-	if key == NumberPad.Key.ACCEPT:
-		_dispatch_favorite_input(context, Layout.NUMBER_PAD_KEYS[input_cursor])
-		return
-	if key >= KEY_DIGIT_0 and key <= KEY_DIGIT_9:
-		if input_text.length() < ISLAND_ID_LENGTH:
-			input_text += str(key - KEY_DIGIT_0)
-		context._clear_input()
-	elif key == TouchCode.Key.BACK:
-		if input_text.is_empty():
-			input_open = false
-		else:
-			input_text = input_text.substr(0, input_text.length() - 1)
-		context._clear_input()
-	elif key == TouchCode.Key.OK:
+	var result := IdInput.edit(input_text, input_cursor, key)
+	input_text = result.text
+	input_cursor = result.cursor
+	if result.action == IdInput.Action.SUBMIT:
 		if input_text.is_empty():
 			notices.append(Msg.Id.ISLAND_INPUT_EMPTY)
 		elif not IslandId.is_valid(input_text):
@@ -330,15 +316,21 @@ func _ask(context: RefCounted, message_id: int, action: Action, subject: String)
 	modal_id = message_id
 	modal_action = action
 	modal_subject = subject
+	_modal_confirmed = false
 	context.modal_selection = 0
 	context.modal_state = 1
 	context._clear_input()
 
 
 func _accept_modal(context: RefCounted) -> void:
+	_modal_confirmed = true
+	_close_modal(context)
+
+
+## 请求可能立刻切页；必须等通用 Box2 播放器收完，不能在落键时拆掉确认框。
+func _execute_modal(context: RefCounted) -> void:
 	var action := modal_action
 	var subject := modal_subject
-	_close_modal(context)
 	match action:
 		Action.VISIT:
 			_request(context, "island-visit", subject)

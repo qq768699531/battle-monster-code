@@ -383,12 +383,9 @@ func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 			"关窗期间正文随窗裁切")
 
 
-func test_friend_account_accepts_keyboard_input() -> void:
+func test_friend_id_accepts_keyboard_input() -> void:
 	var entry := _entry()
 	entry._field = null
-	entry._prime_view.battle_friend_focus_requested.connect(entry._on_battle_friend_focus)
-	entry._prime_view.battle_friend_name_changed.connect(entry._on_battle_friend_name)
-	entry._prime_view.battle_friend_name_submitted.connect(entry._on_battle_friend_submit)
 	entry.set_process_input(true)
 	entry._runtime.scene = Prime.NETWORK
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
@@ -401,22 +398,15 @@ func test_friend_account_accepts_keyboard_input() -> void:
 	entry._render(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
-	assert_true(get_viewport().gui_get_focus_owner() is LineEdit, "好友输入框应获得焦点")
 	assert_false(BusyOverlay.is_active())
 	var event := InputEventKey.new()
-	event.keycode = KEY_P
-	event.physical_keycode = KEY_P
-	event.unicode = 112
+	event.keycode = KEY_1
+	event.physical_keycode = KEY_1
 	event.pressed = true
-	get_tree().root.push_input(event, true)
-	assert_eq((get_viewport().gui_get_focus_owner() as LineEdit).text, "p", "键盘文本应进入输入框")
-	event = InputEventKey.new()
-	event.keycode = KEY_ENTER
-	event.pressed = true
-	get_tree().root.push_input(event, true)
-	assert_eq(zone.friend_name, "p")
-	assert_false(zone.friend_input)
-	assert_eq(zone.modal_id, 271)
+	assert_true(entry._handle_prime_key_event(event))
+	entry._runtime._dispatch_key(entry._runtime._keys.pop_front())
+	assert_eq(zone.friend_name, "1", "键盘数字经过共享编号输入")
+	assert_true(zone.friend_input)
 
 
 func test_battle_zone_content_follows_notice_window_and_hides_on_return() -> void:
@@ -739,8 +729,10 @@ func test_friend_number_pad_touch_input() -> void:
 	_click(Vector2((keys[TouchCode.Key.BACK] as Rect2i).get_center()))
 	entry._render(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.friend_name, "", "触控 CLR 退格")
-	_click(Vector2(digit.get_center()))
-	entry._render(entry._runtime.tick(0.0).paint)
+	for number: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
+		var rect: Rect2i = TouchNumberPad.digit_rects()[number - 1 if number > 0 else 9]
+		_click(Vector2(rect.get_center()))
+		entry._render(entry._runtime.tick(0.0).paint)
 	_click(Vector2((keys[TouchCode.Key.OK] as Rect2i).get_center()))
 	entry._render(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.modal_id, 271, "触控 OK 打开添加好友确认")

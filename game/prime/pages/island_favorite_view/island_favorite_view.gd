@@ -13,10 +13,8 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const SCENE_PATH := "res://game/prime/pages/island_favorite_view/island_favorite_view.tscn"
 const ROW_SCENE := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.tscn")
 const Row := preload("res://game/prime/pages/island_favorite_view/island_favorite_row.gd")
-const TouchNumberPad := preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
-const TouchControls := preload("res://game/field/runtime/touch_controls/touch_controls.gd")
+const IdInput := preload("res://game/prime/pages/id_input/id_input.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
-const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 ## 添加行的矩形；整行都能打开输入。
 const ADD_BUTTON := Rect2i(8, 168, 212, 26)
@@ -33,7 +31,7 @@ var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 
 
-@onready var add_row: Control = $Bounds/BodyClip/Body/AddEntry
+@onready var id_input: Node2D = $IdInput
 @onready var _bounds: Control = $Bounds
 @onready var _body_clip: Control = $Bounds/BodyClip
 @onready var _list_frame: Control = $Bounds/BodyClip/Body/ListFrame
@@ -42,7 +40,7 @@ static var _scene_geometry: Dictionary = {}
 
 
 func _ready() -> void:
-	$TouchKeys.set_interactive(false)
+	id_input.mount_row($Bounds/BodyClip/Body)
 	$Frame.set_content(_bounds)
 	$Frame.set_body_content(_body_clip)
 	_body_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -62,7 +60,7 @@ func configure(catalog: Object) -> bool:
 		return false
 	_empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
 	$Frame.set_title(_text(Msg.Id.ISLAND_FAVORITE_TITLE))
-	add_row.set_caption(_text(Msg.Id.ISLAND_ADD))
+	id_input.set_caption(_text(Msg.Id.ISLAND_ADD))
 	return true
 
 
@@ -77,7 +75,7 @@ static func geometry() -> Dictionary:
 				WindowTransition.FooterSlot.RIGHT]:
 			footers.append(frame.footer_rect(slot))
 		_scene_geometry = {"panel": area, "footers": footers,
-			"touch_keys": page.get_node("TouchKeys").key_rects()}
+			"touch_keys": page.get_node("IdInput").key_rects()}
 		page.free()
 	return _scene_geometry
 
@@ -97,7 +95,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	if paint.get("network_island_input", false):
-		return _input_regions()
+		return IdInput.regions(geometry().touch_keys)
 	var entries: Array = paint.get("network_island_favorites", [])
 	var selected := int(paint.get("network_island_favorite_selected", 0))
 	var count := mini(entries.size(), VISIBLE_ROWS)
@@ -112,17 +110,6 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	result.append(UI._region(IslandRuntime.KEY_ADD,
 		Rect2i(geometry().panel.position + ADD_BUTTON.position, ADD_BUTTON.size)))
 	result.append_array(_footer_regions())
-	return result
-
-
-## 输入态：左侧数字键和右侧 OK／CLR。
-static func _input_regions() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var rects := TouchNumberPad.digit_rects()
-	for index in rects.size():
-		result.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
-	for key: int in geometry().touch_keys:
-		result.append(UI._region(key, geometry().touch_keys[key]))
 	return result
 
 
@@ -160,17 +147,9 @@ func present(paint: Dictionary) -> void:
 	_list_frame.visible = content_visible
 	_empty.visible = content_visible and entries.is_empty()
 	_scrollbar.visible = content_visible and entries.size() > 1
-	$TouchNumberPad.visible = state == UI.WINDOW_PHASE.STABLE and input_open
 	var cursor := int(paint.get("network_island_input_cursor", 0))
-	$TouchNumberPad.set_cursor(9 if cursor == 10 else cursor,
-		$TouchNumberPad.visible and cursor not in [9, 11])
-	var focused_key := TouchCode.Key.BACK if cursor == 9 else \
-		TouchCode.Key.OK if cursor == 11 else 0
-	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
-		if $TouchNumberPad.visible else TouchControls.Style.NONE, focused_key)
-	add_row.visible = content_visible
-	add_row.present(IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
-		if input_open else "", input_open)
+	id_input.present(content_visible, input_open, state == UI.WINDOW_PHASE.STABLE and input_open,
+		str(paint.get("network_island_input_text", "")), cursor)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not input_open)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not input_open)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not input_open)

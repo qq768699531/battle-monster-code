@@ -602,17 +602,17 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 	page.present({"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
 		"window_transition_alpha": 1.0, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry]})
-	assert_false(page.get_node("TouchNumberPad").visible, "浏览态不显示数字键盘")
+	assert_false(page.id_input.number_pad.visible, "浏览态不显示数字键盘")
 	page.present({"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
 		"window_transition_alpha": 1.0, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry],
 		"network_island_input": true, "network_island_input_text": "9999999999"})
-	assert_true(page.get_node("TouchNumberPad").visible, "输入态显示数字键盘")
+	assert_true(page.id_input.number_pad.visible, "输入态显示数字键盘")
 	assert_true(page._list_frame.visible, "输入态保留列表")
-	assert_eq(page.add_row.value_text(), "999-999-9999", "输入中的号码按原版动态分组")
-	assert_eq(page.add_row.layout_geometry().value, Rect2(51, 176, 131, 10),
+	assert_eq(page.id_input.row.value_text(), "999-999-9999", "输入中的号码按原版动态分组")
+	assert_eq(page.id_input.row.layout_geometry().value, Rect2(51, 176, 131, 10),
 		"输入数字与光标处于同一行，右侧留出加号间距")
-	assert_eq(page.add_row.layout_geometry().plus, Rect2(194, 169, 25, 24),
+	assert_eq(page.id_input.row.layout_geometry().plus, Rect2(194, 169, 25, 24),
 		"加号按原版右上锚点放入添加行")
 	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
 	assert_eq(regions.size(), 12, "10 个数字键 + OK／CLR")
