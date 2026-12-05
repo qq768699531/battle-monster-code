@@ -2,6 +2,7 @@ extends RefCounted
 ## 网络各页的请求与状态机。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const UI = preload("res://game/prime/ui/layout/layout.gd")
 const View = preload("res://game/prime/network/network_view/network_view.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
@@ -20,6 +21,14 @@ var network_action_confirming := false
 var network_mail_open := false
 var network_mail_selected := 0
 var mail_runtime := MailRuntime.new()
+var _after_window_close := Callable()
+
+
+## 保留旧页面直到其通用窗口播放器完成收框，再提交切页或请求。
+func _switch_after_close(context: RefCounted, action: Callable) -> void:
+	_after_window_close = action
+	context.window_state = UI.WINDOW_PHASE.CLOSING_BODY
+	context._clear_input()
 
 
 func complete_network_request(context: RefCounted, operation: String, status: int, payload: Variant) -> void:
@@ -85,6 +94,8 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		status = 0
 		payload = {"error": "invalid_response", "message": "战斗区域响应格式无效。"}
 	network_detail = true
+	if context.window_state == UI.WINDOW_PHASE.HIDDEN:
+		context.window_state = UI.WINDOW_PHASE.BAR_FADED
 	network_result = {
 		"operation": operation,
 		"status": status,
@@ -139,7 +150,9 @@ func dismiss_result(context: RefCounted) -> void:
 	context._clear_input()
 
 
-func _dispatch_network_key(context: RefCounted, key: int) -> void:
+func _dispatch_network_key(context: RefCounted, key: int, after_close := false) -> void:
+	if _after_window_close.is_valid():
+		return
 	if context.battle_zone_runtime.modal_id != 0:
 		if context.modal_state in [1, 2, 3, 4]:
 			context.battle_zone_runtime.dispatch_modal(context, key)
@@ -170,6 +183,19 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 		return
 	if network_request_pending:
 		return
+	if not after_close and context.window_state > 0 and not network_detail \
+			and not context.network_battle_zone and not context.island_runtime.is_open() \
+			and not context.market_runtime.is_open() and not network_mail_open:
+		var switching := false
+		if not network_menu_open:
+			switching = (not network_slot_page and key == TouchCode.Key.OK) or \
+				(network_slot_page and (key == TouchCode.Key.BACK or \
+				(key == TouchCode.Key.OK and context.save_slots[context.save_slot_selected])))
+		else:
+			switching = key in [TouchCode.Key.BACK, TouchCode.Key.OK]
+		if switching:
+			_switch_after_close(context, _dispatch_network_key.bind(context, key, true))
+			return
 	if network_detail:
 		if network_result.get("entry_error", false):
 			if key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
@@ -261,6 +287,7 @@ func _dispatch_network_key(context: RefCounted, key: int) -> void:
 			context.window_state = 1
 			context._clear_input()
 			return
+		context.window_state = UI.WINDOW_PHASE.HIDDEN
 		network_request_pending = true
 		context._pending_effects.append({"kind": "local-service-request",
 			"action": ["battle-records", "market", "island-entry", "mail"][network_selected],
@@ -290,6 +317,14 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 
 
 func run(context: RefCounted) -> void:
+	if _after_window_close.is_valid():
+		if context.scene != C.NETWORK:
+			_after_window_close = Callable()
+		elif context.window_state == UI.WINDOW_PHASE.CLOSED:
+			var action := _after_window_close
+			_after_window_close = Callable()
+			action.call()
+		return
 	context.battle_zone_runtime.run(context)
 	context.island_runtime.run(context)
 	context.market_runtime.run(context)

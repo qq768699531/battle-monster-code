@@ -205,6 +205,92 @@ func test_battle_zone_content_follows_notice_window_and_hides_on_return() -> voi
 	assert_true(view.statistics_panel.is_visible_in_tree(), "再次打开战斗区域时正文重新显示")
 
 
+func test_network_menu_closes_before_opening_each_child() -> void:
+	for selection in range(4):
+		var entry := _entry()
+		entry._field = null
+		entry._runtime.scene = Prime.NETWORK
+		entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+		entry._runtime.network_menu_open = true
+		entry._runtime.network_selected = selection
+		entry._runtime.window_state = 1
+		entry._render(entry._runtime.tick(0.0).paint)
+		_advance_page(entry, 1.0)
+		var parent: Control = entry._prime_view._notice.presentation_window()
+		entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+		entry._render(entry._runtime.tick(0.0).paint)
+		assert_true(parent.is_transitioning(), "入口 %d 应先关闭网络菜单" % selection)
+		_advance_page(entry, 0.05)
+		assert_true(parent.is_visible_in_tree(), "收框期间保留父窗口")
+		assert_eq(entry._prime_view._presented_window(), parent, "收框期间不显示子窗口")
+		assert_false(entry._runtime.network_request_pending, "收框期间不发起子页请求")
+		assert_false(entry._runtime.network_battle_zone)
+		assert_false(entry._runtime.market_runtime.is_open())
+		assert_false(entry._runtime.island_runtime.is_open())
+		assert_false(entry._runtime.network_runtime.network_mail_open)
+		entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+		_advance_page(entry, 1.0)
+		assert_eq(entry._runtime.scene, Prime.NETWORK, "收框不能退出联网")
+		if selection in [0, 2]:
+			assert_true(entry._runtime.network_request_pending)
+			entry._runtime.complete_network_request(
+				"battle-records" if selection == 0 else "island-entry", 200, {})
+			entry._render(entry._runtime.tick(0.0).paint)
+		if selection == 0:
+			assert_true(entry._runtime.network_battle_zone, "战斗区域复用父页面的窗口")
+			assert_true(parent.is_transitioning(), "同一窗口重新播放开窗动画")
+		else:
+			assert_ne(entry._prime_view._presented_window(), parent, "收框结束后才打开子窗口")
+		entry.queue_free()
+		await get_tree().process_frame
+
+
+func test_network_notice_closes_before_slot_page() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	var parent: Control = entry._prime_view._notice.presentation_window()
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(parent.is_transitioning())
+	assert_false(entry._runtime.network_slot_page)
+	_advance_page(entry, 1.0)
+	assert_true(entry._runtime.network_slot_page)
+	assert_ne(entry._prime_view._presented_window(), parent)
+	_advance_page(entry, 1.0)
+	var slots: Control = entry._prime_view._slots.presentation_window()
+	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(slots.is_transitioning())
+	assert_true(entry._runtime.network_slot_page, "存档槽关窗期间保留旧页面")
+	_advance_page(entry, 1.0)
+	assert_false(entry._runtime.network_slot_page)
+	assert_eq(entry._prime_view._presented_window(), parent)
+
+
+func test_network_request_error_opens_after_menu_closes() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	entry._runtime.complete_network_request("battle-records", 500, {"message": "连接失败"})
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(entry._runtime.network_detail)
+	assert_true(entry._prime_view._notice.presentation_window().is_transitioning(),
+		"请求失败时也须重新打开详情窗口")
+
+
 func test_battle_subpage_closes_before_returning_home() -> void:
 	var entry := _entry()
 	entry._field = null
