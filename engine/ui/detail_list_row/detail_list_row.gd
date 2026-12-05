@@ -17,14 +17,17 @@ func set_content(content: Control) -> void:
 	if content == _mounted_content:
 		return
 	if is_instance_valid(_mounted_content):
-		_content.remove_child(_mounted_content)
+		if _mounted_content.get_parent() == _content:
+			_content.remove_child(_mounted_content)
+		else:
+			_mounted_content.hide()
 	_mounted_content = content
 	if content != null:
 		if content.get_parent() == null:
 			_content.add_child(content)
+			content.position = Vector2.ZERO
 		else:
-			content.reparent(_content, false)
-		content.position = Vector2.ZERO
+			content.global_position = _content.global_position
 
 
 func present(number: String, selected: bool) -> void:

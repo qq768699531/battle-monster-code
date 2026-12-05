@@ -1,6 +1,6 @@
 class_name ScreenShade
 extends ColorRect
-## 屏幕「半透明 + 模糊」层。整个场景只建一个实例，生命周期由 `UiWindows`
+## 屏幕「半透明 + 模糊」层。同一时刻只显示一个实例，生命周期由 `UiWindows`
 ## （`engine/ui/window_manager`）统一管理：窗口栈里还有一扇窗口／确认框时这一层就可见，
 ## 并且挂在栈底那一扇的紧下方；最后一扇收起时才隐藏。
 ##

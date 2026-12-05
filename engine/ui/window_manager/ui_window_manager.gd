@@ -287,7 +287,7 @@ func _apply_shade() -> void:
 			# 宽限期内可能马上又有窗入栈，不能先收。
 			_maybe_end_session()
 		return
-	var shade_instance := _ensure_shade()
+	var shade_instance := _ensure_shade(bottom.get_parent())
 	_mount_under(shade_instance, bottom)
 	# 每次挂载都补一次定格图：背景层隐藏时自己会把它放掉（`ScreenShade` 的可见性回流）。
 	shade_instance.set_snapshot(_background)
@@ -322,9 +322,14 @@ func _effective_z(layer: CanvasItem) -> int:
 	return z
 
 
-func _ensure_shade() -> ScreenShade:
+func _ensure_shade(parent: Node) -> ScreenShade:
+	if _shade != null and is_instance_valid(_shade) and _shade.get_parent() != parent:
+		_shade.hide()
+		_shade.queue_free()
+		_shade = null
 	if _shade == null or not is_instance_valid(_shade):
 		_shade = SCREEN_SHADE_SCENE.instantiate()
+		parent.add_child(_shade)
 	return _shade
 
 
@@ -334,13 +339,8 @@ func _mount_under(shade_instance: ScreenShade, layer: CanvasItem) -> void:
 	var parent := layer.get_parent()
 	if parent == null:
 		return
-	if shade_instance.get_parent() == null:
-		parent.add_child(shade_instance)
-	elif shade_instance.get_parent() != parent:
-		shade_instance.reparent(parent, false)
-	else:
-		# 先挪到末尾，再插到窗层前面；否则从窗层前面往同一位挪会把它推到窗层之后。
-		parent.move_child(shade_instance, parent.get_child_count() - 1)
+	# 先挪到末尾，再插到窗层前面；否则从窗层前面往同一位挪会把它推到窗层之后。
+	parent.move_child(shade_instance, parent.get_child_count() - 1)
 	parent.move_child(shade_instance, layer.get_index())
 	shade_instance.z_index = layer.z_index
 	shade_instance.z_as_relative = layer.z_as_relative

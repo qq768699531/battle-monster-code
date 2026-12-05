@@ -59,6 +59,26 @@ func test_shade_sits_directly_beneath_the_open_window() -> void:
 	assert_true(shade.is_visible_in_tree(), "有窗层时背景层可见")
 
 
+func test_switching_window_hosts_creates_shade_in_new_host() -> void:
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var old_shade: Control = UiWindows.shade()
+	var other := Control.new()
+	_host.add_child(other)
+	var window: Control = WindowScene.instantiate()
+	window.hide()
+	other.add_child(window)
+	_open(window)
+	_first.hide()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var shade: Control = UiWindows.shade()
+	assert_ne(shade, old_shade, "更换宿主时新建背景，不移动旧节点")
+	assert_eq(shade.get_parent(), other)
+	assert_eq(shade.get_index() + 1, window.get_index())
+
+
 ## 抓帧那一帧窗层被 `modulate.a = 0` 藏起来，抓完必须恢复，否则窗口开着却看不见。
 ## 同时守住「同一扇窗关了立刻再开」：原 modulate 只在第一次记，不被第二次抓帧的 0 覆盖。
 func test_the_open_window_is_visible_again_after_the_capture() -> void:
