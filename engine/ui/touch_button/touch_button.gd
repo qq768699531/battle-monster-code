@@ -1,8 +1,7 @@
 @tool
 extends Control
 ## 触控按钮：透明度/材质/位移由共用动画（idle／press）驱动，脚本只切换状态。
-## 常亮（原生 `GRP_MODE_BRIGHT`）是**唯一例外**：原生按帧号算亮度（不是关键帧动画），
-## 所以那一路由 `_process` 自己走时钟，见 `_apply_pulse`。
+## 常亮的亮度与透明度由场景的同一进度轨同步驱动。
 
 @export var base_texture: Texture2D
 @export var icon_texture: Texture2D
@@ -28,7 +27,6 @@ extends Control
 
 ## 常亮一轮 8 个原生帧：`EFC_mainTouchDRAW` 用 `frames_since_canvas_change` 取样，
 ## 8 × 0.05 秒 = 0.4 秒一圈；取样值 64／0／64／128 只是这 0→128→0 三角波的量化痕迹。
-const PULSE_SECONDS := 0.4
 ## 亮度上限：`v18 = (t − 1) << 6` 在 `t = 3` 处的 128。
 const PULSE_PEAK := 128.0
 ## 半透明档：原生 `JC_grpSetMODE(GRP_MODE_ALPHA128, 0)` 的 128/256。
@@ -39,8 +37,12 @@ const PULSE_ALPHA := 1.0
 
 var _pressed := false
 var _bright := false
-## 常亮时钟；负数表示不在常亮（`_process` 平时什么都不做）。
-var _pulse_seconds := -1.0
+## 场景轨同步驱动亮度与透明度。
+@export_range(0.0, 1.0) var pulse_progress := 0.0:
+	set(value):
+		pulse_progress = value
+		if is_node_ready():
+			_apply_pulse()
 
 
 func _ready() -> void:
@@ -71,21 +73,13 @@ func set_bright(bright: bool) -> void:
 	if _bright == bright:
 		return
 	_bright = bright
-	_pulse_seconds = 0.0 if bright else -1.0
 	_apply_animation()
-
-
-func _process(delta: float) -> void:
-	if _pulse_seconds < 0.0:
-		return
-	_pulse_seconds = fmod(_pulse_seconds + delta, PULSE_SECONDS)
-	_apply_pulse()
 
 
 ## 一个周期的三角波：0 → 128 → 0。亮度只走材质参数，透明度同时从 idle 的 0.5 拉到 1.0：
 ## 半透明底上的亮度差被混色吃掉一半，只呼吸亮度几乎看不出来。
 func _apply_pulse() -> void:
-	var triangle := 1.0 - absf(2.0 * (_pulse_seconds / PULSE_SECONDS) - 1.0)
+	var triangle := pulse_progress
 	if bright_material != null:
 		bright_material.set_shader_parameter("native_brightness", int(round(PULSE_PEAK * triangle)))
 	for sprite: Sprite2D in sprites:
@@ -98,8 +92,10 @@ func _apply_animation() -> void:
 	# 原生 `EFC_mainTouchBUTTON2:73`：当前像素操作已是 `PIXEL_OPERATION_BRIGHT` 时跳过按下高亮，
 	# 所以常亮优先于按下。
 	if _bright:
-		# 常亮不交给关键帧：亮度是原生按帧号算的（见 `_process`），片段只留给 idle／press。
-		$AnimationPlayer.stop()
+		for sprite: Sprite2D in sprites:
+			sprite.material = bright_material
+		$AnimationPlayer.play(&"bright")
+		$AnimationPlayer.advance(0)
 		_apply_pulse()
 		return
 	for sprite: Sprite2D in sprites:

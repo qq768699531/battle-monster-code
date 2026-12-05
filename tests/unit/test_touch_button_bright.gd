@@ -2,7 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 ## 触控按钮的常亮（原生 `GRP_MODE_BRIGHT`，自动战斗时的 AUTO 键）：
 ## 原生不是关键帧动画，而是每帧按帧号算亮度（`EFC_mainTouchDRAW:140-161`），一轮 8 帧
-## 在 0 与 128 之间来回。这里同样由 `touch_button._process` 逐帧写材质参数，并且透明度
+## 在 0 与 128 之间来回。这里由场景进度轨写材质参数，并且透明度
 ## 跟着亮度从 idle 的 0.5 拉到 1.0（原生常亮按不透明画，见 `EFC_mainTouchBUTTON2:73`）。
 
 const BUTTON_SCENE := "res://engine/ui/touch_button/touch_button.tscn"
@@ -26,12 +26,13 @@ func test_bright_state_breaths_every_frame() -> void:
 	assert_eq(button.sprites[0].material, material, "常亮时两层精灵都挂亮材质")
 	assert_eq(_brightness(button), 0, "常亮起点亮度为 0")
 	# 手动推进时钟（用例里不发帧，避免引擎的 _process 插进来）：
-	button._process(0.1)
+	var animation: AnimationPlayer = button.get_node("AnimationPlayer")
+	animation.advance(0.1)
 	var quarter := _brightness(button)
-	button._process(0.1)
+	animation.advance(0.1)
 	var peak := _brightness(button)
 	var peak_alpha: float = button.get_node("Anchor/Visuals").modulate.a
-	button._process(0.2)
+	animation.advance(0.2)
 	var trough := _brightness(button)
 	var trough_alpha: float = button.get_node("Anchor/Visuals").modulate.a
 	assert_true(quarter > 0 and quarter < 128 and peak > quarter,

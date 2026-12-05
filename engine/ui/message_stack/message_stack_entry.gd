@@ -1,5 +1,7 @@
 extends Control
-## 单条栈消息的绘制与场景淡入淡出；动画由引擎时间驱动。
+## 单条消息的 life 场景动画同时驱动年龄、淡入淡出和结束事件。
+
+signal life_finished
 
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
@@ -10,6 +12,7 @@ const TEXT_CELL_HEIGHT := 10
 var _text := ""
 var _icon: Texture2D
 var _has_icon := false
+var age_frame := 0.0
 @onready var _background: ColorRect = $Background
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 
@@ -24,14 +27,18 @@ func present(text: String, icon: Texture2D, has_icon: bool) -> void:
 		+ (ICON_INDENT if has_icon else 0) + 4.0
 	show()
 	_animation.stop()
-	_animation.play("fade_in")
+	_animation.play("life")
 	_animation.advance(0.0)
 	queue_redraw()
 
 
-func fade_out() -> void:
-	_animation.play("fade_out")
-	_animation.advance(0.0)
+func advance(seconds: float) -> void:
+	_animation.advance(seconds)
+
+
+func _on_animation_finished(animation_name: StringName) -> void:
+	if animation_name == &"life":
+		life_finished.emit()
 
 
 func dismiss() -> void:

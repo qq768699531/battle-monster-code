@@ -1,55 +1,41 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://engine/ui/message_stack/message_stack_entry.gd" id="script"]
 
-[sub_resource type="Animation" id="fade_in"]
-resource_name = "fade_in"
-length = 0.2
+[sub_resource type="Animation" id="life"]
+resource_name = "life"
+length = 4.0
 tracks/0/type = "value"
 tracks/0/path = NodePath(".:self_modulate:a")
 tracks/0/interp = 1
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.2),
-"transitions": PackedFloat32Array(1, 1),
+"times": PackedFloat32Array(0, 0.2, 3.85, 4),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
-"values": [0.0, 1.0]
+"values": [0.0, 1.0, 1.0, 0.0]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Background:modulate:a")
 tracks/1/interp = 1
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.2),
+"times": PackedFloat32Array(0, 0.2, 3.75, 4),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.8627451, 0.8627451, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath(".:age_frame")
+tracks/2/interp = 1
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 4),
 "transitions": PackedFloat32Array(1, 1),
 "update": 0,
-"values": [0.0, 0.8627451]
-}
-
-[sub_resource type="Animation" id="fade_out"]
-resource_name = "fade_out"
-length = 0.25
-tracks/0/type = "value"
-tracks/0/path = NodePath(".:self_modulate:a")
-tracks/0/interp = 1
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.1, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 0,
-"values": [1.0, 1.0, 0.0]
-}
-tracks/1/type = "value"
-tracks/1/path = NodePath("Background:modulate:a")
-tracks/1/interp = 1
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.25),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [0.8627451, 0.0]
+"values": [0.0, 80.0]
 }
 
 [sub_resource type="AnimationLibrary" id="library"]
 _data = {
-&"fade_in": SubResource("fade_in"),
-&"fade_out": SubResource("fade_out")
+&"life": SubResource("life")
 }
 
 [node name="MessageStackEntry" type="Control"]
@@ -70,3 +56,5 @@ color = Color(0, 0, 0, 1)
 libraries = {
 &"": SubResource("library")
 }
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]

@@ -3,12 +3,13 @@ extends Control
 ##
 ## 8 槽环形缓冲：`push()` 先把**所有**槽的 `target_y` 减 15（旧消息整体上移一行），
 ## 再占用 `head` 槽（`current_y = 15` 从下方一行升上来、`target_y = 0`、`remaining = 80`）。
-## 原生在 `Game_infoDraw` 里每次绘制推进一帧，所以这里用 0.05 秒的固定步长驱动，
-## 与宿主帧率无关；`advance_frames()` 是同一个步进的公开入口。
+## 每条消息的场景 life 动画是唯一时钟：年龄轨道在 4 秒内从 0 到 80，
+## 整数年龄派生原生位置与 remaining，分数年龄插值；结束信号清槽。
+## `advance_frames()` 与 `advance()` 只手动推进同一播放器。
 ##
 ## 锚点：`v14 = viewport.width / 2 - 110`、`v13` 按画面状态三档（400×240 下 220／189／180，见 `State`）；
 ## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑；`slot_alphas()` 保留原生档位，
-## 每条消息的场景动画由引擎时间推进，位置在原生步进之间插值；
+## 每条消息的位置在其场景动画的原生步进之间插值；
 ## 图标 `fbmDrawSPRITE(x + 10, y + 5)`（fbm 帧的 offset 就是半宽半高 ⇒ 以该点为中心），帧号走
 ## `ItemRes.item_ui_resource` 即 `common/ui_item`；正文每帧 `JC_fntSetRGB(0, 0xFFFFFF)` 固定白，
 ## 行内 `#C<十六进制>` 换色由 `text_segments()` 处理（`JC_fntDrawText:265-274`），
@@ -178,8 +179,6 @@ var _slots: Array[Dictionary] = []
 var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
-var _pending := 0.0
-var _frame_count := 0
 var _icons: Dictionary = {}
 
 
@@ -194,6 +193,7 @@ func _ready() -> void:
 		var entry: Entry = EntryScene.instantiate()
 		add_child(entry)
 		_entries.append(entry)
+		entry.life_finished.connect(_on_entry_finished.bind(_index))
 	var deferred: Array = _deferred
 	_deferred = []
 	for item: Array in deferred:
@@ -216,13 +216,14 @@ func _exit_tree() -> void:
 
 
 func push(icon_frame: int, text: String) -> void:
-	var now := _clock_time()
+	_update_positions()
 	for index in SLOT_COUNT:
 		var existing: Dictionary = _slots[index]
 		if int(existing.remaining) > 0:
-			var visual_y := _visual_y(existing, now)
+			var age := _entries[index].age_frame
+			var visual_y := _visual_y(existing, age)
 			existing.target_y = int(existing.target_y) - SHIFT_STEP
-			_start_visual_motion(existing, visual_y, now)
+			_start_visual_motion(existing, visual_y, age)
 		else:
 			existing.target_y = int(existing.target_y) - SHIFT_STEP
 	var slot: Dictionary = _slots[_head]
@@ -231,7 +232,8 @@ func push(icon_frame: int, text: String) -> void:
 	slot.remaining = SLOT_LIFETIME
 	# 底板必须从屏幕内开始淡入，否则下缘裁切会让文字看起来逐帧跳出。
 	var visible_offset := get_viewport_rect().size.y - float(base_y + BOX_HEIGHT - 2)
-	_start_visual_motion(slot, minf(float(NEW_OFFSET), visible_offset), now)
+	slot.step = 0
+	_start_visual_motion(slot, minf(float(NEW_OFFSET), visible_offset), 0.0)
 	slot.icon = icon_frame
 	slot.text = text
 	_serial += 1
@@ -250,6 +252,7 @@ func clear_all() -> void:
 
 ## 当前显示条数。
 func count() -> int:
+	_update_positions()
 	var total := 0
 	for slot: Dictionary in _slots:
 		if int(slot.remaining) > 0:
@@ -259,6 +262,7 @@ func count() -> int:
 
 ## 按消息先后（最旧在前）取槽，测试与宿主核对用。
 func slot_at(index: int) -> Dictionary:
+	_update_positions()
 	var ordered := _ordered()
 	if index < 0 or index >= ordered.size():
 		return {}
@@ -267,44 +271,39 @@ func slot_at(index: int) -> Dictionary:
 		"remaining": int(slot.remaining), "icon": int(slot.icon), "text": String(slot.text)}
 
 
-## 推进原生逻辑帧；场景动画仍由引擎时间驱动。
+## 手动推进场景播放器；不另设逻辑时钟。
 func advance_frames(frames: int) -> void:
-	for _index in frames:
-		_step()
-	_update_positions()
+	advance(float(frames) * FRAME_SECONDS)
 
 
-func _process(delta: float) -> void:
-	_pending += delta
-	while _pending >= FRAME_SECONDS:
-		_pending -= FRAME_SECONDS
-		_step()
-	_update_positions()
-
-
-func _step() -> void:
-	_frame_count += 1
+func advance(seconds: float) -> void:
 	for index in SLOT_COUNT:
-		var slot: Dictionary = _slots[index]
-		if int(slot.remaining) <= 0:
-			continue
-		var current := _next_y(int(slot.current_y), int(slot.target_y))
-		slot.current_y = current
-		slot.remaining = int(slot.remaining) - 1
-		if int(slot.remaining) <= 0:
-			_slots[index] = _empty_slot()
-			_entries[index].dismiss()
-		else:
-			_start_visual_motion(slot, float(current), _frame_count * FRAME_SECONDS)
-			if int(slot.remaining) == 5:
-				_entries[index].fade_out()
+		if int(_slots[index].remaining) > 0:
+			_entries[index].advance(seconds)
+	_update_positions()
+
+
+func _process(_delta: float) -> void:
+	_update_positions()
+
+
+func _on_entry_finished(index: int) -> void:
+	_slots[index] = _empty_slot()
+	_entries[index].dismiss()
 
 
 func _update_positions() -> void:
-	var now := _clock_time()
 	for index in SLOT_COUNT:
-		if int(_slots[index].remaining) > 0:
-			_entries[index].position = Vector2(BASE_X, float(base_y) + _visual_y(_slots[index], now))
+		var slot: Dictionary = _slots[index]
+		if int(slot.remaining) > 0:
+			var age := _entries[index].age_frame
+			var step := mini(floori(age + 0.00001), SLOT_LIFETIME)
+			while int(slot.step) < step:
+				slot.step = int(slot.step) + 1
+				slot.current_y = _next_y(int(slot.current_y), int(slot.target_y))
+				slot.remaining = SLOT_LIFETIME - int(slot.step)
+				_start_visual_motion(slot, float(slot.current_y), float(slot.step))
+			_entries[index].position = Vector2(BASE_X, float(base_y) + _visual_y(slot, age))
 
 
 static func _next_y(current: int, target: int) -> int:
@@ -314,18 +313,18 @@ static func _next_y(current: int, target: int) -> int:
 	return floori((target + current) / 2.0)
 
 
-func _start_visual_motion(slot: Dictionary, from_y: float, start_time: float) -> void:
+func _start_visual_motion(slot: Dictionary, from_y: float, start_age: float) -> void:
 	slot.visual_start_y = from_y
 	slot.visual_target_y = float(_next_y(int(slot.current_y), int(slot.target_y)))
-	slot.visual_start_time = start_time
-	slot.visual_end_time = (_frame_count + 1) * FRAME_SECONDS
+	slot.visual_start_age = start_age
+	slot.visual_end_age = float(int(slot.step) + 1)
 
 
-static func _visual_y(slot: Dictionary, time: float) -> float:
-	var duration := float(slot.visual_end_time) - float(slot.visual_start_time)
+static func _visual_y(slot: Dictionary, age: float) -> float:
+	var duration := float(slot.visual_end_age) - float(slot.visual_start_age)
 	if duration <= 0.0:
 		return float(slot.visual_target_y)
-	var progress := clampf((time - float(slot.visual_start_time)) / duration, 0.0, 1.0)
+	var progress := clampf((age - float(slot.visual_start_age)) / duration, 0.0, 1.0)
 	return lerpf(float(slot.visual_start_y), float(slot.visual_target_y), progress)
 
 
@@ -347,10 +346,6 @@ static func slot_alphas(remaining: int) -> Vector2i:
 			return Vector2i(176, 255)
 		_:
 			return Vector2i(220, 255)
-
-
-func _clock_time() -> float:
-	return _frame_count * FRAME_SECONDS + _pending
 
 
 ## `0xRRGGBB` → Color。

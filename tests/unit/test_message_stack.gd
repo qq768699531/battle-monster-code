@@ -31,32 +31,35 @@ func test_message_fades_interpolate_on_the_existing_frame_clock() -> void:
 	var stack: Control = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.set_process(false)
-	stack._process(MessageStack.FRAME_SECONDS * 0.5)
 	stack.push(-1, "test")
 	var entry: Control = stack._entries[0]
-	var player: AnimationPlayer = entry.get_node("AnimationPlayer")
-	var background: Control = entry.get_node("Background")
+	var player: AnimationPlayer = entry._animation
+	var background: Control = entry._background
 	assert_eq(player.callback_mode_process, AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE,
 		"场景动画由引擎时间自动推进")
 	assert_almost_eq(entry.self_modulate.a, 0.0, 0.001)
 	assert_almost_eq(background.modulate.a, 0.0, 0.001)
-	stack._process(MessageStack.FRAME_SECONDS * 0.25)
-	player.advance(MessageStack.FRAME_SECONDS * 0.25)
+	stack.advance(MessageStack.FRAME_SECONDS * 0.25)
 	assert_almost_eq(background.modulate.a * 255.0, 13.75, 0.001)
 	assert_almost_eq(entry.self_modulate.a * 255.0, 15.9375, 0.001)
-	stack._process(MessageStack.FRAME_SECONDS * 0.25)
-	stack._process(MessageStack.FRAME_SECONDS * 0.5)
-	player.advance(MessageStack.FRAME_SECONDS * 0.75)
+	stack.advance(MessageStack.FRAME_SECONDS * 0.75)
 	assert_eq(stack.slot_at(0).remaining, 79)
 	assert_almost_eq(background.modulate.a / (220.0 / 255.0),
 		entry.self_modulate.a, 0.001, "文字与底板同时淡入")
-	stack.advance_frames(78)
+	stack.advance(MessageStack.FRAME_SECONDS * 78.5)
 	assert_eq(stack.slot_at(0).remaining, 1)
-	player.advance(MessageStack.FRAME_SECONDS * 4.5)
 	assert_almost_eq(background.modulate.a * 255.0, 22.0, 0.001)
 	assert_almost_eq(entry.self_modulate.a * 255.0, 42.5, 0.001)
-	stack.advance_frames(1)
+	player.pause()
+	var paused_y: float = entry.position.y
+	stack._process(1.0)
+	assert_eq(stack.slot_at(0).remaining, 1, "暂停播放器同时暂停寿命")
+	assert_almost_eq(entry.position.y, paused_y, 0.001, "暂停播放器同时暂停位移")
+	assert_almost_eq(entry.self_modulate.a * 255.0, 42.5, 0.001, "暂停播放器同时暂停淡出")
+	player.play()
+	stack.advance(MessageStack.FRAME_SECONDS * 0.5)
 	assert_eq(stack.count(), 0, "插值不能延长消息寿命")
+	assert_false(entry.visible, "结束事件隐藏条目")
 
 
 func test_message_movement_is_continuous_during_fade_and_new_push() -> void:
@@ -64,23 +67,31 @@ func test_message_movement_is_continuous_during_fade_and_new_push() -> void:
 	add_child_autofree(stack)
 	stack.set_process(false)
 	stack.push(-1, "first")
-	var slot: Dictionary = stack._slots[0]
-	assert_almost_eq(MessageStack._visual_y(slot, stack._clock_time()), 8.0, 0.001,
+	var entry: Control = stack._entries[0]
+	assert_almost_eq(entry.position.y - stack.base_y, 8.0, 0.001,
 		"淡入从完整可见的底板开始")
-	stack._process(MessageStack.FRAME_SECONDS * 0.25)
-	assert_almost_eq(MessageStack._visual_y(slot, stack._clock_time()), 7.75, 0.001)
-	stack._process(MessageStack.FRAME_SECONDS * 0.25)
-	var before := MessageStack._visual_y(slot, stack._clock_time())
+	stack.advance(MessageStack.FRAME_SECONDS * 0.25)
+	assert_almost_eq(entry.position.y - stack.base_y, 7.75, 0.001)
+	stack.advance(MessageStack.FRAME_SECONDS * 0.25)
+	var before: float = entry.position.y - stack.base_y
 	assert_almost_eq(before, 7.5, 0.001)
 	stack.push(-1, "second")
-	assert_almost_eq(MessageStack._visual_y(slot, stack._clock_time()), before, 0.001,
+	assert_almost_eq(entry.position.y - stack.base_y, before, 0.001,
 		"新消息入栈时旧消息不能跳动")
-	stack._process(MessageStack.FRAME_SECONDS * 0.5)
-	assert_almost_eq(MessageStack._visual_y(slot, stack._clock_time()), 0.0, 0.001,
+	stack.advance(MessageStack.FRAME_SECONDS * 0.5)
+	assert_almost_eq(entry.position.y - stack.base_y, 0.0, 0.001,
 		"首帧结束落在更新后的原生位置")
-	stack._process(MessageStack.FRAME_SECONDS * 0.5)
-	assert_almost_eq(MessageStack._visual_y(slot, stack._clock_time()), -4.0, 0.001,
+	assert_eq(stack.slot_at(0).current_y, 0)
+	assert_eq(stack.slot_at(0).target_y, -15)
+	stack.advance(MessageStack.FRAME_SECONDS * 0.5)
+	assert_almost_eq(entry.position.y - stack.base_y, -4.0, 0.001,
 		"后续位移继续在相邻帧之间插值")
+	stack.advance(MessageStack.FRAME_SECONDS * 0.5)
+	assert_eq(stack.slot_at(0).current_y, -8, "负数半程向负无穷取整")
+	stack.advance_frames(2)
+	assert_eq(stack.slot_at(0).current_y, -14)
+	stack.advance_frames(1)
+	assert_eq(stack.slot_at(0).current_y, -15, "相距一像素时直接归位")
 
 
 func test_reusing_a_slot_restarts_its_scene_fade() -> void:
@@ -89,13 +100,27 @@ func test_reusing_a_slot_restarts_its_scene_fade() -> void:
 	stack.set_process(false)
 	stack.push(-1, "first")
 	var entry: Control = stack._entries[0]
-	var player: AnimationPlayer = entry.get_node("AnimationPlayer")
-	player.advance(MessageStack.FRAME_SECONDS * 2.0)
+	stack.advance_frames(2)
 	for index in MessageStack.SLOT_COUNT:
 		stack.push(-1, "replacement %d" % index)
 	assert_almost_eq(entry.self_modulate.a, 0.0, 0.001, "复用槽位重新从透明开始")
-	player.advance(MessageStack.FRAME_SECONDS)
+	stack.advance_frames(1)
 	assert_almost_eq(entry.self_modulate.a, 0.25, 0.001, "复用槽位重新播放线性淡入")
+
+
+func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
+	var stack: Control = StackScene.instantiate()
+	add_child_autofree(stack)
+	stack.set_process(false)
+	stack.push(-1, "first")
+	stack.advance_frames(40)
+	stack.push(-1, "second")
+	stack.advance_frames(40)
+	assert_eq(stack.count(), 1)
+	assert_eq(stack.slot_at(0).text, "second")
+	assert_eq(stack.slot_at(0).remaining, 40)
+	stack.advance_frames(40)
+	assert_eq(stack.count(), 0)
 
 
 func test_item_id_resolves_basic_text_and_defaults_to_one() -> void:
