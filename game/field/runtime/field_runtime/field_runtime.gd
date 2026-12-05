@@ -2861,12 +2861,11 @@ func _gather_map_item(kind: int) -> bool:
 
 
 ## 原生 `Map_tileIsMoveRect` 的像素版：候选脚点 → 16×16 碰撞盒覆盖的格全部可走。
-## 额外把实体占位视为阻挡；传送门在踏进新格时判定是否开放。
+## NPC 不参与主角的通行判定；传送门在踏进新格时判定是否开放。
 func _walk_rect_free(foot: Vector2) -> bool:
 	if story == null:
 		return false
 	var min_px := foot - Vector2(TILE, TILE) * 0.5
-	var rect := Rect2(min_px, Vector2(TILE, TILE))
 	var terrain: Dictionary = story.map.terrain
 	var x0 := floori(min_px.x / TILE)
 	var y0 := floori(min_px.y / TILE)
@@ -2878,13 +2877,6 @@ func _walk_rect_free(foot: Vector2) -> bool:
 		for tx in range(x0, x1 + 1):
 			if story.tile_blocked(tx, ty):
 				return false
-	for actor: Dictionary in story.progress.actors:
-		if int(actor.id) == 0:
-			continue
-		var body := Rect2(Vector2(float(actor.x), float(actor.y)) * TILE, Vector2(TILE, TILE))
-		if rect.intersects(body):
-			return false
-
 	return true
 
 

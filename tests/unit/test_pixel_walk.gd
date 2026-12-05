@@ -1,6 +1,22 @@
 extends "res://tests/unit/gut_case.gd"
 
 const PixelWalk = preload("res://game/field/runtime/pixel_walk/pixel_walk.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+func test_hero_walk_ignores_npc_but_respects_terrain() -> void:
+	var story := Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	story.map = {"terrain": {"width_tiles": 3, "height_tiles": 1, "cell_flags": [[0, 0, 7]]}}
+	story.progress.actors = [{"id": 0, "x": 0, "y": 0}, {"id": 1, "x": 1, "y": 0}]
+	var field := FieldRuntime.new()
+	field.story = story
+	assert_true(field._walk_rect_free(Vector2(24, 8)), "主角可走进 NPC 所在格")
+	assert_false(field._walk_rect_free(Vector2(40, 8)), "地形仍然阻挡主角")
+	field.story = null
+	field.free()
+	story.dispose()
 
 
 ## 原生 `Map_tileMove`：每 1px 判一次碰撞，被挡就停在最后一个可站像素。
