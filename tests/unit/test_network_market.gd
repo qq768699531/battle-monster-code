@@ -963,6 +963,8 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 	_finish_list_close_for_detail(context, page)
 	page.present(context._paint(0.0))
 	assert_false(page.window.is_visible_in_tree(), "开详情前必须隐藏整个列表窗，不只隐藏内容")
+	assert_lt(page.window.content_alpha(), 1.0, "列表收窗透明度由窗口组件负责")
+	assert_eq(page.modulate.a, 1.0, "列表的收窗透明度不能影响详情")
 	assert_eq(page.inspector.detail.scene_file_path,
 		"res://game/menu/party/party_detail/party_detail.tscn", "直接复用精灵详细情报")
 	assert_eq(page.inspector.story_progress.monsters[0].species, 4,
@@ -976,6 +978,7 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 		if not page.inspector.detail.window.is_transitioning():
 			break
 	assert_eq(page.inspector.detail.window.phase, 4)
+	assert_eq(page.modulate.a, 1.0, "详情完全打开后保持不透明")
 	market.dispatch(context, TouchCode.Pad.RIGHT)
 	assert_eq(page.inspector.selected_party_detail_skill, 1, "左右键交给共用技能栏")
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))

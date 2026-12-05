@@ -131,7 +131,7 @@ func present(paint: Dictionary) -> void:
 		inspector.open_member(paint.get("network_market_mine_detail_monster", {}))
 		return
 	window.show()
-	modulate.a = window.present_player_phase(state, false, self)
+	window.present_player_phase(state)
 	var content := true
 	_list_frame.visible = content
 	_rows_clip.visible = content
