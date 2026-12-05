@@ -1,5 +1,7 @@
 extends Control
 ## 战斗场地：背景、站位、目标光标与受击表现。
+## 背景和前景分别在 400×240 的透明视口内合成后整体缩放，避免非整数缩放时拼块露缝。
+## 两个视口夹住战斗对象；顶层单图保留在视口外，使加色仍与场上对象混合。
 
 signal target_pressed(index: int)
 signal target_accepted(index: int)
@@ -100,7 +102,7 @@ const DIM_SCALE := 256.0
 ## `Battle_Skill_mPaint` 的 `n4 = BattleData.run_counter_002c_bits - 2`，而 `run_counter` 由
 ## `BattleCanvas_mRun` 每帧 +1、技能态从 0 起算，所以第一档落在横幅帧号 3，四档各占 1 帧（0.05 秒）。
 const DIM_FIRST_STEP := 3
-## `field.tscn` 的 `DimPlayer` 里那条四档压暗动画：`Background`／`Ground`／`Foreground` 三个底图
+## `field.tscn` 的 `DimPlayer` 里那条四档压暗动画：`Background`／`Ground`／`Foreground`／`Top` 四个底图
 ## 节点的 `modulate` 轨道，脚本只 `play()`／`stop()`，不逐帧算亮度。
 const DIM_CLIP := &"dim"
 
@@ -152,6 +154,8 @@ var _capture_throw_started := false
 
 
 func _ready() -> void:
+	$BackdropBase/Viewport.world_2d = World2D.new()
+	$BackdropFront/Viewport.world_2d = World2D.new()
 	$Hud/TransitionPlayer.animation_finished.connect(_transition_finished)
 	_hud_exit_player.animation_finished.connect(_hud_exit_finished)
 	# 一次性表现的槽位开局建满：运行期只循环复用，不再临时创建／销毁。
@@ -220,7 +224,8 @@ func camera_settled() -> bool:
 
 func _set_camera(value: Vector2) -> void:
 	camera = Vector2(Vector2i(value))
-	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
+	for host: Node2D in [$BackdropBase/Viewport/Background, $BackdropBase/Viewport/Ground,
+			$BackdropFront/Viewport/Foreground, $Top]:
 		host.position = -camera
 
 
@@ -263,7 +268,8 @@ func present_network_backdrop() -> bool:
 
 
 func _fill_backdrop() -> bool:
-	for host: Node2D in [$Background, $Ground, $Foreground, $Top]:
+	for host: Node2D in [$BackdropBase/Viewport/Background, $BackdropBase/Viewport/Ground,
+			$BackdropFront/Viewport/Foreground, $Top]:
 		for child: Node in host.get_children():
 			host.remove_child(child)
 			child.queue_free()
@@ -286,9 +292,9 @@ func _fill_backdrop() -> bool:
 
 func _backdrop_host(role: String) -> Node2D:
 	match role:
-		"back": return $Background
-		"ground": return $Ground
-		"front": return $Foreground
+		"back": return $BackdropBase/Viewport/Background
+		"ground": return $BackdropBase/Viewport/Ground
+		"front": return $BackdropFront/Viewport/Foreground
 		"top": return $Top
 	return null
 
@@ -902,7 +908,7 @@ func _present_skill_banner(balls: Array, poses: Array, acting_actor: int, step: 
 ## 技能态底图压暗：原生在 `Battle_Skill_mPaint` 里把 `run_counter - 2` 交给 `Battle_mapDraw`，
 ## 后者按四档 `MULTIPLY_COLOR` 压暗底图那四次 `Object_drawBASIC`。四档关键帧在 `field.tscn` 的
 ## `DimPlayer/dim`（每档 1 帧），这里只切状态：横幅跨过第一档帧号后 `play()`，横幅收起时
-## `stop()` 并把三个底图节点复位到原亮度（`DimLevel.NONE` 那支：原生根本不设
+## `stop()` 并把四个底图节点复位到原亮度（`DimLevel.NONE` 那支：原生根本不设
 ## `GRP_MODE_MULTIPLY_COLOR`）。原生状态 25 还有 4 帧回亮（`Battle_Position_mPaint` 的
 ## `n4 = 5 - run_counter`），按本轮口径（横幅结束即复位）不实现。
 func _dim_backdrop(step: int) -> void:
@@ -916,7 +922,8 @@ func _dim_backdrop(step: int) -> void:
 	_dimmed = false
 	$DimPlayer.stop()
 	# 原生 `else` 分支连 `GRP_MODE_MULTIPLY_COLOR` 都不设，底图保持原亮度。
-	for backdrop: CanvasItem in [$Background, $Ground, $Foreground, $Top]:
+	for backdrop: CanvasItem in [$BackdropBase/Viewport/Background, $BackdropBase/Viewport/Ground,
+			$BackdropFront/Viewport/Foreground, $Top]:
 		backdrop.modulate = Color.WHITE
 
 

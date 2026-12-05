@@ -28,7 +28,7 @@ func test_hit_effects_draw_after_actors() -> void:
 
 func test_damage_numbers_draw_above_the_backdrop_layers() -> void:
 	var order := _sibling_order()
-	assert_gt(int(order["Popups"]), int(order["Foreground"]), "伤害数字排在背景前景层之后")
+	assert_gt(int(order["Popups"]), int(order["BackdropFront"]), "伤害数字排在背景前景层之后")
 	assert_gt(int(order["Popups"]), int(order["Top"]), "伤害数字排在背景顶层层之后")
 
 

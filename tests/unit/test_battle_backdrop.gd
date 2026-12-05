@@ -39,8 +39,8 @@ func test_field_mounts_the_backdrop_for_the_map() -> void:
 		"地图 0 的世界地图图标是 0")
 	assert_true(field.present_backdrop(0), "装背景成功")
 	assert_true(int(field.backdrop_id) in [11, 12], "图标 0 只会选 11／12")
-	assert_gt(field.get_node("Background").get_child_count(), 0, "后景层已装")
-	assert_gt(field.get_node("Ground").get_child_count(), 0, "地面层已装")
+	assert_gt(field.get_node("BackdropBase/Viewport/Background").get_child_count(), 0, "后景层已装")
+	assert_gt(field.get_node("BackdropBase/Viewport/Ground").get_child_count(), 0, "地面层已装")
 	field.free()
 
 
@@ -59,9 +59,83 @@ func test_camera_and_backdrop_layers_share_integer_pixels() -> void:
 	assert_eq(field.camera, Vector2(2, 49))
 	field.set_focus(Vector2(202.3, 184.7))
 	assert_eq(field.camera, Vector2(2, 53))
-	for name: String in ["Background", "Ground", "Foreground", "Top"]:
+	for name: String in ["BackdropBase/Viewport/Background", "BackdropBase/Viewport/Ground",
+			"BackdropFront/Viewport/Foreground", "Top"]:
 		assert_eq((field.get_node(name) as Node2D).position, -field.camera,
 			"每层使用相同的整数镜头原点")
+
+
+func test_tiled_backdrops_render_in_isolated_logical_viewports() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	var base: SubViewportContainer = field.get_node("BackdropBase")
+	var front: SubViewportContainer = field.get_node("BackdropFront")
+	for container: SubViewportContainer in [base, front]:
+		var viewport: SubViewport = container.get_child(0)
+		assert_eq(viewport.size, Vector2i(400, 240))
+		assert_true(viewport.transparent_bg)
+		assert_eq(container.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(container.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_ne(base.get_child(0).world_2d, front.get_child(0).world_2d, "前后景不能共享画布")
+	assert_lt(base.get_index(), field.get_node("Actors").get_index())
+	assert_gt(front.get_index(), field.get_node("Hits").get_index())
+	assert_lt(front.get_index(), field.get_node("Top").get_index())
+
+
+func test_scaled_tiled_layers_remain_seamless_as_camera_moves() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(500, 300)
+	screen.transparent_bg = true
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	screen.world_2d = World2D.new()
+	add_child(screen)
+	var field: Control = FieldScene.instantiate()
+	screen.add_child(field)
+	field.scale = Vector2(1.25, 1.25)
+	field.get_node("Hud").hide()
+	for role: String in ["back", "front"]:
+		var host: Node2D = field._backdrop_host(role)
+		for column in 2:
+			var tile := ColorRect.new()
+			tile.color = Color.RED if role == "back" else Color(0, 1, 0, 0.5)
+			tile.position = Vector2(column * 200, 0 if role == "back" else 160)
+			tile.size = Vector2(200, 320 if role == "back" else 160)
+			host.add_child(tile)
+	for camera_y in [2, 42]:
+		field._set_camera(Vector2(2, camera_y))
+		for tick in 3:
+			await RenderingServer.frame_post_draw
+		var image := screen.get_texture().get_image()
+		for x in range(246, 250):
+			var back := image.get_pixel(x, int((80 - camera_y) * 1.25))
+			var front := image.get_pixel(x, int((200 - camera_y) * 1.25))
+			assert_gt(back.r, 0.95, "镜头移动时后景拼接处不能露缝")
+			assert_almost_eq(front.r, 0.5, 0.03, "前景透明混合应保留后景")
+			assert_almost_eq(front.g, 0.5, 0.03, "前景透明混合不能重复乘透明度")
+	field.get_node("BackdropBase/Viewport").render_target_update_mode = SubViewport.UPDATE_DISABLED
+	field.get_node("BackdropFront/Viewport").render_target_update_mode = SubViewport.UPDATE_DISABLED
+	field.queue_free()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	screen.queue_free()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+
+
+func test_skill_dim_reaches_each_backdrop_layer() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child(field)
+	field._dim_backdrop(3)
+	var player: AnimationPlayer = field.get_node("DimPlayer")
+	player.advance(0.15)
+	for role: String in BattleBackdrop.ROLES:
+		assert_almost_eq(field._backdrop_host(role).modulate.r, 0.25, 0.001)
+	field._dim_backdrop(-1)
+	for role: String in BattleBackdrop.ROLES:
+		assert_eq(field._backdrop_host(role).modulate, Color.WHITE)
+	field.queue_free()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 
 
 ## 森林背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
