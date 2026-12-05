@@ -1182,10 +1182,16 @@ func confirm_dialogue() -> bool:
 	return true
 
 
+## 待定传送在换图时清空，但落地动作仍须播完才能恢复野外输入。
+func _warp_input_locked() -> bool:
+	return not _pending_warp.is_empty() or (story != null and \
+		int(_actor(0).get("action", FieldAction.Hero.IDLE)) == FieldAction.Hero.ARRIVE)
+
+
 func _field_touch_style(allow_service: bool = false) -> int:
 	if story == null or menu_open or book_open or save_open or battle_view != null or \
 			(service_open() and not allow_service) or \
-			world_map_view != null or not _pending_warp.is_empty() or \
+			world_map_view != null or _warp_input_locked() or \
 			not _encounter.is_empty() or false or \
 			not dialogue.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
 			_mastery_item_active or \
@@ -1308,6 +1314,8 @@ func _restore_field_pause() -> void:
 
 
 func _press_field_key(key: int) -> void:
+	if _warp_input_locked():
+		return
 	if TouchView.DIRECTIONS.has(key):
 		_begin_walk(TouchView.DIRECTIONS[key])
 		return
@@ -1663,7 +1671,7 @@ func cancel_dialogue() -> bool:
 
 func interact_npc() -> bool:
 	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
-			not focused or \
+			not focused or _warp_input_locked() or \
 			battle_view != null or \
 			false or not dialogue.is_empty() or not _motions.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or \
@@ -2642,7 +2650,7 @@ func _map_object_state(map_id: int) -> Dictionary:
 ## `Battle_Drop_BOX`）→ `Game_saveSAVE()`。
 func interact_map_object() -> bool:
 	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
-			not focused or \
+			not focused or _warp_input_locked() or \
 			battle_view != null or not _encounter.is_empty() or \
 			false or not dialogue.is_empty() or not _motions.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or \
@@ -3704,6 +3712,8 @@ func press(key: int) -> void:
 			confirm_dialogue()
 		elif key in [KEY_ESCAPE, KEY_BACKSPACE]:
 			cancel_dialogue()
+	elif _warp_input_locked():
+		return
 	elif key == KEY_ESCAPE:
 		_open_menu()
 	elif false:
