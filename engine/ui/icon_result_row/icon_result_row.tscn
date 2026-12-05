@@ -4,7 +4,6 @@
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="frame"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="Shader" path="res://engine/ui/icon_result_row/loss_palette.gdshader" id="palette"]
 
 [sub_resource type="ShaderMaterial" id="ModePalette"]
@@ -108,10 +107,3 @@ offset_top = 13.0
 offset_right = 179.0
 offset_bottom = 20.0
 mouse_filter = 2
-
-[node name="ResultLabel" parent="." instance=ExtResource("label")]
-offset_left = 151.0
-offset_top = 12.0
-offset_right = 186.0
-offset_bottom = 22.0
-horizontal_alignment = 1

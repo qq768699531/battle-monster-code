@@ -31,5 +31,4 @@ func present(entry: Dictionary, selected: bool) -> void:
 	var record_values: Array[String] = [values[0], clock, values[2], ""]
 	_row.present_result(record_values, date,
 		friendly_icon if mode == "friendly" else ranked_icon,
-		loss_icon if result == "loss" else null,
-		{"win": "WIN", "draw": "DRAW"}.get(result, "--"), selected)
+		loss_icon if result == "loss" else null, selected)

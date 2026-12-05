@@ -10,12 +10,24 @@ const NetworkBattleSetup = preload("res://game/prime/network/battle_setup/battle
 const BattleZoneRuntime = preload("res://game/prime/title/battle_zone_runtime/battle_zone_runtime.gd")
 const PrimeContext = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.tscn")
+const BattleLogRow = preload("res://game/prime/pages/battle_pages/battle_log_row.gd")
 const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.tscn")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
+
+
+class LogResultOutput extends Control:
+	var icon: Texture2D
+
+	func set_icons(_icons: Array[Texture2D]) -> void:
+		pass
+
+	func present_result(_values: Array[String], _detail: String, _mode: Texture2D,
+			result: Texture2D, _selected: bool) -> void:
+		icon = result
 
 
 func test_battle_zone_home_panel_and_record_units() -> void:
@@ -261,6 +273,20 @@ func test_battle_lists_bind_score_identity_and_share_friend_actions() -> void:
 	view.present(paint)
 	assert_true(view.log_list.visible and view.log_list.rows.size() == 1,
 		"记录中的日期、号码与结果图标均能实例化并绑定")
+
+
+func test_battle_log_result_uses_only_known_icons() -> void:
+	var row := BattleLogRow.new()
+	var output := LogResultOutput.new()
+	output.name = "Row"
+	row.add_child(output)
+	add_child_autofree(row)
+	row.loss_icon = PlaceholderTexture2D.new()
+	row.present({"result": "loss"}, false)
+	assert_eq(output.icon, row.loss_icon, "失败仍显示图标")
+	for result in ["win", "draw", ""]:
+		row.present({"result": result}, false)
+		assert_null(output.icon, "%s 没有已确认的结果图标" % result)
 
 
 func test_friendly_list_uses_shared_scrolling_and_full_add_row() -> void:
