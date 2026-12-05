@@ -405,6 +405,18 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("POST", f"/market/{listing}:buy", token=buyer)[0], 200)
         _, mine = self.request("GET", "/market/mine", token=seller)
         self.assertEqual(mine["listings"][0]["status"], "sold")
+        self.assertEqual(mine["listings"][0]["seller_id"],
+                         self.service.state["users"]["seller"]["island_id"])
+        self.assertNotEqual(mine["listings"][0]["seller_id"],
+                            self.service.state["users"]["buyer"]["island_id"])
+        seller_record = self.service.state["users"]["seller"]
+        seller_id = seller_record["island_id"]
+        try:
+            seller_record["island_id"] = "invalid"
+            status, response = self.request("GET", "/market/mine", token=seller)
+            self.assertEqual((status, response["error"]), (409, "invalid_listing"))
+        finally:
+            seller_record["island_id"] = seller_id
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=buyer)[0], 403)
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 200)
         self.assertEqual(self.request("POST", f"/market/{listing}:collect", token=seller)[0], 409)

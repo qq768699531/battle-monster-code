@@ -18,6 +18,7 @@ const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Row = preload("res://game/menu/party/party_sale_row/party_sale_row.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const ROW_SCENE := preload("res://game/menu/party/party_sale_row/party_sale_row.tscn")
 const TEMPLATE := preload("res://game/prime/pages/market_sell_list/market_sell_list.tscn")
 const PAGE := 5
@@ -149,9 +150,13 @@ func present(paint: Dictionary) -> void:
 			continue
 		var listing: Dictionary = listings[index]
 		var on_sale := bool(listing.get("on_sale", str(listing.get("status", "")) != "sold"))
-		row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
-			int(listing.get("brain_limit", 0)), _on_sale if on_sale else str(listing.get("buyer", "")),
-			int(listing.get("price", 0)), index == selected)
+		if on_sale:
+			row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
+				int(listing.get("brain_limit", 0)), _on_sale, int(listing.get("price", 0)), index == selected)
+		else:
+			row.present_buyer(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
+				int(listing.get("brain_limit", 0)), IslandId.masked(listing["seller_id"]),
+				int(listing.get("price", 0)), index == selected)
 	list_footer.present(int(paint.get("network_market_mine_page_index", 1)),
 		int(paint.get("network_market_mine_page_count", 1)), int(paint.get("network_market_money", 0)))
 	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)

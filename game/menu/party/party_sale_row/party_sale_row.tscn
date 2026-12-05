@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://game/menu/party/party_sale_row/party_sale_row.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
@@ -19,6 +19,10 @@ region = Rect2(0, 30, 29, 5)
 [sub_resource type="AtlasTexture" id="SellerIcon"]
 atlas = ExtResource("battle")
 region = Rect2(977, 0, 31, 7)
+
+[sub_resource type="AtlasTexture" id="BuyerIcon"]
+atlas = ExtResource("battle")
+region = Rect2(951, 0, 26, 7)
 
 [node name="PartySaleRow" type="Control"]
 custom_minimum_size = Vector2(189, 23)
@@ -115,6 +119,16 @@ offset_bottom = 11.0
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("SellerIcon")
+
+[node name="BuyerHeading" type="TextureRect" parent="."]
+visible = false
+offset_left = 58.0
+offset_top = 4.0
+offset_right = 84.0
+offset_bottom = 11.0
+mouse_filter = 2
+texture_filter = 1
+texture = SubResource("BuyerIcon")
 
 [node name="SellerNumber" parent="." instance=ExtResource("4")]
 visible = false

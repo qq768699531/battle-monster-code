@@ -427,8 +427,17 @@ class LocalService:
         page = max(1, _query_int(params, "page", 1))
         limit = min(20, max(1, _query_int(params, "limit", 6)))
         start = (page - 1) * limit
+        listings = []
+        for item in rows[start:start + limit]:
+            if item["status"] == "sold":
+                seller_id = self._user(username).get("island_id")
+                if not _valid_island_id(seller_id):
+                    raise ServiceError(409, "invalid_listing", "Market seller has no valid public ID.")
+                listings.append({**item, "seller_id": seller_id})
+            else:
+                listings.append(item)
         return {"total": len(rows), "page": page, "limit": limit,
-                "listings": rows[start:start + limit]}
+                "listings": listings}
 
     def _market_mutation(self, username: str, method: str, route: str,
                          body: dict[str, Any], key: str | None,

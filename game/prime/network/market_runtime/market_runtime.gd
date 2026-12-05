@@ -889,7 +889,8 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 			return null
 		# 旧版服务没有 seller_id，但存档 ID 账户的 seller 本身就是公开 ID。
 		var seller_id: Variant = entry.get("seller_id", entry.seller)
-		if buying and (not seller_id is String or not IslandId.is_valid(seller_id)):
+		if (buying or entry.status == "sold") and \
+				(not seller_id is String or not IslandId.is_valid(seller_id)):
 			return null
 		seen[entry.id] = true
 		var monster: Dictionary = entry.monster

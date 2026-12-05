@@ -150,6 +150,18 @@ func test_purchase_listing_uses_public_seller_id_and_rejects_missing_legacy_id()
 	assert_null(MarketRuntime._rows(payload, true), "无效的显式 ID 不能被掩盖")
 
 
+func test_sold_listing_requires_public_seller_id() -> void:
+	var listing := {"id": "aaaaaaaaaaaaaaaa", "seller": "legacy_seller",
+		"seller_id": "01123456789", "buyer": "other", "price": 25,
+		"status": "sold", "monster": _monster(4)}
+	var payload := {"total": 1, "page": 1, "limit": 6, "listings": [listing]}
+	assert_eq(MarketRuntime._rows(payload, false).rows[0].seller_id, "01123456789")
+	listing.erase("seller_id")
+	assert_null(MarketRuntime._rows(payload, false), "旧用户名不能作为数字 ID")
+	listing.seller = "01987654321"
+	assert_eq(MarketRuntime._rows(payload, false).rows[0].seller_id, "01987654321")
+
+
 func test_legacy_listing_migrates_brain_on_a_copy_for_display() -> void:
 	var context := _context(_progress([]))
 	var market: Object = context.market_runtime
@@ -377,7 +389,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	market.dispatch(context, TouchCode.Key.OK)
 	market.complete(context, "market-mine", 200, {"total": 2, "page": 1, "limit": 6, "listings": [
 		{"id": "aaaaaaaaaaaaaaaa", "seller": "player", "price": 120, "status": "active", "monster": _monster(species)},
-		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "price": 80, "status": "sold", "buyer": "other",
+		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "seller_id": "01123456789", "price": 80, "status": "sold", "buyer": "other",
 			"monster": _monster(species)}]})
 	assert_eq(int(market.page), market.Page.SELL_LIST, "回包后进出售列表")
 	market.dispatch(context, TouchCode.Key.OK)
@@ -397,7 +409,7 @@ func test_sell_list_cancel_and_collect() -> void:
 	market.run(context)
 	assert_eq(int(market.modal_id), 0, "收框后不再吞键")
 	market.complete(context, "market-mine", 200, {"total": 1, "page": 1, "limit": 6, "listings": [
-		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "price": 80, "status": "sold", "buyer": "other",
+		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "seller_id": "01123456789", "price": 80, "status": "sold", "buyer": "other",
 			"monster": _monster(species)}]})
 	market.my_cursor = 0
 	market.dispatch(context, TouchCode.Key.OK)
@@ -808,7 +820,8 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 		listings.append({"level": index + 2, "brain_current": 0, "brain_limit": 99,
 			"status": "active", "price": 8888 + index})
 	listings[1].status = "sold"
-	listings[1].buyer = "buyer"
+	listings[1].seller_id = "01123456789"
+	listings[1].buyer = "01987654321"
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 5,
 		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
 		"network_market_mine_rows": listings,
@@ -837,7 +850,21 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 		assert_eq(Rect2i(sell.rows[index].get_global_rect()), layout.rows[index],
 			"批量条目布局与命中区一致")
 	assert_eq(sell.rows[0].price_label.text, "8888")
-	assert_eq(sell.rows[1].status_label.text, "buyer", "已售出条目不残留出售中文字")
+	assert_true(sell.rows[0].status_label.visible, "在售条目保持出售中文字")
+	assert_false(sell.rows[1].status_label.visible, "已售出条目隐藏状态文字")
+	assert_true(sell.rows[1].buyer_heading.visible, "已售出条目显示 BUYER 图标")
+	assert_false(sell.rows[1].seller_heading.visible, "已售出条目不显示 SELLER 图标")
+	assert_eq(sell.rows[1].buyer_heading.texture.region, Rect2(951, 0, 26, 7))
+	assert_true(sell.rows[1].seller_number.visible, "卖家编号复用数字图集")
+	var glyphs: Node = sell.rows[1].seller_number.get_child(0)
+	assert_eq(glyphs.get_child_count(), 13)
+	assert_eq(glyphs.get_child(4).get_child(0).texture.region, Rect2(82, 0, 5, 7))
+	assert_eq(glyphs.get_child(9).get_child(0).texture.region, Rect2(33, 0, 6, 7))
+	listings[1].status = "active"
+	sell.present(paint)
+	assert_true(sell.rows[1].status_label.visible, "复用行切回在售时恢复状态文字")
+	assert_false(sell.rows[1].buyer_heading.visible)
+	assert_false(sell.rows[1].seller_number.visible)
 	assert_true(sell.rows[0].gold_label.color.is_equal_approx(Color("#FF9200")))
 	for label: Control in [sell.rows[0].status_label, sell.rows[0].price_label,
 			sell.rows[0].gold_label]:
@@ -944,7 +971,7 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 		"listings": [
 			{"id": "aaaaaaaaaaaaaaaa", "seller": "seller", "price": 25,
 				"status": "active", "monster": _monster(5)},
-			{"id": "bbbbbbbbbbbbbbbb", "seller": "seller", "price": 50,
+			{"id": "bbbbbbbbbbbbbbbb", "seller": "seller", "seller_id": "01123456789", "price": 50,
 				"status": "sold", "buyer": "buyer", "monster": _monster(4, 9)},
 		]})
 	market.page = market.Page.SELL_LIST
