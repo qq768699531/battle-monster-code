@@ -7,7 +7,8 @@ extends Control
 ## 与宿主帧率无关；`advance_frames()` 是同一个步进的公开入口。
 ##
 ## 锚点：`v14 = viewport.width / 2 - 110`、`v13` 按画面状态三档（400×240 下 220／189／180，见 `State`）；
-## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑、alpha 分档见 `slot_alphas()`；
+## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑；`slot_alphas()` 保留原生档位，
+## 每条消息的场景动画由引擎时间推进，位置在原生步进之间插值；
 ## 图标 `fbmDrawSPRITE(x + 10, y + 5)`（fbm 帧的 offset 就是半宽半高 ⇒ 以该点为中心），帧号走
 ## `ItemRes.item_ui_resource` 即 `common/ui_item`；正文每帧 `JC_fntSetRGB(0, 0xFFFFFF)` 固定白，
 ## 行内 `#C<十六进制>` 换色由 `text_segments()` 处理（`JC_fntDrawText:265-274`），
@@ -17,6 +18,8 @@ extends Control
 
 const FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const ItemText = preload("res://engine/data/item_text/item_text.gd")
+const EntryScene = preload("res://engine/ui/message_stack/message_stack_entry.tscn")
+const Entry = preload("res://engine/ui/message_stack/message_stack_entry.gd")
 const SLOT_COUNT := 8
 ## 一条消息的存活帧数（`v3[2] = 80`）。
 const SLOT_LIFETIME := 80
@@ -167,17 +170,16 @@ static func _catalog_node() -> Node:
 ## 有图标时文字右移的宽度（`Game_infoDraw:75` 的 `(~icon >> 31) & 0x15`：有图标 21、没有 0）。
 const ICON_INDENT := 21
 ## 图标锚点相对 (x, y)（`JC_fbmDrawSPRITE(slot_x + 10, slot_y + 5, …)`，`0x416D0:85`）。
-const ICON_ANCHOR := Vector2(10, 5)
 const BOX_HEIGHT := 14
-const TEXT_CELL_HEIGHT := 10
 
 ## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处；消息栈只按段绘制。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
-const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 var _slots: Array[Dictionary] = []
+var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
 var _pending := 0.0
+var _frame_count := 0
 var _icons: Dictionary = {}
 
 
@@ -188,14 +190,18 @@ func _init() -> void:
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-
-
-func _enter_tree() -> void:
-	active = self
+	for _index in SLOT_COUNT:
+		var entry: Entry = EntryScene.instantiate()
+		add_child(entry)
+		_entries.append(entry)
 	var deferred: Array = _deferred
 	_deferred = []
 	for item: Array in deferred:
 		push(int(item[0]), str(item[1]))
+
+
+func _enter_tree() -> void:
+	active = self
 
 
 func _exit_tree() -> void:
@@ -210,24 +216,36 @@ func _exit_tree() -> void:
 
 
 func push(icon_frame: int, text: String) -> void:
+	var now := _clock_time()
 	for index in SLOT_COUNT:
-		_slots[index].target_y = int(_slots[index].target_y) - SHIFT_STEP
+		var existing: Dictionary = _slots[index]
+		if int(existing.remaining) > 0:
+			var visual_y := _visual_y(existing, now)
+			existing.target_y = int(existing.target_y) - SHIFT_STEP
+			_start_visual_motion(existing, visual_y, now)
+		else:
+			existing.target_y = int(existing.target_y) - SHIFT_STEP
 	var slot: Dictionary = _slots[_head]
 	slot.current_y = NEW_OFFSET
 	slot.target_y = 0
 	slot.remaining = SLOT_LIFETIME
+	# 底板必须从屏幕内开始淡入，否则下缘裁切会让文字看起来逐帧跳出。
+	var visible_offset := get_viewport_rect().size.y - float(base_y + BOX_HEIGHT - 2)
+	_start_visual_motion(slot, minf(float(NEW_OFFSET), visible_offset), now)
 	slot.icon = icon_frame
 	slot.text = text
 	_serial += 1
 	slot.serial = _serial
+	var icon: Texture2D = _icon_texture(icon_frame) if icon_frame >= 0 else null
+	_entries[_head].present(text, icon, icon_frame >= 0)
 	_head = (_head + 1) % SLOT_COUNT
-	queue_redraw()
+	_update_positions()
 
 
 func clear_all() -> void:
 	for index in SLOT_COUNT:
 		_slots[index] = _empty_slot()
-	queue_redraw()
+		_entries[index].dismiss()
 
 
 ## 当前显示条数。
@@ -249,11 +267,11 @@ func slot_at(index: int) -> Dictionary:
 		"remaining": int(slot.remaining), "icon": int(slot.icon), "text": String(slot.text)}
 
 
-## 推进 `frames` 个原生帧（每帧 = `FRAME_SECONDS`）；`_process` 也走这里。
+## 推进原生逻辑帧；场景动画仍由引擎时间驱动。
 func advance_frames(frames: int) -> void:
 	for _index in frames:
 		_step()
-	queue_redraw()
+	_update_positions()
 
 
 func _process(delta: float) -> void:
@@ -261,25 +279,54 @@ func _process(delta: float) -> void:
 	while _pending >= FRAME_SECONDS:
 		_pending -= FRAME_SECONDS
 		_step()
-		queue_redraw()
+	_update_positions()
 
 
 func _step() -> void:
+	_frame_count += 1
 	for index in SLOT_COUNT:
 		var slot: Dictionary = _slots[index]
 		if int(slot.remaining) <= 0:
 			continue
-		var target := int(slot.target_y)
-		var current := int(slot.current_y)
-		if absi(target - current) == 1:
-			current = target
-		else:
-			# 原生 `((n >> 31) + n) << 15 >> 16` 是向负无穷取整，GDScript 整除向 0 截断。
-			current = floori((target + current) / 2.0)
+		var current := _next_y(int(slot.current_y), int(slot.target_y))
 		slot.current_y = current
 		slot.remaining = int(slot.remaining) - 1
 		if int(slot.remaining) <= 0:
 			_slots[index] = _empty_slot()
+			_entries[index].dismiss()
+		else:
+			_start_visual_motion(slot, float(current), _frame_count * FRAME_SECONDS)
+			if int(slot.remaining) == 5:
+				_entries[index].fade_out()
+
+
+func _update_positions() -> void:
+	var now := _clock_time()
+	for index in SLOT_COUNT:
+		if int(_slots[index].remaining) > 0:
+			_entries[index].position = Vector2(BASE_X, float(base_y) + _visual_y(_slots[index], now))
+
+
+static func _next_y(current: int, target: int) -> int:
+	if absi(target - current) == 1:
+		return target
+	# 原生 `((n >> 31) + n) << 15 >> 16` 是向负无穷取整。
+	return floori((target + current) / 2.0)
+
+
+func _start_visual_motion(slot: Dictionary, from_y: float, start_time: float) -> void:
+	slot.visual_start_y = from_y
+	slot.visual_target_y = float(_next_y(int(slot.current_y), int(slot.target_y)))
+	slot.visual_start_time = start_time
+	slot.visual_end_time = (_frame_count + 1) * FRAME_SECONDS
+
+
+static func _visual_y(slot: Dictionary, time: float) -> float:
+	var duration := float(slot.visual_end_time) - float(slot.visual_start_time)
+	if duration <= 0.0:
+		return float(slot.visual_target_y)
+	var progress := clampf((time - float(slot.visual_start_time)) / duration, 0.0, 1.0)
+	return lerpf(float(slot.visual_start_y), float(slot.visual_target_y), progress)
 
 
 ## 文字缩进（`Game_infoDraw:75` 的 `(~icon >> 31) & 0x15`：有图标 21、没有 0）。
@@ -302,6 +349,10 @@ static func slot_alphas(remaining: int) -> Vector2i:
 			return Vector2i(220, 255)
 
 
+func _clock_time() -> float:
+	return _frame_count * FRAME_SECONDS + _pending
+
+
 ## `0xRRGGBB` → Color。
 static func rgb_color(rgb: int) -> Color:
 	return TextMarkup.rgb_color(rgb)
@@ -322,41 +373,6 @@ static func visible_text(text: String) -> String:
 	return TextMarkup.visible_text(text)
 
 
-func _draw() -> void:
-	var font: Font = UI_THEME.default_font
-	var font_size: int = UI_THEME.default_font_size
-	var baseline := _baseline(font, font_size)
-	for slot: Dictionary in _slots:
-		var remaining := int(slot.remaining)
-		if remaining <= 0:
-			continue
-		var alphas := slot_alphas(remaining)
-		var icon := int(slot.icon)
-		var indent := text_indent(icon)
-		var text := String(slot.text)
-		var x := float(BASE_X)
-		var y := float(base_y + int(slot.current_y))
-		var width := _text_width(text, font, font_size) + indent
-		draw_rect(Rect2(x - 2.0, y - 2.0, width + 4.0, BOX_HEIGHT),
-			Color(0.0, 0.0, 0.0, alphas.x / 255.0))
-		if icon >= 0:
-			var texture := _icon_texture(icon)
-			if texture != null:
-				# 整数原点：fbm 帧的 offset 是半宽半高，奇数尺寸必须自己 floor，
-				# 用 STRETCH_KEEP_CENTERED 会落在半像素上。
-				var origin := Vector2(x, y) + ICON_ANCHOR - (texture.get_size() * 0.5).floor()
-				draw_texture_rect(texture, Rect2(origin, texture.get_size()), false,
-					Color(1.0, 1.0, 1.0, alphas.y / 255.0))
-		var cursor_x := x + float(indent)
-		for segment: Dictionary in text_segments(text):
-			var base_color := rgb_color(int(segment.rgb))
-			var color := Color(base_color.r, base_color.g, base_color.b, alphas.y / 255.0)
-			var chunk := String(segment.text)
-			draw_string(font, Vector2(cursor_x, y + baseline), chunk,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-			cursor_x += _text_width(chunk, font, font_size)
-
-
 func _ordered() -> Array[int]:
 	var result: Array[int] = []
 	for index in SLOT_COUNT:
@@ -373,21 +389,6 @@ func _icon_texture(frame: int) -> Texture2D:
 	var texture: Texture2D = AssetCatalog.item_icon(frame)
 	_icons[frame] = texture
 	return texture
-
-
-func _text_width(text: String, font: Font, font_size: int) -> float:
-	var visible := visible_text(text)
-	if visible.is_empty():
-		return 0.0
-	var line := TextLine.new()
-	line.add_string(visible, font, font_size)
-	return line.get_size().x
-
-
-func _baseline(font: Font, font_size: int) -> float:
-	var line := TextLine.new()
-	line.add_string("A", font, font_size)
-	return ceilf((TEXT_CELL_HEIGHT - line.get_size().y) / 2.0) + line.get_line_ascent()
 
 
 func _empty_slot() -> Dictionary:
