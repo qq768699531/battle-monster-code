@@ -10,7 +10,7 @@ extends Control
 ## `Bounds/TitleIcon`（相对开合矩形 `rect.x+15, rect.y+7`），四向箭头与 OK／BACK
 ## （`Menu_win_Box_DrawKeyInfo`）挂在 `Content` 里、按稳态窗框相对摆位：
 ## 组件开着 `window.content_follows_window`，相位 3 的 `y-6`／`height+12` 由 `Layout.box4_window_rect`
-## 统一给，页面不再自己算偏移。关窗播完才发 `closed`。
+## 统一给；地图视口由窗口正文裁剪区限制下沿，页脚不参与正文裁剪。关窗播完才发 `closed`。
 ##
 ## 浏览的焦点是格。取证 `Map_worldKEY`：方向键对**焦点格** `MapData.reserved_0x152[26]`／
 ## `[28]` 做 ±1（不是镜头，也不是「跳最近节点」），镜头像素 `[22]`／`[24]` 不动；
@@ -48,10 +48,12 @@ var _closing := false
 
 @onready var _canvas: WorldMapCanvas = $Body/Viewport/Canvas
 @onready var _phase_player: AnimationPlayer = $Body/Viewport/Phase
+@onready var _viewport: Control = $Body/Viewport
 
 
 func _ready() -> void:
 	window.set_content($Body)
+	window.set_body_content(_viewport)
 	window.set_title_icon(title_icon)
 	hide()
 	window.transition_finished.connect(_on_transition_finished)

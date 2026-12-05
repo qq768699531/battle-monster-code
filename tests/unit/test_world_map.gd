@@ -84,3 +84,15 @@ func test_phase_animation_resets_on_reopen_and_stops_on_close() -> void:
 	assert_false(player.is_playing())
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
 	assert_eq(floori(_window._canvas.phase_progress), 0)
+
+
+func test_map_content_is_clipped_above_the_footer_during_transition() -> void:
+	var map_id := int(WorldMapData.nodes.keys()[0])
+	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
+	var frame: Control = _window.window
+	var clip: Control = _window._viewport.get_parent()
+	assert_true(clip.clip_contents)
+	assert_eq(_window._viewport.size.y, 176.0, "裁剪不能改变地图视口及镜头尺寸")
+	for phase in [2, 3, 4, -1, -2]:
+		frame.present_timed_phase(phase, 0.5)
+		assert_almost_eq(clip.get_global_rect().end.y, frame.window_rect().end.y - 15.0, 0.01)
