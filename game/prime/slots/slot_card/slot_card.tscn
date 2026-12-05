@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/prime/slots/slot_card/slot_card.gd" id="1"]
 
@@ -12,6 +12,7 @@
 
 [ext_resource type="PackedScene" path="res://game/prime/title/ui_select/ui_select.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="PackedScene" path="res://game/prime/slots/slot_names/slot_names.tscn" id="names"]
 
 [sub_resource type="Animation" id="Bounce"]
 resource_name = "bounce"
@@ -238,6 +239,8 @@ offset_right = 141
 offset_bottom = 77
 alignment = 2
 mouse_filter = 2
+
+[node name="Names" parent="Bounce" instance=ExtResource("names")]
 
 [node name="Hit" type="Control" parent="."]
 offset_right = 210

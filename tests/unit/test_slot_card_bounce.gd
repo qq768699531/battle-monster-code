@@ -64,3 +64,36 @@ func test_slot_window_owns_title_and_footers() -> void:
 	assert_eq(page.footer_rect(TouchCode.Key.OK), window.footer_rect(WindowTransition.FooterSlot.LEFT))
 	assert_eq(page.footer_rect(TouchCode.Key.BACK), window.footer_rect(WindowTransition.FooterSlot.RIGHT))
 	assert_eq(page.geometry().footers, [page.footer_rect(TouchCode.Key.OK), page.footer_rect(TouchCode.Key.BACK)])
+
+
+func test_slot_labels_follow_their_cards_bounce() -> void:
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var paint := {
+		"scene": C.SAVE_SELECT, "window_state": 4,
+		"slot_positions": [Vector2(95, 37), Vector2(95, 124)],
+		"save_slots": [false, false], "save_slot_selected": 0,
+	}
+	for index in range(2):
+		paint.save_slot_selected = index
+		page.present(paint)
+		var card: Node2D = page._slot_details[index]
+		var other: Node2D = page._slot_details[1 - index]
+		var names: Node2D = card.get_node("Bounce/Names")
+		var other_names: Node2D = other.get_node("Bounce/Names")
+		var panel: Control = card.get_node("Bounce/Panel")
+		var player: AnimationPlayer = card.get_node("AnimationPlayer")
+		player.seek(0.15, true)
+		var names_rest := names.global_position
+		var panel_rest := panel.global_position
+		var other_rest := other_names.global_position
+		player.seek(0.05, true)
+		assert_eq(names.global_position - names_rest, panel.global_position - panel_rest,
+			"槽位文字和卡片一起移动")
+		assert_eq(names.global_position - names_rest, Vector2(0, -1))
+		assert_eq(other_names.global_position, other_rest, "另一槽位不随之移动")
+		assert_true(names.get_node("Number%d" % index).visible, "显示对应槽位编号")
+		assert_false(names.get_node("Number%d" % (1 - index)).visible, "隐藏另一槽位编号")
+		assert_eq(names.modulate.a, 1.0)
+		assert_eq(other_names.modulate.a, 0.5)

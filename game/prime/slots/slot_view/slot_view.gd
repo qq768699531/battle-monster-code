@@ -18,7 +18,6 @@ var _catalog: Object
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
 @onready var _content: Control = $Content
-@onready var _names: Node2D = $Content/Names
 @onready var _slot_details: Array[Node2D] = [$Content/Card0, $Content/Card1]
 static var _scene_geometry: Dictionary = {}
 
@@ -27,7 +26,6 @@ func _ready() -> void:
 	$Window.set_content(_content)
 	for card: Node2D in _slot_details:
 		$Window.set_body_content(card)
-	$Window.set_body_content(_names)
 
 
 static func geometry() -> Dictionary:
@@ -70,8 +68,7 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not _names.configure(catalog) or \
-			not _slot_details[0].configure(catalog) or not _slot_details[1].configure(catalog) or \
+	if not _slot_details[0].configure(catalog, 0) or not _slot_details[1].configure(catalog, 1) or \
 			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, WindowFooter.Glyph.OK) or \
 			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, WindowFooter.Glyph.BACK) or \
 			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, WindowFooter.Glyph.DELETE):
@@ -130,9 +127,6 @@ func present(paint: Dictionary) -> void:
 	$Window.present_player_phase(state)
 	$Window.set_title(_text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START))
 	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	_names.visible = details_visible
-	if details_visible:
-		_names.present(paint)
 	for index in range(2):
 		var details = _slot_details[index]
 		details.visible = details_visible

@@ -1,17 +1,16 @@
 extends Node2D
-## 存档槽的角色名列表。
+## 单个存档槽的编号文字。
 
 
-func configure(catalog: Object) -> bool:
+func configure(catalog: Object, index: int) -> bool:
 	var name_texture: Texture2D = catalog.load_sprite("common/ui_name/frame-003")
-	for slot in [$Slot0, $Slot1]:
-		slot.get_node("Name").texture.atlas = name_texture
-		slot.get_node("Number").texture.atlas = name_texture
+	$Name.texture.atlas = name_texture
+	var numbers: Array[TextureRect] = [$Number0, $Number1]
+	for number_index in range(numbers.size()):
+		numbers[number_index].texture.atlas = name_texture
+		numbers[number_index].visible = number_index == index
 	return name_texture != null
 
 
-func present(paint: Dictionary) -> void:
-	for index in range(2):
-		var slot := get_node("Slot%d" % index)
-		slot.position = paint.slot_positions[index]
-		slot.modulate.a = 1.0 if index == paint.save_slot_selected else 0.5
+func present(active: bool) -> void:
+	modulate.a = 1.0 if active else 0.5

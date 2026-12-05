@@ -20,13 +20,14 @@ func _ready() -> void:
 		_portraits.append(portrait)
 
 
-func configure(catalog: Object) -> bool:
+func configure(catalog: Object, index: int) -> bool:
+	var names_ready: bool = $Bounce/Names.configure(catalog, index)
 	$Bounce/Empty.texture.atlas = catalog.load_sprite("common/ui_name/frame-003")
 	var icons: Texture2D = catalog.load_window_frame(7)
 	for icon in [$Bounce/Occupied/LevelCaption, $Bounce/Occupied/TimeCaption, $Bounce/Occupied/TimeUnit]:
 		icon.texture.atlas = icons
 	$Bounce/Occupied/Trait.texture.atlas = catalog.load_sprite("common/ui_battle/frame-000")
-	var success: bool = $Bounce/Empty.texture.atlas != null and icons != null and $Bounce/Occupied/Trait.texture.atlas != null
+	var success: bool = names_ready and $Bounce/Empty.texture.atlas != null and icons != null and $Bounce/Occupied/Trait.texture.atlas != null
 	for number in [$Bounce/Occupied/Level, $Bounce/Occupied/Party0, $Bounce/Occupied/Party1, $Bounce/Occupied/Party2, $Bounce/Occupied/Time]:
 		if not number.configure(catalog):
 			success = false
@@ -41,6 +42,7 @@ func configure(catalog: Object) -> bool:
 
 func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionary) -> void:
 	$Bounce/Panel.call("present", "", active)
+	$Bounce/Names.present(active)
 	material.set_shader_parameter("grayscale", not active)
 	$Bounce/Selection.visible = true
 	_present_selection(0 if active else 1)
