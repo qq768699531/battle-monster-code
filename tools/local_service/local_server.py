@@ -392,17 +392,25 @@ class LocalService:
         page = max(1, _query_int(params, "page", 1))
         limit = min(20, max(1, _query_int(params, "limit", 5)))
         start = (page - 1) * limit
+        listings = []
+        for item in rows[start:start + limit]:
+            seller = self.state["users"].get(item["seller"])
+            if not isinstance(seller, dict) or not _valid_island_id(seller.get("island_id")):
+                raise ServiceError(409, "invalid_listing", "Market seller has no valid public ID.")
+            listings.append({**item, "seller_id": seller["island_id"]})
         return {"total": len(rows), "page": page, "limit": limit,
-                "listings": rows[start:start + limit]}
+                "listings": listings}
 
-    ## 属性页的挂单价：每个种族取最低价（原生 `auction_list2` 每种族一条价格）。
+    ## 每种族统计购买者可见的在售数量；保留最低价字段供已有客户端使用。
     def _market_prices(self, viewer: str, params: dict[str, list[str]]) -> dict[str, Any]:
         attribute = max(1, _query_int(params, "attr", 1))
         prices: dict[int, int] = {}
+        counts: dict[int, int] = {}
         for item in self._market_rows(viewer, {"attr": [str(attribute)]}):
             species = item["monster"]["species"]
             prices[species] = min(prices.get(species, item["price"]), item["price"])
-        return {"prices": [{"species": species, "price": price}
+            counts[species] = counts.get(species, 0) + 1
+        return {"prices": [{"species": species, "price": price, "count": counts[species]}
                            for species, price in sorted(prices.items())]}
 
     ## 自己的出售列表：在售与已售未收款的都算（原生出售列表两种状态并存）。

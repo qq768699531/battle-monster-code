@@ -193,7 +193,7 @@ token returned by registration or login.
 | `PUT/GET/POST /battles/encounters/{id}` | Start or retrieve a quick, ranked, friendly, challenge or log-rematch encounter with both teams snapshotted, and finish it with an idempotent client-reported result |
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
 | `GET /ranking` | Ranking view over local recorded wins/losses, with identifiers and a separate authenticated player's `own` row |
-| `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species lowest price, own listings, cancel, buy and collect |
+| `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
 | `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |
@@ -265,6 +265,8 @@ legacy monster fields remain optional and are not fabricated by the service.
 Invalid stored listings cause an explicit error on queries or transactions
 that need them; they are not silently filtered or rewritten. Collected sales no
 longer appear in the seller's list.
+Purchase-list entries include `seller_id`, the seller's public ID; `seller` remains
+the service's transaction identity, including for legacy accounts.
 
 The native battle engine is not an authoritative server simulation: a local
 match stores participant-reported results, and the ranking view reflects
