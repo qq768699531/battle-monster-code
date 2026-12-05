@@ -8,6 +8,7 @@ const PrimeRuntime = preload("res://game/prime/title/prime_title_runtime/prime_t
 const Context = preload("res://game/prime/data/runtime_state/runtime_state.gd")
 const RuntimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const TitleVisual = preload("res://game/prime/title/title_visual/title_visual.tscn")
+const TitleOverlay = preload("res://game/prime/title/title_view/title_view.tscn")
 
 
 func _context() -> RefCounted:
@@ -26,6 +27,16 @@ func test_closed_menu_is_one_full_screen_region() -> void:
 		[0, 0, 400, 240, TouchCode.Key.OK], "整屏 400×240、确认键")
 
 
+func test_title_prompt_fades_between_native_samples() -> void:
+	var overlay := TitleOverlay.instantiate()
+	add_child_autofree(overlay)
+	overlay.present({"scene": 10, "menu_open": false, "title_time_s": 0.875})
+	assert_true(overlay.prompt.visible)
+	assert_almost_eq(overlay.prompt.modulate.a, 0.125, 0.001)
+	overlay.present({"scene": 10, "menu_open": false, "title_time_s": 1.075})
+	assert_almost_eq(overlay.prompt.modulate.a, 0.875, 0.001)
+
+
 func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	var context := _context()
 	var title: RefCounted = TitleRuntime.new()
@@ -36,6 +47,27 @@ func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	for _step in range(30):
 		regions = title.prepare_paint(context, 0.02).regions
 	assert_eq(regions.size(), 5, "入场时间过去后五个菜单项各自命中")
+
+
+func test_title_menu_entrance_uses_sine_interpolation() -> void:
+	for fraction in [0.25, 0.75]:
+		var title: RefCounted = TitleRuntime.new()
+		title.menu_open = true
+		title.menu_time_s = TitleRuntime.MENU_STEP_S * 3.0
+		var paint: Dictionary = title.prepare_paint(_context(), TitleRuntime.MENU_STEP_S * fraction)
+		var before: Array = TitleRuntime.title_layout(0, 3, 0).items
+		var after: Array = TitleRuntime.title_layout(0, 4, 0).items
+		var eased: float = (1.0 - cos(PI * fraction)) / 2.0
+		for index in range(5):
+			var expected := lerpf(float(before[index].y), float(after[index].y), eased)
+			assert_almost_eq(float(paint.items[index].y), expected, 0.001, "五个按钮都使用正弦缓动")
+		assert_true(paint.regions.is_empty(), "帧间插值不提前启用输入")
+	var title: RefCounted = TitleRuntime.new()
+	title.menu_open = true
+	title.menu_time_s = TitleRuntime.MENU_STEP_S * 2.0
+	var paint: Dictionary = title.prepare_paint(_context(), TitleRuntime.MENU_STEP_S * 0.25)
+	var eased := (1.0 - cos(PI * 0.25)) / 2.0
+	assert_almost_eq(float(paint.items[0].opacity), lerpf(0.5, 1.0, eased), 0.001)
 
 
 func test_escape_keeps_the_title_menu_open() -> void:

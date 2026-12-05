@@ -2,6 +2,7 @@ extends RefCounted
 ## 标题主菜单的状态机。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 
 var menu_open := false
 var selected := 0
@@ -40,6 +41,17 @@ func prepare_paint(_context: RefCounted, delta: float) -> Dictionary:
 		if opening >= MENU_INTERACTIVE_STEP:
 			bounce_time_s += delta
 		var layout := title_layout(selected, opening, highlight)
+		if opening >= 2 and opening < MENU_INTERACTIVE_STEP:
+			var next_layout := title_layout(selected, opening + 1, highlight)
+			var fraction := clampf(menu_time_s / MENU_STEP_S - float(opening), 0.0, 1.0)
+			var eased: float = Tween.interpolate_value(0.0, 1.0, fraction, 1.0,
+				Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+			for item: Dictionary in layout.items:
+				for next_item: Dictionary in next_layout.items:
+					if item.index == next_item.index:
+						item.y = lerpf(float(item.y), float(next_item.y), eased)
+						item.opacity = lerpf(float(item.opacity), float(next_item.opacity), eased)
+						break
 		return {"items": layout.items, "regions": layout.regions, "title_time_s": title_time_s}
 	menu_time_s = 0.0
 	return {"items": [], "title_time_s": title_time_s, "regions": [{
@@ -118,7 +130,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.scene = C.SETTINGS
 			context._pending_effects.append({"kind": "audio-stop-all", "release": true})
 			context.settings_selected = 0
-			context.window_state = 1
+			context.window_state = WindowPhase.BAR_FADED
 			context.modal_state = 0
 			context._clear_input()
 		elif selected == 0:
@@ -126,7 +138,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.scene = C.SAVE_SELECT
 			context.save_slot_selected = 1 if context.save_slots[1] and not context.save_slots[0] else 0
 			context.slot_substate = 0
-			context.window_state = 1
+			context.window_state = WindowPhase.BAR_FADED
 			context.modal_state = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": C.SAVE_SELECT})
@@ -140,7 +152,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context._pending_effects.append({"kind": "audio-stop-all", "release": true})
 			context.page_index = 0
 			context.page_scroll = 0
-			context.window_state = 1
+			context.window_state = WindowPhase.BAR_FADED
 			context.modal_state = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": context.scene})
@@ -152,7 +164,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context._reset_page_state()
 			context.scene = target
 			context._pending_effects.append({"kind": "audio-stop-all", "release": true})
-			context.window_state = 1
+			context.window_state = WindowPhase.BAR_FADED
 			context.modal_state = 0
 			context.modal_selection = 0
 			if target == C.NETWORK:
