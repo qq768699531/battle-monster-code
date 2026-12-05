@@ -52,11 +52,11 @@ func test_enchant_consumes_material_and_updates_party_monster() -> void:
 	assert_eq(view.result_name.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT)
 	assert_eq(view.result_effect.playback_state()["action"], 1, "成功爆点与合成共用动作 1")
 	var home: Vector2 = view.position
-	view._shake_tween.custom_step(0.035)
+	view._shake_player.advance(0.035)
 	assert_ne(view.position, home, "成功时播放合成的震屏")
-	assert_true(view._result_tween.is_valid(), "结果圆环使用合成页共用动画")
+	assert_true(view._result_player.is_playing(), "结果圆环使用合成页共用动画")
 	view.handle_key("Escape")
-	assert_false(view._result_tween.is_valid(), "提前返回时停止结果动画")
+	assert_false(view._result_player.is_playing(), "提前返回时停止结果动画")
 	assert_eq(view.position, home, "提前返回时震屏立即复位")
 
 
@@ -113,8 +113,8 @@ func test_failed_enchant_requests_failure_sound() -> void:
 	assert_eq(view.sub_state, view.Phase.FAILED)
 	assert_eq(get_signal_parameters(view, "effect_requested"), [120])
 	assert_eq(view.result_effect.playback_state()["action"], 34, "失败爆点与合成共用动作 34")
-	assert_null(view._shake_tween, "失败时不触发成功震屏")
-	view._result_tween.custom_step(0.5)
+	assert_false(view._shake_player.is_playing(), "失败时不触发成功震屏")
+	view._result_player.advance(0.5)
 	var portrait: Node2D = view.get_node("%Portrait")
 	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
 	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
@@ -144,10 +144,10 @@ func test_repeated_screen_shake_returns_to_original_position() -> void:
 	var home := Vector2(7, 11)
 	view.position = home
 	view._shake_screen()
-	view._shake_tween.custom_step(0.035)
+	view._shake_player.advance(0.035)
 	assert_ne(view.position, home)
 	view._shake_screen()
-	view._shake_tween.custom_step(0.3)
+	view._shake_player.advance(0.3)
 	assert_eq(view.position, home, "中途重播震屏结束后仍回原基准")
 
 
@@ -159,11 +159,12 @@ func test_shared_result_animation_moves_ring_and_portrait_together() -> void:
 	view.add_child(ring)
 	view.add_child(portrait)
 	view.add_child(outcome)
-	var tween: Tween = view._animate_result(ring, portrait, outcome, 142.0)
-	tween.custom_step(0.28)
+	view._animate_result(ring, portrait, outcome, 142.0)
+	var player: AnimationPlayer = view._result_player
+	player.advance(0.28)
 	assert_almost_eq(ring.position.x, 171.0, 0.1)
 	assert_almost_eq(portrait.position.x, ring.position.x, 0.01)
-	tween.custom_step(0.3)
+	player.advance(0.3)
 	assert_almost_eq(ring.position.x, 142.0, 0.01)
 
 
@@ -184,7 +185,7 @@ func test_enchant_motion_stays_in_page_coordinates() -> void:
 	view._resolve()
 	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 200.0, 0.01)
 	assert_almost_eq(portrait.global_position.x - view.global_position.x, 200.0, 0.01)
-	view._result_tween.custom_step(0.5)
+	view._result_player.advance(0.5)
 	assert_almost_eq(view.ring.global_position.x - view.global_position.x, 142.0, 0.01)
 	assert_almost_eq(portrait.global_position.x - view.global_position.x, 142.0, 0.01)
 	view.handle_key("Escape")

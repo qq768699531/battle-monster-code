@@ -1,9 +1,10 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
 [ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
+[ext_resource type="AnimationLibrary" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer"]
@@ -184,6 +185,14 @@ _data = {
 
 [node name="MonsterMix" type="Control"]
 script = ExtResource("script")
+
+[node name="ShakeAnimation" type="AnimationPlayer" parent="."]
+libraries = {&"": ExtResource("work_animation")}
+
+[node name="ResultAnimation" type="AnimationPlayer" parent="."]
+libraries = {&"": ExtResource("work_animation")}
+
+[connection signal="animation_finished" from="ShakeAnimation" to="." method="_shake_finished"]
 
 [node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 240)

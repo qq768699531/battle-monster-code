@@ -29,8 +29,42 @@ const FAILED_EFFECT_ACTION := 34
 var cursor := 0
 var item_cursor := 0
 
-var _shake_tween: Tween
+@onready var _shake_player: AnimationPlayer = $ShakeAnimation
+@onready var _result_player: AnimationPlayer = $ResultAnimation
 var _shake_home := Vector2.ZERO
+var _shake_active := false
+var _result_circle: Sprite2D
+var _result_portrait: Node2D
+var _result_outcome: Control
+var _result_target_x := 0.0
+var work_shake_offset := Vector2.ZERO:
+	set(value):
+		work_shake_offset = value
+		if _shake_active:
+			position = _shake_home + value
+var work_position_weight := 0.0:
+	set(value):
+		work_position_weight = value
+		if _result_portrait != null:
+			_result_portrait.position.x = lerpf(200.0, _result_target_x, value)
+			_result_circle.position.x = _result_portrait.position.x
+var work_alpha := 0.0:
+	set(value):
+		work_alpha = value
+		if _result_outcome != null:
+			_result_outcome.modulate.a = value
+var work_outcome_scale := Vector2.ONE:
+	set(value):
+		work_outcome_scale = value
+		if _result_outcome != null:
+			_result_outcome.scale = value
+var work_portrait_weight := 0.0:
+	set(value):
+		work_portrait_weight = value
+		if _result_portrait != null:
+			var scale_value: float = Tween.interpolate_value(0.7, 0.3, value, 1.0,
+				Tween.TRANS_BACK, Tween.EASE_IN_OUT)
+			_result_portrait.scale = Vector2.ONE * scale_value
 
 var _story: Object
 var _assets: Node
@@ -191,16 +225,25 @@ func _play_result_effect(effect: Node2D, success: bool) -> void:
 func _shake_screen() -> void:
 	_stop_screen_shake()
 	_shake_home = position
-	_shake_tween = create_tween()
-	for offset in [Vector2(2, -1), Vector2(-2, 1), Vector2(1, 2), Vector2(-1, -2),
-			Vector2(2, 1), Vector2(-1, 1), Vector2.ZERO]:
-		_shake_tween.tween_property(self, "position", _shake_home + offset, 0.035)
+	_shake_active = true
+	_shake_player.play(&"shake")
+	_shake_player.advance(0.0)
 
 
 func _stop_screen_shake() -> void:
-	if _shake_tween != null and _shake_tween.is_valid():
-		_shake_tween.kill()
+	if _shake_active:
+		_shake_player.stop(true)
 		position = _shake_home
+		_shake_active = false
+
+
+func _shake_finished(_animation: StringName) -> void:
+	position = _shake_home
+	_shake_active = false
+
+
+func _stop_result_animation() -> void:
+	_result_player.stop(true)
 
 
 func _begin_close() -> void:
@@ -209,19 +252,14 @@ func _begin_close() -> void:
 
 
 ## 合成与强化的结果从中央回到左侧，资料同时显现；调用方持有并在退出结果页时停止动画。
-func _animate_result(circle: Sprite2D, portrait: Node2D, outcome: Control, target_x: float) -> Tween:
-	circle.position.x = 200.0
-	portrait.position.x = 200.0
-	portrait.scale = Vector2(0.7, 0.7)
-	outcome.modulate.a = 0.0
-	outcome.scale = Vector2(0.9, 0.9)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(portrait, "position:x", target_x, 0.4).set_delay(0.08)
-	tween.tween_property(circle, "position:x", target_x, 0.4).set_delay(0.08)
-	tween.tween_property(outcome, "modulate:a", 1.0, 0.4).set_delay(0.12)
-	tween.tween_property(outcome, "scale", Vector2.ONE, 0.2)
-	tween.tween_property(portrait, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK)
-	return tween
+func _animate_result(circle: Sprite2D, portrait: Node2D, outcome: Control, target_x: float) -> void:
+	_result_player.stop(true)
+	_result_circle = circle
+	_result_portrait = portrait
+	_result_outcome = outcome
+	_result_target_x = target_x
+	_result_player.play(&"result")
+	_result_player.advance(0.0)
 
 
 ## 袋里还持有、且 `accepts` 认的道具号，按道具号升序（原生 `Item_bagList` 的袋内顺序）。

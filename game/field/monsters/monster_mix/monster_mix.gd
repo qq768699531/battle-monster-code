@@ -71,7 +71,6 @@ var _primary_home := 0.0
 var _secondary_home := 0.0
 var _result_anim_started := false
 var _effect_finished := false
-var _result_tween: Tween
 
 @onready var stone_cell: ItemCell = $Body/StoneCell
 @onready var _mix_footer: Control = $Body/MixFooter
@@ -151,8 +150,7 @@ func handle_key(key: String) -> bool:
 		_:
 			# 子状态 4／5：`-16`／`-5` 都只回子状态 0。
 			if key == "Enter" or key == "Space" or key == "Escape" or key == "Backspace":
-				if _result_tween != null and _result_tween.is_valid():
-					_result_tween.kill()
+				_stop_result_animation()
 				_stop_screen_shake()
 				sub_state = Phase.MONSTER
 				cursor = 0
@@ -625,7 +623,7 @@ func _refresh_portraits() -> void:
 		_effect_finished = false
 		var outcome: Control = %Outcome
 		var merged_node: Node2D = %Portraits/Merged
-		_result_tween = _animate_result(circle, merged_node, outcome, 141.0)
+		_animate_result(circle, merged_node, outcome, 141.0)
 		if sub_state == Phase.SUCCEEDED:
 			_shake_screen()
 	var merged: Node2D = %Portraits/Merged

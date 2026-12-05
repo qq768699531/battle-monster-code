@@ -65,7 +65,6 @@ var choice := Choice.ITEM
 var selected_super := false
 ## `ItemData.selected_enchant_item_1` 的定义号，−1 表示没选。
 var orb_index := -1
-var _result_tween: Tween
 
 ## 整组挂入内框，保留动画关键帧和结果缓动所使用的页面坐标。
 @onready var ring: Sprite2D = $Body/Display/Ring
@@ -270,8 +269,7 @@ func _effect_finished() -> void:
 func _reset_animation() -> void:
 	$RunPlayer.stop()
 	_stop_screen_shake()
-	if _result_tween != null and _result_tween.is_valid():
-		_result_tween.kill()
+	_stop_result_animation()
 	%Ring.position.x = 142.0
 	ring.rotation = 0.0
 	%Portrait.position.x = 142.0
@@ -341,7 +339,7 @@ func _resolve() -> void:
 	_play_result_effect(result_effect, success)
 	if success:
 		_shake_screen()
-	_result_tween = _animate_result(%Ring, %Portrait,
+	_animate_result(%Ring, %Portrait,
 		%Outcome, 142.0)
 
 

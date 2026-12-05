@@ -1,0 +1,56 @@
+[gd_resource type="AnimationLibrary" load_steps=3 format=3]
+
+[sub_resource type="Animation" id="Shake"]
+resource_name = "shake"
+length = 0.245
+step = 0.035
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:work_shake_offset")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.035, 0.07, 0.105, 0.14, 0.175, 0.21, 0.245),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(2, -1), Vector2(-2, 1), Vector2(1, 2), Vector2(-1, -2), Vector2(2, 1), Vector2(-1, 1), Vector2(0, 0)]
+}
+
+[sub_resource type="Animation" id="Result"]
+resource_name = "result"
+length = 0.52
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:work_position_weight")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.48, 0.52),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath(".:work_alpha")
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.52),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath(".:work_outcome_scale")
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.52),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0.9, 0.9), Vector2(1, 1), Vector2(1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath(".:work_portrait_weight")
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.24, 0.52),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0]
+}
+
+[resource]
+_data = {
+&"shake": SubResource("Shake"),
+&"result": SubResource("Result")
+}
