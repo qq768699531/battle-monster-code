@@ -19,7 +19,9 @@ var host: Control
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	var content: Control = $Body
+	window.set_content(content)
+	window.set_body_content(content)
 	host = get_parent()
 	_on_phase_changed(window.phase)
 

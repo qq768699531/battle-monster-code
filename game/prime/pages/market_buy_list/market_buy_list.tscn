@@ -30,7 +30,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "精灵市场 - 列表"
 
-[node name="SortPrice" parent="Bounds" instance=ExtResource("4")]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="SortPrice" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 13.0
 offset_top = 22.0
@@ -38,7 +50,7 @@ offset_right = 63.0
 offset_bottom = 43.0
 mouse_filter = 2
 
-[node name="Label" parent="Bounds/SortPrice" instance=ExtResource("5")]
+[node name="Label" parent="Bounds/BodyClip/Body/SortPrice" instance=ExtResource("5")]
 layout_mode = 0
 offset_top = 6.0
 offset_right = 50.0
@@ -47,7 +59,7 @@ mouse_filter = 2
 horizontal_alignment = 1
 text = "价格序"
 
-[node name="SortLevel" parent="Bounds" instance=ExtResource("4")]
+[node name="SortLevel" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 65.0
 offset_top = 22.0
@@ -55,7 +67,7 @@ offset_right = 115.0
 offset_bottom = 43.0
 mouse_filter = 2
 
-[node name="Label" parent="Bounds/SortLevel" instance=ExtResource("5")]
+[node name="Label" parent="Bounds/BodyClip/Body/SortLevel" instance=ExtResource("5")]
 layout_mode = 0
 offset_top = 6.0
 offset_right = 50.0
@@ -64,7 +76,7 @@ mouse_filter = 2
 horizontal_alignment = 1
 text = "等级顺序"
 
-[node name="Inner" parent="Bounds" instance=ExtResource("4")]
+[node name="Inner" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 45.0
@@ -73,7 +85,7 @@ offset_bottom = 174.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="RowsClip" type="Control" parent="Bounds"]
+[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body"]
 clip_contents = true
 layout_mode = 0
 offset_left = 12.0
@@ -82,13 +94,13 @@ offset_right = 203.0
 offset_bottom = 172.0
 mouse_filter = 2
 
-[node name="Rows" type="Control" parent="Bounds/RowsClip"]
+[node name="Rows" type="Control" parent="Bounds/BodyClip/Body/RowsClip"]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 mouse_filter = 2
 
-[node name="Scrollbar" parent="Bounds" instance=ExtResource("8")]
+[node name="Scrollbar" parent="Bounds/BodyClip/Body" instance=ExtResource("8")]
 layout_mode = 0
 mouse_filter = 2
 offset_left = 204.0
@@ -96,7 +108,7 @@ offset_top = 48.0
 offset_right = 217.0
 offset_bottom = 171.0
 
-[node name="Empty" parent="Bounds" instance=ExtResource("5")]
+[node name="Empty" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 23.0
 offset_top = 58.0
@@ -105,7 +117,7 @@ offset_bottom = 68.0
 mouse_filter = 2
 text = "没有出售中的精灵球."
 
-[node name="PageBox" parent="Bounds" instance=ExtResource("4")]
+[node name="PageBox" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 34.0
 offset_top = 176.0
@@ -113,7 +125,7 @@ offset_right = 84.0
 offset_bottom = 194.0
 mouse_filter = 2
 
-[node name="PageText" parent="Bounds" instance=ExtResource("5")]
+[node name="PageText" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 34.0
 offset_top = 180.0
@@ -123,7 +135,7 @@ mouse_filter = 2
 horizontal_alignment = 1
 text = "1/1"
 
-[node name="MoneyBox" parent="Bounds" instance=ExtResource("4")]
+[node name="MoneyBox" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 124.0
 offset_top = 176.0
@@ -131,7 +143,7 @@ offset_right = 220.0
 offset_bottom = 194.0
 mouse_filter = 2
 
-[node name="Money" parent="Bounds" instance=ExtResource("5")]
+[node name="Money" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 124.0
 offset_top = 180.0
@@ -141,7 +153,7 @@ mouse_filter = 2
 horizontal_alignment = 2
 text = "0G"
 
-[node name="Previous" parent="Bounds" instance=ExtResource("5")]
+[node name="Previous" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 171.0
@@ -151,7 +163,7 @@ mouse_filter = 2
 horizontal_alignment = 1
 text = "<"
 
-[node name="Next" parent="Bounds" instance=ExtResource("5")]
+[node name="Next" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 74.0
 offset_top = 171.0

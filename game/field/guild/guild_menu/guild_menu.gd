@@ -28,10 +28,9 @@ func _ready() -> void:
 	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	super()
 	for index in range(ACTIONS.size()):
-		var card: Button = get_node("Window/Content/Body/Option%d" % index)
-		card.pressed.connect(_select.bind(index))
-	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
-	$Window/Content/Body/BackHit.pressed.connect(close)
+		_card(index).pressed.connect(_select.bind(index))
+	%AcceptHit.pressed.connect(_confirm)
+	%BackHit.pressed.connect(close)
 
 
 ## `position` = 进入本页时的 transition 参数（原生 6→6 时由任务／资料页带回来）。
@@ -40,8 +39,8 @@ func present(assets: Node, position: int = 0) -> void:
 	cursor = clampi(position, 0, ACTIONS.size() - 1)
 	_closing = false
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_LIST_TITLE))
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	_render()
 	show()
 	window.open_window()

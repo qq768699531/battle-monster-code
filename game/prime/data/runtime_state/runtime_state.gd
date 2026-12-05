@@ -2,6 +2,7 @@ extends RefCounted
 ## Prime 运行时状态的基类（设置、提示、输入等共享字段）。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 const LOGO := C.LOGO
 const INIT := C.INIT
 const NOT_MEM := C.NOT_MEM
@@ -169,11 +170,17 @@ var network_battle_stats: Dictionary:
 	set(value): battle_zone_runtime.network_battle_stats = value
 
 ## 相位计时（秒）：每段动画从 ±1 相位开始计时，按 `PHASE_STEP_S` 走一步。
-var _window_state := 0
+var _window_state := WindowPhase.HIDDEN
 var _modal_state := 0
 var _window_time_s := 0.0
 var _modal_time_s := 0.0
 const PHASE_STEP_S := FramePacing.NATIVE_FRAME_SECONDS
+
+
+func window_phase_fraction() -> float:
+	if _window_state == WindowPhase.HIDDEN or absi(_window_state) >= WindowPhase.STABLE:
+		return 0.0
+	return clampf(_window_time_s / PHASE_STEP_S - float(absi(_window_state) - WindowPhase.BAR_FADED), 0.0, 1.0)
 
 ## 模态框收框相位（−4）只在这里归零，由 `tick` 在跑完全部页的 `run()` 之后调用。
 ## 各页在自己的 `run()` 里看到 −4 时只清自己的子状态（存档页的 `slot_substate`、未知岛的
@@ -187,9 +194,10 @@ func close_modal_phase() -> void:
 ## 每帧推进窗口／模态框／栏位弹跳的相位：相位由秒数算出来，不按逻辑帧数累加。
 func advance_phases(delta: float) -> void:
 	_window_time_s += delta
-	if _window_state != 0 and absi(_window_state) < 4:
-		var window_step := clampi(1 + int(_window_time_s / PHASE_STEP_S), 1, 4)
-		_window_state = window_step if _window_state > 0 else -window_step
+	if _window_state != WindowPhase.HIDDEN and absi(_window_state) < WindowPhase.STABLE:
+		var window_step := clampi(WindowPhase.BAR_FADED + int(_window_time_s / PHASE_STEP_S),
+			WindowPhase.BAR_FADED, WindowPhase.STABLE)
+		_window_state = window_step if _window_state > WindowPhase.HIDDEN else -window_step
 	_modal_time_s += delta
 	if _modal_state != 0 and absi(_modal_state) < 4:
 		var modal_step := clampi(1 + int(_modal_time_s / PHASE_STEP_S), 1, 4)

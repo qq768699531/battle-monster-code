@@ -2,6 +2,7 @@ extends Node2D
 ## 存档槽选择展示层。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -16,18 +17,21 @@ var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
 @onready var _content: Control = $Content
 @onready var _title: Control = $Content/Title
-@onready var _names: Node = $Content/Names
+@onready var _names: Node2D = $Content/Names
 @onready var _accept: Control = $Content/Accept
 @onready var _back: Control = $Content/Back
 @onready var _extra: Control = $Content/Extra
 @onready var _slot_details: Array[Node2D] = [$Content/Card0, $Content/Card1]
 @onready var _title_origin: Vector2 = _title.position
-@onready var _footer_origins: Array[Vector2] = [_accept.position, _back.position]
+@onready var _extra_origin: Vector2 = _extra.position
 static var _scene_geometry: Dictionary = {}
 
 
 func _ready() -> void:
 	$Window.set_content(_content)
+	$Window.set_body_content(_names)
+	for card: Node2D in _slot_details:
+		$Window.set_body_content(card)
 
 
 static func geometry() -> Dictionary:
@@ -46,13 +50,13 @@ static func geometry() -> Dictionary:
 
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.get("slot_substate", 0) != 0 or paint.window_state not in [-1, 2, 3, 4]:
+	if paint.get("slot_substate", 0) != 0 or paint.window_state != WindowPhase.STABLE:
 		return result
 	for index in range(2):
 		var card := _slot_details[index].get_node("Hit") as Control
 		result.append(UI._region(TouchCode.Key.OK if index == paint.save_slot_selected else (TouchCode.Pad.UP if index == 0 else TouchCode.Pad.DOWN),
 			Rect2i(card.get_global_rect())))
-	if paint.window_state == 4:
+	if paint.window_state == WindowPhase.STABLE:
 		result.append(UI._region(TouchCode.Key.OK, footer_rect(TouchCode.Key.OK)))
 		result.append(UI._region(TouchCode.Key.BACK, footer_rect(TouchCode.Key.BACK)))
 		if paint.save_slots[paint.save_slot_selected]:
@@ -120,26 +124,28 @@ func present(paint: Dictionary) -> void:
 		_last_selected = -1
 		return
 	_portraits_released = false
-	var state: int = paint.get("window_state", 4)
-	var rect := UI.box4_window_rect(_frame_rect, state)
-	$Window.visible = state not in [0, -4]
-	if $Window.visible:
-		$Window.phase = state
-		$Window.sync_phase_visibility()
-		$Window.set_chrome_alpha(UI.phase_alpha(state))
-	_title.visible = state != -4
+	var state: int = paint.get("window_state", WindowPhase.STABLE)
+	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
+	$Window.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)))
+	var rect: Rect2 = $Window.window_rect()
+	var discrete_rect := UI.box4_window_rect(_frame_rect, state)
+	var positions: Array = paint.slot_positions.duplicate()
+	for index in range(positions.size()):
+		positions[index] = Vector2(positions[index]) - Vector2(discrete_rect.position - _frame_rect.position)
+	var adjusted_paint := paint.duplicate()
+	adjusted_paint.slot_positions = positions
+	_title.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	_title.text = _text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START)
-	_title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	_title.modulate.a = UI.phase_alpha(state)
-	var details_visible := (saving and state in UI.BODY_PHASES) or (network and state in [3, 4])
+	_title.position = _title_origin
+	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	_names.visible = details_visible
 	if details_visible:
-		_names.present(paint)
+		_names.present(adjusted_paint)
 	for index in range(2):
 		var details = _slot_details[index]
 		details.visible = details_visible
 		if details_visible:
-			details.position = paint.slot_positions[index]
+			details.position = positions[index] - Vector2(_frame_rect.position)
 			var progress: Dictionary = slot_progress[index] if index < slot_progress.size() else {}
 			var card := slot_card_data(progress) if not progress.is_empty() else {}
 			details.present(bool(paint.save_slots[index]), index == paint.save_slot_selected, card, progress)
@@ -148,12 +154,10 @@ func present(paint: Dictionary) -> void:
 		if selected != _last_selected:
 			_last_selected = selected
 			_slot_details[selected].play_bounce()
-	_accept.visible = state == 4
-	_back.visible = state == 4
-	_extra.visible = saving and state == 4 and paint.save_slots[paint.save_slot_selected]
-	for index in range(2):
-		var footer := _accept if index == 0 else _back
-		footer.position = _footer_origins[index] + Vector2(0, rect.end.y - _frame_rect.end.y)
+	_accept.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
+	_back.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
+	_extra.visible = saving and state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED] and paint.save_slots[paint.save_slot_selected]
+	_extra.position.y = _extra_origin.y + rect.size.y - _frame_rect.size.y
 
 
 func _release_portraits() -> void:

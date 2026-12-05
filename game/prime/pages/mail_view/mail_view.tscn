@@ -57,7 +57,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "赠送精灵球"
 
-[node name="Backdrop" parent="FormBounds" instance=ExtResource("panel")]
+[node name="BodyClip" type="Control" parent="FormBounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="FormBounds/BodyClip"]
+offset_right = 209.0
+offset_bottom = 180.0
+mouse_filter = 2
+
+[node name="Backdrop" parent="FormBounds/BodyClip/Body" instance=ExtResource("panel")]
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
@@ -65,7 +77,7 @@ offset_bottom = 160.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="FormBounds" instance=ExtResource("field")]
+[node name="RecipientBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
@@ -74,7 +86,7 @@ mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="BallBox" parent="FormBounds" instance=ExtResource("field")]
+[node name="BallBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
@@ -83,14 +95,14 @@ mouse_filter = 2
 caption = "精灵球"
 content_type = 3
 
-[node name="BallDetails" parent="FormBounds" instance=ExtResource("summary")]
+[node name="BallDetails" parent="FormBounds/BodyClip/Body" instance=ExtResource("summary")]
 offset_left = 63.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
 mouse_filter = 2
 
-[node name="PriceBox" parent="FormBounds" instance=ExtResource("field")]
+[node name="PriceBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 100.0
 offset_right = 197.0
@@ -99,7 +111,7 @@ mouse_filter = 2
 caption = "要求付款"
 content_type = 2
 
-[node name="SendButton" parent="FormBounds" instance=ExtResource("send_button")]
+[node name="SendButton" parent="FormBounds/BodyClip/Body" instance=ExtResource("send_button")]
 offset_left = 147.0
 offset_top = 132.0
 offset_right = 196.0
@@ -132,7 +144,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "赠送金币"
 
-[node name="Backdrop" parent="MoneyBounds" instance=ExtResource("panel")]
+[node name="BodyClip" type="Control" parent="MoneyBounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="MoneyBounds/BodyClip"]
+offset_right = 209.0
+offset_bottom = 141.0
+mouse_filter = 2
+
+[node name="Backdrop" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("panel")]
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
@@ -140,7 +164,7 @@ offset_bottom = 119.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="MoneyBounds" instance=ExtResource("field")]
+[node name="RecipientBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
@@ -149,7 +173,7 @@ mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="AmountBox" parent="MoneyBounds" instance=ExtResource("field")]
+[node name="AmountBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
@@ -158,7 +182,7 @@ mouse_filter = 2
 caption = "金币"
 content_type = 2
 
-[node name="BalanceBox" parent="MoneyBounds" instance=ExtResource("field")]
+[node name="BalanceBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 92.0
 offset_right = 142.0
@@ -166,7 +190,7 @@ offset_bottom = 114.0
 mouse_filter = 2
 caption = "持有金币"
 
-[node name="SendButton" parent="MoneyBounds" instance=ExtResource("send_button")]
+[node name="SendButton" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("send_button")]
 offset_left = 147.0
 offset_top = 92.0
 offset_right = 196.0
@@ -198,7 +222,19 @@ anchor_right = 0.5
 offset_top = 11.0
 offset_bottom = 11.0
 
-[node name="Backdrop" parent="GiftBounds" instance=ExtResource("panel")]
+[node name="BodyClip" type="Control" parent="GiftBounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="GiftBounds/BodyClip"]
+offset_right = 209.0
+offset_bottom = 149.0
+mouse_filter = 2
+
+[node name="Backdrop" parent="GiftBounds/BodyClip/Body" instance=ExtResource("panel")]
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
@@ -206,7 +242,7 @@ offset_bottom = 127.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="GiftBounds" instance=ExtResource("field")]
+[node name="RecipientBox" parent="GiftBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
@@ -215,7 +251,7 @@ mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="ItemBox" parent="GiftBounds" instance=ExtResource("field")]
+[node name="ItemBox" parent="GiftBounds/BodyClip/Body" instance=ExtResource("field")]
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
@@ -224,28 +260,28 @@ mouse_filter = 2
 caption = "道具"
 content_type = 4
 
-[node name="ItemDetails" type="Control" parent="GiftBounds"]
+[node name="ItemDetails" type="Control" parent="GiftBounds/BodyClip/Body"]
 offset_left = 63.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
 mouse_filter = 2
 
-[node name="Icon" parent="GiftBounds/ItemDetails" instance=ExtResource("item_cell")]
+[node name="Icon" parent="GiftBounds/BodyClip/Body/ItemDetails" instance=ExtResource("item_cell")]
 offset_left = 1.0
 offset_top = 2.0
 offset_right = 31.0
 offset_bottom = 32.0
 mouse_filter = 2
 
-[node name="Name" parent="GiftBounds/ItemDetails" instance=ExtResource("label")]
+[node name="Name" parent="GiftBounds/BodyClip/Body/ItemDetails" instance=ExtResource("label")]
 offset_left = 34.0
 offset_top = 12.0
 offset_right = 133.0
 offset_bottom = 22.0
 mouse_filter = 2
 
-[node name="SendButton" parent="GiftBounds" instance=ExtResource("send_button")]
+[node name="SendButton" parent="GiftBounds/BodyClip/Body" instance=ExtResource("send_button")]
 offset_left = 147.0
 offset_top = 100.0
 offset_right = 196.0
@@ -277,7 +313,19 @@ anchor_right = 0.5
 offset_top = 11.0
 offset_bottom = 11.0
 
-[node name="Backdrop" parent="InboxBounds" instance=ExtResource("panel")]
+[node name="BodyClip" type="Control" parent="InboxBounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="InboxBounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 226.0
+mouse_filter = 2
+
+[node name="Backdrop" parent="InboxBounds/BodyClip/Body" instance=ExtResource("panel")]
 offset_left = 8.0
 offset_top = 23.0
 offset_right = 220.0
@@ -285,7 +333,7 @@ offset_bottom = 207.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="Rows" type="VBoxContainer" parent="InboxBounds"]
+[node name="Rows" type="VBoxContainer" parent="InboxBounds/BodyClip/Body"]
 offset_left = 13.0
 offset_top = 26.0
 offset_right = 202.0
@@ -293,22 +341,22 @@ offset_bottom = 204.0
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row1" parent="InboxBounds/Rows" instance=ExtResource("gift_row")]
+[node name="Row1" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row2" parent="InboxBounds/Rows" instance=ExtResource("gift_row")]
+[node name="Row2" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row3" parent="InboxBounds/Rows" instance=ExtResource("gift_row")]
+[node name="Row3" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row4" parent="InboxBounds/Rows" instance=ExtResource("gift_row")]
+[node name="Row4" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row5" parent="InboxBounds/Rows" instance=ExtResource("gift_row")]
+[node name="Row5" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Empty" parent="InboxBounds" instance=ExtResource("label")]
+[node name="Empty" parent="InboxBounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 23.0
 offset_top = 36.0
 offset_right = 195.0
@@ -316,7 +364,7 @@ offset_bottom = 48.0
 mouse_filter = 2
 horizontal_alignment = 0
 
-[node name="Quarantine" parent="InboxBounds" instance=ExtResource("label")]
+[node name="Quarantine" parent="InboxBounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 23.0
 offset_top = 50.0
 offset_right = 195.0
@@ -324,7 +372,7 @@ offset_bottom = 62.0
 mouse_filter = 2
 horizontal_alignment = 0
 
-[node name="Scrollbar" parent="InboxBounds" instance=ExtResource("scrollbar")]
+[node name="Scrollbar" parent="InboxBounds/BodyClip/Body" instance=ExtResource("scrollbar")]
 offset_left = 204.0
 offset_top = 26.0
 offset_right = 217.0
@@ -372,7 +420,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "邮箱"
 
-[node name="Buttons" type="VBoxContainer" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 208.0
+mouse_filter = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Bounds/BodyClip/Body"]
 layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
@@ -383,7 +443,7 @@ offset_bottom = 167.0
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="SendBall" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="SendBall" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
@@ -391,56 +451,56 @@ idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "赠送精灵球"
 selected = true
 
-[node name="SendCoins" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="SendCoins" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "赠送金币"
 
-[node name="SendGift" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="SendGift" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "赠送礼物"
 
-[node name="ReceiveItems" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="ReceiveItems" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "接受道具"
 
-[node name="IdPad" parent="Bounds" instance=ExtResource("pad")]
+[node name="IdPad" parent="Bounds/BodyClip/Body" instance=ExtResource("pad")]
 visible = false
 offset_left = 8.0
 offset_top = 25.0
 offset_right = 220.0
 offset_bottom = 169.0
 
-[node name="Prompt" parent="Bounds" instance=ExtResource("label")]
+[node name="Prompt" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 10.0
 offset_top = 27.0
 offset_right = 218.0
 offset_bottom = 39.0
 horizontal_alignment = 1
 
-[node name="InputText" parent="Bounds" instance=ExtResource("label")]
+[node name="InputText" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 10.0
 offset_top = 174.0
 offset_right = 218.0
 offset_bottom = 186.0
 horizontal_alignment = 1
 
-[node name="Detail" parent="Bounds" instance=ExtResource("label")]
+[node name="Detail" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 10.0
 offset_top = 65.0
 offset_right = 218.0
 offset_bottom = 77.0
 horizontal_alignment = 1
 
-[node name="Cost" parent="Bounds" instance=ExtResource("label")]
+[node name="Cost" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
 offset_left = 10.0
 offset_top = 90.0
 offset_right = 218.0

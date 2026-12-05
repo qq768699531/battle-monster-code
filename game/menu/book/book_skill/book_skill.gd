@@ -1,6 +1,7 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var body: Control = $Body
 
 ## 原生 `Game_Book_Skill`（GAME_STATE_BOOK_SKILL）：228×227 窗口。
 ##
@@ -40,10 +41,15 @@ var _desc_age := 0.0
 
 
 func _ready() -> void:
-	window.set_content($Body)
-	$Window/Content/Body/Grid.focused.connect(_on_slot_focused)
-	$Window/Content/Body/Grid.activated.connect(_on_slot_focused)
-	$Window/Content/Body/BackHit.pressed.connect(_back)
+	window.set_content(body)
+	var footer: Array[Node] = [
+		%Accept, %Back,
+		%AcceptHit, %BackHit,
+	]
+	window.set_body_children(body, footer)
+	%Grid.focused.connect(_on_slot_focused)
+	%Grid.activated.connect(_on_slot_focused)
+	%BackHit.pressed.connect(_back)
 
 
 func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void:
@@ -54,9 +60,9 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_count = mini(catalog.passives.size(), Book.SKILL_SLOTS)
 	_load_frames()
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	$Window/Content/Body/Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	cursor = 0
 	scroll = 0
 	_render()
@@ -89,7 +95,7 @@ func handle_key(key: String) -> bool:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var clip: Control = $Window/Content/Body/Detail/DescClip
+	var clip: Control = %Detail/DescClip
 	if _desc_width <= 0.0:
 		return
 	_desc_age += delta
@@ -120,14 +126,14 @@ func _load_frames() -> void:
 
 func _render() -> void:
 	var slots := Book.skill_cursor_slots(_count)
-	$Window/Content/Body/Grid.cell_frames = _cell_frames
-	$Window/Content/Body/Grid.set_rows(CELL_ROWS)
-	$Window/Content/Body/Grid.focus_enabled = true
+	%Grid.cell_frames = _cell_frames
+	%Grid.set_rows(CELL_ROWS)
+	%Grid.focus_enabled = true
 	var entries: Array = []
 	for index in range(_count):
 		entries.append(index if Book.contains(_knowledge, Book.BOOK_SKILLS, index) else null)
-	$Window/Content/Body/Grid.bind(entries, slots, _describe_slot)
-	$Window/Content/Body/Grid.set_cursor(cursor)
+	%Grid.bind(entries, slots, _describe_slot)
+	%Grid.set_cursor(cursor)
 	_render_detail()
 
 
@@ -150,7 +156,7 @@ func _describe_slot(index: int, _slot: int) -> Dictionary:
 
 
 func _render_detail() -> void:
-	var detail: Control = $Window/Content/Body/Detail
+	var detail: Control = %Detail
 	var found := cursor < _count and Book.contains(_knowledge, Book.BOOK_SKILLS, cursor)
 	detail.get_node("Number").present("%03d" % (cursor + 1 if found else 0))
 	var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, cursor)) \

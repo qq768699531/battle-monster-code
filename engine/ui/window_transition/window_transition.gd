@@ -3,11 +3,8 @@ extends Control
 ## 窗口开合动画的播放与状态恢复。
 ##
 ## `Content`、`Bounds/Body`、`Bounds/Footer`、`Bounds/Interior` 的显隐挂在 `open`／`close` 动画轨道上，
-## 按原生
-## `Menu_win_Box4_DrawWindow` 的分相：相位 1／2（条形，只画 `header_height + 6` 高的条）只留
-## 窗框，相位 3（`y-6`、`height+12` 的条文）起才画标题、正文框、页脚与正文（原生各页 `Draw` 的
-## `0xC4` 掩码 = 相位 -1／3／4，`0x33` = 相位 -3／-2／1／2 只画条），关窗时相位 -1 还在、-2 起收起。
-## 相位 4 只是稳态帧，不是正文的起点。
+## 相位 1／2 是条形，3 是展开过冲，4 是稳态。开合时保留窗框、标题、正文和页脚，
+## 并裁切到当前窗口矩形；几何与透明度在相位间用对称正弦缓动，关闭时逆向播放。
 ##
 ## `Bounds/Interior` 给「要在整个 `Bounds` 上铺满、但只在窗口展开后才该出现」的页内底板用：
 ## 原生这段是 `Menu_win_Box4_Draw` 条形阶段不画的那块正文填充。窗框（`Bounds/Outline`）与
@@ -19,6 +16,7 @@ signal phase_changed(value: int)
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
+const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 窗框种类：原生 `Menu_win_Box4_DrawWindow@0x4F82C`（带头部白条／标题／页脚，正文窗）与
 ## `Menu_win_Box2_DrawWindow@0x4ADE8`（只有 `Menu_win_Box2_Draw@0x4AD78` 三层描边＋填充的
@@ -33,6 +31,7 @@ enum BoxKind {
 ## `n4 & 0x44`（相位 3／-1）画 `y-6`、`height+12` 的条文，`n4 & 0x80`（相位 4）画稳态全窗；
 ## 相位 1 与 -3 先 `JC_grpSetMODE(GRP_MODE_ALPHA, 128)`。|相位| > 3 起不再绘制。
 enum BoxPhase {
+	HIDDEN = 0,
 	BAR_FADED = 1,
 	BAR = 2,
 	BODY = 3,
@@ -84,7 +83,16 @@ const BOX4_CHROME_NODES := [
 	set(value):
 		window_size = value
 		if is_node_ready():
+			var previous_position := _normal_rect.position
 			_normal_rect = _base_rect()
+			if not content_follows_window:
+				var offset := Vector2(previous_position - _normal_rect.position)
+				for node: CanvasItem in $Content.get_children():
+					if node != $Content/BodyClip and (node is Control or node is Node2D):
+						node.position += offset
+				for node: CanvasItem in $Content/BodyClip.get_children():
+					if node is Control or node is Node2D:
+						node.position += offset
 			_apply_geometry()
 @export var phase := BoxPhase.STABLE:
 	set(value):
@@ -109,11 +117,32 @@ const BOX4_CHROME_NODES := [
 ## 开合动画播放倍率；默认保持原生逐相位时长，页面可按表现需求单独调整。
 @export_range(0.1, 10.0, 0.1) var transition_speed := 1.0
 
+var geometry_phase := float(BoxPhase.STABLE):
+	set(value):
+		geometry_phase = value
+		if is_node_ready():
+			var start := floori(absf(value))
+			var end := mini(start + 1, -BoxPhase.CLOSING_FADED if value < 0.0 else BoxPhase.STABLE)
+			var sign := -1 if value < 0.0 else 1
+			var first := Rect2(_rect_for_state(start * sign))
+			var second := Rect2(_rect_for_state(end * sign))
+			var fraction := _sine_ease(absf(value) - float(start))
+			_apply_rect(Rect2(first.position.lerp(second.position, fraction),
+				first.size.lerp(second.size, fraction)))
+
+var transition_alpha := 1.0:
+	set(value):
+		transition_alpha = value
+		if is_node_ready():
+			set_chrome_alpha(_sine_alpha(value))
+
 var _normal_rect: Rect2i
+var _current_rect: Rect2
 ## Box4 稳态下场景自己声明的构件显隐与页脚颜色（见 `BOX4_CHROME_NODES`）。
 var _box4_chrome_visible: Dictionary = {}
 var _box4_title_visible: bool
 var _box4_footer_color: Color
+var _content_footers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -121,6 +150,7 @@ func _ready() -> void:
 	_normal_rect = _base_rect()
 	_box4_title_visible = $Bounds/Title.visible
 	_box4_footer_color = $Bounds/Footer.color
+	$Content/BodyClip.offset_bottom = $Bounds/Body.offset_bottom
 	for path: String in BOX4_CHROME_NODES:
 		_box4_chrome_visible[path] = (get_node(path) as Control).visible
 	$AnimationPlayer.animation_finished.connect(_finished)
@@ -137,7 +167,7 @@ func _notification(what: int) -> void:
 ## 窗口契约：管理器只认这三个方法，不认具体窗类。
 ## 相位 0／-4 是「一点窗框都不画」，即使节点还可见也不算开着。
 func window_open() -> bool:
-	return is_inside_tree() and is_visible_in_tree() and phase != 0 and phase != BoxPhase.CLOSED
+	return is_inside_tree() and is_visible_in_tree() and phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
 
 
 ## 原生 `Menu_win_Box4_DrawWindow` 是页窗口、`Menu_win_Box2_DrawWindow` 是确认框：
@@ -176,6 +206,54 @@ func set_title(value: String) -> void:
 ## 窗框整体透明度（设置页按相位淡入淡出）：组件参数，页面不改 Bounds。
 func set_chrome_alpha(alpha: float) -> void:
 	$Bounds.modulate.a = alpha
+	$Content.modulate.a = alpha
+
+
+static func _sine_ease(value: float) -> float:
+	return Tween.interpolate_value(0.0, 1.0, clampf(value, 0.0, 1.0), 1.0,
+		Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+
+
+static func _sine_alpha(value: float) -> float:
+	return lerpf(WindowGeometry.FADED_ALPHA, 1.0,
+		_sine_ease((value - WindowGeometry.FADED_ALPHA) / (1.0 - WindowGeometry.FADED_ALPHA)))
+
+
+## 外部状态机已有时钟时，采样同一场景动画，而不启动第二个窗口时钟。
+func present_timed_phase(state: int, fraction: float, apply_alpha := true) -> float:
+	phase = state
+	sync_phase_visibility()
+	var alpha := 1.0
+	if state != BoxPhase.HIDDEN and absi(state) < BoxPhase.STABLE:
+		var clip: Animation = $AnimationPlayer.get_animation("open" if state > BoxPhase.HIDDEN else "close")
+		var time := (float(absi(state) - 1) + clampf(fraction, 0.0, 1.0)) * clip.step
+		var geometry_track := clip.find_track(^".:geometry_phase", Animation.TYPE_VALUE)
+		var alpha_track := clip.find_track(^".:transition_alpha", Animation.TYPE_VALUE)
+		geometry_phase = float(clip.value_track_interpolate(geometry_track, time))
+		alpha = _sine_alpha(float(clip.value_track_interpolate(alpha_track, time)))
+	if apply_alpha:
+		set_chrome_alpha(alpha)
+	else:
+		set_chrome_alpha(1.0)
+	return alpha
+
+
+func window_rect() -> Rect2:
+	return _current_rect
+
+
+## 外置页面内容与窗框同级时，由窗口提供裁切矩形；内容自身的锚点决定各控件如何跟随。
+func fit_overlay(overlay: Control, body_clip: Control = null) -> void:
+	overlay.position = _current_rect.position
+	overlay.size = _current_rect.size
+	overlay.clip_contents = true
+	if body_clip != null:
+		body_clip.offset_bottom = $Bounds/Body.offset_bottom
+
+
+func fit_body_overlay(overlay: Control) -> void:
+	fit_overlay(overlay)
+	overlay.size.y = maxf(0.0, _current_rect.size.y + $Bounds/Body.offset_bottom)
 
 
 ## 标题区图标（世界地图/传送页）：组件参数，页面不再覆盖 Bounds 内部节点。
@@ -184,9 +262,60 @@ func set_title_icon(texture: Texture2D) -> void:
 	$Bounds/TitleIcon.visible = texture != null
 
 
-func set_content(node: Control) -> void:
+func set_content(node: CanvasItem) -> void:
 	if node.get_parent() != $Content:
+		var original_position := (get_global_transform().affine_inverse() * node.get_global_transform()).origin
+		var original_size: Vector2 = node.size if node is Control else Vector2.ZERO
 		node.reparent($Content, false)
+		if not content_follows_window:
+			if node is Control:
+				node.anchor_left = 0.0
+				node.anchor_top = 0.0
+				node.anchor_right = 0.0
+				node.anchor_bottom = 0.0
+				node.position = original_position - Vector2(_normal_rect.position)
+				node.size = original_size
+			elif node is Node2D:
+				node.position = original_position - Vector2(_normal_rect.position)
+			_register_footers(node)
+			_move_footers()
+
+
+## 正文单独裁切到内框下沿，标题与页脚仍由完整窗口区域裁切。
+func set_body_content(node: CanvasItem) -> void:
+	node.reparent($Content/BodyClip, true)
+
+
+## 正文与页脚共用容器时，只将正文子节点交给内框裁剪。
+func set_body_children(container: Control, footer: Array[Node]) -> void:
+	for child: CanvasItem in container.get_children():
+		if child not in footer:
+			set_body_content(child)
+
+
+func set_body_content_visible(value: bool) -> void:
+	$Content/BodyClip.visible = value
+
+
+func _register_footers(node: Node) -> void:
+	if node.get_script() == WindowFooter:
+		_content_footers[node] = {"offset": 0.0, "bottom": float(_normal_rect.end.y)}
+		return
+	if node != self and node.has_method("window_open"):
+		return
+	for child: Node in node.get_children():
+		_register_footers(child)
+
+
+func _move_footers() -> void:
+	for footer: Control in _content_footers.keys():
+		if not is_instance_valid(footer):
+			_content_footers.erase(footer)
+			continue
+		var tracking: Dictionary = _content_footers[footer]
+		var offset := _current_rect.size.y + float(_normal_rect.position.y) - float(tracking.bottom)
+		footer.position.y += offset - float(tracking.offset)
+		tracking.offset = offset
 
 
 func set_chrome_visible(value: bool) -> void:
@@ -225,45 +354,47 @@ func stop_transition() -> void:
 	phase = BoxPhase.STABLE
 	for node: Control in [$Bounds, $Content, $Bounds/Body, $Bounds/Footer, $Bounds/Interior]:
 		node.visible = true
-	$Bounds.modulate.a = 1.0
+	set_chrome_alpha(1.0)
 
 
 ## 宿主逐帧写相位（不播开合动画）时用：把动画轨道负责的显隐落回该相位应有的样子。
 ## `Content` 在场景里默认隐藏、只由 `open` 轨打开，所以只设 `phase` 不调这里的话，
 ## 窗框会画出来而正文整块不显示。播动画的页面不需要调。
 func sync_phase_visibility() -> void:
-	var body := phase in WindowGeometry.BODY_PHASES
-	$Bounds.visible = phase != BoxPhase.CLOSED
+	var body := phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
+	$Bounds.visible = body
 	$Content.visible = body
 	$Bounds/Body.visible = body
 	$Bounds/Footer.visible = body
 	$Bounds/Interior.visible = body
-	$Bounds.modulate.a = WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0
+	set_chrome_alpha(WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0)
 
 
 func _apply_geometry() -> void:
-	var rect := _rect_for_phase()
-	$Bounds.position = Vector2(rect.position)
-	$Bounds.size = Vector2(rect.size)
-	if content_follows_window:
-		$Content.anchor_right = 0.0
-		$Content.anchor_bottom = 0.0
-		$Content.position = Vector2(rect.position)
-		$Content.size = Vector2(rect.size)
+	_apply_rect(Rect2(_rect_for_state(phase)))
+
+
+func _apply_rect(rect: Rect2) -> void:
+	_current_rect = rect
+	$Bounds.position = rect.position
+	$Bounds.size = rect.size
+	$Content.position = rect.position
+	$Content.size = rect.size
+	_move_footers()
 	if kind == BoxKind.BOX2:
 		_apply_box2_chrome()
 	else:
 		_apply_box4_chrome()
 
 
-func _rect_for_phase() -> Rect2i:
+func _rect_for_state(state: int) -> Rect2i:
 	if kind == BoxKind.BOX2:
-		return WindowGeometry.box2_window_rect(_normal_rect, phase)
-	return WindowGeometry.box4_window_rect(_normal_rect, phase, collapsed_height)
+		return WindowGeometry.box2_window_rect(_normal_rect, state)
+	return WindowGeometry.box4_window_rect(_normal_rect, state, collapsed_height)
 
 
 ## 原生 `Menu_win_Box4_Draw`：头部白条 3 + header_height，正文两侧各留 side_width 白边，
-## 内侧再压 1 像素灰框与 1 像素黑底；条形相位只画条（无标题），正文相位（`0xC4` 掩码）才画标题。
+## 内侧再压 1 像素灰框与 1 像素黑底；标题跟随窗框并裁切在窗内。
 func _apply_box4_chrome() -> void:
 	var header_bottom := 3 + header_height
 	$Bounds/Header.offset_bottom = header_bottom
@@ -278,7 +409,7 @@ func _apply_box4_chrome() -> void:
 	$Bounds/Body/Right.offset_left = -side_width
 	for path: String in BOX4_CHROME_NODES:
 		(get_node(path) as Control).visible = _box4_chrome_visible[path]
-	$Bounds/Title.visible = _box4_title_visible and phase in WindowGeometry.BODY_PHASES
+	$Bounds/Title.visible = _box4_title_visible and phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
 	$Bounds/Footer.color = _box4_footer_color
 	$Bounds/Box2.visible = false
 

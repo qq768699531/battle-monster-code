@@ -47,13 +47,12 @@ func touch_rects(scene: int) -> Array[Rect2i]:
 
 func regions(paint: Dictionary, back: Rect2i) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.modal_state != 0 or paint.window_state not in UI.BODY_PHASES:
+	if paint.modal_state != 0 or paint.window_state != UI.WINDOW_PHASE.STABLE:
 		return result
 	var rects := touch_rects(paint.scene)
 	result.append(UI._region(TouchCode.Pad.LEFT, rects[0]))
 	result.append(UI._region(TouchCode.Pad.RIGHT, rects[1]))
-	if paint.window_state == 4:
-		result.append(UI._region(TouchCode.Key.BACK, back))
+	result.append(UI._region(TouchCode.Key.BACK, back))
 	if paint.page.lines.size() > int(get_meta("visible_lines")) and not (paint.scene == 14 and paint.page_index == 2):
 		result.append(UI._region(TouchCode.Pad.UP, rects[2]))
 		result.append(UI._region(TouchCode.Pad.DOWN, rects[3]))

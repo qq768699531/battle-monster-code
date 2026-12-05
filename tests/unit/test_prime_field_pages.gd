@@ -99,6 +99,37 @@ func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 		entry._field.menu_view.help_open], [false, true, false])
 
 
+func test_save_and_help_windows_share_continuous_frame_motion() -> void:
+	var entry := _entry()
+	entry._runtime.set_pages(Prime.METHOD, [{"title": "Help", "lines": ["text"]}])
+	entry._runtime.set_pages(Prime.INFO, [{"title": "Info", "lines": ["text"]}])
+	for page in [
+		{"scene": Prime.SAVE_SELECT, "path": "Slots/Window", "body": "Slots/Window/Content"},
+		{"scene": Prime.METHOD, "path": "TextPage/Frame", "body": "TextPage/Frame/Content/BodyClip/Body"},
+		{"scene": Prime.INFO, "path": "Info/Frame", "body": "Info/Frame/Content/BodyClip/Body"},
+	]:
+		entry._runtime.scene = page.scene
+		entry._runtime.window_state = 1
+		entry._render(entry._runtime.tick(0.05).paint)
+		var window: Control = entry._prime_view.get_node(page.path)
+		var start: float = window.window_rect().size.y
+		entry._render(entry._runtime.tick(0.025).paint)
+		var middle: float = window.window_rect().size.y
+		entry._render(entry._runtime.tick(0.025).paint)
+		var finish: float = window.window_rect().size.y
+		assert_almost_eq(middle, (start + finish) / 2.0, 0.01, page.path)
+		assert_eq(entry._runtime.window_state, 3, "插值不改变页面相位推进")
+		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
+			"正文在展开过程中随窗裁切")
+		entry._render(entry._runtime.tick(0.05).paint)
+		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
+			"开窗完成后显示正文")
+		entry._runtime.window_state = -1
+		entry._render(entry._runtime.tick(0.0).paint)
+		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
+			"关窗期间正文随窗裁切")
+
+
 func test_friend_account_accepts_keyboard_input() -> void:
 	var entry := _entry()
 	entry._field = null

@@ -53,6 +53,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 [node name="Subtitle" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 94.0
 offset_top = 33.0
@@ -70,6 +71,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("Outline")
 
 [node name="Grid" parent="Body" instance=ExtResource("grid")]
+unique_name_in_owner = true
 offset_left = 97.0
 offset_top = 52.0
 offset_right = 302.0
@@ -78,6 +80,7 @@ rows = 4
 cell_scene = ExtResource("cell")
 
 [node name="Detail" type="Panel" parent="Body"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 94.0
 offset_top = 183.0
@@ -139,18 +142,21 @@ layout_mode = 0
 offset_right = 202.0
 
 [node name="Accept" parent="Body" instance=ExtResource("footer_left")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
 offset_top = 218.0
 offset_right = 132.0
 offset_bottom = 230.0
 [node name="Back" parent="Body" instance=ExtResource("footer_right")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 268.0
 offset_top = 218.0
 offset_right = 310.0
 offset_bottom = 230.0
 [node name="AcceptHit" type="Button" parent="Body"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
 offset_top = 218.0
@@ -162,6 +168,7 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 [node name="BackHit" type="Button" parent="Body"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 268.0
 offset_top = 218.0

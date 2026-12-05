@@ -80,7 +80,9 @@ var _closing_confirm := false
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	var body: Control = $Body
+	window.set_content(body)
+	window.set_body_content(body)
 	_catalog = AssetCatalog.load_gameplay_catalog()
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
@@ -138,11 +140,9 @@ func select(index: int) -> void:
 	_render_mastery()
 
 
-## 窗相位：复用方按自己的 `window_state` 逐帧写开合，不调 open_window。
-## 开合动画负责的 `Content`／正文／页脚显隐要自己落回去（否则窗框出来了、正文整块不显示）。
-func set_phase(value: int) -> void:
-	window.phase = value
-	window.call("sync_phase_visibility")
+## 复用方按自己的时钟采样公共窗口动画，不启动第二个时钟。
+func set_phase(value: int, fraction := 0.0) -> void:
+	window.present_timed_phase(value, fraction)
 
 
 ## 只画不接输入：Prime 页的命中区统一由 `RegionButtons` 给，组件整棵子树必须 IGNORE，
@@ -263,13 +263,13 @@ func _confirm_key(keycode: int) -> bool:
 func _enter_mastery(choice: int) -> void:
 	window.window_size = MASTERY_WINDOW
 	window.set_title(AssetCatalog.text_message(Msg.SOURCE, title_message_id))
-	($Window/Content/Body/MasteryPage/Headline as Control).text = _mastery_headline()
+	($Window/Content/BodyClip/Body/MasteryPage/Headline as Control).text = _mastery_headline()
 	_selected = clampi(choice, 0, MASTERY_ROWS - 1)
 	_render_mastery()
 
 
 func _render_mastery() -> void:
-	($Window/Content/Body/MasteryPage/Notice as Control).text = _mastery_notice()
+	($Window/Content/BodyClip/Body/MasteryPage/Notice as Control).text = _mastery_notice()
 	for index in MASTERY_ROWS:
 		var slot: Control = _mastery_row(index)
 		var focused := index == _selected
@@ -381,6 +381,6 @@ func _confirm_finished(opened: bool) -> void:
 
 
 func _mastery_row(index: int) -> Control:
-	return $Window/Content/Body/MasteryPage.get_node("Row%d" % index) as Control
+	return $Window/Content/BodyClip/Body/MasteryPage.get_node("Row%d" % index) as Control
 
 

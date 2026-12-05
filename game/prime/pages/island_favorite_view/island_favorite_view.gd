@@ -27,12 +27,11 @@ const ROW_SIZE := Vector2i(189, 26)
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 
 
-@onready var add_row: Control = $Bounds/AddEntry
+@onready var add_row: Control = $Bounds/BodyClip/Body/AddEntry
 
 
 func _ready() -> void:
@@ -51,7 +50,7 @@ func configure(catalog: Object) -> bool:
 		last_error = "Unknown-island favorite sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
+	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.ISLAND_FAVORITE_EMPTY)
 	$Bounds/Title.text = _text(Msg.Id.ISLAND_FAVORITE_TITLE)
 	add_row.set_caption(_text(Msg.Id.ISLAND_ADD))
 	return true
@@ -84,7 +83,7 @@ static func row_rect(index: int) -> Rect2i:
 ## （原生 `EFC_mainTouchSET` 的 press_count 同理）。输入态用两侧的数字和确认键。
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if int(paint.get("window_state", 0)) != 4:
+	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	if paint.get("network_island_input", false):
 		return _input_regions()
@@ -132,27 +131,23 @@ static func _first_row(count: int, selected: int) -> int:
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_island_open", false) and \
 		int(paint.get("network_island_page", 0)) == 2 and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
 	var entries: Array = paint.get("network_island_favorites", [])
 	var selected := int(paint.get("network_island_favorite_selected", 0))
-	var content_visible := state in UI.BODY_PHASES
+	var content_visible := true
 	var input_open: bool = paint.get("network_island_input", false)
-	$Bounds/ListFrame.visible = content_visible
-	$Bounds/Empty.visible = content_visible and entries.is_empty()
-	$Bounds/Scrollbar.visible = content_visible and entries.size() > 1
-	$TouchNumberPad.visible = content_visible and input_open
+	$Bounds/BodyClip/Body/ListFrame.visible = content_visible
+	$Bounds/BodyClip/Body/Empty.visible = content_visible and entries.is_empty()
+	$Bounds/BodyClip/Body/Scrollbar.visible = content_visible and entries.size() > 1
+	$TouchNumberPad.visible = state == UI.WINDOW_PHASE.STABLE and input_open
 	var cursor := int(paint.get("network_island_input_cursor", 0))
 	$TouchNumberPad.set_cursor(9 if cursor == 10 else cursor,
 		$TouchNumberPad.visible and cursor not in [9, 11])
@@ -163,9 +158,9 @@ func present(paint: Dictionary) -> void:
 	add_row.visible = content_visible
 	add_row.present(IslandId.input_text(str(paint.get("network_island_input_text", ""))) \
 		if input_open else "", input_open)
-	$Bounds/Accept.visible = state == 4 and not input_open
-	$Bounds/Extra.visible = state == 4 and not input_open
-	$Bounds/Back.visible = state == 4 and not input_open
+	$Bounds/Accept.visible = not input_open
+	$Bounds/Extra.visible = not input_open
+	$Bounds/Back.visible = not input_open
 	_present_rows(entries, selected, content_visible, input_open)
 
 
@@ -181,7 +176,7 @@ func _present_rows(entries: Array, selected: int, content_visible: bool, input_o
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
 		row.present(entries[index + first], not input_open and index + first == selected)
 	if entries.size() > 1:
-		$Bounds/Scrollbar.set_page(first, entries.size())
+		$Bounds/BodyClip/Body/Scrollbar.set_page(first, entries.size())
 
 
 func _ensure_rows(count: int) -> void:

@@ -51,7 +51,8 @@ func layout_geometry() -> Dictionary:
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or int(paint.get("window_state", 0)) != 4:
+	if paint.get("network_market_waiting", false) or \
+			int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	if paint.get("network_market_sell_price_transitioning", false):
 		return result
@@ -84,20 +85,21 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
 		int(paint.get("network_market_page", 0)) == PAGE and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
 	picker.present(paint.get("network_market_progress", {}),
 		paint.get("network_market_sell_slots", []),
 		int(paint.get("network_market_sell_selected", 0)),
 		bool(paint.get("network_market_sell_equipment", false)),
-		state, _catalog.text_message(Msg.SOURCE, Msg.Id.MARKET_SELL_TITLE))
+		state, _catalog.text_message(Msg.SOURCE, Msg.Id.MARKET_SELL_TITLE),
+		float(paint.get("window_phase_fraction", 0.0)))
 	var price_open := bool(paint.get("network_market_sell_price_open", false))
 	var confirming := bool(paint.get("network_market_sell_confirming", false))
-	var content := state in UI.BODY_PHASES
+	var content := state == UI.WINDOW_PHASE.STABLE
 	if price_open:
 		price_dialog.present(int(paint.get("network_market_sell_price", 0)), not confirming,
 			int(paint.get("network_market_sell_confirm", 0)),

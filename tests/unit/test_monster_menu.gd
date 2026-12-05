@@ -19,7 +19,7 @@ func test_legacy_suite() -> void:
 
 	var rows: Array = []
 	for index in range(2):
-		rows.append(menu.get_node("Window/Content/Body/Option%d/Label" % index).text)
+		rows.append(menu.get_node("Window/Content/BodyClip/Option%d/Label" % index).text)
 	assert_true(rows == [assets.text_message(Msg.SOURCE, Msg.Id.MONSTER_MIX),
 		assets.text_message(Msg.SOURCE, Msg.Id.MONSTER_ENCHANT)] and int(menu.get("cursor")) == 0,
 		"Game_Monster_List_mPaint draws the fixed msg 103/104 rows and init leaves the cursor at 0")
@@ -31,7 +31,7 @@ func test_legacy_suite() -> void:
 		"-1 and -2 share the same (cursor + 1) % 2 expression, so two steps return to the first row")
 
 	# 行样式统一到通用 list_row：native_panel 底、2px 描边、选中亮蓝（设置页单行的样式）。
-	var panel: Control = menu.get_node("Window/Content/Body/Option0/Panel")
+	var panel: Control = menu.get_node("Window/Content/BodyClip/Option0/Panel")
 	assert_eq(panel.background_color, ROW_FILL, "行底色仍是 #0E1B2F")
 	assert_eq(panel.border_width, 2, "统一成 2px 描边")
 	assert_eq(panel.border_color, Color("#7ad0fa"), "选中行边框换成亮蓝")

@@ -56,7 +56,19 @@ anchor_right = 0.5
 offset_top = 11.0
 offset_bottom = 11.0
 
-[node name="ListHeading" type="TextureRect" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="ListHeading" type="TextureRect" parent="Bounds/BodyClip/Body"]
 offset_left = 13.0
 offset_top = 23.0
 offset_right = 77.0
@@ -65,7 +77,7 @@ texture = SubResource("RankingBattle")
 mouse_filter = 2
 texture_filter = 1
 
-[node name="RankedList" parent="Bounds" instance=ExtResource("list")]
+[node name="RankedList" parent="Bounds/BodyClip/Body" instance=ExtResource("list")]
 offset_left = 8.0
 offset_top = 32.0
 offset_right = 220.0
@@ -73,7 +85,7 @@ offset_bottom = 192.0
 row_scene = ExtResource("row")
 icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource("Phone")])
 
-[node name="RankingHeading" type="TextureRect" parent="Bounds"]
+[node name="RankingHeading" type="TextureRect" parent="Bounds/BodyClip/Body"]
 offset_left = 13.0
 offset_top = 24.0
 offset_right = 61.0
@@ -81,7 +93,7 @@ offset_bottom = 29.0
 mouse_filter = 2
 texture_filter = 1
 
-[node name="RankingList" parent="Bounds" instance=ExtResource("list")]
+[node name="RankingList" parent="Bounds/BodyClip/Body" instance=ExtResource("list")]
 offset_left = 8.0
 offset_top = 32.0
 offset_right = 220.0
@@ -91,13 +103,13 @@ icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource
 visible_rows = 5
 footer_height = 26
 
-[node name="RankingOwn" parent="Bounds" instance=ExtResource("row")]
+[node name="RankingOwn" parent="Bounds/BodyClip/Body" instance=ExtResource("row")]
 offset_left = 13.0
 offset_top = 165.0
 offset_right = 215.0
 offset_bottom = 189.0
 
-[node name="FriendlyList" parent="Bounds" instance=ExtResource("list")]
+[node name="FriendlyList" parent="Bounds/BodyClip/Body" instance=ExtResource("list")]
 offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
@@ -107,39 +119,39 @@ icons = Array[Texture2D]([SubResource("Rank"), SubResource("Score"), SubResource
 row_size = Vector2i(189, 26)
 visible_rows = 5
 
-[node name="LogList" parent="Bounds" instance=ExtResource("list")]
+[node name="LogList" parent="Bounds/BodyClip/Body" instance=ExtResource("list")]
 offset_left = 8.0
 offset_top = 32.0
 offset_right = 220.0
 offset_bottom = 192.0
 row_scene = ExtResource("log_row")
 
-[node name="Empty" parent="Bounds" instance=ExtResource("3")]
+[node name="Empty" parent="Bounds/BodyClip/Body" instance=ExtResource("3")]
 offset_left = 23.0
 offset_top = 43.0
 offset_right = 205.0
 offset_bottom = 53.0
 
-[node name="TargetOwn" parent="Bounds" instance=ExtResource("7")]
+[node name="TargetOwn" parent="Bounds/BodyClip/Body" instance=ExtResource("7")]
 offset_left = 8.0
 offset_top = 28.0
 offset_right = 220.0
 offset_bottom = 104.0
 
-[node name="TargetOpponent" parent="Bounds" instance=ExtResource("7")]
+[node name="TargetOpponent" parent="Bounds/BodyClip/Body" instance=ExtResource("7")]
 offset_left = 8.0
 offset_top = 112.0
 offset_right = 220.0
 offset_bottom = 188.0
 enemy = true
 
-[node name="Challenge" parent="Bounds" instance=ExtResource("6")]
+[node name="Challenge" parent="Bounds/BodyClip/Body" instance=ExtResource("6")]
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 220.0
 offset_bottom = 193.0
 
-[node name="AddEntry" parent="Bounds" instance=ExtResource("add")]
+[node name="AddEntry" parent="Bounds/BodyClip/Body" instance=ExtResource("add")]
 offset_left = 8.0
 offset_top = 168.0
 offset_right = 220.0
@@ -163,6 +175,6 @@ offset_top = 197.0
 offset_right = 135.0
 offset_bottom = 209.0
 
-[connection signal="focus_entered_input" from="Bounds/AddEntry" to="." method="_friend_focus_entered"]
-[connection signal="value_changed" from="Bounds/AddEntry" to="." method="_friend_text_changed"]
-[connection signal="value_submitted" from="Bounds/AddEntry" to="." method="_friend_text_submitted"]
+[connection signal="focus_entered_input" from="Bounds/BodyClip/Body/AddEntry" to="." method="_friend_focus_entered"]
+[connection signal="value_changed" from="Bounds/BodyClip/Body/AddEntry" to="." method="_friend_text_changed"]
+[connection signal="value_submitted" from="Bounds/BodyClip/Body/AddEntry" to="." method="_friend_text_submitted"]

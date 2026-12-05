@@ -23,7 +23,6 @@ const SCROLL_ARROW_HEIGHT := 8
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 
@@ -40,7 +39,7 @@ func configure(catalog: Object) -> bool:
 		last_error = "Unknown-island log sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Empty.text = _text(Msg.Id.ISLAND_LOG_EMPTY)
+	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.ISLAND_LOG_EMPTY)
 	$Bounds/Title.text = _text(Msg.Id.ISLAND_LOG_TITLE)
 	return true
 
@@ -55,7 +54,7 @@ static func geometry() -> Dictionary:
 				page.get_node("Bounds/Back")]:
 			footers.append(UI.control_rect(footer, area))
 		_scene_geometry = {"panel": area, "footers": footers,
-			"scrollbar": UI.control_rect(page.get_node("Bounds/Scrollbar"), area)}
+			"scrollbar": UI.control_rect(page.get_node("Bounds/BodyClip/Body/Scrollbar"), area)}
 		page.free()
 	return _scene_geometry
 
@@ -71,7 +70,7 @@ static func row_rect(index: int) -> Rect2i:
 ## 页脚：中键加喜欢（只有表里有记录时才有）+ 返回；行命中区把非选中行映射成上／下键。
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if int(paint.get("window_state", 0)) != 4:
+	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	var entries: Array = paint.get("network_island_logs", [])
 	var selected := int(paint.get("network_island_log_selected", 0))
@@ -105,28 +104,24 @@ static func _first_row(count: int, selected: int) -> int:
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_island_open", false) and \
 		int(paint.get("network_island_page", 0)) == 3 and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
 	var entries: Array = paint.get("network_island_logs", [])
 	var selected := int(paint.get("network_island_log_selected", 0))
-	var content_visible := state in UI.BODY_PHASES
-	$Bounds/ListFrame.visible = content_visible
-	$Bounds/Empty.visible = content_visible and entries.is_empty()
-	$Bounds/Scrollbar.visible = content_visible
+	var content_visible := true
+	$Bounds/BodyClip/Body/ListFrame.visible = content_visible
+	$Bounds/BodyClip/Body/Empty.visible = content_visible and entries.is_empty()
+	$Bounds/BodyClip/Body/Scrollbar.visible = content_visible
 	$Bounds/Accept.visible = false  # 原生本页没有左页脚（style 528386／4098 都不含 0x20）
-	$Bounds/Extra.visible = state == 4 and not entries.is_empty()
-	$Bounds/Back.visible = state == 4
+	$Bounds/Extra.visible = not entries.is_empty()
+	$Bounds/Back.visible = true
 	_present_rows(entries, selected, content_visible)
 
 
@@ -141,7 +136,7 @@ func _present_rows(entries: Array, selected: int, content_visible: bool) -> void
 			continue
 		row.position = Vector2(ROW_ORIGIN + Vector2i(0, ROW_STEP * index))
 		row.present(entries[index + first], index + first == selected)
-	$Bounds/Scrollbar.set_page(selected, entries.size())
+	$Bounds/BodyClip/Body/Scrollbar.set_page(selected, entries.size())
 
 
 func _ensure_rows(count: int) -> void:

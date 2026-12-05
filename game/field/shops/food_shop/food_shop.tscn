@@ -159,6 +159,7 @@ offset_right = 289.0
 offset_bottom = 117.0
 
 [node name="Name" parent="Body" instance=ExtResource("number_default")]
+unique_name_in_owner = true
 offset_left = 99.0
 offset_top = 120.0
 offset_right = 209.0
@@ -166,6 +167,7 @@ offset_bottom = 130.0
 alignment = 0
 
 [node name="Money" parent="Body" instance=ExtResource("money")]
+unique_name_in_owner = true
 length = 92.0
 height = 7.0
 offset_left = 212.0
@@ -174,6 +176,7 @@ offset_right = 304.0
 offset_bottom = 128.0
 
 [node name="Panel" type="Panel" parent="Body"]
+unique_name_in_owner = true
 offset_left = 95.0
 offset_top = 132.0
 offset_right = 307.0
@@ -278,6 +281,7 @@ color = Color(1, 0.572549, 0, 1)
 horizontal_alignment = 2
 
 [node name="Price" parent="Body" instance=ExtResource("money")]
+unique_name_in_owner = true
 length = 48.0
 height = 9.0
 offset_left = 256.0
@@ -286,6 +290,7 @@ offset_right = 304.0
 offset_bottom = 219.0
 
 [node name="Scrollbar" parent="Body" instance=ExtResource("scrollbar")]
+unique_name_in_owner = true
 offset_left = 291.0
 offset_top = 56.0
 offset_right = 304.0

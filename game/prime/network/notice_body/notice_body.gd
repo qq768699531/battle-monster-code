@@ -4,9 +4,9 @@ extends Node2D
 @onready var _separator_rect := Rect2i($Separator.position, $Separator.size)
 
 
-func present(paint: Dictionary, rect: Rect2i, base: Rect2i) -> void:
+func present(paint: Dictionary, rect: Rect2, base: Rect2i) -> void:
 	$Heading.text = paint.notice.heading
-	$Heading.position = _heading_origin + Vector2(rect.position - base.position)
-	$Separator.position = _separator_rect.position + Vector2i(rect.position - base.position)
+	$Heading.position = _heading_origin + rect.position - Vector2(base.position)
+	$Separator.position = Vector2(_separator_rect.position) + rect.position - Vector2(base.position)
 	$Separator.size.x = _separator_rect.size.x + rect.size.x - base.size.x
 	$Lines.present(paint.notice.lines, paint.notice.get("rich_lines", []))

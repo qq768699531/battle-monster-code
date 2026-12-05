@@ -28,7 +28,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "精灵市场"
 
-[node name="Buttons" type="VBoxContainer" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 208.0
+mouse_filter = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Bounds/BodyClip/Body"]
 layout_mode = 1
 anchor_left = 0.5
 anchor_right = 0.5
@@ -39,7 +51,7 @@ offset_bottom = 159.0
 mouse_filter = 2
 theme_override_constants/separation = 23
 
-[node name="Sell" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="Sell" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
@@ -47,14 +59,14 @@ idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "出售"
 selected = true
 
-[node name="Buy" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="Buy" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "购买"
 
-[node name="Listings" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="Listings" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2

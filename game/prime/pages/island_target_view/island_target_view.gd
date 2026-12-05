@@ -31,7 +31,6 @@ enum Origin {
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 static var _scene_geometry: Dictionary = {}
 
 
@@ -48,8 +47,8 @@ func configure(catalog: Object) -> bool:
 		last_error = "Unknown-island target sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Bounds/Information/LevelIcon.texture.atlas = icons
-	$Bounds/Information/ExperienceIcon.texture.atlas = icons
+	$Bounds/BodyClip/Body/Information/LevelIcon.texture.atlas = icons
+	$Bounds/BodyClip/Body/Information/ExperienceIcon.texture.atlas = icons
 	return true
 
 
@@ -74,7 +73,7 @@ func layout_geometry() -> Dictionary:
 ## 页脚：确定（开进岛确认）与返回；只有随机访问来的目标才有中键（48＝加喜欢）。
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if int(paint.get("window_state", 0)) != 4:
+	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	var footers: Array = geometry().footers
 	result.append(UI._region(TouchCode.Key.OK, footers[0]))
@@ -90,33 +89,29 @@ static func _origin(paint: Dictionary) -> int:
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_island_open", false) and \
 		int(paint.get("network_island_page", 0)) == 1 and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
 	var origin := _origin(paint)
 	$Bounds/Title.text = _text(TITLE_IDS[origin])
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	$Bounds/Information.visible = state in UI.BODY_PHASES
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Extra.visible = state == 4 and origin == Origin.RANDOM
-	$Bounds/Back.visible = state == 4
+	$Bounds/BodyClip/Body/Information.visible = true
+	$Bounds/Accept.visible = true
+	$Bounds/Extra.visible = origin == Origin.RANDOM
+	$Bounds/Back.visible = true
 	var target: Dictionary = paint.get("network_island_target", {})
 	# 本人的编号要完整读得出来（好告诉别人）；别人的照原生 `Online_phnCONVERT2` 掩码。
-	$Bounds/Information/Identity.text = IslandId.grouped_text(str(target.get("id", ""))) \
+	$Bounds/BodyClip/Body/Information/Identity.text = IslandId.grouped_text(str(target.get("id", ""))) \
 		if origin == Origin.SELF else IslandId.masked(str(target.get("id", "")))
-	$Bounds/Information/Level.text = _number(target.get("level", -1))
-	$Bounds/Information/Experience.text = _experience(target.get("experience", []))
-	$Bounds/Information/MyVisits.text = _visits(target.get("my_visits", -1))
-	$Bounds/Information/TotalVisits.text = _visits(target.get("visits", -1))
+	$Bounds/BodyClip/Body/Information/Level.text = _number(target.get("level", -1))
+	$Bounds/BodyClip/Body/Information/Experience.text = _experience(target.get("experience", []))
+	$Bounds/BodyClip/Body/Information/MyVisits.text = _visits(target.get("my_visits", -1))
+	$Bounds/BodyClip/Body/Information/TotalVisits.text = _visits(target.get("visits", -1))
 
 
 static func _number(value: Variant) -> String:

@@ -43,10 +43,11 @@ func _ready() -> void:
 	# `Body` 的挂载由 `field_window._ready` 统一做；子页别再提前 `set_content($Body)`，
 	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	super()
+	window.set_body_content(%Money)
 	for index in range(MAX_ROWS):
 		_card(index).pressed.connect(_select.bind(index))
-	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
-	$Window/Content/Body/BackHit.pressed.connect(close)
+	%AcceptHit.pressed.connect(_confirm)
+	%BackHit.pressed.connect(close)
 	$Goods.closed.connect(_close_goods)
 	$Goods.completed.connect(func() -> void: completed.emit())
 
@@ -69,8 +70,8 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	body.visible = true
 	window.set_title(assets.text_message(Msg.SOURCE,
 		Msg.Id.SHOP_ITEMS_TITLE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_TITLE))
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	_layout()
 	_render()
 	show()
@@ -127,6 +128,7 @@ func _open_goods(mode: int) -> void:
 	# 否则行卡片与页脚 OK／CLR 的命中区会留在买页下面（可见或可点）。
 	$Window/Bounds.visible = false
 	body.visible = false
+	window.set_body_content_visible(false)
 	$Goods.present(_story, _assets, mode, shop_mode_code)
 
 
@@ -134,6 +136,7 @@ func _close_goods() -> void:
 	$Goods.hide()
 	$Window/Bounds.visible = true
 	body.visible = true
+	window.set_body_content_visible(true)
 	_render()
 
 
@@ -172,4 +175,4 @@ func _layout() -> void:
 ## 行绘制走 `list_menu_window`，本页只补窗口下部的金钱条。
 func _render() -> void:
 	super()
-	$Window/Content/Body/Money.present(money())
+	%Money.present(money())

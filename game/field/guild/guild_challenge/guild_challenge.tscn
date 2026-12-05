@@ -52,6 +52,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 [node name="Subtitle" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
 offset_top = 79.0
@@ -79,6 +80,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("PanelFill")
 
 [node name="RankCurrent" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
 offset_top = 107.0
@@ -87,6 +89,7 @@ offset_bottom = 117.0
 horizontal_alignment = 1
 
 [node name="RankOpponent" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
 offset_top = 127.0
@@ -95,6 +98,7 @@ offset_bottom = 137.0
 horizontal_alignment = 1
 
 [node name="Up" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
 offset_top = 147.0
@@ -104,6 +108,7 @@ color = Color(1, 1, 0.333333, 1)
 horizontal_alignment = 1
 
 [node name="Accept" parent="Body" instance=ExtResource("footer_left")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 114.0
 offset_top = 173.0
@@ -111,6 +116,7 @@ offset_right = 156.0
 offset_bottom = 185.0
 
 [node name="Back" parent="Body" instance=ExtResource("footer_right")]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 244.0
 offset_top = 173.0
@@ -118,6 +124,7 @@ offset_right = 286.0
 offset_bottom = 185.0
 
 [node name="AcceptHit" type="Button" parent="Body"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 114.0
 offset_top = 173.0
@@ -130,6 +137,7 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
 [node name="BackHit" type="Button" parent="Body"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 244.0
 offset_top = 173.0

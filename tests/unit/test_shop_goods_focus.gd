@@ -30,7 +30,7 @@ func _opened() -> Control:
 
 func test_shop_page_opens_on_the_type_tabs() -> void:
 	var page: Control = await _opened()
-	var grid: Control = page.get_node("Window/Content/Body/Grid")
+	var grid: Control = page.get_node("Window/Content/BodyClip/Body/Grid")
 	assert_eq(int(grid.zone), 0, "进页焦点在类型选择上")
 	assert_eq(int(grid.category), 0, "默认第一档（装备）")
 	assert_false(bool(grid.slot_grid.focus_enabled), "还没进栏位，格子不画选中框")
@@ -60,7 +60,7 @@ func test_missing_catalog_shelf_is_reported() -> void:
 
 func test_down_enters_the_shelf_and_left_right_reach_the_other_type() -> void:
 	var page: Control = await _opened()
-	var grid: Control = page.get_node("Window/Content/Body/Grid")
+	var grid: Control = page.get_node("Window/Content/BodyClip/Body/Grid")
 	assert_true(page.call("handle_key", "ArrowDown"), "↓ 归页面处理")
 	assert_eq(int(grid.zone), 1, "↓ 进入具体栏位")
 	assert_true(bool(grid.slot_grid.focus_enabled), "进栏位后格子才画选中框")
@@ -78,7 +78,7 @@ func test_island_skill_book_description_uses_shared_item_description() -> void:
 	var record: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4000)
 	var expected := AssetCatalog.text_message("common/item_skill.dat",
 		record.result_description_record)
-	var detail: Control = page.get_node("Window/Content/Body/Detail")
+	var detail: Control = page.get_node("Window/Content/BodyClip/Body/Detail")
 	var displayed := ""
 	for line: Node in detail.get_node("Lines").get_children():
 		if line.get("visible"):
@@ -90,7 +90,7 @@ func test_island_skill_book_description_uses_shared_item_description() -> void:
 ## 类型选择的光标呼吸：焦点在页签行时选中页签呼吸，进栏位后停。
 func test_type_row_breathes_only_while_the_type_tabs_have_focus() -> void:
 	var page: Control = await _opened()
-	var tab: Control = page.get_node("Window/Content/Body/Tab0")
+	var tab: Control = page.get_node("Window/Content/BodyClip/Body/Tab0")
 	assert_true(bool(tab.call("is_breathing")), "进页焦点在类型选择上，选中的页签呼吸")
 	page.call("handle_key", "ArrowDown")
 	assert_false(bool(tab.call("is_breathing")), "进栏位后页签不再呼吸")
@@ -102,8 +102,8 @@ func test_type_row_breathes_only_while_the_type_tabs_have_focus() -> void:
 ## 同一时刻只有一层在呼吸：进页在类型行（页签呼吸、格子不呼吸），↓ 进栏位后反过来。
 func test_only_the_focused_layer_breathes() -> void:
 	var page: Control = await _opened()
-	var grid: Control = page.get_node("Window/Content/Body/Grid")
-	var tab: Control = page.get_node("Window/Content/Body/Tab0")
+	var grid: Control = page.get_node("Window/Content/BodyClip/Body/Grid")
+	var tab: Control = page.get_node("Window/Content/BodyClip/Body/Tab0")
 	var cell: Control = grid.slot_grid.cell(0)
 	assert_true(bool(tab.call("is_breathing")), "进页：类型页签呼吸")
 	assert_false(_cell_breathing(cell), "进页：物品格没有焦点，不呼吸")
@@ -121,10 +121,10 @@ func _cell_breathing(cell: Control) -> bool:
 ## 点页签与菜单物品栏一致：换到该档并把焦点放回类型选择。
 func test_clicking_a_tab_returns_to_the_type_row() -> void:
 	var page: Control = await _opened()
-	var grid: Control = page.get_node("Window/Content/Body/Grid")
+	var grid: Control = page.get_node("Window/Content/BodyClip/Body/Grid")
 	page.call("handle_key", "ArrowDown")
 	assert_eq(int(grid.zone), 1, "先进栏位")
-	var tab: Button = page.get_node("Window/Content/Body/Tab1")
+	var tab: Button = page.get_node("Window/Content/BodyClip/Body/Tab1")
 	tab.pressed.emit()
 	assert_eq(int(grid.zone), 0, "点页签把焦点放回类型选择")
 	assert_eq(int(grid.category), 1, "并换到该档")

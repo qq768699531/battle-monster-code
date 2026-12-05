@@ -21,11 +21,11 @@ const BUTTON_IDS: Array[int] = [Msg.Id.BATTLE_ZONE_QUICK, Msg.Id.BATTLE_ZONE_RAN
 	Msg.Id.BATTLE_ZONE_FRIENDLY, Msg.Id.BATTLE_ZONE_CHALLENGE, Msg.Id.BATTLE_ZONE_RANKING,
 	Msg.Id.BATTLE_ZONE_RECORD]
 static var _default_button_rects: Array[Rect2i] = []
-@onready var statistics_panel: Control = $Statistics/Panel
-@onready var stat_rows: Array[Node] = $Statistics/Rows.get_children()
-@onready var _rows_container: VBoxContainer = $Statistics/Rows
-@onready var _heading: Control = $Statistics/Heading
-@onready var _buttons: VBoxContainer = $Buttons
+@onready var statistics_panel: Control = $Bounds/Statistics/Panel
+@onready var stat_rows: Array[Node] = $Bounds/Statistics/Rows.get_children()
+@onready var _rows_container: VBoxContainer = $Bounds/Statistics/Rows
+@onready var _heading: Control = $Bounds/Statistics/Heading
+@onready var _buttons: VBoxContainer = $Bounds/Buttons
 @onready var _frame_preview: Control = $FramePreview
 @onready var _title_preview: Control = $TitlePreview
 
@@ -65,10 +65,17 @@ func configure(catalog: Object) -> bool:
 	return true
 
 
+func set_window_frame(window: Control, alpha: float) -> void:
+	window.fit_body_overlay($Bounds)
+	modulate.a = alpha
+
+
 func present(paint: Dictionary) -> void:
+	var state: int = paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)
 	visible = paint.scene == 15 and paint.get("network_battle_zone", false) and \
 		int(paint.get("network_battle_page", 0)) == 0 and \
-		not paint.get("network_detail", false) and paint.get("window_state", 0) in UI.BODY_PHASES
+		not paint.get("network_detail", false) and \
+		state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
 	_buttons.notification(Container.NOTIFICATION_SORT_CHILDREN)
@@ -93,13 +100,13 @@ static func battle_zone_button_rect(index: int) -> Rect2i:
 
 func button_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	var buttons: VBoxContainer = $Buttons
+	var buttons: VBoxContainer = $Bounds/Buttons
 	var y := 0.0
 	for button: Control in buttons.get_children():
 		if is_inside_tree():
 			result.append(Rect2i(button.get_global_rect()))
 		else:
 			var minimum := button.get_combined_minimum_size()
-			result.append(Rect2i(buttons.position + Vector2(0, y), Vector2(buttons.size.x, minimum.y)))
+			result.append(Rect2i($Bounds.position + buttons.position + Vector2(0, y), Vector2(buttons.size.x, minimum.y)))
 			y += minimum.y + buttons.get_theme_constant("separation")
 	return result

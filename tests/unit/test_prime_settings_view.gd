@@ -17,7 +17,7 @@ func test_first_frame_fills_row_text() -> void:
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
 	assert_true(view.configure(catalog), "设定页配置成功")
 	_present(view, 1)
-	var caption = view.get_node("Window/Content/Body/Row0/Content/Caption")
+	var caption = view.get_node("Window/Content/BodyClip/Rows/Row0/Content/Caption")
 	assert_true(view.window.is_transitioning(), "首帧就开始播通用窗口的 open 动画")
 	assert_eq([view.window.get_node("Bounds/Title").text, caption.text], ["环境设定", "速度"],
 		"首帧标题与行文字都已填好")
@@ -36,3 +36,44 @@ func test_open_phase_shows_window_content() -> void:
 	var body: Control = view.get_node("Window/Content/Body")
 	assert_eq([view.window.get_node("Content").visible, body.mouse_filter],
 		[true, Control.MOUSE_FILTER_IGNORE], "开窗后内容可见，且整页不吃鼠标")
+
+
+func test_settings_content_and_footer_follow_window_transition() -> void:
+	var view: Control = SettingsScene.instantiate()
+	add_child_autofree(view)
+	var catalog: Node = get_tree().root.get_node("AssetCatalog")
+	assert_true(view.configure(catalog))
+	_present(view, 1)
+	var player := view.window.get_node("AnimationPlayer") as AnimationPlayer
+	var body := view.get_node("Window/Content/Body") as Control
+	var accept := view.get_node("Window/Content/Body/Accept") as Control
+	var row := view.get_node("Window/Content/BodyClip/Rows/Row0") as Node2D
+	var clip := view.get_node("Window/Content") as Control
+	var body_clip := view.get_node("Window/Content/BodyClip") as Control
+	assert_true(clip.clip_contents)
+	assert_true(body_clip.clip_contents)
+	assert_almost_eq(body_clip.get_global_rect().end.y,
+		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
+	assert_true(accept.global_position.y >= body_clip.get_global_rect().end.y)
+	assert_true(body.is_visible_in_tree())
+	assert_true(accept.is_visible_in_tree())
+	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
+	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 40.0, 0.01)
+	player.advance(0.1)
+	assert_almost_eq(body_clip.get_global_rect().end.y,
+		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
+	assert_true(body.is_visible_in_tree())
+	assert_true(accept.is_visible_in_tree())
+	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
+	player.advance(0.05)
+	assert_true(body.is_visible_in_tree())
+	assert_true(accept.is_visible_in_tree())
+	_present(view, -1)
+	assert_true(body.is_visible_in_tree())
+	assert_true(accept.is_visible_in_tree())
+	player.advance(0.075)
+	assert_almost_eq(body_clip.get_global_rect().end.y,
+		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
+	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
+	player.advance(0.075)
+	assert_false(body.is_visible_in_tree())

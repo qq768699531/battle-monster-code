@@ -20,20 +20,19 @@ const PANEL_ORIGIN := Vector2i(86, 14)
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 var _extra_glyph := Footer.Glyph.FRIEND
 var _showing_target := false
 static var _geometry: Dictionary = {}
-@onready var ranked_list: Control = $Bounds/RankedList
-@onready var friendly_list: Control = $Bounds/FriendlyList
-@onready var log_list: Control = $Bounds/LogList
-@onready var add_row: Control = $Bounds/AddEntry
-@onready var own_team: Control = $Bounds/TargetOwn
-@onready var opponent_team: Control = $Bounds/TargetOpponent
-@onready var challenge_view: Control = $Bounds/Challenge
-@onready var ranking_list: Control = $Bounds/RankingList
-@onready var ranking_own: Control = $Bounds/RankingOwn
-@onready var ranking_heading_icon: TextureRect = $Bounds/RankingHeading
+@onready var ranked_list: Control = $Bounds/BodyClip/Body/RankedList
+@onready var friendly_list: Control = $Bounds/BodyClip/Body/FriendlyList
+@onready var log_list: Control = $Bounds/BodyClip/Body/LogList
+@onready var add_row: Control = $Bounds/BodyClip/Body/AddEntry
+@onready var own_team: Control = $Bounds/BodyClip/Body/TargetOwn
+@onready var opponent_team: Control = $Bounds/BodyClip/Body/TargetOpponent
+@onready var challenge_view: Control = $Bounds/BodyClip/Body/Challenge
+@onready var ranking_list: Control = $Bounds/BodyClip/Body/RankingList
+@onready var ranking_own: Control = $Bounds/BodyClip/Body/RankingOwn
+@onready var ranking_heading_icon: TextureRect = $Bounds/BodyClip/Body/RankingHeading
 
 
 func configure(catalog: Object) -> bool:
@@ -72,12 +71,12 @@ func layout_geometry() -> Dictionary:
 	var panel := Rect2i(Vector2i($Bounds.position), Vector2i($Bounds.size))
 	return {"panel": panel, "accept": UI.control_rect($Bounds/Accept, panel),
 		"back": UI.control_rect($Bounds/Back, panel), "extra": UI.control_rect($Bounds/Extra, panel),
-		"friend_add": UI.control_rect($Bounds/AddEntry, panel),
+		"friend_add": UI.control_rect($Bounds/BodyClip/Body/AddEntry, panel),
 		"icon_lists": {
-			Runtime.Page.RANKED: $Bounds/RankedList.hit_regions(6, 0),
-			Runtime.Page.RANKING: $Bounds/RankingList.hit_regions(5, 0),
-			Runtime.Page.FRIENDLY: $Bounds/FriendlyList.hit_regions(5, 0),
-			Runtime.Page.LOG: $Bounds/LogList.hit_regions(6, 0)}}
+			Runtime.Page.RANKED: $Bounds/BodyClip/Body/RankedList.hit_regions(6, 0),
+			Runtime.Page.RANKING: $Bounds/BodyClip/Body/RankingList.hit_regions(5, 0),
+			Runtime.Page.FRIENDLY: $Bounds/BodyClip/Body/FriendlyList.hit_regions(5, 0),
+			Runtime.Page.LOG: $Bounds/BodyClip/Body/LogList.hit_regions(6, 0)}}
 
 
 static func geometry() -> Dictionary:
@@ -90,7 +89,8 @@ static func geometry() -> Dictionary:
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if int(paint.get("window_state", 0)) != 4 or paint.get("network_request_pending", false):
+	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE or \
+			paint.get("network_request_pending", false):
 		return result
 	var page := int(paint.get("network_battle_page", 0))
 	if page == Runtime.Page.HOME:
@@ -135,10 +135,11 @@ static func _has_extra(paint: Dictionary, page: int, entries: Array) -> bool:
 
 func present(paint: Dictionary) -> void:
 	var page := int(paint.get("network_battle_page", 0))
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_battle_zone", false) and \
-		page != Runtime.Page.HOME and not paint.get("network_detail", false) and state != -4
-	var showing_target := visible and page == Runtime.Page.TARGET and state in UI.BODY_PHASES
+		page != Runtime.Page.HOME and not paint.get("network_detail", false) and \
+		state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
+	var showing_target := visible and page == Runtime.Page.TARGET
 	if _showing_target and not showing_target:
 		own_team.clear()
 		opponent_team.clear()
@@ -153,27 +154,25 @@ func present(paint: Dictionary) -> void:
 		title_id = {Runtime.Page.HOME: 234, Runtime.Page.RANKED: 235, Runtime.Page.FRIENDLY: 236,
 			Runtime.Page.CHALLENGE: 237, Runtime.Page.LOG: 238}.get(source, 234)
 	$Bounds/Title.text = _catalog.text_message(Msg.SOURCE, title_id)
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
-	var normal := Rect2i(PANEL_ORIGIN, Vector2i(228, 212))
-	var delta := UI.box4_window_rect(normal, state).position - normal.position
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	var content := state in UI.BODY_PHASES
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
+	var content := true
 	var list := page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG]
 	var icon_page := list
-	$Bounds/ListHeading.visible = content and page in [Runtime.Page.RANKED, Runtime.Page.LOG]
-	if $Bounds/ListHeading.visible:
-		$Bounds/ListHeading.texture = ranking_heading if page == Runtime.Page.RANKED else log_heading
-		$Bounds/ListHeading.size = $Bounds/ListHeading.texture.get_size()
+	$Bounds/BodyClip/Body/ListHeading.visible = content and page in [Runtime.Page.RANKED, Runtime.Page.LOG]
+	if $Bounds/BodyClip/Body/ListHeading.visible:
+		$Bounds/BodyClip/Body/ListHeading.texture = ranking_heading if page == Runtime.Page.RANKED else log_heading
+		$Bounds/BodyClip/Body/ListHeading.size = $Bounds/BodyClip/Body/ListHeading.texture.get_size()
 	ranked_list.visible = content and page == Runtime.Page.RANKED
 	ranking_list.visible = content and page == Runtime.Page.RANKING
 	ranking_own.visible = ranking_list.visible
 	ranking_heading_icon.visible = ranking_list.visible
 	friendly_list.visible = content and page == Runtime.Page.FRIENDLY
 	log_list.visible = content and page == Runtime.Page.LOG
-	$Bounds/TargetOwn.visible = content and page == Runtime.Page.TARGET
-	$Bounds/TargetOpponent.visible = content and page == Runtime.Page.TARGET
-	$Bounds/Challenge.visible = content and page == Runtime.Page.CHALLENGE
+	$Bounds/BodyClip/Body/TargetOwn.visible = content and page == Runtime.Page.TARGET
+	$Bounds/BodyClip/Body/TargetOpponent.visible = content and page == Runtime.Page.TARGET
+	$Bounds/BodyClip/Body/Challenge.visible = content and page == Runtime.Page.CHALLENGE
 	var entries: Array = paint.get("network_battle_entries", [])
 	var friendly := page == Runtime.Page.FRIENDLY and content
 	var editing := friendly and bool(paint.get("network_battle_friend_input", false)) and \
@@ -183,10 +182,10 @@ func present(paint: Dictionary) -> void:
 	add_row.present(friend_name if editing else "", editing, true,
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0 and \
 		not paint.get("network_request_pending", false))
-	$Bounds/Accept.visible = state == 4 and page != Runtime.Page.RANKING and \
+	$Bounds/Accept.visible = page != Runtime.Page.RANKING and \
 		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE])
-	$Bounds/Back.visible = state == 4
-	$Bounds/Extra.visible = state == 4 and not editing and _has_extra(paint, page, entries)
+	$Bounds/Back.visible = true
+	$Bounds/Extra.visible = not editing and _has_extra(paint, page, entries)
 	if $Bounds/Extra.visible:
 		var glyph := Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND
 		if glyph != _extra_glyph:
@@ -204,12 +203,12 @@ func present(paint: Dictionary) -> void:
 		ranking_own.present(score_values(paint.get("network_battle_ranking_own", {})), false)
 		ranking_own.set_identity(_catalog.text_message(Msg.SOURCE, 231))
 	var selected := int(paint.get("network_battle_list_selected", 0))
-	$Bounds/Empty.visible = content and list and entries.is_empty()
-	if $Bounds/Empty.visible:
+	$Bounds/BodyClip/Body/Empty.visible = content and list and entries.is_empty()
+	if $Bounds/BodyClip/Body/Empty.visible:
 		if icon_page:
-			$Bounds/Empty.position.y = 35 if page == Runtime.Page.FRIENDLY else 45
+			$Bounds/BodyClip/Body/Empty.position.y = 35 if page == Runtime.Page.FRIENDLY else 45
 		var empty_id := 243 if page == Runtime.Page.LOG else (273 if page == Runtime.Page.FRIENDLY else 229)
-		$Bounds/Empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
+		$Bounds/BodyClip/Body/Empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
 	_present_rows(entries, selected, page, content and list, not editing)
 
 

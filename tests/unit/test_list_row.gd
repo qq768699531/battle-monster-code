@@ -80,10 +80,10 @@ func test_custom_colors_and_outer_border_follow_selection() -> void:
 func test_network_menu_rows_keep_their_sizes_and_input_routing() -> void:
 	var cases := [
 		["res://game/prime/network/network_view/network_view.tscn", "Buttons/Battle", 118],
-		["res://game/prime/title/battle_zone/battle_zone.tscn", "Buttons/Quick", 80],
-		["res://game/prime/pages/island_view/island_view.tscn", "Bounds/Buttons/MyIsland", 80],
-		["res://game/prime/pages/market_view/market_view.tscn", "Bounds/Buttons/Sell", 118],
-		["res://game/prime/pages/mail_view/mail_view.tscn", "Bounds/Buttons/SendBall", 118],
+		["res://game/prime/title/battle_zone/battle_zone.tscn", "Bounds/Buttons/Quick", 80],
+		["res://game/prime/pages/island_view/island_view.tscn", "Bounds/BodyClip/Body/Buttons/MyIsland", 80],
+		["res://game/prime/pages/market_view/market_view.tscn", "Bounds/BodyClip/Body/Buttons/Sell", 118],
+		["res://game/prime/pages/mail_view/mail_view.tscn", "Bounds/BodyClip/Body/Buttons/SendBall", 118],
 	]
 	for test_case: Array in cases:
 		var page: Node = load(test_case[0]).instantiate()
@@ -97,14 +97,15 @@ func test_network_menu_rows_keep_their_sizes_and_input_routing() -> void:
 func test_network_record_rows_keep_frame_and_outer_border_styles() -> void:
 	var cases := [
 		["res://game/prime/pages/island_favorite_view/island_favorite_row.tscn", 26, false],
-		["res://game/prime/pages/island_log_view/island_log_row.tscn", 26, false],
+		["res://game/prime/pages/island_log_view/island_log_row.tscn", 26, true],
 		["res://game/prime/pages/market_buy_kind/market_kind_row.tscn", 29, true],
 		["res://game/prime/pages/market_buy_list/market_buy_row.tscn", 23, true],
 		["res://game/menu/party/party_sale_row/party_sale_row.tscn", 23, true],
 	]
 	for test_case: Array in cases:
 		var page: Node = load(test_case[0]).instantiate()
-		var frame: Button = page.get_node("Frame")
+		add_child(page)
+		var frame: Button = page.get_node("Row/Frame" if test_case[0].contains("/island_") else "Frame")
 		assert_eq(frame.custom_minimum_size, Vector2(189, test_case[1]))
 		assert_eq(frame.idle_border_width, 1)
 		assert_eq(frame.selected_border_width, 1)

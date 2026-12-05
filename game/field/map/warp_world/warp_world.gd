@@ -106,16 +106,18 @@ var _closing := false
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	var body: Control = $Body
+	window.set_content(body)
+	window.set_body_content(body)
 	window.set_title_icon(title_icon)
 	hide()
-	var marker_player: AnimationPlayer = $Window/Content/Body/Map/Marker/AnimationPlayer
+	var marker_player: AnimationPlayer = $Window/Content/BodyClip/Body/Map/Marker/AnimationPlayer
 	var marker_clip := AniAction.clip_name(marker_player,
 		AniAction.action_of(HERO_MARKER_ANIMATION_ID))
 	if marker_clip != &"":
 		marker_player.play(marker_clip)
 	_gray_material = _slot(Slot.TOP).get_node("Disabled").material
-	for index in range($Window/Content/Body/Map/Slots.get_child_count()):
+	for index in range($Window/Content/BodyClip/Body/Map/Slots.get_child_count()):
 		_slot(index).get_node("Touch").pressed.connect(_press_candidate.bind(index))
 	window.transition_finished.connect(_on_transition_finished)
 	# 确认框是 `warp_confirm.tscn` 的实例：正文、光标与两只键都由它自己画，
@@ -210,7 +212,7 @@ static func _static_candidates() -> Array[Destination]:
 
 
 func _slot(index: int) -> Control:
-	return $Window/Content/Body/Map/Slots.get_child(index)
+	return $Window/Content/BodyClip/Body/Map/Slots.get_child(index)
 
 
 func _step(step: Step) -> void:
@@ -301,24 +303,24 @@ func _present_candidates() -> void:
 
 func _layout_candidates() -> void:
 	var current := candidates[Slot.CURRENT].offset
-	var slots: Control = $Window/Content/Body/Map/Slots
+	var slots: Control = $Window/Content/BodyClip/Body/Map/Slots
 	for index in range(candidates.size()):
 		var slot: Control = slots.get_child(index)
 		slot.position = Vector2(candidates[index].offset) - slot.size * 0.5
-	$Window/Content/Body/Map/Links.position = Vector2(current)
+	$Window/Content/BodyClip/Body/Map/Links.position = Vector2(current)
 	var link_targets := {
 		"ToTop": Slot.TOP, "ToLeft": Slot.LEFT, "ToRight": Slot.RIGHT, "ToBottom": Slot.BOTTOM,
 	}
 	for link_name: String in link_targets:
 		var target: Destination = candidates[link_targets[link_name]]
-		var line: Line2D = $Window/Content/Body/Map/Links.get_node(link_name)
+		var line: Line2D = $Window/Content/BodyClip/Body/Map/Links.get_node(link_name)
 		line.points = PackedVector2Array([Vector2.ZERO, Vector2(target.offset - current)])
 
 
 ## 选中项由飞艇小人标出（原生 `Object_drawBASIC(icon_x, icon_y, …, 1026, run_counter, 1)`）。
 func _apply_selection() -> void:
 	var slot := _slot(selected)
-	$Window/Content/Body/Map/Marker.position = slot.position + slot.size / 2.0
+	$Window/Content/BodyClip/Body/Map/Marker.position = slot.position + slot.size / 2.0
 
 
 ## `Map_warpIsPASS`：没去过的地图图标整帧灰。

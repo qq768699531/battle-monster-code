@@ -12,7 +12,6 @@ var last_error := ""
 var _catalog: Object
 ## 交易入口按钮（原生 `JC_fxt2Return(280 + 序号)`：出售／购买／出售精灵）。
 const BUTTON_IDS: Array[int] = [Msg.Id.MARKET_SELL, Msg.Id.MARKET_BUY, Msg.Id.MARKET_SELL_MONSTER]
-var _title_delta_y := 0
 
 
 func _text(id: int) -> String:
@@ -40,30 +39,26 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	if int(paint.get("network_market_page", 0)) != 0:
 		return []
 	var data: Dictionary = paint.get("network_market_geometry", geometry())
-	return UI.menu_regions(data, int(paint.get("network_market_selected", 0)), int(paint.get("window_state", 0)))
+	return UI.menu_regions(data, int(paint.get("network_market_selected", 0)),
+		int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)))
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
 		int(paint.get("network_market_page", 0)) == 0 and not paint.get("network_detail", false) and \
-		state != -4
+		state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
 	$Bounds/Title.text = _text(Msg.Id.MARKET_TITLE)
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	var BODY_PHASES: Array = UI.BODY_PHASES
-	$Bounds/Buttons.visible = state in BODY_PHASES
+	$Bounds/BodyClip/Body/Buttons.visible = true
 	var selected := int(paint.get("network_market_selected", 0))
 	for index in range(BUTTON_COUNT):
-		var button = $Bounds/Buttons.get_child(index)
+		var button = $Bounds/BodyClip/Body/Buttons.get_child(index)
 		button.caption = _text(BUTTON_IDS[index])
 		button.selected = index == selected
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Back.visible = state == 4
+	$Bounds/Accept.visible = true
+	$Bounds/Back.visible = true

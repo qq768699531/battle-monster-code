@@ -1,6 +1,14 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var body: Control = $Body
+@onready var _tabs: Array[Button] = [
+	$Body/Tab0, $Body/Tab1, $Body/Tab2, $Body/Tab3, $Body/Tab4, $Body/Tab5,
+]
+@onready var _tab_nodes: Array[TextureRect] = [
+	$Body/Tab0/Frame, $Body/Tab1/Frame, $Body/Tab2/Frame,
+	$Body/Tab3/Frame, $Body/Tab4/Frame, $Body/Tab5/Frame,
+]
 
 ## 原生 `Game_Book_Monster`（GAME_STATE_BOOK_MONSTER_19／`GAME_STATE_BOOK_MONSTER_16`）：228×240 窗口。
 ##
@@ -96,22 +104,27 @@ var _active_text := ""
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	window.set_content(body)
+	var footer: Array[Node] = [
+		%Accept, %Back,
+		%AcceptHit, %BackHit,
+	]
+	window.set_body_children(body, footer)
 	for index in range(Book.MONSTER_CATEGORIES):
-		var tab: Button = $Window/Content/Body.get_node("Tab%d" % index)
+		var tab: Button = _tabs[index]
 		tab.pressed.connect(_select_category.bind(index))
 		# 六个页签共用同一份材质会互相覆盖灰度开关，这里各建一份。
 		var material := ShaderMaterial.new()
 		material.shader = GRAY_SHADER
 		tab.get_node("Frame").material = material
-	$Window/Content/Body/Grid.focused.connect(_on_grid_focused)
-	$Window/Content/Body/Grid.activated.connect(_on_grid_activated)
-	$Window/Content/Body/AcceptHit.pressed.connect(_accept)
-	$Window/Content/Body/BackHit.pressed.connect(_back)
+	%Grid.focused.connect(_on_grid_focused)
+	%Grid.activated.connect(_on_grid_activated)
+	%AcceptHit.pressed.connect(_accept)
+	%BackHit.pressed.connect(_back)
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# `Menu_detailDrawMonster` 先画 `obj/ui_eff` 动作 1 的底光，再画精灵；底光静止在首帧。
-	var effect: AnimationPlayer = $Window/Content/Body/Detail/Portrait/Clip/Effect/AnimationPlayer
+	var effect: AnimationPlayer = %Detail/Portrait/Clip/Effect/AnimationPlayer
 	effect.speed_scale = 0.0
 	effect.play(AniAction.clip_name(effect, 1))
 	effect.advance(0.0)
@@ -124,8 +137,8 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_messages = assets.text_messages(MONSTER_TEXT_SOURCE)
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	mode = Mode.BOOK
 	category = 0
 	cursor = 0
@@ -151,8 +164,8 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	_knowledge = {Book.BOOK_MONSTERS: _starter_species.duplicate(), Book.BOOK_SKILLS: []}
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	mode = Mode.STARTER
 	category = mastery
 	cursor = 0
@@ -229,7 +242,7 @@ func _process(delta: float) -> void:
 	if not visible or _active_width <= 0.0:
 		return
 	_active_age += delta
-	var clip: Control = $Window/Content/Body/Detail/Skills/ActiveClip
+	var clip: Control = %Detail/Skills/ActiveClip
 	var scrolling := _active_width > clip.size.x - 1
 	var shift := fmod(maxf(0.0, _active_age - 1.0) * 40.0, _active_width + 10.0) if scrolling else 0.0
 	var text: Control = clip.get_node("Text")
@@ -418,14 +431,14 @@ func _render() -> void:
 
 func _render_tabs() -> void:
 	for index in range(Book.MONSTER_CATEGORIES):
-		var frame: TextureRect = $Window/Content/Body.get_node("Tab%d/Frame" % index)
+		var frame: TextureRect = _tab_nodes[index]
 		frame.texture = _tab_frames[index]
 		# 未选中的页签按 `GRP_MODE_GRAY` 画成灰度。
 		frame.material.set_shader_parameter("grayscale", index != category)
 
 
 func _render_grid() -> void:
-	var grid := $Window/Content/Body/Grid
+	var grid := %Grid
 	grid.cell_frames = _cell_frames
 	grid.set_rows(Book.MONSTER_ROWS)
 	grid.focus_enabled = grid_mode
@@ -484,7 +497,7 @@ func _on_grid_activated(index: int) -> void:
 
 
 func _render_detail() -> void:
-	var detail: Control = $Window/Content/Body/Detail
+	var detail: Control = %Detail
 	var species := _cursor_species()
 	var record: MonsterDefinition = _catalog.monster(species) if species >= 0 else null
 	var ball := Book.native_ball(_catalog, species) if species >= 0 else {}
@@ -545,10 +558,10 @@ func _stat_value(ball: Dictionary, index: int) -> int:
 ## 只在窗口中心画 `common/msg.fxt:152`「请选择精灵」。状态 19（图鉴）才画技能文本。
 func _present_prompt() -> void:
 	_active_width = 0.0
-	$Window/Content/Body/Detail/Skills/Arrow.visible = false
-	$Window/Content/Body/Detail/Skills/Active.visible = false
-	$Window/Content/Body/Detail/Skills/ActiveClip.visible = false
-	var prompt: Control = $Window/Content/Body/Detail/Skills/Prompt
+	%Detail/Skills/Arrow.visible = false
+	%Detail/Skills/Active.visible = false
+	%Detail/Skills/ActiveClip.visible = false
+	var prompt: Control = %Detail/Skills/Prompt
 	prompt.text = _assets.text_message(Msg.SOURCE, 152) if _assets != null else "请选择精灵"
 	prompt.visible = true
 
@@ -557,16 +570,16 @@ func _present_prompt() -> void:
 ## `#PF95` 是调色板定义（`(r << 20) | (g << 12) | (16 * b)` → `#F09050`），`#C0`／`#C6` 是字体
 ## 调色板下标；本工程把两段颜色直接写进 markup，颜色来源仍是场景里的 `Text.color`（与状态页同一份）。
 func _present_active(source: String) -> void:
-	$Window/Content/Body/Detail/Skills/Active.visible = true
-	$Window/Content/Body/Detail/Skills/Prompt.visible = false
-	$Window/Content/Body/Detail/Skills/ActiveClip.visible = true
+	%Detail/Skills/Active.visible = true
+	%Detail/Skills/Prompt.visible = false
+	%Detail/Skills/ActiveClip.visible = true
 	if source == _active_text:
 		return
 	_active_text = source
 	_active_age = 0.0
-	var clip: Control = $Window/Content/Body/Detail/Skills/ActiveClip
+	var clip: Control = %Detail/Skills/ActiveClip
 	# 箭头跟着正文一起出现（原生 `Menu_battleDrawIcon8` 在正文分支末尾才画）。
-	$Window/Content/Body/Detail/Skills/Arrow.visible = not source.is_empty()
+	%Detail/Skills/Arrow.visible = not source.is_empty()
 	var parts := source.split("/", true, 1)
 	var title := "[%s]" % parts[0] if not source.is_empty() else ""
 	var text := title + (parts[1] if parts.size() > 1 else "")

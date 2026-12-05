@@ -31,7 +31,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "精灵市场 - 列表"
 
-[node name="Ranking" type="TextureRect" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="Ranking" type="TextureRect" parent="Bounds/BodyClip/Body"]
 layout_mode = 0
 offset_left = 13.0
 offset_top = 24.0
@@ -42,7 +54,7 @@ texture_filter = 1
 expand_mode = 1
 texture = ExtResource("9")
 
-[node name="Inner" parent="Bounds" instance=ExtResource("4")]
+[node name="Inner" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 32.0
@@ -51,7 +63,7 @@ offset_bottom = 192.0
 mouse_filter = 2
 background_color = Color(0, 0, 0, 0)
 
-[node name="RowsClip" type="Control" parent="Bounds"]
+[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body"]
 clip_contents = true
 layout_mode = 0
 offset_left = 12.0
@@ -60,13 +72,13 @@ offset_right = 203.0
 offset_bottom = 190.0
 mouse_filter = 2
 
-[node name="Rows" type="Control" parent="Bounds/RowsClip"]
+[node name="Rows" type="Control" parent="Bounds/BodyClip/Body/RowsClip"]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 mouse_filter = 2
 
-[node name="Scrollbar" parent="Bounds" instance=ExtResource("8")]
+[node name="Scrollbar" parent="Bounds/BodyClip/Body" instance=ExtResource("8")]
 layout_mode = 0
 mouse_filter = 2
 offset_left = 204.0

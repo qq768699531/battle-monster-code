@@ -1,12 +1,12 @@
 extends Control
 
 @onready var window: Control = $Window
+@onready var _rows: Control = $Body/Rows
 ## 环境设定页：原生 Box4 窗框、五行选项与标题／页脚。
 ##
 ## 窗口主体复用 `components/window_transition.tscn`：正文尺寸由场景里的 `window.window_size`
-## （原生 228×208）声明，矩形、折叠态与过冲相位全交给 `_apply_geometry()`；paint 的
-## `window_state`（1→4 开窗、−1→−4 关窗）直接写进 `window.phase`。标题在 `Bounds` 里，
-## 跟着框架一起动，选项行与页脚放在 `Content` 里，只在定型的相位 4 出现。
+## （原生 228×208）声明，paint 的 `window_state` 触发公共开合动画。标题在 `Bounds` 里，
+## 选项行按正文内框裁切；页脚独立于正文裁切区，跟随窗口底部移动。
 ## 页脚 OK／BACK 图标本身就是原生的窗口内按键行（`Menu_win_Box_DrawKeyInfo`），只有
 ## paint 里的 `settings_touch_style` 含 `Mask.WINDOW_KEYS` 时才画；游戏内 OPTION 的 style 35
 ## 不画它，改用窗外的半透明摇杆与 OK／CLR。
@@ -17,7 +17,7 @@ const TouchControls = preload("res://game/field/runtime/touch_controls/touch_con
 const TOUCH_CONTROLS := preload("res://game/field/runtime/touch_controls/touch_controls.tscn")
 const SCENE := 12
 const ROW_COUNT := PrimeLayout.SETTINGS_ROW_COUNT
-const OPEN_PHASE := 4
+const OPEN_PHASE := PrimeLayout.WINDOW_PHASE.STABLE
 ## 原生 style 35（`EFC_mainTouchDRAW` 的 `style & 1`）只画半透明方向盘与 OK／CLR：
 ## 命中区读 `components/touch_controls.tscn` 里摆好的控件矩形，不另抄一套坐标。
 const TOUCH_DIRECTIONS := {"Left": TouchCode.Pad.LEFT, "Up": TouchCode.Pad.UP,
@@ -33,7 +33,7 @@ var _inactive_arrows: Array[Texture2D] = []
 var _touch_panel: Array[Dictionary] = []
 var _catalog: Object
 ## 上一帧的 `window_state`：开／关只在跨过 0 的那一帧播一次动画。
-var _window_state := 0
+var _window_state := PrimeLayout.WINDOW_PHASE.HIDDEN
 
 
 func configure(catalog: Object) -> bool:
@@ -41,7 +41,7 @@ func configure(catalog: Object) -> bool:
 	if not _load_arrows(catalog):
 		return false
 	for index in range(ROW_COUNT):
-		get_node("Window/Content/Body/Row%d" % index).configure(catalog)
+		_rows.get_child(index).configure(catalog)
 	return $Window/Content/Body/Accept.configure_option(catalog, 0) and $Window/Content/Body/Back.configure_option(catalog, 1)
 
 
@@ -54,11 +54,11 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not visible or int(paint.get("window_state", 0)) != OPEN_PHASE:
+	if not visible or int(paint.get("window_state", PrimeLayout.WINDOW_PHASE.HIDDEN)) != OPEN_PHASE:
 		return result
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
-		var row: Node2D = get_node("Window/Content/Body/Row%d" % index)
+		var row: Node2D = _rows.get_child(index)
 		var areas := ["Decrease", "Increase"] if index == selected else ["Select"]
 		for area_name: String in areas:
 			var key := -3
@@ -99,14 +99,14 @@ func _touch_style(paint: Dictionary) -> int:
 
 
 func present(paint: Dictionary) -> void:
-	var state: int = int(paint.get("window_state", 0))
-	visible = paint.scene == SCENE and state not in [-4, 0]
+	var state: int = int(paint.get("window_state", PrimeLayout.WINDOW_PHASE.HIDDEN))
+	visible = paint.scene == SCENE and state not in [PrimeLayout.WINDOW_PHASE.CLOSED, PrimeLayout.WINDOW_PHASE.HIDDEN]
 	if not visible:
 		return
 	# 开合完全交给通用窗口自己的动画：相位、内容显隐与淡入都在 `open`／`close` 轨道里，
 	# 页面只决定什么时候开、什么时候关；不手写 `Content.visible`。
-	var opening: bool = state > 0 and _window_state <= 0
-	var closing: bool = state < 0 and _window_state >= 0
+	var opening: bool = state > PrimeLayout.WINDOW_PHASE.HIDDEN and _window_state <= PrimeLayout.WINDOW_PHASE.HIDDEN
+	var closing: bool = state < PrimeLayout.WINDOW_PHASE.HIDDEN and _window_state >= PrimeLayout.WINDOW_PHASE.HIDDEN
 	_window_state = state
 	if opening:
 		window.open_window()
@@ -120,7 +120,7 @@ func present(paint: Dictionary) -> void:
 	# 内容什么时候真正露出来交给窗的 `open`／`close` 轨道，页面不按相位扣文字。
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
-		get_node("Window/Content/Body/Row%d" % index).present(index, paint.settings, selected,
+		_rows.get_child(index).present(index, paint.settings, selected,
 			_active_arrows, _inactive_arrows)
 
 
@@ -154,3 +154,4 @@ func _load_arrows(catalog: Object) -> bool:
 
 func _ready() -> void:
 	window.set_content($Body)
+	window.set_body_content(_rows)

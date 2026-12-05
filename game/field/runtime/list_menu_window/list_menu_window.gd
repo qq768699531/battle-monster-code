@@ -16,6 +16,17 @@ const SELECTED_BORDER := Color("#7ad0fa")
 var cursor := 0
 
 var _assets: Node
+var _cards: Array[Button] = []
+
+
+func _ready() -> void:
+	super()
+	var index := 0
+	while body.has_node("Option%d" % index):
+		var card := body.get_node("Option%d" % index) as Button
+		_cards.append(card)
+		window.set_body_content(card)
+		index += 1
 
 
 ## 本页的行文案（`msg` 记录号，顺序即 `Content/Option0` 起的卡片）。
@@ -35,7 +46,7 @@ func _accepts_input() -> bool:
 
 
 func _card(index: int) -> Button:
-	return body.get_node("Option%d" % index) as Button
+	return _cards[index]
 
 
 func _select(index: int) -> void:

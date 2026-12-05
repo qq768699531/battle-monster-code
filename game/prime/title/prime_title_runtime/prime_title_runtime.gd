@@ -183,7 +183,7 @@ func device_keycode_to_native(keycode: int) -> int:
 
 
 func number_pad_active() -> bool:
-	if scene == NETWORK and window_state == 4 and warning_state == 0 and modal_state == 0 \
+	if scene == NETWORK and window_state == UI.WINDOW_PHASE.STABLE and warning_state == 0 and modal_state == 0 \
 			and not network_detail and not network_runtime.network_request_pending:
 		var island_pad: bool = island_runtime.is_open() and \
 			island_runtime.page == island_runtime.Page.FAVORITE and island_runtime.input_open
@@ -243,7 +243,7 @@ func _reset_page_state() -> void:
 	settings_touch_style = TouchControls.Style.PRIME_WINDOW
 	page_index = 0
 	page_scroll = 0
-	window_state = 0
+	window_state = UI.WINDOW_PHASE.HIDDEN
 	modal_state = 0
 	modal_selection = 0
 	slot_substate = 0
@@ -268,7 +268,7 @@ func _return_to_title(selection: int) -> void:
 	selected = mini(selection, 4)
 	menu_open = true
 	title_runtime.skip_menu_entrance()
-	window_state = 0
+	window_state = UI.WINDOW_PHASE.HIDDEN
 	modal_state = 0
 	_clear_input()
 	_pending_effects.append({"kind": "scene-change", "from": previous, "to": TITLE})
@@ -292,6 +292,7 @@ func _paint(delta: float) -> Dictionary:
 		"save_slot_selected": save_slot_selected,
 		"save_slots": save_slots.duplicate(),
 		"slot_positions": slot_positions,
+		"window_phase_fraction": window_phase_fraction(),
 		"items": items,
 		"regions": regions,
 		"settings": {},

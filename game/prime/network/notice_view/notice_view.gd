@@ -29,12 +29,12 @@ var _mail: Node
 @onready var _back: Control = $Content/Back
 @onready var _frame_rect := UI.box4_window_frame($Frame.window_size)
 @onready var _title_origin: Vector2 = _title.position
-@onready var _accept_origin: Vector2 = _accept.position
-@onready var _back_origin: Vector2 = _back.position
 
 
 func _ready() -> void:
 	$Frame.set_content(_content)
+	$Frame.set_body_content(_body)
+	$Frame.set_body_content(_network)
 
 
 func _text(id: int) -> String:
@@ -96,14 +96,14 @@ func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 
 static func notice_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.modal_state == 0 and paint.window_state == 4:
+	if paint.modal_state == 0 and paint.window_state == UI.WINDOW_PHASE.STABLE:
 		result.append_array(NetworkView.footer_regions(NetworkView.geometry().panel))
 	return result
 
 
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.modal_state == 0 and paint.window_state == 4:
+	if paint.modal_state == 0 and paint.window_state == UI.WINDOW_PHASE.STABLE:
 		result.append(UI._region(TouchCode.Key.OK, Rect2i(_accept.get_global_rect())))
 		result.append(UI._region(TouchCode.Key.BACK, Rect2i(_back.get_global_rect())))
 	return result
@@ -128,7 +128,7 @@ func notice_resource(target: int) -> Dictionary:
 
 
 func present(paint: Dictionary) -> void:
-	var state: int = paint.get("window_state", 0)
+	var state: int = paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)
 	var network: bool = paint.scene == C.NETWORK
 	var message: bool = paint.get("network_entry_request", false) or \
 		paint.get("network_result", {}).get("entry_error", false)
@@ -136,7 +136,8 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_menu_open", false) and not paint.get("network_detail", false)
 	var battle_page: bool = paint.get("network_battle_zone", false) and \
 		int(paint.get("network_battle_page", 0)) != 0 and not paint.get("network_detail", false)
-	visible = paint.scene in [C.NETWORK, C.PRESENT, C.ZONE] and state != -4 and not (network and (message or slots or
+	visible = paint.scene in [C.NETWORK, C.PRESENT, C.ZONE] and \
+		state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED] and not (network and (message or slots or
 		((paint.get("network_market_open", false) or paint.get("network_island_open", false) or \
 		paint.get("network_mail_open", false) or battle_page) and \
 		not paint.get("network_detail", false))))
@@ -144,14 +145,15 @@ func present(paint: Dictionary) -> void:
 		return
 	var panel := UI.control_rect($MenuGeometry) if network and paint.get("network_menu_open", false) and \
 		not paint.get("network_battle_zone", false) else _frame_rect
-	var rect := UI.box4_window_rect(panel, state)
-	modulate.a = UI.phase_alpha(state)
 	$Frame.window_size = Vector2i(panel.size)
-	$Frame.phase = state
-	$Frame.sync_phase_visibility()
-	_title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	if _battle_zone != null:
+		_battle_zone.set_window_frame($Frame, modulate.a)
+	var rect: Rect2 = $Frame.window_rect()
+	_title.position = _title_origin
+	_title.visible = true
 	_title.text = _text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title
-	var content_visible := state in UI.BODY_PHASES
+	var content_visible := true
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))
 	_network.visible = content_visible and show_network
@@ -159,8 +161,6 @@ func present(paint: Dictionary) -> void:
 	if _network.visible:
 		_network.present(paint)
 	if _body.visible:
-		_body.present(paint, rect, _frame_rect)
-	_accept.visible = state == 4
-	_back.visible = state == 4
-	_accept.position = _accept_origin + Vector2(0, rect.end.y - _frame_rect.end.y)
-	_back.position = _back_origin + Vector2(0, rect.end.y - _frame_rect.end.y)
+		_body.present(paint, Rect2(Vector2(_frame_rect.position), rect.size), _frame_rect)
+	_accept.visible = true
+	_back.visible = true

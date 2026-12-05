@@ -85,6 +85,38 @@ func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	assert_eq(UiWindows.top(0).window_size, Vector2i(209, 141))
 
 
+func test_mail_window_bodies_clip_without_clipping_footers() -> void:
+	var context := _context()
+	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var cases := [
+		[Mail.Page.HOME, 0, "Bounds", "Frame"],
+		[Mail.Page.INBOX, 0, "InboxBounds", "Frame"],
+		[Mail.Page.FORM, 0, "FormBounds", "FormFrame"],
+		[Mail.Page.FORM, 1, "MoneyBounds", "FormFrame"],
+		[Mail.Page.FORM, 2, "GiftBounds", "FormFrame"],
+	]
+	for test_case: Array in cases:
+		var paint: Dictionary = context._paint(0.0)
+		paint.mail_page = test_case[0]
+		paint.mail_kind = test_case[1]
+		paint.window_phase_fraction = 0.5
+		var bounds: Control = page.get_node(test_case[2])
+		var clip: Control = bounds.get_node("BodyClip")
+		var body: Control = clip.get_node("Body")
+		var original_size := body.size
+		for state in [UI.WINDOW_PHASE.BAR, UI.WINDOW_PHASE.CLOSING_BAR]:
+			paint.window_state = state
+			page.present(paint)
+			var frame: Control = page.get_node(test_case[3])
+			assert_true(clip.clip_contents)
+			assert_almost_eq(clip.get_global_rect().end.y,
+				frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
+			assert_eq(body.size, original_size)
+			assert_eq(bounds.get_node("Back").get_parent(), bounds)
+
+
 func test_labeled_field_mounts_arbitrary_right_content() -> void:
 	var field := FieldScene.instantiate()
 	add_child_autofree(field)

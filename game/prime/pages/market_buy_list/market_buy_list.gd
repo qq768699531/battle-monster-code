@@ -25,7 +25,6 @@ const KEY_SORT_LEVEL := 35
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 
@@ -46,9 +45,9 @@ func configure(catalog: Object) -> bool:
 		push_error(last_error)
 		return false
 	$Bounds/Title.text = _text(Msg.Id.MARKET_LIST_TITLE)
-	$Bounds/SortPrice/Label.text = _text(Msg.Id.MARKET_SORT_PRICE)
-	$Bounds/SortLevel/Label.text = _text(Msg.Id.MARKET_SORT_LEVEL)
-	$Bounds/Empty.text = _text(Msg.Id.MARKET_EMPTY)
+	$Bounds/BodyClip/Body/SortPrice/Label.text = _text(Msg.Id.MARKET_SORT_PRICE)
+	$Bounds/BodyClip/Body/SortLevel/Label.text = _text(Msg.Id.MARKET_SORT_LEVEL)
+	$Bounds/BodyClip/Body/Empty.text = _text(Msg.Id.MARKET_EMPTY)
 	for row in _rows:
 		if not bool(row.configure(catalog)):
 			last_error = "Market buy row number sheet is unavailable."
@@ -80,9 +79,9 @@ static func geometry() -> Dictionary:
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var data := geometry()
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES:
+	if paint.get("network_market_waiting", false) or state != UI.WINDOW_PHASE.STABLE:
 		return result
 	var rows: Array = paint.get("network_market_rows", [])
 	result.append_array(Common.list_regions(data.rows.slice(0, mini(rows.size(), VISIBLE_ROWS)),
@@ -93,43 +92,38 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	result.append(UI._region(TouchCode.Pad.RIGHT, data.next))
 	result.append(UI._region(KEY_SORT_PRICE, data.sort[0]))
 	result.append(UI._region(KEY_SORT_LEVEL, data.sort[1]))
-	if state == 4:
-		result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
-		result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
+	result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
+	result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
 	return result
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
 		int(paint.get("network_market_page", 0)) == PAGE and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	var content := state in UI.BODY_PHASES
-	$Bounds/Inner.visible = content
-	$Bounds/RowsClip.visible = content
-	$Bounds/Scrollbar.visible = content
-	$Bounds/Scrollbar.call("set_page", int(paint.get("network_market_row_cursor", 0)),
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
+	var content := true
+	$Bounds/BodyClip/Body/Inner.visible = content
+	$Bounds/BodyClip/Body/RowsClip.visible = content
+	$Bounds/BodyClip/Body/Scrollbar.visible = content
+	$Bounds/BodyClip/Body/Scrollbar.call("set_page", int(paint.get("network_market_row_cursor", 0)),
 		maxi(int(paint.get("network_market_total", 0)), 1))
-	$Bounds/SortPrice.visible = content
-	$Bounds/SortLevel.visible = content
-	$Bounds/PageBox.visible = content
-	$Bounds/PageText.visible = content
-	$Bounds/MoneyBox.visible = content
-	$Bounds/Money.visible = content
-	$Bounds/Previous.visible = content
-	$Bounds/Next.visible = content
+	$Bounds/BodyClip/Body/SortPrice.visible = content
+	$Bounds/BodyClip/Body/SortLevel.visible = content
+	$Bounds/BodyClip/Body/PageBox.visible = content
+	$Bounds/BodyClip/Body/PageText.visible = content
+	$Bounds/BodyClip/Body/MoneyBox.visible = content
+	$Bounds/BodyClip/Body/Money.visible = content
+	$Bounds/BodyClip/Body/Previous.visible = content
+	$Bounds/BodyClip/Body/Next.visible = content
 	var rows: Array = paint.get("network_market_rows", [])
 	var selected := int(paint.get("network_market_row_selected", 0))
-	$Bounds/Empty.visible = content and rows.is_empty()
+	$Bounds/BodyClip/Body/Empty.visible = content and rows.is_empty()
 	for index in range(_rows.size()):
 		var row: Row = _rows[index]
 		row.visible = content and index < rows.size()
@@ -137,19 +131,19 @@ func present(paint: Dictionary) -> void:
 			continue
 		row.position = Vector2(0, ROW_STEP * index)
 		row.present(rows[index], index == selected)
-	$Bounds/PageText.text = "%d/%d" % [int(paint.get("network_market_page_index", 1)),
+	$Bounds/BodyClip/Body/PageText.text = "%d/%d" % [int(paint.get("network_market_page_index", 1)),
 		int(paint.get("network_market_page_count", 1))]
-	$Bounds/Money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
-	$Bounds/SortPrice.background_color = Color("#024F85") \
+	$Bounds/BodyClip/Body/Money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
+	$Bounds/BodyClip/Body/SortPrice.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_price_active", false)) else Color("#0E1B2F")
-	$Bounds/SortLevel.background_color = Color("#024F85") \
+	$Bounds/BodyClip/Body/SortLevel.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_level_active", false)) else Color("#0E1B2F")
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Back.visible = state == 4
+	$Bounds/Accept.visible = true
+	$Bounds/Back.visible = true
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds/RowsClip/Rows.add_child(row)
+		$Bounds/BodyClip/Body/RowsClip/Rows.add_child(row)
 		_rows.append(row)

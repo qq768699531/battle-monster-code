@@ -9,12 +9,19 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const FieldScene = preload("res://game/battle/field/field.tscn")
+const ActionsScene = preload("res://game/battle/combat/actions/actions.tscn")
+const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
+const ItemsScene = preload("res://game/battle/combat/items/items.tscn")
+const Presentation = preload("res://game/battle/presentation/presentation.gd")
 
 class TargetSelectionView:
 	extends "res://game/battle/presentation/battle_view/battle_view.gd"
 
 	var executed := false
 	var executed_target := -1
+
+	func _ready() -> void:
+		pass
 
 	func _run(_action: String, chosen_target: int) -> void:
 		executed = true
@@ -53,7 +60,9 @@ func test_target_banner_fade_finishes_without_field_refresh() -> void:
 	fade.play("target_fade")
 	fade.advance(0.0)
 	assert_eq(field._target_caption.modulate.a, 0.5)
-	fade.advance(0.1)
+	fade.advance(0.05)
+	assert_almost_eq(field._target_caption.modulate.a, 0.75, 0.001, "目标横幅在帧间淡入")
+	fade.advance(0.05)
 	assert_eq(field._target_caption.modulate.a, 1.0, "目标横幅淡入无需战斗画面继续刷新")
 
 
@@ -66,6 +75,32 @@ func test_window_carriers_do_not_eat_panel_taps() -> void:
 		var block := text.substr(at, text.find("\n[", at + 1) - at)
 		assert_true(block.contains("mouse_filter = 2"),
 			"%s 的布局载体不该吃触控面板的点击" % path)
+
+
+func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
+	var items: Control = ItemsScene.instantiate()
+	add_child_autofree(items)
+	var presentation := Presentation.new(AssetCatalog)
+	var window: Control = items.get_node("Window")
+	var player: AnimationPlayer = window.get_node("AnimationPlayer")
+	var clip: Control = window.get_node("Content/BodyClip")
+	var body: Control = clip.get_node("Body")
+	var original_size := body.size
+	assert_true(clip.is_ancestor_of(items.get_node("%Grid")))
+	assert_true(clip.clip_contents)
+	for kind in ["capture", "item"]:
+		assert_true(items.open_items(kind, {"inventory": {}, "parameter": {"moneyBalance": 0}}, presentation))
+		for _sample in range(3):
+			assert_almost_eq(clip.get_global_rect().end.y,
+				window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+			assert_eq(body.size, original_size, "正文尺寸在开窗时保持不变")
+			player.advance(0.05)
+		items.handle_key("Escape")
+		for _sample in range(3):
+			assert_almost_eq(clip.get_global_rect().end.y,
+				window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
+			assert_eq(body.size, original_size, "正文尺寸在关窗时保持不变")
+			player.advance(0.05)
 
 
 func _ball(species: int) -> Dictionary:
@@ -89,6 +124,28 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	page.auto_mode = true
 	assert_false(page._manual_command(), "AUTO 开着时手操选招让位给自动选择")
 	page.free()
+
+
+func test_manual_command_waits_for_wheel_intro() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
+	model.actor = 5
+	var page := TargetSelectionView.new()
+	var actions: Control = ActionsScene.instantiate()
+	page.add_child(actions)
+	page.add_child(BattleActionScene.instantiate())
+	add_child_autofree(page)
+	page.battle = model
+	page.phase = "command"
+	actions.add_button(0, "攻击", Callable())
+	assert_true(actions.is_intro_playing())
+	page._request_command("attack")
+	assert_eq(page.phase, "command", "入场过程中不能跳到选择动画")
+	var player: AnimationPlayer = actions.get_node("Commands/Art/AnimationPlayer")
+	player.advance(0.35)
+	assert_false(actions.is_intro_playing())
+	page._request_command("attack")
+	assert_eq(page.phase, "command_exit", "展开完成后允许选择")
 
 
 func test_book_action_toggles_auto_in_battle() -> void:

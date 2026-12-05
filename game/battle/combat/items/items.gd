@@ -18,9 +18,14 @@ var _accepted := false
 var _presentation: RefCounted
 var _progress: Dictionary
 
+@onready var _category: TextureRect = $Body/Category
+@onready var _notice = $Body/Notice
+
 
 func _ready() -> void:
-	$Window.set_content($Body)
+	var body: Control = $Body
+	$Window.set_content(body)
+	$Window.set_body_content(body)
 	$Window.transition_finished.connect(_transition_finished)
 	for slot in 18:
 		%Grid.get_child(slot).pressed.connect(func(): select(scroll_start + slot, true))
@@ -100,10 +105,10 @@ func _render() -> void:
 		scroll_start = row * 6
 	elif selected >= scroll_start + 18:
 		scroll_start = (row - 2) * 6
-	$Window/Bounds/Title.text = _presentation.message(
-		Msg.Id.CAPTURE_WINDOW_TITLE if mode == "capture" else Msg.Id.ITEM_WINDOW_TITLE)
-	$Window/Content/Body/Category.texture = categories[int(mode == "capture")]
-	$Window/Content/Body/Notice.text = "当前进度未记录背包" if not _progress.has("inventory") else \
+	$Window.set_title(_presentation.message(
+		Msg.Id.CAPTURE_WINDOW_TITLE if mode == "capture" else Msg.Id.ITEM_WINDOW_TITLE))
+	_category.texture = categories[int(mode == "capture")]
+	_notice.text = "当前进度未记录背包" if not _progress.has("inventory") else \
 		"没有可用道具" if rows.is_empty() else ""
 	%Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = _progress.get("parameter", {}).get("moneyBalance")

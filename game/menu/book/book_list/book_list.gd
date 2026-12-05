@@ -2,7 +2,8 @@ extends Control
 
 @onready var window: Control = $Window
 
-var body: Control
+@onready var body: Control = $Body
+@onready var _cards: Array[Button] = [$Body/Option0, $Body/Option1]
 
 ## 原生 `Game_Book_List`（GAME_STATE_BOOK_LIST）：228×208 窗口、标题「图鉴」，
 ## 两个 118×20 选项「精灵」／「技能书」。
@@ -27,19 +28,24 @@ var _assets: Node
 
 
 func _ready() -> void:
-	window.set_content($Body)
+	window.set_content(body)
+	var footer: Array[Node] = [
+		%Accept, %Back,
+		%AcceptHit, %BackHit,
+	]
+	window.set_body_children(body, footer)
 	for index in range(PAGE_MESSAGES.size()):
-		var card: Button = get_node("Window/Content/Body/Option%d" % index)
+		var card: Button = _cards[index]
 		card.pressed.connect(_select.bind(index))
-	$Window/Content/Body/AcceptHit.pressed.connect(_confirm)
-	$Window/Content/Body/BackHit.pressed.connect(func(): back_requested.emit())
+	%AcceptHit.pressed.connect(_confirm)
+	%BackHit.pressed.connect(func(): back_requested.emit())
 
 
 func present(assets: Node) -> void:
 	_assets = assets
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	selected = 0
 	_render()
 	show()
@@ -78,5 +84,5 @@ func _select(index: int) -> void:
 
 func _render() -> void:
 	for index in range(PAGE_MESSAGES.size()):
-		var card: Button = get_node("Window/Content/Body/Option%d" % index)
+		var card: Button = _cards[index]
 		card.present(_assets.text_message(Msg.SOURCE, PAGE_MESSAGES[index]), index == selected)

@@ -24,7 +24,6 @@ const ROW_SIZE := Vector2i(189, 29)
 
 var last_error := ""
 var _catalog: Object
-var _title_delta_y := 0
 var _rows: Array[Row] = []
 static var _scene_geometry: Dictionary = {}
 ## 物种 → 品级（原生 `Ball_stdGradeRGB` 的输入 `kind_specific_84_bits`，即 `attribute_entry`）。
@@ -76,9 +75,9 @@ static func geometry() -> Dictionary:
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var data := geometry()
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES:
+	if paint.get("network_market_waiting", false) or state != UI.WINDOW_PHASE.STABLE:
 		return result
 	var rows: Array = paint.get("network_market_kind_rows", [])
 	var count := mini(rows.size(), VISIBLE_ROWS)
@@ -86,36 +85,31 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		int(paint.get("network_market_kind_selected", 0))))
 	if count > 0:
 		result.append_array(Common.scroll_regions(data.scrollbar))
-	if state == 4:
-		result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
-		result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
+	result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
+	result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
 	return result
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
 		int(paint.get("network_market_page", 0)) == PAGE and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var rect := UI.box4_window_rect(normal, state)
-	var delta := rect.position - normal.position
-	$Frame.phase = state
-	modulate.a = UI.phase_alpha(state)
-	_title_delta_y = UI.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	var content := state in UI.BODY_PHASES
-	$Bounds/Inner.visible = content
-	$Bounds/Ranking.visible = content
-	$Bounds/RowsClip.visible = content
-	$Bounds/Scrollbar.visible = content
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	$Frame.fit_overlay($Bounds, $Bounds/BodyClip)
+	$Bounds/Title.visible = true
+	var content := true
+	$Bounds/BodyClip/Body/Inner.visible = content
+	$Bounds/BodyClip/Body/Ranking.visible = content
+	$Bounds/BodyClip/Body/RowsClip.visible = content
+	$Bounds/BodyClip/Body/Scrollbar.visible = content
 	var rows: Array = paint.get("network_market_kind_rows", [])
 	var scroll := int(paint.get("network_market_kind_scroll", 0))
 	var selected := int(paint.get("network_market_kind_selected", 0))
 	var cursor := int(paint.get("network_market_kind_cursor", scroll + selected))
-	$Bounds/Scrollbar.call("set_page", cursor, KIND_COUNT)
+	$Bounds/BodyClip/Body/Scrollbar.call("set_page", cursor, KIND_COUNT)
 	var count := mini(rows.size() - scroll, VISIBLE_ROWS)
 	for index in range(_rows.size()):
 		var row: Row = _rows[index]
@@ -125,12 +119,12 @@ func present(paint: Dictionary) -> void:
 		row.position = Vector2(0, ROW_STEP * index)
 		var entry: Dictionary = rows[scroll + index]
 		row.present(entry, index == selected, int(_grades.get(int(entry.get("species", -1)), -1)))
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Back.visible = state == 4
+	$Bounds/Accept.visible = true
+	$Bounds/Back.visible = true
 
 
 func _ensure_rows(count: int) -> void:
 	while _rows.size() < count:
 		var row := ROW_SCENE.instantiate() as Row
-		$Bounds/RowsClip/Rows.add_child(row)
+		$Bounds/BodyClip/Body/RowsClip/Rows.add_child(row)
 		_rows.append(row)

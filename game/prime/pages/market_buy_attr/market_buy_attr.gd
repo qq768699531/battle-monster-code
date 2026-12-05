@@ -51,10 +51,10 @@ func layout_geometry() -> Dictionary:
 
 
 func present(paint: Dictionary) -> void:
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	visible = paint.scene == 15 and paint.get("network_market_open", false) and \
 		int(paint.get("network_market_page", 0)) == PAGE and \
-		not paint.get("network_detail", false) and state != -4
+		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		$Mastery.visible = false
 		_presented = false
@@ -72,6 +72,7 @@ func present(paint: Dictionary) -> void:
 	elif attr != _shown_attr:
 		_shown_attr = attr
 		mastery.call("select", attr)
-	mastery.call("set_phase", state)
-	$Bounds/Accept.visible = state == 4
-	$Bounds/Back.visible = state == 4
+	mastery.call("set_phase", state, float(paint.get("window_phase_fraction", 0.0)))
+	mastery.window.fit_overlay($Bounds)
+	$Bounds/Accept.visible = true
+	$Bounds/Back.visible = true

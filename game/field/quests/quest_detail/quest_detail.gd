@@ -4,6 +4,7 @@ extends Control
 @onready var body: Control = $Body
 @onready var guild_quest_type: TextureRect = $Body/GuildQuestType
 @onready var side_quest_type: TextureRect = $Body/SideQuestType
+@onready var _description_lines: Array[Control] = [$Body/Desc0, $Body/Desc1, $Body/Desc2]
 
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -123,13 +124,18 @@ var _world_map: Node
 
 func _ready() -> void:
 	window.set_content(body)
+	var footer: Array[Node] = [
+		%Accept, %Back,
+		%AcceptHit, %BackHit,
+	]
+	window.set_body_children(body, footer)
 	window.transition_finished.connect(_transition_finished)
-	$Window/Content/Body/MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
-	$Window/Content/Body/ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
-	$Window/Content/Body/BackHit.pressed.connect(close)
+	%MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
+	%ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
+	%BackHit.pressed.connect(close)
 	# 原生 `Menu_win_Box_DrawKeyInfo` 在 Box4 稳态画的两颗页脚键：左 OK＝执行当前
 	# 页脚项（同键盘 Enter），右 CLR＝关窗（`Qst_chtKeyPress` 层 0 的 -16）。
-	$Window/Content/Body/AcceptHit.pressed.connect(_activate_page)
+	%AcceptHit.pressed.connect(_activate_page)
 	$Confirm.transition_finished.connect(_confirm_transition_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	_world_map = $WorldMap
@@ -142,8 +148,8 @@ func _ready() -> void:
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	_assets = assets
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	_table = table
 	_log = log
 	_counts = counts
@@ -174,8 +180,8 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	guild_quest_type.visible = quest_context == QuestLog.CONTEXT_GUILD
 	side_quest_type.visible = quest_context == QuestLog.CONTEXT_NPC
 	# `Menu_Quest_DrawDetail` 的页脚正文：左项固定 msg 191，右项按 `Qst_stdFind` 取 193／192。
-	$Window/Content/Body/MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
-	$Window/Content/Body/ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
+	%MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
+	%ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
 		Msg.Id.QUEST_ABANDON if _log.is_active(id) else Msg.Id.QUEST_ACCEPT)
 	_render_pages()
 	_render()
@@ -288,9 +294,9 @@ func _on_page_pressed(target: int) -> void:
 
 
 func _render_pages() -> void:
-	$Window/Content/Body/MapButton.set_pressed_no_signal(_page == PAGE_MAP)
-	$Window/Content/Body/ActionButton.visible = _page_count > PAGE_ACTION
-	$Window/Content/Body/ActionButton.set_pressed_no_signal(_page == PAGE_ACTION)
+	%MapButton.set_pressed_no_signal(_page == PAGE_MAP)
+	%ActionButton.visible = _page_count > PAGE_ACTION
+	%ActionButton.set_pressed_no_signal(_page == PAGE_ACTION)
 
 
 ## `Qst_chtKeyPress` 层 0 的 `-5`：`Sint32 = JC_fxtQINDEX(QstData.detail.text_resource, 3, 0)`，
@@ -315,12 +321,14 @@ func _open_map() -> void:
 	# 地图窗压在最上面并复用详情页的遮罩／快照——不重新抓帧，所以不会把详情窗拍进背景里。
 	window.set_chrome_visible(false)
 	body.visible = false
+	window.set_body_content_visible(false)
 	$Confirm.hide()
 	if not _world_map.open(_assets, data, int(_progress.get("mapId", 0)),
 			_progress.get("warpEnabled", {}), _progress.get("warpPassed", {}),
 			segments, focus_map_id):
 		window.set_chrome_visible(true)
 		body.visible = true
+		window.set_body_content_visible(true)
 		return
 	_layer = LAYER_WORLD_MAP
 
@@ -350,6 +358,7 @@ func _close_world_map() -> void:
 	# 窗口栈出栈：恢复详情页的可见层，相位从条形重放（原生写回 1）。
 	window.set_chrome_visible(true)
 	body.visible = true
+	window.set_body_content_visible(true)
 	window.open_window()
 
 
@@ -438,29 +447,29 @@ func _transition_finished(opened: bool) -> void:
 
 
 func _render() -> void:
-	$Window/Content/Body/Name.text = "[ %s ]" % segment(0)
+	%Name.text = "[ %s ]" % segment(0)
 	var layout := TextLayout.layout(segment(1), UI_THEME.default_font,
 		UI_THEME.default_font_size, DESCRIPTION_WIDTH)
 	if layout.error.is_empty():
 		for index in DESCRIPTION_ROWS:
-			var row: Control = get_node("Window/Content/Body/Desc%d" % index)
+			var row: Control = _description_lines[index]
 			row.visible = index < layout.lines.size()
 			if row.visible:
 				row.set_line(layout.lines[index])
 	else:
 		push_error(layout.error)
 	var regions := segment(5)
-	$Window/Content/Body/RegionCaption.visible = not regions.is_empty()
-	$Window/Content/Body/RegionNames.visible = not regions.is_empty()
-	$Window/Content/Body/RegionCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_REGION_LABEL)
-	$Window/Content/Body/RegionNames.text = regions
-	$Window/Content/Body/NpcCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_END_NPC_LABEL)
-	$Window/Content/Body/NpcName.text = _assets.text_message(NPC_SOURCE, int(_record.get("npc_id", 0)))
-	$Window/Content/Body/GoalCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL)
-	$Window/Content/Body/GoalText.text = goal_text
-	$Window/Content/Body/Reward.text = _reward_text()
+	%RegionCaption.visible = not regions.is_empty()
+	%RegionNames.visible = not regions.is_empty()
+	%RegionCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_REGION_LABEL)
+	%RegionNames.text = regions
+	%NpcCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_END_NPC_LABEL)
+	%NpcName.text = _assets.text_message(NPC_SOURCE, int(_record.get("npc_id", 0)))
+	%GoalCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL)
+	%GoalText.text = goal_text
+	%Reward.text = _reward_text()
 	# 静态提示行已退役：`_notice` 的 setter 推提示栈（如「不可以再接受更多的任务了」）。
-	$Window/Content/Body/Notice.visible = false
+	%Notice.visible = false
 
 
 ## 奖励三项（本移植新增的展示，数值直接取任务记录：`record+19` 金钱、`record+23` 经验、

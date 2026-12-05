@@ -2,18 +2,22 @@ extends "res://game/menu/party/party_presentation_host.gd"
 ## 精灵选择窗共用队伍页的完整资料、技能与装备显示；候选槽位映射到原存档下标。
 ## 宿主负责输入与候选规则，本组件只接收只读投影，不打开队伍动作菜单。
 
-const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 
 var last_error := ""
 @export var show_accept := true
 @export var show_back := true
 var _indices: Array[int] = []
-var _title_delta_y := 0
 var _last_progress: Dictionary = {}
 var _last_indices: Array[int] = []
 var _last_selected := -1
 var _last_equipment := false
 @onready var party_page: Control = $Party
+
+
+func _ready() -> void:
+	$Frame.set_content(party_page)
+	$Frame.set_body_content(party_page)
 
 
 func configure(catalog: Object) -> bool:
@@ -26,7 +30,18 @@ func configure(catalog: Object) -> bool:
 
 
 func layout_geometry() -> Dictionary:
-	var result: Dictionary = $Party.selection_geometry()
+	var party: Control = party_page if is_node_ready() else $Party
+	var result: Dictionary = party.selection_geometry()
+	if is_node_ready():
+		var offset := Vector2i($Frame/Content.position)
+		var slots: Array[Rect2i] = []
+		for slot: Rect2i in result.slots:
+			slot.position += offset
+			slots.append(slot)
+		result["slots"] = slots
+		var toggle: Rect2i = result.toggle
+		toggle.position += offset
+		result["toggle"] = toggle
 	var bounds := Rect2i($Bounds.get_rect())
 	result["panel"] = bounds
 	result["footers"] = [Rect2i(bounds.position + Vector2i($Bounds/Accept.position),
@@ -36,18 +51,15 @@ func layout_geometry() -> Dictionary:
 
 
 func present(progress: Dictionary, slots: Array, selected: int, equipment: bool,
-		state: int, title: String) -> void:
-	$Frame.phase = state
-	modulate.a = WindowGeometry.phase_alpha(state)
-	var bounds: Control = $Bounds
-	var normal := Rect2i(Vector2i(bounds.position), Vector2i(bounds.size))
-	var delta := WindowGeometry.box4_window_rect(normal, state).position - normal.position
+		state: int, title: String, fraction := 0.0) -> void:
+	modulate.a = $Frame.present_timed_phase(state, fraction, false)
+	$Frame.fit_overlay($Bounds)
 	$Bounds/Title.text = title
-	_title_delta_y = WindowGeometry.follow_window_title($Bounds/Title, delta.y, _title_delta_y)
-	$Party.visible = state in WindowGeometry.BODY_PHASES
-	$Bounds/Accept.visible = state == 4 and show_accept
-	$Bounds/Back.visible = state == 4 and show_back
-	if not $Party.visible:
+	$Bounds/Title.visible = true
+	party_page.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
+	$Bounds/Accept.visible = show_accept
+	$Bounds/Back.visible = show_back
+	if not party_page.visible:
 		return
 	var indices: Array[int] = []
 	for slot: Dictionary in slots:
@@ -67,7 +79,7 @@ func present(progress: Dictionary, slots: Array, selected: int, equipment: bool,
 
 
 func _render_content() -> void:
-	$Party._render_party()
+	party_page._render_party()
 
 
 func _select_party_slot(_index: int) -> void:

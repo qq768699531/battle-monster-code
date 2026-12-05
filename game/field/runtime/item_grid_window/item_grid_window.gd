@@ -34,6 +34,11 @@ var _owned: Dictionary = {}
 var _names: Dictionary = {}
 
 
+func _ready() -> void:
+	super()
+	window.set_body_content(body)
+
+
 func money() -> int:
 	var parameter: Variant = _story.progress.get("parameter", {})
 	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0

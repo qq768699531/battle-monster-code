@@ -80,17 +80,23 @@ var _result_tween: Tween
 @onready var fee_label: Control = $Body/Confirm/FeeLabel
 @onready var percent_amount: Control = $Body/Confirm/Percent
 @onready var fee_amount: CurrencyAmount = $Body/Confirm/Fee
+@onready var _enchant_footer: Control = $Body/EnchantFooter
+@onready var _enchant_button: Button = $Body/EnchantButton
+
+
+func _footer_controls() -> Array[Node]:
+	return [result_footer, _enchant_footer, _enchant_button]
 
 
 func _ready() -> void:
 	super()
 	$RunPlayer.animation_finished.connect(_run_finished)
-	$Window/Content/Body/Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
-	$Window/Content/Body/Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
-	$Window/Content/Body/Items/Grid.focused.connect(_on_item_focused)
-	$Window/Content/Body/Items/Grid.activated.connect(_select_item)
-	$Window/Content/Body/EnchantButton.pressed.connect(_press_enchant)
-	$Window/Content/Body/Effect.animation_finished.connect(_effect_finished)
+	%Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
+	%Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	%Items/Grid.focused.connect(_on_item_focused)
+	%Items/Grid.activated.connect(_select_item)
+	%EnchantButton.pressed.connect(_press_enchant)
+	%Effect.animation_finished.connect(_effect_finished)
 
 
 func present(story: Object, assets: Node) -> void:
@@ -104,14 +110,14 @@ func present(story: Object, assets: Node) -> void:
 	orb_index = -1
 	_closing = false
 	set_title(_text(Msg.Id.MONSTER_ENCHANT_TITLE))
-	$Window/Content/Body/Subtitle.text = _text(Msg.Id.MONSTER_ENCHANT_SUBTITLE)
-	$Window/Content/Body/Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_ENCHANT_ITEM)
-	$Window/Content/Body/Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_ENCHANT_RUN)
-	$Window/Content/Body/Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_ENCHANT_PERCENT)
-	$Window/Content/Body/Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
-	$Window/Content/Body/Confirm/Percent.configure(assets)
-	$Window/Content/Body/ListCount.configure(assets)
-	$Window/Content/Body/EnchantFooter.configure_option(assets, 6)
+	%Subtitle.text = _text(Msg.Id.MONSTER_ENCHANT_SUBTITLE)
+	%Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_ENCHANT_ITEM)
+	%Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_ENCHANT_RUN)
+	%Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_ENCHANT_PERCENT)
+	%Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
+	%Confirm/Percent.configure(assets)
+	%ListCount.configure(assets)
+	%EnchantFooter.configure_option(assets, 6)
 	_configure_result_footer(assets)
 	_monsters = SaveData.monsters(story.progress)
 	_rebuild_items()
@@ -265,11 +271,11 @@ func _reset_animation() -> void:
 	_stop_screen_shake()
 	if _result_tween != null and _result_tween.is_valid():
 		_result_tween.kill()
-	$Window/Content/Body/Ring.position.x = 142.0
+	%Ring.position.x = 142.0
 	ring.rotation = 0.0
-	$Window/Content/Body/Portrait.position.x = 142.0
-	$Window/Content/Body/Portrait.scale = Vector2.ONE
-	$Window/Content/Body/Materials.modulate.a = 1.0
+	%Portrait.position.x = 142.0
+	%Portrait.scale = Vector2.ONE
+	%Materials.modulate.a = 1.0
 	result_effect.clear()
 	result_effect.hide()
 
@@ -334,8 +340,8 @@ func _resolve() -> void:
 	_play_result_effect(result_effect, success)
 	if success:
 		_shake_screen()
-	_result_tween = _animate_result($Window/Content/Body/Ring, $Window/Content/Body/Portrait,
-		$Window/Content/Body/Outcome, 142.0)
+	_result_tween = _animate_result(%Ring, %Portrait,
+		%Outcome, 142.0)
 
 
 ## `Game_Monster_Enchant_GetJewel` 的槽 0：超级强化剂还在包里才算选中，否则回默认强化剂。
@@ -407,31 +413,31 @@ func _rebuild_items() -> void:
 
 
 func _refresh() -> void:
-	$Window/Content/Body/Subtitle.visible = sub_state != Phase.CONFIRM
-	$Window/Content/Body/ListFrame.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
-	$Window/Content/Body/ListStrip.visible = $Window/Content/Body/ListFrame.visible
-	$Window/Content/Body/ListMoney.visible = $Window/Content/Body/ListFrame.visible
-	$Window/Content/Body/ListCount.visible = $Window/Content/Body/ListFrame.visible
-	$Window/Content/Body/MonsterGrid.visible = $Window/Content/Body/ListFrame.visible
-	$Window/Content/Body/Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
-	$Window/Content/Body/Confirm.visible = sub_state == Phase.CONFIRM
-	$Window/Content/Body/Items.visible = sub_state == Phase.ITEM
-	$Window/Content/Body/Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.ITEM \
+	%Subtitle.visible = sub_state != Phase.CONFIRM
+	%ListFrame.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
+	%ListStrip.visible = %ListFrame.visible
+	%ListMoney.visible = %ListFrame.visible
+	%ListCount.visible = %ListFrame.visible
+	%MonsterGrid.visible = %ListFrame.visible
+	%Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
+	%Confirm.visible = sub_state == Phase.CONFIRM
+	%Items.visible = sub_state == Phase.ITEM
+	%Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.ITEM \
 		else Color("#186385")
-	$Window/Content/Body/Confirm/Option0/Outer.modulate = $Window/Content/Body/Confirm/Option0/Inner.modulate
-	$Window/Content/Body/Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
+	%Confirm/Option0/Outer.modulate = %Confirm/Option0/Inner.modulate
+	%Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
 		else Color("#186385")
-	$Window/Content/Body/Confirm/Option1/Outer.modulate = $Window/Content/Body/Confirm/Option1/Inner.modulate
-	$Window/Content/Body/Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(),
+	%Confirm/Option1/Outer.modulate = %Confirm/Option1/Inner.modulate
+	%Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(),
 		orb_index if orb_index >= 0 else -1))
-	$Window/Content/Body/Confirm/Fee.present(MonsterGrowth.FEE)
-	$Window/Content/Body/ListMoney.present(_money())
-	$Window/Content/Body/ListCount.present("%d/%d" % [_monsters.size(),
+	%Confirm/Fee.present(MonsterGrowth.FEE)
+	%ListMoney.present(_money())
+	%ListCount.present("%d/%d" % [_monsters.size(),
 		SaveData.monster_capacity(_story.progress)])
-	$Window/Content/Body/ListCount.modulate = Color("#F0A030")
-	$Window/Content/Body/Subtitle.modulate = Color("#F0F0A0")
-	$Window/Content/Body/EnchantFooter.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
-	$Window/Content/Body/EnchantButton.visible = $Window/Content/Body/EnchantFooter.visible
+	%ListCount.modulate = Color("#F0A030")
+	%Subtitle.modulate = Color("#F0F0A0")
+	%EnchantFooter.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
+	%EnchantButton.visible = %EnchantFooter.visible
 	result_footer.visible = sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED
 	_refresh_monster_cells()
 	_refresh_info()
@@ -462,15 +468,15 @@ func _refresh_info() -> void:
 	var name := ""
 	if species != null:
 		name = _monster_name(species, int(monster.get("nickname", -1)))
-	$Window/Content/Body/Info/Name.text = name
-	$Window/Content/Body/Info/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
-	$Window/Content/Body/Info/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+	%Info/Name.text = name
+	%Info/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
+	%Info/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
 	var grade := int(species.attribute_entry) if species != null else -1
-	var rarity := $Window/Content/Body/Info/Rarity as TextureRect
+	var rarity := %Info/Rarity as TextureRect
 	if grade >= 0 and grade < GRADE_STRIP_WIDTHS.size():
 		_set_rarity(rarity, grade)
-	$Window/Content/Body/Info/Level/Number.present(str(int(monster.get("level", 0))))
-	$Window/Content/Body/Info/Brain/Number.present("%d/%d" % [int(monster.get("brainCurrent", 0)),
+	%Info/Level/Number.present(str(int(monster.get("level", 0))))
+	%Info/Brain/Number.present("%d/%d" % [int(monster.get("brainCurrent", 0)),
 		int(monster.get("brainLimit", 0))])
 	var result := ""
 	match sub_state:
@@ -480,9 +486,9 @@ func _refresh_info() -> void:
 			result = _text(Msg.Id.MONSTER_ENCHANT_FAILED)
 		Phase.SUCCEEDED:
 			result = _text(Msg.Id.MONSTER_ENCHANT_SUCCEEDED)
-	$Window/Content/Body/Info/Result.text = result
-	$Window/Content/Body/Info/Result.visible = not result.is_empty()
-	for node: Control in [$Window/Content/Body/Info/Name, $Window/Content/Body/Info/Level, $Window/Content/Body/Info/Brain]:
+	%Info/Result.text = result
+	%Info/Result.visible = not result.is_empty()
+	for node: Control in [%Info/Name, %Info/Level, %Info/Brain]:
 		node.visible = result.is_empty()
 	rarity.visible = result.is_empty() and grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
 
@@ -509,25 +515,25 @@ func _refresh_lower() -> void:
 	var monster: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
 	var species: MonsterDefinition = _catalog().monster(int(monster["species"])) \
 		if not monster.is_empty() else null
-	$Window/Content/Body/Ring.texture = _assets.load_sprite("obj/ui_eff/frame-000")
-	var portrait: Node2D = $Window/Content/Body/Portrait
+	%Ring.texture = _assets.load_sprite("obj/ui_eff/frame-000")
+	var portrait: Node2D = %Portrait
 	portrait.visible = species != null
 	if species != null:
 		portrait.present(MonsterAnimation.battle_identity(int(monster["species"])),
 			AniAction.Clip.IDLE, PORTRAIT_DIRECTION)
-	var materials: Control = $Window/Content/Body/Materials
+	var materials: Control = %Materials
 	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	materials.visible = not result
-	$Window/Content/Body/Outcome.visible = result
+	%Outcome.visible = result
 	if result and species != null:
-		$Window/Content/Body/Outcome/Name.text = _monster_name(species, int(monster["nickname"]))
-		$Window/Content/Body/Outcome/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
-		$Window/Content/Body/Outcome/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
-		$Window/Content/Body/Outcome/Level/Number.present(str(int(monster["level"])))
-		$Window/Content/Body/Outcome/Brain/Number.present("%d/%d" % [
+		%Outcome/Name.text = _monster_name(species, int(monster["nickname"]))
+		%Outcome/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
+		%Outcome/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+		%Outcome/Level/Number.present(str(int(monster["level"])))
+		%Outcome/Brain/Number.present("%d/%d" % [
 			int(monster["brainCurrent"]), int(monster["brainLimit"])])
 		var grade := int(species.attribute_entry)
-		var rarity := $Window/Content/Body/Outcome/Rarity as TextureRect
+		var rarity := %Outcome/Rarity as TextureRect
 		rarity.visible = grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
 		if rarity.visible:
 			_set_rarity(rarity, grade)
@@ -538,12 +544,12 @@ func _refresh_lower() -> void:
 			_super_ready(), AssetCatalog.default_enhancer_item_indexes())
 		primary_id = int(need["id"])
 		count = int(need["count"])
-	_present_material($Window/Content/Body/Materials/Primary,
-		$Window/Content/Body/Materials/PrimaryName, primary_id)
-	$Window/Content/Body/Materials/PrimaryCount.text = "%d / %d" % [_owned(primary_id), count] \
+	_present_material(%Materials/Primary,
+		%Materials/PrimaryName, primary_id)
+	%Materials/PrimaryCount.text = "%d / %d" % [_owned(primary_id), count] \
 		if primary_id >= 0 else ""
-	_present_material($Window/Content/Body/Materials/Secondary,
-		$Window/Content/Body/Materials/SecondaryName, _orb_item_id())
+	_present_material(%Materials/Secondary,
+		%Materials/SecondaryName, _orb_item_id())
 
 
 func _present_material(cell: ItemCell, label: Control, item_id: int) -> void:

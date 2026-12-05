@@ -47,7 +47,19 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "未知岛"
 
-[node name="Buttons" type="VBoxContainer" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 180.0
+mouse_filter = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Bounds/BodyClip/Body"]
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -92.0
@@ -57,7 +69,7 @@ offset_bottom = 156.0
 mouse_filter = 2
 theme_override_constants/separation = 17
 
-[node name="MyIsland" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="MyIsland" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
@@ -65,28 +77,28 @@ idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "My未知岛"
 selected = true
 
-[node name="Random" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="Random" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "随机访问"
 
-[node name="Favorites" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="Favorites" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "喜欢"
 
-[node name="History" parent="Bounds/Buttons" instance=ExtResource("4")]
+[node name="History" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "访问记录"
 
-[node name="Information" type="Panel" parent="Bounds"]
+[node name="Information" type="Panel" parent="Bounds/BodyClip/Body"]
 offset_left = 10.0
 offset_top = 25.0
 offset_right = 130.0
@@ -94,7 +106,7 @@ offset_bottom = 156.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Information")
 
-[node name="Heading" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="Heading" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_top = 10.0
 offset_right = 120.0
 offset_bottom = 20.0
@@ -102,7 +114,7 @@ text = "My未知岛信息"
 color = Color(1, 1, 0.678431, 1)
 horizontal_alignment = 1
 
-[node name="HeadingRuleLeft" parent="Bounds/Information" instance=ExtResource("8")]
+[node name="HeadingRuleLeft" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("8")]
 offset_left = 10.0
 offset_top = 24.0
 offset_right = 60.0
@@ -110,7 +122,7 @@ offset_bottom = 25.0
 start_color = Color(0.0627451, 0.290196, 0.388235, 1)
 end_color = Color(0.0862745, 0.431373, 0.576471, 1)
 
-[node name="HeadingRuleRight" parent="Bounds/Information" instance=ExtResource("8")]
+[node name="HeadingRuleRight" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("8")]
 offset_left = 60.0
 offset_top = 24.0
 offset_right = 110.0
@@ -118,7 +130,7 @@ offset_bottom = 25.0
 start_color = Color(0.0862745, 0.431373, 0.576471, 1)
 end_color = Color(0.0627451, 0.290196, 0.388235, 1)
 
-[node name="LevelBackground" parent="Bounds/Information" instance=ExtResource("6")]
+[node name="LevelBackground" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("6")]
 offset_left = 3.0
 offset_top = 37.0
 offset_right = 43.0
@@ -126,7 +138,7 @@ offset_bottom = 45.0
 border_width = 0
 background_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
-[node name="LevelIcon" type="TextureRect" parent="Bounds/Information"]
+[node name="LevelIcon" type="TextureRect" parent="Bounds/BodyClip/Body/Information"]
 offset_left = 5.0
 offset_top = 35.0
 offset_right = 34.0
@@ -136,7 +148,7 @@ mouse_filter = 2
 texture = SubResource("Level")
 expand_mode = 1
 
-[node name="Level" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="Level" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 45.0
 offset_top = 35.0
 offset_right = 110.0
@@ -144,7 +156,7 @@ offset_bottom = 45.0
 text = "--"
 horizontal_alignment = 2
 
-[node name="LevelRule" parent="Bounds/Information" instance=ExtResource("8")]
+[node name="LevelRule" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("8")]
 offset_left = 29.0
 offset_top = 47.0
 offset_right = 119.0
@@ -152,7 +164,7 @@ offset_bottom = 48.0
 start_color = Color(0.0627451, 0.290196, 0.388235, 1)
 end_color = Color(0.0862745, 0.431373, 0.576471, 1)
 
-[node name="ExperienceBackground" parent="Bounds/Information" instance=ExtResource("6")]
+[node name="ExperienceBackground" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("6")]
 offset_left = 3.0
 offset_top = 55.0
 offset_right = 43.0
@@ -160,7 +172,7 @@ offset_bottom = 63.0
 border_width = 0
 background_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
-[node name="ExperienceIcon" type="TextureRect" parent="Bounds/Information"]
+[node name="ExperienceIcon" type="TextureRect" parent="Bounds/BodyClip/Body/Information"]
 offset_left = 5.0
 offset_top = 53.0
 offset_right = 34.0
@@ -170,7 +182,7 @@ mouse_filter = 2
 texture = SubResource("Experience")
 expand_mode = 1
 
-[node name="Experience" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="Experience" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 45.0
 offset_top = 53.0
 offset_right = 110.0
@@ -178,7 +190,7 @@ offset_bottom = 63.0
 text = "--/--"
 horizontal_alignment = 2
 
-[node name="ExperienceRule" parent="Bounds/Information" instance=ExtResource("8")]
+[node name="ExperienceRule" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("8")]
 offset_left = 29.0
 offset_top = 65.0
 offset_right = 119.0
@@ -186,7 +198,7 @@ offset_bottom = 66.0
 start_color = Color(0.0627451, 0.290196, 0.388235, 1)
 end_color = Color(0.0862745, 0.431373, 0.576471, 1)
 
-[node name="MyVisitsHeading" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="MyVisitsHeading" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 15.0
 offset_top = 71.0
 offset_right = 110.0
@@ -194,7 +206,7 @@ offset_bottom = 81.0
 text = "My访问次数"
 color = Color(1, 1, 0.678431, 1)
 
-[node name="MyVisits" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="MyVisits" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 45.0
 offset_top = 85.0
 offset_right = 110.0
@@ -202,7 +214,7 @@ offset_bottom = 95.0
 text = "--"
 horizontal_alignment = 2
 
-[node name="VisitsRule" parent="Bounds/Information" instance=ExtResource("8")]
+[node name="VisitsRule" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("8")]
 offset_left = 1.0
 offset_top = 97.0
 offset_right = 91.0
@@ -210,7 +222,7 @@ offset_bottom = 98.0
 start_color = Color(0.0862745, 0.431373, 0.576471, 1)
 end_color = Color(0.0627451, 0.290196, 0.388235, 1)
 
-[node name="TotalVisitsHeading" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="TotalVisitsHeading" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 15.0
 offset_top = 103.0
 offset_right = 110.0
@@ -218,7 +230,7 @@ offset_bottom = 113.0
 text = "总访问次数"
 color = Color(1, 1, 0.678431, 1)
 
-[node name="TotalVisits" parent="Bounds/Information" instance=ExtResource("7")]
+[node name="TotalVisits" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_left = 45.0
 offset_top = 117.0
 offset_right = 110.0

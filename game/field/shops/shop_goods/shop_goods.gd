@@ -93,7 +93,7 @@ func _ready() -> void:
 	cells = COLUMNS * visible_rows
 	super()
 	# 信号在构造时接一次：`present()` 每次打开都会调用，把 connect 放那里就会重复连接。
-	_typed_grid = $Window/Content/Body/Grid
+	_typed_grid = %Grid
 	_typed_grid.focused.connect(_on_grid_focused)
 	_typed_grid.activated.connect(_on_grid_activated)
 	_typed_grid.changed.connect(_on_grid_changed)
@@ -131,8 +131,8 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	window.set_title(_text(_title_id()))
 	# 买／卖价格牌的两套原生几何都写在场景：买 60×9 @ (158,210)、卖 48×9 @ (170,210)，
 	# 只切可见性，不在代码里改 position／size。
-	$Window/Content/Body/BuyPrice.visible = mode == BUY
-	$Window/Content/Body/SellPrice.visible = mode != BUY
+	%BuyPrice.visible = mode == BUY
+	%SellPrice.visible = mode != BUY
 	_rebuild()
 	_refresh_tabs()
 	show()
@@ -343,14 +343,14 @@ func _bag_capacity(bag: int) -> int:
 func _refresh() -> void:
 	var per_page := COLUMNS * visible_rows
 	_first = int(cursor / per_page) * per_page
-	var grid := $Window/Content/Body/Grid
+	var grid := %Grid
 	grid.set_rows(visible_rows)
 	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框、也不呼吸。
 	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
 	grid.bind(_records, capacity, _describe_record)
 	grid.set_cursor(cursor)
-	$Window/Content/Body/Money.present(money())
-	$Window/Content/Body/Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
+	%Money.present(money())
+	%Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
 	var record := _record()
 	if record == null:
 		_detail.present_id(-1)
@@ -358,7 +358,7 @@ func _refresh() -> void:
 		var quantity := maxi(1, _owned_count(record.id)) if mode == SELL else 1
 		_detail.present_id(record.id, quantity,
 			1 if record.type == ItemKind.Kind.EQUIPMENT else 0)
-	var price := ($Window/Content/Body/BuyPrice if mode == BUY else $Window/Content/Body/SellPrice) as CurrencyAmount
+	var price := (%BuyPrice if mode == BUY else %SellPrice) as CurrencyAmount
 	price.present(_unit_price(record) * maxi(1, quantity))
 
 
@@ -449,7 +449,7 @@ func _move(step: int) -> void:
 	if _records.is_empty():
 		return
 	notice_id = -1
-	$Window/Content/Body/Grid.move_step(step)
+	%Grid.move_step(step)
 
 
 func _open_select() -> void:

@@ -90,18 +90,18 @@ static func page_geometry(page: Node) -> Dictionary:
 	footers.append(page.get_node("Bounds/Accept") as Control)
 	footers.append(page.get_node("Bounds/Back") as Control)
 	return menu_geometry(page.get_node("Bounds") as Control,
-		page.get_node("Bounds/Buttons") as VBoxContainer, footers)
+		page.get_node("Bounds/BodyClip/Body/Buttons") as VBoxContainer, footers)
 
 
 static func menu_regions(data: Dictionary, selected: int, state: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if state not in BODY_PHASES:
+	if state != WINDOW_PHASE.STABLE:
 		return result
 	for index in range(data.buttons.size()):
 		var region := _region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN), data.buttons[index])
 		region.repeats = maxi(1, absi(index - selected))
 		result.append(region)
-	if state == 4:
+	if state == WINDOW_PHASE.STABLE:
 		result.append(_region(TouchCode.Key.OK, data.footers[0]))
 		result.append(_region(TouchCode.Key.BACK, data.footers[1]))
 	return result
@@ -126,6 +126,7 @@ static func window_rect(rect: Rect2i, state: int, title_height: int = 16) -> Rec
 
 
 const BODY_PHASES := WindowGeometry.BODY_PHASES
+const WINDOW_PHASE = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 
 
 static func box4_window_rect(rect: Rect2i, state: int, collapsed_height: int = 22) -> Rect2i:
@@ -136,7 +137,7 @@ static func phase_alpha(state: int) -> float:
 	return WindowGeometry.phase_alpha(state)
 
 
-static func follow_window_title(title: Control, delta_y: int, applied_delta: int) -> int:
+static func follow_window_title(title: Control, delta_y: float, applied_delta: float) -> float:
 	return WindowGeometry.follow_window_title(title, delta_y, applied_delta)
 
 

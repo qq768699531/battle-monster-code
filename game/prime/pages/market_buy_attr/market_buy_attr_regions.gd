@@ -20,13 +20,12 @@ static func geometry() -> Dictionary:
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var data := geometry()
-	var state := int(paint.get("window_state", 0))
+	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state not in UI.BODY_PHASES:
+	if paint.get("network_market_waiting", false) or state != UI.WINDOW_PHASE.STABLE:
 		return result
 	result.append_array(Common.grid_regions(data.cells,
 		int(paint.get("network_market_attr", 0)), ATTR_COUNT))
-	if state == 4:
-		result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
-		result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
+	result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
+	result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
 	return result

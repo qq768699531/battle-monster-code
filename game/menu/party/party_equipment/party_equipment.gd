@@ -8,14 +8,16 @@ var _first_index := 0
 
 
 func _ready() -> void:
-	$Window.set_content($Body)
+	var body: Control = $Body
+	$Window.set_content(body)
+	$Window.set_body_content(body)
 	host = get_parent()
 	$Window.transition_finished.connect(func(opened: bool):
 		if not opened:
 			host.party_equip_open = false
 			host._render_content())
 	for slot in range(18):
-		var button: Button = $Window/Content/Body/Grid.get_child(slot)
+		var button: Button = $Window/Content/BodyClip/Body/Grid.get_child(slot)
 		button.pressed.connect(func():
 			host._select_party_equipment(_first_index + slot))
 
@@ -60,12 +62,12 @@ func _render_party_equipment() -> void:
 	_first_index = first_row * 6
 	host.equipment_scroll_start = _first_index
 	$Window/Bounds/Title.text = host._menu_text(76)
-	$Window/Content/Body/Count.present("%d/%d" % [rows.size(), capacity])
+	$Window/Content/BodyClip/Body/Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
-	($Window/Content/Body/Money as CurrencyAmount).present_balance(balance)
+	($Window/Content/BodyClip/Body/Money as CurrencyAmount).present_balance(balance)
 	for slot in range(18):
 		var index := _first_index + slot
-		var cell := $Window/Content/Body/Grid.get_child(slot) as ItemCell
+		var cell := $Window/Content/BodyClip/Body/Grid.get_child(slot) as ItemCell
 		var is_selected: bool = index == host.selected_equipment_index
 		var frame: Texture2D = host._party_frames[1 if is_selected else 0]
 		var icon: Texture2D = null
@@ -83,6 +85,6 @@ func _render_party_equipment() -> void:
 		cell.present_cell(icon, frame, is_selected, grade, quantity)
 	var selected: Dictionary = rows[host.selected_equipment_index] \
 		if host.selected_equipment_index < rows.size() else {}
-	$Window/Content/Body/DetailFrame.present_id(int(selected.get("id", -1)),
+	$Window/Content/BodyClip/Body/DetailFrame.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
-	host._pages.items._update_scrollbar($Window/Content/Body/Scrollbar, selected_row, capacity / 6)
+	host._pages.items._update_scrollbar($Window/Content/BodyClip/Body/Scrollbar, selected_row, capacity / 6)

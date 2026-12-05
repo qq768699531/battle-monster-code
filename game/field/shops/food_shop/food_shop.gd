@@ -40,6 +40,7 @@ var load_error := ""
 var _recipes: FoodRecipes
 var _entries: Array[Dictionary] = []
 var _slot_count := MINIMUM_SLOTS
+@onready var _material_rows: Array[Control] = [$Body/Panel/Row0, $Body/Panel/Row1, $Body/Panel/Row2]
 
 
 func _ready() -> void:
@@ -177,7 +178,7 @@ func _refresh() -> void:
 	_refresh_strip()
 	_refresh_materials()
 	_refresh_scrollbar()
-	$Window/Content/Body/Price.present(MONEY_COST)
+	%Price.present(MONEY_COST)
 
 
 func _refresh_cells() -> void:
@@ -197,9 +198,9 @@ func _refresh_cells() -> void:
 func _refresh_strip() -> void:
 	# 原生 `Menu_Item_DrawListInfo` 在 n6=5 时 p_item_kind 为 null，底部条画的是
 	# 本页可制作的显示项数量与总条目数（“可选/上限”），不是物品描述或名字。
-	$Window/Content/Body/Name.call("configure", _assets)
-	$Window/Content/Body/Name.call("present", "%d/%d" % [_entries.size(), _entries.size()], 0)
-	$Window/Content/Body/Money.present(money())
+	%Name.call("configure", _assets)
+	%Name.call("present", "%d/%d" % [_entries.size(), _entries.size()], 0)
+	%Money.present(money())
 
 
 ## `Menu_Item_DrawInfoFood`：标题是 `[ 产品名 X 件数 ]`（原生前面还带
@@ -208,12 +209,12 @@ func _refresh_strip() -> void:
 func _refresh_materials() -> void:
 	var entry := _entry()
 	var materials: Array = entry.get("materials", [])
-	$Window/Content/Body/Panel/Title.text = "" if entry.is_empty() else \
+	%Panel/Title.text = "" if entry.is_empty() else \
 		"[ %s X %d ]" % [_item_name(entry.get("product")), int(entry.get("product_count", 0))]
 	# 静态提示行已退役：结果与失败都走提示栈（原生 `Game_infoInit`），面板不再承载提示文本。
-	$Window/Content/Body/Panel/Notice.text = ""
+	%Panel/Notice.text = ""
 	for slot in range(3):
-		var row := get_node("Window/Content/Body/Panel/Row%d" % slot)
+		var row := _material_rows[slot]
 		var material: ItemDefinition = null
 		var need := 0
 		var have := 0
@@ -253,4 +254,4 @@ func _move(step: int) -> void:
 
 func _refresh_scrollbar() -> void:
 	var pages := maxi(1, ceili(float(_entries.size()) / COLUMNS))
-	$Window/Content/Body/Scrollbar.call("set_page", cursor / COLUMNS, pages)
+	%Scrollbar.call("set_page", cursor / COLUMNS, pages)

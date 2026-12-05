@@ -17,6 +17,7 @@ script = ExtResource("script")
 
 [node name="Window" parent="." instance=ExtResource("window")]
 window_size = Vector2i(228, 208)
+content_follows_window = true
 
 [node name="Body" type="Control" parent="."]
 layout_mode = 1
@@ -26,31 +27,45 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="Row0" parent="Body" instance=ExtResource("row")]
-position = Vector2(141, 56)
 
-[node name="Row1" parent="Body" instance=ExtResource("row")]
-position = Vector2(141, 84)
+[node name="Rows" type="Control" parent="Body"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Row2" parent="Body" instance=ExtResource("row")]
-position = Vector2(141, 112)
+[node name="Row0" parent="Body/Rows" instance=ExtResource("row")]
+position = Vector2(55, 40)
 
-[node name="Row3" parent="Body" instance=ExtResource("row")]
-position = Vector2(141, 140)
+[node name="Row1" parent="Body/Rows" instance=ExtResource("row")]
+position = Vector2(55, 68)
 
-[node name="Row4" parent="Body" instance=ExtResource("row")]
-position = Vector2(141, 168)
+[node name="Row2" parent="Body/Rows" instance=ExtResource("row")]
+position = Vector2(55, 96)
+
+[node name="Row3" parent="Body/Rows" instance=ExtResource("row")]
+position = Vector2(55, 124)
+
+[node name="Row4" parent="Body/Rows" instance=ExtResource("row")]
+position = Vector2(55, 152)
 
 [node name="Accept" parent="Body" instance=ExtResource("footer_left")]
 layout_mode = 0
-offset_left = 90.0
-offset_top = 209.0
-offset_right = 132.0
-offset_bottom = 221.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -15.0
+offset_right = 46.0
+offset_bottom = -3.0
 
 [node name="Back" parent="Body" instance=ExtResource("footer_right")]
 layout_mode = 0
-offset_left = 268.0
-offset_top = 209.0
-offset_right = 310.0
-offset_bottom = 221.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 182.0
+offset_top = -15.0
+offset_right = 224.0
+offset_bottom = -3.0

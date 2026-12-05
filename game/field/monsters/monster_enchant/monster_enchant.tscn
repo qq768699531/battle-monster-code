@@ -69,7 +69,7 @@ tracks/0/keys = {
 "values": [1.0, 1.0]
 }
 tracks/1/type = "value"
-tracks/1/path = NodePath("Window/Content/Body/Ring:position:x")
+tracks/1/path = NodePath("Window/Content/BodyClip/Ring:position:x")
 tracks/1/interp = 1
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.4),
@@ -78,7 +78,7 @@ tracks/1/keys = {
 "values": [142.0, 200.0]
 }
 tracks/2/type = "value"
-tracks/2/path = NodePath("Window/Content/Body/Portrait:position:x")
+tracks/2/path = NodePath("Window/Content/BodyClip/Portrait:position:x")
 tracks/2/interp = 1
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.4),
@@ -87,7 +87,7 @@ tracks/2/keys = {
 "values": [142.0, 200.0]
 }
 tracks/3/type = "value"
-tracks/3/path = NodePath("Window/Content/Body/Materials:modulate:a")
+tracks/3/path = NodePath("Window/Content/BodyClip/Materials:modulate:a")
 tracks/3/interp = 1
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.4),
@@ -96,7 +96,7 @@ tracks/3/keys = {
 "values": [1.0, 0.0]
 }
 tracks/4/type = "value"
-tracks/4/path = NodePath("Window/Content/Body/Ring:rotation")
+tracks/4/path = NodePath("Window/Content/BodyClip/Ring:rotation")
 tracks/4/interp = 1
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 1.25),
@@ -126,6 +126,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 [node name="Subtitle" parent="Body" instance=ExtResource("label")]
+unique_name_in_owner = true
 offset_left = 94.0
 offset_top = 26.0
 offset_right = 306.0
@@ -133,6 +134,7 @@ offset_bottom = 36.0
 horizontal_alignment = 1
 
 [node name="ListFrame" type="Panel" parent="Body"]
+unique_name_in_owner = true
 offset_left = 94.0
 offset_top = 43.0
 offset_right = 306.0
@@ -141,6 +143,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("WindowBorder")
 
 [node name="ListStrip" type="ColorRect" parent="Body"]
+unique_name_in_owner = true
 offset_left = 95.0
 offset_top = 78.0
 offset_right = 305.0
@@ -149,6 +152,7 @@ mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="ListCount" parent="Body" instance=ExtResource("num_top")]
+unique_name_in_owner = true
 offset_left = 63.0
 offset_top = 80.0
 offset_right = 123.0
@@ -157,6 +161,7 @@ mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
 [node name="ListMoney" parent="Body" instance=ExtResource("money")]
+unique_name_in_owner = true
 length = 92.0
 height = 9.0
 offset_left = 211.0
@@ -165,6 +170,7 @@ offset_right = 303.0
 offset_bottom = 88.0
 
 [node name="MonsterGrid" parent="Body" instance=ExtResource("grid")]
+unique_name_in_owner = true
 offset_left = 98.0
 offset_top = 46.0
 offset_right = 303.0
@@ -172,6 +178,7 @@ offset_bottom = 79.0
 cell_scene = ExtResource("ball")
 
 [node name="Info" type="Panel" parent="Body"]
+unique_name_in_owner = true
 offset_left = 94.0
 offset_top = 92.0
 offset_right = 306.0
@@ -214,6 +221,7 @@ offset_bottom = 19.0
 horizontal_alignment = 1
 
 [node name="Confirm" type="Control" parent="Body"]
+unique_name_in_owner = true
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
@@ -278,6 +286,7 @@ offset_right = 293.0
 offset_bottom = 112.0
 
 [node name="Items" type="Control" parent="Body"]
+unique_name_in_owner = true
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
@@ -315,16 +324,20 @@ offset_right = 306.0
 offset_bottom = 121.0
 
 [node name="Ring" type="Sprite2D" parent="Body"]
+unique_name_in_owner = true
 position = Vector2(142, 172)
 
 [node name="Portrait" parent="Body" instance=ExtResource("ani")]
+unique_name_in_owner = true
 position = Vector2(142, 204)
 
 [node name="Effect" parent="Body" instance=ExtResource("ani")]
+unique_name_in_owner = true
 visible = false
 position = Vector2(164, 212)
 
 [node name="Materials" type="Control" parent="Body"]
+unique_name_in_owner = true
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
@@ -363,6 +376,7 @@ offset_right = 306.0
 offset_bottom = 195.0
 
 [node name="Outcome" type="Control" parent="Body"]
+unique_name_in_owner = true
 visible = false
 offset_right = 400.0
 offset_bottom = 240.0
@@ -396,6 +410,7 @@ offset_right = 280.0
 offset_bottom = 202.0
 
 [node name="EnchantFooter" parent="Body" instance=ExtResource("footer")]
+unique_name_in_owner = true
 offset_left = 179.0
 offset_top = 225.0
 offset_right = 221.0
@@ -403,6 +418,7 @@ offset_bottom = 237.0
 mouse_filter = 2
 
 [node name="EnchantButton" type="Button" parent="Body"]
+unique_name_in_owner = true
 offset_left = 179.0
 offset_top = 225.0
 offset_right = 221.0

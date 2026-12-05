@@ -33,7 +33,7 @@ static func phase_alpha(state: int) -> float:
 
 
 ## 标题只补上本次位移与上次位移的差，避免相位切换累积偏移。
-static func follow_window_title(title: Control, delta_y: int, applied_delta: int) -> int:
+static func follow_window_title(title: Control, delta_y: float, applied_delta: float) -> float:
 	title.offset_top += delta_y - applied_delta
 	title.offset_bottom += delta_y - applied_delta
 	return delta_y

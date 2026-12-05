@@ -26,9 +26,8 @@ func _ready() -> void:
 	# 子页再提前挂一次会把 `$Body` 搬走，`super()` 里拿到 null 就崩在 `set_content` 的 `get_parent()`。
 	super()
 	for index in range(ACTIONS.size()):
-		var card: Button = get_node("Window/Content/Body/Option%d" % index)
-		card.pressed.connect(_select.bind(index))
-	$Window/Content/Body/CancelHit.pressed.connect(close)
+		_card(index).pressed.connect(_select.bind(index))
+	%CancelHit.pressed.connect(close)
 
 
 ## `position` = 进入本页时的 transition 参数（`Evt_chtMENU` 给 0）。

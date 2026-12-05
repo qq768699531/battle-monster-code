@@ -5,13 +5,22 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 var _catalog: Object
 var last_error := ""
-@onready var _frame_rect := UI.box4_window_frame($Frame.window_size)
-@onready var _title_origin: Vector2 = $Title.position
+@onready var _title: Control = $Title
+@onready var _body: Node2D = $Body
+@onready var _navigation: Node2D = $Navigation
+@onready var _back: Control = $Back
+
+
+func _ready() -> void:
+	for node: CanvasItem in [_title, _body, _navigation, _back]:
+		$Frame.set_content(node)
+	$Frame.set_body_content(_body)
+	$Frame.set_body_content(_navigation)
 
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Navigation.configure(catalog) or not $Back.configure_option(catalog, 1):
+	if not _navigation.configure(catalog) or not _back.configure_option(catalog, 1):
 		last_error = "Prime information navigation sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -19,7 +28,7 @@ func configure(catalog: Object) -> bool:
 
 
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
-	return $Navigation.regions(paint, Rect2i($Back.get_global_rect()))
+	return _navigation.regions(paint, Rect2i(_back.get_global_rect()))
 
 
 ## 支持页自己的命中区（上一页、下一页、返回）。
@@ -30,18 +39,11 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 
 
 func present(paint: Dictionary) -> void:
-	var state: int = paint.get("window_state", 0)
-	visible = paint.scene == C.INFO and state not in [-4, 0]
+	var state: int = paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)
+	visible = paint.scene == C.INFO and state not in [UI.WINDOW_PHASE.CLOSED, UI.WINDOW_PHASE.HIDDEN]
 	if not visible:
 		return
-	var rect := UI.box4_window_rect(_frame_rect, state)
-	modulate.a = UI.phase_alpha(state)
-	$Frame.phase = state
-	$Title.position = _title_origin + Vector2(0, rect.position.y - _frame_rect.position.y)
-	$Title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.SUPPORT_TITLE)
-	$Body.visible = state in UI.BODY_PHASES
-	$Navigation.visible = $Body.visible
-	$Back.visible = state == 4
-	if $Body.visible:
-		$Body.present(paint)
-		$Navigation.present(paint)
+	modulate.a = $Frame.present_timed_phase(state, float(paint.get("window_phase_fraction", 0.0)), false)
+	_title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.SUPPORT_TITLE)
+	_body.present(paint)
+	_navigation.present(paint)

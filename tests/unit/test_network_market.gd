@@ -38,6 +38,18 @@ func _progress(monsters: Array, party: Array = [], money := 100) -> Dictionary:
 		"parameter": {"moneyBalance": money}, "quests": {"slots": []}}
 
 
+func test_list_regions_disappear_when_window_starts_closing() -> void:
+	var paint := {"window_state": 4, "network_market_kind_rows": [{}],
+		"network_market_rows": [{}], "network_market_mine_rows": [{}]}
+	for page in [BuyKindView, BuyListView, SellListView]:
+		assert_false(page.regions(paint).is_empty(), "打开时列表可交互")
+		paint.window_state = 3
+		assert_true(page.regions(paint).is_empty(), "开窗完成前不可交互")
+		paint.window_state = -1
+		assert_true(page.regions(paint).is_empty(), "关闭时隐藏内容不可交互")
+		paint.window_state = 4
+
+
 ## 原物种表里挑一只指定品级的物种（-1 = 没有）。`max_slot` 限定它在种类页前 17 格内——
 ## 每属性的 17…21 格是稀有格，只能作为出售候选，不在购买种类页里。
 func _species(minimum_grade: int, maximum_grade: int, max_slot := 21) -> int:
@@ -481,6 +493,15 @@ func test_sell_page_reuses_the_complete_monster_picker() -> void:
 	var equip_regions: Array = page.regions(paint).filter(func(region: Dictionary) -> bool:
 		return region.key == SellItemView.EQUIPMENT_KEY)
 	assert_eq(equip_regions.size(), 1, "EQUIP 按钮由页面提供单一命中区")
+	paint.window_state = 2
+	paint.window_phase_fraction = 0.25
+	page.present(paint)
+	var opening: float = page.picker.get_node("Frame").window_rect().size.y
+	assert_true(page.picker.party_page.visible, "选择窗打开期间正文随窗裁切")
+	paint.window_phase_fraction = 0.75
+	page.present(paint)
+	assert_gt(page.picker.get_node("Frame").window_rect().size.y, opening,
+		"选择窗跟随公共动画连续展开")
 	await _close_page(page)
 
 
@@ -513,7 +534,7 @@ func test_price_dialog_keeps_picker_visible_and_uses_external_numeric_controls()
 	var paint: Dictionary = context._paint(0.0)
 	page.present(paint)
 	assert_true(page.price_dialog.window.is_transitioning(), "售价框复用通用开窗动画")
-	assert_false(page.price_dialog.amount.is_visible_in_tree(), "条形阶段不显示正文")
+	assert_true(page.price_dialog.amount.is_visible_in_tree(), "正文在开窗期间随窗裁切")
 	assert_eq(int(market.sell_price), 0, "开窗期间不接数字输入")
 	assert_true(SellItemView.regions(paint).is_empty(), "开合期间不注册命中区")
 	await _settle_price_window(page, context)
@@ -595,15 +616,24 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	assert_false(mastery.is_processing_input(), "组件不抢键盘输入，Enter 交给宿主当 OK")
 	# 只写相位不跑开合动画时，窗框里的正文必须自己显出来（`Content` 在场景里默认隐藏）。
 	assert_true(mastery.get_node("Window/Content").visible, "正文层已显示")
-	assert_true(mastery.get_node("Window/Content/Body/MasteryPage/Row0").visible, "属性格可见")
+	assert_true(mastery.get_node("Window/Content/BodyClip/Body/MasteryPage/Row0").visible, "属性格可见")
 	assert_eq(page.layout_geometry().cells, BuyAttrView.geometry().cells,
 		"正文重挂前后的命中区一致")
+	for state in [2, -2]:
+		paint.window_state = state
+		paint.window_phase_fraction = 0.5
+		page.present(paint)
+		var frame: Control = mastery.get_node("Window")
+		var clip: Control = frame.get_node("Content/BodyClip")
+		assert_true(clip.clip_contents)
+		assert_almost_eq(clip.get_global_rect().end.y,
+			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 	# 选中别的属性后，上一格必须重新置灰：`set_running(..., reset_pose)` 的 seek 会把 ANI 轨里
 	# 的材质写回来，盖掉刚设的灰度（会看到旧选中格仍是彩色）。
 	page.present({"scene": 15, "network_market_open": true, "network_market_page": 2,
 		"window_state": 4, "network_market_attr": 4, "network_market_waiting": false})
 	await get_tree().process_frame
-	var old_slot: Control = mastery.get_node("Window/Content/Body/MasteryPage/Row3")
+	var old_slot: Control = mastery.get_node("Window/Content/BodyClip/Body/MasteryPage/Row3")
 	var portrait: Node2D = old_slot.get_node("Clip/Portrait")
 	assert_true(bool(portrait.get("_grayscale")), "取消选中后组件标了灰度")
 	var sprites: Dictionary = portrait.get("_source_materials")
@@ -630,19 +660,19 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 		"network_market_kind_selected": 2, "network_market_kind_cursor": 3,
 		"network_market_kind_rows": rows, "network_market_waiting": false}
 	page.present(paint)
-	assert_eq(page.get_node("Bounds/Inner").background_color.a, 0.0, "外框只画描边，内部不填色")
+	assert_eq(page.get_node("Bounds/BodyClip/Body/Inner").background_color.a, 0.0, "外框只画描边，内部不填色")
 	assert_true(page.get_node("Frame/Bounds/Body/Background").color.a < 1.0, "内部透出窗体的半透明底")
-	assert_true(page.get_node("Bounds/Ranking").texture != null, "RANKING 是图标（原生 ui_window/frame-009）")
-	assert_eq(page.get_node("Bounds/Ranking").texture.get_size(), Vector2(48, 5), "RANKING 图标 48×5")
-	assert_true(bool(page.get_node("Bounds/RowsClip").clip_contents), "行区有裁切遮罩")
-	assert_true(bool(page.get_node("Bounds/Scrollbar").visible), "滚动条显示")
+	assert_true(page.get_node("Bounds/BodyClip/Body/Ranking").texture != null, "RANKING 是图标（原生 ui_window/frame-009）")
+	assert_eq(page.get_node("Bounds/BodyClip/Body/Ranking").texture.get_size(), Vector2(48, 5), "RANKING 图标 48×5")
+	assert_true(bool(page.get_node("Bounds/BodyClip/Body/RowsClip").clip_contents), "行区有裁切遮罩")
+	assert_true(bool(page.get_node("Bounds/BodyClip/Body/Scrollbar").visible), "滚动条显示")
 	var arrows: Array[Rect2i] = []
 	for region: Dictionary in BuyKindView.regions(paint):
 		if Vector2i(int(region.width), int(region.height)) == Vector2i(13, 8):
 			arrows.append(Rect2i(int(region.x), int(region.y), 13, 8))
 	assert_true(arrows.has(Rect2i(290, 49, 13, 8)), "滚动条上箭头可点（等同按上键）")
 	assert_true(arrows.has(Rect2i(290, 195, 13, 8)), "滚动条下箭头可点（等同按下键）")
-	var row: Control = page.get_node("Bounds/RowsClip/Rows").get_child(0)
+	var row: Control = page.get_node("Bounds/BodyClip/Body/RowsClip/Rows").get_child(0)
 	assert_true(bool(row.visible), "首行可见")
 	assert_eq(str(row.get_node("Price").text), "0", "没有挂单也画 0")
 	assert_eq(row.get_node("Price").color, Color.WHITE, "价格数字是白字")
@@ -651,7 +681,7 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 	assert_true(bool(row.get_node("Clip").clip_contents), "单行立绘也被裁切")
 	assert_eq(row.get_node("Name").outline, Color.BLACK, "精灵名称有黑色描边")
 	assert_false(bool(row.get_node("Frame").selected), "未选中行没有外侧描边")
-	var picked: Control = page.get_node("Bounds/RowsClip/Rows").get_child(2)
+	var picked: Control = page.get_node("Bounds/BodyClip/Body/RowsClip/Rows").get_child(2)
 	assert_true(bool(picked.get_node("Frame").selected), "选中行多一圈朝外的描边")
 	await _close_page(page)
 
@@ -671,11 +701,11 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 		"network_market_page_count": 3, "network_market_sort": 2,
 		"network_market_sort_price_active": false, "network_market_sort_level_active": false,
 		"network_market_money": 100, "network_market_waiting": false})
-	assert_eq(buy.get_node("Bounds/Inner").background_color.a, 0.0, "购买列表外框只画描边")
+	assert_eq(buy.get_node("Bounds/BodyClip/Body/Inner").background_color.a, 0.0, "购买列表外框只画描边")
 	assert_true(buy.get_node("Frame/Bounds/Body/Background").color.a < 1.0, "内部透出窗体的半透明底")
-	assert_true(bool(buy.get_node("Bounds/RowsClip").clip_contents), "购买列表行区有遮罩")
-	assert_true(bool(buy.get_node("Bounds/Scrollbar").visible), "购买列表有滚动条")
-	assert_eq(buy.get_node("Bounds/RowsClip/Rows").get_child_count(), 5, "行在裁切层里")
+	assert_true(bool(buy.get_node("Bounds/BodyClip/Body/RowsClip").clip_contents), "购买列表行区有遮罩")
+	assert_true(bool(buy.get_node("Bounds/BodyClip/Body/Scrollbar").visible), "购买列表有滚动条")
+	assert_eq(buy.get_node("Bounds/BodyClip/Body/RowsClip/Rows").get_child_count(), 5, "行在裁切层里")
 	await _close_page(buy)
 	var sell: Node = load("res://game/prime/pages/market_sell_list/market_sell_list.tscn").instantiate()
 	add_child_autofree(sell)
@@ -686,10 +716,10 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 		"network_market_mine_total": 7, "network_market_mine_page_index": 1,
 		"network_market_mine_page_count": 2, "network_market_money": 100,
 		"network_market_waiting": false})
-	assert_eq(sell.get_node("Bounds/ListFrame").background_color.a, 0.0, "出售列表外框只画描边")
-	assert_true(bool(sell.get_node("Bounds/RowsClip").clip_contents), "出售列表行区有遮罩")
-	assert_true(bool(sell.get_node("Bounds/Scrollbar").visible), "出售列表有滚动条")
-	assert_eq(sell.get_node("Bounds/RowsClip/Rows").get_child_count(), 6, "六行在裁切层里")
+	assert_eq(sell.get_node("Bounds/BodyClip/Body/ListFrame").background_color.a, 0.0, "出售列表外框只画描边")
+	assert_true(bool(sell.get_node("Bounds/BodyClip/Body/RowsClip").clip_contents), "出售列表行区有遮罩")
+	assert_true(bool(sell.get_node("Bounds/BodyClip/Body/Scrollbar").visible), "出售列表有滚动条")
+	assert_eq(sell.get_node("Bounds/BodyClip/Body/RowsClip/Rows").get_child_count(), 6, "六行在裁切层里")
 	await _close_page(sell)
 
 
@@ -883,6 +913,22 @@ func test_pages_present_a_frame_without_missing_nodes() -> void:
 		paint["network_market_page"] = scene_pages[index]
 		page.present(paint)
 		assert_true(bool(page.visible), "页面在 state 4 呈现：%s" % scenes[index])
+		var clip: Control = page.get_node_or_null("Bounds/BodyClip")
+		if clip != null:
+			var body: Control = clip.get_node("Body")
+			var original_size := body.size
+			for state in [2, -2]:
+				paint.window_state = state
+				paint.window_phase_fraction = 0.5
+				page.present(paint)
+				var frame: Control = page.get_node("Frame")
+				assert_true(clip.clip_contents)
+				assert_almost_eq(clip.get_global_rect().end.y,
+					frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
+				assert_eq(body.size, original_size, "正文尺寸在开合时不应改变")
+				assert_eq(page.get_node("Bounds/Back").get_parent(), page.get_node("Bounds"))
+			paint.window_state = 4
+			paint.window_phase_fraction = 0.0
 		await _close_page(page)
 
 

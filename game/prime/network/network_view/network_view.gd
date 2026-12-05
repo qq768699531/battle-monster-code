@@ -74,7 +74,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("network_request_pending", false):
 		return result
 	if paint.get("network_result", {}).get("entry_error", false):
-		if paint.get("window_state", 0) in UI.BODY_PHASES:
+		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) in UI.BODY_PHASES:
 			var layout := network_message_layout(paint)
 			var component = load("res://game/prime/network/network_message/network_message.tscn").instantiate()
 			result.append(UI._region(TouchCode.Key.OK, component.okay_rect(layout)))
@@ -86,23 +86,22 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if not paint.get("network_slot_page", false) and \
 			not paint.get("network_menu_open", false) and \
 			not paint.get("network_detail", false):
-		if paint.get("window_state", 0) == 4:
+		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) == UI.WINDOW_PHASE.STABLE:
 			result.append_array(footer_regions(network_panel(paint)))
 		return result
 	if paint.get("network_slot_page", false) and not paint.get("network_menu_open", false) and \
 			not paint.get("network_detail", false):
-		if paint.get("window_state", 0) in [3, 4]:
+		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) == UI.WINDOW_PHASE.STABLE:
 			var selected := int(paint.get("save_slot_selected", 0))
 			var slots: Dictionary = load("res://game/prime/slots/slot_view/slot_view.gd").geometry()
 			var slot_positions: Array = paint.get("slot_positions", [slots.cards[0].position, slots.cards[1].position])
 			for index in range(2):
 				result.append(UI._region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN),
 					Rect2i(slot_positions[index], slots.cards[index].size)))
-			if paint.get("window_state", 0) == 4:
-				result.append_array(footer_regions(network_panel(paint)))
+			result.append_array(footer_regions(network_panel(paint)))
 		return result
 	if paint.get("network_detail", false):
-		if paint.get("window_state", 0) != 4:
+		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) != UI.WINDOW_PHASE.STABLE:
 			return result
 		var detail_action: Dictionary = paint.get("network_detail_action", {})
 		var panel := network_panel(paint)
@@ -125,7 +124,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("network_mail_open", false):
 		return MailView.regions(paint)
 	if paint.get("network_battle_zone", false):
-		if paint.get("window_state", 0) not in UI.BODY_PHASES:
+		if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) != UI.WINDOW_PHASE.STABLE:
 			return result
 		var selected := int(paint.get("network_battle_selected", 0))
 		for index in range(BattleZoneView.BUTTON_COUNT):
@@ -135,10 +134,9 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 			var region := UI._region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN), rect)
 			region.repeats = maxi(1, absi(index - selected))
 			result.append(region)
-		if paint.get("window_state", 0) == 4:
-			result.append_array(footer_regions(network_panel(paint)))
+		result.append_array(footer_regions(network_panel(paint)))
 		return result
-	if paint.get("window_state", 0) not in UI.BODY_PHASES:
+	if paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) != UI.WINDOW_PHASE.STABLE:
 		return result
 	if not paint.get("network_menu_open", false):
 		return result
@@ -149,8 +147,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 			button_rects[index])
 		region.repeats = maxi(1, absi(index - selected))
 		result.append(region)
-	if paint.get("window_state", 0) == 4:
-		result.append_array(footer_regions(network_panel(paint)))
+	result.append_array(footer_regions(network_panel(paint)))
 	return result
 
 

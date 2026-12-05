@@ -51,14 +51,19 @@ var _error := ""
 ## 已推到提示栈的那条错误，避免每帧重复推。
 var _error_shown := ""
 var _closing := false
+@onready var _body_content: Array[Control] = [
+	$Body/Subtitle, $Body/Panel, $Body/Fill, $Body/RankCurrent, $Body/RankOpponent, $Body/Up,
+]
 
 
 func _ready() -> void:
 	$Window.set_content($Body)
+	for node: Control in _body_content:
+		$Window.set_body_content(node)
 	$Window.transition_finished.connect(_window_finished)
 	$Confirm.transition_finished.connect(_confirm_finished)
-	$Window/Content/Body/AcceptHit.pressed.connect(_open_confirm)
-	$Window/Content/Body/BackHit.pressed.connect(close)
+	%AcceptHit.pressed.connect(_open_confirm)
+	%BackHit.pressed.connect(close)
 	$Confirm.chosen.connect(_on_confirm_choice)
 
 
@@ -73,8 +78,8 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	_closing = false
 	_resolve_enemies()
 	$Window/Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE)
-	$Window/Content/Body/Accept.configure_option(assets, 0)
-	$Window/Content/Body/Back.configure_option(assets, 1)
+	%Accept.configure_option(assets, 0)
+	%Back.configure_option(assets, 1)
 	_render()
 	show()
 	$Confirm.hide()
@@ -183,11 +188,11 @@ func _resolve_enemies() -> void:
 
 
 func _render() -> void:
-	$Window/Content/Body/Subtitle.text = _assets.text_message(Msg.SOURCE,
+	%Subtitle.text = _assets.text_message(Msg.SOURCE,
 		Msg.Id.GUILD_CHALLENGE_SUBTITLE)
-	$Window/Content/Body/RankCurrent.text = _format(Msg.Id.GUILD_CHALLENGE_RANK, code)
-	$Window/Content/Body/RankOpponent.text = _format(Msg.Id.GUILD_CHALLENGE_OPPONENT_RANK, code - 1)
-	$Window/Content/Body/Up.text = _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_UP)
+	%RankCurrent.text = _format(Msg.Id.GUILD_CHALLENGE_RANK, code)
+	%RankOpponent.text = _format(Msg.Id.GUILD_CHALLENGE_OPPONENT_RANK, code - 1)
+	%Up.text = _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_UP)
 	# 静态诊断行已退役：数据缺失的说明改走提示栈（错误本身仍 push_error 响亮记录）。
 	$Error.visible = false
 	if not _error.is_empty() and _error != _error_shown:

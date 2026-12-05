@@ -28,20 +28,28 @@ color = Color(0.12549, 0, 0.560784, 1)
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Statistics" type="Control" parent="."]
-offset_left = 96.0
-offset_top = 44.0
-offset_right = 216.0
-offset_bottom = 200.0
+[node name="Bounds" type="Control" parent="."]
+offset_left = 86.0
+offset_top = 14.0
+offset_right = 314.0
+offset_bottom = 226.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Statistics" type="Control" parent="Bounds"]
+offset_left = 10.0
+offset_top = 30.0
+offset_right = 130.0
+offset_bottom = 186.0
 mouse_filter = 2
 
-[node name="Panel" parent="Statistics" instance=ExtResource("2")]
+[node name="Panel" parent="Bounds/Statistics" instance=ExtResource("2")]
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
 
-[node name="Heading" parent="Statistics" unique_id=1393971491 instance=ExtResource("3")]
+[node name="Heading" parent="Bounds/Statistics" unique_id=1393971491 instance=ExtResource("3")]
 offset_top = 5.0
 offset_right = 120.0
 offset_bottom = 15.0
@@ -49,7 +57,7 @@ text = "我的排名"
 color = Color(1, 1, 0.678431, 1)
 horizontal_alignment = 1
 
-[node name="Rows" type="VBoxContainer" parent="Statistics" unique_id=1429058854]
+[node name="Rows" type="VBoxContainer" parent="Bounds/Statistics" unique_id=1429058854]
 layout_mode = 0
 offset_top = 19.0
 offset_right = 120.0
@@ -57,7 +65,7 @@ offset_bottom = 155.0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="Rank" parent="Statistics/Rows" unique_id=1793235487 instance=ExtResource("4")]
+[node name="Rank" parent="Bounds/Statistics/Rows" unique_id=1793235487 instance=ExtResource("4")]
 left_unit_id = 252
 right_unit_id = 0
 right_number_width = 54.0
@@ -66,34 +74,34 @@ heading_id = 251
 left_key = "rank"
 right_key = "rank_change"
 
-[node name="Ranked" parent="Statistics/Rows" unique_id=864921287 instance=ExtResource("4")]
+[node name="Ranked" parent="Bounds/Statistics/Rows" unique_id=864921287 instance=ExtResource("4")]
 layout_mode = 2
 heading_id = 253
 left_key = "ranked_wins"
 right_key = "ranked_losses"
 
-[node name="Friendly" parent="Statistics/Rows" unique_id=1161725954 instance=ExtResource("4")]
+[node name="Friendly" parent="Bounds/Statistics/Rows" unique_id=1161725954 instance=ExtResource("4")]
 layout_mode = 2
 heading_id = 256
 left_key = "friendly_wins"
 right_key = "friendly_losses"
 
-[node name="Offline" parent="Statistics/Rows" unique_id=1105895434 instance=ExtResource("4")]
+[node name="Offline" parent="Bounds/Statistics/Rows" unique_id=1105895434 instance=ExtResource("4")]
 layout_mode = 2
 heading_id = 257
 left_key = "offline_wins"
 right_key = "offline_losses"
 
-[node name="Buttons" type="VBoxContainer" parent="." unique_id=573867861]
+[node name="Buttons" type="VBoxContainer" parent="Bounds" unique_id=573867861]
 layout_mode = 0
-offset_left = 222.0
-offset_top = 44.0
-offset_right = 302.0
-offset_bottom = 199.0
+offset_left = 136.0
+offset_top = 30.0
+offset_right = 216.0
+offset_bottom = 185.0
 mouse_filter = 2
 theme_override_constants/separation = 7
 
-[node name="Quick" parent="Buttons" unique_id=920398128 instance=ExtResource("5")]
+[node name="Quick" parent="Bounds/Buttons" unique_id=920398128 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
@@ -101,35 +109,35 @@ idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "快速战斗"
 selected = true
 
-[node name="Ranked" parent="Buttons" unique_id=473450350 instance=ExtResource("5")]
+[node name="Ranked" parent="Bounds/Buttons" unique_id=473450350 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排名战"
 
-[node name="Friendly" parent="Buttons" unique_id=1069611411 instance=ExtResource("5")]
+[node name="Friendly" parent="Bounds/Buttons" unique_id=1069611411 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "友谊战"
 
-[node name="Challenge" parent="Buttons" unique_id=1042187015 instance=ExtResource("5")]
+[node name="Challenge" parent="Bounds/Buttons" unique_id=1042187015 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "挑战赛"
 
-[node name="Ranking" parent="Buttons" unique_id=696278493 instance=ExtResource("5")]
+[node name="Ranking" parent="Bounds/Buttons" unique_id=696278493 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排行"
 
-[node name="Log" parent="Buttons" unique_id=426068700 instance=ExtResource("5")]
+[node name="Log" parent="Bounds/Buttons" unique_id=426068700 instance=ExtResource("5")]
 layout_mode = 2
 mouse_filter = 2
 row_width = 80

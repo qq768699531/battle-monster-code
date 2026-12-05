@@ -30,21 +30,33 @@ offset_top = 11.0
 offset_bottom = 11.0
 text = "访问记录"
 
-[node name="ListFrame" parent="Bounds" instance=ExtResource("6")]
+[node name="BodyClip" type="Control" parent="Bounds"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -15.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Body" type="Control" parent="Bounds/BodyClip"]
+offset_right = 228.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="ListFrame" parent="Bounds/BodyClip/Body" instance=ExtResource("6")]
 offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 194.0
 background_color = Color(0, 0, 0, 0.3)
 
-[node name="Empty" parent="Bounds" instance=ExtResource("7")]
+[node name="Empty" parent="Bounds/BodyClip/Body" instance=ExtResource("7")]
 offset_left = 23.0
 offset_top = 35.0
 offset_right = 203.0
 offset_bottom = 45.0
 text = "没有访问记录."
 
-[node name="Scrollbar" parent="Bounds" instance=ExtResource("8")]
+[node name="Scrollbar" parent="Bounds/BodyClip/Body" instance=ExtResource("8")]
 offset_left = 204.0
 offset_top = 25.0
 offset_right = 217.0

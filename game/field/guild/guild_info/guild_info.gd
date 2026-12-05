@@ -14,6 +14,10 @@ extends Control
 @onready var _scroll_bar: Control = $Body/Scroll
 @onready var _back: Control = $Body/Back
 @onready var _back_hit: Button = $Body/BackHit
+@onready var _body_content: Array[Control] = [
+	$Body/Subtitle, $Body/Panel, $Body/Separator, $Body/Label, $Body/Page,
+	$Body/Body, $Body/PreviousArrow, $Body/NextArrow, $Body/Scroll,
+]
 
 ## 原生 `Field_Guild_Info_Detail_*`（`FieldCanvas` 状态 9）：
 ## `Field_Guild_Info_Detail_init`（`EFC_fsLoadRES("common/guild.fxt")`、开窗计数置 1）／
@@ -38,6 +42,7 @@ const ROWS := 9
 const TEXT_WIDTH := 158.0
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## `FieldData+0x20`／`+0x24`／`+0x34`。
 var page := 0
@@ -50,6 +55,8 @@ var _closing := false
 
 func _ready() -> void:
 	window.set_content($Body)
+	for node: Control in _body_content:
+		window.set_body_content(node)
 	window.transition_finished.connect(_transition_finished)
 
 
@@ -145,8 +152,7 @@ func _render() -> void:
 
 
 func _on_phase_changed(phase: int) -> void:
-	_back.visible = phase == 4
-	_back_hit.visible = phase == 4
+	_back_hit.visible = phase == WindowTransition.BoxPhase.STABLE
 
 
 ## `common/guild.fxt` 的记录是「标签, 正文」成对出现的；正文按原生最大行宽 158 折行。
