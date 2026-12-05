@@ -27,7 +27,7 @@ const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
-const EncounterScene = preload("res://game/field/encounters/encounter_transition/encounter_transition.tscn")
+const EncounterScene = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const BookScene = preload("res://game/menu/book/book.tscn")
@@ -775,26 +775,18 @@ func _begin_encounter(contacted: Dictionary) -> void:
 	# 这里不停曲：原生此时是 `GAME_STATE_READY_BATTLE`(4)，`GameCanvas_mdaPlay` 只对状态 3
 	# （战斗画布）选曲，野外曲一直放到战斗画布打开（见 `_create_battle_view`）。
 	_refresh()
-	call_deferred("_capture_encounter")
+	call_deferred("_capture_battle_transition")
 
 
-func _capture_encounter() -> void:
+func _encounter_captured(image: Image) -> void:
 	if _encounter.get("stage") != "capture":
 		return
-	await RenderingServer.frame_post_draw
-	if not is_inside_tree() or _encounter.get("stage") != "capture":
-		return
-	_complete_encounter_capture(get_viewport().get_texture().get_image())
-
-
-func _complete_encounter_capture(image: Image) -> void:
 	UiWindows.set_background(image)
-	story.progress.actors = story.progress.actors.filter(
-		func(actor: Dictionary) -> bool: return int(actor.id) != int(_encounter.actor))
-	_sync_actors()
+	if _encounter.has("actor"):
+		story.progress.actors = story.progress.actors.filter(
+			func(actor: Dictionary) -> bool: return int(actor.id) != int(_encounter.actor))
+		_sync_actors()
 	_encounter.stage = "transition"
-	_create_encounter_view()
-	encounter_view.present(image, _world.position + _point(_actor(0)))
 
 
 func _create_encounter_view() -> void:
@@ -804,6 +796,7 @@ func _create_encounter_view() -> void:
 	encounter_view.completed.connect(_encounter_finished)
 	encounter_view.battle_ready.connect(_encounter_ready)
 	encounter_view.effect_requested.connect(func(id: int): effect_requested.emit(id))
+	encounter_view.captured.connect(_encounter_captured)
 
 
 ## 「战斗准备」动画播完：战斗界面先开在转场层下面，再由 `Battle_Ready_mPaint`
@@ -3368,14 +3361,11 @@ func _reject_menu_progress() -> void:
 ## 原生 `GameCanvas_Link` 的野外、公会和剧情战共用 `Game_Ready_Battle_mRun/mPaint`：
 ## 战斗准备 15 帧后进入战斗，再由 `Battle_Ready` 淡出。野外战的 `-2` 在转场回调中建画面。
 func _open_battle(id: int) -> void:
-	if id != -2:
-		if _encounter.is_empty():
-			_begin_battle_transition(id)
-		return
-	_create_battle_view(id)
+	if _encounter.is_empty():
+		_begin_battle_transition(id)
 
 
-## 公会战和剧情战的 `Field_Basic_Capture` 起点：先抓一帧现场，再建转场层。
+## 公会战和剧情战先保留现场；抓帧与动画由共用战斗转场组件负责。
 func _begin_battle_transition(id: int) -> void:
 	_battle_id = id
 	_encounter = {"stage": "capture", "battle_id": id}
@@ -3388,14 +3378,8 @@ func _begin_battle_transition(id: int) -> void:
 func _capture_battle_transition() -> void:
 	if _encounter.get("stage") != "capture":
 		return
-	await RenderingServer.frame_post_draw
-	if not is_inside_tree() or _encounter.get("stage") != "capture":
-		return
-	_encounter.stage = "transition"
 	_create_encounter_view()
-	var image := get_viewport().get_texture().get_image()
-	UiWindows.set_background(image)
-	encounter_view.present(image, _world.position + _point(_actor(0)))
+	encounter_view.capture(_world.position + _point(_actor(0)))
 
 
 func _create_battle_view(id: int) -> void:

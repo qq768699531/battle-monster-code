@@ -11,6 +11,7 @@ const WorldResources = preload("res://game/field/world_resources/world_resources
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const MainScene = preload("res://main.tscn")
 
 
 class FixtureStore extends RefCounted:
@@ -58,6 +59,15 @@ class FixtureStatusEntry extends Entry:
 
 	func _render(paint: Dictionary) -> void:
 		last_paint = paint
+
+
+class FixtureTransitionEntry extends Entry:
+	func _ready() -> void:
+		set_process(false)
+		set_process_input(false)
+
+	func _capture_network_battle() -> void:
+		pass
 
 
 func _bind_account(entry: Node, store: FixtureStore, client: FixtureClient) -> void:
@@ -163,6 +173,47 @@ func test_failed_create_save_does_not_send_team_or_encounter() -> void:
 	assert_eq(entry.opened_slot, -1)
 	entry.free()
 	client.free()
+
+
+func test_network_battle_uses_shared_transition_before_opening_view() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 1, "sp": 1}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
+		"b".repeat(32), "bob", "ranked")
+	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+			"status": "active", "own_team": [member], "team": [member]}}
+	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(FixtureTransitionEntry)
+	add_child_autofree(entry)
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.network_request_pending = true
+	entry._battle_recovering = true
+	entry._battle_starting = true
+	BigScenes.enter_menu()
+	entry._open_network_battle(0)
+	assert_not_null(entry._battle_transition)
+	assert_not_null(entry._battle_session)
+	assert_null(entry._battle_session.battle_view, "准备动画结束前不能初始化战斗画面")
+	assert_eq(BigScenes.current, BigScenes.Scene.MENU)
+	var transition: Control = entry._battle_transition
+	transition.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+	transition.timeline.advance(0.749)
+	assert_null(entry._battle_session.battle_view)
+	transition.timeline.advance(0.002)
+	assert_not_null(entry._battle_session.battle_view, "准备动画结束时交接战斗")
+	assert_eq(BigScenes.current, BigScenes.Scene.BATTLE)
+	assert_eq(entry._battle_transition, transition, "战斗打开后继续播放淡出")
+	transition.timeline.advance(0.251)
+	assert_null(entry._battle_transition)
+	BigScenes.enter_menu()
 
 
 func test_session_persists_network_defeat_before_exit() -> void:

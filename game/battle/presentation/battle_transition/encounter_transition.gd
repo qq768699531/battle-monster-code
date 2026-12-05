@@ -1,5 +1,5 @@
 extends Control
-## 遇敌转场动画。
+## 战斗转场：抓取当前画面，播放准备动画，再交接战斗并完成淡出。
 ##
 ## 原生分两段：`Game_Ready_Battle_mPaint`（接触后的「战斗准备」动画 15 帧）
 ## 之后 `BattleCanvas_init` 进 `BATTLE_STATE_READY`，由
@@ -12,6 +12,7 @@ extends Control
 signal battle_ready
 signal completed
 signal effect_requested(resource_id: int)
+signal captured(image: Image)
 
 var effect_played := false
 var finished := false
@@ -23,10 +24,21 @@ var finished := false
 @onready var runner: Node2D = $Runner
 
 
+func capture(hero: Vector2) -> void:
+	hide()
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	present(get_viewport().get_texture().get_image(), hero)
+
+
 func present(image: Image, hero: Vector2) -> void:
 	effect_played = false
+	finished = false
 	snapshot.texture = ImageTexture.create_from_image(image)
 	snapshot.material.set_shader_parameter("hero_uv", hero / Vector2(399, 239))
+	captured.emit(image)
+	show()
 	timeline.play("encounter")
 
 

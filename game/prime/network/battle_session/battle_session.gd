@@ -29,13 +29,24 @@ var _slot := -1
 var _recorded := false
 var _ended := false
 var _server_time_delta := 0
+var _resources: Object
+var _assets: Node
 
 
 func start(store: RefCounted, slot: int, resources: Object, assets: Node,
 		server_time_delta := 0) -> bool:
+	if not prepare(store, slot, resources, assets, server_time_delta):
+		return false
+	return start_view()
+
+
+func prepare(store: RefCounted, slot: int, resources: Object, assets: Node,
+		server_time_delta := 0) -> bool:
 	_store = store
 	_slot = slot
 	_server_time_delta = server_time_delta
+	_resources = resources
+	_assets = assets
 	var saved: Dictionary = store.load_slot(slot)
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary or \
@@ -57,6 +68,10 @@ func start(store: RefCounted, slot: int, resources: Object, assets: Node,
 	story.combat = setup.battle
 	story.combat.evolution_requested.connect(evolution_requested.emit)
 	story.combat.bind_party(story.progress, story.progress.partyOrder)
+	return true
+
+
+func start_view() -> bool:
 	battle_view = BattleScene.instantiate()
 	add_child(battle_view)
 	battle_view.completed.connect(_completed)
@@ -67,7 +82,7 @@ func start(store: RefCounted, slot: int, resources: Object, assets: Node,
 	battle_view.effect_requested.connect(effect_requested.emit)
 	battle_view.exclusive_effect_requested.connect(exclusive_effect_requested.emit)
 	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
-	if not battle_view.start(story.combat, resources, assets, story.progress, story.consume_item):
+	if not battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item):
 		last_error = "无法启动联网战斗画面；已保存的对局可重试。"
 		return false
 	return true

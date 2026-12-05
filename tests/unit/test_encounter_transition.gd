@@ -1,7 +1,23 @@
 extends "res://tests/unit/gut_case.gd"
 
-const Scene = preload("res://game/field/encounters/encounter_transition/encounter_transition.tscn")
+const Scene = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const TitleScene = preload("res://game/field/runtime/title/title.tscn")
+
+
+func test_capture_excludes_transition_and_starts_animation() -> void:
+	var view := Scene.instantiate()
+	add_child_autofree(view)
+	watch_signals(view)
+	view.capture(Vector2(200, 120))
+	assert_false(view.visible, "抓帧时不能包含转场自身")
+	for frame in range(10):
+		if view.visible:
+			break
+		await get_tree().process_frame
+	assert_true(view.visible, "抓帧完成后显示转场")
+	assert_signal_emit_count(view, "captured", 1)
+	assert_not_null(view.snapshot.texture)
+	assert_eq(view.timeline.current_animation, "encounter")
 
 
 func test_encounter_interpolates_between_native_samples() -> void:

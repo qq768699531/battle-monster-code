@@ -27,6 +27,7 @@ const IslandBoxTransaction = preload("res://game/save/island_box_transaction/isl
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleTransactionRuntime = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
+const BattleTransition = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const IslandBoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
 const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
@@ -112,6 +113,7 @@ var _battle_live_report := false
 var _battle_live_result := ""
 var _battle_challenge_continuing := false
 var _battle_session: Node2D
+var _battle_transition: Control
 var _evolution_queue: Array[Dictionary] = []
 var _evolution_view: Node2D
 var _evolution_source := 0
@@ -290,6 +292,9 @@ func _advance_startup_preload() -> void:
 ## 键盘与手柄都经 InputMap 动作进来（`GameKeys`）：野外／菜单交给 `_field.handle_key`，
 ## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
+	if _battle_transition != null:
+		get_viewport().set_input_as_handled()
+		return
 	if _evolution_view != null:
 		get_viewport().set_input_as_handled()
 		return
@@ -1850,7 +1855,7 @@ func _open_network_battle(slot: int) -> void:
 		return
 	var session := BattleSession.new()
 	add_child(session)
-	if not session.start(_save_store, slot, resources, AssetCatalog, _runtime.network_server_time_delta_seconds):
+	if not session.prepare(_save_store, slot, resources, AssetCatalog, _runtime.network_server_time_delta_seconds):
 		var error: String = session.last_error
 		session.queue_free()
 		_battle_recovery_fail(error)
@@ -1861,6 +1866,30 @@ func _open_network_battle(slot: int) -> void:
 	session.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
 	session.evolution_requested.connect(_queue_evolution.bind(slot, session.get_instance_id()))
 	session.audio_stop_requested.connect(_field_audio_stop_requested)
+	_battle_transition = BattleTransition.instantiate()
+	_battle_transition.z_index = 320
+	_battle_transition.hide()
+	add_child(_battle_transition)
+	_battle_transition.effect_requested.connect(_field_effect_requested)
+	_battle_transition.battle_ready.connect(_network_battle_ready)
+	_battle_transition.completed.connect(_network_battle_transition_finished)
+	call_deferred("_capture_network_battle")
+
+
+func _capture_network_battle() -> void:
+	if _battle_transition != null:
+		_battle_transition.capture(get_viewport().get_visible_rect().get_center())
+
+
+func _network_battle_ready() -> void:
+	if not _battle_session.start_view():
+		var error: String = _battle_session.last_error
+		_battle_session.queue_free()
+		_battle_session = null
+		_battle_transition.queue_free()
+		_battle_transition = null
+		_battle_recovery_fail(error)
+		return
 	_battle_recovering = false
 	_battle_starting = false
 	_pending_local_action.clear()
@@ -1869,9 +1898,14 @@ func _open_network_battle(slot: int) -> void:
 	_runtime.network_menu_open = true
 	_runtime.network_detail = false
 	_runtime._clear_input()
-	BigScenes.enter_battle(session.battle_view)
+	BigScenes.enter_battle(_battle_session.battle_view)
 	_audio.stop_all(self)
-	_audio.play_music(self, session.story.battle_music_id(false))
+	_audio.play_music(self, _battle_session.story.battle_music_id(false))
+
+
+func _network_battle_transition_finished() -> void:
+	_battle_transition.queue_free()
+	_battle_transition = null
 
 
 func _network_battle_finished(result: String, error: String, slot: int) -> void:

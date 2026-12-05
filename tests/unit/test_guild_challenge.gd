@@ -27,7 +27,6 @@ class TransitionField extends FieldRuntime:
 	func _capture_battle_transition() -> void:
 		if _encounter.get("stage") != "capture":
 			return
-		_encounter.stage = "transition"
 		_create_encounter_view()
 		encounter_view.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 
@@ -150,5 +149,19 @@ func test_ranked_battle_waits_for_transition() -> void:
 	assert_not_null(field.encounter_view, "战斗画面打开时继续播放淡出")
 	await get_tree().create_timer(0.4).timeout
 	assert_null(field.encounter_view, "淡出后移除转场层")
+	field.story.dispose()
+	field.story = null
+
+
+func test_wild_battle_removes_encountered_actor_after_capture() -> void:
+	var field := TransitionField.new()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.progress.actors = [{"id": 0}, {"id": 10024}]
+	field._encounter = {"stage": "capture", "actor": 10024}
+	field._capture_battle_transition()
+	assert_eq(field._encounter.stage, "transition")
+	assert_eq(field.story.progress.actors, [{"id": 0}])
+	assert_null(field.battle_view)
 	field.story.dispose()
 	field.story = null
