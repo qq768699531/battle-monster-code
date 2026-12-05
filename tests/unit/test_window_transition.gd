@@ -203,19 +203,19 @@ func test_discard_window_keeps_its_buttons_in_the_clipped_content() -> void:
 
 func test_save_view_keeps_its_confirm_button_under_the_tracked_content() -> void:
 	var page := _page("res://game/field/runtime/save_view/save_view.tscn")
-	var content := page.get_node("Window/Content") as Control
-	var confirm := page.get_node("Window/Content/Confirm") as Button
+	var content := page.get_node("Window/Window/Content") as Control
+	var confirm := page.get_node("Window/Window/Content/Body/Confirm") as Button
 	assert_true(content.is_ancestor_of(confirm), "the confirm button must ride `Window/Content`")
 	page.get_node("Window").open_window()
-	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save content is clipped to the frame")
-	var frame: Control = page.get_node("Window/Bounds")
+	var frame: Control = page.get_node("Window/Window/Bounds")
 	assert_eq(content.clip_children, CanvasItem.CLIP_CHILDREN_ONLY)
 	assert_eq(content.clip_inset, 3.0, "提示框的裁剪边界是三层边框的内侧")
 	assert_eq(content.get_rect(), frame.get_rect())
-	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree())
-	page.get_node("Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save view content appears after opening")
 
 

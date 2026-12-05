@@ -166,6 +166,7 @@ var guild_info_view: Control
 var guild_challenge_view: Control
 ## 公会任务页（原生状态 8，实际是任务详情/接受确认，复用 `quest_detail`）。
 var guild_quest_view: Control
+var _guild_quest_container: Control
 ## 打开公会的那个 NPC 的角色号（原生从 `ObjData+2424` 的当前交互对象取 `resource_id`）。
 var guild_npc_id := -1
 ## 正在进行的是哪种公会战（`GuildBattle.KIND_CHALLENGE` = 3 / `KIND_EVENT` = 4），0 = 不是公会战。
@@ -177,6 +178,7 @@ var food_view: Control
 var shop_mode_code := 0
 ## 任务详情页或任务完成页（两者互斥）。
 var quest_view: Control
+var _quest_container: Control
 var _quests: QuestTable
 ## 旅店页（原生状态 16）：`Field_Inn_*`。
 var inn_view: Control
@@ -1923,6 +1925,7 @@ func _open_quest_detail(quest_id: int, context: int) -> bool:
 	if table == null or story == null or service_open() or _assets == null:
 		return false
 	quest_view = QuestDetailScene.instantiate()
+	_quest_container = quest_view
 	quest_view.z_index = 250
 	add_child(quest_view)
 	quest_view.closed.connect(_close_quest)
@@ -1943,9 +1946,10 @@ func _open_quest_complete(quest_id: int) -> bool:
 	var table := _quest_table_resource()
 	if table == null or story == null or service_open() or _assets == null:
 		return false
-	quest_view = QuestCompleteScene.instantiate()
-	quest_view.z_index = 250
-	add_child(quest_view)
+	_quest_container = QuestCompleteScene.instantiate()
+	_quest_container.z_index = 250
+	add_child(_quest_container)
+	quest_view = _quest_container.view
 	quest_view.rewarded.connect(_quest_rewarded)
 	quest_view.finished.connect(_close_quest)
 	service_page = ServicePage.QUEST
@@ -1993,9 +1997,10 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 
 
 func _close_quest() -> void:
-	if quest_view != null and is_instance_valid(quest_view):
-		remove_child(quest_view)
-		quest_view.queue_free()
+	if _quest_container != null and is_instance_valid(_quest_container):
+		remove_child(_quest_container)
+		_quest_container.queue_free()
+	_quest_container = null
 	quest_view = null
 	service_page = ServicePage.NONE
 	_restore_field_pause()
@@ -2444,9 +2449,10 @@ func _open_guild_quest() -> bool:
 	var table := _quest_table_resource()
 	if table == null or story == null or _assets == null or guild_quest_view != null:
 		return false
-	guild_quest_view = GuildQuestScene.instantiate()
-	guild_quest_view.z_index = 250
-	add_child(guild_quest_view)
+	_guild_quest_container = GuildQuestScene.instantiate()
+	_guild_quest_container.z_index = 250
+	add_child(_guild_quest_container)
+	guild_quest_view = _guild_quest_container.view
 	guild_quest_view.closed.connect(_close_guild_quest)
 	guild_quest_view.accepted.connect(_quest_accepted)
 	var shown: bool = guild_quest_view.call("present_for_npc", _assets, table,
@@ -2552,7 +2558,7 @@ func _close_guild() -> void:
 
 
 func _free_guild_pages() -> void:
-	for view: Control in [guild_menu_view, guild_info_view, guild_challenge_view, guild_quest_view]:
+	for view: Control in [guild_menu_view, guild_info_view, guild_challenge_view, _guild_quest_container]:
 		if view != null and is_instance_valid(view):
 			remove_child(view)
 			view.queue_free()
@@ -2560,6 +2566,7 @@ func _free_guild_pages() -> void:
 	guild_info_view = null
 	guild_challenge_view = null
 	guild_quest_view = null
+	_guild_quest_container = null
 
 
 ## 原生 `Field_Basic_Chat` 按 NPC 记录的 `resource_id` 播 `npc/npcNNNN.cht` 组 0。

@@ -5,7 +5,7 @@ extends "res://game/battle/presentation/result/result.gd"
 ## 载 `common/ui_window.fbm`），之后整页由战斗结算窗画：`paint = Battle_Win_mPaint`、
 ## `run = Battle_Win_mRun`、`key = Battle_Win_mKeyPressed`（窗口 228×240）。
 ##
-## 所以本页直接继承 `battle_ui/result.tscn`／`result.gd`：几何、经验条、金钱带、掉落行与
+## 所以本页组合 `result.tscn` 并继承其脚本：几何、经验条、金钱带、掉落行与
 ## 开窗／发奖／确认三段子状态全部复用，只把数值来源换成 `QuestReward`（任务记录）。
 ## 标题 `Battle_Win_Draw` 取 `JC_fxt2Return(13)`［战斗结果］，`GameState == GAME_STATE_FIELD`
 ## （事件战）时取 14［任务结束］；任务页没有对方的 `GameState` 镜像，由调用方传 `title_id`。

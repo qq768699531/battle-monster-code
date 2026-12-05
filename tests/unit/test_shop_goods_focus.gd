@@ -115,7 +115,7 @@ func test_only_the_focused_layer_breathes() -> void:
 
 ## 物品格的呼吸就是格底材质的 `focused` 开关。
 func _cell_breathing(cell: Control) -> bool:
-	return bool((cell.get_node("Frame").material as ShaderMaterial).get_shader_parameter("focused"))
+	return bool((cell.frame_view.material as ShaderMaterial).get_shader_parameter("focused"))
 
 
 ## 点页签与菜单物品栏一致：换到该档并把焦点放回类型选择。

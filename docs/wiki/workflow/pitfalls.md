@@ -87,8 +87,5 @@
 - **实例内部挂的节点会在导出包里静默消失**（Godot 4.7.2／4.8.dev4，[godot#123208](https://github.com/godotengine/godot/issues/123208)）：
   `[node name="Grid" parent="Window/Content"]` 这类挂在**非 editable** 实例内部的节点，保存 tscn 或导出转
   `.scn` 时被 `PackedScene::pack()` 丢掉（实例的直接子节点不丢，编辑器里一切正常、无任何警告）。
-  规则：
-  - 引用了具体实例的场景节点统一加 `[editable path="..."]`（编辑器里勾 Editable Children 即可，文本里就是这一行）；
-  - **不要在实例内部挂内容**；确需内容就抽成通用组件（独立 scene），挂到实例的直接子节点或页面根上；
-  - 新增／改动场景后检查实例内部的覆盖：缺少 `[editable path="..."]` 就补上（编辑器里勾 Editable Children）。
-  2026-11-30 实测：`party_equipment.tscn` 导出包内只有 2 个节点（编辑器 29），补 editable 后 33 个，`Window/Content/Grid` 恢复。
+  规则见 [目录结构](../../layout.md#场景组合与导出)：不使用场景继承，不在实例内部增加节点或覆盖属性，
+  也不通过 Editable Children 绕过；共用内容抽成独立组件并由页面组合。改动后验证二进制导出包。

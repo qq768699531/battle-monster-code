@@ -92,7 +92,7 @@ func test_quantity_dialog_draws_the_item_cell() -> void:
 	var frame: Texture2D = load("res://engine/ui/window_frame/slot_filled.tres")
 	page.present("要购买吗?", "是", "否", icon, 3, ConfirmLayout.ItemSelect.BUY, 120, frame, Color.WHITE)
 	var cell: Control = page.get_node("Window/WindowFrame/Content/Body/Item")
-	assert_eq([cell.get_node("Icon").texture, cell.get_node("Frame").texture], [icon, frame],
+	assert_eq([cell.icon_view.texture, cell.frame_view.texture], [icon, frame],
 		"数量框的道具格带图标与格底")
 
 

@@ -9,7 +9,7 @@ extends "res://game/field/quests/quest_detail/quest_detail.gd"
 ## `mPaint` 只 `Map_Copy`，`mKeyPressed` 是空函数），窗口与输入全交给
 ## `GameCanvas` 层的 `Qst_chtDRAW`／`Qst_chtRUN`／`Qst_chtKeyPress`。
 ##
-## 所以本页直接继承 `field/quest_detail.tscn`／`quest_detail.gd`：`qstlist.fxt` 的六段正文、
+## 所以本页组合 `quest_detail.tscn` 并继承其脚本：`qstlist.fxt` 的六段正文、
 ## 目标行 `0/` 进度替换、接受确认框与「槽满 → `msg 512`」全部复用，本文件只补两件事：
 ##
 ## 1. `present_for_npc()` 按公会 NPC 取任务号（`Qst_stdQuest` 的完整语义——在册优先，

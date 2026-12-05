@@ -134,11 +134,11 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 		"没选时圆环中心是普通空栏位，不是带 X 的禁用格")
 	view._select_stone(0)
 	assert_true(view.stone_index >= 0, "选中合成石")
-	assert_true(center.visible and center.get_node("Icon").texture != null, "圆环中心显示合成石")
+	assert_true(center.visible and center.icon_view.texture != null, "圆环中心显示合成石")
 	assert_eq(center.frame_view.texture, SlotFilled, "选中后仍使用可用格底")
 	var record: ItemDefinition = view._catalog().item(ItemKind.id_of(ItemKind.Kind.GROUP_7,
 		view.stone_index))
-	var material: ShaderMaterial = center.get_node("Frame").material
+	var material: ShaderMaterial = center.frame_view.material
 	assert_true(bool(material.get_shader_parameter("grade_enabled")), "按道具品级画描边")
 	assert_eq(material.get_shader_parameter("grade_color"),
 		SlotGrade.of(int(record.grade_index), false), "描边色是道具品级色")
@@ -147,7 +147,7 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 		and center.get_index() < view.get_node("Window/Content/BodyClip/Portraits").get_index(),
 		"合成石格在圆环之上、两只立绘之下")
 	var cell: Control = view.get_node("Window/Content/BodyClip/Items/Grid").cell(0)
-	assert_true(cell.get_node("Marker").visible and cell.get_node("Marker").texture != null,
+	assert_true(cell.selection_marker.visible and cell.selection_marker.texture != null,
 		"选中格子左上角显示标记")
 	view._select_stone(0)
 	assert_eq(center.frame_view.texture, SlotFilled, "取消合成石后恢复普通空栏位")
@@ -260,7 +260,7 @@ func test_monster_list_pages_share_the_scrollbar() -> void:
 	view.cursor = 6
 	view._refresh()
 	assert_eq(view.get_node("Window/Content/BodyClip/MonsterGrid").cursor, 6, "游标到第 7 只时翻到第二页")
-	assert_true(view.get_node("Window/Content/BodyClip/MonsterGrid").cell(0).get_node("Icon").texture != null,
+	assert_true(view.get_node("Window/Content/BodyClip/MonsterGrid").cell(0).icon_view.texture != null,
 		"第二页第一格画第 7 只")
 	view._move_cursor(-1)
 	assert_eq(view.get_node("Window/Content/BodyClip/MonsterGrid").cursor, 11, "左移回同一行最后一格（空位也可选）")

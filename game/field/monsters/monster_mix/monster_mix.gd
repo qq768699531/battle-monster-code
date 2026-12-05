@@ -404,7 +404,7 @@ func _describe_monster(entry: Variant, index: int) -> Dictionary:
 ## 合成页的选中角标是 `mix_marker` 第 3 帧（对勾）；通用精灵球格默认是第 1 帧 E。
 func _mix_check_marker() -> Texture2D:
 	if _check_marker == null:
-		var marker := %MonsterGrid.cell(0).get_node("Marker") as TextureRect
+		var marker: TextureRect = %MonsterGrid.cell(0).selection_marker
 		var source := marker.texture as AtlasTexture
 		if source != null:
 			var check := AtlasTexture.new()

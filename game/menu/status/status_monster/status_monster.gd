@@ -167,12 +167,13 @@ func present_record(species_id: int, level: int, details: Dictionary, presentati
 	$Equipment/Name.color = _equipment_name_color
 	$Equipment/Item.visible = equipment is Dictionary
 	if equipment is Dictionary:
+		var item: ItemCell = $Equipment/Item
 		var grade: Variant = presentation.equipment_color
-		($Equipment/Item as ItemCell).set_grade(grade)
+		item.set_grade(grade)
 		if grade is Color:
 			$Equipment/Name.color = grade
-		$Equipment/Item/Icon.visible = presentation.equipment_icon != null
-		$Equipment/Item/Icon.texture = presentation.equipment_icon
+		item.icon_view.visible = presentation.equipment_icon != null
+		item.icon_view.texture = presentation.equipment_icon
 	for index in range(14):
 		var metric: Control = $Equipment/Stats.get_child(index)
 		var slots: Array = equipment.get("detail_slots", []) if equipment is Dictionary else []

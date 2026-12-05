@@ -1,8 +1,8 @@
-extends "res://engine/ui/window_transition/window_transition.gd"
+extends Control
 
 ## Box2 正文窗：一条正文 + 可选确认键，窗高按正文折行数算。
 ##
-## 框体、相位与开合动画继承自 `window_transition.gd`（场景里 `kind` 固定 `BOX2`），本组件只加正文、
+## 框体、相位与开合动画由组合的 `Window` 负责（场景里 `kind` 固定 `BOX2`），本组件只加正文、
 ## 点线与确认键。两个原生绘制入口共用这一个组件：
 ## - `Menu_win_Box2_DrawMessage@0x4B918`（纯消息）：窗高 `13 × 折行数 + 18`，无点线、无确认键；
 ## - `Menu_win_Box2_DrawOk@0x4B11C`（消息 + 确认键）：窗高 `13 × 折行数 + 44`，
@@ -12,6 +12,7 @@ extends "res://engine/ui/window_transition/window_transition.gd"
 ## `transition_finished` 来自开合动画本身，调用方等它回报 `opened` 之后才写盘或换文。
 
 signal confirmed
+signal transition_finished(opened: bool)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -31,23 +32,45 @@ enum Form {
 ## 窗口宽度：`Menu_Option_mPaint` 与 `Field_Save_mPaint` 传的 `&width__0` 是地址 0xA0 的伪全局
 ## （imagebase 0，不可能是可写变量），`Menu_win_Box2_DrawMessage` 按值用首参，即立即数 0xA0＝160。
 @export var width := 160
+@export_range(0.1, 10.0, 0.1) var transition_speed := 1.0
 
 ## 正文顶端、点线／确认键的间隔与确认键尺寸都用 `ConfirmLayout` 里那几个常量（Box2 三个绘制入口
 ## 共用一份，见 `components/confirm_layout.gd`）；正文左端 8 px 与折行宽 `宽度 − 16` 由场景里
 ## `Lines` 的锚点固定。
 
 @onready var _assets: Node = get_node("/root/AssetCatalog")
-@onready var _lines: Control = $Content/Lines
-@onready var _divider: Control = $Content/Divider
-@onready var _confirm: Button = $Content/Confirm
+@onready var _window: Control = $Window
+@onready var _lines: Control = $Body/Lines
+@onready var _divider: Control = $Body/Divider
+@onready var _confirm: Button = $Body/Confirm
+@onready var _choice: Control = $Body/Confirm/Choice
 
 var _form := Form.MESSAGE
 var _body := ""
 
 
+func _enter_tree() -> void:
+	$Window.transition_speed = transition_speed
+
+
 func _ready() -> void:
-	super()
-	_confirm.pressed.connect(_confirm_pressed)
+	_window.set_content($Body)
+
+
+func open_window() -> void:
+	_window.open_window()
+
+
+func close_window() -> void:
+	_window.close_window()
+
+
+func is_transitioning() -> bool:
+	return _window.is_transitioning()
+
+
+func _transition_finished(opened: bool) -> void:
+	transition_finished.emit(opened)
 
 
 ## 换文／换绘制入口：窗口保持当前相位，只按新的折行数重算窗高与正文。
@@ -78,7 +101,7 @@ func _present(text: String, form: Form, box_width: int) -> void:
 	_body = text
 	var lines: Array[String] = TextLayout.wrap_text(text, box_width - ConfirmLayout.WRAP_INSET,
 		UI_THEME.default_font, UI_THEME.default_font_size)
-	window_size = ConfirmLayout.message_size(box_width, lines.size()) if form == Form.MESSAGE \
+	_window.window_size = ConfirmLayout.message_size(box_width, lines.size()) if form == Form.MESSAGE \
 		else ConfirmLayout.ok_size(box_width, lines.size())
 	_layout_body(lines.size())
 	_lines.present(lines)
@@ -92,7 +115,7 @@ func _present(text: String, form: Form, box_width: int) -> void:
 	_divider.visible = form == Form.OK
 	_confirm.visible = form == Form.OK
 	if form == Form.OK:
-		_confirm.get_node("Choice").present(_assets.text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK), true)
+		_choice.present(_assets.text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK), true)
 
 
 ## 当前正文原文；换行位置由折行算出，这里不保留拆行结果。

@@ -8,9 +8,7 @@ var _was_open := false
 
 
 func _ready() -> void:
-	# 场景复用的是 `item_discard.tscn`：`Body` 是对话框根的直接子节点，
-	# 要像 `item_discard.gd` 一样挂进 `Window/Content`，否则继承来的
-	# `_render()`／`_render_item()` 找 `Window/Content/Body/...` 全是 null。
+	# 正文由共用的丢弃框组件提供，先挂进窗口再初始化数量／确认交互。
 	$Window.set_content($Body)
 	host = get_parent()
 	super._ready()

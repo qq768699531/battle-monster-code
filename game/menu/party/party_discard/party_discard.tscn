@@ -1,7 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[ext_resource type="PackedScene" path="res://game/menu/item/item_discard/item_discard.tscn" id="dialog"]
-[ext_resource type="Script" path="res://game/menu/party/party_discard/party_discard.gd" id="script"]
-
-[node name="party_discard" instance=ExtResource("dialog")]
-script = ExtResource("script")

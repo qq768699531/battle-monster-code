@@ -455,21 +455,17 @@ func _render_grid() -> void:
 	grid.set_cursor(cursor)
 	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
-		grid.cell(slot).get_node("Frame/Breath").stop()
-	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
 		var row: int = grid.visible_index(slot)
-		var cell := grid.cell(slot) as ItemCell
+		var cell = grid.cell(slot)
+		cell.stop_breath()
 		var found := Book.monster_slot_exists(category, row) and \
 			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
-		var monster: Node2D = cell.get_node("Clip/Monster")
-		monster.visible = found
 		if not found:
+			cell.hide_monster()
 			continue
 		var species := Book.monster_id(category, row)
-		if not monster.present(MonsterAnimation.battle_identity(species), 0, 0):
-			push_error(monster.last_error)
-		monster.set_running(grid_mode and row == cursor, true)
-		monster.position = _icon_anchor(species)
+		cell.present_monster(MonsterAnimation.battle_identity(species),
+			grid_mode and row == cursor, _icon_anchor(species))
 
 
 func _describe_slot(row: int, _slot: int) -> Dictionary:

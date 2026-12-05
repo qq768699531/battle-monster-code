@@ -18,17 +18,18 @@ var _accepted := false
 var _presentation: RefCounted
 var _progress: Dictionary
 
-@onready var _category: TextureRect = $Body/Category
-@onready var _notice = $Body/Notice
+@onready var _body = $Body
 
 
 func _ready() -> void:
-	var body: Control = $Body
-	$Window.set_content(body)
-	$Window.set_body_content(body)
+	$Window.set_content(_body)
+	$Window.set_body_content(_body)
 	$Window.transition_finished.connect(_transition_finished)
-	for slot in 18:
-		%Grid.get_child(slot).pressed.connect(func(): select(scroll_start + slot, true))
+	_body.connect_cells(_select_cell)
+
+
+func _select_cell(slot: int) -> void:
+	select(scroll_start + slot, true)
 
 
 ## `previous` 只在从目标选择退回道具窗口时传入（原生保留光标位置），其余情况从第一格开始。
@@ -107,27 +108,22 @@ func _render() -> void:
 		scroll_start = (row - 2) * 6
 	$Window.set_title(_presentation.message(
 		Msg.Id.CAPTURE_WINDOW_TITLE if mode == "capture" else Msg.Id.ITEM_WINDOW_TITLE))
-	_category.texture = categories[int(mode == "capture")]
-	_notice.text = "当前进度未记录背包" if not _progress.has("inventory") else \
-		"没有可用道具" if rows.is_empty() else ""
-	%Count.present("%d/%d" % [rows.size(), capacity])
+	_body.set_category(categories[int(mode == "capture")])
+	_body.set_notice("当前进度未记录背包" if not _progress.has("inventory") else \
+		"没有可用道具" if rows.is_empty() else "")
 	var balance: Variant = _progress.get("parameter", {}).get("moneyBalance")
-	(%Money as CurrencyAmount).present_balance(balance)
+	_body.present_totals("%d/%d" % [rows.size(), capacity], balance)
 	for slot in 18:
 		var index := scroll_start + slot
-		var cell := %Grid.get_child(slot) as ItemCell
+		var cell: ItemCell = _body.cell(slot)
 		var focused := index == selected
-		cell.present_frame(frames[int(focused)], focused)
 		var cell_item: Dictionary = rows[index] if index < rows.size() else {}
-		cell.get_node("Icon").texture = _presentation.item_texture(cell_item)
-		cell.set_grade(_presentation.item_color(cell_item))
-		cell.get_node("Quantity").hide()
-		cell.get_node("QuantityNumber").visible = int(cell_item.get("quantity", 0)) > 1
-		cell.get_node("QuantityNumber").present(str(cell_item.get("quantity", 0)))
+		cell.present_cell(_presentation.item_texture(cell_item), frames[int(focused)], focused,
+			_presentation.item_color(cell_item), int(cell_item.get("quantity", 0)))
 	var item: Dictionary = rows[selected] if selected < rows.size() else {}
-	%DetailFrame.present_id(int(item.get("id", -1)), maxi(1, int(item.get("quantity", 1))),
+	_body.present_detail(int(item.get("id", -1)), maxi(1, int(item.get("quantity", 1))),
 		4 if mode == "capture" else 0)
-	%Scrollbar.call("set_page", row, capacity / 6)
+	_body.set_page(row, capacity / 6)
 
 
 func playback_state() -> Dictionary:

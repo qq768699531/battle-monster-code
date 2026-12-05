@@ -17,7 +17,7 @@
 [ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="14"]
 [ext_resource type="Shader" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="15"]
 [ext_resource type="PackedScene" path="res://engine/ui/menu_outline/menu_outline.tscn" id="17"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_discard/party_discard.tscn" id="18"]
+[ext_resource type="Script" path="res://game/menu/party/party_discard/party_discard.gd" id="party_discard_script"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_discard/item_discard.tscn" id="43"]
 [ext_resource type="PackedScene" path="res://game/menu/network/network.tscn" id="19"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="44_saveprompt"]
@@ -292,10 +292,11 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="party_discard" type="Control" parent="." unique_id=2041587747 instance=ExtResource("18")]
+[node name="party_discard" type="Control" parent="." unique_id=2041587747 instance=ExtResource("43")]
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
+script = ExtResource("party_discard_script")
 
 [node name="quest" type="Control" parent="." unique_id=1136994685 instance=ExtResource("9")]
 offset_right = 400.0

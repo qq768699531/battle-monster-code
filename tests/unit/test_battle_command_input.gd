@@ -93,7 +93,7 @@ class TouchShortcutView:
 
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
-	"res://game/menu/party/party_equipment/party_equipment.tscn": "Body",
+	"res://game/menu/party/party_equipment/equipment_body.tscn": "Body",
 	"res://game/menu/party/party_detail/party_detail.tscn": "Body",
 	"res://game/battle/presentation/result/result.tscn": "Body",
 	"res://game/battle/presentation/sys_menu/sys_menu.tscn": "Body",
@@ -119,7 +119,7 @@ func test_window_carriers_do_not_eat_panel_taps() -> void:
 	# 只看场景文本里的属性，不例化：这四扇窗框加起来加载要几百毫秒，超出单项预算。
 	for path: String in CARRIERS:
 		var text := FileAccess.get_file_as_string(path)
-		var at := text.find("[node name=\"Body\" type=\"Control\" parent=\".\"]")
+		var at := text.find("[node name=\"Body\" type=\"Control\"")
 		assert_gt(at, 0, "%s 里找不到整屏布局载体 Body" % path)
 		var block := text.substr(at, text.find("\n[", at + 1) - at)
 		assert_true(block.contains("mouse_filter = 2"),
@@ -135,7 +135,7 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 	var clip: Control = window.get_node("Content/BodyClip")
 	var body: Control = clip.get_node("Body")
 	var original_size := body.size
-	assert_true(clip.is_ancestor_of(items.get_node("%Grid")))
+	assert_true(clip.is_ancestor_of(items._body.cell(0)))
 	assert_true(clip.clip_contents)
 	for kind in ["capture", "item"]:
 		assert_true(items.open_items(kind, {"inventory": {}, "parameter": {"moneyBalance": 0}}, presentation))

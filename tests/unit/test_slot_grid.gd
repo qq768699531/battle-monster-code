@@ -66,7 +66,7 @@ func test_focus_enabled_repaints_the_selected_cell() -> void:
 
 ## 物品格的呼吸就是格底材质的 `focused` 开关。
 func _cell_breathing(cell: Control) -> bool:
-	return bool((cell.get_node("Frame").material as ShaderMaterial).get_shader_parameter("focused"))
+	return bool((cell.frame_view.material as ShaderMaterial).get_shader_parameter("focused"))
 
 
 func _click(position: Vector2) -> InputEventMouseButton:
@@ -120,13 +120,13 @@ func test_slots_past_capacity_are_disabled() -> void:
 func test_occupied_slots_have_a_border_and_empty_slots_do_not() -> void:
 	var grid := _grid(3, 18)
 	for slot in [0, 2]:
-		var material := (grid.cell(slot).get_node("Frame") as TextureRect).material as ShaderMaterial
+		var material := grid.cell(slot).frame_view.material as ShaderMaterial
 		assert_true(bool(material.get_shader_parameter("grade_enabled")),
 			"有内容的栏位 %d 有边框" % slot)
 		assert_eq(material.get_shader_parameter("grade_color"), Color.WHITE,
 			"无稀有度的栏位 %d 用白框" % slot)
 	for slot in [3, 5]:
-		var material := (grid.cell(slot).get_node("Frame") as TextureRect).material as ShaderMaterial
+		var material := grid.cell(slot).frame_view.material as ShaderMaterial
 		assert_false(bool(material.get_shader_parameter("grade_enabled")),
 			"空栏位 %d 没有品级边框" % slot)
 
