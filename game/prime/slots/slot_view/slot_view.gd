@@ -29,9 +29,9 @@ static var _scene_geometry: Dictionary = {}
 
 func _ready() -> void:
 	$Window.set_content(_content)
-	$Window.set_body_content(_names)
 	for card: Node2D in _slot_details:
 		$Window.set_body_content(card)
+	$Window.set_body_content(_names)
 
 
 static func geometry() -> Dictionary:

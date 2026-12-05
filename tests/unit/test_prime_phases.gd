@@ -33,6 +33,28 @@ func test_new_request_survives_old_sample_and_hidden_window_restarts() -> void:
 	assert_eq(context.window_state, 4)
 
 
+func test_save_slot_labels_draw_above_both_cards() -> void:
+	var context := Context.new()
+	context.scene = context.SAVE_SELECT
+	context.window_state = 4
+	context.present_view()
+	var slots: Node2D = context.view._slots
+	var names: Node2D = slots._names
+	for index in range(2):
+		var card: Node2D = slots._slot_details[index]
+		var slot: Node2D = names.get_child(index)
+		assert_eq(names.get_parent(), card.get_parent(), "标签和卡片共用正文裁剪区")
+		assert_gt(names.get_index(), card.get_index(), "槽位标签必须画在卡片底板上方")
+		for icon: TextureRect in slot.get_children():
+			assert_not_null(icon.texture.atlas, "槽位文字与编号使用已加载的图集")
+			assert_true(icon.is_visible_in_tree())
+			assert_true((names.get_parent() as Control).get_global_rect().encloses(icon.get_global_rect()),
+				"槽位图标应完整位于正文裁剪区")
+	context.save_slot_selected = 1
+	context.present_view()
+	assert_eq([names.get_child(0).modulate.a, names.get_child(1).modulate.a], [0.5, 1.0])
+
+
 func test_modal_and_warning_are_independent_and_cancelable() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = context.SAVE_SELECT
