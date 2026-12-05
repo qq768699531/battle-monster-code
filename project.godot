@@ -45,7 +45,6 @@ gdscript/warnings/int_as_enum_without_match=0
 
 window/size/viewport_width=400
 window/size/viewport_height=240
-window/size/resizable=false
 window/stretch/mode="canvas_items"
 
 [editor_plugins]
@@ -60,7 +59,8 @@ theme/custom="res://engine/ui/native_label/ui_theme.tres"
 
 game_toggle_hints={
 "deadzone": 0.2,
-"events": [Object(InputEventJoypadButton,"device":-1,"button_index":4)]
+"events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":4,"pressure":0.0,"pressed":false,"script":null)
+]
 }
 game_up={
 "deadzone": 0.2,

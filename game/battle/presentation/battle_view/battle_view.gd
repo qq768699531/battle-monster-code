@@ -41,7 +41,6 @@ const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
-const CosineMotion = preload("res://engine/anim/cosine_motion/cosine_motion.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
@@ -452,7 +451,7 @@ func _process(delta: float) -> void:
 		if changed:
 			_applied_steps = steps
 			_refresh_display()
-		$Field.present_motion(_action.poses, int(battle.actor), _visual_run_counter(steps),
+		$Field.present_motion(_action.poses, int(battle.actor), steps,
 			_action.recoil, {}, _action_target, _action.graves)
 		if battle.actor >= 0:
 			$Actions.place_commands(_position(int(battle.actor)))
@@ -475,9 +474,10 @@ func _process(delta: float) -> void:
 	# 其余阶段按原生的 0.05 秒一帧补步，让焦点与淡出都走到自己该在的位置。
 	if phase in ["action", "position"]:
 		var seat_actor := _acting_actor if phase == "action" else int(battle.actor)
-		$Field.present_motion(_action.visual_poses(), seat_actor, _run_counter(),
-			_action.visual_recoil(), _action.visual_shifts() if phase == "position" else {},
-			_action_target, _action.graves, _action.visual_auxiliary())
+		# 行动、分身和受击保持原生关键帧，只有结束后的回槽插值。
+		$Field.present_motion(_action.poses, seat_actor, _run_counter(),
+			_action.recoil, _action.visual_shifts() if phase == "position" else {},
+			_action_target, _action.graves, _action.auxiliary)
 		return
 	if $Field.camera_settled() and _fade_settled():
 		return
@@ -1502,15 +1502,6 @@ func _run_counter() -> int:
 	return _turn_steps
 
 
-## 后移与指令图标共用场景动画的时钟；取消目标选择重播图标时不倒退。
-func _visual_run_counter(steps: int) -> float:
-	var player: AnimationPlayer = $Actions/Commands/Art/AnimationPlayer
-	if steps >= 5 or player.current_animation.is_empty():
-		return float(steps)
-	var progress := player.current_animation_position / STEP_SECONDS - float(steps)
-	return float(steps) + CosineMotion.weight(progress)
-
-
 ## 技能横幅的帧计数：原生是技能状态自己的 `run_counter`（`Battle_Skill_mPaint` 用
 ## `run_counter - 2` 折算横幅帧）。行动期间就是时间轴步号；动作比横幅表短的技能在状态 25
 ## POSITION 里接着数——原生的横幅 16 帧本来就都落在 SKILL 状态里，工程把收带段接到 POSITION
@@ -1534,7 +1525,7 @@ func _refresh_display() -> void:
 		"command" if phase == "command_exit" else "target" if phase == "target_exit" else phase,
 		seat_actor, target,
 		_target_candidates() if phase == "target" else [], _action.popups,
-		_visual_run_counter(_run_counter()) if phase == "command" else float(_run_counter()),
+		float(_run_counter()),
 		_action.recoil, _fade, _action.shifts if phase == "position" else {}, _action_target,
 		_action.graves, _action.effect, _action.flashes, _banner_step())
 	_action.clear_effects()

@@ -173,68 +173,6 @@ func is_playing() -> bool:
 	return _timeline.is_playing() and current_step >= 0
 
 
-## 表现插值只读行动时间轴，不改变结算帧；定位模式切换仍在关键帧瞬时生效。
-func visual_poses() -> Array[Dictionary]:
-	var result: Array[Dictionary] = poses.duplicate()
-	if _timeline.current_animation != &"action" or current_step < 0 \
-			or current_step + 1 >= steps.size():
-		return result
-	var current: Dictionary = steps[current_step]
-	var next: Dictionary = steps[current_step + 1]
-	var actor := int(current.actor)
-	if int(next.actor) != actor or int(next.action) != int(current.action) \
-			or actor < 0 or actor >= poses.size() or not poses[actor].has("motion"):
-		return result
-	var from: Vector4 = poses[actor].motion
-	var to := _motion_at(actor, int(next.action), int(next.get("counter", current_step + 1)))
-	if int(from.z) != int(to.z):
-		return result
-	var amount := CosineMotion.weight(_frame_progress(current_step))
-	result[actor] = poses[actor].duplicate()
-	result[actor]["motion"] = from.lerp(to, amount)
-	return result
-
-
-func visual_recoil() -> Dictionary:
-	var result := recoil.duplicate()
-	if _timeline.current_animation != &"action" or current_step < 0:
-		return result
-	var amount := CosineMotion.weight(_frame_progress(current_step))
-	for index: int in recoil:
-		var next_age := current_step - int(_recoil_start[index]) + 1
-		var next := 0.0
-		if next_age < HIT_RECOIL.size():
-			next = float(HIT_RECOIL[next_age]) * (1.0 if index >= 3 else -1.0)
-		result[index] = lerpf(float(recoil[index]), next, amount)
-	return result
-
-
-func visual_auxiliary() -> Array[Dictionary]:
-	var result: Array[Dictionary] = auxiliary.duplicate()
-	if _timeline.current_animation != &"action" or current_step < 0 \
-			or current_step + 1 >= steps.size():
-		return result
-	var next: Array = steps[current_step + 1].get("auxiliary", [])
-	var progress := _frame_progress(current_step)
-	for index in mini(auxiliary.size(), next.size()):
-		var from: Dictionary = auxiliary[index]
-		var target: Dictionary = next[index]
-		if int(from.get("origin", -1)) != int(target.get("origin", -1)) \
-				or int(from.get("target", -1)) != int(target.get("target", -1)) \
-				or int(from.get("action", 0)) != int(target.get("action", 0)):
-			continue
-		var motion: Vector4 = from.motion
-		var next_motion := _placement_at(int(target.get("origin", -1)),
-			int(target.get("action", 0)), int(target.get("frame", 0)))
-		if int(motion.z) != int(next_motion.z):
-			continue
-		result[index] = from.duplicate()
-		result[index]["motion"] = motion.lerp(next_motion, CosineMotion.weight(progress))
-		result[index]["offset"] = CosineMotion.between(from.get("offset", Vector2.ZERO),
-			target.get("offset", Vector2.ZERO), progress)
-	return result
-
-
 func visual_shifts() -> Dictionary:
 	var result := shifts.duplicate()
 	if _timeline.current_animation != &"return":

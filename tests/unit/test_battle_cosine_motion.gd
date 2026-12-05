@@ -112,73 +112,59 @@ func test_attack_and_skill_keep_visible_anchor_when_returning_to_idle() -> void:
 		assert_true(repeated_frames_match, "跨循环段仍按原生步骤播放：%s" % mismatch)
 
 
-func test_command_retreat_follows_the_command_animation_clock() -> void:
+func test_command_retreat_follows_native_frames() -> void:
 	var view: Control = BattleScene.instantiate()
 	add_child_autofree(view)
 	view.phase = "command"
 	var player: AnimationPlayer = view.get_node("Actions/Commands/Art/AnimationPlayer")
 	player.play(&"action_000_command_idle")
 	player.advance(STEP * 0.25)
-	var steps: int = view._run_counter()
-	var visual: float = view._visual_run_counter(steps)
-	assert_almost_eq(visual, (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)
 	field._place_actors([{"hp": 1}, {"hp": 1}])
 	var poses: Array[Dictionary] = [{}, {}]
-	field.present_motion(poses, 0, visual, {}, {}, -1, {})
-	assert_almost_eq(field.actor_shift(0).x, -visual, 0.01)
-	assert_almost_eq(field.actor_shift(1).x, -5.0 * visual, 0.01)
-	assert_eq(view._visual_run_counter(2), 2.0, "重播指令动画时不能倒退")
+	field.present_motion(poses, 0, float(view._run_counter()), {}, {}, -1, {})
+	assert_eq(field.actor_shift(0).x, 0.0, "帧间不提前后移")
+	player.advance(STEP * 0.75)
+	field.present_motion(poses, 0, float(view._run_counter()), {}, {}, -1, {})
+	assert_eq(field.actor_shift(0).x, -1.0, "到达原生帧后再后移")
+	assert_eq(field.actor_shift(1).x, -5.0)
 
-
-func test_action_interpolates_on_the_battle_clock_and_keeps_mode_changes_discrete() -> void:
-	var identity := MonsterAnimation.battle_identity(SPECIES)
-	MonsterAnimation._motion[identity] = {ACTION: [
-		Vector4(0, 0, 0, 0), Vector4(40, 0, 0, 0), Vector4(80, 0, 1, 0)]}
-	var action: Node = ActionScene.instantiate()
-	add_child_autofree(action)
-	var field: Control = FieldScene.instantiate()
-	add_child_autofree(field)
-	var ball := {"species": SPECIES, "direction": 0, "hp": 100}
-	var balls := [ball]
-	field._place_actors(balls)
-	action.reset_poses(balls)
-	action.play([
-		{"actor": 0, "action": ACTION, "frame": 0, "counter": 0, "hits": [],
-			"auxiliary": [{"origin": 0, "target": 0, "action": ACTION, "frame": 0,
-				"offset": Vector2(0, 1)}]},
-		{"actor": 0, "action": ACTION, "frame": 1, "counter": 1, "hits": [],
-			"auxiliary": [{"origin": 0, "target": 0, "action": ACTION, "frame": 1,
-				"offset": Vector2(40, 1)}]},
-		{"actor": 0, "action": ACTION, "frame": 2, "counter": 2, "hits": [],
-			"auxiliary": [{"origin": 0, "target": 0, "action": ACTION, "frame": 2,
-				"offset": Vector2(80, 1)}]},
-	], balls, balls)
-	action._timeline.advance(STEP * 0.25)
-	field.present_motion(action.visual_poses(), -1, 0, {}, {}, -1, {})
-	assert_almost_eq(field.actor_shift(0).x, 40.0 * (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
-	assert_eq(action.poses[0].motion.x, 0.0, "表现插值不能提前改变结算帧")
-	var clone: Dictionary = action.visual_auxiliary()[0]
-	assert_almost_eq(clone.motion.x, 40.0 * (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
-	assert_almost_eq(clone.offset.x, 40.0 * (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
-	assert_eq(action.auxiliary[0].offset, Vector2(0, 1), "分身原始位置不能提前改变")
-	var clone_node: Control = field.get_node("Effects").get_child(0)
-	clone_node.visible = true
-	field.present_motion(action.visual_poses(), -1, 0, {}, {}, -1, {}, action.visual_auxiliary())
-	assert_almost_eq(clone_node.position.x,
-		field.actor_render_position(0).x + clone.offset.x + clone.motion.x, 0.01)
-	action.steps[1].auxiliary[0].target = 1
-	assert_eq(action.visual_auxiliary()[0].offset, Vector2(0, 1), "换目标时不提前移动分身")
-	action.steps[1].auxiliary[0].target = 0
-	action._timeline.advance(STEP * 0.25)
-	field.present_motion(action.visual_poses(), -1, 0, {}, {}, -1, {})
-	assert_almost_eq(field.actor_shift(0).x, 20.0, 0.01)
-	action._timeline.advance(STEP * 0.5)
-	action._timeline.advance(STEP * 0.5)
-	assert_eq(action.visual_poses()[0].motion, Vector4(40, 0, 0, 0),
-		"相对目标的定位切换不能提前插值")
-	MonsterAnimation._motion.erase(identity)
+func test_action_motion_keeps_native_frames() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for kind in ["skill", "attack"]:
+		var enemy: Dictionary = Battle.make_ball(catalog, [35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var party: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+		var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+		var view: Control = BattleScene.instantiate()
+		add_child_autofree(view)
+		assert_true(view.start(battle, null, AssetCatalog))
+		battle.actor = 0
+		view._display_balls = battle.presentation_balls()
+		view._action.reset_poses(battle.balls)
+		view._refresh_display()
+		var identity := MonsterAnimation.battle_identity(int(battle.balls[0].species))
+		var original: Dictionary = MonsterAnimation.motion_frames(identity)
+		var clip := AniAction.Clip.SKILL if kind == "skill" else AniAction.Clip.ATTACK
+		MonsterAnimation._motion[identity] = {clip: [Vector4.ZERO, Vector4(40, 0, 0, 0)]}
+		view._run(kind, 3)
+		assert_eq(view.phase, "action")
+		var field: Control = view.get_node("Field")
+		var effect: Control = field.get_node("Effects").get_child(0)
+		effect.visible = true
+		view._action.auxiliary.assign([{"origin": 0, "target": 3, "action": clip,
+			"frame": 0, "motion": Vector4.ZERO, "offset": Vector2.ZERO}])
+		view._action.steps[1]["auxiliary"] = [{"origin": 0, "target": 3, "action": clip,
+			"frame": 1, "offset": Vector2(40, 0)}]
+		view._action._timeline.advance(STEP * 0.25)
+		view._process(0.0)
+		assert_almost_eq(field.actor_shift(0).x, 0.0, 0.01, kind + " 本体帧间不移动")
+		assert_almost_eq(effect.position.x - field.actor_render_position(0).x,
+			0.0, 0.01, kind + " 附属对象帧间不移动")
+		view._action._timeline.advance(STEP * 0.75)
+		view._process(0.0)
+		assert_almost_eq(field.actor_shift(0).x, 40.0, 0.01, kind + " 下一原生帧")
+		MonsterAnimation._motion[identity] = original
 
 
 func test_return_uses_one_cosine_curve_for_the_whole_duration() -> void:
@@ -216,9 +202,7 @@ func test_repeated_hits_restart_recoil_on_the_hit_frame() -> void:
 		{"actor": 0, "action": ACTION, "frame": 0, "hits": [{"target": 0, "damage": 1}]},
 	], balls, balls)
 	action._timeline.advance(STEP * 0.25)
-	assert_almost_eq(float(action.visual_recoil()[0]),
-		-8.0 + 2.0 * (1.0 - cos(PI * 0.25)) / 2.0, 0.01)
-	assert_eq(action.recoil[0], -8)
+	assert_eq(action.recoil[0], -8, "受击帧间不插值")
 	action._timeline.advance(STEP * 0.75)
-	assert_eq(action.visual_recoil()[0], -8.0, "新命中必须从回弹起点重新开始")
+	assert_eq(action.recoil[0], -8, "新命中必须从回弹起点重新开始")
 	MonsterAnimation._motion.erase(identity)
