@@ -12,6 +12,96 @@ class TimeoutEntry extends Entry:
 		pass
 
 
+class ChainedRequestEntry extends TimeoutEntry:
+	var next_request: HTTPRequest
+
+	func _apply_effects(effects: Array) -> void:
+		for effect: Dictionary in effects:
+			if effect.get("kind") == "local-service-request":
+				_pending_local_action = effect
+				next_request = HTTPRequest.new()
+				_local_service_client.add_child(next_request)
+				_local_service_client._requests[next_request.get_instance_id()] = effect.action
+				_local_service_client._sync_busy()
+
+
+func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
+	var entry := ChainedRequestEntry.new()
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	var notice := Notice.instantiate()
+	add_child_autofree(notice)
+	assert_true(notice.configure(AssetCatalog))
+	entry._runtime.set_notice(Prime.NETWORK, notice.notice_resource(Prime.NETWORK))
+	entry._runtime.battle_zone_runtime.open(entry._runtime, {})
+	entry._runtime.window_state = 4
+	entry._runtime.battle_zone_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
+	assert_true(entry._runtime.network_request_pending, "联网提示叠在战斗区域上")
+	var client := Client.new()
+	add_child_autofree(client)
+	entry._local_service_client = client
+	client.busy_changed.connect(entry._on_network_busy_changed)
+	client.response_received.connect(entry._on_local_service_response)
+	var busy_changes: Array[bool] = []
+	client.busy_changed.connect(func(active: bool) -> void: busy_changes.append(active))
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	var initial_request := entry.next_request
+	client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(),
+		JSON.stringify({"entries": [{"username": "rival"}]}).to_utf8_buffer(), initial_request)
+	assert_eq(busy_changes, [true], "对手请求接续时等待窗不能收起重开")
+	assert_true(BusyOverlay.is_busy())
+	assert_eq(entry._pending_local_action.action, "battle-target")
+	assert_true(entry._runtime._pending_effects.is_empty(), "后续请求不能在下一帧重复发送")
+	var own := {"username": "self", "display_name": "Self", "rank": 1,
+		"wins": 0, "losses": 0, "team": []}
+	var rival := {"username": "rival", "display_name": "Rival", "rank": 2,
+		"wins": 0, "losses": 0, "team": []}
+	client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(),
+		JSON.stringify({"username": "rival", "team": [], "own": own, "opponent": rival}).to_utf8_buffer(),
+		entry.next_request)
+	assert_eq(busy_changes, [true, false])
+	assert_true(BusyOverlay.is_busy(), "战斗区域收窗期间保持提示，避免露出旧页面")
+	assert_eq(entry._runtime.window_state, -1)
+	entry._finish_network_transition()
+	assert_true(BusyOverlay.is_busy(), "收窗未完成不能结束提示")
+	entry._runtime.window_state = -4
+	entry._runtime.network_runtime.run(entry._runtime)
+	assert_eq(entry._runtime.battle_zone_runtime.page, entry._runtime.battle_zone_runtime.Page.TARGET)
+	entry._finish_network_transition()
+	assert_false(BusyOverlay.is_busy())
+	entry.free()
+
+
+func test_market_and_island_transitions_keep_the_network_prompt() -> void:
+	var notice := Notice.instantiate()
+	add_child_autofree(notice)
+	assert_true(notice.configure(AssetCatalog))
+	for operation in ["market-mine", "island-logs"]:
+		var entry := TimeoutEntry.new()
+		entry._runtime = Prime.new()
+		entry._runtime.scene = Prime.NETWORK
+		entry._runtime.set_notice(Prime.NETWORK, notice.notice_resource(Prime.NETWORK))
+		entry._runtime.window_state = 4
+		entry._runtime.network_request_pending = true
+		entry._runtime.market_runtime.open = operation == "market-mine"
+		entry._runtime.island_runtime.open = operation == "island-logs"
+		entry._pending_local_action = {"action": operation, "slot": 0}
+		entry._on_network_busy_changed(true)
+		var payload := {"total": 0, "page": 1, "limit": 6, "listings": []} \
+			if operation == "market-mine" else {"logs": []}
+		entry._on_local_service_response(operation, 200, payload)
+		entry._on_network_busy_changed(false)
+		assert_true(BusyOverlay.is_busy(), "%s 收窗期间提示仍显示" % operation)
+		entry._on_network_busy_changed(true)
+		entry._runtime.window_state = -4
+		entry._runtime.network_runtime.run(entry._runtime)
+		entry._finish_network_transition()
+		assert_true(BusyOverlay.is_busy(), "新请求仍在途时不能结束提示")
+		entry._on_network_busy_changed(false)
+		assert_false(BusyOverlay.is_busy())
+		entry.free()
+
+
 func test_overlapping_tasks_keep_overlay_until_last_completion() -> void:
 	var first := BusyOverlay.begin_task("连接中...")
 	await get_tree().process_frame
@@ -96,6 +186,8 @@ func test_timeout_requires_confirmation_and_dismisses_the_underlying_error() -> 
 	event.pressed = true
 	entry._handle_prime_key_event(event)
 	assert_false(BusyOverlay.is_active())
+	entry._runtime.window_state = -4
+	entry._runtime.network_runtime.run(entry._runtime)
 	assert_false(entry._runtime.network_detail, "确认后不再露出第二个入口错误框")
 	entry.free()
 

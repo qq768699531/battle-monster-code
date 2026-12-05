@@ -33,7 +33,6 @@ var present_day := ""
 var entries: Array = []
 var monster_indices: Array[int] = []
 var monster_index := -1
-var refresh_pending := false
 var gift_cost := ""
 var quarantined := 0
 var form_focus := 0
@@ -50,7 +49,6 @@ func open() -> void:
 	selected = 0
 	input = ""
 	entries.clear()
-	refresh_pending = false
 	quarantined = 0
 	modal_action = ModalAction.NONE
 	modal_confirmed = false
@@ -66,9 +64,6 @@ func run(context: RefCounted) -> void:
 				{"mail_id": message.id, "gift": message.gift,
 					"price": int(message.get("price", 0))})
 		modal_confirmed = false
-	if refresh_pending:
-		refresh_pending = false
-		_send(context, "mail-list")
 
 
 func _change_page(context: RefCounted, next: Page) -> void:
@@ -161,7 +156,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			selected = kind
 			context.set_warning(1, "赠送成功。")
 		"mail-claim", "mail-delete":
-			refresh_pending = true
+			_send(context, "mail-list")
 
 
 func _begin_recipient(context: RefCounted) -> void:

@@ -85,6 +85,8 @@ var _fade_overlay: ColorRect:
 var _save_store: RefCounted
 var _local_service_client: Node
 var _network_busy_task := 0
+var _network_transport_busy := false
+var _network_transition_waiting := false
 var _network_timeout_task := 0
 var _network_timeout_message := ""
 var _local_service_id := ""
@@ -257,6 +259,7 @@ func _process(delta: float) -> void:
 			tick.paint["warning_state"] = _runtime.warning_state
 			tick.paint["warning_text"] = _runtime.warning_text
 	_apply_effects(tick.effects)
+	_finish_network_transition()
 	if _field != null:
 		if not _field_prime_page:
 			return
@@ -265,6 +268,13 @@ func _process(delta: float) -> void:
 			return
 		Engine.time_scale = _launch_time_scale * _runtime.speed_scale()
 	_render(tick.paint)
+
+
+func _finish_network_transition() -> void:
+	if _network_transition_waiting and not _runtime.network_runtime.transition_pending():
+		_network_transition_waiting = false
+		if not _network_transport_busy:
+			_on_network_busy_changed(false)
 
 
 ## 预载推进：每帧由 `StartupPreload.advance()` 同步装 3 个资源（没有工作线程；Web 单线程导出同样这么跑）。
@@ -647,12 +657,16 @@ func _on_field_child_added(child: Node) -> void:
 
 ## HTTP 客户端只报告活动状态；提示正文与全局 UI 的配对归宿主，传输层不依赖界面。
 func _on_network_busy_changed(active: bool) -> void:
+	_network_transport_busy = active
 	if active:
-		_network_timeout_message = ""
-		_runtime.key_up()
-		_network_busy_task = BusyOverlay.begin_task(
-			AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
+		if _network_busy_task == 0:
+			_network_timeout_message = ""
+			_runtime.key_up()
+			_network_busy_task = BusyOverlay.begin_task(
+				AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
 	elif _network_busy_task != 0:
+		if _network_transition_waiting:
+			return
 		if not _network_timeout_message.is_empty():
 			_network_timeout_task = _network_busy_task
 		BusyOverlay.end_task(_network_busy_task, _network_timeout_message)
@@ -1454,6 +1468,12 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				_start_challenge_next(response_slot)
 		_apply_island_results()
 		_apply_market_results()
+		if _network_busy_task != 0 and _runtime.network_runtime.transition_pending():
+			_network_transition_waiting = true
+		# 回包产生的后续请求须在 HTTP 客户端更新忙碌状态前启动，避免等待窗闪收。
+		var effects := _runtime.take_pending_effects()
+		if not effects.is_empty():
+			_apply_effects(effects)
 		var paint := _runtime._paint(0.0)
 		_render(paint)
 

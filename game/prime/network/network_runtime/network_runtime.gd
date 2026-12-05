@@ -43,6 +43,10 @@ func switch_after_close(context: RefCounted, action: Callable) -> void:
 	_switch_after_close(context, action)
 
 
+func transition_pending() -> bool:
+	return _after_window_close.is_valid()
+
+
 func _leave_mail(context: RefCounted) -> void:
 	network_mail_open = false
 	network_selected = 3

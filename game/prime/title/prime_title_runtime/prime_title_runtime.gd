@@ -116,14 +116,19 @@ func tick(delta: float) -> Dictionary:
 			warning_kind = 0
 			warning_state = 0
 			warning_text = ""
-	effects.append_array(_pending_effects)
-	_pending_effects.clear()
+	effects.append_array(take_pending_effects())
 	return {
 		"elapsed_ms": elapsed_ms,
 		"run_passes": run_passes,
 		"effects": effects,
 		"paint": paint,
 	}
+
+
+func take_pending_effects() -> Array[Dictionary]:
+	var effects: Array[Dictionary] = _pending_effects.duplicate()
+	_pending_effects.clear()
+	return effects
 
 
 static func normalize_key(key: int) -> int:

@@ -329,6 +329,60 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 		await get_tree().process_frame
 
 
+func test_battle_log_keeps_prompt_until_home_closes() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.network_menu_open = true
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	zone.network_battle_selected = 5
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	var home: Control = entry._prime_view._notice.presentation_window()
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(entry._runtime.network_request_pending)
+	entry._on_network_busy_changed(true)
+	assert_true(home.is_visible_in_tree(), "联网提示可以叠在战斗区域上")
+	entry._pending_local_action = {"action": "battle-log", "slot": 0}
+	entry._on_local_service_response("battle-log", 200, {"log": []})
+	entry._on_network_busy_changed(false)
+	assert_true(home.is_transitioning())
+	assert_true(BusyOverlay.is_busy(), "收窗期间不提前撤掉联网提示")
+	_advance_page(entry, 1.0)
+	assert_eq(zone.page, zone.Page.LOG)
+	assert_ne(entry._prime_view._presented_window(), home)
+	assert_true(entry._prime_view._presented_window().is_transitioning())
+	entry._finish_network_transition()
+	assert_false(BusyOverlay.is_busy())
+
+
+func test_mail_request_keeps_prompt_until_page_transition_finishes() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.network_menu_open = true
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_runtime.network_mail_open = true
+	var mail: RefCounted = entry._runtime.network_runtime.mail_runtime
+	mail.open()
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	entry._runtime.network_request_pending = true
+	entry._pending_local_action = {"action": "mail-list", "slot": 0}
+	entry._on_network_busy_changed(true)
+	entry._on_local_service_response("mail-list", 200, {"messages": []})
+	entry._on_network_busy_changed(false)
+	assert_true(BusyOverlay.is_busy(), "邮箱旧窗关闭期间保留联网提示")
+	_advance_page(entry, 1.0)
+	assert_eq(mail.page, mail.Page.INBOX)
+	entry._finish_network_transition()
+	assert_false(BusyOverlay.is_busy())
+
+
 func test_network_notice_closes_before_slot_page() -> void:
 	var entry := _entry()
 	entry._field = null

@@ -237,8 +237,7 @@ func test_claim_refreshes_inbox_after_response() -> void:
 	assert_eq(result.effects.back().action, "mail-claim")
 	assert_eq(result.effects.back().mail_id, "cccccccccccccccc")
 	context.network_runtime.complete_network_request(context, "mail-claim", 200, {})
-	assert_true(mail.refresh_pending)
-	mail.run(context)
+	assert_true(context.network_request_pending, "领取完成后立即接续刷新，联网提示不中断")
 	assert_eq(context._pending_effects.back().action, "mail-list")
 
 
