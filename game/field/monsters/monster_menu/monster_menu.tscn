@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/field/monsters/monster_menu/monster_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
@@ -25,8 +25,6 @@ corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
 anti_aliasing = false
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
 [node name="MonsterMenu" type="Control"]
 visible = false
 script = ExtResource("script")
@@ -42,17 +40,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="CancelHit" type="Button" parent="Body"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_right = 400.0
-offset_bottom = 240.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
 [node name="Option0" parent="Body" instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0

@@ -23,6 +23,8 @@ func test_mouse_selects_management_actions_instead_of_cancel() -> void:
 		menu.present(AssetCatalog)
 		menu.stop_transition()
 		await get_tree().process_frame
+		_click(viewport, Vector2(10, 10))
+		assert_true(closed_pages.is_empty(), "点击窗口外空白不关闭精灵管理所")
 		var point := Vector2(200, 93 + 57 * index)
 		_click(viewport, point)
 		if index == 1:
