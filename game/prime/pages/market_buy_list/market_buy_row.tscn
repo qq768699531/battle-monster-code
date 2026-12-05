@@ -1,10 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_buy_list/market_buy_row.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_sale_row/party_sale_row.tscn" id="2"]
 
 [node name="BuyRow" type="Control"]
 offset_right = 189.0
@@ -12,62 +9,4 @@ offset_bottom = 23.0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="Frame" parent="." instance=ExtResource("row")]
-layout_mode = 0
-offset_right = 189.0
-offset_bottom = 23.0
-mouse_filter = 2
-row_width = 189
-row_height = 23
-idle_border_width = 1
-selected_border_width = 1
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-selected_border_color = Color(0.0235294, 0.792157, 0.913725, 1)
-selected_outer_border = true
-
-[node name="Block" parent="." instance=ExtResource("2")]
-layout_mode = 0
-offset_left = 2.0
-offset_top = 2.0
-offset_right = 20.0
-offset_bottom = 21.0
-mouse_filter = 2
-border_width = 0
-background_color = Color(0.00784314, 0.309804, 0.521569, 1)
-
-[node name="Level" parent="." instance=ExtResource("3")]
-layout_mode = 0
-offset_left = 2.0
-offset_top = 12.0
-offset_right = 20.0
-offset_bottom = 22.0
-mouse_filter = 2
-horizontal_alignment = 1
-text = "00"
-
-[node name="Brain" parent="." instance=ExtResource("4")]
-layout_mode = 0
-offset_left = 23.0
-offset_top = 10.0
-offset_right = 55.0
-offset_bottom = 18.0
-mouse_filter = 2
-
-[node name="Seller" parent="." instance=ExtResource("3")]
-layout_mode = 0
-offset_left = 58.0
-offset_top = 12.0
-offset_right = 113.0
-offset_bottom = 22.0
-mouse_filter = 2
-text = ""
-
-[node name="Price" parent="." instance=ExtResource("3")]
-layout_mode = 0
-offset_left = 116.0
-offset_top = 7.0
-offset_right = 186.0
-offset_bottom = 17.0
-mouse_filter = 2
-horizontal_alignment = 2
-text = "0G"
+[node name="Row" parent="." instance=ExtResource("2")]

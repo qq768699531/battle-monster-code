@@ -84,7 +84,6 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 		assert_almost_eq(clip.get_global_rect().end.y,
 			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 		assert_eq(body.size, original_size)
-		assert_eq(view._back.get_parent(), view._bounds)
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "rival")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,

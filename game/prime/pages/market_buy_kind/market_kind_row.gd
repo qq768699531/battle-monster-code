@@ -2,7 +2,7 @@ extends Control
 ## 精灵市场 - 种类页的一行（原生 `Online_Auction_Buy_Kind_DrawItem`，179×29）。
 ##
 ## 原生一行：品级色块（`Ball_stdGradeRGB` 的 3/4 亮度，100 宽）＋ 27×27 裁切的立绘 ＋
-## 种族名（怪物定义表 `item_mon.group.N.name`）＋右侧白色价格框里的挂单价（没有挂单也画 0）。
+## 种族名（怪物定义表 `item_mon.group.N.name`）＋右侧白框里的在售数量（没有挂单也画 0）。
 ## 行底色 `#0E1B2F`，未选中边框 `#196485`、选中 `#06CAE9` 并多一圈 1px 外框。
 ## 立绘由 27×27 的 `Clip` 裁掉（原生 `JC_grpSetRESERVE(x+1, y+1, 27, 27)`）；
 ## 只有选中行推进动画帧（原生传 `frames_since_canvas_change`，未选中传 0）。
@@ -28,7 +28,7 @@ func configure(catalog: Object) -> void:
 		_names = catalog.text_messages("common/item_mon.dat")
 
 
-## `row` 的 `price` 是该种类最低挂单价（0 = 没有挂单，原生照样画 0）。
+## `row` 的 `count` 是该种类可购买的挂单数量（0 = 没有挂单）。
 func present(row: Dictionary, selected: bool, grade: int) -> void:
 	# 原生选中行是两圈线：贴行框的一圈（颜色换青）+ 向外扩 1px 的一圈（`x-1, y-1, w+2, h+2`）。
 	# 向外那圈由 list_row 画在行框外，列表的裁切层要给它留 1px。
@@ -41,4 +41,4 @@ func present(row: Dictionary, selected: bool, grade: int) -> void:
 	if _portrait != null:
 		_portrait.set_running(selected, not selected)
 	$Name.text = str(_names.get("item_mon.group.%d.name" % species, ""))
-	$Price.text = "%d" % int(row.get("price", 0))
+	$Count.text = "%d" % int(row.get("count", 0))

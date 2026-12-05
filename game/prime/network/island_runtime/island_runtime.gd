@@ -81,6 +81,7 @@ var notices: Array[int] = []
 var enter_request: Dictionary = {}
 ## 服务端给了错误时交给宿主的通用详情窗（和市场上架失败同一条路）。
 var pending_error: Dictionary = {}
+var error_return_to_list := false
 
 
 func reset() -> void:
@@ -104,6 +105,7 @@ func reset() -> void:
 	notices.clear()
 	enter_request = {}
 	pending_error = {}
+	error_return_to_list = false
 
 
 ## 本模块接不接这条回包：只认自己发出去的那些 operation。
@@ -144,6 +146,24 @@ func dispatch(context: RefCounted, key: int) -> void:
 			_dispatch_log(context, key)
 
 
+func _change_page(context: RefCounted, next: Page) -> void:
+	if page != next:
+		context.network_runtime.switch_after_close(context, _commit_page.bind(context, next))
+
+
+func _commit_page(context: RefCounted, next: Page) -> void:
+	page = next
+	context.window_state = Layout.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
+func _leave_island(context: RefCounted) -> void:
+	open = false
+	context.network_selected = 2
+	context.window_state = Layout.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
 ## 确认框收键（`dialog_view` 的 `$Modal` 已按原生把 是／否 摆好）。
 func dispatch_modal(context: RefCounted, key: int) -> void:
 	if context.modal_state not in [2, 3, 4]:
@@ -165,10 +185,8 @@ func dispatch_modal(context: RefCounted, key: int) -> void:
 ## 主页：四个入口 + BACK（原生 `Online_Unknown_List_mKeyPressed`）。
 func _dispatch_list(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		open = false
 		selected = 2
-		context.window_state = 1
-		context._clear_input()
+		context.network_runtime.switch_after_close(context, _leave_island.bind(context))
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
@@ -180,7 +198,7 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 			# My未知岛：本人的资料在进模块时已经拿到（`island-entry`），不再发一次请求。
 			target = my.duplicate(true)
 			target_origin = Origin.SELF
-			page = Page.TARGET
+			_change_page(context, Page.TARGET)
 		1:
 			# 随机访问：先取候选列表，回包里随机挑一个再请求它的资料（原生发
 			# `Net_unknown_3REQUEST("0000", 0, 0)`，由服务器挑）。
@@ -194,9 +212,7 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 ## 目标资料页：OK 开进岛确认（324），48 在随机访问来的目标上开加喜欢确认（317）。
 func _dispatch_target(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		page = Page.FAVORITE if target_origin == Origin.FAVORITE else Page.LIST
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.FAVORITE if target_origin == Origin.FAVORITE else Page.LIST)
 	elif key == TouchCode.Key.OK:
 		_ask(context, Msg.Id.ISLAND_ENTER_CONFIRM, Action.VISIT, str(target.get("id", "")))
 	elif key == Layout.PanelKey.MIDDLE:
@@ -213,9 +229,7 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 		_dispatch_favorite_input(context, key)
 		return
 	if key == TouchCode.Key.BACK:
-		page = Page.LIST
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.LIST)
 		return
 	if key == KEY_ADD:
 		_open_input(context)
@@ -290,9 +304,7 @@ func _open_input(context: RefCounted) -> void:
 ## 访问记录：上下选、48 对选中的岛加喜欢（原生本页 OK 不生效）。
 func _dispatch_log(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		page = Page.LIST
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.LIST)
 		return
 	if log_entries.is_empty():
 		return
@@ -390,10 +402,10 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			if ok:
 				target = _profile_from(payload)
 				target_origin = target_origin_pending
-				page = Page.TARGET
+				_change_page(context, Page.TARGET)
 			else:
-				page = Page.LIST
 				selected = 1
+				error_return_to_list = true
 				pending_error = _error_payload(payload)
 		"island-visit":
 			if ok:
@@ -410,8 +422,6 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 				var day := _integer(_snapshot(payload).get("day"))
 				if day >= 0:
 					enter_request["island_day"] = day
-				page = Page.LIST
-				selected = 0
 			else:
 				pending_error = _error_payload(payload)
 		"island-favorite-add":
@@ -436,7 +446,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 				return
 			favorites = entries
 			favorite_selected = 0
-			page = Page.FAVORITE
+			_change_page(context, Page.FAVORITE)
 		"island-logs":
 			var entries: Variant = _entries(payload.get("logs"))
 			if entries == null:
@@ -445,8 +455,9 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 				return
 			log_entries = entries
 			log_selected = 0
-			page = Page.LOG
-	context.window_state = 1
+			_change_page(context, Page.LOG)
+	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY:
+		context.window_state = 1
 
 
 func _favorite_added(status: int, payload: Dictionary) -> void:

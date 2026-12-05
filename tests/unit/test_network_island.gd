@@ -156,6 +156,31 @@ func test_entry_opens_the_menu_with_my_profile() -> void:
 	assert_eq([int(island.my.visits), int(island.my.my_visits)], [3, 5], "两个访问次数各自落位")
 
 
+func test_island_pages_wait_for_the_previous_window() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+	context.scene = context.NETWORK
+	context.window_state = 4
+	context.present_view()
+	context._dispatch_key(TouchCode.Key.OK)
+	assert_eq(context.window_state, -1)
+	assert_eq(int(island.page), island.Page.LIST, "旧页收起前不切换")
+	context._dispatch_key(TouchCode.Key.OK)
+	assert_eq(context.modal_state, 0, "收窗期间不接受下一页的输入")
+	context.advance_phases(0.25)
+	context.tick(0.0)
+	assert_eq(int(island.page), island.Page.TARGET)
+	assert_eq(context.window_state, 1)
+	context.advance_phases(0.25)
+	context._dispatch_key(TouchCode.Key.BACK)
+	assert_eq(int(island.page), island.Page.TARGET)
+	context.advance_phases(0.25)
+	context.tick(0.0)
+	assert_eq(int(island.page), island.Page.LIST)
+
+
 ## 主页 OK 进本人资料页不再发请求；再按 OK 开「要进入未知岛吗?」确认。
 func test_my_island_target_and_enter_confirmation() -> void:
 	var context: RefCounted = Context.new()
@@ -369,6 +394,7 @@ func test_network_modal_paints_without_slot_substate() -> void:
 func test_network_key_router_hands_keys_to_the_island_module() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = 15
+	context.set_notice(context.NETWORK, context.view.notice_resource(context.NETWORK))
 	context.window_state = 4
 	context.network_menu_open = true
 	context.network_selected = 0
@@ -376,9 +402,13 @@ func test_network_key_router_hands_keys_to_the_island_module() -> void:
 	assert_eq(int(context.network_selected), 1, "未知岛没开时网络菜单自己收键")
 	context.island_runtime.complete(context, "island-entry", 200, {"id": MY_ID,
 		"snapshot": {"level": 1, "experience": [0, 20]}})
+	context.advance_phases(1.0)
 	context.network_runtime._dispatch_network_key(context, TouchCode.Pad.DOWN)
 	assert_eq(int(context.island_runtime.selected), 1, "未知岛开着时键交给它")
 	context.network_runtime._dispatch_network_key(context, TouchCode.Key.BACK)
+	assert_true(context.island_runtime.is_open(), "收窗期间保留未知岛菜单")
+	context.advance_phases(0.25)
+	context.tick(0.0)
 	assert_false(context.island_runtime.is_open(), "BACK 关掉未知岛菜单")
 	assert_eq(int(context.island_runtime.selected), 2, "关掉后光标回到网络菜单的未知岛一项")
 

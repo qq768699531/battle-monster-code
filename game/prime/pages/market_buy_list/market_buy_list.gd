@@ -5,6 +5,9 @@ extends Node2D
 ## 内框 (94,59,212,129) 只画描边；行 189×23 从 (99,62) 起步进 25、每屏 5 行；底部页码框 `(120,190,50,18)`
 ## 与金币框 `(210,190,96,18)`，左右翻页箭头在 (90,185)／(160,185) 各 40×25。
 ## 空列表画 289。OK 前先查金币（不足提示 79），再开「要购买吗?」（296）的 Prime 模态。
+## DETAIL 以所选挂单快照打开共用情报窗，替换列表窗；关闭后保留页码和光标。
+
+signal detail_closed
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
@@ -38,13 +41,9 @@ static var _scene_geometry: Dictionary = {}
 @onready var _sort_level: Control = $Bounds/BodyClip/Body/SortLevel
 @onready var _sort_price_label: Control = $Bounds/BodyClip/Body/SortPrice/Label
 @onready var _sort_level_label: Control = $Bounds/BodyClip/Body/SortLevel/Label
-@onready var _page_box: Control = $Bounds/BodyClip/Body/PageBox
-@onready var _page_text: Control = $Bounds/BodyClip/Body/PageText
-@onready var _money_box: Control = $Bounds/BodyClip/Body/MoneyBox
-@onready var _money: Control = $Bounds/BodyClip/Body/Money
-@onready var _previous: Control = $Bounds/BodyClip/Body/Previous
-@onready var _next: Control = $Bounds/BodyClip/Body/Next
+@onready var list_footer: Control = $Bounds/BodyClip/Body/ListFooter
 @onready var _empty: Control = $Bounds/BodyClip/Body/Empty
+@onready var inspector: Control = $Inspector
 
 
 func _ready() -> void:
@@ -61,7 +60,9 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
+			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DETAIL) or \
+			not inspector.configure(catalog) or not list_footer.configure(catalog):
 		last_error = "Market buy footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -69,11 +70,6 @@ func configure(catalog: Object) -> bool:
 	_sort_price_label.text = _text(Msg.Id.MARKET_SORT_PRICE)
 	_sort_level_label.text = _text(Msg.Id.MARKET_SORT_LEVEL)
 	_empty.text = _text(Msg.Id.MARKET_EMPTY)
-	for row in _rows:
-		if not bool(row.configure(catalog)):
-			last_error = "Market buy row number sheet is unavailable."
-			push_error(last_error)
-			return false
 	return true
 
 
@@ -87,23 +83,29 @@ static func geometry() -> Dictionary:
 			rows.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
 		var footers: Array[Rect2i] = []
 		var frame: Control = page.get_node("Frame")
+		var navigation: Array[Rect2i] = page.footer_navigation(area)
 		footers.append(frame.footer_rect(WindowTransition.FooterSlot.LEFT))
 		footers.append(frame.footer_rect(WindowTransition.FooterSlot.RIGHT))
+		footers.append(frame.footer_rect(WindowTransition.FooterSlot.MIDDLE))
 		_scene_geometry = {"panel": area, "rows": rows, "footers": footers,
 			"scrollbar": Rect2i(area.position + Vector2i(204, 48), Vector2i(13, 123)),
 			"sort": [Rect2i(area.position + Vector2i(13, 22), Vector2i(50, 21)),
 				Rect2i(area.position + Vector2i(65, 22), Vector2i(50, 21))],
-			"previous": Rect2i(area.position + Vector2i(4, 171), Vector2i(40, 25)),
-			"next": Rect2i(area.position + Vector2i(74, 171), Vector2i(40, 25))}
+			"previous": navigation[0], "next": navigation[1]}
 		page.free()
 	return _scene_geometry
+
+
+func footer_navigation(area: Rect2i) -> Array[Rect2i]:
+	return $Bounds/BodyClip/Body/ListFooter.navigation_rects(area)
 
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var data := geometry()
 	var state := int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN))
 	var result: Array[Dictionary] = []
-	if paint.get("network_market_waiting", false) or state != UI.WINDOW_PHASE.STABLE:
+	if paint.get("network_market_waiting", false) or state != UI.WINDOW_PHASE.STABLE or \
+			paint.get("network_market_buy_detail_open", false):
 		return result
 	var rows: Array = paint.get("network_market_rows", [])
 	result.append_array(Common.list_regions(data.rows.slice(0, mini(rows.size(), VISIBLE_ROWS)),
@@ -116,6 +118,8 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	result.append(UI._region(KEY_SORT_LEVEL, data.sort[1]))
 	result.append(UI._region(TouchCode.Key.OK, data.footers[0]))
 	result.append(UI._region(TouchCode.Key.BACK, data.footers[1]))
+	if not rows.is_empty():
+		result.append(UI._region(UI.PanelKey.MIDDLE, data.footers[2]))
 	return result
 
 
@@ -130,6 +134,11 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_detail", false) and state not in [UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]
 	if not visible:
 		return
+	if paint.get("network_market_buy_detail_open", false):
+		$Frame.hide()
+		inspector.open_member(paint.get("network_market_buy_detail_monster", {}))
+		return
+	$Frame.show()
 	modulate.a = $Frame.present_player_phase(state, false, self)
 	var content := true
 	_inner.visible = content
@@ -139,12 +148,7 @@ func present(paint: Dictionary) -> void:
 		maxi(int(paint.get("network_market_total", 0)), 1))
 	_sort_price.visible = content
 	_sort_level.visible = content
-	_page_box.visible = content
-	_page_text.visible = content
-	_money_box.visible = content
-	_money.visible = content
-	_previous.visible = content
-	_next.visible = content
+	list_footer.visible = content
 	var rows: Array = paint.get("network_market_rows", [])
 	var selected := int(paint.get("network_market_row_selected", 0))
 	_empty.visible = content and rows.is_empty()
@@ -155,15 +159,24 @@ func present(paint: Dictionary) -> void:
 			continue
 		row.position = Vector2(0, ROW_STEP * index)
 		row.present(rows[index], index == selected)
-	_page_text.text = "%d/%d" % [int(paint.get("network_market_page_index", 1)),
-		int(paint.get("network_market_page_count", 1))]
-	_money.text = "%sG" % Common.money_text(int(paint.get("network_market_money", 0)))
+	list_footer.present(int(paint.get("network_market_page_index", 1)),
+		int(paint.get("network_market_page_count", 1)), int(paint.get("network_market_money", 0)))
 	_sort_price.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_price_active", false)) else Color("#0E1B2F")
 	_sort_level.background_color = Color("#024F85") \
 		if bool(paint.get("network_market_sort_level_active", false)) else Color("#0E1B2F")
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not rows.is_empty())
+
+
+func handle_detail_key(key: int) -> void:
+	if inspector.is_active():
+		inspector.handle_key(key)
+
+
+func _on_detail_closed() -> void:
+	detail_closed.emit()
 
 
 func _ensure_rows(count: int) -> void:

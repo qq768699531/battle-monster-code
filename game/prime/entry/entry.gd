@@ -169,7 +169,7 @@ func _ready() -> void:
 	_runtime = PrimeTitleRuntime.new()
 	_runtime.market_runtime.detail_key_pressed.connect(_prime_view.handle_market_detail_key)
 	_prime_view.market_detail_closed.connect(
-		func() -> void: _runtime.market_runtime.finish_mine_detail(_runtime))
+		func() -> void: _runtime.market_runtime.finish_detail(_runtime))
 	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
 	_save_store = SaveStore.new("user://", Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
@@ -250,6 +250,12 @@ func _process(delta: float) -> void:
 		if not _last_paint.is_empty():
 			_bind_hit_areas(_last_paint)
 		return
+	if _runtime.scene == PrimeTitleRuntime.NETWORK and _apply_market_results():
+		tick.paint = _runtime._paint(0.0)
+		if _runtime.warning_kind != 0:
+			tick.paint["warning_kind"] = _runtime.warning_kind
+			tick.paint["warning_state"] = _runtime.warning_state
+			tick.paint["warning_text"] = _runtime.warning_text
 	_apply_effects(tick.effects)
 	if _field != null:
 		if not _field_prime_page:
@@ -1439,7 +1445,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			if saved.get("status") != "ready" or not progress is Dictionary or \
 					not _runtime.battle_zone_runtime.configure_challenge(progress, now):
 				_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
-		if resume_challenge and not _runtime.network_detail:
+		if resume_challenge and _runtime.network_menu_open and not _runtime.network_detail:
 			var saved: Dictionary = _save_store.load_slot(response_slot)
 			var progress: Variant = saved.get("progress")
 			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
@@ -1941,17 +1947,33 @@ func _market_progress() -> Dictionary:
 
 
 ## 市场状态机排队的结果提示（286／289／295／79／555）与失败正文落到 Prime 提示层。
-func _apply_market_results() -> void:
+func _apply_market_results() -> bool:
 	var market: Object = _runtime.market_runtime
-	for notice_id: int in market.take_notices():
+	var notices: Array[int] = market.take_notices()
+	for notice_id: int in notices:
 		_runtime.set_warning(1, AssetCatalog.text_message(Msg.SOURCE, notice_id))
 	var failure: Dictionary = market.pending_error
 	if failure.is_empty():
-		return
+		return not notices.is_empty()
 	market.pending_error = {}
-	_runtime.network_detail = true
-	_runtime.network_detail_action.clear()
-	_runtime.network_result = {"operation": "market", "status": 0, "payload": failure}
+	_runtime.network_runtime.show_result(_runtime,
+		{"operation": "market", "status": 0, "payload": failure})
+	return true
+
+
+func _prepare_island_error() -> void:
+	var island: Object = _runtime.island_runtime
+	if island.error_return_to_list:
+		island.error_return_to_list = false
+		island.page = island.Page.LIST
+
+
+func _enter_island_after_close(request: Dictionary) -> void:
+	var island: Object = _runtime.island_runtime
+	island.page = island.Page.LIST
+	island.selected = 0
+	_runtime.window_state = PrimeLayout.WINDOW_PHASE.BAR_FADED
+	_enter_island(request)
 
 
 func _apply_island_results() -> void:
@@ -1961,12 +1983,12 @@ func _apply_island_results() -> void:
 	var failure: Dictionary = island.pending_error
 	if not failure.is_empty():
 		island.pending_error = {}
-		_runtime.network_detail = true
-		_runtime.network_result = {"operation": "island", "status": 0, "payload": failure}
+		_runtime.network_runtime.show_result(_runtime,
+			{"operation": "island", "status": 0, "payload": failure}, _prepare_island_error)
 	var request: Dictionary = island.enter_request
 	if not request.is_empty():
 		island.enter_request = {}
-		_enter_island(request)
+		_runtime.network_runtime.switch_after_close(_runtime, _enter_island_after_close.bind(request))
 
 
 ## 进岛：未知岛是野外地图（`m97`），所以要用网络页选定的存档把野外开起来并直接落在岛上。

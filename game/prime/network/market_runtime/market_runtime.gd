@@ -22,7 +22,7 @@ extends RefCounted
 ##
 ## 本地替身分页口径：原生由服务端按属性／种类／页／排序分页回包；本地服务
 ## 一次按参数算好再回，所以请求就是原生那组参数（`attr`／`species`／`page`／`limit`／`sort`），
-## 客户端不做二次筛选。出售列表的「0 键详情」直接复用队伍的 party_detail：
+## 客户端不做二次筛选。购买及出售列表的「0 键详情」直接复用队伍的 party_detail：
 ## 保留挂单记录快照，详情输入交给视图，收窗完成前不允许操作下方列表。
 
 signal detail_key_pressed(key: int)
@@ -31,6 +31,7 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 
@@ -71,7 +72,7 @@ const SELL_PAGE_SIZE := 6
 ## 每屏可见行数：种类页 5、购买列表 5、出售选择 6、出售列表 6。
 const KIND_VISIBLE := 5
 const SELL_VISIBLE := 6
-## 售价上限（原生 `Online_Auction_Sell_Item_mKeyPressed` 的 20000）与排序初值（`Buy_List_init` 的 2）。
+## 售价上限（原生 `Online_Auction_Sell_Item_mKeyPressed` 的 20000）与出售列表的默认排序。
 const PRICE_MAX := 20000
 const SORT_DEFAULT := 2
 ## 品级 4／5 是「传说级以上」，原生提示 555 并拒绝上架（`Ball_datBasic[132]`）。
@@ -84,6 +85,8 @@ const KEY_SORT_PRICE := 42
 const KEY_SORT_LEVEL := 35
 const SORT_PRICE_VALUES := [0, 1]
 const SORT_LEVEL_VALUES := [3, 4]
+## 购买列表默认按价格升序，确保高亮与实际请求的排序一致。
+const SORT_BUY_DEFAULT := SORT_PRICE_VALUES[0]
 
 var open := false
 var page := Page.LIST
@@ -114,14 +117,15 @@ var money := 0
 var attr := 0
 var kind_cursor := 0
 var kind_scroll := 0
-## species → 该种类最低挂单价（0 表示没有挂单）。
-var kind_prices: Dictionary = {}
+## species → 该种类当前可购买的挂单数量。
+var kind_counts: Dictionary = {}
 var listing_species := -1
 var listing_rows: Array = []
 var listing_cursor := 0
 var listing_page := 1
 var listing_total := 0
-var sort_value := SORT_DEFAULT
+var buy_detail_open := false
+var sort_value := SORT_BUY_DEFAULT
 
 # 出售列表（页 18）。
 var my_rows: Array = []
@@ -158,13 +162,14 @@ func reset() -> void:
 	attr = 0
 	kind_cursor = 0
 	kind_scroll = 0
-	kind_prices = {}
+	kind_counts = {}
 	listing_species = -1
 	listing_rows = []
 	listing_cursor = 0
 	listing_page = 1
 	listing_total = 0
-	sort_value = SORT_DEFAULT
+	buy_detail_open = false
+	sort_value = SORT_BUY_DEFAULT
 	my_rows = []
 	my_cursor = 0
 	my_page = 1
@@ -196,6 +201,33 @@ func open_market(context: RefCounted) -> void:
 	_refresh_money(context)
 
 
+## 保持旧页及其输入数据直到通用窗口收起，再切换并展开新页。
+func _change_page(context: RefCounted, next: Page) -> void:
+	if page != next:
+		context.network_runtime.switch_after_close(context, _commit_page.bind(context, next))
+
+
+func _commit_page(context: RefCounted, next: Page) -> void:
+	page = next
+	context.window_state = Layout.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
+func _leave_market(context: RefCounted) -> void:
+	open = false
+	context.network_selected = 1
+	context.window_state = Layout.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
+## 详情由独立的情报窗播放开合；旧列表收完后保持输入路由，直到详情自己关闭。
+func _open_detail(context: RefCounted, buy: bool) -> void:
+	buy_detail_open = buy
+	mine_detail_open = not buy
+	context.window_state = Layout.WINDOW_PHASE.STABLE
+	context._clear_input()
+
+
 ## 动画回调排队的上架请求在逻辑帧内生成；确认框相位仍由 `runtime_state` 归零。
 func run(context: RefCounted) -> void:
 	if sell_price_transition == PriceTransition.READY_TO_SUBMIT:
@@ -220,7 +252,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 	# 确认框开着时键全归 `dispatch_modal`（宿主已先分流），等回包时整页吞键。
 	if modal_id != 0 or waiting or _cancel_notice_pending:
 		return
-	if mine_detail_open:
+	if mine_detail_open or buy_detail_open:
 		detail_key_pressed.emit(key)
 		return
 	match page:
@@ -259,11 +291,8 @@ func dispatch_modal(context: RefCounted, key: int) -> void:
 ## 主菜单（原生 `Online_Auction_List_mKeyPressed`）：三入口，BACK 回网络菜单。
 func _dispatch_list(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		open = false
 		selected = 1
-		context.network_selected = 1
-		context.window_state = 1
-		context._clear_input()
+		context.network_runtime.switch_after_close(context, _leave_market.bind(context))
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 3)
@@ -276,9 +305,7 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 		1:
 			# 原生进属性页不发请求：6 格是静态的代表怪，点 OK 才查该属性的挂单价。
 			attr = 0
-			page = Page.BUY_ATTR
-			context.window_state = 1
-			context._clear_input()
+			_change_page(context, Page.BUY_ATTR)
 		2:
 			_send(context, "market-mine", {"page": 1, "limit": SELL_PAGE_SIZE, "sort": SORT_DEFAULT})
 
@@ -298,10 +325,8 @@ func _dispatch_sell_item(context: RefCounted, key: int) -> void:
 
 func _sell_browse(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		page = Page.LIST
 		selected = 0
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.LIST)
 		return
 	if key == Layout.PanelKey.MIDDLE:
 		sell_equipment = not sell_equipment
@@ -417,30 +442,32 @@ func _submit_listing(context: RefCounted) -> void:
 	_send(context, "market-create", {"index": index, "price": sell_price})
 
 
-## 属性页（原生 `Online_Auction_Buy_Attr_mKeyPressed`）：左右选 6 格，OK 查该属性的挂单价。
+## 属性页（原生 `Online_Auction_Buy_Attr_mKeyPressed`）：左右选 6 格，OK 查询该属性的挂单数量。
 func _dispatch_buy_attr(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		page = Page.LIST
 		selected = 1
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.LIST)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		attr = posmod(attr + (-1 if key == TouchCode.Pad.LEFT else 1), ATTR_COUNT)
 	elif key == TouchCode.Key.OK:
-		kind_prices = {}
+		kind_counts = {}
 		kind_cursor = 0
 		kind_scroll = 0
-		_send(context, "market-prices", {"attr": attr + 1})
+		context.network_runtime.switch_after_close(context, _request_buy_counts.bind(context, attr + 1))
 
 
-## 种类页：报价只是查询时的快照，OK 必须重查挂单；只有服务端确认列表为空才提示 289，
-## 避免属性页返回重进或新增挂单时，用缓存的零报价误判库存。
+## 等属性窗收完才显示联网提示；回包到达前保持隐藏，避免提示结束后旧窗再次闪现。
+func _request_buy_counts(context: RefCounted, attribute: int) -> void:
+	context.window_state = Layout.WINDOW_PHASE.HIDDEN
+	_send(context, "market-prices", {"attr": attribute})
+
+
+## 种类页：数量只是查询时的快照，OK 必须重查挂单；只有服务端确认列表为空才提示 289，
+## 避免属性页返回重进或新增挂单时，用缓存的零数量误判库存。
 func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		page = Page.BUY_ATTR
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.BUY_ATTR)
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		kind_cursor = posmod(kind_cursor + (-1 if key == TouchCode.Pad.UP else 1), KIND_COUNT)
@@ -449,19 +476,20 @@ func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 		var species := attr * GROUP_SIZE + kind_cursor
 		listing_species = species
 		listing_cursor = 0
-		sort_value = SORT_DEFAULT
+		sort_value = SORT_BUY_DEFAULT
 		_send_list(context, 1)
 
 
 ## 购买列表页（原生 `Online_Auction_Buy_List_mKeyPressed`）：上下选、左右翻页、
-## `*`/`#` 切排序、OK 开购买确认（先查金币 79）、BACK 回种类页。
+## `*`/`#` 切排序、0 查看详情、OK 开购买确认（先查金币 79）、BACK 回种类页。
 func _dispatch_buy_list(context: RefCounted, key: int) -> void:
+	if key == Layout.PanelKey.MIDDLE and not listing_rows.is_empty():
+		context.network_runtime.switch_after_close(context, _open_detail.bind(context, true))
+		return
 	if key == TouchCode.Key.BACK:
-		page = Page.BUY_KIND
 		kind_cursor = clampi(listing_species % GROUP_SIZE, 0, KIND_COUNT - 1)
 		_sync_kind_scroll()
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.BUY_KIND)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		var target := listing_page + (-1 if key == TouchCode.Pad.LEFT else 1)
@@ -501,14 +529,11 @@ func _dispatch_sell_list(context: RefCounted, key: int) -> void:
 		if not member is Dictionary or member.is_empty():
 			pending_error = {"message": "挂单未提供完整精灵记录，无法查看详细情报。"}
 			return
-		mine_detail_open = true
-		context._clear_input()
+		context.network_runtime.switch_after_close(context, _open_detail.bind(context, false))
 		return
 	if key == TouchCode.Key.BACK:
-		page = Page.LIST
 		selected = 2
-		context.window_state = 1
-		context._clear_input()
+		_change_page(context, Page.LIST)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		var target := my_page + (-1 if key == TouchCode.Pad.LEFT else 1)
@@ -531,10 +556,11 @@ func _dispatch_sell_list(context: RefCounted, key: int) -> void:
 		_ask(context, Msg.Id.MARKET_CANCEL_CONFIRM, Confirm.CANCEL, identifier, 1)
 
 
-func finish_mine_detail(context: RefCounted) -> void:
-	if not mine_detail_open:
+func finish_detail(context: RefCounted) -> void:
+	if not mine_detail_open and not buy_detail_open:
 		return
 	mine_detail_open = false
+	buy_detail_open = false
 	context.window_state = 1
 	context._clear_input()
 
@@ -545,35 +571,37 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 	waiting = false
 	if not ok and operation in ["market-prices", "market-list", "market-mine"]:
 		pending_error = _error_payload(payload)
-		context.window_state = 1
+		if context.window_state != Layout.WINDOW_PHASE.HIDDEN:
+			context.window_state = 1
 		return
 	match operation:
 		"market-prices":
-			if not _apply_prices(payload):
-				pending_error = {"message": "市场价格响应格式无效。"}
-				context.window_state = 1
+			if not _apply_counts(payload):
+				pending_error = {"message": "市场数量响应格式无效。"}
+				if context.window_state != Layout.WINDOW_PHASE.HIDDEN:
+					context.window_state = 1
 				return
-			page = Page.BUY_KIND
 			kind_cursor = 0
 			kind_scroll = 0
+			_change_page(context, Page.BUY_KIND)
 		"market-list":
 			if not _apply_list(payload):
 				pending_error = {"message": "市场列表响应格式无效。"}
 				context.window_state = 1
 				return
+			kind_counts[listing_species] = listing_total
 			if page == Page.BUY_KIND and listing_total == 0:
-				kind_prices.erase(listing_species)
 				notices.append(Msg.Id.MARKET_EMPTY)
 				return
 			listing_cursor = 0
-			page = Page.BUY_LIST
+			_change_page(context, Page.BUY_LIST)
 		"market-mine":
 			if not _apply_mine(payload):
 				pending_error = {"message": "市场列表响应格式无效。"}
 				context.window_state = 1
 				return
 			my_cursor = 0
-			page = Page.SELL_LIST
+			_change_page(context, Page.SELL_LIST)
 		"market-create":
 			_finish_listing(context, ok, payload)
 		"market-cancel":
@@ -582,23 +610,24 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			_finish_collect(context, ok, payload)
 		"market-buy":
 			_finish_buy(context, ok, payload)
-	context.window_state = 1
+	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY:
+		context.window_state = 1
 
 
-func _apply_prices(payload: Dictionary) -> bool:
+func _apply_counts(payload: Dictionary) -> bool:
 	var prices: Variant = payload.get("prices")
 	if not prices is Array:
 		return false
-	var next_prices := {}
+	var next_counts := {}
 	for entry: Variant in prices:
 		if not entry is Dictionary:
 			return false
 		var species := _integer(entry.get("species"), -1)
-		var price := _integer(entry.get("price"), -1)
-		if species < 0 or price <= 0:
+		var count := _integer(entry.get("count"), -1)
+		if species < 0 or count <= 0 or next_counts.has(species):
 			return false
-		next_prices[species] = mini(price, int(next_prices.get(species, price)))
-	kind_prices = next_prices
+		next_counts[species] = count
+	kind_counts = next_counts
 	return true
 
 
@@ -754,9 +783,7 @@ func _open_sell_item(context: RefCounted) -> void:
 	sell_price = 0
 	sell_confirm = 0
 	sell_substate = SellSubstate.BROWSE
-	page = Page.SELL_ITEM
-	context.window_state = 1
-	context._clear_input()
+	_change_page(context, Page.SELL_ITEM)
 
 
 ## 球袋 → 只读取景：`index` 是 `progress.monsters` 的下标，上架按它取出这只。
@@ -824,17 +851,17 @@ static func _page_count(total: int, size: int) -> int:
 	return maxi(1, int((total + size - 1) / size))
 
 
-## 种类页 17 行：物种＝`22×属性+行号`，价格取自 `market-prices`（0 表示没有挂单）。
+## 种类页 17 行：物种＝`22×属性+行号`，数量取自 `market-prices`（0 表示没有挂单）。
 func _kind_rows() -> Array:
 	var result: Array = []
 	for index in range(KIND_COUNT):
 		var species := attr * GROUP_SIZE + index
-		result.append({"species": species, "price": int(kind_prices.get(species, 0)),
-			"has_listing": int(kind_prices.get(species, 0)) > 0})
+		result.append({"species": species, "count": int(kind_counts.get(species, 0)),
+			"has_listing": int(kind_counts.get(species, 0)) > 0})
 	return result
 
 
-## 服务端回包的一页记录 → 页面用的行数据；出售挂单保留独立精灵快照供通用详情窗展示。
+## 服务端回包的一页记录 → 页面用的行数据；挂单保留独立精灵快照供通用详情窗展示。
 static func _rows(payload: Dictionary, buying: bool) -> Variant:
 	var normalized: Dictionary = Story.normalize_integer_types(payload)
 	var listings: Variant = normalized.get("listings")
@@ -857,6 +884,10 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 				(not entry.get("buyer") is String or entry.buyer.is_empty())) or \
 				not Story.valid_monster(entry.get("monster")):
 			return null
+		# 旧版服务没有 seller_id，但存档 ID 账户的 seller 本身就是公开 ID。
+		var seller_id: Variant = entry.get("seller_id", entry.seller)
+		if buying and (not seller_id is String or not IslandId.is_valid(seller_id)):
+			return null
 		seen[entry.id] = true
 		var monster: Dictionary = entry.monster
 		Story.migrate_legacy_monster(monster)
@@ -864,6 +895,7 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 			"id": entry.id,
 			"price": entry.price,
 			"seller": entry.seller,
+			"seller_id": seller_id,
 			"status": entry.status,
 			"on_sale": entry.status != "sold",
 			"buyer": str(entry.get("buyer", "")),
@@ -871,9 +903,8 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 			"level": monster.level,
 			"brain_current": monster.brainCurrent,
 			"brain_limit": monster.brainLimit,
+			"monster": monster.duplicate(true),
 		}
-		if not buying:
-			row["monster"] = monster.duplicate(true)
 		result.append(row)
 	return {"rows": result, "total": total, "page": page_number}
 
@@ -938,6 +969,9 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_kind_scroll": kind_scroll,
 		"network_market_kind_rows": _kind_rows(),
 		"network_market_rows": listing_rows.duplicate(true),
+		"network_market_buy_detail_open": buy_detail_open,
+		"network_market_buy_detail_monster": listing_rows[listing_cursor].get("monster", {}).duplicate(true) \
+			if buy_detail_open and listing_cursor in range(listing_rows.size()) else {},
 		"network_market_row_selected": listing_cursor,
 		"network_market_row_cursor": (listing_page - 1) * BUY_PAGE_SIZE + listing_cursor,
 		"network_market_page_index": listing_page,

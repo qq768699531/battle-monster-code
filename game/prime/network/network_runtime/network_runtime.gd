@@ -31,6 +31,25 @@ func _switch_after_close(context: RefCounted, action: Callable) -> void:
 	context._clear_input()
 
 
+## 子页只提交一次待切换操作；旧窗口的 AnimationPlayer 是唯一的收窗时钟。
+func switch_after_close(context: RefCounted, action: Callable) -> void:
+	if _after_window_close.is_valid():
+		push_error("A network window transition is already pending.")
+		return
+	if context.scene != C.NETWORK or context.window_state in \
+			[UI.WINDOW_PHASE.HIDDEN, UI.WINDOW_PHASE.CLOSED]:
+		action.call()
+		return
+	_switch_after_close(context, action)
+
+
+func _leave_mail(context: RefCounted) -> void:
+	network_mail_open = false
+	network_selected = 3
+	context.window_state = UI.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
 func complete_network_request(context: RefCounted, operation: String, status: int, payload: Variant) -> void:
 	if context.scene != C.NETWORK or not network_request_pending:
 		push_error("Local service response arrived outside a pending network action.")
@@ -51,12 +70,11 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 			network_detail = false
 			network_selected = 0
 			network_result.clear()
+			context.window_state = 1
 		else:
-			network_detail = true
-			network_result = {"entry_error": true, "operation": operation, "status": status,
+			show_result(context, {"entry_error": true, "operation": operation, "status": status,
 				"payload": {"message": str(payload.get("message", "网络连接失败。")) \
-					if payload is Dictionary and status != 200 else "服务器时间响应无效。"}}
-		context.window_state = 1
+					if payload is Dictionary and status != 200 else "服务器时间响应无效。"}})
 		context._clear_input()
 		return
 	# 未知岛四个页面自带状态机：回包自己去落位，不走下面这扇通用详情窗
@@ -93,20 +111,33 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 			return
 		status = 0
 		payload = {"error": "invalid_response", "message": "战斗区域响应格式无效。"}
-	network_detail = true
-	if context.window_state == UI.WINDOW_PHASE.HIDDEN:
-		context.window_state = UI.WINDOW_PHASE.BAR_FADED
-	network_result = {
+	var result := {
 		"operation": operation,
 		"status": status,
 		"payload": payload if payload is Dictionary else {},
 	}
 	if operation == "battle-records" and status == 200:
-		context.battle_zone_runtime.open(context, network_result.payload)
+		context.battle_zone_runtime.open(context, result.payload)
 		network_detail = false
 		network_result.clear()
-	network_detail_action = _network_action_for_result(operation, network_result.get("payload", {}))
+		context._clear_input()
+		return
+	show_result(context, result)
+
+
+func show_result(context: RefCounted, result: Dictionary, before_show := Callable()) -> void:
+	switch_after_close(context, _show_result.bind(context, result, before_show))
+
+
+func _show_result(context: RefCounted, result: Dictionary, before_show: Callable) -> void:
+	if before_show.is_valid():
+		before_show.call()
+	network_detail = true
+	network_result = result
+	network_detail_action = _network_action_for_result(str(result.get("operation", "")),
+		result.get("payload", {}))
 	network_action_confirming = false
+	context.window_state = UI.WINDOW_PHASE.BAR_FADED
 	context._clear_input()
 
 
@@ -140,13 +171,17 @@ func _network_action_for_result(operation: String, payload: Dictionary) -> Dicti
 
 ## 页面结果与全局超时确认共用同一收尾，确认后不再露出第二个入口错误框。
 func dismiss_result(context: RefCounted) -> void:
+	switch_after_close(context, _dismiss_result.bind(context))
+
+
+func _dismiss_result(context: RefCounted) -> void:
 	if network_result.get("entry_error", false):
 		network_slot_page = false
-		context.window_state = 1
 	network_detail = false
 	network_result.clear()
 	network_detail_action.clear()
 	network_action_confirming = false
+	context.window_state = UI.WINDOW_PHASE.BAR_FADED
 	context._clear_input()
 
 
@@ -197,19 +232,17 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 			_switch_after_close(context, _dispatch_network_key.bind(context, key, true))
 			return
 	if network_detail:
+		if context.window_state != UI.WINDOW_PHASE.STABLE:
+			return
 		if network_result.get("entry_error", false):
 			if key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 				dismiss_result(context)
 			return
 		if key == TouchCode.Key.BACK:
-			network_detail = false
-			network_detail_action.clear()
-			network_action_confirming = false
-			context._clear_input()
+			dismiss_result(context)
 		elif key == TouchCode.Key.OK:
 			if network_detail_action.is_empty():
-				network_detail = false
-				network_result = {}
+				dismiss_result(context)
 			elif network_detail_action.kind == "buy-market" and not network_action_confirming:
 				network_action_confirming = true
 			else:
@@ -219,10 +252,12 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 			context._clear_input()
 		return
 	if context.network_battle_zone:
-		context.battle_zone_runtime.dispatch(context, key)
+		if context.window_state == UI.WINDOW_PHASE.STABLE:
+			context.battle_zone_runtime.dispatch(context, key)
 		return
 	if context.island_runtime.is_open():
-		context.island_runtime.dispatch(context, key)
+		if context.window_state == UI.WINDOW_PHASE.STABLE:
+			context.island_runtime.dispatch(context, key)
 		return
 	if context.market_runtime.is_open():
 		if context.window_state == 4:
@@ -232,10 +267,7 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 		if context.window_state != 4:
 			return
 		if not mail_runtime.dispatch(context, key):
-			network_mail_open = false
-			network_selected = 3
-			context.window_state = 1
-			context._clear_input()
+			switch_after_close(context, _leave_mail.bind(context))
 		network_mail_selected = mail_runtime.selected
 		return
 	if not network_menu_open:

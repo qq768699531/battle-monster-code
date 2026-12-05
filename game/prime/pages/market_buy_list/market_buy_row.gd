@@ -1,22 +1,13 @@
 extends Control
-## 精灵市场 - 购买列表的一行（原生 `Online_Auction_Buy_List_DrawItem`，179×23）。
-##
-## 原生一行从左到右：18×19 的等级块＋两位等级、BRAIN 当前/上限、67 宽的出售者块、
-## 价格右对齐到 `x+176` 再加一个「G」。行底色 `#0E1B2F`，未选中边框 `#196485`、
-## 选中 `#06CAE9`（原生 `0xE1B2F`／`0x196485`／`0x6CAE9`）。列表行不画立绘与种族名。
+## 购买挂单复用交易摘要行；卖家编号按原生 Online_phnCONVERT2 掩码显示。
 
-const Common = preload("res://game/prime/pages/market_common/market_common.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
-## 行里的 BRAIN 用原生数字图集（`Menu_numDrawNumber` 的 5px 小号字），普通字体在两个
-## 数字位里放不下 “24/99”，会顶到右边的出售者列。
-func configure(catalog: Object) -> bool:
-	return bool($Brain.configure(catalog))
+@onready var row: Control = $Row
 
 
-func present(row: Dictionary, selected: bool) -> void:
-	$Frame.selected = selected
-	$Level.text = Common.level_text(int(row.get("level", 0)))
-	$Brain.present("%d/%d" % [maxi(int(row.get("brain_current", -1)), 0),
-		maxi(int(row.get("brain_limit", -1)), 0)])
-	$Seller.text = str(row.get("seller", ""))
-	$Price.text = "%dG" % int(row.get("price", 0))
+func present(listing: Dictionary, selected: bool) -> void:
+	var seller_id: String = listing["seller_id"]
+	row.present_seller(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
+		int(listing.get("brain_limit", 0)), IslandId.masked(seller_id),
+		int(listing.get("price", 0)), selected)

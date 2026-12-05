@@ -89,6 +89,23 @@ func run(context: RefCounted) -> void:
 		context.window_state = UI.WINDOW_PHASE.BAR_FADED
 
 
+func _change_page(context: RefCounted, next: Page) -> void:
+	if page != next:
+		context.network_runtime.switch_after_close(context, _commit_page.bind(context, next))
+
+
+func _commit_page(context: RefCounted, next: Page) -> void:
+	page = next
+	context.window_state = UI.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
+func _leave_zone(context: RefCounted) -> void:
+	network_battle_zone = false
+	context.window_state = UI.WINDOW_PHASE.BAR_FADED
+	context._clear_input()
+
+
 func dispatch_modal(context: RefCounted, key: int) -> void:
 	if context.modal_state not in [2, 3, 4]:
 		return
@@ -133,17 +150,13 @@ func dispatch(context: RefCounted, key: int) -> void:
 		_dispatch_page(context, key)
 		return
 	if key == TouchCode.Key.BACK:
-		network_battle_zone = false
-		context.window_state = 1
-		context._clear_input()
+		context.network_runtime.switch_after_close(context, _leave_zone.bind(context))
 	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		network_battle_selected = posmod(network_battle_selected + (-1 if key == TouchCode.Pad.UP else 1),
 			View.BUTTON_COUNT)
 	elif key == TouchCode.Key.OK:
 		if network_battle_selected == 3:
-			page = Page.CHALLENGE
-			context.window_state = 1
-			context._clear_input()
+			_change_page(context, Page.CHALLENGE)
 			return
 		context.network_request_pending = true
 		context._pending_effects.append({"kind": "local-service-request",
@@ -258,8 +271,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			return false
 		target = target_candidate.duplicate(true)
 		target.merge(payload, true)
-		page = Page.TARGET
-		context.window_state = 1
+		_change_page(context, Page.TARGET)
 		return true
 	if operation == "battle-log":
 		if not payload.get("log") is Array:
@@ -270,7 +282,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 				return false
 		entries = payload.log.duplicate(true)
 		entries.reverse()
-		page = Page.LOG
+		_change_page(context, Page.LOG)
 	elif operation in ["battle-ranked", "battle-friendly", "battle-ranking",
 			"battle-quick", "battle-challenge"]:
 		if not payload.get("entries") is Array:
@@ -299,12 +311,13 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			target_candidate = entries[randi() % entries.size()].duplicate(true)
 			_request(context, "battle-target", {"username": target_candidate.username})
 			return true
-		page = {"battle-ranked": Page.RANKED, "battle-friendly": Page.FRIENDLY,
-			"battle-ranking": Page.RANKING}[operation]
+		_change_page(context, {"battle-ranked": Page.RANKED, "battle-friendly": Page.FRIENDLY,
+			"battle-ranking": Page.RANKING}[operation])
 	else:
 		return false
 	selected = 0
-	context.window_state = 1
+	if context.window_state != UI.WINDOW_PHASE.CLOSING_BODY:
+		context.window_state = 1
 	return true
 
 

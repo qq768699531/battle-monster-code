@@ -97,6 +97,7 @@ func _on_market_price_transition_finished(opened: bool) -> void:
 
 
 func handle_market_detail_key(key: int) -> void:
+	$MarketBuyList.handle_detail_key(key)
 	$MarketSellList.handle_detail_key(key)
 
 

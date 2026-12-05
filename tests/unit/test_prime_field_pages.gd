@@ -20,6 +20,21 @@ class FieldPageEntry extends Entry:
 		set_process_input(false)
 
 
+class MarketPageEntry extends FieldPageEntry:
+	func _advance_startup_preload() -> void:
+		pass
+
+	func _apply_effects(_effects: Array) -> void:
+		pass
+
+
+class IslandTransitionEntry extends FieldPageEntry:
+	var entered := {}
+
+	func _enter_island(request: Dictionary) -> void:
+		entered = request
+
+
 class FieldHost extends Node2D:
 	var menu_open := true
 	var menu_view: Control
@@ -60,6 +75,75 @@ func _advance_page(entry: Node2D, delta: float) -> void:
 	entry._prime_view.advance_presentations(delta)
 	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
 	entry._render(entry._runtime.tick(0.0).paint)
+
+
+func _open_friendly_page(entry: Node2D, zone: RefCounted) -> void:
+	entry._render(entry._runtime._paint(0.0))
+	_advance_page(entry, 1.0)
+	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	_advance_page(entry, 1.0)
+
+
+func _click_selected_market_row(entry: Node2D) -> void:
+	for button: Button in entry._prime_view._region_buttons.get_children():
+		if button.get_rect().has_point(Vector2(193, 73)):
+			assert_eq(int(button.get_meta("key")), TouchCode.Key.OK)
+			button.button_down.emit()
+			button.button_up.emit()
+			return
+	fail_test("购买行缺少触控命中区")
+
+
+func test_market_buy_selection_shows_dialog_without_leaving_list() -> void:
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(MarketPageEntry)
+	add_child_autofree(entry)
+	var progress := {"parameter": {"moneyBalance": 100}}
+	entry._runtime.market_read_progress = func() -> Dictionary: return progress
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.network_runtime.network_menu_open = true
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	var market: Object = entry._runtime.market_runtime
+	market.open_market(entry._runtime)
+	market.page = market.Page.BUY_LIST
+	market.listing_rows = [{"id": "aaaaaaaaaaaaaaaa", "seller": "01123456789", "seller_id": "01123456789", "price": 300,
+		"level": 5, "brain_current": 10, "brain_limit": 99}]
+	entry._runtime.window_state = 4
+	entry._render(entry._runtime._paint(0.0))
+
+	_click_selected_market_row(entry)
+	entry._process(0.016)
+	assert_eq(entry._runtime.warning_text, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SHOP_NOT_ENOUGH_MONEY))
+	assert_true(entry._prime_view._dialogs.warning.is_visible_in_tree(), "金币不足应立即显示在购买列表上")
+	assert_eq(int(market.page), market.Page.BUY_LIST)
+
+	entry._prime_view.advance_presentations(0.2)
+	entry._process(0.016)
+	entry._on_region_pressed(TouchCode.Key.BACK, 1)
+	entry._process(0.016)
+	entry._prime_view.advance_presentations(0.2)
+	entry._process(0.016)
+	entry._process(0.016)
+	assert_eq(int(entry._runtime.warning_kind), 0)
+	assert_eq(int(market.page), market.Page.BUY_LIST, "关闭提示不能退出列表")
+	progress.parameter.moneyBalance = 500
+	_click_selected_market_row(entry)
+	entry._process(0.016)
+	entry._prime_view.advance_presentations(0.2)
+	entry._process(0.016)
+	assert_true(entry._prime_view._dialogs.modal.is_visible_in_tree(), "购买确认应显示在购买列表上")
+	assert_true(entry._prime_view._dialogs.z_index > 1, "确认框应绘制在列表上方")
+	assert_eq(int(market.modal_id), Msg.Id.MARKET_BUY_CONFIRM)
+	assert_eq(int(entry._runtime.modal_state), 4, "确认框应完成展开")
+	assert_eq(int(market.page), market.Page.BUY_LIST)
+	entry._on_region_pressed(TouchCode.Key.BACK, 1)
+	entry._process(0.016)
+	entry._prime_view.advance_presentations(0.2)
+	entry._process(0.016)
+	assert_eq(int(market.page), market.Page.BUY_LIST, "取消购买不能退出列表")
+	await get_tree().process_frame
 
 
 func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
@@ -157,9 +241,7 @@ func test_friend_account_accepts_keyboard_input() -> void:
 	entry._runtime.network_menu_open = true
 	var zone: RefCounted = entry._runtime.battle_zone_runtime
 	zone.open(entry._runtime, {"username": "self"})
-	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
-	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	_open_friendly_page(entry, zone)
 	await get_tree().process_frame
 	_click(Vector2(160, 194))
 	entry._render(entry._runtime.tick(0.0).paint)
@@ -199,6 +281,8 @@ func test_battle_zone_content_follows_notice_window_and_hides_on_return() -> voi
 	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30))
 	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
 	entry._render(entry._runtime._paint(0.0))
+	assert_true(view.statistics_panel.is_visible_in_tree(), "收窗期间保留战绩正文")
+	_advance_page(entry, 1.0)
 	assert_false(view.statistics_panel.is_visible_in_tree(), "返回网络页时不残留战绩正文")
 	zone.open(entry._runtime, {"username": "self"})
 	entry._render(entry._runtime._paint(0.0))
@@ -299,9 +383,7 @@ func test_battle_subpage_closes_before_returning_home() -> void:
 	entry._runtime.network_menu_open = true
 	var zone: RefCounted = entry._runtime.battle_zone_runtime
 	zone.open(entry._runtime, {"username": "self"})
-	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
-	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	_open_friendly_page(entry, zone)
 	var frame: Control = entry._prime_view._presented_window()
 	var page: Node = frame.get_parent()
 	var initial_height: float = frame.window_rect().size.y
@@ -325,6 +407,138 @@ func test_battle_subpage_closes_before_returning_home() -> void:
 	await get_tree().process_frame
 
 
+func test_battle_challenge_closes_home_before_opening() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var zone: RefCounted = entry._runtime.battle_zone_runtime
+	zone.open(entry._runtime, {"username": "self"})
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	zone.network_battle_selected = 3
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_eq(zone.page, zone.Page.HOME)
+	assert_true(entry._prime_view._presented_window().is_transitioning())
+	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
+	_advance_page(entry, 1.0)
+	assert_eq(zone.page, zone.Page.CHALLENGE)
+	assert_true(entry._runtime.network_battle_zone)
+
+
+func test_market_attribute_window_closes_before_network_prompt() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var market: Object = entry._runtime.market_runtime
+	market.open_market(entry._runtime)
+	market.page = market.Page.BUY_ATTR
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	var attribute_window: Control = entry._prime_view._presented_window()
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(attribute_window.is_transitioning())
+	assert_false(entry._runtime.network_request_pending, "属性窗未收完不能发出请求")
+	_advance_page(entry, 1.0)
+	assert_true(entry._runtime.network_request_pending)
+	assert_false(attribute_window.is_visible_in_tree(), "联网提示前属性窗已关闭")
+	entry._on_network_busy_changed(true)
+	_advance_page(entry, 1.0)
+	assert_eq(entry._runtime.scene, Prime.NETWORK, "等待回包不能退出网络页面")
+	assert_false(attribute_window.is_visible_in_tree())
+	entry._runtime.complete_network_request("market-prices", 200, {"prices": []})
+	entry._render(entry._runtime.tick(0.0).paint)
+	entry._on_network_busy_changed(false)
+	assert_eq(market.page, market.Page.BUY_KIND)
+	assert_false(attribute_window.is_visible_in_tree(), "联网提示结束后不能重显属性窗")
+
+
+func test_market_attribute_request_failure_opens_error_without_reopening_attribute() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var market: Object = entry._runtime.market_runtime
+	market.open_market(entry._runtime)
+	market.page = market.Page.BUY_ATTR
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	var attribute_window: Control = entry._prime_view._presented_window()
+	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	entry._runtime.complete_network_request("market-prices", 500, {"message": "连接失败"})
+	entry._apply_market_results()
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(entry._runtime.network_detail)
+	assert_false(attribute_window.is_visible_in_tree(), "失败详情打开前不能重显属性窗")
+	_advance_page(entry, 1.0)
+	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	assert_false(entry._runtime.network_detail)
+	assert_eq(market.page, market.Page.BUY_ATTR)
+	assert_true(attribute_window.is_visible_in_tree(), "关闭错误详情后恢复属性选择")
+
+
+func test_market_error_detail_closes_each_window_before_switching() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var market: Object = entry._runtime.market_runtime
+	market.open_market(entry._runtime)
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	var old_window: Control = entry._prime_view._presented_window()
+	market.pending_error = {"message": "连接失败"}
+	entry._apply_market_results()
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_false(entry._runtime.network_detail)
+	assert_eq(entry._prime_view._presented_window(), old_window)
+	_advance_page(entry, 1.0)
+	assert_true(entry._runtime.network_detail)
+	_advance_page(entry, 1.0)
+	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(entry._runtime.network_detail)
+	_advance_page(entry, 1.0)
+	assert_false(entry._runtime.network_detail)
+
+
+func test_island_visit_waits_for_target_window_to_close() -> void:
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(IslandTransitionEntry)
+	add_child_autofree(entry)
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_menu_open = true
+	var island: Object = entry._runtime.island_runtime
+	island.open = true
+	island.page = island.Page.TARGET
+	entry._runtime.window_state = 1
+	entry._render(entry._runtime.tick(0.0).paint)
+	_advance_page(entry, 1.0)
+	island.enter_request = {"island_id": "01987654321"}
+	entry._apply_island_results()
+	entry._render(entry._runtime.tick(0.0).paint)
+	assert_true(entry.entered.is_empty())
+	assert_eq(island.page, island.Page.TARGET)
+	_advance_page(entry, 1.0)
+	assert_eq(entry.entered.island_id, "01987654321")
+	assert_eq(island.page, island.Page.LIST)
+
+
 func test_friend_number_pad_touch_input() -> void:
 	var entry := _entry()
 	entry._field = null
@@ -333,9 +547,7 @@ func test_friend_number_pad_touch_input() -> void:
 	entry._runtime.network_menu_open = true
 	var zone: RefCounted = entry._runtime.battle_zone_runtime
 	zone.open(entry._runtime, {"username": "self"})
-	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
-	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	_open_friendly_page(entry, zone)
 	await get_tree().process_frame
 	_click(Vector2(160, 194))
 	entry._render(entry._runtime.tick(0.0).paint)

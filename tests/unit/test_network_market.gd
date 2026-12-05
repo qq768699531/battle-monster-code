@@ -4,6 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 ## `Sell_List` 六页）：状态机、买卖对存档的改动与页面几何。
 
 const Context = preload("res://tests/unit/prime_presented_context.gd")
+const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuView = preload("res://game/prime/pages/market_view/market_view.gd")
 const SellItemView = preload("res://game/prime/pages/market_sell_item/market_sell_item.gd")
@@ -36,6 +37,12 @@ func _progress(monsters: Array, party: Array = [], money := 100) -> Dictionary:
 	return {"monsters": monsters, "partyOrder": party, "monsterCapacity": 100,
 		"itemCapacity": [72, 72, 72, 72, 72, 72], "inventory": {},
 		"parameter": {"moneyBalance": money}, "quests": {"slots": []}}
+
+
+func _finish_market_page_change(context: RefCounted) -> void:
+	context.advance_phases(0.25)
+	context.tick(0.0)
+	context.advance_phases(0.25)
 
 
 func test_list_regions_disappear_when_window_starts_closing() -> void:
@@ -94,17 +101,17 @@ func test_failed_queries_preserve_page_and_report_error() -> void:
 		assert_eq(market.pending_error.message, "连接失败")
 
 
-func test_invalid_price_response_does_not_replace_market_state() -> void:
+func test_invalid_count_response_does_not_replace_market_state() -> void:
 	var context := _context(_progress([]))
 	var market: Object = context.market_runtime
 	market.page = market.Page.BUY_ATTR
-	market.kind_prices = {3: 50}
+	market.kind_counts = {3: 2}
 	market.waiting = true
 	market.complete(context, "market-prices", 200,
-		{"prices": [{"species": 4, "price": 80}, {"species": 5}]})
+		{"prices": [{"species": 4, "price": 80, "count": 3}, {"species": 5}]})
 	assert_eq(int(market.page), market.Page.BUY_ATTR)
-	assert_eq(market.kind_prices, {3: 50}, "错误回包不能提交部分结果")
-	assert_eq(market.pending_error.message, "市场价格响应格式无效。")
+	assert_eq(market.kind_counts, {3: 2}, "错误回包不能提交部分结果")
+	assert_eq(market.pending_error.message, "市场数量响应格式无效。")
 
 
 func test_invalid_listing_response_preserves_the_whole_page() -> void:
@@ -113,7 +120,7 @@ func test_invalid_listing_response_preserves_the_whole_page() -> void:
 	market.page = market.Page.BUY_ATTR
 	market.listing_rows = [{"id": "previous"}]
 	market.my_rows = [{"id": "previous"}]
-	var good := {"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 25,
+	var good := {"id": "aaaaaaaaaaaaaaaa", "seller": "other", "seller_id": "01123456789", "price": 25,
 		"status": "active", "monster": _monster(4)}
 	var bad := {"id": "bbbbbbbbbbbbbbbb", "seller": "other", "price": 25,
 		"status": "active", "monster": {"species": 4}}
@@ -127,6 +134,22 @@ func test_invalid_listing_response_preserves_the_whole_page() -> void:
 		assert_eq(market.my_rows, [{"id": "previous"}])
 
 
+func test_purchase_listing_uses_public_seller_id_and_rejects_missing_legacy_id() -> void:
+	var listing := {"id": "aaaaaaaaaaaaaaaa", "seller": "legacy_seller",
+		"seller_id": "01123456789", "price": 25, "status": "active", "monster": _monster(4)}
+	var payload := {"total": 1, "page": 1, "limit": 5, "listings": [listing]}
+	var result: Variant = MarketRuntime._rows(payload, true)
+	assert_eq(result.rows[0].seller, "legacy_seller")
+	assert_eq(result.rows[0].seller_id, "01123456789")
+	listing.erase("seller_id")
+	assert_null(MarketRuntime._rows(payload, true), "旧用户名不能作为公开数字 ID 显示")
+	listing.seller = "01123456789"
+	assert_eq(MarketRuntime._rows(payload, true).rows[0].seller_id, "01123456789",
+		"旧服务的存档 ID 本身就是公开 ID")
+	listing.seller_id = "invalid"
+	assert_null(MarketRuntime._rows(payload, true), "无效的显式 ID 不能被掩盖")
+
+
 func test_legacy_listing_migrates_brain_on_a_copy_for_display() -> void:
 	var context := _context(_progress([]))
 	var market: Object = context.market_runtime
@@ -134,7 +157,7 @@ func test_legacy_listing_migrates_brain_on_a_copy_for_display() -> void:
 	legacy.erase("brainCurrent")
 	legacy.erase("brainLimit")
 	var payload := {"total": 1.0, "page": 1.0, "limit": 5.0, "listings": [
-		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 25.0,
+		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "seller_id": "01123456789", "price": 25.0,
 			"status": "active", "monster": legacy}]}
 	market.complete(context, "market-list", 200, payload)
 	assert_eq([market.listing_rows[0].brain_current, market.listing_rows[0].brain_limit], [0, 99])
@@ -246,8 +269,8 @@ func test_gamepad_price_keypad_enters_and_confirms_price() -> void:
 	assert_eq(int(market.sell_substate), market.SellSubstate.CONFIRM, "选中 OK 后进入确认")
 
 
-## 购买链路：属性页查价 → 种类页 → 列表页；金币不足提示 79，够钱走 296 确认后扣款入袋。
-func test_buy_flow_prices_kind_and_purchase() -> void:
+## 购买链路：属性页查数量 → 种类页 → 列表页；金币不足提示 79，够钱走 296 确认后扣款入袋。
+func test_buy_flow_counts_kind_and_purchase() -> void:
 	var species := _species(0, 3, 16)
 	var attribute := int(species / 22) + 1
 	var progress := _progress([_monster(species)], [], 500)
@@ -257,17 +280,18 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	market.dispatch(context, TouchCode.Key.OK)
 	market.dispatch(context, TouchCode.Key.OK)
 	var prices_effect: Dictionary = context._pending_effects.back()
-	assert_eq(str(prices_effect.action), "market-prices", "属性页 OK 查该属性挂单价")
+	assert_eq(str(prices_effect.action), "market-prices", "属性页 OK 查该属性挂单数量")
 	assert_eq(int(prices_effect.attr), attribute, "请求带属性序号（1 基）")
 	market.complete(context, "market-prices", 200,
-		{"prices": [{"species": species, "price": 300}]})
+		{"prices": [{"species": species, "price": 300, "count": 7}]})
 	assert_eq(int(market.page), market.Page.BUY_KIND, "回包后进种类页")
-	# 零报价也查询实时挂单；只有服务端确认无货，才在种类页提示 289。
+	assert_eq(market._kind_rows()[species % 22].count, 7, "种类页显示数量而不是最低价")
+	# 零数量也查询实时挂单；只有服务端确认无货，才在种类页提示 289。
 	market.kind_cursor = (int(species) % 22 + 1) % 17
 	context._pending_effects.clear()
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-list")
-	assert_true(market.notices.is_empty(), "报价为零不能直接判定无货")
+	assert_true(market.notices.is_empty(), "数量为零不能直接判定无货")
 	market.complete(context, "market-list", 200,
 		{"total": 0, "page": 1, "limit": 5, "listings": []})
 	assert_eq(int(market.notices.back()), Msg.Id.MARKET_EMPTY, "没有出售中的精灵球.")
@@ -277,11 +301,13 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	var list_effect: Dictionary = context._pending_effects.back()
 	assert_eq(str(list_effect.action), "market-list", "种类页 OK 取列表")
 	assert_eq(int(list_effect.species), species, "请求带种族")
+	assert_eq(int(list_effect.sort), 0, "购买列表首次请求按价格升序")
 	market.complete(context, "market-list", 200, {"total": 1, "page": 1, "limit": 5, "listings": [
-		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 300, "status": "active",
+		{"id": "aaaaaaaaaaaaaaaa", "seller": "other", "seller_id": "01123456789", "price": 300, "status": "active",
 			"monster": _monster(species)}]})
 	assert_eq(int(market.page), market.Page.BUY_LIST, "回包后进购买列表")
 	assert_eq(int(market.listing_rows.size()), 1, "一行在售记录")
+	assert_eq(market._kind_rows()[species % 22].count, 1, "列表回包更新该种类的数量")
 	assert_eq(int(market.listing_rows[0].level), 5, "行内等级来自挂单记录")
 	progress["parameter"]["moneyBalance"] = 100
 	market.dispatch(context, TouchCode.Key.OK)
@@ -291,6 +317,7 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(int(context.modal_state), 1, "够钱开 Prime 模态")
 	assert_eq(int(market.modal_id), Msg.Id.MARKET_BUY_CONFIRM, "正文 296 要购买吗?")
+	assert_eq(int(context.modal_selection), 0, "购买确认默认选是")
 	context.advance_phases(0.2)
 	market.dispatch_modal(context, TouchCode.Key.OK)
 	assert_eq(str(context._pending_effects.back().action), "market-buy", "选「是」发购买请求")
@@ -304,7 +331,7 @@ func test_buy_flow_prices_kind_and_purchase() -> void:
 	assert_eq(str(context._pending_effects.back().action), "market-list", "买完重取当前页")
 
 
-func test_buy_list_reentry_checks_live_listings_instead_of_cached_prices() -> void:
+func test_buy_list_reentry_checks_live_listings_instead_of_cached_counts() -> void:
 	var species := _species(0, 3, 16)
 	var context := _context(_progress([]))
 	var market: Object = context.market_runtime
@@ -313,10 +340,10 @@ func test_buy_list_reentry_checks_live_listings_instead_of_cached_prices() -> vo
 	market.attr = int(species / 22)
 	market.dispatch(context, TouchCode.Key.OK)
 	market.complete(context, "market-prices", 200,
-		{"prices": [{"species": species, "price": 25}]})
+		{"prices": [{"species": species, "price": 25, "count": 1}]})
 	market.kind_cursor = species % 22
 	market.dispatch(context, TouchCode.Key.OK)
-	var listing := {"id": "aaaaaaaaaaaaaaaa", "seller": "other", "price": 25,
+	var listing := {"id": "aaaaaaaaaaaaaaaa", "seller": "other", "seller_id": "01123456789", "price": 25,
 		"status": "active", "monster": _monster(species)}
 	market.complete(context, "market-list", 200,
 		{"total": 1, "page": 1, "limit": 5, "listings": [listing]})
@@ -324,12 +351,12 @@ func test_buy_list_reentry_checks_live_listings_instead_of_cached_prices() -> vo
 	market.dispatch(context, TouchCode.Key.BACK)
 	assert_eq(market.page, market.Page.BUY_ATTR)
 	market.dispatch(context, TouchCode.Key.OK)
-	# 属性报价只是快照；返回重进时，挂单可以在报价查询后新增。
+	# 属性数量只是快照；返回重进时，挂单可以在查询后新增。
 	market.complete(context, "market-prices", 200, {"prices": []})
 	market.kind_cursor = species % 22
 	context._pending_effects.clear()
 	market.dispatch(context, TouchCode.Key.OK)
-	assert_true(market.notices.is_empty(), "不能把过期的零报价当成无挂单")
+	assert_true(market.notices.is_empty(), "不能把过期的零数量当成无挂单")
 	assert_eq(context._pending_effects.size(), 1, "返回重进后仍查询所选精灵的实时挂单")
 	if context._pending_effects.is_empty():
 		return
@@ -440,17 +467,28 @@ func test_paint_exposes_sort_flags() -> void:
 	var market: Object = context.market_runtime
 	var paint := {}
 	market.paint_page(paint)
-	assert_false(bool(paint.network_market_sort_price_active), "默认排序不亮价格序")
-	assert_false(bool(paint.network_market_sort_level_active), "默认排序也不亮等级序")
-	market.sort_value = 0
-	var price_paint := {}
-	market.paint_page(price_paint)
-	assert_true(bool(price_paint.network_market_sort_price_active), "价格序亮")
+	assert_true(bool(paint.network_market_sort_price_active), "默认选中价格序")
+	assert_false(bool(paint.network_market_sort_level_active), "默认不选等级序")
 	market.sort_value = 4
 	var level_paint := {}
 	market.paint_page(level_paint)
 	assert_true(bool(level_paint.network_market_sort_level_active), "等级序亮")
 	assert_false(bool(level_paint.network_market_sort_price_active), "切到等级序后价格序不亮")
+
+
+func test_buy_sort_toggles_from_default_price_order() -> void:
+	var context := _context(_progress([]))
+	var market: Object = context.market_runtime
+	market.page = market.Page.BUY_LIST
+	market.listing_species = _species(0, 3, 16)
+	market.dispatch(context, 42)
+	assert_eq(context._pending_effects.back().sort, 1, "再次选择价格序切为降序")
+	market.waiting = false
+	market.dispatch(context, 35)
+	assert_eq(context._pending_effects.back().sort, 3, "等级序使用对应排序")
+	market.waiting = false
+	market.dispatch(context, 42)
+	assert_eq(context._pending_effects.back().sort, 0, "切回价格序从升序开始")
 
 
 ## 测试里把相位置回 0、「隐藏并等两帧宽限期：窗口栈是全局的，泄漏一扇窗会
@@ -478,8 +516,8 @@ func test_sell_page_reuses_the_complete_monster_picker() -> void:
 	context.window_state = 4
 	var market: Object = context.market_runtime
 	market.dispatch(context, TouchCode.Key.OK)
+	_finish_market_page_change(context)
 	market.dispatch(context, TouchCode.Pad.RIGHT)
-	context.advance_phases(0.2)
 	var paint: Dictionary = context._paint(0.0)
 	page.present(paint)
 	assert_eq(page.picker.get_script(), Picker)
@@ -531,7 +569,7 @@ func test_price_dialog_keeps_picker_visible_and_uses_external_numeric_controls()
 	page.price_transition_finished.connect(func(opened: bool) -> void:
 		market.finish_price_transition(context, opened))
 	market.dispatch(context, TouchCode.Key.OK)
-	context.advance_phases(0.2)
+	_finish_market_page_change(context)
 	market.dispatch(context, TouchCode.Key.OK)
 	market.dispatch(context, 101)
 	var paint: Dictionary = context._paint(0.0)
@@ -592,10 +630,14 @@ func test_market_entry_pages_restart_the_shared_window_transition() -> void:
 		context.window_state = 4
 		context.market_runtime.selected = selection
 		context._dispatch_key(TouchCode.Key.OK)
-		assert_eq(context.window_state, 1, "切入出售／购买窗口时重新播放通用展开相位")
+		assert_eq(context.window_state, -1, "切页先关闭旧窗口")
+		assert_eq(context.market_runtime.page, context.market_runtime.Page.LIST)
 		context._dispatch_key(TouchCode.Key.OK)
 		assert_eq(int(context.market_runtime.sell_substate),
-			context.market_runtime.SellSubstate.BROWSE, "窗口展开期间不穿透确定键")
+			context.market_runtime.SellSubstate.BROWSE, "窗口收起期间不穿透确定键")
+		context.advance_phases(0.2)
+		context.tick(0.0)
+		assert_eq(context.window_state, 1, "旧窗口收完后展开新窗口")
 		context.advance_phases(0.2)
 		assert_eq(context.window_state, 4)
 
@@ -652,14 +694,15 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 
 
 ## 种类页：外框半透明、行区裁切、滚动条复用 `engine/ui/scrollbar`、没有挂单也画 0。
-func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
+func test_kind_page_draws_frame_mask_scrollbar_and_counts() -> void:
 	var page: Node = load("res://game/prime/pages/market_buy_kind/market_buy_kind.tscn").instantiate()
 	add_child_autofree(page)
 	assert_true(bool(page.configure(AssetCatalog)), "种类页装资源")
 	var species := _species(0, 3, 16)
 	var rows: Array = []
 	for index in range(17):
-		rows.append({"species": species, "price": 0, "has_listing": false})
+		rows.append({"species": species, "count": 0, "has_listing": false})
+	rows[2].count = 7
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 3,
 		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
 		"network_market_attr": 1, "network_market_kind_scroll": 1,
@@ -680,10 +723,11 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 	assert_true(arrows.has(Rect2i(290, 195, 13, 8)), "滚动条下箭头可点（等同按下键）")
 	var row: Control = page._rows_container.get_child(0)
 	assert_true(bool(row.visible), "首行可见")
-	assert_eq(str(row.get_node("Price").text), "0", "没有挂单也画 0")
-	assert_eq(row.get_node("Price").color, Color.WHITE, "价格数字是白字")
-	assert_eq(row.get_node("PriceBox").border_color, Color.WHITE, "价格框是白框")
-	assert_true(bool(row.get_node("PriceBox").background_color.v < 0.3), "价格框底板是深色")
+	assert_eq(str(row.get_node("Count").text), "0", "没有挂单也画 0")
+	assert_eq(str(page._rows_container.get_child(1).get_node("Count").text), "7", "显示实际数量")
+	assert_eq(row.get_node("Count").color, Color.WHITE, "数量数字是白字")
+	assert_eq(row.get_node("CountBox").border_color, Color.WHITE, "数量框是白框")
+	assert_true(bool(row.get_node("CountBox").background_color.v < 0.3), "数量框底板是深色")
 	assert_true(bool(row.get_node("Clip").clip_contents), "单行立绘也被裁切")
 	assert_eq(row.get_node("Name").outline, Color.BLACK, "精灵名称有黑色描边")
 	assert_false(bool(row.get_node("Frame").selected), "未选中行没有外侧描边")
@@ -695,8 +739,8 @@ func test_kind_page_draws_frame_mask_scrollbar_and_prices() -> void:
 ## 购买列表 / 我的出售列表与种类页同一套列表外观：半透明底板 + 行区裁切 + 复用滚动条。
 func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 	var species := _species(0, 3, 16)
-	var listing := {"id": "a", "seller": "x", "price": 120, "status": "active",
-		"monster": _monster(species)}
+	var listing := {"id": "a", "seller": "other", "seller_id": "01123456789", "price": 120, "status": "active",
+		"level": 5, "brain_current": 10, "brain_limit": 99, "monster": _monster(species)}
 	var buy: Node = load("res://game/prime/pages/market_buy_list/market_buy_list.tscn").instantiate()
 	add_child_autofree(buy)
 	assert_true(bool(buy.configure(AssetCatalog)), "购买列表装资源")
@@ -705,17 +749,41 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 		"network_market_rows": [listing, listing],
 		"network_market_row_selected": 1, "network_market_row_cursor": 6,
 		"network_market_total": 12, "network_market_page_index": 2,
-		"network_market_page_count": 3, "network_market_sort": 2,
-		"network_market_sort_price_active": false, "network_market_sort_level_active": false,
-		"network_market_money": 100, "network_market_waiting": false})
+		"network_market_page_count": 3, "network_market_sort": 0,
+		"network_market_sort_price_active": true, "network_market_sort_level_active": false,
+		"network_market_money": 1275, "network_market_waiting": false})
 	assert_eq(buy._inner.background_color.a, 0.0, "购买列表外框只画描边")
 	assert_true(buy.get_node("Frame/Bounds/Body/Background").color.a < 1.0, "内部透出窗体的半透明底")
 	assert_true(bool(buy._rows_clip.clip_contents), "购买列表行区有遮罩")
 	assert_true(bool(buy._scrollbar.visible), "购买列表有滚动条")
+	assert_eq(buy._sort_price.background_color, Color("#024F85"), "价格序高亮")
+	assert_eq(buy._sort_level.background_color, Color("#0E1B2F"), "等级序未选中")
+	assert_eq(buy.list_footer.amount.text, "1,275", "金币按千位分组")
+	assert_eq(buy.list_footer.amount.get_global_rect().end, Vector2(291, 204), "金币数字右对齐原版坐标")
+	assert_eq(buy.list_footer.unit.get_global_rect().end, Vector2(301, 204), "金币单位独立右对齐")
+	assert_true(buy.list_footer.unit.color.is_equal_approx(Color("#FF9200")), "金币单位为橙色")
+	assert_eq(buy.list_footer.page_text.text, "2/3")
+	assert_eq(buy.list_footer.page_box.get_global_rect(), Rect2(120, 190, 50, 18))
+	assert_eq(buy.list_footer.money_box.get_global_rect(), Rect2(210, 190, 96, 18))
 	assert_eq(buy._rows_container.get_child_count(), 5, "行在裁切层里")
+	var buy_row: Control = buy._rows_container.get_child(0).row
+	assert_true(buy_row.seller_heading.visible, "购买行显示原版卖家图标")
+	assert_true(buy_row.seller_number.visible, "卖家编号复用数字图集")
+	var glyphs: Node = buy_row.seller_number.get_child(0)
+	assert_eq(glyphs.get_child_count(), 13, "编号按 011-XXXX-6789 绘制")
+	assert_eq(glyphs.get_child(0).get_child(0).texture.region, Rect2(0, 0, 6, 7), "首位 0")
+	assert_eq(glyphs.get_child(1).get_child(0).texture.region, Rect2(6, 0, 3, 7), "首段 1")
+	assert_eq(glyphs.get_child(9).get_child(0).texture.region, Rect2(33, 0, 6, 7), "尾段 6")
+	assert_eq(glyphs.get_child(3).get_child(0).texture.region, Rect2(74, 0, 5, 7), "连字符来自数字图集")
+	assert_eq(glyphs.get_child(4).get_child(0).texture.region, Rect2(82, 0, 5, 7), "掩码 X 来自数字图集")
+	assert_eq(buy_row.price_label.text, "120", "购买行复用价格与金币单位")
+	assert_eq(buy.list_footer.previous_arrow.get_script(), PageArrow, "购买列表复用翻页图标")
+	assert_eq(buy.list_footer.previous_arrow.get_global_rect(), Rect2(90, 185, 40, 25))
+	assert_eq(buy.list_footer.next_arrow.get_global_rect(), Rect2(160, 185, 40, 25))
 	await _close_page(buy)
 	var sell: Node = load("res://game/prime/pages/market_sell_list/market_sell_list.tscn").instantiate()
 	add_child_autofree(sell)
+	assert_eq(sell.list_footer.get_script(), buy.list_footer.get_script(), "买卖列表复用同一底部组件")
 	assert_true(bool(sell.configure(AssetCatalog)), "出售列表装资源")
 	sell.present({"scene": 15, "network_market_open": true, "network_market_page": 5,
 		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
@@ -748,17 +816,22 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 	sell.present(paint)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(sell.previous_arrow.get_script(), PageArrow, "左角标复用通用组件")
-	assert_eq(sell.next_arrow.get_script(), PageArrow, "右角标复用通用组件")
-	assert_eq(sell.previous_arrow.arrow_image.get_global_rect(), Rect2(106, 194, 8, 13),
+	assert_eq(sell.list_footer.previous_arrow.get_script(), PageArrow, "左角标复用通用组件")
+	assert_eq(sell.list_footer.next_arrow.get_script(), PageArrow, "右角标复用通用组件")
+	assert_eq(sell.list_footer.previous_arrow.arrow_image.get_global_rect(), Rect2(106, 194, 8, 13),
 		"左角标绘制位置与原生居中锚点一致")
-	assert_eq(sell.next_arrow.arrow_image.get_global_rect(), Rect2(176, 194, 8, 13))
-	assert_eq(sell.previous_arrow.get_global_rect(), Rect2(90, 187, 40, 25),
+	assert_eq(sell.list_footer.next_arrow.arrow_image.get_global_rect(), Rect2(176, 194, 8, 13))
+	assert_eq(sell.list_footer.previous_arrow.get_global_rect(), Rect2(90, 187, 40, 25),
 		"角标点击区随图标一起对齐")
-	assert_eq(sell.page_box.background_color.a, 1.0, "页码框不透出背景")
-	assert_eq(sell.balance.text, "1,275 [color=#FF9200]G[/color]",
-		"余额按千位分组，金币单位单独着色")
-	assert_true(sell.money_box.get_global_rect().encloses(sell.balance.get_global_rect()))
+	assert_eq(sell.list_footer.page_box.background_color.a, 1.0, "页码框不透出背景")
+	assert_eq(sell.list_footer.page_box.get_global_rect(), Rect2(120, 192, 50, 16))
+	assert_eq(sell.list_footer.money_box.get_global_rect(), Rect2(210, 192, 96, 16))
+	assert_eq(sell.list_footer.page_text.get_global_rect().position.y, 195.0)
+	assert_eq(sell.list_footer.amount.text, "1,275", "余额按千位分组")
+	assert_eq(sell.list_footer.amount.get_global_rect().end, Vector2(291, 206))
+	assert_eq(sell.list_footer.unit.get_global_rect().end, Vector2(301, 206))
+	assert_true(sell.list_footer.unit.color.is_equal_approx(Color("#FF9200")))
+	assert_true(sell.list_footer.money_box.get_global_rect().encloses(sell.list_footer.amount.get_global_rect()))
 	var layout: Dictionary = sell.layout_geometry()
 	for index in range(6):
 		assert_eq(Rect2i(sell.rows[index].get_global_rect()), layout.rows[index],
@@ -780,6 +853,81 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 func _visible_normal_windows() -> int:
 	return UiWindows.entries().filter(func(entry: Dictionary) -> bool:
 		return entry.kind == UiWindows.Kind.WINDOW and entry.layer.window_open()).size()
+
+
+func _finish_list_close_for_detail(context: RefCounted, page: Node) -> void:
+	page.present(context._paint(0.0))
+	var frame: Control = page.presentation_window()
+	assert_true(frame.is_transitioning(), "旧列表先播放收窗动画")
+	frame.advance_transition(0.25)
+	context.apply_presentation({"window": frame.presentation_phase()})
+	context.network_runtime.run(context)
+	page.present(context._paint(0.0))
+
+
+func test_buy_detail_uses_selected_listing_and_returns_to_list() -> void:
+	var progress := _progress([_monster(3)], [], 500)
+	var original := progress.duplicate(true)
+	var context := _context(progress)
+	context.scene = Context.NETWORK
+	context._notices[Context.NETWORK] = []
+	var market: Object = context.market_runtime
+	market.page = market.Page.BUY_LIST
+	market.dispatch(context, context.device_keycode_to_native(KEY_0))
+	assert_false(market.buy_detail_open, "空列表不能打开详情")
+	market.complete(context, "market-list", 200, {"total": 7, "page": 2, "limit": 5,
+		"listings": [
+			{"id": "aaaaaaaaaaaaaaaa", "seller": "seller", "seller_id": "01123456789", "price": 25,
+				"status": "active", "monster": _monster(5)},
+			{"id": "bbbbbbbbbbbbbbbb", "seller": "seller", "seller_id": "01987654321", "price": 50,
+				"status": "active", "monster": _monster(4, 9)},
+		]})
+	market.listing_cursor = 1
+	context.window_state = 4
+	context._pending_effects.clear()
+	var page: Node = load("res://game/prime/pages/market_buy_list/market_buy_list.tscn").instantiate()
+	add_child_autofree(page)
+	assert_true(bool(page.configure(AssetCatalog)))
+	market.detail_key_pressed.connect(page.handle_detail_key)
+	page.detail_closed.connect(func() -> void: market.finish_detail(context))
+	page.present(context._paint(0.0))
+	assert_true(page.regions(context._paint(0.0)).any(func(region: Dictionary) -> bool:
+		return region.key == 48), "有商品时提供 DETAIL 命中区")
+	market.dispatch(context, context.device_keycode_to_native(KEY_0))
+	assert_false(market.buy_detail_open, "旧窗关闭前不能显示详情")
+	_finish_list_close_for_detail(context, page)
+	page.present(context._paint(0.0))
+	assert_false(page.presentation_window().is_visible_in_tree())
+	assert_eq(page.inspector.story_progress.monsters[0].species, 4)
+	assert_eq(page.inspector.story_progress.monsters[0].level, 9)
+	assert_true(page.regions(context._paint(0.0)).is_empty())
+	for _frame in range(90):
+		page.present(context._paint(0.0))
+		assert_lte(_visible_normal_windows(), 1)
+		await get_tree().process_frame
+		if not page.inspector.detail.window.is_transitioning():
+			break
+	assert_eq(page.inspector.detail.window.phase, 4)
+	market.dispatch(context, TouchCode.Pad.RIGHT)
+	assert_eq(page.inspector.selected_party_detail_skill, 1)
+	market.dispatch(context, context.device_keycode_to_native(KEY_0))
+	assert_true(page.inspector.party_equipment_display_open)
+	market.dispatch(context, TouchCode.Key.OK)
+	assert_eq(market.modal_id, 0, "浏览详情不能发起购买")
+	market.dispatch(context, TouchCode.Key.BACK)
+	for _frame in range(90):
+		page.present(context._paint(0.0))
+		assert_lte(_visible_normal_windows(), 1)
+		await get_tree().process_frame
+		if not market.buy_detail_open:
+			break
+	page.present(context._paint(0.0))
+	assert_false(market.buy_detail_open)
+	assert_eq([market.listing_page, market.listing_cursor], [2, 1])
+	assert_eq(context.window_state, 1)
+	assert_eq(progress, original)
+	assert_true(context._pending_effects.is_empty())
+	await _close_page(page)
 
 
 func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> void:
@@ -804,13 +952,15 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 	add_child_autofree(page)
 	assert_true(bool(page.configure(AssetCatalog)))
 	market.detail_key_pressed.connect(page.handle_detail_key)
-	page.detail_closed.connect(func() -> void: market.finish_mine_detail(context))
+	page.detail_closed.connect(func() -> void: market.finish_detail(context))
 	page.present(context._paint(0.0))
 	var detail_footer: Control = page.window.get_node("Bounds/FooterMiddle")
 	assert_true(detail_footer.visible)
 	assert_eq(detail_footer.middle_icon.texture.region.size.x, 35.0,
 		"DETAIL 使用完整的原生字形而非下一帧 15 像素图标")
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))
+	assert_false(market.mine_detail_open, "旧窗关闭前不能显示详情")
+	_finish_list_close_for_detail(context, page)
 	page.present(context._paint(0.0))
 	assert_false(page.window.is_visible_in_tree(), "开详情前必须隐藏整个列表窗，不只隐藏内容")
 	assert_eq(page.inspector.detail.scene_file_path,

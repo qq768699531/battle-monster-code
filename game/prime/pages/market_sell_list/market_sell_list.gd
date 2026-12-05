@@ -6,7 +6,7 @@ extends Node2D
 ## 底部页码框 `(120,192,50,16)` 与金币框 `(210,192,96,16)`，左右翻页点击区在 (90,187)／(160,187)
 ## 各 40×25。OK 按行的状态分两条确认：未售出「要取消出售吗?」（299，默认停在「否」）、
 ## 已售出「收取出售道具获得的钱吗?」（300）。
-## 精灵摘要复用 party_sale_row，由 VBoxContainer 批量排列；翻页复用 page_arrow，
+## 精灵摘要复用 party_sale_row，由 VBoxContainer 批量排列；底部复用市场列表组件，
 ## 点击仍统一交给 RegionButtons，角标自身不再接第二遍输入。
 ## DETAIL 先隐藏整个列表窗再开通用详细情报窗，避免不同宿主的窗框同时显示。
 ## 详情关闭信号沿 PrimeView 返回模型，保留原页码与光标并重新播放列表开窗。
@@ -31,12 +31,7 @@ var _catalog: Object
 var rows: Array[Row] = []
 var _on_sale := ""
 static var _scene_geometry: Dictionary = {}
-@onready var previous_arrow: Button = $Bounds/BodyClip/Body/Previous
-@onready var next_arrow: Button = $Bounds/BodyClip/Body/Next
-@onready var page_box: Control = $Bounds/BodyClip/Body/PageBox
-@onready var page_text: Control = $Bounds/BodyClip/Body/PageText
-@onready var money_box: Control = $Bounds/BodyClip/Body/MoneyBox
-@onready var balance: Control = $Bounds/BodyClip/Body/Money
+@onready var list_footer: Control = $Bounds/BodyClip/Body/ListFooter
 @onready var _row_container: VBoxContainer = $Bounds/BodyClip/Body/RowsClip/Rows
 @onready var inspector: Control = $Inspector
 @onready var window: Control = $Frame
@@ -64,8 +59,7 @@ func configure(catalog: Object) -> bool:
 	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
 			not window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DETAIL) or \
-			not inspector.configure(catalog) or \
-			not previous_arrow.configure(catalog) or not next_arrow.configure(catalog):
+			not inspector.configure(catalog) or not list_footer.configure(catalog):
 		last_error = "Market sell-list navigation sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -91,13 +85,13 @@ func layout_geometry() -> Dictionary:
 	var row_rects: Array[Rect2i] = []
 	for index in range(VISIBLE_ROWS):
 		row_rects.append(Rect2i(area.position + ROW_ORIGIN + Vector2i(0, ROW_STEP * index), ROW_SIZE))
+	var navigation: Array[Rect2i] = $Bounds/BodyClip/Body/ListFooter.navigation_rects(area)
 	return {"panel": area, "rows": row_rects,
 		"footers": [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
 			$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT),
 			$Frame.footer_rect(WindowTransition.FooterSlot.MIDDLE)],
 		"scrollbar": UI.control_rect($Bounds/BodyClip/Body/Scrollbar, area),
-		"previous": UI.control_rect($Bounds/BodyClip/Body/Previous, area),
-		"next": UI.control_rect($Bounds/BodyClip/Body/Next, area)}
+		"previous": navigation[0], "next": navigation[1]}
 
 
 static func regions(paint: Dictionary) -> Array[Dictionary]:
@@ -144,12 +138,7 @@ func present(paint: Dictionary) -> void:
 	_scrollbar.visible = content
 	_scrollbar.call("set_page", int(paint.get("network_market_mine_cursor", 0)),
 		maxi(int(paint.get("network_market_mine_total", 0)), 1))
-	page_box.visible = content
-	page_text.visible = content
-	money_box.visible = content
-	balance.visible = content
-	previous_arrow.visible = content
-	next_arrow.visible = content
+	list_footer.visible = content
 	var listings: Array = paint.get("network_market_mine_rows", [])
 	var selected := int(paint.get("network_market_mine_selected", 0))
 	_empty.visible = content and listings.is_empty()
@@ -163,10 +152,8 @@ func present(paint: Dictionary) -> void:
 		row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
 			int(listing.get("brain_limit", 0)), _on_sale if on_sale else str(listing.get("buyer", "")),
 			int(listing.get("price", 0)), index == selected)
-	page_text.text = "%d/%d" % [int(paint.get("network_market_mine_page_index", 1)),
-		int(paint.get("network_market_mine_page_count", 1))]
-	balance.text = "%s [color=#FF9200]G[/color]" % \
-		Common.money_text(int(paint.get("network_market_money", 0)), true)
+	list_footer.present(int(paint.get("network_market_mine_page_index", 1)),
+		int(paint.get("network_market_mine_page_count", 1)), int(paint.get("network_market_money", 0)))
 	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not listings.is_empty())

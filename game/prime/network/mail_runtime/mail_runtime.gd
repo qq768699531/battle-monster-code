@@ -1,6 +1,6 @@
 extends RefCounted
 ## 邮箱页面状态与事务请求；存档结算由 entry 的邮箱事务处理。
-## 切页复用 Prime 的窗口相位：新页面从相位 1 展开，稳态前不接收输入。
+## 切页先等旧窗口收起，再由新页面从相位 1 展开。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
@@ -74,6 +74,10 @@ func run(context: RefCounted) -> void:
 func _change_page(context: RefCounted, next: Page) -> void:
 	if page == next:
 		return
+	context.network_runtime.switch_after_close(context, _commit_page.bind(context, next))
+
+
+func _commit_page(context: RefCounted, next: Page) -> void:
 	page = next
 	context.window_state = 1
 	context._clear_input()

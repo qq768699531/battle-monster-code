@@ -34,9 +34,22 @@ func _context() -> RefCounted:
 	return context
 
 
+func _finish_mail_close(context: RefCounted) -> void:
+	if context.network_runtime._after_window_close.is_valid():
+		context.advance_phases(0.25)
+		context.tick(0.0)
+
+
+func _dispatch(mail: RefCounted, context: RefCounted, key: int) -> void:
+	mail.dispatch(context, key)
+	if context.network_runtime._after_window_close.is_valid():
+		_finish_mail_close(context)
+		context.advance_phases(0.25)
+
+
 func _digits(mail: RefCounted, context: RefCounted, value: String) -> void:
 	for digit in value:
-		mail.dispatch(context, UI.NUMBER_PAD_DIGIT_0 + int(digit))
+		_dispatch(mail, context, UI.NUMBER_PAD_DIGIT_0 + int(digit))
 
 
 func test_money_send_builds_confirmed_transaction() -> void:
@@ -44,12 +57,12 @@ func test_money_send_builds_confirmed_transaction() -> void:
 	progress.parameter.moneyBalance = 500
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 1
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.FORM)
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	_digits(mail, context, "123")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_eq(context._pending_effects.back().action, "mail-send")
 	assert_eq(context._pending_effects.back().gift, {"kind": "money", "amount": 123})
 	assert_eq(context._pending_effects.back().recipient_id, "01212345678")
@@ -60,15 +73,15 @@ func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	progress.parameter.moneyBalance = 245
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 1
-	mail.dispatch(context, TouchCode.Key.OK)
-	mail.dispatch(context, TouchCode.Pad.DOWN)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Pad.DOWN)
 	_digits(mail, context, "9999")
 	assert_eq(mail.amount, 245)
-	mail.dispatch(context, TouchCode.Key.BACK)
+	_dispatch(mail, context, TouchCode.Key.BACK)
 	assert_eq(mail.amount, 24)
-	mail.dispatch(context, TouchCode.Pad.DOWN)
+	_dispatch(mail, context, TouchCode.Pad.DOWN)
 	assert_eq(mail.form_focus, 3)
-	mail.dispatch(context, TouchCode.Pad.UP)
+	_dispatch(mail, context, TouchCode.Pad.UP)
 	assert_eq(mail.form_focus, 1)
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
@@ -166,6 +179,7 @@ func test_money_form_touch_digit_clear_and_send() -> void:
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	mail.selected = 1
 	context._dispatch_key(TouchCode.Key.OK)
+	_finish_mail_close(context)
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
@@ -192,14 +206,14 @@ func test_money_form_rejects_empty_amount_or_changed_balance() -> void:
 	progress.parameter.moneyBalance = 50
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 1
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_true(context._pending_effects.is_empty())
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	_digits(mail, context, "50")
 	progress.parameter.moneyBalance = 25
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_true(context._pending_effects.is_empty())
 
 
@@ -207,14 +221,15 @@ func test_claim_refreshes_inbox_after_response() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 3
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context._pending_effects.clear()
 	context.network_runtime.complete_network_request(context, "mail-list", 200,
 		{"messages": [{"id": "cccccccccccccccc", "from": "01112345678",
 			"gift": {"kind": "money", "amount": 42}}]})
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	context.advance_phases(0.2)
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context.advance_phases(0.2)
 	context._dispatch_key(TouchCode.Key.OK)
 	context.advance_phases(0.2)
@@ -230,7 +245,7 @@ func test_claim_refreshes_inbox_after_response() -> void:
 func test_number_pad_has_touch_regions_and_home_is_painted() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context.advance_phases(0.2)
 	var paint: Dictionary = context._paint(0.0)
 	assert_true(paint.network_mail_open)
@@ -256,18 +271,18 @@ func test_ball_form_selects_directly_and_limits_requested_payment() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	progress.monsters = [{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	assert_eq(mail.page, Mail.Page.MONSTERS)
 	assert_eq(mail.ball_slots.size(), 1)
-	mail.dispatch(context, Mail.BALL_KEY_BASE)
+	_dispatch(mail, context, Mail.BALL_KEY_BASE)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(mail.gift.monster.species, 1)
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 2)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 2)
 	_digits(mail, context, "99999")
 	assert_eq(mail.price, 20000)
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_eq(context._pending_effects.back().price, 20000)
 	assert_eq(context._pending_effects.back().recipient_id, "01212345678")
 
@@ -297,8 +312,8 @@ func test_ball_picker_reuses_party_and_maps_filtered_members() -> void:
 		progress.monsters.append(
 			{"species": 1, "level": level, "nativeArguments": [1, level, 0, -1, 0], "nickname": 0})
 	progress.partyOrder = [0]
-	mail.dispatch(context, TouchCode.Key.OK)
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	context.advance_phases(0.2)
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
@@ -331,8 +346,8 @@ func test_ball_picker_empty_slot_cannot_be_confirmed() -> void:
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
 	assert_true(page.configure(AssetCatalog))
-	mail.dispatch(context, TouchCode.Key.OK)
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	context.advance_phases(0.2)
 	page.present(context._paint(0.0))
 	context._dispatch_key(Mail.BALL_KEY_BASE + 2)
@@ -342,6 +357,7 @@ func test_ball_picker_empty_slot_cannot_be_confirmed() -> void:
 	page.present(context._paint(0.0))
 	assert_eq(page.ball_picker.selected_party_member_index, 2)
 	context._dispatch_key(TouchCode.Key.BACK)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.FORM)
 
 
@@ -354,7 +370,7 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
@@ -363,6 +379,8 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
 	_click(Vector2(200, 114))
+	assert_eq(mail.page, Mail.Page.FORM)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.MONSTERS)
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
@@ -372,6 +390,8 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
 	_click(Vector2(113, 55))
+	assert_eq(mail.page, Mail.Page.MONSTERS)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(mail.monster_index, 0)
 	view.present(context._paint(0.0))
@@ -386,6 +406,9 @@ func test_mail_windows_open_in_phases_and_ignore_input_until_stable() -> void:
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
 	context._dispatch_key(TouchCode.Key.OK)
+	assert_eq(mail.page, Mail.Page.HOME)
+	assert_eq(context.window_state, -1, "先收起邮箱主窗")
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.window_state, 1)
 	var paint: Dictionary = context._paint(0.0)
@@ -411,16 +434,24 @@ func test_mail_windows_open_in_phases_and_ignore_input_until_stable() -> void:
 	context._dispatch_key(UI.NUMBER_PAD_DIGIT_0 + 1)
 	assert_eq(mail.recipient, "1")
 	context._dispatch_key(Mail.FIELD_KEY_BASE + 1)
+	assert_eq(mail.page, Mail.Page.FORM)
+	assert_eq(context.window_state, -1)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.MONSTERS)
 	assert_eq(context.window_state, 1)
 	context._dispatch_key(Mail.BALL_KEY_BASE)
 	assert_eq(mail.page, Mail.Page.MONSTERS)
 	context.advance_phases(0.2)
 	context._dispatch_key(Mail.BALL_KEY_BASE)
+	assert_eq(mail.page, Mail.Page.MONSTERS)
+	assert_eq(context.window_state, -1)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.window_state, 1)
 	context.advance_phases(0.2)
 	context._dispatch_key(TouchCode.Key.BACK)
+	assert_eq(mail.page, Mail.Page.FORM)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.HOME)
 	assert_eq(context.window_state, 1)
 
@@ -433,6 +464,9 @@ func test_mail_list_response_opens_inbox_with_transition() -> void:
 	context.network_runtime.complete_network_request(context, "mail-list", 200,
 		{"messages": [{"id": "cccccccccccccccc", "from": "01112345678",
 			"gift": {"kind": "money", "amount": 42}}]})
+	assert_eq(mail.page, Mail.Page.HOME)
+	assert_eq(context.window_state, -1)
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	assert_eq(context.window_state, 1)
 	context._dispatch_key(TouchCode.Key.OK)
@@ -461,12 +495,12 @@ func test_paid_claim_requires_balance_and_shows_payment() -> void:
 	mail.entries = [{"id": "cccccccccccccccc", "from": "01112345678",
 		"gift": {"kind": "monster", "monster": {"species": 1, "level": 5}},
 		"price": 50}]
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	context.warning_kind = 0
 	context.warning_state = 0
 	progress.parameter.moneyBalance = 50
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	assert_eq(mail.modal_action, Mail.ModalAction.CLAIM)
 	var paint := {}
@@ -493,14 +527,14 @@ func test_high_grade_selection_requires_item_and_confirmation() -> void:
 		return
 	progress.monsters = [{"species": species, "level": 5,
 		"nativeArguments": [species, 5, 0, -1, 0]}]
-	mail.dispatch(context, TouchCode.Key.OK)
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
-	mail.dispatch(context, Mail.BALL_KEY_BASE)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, Mail.BALL_KEY_BASE)
 	assert_eq(mail.page, Mail.Page.MONSTERS)
 	progress.inventory["7022"] = 1
-	mail.dispatch(context, Mail.BALL_KEY_BASE)
+	_dispatch(mail, context, Mail.BALL_KEY_BASE)
 	assert_eq(mail.page, Mail.Page.CONFIRM_BALL)
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.FORM)
 
 
@@ -508,11 +542,12 @@ func test_daily_gift_uses_server_preview_for_send() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 2
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().action, "mail-present")
 	context._pending_effects.clear()
 	context.network_runtime.complete_network_request(context, "mail-present", 200,
 		{"day": "2026-203", "available": true, "gift": {"kind": "item", "id": 1003, "quantity": 10}})
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.window_state, 1)
 	context.advance_phases(0.2)
@@ -527,13 +562,13 @@ func test_daily_gift_uses_server_preview_for_send() -> void:
 	assert_eq(layout.gift_form[1], Rect2i(107, 106, 185, 34))
 	assert_eq(layout.gift_form[3], Rect2i(242, 145, 49, 22))
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(mail.gift, {"kind": "item", "id": 1003, "quantity": 10})
-	mail.dispatch(context, TouchCode.Pad.DOWN)
+	_dispatch(mail, context, TouchCode.Pad.DOWN)
 	assert_eq(mail.form_focus, 3)
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().present_day, "2026-203")
 	assert_eq(context._pending_effects.back().gift, {"kind": "item", "id": 1003, "quantity": 10})
 
@@ -542,10 +577,11 @@ func test_daily_money_gift_preserves_preview_and_can_return() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 2
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context._pending_effects.clear()
 	context.network_runtime.complete_network_request(context, "mail-present", 200,
 		{"day": "2026-204", "available": true, "gift": {"kind": "money", "amount": 2000}})
+	_finish_mail_close(context)
 	context.advance_phases(0.2)
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
@@ -553,11 +589,11 @@ func test_daily_money_gift_preserves_preview_and_can_return() -> void:
 	page.present(context._paint(0.0))
 	assert_eq(page._gift_name.text, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONEY_LABEL))
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 3)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_eq(context._pending_effects.back().gift, {"kind": "money", "amount": 2000})
 	assert_eq(context._pending_effects.back().present_day, "2026-204")
 	mail.form_focus = 1
-	mail.dispatch(context, TouchCode.Key.BACK)
+	_dispatch(mail, context, TouchCode.Key.BACK)
 	assert_eq(mail.page, Mail.Page.HOME)
 
 
@@ -573,6 +609,7 @@ func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	context._dispatch_key(TouchCode.Key.OK)
 	context.network_runtime.complete_network_request(context, "mail-present", 200,
 		{"day": "2026-203", "available": true, "gift": {"kind": "item", "id": 1003, "quantity": 10}})
+	_finish_mail_close(context)
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
@@ -628,13 +665,15 @@ func test_send_success_warning_closes_once() -> void:
 	progress.parameter.moneyBalance = 100
 	mail.selected = 1
 	context._dispatch_key(TouchCode.Key.OK)
+	_finish_mail_close(context)
 	context.advance_phases(0.2)
 	_digits(mail, context, "01212345678")
-	mail.dispatch(context, Mail.FIELD_KEY_BASE + 1)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 1)
 	_digits(mail, context, "25")
 	context._dispatch_key(Mail.FIELD_KEY_BASE + 3)
 	assert_eq(context._pending_effects.back().action, "mail-send")
 	context.network_runtime.complete_network_request(context, "mail-send", 201, {})
+	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.HOME)
 	context.tick(0.2)
 	assert_eq(context.warning_state, 4)
@@ -654,7 +693,7 @@ func test_delete_requires_confirmation_and_targets_selected_mail() -> void:
 	mail.page = Mail.Page.INBOX
 	mail.entries = [{"id": "cccccccccccccccc", "from": "01112345678",
 		"gift": {"kind": "money", "amount": 42}}]
-	mail.dispatch(context, UI.PanelKey.MIDDLE)
+	_dispatch(mail, context, UI.PanelKey.MIDDLE)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	assert_eq(mail.modal_action, Mail.ModalAction.DELETE)
 	assert_true(context._pending_effects.is_empty())
@@ -723,7 +762,7 @@ func test_empty_inbox_and_cancelled_confirmation() -> void:
 	assert_eq(MailView.regions(paint).size(), 1)
 	mail.entries.append({"id": "cccccccccccccccc", "from": "01212345678",
 		"gift": {"kind": "money", "amount": 10}})
-	mail.dispatch(context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	context.advance_phases(0.2)
 	context._dispatch_key(TouchCode.Key.BACK)
 	context.advance_phases(0.2)

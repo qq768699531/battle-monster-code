@@ -153,7 +153,7 @@ static func keycode_to_native(keycode: int) -> int:
 ## Physical controls navigate the visible number pad; touch retains its existing region codes.
 func device_keycode_to_native(keycode: int) -> int:
 	if scene == NETWORK and market_runtime.is_open() and \
-			(market_runtime.page == market_runtime.Page.SELL_LIST or \
+			(market_runtime.page in [market_runtime.Page.BUY_LIST, market_runtime.Page.SELL_LIST] or \
 			(market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.BROWSE)) and \
 			keycode in [KEY_0, KEY_KP_0]:
