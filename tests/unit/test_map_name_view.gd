@@ -47,6 +47,28 @@ func test_warp_initializes_while_host_is_paused() -> void:
 	assert_almost_eq(view._animation.current_animation_position, 0.0, 0.001)
 
 
+func test_warp_banner_pauses_during_battle_and_expires_after_return() -> void:
+	var field := Node2D.new()
+	add_child_autofree(field)
+	var view := ViewScene.instantiate()
+	field.add_child(view)
+	var battle := Node2D.new()
+	field.add_child(battle)
+	BigScenes.enter_field(field)
+	view.present("风之城", MapNameView.Source.WARP)
+	await get_tree().create_timer(0.1).timeout
+	BigScenes.enter_battle(battle)
+	var paused_at: float = view._animation.current_animation_position
+	var duration: float = view._animation.get_animation(&"reveal").length
+	await get_tree().create_timer(duration + 0.1).timeout
+	assert_almost_eq(view._animation.current_animation_position, paused_at, 0.001,
+		"传送后进入战斗，隐藏的横幅不能在后台播完")
+	BigScenes.enter_field(field)
+	await get_tree().create_timer(duration + 0.1).timeout
+	assert_false(view.visible, "战斗返回后，横幅继续播放并正常消失")
+	BigScenes.enter_menu()
+
+
 func test_name_is_clipped_and_centered_during_open_and_close() -> void:
 	var view := ViewScene.instantiate()
 	add_child_autofree(view)

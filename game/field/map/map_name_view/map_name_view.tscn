@@ -115,3 +115,5 @@ color = Color(0, 0, 0, 0.5019608)
 libraries = {
 &"": SubResource("AnimationLibrary_map_name")
 }
+
+[connection signal="visibility_changed" from="." to="." method="_on_visibility_changed"]

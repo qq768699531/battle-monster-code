@@ -2,6 +2,7 @@ extends Control
 ## 消息卷轴条：横条展开/收拢与文字显出。原生 `Game_msgDraw(0/1)` 用同一套画法画两条，
 ## `Game_msgInit(index, …)` 按下标写入；`:48` 的 `height / 4 + 20 * index + v5` 让两条纵向差 20 px。
 ## 场景基准位置对应 index 1（地图名称条），index 0（`Map_warpProc:59-60` 的 404）上移一格。
+## 大场景隐藏横幅时暂停播放器自动处理，避免战斗期间播完后被恢复可见性重新显示。
 
 ## 地图名称条的触发来源，决定要不要重播。原生唯一的入口是 `Map_warpProc:54` 的
 ## `Game_msgInit(1, MapData.reserved_0x10)`：它在 `Map_warpIsAble` 通过、`GameCanvas_mapFREE`／
@@ -56,6 +57,13 @@ func present(text: Variant, source: Source) -> void:
 ## 宿主控制野外暂停；停用播放器不改变当前片段或播放位置。
 func set_animation_active(active: bool) -> void:
 	_animation.active = active
+
+
+func _on_visibility_changed() -> void:
+	if not is_node_ready():
+		return
+	_animation.process_mode = Node.PROCESS_MODE_INHERIT if is_visible_in_tree() \
+		else Node.PROCESS_MODE_DISABLED
 
 
 func refresh() -> void:
