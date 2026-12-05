@@ -3,10 +3,95 @@ extends "res://tests/unit/gut_case.gd"
 const ActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 const FieldScene = preload("res://game/battle/field/field.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const STEP := FramePacing.NATIVE_FRAME_SECONDS
 const SPECIES := 998
 const ACTION := 1
+
+
+func test_attack_stays_on_battle_clock_until_return() -> void:
+	var old_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog, [35, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	view._run("attack", 0)
+	var field: Control = view.get_node("Field")
+	var monster: Node2D = field._actors[3].get_node("Pose/Monster")
+	var largest_gap := 0.0
+	var last_frame := 0
+	var rewound := false
+	var reached_return := false
+	for tick in 100:
+		await get_tree().process_frame
+		if view.phase == "position":
+			reached_return = true
+			break
+		if view.phase == "action":
+			largest_gap = maxf(largest_gap, absf(monster._player.current_animation_position \
+				- view._action._timeline.current_animation_position))
+			var frame: int = monster.frame_index()
+			rewound = rewound or frame < last_frame
+			last_frame = frame
+	Engine.max_fps = old_fps
+	assert_true(reached_return, "普攻应进入回槽")
+	assert_lt(largest_gap, 0.001, "精灵动画和行动时间轴应同步推进")
+	assert_false(rewound, "普攻结束前不应回卷到首帧")
+
+
+func test_attack_and_skill_keep_actor_position_when_returning_to_idle() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for scenario in [[13, "attack", 3], [49, "skill", 3], [13, "attack", 0],
+			[35, "attack", 3], [35, "skill", 3], [35, "attack", 0], [35, "skill", 0]]:
+		var species: int = scenario[0]
+		var actor: int = scenario[2]
+		var enemy: Dictionary = Battle.make_ball(catalog,
+			[species if actor == 0 else 13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var party: Dictionary = Battle.make_ball(catalog,
+			[species if actor == 3 else 13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+		var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+		var view: Control = BattleScene.instantiate()
+		add_child_autofree(view)
+		assert_true(view.start(battle, null, AssetCatalog))
+		battle.actor = actor
+		view._display_balls = battle.presentation_balls()
+		view._action.reset_poses(battle.balls)
+		view._refresh_display()
+		view._run(scenario[1], 0 if actor == 3 else 3)
+		assert_eq(view.phase, "action")
+		var field: Control = view.get_node("Field")
+		var monster: Node2D = field._actors[actor].get_node("Pose/Monster")
+		monster.set_manual(true)
+		var timeline: AnimationPlayer = view._action._timeline
+		var reached_return := false
+		for tick in (view._action.steps.size() + 1) * 2:
+			view._process(STEP * 0.5)
+			var previous_position: Vector2 = field.actor_render_position(actor)
+			var previous_shift: Vector2 = field.actor_shift(actor)
+			var previous_camera: Vector2 = field.camera
+			monster._player.advance(STEP * 0.5)
+			timeline.advance(STEP * 0.5)
+			if view.phase != "position":
+				continue
+			reached_return = true
+			assert_eq(field.actor_shift(actor), previous_shift, "切回待机时保持当前位移")
+			assert_eq(field.actor_render_position(actor) + field.camera,
+				previous_position + previous_camera, "切回待机时保持世界坐标")
+			var start: Vector2 = field.actor_shift(actor)
+			timeline.advance(STEP * 0.5)
+			view._process(STEP * 0.5)
+			assert_lt(absf(field.actor_shift(actor).x), absf(start.x), "待机后继续平滑回槽")
+			break
+		assert_true(reached_return, "行动应进入回槽")
 
 
 func test_command_retreat_follows_the_command_animation_clock() -> void:

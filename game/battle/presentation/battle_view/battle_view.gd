@@ -373,7 +373,7 @@ func _state_25() -> void:
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
 			continue
-		# 起点 = 当前画出来的偏移（攻击帧摆到受击者身前的那份也算在内）。
+		# 切待机只换姿态，回位起点直接沿用当前位移，不按动画图层重新计算坐标。
 		from[index] = $Field.actor_shift(index)
 		_action.set_idle_pose(index)
 	phase = "position"

@@ -277,6 +277,9 @@ func _start_timeline() -> void:
 		_timeline.remove_animation_library(&"")
 	_timeline.add_animation_library(&"", library)
 	_timeline.play(&"action")
+	# 怪物动画启动时也会 advance(0)：两个播放器必须在同一帧完成首次求值，
+	# 否则行动时间轴跳过首个 delta，怪物会提前回卷到动作首帧。
+	_timeline.advance(0.0)
 
 
 func _add_return_clip(library: AnimationLibrary) -> void:
