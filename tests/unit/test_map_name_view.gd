@@ -14,6 +14,20 @@ func test_scroll_motion_interpolates_and_holds() -> void:
 	assert_almost_eq(float(animation.value_track_interpolate(track, 1.0)), 0.0, 0.001)
 
 
+func test_name_is_clipped_and_centered_during_open_and_close() -> void:
+	var view := ViewScene.instantiate()
+	add_child_autofree(view)
+	var roll: Control = view.get_node("Bounds/Roll")
+	var text: Label = roll.get_node("Text")
+	view.present("地图名称", MapNameView.Source.WARP)
+	assert_true(roll.clip_contents)
+	for time in [0.025, 0.075, 2.425, 2.475, 2.525]:
+		view._animation.seek(time, true)
+		assert_true(text.visible)
+		assert_almost_eq(text.get_global_rect().get_center().y,
+			roll.get_global_rect().get_center().y, 0.01)
+
+
 func test_legacy_suite() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
