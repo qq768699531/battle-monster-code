@@ -10,26 +10,26 @@ step = 0.05
 tracks/0/type = "value"
 tracks/0/path = NodePath("Bounds/Roll:anchor_top")
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 2.4, 2.45, 2.5),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0.35, 0.25, 0.1, 0.0, 0.1, 0.25, 0.35]
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 2.35, 2.4, 2.45, 2.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.35, 0.25, 0.1, 0.0, 0.0, 0.1, 0.25, 0.35]
 }
 tracks/1/type = "value"
 tracks/1/path = NodePath("Bounds/Roll:anchor_bottom")
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 2.4, 2.45, 2.5),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0.65, 0.75, 0.9, 1.0, 0.9, 0.75, 0.65]
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 2.35, 2.4, 2.45, 2.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.65, 0.75, 0.9, 1.0, 1.0, 0.9, 0.75, 0.65]
 }
 tracks/2/type = "value"
 tracks/2/path = NodePath("Bounds/Roll/Fill:color:a")
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.1, 2.45),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [0.1254902, 0.2509804, 0.1254902]
+"times": PackedFloat32Array(0, 0.1, 2.4, 2.45),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.1254902, 0.2509804, 0.2509804, 0.1254902]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Bounds/Roll/Text:visible")

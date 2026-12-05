@@ -4,6 +4,16 @@ const ViewScene = preload("res://game/field/map/map_name_view/map_name_view.tscn
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 
 
+func test_scroll_motion_interpolates_and_holds() -> void:
+	var view := ViewScene.instantiate()
+	add_child_autofree(view)
+	var animation: Animation = view._animation.get_animation(&"reveal")
+	var track := animation.find_track(^"Bounds/Roll:anchor_top", Animation.TYPE_VALUE)
+	assert_eq(animation.value_track_get_update_mode(track), Animation.UPDATE_CONTINUOUS)
+	assert_almost_eq(float(animation.value_track_interpolate(track, 0.025)), 0.3, 0.001)
+	assert_almost_eq(float(animation.value_track_interpolate(track, 1.0)), 0.0, 0.001)
+
+
 func test_legacy_suite() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
