@@ -898,6 +898,8 @@ func test_buy_detail_uses_selected_listing_and_returns_to_list() -> void:
 	_finish_list_close_for_detail(context, page)
 	page.present(context._paint(0.0))
 	assert_false(page.presentation_window().is_visible_in_tree())
+	assert_lt(page.presentation_window().content_alpha(), 1.0, "列表收窗透明度由窗口组件负责")
+	assert_eq(page.modulate.a, 1.0, "列表的收窗透明度不能影响详情")
 	assert_eq(page.inspector.story_progress.monsters[0].species, 4)
 	assert_eq(page.inspector.story_progress.monsters[0].level, 9)
 	assert_true(page.regions(context._paint(0.0)).is_empty())
@@ -908,6 +910,7 @@ func test_buy_detail_uses_selected_listing_and_returns_to_list() -> void:
 		if not page.inspector.detail.window.is_transitioning():
 			break
 	assert_eq(page.inspector.detail.window.phase, 4)
+	assert_eq(page.modulate.a, 1.0, "详情完全打开后保持不透明")
 	market.dispatch(context, TouchCode.Pad.RIGHT)
 	assert_eq(page.inspector.selected_party_detail_skill, 1)
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))
