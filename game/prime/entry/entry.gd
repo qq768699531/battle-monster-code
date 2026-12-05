@@ -1473,6 +1473,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				_start_challenge_next(response_slot)
 		_apply_island_results()
 		_apply_market_results()
+		# 失败或空结果没有目标页时，重新展开发起请求的页面。
+		if not _runtime.network_request_pending and _runtime.window_state == PrimeLayout.WINDOW_PHASE.CLOSED:
+			_runtime.window_state = PrimeLayout.WINDOW_PHASE.BAR_FADED
 		if _network_busy_task != 0 and _runtime.network_runtime.transition_pending():
 			_network_transition_waiting = true
 		# 回包产生的后续请求须在 HTTP 客户端更新忙碌状态前启动，避免等待窗闪收。

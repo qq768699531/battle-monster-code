@@ -35,6 +35,18 @@ class IslandTransitionEntry extends FieldPageEntry:
 		entered = request
 
 
+class NetworkRequestEntry extends FieldPageEntry:
+	var started: Array[Dictionary] = []
+
+	func _advance_startup_preload() -> void:
+		pass
+
+	func _begin_local_service_action(action: Dictionary) -> void:
+		started.append(action)
+		_pending_local_action = action
+		_on_network_busy_changed(true)
+
+
 class FieldHost extends Node2D:
 	var menu_open := true
 	var menu_view: Control
@@ -94,6 +106,148 @@ func _click_selected_market_row(entry: Node2D) -> void:
 			button.button_up.emit()
 			return
 	fail_test("购买行缺少触控命中区")
+
+
+func test_network_requests_wait_for_the_current_page_window() -> void:
+	for operation in ["battle-log", "market-mine", "island-logs", "mail-list"]:
+		var entry: Node2D = MainScene.instantiate()
+		entry.set_script(NetworkRequestEntry)
+		add_child_autofree(entry)
+		var context: Object = entry._runtime
+		context.scene = Prime.NETWORK
+		context.network_runtime.network_menu_open = true
+		context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+		match operation:
+			"battle-log":
+				context.battle_zone_runtime.open(context, {})
+				context.battle_zone_runtime.network_battle_selected = 5
+			"market-mine":
+				context.market_runtime.open = true
+				context.market_runtime.selected = 2
+			"island-logs":
+				context.island_runtime.open = true
+				context.island_runtime.selected = 3
+			"mail-list":
+				context.network_runtime.network_mail_open = true
+				context.network_runtime.mail_runtime.open()
+				context.network_runtime.mail_runtime.selected = 3
+		context.window_state = 4
+		entry._render(context._paint(0.0))
+		var window: Control = entry._prime_view._presented_window()
+		assert_not_null(window, "%s 页面有通用窗口" % operation)
+		context.key_repeat(TouchCode.Key.OK, 1)
+		entry._process(0.0)
+		entry._process(0.0)
+		assert_eq(context.window_state, -1, "%s 开始收窗" % operation)
+		assert_true(window.window_open(), "%s 收窗时仍显示窗口" % operation)
+		assert_true(entry.started.is_empty(), "%s 收窗前不启动请求" % operation)
+		assert_false(BusyOverlay.is_busy(), "%s 收窗前不显示等待提示" % operation)
+		entry._prime_view.advance_presentations(1.0)
+		entry._process(0.0)
+		assert_false(window.window_open(), "%s 收窗完成" % operation)
+		assert_eq(entry.started.size(), 1)
+		assert_eq(entry.started[0].action, operation)
+		assert_true(BusyOverlay.is_busy(), "%s 收窗后显示等待提示" % operation)
+		var payload: Dictionary
+		match operation:
+			"battle-log":
+				payload = {"log": []}
+			"market-mine":
+				payload = {"total": 0, "page": 1, "limit": 6, "listings": []}
+			"island-logs":
+				payload = {"logs": []}
+			"mail-list":
+				payload = {"messages": []}
+		entry._on_local_service_response(operation, 200, payload)
+		assert_false(context.network_runtime.transition_pending(), "%s 回包不再重复收旧窗" % operation)
+		assert_eq(context.window_state, 1, "%s 回包直接展开目标页面" % operation)
+		match operation:
+			"battle-log": assert_eq(context.battle_zone_runtime.page, context.battle_zone_runtime.Page.LOG)
+			"market-mine": assert_eq(context.market_runtime.page, context.market_runtime.Page.SELL_LIST)
+			"island-logs": assert_eq(context.island_runtime.page, context.island_runtime.Page.LOG)
+			"mail-list": assert_eq(context.network_runtime.mail_runtime.page,
+				context.network_runtime.mail_runtime.Page.INBOX)
+		entry._on_network_busy_changed(false)
+		entry.queue_free()
+
+
+func test_market_list_sort_keeps_the_current_window() -> void:
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(NetworkRequestEntry)
+	add_child_autofree(entry)
+	var context: Object = entry._runtime
+	context.scene = Prime.NETWORK
+	context.network_runtime.network_menu_open = true
+	context.market_runtime.open = true
+	context.market_runtime.page = context.market_runtime.Page.BUY_LIST
+	context.window_state = 4
+	context.market_runtime.dispatch(context, context.market_runtime.KEY_SORT_PRICE)
+	entry._apply_effects(context.take_pending_effects())
+	assert_eq(context.window_state, 4, "当前列表排序不关闭窗口")
+	assert_eq(entry.started[0].action, "market-list")
+	entry._on_network_busy_changed(false)
+
+
+func test_selecting_network_list_entry_closes_before_request() -> void:
+	for operation in ["battle-target", "market-list", "detail-action"]:
+		var entry: Node2D = MainScene.instantiate()
+		entry.set_script(NetworkRequestEntry)
+		add_child_autofree(entry)
+		var context: Object = entry._runtime
+		context.scene = Prime.NETWORK
+		context.network_runtime.network_menu_open = true
+		context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+		match operation:
+			"battle-target":
+				context.battle_zone_runtime.open(context, {})
+				context.battle_zone_runtime.page = context.battle_zone_runtime.Page.RANKED
+				context.battle_zone_runtime.entries = [{"username": "rival"}]
+			"market-list":
+				context.market_runtime.open = true
+				context.market_runtime.page = context.market_runtime.Page.BUY_KIND
+			"detail-action":
+				context.island_runtime.open = true
+				context.island_runtime.page = context.island_runtime.Page.FAVORITE
+				context.island_runtime.favorites = [{"id": "01112345678"}]
+		context.window_state = 4
+		entry._render(context._paint(0.0))
+		context.key_repeat(TouchCode.Key.OK, 1)
+		entry._process(0.0)
+		assert_eq(context.window_state, -1, "%s 选择后先收窗" % operation)
+		assert_true(entry.started.is_empty())
+		entry._prime_view.advance_presentations(1.0)
+		entry._process(0.0)
+		assert_eq(entry.started[0].action, operation)
+		entry._on_network_busy_changed(false)
+		entry.queue_free()
+
+
+func test_failed_navigation_request_does_not_close_a_missing_window() -> void:
+	for operation in ["battle-log", "market-mine", "island-logs", "mail-list"]:
+		var entry: Node2D = MainScene.instantiate()
+		entry.set_script(NetworkRequestEntry)
+		add_child_autofree(entry)
+		var context: Object = entry._runtime
+		context.scene = Prime.NETWORK
+		context.network_runtime.network_menu_open = true
+		context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+		context.battle_zone_runtime.network_battle_zone = operation == "battle-log"
+		context.market_runtime.open = operation == "market-mine"
+		context.island_runtime.open = operation == "island-logs"
+		context.network_runtime.network_mail_open = operation == "mail-list"
+		context.window_state = -4
+		context.network_request_pending = true
+		entry._pending_local_action = {"action": operation, "slot": 0}
+		entry._on_network_busy_changed(true)
+		entry._on_local_service_response(operation, 500, {"message": "连接失败"})
+		assert_false(context.network_runtime.transition_pending(), "%s 不重复关闭旧窗口" % operation)
+		assert_eq(context.window_state, 1, "%s 打开错误提示或恢复原页" % operation)
+		if operation == "mail-list":
+			assert_eq(context.warning_kind, 1)
+		else:
+			assert_true(context.network_detail)
+		entry._on_network_busy_changed(false)
+		entry.queue_free()
 
 
 func test_market_buy_selection_shows_dialog_without_leaving_list() -> void:
@@ -327,36 +481,6 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 			assert_ne(entry._prime_view._presented_window(), parent, "收框结束后才打开子窗口")
 		entry.queue_free()
 		await get_tree().process_frame
-
-
-func test_battle_log_keeps_prompt_until_home_closes() -> void:
-	var entry := _entry()
-	entry._field = null
-	entry._runtime.scene = Prime.NETWORK
-	entry._runtime.network_menu_open = true
-	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
-	var zone: RefCounted = entry._runtime.battle_zone_runtime
-	zone.open(entry._runtime, {"username": "self"})
-	zone.network_battle_selected = 5
-	entry._render(entry._runtime.tick(0.0).paint)
-	_advance_page(entry, 1.0)
-	var home: Control = entry._prime_view._notice.presentation_window()
-	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
-	assert_true(entry._runtime.network_request_pending)
-	entry._on_network_busy_changed(true)
-	assert_true(home.is_visible_in_tree(), "联网提示可以叠在战斗区域上")
-	entry._pending_local_action = {"action": "battle-log", "slot": 0}
-	entry._on_local_service_response("battle-log", 200, {"log": []})
-	entry._on_network_busy_changed(false)
-	assert_true(home.is_transitioning())
-	assert_true(BusyOverlay.is_busy(), "收窗期间不提前撤掉联网提示")
-	_advance_page(entry, 1.0)
-	assert_eq(zone.page, zone.Page.LOG)
-	assert_ne(entry._prime_view._presented_window(), home)
-	assert_true(entry._prime_view._presented_window().is_transitioning())
-	entry._finish_network_transition()
-	assert_false(BusyOverlay.is_busy())
 
 
 func test_mail_request_keeps_prompt_until_page_transition_finishes() -> void:

@@ -307,7 +307,8 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 			attr = 0
 			_change_page(context, Page.BUY_ATTR)
 		2:
-			_send(context, "market-mine", {"page": 1, "limit": SELL_PAGE_SIZE, "sort": SORT_DEFAULT})
+			context.network_runtime.switch_after_close(context,
+				_send.bind(context, "market-mine", {"page": 1, "limit": SELL_PAGE_SIZE, "sort": SORT_DEFAULT}))
 
 
 ## 出售选择页（原生 `Online_Auction_Sell_Item_mKeyPressed`）。
@@ -477,7 +478,7 @@ func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 		listing_species = species
 		listing_cursor = 0
 		sort_value = SORT_BUY_DEFAULT
-		_send_list(context, 1)
+		context.network_runtime.switch_after_close(context, _send_list.bind(context, 1))
 
 
 ## 购买列表页（原生 `Online_Auction_Buy_List_mKeyPressed`）：上下选、左右翻页、
@@ -571,14 +572,14 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 	waiting = false
 	if not ok and operation in ["market-prices", "market-list", "market-mine"]:
 		pending_error = _error_payload(payload)
-		if context.window_state != Layout.WINDOW_PHASE.HIDDEN:
+		if context.window_state not in [Layout.WINDOW_PHASE.HIDDEN, Layout.WINDOW_PHASE.CLOSED]:
 			context.window_state = 1
 		return
 	match operation:
 		"market-prices":
 			if not _apply_counts(payload):
 				pending_error = {"message": "市场数量响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.HIDDEN:
+				if context.window_state not in [Layout.WINDOW_PHASE.HIDDEN, Layout.WINDOW_PHASE.CLOSED]:
 					context.window_state = 1
 				return
 			kind_cursor = 0
@@ -587,7 +588,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 		"market-list":
 			if not _apply_list(payload):
 				pending_error = {"message": "市场列表响应格式无效。"}
-				context.window_state = 1
+				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+					context.window_state = 1
 				return
 			kind_counts[listing_species] = listing_total
 			if page == Page.BUY_KIND and listing_total == 0:
@@ -598,7 +600,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 		"market-mine":
 			if not _apply_mine(payload):
 				pending_error = {"message": "市场列表响应格式无效。"}
-				context.window_state = 1
+				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+					context.window_state = 1
 				return
 			my_cursor = 0
 			_change_page(context, Page.SELL_LIST)

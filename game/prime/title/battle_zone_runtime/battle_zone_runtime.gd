@@ -158,12 +158,9 @@ func dispatch(context: RefCounted, key: int) -> void:
 		if network_battle_selected == 3:
 			_change_page(context, Page.CHALLENGE)
 			return
-		context.network_request_pending = true
-		context._pending_effects.append({"kind": "local-service-request",
-			"action": ["battle-quick", "battle-ranked", "battle-friendly",
-				"battle-challenge", "battle-ranking", "battle-log"][network_battle_selected],
-			"slot": context.save_slot_selected})
-		context._clear_input()
+		var action: String = ["battle-quick", "battle-ranked", "battle-friendly",
+			"battle-challenge", "battle-ranking", "battle-log"][network_battle_selected]
+		context.network_runtime.switch_after_close(context, _request.bind(context, action))
 
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
@@ -208,7 +205,7 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 		_ask_friend(context, "battle-friend-delete" if page == Page.FRIENDLY else "battle-friend-add",
 			str(entries[selected].get("opponent" if page == Page.LOG else "username", "")))
 	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
-		_request(context, "battle-challenge")
+		context.network_runtime.switch_after_close(context, _request.bind(context, "battle-challenge"))
 	elif page == Page.TARGET and key == TouchCode.Key.OK:
 		var mode: String = {Page.HOME: "quick", Page.RANKED: "ranked", Page.FRIENDLY: "friendly",
 			Page.CHALLENGE: "challenge", Page.LOG: "rematch"}.get(target_source, "")
@@ -216,7 +213,8 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 			context.set_warning(1, "对局来源或对手无效。")
 			context._clear_input()
 			return
-		_request(context, "battle-start", {"mode": mode, "opponent": target.username})
+		context.network_runtime.switch_after_close(context,
+			_request.bind(context, "battle-start", {"mode": mode, "opponent": target.username}))
 	elif page in [Page.RANKED, Page.FRIENDLY, Page.RANKING, Page.LOG] and not entries.is_empty():
 		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 			if page == Page.FRIENDLY and ((key == TouchCode.Pad.DOWN and selected == entries.size() - 1) or \
@@ -233,7 +231,8 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 				target_candidate = entry.duplicate(true)
 				target_candidate["username"] = username
 				target_source = page
-				_request(context, "battle-target", {"username": username})
+				context.network_runtime.switch_after_close(context,
+					_request.bind(context, "battle-target", {"username": username}))
 			context._clear_input()
 
 

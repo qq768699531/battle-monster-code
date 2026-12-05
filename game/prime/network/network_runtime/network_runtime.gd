@@ -365,5 +365,6 @@ func run(context: RefCounted) -> void:
 	context.island_runtime.run(context)
 	context.market_runtime.run(context)
 	mail_runtime.run(context)
-	if context.scene == C.NETWORK and context.window_state == -4:
+	# 请求在旧窗收完后开始；等待回包时 CLOSED 不代表离开网络页。
+	if context.scene == C.NETWORK and context.window_state == -4 and not network_request_pending:
 		context._return_to_title(4)

@@ -36,7 +36,10 @@ func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
 	entry._runtime.battle_zone_runtime.open(entry._runtime, {})
 	entry._runtime.window_state = 4
 	entry._runtime.battle_zone_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
-	assert_true(entry._runtime.network_request_pending, "联网提示叠在战斗区域上")
+	assert_false(entry._runtime.network_request_pending, "战斗区域收窗完成前不发请求")
+	entry._runtime.window_state = -4
+	entry._runtime.network_runtime.run(entry._runtime)
+	assert_true(entry._runtime.network_request_pending)
 	var client := Client.new()
 	add_child_autofree(client)
 	entry._local_service_client = client
@@ -60,14 +63,8 @@ func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
 		JSON.stringify({"username": "rival", "team": [], "own": own, "opponent": rival}).to_utf8_buffer(),
 		entry.next_request)
 	assert_eq(busy_changes, [true, false])
-	assert_true(BusyOverlay.is_busy(), "战斗区域收窗期间保持提示，避免露出旧页面")
-	assert_eq(entry._runtime.window_state, -1)
-	entry._finish_network_transition()
-	assert_true(BusyOverlay.is_busy(), "收窗未完成不能结束提示")
-	entry._runtime.window_state = -4
-	entry._runtime.network_runtime.run(entry._runtime)
 	assert_eq(entry._runtime.battle_zone_runtime.page, entry._runtime.battle_zone_runtime.Page.TARGET)
-	entry._finish_network_transition()
+	assert_eq(entry._runtime.window_state, 1, "回包直接打开目标页面")
 	assert_false(BusyOverlay.is_busy())
 	entry.free()
 

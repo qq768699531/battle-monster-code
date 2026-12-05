@@ -202,11 +202,11 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 		1:
 			# 随机访问：先取候选列表，回包里随机挑一个再请求它的资料（原生发
 			# `Net_unknown_3REQUEST("0000", 0, 0)`，由服务器挑）。
-			_send(context, "island-random")
+			context.network_runtime.switch_after_close(context, _send.bind(context, "island-random"))
 		2:
-			_send(context, "island-favorites")
+			context.network_runtime.switch_after_close(context, _send.bind(context, "island-favorites"))
 		3:
-			_send(context, "island-logs")
+			context.network_runtime.switch_after_close(context, _send.bind(context, "island-logs"))
 
 
 ## 目标资料页：OK 开进岛确认（324），48 在随机访问来的目标上开加喜欢确认（317）。
@@ -249,7 +249,8 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 			favorites.size())
 		context._clear_input()
 	elif key == TouchCode.Key.OK:
-		_open_target(context, favorites[favorite_selected], Origin.FAVORITE)
+		context.network_runtime.switch_after_close(context,
+			_open_target.bind(context, favorites[favorite_selected], Origin.FAVORITE))
 	elif key == Layout.PanelKey.MIDDLE:
 		_ask(context, Msg.Id.ISLAND_FAVORITE_REMOVE_CONFIRM, Action.FAVORITE_DELETE,
 			str(favorites[favorite_selected].get("id", "")))
@@ -379,7 +380,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 	var ok := status >= 200 and status < 300
 	if not ok and operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]:
 		pending_error = _error_payload(payload)
-		context.window_state = 1
+		if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+			context.window_state = 1
 		return
 	match operation:
 		"island-entry":
@@ -391,7 +393,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			var candidates: Variant = _entries(payload.get("islands"))
 			if candidates == null:
 				pending_error = {"message": "未知岛列表响应格式无效。"}
-				context.window_state = 1
+				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+					context.window_state = 1
 				return
 			if candidates.is_empty():
 				notices.append(Msg.Id.ISLAND_NOT_REGISTERED)
@@ -442,7 +445,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			var entries: Variant = _entries(payload.get("favorites"))
 			if entries == null:
 				pending_error = {"message": "未知岛列表响应格式无效。"}
-				context.window_state = 1
+				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+					context.window_state = 1
 				return
 			favorites = entries
 			favorite_selected = 0
@@ -451,12 +455,14 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			var entries: Variant = _entries(payload.get("logs"))
 			if entries == null:
 				pending_error = {"message": "未知岛列表响应格式无效。"}
-				context.window_state = 1
+				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
+					context.window_state = 1
 				return
 			log_entries = entries
 			log_selected = 0
 			_change_page(context, Page.LOG)
-	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY:
+	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY and \
+			(context.window_state != Layout.WINDOW_PHASE.CLOSED or pending_error.is_empty()):
 		context.window_state = 1
 
 

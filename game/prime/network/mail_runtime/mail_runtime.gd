@@ -178,9 +178,9 @@ func dispatch(context: RefCounted, key: int) -> bool:
 			gift_cost = ""
 			if kind == 3:
 				selected = 0
-				_send(context, "mail-list")
+				context.network_runtime.switch_after_close(context, _send.bind(context, "mail-list"))
 			elif kind == 2:
-				_send(context, "mail-present")
+				context.network_runtime.switch_after_close(context, _send.bind(context, "mail-present"))
 			else:
 				_change_page(context, Page.FORM)
 				form_focus = 0

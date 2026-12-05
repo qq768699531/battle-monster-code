@@ -37,7 +37,8 @@ func _context() -> RefCounted:
 func _finish_mail_close(context: RefCounted) -> void:
 	if context.network_runtime._after_window_close.is_valid():
 		context.advance_phases(0.25)
-		context.tick(0.0)
+		var result: Dictionary = context.tick(0.0)
+		context._pending_effects.append_array(result.effects)
 
 
 func _dispatch(mail: RefCounted, context: RefCounted, key: int) -> void:
@@ -460,12 +461,14 @@ func test_mail_list_response_opens_inbox_with_transition() -> void:
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.selected = 3
 	context._dispatch_key(TouchCode.Key.OK)
+	assert_eq(mail.page, Mail.Page.HOME)
+	assert_eq(context.window_state, -1)
+	assert_false(context.network_request_pending)
+	_finish_mail_close(context)
+	assert_true(context.network_request_pending)
 	context.network_runtime.complete_network_request(context, "mail-list", 200,
 		{"messages": [{"id": "cccccccccccccccc", "from": "01112345678",
 			"gift": {"kind": "money", "amount": 42}}]})
-	assert_eq(mail.page, Mail.Page.HOME)
-	assert_eq(context.window_state, -1)
-	_finish_mail_close(context)
 	assert_eq(mail.page, Mail.Page.INBOX)
 	assert_eq(context.window_state, 1)
 	context._dispatch_key(TouchCode.Key.OK)
@@ -606,6 +609,7 @@ func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	view.region_pressed.connect(func(key: int, _repeats: int) -> void: context._dispatch_key(key))
 	mail.selected = 2
 	context._dispatch_key(TouchCode.Key.OK)
+	_finish_mail_close(context)
 	context.network_runtime.complete_network_request(context, "mail-present", 200,
 		{"day": "2026-203", "available": true, "gift": {"kind": "item", "id": 1003, "quantity": 10}})
 	_finish_mail_close(context)
