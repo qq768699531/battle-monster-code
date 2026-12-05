@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Scene = preload("res://game/field/encounters/encounter_transition/encounter_transition.tscn")
+const TitleScene = preload("res://game/field/runtime/title/title.tscn")
 
 
 func test_encounter_interpolates_between_native_samples() -> void:
@@ -13,6 +14,29 @@ func test_encounter_interpolates_between_native_samples() -> void:
 	view.timeline.advance(0.2)
 	assert_almost_eq(view.shade.color.a, 0.375, 0.001, "渐黑在采样点之间连续变化")
 	assert_false(view.hero_visual.visible, "原有显隐时机不变")
+
+
+func test_title_motion_interpolates_between_samples() -> void:
+	var state := TitleScene.get_state()
+	var player_index := state.get_node_count() - 1
+	var libraries: Dictionary = state.get_node_property_value(player_index, 0)
+	var library: AnimationLibrary = libraries[&""]
+	var animation := library.get_animation(&"action_005")
+	var positions := {
+		"Frame003:transform": -141.0,
+		"Frame004:transform": 21.0,
+		"Frame005:transform": 17.0,
+		"Frame006:transform": 144.0,
+	}
+	for path: String in positions:
+		var track := animation.find_track(NodePath(path), Animation.TYPE_VALUE)
+		assert_eq(animation.value_track_get_update_mode(track), Animation.UPDATE_CONTINUOUS)
+		var transform: Transform2D = animation.value_track_interpolate(track, 0.075)
+		assert_almost_eq(transform.origin.x, positions[path], 0.001, path)
+	var fade := animation.find_track(^"Frame007:modulate", Animation.TYPE_VALUE)
+	assert_eq(animation.value_track_get_update_mode(fade), Animation.UPDATE_CONTINUOUS)
+	var color: Color = animation.value_track_interpolate(fade, 0.275)
+	assert_almost_eq(color.a, 0.34375, 0.001, "艺术字淡入连续变化")
 
 
 func test_ready_moves_and_fades_linearly() -> void:

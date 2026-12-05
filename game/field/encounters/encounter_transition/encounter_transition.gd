@@ -6,7 +6,7 @@ extends Control
 ## `Battle_Ready_mPaint` 用 5 帧把黑幕 alpha 从 256 收到 0（就是「淡出战斗准备动画」），
 ## 同时 BATTLE／MONSTER 两个图案每帧右移 10px；`Battle_Ready_mRun` 在
 ## `run_counter > 5` 才切 `BATTLE_STATE_BASIC` 正式开打。
-## 场景 Timeline 是唯一时钟：缩放、遮罩、退场位移和透明度连续线性插值，
+## 场景 Timeline 驱动子动画：缩放、遮罩、艺术字进场及退场位移和透明度连续线性插值，
 ## 保留原生采样点与两段时长；可见性、精灵帧序列和音效触发仍是离散事件。
 
 signal battle_ready
