@@ -402,10 +402,14 @@ func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
 			shifts.get(index, null), motion if motion is Vector4 else Vector4.ZERO,
 			command_target)
 		display.sync_motion()
+		_present_beams(display.battle_pose, pose_state, _balls[index],
+			actor_render_position(index))
 	for index in mini(auxiliary.size(), $Effects.get_child_count()):
 		var clone: Node = $Effects.get_child(index)
 		if clone.visible:
 			clone.position = _clone_position(_balls, auxiliary[index])
+			_present_beams(clone, auxiliary[index], _balls[int(auxiliary[index].origin)],
+				clone.position)
 
 
 ## 阵亡换墓碑的时序：`Ball_stdHP` 在命中帧就把血扣到 0，但攻击动作要等
@@ -443,6 +447,7 @@ func present(balls: Array, poses: Array[Dictionary],
 				shifts.get(index, null),
 				motion if motion is Vector4 else Vector4.ZERO, command_target)
 			display.sync_motion()
+			_present_beams(display.battle_pose, pose_state, shown, actor_render_position(index))
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):
@@ -462,6 +467,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		var fresh: bool = pooled.get_meta(CLONE_KEY, "") != key
 		pooled.set_meta(CLONE_KEY, key)
 		pooled.present(balls[acting_actor], int(aux.action), 1.0, true, fresh)
+		_present_beams(pooled, aux, balls[int(aux.origin)], pooled.position)
 	_show_popups(popups, balls)
 	_show_capture_effect(effect, balls)
 	_show_action_effects(flashes, balls)
@@ -680,6 +686,13 @@ func actor_render_position(index: int) -> Vector2:
 ## 所以这里读渲染后的实际位置，不能重算后移量。
 func actor_shift(index: int) -> Vector2:
 	return _actors[index].get_node("Pose").position
+
+
+func _present_beams(pose: Control, state: Dictionary, ball: Dictionary, origin: Vector2) -> void:
+	var beams: Dictionary = state.get("beams", {})
+	pose.present_beams(beams, origin,
+		not beams.is_empty() and int(ball.direction) == BattleSide.Code.PLAYER, size.x,
+		int(state.get("counter", state.get("frame", 0))))
 
 
 func actor_idle_return_shift(index: int, ball: Dictionary) -> Vector2:

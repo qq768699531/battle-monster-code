@@ -11,6 +11,99 @@ const AniAction = preload("res://engine/anim/ani_action/ani_action.gd")
 ## 原生 `Battle_Monster_procPosition` 的 a4：code 0／1／2 → 160／17／0。
 const TARGET_DISTANCES := [0.0, 17.0, 160.0]
 const SAMPLES := ["mon2/m_b_000_1", "mon2/m_b_049_1", "mon2/m_b_062_1", "mon2/m_b_086_1"]
+const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const Battle = preload("res://game/battle/combat/battle.gd")
+
+
+func test_remote_attack_displays_its_projectile() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for actor in [0, 3]:
+		var enemy: Dictionary = Battle.make_ball(catalog,
+			[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var party: Dictionary = Battle.make_ball(catalog,
+			[35, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+		var battle = Battle.new([enemy, {}, {}], [party, {}, {}],
+			func(_limit: int) -> int: return 0)
+		var view: Control = BattleScene.instantiate()
+		add_child_autofree(view)
+		assert_true(view.start(battle, null, AssetCatalog))
+		battle.actor = actor
+		view._display_balls = battle.presentation_balls()
+		view._action.reset_poses(battle.balls)
+		view._refresh_display()
+		view._run("attack", 3 if actor == 0 else 0)
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 2.0)
+		var field: Control = view.get_node("Field")
+		var projectile: Control = field.get_node("Effects").get_child(0)
+		projectile.monster.set_manual(true)
+		assert_true(projectile.is_visible_in_tree(), "炽影第 2 帧创建远程特效")
+		assert_eq(projectile.monster.playback_state().action, AniAction.Clip.CLONE_A)
+		assert_gt(projectile.monster.visible_sprites().size(), 0, "远程特效应有可见图层")
+		for sprite: Sprite2D in projectile.monster.visible_sprites():
+			assert_false(sprite.texture.get_image().is_invisible(),
+				"特效图层的图集区域不能全透明")
+		var fills: Array[Dictionary] = projectile.beam_effect.rectangles()
+		assert_gt(fills.size(), 0, "不能只画 ANI 小段贴图，必须补绘原版光柱")
+		var bounds: Rect2 = fills[0].rect
+		for fill: Dictionary in fills:
+			bounds = bounds.merge(fill.rect)
+		var screen := Rect2(bounds.position + projectile.position, bounds.size)
+		assert_gt(screen.size.x, 100.0, "炽影光柱应延伸至屏幕边缘，而不是十几像素的小段")
+		assert_eq(screen.size.y, 3.0, "原版第 0 帧为 3 像素高的色带")
+		var strip: Sprite2D = projectile.monster.visible_sprites()[0]
+		var strip_bounds: Rect2 = projectile.get_global_transform().affine_inverse() \
+			* strip.global_transform * strip.get_rect()
+		assert_eq(bounds.position.y, strip_bounds.position.y, "光柱与 ANI 末端色带必须齐平")
+		assert_almost_eq(screen.position.x if actor == 3 else screen.end.x,
+			0.0 if actor == 3 else field.size.x, 0.001)
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		fills = projectile.beam_effect.rectangles()
+		bounds = fills[0].rect
+		for fill: Dictionary in fills:
+			bounds = bounds.merge(fill.rect)
+		assert_eq(bounds.size.y, strip_bounds.size.y, "ANI 暂停时，光柱不能由战斗步骤独自换帧")
+		for frame in range(1, 4):
+			projectile.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (1.5 if frame == 1 else 1.0))
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			fills = projectile.beam_effect.rectangles()
+			bounds = fills[0].rect
+			for fill: Dictionary in fills:
+				bounds = bounds.merge(fill.rect)
+			strip = projectile.monster.visible_sprites()[0]
+			strip_bounds = projectile.get_global_transform().affine_inverse() \
+				* strip.global_transform * strip.get_rect()
+			assert_eq(bounds.position.y, strip_bounds.position.y, "光柱与端点共用 ANI 帧")
+			assert_eq(bounds.size.y, strip_bounds.size.y, "光柱粗细不能抢跑或滞后")
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 3.0)
+		assert_false(projectile.visible, "分身播放结束后光柱随之消失")
+
+
+func test_body_animation_can_draw_its_own_beam() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog,
+		[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog,
+		[42, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, {}, {}],
+		func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	view._run("skill", 0)
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 8.0)
+	var field: Control = view.get_node("Field")
+	var pose = field._actors[3].battle_pose
+	pose.monster.set_manual(true)
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 8.5)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var fills: Array[Dictionary] = pose.beam_effect.rectangles()
+	assert_gt(fills.size(), 0, "物种 42 的光柱由本体技能第 8 帧发出，不依赖分身")
 
 
 func test_battle_scenes_carry_motion_tracks() -> void:

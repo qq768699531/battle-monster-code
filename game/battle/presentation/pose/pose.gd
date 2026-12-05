@@ -3,12 +3,54 @@ extends Control
 ## 不改物种或数值；`Object_drawCOPY` 在替身缺少请求动作时回退到待机。
 ## 回槽时将 ANI 首个可见图层（地面阴影）的横向锚点差移交给场地位移，
 ## 避免攻击／技能图层的整体平移在切待机时丢失；不按整段 bounds 对齐（其中含技能特效）。
+## 光柱在 ANI 的 AnimationPlayer 更新后采样同一显示帧，并与该帧端点色带的实际矩形衔接；
+## 不另设时钟，也不按物种添加坐标补偿。战斗步骤只提供跨循环的计数与整段绘制资源。
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const BeamEffect = preload("res://engine/anim/beam_effect/beam_effect.gd")
 
 @export var actor_scale := 1.0
 
-@onready var monster: Node2D = $Monster
+@onready var monster: MonsterAnimation = $Monster
+@onready var beam_effect: BeamEffect = $Beam
+
+var _beam_frames: Dictionary = {}
+var _beam_origin := Vector2.ZERO
+var _beam_to_left := false
+var _beam_viewport_width := 0.0
+var _beam_counter := 0
+
+
+func present_beams(frames: Dictionary, origin: Vector2, to_left: bool,
+		viewport_width: float, counter: int = 0) -> void:
+	_beam_frames = frames
+	_beam_origin = origin
+	_beam_to_left = to_left
+	_beam_viewport_width = viewport_width
+	_beam_counter = counter
+	_refresh_beams()
+
+
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and not _beam_frames.is_empty():
+		_refresh_beams()
+
+
+func _refresh_beams() -> void:
+	var profiles: Array = []
+	var endcaps: Array[Rect2] = []
+	if not _beam_frames.is_empty():
+		var count := monster.frame_count(int(monster.playback_state().action))
+		var frame := monster.frame_index()
+		var cycle := floori(float(_beam_counter) / count)
+		# 战斗步骤可能已跨循环，ANI 的末帧却还没回卷（浮点关键帧边界）。
+		if frame > _beam_counter % count:
+			cycle = maxi(0, cycle - 1)
+		profiles = _beam_frames.get(str(cycle * count + frame), [])
+		var local := get_global_transform().affine_inverse()
+		for sprite: Sprite2D in monster.visible_sprites():
+			endcaps.append(local * sprite.global_transform * sprite.get_rect())
+	beam_effect.present(profiles, _beam_origin, _beam_to_left, _beam_viewport_width, endcaps)
 
 
 func idle_return_shift(ball: Dictionary) -> Vector2:

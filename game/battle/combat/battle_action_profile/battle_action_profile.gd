@@ -22,6 +22,14 @@ static func segments(species_id: int, skill: bool) -> Array:
 	return BattleSpeciesTable.segments(species_id, skill)
 
 
+static func draw_frames(species_id: int, action: int, frame: int) -> Array:
+	return BattleSpeciesTable.draw_frames(species_id, action, frame)
+
+
+static func draw_animation_frames(species_id: int, action: int) -> Dictionary:
+	return BattleSpeciesTable.draw_animation_frames(species_id, action)
+
+
 ## `Battle_Monster_00NN_procSkill` 的返回值：技能附带的状态码（0 表示只结算伤害）。
 static func status(species_id: int) -> int:
 	return BattleSpeciesTable.status(species_id)

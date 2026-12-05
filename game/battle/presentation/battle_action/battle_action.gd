@@ -19,6 +19,8 @@ extends Node
 ## 宿主约定：`display` 数组由宿主持有、本模块就地改它的血／速度／状态／朝向（同一个数组对象），
 ## 所以宿主在行动期间读到的就是本帧的显示状态；`notes` 只给「该推哪条提示」的语义事件，
 ## 文案与文本资源仍归宿主。
+## `procDraw` 的附加光柱不在 ANI 图层里：`beams` 按本体／分身自己的动作和绝对帧号
+## 从物种资源取出，场地交给通用色带组件；不能仅播放 ANI 的光柱末端贴图。
 
 signal stepped
 signal finished
@@ -329,6 +331,7 @@ func _apply_step(step: Dictionary) -> void:
 	var counter := int(step.get("counter", current_step))
 	poses[actor] = {"action": action, "frame": int(step.frame), "counter": counter,
 		"looped": bool(step.get("looped", action == AniAction.Clip.IDLE)),
+		"beams": _draw_at(actor, action),
 		"motion": _motion_at(actor, action, counter)}
 	if step.has("statuses"):
 		_display[actor].statuses = step["statuses"].duplicate(true)
@@ -336,6 +339,7 @@ func _apply_step(step: Dictionary) -> void:
 	for entry: Dictionary in auxiliary:
 		entry["motion"] = _placement_at(int(entry.get("origin", -1)),
 			int(entry.get("action", 0)), int(entry.get("frame", 0)))
+		entry["beams"] = _draw_at(int(entry.origin), int(entry.action))
 	popups.clear()
 	for hit: Dictionary in step.hits:
 		_apply_hit(hit)
@@ -442,6 +446,11 @@ func _motion_at(index: int, action: int, counter: int) -> Vector4:
 	# 轨道里的 `w` 是作者写的追加位移（幅值，两边共用），与冲刺一样按方向取符号。
 	var sign := -1.0 if int(ball.direction) == BattleSide.Code.PLAYER else 1.0
 	return Vector4(value.x, value.y, value.z, (dash + value.w) * sign)
+
+
+func _draw_at(index: int, action: int) -> Dictionary:
+	var ball := _ball_at(index)
+	return {} if ball.is_empty() else BattleActionProfile.draw_animation_frames(int(ball.species), action)
 
 
 ## 只取定位（不含冲刺）：分身用——它的冲刺已经由模型算在 `aux["offset"]` 里了。

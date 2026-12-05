@@ -4,7 +4,7 @@ class_name BattleSpeciesTable
 ## 什么时候生成分身、动作音效及技能附带什么状态码。
 ##
 ## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`／
-## `_procTarget`），由解包仓库的 `tools\export_battle_species.py` 生成：
+## `_procTarget`／`_procDraw`），由解包仓库的 `tools\export_battle_species.py` 生成：
 ##
 ##     species = {
 ##       6: {"attack": [segment], "skill": [segment], "status": 0,
@@ -26,6 +26,8 @@ class_name BattleSpeciesTable
 ## 附哪个状态、取哪个受方被动做反弹）；符号化的物种取该物种 `_procSkill` 的返回值。
 ## 命中记录的 `sound` 只在原生伤害／状态处理返回成功时播放；`miss_sound` 表示
 ## 调用经 `Battle_dmg1SKILL`／`Battle_dmg2SKILL` 包装，失败时播放 138。
+## `draw` 按 ANI 动作号／动作内绝对帧号保存 `procDraw` 的光柱参数；`draw_awakened`
+## 只保存与基础形态不同的觉醒配置。绘制组件只接收这些数据，不按物种分支。
 
 ## 觉醒／进化物种号在基础物种号上加 1000（`Ball_stdFeel` 的 `definition_id += 1000`），
 ## 这些变体共用基础物种的动作回调（`Battle_Monster_00NN_procCurr`），所以查表时取模。
@@ -72,6 +74,17 @@ static func has(species_id: int) -> bool:
 
 static func key(species_id: int) -> int:
 	return species_id % VARIANT_OFFSET
+
+
+static func draw_frames(species_id: int, action: int, frame: int) -> Array:
+	return draw_animation_frames(species_id, action).get(str(frame), [])
+
+
+static func draw_animation_frames(species_id: int, action: int) -> Dictionary:
+	var entry := record(species_id)
+	var draw: Dictionary = entry.get("draw_awakened", {}) \
+		if species_id >= VARIANT_OFFSET and entry.has("draw_awakened") else entry.get("draw", {})
+	return draw.get(str(action), {})
 
 
 func skill_configuration_error() -> String:
