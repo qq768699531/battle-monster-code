@@ -12,6 +12,7 @@ const PrimeContext = preload("res://game/prime/title/prime_title_runtime/prime_t
 const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.tscn")
 const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.tscn")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
 
@@ -38,6 +39,18 @@ func test_battle_zone_home_panel_and_record_units() -> void:
 		[AssetCatalog.text_message(Msg.SOURCE, Msg.Id.BATTLE_ZONE_WIN_UNIT),
 			AssetCatalog.text_message(Msg.SOURCE, Msg.Id.BATTLE_ZONE_LOSS_UNIT),
 			true, true, Color("#fdc217")], "胜负单位使用原文，败场单位为黄色")
+	var frame = load("res://engine/ui/window_transition/window_transition.tscn").instantiate()
+	add_child_autofree(frame)
+	frame.window_size = Vector2i(228, 212)
+	frame.present_timed_phase(WindowPhase.BAR, 0.5)
+	view.set_window_frame(frame, 0.75)
+	view.present({"scene": 15, "window_state": WindowPhase.BAR, "network_battle_zone": true})
+	assert_true(view.visible)
+	assert_true(view.statistics_panel.get_parent().get_parent().clip_contents)
+	assert_almost_eq(view.statistics_panel.get_parent().get_parent().get_global_rect().end.y,
+		frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
+	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30))
+	assert_almost_eq(view.modulate.a, 0.75, 0.001)
 
 
 func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
@@ -55,6 +68,19 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	view.present(paint)
 	assert_true(view.visible)
 	assert_eq(view.regions(paint).size(), 6, "行、上下箭头及 OK／FRIEND／BACK")
+	var clip: Control = view.get_node("Bounds/BodyClip")
+	var body: Control = clip.get_node("Body")
+	var original_size := body.size
+	for phase in [WindowPhase.BAR, WindowPhase.CLOSING_BAR]:
+		paint.window_state = phase
+		paint.window_phase_fraction = 0.5
+		view.present(paint)
+		var frame: Control = view.get_node("Frame")
+		assert_true(clip.clip_contents)
+		assert_almost_eq(clip.get_global_rect().end.y,
+			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
+		assert_eq(body.size, original_size)
+		assert_eq(view.get_node("Bounds/Back").get_parent(), view.get_node("Bounds"))
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "rival")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,
