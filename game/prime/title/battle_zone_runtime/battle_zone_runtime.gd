@@ -25,6 +25,7 @@ var own_username := ""
 var modal_id := 0
 var modal_action := ""
 var modal_subject := ""
+var _modal_confirmed := false
 var pending_friend := ""
 var friend_input := false
 var friend_name := ""
@@ -50,6 +51,7 @@ func open(context: RefCounted, payload: Dictionary) -> void:
 	modal_id = 0
 	modal_action = ""
 	modal_subject = ""
+	_modal_confirmed = false
 	pending_friend = ""
 	friend_input = false
 	friend_name = ""
@@ -80,6 +82,10 @@ func _update_challenge_status() -> void:
 
 func run(context: RefCounted) -> void:
 	if context.modal_state == -4:
+		if _modal_confirmed:
+			_modal_confirmed = false
+			pending_friend = modal_subject
+			_request(context, modal_action, {"username": modal_subject})
 		modal_id = 0
 		modal_action = ""
 		modal_subject = ""
@@ -113,9 +119,8 @@ func dispatch_modal(context: RefCounted, key: int) -> void:
 		context.modal_selection = 1 - int(context.modal_selection)
 	elif key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 		context.modal_state = -1
-		if key == TouchCode.Key.OK and context.modal_selection == 0:
-			pending_friend = modal_subject
-			_request(context, modal_action, {"username": modal_subject})
+		# 与邮箱相同，只记录答案；run 消费通用 Box2 播放器的关闭完成相位再请求。
+		_modal_confirmed = key == TouchCode.Key.OK and context.modal_selection == 0
 	context._clear_input()
 
 
@@ -129,6 +134,7 @@ func _ask_friend(context: RefCounted, action: String, username: String) -> void:
 	modal_id = 278 if action == "battle-friend-delete" else 271
 	modal_action = action
 	modal_subject = username
+	_modal_confirmed = false
 	context.modal_selection = 1 if action == "battle-friend-delete" else 0
 	context.modal_state = 1
 	context._clear_input()

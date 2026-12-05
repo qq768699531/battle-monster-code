@@ -574,7 +574,7 @@ func _apply_effects(effects: Array) -> void:
 			"local-service-request":
 				_begin_local_service_action(effect)
 			"local-service-detail-action":
-				if effect.action.get("kind") == "buy-market":
+				if effect.action.get("kind") == "market-buy":
 					_begin_local_service_action({"action": "market-buy",
 						"slot": _runtime.save_slot_selected, "id": effect.action.get("id", ""),
 						"price": effect.action.get("price", 0), "detail": true})
@@ -826,8 +826,7 @@ func _market_fail(message: String) -> void:
 		_pending_local_action = {"action": "network-time", "slot": slot}
 		_on_local_service_response("network-time", 0, {"error": "market_recovery", "message": message})
 		return
-	var operation := "buy-market" if _pending_local_action.get("detail", false) else \
-		str(_pending_local_action.get("action", "market"))
+	var operation := str(_pending_local_action.get("action", "market"))
 	_on_local_service_response(operation, 0, {"error": "market_transaction", "message": message})
 
 

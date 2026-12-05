@@ -332,9 +332,9 @@ func test_battle_friend_confirmation_and_refresh() -> void:
 	assert_eq(zone.modal_id, 271)
 	context.modal_state = 4
 	zone.dispatch_modal(context, TouchCode.Key.OK)
-	assert_eq(context._pending_effects.back().action, "battle-friend-add")
 	context.modal_state = -4
 	zone.run(context)
+	assert_eq(context._pending_effects.back().action, "battle-friend-add")
 	assert_true(zone.complete(context, "battle-friend-add", {"friends": ["other"]}))
 	assert_eq(context.warning_kind, 1)
 	context.warning_kind = 0
@@ -347,9 +347,9 @@ func test_battle_friend_confirmation_and_refresh() -> void:
 	context.modal_state = 4
 	zone.dispatch_modal(context, TouchCode.Pad.LEFT)
 	zone.dispatch_modal(context, TouchCode.Key.OK)
-	assert_eq(context._pending_effects.back().action, "battle-friend-delete")
 	context.modal_state = -4
 	zone.run(context)
+	assert_eq(context._pending_effects.back().action, "battle-friend-delete")
 	assert_true(zone.complete(context, "battle-friend-delete", {"friends": []}))
 	assert_eq(context._pending_effects.back().action, "battle-friendly")
 
@@ -367,6 +367,8 @@ func test_friend_account_input_opens_confirmation() -> void:
 	assert_eq(zone.modal_id, 271)
 	context.modal_state = 4
 	zone.dispatch_modal(context, TouchCode.Key.OK)
+	context.modal_state = -4
+	zone.run(context)
 	assert_eq(context._pending_effects.back().username, "player_123")
 
 

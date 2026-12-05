@@ -183,17 +183,22 @@ func test_screen_confirm_opens_payment_then_buys() -> void:
 	host.add_child(screen)
 	host.selected_network_index = 2
 	screen._confirm()
-	var confirm: Control = screen.get_node("Confirm")
+	var confirm: Box = screen.get_node("Confirm")
 	assert_true(confirm.visible and confirm.selection() == 1,
 		"先开付款确认窗，光标默认落在「否」")
 	confirm.set_selection(0)
-	confirm.get_node("WindowFrame/AnimationPlayer").advance(1.0)
+	confirm.window.advance_transition(1.0)
 	confirm.accept()
-	assert_eq(host.bought.size(), 1, "选「是」才下这一单")
-	assert_eq(int(host.bought[0]["id"]), int(screen._offers[2]["id"]), "买的是光标那一格")
+	assert_true(host.bought.is_empty(), "选「是」只收框，收完才下单")
+	screen._confirm()
+	screen.handle_key("Enter")
+	confirm.window.advance_transition(0.02)
+	assert_true(host.bought.is_empty(), "关闭期间不能重开确认或提前下单")
 	# 付款窗先播完收窗动画，再开「购买完毕」——手动步进这一段。
-	confirm.get_node("WindowFrame/AnimationPlayer").advance(1.0)
+	confirm.window.advance_transition(1.0)
 	await get_tree().process_frame
+	assert_eq(host.bought.size(), 1)
+	assert_eq(int(host.bought[0]["id"]), int(screen._offers[2]["id"]), "买的是光标那一格")
 	assert_eq(confirm.form(), Box.Form.OK, "付款后换「购买完毕」的确定页")
 ## 货架上限 = 商品数（34 件时就到 34），35／36 格越界画 X；越界格仍然可以被光标停上去。
 func test_offer_grid_capacity_is_the_offer_count() -> void:

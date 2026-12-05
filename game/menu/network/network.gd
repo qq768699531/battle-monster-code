@@ -72,6 +72,8 @@ func _on_offer_activated(_index: int) -> void:
 ## 「现在无法购买」），再 `Game_Cash_init(cash_tag, focus)` 开付款确认窗（标题 567「确认支付」，
 ## 正文现金档 568、其余 570，光标初值 1 = 「否」）。
 func _confirm() -> void:
+	if $Confirm.visible:
+		return
 	if host.selected_network_index >= _offers.size():
 		host._render_content()
 		return
@@ -80,10 +82,6 @@ func _confirm() -> void:
 		host.notice = host._menu_text(Msg.Id.NET_CANNOT_BUY)
 		host._render_content()
 		return
-	if $Confirm.is_transitioning():
-		# 上一单的收窗动画还没播完：先落回稳态，否则那次 transition_finished 会把刚开的新窗
-		# 顺手隐藏（表现为付款窗一闪而过、购买完毕窗瞬间消失）。
-		$Confirm.stop_transition()
 	_paying = offer
 	var body: String = host._menu_text(Msg.Id.NET_CONFIRM_BUY if int(offer.cash_tag) <= 3 \
 		else Msg.Id.NET_CONFIRM_PAY_AGAIN)
@@ -92,7 +90,7 @@ func _confirm() -> void:
 	$Confirm.open_window()
 
 
-## 付款窗的结果：选「是」 → 收窗、入包，收窗动画播完后再开「购买完毕」；选「否」 → 关窗回货架。
+## 付款窗的结果：选「是」 → 收窗，收完才入包并开「购买完毕」；选「否」 → 关窗回货架。
 ## 两扇窗是同一个 `confirm_box`，要看到中间的开合动画，就得等上一次收窗的
 ## `transition_finished` 再 `open_window()`（否则只是同一帧里换正文）。
 func _on_payment_choice(accepted: bool) -> void:
@@ -103,11 +101,11 @@ func _on_payment_choice(accepted: bool) -> void:
 		return
 	var offer: Dictionary = _paying
 	_paying = {}
-	var bought: bool = host.buy_network_offer(offer)
 	$Confirm.close_window()
 	await $Confirm.transition_finished
 	if not is_inside_tree() or $Confirm.visible:
 		return
+	var bought: bool = host.buy_network_offer(offer)
 	$Confirm.present_message(host._menu_text(Msg.Id.NET_PURCHASED if bought \
 		else Msg.Id.NET_CANNOT_BUY))
 	$Confirm.show()

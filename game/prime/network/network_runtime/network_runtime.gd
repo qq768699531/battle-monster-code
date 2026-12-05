@@ -91,7 +91,7 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		context._clear_input()
 		return
 	# 精灵市场六页同一套：请求与回包都归 `market_runtime`，宿主只转发。
-	if MarketRuntime.handles(operation):
+	if MarketRuntime.handles(operation) and not (network_detail and operation == "market-buy"):
 		network_detail = false
 		network_result = {}
 		context.market_runtime.complete(context, operation, status,
@@ -168,7 +168,7 @@ func _network_action_for_result(operation: String, payload: Dictionary) -> Dicti
 						and raw_price <= 1_000_000:
 					price = int(raw_price)
 				if price > 0:
-					return {"kind": "buy-market", "id": listing.id,
+					return {"kind": "market-buy", "id": listing.id,
 						"seller": str(listing.get("seller", "")), "price": price}
 	return {}
 
@@ -193,29 +193,26 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 	if _after_window_close.is_valid():
 		return
 	if context.battle_zone_runtime.modal_id != 0:
-		if context.modal_state in [1, 2, 3, 4]:
+		if context.modal_state != 0:
 			context.battle_zone_runtime.dispatch_modal(context, key)
 			return
 		context.battle_zone_runtime.modal_id = 0
-		context.modal_state = 0
 		context.modal_selection = 0
 	# 未知岛的进岛／加喜欢／删喜欢确认框走 Prime 统一模态：开着时整页只认它。
-	# 相位已经不在开合中（`modal_state` 停在负数或 0）时把框整个收掉——只清 `modal_id`
-	# 会让一个负数相位继续被 `dialog_view` 画出来，而那里按存档页的 `slot_substate` 取正文。
+	# 负相位仍是通用 Box2 的关闭动画；保留正文与输入归属直到播放器到 −4、run 收尾。
+	# 只有相位已归零的残留标识可以清理，不能让按键中止播放器或提前操作底层页面。
 	if context.island_runtime.modal_id != 0:
-		if context.modal_state in [1, 2, 3, 4]:
+		if context.modal_state != 0:
 			context.island_runtime.dispatch_modal(context, key)
 			return
 		context.island_runtime.modal_id = 0
-		context.modal_state = 0
 		context.modal_selection = 0
 	# 精灵市场的确认框（296／299／300）走同一扇模态，开着时整页只认它。
 	if context.market_runtime.modal_id != 0:
-		if context.modal_state in [1, 2, 3, 4]:
+		if context.modal_state != 0:
 			context.market_runtime.dispatch_modal(context, key)
 			return
 		context.market_runtime.modal_id = 0
-		context.modal_state = 0
 		context.modal_selection = 0
 	if mail_runtime.modal_action != mail_runtime.ModalAction.NONE:
 		mail_runtime.dispatch_modal(context, key)
@@ -247,12 +244,11 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 		elif key == TouchCode.Key.OK:
 			if network_detail_action.is_empty():
 				dismiss_result(context)
-			elif network_detail_action.kind == "buy-market" and not network_action_confirming:
+			elif network_detail_action.kind == "market-buy" and not network_action_confirming:
 				network_action_confirming = true
 			else:
-				network_request_pending = true
-				context._pending_effects.append({"kind": "local-service-detail-action",
-					"action": network_detail_action.duplicate(true)})
+				switch_after_close(context, _submit_detail_action.bind(context,
+					network_detail_action.duplicate(true)))
 			context._clear_input()
 		return
 	if context.network_battle_zone:
@@ -329,6 +325,13 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 			"action": ["battle-records", "market", "island-entry", "mail"][network_selected],
 			"slot": context.save_slot_selected})
 		context._clear_input()
+
+
+## 详情的最终确认也走旧窗口收完后的提交；快回包不能在关闭途中切换正文或打开警告。
+func _submit_detail_action(context: RefCounted, action: Dictionary) -> void:
+	network_request_pending = true
+	context._pending_effects.append({"kind": "local-service-detail-action", "action": action})
+	context._clear_input()
 
 
 func paint_page(context: RefCounted, paint: Dictionary) -> void:

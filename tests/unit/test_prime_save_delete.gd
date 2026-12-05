@@ -37,6 +37,10 @@ func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
 	_frames(context, 10)
 	_press(context, TouchCode.Pad.LEFT)
 	var effects := _press(context, TouchCode.Key.OK)
+	assert_true(effects.is_empty(), "确认框关闭前不能写盘或覆盖成成功提示")
+	assert_false(context.deletion_pending, "关闭期间只记录答案，尚未发出删除")
+	effects.append_array(_frames(context, 10))
+	assert_eq(effects.size(), 1, "播放器关闭完成后才发出删除请求")
 	context.complete_slot_delete(OK)
 	_frames(context, 10)
 	assert_eq([int(context.modal_state), int(context.slot_substate)], [4, 2],
@@ -52,3 +56,24 @@ func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
 	_press(context, TouchCode.Key.BACK)
 	assert_eq(int(context.window_state), -1, "BACK 关窗而不是重开提示框")
 	assert_eq(effects.size(), 1, "删除只发一次写盘请求")
+
+
+func test_declined_delete_keeps_its_close_animation_and_does_not_write() -> void:
+	for key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		var context: RefCounted = Prime.new()
+		context.scene = C.SAVE_SELECT
+		var slots: Array[bool] = [true, false]
+		context.save_slots = slots
+		context.window_state = 4
+		_press(context, UI.PanelKey.MIDDLE)
+		_frames(context, 10)
+		var effects := _press(context, key)
+		effects.append_array(_frames(context, 2))
+		var phase := int(context.modal_state)
+		context._dispatch_key(TouchCode.Key.OK)
+		context._dispatch_key(TouchCode.Pad.DOWN)
+		assert_eq(int(context.modal_state), phase, "关闭期间不重播或重新接受删除")
+		effects.append_array(_frames(context, 10))
+		assert_true(effects.is_empty(), "否/BACK 不删除槽位")
+		assert_eq([context.modal_state, context.slot_substate, context.save_slot_selected],
+			[0, 0, 0], "收完才恢复槽位输入")

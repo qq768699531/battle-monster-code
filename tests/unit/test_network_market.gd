@@ -89,6 +89,23 @@ func test_menu_moves_between_the_three_entries() -> void:
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "对应自己的挂单列表")
 
 
+func test_detail_purchase_uses_market_buy_and_keeps_detail_response_route() -> void:
+	for status in [200, 409]:
+		var context: RefCounted = Context.new()
+		context.scene = Context.NETWORK
+		context.window_state = 0
+		var network: Object = context.network_runtime
+		var action: Dictionary = network._network_action_for_result("market", {"listings": [
+			{"id": "aaaaaaaaaaaaaaaa", "status": "active", "price": 25}]})
+		assert_eq(action.kind, "market-buy")
+		network.network_detail = true
+		network.network_request_pending = true
+		network.complete_network_request(context, "market-buy", status, {"message": "result"})
+		assert_true(network.network_detail, "详情购买回包仍由详情处理")
+		assert_eq(network.network_result.operation, "market-buy")
+		assert_eq(network.network_result.status, status)
+
+
 func test_failed_queries_preserve_page_and_report_error() -> void:
 	var context := _context(_progress([]))
 	var market: Object = context.market_runtime
@@ -332,6 +349,8 @@ func test_buy_flow_counts_kind_and_purchase() -> void:
 	assert_eq(int(context.modal_selection), 0, "购买确认默认选是")
 	context.advance_phases(0.2)
 	market.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	market.run(context)
 	assert_eq(str(context._pending_effects.back().action), "market-buy", "选「是」发购买请求")
 	assert_eq(int(context._pending_effects.back().price), 300, "购买请求绑定确认过的价格")
 	progress.parameter.moneyBalance = 200
@@ -398,6 +417,8 @@ func test_sell_list_cancel_and_collect() -> void:
 	context.advance_phases(0.2)
 	context.modal_selection = 0
 	market.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	market.run(context)
 	assert_eq(str(context._pending_effects.back().action), "market-cancel", "选「是」发取消请求")
 	progress.monsters.append(_monster(species))
 	market.complete(context, "market-cancel", 200, {"listing": {"id": "aaaaaaaaaaaaaaaa",
@@ -405,8 +426,8 @@ func test_sell_list_cancel_and_collect() -> void:
 	assert_eq(int(progress.monsters.size()), 1, "取消后精灵回球袋")
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "取消后重取列表")
 	# 确认框收完（相位 −4）才清 `modal_id`，与 Prime 每帧 `run()` 的口径一致。
-	context.modal_state = -4
 	market.run(context)
+	context.close_modal_phase()
 	assert_eq(int(market.modal_id), 0, "收框后不再吞键")
 	market.complete(context, "market-mine", 200, {"total": 1, "page": 1, "limit": 6, "listings": [
 		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "seller_id": "01123456789", "price": 80, "status": "sold", "buyer": "other",
@@ -417,6 +438,8 @@ func test_sell_list_cancel_and_collect() -> void:
 	context.advance_phases(0.2)
 	context.modal_selection = 0
 	market.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	market.run(context)
 	assert_eq(str(context._pending_effects.back().action), "market-collect", "发收款请求")
 	progress.parameter.moneyBalance = 80
 	market.complete(context, "market-collect", 200, {"listing": {"id": "bbbbbbbbbbbbbbbb", "price": 80}})

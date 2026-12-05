@@ -196,10 +196,12 @@ func test_my_island_target_and_enter_confirmation() -> void:
 	assert_eq(int(context.modal_selection), 0, "光标默认停在「是」")
 	context.advance_phases(0.2)
 	island.dispatch_modal(context, TouchCode.Key.OK)
+	assert_eq(int(context.modal_state), -1, "确认后开始收框")
+	context.advance_phases(0.2)
+	island.run(context)
 	var effect: Dictionary = context._pending_effects.back()
 	assert_eq(str(effect.action.kind), "island-visit", "选「是」发进岛请求")
 	assert_eq(str(effect.action.id), MY_ID, "进岛请求带的是编号")
-	assert_eq(int(context.modal_state), -1, "确认后开始收框")
 
 
 ## 进岛回包：把访问计数刷新回来，并请求宿主落到未知岛地图（原生 map 97 / tile 15,13）。
@@ -249,6 +251,8 @@ func test_favorite_list_opens_target_and_confirms_delete() -> void:
 	assert_eq(int(island.modal_id), Msg.Id.ISLAND_FAVORITE_REMOVE_CONFIRM, "48 开 318 删除确认")
 	context.advance_phases(0.2)
 	island.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	island.run(context)
 	assert_eq(str(context._pending_effects.back().action.kind), "island-favorite-delete",
 		"选「是」发删除请求")
 	assert_eq(str(context._pending_effects.back().action.id), THEIR_ID, "删的是选中那条的编号")
@@ -268,6 +272,8 @@ func test_log_page_uses_the_48_key_only() -> void:
 	assert_eq(int(island.modal_id), Msg.Id.ISLAND_FAVORITE_CONFIRM, "48 开 317 加喜欢确认")
 	context.advance_phases(0.2)
 	island.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	island.run(context)
 	assert_eq(str(context._pending_effects.back().action.kind), "island-favorite-add",
 		"选「是」发加喜欢请求")
 	assert_eq(str(context._pending_effects.back().action.id), THEIR_ID, "加的是选中那条的编号")
@@ -362,17 +368,17 @@ func test_favorite_input_rejects_empty_invalid_and_self() -> void:
 
 
 ## 模态相位已经停了（例如进岛后 Prime 不再 tick）时不能把键永远吃掉：路由会把这个框丢掉，
-## 下一次按键回到正常派发。这是「进岛后整屏按键都没反应」那类卡死的兜底判断。
+## 相位已经归零的残留标识才允许清理；负相位由通用播放器继续关闭。
 func test_stale_modal_does_not_swallow_every_key() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = 15
 	context.network_menu_open = true
 	context.network_selected = 0
 	context.island_runtime.modal_id = Msg.Id.ISLAND_ENTER_CONFIRM
-	context.modal_state = -1
+	context.modal_state = 0
 	context.network_runtime._dispatch_network_key(context, TouchCode.Pad.DOWN)
-	assert_eq(int(context.island_runtime.modal_id), 0, "相位不在开合中的框被丢掉")
-	assert_eq(int(context.modal_state), 0, "相位也归零（否则渲染层会拿负数去画框）")
+	assert_eq(int(context.island_runtime.modal_id), 0, "已经隐藏的框清掉残留标识")
+	assert_eq(int(context.modal_state), 0)
 	assert_eq(int(context.network_selected), 1, "同一次按键继续交给网络菜单")
 
 

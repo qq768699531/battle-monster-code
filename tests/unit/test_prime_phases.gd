@@ -79,6 +79,48 @@ func test_modal_and_warning_are_independent_and_cancelable() -> void:
 	assert_eq(context.warning_state, 4)
 
 
+func test_notice_confirm_close_cannot_be_restarted_by_keys() -> void:
+	for scene in [Context.PRESENT, Context.ZONE]:
+		var context: RefCounted = Context.new()
+		context.scene = scene
+		context._notices[scene] = context.view.notice_resource(scene)
+		context.window_state = 4
+		context._dispatch_key(TouchCode.Key.OK)
+		context.advance_phases(0.2)
+		context._dispatch_key(TouchCode.Key.BACK)
+		context.advance_phases(0.06)
+		var phase := int(context.modal_state)
+		for key in [TouchCode.Key.BACK, TouchCode.Key.OK, TouchCode.Pad.RIGHT]:
+			context._dispatch_key(key)
+		assert_eq(int(context.modal_state), phase, "提示确认收框中不重新请求 −1")
+		context.advance_phases(0.2)
+		context.tick(0.0)
+		assert_eq(int(context.modal_state), 0)
+		assert_eq(context.scene, scene, "确认框关闭不提前退出页面")
+		context._dispatch_key(TouchCode.Key.BACK)
+		context.advance_phases(0.2)
+		context.tick(0.0)
+		assert_eq(context.scene, Context.TITLE, "页面收完才返回标题")
+
+
+func test_warning_close_keeps_input_until_the_player_finishes() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = Context.SETTINGS
+	context.window_state = 4
+	context.set_warning(1, "警告")
+	context.advance_phases(0.2)
+	context._dispatch_key(TouchCode.Key.BACK)
+	context.advance_phases(0.06)
+	var phase := int(context.warning_state)
+	context._dispatch_key(TouchCode.Key.OK)
+	context._dispatch_key(TouchCode.Pad.DOWN)
+	assert_eq(int(context.warning_state), phase)
+	assert_eq(context.settings_selected, 0, "警告关闭期间不透传到页面")
+	context.advance_phases(0.2)
+	context.tick(0.0)
+	assert_eq([context.warning_kind, context.warning_state], [0, 0])
+
+
 func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> void:
 	var dialog: Node2D = DialogMessage.instantiate()
 	add_child_autofree(dialog)
@@ -114,6 +156,9 @@ func test_network_error_uses_shared_window_clock_and_button_region() -> void:
 	var region: Dictionary = context.view.regions[0]
 	assert_eq(Rect2i(region.x, region.y, region.width, region.height), Rect2i(box._confirm.get_global_rect()))
 	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.0)
+	context.advance_phases(0.16)
+	assert_eq(context.window_state, -4, "入口错误确认也先由共用播放器收完")
 	context.tick(0.0)
 	context.advance_phases(0.16)
 	assert_false(request.visible, "错误清除后不遗留确认框")

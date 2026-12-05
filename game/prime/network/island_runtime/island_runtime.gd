@@ -76,6 +76,7 @@ var log_selected := 0
 var modal_id := 0
 var modal_action := Action.NONE
 var modal_subject := ""
+var _modal_confirmed := false
 ## 待宿主处理的结果提示（消息 id 队列）、进岛请求与失败回包的正文。
 var notices: Array[int] = []
 var enter_request: Dictionary = {}
@@ -102,6 +103,7 @@ func reset() -> void:
 	modal_id = 0
 	modal_action = Action.NONE
 	modal_subject = ""
+	_modal_confirmed = false
 	notices.clear()
 	enter_request = {}
 	pending_error = {}
@@ -123,6 +125,9 @@ func is_open() -> bool:
 ## `runtime_state.close_modal_phase` 统一归零（同一帧内各页都会先看到 −4）。
 func run(context: RefCounted) -> void:
 	if context.modal_state == -4:
+		if _modal_confirmed:
+			_modal_confirmed = false
+			_execute_modal(context)
 		modal_id = 0
 		modal_action = Action.NONE
 		modal_subject = ""
@@ -284,15 +289,15 @@ func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
 			notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
 		else:
 			_request(context, "island-favorite-add", input_text)
-		context._clear_input()
-	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		input_text = ""
+	elif result.action == IdInput.Action.EXIT:
 		input_open = false
-		if key == TouchCode.Pad.UP:
+	elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
+		input_open = false
+		if result.action == IdInput.Action.EXIT_UP:
 			favorite_selected = maxi(favorites.size() - 1, 0)
 		else:
 			favorite_selected = 0
-		context._clear_input()
+	context._clear_input()
 
 
 func _open_input(context: RefCounted) -> void:

@@ -8,6 +8,7 @@ var save_slot_selected := 0
 var save_slots: Array[bool] = [false, false]
 var slot_substate := 0
 var deletion_pending := false
+var _delete_confirmed := false
 
 
 func complete_slot_delete(context: RefCounted, error: int) -> void:
@@ -25,13 +26,15 @@ func complete_slot_delete(context: RefCounted, error: int) -> void:
 
 
 func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
-	if deletion_pending:
+	if deletion_pending or _delete_confirmed:
+		return
+	if slot_substate in [1, 2] and context.modal_state not in [2, 3, 4]:
 		return
 	if slot_substate == 1:
 		if key == TouchCode.Key.OK:
 			if context.modal_selection == 0:
-				deletion_pending = true
-				context._pending_effects.append({"kind": "save-slot-delete", "slot": save_slot_selected})
+				_delete_confirmed = true
+				context.modal_state = -1
 			else:
 				context.modal_state = -1
 		elif key == TouchCode.Key.BACK:
@@ -49,6 +52,7 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		save_slot_selected = 1 - save_slot_selected
 	elif key == UI.PanelKey.MIDDLE and save_slots[save_slot_selected]:
+		_delete_confirmed = false
 		slot_substate = 1
 		context.modal_selection = 1
 		context.modal_state = 1
@@ -75,10 +79,18 @@ func positions(_context: RefCounted) -> Array:
 	return [geometry.cards[0].position, geometry.cards[1].position]
 
 
+## 删除和成功提示必须隔着一次完整收框；写盘请求只在通用 Box2 播放器到 −4 后提交。
 ## 收框相位归零由 `runtime_state.close_modal_phase` 统一做，这里只看 −4 清掉存档页的子状态：
 ## 拿到 −4→0 之前就把它写回去的话，`dialog_view` 会按残留的 `slot_substate` 重开提示框。
 func run(context: RefCounted) -> void:
-	if context.scene == C.SAVE_SELECT and context.modal_state == -4:
+	if context.scene != C.SAVE_SELECT:
+		_delete_confirmed = false
+		return
+	if context.modal_state == -4:
 		slot_substate = 0
-	if context.scene == C.SAVE_SELECT and slot_substate == 0 and context.window_state == -4:
+		if _delete_confirmed:
+			_delete_confirmed = false
+			deletion_pending = true
+			context._pending_effects.append({"kind": "save-slot-delete", "slot": save_slot_selected})
+	if slot_substate == 0 and not deletion_pending and context.window_state == -4:
 		context._return_to_title(0)

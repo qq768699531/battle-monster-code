@@ -14,7 +14,7 @@ func present(paint: Dictionary) -> void:
 		match str(detail_action.get("kind", "")):
 			"claim-mail":
 				action_label = "确认：标记首封邮件已领取（附件不写入存档）"
-			"buy-market":
+			"market-buy":
 				action_label = ("再次确认购买首个挂单：%s Cash" if paint.get("network_action_confirming", false) else
 					"确认购买首个挂单：%s Cash") % str(detail_action.get("price", 0))
 			"visit-island":

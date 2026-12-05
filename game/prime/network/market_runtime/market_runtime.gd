@@ -139,6 +139,7 @@ var _cancel_notice_pending := false
 var modal_id := 0
 var modal_action := Confirm.NONE
 var modal_subject := ""
+var _modal_confirmed := false
 ## 待宿主处理的结果提示（消息 id 队列）与服务端错误的正文。
 var notices: Array[int] = []
 var pending_error: Dictionary = {}
@@ -179,6 +180,7 @@ func reset() -> void:
 	modal_id = 0
 	modal_action = Confirm.NONE
 	modal_subject = ""
+	_modal_confirmed = false
 	notices.clear()
 	pending_error = {}
 
@@ -234,6 +236,9 @@ func run(context: RefCounted) -> void:
 		sell_price_transition = PriceTransition.NONE
 		_submit_listing(context)
 	if context.modal_state == -4:
+		if _modal_confirmed:
+			_modal_confirmed = false
+			_execute_modal(context)
 		modal_id = 0
 		modal_action = Confirm.NONE
 		modal_subject = ""
@@ -730,15 +735,21 @@ func _ask(context: RefCounted, message_id: int, action: Confirm, subject: String
 	modal_id = message_id
 	modal_action = action
 	modal_subject = subject
+	_modal_confirmed = false
 	context.modal_selection = default_selection
 	context.modal_state = 1
 	context._clear_input()
 
 
 func _accept_modal(context: RefCounted) -> void:
+	_modal_confirmed = true
+	_close_modal(context)
+
+
+## 与邮箱相同：只消费通用 Box2 播放器的 CLOSED，收完才发请求或显示容量提示。
+func _execute_modal(context: RefCounted) -> void:
 	var action := modal_action
 	var subject := modal_subject
-	_close_modal(context)
 	match action:
 		Confirm.BUY:
 			_begin_buy(context, subject)
