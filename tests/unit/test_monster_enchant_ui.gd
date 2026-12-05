@@ -132,7 +132,8 @@ func test_result_footer_buttons_return_to_monster_selection() -> void:
 		for button: Button in [view.result_accept_button, view.result_back_button]:
 			view.sub_state = phase
 			view._refresh()
-			assert_true(view.result_accept.is_visible_in_tree() and view.result_back.is_visible_in_tree(),
+			assert_true(view.window.get_node("Bounds/FooterLeft").is_visible_in_tree() and \
+				view.window.get_node("Bounds/FooterRight").is_visible_in_tree(),
 				"成功和失败都显示 OK／BACK")
 			button.pressed.emit()
 			assert_eq(view.sub_state, view.Phase.MONSTER, "结果页两按钮均回精灵选择")

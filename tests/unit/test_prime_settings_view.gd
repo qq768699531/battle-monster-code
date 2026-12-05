@@ -53,7 +53,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	context.window_state = 1
 	_present(view, context)
 	var body := view.get_node("Window/Content/Body") as Control
-	var accept := view.get_node("Window/Content/Body/Accept") as Control
+	var accept := view.get_node("Window/Bounds/FooterLeft") as Control
 	var row := view.get_node("Window/Content/BodyClip/Rows/Row0") as Node2D
 	var clip := view.get_node("Window/Content") as Control
 	var body_clip := view.get_node("Window/Content/BodyClip") as Control

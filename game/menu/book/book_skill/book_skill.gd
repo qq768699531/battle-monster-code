@@ -1,4 +1,6 @@
 extends Control
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 @onready var window: Control = $Window
 @onready var body: Control = $Body
@@ -44,7 +46,6 @@ var _desc_scroll: Node2D
 func _ready() -> void:
 	window.set_content(body)
 	var footer: Array[Node] = [
-		%Accept, %Back,
 		%AcceptHit, %BackHit,
 	]
 	window.set_body_children(body, footer)
@@ -64,8 +65,12 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_load_frames()
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
 	%Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
-	%Accept.configure_option(assets, 0)
-	%Back.configure_option(assets, 1)
+	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+		push_error("Book window footer sprites are unavailable.")
+		return
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	cursor = 0
 	scroll = 0
 	_render()

@@ -1,15 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/prime/settings/settings_view/settings_view.gd" id="script"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="title"]
-
 [ext_resource type="PackedScene" path="res://game/prime/settings/settings_row/settings_row.tscn" id="row"]
-
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [node name="Settings" type="Control"]
 visible = false
@@ -52,21 +47,3 @@ position = Vector2(55, 124)
 
 [node name="Row4" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 152)
-
-[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
-layout_mode = 0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-
-[node name="Back" parent="Body" instance=ExtResource("footer_right")]
-layout_mode = 0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 182.0
-offset_top = -15.0
-offset_right = 224.0
-offset_bottom = -3.0

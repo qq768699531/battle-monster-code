@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=12 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
@@ -6,8 +6,6 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 
@@ -141,20 +139,6 @@ clip_contents = true
 layout_mode = 0
 offset_right = 202.0
 
-[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 90.0
-offset_top = 218.0
-offset_right = 132.0
-offset_bottom = 230.0
-[node name="Back" parent="Body" instance=ExtResource("footer_right")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 268.0
-offset_top = 218.0
-offset_right = 310.0
-offset_bottom = 230.0
 [node name="AcceptHit" type="Button" parent="Body"]
 unique_name_in_owner = true
 layout_mode = 0

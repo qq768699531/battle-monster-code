@@ -74,6 +74,7 @@
 - 标题由 `WindowTransition.set_title()` 设置，统一使用窗口自身的标题样式。左、中、右页脚通过
   `FooterSlot` 枚举交给 `configure_footer()`、`set_footer_visible()` 和 `footer_rect()` 管理；
   图标使用 `WindowFooter.Glyph`，正文通过 `set_content()` / `set_body_content()` 交给窗口。
+  需要窗口直接接收页脚输入时，用 `set_footer_interactive()` 和 `footer_input` 信号。
 
 - 窗口开合始终由自身的 `AnimationPlayer` 播放。宿主只请求开关并读取相位和结束事件，
   不自行计时、插值或采样动画轨道。

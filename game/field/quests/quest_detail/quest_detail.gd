@@ -1,4 +1,6 @@
 extends Control
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 @onready var window: Control = $Window
 @onready var body: Control = $Body
@@ -125,7 +127,6 @@ var _world_map: Node
 func _ready() -> void:
 	window.set_content(body)
 	var footer: Array[Node] = [
-		%Accept, %Back,
 		%AcceptHit, %BackHit,
 	]
 	window.set_body_children(body, footer)
@@ -148,8 +149,12 @@ func _ready() -> void:
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	_assets = assets
-	%Accept.configure_option(assets, 0)
-	%Back.configure_option(assets, 1)
+	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+		push_error("Quest window footer sprites are unavailable.")
+		return false
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_table = table
 	_log = log
 	_counts = counts

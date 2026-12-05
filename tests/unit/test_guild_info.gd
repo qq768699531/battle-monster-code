@@ -29,10 +29,10 @@ func test_navigation_icons_exist() -> void:
 	var icons := {}
 	for index in range(state.get_node_count()):
 		var node_name := str(state.get_node_name(index))
-		if node_name in ["PreviousArrow", "NextArrow", "Back"]:
+		if node_name in ["PreviousArrow", "NextArrow"]:
 			icons[node_name] = state.get_node_instance(index) != null
-	assert_eq(icons, {"PreviousArrow": true, "NextArrow": true, "Back": true},
-		"左右角标和 BACK 页脚均有视觉资源")
+	assert_eq(icons, {"PreviousArrow": true, "NextArrow": true},
+		"左右角标均有视觉资源")
 
 
 func test_mouse_navigation_and_scrollbar() -> void:

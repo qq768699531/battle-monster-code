@@ -1,18 +1,14 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/text_page_view/text_page_view.gd" id="1"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-
-[ext_resource type="PackedScene" path="res://game/prime/title/window_title/window_title.tscn" id="3"]
 
 [ext_resource type="PackedScene" path="res://game/prime/pages/text_page_body/text_page_body.tscn" id="4"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer"]
-
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="TextPage" type="Node2D"]
@@ -36,12 +32,6 @@ offset_top = 100.0
 offset_right = 325.0
 offset_bottom = 140.0
 
-[node name="Back" parent="." instance=ExtResource("footer")]
-offset_left = 268.0
-offset_top = 211.0
-offset_right = 310.0
-offset_bottom = 223.0
-
 [node name="Scroll" parent="." instance=ExtResource("scroll")]
 offset_left = 284.0
 offset_top = 61.0
@@ -59,11 +49,6 @@ theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
-
-[node name="Title" parent="." instance=ExtResource("3")]
-offset_left = 200.0
-offset_top = 25.0
-z_index = 4
 
 [node name="Body" parent="." instance=ExtResource("4")]
 mouse_filter = 2

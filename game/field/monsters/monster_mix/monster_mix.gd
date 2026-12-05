@@ -73,12 +73,11 @@ var _result_anim_started := false
 var _effect_finished := false
 
 @onready var stone_cell: ItemCell = $Body/StoneCell
-@onready var _mix_footer: Control = $Body/MixFooter
 @onready var _mix_button: Button = $Body/MixButton
 
 
 func _footer_controls() -> Array[Node]:
-	return [result_footer, _mix_footer, _mix_button]
+	return [result_footer, _mix_button]
 
 
 func _ready() -> void:
@@ -103,9 +102,8 @@ func _ready() -> void:
 func present(story: Object, assets: Node) -> void:
 	_story = story
 	_assets = assets
-	# 合成页底部 MIX 用通用窗口页脚的 DELETE 变体（`window_footer` kind 2，`ui_battle` 第 11 帧底）。
-	%MixFooter.configure_option(assets, 5)
-	_configure_result_footer(assets)
+	if not _configure_result_footer(assets, Footer.Glyph.MIX):
+		return
 	sub_state = Phase.MONSTER
 	cursor = 0
 	item_cursor = 0
@@ -493,8 +491,8 @@ func _refresh() -> void:
 	%ListCount.modulate = Color("#F0A030")
 	%MixButton.visible = sub_state == Phase.MONSTER and \
 		primary_index >= 0 and secondary_index >= 0
-	%MixFooter.visible = %MixButton.visible
-	result_footer.visible = sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED
+	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %MixButton.visible)
+	_set_result_footer_visible(sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED)
 	%Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()

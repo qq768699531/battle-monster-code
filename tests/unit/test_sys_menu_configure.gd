@@ -92,7 +92,7 @@ func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
 	await get_tree().process_frame
 	assert_ne(menu.settings.sound_mode, old_value, "外侧 OK 可修改设置")
 	var settings_view: Control = menu.get_node("Settings")
-	var accept: Control = settings_view.get_node("Window/Content/Body/Accept")
+	var accept: Control = settings_view.get_node("Window/Bounds/FooterLeft")
 	old_value = menu.settings.sound_mode
 	_tap(accept.get_global_rect().get_center())
 	assert_ne(menu.settings.sound_mode, old_value, "窗口内 OK 可修改设置")
@@ -105,7 +105,7 @@ func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
 	await get_tree().create_timer(0.5).timeout
 	assert_eq(menu.page, menu.Page.SETUP)
 	menu.back_requested = false
-	var back: Control = settings_view.get_node("Window/Content/Body/Back")
+	var back: Control = settings_view.get_node("Window/Bounds/FooterRight")
 	_tap(back.get_global_rect().get_center())
 	assert_true(menu.back_requested, "窗口内 BACK 可返回")
 	await get_tree().create_timer(0.5).timeout

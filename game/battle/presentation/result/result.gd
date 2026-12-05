@@ -1,4 +1,6 @@
 extends Control
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 @onready var window: Control = $Window
 @onready var _body: Control = $Body
@@ -70,7 +72,7 @@ var progress_frame := 0.0:
 func _ready() -> void:
 	window.set_content(_body)
 	var footer: Array[Node] = [
-		%Footer, %Confirm,
+		%Confirm,
 	]
 	window.set_body_children(_body, footer)
 	for row: Control in _item_rows:
@@ -92,7 +94,10 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	progress_player.stop()
 	_sampled_frame = 0
 	window.set_title( presentation.message(title_id))
-	%Footer.configure_option(presentation.assets, 0)
+	if not window.configure_footer(presentation.assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK):
+		push_error("Battle result footer sprites are unavailable.")
+		return false
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	show()
 	_render()
 	stage = "opening"

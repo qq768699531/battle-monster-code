@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=31 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -10,8 +10,6 @@
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
@@ -571,20 +569,6 @@ offset_right = 212.0
 offset_bottom = 18.0
 horizontal_alignment = 1
 
-[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 90.0
-offset_top = 225.0
-offset_right = 132.0
-offset_bottom = 237.0
-[node name="Back" parent="Body" instance=ExtResource("footer_right")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 268.0
-offset_top = 225.0
-offset_right = 310.0
-offset_bottom = 237.0
 [node name="AcceptHit" type="Button" parent="Body"]
 unique_name_in_owner = true
 layout_mode = 0

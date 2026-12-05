@@ -34,6 +34,8 @@ signal closed
 const PRESSED_MODULATE := Color(1.6, 1.6, 1.6)
 
 const WorldMapCanvas = preload("res://game/menu/world_map/world_map_canvas/world_map_canvas.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 键盘动作名 → 焦点格方向：`Map_worldKEY` 的 `-4／-3／-2／-1` 分别对
 ## `reserved_0x152[26]`（列）与 `[28]`（行）做 ±1。
@@ -61,8 +63,9 @@ func _ready() -> void:
 	$Window/Content/Body/Down.gui_input.connect(_on_arrow_input.bind(Vector2i.DOWN, $Window/Content/Body/Down/Icon))
 	$Window/Content/Body/Left.gui_input.connect(_on_arrow_input.bind(Vector2i.LEFT, $Window/Content/Body/Left/Icon))
 	$Window/Content/Body/Right.gui_input.connect(_on_arrow_input.bind(Vector2i.RIGHT, $Window/Content/Body/Right/Icon))
-	$Window/Content/Body/FooterOk.gui_input.connect(_on_footer_input.bind(true))
-	$Window/Content/Body/FooterBack.gui_input.connect(_on_footer_input.bind(false))
+	window.set_footer_interactive(WindowTransition.FooterSlot.LEFT, true)
+	window.set_footer_interactive(WindowTransition.FooterSlot.RIGHT, true)
+	window.footer_input.connect(_on_window_footer_input)
 
 
 func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, passed: Dictionary,
@@ -70,9 +73,12 @@ func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, pass
 	if not _canvas.present(catalog, data, map_id, enabled, passed, quest_pages, focus_map_id):
 		push_error("世界地图节点表缺失：未打开世界地图。")
 		return false
-	for footer: Control in [$Window/Content/Body/FooterOk, $Window/Content/Body/FooterBack]:
-		# 变体由场景的 `preset_kind` 决定（左=OK、右=BACK），这里只给图标。
-		footer.configure_option(catalog, 1 if footer == $Window/Content/Body/FooterBack else 0)
+	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+		push_error("世界地图页脚图标缺失。")
+		return false
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_closing = false
 	_phase_player.stop()
 	_phase_player.play(&"phase")
@@ -132,10 +138,10 @@ func _on_arrow_input(event: InputEvent, direction: Vector2i, icon: TextureRect) 
 		_press_arrow(direction)
 
 
-func _on_footer_input(event: InputEvent, accept: bool) -> void:
+func _on_window_footer_input(slot: int, event: InputEvent) -> void:
 	if not _event_pressed(event):
 		return
-	if accept:
+	if slot == WindowTransition.FooterSlot.LEFT:
 		_canvas.recenter()
 	else:
 		close_requested.emit()

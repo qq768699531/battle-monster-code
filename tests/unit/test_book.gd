@@ -119,7 +119,7 @@ func test_book_pages_clip_body_but_keep_footer_outside() -> void:
 		var clip: Control = window.get_node("Content/BodyClip")
 		var content_name: String = ["Option0", "Grid", "Grid"][index]
 		assert_not_null(clip.get_node_or_null(content_name))
-		assert_not_null(window.get_node_or_null("Content/Body/Back"))
+		assert_not_null(window.get_node_or_null("Bounds/FooterRight"))
 		page.show()
 		window.open_window()
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
@@ -139,7 +139,7 @@ func test_battle_result_clips_body_but_not_footer() -> void:
 	var window: Control = result.window
 	var clip: Control = window.get_node("Content/BodyClip")
 	assert_not_null(clip.get_node_or_null("Row0"))
-	assert_not_null(window.get_node_or_null("Content/Body/Footer"))
+	assert_not_null(window.get_node_or_null("Bounds/FooterLeft"))
 	result.show()
 	window.open_window()
 	var player: AnimationPlayer = window.get_node("AnimationPlayer")

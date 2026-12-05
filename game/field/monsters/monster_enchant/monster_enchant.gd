@@ -80,12 +80,11 @@ var orb_index := -1
 @onready var fee_label: Control = $Body/Confirm/FeeLabel
 @onready var percent_amount: Control = $Body/Confirm/Percent
 @onready var fee_amount: CurrencyAmount = $Body/Confirm/Fee
-@onready var _enchant_footer: Control = $Body/EnchantFooter
 @onready var _enchant_button: Button = $Body/EnchantButton
 
 
 func _footer_controls() -> Array[Node]:
-	return [result_footer, _enchant_footer, _enchant_button]
+	return [result_footer, _enchant_button]
 
 
 func _ready() -> void:
@@ -117,8 +116,8 @@ func present(story: Object, assets: Node) -> void:
 	%Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
 	%Confirm/Percent.configure(assets)
 	%ListCount.configure(assets)
-	%EnchantFooter.configure_option(assets, 6)
-	_configure_result_footer(assets)
+	if not _configure_result_footer(assets, Footer.Glyph.ENCHANT):
+		return
 	_monsters = SaveData.monsters(story.progress)
 	_rebuild_items()
 	_refresh()
@@ -435,9 +434,9 @@ func _refresh() -> void:
 		SaveData.monster_capacity(_story.progress)])
 	%ListCount.modulate = Color("#F0A030")
 	%Subtitle.modulate = Color("#F0F0A0")
-	%EnchantFooter.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
-	%EnchantButton.visible = %EnchantFooter.visible
-	result_footer.visible = sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED
+	%EnchantButton.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
+	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %EnchantButton.visible)
+	_set_result_footer_visible(sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED)
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()

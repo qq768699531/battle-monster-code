@@ -10,7 +10,6 @@
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
 
@@ -633,13 +632,6 @@ offset_left = 286.0
 offset_top = 160.0
 offset_right = 299.0
 offset_bottom = 212.0
-
-[node name="Footer" parent="Body" instance=ExtResource("footer_left")]
-unique_name_in_owner = true
-offset_left = 90.0
-offset_top = 225.0
-offset_right = 132.0
-offset_bottom = 237.0
 
 [node name="Confirm" type="Button" parent="Body"]
 unique_name_in_owner = true

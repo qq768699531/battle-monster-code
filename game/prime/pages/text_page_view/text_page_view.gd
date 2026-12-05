@@ -3,17 +3,17 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 signal navigation_key(key: String)
 var _catalog: Object
 var _navigation_enabled := false
 var last_error := ""
 @onready var window: Control = $Frame
 @onready var _frame_rect := UI.box4_window_frame(window.window_size)
-@onready var _title: Control = $Title
 @onready var _body: Node2D = $Body
 @onready var _previous: Control = $PreviousArrow
 @onready var _next: Control = $NextArrow
-@onready var _back_footer: Control = $Back
 @onready var _back_hit: Control = $BackHit
 @onready var _scroll: Control = $Scroll
 @onready var _page_number: Control = $PageNumber
@@ -21,7 +21,7 @@ var _back_hit_y := 0.0
 
 
 func _ready() -> void:
-	for node: CanvasItem in [_title, _body, _previous, _next, _back_footer, _back_hit, _scroll, _page_number]:
+	for node: CanvasItem in [_body, _previous, _next, _back_hit, _scroll, _page_number]:
 		window.set_content(node)
 	for node: CanvasItem in [_body, _previous, _next, _scroll, _page_number]:
 		window.set_body_content(node)
@@ -31,10 +31,12 @@ func _ready() -> void:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not _page_number.configure(catalog) or not _previous.configure(catalog) or \
-			not _next.configure(catalog) or not _back_footer.configure_option(catalog, 1):
+			not _next.configure(catalog) or not window.configure_footer(
+				catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Prime page navigation sprites are unavailable."
 		push_error(last_error)
 		return false
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	return true
 
 
@@ -69,7 +71,7 @@ func present(paint: Dictionary) -> void:
 		return
 	modulate.a = window.present_player_phase(state, false, self)
 	var rect: Rect2 = window.window_rect()
-	_title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.HELP_TITLE)
+	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.HELP_TITLE))
 	_back_hit.position.y = _back_hit_y + rect.size.y - _frame_rect.size.y
 	_scroll.visible = paint.page.lines.size() > 12
 	_page_number.visible = paint.page_count > 1

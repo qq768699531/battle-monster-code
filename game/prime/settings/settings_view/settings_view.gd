@@ -12,6 +12,8 @@ extends Control
 ## 不画它，改用窗外的半透明摇杆与 OK／CLR。
 
 const Msg = preload("res://engine/ui/msg/msg.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const TOUCH_CONTROLS := preload("res://game/field/runtime/touch_controls/touch_controls.tscn")
@@ -39,7 +41,8 @@ func configure(catalog: Object) -> bool:
 		return false
 	for index in range(ROW_COUNT):
 		_rows.get_child(index).configure(catalog)
-	return $Window/Content/Body/Accept.configure_option(catalog, 0) and $Window/Content/Body/Back.configure_option(catalog, 1)
+	return window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) and \
+		window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK)
 
 
 ## 环境设定页自己的命中区：窗口内的 OK／BACK，或游戏内入口的面板（原生 `EFC_mainTouch` 两种 style）。
@@ -68,8 +71,8 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 			region.repeats = 1 if index == selected else absi(index - selected)
 			result.append(region)
 	if TouchControls.draws_window_keys(_touch_style(paint)):
-		result.append(PrimeLayout._region(TouchCode.Key.OK, Rect2i($Window/Content/Body/Accept.get_global_rect())))
-		result.append(PrimeLayout._region(TouchCode.Key.BACK, Rect2i($Window/Content/Body/Back.get_global_rect())))
+		result.append(PrimeLayout._region(TouchCode.Key.OK, window.footer_rect(WindowTransition.FooterSlot.LEFT)))
+		result.append(PrimeLayout._region(TouchCode.Key.BACK, window.footer_rect(WindowTransition.FooterSlot.RIGHT)))
 	else:
 		result.append_array(_touch_panel_regions())
 	return result
@@ -107,8 +110,8 @@ func present(paint: Dictionary) -> void:
 	window.present_player_phase(state)
 	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.SETTINGS_TITLE))
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
-	$Window/Content/Body/Accept.visible = window_keys
-	$Window/Content/Body/Back.visible = window_keys
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, window_keys)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, window_keys)
 	# 行文字每帧都填：首次打开的第一帧就得有字，不能等相位爬满 4（那时窗已经淡入了）。
 	# 内容显隐由窗口组件根据播放器的相位处理，页面不按相位扣文字。
 	var selected: int = int(paint.get("settings_selected", 0))

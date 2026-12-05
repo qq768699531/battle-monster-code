@@ -1,10 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/field/guild/guild_menu/guild_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -43,22 +41,6 @@ offset_left = 141.0
 offset_top = 155.0
 offset_right = 259.0
 offset_bottom = 175.0
-
-[node name="Accept" parent="Body" instance=ExtResource("footer_left")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 90.0
-offset_top = 209.0
-offset_right = 132.0
-offset_bottom = 221.0
-
-[node name="Back" parent="Body" instance=ExtResource("footer_right")]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 268.0
-offset_top = 209.0
-offset_right = 310.0
-offset_bottom = 221.0
 
 [node name="AcceptHit" type="Button" parent="Body"]
 unique_name_in_owner = true

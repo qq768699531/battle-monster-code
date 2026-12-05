@@ -1,11 +1,10 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/field/guild/guild_info/guild_info.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer"]
 
 [sub_resource type="StyleBoxFlat" id="PanelFrame"]
 draw_center = false
@@ -166,12 +165,6 @@ offset_left = 285.0
 offset_top = 100.0
 offset_right = 325.0
 offset_bottom = 140.0
-
-[node name="Back" parent="Body" instance=ExtResource("footer")]
-offset_left = 268.0
-offset_top = 209.0
-offset_right = 310.0
-offset_bottom = 221.0
 
 [node name="Scroll" parent="Body" instance=ExtResource("scroll")]
 offset_left = 278.0

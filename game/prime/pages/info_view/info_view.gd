@@ -3,16 +3,16 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 var _catalog: Object
 var last_error := ""
-@onready var _title: Control = $Title
 @onready var _body: Node2D = $Body
 @onready var _navigation: Node2D = $Navigation
-@onready var _back: Control = $Back
 
 
 func _ready() -> void:
-	for node: CanvasItem in [_title, _body, _navigation, _back]:
+	for node: CanvasItem in [_body, _navigation]:
 		$Frame.set_content(node)
 	$Frame.set_body_content(_body)
 	$Frame.set_body_content(_navigation)
@@ -20,15 +20,17 @@ func _ready() -> void:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not _navigation.configure(catalog) or not _back.configure_option(catalog, 1):
+	if not _navigation.configure(catalog) or not $Frame.configure_footer(
+			catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Prime information navigation sprites are unavailable."
 		push_error(last_error)
 		return false
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	return true
 
 
 func live_regions(paint: Dictionary) -> Array[Dictionary]:
-	return _navigation.regions(paint, Rect2i(_back.get_global_rect()))
+	return _navigation.regions(paint, $Frame.footer_rect(WindowTransition.FooterSlot.RIGHT))
 
 
 ## 支持页自己的命中区（上一页、下一页、返回）。
@@ -48,6 +50,6 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = $Frame.present_player_phase(state, false, self)
-	_title.text = _catalog.text_message(Msg.SOURCE, Msg.Id.SUPPORT_TITLE)
+	$Frame.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.SUPPORT_TITLE))
 	_body.present(paint)
 	_navigation.present(paint)

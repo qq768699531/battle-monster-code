@@ -16,6 +16,7 @@ const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
@@ -75,8 +76,6 @@ var _monsters: Array = []
 var _items: Array[int] = []
 
 @onready var result_footer: Control = $Body/ResultFooter
-@onready var result_accept: Control = $Body/ResultFooter/Accept
-@onready var result_back: Control = $Body/ResultFooter/Back
 @onready var result_accept_button: Button = $Body/ResultFooter/AcceptHit
 @onready var result_back_button: Button = $Body/ResultFooter/BackHit
 
@@ -209,9 +208,19 @@ func _refresh() -> void:
 
 
 ## 结果态的 OK／BACK 复用通用页脚，点击由页面场景转发为现有确认／返回键。
-func _configure_result_footer(catalog: Object) -> void:
-	result_accept.configure_option(catalog, Footer.Glyph.OK)
-	result_back.configure_option(catalog, Footer.Glyph.BACK)
+func _configure_result_footer(catalog: Object, glyph: Footer.Glyph) -> bool:
+	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
+			not window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, glyph):
+		push_error("Monster work window footer sprites are unavailable.")
+		return false
+	return true
+
+
+func _set_result_footer_visible(value: bool) -> void:
+	result_footer.visible = value
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, value)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, value)
 
 
 func _play_result_effect(effect: Node2D, success: bool) -> void:

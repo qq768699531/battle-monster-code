@@ -1,4 +1,6 @@
 extends Control
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
@@ -77,9 +79,13 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	choice = Answer.NO
 	_closing = false
 	_resolve_enemies()
-	$Window/Bounds/Title.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE)
-	%Accept.configure_option(assets, 0)
-	%Back.configure_option(assets, 1)
+	$Window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE))
+	if not $Window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
+			not $Window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+		push_error("Guild challenge footer sprites are unavailable.")
+		return
+	$Window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	$Window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_render()
 	show()
 	$Confirm.hide()

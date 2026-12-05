@@ -5,17 +5,18 @@ extends "res://game/menu/party/party_presentation_host.gd"
 signal closed
 
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const TOGGLE_KEY := 48
 
 var last_error := ""
 @onready var detail: Control = $Detail
-@onready var back: Control = $Back
 @onready var _back_hit: Button = $BackHit
 
 
 func configure(catalog: Object) -> bool:
-	if not configure_presentation(catalog) or not back.configure_option(catalog, Footer.Glyph.BACK):
+	if not configure_presentation(catalog) or not detail.window.configure_footer(
+			catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Monster detail resources are unavailable."
 		push_error(last_error)
 		return false
@@ -66,7 +67,7 @@ func _request_close() -> void:
 func _on_phase_changed(phase: int) -> void:
 	if not is_node_ready():
 		return
-	back.visible = phase == 4
+	detail.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, phase == 4)
 	_back_hit.visible = phase == 4
 
 

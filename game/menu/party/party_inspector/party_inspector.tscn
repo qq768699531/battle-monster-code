@@ -1,8 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="detail"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="back"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -14,13 +13,6 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Detail" parent="." instance=ExtResource("detail")]
-
-[node name="Back" parent="." instance=ExtResource("back")]
-visible = false
-offset_left = 268.0
-offset_top = 204.0
-offset_right = 310.0
-offset_bottom = 216.0
 
 [node name="BackHit" type="Button" parent="."]
 visible = false

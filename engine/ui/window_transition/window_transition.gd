@@ -16,6 +16,7 @@ signal phase_changed(value: int)
 signal content_geometry_changed
 signal content_opacity_changed
 signal content_visibility_changed
+signal footer_input(slot: int, event: InputEvent)
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
@@ -158,7 +159,6 @@ var _current_rect: Rect2
 var _box4_chrome_visible: Dictionary = {}
 var _box4_title_visible: bool
 var _box4_footer_color: Color
-var _content_footers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -171,6 +171,8 @@ func _ready() -> void:
 		_box4_chrome_visible[path] = (get_node(path) as Control).visible
 	$AnimationPlayer.animation_finished.connect(_finished)
 	$Content.visibility_changed.connect(func() -> void: content_visibility_changed.emit())
+	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
+		_footer(slot).gui_input.connect(func(event: InputEvent) -> void: footer_input.emit(slot, event))
 	_apply_geometry()
 	_sync_membership()
 
@@ -230,6 +232,10 @@ func configure_footer(catalog: Object, slot: FooterSlot, glyph: WindowFooter.Gly
 
 func set_footer_visible(slot: FooterSlot, value: bool) -> void:
 	_footer(slot).visible = value
+
+
+func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
+	_footer(slot).mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 
 
 func footer_rect(slot: FooterSlot) -> Rect2i:
@@ -347,8 +353,6 @@ func set_content(node: CanvasItem) -> void:
 				node.size = original_size
 			elif node is Node2D:
 				node.position = original_position - Vector2(_normal_rect.position)
-			_register_footers(node)
-			_move_footers()
 
 
 ## 正文单独裁切到内框下沿，标题与页脚仍由完整窗口区域裁切。
@@ -356,7 +360,7 @@ func set_body_content(node: CanvasItem) -> void:
 	node.reparent($Content/BodyClip, true)
 
 
-## 正文与页脚共用容器时，只将正文子节点交给内框裁剪。
+## 正文与页脚命中区共用容器时，只将正文子节点交给内框裁剪。
 func set_body_children(container: Control, footer: Array[Node]) -> void:
 	for child: CanvasItem in container.get_children():
 		if child not in footer:
@@ -365,27 +369,6 @@ func set_body_children(container: Control, footer: Array[Node]) -> void:
 
 func set_body_content_visible(value: bool) -> void:
 	$Content/BodyClip.visible = value
-
-
-func _register_footers(node: Node) -> void:
-	if node.get_script() == WindowFooter:
-		_content_footers[node] = {"offset": 0.0, "bottom": float(_normal_rect.end.y)}
-		return
-	if node != self and node.has_method("window_open"):
-		return
-	for child: Node in node.get_children():
-		_register_footers(child)
-
-
-func _move_footers() -> void:
-	for footer: Control in _content_footers.keys():
-		if not is_instance_valid(footer):
-			_content_footers.erase(footer)
-			continue
-		var tracking: Dictionary = _content_footers[footer]
-		var offset := _current_rect.size.y + float(_normal_rect.position.y) - float(tracking.bottom)
-		footer.position.y += offset - float(tracking.offset)
-		tracking.offset = offset
 
 
 func set_chrome_visible(value: bool) -> void:
@@ -450,7 +433,6 @@ func _apply_rect(rect: Rect2) -> void:
 	$Content.size = rect.size
 	$Content.clip_inset = BOX2_BORDER_WIDTH if kind == BoxKind.BOX2 else 0.0
 	$Content.queue_redraw()
-	_move_footers()
 	if kind == BoxKind.BOX2:
 		_apply_box2_chrome()
 	else:

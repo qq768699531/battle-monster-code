@@ -161,7 +161,8 @@ func test_result_footer_buttons_return_to_monster_selection() -> void:
 		for button: Button in [view.result_accept_button, view.result_back_button]:
 			view.sub_state = phase
 			view._refresh()
-			assert_true(view.result_accept.is_visible_in_tree() and view.result_back.is_visible_in_tree(),
+			assert_true(view.window.get_node("Bounds/FooterLeft").is_visible_in_tree() and \
+				view.window.get_node("Bounds/FooterRight").is_visible_in_tree(),
 				"成功和失败都显示 OK／BACK")
 			button.pressed.emit()
 			assert_eq(view.sub_state, view.Phase.MONSTER, "结果页两按钮均回精灵选择")
@@ -204,8 +205,8 @@ func test_selection_toggles_and_mix_button_needs_two() -> void:
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第二只进副位")
 	assert_eq(view.sub_state, 0, "两只选好仍停在列表")
 	assert_true(view.get_node("Window/Content/Body/MixButton").visible, "两只都选好才出现 MIX")
-	assert_true(view.get_node("Window/Content/Body/MixFooter").visible, "MIX 用通用页脚选项")
-	assert_true(view.get_node("Window/Content/Body/MixFooter/Middle/Icon").texture != null,
+	assert_true(view.get_node("Window/Bounds/FooterMiddle").visible, "MIX 用通用页脚选项")
+	assert_true(view.get_node("Window/Bounds/FooterMiddle/Middle/Icon").texture != null,
 		"MIX 是原生图标不是文本")
 	view._select_monster(2)
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第三只不再进入（最多两只）")

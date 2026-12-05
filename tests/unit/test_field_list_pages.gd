@@ -42,7 +42,7 @@ func test_field_page_body_clipping_and_footer_follow_window() -> void:
 			assert_almost_eq(clip.get_global_rect().end.y,
 				window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
 			if path == PAGES[2]:
-				var footer: Control = page.body.get_node("Accept")
+				var footer: Control = window.get_node("Bounds/FooterLeft")
 				assert_almost_eq(footer.global_position.y, window.window_rect().end.y - 15.0, 0.01,
 					"商店页脚跟随窗框下沿")
 			player.advance(0.05)
@@ -65,7 +65,7 @@ func test_guild_pages_clip_body_without_clipping_footer() -> void:
 		var window: Control = page.get_node("Window")
 		var clip: Control = window.get_node("Content/BodyClip")
 		var panel: Control = clip.get_node("Panel")
-		var footer: Control = window.get_node("Content/Body/Back")
+		var footer: Control = window.get_node("Bounds/FooterRight")
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
 		assert_true(clip.is_ancestor_of(panel))
 		assert_false(clip.is_ancestor_of(footer))
@@ -88,7 +88,7 @@ func test_quest_detail_clips_body_and_keeps_footer_attached() -> void:
 	page.show()
 	var window: Control = page.window
 	var clip: Control = window.get_node("Content/BodyClip")
-	var footer: Control = page.body.get_node("Accept")
+	var footer: Control = window.get_node("Bounds/FooterLeft")
 	var player: AnimationPlayer = window.get_node("AnimationPlayer")
 	assert_not_null(clip.get_node_or_null("MapButton"))
 	assert_false(clip.is_ancestor_of(footer))

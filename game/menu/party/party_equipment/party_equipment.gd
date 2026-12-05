@@ -61,7 +61,7 @@ func _render_party_equipment() -> void:
 		first_row = selected_row - 2
 	_first_index = first_row * 6
 	host.equipment_scroll_start = _first_index
-	$Window/Bounds/Title.text = host._menu_text(76)
+	window.set_title(host._menu_text(76))
 	$Window/Content/BodyClip/Body/Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
 	($Window/Content/BodyClip/Body/Money as CurrencyAmount).present_balance(balance)

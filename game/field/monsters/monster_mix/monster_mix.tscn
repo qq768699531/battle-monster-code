@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=22 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -7,9 +7,6 @@
 [ext_resource type="AnimationLibrary" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_middle.tscn" id="footer"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_left.tscn" id="footer_left"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/footer_right.tscn" id="footer_right"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="option"]
@@ -300,15 +297,6 @@ offset_right = 209.0
 offset_bottom = 19.0
 horizontal_alignment = 1
 
-[node name="MixFooter" parent="Body" instance=ExtResource("footer")]
-unique_name_in_owner = true
-visible = false
-offset_left = 179.0
-offset_top = 225.0
-offset_right = 221.0
-offset_bottom = 237.0
-mouse_filter = 2
-
 [node name="MixButton" type="Button" parent="Body"]
 unique_name_in_owner = true
 visible = false
@@ -548,12 +536,6 @@ offset_top = 225.0
 offset_right = 310.0
 offset_bottom = 237.0
 mouse_filter = 2
-
-[node name="Accept" parent="Body/ResultFooter" instance=ExtResource("footer_left")]
-
-[node name="Back" parent="Body/ResultFooter" instance=ExtResource("footer_right")]
-offset_left = 178.0
-offset_right = 220.0
 
 [node name="AcceptHit" type="Button" parent="Body/ResultFooter"]
 offset_right = 42.0

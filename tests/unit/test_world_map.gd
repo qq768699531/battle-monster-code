@@ -9,6 +9,7 @@ const WorldMapData = preload("res://content/world_map/world-map.tres")
 const WorldMapDataScript = preload("res://engine/data/world_map/world_map_data.gd")
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const WorldMapCanvas = preload("res://game/menu/world_map/world_map_canvas/world_map_canvas.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 var _window: Control
 
@@ -69,8 +70,28 @@ func test_open_shows_the_window_and_labels_the_footers() -> void:
 	var map_id := int(WorldMapData.nodes.keys()[0])
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}), "世界地图窗能打开")
 	assert_true(_window.visible, "打开后窗口要露出来")
-	assert_not_null(_window.get_node("Window/Content/Body/FooterOk/Accept/Icon").texture, "页脚 OK 图标已标")
-	assert_not_null(_window.get_node("Window/Content/Body/FooterBack/Back/Icon").texture, "页脚 BACK 图标已标")
+	assert_not_null(_window.get_node("Window/Bounds/FooterLeft/Accept/Icon").texture, "页脚 OK 图标已标")
+	assert_not_null(_window.get_node("Window/Bounds/FooterRight/Back/Icon").texture, "页脚 BACK 图标已标")
+
+
+func test_common_footer_buttons_receive_mouse_input() -> void:
+	var map_id := int(WorldMapData.nodes.keys()[0])
+	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
+	_window.window.advance_transition(0.3)
+	var pressed_slots: Array[int] = []
+	_window.window.footer_input.connect(func(slot: int, event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			pressed_slots.append(slot))
+	for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.RIGHT]:
+		var point := Vector2(_window.window.footer_rect(slot).get_center())
+		for pressed in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.position = point
+			event.global_position = point
+			get_tree().root.push_input(event, true)
+	assert_eq(pressed_slots, [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.RIGHT])
 
 
 func test_phase_animation_resets_on_reopen_and_stops_on_close() -> void:
