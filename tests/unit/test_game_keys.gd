@@ -3,6 +3,9 @@ extends "res://tests/unit/gut_case.gd"
 const GameKeys = preload("res://engine/input/game_keys.gd")
 const GamepadHints = preload("res://engine/ui/gamepad_hints/gamepad_hints.tscn")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const Entry = preload("res://game/prime/entry/entry.gd")
+const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 
 class AirshipField:
 	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
@@ -49,6 +52,22 @@ class StickField:
 
 	func _sync_actors() -> void:
 		pass
+
+
+class StickEntry extends Entry:
+	func _ready() -> void:
+		set_process_input(false)
+
+
+class StickBattleView extends "res://game/battle/presentation/battle_view/battle_view.gd":
+	var commands: Array[String] = []
+	var target_changes: Array[int] = []
+
+	func _request_command(action: String) -> void:
+		commands.append(action)
+
+	func _change_target(change: int) -> void:
+		target_changes.append(change)
 
 ## 键盘/手柄经 InputMap 动作折成游戏键码；鼠标与触控不走这里（它们是 Control）。
 
@@ -178,6 +197,99 @@ func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
 	assert_eq(field.hero.action, FieldAction.Hero.RUN, "摇杆回中后恢复按键跑步状态")
 	field._release_walk_direction(Vector2i.DOWN)
 	field.free()
+
+
+func test_stick_pad_edges_and_diagonal_hysteresis() -> void:
+	var pad := GameKeys.StickPad.new()
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.49
+	assert_eq(pad.update(event), 0, "小幅摇动不触发方向键")
+	event.axis_value = 0.8
+	assert_eq(pad.update(event), KEY_RIGHT)
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = 0.85
+	assert_eq(pad.update(event), 0, "对角线附近抖动不切换方向")
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.4
+	assert_eq(pad.update(event), KEY_DOWN, "明显转向才发送新方向")
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = 0.0
+	assert_eq(pad.update(event), 0, "摇杆回中途中不会触发另一方向")
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.0
+	pad.update(event)
+	event.axis_value = 0.8
+	assert_eq(pad.update(event), KEY_RIGHT, "回中后可再次触发")
+
+
+func test_stick_routes_battle_wheel_and_network_target_without_repeats() -> void:
+	var entry := StickEntry.new()
+	for node_name: String in ["Title", "Background", "PrimeView"]:
+		var node := Node2D.new()
+		node.name = node_name
+		entry.add_child(node)
+	var hints: CanvasLayer = GamepadHints.instantiate()
+	hints.name = "GamepadHints"
+	entry.add_child(hints)
+	add_child_autofree(entry)
+	var field := FieldRuntime.new()
+	var battle := StickBattleView.new()
+	battle.phase = "command"
+	field.battle_view = battle
+	entry._field = field
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = -0.8
+	entry._input(event)
+	event.axis_value = -0.9
+	entry._input(event)
+	assert_eq(battle.commands, ["skill"], "野外战斗摇杆只触发一次轮盘方向")
+	event.axis_value = 0.0
+	entry._input(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = -0.8
+	entry._input(event)
+	event.axis_value = 0.0
+	entry._input(event)
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	entry._input(event)
+	event.axis_value = 0.0
+	entry._input(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = 0.8
+	entry._input(event)
+	assert_eq(battle.commands, ["skill", "guard", "flee", "item"], "四个方向分别触发对应轮盘指令")
+	battle.phase = "target"
+	event.axis_value = 1.0
+	entry._input(event)
+	assert_true(battle.target_changes.is_empty(), "按住穿过阶段切换不会误选目标")
+	event.axis_value = 0.0
+	entry._input(event)
+	var session := BattleSession.new()
+	session.battle_view = battle
+	entry._battle_session = session
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	entry._input(event)
+	assert_eq(battle.target_changes, [1], "联网战斗摇杆走同一方向键路径")
+	entry._battle_session = null
+	entry._field = null
+	event.axis_value = 0.0
+	entry._input(event)
+	event.axis_value = 0.8
+	entry._input(event)
+	entry._field = field
+	battle.phase = "command"
+	event.axis_value = 0.9
+	entry._input(event)
+	assert_eq(battle.commands, ["skill", "guard", "flee", "item"], "入战前已推住的摇杆不能自动选招")
+	entry._field = null
+	session.free()
+	field.battle_view = null
+	field.free()
+	battle.free()
 
 
 func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
