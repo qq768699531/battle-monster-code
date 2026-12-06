@@ -114,7 +114,10 @@ func _describe(item: ItemDefinition, _index: int) -> Dictionary:
 
 func _focused(index: int) -> void:
 	_cursor = index
-	_render()
+	if not _grid.navigation or _grid.zone != 1:
+		_grid.focus_grid()
+	else:
+		_render()
 
 
 func _activated(index: int) -> void:

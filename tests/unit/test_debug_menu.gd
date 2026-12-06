@@ -143,9 +143,17 @@ func test_debug_pages_and_pointer_selection() -> void:
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) == 2:
 			assert_true(page._items._records.has(item), "材料应在目录中")
-	var selected_item: int = page._items._records[0].id
-	page._items._select()
+	var selected_item: int = page._items._records[2].id
+	var clicked_cell: Button = page._items._grid.cell(2)
+	clicked_cell.pressed.emit()
+	assert_eq(page._items._cursor, 2, "点击物品应同步页面光标")
+	assert_eq(page._items._grid.zone, 1, "点击物品应把焦点从页签切换到格阵")
+	assert_true(page._items._grid.focus_enabled, "点击物品后格阵光标应可见")
+	assert_true(bool((clicked_cell.frame_view.material as ShaderMaterial).get_shader_parameter("focused")),
+		"被点击的物品格应显示光标")
+	clicked_cell.pressed.emit()
 	assert_true(page._amount.visible)
+	assert_eq(page._item_id, selected_item, "再次点击应选中该物品")
 	var selected_record: ItemDefinition = page._catalog.item(selected_item)
 	assert_eq(page._amount._frame_texture, SlotFrames.FILLED, "数量框应保留道具栏位格底")
 	assert_eq(page._amount._grade_color, SlotGrade.of(selected_record.grade_index, false))
@@ -157,6 +165,8 @@ func test_debug_pages_and_pointer_selection() -> void:
 	page._amount.window.window.advance_transition(1.0)
 	assert_false(page._amount.visible)
 	assert_eq(story.progress.inventory.get(str(selected_item), 0), 1)
+	page.handle_key("ArrowRight")
+	assert_eq(page._items._cursor, 3, "关闭数量窗后方向键应从点击的物品继续移动")
 	page._return_to_menu()
 	page._items.window.advance_transition(1.0)
 	page._window.advance_transition(1.0)

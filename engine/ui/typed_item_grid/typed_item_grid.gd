@@ -107,6 +107,14 @@ func cursor() -> int:
 	return int(slot_grid.cursor) if slot_grid != null else -1
 
 
+func focus_grid() -> void:
+	if navigation and zone == 1:
+		return
+	navigation = true
+	zone = 1
+	_notify()
+
+
 func cell(slot: int) -> Button:
 	return slot_grid.cell(slot) if slot_grid != null else null
 
