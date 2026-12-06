@@ -11,6 +11,37 @@ const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const ItemGridFrame = preload("res://game/field/runtime/item_grid_window/item_grid_frame.tscn")
+const AtlasNumber = preload("res://engine/ui/atlas_number/atlas_number.gd")
+
+
+func _rendered_count(frame: Control) -> String:
+	var symbols := "0123456789/"
+	var offsets := {}
+	var x := 0
+	for index in symbols.length():
+		offsets[x] = symbols[index]
+		x += AtlasNumber.NUMBER_WIDTHS[index]
+	var result := ""
+	for glyph: Control in frame._count.get_child(0).get_children():
+		if glyph.visible:
+			var image: TextureRect = glyph.get_child(0)
+			var atlas: AtlasTexture = image.texture
+			result += offsets[int(atlas.region.position.x)]
+	return result
+
+
+func test_item_grid_frame_count_and_optional_right_content() -> void:
+	var frame: Control = ItemGridFrame.instantiate()
+	add_child_autofree(frame)
+	assert_eq(_rendered_count(frame), "0/0", "默认显示数量和上限")
+	assert_true(frame._right_content.visible)
+	frame.present_count(12, 345)
+	frame.show_right_content = false
+	assert_eq(_rendered_count(frame), "12/345")
+	assert_false(frame._right_content.visible)
+	frame.show_right_content = true
+	assert_true(frame._right_content.visible, "右侧内容应能重新显示")
 
 
 func test_debug_grants_and_cycles_owned_monster() -> void:
@@ -85,14 +116,29 @@ func test_debug_pages_and_pointer_selection() -> void:
 	page._window.advance_transition(1.0)
 	page._items.window.advance_transition(1.0)
 	assert_eq(page._page, page.Page.ITEMS)
+	var frames: Array = page._items._body.get_children().filter(func(node: Node) -> bool:
+		return node.scene_file_path == "res://game/field/runtime/item_grid_window/item_grid_frame.tscn")
+	assert_eq(frames.size(), 1, "物品栏应复用商店外框")
+	if frames.size() == 1:
+		var frame: Control = frames[0]
+		assert_true(frame.is_visible_in_tree(), "物品栏外框必须可见")
+		assert_eq(Rect2(frame.position, frame.size), Rect2(9, 52, 212, 111),
+			"外框应包含完整格阵和底栏")
+		assert_false(frame._right_content.visible, "调试目录不显示右侧金币")
+		assert_eq(_rendered_count(frame), "%d/%d" % [page._items._records.size(),
+			maxi(18, page._items._records.size())])
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) in [0, 4]:
 			assert_true(page._items._records.has(item), "普通物品和捕获球应在目录中")
 	page._items._grid.select_category(1)
+	assert_eq(_rendered_count(page._items._list_frame), "%d/%d" % [
+		page._items._records.size(), maxi(18, page._items._records.size())])
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) == 1:
 			assert_true(page._items._records.has(item), "装备应在目录中")
 	page._items._grid.select_category(2)
+	assert_eq(_rendered_count(page._items._list_frame), "%d/%d" % [
+		page._items._records.size(), maxi(18, page._items._records.size())])
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) == 2:
 			assert_true(page._items._records.has(item), "材料应在目录中")

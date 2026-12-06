@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/field/runtime/item_grid_window/item_grid_frame.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="number"]
+[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+
+[sub_resource type="StyleBoxFlat" id="ListBorder"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+anti_aliasing = false
+
+[node name="ItemGridFrame" type="Panel"]
+offset_right = 212.0
+offset_bottom = 111.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ListBorder")
+script = ExtResource("script")
+
+[node name="InfoStrip" type="ColorRect" parent="."]
+offset_left = 1.0
+offset_top = 99.0
+offset_right = 211.0
+offset_bottom = 110.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
+[node name="Count" parent="." instance=ExtResource("number")]
+offset_left = 4.0
+offset_top = 101.0
+offset_right = 104.0
+offset_bottom = 108.0
+alignment = 0
+
+[node name="Money" parent="." instance=ExtResource("money")]
+length = 92.0
+height = 7.0
+offset_left = 117.0
+offset_top = 101.0
+offset_right = 209.0
+offset_bottom = 108.0

@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="detail"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
@@ -28,6 +29,13 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="ListFrame" parent="Body" instance=ExtResource("list_frame")]
+offset_left = 9.0
+offset_top = 52.0
+offset_right = 221.0
+offset_bottom = 163.0
+show_right_content = false
 
 [node name="Tab0" parent="Body" instance=ExtResource("tab")]
 offset_left = 9.0

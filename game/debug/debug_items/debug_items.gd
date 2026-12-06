@@ -11,6 +11,7 @@ const TAB_SHEET := "common/ui_window/frame-014"
 
 @onready var window: Control = $Window
 @onready var _body: Control = $Body
+@onready var _list_frame: Control = $Body/ListFrame
 @onready var _grid: Control = $Body/Grid
 @onready var _detail: Control = $Body/Detail
 @onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
@@ -95,8 +96,10 @@ func _rebuild() -> void:
 
 func _render() -> void:
 	_grid.focus_enabled = _grid.navigation and _grid.zone == 1
-	_grid.bind(_records, maxi(18, _records.size()), _describe)
+	var capacity := maxi(18, _records.size())
+	_grid.bind(_records, capacity, _describe)
 	_grid.set_cursor(_cursor)
+	_list_frame.present_count(_records.size(), capacity)
 	var item: ItemDefinition = _records[_cursor] if _cursor >= 0 and _cursor < _records.size() else null
 	if item == null:
 		_detail.present_id(-1)

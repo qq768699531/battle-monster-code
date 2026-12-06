@@ -37,6 +37,25 @@ func test_shop_page_opens_on_the_type_tabs() -> void:
 	page.free()
 
 
+func test_shop_frame_keeps_count_and_money() -> void:
+	var page: Control = await _opened()
+	var frame: Control = page._list_frame
+	assert_true(frame._count.visible)
+	assert_true(frame._right_content.visible)
+	var count: Node = frame._count.get_child(0)
+	assert_eq(count.get_child_count(), 4, "商店显示 2/18")
+	var offsets: Array[int] = []
+	for glyph: Control in count.get_children():
+		if glyph.visible:
+			var image: TextureRect = glyph.get_child(0)
+			var atlas: AtlasTexture = image.texture
+			offsets.append(int(atlas.region.position.x))
+	assert_eq(offsets, [9, 57, 6, 45], "计数须来自当前货架与容量")
+	var amount: Control = frame._right_content._number
+	assert_eq(amount.get_child(0).get_child_count(), 3, "金币余额 500 保持显示")
+	page.free()
+
+
 func test_shop_uses_catalog_shelf_configuration() -> void:
 	var original: Resource = AssetCatalog.shop_tables
 	var custom := ShopTable.new()

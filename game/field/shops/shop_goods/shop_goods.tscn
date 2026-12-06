@@ -9,23 +9,10 @@
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="item_desc"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
 [ext_resource type="Script" path="res://game/field/shops/shop_goods/shop_goods.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="select"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-
-[sub_resource type="StyleBoxFlat" id="ListBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-anti_aliasing = false
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
 
 [node name="ShopGoods" type="Control"]
 visible = false
@@ -52,23 +39,12 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="ListFrame" type="Panel" parent="Body" unique_id=1029698984]
+[node name="ListFrame" parent="Body" instance=ExtResource("list_frame")]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 52.0
 offset_right = 221.0
 offset_bottom = 163.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("ListBorder")
-
-[node name="InfoStrip" type="ColorRect" parent="Body" unique_id=759795341]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 151.0
-offset_right = 220.0
-offset_bottom = 162.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="Tab0" parent="Body" instance=ExtResource("tab")]
 layout_mode = 0
@@ -100,24 +76,6 @@ offset_bottom = 149.0
 columns = 6
 rows = 3
 cell_scene = ExtResource("cell")
-
-[node name="Count" parent="Body" instance=ExtResource("num_default")]
-unique_name_in_owner = true
-anchors_preset = 0
-offset_top = 153.0
-offset_right = 38.0
-offset_bottom = 160.0
-mouse_filter = 2
-
-[node name="Money" parent="Body" instance=ExtResource("money")]
-unique_name_in_owner = true
-length = 92.0
-height = 7.0
-layout_mode = 0
-offset_left = 126.0
-offset_top = 153.0
-offset_right = 218.0
-offset_bottom = 160.0
 
 [node name="Detail" parent="Body" unique_id=1364004520 instance=ExtResource("item_desc")]
 layout_mode = 0

@@ -81,6 +81,7 @@ var _shops: ShopTable
 var _groups: Array[int] = []
 var _first := 0
 var _click_armed := false
+@onready var _list_frame: Control = $Body/ListFrame
 @onready var _detail: Control = $Body/Detail
 @onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
 
@@ -345,8 +346,8 @@ func _refresh() -> void:
 	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
 	grid.bind(_records, capacity, _describe_record)
 	grid.set_cursor(cursor)
-	%Money.present(money())
-	%Count.present("%d/%d" % [mini(_records.size(), capacity), capacity])
+	_list_frame.present_money(money())
+	_list_frame.present_count(mini(_records.size(), capacity), capacity)
 	var record := _record()
 	if record == null:
 		_detail.present_id(-1)
