@@ -368,7 +368,7 @@ func _update_gamepad_hints() -> void:
 				_field._chat_view.is_visible_in_tree():
 			text = "A:继续  B:退出"
 		elif _field._field_touch_style() != 0:
-			text = "方向:移动 A:交互 B/START:菜单 Y:图鉴 LB:存档 RB:地图 X:飞艇"
+			text = "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
 		if _runtime.island_runtime.input_open or \
 				(_runtime.network_battle_zone and _runtime.battle_zone_runtime.friend_input) or \

@@ -1679,7 +1679,7 @@ func handle_key(event: InputEvent) -> bool:
 		return true
 	if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_BACKSPACE]:
 		if GameKeys.is_pressed(event):
-			press(key)
+			press(key, not (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B))
 		return true
 	# 同一物理键在战斗中对应 AUTO，在野外对应图鉴。
 	if key == KEY_B:
@@ -3741,7 +3741,7 @@ func release_input() -> void:
 
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。
 ## 切页不等于松开，按键释放由 Main 统一处理。
-func press(key: int) -> void:
+func press(key: int, allow_menu: bool = true) -> void:
 	if _story_error or BusyOverlay.is_active():
 		return
 	if not focused or (not _encounter.is_empty() and _encounter.stage != "battle"):
@@ -3835,7 +3835,8 @@ func press(key: int) -> void:
 	elif _warp_input_locked():
 		return
 	elif key == KEY_ESCAPE:
-		_open_menu()
+		if allow_menu:
+			_open_menu()
 	elif false:
 		return
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:

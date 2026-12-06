@@ -39,6 +39,13 @@ class DialogueField:
 		pass
 
 
+class MenuReceiver extends Control:
+	var keys: Array[String] = []
+
+	func press(key: String) -> void:
+		keys.append(key)
+
+
 class StickField:
 	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
 
@@ -140,10 +147,20 @@ func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
 	field.dialogue = {}
 	button.pressed = true
 	field.handle_key(button)
-	assert_eq(field.actions, ["confirm", "cancel", "menu"], "没有对话时 B 仍打开菜单")
+	assert_eq(field.actions, ["confirm", "cancel"], "野外 B 不打开菜单")
 	button.button_index = JOY_BUTTON_START
 	field.handle_key(button)
-	assert_eq(field.actions, ["confirm", "cancel", "menu", "menu"], "START 也打开菜单")
+	var escape := _key(KEY_ESCAPE)
+	escape.pressed = true
+	field.handle_key(escape)
+	assert_eq(field.actions, ["confirm", "cancel", "menu", "menu"], "START 和键盘 ESC 打开菜单")
+	var menu := MenuReceiver.new()
+	field.menu_view = menu
+	field.menu_open = true
+	button.button_index = JOY_BUTTON_B
+	field.handle_key(button)
+	assert_eq(menu.keys, ["Escape"], "菜单打开时 B 仍然返回")
+	menu.free()
 	field.free()
 
 
@@ -340,7 +357,7 @@ func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
 	assert_eq(bar.position.y, 0.0)
 	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回  VIEW:提示")
 	var label: Label = hints.get_node("Bar/Label")
-	var hint := "方向:移动 A:交互 B/START:菜单 Y:图鉴 LB:存档 RB:地图 X:飞艇  VIEW:提示"
+	var hint := "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图  VIEW:提示"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	assert_lte(width, label.size.x, "野外手柄提示不能溢出屏幕")
