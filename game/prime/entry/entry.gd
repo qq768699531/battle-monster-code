@@ -113,7 +113,6 @@ var _battle_auth_retried := false
 var _battle_request_inflight := false
 var _battle_starting := false
 var _battle_live_report := false
-var _battle_live_result := ""
 var _battle_challenge_continuing := false
 var _battle_session: Node2D
 var _battle_transition: Control
@@ -694,7 +693,6 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	_battle_request_inflight = false
 	_battle_starting = false
 	_battle_live_report = false
-	_battle_live_result = ""
 	_battle_challenge_continuing = false
 	if action.has("slot") and str(action.get("action", "")) != "network-time":
 		var blocked := _market_slot_error(int(action.slot))
@@ -854,7 +852,6 @@ func _battle_recovery_fail(message: String) -> void:
 	var operation := "battle-start" if _battle_starting or _battle_live_report else "network-time"
 	_battle_starting = false
 	_battle_live_report = false
-	_battle_live_result = ""
 	_battle_challenge_continuing = false
 	_pending_local_action = {"action": operation, "slot": slot}
 	_on_local_service_response(operation, 0, {"error": "battle_recovery", "message": message})
@@ -1310,24 +1307,11 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		var challenge: Variant = confirmed.progress.get(BattleChallenge.KEY)
 		if BattleChallenge.valid(challenge) and challenge.active and challenge.wins > 0:
 			_battle_live_report = false
-			_battle_live_result = ""
 			_start_challenge_next(slot)
 			return
 		if _battle_live_report:
 			_battle_live_report = false
-			if _battle_live_result == "loss":
-				_battle_live_result = ""
-				_pending_local_action.clear()
-				_runtime.network_request_pending = false
-				_runtime.network_battle_zone = false
-				_runtime.scene = PrimeTitleRuntime.TITLE
-				_runtime.menu_open = true
-				_runtime.selected = 0
-				_runtime.title_runtime.skip_menu_entrance()
-				_refresh_slots()
-				_render(_runtime._paint(0.0))
-				return
-			_battle_live_result = ""
+			# 联网战果确认后统一刷新战斗区域；败北不走单机回标题的出口（Game_out）。
 			_pending_local_action = {"action": "battle-records", "slot": slot}
 			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET, "/battles/records")
 			return
@@ -2089,7 +2073,7 @@ func _network_battle_finished(result: String, error: String, slot: int) -> void:
 	call_deferred("_close_network_battle", result, error, slot)
 
 
-func _close_network_battle(result: String, error: String, slot: int) -> void:
+func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	if _battle_session == null:
 		return
 	if not error.is_empty():
@@ -2108,7 +2092,6 @@ func _close_network_battle(result: String, error: String, slot: int) -> void:
 		return
 	_battle_recovering = true
 	_battle_live_report = true
-	_battle_live_result = result
 	_battle_auth_retried = false
 	_pending_local_action = {"action": "battle-recovery", "slot": slot}
 	_runtime.network_request_pending = true

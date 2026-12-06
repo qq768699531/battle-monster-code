@@ -613,3 +613,54 @@ func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
 	assert_eq(store.progress.parameter.moneyBalance, 123)
 	entry.free()
 	client.free()
+
+
+func test_live_battle_results_return_to_battle_zone() -> void:
+	for mode in Session.KINDS:
+		for result in ["loss", "win"]:
+			if result == "win" and mode != "ranked":
+				continue
+			var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+			var store := FixtureStore.new()
+			store.progress = Story.initial_progress(0, 0)
+			store.progress.monsters = [member]
+			store.progress.partyOrder = [0]
+			store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
+				"service_id": "a".repeat(32), "username": "01123456789", "opponent": "bob",
+				"mode": mode, "phase": "result", "own_team": [member], "team": [member],
+				"result": result}
+			if mode == "challenge":
+				store.progress[Challenge.KEY] = {"version": 1, "active": false, "wins": 0,
+					"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
+			var client := FixtureClient.new()
+			var entry := FixtureStatusEntry.new()
+			entry._save_store = store
+			entry._local_service_client = client
+			_bind_account(entry, store, client)
+			entry._runtime = Prime.new()
+			entry._runtime.scene = Prime.NETWORK
+			entry._runtime._notices = {Prime.NETWORK: ""}
+			entry._runtime.network_battle_zone = true
+			entry._slot_progress = [store.progress.duplicate(true)]
+			entry._audio = AudioManager
+			entry._battle_session = Session.new()
+			entry._close_network_battle(result, "", 0)
+			entry._on_local_service_response("battle-service-health", 200,
+				{"battle_encounters": true, "service_id": "a".repeat(32)})
+			if mode == "challenge":
+				entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+			var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
+				"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": mode,
+					"status": "complete", "result": result, "own_team": [member], "team": [member]}}
+			entry._on_local_service_response("battle-recovery", 200, receipt)
+			assert_eq(client.requests.back().operation, "battle-records",
+				"%s/%s 确认战果后刷新战斗区域，不回主菜单" % [mode, result])
+			assert_false(store.progress.has(Journal.KEY), "先保存回执再返回页面")
+			entry._on_local_service_response("battle-records", 200,
+				{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 1, "losses": 1, "log": []})
+			assert_true(entry.last_paint.scene == Prime.NETWORK and
+				entry.last_paint.network_battle_zone and
+				entry.last_paint.network_battle_page == 0,
+				"战果刷新后展示战斗区域首页")
+			entry.free()
+			client.free()
