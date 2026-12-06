@@ -62,44 +62,6 @@ class Stick:
 		strength = 0.0
 
 
-## 摇杆模拟方向键：回中后重新触发，换轴时留出余量以避免对角线抖动。
-class StickPad:
-	extends RefCounted
-
-	const PRESS_THRESHOLD := 0.5
-	const RELEASE_THRESHOLD := 0.3
-	const AXIS_MARGIN := 0.15
-	var stick := Stick.new()
-	var key := 0
-
-	func update(event: InputEventJoypadMotion) -> int:
-		if not stick.update(event):
-			return 0
-		if stick.strength < RELEASE_THRESHOLD:
-			key = 0
-			return 0
-		if stick.strength < PRESS_THRESHOLD:
-			return 0
-		var axes := stick.axes
-		if ((key == KEY_LEFT and axes.x < 0.0) or (key == KEY_RIGHT and axes.x > 0.0)) and \
-				absf(axes.x) + AXIS_MARGIN >= absf(axes.y):
-			return 0
-		if ((key == KEY_UP and axes.y < 0.0) or (key == KEY_DOWN and axes.y > 0.0)) and \
-				absf(axes.y) + AXIS_MARGIN >= absf(axes.x):
-			return 0
-		var next := KEY_LEFT if axes.x < 0.0 else KEY_RIGHT
-		if absf(axes.y) > absf(axes.x):
-			next = KEY_UP if axes.y < 0.0 else KEY_DOWN
-		if next == key:
-			return 0
-		key = next
-		return key
-
-	func clear() -> void:
-		stick.clear()
-		key = 0
-
-
 ## 事件命中的动作折成键码；没有命中返回 0。
 static func keycode_of(event: InputEvent) -> int:
 	for action: String in ACTION_KEYCODE:

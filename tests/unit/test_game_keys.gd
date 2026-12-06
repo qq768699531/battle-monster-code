@@ -281,31 +281,7 @@ func test_left_stick_deadzone_threshold() -> void:
 	field.free()
 
 
-func test_stick_pad_edges_and_diagonal_hysteresis() -> void:
-	var pad := GameKeys.StickPad.new()
-	var event := InputEventJoypadMotion.new()
-	event.axis = JOY_AXIS_LEFT_X
-	event.axis_value = 0.49
-	assert_eq(pad.update(event), 0, "小幅摇动不触发方向键")
-	event.axis_value = 0.8
-	assert_eq(pad.update(event), KEY_RIGHT)
-	event.axis = JOY_AXIS_LEFT_Y
-	event.axis_value = 0.85
-	assert_eq(pad.update(event), 0, "对角线附近抖动不切换方向")
-	event.axis = JOY_AXIS_LEFT_X
-	event.axis_value = 0.4
-	assert_eq(pad.update(event), KEY_DOWN, "明显转向才发送新方向")
-	event.axis = JOY_AXIS_LEFT_Y
-	event.axis_value = 0.0
-	assert_eq(pad.update(event), 0, "摇杆回中途中不会触发另一方向")
-	event.axis = JOY_AXIS_LEFT_X
-	event.axis_value = 0.0
-	pad.update(event)
-	event.axis_value = 0.8
-	assert_eq(pad.update(event), KEY_RIGHT, "回中后可再次触发")
-
-
-func test_stick_routes_battle_wheel_and_network_target_without_repeats() -> void:
+func test_entry_stick_only_moves_in_field_and_never_controls_battle() -> void:
 	var entry := StickEntry.new()
 	for node_name: String in ["Title", "Background", "PrimeView"]:
 		var node := Node2D.new()
@@ -315,58 +291,47 @@ func test_stick_routes_battle_wheel_and_network_target_without_repeats() -> void
 	hints.name = "GamepadHints"
 	entry.add_child(hints)
 	add_child_autofree(entry)
+	var walking := StickField.new()
+	entry._field = walking
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	entry._input(event)
+	assert_eq(walking._walk_direction, Vector2i.RIGHT, "野外仍可用摇杆行走")
+	entry._field = null
+	walking.free()
 	var field := FieldRuntime.new()
 	var battle := StickBattleView.new()
 	battle.phase = "command"
 	field.battle_view = battle
 	entry._field = field
-	var event := InputEventJoypadMotion.new()
-	event.axis = JOY_AXIS_LEFT_X
 	event.axis_value = -0.8
-	entry._input(event)
-	event.axis_value = -0.9
-	entry._input(event)
-	assert_eq(battle.commands, ["skill"], "野外战斗摇杆只触发一次轮盘方向")
-	event.axis_value = 0.0
 	entry._input(event)
 	event.axis = JOY_AXIS_LEFT_Y
 	event.axis_value = -0.8
 	entry._input(event)
-	event.axis_value = 0.0
-	entry._input(event)
-	event.axis = JOY_AXIS_LEFT_X
-	event.axis_value = 0.8
-	entry._input(event)
-	event.axis_value = 0.0
-	entry._input(event)
-	event.axis = JOY_AXIS_LEFT_Y
-	event.axis_value = 0.8
-	entry._input(event)
-	assert_eq(battle.commands, ["skill", "guard", "flee", "item"], "四个方向分别触发对应轮盘指令")
+	assert_true(battle.commands.is_empty(), "野外战斗摇杆不触发轮盘指令")
 	battle.phase = "target"
 	event.axis_value = 1.0
 	entry._input(event)
-	assert_true(battle.target_changes.is_empty(), "按住穿过阶段切换不会误选目标")
-	event.axis_value = 0.0
-	entry._input(event)
+	assert_true(battle.target_changes.is_empty(), "野外战斗摇杆不切换目标")
 	var session := BattleSession.new()
 	session.battle_view = battle
 	entry._battle_session = session
 	event.axis = JOY_AXIS_LEFT_X
 	event.axis_value = 0.8
 	entry._input(event)
-	assert_eq(battle.target_changes, [1], "联网战斗摇杆走同一方向键路径")
+	assert_true(battle.target_changes.is_empty(), "联网战斗摇杆不切换目标")
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_DPAD_RIGHT
+	button.pressed = true
+	entry._input(button)
+	assert_eq(battle.target_changes, [1], "联网战斗仍可用十字键选择目标")
 	entry._battle_session = null
-	entry._field = null
-	event.axis_value = 0.0
-	entry._input(event)
-	event.axis_value = 0.8
-	entry._input(event)
-	entry._field = field
 	battle.phase = "command"
-	event.axis_value = 0.9
-	entry._input(event)
-	assert_eq(battle.commands, ["skill", "guard", "flee", "item"], "入战前已推住的摇杆不能自动选招")
+	button.button_index = JOY_BUTTON_DPAD_LEFT
+	entry._input(button)
+	assert_eq(battle.commands, ["skill"], "野外战斗仍可用十字键选择指令")
 	entry._field = null
 	session.free()
 	field.battle_view = null

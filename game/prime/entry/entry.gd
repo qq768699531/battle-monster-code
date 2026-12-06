@@ -117,7 +117,6 @@ var _battle_live_result := ""
 var _battle_challenge_continuing := false
 var _battle_session: Node2D
 var _battle_transition: Control
-var _battle_stick := GameKeys.StickPad.new()
 var _evolution_queue: Array[Dictionary] = []
 var _evolution_view: Node2D
 var _evolution_source := 0
@@ -169,7 +168,6 @@ var _title_flash: Node2D:
 
 
 func _ready() -> void:
-	Input.joy_connection_changed.connect(_on_battle_stick_connection_changed)
 	_prime_view.region_pressed.connect(_on_region_pressed)
 	_prime_view.region_released.connect(_on_region_released)
 	_prime_view.market_price_transition_finished.connect(
@@ -295,12 +293,9 @@ func _advance_startup_preload() -> void:
 	_runtime.startup_load_ratio = _startup_preload.ratio()
 
 
-## 键盘与手柄按键经 InputMap 动作分派；左摇杆在野外移动、在战斗中转换为方向键。
+## 键盘与手柄按键经 InputMap 动作分派；摇杆只用于野外移动。
 ## Prime 页交给运行时。鼠标与触控走 Control 的 `gui_input`（命中区按钮池）。
 func _input(event: InputEvent) -> void:
-	var stick_key := 0
-	if event is InputEventJoypadMotion:
-		stick_key = _battle_stick.update(event)
 	if _battle_transition != null:
 		get_viewport().set_input_as_handled()
 		return
@@ -311,15 +306,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadMotion:
-		if BusyOverlay.is_active():
-			return
-		if _battle_session != null:
-			if stick_key != 0 and _route_battle_stick(stick_key):
-				get_viewport().set_input_as_handled()
-		elif _field != null and not _field_prime_page and _field.battle_view != null:
-			if stick_key != 0 and _route_battle_stick(stick_key):
-				get_viewport().set_input_as_handled()
-		elif _field != null and not _field_prime_page and _field.handle_stick(event):
+		if not BusyOverlay.is_active() and _battle_session == null and \
+				_field != null and not _field_prime_page and _field.battle_view == null and \
+				_field.handle_stick(event):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):
@@ -338,27 +327,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if _handle_prime_key_event(event):
 		get_viewport().set_input_as_handled()
-
-
-func _route_battle_stick(key: int) -> bool:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.pressed = true
-	if _battle_session != null:
-		return _battle_session.handle_key(event)
-	if _field != null and not _field_prime_page and _field.battle_view != null:
-		return _field.handle_key(event)
-	return false
-
-
-func _on_battle_stick_connection_changed(device: int, connected: bool) -> void:
-	if not connected and _battle_stick.stick.device == device:
-		_battle_stick.clear()
-
-
-func _exit_tree() -> void:
-	if Input.joy_connection_changed.is_connected(_on_battle_stick_connection_changed):
-		Input.joy_connection_changed.disconnect(_on_battle_stick_connection_changed)
 
 
 func _update_gamepad_hints() -> void:
