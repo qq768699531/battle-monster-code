@@ -195,6 +195,7 @@ token returned by registration or login.
 | `GET /ranking` | Ranking view over local recorded wins/losses, with identifiers and a separate authenticated player's `own` row |
 | `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
 | `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
+| `POST /island/progress` | Idempotent island battle victory settlement |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |
 
@@ -278,8 +279,19 @@ The island routes keep the native view/enter split: `GET /islands/{id}`
 only reads a profile, while `POST /islands/{id}/visit` records the visit
 on both sides (the owner's received-visit count and the visitor's own log) and
 is what the game sends when a target is confirmed. Favorite lists are capped at
-ten entries, and `level`/`experience` in a snapshot are self-reported by the
-client rather than derived from the uploaded save.
+ten entries. A new service record initializes its standard points from the
+client's first `PUT /island` with `standard_points`; afterwards the service's
+points determine the snapshot's level and experience. Legacy snapshots without
+that field remain supported.
+
+`POST /island/progress` takes an island ID and map 97–121, plus
+`Idempotency-Key` and `X-Service-Id`. It records a win for the requesting
+player: 5 points on their own island, 7 on another, capped at 99000. The
+client saves the intent before sending and applies the returned points after
+the matching receipt; reconnecting to the same service replays the same ID.
+Repeated requests never grant twice, and a replay returns the latest server
+points. The service trusts client-reported wins; the original server's other
+possible awards are unknown.
 
 For snapshots with a `day`, same-day box bitmaps are merged with visitor
 updates; a later day starts a new bitmap, and older uploads are rejected.

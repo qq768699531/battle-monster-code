@@ -25,6 +25,7 @@ const MarketTransaction = preload("res://game/save/market_transaction/market_tra
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
 const MailTransactionRuntime = preload("res://game/prime/network/mail_transaction_runtime/mail_transaction_runtime.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleTransactionRuntime = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
@@ -136,6 +137,9 @@ var _island_box_journal_saved := false
 var _island_box_tile := Vector2i.ZERO
 var _island_box_map := -1
 var _island_box_interior := false
+var _island_progress_live := false
+var _island_progress_recovering := false
+var _island_progress_inflight := false
 var _local_service_configuration_error := ""
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
@@ -772,6 +776,11 @@ func _begin_local_service_action(action: Dictionary) -> void:
 			_pending_local_action = {"action": "island-box-transaction", "slot": action.slot}
 			_local_service_client.request_json("island-box-health", HTTPClient.METHOD_GET, "/health")
 			return
+		if progress is Dictionary and progress.has(IslandProgressTransaction.KEY):
+			_island_progress_recovering = true
+			_pending_local_action = {"action": "island-progress", "slot": action.slot}
+			_local_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
+			return
 		if progress is Dictionary and progress.has(MarketTransaction.KEY):
 			var pending: Dictionary = progress[MarketTransaction.KEY]
 			_market_recovering = true
@@ -796,7 +805,7 @@ func _begin_local_service_action(action: Dictionary) -> void:
 func _has_legacy_network_state(progress: Dictionary) -> bool:
 	return progress.has(MarketTransaction.KEY) or progress.has(MailTransaction.KEY) or \
 		progress.has(IslandBoxTransaction.KEY) or progress.has(BattleTransaction.KEY) or \
-		progress.has(BattleChallenge.KEY)
+		progress.has(BattleChallenge.KEY) or progress.has(IslandProgressTransaction.KEY)
 
 
 func _discard_legacy_if_needed(slot: int, progress: Dictionary) -> Dictionary:
@@ -847,6 +856,9 @@ func _market_fail(message: String) -> void:
 
 
 func _finish_local_service_error(code: String, message: String) -> void:
+	if _island_progress_live or _island_progress_recovering:
+		_island_progress_fail(message)
+		return
 	if _market_recovering:
 		_market_fail(message)
 		return
@@ -1002,6 +1014,8 @@ func _send_local_service_action() -> void:
 			_send_market_transaction()
 		"island-box-transaction":
 			_send_island_box_transaction()
+		"island-progress":
+			_send_island_progress()
 		"island-random":
 			_local_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -1069,6 +1083,61 @@ func _register_battle_team(slot: int) -> void:
 
 
 func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	if operation == "island-progress-health":
+		if not _island_progress_live and not _island_progress_recovering:
+			return
+		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		var progress: Variant = saved.get("progress")
+		if status != 200 or not payload is Dictionary or \
+				payload.get("island_progress_transactions") != true or \
+				saved.get("status") != "ready" or not progress is Dictionary or \
+				not IslandProgressTransaction.valid(progress.get(IslandProgressTransaction.KEY)) or \
+				payload.get("service_id") != progress[IslandProgressTransaction.KEY].service_id:
+			_island_progress_fail("无法确认未知岛结算所属服务；待结算记录已保留。")
+			return
+		_begin_local_service_auth()
+		return
+	if operation == "island-progress":
+		if not _island_progress_inflight:
+			return
+		_island_progress_inflight = false
+		if status == 401 and not _local_service_auth_retried:
+			_local_service_auth_retried = true
+			_local_service_client.token = ""
+			_begin_local_service_auth()
+			return
+		var slot := int(_pending_local_action.get("slot", -1))
+		var saved: Dictionary = _save_store.load_slot(slot)
+		var progress: Variant = saved.get("progress")
+		if saved.get("status") != "ready" or not progress is Dictionary or \
+				not IslandProgressTransaction.receipt_matches(
+					progress.get(IslandProgressTransaction.KEY, {}), status, payload):
+			var detail := ""
+			if payload is Dictionary:
+				var result: Variant = payload.get("result")
+				detail = str(result.get("message", "")) if result is Dictionary else \
+					str(payload.get("message", ""))
+			_island_progress_fail("未知岛结算回执无法确认：%s；待结算记录已保留。" % detail)
+			return
+		var points := int(payload.result.standard_points)
+		progress.parameter["standardProgressPoints"] = points
+		progress.erase(IslandProgressTransaction.KEY)
+		var error: int = _save_store.save(slot, progress)
+		if error != OK:
+			_island_progress_fail("未知岛结算已确认，但存档写入失败：%s。" % error_string(error))
+			return
+		if slot >= 0 and slot < _slot_progress.size():
+			_slot_progress[slot] = progress
+		if _island_progress_live:
+			_island_progress_live = false
+			_pending_local_action.clear()
+			_field.finish_island_progress(points)
+			_field.set_island_box_pending(false)
+			return
+		_island_progress_recovering = false
+		_pending_local_action = {"action": "network-time", "slot": slot}
+		_send_local_service_action()
+		return
 	if operation == "battle-create-team":
 		if not _battle_request_inflight:
 			return
@@ -1442,6 +1511,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_authenticated_service = _local_service_client.base_url
 			_send_local_service_action()
 			return
+		if _island_progress_recovering or _island_progress_live:
+			_island_progress_fail("未知岛结算账户认证失败；待结算记录已保留。")
+			return
 		if _island_box_recovering or _island_box_live:
 			_island_box_fail("宝箱事务账户认证失败，未创建新账户。")
 			return
@@ -1472,7 +1544,8 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			save_data["networkId"] = _local_service_id
 		if status >= 200 and status < 300 and (not Story.validate_progress(save_data, slot) or \
 				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
-				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY)):
+				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY) or \
+				save_data.has(IslandProgressTransaction.KEY)):
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		elif status >= 200 and status < 300:
@@ -1486,6 +1559,22 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				_refresh_slots()
 				payload = {"slot": slot, "downloaded": true}
 	var response_slot := int(_pending_local_action.get("slot", -1))
+	if operation == "island-entry" and status == 200:
+		var value: Variant = payload.get("standard_points") if payload is Dictionary else null
+		var saved: Dictionary = _save_store.load_slot(response_slot)
+		if not (value is int or value is float) or not is_finite(float(value)) or \
+				float(value) != float(int(value)) or value < 0 or value > IslandProgressTransaction.MAX_POINTS or \
+				saved.get("status") != "ready" or not _selected_save_id_matches(response_slot):
+			status = 422
+			payload = {"error": "invalid_island_progress", "message": "服务器未知岛进度无效，未更新存档。"}
+		else:
+			saved.progress.parameter["standardProgressPoints"] = int(value)
+			var error: int = _save_store.save(response_slot, saved.progress)
+			if error != OK:
+				status = 500
+				payload = {"error": "local_save_error", "message": "未知岛进度保存失败：%s" % error_string(error)}
+			elif response_slot >= 0 and response_slot < _slot_progress.size():
+				_slot_progress[response_slot] = saved.progress
 	var resume_challenge := operation == "network-time" and status == 200 and _runtime.network_entry_request
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
@@ -1581,6 +1670,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_field.evolution_requested.connect(_queue_evolution.bind(slot, _field.get_instance_id()))
 	_field.audio_stop_requested.connect(_field_audio_stop_requested)
 	_field.island_box_requested.connect(_on_island_box_requested)
+	_field.island_progress_requested.connect(_on_island_progress_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
 	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
@@ -1612,6 +1702,8 @@ func _market_slot_error(slot: int) -> String:
 		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
 	if progress.has(IslandBoxTransaction.KEY):
 		return "该存档有待确认的未知岛宝箱，请连接原本地服务恢复交易后再操作。"
+	if progress.has(IslandProgressTransaction.KEY):
+		return "该存档有待确认的未知岛战斗结算，请连接原服务恢复后再操作。"
 	if progress.has(BattleTransaction.KEY):
 		return "该存档有待确认的联网对局，不能继续其他操作。"
 	if progress.has(MailTransaction.KEY):
@@ -1722,7 +1814,8 @@ func _send_island_entry(slot: int) -> void:
 		"day": day, "stock": progress.get("islandStock", {}),
 		"boxes": Story.island_box_bitmap(progress)}
 	_local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
-		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress)})
+		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress),
+			"standard_points": points})
 
 
 ## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
@@ -1736,6 +1829,86 @@ func _market_query() -> String:
 		int(_pending_local_action.get("sort", 2)),
 		int(_pending_local_action.get("attr", 0)),
 		int(_pending_local_action.get("species", -1))]
+
+
+## 胜利后的角色数据与待上报意图一起落盘；回包丢失时用同一事务号重发。
+func _on_island_progress_requested(map_id: int) -> void:
+	if _field == null or _island_progress_live:
+		return
+	_field.set_island_box_pending(true)
+	var slot := _field_slot
+	var saved: Dictionary = _save_store.load_slot(slot)
+	if saved.get("status") != "ready":
+		_return_to_title()
+		_runtime.set_warning(1, "无法读取存档，未知岛战斗未结算。")
+		return
+	var progress: Dictionary = _field.island_progress_snapshot(saved.progress)
+	if progress.is_empty():
+		_return_to_title()
+		_runtime.set_warning(1, "战斗后野外状态不稳定，无法保存未知岛结算。")
+		return
+	var visit: Variant = progress.get("islandVisit")
+	var username: Variant = progress.get("networkId")
+	if not visit is Dictionary or not username is String or \
+			not IslandId.is_valid(username) or not visit.get("island_id") is String or \
+			not IslandId.is_valid(visit.island_id) or \
+			not IslandProgressTransaction._hex(visit.get("service_id")):
+		_return_to_title()
+		_runtime.set_warning(1, "缺少未知岛访问身份，无法结算；请重新进入未知岛。")
+		return
+	var pending := {"version": IslandProgressTransaction.VERSION,
+		"id": Crypto.new().generate_random_bytes(16).hex_encode(),
+		"service_id": visit.service_id, "username": username,
+		"island_id": visit.island_id, "map": map_id}
+	progress[IslandProgressTransaction.KEY] = pending
+	if not IslandProgressTransaction.valid(pending) or not Story.validate_progress(progress, slot):
+		_return_to_title()
+		_runtime.set_warning(1, "未知岛战斗状态无效，未发送结算。")
+		return
+	var error: int = _save_store.save(slot, progress)
+	if error != OK:
+		_return_to_title()
+		_runtime.set_warning(1, "未知岛战斗保存失败：%s；未发送结算。" % error_string(error))
+		return
+	_island_progress_live = true
+	_local_service_auth_retried = false
+	_pending_local_action = {"action": "island-progress", "slot": slot}
+	if not _local_service_configuration_error.is_empty():
+		_island_progress_fail(_local_service_configuration_error)
+		return
+	_local_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
+
+
+func _send_island_progress() -> void:
+	var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+	var progress: Variant = saved.get("progress")
+	if saved.get("status") != "ready" or not progress is Dictionary or \
+			not IslandProgressTransaction.valid(progress.get(IslandProgressTransaction.KEY)):
+		_island_progress_fail("无法读取未知岛待结算记录。")
+		return
+	var pending: Dictionary = progress[IslandProgressTransaction.KEY]
+	if pending.username != _local_service_id:
+		_island_progress_fail("未知岛结算账户不匹配。")
+		return
+	_island_progress_inflight = true
+	_local_service_client.request_json("island-progress", HTTPClient.METHOD_POST,
+		"/island/progress", {"island_id": pending.island_id, "map": pending.map},
+		pending.id, "", pending.service_id)
+
+
+func _island_progress_fail(message: String) -> void:
+	_island_progress_inflight = false
+	if _island_progress_live:
+		_island_progress_live = false
+		_pending_local_action.clear()
+		_return_to_title()
+		_runtime.set_warning(1, message + " 请连接原服务恢复结算。")
+		return
+	var slot := int(_pending_local_action.get("slot", -1))
+	_island_progress_recovering = false
+	_pending_local_action = {"action": "network-time", "slot": slot}
+	_on_local_service_response("network-time", 0,
+		{"error": "island_progress_recovery", "message": message})
 
 
 ## 操作和回执必须先分别持久化；失败时保留槽内日志，之后进入网络页重发同一请求。
@@ -2122,7 +2295,14 @@ func _apply_island_state(request: Dictionary) -> int:
 	var progress: Dictionary = saved.get("progress", {})
 	if progress.is_empty():
 		return ERR_INVALID_DATA
+	var island_id: Variant = request.get("island_id")
+	var service_id: Variant = request.get("service_id")
+	if not island_id is String or not IslandId.is_valid(island_id) or \
+			not IslandProgressTransaction._hex(service_id) or \
+			progress.get("networkId") != _local_service_id or _local_service_id.is_empty():
+		return ERR_INVALID_DATA
 	Story.enable_island_cluster(progress)
+	progress["islandVisit"] = {"island_id": island_id, "service_id": service_id}
 	var bits := int(request.get("boxes", -1))
 	if bits >= 0:
 		Story.apply_island_boxes(progress, bits)

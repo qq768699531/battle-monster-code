@@ -15,6 +15,7 @@ signal evolution_requested(species: int, nickname: int)
 signal audio_stop_requested
 ## 未知岛宝箱先由启动层确认事务，回执落盘后才在野外发奖。
 signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
+signal island_progress_requested(map_id: int)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
@@ -3564,6 +3565,9 @@ func _battle_completed(outcome: Dictionary) -> void:
 		push_error("战斗尚未产生真实终局；未释放原战斗门。")
 		return
 	if _battle_id == -2:
+		var island_victory: bool = story.combat.result == "won" and guild_battle_kind == 0 and \
+			story.on_island_map()
+		var island_map := int(story.progress["mapId"])
 		var settled: Variant = outcome.get("settlement")
 		if story.combat.result == "lost":
 			# 原生状态 28 DIE → `Battle_Die_mRun` 的确认段调用 Game_out()，
@@ -3581,6 +3585,8 @@ func _battle_completed(outcome: Dictionary) -> void:
 				note = "公会名次未能写回：%s" % str(ranked.get("error", ""))
 		guild_battle_kind = 0
 		_return_from_wild_battle()
+		if island_victory:
+			island_progress_requested.emit(island_map)
 		return
 	_close_battle()
 	# 剧情战收尾兜底：转场层若还在先拆掉，再清 `_encounter`、交回暂停，
@@ -3598,6 +3604,9 @@ func _battle_completed(outcome: Dictionary) -> void:
 
 
 func _finish_story_battle(outcome: Dictionary) -> void:
+	var island_victory: bool = story.combat != null and story.combat.result == "won" and \
+		story.on_island_map()
+	var island_map := int(story.progress["mapId"])
 	if not story.complete_battle(_battle_id, outcome.get("settlement")):
 		_stop_story_on_error("剧情战结算未能完成，进度未能继续。")
 		return
@@ -3607,6 +3616,8 @@ func _finish_story_battle(outcome: Dictionary) -> void:
 		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
 		music_requested.emit(story.current_music_id())
 		_refresh()
+	if island_victory:
+		island_progress_requested.emit(island_map)
 
 
 func _record_evolution(species: int, nickname: int) -> void:
@@ -3715,6 +3726,19 @@ func _close_battle() -> void:
 func set_island_box_pending(value: bool) -> void:
 	_island_box_transaction_pending = value
 	set_focused(not value)
+
+
+func island_progress_snapshot(saved: Dictionary) -> Dictionary:
+	# 原生战后联网回执会调用 Game_saveSAVE，即使脚本战斗的事件仍在继续；
+	# 与 opcode 34 的自动保存一样，复制现场进度，不套手动存档的稳定状态门。
+	var live: Dictionary = story.progress.duplicate(true)
+	for actor: Dictionary in live.actors:
+		actor.erase("wild")
+	return Story.with_saved_location(live, saved)
+
+
+func finish_island_progress(points: int) -> void:
+	story.progress["parameter"]["standardProgressPoints"] = points
 
 
 ## 野外输入层开关；经验加成计时仍按原有规则推进。

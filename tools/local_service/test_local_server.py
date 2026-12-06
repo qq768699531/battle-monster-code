@@ -590,6 +590,51 @@ class LocalServiceTest(unittest.TestCase):
             self.assertNotEqual(health["service_id"],
                                 LocalService(Path(second)).state["service_id"])
 
+    def test_island_progress_is_idempotent_and_authoritative(self):
+        owner, visitor = self.register("progress_owner"), self.register("progress_visitor")
+        owner_id = self.request("GET", "/island", token=owner)[1]["id"]
+        visitor_id = self.request("GET", "/island", token=visitor)[1]["id"]
+        snapshot = {"level": 1, "experience": [0, 20]}
+        self.request("PUT", "/island", {"snapshot": snapshot, "standard_points": 19}, owner)
+        self.request("PUT", "/island", {"snapshot": snapshot, "standard_points": 8694}, visitor)
+        own_body = {"island_id": owner_id, "map": 97}
+        status, own = self.request("POST", "/island/progress", own_body, owner, "a" * 32)
+        self.assertEqual(status, 200)
+        self.assertEqual((own["result"]["award"], own["result"]["standard_points"]), (5, 24))
+        self.assertEqual(self.request("POST", "/island/progress", own_body, owner, "a" * 32)[1], own)
+        status, other = self.request("POST", "/island/progress",
+                                     {"island_id": owner_id, "map": 121}, visitor, "b" * 32)
+        self.assertEqual((status, other["result"]["award"], other["result"]["standard_points"]),
+                         (200, 7, 8701))
+        self.request("POST", "/island/progress",
+                     {"island_id": visitor_id, "map": 97}, visitor, "d" * 32)
+        reloaded = LocalService(self.service.data_dir)
+        _, login = reloaded.request("POST", "/auth/login",
+                                    {"username": "progress_visitor", "password": "safe-test-pass"}, None)
+        status, recovered = reloaded.request("POST", "/island/progress",
+                                              {"island_id": owner_id, "map": 121}, login["token"],
+                                              "", "b" * 32, reloaded.state["service_id"])
+        self.assertEqual((status, recovered["result"]["standard_points"]), (200, 8706))
+        self.assertEqual(reloaded.state["users"]["progress_visitor"]["island"]["standard_points"], 8706)
+        self.assertEqual(reloaded.state["users"]["progress_owner"]["island"]["standard_points"], 24)
+        _, updated = self.request("PUT", "/island",
+                                  {"snapshot": snapshot, "standard_points": 0}, visitor)
+        self.assertEqual(updated["standard_points"], 8706)
+        self.assertEqual(updated["snapshot"]["level"], 30)
+        self.assertEqual(updated["snapshot"]["experience"], [6, 600])
+        self.assertEqual(self.request("POST", "/island/progress",
+                                      {"island_id": visitor_id, "map": 122}, visitor, "c" * 32)[0], 400)
+        self.assertEqual(self.request("POST", "/island/progress",
+                                      {"island_id": visitor_id, "map": 97}, visitor, "b" * 32)[0], 409)
+        capped = self.register("progress_capped")
+        capped_id = self.request("GET", "/island", token=capped)[1]["id"]
+        self.request("PUT", "/island", {"snapshot": snapshot, "standard_points": 98999}, capped)
+        _, maximum = self.request("POST", "/island/progress",
+                                  {"island_id": capped_id, "map": 97}, capped, "e" * 32)
+        self.assertEqual(maximum["result"]["standard_points"], 99000)
+        self.assertEqual(self.request("GET", "/island", token=capped)[1]["snapshot"]["experience"],
+                         [1980, 1980])
+
     def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")
         # 每个账户注册时就有一个 11 位未知岛编号（原生电话号码形态）。

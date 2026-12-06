@@ -9,6 +9,8 @@ const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const IslandProgress = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
+const LocalClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
@@ -40,6 +42,7 @@ class IslandStore extends RefCounted:
 class IslandEntry extends "res://game/prime/entry/entry.gd":
 	var field_started := false
 	var prime_closed := false
+	var field_returned := false
 
 	func _start_field(_slot: int, _start: Dictionary = {}) -> bool:
 		field_started = true
@@ -48,6 +51,189 @@ class IslandEntry extends "res://game/prime/entry/entry.gd":
 	func _close_prime_for_field() -> void:
 		prime_closed = true
 
+	func _return_to_title() -> void:
+		field_returned = true
+
+
+class ProgressField extends Node2D:
+	var frozen := false
+	var points := -1
+
+	func set_island_box_pending(value: bool) -> void:
+		frozen = value
+
+	func island_progress_snapshot(saved: Dictionary) -> Dictionary:
+		return saved.duplicate(true)
+
+	func finish_island_progress(value: int) -> void:
+		points = value
+
+
+class ProgressClient extends Node:
+	var requests: Array = []
+	var token := "token"
+	var base_url := "test"
+
+	func request_json(operation: String, _method: int, path: String, body: Dictionary = {},
+			key: String = "", _encoded: String = "", service_id: String = "") -> bool:
+		requests.append({"operation": operation, "path": path, "body": body,
+			"key": key, "service_id": service_id})
+		return true
+
+
+func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
+	var store := IslandStore.new()
+	store.progress["networkId"] = MY_ID
+	store.progress["islandVisit"] = {"island_id": THEIR_ID, "service_id": "a".repeat(32)}
+	var entry := IslandEntry.new()
+	var field := ProgressField.new()
+	var client := ProgressClient.new()
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._field = field
+	entry._field_slot = 0
+	entry._local_service_client = client
+	entry._on_island_progress_requested(109)
+	assert_true(field.frozen)
+	assert_true(store.progress.has(IslandProgress.KEY))
+	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
+	assert_eq(client.requests[0].operation, "island-progress-health")
+	entry._local_service_id = MY_ID
+	entry._local_service_slot = 0
+	entry._authenticated_id = MY_ID
+	entry._authenticated_service = "test"
+	entry._on_local_service_response("island-progress-health", 200,
+		{"island_progress_transactions": true, "service_id": pending.service_id})
+	assert_eq(client.requests[1].key, pending.id)
+	assert_eq(client.requests[1].body, {"island_id": THEIR_ID, "map": 109})
+	# 回执丢失后进程重启：日志仍在，恢复必须重发原事务号。
+	entry._island_progress_live = false
+	entry._island_progress_recovering = true
+	entry._island_progress_inflight = false
+	entry._send_island_progress()
+	assert_eq(client.requests[2].key, pending.id)
+	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"island_id": THEIR_ID, "map": 109, "award": 7, "standard_points": 8700}}
+	var wrong_receipt := receipt.duplicate(true)
+	wrong_receipt["service_id"] = "b".repeat(32)
+	assert_false(IslandProgress.receipt_matches(pending, 200, wrong_receipt))
+	assert_false(IslandProgress.receipt_matches(pending, 0, receipt))
+	entry._on_local_service_response("island-progress", 200, receipt)
+	assert_false(store.progress.has(IslandProgress.KEY))
+	assert_eq(store.progress.parameter.standardProgressPoints, 8700)
+	assert_eq(Story.standard_progress(8700).level, 30)
+	entry._field = null
+	entry.free()
+	field.free()
+	client.free()
+
+
+func test_island_progress_applies_matching_receipt_to_live_field() -> void:
+	var store := IslandStore.new()
+	store.progress["networkId"] = MY_ID
+	var pending := {"version": 1, "id": "b".repeat(32), "service_id": "a".repeat(32),
+		"username": MY_ID, "island_id": MY_ID, "map": 97}
+	store.progress[IslandProgress.KEY] = pending
+	var entry := IslandEntry.new()
+	var field := ProgressField.new()
+	field.frozen = true
+	entry._save_store = store
+	entry._field = field
+	entry._island_progress_live = true
+	entry._island_progress_inflight = true
+	entry._pending_local_action = {"action": "island-progress", "slot": 0}
+	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"island_id": MY_ID, "map": 97, "award": 5, "standard_points": 20}}
+	entry._on_local_service_response("island-progress", 200, receipt)
+	assert_false(store.progress.has(IslandProgress.KEY))
+	assert_eq(store.progress.parameter.standardProgressPoints, 20)
+	assert_eq(field.points, 20)
+	assert_false(field.frozen)
+	entry._field = null
+	entry.free()
+	field.free()
+
+
+func _next_island_response(queue: Array) -> Array:
+	for _frame in 600:
+		if not queue.is_empty():
+			return queue.pop_front()
+		await get_tree().process_frame
+	return []
+
+
+func test_island_progress_recovery_against_service() -> void:
+	if not OS.has_environment("BM_TEST_SERVICE_URL"):
+		pending("此集成用例需要独立的临时本地服务")
+		return
+	var store := IslandStore.new()
+	var client := LocalClient.new()
+	add_child(client)
+	client.base_url = OS.get_environment("BM_TEST_SERVICE_URL")
+	var responses: Array = []
+	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
+		responses.append([operation, status, payload]))
+	var username: String = Story.generate_network_id()
+	client.connect_save_id(username)
+	var response: Array = await _next_island_response(responses)
+	assert_eq(response.size(), 3)
+	if response.size() != 3:
+		client.free()
+		return
+	client.token = response[2].token
+	store.progress["networkId"] = username
+	client.request_json("init", HTTPClient.METHOD_PUT, "/island",
+		{"snapshot": {"level": 1, "experience": [10, 20]}, "standard_points": 10})
+	response = await _next_island_response(responses)
+	assert_eq(response[1], 200)
+	client.request_json("health", HTTPClient.METHOD_GET, "/health")
+	response = await _next_island_response(responses)
+	var service_id: String = response[2].service_id
+	store.progress["islandVisit"] = {"island_id": username, "service_id": service_id}
+	var entry := IslandEntry.new()
+	var field := ProgressField.new()
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._field = field
+	entry._field_slot = 0
+	entry._local_service_client = client
+	entry._local_service_slot = 0
+	entry._authenticated_id = username
+	entry._authenticated_service = client.base_url
+	entry._on_island_progress_requested(97)
+	response = await _next_island_response(responses)
+	entry._on_local_service_response(response[0], response[1], response[2])
+	response = await _next_island_response(responses)
+	assert_eq(response[1], 200)
+	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
+	entry._on_local_service_response("island-progress", 0, {"message": "连接中断"})
+	assert_true(entry.field_returned)
+	assert_true(store.progress.has(IslandProgress.KEY))
+	entry.free()
+	entry = IslandEntry.new()
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._local_service_client = client
+	entry._local_service_slot = 0
+	entry._authenticated_id = username
+	entry._authenticated_service = client.base_url
+	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	response = await _next_island_response(responses)
+	entry._on_local_service_response(response[0], response[1], response[2])
+	response = await _next_island_response(responses)
+	assert_eq(response[2].transaction_id, pending.id)
+	entry._on_local_service_response(response[0], response[1], response[2])
+	assert_false(store.progress.has(IslandProgress.KEY))
+	assert_eq(store.progress.parameter.standardProgressPoints, 15)
+	response = await _next_island_response(responses)
+	client.request_json("check", HTTPClient.METHOD_GET, "/island")
+	response = await _next_island_response(responses)
+	assert_eq(int(response[2].snapshot.experience[0]), 15)
+	assert_eq(int(response[2].snapshot.experience[1]), 20)
+	entry.free()
+	field.free()
+	client.free()
+
 
 func test_enter_island_requires_saved_state_and_no_pending_market_transaction() -> void:
 	var store := IslandStore.new()
@@ -55,7 +241,9 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	entry._runtime = Context.new()
 	entry._runtime.save_slots = [true, false]
 	entry._save_store = store
-	var request := {"island_id": THEIR_ID, "boxes": 1}
+	store.progress["networkId"] = MY_ID
+	entry._local_service_id = MY_ID
+	var request := {"island_id": THEIR_ID, "boxes": 1, "service_id": "a".repeat(32)}
 	store.error = ERR_FILE_CANT_WRITE
 	entry._enter_island(request)
 	assert_false(entry.field_started)

@@ -41,6 +41,11 @@ class SettlementField extends FieldRuntime:
 	func _drain_effects() -> void:
 		pass
 
+
+class IslandStoryBattleField extends SettlementField:
+	func _refresh() -> void:
+		pass
+
 class SettlementResult extends "res://game/battle/presentation/result/result.gd":
 	func _render() -> void:
 		pass
@@ -178,6 +183,18 @@ class FailedBattleField extends FieldRuntime:
 
 class FinishedCombat extends RefCounted:
 	var result := "won"
+
+
+class IslandVictoryField extends FailedBattleField:
+	func _return_from_wild_battle() -> void:
+		pass
+
+	func _back_to_title() -> void:
+		pass
+
+
+class AppliedBattleSettlement extends RefCounted:
+	var applied := true
 
 
 class FinishedChat extends Control:
@@ -799,6 +816,24 @@ func test_island_box_preview_preserves_home_location_and_live_progress() -> void
 	field.free()
 
 
+func test_island_progress_snapshot_keeps_live_rewards_and_saved_location() -> void:
+	var saved: Dictionary = Story.initial_progress(0, 2)
+	var story = _story(_provider([]), saved)
+	story.progress.mapId = 109
+	story.progress.cursor = 1
+	story.progress.inventory["1003"] = 1
+	var field := BoxField.new()
+	field.story = story
+	var snapshot: Dictionary = field.island_progress_snapshot(saved)
+	assert_eq(snapshot.mapId, saved.mapId)
+	assert_eq(snapshot.inventory["1003"], 1)
+	assert_eq(snapshot.cursor, 1)
+	assert_eq(story.progress.mapId, 109)
+	story.dispose()
+	field.story = null
+	field.free()
+
+
 func test_failed_story_battle_completion_stops_field() -> void:
 	var story = _story(_provider([]))
 	story.combat = FinishedCombat.new()
@@ -807,6 +842,44 @@ func test_failed_story_battle_completion_stops_field() -> void:
 	field._battle_id = 123
 	field._battle_completed({})
 	assert_true(field.failure.contains("剧情战结算"))
+	story.dispose()
+	field.story = null
+	field.free()
+
+
+func test_only_island_victories_request_progress_settlement() -> void:
+	var story = _story(_provider([]))
+	var battle := FinishedCombat.new()
+	story.combat = battle
+	var field := IslandVictoryField.new()
+	field.story = story
+	field._battle_id = -2
+	var requests: Array[int] = []
+	field.island_progress_requested.connect(func(map_id: int) -> void: requests.append(map_id))
+	var outcome := {"settlement": AppliedBattleSettlement.new()}
+	story.progress.mapId = 109
+	field._battle_completed(outcome)
+	battle.result = "lost"
+	field._battle_completed(outcome)
+	battle.result = "won"
+	story.progress.mapId = 96
+	field._battle_completed(outcome)
+	assert_eq(requests, [109])
+	story.dispose()
+	field.story = null
+	field.free()
+
+
+func test_island_scripted_battle_requests_progress_settlement() -> void:
+	var story = _battle_story("won", Story.Trigger.MAP)
+	story.progress.mapId = 109
+	var field := IslandStoryBattleField.new()
+	field.story = story
+	field._battle_id = story._battle_effect
+	var requests: Array[int] = []
+	field.island_progress_requested.connect(func(map_id: int) -> void: requests.append(map_id))
+	field._finish_story_battle({})
+	assert_eq(requests, [109])
 	story.dispose()
 	field.story = null
 	field.free()

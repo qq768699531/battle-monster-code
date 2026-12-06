@@ -4,6 +4,7 @@ const IslandRulesConfig = preload("res://game/field/runtime/story_runtime/island
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
@@ -215,6 +216,19 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if p.has("networkId") and (not p["networkId"] is String or \
 			not IslandId.is_valid(p["networkId"])):
 		return false
+	if p.has("islandVisit"):
+		var visit: Variant = p.islandVisit
+		if not visit is Dictionary or not visit.get("island_id") is String or \
+				not IslandId.is_valid(visit.island_id) or \
+				not IslandProgressTransaction._hex(visit.get("service_id")):
+			return false
+	if p.has(IslandProgressTransaction.KEY):
+		var island_progress: Variant = p[IslandProgressTransaction.KEY]
+		if not IslandProgressTransaction.valid(island_progress) or \
+				island_progress.username != p.get("networkId") or \
+				p.has(MailTransaction.KEY) or p.has(MarketTransaction.KEY) or \
+				p.has(IslandBoxTransaction.KEY) or p.has(BattleTransaction.KEY):
+			return false
 	if p.has(MailTransaction.KEY):
 		var mail: Variant = p[MailTransaction.KEY]
 		if p.has(MarketTransaction.KEY) or p.has(IslandBoxTransaction.KEY) or \

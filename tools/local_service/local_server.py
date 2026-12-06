@@ -31,10 +31,11 @@ MAX_ISLAND_FAVORITES = 10
 MAX_ISLAND_LOG = 100
 # 未知岛快照里客户端自报的等级进度上限（`Param_stdSET` 的 level 上限同主角等级 99）。
 ISLAND_LEVEL_MAX = 99
+ISLAND_PROGRESS_MAX = 99000
 # 未知岛账户级字段；旧数据文件缺的键在 `_load` 里按这份默认值补齐。
 ISLAND_DEFAULTS = {"snapshot": None, "likes": 0, "visits": 0, "my_visits": 0,
                    "visited": [], "liked_by": [], "favorites": [], "log": [],
-                   "box_taken": 0, "box_day": None}
+                   "box_taken": 0, "box_day": None, "standard_points": None}
 # 未知岛公开编号：11 位数字，按原生电话号码的格式（`Online_phnIsERROR` 的判据）：
 # "01" 开头、第 3..6 位与第 6..10 位两组四位数字都不是 0。
 ISLAND_ID_LENGTH = 11
@@ -179,7 +180,7 @@ class LocalService:
                 not isinstance(data.get("listings"), list) or \
                 not isinstance(data.get("matches"), list):
             raise RuntimeError("Local service data has an unsupported or invalid structure.")
-        for namespace in ("market_transactions", "island_box_transactions", "mail_transactions"):
+        for namespace in ("market_transactions", "island_box_transactions", "island_progress_transactions", "mail_transactions"):
             transactions = data.setdefault(namespace, {})
             if not isinstance(transactions, dict) or any(
                     not isinstance(owner, str) or not isinstance(records, dict) or any(
@@ -209,6 +210,10 @@ class LocalService:
             if island["box_day"] is not None and \
                     (type(island["box_day"]) is not int or island["box_day"] < 0):
                 raise RuntimeError("Local service data has an invalid island box day.")
+            if island["standard_points"] is not None and \
+                    (type(island["standard_points"]) is not int or
+                     not 0 <= island["standard_points"] <= ISLAND_PROGRESS_MAX):
+                raise RuntimeError("Local service data has invalid island progress.")
         # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
         seen: set[str] = set()
         for user in data["users"].values():
@@ -266,7 +271,7 @@ class LocalService:
         for token, owner in self.tokens.items():
             if owner == username:
                 self.tokens[token] = replacement
-        for namespace in ("market_transactions", "island_box_transactions", "mail_transactions"):
+        for namespace in ("market_transactions", "island_box_transactions", "island_progress_transactions", "mail_transactions"):
             records = self.state.get(namespace, {})
             if username in records:
                 records[replacement] = records.pop(username)
@@ -684,6 +689,7 @@ class LocalService:
                 return 200, {"ok": True, "service": "battlemonster-local", "version": 1,
                              "service_id": self.state["service_id"],
                              "market_transactions": True, "island_box_transactions": True,
+                             "island_progress_transactions": True,
                              "mail_transactions": True, "mail_paid_gifts": True,
                              "battle_encounters": True}
             if route == "/time" and method == "GET":
@@ -1066,6 +1072,10 @@ class LocalService:
                              "boxes": island["box_taken"]}
             if route == "/island" and method == "PUT":
                 snapshot = body.get("snapshot")
+                supplied_points = body.get("standard_points")
+                if supplied_points is not None and (type(supplied_points) is not int or
+                        not 0 <= supplied_points <= ISLAND_PROGRESS_MAX):
+                    raise ServiceError(400, "invalid_island_progress", "Invalid standard progress.")
                 day = None
                 if snapshot is not None:
                     _object(snapshot, "snapshot")
@@ -1086,7 +1096,10 @@ class LocalService:
                     if not 0 <= body["boxes"] < (1 << 25):
                         raise ServiceError(400, "invalid_island_boxes",
                                            "boxes must be a 25-bit integer.")
+                if island["standard_points"] is None and supplied_points is not None:
+                    island["standard_points"] = supplied_points
                 island["snapshot"] = snapshot
+                self._refresh_island_level(island)
                 if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
                     if day is not None and old_day is not None and day > old_day:
                         island["box_taken"] = body["boxes"]
@@ -1099,9 +1112,20 @@ class LocalService:
                 return 200, {"saved": True, "id": user["island_id"], "username": username,
                              "display_name": user["profile"]["display_name"],
                              "snapshot": island["snapshot"],
+                             "standard_points": island["standard_points"],
                              "likes": island["likes"], "visits": island["visits"],
                              "my_visits": island["my_visits"],
                              "favorites": len(island["favorites"])}
+            if route == "/island/progress" and method == "POST":
+                if idempotency_key is None:
+                    raise ServiceError(400, "invalid_transaction", "A progress transaction identifier is required.")
+                status, receipt = self._transactional_mutation(
+                    username, method, route, body, idempotency_key, expected_service_id,
+                    "island_progress_transactions",
+                    lambda: self._settle_island_progress(user, body))
+                if status == 200:
+                    receipt["result"]["standard_points"] = self._island(user)["standard_points"]
+                return status, receipt
             if route == "/island/visits" and method == "GET":
                 return 200, {"visits": island["visited"]}
             if route == "/island/logs" and method == "GET":
@@ -1266,6 +1290,38 @@ class LocalService:
         for key, default in ISLAND_DEFAULTS.items():
             island.setdefault(key, copy.deepcopy(default))
         return island
+
+    @staticmethod
+    def _refresh_island_level(island: dict[str, Any]) -> None:
+        points = island["standard_points"]
+        snapshot = island["snapshot"]
+        if points is None or not isinstance(snapshot, dict):
+            return
+        remaining, level = points, 1
+        while level < ISLAND_LEVEL_MAX and remaining >= 20 * level:
+            remaining -= 20 * level
+            level += 1
+        if points >= ISLAND_PROGRESS_MAX:
+            remaining = 20 * ISLAND_LEVEL_MAX
+        snapshot["level"] = level
+        snapshot["experience"] = [remaining, 20 * level]
+
+    def _settle_island_progress(self, user: dict[str, Any],
+                                body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        if not _valid_island_id(body.get("island_id")):
+            raise ServiceError(400, "invalid_island_id", "Invalid island identifier.")
+        island_id = body["island_id"]
+        map_id = body.get("map")
+        if type(map_id) is not int or not ISLAND_MAP_FIRST <= map_id <= ISLAND_MAP_LAST:
+            raise ServiceError(400, "invalid_island_map", "Invalid island battle map.")
+        island = self._island(user)
+        if island["standard_points"] is None:
+            raise ServiceError(409, "island_progress_uninitialized", "Island progress is not initialized.")
+        award = 5 if island_id == user["island_id"] else 7
+        island["standard_points"] = min(ISLAND_PROGRESS_MAX, island["standard_points"] + award)
+        self._refresh_island_level(island)
+        return 200, {"island_id": island_id, "map": map_id, "award": award,
+                     "standard_points": island["standard_points"]}
 
     def _find_by_island_id(self, island_id: str) -> dict[str, Any] | None:
         current = self.state["users"].get(island_id)
