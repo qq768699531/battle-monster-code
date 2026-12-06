@@ -754,11 +754,10 @@ func _sync_item_target_window() -> void:
 
 
 func open_selected_item_actions() -> bool:
-	if _selected_inventory_item().is_empty():
+	if item_discard_open or item_target_open or _selected_inventory_item().is_empty():
 		return false
 	selected_item_action = 0
 	item_actions_open = true
-	item_discard_open = false
 	notice = ""
 	_render_content()
 	return true
@@ -793,6 +792,10 @@ func use_selected_item() -> bool:
 		# 经验窗口这类 `message_id()` 为 0 的返回码没有额外结果提示；随机球／书另推获得消息。
 		notice = ItemEffect.describe(int(direct.get("code", 0)),
 			item.get("detail_slots", []), func(id: int) -> String: return _menu_text(id))
+		if int(direct.get("code", 0)) == ItemEffect.Code.FAILED \
+				and not bool(direct.get("consumed", false)):
+			_render_content()
+			return false
 		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
 			"seed": direct_seed}
 		progress_changed.emit(story_progress.duplicate(true))

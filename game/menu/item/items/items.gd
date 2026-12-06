@@ -9,6 +9,7 @@ const TypedItemGridScene = preload("res://engine/ui/typed_item_grid/typed_item_g
 
 var host: Control
 var _first_index := 0
+@onready var actions: Control = $ActionAnchor/Actions
 ## 页签与格子导航（进入/离页、两档焦点、格子四向移动）由通用组件统一实现。
 var _navigation: Control
 
@@ -34,6 +35,8 @@ func _select_category(index: int) -> void:
 
 
 func _on_item_focused(index: int) -> void:
+	if host.item_discard_open or host.item_target_open:
+		return
 	if index != host.selected_item_index:
 		host.item_actions_open = false
 	host.selected_item_index = index
@@ -44,6 +47,8 @@ func _on_item_focused(index: int) -> void:
 
 
 func _on_item_activated(index: int) -> void:
+	if host.item_discard_open or host.item_target_open:
+		return
 	host.selected_item_index = index
 	host.item_focus = 1
 	host.open_selected_item_actions()
@@ -77,7 +82,7 @@ func handle_key(key: String) -> bool:
 	if host.item_discard_open:
 		return host._pages.item_discard.handle_key(key)
 	if host.item_actions_open:
-		return $ActionAnchor/Actions.handle_key(key)
+		return actions.handle_key(key)
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
 	# 组件持有导航状态：把宿主字段对齐一次再交给它（渲染仍读宿主字段）。
@@ -150,10 +155,9 @@ func _render_items() -> void:
 	$Grid.bind(rows, capacity, _describe_item)
 	$Grid.set_cursor(host.selected_item_index)
 	_present_details(rows, visible_rows == 1)
-	$ActionAnchor/Actions.present()
+	actions.present()
 	if host.item_actions_open:
 		var cell: Control = $Grid.cell(host.selected_item_index - _first_index)
-		var actions: Control = $ActionAnchor/Actions
 		$ActionAnchor.global_position = Vector2(
 			minf(cell.get_global_rect().end.x,
 				get_viewport_rect().end.x - actions.position.x - actions.size.x),

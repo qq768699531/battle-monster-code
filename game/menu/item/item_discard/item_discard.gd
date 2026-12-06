@@ -4,6 +4,7 @@ extends "res://game/menu/item/item_select/item_select.gd"
 
 var host: Control
 var _was_open := false
+var _accepted := false
 
 
 func _ready() -> void:
@@ -16,6 +17,7 @@ func _ready() -> void:
 func render() -> void:
 	var opening: bool = host.item_discard_open
 	if opening and not _was_open:
+		_accepted = false
 		var item: Dictionary = host.item_discard_item
 		# 原生 `Field_Item_DrawSelect` 的 `n2 = 0`（丢弃）：正文 82、是/否 85/86，没有价格行。
 		present_entity(host._assets, host.gameplay_catalog, Content.ITEM, int(item.id),
@@ -34,6 +36,9 @@ func render() -> void:
 
 
 func _accept(count: int) -> void:
+	if not host.item_discard_open or _accepted:
+		return
+	_accepted = true
 	host.item_discard_count = count
 	host.selected_item_discard = selected
 	if selected == 0:
@@ -45,10 +50,18 @@ func _accept(count: int) -> void:
 
 
 func _cancel() -> void:
+	_was_open = false
 	host.item_discard_open = false
 	host.item_discard_step = 0
 	host.selected_item_discard = 1
 	host._render_content()
+
+
+func _transition_finished(opened: bool) -> void:
+	var decided := _decided
+	super._transition_finished(opened)
+	if not opened and decided:
+		_cancel()
 
 
 func _quantity_changed() -> void:

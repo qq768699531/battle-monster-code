@@ -74,6 +74,53 @@ func test_clicking_another_item_closes_the_actions_menu() -> void:
 		"切换到空栏位也关闭动作菜单")
 
 
+func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress["inventory"] = {"7008": 2, "3001": 2, "4001": 2, "7006": 1, "1001": 2}
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	for entry: Array in [[7008, 0], [3001, 2], [4001, 3], [7006, 4], [1001, 0]]:
+		var item_id: int = entry[0]
+		menu.selected_bag_category = entry[1]
+		var rows: Array = Menu.native_inventory_rows(menu.story_progress, catalog, entry[1])
+		menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool:
+			return row.id == item_id)
+		assert_true(menu.selected_item_index >= 0, "待丢弃物品在对应背包中")
+		menu._render_content()
+		if item_id == 7008:
+			menu.open_selected_item_actions()
+			menu.press("ArrowDown")
+			menu.press("Enter")
+			var cancel_page: Control = menu._pages.item_discard
+			cancel_page.window.stop_transition()
+			menu.press("Escape")
+			await wait_seconds(0.5)
+			assert_false(menu.item_discard_open, "取消后关闭丢弃框")
+		var before: Dictionary = menu.story_progress.duplicate(true)
+		assert_true(menu.open_selected_item_actions(), "物品可以打开动作菜单")
+		if Menu.item_actions(menu._selected_inventory_item()).size() > 1:
+			menu.press("ArrowDown")
+		menu.press("Enter")
+		var page: Control = menu._pages.item_discard
+		assert_true(menu.item_discard_open and page.visible, "丢弃框重新打开")
+		assert_eq(int(menu.item_discard_item.id), item_id, "丢弃框绑定当前物品")
+		page.window.stop_transition()
+		if menu.item_discard_step == 0:
+			menu.press("Enter")
+		menu.press("Enter")
+		var replay := MenuProgressChange.new(before, catalog)
+		assert_eq(replay.evaluate(menu.story_progress, menu.take_progress_operation()),
+			menu.story_progress, "丢弃变更可被宿主回放")
+		assert_false(menu.story_progress.inventory.has(str(item_id)), "确认后扣除所选数量")
+		await wait_seconds(0.5)
+		assert_false(menu.item_discard_open, "确认后关闭丢弃框")
+
+
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
 func test_capacity_item_expands_monster_capacity() -> void:
 	assert_true(Menu.item_actions(_item(ItemKind.Kind.GROUP_7, 8)).has(Menu.ITEM_ACTION_USE),
@@ -88,6 +135,98 @@ func test_capacity_item_expands_monster_capacity() -> void:
 		"精灵包可使用并消耗")
 	assert_eq(int(live["monsterCapacity"]), 44, "精灵包扩容 +20")
 	assert_false(live["inventory"].has(str(item_id)), "使用后扣掉精灵包")
+
+
+func test_capacity_item_stops_at_max_and_shows_stack_message() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7008": 2}
+	progress.monsterCapacity = SaveData.MONSTER_CAPACITY_MAX - 10
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	var changes: Array = []
+	menu.progress_changed.connect(func(snapshot: Dictionary) -> void: changes.append(snapshot))
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous = MessageStack.active
+	MessageStack.active = stack
+	menu.open_selected_item_actions()
+	menu.press("Enter")
+	assert_eq(progress.monsterCapacity, SaveData.MONSTER_CAPACITY_MAX, "扩容夹到上限")
+	assert_eq(progress.inventory["7008"], 1, "扩容消耗一个精灵包")
+	assert_false(menu.item_actions_open, "无目标道具使用后退出动作菜单")
+	menu.press("Enter")
+	assert_true(menu.item_actions_open, "再次按确认只打开动作菜单")
+	assert_eq(progress.inventory["7008"], 1, "不会连续使用")
+	menu.press("Enter")
+	MessageStack.active = previous
+	assert_eq(progress.monsterCapacity, SaveData.MONSTER_CAPACITY_MAX, "满额时容量不变")
+	assert_eq(progress.inventory["7008"], 1, "满额时不消耗精灵包")
+	assert_eq(changes.size(), 1, "满额时不提交无效变更")
+	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_UNUSABLE)]],
+		"满额时通过消息栈显示原版无法使用提示")
+	assert_false(menu.item_actions_open, "使用失败后也退出动作菜单")
+
+
+func test_direct_use_ignores_stale_action_selection() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7008": 3}
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	menu.open_selected_item_actions()
+	var actions: Control = menu._pages.items.actions
+	actions._select(0)
+	assert_eq(progress.inventory["7008"], 2, "首次确认使用一个")
+	actions._select(0)
+	assert_eq(progress.inventory["7008"], 2, "动作菜单关闭后不能再次使用")
+	assert_false(menu.item_actions_open, "直用后保持在物品列表")
+
+
+func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7008": 3, "1001": 1}
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	var rows: Array = Menu.native_inventory_rows(progress, menu.gameplay_catalog, 0)
+	menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool: return row.id == 7008)
+	menu._render_content()
+	menu.open_selected_item_actions()
+	menu.press("ArrowDown")
+	menu.press("Enter")
+	var page: Control = menu._pages.item_discard
+	page.window.stop_transition()
+	menu.press("ArrowLeft")
+	menu.press("Enter")
+	menu.press("Enter")
+	assert_eq(progress.inventory["7008"], 1, "只丢弃选定的两个道具")
+	page._accept(1)
+	assert_eq(progress.inventory["7008"], 1, "关窗期间重复确认不会再次丢弃")
+	var selected_index: int = menu.selected_item_index
+	menu._pages.items._on_item_focused(0 if selected_index != 0 else 1)
+	menu._pages.items._on_item_activated(0 if selected_index != 0 else 1)
+	menu.press("Enter")
+	assert_true(menu.item_discard_open, "关窗动画期间仍锁定丢弃状态")
+	assert_eq(menu.selected_item_index, selected_index, "关窗时不能穿透操作物品栏")
+	assert_eq(progress.inventory["7008"], 1, "关窗期间不会再次丢弃")
+	await wait_seconds(0.5)
+	assert_false(menu.item_discard_open, "关窗动画结束后退出丢弃状态")
+	assert_false(menu.item_actions_open, "不会返回连续丢弃动作菜单")
+	page._accept(1)
+	assert_eq(progress.inventory["7008"], 1, "退出后不能再次丢弃")
 
 
 func test_needs_target_follows_the_native_menu_list() -> void:

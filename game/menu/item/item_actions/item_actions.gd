@@ -27,6 +27,8 @@ func present() -> void:
 
 
 func handle_key(key: String) -> bool:
+	if not host.item_actions_open:
+		return false
 	if key in ["Escape", "Backspace"]:
 		host.item_actions_open = false
 		host.notice = ""
@@ -42,6 +44,8 @@ func handle_key(key: String) -> bool:
 
 
 func _select(index: int) -> void:
+	if not host.item_actions_open:
+		return
 	if host.selected_item_action == index:
 		_confirm()
 	else:
@@ -51,7 +55,7 @@ func _select(index: int) -> void:
 
 
 func _confirm() -> void:
-	if _actions.is_empty():
+	if not host.item_actions_open or _actions.is_empty():
 		return
 	match _actions[host.selected_item_action]:
 		host.Menu.ITEM_ACTION_USE:

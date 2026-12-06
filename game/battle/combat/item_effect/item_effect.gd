@@ -118,7 +118,7 @@ const CLEAR_PASSIVES_INDEX := 21
 ## `kind_specific_84_bits`（记录第 132 字节＝品级，本工程 `MonsterDefinition.attribute_entry`）
 ## 等于 `index − 9` 过滤，再用 `Ball_stdSet` 建球（等级＝主角等级、`brain_current`＝
 ## `rand % 标准等级 + 1`、0 号被动槽随机一个被动 1 级）。
-## 第 7 组 8「精灵包」：`Item_stdAddEx` 的 `0x80007` 分支 `Ball_bagPlus(20)`，上限 100。
+## 原版第 7 组 8 在 `Item_stdAddEx` 获得时扩容；本项目允许从背包使用，满额时不消耗。
 const CAPACITY_INDEX := 8
 const CAPACITY_GAIN := 20
 ## `Ball_bagPlus` 把全局 `ItemData.monster_slot_capacity` 夹到原生可达的 100；
@@ -345,7 +345,9 @@ static func apply(subject: Dictionary, item: Dictionary,
 			var progress: Variant = context.get("progress")
 			if not progress is Dictionary:
 				return {"ok": false, "error": "精灵包需要存档进度"}
-			var capacity := int(progress.get("monsterCapacity", 0))
+			var capacity := SaveData.monster_capacity(progress)
+			if capacity >= CAPACITY_MAX:
+				return {"ok": true, "code": Code.FAILED, "consumed": false}
 			progress["monsterCapacity"] = mini(CAPACITY_MAX, capacity + CAPACITY_GAIN)
 			return {"ok": true, "code": Code.CAPACITY_UP, "consumed": true,
 				"capacity": int(progress["monsterCapacity"])}
