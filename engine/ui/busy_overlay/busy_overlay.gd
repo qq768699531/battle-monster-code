@@ -98,7 +98,8 @@ func handle_key_event(event: InputEvent) -> bool:
 	if not is_active():
 		return false
 	if not is_busy() and (event.is_action_pressed("game_accept") or \
-			event.is_action_pressed("game_space") or event.is_action_pressed("game_cancel")):
+			event.is_action_pressed("game_space") or event.is_action_pressed("game_cancel") or \
+			event.is_action_pressed("game_menu")):
 		_box.accept()
 	return true
 

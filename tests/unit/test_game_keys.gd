@@ -100,7 +100,11 @@ func test_gamepad_buttons_use_the_same_actions() -> void:
 	var cancel := InputEventJoypadButton.new()
 	cancel.button_index = JOY_BUTTON_B
 	assert_eq([GameKeys.keycode_of(accept), GameKeys.keycode_of(cancel)],
-		[KEY_ENTER, KEY_ESCAPE], "手柄键与键盘走同一张动作表")
+		[KEY_ENTER, KEY_BACKSPACE], "手柄确认与取消映射到独立动作")
+	var menu := InputEventJoypadButton.new()
+	menu.button_index = JOY_BUTTON_START
+	assert_eq([GameKeys.keycode_of(menu), GameKeys.keycode_of(_key(KEY_BACKSPACE))],
+		[KEY_ESCAPE, KEY_ESCAPE], "START 与键盘菜单快捷键保持原有行为")
 	var shoulder := InputEventJoypadButton.new()
 	shoulder.button_index = JOY_BUTTON_LEFT_SHOULDER
 	assert_eq(GameKeys.keycode_of(shoulder), KEY_M, "通用左肩键进入战斗信息")
@@ -153,13 +157,23 @@ func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
 	var escape := _key(KEY_ESCAPE)
 	escape.pressed = true
 	field.handle_key(escape)
-	assert_eq(field.actions, ["confirm", "cancel", "menu", "menu"], "START 和键盘 ESC 打开菜单")
+	var backspace := _key(KEY_BACKSPACE)
+	backspace.pressed = true
+	field.handle_key(backspace)
+	assert_eq(field.actions, ["confirm", "cancel", "menu", "menu", "menu"],
+		"START、键盘 ESC 和退格保持原有菜单行为")
 	var menu := MenuReceiver.new()
 	field.menu_view = menu
 	field.menu_open = true
 	button.button_index = JOY_BUTTON_B
 	field.handle_key(button)
 	assert_eq(menu.keys, ["Escape"], "菜单打开时 B 仍然返回")
+	field.menu_open = false
+	field.menu_view = null
+	field.battle_view = menu
+	field.handle_key(button)
+	assert_eq(menu.keys, ["Escape", "Escape"], "战斗中 B 仍然取消")
+	field.battle_view = null
 	menu.free()
 	field.free()
 

@@ -349,12 +349,12 @@ const SERVICE_QUEST_GATE_EXEMPT := [
 const SERVICE_KEYS := {
 	KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 	KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown",
-	KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace",
+	KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape",
 }
 ## `Game_Monster_List_mKeyPressed` 只收上下与确认／返回，没有左右分支。
 const MONSTER_LIST_KEYS := {
 	KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-	KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace",
+	KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape",
 }
 ## 野外服务页的唯一登记处，对应原生 `FieldLink.state_callbacks[]` 的同一条目：
 ## `FieldCanvas_SetNext` 按 `current_state_index_bits` 取 destroy／init 回调，
@@ -1679,7 +1679,7 @@ func handle_key(event: InputEvent) -> bool:
 		return true
 	if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_BACKSPACE]:
 		if GameKeys.is_pressed(event):
-			press(key, not (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B))
+			press(key)
 		return true
 	# 同一物理键在战斗中对应 AUTO，在野外对应图鉴。
 	if key == KEY_B:
@@ -3741,7 +3741,7 @@ func release_input() -> void:
 
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。
 ## 切页不等于松开，按键释放由 Main 统一处理。
-func press(key: int, allow_menu: bool = true) -> void:
+func press(key: int) -> void:
 	if _story_error or BusyOverlay.is_active():
 		return
 	if not focused or (not _encounter.is_empty() and _encounter.stage != "battle"):
@@ -3765,7 +3765,7 @@ func press(key: int, allow_menu: bool = true) -> void:
 	if save_open:
 		# 原生 `Field_Save_mKeyPressed`：只有确认（-5）与返回（-16）在第三段生效。
 		var save_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-			KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
+			KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 		if save_keys.has(key):
 			_save_view.press(save_keys[key])
 		return
@@ -3783,7 +3783,7 @@ func press(key: int, allow_menu: bool = true) -> void:
 			# 分派（含确认框的翻项与关框）。
 			var starter_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 				KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_LEFT: "ArrowLeft",
-				KEY_RIGHT: "ArrowRight", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
+				KEY_RIGHT: "ArrowRight", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 			if starter_keys.has(key):
 				_starter_view.handle_key(starter_keys[key])
 		else:
@@ -3803,28 +3803,28 @@ func press(key: int, allow_menu: bool = true) -> void:
 		# 原生 Field_MiniMap_mKeyPressed 把按键交给 Map_worldKEY，-16／35 退出；方向键平移。
 		var map_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
+			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 		if map_keys.has(key):
 			world_map_view.handle_key(map_keys[key])
 		return
 	if battle_view != null:
 		var keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape"}
+			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 		if keys.has(key):
 			battle_view.press(keys[key])
 		return
 	if book_view != null:
 		var book_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
+			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 		if book_keys.has(key):
 			book_view.press(book_keys[key])
 		return
 	if menu_open:
 		var keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
 			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Backspace"}
+			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
 		if keys.has(key):
 			menu_view.press(keys[key])
 	elif not dialogue.is_empty():
@@ -3835,8 +3835,7 @@ func press(key: int, allow_menu: bool = true) -> void:
 	elif _warp_input_locked():
 		return
 	elif key == KEY_ESCAPE:
-		if allow_menu:
-			_open_menu()
+		_open_menu()
 	elif false:
 		return
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:

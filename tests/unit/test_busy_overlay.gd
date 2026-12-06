@@ -201,3 +201,8 @@ func test_pending_confirmation_survives_other_tasks_and_accepts_gamepad_back() -
 	event.pressed = true
 	BusyOverlay.handle_key_event(event)
 	assert_false(BusyOverlay.is_active())
+	var third := BusyOverlay.begin_task("连接中...")
+	BusyOverlay.end_task(third, "网络请求超时。")
+	event.button_index = JOY_BUTTON_START
+	BusyOverlay.handle_key_event(event)
+	assert_false(BusyOverlay.is_active(), "拆分菜单动作后 START 仍能关闭提示")
