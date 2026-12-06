@@ -1,6 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/battle/presentation/damage_number/damage_number.gd" id="script"]
+[ext_resource type="PackedScene" path="res://game/battle/presentation/number_glyphs/number_glyphs.tscn" id="digits"]
 
 [sub_resource type="Animation" id="Damage"]
 resource_name = "damage"
@@ -11,14 +12,14 @@ metadata/frame_count = 10
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath(".:modulate")
+tracks/0/path = NodePath(".:modulate:a")
 tracks/0/interp = 1
 tracks/0/loop_wrap = false
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.05, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
 "update": 0,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0.804688), Color(1, 1, 1, 0.609375), Color(1, 1, 1, 0.414063), Color(1, 1, 1, 0.21875)]
+"values": [0.0, 1.0, 1.0, 0.804688, 0.609375, 0.414063, 0.21875, 0.0]
 }
 
 [sub_resource type="AnimationLibrary" id="Library"]
@@ -27,10 +28,14 @@ _data = {
 }
 
 [node name="DamageNumber" type="Control"]
+visible = false
+modulate = Color(1, 1, 1, 0)
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Digits" type="Node2D" parent="."]
+[node name="Digits" parent="." instance=ExtResource("digits")]
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = { &"": SubResource("Library") }
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_animation_finished"]

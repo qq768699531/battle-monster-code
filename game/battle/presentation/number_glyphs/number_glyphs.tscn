@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/battle/presentation/number_glyphs/number_glyphs.gd" id="script"]
+
+[node name="NumberGlyphs" type="Node2D"]
+script = ExtResource("script")
