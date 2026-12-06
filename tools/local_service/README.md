@@ -194,7 +194,7 @@ token returned by registration or login.
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
 | `GET /ranking` | Local Elo-rating ranking, with identifiers and a separate authenticated player's `own` row |
 | `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
-| `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
+| `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, likes, favorites and chronological visit history for both visits made and received |
 | `POST /island/progress` | Idempotent island battle victory settlement |
 | `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |

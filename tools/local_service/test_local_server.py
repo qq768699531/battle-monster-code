@@ -635,6 +635,25 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("GET", "/island", token=capped)[1]["snapshot"]["experience"],
                          [1980, 1980])
 
+    def test_island_logs_include_incoming_visitors_and_sort_newest_first(self):
+        owner, outgoing, incoming = (
+            self.register("history_owner"), self.register("history_outgoing"),
+            self.register("history_incoming"))
+        owner_id = self.request("GET", "/island", token=owner)[1]["id"]
+        outgoing_id = self.request("GET", "/island", token=outgoing)[1]["id"]
+        incoming_id = self.request("GET", "/island", token=incoming)[1]["id"]
+        snapshot = {"level": 1, "experience": [0, 20]}
+        for token in (owner, outgoing, incoming):
+            self.request("PUT", "/island", {"snapshot": snapshot}, token)
+
+        with patch("local_server._now", side_effect=[100, 200]):
+            self.request("POST", f"/islands/{outgoing_id}/visit", token=owner)
+            self.request("POST", f"/islands/{owner_id}/visit", token=incoming)
+
+        logs = self.request("GET", "/island/logs", token=owner)[1]["logs"]
+        self.assertEqual([(entry["id"], entry["at"]) for entry in logs],
+                         [(incoming_id, 200), (outgoing_id, 100)])
+
     def test_island_ids_visits_likes_favorites_and_logs_are_scoped_and_persisted(self):
         island_owner, visitor = self.register("islander"), self.register("visitor")
         # 每个账户注册时就有一个 11 位未知岛编号（原生电话号码形态）。

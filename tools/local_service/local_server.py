@@ -1168,17 +1168,18 @@ class LocalService:
             if route == "/island/visits" and method == "GET":
                 return 200, {"visits": island["visited"]}
             if route == "/island/logs" and method == "GET":
-                # 我访问过的岛，最新在前（原生日志列表按时间倒序显示）。
-                # 每条带上对方当时的公开资料，客户端不用再逐条查询。
+                # 我访问过与来访过的岛统一按时间倒序显示；客户端不用逐条查询公开资料。
                 entries = []
-                for entry in reversed(island["log"]):
-                    target = self.state["users"].get(entry["username"])
-                    if target is None:
-                        continue
-                    row = self._island_summary(str(target["island_id"]), target)
-                    row["at"] = entry["at"]
-                    entries.append(row)
-                return 200, {"logs": entries}
+                for history in ("log", "visited"):
+                    for entry in island[history]:
+                        target = self.state["users"].get(entry["username"])
+                        if target is None:
+                            continue
+                        row = self._island_summary(str(target["island_id"]), target)
+                        row["at"] = entry["at"]
+                        entries.append(row)
+                entries.sort(key=lambda entry: entry["at"], reverse=True)
+                return 200, {"logs": entries[:MAX_ISLAND_LOG]}
             if route == "/island/favorites" and method == "GET":
                 return 200, {"favorites": self._island_favorites(island)}
             if route == "/island/favorites" and method == "POST":
