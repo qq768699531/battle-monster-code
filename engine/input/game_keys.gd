@@ -62,8 +62,11 @@ class Stick:
 		strength = 0.0
 
 
+## 可用中键时优先窗动作（空格／X）；否则保留普通绑定，包括野外 X 的飞艇入口。
 ## 事件命中的动作折成键码；没有命中返回 0。
-static func keycode_of(event: InputEvent) -> int:
+static func keycode_of(event: InputEvent, window_middle_available := false) -> int:
+	if window_middle_available and InputMap.event_is_action(event, "game_window_middle"):
+		return KEY_SPACE
 	for action: String in ACTION_KEYCODE:
 		if InputMap.event_is_action(event, action):
 			return int(ACTION_KEYCODE[action])

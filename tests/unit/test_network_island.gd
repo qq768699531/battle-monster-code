@@ -486,7 +486,8 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 		"snapshot": {"level": 1, "experience": [0, 20]}})
 	island.complete(context, "island-favorites", 200, {"favorites": []})
 	island.dispatch(context, IslandRuntime.KEY_ADD)
-	assert_true(island.input_open, "「添加」按钮打开输入态")
+	assert_true(island.input_open and not island.input_editing, "「添加」按钮选中编号行，不立即输入")
+	island.dispatch(context, TouchCode.Key.OK)
 	for digit: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
 		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + digit)
 	assert_eq(str(island.input_text), THEIR_ID, "数字键按顺序追加")
@@ -511,6 +512,7 @@ func test_empty_favorites_and_gamepad_number_pad() -> void:
 	assert_true(island.input_open, "空列表也可以进入编号输入")
 	context.scene = context.NETWORK
 	context.window_state = 4
+	island.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
 	assert_eq(context.device_keycode_to_native(KEY_RIGHT), NumberPad.Key.RIGHT)
 	island.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
 	island.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
@@ -530,8 +532,8 @@ func test_empty_favorites_and_gamepad_number_pad() -> void:
 	entry.free()
 
 
-## 输入态的三个拒绝分支：空提交／格式错／自己。
-func test_favorite_input_rejects_empty_invalid_and_self() -> void:
+## OK 先进入编辑，满位提交仍拒绝无效编号及自己的编号。
+func test_favorite_input_rejects_invalid_and_self() -> void:
 	var context: RefCounted = Context.new()
 	var island: Object = context.island_runtime
 	island.complete(context, "island-entry", 200, {"id": MY_ID,
@@ -539,7 +541,7 @@ func test_favorite_input_rejects_empty_invalid_and_self() -> void:
 	island.complete(context, "island-favorites", 200, {"favorites": []})
 	island.dispatch(context, IslandRuntime.KEY_ADD)
 	island.dispatch(context, TouchCode.Key.OK)
-	assert_eq(island.take_notices(), [Msg.Id.ISLAND_INPUT_EMPTY], "空输入提示 275")
+	assert_true(island.input_editing and island.take_notices().is_empty(), "空行 OK 只进入编辑，不提交")
 	for digit: int in [0, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9]:
 		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + digit)
 	island.dispatch(context, TouchCode.Key.OK)
@@ -548,6 +550,7 @@ func test_favorite_input_rejects_empty_invalid_and_self() -> void:
 	island.dispatch(context, TouchCode.Pad.DOWN)
 	assert_false(island.input_open, "清空后回浏览态")
 	island.dispatch(context, IslandRuntime.KEY_ADD)
+	island.dispatch(context, TouchCode.Key.OK)
 	for index in range(MY_ID.length()):
 		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + int(MY_ID[index]))
 	assert_eq(str(island.input_text), MY_ID, "输入满 11 位")
@@ -794,7 +797,8 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 	page.present({"scene": 15, "window_state": 4, "window_geometry_phase": 4.0,
 		"window_transition_alpha": 1.0, "network_island_open": true,
 		"network_island_page": 2, "network_island_favorites": [entry],
-		"network_island_input": true, "network_island_input_text": "9999999999"})
+		"network_island_input": true, "network_island_editing": true,
+		"network_island_input_text": "9999999999"})
 	assert_true(page.id_input.number_pad.visible, "输入态显示数字键盘")
 	assert_true(page._list_frame.visible, "输入态保留列表")
 	assert_eq(page.id_input.row.value_text(), "999-999-9999", "输入中的号码按原版动态分组")
@@ -802,7 +806,8 @@ func test_favorite_page_switches_to_the_id_pad() -> void:
 		"输入数字与光标处于同一行，右侧留出加号间距")
 	assert_eq(page.id_input.row.layout_geometry().plus, Rect2(194, 169, 25, 24),
 		"加号按原版右上锚点放入添加行")
-	var regions: Array[Dictionary] = page.regions({"window_state": 4, "network_island_input": true})
+	var regions: Array[Dictionary] = page.regions({"window_state": 4,
+		"network_island_input": true, "network_island_editing": true})
 	assert_eq(regions.size(), 12, "10 个数字键 + OK／CLR")
 	assert_eq(Vector2i(regions[0].x, regions[0].y), TouchNumberPad.digit_rects()[0].position,
 		"数字键的命中区域与左侧键盘一致")

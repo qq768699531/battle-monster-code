@@ -135,6 +135,15 @@ func top(kind: Kind) -> CanvasItem:
 	return found
 
 
+## 页脚快捷键按实际窗层可见性准入；确认框盖住窗口时不能触发下层动作。
+func footer_available(slot: int) -> bool:
+	if top(Kind.DIALOG) != null:
+		return false
+	var window := top(Kind.WINDOW)
+	return window != null and window.has_method("footer_available") and \
+		bool(window.call("footer_available", slot))
+
+
 ## 当前是否还有可见的窗口／确认框（野外据此停住推进）。
 func any_open() -> bool:
 	for entry: Dictionary in _entries:

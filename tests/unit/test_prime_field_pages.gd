@@ -452,6 +452,8 @@ func test_friend_id_accepts_keyboard_input() -> void:
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
 	assert_false(BusyOverlay.is_active())
+	zone.dispatch(entry._runtime, TouchCode.Key.OK)
+	entry._render(entry._runtime.tick(0.0).paint)
 	var event := InputEventKey.new()
 	event.keycode = KEY_1
 	event.physical_keycode = KEY_1
@@ -774,6 +776,9 @@ func test_friend_number_pad_touch_input() -> void:
 	entry._render(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
+	zone.dispatch(entry._runtime, TouchCode.Key.OK)
+	entry._render(entry._runtime.tick(0.0).paint)
+	await get_tree().process_frame
 	var digit: Rect2i = TouchNumberPad.digit_rects()[0]
 	_click(Vector2(digit.get_center()))
 	entry._render(entry._runtime.tick(0.0).paint)

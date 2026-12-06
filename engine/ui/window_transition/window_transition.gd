@@ -238,6 +238,11 @@ func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
 	_footer(slot).mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 
 
+## 快捷键只作用于稳态窗口的可见页脚，不在开合动画中触发页面动作。
+func footer_available(slot: FooterSlot) -> bool:
+	return phase == BoxPhase.STABLE and _footer(slot).is_visible_in_tree()
+
+
 func footer_rect(slot: FooterSlot) -> Rect2i:
 	var footer: Control = _footer(slot)
 	if is_inside_tree():

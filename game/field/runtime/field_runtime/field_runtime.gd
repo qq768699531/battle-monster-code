@@ -1675,7 +1675,7 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 
 ## 设备无关的按键入口：键盘／手柄先经 InputMap 折成键码（`GameKeys`），再走与触控完全相同的一支。
 func handle_key(event: InputEvent) -> bool:
-	var key := GameKeys.keycode_of(event)
+	var key := GameKeys.keycode_of(event, UiWindows.footer_available(WindowTransitionScript.FooterSlot.MIDDLE))
 	if key == 0:
 		return false
 	if DIRECTION_KEYS.has(key):

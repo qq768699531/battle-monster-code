@@ -1,8 +1,12 @@
 extends "res://tests/unit/gut_case.gd"
 
 const GameKeys = preload("res://engine/input/game_keys.gd")
-const GamepadHints = preload("res://engine/ui/gamepad_hints/gamepad_hints.tscn")
+const GamepadHintsScene = preload("res://engine/ui/gamepad_hints/gamepad_hints.tscn")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
+const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const WindowScene = preload("res://engine/ui/window_transition/window_transition.tscn")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Entry = preload("res://game/prime/entry/entry.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
@@ -43,6 +47,13 @@ class MenuReceiver extends Control:
 	var keys: Array[String] = []
 
 	func press(key: String) -> void:
+		keys.append(key)
+
+
+class FooterField extends FieldRuntime:
+	var keys: Array[int] = []
+
+	func press(key: int) -> void:
 		keys.append(key)
 
 
@@ -287,9 +298,6 @@ func test_entry_stick_only_moves_in_field_and_never_controls_battle() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
-	var hints: CanvasLayer = GamepadHints.instantiate()
-	hints.name = "GamepadHints"
-	entry.add_child(hints)
 	add_child_autofree(entry)
 	var walking := StickField.new()
 	entry._field = walking
@@ -340,7 +348,7 @@ func test_entry_stick_only_moves_in_field_and_never_controls_battle() -> void:
 
 
 func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
-	var hints: CanvasLayer = GamepadHints.instantiate()
+	var hints: CanvasLayer = GamepadHintsScene.instantiate()
 	add_child_autofree(hints)
 	var button := InputEventJoypadButton.new()
 	button.button_index = JOY_BUTTON_BACK
@@ -380,6 +388,183 @@ func test_number_pad_reads_physical_and_keypad_digits() -> void:
 	assert_eq(NumberPad.digit_of(_key(KEY_2)), 2)
 	assert_eq(NumberPad.digit_of(_key(KEY_KP_9)), 9)
 	assert_eq(NumberPad.digit_of(_key(KEY_A)), -1)
+
+
+func test_id_pad_navigation_only_selects_digits() -> void:
+	var positions: Array[int] = []
+	for cursor in NumberPad.DIGITS.size():
+		for key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+			positions.append(NumberPad.move_digit(cursor, key))
+	assert_true(positions.all(func(value: int) -> bool: return value in range(NumberPad.DIGITS.size())),
+		"方向键只在十个数字间移动，不选中 OK、CLR 或空位")
+	var zero := IdInput.edit("12", NumberPad.move_digit(7, NumberPad.Key.DOWN), NumberPad.Key.ACCEPT)
+	assert_eq([zero.text, zero.cursor, zero.action], ["120", 9, IdInput.Action.NONE],
+		"最后一行的 0 可以输入，不会退格或提交")
+	assert_eq([NumberPad.move_digit(9, NumberPad.Key.LEFT), NumberPad.move_digit(9, NumberPad.Key.RIGHT),
+		NumberPad.move_digit(9, NumberPad.Key.UP)], [9, 9, 7], "0 的左右空位不获得焦点")
+
+
+func test_id_input_selection_editing_and_full_confirmation() -> void:
+	var entered := IdInput.edit("", 0, TouchCode.Key.OK, IdInput.State.SELECTED)
+	assert_eq([entered.state, entered.text, entered.action],
+		[IdInput.State.EDITING, "", IdInput.Action.NONE], "选中行的 OK 只进入编辑")
+	var exited := IdInput.edit("", 0, TouchCode.Key.BACK, entered.state)
+	assert_eq([exited.state, exited.text, exited.action],
+		[IdInput.State.SELECTED, "", IdInput.Action.NONE], "空行 CLR 回选中，不离开编号行")
+	var confirmed := IdInput.edit("01987654321", 0, TouchCode.Key.OK, IdInput.State.EDITING)
+	assert_eq([confirmed.text, confirmed.action], ["01987654321", IdInput.Action.SUBMIT],
+		"满 11 位后的 OK 才触发添加")
+
+
+func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> void:
+	UiWindows.set_background(Image.create(400, 240, false, Image.FORMAT_RGBA8))
+	var window: Control = WindowScene.instantiate()
+	add_child_autofree(window)
+	window.phase = WindowTransition.BoxPhase.STABLE
+	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, true)
+	var entry := Entry.new()
+	entry._runtime = Prime.new()
+	entry._runtime.scene = entry._runtime.NETWORK
+	entry._runtime.window_state = 4
+	entry._runtime.network_battle_zone = true
+	var zone := entry._runtime.battle_zone_runtime
+	zone.page = zone.Page.FRIENDLY
+	zone.entries = [{"username": "bob"}]
+	var triggered: Array[int] = []
+	for gamepad in [false, true]:
+		var event: InputEvent
+		if gamepad:
+			var button := InputEventJoypadButton.new()
+			button.button_index = JOY_BUTTON_X
+			button.pressed = true
+			event = button
+		else:
+			var keyboard := _key(KEY_SPACE)
+			keyboard.pressed = true
+			event = keyboard
+		_dispatch_id_event(entry, event)
+		triggered.append(zone.modal_id)
+		entry._runtime.modal_state = 0
+		zone.modal_id = 0
+	assert_eq(triggered, [278, 278], "空格和 X 都触发好友页可见中键的删除确认，不选中对手")
+	var field := FooterField.new()
+	var extra := InputEventJoypadButton.new()
+	extra.button_index = JOY_BUTTON_X
+	extra.pressed = true
+	field.handle_key(extra)
+	assert_eq(field.keys, [KEY_SPACE], "野外服务窗口的 X 也沿用空格中键动作")
+	var dialog: Control = WindowScene.instantiate()
+	dialog.kind = WindowTransition.BoxKind.BOX2
+	add_child_autofree(dialog)
+	dialog.phase = WindowTransition.BoxPhase.STABLE
+	assert_false(UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE),
+		"确认框打开时禁止触发下层窗口的中键")
+	dialog.phase = WindowTransition.BoxPhase.CLOSED
+	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, false)
+	assert_false(entry._handle_prime_key_event(extra), "没有中键时 X 不冒充 OK")
+	entry.free()
+	field.free()
+
+
+func _dispatch_id_event(entry: Entry, event: InputEvent) -> void:
+	assert_true(entry._handle_prime_key_event(event))
+	entry._runtime._dispatch_key(entry._runtime._keys.pop_front())
+
+
+func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
+	for friend in [true, false]:
+		for gamepad in [false, true]:
+			var context := Prime.new()
+			context.scene = context.NETWORK
+			context.window_state = 4
+			var zone := context.battle_zone_runtime
+			var island := context.island_runtime
+			if friend:
+				zone.network_battle_zone = true
+				zone.page = zone.Page.FRIENDLY
+				zone.friend_input = true
+				zone.own_username = "01123456789"
+			else:
+				island.open = true
+				island.page = island.Page.FAVORITE
+				island.input_open = true
+				island.my = {"id": "01123456789"}
+			var entry := Entry.new()
+			entry._runtime = context
+			var unrelated := _key(KEY_W)
+			unrelated.pressed = true
+			assert_false(entry._handle_prime_key_event(unrelated), "野外飞艇快捷键 W 不提交编号")
+			var events: Array[InputEvent] = []
+			for binding in [[KEY_ENTER, JOY_BUTTON_A], [KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
+					[KEY_ENTER, JOY_BUTTON_A], [KEY_ESCAPE, JOY_BUTTON_B],
+					[KEY_ENTER, JOY_BUTTON_A], [KEY_ENTER, JOY_BUTTON_A]]:
+				if gamepad:
+					var event := InputEventJoypadButton.new()
+					event.button_index = binding[1]
+					event.pressed = true
+					events.append(event)
+				else:
+					var event := _key(binding[0])
+					event.pressed = true
+					events.append(event)
+			for index in 5:
+				_dispatch_id_event(entry, events[index])
+			assert_eq(zone.friend_name if friend else island.input_text, "2",
+				"方向选数字，Enter/A 输入，Esc/B 删除一位，不提交编号")
+			if friend:
+				zone.friend_name = "01987654321"
+			else:
+				island.input_text = "01987654321"
+			var space := _key(KEY_SPACE)
+			space.pressed = true
+			assert_false(entry._handle_prime_key_event(space), "编号行不再用空格确认")
+			var extra := InputEventJoypadButton.new()
+			extra.button_index = JOY_BUTTON_X
+			extra.pressed = true
+			assert_false(entry._handle_prime_key_event(extra), "编号行不再用 X 确认")
+			_dispatch_id_event(entry, events[5])
+			if friend:
+				assert_true(not zone.friend_input and zone.modal_id == 271,
+					"满 11 位后 Enter/A 触发好友添加确认")
+			else:
+				assert_eq(context._pending_effects.back().action,
+					{"kind": "island-favorite-add", "id": "01987654321"},
+					"满 11 位后 Enter/A 提交喜欢岛编号")
+			entry.free()
+
+
+func test_gamepad_hints_are_global_and_show_id_add_action() -> void:
+	await get_tree().process_frame
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_BACK
+	button.pressed = true
+	var expanded: bool = GamepadHints._expanded
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	assert_true(GamepadHints.get_parent() == get_tree().root and GamepadHints._expanded != expanded,
+		"没有野外或 Main 实例时，全局提示仍接收 VIEW")
+	var released := button.duplicate() as InputEventJoypadButton
+	released.pressed = false
+	Input.parse_input_event(released)
+	var entry := Entry.new()
+	entry._gamepad_hints = GamepadHints
+	entry._runtime = Prime.new()
+	entry._runtime.scene = entry._runtime.NETWORK
+	entry._runtime.window_state = 4
+	entry._runtime.network_battle_zone = true
+	entry._runtime.battle_zone_runtime.page = entry._runtime.battle_zone_runtime.Page.FRIENDLY
+	entry._runtime.battle_zone_runtime.friend_input = true
+	entry._update_gamepad_hints()
+	assert_eq(GamepadHints._label.text, "A:进入输入  B:返回  VIEW:提示",
+		"选中状态只提示进入输入")
+	entry._runtime.battle_zone_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
+	entry._update_gamepad_hints()
+	assert_eq(GamepadHints._label.text,
+		"方向:选数字  A:输入/满11位添加  B:退格/空时结束输入  VIEW:提示",
+		"编辑状态提示满位添加和空时退出")
+	GamepadHints._set_expanded(false)
+	GamepadHints._animation.advance(0.2)
+	entry.free()
 
 
 func test_airship_shortcuts_route_to_the_field_button() -> void:

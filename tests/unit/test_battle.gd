@@ -361,6 +361,7 @@ func test_friend_id_input_opens_confirmation() -> void:
 	assert_true(zone.complete(context, "battle-friendly", {"entries": []}))
 	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
 	assert_true(zone.friend_input)
+	zone.dispatch(context, TouchCode.Key.OK)
 	zone.friend_name = "01987654321"
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_false(zone.friend_input)
@@ -385,6 +386,7 @@ func test_friend_number_pad_input_and_navigation() -> void:
 	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
 	context.scene = context.NETWORK
 	context.window_state = WindowPhase.STABLE
+	zone.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
 	assert_true(context.number_pad_active())
 	zone.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
 	zone.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
@@ -406,7 +408,8 @@ func test_friend_number_pad_uses_shared_touch_controls() -> void:
 	add_child_autofree(page)
 	assert_true(page.configure(AssetCatalog))
 	var paint := {"scene": 15, "window_state": 4, "network_battle_zone": true,
-		"network_battle_page": BattleZoneRuntime.Page.FRIENDLY, "network_battle_friend_input": true}
+		"network_battle_page": BattleZoneRuntime.Page.FRIENDLY, "network_battle_friend_input": true,
+		"network_battle_friend_editing": true}
 	page.present(paint)
 	assert_true(page.id_input.number_pad.is_visible_in_tree())
 	assert_true(page.id_input.touch_keys.is_visible_in_tree())

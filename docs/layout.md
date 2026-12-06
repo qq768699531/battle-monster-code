@@ -107,6 +107,7 @@ ANI 播放器只识别通用精灵镜像方向，战斗双方方向在游戏层�
 | --- | --- | --- |
 | AssetCatalog | content/resource_catalog/resource_catalog.tscn | 贴图/音频/数据/文本的唯一入口，组装引擎目录与内容提供者 |
 | AudioManager | engine/audio/audio_manager/audio_manager.tscn | 音频播放与总线 |
+| GamepadHints | engine/ui/gamepad_hints/gamepad_hints.tscn | 全局手柄操作提示；各页面提供动作文案，VIEW/BACK 切换显示，键鼠或触屏输入收起 |
 | NativeTouchFeedback | game/field/runtime/native_touch_feedback/native_touch_feedback.tscn | 触控反馈 |
 | Messages | ngine/ui/message_stack/message_stack.tscn | 原生 Game_infoDraw 提示栈：全局浮层，任何脚本用 MessageStack.say* 静态入口推送，不再从主场景下发节点 |
 | BigScenes | engine/ui/big_scene_manager/big_scene_manager.gd | 大型场景（菜单／野外／战斗）同一时刻只让一个渲染 |

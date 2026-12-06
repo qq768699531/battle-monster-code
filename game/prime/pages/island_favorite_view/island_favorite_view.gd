@@ -95,7 +95,12 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	if int(paint.get("window_state", UI.WINDOW_PHASE.HIDDEN)) != UI.WINDOW_PHASE.STABLE:
 		return result
 	if paint.get("network_island_input", false):
-		return IdInput.regions(geometry().touch_keys)
+		if paint.get("network_island_editing", false):
+			return IdInput.regions(geometry().touch_keys)
+		var footers: Array = geometry().footers
+		return [UI._region(TouchCode.Key.OK, footers[0]), UI._region(TouchCode.Key.BACK, footers[2]),
+			UI._region(IslandRuntime.KEY_ADD,
+				Rect2i(geometry().panel.position + ADD_BUTTON.position, ADD_BUTTON.size))]
 	var entries: Array = paint.get("network_island_favorites", [])
 	var selected := int(paint.get("network_island_favorite_selected", 0))
 	var count := mini(entries.size(), VISIBLE_ROWS)
@@ -144,15 +149,16 @@ func present(paint: Dictionary) -> void:
 	var selected := int(paint.get("network_island_favorite_selected", 0))
 	var content_visible := true
 	var input_open: bool = paint.get("network_island_input", false)
+	var editing := input_open and bool(paint.get("network_island_editing", false))
 	_list_frame.visible = content_visible
 	_empty.visible = content_visible and entries.is_empty()
 	_scrollbar.visible = content_visible and entries.size() > 1
 	var cursor := int(paint.get("network_island_input_cursor", 0))
-	id_input.present(content_visible, input_open, state == UI.WINDOW_PHASE.STABLE and input_open,
+	id_input.present(content_visible, input_open, state == UI.WINDOW_PHASE.STABLE and editing,
 		str(paint.get("network_island_input_text", "")), cursor)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not input_open)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not input_open)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not input_open)
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
 	_present_rows(entries, selected, content_visible, input_open)
 
 

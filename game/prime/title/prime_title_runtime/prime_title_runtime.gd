@@ -157,6 +157,8 @@ static func keycode_to_native(keycode: int) -> int:
 
 ## Physical controls navigate the visible number pad; touch retains its existing region codes.
 func device_keycode_to_native(keycode: int) -> int:
+	if id_input_selected() and keycode == KEY_SPACE:
+		return 0
 	if scene == NETWORK and market_runtime.is_open() and \
 			(market_runtime.page in [market_runtime.Page.BUY_LIST, market_runtime.Page.SELL_LIST] or \
 			(market_runtime.page == market_runtime.Page.SELL_ITEM and \
@@ -174,11 +176,28 @@ func device_keycode_to_native(keycode: int) -> int:
 	return keycode_to_native(keycode)
 
 
+## 编号行只在编辑状态启用数字导航；选中状态的 OK 由页面转入编辑。
+func id_input_active() -> bool:
+	return number_pad_active() and (
+		(island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and
+			island_runtime.input_editing) or
+		(network_battle_zone and battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and
+			battle_zone_runtime.friend_editing))
+
+
+func id_input_selected() -> bool:
+	return scene == NETWORK and (
+		(island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and
+			island_runtime.input_open) or
+		(network_battle_zone and battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and
+			battle_zone_runtime.friend_input))
+
+
 func number_pad_active() -> bool:
 	if scene == NETWORK and window_state == UI.WINDOW_PHASE.STABLE and warning_state == 0 and modal_state == 0 \
 			and not network_detail and not network_runtime.network_request_pending:
 		var island_pad: bool = island_runtime.is_open() and \
-			island_runtime.page == island_runtime.Page.FAVORITE and island_runtime.input_open
+			island_runtime.page == island_runtime.Page.FAVORITE and island_runtime.input_editing
 		var market_pad: bool = market_runtime.is_open() and \
 			market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
@@ -187,7 +206,7 @@ func number_pad_active() -> bool:
 			network_runtime.mail_runtime.number_pad_active()
 		var battle_pad: bool = network_battle_zone and \
 			battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and \
-			battle_zone_runtime.friend_input
+			battle_zone_runtime.friend_editing
 		return island_pad or market_pad or mail_pad or battle_pad
 	return false
 

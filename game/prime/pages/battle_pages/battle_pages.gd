@@ -109,10 +109,14 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		return result
 	var entries: Array = paint.get("network_battle_entries", [])
 	var selected := int(paint.get("network_battle_list_selected", 0))
-	var editing: bool = paint.get("network_battle_friend_input", false)
-	if page == Runtime.Page.FRIENDLY and editing:
-		return IdInput.regions(geometry().touch_keys)
-	if page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG] and not editing:
+	var focused: bool = paint.get("network_battle_friend_input", false)
+	if page == Runtime.Page.FRIENDLY and focused:
+		if paint.get("network_battle_friend_editing", false):
+			return IdInput.regions(geometry().touch_keys)
+		return [UI._region(TouchCode.Key.OK, geometry().accept),
+			UI._region(TouchCode.Key.BACK, geometry().back),
+			UI._region(Runtime.FRIEND_INPUT_KEY, geometry().friend_add)]
+	if page in [Runtime.Page.RANKED, Runtime.Page.FRIENDLY, Runtime.Page.RANKING, Runtime.Page.LOG] and not focused:
 		var limit := _visible_rows(page)
 		var first := _first(entries.size(), selected, limit)
 		var icon_lists: Dictionary = geometry().icon_lists
@@ -129,12 +133,12 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			var region := UI._region(key, Rect2i(geometry().panel.position + rect.position, rect.size))
 			region.repeats = maxi(1, absi(row - selected)) if kind == IconList.Hit.ROW else 1
 			result.append(region)
-	if page != Runtime.Page.RANKING and (not entries.is_empty() or editing or \
+	if page != Runtime.Page.RANKING and (not entries.is_empty() or focused or \
 			page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]):
 		result.append(UI._region(TouchCode.Key.OK, geometry().accept))
 	if page == Runtime.Page.FRIENDLY:
 		result.append(UI._region(Runtime.FRIEND_INPUT_KEY, geometry().friend_add))
-	if not editing and _has_extra(paint, page, entries):
+	if not focused and _has_extra(paint, page, entries):
 		result.append(UI._region(UI.PanelKey.MIDDLE, geometry().extra))
 	result.append(UI._region(TouchCode.Key.BACK, geometry().back))
 	return result
@@ -191,16 +195,17 @@ func present(paint: Dictionary) -> void:
 	challenge_view.visible = content and page == Runtime.Page.CHALLENGE
 	var entries: Array = paint.get("network_battle_entries", [])
 	var friendly := page == Runtime.Page.FRIENDLY and content
-	var editing := friendly and bool(paint.get("network_battle_friend_input", false)) and \
+	var focused := friendly and bool(paint.get("network_battle_friend_input", false))
+	var editing := focused and bool(paint.get("network_battle_friend_editing", false)) and \
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0
 	var cursor := int(paint.get("network_battle_friend_cursor", 0))
 	var friend_name := str(paint.get("network_battle_friend_name", ""))
-	id_input.present(friendly, editing, editing and state == UI.WINDOW_PHASE.STABLE and \
+	id_input.present(friendly, focused, editing and state == UI.WINDOW_PHASE.STABLE and \
 		not paint.get("network_request_pending", false), friend_name, cursor)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and page != Runtime.Page.RANKING and \
-		(not entries.is_empty() or editing or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
+		(not entries.is_empty() or focused or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
-	var extra_visible := not editing and _has_extra(paint, page, entries)
+	var extra_visible := not focused and _has_extra(paint, page, entries)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, extra_visible)
 	if extra_visible:
 		var glyph := Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND

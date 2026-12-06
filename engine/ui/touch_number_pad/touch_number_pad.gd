@@ -7,7 +7,7 @@ signal digit_pressed(digit: int)
 
 const BUTTON = preload("res://engine/ui/touch_button/touch_button.tscn")
 const SHEET = preload("res://engine/ui/touch_button/touch_button.webp")
-const DIGITS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
+const DIGITS = preload("res://engine/input/virtual_number_pad.gd").DIGITS
 const ICONS := [
 	Rect2(185, 74, 16, 18), Rect2(0, 111, 8, 18), Rect2(37, 111, 16, 18),
 	Rect2(74, 111, 16, 18), Rect2(111, 111, 16, 18), Rect2(148, 111, 16, 18),

@@ -13,6 +13,7 @@ const ICON_WIDTHS := [15, 31, 36, 38, 40, 24, 42, 36, 42, 35, 15, 29, 10]
 ## 48 是窗口页脚的中键（原生 `Menu_win_Box_DrawKeyInfo` 里的 `EFC_mainTouchSET(48, 1, …)`）：
 ## 键码固定，图标由 `EFC_mainTouchSTYLE` 的位选（0x40＝DELETE、0x80000＝FAVOURITE／加喜欢），
 ## 所以调用处按自己的动作挑图标，不把 48 当删除键。
+## 可见中键统一由空格／手柄 X 触发；Enter/A 与 Esc/B 仍分别负责确认与返回。
 enum PanelKey {
 	MIDDLE = 48,
 }

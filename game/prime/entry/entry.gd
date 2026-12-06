@@ -44,6 +44,7 @@ const EVOLUTION_SCENE = preload("res://game/growth/monster_evolution/monster_evo
 const EVOLUTION_SOUND := 119
 const TITLE_MUSIC := 101
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const NativeTextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
@@ -63,7 +64,7 @@ const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
 @onready var _title = $Title
 @onready var _background = $Background
 @onready var _prime_view: Node2D = $PrimeView
-@onready var _gamepad_hints: CanvasLayer = $GamepadHints
+@onready var _gamepad_hints: CanvasLayer = GamepadHints
 ## 消息栈是 autoload（`Messages`）：全局唯一浮层，这里只取引用传给野外运行时。
 @onready var _messages: Control = get_node_or_null("/root/Messages") as Control
 @onready var _audio: Node = get_node("/root/AudioManager")
@@ -343,16 +344,22 @@ func _update_gamepad_hints() -> void:
 		elif _field._field_touch_style() != 0:
 			text = "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
-		if _runtime.island_runtime.input_open or \
-				(_runtime.network_battle_zone and _runtime.battle_zone_runtime.friend_input) or \
-				(_runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
-				_runtime.market_runtime.SellSubstate.PRICE):
+		if _runtime.id_input_active():
+			text = "方向:选数字  A:输入/满11位添加  B:退格/空时结束输入"
+		elif _runtime.id_input_selected():
+			text = "A:进入输入  B:返回"
+		elif _runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
+				_runtime.market_runtime.SellSubstate.PRICE:
 			text = "方向:选数字  A:输入  B:退格"
 		elif _runtime.market_runtime.is_open() and \
 				_runtime.market_runtime.page == _runtime.market_runtime.Page.BUY_LIST:
 			text = "方向:选择  A:确认  B:返回  LB/RB:排序"
 		else:
-			text = "方向:选择  A:确认  B:返回  Y:功能"
+			text = "方向:选择  A:确认  B:返回"
+	if UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE) and \
+			not (_runtime != null and \
+				(_runtime.id_input_selected() or _runtime.number_pad_active())):
+		text += "  X:中键"
 	_gamepad_hints.present(text)
 
 
@@ -363,7 +370,12 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 		return false
 	if event is InputEventKey and event.echo:
 		return false
-	var key := _runtime.device_keycode_to_native(GameKeys.keycode_of(event))
+	var id_input := _runtime.id_input_selected()
+	var middle_available := not _runtime.number_pad_active() and \
+		UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE)
+	var keycode := GameKeys.keycode_of(event, middle_available and not id_input)
+	var key := PrimeLayout.PanelKey.MIDDLE if middle_available and not id_input and \
+		keycode == KEY_SPACE else _runtime.device_keycode_to_native(keycode)
 	if _runtime.number_pad_active():
 		var digit := NumberPad.digit_of(event)
 		if digit >= 0:

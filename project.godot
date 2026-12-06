@@ -27,6 +27,7 @@ Messages="*res://engine/ui/message_stack/message_stack.tscn"
 BigScenes="*res://engine/ui/big_scene_manager/big_scene_manager.gd"
 UiWindows="*res://engine/ui/window_manager/ui_window_manager.gd"
 BusyOverlay="*res://engine/ui/busy_overlay/busy_overlay.tscn"
+GamepadHints="*res://engine/ui/gamepad_hints/gamepad_hints.tscn"
 
 [debug]
 
@@ -57,6 +58,12 @@ theme/custom="res://engine/ui/native_label/ui_theme.tres"
 
 [input]
 
+game_window_middle={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":32,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":2,"pressure":0.0,"pressed":false,"script":null)
+]
+}
 game_toggle_hints={
 "deadzone": 0.2,
 "events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":4,"pressure":0.0,"pressed":false,"script":null)

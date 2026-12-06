@@ -67,7 +67,12 @@ var target_origin_pending := Origin.RANDOM
 var favorites: Array = []
 var favorite_selected := 0
 ## 喜欢页的「按编号添加」输入态（原生子状态 1）：输入缓冲最多 11 位数字。
-var input_open := false
+var input_state := IdInput.State.INACTIVE
+var input_open: bool:
+	get: return input_state != IdInput.State.INACTIVE
+	set(value): input_state = IdInput.State.SELECTED if value else IdInput.State.INACTIVE
+var input_editing: bool:
+	get: return input_state == IdInput.State.EDITING
 var input_text := ""
 var input_cursor := 0
 var log_entries: Array = []
@@ -261,11 +266,13 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 			str(favorites[favorite_selected].get("id", "")))
 
 
-## 输入态（原生喜欢页子状态 1）：数字键追加，BACK 退格，OK 提交，上下键清空并回列表。
+## 编号行的选中／编辑交接见 IdInput；只在满 11 位后的 OK 执行原有添加校验。
 func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
-	var result := IdInput.edit(input_text, input_cursor, key)
+	var result := IdInput.edit(input_text, input_cursor,
+		TouchCode.Key.OK if key == KEY_ADD else key, input_state)
 	input_text = result.text
 	input_cursor = result.cursor
+	input_state = result.state
 	if result.action == IdInput.Action.SUBMIT:
 		if input_text.is_empty():
 			notices.append(Msg.Id.ISLAND_INPUT_EMPTY)
@@ -573,6 +580,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_island_favorites": favorites.duplicate(true),
 		"network_island_favorite_selected": favorite_selected,
 		"network_island_input": input_open,
+		"network_island_editing": input_editing,
 		"network_island_input_text": input_text,
 		"network_island_input_cursor": input_cursor,
 		"network_island_logs": log_entries.duplicate(true),

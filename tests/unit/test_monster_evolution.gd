@@ -161,9 +161,6 @@ func test_queue_waits_for_battle_and_freezes_field() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
-	var hints := CanvasLayer.new()
-	hints.name = "GamepadHints"
-	entry.add_child(hints)
 	add_child_autofree(entry)
 	var field := FixtureField.new()
 	entry.add_child(field)

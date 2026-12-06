@@ -5,6 +5,7 @@ enum Key { UP = 120, DOWN, LEFT, RIGHT, ACCEPT }
 
 const COLUMNS := 3
 const ROWS := 4
+const DIGITS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
 
 
 static func digit_of(event: InputEvent) -> int:
@@ -38,3 +39,11 @@ static func move(cursor: int, key: int) -> int:
 		Key.LEFT: column = posmod(column - 1, COLUMNS)
 		Key.RIGHT: column = posmod(column + 1, COLUMNS)
 	return row * COLUMNS + column
+
+
+## 十个数字的最后一行只有居中的 0；方向导航不落到两侧空位或页面操作键。
+static func move_digit(cursor: int, key: int) -> int:
+	var zero_index := DIGITS.size() - 1
+	var cell := (ROWS - 1) * COLUMNS + COLUMNS / 2 if cursor == zero_index else cursor
+	var moved := move(cell, key)
+	return zero_index if moved >= zero_index else moved

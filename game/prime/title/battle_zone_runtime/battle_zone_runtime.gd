@@ -27,7 +27,12 @@ var modal_action := ""
 var modal_subject := ""
 var _modal_confirmed := false
 var pending_friend := ""
-var friend_input := false
+var friend_input_state := IdInput.State.INACTIVE
+var friend_input: bool:
+	get: return friend_input_state != IdInput.State.INACTIVE
+	set(value): friend_input_state = IdInput.State.SELECTED if value else IdInput.State.INACTIVE
+var friend_editing: bool:
+	get: return friend_input_state == IdInput.State.EDITING
 var friend_name := ""
 var friend_input_cursor := 0
 var _returning := false
@@ -180,9 +185,11 @@ func dispatch(context: RefCounted, key: int) -> void:
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
-		var result := IdInput.edit(friend_name, friend_input_cursor, key)
+		var result := IdInput.edit(friend_name, friend_input_cursor,
+			TouchCode.Key.OK if key == FRIEND_INPUT_KEY else key, friend_input_state)
 		friend_name = result.text
 		friend_input_cursor = result.cursor
+		friend_input_state = result.state
 		if result.action == IdInput.Action.SUBMIT:
 			submit_friend_name(context)
 		elif result.action == IdInput.Action.EXIT:
@@ -363,6 +370,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_battle_challenge_completed": challenge_completed,
 		"network_battle_ranking_own": ranking_own.duplicate(true),
 		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name,
+		"network_battle_friend_editing": friend_editing,
 		"network_battle_friend_cursor": friend_input_cursor})
 
 
