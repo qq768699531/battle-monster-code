@@ -71,11 +71,13 @@ class ProgressField extends Node2D:
 
 class ProgressClient extends Node:
 	var requests: Array = []
+	var last_method := -1
 	var token := "token"
 	var base_url := "test"
 
-	func request_json(operation: String, _method: int, path: String, body: Dictionary = {},
+	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
 			key: String = "", _encoded: String = "", service_id: String = "") -> bool:
+		last_method = method
 		requests.append({"operation": operation, "path": path, "body": body,
 			"key": key, "service_id": service_id})
 		return true
@@ -497,6 +499,15 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 	var effect: Dictionary = context._pending_effects.back()
 	assert_eq([str(effect.action.kind), str(effect.action.id)], ["island-favorite-add", THEIR_ID],
 		"提交按输入的编号加喜欢")
+	var entry := IslandEntry.new()
+	var client := ProgressClient.new()
+	autofree(entry)
+	autofree(client)
+	entry._local_service_client = client
+	entry._send_local_service_detail_action(effect.action)
+	assert_eq([client.last_method, client.requests[0].operation, client.requests[0].path,
+		client.requests[0].body], [HTTPClient.METHOD_POST, "island-favorite-add",
+		"/island/favorites", {"id": THEIR_ID}], "添加请求必须携带指定编号")
 	island.complete(context, "island-favorite-add", 201, {"favorites": [
 		{"id": THEIR_ID, "level": 3, "visits": 0, "my_visits": 0}]})
 	assert_false(island.input_open, "回包后关输入态")

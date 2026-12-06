@@ -61,19 +61,8 @@ func present_for_npc(assets: Node, table: QuestTable, log: QuestLog, guild_npc_i
 func _refusal(table: QuestTable, log: QuestLog, context: Dictionary) -> int:
 	if int(context.get("guild_code", 0)) <= 1:
 		return Msg.Id.GUILD_QUEST_TOP
-	var pending := _pending_record(table, log)
+	var pending := log.npc_pending_record(table, npc_id)
 	if pending.is_empty():
 		return Msg.Id.GUILD_QUEST_NONE
 	pending_rank = int(pending.get("guild_rank", 0))
 	return Msg.Id.GUILD_QUEST_RANK
-
-
-## `Qst_stdNPC`：按表内顺序取该 NPC 第一条未完成的记录（原生用它取 `msg 47` 的档位）。
-func _pending_record(table: QuestTable, log: QuestLog) -> Dictionary:
-	for entry: Dictionary in table.entries:
-		if int(entry.get("npc", -1)) != npc_id:
-			continue
-		if log.is_completed(int(entry.get("id", -1))):
-			continue
-		return entry
-	return {}

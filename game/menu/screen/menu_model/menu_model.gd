@@ -832,14 +832,27 @@ static func _use_level_item(progress: Dictionary, catalog: GameplayData, item_id
 	return {"ok": true, "code": ItemEffect.Code.LEVEL_UP, "consumed": true}
 
 
+## 放弃只清除在册任务槽，不置完成位；NPC 回访仍可按原任务条件重新接取。
+static func discard_quest(progress: Dictionary, quest_id: int) -> Dictionary:
+	var quests: Variant = progress.get("quests")
+	if not quests is Dictionary or not QuestLog.validate(quests):
+		return {"ok": false, "error": "任务记录不可用，无法放弃任务。"}
+	if not QuestLog.new(quests).remove(quest_id):
+		return {"ok": false, "error": "该任务已不在任务列表中。"}
+	return {"ok": true}
+
+
 ## 菜单宿主只认「菜单自己声明的操作」而不信任提交上来的快照：用活状态重放同一操作，
 ## 结果必须逐字段等于快照。随机球／技能书带 `seed`，重抽结果才能对齐（`ItemEffect._roll`）。
 ## kind：`use`（`item_id`／`member`／`seed`）、`mix`（`item_id`／`member`）、
-## `discard`（`item_id`／`count`／`category`）。
+## `discard`（`item_id`／`count`／`category`）、`quest-discard`（`quest_id`）。
 static func replay_operation(progress: Dictionary, catalog: GameplayData,
 		operation: Dictionary) -> Dictionary:
 	var candidate: Dictionary = progress.duplicate(true)
 	var kind := str(operation.get("kind", ""))
+	if kind == "quest-discard":
+		var discarded := discard_quest(candidate, int(operation.get("quest_id", -1)))
+		return {"ok": bool(discarded.ok), "progress": candidate, "result": discarded}
 	var item_id := int(operation.get("item_id", -1))
 	var member := int(operation.get("member", -1))
 	if kind == "use":

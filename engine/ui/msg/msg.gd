@@ -48,6 +48,8 @@ enum Id {
 	WARP_BOARD_CONFIRM = 42,  ## 前往飞艇吗?（`Field_Warp1_mPaint` 的 `Menu_win_Box2_DrawSelect` 正文）
 	WARP_CANNOT_MOVE = 43,    ## 不能移动（`Field_Warp2_mKeyPressed` 校验失败）
 	WARP_CONFIRM_MOVE = 44,   ## 要移动吗?（`Field_Warp2_mPaint` 的 Box2 正文）
+	GUILD_CHALLENGE_QUEST = 45, ## 公会任务结束后,可进行挑战
+	GUILD_CHALLENGE_TOP = 46,   ## 是最高公会排名了
 	GUILD_LIST_TITLE = 50,    ## 公会事务所（状态 6 列表页标题）
 	GUILD_CHALLENGE = 51,     ## 公会排名挑战
 	GUILD_QUEST = 52,         ## 公会任务

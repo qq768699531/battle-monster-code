@@ -8,8 +8,8 @@ extends Control
 ## `[结束]`；空槽写 msg 187。行数 `max(非空普通槽, 3)`（`Menu_Quest_init` 的补齐分支），滚动走
 ## `JC_knlSTART`：`top = max(min(new, old), new - 2)`。
 ##
-## 任务数据只从 `host.story_progress["quests"]` 上的 `QuestLog` 取（与 `Story.quest_log()` 同一份
-## 字典）：页面只改槽，不写存档。
+## 任务数据从 `host.story_progress["quests"]` 的菜单副本取；放弃通过宿主操作提交到
+## 野外活进度，页面只负责列表与选择状态，不写存档。
 
 ## `qst/qstlist.fxt` 的六段正文（行标题与 `Menu_Quest_DrawDetail` 用的是同一份）；
 ## 拆段规则复用野外详情页的同名 helper，避免同一份格式在两处各写一遍。
@@ -68,7 +68,7 @@ func row_count() -> int:
 	return _row_count
 
 
-## `Story.quest_log()` 的同一份字典：槽写进 `progress["quests"]`，落盘仍由 host 走存档。
+## 菜单副本上的任务槽视图；变更须经宿主提交，落盘仍由野外流程负责。
 func quest_log() -> QuestLog:
 	if not host.story_progress.has("quests") or not QuestLog.validate(host.story_progress["quests"]):
 		host.story_progress["quests"] = QuestLog.empty_dict()
@@ -78,7 +78,7 @@ func quest_log() -> QuestLog:
 ## 放弃确认选「是」后由详情页调用：清槽并压实（`QuestLog.remove` 即 `Qst_stdRemove`），
 ## 再按 `Menu_Quest_mKeyPressed` 的清槽尾段重算行数、滚动顶与选中项。
 func discard_quest(quest_id: int) -> bool:
-	if not quest_log().remove(quest_id):
+	if not host.discard_quest(quest_id):
 		return false
 	_row_count = _normal_row_count(quest_log())
 	if _row_count <= MIN_ROWS:

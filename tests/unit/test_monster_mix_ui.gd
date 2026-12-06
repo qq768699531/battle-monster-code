@@ -7,6 +7,13 @@ const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+class FixtureProvider extends RefCounted:
+	func load_gameplay() -> GameplayData:
+		return AssetCatalog.load_gameplay_catalog()
 
 
 class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
@@ -38,6 +45,7 @@ func test_monster_change_reports_autosave_failure() -> void:
 	var stack := FakeStack.new()
 	MessageStack.active = stack
 	var field := FixtureField.new()
+	field.story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
 	field.save_result = ERR_FILE_CANT_WRITE
 	field._monster_mix_completed()
 	assert_true("\n".join(stack.messages).contains("自动存档失败"), "合成写盘失败要提示")
@@ -45,6 +53,7 @@ func test_monster_change_reports_autosave_failure() -> void:
 	field._monster_enchant_completed()
 	assert_true("\n".join(stack.messages).contains("不允许自动存档"), "强化被存档准入门阻止时要提示")
 	assert_eq(stack.messages.size(), 2, "两次失败分别发送提示")
+	field.story.dispose()
 	field.free()
 	MessageStack.active = previous
 	stack.free()
@@ -81,6 +90,42 @@ func test_resolve_consumes_both_parents() -> void:
 	view._resolve()
 	assert_eq(view._story.progress["monsters"].size(), before - 1,
 		"合成消耗两只原精灵，只新增一只结果")
+
+
+func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	MessageStack.active = stack
+	var view := _view()
+	var provider := FixtureProvider.new()
+	var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle)
+	story.progress["monsters"] = view._story.progress["monsters"]
+	story.progress["partyOrder"] = []
+	story.progress["parameter"]["moneyBalance"] = 1867
+	var field := FixtureField.new()
+	field.story = story
+	field._assets = AssetCatalog
+	field._resources = provider
+	view.present(story, AssetCatalog)
+	view.stop_transition()
+	view.completed.connect(field._monster_mix_completed)
+	view._select_monster(0)
+	view._select_monster(1)
+	view._resolve()
+	var result: Dictionary = story.progress["monsters"].back()
+	var definition := provider.load_gameplay().monster(int(result["species"]))
+	var names: Dictionary = AssetCatalog.text_messages("common/item_mon.dat")
+	var obtained: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % \
+		str(names[definition.name_record])
+	assert_eq(stack.messages.size(), 1, "合成完成时立即显示获得精灵消息：%s" % str(stack.messages))
+	if stack.messages.size() == 1:
+		assert_true(stack.messages[0].ends_with(obtained),
+			"显示的是获得精灵消息：%s" % stack.messages[0])
+	assert_true(story.take_effects().is_empty(), "效果已消费，不应在返回野外后重复显示")
+	story.dispose()
+	field.free()
+	MessageStack.active = previous
+	stack.free()
 
 
 func test_resolve_rejects_missing_parent_definition() -> void:

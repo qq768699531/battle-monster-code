@@ -1,6 +1,10 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
+const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
+const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 class FixtureQuestSetProvider:
 	extends RefCounted
@@ -14,6 +18,69 @@ class FixtureQuestSetProvider:
 		var table := TextTables.new()
 		table.payloads = {"qst/custom": {"format": "qst", "prefix": prefix}}
 		return table
+
+
+func test_menu_quest_abandon_commits_live_state_and_allows_npc_reaccept() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	for context in [QuestLog.CONTEXT_GUILD, QuestLog.CONTEXT_NPC]:
+		var story := Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+		story.progress["guildCode"] = 97
+		story.quest_log().accept(table, 0, context)
+		var menu: Control = MenuScene.instantiate()
+		add_child_autofree(menu)
+		menu.bind(story.progress.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
+		menu.progress_changed.connect(func(proposed: Dictionary) -> void:
+			var candidate: Variant = MenuProgressChange.new(story.progress, catalog).evaluate(
+				proposed, menu.take_progress_operation())
+			assert_not_null(candidate, "放弃操作必须通过活状态重放")
+			story.progress = candidate
+		)
+		assert_true(menu._pages.quest.discard_quest(0))
+		var log: QuestLog = story.quest_log()
+		assert_eq([log.is_active(0), log.is_completed(0),
+			log.status(table, 46, {"guild_code": 97, "event_id": 2}, story.progress)],
+			[false, false, 2], "放弃后 NPC 重新显示可接取，而不是仍在进行中")
+		assert_true(log.accept(table, 0, context), "公会与普通任务都能重新接取")
+		story.dispose()
+
+
+func test_quest_abandon_replay_only_removes_selected_slot() -> void:
+	var live := Story.initial_progress(0, 2)
+	live["quests"] = QuestLog.empty_dict()
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var log := QuestLog.new(live.quests)
+	log.accept(table, 0)
+	log.accept(table, 42)
+	var before: Dictionary = live.duplicate(true)
+	var operation := {"kind": "quest-discard", "quest_id": 0}
+	var proposed: Dictionary = MenuModel.replay_operation(live, null, operation).progress
+	var change := MenuProgressChange.new(live, null)
+	assert_eq(change.evaluate(proposed, operation), proposed, "放弃可通过菜单对账")
+	var remaining := QuestLog.new(proposed.quests)
+	assert_eq([live, remaining.active_for(29), remaining.slot_of(42), remaining.completed()],
+		[before, 42, QuestLog.SLOT_FIRST_NORMAL, []],
+		"不修改活副本或完成记录，其他任务按原规则压实")
+	proposed.quests.completed.append(0)
+	assert_null(change.evaluate(proposed, operation), "放弃不能夹带任务完成或奖励变更")
+
+
+func test_rejected_quest_abandon_keeps_the_task() -> void:
+	var live := Story.initial_progress(0, 2)
+	live["quests"] = QuestLog.empty_dict()
+	QuestLog.new(live.quests).accept(AssetCatalog.load_quest_table(), 0)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var menu: Control = MenuScene.instantiate()
+	add_child_autofree(menu)
+	menu.bind(live.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
+	menu.progress_changed.connect(func(_proposed: Dictionary) -> void:
+		menu.take_progress_operation()
+		menu.bind(live.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
+		menu.reject_progress_change()
+	)
+	assert_false(menu._pages.quest.discard_quest(0), "宿主拒绝时不能报告放弃成功")
+	assert_true(QuestLog.new(menu.story_progress.quests).is_active(0), "拒绝后菜单恢复原任务")
+	assert_true(QuestLog.new(live.quests).is_active(0), "拒绝后活状态仍持有原任务")
 
 
 func test_legacy_suite() -> void:

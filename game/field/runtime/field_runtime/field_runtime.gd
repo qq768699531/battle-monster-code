@@ -2456,8 +2456,10 @@ func _close_monster_mix() -> void:
 		_refresh()
 
 
+## 合成入包会排入获得精灵及任务进度效果；野外暂停时须在完成事件中消费。
 ## `Game_Monster_Mix_Proc` 末尾的 `Game_saveSAVE()`：写当前槽，不弹存盘提示。
 func _monster_mix_completed() -> void:
+	_drain_effects()
 	_save_monster_change()
 	_refresh()
 
@@ -2537,13 +2539,28 @@ func _reopen_guild_menu(position: int) -> void:
 	_open_guild_menu(position)
 
 
-## 原生状态 6 的确认直接 `SetNext(7 / 8 / 9)`，不播关窗（新页自己重播开窗动画）。
+## 原生状态 6 先按 `Qst_stdNPC` 的任务门槛或最高名次拒绝挑战，提示时保留列表；
+## 通过才 `SetNext(7 / 8 / 9)`，不播关窗（新页自己重播开窗动画）。
 func _guild_menu_selected(action: String) -> void:
 	match action:
 		"info":
 			_free_guild_pages()
 			_open_guild_info(0)
 		"challenge":
+			var table := _quest_table_resource()
+			if table == null:
+				return
+			var code := Story.guild_code(story.progress)
+			var pending := story.quest_log().npc_pending_record(table, guild_npc_id)
+			var notice_id := -1
+			if not pending.is_empty():
+				if int(pending["guild_rank"]) >= code:
+					notice_id = Msg.Id.GUILD_CHALLENGE_QUEST
+			elif code <= 1:
+				notice_id = Msg.Id.GUILD_CHALLENGE_TOP
+			if notice_id >= 0:
+				MessageStack.say(_assets.text_message(Msg.SOURCE, notice_id))
+				return
 			_free_guild_pages()
 			_open_guild_challenge()
 		_:

@@ -336,10 +336,15 @@ func status(table: QuestTable, npc_id: int, context: Dictionary, progress: Dicti
 
 ## `Qst_stdNPC`：该 NPC 是否还有没完成的任务（公会页用它决定挑战／提示）。
 func npc_pending(table: QuestTable, npc_id: int) -> bool:
+	return not npc_pending_record(table, npc_id).is_empty()
+
+
+## `Qst_stdNPC` 同时返回表内第一条未完成记录；挑战门槛不能改用含可重复记录的 `_chain_head`。
+func npc_pending_record(table: QuestTable, npc_id: int) -> Dictionary:
 	for entry: Dictionary in table.entries:
 		if int(entry["npc"]) == npc_id and not is_completed(int(entry["id"])):
-			return true
-	return false
+			return entry
+	return {}
 
 
 ## `Qst_datFindNPC` 的遍历：按表内顺序取该 NPC 的第一条「可重复或未完成」记录。

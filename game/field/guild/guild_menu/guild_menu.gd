@@ -16,7 +16,7 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 ## 资料页回列表给 2），所以 `present()` 收 `position`。
 ##
 ## 「公会名录／人数／任务计数」在原生里不存在：这三行是固定菜单，行内判定（`msg` 45–49 的
-## 不可用提示、`guild_code` 与任务图标）属于挑战页与公会任务页，不在这里。
+## 不可用提示、`guild_code` 与任务图标）由宿主的挑战入口与公会任务页判定，不在这里。
 
 signal selected(action: String)
 
@@ -73,7 +73,6 @@ func handle_key(key: String) -> bool:
 func _confirm() -> void:
 	if not _accepts_input():
 		return
-	hide()
 	selected.emit(ACTIONS[cursor])
 
 

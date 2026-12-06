@@ -3,8 +3,10 @@ extends "res://tests/unit/gut_case.gd"
 const CHALLENGE_SCENE := preload("res://game/field/guild/guild_challenge/guild_challenge.tscn")
 const GuildBattle := preload("res://game/field/guild/guild_battle/guild_battle.gd")
 const FieldRuntime := preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const FIELD_SCENE := preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const Story := preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle := preload("res://game/field/runtime/story_battle/story_battle.gd")
+const MessageStack := preload("res://engine/ui/message_stack/message_stack.gd")
 
 
 class FixtureResources extends RefCounted:
@@ -34,6 +36,91 @@ class TransitionField extends FieldRuntime:
 		opened_battle_id = id
 		battle_view = Control.new()
 		add_child(battle_view)
+
+
+class ChallengeGateField extends TransitionField:
+	var challenge_opened := false
+
+	func _ready() -> void:
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+	func _open_guild_challenge() -> bool:
+		challenge_opened = true
+		return true
+
+
+class FakeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
+
+
+func _challenge_field(rank: int, entries: Array, completed: Array = []) -> ChallengeGateField:
+	var field: FieldRuntime = FIELD_SCENE.instantiate()
+	field.set_script(ChallengeGateField)
+	field.set_process(false)
+	field.set_physics_process(false)
+	field._assets = AssetCatalog
+	field._quests = QuestTable.new()
+	field._quests.entries.assign(entries)
+	field.guild_npc_id = 46
+	var progress := Story.initial_progress(0, 2)
+	progress["guildCode"] = rank
+	progress.quests.completed = completed.duplicate()
+	field.story = Story.new(null, progress, StoryBattle)
+	add_child_autofree(field)
+	return field as ChallengeGateField
+
+
+func test_challenge_gate_top_rank_stays_in_guild_menu() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	var field := _challenge_field(1, [{"id": 0, "npc": 99, "guild_rank": 99}])
+	var progress: Dictionary = field.story.progress.duplicate(true)
+	field._open_guild_menu()
+	var menu: Control = field.guild_menu_view
+	await get_tree().create_timer(0.3).timeout
+	menu.handle_key("Enter")
+	assert_eq([field.guild_menu_view == menu, menu.visible, field.challenge_opened],
+		[true, true, false], "最高名次拒绝挑战，保留原菜单且不打开挑战页")
+	assert_eq(stack.messages, [AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TOP)])
+	assert_eq(field.story.progress, progress, "拒绝挑战不能改动存档")
+	field.story.dispose()
+	field.story = null
+	MessageStack.active = previous
+
+
+func test_challenge_gate_uses_native_order_and_boundary() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	for rank in [1, 2, 3]:
+		stack.messages.clear()
+		var field := _challenge_field(rank, [{"id": 0, "npc": 46, "guild_rank": 2}])
+		field._guild_menu_selected("challenge")
+		assert_eq(field.challenge_opened, rank > 2, "任务要求必须严格小于当前名次才允许挑战")
+		assert_eq(stack.messages, [] if rank > 2 else
+			[AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_QUEST)],
+			"任务阻挡提示优先于最高名次提示")
+		field.story.dispose()
+		field.story = null
+	MessageStack.active = previous
+
+
+func test_challenge_gate_skips_completed_repeatable_quests_and_other_npcs() -> void:
+	var field := _challenge_field(2, [
+		{"id": 0, "npc": 99, "guild_rank": 99},
+		{"id": 1, "npc": 46, "guild_rank": 2, "repeatable": 1},
+		{"id": 2, "npc": 46, "guild_rank": 1},
+	], [1])
+	field._guild_menu_selected("challenge")
+	assert_true(field.challenge_opened, "按当前 NPC 第一条未完成记录判定，不被已完成可重复任务阻挡")
+	field.story.dispose()
+	field.story = null
 
 
 func test_rank_notice_distinguishes_promotion() -> void:

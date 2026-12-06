@@ -260,12 +260,15 @@ func _process(delta: float) -> void:
 		if not _last_paint.is_empty():
 			_bind_hit_areas(_last_paint)
 		return
-	if _runtime.scene == PrimeTitleRuntime.NETWORK and _apply_market_results():
-		tick.paint = _runtime._paint(0.0)
-		if _runtime.warning_kind != 0:
-			tick.paint["warning_kind"] = _runtime.warning_kind
-			tick.paint["warning_state"] = _runtime.warning_state
-			tick.paint["warning_text"] = _runtime.warning_text
+	if _runtime.scene == PrimeTitleRuntime.NETWORK:
+		var market_changed := _apply_market_results()
+		var island_changed := _apply_island_results()
+		if market_changed or island_changed:
+			tick.paint = _runtime._paint(0.0)
+			if _runtime.warning_kind != 0:
+				tick.paint["warning_kind"] = _runtime.warning_kind
+				tick.paint["warning_state"] = _runtime.warning_state
+				tick.paint["warning_text"] = _runtime.warning_text
 	_apply_effects(tick.effects)
 	_finish_network_transition()
 	if _field != null:
@@ -2213,19 +2216,25 @@ func _enter_island_after_close(request: Dictionary) -> void:
 	_enter_island(request)
 
 
-func _apply_island_results() -> void:
+## 本地编号校验不发请求，必须与网络回包一样收取结果，不能只等回包显示反馈。
+func _apply_island_results() -> bool:
+	var changed := false
 	var island: Object = _runtime.island_runtime
 	for notice_id: int in island.take_notices():
 		_runtime.set_warning(1, AssetCatalog.text_message(Msg.SOURCE, notice_id))
+		changed = true
 	var failure: Dictionary = island.pending_error
 	if not failure.is_empty():
 		island.pending_error = {}
 		_runtime.network_runtime.show_result(_runtime,
 			{"operation": "island", "status": 0, "payload": failure}, _prepare_island_error)
+		changed = true
 	var request: Dictionary = island.enter_request
 	if not request.is_empty():
 		island.enter_request = {}
 		_runtime.network_runtime.switch_after_close(_runtime, _enter_island_after_close.bind(request))
+		changed = true
+	return changed
 
 
 ## 进岛：未知岛是野外地图（`m97`），所以要用网络页选定的存档把野外开起来并直接落在岛上。

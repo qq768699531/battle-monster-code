@@ -863,6 +863,19 @@ func discard_selected_item() -> bool:
 	return true
 
 
+## 与道具操作一样交宿主重放、提交；只改菜单副本会让 NPC 仍认为任务正在进行。
+func discard_quest(quest_id: int) -> bool:
+	var result := Menu.discard_quest(story_progress, quest_id)
+	if not result.ok:
+		notice = result.error
+		_render_content()
+		return false
+	last_progress_operation = {"kind": "quest-discard", "quest_id": quest_id}
+	_progress_change_rejected = false
+	progress_changed.emit(story_progress.duplicate(true))
+	return not _progress_change_rejected
+
+
 ## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通，先只入包、不扣金币。
 func buy_network_offer(offer: Dictionary) -> bool:
 	var result := Menu.buy_network_offer(story_progress, offer)

@@ -201,7 +201,9 @@ func _resolve_confirm(accepted: bool) -> void:
 		return
 	var quest_id := int(_quest.get("id", -1))
 	# 原生先清槽再置层号 0，列表重画时该槽已经不在（`Menu_Quest_mKeyPressed` 的清槽分支）。
-	host._pages.quest.discard_quest(quest_id)
+	if not host._pages.quest.discard_quest(quest_id):
+		_start_confirm_close(false)
+		return
 	_start_confirm_close(true)
 
 

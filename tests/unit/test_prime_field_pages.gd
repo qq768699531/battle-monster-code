@@ -6,6 +6,7 @@ const MenuView = preload("res://game/menu/screen/menu_view/menu_view.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
+const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
 
 
 class FieldPageEntry extends Entry:
@@ -760,6 +761,78 @@ func test_island_visit_waits_for_target_window_to_close() -> void:
 	_advance_page(entry, 1.0)
 	assert_eq(entry.entered.island_id, "01987654321")
 	assert_eq(island.page, island.Page.LIST)
+
+
+func test_favorite_full_id_ok_reaches_entry_request_and_updates_list() -> void:
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(NetworkRequestEntry)
+	add_child_autofree(entry)
+	var context: RefCounted = entry._runtime
+	context.scene = Prime.NETWORK
+	context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	context.network_menu_open = true
+	var island: Object = context.island_runtime
+	island.open = true
+	island.page = island.Page.FAVORITE
+	island.my = {"id": "01123456789"}
+	context.window_state = 1
+	entry._render(context._paint(0.0))
+	_advance_page(entry, 1.0)
+	island.dispatch(context, island.KEY_ADD)
+	var accept := InputEventKey.new()
+	accept.physical_keycode = KEY_ENTER
+	accept.pressed = true
+	assert_true(entry._handle_prime_key_event(accept))
+	entry._process(0.0)
+	for digit in "01987654321":
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_0 + int(digit)
+		event.pressed = true
+		entry._handle_prime_key_event(event)
+		entry._process(0.0)
+	assert_eq(island.input_text, "01987654321")
+	entry._handle_prime_key_event(accept.duplicate())
+	entry._process(0.0)
+	assert_eq(entry.started, [{"action": "detail-action", "slot": 0,
+		"detail": {"kind": "island-favorite-add", "id": "01987654321"}}],
+		"满 11 位后的 OK 必须到达入口请求")
+	entry._on_local_service_response("island-favorite-add", 201,
+		{"favorites": [{"id": "01987654321", "level": 3, "visits": 0, "my_visits": 0}]})
+	assert_eq([island.input_open, island.favorites.size(), context.warning_kind], [false, 1, 1],
+		"添加成功后结束输入、刷新列表并显示确认提示")
+	entry._on_network_busy_changed(false)
+
+
+func test_favorite_full_id_ok_displays_local_rejection_without_request() -> void:
+	for scenario in [
+		{"id": "00000000000", "message": Msg.Id.ISLAND_INPUT_INVALID},
+		{"id": "01123456789", "message": Msg.Id.ISLAND_FAVORITE_SELF},
+	]:
+		var entry: Node2D = MainScene.instantiate()
+		entry.set_script(NetworkRequestEntry)
+		add_child_autofree(entry)
+		var context: RefCounted = entry._runtime
+		context.scene = Prime.NETWORK
+		context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+		context.network_menu_open = true
+		var island: Object = context.island_runtime
+		island.open = true
+		island.page = island.Page.FAVORITE
+		island.my = {"id": "01123456789"}
+		island.input_state = IdInput.State.EDITING
+		island.input_text = scenario.id
+		context.window_state = 1
+		entry._render(context._paint(0.0))
+		_advance_page(entry, 1.0)
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_ENTER
+		event.pressed = true
+		entry._handle_prime_key_event(event)
+		entry._process(0.0)
+		assert_eq([entry.started.size(), context.warning_kind], [0, 1])
+		assert_eq(context.warning_text, AssetCatalog.text_message(Msg.SOURCE, scenario.message),
+			"本地拒绝也必须在确认当帧显示原因")
+		assert_true(island.take_notices().is_empty(), "确认结果只能消费一次")
 
 
 func test_friend_number_pad_touch_input() -> void:
