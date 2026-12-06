@@ -789,7 +789,9 @@ class LocalServiceTest(unittest.TestCase):
                                       {"result": "win", "mode": "ranked"}, token)[0], 201)
         _, records = self.request("GET", "/battles/records", token=token)
         self.assertEqual(records["wins"], 1)
-        self.assertEqual(records["ranking_basis"], "local-recorded-wins-losses")
+        self.assertEqual(records["rating"], 1000)
+        self.assertEqual(records["rank_change"], 0)
+        self.assertEqual(records["ranking_basis"], "elo-rating")
         _, ranking = self.request("GET", "/ranking", token=token)
         self.assertEqual(ranking["own"], next(entry for entry in ranking["entries"]
                                              if entry["username"] == "fighter"))
@@ -806,6 +808,42 @@ class LocalServiceTest(unittest.TestCase):
         }, token)
         self.assertTrue(credit["simulated"])
         self.assertEqual(self.request("GET", "/cash", token=token)[1]["balance"], 50)
+
+    def test_battle_ranking_prioritizes_rating_over_win_record(self):
+        lower_rating = self.register("rating-low")
+        self.register("rating-high")
+        self.service.state["users"]["rating-low"]["battle"].update({"rating": 900, "wins": 50})
+        self.service.state["users"]["rating-high"]["battle"].update({"rating": 1100, "wins": 0})
+
+        _, ranking = self.request("GET", "/ranking", token=lower_rating)
+        names = [entry["username"] for entry in ranking["entries"]]
+        self.assertLess(names.index("rating-high"), names.index("rating-low"))
+
+    def test_elo_rating_delta_uses_signed_win_loss_and_draw_scores(self):
+        delta = LocalService._elo_rating_delta
+        self.assertEqual(delta(1000, 1000, "win"), 16)
+        self.assertEqual(delta(1000, 1000, "loss"), -16)
+        self.assertEqual(delta(1000, 1000, "draw"), 0)
+        self.assertEqual(delta(800, 1200, "win"), 29)
+        user = {"battle": {"rating": 3, "rank_change": 0}}
+        opponent = {"battle": {"rating": 0, "rank_change": 0}}
+        self.assertEqual(LocalService._update_battle_ratings(user, opponent, "loss"), (-3, 3))
+        self.assertEqual((user["battle"]["rating"], opponent["battle"]["rating"]), (0, 3))
+
+    def test_legacy_accounts_receive_default_battle_rating_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            service = LocalService(Path(directory))
+            service.request("POST", "/api/v1/auth/register",
+                            {"username": "rating-legacy", "password": "safe-test-pass"}, None)
+            battle = service.state["users"]["rating-legacy"]["battle"]
+            battle.pop("rating")
+            battle.pop("rank_change")
+            service._persist()
+
+            restored = LocalService(Path(directory))
+            restored_battle = restored.state["users"]["rating-legacy"]["battle"]
+            self.assertEqual((restored_battle["rating"], restored_battle["rank_change"]),
+                             (1000, 0))
 
     def test_battle_team_registration_and_lookup(self):
         alice = self.register("team-alice")
@@ -919,14 +957,29 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(self.request("GET", path, token=other, transaction=key)[0], 404)
         self.assertEqual(self.request("POST", path, {"username": "encounter-other", "result": "win"},
                                       alice, key)[0], 409)
+        before = self.request("GET", "/ranking", token=alice)[1]["entries"]
+        ranks_before = {entry["username"]: entry["rank"] for entry in before}
         self.assertEqual(self.request("POST", path, {"username": "encounter-alice", "result": "win"}, alice, key)[0], 200)
         self.assertEqual(self.request("POST", path, {"username": "encounter-alice", "result": "win"}, alice, key)[0], 200)
         self.assertEqual(self.request("POST", path, {"username": "encounter-alice", "result": "loss"}, alice, key)[0], 409)
         records = self.request("GET", "/battles/records", token=alice)[1]
         self.assertEqual(records["wins"], 1)
+        self.assertEqual((records["rating"], records["rank_change"]), (1016, 16))
         self.assertEqual(records["log"][0]["opponent"], "encounter-bob")
         self.assertEqual(records["log"][0]["id"], self.service.state["users"]["encounter-bob"]["island_id"])
-        self.assertGreater(records["log"][0]["rank"], 0)
+        self.assertEqual(records["log"][0]["rank"], ranks_before["encounter-bob"])
+        self.assertEqual(records["log"][0]["rank_change"], 16)
+        passive = self.request("GET", "/battles/records", token=bob)[1]
+        self.assertEqual((passive["losses"], passive["rating"], passive["rank_change"]),
+                         (1, 984, -16))
+        self.assertEqual(passive["log"][0]["result"], "loss")
+        self.assertEqual(passive["log"][0]["opponent"], "encounter-alice")
+        self.assertEqual(passive["log"][0]["rank"], ranks_before["encounter-alice"])
+        self.assertEqual(passive["log"][0]["rank_change"], -16)
+        ranking = self.request("GET", "/ranking", token=alice)[1]["entries"]
+        self.assertLess(
+            next(index for index, entry in enumerate(ranking) if entry["username"] == "encounter-alice"),
+            next(index for index, entry in enumerate(ranking) if entry["username"] == "encounter-bob"))
         restarted = LocalService(Path(self.temporary.name))
         token = restarted.request("POST", "/auth/login",
                                   {"username": "encounter-alice", "password": "safe-test-pass"}, None)[1]["token"]
@@ -937,6 +990,10 @@ class LocalServiceTest(unittest.TestCase):
                                            idempotency_key=key,
                                            expected_service_id=restarted.state["service_id"])[0], 200)
         self.assertEqual(restarted.request("GET", "/battles/records", {}, token)[1]["wins"], 1)
+        restarted_bob = restarted.request(
+            "POST", "/auth/login",
+            {"username": "encounter-bob", "password": "safe-test-pass"}, None)[1]["token"]
+        self.assertEqual(restarted.request("GET", "/battles/records", {}, restarted_bob)[1]["losses"], 1)
 
     def test_local_friends_and_match_records(self):
         alice, bob = self.register("alice-battle"), self.register("bob-battle")

@@ -1,5 +1,5 @@
 extends RefCounted
-## 战斗区域页面的状态机；返回时等当前通用窗口收完，再打开上一级。
+## 战斗区域页面的状态机；排名战结算后返回对手列表时刷新排名窗口。
 ## 挑战胜利后只请求下一位对手的情报；准备页 OK 才创建对局，BACK 可以离开。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
@@ -41,12 +41,14 @@ var challenge_completed: Variant = null
 var _challenge_completed_at: Variant = null
 var _challenge_time_delta := 0
 var ranking_own := {}
+var _ranked_entries_stale := false
 
 
 func open(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_zone = true
 	network_battle_selected = 0
 	refresh_records(context, payload)
+	_ranked_entries_stale = false
 	challenge_completed = null
 	_challenge_completed_at = null
 	page = Page.HOME
@@ -68,6 +70,8 @@ func open(context: RefCounted, payload: Dictionary) -> void:
 func refresh_records(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_stats = _battle_zone_stats(payload)
 	own_username = str(payload.get("username", ""))
+	if page == Page.TARGET and target_source == Page.RANKED:
+		_ranked_entries_stale = true
 	context.window_state = 1
 
 
@@ -108,6 +112,8 @@ func run(context: RefCounted) -> void:
 		page = target_source if page == Page.TARGET else Page.HOME
 		_returning = false
 		context.window_state = UI.WINDOW_PHASE.BAR_FADED
+		if page == Page.RANKED and _ranked_entries_stale:
+			_request(context, "battle-ranked")
 
 
 func _change_page(context: RefCounted, next: Page) -> void:
@@ -330,6 +336,8 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 				if entry.has(key) and (_battle_integer(entry[key]) == null or entry[key] < 0):
 					return false
 		entries = payload.entries.duplicate(true)
+		if operation == "battle-ranked":
+			_ranked_entries_stale = false
 		if operation in ["battle-quick", "battle-challenge"]:
 			if entries.is_empty():
 				context.set_warning(1, "没有可用的对手队伍。")

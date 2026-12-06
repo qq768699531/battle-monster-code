@@ -192,7 +192,7 @@ token returned by registration or login.
 | `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or local friend list |
 | `PUT/GET/POST /battles/encounters/{id}` | Start or retrieve a quick, ranked, friendly, challenge or log-rematch encounter with both teams snapshotted, and finish it with an idempotent client-reported result |
 | `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
-| `GET /ranking` | Ranking view over local recorded wins/losses, with identifiers and a separate authenticated player's `own` row |
+| `GET /ranking` | Local Elo-rating ranking, with identifiers and a separate authenticated player's `own` row |
 | `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
 | `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, visits, likes, favorites and visit history |
 | `POST /island/progress` | Idempotent island battle victory settlement |
@@ -202,8 +202,14 @@ token returned by registration or login.
 JSON errors have `error` and `message` fields. The service caps request bodies
 at 1 MiB and uses atomic replacement for persisted state.
 Opponent rows include the player's `id` and local `rating` for the masked PHONE
-and SCORE columns; recorded wins are not a score substitute. New encounter-result
-history records snapshot the opponent's rank and identifier at completion.
+and SCORE columns; recorded wins are not a score substitute. Ranked encounters
+(quick, ranked, challenge and rematch) apply zero-sum Elo updates with a 400-point
+scale and K=32, rounded to integer points. Rating transfers cannot reduce a score
+below zero. Each completed encounter writes reciprocal result records for both
+accounts, including each opponent's rank and identifier at match start and the
+signed rating change. This is the local service's scoring rule: the native
+client displays a server-provided signed rank change, but does not expose the
+original server's scoring formula.
 Older records without these fields retain unknown-value placeholders in the UI.
 The challenge description reads today's completion from the saved challenge state
 and the server-corrected clock, using the same daily boundary as the start check.
@@ -270,8 +276,8 @@ Purchase-list entries include `seller_id`, the seller's public ID; `seller` rema
 the service's transaction identity, including for legacy accounts.
 
 The native battle engine is not an authoritative server simulation: a local
-match stores participant-reported results, and the ranking view reflects
-recorded wins/losses rather than claiming the original ranking formula.
+match stores participant-reported results, and the ranking view reflects the
+local Elo rating rather than claiming the original ranking formula.
 Likewise, island snapshots and gifts are user-supplied local payloads; the
 original inventory/economy rules are not inferred by this service.
 

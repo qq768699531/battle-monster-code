@@ -25,6 +25,15 @@ MAX_NAME = 24
 MAX_PASSWORD = 128
 PBKDF2_ROUNDS = 180_000
 API_PREFIX = "/api/v1"
+MAX_BATTLE_RATING = 2_147_483_647
+BATTLE_RATING_K_FACTOR = 32
+BATTLE_RATING_SCALE = 400.0
+BATTLE_MODE_GROUPS = {
+    "quick": "ranked", "ranked": "ranked", "challenge": "ranked", "rematch": "ranked",
+    "friendly": "friendly", "local": "offline", "offline": "offline",
+}
+BATTLE_RANKED_MODES = frozenset(
+    mode for mode, group in BATTLE_MODE_GROUPS.items() if group == "ranked")
 # 喜欢列表上限：原生消息 314「喜欢列表的上限是10人」。
 MAX_ISLAND_FAVORITES = 10
 # 访问记录上限（收到／发出各留 100 条，和原生日志环形缓冲同量级）。
@@ -198,6 +207,16 @@ class LocalService:
         for user in data["users"].values():
             if not isinstance(user, dict):
                 raise RuntimeError("Local service data has an invalid user record.")
+            battle = user.setdefault("battle", {})
+            if not isinstance(battle, dict):
+                raise RuntimeError("Local service data has an invalid battle record.")
+            battle.setdefault("rating", 1000)
+            battle.setdefault("rank_change", 0)
+            if type(battle["rating"]) is not int or \
+                    not 0 <= battle["rating"] <= MAX_BATTLE_RATING or \
+                    type(battle["rank_change"]) is not int or \
+                    not -MAX_BATTLE_RATING <= battle["rank_change"] <= MAX_BATTLE_RATING:
+                raise RuntimeError("Local service data has an invalid battle rating.")
             island = user.setdefault("island", {})
             if not isinstance(island, dict):
                 raise RuntimeError("Local service data has an invalid island record.")
@@ -331,7 +350,8 @@ class LocalService:
             "mail": [],
             "mailbox": [],
             "friends": [],
-            "battle": {"rating": 1000, "wins": 0, "losses": 0, "draws": 0, "log": [],
+            "battle": {"rating": 1000, "rank_change": 0,
+                       "wins": 0, "losses": 0, "draws": 0, "log": [],
                        "mode_counts": self._empty_battle_mode_counts()},
             "island": copy.deepcopy(ISLAND_DEFAULTS),
             "cash": {"balance": 0, "ledger": []},
@@ -839,9 +859,10 @@ class LocalService:
                             if entry["username"] == username)
                 return 200, {"username": username, "rating": user["battle"]["rating"], "wins": user["battle"]["wins"],
                              "losses": user["battle"]["losses"], "draws": user["battle"]["draws"],
-                             "rank": rank, "log": user["battle"]["log"],
+                             "rank": rank, "rank_change": user["battle"]["rank_change"],
+                             "log": user["battle"]["log"],
                              "mode_counts": self._battle_mode_counts(user["battle"]),
-                             "ranking_basis": "local-recorded-wins-losses"}
+                             "ranking_basis": "elo-rating"}
             if route == "/battles/opponents" and method == "GET":
                 mode = params.get("mode", [""])[0]
                 if mode not in ("quick", "ranked", "friendly", "challenge"):
@@ -951,14 +972,32 @@ class LocalService:
                         return 200, receipt(encounter)
                     if encounter["status"] != "active":
                         raise ServiceError(409, "invalid_encounter", "Stored encounter is invalid.")
+                    opponent_name = encounter["opponent"]
+                    opponent = self.state["users"].get(opponent_name)
+                    if opponent is None or opponent is user:
+                        raise ServiceError(409, "opponent_missing",
+                                           "Battle opponent is no longer available.")
+                    ranks = {entry["username"]: index + 1
+                             for index, entry in enumerate(self._battle_ranking())}
+                    opponent_id = opponent["island_id"]
                     encounter["result"] = result
                     encounter["status"] = "complete"
-                    self._record_battle(user, result, encounter["mode"], encounter["opponent"])
-                    opponent = self.state["users"].get(encounter["opponent"])
-                    if opponent is not None:
-                        rank = next(index + 1 for index, entry in enumerate(self._battle_ranking())
-                                    if entry["username"] == encounter["opponent"])
-                        user["battle"]["log"][-1].update({"rank": rank, "id": opponent["island_id"]})
+                    if encounter["mode"] in BATTLE_RANKED_MODES:
+                        rank_change, opponent_rank_change = self._update_battle_ratings(
+                            user, opponent, result)
+                    else:
+                        rank_change, opponent_rank_change = 0, 0
+                        user["battle"]["rank_change"] = 0
+                        opponent["battle"]["rank_change"] = 0
+                    inverse_result = {"win": "loss", "loss": "win", "draw": "draw"}[result]
+                    self._record_battle(user, result, encounter["mode"], opponent_name)
+                    user["battle"]["log"][-1].update({
+                        "rank": ranks[opponent_name], "id": opponent_id,
+                        "rank_change": rank_change, "encounter": encounter_id})
+                    self._record_battle(opponent, inverse_result, encounter["mode"], username)
+                    opponent["battle"]["log"][-1].update({
+                        "rank": ranks[username], "id": user["island_id"],
+                        "rank_change": opponent_rank_change, "encounter": encounter_id})
                     self._persist()
                     return 200, receipt(encounter)
             if route == "/battles/records" and method == "POST":
@@ -1380,8 +1419,44 @@ class LocalService:
 
     def _battle_ranking(self) -> list[dict[str, Any]]:
         return sorted(self.state["users"].values(),
-                      key=lambda entry: (-entry["battle"]["wins"], entry["battle"]["losses"],
+                      key=lambda entry: (-entry["battle"]["rating"], -entry["battle"]["wins"],
+                                         entry["battle"]["losses"],
                                          entry["username"].casefold()))
+
+    @staticmethod
+    def _elo_rating_delta(rating: int, opponent_rating: int, result: str) -> int:
+        # Native sends this signed value from its server; K=32 is the local service rule.
+        score = {"win": 1.0, "draw": 0.5, "loss": 0.0}.get(result)
+        if score is None:
+            raise ValueError(f"Unsupported Elo result: {result}")
+        rating_gap = (opponent_rating - rating) / BATTLE_RATING_SCALE
+        if rating_gap >= 0:
+            odds = 10.0 ** -rating_gap
+            expected = odds / (1.0 + odds)
+        else:
+            odds = 10.0 ** rating_gap
+            expected = 1.0 / (1.0 + odds)
+        return int(round(BATTLE_RATING_K_FACTOR * (score - expected)))
+
+    @classmethod
+    def _update_battle_ratings(
+            cls, user: dict[str, Any], opponent: dict[str, Any], result: str) -> tuple[int, int]:
+        user_battle = user["battle"]
+        opponent_battle = opponent["battle"]
+        user_rating = user_battle["rating"]
+        opponent_rating = opponent_battle["rating"]
+        change = cls._elo_rating_delta(user_rating, opponent_rating, result)
+        if change > 0:
+            change = min(change, opponent_rating, MAX_BATTLE_RATING - user_rating)
+        elif change < 0:
+            change = -min(-change, user_rating, MAX_BATTLE_RATING - opponent_rating)
+        user_change = change
+        opponent_change = -change
+        user_battle["rating"] = user_rating + user_change
+        opponent_battle["rating"] = opponent_rating + opponent_change
+        user_battle["rank_change"] = user_change
+        opponent_battle["rank_change"] = opponent_change
+        return user_change, opponent_change
 
     @staticmethod
     def _empty_battle_mode_counts() -> dict[str, dict[str, int]]:
@@ -1403,10 +1478,8 @@ class LocalService:
 
     @staticmethod
     def _add_battle_mode_count(counts: dict[str, Any], mode: str, result: str) -> None:
-        # Battle_Network_mRun uses the same ranking update for types 5, 6, 8 and 9.
-        group = {"quick": "ranked", "ranked": "ranked", "challenge": "ranked",
-                 "rematch": "ranked", "friendly": "friendly",
-                 "local": "offline", "offline": "offline"}.get(mode)
+        # Types 5, 6, 8 and 9 share the native ranked-result group.
+        group = BATTLE_MODE_GROUPS.get(mode)
         if group is not None and result in ("win", "loss"):
             counts[group]["wins" if result == "win" else "losses"] += 1
 

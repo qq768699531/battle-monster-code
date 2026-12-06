@@ -106,6 +106,7 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	assert_false(zone.complete(context, "battle-target", {"username": "rival", "team": rival.team}))
 	assert_true(zone.complete(context, "battle-target",
 		{"username": "rival", "team": rival.team, "own": own, "opponent": rival}))
+	zone.refresh_records(context, {"username": "self", "rank": 1, "rank_change": 16})
 	context.window_state = 4
 	paint = {"scene": 15, "window_state": 4}
 	zone.paint_page(paint)
@@ -120,6 +121,12 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	zone.run(context)
 	assert_eq(zone.page, BattleZoneRuntime.Page.RANKED)
 	assert_eq(context.window_state, WindowPhase.BAR_FADED, "上一级通过通用窗口重新展开")
+	assert_eq(context._pending_effects.back().action, "battle-ranked",
+		"排名战战绩刷新后，返回排名战列表时重新请求对手")
+	assert_true(zone.complete(context, "battle-ranked", {"entries": [
+		{"username": "rival", "rank": 1, "display_name": "Rival", "wins": 1,
+			"rating": 1016}]}))
+	assert_eq(zone.entries[0].rank, 1, "使用战后刷新后的排名列表")
 
 
 func test_challenge_description_and_ready_team_preview() -> void:
