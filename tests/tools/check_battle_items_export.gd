@@ -3,6 +3,12 @@ extends Node
 
 const ItemsScene = preload("res://game/battle/combat/items/items.tscn")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
+const ShopScene = preload("res://game/field/shops/shop_goods/shop_goods.tscn")
+
+
+class ShopStory extends RefCounted:
+	var progress := {"mapId": 97, "inventory": {}, "parameter": {"moneyBalance": 500},
+		"islandStock": {"equipment": [2000, 2002], "books": [4000, 4001]}}
 
 
 func _ready() -> void:
@@ -26,6 +32,12 @@ func _check() -> void:
 		var body: Control = items._body
 		var first: ItemCell = body.cell(0)
 		var last: ItemCell = body.cell(17)
+		var cell_rect := first.get_global_rect()
+		if first.frame_view.get_global_rect() != cell_rect or \
+				first.icon_view.get_global_rect() != cell_rect:
+			push_error("%s 物品格边框或图标区域错位：%s / %s / %s" % [
+				kind, cell_rect, first.frame_view.get_global_rect(), first.icon_view.get_global_rect()])
+			failures += 1
 		var screen := Rect2(Vector2.ZERO, Vector2(400, 240))
 		if not screen.encloses(first.get_global_rect()) or not screen.encloses(last.get_global_rect()):
 			push_error("%s 网格超出画面：%s / %s" % [kind, first.get_global_rect(), last.get_global_rect()])
@@ -50,6 +62,18 @@ func _check() -> void:
 		push_error("捕获球选择未传出")
 		failures += 1
 	items.queue_free()
+	var shop: Control = ShopScene.instantiate()
+	get_tree().root.add_child(shop)
+	shop.present(ShopStory.new(), AssetCatalog, 0, 1)
+	var cell: ItemCell = shop._typed_grid.cell(0)
+	var material := cell.frame_view.material as ShaderMaterial
+	if cell.icon_view.texture == null or not material.get_shader_parameter("grade_enabled") or \
+			cell.icon_view.get_global_rect() != cell.get_global_rect() or \
+			cell.frame_view.get_global_rect() != cell.get_global_rect() or \
+			material.get_shader_parameter("slot_size") != Vector2(30, 30):
+		push_error("商店物品图标或品级边框布局错误")
+		failures += 1
+	shop.queue_free()
 	if failures == 0:
 		print("BATTLE_ITEMS_EXPORT_OK")
 	get_tree().quit(1 if failures else 0)

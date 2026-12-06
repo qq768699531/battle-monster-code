@@ -1,5 +1,6 @@
 extends Control
 ## 物品格的共享视觉内容；输入和变体配置由外层按钮负责。
+## 内容与图标实例均用 30×30 偏移定义格子范围，避免二进制导出丢失实例根锚点。
 
 @onready var frame_view: TextureRect = $Frame
 @onready var selection_marker: TextureRect = $Marker

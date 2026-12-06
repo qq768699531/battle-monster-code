@@ -47,11 +47,8 @@ _data = {
 shader = ExtResource("key")
 
 [node name="Content" type="Control"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_right = 30.0
+offset_bottom = 30.0
 mouse_filter = 2
 script = ExtResource("content_script")
 
@@ -73,7 +70,12 @@ libraries/ = SubResource("AnimationLibrary_hn2gh")
 autoplay = &"breath"
 
 [node name="Icon" parent="." unique_id=1741010745 instance=ExtResource("icon")]
-layout_mode = 1
+layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_right = 30.0
+offset_bottom = 30.0
 
 [node name="Quantity" type="Label" parent="." unique_id=773055933]
 layout_mode = 0

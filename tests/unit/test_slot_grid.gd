@@ -64,6 +64,13 @@ func test_focus_enabled_repaints_the_selected_cell() -> void:
 	assert_true(_cell_breathing(grid.cell(2)), "打开焦点后恢复呼吸")
 
 
+func test_item_cell_visuals_cover_the_slot() -> void:
+	var grid := _grid(1, 18)
+	var cell: ItemCell = grid.cell(0)
+	assert_eq(cell.frame_view.get_global_rect(), cell.get_global_rect(), "边框覆盖物品格")
+	assert_eq(cell.icon_view.get_global_rect(), cell.get_global_rect(), "图标在物品格中居中")
+
+
 ## 物品格的呼吸就是格底材质的 `focused` 开关。
 func _cell_breathing(cell: Control) -> bool:
 	return bool((cell.frame_view.material as ShaderMaterial).get_shader_parameter("focused"))
