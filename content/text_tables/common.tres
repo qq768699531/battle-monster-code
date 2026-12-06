@@ -1625,6 +1625,12 @@ payloads = {
 "status": "custom",
 "text": ""
 }, {
+"id": "item_basic.group.7.entry.29.name",
+"kind": "record_name",
+"reference_id": null,
+"status": "custom",
+"text": ""
+}, {
 "id": "item_basic.group.8.name",
 "kind": "group_name",
 "reference_id": null,

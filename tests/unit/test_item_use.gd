@@ -408,6 +408,93 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 	assert_eq(menu.story_progress.monsters[0].brainCurrent, 4)
 
 
+func test_talent_book_assigns_and_replays() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item: ItemDefinition = catalog.item(7029)
+	var row := Menu.item_row(item)
+	assert_eq(ItemText.display_name(AssetCatalog, item), "天赋的咒语书")
+	assert_true(ItemEffect.supports(row) and ItemEffect.needs_target(row))
+	assert_eq(ItemEffect.apply({}, row).error, ItemEffect.item_text("menu_only"))
+	assert_false(Menu.native_item_explanation(row, Callable()).is_empty())
+	assert_true(Menu.native_network_offers().any(func(offer: Dictionary) -> bool:
+		return offer.id == 7029 and offer.cash_price == 1000))
+	var icon: Image = AssetCatalog.item_icon(item.icon).get_image()
+	var original: Image = AssetCatalog.item_icon(catalog.item(7021).icon).get_image()
+	assert_eq(icon.get_size(), original.get_size())
+	assert_true(icon.get_pixel(10, 4).get_luminance() < 0.3, "咒语书主体为黑色")
+	var outline_preserved := true
+	for y in range(original.get_height()):
+		for x in range(original.get_width()):
+			if original.get_pixel(x, y) == Color8(50, 0, 0) and \
+					icon.get_pixel(x, y) != original.get_pixel(x, y):
+				outline_preserved = false
+	assert_true(outline_preserved, "保留原咒语书的通用边缘颜色")
+
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7029": 1}
+	progress.monsters = [{"species": 49, "level": 50, "nativeArguments": [49, 50, 0, -1, 0],
+		"nickname": 6, "hp": 1, "sp": 1, "feel": 0, "food": 100}]
+	var old_details := Menu.native_member_details(progress, catalog, 0)
+	progress.monsters[0].hp = old_details.ball.max_hp
+	var seed := 0
+	while ItemEffect.roll_talent({"random_seed": seed}) != 5:
+		seed += 1
+		if seed >= 100:
+			break
+	assert_true(seed < 100, "固定种子可抽到降低 HP 的词条")
+	var before: Dictionary = progress.duplicate(true)
+	assert_false(Menu.use_item(progress, catalog, 7029, -1, seed).ok, "必须选择目标")
+	assert_eq(progress, before, "错误目标不消耗道具")
+	assert_true(Menu.use_item(progress, catalog, 7029, 0, seed).consumed)
+	assert_eq(progress.monsters[0].nickname, 5, "覆盖已有词条")
+	var new_details := Menu.native_member_details(progress, catalog, 0)
+	assert_true(new_details.ball.max_hp < old_details.ball.max_hp, "词条改变派生属性")
+	assert_eq(progress.monsters[0].hp, new_details.ball.max_hp, "当前 HP 不超过新上限")
+	assert_eq(progress.monsters[0].sp, 1, "不恢复当前 SP")
+	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
+		{"kind": "use", "item_id": 7029, "member": 0, "seed": seed}), progress, "随机效果可重放")
+	var after: Dictionary = progress.duplicate(true)
+	assert_false(Menu.use_item(progress, catalog, 7029, 0, seed).ok, "用完后不能使用")
+	assert_eq(progress, after)
+
+	progress.inventory = {"7029": 1}
+	progress.monsters[0].erase("nickname")
+	assert_true(Menu.use_item(progress, catalog, 7029, 0, seed).consumed, "旧存档缺少词条时可赋予")
+	assert_eq(progress.monsters[0].nickname, 5)
+
+
+func test_talent_book_selects_monster_without_success_message() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7029": 1}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 0, "sp": 1, "feel": 0, "food": 100}]
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	assert_true(menu.use_selected_item())
+	assert_true(menu.item_target_open, "打开精灵选择窗")
+	var before: Dictionary = progress.duplicate(true)
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous = MessageStack.active
+	MessageStack.active = stack
+	assert_true(menu.use_selected_item_on_target(), "可给倒下的精灵赋予词条")
+	assert_true(progress.monsters[0].nickname >= 1 and progress.monsters[0].nickname <= 6)
+	assert_eq(progress.monsters[0].hp, 0, "不复活目标")
+	assert_true(stack.last.is_empty(), "获得词条时不显示栈消息")
+	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress, menu.take_progress_operation()),
+		progress, "选择窗口操作记录随机种子")
+	assert_false(menu.use_selected_item_on_target(), "用完后继续使用失败")
+	assert_false(stack.last.is_empty(), "用完后仍提示无法使用")
+	MessageStack.active = previous
+	assert_true(menu.item_target_open, "用完不关闭选择窗")
+
+
 func test_purple_supplement_reuses_monster_selection() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.inventory = {"7025": 2}

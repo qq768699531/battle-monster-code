@@ -34,7 +34,7 @@ const NETWORK_PACKAGES := [
 	[23, 7, 1], [9, 1, 0], [10, 2, 1], [11, 2, 2], [12, 1, 2], [13, 3, 1],
 	[14, 3, 2], [3, 3, 2], [15, 1, 2], [16, 1, 2], [21, 1, 2], [17, 1, 2],
 	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2], [24, 1, 2], [25, 1, 2],
-	[26, 1, 2], [27, 1, 2], [28, 1, 2],
+	[26, 1, 2], [27, 1, 2], [28, 1, 2], [29, 1, 2],
 ]
 const NETWORK_PRICES := [100, 500, 1000, 3000, 4000]
 ## 每只怪占的 PARTY 点（`Ball_stdParty` 读 `CSWTCH.125[n5 + 18]`：1, 2, 4, 7, 8, 9），
@@ -116,6 +116,8 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 				return ItemEffect.item_text("monster_enhancement_description")
 			if index == ItemEffect.MASTERY_LEVEL_INDEX:
 				return ItemEffect.item_text("mastery_level_description")
+			if index == ItemEffect.TALENT_BOOK_INDEX:
+				return ItemEffect.item_text("talent_book_description")
 			if index >= 0 and index <= 2:
 				return str(text.call(442)).replace("%d", str(10 * (index + 1)))
 			if index == 3:
@@ -572,7 +574,7 @@ static func item_use_supported(item: Dictionary) -> bool:
 ## 菜单侧使用道具：菜单记录与战斗球的字段形状不同，这里先把记录适配成 `ItemEffect` 的 `subject`，
 ## 再走与战斗相同的一份 `Ball_stdUse` 分派（战斗侧是 `BattleModel.use_item`），
 ## 最后把 HP／SP／心情／饱食度与觉醒档写回记录。原始返回码与提示记录号一并带出去。
-## `random_seed` 只给宿主的回放校验用：同一种子重算随机球／技能书的抽取结果。
+## `random_seed` 只给宿主的回放校验用：同一种子重算随机球／技能书／天赋词条的抽取结果。
 static func use_item(progress: Dictionary, catalog: GameplayData,
 		item_id: int, member_index: int, random_seed: int = -1) -> Dictionary:
 	# 原生二级选择是 `Menu_Party_Draw` 的 `Ball_bagList`：全部持有精灵都能当目标，
@@ -603,24 +605,6 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		inventory_key = key
 	if inventory_key.is_empty():
 		return {"ok": false, "error": "背包中没有该道具"}
-	var ball: Dictionary = {}
-	var member: Dictionary = {}
-	if not direct:
-		var details := native_member_details(progress, catalog, member_index)
-		var resolved: Variant = details.get("ball")
-		if not details.get("ok", false) or not resolved is Dictionary:
-			return {"ok": false, "error": str(details.get("unavailable", "原成员属性不可用"))}
-		ball = resolved
-		member = monsters[member_index]
-		# 记录上的运行时值灌进 `Ball_stdBasic` 算出的球：HP／SP 没记就是满，心情与饱食度恒有值。
-		ball["hp"] = int(details["hp"])
-		ball["sp"] = int(details["sp"])
-		ball["feel"] = int(member.get("feel", 0))
-		ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
-		# 第 7 组 3 写 `Ball_stdSet` 的 `brain_current`（+0x2B），菜单记录存在 `brainCurrent`。
-		ball["brain_current"] = int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL))
-		# 菜单记录不带状态表：原生这一段状态也在记录里，本工程只有战斗球持有（见 beads `bm-P1-4`）。
-		ball["statuses"] = {}
 	var parameter: Variant = progress.get("parameter", {})
 	var standard := standard_level(progress)
 	var context := {"catalog": catalog, "standard_level": standard if standard > 0 else 1,
@@ -628,8 +612,43 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		"progress": progress}
 	if random_seed >= 0:
 		context["random_seed"] = random_seed
+	var talent_book := ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+		ItemKind.index_of(item_id) == ItemEffect.TALENT_BOOK_INDEX
+	if talent_book and direct:
+		return {"ok": false, "error": ItemEffect.item_text("select_monster")}
+	var talent := 0
+	var projected_progress := progress
+	if talent_book:
+		var current: Dictionary = monsters[member_index]
+		if current.has("nickname") and (not current["nickname"] is int or \
+				current["nickname"] < 0 or current["nickname"] >= Battle.NICKNAMES.size()):
+			return {"ok": false, "error": "个体性格无效"}
+		# 先在副本上重算新词条的上限；校验失败时不改变成员或消耗道具。
+		talent = ItemEffect.roll_talent(context)
+		projected_progress = progress.duplicate(true)
+		projected_progress["monsters"][member_index]["nickname"] = talent
+	var ball: Dictionary = {}
+	var member: Dictionary = {}
+	if not direct:
+		var details := native_member_details(projected_progress, catalog, member_index)
+		var resolved: Variant = details.get("ball")
+		if not details.get("ok", false) or not resolved is Dictionary:
+			return {"ok": false, "error": str(details.get("unavailable", "原成员属性不可用"))}
+		ball = resolved
+		member = monsters[member_index]
+		# 记录上的运行时值灌进 `Ball_stdBasic` 算出的球：HP／SP 没记就是满，心情与饱食度恒有值。
+		ball["hp"] = mini(int(details["hp"]), int(ball["max_hp"])) if talent_book else int(details["hp"])
+		ball["sp"] = mini(int(details["sp"]), int(ball["max_sp"])) if talent_book else int(details["sp"])
+		ball["feel"] = int(member.get("feel", 0))
+		ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
+		# 第 7 组 3 写 `Ball_stdSet` 的 `brain_current`（+0x2B），菜单记录存在 `brainCurrent`。
+		ball["brain_current"] = int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL))
+		# 菜单记录不带状态表：原生这一段状态也在记录里，本工程只有战斗球持有（见 beads `bm-P1-4`）。
+		ball["statuses"] = {}
 	var result: Dictionary
-	if ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	if talent_book:
+		result = {"ok": true, "code": ItemEffect.Code.TALENT_ASSIGNED, "consumed": true}
+	elif ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
 			ItemKind.index_of(item_id) in [ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.HERO_LEVEL_INDEX]:
 		result = _use_level_item(progress, catalog, item_id, member_index, member, ball)
 	elif ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
@@ -670,6 +689,8 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 			ItemEffect.Code.PASSIVE_UPGRADE_DONE, ItemEffect.Code.PASSIVES_CLEARED]:
 		member["passiveSlots"] = ball["passive_slots"]
 	if not direct:
+		if talent_book:
+			member["nickname"] = talent
 		if bool(result.get("evolved", false)) and member.get("nativeArguments") is Array:
 			# 与战后写回同一条规则：觉醒档存在 `nativeArguments[2]`
 			# （`Ball_stdFeel` 的 `definition_id + 1000`）。
@@ -961,7 +982,8 @@ static func item_actions(item: Dictionary) -> Array[int]:
 		if type == ItemKind.Kind.GROUP_7 and \
 				(index in [3, 8, 20, 21, ItemEffect.HERO_LEVEL_INDEX,
 					ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.RANK_LEVEL_INDEX,
-					ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX] or \
+					ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX,
+					ItemEffect.TALENT_BOOK_INDEX] or \
 					(index >= 9 and index <= 18)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 	return [ITEM_ACTION_DISCARD]

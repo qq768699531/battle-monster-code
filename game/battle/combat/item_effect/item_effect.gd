@@ -12,6 +12,7 @@ class_name ItemEffect
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
+const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const TEXT_SOURCE := "game/item"
 
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里
@@ -56,6 +57,7 @@ enum Code {
 	MASTERY_SELECT = 27, ## 第 7 组 16：扣一件后开 `CHARACTER_SELECT_17`（`1769472 >> 16`），无提示
 	CAPACITY_UP = 37, ## 第 7 组 8：`Item_stdAddEx` 的 `524295` 分支 `Ball_bagPlus(20)`
 	LEVEL_UP = 38,
+	TALENT_ASSIGNED = 39,
 }
 
 ## `MonsterState.feel_state_code`：`Ball_stdSet` 写 `3 × 觉醒档`，`Ball_stdFeel`
@@ -112,12 +114,13 @@ const ABILITY_RECOVERY_INDEX := 15
 const MASTERY_CHANGE_INDEX := 16
 ## 原版绿色道具的使用分支没有效果；本项目扩展为永久自动战斗经验加成。
 const AUTO_EXPERIENCE_INDEX := 17
-## 本项目扩展的等级／排名／强化／属性成长道具。
+## 本项目扩展的成长道具与天赋咒语书。
 const HERO_LEVEL_INDEX := 24
 const MONSTER_LEVEL_INDEX := 25
 const RANK_LEVEL_INDEX := 26
 const MONSTER_ENHANCEMENT_INDEX := 27
 const MASTERY_LEVEL_INDEX := 28
+const TALENT_BOOK_INDEX := 29
 ## 第 7 组 21「去除被动」：`Ball_stdUse:1092-1117` 逐槽看等级，> 0 才
 ## `Ball_stdPassive(球, 槽, 0, 0)` 清零，六个槽走完再 `Ball_stdBasic` 重算；
 ## 清过至少一条返回 29，六槽本来就空返回 30 且不扣道具。
@@ -182,16 +185,16 @@ static func slots_of(item: Dictionary) -> Array:
 
 ## `Ball_stdUse` 覆盖到的种类：第 1 组索引 0–18、19–24 与 31–37，以及第 7 组的 3、9–18、20、21。
 ## 默认强化剂由属性组在资源目录映射（走 `MonsterGrowth` 的强化页，不在道具使用里）；第 7 组 16 扣一件后由
-## 菜单宿主开原生 `CHARACTER_SELECT_17` 页（返回码 27）；本项目扩展的成长道具由菜单处理。
+## 菜单宿主开原生 `CHARACTER_SELECT_17` 页（返回码 27）；本项目扩展的成长道具和天赋书由菜单处理。
 ## `Menu_Item_SetMenuList@0x4A49C` 给第二层填的状态号：第 7 组 9–18（随机球／随机书／能力恢复／
 ## 流派变更／绿色道具／经验加成）是 5——直接使用；第 1 组与第 7 组 {3, 20, 21} 先选目标。
-## 橙／黄／蓝色直接使用，紫／青色选择目标。
+## 橙／黄／蓝色直接使用，紫／青色与天赋咒语书选择目标。
 static func needs_target(item: Dictionary) -> bool:
 	var item_id := int(item.get("id", -1))
 	if ItemKind.kind_of(item_id) != ItemKind.Kind.GROUP_7:
 		return true
 	var index := ItemKind.index_of(item_id)
-	if index in [MONSTER_LEVEL_INDEX, MONSTER_ENHANCEMENT_INDEX]:
+	if index in [MONSTER_LEVEL_INDEX, MONSTER_ENHANCEMENT_INDEX, TALENT_BOOK_INDEX]:
 		return true
 	if index in [HERO_LEVEL_INDEX, RANK_LEVEL_INDEX, MASTERY_LEVEL_INDEX]:
 		return false
@@ -213,7 +216,7 @@ static func supports(item: Dictionary) -> bool:
 		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
 			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, SUPER_MARBLE_INDEX,
 			MASTERY_CHANGE_INDEX, AUTO_EXPERIENCE_INDEX, MONSTER_LEVEL_INDEX, HERO_LEVEL_INDEX,
-			RANK_LEVEL_INDEX, MONSTER_ENHANCEMENT_INDEX, MASTERY_LEVEL_INDEX] or \
+			RANK_LEVEL_INDEX, MONSTER_ENHANCEMENT_INDEX, MASTERY_LEVEL_INDEX, TALENT_BOOK_INDEX] or \
 			(index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK)
 	if kind != ItemKind.Kind.CONSUMABLE:
 		return false
@@ -384,7 +387,7 @@ static func apply(subject: Dictionary, item: Dictionary,
 		if index == MASTERY_CHANGE_INDEX:
 			return {"ok": true, "code": Code.MASTERY_SELECT, "consumed": true}
 		if index in [MONSTER_LEVEL_INDEX, HERO_LEVEL_INDEX, RANK_LEVEL_INDEX,
-				MONSTER_ENHANCEMENT_INDEX, MASTERY_LEVEL_INDEX]:
+				MONSTER_ENHANCEMENT_INDEX, MASTERY_LEVEL_INDEX, TALENT_BOOK_INDEX]:
 			return {"ok": false, "error": item_text("menu_only")}
 		if index == AUTO_EXPERIENCE_INDEX:
 			var parameter: Variant = item.get("parameter")
@@ -547,6 +550,11 @@ static func _random_book(index: int, catalog: GameplayData, context: Dictionary)
 		return {"ok": false, "error": "原生技能书表里没有品级 %d 的候选" % grade}
 	return {"ok": true, "code": Code.RANDOM_BOOK_ADDED, "consumed": true,
 		"generated_item": int(candidates[_roll(context) % candidates.size()].id)}
+
+
+## 天赋书只抽取 1–6 的实际词条，不抽取表示无词条的 0。
+static func roll_talent(context: Dictionary) -> int:
+	return 1 + _roll(context) % (MonsterTraits.NICKNAMES.size() - 1)
 
 
 ## 原生 `EFC_mainGetRAND()`；测试可传固定 `RandomNumberGenerator` 复现同一次抽取。
