@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://game/prime/title/ui_select/ui_select.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
 [ext_resource type="PackedScene" path="res://game/prime/slots/slot_names/slot_names.tscn" id="names"]
+[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="thumbnail"]
 
 [sub_resource type="Animation" id="Bounce"]
 resource_name = "bounce"
@@ -109,38 +110,21 @@ border_width = 0
 background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
-[node name="Clip0" type="Control" parent="Bounce"]
-clip_contents = true
+[node name="Clip0" parent="Bounce" instance=ExtResource("thumbnail")]
 offset_left = 12.0
 offset_top = 46.0
 offset_right = 34.0
 offset_bottom = 68.0
-mouse_filter = 2
-
-[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip0"]
-position = Vector2(22, 0)
-
-[node name="Clip1" type="Control" parent="Bounce"]
-clip_contents = true
+[node name="Clip1" parent="Bounce" instance=ExtResource("thumbnail")]
 offset_left = 58.0
 offset_top = 46.0
 offset_right = 80.0
 offset_bottom = 68.0
-mouse_filter = 2
-
-[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip1"]
-position = Vector2(22, 0)
-
-[node name="Clip2" type="Control" parent="Bounce"]
-clip_contents = true
+[node name="Clip2" parent="Bounce" instance=ExtResource("thumbnail")]
 offset_left = 104.0
 offset_top = 46.0
 offset_right = 126.0
 offset_bottom = 68.0
-mouse_filter = 2
-
-[node name="PortraitAnchor" type="Marker2D" parent="Bounce/Clip2"]
-position = Vector2(22, 0)
 
 [node name="Empty" type="TextureRect" parent="Bounce"]
 offset_left = 50

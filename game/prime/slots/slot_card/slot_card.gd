@@ -1,23 +1,17 @@
 extends Node2D
 ## 存档槽卡片：原生面板、选中框、三只队伍精灵与文字。
+## 存档物种号是基础形态，觉醒标志来自 nativeArguments，头像动画由共用组件裁剪。
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MONSTER_SCENE = preload("res://engine/anim/monster_animation/monster_animation.tscn")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleSpecies = preload("res://game/battle/combat/battle_species/battle_species.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const PORTRAIT_COUNT := 3
 
 var _portrait_positions: Dictionary = {}
-var _portraits: Array[Node2D] = []
 @onready var _backings: Array[Control] = [$Bounce/Backing0, $Bounce/Backing1, $Bounce/Backing2]
-@onready var _clips: Array[Control] = [$Bounce/Clip0, $Bounce/Clip1, $Bounce/Clip2]
-
-
-func _ready() -> void:
-	for clip in _clips:
-		var portrait := MONSTER_SCENE.instantiate() as Node2D
-		portrait.name = "Monster"
-		clip.get_node("PortraitAnchor").add_child(portrait)
-		_portraits.append(portrait)
+@onready var _portraits: Array[Control] = [$Bounce/Clip0, $Bounce/Clip1, $Bounce/Clip2]
 
 
 func configure(catalog: Object, index: int) -> bool:
@@ -50,7 +44,7 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 	$Bounce/Occupied.visible = occupied and not card.is_empty()
 	for index in range(PORTRAIT_COUNT):
 		_backings[index].visible = occupied
-		_clips[index].visible = false
+		_portraits[index].visible = false
 	if not $Bounce/Occupied.visible:
 		return
 	$Bounce/Occupied/Heading.text = card.heading
@@ -87,8 +81,7 @@ func play_bounce() -> void:
 func release_portraits() -> void:
 	for portrait in _portraits:
 		portrait.clear()
-	for clip in _clips:
-		clip.visible = false
+		portrait.visible = false
 
 
 func _present_selection(action: int) -> void:
@@ -101,16 +94,13 @@ func _present_selection(action: int) -> void:
 func _present_portrait(member: int, monster: Dictionary, active: bool) -> void:
 	var species := int(monster.species)
 	var basic_species := species % 1000
-	var path := "mon2/m_b_%03d_%d" % [basic_species, 2 if species > 999 else 1]
-	var portrait: Node2D = _portraits[member]
+	var identity := MonsterAnimation.battle_identity(basic_species + (BattleSpecies.VARIANT_OFFSET if Battle.record_awakened(monster) else 0))
+	var portrait: Control = _portraits[member]
 	if not _portrait_positions.has(basic_species):
 		push_error("Prime slot portrait has no native origin: %d" % basic_species)
 		return
-	if not portrait.present(path, 0, 1):
-		push_error("Prime slot portrait is unavailable: %s" % path)
-		return
 	var position: int = _portrait_positions[basic_species]
-	portrait.position = Vector2(-int(position / 100), absi(position) % 100)
-	portrait.set_running(active, not active)
-	portrait.set_grayscale(not active)
-	_clips[member].visible = true
+	if not portrait.present(identity, Vector2(22 - int(position / 100), absi(position) % 100),
+			active, not active):
+		return
+	portrait.visible = true

@@ -49,6 +49,30 @@ func test_present_draws_the_saved_mastery_icon() -> void:
 	assert_false(mastery_icon.visible, "流派键缺失时不画图标")
 
 
+func test_slot_portrait_uses_saved_evolution_and_selection() -> void:
+	var card: Node = CardScene.instantiate()
+	add_child_autofree(card)
+	assert_true(card.configure(AssetCatalog, 0))
+	var monster := {"species": 13, "level": 5, "nativeArguments": [13, 5, 1, -1, 0]}
+	var progress := {"monsters": [monster], "partyOrder": [0]}
+	var details := {"heading": "测试", "level": 7, "mastery": -1}
+	card.present(true, true, details, progress)
+	var portrait: Control = card._portraits[0]
+	assert_eq(portrait.animation._identity, "mon2/m_b_013_2")
+	assert_true(portrait.animation._running)
+	card.present(true, false, details, progress)
+	assert_false(portrait.animation._running)
+	assert_true(portrait.animation._grayscale)
+	monster.nativeArguments[2] = 0
+	card.present(true, true, details, progress)
+	assert_eq(portrait.animation._identity, "mon2/m_b_013_1")
+	assert_false(portrait.animation._grayscale)
+	monster.species = 49
+	monster.nativeArguments = [49, 5, 1, -1, 0]
+	card.present(true, true, details, progress)
+	assert_eq(portrait.animation._identity, "mon2/m_b_049_1", "缺少进化资源时沿用原生基础形态")
+
+
 func test_slot_window_owns_title_and_footers() -> void:
 	var page: Node2D = SlotScene.instantiate()
 	add_child_autofree(page)

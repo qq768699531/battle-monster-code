@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://engine/ui/monster_thumbnail/monster_thumbnail.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
+
+[node name="MonsterThumbnail" type="Control"]
+offset_right = 22.0
+offset_bottom = 22.0
+mouse_filter = 2
+clip_contents = true
+script = ExtResource("script")
+
+[node name="Animation" parent="." instance=ExtResource("animation")]

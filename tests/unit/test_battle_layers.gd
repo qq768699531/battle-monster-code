@@ -44,10 +44,11 @@ func test_party_portrait_only_animates_for_active_actor() -> void:
 	var ball: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
 	var card: Control = PartyCardScene.instantiate()
 	add_child_autofree(card)
-	var portrait: Node2D = card.get_node("Clip/Monster")
+	var portrait: Node2D = card.portrait.animation
 	card.present(ball, catalog.monsters[13], false)
 	assert_false(card.get_node("Gradient").visible)
 	assert_false(portrait._running)
+	assert_eq(portrait._identity, "mon2/m_b_013_2", "战斗物种已带进化形态")
 	card.present(ball, catalog.monsters[13], true)
 	assert_true(card.get_node("Gradient").visible)
 	assert_true(portrait._running)

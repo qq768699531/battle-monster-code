@@ -145,9 +145,10 @@ func test_challenge_description_and_ready_team_preview() -> void:
 	assert_eq(context._pending_effects.back().action, "battle-challenge")
 	assert_true(zone.complete(context, "battle-challenge",
 		{"entries": [{"username": "rival", "rank": 24}]}))
-	var monster := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var monster := {"species": 13, "level": 5, "nativeArguments": [13, 5, 1, -1, 0]}
+	var normal := {"species": 13, "level": 5, "nativeArguments": [13, 5, 0, -1, 0]}
 	var own := {"username": "self", "display_name": "Self", "rank": 12,
-		"wins": 18, "losses": 12, "team": [monster, monster.duplicate(true)]}
+		"wins": 18, "losses": 12, "team": [monster, normal]}
 	var rival := {"username": "rival", "display_name": "Rival", "rank": 24,
 		"id": "13912349000", "wins": 8, "losses": 10, "team": [monster]}
 	assert_true(zone.complete(context, "battle-target",
@@ -159,6 +160,10 @@ func test_challenge_description_and_ready_team_preview() -> void:
 	assert_eq([view.own_team.panel.members[0].visible, view.own_team.panel.members[1].visible,
 		view.own_team.panel.members[2].visible, view.opponent_team.panel.members[1].visible],
 		[true, true, false, false], "上下复用同一面板，不足三个的槽不显示")
+	assert_eq(view.own_team.panel.members[0].portrait.animation._identity, "mon2/m_b_013_2")
+	assert_eq(view.own_team.panel.members[1].portrait.animation._identity, "mon2/m_b_013_1")
+	assert_eq(view.opponent_team.panel.members[0].portrait.animation._identity, "mon2/m_b_013_2")
+	assert_true(view.own_team.panel.members[0].portrait.animation._running)
 	assert_eq(view.opponent_team.panel.identity_label.text, "139-XXXX-9000")
 	assert_string_contains(view.own_team.panel.left_stat.text, "18")
 	assert_string_contains(view.own_team.panel.left_stat.text, "胜")

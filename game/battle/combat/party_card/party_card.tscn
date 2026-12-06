@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/battle/combat/party_card/party_card.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals_compact.tscn" id="vitals"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="monster"]
 
 [sub_resource type="StyleBoxFlat" id="Outer"]
 bg_color = Color(0.52549, 0.521569, 0.521569, 1)
@@ -63,16 +63,11 @@ offset_bottom = 33.0
 mouse_filter = 2
 texture = SubResource("PortraitFill")
 
-[node name="Clip" type="Control" parent="."]
+[node name="Portrait" parent="." instance=ExtResource("monster")]
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 33.0
 offset_bottom = 33.0
-mouse_filter = 2
-clip_contents = true
-
-[node name="Monster" parent="Clip" instance=ExtResource("monster")]
-position = Vector2(19, 31)
 
 [node name="Vitals" parent="." instance=ExtResource("vitals")]
 offset_left = 34.0

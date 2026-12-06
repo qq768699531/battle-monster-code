@@ -3,15 +3,16 @@ extends Control
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 
+@onready var portrait: Control = $Portrait
+
 
 func present(ball: Dictionary, species: MonsterDefinition, active := true) -> void:
 	$Vitals.present(ball)
-	$Clip/Monster.present(MonsterAnimation.battle_identity(int(ball.species)), 0, 1)
 	$Gradient.visible = active
-	$Clip/Monster.set_running(active, not active)
 	var origin := species.prime_portrait_position
-	$Clip/Monster.position = Vector2(31 - origin / 100, absi(origin) % 100)
-	$Clip/Monster.set_grayscale(ball.hp != null and int(ball.hp) == 0)
+	portrait.present(MonsterAnimation.battle_identity(int(ball.species)),
+		Vector2(31 - origin / 100, absi(origin) % 100), active,
+		ball.hp != null and int(ball.hp) == 0)
 
 
 ## FOOD 条填充：与原生 `Game_monDrawGage(x+2, y+34, 75, 3, ...)` 同位置。

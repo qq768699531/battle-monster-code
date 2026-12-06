@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/animated_icon_summary/animated_icon_summary.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="portrait"]
+[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="portrait"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
 
@@ -18,15 +18,11 @@ offset_bottom = 24.0
 border_width = 0
 background_color = Color(0.094118, 0.05098, 0.015686, 1)
 
-[node name="Clip" type="Control" parent="."]
+[node name="Portrait" parent="." instance=ExtResource("portrait")]
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
-clip_contents = true
-mouse_filter = 2
-
-[node name="Portrait" parent="Clip" instance=ExtResource("portrait")]
 
 [node name="LevelBacking" parent="." instance=ExtResource("panel")]
 offset_left = 29.0
