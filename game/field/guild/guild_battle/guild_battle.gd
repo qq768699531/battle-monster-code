@@ -143,8 +143,8 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 
 
 ## 胜利回写：原生 `Battle_Win_mRun` 只对 `kind == 3` 结算名次——`guild_code > 1` 时自减。
-## `kind 4`（事件公会战）什么都不写。档位（`Ball_guildGrade`）在本移植里恒为 10
-## （`menu_model.guild_grade`），所以不会出现 `msg 15／16` 的档位升级文案。
+## `kind 4`（事件公会战）什么都不写。公会称号和 PARTY 点按更新后的排名计算，
+## 分档规则见 `menu_model.guild_grade`。
 static func apply_win(progress: Dictionary, kind: int) -> Dictionary:
 	var before := Story.guild_code(progress)
 	if before < Story.GUILD_CODE_MIN or before > Story.GUILD_CODE_MAX:

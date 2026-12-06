@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd")
 
 
 func _run() -> void:
@@ -10,11 +11,10 @@ func _run() -> void:
 	assert_true(Menu.menu_ball_icon(5, ball_icon_frames) == 156
 		and Menu.menu_ball_icon(0, ball_icon_frames) == null,
 		"menu ball icons use the injected attribute-frame mapping")
-	assert_true(Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 0}}) == 27
-		and Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 97020}}) == 33
-		and Menu.party_point_limit({"guildCode": 100, "parameter": {"standardProgressPoints": 0}}) == \
-			Menu.GUILD_GRADE_PARTY_POINTS[0],
-		"native PARTY limit adds standard-progress bands on top of the guild grade base")
+	assert_true(Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 0}}) == 4
+		and Menu.party_point_limit({"guildCode": 99, "parameter": {"standardProgressPoints": 97020}}) == 10
+		and Menu.party_point_limit({"guildCode": 1, "parameter": {"standardProgressPoints": 0}}) == 27,
+		"PARTY limit combines guild grade and island level bonuses")
 	var progress := {"guildCode": 4, "parameter": {"identity": 2, "level": 10,
 		"preferredMastery": 1, "development": {"experience": 120, "growth": [1, 2, 3, 4, 5, 6],
 			"points": 3, "allocated": [1, 0, 2]}},
@@ -28,7 +28,7 @@ func _run() -> void:
 		and result.progress.parameter.development.allocated == [2, 1, 2]
 		and progress == before,
 		"status allocation previews and applies point deltas on an isolated copy")
-	var admission := {"parameter": {"level": 10}, "guildCode": 99, "partyOrder": [0],
+	var admission := {"parameter": {"level": 10}, "guildCode": 1, "partyOrder": [0],
 		"monsters": [{"nativeArguments": [49, 5, 0, -1, 0]},
 			{"nativeArguments": [49, 5, 0, -1, 0]},
 			{"nativeArguments": [49, 16, 0, -1, 0]},
@@ -38,13 +38,11 @@ func _run() -> void:
 		and admission.partyOrder == [0, 3]
 		and Menu.party_points(admission, admission_catalog, admission.partyOrder) == 18,
 		"party admission appends an owned ball within the native point limit")
-	assert_true(Menu.guild_grade(0) == Menu.GUILD_GRADE_MAX
-		and Menu.guild_grade(Story.GUILD_CODE_MAX) == Menu.GUILD_GRADE_MAX
-		and Menu.guild_grade(Story.GUILD_CODE_MAX + 1) == 0
-		and Menu.guild_title_record({"guildCode": Story.GUILD_CODE_MAX}) == \
-			Msg.Id.GUILD_TITLE_FIRST + Menu.GUILD_GRADE_MAX,
-		"guild grade follows the native all-99 comparison chain and picks the title record")
-	var capped := {"parameter": {"level": 10}, "guildCode": Story.GUILD_CODE_MAX + 1,
+	assert_true(Menu.guild_grade(Story.GUILD_CODE_MAX) == 0
+		and Menu.guild_grade(Story.GUILD_CODE_MIN) == Menu.GUILD_GRADE_MAX
+		and Menu.guild_title_record({"guildCode": Story.GUILD_CODE_MAX}) == Msg.Id.GUILD_TITLE_FIRST,
+		"initial and top guild ranks select their respective titles")
+	var capped := {"parameter": {"level": 10}, "guildCode": Story.GUILD_CODE_MAX,
 		"partyOrder": [], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}]}
 	assert_true(Menu.join_party(capped, admission_catalog, 0).get("message") == \
 			Msg.Id.PARTY_POINTS_SHORT and capped.partyOrder == [],
@@ -457,3 +455,35 @@ func _run() -> void:
 
 func test_legacy_suite() -> void:
 	_run()
+
+
+func test_guild_rank_boundaries_and_challenge_win() -> void:
+	for grade in range(1, Menu.GUILD_GRADE_MAX):
+		var rank := Story.GUILD_CODE_MAX - grade * Menu.GUILD_RANKS_PER_GRADE
+		assert_eq(Menu.guild_grade(rank + 1), grade - 1)
+		assert_eq(Menu.guild_grade(rank), grade)
+		assert_eq(Menu.party_point_limit({"guildCode": rank, "parameter": {}}),
+			Menu.GUILD_GRADE_PARTY_POINTS[grade])
+	var progress := {"guildCode": 90, "parameter": {"standardProgressPoints": 0}}
+	var result := GuildBattle.apply_win(progress, GuildBattle.KIND_CHALLENGE)
+	assert_true(result.ok and result.changed)
+	assert_eq(progress.guildCode, 89)
+	assert_eq(Menu.guild_title_record(progress), Msg.Id.GUILD_TITLE_FIRST + 1)
+	assert_eq(Menu.party_point_limit(progress), 5)
+	progress.guildCode = 2
+	GuildBattle.apply_win(progress, GuildBattle.KIND_CHALLENGE)
+	assert_eq(Menu.guild_grade(progress.guildCode), Menu.GUILD_GRADE_MAX)
+	assert_eq(Menu.party_point_limit(progress), 27)
+	progress.parameter.standardProgressPoints = 97020
+	assert_eq(Menu.party_point_limit(progress), 33)
+
+
+func test_island_level_bonus_boundaries() -> void:
+	for level in [20, 40, 60, 80]:
+		var points: int = level * (level - 1) * 10
+		var progress := {"guildCode": 99, "parameter": {"standardProgressPoints": points - 1}}
+		assert_eq(Menu.party_point_limit(progress), 4 + level / 20 - 1)
+		progress.parameter.standardProgressPoints = points
+		assert_eq(Menu.party_point_limit(progress), 4 + level / 20)
+	assert_eq(Menu.party_point_limit({"guildCode": 99,
+		"parameter": {"standardProgressPoints": 97020}}), 10)

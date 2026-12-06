@@ -192,14 +192,17 @@ static func party_points(progress: Dictionary, catalog: GameplayData, order: Arr
 	return points
 
 
-## 公会档位（`Ball_guildGrade`）：原生是 11 段比较链，**每段都比 `#0x63`（99）**，
-## 所以 1..99 的公会码一律落到末档 10（`msg 469`「驯兽圣帝」），> 99 落到 0 档。
-## 档位同时决定 `Ball_guildPartys` 的基础点数与 `Ball_guildTitle` 的档位名。
+## 原版 `Ball_guildGrade` 的比较阈值全部为 99，导致所有有效排名落到最高档。
+## 游戏说明未给出具体阈值；采用约定的分档：99–90 为 0 档，每前进 10 名升一档，
+## 第 1 名单独为最高档。档位决定 PARTY 基数和公会称号。
 const GUILD_GRADE_MAX := 10
+const GUILD_RANKS_PER_GRADE := 10
 
 
 static func guild_grade(code: int) -> int:
-	return GUILD_GRADE_MAX if code <= Story.GUILD_CODE_MAX else 0
+	if code <= Story.GUILD_CODE_MIN:
+		return GUILD_GRADE_MAX
+	return maxi(0, (Story.GUILD_CODE_MAX - code) / GUILD_RANKS_PER_GRADE)
 
 
 ## 存档里的公会码唯一读点在 `Story.guild_code()`（原生 `ParamData.guild_code_bits`）。

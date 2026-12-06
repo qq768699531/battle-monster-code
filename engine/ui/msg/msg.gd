@@ -25,6 +25,9 @@ enum Id {
 	NETWORK_DEFEAT_SUFFIX = 30,
 	CAPTURE_FAILED = 11,      ## 抓捕失败
 	CAPTURE_SUCCEEDED = 12,   ## 抓捕成功
+	GUILD_GRADE_UP_PREFIX = 15, ## 公会等级
+	GUILD_GRADE_UP_SUFFIX = 16, ## 上升了
+	GUILD_RANK_UP = 17,       ## 公会排名上升了
 	## 相性伤害增减（`Param_dmg2BASIC` 的 `0x79056`：本次伤害 `v25 > 0`、
 	## 相性有利 `v45 == 1` 推 407、不利 `v44 == 1` 推 408）。
 	DAMAGE_ADVANTAGE = 407,    ## 属性相克导致技能伤害上升

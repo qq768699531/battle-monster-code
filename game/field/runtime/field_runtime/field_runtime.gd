@@ -3565,6 +3565,7 @@ func _battle_completed(outcome: Dictionary) -> void:
 		push_error("战斗尚未产生真实终局；未释放原战斗门。")
 		return
 	if _battle_id == -2:
+		var rank_notice := ""
 		var island_victory: bool = story.combat.result == "won" and guild_battle_kind == 0 and \
 			story.on_island_map()
 		var island_map := int(story.progress["mapId"])
@@ -3580,11 +3581,16 @@ func _battle_completed(outcome: Dictionary) -> void:
 			_apply_settlement(outcome)
 		# 原生 `Battle_Win_mRun` 只对 `kind == 3` 结算名次（`guild_code > 1` 时自减）。
 		if guild_battle_kind != 0:
+			var previous_rank := Story.guild_code(story.progress)
 			var ranked := GuildBattle.apply_win(story.progress, guild_battle_kind)
 			if not bool(ranked.get("ok", false)):
 				note = "公会名次未能写回：%s" % str(ranked.get("error", ""))
+			elif ranked.changed:
+				rank_notice = _guild_rank_notice(previous_rank, int(ranked.code))
 		guild_battle_kind = 0
 		_return_from_wild_battle()
+		if not rank_notice.is_empty():
+			note = rank_notice
 		if island_victory:
 			island_progress_requested.emit(island_map)
 		return
@@ -3601,6 +3607,16 @@ func _battle_completed(outcome: Dictionary) -> void:
 		_deferred_battle_outcome = outcome
 		return
 	_finish_story_battle(outcome)
+
+
+## 原版公会挑战胜利时，跨档显示新称号，否则显示排名上升。
+func _guild_rank_notice(previous_rank: int, current_rank: int) -> String:
+	if MenuModel.guild_grade(previous_rank) == MenuModel.guild_grade(current_rank):
+		return _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_RANK_UP)
+	return _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_GRADE_UP_PREFIX) + \
+		_assets.text_message(Msg.SOURCE, Msg.Id.GUILD_TITLE_FIRST + \
+			MenuModel.guild_grade(current_rank)) + \
+		_assets.text_message(Msg.SOURCE, Msg.Id.GUILD_GRADE_UP_SUFFIX)
 
 
 func _finish_story_battle(outcome: Dictionary) -> void:

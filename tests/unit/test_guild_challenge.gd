@@ -36,6 +36,18 @@ class TransitionField extends FieldRuntime:
 		add_child(battle_view)
 
 
+func test_rank_notice_distinguishes_promotion() -> void:
+	var field := FieldRuntime.new()
+	field._assets = AssetCatalog
+	assert_eq(field._guild_rank_notice(99, 98),
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_RANK_UP))
+	assert_eq(field._guild_rank_notice(90, 89),
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_GRADE_UP_PREFIX) +
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_TITLE_FIRST + 1) +
+		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_GRADE_UP_SUFFIX))
+	field.free()
+
+
 func test_rank_panel_uses_native_fill_color() -> void:
 	var state := CHALLENGE_SCENE.get_state()
 	var fill_style: StyleBoxFlat

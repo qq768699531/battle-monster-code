@@ -23,7 +23,7 @@ static func mastery_species_choices() -> Array[int]:
 
 ## 公会码的唯一读点：新档／新存档读 `guildCode`，老存档回落 `parameter.rank`，都缺时取
 ## 原生初值 99（`Param_stdInit` 的 `0x63`）。越界值原样返回，是否损坏由
-## `validate_progress()` 判定，`MenuModel.guild_grade()` 按原生比较链落到 0 档。
+## `validate_progress()` 判定；公会档位的分档规则见 `MenuModel.guild_grade()`。
 static func guild_code(progress: Dictionary) -> int:
 	var value: Variant = progress.get(GUILD_CODE_KEY)
 	if value is int:
