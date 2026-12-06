@@ -1,6 +1,9 @@
 [gd_scene format=3]
 [ext_resource type="Texture2D" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Script" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
 [sub_resource type="AtlasTexture" id="Atlas_status_header"]
 atlas = ExtResource("sheet")
 region = Rect2(0, 0, 60, 30)
@@ -33,6 +36,7 @@ corner_radius_bottom_right = 1
 anti_aliasing = false
 
 [node name="Skill" type="Button"]
+script = ExtResource("script")
 custom_minimum_size = Vector2(30, 30)
 offset_right = 30.0
 offset_bottom = 30.0
@@ -99,6 +103,21 @@ offset_bottom = 7.0
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("Atlas_lock")
+[node name="LearnedIcon" parent="." instance=ExtResource("icon")]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 2
+[node name="Level" parent="." instance=ExtResource("number")]
+visible = false
+offset_left = 14.0
+offset_top = 17.0
+offset_right = 24.0
+offset_bottom = 24.0
+mouse_filter = 2
 [node name="Unknown" parent="." instance=ExtResource("label")]
 visible = false
 anchors_preset = 15

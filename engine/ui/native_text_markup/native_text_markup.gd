@@ -1,7 +1,7 @@
 extends RefCounted
 ## 原生正文控制码的唯一解析处：`#C` 换调色板下标、`#P` 定义调色板、`[color=#RRGGBB]` 段色。
 ##
-## 三处调用方（消息栈、对话正文、通用 Box2 对话框）都从这里取段，不再各自扫一遍字符串：
+## 消息栈、对话正文及通用文字排版都从这里取段，不再各自扫一遍字符串：
 ## - `segments()`：切成「颜色 + 可见文本」段（消息栈、对话正文按段绘制）；
 ## - `visible_text()`：去掉所有码的可见正文（量宽度、折行）；
 ## - `to_markup()`：把两种控制码改写成 `[color=…]` 段色标记，交给 `NativeTextLayout` 排版。
@@ -75,12 +75,13 @@ static func palette_color(index: int) -> Color:
 
 
 ## 把「控制码／段色标记」切成「颜色 + 可见文本」段。段里带解析当时的 `0xRRGGBB`。
-static func segments(text: String) -> Array[Dictionary]:
+static func segments(text: String, default_rgb: int = 0xFFFFFF) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	# 调色板副本：原生 `#P` 改写 `FontData.rgb_palette_resource`，只对本次文本生效。
 	var palette: Dictionary = {}
 	for index: int in PALETTE_RGB:
 		palette[index] = PALETTE_RGB[index]
+	palette[DEFAULT_COLOR_INDEX] = default_rgb
 	var palette_definition_count := 0
 	var color_index := DEFAULT_COLOR_INDEX
 	# 段色标记生效期间直接给 `0xRRGGBB`；null 表示按调色板下标取色。
@@ -145,12 +146,12 @@ static func has_codes(text: String) -> bool:
 ## 把控制码改写成 `[color=#RRGGBB]…[/color]` 段色标记：`NativeTextLayout` 与 `Layout.wrap_text`
 ## 都认这种标记（零宽、可跨行重开），折行、排版与绘制共用同一条路径。
 ## 默认白以外的段各自包一层；相邻段颜色相同也各自闭合，标记不会互相嵌套。
-static func to_markup(text: String) -> String:
+static func to_markup(text: String, default_color: Color = Color.WHITE) -> String:
 	if not has_codes(text):
 		return text
-	var default_rgb := int(PALETTE_RGB[DEFAULT_COLOR_INDEX])
+	var default_rgb := default_color.to_rgba32() >> 8
 	var result := ""
-	for segment: Dictionary in segments(text):
+	for segment: Dictionary in segments(text, default_rgb):
 		var chunk := String(segment.text)
 		var rgb := int(segment.rgb)
 		if rgb == default_rgb:

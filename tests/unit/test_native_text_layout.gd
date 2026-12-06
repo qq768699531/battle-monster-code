@@ -42,3 +42,25 @@ func test_wrapping_preserves_color_across_lines() -> void:
 		"折行时颜色跨度在每行闭合并重开")
 	assert_eq(PrimeLayout.wrap_text("[color=#FF0000]AB[/color]", 1.0, PrimeLayout.UI_FONT),
 		lines, "页面继续使用同一份折行规则")
+
+
+func test_native_codes_share_layout_and_preserve_default_color() -> void:
+	var base := Color8(20, 40, 60)
+	var rendered := Layout.layout("#C7A#C6B#C0C", PrimeLayout.UI_FONT,
+		PrimeLayout.FONT_SIZE, 0.0, false, base)
+	assert_eq(rendered.lines[0].text, "ABC", "控制码不显示也不占宽")
+	assert_eq(rendered.lines[0].width, 18.0, "控制码不参与宽度计算")
+	assert_eq(rendered.lines[0].glyphs.map(func(glyph: Dictionary) -> Color: return glyph.color),
+		[Color8(0xC6, 0x76, 0xFB), Color.WHITE, base], "品级色、白色和默认色正确切换")
+	var palette := Layout.layout("#P1F0#C0A", PrimeLayout.UI_FONT, PrimeLayout.FONT_SIZE)
+	assert_eq(palette.lines[0].glyphs[0].color, Color8(0x10, 0xF0, 0), "自定义调色板生效")
+	assert_eq(Layout.plain_text("#C7A#C6B"), "AB", "测宽入口也剥离控制码")
+
+
+func test_native_color_wrap_survives_explicit_line_break() -> void:
+	var lines := Layout.wrap_text("#C7A\nB#C6C", 100.0,
+		PrimeLayout.UI_FONT, PrimeLayout.FONT_SIZE)
+	assert_eq(lines, ["[color=#C676FB]A[/color]", "[color=#C676FB]B[/color]C"],
+		"换行时保留当前颜色，之后恢复白色")
+	var invalid := Layout.layout("[color=#FF0000]A#C7B", PrimeLayout.UI_FONT, PrimeLayout.FONT_SIZE)
+	assert_false(invalid.error.is_empty(), "原版控制码不能掩盖无效的颜色标记")

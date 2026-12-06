@@ -25,6 +25,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const TouchView = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const GameKeys = preload("res://engine/input/game_keys.gd")
+const ItemIcon = preload("res://engine/ui/item_icon/item_icon.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
@@ -240,8 +241,10 @@ var _event_covered := false
 var _hero_summary: Control
 var _minimap: Control
 ## 经验 +20% 窗口的 HUD（`Field_Basic_hero_DrawUI:64-77`）：图标是第 7 组第 18 号道具，
-## 右侧数字是 `(+7 + 59999) / 60000` 的剩余分钟。
+## 下方数字是 `(+7 + 59999) / 60000` 的剩余分钟。
+## 分钟容器宽 21：使奇数宽数字按 `JC_grpGetANCHOR` 的整数居中规则取整。
 var _exp_bonus_hud: Control
+@onready var _exp_bonus_icon: ItemIcon = $ExpBonus/Icon
 var _exp_bonus_minutes: Control
 var _exp_bonus_ms_remainder := 0.0
 var _exp_bonus_shown_minutes := -1
@@ -601,7 +604,7 @@ func _prepare_exp_bonus_hud() -> void:
 				ItemKind.Kind.GROUP_7, ItemEffect.EXP_BONUS_INDEX))
 			if bonus != null:
 				icon = _assets.item_icon(bonus.icon)
-	_exp_bonus_hud.get_node("Icon").texture = icon
+	_exp_bonus_icon.texture = icon
 
 
 ## `GameCanvas_mPaint:29-40`：`+5` 记本帧累计毫秒、`+7` 按同样的耗时递减；本帧耗时已经
@@ -622,9 +625,11 @@ func _advance_exp_bonus(delta: float) -> void:
 		return
 	_exp_bonus_ms_remainder -= elapsed
 	parameter[Story.EXP_BONUS_KEY] = 0 if elapsed >= remaining else remaining - elapsed
+	if menu_open and menu_view != null:
+		menu_view.sync_exp_bonus_remaining(int(parameter[Story.EXP_BONUS_KEY]))
 
 
-## HUD 只在 `+7 > 0` 且地图 HUD 本身可见时出现（`Field_Basic_hero_DrawUI:64` 的两层条件）。
+## HUD 只在 `+7 > 0` 且地图 HUD 本身可见时出现；原生以分钟向上取整并补齐两位。
 func _sync_exp_bonus_hud(style: int) -> void:
 	var remaining := 0
 	if story != null:
@@ -636,7 +641,7 @@ func _sync_exp_bonus_hud(style: int) -> void:
 	var minutes := (remaining + EXP_BONUS_MINUTE_ROUND_UP) / EXP_BONUS_MINUTE_MS
 	if minutes != _exp_bonus_shown_minutes:
 		_exp_bonus_shown_minutes = minutes
-		_exp_bonus_minutes.call("present", str(minutes))
+		_exp_bonus_minutes.call("present", str(minutes).pad_zeros(2))
 
 
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。

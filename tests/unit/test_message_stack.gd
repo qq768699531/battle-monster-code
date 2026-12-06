@@ -140,6 +140,20 @@ func test_unknown_item_is_reported_without_pushing_a_message() -> void:
 	assert_true(_stack.pushed.is_empty(), "不伪造获得消息")
 
 
+func test_skill_mix_message_uses_rarity_and_restores_white() -> void:
+	var markup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
+	for item_id in [4000, 4001, 4002]:
+		var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(item_id)
+		assert_true(MessageStack.push_item_mix(item_id), "技能合成提示已入栈")
+		var text: String = _stack.pushed.back()[1]
+		var segments: Array = markup.segments(text)
+		assert_eq(int(_stack.pushed.back()[0]), -1, "合成提示没有图标")
+		assert_eq(int(segments[0].rgb), int(markup.PALETTE_RGB[6 + book.grade_index]),
+			"技能名使用书的稀有度颜色")
+		assert_eq(int(segments.back().rgb), int(markup.PALETTE_RGB[0]), "结果文字恢复白色")
+		assert_true(markup.visible_text(text).contains("合成完毕"), "提示包含合成结果")
+
+
 ## 提示的形态是固定的：调用方只给类型和数据，图标／高亮色／格式都由 `message_stack` 拼。
 func test_typed_entries_build_the_fixed_styles() -> void:
 	var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4001)

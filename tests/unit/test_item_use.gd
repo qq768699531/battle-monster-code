@@ -323,6 +323,110 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	assert_false(menu.item_target_open, "取消时关闭选择窗")
 
 
+func test_skill_book_mix_selects_owned_monster() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	var book := Menu.item_row(catalog.item(4001))
+	progress.inventory = {"4001": 1}
+	for slot: int in Menu.MIX_RECIPE_SLOTS:
+		var recipe: int = book.detail_slots[slot]
+		if recipe != 0:
+			progress.inventory[str(ItemKind.id_of(ItemKind.Kind.MATERIAL,
+				recipe & Menu.MIX_RECIPE_INDEX_MASK))] = \
+				(recipe >> Menu.MIX_RECIPE_COUNT_SHIFT) & Menu.MIX_RECIPE_COUNT_MASK
+	progress.parameter.moneyBalance = 500
+	progress.monsters = [{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1}]
+	progress.partyOrder = []
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.selected_bag_category = 3
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	menu.open_selected_item_actions()
+	menu.press("Enter")
+	assert_true(menu.item_target_open, "合成可选择未出战的持有精灵")
+	assert_eq(int(menu.item_target_item.get("id", -1)), 4001, "选择窗保留技能书")
+	var skill_slot = menu._pages.item_target._party.get_node("Monster/Skills/Slots/Skill0")
+	assert_eq(skill_slot.learned_level, 0, "合成前技能槽为空")
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous = MessageStack.active
+	MessageStack.active = stack
+	assert_true(menu.confirm_item_target(), "确认目标后合成")
+	assert_eq(progress.monsters[0].passiveSlots[0], [1, 1], "技能写入目标精灵")
+	assert_eq(skill_slot.learned_level, 1, "合成后精灵资料立即显示被动等级")
+	assert_true(skill_slot.icon_view.visible and skill_slot.icon_view.texture != null,
+		"合成后精灵资料显示技能书图标")
+	menu.party_details_open = true
+	var detail = menu._pages.party_detail
+	detail.present(progress.monsters[0], Menu.native_member_details(progress, catalog, 0))
+	var detail_slot = detail.monster.get_node("Skills/Slots/Skill0")
+	assert_eq(detail_slot.learned_level, 1, "精灵详情页也显示合成后的技能等级")
+	var skill_name_key: String = catalog.item(4001).result_name_record
+	assert_true(detail.monster.get_node("Skills/Description").text.contains(
+		AssetCatalog.text_message(ItemText.text_source(skill_name_key), skill_name_key)),
+		"选中被动技能时显示技能名称")
+	var skill_line: Dictionary = detail.monster.get_node("Skills/Description").line
+	assert_false(skill_line.text.contains("#C"), "技能描述不显示颜色控制码")
+	assert_eq(skill_line.glyphs[0].color, Color8(0xC6, 0x76, 0xFB), "技能名称使用书的品级颜色")
+	detail.monster._present_active("")
+	assert_eq(detail.monster.get_node("Skills/ActiveClip").line.text, "--", "主动技能缺失时保留占位文字")
+	menu.party_details_open = false
+	assert_eq(progress.parameter.moneyBalance, 300, "合成扣除金币")
+	assert_true(menu.item_target_open, "合成后保留精灵选择窗")
+	var definition: ItemDefinition = catalog.item(4001)
+	var skill_name := AssetCatalog.text_message(ItemText.text_source(definition.result_name_record),
+		definition.result_name_record)
+	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DONE) % [
+		MessageStack.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
+		"成功消息按书的品级和技能名格式化")
+	assert_true(menu.confirm_item_target(), "重复尝试仍按原版扣费并留在选择窗")
+	MessageStack.active = previous
+	assert_eq(stack.last.back(), [-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DUPLICATE)],
+		"即使材料用完，同类型技能仍先提示重复")
+	assert_eq(progress.monsters[0].passiveSlots[0], [1, 1], "重复尝试不改变技能")
+	assert_eq(progress.parameter.moneyBalance, 100, "重复尝试保留原版先扣费规则")
+	assert_true(menu.item_target_open, "重复提示不关闭选择窗")
+
+
+func test_skill_book_rejects_other_rarities_of_same_effect() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for existing_id in [0, 1, 2]:
+		for selected_id in [0, 1, 2]:
+			var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
+				"passiveSlots": [[existing_id, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
+				"inventory": {}, "parameter": {"moneyBalance": 200}}
+			var result := Menu.mix_item(progress, Menu.item_row(catalog.item(4000 + selected_id)),
+				0, catalog)
+			assert_eq(result.code, ItemEffect.Code.MIX_DUPLICATE, "不同稀有度的同类技能不能共存")
+			assert_eq(progress.monsters[0].passiveSlots[0], [existing_id, 1], "原技能保持不变")
+	var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
+		"passiveSlots": [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
+		"inventory": {}, "parameter": {"moneyBalance": 200}}
+	var distinct := Menu.item_row(catalog.item(4003))
+	distinct.detail_slots = [0, 0, 0]
+	assert_eq(Menu.mix_item(progress, distinct, 0, catalog).code, ItemEffect.Code.MIX_DONE,
+		"不同类型技能可合成到空槽")
+	var down := {"monsters": [{"hp": 0, "nativeArguments": [49, 5, 0, -1, 0],
+		"passiveSlots": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
+		"inventory": {}, "parameter": {"moneyBalance": 200}}
+	assert_eq(Menu.mix_item(down, distinct, 0, catalog).code, ItemEffect.Code.TARGET_DOWN,
+		"倒下的精灵不能合成")
+	assert_eq(down.parameter.moneyBalance, 0, "倒下时仍按原版先扣费")
+	assert_eq(down.monsters[0].passiveSlots[0], [0, 0], "倒下时不会写入技能")
+	var first_book := Menu.item_row(catalog.item(4000))
+	first_book.detail_slots = [0, 0, 0]
+	down.monsters[0].hp = 1
+	down.parameter.moneyBalance = 200
+	assert_eq(Menu.mix_item(down, first_book, 0, catalog).code, ItemEffect.Code.MIX_DONE,
+		"编号为零的技能书可以合成")
+	assert_eq(down.monsters[0].passiveSlots[0], [0, 1], "编号为零的技能正确写入")
+
+
 func test_green_supplement_persists_and_replays() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var before: Dictionary = Story.initial_progress(0, 2)

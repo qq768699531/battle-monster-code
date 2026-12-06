@@ -205,7 +205,7 @@ static func supports(item: Dictionary) -> bool:
 	var index := ItemKind.index_of(item_id)
 	if kind == ItemKind.Kind.SKILL_BOOK:
 		# `Ball_stdUse:128` 只有 kind 4 一支：组内索引就是被动号，材料在记录里。
-		return index > 0
+		return index >= 0
 	if kind == ItemKind.Kind.GROUP_7:
 		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
 			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, SUPER_MARBLE_INDEX,
@@ -344,7 +344,9 @@ static func apply(subject: Dictionary, item: Dictionary,
 	var index := ItemKind.index_of(int(item["id"]))
 	var slots := slots_of(item)
 	if ItemKind.kind_of(int(item["id"])) == ItemKind.Kind.SKILL_BOOK:
-		return _mix(subject, index)
+		if not subject.is_empty() and int(MemberState.value(subject, "hp", 0)) <= 0:
+			return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
+		return _mix(subject, index, context.get("catalog"))
 	var hp := int(MemberState.value(subject, "hp", 0))
 	# 原生 `Ball_stdUse:123-127` 的守卫只在 `n2 != 0` 时生效：没传目标（直用）就不查倒下。
 	var guarded := not subject.is_empty()
@@ -412,27 +414,35 @@ static func apply(subject: Dictionary, item: Dictionary,
 	return _heal(subject, slots)
 
 
-## 第 4 组（技能书）：`Ball_stdUse:189-310` 的槽扫描。等级 > 0 且被动号相同判 32，
+## 第 4 组（技能书）：`Ball_stdUse:189-310` 比较技能记录的效果号，而非书的编号。
 ## 首个开放的空槽判 31 并写入；未觉醒只开放 0–1，觉醒后开放全部六槽。
 ## 可用槽全占判 34；材料够不够由菜单侧按
 ## `Menu_Item_Mix_IsPossible` 先核（33），`Ball_stdPassive(球, 槽, 被动号, 1)` 只写槽。
-static func _mix(subject: Dictionary, passive_id: int) -> Dictionary:
+static func _mix(subject: Dictionary, passive_id: int, catalog: Variant) -> Dictionary:
 	var slots: Variant = subject.get("passive_slots")
 	if not slots is Array or slots.size() != PASSIVE_SLOT_COUNT:
 		return {"ok": false, "error": "成员记录没有 0–5 号被动槽"}
 	if not subject.has("feel_state"):
 		return {"ok": false, "error": "成员记录缺少觉醒状态，无法确定开放的被动槽"}
+	if not catalog is GameplayData:
+		return {"ok": false, "error": "技能书合成缺少被动技能目录"}
+	var selected: PassiveDefinition = catalog.passive(passive_id)
+	if selected == null:
+		return {"ok": false, "error": "技能书 %d 缺少被动技能记录" % passive_id}
 	var unlocked := PASSIVE_SLOT_COUNT if int(subject["feel_state"]) == FeelState.AWAKENED else 2
 	var available := -1
-	for slot: int in range(unlocked):
+	for slot: int in range(PASSIVE_SLOT_COUNT):
 		var entry: Variant = slots[slot]
 		if not entry is Array or entry.size() != 2:
 			return {"ok": false, "error": "被动槽 %d 数据损坏" % slot}
 		if int(entry[1]) > 0:
-			if int(entry[0]) == passive_id:
+			var existing: PassiveDefinition = catalog.passive(int(entry[0]))
+			if existing == null:
+				return {"ok": false, "error": "被动槽 %d 的技能记录不存在" % slot}
+			if existing.effect == selected.effect:
 				return {"ok": true, "code": Code.MIX_DUPLICATE, "consumed": false}
 			continue
-		if int(entry[1]) == 0 and available < 0:
+		if int(entry[1]) == 0 and slot < unlocked and available < 0:
 			available = slot
 	if available >= 0:
 		slots[available] = [passive_id, 1]

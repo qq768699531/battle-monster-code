@@ -771,7 +771,7 @@ static func replay_operation(progress: Dictionary, catalog: GameplayData,
 	if row.is_empty():
 		return {"ok": false, "progress": candidate, "result": {"error": "背包中没有该道具"}}
 	if kind == "mix":
-		var mixed := mix_item(candidate, row, member)
+		var mixed := mix_item(candidate, row, member, catalog)
 		return {"ok": bool(mixed.get("ok", false)), "progress": candidate,
 			"result": mixed}
 	if kind == "discard":
@@ -927,7 +927,8 @@ static func material_recipe_possible(progress: Dictionary, item: Dictionary) -> 
 ## 原生先查余额（`money_balance <= 0xC7` 即 199 时 `Game_infoInit` 报 `msg 79` 且**不**扣钱），
 ## 再 `Param_moneySET(-200)`，最后 `Ball_stdUseEx(ball, 0, record)`。材料够不够在选动作那一步
 ## 已经查过（`Menu_Item_Mix_IsPossible`），原生这里不再查。
-static func mix_item(progress: Dictionary, item: Dictionary, member_index: int) -> Dictionary:
+static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
+		catalog: GameplayData) -> Dictionary:
 	var monsters: Variant = SaveData.monsters(progress)
 	if not monsters is Array or member_index < 0 or member_index >= monsters.size() or \
 			not monsters[member_index] is Dictionary:
@@ -942,18 +943,20 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int) 
 		return {"ok": false, "error": MIX_UNSUPPORTED}
 	# 原生 `Menu_Item_mKeyPressed:0xA`：`Param_moneySET(-200)` 紧在 `Ball_stdUseEx` 之前，
 	# 所以「重复被动(32)／空槽不足(34)」是先付钱再报；材料在 `Ball_stdUse:140-166` 里再核一次（33）。
-	parameter["moneyBalance"] = balance - MIX_FEE
-	if not material_recipe_possible(progress, item):
-		return {"ok": true, "code": ItemEffect.Code.MIX_NO_MATERIAL,
-			"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
 	var member: Dictionary = monsters[member_index]
 	var passive_slots := _member_passive_slots(member)
+	# 与 native_member_details 一致：记录未保存 HP 时，精灵的 HP 为满值。
 	var result := ItemEffect.apply({"passive_slots": passive_slots,
+		"hp": int(member.get("hp", 1)),
 		"feel_state": ItemEffect.FeelState.AWAKENED if Battle.record_awakened(member)
-			else ItemEffect.FeelState.NORMAL}, item)
+			else ItemEffect.FeelState.NORMAL}, item, Callable(), {"catalog": catalog})
 	if not result.get("ok", false):
 		return result
+	parameter["moneyBalance"] = balance - MIX_FEE
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
+		if not material_recipe_possible(progress, item):
+			return {"ok": true, "code": ItemEffect.Code.MIX_NO_MATERIAL,
+				"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
 		member["passiveSlots"] = passive_slots
 		_deduct_mix_materials(progress, item)
 	return {"ok": true, "code": int(result["code"]), "slot": int(result.get("slot", -1)),

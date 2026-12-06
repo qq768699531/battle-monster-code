@@ -127,6 +127,66 @@ func test_menu_progress_change_rejects_mismatched_replay() -> void:
 	assert_false(live.inventory.has("7000"))
 
 
+func test_red_supplement_countdown_stays_synced_with_menu_replay() -> void:
+	var field := FixtureField.new()
+	var menu := FixtureMenu.new()
+	var live: Dictionary = Story.initial_progress(0, 2)
+	live.inventory = {"7018": 2, "7008": 1}
+	field.story = Story.new(FixtureWorld.new(), live, StoryBattle)
+	field.menu_view = menu
+	field.menu_open = true
+	menu.story_progress = field.story.progress.duplicate(true)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var used := Menu.use_item(menu.story_progress, catalog, 7018, -1)
+	var change := MenuProgressChange.new(field.story.progress, catalog)
+	var candidate: Variant = change.evaluate(menu.story_progress,
+		{"kind": "use", "item_id": 7018, "member": -1})
+	assert_true(used.consumed and candidate is Dictionary, "红色道具开启窗口并通过宿主对账")
+	field.story.progress = candidate
+	field._advance_exp_bonus(1.0)
+	assert_eq(menu.story_progress.parameter[Story.EXP_BONUS_KEY],
+		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单副本与活进度共用倒计时结果")
+	var discard := Menu.discard_inventory_item(menu.story_progress, {"id": 7008}, 1)
+	change = MenuProgressChange.new(field.story.progress, catalog)
+	candidate = change.evaluate(menu.story_progress,
+		{"kind": "discard", "item_id": 7008, "count": 1, "category": 0})
+	assert_true(discard.ok and candidate is Dictionary, "计时后其他菜单操作仍能提交")
+	assert_eq(candidate.parameter[Story.EXP_BONUS_KEY],
+		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单操作不会重置加成")
+	field._advance_exp_bonus(Story.EXP_BONUS_MILLISECONDS / 1000.0)
+	assert_eq(menu.story_progress.parameter[Story.EXP_BONUS_KEY], 0, "过期同步到菜单")
+	field.story.dispose()
+	field.free()
+	menu.free()
+
+
+func test_red_supplement_hud_shows_remaining_minutes() -> void:
+	var field: Node = load("res://game/field/runtime/field_runtime/field_runtime.tscn").instantiate()
+	add_child_autofree(field)
+	field._assets = AssetCatalog
+	field._resources = FixtureWorld.new()
+	field.story = Story.new(field._resources, Story.initial_progress(0, 2), StoryBattle)
+	field._prepare_exp_bonus_hud()
+	field.story.progress.parameter[Story.EXP_BONUS_KEY] = Story.EXP_BONUS_MILLISECONDS
+	field._sync_exp_bonus_hud(1)
+	assert_true(field._exp_bonus_hud.visible and field._exp_bonus_icon.texture != null,
+		"加成生效时显示红色道具图标")
+	assert_eq([field._exp_bonus_icon.position, field._exp_bonus_icon.size,
+		field._exp_bonus_minutes.position, field._exp_bonus_minutes.size,
+		field._exp_bonus_minutes.alignment],
+		[Vector2(60, 9), Vector2(30, 30), Vector2(65, 33), Vector2(21, 7),
+			BoxContainer.ALIGNMENT_CENTER],
+		"图标以原版 (75,24) 为中心，分钟数字在 (75,33) 居中")
+	assert_eq(field._exp_bonus_shown_minutes, 60, "一小时显示 60 分钟")
+	field._advance_exp_bonus(60.001)
+	field._sync_exp_bonus_hud(1)
+	assert_eq(field._exp_bonus_shown_minutes, 59, "剩余时间按分钟向上取整")
+	field._advance_exp_bonus(Story.EXP_BONUS_MILLISECONDS / 1000.0)
+	field._sync_exp_bonus_hud(1)
+	assert_false(field._exp_bonus_hud.visible, "加成到期后隐藏图标")
+	field.story.dispose()
+
+
 func test_screen_reports_rejected_purchase() -> void:
 	var menu := FixtureMenu.new()
 	menu.story_progress = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72]}

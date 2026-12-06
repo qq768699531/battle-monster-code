@@ -9,6 +9,9 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
+const SkillSlot = preload("res://game/menu/status/status_skill/status_skill.gd")
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
 ## 记录缺失这四项时的占位：原生直接画记录里的字节，本工程取不到就不伪造数值。
 const BRAIN_UNKNOWN := "--/--"
@@ -23,9 +26,6 @@ const FEEL_UNKNOWN := "--/%d" % ItemEffect.FEEL_MAX
 @export var controller_path := NodePath("..")
 
 var _monster_text: Dictionary = {}
-var _active_width := 0.0
-var _active_scroll: Node2D
-var _active_text := ""
 @onready var nickname_label: Control = $Nickname
 @onready var name_label: Control = $Name
 @onready var attribute_icon: TextureRect = $Vitals/Attribute
@@ -35,8 +35,6 @@ var _active_text := ""
 
 
 func _ready() -> void:
-	_active_scroll = preload("res://engine/ui/scroll_text/scroll_text.tscn").instantiate()
-	$Skills/ActiveClip.add_child(_active_scroll)
 	_monster_text = get_node("/root/AssetCatalog").text_messages("common/item_mon.dat")
 	$Toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
@@ -81,8 +79,41 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	var selected_skill: int = host.selected_party_detail_skill if detail_view else host.selected_status_skill
 	var nickname: Variant = member.get("nickname")
 	var slots: Array[int] = []
+	var skills: Array[Dictionary] = []
+	var passive_slots: Array = host.Menu._member_passive_slots(member)
 	for index in 6:
-		slots.append((0 if index < 2 or args[2] == 1 else 1) if args[2] in [0, 1] else 2)
+		var entry: Array = passive_slots[index]
+		var skill: Dictionary = {}
+		var state := (SkillSlot.State.EMPTY if index < 2 or args[2] == 1 else SkillSlot.State.LOCKED) \
+			if args[2] in [0, 1] else SkillSlot.State.UNKNOWN
+		if int(entry[1]) > 0:
+			var book: ItemDefinition = host.gameplay_catalog.item(
+				ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, int(entry[0])))
+			if book == null:
+				push_error("被动技能 %d 缺少技能书记录" % int(entry[0]))
+				state = SkillSlot.State.UNKNOWN
+			elif book.grade_index not in range(MessageStack.ITEM_GRADE_COLORS.size()):
+				push_error("被动技能 %d 的品级无效" % int(entry[0]))
+				state = SkillSlot.State.UNKNOWN
+			else:
+				state = SkillSlot.State.LEARNED
+				var icon_texture: Texture2D = host._assets.item_icon(book.icon)
+				if icon_texture == null:
+					push_error("被动技能 %d 的图标不可用" % int(entry[0]))
+				skill = {"icon": icon_texture, "level": int(entry[1]), "book": book}
+		slots.append(state)
+		skills.append(skill)
+	var description: String = host._menu_text(151 if slots[selected_skill] == SkillSlot.State.EMPTY else 150) \
+		if slots[selected_skill] != SkillSlot.State.UNKNOWN else "--"
+	if slots[selected_skill] == SkillSlot.State.LEARNED:
+		var selected_book: ItemDefinition = skills[selected_skill].book
+		var skill_name := AssetCatalog.text_message(ItemText.text_source(selected_book.result_name_record),
+			selected_book.result_name_record)
+		var skill_description := AssetCatalog.text_message(
+			ItemText.text_source(selected_book.result_description_record),
+			selected_book.result_description_record)
+		description = "%s[%s]#C6%s" % [
+			MessageStack.ITEM_GRADE_COLORS[selected_book.grade_index], skill_name, skill_description]
 	var grade: Variant = equipment.get("grade_index") if equipment is Dictionary else null
 	var icon: int = host._item_icon_id(int(equipment["id"])) \
 		if equipment is Dictionary and not equipment.is_empty() else -1
@@ -99,8 +130,7 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		"equipment_color": host._native_grade_color(grade, false) if grade is int else null,
 		"equipment_icon": host._assets.item_icon(icon),
 		"slots": slots, "skill_selected": skill_selected, "selected_skill": selected_skill,
-		"skill_description": host._menu_text(151 if slots[selected_skill] == 0 else 150)
-			if slots[selected_skill] != 2 else "--",
+		"skills": skills, "skill_description": description,
 		# `Menu_detailDrawAbil1` 右侧三项与左列 FOOD 都直接取记录里的字段；
 		# EXP 的上限不是记录字段，而是 `Ball_stdEXPS` 按等级重算的 `65 × 等级²`。
 		"metrics": {
@@ -186,17 +216,13 @@ func present_record(species_id: int, level: int, details: Dictionary, presentati
 	var skill_selected: bool = presentation.skill_selected and not equipment_open
 	var selected_skill: int = presentation.selected_skill
 	for index in range(6):
-		var slot: Control = $Skills/Slots.get_child(index)
+		var slot: SkillSlot = $Skills/Slots.get_child(index)
 		var state: int = presentation.slots[index]
-		slot.get_node("Selection").visible = not detail_view and skill_selected and selected_skill == index
-		slot.get_node("CompactSelection").visible = detail_view and skill_selected and selected_skill == index
-		slot.get_node("EmptyBook").visible = state == 0
-		slot.get_node("Lock").visible = state == 1
-		slot.get_node("Unknown").visible = state == 2
-	$Skills/Description.text = ""
-	if skill_selected:
-		$Skills/Description.text = presentation.skill_description
-	$Skills.tooltip_text = "被动技能槽未记录" if presentation.slots.has(2) else ""
+		var skill: Dictionary = presentation.skills[index]
+		slot.present(state, skill_selected and selected_skill == index, detail_view,
+			skill.get("icon"), int(skill.get("level", 0)))
+	$Skills/Description.present(presentation.skill_description if skill_selected else "")
+	$Skills.tooltip_text = "被动技能槽未记录" if presentation.slots.has(SkillSlot.State.UNKNOWN) else ""
 
 
 func present_empty() -> void:
@@ -212,17 +238,13 @@ func present_empty() -> void:
 	_present_metric($Experience, null, "0/0")
 	_present_metric($Feel, null, "0/999")
 	$Stats.tooltip_text = ""
-	_active_text = ""
 	$Skills/Arrow.hide()
 	$Skills/ActiveClip.hide()
-	$Skills/Description.text = ""
+	$Skills/ActiveClip.present("")
+	$Skills/Description.present("")
 	$Skills.tooltip_text = ""
-	for slot: Control in $Skills/Slots.get_children():
-		slot.get_node("Selection").hide()
-		slot.get_node("CompactSelection").hide()
-		slot.get_node("EmptyBook").show()
-		slot.get_node("Lock").hide()
-		slot.get_node("Unknown").hide()
+	for slot: SkillSlot in $Skills/Slots.get_children():
+		slot.present(SkillSlot.State.EMPTY, false, detail_view)
 	_present_mode()
 	$Equipment/Empty.show()
 	$Equipment/Empty.text = host._menu_text(149)
@@ -275,22 +297,10 @@ func _present_vital(vital: Control, current: Variant, maximum: Variant, ratio: b
 
 
 func _present_active(source: String) -> void:
-	if source == _active_text:
-		return
-	_active_text = source
 	var parts := source.split("/", true, 1)
 	var title: String = "[%s]" % parts[0] if not source.is_empty() else "--"
 	var text := title + (parts[1] if parts.size() > 1 else "")
-	var label: Control = $Skills/ActiveClip/Text
+	var label: Control = $Skills/ActiveClip
 	var markup := "[color=#%s]%s[/color][color=#%s]%s[/color]" % [
-		label.color.to_html(false), title, Color.WHITE.to_html(false), text.substr(title.length())]
-	var layout := TextLayout.layout(markup, label.theme.default_font, label.theme.default_font_size)
-	if not layout.error.is_empty():
-		push_error(layout.error)
-		return
-	_active_width = layout.lines[0].width
-	for node in [$Skills/ActiveClip/Text, $Skills/ActiveClip/Repeat]:
-		node.text = text
-		node.set_line(layout.lines[0])
-	_active_scroll.configure($Skills/ActiveClip/Text, $Skills/ActiveClip/Repeat,
-		_active_width, $Skills/ActiveClip.size.x - 1, 10.0)
+		label.default_color.to_html(false), title, Color.WHITE.to_html(false), text.substr(title.length())]
+	label.present(markup)

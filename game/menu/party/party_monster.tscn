@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_skill/status_skill_compact.tscn" id="skill"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrolling_label/scrolling_label.tscn" id="scroll_label"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item"]
@@ -427,24 +428,13 @@ offset_right = 102.0
 offset_bottom = 13.0
 mouse_filter = 2
 texture = SubResource("Arrow")
-[node name="ActiveClip" type="Control" parent="Skills"]
-clip_contents = true
+[node name="ActiveClip" parent="Skills" instance=ExtResource("scroll_label")]
 offset_left = 104.0
-offset_top = 3.0
+offset_top = 5.0
 offset_right = 206.0
-offset_bottom = 16.0
-mouse_filter = 2
-[node name="Text" parent="Skills/ActiveClip" instance=ExtResource("label")]
-offset_top = 2.0
-offset_right = 102.0
-offset_bottom = 12.0
-text = "--"
-color = Color(0.94117647, 0.56470588, 0.3137254, 1)
-[node name="Repeat" parent="Skills/ActiveClip" instance=ExtResource("label")]
-visible = false
-offset_top = 2.0
-offset_right = 102.0
-offset_bottom = 12.0
+offset_bottom = 15.0
+default_color = Color(0.94117647, 0.56470588, 0.3137254, 1)
+scroll_gap = 10.0
 [node name="Slots" type="HBoxContainer" parent="Skills"]
 offset_left = 10.0
 offset_top = 19.0
@@ -464,9 +454,8 @@ custom_minimum_size = Vector2(22, 22)
 custom_minimum_size = Vector2(22, 22)
 [node name="Skill5" parent="Skills/Slots" instance=ExtResource("skill")]
 custom_minimum_size = Vector2(22, 22)
-[node name="Description" parent="Skills" instance=ExtResource("label")]
+[node name="Description" parent="Skills" instance=ExtResource("scroll_label")]
 visible = false
-clip_contents = true
 offset_left = 5.0
 offset_top = 50.0
 offset_right = 207.0

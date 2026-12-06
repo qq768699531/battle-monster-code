@@ -65,15 +65,16 @@ texture_filter = 1
 [node name="Icon" parent="ExpBonus" instance=ExtResource("exp_icon")]
 offset_left = 60.0
 offset_top = 9.0
-offset_right = 76.0
-offset_bottom = 25.0
+offset_right = 90.0
+offset_bottom = 39.0
 
 [node name="Minutes" parent="ExpBonus" instance=ExtResource("num_top")]
-offset_left = 61.0
+offset_left = 65.0
 offset_top = 33.0
-offset_right = 81.0
+offset_right = 86.0
 offset_bottom = 40.0
 texture = SubResource("Atlas_exp_digits")
+alignment = 1
 
 [node name="Minimap" parent="." instance=ExtResource("9")]
 z_index = 98

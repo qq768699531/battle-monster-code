@@ -299,8 +299,7 @@ func _present(text: String, form: Form, selected: int) -> void:
 	_neutral = false
 	_body = text
 	_selected = 1 if selected != 0 else 0
-	var styled := TextMarkup.to_markup(text)
-	var lines: Array[String] = TextLayout.wrap_text(styled, width - ConfirmLayout.WRAP_INSET,
+	var lines: Array[String] = TextLayout.wrap_text(text, width - ConfirmLayout.WRAP_INSET,
 		UI_THEME.default_font, UI_THEME.default_font_size)
 	# 带段色的行交给 `native_label` 画彩色字形，其余行走原来的 `Plain` 标签；两边都不再自己扫控制码。
 	var plain_lines: Array[String] = []

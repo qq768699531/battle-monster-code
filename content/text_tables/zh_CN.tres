@@ -1168,7 +1168,7 @@ messages = {
 [&"", &"common/msg.fxt:501"]: [&"没有可初始化的主人公能力值."],
 [&"", &"common/msg.fxt:502"]: [&"已去除被动技能."],
 [&"", &"common/msg.fxt:503"]: [&"没有要去除的被动技能."],
-[&"", &"common/msg.fxt:504"]: [&"[color=#FFFFFF]%s[ %s ] 合成完毕.[/color]"],
+[&"", &"common/msg.fxt:504"]: [&"[color=#FFFFFF]%s[ %s ]%s 合成完毕.[/color]"],
 [&"", &"common/msg.fxt:505"]: [&"有相同的被动技能了."],
 [&"", &"common/msg.fxt:506"]: [&"材料不足."],
 [&"", &"common/msg.fxt:507"]: [&"空余被动技能格不足."],

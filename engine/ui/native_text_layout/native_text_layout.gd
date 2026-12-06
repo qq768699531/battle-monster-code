@@ -1,9 +1,10 @@
 extends RefCounted
 ## 原生文字排版：按原版文字单元宽高计算换行与逐字形位置。
 ##
-## 换行直接来自正文的 `\n`，颜色用正文内联的 `[color=#RRGGBB]…[/color]` 标记表示，
-## 与文字一起保存在翻译资源中，不再依赖原版控制码导出表。
+## 换行直接来自正文的 `\n`。原版颜色控制码由 NativeTextMarkup 统一转换，
+## 与内联 `[color=#RRGGBB]…[/color]` 标记共用排版和测宽。
 
+const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const SPACE_WIDTH := 6.0
 const SINGLE_BYTE_WIDTH := 6.0
 const DOUBLE_BYTE_WIDTH := 10.0
@@ -37,12 +38,20 @@ static func single_line_position(font: Font, text: String, at: Vector2, anchor: 
 
 ## 原生 `JC_fntGetSPACE`／`JC_fntDrawText:284-289` 量宽时跳过控制码；
 ## 颜色标记不占宽度，跨行时闭合并在下一行重新打开颜色。
-static func wrap_text(text: String, width: float, font: Font, font_size: int) -> Array[String]:
+static func wrap_text(text: String, width: float, font: Font, font_size: int,
+		default_color: Color = Color.WHITE) -> Array[String]:
 	var lines: Array[String] = []
-	for paragraph: String in text.split("\n", true):
-		var line := ""
+	var source := text
+	var validation := _strip_color_markup(text)
+	if not validation.error.is_empty():
+		push_error(validation.error)
+		return lines
+	if text.contains(TextMarkup.COLOR_CODE_PREFIX) or text.contains(TextMarkup.PALETTE_CODE_PREFIX):
+		source = TextMarkup.to_markup(text, default_color)
+	var open := ""
+	for paragraph: String in source.split("\n", true):
+		var line := open
 		var visible := ""
-		var open := ""
 		var cursor := 0
 		while cursor < paragraph.length():
 			var token := markup_token_at(paragraph, cursor)
@@ -60,7 +69,7 @@ static func wrap_text(text: String, width: float, font: Font, font_size: int) ->
 			line += character
 			visible += character
 			cursor += 1
-		lines.append(line)
+		lines.append(line if open.is_empty() else line + COLOR_SPAN_CLOSE)
 	return lines
 
 
@@ -85,6 +94,9 @@ static func markup_token_at(text: String, cursor: int) -> String:
 ## 让排版侧照常报错而不是在这里吞掉。
 static func plain_text(text: String) -> String:
 	var styled := _strip_color_markup(text)
+	if styled.error.is_empty() and (text.contains(TextMarkup.COLOR_CODE_PREFIX) or \
+			text.contains(TextMarkup.PALETTE_CODE_PREFIX)):
+		styled = _strip_color_markup(TextMarkup.to_markup(text))
 	return text if not styled.error.is_empty() else String(styled.text)
 
 
@@ -95,6 +107,10 @@ static func layout(text: String, font: Font, font_size: int,
 	var styled := _strip_color_markup(text)
 	if not styled.error.is_empty():
 		return styled
+	if text.contains(TextMarkup.COLOR_CODE_PREFIX) or text.contains(TextMarkup.PALETTE_CODE_PREFIX):
+		styled = _strip_color_markup(TextMarkup.to_markup(text, default_color))
+		if not styled.error.is_empty():
+			return styled
 	var plain: String = styled.text
 	var colors_at: Dictionary = styled.colors_at
 	var lines: Array[Dictionary] = []

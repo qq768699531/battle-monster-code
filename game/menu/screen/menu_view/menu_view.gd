@@ -17,6 +17,7 @@ signal touch_key_pressed(key: int)
 signal mastery_change_requested
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
@@ -753,6 +754,11 @@ func _sync_item_target_window() -> void:
 		_pages.item_target.close_target()
 
 
+## 倒计时由野外宿主持有；菜单副本必须同步剩余时间，才能与宿主重放结果对账。
+func sync_exp_bonus_remaining(remaining: int) -> void:
+	story_progress["parameter"][Story.EXP_BONUS_KEY] = remaining
+
+
 func open_selected_item_actions() -> bool:
 	if item_discard_open or item_target_open or _selected_inventory_item().is_empty():
 		return false
@@ -906,15 +912,24 @@ func _confirm_item_mix() -> bool:
 		notice = "道具已不可用。"
 		_render_content()
 		return false
-	var result := Menu.mix_item(story_progress, item, selected_party_member_index)
-	notice = _menu_text(int(result["message_id"])) if result.has("message_id") \
-		else str(result.get("error", "道具合成失败"))
+	var result := Menu.mix_item(story_progress, item, selected_party_member_index, gameplay_catalog)
 	if not result.get("ok", false):
+		notice = _menu_text(int(result["message_id"])) if result.has("message_id") \
+			else str(result.get("error", "道具合成失败"))
 		_render_content()
 		return false
 	last_progress_operation = {"kind": "mix", "item_id": int(item.id),
 		"member": selected_party_member_index, "category": selected_bag_category}
+	_progress_change_rejected = false
 	progress_changed.emit(story_progress.duplicate(true))
+	if _progress_change_rejected:
+		_render_content()
+		return false
+	notice = ""
+	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
+		MessageStack.push_item_mix(int(item.id))
+	else:
+		notice = _menu_text(int(result["message_id"]))
 	_render_content()
 	return true
 

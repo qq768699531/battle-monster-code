@@ -47,22 +47,54 @@ const QUEST_ICON := 148
 const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
 ## 获得道具（`Item_stdAddEx`）：调用方只给编号与数量，名称、图标、品级从资源目录解析。
 static func push_item(item_id: int, count: int = 1) -> bool:
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null:
-		push_error("消息提示栈：玩法目录不可用，无法解析道具 %d" % item_id)
-		return false
-	var record: ItemDefinition = catalog.item(item_id)
+	var record := _item_record(item_id)
 	if record == null:
-		push_error("消息提示栈：道具 %d 不存在" % item_id)
 		return false
 	var item_name := ItemText.display_name(AssetCatalog, record)
 	if item_name.is_empty():
 		push_error("消息提示栈：道具 %d 没有名称" % item_id)
 		return false
-	var color := ""
-	if record.grade_index >= 0 and record.grade_index < ITEM_GRADE_COLORS.size():
-		color = ITEM_GRADE_COLORS[record.grade_index]
+	var color: Variant = _item_grade_color(record)
+	if color == null:
+		return false
 	return say_record_icon(record.icon, Msg.Id.ITEM_OBTAINED, [color, item_name, count])
+
+
+## `Ball_stdUseEx` 返回 31：技能结果名按书的品级着色，不显示道具图标。
+static func push_item_mix(item_id: int) -> bool:
+	var record := _item_record(item_id)
+	if record == null:
+		return false
+	var key := record.result_name_record
+	if key.is_empty():
+		push_error("消息提示栈：技能书 %d 没有结果名称" % item_id)
+		return false
+	var item_name := str(AssetCatalog.text_message(ItemText.text_source(key), key))
+	if item_name.is_empty():
+		push_error("消息提示栈：技能书 %d 没有结果名称" % item_id)
+		return false
+	var color: Variant = _item_grade_color(record)
+	if color == null:
+		return false
+	return say_record(Msg.Id.ITEM_MIX_DONE, [color, item_name, "#C0"])
+
+
+static func _item_record(item_id: int) -> ItemDefinition:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null:
+		push_error("消息提示栈：玩法目录不可用，无法解析道具 %d" % item_id)
+		return null
+	var record: ItemDefinition = catalog.item(item_id)
+	if record == null:
+		push_error("消息提示栈：道具 %d 不存在" % item_id)
+	return record
+
+
+static func _item_grade_color(record: ItemDefinition) -> Variant:
+	if record.grade_index >= 0 and record.grade_index < ITEM_GRADE_COLORS.size():
+		return ITEM_GRADE_COLORS[record.grade_index]
+	push_error("消息提示栈：道具 %d 的品级无效" % record.id)
+	return null
 
 
 ## 获得伪道具（经验／金币）：无图标、无品级色。

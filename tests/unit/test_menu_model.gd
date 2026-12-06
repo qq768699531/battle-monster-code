@@ -272,6 +272,7 @@ func _run() -> void:
 	var book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 1),
 		"type": ItemKind.Kind.SKILL_BOOK, "index": 1,
 		"detail_slots": [0, 0x0201, 0x0002]}
+	var mix_catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var book_progress := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}],
 		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
 	assert_true(Menu.item_actions(book) == [Menu.ITEM_ACTION_MIX, Menu.ITEM_ACTION_DISCARD]
@@ -279,10 +280,10 @@ func _run() -> void:
 		and not Menu.material_recipe_possible({"inventory": {"3001": 1}}, book),
 		"skill books offer 合成 and check the recorded material counts")
 	var short_funds := Menu.mix_item({"partyOrder": [0], "monsters": [{}],
-		"parameter": {"moneyBalance": 199}}, book, 0)
+		"parameter": {"moneyBalance": 199}}, book, 0, mix_catalog)
 	# 原生 `Menu_Item_mKeyPressed` 的 0xA 先 `Param_moneySET(-200)` 再 `Ball_stdUseEx`：
 	# 成功写进首个空被动槽（返回码 31），材料按 detail[1]／[2] 各扣一次。
-	var mixed := Menu.mix_item(book_progress, book, 0)
+	var mixed := Menu.mix_item(book_progress, book, 0, mix_catalog)
 	assert_true(short_funds.get("message_id") == Msg.Id.SHOP_NOT_ENOUGH_MONEY
 		and mixed.get("code") == ItemEffect.Code.MIX_DONE
 		and int(mixed["slot"]) == 0
@@ -294,41 +295,43 @@ func _run() -> void:
 	var mix_source := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}],
 		"inventory": {"3001": 2, "4001": 1}, "parameter": {"moneyBalance": 500}}
 	var mix_direct := mix_source.duplicate(true)
-	Menu.mix_item(mix_direct, book, 0)
+	Menu.mix_item(mix_direct, book, 0, use_catalog)
 	var mix_replay := Menu.replay_operation(mix_source, use_catalog,
 		{"kind": "mix", "item_id": 4001, "member": 0, "category": 3})
 	assert_true(mix_replay.get("ok", false) and mix_replay.progress == mix_direct,
 		"replay_operation reproduces the mix fee, materials and passive slot")
-	var again := Menu.mix_item(book_progress, book, 0)
+	book_progress.monsters[0]["passiveSlots"] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	var again := Menu.mix_item(book_progress, book, 0, mix_catalog)
+	assert_eq(book_progress.monsters[0].passiveSlots[0], [0, 0], "材料不足时不写入技能")
 	assert_true(again.get("code") == ItemEffect.Code.MIX_NO_MATERIAL,
 		"spent materials make the second mix report 33")
 	var duplicate := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
-	var repeated := Menu.mix_item(duplicate, book, 0)
+	var repeated := Menu.mix_item(duplicate, book, 0, mix_catalog)
 	assert_true(repeated.get("code") == ItemEffect.Code.MIX_DUPLICATE
 		and int(duplicate.parameter.moneyBalance) == 300
 		and int(duplicate.inventory["3001"]) == 2,
 		"an already known passive reports 32, still charges the fee, keeps the materials")
 	var occupied := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
-		"passiveSlots": [[2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1]]}],
+		"passiveSlots": [[3, 1], [6, 1], [9, 1], [12, 1], [15, 1], [18, 1]]}],
 		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
-	var full := Menu.mix_item(occupied, book, 0)
+	var full := Menu.mix_item(occupied, book, 0, mix_catalog)
 	assert_true(full.get("code") == ItemEffect.Code.MIX_NO_SLOT
 		and int(occupied.parameter.moneyBalance) == 300,
 		"six occupied slots report 34 after the fee")
 	var slots_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
-		"passiveSlots": [[10, 1], [11, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}],
+		"passiveSlots": [[3, 1], [6, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"inventory": {}, "parameter": {"moneyBalance": 1000}}
-	var no_recipe_book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 12),
-		"type": ItemKind.Kind.SKILL_BOOK, "index": 12, "detail_slots": [0, 0, 0]}
-	assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0).code, ItemEffect.Code.MIX_NO_SLOT,
+	var no_recipe_book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 9),
+		"type": ItemKind.Kind.SKILL_BOOK, "index": 9, "detail_slots": [0, 0, 0]}
+	assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0, mix_catalog).code, ItemEffect.Code.MIX_NO_SLOT,
 		"unevolved monsters cannot use locked slots")
 	slots_progress.monsters[0].nativeArguments[2] = 1
 	for slot in range(2, 6):
-		no_recipe_book.index = 10 + slot
-		no_recipe_book.id = ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 10 + slot)
-		assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0).slot, slot,
+		no_recipe_book.index = (slot + 1) * 3
+		no_recipe_book.id = ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, no_recipe_book.index)
+		assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0, mix_catalog).slot, slot,
 			"awakening opens each of the remaining passive slots")
 
 	# 第 1 组 19–24：属性技能上升卡。原生先按 kind 核卡属性，再把 0–5 槽里 1–8 级的

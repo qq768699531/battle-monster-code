@@ -449,7 +449,7 @@ func support_error() -> String:
 func use_item(item: Dictionary, target: int) -> Dictionary:
 	if target < 3 or target >= balls.size() or balls[target].is_empty():
 		return {"ok": false, "error": "道具目标不是场上的我方对象"}
-	return ItemEffect.apply(balls[target], item, _awaken)
+	return ItemEffect.apply(balls[target], item, _awaken, {"catalog": catalog})
 
 
 ## 只在实际战斗觉醒时发事件；菜单预演也调用 awaken_ball，但不能由预演入队。
