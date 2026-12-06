@@ -904,8 +904,7 @@ func confirm_item_target() -> bool:
 	return _confirm_item_mix()
 
 
-## 原生 `Menu_Item_mKeyPressed` 的 quest_layer 10：先查余额（199 以下 79 且不扣钱），
-## 再扣 200 并走 `Ball_stdUseEx` 的第 4 组分支。成功后仍留在二级窗（原生不改 layer）。
+## quest_layer 10：先扣费再合成，技能书耗尽时提示无法使用，二级窗保持打开。
 func _confirm_item_mix() -> bool:
 	var item := item_target_item
 	if item.is_empty():
@@ -931,7 +930,7 @@ func _confirm_item_mix() -> bool:
 	else:
 		notice = _menu_text(int(result["message_id"]))
 	_render_content()
-	return true
+	return int(result["code"]) != ItemEffect.Code.FAILED
 
 
 func cancel_item_target() -> void:

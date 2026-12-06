@@ -768,6 +768,10 @@ static func replay_operation(progress: Dictionary, catalog: GameplayData,
 		return {"ok": bool(bought.get("ok", false)), "progress": candidate, "result": bought}
 	var category := int(operation.get("category", ItemInventoryRules.Bag.ITEMS))
 	var row := _inventory_row(candidate, catalog, item_id, category)
+	if row.is_empty() and kind == "mix" and category == ItemInventoryRules.Bag.SKILL_BOOKS:
+		var record: ItemDefinition = catalog.item(item_id)
+		if record != null and record.type == ItemKind.Kind.SKILL_BOOK:
+			row = item_row(record)
 	if row.is_empty():
 		return {"ok": false, "progress": candidate, "result": {"error": "背包中没有该道具"}}
 	if kind == "mix":
@@ -924,23 +928,35 @@ static func material_recipe_possible(progress: Dictionary, item: Dictionary) -> 
 
 
 ## 技能书「合成」的成员确认（`Menu_Item_mKeyPressed` 的 `quest_layer == 10` 分支）：
-## 原生先查余额（`money_balance <= 0xC7` 即 199 时 `Game_infoInit` 报 `msg 79` 且**不**扣钱），
-## 再 `Param_moneySET(-200)`，最后 `Ball_stdUseEx(ball, 0, record)`。材料够不够在选动作那一步
-## 已经查过（`Menu_Item_Mix_IsPossible`），原生这里不再查。
+## 原生先查余额并扣费，再调用 `Ball_stdUseEx`；即使技能书已用完也会扣费并提示无法使用。
+## 材料够不够在选动作那一步已查过，确认时原生仍会再次核对。
 static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 		catalog: GameplayData) -> Dictionary:
 	var monsters: Variant = SaveData.monsters(progress)
 	if not monsters is Array or member_index < 0 or member_index >= monsters.size() or \
 			not monsters[member_index] is Dictionary:
 		return {"ok": false, "error": "此精灵不在当前队伍中"}
+	if not ItemEffect.supports(item):
+		return {"ok": false, "error": MIX_UNSUPPORTED}
+	var inventory: Variant = progress.get("inventory")
+	if not inventory is Dictionary:
+		return {"ok": false, "error": "背包数据不可用"}
+	var inventory_key := ""
+	for key: Variant in inventory:
+		if not key is String or not key.is_valid_int() or int(key) != int(item["id"]):
+			continue
+		if not inventory[key] is int or inventory[key] <= 0 or not inventory_key.is_empty():
+			return {"ok": false, "error": "道具数量不可用"}
+		inventory_key = key
 	var parameter: Variant = progress.get("parameter")
 	var balance: Variant = parameter.get("moneyBalance") if parameter is Dictionary else null
 	if not balance is int:
 		return {"ok": false, "error": "当前进度未记录金币余额"}
 	if balance < MIX_FEE:
 		return {"ok": false, "error": "金币不足", "message_id": Msg.Id.SHOP_NOT_ENOUGH_MONEY}
-	if not ItemEffect.supports(item):
-		return {"ok": false, "error": MIX_UNSUPPORTED}
+	if inventory_key.is_empty():
+		parameter["moneyBalance"] = balance - MIX_FEE
+		return {"ok": true, "code": ItemEffect.Code.FAILED, "message_id": Msg.Id.ITEM_UNUSABLE}
 	# 原生 `Menu_Item_mKeyPressed:0xA`：`Param_moneySET(-200)` 紧在 `Ball_stdUseEx` 之前，
 	# 所以「重复被动(32)／空槽不足(34)」是先付钱再报；材料在 `Ball_stdUse:140-166` 里再核一次（33）。
 	var member: Dictionary = monsters[member_index]
@@ -959,6 +975,9 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 				"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
 		member["passiveSlots"] = passive_slots
 		_deduct_mix_materials(progress, item)
+		inventory[inventory_key] -= 1
+		if inventory[inventory_key] == 0:
+			inventory.erase(inventory_key)
 	return {"ok": true, "code": int(result["code"]), "slot": int(result.get("slot", -1)),
 		"message_id": ItemEffect.message_id(int(result["code"]))}
 

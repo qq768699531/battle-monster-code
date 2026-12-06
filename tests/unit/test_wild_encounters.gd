@@ -128,7 +128,7 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	if catalog.passive(enemy_skill) == null:
 		catalog.passives.append(Fixtures.passive({"id": enemy_skill, "effect": 1, "base": 10}))
 	story.progress.parameter["moneyBalance"] = 400
-	story.progress["inventory"] = {}
+	story.progress["inventory"] = {"4180": 1, "4181": 1}
 	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 10, 0, -1, 0],
 		"nickname": 0, "hp": 40, "sp": 1, "experience": 0}]
 	story.progress.partyOrder = [0]

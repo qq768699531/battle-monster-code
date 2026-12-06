@@ -402,6 +402,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	assert_eq(detail.monster.get_node("Skills/ActiveClip").line.text, "--", "主动技能缺失时保留占位文字")
 	menu.party_details_open = false
 	assert_eq(progress.parameter.moneyBalance, 300, "合成扣除金币")
+	assert_false(progress.inventory.has("4001"), "成功合成后消耗最后一本技能书")
 	assert_true(menu.item_target_open, "合成后保留精灵选择窗")
 	var definition: ItemDefinition = catalog.item(4001)
 	var skill_name := AssetCatalog.text_message(ItemText.text_source(definition.result_name_record),
@@ -409,12 +410,15 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DONE) % [
 		MessageStack.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
 		"成功消息按书的品级和技能名格式化")
-	assert_true(menu.confirm_item_target(), "重复尝试仍按原版扣费并留在选择窗")
+	var before_retry: Dictionary = progress.duplicate(true)
+	assert_false(menu.confirm_item_target(), "用完后不能继续合成")
 	MessageStack.active = previous
-	assert_eq(stack.last.back(), [-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DUPLICATE)],
-		"即使材料用完，同类型技能仍先提示重复")
+	assert_eq(stack.last.back(), [-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_UNUSABLE)],
+		"技能书用完后提示无法使用")
 	assert_eq(progress.monsters[0].passiveSlots[0], [1, 1], "重复尝试不改变技能")
-	assert_eq(progress.parameter.moneyBalance, 100, "重复尝试保留原版先扣费规则")
+	assert_eq(progress.parameter.moneyBalance, 100, "技能书耗尽仍按原版先扣费")
+	assert_eq(MenuProgressChange.new(before_retry, catalog).evaluate(progress, menu.take_progress_operation()),
+		progress, "技能书耗尽时的扣费可回放并写入活进度")
 	assert_true(menu.item_target_open, "重复提示不关闭选择窗")
 
 
@@ -424,21 +428,21 @@ func test_skill_book_rejects_other_rarities_of_same_effect() -> void:
 		for selected_id in [0, 1, 2]:
 			var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 				"passiveSlots": [[existing_id, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-				"inventory": {}, "parameter": {"moneyBalance": 200}}
+				"inventory": {str(4000 + selected_id): 1}, "parameter": {"moneyBalance": 200}}
 			var result := Menu.mix_item(progress, Menu.item_row(catalog.item(4000 + selected_id)),
 				0, catalog)
 			assert_eq(result.code, ItemEffect.Code.MIX_DUPLICATE, "不同稀有度的同类技能不能共存")
 			assert_eq(progress.monsters[0].passiveSlots[0], [existing_id, 1], "原技能保持不变")
 	var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"inventory": {}, "parameter": {"moneyBalance": 200}}
+		"inventory": {"4003": 1}, "parameter": {"moneyBalance": 200}}
 	var distinct := Menu.item_row(catalog.item(4003))
 	distinct.detail_slots = [0, 0, 0]
 	assert_eq(Menu.mix_item(progress, distinct, 0, catalog).code, ItemEffect.Code.MIX_DONE,
 		"不同类型技能可合成到空槽")
 	var down := {"monsters": [{"hp": 0, "nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"inventory": {}, "parameter": {"moneyBalance": 200}}
+		"inventory": {"4000": 1, "4003": 1}, "parameter": {"moneyBalance": 200}}
 	assert_eq(Menu.mix_item(down, distinct, 0, catalog).code, ItemEffect.Code.TARGET_DOWN,
 		"倒下的精灵不能合成")
 	assert_eq(down.parameter.moneyBalance, 0, "倒下时仍按原版先扣费")

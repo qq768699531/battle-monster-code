@@ -274,13 +274,13 @@ func _run() -> void:
 		"detail_slots": [0, 0x0201, 0x0002]}
 	var mix_catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var book_progress := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}],
-		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
+		"inventory": {"3001": 2, "4001": 2}, "parameter": {"moneyBalance": 500}}
 	assert_true(Menu.item_actions(book) == [Menu.ITEM_ACTION_MIX, Menu.ITEM_ACTION_DISCARD]
 		and Menu.material_recipe_possible(book_progress, book)
 		and not Menu.material_recipe_possible({"inventory": {"3001": 1}}, book),
 		"skill books offer 合成 and check the recorded material counts")
 	var short_funds := Menu.mix_item({"partyOrder": [0], "monsters": [{}],
-		"parameter": {"moneyBalance": 199}}, book, 0, mix_catalog)
+		"inventory": {"4001": 1}, "parameter": {"moneyBalance": 199}}, book, 0, mix_catalog)
 	# 原生 `Menu_Item_mKeyPressed` 的 0xA 先 `Param_moneySET(-200)` 再 `Ball_stdUseEx`：
 	# 成功写进首个空被动槽（返回码 31），材料按 detail[1]／[2] 各扣一次。
 	var mixed := Menu.mix_item(book_progress, book, 0, mix_catalog)
@@ -289,8 +289,9 @@ func _run() -> void:
 		and int(mixed["slot"]) == 0
 		and int(book_progress.parameter.moneyBalance) == 300
 		and not book_progress.inventory.has("3001")
+		and int(book_progress.inventory["4001"]) == 1
 		and book_progress.monsters[0]["passiveSlots"][0] == [1, 1],
-		"mix charges 200 first, then writes the passive into slot 0 and consumes the materials")
+		"mix charges 200, writes the passive and consumes materials and one book")
 	# 宿主回放合成：同一份活存档重做扣钱、扣料与写被动，快照必须逐字段相同。
 	var mix_source := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}],
 		"inventory": {"3001": 2, "4001": 1}, "parameter": {"moneyBalance": 500}}
@@ -300,29 +301,40 @@ func _run() -> void:
 		{"kind": "mix", "item_id": 4001, "member": 0, "category": 3})
 	assert_true(mix_replay.get("ok", false) and mix_replay.progress == mix_direct,
 		"replay_operation reproduces the mix fee, materials and passive slot")
+	var missing_book := mix_direct.duplicate(true)
+	var unavailable := Menu.mix_item(missing_book, book, 0, use_catalog)
+	assert_eq([unavailable.code, unavailable.message_id, missing_book.parameter.moneyBalance],
+		[ItemEffect.Code.FAILED, Msg.Id.ITEM_UNUSABLE, 100], "书已用完时按原版先扣费再提示")
+	var missing_replay := Menu.replay_operation(mix_direct, use_catalog,
+		{"kind": "mix", "item_id": 4001, "member": 0, "category": 3})
+	assert_eq(missing_replay.progress, missing_book, "书已耗尽时的扣费也可重放")
+	assert_eq(Menu.mix_item(missing_book, book, 0, use_catalog).message_id,
+		Msg.Id.SHOP_NOT_ENOUGH_MONEY, "金币不足时原版优先提示金币不足")
 	book_progress.monsters[0]["passiveSlots"] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 	var again := Menu.mix_item(book_progress, book, 0, mix_catalog)
 	assert_eq(book_progress.monsters[0].passiveSlots[0], [0, 0], "材料不足时不写入技能")
 	assert_true(again.get("code") == ItemEffect.Code.MIX_NO_MATERIAL,
 		"spent materials make the second mix report 33")
+	assert_eq(book_progress.inventory["4001"], 1, "材料不足时不消耗技能书")
 	var duplicate := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
+		"inventory": {"3001": 2, "4001": 1}, "parameter": {"moneyBalance": 500}}
 	var repeated := Menu.mix_item(duplicate, book, 0, mix_catalog)
 	assert_true(repeated.get("code") == ItemEffect.Code.MIX_DUPLICATE
 		and int(duplicate.parameter.moneyBalance) == 300
-		and int(duplicate.inventory["3001"]) == 2,
-		"an already known passive reports 32, still charges the fee, keeps the materials")
+		and int(duplicate.inventory["3001"]) == 2 and int(duplicate.inventory["4001"]) == 1,
+		"an already known passive charges the fee but keeps the materials and book")
 	var occupied := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[3, 1], [6, 1], [9, 1], [12, 1], [15, 1], [18, 1]]}],
-		"inventory": {"3001": 2}, "parameter": {"moneyBalance": 500}}
+		"inventory": {"3001": 2, "4001": 1}, "parameter": {"moneyBalance": 500}}
 	var full := Menu.mix_item(occupied, book, 0, mix_catalog)
 	assert_true(full.get("code") == ItemEffect.Code.MIX_NO_SLOT
 		and int(occupied.parameter.moneyBalance) == 300,
 		"six occupied slots report 34 after the fee")
 	var slots_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[3, 1], [6, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"inventory": {}, "parameter": {"moneyBalance": 1000}}
+		"inventory": {"4009": 1, "4012": 1, "4015": 1, "4018": 1},
+		"parameter": {"moneyBalance": 1000}}
 	var no_recipe_book := {"id": ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 9),
 		"type": ItemKind.Kind.SKILL_BOOK, "index": 9, "detail_slots": [0, 0, 0]}
 	assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0, mix_catalog).code, ItemEffect.Code.MIX_NO_SLOT,
