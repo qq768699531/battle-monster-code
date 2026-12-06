@@ -270,7 +270,7 @@ func test_offer_grid_capacity_is_the_offer_count() -> void:
 	grid.set_rows(3)
 	grid.bind(screen._offers, screen._capacity(), func(_entry: Variant, _index: int) -> Dictionary:
 		return {})
-	assert_eq([grid.capacity, grid._navigable(), screen._offers.size()], [36, 36, 36],
-		"新增两个道具后货架共 36 件")
-	grid.set_cursor(35)
-	assert_eq(grid.cursor, 35, "光标能停在最后一格")
+	assert_eq([grid.capacity, grid._navigable(), screen._offers.size()], [39, 42, 39],
+		"货架有 39 件商品，最后一行保留空格")
+	grid.set_cursor(38)
+	assert_eq(grid.cursor, 38, "光标能停在最后一件商品")

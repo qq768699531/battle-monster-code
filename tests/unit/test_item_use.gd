@@ -296,6 +296,118 @@ func test_level_supplements_catalog_and_replay() -> void:
 	assert_eq(live, capped, "满级不消耗道具或改变进度")
 
 
+func test_growth_supplements_catalog_effects_and_replay() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7026": 1, "7027": 1, "7028": 1}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 37, "hp": 1, "sp": 1, "feel": 0, "food": 100,
+		"brainCurrent": 4, "brainLimit": 5}]
+	progress.partyOrder = [0]
+	progress.guildCode = 90
+	progress.parameter.development.growth = [1, 99, 7, 1, 1, 1]
+	progress.parameter.development.masteryExperience = [0, 50, 123, 0, 0, 0]
+	var names := ["黄色爱之补充", "青色爱之补充", "蓝色爱之补充"]
+	var original: Image = AssetCatalog.item_icon(catalog.item(7018).icon).get_image()
+	for id in [7026, 7027, 7028]:
+		var item: ItemDefinition = catalog.item(id)
+		assert_not_null(item)
+		assert_true(ItemEffect.supports(_item(ItemKind.Kind.GROUP_7, id - 7000)))
+		assert_eq(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, id - 7000)), id == 7027)
+		assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, id - 7000)).error,
+			ItemEffect.item_text("menu_only"), "战斗中不可使用")
+		assert_eq(ItemText.display_name(AssetCatalog, item), names[id - 7026])
+		assert_false(Menu.native_item_explanation(Menu.item_row(item), Callable()).is_empty())
+		assert_true(Menu.native_network_offers().any(func(offer: Dictionary) -> bool:
+			return offer.id == id and offer.cash_price == 1000))
+		var icon: Image = AssetCatalog.item_icon(item.icon).get_image()
+		assert_eq(icon.get_size(), original.get_size())
+		var color := icon.get_pixel(5, 9)
+		if id == 7026:
+			assert_true(color.r > 0.7 and color.g > 0.7 and color.b < 0.2, "黄色图标")
+		elif id == 7027:
+			assert_true(color.r < 0.2 and color.g > 0.7 and color.b > 0.7, "青色图标")
+		else:
+			assert_true(color.b > 0.7 and color.r < 0.3 and color.g < 0.6, "蓝色图标")
+		var same_alpha := true
+		for y in range(original.get_height()):
+			for x in range(original.get_width()):
+				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
+					same_alpha = false
+		assert_true(same_alpha, "图标轮廓与原补充剂一致")
+		var before: Dictionary = progress.duplicate(true)
+		var target := 0 if id == 7027 else -1
+		assert_true(Menu.use_item(progress, catalog, id, target).consumed)
+		assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
+			{"kind": "use", "item_id": id, "member": target}), progress, "效果必须可重放")
+	assert_eq(progress.guildCode, 89, "黄色提升一名 RANK")
+	assert_eq(progress.monsters[0].brainCurrent, 5, "青色提升所选精灵的强化等级")
+	assert_eq(progress.parameter.development.growth, [1, 99, 8, 1, 1, 1])
+	assert_eq(progress.parameter.development.masteryExperience, [0, 50, 0, 0, 0, 0],
+		"蓝色只补足当前属性的升级经验，不改变其他属性")
+
+
+func test_growth_supplements_reject_unavailable_and_capped_targets() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7026": 1, "7027": 1, "7028": 1}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 0, "hp": 1, "sp": 1, "feel": 0, "food": 100,
+		"brainCurrent": 5, "brainLimit": 5}]
+	progress.guildCode = 1
+	progress.parameter.development.growth[2] = 99
+	var before: Dictionary = progress.duplicate(true)
+	for id in [7026, 7027, 7028]:
+		var target := 0 if id == 7027 else -1
+		assert_false(Menu.use_item(progress, catalog, id, target).ok, "达到上限不可使用")
+	assert_eq(progress, before, "达到上限不消耗道具或改变进度")
+	progress.parameter.preferredMastery = -1
+	before = progress.duplicate(true)
+	assert_false(Menu.use_item(progress, catalog, 7028, -1).ok, "没有当前属性时不可使用")
+	assert_eq(progress, before)
+
+
+func test_growth_supplements_reach_the_last_level() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7026": 1, "7027": 1, "7028": 1}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 0, "hp": 1, "sp": 1, "feel": 0, "food": 100,
+		"brainCurrent": 98, "brainLimit": 99}]
+	progress.guildCode = 2
+	progress.parameter.development.growth[2] = 98
+	progress.parameter.development.masteryExperience[2] = 17
+	var before: Dictionary = progress.duplicate(true)
+	assert_false(Menu.use_item(progress, catalog, 7027, -1).ok, "青色必须选择精灵")
+	assert_false(Menu.use_item(progress, catalog, 7026, 0).ok, "黄色不能用于精灵")
+	assert_false(Menu.use_item(progress, catalog, 7028, 0).ok, "蓝色不能用于精灵")
+	assert_eq(progress, before, "错误目标不消耗道具")
+	for id in [7026, 7027, 7028]:
+		assert_true(Menu.use_item(progress, catalog, id, 0 if id == 7027 else -1).consumed)
+	assert_eq([progress.guildCode, progress.monsters[0].brainCurrent,
+		progress.parameter.development.growth[2], progress.parameter.development.masteryExperience[2]],
+		[1, 99, 99, 0], "可以提升到各自的最高等级")
+
+
+func test_cyan_supplement_opens_monster_selection() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7027": 1}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 0, "hp": 1, "sp": 1, "feel": 0, "food": 100,
+		"brainCurrent": 3, "brainLimit": 5}]
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	assert_true(menu.use_selected_item())
+	assert_true(menu.item_target_open, "青色道具应选择精灵")
+	assert_true(menu.use_selected_item_on_target())
+	assert_eq(menu.story_progress.monsters[0].brainCurrent, 4)
+
+
 func test_purple_supplement_reuses_monster_selection() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.inventory = {"7025": 2}
@@ -478,6 +590,9 @@ func test_supplement_text_uses_active_translation() -> void:
 	translation.add_message("game/item:auto_experience_description", "Automatic bonus")
 	translation.add_message("game/item:hero_level_description", "Hero experience")
 	translation.add_message("game/item:monster_level_description", "Monster experience")
+	translation.add_message("game/item:rank_level_description", "Rank")
+	translation.add_message("game/item:monster_enhancement_description", "Enhancement")
+	translation.add_message("game/item:mastery_level_description", "Mastery")
 	translation.add_message("game/item:menu_only", "Menu only")
 	translation.add_message("game/item:hero_level_max", "Hero level maximum")
 	TranslationServer.add_translation(translation)
@@ -488,6 +603,9 @@ func test_supplement_text_uses_active_translation() -> void:
 		"Hero experience", "橙色说明使用当前语言")
 	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 25), Callable()),
 		"Monster experience", "紫色说明使用当前语言")
+	for entry in [[26, "Rank"], [27, "Enhancement"], [28, "Mastery"]]:
+		assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, entry[0]), Callable()),
+			entry[1], "新道具说明使用当前语言")
 	assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, 24)).error,
 		"Menu only", "使用错误使用当前语言")
 	var progress: Dictionary = Story.initial_progress(0, 2)
@@ -511,6 +629,42 @@ func test_level_icons_match_original_item_shape() -> void:
 				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
 					same_alpha = false
 		assert_true(same_alpha, "与原道具图标的透明轮廓一致")
+
+
+func test_green_supplement_icon_is_green() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var icon: Image = AssetCatalog.item_icon(catalog.item(7017).icon).get_image()
+	var color := icon.get_pixel(5, 9)
+	assert_true(color.g > 0.7 and color.r < 0.2 and color.b < 0.4,
+		"绿色爱之补充的瓶身应显示为绿色")
+
+
+func test_supplement_icon_highlights_match_their_colors() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for id in [7017, 7018, 7024, 7025, 7026, 7027, 7028]:
+		var icon: Image = AssetCatalog.item_icon(catalog.item(id).icon).get_image()
+		var main := icon.get_pixel(5, 9)
+		for y in [12, 14]:
+			var color := icon.get_pixel(5, y)
+			var matches := false
+			match id:
+				7017:
+					matches = color.g > color.r and color.g > color.b
+				7018:
+					matches = color.r > color.g and color.r > color.b
+				7024:
+					matches = color.r > color.g and color.g > color.b
+				7025:
+					matches = color.b > color.r and color.r > color.g
+				7026:
+					matches = color.r > color.b and color.g > color.b and absf(color.r - color.g) < 0.1
+				7027:
+					matches = color.g > color.r and color.b > color.r and absf(color.g - color.b) < 0.1
+				7028:
+					matches = color.b > color.g and color.g > color.r
+			assert_true(matches, "道具 %d 的中间高光应与瓶身颜色一致" % id)
+			assert_gt(color.r + color.g + color.b, main.r + main.g + main.b,
+				"道具 %d 的中间高光应比瓶身更浅" % id)
 
 
 ## 无目标直用：`Ball_stdUse:123-127` 的守卫只在传了目标时才查「对象倒下」。

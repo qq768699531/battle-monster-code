@@ -6015,4 +6015,7 @@ const FRAMES := {
 	"common/ui_item/frame-165": ["res://engine/ui/message_stack/message_stack.webp", Rect2(189, 240, 19, 13)],
 	"common/ui_item/frame-166": ["res://engine/ui/message_stack/message_stack.webp", Rect2(0, 260, 12, 20)],
 	"common/ui_item/frame-167": ["res://engine/ui/message_stack/message_stack.webp", Rect2(21, 260, 12, 20)],
+	"common/ui_item/frame-168": ["res://engine/ui/message_stack/message_stack.webp", Rect2(42, 260, 12, 20)],
+	"common/ui_item/frame-169": ["res://engine/ui/message_stack/message_stack.webp", Rect2(63, 260, 12, 20)],
+	"common/ui_item/frame-170": ["res://engine/ui/message_stack/message_stack.webp", Rect2(84, 260, 12, 20)],
 }

@@ -10,6 +10,7 @@ const Book = preload("res://game/collection/book_records/book_records.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
+const MonsterGrowth = preload("res://game/growth/monster_growth/monster_growth.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
@@ -33,6 +34,7 @@ const NETWORK_PACKAGES := [
 	[23, 7, 1], [9, 1, 0], [10, 2, 1], [11, 2, 2], [12, 1, 2], [13, 3, 1],
 	[14, 3, 2], [3, 3, 2], [15, 1, 2], [16, 1, 2], [21, 1, 2], [17, 1, 2],
 	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2], [24, 1, 2], [25, 1, 2],
+	[26, 1, 2], [27, 1, 2], [28, 1, 2],
 ]
 const NETWORK_PRICES := [100, 500, 1000, 3000, 4000]
 ## 每只怪占的 PARTY 点（`Ball_stdParty` 读 `CSWTCH.125[n5 + 18]`：1, 2, 4, 7, 8, 9），
@@ -108,6 +110,12 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 				return ItemEffect.item_text("monster_level_description")
 			if index == ItemEffect.HERO_LEVEL_INDEX:
 				return ItemEffect.item_text("hero_level_description")
+			if index == ItemEffect.RANK_LEVEL_INDEX:
+				return ItemEffect.item_text("rank_level_description")
+			if index == ItemEffect.MONSTER_ENHANCEMENT_INDEX:
+				return ItemEffect.item_text("monster_enhancement_description")
+			if index == ItemEffect.MASTERY_LEVEL_INDEX:
+				return ItemEffect.item_text("mastery_level_description")
 			if index >= 0 and index <= 2:
 				return str(text.call(442)).replace("%d", str(10 * (index + 1)))
 			if index == 3:
@@ -552,7 +560,7 @@ static func _ball_resource_error(catalog: GameplayData, args: Array, nickname: V
 ## 前者是**原生长不长得出这个条目**，后者是本工程**实现没实现**（例如第 1 组 25–30 原生有
 ## 「使用」，但其余被动强化还没还原，这里就仍然拒绝）。
 ## 原生第二层状态号：`Menu_Item_SetMenuList` 给第 7 组 9–18 填 5（直用，不选精灵），
-## 第 1 组与第 7 组 {3, 20, 21} 填 9（`Menu_Party_Set` 选目标）；扩展的紫色道具同样选目标。
+## 第 1 组与第 7 组 {3, 20, 21} 填 9（`Menu_Party_Set` 选目标）；扩展的紫／青色道具同样选目标。
 static func item_needs_target(item: Dictionary) -> bool:
 	return ItemEffect.needs_target(item)
 
@@ -624,6 +632,10 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	if ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
 			ItemKind.index_of(item_id) in [ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.HERO_LEVEL_INDEX]:
 		result = _use_level_item(progress, catalog, item_id, member_index, member, ball)
+	elif ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+			ItemKind.index_of(item_id) in [ItemEffect.RANK_LEVEL_INDEX,
+				ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX]:
+		result = _use_growth_supplement(progress, item_id, member_index, member, ball)
 	else:
 		result = ItemEffect.apply(ball, selected,
 			func(target: Dictionary) -> String: return Battle.awaken_ball(target, catalog), context)
@@ -692,6 +704,58 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		"hp_restored": int(result.get("hp_restored", 0)),
 		"sp_restored": int(result.get("sp_restored", 0)),
 		"evolved": bool(result.get("evolved", false))}
+
+
+## 项目扩展的道具按已有成长规则提升一级，失败时不改变进度或消耗道具。
+static func _use_growth_supplement(progress: Dictionary, item_id: int,
+		member_index: int, member: Dictionary, ball: Dictionary) -> Dictionary:
+	var index := ItemKind.index_of(item_id)
+	if index == ItemEffect.MONSTER_ENHANCEMENT_INDEX:
+		if member_index < 0:
+			return {"ok": false, "error": ItemEffect.item_text("select_monster")}
+		if not member.get("brainCurrent") is int or not member.get("brainLimit") is int or \
+				member["brainCurrent"] < 0 or member["brainLimit"] < member["brainCurrent"]:
+			return {"ok": false, "error": ItemEffect.item_text("enhancement_unavailable")}
+		if member["brainCurrent"] == member["brainLimit"]:
+			return {"ok": false, "error": ItemEffect.item_text("enhancement_max")}
+		MonsterGrowth.apply_brain(member, true)
+		ball["brain_current"] = member["brainCurrent"]
+	elif index == ItemEffect.RANK_LEVEL_INDEX:
+		if member_index >= 0:
+			return {"ok": false, "error": ItemEffect.item_text("hero_target_not_needed")}
+		var rank: Variant = progress.get(Story.GUILD_CODE_KEY)
+		if not rank is int or rank < Story.GUILD_CODE_MIN or rank > Story.GUILD_CODE_MAX:
+			return {"ok": false, "error": ItemEffect.item_text("rank_unavailable")}
+		if rank == Story.GUILD_CODE_MIN:
+			return {"ok": false, "error": ItemEffect.item_text("rank_max")}
+		progress[Story.GUILD_CODE_KEY] = rank - 1
+	else:
+		if member_index >= 0:
+			return {"ok": false, "error": ItemEffect.item_text("hero_target_not_needed")}
+		var mastery := Story.preferred_mastery(progress)
+		if mastery < 0:
+			return {"ok": false, "error": ItemEffect.item_text("mastery_unavailable")}
+		var parameter: Variant = progress.get("parameter")
+		if not parameter is Dictionary or not parameter.get("development") is Dictionary:
+			return {"ok": false, "error": ItemEffect.item_text("mastery_unavailable")}
+		var development: Dictionary = parameter["development"]
+		var levels: Variant = development.get("growth")
+		var experience: Variant = development.get("masteryExperience")
+		if not _integer_array(levels, MonsterAttribute.COUNT) or \
+				not _integer_array(experience, MonsterAttribute.COUNT):
+			return {"ok": false, "error": ItemEffect.item_text("mastery_unavailable")}
+		var level: int = levels[mastery]
+		if level >= MonsterAttribute.LEVEL_MAX:
+			return {"ok": false, "error": ItemEffect.item_text("mastery_max")}
+		var threshold := MonsterAttribute.threshold(mastery, mastery, level)
+		if level < MonsterAttribute.LEVEL_MIN or experience[mastery] < 0 or \
+				experience[mastery] >= threshold:
+			return {"ok": false, "error": ItemEffect.item_text("mastery_unavailable")}
+		var outcome := ExperienceProgress.advance_levels(level, threshold,
+			MonsterAttribute.threshold_factor(mastery, mastery))
+		levels[mastery] = int(outcome["level"])
+		experience[mastery] = int(outcome["remainder"])
+	return {"ok": true, "code": ItemEffect.Code.LEVEL_UP, "consumed": true}
 
 
 ## 升级道具补足当前等级所需经验，再由既有成长规则结算升级。
@@ -896,7 +960,9 @@ static func item_actions(item: Dictionary) -> Array[int]:
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 		if type == ItemKind.Kind.GROUP_7 and \
 				(index in [3, 8, 20, 21, ItemEffect.HERO_LEVEL_INDEX,
-					ItemEffect.MONSTER_LEVEL_INDEX] or (index >= 9 and index <= 18)):
+					ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.RANK_LEVEL_INDEX,
+					ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX] or \
+					(index >= 9 and index <= 18)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 	return [ITEM_ACTION_DISCARD]
 
