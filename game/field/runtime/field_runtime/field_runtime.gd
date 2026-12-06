@@ -1697,6 +1697,12 @@ func handle_key(event: InputEvent) -> bool:
 				battle_view.press({KEY_A: "Book", KEY_M: "Info", KEY_I: "Info",
 					KEY_S: "Capture", KEY_C: "Capture"}[key])
 		elif _field_touch_style() != 0:
+			# 野外左右肩键与战斗／市场对应的左右功能相反，键盘快捷键不变。
+			if event is InputEventJoypadButton:
+				if key == KEY_M:
+					key = KEY_S
+				elif key == KEY_S:
+					key = KEY_M
 			match key:
 				KEY_M: _press_field_key(FieldKey.MAP)
 				KEY_S: _press_field_key(TouchCode.Key.HELP)

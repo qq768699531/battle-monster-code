@@ -96,11 +96,33 @@ func test_gamepad_buttons_use_the_same_actions() -> void:
 		[KEY_ENTER, KEY_ESCAPE], "手柄键与键盘走同一张动作表")
 	var shoulder := InputEventJoypadButton.new()
 	shoulder.button_index = JOY_BUTTON_LEFT_SHOULDER
-	assert_eq(GameKeys.keycode_of(shoulder), KEY_M, "左肩键进入地图或战斗信息")
+	assert_eq(GameKeys.keycode_of(shoulder), KEY_M, "通用左肩键进入战斗信息")
 	assert_eq([GameKeys.keycode_of(_key(KEY_A)), GameKeys.keycode_of(_key(KEY_I)),
 		GameKeys.keycode_of(_key(KEY_C)), GameKeys.keycode_of(_key(KEY_S)),
 		GameKeys.keycode_of(_key(KEY_W))], [KEY_A, KEY_I, KEY_C, KEY_S, KEY_W],
 		"附加快捷键使用对应功能的首字母")
+
+
+func test_field_shoulders_follow_layout_without_changing_other_contexts() -> void:
+	var field := AirshipField.new()
+	var button := InputEventJoypadButton.new()
+	button.pressed = true
+	button.button_index = JOY_BUTTON_LEFT_SHOULDER
+	field.handle_key(button)
+	button.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	field.handle_key(button)
+	assert_eq(field.received_keys, [TouchCode.Key.HELP, field.FieldKey.MAP],
+		"野外左肩存档、右肩地图")
+	assert_eq(GameKeys.keycode_of(button), KEY_S, "通用右肩键仍用于战斗捕获和市场等级排序")
+	var save := _key(KEY_S)
+	var map := _key(KEY_M)
+	save.pressed = true
+	map.pressed = true
+	field.handle_key(save)
+	field.handle_key(map)
+	assert_eq(field.received_keys, [TouchCode.Key.HELP, field.FieldKey.MAP,
+		TouchCode.Key.HELP, field.FieldKey.MAP], "键盘存档和地图快捷键不变")
+	field.free()
 
 
 func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
@@ -315,7 +337,7 @@ func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
 	assert_eq(bar.position.y, 0.0)
 	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回  VIEW:提示")
 	var label: Label = hints.get_node("Bar/Label")
-	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:地图  RB:存档  START:飞艇  VIEW:提示"
+	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:存档  RB:地图  START:飞艇  VIEW:提示"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	assert_lte(width, label.size.x, "野外手柄提示不能溢出屏幕")
