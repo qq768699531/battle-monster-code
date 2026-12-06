@@ -1073,8 +1073,10 @@ func _sync_quest_icons() -> void:
 	for binding: Dictionary in info.get("npc_bindings", []):
 		var npc_id := int(binding.get("record_index", -1))
 		var actor := _actor(npc_id)
+		if actor.is_empty():
+			continue
 		var code := _quest_icon_code(npc_id, step)
-		if actor.is_empty() or code < 0:
+		if code < 0:
 			continue
 		actor["quest_status"] = code
 	_actors.refresh_emotions()

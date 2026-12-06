@@ -25,6 +25,45 @@ class FakeStack extends Control:
 		messages.append(text)
 
 
+class QuestIconActors extends Node2D:
+	var refresh_count := 0
+
+	func refresh_emotions() -> void:
+		refresh_count += 1
+
+
+class QuestIconField extends FixtureField:
+	var queried: Array[int] = []
+
+	func _quest_icon_code(npc_id: int, _step: Dictionary) -> int:
+		queried.append(npc_id)
+		return 4 if npc_id == 10 else -1
+
+
+func test_quest_icons_only_query_present_actors() -> void:
+	var field := QuestIconField.new()
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story._step_index_idle = true
+	field.story.map = {"info": {"npc_bindings": [
+		{"record_index": 10}, {"record_index": 99}, {"record_index": 11},
+	]}}
+	field.story.progress.actors.append_array([
+		{"id": 10, "quest_status": 0}, {"id": 11, "quest_status": 5},
+	])
+	var actors := QuestIconActors.new()
+	field._actors = actors
+
+	field._sync_quest_icons()
+
+	assert_eq(field.queried, [10, 11], "不计算不在场 NPC 的任务状态")
+	assert_eq([field.story.progress.actors[1].quest_status,
+		field.story.progress.actors[2].quest_status, actors.refresh_count], [4, 5, 1],
+		"在场 NPC 正常更新，未知任务状态保持不变")
+	field.story.dispose()
+	actors.free()
+	field.free()
+
+
 func test_quest_confirmation_blocks_underlying_back_button() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
