@@ -327,9 +327,9 @@ content_height = 39.0
 line_top = 18.0
 line_spacing = 0
 offset_left = 94.0
-offset_top = 82.0
+offset_top = 77.0
 offset_right = 306.0
-offset_bottom = 121.0
+offset_bottom = 116.0
 
 [node name="Display" type="Control" parent="Body"]
 offset_right = 400.0

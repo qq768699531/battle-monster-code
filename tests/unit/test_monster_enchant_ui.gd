@@ -243,6 +243,7 @@ func test_super_enhancer_description_fits_item_picker() -> void:
 	view._on_item_focused(view._items.find(7019))
 	await get_tree().process_frame
 	var description: Control = view.item_description
+	assert_eq(description.position.y, 77.0, "标题和正文应整体靠近物品栏")
 	var lines: Array = description.lines.get_children().filter(func(line: Control) -> bool:
 		return line.visible)
 	assert_eq(lines.size(), 2, "超级强化剂说明应分为两行")
