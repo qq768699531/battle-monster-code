@@ -238,8 +238,15 @@ func test_claim_refreshes_inbox_after_response() -> void:
 	assert_eq(result.effects.back().action, "mail-claim")
 	assert_eq(result.effects.back().mail_id, "cccccccccccccccc")
 	context.network_runtime.complete_network_request(context, "mail-claim", 200, {})
-	assert_true(context.network_request_pending, "领取完成后立即接续刷新，联网提示不中断")
+	assert_true(context.network_request_pending, "领取完成后刷新邮件列表")
+	assert_false(context.network_runtime.transition_pending())
 	assert_eq(context._pending_effects.back().action, "mail-list")
+	context.network_runtime.complete_network_request(context, "mail-list", 200, {"messages": []})
+	assert_eq(context.window_state, UI.WINDOW_PHASE.CLOSING_BODY, "刷新列表后先收起收件箱")
+	assert_true(context.network_runtime.transition_pending())
+	_finish_mail_close(context)
+	assert_eq(mail.page, Mail.Page.INBOX)
+	assert_eq(context.window_state, 1, "窗口收完后从相位 1 重开收件箱")
 
 
 func test_number_pad_has_touch_regions_and_home_is_painted() -> void:

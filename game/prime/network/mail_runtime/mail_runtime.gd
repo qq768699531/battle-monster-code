@@ -1,6 +1,6 @@
 extends RefCounted
 ## 邮箱页面状态与事务请求；存档结算由 entry 的邮箱事务处理。
-## 切页先等旧窗口收起，再由新页面从相位 1 展开。
+## 切页等待旧窗口收起；领取后的列表回包会让收件箱完整收起并重开。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
@@ -42,6 +42,7 @@ var ball_slots: Array = []
 var equipment_open := false
 var modal_action := ModalAction.NONE
 var modal_confirmed := false
+var _claim_refresh_pending := false
 
 
 func open() -> void:
@@ -52,6 +53,7 @@ func open() -> void:
 	quarantined = 0
 	modal_action = ModalAction.NONE
 	modal_confirmed = false
+	_claim_refresh_pending = false
 
 
 func run(context: RefCounted) -> void:
@@ -110,6 +112,8 @@ func _send(context: RefCounted, action: String, parameters: Dictionary = {}) -> 
 
 func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
 	if status not in [200, 201]:
+		if operation == "mail-list":
+			_claim_refresh_pending = false
 		context.set_warning(1, str(payload.get("message", "邮箱连接失败。")))
 		return
 	match operation:
@@ -129,6 +133,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			recipient = ""
 			cursor = 0
 		"mail-list":
+			var reopen_after_claim := _claim_refresh_pending
+			_claim_refresh_pending = false
 			if not payload.get("messages") is Array or \
 					not Transaction._integer(payload.get("quarantined", 0), 0, 2147483647):
 				context.set_warning(1, "邮件列表响应无效。")
@@ -150,12 +156,20 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			entries = messages.duplicate(true)
 			quarantined = int(payload.get("quarantined", 0))
 			selected = clampi(selected, 0, maxi(entries.size() - 1, 0))
-			_change_page(context, Page.INBOX)
+			if reopen_after_claim:
+				# 领取后仍在收件箱；强制走通用窗口收起，再由提交回调重开。
+				context.network_runtime.switch_after_close(context,
+					_commit_page.bind(context, Page.INBOX))
+			else:
+				_change_page(context, Page.INBOX)
 		"mail-send":
 			_change_page(context, Page.HOME)
 			selected = kind
 			context.set_warning(1, "赠送成功。")
-		"mail-claim", "mail-delete":
+		"mail-claim":
+			_claim_refresh_pending = true
+			_send(context, "mail-list")
+		"mail-delete":
 			_send(context, "mail-list")
 
 
