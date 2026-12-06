@@ -82,8 +82,8 @@ const BLACK_RGB := 0x000000
 ## 完全不透明的 alpha（`Evt_stdPAINT2:49` 的 `32 * 8` 满档）。
 const OPAQUE_ALPHA := 1.0
 const DASH_WINDOW_MS := 500
-## 摇杆推至最大径向幅度的 80% 时切换跑步。
-const STICK_RUN_THRESHOLD := 0.8
+## 摇杆推至最大径向幅度的 95% 时切换跑步。
+const STICK_RUN_THRESHOLD := 0.95
 ## `Field_Basic_hero_DrawUI:73`：剩余分钟按 `(+7 + 59999) / 60000` 向上取整（`/` 是整数除法）。
 const EXP_BONUS_MINUTE_MS := 60000
 const EXP_BONUS_MINUTE_ROUND_UP := 59999
@@ -1390,7 +1390,8 @@ func _release_walk_direction(direction: Vector2i) -> void:
 
 func _manual_running() -> bool:
 	if _walk_stick.direction != Vector2.ZERO:
-		return _walk_stick.strength >= STICK_RUN_THRESHOLD
+		return _walk_stick.strength >= STICK_RUN_THRESHOLD or \
+			is_equal_approx(_walk_stick.strength, STICK_RUN_THRESHOLD)
 	return _running
 
 

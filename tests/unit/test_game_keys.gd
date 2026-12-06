@@ -227,19 +227,22 @@ func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
 	var field := StickField.new()
 	var event := InputEventJoypadMotion.new()
 	event.axis = JOY_AXIS_LEFT_X
-	event.axis_value = 0.4
+	event.axis_value = 0.45
 	field.handle_stick(event)
 	assert_eq(field.hero.action, FieldAction.Hero.WALK, "轻推摇杆走路")
-	event.axis_value = 0.8
+	event.axis_value = 0.949
 	field.handle_stick(event)
-	assert_eq(field.hero.action, FieldAction.Hero.RUN, "同方向推到底立即跑步")
+	assert_eq(field.hero.action, FieldAction.Hero.WALK, "跑步阈值以下仍走路")
+	event.axis_value = 0.95
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.RUN, "同方向达到跑步阈值立即跑步")
 	event.axis_value = 0.5
 	field.handle_stick(event)
 	assert_eq(field.hero.action, FieldAction.Hero.WALK, "幅度减小时恢复走路")
-	event.axis_value = 0.6
+	event.axis_value = 0.7
 	field.handle_stick(event)
 	event.axis = JOY_AXIS_LEFT_Y
-	event.axis_value = 0.6
+	event.axis_value = 0.7
 	field.handle_stick(event)
 	assert_eq(field.hero.action, FieldAction.Hero.RUN, "斜向按径向幅度判断跑步")
 	field._start_manual_walk(Vector2i.DOWN)
@@ -252,6 +255,29 @@ func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
 	field.handle_stick(event)
 	assert_eq(field.hero.action, FieldAction.Hero.RUN, "摇杆回中后恢复按键跑步状态")
 	field._release_walk_direction(Vector2i.DOWN)
+	field.free()
+
+
+func test_left_stick_deadzone_threshold() -> void:
+	var field := StickField.new()
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.4
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.ZERO, "达到死区边界仍不移动")
+	event.axis_value = 0.41
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "超过死区后立即移动")
+	event.axis_value = 0.39
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.ZERO, "回到死区立即停止")
+	event.axis_value = -0.39
+	field.handle_stick(event)
+	assert_eq([field._walk_direction, field.hero.action], [Vector2i.ZERO, FieldAction.Hero.IDLE],
+		"死区内的反向输入不重新启动")
+	event.axis_value = -0.41
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.LEFT, "超过死区后立即反向移动")
 	field.free()
 
 

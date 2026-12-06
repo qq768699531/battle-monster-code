@@ -27,11 +27,12 @@ const ACTION_KEYCODE := {
 	"game_sort_level": KEY_L,
 }
 
-## 左摇杆保留连续方向与径向幅度；数字方向键仍走原有按键翻译。
+## 左摇杆保留连续方向与径向幅度；幅度超过径向死区才移动。
+## 数字方向键仍走原有按键翻译，幅度不重映射，以保持走跑阈值。
 class Stick:
 	extends RefCounted
 
-	const DEADZONE := 0.2
+	const DEADZONE := 0.4
 	var device := -1
 	var axes := Vector2.ZERO
 	var direction := Vector2.ZERO
@@ -50,7 +51,8 @@ class Stick:
 		else:
 			axes.y = event.axis_value
 		strength = minf(axes.length(), 1.0)
-		direction = axes.normalized() if strength > DEADZONE else Vector2.ZERO
+		direction = axes.normalized() if strength > DEADZONE and \
+				not is_equal_approx(strength, DEADZONE) else Vector2.ZERO
 		return true
 
 	func clear() -> void:
