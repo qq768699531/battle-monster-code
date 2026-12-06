@@ -2,6 +2,7 @@
 
 [resource]
 messages = {
+[&"", &"game/startup:remake_support"]: [&"由Vorga进行重置\n为您奉献"],
 [&"", &"common/item_mon.dat:item_mon.group.85.entry.0.name"]: [&"分身术/分身攻击敌全体"],
 [&"", &"common/item_mon.dat:item_mon.group.86.name"]: [&"地狱爵士"],
 [&"", &"common/item_mon.dat:item_mon.group.86.entry.0.name"]: [&"地狱连击/用拳头一阵乱打"],

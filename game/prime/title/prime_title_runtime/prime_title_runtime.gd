@@ -203,7 +203,10 @@ func _dispatch_key(raw_key: int) -> void:
 		return
 	if scene == NOT_MEM:
 		if normalize_key(raw_key) == TouchCode.Key.OK and startup_ready:
-			scene = NET_DSP
+			if startup_runtime.notice == StartupRuntime.Notice.WELCOME:
+				startup_runtime.notice = StartupRuntime.Notice.SUPPORT
+			else:
+				scene = NET_DSP
 			_clear_input()
 		return
 	if scene == NOT_SPACE:
@@ -293,6 +296,7 @@ func _paint(delta: float) -> Dictionary:
 		paint["startup_progress"] = startup_progress
 		paint["startup_ready"] = startup_ready
 		paint["startup_load_ratio"] = startup_load_ratio
+		paint["startup_notice"] = startup_runtime.notice
 	if scene == SETTINGS:
 		settings_runtime.paint_page(self, paint)
 	if scene in [METHOD, INFO]:

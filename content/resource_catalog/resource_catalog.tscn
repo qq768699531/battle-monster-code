@@ -40,7 +40,7 @@ text_translation = ExtResource("7_translation")
 text_adapter = ExtResource("22_text_adapter")
 generated_text_prefixes = Array[String](["qst", "evt"])
 translation_external_sources = Array[String](["npc"])
-translation_source_prefixes = Array[String](["map/"])
+translation_source_prefixes = Array[String](["map/", "game/startup"])
 translation_integer_suffixes = Array[String]([".fxt", ".nm"])
 text_table_files = Dictionary[String, String]({
 "npc": "res://content/text_tables/npc.tres",

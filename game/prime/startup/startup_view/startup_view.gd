@@ -1,5 +1,5 @@
 extends Node2D
-## 启动欢迎页（原生状态 2 `Prime_NotMem_*`；空间不足页状态 3 `Prime_NotSpace_*` 共用本场景）。
+## 启动欢迎页和后续重置致谢（原生状态 2 `Prime_NotMem_*`；空间不足页状态 3 `Prime_NotSpace_*` 共用本场景）。
 ##
 ## 原生 `Prime_NotMem_mPaint@0x6A53C` 每帧先清屏，再按状态计时二选一画同一个 Box2 框：
 ## 计时 ≤ 3000 ms 用 `Menu_win_Box2_DrawPROGRESS@0x4AEF8`（标题／正文／点线／进度条），
@@ -24,6 +24,9 @@ extends Node2D
 
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const StartupRuntime = preload("res://game/prime/startup/startup_runtime/startup_runtime.gd")
+const SUPPORT_TEXT_SOURCE := "game/startup"
+const SUPPORT_TEXT_ID := "remake_support"
 
 ## 原生 `Prime_NotMem_mPaint@0x6A53C:7-8` 的 `JC_fxt2Return(562)`／`(563)`；
 ## `Prime_NotSpace_mPaint@0x6925C:7-8` 的 `(361)`／`(362)`。记录号统一在 `Msg.Id`。
@@ -77,7 +80,10 @@ func _body_id(scene_index: int) -> int:
 func startup_layout(paint: Dictionary) -> Dictionary:
 	var width := int($Content.size.x)
 	var text_width := Layout.content_text_width(width, $Content/Lines)
-	var lines := Layout.wrap_text(_text(_body_id(paint.scene)), text_width, Layout.UI_FONT)
+	var body := _text(_body_id(paint.scene))
+	if paint.scene == C.NOT_MEM and paint.startup_notice == StartupRuntime.Notice.SUPPORT:
+		body = _catalog.text_message(SUPPORT_TEXT_SOURCE, SUPPORT_TEXT_ID)
+	var lines := Layout.wrap_text(body, text_width, Layout.UI_FONT)
 	var height: int = $Content/Lines.line_step() * lines.size() + int($Content.get_meta("vertical_padding"))
 	var rect := Rect2i(Vector2i(center - Vector2(width, height) / 2), Vector2i(width, height))
 	return {"rect": rect, "lines": lines, "divider": rect.end.y + int($Content/Footer.offset_top)}

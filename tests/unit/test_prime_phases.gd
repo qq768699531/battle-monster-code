@@ -179,7 +179,11 @@ func test_welcome_requires_strictly_more_than_scene_duration() -> void:
 	assert_eq(context.scene, Prime.NOT_MEM, "恰好三秒时确认键无效")
 	context.key_repeat(TouchCode.Key.OK, 1)
 	context.tick(0.001)
-	assert_eq(context.scene, Prime.NET_DSP, "超过三秒才能开始存储检查")
+	assert_eq(context.scene, Prime.NOT_MEM, "超过三秒后先显示重置致谢")
+	assert_eq(context.startup_runtime.notice, context.StartupRuntime.Notice.SUPPORT)
+	context.key_repeat(TouchCode.Key.OK, 1)
+	context.tick(0.0)
+	assert_eq(context.scene, Prime.NET_DSP, "确认重置致谢后才开始存储检查")
 
 
 func test_welcome_accepts_a_tick_crossing_the_boundary() -> void:
@@ -189,7 +193,30 @@ func test_welcome_accepts_a_tick_crossing_the_boundary() -> void:
 	context.tick(2.99)
 	context.key_repeat(TouchCode.Key.OK, 1)
 	context.tick(0.02)
+	assert_eq(context.startup_runtime.notice, context.StartupRuntime.Notice.SUPPORT)
+	assert_eq(context.scene, Prime.NOT_MEM)
+
+
+func test_welcome_support_notice_requires_separate_confirmation() -> void:
+	var context := Prime.new()
+	context.start()
+	context.tick(0.0)
+	context.tick(3.001)
+	context.key_repeat(TouchCode.Key.OK, 2)
+	var result: Dictionary = context.tick(0.0)
+	assert_eq(context.scene, Prime.NOT_MEM, "同一批按键不能跳过第二个提示")
+	assert_eq(result.paint.startup_notice, context.StartupRuntime.Notice.SUPPORT)
+	var startup: Node2D = context.view._pages[1]
+	assert_eq(startup.startup_layout(result.paint).lines, ["由Vorga进行重置", "为您奉献"])
+	assert_eq(startup._text(startup._title_id(result.paint.scene)), "谢谢支持")
+	assert_eq(startup.regions(result.paint).size(), 1)
+	context.key_repeat(TouchCode.Key.OK, 1)
+	result = context.tick(0.0)
 	assert_eq(context.scene, Prime.NET_DSP)
+	assert_eq(result.effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "startup-storage-check").size(), 1)
+	context.start()
+	assert_eq(context.startup_runtime.notice, context.StartupRuntime.Notice.WELCOME)
 
 
 func test_welcome_view_uses_scene_progress_and_ready_event() -> void:

@@ -1,12 +1,15 @@
 extends RefCounted
 ## 启动流程（阈值提示、转场）的状态机。
 ##
-## 链路：`INIT` → `NOT_MEM`（欢迎页，计时满 3000 ms 才认确定键）→ `NET_DSP`（本地存档存储检查）→
+## 链路：`INIT` → `NOT_MEM`（欢迎页，计时满 3000 ms 才认确定键；再显示重置致谢）→ `NET_DSP`（本地存档存储检查）→
 ## `LOGO` → `TITLE`。`LOGO` 的时长与音频点都在 `title_visual.tscn` 的 `logo` 动画里，这里不另计时：
 ## 等 `title_visual.logo_finished`（动画 `animation_finished`）置位才切 TITLE——整个序列只有动画一个钟。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 
+enum Notice { WELCOME, SUPPORT }
+
+var notice := Notice.WELCOME
 var storage_check_pending := false
 ## `logo` 动画播完了。由 `entry` 收到 `title_visual.logo_finished` 后置位，下一帧 `run()` 消费。
 ## LOGO 的时长只存在动画里，这里只等这一声。
@@ -19,6 +22,7 @@ func start(context: RefCounted) -> void:
 	context.modal_state = 0
 	context.startup_progress = 0.0
 	context.startup_ready = false
+	notice = Notice.WELCOME
 	storage_check_pending = false
 	context._clear_input()
 	logo_finished = false
