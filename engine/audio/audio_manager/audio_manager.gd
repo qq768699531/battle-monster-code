@@ -78,7 +78,6 @@ func play_music(owner: Node, resource_id: int, preview: bool = false) -> bool:
 		return false
 	if music_id != resource_id:
 		_music.stop()
-		_music.stream_paused = false
 		_music.stream = null
 	music_id = resource_id
 	_music_preview = preview
@@ -121,7 +120,7 @@ func play_effect_exclusive(owner: Node, resource_id: int) -> bool:
 	_sfx.stop()
 	_effects.clear()
 	_stop_exclusive()
-	if _music.playing:
+	if _music.playing and not _music.stream_paused:
 		_music.stream_paused = true
 	_exclusive_id = resource_id
 	_exclusive_sfx.stream = stream
@@ -154,11 +153,12 @@ func _sync_music() -> bool:
 		return true
 	if _volume == 0 or (_sound_mode == SoundMode.EFFECTS_ONLY and not _music_preview):
 		_music.stop()
-		_music.stream_paused = false
 		return true
 	if _exclusive_id >= 0:
 		return true
-	_music.stream_paused = false
+	# Web 的样本播放器每次取消暂停都会重建音源，仅在确实暂停时恢复。
+	if _music.stream_paused:
+		_music.stream_paused = false
 	if _music.playing:
 		return true
 	last_error = ""
@@ -183,7 +183,6 @@ func _load_stream(resource_id: int) -> AudioStream:
 
 func _stop_music() -> void:
 	_music.stop()
-	_music.stream_paused = false
 	_music.stream = null
 	music_id = -1
 	_music_preview = false

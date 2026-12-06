@@ -89,6 +89,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			selected = 0
 			skip_entrance = false
 			menu_interactive = false
+			context._pending_effects.append({"kind": "title-music"})
 	elif not menu_interactive:
 		return
 	elif key == TouchCode.Key.OK:

@@ -41,6 +41,7 @@ const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const EVOLUTION_SCENE = preload("res://game/growth/monster_evolution/monster_evolution.tscn")
 const EVOLUTION_SOUND := 119
+const TITLE_MUSIC := 101
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const NativeTextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -225,6 +226,7 @@ func _ready() -> void:
 	# LOGO 的两声是跨场景接线；`main.tscn` 只当入口不接线，所以连在这里。
 	_title.logo_sound_requested.connect(_on_logo_sound_requested)
 	_title.logo_finished.connect(_on_logo_finished)
+	_title.title_entrance_finished.connect(_play_title_music)
 	_title.menu_ready_changed.connect(func(ready: bool) -> void: _runtime.title_runtime.menu_interactive = ready)
 	set_process(true)
 
@@ -485,9 +487,6 @@ func _render(paint: Dictionary) -> void:
 		elif _capture_viewport != null:
 			_title.release_capture()
 		_rendered_scene = int(paint.scene)
-	if paint.scene == PrimeTitleRuntime.SAVE_SELECT or \
-			(paint.scene == PrimeTitleRuntime.TITLE and (bool(paint.menu_open) or _title.title_ready)):
-		_audio.play_music(self, 101, true)
 	_title.present(paint)
 	_background.present(paint.scene, _captured_background)
 	_prime_view.present(paint)
@@ -535,6 +534,11 @@ func _on_logo_finished() -> void:
 		_runtime.complete_logo()
 
 
+func _play_title_music() -> void:
+	if _field == null and _audio.music_id != TITLE_MUSIC:
+		_audio.play_music(self, TITLE_MUSIC, true)
+
+
 func _apply_effects(effects: Array) -> void:
 	_audio.apply_settings(self, _runtime.settings)
 	for effect_value: Variant in effects:
@@ -562,7 +566,9 @@ func _apply_effects(effects: Array) -> void:
 			"audio-request", "audio-volume", "vibrate":
 				_apply_setting_effect(effect, _runtime.settings)
 			"audio-background":
-				_audio.play_music(self, int(effect.resource_id), int(effect.resource_id) == 101)
+				_audio.play_music(self, int(effect.resource_id), int(effect.resource_id) == TITLE_MUSIC)
+			"title-music":
+				_play_title_music()
 			"audio-stop-all":
 				_audio.stop_all(self, bool(effect.get("release", false)))
 			"settings-save":
@@ -2188,6 +2194,7 @@ func _return_to_title() -> void:
 	_runtime.menu_open = true
 	_runtime.selected = 0
 	_runtime.title_runtime.skip_menu_entrance()
+	_play_title_music()
 	_refresh_slots()
 	_render(_runtime._paint(0.0))
 	queue_redraw()

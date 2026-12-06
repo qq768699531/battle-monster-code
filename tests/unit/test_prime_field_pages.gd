@@ -56,6 +56,59 @@ class FieldHost extends Node2D:
 		focused = value
 
 
+class MusicRequests extends Node:
+	var requests: Array[int] = []
+	var music_id := -1
+
+	func apply_settings(_owner: Node, _settings: Dictionary) -> bool:
+		return true
+
+	func play_music(_owner: Node, resource_id: int, _preview: bool = false) -> bool:
+		requests.append(resource_id)
+		music_id = resource_id
+		return true
+
+
+func test_title_music_follows_transitions_not_rendering() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._load_resources()
+	var audio := MusicRequests.new()
+	autofree(audio)
+	entry._audio = audio
+	entry._runtime.scene = Prime.TITLE
+	entry._runtime.menu_open = true
+	var paint: Dictionary = entry._runtime._paint(0.0)
+	entry._render(paint)
+	entry._render(paint)
+	assert_eq(audio.requests, [], "渲染不能请求音乐")
+	entry._title.title_entrance_finished.connect(entry._play_title_music)
+	entry._title._on_animation_finished(&"title")
+	entry._title._on_animation_finished(&"title")
+	assert_eq(audio.requests, [101], "标题入场结束后请求一次")
+	entry._runtime.scene = Prime.SETTINGS
+	audio.music_id = -1
+	entry._runtime._return_to_title(1)
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	assert_eq(audio.requests, [101, 101], "页面返回标题时重新请求音乐")
+	var field := FieldHost.new()
+	autofree(field)
+	entry._field = field
+	audio.music_id = -1
+	entry._runtime._return_to_title(1)
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	assert_eq(audio.requests, [101, 101], "野外共享页面关闭时不能覆盖地图音乐")
+
+
+func test_opening_title_menu_requests_music_once() -> void:
+	var context := Prime.new()
+	context.scene = Prime.TITLE
+	context.title_runtime.dispatch(context, TouchCode.Key.OK)
+	assert_eq(context.take_pending_effects(), [{"kind": "title-music"}])
+	context.title_runtime.dispatch(context, TouchCode.Key.OK)
+	assert_eq(context.take_pending_effects(), [], "重复输入不重新请求音乐")
+
+
 func _entry() -> Node2D:
 	var entry: Node2D = MainScene.instantiate()
 	entry.set_script(FieldPageEntry)

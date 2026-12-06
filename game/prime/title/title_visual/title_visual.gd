@@ -19,6 +19,7 @@ const LOGO_AUDIO_ID := 152
 signal logo_sound_requested(resource_id: int)
 ## `logo` 动画播完了：LOGO 状态跟着结束。
 signal logo_finished
+signal title_entrance_finished
 signal menu_ready_changed(ready: bool)
 
 const Runtime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
@@ -71,6 +72,7 @@ func _on_animation_finished(animation: StringName) -> void:
 		logo_finished.emit()
 	elif animation == &"title":
 		title_ready = true
+		title_entrance_finished.emit()
 
 
 func _on_menu_animation_finished(animation: StringName) -> void:

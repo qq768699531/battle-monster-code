@@ -264,6 +264,7 @@ func _return_to_title(selection: int) -> void:
 	modal_state = 0
 	_clear_input()
 	_pending_effects.append({"kind": "scene-change", "from": previous, "to": TITLE})
+	_pending_effects.append({"kind": "title-music"})
 
 
 func _paint(delta: float) -> Dictionary:
