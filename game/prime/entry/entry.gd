@@ -14,6 +14,8 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const ItemText = preload("res://engine/data/item_text/item_text.gd")
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
 ## 服务与游戏独立启动；发布地址由不纳入版本控制的资源预设指定。
@@ -36,6 +38,7 @@ const MarketTransactionRuntime = preload("res://game/prime/network/market_transa
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
@@ -114,7 +117,6 @@ var _battle_auth_retried := false
 var _battle_request_inflight := false
 var _battle_starting := false
 var _battle_live_report := false
-var _battle_challenge_continuing := false
 var _battle_session: Node2D
 var _battle_transition: Control
 var _evolution_queue: Array[Dictionary] = []
@@ -705,7 +707,6 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	_battle_request_inflight = false
 	_battle_starting = false
 	_battle_live_report = false
-	_battle_challenge_continuing = false
 	if action.has("slot") and str(action.get("action", "")) != "network-time":
 		var blocked := _market_slot_error(int(action.slot))
 		if not blocked.is_empty():
@@ -721,9 +722,19 @@ func _begin_local_service_action(action: Dictionary) -> void:
 		if progress is Dictionary and progress.has(BattleChallenge.KEY):
 			var challenge: Variant = progress[BattleChallenge.KEY]
 			var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
+			if BattleChallenge.valid(challenge) and challenge.has("reward") and \
+					(not challenge.reward.claimed or \
+						Story.island_day(challenge.completed_at) == Story.island_day(now)):
+				_pending_local_action.clear()
+				_runtime.network_request_pending = false
+				_finish_challenge_reward(int(action.slot), true)
+				return
 			if BattleChallenge.valid(challenge) and challenge.completed_at > 0 and \
 					Story.island_day(challenge.completed_at) == Story.island_day(now):
-				_finish_local_service_error("challenge_completed", "今天已经完成挑战赛。")
+				var message := "今天已经完成挑战赛。"
+				if not challenge.has("reward"):
+					message += "旧记录未保存奖励明细，无法核实此前的发放结果。"
+				_finish_local_service_error("challenge_completed", message)
 				return
 	if action.get("action") == "network-time":
 		var slot := int(action.get("slot", -1))
@@ -864,7 +875,6 @@ func _battle_recovery_fail(message: String) -> void:
 	var operation := "battle-start" if _battle_starting or _battle_live_report else "network-time"
 	_battle_starting = false
 	_battle_live_report = false
-	_battle_challenge_continuing = false
 	_pending_local_action = {"action": operation, "slot": slot}
 	_on_local_service_response(operation, 0, {"error": "battle_recovery", "message": message})
 
@@ -958,16 +968,6 @@ func _send_local_service_action() -> void:
 		"battle-friend-delete":
 			_local_service_client.request_json(action, HTTPClient.METHOD_DELETE,
 				"/friends/" + str(_pending_local_action.get("username", "")).uri_encode())
-		"battle-challenge-next":
-			var saved: Dictionary = _save_store.load_slot(slot)
-			var progress: Variant = saved.get("progress")
-			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
-			if saved.get("status") != "ready" or not BattleChallenge.valid(challenge) or \
-					not challenge.active or challenge.username != _local_service_id:
-				_battle_recovery_fail("挑战赛所属账户不匹配。")
-				return
-			_battle_request_inflight = true
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/opponents?mode=challenge")
 		"battle-quick", "battle-ranked", "battle-friendly", "battle-challenge":
 			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
 				"/battles/opponents?mode=" + action.trim_prefix("battle-"))
@@ -1223,15 +1223,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				progress[BattleTransaction.KEY].service_id != payload.service_id):
 			_battle_recovery_fail("对局所属的本地服务不匹配，存档未更改。")
 			return
-		if _battle_challenge_continuing:
-			var challenge: Variant = progress.get(BattleChallenge.KEY)
-			if not BattleChallenge.valid(challenge) or not challenge.active or \
-					challenge.service_id != payload.service_id:
-				_battle_recovery_fail("挑战赛所属的本地服务不匹配。")
-				return
 		_battle_service_id = payload.service_id
 		var pending: Variant = progress.get(BattleTransaction.KEY)
-		if _battle_challenge_continuing or _pending_local_action.get("mode") == "challenge" or \
+		if _pending_local_action.get("mode") == "challenge" or \
 				(BattleTransaction.valid(pending) and pending.mode == "challenge"):
 			_local_service_client.request_json("battle-service-time", HTTPClient.METHOD_GET, "/time")
 			return
@@ -1248,32 +1242,6 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		_runtime.network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
 		_begin_local_service_auth()
-		return
-	if operation == "battle-challenge-next":
-		if not _battle_request_inflight or not _battle_challenge_continuing:
-			return
-		_battle_request_inflight = false
-		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
-				not _battle_auth_retried:
-			_battle_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
-			return
-		var entries: Variant = payload.get("entries") if payload is Dictionary else null
-		if status != 200 or not entries is Array or entries.is_empty():
-			_battle_recovery_fail("没有可用的挑战赛对手；连胜进度已保留。")
-			return
-		for candidate: Variant in entries:
-			if not candidate is Dictionary or not BattleTransaction._valid_name(candidate.get("username")) or \
-					candidate.username == _local_service_id:
-				_battle_recovery_fail("挑战赛对手列表无效；连胜进度已保留。")
-				return
-		var slot := int(_pending_local_action.get("slot", -1))
-		var opponent: String = entries[randi_range(0, entries.size() - 1)].username
-		_pending_local_action = {"action": "battle-start", "slot": slot,
-			"mode": "challenge", "opponent": opponent}
-		_battle_challenge_continuing = false
-		_send_battle_recovery()
 		return
 	if operation == "battle-recovery":
 		if not _battle_request_inflight:
@@ -1316,11 +1284,6 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_open_network_battle(slot)
 			return
 		_battle_recovering = false
-		var challenge: Variant = confirmed.progress.get(BattleChallenge.KEY)
-		if BattleChallenge.valid(challenge) and challenge.active and challenge.wins > 0:
-			_battle_live_report = false
-			_start_challenge_next(slot)
-			return
 		if _battle_live_report:
 			_battle_live_report = false
 			# 联网战果确认后刷新战绩并返回开战前页面；不走单机回标题的出口（Game_out）。
@@ -1539,7 +1502,6 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				payload = {"error": "local_save_error", "message": "未知岛进度保存失败：%s" % error_string(error)}
 			elif response_slot >= 0 and response_slot < _slot_progress.size():
 				_slot_progress[response_slot] = saved.progress
-	var resume_challenge := operation == "network-time" and status == 200 and _runtime.network_entry_request
 	_pending_local_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
@@ -1550,13 +1512,14 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			if saved.get("status") != "ready" or not progress is Dictionary or \
 					not _runtime.battle_zone_runtime.configure_challenge(progress, now):
 				_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
-		if resume_challenge and _runtime.network_menu_open and not _runtime.network_detail:
-			var saved: Dictionary = _save_store.load_slot(response_slot)
-			var progress: Variant = saved.get("progress")
-			var challenge: Variant = progress.get(BattleChallenge.KEY) if progress is Dictionary else null
-			if BattleChallenge.valid(challenge) and challenge.active and challenge.wins > 0 and \
-					not progress.has(BattleTransaction.KEY):
-				_start_challenge_next(response_slot)
+			elif BattleChallenge.reward_notice_pending(progress.get(BattleChallenge.KEY)):
+				_finish_challenge_reward(response_slot)
+			elif BattleChallenge.can_continue(progress.get(BattleChallenge.KEY), Story.island_day(now)):
+				var zone := _runtime.battle_zone_runtime
+				if zone.page == zone.Page.TARGET and zone.target_source == zone.Page.CHALLENGE:
+					zone.prepare_next_challenge(_runtime)
+		elif operation == "network-time" and status == 200 and not _runtime.network_detail:
+			_finish_challenge_reward(response_slot)
 		_apply_island_results()
 		_apply_market_results()
 		# 失败或空结果没有目标页时，重新展开发起请求的页面。
@@ -1570,6 +1533,67 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_apply_effects(effects)
 		var paint := _runtime._paint(0.0)
 		_render(paint)
+
+
+## 奖励与领取标记同一笔写盘；失败保留原奖项，不重抽、不丢弃，也不提前显示已获得。
+func _finish_challenge_reward(slot: int, force_notice := false) -> void:
+	if not force_notice and _runtime.warning_kind != 0:
+		return
+	var saved: Dictionary = _save_store.load_slot(slot)
+	var progress: Variant = saved.get("progress")
+	if saved.get("status") != "ready" or not progress is Dictionary:
+		_runtime.set_warning(1, "无法读取挑战赛奖励存档。")
+		return
+	var challenge: Variant = progress.get(BattleChallenge.KEY)
+	if not BattleChallenge.reward_notice_pending(challenge) and not force_notice:
+		return
+	if not BattleChallenge.valid(challenge) or not challenge.has("reward") or \
+			progress.has(BattleTransaction.KEY):
+		_runtime.set_warning(1, "挑战赛奖励无效或战果尚未确认。")
+		return
+	var reward: Dictionary = challenge.reward
+	var label: String
+	if ItemKind.kind_of(reward.item) == InventoryRules.Pseudo.MONEY:
+		label = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONEY_LABEL)
+	else:
+		var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+		var record: ItemDefinition = catalog.item(reward.item) if catalog != null else null
+		if record == null:
+			_runtime.set_warning(1, "无法读取挑战赛奖励道具 %d。" % reward.item)
+			return
+		label = ItemText.display_name(AssetCatalog, record)
+	if label.is_empty():
+		_runtime.set_warning(1, "挑战赛奖励缺少名称。")
+		return
+	if not reward.claimed:
+		if ItemKind.kind_of(reward.item) == InventoryRules.Pseudo.MONEY and \
+				Story.money_of(progress) > RewardGrant.MONEY_MAX - reward.count:
+			_runtime.set_warning(1, "金币将超过上限；挑战赛奖励已保留，请消费金币后再领取。")
+			return
+		var resources := WorldResources.new()
+		if not resources.initialize(AssetCatalog, event_scripts):
+			_runtime.set_warning(1, "无法载入挑战赛奖励资源：" + resources.last_error)
+			return
+		var story := Story.new(resources, progress, StoryBattle)
+		if not story._add_inventory_item(reward.item, reward.count, false):
+			story.dispose()
+			_runtime.set_warning(1, "挑战赛奖励%s：%d。\n未能入包，已保留；整理背包后再领取。" %
+				[label, reward.count])
+			return
+		progress = story.progress.duplicate(true)
+		story.dispose()
+	progress[BattleChallenge.KEY].reward.claimed = true
+	progress[BattleChallenge.KEY].reward.announced = true
+	if not Story.validate_progress(progress, slot):
+		_runtime.set_warning(1, "挑战赛奖励领取后的存档无效，奖励未发放。")
+		return
+	var error: int = _save_store.save(slot, progress)
+	if error != OK:
+		_runtime.set_warning(1, "挑战赛奖励保存失败：%s；奖励已保留。" % error_string(error))
+		return
+	if slot >= 0 and slot < _slot_progress.size():
+		_slot_progress[slot] = progress
+	_runtime.set_warning(1, "挑战赛十连胜完成！\n获得%s：%d。" % [label, reward.count])
 
 
 func _refresh_slots() -> void:
@@ -1672,9 +1696,6 @@ func _market_slot_error(slot: int) -> String:
 		return "该存档有待确认的联网对局，不能继续其他操作。"
 	if progress.has(MailTransaction.KEY):
 		return "该存档有待确认的邮箱交易，请连接原服务恢复后再操作。"
-	var challenge: Variant = progress.get(BattleChallenge.KEY)
-	if BattleChallenge.valid(challenge) and challenge.active:
-		return "该存档有进行中的挑战赛，请连接原本地服务继续挑战。"
 	return ""
 
 
@@ -2010,17 +2031,6 @@ func _send_battle_create() -> void:
 		pending.id, "", pending.service_id)
 
 
-func _start_challenge_next(slot: int) -> void:
-	_battle_recovering = true
-	_battle_starting = true
-	_battle_challenge_continuing = true
-	_battle_auth_retried = false
-	_battle_request_inflight = false
-	_pending_local_action = {"action": "battle-challenge-next", "slot": slot}
-	_runtime.network_request_pending = true
-	_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
-
-
 func _open_network_battle(slot: int) -> void:
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
@@ -2040,7 +2050,8 @@ func _open_network_battle(slot: int) -> void:
 	session.evolution_requested.connect(_queue_evolution.bind(slot, session.get_instance_id()))
 	session.audio_stop_requested.connect(_field_audio_stop_requested)
 	_battle_transition = BattleTransition.instantiate()
-	_battle_transition.z_index = 320
+	# PrimeView 位于 z=900；准备动画和交接后的淡出都必须盖住菜单与战斗画面。
+	_battle_transition.z_index = RenderingServer.CANVAS_ITEM_Z_MAX
 	_battle_transition.hide()
 	add_child(_battle_transition)
 	_battle_transition.effect_requested.connect(_field_effect_requested)

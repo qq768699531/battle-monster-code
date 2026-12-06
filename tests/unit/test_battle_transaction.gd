@@ -4,6 +4,8 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const Transactions = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Entry = preload("res://game/prime/entry/entry.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Session = preload("res://game/prime/network/battle_session/battle_session.gd")
@@ -12,6 +14,7 @@ const Settlement = preload("res://game/battle/combat/battle_settlement/battle_se
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MainScene = preload("res://main.tscn")
+const UI = preload("res://game/prime/ui/layout/layout.gd")
 
 
 class FixtureStore extends RefCounted:
@@ -42,9 +45,18 @@ class FixtureClient extends Node:
 
 class FixtureEntry extends Entry:
 	var opened_slot := -1
+	var last_paint := {}
 
 	func _open_network_battle(slot: int) -> void:
 		opened_slot = slot
+
+	func _render(paint: Dictionary) -> void:
+		last_paint = paint
+
+	func _apply_effects(effects: Array) -> void:
+		for effect: Dictionary in effects:
+			if effect.kind == "local-service-request":
+				_begin_local_service_action(effect)
 
 
 class FixtureSession extends Session:
@@ -183,9 +195,9 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
-		"b".repeat(32), "bob", "ranked")
+		"b".repeat(32), "bob", "challenge", 2000000000)
 	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
-		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
+		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
 	var entry: Node2D = MainScene.instantiate()
@@ -194,25 +206,31 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._runtime.scene = Prime.NETWORK
-	entry._runtime.network_request_pending = true
-	entry._battle_recovering = true
-	entry._battle_starting = true
-	BigScenes.enter_menu()
-	entry._open_network_battle(0)
-	assert_not_null(entry._battle_transition)
-	assert_not_null(entry._battle_session)
-	assert_null(entry._battle_session.battle_view, "准备动画结束前不能初始化战斗画面")
-	assert_eq(BigScenes.current, BigScenes.Scene.MENU)
-	var transition: Control = entry._battle_transition
-	transition.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
-	transition.timeline.advance(0.749)
-	assert_null(entry._battle_session.battle_view)
-	transition.timeline.advance(0.002)
-	assert_not_null(entry._battle_session.battle_view, "准备动画结束时交接战斗")
-	assert_eq(BigScenes.current, BigScenes.Scene.BATTLE)
-	assert_eq(entry._battle_transition, transition, "战斗打开后继续播放淡出")
-	transition.timeline.advance(0.251)
-	assert_null(entry._battle_transition)
+	BigScenes.bind_menu([entry._prime_view])
+	for round_index in 2:
+		entry._runtime.network_request_pending = true
+		entry._battle_recovering = true
+		entry._battle_starting = true
+		BigScenes.enter_menu()
+		entry._open_network_battle(0)
+		assert_not_null(entry._battle_transition)
+		assert_not_null(entry._battle_session)
+		assert_null(entry._battle_session.battle_view, "准备动画结束前不能初始化战斗画面")
+		assert_eq(BigScenes.current, BigScenes.Scene.MENU)
+		var transition: Control = entry._battle_transition
+		assert_gt(transition.z_index, entry._prime_view.z_index, "第 %d 场转场必须盖住菜单" % round_index)
+		transition.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+		transition.timeline.advance(0.749)
+		assert_null(entry._battle_session.battle_view)
+		transition.timeline.advance(0.002)
+		assert_not_null(entry._battle_session.battle_view, "准备动画结束时交接战斗")
+		assert_eq(BigScenes.current, BigScenes.Scene.BATTLE)
+		assert_eq(entry._battle_transition, transition, "战斗打开后继续播放淡出")
+		transition.timeline.advance(0.251)
+		assert_null(entry._battle_transition)
+		entry._battle_session.queue_free()
+		entry._battle_session = null
+	BigScenes.bind_menu([])
 	BigScenes.enter_menu()
 
 
@@ -308,25 +326,55 @@ func test_challenge_ten_wins_reward_and_daily_refresh() -> void:
 	var day := Story.island_day(now)
 	var started := Challenge.start(progress, "a".repeat(32), "01123456789", now, day, 0)
 	assert_true(started.ok)
-	var granted: Array = []
-	var grant := func(item: int, count: int) -> bool:
-		granted.append([item, count])
-		return true
 	for index in 9:
-		var result := Challenge.finish(progress, "win", now,
-			func(_limit: int) -> int: return 14, grant)
+		var result := Challenge.finish(progress, "win", now, day,
+			func(_limit: int) -> int: return 14)
 		assert_false(result.complete)
 		assert_eq(progress[Challenge.KEY].wins, index + 1)
-	assert_true(granted.is_empty())
-	var final := Challenge.finish(progress, "win", now,
-		func(_limit: int) -> int: return 14, grant)
+	assert_false(progress[Challenge.KEY].has("reward"))
+	var final := Challenge.finish(progress, "win", now, day,
+		func(_limit: int) -> int: return 14)
 	assert_true(final.complete)
-	assert_eq(granted, [[26000, 20000]])
+	assert_eq(progress[Challenge.KEY].reward,
+		{"item": 26000, "count": 20000, "claimed": false, "announced": false})
 	assert_false(progress[Challenge.KEY].active)
-	assert_false(Challenge.finish(progress, "win", now, Callable(), grant).ok)
+	assert_false(Challenge.finish(progress, "win", now, day, Callable()).ok)
 	assert_false(Challenge.start(progress, "a".repeat(32), "01123456789", now, day, day).ok)
+	progress[Challenge.KEY].reward.claimed = true
+	progress[Challenge.KEY].reward.announced = true
 	assert_true(Challenge.start(progress, "a".repeat(32), "01123456789", now + 86400, day + 1, day).ok)
 	assert_eq(progress[Challenge.KEY].wins, 0)
+
+
+func test_paused_challenge_resumes_until_daily_refresh() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	var now := 2000000000
+	var day := Story.island_day(now)
+	Challenge.start(progress, "a".repeat(32), "01123456789", now, day, 0)
+	progress[Challenge.KEY].wins = 3
+	var rules := Story._island_config()
+	var refresh_at: int = (day + 1) * rules.day_seconds - rules.day_shift_seconds
+	var resumed := Transactions.prepare(progress, "a".repeat(32), "01123456789",
+		"b".repeat(32), "bob", "challenge", refresh_at - 1)
+	assert_eq(resumed.progress[Challenge.KEY].wins, 3, "同一刷新日继续保留连胜")
+	var expired := Transactions.prepare(progress, "a".repeat(32), "01123456789",
+		"b".repeat(32), "bob", "challenge", refresh_at)
+	assert_eq([expired.progress[Challenge.KEY].wins, expired.progress[Challenge.KEY].day],
+		[0, day + 1], "跨每日刷新日后从零开始")
+	progress[Challenge.KEY].wins = 9
+	var result := Challenge.finish(progress, "win", refresh_at, day + 1, Callable())
+	assert_eq([result.complete, progress[Challenge.KEY].wins], [false, 1],
+		"跨日结算不能把昨日九胜计入今日十连胜奖励")
+
+
+func test_undated_challenge_progress_expires_on_resume() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 7, "completed_at": 0,
+		"service_id": "a".repeat(32), "username": "01123456789"}
+	var prepared := Transactions.prepare(progress, "a".repeat(32), "01123456789",
+		"b".repeat(32), "bob", "challenge", 2000000000)
+	assert_eq([prepared.progress[Challenge.KEY].wins, prepared.progress[Challenge.KEY].day],
+		[0, Story.island_day(2000000000)], "没有挑战日期的旧进度按过期处理")
 
 
 func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
@@ -337,6 +385,7 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 9,
+		"day": Story.island_day(2000000000),
 		"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
 	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
 		"b".repeat(32), "bob", "challenge", 2000000000)
@@ -348,7 +397,8 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog,
+		2000000000 - int(Time.get_unix_time_from_system())), session.last_error)
 	if session.story == null or session.battle_view == null:
 		return
 	session.story.combat.result = "won"
@@ -363,6 +413,30 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	var saved := store.progress.duplicate(true)
 	session._settlement_ready(settlement)
 	assert_eq(store.progress, saved)
+	var reward: Dictionary = store.progress[Challenge.KEY].reward
+	var item := int(reward.item)
+	var before: int = Story.money_of(store.progress) if item == 26000 else \
+		int(store.progress.inventory.get(str(item), 0))
+	assert_false(reward.claimed, "战果确认前仅保存奖项，不提前发放")
+	receipt.encounter.status = "complete"
+	receipt.encounter.result = "win"
+	store.progress = Transactions.acknowledge(store.progress, 200, receipt).progress
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime._notices = {Prime.NETWORK: ""}
+	entry._runtime.network_request_pending = true
+	entry._runtime.network_server_time_delta_seconds = 2000000000 - int(Time.get_unix_time_from_system())
+	entry._pending_local_action = {"action": "battle-records", "slot": 0}
+	entry._on_local_service_response("battle-records", 200,
+		{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 10, "losses": 0, "log": []})
+	var after: int = Story.money_of(store.progress) if item == 26000 else \
+		int(store.progress.inventory.get(str(item), 0))
+	assert_eq(after - before, reward.count, "真实十连胜奖励在确认后入账")
+	assert_true(store.progress[Challenge.KEY].reward.claimed and \
+		entry._runtime.warning_text.contains("获得"), "已保存的奖励用确认窗明确显示")
+	entry.free()
 
 
 func test_challenge_defeat_discards_unsaved_battle_changes() -> void:
@@ -393,31 +467,97 @@ func test_challenge_defeat_discards_unsaved_battle_changes() -> void:
 
 
 func test_each_challenge_reward_can_be_granted() -> void:
-	var resources := WorldResources.new()
-	assert_true(resources.initialize(AssetCatalog))
 	for index in Challenge.REWARDS.size():
-		var story := Story.new(resources, Story.initial_progress(0, 0), StoryBattle)
-		assert_true(Challenge.start(story.progress, "a".repeat(32), "01123456789",
+		var store := FixtureStore.new()
+		store.progress = Story.initial_progress(0, 0)
+		assert_true(Challenge.start(store.progress, "a".repeat(32), "01123456789",
 			2000000000, Story.island_day(2000000000), 0).ok)
-		story.progress[Challenge.KEY].wins = 9
-		var result := Challenge.finish(story.progress, "win", 2000000000,
-			func(_limit: int) -> int: return index,
-			func(item: int, count: int) -> bool: return story._add_inventory_item(item, count, false))
-		assert_true(result.ok and result.added, "挑战奖励 %d 无法入账" % index)
+		store.progress[Challenge.KEY].wins = 9
+		var result := Challenge.finish(store.progress, "win", 2000000000, Story.island_day(2000000000),
+			func(_limit: int) -> int: return index)
+		var entry := FixtureEntry.new()
+		entry._save_store = store
+		entry._runtime = Prime.new()
+		entry._runtime.scene = Prime.NETWORK
+		entry._finish_challenge_reward(0)
 		if result.reward[0] == 26000:
-			assert_eq(story.progress.parameter.moneyBalance, result.reward[1])
+			assert_eq(store.progress.parameter.moneyBalance, result.reward[1])
 		else:
-			assert_eq(story.progress.inventory.get(str(result.reward[0]), 0), result.reward[1])
-		story.dispose()
+			assert_eq(store.progress.inventory.get(str(result.reward[0]), 0), result.reward[1])
+		assert_true(store.progress[Challenge.KEY].reward.claimed and \
+			entry._runtime.warning_text.contains(str(result.reward[1])), "奖励名称与数量有确认提示")
+		var saved := store.progress.duplicate(true)
+		entry._finish_challenge_reward(0, true)
+		assert_eq(store.progress, saved, "重复查看奖励不重复发放")
+		entry.free()
 
 
-func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() -> void:
+func test_challenge_reward_survives_full_bag_and_save_failure() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	Challenge.start(store.progress, "a".repeat(32), "01123456789",
+		2000000000, Story.island_day(2000000000), 0)
+	store.progress[Challenge.KEY].wins = 9
+	Challenge.finish(store.progress, "win", 2000000000, Story.island_day(2000000000),
+		func(_limit: int) -> int: return 0)
+	var bag := InventoryRules.bag_of(7, 0)
+	store.progress.inventory["7000"] = SaveData.item_capacity(store.progress, bag) * \
+		InventoryRules.max_stack(7, 0)
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	entry._finish_challenge_reward(0)
+	assert_true(not store.progress[Challenge.KEY].reward.claimed and \
+		entry._runtime.warning_text.contains("已保留"), "背包满时保留奖项并明确提示")
+	store.progress.inventory.clear()
+	store.error = ERR_FILE_CANT_WRITE
+	entry._finish_challenge_reward(0, true)
+	assert_true(store.progress.inventory.is_empty() and not store.progress[Challenge.KEY].reward.claimed and \
+		entry._runtime.warning_text.contains("保存失败"),
+		"保存失败不能显示已获得或丢失领取机会")
+	store.error = OK
+	var client := FixtureClient.new()
+	entry._local_service_client = client
+	_bind_account(entry, store, client)
+	entry._begin_local_service_action({"action": "battle-challenge", "slot": 0})
+	assert_eq([store.progress.inventory.get("7000", 0), store.progress[Challenge.KEY].reward.claimed],
+		[5, true], "再次进入挑战赛领取原奖项，不重新抽奖")
+	entry.free()
+	client.free()
+
+
+func test_challenge_money_reward_waits_for_balance_capacity() -> void:
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	Challenge.start(store.progress, "a".repeat(32), "01123456789",
+		2000000000, Story.island_day(2000000000), 0)
+	store.progress[Challenge.KEY].wins = 9
+	Challenge.finish(store.progress, "win", 2000000000, Story.island_day(2000000000),
+		func(_limit: int) -> int: return 14)
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	store.progress.parameter.moneyBalance = Entry.RewardGrant.MONEY_MAX - 1
+	entry._finish_challenge_reward(0)
+	assert_true(not store.progress[Challenge.KEY].reward.claimed and \
+		Story.money_of(store.progress) == Entry.RewardGrant.MONEY_MAX - 1, "不能只发一部分金币就标记领取")
+	store.progress.parameter.moneyBalance = Entry.RewardGrant.MONEY_MAX - 20000
+	entry._finish_challenge_reward(0, true)
+	assert_eq([Story.money_of(store.progress), store.progress[Challenge.KEY].reward.claimed],
+		[Entry.RewardGrant.MONEY_MAX, true], "余额恰好容纳完整奖励时才能领取")
+	entry.free()
+
+
+func test_challenge_recovery_returns_to_menu_without_forcing_next_fight() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
 	store.progress.partyOrder = [0]
 	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 1,
+		"day": Story.island_day(2000000000),
 		"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
 	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
 		"service_id": "a".repeat(32), "username": "01123456789", "opponent": "bob",
@@ -428,6 +568,10 @@ func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() ->
 	entry._local_service_client = client
 	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime._notices = {Prime.NETWORK: ""}
+	entry._runtime.network_request_pending = true
+	entry._runtime.network_entry_request = true
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_local_service_action({"action": "network-time", "slot": 0})
 	entry._on_local_service_response("battle-service-health", 200,
@@ -439,17 +583,82 @@ func test_challenge_acknowledgement_starts_next_fight_and_rechecks_identity() ->
 			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
 	entry._on_local_service_response("battle-recovery", 200, receipt)
 	assert_false(store.progress.has(Journal.KEY))
-	assert_eq(client.requests.back().operation, "battle-service-health")
+	assert_eq(client.requests.back().operation, "network-time")
+	entry._on_local_service_response("network-time", 200, {"server_time": 2000000000})
+	assert_eq([client.requests.back().operation, entry._runtime.network_menu_open,
+		store.progress[Challenge.KEY].wins], ["network-time", true, 1],
+		"恢复或重新进入网络页不强制继续挑战")
+	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+		"mode": "challenge", "opponent": "bob"})
 	entry._on_local_service_response("battle-service-health", 200,
 		{"battle_encounters": true, "service_id": "a".repeat(32)})
 	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
-	assert_eq(client.requests.back().operation, "battle-challenge-next")
-	entry._on_local_service_response("battle-challenge-next", 200,
-		{"entries": [{"username": "bob"}]})
 	assert_eq(store.progress[Journal.KEY].mode, "challenge")
 	assert_eq(store.progress[Journal.KEY].phase, "create")
 	assert_eq(store.progress[Challenge.KEY].wins, 1)
 	assert_eq(client.requests.back().operation, "battle-create-team")
+	entry.free()
+	client.free()
+
+
+func test_challenge_victory_previews_next_opponent_and_allows_leaving() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.monsters = [member]
+	store.progress.partyOrder = [0]
+	store.progress[Challenge.KEY] = {"version": 1, "active": true, "wins": 1,
+		"day": Story.island_day(2000000000), "completed_at": 0,
+		"service_id": "a".repeat(32), "username": "01123456789"}
+	store.progress[Journal.KEY] = {"version": 1, "id": "b".repeat(32),
+		"service_id": "a".repeat(32), "username": "01123456789", "opponent": "bob",
+		"mode": "challenge", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
+	var client := FixtureClient.new()
+	var entry := FixtureEntry.new()
+	entry._save_store = store
+	entry._local_service_client = client
+	_bind_account(entry, store, client)
+	entry._runtime = Prime.new()
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime._notices = {Prime.NETWORK: ""}
+	entry._runtime.network_menu_open = true
+	entry._runtime.network_battle_zone = true
+	var zone := entry._runtime.battle_zone_runtime
+	zone.page = zone.Page.TARGET
+	zone.target_source = zone.Page.CHALLENGE
+	zone.target = {"username": "bob"}
+	entry._slot_progress = [store.progress.duplicate(true)]
+	entry._audio = AudioManager
+	entry._battle_session = Session.new()
+	AudioManager.activate(entry)
+	entry._close_network_battle("win", "", 0)
+	entry._on_local_service_response("battle-service-health", 200,
+		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
+	entry._on_local_service_response("battle-recovery", 200,
+		{"service_id": "a".repeat(32), "username": "01123456789",
+			"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
+				"status": "complete", "result": "win", "own_team": [member], "team": [member]}})
+	entry._on_local_service_response("battle-records", 200,
+		{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 1, "losses": 0, "log": []})
+	entry._runtime.window_state = UI.WINDOW_PHASE.CLOSED
+	entry._runtime.network_runtime.run(entry._runtime)
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	entry._on_local_service_response("battle-challenge", 200, {"entries": [{"username": "alice"}]})
+	assert_eq(client.requests.back().operation, "battle-target", "下一场先请求对手情报，不创建对局")
+	entry._on_local_service_response("battle-target", 200,
+		{"username": "alice", "team": [member],
+			"own": {"username": "01123456789", "display_name": "self", "team": [member],
+				"rank": 1, "wins": 1, "losses": 0},
+			"opponent": {"username": "alice", "display_name": "alice", "team": [member],
+				"rank": 2, "wins": 0, "losses": 1}})
+	assert_eq([zone.page, zone.target.username, store.progress.has(Journal.KEY), entry.opened_slot],
+		[zone.Page.TARGET, "alice", false, -1], "没有确认之前停留在下一位对手的准备页")
+	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
+	entry._runtime.window_state = UI.WINDOW_PHASE.CLOSED
+	entry._runtime.network_runtime.run(entry._runtime)
+	assert_eq([zone.page, store.progress[Challenge.KEY].wins, entry._market_slot_error(0)],
+		[zone.Page.CHALLENGE, 1, ""], "中途退出保留连胜，不锁住其他存档操作")
 	entry.free()
 	client.free()
 
@@ -510,11 +719,11 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 		entry._on_local_service_response("battle-recovery", 200, receipt)
 		assert_false(store.progress.has(Journal.KEY))
 		if win < 10:
-			assert_eq(client.requests.back().operation, "battle-service-health")
+			assert_eq(client.requests.back().operation, "network-time")
+			entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+				"opponent": "bob", "mode": "challenge"})
 			entry._on_local_service_response("battle-service-health", 200, health)
 			entry._on_local_service_response("battle-service-time", 200, {"server_time": 2000000000})
-			entry._on_local_service_response("battle-challenge-next", 200,
-				{"entries": [{"username": "bob"}]})
 			assert_eq(client.requests.back().operation, "battle-create-team")
 	assert_false(store.progress[Challenge.KEY].active)
 	assert_gt(store.progress[Challenge.KEY].completed_at, 0)

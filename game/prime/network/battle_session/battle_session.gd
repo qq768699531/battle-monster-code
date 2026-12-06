@@ -1,5 +1,6 @@
 extends Node2D
 ## 联网对局单独持有战斗与存档副本；奖励和结果先作为同一个存档写盘，再交给启动层上报。
+## 挑战赛额外奖励仅保存奖项；实际领取与确认提示见入口的 _finish_challenge_reward。
 
 signal finished(result: String, error: String)
 signal effect_requested(resource_id: int)
@@ -123,15 +124,13 @@ func _network_defeat_ready() -> void:
 
 func _persist_result(result: String) -> void:
 	if story.progress[Journal.KEY].mode == "challenge":
+		var now := int(Time.get_unix_time_from_system()) + _server_time_delta
 		var finished := Challenge.finish(story.progress, result,
-			int(Time.get_unix_time_from_system()) + _server_time_delta,
-			func(limit: int) -> int: return randi_range(0, limit - 1),
-			func(item: int, count: int) -> bool: return story._add_inventory_item(item, count, false))
+			now, Story.island_day(now),
+			func(limit: int) -> int: return randi_range(0, limit - 1))
 		if not finished.ok:
 			_fail(str(finished.error))
 			return
-		if finished.get("complete", false) and not finished.get("added", false):
-			push_warning("挑战奖励无法入包，仍按原版记录挑战完成。")
 	var recorded := Transactions.record_result(story.progress, result)
 	if not recorded.ok:
 		_fail(str(recorded.error))

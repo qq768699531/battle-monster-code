@@ -1,5 +1,6 @@
 extends RefCounted
 ## 战斗区域页面的状态机；返回时等当前通用窗口收完，再打开上一级。
+## 挑战胜利后只请求下一位对手的情报；准备页 OK 才创建对局，BACK 可以离开。
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/title/battle_zone_scene/battle_zone_scene.gd")
@@ -68,6 +69,10 @@ func refresh_records(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_stats = _battle_zone_stats(payload)
 	own_username = str(payload.get("username", ""))
 	context.window_state = 1
+
+
+func prepare_next_challenge(context: RefCounted) -> void:
+	context.network_runtime.switch_after_close(context, _request.bind(context, "battle-challenge"))
 
 
 ## 与挑战开战校验共用存档完成时间和校正后的时钟；跨过每日刷新点不继续显示昨日 YES。
@@ -221,7 +226,7 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 		_ask_friend(context, "battle-friend-delete" if page == Page.FRIENDLY else "battle-friend-add",
 			str(entries[selected].get("opponent" if page == Page.LOG else "username", "")))
 	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
-		context.network_runtime.switch_after_close(context, _request.bind(context, "battle-challenge"))
+		prepare_next_challenge(context)
 	elif page == Page.TARGET and key == TouchCode.Key.OK:
 		var mode: String = {Page.HOME: "quick", Page.RANKED: "ranked", Page.FRIENDLY: "friendly",
 			Page.CHALLENGE: "challenge", Page.LOG: "rematch"}.get(target_source, "")
