@@ -141,6 +141,9 @@ func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
 	button.pressed = true
 	field.handle_key(button)
 	assert_eq(field.actions, ["confirm", "cancel", "menu"], "没有对话时 B 仍打开菜单")
+	button.button_index = JOY_BUTTON_START
+	field.handle_key(button)
+	assert_eq(field.actions, ["confirm", "cancel", "menu", "menu"], "START 也打开菜单")
 	field.free()
 
 
@@ -337,7 +340,7 @@ func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
 	assert_eq(bar.position.y, 0.0)
 	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回  VIEW:提示")
 	var label: Label = hints.get_node("Bar/Label")
-	var hint := "方向:移动  A:交互  B:菜单  Y:图鉴  LB:存档  RB:地图  START:飞艇  VIEW:提示"
+	var hint := "方向:移动 A:交互 B/START:菜单 Y:图鉴 LB:存档 RB:地图 X:飞艇  VIEW:提示"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	assert_lte(width, label.size.x, "野外手柄提示不能溢出屏幕")
@@ -363,19 +366,19 @@ func test_airship_shortcuts_route_to_the_field_button() -> void:
 	airship.pressed = true
 	var legacy := _key(KEY_N)
 	legacy.pressed = true
-	var start := InputEventJoypadButton.new()
-	start.button_index = JOY_BUTTON_START
-	start.pressed = true
+	var airship_button := InputEventJoypadButton.new()
+	airship_button.button_index = JOY_BUTTON_X
+	airship_button.pressed = true
 	field.handle_key(airship)
 	field.handle_key(legacy)
-	field.handle_key(start)
+	field.handle_key(airship_button)
 	assert_eq(field.received_keys, [field.FieldKey.NETWORK,
-		field.FieldKey.NETWORK], "W 和手柄开始键走相同的飞艇入口，N 不再触发")
+		field.FieldKey.NETWORK], "W 和手柄 X 走相同的飞艇入口，N 不再触发")
 	var auto := _key(KEY_A)
 	auto.pressed = true
 	field.handle_key(auto)
-	start.pressed = false
-	field.handle_key(start)
+	airship_button.pressed = false
+	field.handle_key(airship_button)
 	field.focused = false
 	field.handle_key(airship)
 	assert_eq(field.received_keys.size(), 2, "A、松开或失焦不触发入口")
