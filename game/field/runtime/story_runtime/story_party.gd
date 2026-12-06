@@ -1,5 +1,7 @@
 extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
+const Battle = preload("res://game/battle/combat/battle.gd")
+
 ## 队伍与初始精灵：入包／入队、教程存档修复、流派 → 初始精灵的两级选择、补血与复活。
 ## 链路：opcode 31（`Ball_stdAddEx`）→ `_add_monster()`；opcode 32 的两级选择 →
 ## `complete_mastery()／return_mastery()` → `_recruit_starter()`。
@@ -168,7 +170,8 @@ func _heal_party(hp_percent: int, sp_percent: int) -> bool:
 			push_error("原队员 %d 缺少个体性格，无法计算上限" % index)
 			return false
 		var ball: Dictionary = _story._battle.make_ball(catalog,
-			[args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1], nickname)
+			[args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1], nickname,
+			Battle.member_passive_slots(member))
 		var max_hp := int(ball.max_hp)
 		var max_sp := int(ball.max_sp)
 		member["hp"] = maxi(0, mini(max_hp,

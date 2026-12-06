@@ -104,7 +104,7 @@ class FakeBattleDriver extends RefCounted:
 	func _init(host: Object) -> void:
 		story = host
 
-	func make_ball(_catalog: GameplayData, _args: Array, _nickname: int) -> Dictionary:
+	func make_ball(_catalog: GameplayData, _args: Array, _nickname: int, _slots: Array = []) -> Dictionary:
 		return {"max_hp": 100, "max_sp": 20}
 
 	func release() -> void:
@@ -406,6 +406,23 @@ func test_party_healing_uses_injected_battle_driver() -> void:
 	var driver: RefCounted = story._battle
 	story.dispose()
 	assert_null(driver.story)
+
+
+func test_party_healing_uses_passive_hp_and_sp_limits() -> void:
+	var provider := FixtureProvider.new()
+	provider.gameplay.passives.append(Fixtures.passive({"id": 180, "effect": 20, "base": 50}))
+	provider.gameplay.passives.append(Fixtures.passive({"id": 181, "effect": 22, "base": 10}))
+	var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle)
+	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "hp": 1, "sp": 0,
+		"passiveSlots": [[180, 1], [181, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}]
+	story.progress.partyOrder = [0]
+	var expected := Battle.make_ball(provider.gameplay, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1],
+		0, story.progress.monsters[0].passiveSlots)
+	assert_true(story._party._heal_party(100, 100))
+	assert_eq([story.progress.monsters[0].hp, story.progress.monsters[0].sp],
+		[expected.max_hp, expected.max_sp], "剧情回复使用带被动的上限")
+	story.dispose()
 
 
 func test_story_and_map_share_terrain_and_event_rect_rules() -> void:
@@ -1453,6 +1470,7 @@ func test_script_battle_accepts_kind_one_species() -> void:
 	for _index in range(3):
 		members.append({"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
 			"nickname": 0, "experience": 0, "hp": 0, "sp": 0})
+	members[0]["passiveSlots"] = [[162, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 	state["monsters"] = members
 	state["partyOrder"] = [0, 1, 2]
 	var story = _story(provider, state)
@@ -1460,6 +1478,7 @@ func test_script_battle_accepts_kind_one_species() -> void:
 		"kind = 1 的敌人不再被判成构造输入损坏")
 	assert_eq([int(story.combat.balls[0]["species"]), int(story.combat.balls[0]["passives"][64])],
 		[1031, 33], "觉醒档写成物种 + 1000，被动 64 的数值进表")
+	assert_eq(story.combat.balls[3].passives[64], 33, "剧情战斗加载我方精灵的已学被动")
 
 
 ## 地图全屏特效（`wiki\field\map-effects.md`）与地图滤镜：opcode 3 子模式 5 的「开／关」两档，

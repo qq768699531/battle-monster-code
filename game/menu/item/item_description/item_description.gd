@@ -64,15 +64,11 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 	if selected.is_empty():
 		return
 	var title: Control = $HeaderClip/SelectedItem
-	title.color = _title_color
+	var is_book := ItemKind.kind_of(int(selected.get("id", -1))) == ItemKind.Kind.SKILL_BOOK
+	title.color = grade_color if (category == 1 or is_book) and grade_color is Color else _title_color
 	title.text = "[ %s ]" % item_name if category == 1 else \
 		"[ %s X %d ]" % [item_name, selected.quantity]
 	if category == 1:
-		var grade: Variant = selected.get("grade_index")
-		if grade is int:
-			var color: Variant = grade_color
-			if color is Color:
-				title.color = color
 		$EquipmentStats.show()
 		var slots: Array = selected.get("detail_slots", [])
 		tooltip_text = "装备属性未记录" if slots.is_empty() else ""

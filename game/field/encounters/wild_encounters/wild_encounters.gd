@@ -228,7 +228,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 			if known_mastery:
 				var args: Array = ball.native_arguments.duplicate()
 				args[2] = int(mastery[int(ball.attribute)])
-				ball = Battle.make_ball(catalog, args, int(ball.nickname))
+				ball = Battle.make_ball(catalog, args, int(ball.nickname), ball.passive_slots)
 			ball.hp = member.hp if member.get("hp") != null else ball.max_hp
 			ball.sp = member.sp if member.get("sp") != null else ball.max_sp
 			ball.feel = int(member.get("feel", 0))

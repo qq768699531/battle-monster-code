@@ -492,7 +492,7 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 		return {"ok": false, "error": "成员不存在"}
 	var member: Dictionary = monsters[index]
 	var args: Variant = member.get("nativeArguments")
-	# 旧存档的 8 项参数在 6／7 号位置带被动号与等级（见 `_member_passive_slots`），
+	# 旧存档的 8 项参数在 6／7 号位置带被动号与等级（见 `Battle.member_passive_slots`），
 	# 这里只要求前 5 项仍是原生 `Ball_stdSet` 的参数。
 	if not args is Array or args.size() < 5 or not args.slice(0, 5).all(
 			func(element: Variant) -> bool: return element is int):
@@ -508,7 +508,7 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 			ball = Battle.make_ball(catalog,
 				[args[0], args[1], -1, int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL)),
 				0, args[2], 0, 0, equipment, -1], member["nickname"],
-				_member_passive_slots(member))
+				Battle.member_passive_slots(member))
 		else:
 			unavailable = "原属性资源不可用：%s；未生成替代数值。" % resource_error
 	var hp: Variant = member.get("hp")
@@ -944,7 +944,7 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 	# 原生 `Menu_Item_mKeyPressed:0xA`：`Param_moneySET(-200)` 紧在 `Ball_stdUseEx` 之前，
 	# 所以「重复被动(32)／空槽不足(34)」是先付钱再报；材料在 `Ball_stdUse:140-166` 里再核一次（33）。
 	var member: Dictionary = monsters[member_index]
-	var passive_slots := _member_passive_slots(member)
+	var passive_slots := Battle.member_passive_slots(member)
 	# 与 native_member_details 一致：记录未保存 HP 时，精灵的 HP 为满值。
 	var result := ItemEffect.apply({"passive_slots": passive_slots,
 		"hp": int(member.get("hp", 1)),
@@ -961,20 +961,6 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 		_deduct_mix_materials(progress, item)
 	return {"ok": true, "code": int(result["code"]), "slot": int(result.get("slot", -1)),
 		"message_id": ItemEffect.message_id(int(result["code"]))}
-
-
-## 成员的 0–5 号被动槽；旧存档没有 `passiveSlots` 时按 `nativeArguments[6]`／`[7]` 落到 0 号槽。
-static func _member_passive_slots(member: Dictionary) -> Array:
-	var stored: Variant = member.get("passiveSlots")
-	if stored is Array and stored.size() == ItemEffect.PASSIVE_SLOT_COUNT:
-		return stored.duplicate(true)
-	var slots: Array = []
-	for _slot: int in range(ItemEffect.PASSIVE_SLOT_COUNT):
-		slots.append([0, 0])
-	var args: Variant = member.get("nativeArguments")
-	if args is Array and args.size() > ItemEffect.PASSIVE_SLOT_COUNT + 1:
-		slots[0] = [int(args[6]), int(args[7])]
-	return slots
 
 
 ## `Ball_stdUse:176-181`：合成成功时按 `detail_values[1]`／`[2]` 各扣一次材料。

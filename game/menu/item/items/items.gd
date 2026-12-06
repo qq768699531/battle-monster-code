@@ -188,6 +188,8 @@ func _present_details(rows: Array, book: bool) -> void:
 
 func _present_book(selected: Dictionary) -> void:
 	var title: Control = $BookDetailFrame/HeaderClip/Content/SelectedItem
+	var grade: Variant = host._native_grade_color(int(selected.get("grade_index", -1)), false)
+	title.color = grade if grade is Color else Color.WHITE
 	title.text = "[ %s ]" % host._item_names.get(selected.get("result_name_record"), "--")
 	var layout := TextLayout.layout(title.text, title.theme.default_font, title.theme.default_font_size)
 	if not layout.error.is_empty():

@@ -6,6 +6,9 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 const EncounterDefinition = preload("res://engine/data/encounter_definition/encounter_definition.gd")
 const EncounterWeights = preload("res://game/field/encounters/encounter_weights/encounter_weights.gd")
+const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
 
 
 class DynamicStory extends RefCounted:
@@ -114,6 +117,38 @@ func test_wild_skill_tables_are_configurable_and_invalid_tables_stop_battle() ->
 	assert_null(Wild.battle_entry(DynamicStory.new(Fixtures.battle_catalog()), {"species": 49}))
 	assert_push_error("野怪技能表为空")
 	AssetCatalog.wild_skill_tables = original
+
+
+func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
+	var catalog := Fixtures.battle_catalog()
+	catalog.passives.append(Fixtures.passive({"id": 180, "effect": 20, "base": 50}))
+	catalog.passives.append(Fixtures.passive({"id": 181, "effect": 23, "base": 25}))
+	var story := DynamicStory.new(catalog)
+	var enemy_skill := Wild._roll_skill(AssetCatalog.wild_skill_tables, 0, story._roll)
+	if catalog.passive(enemy_skill) == null:
+		catalog.passives.append(Fixtures.passive({"id": enemy_skill, "effect": 1, "base": 10}))
+	story.progress.parameter["moneyBalance"] = 400
+	story.progress["inventory"] = {}
+	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "hp": 40, "sp": 1, "experience": 0}]
+	story.progress.partyOrder = [0]
+	for id in [180, 181]:
+		var book := {"id": 4000 + id, "detail_slots": [0, 0, 0]}
+		assert_eq(Menu.mix_item(story.progress, book, 0, catalog).code, ItemEffect.Code.MIX_DONE)
+	var entry := EncounterEntry.new()
+	entry.species = 49
+	entry.weight = 1
+	story.encounter_pool = [entry]
+	var battle := Wild.battle_entry(story, {"species": 49})
+	var member: Dictionary = battle.balls[3]
+	assert_eq(member.passive_slots.slice(0, 2), [[180, 1], [181, 1]], "重建后保留合成槽")
+	assert_eq([member.passives[20], member.passives[23]], [50, 25], "战斗效果表保留两个技能")
+	var without := Battle.make_ball(catalog, member.native_arguments, int(member.nickname))
+	assert_true(member.max_hp > without.max_hp, "生命上限被动实际改变战斗数值")
+	var settlement := Settlement.new(battle, story.progress, catalog, func(limit: int) -> int: return limit - 1)
+	var base: int = settlement.rows[0].experience_gain
+	assert_eq(settlement.rows[1].experience_gain, base + (base * 25 + 99) / 100,
+		"合成的经验被动作用于精灵结算")
 
 
 ## 缺记录时的降级球不能让 `nickname` 保持 -1：原生 `Ball_stdSet` 对负数

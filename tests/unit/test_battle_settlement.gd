@@ -171,6 +171,31 @@ func test_network_experience_uses_native_mode_divisor() -> void:
 	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 200)
 
 
+func test_passive_rewards_belong_to_party_members() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	battle.balls[0].passives[23] = 90
+	battle.balls[3].passives[23] = 10
+	battle.balls[4].passives[23] = 20
+	battle.balls[3].passives[24] = 25
+	battle.balls[3].passives[61] = 50
+	battle.balls[3].passives[56] = 50
+	battle.balls[3].passives[62] = 100
+	var progress := _progress()
+	progress.monsters[0].sp = 0
+	var settlement := Settlement.new(battle, progress, catalog, _quiet)
+	assert_eq(settlement.rows.map(func(row: Dictionary) -> int: return row.experience_gain),
+		[1000, 1100, 1200, 1000], "队员经验加成取己方对应槽，队伍经验加成共享")
+	settlement._random = func(_limit: int) -> int: return 0
+	settlement._build_money(battle)
+	assert_eq(settlement.money, 270, "存活队员的金币加成参与结算")
+	var max_hp: int = battle.balls[3].max_hp
+	var max_sp: int = battle.balls[3].max_sp
+	settlement.apply(progress)
+	assert_eq([progress.monsters[0].hp, progress.monsters[0].sp],
+		[mini(max_hp, 40 + max_hp / 2), max_sp], "战后恢复被动写回存档")
+
+
 func test_ranked_battle_adds_ranking_drop() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var item := ItemDefinition.new()

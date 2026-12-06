@@ -10,6 +10,7 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
 
 class FixtureItemText:
@@ -321,6 +322,30 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	assert_false(menu.use_selected_item_on_target(), "道具用完后不能再使用")
 	menu.cancel_item_target()
 	assert_false(menu.item_target_open, "取消时关闭选择窗")
+
+
+func test_skill_book_names_use_rarity_colors() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	var page: Control = menu._pages.items
+	var title: Control = page.get_node("BookDetailFrame/HeaderClip/Content/SelectedItem")
+	var row := Menu.item_row(catalog.item(4001))
+	for grade in range(SlotGrade.ITEM_GRADE_RGB.size()):
+		row.grade_index = grade
+		page._present_book(row)
+		assert_eq(title.color, SlotGrade.ITEM_GRADE_RGB[grade], "技能书标题使用对应品级色")
+	var detail: Control = load("res://game/menu/item/item_description/item_description.tscn").instantiate()
+	add_child_autofree(detail)
+	var detail_title: Control = detail.get_node("HeaderClip/SelectedItem")
+	var ordinary_color: Color = detail_title.color
+	detail.present_id(4001, 1, 3)
+	assert_eq(detail_title.color, SlotGrade.of(catalog.item(4001).grade_index, false),
+		"共用说明中的技能书标题使用品级色")
+	detail.present_id(1000, 1, 0)
+	assert_eq(detail_title.color, ordinary_color, "普通物品恢复原来的名称颜色")
 
 
 func test_skill_book_mix_selects_owned_monster() -> void:

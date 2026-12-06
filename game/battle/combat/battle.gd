@@ -233,6 +233,19 @@ var catalog: GameplayData = null
 
 ## `Ball_stdPassive` 的槽表：0–5 号槽各一对「被动号、等级」，等级 0 是空槽。
 ## 记录里没有存过槽（旧存档）时，按构造参数的 `passive_id`／`passive_level` 落到 0 号槽。
+static func member_passive_slots(member: Dictionary) -> Array:
+	var stored: Variant = member.get("passiveSlots")
+	if stored is Array and stored.size() == ItemEffect.PASSIVE_SLOT_COUNT:
+		return stored.duplicate(true)
+	var slots: Array = []
+	for _slot: int in range(ItemEffect.PASSIVE_SLOT_COUNT):
+		slots.append([0, 0])
+	var args: Variant = member.get("nativeArguments")
+	if args is Array and args.size() > ItemEffect.PASSIVE_SLOT_COUNT + 1:
+		slots[0] = [int(args[6]), int(args[7])]
+	return slots
+
+
 static func passive_slot_table(args: Array, slots: Array) -> Array:
 	var complete := slots.size() == ItemEffect.PASSIVE_SLOT_COUNT
 	for entry: Variant in slots if complete else []:

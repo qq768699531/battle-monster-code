@@ -80,7 +80,7 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	var nickname: Variant = member.get("nickname")
 	var slots: Array[int] = []
 	var skills: Array[Dictionary] = []
-	var passive_slots: Array = host.Menu._member_passive_slots(member)
+	var passive_slots: Array = Battle.member_passive_slots(member)
 	for index in 6:
 		var entry: Array = passive_slots[index]
 		var skill: Dictionary = {}

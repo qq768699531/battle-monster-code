@@ -19,8 +19,8 @@ func release() -> void:
 	_story = null
 
 
-func make_ball(catalog: GameplayData, args: Array, nickname: int) -> Dictionary:
-	return Battle.make_ball(catalog, args, nickname)
+func make_ball(catalog: GameplayData, args: Array, nickname: int, passive_slots: Array = []) -> Dictionary:
+	return Battle.make_ball(catalog, args, nickname, passive_slots)
 
 
 ## 结算窗口的 `items` 阶段（`Battle_Win_mRun@0x322F0:173-191` 进入子状态 2）：这时经验与金币
@@ -162,7 +162,8 @@ func _start_battle(id: int) -> bool:
 		nickname = MonsterTraits.nickname_or_roll(nickname, _story._roll)
 		var member_slots: Array = []
 		if index >= 3:
-			member_slots = _story.progress["monsters"][_story._battle_order[index - 3]].get("passiveSlots", [])
+			member_slots = Battle.member_passive_slots(
+				_story.progress["monsters"][_story._battle_order[index - 3]])
 		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots)
 		if not BattleSpeciesTable.has(Battle.combat_species(int(ball["species"]))) or not \
 				ball["passives"].all(func(_n: Variant) -> bool: return _n is int):
