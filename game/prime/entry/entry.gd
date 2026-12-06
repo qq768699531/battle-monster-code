@@ -1311,7 +1311,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		if _battle_live_report:
 			_battle_live_report = false
-			# 联网战果确认后统一刷新战斗区域；败北不走单机回标题的出口（Game_out）。
+			# 联网战果确认后刷新战绩并返回开战前页面；不走单机回标题的出口（Game_out）。
 			_pending_local_action = {"action": "battle-records", "slot": slot}
 			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET, "/battles/records")
 			return

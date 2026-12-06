@@ -121,7 +121,10 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		"payload": payload if payload is Dictionary else {},
 	}
 	if operation == "battle-records" and status == 200:
-		context.battle_zone_runtime.open(context, result.payload)
+		if context.network_battle_zone:
+			context.battle_zone_runtime.refresh_records(context, result.payload)
+		else:
+			context.battle_zone_runtime.open(context, result.payload)
 		network_detail = false
 		network_result.clear()
 		context._clear_input()

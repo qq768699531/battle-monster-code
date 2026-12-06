@@ -40,14 +40,13 @@ var ranking_own := {}
 func open(context: RefCounted, payload: Dictionary) -> void:
 	network_battle_zone = true
 	network_battle_selected = 0
-	network_battle_stats = _battle_zone_stats(payload)
+	refresh_records(context, payload)
 	challenge_completed = null
 	_challenge_completed_at = null
 	page = Page.HOME
 	entries.clear()
 	target.clear()
 	ranking_own.clear()
-	own_username = str(payload.get("username", ""))
 	modal_id = 0
 	modal_action = ""
 	modal_subject = ""
@@ -57,6 +56,12 @@ func open(context: RefCounted, payload: Dictionary) -> void:
 	friend_name = ""
 	friend_input_cursor = 0
 	_returning = false
+
+
+## 战后只更新战绩并重开当前窗口，保留准备页、来源列表与选中位置。
+func refresh_records(context: RefCounted, payload: Dictionary) -> void:
+	network_battle_stats = _battle_zone_stats(payload)
+	own_username = str(payload.get("username", ""))
 	context.window_state = 1
 
 

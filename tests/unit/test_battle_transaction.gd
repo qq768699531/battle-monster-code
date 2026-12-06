@@ -615,11 +615,9 @@ func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
 	client.free()
 
 
-func test_live_battle_results_return_to_battle_zone() -> void:
+func test_live_battle_results_return_to_pre_battle_page() -> void:
 	for mode in Session.KINDS:
 		for result in ["loss", "win"]:
-			if result == "win" and mode != "ranked":
-				continue
 			var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 			var store := FixtureStore.new()
 			store.progress = Story.initial_progress(0, 0)
@@ -630,8 +628,10 @@ func test_live_battle_results_return_to_battle_zone() -> void:
 				"mode": mode, "phase": "result", "own_team": [member], "team": [member],
 				"result": result}
 			if mode == "challenge":
-				store.progress[Challenge.KEY] = {"version": 1, "active": false, "wins": 0,
-					"completed_at": 0, "service_id": "a".repeat(32), "username": "01123456789"}
+				store.progress[Challenge.KEY] = {"version": 1, "active": false,
+					"wins": 10 if result == "win" else 0,
+					"completed_at": 2000000000 if result == "win" else 0,
+					"service_id": "a".repeat(32), "username": "01123456789"}
 			var client := FixtureClient.new()
 			var entry := FixtureStatusEntry.new()
 			entry._save_store = store
@@ -641,6 +641,17 @@ func test_live_battle_results_return_to_battle_zone() -> void:
 			entry._runtime.scene = Prime.NETWORK
 			entry._runtime._notices = {Prime.NETWORK: ""}
 			entry._runtime.network_battle_zone = true
+			var zone := entry._runtime.battle_zone_runtime
+			zone.page = zone.Page.TARGET
+			zone.target_source = {"quick": zone.Page.HOME, "ranked": zone.Page.RANKED,
+				"friendly": zone.Page.FRIENDLY, "challenge": zone.Page.CHALLENGE,
+				"rematch": zone.Page.LOG}[mode]
+			zone.entries = [{"username": "alice"}, {"username": "bob"}]
+			zone.selected = 1
+			zone.target = {"username": "bob", "team": [member]}
+			var before := {"page": zone.page, "source": zone.target_source,
+				"selected": zone.selected, "entries": zone.entries.duplicate(true),
+				"target": zone.target.duplicate(true), "rank": 1, "scene": Prime.NETWORK, "open": true}
 			entry._slot_progress = [store.progress.duplicate(true)]
 			entry._audio = AudioManager
 			entry._battle_session = Session.new()
@@ -658,9 +669,13 @@ func test_live_battle_results_return_to_battle_zone() -> void:
 			assert_false(store.progress.has(Journal.KEY), "先保存回执再返回页面")
 			entry._on_local_service_response("battle-records", 200,
 				{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 1, "losses": 1, "log": []})
-			assert_true(entry.last_paint.scene == Prime.NETWORK and
-				entry.last_paint.network_battle_zone and
-				entry.last_paint.network_battle_page == 0,
-				"战果刷新后展示战斗区域首页")
+			assert_eq({"page": entry.last_paint.network_battle_page,
+				"source": entry.last_paint.network_battle_target_source,
+				"selected": entry.last_paint.network_battle_list_selected,
+				"entries": entry.last_paint.network_battle_entries,
+				"target": entry.last_paint.network_battle_target,
+				"rank": entry.last_paint.network_battle_stats.rank,
+				"scene": entry.last_paint.scene, "open": entry.last_paint.network_battle_zone}, before,
+				"%s/%s 刷新战绩后返回原准备页，保留来源列表和选中对手" % [mode, result])
 			entry.free()
 			client.free()
