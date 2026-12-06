@@ -41,6 +41,27 @@ func test_hero_walk_ignores_npc_but_respects_terrain() -> void:
 	story.dispose()
 
 
+func test_fractional_stick_position_uses_pixel_collision_in_one_tile_corridor() -> void:
+	var story := Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	story.map = {"terrain": {"width_tiles": 3, "height_tiles": 3,
+		"cell_flags": [[7, 0, 7], [7, 0, 7], [7, 0, 7]]}}
+	var field := FieldRuntime.new()
+	field.story = story
+	var start := Vector2(24.5, 8.5)
+	var result: Dictionary = PixelWalk.move_vector(start, Vector2.DOWN, 24, field._walk_rect_free)
+	assert_true(result.position.is_equal_approx(start + Vector2(0, 24)),
+		"小数像素位置和方向键一样能通过单格通道")
+	assert_false(field._walk_rect_free(Vector2(25.0, 24.5)),
+		"碰撞盒跨过下一个整数像素时仍受墙阻挡")
+	story.map.terrain.cell_flags = [[7, 7, 7], [0, 0, 0], [7, 7, 7]]
+	result = PixelWalk.move_vector(Vector2(8.5, 24.5), Vector2.RIGHT, 24, field._walk_rect_free)
+	assert_true(result.position.is_equal_approx(Vector2(32.5, 24.5)),
+		"横向单格通道也按相同粒度判定")
+	field.story = null
+	field.free()
+	story.dispose()
+
+
 ## 原生 `Map_tileMove`：每 1px 判一次碰撞，被挡就停在最后一个可站像素。
 func test_move_step_stops_at_wall() -> void:
 	var free := func(foot: Vector2) -> bool: return foot.x < 10.0
@@ -85,7 +106,7 @@ func test_stick_finds_one_tile_entrance_and_keeps_slide_facing() -> void:
 	event.axis = JOY_AXIS_LEFT_Y
 	event.axis_value = 0.9
 	field.handle_stick(event)
-	field._advance_manual_walk(0.01)
+	field._advance_manual_walk(0.02)
 	assert_eq(hero.lastDirection, FieldAction.Facing.LEFT, "寻找入口时朝侧移方向")
 	event.axis = JOY_AXIS_LEFT_X
 	event.axis_value = 0.31

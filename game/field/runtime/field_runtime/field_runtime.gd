@@ -2983,17 +2983,20 @@ func _gather_map_item(kind: int) -> bool:
 	return true
 
 
-## 原生 `Map_tileIsMoveRect` 的像素版：候选脚点 → 16×16 碰撞盒覆盖的格全部可走。
+## 原生 `Map_tileIsMoveRect` 的像素版：碰撞盒左上角先落到整数像素，再检查覆盖的格。
+## 摇杆位置可以有小数，但通行判定须与方向键的逐像素判定保持同一粒度。
 ## NPC 不参与主角的通行判定；传送门由移动后的矩形相交判定。
 func _walk_rect_free(foot: Vector2) -> bool:
 	if story == null:
 		return false
 	var min_px := foot - Vector2(TILE, TILE) * 0.5
+	var pixel_x := floori(min_px.x)
+	var pixel_y := floori(min_px.y)
 	var terrain: Dictionary = story.map.terrain
-	var x0 := floori(min_px.x / TILE)
-	var y0 := floori(min_px.y / TILE)
-	var x1 := floori((min_px.x + TILE - 0.001) / TILE)
-	var y1 := floori((min_px.y + TILE - 0.001) / TILE)
+	var x0 := floori(pixel_x / TILE)
+	var y0 := floori(pixel_y / TILE)
+	var x1 := floori((pixel_x + TILE - 1.0) / TILE)
+	var y1 := floori((pixel_y + TILE - 1.0) / TILE)
 	if x0 < 0 or y0 < 0 or x1 >= int(terrain.width_tiles) or y1 >= int(terrain.height_tiles):
 		return false
 	for ty in range(y0, y1 + 1):
