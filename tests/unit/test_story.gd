@@ -148,6 +148,11 @@ class WarpFailureField extends FieldRuntime:
 		pass
 
 
+class WarpContactField extends WarpFailureField:
+	func _drain_effects() -> void:
+		pass
+
+
 class BoardField extends FieldRuntime:
 	var destination := Vector3i.ZERO
 
@@ -320,6 +325,32 @@ func test_failed_warp_population_does_not_mark_destination_passed() -> void:
 	field._apply_pending_warp()
 	assert_push_error("原动态地图怪物池无法生成")
 	assert_eq(story.progress, before, "飞艇传送失败不记录已通过或换图")
+	field.free()
+	story.dispose()
+
+
+func test_warp_contact_loads_destination_before_actor_crosses_tile() -> void:
+	var provider := _provider([])
+	provider.maps[1] = {
+		"id": 1, "info": {"name_text": "目标地图", "npcs": [], "monster_spawns": []},
+		"terrain": {"width_tiles": 20, "height_tiles": 20}, "sheets": [],
+	}
+	var story := _story(provider)
+	story.map.info["warps"] = [
+		{"tile_x": 3, "tile_y": 1, "destination_map_id": 1,
+			"destination_tile_x": 4, "destination_tile_y": 5},
+	]
+	story.progress.warpEnabled["1"] = true
+	var field := WarpContactField.new()
+	field.story = story
+	field._resources = provider
+	var hero := field._actor(0)
+	hero.x = 2.2
+	hero.y = 1.0
+	field._walk_tile = Vector2i(2, 1)
+	assert_true(field._follow_walk_tile(hero))
+	assert_eq([story.progress.mapId, hero.x, hero.y], [1, 4, 5],
+		"接触传送格即载入目标地图并将角色放到目标格")
 	field.free()
 	story.dispose()
 

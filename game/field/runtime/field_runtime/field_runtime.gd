@@ -82,6 +82,8 @@ const BLACK_RGB := 0x000000
 ## 完全不透明的 alpha（`Evt_stdPAINT2:49` 的 `32 * 8` 满档）。
 const OPAQUE_ALPHA := 1.0
 const DASH_WINDOW_MS := 500
+## 摇杆推至最大径向幅度的 80% 时切换跑步。
+const STICK_RUN_THRESHOLD := 0.8
 ## `Field_Basic_hero_DrawUI:73`：剩余分钟按 `(+7 + 59999) / 60000` 向上取整（`/` 是整数除法）。
 const EXP_BONUS_MINUTE_MS := 60000
 const EXP_BONUS_MINUTE_ROUND_UP := 59999
@@ -282,6 +284,8 @@ var _touch_key := 0
 ## 对应地图 Scene 根节点的 `map_group`）。
 const MAP_OBJECT_GROUP_0 := 0
 var _walk_direction := Vector2i.ZERO
+var _walk_stick := GameKeys.Stick.new()
+var _walk_slide_direction := Vector2i.ZERO
 ## 方向键堆栈：后按下的在栈顶，移动方向永远取栈顶；松开栈顶就回到底下那个按着的方向。
 var _walk_stack: Array[Vector2i] = []
 ## 像素走位的亚像素累加与当前所在格（只用于同步剧情坐标与传送判定）。
@@ -477,6 +481,7 @@ func _present_quest_progress(quest_id: int, count: int, from_event: bool) -> voi
 
 
 func _ready() -> void:
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_world = get_node("WorldViewport/World")
 	_map_view = get_node("WorldViewport/World/MapView")
 	_map_effect = get_node("WorldViewport/World/MapEffect")
@@ -1377,8 +1382,16 @@ func _release_walk_direction(direction: Vector2i) -> void:
 	if not _walk_stack.has(direction):
 		return
 	_walk_stack.erase(direction)
+	if _walk_stack.is_empty():
+		_running = false
 	_walk_remainder_px = 0.0
 	_apply_walk_top()
+
+
+func _manual_running() -> bool:
+	if _walk_stick.direction != Vector2.ZERO:
+		return _walk_stick.strength >= STICK_RUN_THRESHOLD
+	return _running
 
 
 ## 把栈顶同步成当前的移动方向、朝向与走跑动作；栈空时回待机。
@@ -1386,16 +1399,25 @@ func _apply_walk_top() -> void:
 	var hero := _actor(0)
 	if hero.is_empty():
 		return
-	if _walk_stack.is_empty():
+	if _walk_stack.is_empty() and _walk_stick.direction == Vector2.ZERO:
 		_walk_direction = Vector2i.ZERO
 		_running = false
 		if int(hero.action) in [FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
 			hero.action = FieldAction.Hero.IDLE
 			_sync_actors()
 		return
-	_walk_direction = _walk_stack.back()
-	_face(_walk_direction)
-	hero.action = FieldAction.Hero.RUN if _running else FieldAction.Hero.WALK
+	if _walk_stick.direction != Vector2.ZERO:
+		var direction := _walk_stick.direction
+		_walk_direction = Vector2i(int(signf(direction.x)), 0) if absf(direction.x) >= absf(direction.y) \
+			else Vector2i(0, int(signf(direction.y)))
+		if _walk_slide_direction != Vector2i.ZERO:
+			_face(_walk_slide_direction)
+		else:
+			_face_pixel(hero, Vector2(float(hero.x), float(hero.y)) * TILE + Vector2(8, 8) + direction)
+	else:
+		_walk_direction = _walk_stack.back()
+		_face(_walk_direction)
+	hero.action = FieldAction.Hero.RUN if _manual_running() else FieldAction.Hero.WALK
 	hero.erase("animationEndMode")
 	_sync_actors()
 
@@ -1609,11 +1631,36 @@ func _face(direction: Vector2i) -> void:
 
 func _clear_walk_input() -> void:
 	_walk_stack.clear()
+	_walk_stick.clear()
+	_walk_slide_direction = Vector2i.ZERO
 	_walk_direction = Vector2i.ZERO
 	_walk_remainder_px = 0.0
 	_running = false
 	_last_walk_direction = Vector2i.ZERO
 	_last_walk_time = -1
+
+
+## 摇杆只控制野外移动，不转换成菜单按键；抬回死区恢复仍按住的方向键。
+func handle_stick(event: InputEventJoypadMotion) -> bool:
+	if not focused or _story_error or _field_touch_style() == 0:
+		return false
+	var previous := _walk_stick.direction
+	var was_running := _manual_running()
+	if not _walk_stick.update(event):
+		return false
+	if _walk_stick.direction == Vector2.ZERO or \
+			(previous != Vector2.ZERO and previous.dot(_walk_stick.direction) < 0.7):
+		_walk_slide_direction = Vector2i.ZERO
+	if previous != _walk_stick.direction or was_running != _manual_running():
+		_apply_walk_top()
+	return true
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if not connected and _walk_stick.device == device:
+		_walk_stick.clear()
+		_walk_slide_direction = Vector2i.ZERO
+		_apply_walk_top()
 
 
 ## 设备无关的按键入口：键盘／手柄先经 InputMap 折成键码（`GameKeys`），再走与触控完全相同的一支。
@@ -2920,7 +2967,7 @@ func _gather_map_item(kind: int) -> bool:
 
 
 ## 原生 `Map_tileIsMoveRect` 的像素版：候选脚点 → 16×16 碰撞盒覆盖的格全部可走。
-## NPC 不参与主角的通行判定；传送门在踏进新格时判定是否开放。
+## NPC 不参与主角的通行判定；传送门由移动后的矩形相交判定。
 func _walk_rect_free(foot: Vector2) -> bool:
 	if story == null:
 		return false
@@ -2939,17 +2986,21 @@ func _walk_rect_free(foot: Vector2) -> bool:
 	return true
 
 
-## 原生 `Field_Hero_procMOVE`：每帧按速度走像素，被挡就侧滑；位移驱动步态。
+## 原生单轴走位保留侧滑；摇杆逐像素检查碰撞并寻找入口，位移驱动步态。
 func _advance_manual_walk(delta: float) -> bool:
 	if story == null or delta <= 0.0 or _walk_direction == Vector2i.ZERO:
 		return false
 	var hero := _actor(0)
 	if hero.is_empty():
 		return false
-	_face(_walk_direction)
-	hero.action = FieldAction.Hero.RUN if _running else FieldAction.Hero.WALK
+	if _walk_stick.direction != Vector2.ZERO:
+		_face_pixel(hero, Vector2(float(hero.x), float(hero.y)) * TILE + Vector2(8, 8) + _walk_stick.direction)
+	else:
+		_face(_walk_direction)
+	var running := _manual_running()
+	hero.action = FieldAction.Hero.RUN if running else FieldAction.Hero.WALK
 	hero.erase("animationEndMode")
-	var speed_px := (RUN_SPEED if _running else WALK_SPEED) * TILE
+	var speed_px := (RUN_SPEED if running else WALK_SPEED) * TILE
 	_walk_remainder_px += speed_px * delta
 	var pixels := int(floorf(_walk_remainder_px))
 	if pixels <= 0:
@@ -2957,11 +3008,19 @@ func _advance_manual_walk(delta: float) -> bool:
 	_walk_remainder_px -= float(pixels)
 	var before := Vector2(float(hero.x), float(hero.y))
 	var start := before * TILE + Vector2(TILE, TILE) * 0.5
-	var result: Dictionary = PixelWalk.move_step(start, _walk_direction, pixels, _walk_rect_free)
-	var moved := int(result.moved)
-	if moved < pixels:
+	var result: Dictionary
+	var stick_active := _walk_stick.direction != Vector2.ZERO
+	if stick_active:
+		result = PixelWalk.move_vector(start, _walk_stick.direction, pixels, _walk_rect_free)
+		_walk_slide_direction = result.slide_direction
+		if _walk_slide_direction != Vector2i.ZERO:
+			_face(_walk_slide_direction)
+	else:
+		result = PixelWalk.move_step(start, _walk_direction, pixels, _walk_rect_free)
+	var moved := float(result.moved)
+	if not stick_active and moved < pixels:
 		var slide: Dictionary = PixelWalk.slide_direction(result.position, _walk_direction,
-			pixels - moved, _walk_rect_free)
+			pixels - int(moved), _walk_rect_free)
 		if not slide.is_empty():
 			var slide_result: Dictionary = PixelWalk.move_step(result.position, slide.direction,
 				int(slide.pixels), _walk_rect_free)
@@ -2970,12 +3029,13 @@ func _advance_manual_walk(delta: float) -> bool:
 			if int(slide_result.moved) > 0:
 				_face(slide.direction)
 	if moved <= 0:
+		_follow_walk_tile(hero)
 		return false
 	var foot: Vector2 = result.position
 	hero.x = (foot.x - TILE * 0.5) / TILE
 	hero.y = (foot.y - TILE * 0.5) / TILE
 	var after := Vector2(float(hero.x), float(hero.y))
-	Followers.advance(_followers, before, after, _running,
+	Followers.advance(_followers, before, after, running,
 		not Followers.event_step_running(story.progress))
 	_actors.update_position(hero)
 	_actors.advance_hero_motion(float(moved) / TILE)
@@ -2986,20 +3046,27 @@ func _advance_manual_walk(delta: float) -> bool:
 	return not stopped
 
 
-## 跨格时同步剧情坐标 + 触发 + 传送；返回 true 表示已换图/必须停下。
+## 跨格时同步剧情坐标；每次移动后按脚点矩形检查传送，重叠多个时取最近的传送格。
 func _follow_walk_tile(hero: Dictionary) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
-	if tile == _walk_tile:
-		return false
-	_walk_tile = tile
-	if not story.after_move(story.map, {"x": tile.x, "y": tile.y}, false, false):
-		return true
-	if false:
-		return true
+	if tile != _walk_tile:
+		_walk_tile = tile
+		if not story.after_move(story.map, {"x": tile.x, "y": tile.y}, false, false):
+			return true
+	var hero_position := Vector2(float(hero.x), float(hero.y)) * TILE
+	var hero_rect := Rect2(hero_position, Vector2(TILE, TILE))
+	var nearest: Dictionary = {}
+	var nearest_distance := INF
 	for warp: Dictionary in story.map.info.get("warps", []):
-		if Vector2i(int(warp.tile_x), int(warp.tile_y)) != tile:
+		var warp_position := Vector2(float(warp.tile_x), float(warp.tile_y)) * TILE
+		if not hero_rect.intersects(Rect2(warp_position, Vector2(TILE, TILE))):
 			continue
-		return _enter_warp(warp)
+		var distance := hero_position.distance_squared_to(warp_position)
+		if distance < nearest_distance:
+			nearest = warp
+			nearest_distance = distance
+	if not nearest.is_empty():
+		return _enter_warp(nearest)
 	return false
 
 
@@ -3956,5 +4023,6 @@ func _speaker_name(portrait: int) -> String:
 
 
 func _exit_tree() -> void:
+	Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 	if story != null:
 		story.dispose()

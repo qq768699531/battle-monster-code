@@ -26,6 +26,38 @@ const ACTION_KEYCODE := {
 	"game_sort_level": KEY_L,
 }
 
+## 左摇杆保留连续方向与径向幅度；数字方向键仍走原有按键翻译。
+class Stick:
+	extends RefCounted
+
+	const DEADZONE := 0.2
+	var device := -1
+	var axes := Vector2.ZERO
+	var direction := Vector2.ZERO
+	var strength := 0.0
+
+	func update(event: InputEventJoypadMotion) -> bool:
+		if event.axis != JOY_AXIS_LEFT_X and event.axis != JOY_AXIS_LEFT_Y:
+			return false
+		if device != event.device:
+			if direction != Vector2.ZERO:
+				return false
+			device = event.device
+			axes = Vector2.ZERO
+		if event.axis == JOY_AXIS_LEFT_X:
+			axes.x = event.axis_value
+		else:
+			axes.y = event.axis_value
+		strength = minf(axes.length(), 1.0)
+		direction = axes.normalized() if strength > DEADZONE else Vector2.ZERO
+		return true
+
+	func clear() -> void:
+		device = -1
+		axes = Vector2.ZERO
+		direction = Vector2.ZERO
+		strength = 0.0
+
 
 ## 事件命中的动作折成键码；没有命中返回 0。
 static func keycode_of(event: InputEvent) -> int:

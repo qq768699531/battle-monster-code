@@ -35,6 +35,21 @@ class DialogueField:
 	func _refresh() -> void:
 		pass
 
+
+class StickField:
+	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
+
+	var hero := {"id": 0, "x": 1.0, "y": 1.0, "direction": 32, "lastDirection": 32, "action": 0}
+
+	func _field_touch_style(_allow_service: bool = false) -> int:
+		return 1
+
+	func _actor(_id: int) -> Dictionary:
+		return hero
+
+	func _sync_actors() -> void:
+		pass
+
 ## 键盘/手柄经 InputMap 动作折成游戏键码；鼠标与触控不走这里（它们是 Control）。
 
 func _key(keycode: int) -> InputEventKey:
@@ -97,6 +112,72 @@ func test_press_and_release_detection() -> void:
 	var up := _key(KEY_ENTER)
 	assert_eq([GameKeys.is_pressed(down), GameKeys.is_pressed(echo), GameKeys.is_released(up)],
 		[true, false, true], "自动重复不算新按下，松开能识别")
+
+
+func test_left_stick_deadzone_direction_release_and_disconnect() -> void:
+	var field := StickField.new()
+	var event := InputEventJoypadMotion.new()
+	event.device = 0
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.1
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.ZERO, "死区内不移动")
+	event.axis_value = 0.8
+	field.handle_stick(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = -0.4
+	field.handle_stick(event)
+	assert_true(field._walk_stick.direction.is_equal_approx(Vector2(0.8, -0.4).normalized()) and \
+		field.hero.lastDirection == FieldAction.Facing.RIGHT and \
+		field.hero.direction == (FieldAction.Facing.RIGHT | FieldAction.Facing.UP),
+		"斜向保留连续角度并以主轴选择动画，记录另一轴朝向")
+	field._push_walk_direction(Vector2i.DOWN)
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.0
+	field.handle_stick(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	field.handle_stick(event)
+	assert_eq(field._walk_direction, Vector2i.DOWN, "摇杆回中后恢复仍按住的方向键")
+	event.axis_value = -0.8
+	field.handle_stick(event)
+	field._on_joy_connection_changed(0, false)
+	assert_eq([field._walk_direction, field._walk_stick.direction], [Vector2i.DOWN, Vector2.ZERO],
+		"断开手柄后停止摇杆并恢复仍按住的方向键")
+	field._release_walk_direction(Vector2i.DOWN)
+	assert_eq(field.hero.action, FieldAction.Hero.IDLE, "松开所有输入后回待机")
+	field.free()
+
+
+func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
+	var field := StickField.new()
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.4
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.WALK, "轻推摇杆走路")
+	event.axis_value = 0.8
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.RUN, "同方向推到底立即跑步")
+	event.axis_value = 0.5
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.WALK, "幅度减小时恢复走路")
+	event.axis_value = 0.6
+	field.handle_stick(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = 0.6
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.RUN, "斜向按径向幅度判断跑步")
+	field._start_manual_walk(Vector2i.DOWN)
+	field._release_walk_direction(Vector2i.DOWN)
+	field._start_manual_walk(Vector2i.DOWN)
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.0
+	field.handle_stick(event)
+	event.axis = JOY_AXIS_LEFT_Y
+	field.handle_stick(event)
+	assert_eq(field.hero.action, FieldAction.Hero.RUN, "摇杆回中后恢复按键跑步状态")
+	field._release_walk_direction(Vector2i.DOWN)
+	field.free()
 
 
 func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
