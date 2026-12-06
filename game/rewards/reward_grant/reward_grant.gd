@@ -1,9 +1,11 @@
 extends RefCounted
-## 奖励入账与提示的统一入口；事务可把提示暂存到回执确认并写盘后发送。
+## 金币、经验和道具入账及奖励提示；精灵入包由 MonsterAcquisition 统一处理。
+## 事务可把提示暂存到回执确认并写盘后发送。
 
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MONEY_MAX := 999999999
@@ -17,7 +19,7 @@ static func money(progress: Dictionary, amount: int, emit := Callable()) -> void
 		push_error("获得金币失败：存档余额无效")
 		return
 	parameter.moneyBalance = mini(MONEY_MAX, parameter.moneyBalance + amount)
-	_announce(money_effect(amount), emit)
+	announce(money_effect(amount), emit)
 
 
 static func experience(progress: Dictionary, amount: int, emit := Callable()) -> void:
@@ -28,7 +30,7 @@ static func experience(progress: Dictionary, amount: int, emit := Callable()) ->
 		push_error("获得经验失败：存档经验无效")
 		return
 	ExperienceProgress.add_hero_experience(parameter, amount)
-	_announce(_effect(InventoryRules.Pseudo.GROUP_23, amount), emit)
+	announce(_effect(InventoryRules.Pseudo.GROUP_23, amount), emit)
 
 
 ## 返回空串表示已入包；失败时不修改存档，也不发送提示。
@@ -73,31 +75,8 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 		existing_key = str(item_id)
 	inventory[existing_key] = previous + quantity
 	Book.discover_item(progress, item_id)
-	_announce({"itemId": item_id, "count": quantity, "iconFrame": record.icon}, emit)
+	announce({"itemId": item_id, "count": quantity, "iconFrame": record.icon}, emit)
 	return ""
-
-
-static func monster(progress: Dictionary, record: Dictionary, catalog: GameplayData,
-		emit := Callable(), grade_override := -1) -> String:
-	var species := int(record.get("species", -1))
-	var definition: MonsterDefinition = catalog.monster(species % 1000) if catalog != null else null
-	if definition == null:
-		return "缺少原物种 %d" % species
-	if not progress.get("monsters") is Array or \
-			progress.monsters.size() >= SaveData.monster_capacity(progress):
-		return "怪物背包已满，捕获到的精灵没有入包"
-	progress.monsters.append(record)
-	Book.discover_monster(progress, species)
-	_announce(monster_effect(record, definition, grade_override), emit)
-	return ""
-
-
-static func monster_effect(record: Dictionary, definition: MonsterDefinition,
-		grade_override := -1) -> Dictionary:
-	return {"kind": "monster-obtained", "species": int(record["species"]),
-		"grade": grade_override if grade_override >= 0 else int(definition.attribute_entry),
-		"nickname": int(record.get("nickname", 0)),
-		"attribute": int(definition.attribute_group) - 1}
 
 
 static func _canonical_numeric_key(value: String) -> String:
@@ -119,7 +98,7 @@ static func _effect(kind: int, amount: int) -> Dictionary:
 	return {"itemId": ItemKind.id_of(kind, 0), "count": amount, "iconFrame": -1}
 
 
-static func _announce(effect: Dictionary, emit: Callable) -> void:
+static func announce(effect: Dictionary, emit: Callable = Callable()) -> void:
 	if emit.is_valid():
 		emit.call(str(effect.get("kind", "item-obtained")), effect)
 	else:
@@ -128,6 +107,9 @@ static func _announce(effect: Dictionary, emit: Callable) -> void:
 
 static func present_effects(effects: Array) -> void:
 	for effect: Dictionary in effects:
+		if effect.get("kind") == "quest-progress":
+			QuestNotice.present_progress(effect)
+			continue
 		if effect.get("kind") == "monster-obtained":
 			var species := int(effect.species) % 1000
 			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()

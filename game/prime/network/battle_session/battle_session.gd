@@ -60,6 +60,7 @@ func prepare(store: RefCounted, slot: int, resources: Object, assets: Node,
 		last_error = "无法读取战斗资源。"
 		return false
 	story = Story.new(resources, progress, StoryBattle)
+	story.notice_sink = Callable(story, "_emit")
 	var pending: Dictionary = story.progress[Journal.KEY]
 	var setup := Setup.create(catalog, story.progress, pending.team, KINDS[pending.mode])
 	if not setup.ok:
@@ -141,7 +142,7 @@ func _persist_result(result: String) -> void:
 		return
 	_recorded = true
 	var gains: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
-		return effect.kind in ["item-obtained", "monster-obtained"])
+		return effect.kind in ["item-obtained", "monster-obtained", "quest-progress"])
 	RewardGrant.present_effects(gains)
 
 

@@ -395,7 +395,7 @@ func _op_set_quest(p: Array) -> bool:
 	# `ParamData.current_quest_progress = 0` 之后推 `Evt_msgSET(current_quest_text_resource, -1, 0)`，
 	# 也就是 `Game_infoInit(0x94, "#C5"+任务标题+"(接受)")`（`Evt_msgSET@0x7CFC8:14-32`）。
 	if p[0] >= 0:
-		_story._emit("quest-set", {"questId": p[0]})
+		_story._quests.announce_event_accepted(p[0])
 	return true
 
 
@@ -498,12 +498,11 @@ func _op_add_monster(p: Array) -> bool:
 		return false
 	# 同一支 `Ball_stdSet`：`feel_value` 与 `brain_current` 都传 0、`food_value` 写死 100、
 	# `brain_limit` 写死 99（`Evt_stdPROC` 的 0x1F 分支）。
-	_story._party._add_monster(catalog, {"species": p[0], "level": p[1],
+	if not _story._party._add_monster(catalog, {"species": p[0], "level": p[1],
 		"nativeArguments": p.duplicate(), "nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0,
 		"feel": 0, "food": MonsterState.FOOD_MAX,
-		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT})
-	# 原生事件建球同样经 `Ball_stdAddEx`，入包后清点一次精灵袋。
-	_story._quests._check_monster_quest(int(p[0]))
+		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT}):
+		return false
 	# 原生 `Evt_stdPROC:1079-1081`：入包后再 `Ball_stdPartyOn`——第 3 个出战位
 	# 已占时先把 0 号踢下去。新手教程那三只临时精灵就是靠这一步顶满出战队伍。
 	_story._party._join_party(s, s["monsters"].size() - 1)

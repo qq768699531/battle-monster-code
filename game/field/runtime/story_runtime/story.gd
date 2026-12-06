@@ -57,6 +57,9 @@ var _battle_returned := false
 
 var _effects: Array[Dictionary] = []
 
+## 默认入账时即时显示提示；事务预演可注入收集器，待提交成功后再显示。
+var notice_sink := Callable()
+
 var _effect_serial := 0
 
 var _pending: Dictionary = {}
@@ -217,6 +220,7 @@ func timed_fade_alpha() -> float:
 
 func dispose() -> void:
 	_disposed = true
+	notice_sink = Callable()
 	_pending.clear()
 	_motions.clear()
 	_timed.clear()

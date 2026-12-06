@@ -40,13 +40,14 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 		var current := progress.duplicate(true)
 		current.erase(Transaction.KEY)
 		var story := Story.new(resources, current, StoryBattle)
+		story.notice_sink = Callable(story, "_emit")
 		var granted: Dictionary = story.apply_box_drop(pending.map, pending.item)
 		if not granted.get("ok", false) or granted.get("added") != pending.added or \
 				story.progress != pending.reward_progress:
 			story.dispose()
 			return {"ok": false, "error": "宝箱奖励与预检结果不一致。"}
 		for effect: Dictionary in story.take_effects():
-			if effect.kind in ["item-obtained", "monster-obtained"]:
+			if effect.kind in ["item-obtained", "monster-obtained", "quest-progress"]:
 				gain_effects.append(effect)
 		next = story.progress.duplicate(true)
 		story.dispose()

@@ -1,7 +1,7 @@
 extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 背包与商店：入包／删包（含堆叠与上限）、买卖、旅店、宝箱、采集、捕获。
-## 入口统一走 `_add_inventory_item()`：入库 → 任务清点 → 获得提示；事件与战斗共用同一条规则，
+## 入口统一走 `_add_inventory_item()`：入库 → 获得提示 → 任务清点；事件与战斗共用同一条规则，
 ## `blocking=false` 的调用（开宝箱）只告警、不推进事件。
 
 var _story
@@ -26,12 +26,12 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 			# 原生 `Item_stdAdd` 组 26 → `Param_moneySET(数量)`：直接加 `parameter.moneyBalance`，
 			# 不入任何背包、不登记图鉴。事件 2 初始包的 `Op.ADD_ITEM(26000, 2000)` 就是 2000 块钱。
 			ItemInventoryRules.Pseudo.MONEY:
-				RewardGrant.money(_story.progress, quantity, Callable(_story, "_emit"))
+				RewardGrant.money(_story.progress, quantity, _story.notice_sink)
 			# 原生 `Item_stdAdd:93` 的组 25 → `Param_expSET(6u, 数量)`：数量直接加进主角
 			# `player_progress`（余数 `development.experience`、等级 `parameter.level`），
 			# 每升一级 `ability_points += 3`（＝ `development.points`）。
 			ItemInventoryRules.Pseudo.EXPERIENCE:
-				RewardGrant.experience(_story.progress, quantity, Callable(_story, "_emit"))
+				RewardGrant.experience(_story.progress, quantity, _story.notice_sink)
 			_:
 				# 组 23／24：原生 `LABEL_58` 只把记录清零后返回成功，不入包也不报错。
 				pass
@@ -39,13 +39,14 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 		# detail_text（组 23／25「经验值」、组 24／26「金币」）与数量套 `JC_fxt2Return(415)`，
 		# 最后 `Game_infoInit(0xFFFFFFFF, s)` 推一条**无图标**的入手提示。
 		if type in [ItemInventoryRules.Pseudo.GROUP_23, ItemInventoryRules.Pseudo.GROUP_24]:
-			_story._emit("item-obtained", {"itemId": item_id, "count": quantity, "iconFrame": -1})
+			RewardGrant.announce({"itemId": item_id, "count": quantity, "iconFrame": -1},
+				_story.notice_sink)
 		return true
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null or (blocking and false):
 		return false
 	var failure: String = RewardGrant.item(_story.progress, item_id, quantity,
-		catalog.item(item_id), Callable(_story, "_emit"))
+		catalog.item(item_id), _story.notice_sink)
 	if not failure.is_empty():
 		_inventory_block(failure, blocking)
 		return false
@@ -132,7 +133,7 @@ func sell_item(item_id: int, quantity: int) -> String:
 		return "原物品目录缺少 %d 的出手价" % item_id
 	if not consume_item(item_id, quantity):
 		return "背包里没有这么多"
-	RewardGrant.money(_story.progress, total, Callable(_story, "_emit"))
+	RewardGrant.money(_story.progress, total, _story.notice_sink)
 	return ""
 
 

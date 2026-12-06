@@ -6,6 +6,14 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+
+
+class NoticeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
 
 
 class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
@@ -15,10 +23,14 @@ class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
 
 
 func test_deferred_box_grants_through_story_only_after_receipt() -> void:
+	var previous: Control = MessageStack.active
+	var stack := NoticeStack.new()
+	MessageStack.active = stack
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var base: Dictionary = Story.initial_progress(0, 2)
 	var story := Story.new(resources, base.duplicate(true), StoryBattle)
+	story.notice_sink = Callable(story, "_emit")
 	var item := {"id": 1003, "count": 5}
 	var preview: Dictionary = story.apply_box_drop(97, item)
 	var rewarded: Dictionary = story.progress.duplicate(true)
@@ -36,6 +48,9 @@ func test_deferred_box_grants_through_story_only_after_receipt() -> void:
 	assert_eq(settled.progress, rewarded)
 	assert_eq(settled.gain_effects.size(), 1)
 	assert_eq(settled.gain_effects[0].itemId, 1003)
+	assert_true(stack.messages.is_empty(), "预演和回执结算不能在存档提交前推送")
+	MessageStack.active = previous
+	stack.free()
 
 
 func test_pending_box_round_trip_and_receipt_settlement() -> void:

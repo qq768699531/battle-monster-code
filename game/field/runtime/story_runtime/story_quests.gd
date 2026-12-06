@@ -4,6 +4,10 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 槽数据是 `progress["quests"]`（原生 `ParamData.quests`），视图句柄见 `quest_log()`；
 ## 推进由背包／战斗／事件三条路径共同触发，最终都汇到 `_advance_quest_goals()`。
 
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
+const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
+
 var _story
 
 func _init(story: Object) -> void:
@@ -17,11 +21,22 @@ func release() -> void:
 
 
 ## `Qst_stdCHECK@0x94004` 的推进：按槽里记录的 `goal_kind` 取数量，命中的槽各推一对进度提示。
-## 提示文本由 `field_runtime` 按 `fromEvent` 选文本源（槽 = `qst/qstlist.fxt`，事件 = `evt/evtlist.fxt`）。
+## 正常流程立即推提示；事务预演交给注入的收集器。
 func _advance_quest_goals(goal_kind: int, target: int, amount: int, from_event := false) -> void:
 	for report: Dictionary in quest_log().advance(goal_kind, target, amount):
-		_story._emit("quest-progress", {"questId": int(report["quest"]),
-			"count": int(report["count"]), "fromEvent": from_event})
+		_announce_progress(int(report["quest"]), int(report["count"]), from_event)
+
+
+func _announce_progress(quest_id: int, count: int, from_event: bool) -> void:
+	QuestNotice.progress(quest_id, count, from_event, _story.notice_sink)
+
+
+func announce_event_accepted(quest_id: int) -> void:
+	if _story.notice_sink.is_valid():
+		_story.notice_sink.call("quest-set", {"questId": quest_id})
+		return
+	var payload: String = AssetCatalog.text_message(EVENT_QUEST_TEXT_SOURCE, quest_id)
+	MessageStack.push_quest(payload.split("\t")[0].strip_edges(), Msg.Id.QUEST_ACCEPT_SUFFIX)
 
 
 ## 原生 `Item_stdAddEx@0x85BE4:77` → `Qst_stdCHECK(2, 道具号)`：只有素材（第 3 组）会命中，
@@ -34,8 +49,7 @@ func _check_material_quest(item_id: int) -> void:
 		QuestGoals.material_count(_story.progress, index))
 
 
-## 原生 `Ball_stdAddEx@0x85310:35` → `Qst_stdCHECK(1, 定义号)`：精灵袋里同一物种的个体数
-## （排除上阵成员，`Ball_bagFindCount(a2 = 0)`）。
+## 接取任务后按精灵袋现场清点；入包时的同一清点由 MonsterAcquisition 执行。
 func _check_monster_quest(species: int) -> void:
 	_advance_quest_goals(QuestTable.GOAL_MONSTER, species % ItemKind.ID_SCALE,
 		QuestGoals.bag_monster_count(_story.progress, species))
@@ -55,8 +69,8 @@ func _check_event_item_quest(item_id: int) -> void:
 			int(params[0]) != item_id:
 		return
 	var required := int(params[1])
-	_story._emit("quest-progress", {"questId": int(_story.progress["quest"]),
-		"count": mini(_story._events._item_count(item_id), required), "fromEvent": true})
+	_announce_progress(int(_story.progress["quest"]),
+		mini(_story._events._item_count(item_id), required), true)
 
 
 ## 原生 `Qst_chtKeyPress@0x943A0:72-80`：接取后按任务自己的 `goal_kind` 现场清点一次，
@@ -81,7 +95,7 @@ func refresh_quest_goal(quest_id: int) -> void:
 func grant_quest_reward(model: RefCounted) -> Dictionary:
 	if _story.progress.is_empty() or bool(model.get("applied")):
 		return {"items": [], "full": []}
-	var report: Dictionary = model.apply(_story.progress, _story._gameplay(), Callable(_story, "_emit"))
+	var report: Dictionary = model.apply(_story.progress, _story._gameplay(), _story.notice_sink)
 	if not bool(model.get("applied")):
 		return report
 	for item: Dictionary in model.items:

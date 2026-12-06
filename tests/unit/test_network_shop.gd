@@ -6,6 +6,14 @@ const Box = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+
+
+class FakeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
 
 
 class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
@@ -216,6 +224,9 @@ func test_rejected_network_purchase_does_not_change_live_progress() -> void:
 
 
 func test_valid_network_purchase_runs_story_item_effect() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	MessageStack.active = stack
 	var field := FixtureField.new()
 	var menu := FixtureOperationMenu.new()
 	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
@@ -227,11 +238,13 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	assert_false(field.rejected, "合法购买被接受")
 	assert_true(field.drained, "入手效果交给野外层")
 	assert_eq(int(field.story.progress.inventory.get("7000", 0)), 1, "道具由 Story 入包")
-	var effects := field.story.take_effects()
-	assert_true(effects.any(func(effect: Dictionary) -> bool: return effect.kind == "item-obtained"))
+	assert_eq(stack.messages.size(), 1, "道具入包时直接推送获得提示")
+	assert_true(field.story.take_effects().is_empty(), "获得提示不再排入野外效果队列")
 	field.story.dispose()
 	field.free()
 	menu.free()
+	MessageStack.active = previous
+	stack.free()
 
 
 ## 原生 `Menu_Network_mKeyPressed` 组 1 的 −5：先开付款确认窗（光标停在「否」），

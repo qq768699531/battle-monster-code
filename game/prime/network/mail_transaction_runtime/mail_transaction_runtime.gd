@@ -6,6 +6,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const HIGH_GRADE_GIFT_ITEM := 7022
 const FREE_GIFT_GRADE_MAX := 3
 
@@ -135,7 +136,7 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 				if catalog != null else null
 			if definition == null:
 				return {"ok": false, "error": "无法读取领取精灵的资料。"}
-			gain_effects = [RewardGrant.monster_effect(body.gift.monster, definition)]
+			gain_effects = [MonsterAcquisition.effect(body.gift.monster, definition)]
 	return {"ok": true, "progress": next, "result": receipt.result, "status": status,
 		"gain_effects": gain_effects}
 
@@ -156,6 +157,7 @@ static func _claim(progress: Dictionary, gift: Dictionary, price: int,
 		if resources == null:
 			return {"ok": false, "error": "无法读取领取附件所需的游戏资源。"}
 		var story := Story.new(resources, next, StoryBattle)
+		story.notice_sink = Callable(story, "_emit")
 		if gift.kind == "monster":
 			if not Story.valid_monster(gift.monster) or \
 					not gift.monster.level is int or gift.monster.level <= 0:
@@ -169,7 +171,7 @@ static func _claim(progress: Dictionary, gift: Dictionary, price: int,
 			story.dispose()
 			return {"ok": false, "error": "背包已满或邮件道具无效。"}
 		for effect: Dictionary in story.take_effects():
-			if effect.kind in ["item-obtained", "monster-obtained"]:
+			if effect.kind in ["item-obtained", "monster-obtained", "quest-progress"]:
 				effect.erase("id")
 				gain_effects.append(effect)
 		next = story.progress.duplicate(true)

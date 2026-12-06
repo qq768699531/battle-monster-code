@@ -12,6 +12,7 @@ const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const MonsterGrowth = preload("res://game/growth/monster_growth/monster_growth.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
 const MENU_TABS := ["status", "items", "party", "quests", "options", "network"]
@@ -668,11 +669,11 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		if monsters.size() >= SaveData.monster_capacity(progress):
 			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
 		progress["monsters"] = monsters
-		var failure := RewardGrant.monster(progress, _generated_monster_record(generated_monster, random_seed),
+		var failure := MonsterAcquisition.obtain(progress, _generated_monster_record(generated_monster, random_seed),
 			catalog, collect_gain, ItemKind.index_of(item_id) - ItemEffect.ITEM_FIRST_RANDOM_BALL)
 		if not failure.is_empty():
 			push_error(failure)
-			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
+			return {"ok": false, "error": failure}
 	# 第 7 组 13–14：书袋满时 `Item_stdAddEx` 返回 0 → 24、不扣。
 	var generated_item: Variant = result.get("generated_item")
 	if generated_item is int:

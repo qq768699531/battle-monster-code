@@ -50,6 +50,10 @@ func test_listing_rejection_restores_order_and_does_not_mutate_source() -> void:
 
 func test_verified_buy_applies_once_and_unverified_result_is_held() -> void:
 	var original := _progress()
+	original.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {
+		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
+		"goal_kind": QuestTable.GOAL_MONSTER, "goal_target": 4,
+		"goal_count": 3, "progress": 0}
 	var prepared := Runtime.prepare(original, "market-buy", {"id": LISTING, "price": 25}, SERVICE, USER, ID)
 	assert_true(prepared.ok)
 	var listing := {"id": LISTING, "status": "sold", "buyer": USER,
@@ -61,6 +65,8 @@ func test_verified_buy_applies_once_and_unverified_result_is_held() -> void:
 	var settled := Runtime.settle(prepared.progress, 200, _receipt({"listing": listing}))
 	assert_true(settled.ok)
 	assert_eq(settled.progress.monsters.size(), 4)
+	assert_eq(settled.gain_effects.map(func(effect: Dictionary) -> String: return effect.kind),
+		["monster-obtained", "quest-progress"], "市场购买复用获得与任务清点并暂存提示")
 	assert_eq(Story.money_of(settled.progress), 75)
 	assert_false(settled.progress.has(Transaction.KEY))
 	assert_false(Runtime.settle(settled.progress, 200, _receipt({"listing": listing})).ok)

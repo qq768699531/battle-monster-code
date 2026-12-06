@@ -1,5 +1,4 @@
 extends Node2D
-const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 
 ## 可行动状态（地图）的总控：驱动 Story、角色绘制、镜头、HUD、菜单与战斗的切换。
@@ -58,15 +57,7 @@ const WorldMap = preload("res://game/menu/world_map/world_map.gd")
 ## 伪道具（组 23–26）的入手提示文案记录（`Item_datBasic@0x843D8:54-64`）：组 23／25 取
 ## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
 ## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
-const PSEUDO_OBTAINED_LABELS := {
-	ItemInventoryRules.Pseudo.GROUP_23: Msg.Id.EXPERIENCE_LABEL,
-	ItemInventoryRules.Pseudo.GROUP_24: Msg.Id.MONEY_LABEL,
-	ItemInventoryRules.Pseudo.EXPERIENCE: Msg.Id.EXPERIENCE_LABEL,
-	ItemInventoryRules.Pseudo.MONEY: Msg.Id.MONEY_LABEL,
-}
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
-## 事件指令 21 的文本源（`Evt_stdQUEST@0x7EA90:11` 的 `EFC_fsLoadRES("evt/evtlist.fxt")`）。
-const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 像素走位的纯几何核心（逐 1px 判碰撞 + 原生侧滑扫向）。
@@ -419,69 +410,13 @@ func _push_message(icon_frame: int, text: String) -> void:
 	MessageStack.notify(icon_frame, text)
 
 
-## 伪道具不入袋、按种类提示经验／金币；普通道具交给消息栈按编号解析。
-func _present_item_obtained(item_id: int, count: int) -> void:
-	if _assets == null:
-		return
-	var type := ItemKind.kind_of(item_id)
-	if PSEUDO_OBTAINED_LABELS.has(type):
-		MessageStack.push_pseudo_item(
-			_assets.text_message(Msg.SOURCE, PSEUDO_OBTAINED_LABELS[type]), count)
-		return
-	MessageStack.push_item(item_id, count)
-
-
-## 原生 `Ball_stdAddEx@0x85310:20-34` 的「获得精灵」：品级色／性格名／属性球图标都由
-## `MessageStack.push_monster` 按数据拼，这里只解析物种名。
-func _present_monster_obtained(effect: Dictionary) -> void:
-	if _assets == null:
-		return
-	var species := int(effect.get("species", -1))
-	var name_text := "#%d" % species
-	var catalog := _gameplay_catalog()
-	var definition: MonsterDefinition = catalog.monster(species % 1000) if catalog != null else null
-	if definition != null and not definition.name_record.is_empty():
-		var names: Dictionary = _assets.text_messages("common/item_mon.dat")
-		name_text = str(names.get(definition.name_record, name_text))
-	MessageStack.push_monster(name_text, int(effect.get("grade", 0)),
-		int(effect.get("nickname", 0)), int(effect.get("attribute", -1)))
-
-
-## 任务接取／完成提示（原生 `Game_infoInit(0x94, "#C5"+标题+后缀)`）：事件指令 21
-## （`Evt_stdPROC@0x7EC3C:462` → `Evt_msgSET@0x7CFC8:14-32`，文本源 `evt/evtlist.fxt`）、
-## 任务页接受（`Qst_chtKeyPress@0x943A0:87` → `Qst_stdSET@0x93B34:37-43`）与任务完成
-## （`Qst_stdComplete@0x93730:15-21`）是同一句文案，只有文本源与后缀记录不同。
+## 任务页接取／完成提示：事件接取由事件执行时直接推送，见 StoryQuests。
 func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 		suffix_record := Msg.Id.QUEST_ACCEPT_SUFFIX) -> void:
 	if quest_id < 0 or _assets == null:
 		return
 	var quest_title := _quest_title(quest_id, source)
 	MessageStack.push_quest(quest_title, suffix_record)
-
-
-## `JC_fxtQUEST@0x20B64:10-33`：取文本资源第 3 页，把其中的「0/」换成「<当前>/」；
-## 页里没有「0/」时原样返回。
-func _quest_goal_text(quest_id: int, source: String, count: int) -> String:
-	var payload: String = _assets.text_message(source, quest_id)
-	var pages := payload.split("\t")
-	var page: String = pages[2] if pages.size() > 2 else ""
-	var marker := page.find("0/")
-	if marker < 0:
-		return page
-	var prefix := page.substr(0, marker)
-	if not prefix.is_empty() and not prefix.ends_with(" "):
-		prefix += " "
-	return "%s%d/%s" % [prefix, count, page.substr(marker + 2)]
-
-
-## 原生 `Evt_stdCHECK@0x7E3C4:20-28`／`Qst_stdCHECK@0x94004:63-80` 的进度提示：
-## 第一条是任务图标（帧 148）＋「#C5」＋标题，第二条无图标、「#C5[」＋目标页＋「]」。
-func _present_quest_progress(quest_id: int, count: int, from_event: bool) -> void:
-	if quest_id < 0 or _assets == null:
-		return
-	var source := EVENT_QUEST_TEXT_SOURCE if from_event else QuestSet.QUEST_SOURCE
-	MessageStack.push_quest_progress(_quest_title(quest_id, source),
-		_quest_goal_text(quest_id, source, count))
 
 
 func _ready() -> void:
@@ -925,15 +860,6 @@ func _drain_effects() -> void:
 					# 这条锁会持续到下一次 `Evt_camSET`／事件链结束，不是只跟一段。
 					if bool(effect.follow):
 						_camera.actor_id = int(actor.id)
-			"item-obtained":
-				_present_item_obtained(int(effect.itemId), int(effect.count))
-			"monster-obtained":
-				_present_monster_obtained(effect)
-			"quest-set":
-				_present_quest_set(int(effect.questId), EVENT_QUEST_TEXT_SOURCE)
-			"quest-progress":
-				_present_quest_progress(int(effect.questId), int(effect.count),
-					bool(effect.fromEvent))
 			"dialogue":
 				dialogue = effect
 				dialogue_index = 0
@@ -2098,8 +2024,7 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 	var report: Dictionary = story.grant_quest_reward(model)
 	if not report.get("full", []).is_empty():
 		push_error("任务奖励道具 %s 背包已满，未能入包。" % str(report.full))
-	# 原生 `Field_Quest_Complete_SetResult@0x3E490:72-76` 先 `Item_stdAddEx`（奖励道具的
-	# 入手提示）再 `Qst_stdComplete`（「#C5」+任务标题+「(完成)」），所以先把道具提示落地再推完成提示。
+	# 原生先推奖励入手提示，再推任务完成提示；奖励入口已即时推送。
 	_drain_effects()
 	_present_quest_set(quest_id, QuestSet.QUEST_SOURCE, Msg.Id.QUEST_DONE)
 	_refresh()
@@ -2456,10 +2381,8 @@ func _close_monster_mix() -> void:
 		_refresh()
 
 
-## 合成入包会排入获得精灵及任务进度效果；野外暂停时须在完成事件中消费。
 ## `Game_Monster_Mix_Proc` 末尾的 `Game_saveSAVE()`：写当前槽，不弹存盘提示。
 func _monster_mix_completed() -> void:
-	_drain_effects()
 	_save_monster_change()
 	_refresh()
 
@@ -2958,6 +2881,7 @@ func prepare_island_box(saved: Dictionary, map_id: int, tile: Vector2i,
 	if not drop.get("ok", false):
 		return drop
 	var preview := Story.new(_resources, live, StoryBattle)
+	preview.notice_sink = Callable(preview, "_emit")
 	var result: Dictionary = preview.apply_box_drop(map_id, drop.item)
 	var rewarded: Dictionary = preview.progress.duplicate(true)
 	preview.dispose()

@@ -64,7 +64,7 @@ func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 		return {"error": settlement.configuration_error}
 	var granted: Variant = _story._battle_drops.get(settlement.get_instance_id())
 	var report: Dictionary = settlement.apply(_story.progress,
-		_keep_granted_drop if granted is Dictionary else _add_battle_drop, Callable(_story, "_emit"))
+		_keep_granted_drop if granted is Dictionary else _add_battle_drop, _story.notice_sink)
 	if granted is Dictionary:
 		report.items = granted.get("items", [])
 		report.full = granted.get("full", [])

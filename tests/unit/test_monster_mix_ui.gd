@@ -108,6 +108,8 @@ func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
 	field._resources = provider
 	view.present(story, AssetCatalog)
 	view.stop_transition()
+	var messages_at_completion: Array[int] = []
+	view.completed.connect(func() -> void: messages_at_completion.append(stack.messages.size()))
 	view.completed.connect(field._monster_mix_completed)
 	view._select_monster(0)
 	view._select_monster(1)
@@ -118,12 +120,34 @@ func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
 	var obtained: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % \
 		str(names[definition.name_record])
 	assert_eq(stack.messages.size(), 1, "合成完成时立即显示获得精灵消息：%s" % str(stack.messages))
+	assert_eq(messages_at_completion, [1], "入包时即已推送，不依赖合成页完成回调")
 	if stack.messages.size() == 1:
 		assert_true(stack.messages[0].ends_with(obtained),
 			"显示的是获得精灵消息：%s" % stack.messages[0])
 	assert_true(story.take_effects().is_empty(), "效果已消费，不应在返回野外后重复显示")
 	story.dispose()
 	field.free()
+	MessageStack.active = previous
+	stack.free()
+
+
+func test_capture_monster_notifies_at_grant_and_not_on_failure() -> void:
+	var previous: Control = MessageStack.active
+	var stack := FakeStack.new()
+	MessageStack.active = stack
+	var story := Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
+	story.progress["partyOrder"] = []
+	story.progress["quests"]["slots"][QuestLog.SLOT_FIRST_NORMAL] = {
+		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
+		"goal_kind": QuestTable.GOAL_MONSTER, "goal_target": 1, "goal_count": 3, "progress": 0}
+	var record := {"species": 1, "nickname": 0, "nativeArguments": [1, 2, 0, -1, 0]}
+	assert_eq(story.capture_monster(record), "")
+	assert_eq(stack.messages.size(), 3, "成功入包立即发送获得及任务进度消息")
+	story.progress["monsterCapacity"] = story.progress["monsters"].size()
+	assert_false(story.capture_monster(record).is_empty())
+	assert_eq(stack.messages.size(), 3, "入包失败不发送获得消息")
+	assert_true(story.take_effects().is_empty(), "获得消息不排入野外效果队列")
+	story.dispose()
 	MessageStack.active = previous
 	stack.free()
 

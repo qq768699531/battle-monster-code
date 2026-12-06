@@ -24,9 +24,17 @@ const QuestMarkModel = preload("res://game/field/quests/quest_mark/quest_mark.gd
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
+
+class NoticeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
+
 
 class CaptureField extends Node:
 	func capture_frame(_stage: int, _frame: int) -> void:
@@ -227,6 +235,7 @@ func _provider(instructions: Array) -> FixtureProvider:
 func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
 	var story = Story.new(provider, state if not state.is_empty() else Story.initial_progress(0, 2),
 		StoryBattle, func(_limit: int) -> int: return 0)
+	story.notice_sink = Callable(story, "_emit")
 	story.initialize()
 	return story
 
@@ -1086,6 +1095,26 @@ func test_quest_progress_prompt() -> void:
 	var second: Array = story.take_effects()
 	assert_eq([int(second[2].questId), int(second[2].count)], [7, 2],
 		"the event progress follows the live held count on the next pickup")
+
+
+func test_quest_notices_are_immediate_and_ordered() -> void:
+	var previous: Control = MessageStack.active
+	var stack := NoticeStack.new()
+	MessageStack.active = stack
+	var story = _story(_provider([]))
+	story.take_effects()
+	story.notice_sink = Callable()
+	story.progress["quests"]["slots"][QuestLog.SLOT_FIRST_NORMAL] = {
+		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
+		"goal_kind": QuestTable.GOAL_MATERIAL, "goal_target": 0, "goal_count": 3, "progress": 0}
+	story._quests.announce_event_accepted(7)
+	story._quests._advance_quest_goals(QuestTable.GOAL_MATERIAL, 0, 1)
+	assert_eq(stack.messages.size(), 3, "接取一条、进度两条均在触发时推送")
+	assert_true(stack.messages[2].contains("1/"), "进度使用当前清点数量")
+	assert_true(story.take_effects().is_empty(), "提示不会延迟到下一次野外队列消费")
+	story.dispose()
+	MessageStack.active = previous
+	stack.free()
 
 
 ## 事件战败北（`Battle_Position_mRun` 末尾）：只有战后触发器 8 才 `Param_ballFULL(0)` ＋ 置标志

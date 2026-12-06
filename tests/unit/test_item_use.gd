@@ -781,7 +781,7 @@ func test_direct_use_replays_identically() -> void:
 		var item_id: int = ItemKind.id_of(ItemKind.Kind.GROUP_7, index)
 		var live := {"inventory": {str(item_id): 1}, "monsters": [], "monsterCapacity": 24,
 			"itemCapacity": [99, 99, 99, 99, 99, 99], "parameter": {"moneyBalance": 0},
-			"quests": {"slots": []}}
+			"quests": QuestLog.empty_dict()}
 		var seed := 424242
 		var snapshot: Dictionary = live.duplicate(true)
 		assert_true(bool(Menu.use_item(snapshot, catalog, item_id, -1, seed).get("ok", false)),
@@ -813,10 +813,28 @@ func test_random_ball_adds_a_monster_to_the_live_progress() -> void:
 		"入包的就是消息里报的那只")
 
 
+func test_random_ball_rejects_invalid_quest_state_without_consuming_item() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7009": 1}
+	progress.quests.slots = []
+	var before := progress.duplicate(true)
+	var result := Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 7009, -1, 424242)
+	assert_false(result.ok)
+	assert_eq(result.error, "任务槽数据损坏，无法获得精灵")
+	assert_eq(progress, before)
+	assert_push_error("任务槽数据损坏，无法获得精灵")
+
+
 func test_random_ball_pushes_a_stack_message() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.inventory = {"7009": 1}
+	progress.partyOrder = []
+	var preview := Menu.use_item(progress.duplicate(true), catalog, 7009, -1, 424242)
+	progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {
+		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
+		"goal_kind": QuestTable.GOAL_MONSTER, "goal_target": int(preview.generated_species),
+		"goal_count": 3, "progress": 0}
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	var previous = MessageStack.active
@@ -825,8 +843,9 @@ func test_random_ball_pushes_a_stack_message() -> void:
 	assert_true(stack.last.is_empty(), "预演不发送提示")
 	RewardGrant.present_effects(used.gain_effects)
 	MessageStack.active = previous
-	assert_eq(stack.last.size(), 1, "推了一条栈消息")
+	assert_eq(stack.last.size(), 3, "精灵获得和任务进度按顺序推送")
 	assert_true(str(stack.last[0][1]).contains("获得"), "正文应含「获得」：" + str(stack.last[0][1]))
+	assert_true(str(stack.last[2][1]).contains("1/"), "随机球也清点精灵任务")
 	# `push_monster` 的属性参数是 0–5 的球图标下标；`MonsterDefinition.attribute_group` 是原生 1–6。
 	var group := int(catalog.monster(int(used.generated_species)).attribute_group)
 	assert_eq(int(stack.last[0][0]), AssetCatalog.ball_icon_frames()[group - 1],

@@ -1,4 +1,5 @@
 extends "res://game/field/runtime/story_runtime/story_rules.gd"
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 
@@ -85,13 +86,17 @@ func _recruit_starter(index: int) -> bool:
 	if _story.progress["monsters"].size() + recruits.size() > SaveData.monster_capacity(_story.progress):
 		push_error("原怪物背包已满")
 		return false
+	if _story.progress.has("quests") and not QuestLogModel.validate(_story.progress["quests"]):
+		push_error("任务槽数据损坏，无法获得精灵")
+		return false
 	Book.reset_records(_story.progress)
 	var first: int = _story.progress["monsters"].size()
 	for species: int in recruits:
-		_add_monster(catalog, {"species": species, "level": STARTER_LEVEL,
+		if not _add_monster(catalog, {"species": species, "level": STARTER_LEVEL,
 			"nativeArguments": [species, STARTER_LEVEL, STARTER_AWAKENED, STARTER_MASTERY_VALUE, 0],
 			"nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0, "feel": 0, "food": MonsterState.FOOD_MAX,
-			"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT})
+			"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT}):
+			return false
 	var party: Array = []
 	for offset in recruits.size():
 		party.append(first + offset)
@@ -108,11 +113,13 @@ func _recruit_starter(index: int) -> bool:
 ## （图标是球记录的 `kind_specific_85_bits`，即属性帧）。入包的所有路径都到这里：事件
 ## `Op.ADD_MONSTER`（`Evt_stdPROC:1076`）与初始精灵三只（`Game_Book_Monster_mKeyPressed:38-94`），
 ## 提示跟着入包一起发，没有「排队等对话结束」这种特例。
-func _add_monster(catalog: GameplayData, record: Dictionary) -> void:
-	var failure: String = RewardGrant.monster(_story.progress, record, catalog,
-		Callable(_story, "_emit"))
+func _add_monster(catalog: GameplayData, record: Dictionary) -> bool:
+	var failure: String = MonsterAcquisition.obtain(_story.progress, record, catalog,
+		_story.notice_sink)
 	if not failure.is_empty():
 		push_error(failure)
+		return false
+	return true
 
 
 ## 教程期旧存档的空队伍修复：只对没做完新手教程、背包里有精灵但出战队伍为空的档动手；
@@ -218,10 +225,8 @@ func _party_indices() -> Array:
 func capture_monster(record: Dictionary) -> String:
 	if _story._disposed or _story.progress.is_empty():
 		return "存档尚未载入"
-	var failure: String = RewardGrant.monster(_story.progress, record, _story._gameplay(),
-		Callable(_story, "_emit"))
+	var failure: String = MonsterAcquisition.obtain(_story.progress, record, _story._gameplay(),
+		_story.notice_sink)
 	if not failure.is_empty():
 		return failure
-	# 原生捕获走 `Ball_stdAddEx@0x85310:35`，入包后清点一次精灵袋。
-	_story._quests._check_monster_quest(int(record["species"]))
 	return ""

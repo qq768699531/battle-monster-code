@@ -5,6 +5,7 @@ const Transaction = preload("res://game/save/market_transaction/market_transacti
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
 
 static func prepare(progress: Dictionary, action: String, parameters: Dictionary,
@@ -75,7 +76,7 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 				return {"ok": false, "error": "精灵球袋已满，市场交易尚未结算。"}
 			var monster: Dictionary = Story.normalize_integer_types(listing.monster)
 			if action == "market-buy":
-				var failure := RewardGrant.monster(next, monster, AssetCatalog.load_gameplay_catalog(),
+				var failure := MonsterAcquisition.obtain(next, monster, AssetCatalog.load_gameplay_catalog(),
 					func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
 				if not failure.is_empty():
 					return {"ok": false, "error": failure}
