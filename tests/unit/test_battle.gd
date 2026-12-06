@@ -1345,6 +1345,28 @@ func test_action_frame_restarts_at_each_segment() -> void:
 		"末帧冲刺位移 −16×(15+1)，而不是整回合步号那份 −16×(31+1)")
 
 
+func test_red_ghost_projectile_overlaps_attack_damage() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var ghost := Battle.make_ball(catalog, [121, 60, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var battle = Battle.new(_battle_enemies(),
+		[ghost, {}, {}], func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	var identity := MonsterAnimation.battle_identity(121)
+	var attack: Dictionary = battle.act("attack", 0,
+		{121: MonsterAnimation.frame_counts(identity)},
+		{121: MonsterAnimation.segment_frames(identity)})
+	assert_true(attack.ok, str(attack.get("error", "")))
+	var steps: Array = attack.steps
+	assert_false(steps[4].has("auxiliary"), "分身不能在原生第 5 帧之前抢跑")
+	assert_eq([steps[5].auxiliary[0].frame, steps[7].auxiliary[0].frame], [0, 2],
+		"第 7 帧命中时分身应仍在第一遍的第 2 帧")
+	assert_gt(steps[7].hits.size(), 0, "保持原生第 7 帧的伤害结算")
+	assert_eq(steps[11].auxiliary[0].frame, 6, "分身第二遍不能被片段的 4 帧长度截断")
+	assert_eq([MonsterAnimation.segment_frames(identity)[AniAction.Clip.CLONE_A],
+		MonsterAnimation.segment_frames(MonsterAnimation.battle_identity(1121))[AniAction.Clip.CLONE_A]],
+		[8, 8], "基础和觉醒形态都使用原生分身的 8 帧寿命")
+
+
 func _ball(species: int, level: int, equipment: int = -1) -> Dictionary:
 	return Battle.make_ball(CATALOG, [species, level, -1, 0, 0, 0, 0, 0, equipment, -1], 0)
 

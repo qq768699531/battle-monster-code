@@ -1523,7 +1523,7 @@ func _frame_count(frame_counts: Dictionary, species: int, action_index: int) -> 
 
 ## 该段在原生里的**总帧数**：原生 `procNext` 在一遍播完时可能再播同一动作，重播遍数由 ANI
 ## 场景的 `metadata/native_frames` 给出（见 `MonsterAnimation.segment_frames`）；缺这个元数据
-## 就是播一遍 = 片段帧数。分身不看它（分身按片段帧数播，见 `_clone_plan`）。
+## 就是播一遍 = 片段帧数；本体与分身都遵守自己的 procNext 重播守卫。
 func _segment_frame_budget(segment_frames: Dictionary, species: int, action_index: int,
 		count: int) -> int:
 	var by_action: Dictionary = segment_frames.get(species, {})
@@ -1560,7 +1560,8 @@ static func _hits_all(segments: Array) -> bool:
 
 ## 分身的播放计划：全局帧号 = 前面各段帧数之和 + `Object_objCreate` 那一帧。
 ## 返回 `String` 表示缺少该分身动作的帧数。
-func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: int) -> Variant:
+func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: int,
+		segment_frames: Dictionary = {}) -> Variant:
 	var plan: Array = []
 	var offset := 0
 	for segment: Dictionary in segments:
@@ -1576,7 +1577,8 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 				# 分身无法绘制；它的命中已经落在本体那一段里，不重复结算。
 				continue
 			plan.append({"start": offset + int(clone["frame"]), "action": clone_clip,
-				"frames": frames, "dash": int(clone["dash"]),
+				"frames": _segment_frame_budget(segment_frames, animation_species, clone_clip, frames),
+				"dash": int(clone["dash"]),
 				"dash_addend": int(clone["dash_addend"]), "all": bool(clone["all"]),
 				"skip_first": bool(clone.get("skip_first", false))})
 		offset += count
@@ -1669,7 +1671,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				timeline.append({"action": clip, "frame": frame % count, "counter": frame,
 					"looped": frame < last_cycle,
 					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
-		var plan: Variant = _clone_plan(segments, frame_counts, animation_species)
+		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames)
 		if plan is String:
 			return {"ok": false, "error": plan}
 		clones = plan
