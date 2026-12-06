@@ -72,6 +72,46 @@ func test_camera_and_backdrop_layers_share_integer_pixels() -> void:
 			"每层使用相同的整数镜头原点")
 
 
+func test_camera_retargets_without_rewinding_or_rounding_its_start() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	field.set_focus(Vector2(202, 182))
+	field.camera_player.advance(0.025)
+	assert_eq(field.camera, Vector2(2, 79), "镜头在两个原生关键帧之间已经移动")
+	var before: Vector2 = field._camera_position
+	field.set_focus(field.load_focus())
+	assert_eq(field._camera_position, before, "换焦点不重置旧轨道，也不把连续起点取整")
+	field.camera_player.advance(0.025)
+	assert_gt(field._camera_position.y, before.y, "从当前点转向新焦点")
+	field.reset_camera()
+	field.camera_player.advance(1.0)
+	assert_eq(field.camera, Vector2(2, 82), "立即定位后旧动画不再改写镜头")
+
+
+func test_camera_moves_actors_and_transients_without_a_battle_refresh() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	field._place_actors([{"hp": 1}, {"hp": 1}, {"hp": 1}])
+	var actor_before: Vector2 = field.actor_render_position(0)
+	var visuals: Array[Node2D] = [
+		field._next_hit(), field.capture_hero,
+	]
+	var starts: Array[Vector2] = []
+	for visual: Node2D in visuals:
+		starts.append(visual.position)
+	var number: Control = field._next_popup()
+	number.present(Vector2(120, 100), 10)
+	field.set_focus(Vector2(202, 182))
+	field.camera_player.advance(0.025)
+	var shift := Vector2(0, 3)
+	assert_eq(field.actor_render_position(0), actor_before + shift,
+		"行动帧之间精灵与背景同步移动")
+	for index in visuals.size():
+		assert_eq(visuals[index].position, starts[index] + shift,
+			"命中特效和捕获主角不能留在旧镜头")
+	assert_eq(number.position, Vector2(120, 100) + shift, "已有伤害数字跟随同一镜头")
+
+
 func test_tiled_backdrops_render_in_isolated_logical_viewports() -> void:
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)

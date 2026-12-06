@@ -2,6 +2,8 @@ extends Control
 ## 战斗场地：背景、站位、目标光标与受击表现。
 ## 背景和前景分别在 400×240 的透明视口内合成后整体缩放，避免非整数缩放时拼块露缝。
 ## 两个视口夹住战斗对象；顶层单图保留在视口外，使加色仍与场上对象混合。
+## 镜头曲线与时钟归 CameraPlayer；换焦点保留当前连续位置，轨道每次采样同步移动所有世界表现，
+## 不等战斗关键帧重画，避免背景先动、精灵和命中特效随后闪回。
 
 signal target_pressed(index: int)
 signal target_accepted(index: int)
@@ -121,13 +123,14 @@ var _card_base_offsets: Array[Vector2] = []
 ## 背景、地面、前景与所有对象都减它换屏幕坐标。
 var camera := BATTLE_CAMERA
 var _focus := LOAD_FOCUS
+var _camera_position := BATTLE_CAMERA
 var _camera_from := BATTLE_CAMERA
 var _camera_to := BATTLE_CAMERA
-var camera_frame := 0.0:
+var camera_weight := 0.0:
 	set(value):
-		camera_frame = value
+		camera_weight = value
 		if is_node_ready():
-			_set_camera(_camera_to + (_camera_from - _camera_to) * pow(0.75, value))
+			_set_camera(_camera_from.lerp(_camera_to, value))
 @onready var camera_player: AnimationPlayer = $CameraPlayer
 ## 最近一次 `present()` 的在场阵容，用来把对象序号换成编队世界坐标（镜头焦点从这里取）。
 var _balls: Array = []
@@ -206,19 +209,19 @@ func camera_target(focus: Vector2) -> Vector2:
 	return Vector2(BATTLE_CAMERA.x, clampi(int(focus.y), 120, 200) - 118)
 
 
-## 原生每帧归还 1/4 误差；场景进度连续表达同一衰减，重复刷新只改目标，不另行推进镜头。
+## 原生 Battle_mapCAMERA 每帧归还 1/4 误差；focus 场景轨道连续插值这些权重，重复焦点不重播。
 ## `snap` 对应 a3 != 0 的立即定位（战斗加载用 focus (202, 244) 直接落到 (2, 82)）。
 func set_focus(focus: Vector2, snap: bool = false) -> void:
 	_focus = focus
 	var target := camera_target(focus)
 	if snap:
-		camera_player.stop()
+		camera_player.stop(true)
 		_camera_from = target
 		_camera_to = target
 		_set_camera(target)
 	elif target != _camera_to:
-		camera_player.stop()
-		_camera_from = camera
+		camera_player.stop(true)
+		_camera_from = _camera_position
 		_camera_to = target
 		camera_player.play(&"focus")
 		camera_player.advance(0.0)
@@ -243,10 +246,22 @@ func camera_settled() -> bool:
 
 
 func _set_camera(value: Vector2) -> void:
+	var previous := camera
+	_camera_position = value
 	camera = Vector2(Vector2i(value))
 	for host: Node2D in [$BackdropBase/Viewport/Background, $BackdropBase/Viewport/Ground,
 			$BackdropFront/Viewport/Foreground, $Top]:
 		host.position = -camera
+	var shift := previous - camera
+	for actor: Control in _actors:
+		actor.position += shift
+	for pool: Control in [$Effects, $Popups]:
+		for visual: Control in pool.get_children():
+			visual.position += shift
+	for visual: Node2D in $Hits.get_children():
+		visual.position += shift
+	$Cursor.position += shift
+	capture_hero.position += shift
 
 
 ## 对象在本场战斗里的编队世界坐标（未减镜头），镜头焦点就是从这里取的。
