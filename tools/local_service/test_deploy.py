@@ -20,6 +20,11 @@ else:
     import deploy_remote as remote
 
 
+def encoded_sources():
+    return {filename: base64.b64encode(b"print('new')").decode()
+            for filename in remote.SOURCE_FILES}
+
+
 class ConfigTests(unittest.TestCase):
     def test_config_uses_ignored_file_and_environment_override(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -39,14 +44,16 @@ class ConfigTests(unittest.TestCase):
                 deploy.load_config(Path("missing-config"), values)
 
     @mock.patch("deploy.subprocess.run")
-    def test_ssh_receives_source_without_shell_and_verifies_host_key(self, run):
+    def test_ssh_receives_all_sources_without_shell_and_verifies_host_key(self, run):
         config = deploy.load_config(Path("missing-config"), {"BM_API_SSH": "root@example.com"})
         deploy.deploy(config)
         args, kwargs = run.call_args
         self.assertIn("StrictHostKeyChecking=yes", args[0])
         self.assertEqual(args[0][-2], "root@example.com")
         payload = json.loads(kwargs["input"])
-        self.assertIn(b"class LocalService", base64.b64decode(payload["source"]))
+        sources = payload["sources"]
+        self.assertEqual(set(sources), set(deploy.SERVICE_FILES))
+        self.assertIn(b"class LocalService", base64.b64decode(sources["local_service.py"]))
         self.assertTrue(kwargs["check"])
 
 
@@ -71,6 +78,8 @@ class RemoteDeploymentTests(unittest.TestCase):
                 root = Path(directory)
                 target = root / "local_server.py"
                 target.write_bytes(b"old version")
+                common = root / "local_service_common.py"
+                common.write_bytes(b"old common")
                 service_id = "a" * 32
                 calls = []
 
@@ -82,8 +91,7 @@ class RemoteDeploymentTests(unittest.TestCase):
                         return "active"
                     return "active"
 
-                config = {"source": base64.b64encode(b"print('new')").decode(),
-                          "port": 18765, "install_dir": "/opt/example",
+                config = {"sources": encoded_sources(), "port": 18765, "install_dir": "/opt/example",
                           "data_dir": "/var/lib/example"}
                 checks = [RuntimeError("new version failed"), None] if should_fail else [None]
                 with mock.patch.object(remote, "LOCK", root / "lock"), \
@@ -100,17 +108,20 @@ class RemoteDeploymentTests(unittest.TestCase):
                         with self.assertRaisesRegex(RuntimeError, "rolled back"):
                             remote.deploy(config)
                         self.assertEqual(target.read_bytes(), b"old version")
+                        self.assertEqual(common.read_bytes(), b"old common")
+                        self.assertFalse((root / "local_service_mail.py").exists())
                         self.assertEqual(calls.count(("restart", remote.SERVICE)), 2)
                     else:
                         remote.deploy(config)
                         self.assertEqual(target.read_bytes(), b"print('new')")
+                        self.assertEqual(common.read_bytes(), b"print('new')")
                     check.assert_called_with(18765, service_id)
 
     def test_first_deployment_creates_unit_and_enables_service(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "local_server.py"
-            config = {"source": base64.b64encode(b"print('new')").decode(), "port": 18765,
+            config = {"sources": encoded_sources(), "port": 18765,
                       "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
             with mock.patch.object(remote, "LOCK", root / "lock"), \
                     mock.patch.object(remote, "UNIT", root / "service.unit"), \
@@ -123,6 +134,8 @@ class RemoteDeploymentTests(unittest.TestCase):
                     mock.patch.object(remote, "wait_for_health"):
                 remote.deploy(config)
                 self.assertIn("--shared", remote.UNIT.read_text(encoding="utf-8"))
+                self.assertEqual(target.read_bytes(), b"print('new')")
+                self.assertTrue((root / "local_service_mail.py").is_file())
                 systemctl.assert_any_call("enable", remote.SERVICE)
 
 

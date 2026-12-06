@@ -21,6 +21,16 @@ SERVICE = "battlemonster-service"
 UNIT = Path("/etc/systemd/system") / f"{SERVICE}.service"
 LOCK = Path("/run/lock") / f"{SERVICE}-deploy.lock"
 PYTHON = "/usr/bin/python3"
+SOURCE_FILES = (
+    "local_service_common.py",
+    "local_service_mail.py",
+    "local_service_market.py",
+    "local_service_battle.py",
+    "local_service_island.py",
+    "local_service_cash.py",
+    "local_service.py",
+    "local_server.py",
+)
 
 
 def systemctl(*args: str) -> str:
@@ -150,8 +160,14 @@ def deploy(config: dict) -> None:
         raise RuntimeError("the server requires Python 3.10+ at /usr/bin/python3")
     subprocess.run([PYTHON, "-c", "import sys; assert sys.version_info >= (3, 10)"],
                    check=True, timeout=10)
-    source = base64.b64decode(config["source"], validate=True)
-    compile(source, "local_server.py", "exec")
+    encoded_sources = config.get("sources")
+    if not isinstance(encoded_sources, dict) or set(encoded_sources) != set(SOURCE_FILES):
+        raise RuntimeError("deployment payload does not contain the complete service module set")
+    sources = {}
+    for filename in SOURCE_FILES:
+        source = base64.b64decode(encoded_sources[filename], validate=True)
+        compile(source, filename, "exec")
+        sources[filename] = source
     with LOCK.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         state = systemctl("show", SERVICE, "-p", "LoadState", "--value")
@@ -165,17 +181,21 @@ def deploy(config: dict) -> None:
         if was_active:
             old_service_id = health(config["port"])
         target = prepare_directories(config)
-        if target.is_symlink() or (target.exists() and not target.is_file()):
-            raise RuntimeError(f"invalid installation file: {target}")
-        previous = target.read_bytes() if target.exists() else None
-        if not existing and previous is not None:
-            raise RuntimeError(f"refusing to overwrite an unmanaged installation: {target}")
-        if was_active and previous is None:
+        targets = {filename: target.with_name(filename) for filename in SOURCE_FILES}
+        previous = {}
+        for filename, path in targets.items():
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise RuntimeError(f"invalid installation file: {path}")
+            previous[filename] = (
+                (path.read_bytes(), path.stat().st_mode & 0o777) if path.exists() else None)
+        if not existing and any(value is not None for value in previous.values()):
+            raise RuntimeError(f"refusing to overwrite an unmanaged installation: {target.parent}")
+        if was_active and previous["local_server.py"] is None:
             raise RuntimeError(f"active service has no installation file: {target}")
-        previous_mode = target.stat().st_mode & 0o777 if previous is not None else 0o644
         created_unit = False
         try:
-            replace_file(target, source)
+            for filename in SOURCE_FILES:
+                replace_file(targets[filename], sources[filename])
             if not existing:
                 create_unit(config)
                 created_unit = True
@@ -185,11 +205,14 @@ def deploy(config: dict) -> None:
             wait_for_health(config["port"], old_service_id)
         except Exception as error:
             try:
-                if previous is None:
-                    target.unlink(missing_ok=True)
-                else:
-                    replace_file(target, previous, previous_mode)
-                if was_active and previous is not None:
+                for filename in reversed(SOURCE_FILES):
+                    path = targets[filename]
+                    old_file = previous[filename]
+                    if old_file is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        replace_file(path, old_file[0], old_file[1])
+                if was_active and previous["local_server.py"] is not None:
                     systemctl("restart", SERVICE)
                     wait_for_health(config["port"], old_service_id)
                 elif existing:

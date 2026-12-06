@@ -646,7 +646,7 @@ class LocalServiceTest(unittest.TestCase):
         for token in (owner, outgoing, incoming):
             self.request("PUT", "/island", {"snapshot": snapshot}, token)
 
-        with patch("local_server._now", side_effect=[100, 200]):
+        with patch("local_service_island._now", side_effect=[100, 200]):
             self.request("POST", f"/islands/{outgoing_id}/visit", token=owner)
             self.request("POST", f"/islands/{owner_id}/visit", token=incoming)
 

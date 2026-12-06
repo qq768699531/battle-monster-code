@@ -85,9 +85,11 @@ must be Linux with root SSH access, Python 3.10+ at `/usr/bin/python3`, systemd,
 python tools\local_service\deploy.py
 ```
 
-The script uploads `local_server.py`, creates a dedicated service account and
-systemd unit on a fresh installation, starts the shared-mode service on loopback,
-and verifies `/health`. For an existing installation, its unit, account, port
+The script uploads `local_server.py` and its service modules as one package,
+creates a dedicated service account and systemd unit on a fresh installation,
+starts the shared-mode service on loopback, and verifies `/health`. A failed
+health check restores the complete previous module set. For an existing
+installation, its unit, account, port
 and paths must match the configuration; mismatches stop deployment rather than
 overwriting an unrelated service. A deployment lock prevents concurrent runs.
 If restart or health verification fails, the previous code is restored and

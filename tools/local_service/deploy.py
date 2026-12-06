@@ -16,6 +16,16 @@ from pathlib import Path
 
 DIRECTORY = Path(__file__).resolve().parent
 CONFIG_FILE = DIRECTORY / ".env"
+SERVICE_FILES = (
+    "local_service_common.py",
+    "local_service_mail.py",
+    "local_service_market.py",
+    "local_service_battle.py",
+    "local_service_island.py",
+    "local_service_cash.py",
+    "local_service.py",
+    "local_server.py",
+)
 
 
 def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None) -> dict:
@@ -56,10 +66,13 @@ def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None)
 
 
 def deploy(config: dict) -> None:
-    source = (DIRECTORY / "local_server.py").read_bytes()
-    compile(source, "local_server.py", "exec")
+    sources = {}
+    for filename in SERVICE_FILES:
+        source = (DIRECTORY / filename).read_bytes()
+        compile(source, filename, "exec")
+        sources[filename] = base64.b64encode(source).decode("ascii")
     remote = (DIRECTORY / "deploy_remote.py").read_text(encoding="utf-8")
-    payload = json.dumps({**config, "source": base64.b64encode(source).decode("ascii")}).encode()
+    payload = json.dumps({**config, "sources": sources}).encode()
     command = "python3 -c " + shlex.quote(remote)
     subprocess.run(
         ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
