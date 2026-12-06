@@ -154,7 +154,7 @@ func _choose() -> void:
 			MessageStack.notify(-1, "金币已达到上限")
 			return
 		_page = Page.MONEY
-		_money.present(_assets, remaining)
+		_money.open_dialog(_assets, remaining)
 		return
 	_window.close_window()
 

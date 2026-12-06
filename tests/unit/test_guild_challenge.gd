@@ -28,7 +28,7 @@ class TransitionField extends FieldRuntime:
 		if _encounter.get("stage") != "capture":
 			return
 		_create_encounter_view()
-		encounter_view.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+		encounter_view.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 
 	func _create_battle_view(id: int) -> void:
 		opened_battle_id = id

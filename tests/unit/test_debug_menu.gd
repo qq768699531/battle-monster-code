@@ -13,6 +13,7 @@ const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const ItemGridFrame = preload("res://game/field/runtime/item_grid_window/item_grid_frame.tscn")
 const AtlasNumber = preload("res://engine/ui/atlas_number/atlas_number.gd")
+const DebugMoney = preload("res://game/debug/debug_money/debug_money.tscn")
 
 
 func _rendered_count(frame: Control) -> String:
@@ -205,6 +206,26 @@ func test_debug_pages_and_pointer_selection() -> void:
 	assert_eq(page._page, page.Page.MENU)
 	assert_true(Story.validate_progress(story.progress, 0), "调试操作产生的进度应可保存")
 	story.dispose()
+
+
+func test_money_editing_changes_only_on_mode_transitions() -> void:
+	var money := DebugMoney.instantiate()
+	add_child_autofree(money)
+	watch_signals(money)
+	money.open_dialog(AssetCatalog, 100)
+	money.dialog.window.advance_transition(1.0)
+	money._render()
+	money._render()
+	assert_signal_emit_count(money, "editing_changed", 1)
+	money._value = 1
+	money._confirm()
+	money._edit()
+	money._finish(false)
+	assert_signal_emit_count(money, "editing_changed", 4)
+	assert_eq(get_signal_parameters(money, "editing_changed", 0), [true])
+	assert_eq(get_signal_parameters(money, "editing_changed", 1), [false])
+	assert_eq(get_signal_parameters(money, "editing_changed", 2), [true])
+	assert_eq(get_signal_parameters(money, "editing_changed", 3), [false])
 
 
 func test_debug_money_input_limit_and_cancel() -> void:

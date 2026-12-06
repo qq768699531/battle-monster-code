@@ -87,7 +87,6 @@ func reset() -> void:
 	_playing = ""
 	title_ready = false
 	menu_ready = false
-	menu_ready_changed.emit(false)
 	menu_count = 0
 	_player.stop()
 	_menu_player.stop()
@@ -119,7 +118,6 @@ func present(paint: Dictionary) -> void:
 				_menu_player.play(&"settled")
 				_menu_player.advance(0)
 				menu_ready = true
-				menu_ready_changed.emit(true)
 			else:
 				_menu_player.play(&"entrance")
 				_menu_player.advance(0)

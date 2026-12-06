@@ -204,7 +204,7 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 	assert_null(entry._battle_session.battle_view, "准备动画结束前不能初始化战斗画面")
 	assert_eq(BigScenes.current, BigScenes.Scene.MENU)
 	var transition: Control = entry._battle_transition
-	transition.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+	transition.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 	transition.timeline.advance(0.749)
 	assert_null(entry._battle_session.battle_view)
 	transition.timeline.advance(0.002)

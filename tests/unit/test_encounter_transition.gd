@@ -4,6 +4,17 @@ const Scene = preload("res://game/battle/presentation/battle_transition/encounte
 const TitleScene = preload("res://game/field/runtime/title/title.tscn")
 
 
+func test_snapshot_presentation_does_not_complete_capture() -> void:
+	var view := Scene.instantiate()
+	add_child_autofree(view)
+	watch_signals(view)
+	var image := Image.create(400, 240, false, Image.FORMAT_RGBA8)
+	view._present_snapshot(image, Vector2(200, 120))
+	assert_signal_not_emitted(view, "captured")
+	view.start(image, Vector2(200, 120))
+	assert_signal_emit_count(view, "captured", 1)
+
+
 func test_capture_excludes_transition_and_starts_animation() -> void:
 	var view := Scene.instantiate()
 	add_child_autofree(view)
@@ -23,7 +34,7 @@ func test_capture_excludes_transition_and_starts_animation() -> void:
 func test_encounter_interpolates_between_native_samples() -> void:
 	var view := Scene.instantiate()
 	add_child_autofree(view)
-	view.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+	view.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 	view.timeline.advance(0.025)
 	assert_almost_eq(float(view.snapshot.material.get_shader_parameter("zoom")), 0.125, 0.001,
 		"缩放在采样点之间连续变化")
@@ -71,7 +82,7 @@ func test_battle_handoff_keeps_two_stage_timing() -> void:
 	var view := Scene.instantiate()
 	add_child_autofree(view)
 	watch_signals(view)
-	view.present(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
+	view.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 	view.timeline.advance(0.749)
 	assert_signal_not_emitted(view, "battle_ready", "准备动画结束前不开战")
 	assert_signal_emit_count(view, "effect_requested", 1, "音效只触发一次")

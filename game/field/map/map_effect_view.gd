@@ -23,9 +23,8 @@ func _ready() -> void:
 	_apply(Catalog.blank())
 
 
-## 套用一个 `map-effect` 场景效果。静态档位立刻生效并回报完成；分级档位播完
-## 5 帧爬坡（`Map_eftPROC` 逐帧推进）后才落到终态并回报完成。
-func present(effect: Dictionary) -> void:
+## 静态档位立即生效并返回 true；分级档位由动画完成信号回报。
+func present(effect: Dictionary) -> bool:
 	_tier = int(effect.get("tier", Catalog.Kind.BLANK))
 	_effect_id = int(effect.get("id", -1))
 	_player.stop()
@@ -33,9 +32,9 @@ func present(effect: Dictionary) -> void:
 		_blend.visible = true
 		_set_blend(Catalog.ramp_blend(_tier))
 		_player.play(Catalog.grade_clip(_tier))
-		return
+		return false
 	_apply(Catalog.static_state(_tier))
-	settled.emit(_effect_id)
+	return true
 
 
 func clear() -> void:

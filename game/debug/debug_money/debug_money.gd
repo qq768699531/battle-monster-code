@@ -33,7 +33,7 @@ func _ready() -> void:
 	_pad.digit_pressed.connect(_digit)
 
 
-func present(assets: Node, maximum: int) -> void:
+func open_dialog(assets: Node, maximum: int) -> void:
 	_assets = assets
 	_maximum = maximum
 	_value = 0
@@ -42,6 +42,7 @@ func present(assets: Node, maximum: int) -> void:
 	_mode = Mode.EDIT
 	_submit = false
 	_direct_input = false
+	editing_changed.emit(true)
 	show()
 	_render()
 	dialog.open_window()
@@ -114,11 +115,13 @@ func _confirm() -> void:
 		return
 	_mode = Mode.CONFIRM
 	_selected = 0
+	editing_changed.emit(false)
 
 
 func _edit() -> void:
 	if _mode == Mode.CONFIRM and not dialog.window.is_transitioning():
 		_mode = Mode.EDIT
+		editing_changed.emit(true)
 		_render()
 
 
@@ -137,7 +140,10 @@ func _choice_pressed(index: int) -> void:
 
 func _finish(submit: bool) -> void:
 	_submit = submit
+	var was_editing := _mode == Mode.EDIT
 	_mode = Mode.CLOSING
+	if was_editing:
+		editing_changed.emit(false)
 	_pad.hide()
 	dialog.close_window()
 
@@ -157,6 +163,5 @@ func _render() -> void:
 		_assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_YES),
 		_assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_NO))
 	_pad.visible = _mode == Mode.EDIT
-	editing_changed.emit(_mode == Mode.EDIT)
 	_pad.set_cursor(9 if _cursor == PAD_ZERO else _cursor,
 		_mode == Mode.EDIT and _cursor not in [PAD_BACK, PAD_OK])

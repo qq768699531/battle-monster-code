@@ -29,17 +29,21 @@ func capture(hero: Vector2) -> void:
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree():
 		return
-	present(get_viewport().get_texture().get_image(), hero)
+	start(get_viewport().get_texture().get_image(), hero)
 
 
-func present(image: Image, hero: Vector2) -> void:
+func start(image: Image, hero: Vector2) -> void:
 	effect_played = false
 	finished = false
-	snapshot.texture = ImageTexture.create_from_image(image)
-	snapshot.material.set_shader_parameter("hero_uv", hero / Vector2(399, 239))
+	_present_snapshot(image, hero)
 	captured.emit(image)
 	show()
 	timeline.play("encounter")
+
+
+func _present_snapshot(image: Image, hero: Vector2) -> void:
+	snapshot.texture = ImageTexture.create_from_image(image)
+	snapshot.material.set_shader_parameter("hero_uv", hero / Vector2(399, 239))
 
 
 func _play_effect() -> void:

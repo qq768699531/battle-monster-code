@@ -959,7 +959,8 @@ func _drain_effects() -> void:
 					_world_filter.set_shader_parameter("mode", int(effect.mode))
 					_world_view.material = _world_filter if int(effect.mode) != 0 else null
 			"map-effect":
-				_map_effect.present(effect)
+				if _map_effect.present(effect):
+					_on_map_effect_settled(int(effect.id))
 			"objects-paused":
 				# 暂停位本身不画东西：冻结／恢复由 `advance` 每帧的 `objects_paused` 重算
 				# （原生 `Object_procRUN:13` 是逐帧判定，不是一次性效果）。

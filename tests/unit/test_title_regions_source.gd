@@ -66,6 +66,26 @@ func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	assert_eq(title.menu_regions(0).size(), 5, "播放器结束后五个菜单项各自命中")
 
 
+func test_title_presentation_does_not_change_runtime_interactivity() -> void:
+	var title = _menu_visual()
+	var context := PrimeRuntime.new()
+	title.menu_ready_changed.connect(func(ready: bool) -> void:
+		context.title_runtime.menu_interactive = ready)
+	watch_signals(title)
+	var paint := _menu_paint()
+	title.present(paint)
+	assert_signal_not_emitted(title, "menu_ready_changed")
+	title._menu_player.advance(0.35)
+	assert_true(context.title_runtime.menu_interactive, "入场动画结束后开放输入")
+	assert_signal_emit_count(title, "menu_ready_changed", 1)
+	context.title_runtime.skip_menu_entrance()
+	title.present({"scene": PrimeRuntime.SETTINGS, "menu_open": true, "items": []})
+	paint["skip_menu_entrance"] = true
+	title.present(paint)
+	assert_true(context.title_runtime.menu_interactive, "返回标题保持可交互")
+	assert_signal_emit_count(title, "menu_ready_changed", 1, "渲染不能改变流程状态")
+
+
 func test_title_menu_entrance_uses_sine_interpolation() -> void:
 	var title = _menu_visual()
 	title.present(_menu_paint())
