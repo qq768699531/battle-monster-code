@@ -107,6 +107,41 @@ func test_phase_animation_resets_on_reopen_and_stops_on_close() -> void:
 	assert_eq(floori(_window._canvas.phase_progress), 0)
 
 
+func test_direction_switch_keeps_camera_on_the_map_across_instances() -> void:
+	assert_true(_window.open(AssetCatalog, WorldMapData, 2, {}, {}))
+	var canvas: WorldMapCanvas = _window._canvas
+	var player: AnimationPlayer = canvas._camera_player
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_window.handle_key("ArrowRight")
+	player.advance(0.05)
+	assert_eq(canvas._camera_rig.position, Vector2(38, 57), "镜头按场景曲线先移动一半")
+	_window.handle_key("ArrowLeft")
+	assert_eq(canvas._camera_rig.position, Vector2(38, 57), "途中反向不跳回起点")
+	player.advance(0.4)
+	canvas._sync_camera()
+	assert_eq(canvas.camera(), canvas.centered_camera(2), "反向后回到原地图")
+	_window.handle_key("ArrowRight")
+	player.advance(0.4)
+	canvas._sync_camera()
+	assert_eq(canvas.camera(), canvas.centered_camera(4), "方向切换后镜头应落在目标地图")
+	canvas.recenter()
+	player.advance(0.4)
+	canvas._sync_camera()
+	canvas.recenter()
+
+	var second: Control = WorldMapScene.instantiate()
+	add_child_autofree(second)
+	assert_true(second.open(AssetCatalog, WorldMapData, 2, {}, {}))
+	var other: WorldMapCanvas = second._canvas
+	other._camera_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	assert_same(player.get_animation(&"camera_move"),
+		other._camera_player.get_animation(&"camera_move"), "地图实例共用镜头动画资源")
+	second.handle_key("ArrowRight")
+	other._camera_player.advance(0.4)
+	other._sync_camera()
+	assert_eq(other.camera(), other.centered_camera(4), "新地图窗口的镜头不能受上一实例影响")
+
+
 func test_map_content_is_clipped_above_the_footer_during_transition() -> void:
 	var map_id := int(WorldMapData.nodes.keys()[0])
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))

@@ -19,8 +19,8 @@ extends Control
 ## 浏览的焦点是**格**（原生 `MapData.reserved_0x152[26]`／`[28]`）：方向键沿该方向跳到本层
 ## 最近的有地图格（原生是 ±1，空格也能停留，但空格上没有节点可画、镜头跟过去就是空白，
 ## 见 `_next_focus_cell`）；
-## 镜头位移交给 Scene 里的线性动画（`CameraMove` 的唯一一条 value 轨道驱动 `CameraRig` 的
-## `position`），本节点每帧只把它的位置取整成 `_camera` 做像素精确绘制。
+## 镜头位移由 Scene 的 `CameraMove` 轨道驱动归一化进度，本节点按起终点计算位置，
+## 每帧取整成 `_camera` 做像素精确绘制。
 
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const CELL := Vector2i(68, 58)
@@ -34,14 +34,10 @@ const CAMERA_MARGIN := Vector2i(NODE_OFFSET.x, NODE_OFFSET.y + NODE_CENTER_OFFSE
 ## `JC_ptSET(&MapData.reserved_0x152[22], ([22] + 34 + 68*[26] - width/2) / 2,
 ## ([24] + 29 - height/2 + 58*[28]) / 2)`——[22]/[24] 是镜头像素、[26]/[28] 是焦点格，
 ## 68 像素差 8 拍收口（20 fps 一拍 0.05 s）。本工程把这段逐帧折半换成 Scene 的动画：
-## `world_map.tscn` 的 `CameraMove` 驱动 `CameraRig` 的 `position`，关键帧按折半序列采样
+## `world_map.tscn` 的 `CameraMove` 驱动镜头进度，关键帧按折半序列采样
 ## （0、1/2、3/4、7/8…即「先快后慢」的指数收敛），所以观感接近原版；落点仍是折半收敛后的
 ## `_clamp_camera(centered_camera_cell(_focus_cell))`。表现依据见 `wiki\world-map\world-map.md`。
 const CAMERA_CLIP := &"camera_move"
-## 折半 8 拍的时长（20 fps 一拍 0.05 s），与 Scene 里那条 clip 的 `length` 一致。
-const CAMERA_SECONDS := 0.4
-## `CameraMove` 那条 value 轨道的下标。
-const CAMERA_CURVE_TRACK := 0
 const ICON_FORMAT := "obj/ui_world/frame-%03d"
 const DISABLED_ICON := 8
 const LABEL_WIDTH := 120
@@ -106,6 +102,12 @@ var _icons: Array[Texture2D] = []
 var _gray_icons: Dictionary = {}
 var _labels: Array[Control] = []
 var _label_scene: PackedScene
+## 共享动画只写进度；起终点由画布持有，不能改写共用的动画关键帧。
+@export var camera_progress := 0.0:
+	set(value):
+		camera_progress = value
+		if is_node_ready():
+			_camera_rig.position = _camera_from.lerp(_camera_to, value)
 ## 场景相位轨在两组循环的最小公倍数处回到起点。
 @export var phase_progress := 0.0:
 	set(value):
@@ -120,8 +122,7 @@ var _mark_sheet: Texture2D
 
 @onready var _marker: Node2D = $Marker
 @onready var _marker_player: AnimationPlayer = $Marker/AnimationPlayer
-## 镜头节点与它的动画播放器住在 `world_map.tscn` 的 `Content/Viewport` 下（与画布同级）：
-## 轨道只驱动 `CameraRig` 的 `position`，本节点再取整成像素精确的 `_camera`。
+## 镜头节点与动画播放器住在 `world_map.tscn` 的 `Body/Viewport` 下（与画布同级）。
 @onready var _camera_rig: Node2D = $"../CameraRig"
 @onready var _camera_player: AnimationPlayer = $"../CameraMove"
 ## 右上角总览画在这个兄弟节点的 `ImageTexture` 上（见文件头：原生在名称之后才画点阵）。
@@ -129,15 +130,14 @@ var _mark_sheet: Texture2D
 
 var _overview_image: Image
 var _overview_texture: ImageTexture
-## `CameraMove` 轨道的归一化形状（折半采样序列），`_ready` 时从 Scene 读一次。
-var _camera_shape := PackedFloat32Array()
+var _camera_from := Vector2.ZERO
+var _camera_to := Vector2.ZERO
 
 
 func _ready() -> void:
 	var clip := AniAction.clip_name(_marker_player, AniAction.action_of(HERO_MARKER_ANIMATION_ID))
 	if clip != &"":
 		_marker_player.play(clip)
-	_camera_shape = _scene_camera_shape()
 
 
 ## `quest_pages` 是任务文本资源的各页（`menu/quest.gd` 的 `split_segments` 结果）：page 3 =
@@ -245,42 +245,17 @@ func _sync_camera() -> bool:
 	return _camera != before
 
 
-## 从镜头**当前实际位置**走向焦点格的居中值：关键帧按 Scene 里那条折半采样曲线的归一化形状
-## 缩放，所以位移是「先快后慢」的指数收敛（原生逐帧折半的观感），途中再次改向时端点重写成
-## 「当前位置 → 新目标」，不会跳回这次移动的起点。注意 `AnimationPlayer.stop()` 会把被驱动的属性
-## 复位到上一段动画的起点，所以当前位置要在 `stop()` 之前取。
+## 从镜头当前位置走向焦点格：共享轨道只播放折半进度，画布按当前端点插值。
+## 途中改向时先取当前位置再停播放器，避免回跳到上次移动的起点。
 func _start_camera_move() -> void:
 	if _data == null:
 		return
 	var from := _camera_rig.position
-	var to := Vector2(_clamp_camera(centered_camera_cell(_focus_cell)))
 	_camera_player.stop()
-	var animation := _camera_player.get_animation(CAMERA_CLIP)
-	if animation == null:
-		return
-	var span := to - from
-	for index in _camera_shape.size():
-		animation.track_set_key_value(CAMERA_CURVE_TRACK, index, from + span * _camera_shape[index])
+	_camera_from = from
+	_camera_to = Vector2(_clamp_camera(centered_camera_cell(_focus_cell)))
+	camera_progress = 0.0
 	_camera_player.play(CAMERA_CLIP)
-	_camera_rig.position = from
-
-
-## `CameraMove` 轨道的归一化形状（0 → 1）：Scene 里存的是折半采样序列
-## （0、0.5、0.75、0.875…），这里去掉首尾量纲后按任意端点缩放。
-func _scene_camera_shape() -> PackedFloat32Array:
-	var animation := _camera_player.get_animation(CAMERA_CLIP)
-	var shape := PackedFloat32Array()
-	if animation == null:
-		return shape
-	var count := animation.track_get_key_count(CAMERA_CURVE_TRACK)
-	if count < 2:
-		return shape
-	var first: float = animation.track_get_key_value(CAMERA_CURVE_TRACK, 0).x
-	var last: float = animation.track_get_key_value(CAMERA_CURVE_TRACK, count - 1).x
-	shape.resize(count)
-	for index in count:
-		shape[index] = (animation.track_get_key_value(CAMERA_CURVE_TRACK, index).x - first) / (last - first)
-	return shape
 
 
 ## 开图／重开时镜头直接落位（原生 `Map_worldINIT` 的 `a2 = 1` 分支当场算居中值，不播动画）。

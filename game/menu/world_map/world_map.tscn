@@ -25,19 +25,18 @@ region = Rect2(13, 0, 8, 13)
 
 [sub_resource type="Animation" id="CameraMoveClip"]
 resource_name = "camera_move"
-resource_local_to_scene = true
 length = 0.4
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("CameraRig:position")
+tracks/0/path = NodePath("Canvas:camera_progress")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 0,
-"values": [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.75, 0), Vector2(0.875, 0), Vector2(0.9375, 0), Vector2(0.96875, 0), Vector2(0.984375, 0), Vector2(0.9921875, 0), Vector2(1, 0)]
+"values": [0.0, 0.5, 0.75, 0.875, 0.9375, 0.96875, 0.984375, 0.9921875, 1.0]
 }
 
 [sub_resource type="Animation" id="PhaseClip"]

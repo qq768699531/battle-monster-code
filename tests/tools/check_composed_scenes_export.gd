@@ -10,6 +10,8 @@ const Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const PartyCell = preload("res://game/menu/party/party_ball/party_ball.tscn")
 const BookCell = preload("res://game/menu/book/book_cell/book_cell.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
+const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
+const WorldMapData = preload("res://content/world_map/world-map.tres")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SlotFrame = preload("res://engine/ui/window_frame/slot_filled.tres")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
@@ -39,6 +41,7 @@ func _check() -> void:
 			"res://game/menu/party/party_ball/party_ball.tscn",
 			"res://game/menu/book/book_cell/book_cell.tscn",
 			"res://game/menu/screen/menu/menu.tscn",
+			"res://game/menu/world_map/world_map.tscn",
 		]:
 			_expect(FileAccess.file_exists(path + ".remap"), "%s 未从二进制导出包加载" % path)
 
@@ -111,6 +114,25 @@ func _check() -> void:
 	book.present_monster(MonsterAnimation.battle_identity(SAMPLE_SPECIES), true, Vector2(15, 15))
 	book.hide_monster()
 	book.queue_free()
+
+	var map: Control = WorldMapScene.instantiate()
+	add_child(map)
+	_expect(map.open(AssetCatalog, WorldMapData, 2, {}, {}), "世界地图无法打开")
+	map._canvas._camera_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	map._canvas.recenter()
+	var second_map: Control = WorldMapScene.instantiate()
+	add_child(second_map)
+	_expect(second_map.open(AssetCatalog, WorldMapData, 2, {}, {}), "第二个世界地图无法打开")
+	second_map._canvas._camera_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_expect(map._canvas._camera_player.get_animation(&"camera_move") ==
+		second_map._canvas._camera_player.get_animation(&"camera_move"), "世界地图未共用镜头动画")
+	second_map.handle_key("ArrowRight")
+	second_map._canvas._camera_player.advance(0.4)
+	second_map._canvas._sync_camera()
+	_expect(second_map._canvas.camera() == second_map._canvas.centered_camera(4),
+		"世界地图切换后镜头位置错误")
+	map.queue_free()
+	second_map.queue_free()
 
 	var menu: Control = MenuScene.instantiate()
 	add_child(menu)
