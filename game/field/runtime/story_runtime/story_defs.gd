@@ -43,6 +43,9 @@ const STANDARD_PROGRESS_MAX_REMAINDER := 1980
 ## 道具 `Ball_stdUse:1060-1070` 写 3600000（1 小时），`GameCanvas_mPaint:29-40` 逐帧递减，
 ## 两处结算（`Battle_Win_SetResult:180`／`Field_Quest_Complete_SetResult:40`）在 `> 0` 时加成。
 const EXP_BONUS_KEY := "exp_bonus_milliseconds"
+## 本项目扩展：绿色道具永久抵消自动战斗的 40% 经验惩罚。
+const AUTO_EXPERIENCE_BONUS_KEY := "auto_experience_bonus"
+const AUTO_EXPERIENCE_BONUS_PERCENT := 40
 
 const EXP_BONUS_MILLISECONDS := 3600000
 

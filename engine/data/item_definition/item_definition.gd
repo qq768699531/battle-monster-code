@@ -1,10 +1,10 @@
 extends Resource
 class_name ItemDefinition
 
-## 原生道具记录（`common/item_basic.dat`，书类来自 `item_skill.dat`）。
+## 道具记录：原生道具来自 `common/item_basic.dat`，书类来自 `item_skill.dat`，另有项目扩展道具。
 ##
-## `id` 是 `type * 1000 + index`；`icon` 是原生记录第 133 字节，直接作为
-## `common/ui_item/frame-%03d` 的帧号，不再单独维护图标表。
+## `id` 是 `type * 1000 + index`；原生记录的 `icon` 来自第 133 字节。
+## 所有图标均以 `common/ui_item/frame-%03d` 寻址。
 
 @export var id: int
 @export var type: int

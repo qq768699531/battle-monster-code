@@ -200,7 +200,7 @@ func test_screen_confirm_opens_payment_then_buys() -> void:
 	assert_eq(host.bought.size(), 1)
 	assert_eq(int(host.bought[0]["id"]), int(screen._offers[2]["id"]), "买的是光标那一格")
 	assert_eq(confirm.form(), Box.Form.OK, "付款后换「购买完毕」的确定页")
-## 货架上限 = 商品数（34 件时就到 34），35／36 格越界画 X；越界格仍然可以被光标停上去。
+## 货架上限等于商品数，整页最后一格仍可选。
 func test_offer_grid_capacity_is_the_offer_count() -> void:
 	var host := FakeHost.new()
 	add_child_autofree(host)
@@ -210,7 +210,7 @@ func test_offer_grid_capacity_is_the_offer_count() -> void:
 	grid.set_rows(3)
 	grid.bind(screen._offers, screen._capacity(), func(_entry: Variant, _index: int) -> Dictionary:
 		return {})
-	assert_eq([grid.capacity, grid._navigable(), screen._offers.size()], [34, 36, 34],
-		"上限就是商品数 34；35／36 越界但仍计入光标范围")
+	assert_eq([grid.capacity, grid._navigable(), screen._offers.size()], [36, 36, 36],
+		"新增两个道具后货架共 36 件")
 	grid.set_cursor(35)
-	assert_eq(grid.cursor, 35, "光标能停在被禁用的格子上")
+	assert_eq(grid.cursor, 35, "光标能停在最后一格")

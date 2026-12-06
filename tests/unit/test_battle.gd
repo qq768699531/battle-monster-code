@@ -718,6 +718,15 @@ func test_legacy_suite() -> void:
 	assert_eq([plain_gain, boosted_gain],
 		[plain_gain, plain_gain + plain_gain / StoryRuntime.EXP_BONUS_DIVISOR],
 		"an active exp bonus window adds a fifth of the battle experience")
+	var permanent := {StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY: true}
+	var permanent_and_red := {StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY: true,
+		StoryRuntime.EXP_BONUS_KEY: StoryRuntime.EXP_BONUS_MILLISECONDS}
+	assert_eq(BattleSettlement._base_experience(items, true, permanent), plain_gain,
+		"永久加成抵消自动战斗的经验惩罚")
+	assert_eq(BattleSettlement._base_experience(items, true, permanent_and_red), boosted_gain,
+		"绿色与红色经验加成按百分比相加")
+	assert_eq(BattleSettlement._base_experience(items, false, permanent), plain_gain,
+		"绿色加成不影响手动战斗")
 	# 食物／心情道具（`Ball_stdUse` 的 31–36／37／第 7 组 20 三段）：31–36 按物种属性判口味，
 	# 对口味时饥饿（`food <= 30`）心情 +30、吃饱（`food > 30`）只 +10，不对口味固定 +5，
 	# 两者都把饱食度补满；37 号只补饱食度，`food > 99` 时返回 18「饥饿度已达上限」；

@@ -297,6 +297,9 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	# 经验加成窗口：原生是 dword，只有道具会写成 3600000（1 小时），旧存档没有这个键按 0。
 	if parameter.has(EXP_BONUS_KEY) and not _uint(parameter[EXP_BONUS_KEY], EXP_BONUS_MILLISECONDS):
 		return false
+	if parameter.has(AUTO_EXPERIENCE_BONUS_KEY) and \
+			not parameter[AUTO_EXPERIENCE_BONUS_KEY] is bool:
+		return false
 	# 飞艇传送前的原地记录：原生类型是地图号 u16、tile x／y 各 u8。
 	if parameter.has("warp_saved_map_id") and not _uint(parameter["warp_saved_map_id"]):
 		return false

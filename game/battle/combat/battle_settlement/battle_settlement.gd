@@ -228,6 +228,9 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 		total = int(total / 4)
 	var base := int(total / 3)
 	var bonus := AUTO_EXPERIENCE_PENALTY if auto_battle else 0
+	if auto_battle and parameter is Dictionary and \
+			parameter.get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+		bonus += StoryRuntime.AUTO_EXPERIENCE_BONUS_PERCENT
 	if StoryRuntime.exp_bonus_remaining(parameter) > 0:
 		bonus += EXP_BONUS_PERCENT
 	for slot in range(3, combat.balls.size()):

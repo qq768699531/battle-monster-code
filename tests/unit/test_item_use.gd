@@ -236,19 +236,162 @@ func test_needs_target_follows_the_native_menu_list() -> void:
 	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 3)), "脑力上限要选精灵")
 	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 21)), "清被动要选精灵")
 	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.CONSUMABLE, 1)), "第 1 组都要选精灵")
+	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 24)), "橙色直接使用")
+	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 25)), "紫色选择精灵")
+
+
+func test_level_supplements_catalog_and_replay() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var live: Dictionary = Story.initial_progress(0, 2)
+	live.inventory = {"7024": 1, "7025": 1}
+	live.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 37, "hp": 1, "sp": 1, "feel": 0, "food": 100}]
+	live.partyOrder = [0]
+	live.parameter.level = 5
+	live.parameter.development.experience = 23
+	var offers := Menu.native_network_offers()
+	for id in [7024, 7025]:
+		assert_not_null(catalog.item(id), "新增道具进入总目录")
+		assert_not_null(AssetCatalog.item_icon(catalog.item(id).icon), "新增图标可加载")
+		assert_eq(AssetCatalog.item_icon(catalog.item(id).icon).get_size(),
+			AssetCatalog.item_icon(catalog.item(7018).icon).get_size(), "与原爱之补充的消息图标尺寸一致")
+		assert_eq(ItemText.display_name(AssetCatalog, catalog.item(id)),
+			"橙色爱之补充" if id == 7024 else "紫色爱之补充", "道具显示名称可解析")
+		assert_eq(Menu.native_item_explanation(Menu.item_row(catalog.item(id)), Callable()),
+			"主人公获得升至下一等级所需的经验值。" if id == 7024 else \
+			"选择一只精灵，获得升至下一等级所需的经验值。", "说明表明获得升级所需经验")
+		assert_true(offers.any(func(offer: Dictionary) -> bool:
+			return offer.id == id and offer.cash_price == 1000), "NET 货架出售该道具")
+	var hero_before: Dictionary = live.duplicate(true)
+	var hero := Menu.use_item(live, catalog, 7024, -1)
+	assert_true(hero.get("consumed", false), "橙色道具直接消耗")
+	assert_eq([live.parameter.level, live.parameter.development.experience,
+		live.parameter.development.points],
+		[6, 0, hero_before.parameter.development.points + 3], "补足升级经验并获得成长点")
+	assert_eq(MenuProgressChange.new(hero_before, catalog).evaluate(live,
+		{"kind": "use", "item_id": 7024, "member": -1}), live, "主角升级可重放")
+	var monster_before: Dictionary = live.duplicate(true)
+	var monster := Menu.use_item(live, catalog, 7025, 0)
+	assert_true(monster.get("consumed", false), "紫色道具消耗")
+	assert_eq([live.monsters[0].level, live.monsters[0].nativeArguments[1],
+		live.monsters[0].experience], [6, 6, 0], "补足所选精灵的升级经验")
+	assert_eq(MenuProgressChange.new(monster_before, catalog).evaluate(live,
+		{"kind": "use", "item_id": 7025, "member": 0}), live, "精灵升级可重放")
+	live.inventory = {"7024": 1, "7025": 1}
+	live.parameter.level = 98
+	live.monsters[0].level = 98
+	live.monsters[0].nativeArguments[1] = 98
+	assert_true(Menu.use_item(live, catalog, 7024, -1).consumed, "主角可升到满级")
+	assert_true(Menu.use_item(live, catalog, 7025, 0).consumed, "精灵可升到满级")
+	assert_eq([live.parameter.development.experience, live.monsters[0].experience], [0, 0],
+		"达到满级时清除经验余量")
+	live.inventory = {"7024": 1, "7025": 1}
+	live.parameter.level = 99
+	live.monsters[0].level = 99
+	live.monsters[0].nativeArguments[1] = 99
+	var capped: Dictionary = live.duplicate(true)
+	assert_false(Menu.use_item(live, catalog, 7024, -1).ok, "主角满级拒绝使用")
+	assert_false(Menu.use_item(live, catalog, 7025, 0).ok, "精灵满级拒绝使用")
+	assert_eq(live, capped, "满级不消耗道具或改变进度")
+
+
+func test_purple_supplement_reuses_monster_selection() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"7025": 2}
+	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "experience": 10, "hp": 1, "sp": 1, "feel": 0, "food": 100}]
+	progress.monsters.append(progress.monsters[0].duplicate(true))
+	progress.partyOrder = [0, 1]
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	assert_true(menu.use_selected_item(), "紫色道具打开现有精灵选择窗")
+	assert_true(menu.item_target_open, "选择前不消耗")
+	assert_true(menu.use_selected_item_on_target(), "选择精灵后升级")
+	assert_true(menu.item_target_open, "使用后保持精灵选择窗")
+	menu.selected_party_member_index = 1
+	assert_true(menu.use_selected_item_on_target(), "可继续选择另一只精灵使用")
+	assert_eq([menu.story_progress.monsters[0].level, menu.story_progress.monsters[1].level],
+		[6, 6], "两只精灵分别升级")
+	assert_true(menu.item_target_open, "道具用完后选择窗仍保持打开")
+	assert_false(menu.use_selected_item_on_target(), "道具用完后不能再使用")
+	menu.cancel_item_target()
+	assert_false(menu.item_target_open, "取消时关闭选择窗")
+
+
+func test_green_supplement_persists_and_replays() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var before: Dictionary = Story.initial_progress(0, 2)
+	before.inventory = {"7017": 2}
+	var after: Dictionary = before.duplicate(true)
+	assert_true(Menu.use_item(after, catalog, 7017, -1).consumed, "绿色道具首次消耗")
+	assert_true(after.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "永久效果写入存档参数")
+	assert_eq(MenuProgressChange.new(before, catalog).evaluate(after,
+		{"kind": "use", "item_id": 7017, "member": -1}), after, "效果能由活存档重放")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(after))
+	assert_true(saved.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "永久效果经过存档序列化保留")
+	assert_true(Story.validate_progress(after, 0), "永久加成可通过存档校验")
+	assert_false(Menu.use_item(after, catalog, 7017, -1).consumed, "重复使用不消耗")
+
+
+func test_supplement_text_uses_active_translation() -> void:
+	var previous_locale := TranslationServer.get_locale()
+	var translation := Translation.new()
+	translation.locale = "en"
+	translation.add_message("game/item:auto_experience_description", "Automatic bonus")
+	translation.add_message("game/item:hero_level_description", "Hero experience")
+	translation.add_message("game/item:monster_level_description", "Monster experience")
+	translation.add_message("game/item:menu_only", "Menu only")
+	translation.add_message("game/item:hero_level_max", "Hero level maximum")
+	TranslationServer.add_translation(translation)
+	TranslationServer.set_locale("en")
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 17), Callable()),
+		"Automatic bonus", "绿色说明使用当前语言")
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 24), Callable()),
+		"Hero experience", "橙色说明使用当前语言")
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 25), Callable()),
+		"Monster experience", "紫色说明使用当前语言")
+	assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, 24)).error,
+		"Menu only", "使用错误使用当前语言")
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.parameter.level = 99
+	progress.inventory = {"7024": 1}
+	assert_eq(Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 7024, -1).error,
+		"Hero level maximum", "满级提示使用当前语言")
+	TranslationServer.set_locale(previous_locale)
+	TranslationServer.remove_translation(translation)
+
+
+func test_level_icons_match_original_item_shape() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var original: Image = AssetCatalog.item_icon(catalog.item(7018).icon).get_image()
+	for id in [7024, 7025]:
+		var icon: Image = AssetCatalog.item_icon(catalog.item(id).icon).get_image()
+		assert_eq(icon.get_size(), original.get_size(), "与原道具图标尺寸一致")
+		var same_alpha := true
+		for y in range(original.get_height()):
+			for x in range(original.get_width()):
+				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
+					same_alpha = false
+		assert_true(same_alpha, "与原道具图标的透明轮廓一致")
 
 
 ## 无目标直用：`Ball_stdUse:123-127` 的守卫只在传了目标时才查「对象倒下」。
-## 第 7 组 17（不可用类）正好能区分两支：有目标且 hp=0 → TARGET_DOWN；没目标 → FAILED 且不消耗。
+## 第 7 组 17：有目标且 hp=0 → TARGET_DOWN；没目标则开启永久加成。
 func test_direct_use_skips_the_target_down_guard() -> void:
 	var item := _item(ItemKind.Kind.GROUP_7, 17)
+	item["parameter"] = {}
 	var targeted: Dictionary = ItemEffect.apply({"hp": 0}, item)
 	assert_eq(int(targeted.get("code", -1)), ItemEffect.Code.TARGET_DOWN,
 		"传了目标且它倒着 → 目标倒下")
 	var direct: Dictionary = ItemEffect.apply({}, item)
 	assert_true(int(direct.get("code", ItemEffect.Code.TARGET_DOWN)) != ItemEffect.Code.TARGET_DOWN,
 		"不传目标就不查倒下")
-	assert_false(bool(direct.get("consumed", true)), "不可用类不消耗")
+	assert_true(bool(direct.get("consumed", false)), "直接使用会消耗一件")
 	# 第 7 组 18（经验加成）也是直用：没有精灵也要能生效并扣掉一件。
 	var bonus := _item(ItemKind.Kind.GROUP_7, 18)
 	bonus["parameter"] = {"moneyBalance": 0}

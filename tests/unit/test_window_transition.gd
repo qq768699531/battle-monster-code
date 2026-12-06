@@ -34,6 +34,11 @@ func test_content_stays_visible_and_clipped_while_opening() -> void:
 	assert_true(_content().visible)
 
 
+func test_content_script_runs_in_editor() -> void:
+	assert_true(_content().get_script().is_tool(),
+		"窗口动画在编辑器中执行时，内容裁剪脚本也必须运行")
+
+
 func test_common_footer_slots_track_window_bounds() -> void:
 	_window.window_size = Vector2i(228, 208)
 	for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:

@@ -1,3 +1,4 @@
+@tool
 extends Control
 
 ## 遮罩只限制子节点绘制，不改变内容布局或层级。

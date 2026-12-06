@@ -12,6 +12,7 @@ class_name ItemEffect
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MonsterState = preload("res://game/monsters/monster_state/monster_state.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
+const TEXT_SOURCE := "game/item"
 
 ## `Ball_stdUse` 的返回码。11–14 是第 1 组 19–24 的属性技能上升卡；19–34 里
 ## 除这些与技能书（31–34）外的游标仍未接，`supports()` 不放行。
@@ -54,6 +55,7 @@ enum Code {
 	RANDOM_BOOK_FULL = 24, ## 第 7 组 13–14：`Item_stdAddEx` 返回 0（书袋满，`1572864 >> 16`），不扣
 	MASTERY_SELECT = 27, ## 第 7 组 16：扣一件后开 `CHARACTER_SELECT_17`（`1769472 >> 16`），无提示
 	CAPACITY_UP = 37, ## 第 7 组 8：`Item_stdAddEx` 的 `524295` 分支 `Ball_bagPlus(20)`
+	LEVEL_UP = 38,
 }
 
 ## `MonsterState.feel_state_code`：`Ball_stdSet` 写 `3 × 觉醒档`，`Ball_stdFeel`
@@ -108,8 +110,11 @@ const BRAIN_BOOSTED := 99
 const ABILITY_RECOVERY_INDEX := 15
 ## 第 7 组 16「专家的印章」：扣一件后开原生 `CHARACTER_SELECT_17` 流派选择页；返回码 27。
 const MASTERY_CHANGE_INDEX := 16
-## 第 7 组 17：原生没有效果分支，`Ball_stdUse` 返回 0 且不扣；`Ball_stdUseEx` 取默认文案 510。
-const UNUSABLE_INDEX := 17
+## 原版绿色道具的使用分支没有效果；本项目扩展为永久自动战斗经验加成。
+const AUTO_EXPERIENCE_INDEX := 17
+## 本项目扩展的主角／精灵升级道具。
+const HERO_LEVEL_INDEX := 24
+const MONSTER_LEVEL_INDEX := 25
 ## 第 7 组 21「去除被动」：`Ball_stdUse:1092-1117` 逐槽看等级，> 0 才
 ## `Ball_stdPassive(球, 槽, 0, 0)` 清零，六个槽走完再 `Ball_stdBasic` 重算；
 ## 清过至少一条返回 29，六槽本来就空返回 30 且不扣道具。
@@ -160,6 +165,10 @@ static func super_marble_id() -> int:
 	return ItemKind.id_of(ItemKind.Kind.GROUP_7, SUPER_MARBLE_INDEX)
 
 
+static func item_text(record_id: String) -> String:
+	return AssetCatalog.text_message(TEXT_SOURCE, record_id)
+
+
 ## 道具记录里的效果值槽；不合法时返回空数组。食物分支不读槽，所以允许为空。
 static func slots_of(item: Dictionary) -> Array:
 	var slots: Variant = item.get("detail_slots")
@@ -170,16 +179,19 @@ static func slots_of(item: Dictionary) -> Array:
 
 ## `Ball_stdUse` 覆盖到的种类：第 1 组索引 0–18、19–24 与 31–37，以及第 7 组的 3、9–18、20、21。
 ## 默认强化剂由属性组在资源目录映射（走 `MonsterGrowth` 的强化页，不在道具使用里）；第 7 组 16 扣一件后由
-## 菜单宿主开原生 `CHARACTER_SELECT_17` 页（返回码 27）；17 原生落 `LABEL_11` 返回 0 且不扣
-## （`Ball_stdUseEx` 默认 510「无法使用」）。19 没有「使用」动作，`item_actions` 不会放行。
+## 菜单宿主开原生 `CHARACTER_SELECT_17` 页（返回码 27）；本项目的 24／25 由菜单处理升级。
 ## `Menu_Item_SetMenuList@0x4A49C` 给第二层填的状态号：第 7 组 9–18（随机球／随机书／能力恢复／
-## 流派变更／不可用／经验加成）是 5——`Menu_Item_mKeyPressed` 里直接 `Ball_stdUseEx(0, 0, record)`，
-## 不选精灵；第 1 组与第 7 组 {3, 20, 21} 是 9，先 `Menu_Party_Set` 选目标。
+## 流派变更／绿色道具／经验加成）是 5——直接使用；第 1 组与第 7 组 {3, 20, 21} 先选目标。
+## 新增的橙色直接使用，紫色选择目标。
 static func needs_target(item: Dictionary) -> bool:
 	var item_id := int(item.get("id", -1))
 	if ItemKind.kind_of(item_id) != ItemKind.Kind.GROUP_7:
 		return true
 	var index := ItemKind.index_of(item_id)
+	if index == MONSTER_LEVEL_INDEX:
+		return true
+	if index == HERO_LEVEL_INDEX:
+		return false
 	if index == CAPACITY_INDEX:
 		return false
 	return not (index >= ITEM_FIRST_RANDOM_BALL and index <= EXP_BONUS_INDEX)
@@ -197,7 +209,7 @@ static func supports(item: Dictionary) -> bool:
 	if kind == ItemKind.Kind.GROUP_7:
 		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
 			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, SUPER_MARBLE_INDEX,
-			MASTERY_CHANGE_INDEX, UNUSABLE_INDEX] or \
+			MASTERY_CHANGE_INDEX, AUTO_EXPERIENCE_INDEX, MONSTER_LEVEL_INDEX, HERO_LEVEL_INDEX] or \
 			(index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK)
 	if kind != ItemKind.Kind.CONSUMABLE:
 		return false
@@ -365,9 +377,16 @@ static func apply(subject: Dictionary, item: Dictionary,
 		# 第 7 组 16：原生先扣一件再 `SetNext(CHARACTER_SELECT_17)`；页面由菜单宿主打开。
 		if index == MASTERY_CHANGE_INDEX:
 			return {"ok": true, "code": Code.MASTERY_SELECT, "consumed": true}
-		# 第 7 组 17：原生走 `LABEL_11`，返回 0 且不扣道具（`Ball_stdUseEx` 默认提示 510）。
-		if index == UNUSABLE_INDEX:
-			return {"ok": true, "code": Code.FAILED, "consumed": false}
+		if index in [MONSTER_LEVEL_INDEX, HERO_LEVEL_INDEX]:
+			return {"ok": false, "error": item_text("menu_only")}
+		if index == AUTO_EXPERIENCE_INDEX:
+			var parameter: Variant = item.get("parameter")
+			if not parameter is Dictionary:
+				return {"ok": false, "error": item_text("missing_parameter")}
+			if parameter.get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+				return {"ok": true, "code": Code.EXP_BONUS_ACTIVE, "consumed": false}
+			parameter[StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY] = true
+			return {"ok": true, "code": Code.EXP_BONUS, "consumed": true}
 		# `SHIWORD(n4) == 20`：超级大理石。原生在「对象已倒下」的检查之后，加心情前叠加被动 21。
 		if guarded and hp <= 0:
 			return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}

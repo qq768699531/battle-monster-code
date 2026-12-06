@@ -9,6 +9,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
@@ -31,7 +32,7 @@ const NETWORK_PACKAGES := [
 	[7, 3, 1], [7, 7, 2], [19, 3, 1], [19, 7, 2], [20, 1, 0], [20, 6, 1],
 	[23, 7, 1], [9, 1, 0], [10, 2, 1], [11, 2, 2], [12, 1, 2], [13, 3, 1],
 	[14, 3, 2], [3, 3, 2], [15, 1, 2], [16, 1, 2], [21, 1, 2], [17, 1, 2],
-	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2],
+	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2], [24, 1, 2], [25, 1, 2],
 ]
 const NETWORK_PRICES := [100, 500, 1000, 3000, 4000]
 ## 每只怪占的 PARTY 点（`Ball_stdParty` 读 `CSWTCH.125[n5 + 18]`：1, 2, 4, 7, 8, 9），
@@ -101,6 +102,12 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 		6:
 			return str(text.call(441))
 		7:
+			if index == ItemEffect.AUTO_EXPERIENCE_INDEX:
+				return ItemEffect.item_text("auto_experience_description")
+			if index == ItemEffect.MONSTER_LEVEL_INDEX:
+				return ItemEffect.item_text("monster_level_description")
+			if index == ItemEffect.HERO_LEVEL_INDEX:
+				return ItemEffect.item_text("hero_level_description")
 			if index >= 0 and index <= 2:
 				return str(text.call(442)).replace("%d", str(10 * (index + 1)))
 			if index == 3:
@@ -111,7 +118,7 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 				return str(text.call(445)).replace("%d", str(60 * index - 140)).replace("%%", "%")
 			if index >= 8 and index <= 16:
 				return str(text.call([446, 447, 447, 447, 447, 448, 449, 450, 451][index - 8]))
-			if index in [17, 18]:
+			if index == 18:
 				return str(text.call(452 + index - 17)).replace("%%", "%")
 			if index >= 19 and index <= 23:
 				return str(text.call(454 + index - 19)).replace("%%", "%")
@@ -545,7 +552,7 @@ static func _ball_resource_error(catalog: GameplayData, args: Array, nickname: V
 ## 前者是**原生长不长得出这个条目**，后者是本工程**实现没实现**（例如第 1 组 25–30 原生有
 ## 「使用」，但其余被动强化还没还原，这里就仍然拒绝）。
 ## 原生第二层状态号：`Menu_Item_SetMenuList` 给第 7 组 9–18 填 5（直用，不选精灵），
-## 第 1 组与第 7 组 {3, 20, 21} 填 9（`Menu_Party_Set` 选目标）。
+## 第 1 组与第 7 组 {3, 20, 21} 填 9（`Menu_Party_Set` 选目标）；扩展的紫色道具同样选目标。
 static func item_needs_target(item: Dictionary) -> bool:
 	return ItemEffect.needs_target(item)
 
@@ -613,8 +620,13 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		"progress": progress}
 	if random_seed >= 0:
 		context["random_seed"] = random_seed
-	var result := ItemEffect.apply(ball, selected,
-		func(target: Dictionary) -> String: return Battle.awaken_ball(target, catalog), context)
+	var result: Dictionary
+	if ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+			ItemKind.index_of(item_id) in [ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.HERO_LEVEL_INDEX]:
+		result = _use_level_item(progress, catalog, item_id, member_index, member, ball)
+	else:
+		result = ItemEffect.apply(ball, selected,
+			func(target: Dictionary) -> String: return Battle.awaken_ball(target, catalog), context)
 	if not result.get("ok", false):
 		return result
 	# 第 7 组 9–12：原生 `Ball_stdAddEx` 成功才 `v6 = 1` 扣道具；怪包满时返回 22、不扣。
@@ -680,6 +692,59 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		"hp_restored": int(result.get("hp_restored", 0)),
 		"sp_restored": int(result.get("sp_restored", 0)),
 		"evolved": bool(result.get("evolved", false))}
+
+
+## 升级道具补足当前等级所需经验，再由既有成长规则结算升级。
+static func _use_level_item(progress: Dictionary, catalog: GameplayData, item_id: int,
+		member_index: int, member: Dictionary, ball: Dictionary) -> Dictionary:
+	var index := ItemKind.index_of(item_id)
+	if index == ItemEffect.HERO_LEVEL_INDEX:
+		if member_index >= 0:
+			return {"ok": false, "error": ItemEffect.item_text("hero_target_not_needed")}
+		var parameter: Variant = progress.get("parameter")
+		if not parameter is Dictionary or not parameter.get("level") is int or \
+				not parameter.get("development") is Dictionary:
+			return {"ok": false, "error": ItemEffect.item_text("hero_growth_unavailable")}
+		var level: int = parameter["level"]
+		if level >= MonsterAttribute.LEVEL_MAX:
+			return {"ok": false, "error": ItemEffect.item_text("hero_level_max")}
+		var development: Dictionary = parameter["development"]
+		if level < 1 or not development.get("experience") is int or \
+				not development.get("points") is int or development["experience"] < 0 or \
+				development["experience"] >= ExperienceProgress.hero_threshold(level):
+			return {"ok": false, "error": ItemEffect.item_text("hero_experience_unavailable")}
+		ExperienceProgress.add_hero_experience(parameter,
+			ExperienceProgress.hero_threshold(level) - int(development["experience"]))
+	else:
+		if member_index < 0:
+			return {"ok": false, "error": ItemEffect.item_text("select_monster")}
+		var args: Variant = member.get("nativeArguments")
+		if not args is Array or args.size() < 2 or not args[1] is int or \
+				not member.get("experience") is int:
+			return {"ok": false, "error": ItemEffect.item_text("monster_growth_unavailable")}
+		var level: int = args[1]
+		if level >= MonsterAttribute.LEVEL_MAX:
+			return {"ok": false, "error": ItemEffect.item_text("monster_level_max")}
+		if level < 1 or member["experience"] < 0 or \
+				member["experience"] >= ExperienceProgress.hero_threshold(level):
+			return {"ok": false, "error": ItemEffect.item_text("monster_experience_unavailable")}
+		var remaining := ExperienceProgress.hero_threshold(level) - int(member["experience"])
+		var outcome := ExperienceProgress.advance_levels(level, int(member["experience"]) + remaining,
+			ExperienceProgress.EXPERIENCE_PER_LEVEL)
+		var candidate: Dictionary = progress.duplicate(true)
+		var candidate_member: Dictionary = candidate["monsters"][member_index]
+		candidate_member["nativeArguments"][1] = int(outcome["level"])
+		candidate_member["level"] = int(outcome["level"])
+		var details := native_member_details(candidate, catalog, member_index)
+		if not details.get("ok", false) or not details.get("ball") is Dictionary:
+			return {"ok": false, "error": ItemEffect.item_text("grown_monster_unavailable")}
+		var grown: Dictionary = details["ball"]
+		args[1] = int(outcome["level"])
+		member["level"] = int(outcome["level"])
+		member["experience"] = int(outcome["remainder"])
+		ball["hp"] = int(grown["max_hp"])
+		ball["sp"] = int(grown["max_sp"])
+	return {"ok": true, "code": ItemEffect.Code.LEVEL_UP, "consumed": true}
 
 
 ## 菜单宿主只认「菜单自己声明的操作」而不信任提交上来的快照：用活状态重放同一操作，
@@ -826,7 +891,8 @@ static func item_actions(item: Dictionary) -> Array[int]:
 				(index <= 7 or (index >= 19 and index <= 24) or (index >= 31 and index <= 37)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 		if type == ItemKind.Kind.GROUP_7 and \
-				(index in [3, 8, 20, 21] or (index >= 9 and index <= 18)):
+				(index in [3, 8, 20, 21, ItemEffect.HERO_LEVEL_INDEX,
+					ItemEffect.MONSTER_LEVEL_INDEX] or (index >= 9 and index <= 18)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
 	return [ITEM_ACTION_DISCARD]
 

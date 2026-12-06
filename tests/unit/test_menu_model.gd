@@ -249,7 +249,7 @@ func _run() -> void:
 		and int(bare_progress.inventory["7021"]) == 1
 		and bare.get("message_id") == Msg.Id.ITEM_PASSIVES_NONE,
 		"group-7 index 21 with no passives reports code 30 and keeps the item")
-	# 第 7 组 16 扣一件并返回码 27（页面由宿主打开）；17 原生无分支，返回 0／提示 510 且不扣。
+	# 第 7 组 16 扣一件并返回码 27；17 是本项目扩展的永久自动战斗经验加成。
 	var mastery_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5}], "partyOrder": [0], "inventory": {"7016": 1},
 		"parameter": {}}
@@ -258,15 +258,14 @@ func _run() -> void:
 		and mastery.get("consumed") and not mastery_progress.inventory.has("7016")
 		and mastery.get("message_id") == 0,
 		"group-7 index 16 consumes one and reports code 27 without a prompt")
-	var unusable_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
-			"hp": 5, "sp": 5}], "partyOrder": [0], "inventory": {"7017": 1},
+	var unusable_progress := {"monsters": [], "partyOrder": [], "inventory": {"7017": 2},
 		"parameter": {}}
-	var unusable := Menu.use_item(unusable_progress, use_catalog, 7017, 0)
-	assert_true(unusable.get("code") == ItemEffect.Code.FAILED
+	var first_bonus := Menu.use_item(unusable_progress, use_catalog, 7017, -1)
+	var unusable := Menu.use_item(unusable_progress, use_catalog, 7017, -1)
+	assert_true(first_bonus.get("consumed") and unusable.get("code") == ItemEffect.Code.EXP_BONUS_ACTIVE
 		and not unusable.get("consumed")
-		and unusable.get("message_id") == Msg.Id.ITEM_UNUSABLE
 		and int(unusable_progress.inventory["7017"]) == 1,
-		"group-7 index 17 reports code 0 with msg 510 and keeps the item")
+		"绿色加成只激活一次，重复使用不消耗")
 	# 技能书袋（原生袋 3）的「合成」：`Menu_Item_SetMenuList` 的 case 3 给合成＋丢弃，
 	# `Menu_Item_Mix_IsPossible` 按 detail[1]／[2]（低字节材料、高字节数量，0 即不需要）核材料，
 	# 确认时原生先查余额（199 以下报 79），再扣费并应用技能书效果。
