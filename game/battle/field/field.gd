@@ -742,7 +742,7 @@ func actor_idle_return_shift(index: int, ball: Dictionary) -> Vector2:
 	return _actors[index].idle_return_shift(ball)
 
 
-## 怪物当前帧的实际绘制范围（含朝向翻转）；伤害数字按它定位，命中特效使用对象坐标。
+## 怪物当前帧的实际绘制范围（含朝向翻转）；用于数字的竖向位置，横向定位使用对象坐标。
 func actor_bounds(index: int) -> Rect2:
 	var display: Control = _actors[index]
 	var pose: Control = display.get_node("Pose")
@@ -756,7 +756,8 @@ func actor_bounds(index: int) -> Rect2:
 ## 绘制时还要加上 `Object_objPOS` 的图层基准 `20 - y_offset`，因此特效图层的 y 为 victim.y + 20。
 ## 这 ±36 是为了抵消 `b_effect` 图集
 ## 偏在原点右侧的 34 像素（配合我方的水平翻转），所以迸发绘制重心仍在受击者身上；
-## 伤害数字由 `Param_activeDraw` 显式把这 ±36 减回去，同样以受击者为水平中心。
+## 伤害数字由 `Param_activeDraw` 显式把这 ±36 减回去，横向基准是受击对象坐标，
+## 不是动画帧的包围盒中心；后者会随贴图和朝向变化而偏移。
 func _show_popups(popups: Array, balls: Array) -> void:
 	for popup: Dictionary in popups:
 		var index := int(popup.target)
@@ -766,10 +767,10 @@ func _show_popups(popups: Array, balls: Array) -> void:
 		var critical: bool = popup.get("critical", false) and damage > 0
 		var direction := int(balls[index].get("direction", 0))
 		var bounds := actor_bounds(index)
-		var center := bounds.get_center()
-		# 数字以受击怪物为水平中心，底边贴在怪物上方；`damage_number` 内部按 RISE 逐帧上浮。
+		var anchor := actor_render_position(index)
+		# 横向按原生对象坐标定位；竖向仍贴在怪物上方，由 `damage_number` 按 RISE 上浮。
 		var number := _next_popup()
-		number.present(Vector2(center.x, bounds.position.y + DamageNumber.RISE[0]), absi(damage),
+		number.present(Vector2(anchor.x, bounds.position.y + DamageNumber.RISE[0]), absi(damage),
 			&"heal" if damage < 0 else &"critical" if critical else \
 			(&"damage" if damage > 0 else &"miss"))
 		if damage < 0:
@@ -778,7 +779,6 @@ func _show_popups(popups: Array, balls: Array) -> void:
 		# `direction_code == 2`（敌方）取 −36、其余（我方）取 +36。`b_effect` 图集重心偏在原点
 		# 右侧 +34，我方又会按 `direction == 1` 水平翻转，所以这 ±36 正好把迸发压回受击者身上。
 		var effect := _next_hit()
-		var anchor := actor_render_position(index)
 		var offset_x := HitEffect.OFFSET_X if direction == BattleSide.Code.PLAYER else -HitEffect.OFFSET_X
 		effect.position = Vector2(anchor.x + offset_x, anchor.y + HitEffect.OFFSET_Y)
 		effect.present(HitEffect.MISS_ACTION if damage <= 0 else

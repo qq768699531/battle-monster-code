@@ -1180,6 +1180,8 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## 的 `Param_activeInit`）、`0x23` 全清、阵亡清理（`Battle_objNextPosition`）与 `Param_dmgFREEZE`
 ## 清掉；中毒档位由 `Param_dmgPOISON` 自己递减。所以这里不再逐回合动 `ball.statuses`。
 ## `Param_dmgBASIC2` 消费目标的 PINFO 伤害／治疗池；施术者的池非空时也消费一次。
+## `Param_dmgBASIC`／`Param_dmgNUMBER` 用完整伤害生成数字和命中特效；
+## `Ball_stdHP` 只夹取实际 HP，不能用扣血差值截断过量伤害或把后续命中变成 MISS。
 func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
 		pool: Dictionary, healing_pool: Dictionary) -> Array:
 	var attacker: Dictionary = balls[attacker_index]
@@ -1211,9 +1213,8 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var previous := int(MemberState.value(ball, "hp"))
 		MemberState.set_value(ball, "hp", maxi(0, previous - damage))
 		_feel_on_death(ball, previous)
-		var damage_applied := previous - int(MemberState.value(ball, "hp"))
-		if damage_applied > 0:
-			output.append({"target": index, "damage": damage_applied,
+		if damage > 0:
+			output.append({"target": index, "damage": damage,
 				"critical": critical and pass_index == 0, "speed_loss": 0,
 				"skill": pass_index == 0, "strength": _strength(attacker, defender)})
 		var after_damage := int(MemberState.value(ball, "hp"))
@@ -1222,7 +1223,7 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		if healing_applied > 0:
 			output.append({"target": index, "damage": -healing_applied,
 				"critical": critical and pass_index == 0, "speed_loss": 0})
-		elif damage_applied == 0:
+		elif damage == 0:
 			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0})
 	if not output.is_empty():
 		output[0]["native_success"] = native_success

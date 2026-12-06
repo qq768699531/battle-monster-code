@@ -1249,6 +1249,38 @@ func test_skill_status_reflection_and_poison_power() -> void:
 				"减速反弹到施术者")
 
 
+func test_skill_overkill_preserves_damage_across_hits() -> void:
+	for critical: bool in [false, true]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(limit: int) -> int: return 0 if critical else limit - 1)
+		battle.balls[3].passives[60] = 0
+		var target: Dictionary = battle.balls[0]
+		target.hp = 100
+		target.feel = 50
+		var pool := {0: 1000}
+		var expected_damage := 600 if critical else 500
+		var first: Array = battle._percent_hp_hit(3, 0, 0, 50, pool, {})
+		assert_eq([first.size(), int(first[0].damage), bool(first[0].critical),
+			bool(first[0].native_success), int(target.hp), int(target.feel), int(pool[0])],
+			[1, expected_damage, critical, true, 0, 30, 500],
+			"过量伤害保留完整数值和暴击，HP 夹到零且只扣一次阵亡心情")
+		var next: Array = battle._percent_hp_hit(3, 0, 0, 100, pool, {})
+		assert_eq([next.size(), int(next[0].damage), bool(next[0].critical),
+			bool(next[0].native_success), int(target.hp), int(target.feel), int(pool[0])],
+			[1, expected_damage, critical, true, 0, 30, 0],
+			"HP 归零后仍消费剩余伤害池并显示伤害，不变成 MISS")
+
+
+func test_skill_zero_damage_still_misses() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	var previous_hp := int(battle.balls[0].hp)
+	var hits: Array = battle._percent_hp_hit(3, 0, 0, 100, {0: 0}, {})
+	assert_eq([hits.size(), int(hits[0].damage), bool(hits[0].critical),
+		bool(hits[0].native_success), int(battle.balls[0].hp)],
+		[1, 0, false, false, previous_hp], "真正的零伤害仍显示 MISS")
+
+
 func test_freeze_changes_damage_pool_not_hp() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)

@@ -59,6 +59,25 @@ func test_damage_numbers_draw_above_the_backdrop_layers() -> void:
 	assert_gt(int(order["Popups"]), int(order["Top"]), "伤害数字排在背景顶层层之后")
 
 
+func test_damage_number_uses_victim_object_x_in_both_directions() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var ball: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var number: Control = field._next_popup()
+	for direction: int in [BattleSide.Code.PLAYER, BattleSide.Code.ENEMY]:
+		ball.direction = direction
+		field._actors[0].present(ball, {"action": 0})
+		field._actors[0].position = Vector2(100, 100)
+		assert_gt(absf(field.actor_bounds(0).get_center().x -
+			field.actor_render_position(0).x), 0.01, "非对称贴图能区分包围盒中心和对象坐标")
+		for damage: int in [10, 0, -10]:
+			field._popup_cursor = 0
+			field._show_popups([{"target": 0, "damage": damage}], [ball])
+			assert_almost_eq(number.position.x, field.actor_render_position(0).x, 0.01,
+				"伤害、MISS 和治疗都沿用受击对象横坐标，不随朝向偏移")
+
+
 func test_hud_exit_interpolates_and_finishes_at_scene_end() -> void:
 	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
 	add_child_autofree(field)
