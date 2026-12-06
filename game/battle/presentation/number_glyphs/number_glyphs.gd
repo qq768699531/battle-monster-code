@@ -1,7 +1,8 @@
 extends Node2D
 ## 战斗数字／MISS 字形组件：绑定 b_number 独立帧并按原生字距居中。
-## `Param_activeNumber` 每位错开一帧，依次上升 39、52、46、48 像素。
-## 本组件没有时钟；宿主传入场景播放器已走过的步骤，透明度由宿主场景轨道统一控制。
+## 场景 motion 用少量端点与缓动曲线连续化 `Param_activeNumber` 的上升／回弹，
+## 每位按场景 stagger_delay 延后淡入；不再量化帧号或查逐帧上升表。
+## 本组件没有时钟：唯一播放器的 elapsed 轨道驱动曲线采样，宿主场景统一淡出。
 
 const SPRITE_IDENTITY := "obj/b_number/frame-%03d"
 const GROUP_OFFSET := {&"damage": 0, &"critical": 10, &"heal": 20}
@@ -9,11 +10,18 @@ const MISS_FRAMES: Array[int] = [30, 31, 32, 32]
 ## `Param_activeNumber` 的 n12 = 6 * (group & 1) + 12。
 const ADVANCE := 12
 const CRITICAL_ADVANCE := 18
-const RISE: Array[int] = [39, 52, 46, 48]
+enum MotionTrack { RISE, FADE_IN }
+
+@export var motion: Animation
+@export var stagger_delay: float
 
 static var _frames_cache: Array[Texture2D] = []
 var digit_count := 0
 var glyphs: Array[Sprite2D] = []
+var elapsed: float:
+	set(value):
+		elapsed = value
+		_update_glyphs()
 
 
 func present(amount: int, kind: StringName) -> void:
@@ -30,16 +38,21 @@ func present(amount: int, kind: StringName) -> void:
 		var glyph := glyphs[index]
 		glyph.texture = _frame_texture(frames[index]) if index < digit_count else null
 		glyph.position.x = start + advance * index
-	advance_digits(0)
+	elapsed = 0.0
 
 
-func advance_digits(age: int) -> void:
+func initial_rise() -> float:
+	return -float(motion.value_track_interpolate(MotionTrack.RISE, 0.0))
+
+
+func _update_glyphs() -> void:
 	for index in range(glyphs.size()):
 		var glyph := glyphs[index]
-		var local := age - index
+		var local := elapsed - index * stagger_delay
 		glyph.visible = index < digit_count and local >= 0
 		if glyph.visible:
-			glyph.position.y = -RISE[mini(local, RISE.size() - 1)]
+			glyph.position.y = float(motion.value_track_interpolate(MotionTrack.RISE, local))
+			glyph.modulate.a = float(motion.value_track_interpolate(MotionTrack.FADE_IN, local))
 
 
 func _frames_for(kind: StringName, amount: int) -> Array[int]:

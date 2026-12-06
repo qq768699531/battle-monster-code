@@ -1,6 +1,32 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/battle/presentation/number_glyphs/number_glyphs.gd" id="script"]
 
+[sub_resource type="Animation" id="Motion"]
+resource_name = "motion"
+length = 0.15
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(-2, -2, -2, 1),
+"update": 0,
+"values": [-39.0, -52.0, -46.0, -48.0]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath(".:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05),
+"transitions": PackedFloat32Array(-2, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
 [node name="NumberGlyphs" type="Node2D"]
 script = ExtResource("script")
+motion = SubResource("Motion")
+stagger_delay = 0.05

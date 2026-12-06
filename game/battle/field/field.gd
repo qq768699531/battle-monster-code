@@ -41,7 +41,6 @@ const CAPTURE_FADE_IN := [64, 128, 192, 256]
 ## animation_id 18 映射成 ANI 动作 1；场景帧距就是原生帧距（0.05 秒），播放倍率恒 1。
 const CAPTURE_HERO_IDENTITY := "hero/h_b_01"
 const CAPTURE_THROW_ACTION := 1
-const DamageNumber := preload("res://game/battle/presentation/damage_number/damage_number.gd")
 ## 战斗加载的镜头焦点：`BattleCanvas_load:39-40` 把它写进 `BattleData + 41318／41319`
 ## 后调 `Battle_mapCAMERA(202, 244, 1)`。全库只有这一处写那份焦点（`probe_ida.writers`），
 ## `Battle_mapFOCUS:13-16` 固定读它——所以状态 25 POSITION 的镜头回到这个值。
@@ -768,9 +767,9 @@ func _show_popups(popups: Array, balls: Array) -> void:
 		var direction := int(balls[index].get("direction", 0))
 		var bounds := actor_bounds(index)
 		var anchor := actor_render_position(index)
-		# 横向按原生对象坐标定位；竖向仍贴在怪物上方，由 `damage_number` 按 RISE 上浮。
+		# 起点由数字组件的场景曲线提供，宿主不复制上升几何。
 		var number := _next_popup()
-		number.present(Vector2(anchor.x, bounds.position.y + DamageNumber.RISE[0]), absi(damage),
+		number.present(Vector2(anchor.x, bounds.position.y + number.initial_rise()), absi(damage),
 			&"heal" if damage < 0 else &"critical" if critical else \
 			(&"damage" if damage > 0 else &"miss"))
 		if damage < 0:
