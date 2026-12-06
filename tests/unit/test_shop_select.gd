@@ -112,6 +112,18 @@ func test_quantity_dialog_resolves_item_id() -> void:
 	assert_eq(page._grade_color, SlotGrade.of(item.grade_index, false))
 
 
+func test_item_quantity_is_limited_per_transaction() -> void:
+	var page: Control = ShopSelectScene.instantiate()
+	add_child_autofree(page)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	page.present_entity(AssetCatalog, catalog, ItemSelect.Content.ITEM, 1003,
+		"获得物品", "是", "否", 65535, 200)
+	assert_eq([page.maximum, page.quantity], [99, 99], "上限和初始值都不能超过 99")
+	page.present_entity(AssetCatalog, catalog, ItemSelect.Content.ITEM, 1003,
+		"获得物品", "是", "否", 3)
+	assert_eq(page.maximum, 3, "较小的持有或可购买数量仍然生效")
+
+
 func test_shop_page_hands_real_frames_to_the_dialog() -> void:
 	var page: Control = load("res://game/field/shops/shop_goods/shop_goods.tscn").instantiate()
 	var frames: Array = page.get("cell_frames")

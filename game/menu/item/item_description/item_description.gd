@@ -11,8 +11,19 @@ const ItemText = preload("res://engine/data/item_text/item_text.gd")
 		content_height = value
 		if is_node_ready():
 			_apply_height()
+@export var line_top := 20.0:
+	set(value):
+		line_top = value
+		if is_node_ready():
+			_apply_height()
+@export_range(0, 20) var line_spacing := 4:
+	set(value):
+		line_spacing = value
+		if is_node_ready():
+			_apply_height()
 
 @onready var _title_color: Color = $HeaderClip/SelectedItem.color
+@onready var lines: VBoxContainer = $Lines
 
 
 func _ready() -> void:
@@ -21,8 +32,10 @@ func _ready() -> void:
 
 func _apply_height() -> void:
 	size.y = content_height
-	var lines: Control = $Lines
+	lines.offset_top = line_top
 	lines.offset_bottom = content_height - 1.0
+	lines.add_theme_constant_override("separation", line_spacing)
+	$ExplanationArrow.position.y = line_top + 2.0
 
 
 ## 页面只传物品 id／数量／类别；名称、说明、品级色都在组件内部解析。

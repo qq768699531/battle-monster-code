@@ -235,6 +235,25 @@ func test_item_picker_uses_one_frame_for_grid_and_description() -> void:
 		"物品栏和说明均位于同一外框内")
 
 
+func test_super_enhancer_description_fits_item_picker() -> void:
+	var view := _view()
+	view._story.progress["inventory"]["7019"] = 1
+	view._press_enchant()
+	view._confirm()
+	view._on_item_focused(view._items.find(7019))
+	await get_tree().process_frame
+	var description: Control = view.item_description
+	var lines: Array = description.lines.get_children().filter(func(line: Control) -> bool:
+		return line.visible)
+	assert_eq(lines.size(), 2, "超级强化剂说明应分为两行")
+	if lines.size() == 2:
+		assert_true(description.get_global_rect().encloses(lines[0].get_global_rect())
+			and description.get_global_rect().encloses(lines[1].get_global_rect()),
+			"两行说明都应完整显示在描述框内")
+		assert_gte(lines[1].get_global_rect().position.y, lines[0].get_global_rect().end.y,
+			"两行说明不能重叠")
+
+
 func test_confirmation_labels_and_amounts_match_native_layout() -> void:
 	var view := _view()
 	view._press_enchant()

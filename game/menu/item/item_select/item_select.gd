@@ -7,6 +7,8 @@ const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 
 enum Content { ITEM, MONSTER }
 
+const MAX_ITEM_QUANTITY := 99
+
 
 func present_entity(assets: Node, catalog: GameplayData, content: int, id: int,
 		prompt: String, yes: String, no: String, limit: int, start_quantity := 1,
@@ -15,6 +17,7 @@ func present_entity(assets: Node, catalog: GameplayData, content: int, id: int,
 	var grade: Variant
 	match content:
 		Content.ITEM:
+			limit = mini(limit, MAX_ITEM_QUANTITY)
 			var item: ItemDefinition = catalog.item(id)
 			if item == null:
 				push_error("数量框找不到道具 ID %d" % id)

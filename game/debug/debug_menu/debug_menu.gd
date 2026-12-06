@@ -236,7 +236,7 @@ func _select_item(item_id: int) -> void:
 	_amount.present_entity(_assets, _catalog, ItemSelect.Content.ITEM, item_id,
 		"获得物品", _assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_YES),
 		_assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_NO),
-		65535)
+		ItemSelect.MAX_ITEM_QUANTITY)
 
 
 func _amount_cancelled() -> void:
