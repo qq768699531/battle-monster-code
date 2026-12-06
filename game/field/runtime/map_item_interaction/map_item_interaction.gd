@@ -24,6 +24,12 @@ enum Kind {
 	CHEST,
 }
 
+## Field_Hero_procCurr 的采矿／摇树命中音效。
+enum HarvestSound {
+	TREE = 126,
+	MINE = 127,
+}
+
 ## 交互物件帧号（`Object_objHIT` 的命中集合）。宝箱另有两帧 176／177，开过之后是 177。
 const TREE_FRAMES: Array[int] = [0, 5, 10]
 const ORE_FRAME := 152

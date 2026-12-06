@@ -1,5 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
+const Audio = preload("res://engine/audio/audio_manager/audio_manager.gd")
+
 var _checks := 0
 var _failures := 0
 
@@ -13,7 +15,7 @@ func _run() -> void:
 	first.name = "FirstScene"
 	get_tree().root.add_child(first)
 	audio.activate(first)
-	audio.apply_settings(first, {"volume": 2, "sound_mode": 0})
+	audio.apply_settings(first, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
 	_check(audio.play_music(first, 102) and music.playing, "scene starts music")
 	_check(audio.play_effect(first, 123) and audio.play_effect(first, 124) and
 		audio.is_effect_playing(123) and audio.is_effect_playing(124),
@@ -48,17 +50,78 @@ func test_exclusive_effect_respects_sound_mode() -> void:
 	var owner := Node.new()
 	add_child_autofree(owner)
 	audio.activate(owner)
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": 0})
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
 	assert_true(audio.play_music(owner, 108))
 	assert_true(audio.play_effect_exclusive(owner, 116))
-	assert_false(music.playing)
+	assert_true(music.stream_paused)
 	assert_true(audio.is_effect_playing(116))
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": 2})
-	assert_true(audio.play_music(owner, 108))
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.MUSIC_ONLY})
+	assert_false(music.stream_paused)
+	assert_true(music.playing, "关闭音效时恢复背景音乐")
 	assert_true(audio.play_effect_exclusive(owner, 116))
 	assert_true(music.playing, "仅背景音乐模式下不应中断背景音乐")
 	assert_false(audio.is_effect_playing(116))
 	audio.stop_all(owner)
+
+
+func test_exclusive_effect_resumes_music_and_honors_new_requests() -> void:
+	var audio: Node = get_tree().root.get_node("AudioManager")
+	var music: AudioStreamPlayer = audio.get_node("Music")
+	var exclusive: AudioStreamPlayer = audio.get_node("ExclusiveSFX")
+	var owner := Node.new()
+	add_child_autofree(owner)
+	audio.activate(owner)
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	assert_true(audio.play_music(owner, 108))
+	var original := music.stream
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	assert_eq(audio.music_id, 108)
+	assert_true(music.stream_paused, "连续独占音效仍保留暂停的原曲")
+	exclusive.stop()
+	exclusive.finished.emit()
+	assert_same(music.stream, original)
+	assert_true(music.playing and not music.stream_paused, "独占音效结束后恢复原曲")
+
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	assert_true(audio.play_music(owner, 102))
+	assert_false(music.playing, "独占音效期间换曲须等到音效结束")
+	exclusive.stop()
+	exclusive.finished.emit()
+	assert_eq(audio.music_id, 102)
+	assert_true(music.playing, "音效结束后播放最新请求的曲目")
+
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	audio.stop_music(owner)
+	exclusive.stop()
+	exclusive.finished.emit()
+	assert_false(music.playing, "显式停止的音乐不能被恢复")
+	audio.stop_all(owner)
+
+
+func test_exclusive_effect_respects_mute_and_owner_lifetime() -> void:
+	var audio: Node = get_tree().root.get_node("AudioManager")
+	var music: AudioStreamPlayer = audio.get_node("Music")
+	var exclusive: AudioStreamPlayer = audio.get_node("ExclusiveSFX")
+	var owner := Node.new()
+	add_child_autofree(owner)
+	audio.activate(owner)
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	assert_true(audio.play_music(owner, 108))
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	audio.apply_settings(owner, {"volume": 0, "sound_mode": Audio.SoundMode.ALL})
+	assert_false(exclusive.playing)
+	assert_false(music.playing)
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	assert_true(music.playing, "解除静音后恢复当前背景音乐")
+	assert_true(audio.play_effect_exclusive(owner, 119))
+	var next_owner := Node.new()
+	add_child_autofree(next_owner)
+	audio.activate(next_owner)
+	assert_false(exclusive.playing, "切换场景时停止独占音效")
+	assert_false(music.playing, "旧场景的背景音乐不能继续播放")
+	assert_eq(audio.music_id, -1)
+	audio.stop_all(next_owner)
 
 
 ## BGM（资源号 101–114）必须循环：原生 BGM 通道把同一首一直放着直到换曲，曲终不能静音。

@@ -4,6 +4,33 @@ const MapItem = preload("res://game/field/runtime/map_item_interaction/map_item_
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 
+class HarvestActors extends Node2D:
+	func react_at(_tile: Vector2i, _from: int, _to: int) -> bool:
+		return true
+
+
+class HarvestField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
+	func _refresh() -> void:
+		pass
+
+
+func test_harvest_hits_request_matching_sounds() -> void:
+	var field := HarvestField.new()
+	autofree(field)
+	field._actors = HarvestActors.new()
+	field.add_child(field._actors)
+	watch_signals(field)
+	for kind: int in [MapItem.Kind.ORE, MapItem.Kind.TREE]:
+		field._harvest = {"kind": kind, "tile": Vector2i.ZERO, "facing": Vector2i.DOWN,
+			"from_action": 0}
+		field._map_harvest_hit(false)
+		field._map_harvest_hit(false)
+	assert_signal_emit_count(field, "effect_requested", 4, "每次命中各播放一次音效")
+	assert_eq(get_signal_parameters(field, "effect_requested", 0), [127])
+	assert_eq(get_signal_parameters(field, "effect_requested", 1), [127])
+	assert_eq(get_signal_parameters(field, "effect_requested", 2), [126])
+	assert_eq(get_signal_parameters(field, "effect_requested", 3), [126])
+
 
 func test_kind_of_matches_native_hit_set() -> void:
 	assert_eq([MapItem.kind_of(152, false), MapItem.kind_of(176, false), MapItem.kind_of(166, false)],

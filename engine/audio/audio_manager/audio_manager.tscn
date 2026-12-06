@@ -15,3 +15,6 @@ bus = &"Music"
 [node name="SFX" type="AudioStreamPlayer" parent="."]
 stream = SubResource("AudioStreamPolyphonic_effects")
 bus = &"SFX"
+
+[node name="ExclusiveSFX" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"

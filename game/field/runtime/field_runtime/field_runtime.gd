@@ -2788,8 +2788,7 @@ func _mine_map_object(hero: Dictionary, tile: Vector2i, facing: Vector2i, action
 	return _start_map_harvest(hero, tile, facing, MapItemInteraction.Kind.ORE, action)
 
 
-## 帧 0／5／10（第 0 组地图的树）：原生 `Object_objANI(hero, 4)`。树木没有原生摇晃帧，
-## 抖动是 `map_object.tscn` 补的 Scene 动画，关键帧取宽物件受击动作 53／54／55 的偏移节奏。
+## 帧 0／5／10（第 0 组地图的树）：原生 `Object_objANI(hero, 4)`，受击时切换原生摇摆帧。
 func _shake_map_object(hero: Dictionary, tile: Vector2i, facing: Vector2i, action: int) -> bool:
 	return _start_map_harvest(hero, tile, facing, MapItemInteraction.Kind.TREE, action)
 
@@ -2851,6 +2850,8 @@ func _map_harvest_hit(second: bool) -> void:
 	var tile: Vector2i = _harvest["tile"]
 	var facing: Vector2i = _harvest["facing"]
 	var kind := int(_harvest["kind"])
+	effect_requested.emit(MapItemInteraction.HarvestSound.MINE if kind == MapItemInteraction.Kind.ORE \
+		else MapItemInteraction.HarvestSound.TREE)
 	if kind == MapItemInteraction.Kind.ORE:
 		_actors.react_at(tile, MapItemInteraction.ORE_FRAME,
 			MapItemInteraction.reaction_action(facing))

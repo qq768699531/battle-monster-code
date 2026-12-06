@@ -1,11 +1,20 @@
 extends Node
-## 常驻音频管理：单个 Music 通道 + 八声部 Polyphonic SFX。
+## 常驻音频管理：单个 Music 通道 + 八声部 Polyphonic SFX 和独占音效通道。
 ## 页面只发请求，音量与声音模式由这里统一作用到总线。没有暂停位：切窗不停音乐（游戏本来就没有 pause）。
 ## BGM 循环在导入参数里（`.ogg` 是整曲循环：原文件没有任何 vorbis 注释，拿不到「前奏 + 循环体」的分段点）：
-## 曲目 101–114 全开、音效与 Logo 不开。原生 BGM 是单通道、换曲才替换，所以这里也不在 `finished` 里重播。
+## 曲目 101–114 全开、音效与 Logo 不开。独占音效暂停背景音乐，结束后恢复原进度；
+## 期间的换曲、停止和设置变更仍以最新请求为准。
+
+enum SoundMode {
+	UNSET = -1,
+	ALL = 0,
+	EFFECTS_ONLY = 1,
+	MUSIC_ONLY = 2,
+}
 
 @onready var _music: AudioStreamPlayer = $Music
 @onready var _sfx: AudioStreamPlayer = $SFX
+@onready var _exclusive_sfx: AudioStreamPlayer = $ExclusiveSFX
 @onready var _assets: Node = get_node("/root/AssetCatalog")
 @onready var _music_bus := AudioServer.get_bus_index(&"Music")
 @onready var _sfx_bus := AudioServer.get_bus_index(&"SFX")
@@ -14,14 +23,16 @@ var music_id := -1
 var last_error := ""
 var _owner_id := 0
 var _volume := -1
-var _sound_mode := -1
+var _sound_mode := SoundMode.UNSET
 var _music_preview := false
+var _exclusive_id := -1
 var _effects: Dictionary = {}
 var _loaded_ids: Dictionary = {}
 
 
 func _ready() -> void:
 	_music.finished.connect(_music_finished)
+	_exclusive_sfx.finished.connect(_exclusive_finished)
 
 
 func activate(owner: Node) -> void:
@@ -48,14 +59,17 @@ func apply_settings(owner: Node, settings: Dictionary) -> bool:
 		_music.stop()
 		_sfx.stop()
 		_effects.clear()
+		_stop_exclusive()
 	else:
 		_discard_finished_effects()
-		if mode == 2 and _sfx.playing:
-			var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
-			for voice: int in _effects.keys():
-				if not _effects[voice].preview:
-					playback.stop_stream(voice)
-					_effects.erase(voice)
+		if mode == SoundMode.MUSIC_ONLY:
+			_stop_exclusive()
+			if _sfx.playing:
+				var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
+				for voice: int in _effects.keys():
+					if not _effects[voice].preview:
+						playback.stop_stream(voice)
+						_effects.erase(voice)
 	return _sync_music()
 
 
@@ -64,6 +78,7 @@ func play_music(owner: Node, resource_id: int, preview: bool = false) -> bool:
 		return false
 	if music_id != resource_id:
 		_music.stop()
+		_music.stream_paused = false
 		_music.stream = null
 	music_id = resource_id
 	_music_preview = preview
@@ -73,7 +88,7 @@ func play_music(owner: Node, resource_id: int, preview: bool = false) -> bool:
 func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
 	if not _owns(owner):
 		return false
-	if _volume == 0 or (_sound_mode == 2 and not preview):
+	if _volume == 0 or (_sound_mode == SoundMode.MUSIC_ONLY and not preview):
 		return true
 	last_error = ""
 	var stream := _load_stream(resource_id)
@@ -93,17 +108,30 @@ func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
 	return true
 
 
-## 原生 EFC_mdaPlayEFFECT2：仅在音效模式允许时停止所有通道并播放一次。
+## 独占音效替换已有音效并暂停 BGM；结束后由 finished 恢复，而非销毁当前曲目。
 func play_effect_exclusive(owner: Node, resource_id: int) -> bool:
 	if not _owns(owner):
 		return false
-	if _volume == 0 or _sound_mode == 2:
+	if _volume == 0 or _sound_mode == SoundMode.MUSIC_ONLY:
 		return true
-	_stop_all(false)
-	return play_effect(owner, resource_id)
+	last_error = ""
+	var stream := _load_stream(resource_id)
+	if stream == null:
+		return false
+	_sfx.stop()
+	_effects.clear()
+	_stop_exclusive()
+	if _music.playing:
+		_music.stream_paused = true
+	_exclusive_id = resource_id
+	_exclusive_sfx.stream = stream
+	_exclusive_sfx.play()
+	return true
 
 
 func is_effect_playing(resource_id: int) -> bool:
+	if _exclusive_id == resource_id and _exclusive_sfx.playing:
+		return true
 	_discard_finished_effects()
 	for effect: Dictionary in _effects.values():
 		if effect.resource_id == resource_id:
@@ -124,9 +152,13 @@ func stop_all(owner: Node, release: bool = true) -> void:
 func _sync_music() -> bool:
 	if music_id < 0:
 		return true
-	if _volume == 0 or (_sound_mode == 1 and not _music_preview):
+	if _volume == 0 or (_sound_mode == SoundMode.EFFECTS_ONLY and not _music_preview):
 		_music.stop()
+		_music.stream_paused = false
 		return true
+	if _exclusive_id >= 0:
+		return true
+	_music.stream_paused = false
 	if _music.playing:
 		return true
 	last_error = ""
@@ -151,6 +183,7 @@ func _load_stream(resource_id: int) -> AudioStream:
 
 func _stop_music() -> void:
 	_music.stop()
+	_music.stream_paused = false
 	_music.stream = null
 	music_id = -1
 	_music_preview = false
@@ -158,12 +191,24 @@ func _stop_music() -> void:
 
 func _stop_all(release: bool) -> void:
 	_stop_music()
+	_stop_exclusive()
 	_sfx.stop()
 	_effects.clear()
 	if release:
 		for id: int in _loaded_ids:
 			_assets.release_audio(id)
 		_loaded_ids.clear()
+
+
+func _stop_exclusive() -> void:
+	_exclusive_sfx.stop()
+	_exclusive_sfx.stream = null
+	_exclusive_id = -1
+
+
+func _exclusive_finished() -> void:
+	_stop_exclusive()
+	_sync_music()
 
 
 func _discard_finished_effects() -> void:

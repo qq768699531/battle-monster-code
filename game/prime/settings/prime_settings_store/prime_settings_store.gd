@@ -1,11 +1,12 @@
 extends RefCounted
 ## 设置项默认值、校验与持久化。
 
+const Audio = preload("res://engine/audio/audio_manager/audio_manager.gd")
 const SETTINGS_PATH := "user://setup.cfg"
 
 const DEFAULTS := {
 	"speed": 4,
-	"sound_mode": 0,
+	"sound_mode": Audio.SoundMode.ALL,
 	"volume": 1,
 	"vibration": 1,
 	"display": 1,
@@ -13,7 +14,7 @@ const DEFAULTS := {
 
 const RANGES := {
 	"speed": Vector2i(0, 4),
-	"sound_mode": Vector2i(0, 2),
+	"sound_mode": Vector2i(Audio.SoundMode.ALL, Audio.SoundMode.MUSIC_ONLY),
 	"volume": Vector2i(0, 5),
 	"vibration": Vector2i(0, 3),
 	"display": Vector2i(0, 1),
