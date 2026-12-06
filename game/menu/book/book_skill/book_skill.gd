@@ -16,6 +16,7 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 ## 技能书不是分类表，168 条正好 7 页，所以格子里不会出现 X 帧。
 
 signal back_requested
+signal selected(item_id: int)
 
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -52,7 +53,8 @@ func _ready() -> void:
 	_desc_scroll = ScrollText.instantiate()
 	%Detail/DescClip.add_child(_desc_scroll)
 	%Grid.focused.connect(_on_slot_focused)
-	%Grid.activated.connect(_on_slot_focused)
+	%Grid.activated.connect(_on_slot_activated)
+	%AcceptHit.pressed.connect(_accept)
 	%BackHit.pressed.connect(_back)
 
 
@@ -93,8 +95,7 @@ func handle_key(key: String) -> bool:
 		"ArrowRight":
 			_step(1)
 		"Enter", "Space":
-			# 原生技能书里的 OK 没有动作。
-			pass
+			_accept()
 		_:
 			return false
 	return true
@@ -136,6 +137,19 @@ func _render() -> void:
 func _on_slot_focused(index: int) -> void:
 	cursor = index
 	_render()
+
+
+func _on_slot_activated(index: int) -> void:
+	_on_slot_focused(index)
+	_accept()
+
+
+func _accept() -> void:
+	if cursor < 0 or cursor >= _count or not Book.contains(_knowledge, Book.BOOK_SKILLS, cursor):
+		return
+	var item_id := ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, cursor)
+	if _catalog.item(item_id) != null:
+		selected.emit(item_id)
 
 
 func _describe_slot(index: int, _slot: int) -> Dictionary:

@@ -257,7 +257,7 @@ func test_gameplay_tables_are_supplied_by_content() -> void:
 		assert_eq(data.items[0].id, 987654, "替换表的记录保留")
 		assert_eq(catalog.load_gameplay_catalog(), data, "重复加载使用同一份缓存")
 	var npc_definitions: Array[Resource] = catalog.load_npc_definitions()
-	assert_eq(npc_definitions.size(), 52, "NPC 记录由独立内容目录加载")
+	assert_eq(npc_definitions.size(), 53, "NPC 记录由独立内容目录加载")
 	assert_eq(npc_definitions[0].get("id"), 0, "NPC 记录编号不变")
 	assert_eq(catalog.load_npc_definitions(), npc_definitions, "NPC 记录缓存只读复用")
 	catalog.free()

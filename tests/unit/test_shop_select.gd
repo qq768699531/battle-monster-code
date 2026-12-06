@@ -6,6 +6,9 @@ extends "res://tests/unit/gut_case.gd"
 
 const ShopSelectScene = preload("res://game/field/shops/shop_select/shop_select.tscn")
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
+const ItemSelect = preload("res://game/menu/item/item_select/item_select.gd")
+const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
 
 func _present(kind: int, unit_price: int) -> Control:
@@ -94,6 +97,19 @@ func test_quantity_dialog_draws_the_item_cell() -> void:
 	var cell: Control = page.get_node("Window/WindowFrame/Content/Body/Item")
 	assert_eq([cell.icon_view.texture, cell.frame_view.texture], [icon, frame],
 		"数量框的道具格带图标与格底")
+
+
+func test_quantity_dialog_resolves_item_id() -> void:
+	var page: Control = ShopSelectScene.instantiate()
+	add_child_autofree(page)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item: ItemDefinition = catalog.item(1003)
+	page.present_entity(AssetCatalog, catalog, ItemSelect.Content.ITEM, item.id,
+		"获得物品", "是", "否", 3)
+	var cell: Control = page.get_node("Window/WindowFrame/Content/Body/Item")
+	assert_eq(cell.frame_view.texture, SlotFrames.FILLED)
+	assert_eq(cell.icon_view.texture, AssetCatalog.item_icon(item.icon))
+	assert_eq(page._grade_color, SlotGrade.of(item.grade_index, false))
 
 
 func test_shop_page_hands_real_frames_to_the_dialog() -> void:

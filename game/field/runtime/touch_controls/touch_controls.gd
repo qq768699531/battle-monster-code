@@ -292,6 +292,7 @@ func present(style: int, pressed_key: int) -> void:
 
 func _rebuild() -> void:
 	_buttons.clear()
+	$Pad.visible = _style & Mask.PAD != 0
 	for host: Node in _control_hosts():
 		for button in host.get_children():
 			if button == $Pad:

@@ -26,6 +26,13 @@ func _panel(style := TouchControls.Style.FIELD_WILD) -> Node2D:
 	return controls
 
 
+func test_direction_pad_hit_area_follows_style_mask() -> void:
+	var controls := _panel(TouchControls.Mask.OK | TouchControls.Mask.BACK)
+	assert_false(controls.get_node("Pad").visible)
+	controls.present(TouchControls.Style.PAD_KEYS, 0)
+	assert_true(controls.get_node("Pad").visible)
+
+
 func _press(controls: Node2D, control: Control) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT

@@ -46,6 +46,7 @@ const WarpWorldScene = preload("res://game/field/map/warp_world/warp_world.tscn"
 const MonsterMenuScene = preload("res://game/field/monsters/monster_menu/monster_menu.tscn")
 const MonsterEnchantScene = preload("res://game/field/monsters/monster_enchant/monster_enchant.tscn")
 const MonsterMixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
+const DebugMenuScene = preload("res://game/debug/debug_menu/debug_menu.tscn")
 const GuildChallengeScene = preload("res://game/field/guild/guild_challenge/guild_challenge.tscn")
 const GuildQuestScene = preload("res://game/field/guild/guild_quest/guild_quest.tscn")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
@@ -104,6 +105,7 @@ const WARP_BLOCKED_GROUPS := [2, 4]
 ## `Field_Warp1_mKeyPressed`：登船后待定目的地是飞艇内部地图 148 的 tile (7,12)。
 const AIRSHIP_MAP_ID := 148
 const AIRSHIP_TILE := Vector2i(7, 12)
+const DEBUG_NPC_ID := 52
 ## 一次性动作的动画结束模式：停末帧（原生 `ObjectAnimationEndModeType.HOLD_LAST_FRAME`）。
 const ONE_SHOT_ANIMATION_END_MODE := Story.AnimationEndMode.HOLD_LAST_FRAME
 ## 主角朝向位（原生 `direction_code` 的低 4 位）→ 面前那一格。
@@ -141,9 +143,11 @@ enum ServicePage {
 	MONSTER_MENU,    ## `GAME_STATE_MONSTER_LIST`(21)：`Game_Monster_List_*`
 	MONSTER_MIX,     ## `GAME_STATE_MONSTER_MIX`(22)：`Game_Monster_Mix_*`
 	MONSTER_ENCHANT, ## `GAME_STATE_MONSTER_ENCHANT`(23)：`Game_Monster_Enchant_*`
+	DEBUG,
 }
 ## 当前在用的服务页（`ServicePage.NONE` = 地图本身）。
 var service_page := ServicePage.NONE
+var _service_direction_pad_enabled := true
 ## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 暂停输入与剧情，页面收起恢复。
 ## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
@@ -192,6 +196,7 @@ var monster_menu_view: Control
 ## 合成页（原生 `GAME_STATE_MONSTER_MIX`=22）：管理所游标 0 的 −5 进。
 var monster_mix_view: Control
 var monster_enchant_view: Control
+var debug_menu_view: Control
 ## 待定传送（原生 `MapData.warp_target_map_id/tile_x/tile_y`）：WARP1／WARP2 只写目的地，
 ## 换图发生在英雄 ANI 10 播完之后（`Field_Hero_procNext` → `Map_warpProc`）。
 var _pending_warp: Dictionary = {}
@@ -390,6 +395,9 @@ const SERVICE_PAGES := {
 	ServicePage.MONSTER_ENCHANT: {
 		"views": ["monster_enchant_view"],
 		"key_map": SERVICE_KEYS, "close": "_close_monster_enchant"},
+	ServicePage.DEBUG: {
+		"views": ["debug_menu_view"],
+		"key_map": SERVICE_KEYS, "close": "_close_debug_menu"},
 }
 
 
@@ -1200,7 +1208,8 @@ func _field_touch_style(allow_service: bool = false) -> int:
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
 	# 页按钮。OK 确认、CLR 关闭，和 `Menu_win_Box_DrawKeyInfo` 的窗口态一致。
 	if allow_service and service_open():
-		return TouchView.Style.PAD_KEYS
+		return TouchView.Style.PAD_KEYS if _service_direction_pad_enabled else \
+			TouchView.Mask.OK | TouchView.Mask.BACK
 	return TouchView.field_style(int(story.map.info.map_group))
 
 
@@ -1690,6 +1699,8 @@ func interact_npc() -> bool:
 	for actor: Dictionary in story.progress.actors:
 		if int(actor.id) != int(facing_npc.id):
 			continue
+		if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == DEBUG_NPC_ID:
+			return _open_debug_menu()
 		# 原生 `Field_Basic_mRun` 每帧用 `Object_objNEAR(3, -1, -1, hero.x, hero.y, direction_code, 900)`
 		# 选出「面前最近的 NPC」：朝向上的半平面 + 30 px 半径；`Field_Basic_mKeyPressed` 的 -5
 		# 只对这一个成立，并先 `Object_objLOOK(hero, npc)` 把主角转向 NPC。
@@ -1752,6 +1763,39 @@ func interact_npc() -> bool:
 	note = ""
 	_refresh()
 	return false
+
+
+func _open_debug_menu() -> bool:
+	if story == null or _assets == null or service_open():
+		return false
+	debug_menu_view = DebugMenuScene.instantiate()
+	debug_menu_view.z_index = 250
+	add_child(debug_menu_view)
+	debug_menu_view.closed.connect(_close_debug_menu.call_deferred)
+	debug_menu_view.changed.connect(_shop_completed)
+	debug_menu_view.direction_pad_enabled_changed.connect(_set_service_direction_pad_enabled)
+	service_page = ServicePage.DEBUG
+	_clear_walk_input()
+	debug_menu_view.present(story, _assets)
+	_refresh()
+	return true
+
+
+func _close_debug_menu() -> void:
+	if is_instance_valid(debug_menu_view):
+		debug_menu_view.queue_free()
+	debug_menu_view = null
+	_service_direction_pad_enabled = true
+	service_page = ServicePage.NONE
+	_restore_field_pause()
+	_refresh()
+
+
+func _set_service_direction_pad_enabled(enabled: bool) -> void:
+	if _service_direction_pad_enabled == enabled:
+		return
+	_service_direction_pad_enabled = enabled
+	_touch_view.present(_field_touch_style(true), _touch_key)
 
 
 ## 原生 `Evt_chtDESTROY`：对话窗销毁时（确认播完或 CLR 退出都一样）调

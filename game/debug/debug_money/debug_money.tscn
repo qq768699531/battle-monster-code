@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/debug/debug_money/debug_money.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/number_select/number_select.tscn" id="dialog"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
+
+[node name="DebugMoney" type="Control"]
+visible = false
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Dialog" parent="." instance=ExtResource("dialog")]
+interactive = true
+
+[node name="NumberPad" parent="." instance=ExtResource("pad")]
+interactive = true

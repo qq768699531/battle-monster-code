@@ -7,6 +7,9 @@ const WindowTransition = preload("res://engine/ui/window_transition/window_trans
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
+signal focused(index: int)
+signal selected(index: int)
+
 var last_error := ""
 @export var show_accept := true
 @export var show_back := true
@@ -21,6 +24,7 @@ var _last_equipment := false
 func _ready() -> void:
 	$Frame.set_content(party_page)
 	$Frame.set_body_content(party_page)
+	party_page.selected.connect(selected.emit)
 
 
 func configure(catalog: Object) -> bool:
@@ -93,9 +97,8 @@ func _render_content() -> void:
 	party_page._render_party()
 
 
-func _select_party_slot(_index: int) -> void:
-	# Prime 的 RegionButtons 负责输入，避免同一次触摸派发两次。
-	pass
+func _select_party_slot(index: int) -> void:
+	focused.emit(index)
 
 
 func _party_display_members() -> Array[int]:

@@ -4,6 +4,10 @@ extends Control
 ## transition_finished 后宿主才恢复输入或提交，不能用显隐切换截断收窗。
 
 signal transition_finished(opened: bool)
+signal choice_pressed(index: int)
+signal value_pressed
+
+@export var interactive := false
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 
@@ -24,6 +28,30 @@ var _geometry: Dictionary = {}
 func _ready() -> void:
 	layout_geometry()
 	window.set_content(_body)
+	if interactive:
+		for choice: Control in [_yes, _no]:
+			choice.mouse_filter = Control.MOUSE_FILTER_STOP
+		_value_box.mouse_filter = Control.MOUSE_FILTER_STOP
+		_yes.gui_input.connect(_choice_input.bind(0))
+		_no.gui_input.connect(_choice_input.bind(1))
+		_value_box.gui_input.connect(_value_input)
+
+
+func _pressed(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		return event.button_index == MOUSE_BUTTON_LEFT and \
+			event.device != InputEvent.DEVICE_ID_EMULATION and event.pressed
+	return event is InputEventScreenTouch and event.pressed and not event.canceled
+
+
+func _choice_input(event: InputEvent, index: int) -> void:
+	if _pressed(event):
+		choice_pressed.emit(index)
+
+
+func _value_input(event: InputEvent) -> void:
+	if _pressed(event):
+		value_pressed.emit()
 
 
 func open_window() -> void:

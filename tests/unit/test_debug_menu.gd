@@ -1,0 +1,289 @@
+extends "res://tests/unit/gut_case.gd"
+
+const DebugMenu = preload("res://game/debug/debug_menu/debug_menu.tscn")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
+const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
+const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")
+const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+
+
+func test_debug_grants_and_cycles_owned_monster() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story := Story.new(resources, Story.initial_progress(0, 2), StoryBattle)
+	var page: Control = DebugMenu.instantiate()
+	add_child_autofree(page)
+	page.present(story, AssetCatalog)
+	page._grant_monster(1)
+	assert_eq(story.progress.monsters.size(), 1)
+	assert_eq([story.progress.monsters[0].level, story.progress.monsters[0].nickname], [1, 0])
+	page._grant_skill(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 3))
+	assert_eq(int(story.progress.inventory.get("4003", 0)), 1)
+	page._page = page.Page.ITEMS
+	page._item_id = 1003
+	page._amount_decided(2)
+	assert_eq(int(story.progress.inventory.get("1003", 0)), 2)
+	page._page = page.Page.MONEY
+	page._money_decided(123)
+	assert_eq(story.progress.parameter.moneyBalance, 123)
+	page._page = page.Page.PARTY
+	page._party_selected(0)
+	assert_eq(story.progress.monsters[0].nickname, 1)
+	for i in range(MonsterTraits.NICKNAMES.size() - 1):
+		page._party_selected(0)
+	assert_eq(story.progress.monsters[0].nickname, 0)
+	story.dispose()
+
+
+func test_debug_rejects_rewards_that_do_not_fit() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story := Story.new(resources, Story.initial_progress(0, 2), StoryBattle)
+	story.progress.monsterCapacity = 1
+	var page: Control = DebugMenu.instantiate()
+	add_child_autofree(page)
+	page.present(story, AssetCatalog)
+	page._grant_monster(1)
+	var before: Dictionary = story.progress.duplicate(true)
+	page._grant_monster(2)
+	assert_eq(story.progress, before, "精灵球已满时不能发放")
+	page._page = page.Page.ITEMS
+	page._item_id = 1003
+	page._amount_decided(65536)
+	assert_eq(story.progress, before, "超出数量上限时不能发放")
+	story.dispose()
+
+
+func test_debug_pages_and_pointer_selection() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story := Story.new(resources, Story.initial_progress(0, 2), StoryBattle)
+	var page: Control = DebugMenu.instantiate()
+	add_child_autofree(page)
+	page.present(story, AssetCatalog)
+	page._window.advance_transition(1.0)
+	var book_before: Dictionary = story.progress.book.duplicate(true)
+	page.handle_key("Enter")
+	page._window.advance_transition(1.0)
+	page._monster.window.advance_transition(1.0)
+	assert_eq(page._page, page.Page.MONSTER)
+	assert_eq(story.progress.book, book_before, "显示全部目录不应解锁存档图鉴")
+	page.handle_key("Enter")
+	page.handle_key("Enter")
+	assert_eq(story.progress.monsters.size(), 1)
+	page._return_to_menu()
+	page._monster.window.advance_transition(1.0)
+	page._window.advance_transition(1.0)
+	page._cursor = 1
+	page._choose()
+	page._window.advance_transition(1.0)
+	page._items.window.advance_transition(1.0)
+	assert_eq(page._page, page.Page.ITEMS)
+	for item: ItemDefinition in page._catalog.items:
+		if InventoryRules.bag_of(item.type, item.index) in [0, 4]:
+			assert_true(page._items._records.has(item), "普通物品和捕获球应在目录中")
+	page._items._grid.select_category(1)
+	for item: ItemDefinition in page._catalog.items:
+		if InventoryRules.bag_of(item.type, item.index) == 1:
+			assert_true(page._items._records.has(item), "装备应在目录中")
+	page._items._grid.select_category(2)
+	for item: ItemDefinition in page._catalog.items:
+		if InventoryRules.bag_of(item.type, item.index) == 2:
+			assert_true(page._items._records.has(item), "材料应在目录中")
+	var selected_item: int = page._items._records[0].id
+	page._items._select()
+	assert_true(page._amount.visible)
+	var selected_record: ItemDefinition = page._catalog.item(selected_item)
+	assert_eq(page._amount._frame_texture, SlotFrames.FILLED, "数量框应保留道具栏位格底")
+	assert_eq(page._amount._grade_color, SlotGrade.of(selected_record.grade_index, false))
+	page._select_item(1003)
+	assert_eq(page._item_id, selected_item, "数量框打开期间不能替换待发放物品")
+	page._amount.window.window.advance_transition(1.0)
+	page.handle_key("Enter")
+	page.handle_key("Enter")
+	page._amount.window.window.advance_transition(1.0)
+	assert_false(page._amount.visible)
+	assert_eq(story.progress.inventory.get(str(selected_item), 0), 1)
+	page._return_to_menu()
+	page._items.window.advance_transition(1.0)
+	page._window.advance_transition(1.0)
+	page._cursor = 2
+	page._choose()
+	page._window.advance_transition(1.0)
+	page._skill.window.advance_transition(1.0)
+	assert_eq(page._page, page.Page.SKILL)
+	var skill_id := ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, page._skill.cursor)
+	page.handle_key("Enter")
+	assert_eq(story.progress.inventory.get(str(skill_id), 0), 1)
+	page._return_to_menu()
+	page._skill.window.advance_transition(1.0)
+	page._window.advance_transition(1.0)
+	page._cursor = 3
+	page._choose()
+	page._money.dialog.window.advance_transition(1.0)
+	page._money._digit(2)
+	page.handle_key("Enter")
+	assert_eq(story.progress.parameter.moneyBalance, 0)
+	page.handle_key("Enter")
+	page._money.dialog.window.advance_transition(1.0)
+	assert_eq(story.progress.parameter.moneyBalance, 2)
+	page._choose()
+	page._money.dialog.window.advance_transition(1.0)
+	page.handle_key("Escape")
+	page._money.dialog.window.advance_transition(1.0)
+	assert_eq(page._page, page.Page.MENU)
+	assert_eq(story.progress.parameter.moneyBalance, 2)
+	page._cursor = 4
+	page._choose()
+	page._window.advance_transition(1.0)
+	page._party.presentation_window().advance_transition(1.0)
+	assert_eq(page._page, page.Page.PARTY)
+	page._party.party_page._open_party_actions(0)
+	assert_eq(story.progress.monsters[0].nickname, 1)
+	assert_eq(page._party._last_progress.monsters[0].nickname, 1)
+	assert_false(page._party.party_actions_open, "选择精灵不应打开动作菜单")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	page._party_footer_input(0, click)
+	assert_eq(story.progress.monsters[0].nickname, 2)
+	page._party_footer_input(1, click)
+	page._party.presentation_window().advance_transition(1.0)
+	page._window.advance_transition(1.0)
+	assert_eq(page._page, page.Page.MENU)
+	assert_true(Story.validate_progress(story.progress, 0), "调试操作产生的进度应可保存")
+	story.dispose()
+
+
+func test_debug_money_input_limit_and_cancel() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story := Story.new(resources, Story.initial_progress(0, 2), StoryBattle)
+	var page: Control = DebugMenu.instantiate()
+	add_child_autofree(page)
+	page.present(story, AssetCatalog)
+	page._window.advance_transition(1.0)
+	page._cursor = 3
+	page._choose()
+	page._money._digit(9)
+	assert_eq(page._money._value, 0, "开窗动画期间不能输入")
+	page._money.dialog.window.advance_transition(1.0)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(17, 77)
+	click.global_position = click.position
+	get_viewport().push_input(click)
+	assert_eq(page._money._value, 1, "点击数字键应输入对应数字")
+	page.handle_key("Backspace")
+	page.handle_key("ArrowRight")
+	page.handle_key("ArrowLeft")
+	page.handle_key("Enter")
+	assert_eq(page._money._value, 1, "手柄确认应输入当前数字")
+	page.handle_key("Backspace")
+	page.handle_key("Enter")
+	assert_eq(page._money._value, 1)
+	page.handle_key("Backspace")
+	var digit := InputEventKey.new()
+	digit.keycode = KEY_1
+	digit.pressed = true
+	get_viewport().push_input(digit)
+	page._money._pad.digit_pressed.emit(2)
+	assert_eq(page._money._value, 12)
+	page.handle_key("Backspace")
+	assert_eq(page._money._value, 1)
+	page.handle_key("Enter")
+	page._money._choice_pressed(1)
+	page._money._choice_pressed(1)
+	page._money.dialog.window.advance_transition(1.0)
+	assert_eq(story.progress.parameter.moneyBalance, 0, "选择否不应发放金币")
+	page._choose()
+	page._money.dialog.window.advance_transition(1.0)
+	assert_eq(page._money._value, 0, "重新打开时应清空金额")
+	for i in range(12):
+		page._money._digit(9)
+	assert_eq(page._money._value, page._money._maximum, "输入金额不能超过余额上限")
+	page.handle_key("Enter")
+	page.handle_key("Enter")
+	page._money.dialog.window.advance_transition(1.0)
+	assert_eq(story.progress.parameter.moneyBalance, page._money._maximum)
+	story.dispose()
+
+
+func test_debug_npc_is_on_a_walkable_airship_tile() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(148)
+	var candidates: Array = map.info.npcs.filter(func(npc: Dictionary) -> bool:
+		return npc.resource_id == 52)
+	assert_eq(candidates.size(), 1)
+	if candidates.size() == 1:
+		var tile := Vector2i(candidates[0].tile_x, candidates[0].tile_y)
+		assert_eq(tile, Vector2i(17, 10), "调试 NPC 位于精灵专家与道具商人之间")
+		assert_false(MapCollision.blocked(map.terrain, [], 148, tile), "调试 NPC 不能放在不可通行地形")
+		var occupied := {}
+		for npc: Dictionary in map.info.npcs:
+			occupied[Vector2i(npc.tile_x, npc.tile_y)] = true
+		for object: Dictionary in map.info.map_objects:
+			occupied[Vector2i(object.tile_x, object.tile_y)] = true
+		var queue: Array[Vector2i] = [Vector2i(7, 12)]
+		var visited := {queue[0]: true}
+		while not queue.is_empty():
+			var current: Vector2i = queue.pop_front()
+			for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var next := current + step
+				if not visited.has(next) and not occupied.has(next) and \
+						not MapCollision.blocked(map.terrain, [], 148, next):
+					visited[next] = true
+					queue.append(next)
+		assert_true([Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(
+			func(step: Vector2i) -> bool: return visited.has(tile + step)),
+			"从飞艇入口应能到达调试 NPC 的相邻格")
+		var bindings: Array = resources.npc_bindings().filter(func(binding: Dictionary) -> bool:
+			return binding.record_index == 52)
+		assert_eq(bindings.size(), 1)
+		if bindings.size() == 1:
+			assert_eq(bindings[0].name_text, "调试")
+
+
+func test_airship_npc_opens_and_closes_debug_service() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	Story.place_hero(progress, 148, Vector2i(16, 10))
+	progress.eventId = 9999
+	var story := Story.new(resources, progress, StoryBattle)
+	story.initialize(true)
+	var hero: Dictionary = story._actor(0)
+	hero.lastDirection = FieldAction.Facing.RIGHT
+	var field: Node2D = FieldScene.instantiate()
+	add_child_autofree(field)
+	field.story = story
+	field._assets = AssetCatalog
+	field._resources = resources
+	field._actors.configure(AssetCatalog)
+	field._drain_effects()
+	assert_true(field.interact_npc())
+	assert_eq(field.service_page, field.ServicePage.DEBUG)
+	assert_true(field._field_paused())
+	field.debug_menu_view._window.advance_transition(1.0)
+	field.debug_menu_view._cursor = 3
+	field.debug_menu_view._choose()
+	assert_false(field._service_direction_pad_enabled, "数字键盘不能与方向盘叠放")
+	field.debug_menu_view._money.dialog.window.advance_transition(1.0)
+	field.debug_menu_view.handle_key("Escape")
+	field.debug_menu_view._money.dialog.window.advance_transition(1.0)
+	assert_true(field._service_direction_pad_enabled, "关闭数字键盘后恢复方向盘")
+	field.debug_menu_view.handle_key("Escape")
+	field.debug_menu_view._window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_eq(field.service_page, field.ServicePage.NONE)
+	assert_null(field.debug_menu_view)
+	assert_false(field._field_paused())
+	story.dispose()

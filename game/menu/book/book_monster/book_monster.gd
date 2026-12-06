@@ -32,6 +32,7 @@ signal back_requested
 ## 状态 16 的确认框选「是」：原生 `Game_Book_Monster_mKeyPressed:38-96` 入队三只并
 ## `GameCanvas_SetNext(GAME_STATE_FIELD, 1)`，宿主收到这条信号后提交选择。
 signal starter_confirmed
+signal selected(species: int)
 
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -241,8 +242,7 @@ func handle_key(key: String) -> bool:
 		"ArrowRight":
 			_step(1)
 		"Enter", "Space":
-			# 原生状态 19 的 OK 在格子里没有动作（只有角色选择用的状态 16 会确认）。
-			pass
+			_select_current()
 		_:
 			return false
 	return true
@@ -265,7 +265,17 @@ func _accept() -> void:
 	if mode == Mode.STARTER:
 		_open_confirm()
 		return
+	if grid_mode:
+		_select_current()
+		return
 	grid_mode = true
+	_render()
+
+
+func _select_current() -> void:
+	var species := _cursor_species()
+	if species >= 0:
+		selected.emit(species)
 
 
 ## 状态 16 的按键（`Game_Book_Monster_mKeyPressed:128-186`）。光标本来就在格子模式
@@ -493,6 +503,7 @@ func _on_grid_activated(index: int) -> void:
 		_open_confirm()
 	else:
 		_render()
+		_select_current()
 
 
 func _render_detail() -> void:

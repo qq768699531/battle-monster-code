@@ -1,6 +1,10 @@
 extends Node2D
 ## 原生 EFC_mainTouchDRAW 的数字面板：圆键与 30×30 命中区共用中心坐标。
 
+signal digit_pressed(digit: int)
+
+@export var interactive := false
+
 const BUTTON = preload("res://engine/ui/touch_button/touch_button.tscn")
 const SHEET = preload("res://engine/ui/touch_button/touch_button.webp")
 const DIGITS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
@@ -32,11 +36,29 @@ func _ready() -> void:
 		icon.region = ICONS[digit]
 		var button := BUTTON.instantiate() as Control
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.position = Vector2(rects[index].position) - Vector2(5, 5)
 		button.icon_texture = icon
 		button.icon_offset = -icon.region.size / 2.0
-		add_child(button)
+		if interactive:
+			var hit := Control.new()
+			hit.position = Vector2(rects[index].position)
+			hit.size = Vector2(rects[index].size)
+			hit.mouse_filter = Control.MOUSE_FILTER_STOP
+			hit.gui_input.connect(_digit_input.bind(digit))
+			add_child(hit)
+			button.position = Vector2(-5, -5)
+			hit.add_child(button)
+		else:
+			button.position = Vector2(rects[index].position) - Vector2(5, 5)
+			add_child(button)
 		_buttons.append(button)
+
+
+func _digit_input(event: InputEvent, digit: int) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and \
+			event.device != InputEvent.DEVICE_ID_EMULATION and event.pressed:
+		digit_pressed.emit(digit)
+	elif event is InputEventScreenTouch and event.pressed and not event.canceled:
+		digit_pressed.emit(digit)
 
 
 func set_cursor(index: int, active: bool) -> void:

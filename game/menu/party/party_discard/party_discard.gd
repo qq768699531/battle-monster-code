@@ -1,7 +1,5 @@
-extends "res://engine/ui/item_select/item_select.gd"
+extends "res://game/menu/item/item_select/item_select.gd"
 ## PARTY 丢弃确认：直接复用通用物品数量／确认框，不再自己画一套窗口。
-
-const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 
 var host: Control
 var _was_open := false
@@ -19,11 +17,9 @@ func render() -> void:
 	var opening: bool = host.party_discard_open
 	if opening and not _was_open:
 		var member: Dictionary = host.party_discard_target
-		var frames: Array[Texture2D] = host._party_frames
-		var frame: Texture2D = SlotFrame.frame_of(frames, true, false) if not frames.is_empty() else null
-		present_item(host._menu_text(82), host._menu_text(85), host._menu_text(86),
-			host._party_icon(member), 1, 1, 1, ConfirmLayout.ItemSelect.DISCARD, 0,
-			frame, host._party_grade_color(member))
+		present_entity(host._assets, host.gameplay_catalog, Content.MONSTER,
+			int(member.nativeArguments[0]), host._menu_text(82), host._menu_text(85),
+			host._menu_text(86), 1, 1, 1)
 		# 精灵丢弃不选数量，默认落在「否」。
 		selected = 1
 		_render()

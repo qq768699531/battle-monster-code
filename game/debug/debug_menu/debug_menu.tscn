@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/debug/debug_menu/debug_menu.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
+[ext_resource type="PackedScene" path="res://game/debug/debug_items/debug_items.tscn" id="items"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="party"]
+[ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="amount"]
+[ext_resource type="PackedScene" path="res://game/debug/debug_money/debug_money.tscn" id="money"]
+
+[node name="DebugMenu" type="Control"]
+visible = false
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
+window_size = Vector2i(228, 208)
+
+[node name="Body" type="Control" parent="."]
+mouse_filter = 2
+offset_right = 400.0
+offset_bottom = 240.0
+
+[node name="Option0" parent="Body" instance=ExtResource("row")]
+offset_left = 141.0
+offset_top = 54.0
+offset_right = 259.0
+offset_bottom = 74.0
+
+[node name="Option1" parent="Body" instance=ExtResource("row")]
+offset_left = 141.0
+offset_top = 81.0
+offset_right = 259.0
+offset_bottom = 101.0
+
+[node name="Option2" parent="Body" instance=ExtResource("row")]
+offset_left = 141.0
+offset_top = 108.0
+offset_right = 259.0
+offset_bottom = 128.0
+
+[node name="Option3" parent="Body" instance=ExtResource("row")]
+offset_left = 141.0
+offset_top = 135.0
+offset_right = 259.0
+offset_bottom = 155.0
+
+[node name="Option4" parent="Body" instance=ExtResource("row")]
+offset_left = 141.0
+offset_top = 162.0
+offset_right = 259.0
+offset_bottom = 182.0
+
+[node name="Monster" parent="." instance=ExtResource("monster")]
+visible = false
+
+[node name="Items" parent="." instance=ExtResource("items")]
+visible = false
+
+[node name="Skill" parent="." instance=ExtResource("skill")]
+visible = false
+
+[node name="Party" parent="." instance=ExtResource("party")]
+visible = false
+
+[node name="Amount" parent="." instance=ExtResource("amount")]
+visible = false
+
+[node name="Money" parent="." instance=ExtResource("money")]
+visible = false

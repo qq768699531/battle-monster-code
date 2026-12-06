@@ -52,6 +52,7 @@ static func sell_bags(shop_mode: int) -> Array[int]:
 
 const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
+const ItemSelect = preload("res://game/menu/item/item_select/item_select.gd")
 ## 原版页签图标：`Menu_winDrawIcon14` 从 `MenuRes.window_ui_resource` 第 14 帧裁 33×30，
 ## `(33 * 页签号, 30 * (选中 0 / 未选 1))`。页签号就是组号（道具 0、装备 1、书 3）。
 const TAB_SHEET := "common/ui_window/frame-014"
@@ -459,13 +460,12 @@ func _open_select() -> void:
 		trade(1)
 		return
 	quantity = 1
-	var frame: Texture2D = SlotFrame.frame_of(cell_frames, true, false) if not cell_frames.is_empty() else null
-	var grade: Variant = SlotGrade.of(int(record.grade_index), false)
-	$Select.present(_text(Msg.Id.SHOP_BUY_PROMPT if mode == BUY else Msg.Id.SHOP_SELL_PROMPT),
+	$Select.present_entity(_assets, _catalog, ItemSelect.Content.ITEM, record.id,
+		_text(Msg.Id.SHOP_BUY_PROMPT if mode == BUY else Msg.Id.SHOP_SELL_PROMPT),
 		_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO),
-		_assets.item_icon(record.icon) if record.icon >= 0 else null, limit,
+		limit, 1, 0,
 		ConfirmLayout.ItemSelect.BUY if mode == BUY else ConfirmLayout.ItemSelect.SELL,
-		_unit_price(record), frame, grade)
+		_unit_price(record))
 
 
 func _decided(count: int) -> void:

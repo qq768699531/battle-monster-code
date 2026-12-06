@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/debug/debug_items/debug_items.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="detail"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
+
+[node name="DebugItems" type="Control"]
+visible = false
+mouse_filter = 2
+script = ExtResource("script")
+
+[node name="Window" parent="." instance=ExtResource("window")]
+window_size = Vector2i(228, 240)
+content_follows_window = true
+
+[node name="Body" type="Control" parent="."]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Tab0" parent="Body" instance=ExtResource("tab")]
+offset_left = 9.0
+offset_top = 21.0
+offset_right = 42.0
+offset_bottom = 51.0
+
+[node name="Tab1" parent="Body" instance=ExtResource("tab")]
+offset_left = 44.0
+offset_top = 21.0
+offset_right = 77.0
+offset_bottom = 51.0
+
+[node name="Tab2" parent="Body" instance=ExtResource("tab")]
+offset_left = 79.0
+offset_top = 21.0
+offset_right = 112.0
+offset_bottom = 51.0
+
+[node name="Grid" parent="Body" instance=ExtResource("grid")]
+offset_left = 13.0
+offset_top = 55.0
+offset_right = 218.0
+offset_bottom = 149.0
+columns = 6
+rows = 3
+cell_scene = ExtResource("cell")
+cell_frames = Array[Texture2D]([ExtResource("filled"), ExtResource("filled_focused"), ExtResource("empty"), ExtResource("empty_focused")])
+
+[node name="Detail" parent="Body" instance=ExtResource("detail")]
+offset_left = 9.0
+offset_top = 165.0
+offset_right = 221.0
+offset_bottom = 224.0

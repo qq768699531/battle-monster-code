@@ -22,6 +22,40 @@ class MonsterPageProbe extends "res://game/menu/book/book_monster/book_monster.g
 		return super._icon_anchor(species)
 
 
+func test_monster_selection_emits_only_known_species() -> void:
+	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()
+	add_child_autofree(page)
+	var selected: Array[int] = []
+	page.selected.connect(func(species: int) -> void: selected.append(species))
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	page.present(AssetCatalog, catalog, {"monsters": [25], "skills": []})
+	page.window.stop_transition()
+	page.grid_mode = true
+	page.category = 1
+	page.cursor = 3
+	page.handle_key("Enter")
+	assert_eq(selected, [25], "选中已提供的精灵")
+	page.cursor = 22
+	page.handle_key("Enter")
+	assert_eq(selected, [25], "空格不能选择")
+
+
+func test_skill_selection_emits_only_known_books() -> void:
+	var page: Control = preload("res://game/menu/book/book_skill/book_skill.tscn").instantiate()
+	add_child_autofree(page)
+	var selected: Array[int] = []
+	page.selected.connect(func(item_id: int) -> void: selected.append(item_id))
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	page.present(AssetCatalog, catalog, {"monsters": [], "skills": [3]})
+	page.window.stop_transition()
+	page.cursor = 3
+	page.handle_key("Enter")
+	assert_eq(selected, [ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, 3)], "选中已提供的技能书")
+	page.cursor = BookModel.SKILL_SLOTS
+	page.handle_key("Enter")
+	assert_eq(selected.size(), 1, "超出技能书范围不能选择")
+
+
 func test_starter_confirmation_blocks_underlying_back_button() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
