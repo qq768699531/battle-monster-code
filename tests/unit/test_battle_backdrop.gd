@@ -185,7 +185,7 @@ func test_skill_dim_reaches_each_backdrop_layer() -> void:
 	await RenderingServer.frame_post_draw
 
 
-func test_skill_banner_uses_native_portrait_anchor_and_clip() -> void:
+func test_skill_banner_clips_all_content_at_native_size() -> void:
 	var screen := SubViewport.new()
 	screen.size = Vector2i(400, 240)
 	screen.transparent_bg = true
@@ -194,8 +194,10 @@ func test_skill_banner_uses_native_portrait_anchor_and_clip() -> void:
 	var banner: Control = SkillBannerScene.instantiate()
 	screen.add_child(banner)
 	banner.show_skill({"species": 13, "direction": BattleSide.Code.PLAYER}, 5, "")
-	assert_eq([banner.portrait.scale, banner.portrait.position],
-		[Vector2.ONE, Vector2(253, 19)], "立绘保持原尺寸和原生锚点")
+	banner.animation_player.advance(0.25)
+	banner.animation_player.pause()
+	assert_eq([banner.portrait.global_scale, banner.portrait.global_position],
+		[Vector2.ONE, Vector2(253, 63)], "立绘保持原尺寸和原生锚点")
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var with_portrait := screen.get_texture().get_image()
@@ -213,12 +215,103 @@ func test_skill_banner_uses_native_portrait_anchor_and_clip() -> void:
 					outside += 1
 	assert_true(inside > 0 and outside == 0, "立绘只在黑带的裁剪范围内绘制")
 	banner.show_skill({"species": 13, "direction": BattleSide.Code.ENEMY}, 0, "")
-	assert_eq([banner.portrait.scale, banner.portrait.position],
-		[Vector2.ONE, Vector2(51, 1)], "敌方开场窄带也保留原尺寸和镜像锚点")
+	assert_eq([banner.portrait.global_scale, banner.portrait.global_position],
+		[Vector2.ONE, Vector2(51, 63)], "敌方开场窄带也保留原尺寸和镜像锚点")
+	banner.clear()
+	banner.show_skill({"species": 13, "direction": BattleSide.Code.ENEMY}, 0, "技能")
+	banner.animation_player.advance(0.79)
+	banner.animation_player.pause()
+	banner.portrait.visible = false
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var with_text_icons := screen.get_texture().get_image()
+	banner.text_content.visible = false
+	await RenderingServer.frame_post_draw
+	var without_text_icons := screen.get_texture().get_image()
+	inside = 0
+	outside = 0
+	var top := floori(banner.clip.global_position.y)
+	var bottom := ceili(banner.clip.global_position.y + banner.clip.size.y)
+	for y in range(240):
+		for x in range(400):
+			if with_text_icons.get_pixel(x, y) != without_text_icons.get_pixel(x, y):
+				if y >= top and y < bottom:
+					inside += 1
+				else:
+					outside += 1
+	assert_true(inside > 0 and outside == 0, "技能文字与装饰也只在窄带裁剪区域内绘制")
 	screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	screen.queue_free()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+
+func test_skill_banner_eases_and_rebounds_without_action_steps() -> void:
+	var banner: Control = SkillBannerScene.instantiate()
+	add_child_autofree(banner)
+	var ball := {"species": 13, "direction": BattleSide.Code.PLAYER}
+	banner.show_skill(ball, 0, "技能")
+	banner.animation_player.advance(0.125)
+	assert_almost_eq(banner.band.size.y, 36.5, 0.001, "快速展开的前半段快于线性")
+	assert_almost_eq(banner.clip.size.y, banner.band.size.y, 0.001)
+	assert_almost_eq(banner.portrait.global_position.y, 63.0, 0.001, "裁剪伸缩不移动立绘中心")
+	assert_eq(banner.portrait.global_scale, Vector2.ONE, "展开时立绘只被裁剪、不随高度缩放")
+	banner.show_skill(ball, 5, "技能")
+	assert_almost_eq(banner.animation_player.current_animation_position, 0.125, 0.001,
+		"场地刷新不能重新播放或跳到行动步对应的时刻")
+	banner.animation_player.advance(0.025)
+	assert_almost_eq(banner.band.size.y, 48.0, 0.001, "展开时过冲")
+	assert_eq(banner.portrait.global_scale, Vector2.ONE, "过冲时立绘仍保持原尺寸")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.band.size.y, 40.5, 0.001, "过冲后连续回弹")
+	assert_almost_eq(banner.portrait.global_position.x, 251.0, 0.001, "立绘略越过停留位置")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.portrait.global_position.x, 253.0, 0.001, "立绘回弹后收稳")
+	assert_almost_eq(banner.band.size.y, 38.0, 0.001)
+	banner.animation_player.advance(0.35)
+	assert_almost_eq(banner.band.size.y, 38.0, 0.001, "保留原来的停留区间")
+	assert_almost_eq(banner.portrait.global_position.x, 253.0, 0.001, "退出前保持立绘停留位置")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.band.size.y, 48.0, 0.001, "退出先膨胀")
+	assert_almost_eq(banner.portrait.global_position.x, 263.0, 0.001, "先向外挪 10 像素")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.portrait.global_position.x, 234.25, 0.001, "随后开始加速撤走")
+	banner.animation_player.advance(0.025)
+	assert_almost_eq(banner.band.size.y, 36.5, 0.001, "退出前半段慢、后半段加速收起")
+	assert_eq(banner.portrait.global_scale, Vector2.ONE, "收起时立绘不被压扁")
+	assert_almost_eq(banner.portrait.global_position.y, 63.0, 0.001)
+	for content: Control in [banner.label, banner.decoration_left, banner.decoration_right]:
+		assert_eq(content.get_global_transform().get_scale(), Vector2.ONE,
+			"文字和装饰也不随裁剪区域变形")
+		assert_almost_eq(content.global_position.y + content.size.y / 2.0, 63.0, 0.001)
+	banner.animation_player.advance(0.025)
+	assert_almost_eq(banner.portrait.global_position.x, 148.0, 0.001,
+		"第 15 帧已撤到原生终点，不等黑带收完")
+	assert_true(banner.visible, "立绘撤走与黑带最终隐藏不是同一时刻")
+
+
+func test_skill_banner_finishes_once_and_restarts_for_next_action() -> void:
+	var banner: Control = SkillBannerScene.instantiate()
+	add_child_autofree(banner)
+	var ball := {"species": 13, "direction": BattleSide.Code.ENEMY}
+	banner.show_skill(ball, 0, "技能")
+	banner.animation_player.advance(0.25)
+	assert_almost_eq(banner.portrait.global_position.x, 147.0, 0.001, "敌方运动镜像")
+	assert_almost_eq(banner.label.get_global_transform().get_scale().x, 1.0, 0.001,
+		"镜像运动不翻转文字")
+	banner.animation_player.advance(0.4)
+	assert_almost_eq(banner.portrait.global_position.x, 137.0, 0.001, "敌方先向外挪")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.portrait.global_position.x, 165.75, 0.001, "敌方镜像加速撤走")
+	banner.animation_player.advance(0.05)
+	assert_almost_eq(banner.portrait.global_position.x, 252.0, 0.001, "敌方第 15 帧到达撤走终点")
+	banner.animation_player.advance(0.06)
+	assert_false(banner.visible, "无需场地刷新即可结束")
+	assert_false(banner.show_skill(ball, 16, "技能"), "后续行动步不重复触发")
+	assert_true(banner.show_skill(ball, 0, "技能"), "下一次行动从开场重新播放")
+	banner.clear()
+	assert_false(banner.visible)
+	assert_false(banner.animation_player.is_playing(), "取消行动时停止唯一横幅时钟")
 
 
 ## 森林背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，

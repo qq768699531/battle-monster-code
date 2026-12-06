@@ -1486,10 +1486,8 @@ func _run_counter() -> int:
 	return _turn_steps
 
 
-## 技能横幅的帧计数：原生是技能状态自己的 `run_counter`（`Battle_Skill_mPaint` 用
-## `run_counter - 2` 折算横幅帧）。行动期间就是时间轴步号；动作比横幅表短的技能在状态 25
-## POSITION 里接着数——原生的横幅 16 帧本来就都落在 SKILL 状态里，工程把收带段接到 POSITION
-## 的逐帧刷新上，否则技能动作一收尾横幅就整条消失、看不到收起。
+## 行动步号仅用于识别横幅触发／清除与底图压暗；横幅的连续几何由自己的场景播放器持有。
+## POSITION 仍延续步号，使短技能返回待机时不会立即取消横幅的退出段。
 func _banner_step() -> int:
 	if phase == "action":
 		return _action.current_step

@@ -931,14 +931,13 @@ func _present_skill_banner(balls: Array, poses: Array, acting_actor: int, step: 
 		banner.clear()
 		_dim_backdrop(-1)
 		return
-	# 技能动作比横幅表短时，动作一收尾 `poses` 就回待机；原生这 16 帧本来就全落在 SKILL
-	# 状态里，所以这里只要横幅还开着就继续按同一个帧计数走完关闭段（否则退出段整段看不到）。
+	# 短技能回到待机后，横幅播放器仍自行走完退出段，场地刷新不再决定动画位置。
 	if int(poses[acting_actor].get("action", -1)) != AniAction.Clip.SKILL and not banner.visible:
 		banner.clear()
 		_dim_backdrop(-1)
 		return
 	banner.show_skill(balls[acting_actor], step, _skill_text(balls[acting_actor])[0])
-	_dim_backdrop(step)
+	_dim_backdrop(step if banner.visible else -1)
 
 
 ## 技能态底图压暗：原生在 `Battle_Skill_mPaint` 里把 `run_counter - 2` 交给 `Battle_mapDraw`，

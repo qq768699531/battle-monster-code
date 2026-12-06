@@ -7,34 +7,19 @@ extends Control
 ## 最后把施术者的精灵 `Object_drawBASIC` 画在黑带右侧（敌方镜像到左侧）。普攻
 ## （`Battle_Attack_mPaint`）没有这一段，所以横幅只在技能行动里出现。
 ##
-## 三张按帧取值的表都在 `Battle_Skill_mPaint` 里按 `phase` 索引（`phase` 由
-## `run_counter - 2` 折算，见 `phase_for_step()`）。表本身是 .so 里 `0x97C8C + 0x5c` 起的
-## 32 字节常量区：前 8 字节与后 8 字节是按帧的**有符号字节**数组（反编译成
-## `v20[0]=640167938`／`v20[1]=36057126`、`v19[0]=84095333`／`v19[1]=-1661923572` 这种
-## 立即数），中间 16 字节是 int16[8] 的文字横向偏移（`v16` 由四句 `ldm`/`ldr` 从该区拷出）。
+## 原生按离散表取高度／文字／立绘位置，并没有缓动函数。场景 `show` 将其节奏连续化：
+## 黑带 2→48→38 快速展开后回弹，退出先撑到 48 再加速收成 2；文字减速入场、延后加速退出；
+## 立绘进入偏移 51 后回弹至 53，退出先外挪至 63 再加速撤走（含原生基准偏移 48）。
+## 立绘撤走在原生第 15 帧（0.75 秒）到达偏移 -52，早于横幅第 16 帧隐藏，不能拖到收带结束。
+## 保留原生 50 ms 帧距对应的停留（0.25..0.60 秒）与结束（0.80 秒）；缓动曲线为连续化选择，
+## 并非原版函数。内容中心的竖直轨道与裁剪边界同相，保证原生中心行 63 不漂移。
+## 文字、装饰和立绘共用 Clip，只动画裁剪边界；所有内容始终原尺寸，不随黑带高度缩放。
+## AnimationPlayer 是横幅唯一时钟；行动步号仅识别新行动，不参与几何求值或逐帧 seek。
+## 镜像只作用在运动载体，内容节点反向抵消，文字与 ANI 自身朝向不被额外翻转。
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
-
-## `JC_grpSetMODE(GRP_MODE_ALPHA, 128)`：`JC_grpSetMODE` 的 alpha 分量是按 256 计的
-## （`PixelData.mode_*_component_256`），128 ⇒ 50% 黑。
-const ALPHA_VALUE := 128
-const ALPHA_SCALE := 256.0
-
-## `JC_grpSetRESERVE(0, 63 - 高度 / 2, 视口宽, 高度)`：横带的竖直中心行。
-const BAND_CENTER_Y := 63
-
-## 横带高度（`v20` 的 8 个有符号字节，解包算式：四字节小端 = 低地址那帧，
-## `640167938 = 0x26283002` → `[2, 48, 40, 38]`，`36057126 = 0x02263026` → `[38, 48, 38, 2]`）。
-const BAND_HEIGHTS: Array[int] = [2, 48, 40, 38, 38, 48, 38, 2]
-
-## 施术者精灵的横向偏移（`v19` 的 8 个有符号字节）；使用时再加 `PORTRAIT_OFFSET_BASE`。
-const PORTRAIT_OFFSETS: Array[int] = [101, 49, 3, 5, 12, 15, -15, -100]
-const PORTRAIT_OFFSET_BASE := 48
-
-## 技能名中心的横向偏移（`v16`，`0x97C8C + 0x64` 的 int16[8]）。
-const TEXT_OFFSETS: Array[int] = [-200, -130, -50, -47, -47, -47, -47, -200]
 
 ## 两侧 8×8 装饰到技能名边缘的距离（`x ∓ (文字宽 / 2 + 10)`）。
 const DECORATION_GAP := 10
@@ -45,80 +30,72 @@ const DECORATION_GAP := 10
 ## 动作 7、第 0 帧。`Object_procFRONT` 只在「动作数 <= 7」时才放弃取帧，所以 107 不是无效值。
 const PORTRAIT_ANIMATION_ID := 107
 
-## `phase` 从 `step - 2` 折算：`step - 2 > 2` 时先夹到 `HOLD_PHASE`（`run_counter - 2` 落在
-## 3..9 的那一段），超过 `HOLD_END` 才按 `step - CLOSE_PHASE_OFFSET` 逐帧收带。
-const PHASE_OFFSET := 2
-const HOLD_THRESHOLD := 2
-const HOLD_END := 9
-const HOLD_PHASE := 3
-const CLOSE_PHASE_OFFSET := 8
-const LAST_PHASE := 7
+const SHOW_CLIP := &"show"
 
 var _portrait_key := ""
+var _last_step := -1
 
-@onready var portrait: Node2D = $Clip/Portrait
+@onready var portrait: Node2D = $Clip/Center/PortraitSide/Motion/Facing/Portrait
+@onready var animation_player: AnimationPlayer = $AnimationPlayer
+@onready var band: ColorRect = $Band
+@onready var clip: Control = $Clip
+@onready var content_center: Node2D = $Clip/Center
+@onready var text_side: Node2D = $Clip/Center/TextSide
+@onready var text_content: Node2D = $Clip/Center/TextSide/Motion/Content
+@onready var label: Control = $Clip/Center/TextSide/Motion/Content/Name
+@onready var decoration_left: TextureRect = $Clip/Center/TextSide/Motion/Content/DecoLeft
+@onready var decoration_right: TextureRect = $Clip/Center/TextSide/Motion/Content/DecoRight
+@onready var portrait_side: Node2D = $Clip/Center/PortraitSide
+@onready var portrait_facing: Node2D = $Clip/Center/PortraitSide/Motion/Facing
 
 
 func _ready() -> void:
 	clear()
 
 
-## 原生那条 `Battle_objFIND(...) == 0` 与「`phase > 7` 直接 return」两种情况下都不画横幅。
+## 离开本次行动时取消演出；自然播完只隐藏，避免技能后续步骤重新触发横幅。
 func clear() -> void:
+	animation_player.stop()
+	_last_step = -1
 	visible = false
 
 
-## 按时间轴步号折算原生 `phase`；返回 -1 表示原生这一帧不画横幅（`run_counter >= 16`）。
-static func phase_for_step(step: int) -> int:
-	var phase: int
-	if step - PHASE_OFFSET > HOLD_THRESHOLD:
-		phase = HOLD_PHASE if step - PHASE_OFFSET <= HOLD_END else step - CLOSE_PHASE_OFFSET
-	elif step - PHASE_OFFSET < 0:
-		phase = 0
-	else:
-		phase = step - PHASE_OFFSET
-	return phase if phase <= LAST_PHASE else -1
+func _animation_finished(animation: StringName) -> void:
+	if animation == SHOW_CLIP:
+		visible = false
 
 
 ## 技能步上显示横幅：`ball` 是施术者，`step` 是本次行动的时间轴步号（一步 = 原生一帧），
 ## `skill_name` 是该物种当前技能的第一行文本（`Ball_datBasic` 的 `detail_text`，
 ## 原生用 `JC_fntCHANGE(47 -> 10)` 把 `/` 换成换行后用 `JC_fntGetPage(…, 0, 1, 1)` 只取第一行）。
 func show_skill(ball: Dictionary, step: int, skill_name: String) -> bool:
-	var phase := phase_for_step(step)
-	if phase < 0:
-		clear()
-		return false
-	visible = true
-	_apply(phase, ball, skill_name)
-	return true
+	if _last_step < 0 or step < _last_step:
+		_bind_skill(ball, skill_name)
+		visible = true
+		animation_player.stop()
+		animation_player.play(SHOW_CLIP)
+		animation_player.advance(0.0)
+	_last_step = step
+	return visible
 
 
-func _apply(phase: int, ball: Dictionary, skill_name: String) -> void:
-	var band: ColorRect = $Band
-	var height := BAND_HEIGHTS[phase]
-	band.position = Vector2(0, BAND_CENTER_Y - height / 2)
-	band.size = Vector2(size.x, height)
-	band.modulate.a = float(ALPHA_VALUE) / ALPHA_SCALE
+func _bind_skill(ball: Dictionary, skill_name: String) -> void:
 	# 原生 `v13 = *(obj + 52) == 2 ? -1 : 1` 与 `x = (立绘偏移 + 48) * v13 + 视口宽 / 2`：
 	# 我方画在右半边、敌方镜像到左半边。本工程的 `ball.direction` 是 1（我方）/ 0（敌方）
 	# （`battle_view._next()`），所以「非我方 ⇒ -1」与原生「`== 2` ⇒ -1」等价；文字与装饰
 	# 用同一个系数，所以两半边的整条横幅是镜像的。
 	var mirror := -1 if int(ball.get("direction", BattleSide.Code.ENEMY)) != BattleSide.Code.PLAYER else 1
-	var center_x := int(size.x / 2.0)
-	var text_center := Vector2(center_x + mirror * TEXT_OFFSETS[phase], BAND_CENTER_Y)
+	content_center.position.x = size.x / 2.0
+	for side: Node2D in [text_side, text_content, portrait_side, portrait_facing]:
+		side.scale.x = mirror
 	var width := _name_width(skill_name)
-	var label: Control = $Name
 	label.text = skill_name
 	label.size = Vector2(width, label.size.y)
-	label.position = Vector2(text_center.x - width / 2.0, text_center.y - label.size.y / 2.0)
+	label.position = -label.size / 2.0
 	var gap := width / 2.0 + DECORATION_GAP
-	_place_decoration($DecoLeft, Vector2(text_center.x - gap, text_center.y))
-	_place_decoration($DecoRight, Vector2(text_center.x + gap, text_center.y))
-	var clip: Control = $Clip
-	clip.position = band.position
-	clip.size = band.size
-	_present_portrait(ball, Vector2(center_x + mirror * (PORTRAIT_OFFSETS[phase] + PORTRAIT_OFFSET_BASE),
-		BAND_CENTER_Y))
+	_place_decoration(decoration_left, Vector2(-gap, 0))
+	_place_decoration(decoration_right, Vector2(gap, 0))
+	_present_portrait(ball)
 
 
 ## 8×8 装饰按 `GRP_IMAGE_ANCHOR_MIDDLE_CENTER` 摆：`JC_grpGetANCHOR(…, 8, 8, MIDDLE_CENTER)` 把
@@ -130,7 +107,7 @@ func _place_decoration(node: TextureRect, center: Vector2) -> void:
 ## 原生的立绘是 `Object_drawBASIC(x, y, 朝向, 对象类型, 资源 id, 107, 0, 0)`：`107` 是
 ## `Object_objANI` 的 animation_id，经 `Battle_Monster_procAction` 的 default 分支
 ## （`107 % 100`）落到该 ANI 的**动作 7、第 0 帧**——动作 7 没有语义证据，保持纯数字。
-func _present_portrait(ball: Dictionary, at: Vector2) -> void:
+func _present_portrait(ball: Dictionary) -> void:
 	var identity := MonsterAnimation.battle_identity(int(ball.get("species", 0)))
 	var direction := int(ball.get("direction", BattleSide.Code.ENEMY))
 	var action := AniAction.action_of(PORTRAIT_ANIMATION_ID)
@@ -145,8 +122,6 @@ func _present_portrait(ball: Dictionary, at: Vector2) -> void:
 		portrait.visible = true
 		portrait.set_running(false)
 		portrait.seek_frame(0)
-	# 原生按 ANI 的锚点和原尺寸绘制，由黑带的裁剪矩形截取，而不是缩放整只精灵。
-	portrait.position = at - $Clip.position
 
 
 ## 原生 `JC_fntGetWIDTH(&text_slot_)`：`JC_fntGetSPACE` 遇到第一个换行就把宽度截住，
