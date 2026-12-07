@@ -30,6 +30,21 @@
 
 [ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="A_Sheet_hero_c_b_effect"]
 
+[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="AnimatedShadowSheet"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="ShadowShader_NativeBlendMul"]
+
+[sub_resource type="AtlasTexture" id="ShadowTexture_0_30_40_20"]
+atlas = ExtResource("AnimatedShadowSheet")
+region = Rect2(0, 30, 40, 20)
+
+[sub_resource type="ShaderMaterial" id="Shadow_Blend4"]
+shader = ExtResource("ShadowShader_NativeBlendMul")
+shader_parameter/native_mode = 20
+
+[sub_resource type="AtlasTexture" id="ShadowTexture_0_0_20_12"]
+atlas = ExtResource("AnimatedShadowSheet")
+region = Rect2(0, 0, 20, 12)
+
 [sub_resource type="AtlasTexture" id="F_Atlas_Texture1"]
 atlas = ExtResource("MergedTexture")
 region = Rect2(0, 0, 10, 5)
@@ -1939,6 +1954,15 @@ tracks/56/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="B_action_000_idle"]
 resource_name = "action_000_idle"
@@ -2444,6 +2468,15 @@ tracks/56/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="Animation" id="B_action_001_damaged"]
@@ -2951,6 +2984,15 @@ tracks/56/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="B_action_002"]
 resource_name = "action_002"
@@ -3456,6 +3498,15 @@ tracks/56/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="Animation" id="B_action_003_attack"]
@@ -3963,6 +4014,15 @@ tracks/56/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.5, 0.55, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 188, -8), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 186, -11), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 185, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="B_action_004_skill"]
 resource_name = "action_004_skill"
@@ -4469,6 +4529,15 @@ tracks/56/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 14, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="B_action_005_clone_a"]
 resource_name = "action_005_clone_a"
@@ -4966,6 +5035,15 @@ tracks/55/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/56/type = "value"
+tracks/56/path = NodePath("ActorShadow:animation_frame")
+tracks/56/interp = 0
+tracks/56/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
+}
 
 [sub_resource type="Animation" id="B_action_006_clone_b"]
 resource_name = "action_006_clone_b"
@@ -5462,6 +5540,15 @@ tracks/55/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/56/type = "value"
+tracks/56/path = NodePath("ActorShadow:animation_frame")
+tracks/56/interp = 0
+tracks/56/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
 }
 
 [sub_resource type="Animation" id="B_action_007"]
@@ -5968,6 +6055,15 @@ tracks/56/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/57/type = "value"
+tracks/57/path = NodePath("ActorShadow:animation_frame")
+tracks/57/interp = 0
+tracks/57/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
 }
 
 [sub_resource type="AnimationLibrary" id="B_Library"]
@@ -6679,6 +6775,15 @@ tracks/62/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="A_action_000_idle"]
 resource_name = "action_000_idle"
@@ -7240,6 +7345,15 @@ tracks/62/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="Animation" id="A_action_001_damaged"]
@@ -7803,6 +7917,15 @@ tracks/62/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="A_action_002"]
 resource_name = "action_002"
@@ -8364,6 +8487,15 @@ tracks/62/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, -20, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="Animation" id="A_action_003_attack"]
@@ -8927,6 +9059,15 @@ tracks/62/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.5, 0.55, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_0_20_12"), "transform": Transform2D(1, 0, 0, 1, 25, -6), "material": SubResource("Shadow_Blend4")}], [], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 188, -8), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 186, -11), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 185, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="A_action_004_skill"]
 resource_name = "action_004_skill"
@@ -9489,6 +9630,15 @@ tracks/62/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 14, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="A_action_005_clone_a"]
 resource_name = "action_005_clone_a"
@@ -10042,6 +10192,15 @@ tracks/61/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/62/type = "value"
+tracks/62/path = NodePath("ActorShadow:animation_frame")
+tracks/62/interp = 0
+tracks/62/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
+}
 
 [sub_resource type="Animation" id="A_action_006_clone_b"]
 resource_name = "action_006_clone_b"
@@ -10594,6 +10753,15 @@ tracks/61/keys = {
 "times": PackedFloat32Array(0),
 "update": 1,
 "values": [false]
+}
+tracks/62/type = "value"
+tracks/62/path = NodePath("ActorShadow:animation_frame")
+tracks/62/interp = 0
+tracks/62/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
 }
 
 [sub_resource type="Animation" id="A_action_007"]
@@ -11157,6 +11325,15 @@ tracks/62/keys = {
 "update": 1,
 "values": [false]
 }
+tracks/63/type = "value"
+tracks/63/path = NodePath("ActorShadow:animation_frame")
+tracks/63/interp = 0
+tracks/63/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [[]]
+}
 
 [sub_resource type="AnimationLibrary" id="A_Library"]
 _data = {
@@ -11684,6 +11861,15 @@ tracks/57/keys = {
 "times": PackedFloat32Array(0.5),
 "values": [{"method": &"notify_hit", "args": [&"battle_attack_0_hit_0"]}]
 }
+tracks/58/type = "value"
+tracks/58/path = NodePath("ActorShadow:animation_frame")
+tracks/58/interp = 0
+tracks/58/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.5, 0.55, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 188, -8), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 186, -11), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 185, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="battle_skill_0"]
 resource_name = "action_004_skill"
@@ -12196,6 +12382,15 @@ tracks/57/path = NodePath(".")
 tracks/57/keys = {
 "times": PackedFloat32Array(0.35),
 "values": [{"method": &"notify_hit", "args": [&"battle_skill_0_hit_0"]}]
+}
+tracks/58/type = "value"
+tracks/58/path = NodePath("ActorShadow:animation_frame")
+tracks/58/interp = 0
+tracks/58/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 14, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="Animation" id="awakened_attack_0"]
@@ -12766,6 +12961,15 @@ tracks/63/keys = {
 "times": PackedFloat32Array(0.5),
 "values": [{"method": &"notify_hit", "args": [&"awakened_attack_0_hit_0"]}]
 }
+tracks/64/type = "value"
+tracks/64/path = NodePath("ActorShadow:animation_frame")
+tracks/64/interp = 0
+tracks/64/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.5, 0.55, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_0_20_12"), "transform": Transform2D(1, 0, 0, 1, 25, -6), "material": SubResource("Shadow_Blend4")}], [], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 188, -8), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 186, -11), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 185, -10), "material": SubResource("Shadow_Blend4")}]]
+}
 
 [sub_resource type="Animation" id="awakened_skill_0"]
 resource_name = "action_004_skill"
@@ -13334,6 +13538,15 @@ tracks/63/path = NodePath(".")
 tracks/63/keys = {
 "times": PackedFloat32Array(0.35),
 "values": [{"method": &"notify_hit", "args": [&"awakened_skill_0_hit_0"]}]
+}
+tracks/64/type = "value"
+tracks/64/path = NodePath("ActorShadow:animation_frame")
+tracks/64/interp = 0
+tracks/64/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [[{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 17, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 10, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 11, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 13, -10), "material": SubResource("Shadow_Blend4")}], [{"texture": SubResource("ShadowTexture_0_30_40_20"), "transform": Transform2D(1, 0, 0, 1, 14, -10), "material": SubResource("Shadow_Blend4")}]]
 }
 
 [sub_resource type="AnimationLibrary" id="UnifiedLibrary"]
