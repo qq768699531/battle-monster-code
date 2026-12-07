@@ -50,6 +50,19 @@ class SettlementField extends FieldRuntime:
 		pass
 
 
+class MotionActors extends Node2D:
+	func update_position(_actor: Dictionary) -> void:
+		pass
+
+
+class MotionField extends FieldRuntime:
+	func _sync_actors() -> void:
+		pass
+
+	func _position_camera(_delta: float = 0.0) -> void:
+		pass
+
+
 class IslandStoryBattleField extends SettlementField:
 	func _refresh() -> void:
 		pass
@@ -219,6 +232,13 @@ class CaptureStore extends RefCounted:
 	func save(_slot: int, state: Dictionary) -> int:
 		progress = state.duplicate(true)
 		return OK
+
+
+class StorySlot extends RefCounted:
+	var progress: Dictionary
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
@@ -1831,6 +1851,119 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	var motion: Dictionary = story._motions.values()[0]
 	assert_eq([int(motion.destination.x), int(motion.destination.y)], [14, 5],
 		"保留的是后一条记录的终点")
+
+
+func test_event21_hero_arrives_before_bella_is_placed() -> void:
+	var provider := FixtureProvider.new()
+	provider.events[0] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
+	var scripts: EventScripts = load("res://content/events/event_scripts.tres")
+	provider.events[21] = scripts.scripts[21]
+	var story = _story(provider)
+	story.take_effects()
+	story.progress.eventId = 21
+	story.progress.cursor = 12
+	var hero: Dictionary = story._actor(0)
+	hero.x = 1
+	hero.y = 29
+	story._events.pump()
+	var field := MotionField.new()
+	field.story = story
+	var move_id: int = story._motions.keys()[0]
+	field._motions[move_id] = {"actor": hero, "destination": {"x": 6, "y": 29}, "follow": false}
+	for frame in range(15):
+		field._advance_motions(FramePacing.NATIVE_FRAME_SECONDS)
+		story.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_almost_eq(float(hero.x), 6.0, 0.001, "原版第 16 帧放置贝拉之前主角已到位")
+	assert_true(story._actor(3).is_empty(), "等待结束前不能提前出现贝拉")
+	field._advance_motions(FramePacing.NATIVE_FRAME_SECONDS)
+	story.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq([int(story._actor(3).x), int(story._actor(3).y)], [8, 29])
+	field.free()
+	story.dispose()
+
+
+func test_event21_scene_drives_bella_entrance() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := StorySlot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, 17, Vector2i(1, 29))
+	store.progress.eventId = 21
+	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
+	var field: FieldRuntime = scene.instantiate()
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	var found := false
+	for frame in range(120):
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		if int(field.story.progress.cursor) == 13:
+			found = true
+			break
+	assert_true(found, "真实地图事件须进入主角移动后的 16 帧等待")
+	if found:
+		for frame in range(15):
+			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
+		assert_true(field.story._actor(3).is_empty(), "贝拉尚未被原事件放置")
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		var bella: Dictionary = field.story._actor(3)
+		assert_false(bella.is_empty())
+		if not bella.is_empty():
+			var screen_position: Vector2 = field._world.position + field._point(bella)
+			assert_true(Rect2(Vector2.ZERO, Vector2(400, 240)).has_point(screen_position),
+				"事件首次摆位在本项目当前镜头内")
+		var dialogue_open := false
+		for frame in range(120):
+			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+			if int(field.story.progress.cursor) == 20 and not field.dialogue.is_empty():
+				dialogue_open = true
+				break
+		assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
+		if dialogue_open:
+			var stationary := Vector2(float(bella.x), float(bella.y))
+			for frame in range(20):
+				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+			assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
+			var scripted_walk := false
+			for frame in range(240):
+				if not field.dialogue.is_empty():
+					field.confirm_dialogue()
+				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+				if int(field.story.progress.cursor) == 27 and float(bella.x) < stationary.x:
+					scripted_walk = true
+					break
+			assert_true(scripted_walk, "对白结束后原事件驱动贝拉向左行走")
+
+
+func test_event8_post_battle_exit_uses_npc_speed() -> void:
+	var provider := FixtureProvider.new()
+	provider.events[0] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
+	var scripts: EventScripts = load("res://content/events/event_scripts.tres")
+	provider.events[8] = scripts.scripts[8]
+	var story = _story(provider)
+	story.take_effects()
+	story._instructions._op_place_actor([13, 1226, 0, 0, 0])
+	story.progress.eventId = 8
+	story.progress.cursor = 16
+	story._events.pump()
+	var field := MotionField.new()
+	var actors := MotionActors.new()
+	field._actors = actors
+	field.story = story
+	var member: Dictionary = story._actor(13)
+	var move_id: int = story._motions.keys()[0]
+	field._motions[move_id] = {"actor": member, "destination": {"x": 12, "y": 29}, "follow": false}
+	for frame in range(7):
+		field._advance_motions(FramePacing.NATIVE_FRAME_SECONDS)
+		story.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_almost_eq(float(member.y), 27.75, 0.001, "战后第 7 帧仍在按原版速度离场")
+	assert_false(story._actor(13).is_empty(), "原版第 8 帧删除前人物仍存在")
+	field._advance_motions(FramePacing.NATIVE_FRAME_SECONDS)
+	story.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_true(story._actor(13).is_empty(), "原版明确在第 8 帧删除，不额外延长动作")
+	actors.free()
+	field.free()
+	story.dispose()
 
 
 ## `Evt_stdPROC` case 0xA（`:264-274`）与 `Object_procNEXT`：`p[2]` 原样写进
