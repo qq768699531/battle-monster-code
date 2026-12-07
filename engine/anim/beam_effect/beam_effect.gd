@@ -4,6 +4,8 @@ extends Node2D
 ## 有 ANI 末端色带时，按覆盖方向与色带高度识别最近的连接边，共用其纵向锚点；
 ## 原生光柱可以覆盖末端贴图的一部分，不要求两者边缘恰好重合。
 ## 没有贴图末端的纯程序光柱仍使用原版坐标参数。
+## 资源可用 requires_endcap 将显隐交给端点的动画轨道，避免关键帧边界上
+## 浮点帧索引尚未进位、端点却已关闭时多画一帧；未声明的程序光柱不受影响。
 
 var _rectangles: Array[Dictionary] = []
 
@@ -28,6 +30,8 @@ func present(profiles: Array, origin: Vector2, to_left: bool, viewport_width: fl
 			if distance < attachment_distance:
 				attachment_distance = distance
 				top = cap.position.y
+		if bool(profile.get("requires_endcap", false)) and is_inf(attachment_distance):
+			continue
 		var bottom := top + float(profile.height)
 		for band in range(4):
 			var height := float(profile.bands[band])

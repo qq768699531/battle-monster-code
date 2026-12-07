@@ -420,6 +420,108 @@ func test_body_animation_can_draw_its_own_beam() -> void:
 	assert_gt(fills.size(), 0, "物种 42 的光柱由本体技能第 8 帧发出，不依赖分身")
 
 
+func _soul_warrior_skill(awakened: bool, actor: int) -> Control:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var balls: Array = []
+	for side in range(2):
+		var ball := Battle.make_ball(catalog,
+			[42, 41, -1, 0, 0, int(awakened), 0, 0, -1, -1], side)
+		ball.hp = 100000
+		ball.max_hp = 100000
+		balls.append(ball)
+	var battle = Battle.new([balls[0], {}, {}], [balls[1], {}, {}],
+		func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	view.name = &"LaserBattle"
+	add_child_autofree(view)
+	view.start(battle, null, AssetCatalog)
+	battle.actor = actor
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	var field: Control = $LaserBattle/Field
+	for slot: int in [0, 3]:
+		field._actors[slot].battle_pose.monster.set_manual(true)
+	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	view._run("skill", 3 if actor == 0 else 0)
+	return view
+
+
+func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
+	for awakened: bool in [false, true]:
+		for actor: int in [0, 3]:
+			var view := _soul_warrior_skill(awakened, actor)
+			var field: Control = $LaserBattle/Field
+			var pose = field._actors[actor].battle_pose
+			var beam_frames: Array[int] = []
+			var wave_frames: Array[int] = []
+			var cap_frames: Array[int] = []
+			var hit_frames: Array[int] = []
+			var target := 3 if actor == 0 else 0
+			var hp := int(view.battle.balls[target].hp)
+			for frame in range(41):
+				var seconds := FramePacing.NATIVE_FRAME_SECONDS * (0.5 if frame in [0, 35] else 1.0)
+				pose.monster.advance(seconds)
+				view._action._timeline.advance(seconds)
+				if not pose.beam_effect.rectangles().is_empty():
+					beam_frames.append(frame)
+				if frame >= 31:
+					for sprite: Sprite2D in pose.monster.visible_sprites():
+						if sprite.name == (&"A_Layer017" if awakened else &"B_Layer015"):
+							wave_frames.append(frame)
+						if sprite.name == (&"A_Layer016" if awakened else &"B_Layer014"):
+							cap_frames.append(frame)
+				var after := int(view.battle.balls[target].hp)
+				if after < hp:
+					hit_frames.append(frame)
+				hp = after
+				if frame == 34:
+					pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
+					view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
+					assert_true(pose.beam_effect.rectangles().is_empty(),
+						"端点可见轨道关闭的同一边界就关闭光束，不能等浮点帧索引进位")
+			assert_eq(beam_frames, [8, 9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 31, 32, 33, 34],
+				"前两发不变，第三发只在手波存在期间显示光束")
+			assert_eq(wave_frames, [31, 32, 33, 34], "保留第三发原有手波动画")
+			assert_eq(cap_frames, wave_frames, "第三发端点不能在手波和光束结束后重新闪现")
+			assert_eq(hit_frames, [9, 20, 32], "视觉调整不能改变三次实际伤害时点")
+			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+			assert_eq(view.phase, "position", "完整本体动作结束后仍正常回位")
+			assert_true(pose.beam_effect.rectangles().is_empty(), "自然回位后不残留光束")
+			view.free()
+
+
+func test_soul_warrior_interrupted_skill_clears_beam() -> void:
+	for awakened: bool in [false, true]:
+		for actor: int in [0, 3]:
+			var view := _soul_warrior_skill(awakened, actor)
+			var field: Control = $LaserBattle/Field
+			var pose = field._actors[actor].battle_pose
+			var seconds := FramePacing.NATIVE_FRAME_SECONDS * 32.5
+			pose.monster.advance(seconds)
+			view._action._timeline.advance(seconds)
+			assert_false(pose.beam_effect.rectangles().is_empty(), "第三发发射期间保持可见")
+			view._action.stop()
+			view._state_25()
+			pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 4.0)
+			await get_tree().process_frame
+			assert_true(pose.beam_effect.rectangles().is_empty(), "中断并切待机后不能重新出现光束")
+			assert_eq(pose.monster.playback_state().action, AniAction.Clip.IDLE)
+			view.free()
+
+
+func test_beam_endcap_visibility_is_opt_in() -> void:
+	var beam = preload("res://engine/anim/beam_effect/beam_effect.gd").new()
+	add_child_autofree(beam)
+	var profile: Dictionary = BattleActionProfile.draw_animation_frames(42, AniAction.Clip.SKILL)["34"][0] \
+		.duplicate(true)
+	beam.present([profile], Vector2(200, 100), false, 400)
+	assert_true(beam.rectangles().is_empty(), "要求端点的光柱随端点一起隐藏")
+	profile.erase("requires_endcap")
+	beam.present([profile], Vector2(200, 100), false, 400)
+	assert_false(beam.rectangles().is_empty(), "其他纯程序光柱继续允许没有端点")
+
+
 func test_skill_beams_attach_to_overlapping_endcaps() -> void:
 	var profiles := preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd") \
 		.draw_animation_frames(42, AniAction.Clip.SKILL)
