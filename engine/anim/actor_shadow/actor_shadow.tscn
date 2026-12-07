@@ -2,7 +2,13 @@
 
 [ext_resource type="AtlasTexture" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
 [ext_resource type="Script" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="Multiply"]
+
+[sub_resource type="ShaderMaterial" id="ShadowMaterial"]
+shader = ExtResource("Multiply")
+shader_parameter/native_mode = 20
 
 [node name="ActorShadow" type="Sprite2D"]
+material = SubResource("ShadowMaterial")
 texture = ExtResource("Shadow")
 script = ExtResource("Script")

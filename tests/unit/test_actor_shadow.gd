@@ -3,16 +3,24 @@ extends "res://tests/unit/gut_case.gd"
 const ActorShadow = preload("res://engine/anim/actor_shadow/actor_shadow.gd")
 const SHADOW = preload("res://engine/anim/actor_shadow/actor_shadow.tscn")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const MULTIPLY_SHADER = preload("res://engine/anim/native_blend/native_blend_mul.gdshader")
+const MULTIPLY_MODE := 20
 
 
 func test_shadow_works_as_a_standalone_actor_component() -> void:
 	var shadow := SHADOW.instantiate() as ActorShadow
 	var battle_texture := shadow.texture
+	var material := shadow.material as ShaderMaterial
+	assert_not_null(material)
+	assert_eq(material.shader, MULTIPLY_SHADER)
+	assert_eq(material.get_shader_parameter("native_mode"), MULTIPLY_MODE)
 	shadow.field_mode = true
 	add_child_autofree(shadow)
 	assert_eq(shadow.texture, shadow.field_texture)
+	assert_eq(shadow.material, material)
 	shadow.set_field_mode(false)
 	assert_eq(shadow.texture, battle_texture)
+	assert_eq(shadow.material, material)
 
 
 func test_existing_actors_use_the_shared_shadow() -> void:
