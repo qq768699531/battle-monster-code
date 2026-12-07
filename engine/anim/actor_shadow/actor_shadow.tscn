@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="AtlasTexture" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
+[ext_resource type="Script" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
+
+[node name="ActorShadow" type="Sprite2D"]
+texture = ExtResource("Shadow")
+script = ExtResource("Script")

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdidmat1nfpwh"
-path="res://.godot/imported/c_b_effect.webp-f9d1d2e9fb821000df31f4fe57e7903e.ctex"
+uid="uid://x0gyuxm7ilgo"
+path="res://.godot/imported/field.webp-900d96c54969167b21cd5f27729c7ab1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/actors/hero/c_b_effect/c_b_effect.webp"
-dest_files=["res://.godot/imported/c_b_effect.webp-f9d1d2e9fb821000df31f4fe57e7903e.ctex"]
+source_file="res://engine/anim/actor_shadow/field.webp"
+dest_files=["res://.godot/imported/field.webp-900d96c54969167b21cd5f27729c7ab1.ctex"]
 
 [params]
 

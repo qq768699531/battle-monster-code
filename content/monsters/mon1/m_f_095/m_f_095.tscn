@@ -1,6 +1,6 @@
 [gd_scene format=3]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_f_shadow/c_f_shadow.webp" id="Sheet_hero_c_f_shadow"]
+[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/field.webp" id="Sheet_hero_c_f_shadow"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon1/m_f_095/m_f_095.webp" id="Sheet_mon1_m_f_095"]
 
 

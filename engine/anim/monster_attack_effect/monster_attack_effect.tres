@@ -1,0 +1,47 @@
+[gd_resource type="AnimationLibrary" format=3]
+
+[ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="Sheet"]
+
+[sub_resource type="AtlasTexture" id="Frame0"]
+atlas = ExtResource("Sheet")
+region = Rect2(445, 0, 20, 20)
+
+[sub_resource type="AtlasTexture" id="Frame1"]
+atlas = ExtResource("Sheet")
+region = Rect2(534, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="Frame2"]
+atlas = ExtResource("Sheet")
+region = Rect2(623, 0, 42, 42)
+
+[sub_resource type="AtlasTexture" id="Frame3"]
+atlas = ExtResource("Sheet")
+region = Rect2(712, 0, 44, 44)
+
+[sub_resource type="AtlasTexture" id="Frame4"]
+atlas = ExtResource("Sheet")
+region = Rect2(0, 76, 44, 44)
+
+[sub_resource type="Animation" id="Impact"]
+resource_name = "impact"
+length = 0.25
+step = 0.05
+tracks/0/type = "value"
+tracks/0/path = NodePath("Body/CommonAttackEffect:texture")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
+"update": 1,
+"values": [SubResource("Frame0"), SubResource("Frame1"), SubResource("Frame2"), SubResource("Frame3"), SubResource("Frame4")]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/CommonAttackEffect:visible")
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"update": 1,
+"values": [true, false]
+}
+
+[resource]
+_data = {
+&"impact": SubResource("Impact")
+}

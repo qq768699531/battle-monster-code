@@ -1,9 +1,9 @@
 [gd_scene format=3]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_b_shadow/c_b_shadow.webp" id="Sheet_hero_c_b_shadow"]
+[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_116_1/m_b_116_1.webp" id="Sheet_mon2_m_b_116_1"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_b_effect/c_b_effect.webp" id="Sheet_hero_c_b_effect"]
+[ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="Sheet_hero_c_b_effect"]
 
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]

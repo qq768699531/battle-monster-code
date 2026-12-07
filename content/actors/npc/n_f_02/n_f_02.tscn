@@ -1,14 +1,11 @@
 [gd_scene format=3]
+[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_f_shadow/c_f_shadow.webp" id="Sheet_hero_c_f_shadow"]
 [ext_resource type="Texture2D" path="res://content/actors/npc/n_f_02/n_f_02.webp" id="Sheet_npc_n_f_02"]
 [ext_resource type="Texture2D" path="res://content/actors/hero/c_f_effect/c_f_effect.webp" id="Sheet_hero_c_f_effect"]
 
 
-[sub_resource type="AtlasTexture" id="Atlas_Texture0"]
-atlas = ExtResource("Sheet_hero_c_f_shadow")
-region = Rect2(0, 0, 28, 17)
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_npc_n_f_02")
 region = Rect2(84, 90, 28, 11)
@@ -239,7 +236,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -696,7 +693,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -1153,7 +1150,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -1610,7 +1607,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -2067,7 +2064,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -2524,7 +2521,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -2981,7 +2978,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -3438,7 +3435,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -3895,7 +3892,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -4352,7 +4349,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -4845,7 +4842,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0")]
+"values": [null]
 }
 tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
@@ -5266,7 +5263,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [SubResource("Atlas_Texture43"), SubResource("Atlas_Texture44"), SubResource("Atlas_Texture45"), SubResource("Atlas_Texture43"), SubResource("Atlas_Texture44"), SubResource("Atlas_Texture45"), SubResource("Atlas_Texture46"), SubResource("Atlas_Texture47"), SubResource("Atlas_Texture48"), SubResource("Atlas_Texture46"), SubResource("Atlas_Texture0")]
+"values": [SubResource("Atlas_Texture43"), SubResource("Atlas_Texture44"), SubResource("Atlas_Texture45"), SubResource("Atlas_Texture43"), SubResource("Atlas_Texture44"), SubResource("Atlas_Texture45"), SubResource("Atlas_Texture46"), SubResource("Atlas_Texture47"), SubResource("Atlas_Texture48"), SubResource("Atlas_Texture46"), null]
 }
 tracks/3/type = "value"
 tracks/3/path = NodePath("Layer000:transform")
@@ -5302,7 +5299,7 @@ tracks/6/keys = {
 "times": PackedFloat32Array(0, 0.5),
 "transitions": PackedFloat32Array(1, 1),
 "update": 1,
-"values": [SubResource("Atlas_Texture0"), SubResource("Atlas_Texture1")]
+"values": [null, SubResource("Atlas_Texture1")]
 }
 tracks/7/type = "value"
 tracks/7/path = NodePath("Layer001:transform")
@@ -5712,9 +5709,11 @@ texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
 
+[node name="ActorShadow" parent="." instance=ExtResource("CommonActorShadow")]
+field_mode = true
 [node name="Layer000" type="Sprite2D" parent="."]
 centered = false
-texture = SubResource("Atlas_Texture0")
+texture = null
 transform = Transform2D(1, 0, 0, 1, -14, -8)
 visible = true
 material = SubResource("Blend4")

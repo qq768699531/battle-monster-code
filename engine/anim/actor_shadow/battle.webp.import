@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://x0gyuxm7ilgo"
-path="res://.godot/imported/c_f_shadow.webp-d293c63407c060f1c6f66a716ea1842f.ctex"
+uid="uid://di2hsasxgtj22"
+path="res://.godot/imported/battle.webp-43820e3b31d36848c31c64c73fef3cd0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/actors/hero/c_f_shadow/c_f_shadow.webp"
-dest_files=["res://.godot/imported/c_f_shadow.webp-d293c63407c060f1c6f66a716ea1842f.ctex"]
+source_file="res://engine/anim/actor_shadow/battle.webp"
+dest_files=["res://.godot/imported/battle.webp-43820e3b31d36848c31c64c73fef3cd0.ctex"]
 
 [params]
 

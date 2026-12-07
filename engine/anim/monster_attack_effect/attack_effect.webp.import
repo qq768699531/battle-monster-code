@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://di2hsasxgtj22"
-path="res://.godot/imported/c_b_shadow.webp-a74670ac2391046030dc1f63a9476ce7.ctex"
+uid="uid://cdidmat1nfpwh"
+path="res://.godot/imported/attack_effect.webp-c2daaafe9ea94514790ab4674f3eb847.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/actors/hero/c_b_shadow/c_b_shadow.webp"
-dest_files=["res://.godot/imported/c_b_shadow.webp-a74670ac2391046030dc1f63a9476ce7.ctex"]
+source_file="res://engine/anim/monster_attack_effect/attack_effect.webp"
+dest_files=["res://.godot/imported/attack_effect.webp-c2daaafe9ea94514790ab4674f3eb847.ctex"]
 
 [params]
 
