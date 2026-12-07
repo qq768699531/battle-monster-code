@@ -7,6 +7,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 
 
 class FakeStack extends Control:
@@ -84,6 +85,38 @@ func test_model_adds_the_whole_package_without_payment() -> void:
 	assert_true(bool(result.get("ok", false)), "没接通付款也照常入包")
 	assert_eq(int(progress["inventory"]["7000"]), 6, "整包数量一次写入背包")
 	assert_eq(int(progress["parameter"]["moneyBalance"]), 0, "跳过付款：不扣金币")
+
+
+func test_green_purchase_activates_and_survives_reload() -> void:
+	var before: Dictionary = Story.initial_progress(0, 2)
+	var directory := "user://green-purchase-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.save(0, before), OK)
+	var after: Dictionary = store.load_slot(0).progress
+	var offer := {"id": 7017, "quantity": 1}
+	var result := Menu.buy_network_offer(after, offer)
+	assert_true(result.ok and after.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY])
+	assert_false(after.inventory.has("7017"), "绿色补充剂入手直接生效，不占背包")
+	assert_eq(MenuProgressChange.new(before, AssetCatalog.load_gameplay_catalog()).evaluate(after,
+		{"kind": "network-buy", "item_id": 7017, "count": 1}), after, "真实菜单购买可重放")
+	assert_false(Menu.can_buy_network_offer(after, offer), "生效后不能重复购买")
+	assert_eq(store.save(0, after), OK)
+	var story := Story.new(FixtureWorld.new(), store.load_slot(0).progress, StoryBattle)
+	assert_true(story.progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "权益读档后仍有效")
+	story.dispose()
+	var legacy: Dictionary = before.duplicate(true)
+	legacy.inventory["7017"] = 1
+	assert_eq(store.save(0, legacy), OK)
+	story = Story.new(FixtureWorld.new(), store.load_slot(0).progress, StoryBattle)
+	assert_true(story.progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY])
+	assert_false(story.progress.inventory.has("7017"), "旧版已购未使用道具迁移为权益")
+	assert_eq(store.save(0, story.progress), OK)
+	assert_true(store.load_slot(0).progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY])
+	story.dispose()
+	store.delete_slot(0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
 
 
 ## 背包放不下就整单拒绝，不留半包道具。
@@ -240,6 +273,14 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	assert_eq(int(field.story.progress.inventory.get("7000", 0)), 1, "道具由 Story 入包")
 	assert_eq(stack.messages.size(), 1, "道具入包时直接推送获得提示")
 	assert_true(field.story.take_effects().is_empty(), "获得提示不再排入野外效果队列")
+	menu.operation = {"kind": "network-buy", "item_id": 7017, "count": 1}
+	replay = Menu.replay_operation(field.story.progress, menu.gameplay_catalog, menu.operation)
+	field._menu_progress_changed(replay.progress)
+	assert_true(field.story.progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY],
+		"野外活存档接受绿色商品并立即激活")
+	assert_false(field.story.progress.inventory.has("7017"))
+	assert_eq(stack.messages.back(), "#C5" + AssetCatalog.text_message(Msg.SOURCE, 452).replace("%%", "%"),
+		"入手提示为原版商品说明")
 	field.story.dispose()
 	field.free()
 	menu.free()
@@ -273,6 +314,24 @@ func test_screen_confirm_opens_payment_then_buys() -> void:
 	assert_eq(host.bought.size(), 1)
 	assert_eq(int(host.bought[0]["id"]), int(screen._offers[2]["id"]), "买的是光标那一格")
 	assert_eq(confirm.form(), Box.Form.OK, "付款后换「购买完毕」的确定页")
+
+
+func test_owned_green_offer_shows_native_warning() -> void:
+	var host := FakeHost.new()
+	add_child_autofree(host)
+	var screen: Control = NetworkScene.instantiate()
+	host.add_child(screen)
+	host.story_progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY] = true
+	for index in screen._offers.size():
+		if screen._offers[index].id == 7017:
+			host.selected_network_index = index
+			break
+	screen._confirm()
+	var confirm: Box = screen.get_node("Confirm")
+	assert_true(confirm.visible and confirm.form() == Box.Form.OK, "已拥有时开原版警告框而非付款框")
+	assert_true(host.bought.is_empty())
+
+
 ## 货架上限等于商品数，整页最后一格仍可选。
 func test_offer_grid_capacity_is_the_offer_count() -> void:
 	var host := FakeHost.new()

@@ -151,8 +151,7 @@ var _closed := false
 ## 不是一次性的「帮我打一手」。`Battle_Menu_Auto:52-53` 每帧读它（唯一调用点
 ## `Battle_Menu_mPaint:57`），置 1 时直接替当前行动者选动作，指令菜单因此不再等输入。
 var auto_mode := false
-## 原生 `BattleData + 25`（`BattleCanvas_mKeyPressed:30-36`）：AUTO 开启提示
-## （`Msg.Id.AUTO_BATTLE`）本场只推一次。
+## 原生 `BattleData + 25`：本场是否启用过 AUTO，提示最多一次，结算也读取此标志。
 var _auto_announced := false
 ## AUTO／敌方 AI 的轮盘时序：原生 `Battle_Menu_mPaint` 的子状态 0 先把轮盘入场动画完整播完，
 ## 末尾才调 `Battle_Menu_Auto`；`_auto_pending` 标记「等入场动画结束再选招」，
@@ -570,7 +569,7 @@ func _open_result() -> void:
 	if phase != "result" or battle == null or battle.result != "won" or settlement != null:
 		return
 	settlement = Settlement.new(battle, _progress, _presentation.catalog,
-		battle._random, auto_mode, event_drop)
+		battle._random, _auto_announced, event_drop)
 	if not settlement.configuration_error.is_empty():
 		phase = "settlement_error"
 		_set_note("战斗结算配置错误，无法发放奖励；返回标题后请读取存档。")
@@ -722,7 +721,8 @@ func _touch_command(key: int) -> void:
 		if auto_mode:
 			if not _auto_announced:
 				_auto_announced = true
-				MessageStack.say_record(Msg.Id.AUTO_BATTLE)
+				if Settlement.auto_experience_penalty(_progress.get("parameter", {})) != 0:
+					MessageStack.say_record(Msg.Id.AUTO_BATTLE)
 			# 手操的这一手立刻交给 AUTO；敌方回合与已经在自动选招时不必重开轮盘。
 			if phase in ["command", "target"] and battle.get_manual() and not _auto_pending:
 				_next()

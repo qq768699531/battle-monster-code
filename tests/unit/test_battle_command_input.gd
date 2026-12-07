@@ -13,6 +13,22 @@ const BattleActionScene = preload("res://game/battle/presentation/battle_action/
 const ItemsScene = preload("res://game/battle/combat/items/items.tscn")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+
+class NoticeCapture extends Control:
+	var messages: Array[String] = []
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
+
+
+class ResultCapture extends Control:
+	signal finished
+	signal ready_to_grant
+	func open(_model: RefCounted, _presentation: RefCounted, _progress: Dictionary,
+			_title: int) -> bool:
+		return true
 
 class ClockView extends "res://game/battle/presentation/battle_view/battle_view.gd":
 	var poison_completions := 0
@@ -223,6 +239,51 @@ func test_book_action_toggles_auto_in_battle() -> void:
 	page.press("Book")
 	assert_false(page.auto_mode)
 	page.free()
+
+
+func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
+	var old_stack := MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var base: Dictionary = Story.initial_progress(0, 2)
+	base.monsters = [{"nativeArguments": [49, 50, 0, -1, 0], "level": 50}]
+	base.partyOrder = [0]
+	var bought: Dictionary = base.duplicate(true)
+	assert_true(Menu.buy_network_offer(bought, {"id": 7017, "quantity": 1}).ok)
+	var manual_gain := 0
+	for scenario in ["manual", "auto", "auto_off", "purchased"]:
+		notices.messages.clear()
+		var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+			[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+		model.actor = 0
+		model.result = "won"
+		var page := _target_selection_page(model, ActionsScene.instantiate())
+		var result := ResultCapture.new()
+		result.name = "Result"
+		page.add_child(result)
+		page._progress = bought if scenario == "purchased" else base
+		page._presentation = Presentation.new(AssetCatalog)
+		if scenario != "manual":
+			page.press("Book")
+			if scenario == "auto_off":
+				page.press("Book")
+				page.press("Book")
+				page.press("Book")
+		assert_eq(notices.messages.size(), 1 if scenario in ["auto", "auto_off"] else 0,
+			"未购买提示一次，购买后和手操不提示")
+		if not notices.messages.is_empty():
+			assert_eq(notices.messages[0], AssetCatalog.text_message(Msg.SOURCE, Msg.Id.AUTO_BATTLE))
+		page.phase = "result"
+		page._open_result()
+		var expected := 0 if scenario in ["auto", "auto_off"] else 1
+		if scenario == "manual":
+			manual_gain = page.settlement.rows[0].experience_gain
+		var expected_gain: int = manual_gain if expected == 1 else \
+			manual_gain + int(manual_gain * -40 / 100)
+		assert_eq(page.settlement.rows[0].experience_gain, expected_gain,
+			"结算使用本场曾启用 AUTO 的标志和购买权益")
+	MessageStack.active = old_stack
 
 
 func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> void:

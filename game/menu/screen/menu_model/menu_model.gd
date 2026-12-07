@@ -107,7 +107,7 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 			return str(text.call(441))
 		7:
 			if index == ItemEffect.AUTO_EXPERIENCE_INDEX:
-				return ItemEffect.item_text("auto_experience_description")
+				return str(text.call(452)).replace("%%", "%")
 			if index == ItemEffect.MONSTER_LEVEL_INDEX:
 				return ItemEffect.item_text("monster_level_description")
 			if index == ItemEffect.HERO_LEVEL_INDEX:
@@ -944,13 +944,16 @@ static func native_network_offers() -> Array[Dictionary]:
 	return offers
 
 
-## NET 商店的一单购买（原生 `Menu_NET_*` 的购买流程）：付款阶段尚未接通，先只入包、不扣金币。
+## NET 商店付款尚未接通；绿色补充剂入手即生效，原版禁止重复购买。
 ## 返回 `{"ok": true, "id": …, "count": …}` 或 `{"ok": false, "error": …}`。
 static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictionary:
 	var item_id := int(offer.get("id", 0))
 	var count := int(offer.get("quantity", 0))
 	if item_id <= 0 or count <= 0:
 		return {"ok": false, "error": "NET 商品数据不完整"}
+	if item_id == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) and \
+			progress.get("parameter", {}).get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+		return {"ok": false, "error": "不能再购买了"}
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	if catalog == null:
 		return {"ok": false, "error": "原道具目录未载入"}

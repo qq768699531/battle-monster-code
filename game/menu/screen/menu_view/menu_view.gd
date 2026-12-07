@@ -877,7 +877,7 @@ func discard_quest(quest_id: int) -> bool:
 	return not _progress_change_rejected
 
 
-## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通，先只入包、不扣金币。
+## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通；入手效果由物品规则决定，不扣金币。
 func buy_network_offer(offer: Dictionary) -> bool:
 	var result := Menu.buy_network_offer(story_progress, offer)
 	if not result.get("ok", false):

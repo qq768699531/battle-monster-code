@@ -249,7 +249,7 @@ func _run() -> void:
 		and int(bare_progress.inventory["7021"]) == 1
 		and bare.get("message_id") == Msg.Id.ITEM_PASSIVES_NONE,
 		"group-7 index 21 with no passives reports code 30 and keeps the item")
-	# 第 7 组 16 扣一件并返回码 27；17 是本项目扩展的永久自动战斗经验加成。
+	# 第 7 组 16 扣一件并返回码 27；17 的使用分支兼容旧版误入背包的存档。
 	var mastery_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5}], "partyOrder": [0], "inventory": {"7016": 1},
 		"parameter": {}}

@@ -152,6 +152,12 @@ func _init(provider: Object, state: Dictionary, battle_driver: Script,
 	if not validate_progress(progress, int(progress.get("slot", -1))):
 		push_error("原流程状态损坏/版本不兼容")
 		return
+	# 旧版错误地把已购买的绿色补充剂放入背包；读取时迁为原版入手即生效。
+	for key: Variant in progress.inventory.keys():
+		if str(key).is_valid_int() and int(key) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
+				ItemEffect.AUTO_EXPERIENCE_INDEX):
+			progress.parameter[AUTO_EXPERIENCE_BONUS_KEY] = true
+			progress.inventory.erase(key)
 	for actor: Dictionary in progress["actors"]:
 		if actor["emotion"] != null and not actor.has("emotionRepeats"):
 			_actor_pool._set_emotion(actor, 0, 0)
