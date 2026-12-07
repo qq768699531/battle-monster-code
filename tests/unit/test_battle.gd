@@ -1597,19 +1597,24 @@ func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
 	battle.actor = 3
 	battle.balls[3].species = 106
 	var result: Dictionary = battle.act("skill", 2,
-		{106: {AniAction.Clip.SKILL: 1, AniAction.Clip.CLONE_B: 12, 22: 12, 23: 8}})
+		{106: {AniAction.Clip.SKILL: 12, AniAction.Clip.CLONE_B: 8}})
 	assert_true(result.ok, str(result.get("error", "")))
 	assert_eq(int(result.target), 0, "并行分身的本体始终指向首目标")
 	var hit_counts := [0, 0, 0]
 	var cloned_targets: Array = []
+	var effect_seen := false
 	for step: Dictionary in result.steps:
 		for hit: Dictionary in step.hits:
 			hit_counts[int(hit.target)] += 1
 		for clone: Dictionary in step.get("auxiliary", []):
-			if int(clone.action) == 22 and not cloned_targets.has(int(clone.target)):
+			if int(clone.action) == AniAction.Clip.SKILL and not cloned_targets.has(int(clone.target)):
 				cloned_targets.append(int(clone.target))
+			effect_seen = effect_seen or int(clone.action) == AniAction.Clip.CLONE_B
 	assert_eq(hit_counts, [2, 2, 2], "本体和分身每次命中各自的目标")
 	assert_eq(cloned_targets, [1, 2], "第一目标由本体处理，其余由分身处理")
+	assert_true(effect_seen, "原生动作 23 应映射到 ANI 动作 6")
+	var frames := BattleSpeciesTable.draw_animation_frames(106, AniAction.Clip.CLONE_B)
+	assert_eq(frames["0"][0].height, 3, "分身的首帧携带原生光柱")
 
 
 func test_skill_hit_uses_per_frame_code_for_recoil() -> void:

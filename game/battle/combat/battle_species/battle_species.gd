@@ -133,6 +133,14 @@ static func profile_configuration_error(id: int, profile: Dictionary) -> String:
 	if id < 0 or not profile.get("attack") is Array or \
 			not profile.get("skill") is Array or not profile.get("status") is int:
 		return "Invalid battle profile: %s" % id
+	var animation_actions: Variant = profile.get("animation_actions", {})
+	if not animation_actions is Dictionary:
+		return "Invalid battle animation actions: %s" % id
+	for animation_id: Variant in animation_actions:
+		if not animation_id is String or not animation_id.is_valid_int() or \
+				int(animation_id) < 0 or not animation_actions[animation_id] is int or \
+				animation_actions[animation_id] < 0:
+			return "Invalid battle animation actions: %s" % id
 	for action: String in ["attack", "skill"]:
 		var segments: Array = profile[action]
 		if segments.is_empty():
@@ -182,13 +190,19 @@ static func skill_code(hit: Dictionary) -> int:
 
 
 ## 该物种动作会用到的 ANI 动作号（本体分段与分身动作），供视图预载。
+static func animation_action(species_id: int, animation_id: int, awakened := false) -> int:
+	var actions: Dictionary = record(species_id, awakened).get("animation_actions", {})
+	var key := str(animation_id)
+	return int(actions[key]) if actions.has(key) else AniAction.action_of(animation_id)
+
+
 static func clip_actions(species_id: int, awakened := false) -> Array[int]:
 	var actions: Array[int] = []
 	for skill: bool in [false, true]:
 		for segment: Dictionary in segments(species_id, skill, awakened):
-			_append(actions, AniAction.action_of(int(segment["animation"])))
+			_append(actions, animation_action(species_id, int(segment["animation"]), awakened))
 			for clone: Dictionary in segment["clones"]:
-				_append(actions, AniAction.action_of(int(clone["animation"])))
+				_append(actions, animation_action(species_id, int(clone["animation"]), awakened))
 	return actions
 
 

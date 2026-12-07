@@ -319,7 +319,13 @@ func test_converted_manifest_preserves_all_gameplay_species() -> void:
 					[old.kind, old.attribute_group, old.attribute_entry,
 						old.ability_inputs, old.attribute_inputs, old.portrait_offset],
 					"物种 %d 的玩法数据与原定义一致" % definition.id)
-			assert_eq(definition.battle_profile, profiles.species[definition.id],
+			var profile: Dictionary = definition.battle_profile.duplicate(true)
+			if definition.id == 106:
+				assert_eq(profile.animation_actions, {"21": 4, "22": 4, "23": 6})
+				assert_eq(profile.draw["6"].size(), 7)
+				profile.erase("animation_actions")
+				profile.draw = profiles.species[106].draw
+			assert_eq(profile, profiles.species[definition.id],
 				"物种 %d 保留原版战斗事件" % definition.id)
 	catalog.free()
 

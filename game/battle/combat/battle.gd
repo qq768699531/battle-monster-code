@@ -1573,21 +1573,19 @@ static func _hits_all(segments: Array) -> bool:
 ## 分身的播放计划：全局帧号 = 前面各段帧数之和 + `Object_objCreate` 那一帧。
 ## 返回 `String` 表示缺少该分身动作的帧数。
 func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: int,
-		segment_frames: Dictionary = {}) -> Variant:
+		segment_frames: Dictionary = {}, awakened := false) -> Variant:
 	var plan: Array = []
 	var offset := 0
 	for segment: Dictionary in segments:
-		var clip := AniAction.action_of(int(segment["animation"]))
+		var clip := BattleSpeciesTable.animation_action(animation_species, int(segment["animation"]), awakened)
 		var count := _frame_count(frame_counts, animation_species, clip)
 		if count <= 0:
 			return _frame_count_error(animation_species, clip)
 		for clone: Dictionary in segment["clones"]:
-			var clone_clip := AniAction.action_of(int(clone["animation"]))
+			var clone_clip := BattleSpeciesTable.animation_action(animation_species, int(clone["animation"]), awakened)
 			var frames := _frame_count(frame_counts, animation_species, clone_clip)
 			if frames <= 0:
-				# 原生 ANI 里没有该分身动作（物种 106 播 22／23，而导出只有 0–7），
-				# 分身无法绘制；它的命中已经落在本体那一段里，不重复结算。
-				continue
+				return _frame_count_error(animation_species, clone_clip)
 			plan.append({"start": offset + int(clone["frame"]), "action": clone_clip,
 				"frames": _segment_frame_budget(segment_frames, animation_species, clone_clip, frames),
 				"dash": int(clone["dash"]),
@@ -1675,7 +1673,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var clones: Array = []
 	if action != "guard" and content_hits == null:
 		for segment: Dictionary in segments:
-			var clip := AniAction.action_of(int(segment["animation"]))
+			var clip := BattleSpeciesTable.animation_action(animation_species, int(segment["animation"]), awakened)
 			var count := _frame_count(frame_counts, animation_species, clip)
 			if count <= 0:
 				return {"ok": false, "error": _frame_count_error(species, clip)}
@@ -1692,7 +1690,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				timeline.append({"action": clip, "frame": frame % count, "counter": frame,
 					"looped": frame < last_cycle,
 					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
-		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames)
+		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames, awakened)
 		if plan is String:
 			return {"ok": false, "error": plan}
 		clones = plan

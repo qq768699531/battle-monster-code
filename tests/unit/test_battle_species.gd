@@ -75,6 +75,10 @@ func test_invalid_monster_battle_profile_is_rejected() -> void:
 	assert_eq(BattleSpeciesTable.profile_configuration_error(42,
 		{"attack": [invalid_segment], "skill": [invalid_segment], "status": 0}),
 		"Invalid battle profile: 42", "拒绝缺少必需字段的命中记录")
+	var segment := {"animation": 14, "hits": [], "clones": []}
+	assert_eq(BattleSpeciesTable.profile_configuration_error(42,
+		{"attack": [segment], "skill": [segment], "status": 0, "animation_actions": {"22": -1}}),
+		"Invalid battle animation actions: 42")
 
 
 func test_invalid_awakened_profile_cannot_use_cached_data() -> void:
