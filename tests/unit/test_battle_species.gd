@@ -27,6 +27,38 @@ func test_invalid_skill_configuration_is_reported() -> void:
 	AssetCatalog.battle_species_file = original
 
 
+func test_monster_definition_supplies_battle_profile() -> void:
+	var monsters: Array[MonsterDefinition] = AssetCatalog.load_gameplay_catalog().monsters
+	var monster := MonsterDefinition.new()
+	monster.id = 998
+	var original_path: String = AssetCatalog.battle_species_file
+	BattleSpeciesTable.has(42)
+	var segment := {"animation": 14, "hits": [], "clones": []}
+	monster.battle_profile = {"attack": [segment], "skill": [segment], "status": 17,
+		"skill_target_flags": 65}
+	monsters.append(monster)
+	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
+	assert_true(BattleActionProfile.has(998), "新物种不需要修改集中式战斗表")
+	assert_eq(BattleActionProfile.status(998), 17, "物种定义提供战斗行为")
+	assert_eq(BattleActionProfile.skill_target_flags(1998), 65, "觉醒形态共享物种定义")
+	monsters.erase(monster)
+	AssetCatalog.battle_species_file = original_path
+	BattleSpeciesTable.has(42)
+
+
+func test_invalid_monster_battle_profile_is_rejected() -> void:
+	assert_eq(BattleSpeciesTable.profile_configuration_error(42, {"attack": []}),
+		"Invalid battle profile: 42")
+	assert_eq(BattleSpeciesTable.profile_configuration_error(1000,
+		{"attack": [], "skill": [], "status": 0}), "Invalid battle profile: 1000")
+	assert_eq(BattleSpeciesTable.profile_configuration_error(42,
+		{"attack": [], "skill": [], "status": 0}), "Invalid battle profile: 42")
+	var invalid_segment := {"animation": 14, "hits": [{"frame": 1}], "clones": []}
+	assert_eq(BattleSpeciesTable.profile_configuration_error(42,
+		{"attack": [invalid_segment], "skill": [invalid_segment], "status": 0}),
+		"Invalid battle profile: 42", "拒绝缺少必需字段的命中记录")
+
+
 func test_table_follows_configured_content_path() -> void:
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"

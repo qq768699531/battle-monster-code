@@ -17,3 +17,5 @@ class_name MonsterDefinition
 @export var portrait_offset: Array[Vector2] = []
 ## 野外站立动画（动作 0）的帧数，原生每帧 0.05 秒。
 @export var idle_frames: int
+## 可在物种记录中声明战斗分段；留空时使用原版生成表。
+@export var battle_profile: Dictionary = {}

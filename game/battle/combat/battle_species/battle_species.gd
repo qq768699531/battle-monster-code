@@ -3,8 +3,8 @@ class_name BattleSpeciesTable
 ## 每个战斗物种的动作分段：本体按顺序播哪几段 `animation_id`、每段在哪一帧命中、
 ## 什么时候生成分身、动作音效及技能附带什么状态码。
 ##
-## 数据源是反编译代码（`Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill`／
-## `_procTarget`／`_procDraw`），由解包仓库的 `tools\export_battle_species.py` 生成：
+## 原版数据由解包仓库的 `tools\export_battle_species.py` 生成；物种定义里的非空
+## `battle_profile` 可提供新增物种或替换该物种的完整战斗配置，不需要修改生成表。
 ##
 ##     species = {
 ##       6: {"attack": [segment], "skill": [segment], "status": 0,
@@ -59,7 +59,25 @@ static func table() -> Dictionary:
 		if not error.is_empty():
 			push_error(error)
 			return {}
-		_table_cache = loaded
+		var gameplay := AssetCatalog.load_gameplay_catalog()
+		if gameplay == null:
+			push_error("Gameplay catalog is required for battle species profiles")
+			return {}
+		var combined := BattleSpeciesTable.new()
+		combined.species = loaded.species.duplicate()
+		for monster: MonsterDefinition in gameplay.monsters:
+			if monster.battle_profile.is_empty():
+				continue
+			error = profile_configuration_error(monster.id, monster.battle_profile)
+			if not error.is_empty():
+				push_error(error)
+				return {}
+			combined.species[monster.id] = monster.battle_profile
+		error = combined.skill_configuration_error()
+		if not error.is_empty():
+			push_error(error)
+			return {}
+		_table_cache = combined
 		_cached_path = path
 	return _table_cache.species
 
@@ -96,6 +114,37 @@ func skill_configuration_error() -> String:
 				(not record["skill_target_flags"] is int or \
 				not SKILL_TARGET_FLAGS.has(record["skill_target_flags"])):
 			return "Invalid skill target flags: %s" % id
+	return ""
+
+
+static func profile_configuration_error(id: int, profile: Dictionary) -> String:
+	if id < 0 or id >= VARIANT_OFFSET or not profile.get("attack") is Array or \
+			not profile.get("skill") is Array or not profile.get("status") is int:
+		return "Invalid battle profile: %s" % id
+	for action: String in ["attack", "skill"]:
+		var segments: Array = profile[action]
+		if segments.is_empty():
+			return "Invalid battle profile: %s" % id
+		for segment: Variant in segments:
+			if not segment is Dictionary or not segment.get("animation") is int or \
+					int(segment.animation) < 0 or not segment.get("hits") is Array or \
+					not segment.get("clones") is Array or not segment.get("sounds", []) is Array:
+				return "Invalid battle profile: %s" % id
+			for hit: Variant in segment.hits:
+				if not hit is Dictionary or not hit.get("frame") is int or hit.frame < 0 or \
+						not hit.get("percent") is int or not hit.get("all") is bool or \
+						not hit.get("behind") is bool:
+					return "Invalid battle profile: %s" % id
+			for clone: Variant in segment.clones:
+				if not clone is Dictionary or not clone.get("frame") is int or clone.frame < 0 or \
+						not clone.get("animation") is int or clone.animation < 0 or \
+						not clone.get("dash") is int or not clone.get("dash_addend") is int or \
+						not clone.get("all") is bool:
+					return "Invalid battle profile: %s" % id
+			for sound: Variant in segment.get("sounds", []):
+				if not sound is Dictionary or not sound.get("frame") is int or sound.frame < 0 or \
+						not sound.get("id") is int:
+					return "Invalid battle profile: %s" % id
 	return ""
 
 

@@ -6,12 +6,12 @@ extends RefCounted
 ## （静态工具类，改文件不需要重新导入工程的全局类缓存）。
 ##
 ## 两类数据在这里汇总，其它文件不再直接读表：
-## - `battle-species.tres`（`BattleSpeciesTable`）：动作分段、命中帧、分身及技能配置；
+## - `battle-species.tres` 与物种定义的 `battle_profile`：动作分段、命中帧、分身及技能配置；
 ## - 逐帧位移（“一帧站在哪”）**不在表里**：它已经烤进精灵自己的场景动画
 ##   （`BattleMotion:position` 轨道，见 `MonsterAnimation.motion_frames`）。
 ##
 ## 新增一只精灵时：把场景（原生手写或转换器生成）放好、`core/gameplay` 加一条物种记录；
-## 动作分段仍由解包仓库的 `export_battle_species.py` 生成。本文件与演出层都不用改。
+## 原版动作分段由解包仓库生成；新增物种可在自己的定义中写 `battle_profile`。
 ## 该物种有没有导出过动作分段；没有时整场战斗不开（`battle.support_error()` 的门槛）。
 static func has(species_id: int) -> bool:
 	return BattleSpeciesTable.has(species_id)
