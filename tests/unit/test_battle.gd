@@ -532,6 +532,44 @@ func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
 	assert_eq(battle.turns, 1, "行动结束后才推进回合")
 
 
+func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].species = 68
+	battle.balls[3].sp = 10
+	battle.balls[3].stats[2] = 10000
+	battle.balls[0].hp = 10000
+	battle.balls[0].max_hp = 10000
+	battle.balls[0].stats[3] = 0
+	battle.balls[0].speed = 200
+	var target_hp := int(battle.balls[0].hp)
+	var response: Dictionary = battle.act("skill", 0,
+		{68: MonsterAnimation.frame_counts("mon2/m_b_068_1")}, {}, true)
+	assert_true(response.ok, str(response.get("error", "")))
+
+	var display := battle.presentation_balls()
+	var action: Node = BattleActionScene.instantiate()
+	get_tree().root.add_child(action)
+	action.reset_poses(battle.balls)
+	action.play(response.steps, display, battle.balls, battle.resolve_action_step)
+	var slow_effect_seen := false
+	for index in range(response.steps.size()):
+		if index > 0:
+			action._apply(index)
+		for flash: Dictionary in action.flashes:
+			if int(flash.get("slot", -1)) == 0 and \
+					int(flash.get("action", -1)) == AniAction.Effect.SLOW:
+				slow_effect_seen = true
+		if slow_effect_seen:
+			break
+	assert_eq([int(battle.balls[0].speed), int(battle.balls[0].hp), slow_effect_seen],
+		[170, target_hp, true], "蓝纹鼠技能命中后减速但不造成伤害，并播放减速特效")
+	action.stop()
+	action.free()
+	battle.finish_deferred_action()
+
+
 func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void:
 	var outcomes: Array[int] = [999, 0]
 	var battle := Battle.new(_battle_enemies(), _battle_party(),

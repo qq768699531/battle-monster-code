@@ -32,6 +32,7 @@ enum AnimationId {
 enum Effect {
 	HIT = 0,
 	CRITICAL = 1,
+	SLOW = 16,      ## 状态码 38–40 的减速效果（`Param_dmg2SKILL`）。
 	ITEM_HP = 27,   ## 道具回复 HP（`Battle_Target_mKeyPressed` 的返回码 1／15／16／17）
 	ITEM_SP = 28,   ## 道具回复 SP（返回码 3；HP＋SP 时连着建 28 与 27 两个对象）
 	REVIVE = 29,    ## `Battle_Die_mKeyPressed` 复活时补的 `Param_atkEFFECT(..., 29, ...)`

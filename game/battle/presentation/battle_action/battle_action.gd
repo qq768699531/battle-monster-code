@@ -265,6 +265,9 @@ func _apply_step(step: Dictionary) -> void:
 		if stage == BattleModel.CaptureStage.RESULT and capture.has("effect"):
 			effect = {"target": int(capture.get("target", -1)), "effect": int(capture.effect)}
 	flashes.assign(step.get("flash", []))
+	for hit: Dictionary in step.hits:
+		if int(hit.get("speed_loss", 0)) > 0:
+			flashes.append({"slot": int(hit.target), "action": AniAction.Effect.SLOW})
 
 
 func _apply_hit(hit: Dictionary) -> void:
