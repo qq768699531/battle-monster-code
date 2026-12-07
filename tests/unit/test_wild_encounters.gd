@@ -153,15 +153,17 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 
 ## 缺记录时的降级球不能让 `nickname` 保持 -1：原生 `Ball_stdSet` 对负数
 ## `nickname_code` 写的是 `EFC_mainGetRAND() % 7`，所以落下来的性格必须落在 0..6，
-## 否则 `Battle.make_ball` 的断言在 debug 下直接失败。
+## 否则 `Battle.make_ball` 会报告无效性格。
 func test_unknown_ball_nickname() -> void:
 	var catalog: GameplayData = Fixtures.data({"monsters": [{"id": 24, "attribute_group": 3}]})
 	var species: MonsterDefinition = catalog.monster(24)
 	var roll := func(limit: int) -> int: return limit - 1
 	var unspecified: Dictionary = Wild._unknown_ball(
-		species, 24, 5, Battle.NICKNAME_UNSPECIFIED, roll)
+		species, 24, 5, Battle.NICKNAME_UNSPECIFIED, roll, false)
 	assert_eq(unspecified.nickname, Battle.NICKNAMES.size() - 1,
 		"neither record nor caller supplies a personality: Ball_stdSet rolls rand()%7")
 	var record_personality := Battle.NICKNAMES.size() - 2
-	var recorded: Dictionary = Wild._unknown_ball(species, 24, 5, record_personality, roll)
+	var recorded: Dictionary = Wild._unknown_ball(species, 24, 5, record_personality, roll, true)
 	assert_eq(recorded.nickname, record_personality, "the record's own personality is kept as-is")
+	assert_eq([unspecified.feel_state, recorded.feel_state],
+		[ItemEffect.FeelState.NORMAL, ItemEffect.FeelState.AWAKENED], "降级球保留觉醒状态")
