@@ -72,10 +72,6 @@ static func segments(species_id: int, skill: bool, awakened := false) -> Array:
 	return _record(species_id, awakened).get("skill" if skill else "attack", [])
 
 
-static func draw_frames(species_id: int, action: int, frame: int, awakened := false) -> Array:
-	return draw_animation_frames(species_id, action, awakened).get(str(frame), [])
-
-
 static func draw_animation_frames(species_id: int, action: int, awakened := false) -> Dictionary:
 	var profile := _record(species_id, awakened)
 	var draw: Dictionary = profile.get("draw_awakened", {}) \

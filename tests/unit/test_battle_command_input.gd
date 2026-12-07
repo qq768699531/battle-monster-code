@@ -160,6 +160,20 @@ func _ball(species: int) -> Dictionary:
 	return Battle.make_ball(CATALOG, [species, 50, -1, 0, 0, 0, 0, 0, 64, -1], 0)
 
 
+func _target_selection_page(model: BattleModel, actions: Control) -> TargetSelectionView:
+	var page := TargetSelectionView.new()
+	page.add_child(actions)
+	page.add_child(BattleActionScene.instantiate())
+	for clock_name in ["PoisonPlayer", "ObjectFade"]:
+		var player := AnimationPlayer.new()
+		player.name = clock_name
+		page.add_child(player)
+	add_child_autofree(page)
+	page.battle = model
+	page.phase = "command"
+	return page
+
+
 func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
@@ -183,17 +197,8 @@ func test_manual_command_waits_for_wheel_intro() -> void:
 	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
 	model.actor = 5
-	var page := TargetSelectionView.new()
 	var actions: Control = ActionsScene.instantiate()
-	page.add_child(actions)
-	page.add_child(BattleActionScene.instantiate())
-	for clock_name in ["PoisonPlayer", "ObjectFade"]:
-		var player := AnimationPlayer.new()
-		player.name = clock_name
-		page.add_child(player)
-	add_child_autofree(page)
-	page.battle = model
-	page.phase = "command"
+	var page := _target_selection_page(model, actions)
 	actions.add_button(0, "攻击", Callable())
 	assert_true(actions.is_intro_playing())
 	page._request_command("attack")
@@ -227,17 +232,8 @@ func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> 
 	model.balls[5].sp = model.balls[5].max_sp
 	model.balls[2].hp = 0
 	assert_true(Battle.skill_available(model.balls[5]))
-	var page := TargetSelectionView.new()
 	var actions: Control = ActionsScene.instantiate()
-	page.add_child(actions)
-	page.add_child(BattleActionScene.instantiate())
-	for clock_name in ["PoisonPlayer", "ObjectFade"]:
-		var player := AnimationPlayer.new()
-		player.name = clock_name
-		page.add_child(player)
-	add_child_autofree(page)
-	page.battle = model
-	page.phase = "command"
+	var page := _target_selection_page(model, actions)
 	page.auto_mode = true
 	page._auto_pending = true
 	actions.add_button(0, "攻击", Callable())
@@ -273,17 +269,8 @@ func test_forced_status_remains_automatic_when_auto_is_off() -> void:
 	model.balls[5].sp = model.balls[5].max_sp
 	model.balls[5].statuses[StatusEffect.Code.CHARM] = {"stacks": 1, "remaining": 3}
 	model.balls[5].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
-	var page := TargetSelectionView.new()
 	var actions: Control = ActionsScene.instantiate()
-	page.add_child(actions)
-	page.add_child(BattleActionScene.instantiate())
-	for clock_name in ["PoisonPlayer", "ObjectFade"]:
-		var player := AnimationPlayer.new()
-		player.name = clock_name
-		page.add_child(player)
-	add_child_autofree(page)
-	page.battle = model
-	page.phase = "command"
+	var page := _target_selection_page(model, actions)
 	page.auto_mode = true
 	page._auto_pending = true
 	page.press("Book")
