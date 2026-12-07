@@ -11,6 +11,7 @@ const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
+const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 
 
 class FixtureItemText:
@@ -545,6 +546,83 @@ func test_skill_book_names_use_rarity_colors() -> void:
 		"共用说明中的技能书标题使用品级色")
 	detail.present_id(1000, 1, 0)
 	assert_eq(detail_title.color, ordinary_color, "普通物品恢复原来的名称颜色")
+
+
+func test_passive_upgrade_menu_replay_and_save() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var card_id: int = 1019 + ItemEffect.PASSIVE_UPGRADE_KINDS.find(catalog.monster(49).kind)
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {str(card_id): 2}
+	progress.monsters = [{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		"passiveSlots": [[1, 9], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]},
+		{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		"passiveSlots": [[1, 8], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
+	progress.partyOrder = []
+	var before := progress.duplicate(true)
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	menu.open_selected_item_actions()
+	menu.press("Enter")
+	assert_true(menu.item_target_open, "升级卡从道具菜单进入持有精灵选择窗")
+	assert_false(menu.confirm_item_target(), "第一只精灵的技能已到上限")
+	assert_eq(progress, before, "失败时不能修改菜单副本，避免后续重放失联")
+	menu.selected_party_member_index = 1
+	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
+	var operation: Dictionary = menu.take_progress_operation()
+	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress, operation), progress,
+		"技能升级与道具消耗可由活进度重放")
+	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
+		[[1, 9], 1], "技能升到九级并消耗一张卡")
+	assert_false(menu.confirm_item_target(), "达到上限后不再升级")
+	assert_eq(progress.inventory[str(card_id)], 1, "达到上限不消耗卡")
+	var directory := "user://passive-upgrade-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.save(0, progress), OK, "升级后的进度可写入存档")
+	var loaded: Dictionary = store.load_slot(0).progress
+	assert_eq(loaded.monsters[1].passiveSlots[0], [1, 9], "重新读取保留技能等级")
+	var definition: PassiveDefinition = catalog.passive(1)
+	var ball: Dictionary = Menu.native_member_details(loaded, catalog, 1).ball
+	assert_eq(ball.passives[definition.effect], definition.base + 8 * definition.increment,
+		"重新构造战斗属性时按保存的等级计算被动效果")
+	store.delete_slot(0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
+
+
+func test_passive_upgrade_rejected_commit_is_not_reported_as_success() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var card_id: int = 1019 + ItemEffect.PASSIVE_UPGRADE_KINDS.find(catalog.monster(49).kind)
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {str(card_id): 1}
+	progress.monsters = [{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
+	var live := progress.duplicate(true)
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(progress, catalog, null)
+	menu.selected_tab = MenuModel.Tab.ITEMS
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	menu.open_selected_item_actions()
+	menu.press("Enter")
+	menu.progress_changed.connect(func(_snapshot: Dictionary) -> void:
+		menu.bind(live.duplicate(true), catalog, null)
+		menu.reject_progress_change()
+		menu.notice = "提交被拒绝")
+	assert_false(menu.confirm_item_target(), "宿主拒绝时不能报告升级成功")
+	assert_eq(menu.notice, "提交被拒绝", "保留宿主失败提示")
+	assert_eq([menu.story_progress.monsters[0].passiveSlots[0],
+		menu.story_progress.inventory[str(card_id)]], [[1, 1], 1], "拒绝后恢复技能和卡")
 
 
 func test_skill_book_mix_selects_owned_monster() -> void:
