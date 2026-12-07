@@ -7,6 +7,8 @@ const FIELD_SCENE := preload("res://game/field/runtime/field_runtime/field_runti
 const Story := preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle := preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MessageStack := preload("res://engine/ui/message_stack/message_stack.gd")
+const Fixtures := preload("res://tests/unit/gameplay_fixtures.gd")
+const Wild := preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 
 
 class FixtureResources extends RefCounted:
@@ -18,7 +20,7 @@ class TransitionField extends FieldRuntime:
 	var opened_battle_id := 0
 
 	func _ready() -> void:
-		pass
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 	func _sync_actors() -> void:
 		pass
@@ -228,7 +230,9 @@ func test_confirmation_blocks_underlying_back_button() -> void:
 
 
 func test_ranked_battle_waits_for_transition() -> void:
-	var field := TransitionField.new()
+	var node := FIELD_SCENE.instantiate()
+	node.set_script(TransitionField)
+	var field := node as TransitionField
 	add_child_autofree(field)
 	field._assets = AssetCatalog
 	field._resources = FixtureResources.new()
@@ -253,14 +257,40 @@ func test_ranked_battle_waits_for_transition() -> void:
 
 
 func test_wild_battle_removes_encountered_actor_after_capture() -> void:
-	var field := TransitionField.new()
+	var node := FIELD_SCENE.instantiate()
+	node.set_script(TransitionField)
+	var field := node as TransitionField
 	add_child_autofree(field)
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
-	field.story.progress.actors = [{"id": 0}, {"id": 10024}]
+	field.story.map = {"info": {"monster_spawns": [
+		{"tile_x": 2, "tile_y": 3}, {"tile_x": 8, "tile_y": 9}]}}
+	field.story.encounter_pool = Fixtures.encounter(0, {"pool": [
+		{"species": 49, "weight": 1}]}).pool
+	field.story.progress.actors = [
+		{"id": 0},
+		{"id": 1049, "species": 49, "x": 2, "y": 3, "wild": {"spawn_index": 0}},
+		{"id": 10024, "wild": {"spawn_index": 1}},
+	]
 	field._encounter = {"stage": "capture", "actor": 10024}
 	field._capture_battle_transition()
 	assert_eq(field._encounter.stage, "transition")
-	assert_eq(field.story.progress.actors, [{"id": 0}])
+	assert_eq(field.story.progress.actors.size(), 2)
 	assert_null(field.battle_view)
+	field.story.progress.cursor = 1
+	field._advance_wild_respawns(20.0)
+	assert_eq(field.story.progress.actors.size(), 2, "事件执行期间暂停野怪刷新")
+	field.story.progress.cursor = 0
+	field._advance_wild_respawns(10.0)
+	assert_eq(field.story.progress.actors.size(), 2, "200 帧后仍未刷新")
+	field._advance_wild_respawns(0.05)
+	assert_eq(field.story.progress.actors.size(), 3, "第 201 帧刷新")
+	var spawned: Dictionary = field.story.progress.actors[2]
+	assert_eq([spawned.species, spawned.x, spawned.y, spawned.wild.spawn_index],
+		[49, 8, 9, 1], "使用遭遇池重新抽取物种并回到原出生槽")
+	assert_ne(spawned.id, 1049, "相同物种仍有不同对象 ID")
+	Wild.bind(field.story.progress.actors, field.story.map.info.monster_spawns, AssetCatalog)
+	assert_eq(spawned.wild.home, Vector2(128, 144), "重生后绑定原出生槽而非数组位置")
+	field._advance_wild_respawns(20.0)
+	assert_eq(field.story.progress.actors.size(), 3, "刷新后不能重复生成")
 	field.story.dispose()
 	field.story = null

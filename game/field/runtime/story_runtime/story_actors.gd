@@ -103,23 +103,49 @@ func _prepare_population(target_map: Dictionary) -> Dictionary:
 					actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
 					actor["lastDirection"] = FieldActorState.Facing.DOWN
 			actors.append(actor)
-	var total := 0
-	for entry: EncounterEntry in encounter_pool:
-		total += entry.weight
-	if total > 0:
-		for spawn: Dictionary in target_map["info"].get("monster_spawns", []):
-			var choice: int = _story._roll(total)
-			for entry: EncounterEntry in encounter_pool:
-				choice -= entry.weight
-				if choice < 0:
-					var id := 1000 + entry.species
-					if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
-						id = 10000 + actors.size()
-					var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
-					actor.species = entry.species
-					actors.append(actor)
-					break
+	var spawns: Array = target_map["info"].get("monster_spawns", [])
+	for index in spawns.size():
+		var actor := _make_wild_actor(spawns[index], index, encounter_pool, actors)
+		if not actor.is_empty():
+			actors.append(actor)
 	return {"actors": actors, "encounter_pool": encounter_pool, "encounter_level": encounter_level}
+
+
+## Map_monMAKE 在初次进图与倒计时结束时共用地图遇敌权重。
+func _make_wild_actor(spawn: Dictionary, index: int, pool: Array, actors: Array) -> Dictionary:
+	var total := 0
+	for entry: EncounterEntry in pool:
+		total += entry.weight
+	if total <= 0:
+		return {}
+	var choice: int = _story._roll(total)
+	for entry: EncounterEntry in pool:
+		choice -= entry.weight
+		if choice < 0:
+			var id := 1000 + entry.species
+			if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
+				id = 10000 + index
+				while actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
+					id += 1
+			var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
+			actor.species = entry.species
+			actor.wild = {"spawn_index": index}
+			return actor
+	push_error("野怪遭遇权重无法选择物种")
+	return {}
+
+
+func respawn_wild(index: int) -> bool:
+	var spawns: Array = _story.map.info.get("monster_spawns", [])
+	if index < 0 or index >= spawns.size():
+		push_error("野怪出生槽无效：%d" % index)
+		return false
+	var actor := _make_wild_actor(spawns[index], index, _story.encounter_pool, _story.progress.actors)
+	if actor.is_empty():
+		push_error("野怪刷新失败：遭遇池为空或无有效权重")
+		return false
+	_story.progress.actors.append(actor)
+	return true
 
 
 func _apply_population(population: Dictionary) -> void:

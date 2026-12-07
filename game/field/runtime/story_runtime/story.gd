@@ -496,6 +496,10 @@ func remove_actor(actor_id: int) -> bool:
 	return _actor_pool.remove_actor(actor_id)
 
 
+func respawn_wild(spawn_index: int) -> bool:
+	return _actor_pool.respawn_wild(spawn_index)
+
+
 func restore_downed_monsters() -> int:
 	return _party.restore_downed_monsters()
 

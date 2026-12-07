@@ -295,6 +295,7 @@ var _legacy_time_reported := false
 var messages: Control
 var _followers: Dictionary = {}
 var _encounter: Dictionary = {}
+var _wild_respawns: Dictionary = {}
 ## 战斗 ANI 场景预读队列（identity）。`MonsterAnimation.warm()` 读入该场景并清掉
 ## `resource_local_to_scene`——不预读时首次开战的 `_load_action` 会按「物种 × 动作」各
 ## `instantiate()` 一次，每次实例化都深拷贝整份动画库（实测 6 只的首次开战 ≈0.8 s，
@@ -672,8 +673,23 @@ func advance(delta: float) -> void:
 		_tick_map_harvest()
 		_drain_effects()
 		_chat_view.advance(delta)
+		_advance_wild_respawns(delta)
 		_advance_wild(delta)
 	_refresh()
+
+
+func _advance_wild_respawns(delta: float) -> void:
+	if not dialogue.is_empty() or int(story.progress.cursor) > 0:
+		return
+	for index: int in _wild_respawns.keys():
+		_wild_respawns[index] = float(_wild_respawns[index]) - delta
+		if float(_wild_respawns[index]) <= 0.000000001:
+			if story.respawn_wild(index):
+				_wild_respawns.erase(index)
+				_sync_actors()
+			else:
+				_stop_story_on_error("野怪刷新失败，详见错误日志。")
+				return
 
 
 func _advance_wild(delta: float) -> void:
@@ -737,6 +753,11 @@ func _encounter_captured(image: Image) -> void:
 		return
 	UiWindows.set_background(image)
 	if _encounter.has("actor"):
+		var actor := _actor(int(_encounter.actor))
+		if actor.is_empty() or not actor.has("wild") or not actor.wild.has("spawn_index"):
+			push_error("野怪遇敌缺少出生槽：%d" % int(_encounter.actor))
+			return
+		_wild_respawns[int(actor.wild.spawn_index)] = Wild.RESPAWN_SECONDS
 		story.progress.actors = story.progress.actors.filter(
 			func(actor: Dictionary) -> bool: return int(actor.id) != int(_encounter.actor))
 		_sync_actors()
@@ -832,6 +853,7 @@ func _drain_effects() -> void:
 				# 原生 `Map_summonLOAD` + `Map_summonCREATE`（opcode 0xB 与地图加载）：按当前队伍
 				# 重新建三个跟随对象并摆到主角坐标。
 				_followers.clear()
+				_wild_respawns.clear()
 				_summons_removed = false
 				_sync_actors()
 			"focus":

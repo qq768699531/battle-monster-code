@@ -1,5 +1,8 @@
 extends RefCounted
 ## 野外遭遇：野怪移动/接触判定与遭遇池的纯逻辑。
+## 原生 Game_Ready_Battle_init 为被接触野怪的出生槽创建 200 帧占位对象；
+## Object_procRUN 先检查计数再递减，第 201 帧由 Map_monMAKE 按地图权重重抽物种。
+## 计时只在野外对象池运行且事件步号不大于 0 时推进，战斗使用另一对象池。
 
 const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -10,6 +13,8 @@ const CONTACT_SQUARED := 600.0
 const AGGRO_SQUARED := 4000.0
 const LEASH_SQUARED := 16000.0
 const SPEED := 80.0
+const RESPAWN_FRAMES := 200
+const RESPAWN_SECONDS := FramePacing.NATIVE_FRAME_SECONDS * (RESPAWN_FRAMES + 1)
 
 
 static func bind(actors: Array, spawns: Array, assets: Node) -> void:
@@ -18,7 +23,7 @@ static func bind(actors: Array, spawns: Array, assets: Node) -> void:
 	for actor: Dictionary in actors:
 		if int(actor.id) < 1000:
 			continue
-		if not actor.has("wild"):
+		if not actor.has("wild") or not actor.wild.has("home"):
 			var species := int(actor.get("species", int(actor.id) % 1000))
 			var definition: MonsterDefinition = assets.load_gameplay_catalog().monster(species)
 			if definition == null or definition.idle_frames <= 0:
@@ -26,14 +31,15 @@ static func bind(actors: Array, spawns: Array, assets: Node) -> void:
 				continue
 			var idle_seconds: float = FramePacing.seconds_of_frames(definition.idle_frames)
 			var home := Vector2(actor.x, actor.y) * TILE
-			if index < spawns.size():
-				home = Vector2(spawns[index].tile_x, spawns[index].tile_y) * TILE
+			var spawn_index: int = int(actor.get("wild", {}).get("spawn_index", index))
+			if spawn_index < spawns.size():
+				home = Vector2(spawns[spawn_index].tile_x, spawns[spawn_index].tile_y) * TILE
 			actor.species = species
 			if identities.has(int(actor.id)):
 				actor.id = 10000 + index
 				while identities.has(int(actor.id)):
 					actor.id += 1
-			actor.wild = {"home": home, "target": home, "state": 0,
+			actor.wild = {"spawn_index": spawn_index, "home": home, "target": home, "state": 0,
 				"idle": idle_seconds, "idle_seconds": idle_seconds}
 		identities[int(actor.id)] = true
 		index += 1
