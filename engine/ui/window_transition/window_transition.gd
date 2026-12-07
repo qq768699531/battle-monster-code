@@ -154,6 +154,8 @@ var transition_alpha := 1.0:
 var _player_request := BoxPhase.HIDDEN
 var _player_apply_alpha := true
 var _alpha_owner: CanvasItem
+var _dialog_started := false
+var _dialog_waiting := false
 
 var _normal_rect: Rect2i
 var _current_rect: Rect2
@@ -184,13 +186,16 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		if not is_visible_in_tree() and _player_request > BoxPhase.HIDDEN:
 			_player_request = BoxPhase.HIDDEN
+		if not is_visible_in_tree() and not _dialog_waiting:
+			_dialog_started = false
 		_sync_membership()
 
 
 ## 窗口契约：管理器只认这三个方法，不认具体窗类。
 ## 相位 0／-4 是「一点窗框都不画」，即使节点还可见也不算开着。
 func window_open() -> bool:
-	return is_inside_tree() and is_visible_in_tree() and phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
+	return is_inside_tree() and is_visible_in_tree() and phase != BoxPhase.HIDDEN and \
+		phase != BoxPhase.CLOSED and (kind != BoxKind.BOX2 or _dialog_started)
 
 
 func window_reuses_background() -> bool:
@@ -291,6 +296,8 @@ func advance_transition(delta: float) -> void:
 
 
 func presentation_phase() -> Vector2i:
+	if _dialog_waiting:
+		return Vector2i(BoxPhase.BAR_FADED, _player_request)
 	return Vector2i(phase, _player_request)
 
 
@@ -298,6 +305,19 @@ func presentation_phase() -> Vector2i:
 func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasItem = null) -> float:
 	_player_apply_alpha = apply_alpha
 	_alpha_owner = alpha_owner
+	if kind == BoxKind.BOX2:
+		if state in [BoxPhase.HIDDEN, BoxPhase.CLOSED]:
+			var manager := _window_manager()
+			if manager != null:
+				manager.call("cancel_dialog_open", self)
+			_dialog_started = false
+		elif state > 0 and not _dialog_started:
+			var manager := _window_manager()
+			if manager != null and not bool(manager.call("request_dialog_open", self)):
+				_player_request = state
+				return 1.0
+			_dialog_started = true
+			_sync_membership()
 	if state != _player_request:
 		_player_request = state
 		if state == BoxPhase.BAR_FADED or state == BoxPhase.CLOSING_BODY:
@@ -385,6 +405,11 @@ func set_chrome_visible(value: bool) -> void:
 ## 开窗：先 `show()` 再播开窗。确认框收窗后会 `hide()`（`confirm_box` 的收尾），
 ## 同一颗窗换页重开（逃跑选页 → 结果页）时只播动画不 show 的话，页面会停在隐藏状态。
 func open_window() -> void:
+	if kind == BoxKind.BOX2 and not _dialog_started:
+		var manager := _window_manager()
+		if manager != null and not bool(manager.call("request_dialog_open", self)):
+			return
+		_dialog_started = true
 	show()
 	$AnimationPlayer.process_mode = Node.PROCESS_MODE_DISABLED
 	$AnimationPlayer.play("open")
@@ -408,18 +433,33 @@ static func _window_manager() -> Node:
 
 
 func close_window() -> void:
+	if _dialog_waiting:
+		var manager := _window_manager()
+		if manager != null:
+			manager.call("cancel_dialog_open", self)
+		transition_finished.emit(false)
+		return
 	_resume_transition()
 	$AnimationPlayer.play("close")
 	$AnimationPlayer.advance(0)
 
 
 func is_transitioning() -> bool:
-	return $AnimationPlayer.is_playing()
+	return _dialog_waiting or $AnimationPlayer.is_playing()
+
+
+func set_dialog_waiting(value: bool) -> void:
+	_dialog_waiting = value
 
 
 
 ## 中止开合：把轨道改过的一切落回稳态（相位 4），组件立刻可当作稳态窗用。
 func stop_transition() -> void:
+	if _dialog_waiting:
+		var manager := _window_manager()
+		if manager != null:
+			manager.call("cancel_dialog_open", self)
+		_dialog_started = false
 	_resume_transition()
 	$AnimationPlayer.stop()
 	phase = BoxPhase.STABLE
@@ -506,4 +546,6 @@ func _base_rect() -> Rect2i:
 
 
 func _finished(animation: StringName) -> void:
+	if animation == &"close":
+		_dialog_started = false
 	transition_finished.emit(animation == &"open")

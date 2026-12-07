@@ -20,7 +20,7 @@ func presentation_phase() -> Vector2i:
 
 
 func dismiss() -> void:
-	_box.window.present_player_phase(0)
+	_box.present_player_phase(0)
 	_box.hide()
 	_content_key = ""
 	hide()
@@ -58,4 +58,4 @@ func present(layout: Dictionary, state: int, labels: Array, selected: int) -> vo
 	elif not single:
 		_box.set_selection(selected)
 	_box.show()
-	_box.window.present_player_phase(state)
+	_box.present_player_phase(state)

@@ -2,7 +2,19 @@ extends "res://tests/unit/gut_case.gd"
 
 const BoxScene = preload("res://engine/ui/confirm_box/confirm_box.tscn")
 const Box = preload("res://engine/ui/confirm_box/confirm_box.gd")
+const PromptScene = preload("res://game/field/runtime/box2_prompt/box2_prompt.tscn")
+const Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+
+class InnField extends FieldRuntime:
+	func _refresh() -> void:
+		pass
+
 
 var _box
 
@@ -111,3 +123,148 @@ func test_close_hides_the_window() -> void:
 	_box.close_window()
 	_box.get_node("WindowFrame/AnimationPlayer").advance(1.0)
 	assert_false(_box.visible, "关窗动画播完后隐藏")
+
+
+func test_new_message_waits_for_close_and_reopens() -> void:
+	var transitions: Array[bool] = []
+	var confirmations: Array[bool] = []
+	_box.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
+	_box.confirmed.connect(func() -> void: confirmations.append(true))
+	_box.present_select("第一条", 0)
+	_box.open_window()
+	_box.window.advance_transition(1.0)
+	_box.present_message("第二条")
+	assert_eq(_box.body_text(), "第一条", "收窗结束之前保留原正文")
+	assert_true(_box.is_transitioning(), "切换先播放收窗")
+	_box.accept()
+	assert_true(confirmations.is_empty(), "收窗中不能确认下一条")
+	_box.window.advance_transition(1.0)
+	assert_eq(transitions, [true, false], "下一条开窗之前先回报完整收窗")
+	assert_eq(_box.body_text(), "第二条")
+	assert_true(_box.is_transitioning(), "新正文从开窗动画开始")
+	_box.accept()
+	assert_true(confirmations.is_empty(), "开窗中不能确认")
+	_box.window.advance_transition(1.0)
+	_box.accept()
+	assert_eq(confirmations, [true])
+
+
+func test_pending_replacement_can_be_cancelled_by_close() -> void:
+	_box.present_message("第一条")
+	_box.open_window()
+	_box.window.advance_transition(1.0)
+	_box.present_message("第二条")
+	_box.close_window()
+	_box.window.advance_transition(1.0)
+	assert_false(_box.visible)
+	assert_eq(_box.body_text(), "第一条", "退出时不能重新打开待显示的内容")
+
+
+func test_requests_during_open_and_close_are_serialized() -> void:
+	_box.present_message("第一条")
+	_box.open_window()
+	_box.present_message("第二条")
+	_box.present_message("第三条")
+	assert_eq(_box.body_text(), "第一条")
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第一条", "开窗完成后先收拢")
+	assert_true(_box.is_transitioning())
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第二条")
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第二条", "第二条展开完成后才收拢")
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第三条")
+	_box.window.advance_transition(1.0)
+	assert_false(_box.is_transitioning())
+
+
+func test_neutral_replacement_does_not_change_the_closing_dialog() -> void:
+	_box.present_select("第一条", 0)
+	_box.open_window()
+	_box.window.advance_transition(1.0)
+	_box.present_neutral("第二条")
+	assert_false(_box._neutral)
+	assert_eq(_box.selection(), 0)
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第二条")
+	assert_true(_box._neutral)
+
+
+func test_status_indicator_updates_only_the_current_message() -> void:
+	_box.present_status("正在连接", "-__")
+	_box.open_window()
+	_box.window.advance_transition(1.0)
+	_box.set_status_indicator("_-_")
+	assert_eq(_box.body_text(), "正在连接 _-_")
+	assert_false(_box.is_transitioning())
+
+
+func test_stopped_visible_dialog_still_closes_before_replacement() -> void:
+	_box.present_message("第一条")
+	_box.open_window()
+	_box.stop_transition()
+	_box.present_message("第二条")
+	assert_eq(_box.body_text(), "第一条")
+	assert_true(_box.is_transitioning())
+	_box.window.advance_transition(1.0)
+	assert_eq(_box.body_text(), "第二条")
+
+
+func test_hidden_dialog_cancels_pending_replacement() -> void:
+	_box.present_message("第一条")
+	_box.open_window()
+	_box.window.advance_transition(1.0)
+	_box.present_message("第二条")
+	_box.hide()
+	_box.window.advance_transition(1.0)
+	assert_false(_box.visible)
+	assert_eq(_box.body_text(), "第一条")
+	_box.show()
+	_box.present_message("第三条")
+	assert_eq(_box.body_text(), "第三条")
+
+
+func test_message_prompt_closes_before_showing_next_message() -> void:
+	var prompt: Control = PromptScene.instantiate()
+	add_child_autofree(prompt)
+	var transitions: Array[bool] = []
+	prompt.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
+	prompt.present("正在保存", Prompt.Form.MESSAGE)
+	prompt.open_window()
+	prompt._window.advance_transition(1.0)
+	prompt.present("保存完成", Prompt.Form.OK)
+	assert_eq(prompt.body_text(), "正在保存")
+	assert_true(prompt.is_transitioning())
+	prompt._window.advance_transition(1.0)
+	assert_eq(transitions, [true, false])
+	assert_eq(prompt.body_text(), "保存完成")
+	assert_true(prompt.is_transitioning())
+	prompt._window.advance_transition(1.0)
+
+
+func test_inn_result_is_a_second_animated_dialog() -> void:
+	var field: Node = FieldScene.instantiate()
+	field.set_script(InnField)
+	add_child_autofree(field)
+	field._assets = AssetCatalog
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	assert_true(field._open_inn())
+	var inn: Control = field.inn_view
+	inn.window.advance_transition(1.0)
+	var first: String = inn.body_text()
+	inn.handle_key("Enter")
+	assert_eq(inn.body_text(), first, "旅店确认后先收起第一个框")
+	assert_true(inn.is_transitioning())
+	inn.handle_key("Enter")
+	assert_eq(field.inn_view, inn, "收窗期间不能退出旅店")
+	inn.window.advance_transition(1.0)
+	assert_eq(inn.form(), Box.Form.OK)
+	assert_ne(inn.body_text(), first)
+	assert_true(inn.is_transitioning(), "结果框从开窗动画开始")
+	inn.window.advance_transition(1.0)
+	inn.handle_key("Enter")
+	inn.window.advance_transition(1.0)
+	assert_null(field.inn_view)
+	field.story.dispose()
+	field.story = null

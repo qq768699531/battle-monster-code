@@ -1292,7 +1292,7 @@ func _choose_flee() -> void:
 ## 原生状态 28 DIE（`Battle_Die_init`）：有复活道具先出子状态 3 的「使用%s[%s]复活吗?」，
 ## 没有就出子状态 5 的「使用100元的情报使用费可以复活」；两页的「否／确定」都落到
 ## 子状态 2／6 的「返回主菜单吗?」。整屏先 `Battle_info_Capture()` 拍成模糊半透明底
-## （`$Defeat` 是 WindowTransition，背景层由 `UiWindows` 的窗口栈统一挂），再在这个 Box2 窗口里逐页换文。
+## （`$Defeat` 是 WindowTransition，背景层由 `UiWindows` 的窗口栈统一挂），每条消息均完整收窗后再开窗。
 func _open_defeat() -> void:
 	if phase == "defeat" or _closed:
 		return
@@ -1308,7 +1308,7 @@ func _open_defeat() -> void:
 	_refresh_display()
 
 
-## 换一页：窗口保持开着，只换正文形态（原生状态 28 的子状态切换就是在同一个窗口里换绘制入口）。
+## 换一页：通用确认框先收起上一条，再展开新正文。
 func _show_defeat_page(page: int) -> void:
 	_defeat_page = page
 	match page:
@@ -1391,7 +1391,7 @@ func _defeat_exit(after: String) -> void:
 
 
 func _defeat_transition_finished(opened: bool) -> void:
-	if opened or phase != "defeat" or _closed:
+	if opened or phase != "defeat" or _closed or $Defeat.is_replacing():
 		return
 	$Defeat.hide()
 	var after := _defeat_after_close

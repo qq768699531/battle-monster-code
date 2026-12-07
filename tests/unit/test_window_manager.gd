@@ -116,6 +116,76 @@ func test_a_dialog_stacks_on_the_window() -> void:
 	assert_eq(shade.get_index() + 1, _first.get_index(), "背景层仍压在最底层窗层下面")
 
 
+func test_dialogs_wait_for_the_previous_close_signal() -> void:
+	_first.kind = WindowScript.BoxKind.BOX2
+	_second.kind = WindowScript.BoxKind.BOX2
+	var closed: Array[bool] = []
+	_first.transition_finished.connect(func(opened: bool) -> void:
+		if not opened:
+			closed.append(true))
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	assert_true(_first.is_transitioning(), "旧提示先收窗")
+	assert_false(_second.visible, "旧提示收窗期间新提示不可见")
+	assert_true(_second.is_transitioning(), "等待中的提示不接收输入")
+	_first.advance_transition(1.0)
+	assert_eq(closed, [true], "先发出旧提示的收窗完成信号")
+	await get_tree().process_frame
+	assert_true(_second.visible)
+	assert_true(_second.is_transitioning(), "新提示完整播放开窗动画")
+
+
+func test_dialog_wait_and_cancel_during_open() -> void:
+	_first.kind = WindowScript.BoxKind.BOX2
+	_second.kind = WindowScript.BoxKind.BOX2
+	var third := _window()
+	third.kind = WindowScript.BoxKind.BOX2
+	_open(_first)
+	_open(_second)
+	_open(third)
+	third.close_window()
+	_first.advance_transition(1.0)
+	assert_true(_first.is_transitioning(), "第一扇展开完成后才开始收拢")
+	assert_false(_second.visible)
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(_second.visible)
+	_second.advance_transition(1.0)
+	assert_false(third.visible, "取消的等待窗不能在之后重开")
+
+
+func test_freed_waiting_dialog_does_not_block_the_next() -> void:
+	_first.kind = WindowScript.BoxKind.BOX2
+	_second.kind = WindowScript.BoxKind.BOX2
+	var third := _window()
+	third.kind = WindowScript.BoxKind.BOX2
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_open(third)
+	_second.queue_free()
+	await get_tree().process_frame
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(third.visible)
+	assert_true(third.is_transitioning())
+
+
+func test_stopping_a_waiting_dialog_cancels_its_slot_request() -> void:
+	_first.kind = WindowScript.BoxKind.BOX2
+	_second.kind = WindowScript.BoxKind.BOX2
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_second.stop_transition()
+	_second.hide()
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(_second.visible)
+	assert_false(_second.is_transitioning())
+
+
 ## 窗层会话开始时定格一整帧（原生 `Field_Basic_Capture` → `MapRes.map_scratch_image`）：
 ## 同一会话里的子窗复用这一张，背景层画定格帧而不是实时采样屏幕。
 func test_the_session_freezes_one_frame_for_nested_windows() -> void:

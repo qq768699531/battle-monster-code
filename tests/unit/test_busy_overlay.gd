@@ -8,7 +8,7 @@ const Notice = preload("res://game/prime/network/notice_view/notice_view.tscn")
 
 
 class TimeoutEntry extends Entry:
-	func _render(_paint: Dictionary) -> void:
+	func _present_state(_paint: Dictionary) -> void:
 		pass
 
 
@@ -23,6 +23,12 @@ class ChainedRequestEntry extends TimeoutEntry:
 				_local_service_client.add_child(next_request)
 				_local_service_client._requests[next_request.get_instance_id()] = effect.action
 				_local_service_client._sync_busy()
+
+
+func _settle_busy() -> void:
+	for index in range(5):
+		BusyOverlay._box.window.advance_transition(1.0)
+		await get_tree().process_frame
 
 
 func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
@@ -66,6 +72,7 @@ func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
 	assert_eq(entry._runtime.battle_zone_runtime.page, entry._runtime.battle_zone_runtime.Page.TARGET)
 	assert_eq(entry._runtime.window_state, 1, "回包直接打开目标页面")
 	assert_false(BusyOverlay.is_busy())
+	await _settle_busy()
 	entry.free()
 
 
@@ -96,6 +103,7 @@ func test_market_and_island_transitions_keep_the_network_prompt() -> void:
 		assert_true(BusyOverlay.is_busy(), "新请求仍在途时不能结束提示")
 		entry._on_network_busy_changed(false)
 		assert_false(BusyOverlay.is_busy())
+		await _settle_busy()
 		entry.free()
 
 
@@ -111,6 +119,7 @@ func test_overlapping_tasks_keep_overlay_until_last_completion() -> void:
 	assert_eq(BusyOverlay.message_text(), "连接中...")
 	BusyOverlay.end_task(first)
 	assert_false(BusyOverlay.is_busy())
+	await _settle_busy()
 	assert_false(UiWindows.any_open(), "全部任务结束后不遗留阻塞窗口")
 
 
@@ -128,6 +137,7 @@ func test_busy_blocks_prime_keys_and_restores_focus() -> void:
 	assert_true(entry._handle_prime_key_event(event))
 	assert_eq(entry._runtime._held_key, 0)
 	BusyOverlay.end_task(task)
+	await _settle_busy()
 	assert_eq(get_viewport().gui_get_focus_owner(), button)
 	entry.free()
 
@@ -148,6 +158,7 @@ func test_network_activity_uses_one_global_prompt_and_keeps_errors_on_page() -> 
 	assert_false(message.visible, "页面不重复绘制等待框")
 	entry._on_network_busy_changed(false)
 	assert_false(BusyOverlay.is_busy())
+	await _settle_busy()
 	paint.network_request_pending = false
 	paint.network_result = {"entry_error": true, "payload": {"message": "连接失败"}}
 	message.present(paint)
@@ -178,10 +189,12 @@ func test_timeout_requires_confirmation_and_dismisses_the_underlying_error() -> 
 	assert_false(BusyOverlay.is_busy())
 	assert_true(BusyOverlay.is_active(), "超时后等待结束，但确认前仍阻止底层操作")
 	assert_true(BusyOverlay.message_text().contains("超时"))
+	await _settle_busy()
 	var event := InputEventKey.new()
 	event.physical_keycode = KEY_ENTER
 	event.pressed = true
 	entry._handle_prime_key_event(event)
+	await _settle_busy()
 	assert_false(BusyOverlay.is_active())
 	entry._runtime.window_state = -4
 	entry._runtime.network_runtime.run(entry._runtime)
@@ -196,13 +209,39 @@ func test_pending_confirmation_survives_other_tasks_and_accepts_gamepad_back() -
 	assert_eq(BusyOverlay.message_text(), "保存中...")
 	BusyOverlay.end_task(second)
 	assert_eq(BusyOverlay.message_text(), "网络请求超时。")
+	await _settle_busy()
 	var event := InputEventJoypadButton.new()
 	event.button_index = JOY_BUTTON_B
 	event.pressed = true
 	BusyOverlay.handle_key_event(event)
+	await _settle_busy()
 	assert_false(BusyOverlay.is_active())
 	var third := BusyOverlay.begin_task("连接中...")
 	BusyOverlay.end_task(third, "网络请求超时。")
+	await _settle_busy()
 	event.button_index = JOY_BUTTON_START
 	BusyOverlay.handle_key_event(event)
+	await _settle_busy()
 	assert_false(BusyOverlay.is_active(), "拆分菜单动作后 START 仍能关闭提示")
+
+
+func test_busy_result_closes_status_before_opening_confirmation() -> void:
+	var task := BusyOverlay.begin_task("连接中")
+	var box: Control = BusyOverlay._box
+	box.window.advance_transition(1.0)
+	BusyOverlay.indicator = "__-"
+	assert_true(box.body_text().ends_with("__-"), "等待动画只更新当前框")
+	BusyOverlay.end_task(task, "连接失败")
+	assert_true(box.is_transitioning())
+	assert_true(box.body_text().begins_with("连接中"))
+	assert_true(BusyOverlay.is_active(), "切换期间持续拦截底层输入")
+	box.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_eq(box.body_text(), "连接失败")
+	assert_true(box.is_transitioning())
+	box.window.advance_transition(1.0)
+	box.accept()
+	assert_true(BusyOverlay.is_active(), "确认后仍须完整收窗")
+	box.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(BusyOverlay.is_active())

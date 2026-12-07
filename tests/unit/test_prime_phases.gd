@@ -57,25 +57,43 @@ func test_save_slot_labels_draw_above_both_cards() -> void:
 	assert_eq([names.get_child(0).modulate.a, names.get_child(1).modulate.a], [0.5, 1.0])
 
 
-func test_modal_and_warning_are_independent_and_cancelable() -> void:
+func test_warning_closes_and_restores_the_underlying_modal() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = context.SAVE_SELECT
+	context.slot_substate = 1
 	context.modal_state = 1
-	context.warning_state = 1
-	context.warning_kind = 1
-	context.warning_text = "warning"
-	context.present_view()
-	context.view._dialogs.modal.advance_transition(0.11)
-	context.apply_presentation(context.view.presentation_state())
-	assert_eq(context.modal_state, 3)
-	assert_eq(context.warning_state, 1)
-	context.modal_state = 0
-	context.present_view()
-	context.view._dialogs.modal.advance_transition(0.2)
-	context.apply_presentation(context.view.presentation_state())
+	context.advance_phases(0.2)
+	assert_eq(context.modal_state, 4)
+	context.set_warning(1, "warning")
+	context.tick(0.0)
+	assert_eq(context.modal_state, -1, "警告出现前先完整收起模态框")
+	assert_eq(context.warning_kind, 0)
+	context.advance_phases(0.2)
 	assert_eq(context.modal_state, 0)
-	context.view._dialogs.warning.advance_transition(0.16)
-	context.apply_presentation(context.view.presentation_state())
+	context.tick(0.0)
+	context.advance_phases(0.2)
+	assert_eq(context.warning_state, 4)
+	context._dispatch_key(TouchCode.Key.BACK)
+	context.advance_phases(0.2)
+	context.tick(0.0)
+	context.advance_phases(0.2)
+	assert_eq(context.modal_state, 4, "警告收起后恢复原模态框")
+	assert_eq(context.slot_substate, 1, "保留模态业务状态")
+
+
+func test_warning_requests_are_shown_in_order() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = context.SETTINGS
+	context.set_warning(1, "第一条")
+	context.advance_phases(0.2)
+	context.set_warning(1, "第二条")
+	assert_eq(context.warning_text, "第一条")
+	context.tick(0.0)
+	assert_eq(context.warning_state, -1)
+	context.advance_phases(0.2)
+	context.tick(0.0)
+	assert_eq(context.warning_text, "第二条")
+	context.advance_phases(0.2)
 	assert_eq(context.warning_state, 4)
 
 
@@ -137,6 +155,24 @@ func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> vo
 	assert_eq(regions[1], Rect2i(box._no.get_global_rect()))
 	dialog.present(layout, 4, ["是", "否"], 0)
 	assert_eq(box.selection(), 0)
+
+
+func test_prime_new_dialog_keeps_old_text_until_close() -> void:
+	var dialog: Node2D = DialogMessage.instantiate()
+	add_child_autofree(dialog)
+	var first: Dictionary = dialog.measure(["第一条"], 160)
+	var second: Dictionary = dialog.measure(["第二条"], 160)
+	dialog.present(first, 1, ["是", "否"], 0)
+	dialog.advance_transition(1.0)
+	dialog.present(second, 4, ["确定"], 0)
+	assert_eq(dialog._box.body_text(), "第一条")
+	assert_true(dialog._box.is_transitioning())
+	dialog.present(second, 4, ["确定"], 0)
+	dialog.advance_transition(1.0)
+	assert_eq(dialog._box.body_text(), "第二条")
+	assert_true(dialog._box.is_transitioning())
+	dialog.advance_transition(1.0)
+	assert_eq(dialog.presentation_phase().x, 4)
 
 
 func test_network_error_uses_shared_window_clock_and_button_region() -> void:

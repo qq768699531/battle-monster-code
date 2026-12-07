@@ -1140,7 +1140,7 @@ func _activate_option(index: int) -> void:
 			selected_option_return = 1
 			option_return_accepted = false
 			notice = ""
-			_pages.options.return_window.open_window()
+			_pages.options.open_return()
 	_render_content()
 	if index in [1, 2]:
 		shared_page_requested.emit(12 if index == 1 else 13)

@@ -10,8 +10,8 @@ extends "res://engine/ui/confirm_box/confirm_box.gd"
 ## + `Param_moneySET(-50)`，文案取 fxt 89（`n79 = 79` 是默认值，只有成功才改成 89）；
 ## 之后无条件 `Field_Warp1_mKeyPressed(-16)` 关窗。光标 1（否）不产生任何文案，直接关窗。
 ##
-## 原生把结果文案交给野外信息行（`Game_infoInit`），本场景是自包含页面，所以把同一份
-## 文案换成正文画在同一个窗口里（确定页），按 OK／CLR 关窗。
+## 原生把结果文案交给野外信息行（`Game_infoInit`）；这里结果是独立的确定框，
+## 必须等选择框完整收起后再展开，按 OK／CLR 关窗。
 ##
 ## 窗框、折行、点线与按键摆位与落键都在 `engine/ui/confirm_box`，本页只保留原生出处与休息判定。
 
@@ -83,7 +83,7 @@ func _chosen(accepted: bool) -> void:
 
 
 func _transition_finished(opened: bool) -> void:
-	if opened:
+	if opened or is_replacing():
 		return
 	hide()
 	_closing = false

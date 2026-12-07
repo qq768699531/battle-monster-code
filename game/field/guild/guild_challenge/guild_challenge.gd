@@ -143,6 +143,8 @@ func _open_confirm() -> void:
 	page = Page.CONFIRM
 	choice = Answer.NO
 	_render()
+	$Confirm.present_select(
+		_assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_PROMPT), choice)
 	$Confirm.show()
 	$Confirm.open_window()
 
@@ -209,8 +211,6 @@ func _render() -> void:
 	if not _error.is_empty() and _error != _error_shown:
 		_error_shown = _error
 		MessageStack.say(_error)
-	$Confirm.present_select(
-		_assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_PROMPT), choice)
 
 
 ## 原生 `EX_knlSprintk(s, JC_fxt2Return(56/57), 值)`：记录正文里带 `%d`。

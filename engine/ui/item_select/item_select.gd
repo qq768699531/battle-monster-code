@@ -76,9 +76,9 @@ func present_item(prompt: String, yes: String, no: String, icon: Texture2D, limi
 	_frame_texture = frame_texture
 	_grade_color = grade_color
 	_render_item(icon)
+	_apply_window_size(kind)
 	$Window.present_neutral(prompt)
 	$Window.set_body_alignment(1)
-	_apply_window_size(kind)
 	_render()
 	show()
 	# `Window` 在场景里是 `visible = false`（`confirm_box` 自己不会在 `open_window` 里 show），
@@ -236,9 +236,9 @@ func _render() -> void:
 	# 数量本身用字体（仅这一处；价格、计数仍走原生数字图集）。
 	body.get_node("Quantity").text = str(quantity)
 	if choosing:
-		$Window.present_neutral($Window.body_text())
+		$Window.set_neutral_selection(true)
 	else:
-		$Window.present_select($Window.body_text(), selected)
+		$Window.set_neutral_selection(false, selected)
 	# 是/否可随时鼠标直选；键盘 OK 的两次确认由 `handle_key` 保证。
 	$Window.set_choices_enabled(true)
 	# 原生数量框的提示行是居中；`present_*` 会重造行，所以每次重画后都要再设。

@@ -131,7 +131,7 @@ func _close_page(entry: Node2D) -> void:
 		if entry._runtime.scene == Prime.TITLE:
 			entry._finish_field_page()
 			return
-		entry._render(tick.paint)
+		entry._present_state(tick.paint)
 		entry._prime_view.advance_presentations(0.05)
 		entry._runtime.apply_presentation(entry._prime_view.presentation_state())
 	fail_test("共享页面未在有限帧内关闭")
@@ -140,14 +140,14 @@ func _close_page(entry: Node2D) -> void:
 func _advance_page(entry: Node2D, delta: float) -> void:
 	entry._prime_view.advance_presentations(delta)
 	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 
 
 func _open_friendly_page(entry: Node2D, zone: RefCounted) -> void:
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	_advance_page(entry, 1.0)
 	assert_true(zone.complete(entry._runtime, "battle-friendly", {"entries": []}))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	_advance_page(entry, 1.0)
 
@@ -160,6 +160,18 @@ func _click_selected_market_row(entry: Node2D) -> void:
 			button.button_up.emit()
 			return
 	fail_test("购买行缺少触控命中区")
+
+
+func _settle_busy() -> void:
+	for index in range(5):
+		BusyOverlay._box.window.advance_transition(1.0)
+		await get_tree().process_frame
+
+
+func before_each() -> void:
+	super()
+	if BusyOverlay.is_active() and not BusyOverlay.is_busy():
+		await _settle_busy()
 
 
 func test_network_requests_wait_for_the_current_page_window() -> void:
@@ -186,7 +198,7 @@ func test_network_requests_wait_for_the_current_page_window() -> void:
 				context.network_runtime.mail_runtime.open()
 				context.network_runtime.mail_runtime.selected = 3
 		context.window_state = 4
-		entry._render(context._paint(0.0))
+		entry._present_state(context._paint(0.0))
 		var window: Control = entry._prime_view._presented_window()
 		assert_not_null(window, "%s 页面有通用窗口" % operation)
 		context.key_repeat(TouchCode.Key.OK, 1)
@@ -264,7 +276,7 @@ func test_selecting_network_list_entry_closes_before_request() -> void:
 				context.island_runtime.page = context.island_runtime.Page.FAVORITE
 				context.island_runtime.favorites = [{"id": "01112345678"}]
 		context.window_state = 4
-		entry._render(context._paint(0.0))
+		entry._present_state(context._paint(0.0))
 		context.key_repeat(TouchCode.Key.OK, 1)
 		entry._process(0.0)
 		assert_eq(context.window_state, -1, "%s 选择后先收窗" % operation)
@@ -302,6 +314,7 @@ func test_failed_navigation_request_does_not_close_a_missing_window() -> void:
 			assert_true(context.network_detail)
 		entry._on_network_busy_changed(false)
 		entry.queue_free()
+		await _settle_busy()
 
 
 func test_market_buy_selection_shows_dialog_without_leaving_list() -> void:
@@ -319,7 +332,7 @@ func test_market_buy_selection_shows_dialog_without_leaving_list() -> void:
 	market.listing_rows = [{"id": "aaaaaaaaaaaaaaaa", "seller": "01123456789", "seller_id": "01123456789", "price": 300,
 		"level": 5, "brain_current": 10, "brain_limit": 99}]
 	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 
 	_click_selected_market_row(entry)
 	entry._process(0.016)
@@ -359,7 +372,7 @@ func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
 	entry._field.menu_view._activate_option(1)
 	assert_true(entry._prime_view.is_visible_in_tree(), "野外存在时仍应显示主动打开的设置")
 	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	_advance_page(entry, 0.15)
 	assert_false(entry._prime_view.regions.is_empty(), "设置页保留触控命中区")
 	entry._runtime.key_repeat(TouchCode.Pad.DOWN, 1)
@@ -382,19 +395,19 @@ func test_field_option_help_remains_visible_and_returns_to_menu() -> void:
 	entry._field.menu_view._activate_option(2)
 	assert_true(entry._prime_view.is_visible_in_tree(), "野外存在时仍应显示主动打开的帮助")
 	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	_advance_page(entry, 0.15)
 	_click(Vector2(290, 197))
 	entry._runtime.tick(0.0)
 	assert_eq(entry._runtime.page_scroll, 1, "点击下箭头滚动一行")
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	_click(Vector2(290, 65))
 	entry._runtime.tick(0.0)
 	assert_eq(entry._runtime.page_scroll, 0, "点击上箭头滚回一行")
 	_click(Vector2(305, 120))
 	entry._runtime.tick(0.0)
 	assert_eq(entry._runtime.page_index, 1, "点击角标可翻页一次")
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	_click(Vector2(289, 215))
 	entry._runtime.tick(0.0)
 	assert_lt(entry._runtime.window_state, 0, "点击 BACK 开始关窗")
@@ -415,7 +428,7 @@ func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 	]:
 		entry._runtime.scene = page.scene
 		entry._runtime.window_state = 1
-		entry._render(entry._runtime.tick(0.0).paint)
+		entry._present_state(entry._runtime.tick(0.0).paint)
 		var window: Control = entry._prime_view.get_node(page.path)
 		_advance_page(entry, 0.05)
 		var start: float = window.window_rect().size.y
@@ -432,7 +445,7 @@ func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
 			"开窗完成后显示正文")
 		entry._runtime.window_state = -1
-		entry._render(entry._runtime.tick(0.0).paint)
+		entry._present_state(entry._runtime.tick(0.0).paint)
 		assert_true((entry._prime_view.get_node(page.body) as CanvasItem).visible,
 			"关窗期间正文随窗裁切")
 
@@ -449,12 +462,12 @@ func test_friend_id_accepts_keyboard_input() -> void:
 	_open_friendly_page(entry, zone)
 	await get_tree().process_frame
 	_click(Vector2(160, 194))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
 	assert_false(BusyOverlay.is_active())
 	zone.dispatch(entry._runtime, TouchCode.Key.OK)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	var event := InputEventKey.new()
 	event.keycode = KEY_1
 	event.physical_keycode = KEY_1
@@ -473,19 +486,19 @@ func test_battle_zone_content_follows_notice_window_and_hides_on_return() -> voi
 	entry._runtime.network_menu_open = true
 	var zone: RefCounted = entry._runtime.battle_zone_runtime
 	zone.open(entry._runtime, {"username": "self"})
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	var notice: Node = entry._prime_view._notice
 	var frame: Control = notice.presentation_window()
 	var view: Control = notice._battle_zone
 	frame.advance_transition(0.06)
 	assert_eq(view.statistics_panel.global_position, frame.window_rect().position + Vector2(10, 30))
 	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	assert_true(view.statistics_panel.is_visible_in_tree(), "收窗期间保留战绩正文")
 	_advance_page(entry, 1.0)
 	assert_false(view.statistics_panel.is_visible_in_tree(), "返回网络页时不残留战绩正文")
 	zone.open(entry._runtime, {"username": "self"})
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	assert_true(view.statistics_panel.is_visible_in_tree(), "再次打开战斗区域时正文重新显示")
 
 
@@ -498,11 +511,11 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 		entry._runtime.network_menu_open = true
 		entry._runtime.network_selected = selection
 		entry._runtime.window_state = 1
-		entry._render(entry._runtime.tick(0.0).paint)
+		entry._present_state(entry._runtime.tick(0.0).paint)
 		_advance_page(entry, 1.0)
 		var parent: Control = entry._prime_view._notice.presentation_window()
 		entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-		entry._render(entry._runtime.tick(0.0).paint)
+		entry._present_state(entry._runtime.tick(0.0).paint)
 		assert_true(parent.is_transitioning(), "入口 %d 应先关闭网络菜单" % selection)
 		_advance_page(entry, 0.05)
 		assert_true(parent.is_visible_in_tree(), "收框期间保留父窗口")
@@ -519,7 +532,7 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 			assert_true(entry._runtime.network_request_pending)
 			entry._runtime.complete_network_request(
 				"battle-records" if selection == 0 else "island-entry", 200, {})
-			entry._render(entry._runtime.tick(0.0).paint)
+			entry._present_state(entry._runtime.tick(0.0).paint)
 		if selection == 0:
 			assert_true(entry._runtime.network_battle_zone, "战斗区域复用父页面的窗口")
 			assert_true(parent.is_transitioning(), "同一窗口重新播放开窗动画")
@@ -539,7 +552,7 @@ func test_mail_request_keeps_prompt_until_page_transition_finishes() -> void:
 	var mail: RefCounted = entry._runtime.network_runtime.mail_runtime
 	mail.open()
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	entry._runtime.network_request_pending = true
 	entry._pending_local_action = {"action": "mail-list", "slot": 0}
@@ -559,11 +572,11 @@ func test_network_notice_closes_before_slot_page() -> void:
 	entry._runtime.scene = Prime.NETWORK
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	var parent: Control = entry._prime_view._notice.presentation_window()
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(parent.is_transitioning())
 	assert_false(entry._runtime.network_slot_page)
 	_advance_page(entry, 1.0)
@@ -572,7 +585,7 @@ func test_network_notice_closes_before_slot_page() -> void:
 	_advance_page(entry, 1.0)
 	var slots: Control = entry._prime_view._slots.presentation_window()
 	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(slots.is_transitioning())
 	assert_true(entry._runtime.network_slot_page, "存档槽关窗期间保留旧页面")
 	_advance_page(entry, 1.0)
@@ -587,13 +600,13 @@ func test_network_request_error_opens_after_menu_closes() -> void:
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
 	entry._runtime.network_menu_open = true
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	entry._runtime.complete_network_request("battle-records", 500, {"message": "连接失败"})
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(entry._runtime.network_detail)
 	assert_true(entry._prime_view._notice.presentation_window().is_transitioning(),
 		"请求失败时也须重新打开详情窗口")
@@ -612,7 +625,7 @@ func test_battle_subpage_closes_before_returning_home() -> void:
 	var page: Node = frame.get_parent()
 	var initial_height: float = frame.window_rect().size.y
 	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	assert_true(frame.is_transitioning())
 	frame.advance_transition(0.075)
 	assert_eq(zone.page, zone.Page.FRIENDLY, "收窗完成前保留友谊战界面")
@@ -620,11 +633,11 @@ func test_battle_subpage_closes_before_returning_home() -> void:
 	assert_eq(page._body_clip.global_position, frame.window_rect().position,
 		"正文随通用窗框实时移动")
 	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.page, zone.Page.FRIENDLY)
 	frame.advance_transition(0.1)
 	entry._runtime.apply_presentation(entry._prime_view.presentation_state())
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.page, zone.Page.HOME)
 	assert_eq(entry._runtime.window_state, 1)
 	assert_ne(entry._prime_view._presented_window(), frame, "收窗结束后切回战斗区域窗口")
@@ -639,11 +652,11 @@ func test_battle_challenge_closes_home_before_opening() -> void:
 	entry._runtime.network_menu_open = true
 	var zone: RefCounted = entry._runtime.battle_zone_runtime
 	zone.open(entry._runtime, {"username": "self"})
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	zone.network_battle_selected = 3
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.page, zone.Page.HOME)
 	assert_true(entry._prime_view._presented_window().is_transitioning())
 	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
@@ -662,11 +675,11 @@ func test_market_attribute_window_closes_before_network_prompt() -> void:
 	market.open_market(entry._runtime)
 	market.page = market.Page.BUY_ATTR
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	var attribute_window: Control = entry._prime_view._presented_window()
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(attribute_window.is_transitioning())
 	assert_false(entry._runtime.network_request_pending, "属性窗未收完不能发出请求")
 	_advance_page(entry, 1.0)
@@ -677,7 +690,7 @@ func test_market_attribute_window_closes_before_network_prompt() -> void:
 	assert_eq(entry._runtime.scene, Prime.NETWORK, "等待回包不能退出网络页面")
 	assert_false(attribute_window.is_visible_in_tree())
 	entry._runtime.complete_network_request("market-prices", 200, {"prices": []})
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	entry._on_network_busy_changed(false)
 	assert_eq(market.page, market.Page.BUY_KIND)
 	assert_false(attribute_window.is_visible_in_tree(), "联网提示结束后不能重显属性窗")
@@ -693,20 +706,20 @@ func test_market_attribute_request_failure_opens_error_without_reopening_attribu
 	market.open_market(entry._runtime)
 	market.page = market.Page.BUY_ATTR
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	var attribute_window: Control = entry._prime_view._presented_window()
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	entry._runtime.complete_network_request("market-prices", 500, {"message": "连接失败"})
 	entry._apply_market_results()
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(entry._runtime.network_detail)
 	assert_false(attribute_window.is_visible_in_tree(), "失败详情打开前不能重显属性窗")
 	_advance_page(entry, 1.0)
 	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	assert_false(entry._runtime.network_detail)
 	assert_eq(market.page, market.Page.BUY_ATTR)
@@ -722,19 +735,19 @@ func test_market_error_detail_closes_each_window_before_switching() -> void:
 	var market: Object = entry._runtime.market_runtime
 	market.open_market(entry._runtime)
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	var old_window: Control = entry._prime_view._presented_window()
 	market.pending_error = {"message": "连接失败"}
 	entry._apply_market_results()
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_false(entry._runtime.network_detail)
 	assert_eq(entry._prime_view._presented_window(), old_window)
 	_advance_page(entry, 1.0)
 	assert_true(entry._runtime.network_detail)
 	_advance_page(entry, 1.0)
 	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(entry._runtime.network_detail)
 	_advance_page(entry, 1.0)
 	assert_false(entry._runtime.network_detail)
@@ -751,11 +764,11 @@ func test_island_visit_waits_for_target_window_to_close() -> void:
 	island.open = true
 	island.page = island.Page.TARGET
 	entry._runtime.window_state = 1
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	island.enter_request = {"island_id": "01987654321"}
 	entry._apply_island_results()
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_true(entry.entered.is_empty())
 	assert_eq(island.page, island.Page.TARGET)
 	_advance_page(entry, 1.0)
@@ -776,7 +789,7 @@ func test_favorite_full_id_ok_reaches_entry_request_and_updates_list() -> void:
 	island.page = island.Page.FAVORITE
 	island.my = {"id": "01123456789"}
 	context.window_state = 1
-	entry._render(context._paint(0.0))
+	entry._present_state(context._paint(0.0))
 	_advance_page(entry, 1.0)
 	island.dispatch(context, island.KEY_ADD)
 	var accept := InputEventKey.new()
@@ -822,7 +835,7 @@ func test_favorite_full_id_ok_displays_local_rejection_without_request() -> void
 		island.input_state = IdInput.State.EDITING
 		island.input_text = scenario.id
 		context.window_state = 1
-		entry._render(context._paint(0.0))
+		entry._present_state(context._paint(0.0))
 		_advance_page(entry, 1.0)
 		var event := InputEventKey.new()
 		event.physical_keycode = KEY_ENTER
@@ -846,26 +859,26 @@ func test_friend_number_pad_touch_input() -> void:
 	_open_friendly_page(entry, zone)
 	await get_tree().process_frame
 	_click(Vector2(160, 194))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
 	zone.dispatch(entry._runtime, TouchCode.Key.OK)
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	var digit: Rect2i = TouchNumberPad.digit_rects()[0]
 	_click(Vector2(digit.get_center()))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.friend_name, "1")
 	var keys: Dictionary = BattlePageView.geometry().touch_keys
 	_click(Vector2((keys[TouchCode.Key.BACK] as Rect2i).get_center()))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.friend_name, "", "触控 CLR 退格")
 	for number: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
 		var rect: Rect2i = TouchNumberPad.digit_rects()[number - 1 if number > 0 else 9]
 		_click(Vector2(rect.get_center()))
-		entry._render(entry._runtime.tick(0.0).paint)
+		entry._present_state(entry._runtime.tick(0.0).paint)
 	_click(Vector2((keys[TouchCode.Key.OK] as Rect2i).get_center()))
-	entry._render(entry._runtime.tick(0.0).paint)
+	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.modal_id, 271, "触控 OK 打开添加好友确认")
 	await get_tree().process_frame
 
@@ -885,7 +898,7 @@ func test_field_without_shared_page_keeps_stale_prime_overlay_hidden() -> void:
 	entry._runtime.scene = Prime.NETWORK
 	entry._runtime.modal_state = -1
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	assert_false(entry._prime_view.visible, "普通野外仍压住网络回包遗留的 Prime 收框层")
 
 
@@ -895,13 +908,13 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 	entry._runtime.scene = Prime.NETWORK
 	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
 	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	var notice: Node = entry._prime_view._notice
 	var notice_window: CanvasItem = notice._content.get_parent().get_parent()
 	assert_eq(notice_window.name, &"Frame", "网络提示正文属于窗口，不会进入背景快照")
 	assert_true(notice._body.is_visible_in_tree(), "提示正文在初始网络页显示")
 	entry._runtime.network_menu_open = true
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	assert_false(notice._body.visible, "连接成功后不再显示提示正文")
 	var notice_title: Control = notice.presentation_window().get_node("Bounds/Title")
 	assert_almost_eq(notice_title.get_global_rect().get_center().y,
@@ -910,7 +923,7 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 
 	entry._runtime.scene = Prime.SAVE_SELECT
 	entry._runtime.window_state = 4
-	entry._render(entry._runtime._paint(0.0))
+	entry._present_state(entry._runtime._paint(0.0))
 	var slots: Node = entry._prime_view._slots
 	var slot_window: CanvasItem = slots._content.get_parent().get_parent()
 	assert_eq(slot_window.name, &"Window", "存档页内容与窗框一起排除在背景快照之外")
@@ -963,7 +976,7 @@ func test_network_and_save_background_captures_exclude_window_contents() -> void
 	for scene in [Prime.NETWORK, Prime.SAVE_SELECT]:
 		entry._runtime.scene = scene
 		entry._runtime.window_state = 4
-		entry._render(entry._runtime._paint(0.0))
+		entry._present_state(entry._runtime._paint(0.0))
 		for _frame in 3:
 			await get_tree().process_frame
 		var frozen: Image = UiWindows.background()

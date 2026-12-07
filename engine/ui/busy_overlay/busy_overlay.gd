@@ -5,7 +5,8 @@ extends CanvasLayer
 ## 反编译对照：Prime_Network_mPaint／Online_Unknown_List_mPaint 使用 160 宽 DrawMessage；
 ## Menu_Option_GetStringProc 在正文后按原生帧循环 -__／_-_／__-，场景动画以默认 50ms 一拍。
 ## 等待期间不另加遮罩、按钮或进度条，窗框、正文排版与背景统一复用引擎 Box2 和窗口管理器。
-## end_task 的结果正文非空时，同一窗口切到 DrawOk；结果确认前不把输入交回下面的页面。
+## 状态和结果是独立的窗：旧窗动画结束后才绑定新正文，期间始终阻止下层输入。
+## 只有等待指示属于同一正文的实时更新；确认结束和焦点恢复均等收窗完成。
 
 signal confirmation_closed(task: int)
 
@@ -16,13 +17,17 @@ signal confirmation_closed(task: int)
 var indicator := "-__":
 	set(value):
 		indicator = value
-		if is_node_ready() and is_busy():
+		if is_node_ready() and is_busy() and _current_key == _desired_key():
 			_present_message()
 
 var _tasks: Dictionary[int, String] = {}
 var _confirmations: Array[Dictionary] = []
 var _next_task := 0
 var _previous_focus: WeakRef
+var _current_key := ""
+var _box_open := false
+var _closing := false
+var _closed_confirmations: Array[int] = []
 
 
 ## 提示在后续渲染帧出现；同步重活仍须由调用方分帧调度，不能阻塞主线程。
@@ -35,11 +40,10 @@ func begin_task(message: String) -> int:
 			focus.release_focus()
 	_next_task += 1
 	_tasks[_next_task] = message
-	_refresh()
 	if first:
-		_box.open_window()
 		_activity.play("activity")
 		_activity.advance(0)
+	_refresh()
 	return _next_task
 
 
@@ -67,7 +71,7 @@ func is_busy() -> bool:
 
 
 func is_active() -> bool:
-	return is_busy() or not _confirmations.is_empty()
+	return is_busy() or not _confirmations.is_empty() or _box_open or _closing
 
 
 func message_text() -> String:
@@ -76,21 +80,62 @@ func message_text() -> String:
 	return str(_confirmations[0].message) if not _confirmations.is_empty() else ""
 
 
-func _refresh() -> void:
-	_blocker.visible = is_active()
+func _desired_key() -> String:
 	if is_busy():
-		_present_message()
-	else:
+		return "task:%d" % int(_tasks.keys().back())
+	if not _confirmations.is_empty():
+		return "confirmation:%d" % int(_confirmations[0].task)
+	return ""
+
+
+func _refresh() -> void:
+	var desired := _desired_key()
+	if not is_busy():
 		_activity.stop()
-		if not _confirmations.is_empty():
-			_box.present_message(message_text())
-			_box.stop_transition()
-		else:
-			_restore_focus()
+	_blocker.visible = not desired.is_empty() or _box_open or _closing
+	if _closing:
+		return
+	if _box_open:
+		if desired == _current_key:
+			if is_busy():
+				_present_message()
+			return
+		if not _box.is_transitioning():
+			_closing = true
+			_box.close_window()
+		return
+	if desired.is_empty():
+		_restore_focus()
+		return
+	_current_key = desired
+	if is_busy():
+		_box.present_status(message_text(), indicator)
+	else:
+		_box.present_message(message_text())
+	_box_open = true
+	_box.open_window()
 
 
 func _present_message() -> void:
-	_box.present_status("%s %s" % [message_text(), indicator])
+	_box.set_status_indicator(indicator)
+
+
+func _on_box_transition_finished(opened: bool) -> void:
+	if opened:
+		_refresh.call_deferred()
+	else:
+		_box_open = false
+		_current_key = ""
+		_finish_close.call_deferred()
+
+
+func _finish_close() -> void:
+	_closing = false
+	var completed := _closed_confirmations.duplicate()
+	_closed_confirmations.clear()
+	for task: int in completed:
+		confirmation_closed.emit(task)
+	_refresh()
 
 
 ## 宿主的 _input 可能先于 autoload 执行，必须先交这里处理，不能直接吞掉确认键。
@@ -108,8 +153,8 @@ func _on_confirmed() -> void:
 	if is_busy() or _confirmations.is_empty():
 		return
 	var result: Dictionary = _confirmations.pop_front()
+	_closed_confirmations.append(int(result.task))
 	_refresh()
-	confirmation_closed.emit(int(result.task))
 
 
 func _input(event: InputEvent) -> void:

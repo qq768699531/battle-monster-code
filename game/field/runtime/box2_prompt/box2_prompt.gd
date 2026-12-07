@@ -10,11 +10,14 @@ extends Control
 ## 两者正文都画在窗口 `(x + 8, y + 11)`、按 `宽度 − 16` 折行（`DrawMessage:22-35`、`DrawOk:37-63`）；
 ## 窗高只在 `components/confirm_layout.gd` 里算一份，本组件不写死高度，也不新增计时：
 ## `transition_finished` 来自开合动画本身，调用方等它回报 `opened` 之后才写盘或换文。
+## `present` 请求独立消息；已有窗时等待完整收窗及结束信号后再绑定正文并重新开窗。
+## 显式关闭取消尚未显示的请求；同一消息内部的更新不使用此接口。
 
 signal confirmed
 signal transition_finished(opened: bool)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
+const DialogSequence = preload("res://engine/ui/dialog_sequence/dialog_sequence.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 
@@ -47,6 +50,7 @@ enum Form {
 
 var _form := Form.MESSAGE
 var _body := ""
+var _sequence: DialogSequence
 
 
 func _enter_tree() -> void:
@@ -54,15 +58,16 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	_sequence = DialogSequence.new(self, _window, _apply_presentation, transition_finished.emit)
 	_window.set_content($Body)
 
 
 func open_window() -> void:
-	_window.open_window()
+	_sequence.open()
 
 
 func close_window() -> void:
-	_window.close_window()
+	_sequence.close()
 
 
 func is_transitioning() -> bool:
@@ -70,13 +75,16 @@ func is_transitioning() -> bool:
 
 
 func _transition_finished(opened: bool) -> void:
-	transition_finished.emit(opened)
+	_sequence.transition_finished(opened)
 
 
-## 换文／换绘制入口：窗口保持当前相位，只按新的折行数重算窗高与正文。
-## 原生层 1→2→3 就是这样在同一个窗口里换绘制入口，不重开。
+func is_replacing() -> bool:
+	return _sequence.replacing()
+
+
+## 显示一条独立消息；当前窗存在时先完整关闭。
 func present(text: String, form: Form) -> void:
-	_present(text, form, width)
+	_request_presentation(text, form, width)
 
 
 ## 按实测正文宽撑开的入口：原生 Box2 的窗宽是各页绘制入口的立即数（`Menu_Option_mPaint` 与
@@ -85,7 +93,15 @@ func present(text: String, form: Form) -> void:
 ## 用它把整句放进同一个框：窗宽取实测正文宽加左右留白，夹在原生窗宽与
 ## `ConfirmLayout.FIT_MAX_WIDTH` 之间，再按该宽度折行定高。
 func present_fitted(text: String, form: Form) -> void:
-	_present(text, form, _fitted_width(text))
+	_request_presentation(text, form, _fitted_width(text))
+
+
+func _request_presentation(text: String, form: Form, box_width: int) -> void:
+	_sequence.present({"text": text, "form": form, "width": box_width})
+
+
+func _apply_presentation(content: Dictionary) -> void:
+	_present(String(content.text), int(content.form), int(content.width))
 
 
 ## 实测正文宽：`NativeTextLayout` 的可见正文（颜色标记零宽）加正文左右留白。

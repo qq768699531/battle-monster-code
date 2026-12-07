@@ -18,7 +18,7 @@ func set_notice(target: int, notice: Dictionary) -> void:
 func _dispatch_notice_key(context: RefCounted, key: int) -> void:
 	if context.modal_state != 0:
 		# 关闭相位仍归通用 Box2 播放器；重复落键不能把 −2/−3 写回 −1 重播。
-		if context.modal_state not in [2, 3, 4]:
+		if context.modal_state != 4:
 			return
 		if key == TouchCode.Key.BACK or (key == TouchCode.Key.OK and context.modal_selection == 1):
 			context.modal_state = -1

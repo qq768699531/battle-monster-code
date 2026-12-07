@@ -183,6 +183,8 @@ var _warning_request := 0
 var _window_request_pending := false
 var _modal_request_pending := false
 var _warning_request_pending := false
+## 警告暂借提示槽时保留底下模态的业务状态；模态收完后暂停，警告结束再重新展开。
+var _modal_suspended := false
 ## 只消费页面播放器的状态；未交给页面的新播放请求不能被旧状态覆盖。
 func apply_presentation(state: Dictionary) -> void:
 	if state.has("window"):
@@ -193,7 +195,7 @@ func apply_presentation(state: Dictionary) -> void:
 	if state.has("modal"):
 		var sample: Vector2i = state.modal
 		if not _modal_request_pending or _modal_request == sample.y:
-			_modal_state = sample.x
+			_modal_state = 0 if _modal_suspended and sample.x == -4 else sample.x
 			_modal_request_pending = false
 	if state.has("warning"):
 		var sample: Vector2i = state.warning

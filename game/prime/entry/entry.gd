@@ -282,7 +282,7 @@ func _process(delta: float) -> void:
 			_finish_field_page()
 			return
 		Engine.time_scale = _launch_time_scale * _runtime.speed_scale()
-	_render(tick.paint)
+	_present_state(tick.paint)
 
 
 func _finish_network_transition() -> void:
@@ -470,6 +470,11 @@ func _load_prime_pages() -> void:
 			pages.append({"title": records[index].text, "lines": lines,
 				"title_line": title_layout.lines[0], "rich_lines": body_layout.lines})
 		_runtime.set_pages(target, pages)
+
+
+func _present_state(paint: Dictionary) -> void:
+	_prime_view.sync_dialogs(paint)
+	_render(paint)
 
 
 func _render(paint: Dictionary) -> void:
@@ -694,7 +699,7 @@ func _on_network_timeout_confirmed(task: int) -> void:
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_detail:
 		_runtime.network_runtime.dismiss_result(_runtime)
 		if _prime_view_configured:
-			_render(_runtime._paint(0.0))
+			_present_state(_runtime._paint(0.0))
 
 
 func _begin_local_service_action(action: Dictionary) -> void:
@@ -1539,7 +1544,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if not effects.is_empty():
 			_apply_effects(effects)
 		var paint := _runtime._paint(0.0)
-		_render(paint)
+		_present_state(paint)
 
 
 ## 奖励与领取标记同一笔写盘；失败保留原奖项，不重抽、不丢弃，也不提前显示已获得。
@@ -2118,7 +2123,7 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	_runtime._clear_input()
 	if not error.is_empty():
 		_runtime.set_warning(1, error)
-		_render(_runtime._paint(0.0))
+		_present_state(_runtime._paint(0.0))
 		return
 	_battle_recovering = true
 	_battle_live_report = true
@@ -2126,7 +2131,7 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	_pending_local_action = {"action": "battle-recovery", "slot": slot}
 	_runtime.network_request_pending = true
 	_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
-	_render(_runtime._paint(0.0))
+	_present_state(_runtime._paint(0.0))
 
 
 func _send_market_transaction() -> void:
@@ -2327,7 +2332,7 @@ func _open_field_page(page: int) -> void:
 		# 游戏内 OPTION 的环境设定：`EFC_mainTouchSTYLE` 对 `MENU_STATE_OPTION` 的层 4 返回 35，
 		# 底部只有半透明摇杆 + OK/CLR（没有窗口内图标）。
 		_runtime.settings_touch_style = TouchControls.Style.PAD_KEYS
-	_render(_runtime._paint(0.0))
+	_present_state(_runtime._paint(0.0))
 
 
 func _finish_field_page() -> void:
@@ -2363,7 +2368,7 @@ func _return_to_title() -> void:
 	_runtime.title_runtime.skip_menu_entrance()
 	_play_title_music()
 	_refresh_slots()
-	_render(_runtime._paint(0.0))
+	_present_state(_runtime._paint(0.0))
 	queue_redraw()
 
 

@@ -134,7 +134,7 @@ func _leave_zone(context: RefCounted) -> void:
 
 
 func dispatch_modal(context: RefCounted, key: int) -> void:
-	if context.modal_state not in [2, 3, 4]:
+	if context.modal_state != 4:
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		context.modal_selection = 1 - int(context.modal_selection)

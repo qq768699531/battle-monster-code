@@ -275,7 +275,7 @@ func _open_modal(context: RefCounted, action: ModalAction) -> void:
 
 
 func dispatch_modal(context: RefCounted, key: int) -> void:
-	if context.modal_state not in [2, 3, 4]:
+	if context.modal_state != 4:
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		context.modal_selection = 1 - int(context.modal_selection)
