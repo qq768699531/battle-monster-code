@@ -166,7 +166,9 @@ func _op_free_resource(_p: Array) -> bool:
 	return true
 
 
-## 0x07 `Op.PLACE_ACTOR`：放置／重置演员，写格子位置、朝向、动作，并为 0 号同步主角坐标。
+## 0x07 `Op.PLACE_ACTOR`：放置／重置演员，写格子位置、朝向、动作，并为 0 号同步主角瓦片。
+## 坐标参数为 0 时保留演员的连续位置；中断脚本走位也可能停在格内，
+## player 与野外 `_follow_walk_tile()` 一样向下取整，不能把插值坐标写入整数瓦片字段。
 func _op_place_actor(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	var point := _tile_point(p[1])
@@ -186,7 +188,7 @@ func _op_place_actor(p: Array) -> bool:
 	actor["action"] = FieldActorState.Action.IDLE
 	actor.erase("animationEndMode")
 	if id == 0:
-		s["player"] = {"x": actor["x"], "y": actor["y"]}
+		s["player"] = {"x": floori(float(actor["x"])), "y": floori(float(actor["y"]))}
 	_story._actor_pool._actors()
 	return true
 

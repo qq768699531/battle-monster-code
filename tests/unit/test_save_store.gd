@@ -172,3 +172,28 @@ func test_backup_failure_does_not_replace_primary() -> void:
 	assert_ne(store.save(0, changed), OK)
 	assert_eq(store.load_slot(0).progress, original)
 	_cleanup(directory)
+
+
+func test_stopped_story_walk_saves_immediately_and_failed_write_keeps_it() -> void:
+	var directory := "user://story-stop-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var progress := Story.initial_progress(0, 0)
+	progress.eventId = 10
+	var story := Story.new(null, progress, StoryBattle)
+	story.progress.actors[0].x = 16.0
+	story.progress.actors[0].y = 6.99999761581421
+	story._instructions._op_place_actor([0, 0, 1, 0, 0])
+	var snapshot: Dictionary = story.stable_state()
+	assert_eq(store.save(0, snapshot), OK, "剧情刚交还控制权时即可写入")
+	assert_eq(store.load_slot(0).progress, snapshot, "首次保存可完整读回")
+	story._instructions._op_place_actor([0, 1809, 1, 0, 0])
+	assert_eq(store.save(0, story.stable_state()), OK, "后续正常保存仍可写入")
+	var committed: Dictionary = store.load_slot(0).progress
+	DirAccess.make_dir_recursive_absolute(store.slot_path(0) + ".pending")
+	story.progress.quest += 1
+	assert_ne(store.save(0, story.stable_state()), OK, "写入失败必须报错")
+	assert_eq(store.load_slot(0).progress, committed, "失败不覆盖上一次有效进度")
+	story.dispose()
+	_cleanup(directory)
