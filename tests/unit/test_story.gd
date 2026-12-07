@@ -221,6 +221,13 @@ class CaptureStore extends RefCounted:
 		return OK
 
 
+class StorySlot extends RefCounted:
+	var progress: Dictionary
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+
 func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
 	return {"opcode": opcode, "params": params}
 
@@ -1856,6 +1863,66 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	var motion: Dictionary = story._motions.values()[0]
 	assert_eq([int(motion.destination.x), int(motion.destination.y)], [14, 5],
 		"保留的是后一条记录的终点")
+
+
+func test_event21_scene_drives_bella_entrance() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := StorySlot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, 17, Vector2i(1, 29))
+	store.progress.eventId = 21
+	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
+	var field: FieldRuntime = scene.instantiate()
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	var found := false
+	for frame in range(120):
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		if int(field.story.progress.cursor) == 13:
+			found = true
+			break
+	assert_true(found, "真实地图事件须进入主角移动后的 16 帧等待")
+	if found:
+		for frame in range(15):
+			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
+		assert_true(field.story._actor(3).is_empty(), "贝拉尚未被原事件放置")
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		var bella: Dictionary = field.story._actor(3)
+		assert_false(bella.is_empty())
+		if not bella.is_empty():
+			var screen_position: Vector2 = field._world.position + field._point(bella)
+			assert_true(Rect2(Vector2.ZERO, Vector2(400, 240)).has_point(screen_position),
+				"事件首次摆位在本项目当前镜头内")
+		var dialogue_open := false
+		for frame in range(120):
+			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+			if int(field.story.progress.cursor) == 20 and not field.dialogue.is_empty():
+				dialogue_open = true
+				break
+		assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
+		if dialogue_open:
+			var stationary := Vector2(float(bella.x), float(bella.y))
+			for frame in range(20):
+				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+			assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
+			var scripted_walk := false
+			for frame in range(240):
+				if not field.dialogue.is_empty():
+					field.confirm_dialogue()
+				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+				if int(field.story.progress.cursor) == 27 and float(bella.x) < stationary.x:
+					scripted_walk = true
+					break
+			assert_true(scripted_walk, "对白结束后原事件驱动贝拉向左行走")
+			if scripted_walk:
+				for frame in range(3):
+					field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+				assert_almost_eq(float(bella.x), 7.0, 0.001, "NPC 四帧走完一格")
+				assert_false(field.story._actor(3).is_empty())
+				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+				assert_true(field.story._actor(3).is_empty(), "原事件第 5 帧才删除贝拉")
 
 
 ## `Evt_stdPROC` case 0xA（`:264-274`）与 `Object_procNEXT`：`p[2]` 原样写进

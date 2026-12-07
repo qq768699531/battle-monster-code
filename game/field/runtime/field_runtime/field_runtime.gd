@@ -67,7 +67,10 @@ const TILE := 16.0
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
 const RUN_SPEED := 10.0
-const SCRIPT_MOVE_SPEED := 4.0
+## `Field_Hero_procCurr`／`Field_Npc_procCurr`／`Field_Monster_procCurr` 调用
+## `Field_procCurr` 时分别传 6／4 px 每原生帧；坐标以格为单位。
+const SCRIPT_HERO_SPEED := 6.0 / TILE / FramePacing.NATIVE_FRAME_SECONDS
+const SCRIPT_OTHER_SPEED := 4.0 / TILE / FramePacing.NATIVE_FRAME_SECONDS
 ## 原生 `Field_Basic_mRun` 每帧调一次 `Map_posFOCUS`，所以镜头推进与跟随
 ## 收敛都以一帧为步长；移植侧一帧按 50ms 基准间隔（`EFC_thrSPEED` 的档位）算。
 const CAMERA_FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
@@ -1103,7 +1106,8 @@ func _advance_motions(delta: float) -> float:
 			continue
 		var current := Vector2(actor.x, actor.y)
 		var destination := Vector2(motion.destination.x, motion.destination.y)
-		var next := current.move_toward(destination, SCRIPT_MOVE_SPEED * delta)
+		var speed := SCRIPT_HERO_SPEED if int(actor.id) == 0 else SCRIPT_OTHER_SPEED
+		var next := current.move_toward(destination, speed * delta)
 		actor.x = next.x
 		actor.y = next.y
 		if int(actor.id) == 0:
