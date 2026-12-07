@@ -5,6 +5,8 @@ extends Control
 ## `Content`、`Bounds/Body`、`Bounds/Footer`、`Bounds/Interior` 的显隐挂在 `open`／`close` 动画轨道上，
 ## 相位 1／2 是条形，3 是展开过冲，4 是稳态。开合时保留窗框、标题、正文和页脚，
 ## 并裁切到当前窗口矩形；几何与透明度在相位间用对称正弦缓动，关闭时逆向播放。
+## 开窗先应用首相位，等请求所在帧绘制结束再启用播放器；同步装载页面的耗时不计入开窗。
+## AnimationPlayer 仍是唯一时钟，宿主无需为图鉴或调试页单独延迟、计时或重播。
 ##
 ## `Bounds/Interior` 给「要在整个 `Bounds` 上铺满、但只在窗口展开后才该出现」的页内底板用：
 ## 原生这段是 `Menu_win_Box4_Draw` 条形阶段不画的那块正文填充。窗框（`Bounds/Outline`）与
@@ -384,8 +386,17 @@ func set_chrome_visible(value: bool) -> void:
 ## 同一颗窗换页重开（逃跑选页 → 结果页）时只播动画不 show 的话，页面会停在隐藏状态。
 func open_window() -> void:
 	show()
+	$AnimationPlayer.process_mode = Node.PROCESS_MODE_DISABLED
 	$AnimationPlayer.play("open")
 	$AnimationPlayer.advance(0)
+	if not RenderingServer.frame_post_draw.is_connected(_resume_transition):
+		RenderingServer.frame_post_draw.connect(_resume_transition, CONNECT_ONE_SHOT)
+
+
+func _resume_transition() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_resume_transition):
+		RenderingServer.frame_post_draw.disconnect(_resume_transition)
+	$AnimationPlayer.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 ## 管理器是 autoload；本脚本是 `@tool`，编辑器里没有 autoload 时返回 null。
@@ -397,6 +408,7 @@ static func _window_manager() -> Node:
 
 
 func close_window() -> void:
+	_resume_transition()
 	$AnimationPlayer.play("close")
 	$AnimationPlayer.advance(0)
 
@@ -408,6 +420,7 @@ func is_transitioning() -> bool:
 
 ## 中止开合：把轨道改过的一切落回稳态（相位 4），组件立刻可当作稳态窗用。
 func stop_transition() -> void:
+	_resume_transition()
 	$AnimationPlayer.stop()
 	phase = BoxPhase.STABLE
 	for node: Control in [$Bounds, $Content, $Bounds/Body, $Bounds/Footer, $Bounds/Interior]:

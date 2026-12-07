@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## - 三个页面都通过自己的 `window` 暴露开合信号，总装在 `_ready` 里收好了页面根；
 ## - 切页靠「当前页关窗播完」推进（`_pending` → `_page`）——这里直接调 `_transition_finished(false)`，
 ##   不按真实时间等 `WindowTransition`。
+## - 野外实际入口保留开窗首帧，并在有界帧数内由播放器自行完成；操作与关闭仍走页面接口。
 
 const BookScene = preload("res://game/menu/book/book.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
@@ -12,6 +13,9 @@ const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const AnimationScenePaths = preload("res://content/resource_catalog/animation_scene_paths.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
 
@@ -176,6 +180,61 @@ func test_pages_expose_window_transition() -> void:
 	assert_eq(windows, [[true, true], [true, true], [true, true]],
 		"三个页面都通过 `window` 暴露开合信号")
 	assert_eq(book._pages.size(), PAGES.size(), "总装在 `_ready` 里收好了页面根节点")
+
+
+func test_field_book_entry_preserves_opening_and_waits_for_closing() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.eventId = 9999
+	var story := Story.new(resources, progress, StoryBattle)
+	story.initialize(true)
+	var field: Node2D = FieldScene.instantiate()
+	add_child_autofree(field)
+	field.story = story
+	field._assets = AssetCatalog
+	field._resources = resources
+	field._actors.configure(AssetCatalog)
+	field._drain_effects()
+	assert_true(field.show_book(), "野外图鉴入口应打开目录窗口")
+	var book: Control = field.book_view
+	var window: Control = book.presentation_window()
+	watch_signals(window)
+	assert_true(window.is_transitioning())
+	assert_eq(window.phase, window.BoxPhase.BAR_FADED)
+	book.press("Enter")
+	assert_same(book.presentation_window(), window, "开窗期间不能切页")
+	var drawn_progress: Array[Vector2] = []
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		drawn_progress.append(Vector2(window.phase, window.phase_fraction())), CONNECT_ONE_SHOT)
+	for frame in 4:
+		await get_tree().process_frame
+		if not drawn_progress.is_empty():
+			break
+	assert_eq(drawn_progress, [Vector2(window.BoxPhase.BAR_FADED, 0.0)],
+		"初始化所在帧绘制前不能消耗通用开窗片段")
+	Engine.time_scale = 10.0
+	for frame in 12:
+		await get_tree().process_frame
+		if not window.is_transitioning():
+			break
+	Engine.time_scale = 1.0
+	assert_false(window.is_transitioning(), "播放器必须自行恢复并完成开窗")
+	assert_eq(window.phase, window.BoxPhase.STABLE)
+	assert_signal_emitted_with_parameters(window, "transition_finished", [true])
+	book.press("Enter")
+	assert_true(window.is_transitioning(), "内容可操作，并先收起目录窗再切页")
+	window.advance_transition(1.0)
+	var monster_window: Control = book.presentation_window()
+	assert_ne(monster_window, window, "确定键应进入精灵图鉴")
+	monster_window.advance_transition(1.0)
+	book.close()
+	assert_true(field.book_open, "关窗结束前保留图鉴与野外暂停")
+	assert_true(monster_window.is_transitioning())
+	monster_window.advance_transition(1.0)
+	assert_false(field.book_open)
+	assert_null(field.book_view)
+	story.dispose()
 
 
 func test_book_pages_clip_body_but_keep_footer_outside() -> void:

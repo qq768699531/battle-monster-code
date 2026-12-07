@@ -85,6 +85,10 @@ func present(story: StoryRuntime, assets: Node) -> void:
 	_window.open_window()
 
 
+func presentation_window() -> Control:
+	return _window
+
+
 func handle_key(key: String) -> bool:
 	if _money.visible:
 		return _money.handle_key(key)

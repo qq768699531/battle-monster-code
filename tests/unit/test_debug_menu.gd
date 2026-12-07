@@ -354,16 +354,43 @@ func test_airship_npc_opens_and_closes_debug_service() -> void:
 	assert_true(field.interact_npc())
 	assert_eq(field.service_page, field.ServicePage.DEBUG)
 	assert_true(field._field_paused())
-	field.debug_menu_view._window.advance_transition(1.0)
-	field.debug_menu_view._cursor = 3
-	field.debug_menu_view._choose()
+	var window: Control = field.debug_menu_view.presentation_window()
+	assert_true(window.is_transitioning(), "实际 NPC 入口必须启动通用开窗动画")
+	assert_eq(window.phase, window.BoxPhase.BAR_FADED)
+	assert_lt(window.window_rect().size.y, float(window.window_size.y))
+	field.debug_menu_view.handle_key("Enter")
+	assert_true(window.is_transitioning(), "开窗期间不能切换内容页")
+	var drawn_progress: Array[Vector2] = []
+	RenderingServer.frame_pre_draw.connect(
+		func() -> void: drawn_progress.append(Vector2(window.phase, window.phase_fraction())),
+		CONNECT_ONE_SHOT)
+	for frame in 4:
+		await get_tree().process_frame
+		if not drawn_progress.is_empty():
+			break
+	assert_eq(drawn_progress, [Vector2(window.BoxPhase.BAR_FADED, 0.0)],
+		"请求所在帧必须保留首相位，不能被初始化耗时吞掉")
+	assert_true(window.is_transitioning(), "首个可处理帧仍须保留开窗过程")
+	Engine.time_scale = 10.0
+	for frame in 12:
+		await get_tree().process_frame
+		if not window.is_transitioning():
+			break
+	Engine.time_scale = 1.0
+	assert_false(window.is_transitioning())
+	assert_eq(window.phase, window.BoxPhase.STABLE)
+	for step in 3:
+		field.debug_menu_view.handle_key("ArrowDown")
+	field.debug_menu_view.handle_key("Enter")
 	assert_false(field._service_direction_pad_enabled, "数字键盘不能与方向盘叠放")
 	field.debug_menu_view._money.dialog.window.advance_transition(1.0)
 	field.debug_menu_view.handle_key("Escape")
 	field.debug_menu_view._money.dialog.window.advance_transition(1.0)
 	assert_true(field._service_direction_pad_enabled, "关闭数字键盘后恢复方向盘")
 	field.debug_menu_view.handle_key("Escape")
-	field.debug_menu_view._window.advance_transition(1.0)
+	assert_true(window.is_transitioning(), "退出必须先播通用关窗动画")
+	assert_eq(field.service_page, field.ServicePage.DEBUG)
+	window.advance_transition(1.0)
 	await get_tree().process_frame
 	assert_eq(field.service_page, field.ServicePage.NONE)
 	assert_null(field.debug_menu_view)
