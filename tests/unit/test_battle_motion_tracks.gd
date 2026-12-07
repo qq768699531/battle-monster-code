@@ -13,7 +13,17 @@ const TARGET_DISTANCES := [0.0, 17.0, 160.0]
 const SAMPLES := ["mon2/m_b_000_1", "mon2/m_b_049_1", "mon2/m_b_062_1", "mon2/m_b_086_1"]
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const ScenePaths = preload("res://content/resource_catalog/animation_scene_paths.gd")
+
+
+func _clone_frame_budget(species: int, awakened: bool) -> int:
+	var identity := MonsterAnimation.battle_identity_for(species, awakened)
+	var action := BattleActionProfile.animation_action(species,
+		AniAction.AnimationId.CLONE_B, awakened)
+	var count := int(MonsterAnimation.frame_counts(identity).get(action, 0))
+	var native_count := int(MonsterAnimation.segment_frames(identity).get(action, count))
+	return maxi(count, native_count)
 
 
 func _clear_content_test_cache() -> void:
@@ -120,6 +130,203 @@ func test_content_attack_drives_battle_hits_and_waits_for_clone() -> void:
 	view.queue_free()
 	content_catalog.monsters[49] = original
 	_clear_content_test_cache()
+
+
+func test_green_croc_hidden_pose_does_not_render() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var ball: Dictionary = Battle.make_ball(catalog,
+		[62, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var screen := SubViewport.new()
+	screen.size = Vector2i(240, 160)
+	screen.transparent_bg = true
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	screen.world_2d = World2D.new()
+	add_child_autofree(screen)
+	var pose: Control = preload("res://game/battle/presentation/pose/pose.tscn").instantiate()
+	screen.add_child(pose)
+	pose.position = Vector2(120, 110)
+	pose.monster.set_manual(true)
+	pose.present(ball, AniAction.Clip.SKILL, 1.0, false)
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 6.5)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	assert_false(screen.get_texture().get_image().is_invisible(), "隐藏前技能本体有可见像素")
+	pose.modulate.a = 0.0
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	assert_true(screen.get_texture().get_image().is_invisible(), "隐藏后不能留下本体像素")
+
+
+func test_green_croc_clones_render_away_from_body() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog,
+		[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog,
+		[62, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, enemy.duplicate(true), enemy.duplicate(true)],
+		[party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	view._run("skill", 0)
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 7.0)
+	var field: Control = view.get_node("Field")
+	var actor: Control = field._actors[3]
+	for clone: Node in field.get_node("Effects").get_children().slice(0, 3):
+		assert_true(clone.visible)
+		assert_gt(actor.position.distance_to(clone.position), 20.0,
+			"分身应在目标身边而非残留在本体位置")
+
+
+func test_all_target_clone_timelines_follow_native_duration() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	# 原生 procCurr 的分身起始帧与对应 ANI 动作帧数。
+	var cases := [
+		[17, 7, 13], [21, 7, 13], [41, 9, 10],
+		[62, 6, 12], [85, 8, 10], [87, 13, 18],
+	]
+	for sample: Array in cases:
+		var species: int = sample[0]
+		for awakened in [0, 1]:
+			var enemy: Dictionary = Battle.make_ball(catalog,
+				[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+			var party: Dictionary = Battle.make_ball(catalog,
+				[species, 41, -1, 0, 0, awakened, 0, 0, -1, -1], 1)
+			var battle = Battle.new([enemy, enemy.duplicate(true), enemy.duplicate(true)],
+				[party, {}, {}], func(_limit: int) -> int: return 0)
+			battle.actor = 3
+			var animation_species := int(battle.balls[3].species)
+			var identity := MonsterAnimation.battle_identity_for(animation_species, bool(awakened))
+			var profile: Array = BattleActionProfile.segments(animation_species, true, bool(awakened))
+			assert_true(bool(profile[0].get("hold_until_clones", false)),
+				"物种 %d 形态 %d 等待分身" % [animation_species, awakened])
+			var counts := {}
+			var budgets := {}
+			counts[animation_species] = MonsterAnimation.frame_counts(identity)
+			budgets[animation_species] = MonsterAnimation.segment_frames(identity)
+			var result: Dictionary = battle.act("skill", 0, counts, budgets)
+			assert_true(result.ok, "物种 %d: %s" % [animation_species, result.get("error", "")])
+			if not result.ok:
+				continue
+			var steps: Array = result.steps
+			var clone_frames := _clone_frame_budget(animation_species, bool(awakened))
+			assert_gt(clone_frames, 0, "物种 %d 有有效分身帧数" % animation_species)
+			var last: int = sample[1] + clone_frames - 1
+			assert_eq(steps.size(), last + 1,
+				"物种 %d 等到分身播完（帧数 %d，技能段 %s）" %
+				[animation_species, clone_frames, profile])
+			assert_eq([int(steps[sample[2]].frame), int(steps[last].frame)],
+				[sample[2] - 1, sample[2] - 1], "物种 %d 本体停在末帧" % animation_species)
+			assert_false(steps[0].looped, "物种 %d 本体不重复播放" % animation_species)
+			assert_false(bool(steps[sample[1] - 1].get("body_hidden", false)))
+			assert_true(bool(steps[sample[1]].get("body_hidden", false)))
+			assert_true(bool(steps[last].get("body_hidden", false)))
+			assert_eq([steps[last].auxiliary.size(), int(steps[last].auxiliary[0].frame)],
+				[3, clone_frames - 1], "物种 %d 的三个分身播到末帧" % animation_species)
+
+
+func test_all_target_clones_hide_visible_body_until_return() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for sample: Array in [[17, 7], [21, 7], [87, 13]]:
+		var species: int = sample[0]
+		var start: int = sample[1]
+		var clone_frames := _clone_frame_budget(species, true)
+		assert_gt(clone_frames, 0, "物种 %d 有有效分身帧数" % species)
+		var enemy: Dictionary = Battle.make_ball(catalog,
+			[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var party: Dictionary = Battle.make_ball(catalog,
+			[species, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+		var battle = Battle.new([enemy, enemy.duplicate(true), enemy.duplicate(true)],
+			[party, {}, {}], func(_limit: int) -> int: return 0)
+		var view: Control = BattleScene.instantiate()
+		add_child_autofree(view)
+		assert_true(view.start(battle, null, AssetCatalog))
+		battle.actor = 3
+		view._display_balls = battle.presentation_balls()
+		view._action.reset_poses(battle.balls)
+		view._refresh_display()
+		view._run("skill", 0)
+		var pose: Control = view.get_node("Field")._actors[3].battle_pose
+		pose.monster.set_manual(true)
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * (start - 1))
+		pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (start - 0.5))
+		assert_eq(pose.modulate.a, 1.0, "物种 %d 分身出现前显示本体" % species)
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_eq(pose.modulate.a, 0.0, "物种 %d 分身出现时隐藏本体" % species)
+		assert_eq(view._action.auxiliary.size(), 3)
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * (clone_frames - 1))
+		pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (clone_frames - 1))
+		assert_eq(pose.modulate.a, 0.0, "物种 %d 分身末帧本体仍隐藏" % species)
+		assert_gt(pose.monster.visible_sprites().size(), 0, "本体动画仍播放至有图层的末帧")
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_eq(view.phase, "position")
+		assert_eq(pose.modulate.a, 1.0, "物种 %d 回位时恢复本体" % species)
+
+
+func test_all_target_clones_finish_before_body_returns() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog,
+		[35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog,
+		[62, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, enemy.duplicate(true), enemy.duplicate(true)],
+		[party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	view._run("skill", 0)
+	var field: Control = view.get_node("Field")
+	var pose: Control = field._actors[3].battle_pose
+	pose.monster.set_manual(true)
+	var identity := MonsterAnimation.battle_identity_for(62, true)
+	var skill_action := BattleActionProfile.animation_action(62, AniAction.AnimationId.SKILL, true)
+	var skill_frames := int(MonsterAnimation.frame_counts(identity).get(skill_action, 0))
+	var clone_frames := _clone_frame_budget(62, true)
+	var skill_segment: Dictionary = BattleActionProfile.segments(62, true, true)[0]
+	var clone_start := int(skill_segment.clones[0].frame)
+	var last_clone_step := clone_start + clone_frames - 1
+	var last_hit_step := int(skill_segment.hits[-1].frame)
+	assert_gt(skill_frames, 0, "物种 62 有有效技能帧数")
+	assert_gt(clone_frames, 0, "物种 62 有有效分身帧数")
+	assert_gt(last_hit_step, skill_frames - 1, "最后一击发生在本体末帧后")
+	assert_gt(last_clone_step, last_hit_step, "分身最后一帧晚于最后一击")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * clone_start)
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (clone_start + 0.5))
+	assert_gt(pose.monster.visible_sprites().size(), 0, "隐藏时本体动画继续播放")
+	assert_eq(pose.modulate.a, 0.0, "分身出现时不显示本体")
+	assert_eq(view._action.auxiliary.size(), 3, "每个目标仍有分身")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS *
+		(skill_frames - 1 - clone_start))
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (skill_frames - 1 - clone_start))
+	assert_eq(pose.monster.frame_index(), skill_frames - 1, "本体动画抵达技能末帧")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS *
+		(last_hit_step - skill_frames + 1))
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (last_hit_step - skill_frames + 1))
+	assert_eq(pose.monster.frame_index(), skill_frames - 1, "隐藏期间本体停在末帧")
+	assert_eq(view._action.steps[last_hit_step].hits.size(), 3, "最后一击仍结算所有目标")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS *
+		(last_clone_step - last_hit_step - 1))
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (last_clone_step - last_hit_step - 1))
+	assert_eq(view.phase, "action", "分身末帧前不能切换回位")
+	assert_eq(view._action.auxiliary[0].frame, clone_frames - 2, "分身播放到倒数第二帧")
+	assert_eq(pose.monster.frame_index(), skill_frames - 1, "等待分身结束期间本体保持末帧")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(view.phase, "action", "最后一帧分身播放完成前仍在行动")
+	assert_eq(view._action.auxiliary[0].frame, clone_frames - 1, "分身播放到末帧")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(view.phase, "position", "分身播完后开始回位")
+	assert_eq(pose.modulate.a, 1.0, "回位时恢复本体不透明度")
+	assert_gt(pose.monster.visible_sprites().size(), 0, "回位时本体恢复待机")
 
 
 func test_remote_attack_displays_its_projectile() -> void:

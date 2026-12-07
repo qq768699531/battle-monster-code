@@ -1600,6 +1600,7 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 ## `x += dash * (n + k)` 冲出去）。
 ## `all` 的分身是原生对**每个**敌人各建一具（`Battle_Monster_0062_procCurr` 按 `BattleData + 20706`
 ## 的循环 `Object_objCreate`），每个都挂在自己那个敌人序号上，所以这里按 `clone_targets` 逐个展开。
+## 全目标分身存在时隐藏本体；`skip_first` 的首目标由本体承担，不能隐藏本体。
 func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 		action_target: int, clone_targets: Array) -> Array:
 	var output: Array = []
@@ -1617,6 +1618,7 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 		for clone_target: int in clone_targets_for_clone:
 			output.append({"origin": actor_index, "target": clone_target,
 				"action": int(clone["action"]), "frame": step,
+				"hide_origin": bool(clone["all"]) and not bool(clone.get("skip_first", false)),
 				"offset": Vector2(dash, 1)})
 	return output
 
@@ -1683,11 +1685,23 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				needed = maxi(needed, int(hit["frame"]) + 1)
 			for sound: Dictionary in segment.get("sounds", []):
 				needed = maxi(needed, int(sound["frame"]) + 1)
+			# 对应物种的原生 procNext 将本体停在末帧，分身播完才进入 POSITION。
+			var hold_until_clones := bool(segment.get("hold_until_clones", false))
+			if hold_until_clones:
+				for clone: Dictionary in segment["clones"]:
+					var clone_clip := AniAction.action_of(int(clone["animation"]))
+					var clone_count := _frame_count(frame_counts, animation_species, clone_clip)
+					if clone_count <= 0:
+						return {"ok": false, "error": _frame_count_error(species, clone_clip)}
+					needed = maxi(needed, int(clone["frame"]) +
+						_segment_frame_budget(segment_frames, animation_species, clone_clip, clone_count))
 			# 最后一遍停在末帧，不能先回卷首帧再由行动时间轴切待机。
 			var last_cycle := (needed - 1) / count * count
 			for frame in range(needed):
-				timeline.append({"action": clip, "frame": frame % count, "counter": frame,
-					"looped": frame < last_cycle,
+				var pose_counter := mini(frame, count - 1) if hold_until_clones else frame
+				timeline.append({"action": clip, "frame": pose_counter if hold_until_clones else frame % count,
+					"counter": frame, "pose_counter": pose_counter,
+					"looped": not hold_until_clones and frame < last_cycle,
 					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
 		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames, awakened)
 		if plan is String:
@@ -1766,14 +1780,12 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 					for hit_target: int in candidates if bool(hit["all"]) else [target]:
 						if not scheduled_targets.has(hit_target):
 							scheduled_targets.append(hit_target)
-			# `counter` 是原生 `n = same_animation_request_count * frame_count + frame_index`：
-			# 该动作内的绝对帧号，换段（`Object_objANI` 换 animation_id）时清 0 重数。展示侧
-			# （冲刺位移、后续帧判定）只认这个 n；整回合步号 `current_step` 会把前一段的帧数
-			# 算进来，多段动作的第二段因此被放大（见 `battle_view._render_step`）。
+			# 命中用段内计数；展示侧用 pose_counter。通常二者相同，但末帧停住的本体
+			# 必须保持末帧的定位，而不是跟随分身的命中计数继续回卷。
 			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
 				"frame": int(timeline[index]["frame"]),
 				"looped": bool(timeline[index]["looped"]),
-				"counter": int(timeline[index]["counter"]), "hits": [],
+				"counter": int(timeline[index]["pose_counter"]), "hits": [],
 				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
 				"sounds": sounds}
 			if not defer_resolution:
@@ -1782,6 +1794,10 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 				target, clone_targets)
 			if not auxiliary.is_empty():
 				step["auxiliary"] = auxiliary
+				for clone: Dictionary in auxiliary:
+					if bool(clone["hide_origin"]):
+						step["body_hidden"] = true
+						break
 			steps.append(step)
 
 	if defer_resolution:

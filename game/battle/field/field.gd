@@ -572,6 +572,9 @@ func present(balls: Array, poses: Array[Dictionary],
 			var pose: Control = display.get_node("Pose")
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
 			pose.modulate.a = (256.0 - 12.0 * float(fade.get(index, 0))) / 256.0
+			# 只隐藏绘制，不能隐藏节点：本体动画须继续播放至末帧。
+			if bool(pose_state.get("body_hidden", false)):
+				pose.modulate.a = 0.0
 			var motion: Variant = pose_state.get("motion", Vector4.ZERO)
 			_seat(pose, index, actor, run_counter, recoil.get(index, null),
 				shifts.get(index, null),

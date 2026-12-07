@@ -1600,8 +1600,10 @@ func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
 	assert_eq(int(result.target), 0, "并行分身的本体始终指向首目标")
 	var hit_counts := [0, 0, 0]
 	var cloned_targets: Array = []
+	var body_hidden := false
 	var effect_seen := false
 	for step: Dictionary in result.steps:
+		body_hidden = body_hidden or bool(step.get("body_hidden", false))
 		for hit: Dictionary in step.hits:
 			hit_counts[int(hit.target)] += 1
 		for clone: Dictionary in step.get("auxiliary", []):
@@ -1610,6 +1612,7 @@ func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
 			effect_seen = effect_seen or int(clone.action) == AniAction.Clip.CLONE_B
 	assert_eq(hit_counts, [2, 2, 2], "本体和分身每次命中各自的目标")
 	assert_eq(cloned_targets, [1, 2], "第一目标由本体处理，其余由分身处理")
+	assert_false(body_hidden, "首目标由本体承担时不能隐藏本体")
 	assert_true(effect_seen, "原生动作 23 应映射到 ANI 动作 6")
 	var frames := BattleActionProfile.draw_animation_frames(106, AniAction.Clip.CLONE_B)
 	assert_eq(frames["0"][0].height, 3, "分身的首帧携带原生光柱")

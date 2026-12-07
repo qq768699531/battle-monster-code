@@ -295,6 +295,7 @@ func _apply_step(step: Dictionary) -> void:
 	var counter := int(step.get("counter", current_step))
 	poses[actor] = {"action": action, "frame": int(step.frame), "counter": counter,
 		"looped": bool(step.get("looped", action == AniAction.Clip.IDLE)),
+		"body_hidden": bool(step.get("body_hidden", false)),
 		"beams": _draw_at(actor, action),
 		"motion": _motion_at(actor, action, counter)}
 	if step.has("statuses"):
