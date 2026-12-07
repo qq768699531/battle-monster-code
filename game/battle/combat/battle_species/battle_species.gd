@@ -189,13 +189,14 @@ static func skill_code(hit: Dictionary) -> int:
 	return int(hit.get("skill_code", SKILL_CODE_UNRECORDED))
 
 
-## 该物种动作会用到的 ANI 动作号（本体分段与分身动作），供视图预载。
+## `procAction` 通常共用基础映射；特殊物种以战斗配置覆盖原生动画号对应的 ANI 动作。
 static func animation_action(species_id: int, animation_id: int, awakened := false) -> int:
 	var actions: Dictionary = record(species_id, awakened).get("animation_actions", {})
 	var key := str(animation_id)
 	return int(actions[key]) if actions.has(key) else AniAction.action_of(animation_id)
 
 
+## 该物种动作会用到的 ANI 动作号（本体分段与分身动作），供视图预载。
 static func clip_actions(species_id: int, awakened := false) -> Array[int]:
 	var actions: Array[int] = []
 	for skill: bool in [false, true]:
