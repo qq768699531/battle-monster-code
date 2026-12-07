@@ -314,18 +314,20 @@ func test_skill_banner_finishes_once_and_restarts_for_next_action() -> void:
 	assert_false(banner.animation_player.is_playing(), "取消行动时停止唯一横幅时钟")
 
 
-## 森林背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
+## 森林和沙滩背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
 ## 否则那一层的黑底会按普通混合盖成一条黑色斜带。
-func test_forest_top_layer_draws_with_linear_dodge() -> void:
+func test_light_top_layers_draw_with_linear_dodge() -> void:
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)
-	field.backdrop_id = 11
-	field._fill_backdrop()
-	var top_scene: Node = field.get_node("Top").get_child(0)
-	var sprite: Sprite2D = null
-	for child in top_scene.get_children():
-		if child is Sprite2D:
-			sprite = child
-	assert_not_null(sprite, "d 层有精灵")
-	assert_true(sprite.material is ShaderMaterial, "d 层挂原生混合材质")
-	assert_eq(int(sprite.material.get_shader_parameter("native_mode")), 22, "LINEAR_DODGE 加色")
+	for backdrop_id: int in [11, 21, 22]:
+		field.backdrop_id = backdrop_id
+		field._fill_backdrop()
+		var top_scene: Node = field.get_node("Top").get_child(0)
+		var sprite: Sprite2D = top_scene.get_node("Layer000")
+		var player: AnimationPlayer = top_scene.get_node("AnimationPlayer")
+		for animation: StringName in [&"RESET", &"action_000"]:
+			player.play(animation)
+			player.advance(0.0)
+			assert_true(sprite.material is ShaderMaterial, "%d/%s d 层挂原生混合材质" % [backdrop_id, animation])
+			if sprite.material is ShaderMaterial:
+				assert_eq(int(sprite.material.get_shader_parameter("native_mode")), 22, "LINEAR_DODGE 加色")

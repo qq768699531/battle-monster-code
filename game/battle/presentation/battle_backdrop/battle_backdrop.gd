@@ -9,9 +9,9 @@ extends RefCounted
 ## 四层对应 `obj/map<组>_a_<变体>`／`_b_1`／`_c_1`／`_d_1` 四张图集，绘制顺序是
 ## a、b → 战斗对象 → c、d（`Battle_mapDraw` 的四次 `Object_drawBASIC`）。
 ##
-## d 层在 `map1` 的 ANI 里是 `mode` 7 = `GRP_MODE_LINEAR_DODGE`（加色的叶隙光／光柱）：场景必须
+## d 层在 `map1` 和 `map2` 的 ANI 里是 `mode` 7 = `GRP_MODE_LINEAR_DODGE`（加色的叶隙光／光柱）：场景必须
 ## 给该精灵挂 `native_blend_add.gdshader`（`native_mode` 22）。漏了就按普通混合把黑底画成一条
-## 黑色斜带（森林背景的绘制错误就是这个）。`mode` 低 4 位是操作号，7 → 22；见
+## 黑色斜带。`mode` 低 4 位是操作号，7 → 22；见
 ## `docs/formats/ani.md` 的混合模式表。
 
 ## `BattleCanvas_load:51-53` 的 12 字节表（`v25`）：图标 0..5 各两套。
