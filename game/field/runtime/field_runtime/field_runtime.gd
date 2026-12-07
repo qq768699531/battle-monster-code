@@ -34,6 +34,7 @@ const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const BookScene = preload("res://game/menu/book/book.tscn")
 const WindowTransitionScript = preload("res://engine/ui/window_transition/window_transition.gd")
+const ConfirmBox = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const GuildMenuScene = preload("res://game/field/guild/guild_menu/guild_menu.tscn")
 const GuildInfoScene = preload("res://game/field/guild/guild_info/guild_info.tscn")
 const ShopListScene = preload("res://game/field/shops/shop_list/shop_list.tscn")
@@ -152,6 +153,7 @@ var dialogue_index := 0
 ## 原生 Evt_scr 全屏字幕（opcode 4）与流派选择（opcode 32）各占一个模态层。
 var narration: Dictionary = {}
 var _story_error := false
+@onready var story_error_dialog: ConfirmBox = $StoryError
 var mastery: Dictionary = {}
 var battle_view: Control
 var _pending_evolutions := 0
@@ -461,7 +463,7 @@ func _ready() -> void:
 func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 		start: Dictionary = {}) -> bool:
 	_story_error = false
-	$StoryError.hide()
+	story_error_dialog.hide()
 	_store = store
 	_resources = resources
 	_assets = assets
@@ -1194,7 +1196,11 @@ func _service_key_name(key: int) -> String:
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
 func _on_touch_key_pressed(key: int) -> void:
-	if _story_error or not focused or BusyOverlay.is_active():
+	if _story_error:
+		if focused and key == TouchCode.Key.OK:
+			story_error_dialog.accept()
+		return
+	if not focused or BusyOverlay.is_active():
 		return
 	_touch_key = key
 	if service_open():
@@ -1626,6 +1632,10 @@ func handle_key(event: InputEvent) -> bool:
 	var key := GameKeys.keycode_of(event, UiWindows.footer_available(WindowTransitionScript.FooterSlot.MIDDLE))
 	if key == 0:
 		return false
+	if _story_error:
+		if GameKeys.is_pressed(event) and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			story_error_dialog.accept()
+		return true
 	if DIRECTION_KEYS.has(key):
 		if GameKeys.is_released(event):
 			_release_walk_direction(DIRECTION_KEYS[key])
@@ -3649,8 +3659,18 @@ func _stop_story_on_error(detail: String) -> void:
 	_story_error = true
 	_clear_walk_input()
 	push_error(detail)
-	$StoryError.dialog_text = detail + "\n无法继续；返回标题后请读取存档。"
-	$StoryError.popup_centered()
+	story_error_dialog.present_message("剧情无法继续\n" + detail + "\n无法继续；返回标题后请读取存档。")
+	story_error_dialog.open_window()
+
+
+## 错误阻止剧情推进；公共确认框先完成关窗动画，再返回标题以免在动画回调中拆树。
+func _confirm_story_error() -> void:
+	story_error_dialog.close_window()
+
+
+func _story_error_transition_finished(opened: bool) -> void:
+	if not opened and _story_error:
+		_back_to_title.call_deferred()
 
 
 ## 结算窗口打开后一次性写回进度；离场路径仅处理没有视图的结算。

@@ -24,13 +24,45 @@ func test_failed_narration_stops_story_and_offers_title() -> void:
 	field._drain_effects()
 	assert_push_error("原叙事字幕无法显示：")
 	assert_true(field._story_error)
+	assert_true(field.story_error_dialog.visible, "错误使用公共确认框显示")
+	assert_true(field.story_error_dialog.body_text().contains("原叙事字幕无法显示："))
+	assert_true(field.story_error_dialog.body_text().contains("返回标题后请读取存档"))
 	assert_eq(int(story._pending.id), effect_id, "失败没有放行剧情等待")
 	field.advance(1.0)
 	assert_eq(int(story._pending.id), effect_id, "失败状态不继续推进")
 	var exits := []
 	field.title_requested.connect(func() -> void: exits.append(true))
-	field.get_node("StoryError").confirmed.emit()
-	assert_eq(exits.size(), 1, "确认错误后返回标题")
+	field.story_error_dialog.window.advance_transition(1.0)
+	var cancel := InputEventKey.new()
+	cancel.physical_keycode = KEY_ESCAPE
+	cancel.pressed = true
+	field.handle_key(cancel)
+	assert_true(exits.is_empty(), "错误确认框不能用返回键关闭")
+	var confirm := InputEventKey.new()
+	confirm.physical_keycode = KEY_ENTER
+	confirm.pressed = true
+	field.handle_key(confirm)
+	assert_true(exits.is_empty(), "关窗动画结束前不离开")
+	field.story_error_dialog.window.advance_transition(1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(exits.size(), 1, "确认并关窗后返回标题")
+
+
+func test_story_error_touch_confirmation_returns_to_title() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field._stop_story_on_error("测试错误")
+	assert_push_error("测试错误")
+	var exits := []
+	field.title_requested.connect(func() -> void: exits.append(true))
+	field.story_error_dialog.window.advance_transition(1.0)
+	field._on_touch_key_pressed(TouchCode.Key.OK)
+	field.story_error_dialog.window.advance_transition(1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(exits.size(), 1, "触控确认也返回标题")
 
 
 func test_failed_starter_page_keeps_story_gate_closed() -> void:
