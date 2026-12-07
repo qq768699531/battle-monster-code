@@ -104,6 +104,29 @@ func test_skill_projection_changes_frame_and_respects_shadow_suppression() -> vo
 		return not sprite is ActorShadow), "无投影的原版动作不能补固定阴影")
 
 
+func test_native_skill_keeps_its_authored_shadow_near_attack_layer() -> void:
+	var view := preload("res://engine/anim/monster_animation/monster_animation.tscn").instantiate() as MonsterAnimation
+	add_child_autofree(view)
+	view.set_manual(true)
+	for direction: int in [0, 1]:
+		var sign := 1.0 if direction == 0 else -1.0
+		assert_true(view.present("mon2/m_b_013_1", AniAction.Clip.SKILL, direction, false))
+		var shadow: Sprite2D = view.visible_sprites()[0]
+		# 原 ANI 第 11 帧阴影 x=41；第 12 帧阴影 x=-74，攻击图层 x=-71/-76。
+		view.advance(FramePacing.NATIVE_FRAME_SECONDS * 11.25)
+		assert_almost_eq((shadow.global_transform * shadow.get_rect().get_center()).x,
+			-41.0 * sign, 0.001)
+		view.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_almost_eq((shadow.global_transform * shadow.get_rect().get_center()).x,
+			74.0 * sign, 0.001, "原版技能帧保留攻击图层附近的阴影位置")
+		view.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_almost_eq((shadow.global_transform * shadow.get_rect().get_center()).x,
+			82.0 * sign, 0.001)
+		assert_true(view.present("mon2/m_b_013_1", AniAction.Clip.IDLE, direction, true))
+		assert_almost_eq((shadow.global_transform * shadow.get_rect().get_center()).x,
+			0.0, 0.001, "切回待机后使用原版待机投影")
+
+
 func test_native_multi_projection_frame_clears_when_switching_actions() -> void:
 	var view := preload("res://content/monsters/species/monster_065/monster_065.tscn").instantiate() as MonsterView
 	add_child_autofree(view)
