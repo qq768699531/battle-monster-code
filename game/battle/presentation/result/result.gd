@@ -52,7 +52,6 @@ var stage := "closed"
 
 var _presentation: RefCounted
 var _progress: Dictionary = {}
-var _species_names: Dictionary = {}
 @onready var progress_player: AnimationPlayer = $ProgressPlayer
 var _sampled_frame := 0
 ## 场景进度同时驱动结算步骤、条形插值和升级高亮，不累计另一份时间。
@@ -89,7 +88,6 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	settlement = model
 	_presentation = presentation
 	_progress = progress
-	_species_names = presentation.assets.text_messages("common/item_mon.dat")
 	scroll = 0
 	progress_player.stop()
 	_sampled_frame = 0
@@ -272,14 +270,15 @@ func _set_name(label: Control, data: Dictionary) -> void:
 		if identity is int:
 			parts.append([_presentation.assets.text_message("npc", int(identity)), Color.WHITE])
 	else:
-		var combat_species := Battle.combat_species(int(data.species))
-		var color := HIGHLIGHT if int(data.species) > 999 else Color.WHITE
+		var combat_species := int(data.species)
+		var color := HIGHLIGHT if bool(data.get("awakened", false)) else Color.WHITE
 		var nickname := int(data.nickname)
 		if nickname > 0:
 			parts.append([_presentation.message(471 + nickname) + " ", color])
-		parts.append([str(_species_names.get("item_mon.group.%d.name" % combat_species,
-			"怪物 %d" % combat_species)), color])
-		if _presentation.catalog.monster(combat_species) == null:
+		var definition: MonsterDefinition = _presentation.catalog.monster(combat_species)
+		parts.append([definition.name_text(_presentation.assets) if definition != null \
+			else "怪物 %d" % combat_species, color])
+		if definition == null:
 			parts.append(["（原物种记录缺失）", Color("#ff2020")])
 	_apply(label, parts)
 
@@ -328,9 +327,9 @@ func _place_icon(icon: Node2D, data: Dictionary) -> void:
 	var identity := HERO_IDENTITY
 	var anchor := HERO_ICON_OFFSET
 	if data.kind == "member":
-		identity = MonsterAnimation.battle_identity(int(data.species))
+		identity = MonsterAnimation.battle_identity_for(int(data.species), bool(data.get("awakened", false)))
 		var species: MonsterDefinition = _presentation.catalog.monster(
-			Battle.combat_species(int(data.species)))
+			int(data.species))
 		anchor = MonsterIconAnchor.of(species)
 	icon.position = anchor
 	icon.visible = icon.present(identity, 0, 0, true)

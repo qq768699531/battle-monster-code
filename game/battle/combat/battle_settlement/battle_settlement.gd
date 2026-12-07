@@ -109,7 +109,7 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 ## `n4 = 敌方平均等级 − 我方存活队员平均等级`；`n4 > 4` → 心情 +1、饱食 −2；
 ## `−3 ≤ n4 ≤ 4` → 心情 +2、饱食 −5（`n4 == 4` 时 −2）；`n4 < −3` → 心情 +3、饱食 −5。
 ## 玩家的流派（`preferredMastery`）与该队员属性一致时心情再多 +1；`feel_state_code == 3`
-## （觉醒，本工程用物种号 +1000 表示）不再加心情。对战类型 ≥ 10 时才跳过饱食度扣减，
+## （觉醒）不再加心情。对战类型 ≥ 10 时才跳过饱食度扣减，
 ## 本工程没有这些类型，一律按上表扣。
 func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 	var enemy_total := 0
@@ -151,7 +151,7 @@ func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 		var gain := feel_gain
 		if preferred >= 0 and preferred == int(ball.attribute):
 			gain += 1
-		row["feel_gain"] = 0 if int(ball.species) > 999 else gain
+		row["feel_gain"] = 0 if Battle.is_awakened(ball) else gain
 		row["food_loss"] = food_loss
 		# `Battle_Win_SetResult` 的同一条循环里还有两支被动：56（`ext + 524`）按值% 回 HP、
 		# 62（`ext + 530`）掷中则 SP 回满，两者都 `Param_atkPASSIVE` 弹「被动发动」。
@@ -179,9 +179,11 @@ func _build_rows(progress: Dictionary) -> void:
 		var args: Variant = member.get("nativeArguments")
 		if not args is Array or args.size() < 2:
 			break
-		rows.append(make_row("member", index, int(member.get("species", args[0])),
+		var row := make_row("member", index, int(member.get("species", args[0])),
 			int(member.get("nickname", 0)), int(args[1]),
-			int(member.get("experience", 0))))
+			int(member.get("experience", 0)))
+		row["awakened"] = Battle.record_awakened(member)
+		rows.append(row)
 
 
 ## `Field_Quest_Complete_SetResult` 的六格写法：`v5 = 总经验 / 10`；逐只「在场
@@ -216,8 +218,8 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 		if ball.is_empty():
 			continue
 		var level := int(ball.level)
-		# 原生 `feel_state_code == 3`（强化怪）经验翻倍；本工程用「觉醒/强化」物种号 +1000 表示。
-		total += (160 if int(ball.species) > 999 else 80) * level
+		# 原生 `feel_state_code == 3`（强化怪）经验翻倍。
+		total += (160 if Battle.is_awakened(ball) else 80) * level
 	# 原生先对总额取整，再除以三个队伍槽，不能在最后直接除以 6／12。
 	if combat.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
@@ -258,7 +260,7 @@ func _build_items(combat: RefCounted) -> void:
 		var ball: Dictionary = combat.settlement_enemy(index)
 		if ball.is_empty():
 			continue
-		var species: MonsterDefinition = _catalog.monster(Battle.combat_species(int(ball.species)))
+		var species: MonsterDefinition = _catalog.monster(int(ball.species))
 		if species == null:
 			continue
 		var attribute := int(species.attribute_group) - 1

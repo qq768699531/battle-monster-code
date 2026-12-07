@@ -111,7 +111,7 @@ func _check() -> void:
 	var book = BookCell.instantiate()
 	add_child(book)
 	book.present_cell(null, SlotFrame, true)
-	book.present_monster(MonsterAnimation.battle_identity(SAMPLE_SPECIES), true, Vector2(15, 15))
+	book.present_monster(MonsterAnimation.battle_identity_for(SAMPLE_SPECIES, false), true, Vector2(15, 15))
 	book.hide_monster()
 	book.queue_free()
 

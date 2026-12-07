@@ -15,10 +15,11 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 ## 原生 `Game_Book_Monster`（GAME_STATE_BOOK_MONSTER_19／`GAME_STATE_BOOK_MONSTER_16`）：228×240 窗口。
 ##
 ## 格内精灵按 SlotGrid 的可见索引补画，与格框和点击共用逐行滚动窗口。
+## 保留原版位置，显式登记的新增物种按属性分类追加，不按物种号推导新增格位。
 ##
 ## 依据：
 ## * `Game_Book_Monster_init`（开窗、按类别装载）与 `Game_Book_Monster_Load`
-##   （切类别时把光标与滚动清零，按 `22 * 类别 + 序号` 取物种）。
+##   （切类别时把光标与滚动清零，原版按 `22 * 类别 + 序号` 取物种）。
 ## * `Menu_mon_DrawBookList`：标题「图鉴」、6 个 33×30 属性页签（未选中走
 ##   `GRP_MODE_GRAY`）、格框 (x+8, y+54, 212, 68)、6×2 个 30×30 格子（步距 32，起点
 ##   (x+11, y+57)）、格内 24×24 剪裁的战斗精灵、右侧 60 高的滚动条，向下 70 像素是详情。
@@ -26,7 +27,7 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 ##   NO.（3 位补零，物种号 + 1）、名字、6 项数值（3 行 × 2 列，行距 9、列距 71、宽 68）、
 ##   底栏 ACTIVE SKILL。
 ## * `Game_Book_Monster_mKeyPressed`：页签模式左右换类别、下／OK 进格子；
-##   格子模式四方向按 24 格取模移动、CLR 退回页签模式；页签模式 CLR 回图鉴目录。
+##   格子模式四方向按完整行环绕移动、CLR 退回页签模式；页签模式 CLR 回图鉴目录。
 
 signal back_requested
 ## 状态 16 的确认框选「是」：原生 `Game_Book_Monster_mKeyPressed:38-96` 入队三只并
@@ -46,7 +47,6 @@ const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 ## 未选中的页签按 `GRP_MODE_GRAY` 画成灰度（与怪物立绘同一套灰度公式）。
 const GRAY_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
 
-const MONSTER_TEXT_SOURCE := "common/item_mon.dat"
 const TAB_SHEET := "common/ui_battle/frame-014"
 ## `Menu_winDrawIcon4` 的 6 张稀有度标签（宽度随字长）。
 const RARITY_FRAME := 4
@@ -89,13 +89,13 @@ var mode := Mode.BOOK
 var _assets: Node
 var _catalog: GameplayData
 var _knowledge: Dictionary = {}
+var _category_species: Array[Array] = []
 ## 状态 16 的五只候选物种（`22 × 流派 + 4 … + 8`），也是 `starter_choice()` 的序号来源。
 var _starter_species: Array[int] = []
 var _confirm := ConfirmState.BROWSE
 var _answer := Answer.NO
 ## 确认框在收拢中（原生相位 −1..−4、子相位仍是 1）：收拢播完才回列表，期间不再开框或提交。
 var _closing_confirm := false
-var _messages: Dictionary = {}
 var _cell_frames: Array[Texture2D] = []
 var _tab_frames: Array[Texture2D] = []
 var _rarity_frames: Array[Texture2D] = []
@@ -147,8 +147,8 @@ func _configure_footers(assets: Node) -> bool:
 func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void:
 	_assets = assets
 	_catalog = catalog
+	_load_category_species()
 	_knowledge = knowledge
-	_messages = assets.text_messages(MONSTER_TEXT_SOURCE)
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
 	if not _configure_footers(assets):
@@ -170,7 +170,7 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 func present_starter(assets: Node, catalog: GameplayData, mastery: int, species: Array) -> void:
 	_assets = assets
 	_catalog = catalog
-	_messages = assets.text_messages(MONSTER_TEXT_SOURCE)
+	_load_category_species()
 	_starter_species.clear()
 	for entry: Variant in species:
 		_starter_species.append(int(entry))
@@ -198,7 +198,19 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 func starter_choice() -> int:
 	if mode != Mode.STARTER:
 		return -1
-	return _starter_species.find(Book.monster_id(category, cursor))
+	return _starter_species.find(_species_at(cursor))
+
+
+func _load_category_species() -> void:
+	_category_species.clear()
+	for index in range(Book.MONSTER_CATEGORIES):
+		_category_species.append(Book.category_species(_catalog, index))
+
+
+func _species_at(index: int) -> int:
+	if index < 0 or index >= _category_species[category].size():
+		return -1
+	return _category_species[category][index]
 
 
 ## 事件门结束／换页时复位：原生换状态时窗口直接换成另一张页，不播关窗动画。
@@ -305,8 +317,7 @@ func _starter_key(key: String) -> bool:
 ## 光标格是否可选：`Param_bookIsMonster(22 × 流派 + 光标) == 1`。状态 16 的可选遮罩就是
 ## 「知识表里有这只」，所以格内精灵、详情与确认用的是同一个判据。
 func _cursor_selectable() -> bool:
-	return Book.monster_slot_exists(category, cursor) and \
-		Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, cursor))
+	return _cursor_species() >= 0
 
 
 ## 原生 OK 打开 Box2 确认框：子相位 `+2` 置 1、选项置 1（「否」）、框的窗口相位置 1
@@ -386,9 +397,10 @@ func _on_confirm_choice(accepted: bool) -> void:
 ## 正文 fxt 101「[%s]确定吗?」，`%s` 是 `Item_datBasic` 读出的物种名
 ## （`Game_Book_Monster_mPaint:33-38`）；本工程取 `common/item_mon.dat` 的组名，与详情同一份。
 func _confirm_prompt() -> String:
-	var species := Book.monster_id(category, cursor)
+	var species := _species_at(cursor)
+	var record: MonsterDefinition = _catalog.monster(species)
 	return AssetCatalog.text_message(Msg.SOURCE, Msg.Id.STARTER_CONFIRM) % \
-		str(_messages.get("item_mon.group.%d.name" % species, ""))
+		record.name_text(_assets)
 
 
 func _select_category(index: int) -> void:
@@ -410,7 +422,7 @@ func _select_slot(index: int) -> void:
 func _step(delta: int, enter := true) -> void:
 	if enter:
 		grid_mode = true
-	cursor = Book.step_monster_cursor(cursor, delta)
+	cursor = Book.step_monster_cursor(cursor, delta, _category_species[category].size())
 	scroll = Book.monster_scroll(cursor, scroll)
 	_render()
 
@@ -457,34 +469,34 @@ func _render_grid() -> void:
 	grid.focus_enabled = grid_mode
 	# 未获得的精灵按空栏位交给组件（entry 为 null），不能画稀有度/白框。
 	var entries: Array = []
-	for row in range(Book.MONSTER_SLOTS):
-		var known := Book.monster_slot_exists(category, row) and \
-			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
+	for row in range(_category_species[category].size()):
+		var species := _species_at(row)
+		var known := species >= 0 and Book.contains(_knowledge, Book.BOOK_MONSTERS, species)
 		entries.append(row if known else null)
-	grid.bind(entries, Book.MONSTER_SLOTS, _describe_slot)
+	grid.bind(entries, _category_species[category].size(), _describe_slot)
 	grid.set_cursor(cursor)
 	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
 	for slot in range(Book.MONSTER_COLUMNS * Book.MONSTER_ROWS):
 		var row: int = grid.visible_index(slot)
 		var cell = grid.cell(slot)
 		cell.stop_breath()
-		var found := Book.monster_slot_exists(category, row) and \
-			Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
+		var species := _species_at(row)
+		var found := species >= 0 and Book.contains(_knowledge, Book.BOOK_MONSTERS, species)
 		if not found:
 			cell.hide_monster()
 			continue
-		var species := Book.monster_id(category, row)
-		cell.present_monster(MonsterAnimation.battle_identity(species),
+		cell.present_monster(MonsterAnimation.battle_identity_for(species, false),
 			grid_mode and row == cursor, _icon_anchor(species))
 
 
 func _describe_slot(row: int, _slot: int) -> Dictionary:
-	if not Book.monster_slot_exists(category, row):
+	var species := _species_at(row)
+	if species < 0:
 		return {}
-	var found := Book.contains(_knowledge, Book.BOOK_MONSTERS, Book.monster_id(category, row))
+	var found := Book.contains(_knowledge, Book.BOOK_MONSTERS, species)
 	if not found:
 		return {}
-	var record: MonsterDefinition = _catalog.monster(Book.monster_id(category, row))
+	var record: MonsterDefinition = _catalog.monster(species)
 	var rarity: int = record.attribute_entry if record != null else -1
 	return {"grade": SlotGrade.BALL_GRADE_RGB[rarity] \
 		if rarity in range(SlotGrade.BALL_GRADE_RGB.size()) else null}
@@ -516,7 +528,7 @@ func _render_detail() -> void:
 	monster.visible = not ball.is_empty()
 	monster.get_node("Content").position = Vector2.ZERO
 	if monster.visible:
-		if not monster.present(MonsterAnimation.battle_identity(species), 0, 0):
+		if not monster.present(MonsterAnimation.battle_identity_for(species, false), 0, 0):
 			push_error(monster.last_error)
 		monster.position = PORTRAIT_ANCHOR
 		var offset: Vector2 = record.portrait_offset[0] \
@@ -534,8 +546,8 @@ func _render_detail() -> void:
 	if rarity.visible:
 		rarity.texture = _rarity_frames[grade]
 		rarity.size = _rarity_frames[grade].get_size()
-	detail.get_node("Name").text = str(_messages.get(
-		"item_mon.group.%d.name" % species, "")) if species >= 0 else ""
+	detail.get_node("Name").text = record.name_text(_assets) \
+		if record != null else ""
 	var group: int = record.attribute_group - 1 if record != null else -1
 	var attribute: TextureRect = detail.get_node("Vitals/Attribute")
 	attribute.visible = group in range(_attribute_frames.size())
@@ -546,8 +558,7 @@ func _render_detail() -> void:
 		metric.get_node("Icon").texture = _stat_labels[index]
 		# 空记录（未获得或 X 格）原生画 0，不是隐藏。
 		metric.get_node("Number").present(str(_stat_value(ball, index)))
-	_present_active(str(_messages.get("item_mon.group.%d.entry.0.name" % species, ""))
-		if species >= 0 and mode == Mode.BOOK else "")
+	_present_active(record.skill_text(_assets) if record != null and mode == Mode.BOOK else "")
 	if mode == Mode.STARTER:
 		_present_prompt()
 
@@ -610,9 +621,9 @@ func _present_active(source: String) -> void:
 
 ## 光标格有物种且已获得才给详情；原生对未获得／X 格只画空记录（NO.000、0 数值）。
 func _cursor_species() -> int:
-	if not Book.monster_slot_exists(category, cursor):
+	var species := _species_at(cursor)
+	if species < 0:
 		return -1
-	var species := Book.monster_id(category, cursor)
 	if not Book.contains(_knowledge, Book.BOOK_MONSTERS, species):
 		return -1
 	if _catalog == null or _catalog.monster(species) == null:

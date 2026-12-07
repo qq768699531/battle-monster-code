@@ -4,9 +4,8 @@ extends "res://game/collection/book_records/book_records.gd"
 ##
 ## 获得记录与物种编号见共享图鉴记录模块；这里保留页面导航及战斗个体投影。
 ##
-## 怪物分 6 类 × 22 条：`Game_Book_Monster_Load` 用 `22 * 类别 + 序号` 取物种，
-## 而光标取模 `6 * ((22 + 5) / 6) = 24`，所以每类末两格是 X（`Menu_winDrawIcon16` 帧 2，
-## 落在这两格时详情显示空记录 NO.000）。
+## 原版怪物分 6 类 × 22 条；保留原版位置，新增物种按属性追加。
+## 光标按每类实际条目数向上取整到 6 的倍数，尾部空格显示空记录。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 
@@ -20,6 +19,25 @@ const SKILL_ROWS := 4
 static func monster_slot_exists(category: int, cursor: int) -> bool:
 	return cursor >= 0 and cursor < MONSTER_SLOTS and \
 		monster_id(category, cursor) < MONSTER_CATEGORIES * MONSTER_SLOTS
+
+
+## 原版位置保持不变；显式登记的新增物种按属性追加，未登记的旧位置保留空格。
+static func category_species(catalog: GameplayData, category: int) -> Array[int]:
+	var result: Array[int] = []
+	result.resize(MONSTER_SLOTS)
+	result.fill(-1)
+	var additional: Array[int] = []
+	for record: MonsterDefinition in catalog.monsters:
+		if record.attribute_group != category + 1:
+			continue
+		if record.id >= 0 and record.id < MONSTER_TOTAL:
+			if record.id / MONSTER_SLOTS == category:
+				result[record.id % MONSTER_SLOTS] = record.id
+		elif record.id >= MONSTER_TOTAL:
+			additional.append(record.id)
+	additional.sort()
+	result.append_array(additional)
+	return result
 
 
 ## `JC_knlSTART`：把光标所在行保持进可见窗口，返回新的滚动起点。
@@ -38,9 +56,9 @@ static func skill_scroll(cursor: int, scroll: int) -> int:
 	return scroll_start(scroll, cursor, SKILL_ROWS)
 
 
-## `Game_Book_Monster_mKeyPressed`：四个方向在 24 格上取模环绕。
-static func step_monster_cursor(cursor: int, delta: int) -> int:
-	return posmod(cursor + delta, MONSTER_CURSOR_SLOTS)
+## 原版每类 22 条时在 24 格上环绕，新增条目后扩展到完整行。
+static func step_monster_cursor(cursor: int, delta: int, count: int = MONSTER_SLOTS) -> int:
+	return posmod(cursor + delta, skill_cursor_slots(count))
 
 
 ## `Game_Book_Skill_mKeyPressed`：格数是 `Item_passiveCount()` 上取整到 6 的倍数。

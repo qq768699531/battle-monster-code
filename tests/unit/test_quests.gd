@@ -5,6 +5,30 @@ const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const QuestGoals = preload("res://game/field/quests/quest_rules/quest_goals.gd")
+const QuestLog = preload("res://game/field/quests/quest_rules/quest_log.gd")
+
+
+func test_bag_counts_use_full_species_ids() -> void:
+	var progress := {
+		"monsters": [{"nativeArguments": [1, 1, 0, -1, 0]},
+			{"nativeArguments": [1001, 1, 0, -1, 0]},
+			{"nativeArguments": [1001, 1, 0, -1, 0]}],
+		"partyOrder": [2],
+	}
+	assert_eq(QuestGoals.bag_monster_count(progress, 1), 1)
+	assert_eq(QuestGoals.bag_monster_count(progress, 1001), 1)
+
+
+func test_monster_quest_accepts_full_species_id() -> void:
+	var quest := QuestLog.empty_dict()
+	quest.slots[1] = {"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 1,
+		"goal_kind": QuestTable.GOAL_MONSTER, "goal_target": 100001, "goal_count": 1,
+		"progress": 0}
+	assert_true(QuestLog.validate(quest))
+	quest.slots[1].goal_kind = QuestTable.GOAL_MATERIAL
+	assert_false(QuestLog.validate(quest))
+
 
 class FixtureQuestSetProvider:
 	extends RefCounted

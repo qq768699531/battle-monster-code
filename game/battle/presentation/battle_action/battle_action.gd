@@ -79,6 +79,7 @@ var _reported_passive: Dictionary = {}
 var _balls: Array = []
 var _display: Array = []
 var _resolve_step: Callable
+var _content_actor := -1
 
 @onready var _timeline: AnimationPlayer = $Timeline
 
@@ -128,7 +129,57 @@ func play(new_steps: Array, display: Array, balls: Array, resolve_step: Callable
 	_start_timeline()
 
 
+## 内容动作由精灵场景的播放器驱动；此处只接收实际发生的命中事件。
+func begin_content(display: Array, balls: Array, actor: int, skill: bool) -> void:
+	play([], display, balls)
+	current_step = 0
+	_content_actor = actor
+	set_idle_pose(actor)
+	poses[actor]["content_skill"] = skill
+
+
+func apply_content_hits(hits: Array[Dictionary], sounds: Array) -> void:
+	current_step += 1
+	popups.clear()
+	for resource_id: int in sounds:
+		effect_requested.emit(resource_id)
+	for hit: Dictionary in hits:
+		var actor_pose: Dictionary = poses[_content_actor].duplicate()
+		_apply_hit(hit)
+		var target := int(hit.target)
+		if target == _content_actor:
+			poses[target] = actor_pose
+		elif int(hit.damage) >= 0:
+			poses[target]["looped"] = false
+	_recoil_start.clear()
+	recoil.clear()
+	stepped.emit()
+
+
+func content_reaction_finished(index: int) -> void:
+	if index >= 0 and index < poses.size() and \
+			int(poses[index].get("action", -1)) == AniAction.Clip.DAMAGED:
+		set_idle_pose(index)
+		stepped.emit()
+
+
+func add_content_clone(entry: Dictionary, capacity: int) -> int:
+	for slot in capacity:
+		if slot >= auxiliary.size():
+			auxiliary.append(entry)
+			return slot
+		if auxiliary[slot].is_empty():
+			auxiliary[slot] = entry
+			return slot
+	return -1
+
+
+func remove_content_clone(slot: int) -> void:
+	auxiliary[slot] = {}
+
+
 func stop() -> void:
+	_content_actor = -1
 	steps = []
 	current_step = -1
 	auxiliary.clear()
@@ -349,7 +400,7 @@ func _motion_at(index: int, action: int, counter: int) -> Vector4:
 	var ball := _ball_at(index)
 	if ball.is_empty():
 		return Vector4.ZERO
-	var identity := MonsterAnimation.battle_identity(int(ball.species))
+	var identity := MonsterAnimation.battle_identity_for(int(ball.species), BattleModel.is_awakened(ball))
 	var frames: Variant = MonsterAnimation.motion_frames(identity).get(action, [])
 	if not frames is Array or (frames as Array).is_empty():
 		_warn_missing_motion(identity, action)
@@ -366,7 +417,8 @@ func _motion_at(index: int, action: int, counter: int) -> Vector4:
 
 func _draw_at(index: int, action: int) -> Dictionary:
 	var ball := _ball_at(index)
-	return {} if ball.is_empty() else BattleActionProfile.draw_animation_frames(int(ball.species), action)
+	return {} if ball.is_empty() else BattleActionProfile.draw_animation_frames(
+		int(ball.species), action, BattleModel.is_awakened(ball))
 
 
 ## 只取定位（不含冲刺）：分身用——它的冲刺已经由模型算在 `aux["offset"]` 里了。
@@ -374,7 +426,7 @@ func _placement_at(index: int, action: int, frame: int) -> Vector4:
 	var ball := _ball_at(index)
 	if ball.is_empty():
 		return Vector4.ZERO
-	var identity := MonsterAnimation.battle_identity(int(ball.species))
+	var identity := MonsterAnimation.battle_identity_for(int(ball.species), BattleModel.is_awakened(ball))
 	var frames: Variant = MonsterAnimation.motion_frames(identity).get(action, [])
 	if not frames is Array or (frames as Array).is_empty():
 		_warn_missing_motion(identity, action)

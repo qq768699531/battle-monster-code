@@ -179,7 +179,11 @@ func _ready() -> void:
 	_runtime.market_runtime.detail_key_pressed.connect(_prime_view.handle_market_detail_key)
 	_prime_view.market_detail_closed.connect(
 		func() -> void: _runtime.market_runtime.finish_detail(_runtime))
-	_startup_preload = StartupPreloadConfig.create(AssetCatalog.map_scene_directory)
+	_startup_preload = StartupPreloadConfig.create(
+		AssetCatalog.map_scene_directory, AssetCatalog.load_monster_content_catalog())
+	if _startup_preload == null:
+		get_tree().quit(1)
+		return
 	_save_store = SaveStore.new("user://", Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	# 在读写任何用户文件（存档槽、设置）之前先搬：只看默认布局那一份，搬过一次就再也不碰。

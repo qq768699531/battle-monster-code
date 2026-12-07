@@ -102,7 +102,7 @@ func test_battle_info_keeps_awakened_wild_monster_portrait() -> void:
 	if not info is PartyPresentationHost:
 		return
 	var presentation := Presentation.new(AssetCatalog)
-	for expected: Array in [[9, "mon2/m_b_009_2"], [93, "mon2/m_b_093_1"]]:
+	for expected: Array in [[9, "mon2/m_b_009_2"], [93, "mon2/m_b_093_2"]]:
 		var ball := Battle.make_ball(presentation.catalog,
 			[expected[0], 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
 		var before := ball.duplicate(true)
@@ -148,7 +148,7 @@ class FixtureBattleView extends "res://game/battle/presentation/battle_view/batt
 
 class FailedActionBattle extends RefCounted:
 	var actor := 0
-	var balls := [{}]
+	var balls := [{"species": 0}]
 
 	func presentation_balls() -> Array:
 		return balls.duplicate(true)

@@ -90,7 +90,8 @@ static func validate(value: Variant) -> bool:
 			return false
 		if slot["goal_kind"] < 0 or slot["goal_kind"] > QuestTable.GOAL_MATERIAL:
 			return false
-		if slot["goal_target"] < 0 or slot["goal_target"] > 65535:
+		if slot["goal_target"] < 0 or \
+				(slot["goal_kind"] != QuestTable.GOAL_MONSTER and slot["goal_target"] > 65535):
 			return false
 		if slot["goal_count"] < 0 or slot["goal_count"] > 255:
 			return false

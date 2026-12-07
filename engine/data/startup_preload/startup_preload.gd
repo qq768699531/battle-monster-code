@@ -9,7 +9,7 @@ extends RefCounted
 ## - 直接欢迎档：优先加载，进度计入欢迎页。
 ## - 节流欢迎档：直接档完成后加载，进度同样计入欢迎页。
 ## - 后台档：欢迎页之后继续加载，不占进度条。
-## 每组的目录和文件扩展名由组装层提供。
+## 各组由组装层提供目录及扩展名，或提供明确的资源路径。
 ##
 ## 各组根目录展开后互不重叠：扫描某个组时，遇到另一个组的根目录就不再往下走，交给那个组。
 ## 所以即使配置的地图目录嵌套在其他组里，同一份资源也只会在清单里出现一次，
@@ -40,6 +40,7 @@ var _planned := false
 var _group_roots := {}
 ## 已经扫过的组根：同一个目录被写进两个档时也只扫一次。
 var _scanned_roots := {}
+var _seen_paths := {}
 var _direct_groups: Array[Dictionary]
 var _paced_groups: Array[Dictionary]
 var _background_groups: Array[Dictionary]
@@ -127,6 +128,11 @@ func _build() -> void:
 	# 先把所有组根登记下来：扫外层组时要能认出哪个子目录属于别的组。
 	for groups: Array in [_direct_groups, _paced_groups, _background_groups]:
 		for group: Dictionary in groups:
+			if group.has("paths"):
+				if not group["paths"] is PackedStringArray:
+					push_error("Invalid startup preload paths: %s" % group)
+					return
+				continue
 			if not group.has("root") or not group.has("extensions") or \
 					not group["root"] is String or group["root"].is_empty() or \
 					not group["extensions"] is PackedStringArray or group["extensions"].is_empty():
@@ -145,6 +151,15 @@ func _build() -> void:
 
 ## 同一个根只扫一次：组表里重复写同一个目录也不会让资源进清单两次。
 func _append_group(group: Dictionary) -> void:
+	if group.has("paths"):
+		for path: String in group["paths"]:
+			if path.is_empty():
+				push_error("Invalid startup preload path")
+				return
+			if not _seen_paths.has(path):
+				_seen_paths[path] = true
+				_paths.append(path)
+		return
 	var root: String = group["root"]
 	if _scanned_roots.has(root):
 		return
@@ -154,7 +169,10 @@ func _append_group(group: Dictionary) -> void:
 	_collect(root, group["extensions"], found)
 	# 排序保证清单确定：`DirAccess` 的枚举顺序不保证稳定。
 	found.sort()
-	_paths.append_array(found)
+	for path: String in found:
+		if not _seen_paths.has(path):
+			_seen_paths[path] = true
+			_paths.append(path)
 
 
 func _collect(root: String, extensions: PackedStringArray, found: PackedStringArray) -> void:

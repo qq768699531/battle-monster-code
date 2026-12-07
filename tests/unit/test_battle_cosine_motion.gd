@@ -6,7 +6,7 @@ const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const STEP := FramePacing.NATIVE_FRAME_SECONDS
-const SPECIES := 998
+const SPECIES := 0
 const ACTION := 1
 
 
@@ -143,7 +143,8 @@ func test_action_motion_keeps_native_frames() -> void:
 		view._display_balls = battle.presentation_balls()
 		view._action.reset_poses(battle.balls)
 		view._refresh_display()
-		var identity := MonsterAnimation.battle_identity(int(battle.balls[0].species))
+		var identity := MonsterAnimation.battle_identity_for(int(battle.balls[0].species),
+			Battle.is_awakened(battle.balls[0]))
 		var original: Dictionary = MonsterAnimation.motion_frames(identity)
 		var clip := AniAction.Clip.SKILL if kind == "skill" else AniAction.Clip.ATTACK
 		MonsterAnimation._motion[identity] = {clip: [Vector4.ZERO, Vector4(40, 0, 0, 0)]}
@@ -201,7 +202,7 @@ func test_repeated_hits_restart_recoil_on_the_hit_frame() -> void:
 	add_child_autofree(action)
 	var ball := {"species": SPECIES, "direction": 0, "hp": 100, "max_hp": 100, "speed": 0}
 	var balls := [ball]
-	var identity := MonsterAnimation.battle_identity(SPECIES)
+	var identity := MonsterAnimation.battle_identity_for(SPECIES, false)
 	MonsterAnimation._motion[identity] = {ACTION: [Vector4.ZERO]}
 	action.reset_poses(balls)
 	action.play([

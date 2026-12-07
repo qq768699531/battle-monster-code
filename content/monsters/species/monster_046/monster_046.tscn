@@ -1,0 +1,5264 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="View"]
+
+[ext_resource type="Texture2D" path="res://content/monsters/species/monster_046/monster_046.webp" id="MergedTexture"]
+
+[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="ShadowComponent"]
+
+[ext_resource type="PackedScene" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="EffectComponent"]
+
+[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="CommonEffect"]
+
+[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack/monster_attack.tres" id="CommonAttack"]
+
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="F_NativeBlendMul"]
+
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="B_NativeBlendAdd"]
+
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="B_NativeBlendMul"]
+
+[ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="B_Sheet_hero_c_b_effect"]
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture1"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 0, 20, 18)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture2"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(21, 0, 16, 8)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture3"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(42, 0, 16, 8)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture4"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(63, 0, 20, 17)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture5"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 18, 15, 9)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture6"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(63, 18, 10, 11)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture7"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(21, 18, 16, 8)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture8"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(42, 18, 10, 11)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture9"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 54, 9, 10)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture10"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(42, 36, 8, 7)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture11"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 36, 21, 17)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture12"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(21, 54, 5, 4)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture13"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(63, 36, 8, 8)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture14"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(42, 54, 4, 5)
+
+[sub_resource type="AtlasTexture" id="F_Atlas_Texture15"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(21, 36, 8, 7)
+
+[sub_resource type="ShaderMaterial" id="F_Blend4"]
+shader = ExtResource("F_NativeBlendMul")
+shader_parameter/native_mode = 20
+
+
+[sub_resource type="Animation" id="F_RESET"]
+resource_name = "RESET"
+length = 0.05
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 1
+metadata/bounds = Rect2(-14, -22, 28, 31)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/F_Layer001:texture")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture1")]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/F_Layer001:transform")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -10, -22)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/F_Layer001:visible")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/F_Layer001:material")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/F_Layer002:texture")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture2")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/F_Layer002:transform")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -8, -5)]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/F_Layer002:visible")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/F_Layer002:material")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/F_Layer003:texture")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/F_Layer003:transform")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/F_Layer003:visible")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/F_Layer003:material")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/F_Layer004:texture")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/F_Layer004:transform")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/F_Layer004:visible")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/F_Layer004:material")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer000:visible")
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer001:visible")
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer002:visible")
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer003:visible")
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:visible")
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:visible")
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer006:visible")
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="F_action_000_down"]
+resource_name = "action_000_down"
+length = 0.4
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 8
+metadata/bounds = Rect2(-14, -24, 28, 34)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/F_Layer001:texture")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture1")]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/F_Layer001:transform")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -21), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -24), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -21), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -24)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/F_Layer001:visible")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/F_Layer001:material")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/F_Layer002:texture")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.2, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture2"), SubResource("F_Atlas_Texture3"), SubResource("F_Atlas_Texture2"), SubResource("F_Atlas_Texture3")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/F_Layer002:transform")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -8, -5), Transform2D(1, 0, 0, 1, -8, -4), Transform2D(1, 0, 0, 1, -8, -5), Transform2D(1, 0, 0, 1, -8, -7), Transform2D(-1, 0, 0, 1, 8, -5), Transform2D(-1, 0, 0, 1, 8, -4), Transform2D(-1, 0, 0, 1, 8, -5), Transform2D(1, 0, 0, 1, -8, -7)]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/F_Layer002:visible")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/F_Layer002:material")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/F_Layer003:texture")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/F_Layer003:transform")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/F_Layer003:visible")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/F_Layer003:material")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/F_Layer004:texture")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/F_Layer004:transform")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/F_Layer004:visible")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/F_Layer004:material")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer000:visible")
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer001:visible")
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer002:visible")
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer003:visible")
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:visible")
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:visible")
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer006:visible")
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="F_action_001_up"]
+resource_name = "action_001_up"
+length = 0.4
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 8
+metadata/bounds = Rect2(-14, -24, 28, 34)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/F_Layer001:texture")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture4")]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/F_Layer001:transform")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -21), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -24), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -21), Transform2D(1, 0, 0, 1, -10, -22), Transform2D(1, 0, 0, 1, -10, -24)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/F_Layer001:visible")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/F_Layer001:material")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/F_Layer002:texture")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.2, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture5"), SubResource("F_Atlas_Texture7"), SubResource("F_Atlas_Texture5"), SubResource("F_Atlas_Texture7")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/F_Layer002:transform")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -8, -6), Transform2D(1, 0, 0, 1, -8, -5), Transform2D(1, 0, 0, 1, -8, -6), Transform2D(1, 0, 0, 1, -8, -7), Transform2D(-1, 0, 0, 1, 7, -6), Transform2D(-1, 0, 0, 1, 7, -5), Transform2D(-1, 0, 0, 1, 7, -6), Transform2D(1, 0, 0, 1, -8, -7)]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/F_Layer002:visible")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/F_Layer002:material")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/F_Layer003:texture")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.2, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture6"), SubResource("F_Atlas_Texture8"), SubResource("F_Atlas_Texture6"), SubResource("F_Atlas_Texture8")]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/F_Layer003:transform")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -5, -12), Transform2D(1, 0, 0, 1, -5, -11), Transform2D(1, 0, 0, 1, -5, -12), Transform2D(1, 0, 0, 1, -5, -13), Transform2D(-1, 0, 0, 1, 5, -12), Transform2D(-1, 0, 0, 1, 5, -11), Transform2D(-1, 0, 0, 1, 5, -12), Transform2D(1, 0, 0, 1, -5, -13)]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/F_Layer003:visible")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/F_Layer003:material")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/F_Layer004:texture")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/F_Layer004:transform")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/F_Layer004:visible")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/F_Layer004:material")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer000:visible")
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer001:visible")
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer002:visible")
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer003:visible")
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:visible")
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:visible")
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer006:visible")
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="F_action_002_side"]
+resource_name = "action_002_side"
+length = 0.4
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 8
+metadata/bounds = Rect2(-14, -22, 28, 32)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/F_Layer001:texture")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture9")]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/F_Layer001:transform")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 2, -8), Transform2D(1, 0, 0, 1, 2, -7), Transform2D(1, 0, 0, 1, 2, -8), Transform2D(1, 0, 0, 1, 2, -9), Transform2D(1, 0, 0, 1, 2, -8), Transform2D(1, 0, 0, 1, 2, -7), Transform2D(1, 0, 0, 1, 2, -8), Transform2D(1, 0, 0, 1, 2, -9)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/F_Layer001:visible")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/F_Layer001:material")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/F_Layer002:texture")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.2, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture10"), SubResource("F_Atlas_Texture13"), SubResource("F_Atlas_Texture15"), SubResource("F_Atlas_Texture13")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/F_Layer002:transform")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -5, -3), Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -5, -5), Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -5, -3), Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -5, -5)]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/F_Layer002:visible")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/F_Layer002:material")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/F_Layer003:texture")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture11")]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/F_Layer003:transform")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -11, -21), Transform2D(1, 0, 0, 1, -11, -20), Transform2D(1, 0, 0, 1, -11, -21), Transform2D(1, 0, 0, 1, -11, -22), Transform2D(1, 0, 0, 1, -11, -21), Transform2D(1, 0, 0, 1, -11, -20), Transform2D(1, 0, 0, 1, -11, -21), Transform2D(1, 0, 0, 1, -11, -22)]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/F_Layer003:visible")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/F_Layer003:material")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/F_Layer004:texture")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.2, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("F_Atlas_Texture12"), SubResource("F_Atlas_Texture14"), SubResource("F_Atlas_Texture12"), SubResource("F_Atlas_Texture14")]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/F_Layer004:transform")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -5, -3), Transform2D(1, 0, 0, 1, -5, -4), Transform2D(1, 0, 0, 1, -2, -5), Transform2D(-1, 0, 0, 1, 4, -4), Transform2D(-1, 0, 0, 1, 4, -3), Transform2D(-1, 0, 0, 1, 4, -4), Transform2D(1, 0, 0, 1, -2, -5)]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/F_Layer004:visible")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/F_Layer004:material")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer000:visible")
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer001:visible")
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer002:visible")
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer003:visible")
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:visible")
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:visible")
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer006:visible")
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="AnimationLibrary" id="F_Library"]
+_data = {
+&"RESET": SubResource("F_RESET"),
+&"action_000_down": SubResource("F_action_000_down"),
+&"action_001_up": SubResource("F_action_001_up"),
+&"action_002_side": SubResource("F_action_002_side"),
+}
+
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture1"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 72, 16, 18)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture2"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(38, 72, 10, 9)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture3"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(76, 72, 17, 13)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture4"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(114, 72, 27, 25)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture5"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 108, 12, 10)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture6"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(38, 108, 9, 8)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture7"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(76, 108, 38, 36)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture9"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(114, 108, 31, 35)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture10"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(0, 144, 18, 19)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture11"]
+atlas = ExtResource("MergedTexture")
+region = Rect2(38, 144, 37, 34)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture8"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(356, 76, 9, 8)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture12"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(445, 0, 20, 20)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture13"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(534, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture14"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(623, 0, 42, 42)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture15"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(712, 0, 44, 44)
+
+[sub_resource type="AtlasTexture" id="B_Atlas_Texture16"]
+atlas = ExtResource("B_Sheet_hero_c_b_effect")
+region = Rect2(0, 76, 44, 44)
+
+[sub_resource type="ShaderMaterial" id="B_Blend4"]
+shader = ExtResource("B_NativeBlendMul")
+shader_parameter/native_mode = 20
+
+
+[sub_resource type="ShaderMaterial" id="B_Blend5"]
+shader = ExtResource("B_NativeBlendAdd")
+shader_parameter/native_mode = 21
+
+
+[sub_resource type="ShaderMaterial" id="B_Blend7"]
+shader = ExtResource("B_NativeBlendAdd")
+shader_parameter/native_mode = 22
+
+
+[sub_resource type="ShaderMaterial" id="B_Blend6"]
+shader = ExtResource("B_NativeBlendAdd")
+shader_parameter/native_mode = 23
+
+
+[sub_resource type="Animation" id="B_RESET"]
+resource_name = "RESET"
+length = 0.05
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 1
+metadata/bounds = Rect2(-19, -33, 36, 41)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -16, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture1")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -19, -21)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture2")]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 3, -13)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture3")]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -8, -12)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture4")]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -10, -33)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture5")]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -11, -12)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_000_idle"]
+resource_name = "action_000_idle"
+length = 0.6
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 12
+metadata/bounds = Rect2(-19, -35, 36, 43)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -16, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture1")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.15, 0.2, 0.3, 0.35, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -19, -21), Transform2D(1, 0, 0, 1, -19, -20), Transform2D(1, 0, 0, 1, -19, -21), Transform2D(1, 0, 0, 1, -19, -22), Transform2D(1, 0, 0, 1, -19, -21), Transform2D(1, 0, 0, 1, -19, -20), Transform2D(1, 0, 0, 1, -19, -21), Transform2D(1, 0, 0, 1, -19, -22)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture2")]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 3, -13), Transform2D(1, 0, 0, 1, 3, -12), Transform2D(1, 0, 0, 1, 4, -12), Transform2D(1, 0, 0, 1, 4, -13), Transform2D(1, 0, 0, 1, 4, -14), Transform2D(1, 0, 0, 1, 3, -14), Transform2D(1, 0, 0, 1, 3, -13), Transform2D(1, 0, 0, 1, 3, -12), Transform2D(1, 0, 0, 1, 4, -12), Transform2D(1, 0, 0, 1, 4, -13), Transform2D(1, 0, 0, 1, 4, -14), Transform2D(1, 0, 0, 1, 3, -14)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture3")]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -8, -12)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture4")]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.15, 0.25, 0.3, 0.4, 0.45, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -10, -33), Transform2D(1, 0, 0, 1, -10, -34), Transform2D(1, 0, 0, 1, -10, -35), Transform2D(1, 0, 0, 1, -10, -34), Transform2D(1, 0, 0, 1, -10, -33), Transform2D(1, 0, 0, 1, -10, -34), Transform2D(1, 0, 0, 1, -10, -35), Transform2D(1, 0, 0, 1, -10, -34)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture5"), SubResource("B_Atlas_Texture6"), SubResource("B_Atlas_Texture5")]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -11, -12), Transform2D(1, 0, 0, 1, -11, -11), Transform2D(1, 0, 0, 1, -12, -11), Transform2D(1, 0, 0, 1, -12, -12), Transform2D(1, 0, 0, 1, -12, -13), Transform2D(1, 0, 0, 1, -11, -13), Transform2D(1, 0, 0, 1, 1, -19), Transform2D(1, 0, 0, 1, -11, -11), Transform2D(1, 0, 0, 1, -12, -11), Transform2D(1, 0, 0, 1, -12, -12), Transform2D(1, 0, 0, 1, -12, -13), Transform2D(1, 0, 0, 1, -11, -13)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Atlas_Texture5"), null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, -11, -12), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_001_damaged"]
+resource_name = "action_001_damaged"
+length = 0.05
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 1
+metadata/bounds = Rect2(-22, -35, 40, 43)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -16, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture7")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -22, -35)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture8")]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 9, -11)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_002"]
+resource_name = "action_002"
+length = 0.05
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 1
+metadata/bounds = Rect2(-22, -35, 38, 43)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -16, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture7")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -22, -35)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_003_attack"]
+resource_name = "action_003_attack"
+length = 0.45
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 9
+metadata/bounds = Rect2(0, -34, 57, 42)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(160, 0, 1)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_004_skill"]
+resource_name = "action_004_skill"
+length = 0.65
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 13
+metadata/bounds = Rect2(0, -39, 85, 47)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), SubResource("B_Blend5"), SubResource("B_Blend6"), null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), SubResource("B_Atlas_Texture13"), SubResource("B_Atlas_Texture14"), SubResource("B_Atlas_Texture15"), SubResource("B_Atlas_Texture16"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 54, -26), Transform2D(1, 0, 0, 1, 43, -37), Transform2D(1, 0, 0, 1, 42, -38), Transform2D(1, 0, 0, 1, 41, -39), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.55),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.15, 0.35, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend5"), SubResource("B_Blend7"), SubResource("B_Blend5"), null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Atlas_Texture12"), null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 53, -27), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_005_clone_a"]
+resource_name = "action_005_clone_a"
+length = 0.2
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 4
+metadata/bounds = Rect2(0, -25, 46, 25)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(160, 0, 1)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10")]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 27, -25), Transform2D(0, 1, -1, 0, 46, -25), Transform2D(-1, 0, 0, -1, 45, -6), Transform2D(0, -1, 1, 0, 27, -7)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_006_clone_b"]
+resource_name = "action_006_clone_b"
+length = 0.05
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 0
+metadata/bounds = Rect2(0, 0, 0, 0)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Body/B_Layer000:texture")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:transform")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:visible")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:material")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer001:texture")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:transform")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:visible")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:material")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer002:texture")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:transform")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:visible")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:material")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer003:texture")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:transform")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:visible")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:material")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer004:texture")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:transform")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:visible")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:material")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer005:texture")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:transform")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:visible")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:material")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer006:texture")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:transform")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:visible")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:material")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/F_Layer001:visible")
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer002:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer003:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer004:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="B_action_007"]
+resource_name = "action_007"
+length = 0.05
+step = 0.05
+loop_mode = 1
+metadata/frame_count = 1
+metadata/bounds = Rect2(-38, -41, 73, 70)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9")]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(2, 0, 0, 2, -27, -41)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(2, 0, 0, 2, -38, -20)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="AnimationLibrary" id="B_Library"]
+_data = {
+&"RESET": SubResource("B_RESET"),
+&"action_000_idle": SubResource("B_action_000_idle"),
+&"action_001_damaged": SubResource("B_action_001_damaged"),
+&"action_002": SubResource("B_action_002"),
+&"action_003_attack": SubResource("B_action_003_attack"),
+&"action_004_skill": SubResource("B_action_004_skill"),
+&"action_005_clone_a": SubResource("B_action_005_clone_a"),
+&"action_006_clone_b": SubResource("B_action_006_clone_b"),
+&"action_007": SubResource("B_action_007"),
+}
+
+
+[sub_resource type="Animation" id="battle_attack_0"]
+resource_name = "action_003_attack"
+length = 0.45
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 9
+metadata/bounds = Rect2(0, -34, 57, 42)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(160, 0, 1)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/34/type = "method"
+tracks/34/path = NodePath(".")
+tracks/34/keys = {
+"times": PackedFloat32Array(0.25),
+"values": [{"method": &"notify_clone", "args": [&"battle_attack_0_clone_0"]}]
+}
+
+tracks/35/type = "method"
+tracks/35/path = NodePath(".")
+tracks/35/keys = {
+"times": PackedFloat32Array(0.4),
+"values": [{"method": &"notify_hit", "args": [&"battle_attack_0_hit_0"]}]
+}
+
+[sub_resource type="Animation" id="battle_skill_0"]
+resource_name = "action_004_skill"
+length = 0.65
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 13
+metadata/bounds = Rect2(0, -39, 85, 47)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), SubResource("B_Blend5"), SubResource("B_Blend6"), null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), SubResource("B_Atlas_Texture13"), SubResource("B_Atlas_Texture14"), SubResource("B_Atlas_Texture15"), SubResource("B_Atlas_Texture16"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 54, -26), Transform2D(1, 0, 0, 1, 43, -37), Transform2D(1, 0, 0, 1, 42, -38), Transform2D(1, 0, 0, 1, 41, -39), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.55),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.15, 0.35, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend5"), SubResource("B_Blend7"), SubResource("B_Blend5"), null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Atlas_Texture12"), null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 53, -27), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/34/type = "method"
+tracks/34/path = NodePath(".")
+tracks/34/keys = {
+"times": PackedFloat32Array(0.35),
+"values": [{"method": &"notify_hit", "args": [&"battle_skill_0_hit_0"]}]
+}
+
+[sub_resource type="Animation" id="awakened_attack_0"]
+resource_name = "action_003_attack"
+length = 0.45
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 9
+metadata/bounds = Rect2(0, -34, 57, 42)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(160, 0, 1)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/34/type = "method"
+tracks/34/path = NodePath(".")
+tracks/34/keys = {
+"times": PackedFloat32Array(0.25),
+"values": [{"method": &"notify_clone", "args": [&"awakened_attack_0_clone_0"]}]
+}
+
+tracks/35/type = "method"
+tracks/35/path = NodePath(".")
+tracks/35/keys = {
+"times": PackedFloat32Array(0.4),
+"values": [{"method": &"notify_hit", "args": [&"awakened_attack_0_hit_0"]}]
+}
+
+[sub_resource type="Animation" id="awakened_skill_0"]
+resource_name = "action_004_skill"
+length = 0.65
+step = 0.05
+loop_mode = 0
+metadata/frame_count = 13
+metadata/bounds = Rect2(0, -39, 85, 47)
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:metadata/frame_motion")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("BattleMotion:position")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Body/B_Layer000:texture")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/3/type = "value"
+tracks/3/path = NodePath("Body/B_Layer000:transform")
+tracks/3/interp = 0
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 21, -8), Transform2D(1, 0, 0, 1, 17, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 14, -8), Transform2D(1, 0, 0, 1, 15, -8), Transform2D(1, 0, 0, 1, 20, -8), Transform2D(1, 0, 0, 1, 21, -8)]
+}
+tracks/4/type = "value"
+tracks/4/path = NodePath("Body/B_Layer000:visible")
+tracks/4/interp = 0
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/path = NodePath("Body/B_Layer000:material")
+tracks/5/interp = 0
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [SubResource("B_Blend4")]
+}
+tracks/6/type = "value"
+tracks/6/path = NodePath("Body/B_Layer001:texture")
+tracks/6/interp = 0
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture9"), SubResource("B_Atlas_Texture11")]
+}
+tracks/7/type = "value"
+tracks/7/path = NodePath("Body/B_Layer001:transform")
+tracks/7/interp = 0
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 22, -34), Transform2D(1, 0, 0, 1, 18, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 15, -34), Transform2D(1, 0, 0, 1, 16, -34), Transform2D(1, 0, 0, 1, 19, -33), Transform2D(1, 0, 0, 1, 20, -33)]
+}
+tracks/8/type = "value"
+tracks/8/path = NodePath("Body/B_Layer001:visible")
+tracks/8/interp = 0
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/9/type = "value"
+tracks/9/path = NodePath("Body/B_Layer001:material")
+tracks/9/interp = 0
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), SubResource("B_Blend5"), SubResource("B_Blend6"), null]
+}
+tracks/10/type = "value"
+tracks/10/path = NodePath("Body/B_Layer002:texture")
+tracks/10/interp = 0
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.35, 0.4, 0.45, 0.5, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [SubResource("B_Atlas_Texture10"), SubResource("B_Atlas_Texture13"), SubResource("B_Atlas_Texture14"), SubResource("B_Atlas_Texture15"), SubResource("B_Atlas_Texture16"), null]
+}
+tracks/11/type = "value"
+tracks/11/path = NodePath("Body/B_Layer002:transform")
+tracks/11/interp = 0
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.25, 0.3, 0.35, 0.4, 0.45, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 17, -22), Transform2D(1, 0, 0, 1, 13, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 8, -22), Transform2D(1, 0, 0, 1, 10, -22), Transform2D(1, 0, 0, 1, 54, -26), Transform2D(1, 0, 0, 1, 43, -37), Transform2D(1, 0, 0, 1, 42, -38), Transform2D(1, 0, 0, 1, 41, -39), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/12/type = "value"
+tracks/12/path = NodePath("Body/B_Layer002:visible")
+tracks/12/interp = 0
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 0.55),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/13/type = "value"
+tracks/13/path = NodePath("Body/B_Layer002:material")
+tracks/13/interp = 0
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.15, 0.35, 0.55),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend5"), SubResource("B_Blend7"), SubResource("B_Blend5"), null]
+}
+tracks/14/type = "value"
+tracks/14/path = NodePath("Body/B_Layer003:texture")
+tracks/14/interp = 0
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Atlas_Texture12"), null]
+}
+tracks/15/type = "value"
+tracks/15/path = NodePath("Body/B_Layer003:transform")
+tracks/15/interp = 0
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, 53, -27), Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/16/type = "value"
+tracks/16/path = NodePath("Body/B_Layer003:visible")
+tracks/16/interp = 0
+tracks/16/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/17/type = "value"
+tracks/17/path = NodePath("Body/B_Layer003:material")
+tracks/17/interp = 0
+tracks/17/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.35),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [null, SubResource("B_Blend7"), null]
+}
+tracks/18/type = "value"
+tracks/18/path = NodePath("Body/B_Layer004:texture")
+tracks/18/interp = 0
+tracks/18/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/19/type = "value"
+tracks/19/path = NodePath("Body/B_Layer004:transform")
+tracks/19/interp = 0
+tracks/19/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/20/type = "value"
+tracks/20/path = NodePath("Body/B_Layer004:visible")
+tracks/20/interp = 0
+tracks/20/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/21/type = "value"
+tracks/21/path = NodePath("Body/B_Layer004:material")
+tracks/21/interp = 0
+tracks/21/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/22/type = "value"
+tracks/22/path = NodePath("Body/B_Layer005:texture")
+tracks/22/interp = 0
+tracks/22/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/23/type = "value"
+tracks/23/path = NodePath("Body/B_Layer005:transform")
+tracks/23/interp = 0
+tracks/23/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/24/type = "value"
+tracks/24/path = NodePath("Body/B_Layer005:visible")
+tracks/24/interp = 0
+tracks/24/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/25/type = "value"
+tracks/25/path = NodePath("Body/B_Layer005:material")
+tracks/25/interp = 0
+tracks/25/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/26/type = "value"
+tracks/26/path = NodePath("Body/B_Layer006:texture")
+tracks/26/interp = 0
+tracks/26/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+tracks/27/type = "value"
+tracks/27/path = NodePath("Body/B_Layer006:transform")
+tracks/27/interp = 0
+tracks/27/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, 0, 0)]
+}
+tracks/28/type = "value"
+tracks/28/path = NodePath("Body/B_Layer006:visible")
+tracks/28/interp = 0
+tracks/28/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/29/type = "value"
+tracks/29/path = NodePath("Body/B_Layer006:material")
+tracks/29/interp = 0
+tracks/29/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [null]
+}
+
+tracks/30/type = "value"
+tracks/30/path = NodePath("Body/F_Layer001:visible")
+tracks/30/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/31/type = "value"
+tracks/31/path = NodePath("Body/F_Layer002:visible")
+tracks/31/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/32/type = "value"
+tracks/32/path = NodePath("Body/F_Layer003:visible")
+tracks/32/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/33/type = "value"
+tracks/33/path = NodePath("Body/F_Layer004:visible")
+tracks/33/keys = {
+"times": PackedFloat32Array(0),
+"update": 1,
+"values": [false]
+}
+
+tracks/34/type = "method"
+tracks/34/path = NodePath(".")
+tracks/34/keys = {
+"times": PackedFloat32Array(0.35),
+"values": [{"method": &"notify_hit", "args": [&"awakened_skill_0_hit_0"]}]
+}
+
+[sub_resource type="AnimationLibrary" id="AwakenedLibrary"]
+_data = {
+&"RESET": SubResource("B_RESET"),
+&"action_000_idle": SubResource("B_action_000_idle"),
+&"action_001_damaged": SubResource("B_action_001_damaged"),
+&"action_002": SubResource("B_action_002"),
+&"action_003_attack": SubResource("B_action_003_attack"),
+&"action_004_skill": SubResource("B_action_004_skill"),
+&"action_005_clone_a": SubResource("B_action_005_clone_a"),
+&"action_006_clone_b": SubResource("B_action_006_clone_b"),
+&"action_007": SubResource("B_action_007"),
+}
+
+
+[sub_resource type="AnimationLibrary" id="UnifiedLibrary"]
+_data = {
+&"battle_attack_0": SubResource("battle_attack_0"),
+&"battle_skill_0": SubResource("battle_skill_0"),
+&"awakened_attack_0": SubResource("awakened_attack_0"),
+&"awakened_skill_0": SubResource("awakened_skill_0"),
+&"battle_idle": SubResource("B_action_000_idle"),
+&"battle_damaged": SubResource("B_action_001_damaged"),
+&"field_follow": SubResource("F_action_000_down"),
+&"awakened_idle": SubResource("B_action_000_idle"),
+&"awakened_damaged": SubResource("B_action_001_damaged"),
+&"battle_attack": SubResource("battle_attack_0"),
+&"battle_skill": SubResource("battle_skill_0"),
+&"awakened_attack": SubResource("awakened_attack_0"),
+&"awakened_skill": SubResource("awakened_skill_0"),
+}
+
+[node name="Monster" type="Node2D"]
+texture_filter = 1
+metadata/frame_motion = Vector2(0, 0)
+script = ExtResource("View")
+
+[node name="ActorShadow" parent="." instance=ExtResource("ShadowComponent")]
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="F_Layer001" type="Sprite2D" parent="Body"]
+centered = false
+texture = SubResource("F_Atlas_Texture1")
+transform = Transform2D(1, 0, 0, 1, -10, -22)
+visible = false
+material = null
+
+
+[node name="F_Layer002" type="Sprite2D" parent="Body"]
+centered = false
+texture = SubResource("F_Atlas_Texture2")
+transform = Transform2D(1, 0, 0, 1, -8, -5)
+visible = false
+material = null
+
+
+[node name="F_Layer003" type="Sprite2D" parent="Body"]
+centered = false
+texture = null
+transform = Transform2D(1, 0, 0, 1, 0, 0)
+visible = false
+material = null
+
+
+[node name="F_Layer004" type="Sprite2D" parent="Body"]
+centered = false
+texture = null
+transform = Transform2D(1, 0, 0, 1, 0, 0)
+visible = false
+material = null
+
+
+[node name="B_Layer000" type="Sprite2D" parent="Body"]
+centered = false
+texture = null
+transform = Transform2D(1, 0, 0, 1, -16, -8)
+visible = true
+material = SubResource("B_Blend4")
+
+
+[node name="B_Layer001" type="Sprite2D" parent="Body"]
+centered = false
+texture = SubResource("B_Atlas_Texture1")
+transform = Transform2D(1, 0, 0, 1, -19, -21)
+visible = true
+material = null
+
+
+[node name="B_Layer002" parent="Body" instance=ExtResource("EffectComponent")]
+centered = false
+texture = SubResource("B_Atlas_Texture2")
+transform = Transform2D(1, 0, 0, 1, 3, -13)
+visible = true
+material = null
+
+
+[node name="B_Layer003" parent="Body" instance=ExtResource("EffectComponent")]
+centered = false
+texture = SubResource("B_Atlas_Texture3")
+transform = Transform2D(1, 0, 0, 1, -8, -12)
+visible = true
+material = null
+
+
+[node name="B_Layer004" type="Sprite2D" parent="Body"]
+centered = false
+texture = SubResource("B_Atlas_Texture4")
+transform = Transform2D(1, 0, 0, 1, -10, -33)
+visible = true
+material = null
+
+
+[node name="B_Layer005" type="Sprite2D" parent="Body"]
+centered = false
+texture = SubResource("B_Atlas_Texture5")
+transform = Transform2D(1, 0, 0, 1, -11, -12)
+visible = true
+material = null
+
+
+[node name="B_Layer006" type="Sprite2D" parent="Body"]
+centered = false
+texture = null
+transform = Transform2D(1, 0, 0, 1, 0, 0)
+visible = false
+material = null
+
+
+[node name="CommonAttackEffect" parent="Body" instance=ExtResource("EffectComponent")]
+position = Vector2(0, -20)
+centered = true
+visible = false
+
+[node name="BattleMotion" type="Node2D" parent="."]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("UnifiedLibrary"), &"field": SubResource("F_Library"), &"battle": SubResource("B_Library"), &"awakened": SubResource("AwakenedLibrary"), &"common_attack": ExtResource("CommonAttack"), &"common_effect": ExtResource("CommonEffect")}
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]

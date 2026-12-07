@@ -25,7 +25,6 @@ const FEEL_UNKNOWN := "--/%d" % ItemEffect.FEEL_MAX
 @export var detail_view := false
 @export var controller_path := NodePath("..")
 
-var _monster_text: Dictionary = {}
 @onready var nickname_label: Control = $Nickname
 @onready var name_label: Control = $Name
 @onready var attribute_icon: TextureRect = $Vitals/Attribute
@@ -35,7 +34,6 @@ var _monster_text: Dictionary = {}
 
 
 func _ready() -> void:
-	_monster_text = get_node("/root/AssetCatalog").text_messages("common/item_mon.dat")
 	$Toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
 		var slot: Button = $Skills/Slots.get_child(index)
@@ -144,13 +142,13 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	})
 
 
-func present_record(species_id: int, level: int, details: Dictionary, presentation: Dictionary) -> void:
+func present_record(_species_id: int, level: int, details: Dictionary, presentation: Dictionary) -> void:
 	$Vitals.show()
 	$Skills/Arrow.show()
 	$Skills/ActiveClip.show()
 	var species: MonsterDefinition = presentation.species
 	$Nickname.text = presentation.nickname
-	$Name.text = _monster_text.get("item_mon.group.%d.name" % species_id, "--")
+	$Name.text = species.name_text(AssetCatalog) if species != null else "--"
 	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if presentation.get("awakened", false) else Color.WHITE
 	nickname_label.color = name_color
 	name_label.color = name_color
@@ -185,7 +183,7 @@ func present_record(species_id: int, level: int, details: Dictionary, presentati
 		$Vitals/Attribute.texture = attribute_frames[group - 1]
 	_present_vital($Vitals/HP, details.get("hp"), ball.get("max_hp") if ball is Dictionary else null, false)
 	_present_vital($Vitals/SP, details.get("sp"), ball.get("max_sp") if ball is Dictionary else null, true)
-	var active: String = _monster_text.get("item_mon.group.%d.entry.0.name" % species_id, "")
+	var active: String = species.skill_text(AssetCatalog) if species != null else ""
 	_present_active(active)
 	_present_mode(presentation)
 	var equipment_open: bool = $Equipment.visible

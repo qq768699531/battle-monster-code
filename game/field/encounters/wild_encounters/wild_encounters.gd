@@ -143,10 +143,11 @@ static func advance(actors: Array, terrain: Dictionary, hero: Vector2,
 ## `nickname` 恒在 0..6，不会以 −1 进 `Battle.make_ball`（那一步只报一次错并按
 ## `Ball_stdNickAbils` 回落第 0 行）。
 static func _unknown_ball(species: MonsterDefinition, id: int, level: int,
-		nickname: int, roll: Callable) -> Dictionary:
+		nickname: int, roll: Callable, awakened: bool) -> Dictionary:
 	return {"species": id, "level": level,
 		"nickname": Battle.nickname_or_roll(nickname, roll),
 		"attribute": species.attribute_group - 1, "direction": 0,
+		"feel_state": ItemEffect.FeelState.AWAKENED if awakened else ItemEffect.FeelState.NORMAL,
 		"hp": null, "max_hp": null, "sp": null, "max_sp": null}
 
 
@@ -223,8 +224,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 		enemies.append(Battle.make_ball(catalog,
 			[id, enemy_level, growth, 0, 0, int(awakened), passive_id, passive_level, -1, -1],
 			nickname) if known_mastery else
-			_unknown_ball(species, id + (1000 if awakened else 0), enemy_level,
-				nickname, story._roll))
+			_unknown_ball(species, id, enemy_level, nickname, story._roll, awakened))
 	for index: int in MenuModel.native_party_order(story.progress):
 		var details := MenuModel.native_member_details(story.progress, catalog, index)
 		var member: Dictionary = story.progress.monsters[index]
@@ -244,10 +244,10 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 			# `Ball_stdSet` 的负数分支掷 `EFC_mainGetRAND() % 7`。`nativeArguments`
 			# 在存档载入时已校验成 5 个整数（`story.gd` 的 `_integer_array(…, 5)`），可直接取等级。
 			var recorded: Variant = member.get("nickname")
-			ball = _unknown_ball(_species(catalog, int(member.species) % 1000),
+			ball = _unknown_ball(_species(catalog, int(member.species)),
 				int(member.species), int(member.nativeArguments[1]),
 				int(recorded) if recorded is int else Battle.NICKNAME_UNSPECIFIED,
-				story._roll)
+				story._roll, Battle.record_awakened(member))
 		party.append(ball)
 	while enemies.size() < 3:
 		enemies.append({})

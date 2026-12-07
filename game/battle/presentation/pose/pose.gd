@@ -7,6 +7,7 @@ extends Control
 ## 不另设时钟，也不按物种添加坐标补偿。战斗步骤只提供跨循环的计数与整段绘制资源。
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Battle = preload("res://game/battle/combat/battle.gd")
 const BeamEffect = preload("res://engine/anim/beam_effect/beam_effect.gd")
 
 @export var actor_scale := 1.0
@@ -29,6 +30,10 @@ func present_beams(frames: Dictionary, origin: Vector2, to_left: bool,
 	_beam_viewport_width = viewport_width
 	_beam_counter = counter
 	_refresh_beams()
+
+
+func set_shadow_visible(value: bool) -> void:
+	monster.set_shadow_visible(value)
 
 
 func _process(_delta: float) -> void:
@@ -81,8 +86,13 @@ func present(ball: Dictionary, action: int, alpha: float, looped: bool = false,
 	monster.modulate.a = alpha
 	var transformed := StatusEffect.TRANSFORM_CODES.any(
 		func(code: int) -> bool: return ball.get("statuses", {}).has(code))
-	var path := StatusEffect.TRANSFORM_IDENTITY if transformed else \
-		MonsterAnimation.battle_identity(int(ball.species))
+	var path: String
+	if transformed:
+		path = StatusEffect.TRANSFORM_IDENTITY
+	elif ball.has("presentation_identity"):
+		path = String(ball["presentation_identity"])
+	else:
+		path = MonsterAnimation.battle_identity_for(int(ball.species), Battle.is_awakened(ball))
 	if monster.present(path, action, int(ball.direction), looped, false,
 			0 if transformed else -1) and restart:
 		var resolved_action := int(monster.playback_state().action)

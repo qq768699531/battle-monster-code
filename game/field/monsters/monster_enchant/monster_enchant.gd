@@ -34,6 +34,7 @@ signal effect_requested(resource_id: int)
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Battle = preload("res://game/battle/combat/battle.gd")
 const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
 const EMPTY_SLOT_MESSAGE := 120
 const PORTRAIT_DIRECTION := 2
@@ -517,7 +518,8 @@ func _refresh_lower() -> void:
 	var portrait: Node2D = %Portrait
 	portrait.visible = species != null
 	if species != null:
-		portrait.present(MonsterAnimation.battle_identity(int(monster["species"])),
+		portrait.present(MonsterAnimation.battle_identity_for(
+			int(monster["species"]), Battle.record_awakened(monster)),
 			AniAction.Clip.IDLE, PORTRAIT_DIRECTION)
 	var materials: Control = %Materials
 	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED

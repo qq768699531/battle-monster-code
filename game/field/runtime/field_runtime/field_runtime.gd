@@ -299,7 +299,7 @@ var _wild_respawns: Dictionary = {}
 ## 战斗 ANI 场景预读队列（identity）。`MonsterAnimation.warm()` 读入该场景并清掉
 ## `resource_local_to_scene`——不预读时首次开战的 `_load_action` 会按「物种 × 动作」各
 ## `instantiate()` 一次，每次实例化都深拷贝整份动画库（实测 6 只的首次开战 ≈0.8 s，
-## 预读后 ≈20 ms）。启动预载（`startup_preload.gd`）已把整个 `scenes/monsters` 装进缓存，
+## 预读后 ≈20 ms）。启动预载（`startup_preload.gd`）已把清单中的精灵场景装进缓存，
 ## 之后取一个 identity 只是缓存查表（复测 0.01–0.05 ms）；冷缓存仍要 12–16 ms，所以只在
 ## 进场与遇敌转场时逐帧读一个。见 `wiki\battle\battle-performance.md`「复核（2026-11-23）」。
 var _battle_warmup: Array[String] = []
@@ -501,14 +501,14 @@ func _queue_party_battle_animations() -> void:
 		var details: Dictionary = MenuModel.native_member_details(story.progress, catalog, index)
 		var ball: Variant = details.get("ball")
 		if ball is Dictionary and not (ball as Dictionary).is_empty():
-			_queue_battle_identity(MonsterAnimation.battle_identity(int(ball.species)))
+			_queue_battle_identity(MonsterAnimation.battle_identity_for(int(ball.species), Battle.is_awakened(ball)))
 
 
 ## 本场战斗的全部出场物种（我方 3 只 + 敌方）→ 预读队列；空球与重复 identity 跳过。
 func _queue_battle_animations(balls: Array) -> void:
 	for ball: Variant in balls:
 		if ball is Dictionary and not (ball as Dictionary).is_empty():
-			_queue_battle_identity(MonsterAnimation.battle_identity(int(ball.species)))
+			_queue_battle_identity(MonsterAnimation.battle_identity_for(int(ball.species), Battle.is_awakened(ball)))
 
 
 func _queue_battle_identity(identity: String) -> void:
@@ -2572,7 +2572,7 @@ func _queue_guild_challenge_animations(catalog: Variant) -> void:
 	if not bool(resolved.get("ok", false)):
 		return
 	for constructor: Variant in resolved.constructors:
-		_queue_battle_identity(MonsterAnimation.battle_identity(int(constructor[0])))
+		_queue_battle_identity(MonsterAnimation.battle_identity_for(int(constructor[0]), int(constructor[5]) == 1))
 
 
 ## 原生挑战页 CLR 回状态 6 且 `FieldData+0x14` 带 0（光标回第一行）。
@@ -2641,8 +2641,8 @@ func _free_guild_pages() -> void:
 
 
 ## 原生 `Field_Basic_Chat` 按 NPC 记录的 `resource_id` 播 `npc/npcNNNN.cht` 组 0。
-## 静态 NPC 的对白源由地图节点的 `metadata/npc_dialogue` 声明（「谁用谁声明」）；事件
-## `Op.NPC_RECORDS` 生成的 NPC 没有场景节点，默认对白源由内容配置提供。
+## 静态 NPC 优先使用地图节点声明的对白源，否则使用 NPC 定义中明确声明的来源；
+## 事件 `Op.NPC_RECORDS` 生成的 NPC 没有场景节点，由内容提供默认来源。
 func _npc_dialogue_source(npc_id: int) -> String:
 	if story == null or not story.map.get("info") is Dictionary:
 		return _default_npc_dialogue_source(npc_id)
@@ -2651,7 +2651,14 @@ func _npc_dialogue_source(npc_id: int) -> String:
 		for npc: Variant in npcs:
 			if npc is Dictionary and int(npc.get("resource_id", -1)) == npc_id:
 				var declared: Variant = npc.get("npc_dialogue", "")
-				return declared if declared is String else ""
+				if not declared is String:
+					return ""
+				if not declared.is_empty():
+					return declared
+				if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
+					var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
+					return source if source is String else ""
+				return ""
 	# 事件 `Op.NPC_RECORDS`（`progress.extraNpcs`）生成的 NPC 没有地图节点，按 NPC 记录号取默认源。
 	return _default_npc_dialogue_source(npc_id)
 
@@ -4008,13 +4015,13 @@ func _gameplay_catalog() -> GameplayData:
 	return catalog if catalog is GameplayData else null
 
 
-## 原生 `item_mon.group.<物种>.name`（`common/item_mon.dat`）。
+## 流派候选名称由物种定义提供。
 func _mastery_names(species: Array) -> Array[String]:
-	var messages: Dictionary = _assets.text_messages("common/item_mon.dat")
+	var catalog := _gameplay_catalog()
 	var names: Array[String] = []
 	for id: Variant in species:
-		var text: Variant = messages.get("item_mon.group.%d.name" % int(id), "")
-		names.append(str(text) if text is String else "")
+		var definition: MonsterDefinition = catalog.monster(int(id))
+		names.append(definition.name_text(_assets))
 	return names
 
 

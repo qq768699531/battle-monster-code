@@ -606,10 +606,12 @@ func _refresh_portraits() -> void:
 		primary_node.modulate.a = 1.0
 		secondary_node.modulate.a = 1.0
 	if primary_visible:
-		primary_node.present(MonsterAnimation.battle_identity(int(primary["species"])),
+		primary_node.present(MonsterAnimation.battle_identity_for(
+			int(primary["species"]), Battle.record_awakened(primary)),
 			AniAction.Clip.IDLE, PRIMARY_DIRECTION)
 	if secondary_visible:
-		secondary_node.present(MonsterAnimation.battle_identity(int(secondary["species"])),
+		secondary_node.present(MonsterAnimation.battle_identity_for(
+			int(secondary["species"]), Battle.record_awakened(secondary)),
 			AniAction.Clip.IDLE, SECONDARY_DIRECTION)
 	%Portraits/Merged.visible = result
 	%Portraits/Effect.visible = result and not _effect_finished
@@ -632,7 +634,8 @@ func _refresh_portraits() -> void:
 	for index in range(6):
 		%Outcome.get_node("Grade%d" % index).visible = index == merged_grade
 	if merged_species >= 0:
-		merged.present(MonsterAnimation.battle_identity(merged_species), AniAction.Clip.IDLE,
+		merged.present(MonsterAnimation.battle_identity_for(
+			merged_species, Battle.record_awakened(_outcome_record)), AniAction.Clip.IDLE,
 			PRIMARY_DIRECTION)
 	if not _effect_finished:
 		_play_result_effect(effect, sub_state == Phase.SUCCEEDED)

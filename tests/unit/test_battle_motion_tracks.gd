@@ -13,6 +13,113 @@ const TARGET_DISTANCES := [0.0, 17.0, 160.0]
 const SAMPLES := ["mon2/m_b_000_1", "mon2/m_b_049_1", "mon2/m_b_062_1", "mon2/m_b_086_1"]
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const ScenePaths = preload("res://content/resource_catalog/animation_scene_paths.gd")
+
+
+func _clear_content_test_cache() -> void:
+	for identity: String in ["mon2/m_b_049_1", "mon2/m_b_049_2"]:
+		ScenePaths._scene_paths.erase(identity)
+		MonsterAnimation._scene_libraries.erase(identity)
+		MonsterAnimation._non_looping_libraries.erase(identity)
+		MonsterAnimation._clip_names.erase(identity)
+		MonsterAnimation._frame_counts.erase(identity)
+		MonsterAnimation._native_frames.erase(identity)
+		MonsterAnimation._motion.erase(identity)
+		MonsterAnimation._dash.erase(identity)
+
+
+func test_content_attack_drives_battle_hits_and_waits_for_clone() -> void:
+	var gameplay: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var content_catalog = AssetCatalog.load_monster_content_catalog()
+	var original: Resource = content_catalog.monsters[49]
+	var content = preload("res://tests/unit/monster_definition_fixture/little.monster.gd").new()
+	content.id = 49
+	content.clone_events["decoy"] = {"all": true}
+	content_catalog.monsters[49] = content
+	_clear_content_test_cache()
+	var enemy: Dictionary = Battle.make_ball(gameplay, [49, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(gameplay, [0, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var party_two: Dictionary = Battle.make_ball(gameplay, [0, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, party_two, {}], func(_limit: int) -> int: return 0)
+	battle.balls[0].stats[0] = 1000
+	for index in [3, 4]:
+		battle.balls[index].hp = 10000
+		battle.balls[index].max_hp = 10000
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 0
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	var field: Control = view.get_node("Field")
+	var actor: MonsterAnimation = field._actors[0].battle_pose.monster
+	actor.set_manual(true)
+	var sounds: Array[int] = []
+	view.effect_requested.connect(func(sound_id: int): sounds.append(sound_id))
+	view._run("attack", 3)
+	assert_eq(view.phase, "action")
+	assert_eq(int(battle.balls[3].hp), 10000)
+	actor.advance(0.06)
+	await get_tree().process_frame
+	var after_first: int = battle.balls[3].hp
+	assert_lt(after_first, 10000, "方法轨命中后才结算")
+	actor.advance(0.05)
+	await get_tree().process_frame
+	var clone: Control = field.get_node("Effects").get_child(0)
+	var second_clone: Control = field.get_node("Effects").get_child(1)
+	assert_true(clone.visible and second_clone.visible, "全体分身由方法轨创建")
+	clone.monster.set_manual(true)
+	second_clone.monster.set_manual(true)
+	actor.advance(0.06)
+	await get_tree().process_frame
+	assert_lt(int(battle.balls[3].hp), after_first, "第二个命中不能丢失")
+	assert_true(sounds.has(131), "场景音效事件被转发")
+	var after_second: int = battle.balls[3].hp
+	actor.advance(0.04)
+	actor.advance(0.21)
+	assert_eq(battle.turns, 0, "分身尚未结束，不能提前结束行动")
+	clone.monster.advance(0.11)
+	await get_tree().process_frame
+	assert_lt(int(battle.balls[3].hp), after_second, "分身自己的方法轨也能结算命中")
+	clone.monster.advance(0.10)
+	assert_eq(battle.turns, 0, "其他分身未结束时不能推进回合")
+	second_clone.monster.advance(0.11)
+	await get_tree().process_frame
+	assert_lt(int(battle.balls[4].hp), 10000, "每个分身攻击自己的目标")
+	second_clone.monster.advance(0.10)
+	assert_eq(battle.turns, 1, "本体和分身结束后只推进一次回合")
+	view._action.stop()
+	content.awakened_skill_clips.assign([&"battle_attack"])
+	battle.actor = 0
+	battle.balls[0].feel_state = ItemEffect.FeelState.AWAKENED
+	battle.balls[0].sp = 10
+	view.phase = "command"
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	actor.set_manual(true)
+	var hits: Array[StringName] = []
+	field.content_hit_requested.connect(func(hit_id: StringName, _target: int): hits.append(hit_id))
+	view._run("skill", 3)
+	assert_eq(view.phase, "action")
+	assert_true(field.get_node("SkillBanner").visible, "语义技能需要显示技能横幅")
+	actor.advance(0.11)
+	await get_tree().process_frame
+	assert_eq(hits, [&"first"], "觉醒技能使用觉醒动作序列")
+	var awakened_clone: Control = field.get_node("Effects").get_child(0)
+	var awakened_second_clone: Control = field.get_node("Effects").get_child(1)
+	awakened_clone.monster.set_manual(true)
+	awakened_second_clone.monster.set_manual(true)
+	actor.advance(0.10)
+	await get_tree().process_frame
+	awakened_clone.monster.advance(0.21)
+	awakened_second_clone.monster.advance(0.21)
+	await get_tree().process_frame
+	assert_eq(battle.turns, 2, "觉醒技能与分身结束后推进回合")
+	view.queue_free()
+	content_catalog.monsters[49] = original
+	_clear_content_test_cache()
 
 
 func test_remote_attack_displays_its_projectile() -> void:

@@ -148,8 +148,7 @@ func _monster_name(species: MonsterDefinition, nickname: int) -> String:
 	var prefix := ""
 	if nickname > 0:
 		prefix = _text(Msg.Id.NICKNAME_PREFIX + nickname) + " "
-	return prefix + _assets.text_messages("common/item_mon.dat").get(
-		"item_mon.group.%d.name" % int(species.id), "")
+	return prefix + species.name_text(_assets)
 
 
 func _item_name(record: ItemDefinition) -> String:

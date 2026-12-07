@@ -132,10 +132,7 @@ const DEFENCE_FRAMES := 21
 const REVIVE_ITEM_GROUP := ItemKind.Kind.GROUP_7
 const REVIVE_ITEM_INDEX := 23
 
-## 觉醒后的物种号偏移：`Ball_stdFeel` 的 `definition_id = definition_id % 1000 + 1000`，
-## 结算经验翻倍、捕获率 ÷8、菜单名字描黄都按「物种号 > 999」判觉醒。
-## 道具效果本身（含觉醒）的分派在 `ItemEffect`（`Ball_stdUse`），两处共用一份规则。
-const AWAKENED_SPECIES_OFFSET := 1000
+## 原版用物种号偏移表示觉醒；本工程保留完整物种号，觉醒由 feel_state 单独表示。
 ## 被动 57（`extended_state + 525`）：`Battle_Poison_init` 的 `0x385d6` 读 `ext[525]`，
 ## `v3 > 0` 时先 `Ball_stdHP(球, 0, v3)`（`Ball_stdHP`：`hp += 0 + 上限 × v3 / 100`，夹到 `[0, 上限]`），
 ## 之后才 `Param_dmgPOISON(球)` 结算毒伤——所以是毒回合先回血再掉血。
@@ -282,6 +279,8 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 	var awakened: int = args[5]
 	var equipment: int = args[8]
 	var species: MonsterDefinition = catalog.monster(species_id)
+	if awakened == 1 and not species.awakened_data.is_empty():
+		species = species.awakened_variant()
 
 	var ability: Array = species.ability_inputs
 	var attributes: Array = species.attribute_inputs
@@ -329,7 +328,7 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 	var max_hp := hp_base + int((hp_base * hp_percent + 99) / 100)
 	var max_sp := passives[22] + 5 + (10 if awakening == 3 else 0)
 	return {
-		"species": species_id + (AWAKENED_SPECIES_OFFSET if awakened == 1 else 0),
+		"species": species_id,
 		"level": level,
 		"nickname": nickname,
 		"attribute": int(species["attribute_group"]) - 1,
@@ -371,8 +370,8 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 		"native_arguments": args.duplicate(),
 	}
 
-static func combat_species(species: int) -> int:
-	return species if species == 1099 else species % 1000
+static func is_awakened(ball: Dictionary) -> bool:
+	return int(ball.get("feel_state", ItemEffect.FeelState.NORMAL)) == ItemEffect.FeelState.AWAKENED
 
 
 func settlement_enemy(index: int) -> Dictionary:
@@ -447,7 +446,7 @@ func support_error() -> String:
 			continue
 		if MemberState.value(ball, "hp") == null or not ball.has("stats"):
 			return "旧阵容没有记录完整的原生数值；请返回地图重新遭遇。"
-		if not BattleActionProfile.has(combat_species(int(ball.species))):
+		if not BattleActionProfile.has(int(ball.species)):
 			return "怪物%d的动作分段尚未导出。" % int(ball.species)
 		for effect in ball.passives.size():
 			if int(ball.passives[effect]) != 0 and not SUPPORTED_PASSIVE_EFFECTS.has(effect):
@@ -478,7 +477,7 @@ func _awaken(ball: Dictionary) -> String:
 
 
 ## 原生 `Ball_stdFeel` 的 LABEL_5：`feel_state_code = 3`、`feel_value` 退回旧状态码
-## （必为 0，所以觉醒后心情从 0 重新累计）、`definition_id % 1000 + 1000`、清标准被动槽 2–5、
+## （必为 0，所以觉醒后心情从 0 重新累计）、清标准被动槽 2–5、
 ## `Game_Evolve_Set`（进进化队列 ＋ EFC 特效 119）、`Ball_stdBasic` 按新物种重算、
 ## `Ball_stdHP(ball, 0, 100)`／`Ball_stdSP(ball, 0, 100)` 把 HP／SP 按 100% 回满。
 ## 返回空串表示成功；演出入队由实际提交方负责。
@@ -604,7 +603,7 @@ func targets() -> Array[int]:
 
 ## `Battle_Target_init` 用目标标志选敌／友，诱惑会交换阵营；友方列表始终包含行动者。
 func action_targets(action: String) -> Array[int]:
-	var flags := BattleActionProfile.skill_target_flags(int(balls[actor]["species"])) \
+	var flags := BattleActionProfile.skill_target_flags(int(balls[actor]["species"]), is_awakened(balls[actor])) \
 		if action == "skill" else BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
 	var friendly := (flags & 0x1f) == 2
 	var charmed: bool = balls[actor].get("statuses", {}).has(StatusEffect.Code.CHARM)
@@ -1378,7 +1377,7 @@ enum CaptureStage {
 ## - 与主角擅长流派同属性再 +2；剩余 HP 每低 10%（含 90% 本身）再 +3。
 ## - 球：type 5 与目标同属性 ×1.5（`index - 1` 就是属性，见 `msg.fxt:428–433` 的属性球名），
 ##   type 7 的 6／7 号无视属性 ×2.2／×2.8（`msg.fxt:445`「可无视属性使抓捕成功率+%d%%」）。
-## 原生还会在 `MonsterState.feel_state_code == 3`（觉醒，本工程用物种号 +1000 表示）时把结果
+## 原生还会在 `MonsterState.feel_state_code == 3`（觉醒）时把结果
 ## **最后**除以 8（`if (*(_BYTE *)(ball + 42) == 3) v6 /= 8;` 在所有倍率之后）。
 static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int,
 		ability: int, preferred_mastery: int, standard_level: int) -> int:
@@ -1405,7 +1404,7 @@ static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int
 		rating = CAPTURE_BALL_PERCENT * rating / 100
 	elif type == ItemKind.Kind.GROUP_7 and index == CaptureBall.Index.STRONG:
 		rating = CAPTURE_STRONG_BALL_PERCENT * rating / 100
-	if int(target.get("species", 0)) > 999:
+	if is_awakened(target):
 		rating /= 8
 	return rating
 
@@ -1626,7 +1625,8 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 
 
 func act(action: String, target: int, frame_counts: Dictionary = {},
-		segment_frames: Dictionary = {}, defer_resolution := false) -> Dictionary:
+		segment_frames: Dictionary = {}, defer_resolution := false,
+		content_hits: Variant = null, content_clones_all := false) -> Dictionary:
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not _deferred_action.is_empty():
@@ -1635,6 +1635,13 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		return {"ok": false, "error": unavailable}
 	if not ["attack", "skill", "guard"].has(action):
 		return {"ok": false, "error": "无效行动"}
+	if content_hits != null:
+		if not defer_resolution or action == "guard" or not content_hits is Array:
+			return {"ok": false, "error": "内容动作必须延迟结算"}
+		for hit: Variant in content_hits:
+			if not hit is Dictionary or not hit.get("percent") is int or \
+					not hit.get("all") is bool or not hit.get("behind") is bool:
+				return {"ok": false, "error": "内容动作命中配置无效"}
 	var actor_index := actor
 	var ball: Dictionary = balls[actor_index]
 	var candidates: Array[int] = []
@@ -1656,16 +1663,17 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	if action != "guard" and not designated and not candidates.has(target):
 		return {"ok": false, "error": "目标不在有效候选中"}
 
-	var species := combat_species(int(ball["species"]))
+	var species := int(ball["species"])
 	var animation_species := int(ball.species)
-	var segments: Array = BattleActionProfile.segments(species, skill)
+	var awakened := is_awakened(ball)
+	var segments: Array = BattleActionProfile.segments(species, skill, awakened)
 	if segments.is_empty():
 		return {"ok": false, "error": "怪物%d没有记录攻击／技能分段" % species}
 	# 本体按原生顺序播的段：每段的 ANI 动作与帧数。`Battle_Monster_procNext` 正常的
 	# 物种在攻击／技能播完就回待机，只有少数物种会被 `procNext` 接着播 20／21 段。
 	var timeline: Array[Dictionary] = []
 	var clones: Array = []
-	if action != "guard":
+	if action != "guard" and content_hits == null:
 		for segment: Dictionary in segments:
 			var clip := AniAction.action_of(int(segment["animation"]))
 			var count := _frame_count(frame_counts, animation_species, clip)
@@ -1693,8 +1701,9 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	# 所以要在结算任何命中之前取，不能边走时间轴边问 `targets()`。
 	var clone_targets: Array = candidates
 
-	var hits_all := _hits_all(segments)
-	var target_flags := BattleActionProfile.skill_target_flags(species) if skill else \
+	var hits_all := _hits_all(segments if content_hits == null else [{"hits": content_hits}]) \
+		or (content_hits != null and content_clones_all)
+	var target_flags := BattleActionProfile.skill_target_flags(species, awakened) if skill else \
 		BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
 	var target_all := skill and (target_flags & 0x60) == 0x40
 	if target_all:
@@ -1704,7 +1713,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 					target = candidates[0]
 	var attack_targets: Array = candidates if hits_all or target_all else [target]
 	# 初始化技能池使用物种的 procSkill 返回值；命中时的 switch 键由各帧的 skill_code 决定。
-	var status_code := BattleActionProfile.status(species) if skill else 0
+	var status_code := BattleActionProfile.status(species, awakened) if skill else 0
 	var status_only := MODELED_STATUS.has(status_code)
 	var pool: Dictionary = {}
 	var healing_pool: Dictionary = {}
@@ -1783,7 +1792,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		_deferred_action = context
 	else:
 		_finish_action(actor_index, action)
-	return {"ok": true, "steps": steps, "target": target}
+	return {"ok": true, "steps": steps, "target": target, "candidates": candidates}
 
 
 ## 原生 Battle_dmg1SKILL／Battle_dmg2SKILL 在失败时播放资源 138。
@@ -1828,6 +1837,13 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 
 func resolve_action_step(step: Dictionary) -> Array[Dictionary]:
 	return _resolve_action_hits(_deferred_action, step.get("pending_hits", []), step["sounds"])
+
+
+func resolve_content_hit(hit: Dictionary, target: int, sounds: Array) -> Array[Dictionary]:
+	var context := _deferred_action.duplicate()
+	if target >= 0:
+		context["target"] = target
+	return _resolve_action_hits(context, [hit], sounds)
 
 
 func finish_deferred_action() -> void:

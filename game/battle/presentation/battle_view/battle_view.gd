@@ -33,6 +33,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 const Resources = preload("res://game/field/world_resources/world_resources.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
@@ -124,6 +125,8 @@ var _action_target := -1
 ## 本次演出的行动种类（attack／skill／guard／item／capture）。`battle.actor` 在行动结算后就指向
 ## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
 var _action_kind := "attack"
+var _content_monster: MonsterContent
+var _content_candidates: Array[int] = []
 var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
 var _turn_steps := 0
@@ -204,6 +207,12 @@ func _ready() -> void:
 	$Actions.intro_finished.connect(_wheel_intro_finished)
 	$Field.target_pressed.connect(_target_pressed)
 	$Field.target_accepted.connect(_target_accepted)
+	$Field.content_hit_requested.connect(_content_hit)
+	$Field.content_clone_requested.connect(_content_clone)
+	$Field.content_sound_requested.connect(effect_requested.emit)
+	$Field.content_sequence_finished.connect(_action_finished)
+	$Field.content_clone_finished.connect(_content_clone_finished)
+	$Field.content_reaction_finished.connect(_content_reaction_finished)
 	$Info.closed.connect(func():
 		if phase == "info":
 			phase = "target"
@@ -294,22 +303,19 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		# 待机／受击必播；攻击段、技能段与分身段按该物种导出的动作表取，
 		# 所以 20／21 乃至物种自带的 22、23 都由数据决定，不再按物种写死。
 		var actions := [AniAction.Clip.IDLE, AniAction.Clip.DAMAGED]
-		for action: int in BattleActionProfile.clip_actions(Battle.combat_species(species)):
-			actions.append(action)
-		for action: int in actions:
-			if not _load_action(species, action):
-				return false
+		for awakened: bool in [false, true]:
+			var variant_actions: Array = actions.duplicate()
+			variant_actions.append_array(BattleActionProfile.clip_actions(species, awakened))
+			var identity := MonsterAnimation.battle_identity_for(species, awakened)
+			for action: int in variant_actions:
+				if not _load_action(identity, action):
+					return false
 	_display_balls = battle.presentation_balls()
 	_next()
 	return not _closed
 
 
-static func animation_path(species: int) -> String:
-	return MonsterAnimation.battle_identity(species)
-
-
-func _load_action(species: int, action: int) -> bool:
-	var identity := animation_path(species)
+func _load_action(identity: String, action: int) -> bool:
 	# 帧数由 `MonsterAnimation` 从 ANI 场景状态里一次性读出并静态缓存，
 	# 不再为「物种 × 动作」各实例化一份场景。
 	var count := int(MonsterAnimation.frame_counts(identity).get(action, 0))
@@ -317,14 +323,14 @@ func _load_action(species: int, action: int) -> bool:
 	# 而不会被这一条无关动作挡住整场战斗（物种 106 的分身动作 22／23 就是原 ANI 里没有的）。
 	if count <= 0:
 		return true
-	if not _frame_counts.has(species):
-		_frame_counts[species] = {}
-	_frame_counts[species][action] = count
+	if not _frame_counts.has(identity):
+		_frame_counts[identity] = {}
+	_frame_counts[identity][action] = count
 	var budget := int(MonsterAnimation.segment_frames(identity).get(action, 0))
 	if budget > count:
-		if not _segment_frames.has(species):
-			_segment_frames[species] = {}
-		_segment_frames[species][action] = budget
+		if not _segment_frames.has(identity):
+			_segment_frames[identity] = {}
+		_segment_frames[identity][action] = budget
 	return true
 
 
@@ -347,6 +353,7 @@ func _action_stepped() -> void:
 
 func _action_finished() -> void:
 	if phase == "action" and not _closed:
+		_content_monster = null
 		_applied_steps = -1
 		if _capture_result_pending:
 			_open_capture_result()
@@ -440,6 +447,7 @@ func _finish_poison() -> void:
 
 func _exit_tree() -> void:
 	_closed = true
+	$Field.clear_content_sequence()
 	_action.stop()
 
 
@@ -662,7 +670,7 @@ func _choose(action: String) -> void:
 		_refresh_display()
 		return
 	if action == "guard" or (action == "skill" and \
-			(BattleActionProfile.skill_target_flags(int(ball.species)) & 0x60) == 0x40):
+			(BattleActionProfile.skill_target_flags(int(ball.species), Battle.is_awakened(ball)) & 0x60) == 0x40):
 		_run(action, candidates[0])
 		return
 	phase = "target"
@@ -1020,7 +1028,43 @@ func _run(action: String, chosen_target: int) -> void:
 	_action_target = chosen_target
 	_action_kind = action
 	var before: Array = battle.presentation_balls()
-	var response: Dictionary = battle.act(action, chosen_target, _frame_counts, _segment_frames, true)
+	var ball: Dictionary = battle.balls[battle.actor]
+	var species := int(ball.species)
+	var identity := MonsterAnimation.battle_identity_for(species, Battle.is_awakened(ball))
+	var content_hits: Variant = null
+	var content_clones_all := false
+	var clips: Array[StringName] = []
+	_content_monster = null
+	if action != "guard" and MonsterAnimation.uses_content_actions(identity):
+		var catalog := AssetCatalog.load_monster_content_catalog()
+		_content_monster = catalog.monsters[species] as MonsterContent
+		var awakened := Battle.is_awakened(ball) and not _content_monster.awakened.is_empty()
+		if action == "skill":
+			clips = _content_monster.awakened_skill_clips if awakened else _content_monster.skill_clips
+		else:
+			clips = _content_monster.awakened_attack_clips if awakened else _content_monster.attack_clips
+		var sequence_error: String = $Field.content_sequence_error(_acting_actor, clips)
+		if sequence_error.is_empty():
+			for clone_clip: StringName in _content_monster.clone_clips.values():
+				var clone_sequence: Array[StringName] = [clone_clip]
+				sequence_error = $Field.content_sequence_error(_acting_actor, clone_sequence)
+				if not sequence_error.is_empty():
+					break
+		if not sequence_error.is_empty():
+			_content_action_error(sequence_error)
+			return
+		content_hits = []
+		var events: Dictionary = $Field.content_events(_acting_actor, clips, _content_monster.clone_clips)
+		for hit_id: String in events.hits:
+			content_hits.append(_content_monster.hit_events[hit_id])
+		for clone_id: String in events.clones:
+			if bool(_content_monster.clone_events.get(clone_id, {}).get("all", false)):
+				content_clones_all = true
+	var frame_counts := {species: _frame_counts.get(identity, {})}
+	var segment_frames := {species: _segment_frames.get(identity, {})}
+	var response: Dictionary = battle.act(action, chosen_target, frame_counts, segment_frames, true) \
+		if content_hits == null else battle.act(action, chosen_target, frame_counts,
+			segment_frames, true, content_hits, content_clones_all)
 	if not response.get("ok", false):
 		phase = "settlement_error"
 		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
@@ -1029,6 +1073,8 @@ func _run(action: String, chosen_target: int) -> void:
 		_refresh_display()
 		return
 	_action_target = int(response.target)
+	if _content_monster != null:
+		_content_candidates.assign(response.candidates)
 	_display_balls = battle.presentation_balls()
 	for index in range(before.size()):
 		if before[index].is_empty():
@@ -1041,7 +1087,67 @@ func _run(action: String, chosen_target: int) -> void:
 	_fade.clear()
 	if action == "guard":
 		effect_requested.emit(Sound.DEFENCE)
-	_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
+	if _content_monster != null:
+		_action.begin_content(_display_balls, battle.balls, _acting_actor, action == "skill")
+		_refresh_display()
+		if not $Field.play_content_sequence(_acting_actor, clips):
+			_content_action_error("无法播放精灵动作")
+	else:
+		_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
+
+
+func _content_action_error(error: String) -> void:
+	$Field.clear_content_sequence()
+	_content_monster = null
+	phase = "settlement_error"
+	_set_note("无法执行战斗：%s；返回标题后请读取存档。" % error)
+	$Actions.show()
+	_button(200, "返回标题", _exit_to_title)
+	_refresh_display()
+
+
+func _content_hit(hit_id: StringName, target: int) -> void:
+	if phase != "action" or _content_monster == null:
+		return
+	var sounds: Array[int] = []
+	var hits: Array[Dictionary] = battle.resolve_content_hit(
+		_content_monster.hit_events[String(hit_id)], target, sounds)
+	_action.apply_content_hits(hits, sounds)
+
+
+func _content_clone(clone_id: StringName) -> void:
+	if phase != "action" or _content_monster == null:
+		return
+	var key := String(clone_id)
+	var config: Dictionary = _content_monster.clone_events.get(key, {})
+	var targets: Array = _content_candidates if bool(config.get("all", false)) else [_action_target]
+	if bool(config.get("skip_first", false)):
+		targets = targets.slice(1)
+	for clone_target: int in targets:
+		var entry := {"origin": _acting_actor, "target": clone_target,
+			"action": AniAction.Clip.IDLE, "frame": 0, "offset": Vector2(0, 1)}
+		if bool(config.get("target_relative", false)):
+			entry["motion"] = Vector4(0, 0, 1, 0)
+		var slot: int = _action.add_content_clone(entry, $Field.content_clone_capacity())
+		if slot < 0:
+			_content_action_error("精灵分身数量超过表现槽位")
+			return
+		$Field.register_content_clone(slot, clone_target)
+		_refresh_display()
+		if not $Field.play_content_clone(slot, _content_monster.clone_clips[key]):
+			_content_action_error("无法播放精灵分身")
+			return
+
+
+func _content_clone_finished(slot: int) -> void:
+	if phase == "action" and _content_monster != null:
+		_action.remove_content_clone(slot)
+		_refresh_display()
+
+
+func _content_reaction_finished(actor: int) -> void:
+	if phase == "action" and _content_monster != null:
+		_action.content_reaction_finished(actor)
 
 
 ## 原生 `Param_atkPASSIVE` 的「被动发动」提示（`"[%s] %s"` 的第一个 `%s` 是被动记录名、

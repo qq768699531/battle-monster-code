@@ -7,7 +7,6 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 
 var _assets: Object
-var _names: Dictionary
 @onready var _icon: Control = $Icon
 @onready var _nickname: Control = $Nickname
 @onready var _name: Control = $Name
@@ -16,9 +15,8 @@ var _names: Dictionary
 @onready var _brain: Control = $Stats/Brain
 
 
-func configure(assets: Object, names: Dictionary) -> void:
+func configure(assets: Object, _names: Dictionary) -> void:
 	_assets = assets
-	_names = names
 
 
 func present(source: Dictionary, icon: Texture2D, grade: Variant, equipped := false) -> void:
@@ -28,7 +26,9 @@ func present(source: Dictionary, icon: Texture2D, grade: Variant, equipped := fa
 	_icon.present_cell(icon, FRAME, false, grade, 0, false, equipped)
 	var nickname := int(monster.get("nickname", 0))
 	_nickname.text = _assets.text_message(Msg.SOURCE, 471 + nickname) if nickname in range(1, 7) else ""
-	_name.text = str(_names.get("item_mon.group.%d.name" % int(monster.get("species", -1)), ""))
+	var species: MonsterDefinition = _assets.load_gameplay_catalog().monster(int(monster["species"])) \
+		if not monster.is_empty() else null
+	_name.text = species.name_text(_assets) if species != null else ""
 	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if Battle.record_awakened(monster) else Color.WHITE
 	_nickname.color = name_color
 	_name.color = name_color

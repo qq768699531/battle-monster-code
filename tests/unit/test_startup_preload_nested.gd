@@ -6,7 +6,7 @@ const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_con
 
 func test_nested_map_directory_is_not_scanned_twice() -> void:
 	var nested_directory := "res://game/field/map"
-	var loader = StartupPreloadConfig.create(nested_directory)
+	var loader = StartupPreloadConfig.create(nested_directory, AssetCatalog.load_monster_content_catalog())
 	loader.total()
 	var nested_paths := {}
 	for index in loader._paths.size():

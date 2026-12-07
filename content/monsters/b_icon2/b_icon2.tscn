@@ -2,7 +2,7 @@
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://content/monsters/b_icon/b_icon.webp" id="Sheet_obj_b_icon"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_b_shadow/c_b_shadow.webp" id="Sheet_hero_c_b_shadow"]
+[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
 
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]

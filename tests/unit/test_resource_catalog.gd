@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
+const MonsterContentCatalog = preload("res://engine/data/monster_content/monster_content_catalog.gd")
 const NativeTextAdapter = preload("res://game/field/text/native_text_adapter/native_text_adapter.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
@@ -246,7 +247,7 @@ func test_default_enhancer_item_indexes_are_supplied_by_content() -> void:
 
 func test_gameplay_tables_are_supplied_by_content() -> void:
 	var catalog := _new_catalog()
-	catalog.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
+	catalog.monster_manifest = AssetCatalog.monster_manifest
 	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
 	catalog.npc_definition_directory = AssetCatalog.npc_definition_directory
 	catalog.gameplay_table_files["items"] = "res://tests/unit/gameplay_catalog_fixture.tres"
@@ -263,10 +264,81 @@ func test_gameplay_tables_are_supplied_by_content() -> void:
 	catalog.free()
 
 
+func test_gameplay_loads_only_monsters_in_manifest() -> void:
+	var catalog := _new_catalog()
+	catalog.monster_manifest = AssetCatalog.monster_manifest.duplicate()
+	var first: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(0)
+	catalog.monster_manifest.entries = [first]
+	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
+	var gameplay: GameplayData = catalog.load_gameplay_catalog()
+	assert_not_null(gameplay.monster(0))
+	assert_null(gameplay.monster(1))
+	assert_eq(gameplay.monsters.size(), 1)
+	catalog.free()
+
+
+func test_monster_content_supplies_gameplay_definition() -> void:
+	var catalog := _new_catalog()
+	catalog.monster_manifest = AssetCatalog.monster_manifest.duplicate()
+	catalog.monster_manifest.entries = [
+		preload("res://content/monsters/species/monster_000/monster_000.monster.gd"),
+	]
+	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
+	var gameplay: GameplayData = catalog.load_gameplay_catalog()
+	assert_not_null(gameplay)
+	if gameplay != null:
+		var actual := gameplay.monster(0)
+		var original: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(0)
+		assert_eq(actual.ability_inputs, original.ability_inputs)
+		assert_eq(actual.attribute_inputs, original.attribute_inputs)
+		assert_eq(actual.name_text(AssetCatalog), original.name_text(AssetCatalog))
+		assert_false(actual.battle_profile.is_empty())
+	catalog.free()
+
+
+func test_converted_manifest_preserves_all_gameplay_species() -> void:
+	var catalog := _new_catalog()
+	catalog.monster_manifest = AssetCatalog.monster_manifest.duplicate()
+	var scripts: Array[Resource] = []
+	for id in range(132):
+		var script := load("res://content/monsters/species/monster_%03d/monster_%03d.monster.gd" % [id, id])
+		scripts.append(script)
+	catalog.monster_manifest.entries = scripts
+	catalog.gameplay_table_files = AssetCatalog.gameplay_table_files.duplicate()
+	var gameplay: GameplayData = catalog.load_gameplay_catalog()
+	assert_not_null(gameplay)
+	if gameplay != null:
+		assert_eq(gameplay.monsters.size(), 132)
+		var profiles: BattleSpeciesTable = load(AssetCatalog.battle_species_file)
+		for definition: MonsterDefinition in gameplay.monsters:
+			var old: MonsterDefinition = load(
+				"res://content/monsters/mon2/m_b_%03d_1/m_b_%03d_1.tres" % [definition.id, definition.id])
+			assert_eq([definition.kind, definition.attribute_group, definition.attribute_entry,
+				definition.ability_inputs, definition.attribute_inputs, definition.portrait_offset],
+				[old.kind, old.attribute_group, old.attribute_entry,
+					old.ability_inputs, old.attribute_inputs, old.portrait_offset],
+				"物种 %d 的玩法数据与原定义一致" % definition.id)
+			assert_eq(definition.battle_profile, profiles.species[definition.id],
+				"物种 %d 保留原版战斗事件" % definition.id)
+	catalog.free()
+
+
+func test_incomplete_monster_content_cannot_be_silently_ignored() -> void:
+	var catalog := _new_catalog()
+	catalog.monster_manifest = AssetCatalog.monster_manifest.duplicate()
+	catalog.monster_manifest.entries = [
+		AssetCatalog.load_gameplay_catalog().monster(0),
+		preload("res://tests/unit/monster_definition_fixture/little.monster.gd"),
+	]
+	assert_null(catalog.load_gameplay_catalog())
+	assert_push_error("Monster 42: Unknown monster gameplay field: power")
+	catalog.free()
+
+
 func test_missing_gameplay_configuration_is_reported() -> void:
 	var catalog := _new_catalog()
 	assert_null(catalog.load_gameplay_catalog(), "缺少内容配置时不能返回空表")
-	assert_push_error("Gameplay object directory is not configured: monsters")
+	assert_push_error("Monster manifest is not configured")
 	catalog.free()
 	var catalog_without_npcs := _new_catalog()
 	assert_true(catalog_without_npcs.load_npc_definitions().is_empty(),
@@ -274,7 +346,7 @@ func test_missing_gameplay_configuration_is_reported() -> void:
 	assert_push_error("NPC definition directory is not configured")
 	catalog_without_npcs.free()
 	var catalog_without_tables := _new_catalog()
-	catalog_without_tables.gameplay_object_dirs = AssetCatalog.gameplay_object_dirs.duplicate()
+	catalog_without_tables.monster_manifest = AssetCatalog.monster_manifest
 	assert_null(catalog_without_tables.load_gameplay_catalog(), "缺少玩法表配置时不能返回部分数据")
 	assert_push_error("Gameplay table is not configured: passives")
 	catalog_without_tables.free()
@@ -474,6 +546,145 @@ func test_translation_and_source_index_are_supplied_by_content() -> void:
 	assert_eq(catalog.text_message("place/example", "name"), "location", "额外前缀使用配置")
 	assert_eq(catalog.sprite_origin("fixture/frame-000"), Vector2i(3, 5), "使用配置的精灵原点")
 	assert_eq(catalog.sprite_origin("not-registered"), Vector2i.ZERO, "未登记的原点保持归零")
+
+
+func test_content_text_fragments_register_dialogue_and_translations() -> void:
+	var root := "user://content-text-fragment-test"
+	var npc_dir := root.path_join("npc")
+	var event_dir := root.path_join("events")
+	DirAccess.make_dir_recursive_absolute(npc_dir)
+	DirAccess.make_dir_recursive_absolute(event_dir)
+	var npc := TextTables.new()
+	npc.payloads["npc/npc0100.cht"] = {
+		"format": "cht", "schema": "battlemonster.cht.runtime.v1",
+		"groups": [{"records": [{"text": "source", "text_status": "mapped"}]}]}
+	var npc_text := Translation.new()
+	npc_text.locale = "zh_CN"
+	npc_text.add_message("npc/npc0100.cht:0/0", "NPC dialogue")
+	npc_text.add_message("npc/npc0100.cht:0/1", "")
+	npc_text.add_message("npc:100", "NPC name")
+	npc.translations.append(npc_text)
+	var npc_english := Translation.new()
+	npc_english.locale = "en"
+	npc_english.add_message("npc/npc0100.cht:0/0", "NPC dialogue in English")
+	npc_english.add_message("npc/npc0100.cht:0/1", "English only")
+	npc.translations.append(npc_english)
+	var event := TextTables.new()
+	event.payloads["evt/evt9998.cht"] = {
+		"format": "cht", "schema": "battlemonster.cht.runtime.v1",
+		"groups": [{"records": [{"text": "source", "text_status": "mapped"}]}]}
+	var event_text := Translation.new()
+	event_text.locale = "zh_CN"
+	event_text.add_message("evt/evt9998.cht:0/0", "Event dialogue")
+	event.translations.append(event_text)
+	var npc_file := npc_dir.path_join("npc.text.tres")
+	var event_file := event_dir.path_join("event.text.tres")
+	assert_eq(ResourceSaver.save(npc, npc_file), OK)
+	assert_eq(ResourceSaver.save(event, event_file), OK)
+	var catalog := _new_catalog()
+	catalog.text_source_provider = FixtureTextSourceProvider
+	catalog.text_translation = Translation.new()
+	catalog.text_translation.locale = "zh_CN"
+	catalog.text_fragment_directories = [root]
+	catalog.sprite_origins = SpriteOrigins.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
+	var old_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("zh_CN")
+	add_child_autofree(catalog)
+	assert_eq(catalog.get_startup_errors(), [])
+	assert_true(catalog.has_text("npc/npc0100.cht"))
+	assert_eq(catalog.load_text("npc/npc0100.cht").groups[0].records[0].text, "NPC dialogue")
+	assert_eq(catalog.load_text("evt/evt9998.cht").groups[0].records[0].text, "Event dialogue")
+	var world := WorldResources.new()
+	world._assets = catalog
+	assert_eq(world.dialogue("evt/evt9998.cht").groups[0].records[0].text, "Event dialogue")
+	assert_eq(catalog.text_messages("npc")[100], "NPC name")
+	assert_eq(catalog.text_messages("npc/npc0100.cht")["0/1"], "")
+	TranslationServer.set_locale("en")
+	assert_eq(catalog.text_message("npc/npc0100.cht", "0/0"), "NPC dialogue in English")
+	assert_eq(catalog.text_message("npc/npc0100.cht", "0/1"), "English only")
+	TranslationServer.set_locale("zh_CN")
+	var record := NpcDefinition.new()
+	record.id = 100
+	record.dialogue_source = "npc/npc0100.cht"
+	catalog.npc_definition_directory = root
+	catalog._npc_definitions.append(record)
+	catalog.npc_dialogue_provider = FixtureNpcDialogueProvider
+	assert_eq(catalog.npc_dialogue_source(100), "npc/npc0100.cht")
+	assert_eq(catalog.npc_dialogue_source(27), "custom/27", "未配置新对白时保留原版规则")
+	catalog.free()
+	assert_eq(TranslationServer.translate("evt/evt9998.cht:0/0"), "evt/evt9998.cht:0/0")
+	TranslationServer.set_locale(old_locale)
+	var invalid := _new_catalog()
+	invalid._text_source_ids["npc/npc0100.cht"] = true
+	var fragments: Array[Translation] = []
+	assert_false(invalid._collect_text_fragments(npc_dir, fragments))
+	assert_push_error("Duplicate text fragment source: npc/npc0100.cht")
+	var duplicate := Translation.new()
+	duplicate.locale = "zh_CN"
+	duplicate.add_message("npc/npc0100.cht:0/0", "duplicate")
+	invalid.text_translation = duplicate
+	var keys := {}
+	assert_true(invalid._index_translation(duplicate, keys))
+	assert_false(invalid._index_translation(duplicate, keys))
+	assert_push_error("Translation record ID is duplicated: npc/npc0100.cht:0/0")
+	invalid.free()
+	DirAccess.remove_absolute(npc_file)
+	DirAccess.remove_absolute(event_file)
+	DirAccess.remove_absolute(npc_dir)
+	DirAccess.remove_absolute(event_dir)
+	DirAccess.remove_absolute(root)
+
+
+func test_only_manifest_monster_translations_are_registered() -> void:
+	var catalog := _new_catalog()
+	catalog.text_source_provider = FixtureTextSourceProvider
+	catalog.text_translation = Translation.new()
+	catalog.text_translation.locale = "zh_CN"
+	catalog.text_translation.add_message("monster/fixture_local:other", "Other")
+	catalog.sprite_origins = SpriteOrigins.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
+	catalog.monster_manifest = MonsterContentCatalog.new()
+	catalog.monster_manifest.entries = [
+		preload("res://tests/unit/monster_definition_fixture/localized.monster.gd")]
+	var previous_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("zh_CN")
+	add_child_autofree(catalog)
+	assert_eq(TranslationServer.translate("monster/fixture_local:name"), "monster/fixture_local:name")
+	assert_false(catalog.text_messages("monster/fixture_local").has("name"))
+	assert_not_null(catalog.load_monster_content_catalog())
+	assert_eq(TranslationServer.translate("monster/fixture_local:name"), "Local monster")
+	assert_eq(catalog.text_messages("monster/fixture_local")["name"], "Local monster")
+	catalog.free()
+	assert_eq(TranslationServer.translate("monster/fixture_local:name"), "monster/fixture_local:name")
+	TranslationServer.set_locale(previous_locale)
+
+
+func test_conflicting_manifest_translation_is_rejected_without_partial_index() -> void:
+	var catalog := _new_catalog()
+	catalog.text_source_provider = FixtureTextSourceProvider
+	catalog.text_translation = Translation.new()
+	catalog.text_translation.locale = "zh_CN"
+	catalog.text_translation.add_message("monster/fixture_local:name", "Existing")
+	catalog.sprite_origins = SpriteOrigins.new()
+	catalog.island_rules = AssetCatalog.island_rules
+	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+	catalog.attribute_enhancer_item_indexes = AssetCatalog.attribute_enhancer_item_indexes
+	catalog.monster_manifest = MonsterContentCatalog.new()
+	catalog.monster_manifest.entries = [
+		preload("res://tests/unit/monster_definition_fixture/localized.monster.gd")]
+	add_child_autofree(catalog)
+	assert_null(catalog.load_monster_content_catalog())
+	assert_push_error("Translation record ID is duplicated: monster/fixture_local:name")
+	assert_eq(catalog.text_messages("monster/fixture_local")["name"], "Existing")
+	catalog.free()
 
 
 func test_missing_text_startup_configuration_is_reported() -> void:

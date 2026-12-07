@@ -13,7 +13,6 @@ const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const EMPTY_GRADE_COLOR := Color("#1B3550")
 
 var _catalog: Object
-var _names: Dictionary = {}
 var _portrait: Node2D
 
 
@@ -24,8 +23,6 @@ func _ready() -> void:
 
 func configure(catalog: Object) -> void:
 	_catalog = catalog
-	if catalog != null:
-		_names = catalog.text_messages("common/item_mon.dat")
 
 
 ## `row` 的 `count` 是该种类可购买的挂单数量（0 = 没有挂单）。
@@ -40,5 +37,7 @@ func present(row: Dictionary, selected: bool, grade: int) -> void:
 	# 选中行播立绘动画；其它行停在首帧（原生同一函数里的两个帧计数：画布帧计数 vs 0）。
 	if _portrait != null:
 		_portrait.set_running(selected, not selected)
-	$Name.text = str(_names.get("item_mon.group.%d.name" % species, ""))
+	var definition: MonsterDefinition = _catalog.load_gameplay_catalog().monster(species) \
+		if _catalog != null else null
+	$Name.text = definition.name_text(_catalog) if definition != null else ""
 	$Count.text = "%d" % int(row.get("count", 0))

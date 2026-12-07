@@ -35,7 +35,7 @@ const POISON_CODES := [Code.POISON_HIGH, Code.POISON_MID, Code.POISON_LOW]
 const ACTION_BLOCKING_CODES := [2, 3, 4, 5, 6, 9, 10, 11, 24, 25, 26]
 ## `Object_drawSPRITE` 的槽 24–26 改画 `Battle_Frog_resLOAD` 加载的替身。
 const TRANSFORM_CODES := [24, 25, 26]
-const TRANSFORM_IDENTITY := "mon2/m_b_998_1"
+const TRANSFORM_IDENTITY := "special/monster_transform"
 
 ## `Param_activeIsNext`／`Param_activeIsContinue` 的字节表；34 是一次性变形烟雾，
 ## 不接 35（技能攻击增益），持续变形由主体替身负责。

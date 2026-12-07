@@ -5,7 +5,6 @@ extends Node2D
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
-const BattleSpecies = preload("res://game/battle/combat/battle_species/battle_species.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const PORTRAIT_COUNT := 3
 
@@ -93,13 +92,12 @@ func _present_selection(action: int) -> void:
 
 func _present_portrait(member: int, monster: Dictionary, active: bool) -> void:
 	var species := int(monster.species)
-	var basic_species := species % 1000
-	var identity := MonsterAnimation.battle_identity(basic_species + (BattleSpecies.VARIANT_OFFSET if Battle.record_awakened(monster) else 0))
+	var identity := MonsterAnimation.battle_identity_for(species, Battle.record_awakened(monster))
 	var portrait: Control = _portraits[member]
-	if not _portrait_positions.has(basic_species):
-		push_error("Prime slot portrait has no native origin: %d" % basic_species)
+	if not _portrait_positions.has(species):
+		push_error("Prime slot portrait has no native origin: %d" % species)
 		return
-	var position: int = _portrait_positions[basic_species]
+	var position: int = _portrait_positions[species]
 	if not portrait.present(identity, Vector2(22 - int(position / 100), absi(position) % 100),
 			active, not active):
 		return

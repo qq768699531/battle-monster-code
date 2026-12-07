@@ -60,6 +60,19 @@ func test_enchant_consumes_material_and_updates_party_monster() -> void:
 	assert_eq(view.position, home, "提前返回时震屏立即复位")
 
 
+func test_portrait_uses_the_recorded_awakened_state() -> void:
+	var view := _view()
+	var monster: Dictionary = view._story.progress["monsters"][0]
+	monster["species"] = 13
+	monster["nativeArguments"] = [13, 5, 1, -1, 0]
+	view._refresh_lower()
+	var portrait: Node2D = view.get_node("%Portrait")
+	assert_eq(portrait.playback_state().identity, "mon2/m_b_013_2")
+	monster["nativeArguments"][2] = 0
+	view._refresh_lower()
+	assert_eq(portrait.playback_state().identity, "mon2/m_b_013_1")
+
+
 func test_enchant_rechecks_resources_before_settlement() -> void:
 	var view := _view()
 	view._press_enchant()

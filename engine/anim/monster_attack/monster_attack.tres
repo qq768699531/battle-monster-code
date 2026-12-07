@@ -1,0 +1,39 @@
+[gd_resource type="AnimationLibrary" format=3]
+
+[sub_resource type="Animation" id="Thrust"]
+resource_name = "thrust"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/path = NodePath("Body:position")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.4),
+"values": [Vector2(0, 0), Vector2(16, 0), Vector2(0, 0)]
+}
+tracks/1/type = "method"
+tracks/1/path = NodePath(".")
+tracks/1/keys = {
+"times": PackedFloat32Array(0.2),
+"values": [{"method": &"notify_hit", "args": [&"attack"]}]
+}
+
+[sub_resource type="Animation" id="Jump"]
+resource_name = "jump"
+length = 0.4
+tracks/0/type = "value"
+tracks/0/path = NodePath("Body:position")
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2, 0.4),
+"values": [Vector2(0, 0), Vector2(8, -12), Vector2(0, 0)]
+}
+tracks/1/type = "method"
+tracks/1/path = NodePath(".")
+tracks/1/keys = {
+"times": PackedFloat32Array(0.2),
+"values": [{"method": &"notify_hit", "args": [&"attack"]}]
+}
+
+[resource]
+_data = {
+&"jump": SubResource("Jump"),
+&"thrust": SubResource("Thrust")
+}

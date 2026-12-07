@@ -385,7 +385,7 @@ func event_drop_for(species: int) -> int:
 	if int(trigger["opcode"]) != Trigger.ITEM_COUNT:
 		return -1
 	var p: Array = trigger["params"]
-	if p[2] % 1000 != species % 1000:
+	if int(p[2]) != species:
 		return -1
 	if _item_count(p[0]) >= p[1]:
 		return -1

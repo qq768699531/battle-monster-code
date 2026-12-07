@@ -29,9 +29,7 @@ class_name BattleSpeciesTable
 ## `draw` 按 ANI 动作号／动作内绝对帧号保存 `procDraw` 的光柱参数；`draw_awakened`
 ## 只保存与基础形态不同的觉醒配置。绘制组件只接收这些数据，不按物种分支。
 
-## 觉醒／进化物种号在基础物种号上加 1000（`Ball_stdFeel` 的 `definition_id += 1000`），
-## 这些变体共用基础物种的动作回调（`Battle_Monster_00NN_procCurr`），所以查表时取模。
-const VARIANT_OFFSET := 1000
+## 觉醒状态与物种号分开；未定义觉醒战斗配置时沿用普通形态。
 ## 命中记录里没有 `skill_code` 时的返回值（原生技能码只到 0x31，负数不会与真实值冲突）。
 const SKILL_CODE_UNRECORDED := -1
 const DEFAULT_SKILL_TARGET_FLAGS := 33
@@ -43,6 +41,7 @@ const SKILL_TARGET_FLAGS := [33, 34, 65, 66]
 ## 物种反查分段（`field._body_dash` 每帧 6 个对象各查一次），所以这里只取一次。
 static var _table_cache: BattleSpeciesTable
 static var _cached_path := ""
+static var _awakened_profiles: Dictionary = {}
 
 
 static func table() -> Dictionary:
@@ -55,53 +54,66 @@ static func table() -> Dictionary:
 		if loaded == null:
 			push_error("Battle species table could not be loaded: %s" % path)
 			return {}
-		var error := loaded.skill_configuration_error()
-		if not error.is_empty():
-			push_error(error)
-			return {}
 		var gameplay := AssetCatalog.load_gameplay_catalog()
 		if gameplay == null:
 			push_error("Gameplay catalog is required for battle species profiles")
 			return {}
 		var combined := BattleSpeciesTable.new()
-		combined.species = loaded.species.duplicate()
+		var awakened := BattleSpeciesTable.new()
+		var error := ""
 		for monster: MonsterDefinition in gameplay.monsters:
 			if monster.battle_profile.is_empty():
-				continue
-			error = profile_configuration_error(monster.id, monster.battle_profile)
-			if not error.is_empty():
-				push_error(error)
-				return {}
-			combined.species[monster.id] = monster.battle_profile
+				if loaded.species.has(monster.id):
+					combined.species[monster.id] = loaded.species[monster.id]
+			else:
+				error = profile_configuration_error(monster.id, monster.battle_profile)
+				if not error.is_empty():
+					push_error(error)
+					return {}
+				combined.species[monster.id] = monster.battle_profile
+			if monster.awakened_data.has("battle_profile"):
+				var profile: Variant = monster.awakened_data["battle_profile"]
+				if not profile is Dictionary:
+					push_error("Invalid awakened battle profile: %s" % monster.id)
+					return {}
+				error = profile_configuration_error(monster.id, profile)
+				if not error.is_empty():
+					push_error("Awakened " + error)
+					return {}
+				awakened.species[monster.id] = profile
 		error = combined.skill_configuration_error()
 		if not error.is_empty():
 			push_error(error)
 			return {}
+		error = awakened.skill_configuration_error()
+		if not error.is_empty():
+			push_error("Awakened " + error)
+			return {}
+		_awakened_profiles = awakened.species
 		_table_cache = combined
 		_cached_path = path
 	return _table_cache.species
 
 
-static func record(species_id: int) -> Dictionary:
-	return table().get(key(species_id), {})
+static func record(species_id: int, awakened := false) -> Dictionary:
+	var records := table()
+	if not records.is_empty() and awakened and _awakened_profiles.has(species_id):
+		return _awakened_profiles[species_id]
+	return records.get(species_id, {})
 
 
 static func has(species_id: int) -> bool:
-	return table().has(key(species_id))
+	return table().has(species_id)
 
 
-static func key(species_id: int) -> int:
-	return species_id % VARIANT_OFFSET
+static func draw_frames(species_id: int, action: int, frame: int, awakened := false) -> Array:
+	return draw_animation_frames(species_id, action, awakened).get(str(frame), [])
 
 
-static func draw_frames(species_id: int, action: int, frame: int) -> Array:
-	return draw_animation_frames(species_id, action).get(str(frame), [])
-
-
-static func draw_animation_frames(species_id: int, action: int) -> Dictionary:
-	var entry := record(species_id)
+static func draw_animation_frames(species_id: int, action: int, awakened := false) -> Dictionary:
+	var entry := record(species_id, awakened)
 	var draw: Dictionary = entry.get("draw_awakened", {}) \
-		if species_id >= VARIANT_OFFSET and entry.has("draw_awakened") else entry.get("draw", {})
+		if awakened and entry.has("draw_awakened") else entry.get("draw", {})
 	return draw.get(str(action), {})
 
 
@@ -118,7 +130,7 @@ func skill_configuration_error() -> String:
 
 
 static func profile_configuration_error(id: int, profile: Dictionary) -> String:
-	if id < 0 or id >= VARIANT_OFFSET or not profile.get("attack") is Array or \
+	if id < 0 or not profile.get("attack") is Array or \
 			not profile.get("skill") is Array or not profile.get("status") is int:
 		return "Invalid battle profile: %s" % id
 	for action: String in ["attack", "skill"]:
@@ -148,19 +160,19 @@ static func profile_configuration_error(id: int, profile: Dictionary) -> String:
 	return ""
 
 
-static func skill_target_flags(species_id: int) -> int:
-	return record(species_id).get("skill_target_flags", DEFAULT_SKILL_TARGET_FLAGS)
+static func skill_target_flags(species_id: int, awakened := false) -> int:
+	return record(species_id, awakened).get("skill_target_flags", DEFAULT_SKILL_TARGET_FLAGS)
 
 
 ## 攻击／技能的播放分段（按顺序）。
-static func segments(species_id: int, skill: bool) -> Array:
-	return record(species_id).get("skill" if skill else "attack", [])
+static func segments(species_id: int, skill: bool, awakened := false) -> Array:
+	return record(species_id, awakened).get("skill" if skill else "attack", [])
 
 
 ## `Battle_Monster_00NN_procSkill` 的返回值：物种技能码（原生 `n0x31`，即 `Param_dmg2SKILL`
 ## 的 `switch` 键，同时是主动效果的槽号）；0 表示这一技能只结算伤害。
-static func status(species_id: int) -> int:
-	return int(record(species_id).get("status", 0))
+static func status(species_id: int, awakened := false) -> int:
+	return int(record(species_id, awakened).get("status", 0))
 
 
 ## 该技能命中在原生传的技能码 `n0x31`（`Param_dmg2SKILL` 的第三个参数）。
@@ -170,10 +182,10 @@ static func skill_code(hit: Dictionary) -> int:
 
 
 ## 该物种动作会用到的 ANI 动作号（本体分段与分身动作），供视图预载。
-static func clip_actions(species_id: int) -> Array[int]:
+static func clip_actions(species_id: int, awakened := false) -> Array[int]:
 	var actions: Array[int] = []
 	for skill: bool in [false, true]:
-		for segment: Dictionary in segments(species_id, skill):
+		for segment: Dictionary in segments(species_id, skill, awakened):
 			_append(actions, AniAction.action_of(int(segment["animation"])))
 			for clone: Dictionary in segment["clones"]:
 				_append(actions, AniAction.action_of(int(clone["animation"])))

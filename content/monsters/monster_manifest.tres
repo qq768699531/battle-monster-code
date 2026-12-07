@@ -1,0 +1,272 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://engine/data/monster_content/monster_content_catalog.gd" id="catalog"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_000/monster_000.monster.gd" id="monster_000"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_001/monster_001.monster.gd" id="monster_001"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_002/monster_002.monster.gd" id="monster_002"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_003/monster_003.monster.gd" id="monster_003"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_004/monster_004.monster.gd" id="monster_004"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_005/monster_005.monster.gd" id="monster_005"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_006/monster_006.monster.gd" id="monster_006"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_007/monster_007.monster.gd" id="monster_007"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_008/monster_008.monster.gd" id="monster_008"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_009/monster_009.monster.gd" id="monster_009"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_010/monster_010.monster.gd" id="monster_010"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_011/monster_011.monster.gd" id="monster_011"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_012/monster_012.monster.gd" id="monster_012"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_013/monster_013.monster.gd" id="monster_013"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_014/monster_014.monster.gd" id="monster_014"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_015/monster_015.monster.gd" id="monster_015"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_016/monster_016.monster.gd" id="monster_016"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_017/monster_017.monster.gd" id="monster_017"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_018/monster_018.monster.gd" id="monster_018"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_019/monster_019.monster.gd" id="monster_019"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_020/monster_020.monster.gd" id="monster_020"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_021/monster_021.monster.gd" id="monster_021"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_022/monster_022.monster.gd" id="monster_022"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_023/monster_023.monster.gd" id="monster_023"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_024/monster_024.monster.gd" id="monster_024"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_025/monster_025.monster.gd" id="monster_025"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_026/monster_026.monster.gd" id="monster_026"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_027/monster_027.monster.gd" id="monster_027"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_028/monster_028.monster.gd" id="monster_028"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_029/monster_029.monster.gd" id="monster_029"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_030/monster_030.monster.gd" id="monster_030"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_031/monster_031.monster.gd" id="monster_031"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_032/monster_032.monster.gd" id="monster_032"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_033/monster_033.monster.gd" id="monster_033"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_034/monster_034.monster.gd" id="monster_034"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_035/monster_035.monster.gd" id="monster_035"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_036/monster_036.monster.gd" id="monster_036"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_037/monster_037.monster.gd" id="monster_037"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_038/monster_038.monster.gd" id="monster_038"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_039/monster_039.monster.gd" id="monster_039"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_040/monster_040.monster.gd" id="monster_040"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_041/monster_041.monster.gd" id="monster_041"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_042/monster_042.monster.gd" id="monster_042"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_043/monster_043.monster.gd" id="monster_043"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_044/monster_044.monster.gd" id="monster_044"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_045/monster_045.monster.gd" id="monster_045"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_046/monster_046.monster.gd" id="monster_046"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_047/monster_047.monster.gd" id="monster_047"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_048/monster_048.monster.gd" id="monster_048"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_049/monster_049.monster.gd" id="monster_049"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_050/monster_050.monster.gd" id="monster_050"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_051/monster_051.monster.gd" id="monster_051"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_052/monster_052.monster.gd" id="monster_052"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_053/monster_053.monster.gd" id="monster_053"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_054/monster_054.monster.gd" id="monster_054"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_055/monster_055.monster.gd" id="monster_055"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_056/monster_056.monster.gd" id="monster_056"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_057/monster_057.monster.gd" id="monster_057"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_058/monster_058.monster.gd" id="monster_058"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_059/monster_059.monster.gd" id="monster_059"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_060/monster_060.monster.gd" id="monster_060"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_061/monster_061.monster.gd" id="monster_061"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_062/monster_062.monster.gd" id="monster_062"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_063/monster_063.monster.gd" id="monster_063"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_064/monster_064.monster.gd" id="monster_064"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_065/monster_065.monster.gd" id="monster_065"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_066/monster_066.monster.gd" id="monster_066"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_067/monster_067.monster.gd" id="monster_067"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_068/monster_068.monster.gd" id="monster_068"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_069/monster_069.monster.gd" id="monster_069"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_070/monster_070.monster.gd" id="monster_070"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_071/monster_071.monster.gd" id="monster_071"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_072/monster_072.monster.gd" id="monster_072"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_073/monster_073.monster.gd" id="monster_073"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_074/monster_074.monster.gd" id="monster_074"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_075/monster_075.monster.gd" id="monster_075"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_076/monster_076.monster.gd" id="monster_076"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_077/monster_077.monster.gd" id="monster_077"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_078/monster_078.monster.gd" id="monster_078"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_079/monster_079.monster.gd" id="monster_079"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_080/monster_080.monster.gd" id="monster_080"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_081/monster_081.monster.gd" id="monster_081"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_082/monster_082.monster.gd" id="monster_082"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_083/monster_083.monster.gd" id="monster_083"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_084/monster_084.monster.gd" id="monster_084"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_085/monster_085.monster.gd" id="monster_085"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_086/monster_086.monster.gd" id="monster_086"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_087/monster_087.monster.gd" id="monster_087"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_088/monster_088.monster.gd" id="monster_088"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_089/monster_089.monster.gd" id="monster_089"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_090/monster_090.monster.gd" id="monster_090"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_091/monster_091.monster.gd" id="monster_091"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_092/monster_092.monster.gd" id="monster_092"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_093/monster_093.monster.gd" id="monster_093"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_094/monster_094.monster.gd" id="monster_094"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_095/monster_095.monster.gd" id="monster_095"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_096/monster_096.monster.gd" id="monster_096"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_097/monster_097.monster.gd" id="monster_097"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_098/monster_098.monster.gd" id="monster_098"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_099/monster_099.monster.gd" id="monster_099"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_100/monster_100.monster.gd" id="monster_100"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_101/monster_101.monster.gd" id="monster_101"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_102/monster_102.monster.gd" id="monster_102"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_103/monster_103.monster.gd" id="monster_103"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_104/monster_104.monster.gd" id="monster_104"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_105/monster_105.monster.gd" id="monster_105"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_106/monster_106.monster.gd" id="monster_106"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_107/monster_107.monster.gd" id="monster_107"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_108/monster_108.monster.gd" id="monster_108"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_109/monster_109.monster.gd" id="monster_109"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_110/monster_110.monster.gd" id="monster_110"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_111/monster_111.monster.gd" id="monster_111"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_112/monster_112.monster.gd" id="monster_112"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_113/monster_113.monster.gd" id="monster_113"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_114/monster_114.monster.gd" id="monster_114"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_115/monster_115.monster.gd" id="monster_115"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_116/monster_116.monster.gd" id="monster_116"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_117/monster_117.monster.gd" id="monster_117"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_118/monster_118.monster.gd" id="monster_118"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_119/monster_119.monster.gd" id="monster_119"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_120/monster_120.monster.gd" id="monster_120"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_121/monster_121.monster.gd" id="monster_121"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_122/monster_122.monster.gd" id="monster_122"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_123/monster_123.monster.gd" id="monster_123"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_124/monster_124.monster.gd" id="monster_124"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_125/monster_125.monster.gd" id="monster_125"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_126/monster_126.monster.gd" id="monster_126"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_127/monster_127.monster.gd" id="monster_127"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_128/monster_128.monster.gd" id="monster_128"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_129/monster_129.monster.gd" id="monster_129"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_130/monster_130.monster.gd" id="monster_130"]
+[ext_resource type="Script" path="res://content/monsters/species/monster_131/monster_131.monster.gd" id="monster_131"]
+
+[resource]
+script = ExtResource("catalog")
+entries = Array[Resource]([
+ExtResource("monster_000"),
+ExtResource("monster_001"),
+ExtResource("monster_002"),
+ExtResource("monster_003"),
+ExtResource("monster_004"),
+ExtResource("monster_005"),
+ExtResource("monster_006"),
+ExtResource("monster_007"),
+ExtResource("monster_008"),
+ExtResource("monster_009"),
+ExtResource("monster_010"),
+ExtResource("monster_011"),
+ExtResource("monster_012"),
+ExtResource("monster_013"),
+ExtResource("monster_014"),
+ExtResource("monster_015"),
+ExtResource("monster_016"),
+ExtResource("monster_017"),
+ExtResource("monster_018"),
+ExtResource("monster_019"),
+ExtResource("monster_020"),
+ExtResource("monster_021"),
+ExtResource("monster_022"),
+ExtResource("monster_023"),
+ExtResource("monster_024"),
+ExtResource("monster_025"),
+ExtResource("monster_026"),
+ExtResource("monster_027"),
+ExtResource("monster_028"),
+ExtResource("monster_029"),
+ExtResource("monster_030"),
+ExtResource("monster_031"),
+ExtResource("monster_032"),
+ExtResource("monster_033"),
+ExtResource("monster_034"),
+ExtResource("monster_035"),
+ExtResource("monster_036"),
+ExtResource("monster_037"),
+ExtResource("monster_038"),
+ExtResource("monster_039"),
+ExtResource("monster_040"),
+ExtResource("monster_041"),
+ExtResource("monster_042"),
+ExtResource("monster_043"),
+ExtResource("monster_044"),
+ExtResource("monster_045"),
+ExtResource("monster_046"),
+ExtResource("monster_047"),
+ExtResource("monster_048"),
+ExtResource("monster_049"),
+ExtResource("monster_050"),
+ExtResource("monster_051"),
+ExtResource("monster_052"),
+ExtResource("monster_053"),
+ExtResource("monster_054"),
+ExtResource("monster_055"),
+ExtResource("monster_056"),
+ExtResource("monster_057"),
+ExtResource("monster_058"),
+ExtResource("monster_059"),
+ExtResource("monster_060"),
+ExtResource("monster_061"),
+ExtResource("monster_062"),
+ExtResource("monster_063"),
+ExtResource("monster_064"),
+ExtResource("monster_065"),
+ExtResource("monster_066"),
+ExtResource("monster_067"),
+ExtResource("monster_068"),
+ExtResource("monster_069"),
+ExtResource("monster_070"),
+ExtResource("monster_071"),
+ExtResource("monster_072"),
+ExtResource("monster_073"),
+ExtResource("monster_074"),
+ExtResource("monster_075"),
+ExtResource("monster_076"),
+ExtResource("monster_077"),
+ExtResource("monster_078"),
+ExtResource("monster_079"),
+ExtResource("monster_080"),
+ExtResource("monster_081"),
+ExtResource("monster_082"),
+ExtResource("monster_083"),
+ExtResource("monster_084"),
+ExtResource("monster_085"),
+ExtResource("monster_086"),
+ExtResource("monster_087"),
+ExtResource("monster_088"),
+ExtResource("monster_089"),
+ExtResource("monster_090"),
+ExtResource("monster_091"),
+ExtResource("monster_092"),
+ExtResource("monster_093"),
+ExtResource("monster_094"),
+ExtResource("monster_095"),
+ExtResource("monster_096"),
+ExtResource("monster_097"),
+ExtResource("monster_098"),
+ExtResource("monster_099"),
+ExtResource("monster_100"),
+ExtResource("monster_101"),
+ExtResource("monster_102"),
+ExtResource("monster_103"),
+ExtResource("monster_104"),
+ExtResource("monster_105"),
+ExtResource("monster_106"),
+ExtResource("monster_107"),
+ExtResource("monster_108"),
+ExtResource("monster_109"),
+ExtResource("monster_110"),
+ExtResource("monster_111"),
+ExtResource("monster_112"),
+ExtResource("monster_113"),
+ExtResource("monster_114"),
+ExtResource("monster_115"),
+ExtResource("monster_116"),
+ExtResource("monster_117"),
+ExtResource("monster_118"),
+ExtResource("monster_119"),
+ExtResource("monster_120"),
+ExtResource("monster_121"),
+ExtResource("monster_122"),
+ExtResource("monster_123"),
+ExtResource("monster_124"),
+ExtResource("monster_125"),
+ExtResource("monster_126"),
+ExtResource("monster_127"),
+ExtResource("monster_128"),
+ExtResource("monster_129"),
+ExtResource("monster_130"),
+ExtResource("monster_131"),
+])

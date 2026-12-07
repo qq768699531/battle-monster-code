@@ -560,8 +560,12 @@ func test_event_instruction_gaps() -> void:
 	drop_provider.events[0] = {"records": [_record(3, [6004, 5, 112, 100, 0]),
 		_record(21, [9, 0, 0, 0, 0])]}
 	var drop_story = _story(drop_provider)
-	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(7)], [6004, -1],
+	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(7),
+		drop_story.event_drop_for(1112)], [6004, -1, -1],
 		"trigger 3 drops its required item only for the recorded species")
+	drop_provider.events[0]["records"][0]["params"][2] = 1112
+	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(1112)], [-1, 6004],
+		"事件掉落必须匹配完整物种号")
 
 
 ## 任务图标码 5（`Qst_icoGET:15-17`）：判的是事件步的两个字段，不是事件号。
@@ -1505,8 +1509,9 @@ func test_script_battle_accepts_kind_one_species() -> void:
 	var story = _story(provider, state)
 	assert_true(story.combat != null,
 		"kind = 1 的敌人不再被判成构造输入损坏")
-	assert_eq([int(story.combat.balls[0]["species"]), int(story.combat.balls[0]["passives"][64])],
-		[1031, 33], "觉醒档写成物种 + 1000，被动 64 的数值进表")
+	assert_eq([int(story.combat.balls[0]["species"]), Battle.is_awakened(story.combat.balls[0]),
+		int(story.combat.balls[0]["passives"][64])],
+		[31, true, 33], "觉醒状态与物种号分开保存，被动 64 的数值进表")
 	assert_eq(story.combat.balls[3].passives[64], 33, "剧情战斗加载我方精灵的已学被动")
 
 

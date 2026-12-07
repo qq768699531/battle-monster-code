@@ -82,7 +82,7 @@ func _check_defeated_monster_quests() -> void:
 	for index in range(3):
 		var ball: Dictionary = _story.combat.settlement_enemy(index)
 		if not ball.is_empty():
-			_story._quests._check_monster_quest(Battle.combat_species(int(ball.species)))
+			_story._quests._check_monster_quest(int(ball.species))
 
 
 ## 结算掉落的背包入口：与剧情同一条规则；背包满只告警，不把事件推进边界（原生 `Param_ballFULL`）。
@@ -165,7 +165,7 @@ func _start_battle(id: int) -> bool:
 			member_slots = Battle.member_passive_slots(
 				_story.progress["monsters"][_story._battle_order[index - 3]])
 		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots)
-		if not BattleSpeciesTable.has(Battle.combat_species(int(ball["species"]))) or not \
+		if not BattleSpeciesTable.has(int(ball["species"])) or not \
 				ball["passives"].all(func(_n: Variant) -> bool: return _n is int):
 			push_error("原脚本战斗 %d 的物种 %d 缺少动作分段" % [id, int(ball["species"])])
 			return false

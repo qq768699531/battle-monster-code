@@ -10,14 +10,17 @@ const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 ## 导出的 res:// 目录里文本资源是 `<原名>.remap`、导入资源是 `<原名>.import`：按目录扫描
 ## 一律经它还原逻辑名，否则导出包里所有扫描都拿不到文件（详见该脚本文件头）。
 const ResourcePaths = preload("res://engine/data/resource_paths/resource_paths.gd")
+const MonsterContentCatalog = preload("res://engine/data/monster_content/monster_content_catalog.gd")
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 ## GameplayData 中的字段由引擎定义，具体目录和表由组装层提供。
-const GAMEPLAY_OBJECT_FIELDS := ["monsters"]
 const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battles"]
 ## 组装层提供任务与文本切片加载脚本；游戏层经此目录读取任务表。
 @export var quest_set_provider: Script
 ## 启动时读取来源清单并注册内容提供的翻译。
 @export var text_source_provider: Script
 @export var text_translation: Translation
+## 各内容目录可放 *.text.tres，正文结构及翻译随内容一起维护。
+@export var text_fragment_directories: Array[String] = []
 ## 内容组装提供文本结构适配与由任务提供者生成的前缀。
 @export var text_adapter: Script
 @export var generated_text_prefixes: Array[String] = []
@@ -37,8 +40,8 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 ## 动态 NPC 的默认对白来源由内容配置。
 @export var npc_dialogue_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
-@export var gameplay_object_dirs: Dictionary[String, String] = {}
 @export var gameplay_table_files: Dictionary[String, String] = {}
+@export var monster_manifest: MonsterContentCatalog
 @export_dir var npc_definition_directory: String = ""
 ## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
 @export_file("*.tres") var battle_species_file: String = ""
@@ -78,6 +81,7 @@ var _origins: Dictionary = {}
 var _text_tables: Dictionary = {}
 var _audio_ids: Dictionary = {}
 var _gameplay_data: GameplayData
+var _monster_content_catalog: MonsterContentCatalog
 var _npc_definitions: Array[Resource] = []
 var _data_cache: Dictionary = {}
 var _sprite_cache: Dictionary = {}
@@ -86,7 +90,10 @@ var _startup_errors: Array[String] = []
 var _text_messages: Dictionary = {}
 var _text_ids: Dictionary = {}
 var _text_source_ids: Dictionary = {}
-var _registered_translation: Translation
+var _content_text_payloads: Dictionary = {}
+var _text_values: Dictionary = {}
+var _localized_keys: Dictionary = {}
+var _registered_translations: Array[Translation] = []
 var _sprite_frames: Dictionary = {}
 var _sprite_frames_loaded := false
 
@@ -128,7 +135,7 @@ func _ready() -> void:
 	if not sources is Dictionary:
 		_report_error("Text source provider must define an IDS dictionary")
 		return
-	_text_source_ids = sources
+	_text_source_ids = sources.duplicate()
 	if text_translation == null:
 		_report_error("Text translation is not configured")
 		return
@@ -136,40 +143,88 @@ func _ready() -> void:
 		_report_error("Sprite origins are not configured")
 		return
 	_origins = sprite_origins.origins
-	for key: String in text_translation.get_message_list():
+	var translations: Array[Translation] = [text_translation]
+	for directory: String in text_fragment_directories:
+		if not _collect_text_fragments(directory, translations):
+			return
+	for translation: Translation in translations:
+		if not _index_translation(translation, _localized_keys):
+			return
+	for translation: Translation in translations:
+		TranslationServer.add_translation(translation)
+		_registered_translations.append(translation)
+
+
+func _index_translation(translation: Translation, localized_keys: Dictionary) -> bool:
+	for key: String in translation.get_message_list():
 		var parts := key.split(":", true, 1)
 		if parts.size() != 2 or parts[0].is_empty() or parts[1].is_empty():
 			_report_error("Translation key must be source:record_id: %s" % key)
-			return
-		# 这里不能用 has_text()：_text_ids 正在本循环里逐条构建。
+			return false
 		var kind_ok := _has_text_payload(parts[0]) or translation_external_sources.has(parts[0])
 		for prefix: String in translation_source_prefixes:
 			kind_ok = kind_ok or parts[0].begins_with(prefix)
 		if not kind_ok:
 			_report_error("Translation key references an unregistered text source: %s" % key)
-			return
+			return false
 		var numeric := translation_external_sources.has(parts[0])
 		for suffix: String in translation_integer_suffixes:
 			numeric = numeric or parts[0].ends_with(suffix)
 		if numeric and (not parts[1].is_valid_int() or parts[1] != str(int(parts[1]))):
 			_report_error("Translation record requires an integer ID: %s" % key)
-			return
+			return false
 		var record_id: Variant = int(parts[1]) if numeric else parts[1]
 		if not _text_ids.has(parts[0]):
 			_text_ids[parts[0]] = []
-		if _text_ids[parts[0]].has(record_id):
+		var locale_key := "%s:%s" % [translation.locale, key]
+		if localized_keys.has(locale_key):
 			_report_error("Translation record ID is duplicated: %s" % key)
-			return
-		_text_ids[parts[0]].append(record_id)
-	_registered_translation = text_translation
-	TranslationServer.add_translation(_registered_translation)
+			return false
+		localized_keys[locale_key] = true
+		if not _text_ids[parts[0]].has(record_id):
+			_text_ids[parts[0]].append(record_id)
+		if not _text_values.has(key) or translation.locale == text_translation.locale:
+			_text_values[key] = translation.get_message(key)
+	return true
+
+
+func _collect_text_fragments(path: String, translations: Array[Translation]) -> bool:
+	var directory := DirAccess.open(path)
+	if directory == null:
+		_report_error("Text fragment directory could not be opened: %s" % path)
+		return false
+	for file: String in ResourcePaths.list_files(path):
+		if not file.ends_with(".text.tres"):
+			continue
+		var fragment := load(path.path_join(file)) as TextTables
+		if fragment == null:
+			_report_error("Text fragment could not be loaded: %s" % path.path_join(file))
+			return false
+		for source: Variant in fragment.payloads:
+			if not source is String or not _is_safe_source_id(source) or \
+					not fragment.payloads[source] is Dictionary:
+				_report_error("Invalid text fragment source: %s" % source)
+				return false
+			if _text_source_ids.has(source):
+				_report_error("Duplicate text fragment source: %s" % source)
+				return false
+			_text_source_ids[source] = true
+			_content_text_payloads[source] = fragment.payloads[source]
+		for translation: Translation in fragment.translations:
+			if translation == null:
+				_report_error("Text fragment translation is missing: %s" % path.path_join(file))
+				return false
+			translations.append(translation)
+	for subdirectory: String in directory.get_directories():
+		if not _collect_text_fragments(path.path_join(subdirectory), translations):
+			return false
+	return true
 
 
 func _exit_tree() -> void:
-	if _registered_translation != null:
-		TranslationServer.remove_translation(_registered_translation)
-		_registered_translation = null
-
+	for translation: Translation in _registered_translations:
+		TranslationServer.remove_translation(translation)
+	_registered_translations.clear()
 
 func text_messages(source_id: String) -> Dictionary:
 	if _text_messages.has(source_id):
@@ -179,7 +234,7 @@ func text_messages(source_id: String) -> Dictionary:
 		return {}
 	var messages := {}
 	for record_id: Variant in _text_ids[source_id]:
-		messages[record_id] = String(text_translation.get_message("%s:%s" % [source_id, record_id]))
+		messages[record_id] = String(_text_values["%s:%s" % [source_id, record_id]])
 	messages.make_read_only()
 	_text_messages[source_id] = messages
 	return messages
@@ -190,9 +245,11 @@ func text_message(source_id: String, record_id: Variant) -> String:
 	if not messages.has(record_id):
 		_report_error("Native text record is unavailable: %s:%s" % [source_id, record_id])
 		return "【文本 %s:%s 不可用】" % [source_id, record_id]
-	if messages[record_id].is_empty():
+	var key := "%s:%s" % [source_id, record_id]
+	var translated := TranslationServer.translate(key)
+	if translated == key and messages[record_id].is_empty():
 		return ""
-	return TranslationServer.translate("%s:%s" % [source_id, record_id])
+	return translated
 
 
 ## 精灵是否存在：图集合并后按内容提供的帧索引查询。
@@ -215,6 +272,11 @@ func animation_scene_path(identity: String) -> String:
 
 
 func npc_dialogue_source(npc_id: int) -> String:
+	var declared: Variant = npc_declared_dialogue_source(npc_id)
+	if declared == null:
+		return ""
+	if not declared.is_empty():
+		return declared
 	if npc_dialogue_provider == null or not npc_dialogue_provider.has_method("dialogue_source"):
 		_report_error("NPC dialogue provider must implement dialogue_source(npc_id)")
 		return ""
@@ -245,6 +307,19 @@ func sprite_origin(sprite_id: String) -> Vector2i:
 	var origin: Variant = _origins.get(sprite_id)
 	return origin if origin is Vector2i else Vector2i.ZERO
 
+
+func npc_declared_dialogue_source(npc_id: int) -> Variant:
+	if npc_definition_directory.is_empty():
+		return ""
+	for definition: Resource in load_npc_definitions():
+		if int(definition.get("id")) != npc_id or not definition.has_method("dialogue_source_id"):
+			continue
+		var source: String = definition.call("dialogue_source_id")
+		if not source.is_empty() and not _is_safe_source_id(source):
+			_report_error("Unsafe NPC dialogue source: %s" % source)
+			return null
+		return source
+	return ""
 
 func load_sprite(sprite_id: String) -> Texture2D:
 	if _sprite_cache.has(sprite_id):
@@ -345,21 +420,58 @@ func _scan_object_tree(dir_path: String, collector: Array = []) -> Array:
 	return collector
 
 
+func load_monster_content_catalog() -> MonsterContentCatalog:
+	if _monster_content_catalog == null:
+		if monster_manifest == null:
+			_report_error("Monster manifest is not configured")
+			return null
+		if not monster_manifest.load_manifest():
+			return null
+		var translations: Array[Translation] = []
+		for monster: Resource in monster_manifest.monsters.values():
+			if monster is MonsterContent:
+				for translation: Translation in monster.translations:
+					if translation == null:
+						_report_error("Monster %d has a missing translation" % monster.id)
+						return null
+					translations.append(translation)
+		var previous_ids := _text_ids.duplicate(true)
+		var previous_values := _text_values.duplicate()
+		var previous_keys := _localized_keys.duplicate()
+		for translation: Translation in translations:
+			if not _index_translation(translation, _localized_keys):
+				_text_ids = previous_ids
+				_text_values = previous_values
+				_localized_keys = previous_keys
+				return null
+		if not translations.is_empty():
+			_text_messages.clear()
+		for translation: Translation in translations:
+			TranslationServer.add_translation(translation)
+			_registered_translations.append(translation)
+		_monster_content_catalog = monster_manifest
+	return _monster_content_catalog
+
+
 func load_gameplay_catalog() -> GameplayData:
 	if _gameplay_data == null:
 		var data := GameplayData.new()
-		for key: String in GAMEPLAY_OBJECT_FIELDS:
-			var path: String = gameplay_object_dirs.get(key, "")
-			if path.is_empty():
-				_report_error("Gameplay object directory is not configured: %s" % key)
-				return null
-			var records := _scan_object_tree(path)
-			if records.is_empty():
-				_report_error("Gameplay object tree is empty: %s" % path)
-				return null
-			var target: Array = data.get(key)
-			for record: Variant in records:
-				target.append(record)
+		var manifest := load_monster_content_catalog()
+		if manifest == null:
+			return null
+		for monster: Resource in manifest.monsters.values():
+			if monster is MonsterDefinition:
+				data.monsters.append(monster)
+			else:
+				var error: String = monster.gameplay_configuration_error()
+				if not error.is_empty():
+					_report_error("Monster %d: %s" % [monster.id, error])
+					return null
+				data.monsters.append(monster.gameplay_definition())
+		if data.monsters.is_empty():
+			_report_error("Monster manifest contains no gameplay records")
+			return null
+		data.monsters.sort_custom(func(a: MonsterDefinition, b: MonsterDefinition) -> bool: return a.id < b.id)
 		for key: String in GAMEPLAY_TABLE_FIELDS:
 			var path: String = gameplay_table_files.get(key, "")
 			if path.is_empty():
@@ -534,6 +646,8 @@ func _text_table(prefix: String) -> Variant:
 
 
 func _text_payload(source_id: String) -> Variant:
+	if _content_text_payloads.has(source_id):
+		return _content_text_payloads[source_id]
 	var table: Variant = _text_table(source_id.get_slice("/", 0))
 	if table == null:
 		return null

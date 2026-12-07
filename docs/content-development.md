@@ -1,45 +1,127 @@
 # 内容开发手册
 
-本文说明当前工程中新增精灵、NPC 和剧情的完整接入链路。内容资源放在 `content/`，
+本文说明当前工程中新增精灵、NPC 和剧情的接入方式。内容资源放在 `content/`，
 通用加载器在 `engine/`，玩法规则在 `game/`。修改原版生成数据之前先确认生成来源；
 不要为了新内容在渲染层或资源加载器里增加按编号分支。
 
-**当前边界：**战斗配置、NPC 动画结束行为和事件脚本可以就近维护；名称、对白、
-遭遇等仍有集中表，图鉴也有固定编号范围。下面明确列出这些仍需修改的位置，不要把
-单个资源能加载误认为新内容已经在整个游戏中可用。
+**当前边界：**正式清单使用 132 个精灵，数值和原版战斗配置已接入玩法；
+语义动画的命中、分身和声音事件也已接入战斗。原版 NPC 和剧情仍保留集中表；
+新增 NPC 和剧情对白可以放在各自目录的文本分片中。
 
 ## 新增精灵
 
-1. 在 `content/monsters/mon2/m_b_NNN_1/` 建立战斗动画场景和同目录的
-   `MonsterDefinition` `.tres`；参考 `m_b_000_1`。`NNN` 是基础物种号，定义中的
-   `id` 必须唯一，基础号须小于 1000；觉醒实例使用基础号加 1000。
-   资源目录递归收集 `MonsterDefinition`，不要为同一物种放两份定义。
-2. 按 `engine/data/monster_definition/monster_definition.gd` 填写 `kind`、
-   `attribute_group`、`attribute_entry`、`ability_inputs`、`attribute_inputs`、
-   `name_record`、`prime_portrait_position`、`idle_frames` 等字段。对应显示名称和
-   技能描述目前仍通过 `content/text_tables/zh_CN.tres` 中
-   `common/item_mon.dat:item_mon.group.N.name` 等翻译键提供。
-3. 战斗场景使用 `AnimationPlayer` 和分层 `Sprite2D`，动作片段名按
-   `action_NNN_…` 编号；帧距 0.05 秒，长度为帧数乘 0.05 秒。逐帧位移放在
-   `BattleMotion:position` 轨道；按动作内绝对帧变化的冲刺使用片段的
-   `metadata/battle_dash`，不要另做第二套脚本时钟。需要独立觉醒外观时提供
-   `mon2/m_b_NNN_2/m_b_NNN_2.tscn`；不存在时战斗使用普通形态。
-4. 在该物种定义的 `battle_profile` 填完整战斗配置：`attack`、`skill` 为非空分段数组，
-   每段至少包含整数 `animation`、数组 `hits` 和 `clones`；`status` 为整数。每个命中
-   必须有 `frame`、`percent`、`all`、`behind`，每个分身必须有 `frame`、`animation`、
-   `dash`、`dash_addend`、`all`；音效记录需要 `frame` 和 `id`。
-   分段、命中、分身、音效与目标标志的字段及含义以
-   `game/battle/combat/battle_species/battle_species.gd` 文件头和现有原版记录为准。
-   `skill_target_flags` 如有指定只能是 33、34、65、66。非空 `battle_profile` 整条
-   替换生成表对应物种，不是字段级合并；留空才使用 `battle-species.tres` 中原版记录。
-   同一物种的觉醒形态共用战斗配置。目录及表内容有运行期缓存，修改后重启运行实例。
-5. 野外显示需要 `content/monsters/mon1/m_f_NNN/m_f_NNN.tscn`；需要野外遭遇时，
-   在 `content/gameplay_tables/encounters.tres` 的对应地图怪物池配置物种和权重，
-   同时核对相关遭遇规则、等级及掉落。检查队伍、图鉴、立绘、战斗和需要使用的其他页面。
+1. 在 `content/monsters/` 下为精灵建立一个目录，放一张贴图、一个场景和一个以
+   `.monster.gd` 结尾的定义脚本。只有登记到 `content/monsters/monster_manifest.tres`
+   的内容才会加载，不扫描目录。`id` 使用存档中的整数物种号；新增时选择与清单中现有
+   物种不冲突的编号，不建立另一套 ID。
+2. 在脚本中独立填写数据、翻译键和场景；参考
+   `content/monsters/species/monster_000/monster_000.monster.gd`。
+   `data` 必须包含 `attribute_group`、六项整数 `ability_inputs`、六项整数
+   `attribute_inputs`、`prime_portrait_position`、`idle_frames` 和 `battle_profile`；
+   可选字段及检查规则见 `monster_content.gd`。`battle_profile` 当前仍须使用
+   `battle_species.gd` 校验的原版动作号及事件结构。
 
-目前图鉴固定为 6 类、每类 22 条，编号 0–131；超出范围的新增物种即使可以加载战斗
-配置，也不能据此认为图鉴及全部成长、存档、界面功能已经支持。扩展该范围须另行调整
-图鉴及其相关规则并验证。各场景和文本也仍须单独准备。
+   `text_keys` 必须包含名称键 `name`，技能描述等也应填写对应的全局翻译键；
+   不要在精灵脚本中写死翻译文本。在精灵目录创建各语言的 `Translation` 资源，
+   设置 `locale` 和翻译键，并在定义脚本的 `translations` 数组中引用这些资源；
+   只有清单中精灵的翻译会注册。`monster/` 来源前缀已允许用于新精灵，键不能与
+   同语言的其他内容重复。现有原版精灵仍使用原版集中翻译资源。
+   使用 `monster.text("name")` 等读取当前语言；缺少键或翻译会报错。
+   `data` 是内容数据，`awakened` 可选，表示同一精灵的觉醒形态，不是另一物种或进化链。
+3. 把贴图用于该场景，以普通 `Node2D` 为根节点，挂载
+   `engine/anim/monster_content_view/monster_content_view.gd`，添加名为 `Body` 的
+   `Node2D` 子节点，将精灵贴图图层放在 `Body` 下，再添加名为 `AnimationPlayer`
+   的子节点。场景中的动画分别命名：
+
+   将 `AnimationPlayer` 的 `animation_finished` 信号连接到根节点的
+   `_on_animation_finished`，供多段动作依次播放。
+
+   主角、NPC 和精灵使用通用的 `engine/anim/actor_shadow/actor_shadow.tscn`
+   子场景，命名为 `ActorShadow` 并放在角色图层之前；独立使用时可配置 `field_mode` 切换野外阴影；
+   它随角色根节点移动，不需要在角色贴图或动画轨道中绘制阴影。通用阴影默认使用
+   战斗阴影帧，野外跟随使用野外阴影；其他需要不同阴影的内容可配置组件根节点的
+   `texture` 和 `field_texture`。直接播放自定义野外片段时，向 `play_clip` 传入野外标记。
+
+   | 用途 | 动画名 |
+   | --- | --- |
+   | 战斗待机、攻击、技能、受击 | `battle_idle`、`battle_attack`、`battle_skill`、`battle_damaged` |
+   | 野外跟随 | `field_follow` |
+   | 觉醒战斗待机、攻击、技能、受击 | `awakened_idle`、`awakened_attack`、`awakened_skill`、`awakened_damaged` |
+
+   待机、受击和野外跟随动画必需；设置非空 `awakened` 时还需觉醒待机和受击。
+   攻击和技能使用定义中选择的片段，默认使用表中的名称。所有帧、时间和
+   循环设置由场景的 `AnimationPlayer` 管理；新内容加载时会检查动画是否齐全。
+   游戏的野外方向及战斗待机、受击会直接使用这些语义片段；无需为它们另写原版编号动画。
+   将场景加入场景树后，通过场景根节点的 `play_action()` 和脚本的 `Action` 枚举
+   选择动作，例如：
+
+   ```gdscript
+   const MonsterContentView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
+   # view 是已加入场景树的精灵场景根节点。
+   view.play_action(MonsterContentView.Action.BATTLE_ATTACK)
+   ```
+
+   `attack_clips`、`skill_clips` 按播放顺序声明多个片段，觉醒形态使用
+   `awakened_attack_clips`、`awakened_skill_clips`。`follow_clips` 分别声明
+   `down`、`up`、`side` 三个方向，默认共用 `field_follow`。`clone_clips` 以分身
+   标识关联动画名；`hit_events` 以命中标识保存效果数据。它们引用的动画必须放在
+   同一个 `AnimationPlayer` 中，缺少片段会报错。
+   多段播放使用 `view.play_sequence(monster.attack_clips)`；片段不能循环，全部结束后
+   发出 `sequence_finished`。调用 `play_action()` 或 `play_clip()` 会中断当前序列。
+
+   可在 `AnimationPlayer` 中以 `common_attack` 名称添加
+   `engine/anim/monster_attack/monster_attack.tres` 动画库，选择
+   `&"common_attack/thrust"`（前冲）或 `&"common_attack/jump"`（跃击）作为攻击片段。
+   这两种动作移动 `Body`，保留当前精灵姿态，阴影继续跟随根节点；命中事件标识均为
+   `attack`，须在 `hit_events` 中配置。它们由同一个 `AnimationPlayer` 播放，可与自定义
+   攻击片段依次组合，不会并行播放精灵逐帧动画。
+
+   攻击特效使用 `engine/anim/monster_attack_effect/monster_attack_effect.tscn`，
+   其帧图集由所有精灵共用；可在精灵的 `AnimationPlayer` 中控制组件根节点的
+   `texture`、`transform` 和 `visible`，不要把共用特效贴图合并进各精灵的贴图。
+   把该组件作为 `Body/CommonAttackEffect`，初始隐藏，并以 `common_effect` 名称添加
+   `engine/anim/monster_attack_effect/monster_attack_effect.tres` 动画库，即可在
+   攻击片段中选择 `&"common_effect/impact"`。通用特效不自行结算命中，与攻击片段
+   按顺序使用同一个播放器；切换动作时会隐藏未播放完的特效。
+
+   在动画的方法轨上调用根节点的 `notify_hit(命中标识)`、
+   `notify_clone(分身标识)` 或 `notify_sound(音效资源号)`。战斗在这些事件发生时分别
+   结算命中、创建分身或播放音效；同一个动作可有多次命中。不要另建计时器或在绘制时结算。
+   命中与分身标识必须分别在 `hit_events` 和 `clone_clips` 中声明，例如：
+
+   ```gdscript
+   hit_events = {
+       "attack": {"percent": 100, "all": false, "behind": false},
+   }
+   clone_clips = {"echo": &"clone_echo"}
+   clone_events = {"echo": {"all": true, "target_relative": true}}
+   ```
+
+   命中的 `percent` 是本次使用的伤害池百分比，`all` 表示对全部候选目标结算，
+   `behind` 表示命中时反转目标朝向。技能可另设 `skill_code`；`sound` 和
+   `miss_sound` 分别指定命中成功音效和失败音效。方法轨的 `notify_sound` 则无条件播放。
+   分身默认在本体位置、针对当前目标；`all` 为每个候选目标创建分身，
+   `skip_first` 可跳过首个目标，`target_relative` 让分身从自己的目标位置开始。
+   分身动作可继续触发命中、声音和分身事件；本体和所有分身结束后才推进回合。
+   分身使用场地的固定表现槽，超出同时显示数量会明确报错。
+   技能横幅以普通或觉醒待机的首帧作为语义精灵的肖像。
+4. 在 `content/monsters/monster_manifest.tres` 的 `entries` 中添加该定义脚本。
+   未登记的脚本不会加载；清单中重复的物种号会报错。替换现有物种时必须替换原来的条目，
+   不能保留两个相同编号。启动预载也只加载清单中精灵的
+   场景，不会扫描精灵目录。
+   不完整的玩法数据会导致目录加载报错。调用
+   `AssetCatalog.load_monster_content_catalog()` 后可从返回对象的 `monsters` 字典按
+   `id` 取得定义，再通过 `scene.instantiate()` 创建场景。重复 ID、缺少场景或翻译键
+   会报错。定义在首次读取后缓存，修改后重启运行实例。
+
+定义的基础数值和觉醒数值覆盖已进入玩法；觉醒 `data.battle_profile` 可提供完整的
+战斗配置，未填写时使用普通形态的配置。
+现有原版精灵仍按原版 `battle_profile` 和编号动画驱动；使用语义动画的独立精灵
+由自身场景的动作序列和方法轨驱动战斗，不会同时执行原版分段的命中。
+存档和图鉴记录保留完整物种号；图鉴按物种属性追加已登记的新物种，并保留原版位置。
+战斗物种号和觉醒状态分别保存。
+战斗墓碑和变身特效已使用独立表现标识，不再占用物种号。不能仅凭定义能加载就认定
+对应编号已能在游戏中使用。
 
 ## 新增 NPC
 
@@ -52,18 +134,16 @@
    -1 回待机，-2 停在末帧，-3 移除对象；没有该键时按通用规则重播。只在
    `CALLBACK_OR_RESTART` 结束模式下读取；显式重播和停末帧模式不查询这张表。
    不要在 `field_actors.gd` 再按 NPC 编号增加分支。
-3. 在 `content/text_tables/zh_CN.tres` 提供 `npc:<记录号>` 名称。普通对白的结构目前
-   存在 `content/text_tables/npc.tres`：添加 `npc/npcNNNN.cht` 来源及其 `groups`、
-   `records`、`text`、`text_status`，参照已有 NPC；正文翻译键为
-   `npc/npcNNNN.cht:组号/记录号`。新来源还须登记在
-   `content/text_tables/text_sources.gd` 的来源清单中，否则加载器不认它。
+3. 在 NPC 目录创建 `*.text.tres` 文本分片，按下文格式填写对白来源和翻译。
+   名称翻译键为 `npc:<记录号>`，对白翻译键为 `npc/npcNNNN.cht:组号/记录号`；
+   在 NPC 定义的 `dialogue_source` 填写该来源。不要再修改原版集中表或来源清单。
 4. 静态 NPC 在目标 `content/maps/mN/mN.tscn` 的 `Npcs` 下放置 `Marker2D`，设置
    `position`、`metadata/map_npc` 的 `resource_id` 和 `direction_code`，并显式设置
-   `metadata/npc_dialogue`；参考 `content/maps/m123/m123.tscn`。坐标读取时按 16 像素
-   一格转换。缺少对白来源会明确报错，不会按编号猜测。
+   可选设置 `metadata/npc_dialogue` 覆盖定义中的来源；参考
+   `content/maps/m123/m123.tscn`。坐标读取时按 16 像素一格转换。
 5. 剧情动态 NPC 使用事件指令 `NPC_RECORDS`：参数依次是地图号、`x * 100 + y`、
-   NPC 记录号、方向码、删除标志；没有地图节点时默认对白来源由
-   `content/actors/npc_dialogue_sources.gd` 提供。确认剧情交互、普通对白、任务对白
+   NPC 记录号、方向码、删除标志；优先使用定义中的对白来源，未声明时使用原版
+   `content/actors/npc_dialogue_sources.gd` 提供的规则。确认剧情交互、普通对白、任务对白
    和服务页优先级均符合预期：当前事件的交互触发优先于普通 NPC 对话。
 
 ## 新增剧情事件
@@ -82,9 +162,8 @@
    指定目标事件。后继不存在时链停止，事件不是因为文件存在就自动触发。
    需要与 NPC 对话触发时，首记录的触发 4 参数 0 必须匹配 NPC 记录号。
 4. 使用 `Op.DIALOGUE` 时，当前事件号对应 `evt/evtNNNN.cht`，参数 0 选择对白组。
-   事件对白结构目前集中在 `content/quests/quest_set/event_text.tres`；文本翻译在
-   `content/text_tables/zh_CN.tres`，键为 `evt/evtNNNN.cht:组号/记录号`。新的对白来源
-   同样须加入 `content/text_tables/text_sources.gd`。事件任务标题及任务记录分别查看
+   在事件目录创建 `*.text.tres`，以该来源和 `evt/evtNNNN.cht:组号/记录号` 翻译键
+   填写对白。事件任务标题及任务记录分别查看
    `content/quests/quest_set/eN/` 和任务定义，不能把事件号与任务号混为一谈。
 5. 对话、移动、镜头和战斗等异步效果由事件机等待表现层完成后继续，不能靠渲染函数
    直接发奖、写档或切换场景。若确需新指令，先在 `story_defs.gd` 定义协议，再在
@@ -93,6 +172,36 @@
 原版 `event_scripts.tres` 若从外部重新生成，须同步保留已迁到分片的事件并移除生成表中
 对应条目，否则会被重复编号检查拒绝。场景传入独立 `EventScripts` 时会整体替换默认表；
 如需分片，须在该资源自身配置目录。
+
+## NPC 和剧情文本分片
+
+在 `content/actors/` 或 `content/events/` 的内容目录创建 `*.text.tres`；目录会递归
+扫描。分片使用 `engine/data/text_tables/text_tables.gd`，`payloads` 保存对白结构，
+`translations` 引用各语言的 `Translation` 资源。例如：
+
+```ini
+[gd_resource type="Resource" script_class="TextTables" format=3]
+
+[ext_resource type="Script" path="res://engine/data/text_tables/text_tables.gd" id="1"]
+[ext_resource type="Translation" path="res://content/events/example/zh_CN.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+payloads = {
+"evt/evt9998.cht": {
+"schema": "battlemonster.cht.runtime.v1",
+"format": "cht",
+"groups": [{"records": [{"text": "", "text_status": "mapped"}]}]
+}
+}
+translations = Array[Translation]([ExtResource("2")])
+```
+
+使用 Godot 创建 `Translation` 资源并设置 `locale`；上例需要翻译键
+`evt/evt9998.cht:0/0`。同一个来源的组号与记录号从零开始；NPC 名称另用
+`npc:<记录号>`。分片中的来源与现有来源不得重复，同一语言的同一翻译键也不得重复；
+不同语言可以使用相同键。`text` 是结构占位，运行时由翻译资源提供正文。
+修改语言资源后重新启动游戏以刷新已缓存的对白。
 
 ## 验证
 

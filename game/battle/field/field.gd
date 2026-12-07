@@ -7,6 +7,12 @@ extends Control
 
 signal target_pressed(index: int)
 signal target_accepted(index: int)
+signal content_hit_requested(hit_id: StringName, target: int)
+signal content_clone_requested(clone_id: StringName)
+signal content_sound_requested(sound_id: int)
+signal content_sequence_finished
+signal content_clone_finished(slot: int)
+signal content_reaction_finished(actor: int)
 ## 战斗结果阶段：底部友方怪物信息按原生平方序列滑出屏幕后发出。
 signal hud_exit_finished
 
@@ -50,12 +56,10 @@ const LOAD_FOCUS := Vector2(202, 244)
 ## 末尾再各加 2，得到相机原点 (2, 82)。背景四层与对象共用同一原点，见 `Battle_mapDraw`。
 const BATTLE_CAMERA := Vector2(2, 82)
 const BattleBackdrop = preload("res://game/battle/presentation/battle_backdrop/battle_backdrop.gd")
-## 阵亡墓碑的物种号：原生 `Battle_Monster_resLOAD` 对所有战斗对象都按
-## `mon2/m_b_%03d_1` 拼路径，而 999 号（`mon2/m_b_999_1`）的 ANI 就是「十字墓碑 + 英雄影子」
-## 32×40、只有一个动作。战斗代码里没有 999 的立即数（全文扫过），所以「阵亡即换成 999 号」
-## 是按这份资源与同一加载路径实现的。墓碑**朝向固定**（十字 + 影子本来就只有一个朝向）：
+## 阵亡墓碑使用独立的表现标识，不占用物种号。原素材是「十字墓碑 + 英雄影子」，
+## 32×40、只有一个动作。墓碑**朝向固定**（十字 + 影子本来就只有一个朝向）：
 ## 原生 kind 18 对象连 `direction_code` 都不写，memset 后恒 0，不参与 `Object_drawSPRITE` 的镜像。
-const GRAVE_SPECIES := 999
+const GRAVE_IDENTITY := "special/battle_grave"
 ## 一次性表现（伤害数字、命中迸发、分身）的固定槽位数。原生每次命中都新建 kind 14 对象
 ## （`Param_dmgNUMBER`／`Param_atkEFFECT`）、每个敌人各建一具分身（`Object_objCreate`），
 ## 工程改成**开局建满、运行期只按序循环复用、不新建不销毁**：实例化与释放都会打断该帧的播放，
@@ -110,7 +114,6 @@ const DIM_CLIP := &"dim"
 ## 当前战斗背景号（原生 `Battle_Map_resLOAD` 的 `n99`）；-1 = 还没装。
 var backdrop_id := -1
 var _species: Dictionary = {}
-var _texts: Dictionary = {}
 var _assets: Node
 var _party_available: Array[bool] = [false, false, false]
 var _has_party := false
@@ -147,6 +150,9 @@ var _hud_exiting := false
 ## 槽位序号 → `$Actors` 的节点。绘制序按原生规则重排过（见 `_sort_actors()`），
 ## 所以任何地方都不能再用 `$Actors.get_child(序号)` 当代号。
 var _actors: Array = []
+var _content_actor := -1
+var _content_source_finished := false
+var _content_clones: Dictionary = {}
 ## 一次性表现池的循环游标（严格轮转，不扫描空闲槽，见 `TRANSIENT_SLOTS`）。
 var _popup_cursor := 0
 var _hit_cursor := 0
@@ -179,11 +185,95 @@ func _ready() -> void:
 		_actors.append(actor)
 		var slot := index
 		actor.get_node("TargetHit").pressed.connect(func(): target_pressed.emit(slot))
+		actor.battle_pose.monster.hit_requested.connect(_content_hit.bind(index, false))
+		actor.battle_pose.monster.clone_requested.connect(_content_clone.bind(index, false))
+		actor.battle_pose.monster.sound_requested.connect(_content_sound.bind(index, false))
+		actor.battle_pose.monster.sequence_finished.connect(_content_finished.bind(index, false))
+		actor.battle_pose.monster.animation_finished.connect(_reaction_finished.bind(index))
+	for index in $Effects.get_child_count():
+		var pose: Control = $Effects.get_child(index)
+		pose.monster.hit_requested.connect(_content_hit.bind(index, true))
+		pose.monster.clone_requested.connect(_content_clone.bind(index, true))
+		pose.monster.sound_requested.connect(_content_sound.bind(index, true))
+		pose.monster.sequence_finished.connect(_content_finished.bind(index, true))
 	$Cursor/AnimationPlayer.animation_finished.connect(_cursor_finished)
 	# 原生 ext[534] 在淡入完成后仍锁定对象 alpha，投球素材的图层透明档不能再次淡入。
 	capture_hero.set_alpha_locked(true)
 	capture_hero.animation_finished.connect(_capture_throw_finished)
 	_set_camera(BATTLE_CAMERA)
+
+
+func content_sequence_error(actor: int, clips: Array[StringName]) -> String:
+	return _actors[actor].battle_pose.monster.content_sequence_error(clips)
+
+
+func content_events(actor: int, clips: Array[StringName], clone_clips: Dictionary) -> Dictionary:
+	return _actors[actor].battle_pose.monster.content_events(clips, clone_clips)
+
+
+func play_content_sequence(actor: int, clips: Array[StringName]) -> bool:
+	_content_actor = actor
+	_content_source_finished = false
+	_content_clones.clear()
+	if not _actors[actor].battle_pose.monster.play_content_sequence(clips):
+		clear_content_sequence()
+		return false
+	return true
+
+
+func register_content_clone(slot: int, target: int) -> void:
+	_content_clones[slot] = target
+
+
+func content_clone_capacity() -> int:
+	return $Effects.get_child_count()
+
+
+func play_content_clone(slot: int, clip: StringName) -> bool:
+	var clips: Array[StringName] = [clip]
+	return $Effects.get_child(slot).monster.play_content_sequence(clips)
+
+
+func clear_content_sequence() -> void:
+	_content_actor = -1
+	_content_clones.clear()
+
+
+func _content_event_active(index: int, clone: bool) -> bool:
+	return _content_actor >= 0 and (_content_clones.has(index) if clone else index == _content_actor)
+
+
+func _content_hit(hit_id: StringName, index: int, clone: bool) -> void:
+	if _content_event_active(index, clone):
+		content_hit_requested.emit(hit_id, int(_content_clones[index]) if clone else -1)
+
+
+func _content_clone(clone_id: StringName, index: int, clone: bool) -> void:
+	if _content_event_active(index, clone):
+		content_clone_requested.emit(clone_id)
+
+
+func _content_sound(sound_id: int, index: int, clone: bool) -> void:
+	if _content_event_active(index, clone):
+		content_sound_requested.emit(sound_id)
+
+
+func _content_finished(index: int, clone: bool) -> void:
+	if not _content_event_active(index, clone):
+		return
+	if clone:
+		_content_clones.erase(index)
+		content_clone_finished.emit(index)
+	else:
+		_content_source_finished = true
+	if _content_source_finished and _content_clones.is_empty():
+		clear_content_sequence()
+		content_sequence_finished.emit()
+
+
+func _reaction_finished(index: int) -> void:
+	if _content_actor >= 0:
+		content_reaction_finished.emit(index)
 
 
 ## 光标自己的动画链（原先挂在各只怪物身上）：appear 播完接循环，确认动作播完才回报选中。
@@ -281,7 +371,6 @@ func configure(assets: Node) -> void:
 	_species.clear()
 	for species: MonsterDefinition in assets.load_gameplay_catalog().monsters:
 		_species[species.id] = species
-	_texts = assets.text_messages("common/item_mon.dat")
 	_assets = assets
 
 
@@ -447,7 +536,7 @@ func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
 			actor_render_position(index))
 	for index in mini(auxiliary.size(), $Effects.get_child_count()):
 		var clone: Node = $Effects.get_child(index)
-		if clone.visible:
+		if clone.visible and not auxiliary[index].is_empty():
 			clone.position = _clone_position(_balls, auxiliary[index])
 			_present_beams(clone, auxiliary[index], _balls[int(auxiliary[index].origin)],
 				clone.position)
@@ -472,7 +561,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			var pose_state: Dictionary = poses[index] if index < poses.size() else {}
 			if int(shown.get("hp", 1)) <= 0 and not _deferred_graves.has(index):
 				shown = shown.duplicate()
-				shown["species"] = GRAVE_SPECIES
+				shown["presentation_identity"] = GRAVE_IDENTITY
 				# 原生死亡动作优先于变蛙替身；这里只清表现副本，不改战斗状态。
 				shown["statuses"] = {}
 				# 墓碑朝向固定，不跟受击方自己的 direction 镜像。
@@ -493,7 +582,7 @@ func present(balls: Array, poses: Array[Dictionary],
 	_place_target_cursor(balls, phase, target)
 	for index in range($Effects.get_child_count()):
 		var pooled: Node = $Effects.get_child(index)
-		pooled.visible = index < auxiliary.size()
+		pooled.visible = index < auxiliary.size() and not auxiliary[index].is_empty()
 		if not pooled.visible:
 			# 槽位空出来时清掉身份，下次占槽要重新从头播（见下面的 `fresh`）。
 			pooled.set_meta(CLONE_KEY, "")
@@ -508,6 +597,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		var fresh: bool = pooled.get_meta(CLONE_KEY, "") != key
 		pooled.set_meta(CLONE_KEY, key)
 		pooled.present(balls[acting_actor], int(aux.action), 1.0, true, fresh)
+		pooled.set_shadow_visible(aux.get("beams", {}).is_empty())
 		_present_beams(pooled, aux, balls[int(aux.origin)], pooled.position)
 	_show_popups(popups, balls)
 	_show_capture_effect(effect, balls)
@@ -527,7 +617,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		_party_available[index] = index + 3 < balls.size() and not balls[index + 3].is_empty()
 		if _party_available[index]:
 			_has_party = true
-			card.present(balls[index + 3], _species[int(balls[index + 3].species) % 1000],
+			card.present(balls[index + 3], _species[int(balls[index + 3].species)],
 				index + 3 == actor)
 			_present_food(card, int(balls[index + 3].get("food", ItemEffect.FOOD_MAX)))
 	var expanded: bool = phase == "command" and actor >= 3 and actor < balls.size() \
@@ -539,7 +629,7 @@ func present(balls: Array, poses: Array[Dictionary],
 	_apply_layer_visibility()
 	if expanded:
 		var ball: Dictionary = balls[actor]
-		$Hud/Current.present(ball, _species[int(ball.species) % 1000])
+		$Hud/Current.present(ball, _species[int(ball.species)])
 		_present_food($Hud/Current, int(ball.get("food", ItemEffect.FOOD_MAX)))
 		var skill := _skill_text(ball)
 		$Hud/Skill/Name.text = skill[0]
@@ -559,7 +649,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		# 而 `JC_fntDrawBUFF` 的 bold=1 把字模区域四周各扩 1 像素（`x-1, y-1, w+2, h+2`）。
 		var label: Control = $Hud/TargetInfo/Shake/Name
 		label.text = level + "%s%s" % [prefix,
-			_texts["item_mon.group.%d.name" % (int(ball.species) % 1000)]]
+			_species[int(ball.species)].name_text(_assets)]
 		var level_color := Color.WHITE if int(balls[actor].level) == int(ball.level) else \
 			Color.RED if int(ball.level) > int(balls[actor].level) else Color.GREEN
 		var arguments: Array = ball.get("native_arguments", [])
@@ -931,12 +1021,14 @@ func _present_skill_banner(balls: Array, poses: Array, acting_actor: int, step: 
 		_dim_backdrop(-1)
 		return
 	# 短技能回到待机后，横幅播放器仍自行走完退出段，场地刷新不再决定动画位置。
-	if int(poses[acting_actor].get("action", -1)) != AniAction.Clip.SKILL and not banner.visible:
+	var content_skill := bool(poses[acting_actor].get("content_skill", false))
+	if int(poses[acting_actor].get("action", -1)) != AniAction.Clip.SKILL \
+			and not content_skill and not banner.visible:
 		banner.clear()
 		_dim_backdrop(-1)
 		return
 	banner.show_skill(balls[acting_actor], step, _skill_text(balls[acting_actor])[0])
-	_dim_backdrop(step if banner.visible else -1)
+	_dim_backdrop((DIM_FIRST_STEP if content_skill else step) if banner.visible else -1)
 
 
 ## 技能态底图压暗：原生在 `Battle_Skill_mPaint` 里把 `run_counter - 2` 交给 `Battle_mapDraw`，
@@ -965,8 +1057,7 @@ func _dim_backdrop(step: int) -> void:
 ## 把技能记录的 `detail_text` 填成「技能名/说明」，`Battle_Skill_mPaint` 再把 `/` 换成换行、
 ## 用 `JC_fntGetPage(…, 0, 1, 1)` 只取第一行 ⇒ 第一段就是技能名。没有技能记录的物种原生画空串。
 func _skill_text(ball: Dictionary) -> PackedStringArray:
-	return str(_texts.get("item_mon.group.%d.entry.0.name" % (int(ball.species) % 1000), "")) \
-		.split("/", true, 1)
+	return _species[int(ball.species)].skill_text(_assets).split("/", true, 1)
 
 
 ## 开局把池子建满（见 `TRANSIENT_SLOTS`）：运行期只循环复用，不再实例化／释放。

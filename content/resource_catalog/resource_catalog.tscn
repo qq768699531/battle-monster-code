@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://game/field/text/native_text_adapter/native_text_adapter.gd" id="22_text_adapter"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/food-recipes.tres" id="23_food_recipes"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/shops.tres" id="24_shops"]
+[ext_resource type="Resource" path="res://content/monsters/monster_manifest.tres" id="25_monsters"]
 
 [sub_resource type="Resource" id="MonsterMixStones"]
 script = ExtResource("20_mix_stones")
@@ -37,10 +38,11 @@ script = ExtResource("1_catalog")
 quest_set_provider = ExtResource("2_quests")
 text_source_provider = ExtResource("6_text_sources")
 text_translation = ExtResource("7_translation")
+text_fragment_directories = Array[String](["res://content/actors", "res://content/events"])
 text_adapter = ExtResource("22_text_adapter")
 generated_text_prefixes = Array[String](["qst", "evt"])
 translation_external_sources = Array[String](["npc"])
-translation_source_prefixes = Array[String](["map/", "game/startup", "game/item"])
+translation_source_prefixes = Array[String](["map/", "game/startup", "game/item", "monster/"])
 translation_integer_suffixes = Array[String]([".fxt", ".nm"])
 text_table_files = Dictionary[String, String]({
 "npc": "res://content/text_tables/npc.tres",
@@ -83,9 +85,7 @@ map_scene_directory = "res://content/maps"
 map_scene_reader = ExtResource("21_map_reader")
 audio_directory = "res://content/audio/ogg"
 platform_image_directory = "res://game/prime/data/platform-images"
-gameplay_object_dirs = Dictionary[String, String]({
-"monsters": "res://content/monsters"
-})
+monster_manifest = ExtResource("25_monsters")
 npc_definition_directory = "res://content/actors"
 gameplay_table_files = Dictionary[String, String]({
 "passives": "res://content/gameplay_tables/passives.tres",

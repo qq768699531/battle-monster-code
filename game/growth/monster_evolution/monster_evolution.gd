@@ -7,7 +7,6 @@ signal finished
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const NativeLabel = preload("res://engine/ui/native_label/native_label.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
-const AWAKENED_SPECIES_OFFSET := 1000
 
 var _species := 0
 var _monster_name := ""
@@ -34,13 +33,12 @@ func start(species: int, nickname: int, assets: Node, background: Image) -> bool
 		return false
 	(_backdrop.material as ShaderMaterial).set_shader_parameter("snapshot",
 		ImageTexture.create_from_image(background))
-	_species = species % AWAKENED_SPECIES_OFFSET
-	var names: Dictionary = assets.text_messages("common/item_mon.dat")
-	var name_key := "item_mon.group.%d.name" % _species
-	if not names.has(name_key):
-		push_error("进化演出缺少精灵名称：%s" % name_key)
+	_species = species
+	var definition: MonsterDefinition = assets.load_gameplay_catalog().monster(_species)
+	if definition == null:
+		push_error("进化演出缺少精灵定义：%d" % _species)
 		return false
-	_monster_name = str(names[name_key])
+	_monster_name = definition.name_text(assets)
 	if nickname > 0:
 		_monster_name = assets.text_message(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + nickname) + " " + _monster_name
 	_window.set_title(assets.text_message(Msg.SOURCE, 132))
@@ -52,8 +50,7 @@ func start(species: int, nickname: int, assets: Node, background: Image) -> bool
 
 
 func _show_form(awakened: bool) -> bool:
-	var species := _species + (AWAKENED_SPECIES_OFFSET if awakened else 0)
-	if not monster.present(MonsterAnimation.battle_identity(species), 0):
+	if not monster.present(MonsterAnimation.battle_identity_for(_species, awakened), 0):
 		push_error(monster.last_error)
 		return false
 	_name.color = _awakened_name_color if awakened else Color.WHITE

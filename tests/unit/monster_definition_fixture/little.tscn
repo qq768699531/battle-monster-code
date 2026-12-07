@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_000_1/m_b_000_1.webp" id="1_texture"]
+[ext_resource type="Script" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="2_view"]
+[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack/monster_attack.tres" id="3_attack"]
+[ext_resource type="PackedScene" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="4_effect"]
+[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="5_effect_library"]
+[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="6_shadow"]
+
+[sub_resource type="Animation" id="BattleIdle"]
+length = 0.2
+loop_mode = 1
+
+[sub_resource type="Animation" id="BattleAttack"]
+length = 0.2
+tracks/0/type = "method"
+tracks/0/path = NodePath(".")
+tracks/0/keys = {
+"times": PackedFloat32Array(0.05, 0.1, 0.125, 0.15),
+"values": [{"method": &"notify_hit", "args": [&"first"]}, {"method": &"notify_clone", "args": [&"decoy"]}, {"method": &"notify_sound", "args": [131]}, {"method": &"notify_hit", "args": [&"second"]}]
+}
+
+[sub_resource type="Animation" id="AttackSecondHit"]
+length = 0.2
+
+[sub_resource type="Animation" id="CloneDecoy"]
+length = 0.2
+tracks/0/type = "method"
+tracks/0/path = NodePath(".")
+tracks/0/keys = {
+"times": PackedFloat32Array(0.1),
+"values": [{"method": &"notify_hit", "args": [&"clone_hit"]}]
+}
+
+[sub_resource type="Animation" id="BattleSkill"]
+length = 0.2
+
+[sub_resource type="Animation" id="BattleDamaged"]
+length = 0.2
+
+[sub_resource type="Animation" id="FieldFollow"]
+length = 0.2
+loop_mode = 1
+
+[sub_resource type="Animation" id="AwakenedIdle"]
+length = 0.2
+loop_mode = 1
+
+[sub_resource type="Animation" id="AwakenedAttack"]
+length = 0.2
+
+[sub_resource type="Animation" id="AwakenedSkill"]
+length = 0.2
+
+[sub_resource type="Animation" id="AwakenedDamaged"]
+length = 0.2
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary"]
+_data = {
+&"attack_second_hit": SubResource("AttackSecondHit"),
+&"awakened_attack": SubResource("AwakenedAttack"),
+&"awakened_damaged": SubResource("AwakenedDamaged"),
+&"awakened_idle": SubResource("AwakenedIdle"),
+&"awakened_skill": SubResource("AwakenedSkill"),
+&"battle_attack": SubResource("BattleAttack"),
+&"battle_damaged": SubResource("BattleDamaged"),
+&"battle_idle": SubResource("BattleIdle"),
+&"battle_skill": SubResource("BattleSkill"),
+&"clone_decoy": SubResource("CloneDecoy"),
+&"field_follow": SubResource("FieldFollow")
+}
+
+[node name="Monster" type="Node2D"]
+script = ExtResource("2_view")
+
+[node name="ActorShadow" parent="." instance=ExtResource("6_shadow")]
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Sprite2D" type="Sprite2D" parent="Body"]
+texture = ExtResource("1_texture")
+
+[node name="CommonAttackEffect" parent="Body" instance=ExtResource("4_effect")]
+position = Vector2(0, -20)
+centered = true
+visible = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary"),
+&"common_attack": ExtResource("3_attack"),
+&"common_effect": ExtResource("5_effect_library")
+}
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]

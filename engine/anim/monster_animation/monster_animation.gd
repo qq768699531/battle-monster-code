@@ -3,10 +3,17 @@ extends Node2D
 ## 动画库按 identity 只读共享，禁止逐实例改写。
 
 signal animation_finished
+signal hit_requested(hit_id: StringName)
+signal clone_requested(clone_id: StringName)
+signal sound_requested(sound_id: int)
+signal sequence_finished
 
 const SpriteDirection = preload("res://engine/anim/sprite_direction/sprite_direction.gd")
+const MonsterContentView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const GRAYSCALE_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
 const NATIVE_BLEND_MIX := preload("res://engine/anim/native_blend/native_blend_mix.gdshader")
+const SKILL_PORTRAIT_ANIMATION_ID := 107
 
 # 每个场景只报一次「未实现的混合模式」，避免刷屏。
 static var _reported_blends: Dictionary = {}
@@ -81,6 +88,94 @@ static func _append_library(libraries: Array[AnimationLibrary], seen: Dictionary
 	libraries.append(library)
 
 
+static func _named_library(packed: PackedScene, name: StringName) -> AnimationLibrary:
+	var state := packed.get_state()
+	for node: int in state.get_node_count():
+		for property: int in state.get_node_property_count(node):
+			var property_name := String(state.get_node_property_name(node, property))
+			var value: Variant = state.get_node_property_value(node, property)
+			if property_name == "libraries" and value is Dictionary and value.has(name):
+				return value[name]
+			if property_name == "libraries/" + String(name) and value is AnimationLibrary:
+				return value
+	return null
+
+
+static func _content_library_name(identity: String, packed: PackedScene) -> StringName:
+	var name: StringName = &""
+	if identity.begins_with("mon1/"):
+		name = &"field"
+	elif identity.begins_with("mon2/"):
+		name = &"awakened" if identity.ends_with("_2") else &"battle"
+	if name == &"":
+		return &""
+	var library := _named_library(packed, name)
+	if library != null:
+		for clip: StringName in library.get_animation_list():
+			if AniAction.action_of_clip(clip) >= 0:
+				return name
+	return &""
+
+
+static func _libraries_for(packed: PackedScene, identity: String) -> Array[AnimationLibrary]:
+	var name := _content_library_name(identity, packed)
+	if name != &"":
+		return [_named_library(packed, name)]
+	var semantic := _semantic_library(packed, identity)
+	if semantic != null:
+		return [semantic]
+	return scene_libraries(packed)
+
+
+static func uses_content_actions(identity: String) -> bool:
+	var packed := load(scene_path(identity)) as PackedScene
+	return packed != null and _content_library_name(identity, packed) == &"" \
+		and _semantic_library(packed, identity) != null
+
+
+## 独立内容可直接使用语义片段；只为旧的待机／受击和野外朝向接口建立只读别名。
+static func _semantic_library(packed: PackedScene, identity: String) -> AnimationLibrary:
+	var scope := identity.get_slice("/", 0)
+	if scope not in ["mon1", "mon2"]:
+		return null
+	var source := _named_library(packed, &"")
+	if source == null:
+		return null
+	for clip: StringName in source.get_animation_list():
+		if AniAction.action_of_clip(clip) >= 0:
+			return null
+	var number := identity.get_file().get_slice("_", 2)
+	if not number.is_valid_int():
+		return null
+	var catalog: Variant = AssetCatalog.load_monster_content_catalog()
+	if catalog == null:
+		return null
+	var monster: Resource = catalog.monsters.get(number.to_int())
+	if not monster is MonsterContent:
+		return null
+	var clips := {}
+	if scope == "mon1":
+		clips = {0: monster.follow_clips["down"], 1: monster.follow_clips["up"],
+			2: monster.follow_clips["side"]}
+	else:
+		var awakened: bool = identity.ends_with("_2") and not monster.awakened.is_empty()
+		clips = {AniAction.Clip.IDLE: &"awakened_idle" if awakened else &"battle_idle",
+			AniAction.Clip.DAMAGED: &"awakened_damaged" if awakened else &"battle_damaged",
+			AniAction.action_of(SKILL_PORTRAIT_ANIMATION_ID): &"awakened_idle" if awakened else &"battle_idle"}
+	var library := AnimationLibrary.new()
+	for clip: StringName in source.get_animation_list():
+		library.add_animation(clip, source.get_animation(clip))
+	for action: int in clips:
+		var animation_name := String(clips[action])
+		var parts := animation_name.split("/", true, 1)
+		var owner := _named_library(packed, StringName(parts[0]) if parts.size() == 2 else &"")
+		var animation := StringName(parts[1] if parts.size() == 2 else parts[0])
+		if owner == null or not owner.has_animation(animation):
+			return null
+		library.add_animation(StringName("action_%03d" % action), owner.get_animation(animation))
+	return library
+
+
 # 旧导出（编辑器保存过）的 ANI 场景给每个 Animation 标了 resource_local_to_scene，
 # 使每次 instantiate 都深拷贝整份动画库（obj_f_99 有 80 个动作，单次约 128ms）；
 # 当前生成器不再产出该标志。动画库按 identity 只读共享、不再逐实例改动，因此可以
@@ -136,15 +231,15 @@ static func _read_frame_counts(identity: String) -> Dictionary:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	return frame_counts_of(packed)
+	return frame_counts_of(packed, identity)
 
 
 ## 一份场景的「动作号 → 帧数」：先取 `metadata/frame_count`（老 ANI 场景都带），
 ## 没有就按 **20 fps**（`NATIVE_FRAME_SECONDS`）从动画长度推。原生手写精灵只需把片段的
 ## `length` 写成 `帧数 × 0.05`（最后一帧之后留满一格），不必加任何元数据。
-static func frame_counts_of(packed: PackedScene) -> Dictionary:
-	var counts := meta_frames(packed, &"frame_count")
-	for library: AnimationLibrary in scene_libraries(packed):
+static func frame_counts_of(packed: PackedScene, identity: String = "") -> Dictionary:
+	var counts := meta_frames(packed, &"frame_count", identity)
+	for library: AnimationLibrary in _libraries_for(packed, identity):
 		for clip: StringName in library.get_animation_list():
 			var action := AniAction.action_of_clip(clip)
 			if action < 0 or counts.has(action):
@@ -182,13 +277,13 @@ static func motion_frames(identity: String) -> Dictionary:
 		var path := scene_path(identity)
 		if ResourceLoader.exists(path):
 			packed = load(path) as PackedScene
-		_motion[identity] = motion_of(packed) if packed != null else {}
+		_motion[identity] = motion_of(packed, identity) if packed != null else {}
 	return _motion[identity]
 
 
-static func motion_of(packed: PackedScene) -> Dictionary:
+static func motion_of(packed: PackedScene, identity: String = "") -> Dictionary:
 	var by_action := {}
-	for library: AnimationLibrary in scene_libraries(packed):
+	for library: AnimationLibrary in _libraries_for(packed, identity):
 		for clip: StringName in library.get_animation_list():
 			var action := AniAction.action_of_clip(clip)
 			if action < 0 or by_action.has(action):
@@ -242,14 +337,14 @@ static func _read_meta_frames(identity: String, meta: StringName) -> Dictionary:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return {}
-	return meta_frames(packed, meta)
+	return meta_frames(packed, meta, identity)
 
 
 ## 一份场景的「动作号 → `metadata/<meta>` 值」（只收 >0）。动画库的两种存法见 `scene_libraries`；
 ## 导出包里的二进制场景走的是 `libraries/<库名>` 那一种。
-static func meta_frames(packed: PackedScene, meta: StringName) -> Dictionary:
+static func meta_frames(packed: PackedScene, meta: StringName, identity: String = "") -> Dictionary:
 	var counts := {}
-	for library: AnimationLibrary in scene_libraries(packed):
+	for library: AnimationLibrary in _libraries_for(packed, identity):
 		for clip: StringName in library.get_animation_list():
 			var action := AniAction.action_of_clip(clip)
 			if action < 0 or counts.has(action):
@@ -285,13 +380,13 @@ static func battle_dash(identity: String) -> Dictionary:
 		var path := scene_path(identity)
 		if ResourceLoader.exists(path):
 			packed = load(path) as PackedScene
-		_dash[identity] = dash_of(packed) if packed != null else {}
+		_dash[identity] = dash_of(packed, identity) if packed != null else {}
 	return _dash[identity]
 
 
-static func dash_of(packed: PackedScene) -> Dictionary:
+static func dash_of(packed: PackedScene, identity: String = "") -> Dictionary:
 	var by_action := {}
-	for library: AnimationLibrary in scene_libraries(packed):
+	for library: AnimationLibrary in _libraries_for(packed, identity):
 		for clip: StringName in library.get_animation_list():
 			var action := AniAction.action_of_clip(clip)
 			if action < 0 or by_action.has(action):
@@ -302,11 +397,11 @@ static func dash_of(packed: PackedScene) -> Dictionary:
 	return by_action
 
 
-static func battle_identity(species: int) -> String:
-	var normal := "mon2/m_b_%03d_1" % (species % 1000)
-	var awakened := "mon2/m_b_%03d_2" % (species % 1000)
+static func battle_identity_for(species: int, is_awakened: bool) -> String:
+	var normal := "mon2/m_b_%03d_1" % species
+	var awakened := "mon2/m_b_%03d_2" % species
 	# Battle_Monster_resLOAD retries the base resource when the awakened ANI is absent.
-	return awakened if species > 999 and ResourceLoader.exists(scene_path(awakened)) else normal
+	return awakened if is_awakened and ResourceLoader.exists(scene_path(awakened)) else normal
 
 
 ## 动作号 → 当前 identity 的片段名；这个 identity 没有该动作时返回空名。
@@ -366,6 +461,12 @@ func _enter_scene(identity: String, looped: bool) -> bool:
 	_normalize_scene(packed)
 	var scene := packed.instantiate() as Node2D
 	$Content.add_child(scene)
+	if scene is MonsterContentView:
+		scene.set_field_mode(identity.begins_with("mon1/"))
+		scene.hit_requested.connect(func(hit_id: StringName): hit_requested.emit(hit_id))
+		scene.clone_requested.connect(func(clone_id: StringName): clone_requested.emit(clone_id))
+		scene.sound_requested.connect(func(sound_id: int): sound_requested.emit(sound_id))
+		scene.sequence_finished.connect(func(): sequence_finished.emit())
 	_player = scene.get_node("AnimationPlayer")
 	_player.animation_finished.connect(func(_name: StringName): animation_finished.emit())
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL \
@@ -378,7 +479,8 @@ func _enter_scene(identity: String, looped: bool) -> bool:
 			_reported_blends[warning_key] = true
 			push_warning("ANI special blend mode %d remains unapplied: %s." % [mode, identity])
 	# 记录各层原始材质，供 set_grayscale 切回原样。
-	for node in scene.get_children():
+	var layers: Array[Node] = scene.sprite_layers() if scene is MonsterContentView else scene.get_children()
+	for node: Node in layers:
 		if node is Sprite2D:
 			_source_materials[node] = node.material
 	_sync_active()
@@ -395,6 +497,27 @@ func clear() -> void:
 	_gray_materials.clear()
 	# 新场景的材质是原件，灰度状态必须重新从关开始。
 	_grayscale = false
+
+
+func set_shadow_visible(value: bool) -> void:
+	if _player != null and _player.get_parent() is MonsterContentView:
+		(_player.get_parent() as MonsterContentView).set_shadow_visible(value)
+
+
+func play_content_sequence(clips: Array[StringName]) -> bool:
+	if _player == null or not _player.get_parent() is MonsterContentView:
+		return _fail("Monster scene does not support content sequences: " + _identity)
+	return (_player.get_parent() as MonsterContentView).play_sequence(clips)
+
+
+func content_events(clips: Array[StringName], clone_clips: Dictionary) -> Dictionary:
+	return (_player.get_parent() as MonsterContentView).sequence_events(clips, clone_clips)
+
+
+func content_sequence_error(clips: Array[StringName]) -> String:
+	if _player == null or not _player.get_parent() is MonsterContentView:
+		return "Monster scene does not support content sequences: " + _identity
+	return (_player.get_parent() as MonsterContentView).sequence_error(clips)
 
 
 ## 从第一帧重播当前动作。同一 action/looped 的 `present()` 会命中上面的去重分支，
@@ -423,7 +546,12 @@ func set_alpha_locked(value: bool) -> void:
 
 func _attach_library(identity: String, looped: bool) -> void:
 	if not _scene_libraries.has(identity):
-		_scene_libraries[identity] = _player.get_animation_library(&"")
+		var packed := load(scene_path(identity)) as PackedScene
+		var name := _content_library_name(identity, packed)
+		var semantic := _semantic_library(packed, identity) if name == &"" else null
+		_scene_libraries[identity] = semantic if semantic != null else \
+			_player.get_animation_library(name).duplicate() if name != &"" else \
+			_player.get_animation_library(&"")
 	var target: AnimationLibrary = _scene_libraries[identity]
 	if not _clip_names.has(identity):
 		var names := {}
@@ -462,12 +590,26 @@ func _attach_library(identity: String, looped: bool) -> void:
 
 func frame_count(action: int) -> int:
 	var name := _clip(action)
-	return int(_player.get_animation(name).get_meta("frame_count")) if _player.has_animation(name) else 0
+	if not _player.has_animation(name):
+		return 0
+	var animation := _player.get_animation(name)
+	return int(animation.get_meta("frame_count")) if animation.has_meta("frame_count") \
+		else clip_frames(animation)
 
 
 func bounds() -> Rect2:
-	var rectangle: Rect2 = _player.get_animation(_clip(_action)).get_meta("bounds")
-	return $Content.transform * rectangle
+	var animation := _player.get_animation(_clip(_action))
+	if animation.has_meta("bounds"):
+		return $Content.transform * (animation.get_meta("bounds") as Rect2)
+	var sprites := visible_sprites()
+	if sprites.is_empty():
+		push_error("Monster animation has no visible sprite bounds: %s" % _identity)
+		return Rect2()
+	var local := get_global_transform().affine_inverse()
+	var rectangle := local * sprites[0].global_transform * sprites[0].get_rect()
+	for index in range(1, sprites.size()):
+		rectangle = rectangle.merge(local * sprites[index].global_transform * sprites[index].get_rect())
+	return rectangle
 
 
 func set_running(value: bool, reset_pose: bool = false) -> void:
@@ -510,7 +652,9 @@ func visible_sprites() -> Array[Sprite2D]:
 	var result: Array[Sprite2D] = []
 	if _player == null:
 		return result
-	for node in _player.get_parent().get_children():
+	var scene := _player.get_parent()
+	var layers: Array[Node] = scene.sprite_layers() if scene is MonsterContentView else scene.get_children()
+	for node: Node in layers:
 		if node is Sprite2D and node.visible:
 			result.append(node)
 	return result

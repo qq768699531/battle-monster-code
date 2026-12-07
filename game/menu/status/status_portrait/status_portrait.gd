@@ -81,11 +81,9 @@ static func member_request(host: Control, member_index: int) -> Dictionary:
 	if not args is Array or args.is_empty() or not args[0] is int:
 		return {}
 	var species_id: int = args[0]
-	var base_species := species_id % 1000
 	# 战斗快照和队伍记录的物种号保留基础号，觉醒档单独存于 nativeArguments[2]。
-	var form := 2 if species_id > 999 or (args.size() > 2 and args[2] == 1) else 1
-	var path := MonsterAnimation.battle_identity(base_species + (1000 if form == 2 else 0))
-	var offset: Vector2 = host.portrait_offset(base_species, int(path.ends_with("_2")))
+	var path := MonsterAnimation.battle_identity_for(species_id, args.size() > 2 and args[2] == 1)
+	var offset: Vector2 = host.portrait_offset(species_id, int(path.ends_with("_2")))
 	layers.append({"path": path, "action": 0, "direction": 0,
 		"offset": Vector2(offset.x, -offset.y)})
 	return {"key": "member:%d:%s" % [member_index, path], "layers": layers, "monster": true}

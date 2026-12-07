@@ -132,7 +132,7 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 			gain_effects = [{"itemId": int(body.gift.id), "count": int(body.gift.quantity)}]
 		else:
 			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-			var definition: MonsterDefinition = catalog.monster(int(body.gift.monster.species) % 1000) \
+			var definition: MonsterDefinition = catalog.monster(int(body.gift.monster.species)) \
 				if catalog != null else null
 			if definition == null:
 				return {"ok": false, "error": "无法读取领取精灵的资料。"}

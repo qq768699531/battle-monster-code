@@ -3,9 +3,12 @@ extends RefCounted
 ## 结果按 identity 缓存，目录或提供者配置修改后需重启项目。
 
 static var _scene_paths: Dictionary = {}
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 
 const SCENE_ALIASES := {
 	"obj/f_emoticon": "res://game/field/actors/f_emoticon/f_emoticon.tscn",
+	"special/monster_transform": "res://content/monsters/mon2/m_b_998_1/m_b_998_1.tscn",
+	"special/battle_grave": "res://content/monsters/mon2/m_b_999_1/m_b_999_1.tscn",
 }
 
 
@@ -17,10 +20,23 @@ static func scene_path(identity: String) -> String:
 		return _scene_paths[identity]
 	var scope := identity.get_slice("/", 0)
 	var name := identity.get_file()
+	if scope in ["mon1", "mon2"]:
+		var number := name.get_slice("_", 2)
+		if number.is_valid_int():
+			var catalog: Variant = AssetCatalog.load_monster_content_catalog()
+			if catalog == null:
+				return ""
+			var monster: Resource = catalog.monsters.get(number.to_int())
+			if monster is MonsterContent:
+				_scene_paths[identity] = monster.scene.resource_path
+				return _scene_paths[identity]
+			if monster is MonsterDefinition:
+				var path := "res://content/monsters/" + identity + "/" + name + ".tscn"
+				_scene_paths[identity] = path
+				return path
+		return ""
 	var dir := ""
 	match scope:
-		"mon1", "mon2":
-			dir = "res://content/monsters/" + identity + "/"
 		"hero":
 			dir = "res://content/actors/hero/" + name + "/"
 		"npc":

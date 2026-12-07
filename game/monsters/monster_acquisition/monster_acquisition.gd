@@ -13,7 +13,7 @@ const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.g
 static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayData,
 		sink: Callable = Callable(), grade_override := -1) -> String:
 	var species := int(record.get("species", -1))
-	var definition: MonsterDefinition = catalog.monster(species % 1000) if catalog != null else null
+	var definition: MonsterDefinition = catalog.monster(species) if catalog != null else null
 	if definition == null:
 		return "缺少原物种 %d" % species
 	if not progress.get("monsters") is Array or \
@@ -27,7 +27,7 @@ static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayDa
 	if progress.has("quests"):
 		var count := QuestGoals.bag_monster_count(progress, species)
 		var log := QuestLog.new(progress["quests"])
-		for report: Dictionary in log.advance(QuestTable.GOAL_MONSTER, species % ItemKind.ID_SCALE, count):
+		for report: Dictionary in log.advance(QuestTable.GOAL_MONSTER, species, count):
 			QuestNotice.progress(int(report["quest"]), int(report["count"]), false, sink)
 	return ""
 

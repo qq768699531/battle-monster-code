@@ -9,6 +9,8 @@ extends "res://tests/unit/gut_case.gd"
 const BookScene = preload("res://game/menu/book/book.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const BookModel = preload("res://game/menu/book/book_model/book_model.gd")
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
+const AnimationScenePaths = preload("res://content/resource_catalog/animation_scene_paths.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const PAGES := ["BookList", "BookMonster", "BookSkill"]
@@ -38,6 +40,37 @@ func test_monster_selection_emits_only_known_species() -> void:
 	page.cursor = 22
 	page.handle_key("Enter")
 	assert_eq(selected, [25], "空格不能选择")
+
+
+func test_monster_book_lists_registered_high_ids_by_attribute() -> void:
+	var catalog := GameplayData.new()
+	catalog.monsters.assign(AssetCatalog.load_gameplay_catalog().monsters)
+	var extra: MonsterDefinition = catalog.monster(25).duplicate(true)
+	extra.id = 100001
+	catalog.monsters.append(extra)
+	var category := BookModel.category_species(catalog, 1)
+	assert_eq(category[3], 25, "原版物种保持原有位置")
+	assert_eq(category[22], 100001, "新增物种按定义的属性追加")
+	assert_eq(BookModel.step_monster_cursor(23, 1, 25), 24, "新增物种可跨过原有末尾格")
+	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()
+	add_child_autofree(page)
+	var selected: Array[int] = []
+	page.selected.connect(func(species: int) -> void: selected.append(species))
+	var manifest = AssetCatalog.load_monster_content_catalog()
+	var content := MonsterContent.new()
+	content.id = extra.id
+	content.scene = preload("res://content/monsters/species/monster_000/monster_000.tscn")
+	manifest.monsters[extra.id] = content
+	page.present(AssetCatalog, catalog, {"monsters": [100001], "skills": []})
+	page.window.stop_transition()
+	page._select_category(1)
+	page._select_slot(22)
+	assert_eq(page._cursor_species(), 100001, "滚动后仍可显示完整物种号")
+	page.handle_key("Enter")
+	assert_eq(selected, [100001], "图鉴选择传递完整物种号")
+	page.clear()
+	manifest.monsters.erase(extra.id)
+	AnimationScenePaths._scene_paths.erase("mon2/m_b_100001_1")
 
 
 func test_skill_selection_emits_only_known_books() -> void:
@@ -120,13 +153,14 @@ func test_monster_icon_anchor_uses_native_encoding() -> void:
 
 func test_record_rules_are_shared_with_book_page() -> void:
 	var progress := {}
-	assert_true(BookRecords.discover_monster(progress, 1004), "变异物种按基础编号登记")
+	assert_true(BookRecords.discover_monster(progress, 4))
+	assert_true(BookRecords.discover_monster(progress, 1004), "新旧物种使用同一个编号空间")
 	assert_true(BookRecords.discover_item(progress, 4003), "技能书登记")
-	assert_eq(BookModel.records(progress), {"monsters": [4], "skills": [3]},
+	assert_eq(BookModel.records(progress), {"monsters": [4, 1004], "skills": [3]},
 		"页面模型读取基础层写入的同一份记录")
-	assert_false(BookRecords.set_records(progress, {"monsters": [132], "skills": []}),
+	assert_false(BookRecords.set_records(progress, {"monsters": [-1], "skills": []}),
 		"非法记录整份拒绝")
-	assert_eq(BookModel.records(progress), {"monsters": [4], "skills": [3]},
+	assert_eq(BookModel.records(progress), {"monsters": [4, 1004], "skills": [3]},
 		"拒绝后原记录不变")
 
 

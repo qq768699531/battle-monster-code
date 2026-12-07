@@ -6,7 +6,7 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 ##   • 素材：`Item_fndCount(IK_METERIAL, goal_target)` —— 素材袋里该道具的持有量。
 
 
-## `Ball_bagFindCount` 用 `definition_id % 1000` 取物种号（与 `ItemKind.ID_SCALE` 同一刻度）。
+## 存档中的 `nativeArguments[0]` 是完整物种号；觉醒状态单独记录。
 static func bag_monster_count(progress: Dictionary, species: int) -> int:
 	var monsters: Array = SaveData.monsters(progress)
 	var party: Array = SaveData.party_order(progress)
@@ -15,7 +15,7 @@ static func bag_monster_count(progress: Dictionary, species: int) -> int:
 		if party.has(index):
 			continue
 		var args: Array = monsters[index]["nativeArguments"]
-		if int(args[0]) % ItemKind.ID_SCALE == species % ItemKind.ID_SCALE:
+		if int(args[0]) == species:
 			count += 1
 	return count
 

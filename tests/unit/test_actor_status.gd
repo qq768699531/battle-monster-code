@@ -61,11 +61,21 @@ func test_transform_replaces_pose_and_restores_original_species() -> void:
 		ball.statuses = {code: {"stacks": 1, "remaining": 3}}
 		pose.present(ball, 99, 1.0, true, true)
 		assert_eq([pose.monster.playback_state().identity, pose.monster.playback_state().action],
-			["mon2/m_b_998_1", 0], "变蛙替身缺少请求动作时回待机")
+			["special/monster_transform", 0], "变蛙替身缺少请求动作时回待机")
 	ball.statuses.clear()
 	pose.present(ball, 0, 1.0, true)
 	assert_eq([pose.monster.playback_state().identity, int(ball.species)],
 		["mon2/m_b_049_1", 49], "解除变形恢复原外观，不修改实际物种")
+
+
+func test_grave_presentation_does_not_replace_species_id() -> void:
+	var pose: Control = PoseScene.instantiate()
+	add_child_autofree(pose)
+	var ball := {"species": 999, "direction": 0, "statuses": {},
+		"presentation_identity": "special/battle_grave"}
+	pose.present(ball, 0, 1.0, false)
+	assert_eq(pose.monster.playback_state().identity, "special/battle_grave")
+	assert_eq(ball.species, 999)
 
 
 func test_transform_smoke_finishes_once_while_petrify_icon_loops() -> void:

@@ -191,7 +191,7 @@ static func _integer_array(value: Variant, size: int) -> bool:
 
 
 static func valid_monster(value: Variant) -> bool:
-	if not value is Dictionary or not _uint(value.get("species")) or \
+	if not value is Dictionary or not value.get("species") is int or value["species"] < 0 or \
 			not _uint(value.get("level"), 99) or not _integer_array(value.get("nativeArguments"), 5):
 		return false
 	for pair in [["nickname", 6], ["hp", 65535], ["sp", 127],
@@ -382,15 +382,16 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		var book: Variant = p["book"]
 		if not book is Dictionary:
 			return false
-		# 图鉴按升序记录已获得的 id：怪物 0-131、技能书 0-167，重复或乱序都算损坏。
-		for pair in [[Book.BOOK_MONSTERS, Book.MONSTER_CATEGORIES * Book.MONSTER_SLOTS - 1],
+		# 物种号不限定在原版图鉴范围；技能书仍使用固定的条目上限。
+		for pair in [[Book.BOOK_MONSTERS, Book.NO_SPECIES_LIMIT],
 				[Book.BOOK_SKILLS, Book.SKILL_SLOTS - 1]]:
 			var entries: Variant = book.get(pair[0])
-			if not entries is Array or entries.size() > pair[1] + 1:
+			if not entries is Array or (pair[1] >= 0 and entries.size() > pair[1] + 1):
 				return false
 			var previous := -1
 			for entry: Variant in entries:
-				if not _uint(entry, pair[1]) or entry <= previous:
+				if not entry is int or entry < 0 or (pair[1] >= 0 and entry > pair[1]) or \
+						entry <= previous:
 					return false
 				previous = entry
 	# 任务槽（`ParamData.quests[11]`）与完成位图，布局见 `quest_log.gd`。

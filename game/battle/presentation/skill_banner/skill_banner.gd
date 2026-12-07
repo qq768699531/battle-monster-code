@@ -18,6 +18,7 @@ extends Control
 ## 镜像只作用在运动载体，内容节点反向抵消，文字与 ANI 自身朝向不被额外翻转。
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const Battle = preload("res://game/battle/combat/battle.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 
@@ -108,7 +109,7 @@ func _place_decoration(node: TextureRect, center: Vector2) -> void:
 ## `Object_objANI` 的 animation_id，经 `Battle_Monster_procAction` 的 default 分支
 ## （`107 % 100`）落到该 ANI 的**动作 7、第 0 帧**——动作 7 没有语义证据，保持纯数字。
 func _present_portrait(ball: Dictionary) -> void:
-	var identity := MonsterAnimation.battle_identity(int(ball.get("species", 0)))
+	var identity := MonsterAnimation.battle_identity_for(int(ball.species), Battle.is_awakened(ball))
 	var direction := int(ball.get("direction", BattleSide.Code.ENEMY))
 	var action := AniAction.action_of(PORTRAIT_ANIMATION_ID)
 	var key := "%s/%d/%d" % [identity, action, direction]

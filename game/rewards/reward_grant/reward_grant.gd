@@ -111,14 +111,13 @@ static func present_effects(effects: Array) -> void:
 			QuestNotice.present_progress(effect)
 			continue
 		if effect.get("kind") == "monster-obtained":
-			var species := int(effect.species) % 1000
+			var species := int(effect.species)
 			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 			var definition: MonsterDefinition = catalog.monster(species) if catalog != null else null
 			if definition == null:
 				push_error("获得精灵提示缺少物种 %d" % species)
 				continue
-			var names: Dictionary = AssetCatalog.text_messages("common/item_mon.dat")
-			var name_text := str(names.get(definition.name_record, ""))
+			var name_text := definition.name_text(AssetCatalog)
 			if name_text.is_empty():
 				push_error("获得精灵提示缺少名称 %d" % species)
 				continue

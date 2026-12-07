@@ -19,6 +19,27 @@ const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 var CATALOG: GameplayData = Fixtures.battle_catalog()
 
 
+func test_high_species_id_and_awakening_are_independent() -> void:
+	var catalog: GameplayData = CATALOG.duplicate()
+	catalog.monsters = CATALOG.monsters.duplicate()
+	var species: MonsterDefinition = CATALOG.monster(49).duplicate(true)
+	species.id = 100049
+	var boosted_abilities: Array[int] = species.ability_inputs.duplicate()
+	boosted_abilities[0] += 20
+	species.awakened_data = {"ability_inputs": boosted_abilities}
+	catalog.monsters.append(species)
+	var normal := Battle.make_ball(catalog, [100049, 10, 0, 0, 0, 0, 0, 0, -1, 0], 0)
+	var awakened := Battle.make_ball(catalog, [100049, 10, 0, 0, 0, 1, 0, 0, -1, 0], 0)
+	assert_eq([normal.species, awakened.species], [100049, 100049])
+	assert_false(Battle.is_awakened(normal))
+	assert_true(Battle.is_awakened(awakened))
+	assert_gt(awakened.stats[0], normal.stats[0])
+	assert_ne(species.ability_inputs, boosted_abilities, "觉醒不能修改共享物种定义")
+	var normal_rating := Battle.capture_rating(normal, {}, 99, 0, -1, 0)
+	assert_eq(Battle.capture_rating(awakened, {}, 99, 0, -1, 0), normal_rating / 8)
+	assert_eq(Battle.capture_record(awakened).nativeArguments[2], 1)
+
+
 class LogResultOutput extends Control:
 	var icon: Texture2D
 
@@ -532,6 +553,33 @@ func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
 	assert_eq(battle.turns, 1, "行动结束后才推进回合")
 
 
+func test_content_hits_are_settled_only_when_requested() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.actor = 0
+	battle.balls[0].species = 49
+	battle.balls[0].stats[0] = 10000
+	var target: Dictionary = battle.balls[3]
+	target.hp = 10000
+	target.max_hp = 10000
+	var hit := {"percent": 50, "all": false, "behind": false}
+	var invalid := battle.act("attack", 3, {}, {}, true, [{"power": 50}])
+	assert_false(invalid.ok)
+	assert_eq([target.hp, battle.turns], [10000, 0])
+	var response := battle.act("attack", 3, {}, {}, true, [hit])
+	assert_true(response.ok, str(response.get("error", "")))
+	assert_true(response.steps.is_empty(), "内容动作由精灵场景驱动，不创建第二套时间轴")
+	assert_eq([target.hp, battle.turns], [10000, 0])
+	var first := battle.resolve_action_step({"pending_hits": [hit], "sounds": []})
+	assert_eq(first.size(), 1)
+	var after_first: int = target.hp
+	assert_lt(after_first, 10000)
+	battle.resolve_action_step({"pending_hits": [hit], "sounds": []})
+	assert_lt(int(target.hp), after_first)
+	battle.finish_deferred_action()
+	assert_eq(battle.turns, 1)
+
+
 func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -818,7 +866,7 @@ func test_legacy_suite() -> void:
 	fed.use_item(food_item.call(taste), 3)
 	assert_eq(int(fed.balls[3].feel) - before_negative, 30,
 		"a negative passive 21 is ignored, not subtracted")
-	# 心情到 999 的觉醒（`Ball_stdFeel` 的 LABEL_5）：状态码置 3、物种号 +1000、
+	# 心情到 999 的觉醒（`Ball_stdFeel` 的 LABEL_5）：状态码置 3、物种号不变、
 	# 心情退回旧状态码 0、标准被动槽 2–5 清空、`Ball_stdBasic` 重算后 HP／SP 回满。
 	# 这里是 `n999 > 999` 那一支（998 + 30 = 1028）：第 20 行把 `feel_value` 夹到 999 后
 	# 顺序落进 `LABEL_5`，溢出同样觉醒。
@@ -840,10 +888,10 @@ func test_legacy_suite() -> void:
 	assert_eq([int(grown.species), int(grown.feel_state), int(grown.feel),
 		before_awaken, int(grown.passives[passive_effect]), int(grown.hp), int(grown.max_hp),
 		bool(awakening.get("evolved", false))],
-		[49 + Battle.AWAKENED_SPECIES_OFFSET, ItemEffect.FeelState.AWAKENED, 0,
+		[49, ItemEffect.FeelState.AWAKENED, 0,
 			int(CATALOG.passive(3).base) * 2, int(CATALOG.passive(3).base),
 			int(grown.max_hp), int(grown.max_hp), true],
-		"feel 999 awakens: species +1000, state 3, passive slots 2-5 cleared, HP refilled")
+		"feel 999 awakens without changing species, clears passive slots and restores HP")
 	assert_eq(grown.passive_slots, [[3, 1], [39, 1], [0, 0], [0, 0], [0, 0], [0, 0]],
 		"awakening clears slots, not passive IDs")
 	# 吃饱（`food > 30`）时对口味只 `feel += 10`（`Ball_stdUse` 的 31–36 分支）。
@@ -869,7 +917,7 @@ func test_legacy_suite() -> void:
 	var exact_species: int = int(exact.balls[3].species)
 	assert_eq([exact_before + satisfied_gain, bool(exact_result.get("evolved", false)),
 		exact_species, int(exact.balls[3].feel_state), int(exact.balls[3].feel)],
-		[ItemEffect.FEEL_MAX, true, 49 + Battle.AWAKENED_SPECIES_OFFSET,
+		[ItemEffect.FEEL_MAX, true, 49,
 			ItemEffect.FeelState.AWAKENED, 0],
 		"feel that lands exactly on 999 also awakens")
 	# 阵亡扣心情（`Param_dmgNUMBER` 在 HP 归零、原来非 0 时 `Ball_stdFeel(ball, -20)`）。
@@ -1413,7 +1461,7 @@ func test_red_ghost_projectile_overlaps_attack_damage() -> void:
 	var battle = Battle.new(_battle_enemies(),
 		[ghost, {}, {}], func(_limit: int) -> int: return 0)
 	battle.actor = 3
-	var identity := MonsterAnimation.battle_identity(121)
+	var identity := MonsterAnimation.battle_identity_for(121, false)
 	var attack: Dictionary = battle.act("attack", 0,
 		{121: MonsterAnimation.frame_counts(identity)},
 		{121: MonsterAnimation.segment_frames(identity)})
@@ -1425,8 +1473,31 @@ func test_red_ghost_projectile_overlaps_attack_damage() -> void:
 	assert_gt(steps[7].hits.size(), 0, "保持原生第 7 帧的伤害结算")
 	assert_eq(steps[11].auxiliary[0].frame, 6, "分身第二遍不能被片段的 4 帧长度截断")
 	assert_eq([MonsterAnimation.segment_frames(identity)[AniAction.Clip.CLONE_A],
-		MonsterAnimation.segment_frames(MonsterAnimation.battle_identity(1121))[AniAction.Clip.CLONE_A]],
+		MonsterAnimation.segment_frames(MonsterAnimation.battle_identity_for(121, true))[AniAction.Clip.CLONE_A]],
 		[8, 8], "基础和觉醒形态都使用原生分身的 8 帧寿命")
+
+
+func test_awakened_profile_changes_skill_targets_and_segments() -> void:
+	var monster: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(0)
+	var original := monster.awakened_data
+	var segment := {"animation": 14, "hits": [], "clones": []}
+	monster.awakened_data = {"battle_profile": {"attack": [segment], "skill": [segment],
+		"status": 0, "skill_target_flags": 34}}
+	var original_path: String = AssetCatalog.battle_species_file
+	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
+	var awakened := Battle.make_ball(CATALOG, [0, 60, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([_ball(93, 41), {}, {}], [awakened, _ball(49, 60), {}],
+		func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[3].sp = 10
+	assert_eq(battle.action_targets("skill"), [3, 4], "觉醒技能选择友方")
+	var response: Dictionary = battle.act("skill", 4, {0: {AniAction.Clip.ATTACK: 2}})
+	assert_true(response.ok, str(response.get("error", "")))
+	if response.ok:
+		assert_eq(response.steps[0].action, AniAction.Clip.ATTACK, "播放觉醒形态的分段")
+	monster.awakened_data = original
+	AssetCatalog.battle_species_file = original_path
+	BattleSpeciesTable.has(0)
 
 
 func _ball(species: int, level: int, equipment: int = -1) -> Dictionary:

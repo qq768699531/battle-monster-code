@@ -6,7 +6,6 @@ extends Control
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const MonsterIconAnchor = preload("res://game/monsters/monster_icon_anchor/monster_icon_anchor.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
-const BattleSpecies = preload("res://game/battle/combat/battle_species/battle_species.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 
 @export var enemy := false
@@ -52,8 +51,7 @@ func present(team: Dictionary) -> void:
 			push_error("Battle team preview has no monster definition or rarity: %d" % species)
 			continue
 		var anchor := MonsterIconAnchor.of(definition)
-		var monster_identity := MonsterAnimation.battle_identity(species + (
-			BattleSpecies.VARIANT_OFFSET if Battle.record_awakened(member) else 0))
+		var monster_identity := MonsterAnimation.battle_identity_for(species, Battle.record_awakened(member))
 		preview.present(monster_identity, anchor, int(member.level),
 			_badges[definition.attribute_entry])
 

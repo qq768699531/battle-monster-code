@@ -4,13 +4,17 @@ const BattleActionProfile = preload("res://game/battle/combat/battle_action_prof
 
 
 func test_skill_configuration_comes_from_species_table() -> void:
-	assert_eq(BattleActionProfile.skill_target_flags(1062), 65, "变体共享基础物种目标标志")
+	assert_eq(BattleActionProfile.skill_target_flags(62), 65, "觉醒状态不改变物种目标标志")
 	assert_eq(BattleActionProfile.skill_target_flags(32), 34, "读取单体友方目标标志")
 	assert_eq(BattleActionProfile.skill_target_flags(4), 66, "读取全体友方目标标志")
 	assert_eq(BattleActionProfile.skill_target_flags(42), 33, "无回调时使用原生默认值")
+	var monster: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(42)
+	var profile := monster.battle_profile
+	monster.battle_profile = {}
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
 	assert_eq(BattleActionProfile.skill_target_flags(42), 66, "读取替换表中的目标标志")
+	monster.battle_profile = profile
 	AssetCatalog.battle_species_file = original
 
 
@@ -20,27 +24,41 @@ func test_invalid_skill_configuration_is_reported() -> void:
 	assert_eq(table.skill_configuration_error(), "Invalid skill target flags: 42")
 	table.species = {42: {"skill_target_flags": true}}
 	assert_eq(table.skill_configuration_error(), "Invalid skill target flags: 42")
+	var monster: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(42)
+	var profile := monster.battle_profile
+	monster.battle_profile = {}
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_invalid.tres"
 	assert_false(BattleSpeciesTable.has(42), "加载时拒绝无效的技能配置")
 	assert_push_error("Invalid skill target flags: 42")
+	monster.battle_profile = profile
 	AssetCatalog.battle_species_file = original
 
 
 func test_monster_definition_supplies_battle_profile() -> void:
 	var monsters: Array[MonsterDefinition] = AssetCatalog.load_gameplay_catalog().monsters
 	var monster := MonsterDefinition.new()
-	monster.id = 998
+	monster.id = 1998
 	var original_path: String = AssetCatalog.battle_species_file
 	BattleSpeciesTable.has(42)
 	var segment := {"animation": 14, "hits": [], "clones": []}
 	monster.battle_profile = {"attack": [segment], "skill": [segment], "status": 17,
 		"skill_target_flags": 65}
+	var awakened_segment := {"animation": 15, "hits": [], "clones": []}
+	monster.awakened_data = {"battle_profile": {"attack": [awakened_segment], "skill": [awakened_segment],
+		"status": 21, "skill_target_flags": 34}}
 	monsters.append(monster)
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
-	assert_true(BattleActionProfile.has(998), "新物种不需要修改集中式战斗表")
-	assert_eq(BattleActionProfile.status(998), 17, "物种定义提供战斗行为")
-	assert_eq(BattleActionProfile.skill_target_flags(1998), 65, "觉醒形态共享物种定义")
+	assert_true(BattleActionProfile.has(1998), "新物种不需要修改集中式战斗表")
+	assert_eq(BattleActionProfile.status(1998), 17, "物种定义提供战斗行为")
+	assert_eq(BattleActionProfile.skill_target_flags(1998), 65, "完整物种号查询目标标志")
+	assert_eq(BattleActionProfile.status(1998, true), 21, "觉醒形态使用独立技能配置")
+	assert_eq(BattleActionProfile.skill_target_flags(1998, true), 34, "觉醒形态使用独立目标标志")
+	assert_eq(BattleActionProfile.clip_actions(1998, true), [AniAction.Clip.SKILL],
+		"预载使用觉醒形态的动作")
+	assert_eq(BattleActionProfile.status(42, true), BattleActionProfile.status(42),
+		"没有觉醒配置时沿用普通形态")
+	assert_false(BattleActionProfile.has(998), "不同物种不能因取模而混淆")
 	monsters.erase(monster)
 	AssetCatalog.battle_species_file = original_path
 	BattleSpeciesTable.has(42)
@@ -59,12 +77,44 @@ func test_invalid_monster_battle_profile_is_rejected() -> void:
 		"Invalid battle profile: 42", "拒绝缺少必需字段的命中记录")
 
 
+func test_invalid_awakened_profile_cannot_use_cached_data() -> void:
+	var monster: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(42)
+	var original := monster.awakened_data
+	var profile: Dictionary = monster.battle_profile.duplicate(true)
+	profile["skill_target_flags"] = 0
+	monster.awakened_data = {"battle_profile": profile}
+	var original_path: String = AssetCatalog.battle_species_file
+	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
+	assert_false(BattleActionProfile.has(42))
+	assert_push_error("Awakened Invalid skill target flags: 42")
+	monster.awakened_data = original
+	AssetCatalog.battle_species_file = original_path
+	assert_true(BattleActionProfile.has(42))
+
+
 func test_table_follows_configured_content_path() -> void:
+	var monster: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(42)
+	var profile := monster.battle_profile
+	monster.battle_profile = {}
 	var original: String = AssetCatalog.battle_species_file
 	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
 	assert_eq(BattleSpeciesTable.status(42), 7, "使用配置的内容表")
+	monster.battle_profile = profile
 	AssetCatalog.battle_species_file = original
 	assert_true(BattleSpeciesTable.has(99), "恢复原表后不再使用旧缓存")
+
+
+func test_table_excludes_unlisted_monsters() -> void:
+	var monsters: Array[MonsterDefinition] = AssetCatalog.load_gameplay_catalog().monsters
+	var excluded := AssetCatalog.load_gameplay_catalog().monster(42)
+	var original: String = AssetCatalog.battle_species_file
+	var index := monsters.find(excluded)
+	monsters.remove_at(index)
+	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
+	assert_false(BattleSpeciesTable.has(42))
+	monsters.insert(index, excluded)
+	AssetCatalog.battle_species_file = original
+	BattleSpeciesTable.has(42)
 
 
 func test_legacy_suite() -> void:
@@ -81,7 +131,4 @@ func test_legacy_suite() -> void:
 		return [int(hit["frame"]), int(hit["percent"])]),
 		[[7, 12], [9, 14], [11, 16], [13, 20], [20, 25], [22, 30], [24, 50], [26, 100]],
 		"物种 86 的连击帧与比率")
-	# 觉醒变体在物种号上加 1000，共用基础物种的动作回调。
-	assert_true(BattleSpeciesTable.has(1099) and
-		BattleSpeciesTable.segments(1099, false) == BattleSpeciesTable.segments(99, false),
-		"1099 与 99 共用分段")
+	assert_false(BattleSpeciesTable.has(1099), "未登记的大 ID 不能映射到旧物种")

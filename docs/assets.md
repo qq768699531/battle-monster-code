@@ -7,9 +7,10 @@
 `content/` 只保存数据与内容设计。同一对象的数据资源可聚合在内容目录，但不因此把运行逻辑搬进内容目录：
 
 ```text
-content/monsters/mon1/m_f_000/
-  m_f_000.tscn      场景
-  m_f_000.webp      该对象整张精灵图（无损 WebP）
+content/monsters/species/monster_000/
+  monster_000.monster.gd  内容定义
+  monster_000.tscn       场景
+  monster_000.webp       该对象整张精灵图（无损 WebP）
 game/field/shops/food_shop/
   food_shop.tscn    场景
   food_shop.gd      该场景的脚本
@@ -188,17 +189,17 @@ content/quests/quest_set/
 
 ## 逐对象资源（monsters）
 
-132 个怪物对象各自放在它的动画目录里，和场景、图集同级：
+132 个怪物对象各自放在物种目录里，定义、场景和图集同级：
 
 ```text
-content/monsters/mon2/m_b_001_1/
-  m_b_001_1.tres    MonsterDefinition
-  m_b_001_1.tscn    ANI 场景
-  m_b_001_1.webp    图集
+content/monsters/species/monster_001/
+  monster_001.monster.gd    内容定义
+  monster_001.tscn          场景及动画库
+  monster_001.webp          图集
 ```
 
-`ResourceCatalog` 递归扫描配置的 `res://content/monsters` 收集这些对象并按 `id` 排序，
-由 `catalog.monster(id)` 查询。
+`ResourceCatalog` 只加载 `content/monsters/monster_manifest.tres` 中显式登记的物种，
+再按 `id` 排序，由 `catalog.monster(id)` 查询。
 
 ## 被动表（passives）不拆
 
