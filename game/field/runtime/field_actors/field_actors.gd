@@ -56,6 +56,7 @@ var _map_objects: Array[Dictionary] = []
 var _limits: Array[String] = []
 var _visible_world_rect: Variant = null
 var _dialogue_speaker := -1
+var _story_presentation_active := false
 ## 原生 `Field_Basic_mRun:24` 的「当前面向对象」：`Object_objNEAR(3, -1, -1, hero.x, hero.y,
 ## direction_code, 900)` 选出的最近 NPC（30 px 内的朝向上半平面）；名字条与对话目标都读它。
 var _facing_id := -1
@@ -412,6 +413,14 @@ func set_dialogue_speaker(portrait: int) -> void:
 		_sync_emotion(view)
 
 
+func set_story_presentation_active(active: bool) -> void:
+	if _story_presentation_active == active:
+		return
+	_story_presentation_active = active
+	for view: Dictionary in _actors.values():
+		_sync_emotion(view)
+
+
 func _limit(message: String) -> void:
 	if not _limits.has(message):
 		_limits.append(message)
@@ -579,7 +588,8 @@ func _sync_emotion(view: Dictionary) -> void:
 	var speaking := _dialogue_speaker >= 0 and actor_id < 1000 and \
 		(1 if actor_id == 0 else actor_id) == maxi(1, _dialogue_speaker)
 	view.emotion_node.present(actor, speaking, _limit, actor_id == _facing_id,
-		str(view.get("name_text", "")), int(view.get("npc_code", 0)), _dialogue_speaker >= 0)
+		str(view.get("name_text", "")), int(view.get("npc_code", 0)), _dialogue_speaker >= 0,
+		_story_presentation_active)
 	view.emotion = view.emotion_node.drawing()
 
 
@@ -799,6 +809,7 @@ func remove(actor_id: int) -> void:
 
 func clear() -> void:
 	_dialogue_speaker = -1
+	_story_presentation_active = false
 	_clear_map_objects()
 	for id: int in _actors.keys():
 		remove(id)

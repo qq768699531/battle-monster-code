@@ -11,6 +11,7 @@ extends Node2D
 ## 相位 4 是 24 px 高、3／−1 是 12 px、其余 16 px，位置 `(x − 宽/2, y − 53／−55／−59)`。
 ## 它和气泡／显式表情／任务图标是同一个对象上的互斥分支：对话窗一开走气泡、显式表情优先，
 ## 只有「当前面向对象 + 消息窗关着」才画名字条并让任务图标让位。
+## 项目规则另要求整段剧情演出隐藏名字条，不影响气泡、任务图标和动画相位。
 
 ## NPC 头顶任务图标码（`Qst_icoGET` 的返回，`Qst_icoSET` 写进对象 +275）的枚举
 ## 只有一份：`scripts/data/quest_mark.gd`（HUD 色块也按它选色，生产端同样是 `field_runtime`
@@ -73,13 +74,13 @@ func _clear_emote_layers() -> void:
 
 
 func present(actor: Dictionary, speaking: bool, report: Callable, facing := false,
-		name_text := "", npc_code := 0, dialogue_open := false) -> void:
+		name_text := "", npc_code := 0, dialogue_open := false, story_active := false) -> void:
 	_actor = actor
 	_name_text = name_text
 	_npc_code = npc_code
 	var explicit := actor.get("emotion") != null
 	# 原生只门控绘制，不改变名字条相位；对话关闭时原有面向对象可立即恢复。
-	_name_plate.modulate.a = 0.0 if dialogue_open else 1.0
+	_name_plate.modulate.a = 0.0 if dialogue_open or story_active else 1.0
 	_set_name_wanted(facing and not explicit and \
 		(not name_text.is_empty() or npc_code in [1, 2, 3, 4, 5, 6]))
 	_present_layers(actor, speaking, explicit, report)

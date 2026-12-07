@@ -6,6 +6,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 剧情动作号是 `100 + p[1]`，所以表里用完整动作号（小丑的 104／113 就是 p[1] = 4／13）。
 
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
@@ -68,6 +69,55 @@ func test_dialogue_hides_nearby_name_plate_without_losing_facing_state() -> void
 	assert_false(field.snapshot()[1].emotion.has("name_plate"), "对话期间移动靠近不显示提示")
 	field.set_dialogue_speaker(-1)
 	assert_true(field.snapshot()[1].emotion.has("name_plate"), "对话关闭后仍在范围内立即恢复")
+
+
+func test_story_presentation_suppresses_name_plate_through_battle_and_interrupt() -> void:
+	var field := FieldRuntime.new()
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	field._actors = actors
+	var story := Story.new(Provider.new(), Story.initial_progress(0), StoryBattle)
+	field.story = story
+	var members := [
+		{"id": 0, "x": 10.0, "y": 10.0, "action": 0, "direction": 32,
+			"lastDirection": FieldAction.Facing.RIGHT},
+		{"id": 6, "x": 11.0, "y": 10.0, "action": 0, "direction": 32},
+	]
+	actors.sync(members, [{"record_index": 6, "field_sprite_id": 6, "name_text": "NPC"}])
+	actors.advance(0.0, false)
+	actors.advance(0.3)
+	field._refresh()
+	assert_true(actors.snapshot()[1].emotion.has("name_plate"), "等待触发时提示正常")
+	story.progress.cursor = 1
+	field._refresh()
+	assert_false(actors.snapshot()[1].emotion.has("name_plate"), "演出开始立即隐藏已有提示")
+	members[0].x = 5.0
+	actors.update_position(members[0])
+	actors.advance(0.3)
+	members[0].x = 10.0
+	actors.update_position(members[0])
+	actors.advance(0.0)
+	actors.advance(0.3)
+	assert_false(actors.snapshot()[1].emotion.has("name_plate"), "无对话演出中靠近不显示提示")
+	actors.set_dialogue_speaker(6)
+	assert_eq(actors.snapshot()[1].emotion.get("path"), "obj/f_emoticon", "剧情对话气泡仍显示")
+	actors.set_dialogue_speaker(-1)
+	assert_false(actors.snapshot()[1].emotion.has("name_plate"), "对话间仍不显示提示")
+	story.progress.cursor = 0
+	story._pending = {"kind": "battle"}
+	field._refresh()
+	assert_false(actors.snapshot()[1].emotion.has("name_plate"), "剧情战交接等待中不闪现")
+	story._pending.clear()
+	field._refresh()
+	assert_true(actors.snapshot()[1].emotion.has("name_plate"), "演出结束后提示恢复")
+	story.progress.cursor = 1
+	field._refresh()
+	story.dispose()
+	field._refresh()
+	assert_true(actors.snapshot()[1].emotion.has("name_plate"), "演出中断后提示恢复")
+	field.story = null
+	field.free()
 
 
 func test_vertical_moves_are_sorted_together_before_drawing() -> void:
