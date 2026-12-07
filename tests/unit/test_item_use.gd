@@ -555,6 +555,9 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	progress.inventory = {str(card_id): 2}
 	progress.monsters = [{"species": 49, "level": 5,
 		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		"passiveSlots": [[1, 9], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]},
+		{"species": 49, "level": 5,
+		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
 		"passiveSlots": [[1, 8], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
 	progress.partyOrder = []
 	var before := progress.duplicate(true)
@@ -568,11 +571,14 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	menu.open_selected_item_actions()
 	menu.press("Enter")
 	assert_true(menu.item_target_open, "升级卡从道具菜单进入持有精灵选择窗")
+	assert_false(menu.confirm_item_target(), "第一只精灵的技能已到上限")
+	assert_eq(progress, before, "失败时不能修改菜单副本，避免后续重放失联")
+	menu.selected_party_member_index = 1
 	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
 	var operation: Dictionary = menu.take_progress_operation()
 	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress, operation), progress,
 		"技能升级与道具消耗可由活进度重放")
-	assert_eq([progress.monsters[0].passiveSlots[0], progress.inventory[str(card_id)]],
+	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
 		[[1, 9], 1], "技能升到九级并消耗一张卡")
 	assert_false(menu.confirm_item_target(), "达到上限后不再升级")
 	assert_eq(progress.inventory[str(card_id)], 1, "达到上限不消耗卡")
@@ -582,9 +588,9 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	assert_eq(store.save(0, progress), OK, "升级后的进度可写入存档")
 	var loaded: Dictionary = store.load_slot(0).progress
-	assert_eq(loaded.monsters[0].passiveSlots[0], [1, 9], "重新读取保留技能等级")
+	assert_eq(loaded.monsters[1].passiveSlots[0], [1, 9], "重新读取保留技能等级")
 	var definition: PassiveDefinition = catalog.passive(1)
-	var ball: Dictionary = Menu.native_member_details(loaded, catalog, 0).ball
+	var ball: Dictionary = Menu.native_member_details(loaded, catalog, 1).ball
 	assert_eq(ball.passives[definition.effect], definition.base + 8 * definition.increment,
 		"重新构造战斗属性时按保存的等级计算被动效果")
 	store.delete_slot(0)

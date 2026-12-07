@@ -4,6 +4,7 @@ class_name MenuModel
 ## Pure menu projections over native progress/catalog dictionaries, without scene dependencies.
 ## Invalid operations return {ok: false, error: ...} instead of throwing.
 ## Member projections never mutate progress or invent missing individual/resource values.
+## 被动技能升级卡未消耗时不回写目标投影，避免失败后的菜单快照污染宿主重放。
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
@@ -690,7 +691,11 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	if not direct and int(result.get("code", ItemEffect.Code.FAILED)) in [
 			ItemEffect.Code.PASSIVE_UPGRADE_DONE, ItemEffect.Code.PASSIVES_CLEARED]:
 		member["passiveSlots"] = ball["passive_slots"]
-	if not direct:
+	var passive_upgrade_failed := not bool(result.get("consumed", false)) and \
+		ItemKind.kind_of(item_id) == ItemKind.Kind.CONSUMABLE and \
+		ItemKind.index_of(item_id) >= ItemEffect.ITEM_FIRST_PASSIVE_UPGRADE and \
+		ItemKind.index_of(item_id) <= ItemEffect.ITEM_LAST_PASSIVE_UPGRADE
+	if not direct and not passive_upgrade_failed:
 		if talent_book:
 			member["nickname"] = talent
 		if bool(result.get("evolved", false)) and member.get("nativeArguments") is Array:

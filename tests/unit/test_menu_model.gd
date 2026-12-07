@@ -363,11 +363,13 @@ func _run() -> void:
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[1, 9], [2, 9], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
+	var maxed_before := maxed_progress.duplicate(true)
 	var maxed := Menu.use_item(maxed_progress, use_catalog, 1020, 0)
 	var empty_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
+	var empty_before := empty_progress.duplicate(true)
 	var empty := Menu.use_item(empty_progress, use_catalog, 1020, 0)
 	assert_true(maxed.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_MAX
 		and maxed.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_MAX
@@ -376,16 +378,20 @@ func _run() -> void:
 		and int(maxed_progress.inventory["1020"]) == 1
 		and int(empty_progress.inventory["1020"]) == 1,
 		"all-maxed and no-passive cards report 12/13 without consuming")
+	assert_true(maxed_progress == maxed_before and empty_progress == empty_before,
+		"failed upgrades preserve the complete progress snapshot")
 	var wrong_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[1, 5], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"partyOrder": [0], "inventory": {"1019": 1}, "parameter": {}}
+	var wrong_before := wrong_progress.duplicate(true)
 	var wrong := Menu.use_item(wrong_progress, use_catalog, 1019, 0)
 	assert_true(wrong.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_WRONG_KIND
 		and wrong.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_WRONG_KIND
 		and wrong_progress.monsters[0]["passiveSlots"][0] == [1, 5]
 		and int(wrong_progress.inventory["1019"]) == 1,
 		"a fire card on a water monster reports 11, leaves levels and keeps the card")
+	assert_eq(wrong_progress, wrong_before, "wrong attributes do not change the progress snapshot")
 	# 旧存档没有 passiveSlots：按 nativeArguments[6]/[7] 落 0 号槽。
 	var legacy_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0, 0, 1, 8],
 			"nickname": 0, "hp": 5, "sp": 5}],
