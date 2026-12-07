@@ -106,6 +106,42 @@ func test_body_animation_can_draw_its_own_beam() -> void:
 	assert_gt(fills.size(), 0, "物种 42 的光柱由本体技能第 8 帧发出，不依赖分身")
 
 
+func test_skill_beams_attach_to_overlapping_endcaps() -> void:
+	var profiles := preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd") \
+		.draw_animation_frames(42, AniAction.Clip.SKILL)
+	for direction in [0, 1]:
+		var pose = preload("res://game/battle/presentation/pose/pose.tscn").instantiate()
+		add_child_autofree(pose)
+		pose.present({"species": 42, "direction": direction, "statuses": {}},
+			AniAction.Clip.SKILL, 1.0, false)
+		pose.monster.set_manual(true)
+		# 三次发射：首次边缘重合，后两次原生光柱覆盖端点贴图。
+		for frame in [8, 19, 31, 32]:
+			pose.monster.restore_playback({"identity": "mon2/m_b_042_1",
+				"action": AniAction.Clip.SKILL, "direction": direction, "looped": false,
+				"time": (frame + 0.5) * FramePacing.NATIVE_FRAME_SECONDS})
+			pose.present_beams(profiles, Vector2(200, 100), direction == 1, 400, frame)
+			var fills: Array[Dictionary] = pose.beam_effect.rectangles()
+			assert_false(fills.is_empty(), "噬魂战将第 %d 帧应显示光柱" % frame)
+			var bounds: Rect2 = fills[0].rect
+			for fill: Dictionary in fills:
+				bounds = bounds.merge(fill.rect)
+			var cap := Rect2()
+			for sprite: Sprite2D in pose.monster.visible_sprites():
+				var rect: Rect2 = pose.get_global_transform().affine_inverse() \
+					* sprite.global_transform * sprite.get_rect()
+				if is_equal_approx(rect.size.y, bounds.size.y):
+					cap = rect
+			assert_true(cap.has_area(), "实际 ANI 第 %d 帧方向 %d 应包含对应光束端点" \
+				% [frame, direction])
+			assert_eq(bounds.position.y, cap.position.y,
+				"光束不能因端点横向重叠而失去纵向对齐")
+			assert_eq(bounds.size.y, cap.size.y, "光束粗细与当前 ANI 帧一致")
+			assert_almost_eq(bounds.position.x if direction == 1 else bounds.end.x,
+				-200.0 if direction == 1 else 200.0, 0.001,
+				"光束应延伸至相应屏幕边缘")
+
+
 func test_battle_scenes_carry_motion_tracks() -> void:
 	for identity in SAMPLES:
 		var packed: PackedScene = load(MonsterAnimation.scene_path(identity))

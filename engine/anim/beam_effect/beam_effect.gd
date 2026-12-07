@@ -1,7 +1,8 @@
 extends Node2D
 ## 以屏幕坐标裁剪的水平色带光柱。调用方提供帧配置、原点与方向；
 ## 本组件不认识物种，也不持有时钟。外侧四对色带与中心色带由资源分别指定。
-## 有 ANI 末端色带时，按连接边与色带高度识别其矩形，共用其纵向锚点；
+## 有 ANI 末端色带时，按覆盖方向与色带高度识别最近的连接边，共用其纵向锚点；
+## 原生光柱可以覆盖末端贴图的一部分，不要求两者边缘恰好重合。
 ## 没有贴图末端的纯程序光柱仍使用原版坐标参数。
 
 var _rectangles: Array[Dictionary] = []
@@ -17,12 +18,16 @@ func present(profiles: Array, origin: Vector2, to_left: bool, viewport_width: fl
 			continue
 		var top := -1.0 - float(profile.y)
 		var attachment_x := -float(profile.x) if to_left else float(profile.x)
+		var attachment_distance := INF
 		for cap: Rect2 in endcaps:
+			if cap.end.x < start or cap.position.x > end \
+					or not is_equal_approx(cap.size.y, float(profile.height)):
+				continue
 			var edge := cap.position.x if to_left else cap.end.x
-			if is_equal_approx(edge, attachment_x) \
-					and is_equal_approx(cap.size.y, float(profile.height)):
+			var distance := absf(edge - attachment_x)
+			if distance < attachment_distance:
+				attachment_distance = distance
 				top = cap.position.y
-				break
 		var bottom := top + float(profile.height)
 		for band in range(4):
 			var height := float(profile.bands[band])
