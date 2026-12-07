@@ -68,12 +68,17 @@ class TargetSelectionView:
 
 	var executed := false
 	var executed_target := -1
+	var executed_action := ""
 
 	func _ready() -> void:
 		pass
 
-	func _run(_action: String, chosen_target: int) -> void:
+	func _exit_tree() -> void:
+		pass
+
+	func _run(action: String, chosen_target: int) -> void:
 		executed = true
+		executed_action = action
 		executed_target = chosen_target
 
 	func _clear_buttons() -> void:
@@ -214,6 +219,52 @@ func test_book_action_toggles_auto_in_battle() -> void:
 	page.press("Book")
 	assert_false(page.auto_mode)
 	page.free()
+
+
+func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	model.actor = 5
+	model.balls[5].sp = model.balls[5].max_sp
+	model.balls[2].hp = 0
+	assert_true(Battle.skill_available(model.balls[5]))
+	var page := TargetSelectionView.new()
+	var actions: Control = ActionsScene.instantiate()
+	page.add_child(actions)
+	page.add_child(BattleActionScene.instantiate())
+	for clock_name in ["PoisonPlayer", "ObjectFade"]:
+		var player := AnimationPlayer.new()
+		player.name = clock_name
+		page.add_child(player)
+	add_child_autofree(page)
+	page.battle = model
+	page.phase = "command"
+	page.auto_mode = true
+	page._auto_pending = true
+	actions.add_button(0, "攻击", Callable())
+	actions.add_button(1, "技能", Callable())
+	page._wheel_intro_finished()
+	page._command_finished()
+	assert_eq([page.executed_action, page.executed_target], ["attack", 1],
+		"AUTO 即使技能可用也只攻击存活的敌人")
+	page.phase = "command"
+	page._auto_pending = true
+	page.press("Book")
+	assert_false(page.auto_mode or page._auto_pending, "关闭 AUTO 后恢复手动操作")
+	page.executed = false
+	var wheel: AnimationPlayer = actions.get_node("Commands/Art/AnimationPlayer")
+	wheel.advance(0.35)
+	page._request_command("skill")
+	page._command_finished()
+	assert_eq([page.selected_action, page.phase], ["skill", "target"],
+		"关闭 AUTO 后仍可手动选择技能和目标")
+	model.actor = 0
+	model.balls[0].sp = model.balls[0].max_sp
+	page.phase = "command"
+	page.auto_mode = true
+	page._auto_pending = true
+	page._wheel_intro_finished()
+	assert_eq(page._auto_choice.action, "skill", "敌方 AI 不受玩家 AUTO 开关影响")
 
 
 func test_battle_shortcuts_use_the_touch_actions() -> void:

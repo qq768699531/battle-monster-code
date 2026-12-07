@@ -644,7 +644,7 @@ func _wheel_intro_finished() -> void:
 	if battle == null or battle.result != null:
 		return
 	_auto_pending = false
-	_auto_choice = battle.auto_action()
+	_auto_choice = battle.auto_action(battle.get_manual() and auto_mode)
 	var action := String(_auto_choice.action)
 	_pending_command = action
 	phase = "command_exit"

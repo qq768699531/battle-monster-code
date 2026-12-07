@@ -674,7 +674,9 @@ func select_actor() -> void:
 			_tick_statuses(actor, 9)
 
 
-func auto_action() -> Dictionary:
+## 玩家 AUTO 固定普攻；敌方 AI 仍按原生 `Battle_Menu_Auto` 的技能条件选招。
+## 混乱的强制普攻／防御分支优先于两者。
+func auto_action(player_auto := false) -> Dictionary:
 	var ball: Dictionary = balls[actor]
 	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
 	# （普攻或防御），不会选技能。
@@ -684,7 +686,7 @@ func auto_action() -> Dictionary:
 			"target": confused_targets[_roll(confused_targets.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
-	var may_cast := skill_available(ball)
+	var may_cast := not player_auto and skill_available(ball)
 	var action := "skill" if may_cast and _roll(2) != 0 else "attack"
 	var candidates := action_targets(action)
 	return {
