@@ -34,7 +34,7 @@ var _sequence_index := -1
 
 
 func sprite_layers() -> Array[Node]:
-	var layers: Array[Node] = [shadow]
+	var layers: Array[Node] = shadow.sprite_layers()
 	layers.append_array(body.get_children())
 	return layers
 
@@ -44,7 +44,7 @@ func set_field_mode(field_mode: bool) -> void:
 
 
 func set_shadow_visible(value: bool) -> void:
-	shadow.visible = value
+	shadow.set_shadow_visible(value)
 
 
 func animation_configuration_error(has_awakened: bool, extra_clips: Array[StringName] = [],
