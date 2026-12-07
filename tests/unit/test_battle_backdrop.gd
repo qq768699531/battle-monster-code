@@ -314,8 +314,7 @@ func test_skill_banner_finishes_once_and_restarts_for_next_action() -> void:
 	assert_false(banner.animation_player.is_playing(), "取消行动时停止唯一横幅时钟")
 
 
-## 森林和沙滩背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱）：场景里必须挂加色材质，
-## 否则那一层的黑底会按普通混合盖成一条黑色斜带。
+## 森林和沙滩背景的 d 层在原生是 `mode` 7 = LINEAR_DODGE（叶隙光／光柱），场景须使用加色材质。
 func test_light_top_layers_draw_with_linear_dodge() -> void:
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)
