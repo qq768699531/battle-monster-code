@@ -43,6 +43,33 @@ func test_unchanged_and_horizontal_sync_do_not_reorder_feet() -> void:
 	assert_eq(reorders[0], 0, "相同状态及未跨脚点的移动不重排绘制节点")
 
 
+func test_dialogue_hides_nearby_name_plate_without_losing_facing_state() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actors := [
+		{"id": 0, "x": 10.0, "y": 10.0, "action": 0, "direction": 32,
+			"lastDirection": FieldAction.Facing.RIGHT},
+		{"id": 6, "x": 11.0, "y": 10.0, "action": 0, "direction": 32},
+	]
+	field.sync(actors, [{"record_index": 6, "field_sprite_id": 6, "name_text": "NPC"}])
+	field.advance(0.0, false)
+	field.advance(0.3)
+	assert_true(field.snapshot()[1].emotion.has("name_plate"), "无对话时靠近显示提示")
+	field.set_dialogue_speaker(999)
+	assert_false(field.snapshot()[1].emotion.has("name_plate"), "对话打开立即隐藏已有提示")
+	actors[0].x = 5.0
+	field.update_position(actors[0])
+	field.advance(0.3)
+	actors[0].x = 10.0
+	field.update_position(actors[0])
+	field.advance(0.0)
+	field.advance(0.3)
+	assert_false(field.snapshot()[1].emotion.has("name_plate"), "对话期间移动靠近不显示提示")
+	field.set_dialogue_speaker(-1)
+	assert_true(field.snapshot()[1].emotion.has("name_plate"), "对话关闭后仍在范围内立即恢复")
+
+
 func test_vertical_moves_are_sorted_together_before_drawing() -> void:
 	var field := FieldActors.new()
 	add_child_autofree(field)

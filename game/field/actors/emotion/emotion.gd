@@ -73,19 +73,19 @@ func _clear_emote_layers() -> void:
 
 
 func present(actor: Dictionary, speaking: bool, report: Callable, facing := false,
-		name_text := "", npc_code := 0) -> void:
+		name_text := "", npc_code := 0, dialogue_open := false) -> void:
 	_actor = actor
 	_name_text = name_text
 	_npc_code = npc_code
 	var explicit := actor.get("emotion") != null
-	# 名字条只在「当前面向对象」、且没有显式表情、也没有打开对话时画（消息窗一开，
-	# `Field_Emoticon_procDraw` 走气泡分支；名字条那条分支要求 `EvtRes.dialog.page+216 == 0`）。
-	_set_name_wanted(facing and not speaking and not explicit and \
+	# 原生只门控绘制，不改变名字条相位；对话关闭时原有面向对象可立即恢复。
+	_name_plate.modulate.a = 0.0 if dialogue_open else 1.0
+	_set_name_wanted(facing and not explicit and \
 		(not name_text.is_empty() or npc_code in [1, 2, 3, 4, 5, 6]))
 	_present_layers(actor, speaking, explicit, report)
 	# 原生先画面部表情再画名字条／任务图标：显式表情进行中、该 NPC 正是当前对话对象
 	# （`Field_Basic_Chat` 打开对话时直接把任务码清 0）、或改画名字条时都不画任务图标。
-	_sync_quest(actor, not explicit and not speaking and not facing, report)
+	_sync_quest(actor, not explicit and not speaking and (not facing or dialogue_open), report)
 
 
 func _present_layers(actor: Dictionary, speaking: bool, explicit: bool, report: Callable) -> void:
@@ -213,6 +213,6 @@ func drawing() -> Dictionary:
 	if _quest.visible:
 		return {"path": "obj/f_emoticon", "action": _quest_action,
 			"frames": _quest.frame_count(_quest_action), "frame": _quest.frame_index()}
-	if _name_plate.visible:
+	if _name_plate.visible and _name_plate.modulate.a > 0.0:
 		return {"name_plate": true}
 	return {}

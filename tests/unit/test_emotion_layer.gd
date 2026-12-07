@@ -73,6 +73,19 @@ func test_name_plate_uses_object_delta_for_linear_open_and_close() -> void:
 	assert_false(plate.visible, "离开后收窗完成才隐藏")
 
 
+func test_dialogue_gates_name_plate_rendering_without_closing_it() -> void:
+	var report := func(_error: String) -> void: pass
+	var plate: Control = _emotion.get_node("NamePlate")
+	_emotion.present({}, false, report, true, "NPC")
+	_emotion.advance(0.3)
+	var phase: float = plate.geometry_phase
+	_emotion.present({}, false, report, true, "NPC", 0, true)
+	assert_eq(plate.modulate.a, 0.0, "对话期间立即阻止名字条及其子节点绘制")
+	_emotion.present({}, false, report, true, "NPC", 0, false)
+	assert_eq(plate.modulate.a, 1.0, "关闭对话后恢复绘制")
+	assert_eq(plate.geometry_phase, phase, "对话切换不重开名字条动画")
+
+
 ## `z_as_relative` 的累加：子树里最高的那个有效层就是它画到哪一层。
 func _effective_z(item: CanvasItem) -> int:
 	var z := 0

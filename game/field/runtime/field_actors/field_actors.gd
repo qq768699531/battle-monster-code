@@ -579,7 +579,7 @@ func _sync_emotion(view: Dictionary) -> void:
 	var speaking := _dialogue_speaker >= 0 and actor_id < 1000 and \
 		(1 if actor_id == 0 else actor_id) == maxi(1, _dialogue_speaker)
 	view.emotion_node.present(actor, speaking, _limit, actor_id == _facing_id,
-		str(view.get("name_text", "")), int(view.get("npc_code", 0)))
+		str(view.get("name_text", "")), int(view.get("npc_code", 0)), _dialogue_speaker >= 0)
 	view.emotion = view.emotion_node.drawing()
 
 
