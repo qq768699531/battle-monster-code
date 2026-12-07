@@ -1815,6 +1815,31 @@ func test_scripted_diagonal_walk_uses_the_new_direction() -> void:
 		"NPC 行走帧组取新的纵向位（向上=3），镜像取新的横向位（右=1）")
 
 
+func test_dialogue_interrupting_hero_walk_commits_an_integer_tile() -> void:
+	var provider := _provider([
+		_record(Story.Op.MOVE_ACTOR, [0, 1608, 0, 0, 0]),
+		_record(Story.Op.DIALOGUE, [0, 0, 0, 0, 0]),
+		_record(Story.Op.PLACE_ACTOR, [0, 0, 1, 0, 0])])
+	var story = _story(provider)
+	var motion_id: int = story._motions.keys()[0]
+	var hero: Dictionary = story._actor(0)
+	hero.x = 16.0
+	hero.y = 6.99999761581421
+	var dialogue_id: int = story._pending.id
+	assert_true(story.stable_state().is_empty(), "对话仍在等待时不能交出存档快照")
+	assert_true(story.complete_effect(dialogue_id))
+	assert_true(story.stable_state().is_empty(), "转向后仍须让表现层取消旧走位")
+	assert_eq([hero.x, hero.y, hero.action],
+		[16.0, 6.99999761581421, FieldAction.Hero.IDLE], "转向保留实际位置，不拉回目标格")
+	assert_true(story.cancel_move(motion_id))
+	var snapshot: Dictionary = story.stable_state()
+	assert_eq(snapshot.player, {"x": 16, "y": 6})
+	assert_true(Story.validate_progress(snapshot, 0), "首个稳定快照必须可存，不等下一次手动跨格")
+	story._instructions._op_place_actor([0, 1809, 1, 0, 0])
+	assert_eq(story.stable_state().player, {"x": 18, "y": 9}, "显式摆位仍提交目标格")
+	story.dispose()
+
+
 ## 原生 `Object_objARRIVE` 只写对象自己的 start/dest 四个字段：一个对象同时只有一个
 ## 移动目标，后一条 `Op.MOVE_ACTOR` 直接覆盖前一条。两段未完成移动同时存在会把演员
 ## 拉在原地（`_motions` 永远清不掉，`stable_state()` 一直为空，野外不出触控界面）。
