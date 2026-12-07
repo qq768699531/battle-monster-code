@@ -457,6 +457,7 @@ func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
 			var wave_frames: Array[int] = []
 			var cap_frames: Array[int] = []
 			var hit_frames: Array[int] = []
+			var third_widths: Array[float] = []
 			var target := 3 if actor == 0 else 0
 			var hp := int(view.battle.balls[target].hp)
 			for frame in range(41):
@@ -465,6 +466,11 @@ func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
 				view._action._timeline.advance(seconds)
 				if not pose.beam_effect.rectangles().is_empty():
 					beam_frames.append(frame)
+					if frame in [32, 33, 34]:
+						var bounds: Rect2 = pose.beam_effect.rectangles()[0].rect
+						for fill: Dictionary in pose.beam_effect.rectangles():
+							bounds = bounds.merge(fill.rect)
+						third_widths.append(bounds.size.y)
 				if frame >= 31:
 					for sprite: Sprite2D in pose.monster.visible_sprites():
 						if sprite.name == (&"A_Layer017" if awakened else &"B_Layer015"):
@@ -484,6 +490,10 @@ func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
 				"前两发不变，第三发只在手波存在期间显示光束")
 			assert_eq(wave_frames, [31, 32, 33, 34], "保留第三发原有手波动画")
 			assert_eq(cap_frames, wave_frames, "第三发端点不能在手波和光束结束后重新闪现")
+			assert_eq(third_widths.size(), 3, "第三发收尾的三帧均有光柱")
+			for index in range(third_widths.size()):
+				assert_almost_eq(third_widths[index], [50.0, 34.0, 18.0][index], 0.01,
+					"第三发光柱应逐帧收窄，而非满宽突然消失")
 			assert_eq(hit_frames, [9, 20, 32], "视觉调整不能改变三次实际伤害时点")
 			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
 			assert_eq(view.phase, "position", "完整本体动作结束后仍正常回位")
@@ -508,6 +518,35 @@ func test_soul_warrior_interrupted_skill_clears_beam() -> void:
 			assert_true(pose.beam_effect.rectangles().is_empty(), "中断并切待机后不能重新出现光束")
 			assert_eq(pose.monster.playback_state().action, AniAction.Clip.IDLE)
 			view.free()
+
+
+func test_soul_warrior_beam_automatic_playback() -> void:
+	var previous_max_fps := Engine.max_fps
+	Engine.max_fps = 120
+	for awakened: bool in [false, true]:
+		for actor: int in [0, 3]:
+			var view := _soul_warrior_skill(awakened, actor)
+			var pose = $LaserBattle/Field._actors[actor].battle_pose
+			pose.monster.set_manual(false)
+			view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			var widths := {}
+			var deadline := Time.get_ticks_msec() + 4000
+			while Time.get_ticks_msec() < deadline and view.phase == "action":
+				await get_tree().process_frame
+				var frame: int = pose.monster.frame_index()
+				var fills: Array[Dictionary] = pose.beam_effect.rectangles()
+				if frame in [32, 33, 34] and not fills.is_empty():
+					var bounds: Rect2 = fills[0].rect
+					for fill: Dictionary in fills:
+						bounds = bounds.merge(fill.rect)
+					widths[frame] = bounds.size.y
+			assert_eq(widths.size(), 3, "自动播放应采到第三发的完整收尾")
+			for frame in [32, 33, 34]:
+				assert_almost_eq(float(widths.get(frame, -1.0)), [50.0, 34.0, 18.0][frame - 32],
+					0.01, "自动播放的光柱随端点逐帧收窄")
+			assert_true(pose.beam_effect.rectangles().is_empty(), "自动播放结束后不残留")
+			view.free()
+	Engine.max_fps = previous_max_fps
 
 
 func test_beam_endcap_visibility_is_opt_in() -> void:
