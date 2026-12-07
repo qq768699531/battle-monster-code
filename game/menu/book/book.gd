@@ -63,6 +63,10 @@ func close() -> void:
 	_pages[_page].window.close_window()
 
 
+func presentation_window() -> Control:
+	return _pages[_page].window
+
+
 func press(key: String) -> void:
 	if _closing or _pending >= 0:
 		return
