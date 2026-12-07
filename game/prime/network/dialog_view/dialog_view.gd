@@ -63,7 +63,7 @@ func modal_layout(paint: Dictionary) -> Dictionary:
 
 func _modal_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if paint.modal_state not in [-1, 2, 3, 4]:
+	if paint.modal_state != 4:
 		return result
 	var layout := modal_layout(paint)
 	var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
@@ -80,7 +80,8 @@ func warning_layout(paint: Dictionary) -> Dictionary:
 	return $Warning.measure(UI.wrap_text(text, $Warning.text_width(width), UI.UI_FONT), width)
 
 
-func present(paint: Dictionary) -> void:
+## 状态推进阶段同步对话框请求；绘制阶段不触发开关窗。
+func sync_dialogs(paint: Dictionary) -> void:
 	var modal_state: int = paint.get("modal_state", 0)
 	$Modal.visible = modal_state != 0 and modal_state != -4
 	if not $Modal.visible:
@@ -106,7 +107,7 @@ func overlay_active(paint: Dictionary) -> bool:
 func regions(paint: Dictionary) -> Array[Dictionary]:
 	if paint.get("warning_kind", 0) != 0:
 		var result: Array[Dictionary] = []
-		if paint.warning_state in [2, 3, 4]:
+		if paint.warning_state == 4:
 			var layout := warning_layout(paint)
 			result.append(UI._region(TouchCode.Key.OK, $Warning.button_rects(layout, true)[0]))
 		return result

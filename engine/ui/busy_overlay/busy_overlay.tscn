@@ -47,3 +47,4 @@ libraries = {
 }
 
 [connection signal="confirmed" from="Blocker/Message" to="." method="_on_confirmed"]
+[connection signal="transition_finished" from="Blocker/Message" to="." method="_on_box_transition_finished"]

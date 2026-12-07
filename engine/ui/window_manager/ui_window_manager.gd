@@ -18,6 +18,8 @@ extends Node
 ## 关窗／释放），`KEEP_HIDDEN` 是留在栈里先收起，本窗关掉后自动恢复显示。`WindowTransition`
 ## 用 `keep_previous` 声明，默认出栈——与原生「一页换一页」一致；菜单收起 `Frame` 后开二级
 ## 选择窗那一类「旧的还要回来」的页面才用 `KEEP_HIDDEN`。
+## Box2 独占全局提示槽：新实例等待旧实例完成开窗与收窗并发出结束信号，才开始开窗。
+## 等待中的实例不可见且不可接收输入；退出或取消时从队列移除，不改动普通窗口的栈规则。
 
 ## 窗层种类：窗口（原生 Box4）与确认框（原生 Box2）。
 enum Kind { WINDOW, DIALOG }
@@ -35,6 +37,9 @@ const LOGICAL_SIZE := Vector2(400, 240)
 
 ## 入栈顺序（栈底在前）。`host` 记入栈时的父节点：出栈时窗层可能已经被换父或释放。
 var _entries: Array[Dictionary] = []
+var _waiting_dialogs: Array[WeakRef] = []
+var _dialog_owner: WeakRef
+var _dialog_grant: CanvasItem
 ## 管理器自己收起的窗层：紧随其后的 `visibility_changed` 不算调用方关窗。
 var _manager_hidden: Array[CanvasItem] = []
 ## 整个栈共用的背景层；最后一扇窗层收起后保留实例、只隐藏，下次开窗接着用。
@@ -58,6 +63,106 @@ var _session_open := false
 var _session_epoch := 0
 ## 栈空后等这么久都没有新窗，才真收背景层并放掉定格帧。
 const SESSION_GRACE_FRAMES := 2
+
+
+## 窗口在真正展示前请求提示槽，避免先 show 导致旧窗被同步隐藏。
+func request_dialog_open(layer: CanvasItem) -> bool:
+	_prune_dialog_queue()
+	if layer == _dialog_grant:
+		return true
+	if _waiting_dialog_index(layer) >= 0:
+		return false
+	var current := top(Kind.DIALOG)
+	if _dialog_owner == null and _waiting_dialogs.is_empty() and (current == null or current == layer):
+		return true
+	_waiting_dialogs.append(weakref(layer))
+	layer.call("set_dialog_waiting", true)
+	layer.hide()
+	if _dialog_owner == null and current != null:
+		_watch_dialog(current)
+	elif _dialog_owner == null:
+		_open_next_dialog.call_deferred()
+	return false
+
+
+func cancel_dialog_open(layer: CanvasItem) -> void:
+	var index := _waiting_dialog_index(layer)
+	if index >= 0:
+		_waiting_dialogs.remove_at(index)
+		layer.call("set_dialog_waiting", false)
+
+
+func _waiting_dialog_index(layer: CanvasItem) -> int:
+	for index in _waiting_dialogs.size():
+		if _waiting_dialogs[index].get_ref() == layer:
+			return index
+	return -1
+
+
+func _prune_dialog_queue() -> void:
+	for index in range(_waiting_dialogs.size() - 1, -1, -1):
+		var layer := _waiting_dialogs[index].get_ref() as CanvasItem
+		if layer == null or not layer.is_inside_tree() or layer.is_queued_for_deletion():
+			_waiting_dialogs.remove_at(index)
+	if _dialog_owner != null and _dialog_owner.get_ref() == null:
+		_dialog_owner = null
+
+
+func _watch_dialog(layer: CanvasItem) -> void:
+	_dialog_owner = weakref(layer)
+	layer.connect("transition_finished", _dialog_finished)
+	layer.tree_exited.connect(_dialog_exited)
+	if not bool(layer.call("is_transitioning")):
+		layer.call("close_window")
+
+
+func _dialog_finished(opened: bool) -> void:
+	var owner := _dialog_owner.get_ref() as CanvasItem if _dialog_owner != null else null
+	if owner == null:
+		return
+	if opened:
+		if not _waiting_dialogs.is_empty():
+			owner.call("close_window")
+		else:
+			_release_dialog()
+	else:
+		_release_dialog()
+
+
+func _dialog_exited() -> void:
+	_release_dialog()
+
+
+func _release_dialog() -> void:
+	var previous := _dialog_owner.get_ref() as CanvasItem if _dialog_owner != null else null
+	_dialog_owner = null
+	if is_instance_valid(previous):
+		if previous.is_connected("transition_finished", _dialog_finished):
+			previous.disconnect("transition_finished", _dialog_finished)
+		if previous.tree_exited.is_connected(_dialog_exited):
+			previous.tree_exited.disconnect(_dialog_exited)
+	_open_next_dialog.call_deferred()
+
+
+func _open_next_dialog() -> void:
+	_prune_dialog_queue()
+	if _dialog_owner != null:
+		return
+	while not _waiting_dialogs.is_empty():
+		var reference: WeakRef = _waiting_dialogs.pop_front()
+		var layer := reference.get_ref() as CanvasItem
+		if layer == null or not layer.is_inside_tree():
+			continue
+		layer.call("set_dialog_waiting", false)
+		var parent := layer.get_parent() as CanvasItem
+		if parent != null and not parent.is_visible_in_tree():
+			continue
+		_dialog_grant = layer
+		layer.call("open_window")
+		_dialog_grant = null
+		if not _waiting_dialogs.is_empty() and is_instance_valid(layer):
+			_watch_dialog(layer)
+		return
 
 
 ## 窗口自己状态变了（可见性／开合相位）就调它同步一次：开着的入栈，关掉的出栈。
@@ -276,6 +381,8 @@ func _hide_by_manager(entry: Dictionary) -> void:
 
 
 func _on_visibility_changed(layer: CanvasItem) -> void:
+	if _dialog_owner != null and layer == _dialog_owner.get_ref() and not layer.is_visible_in_tree():
+		_release_dialog()
 	if _index_of(layer) < 0 or _manager_hidden.has(layer):
 		return
 	if is_instance_valid(layer) and not layer.is_visible_in_tree():

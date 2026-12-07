@@ -24,7 +24,7 @@ func present(paint: Dictionary) -> void:
 	visible = int(paint.get("scene", -1)) == C.NETWORK and \
 		paint.get("network_result", {}).get("entry_error", false)
 	if not visible:
-		_box.window.present_player_phase(0)
+		_box.present_player_phase(0)
 		_box.hide()
 		_message = ""
 		return
@@ -35,4 +35,4 @@ func present(paint: Dictionary) -> void:
 		_message = message
 		_box.present_message(message)
 	_box.show()
-	_box.window.present_player_phase(int(paint.window_state))
+	_box.present_player_phase(int(paint.window_state))

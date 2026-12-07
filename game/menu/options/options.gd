@@ -15,6 +15,12 @@ func _ready() -> void:
 	$ReturnWindow.chosen.connect(_on_return_choice)
 	$ReturnWindow.transition_finished.connect(_return_finished)
 
+
+func open_return() -> void:
+	$ReturnWindow.present_select(host._menu_text(36), host.selected_option_return)
+	$ReturnWindow.open_window()
+
+
 func handle_key(key: String) -> bool:
 	if host.settings_open or host.help_open:
 		return true
@@ -62,7 +68,7 @@ func _render_options() -> void:
 		card.disabled = host.option_return_open
 	$ReturnWindow.visible = host.option_return_open
 	if host.option_return_open:
-		$ReturnWindow.present_select(host._menu_text(36), host.selected_option_return)
+		$ReturnWindow.set_selection(host.selected_option_return)
 
 
 func _select_option(index: int) -> void:

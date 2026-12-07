@@ -15,6 +15,8 @@ extends Control
 ## - 按键：点线下 5 px、44×16，是／否分别居中于 `宽/4` 与 `3×宽/4`，确定键居中；
 ## - 落键：方向键换光标（`move_selection`），OK 把当前光标当答案（`accept`），CLR 在选择页等价「否」；
 ##   触控/鼠标按到非光标的那颗键只移光标，再按一次才确认（原生按光标分配触控键：选中那颗发 −5，另一颗发 −3／−4）。
+## 独立消息经 `present_*` 排队：当前开窗播完后收窗，发出收窗结束信号后才绑定新正文并开窗。
+## 同一消息的光标、数量和等待指示由专用更新接口处理，不经过换窗队列。显式关闭会取消待显示的消息。
 
 ## 选择页（是／否）的结果：`accepted` 为是。
 signal chosen(accepted: bool)
@@ -29,6 +31,7 @@ signal transition_finished(opened: bool)
 signal phase_changed(phase: int)
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
+const DialogSequence = preload("res://engine/ui/dialog_sequence/dialog_sequence.gd")
 ## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处：通用对话框与消息栈、对话正文共用。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
@@ -87,11 +90,14 @@ var _form := Form.OK
 var _body := ""
 var _selected := 1
 var _neutral := false
+var _sequence: DialogSequence
+var _status_base := ""
 ## 宿主用 `set_content()` 挂进来的正文节点（没挂过是 null）。
 var body: Control = null
 
 
 func _ready() -> void:
+	_sequence = DialogSequence.new(self, window, _apply_presentation, transition_finished.emit)
 	window.kind = WindowTransition.BoxKind.BOX2
 	window.content_follows_window = true
 	# `WindowFrame._ready` 在父脚本之前跑，那时 `window_size` 还是场景默认（`ZERO`），`_normal_rect`
@@ -127,12 +133,11 @@ func _sync_content_clip() -> void:
 
 ## 开窗：宿主可能把整页藏着（场景里 `visible = false`），窗口是子节点，先把本页显示出来。
 func open_window() -> void:
-	show()
-	window.open_window()
+	_sequence.open()
 
 
 func close_window() -> void:
-	window.close_window()
+	_sequence.close()
 
 
 func is_transitioning() -> bool:
@@ -140,7 +145,24 @@ func is_transitioning() -> bool:
 
 
 func stop_transition() -> void:
+	_sequence.cancel()
 	window.stop_transition()
+	if visible:
+		_sequence.mark_active()
+
+
+func is_replacing() -> bool:
+	return _sequence.replacing()
+
+
+## Prime 的相位请求同样登记生命周期，动画仍由窗口播放器持有。
+func present_player_phase(state: int) -> void:
+	if state in [WindowTransition.BoxPhase.HIDDEN, WindowTransition.BoxPhase.CLOSED]:
+		_sequence.cancel()
+	elif state > 0:
+		_sequence.mark_active()
+	if not is_replacing():
+		window.present_player_phase(state)
 
 
 ## 宿主把自己的内容挂进窗框正文区（`item_select` 的数量／价格行就是这么挂的）。
@@ -163,29 +185,58 @@ func set_chrome_visible(value: bool) -> void:
 
 
 func _on_window_transition_finished(opened: bool) -> void:
-	transition_finished.emit(opened)
+	_sequence.transition_finished(opened)
 
 
 ## 原生 `Menu_win_Box2_DrawOk`：一段正文 + 点线 + 确定键。
 func present_message(text: String) -> void:
-	_present(text, Form.OK, 0)
+	_request_presentation(text, Form.OK, 0)
 
 
 ## 原生 `Menu_win_Box2_DrawMessage`：纯正文，供网络连接、加载等尚未完成的操作使用。
-func present_status(text: String) -> void:
-	_present(text, Form.MESSAGE, 0)
+func present_status(text: String, indicator: String = "") -> void:
+	_request_presentation(text if indicator.is_empty() else "%s %s" % [text, indicator],
+		Form.MESSAGE, 0, false, text)
 
 
 ## 原生 `Menu_win_Box2_DrawSelect`：一段正文 + 点线 + 是／否。`selected` 默认落在「否」。
 func present_select(text: String, selected: int = 1) -> void:
-	_present(text, Form.SELECT, selected)
+	_request_presentation(text, Form.SELECT, selected)
 
 
 ## 原生 `Field_Item_DrawSelect` 的数量相位：是／否两颗画出来但都不选中（光标还不在框里）。
 func present_neutral(text: String) -> void:
-	_present(text, Form.SELECT, 1)
-	_neutral = true
+	_request_presentation(text, Form.SELECT, 1, true)
+
+
+## 等待动画只更新当前消息的文字，不请求独立提示框。
+func set_status_indicator(indicator: String) -> void:
+	if _form != Form.MESSAGE:
+		push_error("Cannot update the indicator of a non-status dialog.")
+		return
+	_present("%s %s" % [_status_base, indicator], Form.MESSAGE, 0)
+
+
+## 数量步骤和选择高亮属于同一个交互，不请求独立确认框。
+func set_neutral_selection(neutral: bool, selected: int = 1) -> void:
+	_neutral = neutral
+	_selected = 1 if selected != 0 else 0
 	_refresh_choices()
+
+
+func _request_presentation(text: String, form: Form, selected: int,
+		neutral: bool = false, status_base: String = "") -> void:
+	_sequence.present({"text": text, "form": form, "selected": selected, "width": width,
+		"neutral": neutral, "status_base": status_base})
+
+
+func _apply_presentation(content: Dictionary) -> void:
+	width = int(content.width)
+	_status_base = String(content.status_base)
+	_present(String(content.text), int(content.form), int(content.selected))
+	if bool(content.neutral):
+		_neutral = true
+		_refresh_choices()
 
 
 ## 方向盘左右换是／否（原生选择页只有两颗键：0 是、1 否）。
@@ -292,8 +343,7 @@ func set_selection(index: int) -> void:
 	_refresh_choices()
 
 
-## 换正文／换绘制入口：窗口保持当前相位，只按新的折行数重算窗高与正文。
-## 原生状态 28 的子状态 3 → 4、5 → 7 → 8 就是这样在同一个窗口里换入口，不重开。
+## 仅在窗口未显示或旧窗完成收拢后绑定独立消息；同框状态更新使用专用接口。
 func _present(text: String, form: Form, selected: int) -> void:
 	_form = form
 	_neutral = false

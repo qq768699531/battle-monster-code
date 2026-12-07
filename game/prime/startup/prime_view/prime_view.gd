@@ -8,7 +8,7 @@ extends Node2D
 ## - 存档槽 `slot_view`、战场区域 `battle_zone_scene`、市场六页（菜单／出售／属性／种类／购买列表／
 ##   我的出售列表）、未知岛（菜单／目标资料／喜欢／访问记录）、邮箱各自 `*_view`。
 ##
-## 子页统一实现 `present(paint)`；需要命中区的页再实现 `regions(paint)`，不在本页范围时返回空。
+## 普通子页实现 `present(paint)`；对话框在渲染前由 `sync_dialogs()` 同步生命周期。
 ## 命中区优先级＝`_region_pages` 的顺序，对话框／警告浮层最后覆盖整页。
 
 ## 子页里的窗框（`settings_view` 本身、各页的 `Frame`）是 `WindowTransition`，它们自己管入栈；
@@ -133,10 +133,15 @@ func configure(catalog: Object) -> bool:
 	return true
 
 
+func sync_dialogs(paint: Dictionary) -> void:
+	_dialogs.sync_dialogs(paint)
+
+
 ## 分发一帧 paint：先各页自绘，再取当前页的命中区，最后决定整层可见性与窗口登记。
 func present(paint: Dictionary) -> void:
 	for page: Node in _pages:
-		page.present(paint)
+		if page != _dialogs:
+			page.present(paint)
 	if _dialogs.overlay_active(paint):
 		regions.assign(_dialogs.regions(paint))
 	else:

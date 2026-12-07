@@ -176,7 +176,7 @@ func _leave_island(context: RefCounted) -> void:
 
 ## 确认框收键（`dialog_view` 的 `$Modal` 已按原生把 是／否 摆好）。
 func dispatch_modal(context: RefCounted, key: int) -> void:
-	if context.modal_state not in [2, 3, 4]:
+	if context.modal_state != 4:
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
 		context.modal_selection = 1 - int(context.modal_selection)

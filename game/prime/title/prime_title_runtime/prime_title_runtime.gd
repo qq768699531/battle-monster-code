@@ -107,15 +107,35 @@ func tick(delta: float) -> Dictionary:
 
 	# 模态框收框（−4 → 0）必须在各页的 `run()` 之后统一收尾：见 `runtime_state.close_modal_phase`。
 	close_modal_phase()
+	if _modal_suspended and warning_kind == 0 and not _pending_warnings.is_empty():
+		if modal_state == 4:
+			modal_state = -1
+		elif modal_state == 0:
+			var pending: Dictionary = _pending_warnings.pop_front()
+			warning_kind = int(pending.kind)
+			warning_text = String(pending.text)
+			warning_state = 1
+	if not _pending_warnings.is_empty() and warning_state == 4:
+		warning_state = -1
 	var paint := _paint(delta)
 	if warning_kind != 0:
 		paint["warning_kind"] = warning_kind
 		paint["warning_state"] = warning_state
 		paint["warning_text"] = warning_text
 		if warning_state == -4:
-			warning_kind = 0
-			warning_state = 0
-			warning_text = ""
+			if not _pending_warnings.is_empty():
+				var next: Dictionary = _pending_warnings.pop_front()
+				warning_kind = int(next.kind)
+				warning_text = String(next.text)
+				warning_state = 1
+				_clear_input()
+			else:
+				warning_kind = 0
+				warning_state = 0
+				warning_text = ""
+				if _modal_suspended:
+					_modal_suspended = false
+					modal_state = 1
 	effects.append_array(take_pending_effects())
 	return {
 		"elapsed_ms": elapsed_ms,
@@ -217,8 +237,10 @@ static func title_layout(selection: int, opening: int, highlight: int) -> Dictio
 
 func _dispatch_key(raw_key: int) -> void:
 	if warning_kind > 0:
-		if warning_state > 0 and normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		if warning_state == 4 and normalize_key(raw_key) in [TouchCode.Key.OK, TouchCode.Key.BACK]:
 			warning_state = -1
+		return
+	if _modal_suspended:
 		return
 	if scene == NOT_MEM:
 		if normalize_key(raw_key) == TouchCode.Key.OK and startup_ready:
@@ -266,9 +288,20 @@ func _reset_page_state() -> void:
 	_clear_input()
 
 
+var _pending_warnings: Array[Dictionary] = []
+
+
 func set_warning(kind: int, text: String = "") -> void:
 	if kind not in range(1, 8) or (kind == 1 and text.is_empty()):
 		push_error("Invalid original Game warning.")
+		return
+	if warning_kind != 0 or _modal_suspended:
+		_pending_warnings.append({"kind": kind, "text": text})
+		return
+	if modal_state > 0:
+		_modal_suspended = true
+		_pending_warnings.append({"kind": kind, "text": text})
+		_clear_input()
 		return
 	warning_kind = kind
 	warning_text = text

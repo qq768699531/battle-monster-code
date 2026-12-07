@@ -28,7 +28,7 @@ func complete_slot_delete(context: RefCounted, error: int) -> void:
 func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 	if deletion_pending or _delete_confirmed:
 		return
-	if slot_substate in [1, 2] and context.modal_state not in [2, 3, 4]:
+	if slot_substate in [1, 2] and context.modal_state != 4:
 		return
 	if slot_substate == 1:
 		if key == TouchCode.Key.OK:
