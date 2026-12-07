@@ -243,8 +243,9 @@ static func member_passive_slots(member: Dictionary) -> Array:
 
 
 ## 存档成员和各类战斗共用同一组 Ball_stdSet 参数；强化等级独立于普通等级和觉醒档。
-static func member_constructor_arguments(args: Array, brain_current: int) -> Array:
-	return [args[0], args[1], -1, brain_current, 0, args[2], 0, 0, args[3], -1]
+static func member_constructor_arguments(member: Dictionary) -> Array:
+	var args: Array = member["nativeArguments"]
+	return [args[0], args[1], -1, int(member["brainCurrent"]), 0, args[2], 0, 0, args[3], -1]
 
 
 static func passive_slot_table(args: Array, slots: Array) -> Array:

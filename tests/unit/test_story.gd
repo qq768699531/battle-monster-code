@@ -431,6 +431,13 @@ func test_party_healing_uses_passive_hp_and_sp_limits() -> void:
 	assert_true(story._party._heal_party(100, 100))
 	assert_eq([story.progress.monsters[0].hp, story.progress.monsters[0].sp],
 		[expected.max_hp, expected.max_sp], "剧情回复使用带被动的上限")
+	var legacy := story.progress.duplicate(true)
+	legacy.monsters[0].erase("brainCurrent")
+	var old_details := Menu.native_member_details(legacy, provider.gameplay, 0)
+	var initial := Battle.make_ball(provider.gameplay, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1],
+		0, legacy.monsters[0].passiveSlots)
+	assert_eq(old_details.ball.stats, initial.stats, "旧记录按原生初值计算")
+	assert_false(legacy.monsters[0].has("brainCurrent"), "查看旧记录不修改存档")
 	story.dispose()
 
 

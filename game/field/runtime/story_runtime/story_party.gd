@@ -171,13 +171,12 @@ func _heal_party(hp_percent: int, sp_percent: int) -> bool:
 		return false
 	for index: int in _party_indices():
 		var member: Dictionary = _story.progress["monsters"][index]
-		var args: Array = member["nativeArguments"]
 		var nickname: Variant = member.get("nickname")
 		if not nickname is int or nickname < 0:
 			push_error("原队员 %d 缺少个体性格，无法计算上限" % index)
 			return false
 		var ball: Dictionary = _story._battle.make_ball(catalog,
-			Battle.member_constructor_arguments(args, int(member["brainCurrent"])), nickname,
+			Battle.member_constructor_arguments(member), nickname,
 			Battle.member_passive_slots(member))
 		var max_hp := int(ball.max_hp)
 		var max_sp := int(ball.max_sp)
