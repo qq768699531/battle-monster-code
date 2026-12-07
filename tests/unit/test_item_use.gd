@@ -752,7 +752,6 @@ func test_supplement_text_uses_active_translation() -> void:
 	var previous_locale := TranslationServer.get_locale()
 	var translation := Translation.new()
 	translation.locale = "en"
-	translation.add_message("game/item:auto_experience_description", "Automatic bonus")
 	translation.add_message("game/item:hero_level_description", "Hero experience")
 	translation.add_message("game/item:monster_level_description", "Monster experience")
 	translation.add_message("game/item:rank_level_description", "Rank")
@@ -762,8 +761,9 @@ func test_supplement_text_uses_active_translation() -> void:
 	translation.add_message("game/item:hero_level_max", "Hero level maximum")
 	TranslationServer.add_translation(translation)
 	TranslationServer.set_locale("en")
-	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 17), Callable()),
-		"Automatic bonus", "绿色说明使用当前语言")
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 17),
+		func(_id: int) -> String: return "Automatic 100%% experience"),
+		"Automatic 100% experience", "绿色说明使用原版记录并还原百分号")
 	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 24), Callable()),
 		"Hero experience", "橙色说明使用当前语言")
 	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 25), Callable()),

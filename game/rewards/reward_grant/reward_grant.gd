@@ -33,7 +33,8 @@ static func experience(progress: Dictionary, amount: int, emit := Callable()) ->
 	announce(_effect(InventoryRules.Pseudo.GROUP_23, amount), emit)
 
 
-## 返回空串表示已入包；失败时不修改存档，也不发送提示。
+## `Item_stdAddEx` 的绿色补充剂入手即永久生效，不占背包，也不触发物品任务清点。
+## 返回空串表示已入账；失败时不修改存档，也不发送提示。
 static func item(progress: Dictionary, item_id: int, quantity: int,
 		record: ItemDefinition, emit := Callable()) -> String:
 	var type := ItemKind.kind_of(item_id)
@@ -41,6 +42,13 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 	if item_id < 0 or quantity <= 0 or record == null or \
 			record.type != type or record.index != index:
 		return "原物品目录缺少 %d:%d" % [type, index]
+	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.AUTO_EXPERIENCE_INDEX:
+		var parameter: Variant = progress.get("parameter")
+		if not parameter is Dictionary:
+			return "获得绿色补充剂失败：存档参数无效"
+		parameter[StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY] = true
+		announce({"kind": "auto-experience-obtained"}, emit)
+		return ""
 	var bag := InventoryRules.bag_of(type, index)
 	if bag < 0 or not progress.get("inventory") is Dictionary:
 		return "原物品类型 %d 没有可用背包" % type
@@ -107,6 +115,9 @@ static func announce(effect: Dictionary, emit: Callable = Callable()) -> void:
 
 static func present_effects(effects: Array) -> void:
 	for effect: Dictionary in effects:
+		if effect.get("kind") == "auto-experience-obtained":
+			MessageStack.say("#C5" + AssetCatalog.text_message(Msg.SOURCE, 452).replace("%%", "%"))
+			continue
 		if effect.get("kind") == "quest-progress":
 			QuestNotice.present_progress(effect)
 			continue

@@ -68,8 +68,8 @@ func _on_offer_activated(_index: int) -> void:
 		_confirm()
 
 
-## 确认这一格：原生 `Menu_Network_mKeyPressed` 组 1 的 −5 —— 先核 `Item_stdIsAdd`（放不下就只推
-## 「现在无法购买」），再 `Game_Cash_init(cash_tag, focus)` 开付款确认窗（标题 567「确认支付」，
+## 确认这一格：原生 `Menu_Network_mKeyPressed` 组 1 的 −5 —— 已拥有绿色权益时警告 135；
+## 其他商品先核 `Item_stdIsAdd`，再 `Game_Cash_init(cash_tag, focus)` 开付款确认窗（标题 567，
 ## 正文现金档 568、其余 570，光标初值 1 = 「否」）。
 func _confirm() -> void:
 	if $Confirm.visible:
@@ -79,8 +79,16 @@ func _confirm() -> void:
 		return
 	var offer: Dictionary = _offers[host.selected_network_index]
 	if not host.Menu.can_buy_network_offer(host.story_progress, offer):
-		host.notice = host._menu_text(Msg.Id.NET_CANNOT_BUY)
-		host._render_content()
+		var owned_green: bool = int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
+			ItemEffect.AUTO_EXPERIENCE_INDEX) and \
+			host.story_progress.get("parameter", {}).get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true
+		if owned_green:
+			$Confirm.present_message(host._menu_text(Msg.Id.WARNING_CANNOT_BUY))
+			$Confirm.show()
+			$Confirm.open_window()
+		else:
+			host.notice = host._menu_text(Msg.Id.NET_CANNOT_BUY)
+			host._render_content()
 		return
 	_paying = offer
 	var body: String = host._menu_text(Msg.Id.NET_CONFIRM_BUY if int(offer.cash_tag) <= 3 \

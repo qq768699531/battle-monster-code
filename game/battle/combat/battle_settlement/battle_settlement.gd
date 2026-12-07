@@ -25,8 +25,7 @@ const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 ## 每只敌人 30% 掉一笔 `50 + 等级` 的金币（`rand() % 100 <= 29`）。
 const MONEY_CHANCE := 30
-## 原生自动战斗 `Battle_Menu_Auto` 把 `run_counter+25` 置 1，`Battle_Win_SetResult` 因此
-## `n20 -= 40`（msg.fxt:0「自动战斗时,获得60%的经验」）。
+## 原生 AUTO 开启时置 `run_counter+25`；未持有绿色权益时结算 `n20 -= 40`。
 const AUTO_EXPERIENCE_PENALTY := -40
 ## `Battle_Win_SetResult:180-181`：`standard_progress + 7 > 0` 时 `n20 = 20`——经验加成的
 ## 百分比与自动战斗的 −40、被动 24 直接代数相加，再走同一条 `v4 * n20 / 100 + v4`。
@@ -208,7 +207,7 @@ func _build_mastery_experience(combat: RefCounted, result_experience: int) -> vo
 
 
 ## 原生 `v58 = Σ 80 × 等级`（强化=`feel_state_code == 3` 时翻倍），`v4 = v58 / 3`；
-## 再乘 `(100 + n20) / 100`，`n20` 来自自动战斗 -40、在场队员的被动 24（经验增加）
+## 再乘 `(100 + n20) / 100`，`n20` 来自自动战斗惩罚、在场队员的被动 24（经验增加）
 ## 与经验加成窗口的 +20（`Battle_Win_SetResult:180-181`）。
 static func _base_experience(combat: RefCounted, auto_battle: bool,
 		parameter: Variant = {}) -> int:
@@ -227,10 +226,7 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 	elif combat.kind == Battle.Kind.FRIENDLY:
 		total = int(total / 4)
 	var base := int(total / 3)
-	var bonus := AUTO_EXPERIENCE_PENALTY if auto_battle else 0
-	if auto_battle and parameter is Dictionary and \
-			parameter.get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
-		bonus += StoryRuntime.AUTO_EXPERIENCE_BONUS_PERCENT
+	var bonus := auto_experience_penalty(parameter) if auto_battle else 0
 	if StoryRuntime.exp_bonus_remaining(parameter) > 0:
 		bonus += EXP_BONUS_PERCENT
 	for slot in range(3, combat.balls.size()):
@@ -239,6 +235,13 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 			continue
 		bonus += int(_passive(ball, 24))
 	return int(base * bonus / 100) + base
+
+
+## 提示与结算共用同一权益判定；绿色补充剂无期限或消耗计数。
+static func auto_experience_penalty(parameter: Variant) -> int:
+	if parameter is Dictionary and parameter.get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+		return 0
+	return AUTO_EXPERIENCE_PENALTY
 
 
 static func _passive(ball: Dictionary, effect: int) -> int:

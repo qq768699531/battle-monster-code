@@ -50,6 +50,8 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 	if not failure.is_empty():
 		_inventory_block(failure, blocking)
 		return false
+	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) == ItemEffect.AUTO_EXPERIENCE_INDEX:
+		return true
 	# 原生 `Item_stdAddEx@0x85BE4:77-78`：入袋后先 `Qst_stdCHECK(2, 道具号)`（素材袋清点），
 	# 再 `Evt_stdCHECK(3, 道具号)`（当前事件步的「持有数量」条件）。
 	_story._quests._check_material_quest(item_id)
@@ -241,7 +243,7 @@ func gather_item(item_id: int, quantity: int) -> Dictionary:
 
 ## NET 商店的一单购买（原生 `Menu_Network_mKeyPressed` 组 1 的 −5 → `Game_Cash_*`）：
 ## 原生付款走 `JB_sysPurchase` 的应用内付费，本工程没有可接的渠道，确认后按成功处理。
-## 入包走与其它入手同一条 `_add_inventory_item`，所以效果流照常推 `item-obtained`（fxt 415），
+## 入手走与其它来源同一条 `_add_inventory_item`，绿色补充剂直接激活永久权益，
 ## 野外会照标准入手栈消息处理。返回空串表示成功，否则是给页面显示的拒绝原因。
 func network_buy_item(item_id: int, quantity: int) -> String:
 	if _story._disposed or _story.progress.is_empty() or false:

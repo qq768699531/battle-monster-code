@@ -112,7 +112,7 @@ const BRAIN_BOOSTED := 99
 const ABILITY_RECOVERY_INDEX := 15
 ## 第 7 组 16「专家的印章」：扣一件后开原生 `CHARACTER_SELECT_17` 流派选择页；返回码 27。
 const MASTERY_CHANGE_INDEX := 16
-## 原版绿色道具的使用分支没有效果；本项目扩展为永久自动战斗经验加成。
+## 原版绿色道具入手即生效；使用分支仅兼容旧版误入背包的存档。
 const AUTO_EXPERIENCE_INDEX := 17
 ## 本项目扩展的成长道具与天赋咒语书。
 const HERO_LEVEL_INDEX := 24

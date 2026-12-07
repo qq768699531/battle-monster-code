@@ -3,7 +3,6 @@
 [resource]
 messages = {
 [&"", &"game/startup:remake_support"]: [&"由Vorga进行重置\n为您奉献"],
-[&"", &"game/item:auto_experience_description"]: [&"永久提高自动战斗经验40%。"],
 [&"", &"game/item:monster_level_description"]: [&"选择一只精灵，获得升至下一等级所需的经验值。"],
 [&"", &"game/item:hero_level_description"]: [&"主人公获得升至下一等级所需的经验值。"],
 [&"", &"game/item:rank_level_description"]: [&"主人公的RANK提升一级。"],
