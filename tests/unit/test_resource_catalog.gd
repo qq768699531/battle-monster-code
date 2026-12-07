@@ -539,3 +539,15 @@ func test_world_rejects_invalid_npc_record_fields() -> void:
 	assert_null(world.npc_bindings(), "无效的内容记录不会被当成合法 NPC")
 	assert_true(world.last_error.begins_with("NPC 绑定记录字段不合法"), "明确报告无效字段")
 	catalog.free()
+
+
+func test_world_rejects_invalid_npc_animation_behavior() -> void:
+	var catalog := FixtureNpcCatalog.new()
+	var record := NpcDefinition.new()
+	record.animation_next = {105: 0}
+	catalog.npc_definitions.append(record)
+	var world := WorldResources.new()
+	world._assets = catalog
+	assert_null(world.npc_bindings(), "无效的动画结束行为不能载入")
+	assert_true(world.last_error.begins_with("NPC 动画结束行为不合法"), "明确报告无效行为")
+	catalog.free()

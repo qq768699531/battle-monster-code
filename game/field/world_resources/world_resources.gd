@@ -147,12 +147,18 @@ func npc_bindings() -> Variant:
 		var sprite_id: Variant = record.get("field_sprite_id")
 		var interaction: Variant = record.get("interaction_code")
 		var movement_gate: Variant = record.get("idle_movement_gate")
+		var animation_next: Variant = record.get("animation_next")
 		# 记录号必须从 0 连续：贴图与说话人名字都按这个序号索引。
-		if not id is int or not sprite_id is int or not interaction is int or not movement_gate is int:
+		if not id is int or not sprite_id is int or not interaction is int or not movement_gate is int \
+				or not animation_next is Dictionary:
 			return _fail("NPC 绑定记录字段不合法：%s" % record.resource_path)
 		if id != records.size() or sprite_id < 0 or sprite_id > 255 or interaction < 0 or \
 				interaction > 255 or movement_gate < 0 or movement_gate > 255:
 			return _fail("NPC 绑定记录不合法：id %d" % id)
+		for action: Variant in animation_next:
+			var next: Variant = animation_next[action]
+			if not action is int or action < 0 or not next is int or next == 0 or next < -3:
+				return _fail("NPC 动画结束行为不合法：id %d" % id)
 		var name: Variant = names.get(id)
 		records.append({
 			"record_index": id,
@@ -161,6 +167,7 @@ func npc_bindings() -> Variant:
 			"field_sprite_id": sprite_id,
 			"interaction_code": interaction,
 			"idle_movement_gate": movement_gate,
+			"animation_next": animation_next.duplicate(),
 		})
 	return records
 

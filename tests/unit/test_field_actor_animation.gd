@@ -8,10 +8,17 @@ extends "res://tests/unit/gut_case.gd"
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 
 
 class Provider extends RefCounted:
 	pass
+
+
+func _npc_bindings() -> Array:
+	var world := WorldResources.new()
+	world._assets = AssetCatalog
+	return world.npc_bindings()
 
 
 func test_unchanged_and_horizontal_sync_do_not_reorder_feet() -> void:
@@ -84,6 +91,7 @@ func test_static_map_object_still_completes_its_one_shot_reaction() -> void:
 ## 表逐条对上反编译（`Field_Npc06_procNext` 的 case 用字符常量：'h'=104、'i'=105、'l'=108、
 ## 'n'=110、'q'=113、's'=115）。
 func test_npc_special_callbacks_match_pseudocode() -> void:
+	var bindings := _npc_bindings()
 	var expected := {
 		2: {105: 106, 110: FieldActors.NEXT_IDLE},
 		3: {105: 106, 107: FieldActors.NEXT_IDLE},
@@ -95,34 +103,56 @@ func test_npc_special_callbacks_match_pseudocode() -> void:
 	}
 	for record_id: int in expected:
 		for action: int in expected[record_id]:
-			assert_eq(FieldActors.npc_next_action(record_id, action), int(expected[record_id][action]),
+			assert_eq(FieldActors.npc_next_action(bindings[record_id], action), int(expected[record_id][action]),
 				"NPC %d 的动作 %d 末帧回调" % [record_id, action])
 
 
 ## 没有专用回调的动作（含所有「下一段」之后的动作）按通用 `Field_Npc_procNext` 重播。
 func test_unregistered_actions_fall_back_to_repeat() -> void:
-	assert_eq(FieldActors.npc_next_action(6, 106), 0, "106 是 105 的下一段，自身没有回调")
-	assert_eq(FieldActors.npc_next_action(6, 111), 0, "111 是 110 的下一段")
-	assert_eq(FieldActors.npc_next_action(6, 112), 0, "112 没有专用回调")
-	assert_eq(FieldActors.npc_next_action(4, 104), 0, "4 号 NPC 没有专用回调")
-	assert_eq(FieldActors.npc_next_action(0, 104), 0, "主角没有 NPC 回调")
+	var bindings := _npc_bindings()
+	assert_eq(FieldActors.npc_next_action(bindings[6], 106), 0, "106 是 105 的下一段，自身没有回调")
+	assert_eq(FieldActors.npc_next_action(bindings[6], 111), 0, "111 是 110 的下一段")
+	assert_eq(FieldActors.npc_next_action(bindings[6], 112), 0, "112 没有专用回调")
+	assert_eq(FieldActors.npc_next_action(bindings[4], 104), 0, "4 号 NPC 没有专用回调")
+	assert_eq(FieldActors.npc_next_action({}, 104), 0, "主角没有 NPC 回调")
 
 
 ## 该不该循环：小丑的 104／113 回待机、105／110 接下一段，都必须「只播一遍」；
 ## 其余剧情动作（106／111／112）与 RESTART（1）都循环，HOLD（2）停末帧。
 func test_one_shot_actions_do_not_repeat() -> void:
+	var clown: Dictionary = _npc_bindings()[6]
 	for action: int in [104, 105, 108, 110, 113]:
-		var next := FieldActors.npc_next_action(6, action)
+		var next := FieldActors.npc_next_action(clown, action)
 		assert_true(not FieldActors.animation_repeats(next, Story.AnimationEndMode.CALLBACK_OR_RESTART),
 			"小丑动作 %d 播一遍就交给回调" % action)
 	for action: int in [106, 111, 112]:
 		assert_true(FieldActors.animation_repeats(
-			FieldActors.npc_next_action(6, action), Story.AnimationEndMode.CALLBACK_OR_RESTART),
+			FieldActors.npc_next_action(clown, action), Story.AnimationEndMode.CALLBACK_OR_RESTART),
 			"小丑动作 %d 没有回调，按通用规则重播" % action)
 	assert_true(FieldActors.animation_repeats(0, Story.AnimationEndMode.RESTART),
 		"RESTART 模式不查回调，直接重播")
 	assert_true(not FieldActors.animation_repeats(0, Story.AnimationEndMode.HOLD_LAST_FRAME),
 		"HOLD_LAST_FRAME 停末帧")
+
+
+func test_npc_animation_behavior_follows_content_binding() -> void:
+	var bindings := _npc_bindings()
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actor := {"id": 6, "x": 10.0, "y": 10.0, "action": 105, "direction": 32}
+	bindings[6].animation_next[105] = 110
+	field.sync([actor], bindings)
+	field._on_body_animation_finished(6)
+	field.advance(0.0, false)
+	assert_eq(actor.action, 110, "动画结束后使用 NPC 内容定义的下一动作")
+	assert_eq(FieldActors.npc_next_action(_npc_bindings()[6], 105), 106, "修改绑定不会污染内容缓存")
+	actor.action = 105
+	actor.animationEndMode = Story.AnimationEndMode.RESTART
+	field.sync([actor], bindings)
+	field._on_body_animation_finished(6)
+	field.advance(0.0, false)
+	assert_eq(actor.action, 105, "RESTART 模式不应用 NPC 专用行为")
 
 
 

@@ -7,3 +7,4 @@ script = ExtResource("1_object")
 id = 6
 field_sprite_id = 6
 idle_movement_gate = 1
+animation_next = {104: -1, 105: 106, 108: 109, 110: 111, 113: -1, 115: -3}

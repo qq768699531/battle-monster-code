@@ -43,25 +43,10 @@ const HERO_ACTION_BASES := {0: 0, 1: 3, 6: 3, 2: 6, 3: 9, 4: 12, 10: 25, 11: 24}
 ## 场景帧距就是原生帧距（`FramePacing.NATIVE_FRAME_SECONDS`，50 ms/帧），所以播放倍率恒 1；
 ## 采集命中帧与物件受击反应读的都是 `metadata/frame_index`，不按动作号补偿。
 
-## 原生 `ObjLink.callbacks` 的 `next_animation_callback_address`：只有下面这 6 个 NPC 注册了
-## 专用回调，其余走通用 `Field_Npc_procNext`（剧情动作 100..199 在末帧重播）。`Object_procNEXT`
-## 只在 `animation_end_mode == 0`（CALLBACK_OR_RESTART）时问回调；1（RESTART）直接重播、
-## 2（HOLD_LAST_FRAME）停末帧，两者都不查这张表。
-## 键是 NPC 记录号（= actor id），值是末帧之后做什么：正数换该动作号（接下一段），
-## `NEXT_IDLE` 回待机 0，`NEXT_HOLD` 停末帧（`Field_Npc07_procNext` 的 105 直接写
-## `frame_index = frame_count - 1`），`NEXT_REMOVE` 是 `Object_objRemove`。
-## 出处：`Field_Npc02/03/05/06/07/09_procNext`。
+## NPC 定义的 animation_next 描述原生专用末帧回调；仅 CALLBACK_OR_RESTART 模式读取。
 const NEXT_IDLE := -1
 const NEXT_HOLD := -2
 const NEXT_REMOVE := -3
-const NPC_NEXT_CALLBACKS := {
-	2: {105: 106, 110: NEXT_IDLE},
-	3: {105: 106, 107: NEXT_IDLE},
-	5: {104: 105, 106: 107},
-	6: {104: NEXT_IDLE, 105: 106, 108: 109, 110: 111, 113: NEXT_IDLE, 115: NEXT_REMOVE},
-	7: {104: 104, 105: NEXT_HOLD},
-	9: {104: NEXT_IDLE, 105: NEXT_IDLE, 106: NEXT_REMOVE},
-}
 
 
 var _catalog: Object
@@ -77,7 +62,7 @@ var _facing_id := -1
 ## 最近一次 `sync()` 的入参：末帧回调要在 `advance()` 里重摆姿态，只能靠这份副本。
 var _synced_actors: Array = []
 var _bindings: Array = []
-## 已播完、等 `advance()` 接手的专用末帧回调（actor id → NPC_NEXT_CALLBACKS 的值）。
+## 已播完、等 `advance()` 接手的专用末帧回调（actor id → animation_next 的值）。
 var _pending_next: Dictionary = {}
 var _feet_dirty := false
 
@@ -531,8 +516,10 @@ func sync(actors: Array, bindings: Array = []) -> void:
 		var view: Dictionary = _actor_view(id)
 		view["actor"] = actor
 		view["name_text"] = ""
+		var npc_binding: Dictionary = {}
 		for binding: Dictionary in bindings:
 			if int(binding.get("record_index", -1)) == id:
+				npc_binding = binding
 				var prompt_name: Variant = binding.get("name_text")
 				if prompt_name is String and not prompt_name.is_empty():
 					view["name_text"] = prompt_name
@@ -542,9 +529,9 @@ func sync(actors: Array, bindings: Array = []) -> void:
 		var end_mode := int(actor.get("animationEndMode",
 			StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
 		var next := 0
-		if end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
-			next = npc_next_action(id, int(actor.get("action", 0)))
-		var request := [art, actor.get("action", 0), end_mode]
+		if id > 0 and id < 1000 and end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
+			next = npc_next_action(npc_binding, int(actor.get("action", 0)))
+		var request := [art, actor.get("action", 0), end_mode, next]
 		if view.get("body_request") != request:
 			var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
 				and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
@@ -685,8 +672,9 @@ func restart_hero_action() -> bool:
 
 
 ## 该动作的专用末帧回调（0 = 没有，按通用 `Field_Npc_procNext` 重播）。
-static func npc_next_action(actor_id: int, action: int) -> int:
-	return int(NPC_NEXT_CALLBACKS.get(actor_id, {}).get(action, 0))
+static func npc_next_action(binding: Dictionary, action: int) -> int:
+	var actions: Dictionary = binding.get("animation_next", {})
+	return int(actions.get(action, 0))
 
 
 ## 片段该不该循环：停末帧、以及「播一遍后由回调接手」都不循环，其余（含 RESTART）循环。

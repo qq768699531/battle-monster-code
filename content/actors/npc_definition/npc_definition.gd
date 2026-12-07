@@ -10,3 +10,6 @@ class_name NpcDefinition
 @export var field_sprite_id: int
 @export var interaction_code: int
 @export var idle_movement_gate: int
+## 动作结束后的专用行为：正数为下一动作，-1 回待机，-2 停末帧，-3 移除；未列出的动作重播。
+## 原版记录见各 NPC 的 `Field_NpcXX_procNext`，只在 CALLBACK_OR_RESTART 模式生效。
+@export var animation_next: Dictionary[int, int] = {}
