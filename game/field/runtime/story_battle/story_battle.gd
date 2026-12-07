@@ -2,6 +2,7 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleSettlementModel = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 
 ## 注入剧情运行时的游戏战斗适配器：建球、开战、结算、掉落入包、战后触发器。
 ## 链路：opcode 33 → `_start_battle()` 发 `battle` 效果 → 结果窗口打开后奖励入账 →
@@ -165,7 +166,7 @@ func _start_battle(id: int) -> bool:
 			member_slots = Battle.member_passive_slots(
 				_story.progress["monsters"][_story._battle_order[index - 3]])
 		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots)
-		if not BattleSpeciesTable.has(int(ball["species"])) or not \
+		if not BattleActionProfile.has(int(ball["species"])) or not \
 				ball["passives"].all(func(_n: Variant) -> bool: return _n is int):
 			push_error("原脚本战斗 %d 的物种 %d 缺少动作分段" % [id, int(ball["species"])])
 			return false

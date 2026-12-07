@@ -309,8 +309,9 @@ func test_converted_manifest_preserves_all_gameplay_species() -> void:
 	assert_not_null(gameplay)
 	if gameplay != null:
 		assert_eq(gameplay.monsters.size(), 132)
-		var profiles: BattleSpeciesTable = load(AssetCatalog.battle_species_file)
 		for definition: MonsterDefinition in gameplay.monsters:
+			assert_false(definition.battle_profile.is_empty(),
+				"物种 %d 的战斗配置保存在物种定义中" % definition.id)
 			if definition.id in [0, 17, 106]:
 				var old: MonsterDefinition = load(
 					"res://content/monsters/mon2/m_b_%03d_1/m_b_%03d_1.tres" % [definition.id, definition.id])
@@ -323,10 +324,6 @@ func test_converted_manifest_preserves_all_gameplay_species() -> void:
 			if definition.id == 106:
 				assert_eq(profile.animation_actions, {"21": 4, "22": 4, "23": 6})
 				assert_eq(profile.draw["6"].size(), 7)
-				profile.erase("animation_actions")
-				profile.draw = profiles.species[106].draw
-			assert_eq(profile, profiles.species[definition.id],
-				"物种 %d 保留原版战斗事件" % definition.id)
 	catalog.free()
 
 

@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
 const BattleSettlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
@@ -1089,11 +1090,11 @@ func test_legacy_suite() -> void:
 	reflecting.balls[0].passives[Battle.REFLECT_SKILL_6_PASSIVE] = 0
 	reflecting.balls[0].passives[Battle.REFLECT_SKILL_18_PASSIVE] = 100
 	assert_eq([int(reflecting._skill_status_hit(3, 0, 6, 6).target),
-		int(reflecting._skill_status_hit(3, 0, 25, BattleSpeciesTable.SKILL_CODE_UNRECORDED).target)],
+		int(reflecting._skill_status_hit(3, 0, 25, BattleActionProfile.SKILL_CODE_UNRECORDED).target)],
 		[0, 0], "without the matching passive, or without a recorded skill code, nothing rebounds")
-	assert_eq([BattleSpeciesTable.skill_code(BattleSpeciesTable.segments(90, true)[0]["hits"][0]),
-		BattleSpeciesTable.skill_code({})],
-		[6, BattleSpeciesTable.SKILL_CODE_UNRECORDED],
+	assert_eq([BattleActionProfile.skill_code(BattleActionProfile.segments(90, true)[0]["hits"][0]),
+		BattleActionProfile.skill_code({})],
+		[6, BattleActionProfile.SKILL_CODE_UNRECORDED],
 		"the export carries the native n0x31 skill code and reports the missing one")
 	# 技能码 6 的技能整支不兑现伤害：`Battle_Skill_init` 只把池子预算进 `PINFO`，兑现只发生在
 	# `Param_dmg2SKILL` 的 `LABEL_20`／`LABEL_21`，`case 6` 附完状态就 `break`。
@@ -1483,8 +1484,6 @@ func test_awakened_profile_changes_skill_targets_and_segments() -> void:
 	var segment := {"animation": 14, "hits": [], "clones": []}
 	monster.awakened_data = {"battle_profile": {"attack": [segment], "skill": [segment],
 		"status": 0, "skill_target_flags": 34}}
-	var original_path: String = AssetCatalog.battle_species_file
-	AssetCatalog.battle_species_file = "res://tests/unit/battle_species_override.tres"
 	var awakened := Battle.make_ball(CATALOG, [0, 60, -1, 0, 0, 1, 0, 0, -1, -1], 1)
 	var battle = Battle.new([_ball(93, 41), {}, {}], [awakened, _ball(49, 60), {}],
 		func(_limit: int) -> int: return 0)
@@ -1496,8 +1495,7 @@ func test_awakened_profile_changes_skill_targets_and_segments() -> void:
 	if response.ok:
 		assert_eq(response.steps[0].action, AniAction.Clip.ATTACK, "播放觉醒形态的分段")
 	monster.awakened_data = original
-	AssetCatalog.battle_species_file = original_path
-	BattleSpeciesTable.has(0)
+	BattleActionProfile.has(0)
 
 
 func _ball(species: int, level: int, equipment: int = -1) -> Dictionary:
@@ -1613,7 +1611,7 @@ func test_parallel_clones_hit_each_enemy_once_per_frame() -> void:
 	assert_eq(hit_counts, [2, 2, 2], "本体和分身每次命中各自的目标")
 	assert_eq(cloned_targets, [1, 2], "第一目标由本体处理，其余由分身处理")
 	assert_true(effect_seen, "原生动作 23 应映射到 ANI 动作 6")
-	var frames := BattleSpeciesTable.draw_animation_frames(106, AniAction.Clip.CLONE_B)
+	var frames := BattleActionProfile.draw_animation_frames(106, AniAction.Clip.CLONE_B)
 	assert_eq(frames["0"][0].height, 3, "分身的首帧携带原生光柱")
 
 

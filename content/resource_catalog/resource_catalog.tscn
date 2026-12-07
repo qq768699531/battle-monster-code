@@ -62,7 +62,6 @@ sprite_index_provider = ExtResource("8_sprite_index")
 item_icon_sprite_prefix = "common/ui_item/frame-"
 sprite_origins = ExtResource("10_sprite_origins")
 npc_dialogue_provider = ExtResource("9_npc_dialogue")
-battle_species_file = "res://content/gameplay_tables/battle-species.tres"
 battle_drop_tables = ExtResource("11_battle_drops")
 encounter_weights = ExtResource("12_encounter_weights")
 wild_skill_tables = ExtResource("13_wild_skills")

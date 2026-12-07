@@ -201,9 +201,8 @@ static func passive_id_of(ball: Dictionary) -> int:
 	return int(ball.native_arguments[ARGUMENT_PASSIVE_ID])
 
 
-## 每个物种的动作分段（`animation_id` 序列、命中帧、分身）来自
-## `content\gameplay_tables\battle-species.tres`，由 `script\export_battle_species.py` 从
-## `Battle_Monster_00NN_procCurr`／`_procNext`／`_procSkill` 导出；模型这边不再按物种写死。
+## 每个物种的动作分段（`animation_id` 序列、命中帧、分身）来自其
+## `MonsterDefinition.battle_profile`；模型这边不按物种写死。
 
 var balls: Array[Dictionary] = []
 ## 捕获移除战斗对象，但原生敌方记录仍供胜利结算使用。
@@ -604,7 +603,7 @@ func targets() -> Array[int]:
 ## `Battle_Target_init` 用目标标志选敌／友，诱惑会交换阵营；友方列表始终包含行动者。
 func action_targets(action: String) -> Array[int]:
 	var flags := BattleActionProfile.skill_target_flags(int(balls[actor]["species"]), is_awakened(balls[actor])) \
-		if action == "skill" else BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
+		if action == "skill" else BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
 	var friendly := (flags & 0x1f) == 2
 	var charmed: bool = balls[actor].get("statuses", {}).has(StatusEffect.Code.CHARM)
 	var output: Array[int] = []
@@ -952,7 +951,7 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	var portion := int(remaining * percent / 100)
 	pool[target_index] = remaining - portion
 	# 原生 `Param_dmgBASIC1` 只在满命中（`n100 == 100`）且本次伤害 > 0 时抽查被动附状态；
-	# 技能的附加状态来自物种的 `_procSkill`（`battle-species.tres`），不走这一条。
+	# 技能的附加状态来自物种定义中的 `_procSkill` 返回值，不走这一条。
 	var activated: Array[int] = []
 	if not skill and percent == 100:
 		activated = _passive_status(attacker_index, target_index, portion)
@@ -1552,7 +1551,7 @@ func _frame_count_error(species: int, action_index: int) -> String:
 ## form 非 0，冲刺位移是**本帧单独的一项** `dash * (n + k)`，不是逐帧累加的和
 ## （累加会把 16／32 放大成几百像素，怪物整只飞出画面）。
 ## `(n + 1)`／`~n` 是 k = +1、`x -= dash * n` 是 k = 0、`(n - 1)`／`(1 - n)` 是 k = −1、
-## `(n + 2)` 是 k = +2；`dash` 与 k 来自 `battle-species.tres` 的 `dash`／`dash_addend`。
+## `(n + 2)` 是 k = +2；`dash` 与 k 来自物种定义的 `battle_profile`。
 ## 我方（`direction == 1`）朝敌方是 −x，敌方朝我方是 +x。
 static func dash_offset(direction: int, step: int, dash: int, addend: int) -> float:
 	if dash <= 0:
@@ -1577,12 +1576,12 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 	var plan: Array = []
 	var offset := 0
 	for segment: Dictionary in segments:
-		var clip := BattleSpeciesTable.animation_action(animation_species, int(segment["animation"]), awakened)
+		var clip := BattleActionProfile.animation_action(animation_species, int(segment["animation"]), awakened)
 		var count := _frame_count(frame_counts, animation_species, clip)
 		if count <= 0:
 			return _frame_count_error(animation_species, clip)
 		for clone: Dictionary in segment["clones"]:
-			var clone_clip := BattleSpeciesTable.animation_action(animation_species, int(clone["animation"]), awakened)
+			var clone_clip := BattleActionProfile.animation_action(animation_species, int(clone["animation"]), awakened)
 			var frames := _frame_count(frame_counts, animation_species, clone_clip)
 			if frames <= 0:
 				return _frame_count_error(animation_species, clone_clip)
@@ -1673,7 +1672,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var clones: Array = []
 	if action != "guard" and content_hits == null:
 		for segment: Dictionary in segments:
-			var clip := BattleSpeciesTable.animation_action(animation_species, int(segment["animation"]), awakened)
+			var clip := BattleActionProfile.animation_action(animation_species, int(segment["animation"]), awakened)
 			var count := _frame_count(frame_counts, animation_species, clip)
 			if count <= 0:
 				return {"ok": false, "error": _frame_count_error(species, clip)}
@@ -1702,7 +1701,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var hits_all := _hits_all(segments if content_hits == null else [{"hits": content_hits}]) \
 		or (content_hits != null and content_clones_all)
 	var target_flags := BattleActionProfile.skill_target_flags(species, awakened) if skill else \
-		BattleSpeciesTable.DEFAULT_SKILL_TARGET_FLAGS
+		BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
 	var target_all := skill and (target_flags & 0x60) == 0x40
 	if target_all:
 		for segment: Dictionary in segments:
@@ -1806,7 +1805,7 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 	for hit: Dictionary in pending_hits:
 		var recorded_skill_code := BattleActionProfile.skill_code(hit) if skill else 0
 		var skill_code: int = context.status_code if recorded_skill_code == \
-			BattleSpeciesTable.SKILL_CODE_UNRECORDED else recorded_skill_code
+			BattleActionProfile.SKILL_CODE_UNRECORDED else recorded_skill_code
 		var hit_targets: Array = context.candidates if bool(hit["all"]) else [int(context.target)]
 		for hit_target: int in hit_targets:
 			var resolved: Array = []

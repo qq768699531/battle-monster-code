@@ -43,8 +43,6 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 @export var gameplay_table_files: Dictionary[String, String] = {}
 @export var monster_manifest: MonsterContentCatalog
 @export_dir var npc_definition_directory: String = ""
-## 物种战斗动作表由内容组装提供，由战斗侧按需加载。
-@export_file("*.tres") var battle_species_file: String = ""
 @export var battle_drop_tables: Resource
 @export var encounter_weights: Resource
 @export var wild_skill_tables: Resource

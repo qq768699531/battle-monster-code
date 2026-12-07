@@ -28,8 +28,8 @@
 - **`ext[539]` 不是「蓄力百分比」**：它是「本回合抢在所有人之前行动 + 指定目标」（`Battle_Ready_Set` 写、
   `Battle_Character_init` 当行动值权重、`Battle_Delay_Proc` 消费清零）。35／36 是「被打后立即反击」，
   不是缩放自己下一次攻击。
-- **`Battle_Monster_procSkill()` 的返回值就是技能码**（`Param_dmg2SKILL` 的 `n0x31`），`battle-species.tres` 老的
-  `status` 字段一直存的就是它；不要把它当成「缺失的数据」。
+- **`Battle_Monster_procSkill()` 的返回值就是技能码**（`Param_dmg2SKILL` 的 `n0x31`），
+  `MonsterDefinition.battle_profile.status` 存的就是它；不要把它当成「缺失的数据」。
 - 批量改写 CSV/大资源要写临时文件再原子替换。曾因「先截断再写」让并发的 Godot 进程读到半张表直接启动报错。
 - **容器重排是延后的**：`GridContainer` 这类容器在隐藏状态下加入场景时排序请求会被丢掉，`show()` 的同一帧里所有格子还叠在容器原点，一帧之后才散开。所以「打开窗口 → 立刻点某格」必须在取矩形前 `await get_tree().process_frame`（`test_battle_view` 道具网格 8 条失败就是点在叠起来的最上面那格 `Cell17` 上）；产品侧靠开窗动画掩盖这一帧，不需要额外补排序。
 - Godot 4 默认把 `.csv` 当翻译源（`csv_translation`，首列当 msgid、列头当语言）。若将来再引入数据 CSV，必须显式 `importer="keep"`，否则 `--import` 会生成一堆 `.translation` 副产物。
