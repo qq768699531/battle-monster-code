@@ -95,6 +95,12 @@ var _pause_objects := false
 ## 表达同一状态；它不进存档，重进游戏时 `initialize()` 按存档里的 `eventId` 重新判一次。
 var _step_index_idle := false
 
+## 剧情演出期间隐藏普通 NPC 靠近提示：首记录是等待触发，不算演出；
+## 剧情战可能已切到后继事件首记录，但战斗门未完成前仍属于同一演出。
+func presentation_active() -> bool:
+	return not _disposed and (int(progress["cursor"]) > STEP_INDEX_TRIGGER or \
+		_pending.get("kind") == "battle")
+
 ## 原生 MapData+46 的地图滤镜（0 无、1 灰、2 暗）。
 var _map_filter := 0
 

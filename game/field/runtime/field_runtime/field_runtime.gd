@@ -805,6 +805,7 @@ func _encounter_finished() -> void:
 ## 消费 Story 产出的场景效果（Evt_* 指令的结果），逐个落到视图上。
 ## 事件推进后的效果按顺序套用。
 func _drain_effects() -> void:
+	_sync_story_npc_prompt()
 	for effect: Dictionary in story.take_effects():
 		if false:
 			break
@@ -979,6 +980,7 @@ func _actor(id: int) -> Dictionary:
 
 
 func _sync_actors() -> void:
+	_sync_story_npc_prompt()
 	# Only explicit record-index bindings are accepted; resource IDs are not sprite IDs.
 	Wild.bind(story.progress.actors, story.map.info.get("monster_spawns", []), _assets)
 	_sync_quest_icons()
@@ -989,6 +991,12 @@ func _sync_actors() -> void:
 	if _followers_visible:
 		actors.append_array(Followers.sync(_followers, story.progress, _actor(0)))
 	_actors.sync(actors, story.map.info.get("npc_bindings", []))
+
+
+## 演出门与事件状态同帧同步；暂停、换图和剧情战交接不能恢复普通靠近提示。
+func _sync_story_npc_prompt() -> void:
+	if _actors != null:
+		_actors.set_story_presentation_active(_story_error or (story != null and story.presentation_active()))
 
 
 ## 跟随精灵可见性翻转时补一次 `_sync_actors()`：事件执行期间 `_advance_wild()` 整段跳过、
@@ -3652,6 +3660,7 @@ func _back_to_title() -> void:
 
 func _stop_story_on_error(detail: String) -> void:
 	_story_error = true
+	_sync_story_npc_prompt()
 	_clear_walk_input()
 	push_error(detail)
 	story_error_dialog.present_message("剧情无法继续\n" + detail + "\n无法继续；返回标题后请读取存档。")
@@ -3889,6 +3898,7 @@ func press(key: int) -> void:
 
 ## 把模型状态同步到视图；只在真正需要时重建，不改动编辑器里的固定布局。
 func _refresh() -> void:
+	_sync_story_npc_prompt()
 	if _story_error or _chat_view == null:
 		return
 	# 头顶与小地图的任务图标都读 actor 上的 `quest_status`（原生 `Qst_icoSET` 在任务页确认、
