@@ -674,17 +674,25 @@ func select_actor() -> void:
 			_tick_statuses(actor, 9)
 
 
-func auto_action() -> Dictionary:
+## 原生 `Battle_Menu_Auto`：诱惑、混乱和玩家的立即行动不等待手动指令。
+func forced_auto() -> bool:
 	var ball: Dictionary = balls[actor]
-	# 原生 `Battle_Menu_Auto`：槽 1（混乱）直接覆盖行动选择，`+20668` 只取 1 或 3
-	# （普攻或防御），不会选技能。
-	if ball.get("statuses", {}).has(StatusEffect.Code.CONFUSION):
+	return ball.statuses.has(StatusEffect.Code.CHARM) or \
+		ball.statuses.has(StatusEffect.Code.CONFUSION) or int(ball.priority) > 0
+
+
+## 原生 `Battle_Menu_Auto`：诱惑优先随机技能／普攻；否则混乱随机防御／普攻，
+## 玩家 AUTO 或立即行动直接普攻，敌方按技能条件随机选招。
+func auto_action(player_controlled := false) -> Dictionary:
+	var ball: Dictionary = balls[actor]
+	var charmed: bool = ball.statuses.has(StatusEffect.Code.CHARM)
+	if not charmed and ball.statuses.has(StatusEffect.Code.CONFUSION):
 		var confused_targets := action_targets("attack")
 		return {"action": "guard" if _roll(2) != 0 else "attack",
 			"target": confused_targets[_roll(confused_targets.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
-	var may_cast := skill_available(ball)
+	var may_cast := (not player_controlled or charmed) and skill_available(ball)
 	var action := "skill" if may_cast and _roll(2) != 0 else "attack"
 	var candidates := action_targets(action)
 	return {

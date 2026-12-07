@@ -1,7 +1,6 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 战斗页的操作权归属：手操选招只属于「玩家怪 + AUTO 关」这一手，敌方回合与 AUTO 期间的
-## 轮盘只是演出（原生 `Battle_Menu_Auto` 对 0–2 号对象恒 `return 1`）。
+## 战斗页的操作权归属：敌方、AUTO、强制状态及立即行动都不接受手操选招。
 ## 另外，各窗框借用的整屏布局载体必须是 IGNORE：窗层在树里排在触控面板之后，铺满整屏的
 ## Control 会把盖在下层的 OK／CLR／方向盘点击全吃掉（道具窗「点不到 OK 和 CLR」就是这条）。
 
@@ -68,12 +67,17 @@ class TargetSelectionView:
 
 	var executed := false
 	var executed_target := -1
+	var executed_action := ""
 
 	func _ready() -> void:
 		pass
 
-	func _run(_action: String, chosen_target: int) -> void:
+	func _exit_tree() -> void:
+		pass
+
+	func _run(action: String, chosen_target: int) -> void:
 		executed = true
+		executed_action = action
 		executed_target = chosen_target
 
 	func _clear_buttons() -> void:
@@ -214,6 +218,88 @@ func test_book_action_toggles_auto_in_battle() -> void:
 	page.press("Book")
 	assert_false(page.auto_mode)
 	page.free()
+
+
+func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	model.actor = 5
+	model.balls[5].sp = model.balls[5].max_sp
+	model.balls[2].hp = 0
+	assert_true(Battle.skill_available(model.balls[5]))
+	var page := TargetSelectionView.new()
+	var actions: Control = ActionsScene.instantiate()
+	page.add_child(actions)
+	page.add_child(BattleActionScene.instantiate())
+	for clock_name in ["PoisonPlayer", "ObjectFade"]:
+		var player := AnimationPlayer.new()
+		player.name = clock_name
+		page.add_child(player)
+	add_child_autofree(page)
+	page.battle = model
+	page.phase = "command"
+	page.auto_mode = true
+	page._auto_pending = true
+	actions.add_button(0, "攻击", Callable())
+	actions.add_button(1, "技能", Callable())
+	page._wheel_intro_finished()
+	page._command_finished()
+	assert_eq([page.executed_action, page.executed_target], ["attack", 1],
+		"AUTO 即使技能可用也只攻击存活的敌人")
+	page.phase = "command"
+	page._auto_pending = true
+	page.press("Book")
+	assert_false(page.auto_mode or page._auto_pending, "关闭 AUTO 后恢复手动操作")
+	page.executed = false
+	var wheel: AnimationPlayer = actions.get_node("Commands/Art/AnimationPlayer")
+	wheel.advance(0.35)
+	page._request_command("skill")
+	page._command_finished()
+	assert_eq([page.selected_action, page.phase], ["skill", "target"],
+		"关闭 AUTO 后仍可手动选择技能和目标")
+	model.actor = 0
+	model.balls[0].sp = model.balls[0].max_sp
+	page.phase = "command"
+	page.auto_mode = true
+	page._auto_pending = true
+	page._wheel_intro_finished()
+	assert_eq(page._auto_choice.action, "skill", "敌方 AI 不受玩家 AUTO 开关影响")
+
+
+func test_forced_status_remains_automatic_when_auto_is_off() -> void:
+	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	model.actor = 5
+	model.balls[5].sp = model.balls[5].max_sp
+	model.balls[5].statuses[StatusEffect.Code.CHARM] = {"stacks": 1, "remaining": 3}
+	model.balls[5].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
+	var page := TargetSelectionView.new()
+	var actions: Control = ActionsScene.instantiate()
+	page.add_child(actions)
+	page.add_child(BattleActionScene.instantiate())
+	for clock_name in ["PoisonPlayer", "ObjectFade"]:
+		var player := AnimationPlayer.new()
+		player.name = clock_name
+		page.add_child(player)
+	add_child_autofree(page)
+	page.battle = model
+	page.phase = "command"
+	page.auto_mode = true
+	page._auto_pending = true
+	page.press("Book")
+	assert_true(page._auto_pending and not page._manual_command(),
+		"关闭 AUTO 不取消诱惑的强制自动回合")
+	page._wheel_intro_finished()
+	var choice: Dictionary = page._auto_choice
+	assert_eq(choice.action, "skill", "诱惑优先于混乱，满足条件时随机释放技能")
+	assert_true(model.action_targets("skill").has(choice.target), "诱惑时技能目标仍须有效")
+	model.balls[5].statuses.erase(StatusEffect.Code.CHARM)
+	assert_true(not page._manual_command() and model.auto_action(true).action == "guard",
+		"混乱在 AUTO 关闭时仍强制选择普攻或防御")
+	model.balls[5].statuses.clear()
+	model.balls[5].priority = 100
+	assert_false(page._manual_command(), "立即行动也不等待手动输入")
+	assert_eq(model.auto_action(true).action, "attack", "立即行动直接选择普攻")
 
 
 func test_battle_shortcuts_use_the_touch_actions() -> void:
