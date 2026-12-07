@@ -536,9 +536,9 @@ func _next() -> void:
 		else:
 			_set_note("战斗结束 · 确认结果")
 			_button(200, "确认结果", _finish)
-	elif not battle.get_manual() or auto_mode:
+	elif not _manual_command():
 		# 原生 `Battle_Menu_mPaint` 子状态 0：轮盘先完整播入场（7 帧），末尾才 `Battle_Menu_Auto`。
-		# 所以 AUTO／敌方 AI 也先摆出轮盘，等入场动画结束后再选招，之后同样走
+		# 所以 AUTO／敌方 AI／强制自动回合也先摆出轮盘，等入场动画结束后再选招，之后同样走
 		# 接受（1–5）／退出（6–10）动画与淡出。
 		_auto_pending = true
 		_command_buttons()
@@ -644,7 +644,7 @@ func _wheel_intro_finished() -> void:
 	if battle == null or battle.result != null:
 		return
 	_auto_pending = false
-	_auto_choice = battle.auto_action(battle.get_manual() and auto_mode)
+	_auto_choice = battle.auto_action(battle.get_manual())
 	var action := String(_auto_choice.action)
 	_pending_command = action
 	phase = "command_exit"
@@ -702,11 +702,10 @@ func _sys_menu_closed() -> void:
 	_refresh_display()
 
 
-## 这一手是不是「玩家自己选招」：原生 `Battle_Menu_Auto` 对 0–2 号对象（敌方表）恒
-## `return 1`（自动出手），只有玩家怪且 `BattleData + 24`（AUTO）为 0 时才 `return 0`
-## 等玩家输入。所以敌方回合与 AUTO 期间的轮盘只是演出，手操输入不能替它出招。
+## 原生 `Battle_Menu_Auto`：敌方、AUTO、诱惑／混乱以及玩家立即行动均自动选招；
+## 只有玩家普通回合且 AUTO 关闭时等待手动输入。
 func _manual_command() -> bool:
-	return battle != null and battle.get_manual() and not auto_mode
+	return battle != null and battle.get_manual() and not auto_mode and not battle.forced_auto()
 
 
 func _touch_command(key: int) -> void:
@@ -730,9 +729,8 @@ func _touch_command(key: int) -> void:
 			else:
 				_refresh_display()
 		else:
-			# 关 AUTO 只把「玩家怪这一手」还给玩家：敌方回合的自动出招不看 AUTO（原生
-			# `Battle_Menu_Auto` 对 0–2 号对象恒 return 1），清掉待定选招会让敌方这一手卡住。
-			if battle.get_manual(): _auto_pending = false
+			# 强制自动回合不受开关影响，不能清掉待定选招。
+			if _manual_command(): _auto_pending = false
 			_refresh_display()
 	elif phase == "command" and _manual_command():
 		if key == TouchKey.MON_INFO:
