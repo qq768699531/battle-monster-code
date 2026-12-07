@@ -63,7 +63,7 @@ func test_skill_depth_uses_moved_object_position_for_both_sides() -> void:
 		var field: Control = $LayerBattle/Field
 		var pose = field._actors[actor].battle_pose
 		var previous := -0.5
-		for frame: int in [8, 19, 31, 32, 38]:
+		for frame: int in [8, 19, 31, 32, 34]:
 			var seconds := (frame - previous) * FramePacing.NATIVE_FRAME_SECONDS
 			pose.monster.advance(seconds)
 			view._action._timeline.advance(seconds)

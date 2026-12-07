@@ -6748,7 +6748,7 @@ tracks/60/type = "value"
 tracks/60/path = NodePath("Body/B_Layer014:visible")
 tracks/60/interp = 0
 tracks/60/keys = {
-"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.95),
+"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [false, true, false, true, false]
@@ -14508,10 +14508,10 @@ tracks/68/type = "value"
 tracks/68/path = NodePath("Body/A_Layer016:visible")
 tracks/68/interp = 0
 tracks/68/keys = {
-"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75, 1.8, 2),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [false, true, false, true, false, true, false]
+"values": [false, true, false, true, false]
 }
 tracks/69/type = "value"
 tracks/69/path = NodePath("Body/A_Layer016:material")
@@ -18645,7 +18645,7 @@ tracks/60/type = "value"
 tracks/60/path = NodePath("Body/B_Layer014:visible")
 tracks/60/interp = 0
 tracks/60/keys = {
-"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.95),
+"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
 "values": [false, true, false, true, false]
@@ -20412,10 +20412,10 @@ tracks/68/type = "value"
 tracks/68/path = NodePath("Body/A_Layer016:visible")
 tracks/68/interp = 0
 tracks/68/keys = {
-"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75, 1.8, 2),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.95, 1.25, 1.55, 1.75),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
 "update": 1,
-"values": [false, true, false, true, false, true, false]
+"values": [false, true, false, true, false]
 }
 tracks/69/type = "value"
 tracks/69/path = NodePath("Body/A_Layer016:material")
