@@ -2,11 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Audio = preload("res://engine/audio/audio_manager/audio_manager.gd")
 
-var _checks := 0
-var _failures := 0
-
-
-func _run() -> void:
+func test_active_owner_releases_audio_on_exit() -> void:
 	await get_tree().process_frame
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")
@@ -16,8 +12,8 @@ func _run() -> void:
 	get_tree().root.add_child(first)
 	audio.activate(first)
 	audio.apply_settings(first, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
-	_check(audio.play_music(first, 102) and music.playing, "scene starts music")
-	_check(audio.play_effect(first, 123) and audio.play_effect(first, 124) and
+	assert_true(audio.play_music(first, 102) and music.playing, "scene starts music")
+	assert_true(audio.play_effect(first, 123) and audio.play_effect(first, 124) and
 		audio.is_effect_playing(123) and audio.is_effect_playing(124),
 		"different sound effects overlap without replacing one another")
 	var second := Node.new()
@@ -26,31 +22,15 @@ func _run() -> void:
 	audio.activate(second)
 	audio.play_effect(second, 123)
 	second.free()
-	_check(not music.playing and music.stream == null and not sfx.playing and
+	assert_true(not music.playing and music.stream == null and not sfx.playing and
 		audio._effects.is_empty() and audio._loaded_ids.is_empty(),
 		"active scene destruction stops and releases all loaded audio")
-	print("Audio manager: %d checks, %d failures" % [_checks, _failures])
-
-
-func _check(condition: bool, message: String) -> void:
-	assert_true(condition, message)
-	_checks += 1
-	if not condition:
-		_failures += 1
-		printerr(message)
-
-
-func test_legacy_suite() -> void:
-	await _run()
 
 
 func test_exclusive_effect_respects_sound_mode() -> void:
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")
-	var owner := Node.new()
-	add_child_autofree(owner)
-	audio.activate(owner)
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	var owner := _activate_audio_owner(audio)
 	assert_true(audio.play_music(owner, 108))
 	assert_true(audio.play_effect_exclusive(owner, 116))
 	assert_true(music.stream_paused)
@@ -68,10 +48,7 @@ func test_exclusive_effect_resumes_music_and_honors_new_requests() -> void:
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")
 	var exclusive: AudioStreamPlayer = audio.get_node("ExclusiveSFX")
-	var owner := Node.new()
-	add_child_autofree(owner)
-	audio.activate(owner)
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	var owner := _activate_audio_owner(audio)
 	assert_true(audio.play_music(owner, 108))
 	var original := music.stream
 	assert_true(audio.play_effect_exclusive(owner, 119))
@@ -103,10 +80,7 @@ func test_exclusive_effect_respects_mute_and_owner_lifetime() -> void:
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")
 	var exclusive: AudioStreamPlayer = audio.get_node("ExclusiveSFX")
-	var owner := Node.new()
-	add_child_autofree(owner)
-	audio.activate(owner)
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	var owner := _activate_audio_owner(audio)
 	assert_true(audio.play_music(owner, 108))
 	assert_true(audio.play_effect_exclusive(owner, 119))
 	audio.apply_settings(owner, {"volume": 0, "sound_mode": Audio.SoundMode.ALL})
@@ -122,6 +96,14 @@ func test_exclusive_effect_respects_mute_and_owner_lifetime() -> void:
 	assert_false(music.playing, "旧场景的背景音乐不能继续播放")
 	assert_eq(audio.music_id, -1)
 	audio.stop_all(next_owner)
+
+
+func _activate_audio_owner(audio: Node) -> Node:
+	var owner := Node.new()
+	add_child_autofree(owner)
+	audio.activate(owner)
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL})
+	return owner
 
 
 ## BGM（资源号 101–114）必须循环：原生 BGM 通道把同一首一直放着直到换曲，曲终不能静音。
