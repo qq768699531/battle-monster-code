@@ -97,6 +97,19 @@ func test_failed_map_render_stops_following_effects() -> void:
 	field._refresh()
 
 
+func test_coast_event_object_refresh_does_not_open_error_dialog() -> void:
+	var field: Node = FIELD.instantiate()
+	add_child_autofree(field)
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.progress.mapId = 9
+	field.story.map = AssetCatalog.load_map(9)
+	field._actors.configure(AssetCatalog)
+	assert_true(field.story._instructions._op_event_objects([8, 1317, 161, 1, 0]))
+	field._drain_effects()
+	assert_false(field._story_error, "主线事件物件刷新不得因无帧物件中断")
+	assert_eq(field._actors.object_action_at(Vector2i(23, 12)), 152)
+
+
 func test_replaced_story_move_takes_effect_before_field_motion() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)

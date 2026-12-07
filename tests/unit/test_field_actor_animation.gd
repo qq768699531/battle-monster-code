@@ -88,6 +88,21 @@ func test_static_map_object_still_completes_its_one_shot_reaction() -> void:
 	assert_eq(field.object_action_at(tile), 152, "末帧回调仍将矿石收回静态动作")
 
 
+func test_coast_objects_with_out_of_range_actions_do_not_block_rebuild() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	for sample: Array in [[9, Vector2i(14, 21), 53, Vector2i(23, 12)],
+			[10, Vector2i(0, 29), 49, Vector2i(23, 28)]]:
+		var map: Dictionary = AssetCatalog.load_map(sample[0])
+		assert_true(field.set_map_objects(map.info), "海岸物件可建立")
+		assert_true(field.set_map_objects(map.info), "剧情触发重建仍可完成")
+		field.advance(0.05)
+		assert_eq(field.object_action_at(sample[1]), sample[2], "保留原始无帧物件")
+		assert_eq(field.object_action_at(sample[3]), 152, "后续有效物件仍被建立")
+	assert_true(field.get_limits().is_empty(), "无帧动作不伪报资源错误")
+
+
 ## 表逐条对上反编译（`Field_Npc06_procNext` 的 case 用字符常量：'h'=104、'i'=105、'l'=108、
 ## 'n'=110、'q'=113、's'=115）。
 func test_npc_special_callbacks_match_pseudocode() -> void:

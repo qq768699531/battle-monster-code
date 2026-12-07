@@ -10,6 +10,7 @@ extends Node2D
 const HERO := "hero/h_f_01"
 const TILE := 16.0
 const ACTOR_SCENE = preload("res://game/field/actors/actor/actor.tscn")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 # 地图物件只需要绘制体，不需要 actor 场景里的 Emotion（它内部还会再实例化一套 ANI）。
 ## 地图物件外壳：`Shake` 层承载 Scene 抖动动画，`Shake/Body` 仍是 `actor_layers` 绘制体。
 const MAP_OBJECT_SCENE = preload("res://game/field/runtime/map_object/map_object.tscn")
@@ -117,14 +118,19 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	group.set_meta("map_object_index", index)
 	# Object_objPOS keeps the drawing offset separate from the sorting foot.
 	body.position = -anchor
-	var drawing: Dictionary = body.present(
-		{"path": path, "action": action % 100, "direction": 0}, true, _limit)
-	if drawing.is_empty():
-		push_error("Cannot draw map object %d: %s action %d." % [index, path, action % 100])
-		remove_child(group)
-		group.free()
-		_clear_map_objects()
-		return {}
+	var drawing: Dictionary = {}
+	var frames := MonsterAnimation.frame_counts(path)
+	# 原生 Object_procFRONT 对越界或空动作返回 0，Object_drawSPRITE 不绘制该物件；
+	# MIF 仍保留对象，不能因此中断整个地图。资源本身无法加载时仍走 present 报错。
+	if frames.is_empty() or int(frames.get(action % 100, 0)) > 0:
+		drawing = body.present(
+			{"path": path, "action": action % 100, "direction": 0}, true, _limit)
+		if drawing.is_empty():
+			push_error("Cannot draw map object %d: %s action %d." % [index, path, action % 100])
+			remove_child(group)
+			group.free()
+			_clear_map_objects()
+			return {}
 	return {"group": group, "body_node": body, "body": drawing, "record": record,
 		"action": action, "path": path, "resting_action": action, "reacting": false,
 		"harvests": 0, "hidden": false, "hide_when_idle": false,
@@ -718,7 +724,8 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 	_refresh_facing()
 	for view: Dictionary in _map_objects:
 		_apply_map_object_revert(view)
-		if animate_bodies and (bool(view.reacting) or int(view.body.frames) > 1):
+		if animate_bodies and not view.body.is_empty() and \
+				(bool(view.reacting) or int(view.body.frames) > 1):
 			view.body_node.advance(delta)
 			view.body.frame = view.body_node.frame_index()
 	for view: Dictionary in _actors.values():
