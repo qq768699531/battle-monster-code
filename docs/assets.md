@@ -174,7 +174,7 @@ content/quests/quest_set/
 | NPC 文本 | `content/text_tables/npc.tres` |
 | 通用文本 / 翻译 | `content/text_tables/common.tres`、`content/text_tables/zh_CN.tres` |
 | 主题 | `engine/ui/native_label/ui_theme.tres` |
-| 事件脚本表 | `content/events/event_scripts.tres` |
+| 事件脚本 | `content/events/event_scripts.tres` 和 `content/events/` 下的 `*.event.tres` 分片 |
 | 物品 / 被动 / 剧情战 / 遭遇 | `content/gameplay_tables/items.tres`、`passives.tres`、`script_battles.tres`、`encounters.tres` |
 | 怪物定义 / 合成表 / 精灵原点 / 名称表 | `content/monsters/`、`content/gameplay_tables/monster-mix.tres`、`content/sprites/sprite-origins.tres`、`content/text_tables/creature_names.tres` |
 | NPC 定义 | `content/actors/` |
@@ -184,6 +184,7 @@ content/quests/quest_set/
 地图 TileSet（125 个）与地图场景、地形场景一起放在 `content/maps/mN/`，没有脚本——它们是编辑器资源，
 给每个 TileSet 配一个脚本只会产生空壳。
 地图目录在 `content/resource_catalog/resource_catalog.tscn` 配置；世界资源登记、地图读取和资源统计共用该目录。
+新增精灵、NPC 和剧情的接入流程与当前限制见 [内容开发手册](content-development.md)。
 
 ## 逐对象资源（monsters）
 
