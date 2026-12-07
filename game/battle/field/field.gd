@@ -534,6 +534,7 @@ func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
 		display.sync_motion()
 		_present_beams(display.battle_pose, pose_state, _balls[index],
 			actor_render_position(index))
+	_sort_actors(_balls)
 	for index in mini(auxiliary.size(), $Effects.get_child_count()):
 		var clone: Node = $Effects.get_child(index)
 		if clone.visible and not auxiliary[index].is_empty():
@@ -1101,6 +1102,8 @@ func _place_actors(balls: Array) -> void:
 ## 原生 `Object_procLIST` 的插入序就是绘制序：`draw_order_key`（`Object_objHigh` 才写，
 ## 战斗里恒 0）→ **y 升序** → 同 y 时 `object_kind == 1` 靠后 → 其余保持对象池顺序
 ## （`BattleCanvas_load` 先建我方再建敌方 ⇒ 同 y 时敌方画在我方之上）。
+## `Battle_Monster_procPosition` 经 `Object_objPOS` 改的是对象 y，而非仅绘制偏移；
+## 本工程把这段位移放在 Pose，排序必须取其当前位置，连续回槽时也要重排。
 ## 这里只重排 `$Actors` 内部的子节点顺序（`move_child`），不动 `$Actions`／`$Hud` 兄弟层的层级，
 ## 所以不会像 `z_index` 那样把指令按钮压到怪物下面。
 func _sort_actors(balls: Array) -> void:
@@ -1109,7 +1112,7 @@ func _sort_actors(balls: Array) -> void:
 		if balls[index].is_empty() or not _actors[index].visible:
 			continue
 		# `side` 是「同 y 时的次序」：原生对象池先建我方再建敌方，所以同 y 时敌方在上。
-		order.append({"index": index, "y": _actors[index].position.y,
+		order.append({"index": index, "y": actor_render_position(index).y,
 			"side": 1 if index < 3 else 0})
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if not is_equal_approx(a["y"], b["y"]):

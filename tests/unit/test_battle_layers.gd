@@ -10,6 +10,7 @@ extends "res://tests/unit/gut_case.gd"
 const FIELD_SCENE := "res://game/battle/field/field.tscn"
 const MonsterScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
 
 
@@ -25,6 +26,71 @@ func test_hit_effects_draw_after_actors() -> void:
 	var order := _sibling_order()
 	assert_gt(int(order["Effects"]), int(order["Actors"]), "分身排在 Actors 之后")
 	assert_gt(int(order["Hits"]), int(order["Actors"]), "命中迸发排在 Actors 之后")
+
+
+func _multi_actor_action(actor: int, target: int, action: String) -> Control:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var balls: Array = []
+	for slot in range(6):
+		var ball := Battle.make_ball(catalog,
+			[42 if slot == actor else 35, 41, -1, 0, 0, 0, 0, 0, -1, -1],
+			0 if slot < 3 else 1)
+		ball.hp = 100000
+		ball.max_hp = 100000
+		balls.append(ball)
+	var battle = Battle.new(balls.slice(0, 3), balls.slice(3, 6),
+		func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	view.name = &"LayerBattle"
+	add_child_autofree(view)
+	view.start(battle, null, AssetCatalog)
+	battle.actor = actor
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	var field: Control = $LayerBattle/Field
+	for display in field._actors:
+		display.battle_pose.monster.set_manual(true)
+	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	view._run(action, target)
+	return view
+
+
+func test_skill_depth_uses_moved_object_position_for_both_sides() -> void:
+	for actor: int in [0, 3]:
+		var target := 5 if actor == 0 else 2
+		var view := _multi_actor_action(actor, target, "skill")
+		var field: Control = $LayerBattle/Field
+		var pose = field._actors[actor].battle_pose
+		var previous := -0.5
+		for frame: int in [8, 19, 31, 32, 38]:
+			var seconds := (frame - previous) * FramePacing.NATIVE_FRAME_SECONDS
+			pose.monster.advance(seconds)
+			view._action._timeline.advance(seconds)
+			previous = frame
+			assert_false(pose.beam_effect.rectangles().is_empty(),
+				"通过真实技能入口播放三发光柱")
+			for other: int in [target - 1, target]:
+				assert_gt(field._actors[actor].get_index(), field._actors[other].get_index(),
+					"行动者已在目标 Y+1，不能被目标或其后方单位挡住")
+		view.free()
+
+
+func test_attack_keeps_foreground_occlusion_and_resorts_during_return() -> void:
+	for actor: int in [2, 5]:
+		var target := 3 if actor == 2 else 0
+		var view := _multi_actor_action(actor, target, "attack")
+		var field: Control = $LayerBattle/Field
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
+		assert_gt(field._actors[actor].get_index(), field._actors[target].get_index(),
+			"贴身攻击排在目标前")
+		assert_lt(field._actors[actor].get_index(), field._actors[target + 1].get_index(),
+			"实际处于前方的非目标仍可遮挡，不能把攻击一律置顶")
+		field.present_motion(view._action.poses, actor, 0.0, {},
+			{actor: Vector2.ZERO}, target, {})
+		assert_gt(field._actors[actor].get_index(), field._actors[target + 1].get_index(),
+			"回槽连续位移更新后重排，不残留攻击落点的层级")
+		view.free()
 
 
 func test_hit_effect_uses_native_layer_offset() -> void:
