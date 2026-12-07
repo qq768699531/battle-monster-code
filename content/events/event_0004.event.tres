@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EventScripts" format=3]
+
+[ext_resource type="Script" path="res://engine/data/event_scripts/event_scripts.gd" id="1_events"]
+
+[resource]
+script = ExtResource("1_events")
+scripts = {
+4: {
+"format": "qst",
+"records": [{
+"opcode": 3.0,
+"params": [6004.0, 5.0, 112.0, 100.0, 0.0]
+}, {
+"opcode": 20.0,
+"params": [0.0, 0.0, 0.0, 0.0, 0.0]
+}, {
+"opcode": 21.0,
+"params": [3.0, 0.0, 0.0, 0.0, 0.0]
+}, {
+"opcode": 2.0,
+"params": [1.0, 0.0, 0.0, 0.0, 0.0]
+}, {
+"opcode": 2.0,
+"params": [3.0, 0.0, 0.0, 0.0, 0.0]
+}],
+"schema": "battlemonster.qst.v1",
+"trailing_hex": ""
+}
+}

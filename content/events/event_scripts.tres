@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_ilq77")
+fragments_directory = "res://content/events"
 scripts = {
 0: {
 "format": "qst",
@@ -1267,27 +1268,6 @@ scripts = {
 }, {
 "opcode": 8.0,
 "params": [2.0, 0.0, 0.0, 0.0, 0.0]
-}, {
-"opcode": 2.0,
-"params": [3.0, 0.0, 0.0, 0.0, 0.0]
-}],
-"schema": "battlemonster.qst.v1",
-"trailing_hex": ""
-},
-4: {
-"format": "qst",
-"records": [{
-"opcode": 3.0,
-"params": [6004.0, 5.0, 112.0, 100.0, 0.0]
-}, {
-"opcode": 20.0,
-"params": [0.0, 0.0, 0.0, 0.0, 0.0]
-}, {
-"opcode": 21.0,
-"params": [3.0, 0.0, 0.0, 0.0, 0.0]
-}, {
-"opcode": 2.0,
-"params": [1.0, 0.0, 0.0, 0.0, 0.0]
 }, {
 "opcode": 2.0,
 "params": [3.0, 0.0, 0.0, 0.0, 0.0]

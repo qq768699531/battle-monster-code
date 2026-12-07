@@ -40,9 +40,22 @@ func initialize(asset_catalog: Node, event_scripts: Variant = null) -> bool:
 	if _event_scripts == null:
 		_fail("事件脚本表未配置")
 		return false
-	if not _event_scripts.scripts.is_empty():
-		for id: Variant in _event_scripts.scripts.keys():
-			_events[int(id)] = _event_scripts.scripts[id]
+	var event_scripts_data: Variant
+	if _event_scripts is Dictionary:
+		event_scripts_data = _event_scripts.get("scripts")
+		if not event_scripts_data is Dictionary:
+			_fail("事件脚本表格式不合法")
+			return false
+	elif _event_scripts is EventScripts:
+		event_scripts_data = _event_scripts.collect_scripts()
+		if event_scripts_data == null:
+			_fail(_event_scripts.last_error)
+			return false
+	else:
+		_fail("事件脚本表格式不合法")
+		return false
+	for id: Variant in event_scripts_data:
+		_events[int(id)] = event_scripts_data[id]
 	for id: Variant in _events.keys():
 		event_ids.append(int(id))
 	event_ids.sort()
