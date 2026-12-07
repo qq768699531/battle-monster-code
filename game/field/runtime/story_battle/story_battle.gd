@@ -150,7 +150,7 @@ func _start_battle(id: int) -> bool:
 	for index: int in _story._battle_order:
 		var member: Dictionary = _story.progress["monsters"][index]
 		var args: Array = member["nativeArguments"]
-		args_list.append([args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1])
+		args_list.append(Battle.member_constructor_arguments(args, int(member["brainCurrent"])))
 	for args: Variant in args_list:
 		if not args is Array or not _constructor_valid(catalog, args):
 			push_error("原脚本战斗 %d 构造输入损坏" % id)

@@ -515,10 +515,10 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 	if member.has("nickname"):
 		var resource_error := _ball_resource_error(catalog, args, member["nickname"], item)
 		if resource_error.is_empty():
-			# 第三参数是 `Ball_stdBasic` 的 `brain_current`（+0x2B），计入六项数值。
+			# 存档成员的构造参数与所有战斗共用；brain_current 计入六项数值。
 			ball = Battle.make_ball(catalog,
-				[args[0], args[1], -1, int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL)),
-				0, args[2], 0, 0, equipment, -1], member["nickname"],
+				Battle.member_constructor_arguments(args,
+					int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL))), member["nickname"],
 				Battle.member_passive_slots(member))
 		else:
 			unavailable = "原属性资源不可用：%s；未生成替代数值。" % resource_error

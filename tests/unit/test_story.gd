@@ -408,7 +408,7 @@ func test_airship_boarding_records_current_map_and_player_tile() -> void:
 func test_party_healing_uses_injected_battle_driver() -> void:
 	var story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), FakeBattleDriver)
 	story.progress["monsters"] = [{"nativeArguments": [49, 10, 0, -1, 0],
-		"nickname": 0, "hp": 20, "sp": 4}]
+		"nickname": 0, "brainCurrent": 0, "hp": 20, "sp": 4}]
 	story.progress["partyOrder"] = [0]
 	assert_true(story._party._heal_party(50, 50))
 	assert_eq([story.progress.monsters[0].hp, story.progress.monsters[0].sp], [70, 14])
@@ -423,10 +423,10 @@ func test_party_healing_uses_passive_hp_and_sp_limits() -> void:
 	provider.gameplay.passives.append(Fixtures.passive({"id": 181, "effect": 22, "base": 10}))
 	var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle)
 	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 10, 0, -1, 0],
-		"nickname": 0, "hp": 1, "sp": 0,
+		"nickname": 0, "brainCurrent": 12, "hp": 1, "sp": 0,
 		"passiveSlots": [[180, 1], [181, 1], [0, 0], [0, 0], [0, 0], [0, 0]]}]
 	story.progress.partyOrder = [0]
-	var expected := Battle.make_ball(provider.gameplay, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1],
+	var expected := Battle.make_ball(provider.gameplay, [49, 10, -1, 12, 0, 0, 0, 0, -1, -1],
 		0, story.progress.monsters[0].passiveSlots)
 	assert_true(story._party._heal_party(100, 100))
 	assert_eq([story.progress.monsters[0].hp, story.progress.monsters[0].sp],
@@ -1494,7 +1494,7 @@ func test_script_battle_accepts_kind_one_species() -> void:
 		],
 		"passives": [{"id": 162, "effect": 64, "base": 33, "increment": 1}],
 		"script_battles": {9: {"constructors": [
-			[31, 10, 0, 0, 0, 1, 162, 1, -1, -1],
+			[31, 10, 0, 7, 0, 1, 162, 1, -1, -1],
 			[31, 10, 0, 0, 0, 0, 0, 0, -1, -1],
 			[31, 10, 0, 0, 0, 0, 0, 0, -1, -1]]}},
 	})
@@ -1504,6 +1504,7 @@ func test_script_battle_accepts_kind_one_species() -> void:
 		members.append({"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
 			"nickname": 0, "experience": 0, "hp": 0, "sp": 0})
 	members[0]["passiveSlots"] = [[162, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	members[0]["brainCurrent"] = 12
 	state["monsters"] = members
 	state["partyOrder"] = [0, 1, 2]
 	var story = _story(provider, state)
@@ -1513,6 +1514,24 @@ func test_script_battle_accepts_kind_one_species() -> void:
 		int(story.combat.balls[0]["passives"][64])],
 		[31, true, 33], "觉醒状态与物种号分开保存，被动 64 的数值进表")
 	assert_eq(story.combat.balls[3].passives[64], 33, "剧情战斗加载我方精灵的已学被动")
+	var party: Dictionary = story.combat.balls[3]
+	var standard: Dictionary = Menu.native_member_details(story.progress, provider.gameplay, 0).ball
+	var unenhanced := Battle.make_ball(provider.gameplay, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1],
+		0, members[0].passiveSlots)
+	assert_eq([party.stats, party.max_hp, party.speed], [standard.stats, standard.max_hp, standard.speed],
+		"剧情战斗与普通战斗使用相同的成员属性")
+	assert_true(party.stats[0] > unenhanced.stats[0] and party.max_hp > unenhanced.max_hp and
+		party.speed > unenhanced.speed, "强化实际提高攻击、生命上限和速度")
+	var enemy_expected := Battle.make_ball(provider.gameplay, [31, 10, 0, 7, 0, 1, 162, 1, -1, -1], 0)
+	assert_eq(story.combat.balls[0].stats, enemy_expected.stats, "敌方使用剧情配置的强化等级")
+	story.progress.monsters[0].brainCurrent = 20
+	assert_eq(Battle.awaken_ball(party, provider.gameplay), "")
+	var awakened_expected := Battle.make_ball(provider.gameplay, [49, 10, -1, 20, 0, 1, 0, 0, -1, -1],
+		0, party.passive_slots)
+	assert_eq([party.stats, party.max_hp, party.speed],
+		[awakened_expected.stats, awakened_expected.max_hp, awakened_expected.speed],
+		"觉醒重算读取当前强化等级，而不是建球时的旧值")
+	story.dispose()
 
 
 ## 地图全屏特效（`wiki\field\map-effects.md`）与地图滤镜：opcode 3 子模式 5 的「开／关」两档，

@@ -242,6 +242,11 @@ static func member_passive_slots(member: Dictionary) -> Array:
 	return slots
 
 
+## 存档成员和各类战斗共用同一组 Ball_stdSet 参数；强化等级独立于普通等级和觉醒档。
+static func member_constructor_arguments(args: Array, brain_current: int) -> Array:
+	return [args[0], args[1], -1, brain_current, 0, args[2], 0, 0, args[3], -1]
+
+
 static func passive_slot_table(args: Array, slots: Array) -> Array:
 	var complete := slots.size() == ItemEffect.PASSIVE_SLOT_COUNT
 	for entry: Variant in slots if complete else []:
@@ -487,6 +492,7 @@ static func awaken_ball(ball: Dictionary, catalog: GameplayData) -> String:
 	var args: Array = ball.get("native_arguments", []).duplicate()
 	if args.size() < 10:
 		return "这只球没有原始参数，无法按新物种重算觉醒后的数值"
+	args[3] = int(MemberState.value(ball, "brain_current"))
 	args[4] = 0
 	args[5] = 1
 	var slots: Array = ball["passive_slots"]

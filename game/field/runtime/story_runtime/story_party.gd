@@ -177,7 +177,7 @@ func _heal_party(hp_percent: int, sp_percent: int) -> bool:
 			push_error("原队员 %d 缺少个体性格，无法计算上限" % index)
 			return false
 		var ball: Dictionary = _story._battle.make_ball(catalog,
-			[args[0], args[1], -1, 0, 0, args[2], 0, 0, args[3], -1], nickname,
+			Battle.member_constructor_arguments(args, int(member["brainCurrent"])), nickname,
 			Battle.member_passive_slots(member))
 		var max_hp := int(ball.max_hp)
 		var max_sp := int(ball.max_sp)
