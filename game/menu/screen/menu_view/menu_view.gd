@@ -6,6 +6,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## 两层导航：顶部页签（selected_tab）→ 页内层级。每个 `*_open` 标志表示「已进入该页的内层」，
 ## 内层的 CLR/Up 先退回外层，只有顶层的 CLR 才真正关闭菜单。
 ## 所有会改动进度的操作都通过 progress_changed 交回 host 校验，菜单本身不写存档。
+## 道具目标使用在宿主接受重放后才提示成功；拒绝时保留宿主回滚后的状态与提示。
 
 signal close_requested
 signal title_requested
@@ -992,18 +993,24 @@ func use_selected_item_on_target() -> bool:
 		notice = str(result.get("error", "道具使用失败"))
 		_render_content()
 		return false
-	# 原生 `Ball_stdUseEx` 用返回码选 `common/msg.fxt`；拼装与战斗侧共用 `ItemEffect.describe`。
+	# 原生 `Ball_stdUseEx` 用返回码选 `common/msg.fxt`；成功提示要等宿主确认提交。
 	var code := int(result.get("code", 0))
-	notice = ItemEffect.describe(code, item.get("detail_slots", []),
-		func(id: int) -> String: return _menu_text(id))
 	# 原生无提示的返回码（随机球／书、经验窗口、换流派等）保持静默，不再补占位文案。
 	if not bool(result.get("consumed", false)):
 		# 原生这几支返回码不扣道具（HP 已满／没有可治疗的异常状态……），停在选目标。
+		notice = ItemEffect.describe(code, item.get("detail_slots", []),
+			func(id: int) -> String: return _menu_text(id))
 		_render_content()
 		return false
 	last_progress_operation = {"kind": "use", "item_id": int(item.id),
 		"member": member_index, "seed": random_seed}
+	_progress_change_rejected = false
 	progress_changed.emit(story_progress.duplicate(true))
+	if _progress_change_rejected:
+		_render_content()
+		return false
+	notice = ItemEffect.describe(code, item.get("detail_slots", []),
+		func(id: int) -> String: return _menu_text(id))
 	# 原生 `Menu_Item_mKeyPressed` 的 quest_layer 9 按 OK 只调 `Ball_stdUseEx`，不改 layer：
 	# 二级窗保持打开，可连续对同一／其他精灵使用；只有 CLR 才走关窗回背包。
 	_render_content()
