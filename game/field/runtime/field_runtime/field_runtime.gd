@@ -921,11 +921,6 @@ func _drain_effects() -> void:
 				# 暂停位本身不画东西：冻结／恢复由 `advance` 每帧的 `objects_paused` 重算
 				# （原生 `Object_procRUN:13` 是逐帧判定，不是一次性效果）。
 				pass
-			"map-objects":
-				if not _actors.set_map_objects(story.map.info, story.event_map_objects(),
-						_map_object_state(int(story.map.get("id", -1)))):
-					_stop_story_on_error("地图物件绘制失败，请查看资源错误。")
-					return
 			"warp-enabled":
 				if not _actors.refresh_portals(story.map.info,
 						_map_object_state(int(story.map.get("id", -1)))):

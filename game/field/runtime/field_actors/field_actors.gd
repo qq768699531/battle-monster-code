@@ -119,10 +119,13 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	# Object_objPOS keeps the drawing offset separate from the sorting foot.
 	body.position = -anchor
 	var drawing: Dictionary = {}
-	var frames := MonsterAnimation.frame_counts(path)
-	# 原生 Object_procFRONT 对越界或空动作返回 0，Object_drawSPRITE 不绘制该物件；
-	# MIF 仍保留对象，不能因此中断整个地图。资源本身无法加载时仍走 present 报错。
-	if frames.is_empty() or int(frames.get(action % 100, 0)) > 0:
+	var scene_path := MonsterAnimation.scene_path(path)
+	var packed: PackedScene = load(scene_path) as PackedScene if ResourceLoader.exists(scene_path) else null
+	var frames := MonsterAnimation.frame_counts(path) if packed != null else {}
+	# Map_objCREATE → Object_objFRAME → Field_Object_procAction → Object_procFRONT：
+	# 已加载的物件 ANI 越界或空动作保留对象，Object_drawSPRITE 不绘制；
+	# 没有加载到场景仍交给 present 报资源错误。
+	if packed == null or int(frames.get(action % 100, 0)) > 0:
 		drawing = body.present(
 			{"path": path, "action": action % 100, "direction": 0}, true, _limit)
 		if drawing.is_empty():

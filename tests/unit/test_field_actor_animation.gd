@@ -99,8 +99,26 @@ func test_coast_objects_with_out_of_range_actions_do_not_block_rebuild() -> void
 		assert_true(field.set_map_objects(map.info), "剧情触发重建仍可完成")
 		field.advance(0.05)
 		assert_eq(field.object_action_at(sample[1]), sample[2], "保留原始无帧物件")
+		assert_true(field._map_object_at(sample[1]).body.is_empty(), "原版无帧物件不绘制")
+		assert_true(field.object_at(field._map_object_at(sample[1]).group.position,
+			FieldAction.Facing.DOWN, 1).is_empty(),
+			"49／53 不属于原版物件交互动作")
 		assert_eq(field.object_action_at(sample[3]), 152, "后续有效物件仍被建立")
+		assert_false(field._map_object_at(sample[3]).body.is_empty(), "有效物件仍显示")
 	assert_true(field.get_limits().is_empty(), "无帧动作不伪报资源错误")
+
+
+func test_missing_map_object_resource_remains_an_error() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	assert_false(field.set_map_objects({"map_group": 4,
+		"map_objects": [{"frame_id": 1, "tile_x": 2, "tile_y": 2}]}))
+	assert_push_error("Monster scene is unavailable:")
+	assert_push_error("Cannot draw map object")
+	assert_engine_error('Condition "err != OK"')
+	assert_engine_error('Condition "found"')
+	assert_false(field.get_limits().is_empty(), "不存在的物件资源仍须报告")
 
 
 ## 表逐条对上反编译（`Field_Npc06_procNext` 的 case 用字符常量：'h'=104、'i'=105、'l'=108、

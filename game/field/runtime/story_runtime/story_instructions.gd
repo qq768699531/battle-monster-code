@@ -433,11 +433,10 @@ func _op_refresh(_p: Array) -> bool:
 	return true
 
 
-## 0x1A `Op.EVENT_OBJECTS`：增删事件地图物件表并通知重画。
+## `Evt_stdPROC` case 0x1A 只增删事件物件表，换图时 `Map_objCREATE` 才读取该表。
 func _op_event_objects(p: Array) -> bool:
 	if not _story._map_state._event_object_update(p):
 		return false
-	_story._emit("map-objects")
 	return true
 
 
