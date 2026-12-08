@@ -247,6 +247,30 @@ func bind(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
 		_render_content()
 
 
+## 宿主只复用正常关到顶层的菜单；每次重开仍从默认页和最新文本开始。
+func prepare_reopen() -> void:
+	selected_tab = MenuModel.Tab.STATUS
+	selected_bag_category = ItemInventoryRules.Bag.ITEMS
+	selected_item_index = 0
+	item_scroll_start = 0
+	help_page_index = 0
+	help_scroll_line = 0
+	last_progress_operation.clear()
+	_progress_change_rejected = false
+	_settings.clear()
+	_item_names.clear()
+	_load_item_names()
+	_load_status_npc_records()
+
+
+func can_reuse_after_close() -> bool:
+	return closed and not option_save_view.visible and not item_target_open and \
+		not item_actions_open and not item_discard_open and not party_actions_open and \
+		not party_equip_open and not party_details_open and not party_discard_open and \
+		not quest_detail_open and not world_map_open and not option_return_open and \
+		not _pages.item_target.is_active()
+
+
 func open(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
 	bind(progress, catalog, text)
 	show()

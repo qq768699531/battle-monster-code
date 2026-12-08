@@ -10,6 +10,27 @@ const PartyScript = preload("res://game/menu/party/party.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 
+class TitleWindow extends Control:
+	var title := ""
+
+	func set_title(value: String) -> void:
+		title = value
+
+	func open_window() -> void:
+		pass
+
+
+func test_open_refreshes_title() -> void:
+	var target = WindowScript.new()
+	autofree(target)
+	var window := TitleWindow.new()
+	autofree(window)
+	target.window = window
+	window.title = "stale"
+	target.open_target()
+	assert_eq(window.title, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE))
+
+
 func test_item_target_opens_as_single_window() -> void:
 	var menu: Control = MenuScene.instantiate()
 	get_tree().root.add_child(menu)

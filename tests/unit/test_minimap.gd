@@ -83,3 +83,20 @@ func test_walkable_pixels_keep_in_place_blur_order() -> void:
 		for x in range(1, -1, -1):
 			pixels[y * 2 + x] = Minimap._blur_pixel(pixels, x, y, 2, 2)
 	assert_eq(pixels, PackedInt32Array([25388, 29614, 31727, 35953]))
+
+
+func test_revisited_terrain_is_reused_and_changes_are_visible() -> void:
+	var view := _view()
+	var first := {"terrain": {"width_tiles": 1, "height_tiles": 1, "cell_flags": [[0]]},
+		"info": {"map_group": 0, "warps": []}}
+	var second := {"terrain": {"width_tiles": 1, "height_tiles": 1, "cell_flags": [[1]]},
+		"info": {"map_group": 0, "warps": []}}
+	view.set_map(first)
+	var original := view.terrain_view.texture
+	view.set_map(second)
+	view.set_map(first)
+	assert_same(view.terrain_view.texture, original, "往返同一地形应复用贴图")
+	first.terrain.cell_flags[0][0] = 1
+	view.set_map(first)
+	assert_ne(view.terrain_view.texture.get_image().get_pixel(0, 0),
+		original.get_image().get_pixel(0, 0), "原地修改地形不能显示旧贴图")
