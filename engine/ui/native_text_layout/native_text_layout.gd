@@ -55,22 +55,33 @@ static func wrap_text(text: String, width: float, font: Font, font_size: int,
 		var cursor := 0
 		while cursor < paragraph.length():
 			var token := markup_token_at(paragraph, cursor)
+			if token == COLOR_SPAN_CLOSE:
+				line += token
+				open = ""
+				cursor += token.length()
+				continue
 			if not token.is_empty():
 				line += token
-				open = "" if token == COLOR_SPAN_CLOSE else token
+				open = token
 				cursor += token.length()
 				continue
 			var character := paragraph[cursor]
 			if not visible.is_empty() and font.get_string_size(
 					visible + character, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
-				lines.append(line if open.is_empty() else line + COLOR_SPAN_CLOSE)
+				lines.append(_close_wrapped_color(line, open))
 				line = open
 				visible = ""
 			line += character
 			visible += character
 			cursor += 1
-		lines.append(line if open.is_empty() else line + COLOR_SPAN_CLOSE)
+		lines.append(_close_wrapped_color(line, open))
 	return lines
+
+
+static func _close_wrapped_color(line: String, open: String) -> String:
+	if not open.is_empty():
+		return line + COLOR_SPAN_CLOSE
+	return line
 
 
 ## 从 `cursor` 起的一个颜色标记；不是标记时返回空串。折行与量宽度共用一个文法。
@@ -97,7 +108,9 @@ static func plain_text(text: String) -> String:
 	if styled.error.is_empty() and (text.contains(TextMarkup.COLOR_CODE_PREFIX) or \
 			text.contains(TextMarkup.PALETTE_CODE_PREFIX)):
 		styled = _strip_color_markup(TextMarkup.to_markup(text))
-	return text if not styled.error.is_empty() else String(styled.text)
+	if not styled.error.is_empty():
+		return text
+	return String(styled.text)
 
 
 static func layout(text: String, font: Font, font_size: int,
@@ -120,7 +133,9 @@ static func layout(text: String, font: Font, font_size: int,
 	for index in range(plain.length()):
 		if colors_at.has(index):
 			var span: Variant = colors_at[index]
-			color = default_color if span == null else span
+			color = default_color
+			if span != null:
+				color = span
 		var character := plain[index]
 		if character == "\n":
 			lines.append(_finish_line(glyphs, line_width, width, false, justify))
@@ -133,7 +148,9 @@ static func layout(text: String, font: Font, font_size: int,
 		# The original renderer skips leading ASCII spaces and gives each remaining space six pixels.
 		if character == " " and glyphs.is_empty():
 			continue
-		var advance := SINGLE_BYTE_WIDTH if codepoint < 128 else DOUBLE_BYTE_WIDTH
+		var advance := DOUBLE_BYTE_WIDTH
+		if codepoint < 128:
+			advance = SINGLE_BYTE_WIDTH
 		if width > 0.0 and advance > width:
 			return {"error": "Native text line is narrower than a glyph."}
 		if width > 0.0 and not glyphs.is_empty() and line_width + advance > width:
@@ -190,12 +207,16 @@ static func _strip_color_markup(text: String) -> Dictionary:
 static func _finish_line(glyphs: Array[Dictionary], natural_width: float, width: float,
 		soft_wrap: bool, justify: bool) -> Dictionary:
 	var trailing_space: bool = soft_wrap and not glyphs.is_empty() and glyphs[-1].character == " "
-	var content_width := natural_width - (SPACE_WIDTH if trailing_space else 0.0)
+	var content_width := natural_width
+	if trailing_space:
+		content_width -= SPACE_WIDTH
 	var spaces := 0
 	for index in range(glyphs.size()):
 		if glyphs[index].character == " " and not (trailing_space and index == glyphs.size() - 1):
 			spaces += 1
-	var remaining := maxi(0, int(floorf(width - content_width))) if justify and soft_wrap else 0
+	var remaining := 0
+	if justify and soft_wrap:
+		remaining = maxi(0, int(floorf(width - content_width)))
 	var expansion := 0
 	var text := ""
 	for index in range(glyphs.size()):
