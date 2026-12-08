@@ -44,8 +44,14 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
-	var bounds: Control = _bounds if is_node_ready() else $Bounds
-	var buttons: VBoxContainer = _buttons if is_node_ready() else $Bounds/BodyClip/Body/Buttons
+	var bounds: Control
+	var buttons: VBoxContainer
+	if is_node_ready():
+		bounds = _bounds
+		buttons = _buttons
+	else:
+		bounds = $Bounds
+		buttons = $Bounds/BodyClip/Body/Buttons
 	var result := UI.menu_geometry(bounds, buttons, [])
 	result.footers = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
 		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
