@@ -300,7 +300,10 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 		context.network_runtime.switch_after_close(context, _leave_market.bind(context))
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 3)
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = -1
+		selected = posmod(selected + step, 3)
 		return
 	if key != TouchCode.Key.OK:
 		return
@@ -342,11 +345,16 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 	if count == 0:
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-		sell_cursor = posmod(sell_cursor + (-1 if key == TouchCode.Pad.LEFT else 1), count)
+		var step := 1
+		if key == TouchCode.Pad.LEFT:
+			step = -1
+		sell_cursor = posmod(sell_cursor + step, count)
 		context._clear_input()
 	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		sell_cursor = posmod(sell_cursor + (-SELL_VISIBLE if key == TouchCode.Pad.UP else SELL_VISIBLE),
-			count)
+		var step := SELL_VISIBLE
+		if key == TouchCode.Pad.UP:
+			step = -SELL_VISIBLE
+		sell_cursor = posmod(sell_cursor + step, count)
 
 	elif key == TouchCode.Key.OK:
 		if int(sell_slots[sell_cursor]["grade"]) >= NOT_SELLABLE_GRADE:
@@ -361,7 +369,10 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 
 
 func _close_sell_price(context: RefCounted, submit := false) -> void:
-	sell_price_transition = PriceTransition.SUBMITTING if submit else PriceTransition.CLOSING
+	if submit:
+		sell_price_transition = PriceTransition.SUBMITTING
+	else:
+		sell_price_transition = PriceTransition.CLOSING
 	context._clear_input()
 
 
@@ -377,7 +388,10 @@ func finish_price_transition(context: RefCounted, opened: bool) -> void:
 	if sell_price_transition not in [PriceTransition.CLOSING, PriceTransition.SUBMITTING]:
 		return
 	var submit := sell_price_transition == PriceTransition.SUBMITTING
-	sell_price_transition = PriceTransition.READY_TO_SUBMIT if submit else PriceTransition.NONE
+	if submit:
+		sell_price_transition = PriceTransition.READY_TO_SUBMIT
+	else:
+		sell_price_transition = PriceTransition.NONE
 	sell_substate = SellSubstate.BROWSE
 	context._clear_input()
 
@@ -440,8 +454,9 @@ func _sell_confirm(context: RefCounted, key: int) -> void:
 
 ## 上架请求只携带槽位下标；宿主在发送前持久化取出精灵和事务记录。
 func _submit_listing(context: RefCounted) -> void:
-	var index := int(sell_slots[sell_cursor].get("index", -1)) \
-		if sell_cursor < sell_slots.size() else -1
+	var index := -1
+	if sell_cursor < sell_slots.size():
+		index = int(sell_slots[sell_cursor].get("index", -1))
 	if index < 0:
 		notices.append(Msg.Id.MARKET_PRICE_PROMPT)
 		return
@@ -455,7 +470,10 @@ func _dispatch_buy_attr(context: RefCounted, key: int) -> void:
 		_change_page(context, Page.LIST)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-		attr = posmod(attr + (-1 if key == TouchCode.Pad.LEFT else 1), ATTR_COUNT)
+		var step := 1
+		if key == TouchCode.Pad.LEFT:
+			step = -1
+		attr = posmod(attr + step, ATTR_COUNT)
 	elif key == TouchCode.Key.OK:
 		kind_counts = {}
 		kind_cursor = 0
@@ -476,7 +494,10 @@ func _dispatch_buy_kind(context: RefCounted, key: int) -> void:
 		_change_page(context, Page.BUY_ATTR)
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		kind_cursor = posmod(kind_cursor + (-1 if key == TouchCode.Pad.UP else 1), KIND_COUNT)
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = -1
+		kind_cursor = posmod(kind_cursor + step, KIND_COUNT)
 		_sync_kind_scroll()
 	elif key == TouchCode.Key.OK:
 		var species := attr * GROUP_SIZE + kind_cursor
@@ -498,24 +519,33 @@ func _dispatch_buy_list(context: RefCounted, key: int) -> void:
 		_change_page(context, Page.BUY_KIND)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-		var target := listing_page + (-1 if key == TouchCode.Pad.LEFT else 1)
+		var step := 1
+		if key == TouchCode.Pad.LEFT:
+			step = -1
+		var target := listing_page + step
 		if target != listing_page:
 			_send_list(context, target)
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		if listing_rows.is_empty():
 			return
-		listing_cursor = posmod(listing_cursor +
-			(-1 if key == TouchCode.Pad.UP else 1), listing_rows.size())
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = -1
+		listing_cursor = posmod(listing_cursor + step, listing_rows.size())
 		return
 	if key == KEY_SORT_PRICE:
-		sort_value = SORT_PRICE_VALUES[1] if sort_value in SORT_PRICE_VALUES and \
-			sort_value == SORT_PRICE_VALUES[0] else SORT_PRICE_VALUES[0]
+		if sort_value in SORT_PRICE_VALUES and sort_value == SORT_PRICE_VALUES[0]:
+			sort_value = SORT_PRICE_VALUES[1]
+		else:
+			sort_value = SORT_PRICE_VALUES[0]
 		_send_list(context, 1)
 		return
 	if key == KEY_SORT_LEVEL:
-		sort_value = SORT_LEVEL_VALUES[1] if sort_value in SORT_LEVEL_VALUES and \
-			sort_value == SORT_LEVEL_VALUES[0] else SORT_LEVEL_VALUES[0]
+		if sort_value in SORT_LEVEL_VALUES and sort_value == SORT_LEVEL_VALUES[0]:
+			sort_value = SORT_LEVEL_VALUES[1]
+		else:
+			sort_value = SORT_LEVEL_VALUES[0]
 		_send_list(context, 1)
 		return
 	if key != TouchCode.Key.OK or listing_rows.is_empty():
@@ -542,14 +572,20 @@ func _dispatch_sell_list(context: RefCounted, key: int) -> void:
 		_change_page(context, Page.LIST)
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-		var target := my_page + (-1 if key == TouchCode.Pad.LEFT else 1)
+		var step := 1
+		if key == TouchCode.Pad.LEFT:
+			step = -1
+		var target := my_page + step
 		if target != my_page:
 			_send_mine(context, target)
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		if my_rows.is_empty():
 			return
-		my_cursor = posmod(my_cursor + (-1 if key == TouchCode.Pad.UP else 1), my_rows.size())
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = -1
+		my_cursor = posmod(my_cursor + step, my_rows.size())
 		return
 	if key != TouchCode.Key.OK or my_rows.is_empty():
 		return
@@ -882,7 +918,11 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 	var total: Variant = normalized.get("total")
 	var page_number: Variant = normalized.get("page")
 	var limit: Variant = normalized.get("limit")
-	var page_size: int = BUY_PAGE_SIZE if buying else SELL_PAGE_SIZE
+	var page_size: int = SELL_PAGE_SIZE
+	var allowed_status := ["active", "sold"]
+	if buying:
+		page_size = BUY_PAGE_SIZE
+		allowed_status = ["active"]
 	if not listings is Array or not total is int or total < 0 or \
 			not page_number is int or page_number < 1 or limit != page_size or \
 			listings.size() > page_size or listings.size() > total:
@@ -893,7 +933,7 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 		if not entry is Dictionary or not MarketTransaction._hex(entry.get("id"), 16) or \
 				seen.has(entry.id) or not entry.get("seller") is String or entry.seller.is_empty() or \
 				not entry.get("price") is int or entry.price <= 0 or entry.price > 1000000 or \
-				entry.get("status") not in (["active"] if buying else ["active", "sold"]) or \
+				entry.get("status") not in allowed_status or \
 				(entry.status == "sold" and \
 				(not entry.get("buyer") is String or entry.buyer.is_empty())) or \
 				not Story.valid_monster(entry.get("monster")):
@@ -926,7 +966,9 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 
 static func _error_payload(payload: Dictionary) -> Dictionary:
 	var message := str(payload.get("message", ""))
-	return {"message": message if not message.is_empty() else "本地服务没有返回结果。"}
+	if message.is_empty():
+		message = "本地服务没有返回结果。"
+	return {"message": message}
 
 
 static func _integer(value: Variant, fallback: int) -> int:
@@ -956,6 +998,22 @@ func _refresh_money(context: RefCounted) -> void:
 ## 把本帧的市场状态并进 paint；六个页面脚本只读这些键。
 ## 这里不碰存档：`network_runtime.paint_page` 每帧都会调进来（市场关着时也一样）。
 func paint_page(paint: Dictionary) -> void:
+	var visible_sell_slots: Array = []
+	var visible_sell_progress := {}
+	if open and page == Page.SELL_ITEM:
+		visible_sell_slots = sell_slots.duplicate(true)
+		visible_sell_progress = sell_progress
+	var kind_rows := _kind_rows()
+	var visible_listing_rows := listing_rows.duplicate(true)
+	var buy_detail: Variant = {}
+	if buy_detail_open and listing_cursor in range(listing_rows.size()):
+		buy_detail = listing_rows[listing_cursor].get("monster", {}).duplicate(true)
+	var listing_page_count := _page_count(listing_total, BUY_PAGE_SIZE)
+	var visible_my_rows := my_rows.duplicate(true)
+	var my_page_count := _page_count(my_total, SELL_PAGE_SIZE)
+	var mine_detail: Variant = {}
+	if mine_detail_open and my_cursor in range(my_rows.size()):
+		mine_detail = my_rows[my_cursor].get("monster", {}).duplicate(true)
 	paint.merge({
 		"network_market_open": open,
 		"network_market_page": page,
@@ -969,10 +1027,9 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_sell_price_closing": sell_price_transition in \
 			[PriceTransition.CLOSING, PriceTransition.SUBMITTING],
 		"network_market_sell_confirming": sell_substate == SellSubstate.CONFIRM,
-		"network_market_sell_slots": sell_slots.duplicate(true) \
-			if open and page == Page.SELL_ITEM else [],
+		"network_market_sell_slots": visible_sell_slots,
 		"network_market_sell_count": sell_slots.size(),
-		"network_market_progress": sell_progress if open and page == Page.SELL_ITEM else {},
+		"network_market_progress": visible_sell_progress,
 		"network_market_sell_equipment": sell_equipment,
 		"network_market_sell_selected": sell_cursor,
 		"network_market_sell_price": sell_price,
@@ -982,26 +1039,24 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_kind_selected": kind_cursor - kind_scroll,
 		"network_market_kind_cursor": kind_cursor,
 		"network_market_kind_scroll": kind_scroll,
-		"network_market_kind_rows": _kind_rows(),
-		"network_market_rows": listing_rows.duplicate(true),
+		"network_market_kind_rows": kind_rows,
+		"network_market_rows": visible_listing_rows,
 		"network_market_buy_detail_open": buy_detail_open,
-		"network_market_buy_detail_monster": listing_rows[listing_cursor].get("monster", {}).duplicate(true) \
-			if buy_detail_open and listing_cursor in range(listing_rows.size()) else {},
+		"network_market_buy_detail_monster": buy_detail,
 		"network_market_row_selected": listing_cursor,
 		"network_market_row_cursor": (listing_page - 1) * BUY_PAGE_SIZE + listing_cursor,
 		"network_market_page_index": listing_page,
-		"network_market_page_count": _page_count(listing_total, BUY_PAGE_SIZE),
+		"network_market_page_count": listing_page_count,
 		"network_market_total": listing_total,
 		"network_market_sort": sort_value,
 		"network_market_sort_price_active": sort_value in SORT_PRICE_VALUES,
 		"network_market_sort_level_active": sort_value in SORT_LEVEL_VALUES,
-		"network_market_mine_rows": my_rows.duplicate(true),
+		"network_market_mine_rows": visible_my_rows,
 		"network_market_mine_selected": my_cursor,
 		"network_market_mine_cursor": (my_page - 1) * SELL_PAGE_SIZE + my_cursor,
 		"network_market_mine_page_index": my_page,
-		"network_market_mine_page_count": _page_count(my_total, SELL_PAGE_SIZE),
+		"network_market_mine_page_count": my_page_count,
 		"network_market_mine_total": my_total,
 		"network_market_mine_detail_open": mine_detail_open,
-		"network_market_mine_detail_monster": my_rows[my_cursor].get("monster", {}).duplicate(true) \
-			if mine_detail_open and my_cursor in range(my_rows.size()) else {},
+		"network_market_mine_detail_monster": mine_detail,
 	})
