@@ -15,7 +15,9 @@ func present(text: String, rich: Dictionary, color: Color = Color.WHITE,
 	$Gap.visible = gap
 	$Line/Normal.visible = not indented
 	$Line/Indented.visible = indented
-	var group := $Line/Indented if indented else $Line/Normal
+	var group := $Line/Normal
+	if indented:
+		group = $Line/Indented
 	var styled := rich
 	var plain := text
 	if styled.is_empty() and TextMarkup.has_codes(text):
