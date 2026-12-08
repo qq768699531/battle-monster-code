@@ -5,6 +5,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const QuestDetail = preload("res://game/field/quests/quest_detail/quest_detail.gd")
+const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 
 
 class FixtureField extends FieldRuntime:
@@ -56,6 +57,101 @@ func test_detail_uses_active_quest_state_and_segments() -> void:
 	assert_true(detail.present(AssetCatalog, table, story.quest_log(), 0, QuestLog.CONTEXT_GUILD))
 	assert_eq(detail._page_count, detail.PAGE_COUNT_MAP_ONLY)
 	story.dispose()
+
+
+func test_condition_live_counts_before_acceptance_and_after_reaching_them() -> void:
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var progress := Story.initial_progress(0, 2)
+	progress.inventory["3004"] = 3
+	var guild: Control = load("res://game/field/guild/guild_quest/guild_quest.tscn").instantiate()
+	var side: Control = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
+	add_child_autofree(guild)
+	add_child_autofree(side)
+	var cases := [[guild.view, QuestLog.CONTEXT_GUILD, 0, 1],
+		[guild.view, QuestLog.CONTEXT_GUILD, 1, 0],
+		[side, QuestLog.CONTEXT_NPC, 38, 1],
+		[side, QuestLog.CONTEXT_NPC, 47, 0],
+		[side, QuestLog.CONTEXT_NPC, 42, 3]]
+	for entry: Array in cases:
+		var detail: Control = entry[0]
+		var id: int = entry[2]
+		progress.monsters = [{"nativeArguments": [int(table.record(id)["goal_target"]), 1, 0, -1, 0]}]
+		var log := QuestLog.new()
+		assert_true(detail.present(AssetCatalog, table, log, id, entry[1], {}, progress))
+		detail.window.stop_transition()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(detail.counted(), int(entry[3]),
+			"未接受的任务也现场清点，空的counts参数不代表背包为零")
+		assert_eq(detail.npc_name.text, AssetCatalog.text_message("npc", int(table.record(id)["npc"])))
+		assert_true(detail.goal.is_visible_in_tree())
+		assert_eq(detail.goal_label.text, QuestDetail.quest_goal(detail.segment(2), int(entry[3])))
+		assert_lte(detail.goal.get_global_rect().end.y, detail.npc.get_global_rect().position.y)
+		assert_true(log.accept(table, id, entry[1]))
+		var record := table.record(id)
+		log.advance(int(record.goal_kind), int(record.goal_target), int(record.goal_count))
+		assert_true(detail.present(AssetCatalog, table, log, id, entry[1], {}, progress))
+		assert_eq(detail.goal_text, QuestDetail.quest_goal(detail.segment(2), detail.counted()),
+			"在册或累计进度达标后仍显示同一份原文条件")
+
+
+func test_condition_translated_content_without_quantity_or_context_filters() -> void:
+	var previous_locale := TranslationServer.get_locale()
+	var translation := Translation.new()
+	translation.locale = "en"
+	translation.add_message("common/msg.fxt:190", "[Fixture condition]")
+	TranslationServer.add_translation(translation)
+	TranslationServer.set_locale("en")
+	var menu: Control = MenuScene.instantiate()
+	var field: Control = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
+	add_child_autofree(menu)
+	add_child_autofree(field)
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var progress := Story.initial_progress(0, 2)
+	for condition in ["Visit the shrine", "", "Fixture goal0/1", "   "]:
+		var payload := "Fixture title\tFixture description\t%s\t7\t-1\tFixture region" % condition
+		translation.add_message("qst/qstlist.fxt:0", payload)
+		translation.add_message("evt/evtlist.fxt:2", payload)
+		await _assert_condition_views(menu, field, table, progress, condition)
+	TranslationServer.set_locale(previous_locale)
+	TranslationServer.remove_translation(translation)
+
+
+func _assert_condition_views(menu: Control, field: Control, table: QuestTable,
+		progress: Dictionary, condition: String) -> void:
+	var log := QuestLog.new()
+	for context in [QuestLog.CONTEXT_GUILD, QuestLog.CONTEXT_NPC]:
+		log.accept(table, 0, context)
+		progress.quests = log.data
+		menu.bind(progress, AssetCatalog.load_gameplay_catalog(),
+			AssetCatalog.text_message("evt/evtlist.fxt", 2), 0)
+		menu.select_tab(MenuModel.Tab.QUEST)
+		menu.press("Enter")
+		menu.press("ArrowDown")
+		if context == QuestLog.CONTEXT_NPC:
+			menu.press("ArrowDown")
+		menu.press("Enter")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var detail: Control = menu._pages.quest_detail
+		assert_eq(detail.goal.visible, not condition.strip_edges().is_empty())
+		assert_eq(detail.goal_text.text.strip_edges(), QuestDetail.quest_goal(condition.strip_edges(), 0))
+		assert_true(field.present(AssetCatalog, table, log, 0, context))
+		field.window.stop_transition()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_eq(field.goal.visible, not condition.strip_edges().is_empty())
+		assert_eq(field.goal_text, QuestDetail.quest_goal(condition.strip_edges(), 0))
+		log.remove(0)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(),
+		AssetCatalog.text_message("evt/evtlist.fxt", 2), 0)
+	menu.select_tab(MenuModel.Tab.QUEST)
+	menu.press("Enter")
+	menu.press("Enter")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(menu._pages.quest_detail.goal.visible, not condition.strip_edges().is_empty(),
+		"主线采用同一非空判定，不要求0/或任务号白名单")
 
 
 func test_quest_icons_only_query_present_actors() -> void:

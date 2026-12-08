@@ -12,8 +12,9 @@ extends Control
 ## 收拢中的框仍要画：`Menu_Quest_Draw` 在层号 0 时也走 LABEL_9/LABEL_13，只要相位 < 0
 ## 就把 `Menu_win_Box2_DrawSelect` 画在列表之上。
 ## 菜单页没有「接受任务」这条路（那是野外 `Qst_chtDRAW` 的 `field/quest_detail`）。
-## 第 2 段目标独立于说明，标签取 msg 190。原生从页脚向上排：地域占 28px，目标再占 28px；
-## 说明裁剪到目标之前，不能用完整说明框遮住或替代条件行。
+## `Menu_Quest_DrawDetail` 独立检查第 2 段目标与交付 NPC：目标非空才画 msg 190，
+## NPC 非零才画 msg 189，均不按类别、任务号或达标状态过滤。原生从页脚向上排，
+## 地域、NPC、目标各占 28px；说明区随实际存在的段落让位。
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
@@ -37,6 +38,9 @@ var host: Control
 @onready var goal: Control = $Bounds/Content/Goal
 @onready var goal_caption: Control = $Bounds/Content/Goal/Caption
 @onready var goal_text: Control = $Bounds/Content/Goal/Text
+@onready var npc: Control = $Bounds/Content/Npc
+@onready var npc_caption: Control = $Bounds/Content/Npc/Caption
+@onready var npc_name: Control = $Bounds/Content/Npc/Name
 @onready var regions_view: Control = $Bounds/Content/Regions
 @onready var _region_caption: Control = $Bounds/Content/Regions/Caption
 @onready var _region_names: Control = $Bounds/Content/Regions/Names
@@ -122,8 +126,14 @@ func _render_quest_detail(data: Dictionary) -> void:
 	_region_caption.text = host._menu_text(Msg.Id.QUEST_REGION_LABEL)
 	_region_names.text = "/".join(regions)
 	goal_text.text = str(data.get("goal", ""))
-	goal.visible = not goal_text.text.is_empty()
+	goal.visible = not goal_text.text.strip_edges().is_empty()
 	goal_caption.text = host._menu_text(Msg.Id.QUEST_ITEM_LABEL)
+	var npc_id := int(data.get("npc", 0))
+	npc.visible = npc_id != 0
+	npc_caption.text = host._menu_text(Msg.Id.QUEST_END_NPC_LABEL)
+	npc_name.text = ""
+	if npc.visible:
+		npc_name.text = host._assets.text_message("npc", npc_id)
 	$Bounds/MapButton/Caption.text = host._menu_text(Msg.Id.QUEST_WORLD_MAP)
 	var discardable := bool(data.get("discardable", false))
 	# `Menu_Quest_DrawDetail` 的右按钮整段包在 `if (n2 > 1)` 里（`n2` = 详情上下文，

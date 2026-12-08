@@ -1,9 +1,21 @@
 class_name QuestGoals
 extends RefCounted
 const SaveData = preload("res://game/save/save_data/save_data.gd")
-## `Qst_stdCHECK` 的现场清点（`goal_kind` 1／2）：菜单任务页与野外运行时共用这一份规则。
+## `Qst_stdCHECK`／`Menu_Quest_DrawDetail` 的清点：菜单、接取前预览与在册详情共用规则，
+## `goal_kind` 只决定数值来源，不决定是否显示目标；目标是否存在由原文第 2 段决定。
 ##   • 精灵：`Ball_bagFindCount(goal_target, 0)` —— 精灵袋里同一物种的个体数，`a2 == 0` 时排除上阵成员。
 ##   • 素材：`Item_fndCount(IK_METERIAL, goal_target)` —— 素材袋里该道具的持有量。
+
+static func count(progress: Dictionary, goal: Dictionary, accumulated: int) -> int:
+	match int(goal["goal_kind"]):
+		QuestTable.GOAL_PROGRESS:
+			return accumulated
+		QuestTable.GOAL_MONSTER:
+			return bag_monster_count(progress, int(goal["goal_target"]))
+		QuestTable.GOAL_MATERIAL:
+			return material_count(progress, int(goal["goal_target"]))
+	push_error("QuestGoals: 未知的目标类型 %s" % goal["goal_kind"])
+	return 0
 
 
 ## 存档中的 `nativeArguments[0]` 是完整物种号；觉醒状态单独记录。
