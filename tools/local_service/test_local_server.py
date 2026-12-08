@@ -1,5 +1,8 @@
+import contextlib
 import http.client
+import io
 import json
+import os
 import tempfile
 import threading
 import time
@@ -55,6 +58,31 @@ class LocalServiceTest(unittest.TestCase):
                                         {"username": username, "password": "safe-test-pass"})
         self.assertEqual(status, 201)
         return response["token"]
+
+    def test_unexpected_error_is_reported_by_http_server(self):
+        error_log = io.StringIO()
+        reported = threading.Event()
+        handle_error = self.server.handle_error
+
+        def capture_error(request, address):
+            try:
+                handle_error(request, address)
+            finally:
+                reported.set()
+
+        with patch.dict(os.environ, {"BATTLEMONSTER_SERVICE_LOG": ""}), \
+                patch.object(self.service, "request", side_effect=RuntimeError("original failure")), \
+                patch.object(self.server, "handle_error", side_effect=capture_error), \
+                contextlib.redirect_stderr(error_log):
+            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+            try:
+                connection.request("GET", "/api/v1/health")
+                with self.assertRaises(http.client.RemoteDisconnected):
+                    connection.getresponse()
+                self.assertTrue(reported.wait(3))
+            finally:
+                connection.close()
+        self.assertIn("RuntimeError: original failure", error_log.getvalue())
 
     def test_shared_service_disables_local_simulation_writes(self):
         with tempfile.TemporaryDirectory() as directory:

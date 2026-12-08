@@ -46,8 +46,8 @@ class CaptureView extends BattleView:
 		notice = text
 
 class SettlementField extends FieldRuntime:
-	func _drain_effects() -> void:
-		pass
+	func _drain_effects() -> bool:
+		return true
 
 
 class IslandStoryBattleField extends SettlementField:
@@ -162,8 +162,8 @@ class WarpFailureField extends FieldRuntime:
 
 
 class WarpContactField extends WarpFailureField:
-	func _drain_effects() -> void:
-		pass
+	func _drain_effects() -> bool:
+		return true
 
 
 class BoardField extends FieldRuntime:
@@ -174,8 +174,6 @@ class BoardField extends FieldRuntime:
 
 
 class FailedBattleField extends FieldRuntime:
-	var failure := ""
-
 	func _refresh() -> void:
 		pass
 
@@ -184,10 +182,6 @@ class FailedBattleField extends FieldRuntime:
 
 	func _restore_field_pause() -> void:
 		pass
-
-	func _stop_story_on_error(detail: String) -> void:
-		failure = detail
-
 
 class FinishedCombat extends RefCounted:
 	var result := "won"
@@ -885,7 +879,7 @@ func test_failed_story_battle_completion_stops_field() -> void:
 	field.story = story
 	field._battle_id = 123
 	field._battle_completed({})
-	assert_true(field.failure.contains("剧情战结算"))
+	assert_push_error("剧情战结算")
 	story.dispose()
 	field.story = null
 	field.free()
@@ -937,7 +931,7 @@ func test_failed_dialogue_completion_stops_field() -> void:
 	field._chat_view = chat
 	field.dialogue = {"id": 123, "records": ["text"]}
 	assert_false(field.confirm_dialogue())
-	assert_true(field.failure.contains("对话结束"))
+	assert_push_error("对话结束")
 	story.dispose()
 	field.story = null
 	chat.free()
@@ -951,7 +945,7 @@ func test_failed_camera_completion_stops_field() -> void:
 	field._camera.begin_pan(Vector2.ZERO, 123, Story.CameraMode.PAN_FAST)
 	field._camera.step_pan(Vector2.ZERO, 0.05)
 	field._complete_camera_pan()
-	assert_true(field.failure.contains("镜头到位"))
+	assert_push_error("镜头到位")
 	story.dispose()
 	field.story = null
 	field.free()
