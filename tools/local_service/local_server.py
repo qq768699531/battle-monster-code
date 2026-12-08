@@ -85,10 +85,6 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send(error.status, {"error": error.code, "message": str(error)})
         except (BrokenPipeError, ConnectionResetError):
             return
-        except Exception as error:
-            self._send(500, {"error": "internal_error", "message": "Local service request failed."})
-            if os.environ.get("BATTLEMONSTER_SERVICE_LOG"):
-                raise error
 
     do_GET = _handle
     do_POST = _handle

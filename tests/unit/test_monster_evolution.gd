@@ -204,6 +204,28 @@ func test_queue_waits_for_battle_and_freezes_field() -> void:
 	assert_same(UiWindows.last_background(), background, "关窗后保留原版 Map_Copy 快照")
 
 
+func test_failed_evolution_keeps_queue_and_restores_field() -> void:
+	var entry := FixtureEntry.new()
+	for node_name: String in ["Title", "Background", "PrimeView"]:
+		var node := Node2D.new()
+		node.name = node_name
+		entry.add_child(node)
+	add_child_autofree(entry)
+	var field := FixtureField.new()
+	entry.add_child(field)
+	entry._field = field
+	entry._field_slot = 0
+	UiWindows.set_background(Image.create(400, 240, false, Image.FORMAT_RGBA8))
+	entry._queue_evolution(-1, 0, 0, field.get_instance_id())
+	assert_false(entry._start_queued_evolution())
+	assert_push_error("进化演出缺少精灵定义：-1")
+	assert_push_error("进化演出无法加载，队列尚未消费")
+	assert_eq(entry._evolution_queue.size(), 1)
+	assert_true(field.visible)
+	assert_eq(field.process_mode, Node.PROCESS_MODE_INHERIT)
+	assert_eq(field.releases, 1)
+
+
 func test_menu_queues_only_after_verified_commit() -> void:
 	var field := MenuField.new()
 	var menu := FixtureMenu.new()

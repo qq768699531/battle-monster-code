@@ -193,7 +193,6 @@ func _ready() -> void:
 	]
 	var migrated := UserDirMigration.migrate(migration_files)
 	if migrated < 0:
-		OS.alert("旧存档迁移失败，游戏未启动。请检查用户目录权限和磁盘空间后重新启动。\n错误：%s\n旧文件未删除。" % error_string(-migrated), "存档迁移失败")
 		get_tree().quit(1)
 		return
 	if migrated > 0:
@@ -2438,7 +2437,8 @@ func _start_queued_evolution() -> bool:
 		_evolution_view = null
 		_field.visible = _evolution_field_visible
 		_evolution_blocked = true
-		_field._stop_story_on_error("进化演出无法加载，队列尚未消费")
+		push_error("进化演出无法加载，队列尚未消费")
+		_field.release_input()
 		return false
 	_evolution_queue.remove_at(index)
 	_evolution_source = int(evolution.source)

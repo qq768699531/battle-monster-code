@@ -34,7 +34,6 @@ const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const BookScene = preload("res://game/menu/book/book.tscn")
 const WindowTransitionScript = preload("res://engine/ui/window_transition/window_transition.gd")
-const ConfirmBox = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const GuildMenuScene = preload("res://game/field/guild/guild_menu/guild_menu.tscn")
 const GuildInfoScene = preload("res://game/field/guild/guild_info/guild_info.tscn")
 const ShopListScene = preload("res://game/field/shops/shop_list/shop_list.tscn")
@@ -155,8 +154,6 @@ var dialogue: Dictionary = {}
 var dialogue_index := 0
 ## 原生 Evt_scr 全屏字幕（opcode 4）与流派选择（opcode 32）各占一个模态层。
 var narration: Dictionary = {}
-var _story_error := false
-@onready var story_error_dialog: ConfirmBox = $StoryError
 var mastery: Dictionary = {}
 var battle_view: Control
 var _pending_evolutions := 0
@@ -465,8 +462,6 @@ func _ready() -> void:
 
 func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 		start: Dictionary = {}) -> bool:
-	_story_error = false
-	story_error_dialog.hide()
 	_store = store
 	_resources = resources
 	_assets = assets
@@ -493,7 +488,8 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 	story.restore_downed_monsters()
 	_prepare_exp_bonus_hud()
 	_queue_party_battle_animations()
-	_drain_effects()
+	if not _drain_effects():
+		return false
 	_refresh()
 	return true
 
@@ -588,7 +584,7 @@ func _sync_exp_bonus_hud(style: int) -> void:
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。
 ## 返回到处保持幂等——任何分支都只影响自己的部分。
 func advance(delta: float) -> void:
-	var hud_active := not _story_error and not _island_box_transaction_pending \
+	var hud_active := not _island_box_transaction_pending \
 		and story != null and focused and is_finite(delta) and delta >= 0.0
 	_map_name_view.set_animation_active(hud_active)
 	_warp_blocked_bar.set_animation_active(hud_active)
@@ -596,7 +592,7 @@ func advance(delta: float) -> void:
 		and not (menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open()) \
 		and narration.is_empty() and not _mastery_item_active and mastery.is_empty() \
 		and (_encounter.is_empty() or _encounter.stage == "battle"))
-	if _story_error or _island_box_transaction_pending:
+	if _island_box_transaction_pending:
 		return
 	# 原生 `Object_procRUN:13`：事件执行中（`EvtData.step_index > 0`）且暂停位（`EvtData+12`，
 	# 事件 opcode 22 的首个参数）恰为 1 时，整轮对象池推进被跳过——帧位移
@@ -619,8 +615,6 @@ func advance(delta: float) -> void:
 	_advance_battle_warmup()
 	# 镜头每帧都推进：事件 `camSET` 的平移/收敛不能因为窗体、字幕或流派选择页停住。
 	_position_camera(delta)
-	if _story_error:
-		return
 	if menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open():
 		return
 	if not narration.is_empty():
@@ -648,14 +642,17 @@ func advance(delta: float) -> void:
 			return
 		var manual_movement := false
 		# 镜头等交接可能已排入新的移动指令，先同步它们，不能让旧目标抢先推进。
-		_drain_effects()
+		if not _drain_effects():
+			return
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
 		var remaining := 0.0 if objects_paused else _advance_motions(delta)
-		_drain_effects()
+		if not _drain_effects():
+			return
 		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
 		if not objects_paused and _motions.is_empty() and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
 			manual_movement = _advance_manual_walk(remaining)
-		_drain_effects()
+		if not _drain_effects():
+			return
 		# 松开按键立刻停在当前像素位置（原版走位不是整格步进）。
 		if _walk_direction == Vector2i.ZERO and int(_actor(0).action) in \
 				[FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
@@ -663,7 +660,8 @@ func advance(delta: float) -> void:
 			_sync_actors()
 		if not dialogue.get("ordinary", false):
 			story.advance(delta)
-		_drain_effects()
+		if not _drain_effects():
+			return
 		var interpolated_alpha: float = story.timed_fade_alpha()
 		if interpolated_alpha >= 0.0:
 			_fade.color.a = interpolated_alpha
@@ -676,7 +674,8 @@ func advance(delta: float) -> void:
 		_advance_npc_idle(delta)
 		_actors.advance(delta, not objects_paused, not manual_movement)
 		_tick_map_harvest()
-		_drain_effects()
+		if not _drain_effects():
+			return
 		_chat_view.advance(delta)
 		_advance_wild_respawns(delta)
 		_advance_wild(delta)
@@ -693,7 +692,8 @@ func _advance_wild_respawns(delta: float) -> void:
 				_wild_respawns.erase(index)
 				_sync_actors()
 			else:
-				_stop_story_on_error("野怪刷新失败，详见错误日志。")
+				push_error("野怪刷新失败，详见错误日志。")
+				_clear_walk_input()
 				return
 
 
@@ -807,7 +807,7 @@ func _encounter_finished() -> void:
 
 ## 消费 Story 产出的场景效果（Evt_* 指令的结果），逐个落到视图上。
 ## 事件推进后的效果按顺序套用。
-func _drain_effects() -> void:
+func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
 	for effect: Dictionary in story.take_effects():
 		if false:
@@ -824,8 +824,9 @@ func _drain_effects() -> void:
 				# 载荷要整个传进去：`BattleMap.setup()` 同时要 `info` 与 `terrain`，
 				# 只给 `info` 会被当成“Map rules rejected the payload”。
 				if not _map_view.render_map(effect.map, _assets):
-					_stop_story_on_error("地图无法显示：%s" % _map_view.last_error)
-					return
+					push_error("地图无法显示：%s" % _map_view.last_error)
+					_clear_walk_input()
+					return false
 				else:
 					_shown_map_id = int(effect.mapId)
 					_camera.reset()
@@ -842,8 +843,9 @@ func _drain_effects() -> void:
 							_map_object_state(int(effect.map.get("id", -1)))):
 						_sync_actors()
 					else:
-						_stop_story_on_error("地图物件绘制失败，请查看资源错误。")
-						return
+						push_error("地图物件绘制失败，请查看资源错误。")
+						_clear_walk_input()
+						return false
 			"map-name":
 				_map_name_view.present(effect.text, _map_name_source)
 				_map_name_source = MapNameView.Source.STORY
@@ -873,8 +875,9 @@ func _drain_effects() -> void:
 				var actor: Dictionary = _actor(int(effect.actor.id))
 				if actor.is_empty():
 					story.fail_effect(effect.id, "移动角色不存在")
-					_stop_story_on_error("原场景效果失败：移动角色不存在。")
-					return
+					push_error("原场景效果失败：移动角色不存在。")
+					_clear_walk_input()
+					return false
 				else:
 					# 原生一个对象只有一份 start/dest（新的 `Object_objARRIVE` 直接覆盖旧的），
 					# 先把同一演员的上一段移动取消，避免两个目的地同时生效、互相对拉。
@@ -895,8 +898,9 @@ func _drain_effects() -> void:
 				narration = effect
 				if not _narration_view.present(effect.records, int(effect.placement)):
 					narration = {}
-					_stop_story_on_error("原叙事字幕无法显示：%s" % _narration_view.last_error)
-					return
+					push_error("原叙事字幕无法显示：%s" % _narration_view.last_error)
+					_clear_walk_input()
+					return false
 			"mastery-select":
 				mastery = effect
 				_mastery_stage = int(effect.get("stage", Story.MasteryStage.MASTERY))
@@ -907,13 +911,15 @@ func _drain_effects() -> void:
 					if catalog == null or not _present_starter(effect, catalog):
 						mastery = {}
 						_clear_mastery_pages()
-						_stop_story_on_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
-						return
+						push_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
+						_clear_walk_input()
+						return false
 				elif not _mastery_view.present(_mastery_names(effect.species)):
 					mastery = {}
 					_clear_mastery_pages()
-					_stop_story_on_error("原流派选择无法显示：%s" % _mastery_view.last_error)
-					return
+					push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
+					_clear_walk_input()
+					return false
 			"map-filter":
 				if _world_filter != null:
 					_world_filter.set_shader_parameter("mode", int(effect.mode))
@@ -928,8 +934,9 @@ func _drain_effects() -> void:
 			"warp-enabled":
 				if not _actors.refresh_portals(story.map.info,
 						_map_object_state(int(story.map.get("id", -1)))):
-					_stop_story_on_error("传送门绘制失败，请查看资源错误。")
-					return
+					push_error("传送门绘制失败，请查看资源错误。")
+					_clear_walk_input()
+					return false
 			"save":
 				_save_from_event(effect.progress)
 			"fade":
@@ -957,7 +964,7 @@ func _drain_effects() -> void:
 				# 原事件战败北（`Battle_Die_mRun` 子状态 2／6 → `Game_out()`）：回标题即终局，
 				# 后续效果不再套用。
 				_back_to_title()
-				return
+				return false
 			"blocked":
 				push_error(str(effect.detail))
 			"music":
@@ -967,6 +974,7 @@ func _drain_effects() -> void:
 			_:
 				push_error("原场景效果尚未接通：%s" % effect.kind)
 	_map_name_source = MapNameView.Source.STORY
+	return true
 
 
 ## 分级地图特效播完 5 帧爬坡：放行原事件（原生这一步不占帧，见 `wiki\field\map-effects.md` 第 5 节）。
@@ -999,7 +1007,7 @@ func _sync_actors() -> void:
 ## 演出门与事件状态同帧同步；暂停、换图和剧情战交接不能恢复普通靠近提示。
 func _sync_story_npc_prompt() -> void:
 	if _actors != null:
-		_actors.set_story_presentation_active(_story_error or (story != null and story.presentation_active()))
+		_actors.set_story_presentation_active(story != null and story.presentation_active())
 
 
 ## 跟随精灵可见性翻转时补一次 `_sync_actors()`：事件执行期间 `_advance_wild()` 整段跳过、
@@ -1088,7 +1096,8 @@ func _position_camera(delta: float = 0.0) -> void:
 func _complete_camera_pan() -> void:
 	var id: Variant = _camera.take_completed_pan()
 	if id != null and not story.complete_camera(id):
-		_stop_story_on_error("镜头到位后未能完成剧情等待。")
+		push_error("镜头到位后未能完成剧情等待。")
+		_clear_walk_input()
 
 
 func _advance_motions(delta: float) -> float:
@@ -1152,9 +1161,11 @@ func confirm_dialogue() -> bool:
 		else:
 			completed = story.complete_effect(id)
 			if not completed:
-				_stop_story_on_error("对话结束后未能完成剧情等待。")
+				push_error("对话结束后未能完成剧情等待。")
+				_clear_walk_input()
 				return false
-			_drain_effects()
+			if not _drain_effects():
+				return false
 		_refresh()
 		return completed
 	_refresh()
@@ -1203,10 +1214,6 @@ func _service_key_name(key: int) -> String:
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
 func _on_touch_key_pressed(key: int) -> void:
-	if _story_error:
-		if focused and key == TouchCode.Key.OK:
-			story_error_dialog.accept()
-		return
 	if not focused or BusyOverlay.is_active():
 		return
 	_touch_key = key
@@ -1238,7 +1245,7 @@ func _on_touch_key_released(key: int) -> void:
 
 ## 对话窗的贴图按钮被点到：OK 推进对话，退出键取消。
 func _on_chat_key_touched(key: int) -> void:
-	if _story_error or dialogue.is_empty():
+	if dialogue.is_empty():
 		return
 	_touch_key = key
 	_chat_view.set_touch_key(key)
@@ -1251,7 +1258,7 @@ func _on_chat_key_touched(key: int) -> void:
 
 ## 字幕整屏被点到：推进一行（放完就结束整条指令）。
 func _on_narration_tapped() -> void:
-	if _story_error or narration.is_empty():
+	if narration.is_empty():
 		return
 	_narration_view.finish()
 	_advance_narration()
@@ -1613,7 +1620,7 @@ func _clear_walk_input() -> void:
 
 ## 摇杆只控制野外移动，不转换成菜单按键；抬回死区恢复仍按住的方向键。
 func handle_stick(event: InputEventJoypadMotion) -> bool:
-	if not focused or _story_error or _field_touch_style() == 0:
+	if not focused or _field_touch_style() == 0:
 		return false
 	var previous := _walk_stick.direction
 	var was_running := _manual_running()
@@ -1639,10 +1646,6 @@ func handle_key(event: InputEvent) -> bool:
 	var key := GameKeys.keycode_of(event, UiWindows.footer_available(WindowTransitionScript.FooterSlot.MIDDLE))
 	if key == 0:
 		return false
-	if _story_error:
-		if GameKeys.is_pressed(event) and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-			story_error_dialog.accept()
-		return true
 	if DIRECTION_KEYS.has(key):
 		if GameKeys.is_released(event):
 			_release_walk_direction(DIRECTION_KEYS[key])
@@ -1658,14 +1661,14 @@ func handle_key(event: InputEvent) -> bool:
 		return true
 	# 同一物理键在战斗中对应 AUTO，在野外对应图鉴。
 	if key == KEY_B:
-		if GameKeys.is_pressed(event) and focused and not _story_error:
+		if GameKeys.is_pressed(event) and focused:
 			if battle_view != null:
 				battle_view.press("Book")
 			elif _field_touch_style() != 0:
 				show_book({})
 		return true
 	if key in [KEY_A, KEY_M, KEY_S, KEY_W, KEY_I, KEY_C]:
-		if not GameKeys.is_pressed(event) or not focused or _story_error:
+		if not GameKeys.is_pressed(event) or not focused:
 			return true
 		if battle_view != null:
 			if key in [KEY_A, KEY_M, KEY_S, KEY_I, KEY_C]:
@@ -1698,10 +1701,12 @@ func cancel_dialogue() -> bool:
 	if ordinary:
 		_dispatch_npc_service(npc_id)
 	elif not story.complete_effect(id):
-		_stop_story_on_error("原生对话退出未能完成对应剧情门；未推进后续记录。")
+		push_error("原生对话退出未能完成对应剧情门；未推进后续记录。")
+		_clear_walk_input()
 		return false
 	else:
-		_drain_effects()
+		if not _drain_effects():
+			return false
 	_refresh()
 	return true
 
@@ -1735,7 +1740,8 @@ func interact_npc() -> bool:
 		# 原生 Evt_stdKEY：事件首记录是触发器 4 且定义号匹配时，
 		# 确定键先满足剧情门，不再只播 NPC 的 CHT 组 0。
 		if story.trigger_interaction(int(actor.id)):
-			_drain_effects()
+			if not _drain_effects():
+				return true
 			_refresh()
 			return true
 		var bound := false
@@ -1939,7 +1945,8 @@ func _close_food_shop() -> void:
 
 ## 成交过就把 HUD 的金钱重画一遍（`_refresh()` 会带 `_hero_summary`）。
 func _shop_completed() -> void:
-	_drain_effects()
+	if not _drain_effects():
+		return
 	_refresh()
 
 
@@ -2043,7 +2050,8 @@ func _quest_accepted(quest_id: int, _slot: int) -> void:
 	_present_quest_set(quest_id)
 	if story != null:
 		story.refresh_quest_goal(quest_id)
-		_drain_effects()
+		if not _drain_effects():
+			return
 	_close_quest()
 
 
@@ -2064,7 +2072,8 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 	if not report.get("full", []).is_empty():
 		push_error("任务奖励道具 %s 背包已满，未能入包。" % str(report.full))
 	# 原生先推奖励入手提示，再推任务完成提示；奖励入口已即时推送。
-	_drain_effects()
+	if not _drain_effects():
+		return
 	_present_quest_set(quest_id, QuestSet.QUEST_SOURCE, Msg.Id.QUEST_DONE)
 	_refresh()
 
@@ -2239,7 +2248,8 @@ func _apply_pending_warp() -> void:
 		hero.action = FieldAction.Hero.ARRIVE
 		hero["animationEndMode"] = ONE_SHOT_ANIMATION_END_MODE
 		_sync_actors()
-	_drain_effects()
+	if not _drain_effects():
+		return
 	_refresh()
 
 
@@ -3141,7 +3151,8 @@ func _enter_warp(warp: Dictionary) -> bool:
 	# 换图成功：原生 `Map_warpProc:54` 无条件 `Game_msgInit(1, …)`，目标图就是当前图也弹。
 	_map_name_source = MapNameView.Source.WARP
 	note = ""
-	_drain_effects()
+	if not _drain_effects():
+		return false
 	_refresh()
 	return true
 
@@ -3464,7 +3475,8 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 		if not bought.is_empty():
 			_reject_menu_progress()
 			return
-		_drain_effects()
+		if not _drain_effects():
+			return
 		return
 	if str(operation.get("kind", "")) == "use":
 		var member_index := int(operation.get("member", -1))
@@ -3621,9 +3633,11 @@ func _finish_story_battle(outcome: Dictionary) -> void:
 		story.on_island_map()
 	var island_map := int(story.progress["mapId"])
 	if not story.complete_battle(_battle_id, outcome.get("settlement")):
-		_stop_story_on_error("剧情战结算未能完成，进度未能继续。")
+		push_error("剧情战结算未能完成，进度未能继续。")
+		_clear_walk_input()
 		return
-	_drain_effects()
+	if not _drain_effects():
+		return
 	# `game-over`（原事件战败北：`Game_out()`）已经把 `story.combat` 置空并回了标题，没有场景可刷。
 	if story.combat != null:
 		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
@@ -3662,25 +3676,6 @@ func _back_to_title() -> void:
 	title_requested.emit()
 
 
-func _stop_story_on_error(detail: String) -> void:
-	_story_error = true
-	_sync_story_npc_prompt()
-	_clear_walk_input()
-	push_error(detail)
-	story_error_dialog.present_message("剧情无法继续\n" + detail + "\n无法继续；返回标题后请读取存档。")
-	story_error_dialog.open_window()
-
-
-## 错误阻止剧情推进；公共确认框先完成关窗动画，再返回标题以免在动画回调中拆树。
-func _confirm_story_error() -> void:
-	story_error_dialog.close_window()
-
-
-func _story_error_transition_finished(opened: bool) -> void:
-	if not opened and _story_error:
-		_back_to_title.call_deferred()
-
-
 ## 结算窗口打开后一次性写回进度；离场路径仅处理没有视图的结算。
 func _apply_settlement(outcome: Dictionary) -> void:
 	var settlement: Variant = outcome.get("settlement")
@@ -3690,7 +3685,8 @@ func _apply_settlement(outcome: Dictionary) -> void:
 		settlement.evolution_requested.connect(_record_evolution)
 	# 掉落走故事层唯一的背包规则（原生 `Item_stdAddEx`），入包提示与任务进度在本结算内进栈。
 	var report: Dictionary = story.apply_battle_settlement(settlement)
-	_drain_effects()
+	if not _drain_effects():
+		return
 	var full: Array = report.get("full", [])
 	if not full.is_empty():
 		note = "背包已满：%d 件道具未入包" % full.size()
@@ -3793,7 +3789,7 @@ func release_input() -> void:
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。
 ## 切页不等于松开，按键释放由 Main 统一处理。
 func press(key: int) -> void:
-	if _story_error or BusyOverlay.is_active():
+	if BusyOverlay.is_active():
 		return
 	if not focused or (not _encounter.is_empty() and _encounter.stage != "battle"):
 		return
@@ -3903,7 +3899,7 @@ func press(key: int) -> void:
 ## 把模型状态同步到视图；只在真正需要时重建，不改动编辑器里的固定布局。
 func _refresh() -> void:
 	_sync_story_npc_prompt()
-	if _story_error or _chat_view == null:
+	if _chat_view == null:
 		return
 	# 头顶与小地图的任务图标都读 actor 上的 `quest_status`（原生 `Qst_icoSET` 在任务页确认、
 	# 事件推进、计数达标时刷新），所以每次刷新界面状态都重算一次。
@@ -3943,9 +3939,11 @@ func _advance_narration() -> void:
 	narration = {}
 	_narration_view.clear()
 	if not story.complete_effect(id):
-		_stop_story_on_error("原叙事字幕结束未能完成对应剧情门。")
+		push_error("原叙事字幕结束未能完成对应剧情门。")
+		_clear_walk_input()
 		return
-	_drain_effects()
+	if not _drain_effects():
+		return
 	_refresh()
 
 
@@ -3953,8 +3951,6 @@ func _advance_narration() -> void:
 ## （`mastery_view._choose`／`book_monster._choose`，原生 `Menu_win_Box2_DrawSelect:90` 的 −5）
 ## 都走这里，视图不再直调私有实现。一级确认框收拢期间（已选「否」）不提交。
 func submit_mastery() -> void:
-	if _story_error:
-		return
 	if _mastery_item_active:
 		_submit_mastery_item()
 		return
@@ -3992,9 +3988,11 @@ func _complete_mastery() -> void:
 	mastery = {}
 	if not story.complete_mastery(id, index):
 		_clear_mastery_pages()
-		_stop_story_on_error("原流派选择结果未能写回事件门。")
+		push_error("原流派选择结果未能写回事件门。")
+		_clear_walk_input()
 		return
-	_drain_effects()
+	if not _drain_effects():
+		return
 	if mastery.is_empty():
 		_clear_mastery_pages()
 	_refresh()
@@ -4010,7 +4008,8 @@ func _return_starter() -> void:
 	if not _mastery_view.present(_mastery_names(Story.mastery_species_choices()),
 			int(story.progress["parameter"].get("preferredMastery", 0))):
 		mastery = {}
-		_stop_story_on_error("原流派选择无法显示：%s" % _mastery_view.last_error)
+		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
+		_clear_walk_input()
 		return
 	_refresh()
 

@@ -14,55 +14,22 @@ class TrackingStory extends Story:
 		return {}
 
 
-func test_failed_narration_stops_story_and_offers_title() -> void:
+func test_failed_narration_logs_without_global_freeze() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
 	var story: RefCounted = field.story
 	var effect_id: int = story._emit("narration", {"records": [], "placement": 1})
 	story._events._gate("narration", effect_id)
-	field._drain_effects()
+	assert_false(field._drain_effects())
 	assert_push_error("原叙事字幕无法显示：")
-	assert_true(field._story_error)
-	assert_true(field.story_error_dialog.visible, "错误使用公共确认框显示")
-	assert_true(field.story_error_dialog.body_text().contains("原叙事字幕无法显示："))
-	assert_true(field.story_error_dialog.body_text().contains("返回标题后请读取存档"))
 	assert_eq(int(story._pending.id), effect_id, "失败没有放行剧情等待")
-	field.advance(1.0)
-	assert_eq(int(story._pending.id), effect_id, "失败状态不继续推进")
-	var exits := []
-	field.title_requested.connect(func() -> void: exits.append(true))
-	field.story_error_dialog.window.advance_transition(1.0)
-	var cancel := InputEventKey.new()
-	cancel.physical_keycode = KEY_ESCAPE
-	cancel.pressed = true
-	field.handle_key(cancel)
-	assert_true(exits.is_empty(), "错误确认框不能用返回键关闭")
-	var confirm := InputEventKey.new()
-	confirm.physical_keycode = KEY_ENTER
-	confirm.pressed = true
-	field.handle_key(confirm)
-	assert_true(exits.is_empty(), "关窗动画结束前不离开")
-	field.story_error_dialog.window.advance_transition(1.0)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_eq(exits.size(), 1, "确认并关窗后返回标题")
-
-
-func test_story_error_touch_confirmation_returns_to_title() -> void:
-	var field: Node = FIELD.instantiate()
-	add_child_autofree(field)
-	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
-	field._stop_story_on_error("测试错误")
-	assert_push_error("测试错误")
-	var exits := []
-	field.title_requested.connect(func() -> void: exits.append(true))
-	field.story_error_dialog.window.advance_transition(1.0)
-	field._on_touch_key_pressed(TouchCode.Key.OK)
-	field.story_error_dialog.window.advance_transition(1.0)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_eq(exits.size(), 1, "触控确认也返回标题")
+	var music := []
+	field.music_requested.connect(func(track: int) -> void: music.append(track))
+	story._emit("music", {"track": 7})
+	assert_true(field._drain_effects(), "独立的后续效果不被全局错误状态冻结")
+	assert_eq(music, [7])
+	assert_eq(int(story._pending.id), effect_id, "失败的剧情门仍未被放行")
 
 
 func test_failed_starter_page_keeps_story_gate_closed() -> void:
@@ -73,9 +40,8 @@ func test_failed_starter_page_keeps_story_gate_closed() -> void:
 	var effect_id: int = story._emit("mastery-select", {
 		"species": [], "stage": Story.MasteryStage.STARTER})
 	story._events._gate("mastery", effect_id)
-	field._drain_effects()
+	assert_false(field._drain_effects())
 	assert_push_error("原初始精灵页无法显示：")
-	assert_true(field._story_error)
 	assert_eq(int(story._pending.id), effect_id)
 	field.submit_mastery()
 	assert_eq(int(story._pending.id), effect_id, "页面失败后确认不能放行事件")
@@ -90,11 +56,9 @@ func test_failed_map_render_stops_following_effects() -> void:
 	story._emit("music", {"track": 7})
 	var music := []
 	field.music_requested.connect(func(track: int) -> void: music.append(track))
-	field._drain_effects()
+	assert_false(field._drain_effects())
 	assert_push_error("地图无法显示：")
-	assert_true(field._story_error)
 	assert_true(music.is_empty(), "加载失败后不执行队列中的后续效果")
-	field._refresh()
 
 
 func test_event_objects_update_table_without_rebuilding_current_map() -> void:
@@ -108,8 +72,7 @@ func test_event_objects_update_table_without_rebuilding_current_map() -> void:
 	var original: Node = field._actors._map_object_at(Vector2i(23, 12)).group
 	assert_true(field.story._instructions._op_event_objects([8, 1317, 161, 1, 0]))
 	assert_true(field.story._instructions._op_event_objects([9, 1317, 161, 0, 0]))
-	field._drain_effects()
-	assert_false(field._story_error)
+	assert_true(field._drain_effects())
 	assert_same(field._actors._map_object_at(Vector2i(23, 12)).group, original,
 		"事件表更新不重建当前地图物件")
 	assert_eq(field._actors.object_action_at(Vector2i(13, 17)), -1, "事件表更新不立即创建物件")
@@ -131,19 +94,17 @@ func test_replaced_story_move_takes_effect_before_field_motion() -> void:
 	field._drain_effects()
 	story._instructions._op_move_actor([2, 809, 0])
 	field.advance(0.05)
-	assert_false(field._story_error)
 	assert_true(actor.x < 8.9 and actor.y > 8.0, "新目标先替换旧目标，再推进角色")
 	assert_eq(story._motions.size(), 1, "新移动仍在进行")
 
 
-func test_failed_dialogue_completion_offers_title() -> void:
+func test_failed_dialogue_completion_logs_and_returns_failure() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
 	field.dialogue = {"id": 123}
 	assert_false(field.cancel_dialogue())
 	assert_push_error("原生对话退出未能完成对应剧情门")
-	assert_true(field._story_error)
 
 
 ## opcode 4 的叙事字幕（`Evt_scrDRAW`）：版式 3 不盖背景、块心在 `height / 3`；1–3 之外的版式号

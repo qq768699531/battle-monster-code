@@ -24,8 +24,9 @@ class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime
 	func _reject_menu_progress() -> void:
 		rejected = true
 
-	func _drain_effects() -> void:
+	func _drain_effects() -> bool:
 		drained = true
+		return true
 
 
 class FixtureOperationMenu extends Control:
