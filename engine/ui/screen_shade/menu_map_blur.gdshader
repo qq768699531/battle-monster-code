@@ -20,7 +20,13 @@ void fragment() {
 			if (any(lessThan(sample_uv, vec2(0.0))) || any(greaterThan(sample_uv, vec2(1.0)))) {
 				continue;
 			}
-			float weight = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
+			float weight = 1.0;
+			if (x == 0) {
+				weight *= 2.0;
+			}
+			if (y == 0) {
+				weight *= 2.0;
+			}
 			vec3 background = texture(snapshot, sample_uv).rgb;
 			vec3 sample_bits = floor(background * RGB565_LEVELS);
 			weighted_sum += floor(sample_bits * (1.0 - COLOR.a)) * weight;
