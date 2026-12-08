@@ -30,14 +30,20 @@ func present(row: Dictionary, selected: bool, grade: int) -> void:
 	# 原生选中行是两圈线：贴行框的一圈（颜色换青）+ 向外扩 1px 的一圈（`x-1, y-1, w+2, h+2`）。
 	# 向外那圈由 list_row 画在行框外，列表的裁切层要给它留 1px。
 	$Frame.selected = selected
-	$Block.background_color = SlotGrade.BALL_GRADE_RGB[grade] \
-		if grade in range(SlotGrade.BALL_GRADE_RGB.size()) else EMPTY_GRADE_COLOR
+	if grade in range(SlotGrade.BALL_GRADE_RGB.size()):
+		$Block.background_color = SlotGrade.BALL_GRADE_RGB[grade]
+	else:
+		$Block.background_color = EMPTY_GRADE_COLOR
 	var species := int(row.get("species", -1))
 	Common.present_portrait(_portrait, species, _catalog, Vector2(1, 1))
 	# 选中行播立绘动画；其它行停在首帧（原生同一函数里的两个帧计数：画布帧计数 vs 0）。
 	if _portrait != null:
 		_portrait.set_running(selected, not selected)
-	var definition: MonsterDefinition = _catalog.load_gameplay_catalog().monster(species) \
-		if _catalog != null else null
-	$Name.text = definition.name_text(_catalog) if definition != null else ""
+	var definition: MonsterDefinition = null
+	if _catalog != null:
+		definition = _catalog.load_gameplay_catalog().monster(species)
+	if definition != null:
+		$Name.text = definition.name_text(_catalog)
+	else:
+		$Name.text = ""
 	$Count.text = "%d" % int(row.get("count", 0))
