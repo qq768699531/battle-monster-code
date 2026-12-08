@@ -102,7 +102,10 @@ func handle_key(key: String) -> bool:
 				return true
 			match key:
 				"ArrowUp", "ArrowDown":
-					_cursor = posmod(_cursor + (-1 if key == "ArrowUp" else 1), LABELS.size())
+					var direction := 1
+					if key == "ArrowUp":
+						direction = -1
+					_cursor = posmod(_cursor + direction, LABELS.size())
 					_render_menu()
 				"Enter", "Space":
 					_choose()
