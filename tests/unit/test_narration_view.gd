@@ -85,7 +85,7 @@ func test_replaced_story_move_takes_effect_before_field_motion() -> void:
 	add_child_autofree(field)
 	var story := TrackingStory.new(null, Story.initial_progress(0, 2), StoryBattle)
 	field.story = story
-	story.map = {"info": {"monster_spawns": [], "npc_bindings": []}}
+	story.map = {"info": {"map_group": 0, "monster_spawns": [], "npc_bindings": []}}
 	var actor: Dictionary = story.progress.actors[0].duplicate(true)
 	actor.id = 2
 	actor.x = 8.9

@@ -455,11 +455,20 @@ func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> v
 	assert_eq(field.keys, [KEY_SPACE], "野外服务窗口的 X 也沿用空格中键动作")
 	var dialog: Control = WindowScene.instantiate()
 	dialog.kind = WindowTransition.BoxKind.BOX2
+	dialog.hide()
 	add_child_autofree(dialog)
-	dialog.phase = WindowTransition.BoxPhase.STABLE
+	dialog.open_window()
+	assert_true(dialog.window_open(), "确认框须通过开窗流程登记")
 	assert_false(UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE),
-		"确认框打开时禁止触发下层窗口的中键")
-	dialog.phase = WindowTransition.BoxPhase.CLOSED
+		"确认框开窗时禁止触发下层窗口的中键")
+	dialog.advance_transition(1.0)
+	assert_false(UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE),
+		"确认框稳态时禁止触发下层窗口的中键")
+	assert_false(entry._handle_prime_key_event(extra), "确认框打开时手柄 X 不触发下层中键")
+	dialog.close_window()
+	dialog.advance_transition(1.0)
+	assert_true(UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE),
+		"确认框关闭后恢复窗口中键")
 	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, false)
 	assert_false(entry._handle_prime_key_event(extra), "没有中键时 X 不冒充 OK")
 	entry.free()

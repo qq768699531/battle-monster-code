@@ -1853,7 +1853,7 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	provider.events[0] = {"records": [
 		_record(0),
 		_record(Story.Op.PLACE_ACTOR, [2, 1005, 0, 0, 0]),
-		_record(Story.Op.MOVE_ACTOR, [2, 902, 0, 0, 0]),
+		_record(Story.Op.MOVE_ACTOR, [2, 902, 2, 0, 0]),
 		_record(Story.Op.MOVE_ACTOR, [2, 1405, 0, 0, 0]),
 		_record(Story.Op.WAIT, [8, 0, 0, 0, 0])]}
 	var story = _story(provider)
@@ -1865,11 +1865,12 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	field.story = story
 	var moves: Array[Dictionary] = []
 	for effect: Dictionary in story.take_effects():
-		if effect.kind == "move":
+		if effect.kind in ["move", "move-cancel", "move-camera"]:
 			moves.append(effect)
-	assert_true(field._apply_move_effect(moves[0]))
-	assert_true(field._apply_move_effect(moves[1]))
-	assert_eq(field._motions.keys(), [int(moves[1].id)], "表现层只执行最新目标")
+	story._effects = moves
+	assert_true(field._drain_effects())
+	assert_eq(field._camera.actor_id, 2, "旧移动的镜头跟随仍按原顺序生效")
+	assert_eq(field._motions.keys(), [int(moves[-1].id)], "表现层只执行最新目标")
 	field.story = null
 	field.free()
 	story.dispose()
@@ -1888,11 +1889,11 @@ func test_removing_actor_cancels_only_its_movement() -> void:
 	field.story = story
 	var moves: Array[Dictionary] = []
 	for effect: Dictionary in story.take_effects():
-		if effect.kind == "move":
+		if effect.kind in ["move", "move-cancel", "move-camera"]:
 			moves.append(effect)
-	assert_true(field._apply_move_effect(moves[0]), "已删除演员的旧效果不再生效")
-	assert_true(field._apply_move_effect(moves[1]), "其他演员的移动仍可执行")
-	assert_eq(field._motions.keys(), [int(moves[1].id)])
+	story._effects = moves
+	assert_true(field._drain_effects())
+	assert_eq(field._motions.keys(), story._motions.keys(), "只保留其他演员的移动")
 	assert_true(story.remove_actor(3))
 	story._instructions._op_place_actor([3, 1105, 0, 0, 0])
 	field._advance_motions(0.05)
@@ -1910,6 +1911,30 @@ func test_active_movement_with_missing_actor_reports_error() -> void:
 	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}}))
 	assert_push_error("原场景效果失败：移动角色不存在")
 	assert_push_error("原场景效果失败：移动角色不存在。")
+	assert_false(field._apply_move_effect({"id": 124, "actor": {"id": 99}}))
+	assert_push_error("原场景效果失败：移动角色不存在。")
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_event_chain_end_cancels_delivered_and_queued_movement() -> void:
+	var story = _story(_provider([]))
+	var field := FieldRuntime.new()
+	field.story = story
+	story._instructions._op_place_actor([2, 1005, 0, 0, 0])
+	story._instructions._op_move_actor([2, 1205, 0, 0, 0])
+	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind in ["move", "move-cancel", "move-camera"])
+	assert_true(field._drain_effects())
+	story._instructions._op_place_actor([3, 1105, 0, 0, 0])
+	story._instructions._op_move_actor([3, 1305, 0, 0, 0])
+	story._events._end_chain(999)
+	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind in ["move", "move-cancel", "move-camera"])
+	assert_true(field._drain_effects())
+	assert_true(story._motions.is_empty())
+	assert_true(field._motions.is_empty(), "事件链结束须撤销已交付和待交付的移动")
 	field.story = null
 	field.free()
 	story.dispose()

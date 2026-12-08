@@ -11,6 +11,33 @@ class Slot extends RefCounted:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
+func test_npc_scripted_movement_does_not_block_player_input() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := Slot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, 32, Vector2i(27, 11))
+	store.progress.eventId = 47
+	for _index in range(3):
+		store.progress.monsters.append({"species": 49, "level": 80,
+			"nativeArguments": [49, 80, 0, -1, 0], "nickname": 0, "experience": 0})
+	store.progress.partyOrder = [0, 1, 2]
+	var field = FieldScene.instantiate()
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	field.story._instructions._op_place_actor([21, 2927, 0, 0, 0])
+	field.story._instructions._op_move_actor([21, 2913, 0, 0, 0])
+	assert_true(field._drain_effects())
+	var before := float(field.story._actor(0).x)
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_RIGHT
+	event.pressed = true
+	assert_true(field.handle_key(event))
+	field.advance(0.05)
+	assert_gt(float(field.story._actor(0).x), before, "NPC 行走不应挡住主角移动")
+	assert_false(field._motions.is_empty(), "NPC 移动应继续，而不是为了输入被取消")
+
+
 func test_story_battle_return() -> void:
 	Engine.time_scale = 8.0
 	var resources := WorldResources.new()
