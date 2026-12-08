@@ -20,7 +20,9 @@ static func weight_error() -> String:
 
 ## 原生 `Map_worldLEVEL`：97–121 号图直接用玩家当前等级，其余用 `world_level`。
 static func resolved_world_level(encounter: EncounterDefinition, player_level: int) -> int:
-	return player_level if is_dynamic(encounter) else encounter.world_level
+	if is_dynamic(encounter):
+		return player_level
+	return encounter.world_level
 
 
 ## 原生 `Map_mifLOAD` 的动态分支：每个稀有度按对应权重行抽一只物种。
@@ -59,4 +61,6 @@ static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
 static func dynamic_monster_level(encounter: EncounterDefinition, player_level: int) -> int:
 	var row := clampi(resolved_world_level(encounter, player_level) / 10,
 		0, EncounterWeights.LEVEL_ROWS - 1)
-	return 5 if row == 0 else mini(10 * row, 85)
+	if row == 0:
+		return 5
+	return mini(10 * row, 85)

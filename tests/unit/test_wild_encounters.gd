@@ -86,6 +86,21 @@ func test_wild_skill_rarity_boundaries() -> void:
 
 ## 原生 `Map_mifLOAD` 的动态池（97–121 号图）：按玩家等级取权重行，
 ## 每一档稀有度随机取一只该稀有度的物种。
+func test_dynamic_level_boundaries_without_battle() -> void:
+	var catalog: GameplayData = Fixtures.data({
+		"encounters": {
+			97: {"mode": "native-dynamic-unimplemented", "world_level": 0},
+			1: {"world_level": 40},
+		},
+	})
+	var dynamic: EncounterDefinition = catalog.encounter(97)
+	var fixed: EncounterDefinition = catalog.encounter(1)
+	assert_eq(EncounterRules.resolved_world_level(dynamic, 25), 25)
+	assert_eq(EncounterRules.resolved_world_level(fixed, 25), 40)
+	assert_eq(EncounterRules.dynamic_monster_level(dynamic, 0), 5)
+	assert_eq(EncounterRules.dynamic_monster_level(dynamic, 100), 85)
+
+
 func test_dynamic_pool() -> void:
 	var catalog: GameplayData = Fixtures.data({
 		"monsters": [
