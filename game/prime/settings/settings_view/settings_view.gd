@@ -59,16 +59,20 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 	var selected: int = int(paint.get("settings_selected", 0))
 	for index in range(ROW_COUNT):
 		var row: Node2D = _rows.get_child(index)
-		var areas := ["Decrease", "Increase"] if index == selected else ["Select"]
+		var areas := ["Select"]
+		if index == selected:
+			areas = ["Decrease", "Increase"]
 		for area_name: String in areas:
 			var key := -3
 			if area_name == "Increase":
 				key = -4
+			elif index < selected:
+				key = TouchCode.Pad.UP
 			elif index != selected:
-				key = TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN
+				key = TouchCode.Pad.DOWN
 			var area: Control = row.get_node(area_name)
 			var region := PrimeLayout._region(key, Rect2i(area.get_global_rect()))
-			region.repeats = 1 if index == selected else absi(index - selected)
+			region.repeats = maxi(1, absi(index - selected))
 			result.append(region)
 	if TouchControls.draws_window_keys(_touch_style(paint)):
 		result.append(PrimeLayout._region(TouchCode.Key.OK, window.footer_rect(WindowTransition.FooterSlot.LEFT)))
@@ -133,19 +137,26 @@ func _load_arrows(catalog: Object) -> bool:
 		if image == null or image.get_size() != Vector2i(4, 5):
 			push_error("Native Prime settings arrow image is invalid: %s" % sprite_id)
 			return false
-		var inactive := image.duplicate()
-		for y in range(5):
-			for x in range(4):
-				var pixel := image.get_pixel(x, y)
-				if pixel.a == 0.0:
-					continue
-				if not pixel.is_equal_approx(ARROW_SOURCE_COLORS[index]):
-					push_error("Native Prime settings arrow palette is invalid: %s" % sprite_id)
-					return false
-				inactive.set_pixel(x, y, NATIVE_TRACK_VALUE)
+		var inactive := _inactive_arrow_image(image, index, sprite_id)
+		if inactive == null:
+			return false
 		_active_arrows.append(arrow)
 		_inactive_arrows.append(ImageTexture.create_from_image(inactive))
 	return true
+
+
+func _inactive_arrow_image(image: Image, index: int, sprite_id: String) -> Image:
+	var inactive := image.duplicate()
+	for y in range(5):
+		for x in range(4):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a == 0.0:
+				continue
+			if not pixel.is_equal_approx(ARROW_SOURCE_COLORS[index]):
+				push_error("Native Prime settings arrow palette is invalid: %s" % sprite_id)
+				return null
+			inactive.set_pixel(x, y, NATIVE_TRACK_VALUE)
+	return inactive
 
 
 func _ready() -> void:
