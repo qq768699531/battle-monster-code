@@ -74,7 +74,9 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 		return
 	_drop_tables = AssetCatalog.battle_drop_tables.duplicate(true) as DropTables
 	_catalog = catalog
-	_random = random if random.is_valid() else func(limit: int) -> int: return randi_range(0, limit - 1)
+	_random = random
+	if not random.is_valid():
+		_random = func(limit: int) -> int: return randi_range(0, limit - 1)
 	_event_drop = event_drop
 	_money_before = int(progress.get("parameter", {}).get("moneyBalance", 0))
 	_build_rows(progress)
@@ -82,7 +84,10 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 	# 原生普通战斗没有任务那条 `BattleData+16`（`Battle_Win_SetResult` 把六格清零），
 	# 这里按「本场每行经验量」当总经验，六格仍走 `总经验 / 10` 的同一条分配规则
 	# （在场且存活队员的属性格，同属性共享、不叠加）。
-	_build_mastery_experience(combat, result_experience if result_experience > 0 else gain)
+	var mastery_experience := gain
+	if result_experience > 0:
+		mastery_experience = result_experience
+	_build_mastery_experience(combat, mastery_experience)
 	for row_index in range(rows.size()):
 		var row: Dictionary = rows[row_index]
 		var amount := gain
@@ -150,7 +155,10 @@ func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 		var gain := feel_gain
 		if preferred >= 0 and preferred == int(ball.attribute):
 			gain += 1
-		row["feel_gain"] = 0 if Battle.is_awakened(ball) else gain
+		var actual_gain := gain
+		if Battle.is_awakened(ball):
+			actual_gain = 0
+		row["feel_gain"] = actual_gain
 		row["food_loss"] = food_loss
 		# `Battle_Win_SetResult` 的同一条循环里还有两支被动：56（`ext + 524`）按值% 回 HP、
 		# 62（`ext + 530`）掷中则 SP 回满，两者都 `Param_atkPASSIVE` 弹「被动发动」。
@@ -218,7 +226,10 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 			continue
 		var level := int(ball.level)
 		# 原生 `feel_state_code == 3`（强化怪）经验翻倍。
-		total += (160 if Battle.is_awakened(ball) else 80) * level
+		var multiplier := 80
+		if Battle.is_awakened(ball):
+			multiplier = 160
+		total += multiplier * level
 	# 原生先对总额取整，再除以三个队伍槽，不能在最后直接除以 6／12。
 	if combat.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
@@ -226,7 +237,9 @@ static func _base_experience(combat: RefCounted, auto_battle: bool,
 	elif combat.kind == Battle.Kind.FRIENDLY:
 		total = int(total / 4)
 	var base := int(total / 3)
-	var bonus := auto_experience_penalty(parameter) if auto_battle else 0
+	var bonus := 0
+	if auto_battle:
+		bonus = auto_experience_penalty(parameter)
 	if StoryRuntime.exp_bonus_remaining(parameter) > 0:
 		bonus += EXP_BONUS_PERCENT
 	for slot in range(3, combat.balls.size()):
@@ -312,12 +325,19 @@ func _drop_item1(attribute: int, grade: int) -> int:
 		return -1
 	var consumable := ItemKind.Kind.CONSUMABLE
 	if attribute in [4, 5]:
-		var index: int = _drop_tables.item1_rare[_roll(_drop_tables.item1_rare.size())] \
-			if roll > 79 else _drop_tables.item1_high[_roll(_drop_tables.item1_high.size())]
+		var index: int
+		if roll > 79:
+			index = _drop_tables.item1_rare[_roll(_drop_tables.item1_rare.size())]
+		else:
+			index = _drop_tables.item1_high[_roll(_drop_tables.item1_high.size())]
 		return ItemKind.id_of(consumable, index)
 	if attribute in [2, 3]:
 		# 原生 `1007 - ((n79 <= 89) ? 1 : 0)`：70–89 掉 1006，90–99 掉 1007。
-		return ItemKind.id_of(consumable, 5 if roll <= 69 else 6 if roll <= 89 else 7)
+		if roll <= 69:
+			return ItemKind.id_of(consumable, 5)
+		if roll <= 89:
+			return ItemKind.id_of(consumable, 6)
+		return ItemKind.id_of(consumable, 7)
 	if roll <= 69:
 		return ItemKind.id_of(consumable, 0)
 	if roll <= 89:
@@ -351,7 +371,13 @@ func _drop_item3(grade: int) -> int:
 		return -1
 	var tables: Array = _drop_tables.books[grade]
 	var roll := _roll(100)
-	var table: Array = tables[0] if roll <= 79 else tables[1] if roll <= 94 else tables[2]
+	var table: Array
+	if roll <= 79:
+		table = tables[0]
+	elif roll <= 94:
+		table = tables[1]
+	else:
+		table = tables[2]
 	return ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, int(table[_roll(table.size())]))
 
 
@@ -359,7 +385,9 @@ func _drop_item3(grade: int) -> int:
 func _drop_equip(grade: int) -> int:
 	var roll := _roll(100)
 	var index := _roll(6)
-	var tables: Array = _drop_tables.equipment[grade] if grade in range(6) else []
+	var tables: Array = []
+	if grade in range(6):
+		tables = _drop_tables.equipment[grade]
 	if tables.is_empty():
 		return -1
 	var slot := -1
@@ -367,19 +395,30 @@ func _drop_equip(grade: int) -> int:
 		0:
 			slot = 0
 		1:
-			slot = 1 if roll > 79 else 0
+			slot = 0
+			if roll > 79:
+				slot = 1
 		2:
-			slot = 0 if roll <= 59 else 2 if roll > 89 else 1
+			slot = 1
+			if roll <= 59:
+				slot = 0
+			elif roll > 89:
+				slot = 2
 		3:
-			slot = 0 if roll <= 49 else 1 if roll <= 74 else 2 if roll <= 89 else 3
-		4:
-			slot = 0 if roll <= 39 else 1 if roll <= 64 else 2 if roll <= 74 else \
-				3 if roll <= 83 else 4 if roll <= 90 else 5 if roll <= 95 else \
-				6 if roll <= 98 else 7
+			slot = 3
+			if roll <= 49:
+				slot = 0
+			elif roll <= 74:
+				slot = 1
+			elif roll <= 89:
+				slot = 2
 		_:
-			slot = 0 if roll <= 39 else 1 if roll <= 64 else 2 if roll <= 74 else \
-				3 if roll <= 83 else 4 if roll <= 90 else 5 if roll <= 95 else \
-				6 if roll <= 98 else 7
+			slot = 7
+			var thresholds := [39, 64, 74, 83, 90, 95, 98]
+			for threshold_index in thresholds.size():
+				if roll <= thresholds[threshold_index]:
+					slot = threshold_index
+					break
 	return ItemKind.id_of(ItemKind.Kind.EQUIPMENT, int(tables[slot][index]))
 
 
@@ -498,8 +537,11 @@ func apply(progress: Dictionary, add_item := Callable(), emit_gain := Callable()
 	for item: Dictionary in items:
 		var item_id := int(item.id)
 		var count := int(item.count)
-		var added: bool = bool(add_item.call(item_id, count)) if add_item.is_valid() \
-			else _add_item(progress, item_id, count, emit_gain)
+		var added: bool
+		if add_item.is_valid():
+			added = bool(add_item.call(item_id, count))
+		else:
+			added = _add_item(progress, item_id, count, emit_gain)
 		if added:
 			report.items.append(item_id)
 		else:
