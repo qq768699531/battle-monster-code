@@ -13,7 +13,9 @@ const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.g
 static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayData,
 		sink: Callable = Callable(), grade_override := -1) -> String:
 	var species := int(record.get("species", -1))
-	var definition: MonsterDefinition = catalog.monster(species) if catalog != null else null
+	var definition: MonsterDefinition = null
+	if catalog != null:
+		definition = catalog.monster(species)
 	if definition == null:
 		return "缺少原物种 %d" % species
 	if not progress.get("monsters") is Array or \
@@ -34,7 +36,11 @@ static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayDa
 
 static func effect(record: Dictionary, definition: MonsterDefinition,
 		grade_override := -1) -> Dictionary:
-	return {"kind": "monster-obtained", "species": int(record["species"]),
-		"grade": grade_override if grade_override >= 0 else int(definition.attribute_entry),
+	var species := int(record["species"])
+	var grade := grade_override
+	if grade_override < 0:
+		grade = int(definition.attribute_entry)
+	return {"kind": "monster-obtained", "species": species,
+		"grade": grade,
 		"nickname": int(record.get("nickname", 0)),
 		"attribute": int(definition.attribute_group) - 1}
