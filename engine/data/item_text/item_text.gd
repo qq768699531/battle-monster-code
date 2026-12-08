@@ -9,5 +9,6 @@ static func display_name(assets: Variant, record: ItemDefinition) -> String:
 
 
 static func text_source(record_key: String) -> String:
-	return "common/item_skill.dat" if record_key.begins_with("item_skill.") \
-		else "common/item_basic.dat"
+	if record_key.begins_with("item_skill."):
+		return "common/item_skill.dat"
+	return "common/item_basic.dat"

@@ -15,7 +15,9 @@ func count() -> int:
 
 func node(map_id: int) -> Dictionary:
 	var record: Variant = nodes.get(map_id)
-	return record if record is Dictionary else {}
+	if record is Dictionary:
+		return record
+	return {}
 
 
 func column(map_id: int) -> int:

@@ -48,8 +48,9 @@ func name_text(assets: Object) -> String:
 
 func skill_text(assets: Object) -> String:
 	if not content_text_keys.is_empty():
-		return _content_text(assets, content_text_keys["skill_name"]) \
-			if content_text_keys.has("skill_name") else ""
+		if content_text_keys.has("skill_name"):
+			return _content_text(assets, content_text_keys["skill_name"])
+		return ""
 	return str(assets.text_messages("common/item_mon.dat").get(
 		"item_mon.group.%d.entry.0.name" % id, ""))
 
