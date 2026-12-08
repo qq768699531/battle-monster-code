@@ -171,7 +171,9 @@ func _index_translation(translation: Translation, localized_keys: Dictionary) ->
 		if numeric and (not parts[1].is_valid_int() or parts[1] != str(int(parts[1]))):
 			_report_error("Translation record requires an integer ID: %s" % key)
 			return false
-		var record_id: Variant = int(parts[1]) if numeric else parts[1]
+		var record_id: Variant = parts[1]
+		if numeric:
+			record_id = int(parts[1])
 		if not _text_ids.has(parts[0]):
 			_text_ids[parts[0]] = []
 		var locale_key := "%s:%s" % [translation.locale, key]
@@ -303,7 +305,9 @@ func text_sources() -> Array[String]:
 ## 精灵原点（原 sprite manifest 的 xOffset／yOffset）；未登记表示 (0, 0)。
 func sprite_origin(sprite_id: String) -> Vector2i:
 	var origin: Variant = _origins.get(sprite_id)
-	return origin if origin is Vector2i else Vector2i.ZERO
+	if origin is Vector2i:
+		return origin
+	return Vector2i.ZERO
 
 
 func npc_declared_dialogue_source(npc_id: int) -> Variant:
@@ -393,12 +397,16 @@ func _map_scene_reader_instance() -> RefCounted:
 
 func load_map(map_id: int) -> Variant:
 	var reader := _map_scene_reader_instance()
-	return reader.call("load_map", map_id) if reader != null else null
+	if reader != null:
+		return reader.call("load_map", map_id)
+	return null
 
 
 func load_map_terrain(map_id: int) -> Variant:
 	var reader := _map_scene_reader_instance()
-	return reader.call("load_map_terrain", map_id) if reader != null else null
+	if reader != null:
+		return reader.call("load_map_terrain", map_id)
+	return null
 
 
 ## 递归扫描目录树，收集同类对象（按 `id` 排序）。用于"一对象一 tres、放在各自场景目录"的表。
@@ -425,14 +433,9 @@ func load_monster_content_catalog() -> MonsterContentCatalog:
 			return null
 		if not monster_manifest.load_manifest():
 			return null
-		var translations: Array[Translation] = []
-		for monster: Resource in monster_manifest.monsters.values():
-			if monster is MonsterContent:
-				for translation: Translation in monster.translations:
-					if translation == null:
-						_report_error("Monster %d has a missing translation" % monster.id)
-						return null
-					translations.append(translation)
+		var translations: Variant = _monster_translations()
+		if translations == null:
+			return null
 		var previous_ids := _text_ids.duplicate(true)
 		var previous_values := _text_values.duplicate()
 		var previous_keys := _localized_keys.duplicate()
@@ -451,6 +454,19 @@ func load_monster_content_catalog() -> MonsterContentCatalog:
 	return _monster_content_catalog
 
 
+func _monster_translations() -> Variant:
+	var translations: Array[Translation] = []
+	for monster: Resource in monster_manifest.monsters.values():
+		if not monster is MonsterContent:
+			continue
+		for translation: Translation in monster.translations:
+			if translation == null:
+				_report_error("Monster %d has a missing translation" % monster.id)
+				return null
+			translations.append(translation)
+	return translations
+
+
 func load_gameplay_catalog() -> GameplayData:
 	if _gameplay_data == null:
 		var data := GameplayData.new()
@@ -460,12 +476,12 @@ func load_gameplay_catalog() -> GameplayData:
 		for monster: Resource in manifest.monsters.values():
 			if monster is MonsterDefinition:
 				data.monsters.append(monster)
-			else:
-				var error: String = monster.gameplay_configuration_error()
-				if not error.is_empty():
-					_report_error("Monster %d: %s" % [monster.id, error])
-					return null
-				data.monsters.append(monster.gameplay_definition())
+				continue
+			var error: String = monster.gameplay_configuration_error()
+			if not error.is_empty():
+				_report_error("Monster %d: %s" % [monster.id, error])
+				return null
+			data.monsters.append(monster.gameplay_definition())
 		if data.monsters.is_empty():
 			_report_error("Monster manifest contains no gameplay records")
 			return null
@@ -746,13 +762,16 @@ func release_audio(resource_id: int) -> void:
 func get_resource_summary() -> Dictionary:
 	if text_translation == null:
 		_report_error("Text translation is not configured")
-	return {
+	var summary := {
 		"sprites": _sprite_frame_count(),
 		"sprite_origins": _origins.size(),
 		"map_scenes": _map_scene_count(),
 		"text_tables": _text_ids.size(),
-		"text_messages": text_translation.get_message_count() if text_translation != null else 0,
 	}
+	summary["text_messages"] = 0
+	if text_translation != null:
+		summary["text_messages"] = text_translation.get_message_count()
+	return summary
 
 
 func get_startup_errors() -> Array[String]:
@@ -798,7 +817,9 @@ func _sprite_index() -> Variant:
 ## 精灵数按帧算：一个图集可能包含多帧。
 func _sprite_frame_count() -> int:
 	var frames: Variant = _sprite_index()
-	return frames.size() if frames != null else 0
+	if frames != null:
+		return frames.size()
+	return 0
 
 
 func _is_safe_source_id(value: String) -> bool:
