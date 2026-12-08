@@ -1212,14 +1212,16 @@ static func _tick_slot(statuses: Dictionary, code: int) -> void:
 
 func _charm_target(actor_index: int, target: int) -> int:
 	var next := target
-	if actor_index < 3:
-		next = target - 3 if target >= 3 else target
-	else:
-		next = target + 3 if target < 3 else target
+	if actor_index < 3 and target >= 3:
+		next = target - 3
+	elif actor_index >= 3 and target < 3:
+		next = target + 3
 	if next == target:
 		return target
 	# 同侧目标已经空／倒下时，原生拿同一侧最近的一只；拿不到则保持原目标。
-	var first := 0 if actor_index < 3 else 3
+	var first := 3
+	if actor_index < 3:
+		first = 0
 	if next < 0 or next >= balls.size() or balls[next].is_empty() or int(MemberState.value(balls[next], "hp")) <= 0:
 		for index in range(first, first + 3):
 			if index < balls.size() and not balls[index].is_empty() and int(MemberState.value(balls[index], "hp")) > 0:
@@ -1290,13 +1292,20 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	var critical := _roll(100) < _critical_chance(attacker, defender, _strength(attacker, defender))
-	var critical_bonus := 20 + maxi(0, int(attacker.passives[60])) if critical else 0
+	var critical_bonus := 0
+	if critical:
+		critical_bonus = 20 + maxi(0, int(attacker.passives[60]))
 	if code == FLIP_DIRECTION:
-		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
+		if int(defender["direction"]) == 0:
+			defender["direction"] = 1
+		else:
+			defender["direction"] = 0
 	var output: Array = []
 	var native_success := false
 	for pass_index in 2:
-		var index := target_index if pass_index == 0 else attacker_index
+		var index := attacker_index
+		if pass_index == 0:
+			index = target_index
 		var damage_budget := int(pool.get(index, balls[index].get("pending", 0)))
 		var healing_budget := int(healing_pool.get(index, balls[index].get("drain", 0)))
 		if pass_index == 1 and damage_budget <= 0 and healing_budget <= 0:
@@ -1306,7 +1315,9 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		var damage_base := damage_budget * absi(percent) / 100
 		var healing_base := healing_budget * absi(percent) / 100
 		native_success = damage_base > 0 or healing_base > 0
-		var bonus := critical_bonus if pass_index == 0 else 0
+		var bonus := 0
+		if pass_index == 0:
+			bonus = critical_bonus
 		var damage := damage_base + damage_base * bonus / 100
 		var healing := healing_base + healing_base * bonus / 100
 		pool[index] = damage_budget - damage_base
@@ -1392,7 +1403,13 @@ func flee() -> Dictionary:
 		if not ball.is_empty():
 			maximum_level = maxi(maximum_level, int(ball.level))
 	var difference := hero_level - maximum_level
-	var chance := 70 if difference > 3 else 50 if difference >= -3 else 30 if difference >= -7 else 10
+	var chance := 10
+	if difference > 3:
+		chance = 70
+	elif difference >= -3:
+		chance = 50
+	elif difference >= -7:
+		chance = 30
 	for ball: Dictionary in balls.slice(3):
 		if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
 			chance += int(ball.passives[63])
@@ -1474,14 +1491,19 @@ static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int
 		ability: int, preferred_mastery: int, standard_level: int) -> int:
 	var grade := clampi(int(target.get("grade", 0)), 0, CAPTURE_BASE.size() - 1)
 	var rating := int(CAPTURE_BASE[grade]) - CAPTURE_BASE_OFFSET
-	var step := mini((ability - 1) / 30 + 1 if ability > 0 else 1, CAPTURE_BONUS.size())
+	var step := 1
+	if ability > 0:
+		step = (ability - 1) / 30 + 1
+	step = mini(step, CAPTURE_BONUS.size())
 	if bonus_roll < 10 * step:
 		rating += int(CAPTURE_BONUS[step - 1][grade])
 	rating += int(standard_level / 40)
 	if preferred_mastery == int(target.get("attribute", -1)):
 		rating += CAPTURE_PREFERRED_MASTERY_BONUS
 	var maximum := int(target.get("max_hp", 0))
-	var hp_percent := int(int(target.get("hp", 0)) * 100 / maximum) if maximum > 0 else 100
+	var hp_percent := 100
+	if maximum > 0:
+		hp_percent = int(int(target.get("hp", 0)) * 100 / maximum)
 	var threshold := CAPTURE_HP_START_PERCENT
 	while hp_percent <= threshold and threshold > 0:
 		threshold -= CAPTURE_HP_STEP_PERCENT
