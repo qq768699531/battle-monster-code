@@ -114,8 +114,14 @@ func _ready() -> void:
 func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: int = 0) -> void:
 	_story = story
 	_assets = assets
-	mode = BUY if next_mode == BUY else SELL
-	shop_mode_code = 0 if next_shop_mode == 0 else 1
+	if next_mode == BUY:
+		mode = BUY
+	else:
+		mode = SELL
+	if next_shop_mode == 0:
+		shop_mode_code = 0
+	else:
+		shop_mode_code = 1
 	cursor = 0
 	_first = 0
 	quantity = 1
@@ -124,7 +130,10 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	_closing = false
 	_catalog = assets.load_gameplay_catalog()
 	_shops = assets.shop_tables as ShopTable
-	_groups = buy_groups(shop_mode_code, _map_id()) if mode == BUY else sell_bags(shop_mode_code)
+	if mode == BUY:
+		_groups = buy_groups(shop_mode_code, _map_id())
+	else:
+		_groups = sell_bags(shop_mode_code)
 	# 档位定了再挂组件：它要按档数初始化页签。
 	_prepare_typed_grid()
 	_names.clear()
@@ -167,7 +176,10 @@ func _on_grid_changed() -> void:
 
 
 func selected_id() -> int:
-	return _record().id if _record() != null else -1
+	var record := _record()
+	if record != null:
+		return record.id
+	return -1
 
 
 ## 当前页的档位表（`Field_Item_Buy_Get` 的组号／`Field_Item_Sell_Get` 的袋号）。
@@ -226,12 +238,18 @@ func trade(count: int) -> int:
 
 func _title_id() -> int:
 	if mode == BUY:
-		return Msg.Id.SHOP_ITEM_BUY_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_BUY_PAGE
-	return Msg.Id.SHOP_ITEM_SELL_PAGE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_SELL_PAGE
+		if shop_mode_code == 0:
+			return Msg.Id.SHOP_ITEM_BUY_PAGE
+		return Msg.Id.SHOP_EQUIPMENT_BUY_PAGE
+	if shop_mode_code == 0:
+		return Msg.Id.SHOP_ITEM_SELL_PAGE
+	return Msg.Id.SHOP_EQUIPMENT_SELL_PAGE
 
 
 func _record() -> ItemDefinition:
-	return _records[cursor] if cursor >= 0 and cursor < _records.size() else null
+	if cursor >= 0 and cursor < _records.size():
+		return _records[cursor]
+	return null
 
 
 ## 买页按 `Field_Item_Buy_SetList` 的货架取商品；卖页按 `Field_Item_Sell_Get` 的袋列背包。
@@ -352,10 +370,18 @@ func _refresh() -> void:
 	if record == null:
 		_detail.present_id(-1)
 	else:
-		var quantity := maxi(1, _owned_count(record.id)) if mode == SELL else 1
-		_detail.present_id(record.id, quantity,
-			1 if record.type == ItemKind.Kind.EQUIPMENT else 0)
-	var price := (%BuyPrice if mode == BUY else %SellPrice) as CurrencyAmount
+		var quantity := 1
+		if mode == SELL:
+			quantity = maxi(1, _owned_count(record.id))
+		var category := 0
+		if record.type == ItemKind.Kind.EQUIPMENT:
+			category = 1
+		_detail.present_id(record.id, quantity, category)
+	var price: CurrencyAmount
+	if mode == BUY:
+		price = %BuyPrice as CurrencyAmount
+	else:
+		price = %SellPrice as CurrencyAmount
 	price.present(_unit_price(record) * maxi(1, quantity))
 
 
@@ -363,10 +389,16 @@ func _refresh() -> void:
 func _describe_record(entry: Variant, _index: int) -> Dictionary:
 	var record: ItemDefinition = entry
 	var grade: Variant = SlotGrade.of(int(record.grade_index), false)
+	var icon: Texture2D = null
+	if record.icon >= 0:
+		icon = _assets.item_icon(record.icon)
+	var owned := 0
+	if mode == SELL:
+		owned = _owned_count(record.id)
 	return {
-		"icon": _assets.item_icon(record.icon) if record.icon >= 0 else null,
+		"icon": icon,
 		"grade": grade,
-		"quantity": _owned_count(record.id) if mode == SELL else 0,
+		"quantity": owned,
 	}
 
 
@@ -374,14 +406,17 @@ func _detail_text(record: ItemDefinition) -> String:
 	if record == null:
 		return ""
 	var unit := _unit_price(record)
-	return ("单价 %d" % unit) if mode == BUY else ("出售价 %d" % unit)
+	if mode == BUY:
+		return "单价 %d" % unit
+	return "出售价 %d" % unit
 
 
 func _unit_price(record: ItemDefinition) -> int:
 	if record == null:
 		return 0
-	return StoryRuntime.shop_buy_price(record, 1) if mode == BUY else \
-		StoryRuntime.shop_sell_price(record, 1)
+	if mode == BUY:
+		return StoryRuntime.shop_buy_price(record, 1)
+	return StoryRuntime.shop_sell_price(record, 1)
 
 
 func _on_grid_focused(index: int) -> void:
@@ -423,7 +458,9 @@ func _select_tab(index: int) -> void:
 ## 选中且焦点在页签行时由组件打开呼吸（`Field_Item_DrawList` 自己只换行不提亮，
 ## 这里按菜单道具页类别行的规则统一）。
 func _refresh_tabs() -> void:
-	var sheet: Variant = _assets.load_sprite(TAB_SHEET) if _assets != null else null
+	var sheet: Variant = null
+	if _assets != null:
+		sheet = _assets.load_sprite(TAB_SHEET)
 	var frames: Array = []
 	for index in range(_tabs.size()):
 		if index < _groups.size() and sheet is AtlasTexture:
@@ -461,11 +498,16 @@ func _open_select() -> void:
 		trade(1)
 		return
 	quantity = 1
+	var prompt_id := Msg.Id.SHOP_SELL_PROMPT
+	var layout := ConfirmLayout.ItemSelect.SELL
+	if mode == BUY:
+		prompt_id = Msg.Id.SHOP_BUY_PROMPT
+		layout = ConfirmLayout.ItemSelect.BUY
 	$Select.present_entity(_assets, _catalog, ItemSelect.Content.ITEM, record.id,
-		_text(Msg.Id.SHOP_BUY_PROMPT if mode == BUY else Msg.Id.SHOP_SELL_PROMPT),
+		_text(prompt_id),
 		_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO),
 		limit, 1, 0,
-		ConfirmLayout.ItemSelect.BUY if mode == BUY else ConfirmLayout.ItemSelect.SELL,
+		layout,
 		_unit_price(record))
 
 
