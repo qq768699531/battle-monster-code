@@ -306,7 +306,10 @@ func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
 	client.base_url = "https://two.example/api/v1"
 	entry._begin_local_service_auth()
 	assert_eq(client.requests.back(), first_id)
-	store.slots[0]["networkId"] = "01123456789" if first_id != "01123456789" else "01987654321"
+	var replacement_id := "01987654321"
+	if first_id != "01123456789":
+		replacement_id = "01123456789"
+	store.slots[0]["networkId"] = replacement_id
 	entry._begin_local_service_auth()
 	assert_eq(client.requests.back(), store.slots[0].networkId)
 	store.slots[0] = Story.initial_progress(0, 2)
@@ -346,7 +349,9 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 	downloaded.parameter.moneyBalance = 321
 	downloaded["networkIdentities"] = {"old": "binding"}
 	entry._local_service_id = result.id
-	var other_id := "01123456789" if result.id != "01123456789" else "01987654321"
+	var other_id := "01987654321"
+	if result.id != "01123456789":
+		other_id = "01123456789"
 	for supplied_id in [null, other_id, "bad"]:
 		if supplied_id == null:
 			downloaded.erase("networkId")
