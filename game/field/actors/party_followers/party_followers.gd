@@ -93,8 +93,12 @@ static func _direction(delta: Vector2) -> int:
 	if delta == Vector2.ZERO:
 		return FieldAction.Facing.DOWN
 	if absf(delta.x) >= absf(delta.y):
-		return FieldAction.Facing.RIGHT if delta.x > 0 else FieldAction.Facing.LEFT
-	return FieldAction.Facing.DOWN if delta.y > 0 else FieldAction.Facing.UP
+		if delta.x > 0:
+			return FieldAction.Facing.RIGHT
+		return FieldAction.Facing.LEFT
+	if delta.y > 0:
+		return FieldAction.Facing.DOWN
+	return FieldAction.Facing.UP
 
 
 static func advance(state: Dictionary, from: Vector2, to: Vector2,
@@ -105,8 +109,11 @@ static func advance(state: Dictionary, from: Vector2, to: Vector2,
 	var end := to * TILE
 	var remaining := cursor.distance_to(end)
 	var direction := cursor.direction_to(end)
+	var step := 6.0
+	if running:
+		step = 8.0
 	if is_zero_approx(float(state.distance)):
-		state.step = 8.0 if running else 6.0
+		state.step = step
 	# Native movement writes one history entry per 6px walk / 8px run step.
 	while remaining + 0.000001 >= float(state.step) - float(state.distance):
 		var distance := float(state.step) - float(state.distance)
@@ -115,11 +122,8 @@ static func advance(state: Dictionary, from: Vector2, to: Vector2,
 		state.distance = 0.0
 		_remember(state.histories[0], cursor)
 		if following:
-			for index in state.actors.size():
-				var history: Array = state.histories[index]
-				if not history.is_empty():
-					_remember(state.histories[index + 1], history.back())
-		state.step = 8.0 if running else 6.0
+			_remember_followers(state)
+		state.step = step
 	state.distance += remaining
 	state.hero = end
 	if not following:
@@ -129,11 +133,21 @@ static func advance(state: Dictionary, from: Vector2, to: Vector2,
 		if history.is_empty():
 			continue
 		var oldest: Vector2 = history.back()
-		var next: Vector2 = history[-2] if history.size() > 1 else oldest
-		var point := oldest.lerp(next, float(state.distance) / float(state.step)) \
-			if history.size() == TRAIL_LENGTH else oldest
+		var next := oldest
+		if history.size() > 1:
+			next = history[-2]
+		var point := oldest
+		if history.size() == TRAIL_LENGTH:
+			point = oldest.lerp(next, float(state.distance) / float(state.step))
 		var actor: Dictionary = state.actors[index]
 		actor.x = point.x / TILE
 		actor.y = point.y / TILE
 		actor.lastDirection = _direction(next - oldest)
 		actor.direction = actor.lastDirection
+
+
+static func _remember_followers(state: Dictionary) -> void:
+	for index in state.actors.size():
+		var history: Array = state.histories[index]
+		if not history.is_empty():
+			_remember(state.histories[index + 1], history.back())
