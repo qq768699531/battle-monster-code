@@ -64,13 +64,19 @@ func apply_settings(owner: Node, settings: Dictionary) -> bool:
 		_discard_finished_effects()
 		if mode == SoundMode.MUSIC_ONLY:
 			_stop_exclusive()
-			if _sfx.playing:
-				var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
-				for voice: int in _effects.keys():
-					if not _effects[voice].preview:
-						playback.stop_stream(voice)
-						_effects.erase(voice)
+			_stop_non_preview_effects()
 	return _sync_music()
+
+
+func _stop_non_preview_effects() -> void:
+	if not _sfx.playing:
+		return
+	var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
+	for voice: int in _effects.keys():
+		if _effects[voice].preview:
+			continue
+		playback.stop_stream(voice)
+		_effects.erase(voice)
 
 
 func play_music(owner: Node, resource_id: int, preview: bool = false) -> bool:

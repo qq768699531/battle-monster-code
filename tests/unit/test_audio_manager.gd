@@ -44,6 +44,17 @@ func test_exclusive_effect_respects_sound_mode() -> void:
 	audio.stop_all(owner)
 
 
+func test_music_only_stops_regular_effects_but_keeps_previews() -> void:
+	var audio: Node = get_tree().root.get_node("AudioManager")
+	var owner := _activate_audio_owner(audio)
+	assert_true(audio.play_effect(owner, 123, true))
+	assert_true(audio.play_effect(owner, 124))
+	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.MUSIC_ONLY})
+	assert_true(audio.is_effect_playing(123), "预览音效继续播放")
+	assert_false(audio.is_effect_playing(124), "普通音效停止")
+	audio.stop_all(owner)
+
+
 func test_exclusive_effect_resumes_music_and_honors_new_requests() -> void:
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")
