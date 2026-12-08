@@ -561,7 +561,7 @@ func _advance_exp_bonus(delta: float) -> void:
 	if elapsed <= 0:
 		return
 	_exp_bonus_ms_remainder -= elapsed
-	parameter[Story.EXP_BONUS_KEY] = 0 if elapsed >= remaining else remaining - elapsed
+	parameter[Story.EXP_BONUS_KEY] = maxi(0, remaining - elapsed)
 	if menu_open and menu_view != null:
 		menu_view.sync_exp_bonus_remaining(int(parameter[Story.EXP_BONUS_KEY]))
 
@@ -645,7 +645,9 @@ func advance(delta: float) -> void:
 		if not _drain_effects():
 			return
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
-		var remaining := 0.0 if objects_paused else _advance_motions(delta)
+		var remaining := 0.0
+		if not objects_paused:
+			remaining = _advance_motions(delta)
 		if not _drain_effects():
 			return
 		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
@@ -807,6 +809,78 @@ func _encounter_finished() -> void:
 
 ## 消费 Story 产出的场景效果（Evt_* 指令的结果），逐个落到视图上。
 ## 事件推进后的效果按顺序套用。
+func _apply_map_effect(effect: Dictionary) -> bool:
+	# 换图先取消移动；重置镜头避免缓动期间显示新地图外的黑底。
+	var switched: bool = _shown_map_id != int(effect.mapId)
+	for id: int in _motions:
+		story.cancel_move(id)
+	_motions.clear()
+	# BattleMap.setup 同时需要 info 与 terrain，因此传完整载荷。
+	if not _map_view.render_map(effect.map, _assets):
+		push_error("地图无法显示：%s" % _map_view.last_error)
+		_clear_walk_input()
+		return false
+	_shown_map_id = int(effect.mapId)
+	_camera.reset()
+	if switched:
+		_map_name_source = MapNameView.Source.WARP
+	_minimap.set_map(effect.map)
+	_followers.clear()
+	# FieldCanvas_load 的 Map_summonLOAD/CREATE 在地图加载时重建被清除的跟随对象。
+	_summons_removed = false
+	_harvest = {}
+	_walk_tile = Vector2i(-1, -1)
+	if _actors.set_map_objects(effect.map.info, story.event_map_objects(),
+			_map_object_state(int(effect.map.get("id", -1)))):
+		_sync_actors()
+		return true
+	push_error("地图物件绘制失败，请查看资源错误。")
+	_clear_walk_input()
+	return false
+
+
+func _apply_move_effect(effect: Dictionary) -> bool:
+	var actor: Dictionary = _actor(int(effect.actor.id))
+	if actor.is_empty():
+		story.fail_effect(effect.id, "移动角色不存在")
+		push_error("原场景效果失败：移动角色不存在。")
+		_clear_walk_input()
+		return false
+	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
+	for motion_id: int in _motions.keys():
+		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
+			story.cancel_move(motion_id)
+			_motions.erase(motion_id)
+	_motions[int(effect.id)] = {"actor": actor,
+		"destination": effect.destination, "follow": effect.follow}
+	# p[2] > 0 锁定镜头目标，持续到下一次 Evt_camSET 或事件链结束。
+	if bool(effect.follow):
+		_camera.actor_id = int(actor.id)
+	return true
+
+
+func _apply_mastery_effect(effect: Dictionary) -> bool:
+	mastery = effect
+	_mastery_stage = int(effect.get("stage", Story.MasteryStage.MASTERY))
+	if _mastery_stage == Story.MasteryStage.STARTER:
+		# GameCanvas_SetNext 切换到自己播放开窗动画的二级页。
+		_mastery_view.clear()
+		var catalog := _gameplay_catalog()
+		if catalog == null or not _present_starter(effect, catalog):
+			mastery = {}
+			_clear_mastery_pages()
+			push_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
+			_clear_walk_input()
+			return false
+	elif not _mastery_view.present(_mastery_names(effect.species)):
+		mastery = {}
+		_clear_mastery_pages()
+		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
+		_clear_walk_input()
+		return false
+	return true
+
+
 func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
 	for effect: Dictionary in story.take_effects():
@@ -814,38 +888,8 @@ func _drain_effects() -> bool:
 			break
 		match effect.kind:
 			"map":
-				# 换图：清掉未完成的脚本移动，重画地块、小地图与动态物件。
-				# 换图后镜头必须立刻落到新地图的合法中心：旧地图如果在边缘，旧镜头
-				# 对着新地图会是越界位置，逐帧缓动期间就会把地图外的黑底露出来。
-				var switched: bool = _shown_map_id != int(effect.mapId)
-				for id: int in _motions:
-					story.cancel_move(id)
-				_motions.clear()
-				# 载荷要整个传进去：`BattleMap.setup()` 同时要 `info` 与 `terrain`，
-				# 只给 `info` 会被当成“Map rules rejected the payload”。
-				if not _map_view.render_map(effect.map, _assets):
-					push_error("地图无法显示：%s" % _map_view.last_error)
-					_clear_walk_input()
+				if not _apply_map_effect(effect):
 					return false
-				else:
-					_shown_map_id = int(effect.mapId)
-					_camera.reset()
-					if switched:
-						_map_name_source = MapNameView.Source.WARP
-					_minimap.set_map(effect.map)
-					_followers.clear()
-					# 地图加载就是原生 `FieldCanvas_load:146-147` 的 `Map_summonLOAD/CREATE`，
-					# 之前被 `Op.CLEAR_ACTORS` 销毁的跟随对象在这里重建。
-					_summons_removed = false
-					_harvest = {}
-					_walk_tile = Vector2i(-1, -1)
-					if _actors.set_map_objects(effect.map.info, story.event_map_objects(),
-							_map_object_state(int(effect.map.get("id", -1)))):
-						_sync_actors()
-					else:
-						push_error("地图物件绘制失败，请查看资源错误。")
-						_clear_walk_input()
-						return false
 			"map-name":
 				_map_name_view.present(effect.text, _map_name_source)
 				_map_name_source = MapNameView.Source.STORY
@@ -872,25 +916,8 @@ func _drain_effects() -> bool:
 				# 到位那一刻才置 `+32`，由宿主完成剧情等待。
 				_camera.begin_pan(_point(effect.position), int(effect.id), int(effect.mode))
 			"move":
-				var actor: Dictionary = _actor(int(effect.actor.id))
-				if actor.is_empty():
-					story.fail_effect(effect.id, "移动角色不存在")
-					push_error("原场景效果失败：移动角色不存在。")
-					_clear_walk_input()
+				if not _apply_move_effect(effect):
 					return false
-				else:
-					# 原生一个对象只有一份 start/dest（新的 `Object_objARRIVE` 直接覆盖旧的），
-					# 先把同一演员的上一段移动取消，避免两个目的地同时生效、互相对拉。
-					for motion_id: int in _motions.keys():
-						if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
-							story.cancel_move(motion_id)
-							_motions.erase(motion_id)
-					_motions[int(effect.id)] = {"actor": actor,
-						"destination": effect.destination, "follow": effect.follow}
-					# `p[2] > 0`：原版把移动对象本身锁成镜头目标（`+6`），相机跟着它走；
-					# 这条锁会持续到下一次 `Evt_camSET`／事件链结束，不是只跟一段。
-					if bool(effect.follow):
-						_camera.actor_id = int(actor.id)
 			"dialogue":
 				dialogue = effect
 				dialogue_index = 0
@@ -902,28 +929,15 @@ func _drain_effects() -> bool:
 					_clear_walk_input()
 					return false
 			"mastery-select":
-				mastery = effect
-				_mastery_stage = int(effect.get("stage", Story.MasteryStage.MASTERY))
-				if _mastery_stage == Story.MasteryStage.STARTER:
-					# 原生状态 15 → 16 是 `GameCanvas_SetNext`：上一页不再画，二级页自己播开窗动画。
-					_mastery_view.clear()
-					var catalog := _gameplay_catalog()
-					if catalog == null or not _present_starter(effect, catalog):
-						mastery = {}
-						_clear_mastery_pages()
-						push_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
-						_clear_walk_input()
-						return false
-				elif not _mastery_view.present(_mastery_names(effect.species)):
-					mastery = {}
-					_clear_mastery_pages()
-					push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
-					_clear_walk_input()
+				if not _apply_mastery_effect(effect):
 					return false
 			"map-filter":
 				if _world_filter != null:
 					_world_filter.set_shader_parameter("mode", int(effect.mode))
-					_world_view.material = _world_filter if int(effect.mode) != 0 else null
+					if int(effect.mode) != 0:
+						_world_view.material = _world_filter
+					else:
+						_world_view.material = null
 			"map-effect":
 				if _map_effect.present(effect):
 					_on_map_effect_settled(int(effect.id))
