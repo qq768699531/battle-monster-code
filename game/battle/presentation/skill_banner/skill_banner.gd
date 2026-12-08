@@ -85,7 +85,9 @@ func _bind_skill(ball: Dictionary, skill_name: String) -> void:
 	# 我方画在右半边、敌方镜像到左半边。本工程的 `ball.direction` 是 1（我方）/ 0（敌方）
 	# （`battle_view._next()`），所以「非我方 ⇒ -1」与原生「`== 2` ⇒ -1」等价；文字与装饰
 	# 用同一个系数，所以两半边的整条横幅是镜像的。
-	var mirror := -1 if int(ball.get("direction", BattleSide.Code.ENEMY)) != BattleSide.Code.PLAYER else 1
+	var mirror := 1
+	if int(ball.get("direction", BattleSide.Code.ENEMY)) != BattleSide.Code.PLAYER:
+		mirror = -1
 	content_center.position.x = size.x / 2.0
 	for side: Node2D in [text_side, text_content, portrait_side, portrait_facing]:
 		side.scale.x = mirror
