@@ -16,11 +16,15 @@ static func progress(quest_id: int, count: int, from_event: bool,
 
 
 static func present_progress(effect: Dictionary) -> void:
-	var source := EVENT_SOURCE if bool(effect.fromEvent) else QuestSet.QUEST_SOURCE
+	var source := QuestSet.QUEST_SOURCE
+	if bool(effect.fromEvent):
+		source = EVENT_SOURCE
 	var payload: String = AssetCatalog.text_message(source, int(effect.questId))
 	var pages := payload.split("\t")
 	var title := pages[0].strip_edges()
-	var goal: String = pages[2] if pages.size() > 2 else ""
+	var goal := ""
+	if pages.size() > 2:
+		goal = pages[2]
 	var marker := goal.find("0/")
 	if marker >= 0:
 		var prefix := goal.substr(0, marker)
