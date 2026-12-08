@@ -651,7 +651,7 @@ func advance(delta: float) -> void:
 		if not _drain_effects():
 			return
 		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
-		if not objects_paused and _motions.is_empty() and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
+		if not objects_paused and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
 			manual_movement = _advance_manual_walk(remaining)
 		if not _drain_effects():
 			return
@@ -840,9 +840,6 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 
 
 func _apply_move_effect(effect: Dictionary) -> bool:
-	# 同批事件可能已经覆盖移动目标或销毁对象；只消费仍由剧情持有的移动。
-	if not story._motions.has(int(effect.id)):
-		return true
 	var actor: Dictionary = _actor(int(effect.actor.id))
 	if actor.is_empty():
 		story.fail_effect(effect.id, "移动角色不存在")
@@ -931,6 +928,10 @@ func _drain_effects() -> bool:
 			"move":
 				if not _apply_move_effect(effect):
 					return false
+			"move-cancel":
+				_motions.erase(int(effect.motion_id))
+			"move-camera":
+				_camera.actor_id = int(effect.actor.id)
 			"dialogue":
 				dialogue = effect
 				dialogue_index = 0
@@ -1125,9 +1126,7 @@ func _complete_camera_pan() -> void:
 
 
 func _advance_motions(delta: float) -> float:
-	var remaining := 0.0
-	if _motions.is_empty():
-		remaining = delta
+	var remaining := delta
 	for id: int in _motions.keys():
 		var motion: Dictionary = _motions[id]
 		var actor: Dictionary = motion.actor
@@ -1145,6 +1144,7 @@ func _advance_motions(delta: float) -> float:
 		var speed := SCRIPT_OTHER_SPEED
 		if int(actor.id) == 0:
 			speed = SCRIPT_HERO_SPEED
+			remaining = 0.0
 		var next := current.move_toward(destination, speed * delta)
 		actor.x = next.x
 		actor.y = next.y
@@ -1213,8 +1213,8 @@ func _field_touch_style(allow_service: bool = false) -> int:
 			world_map_view != null or _warp_input_locked() or \
 			not _encounter.is_empty() or false or \
 			not dialogue.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
-			_mastery_item_active or \
-			story.stable_state().is_empty() or not _motions.is_empty():
+			_mastery_item_active or story.running or not story._pending.is_empty() or \
+			story.presentation_active():
 		return 0
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
 	# 页按钮。OK 确认、CLR 关闭，和 `Menu_win_Box_DrawKeyInfo` 的窗口态一致。
@@ -1773,9 +1773,9 @@ func interact_npc() -> bool:
 	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
 			not focused or _warp_input_locked() or \
 			battle_view != null or \
-			false or not dialogue.is_empty() or not _motions.is_empty() or \
+			false or not dialogue.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or \
-			story.stable_state().is_empty():
+			story.running or not story._pending.is_empty() or story.presentation_active():
 		return false
 	var hero := _actor(0)
 	if hero.is_empty():
@@ -2173,8 +2173,7 @@ func _open_warp_confirm() -> bool:
 	if story == null or warp_confirm_view != null or _assets == null or \
 			not _pending_warp.is_empty() or menu_open or book_open or save_open or \
 			service_open() or battle_view != null or world_map_view != null or \
-			not _encounter.is_empty() or false or not dialogue.is_empty() or \
-			not _motions.is_empty() or not focused:
+			not _encounter.is_empty() or false or not dialogue.is_empty() or not focused:
 		return false
 	# 原生 `Field_Basic_mKeyPressed:88-103` 的 key 48 只按 game mode 与 `map_file_number` 分组判定，
 	# 没有剧情门；37「暂时不可传送」只属于分组 `& 0x14` 那一支。
@@ -2830,9 +2829,9 @@ func interact_map_object() -> bool:
 	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
 			not focused or _warp_input_locked() or \
 			battle_view != null or not _encounter.is_empty() or \
-			false or not dialogue.is_empty() or not _motions.is_empty() or \
+			false or not dialogue.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or \
-			story.stable_state().is_empty():
+			story.running or not story._pending.is_empty() or story.presentation_active():
 		return false
 	var hero := _actor(0)
 	if hero.is_empty():
@@ -3411,8 +3410,7 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 		return false
 	if story == null or menu_open or book_open or save_open or service_open() or battle_view != null or \
 			world_map_view != null or \
-			not _encounter.is_empty() or false or not dialogue.is_empty() or \
-			not focused or not _motions.is_empty():
+			not _encounter.is_empty() or false or not dialogue.is_empty() or not focused:
 		return false
 	var catalog: GameplayData = null
 	if _resources != null:

@@ -158,7 +158,8 @@ func _end_chain(id: int) -> void:
 	_story.progress["cursor"] = 0
 	_story.progress["camera"] = null
 	_story._pending.clear()
-	_story._motions.clear()
+	for motion_id: int in _story._motions.keys():
+		cancel_move(motion_id)
 	_story._timed.clear()
 	_story._trigger_latch = false
 	_story._battle_returned = false
@@ -369,6 +370,17 @@ func cancel_move(id: int) -> bool:
 	if _story._disposed or not _story._motions.has(id):
 		return false
 	_story._motions.erase(id)
+	# 同批次尚未交给表现层的移动直接撤销；跟随镜头是独立副作用，须保留原顺序。
+	for index in range(_story._effects.size()):
+		var effect: Dictionary = _story._effects[index]
+		if int(effect.id) != id:
+			continue
+		if bool(effect.follow):
+			effect.kind = "move-camera"
+		else:
+			_story._effects.remove_at(index)
+		break
+	_story._emit("move-cancel", {"motion_id": id})
 	return true
 
 

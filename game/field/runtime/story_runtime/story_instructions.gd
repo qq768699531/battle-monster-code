@@ -251,7 +251,7 @@ func _op_move_actor(p: Array) -> bool:
 	# 两段目的地会同时生效、把演员拉在原地（`_motions` 永远清不掉）。
 	for motion_id: int in _story._motions.keys():
 		if int(_story._motions[motion_id].actor.get("id", -1)) == int(actor.get("id", -1)):
-			_story._motions.erase(motion_id)
+			_story._events.cancel_move(motion_id)
 	actor["action"] = FieldActorState.Action.SCRIPT_WALK
 	actor.erase("animationEndMode")
 	_story._actor_pool._actors()
