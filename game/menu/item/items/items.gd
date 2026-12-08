@@ -58,9 +58,14 @@ func _describe_item(entry: Variant, index: int) -> Dictionary:
 	var row: Dictionary = entry
 	var grade: Variant = host._native_grade_color(int(row.get("grade_index", -1)), false)
 	var icon_id: int = host._item_icon_id(int(row.get("id", -1)))
+	var icon: Variant = null
+	if icon_id >= 0:
+		icon = host._assets.item_icon(icon_id)
+	if not grade is Color:
+		grade = null
 	return {
-		"icon": host._assets.item_icon(icon_id) if icon_id >= 0 else null,
-		"grade": grade if grade is Color else null,
+		"icon": icon,
+		"grade": grade,
 		"quantity": int(row.get("quantity", 0)),
 		"marked": index == host.selected_item_index and host.item_navigation_open,
 	}
@@ -137,11 +142,19 @@ func _render_items() -> void:
 	$CountTwo.visible = visible_rows == 2
 	$MoneyOne.visible = visible_rows == 1
 	$MoneyTwo.visible = visible_rows == 2
-	var money := ($MoneyOne if visible_rows == 1 else $MoneyTwo) as CurrencyAmount
+	var money: CurrencyAmount
+	if visible_rows == 1:
+		money = $MoneyOne as CurrencyAmount
+	else:
+		money = $MoneyTwo as CurrencyAmount
 	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
 
-	var count: Control = $CountOne if visible_rows == 1 else $CountTwo
+	var count: Control
+	if visible_rows == 1:
+		count = $CountOne
+	else:
+		count = $CountTwo
 	if count.configure(host._assets):
 		count.present("%d/%d" % [rows.size(), capacity])
 	else:
@@ -189,7 +202,10 @@ func _present_details(rows: Array, book: bool) -> void:
 func _present_book(selected: Dictionary) -> void:
 	var title: Control = $BookDetailFrame/HeaderClip/Content/SelectedItem
 	var grade: Variant = host._native_grade_color(int(selected.get("grade_index", -1)), false)
-	title.color = grade if grade is Color else Color.WHITE
+	var color := Color.WHITE
+	if grade is Color:
+		color = grade
+	title.color = color
 	title.text = "[ %s ]" % host._item_names.get(selected.get("result_name_record"), "--")
 	var layout := TextLayout.layout(title.text, title.theme.default_font, title.theme.default_font_size)
 	if not layout.error.is_empty():
@@ -217,7 +233,10 @@ func _present_book(selected: Dictionary) -> void:
 		row.get_node("Icon").visible = icon_id >= 0
 		if icon_id >= 0:
 			row.get_node("Icon").texture = host._assets.item_icon(icon_id)
-		row.get_node("Count").source_y = 0 if owned >= required else 21
+		var source_y := 21
+		if owned >= required:
+			source_y = 0
+		row.get_node("Count").source_y = source_y
 		row.get_node("Count").present("%d/%d" % [owned, required])
 	$BookDetailFrame/Cost.present(host.Menu.MIX_FEE)
 
