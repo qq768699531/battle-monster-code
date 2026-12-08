@@ -22,9 +22,13 @@ static func roll_nickname(roll: Callable) -> int:
 
 ## `Ball_stdSet`：非负值原样保存，负值随机生成。
 static func nickname_or_roll(nickname: int, roll: Callable) -> int:
-	return nickname if nickname >= 0 else roll_nickname(roll)
+	if nickname >= 0:
+		return nickname
+	return roll_nickname(roll)
 
 
 ## `Ball_stdNickAbils`：越界性格回落第 0 行，不夹到末行。
 static func nickname_bias_row(nickname: int) -> Array:
-	return NICKNAMES[nickname if nickname >= 0 and nickname < NICKNAMES.size() else 0]
+	if nickname >= 0 and nickname < NICKNAMES.size():
+		return NICKNAMES[nickname]
+	return NICKNAMES[0]
