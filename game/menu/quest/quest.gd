@@ -185,8 +185,10 @@ func _render_quest() -> void:
 		# `Menu_Quest_Draw` 的 overlay 1／2 都不画列表（只画详情／世界地图窗口）。
 		panel.visible = not host.quest_detail_open and not host.world_map_open
 		panel.add_theme_stylebox_override("panel", host._native_outline_style)
-		panel.get_node("Caption").texture = host._quest_label_slices[index] \
-			if index < host._quest_label_slices.size() else null
+		var texture: Variant = null
+		if index < host._quest_label_slices.size():
+			texture = host._quest_label_slices[index]
+		panel.get_node("Caption").texture = texture
 	_present_row(ROW_MAIN_QUEST, _main_quest_row())
 	_present_row(ROW_GUILD, _slot_row(log.slot_at(QuestLog.SLOT_GUILD)))
 	for offset in range(VISIBLE_ROWS):
@@ -200,10 +202,17 @@ func _render_quest() -> void:
 func _present_row(row: int, data: Dictionary) -> void:
 	var button: Button = _rows[row]
 	var selected: bool = host.quest_navigation_open and host.selected_quest_index == row
-	var color: Color = COLOR_SELECTED if selected else COLOR_IDLE
+	var color: Color = COLOR_IDLE
+	if selected:
+		color = COLOR_SELECTED
 	var done: bool = bool(data.get("done", false))
 	var title: Control = button.get_node("QuestTitle")
-	title.text = str(data["title"]) if data.has("title") else host._menu_text(Msg.Id.QUEST_ROW_EMPTY)
+	var text: String
+	if data.has("title"):
+		text = str(data["title"])
+	else:
+		text = host._menu_text(Msg.Id.QUEST_ROW_EMPTY)
+	title.text = text
 	title.color = color
 	var mark: Control = button.get_node("EndMark")
 	mark.visible = done
@@ -218,7 +227,9 @@ func _present_row(row: int, data: Dictionary) -> void:
 func _present_scroll() -> void:
 	var scroll: Control = $Panel2/Scroll
 	scroll.visible = _row_count > VISIBLE_ROWS
-	var right: float = ROW_RIGHT_SCROLLED if scroll.visible else ROW_RIGHT_PLAIN
+	var right: float = ROW_RIGHT_PLAIN
+	if scroll.visible:
+		right = ROW_RIGHT_SCROLLED
 	for offset in range(VISIBLE_ROWS):
 		_rows[FIRST_NORMAL_ROW + offset].offset_right = right
 	if not scroll.visible:
@@ -271,9 +282,15 @@ func _slot_row(slot: Dictionary) -> Dictionary:
 	var quest_id := int(slot["quest"])
 	var segments := _segments(quest_id)
 	var count := _goal_count(slot)
+	var title := ""
+	var description := ""
+	if segments.size() > TITLE_PAGE:
+		title = segments[TITLE_PAGE]
+	if segments.size() > DESCRIPTION_PAGE:
+		description = segments[DESCRIPTION_PAGE]
 	return {"id": quest_id,
-		"title": segments[TITLE_PAGE] if segments.size() > TITLE_PAGE else "",
-		"description": segments[DESCRIPTION_PAGE] if segments.size() > DESCRIPTION_PAGE else "",
+		"title": title,
+		"description": description,
 		# 任务文本资源的分页原样带出去：世界地图要 page 3／page 4 画标记（`Map_worldDRAW`）。
 		"pages": segments,
 		"region_ids": _region_ids(segments), "container": int(slot["marker"]),
