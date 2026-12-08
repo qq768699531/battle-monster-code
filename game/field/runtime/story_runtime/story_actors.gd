@@ -28,6 +28,10 @@ func remove_actor(actor_id: int) -> bool:
 	var removed := _actor(actor_id)
 	if removed.is_empty():
 		return false
+	# 对象销毁时其移动目标也随之销毁；同一批事件里排队的移动效果不再有效。
+	for motion_id: int in _story._motions.keys():
+		if int(_story._motions[motion_id].actor.id) == int(removed.id):
+			_story._motions.erase(motion_id)
 	_story.progress["actors"] = _story.progress["actors"].filter(
 		func(entry: Dictionary) -> bool: return int(entry["id"]) != int(removed["id"]))
 	_actors()

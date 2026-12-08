@@ -1861,6 +1861,58 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	var motion: Dictionary = story._motions.values()[0]
 	assert_eq([int(motion.destination.x), int(motion.destination.y)], [14, 5],
 		"保留的是后一条记录的终点")
+	var field := FieldRuntime.new()
+	field.story = story
+	var moves: Array[Dictionary] = []
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "move":
+			moves.append(effect)
+	assert_true(field._apply_move_effect(moves[0]))
+	assert_true(field._apply_move_effect(moves[1]))
+	assert_eq(field._motions.keys(), [int(moves[1].id)], "表现层只执行最新目标")
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_removing_actor_cancels_only_its_movement() -> void:
+	var story = _story(_provider([
+		_record(Story.Op.PLACE_ACTOR, [2, 1005, 0, 0, 0]),
+		_record(Story.Op.PLACE_ACTOR, [3, 1105, 0, 0, 0]),
+		_record(Story.Op.MOVE_ACTOR, [2, 1205, 0, 0, 0]),
+		_record(Story.Op.MOVE_ACTOR, [3, 1305, 0, 0, 0]),
+		_record(Story.Op.REMOVE_ACTOR, [2, 0, 0, 0, 0])]))
+	assert_eq(story._motions.size(), 1)
+	assert_eq(int(story._motions.values()[0].actor.id), 3, "其他演员的移动不能被取消")
+	var field := FieldRuntime.new()
+	field.story = story
+	var moves: Array[Dictionary] = []
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "move":
+			moves.append(effect)
+	assert_true(field._apply_move_effect(moves[0]), "已删除演员的旧效果不再生效")
+	assert_true(field._apply_move_effect(moves[1]), "其他演员的移动仍可执行")
+	assert_eq(field._motions.keys(), [int(moves[1].id)])
+	assert_true(story.remove_actor(3))
+	story._instructions._op_place_actor([3, 1105, 0, 0, 0])
+	field._advance_motions(0.05)
+	assert_true(field._motions.is_empty(), "重建同编号演员不能继承已删除对象的移动")
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_active_movement_with_missing_actor_reports_error() -> void:
+	var story = _story(_provider([]))
+	var field := FieldRuntime.new()
+	field.story = story
+	story._motions[123] = {"actor": {"id": 99}}
+	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}}))
+	assert_push_error("原场景效果失败：移动角色不存在")
+	assert_push_error("原场景效果失败：移动角色不存在。")
+	field.story = null
+	field.free()
+	story.dispose()
 
 
 func test_event21_scene_drives_bella_entrance() -> void:

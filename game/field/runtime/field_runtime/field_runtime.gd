@@ -840,6 +840,9 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 
 
 func _apply_move_effect(effect: Dictionary) -> bool:
+	# 同批事件可能已经覆盖移动目标或销毁对象；只消费仍由剧情持有的移动。
+	if not story._motions.has(int(effect.id)):
+		return true
 	var actor: Dictionary = _actor(int(effect.actor.id))
 	if actor.is_empty():
 		story.fail_effect(effect.id, "移动角色不存在")
@@ -1132,7 +1135,8 @@ func _advance_motions(delta: float) -> float:
 		# 摆位／剧情动作／删除对象都会让这一段移动作废。否则旧目的地会继续拉扯演员，
 		# 与后来的移动互相对拉，`_motions` 永远清不掉（角色卡死、没有触控界面）。
 		var live := _actor(int(actor.get("id", -1)))
-		if live.is_empty() or int(actor.get("action", 0)) != FieldAction.Hero.SCRIPT_WALK:
+		if live.is_empty() or not is_same(live, actor) or \
+				int(actor.get("action", 0)) != FieldAction.Hero.SCRIPT_WALK:
 			_motions.erase(id)
 			story.cancel_move(id)
 			continue
