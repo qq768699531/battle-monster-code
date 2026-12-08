@@ -38,7 +38,6 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 @export var item_icon_sprite_prefix: String = ""
 @export var sprite_origins: SpriteOrigins
 ## 动态 NPC 的默认对白来源由内容配置。
-@export var npc_dialogue_provider: Script
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_table_files: Dictionary[String, String] = {}
 @export var monster_manifest: MonsterContentCatalog
@@ -269,22 +268,6 @@ func animation_scene_path(identity: String) -> String:
 		_report_error("Animation scene provider returned an invalid path: %s" % identity)
 		return ""
 	return path
-
-
-func npc_dialogue_source(npc_id: int) -> String:
-	var declared: Variant = npc_declared_dialogue_source(npc_id)
-	if declared == null:
-		return ""
-	if not declared.is_empty():
-		return declared
-	if npc_dialogue_provider == null or not npc_dialogue_provider.has_method("dialogue_source"):
-		_report_error("NPC dialogue provider must implement dialogue_source(npc_id)")
-		return ""
-	var source: Variant = npc_dialogue_provider.call("dialogue_source", npc_id)
-	if not source is String or not _is_safe_source_id(source):
-		_report_error("NPC dialogue provider returned an invalid source: %d" % npc_id)
-		return ""
-	return source
 
 
 ## 文本源是否存在：有结构 payload，或者翻译资源里有它的记录。
