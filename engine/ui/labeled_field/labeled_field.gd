@@ -15,7 +15,10 @@ var _mounted_content: Control
 
 
 func present(value: String, selected: bool) -> void:
-	_panel.border_color = Color("#06cae9") if selected else Color("#196485")
+	if selected:
+		_panel.border_color = Color("#06cae9")
+	else:
+		_panel.border_color = Color("#196485")
 	_selection.visible = selected
 	_caption.text = caption
 	_value.text = value
