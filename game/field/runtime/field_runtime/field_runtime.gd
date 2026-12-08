@@ -3094,9 +3094,12 @@ func _advance_manual_walk(delta: float) -> bool:
 	else:
 		_face(_walk_direction)
 	var running := _manual_running()
-	hero.action = FieldAction.Hero.RUN if running else FieldAction.Hero.WALK
+	hero.action = FieldAction.Hero.WALK
+	var speed_px := WALK_SPEED * TILE
+	if running:
+		hero.action = FieldAction.Hero.RUN
+		speed_px = RUN_SPEED * TILE
 	hero.erase("animationEndMode")
-	var speed_px := (RUN_SPEED if running else WALK_SPEED) * TILE
 	_walk_remainder_px += speed_px * delta
 	var pixels := int(floorf(_walk_remainder_px))
 	if pixels <= 0:
@@ -3185,8 +3188,9 @@ func _enter_warp(warp: Dictionary) -> bool:
 		_warp_blocked_bar.present(_assets.text_message(Msg.SOURCE, Msg.Id.MAP_BLOCKED),
 			MapNameView.Source.WARP)
 		return true
-	var loaded: Variant = _resources.call("load_map", target) \
-		if _resources.has_method("load_map") else null
+	var loaded: Variant = null
+	if _resources.has_method("load_map"):
+		loaded = _resources.call("load_map", target)
 	if loaded is Resource:
 		loaded = loaded.get_meta("payload", null)
 	if loaded is Dictionary:
@@ -3352,8 +3356,9 @@ func _open_world_map() -> void:
 			false or not dialogue.is_empty() or not focused:
 		return
 	var catalog: Node = get_node_or_null("/root/AssetCatalog")
-	var data: Variant = catalog.call("load_world_map") \
-		if catalog != null and catalog.has_method("load_world_map") else null
+	var data: Variant = null
+	if catalog != null and catalog.has_method("load_world_map"):
+		data = catalog.call("load_world_map")
 	if data == null:
 		note = "世界地图节点表缺失；未打开世界地图。"
 		_refresh()
@@ -3462,7 +3467,10 @@ func _open_menu() -> void:
 	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
-	menu_view.bind(story.progress.duplicate(true) if story != null else {}, catalog, quest)
+	var progress := {}
+	if story != null:
+		progress = story.progress.duplicate(true)
+	menu_view.bind(progress, catalog, quest)
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
 	if catalog == null:
@@ -3494,8 +3502,9 @@ func _menu_mastery_change_requested() -> void:
 	_close_menu()
 	_mastery_stage = Story.MasteryStage.MASTERY
 	var parameter: Variant = story.progress.get("parameter")
-	var choice := int(parameter.get("preferredMastery", 0)) \
-		if parameter is Dictionary else 0
+	var choice := 0
+	if parameter is Dictionary:
+		choice = int(parameter.get("preferredMastery", 0))
 	if not _mastery_view.present(_mastery_names(Story.mastery_species_choices()), choice):
 		_mastery_item_active = false
 		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
@@ -3849,14 +3858,17 @@ func set_focused(value: bool) -> void:
 		release_input()
 	if story != null:
 		story.paused = _field_paused()
+	var view_process_mode := Node.PROCESS_MODE_DISABLED
+	if value:
+		view_process_mode = Node.PROCESS_MODE_INHERIT
 	if encounter_view != null:
-		encounter_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		encounter_view.process_mode = view_process_mode
 	if battle_view != null:
-		battle_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		battle_view.process_mode = view_process_mode
 	if menu_view != null:
-		menu_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		menu_view.process_mode = view_process_mode
 	if book_view != null:
-		book_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		book_view.process_mode = view_process_mode
 
 
 ## 失焦时按键／手指的抬起事件不会再来：松开正在走的格与触摸，别让英雄从失焦那刻一直走。
@@ -4042,7 +4054,9 @@ func submit_mastery() -> void:
 ## 原生 `Game_Character_Select_mKeyPressed:64-65` 选完回 FIELD；这里只落 `preferredMastery`。
 func _submit_mastery_item() -> void:
 	var index: int = _mastery_view.selected()
-	var parameter: Variant = story.progress.get("parameter") if story != null else null
+	var parameter: Variant = null
+	if story != null:
+		parameter = story.progress.get("parameter")
 	if index < 0 or index >= Story.mastery_species_choices().size() or not parameter is Dictionary:
 		push_error("流派选择结果无法写回存档参数")
 		return
@@ -4061,7 +4075,11 @@ func _complete_mastery() -> void:
 		return
 	var id := int(mastery.get("id", -1))
 	# 二极页的光标是 24 格里的一格，`complete_mastery` 要的是五只候选里的序号。
-	var index: int = _starter_view.starter_choice() if _starter_active() else _mastery_view.selected()
+	var index: int
+	if _starter_active():
+		index = _starter_view.starter_choice()
+	else:
+		index = _mastery_view.selected()
 	if index < 0:
 		return
 	mastery = {}
@@ -4119,7 +4137,9 @@ func _gameplay_catalog() -> GameplayData:
 	if _resources == null or not _resources.has_method("load_gameplay"):
 		return null
 	var catalog: Variant = _resources.call("load_gameplay")
-	return catalog if catalog is GameplayData else null
+	if catalog is GameplayData:
+		return catalog
+	return null
 
 
 ## 流派候选名称由物种定义提供。
@@ -4137,7 +4157,11 @@ func _save_from_event(snapshot: Dictionary = {}) -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
-	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
+	var state: Dictionary
+	if not snapshot.is_empty():
+		state = snapshot
+	else:
+		state = story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
 	var error: int = _persist_state(state, not Story.is_island_location(int(state["mapId"])))
@@ -4155,7 +4179,9 @@ func _speaker_name(portrait: int) -> String:
 	if not binding is Dictionary:
 		return "???"
 	var name: Variant = binding.get("name_text")
-	return name if name is String and not name.is_empty() else "???"
+	if name is String and not name.is_empty():
+		return name
+	return "???"
 
 
 func _exit_tree() -> void:
