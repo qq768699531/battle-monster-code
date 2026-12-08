@@ -111,7 +111,10 @@ func _menu_party_order_valid(proposed: Dictionary) -> bool:
 
 func _menu_expected_item_use(proposed: Dictionary, item_id: int) -> Dictionary:
 	var monsters: Variant = SaveData.monsters(_live)
-	for member_index in range(monsters.size() if monsters is Array else 0):
+	var member_count := 0
+	if monsters is Array:
+		member_count = monsters.size()
+	for member_index in range(member_count):
 		var candidate: Dictionary = _live.duplicate(true)
 		var result := MenuModel.use_item(candidate, _catalog,
 			item_id, member_index)
@@ -184,7 +187,10 @@ func _menu_inventory_changes(before: Variant, after: Variant) -> Variant:
 				absi(new_count - old_count) != 1 or changed_id >= 0:
 			return null
 		changed_id = item_id
-		direction = 1 if new_count < old_count else -1
+		if new_count < old_count:
+			direction = 1
+		else:
+			direction = -1
 	if changed_id < 0:
 		return {}
 	return {"item_id": changed_id, "direction": direction}
@@ -222,13 +228,18 @@ func _menu_equipment_changes(before: Variant, after: Variant) -> Variant:
 		var new_index: int = new_args[3]
 		if old_index == new_index or (old_index != -1 and new_index != -1):
 			return null
-		var equipment_item_id := ItemKind.id_of(ItemKind.Kind.EQUIPMENT,
-			new_index if old_index == -1 else old_index)
+		var equipment_index := old_index
+		if old_index == -1:
+			equipment_index = new_index
+		var equipment_item_id := ItemKind.id_of(ItemKind.Kind.EQUIPMENT, equipment_index)
 		if equipment_item_id < ItemKind.id_of(ItemKind.Kind.EQUIPMENT, 0) or \
 				equipment_item_id >= ItemKind.id_of(ItemKind.Kind.MATERIAL, 0) or \
 				item_directions.has(equipment_item_id):
 			return null
-		item_directions[equipment_item_id] = 1 if old_index == -1 else -1
+		if old_index == -1:
+			item_directions[equipment_item_id] = 1
+		else:
+			item_directions[equipment_item_id] = -1
 		changed_members.append(member_index)
 	if item_directions.size() > 1:
 		return null
