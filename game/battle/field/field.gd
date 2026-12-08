@@ -240,12 +240,19 @@ func clear_content_sequence() -> void:
 
 
 func _content_event_active(index: int, clone: bool) -> bool:
-	return _content_actor >= 0 and (_content_clones.has(index) if clone else index == _content_actor)
+	if _content_actor < 0:
+		return false
+	if clone:
+		return _content_clones.has(index)
+	return index == _content_actor
 
 
 func _content_hit(hit_id: StringName, index: int, clone: bool) -> void:
 	if _content_event_active(index, clone):
-		content_hit_requested.emit(hit_id, int(_content_clones[index]) if clone else -1)
+		var target := -1
+		if clone:
+			target = int(_content_clones[index])
+		content_hit_requested.emit(hit_id, target)
 
 
 func _content_clone(clone_id: StringName, index: int, clone: bool) -> void:
@@ -358,13 +365,16 @@ func _set_camera(value: Vector2) -> void:
 func slot_position(index: int) -> Vector2:
 	if index < 0 or index >= _balls.size() or _balls[index].is_empty():
 		return LOAD_FOCUS
-	var side := 0 if index < 3 else 1
-	var bases: Array = ACTOR_SLOT_ENEMY if side == 0 else ACTOR_SLOT_PARTY
+	var first := 0
+	var bases: Array = ACTOR_SLOT_ENEMY
+	if index >= 3:
+		first = 3
+		bases = ACTOR_SLOT_PARTY
 	var order := 0
-	for other in range(0 if side == 0 else 3, index):
+	for other in range(first, index):
 		if other < _balls.size() and not _balls[other].is_empty():
 			order += 1
-	return ACTOR_SLOT_WORLD[bases[order] - _side_count(_balls, 0 if side == 0 else 3)]
+	return ACTOR_SLOT_WORLD[bases[order] - _side_count(_balls, first)]
 
 
 func configure(assets: Node) -> void:
@@ -377,8 +387,9 @@ func configure(assets: Node) -> void:
 ## 原生 `BattleCanvas_load:56`：当前地图的世界地图图标决定两套候选背景，每场随机取一套，
 ## 再由 `Battle_Map_resLOAD` 装 a／b／c／d 四层。必须排在 `reset_camera()` 前面。
 func present_backdrop(map_id: int) -> bool:
-	var world_map: Variant = _assets.call("load_world_map") \
-		if _assets != null and _assets.has_method("load_world_map") else null
+	var world_map: Variant = null
+	if _assets != null and _assets.has_method("load_world_map"):
+		world_map = _assets.call("load_world_map")
 	backdrop_id = BattleBackdrop.id_for_icon(
 		BattleBackdrop.icon_for_map(world_map, map_id), randi() % 2)
 	return _fill_backdrop()
@@ -477,10 +488,13 @@ func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = n
 		return
 	var steps := 0.0
 	if run_counter > 0 and (index < 3) == (actor < 3):
-		steps = run_counter if index == actor else 5 * run_counter
+		steps = 5 * run_counter
+		if index == actor:
+			steps = run_counter
 	# 我方在右（+x）、敌方在左（−x），后退方向因此相反。
-	pose.position = Vector2(float(steps if index >= 3 else -steps) + motion.x + motion.w,
-		motion.y)
+	if index < 3:
+		steps = -steps
+	pose.position = Vector2(steps + motion.x + motion.w, motion.y)
 
 
 ## mode 1 的落点：原生 `Battle_Monster_procPosition` 的 `Battle_objGetPosition2(受击者序号, a4)`——
@@ -490,7 +504,9 @@ func _target_offset(index: int, target: int, a4: float) -> Vector2:
 	if target < 0 or target >= _balls.size() or _balls[target].is_empty():
 		return Vector2.ZERO
 	var victim := slot_position(target)
-	var side := 1.0 if target < 3 else -1.0
+	var side := -1.0
+	if target < 3:
+		side = 1.0
 	return Vector2(victim.x + side * a4, victim.y + 1.0) - slot_position(index)
 
 
@@ -510,7 +526,9 @@ func _clone_position(balls: Array, aux: Dictionary) -> Vector2:
 	if int(motion.z) == MOTION_TARGET and target >= 0 and target < _balls.size() \
 			and not _balls[target].is_empty():
 		var victim := slot_position(target)
-		var side := 1.0 if target < 3 else -1.0
+		var side := -1.0
+		if target < 3:
+			side = 1.0
 		return Vector2(victim.x + side * motion.x, victim.y + 1.0 + motion.y) - camera \
 			+ Vector2(offset.x + motion.w, 0.0)
 	return actor_render_position(origin) + offset + Vector2(motion.x + motion.w, motion.y)
@@ -524,13 +542,16 @@ func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
 		var display: Control = _actors[index]
 		if not display.visible or _balls[index].is_empty():
 			continue
-		var pose_state: Dictionary = poses[index] if index < poses.size() else {}
+		var pose_state := {}
+		if index < poses.size():
+			pose_state = poses[index]
 		if int(_balls[index].get("hp", 1)) <= 0 and not deferred_graves.has(index):
 			pose_state = {}
 		var motion: Variant = pose_state.get("motion", Vector4.ZERO)
+		if not motion is Vector4:
+			motion = Vector4.ZERO
 		_seat(display.get_node("Pose"), index, actor, run_counter, recoil.get(index, null),
-			shifts.get(index, null), motion if motion is Vector4 else Vector4.ZERO,
-			command_target)
+			shifts.get(index, null), motion, command_target)
 		display.sync_motion()
 		_present_beams(display.battle_pose, pose_state, _balls[index],
 			actor_render_position(index))
@@ -559,7 +580,9 @@ func present(balls: Array, poses: Array[Dictionary],
 		display.get_node("TargetHit").visible = phase == "target" and candidates.has(index)
 		if display.visible:
 			var shown: Dictionary = balls[index]
-			var pose_state: Dictionary = poses[index] if index < poses.size() else {}
+			var pose_state := {}
+			if index < poses.size():
+				pose_state = poses[index]
 			if int(shown.get("hp", 1)) <= 0 and not _deferred_graves.has(index):
 				shown = shown.duplicate()
 				shown["presentation_identity"] = GRAVE_IDENTITY
@@ -577,9 +600,10 @@ func present(balls: Array, poses: Array[Dictionary],
 			if bool(pose_state.get("body_hidden", false)):
 				pose.modulate.a = 0.0
 			var motion: Variant = pose_state.get("motion", Vector4.ZERO)
+			if not motion is Vector4:
+				motion = Vector4.ZERO
 			_seat(pose, index, actor, run_counter, recoil.get(index, null),
-				shifts.get(index, null),
-				motion if motion is Vector4 else Vector4.ZERO, command_target)
+				shifts.get(index, null), motion, command_target)
 			display.sync_motion()
 			_present_beams(display.battle_pose, pose_state, shown, actor_render_position(index))
 	_sort_actors(balls)
