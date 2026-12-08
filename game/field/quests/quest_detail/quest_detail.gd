@@ -6,7 +6,15 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 @onready var body: Control = $Body
 @onready var guild_quest_type: TextureRect = $Body/GuildQuestType
 @onready var side_quest_type: TextureRect = $Body/SideQuestType
-@onready var _description_lines: Array[Control] = [$Body/Desc0, $Body/Desc1, $Body/Desc2]
+@onready var description_clip: Control = $Body/Content/DescriptionClip
+@onready var _description_lines: Array[Control] = [
+	$Body/Content/DescriptionClip/Desc0, $Body/Content/DescriptionClip/Desc1,
+	$Body/Content/DescriptionClip/Desc2]
+@onready var goal: Control = $Body/Content/Goal
+@onready var goal_label: Control = %GoalText
+@onready var npc: Control = $Body/Content/Npc
+@onready var npc_name: Control = %NpcName
+@onready var regions_view: Control = $Body/Content/Regions
 
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -144,7 +152,8 @@ func _ready() -> void:
 
 
 ## `assets` = `AssetCatalog`；`log` 取自 `story.quest_log()`（同一个 `progress["quests"]` 字典）。
-## `counts` 是 `goal_kind` 1／2 的现场清点（任务号 → 当前持有量，原生 `Ball_bagFindCount`）。
+## `counts` 供无存档的预览注入清点值；正常野外入口传 `progress`，由 `QuestGoals` 现场清点，
+## 不把未注入的计数当作背包里没有该精灵／素材。目标与交付 NPC 的显隐只看实际文本与 NPC 号。
 ## `progress` 是整份存档进度，世界地图取 `mapId`／`warpEnabled`／`warpPassed`。
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
@@ -266,8 +275,12 @@ func segment(index: int) -> String:
 
 ## 目标行里显示的当前进度（原生：`goal_kind` 0 读槽里的 `progress_value`，1／2 现场清点背包）。
 func counted() -> int:
-	if int(_record.get("goal_kind", QuestTable.GOAL_PROGRESS)) == QuestTable.GOAL_PROGRESS:
+	if int(_record["goal_kind"]) == QuestTable.GOAL_PROGRESS:
 		return _log.progress_of(quest_id)
+	if _counts.has(quest_id):
+		return int(_counts[quest_id])
+	if not _progress.is_empty():
+		return QuestGoals.count(_progress, _record, _log.progress_of(quest_id))
 	return int(_counts.get(quest_id, 0))
 
 
@@ -479,12 +492,18 @@ func _render() -> void:
 	else:
 		push_error(layout.error)
 	var regions := segment(5)
+	regions_view.visible = not regions.is_empty()
 	%RegionCaption.visible = not regions.is_empty()
 	%RegionNames.visible = not regions.is_empty()
 	%RegionCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_REGION_LABEL)
 	%RegionNames.text = regions
+	var npc_id := int(_record["npc"])
+	npc.visible = npc_id != 0
 	%NpcCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_END_NPC_LABEL)
-	%NpcName.text = _assets.text_message(NPC_SOURCE, int(_record.get("npc_id", 0)))
+	npc_name.text = ""
+	if npc.visible:
+		npc_name.text = _assets.text_message(NPC_SOURCE, npc_id)
+	goal.visible = not goal_text.strip_edges().is_empty()
 	%GoalCaption.text = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL)
 	%GoalText.text = goal_text
 	%Reward.text = _reward_text()

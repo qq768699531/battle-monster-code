@@ -100,68 +100,85 @@ offset_right = 216
 offset_bottom = 48
 color = Color(1, 1, 0.666667, 1)
 
-[node name="Desc0" parent="Body" instance=ExtResource("label")]
-offset_left = 12
-offset_top = 52
-offset_right = 216
-offset_bottom = 62
+[node name="Content" type="VBoxContainer" parent="Body"]
+offset_left = 12.0
+offset_top = 52.0
+offset_right = 216.0
+offset_bottom = 162.0
+mouse_filter = 2
+theme_override_constants/separation = 4
 
-[node name="Desc1" parent="Body" instance=ExtResource("label")]
-offset_left = 12
-offset_top = 64
-offset_right = 216
-offset_bottom = 74
+[node name="DescriptionClip" type="Control" parent="Body/Content"]
+layout_mode = 2
+offset_right = 204.0
+size_flags_vertical = 3
+clip_contents = true
+mouse_filter = 2
 
-[node name="Desc2" parent="Body" instance=ExtResource("label")]
-offset_left = 12
-offset_top = 76
-offset_right = 216
-offset_bottom = 86
+[node name="Desc0" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
+offset_right = 204
+offset_bottom = 10
 
-[node name="NpcCaption" parent="Body" instance=ExtResource("label")]
+[node name="Desc1" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
+offset_top = 12
+offset_right = 204
+offset_bottom = 22
+
+[node name="Desc2" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
+offset_top = 24
+offset_right = 204
+offset_bottom = 34
+
+[node name="Goal" type="Control" parent="Body/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="GoalCaption" parent="Body/Content/Goal" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 110
-offset_right = 216
-offset_bottom = 120
+offset_right = 204
+offset_bottom = 10
 color = Color(0.427451, 0.713725, 1, 1)
 
-[node name="NpcName" parent="Body" instance=ExtResource("label")]
+[node name="GoalText" parent="Body/Content/Goal" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 124
-offset_right = 216
-offset_bottom = 134
+offset_top = 14
+offset_right = 204
+offset_bottom = 24
 
-[node name="GoalCaption" parent="Body" instance=ExtResource("label")]
+[node name="Npc" type="Control" parent="Body/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="NpcCaption" parent="Body/Content/Npc" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 82
-offset_right = 216
-offset_bottom = 92
+offset_right = 204
+offset_bottom = 10
 color = Color(0.427451, 0.713725, 1, 1)
 
-[node name="GoalText" parent="Body" instance=ExtResource("label")]
+[node name="NpcName" parent="Body/Content/Npc" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 96
-offset_right = 216
-offset_bottom = 106
+offset_top = 14
+offset_right = 204
+offset_bottom = 24
 
-[node name="RegionCaption" parent="Body" instance=ExtResource("label")]
+[node name="Regions" type="Control" parent="Body/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RegionCaption" parent="Body/Content/Regions" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 138
-offset_right = 62
-offset_bottom = 148
+offset_right = 50
+offset_bottom = 10
 color = Color(0.713725, 1, 0.333333, 1)
 
-[node name="RegionNames" parent="Body" instance=ExtResource("label")]
+[node name="RegionNames" parent="Body/Content/Regions" instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 152
-offset_right = 216
-offset_bottom = 162
+offset_top = 14
+offset_right = 204
+offset_bottom = 24
 
 [node name="Reward" parent="Body" instance=ExtResource("label")]
 unique_name_in_owner = true

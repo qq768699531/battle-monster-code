@@ -120,6 +120,22 @@ offset_top = 14.0
 offset_right = 0.0
 offset_bottom = 24.0
 
+[node name="Npc" type="Control" parent="Bounds/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Caption" parent="Bounds/Content/Npc" instance=ExtResource("label")]
+anchor_right = 1.0
+offset_right = 0.0
+color = Color(0.427451, 0.713725, 1, 1)
+
+[node name="Name" parent="Bounds/Content/Npc" instance=ExtResource("label")]
+anchor_right = 1.0
+offset_top = 14.0
+offset_right = 0.0
+offset_bottom = 24.0
+
 [node name="Regions" type="Control" parent="Bounds/Content"]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2

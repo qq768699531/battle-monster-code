@@ -293,6 +293,7 @@ func _slot_row(slot: Dictionary) -> Dictionary:
 	if segments.size() > DESCRIPTION_PAGE:
 		description = segments[DESCRIPTION_PAGE]
 	return {"id": quest_id,
+		"npc": int(slot["npc"]),
 		"title": title,
 		"description": description,
 		"goal": _goal_text(segments, count),
@@ -328,21 +329,4 @@ func _region_ids(segments: Array[String]) -> Array[int]:
 
 ## `Menu_Quest_DrawItem` 的达标数：`goal_kind` 0 读槽里的 `progress_value`，1／2 现场清点背包。
 func _goal_count(slot: Dictionary) -> int:
-	match int(slot["goal_kind"]):
-		QuestTable.GOAL_PROGRESS:
-			return int(slot["progress"])
-		QuestTable.GOAL_MONSTER:
-			return _bag_monster_count(int(slot["goal_target"]))
-		QuestTable.GOAL_MATERIAL:
-			return _material_count(int(slot["goal_target"]))
-	return 0
-
-
-## `Ball_bagFindCount(goal_target, 0)` 与 `Item_fndCount(IK_METERIAL, goal_target)` 的共用清点：
-## 规则在 `QuestGoals`（野外运行时用同一份，见 `story.gd::_check_monster_quest`）。
-func _bag_monster_count(species: int) -> int:
-	return QuestGoals.bag_monster_count(host.story_progress, species)
-
-
-func _material_count(target: int) -> int:
-	return QuestGoals.material_count(host.story_progress, target)
+	return QuestGoals.count(host.story_progress, slot, int(slot["progress"]))

@@ -30,6 +30,7 @@ func test_main_quest_pages_preserve_goals_and_fit_real_detail_layout() -> void:
 		await get_tree().process_frame
 		var detail: Control = menu._pages.quest_detail
 		assert_true(menu.quest_detail_open, "通过列表确认进入详情")
+		assert_false(detail.npc.visible, "主线没有交付NPC字段，不伪造交付提示")
 		assert_eq(detail.quest().description, pages[1], "说明不能被目标替换")
 		assert_eq(detail.goal_text.text, FieldQuestDetail.quest_goal(pages[2], 0))
 		assert_eq(detail.goal.visible, not pages[2].is_empty(), "没有目标段的不伪造数量")
@@ -74,23 +75,46 @@ func test_menu_slot_conditions_use_native_monster_material_and_progress_counts()
 	var log := QuestLog.new(progress.quests)
 	var table: QuestTable = AssetCatalog.load_quest_table()
 	var shown: Array[String] = []
-	for id in [0, 1, 42]:
-		log.accept(table, id)
-		log.advance(QuestTable.GOAL_PROGRESS, 91, 2)
+	var cases := [[QuestLog.CONTEXT_GUILD, 0], [QuestLog.CONTEXT_GUILD, 1],
+		[QuestLog.CONTEXT_NPC, 38], [QuestLog.CONTEXT_NPC, 47], [QuestLog.CONTEXT_NPC, 42]]
+	for entry: Array in cases:
+		var context: int = entry[0]
+		var id: int = entry[1]
+		log.accept(table, id, context)
+		log.advance(QuestTable.GOAL_PROGRESS, int(table.record(id)["goal_target"]), 2)
 		progress.inventory["3004"] = 3
-		progress.monsters = [{"nativeArguments": [89, 1, 0, -1, 0]}]
+		progress.monsters = [{"nativeArguments": [int(table.record(id)["goal_target"]), 1, 0, -1, 0]}]
 		progress.partyOrder = []
 		menu.bind(progress, AssetCatalog.load_gameplay_catalog(), "")
 		menu.select_tab(MenuModel.Tab.QUEST)
 		menu.press("Enter")
 		menu.press("ArrowDown")
-		menu.press("ArrowDown")
+		if context == QuestLog.CONTEXT_NPC:
+			menu.press("ArrowDown")
 		menu.press("Enter")
 		await get_tree().process_frame
-		shown.append(menu._pages.quest_detail.goal_text.text)
+		await get_tree().process_frame
+		var detail: Control = menu._pages.quest_detail
+		shown.append(detail.goal_text.text)
+		assert_eq(detail.npc_name.text,
+			AssetCatalog.text_message("npc", int(table.record(id)["npc"])),
+			"公会与支线详情都显示实际交付NPC")
+		assert_lte(detail.description_lines.get_combined_minimum_size().y,
+			detail.description_clip.size.y, "加入交付NPC后仍能完整显示说明")
+		assert_lte(detail.goal_text.get_global_rect().end.y,
+			detail.npc.get_global_rect().position.y, "目标与交付NPC不能重叠")
 		log.remove(id)
-	assert_eq(shown, ["捕捉阿软 1/1", "击退角龙兽 2/5", "获取远古卫士柔软的鼻子 3/5"],
+	assert_eq(shown, ["捕捉阿软 1/1", "击退角龙兽 2/5", "捕捉凯兹 1/1",
+		"击退地狱骑士 2/5", "获取远古卫士柔软的鼻子 3/5"],
 		"同一详情链也曾漏掉公会／支线条件，按原目标类型清点而非固定文案")
+	log.accept(table, 0, QuestLog.CONTEXT_GUILD)
+	log.complete(0)
+	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), "")
+	menu.select_tab(MenuModel.Tab.QUEST)
+	menu.press("Enter")
+	menu.press("ArrowDown")
+	menu.press("Enter")
+	assert_false(menu.quest_detail_open, "已完成或清空的槽不残留上一条任务的条件详情")
 
 
 func test_bag_counts_use_full_species_ids() -> void:
