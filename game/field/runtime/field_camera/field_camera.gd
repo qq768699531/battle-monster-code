@@ -52,17 +52,24 @@ func update(dimensions: Vector2, idle: bool, fixed_position: Variant,
 	if not fixed_actor and fixed_tile:
 		target = _point(fixed_position)
 	if not fixed_tile and not fixed_actor:
-		target = focus if hero.is_empty() else _point(hero)
-		if not hero.is_empty():
+		if hero.is_empty():
+			target = focus
+		else:
+			target = _point(hero)
 			var direction := int(hero.get("lastDirection", int(hero.direction) & FieldAction.VERTICAL_MASK))
 			match direction:
 				FieldAction.Facing.LEFT: target.x -= 50
 				FieldAction.Facing.RIGHT: target.x += 50
 				FieldAction.Facing.UP: target.y -= 30
 				FieldAction.Facing.DOWN: target.y += 30
-	target = Vector2(
-		dimensions.x / 2 if dimensions.x < 400 else clampf(target.x, 200, dimensions.x - 200),
-		dimensions.y / 2 if dimensions.y < 240 else clampf(target.y, 120, dimensions.y - 120))
+	if dimensions.x < 400:
+		target.x = dimensions.x / 2
+	else:
+		target.x = clampf(target.x, 200, dimensions.x - 200)
+	if dimensions.y < 240:
+		target.y = dimensions.y / 2
+	else:
+		target.y = clampf(target.y, 120, dimensions.y - 120)
 	if not initialized:
 		center = target
 		initialized = true
@@ -86,7 +93,9 @@ func step_pan(target: Vector2, delta: float) -> void:
 				center = center.move_toward(target, SLOW_STEP * native_frames)
 			Story.CameraMode.HALF_CONVERGE:
 				center = center.lerp(target, 1.0 - pow(0.75, native_frames))
-	var settle := SETTLE_PIXELS if mode == Story.CameraMode.HALF_CONVERGE else 0.0
+	var settle := 0.0
+	if mode == Story.CameraMode.HALF_CONVERGE:
+		settle = SETTLE_PIXELS
 	if center.distance_to(target) <= settle:
 		completed_pan = int(pan["id"])
 		pan = {}
