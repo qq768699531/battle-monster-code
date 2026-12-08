@@ -62,5 +62,7 @@ func _material() -> ShaderMaterial:
 
 
 func _sync_slot_size() -> void:
-	var extent := size if size.x > 0.0 and size.y > 0.0 else custom_minimum_size
+	var extent := custom_minimum_size
+	if size.x > 0.0 and size.y > 0.0:
+		extent = size
 	_material().set_shader_parameter("slot_size", extent)

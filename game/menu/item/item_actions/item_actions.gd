@@ -34,8 +34,10 @@ func handle_key(key: String) -> bool:
 		host.notice = ""
 		host._render_content()
 	elif key in ["ArrowUp", "ArrowDown"] and not _actions.is_empty():
-		host.selected_item_action = posmod(host.selected_item_action +
-			(-1 if key == "ArrowUp" else 1), _actions.size())
+		var direction := 1
+		if key == "ArrowUp":
+			direction = -1
+		host.selected_item_action = posmod(host.selected_item_action + direction, _actions.size())
 		host.notice = ""
 		host._render_content()
 	elif key in ["Enter", "Space"]:

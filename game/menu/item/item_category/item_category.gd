@@ -16,7 +16,10 @@ var _breathing := false
 func present(frames: Array, selected: bool, focused: bool) -> void:
 	if frames.size() < 2:
 		return
-	_icon.texture = frames[0 if selected else 1]
+	var frame := 1
+	if selected:
+		frame = 0
+	_icon.texture = frames[frame]
 	_breathing = selected and focused
 	(_icon.material as ShaderMaterial).set_shader_parameter("focused", _breathing)
 
