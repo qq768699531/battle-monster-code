@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from check_control_flow import (
-    gd_violations, powershell_violations, python_violations, shader_violations,
+    cmd_violations, gd_violations, powershell_violations, python_violations, shader_violations,
 )
 
 
@@ -127,6 +127,28 @@ function outer {
             path.write_text("function broken {", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "PowerShell parser failed"):
                 powershell_violations(path)
+
+    def test_batch_launcher_and_unsupported_syntax(self):
+        source = ('@echo off\nrem ? if else\nsetlocal\n'
+                  'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run_tests.ps1" %*\n'
+                  'exit /b %ERRORLEVEL%\n')
+        self.assertEqual(cmd_violations(source), [])
+        for statement in ["if exist x (echo x)", "rem comment & echo hidden", "call other.cmd",
+                          "rem continuation ^", 'echo "quoted"']:
+            with self.subTest(statement=statement):
+                with self.assertRaisesRegex(ValueError, "unsupported batch syntax at line 1"):
+                    cmd_violations(statement)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "unsupported.cmd"
+            path.write_text("if exist x (echo x)\n", encoding="utf-8")
+            checker = Path(__file__).with_name("check_control_flow.py")
+            result = subprocess.run(
+                [sys.executable, str(checker), str(path)], capture_output=True,
+                encoding="utf-8", timeout=20,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("unsupported batch syntax at line 1", result.stderr)
+            self.assertIn("Traceback", result.stderr)
 
     def test_parser_error_returns_failure_with_original_traceback(self):
         with tempfile.TemporaryDirectory() as directory:

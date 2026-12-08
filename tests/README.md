@@ -2,7 +2,7 @@
 
 GUT 9.7.1（`addons/gut`，MIT）＋ `tests/unit/` 下的用例，从旧仓库 `BattleMonster/game/tests` 迁回。
 
-## 控制流检查（部分范围）
+## 控制流检查
 
 `python tools\check_control_flow.py --summary` 使用 `gdtoolkit` 4.5.0、Python 3.11+
 及 PowerShell 7 (`pwsh`) 的语法树检查 Git 跟踪及未忽略的 GDScript、Python、PowerShell
@@ -21,7 +21,8 @@ PowerShell 的 `try`／`catch`／`finally`、`trap`、`switch` 和循环分别�
 先剔除注释和字符串扫描 `?`，并去除单行 uniform 提示后用 GLSL 语法树检查嵌套，
 无法解析的 Godot 方言显式报错，不视为合规。
 
-目前检查器**不覆盖** CMD，因此不能作为全仓库合规证明；
+CMD／BAT 仅接受简单的 PowerShell 启动器语法（注释、关闭回显、`setlocal`、
+调用脚本并返回退出码）；其他批处理语法以解析失败退出，不视为合规。它不是通用批处理解析器。
 `addons/` 等被忽略的第三方代码和生成产物不属于上述扫描范围。
 
 ## 跑法

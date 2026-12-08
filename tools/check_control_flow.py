@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Check first-party conditional expressions and control-flow nesting."""
+"""Check first-party conditional expressions and control-flow nesting.
+
+Batch files are limited to simple PowerShell launcher statements; unknown
+syntax fails the check instead of being assumed to have no control flow.
+"""
 
 import argparse
 import ast
@@ -36,6 +40,14 @@ SHADER_UNIFORM_HINT = re.compile(
 SHADER_BRANCHES = {
     "if_statement", "for_statement", "while_statement", "do_statement", "switch_statement",
 }
+CMD_STATEMENT = re.compile(
+    r'@?echo[ \t]+off|setlocal|'
+    r'(?:powershell|pwsh)[ \t]+-NoProfile[ \t]+-ExecutionPolicy[ \t]+Bypass'
+    r'[ \t]+-File[ \t]+"%~dp0[A-Za-z0-9_.-]+\.ps1"[ \t]+%\*|'
+    r'exit[ \t]+/b[ \t]+%ERRORLEVEL%',
+    re.IGNORECASE,
+)
+CMD_COMMENT = re.compile(r'rem(?:[ \t]+[^&|<>^()%!\r\n]*)?', re.IGNORECASE)
 
 
 def gd_violations(source):
@@ -151,10 +163,21 @@ def powershell_violations(path):
     return results
 
 
+def cmd_violations(source):
+    for line_number, line in enumerate(source.splitlines(), 1):
+        statement = line.strip()
+        if not statement:
+            continue
+        if CMD_COMMENT.fullmatch(statement) or CMD_STATEMENT.fullmatch(statement):
+            continue
+        raise ValueError(f"unsupported batch syntax at line {line_number}: {line!r}")
+    return []
+
+
 def tracked_files():
     output = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-         "--", "*.gd", "*.py", "*.gdshader", "*.gdshaderinc", "*.ps1"], cwd=ROOT
+         "--", "*.gd", "*.py", "*.gdshader", "*.gdshaderinc", "*.ps1", "*.cmd", "*.bat"], cwd=ROOT
     )
     return [ROOT / path for path in output.decode("utf-8").split("\0") if path]
 
@@ -167,8 +190,10 @@ def check_file(path):
         return python_violations(source, str(path))
     if path.suffix in {".gdshader", ".gdshaderinc"}:
         return shader_violations(source)
-    if path.suffix == ".ps1":
+    if path.suffix.lower() == ".ps1":
         return powershell_violations(path)
+    if path.suffix.lower() in {".cmd", ".bat"}:
+        return cmd_violations(source)
     raise ValueError(f"unsupported file: {path}")
 
 
@@ -196,7 +221,7 @@ def main():
                 print(f"{path}:{line}: {rule}")
     for (suffix, rule), count in sorted(totals.items()):
         print(f"{suffix} {rule}: {count}")
-    print(f"Checked {len(files)} files; CMD is not checked.")
+    print(f"Checked {len(files)} files; batch files use a restricted launcher syntax.")
     if failed:
         return 2
     if totals:
