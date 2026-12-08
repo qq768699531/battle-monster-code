@@ -327,7 +327,9 @@ static func describe(code: int, slots: Array, text_of: Callable) -> String:
 		return String(text_of.call(Msg.Id.ITEM_RECOVER_HP_SP)) % maxi(
 			int(slots[ITEM_HP_PERCENT]), int(slots[ITEM_SP_PERCENT]))
 	var message_id := message_id(code)
-	return "" if message_id == 0 else String(text_of.call(message_id))
+	if message_id == 0:
+		return ""
+	return String(text_of.call(message_id))
 
 
 ## 原生按 `detail_values` 拼「固定值」「百分比」两段，两个都非 0 时直接相接（不插分隔符）。
@@ -377,8 +379,9 @@ static func apply(subject: Dictionary, item: Dictionary,
 		if index == BRAIN_BOOST_INDEX or index == ABILITY_RECOVERY_INDEX:
 			if guarded and hp <= 0:
 				return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
-			return _brain_boost(subject) if index == BRAIN_BOOST_INDEX else \
-				_ability_recovery(item)
+			if index == BRAIN_BOOST_INDEX:
+				return _brain_boost(subject)
+			return _ability_recovery(item)
 		if index == EXP_BONUS_INDEX:
 			return _exp_bonus(item, hp, guarded)
 		if index >= ITEM_FIRST_RANDOM_BALL and index <= ITEM_LAST_RANDOM_BOOK:
@@ -401,7 +404,10 @@ static func apply(subject: Dictionary, item: Dictionary,
 		if guarded and hp <= 0:
 			return {"ok": true, "code": Code.TARGET_DOWN, "consumed": false}
 		var sated := int(MemberState.value(subject, "food", FOOD_MAX)) > FOOD_SATIATED
-		return _feed(subject, 70 if sated else 140, Code.FEEL_GOOD, on_awaken)
+		var gain := 140
+		if sated:
+			gain = 70
+		return _feed(subject, gain, Code.FEEL_GOOD, on_awaken)
 	if index >= ITEM_FIRST_REVIVE and index <= ITEM_LAST_REVIVE:
 		# `LABEL_25`：先把 34 个状态槽全部 `Param_activeInit` 清空，再按道具值回 HP。
 		if hp > 0:
@@ -437,7 +443,9 @@ static func _mix(subject: Dictionary, passive_id: int, catalog: Variant) -> Dict
 	var selected: PassiveDefinition = catalog.passive(passive_id)
 	if selected == null:
 		return {"ok": false, "error": "技能书 %d 缺少被动技能记录" % passive_id}
-	var unlocked := PASSIVE_SLOT_COUNT if int(subject["feel_state"]) == FeelState.AWAKENED else 2
+	var unlocked := 2
+	if int(subject["feel_state"]) == FeelState.AWAKENED:
+		unlocked = PASSIVE_SLOT_COUNT
 	var available := -1
 	for slot: int in range(PASSIVE_SLOT_COUNT):
 		var entry: Variant = slots[slot]
@@ -625,8 +633,11 @@ static func _cure(subject: Dictionary, index: int) -> Dictionary:
 	var statuses: Variant = subject.get("statuses")
 	if not statuses is Dictionary:
 		return {"ok": false, "error": "记录里没有异常状态表，无法按 Ball_stdUse 结算治疗"}
-	var codes: Array = CURE_SLOTS[index - ITEM_FIRST_CURE] if index < CURE_ALL else \
-		statuses.keys()
+	var codes: Array
+	if index < CURE_ALL:
+		codes = CURE_SLOTS[index - ITEM_FIRST_CURE]
+	else:
+		codes = statuses.keys()
 	var cleared := 0
 	for code: Variant in codes:
 		if statuses.erase(int(code)):
@@ -693,8 +704,14 @@ static func _food(subject: Dictionary, index: int, on_awaken: Callable) -> Dicti
 		return {"ok": true, "code": Code.FOOD_RESTORED, "consumed": true, "food_restored": gained}
 	var matched := int(FOOD_ATTRIBUTES[index - ITEM_FIRST_FOOD]) == int(
 		subject.get("attribute", -1))
-	return _feed(subject, (10 if food > FOOD_SATIATED else 30) if matched else 5,
-		Code.FEEL_GOOD if matched else Code.FEEL_BAD, on_awaken)
+	var gain := 5
+	var code := Code.FEEL_BAD
+	if matched:
+		gain = 30
+		if food > FOOD_SATIATED:
+			gain = 10
+		code = Code.FEEL_GOOD
+	return _feed(subject, gain, code, on_awaken)
 
 
 ## `Ball_stdFeel` ＋ `Ball_stdFood(ball, 100)`。心情到顶那一步：未觉醒就交给
