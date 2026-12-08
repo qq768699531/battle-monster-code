@@ -173,6 +173,41 @@ func test_static_map_object_still_completes_its_one_shot_reaction() -> void:
 	assert_eq(field.object_action_at(tile), 152, "末帧回调仍将矿石收回静态动作")
 
 
+func test_forest_initial_reaction_finishes_and_survives_reentry() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var map: Dictionary = AssetCatalog.load_map(53)
+	var tile := Vector2i(10, 18)
+	for entry in 2:
+		assert_true(field.set_map_objects(map.info), "地图物件重建")
+		assert_eq(field.object_action_at(tile), 11, "原版地图初始动作")
+		field.advance(0.35)
+		field.advance(0.0)
+		assert_eq(field.object_action_at(tile), 10, "初始动作完成后进入待机")
+		field.advance(1.0)
+		assert_eq(field.object_action_at(tile), 10, "无交互时保持待机")
+		assert_true(field.react_at(tile, 10, 11), "待机树可触发一次反应")
+		field.advance(0.35)
+		field.advance(0.0)
+		assert_eq(field.object_action_at(tile), 10, "反应后恢复待机")
+
+
+func test_initial_tree_reactions_return_to_their_native_base() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var records: Array = []
+	for action in [1, 4, 6, 9, 11, 14]:
+		records.append({"frame_id": action, "tile_x": action, "tile_y": 0})
+	assert_true(field.set_map_objects({"map_group": 0, "map_objects": records}))
+	field.advance(0.35)
+	field.advance(0.0)
+	for sample: Array in [[1, 0], [4, 0], [6, 5], [9, 5], [11, 10], [14, 10]]:
+		assert_eq(field.object_action_at(Vector2i(sample[0], 0)), sample[1],
+			"每组反应动作恢复原版基础动作")
+
+
 func test_coast_objects_with_out_of_range_actions_do_not_block_rebuild() -> void:
 	var field := FieldActors.new()
 	add_child_autofree(field)

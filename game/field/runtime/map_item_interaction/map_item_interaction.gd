@@ -104,6 +104,15 @@ static func tree_reaction_action(action: int, facing: Vector2i) -> int:
 	return base + 2
 
 
+## Field_Object_procNext：树的受击动作完成后回到同组基础动作。
+static func tree_resting_action(action: int) -> int:
+	for resting: int in TREE_REACTION_BASE:
+		var first: int = TREE_REACTION_BASE[resting]
+		if action >= first and action <= first + 3:
+			return resting
+	return action
+
+
 static func is_vertical(facing: Vector2i) -> bool:
 	return facing.x == 0
 
