@@ -117,8 +117,10 @@ func _present(text: String, form: Form, box_width: int) -> void:
 	_body = text
 	var lines: Array[String] = TextLayout.wrap_text(text, box_width - ConfirmLayout.WRAP_INSET,
 		UI_THEME.default_font, UI_THEME.default_font_size)
-	_window.window_size = ConfirmLayout.message_size(box_width, lines.size()) if form == Form.MESSAGE \
-		else ConfirmLayout.ok_size(box_width, lines.size())
+	if form == Form.MESSAGE:
+		_window.window_size = ConfirmLayout.message_size(box_width, lines.size())
+	else:
+		_window.window_size = ConfirmLayout.ok_size(box_width, lines.size())
 	_layout_body(lines.size())
 	_lines.present(lines)
 	# `text_line_list` 的行原型最小宽度是 196（给 196 宽的正文页用），而 Box2 窗的正文宽只有

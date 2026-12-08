@@ -78,7 +78,10 @@ func _chosen(accepted: bool) -> void:
 		close()
 		return
 	var failure: String = _story.inn_rest()
-	_result = Msg.Id.SHOP_NOT_ENOUGH_MONEY if not failure.is_empty() else Msg.Id.INN_RESTORED
+	if not failure.is_empty():
+		_result = Msg.Id.SHOP_NOT_ENOUGH_MONEY
+	else:
+		_result = Msg.Id.INN_RESTORED
 	present_message(String(_catalog.text_message(Msg.SOURCE, _result)))
 
 
