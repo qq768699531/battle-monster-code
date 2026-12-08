@@ -33,8 +33,13 @@ func configure(catalog: Object) -> bool:
 
 func present(team: Dictionary) -> void:
 	var phone := str(team.get("id", ""))
-	var identity: String = IslandId.masked(phone) if enemy and phone.length() == IslandId.LENGTH and phone.is_valid_int() else \
-		("XXX-XXXX-XXXX" if enemy else _catalog.text_message(Msg.SOURCE, 231))
+	var identity: String
+	if enemy and phone.length() == IslandId.LENGTH and phone.is_valid_int():
+		identity = IslandId.masked(phone)
+	elif enemy:
+		identity = "XXX-XXXX-XXXX"
+	else:
+		identity = _catalog.text_message(Msg.SOURCE, 231)
 	panel.present(_format_stat(230, team.get("rank")), identity,
 		_format_stat(232, team.get("wins")), _format_stat(233, team.get("losses")), enemy)
 	var members: Array = team.get("team", [])
@@ -63,7 +68,10 @@ func clear() -> void:
 
 func _format_stat(message: int, value: Variant) -> String:
 	var text: String = _catalog.text_message(Msg.SOURCE, message)
-	return text.replace("%d", str(int(value)) if value is int or value is float else "--")
+	var number := "--"
+	if value is int or value is float:
+		number = str(int(value))
+	return text.replace("%d", number)
 
 
 static func _slice(atlas: Texture2D, region: Rect2) -> AtlasTexture:
