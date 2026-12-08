@@ -16,6 +16,17 @@ func test_menu_messages_resolve_through_translation() -> void:
 	assert_eq(_assets.text_message(Msg.SOURCE, Msg.Id.LOCKED), "[已上锁]")
 
 
+func test_npc_names_center_without_padding_in_name_plate() -> void:
+	var plate: Control = preload("res://engine/ui/name_plate/name_plate.tscn").instantiate()
+	add_child_autofree(plate)
+	for example: Array in [[34, "克撒林", 40.0], [35, "汤姆福特", 50.0], [51, "传送管理人", 60.0]]:
+		var name_text: String = _assets.text_message("npc", example[0])
+		assert_eq(name_text, example[1], "NPC 名称不含影响居中的填充空格")
+		plate.present(true, name_text, null)
+		assert_eq(plate.size.x, example[2], "名字条宽度随三、四、五字名称变化")
+		assert_eq(plate.position.x, -example[2] / 2.0, "名字条保持居中")
+
+
 ## 原生 `#C`／`#P` 换色已落成正文内联的 `[color=#RRGGBB]…[/color]`（`script\export_text_colors.py`
 ## 从 `JC_fntDrawText:265-274`／`JC_fntSetPALETTE` 的调色板语义展开），正文里不再有控制码。
 func test_translation_bodies_use_color_markup() -> void:
