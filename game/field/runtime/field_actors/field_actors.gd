@@ -96,9 +96,13 @@ func set_map_objects(info: Dictionary, extras: Array = [], map_state: Dictionary
 func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 		map_state: Dictionary) -> Dictionary:
 	var action := _frame_for(record, info, map_state)
-	var selector := int(info.map_group) + 1 if action <= COMMON_OBJECT_SELECTOR \
-		else COMMON_OBJECT_SELECTOR
-	var path := "obj/obj_f_%02d" % (selector if selector in GROUP_OBJECT_SELECTORS else 0)
+	var selector := COMMON_OBJECT_SELECTOR
+	if action <= COMMON_OBJECT_SELECTOR:
+		selector = int(info.map_group) + 1
+	var object_selector := 0
+	if selector in GROUP_OBJECT_SELECTORS:
+		object_selector = selector
+	var path := "obj/obj_f_%02d" % object_selector
 	var group: Node2D = MAP_OBJECT_SCENE.instantiate()
 	group.name = "MapObject_%d" % index
 	# 与 actor.tscn 根节点保持一致的原生绘制层级。
@@ -113,16 +117,22 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 		anchor = Vector2(12, 5)
 	group.position = Vector2(record.tile_x, record.tile_y) * 16 + anchor
 	# 公共帧 156–163 的原生 order 为 -1，其余物件为 0。
-	var order := -1 if selector == COMMON_OBJECT_SELECTOR and \
-		action >= COMMON_BACK_FRAME_FIRST and action <= COMMON_BACK_FRAME_LAST else 0
+	var order := 0
+	if selector == COMMON_OBJECT_SELECTOR and \
+			action >= COMMON_BACK_FRAME_FIRST and action <= COMMON_BACK_FRAME_LAST:
+		order = -1
 	group.set_meta("draw_order_key", order)
 	group.set_meta("map_object_index", index)
 	# Object_objPOS keeps the drawing offset separate from the sorting foot.
 	body.position = -anchor
 	var drawing: Dictionary = {}
 	var scene_path := MonsterAnimation.scene_path(path)
-	var packed: PackedScene = load(scene_path) as PackedScene if ResourceLoader.exists(scene_path) else null
-	var frames := MonsterAnimation.frame_counts(path) if packed != null else {}
+	var packed: PackedScene = null
+	if ResourceLoader.exists(scene_path):
+		packed = load(scene_path) as PackedScene
+	var frames := {}
+	if packed != null:
+		frames = MonsterAnimation.frame_counts(path)
 	# Map_objCREATE → Object_objFRAME → Field_Object_procAction → Object_procFRONT：
 	# 已加载的物件 ANI 越界或空动作保留对象，Object_drawSPRITE 不绘制；
 	# 没有加载到场景仍交给 present 报资源错误。
@@ -259,11 +269,15 @@ func switch_object_at(tile: Vector2i, from_action: int, to_action: int) -> bool:
 func _frame_for(record: Dictionary, info: Dictionary, map_state: Dictionary) -> int:
 	var frame := int(record.frame_id)
 	if frame in PORTAL_FRAME_IDS:
-		return 164 if _portal_enabled(record, info, map_state) else 165
+		if _portal_enabled(record, info, map_state):
+			return 164
+		return 165
 	if frame in CHEST_FRAME_IDS:
 		var boxes: Variant = map_state.get("boxes", [])
 		var opened: bool = boxes is Array and boxes.has(int(map_state.get("map_id", -1)))
-		return CHEST_FRAME_OPEN if opened else CHEST_FRAME_CLOSED
+		if opened:
+			return CHEST_FRAME_OPEN
+		return CHEST_FRAME_CLOSED
 	return frame
 
 
@@ -430,31 +444,53 @@ static func field_artwork(actor: Dictionary, bindings: Array = []) -> Dictionary
 	var id := int(actor.get("id", -1))
 	var action := int(actor.get("action", 0))
 	var direction := int(actor.get("direction", 32))
-	var last_direction := int(actor.get("lastDirection", (direction & FieldAction.VERTICAL_MASK) if direction & FieldAction.VERTICAL_MASK else FieldAction.Facing.DOWN))
+	var default_direction: int = FieldAction.Facing.DOWN
+	if direction & FieldAction.VERTICAL_MASK:
+		default_direction = direction & FieldAction.VERTICAL_MASK
+	var last_direction := int(actor.get("lastDirection", default_direction))
+	var sprite_direction := 0
+	if last_direction == 2:
+		sprite_direction = 1
 	if id == 0:
-		var variant := 0 if last_direction == FieldAction.Facing.DOWN else 1 if last_direction == FieldAction.Facing.UP else 2
+		var variant := _field_direction_variant(last_direction)
 		var selected := action % 100
 		if HERO_ACTION_BASES.has(action):
-			selected = int(HERO_ACTION_BASES[action]) + (0 if action in [10, 11] else variant)
-		return {"path": HERO, "action": selected, "direction": 1 if last_direction == 2 else 0}
+			selected = int(HERO_ACTION_BASES[action])
+			if action not in [10, 11]:
+				selected += variant
+		return {"path": HERO, "action": selected, "direction": sprite_direction}
 	if id >= 1000:
 		if actor.get("party_follower", false) or actor.has("wild"):
-			action = 0 if last_direction == FieldAction.Facing.DOWN else 1 if last_direction == FieldAction.Facing.UP else 2
+			action = _field_direction_variant(last_direction)
 		return {"path": "mon1/m_f_%03d" % int(actor.get("species", id % 1000)),
-			"action": action % 100, "direction": 1 if last_direction == 2 else 0}
+			"action": action % 100, "direction": sprite_direction}
 	for binding: Dictionary in bindings:
 		if int(binding.get("record_index", -1)) != id:
 			continue
 		var vertical := direction & FieldAction.VERTICAL_MASK
 		var selected := action % 100
+		var fallback := 0
+		if vertical == FieldAction.Facing.UP:
+			fallback = 1
 		if action == 0:
-			selected = 1 if vertical == FieldAction.Facing.UP else 0
+			selected = fallback
 		elif action in [5, 6]:
-			selected = 3 if vertical == FieldAction.Facing.UP else 2 if vertical == FieldAction.Facing.DOWN else selected
+			if vertical == FieldAction.Facing.UP:
+				selected = 3
+			elif vertical == FieldAction.Facing.DOWN:
+				selected = 2
 		return {"path": "npc/n_f_%02d" % int(binding["field_sprite_id"]),
-			"action": selected, "fallback": 1 if vertical == FieldAction.Facing.UP else 0,
+			"action": selected, "fallback": fallback,
 			"direction": (direction >> 1) & 1}
 	return {}
+
+
+static func _field_direction_variant(direction: int) -> int:
+	if direction == FieldAction.Facing.DOWN:
+		return 0
+	if direction == FieldAction.Facing.UP:
+		return 1
+	return 2
 
 
 ## Object_drawBUFFER0/1 -> JC_fbmMirrorRotateINFO; pixel edges are integer/floored.
@@ -488,12 +524,26 @@ static func layer_rect(version: int, layer: Dictionary, image: Dictionary, direc
 	var ih := int(image["height"])
 	var offset_x := int(image.get("x_offset", image.get("xOffset", 0)))
 	var offset_y := int(image.get("y_offset", image.get("yOffset", 0)))
-	var ox := iw - offset_x if origin_mirror & 1 else offset_x
-	var oy := ih - offset_y if origin_mirror & 2 else offset_y
-	var width := floori(float(ih if quarter_turn & 1 else iw) * percent / 100.0)
-	var height := floori(float(iw if quarter_turn & 1 else ih) * percent / 100.0)
-	var ax := -x if direction == 0 else x
-	return {"x": ax + ox - width if (percent > 100 or quarter_turn != 0) and direction == 1 else ax - ox,
+	var ox := offset_x
+	var oy := offset_y
+	if origin_mirror & 1:
+		ox = iw - offset_x
+	if origin_mirror & 2:
+		oy = ih - offset_y
+	var source_width := iw
+	var source_height := ih
+	if quarter_turn & 1:
+		source_width = ih
+		source_height = iw
+	var width := floori(float(source_width) * percent / 100.0)
+	var height := floori(float(source_height) * percent / 100.0)
+	var ax := x
+	if direction == 0:
+		ax = -x
+	var draw_x := ax - ox
+	if (percent > 100 or quarter_turn != 0) and direction == 1:
+		draw_x = ax + ox - width
+	return {"x": draw_x,
 		"y": -y - oy, "width": width, "height": height,
 		"flipX": bool(flip & 1), "flipY": bool(flip & 2), "rotation": quarter_turn}
 
@@ -534,15 +584,7 @@ func sync(actors: Array, bindings: Array = []) -> void:
 		var view: Dictionary = _actor_view(id)
 		view["actor"] = actor
 		view["name_text"] = ""
-		var npc_binding: Dictionary = {}
-		for binding: Dictionary in bindings:
-			if int(binding.get("record_index", -1)) == id:
-				npc_binding = binding
-				var prompt_name: Variant = binding.get("name_text")
-				if prompt_name is String and not prompt_name.is_empty():
-					view["name_text"] = prompt_name
-				view["npc_code"] = int(binding.get("interaction_code", 0))
-				break
+		var npc_binding := _bind_npc(view, bindings, id)
 		var art := field_artwork(actor, bindings)
 		var end_mode := int(actor.get("animationEndMode",
 			StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
@@ -573,6 +615,18 @@ signal animation_finished(actor_id: int)
 signal actor_removed(actor_id: int)
 
 
+static func _bind_npc(view: Dictionary, bindings: Array, id: int) -> Dictionary:
+	for binding: Dictionary in bindings:
+		if int(binding.get("record_index", -1)) != id:
+			continue
+		var prompt_name: Variant = binding.get("name_text")
+		if prompt_name is String and not prompt_name.is_empty():
+			view["name_text"] = prompt_name
+		view["npc_code"] = int(binding.get("interaction_code", 0))
+		return binding
+	return {}
+
+
 func _on_body_animation_finished(actor_id: int) -> void:
 	# 一次播完：只有带专用末帧回调的动作需要接手（重播与停末帧都不用额外动作）。
 	var view: Dictionary = _actors.get(actor_id, {})
@@ -585,8 +639,11 @@ func _on_body_animation_finished(actor_id: int) -> void:
 func _sync_emotion(view: Dictionary) -> void:
 	var actor: Dictionary = view["actor"]
 	var actor_id := int(actor.id)
+	var speaker_id := actor_id
+	if actor_id == 0:
+		speaker_id = 1
 	var speaking := _dialogue_speaker >= 0 and actor_id < 1000 and \
-		(1 if actor_id == 0 else actor_id) == maxi(1, _dialogue_speaker)
+		speaker_id == maxi(1, _dialogue_speaker)
 	view.emotion_node.present(actor, speaking, _limit, actor_id == _facing_id,
 		str(view.get("name_text", "")), int(view.get("npc_code", 0)), _dialogue_speaker >= 0,
 		_story_presentation_active)
@@ -752,7 +809,10 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 			if not body_bounds.intersects(_visible_world_rect, true):
 				continue
 		# 名字条的相位与朝向每帧都要重算，所以即使当前没有气泡／任务图标也推进并同步。
-		view.emotion_node.advance(delta if animate_bodies else 0.0)
+		var emotion_delta := 0.0
+		if animate_bodies:
+			emotion_delta = delta
+		view.emotion_node.advance(emotion_delta)
 		_sync_emotion(view)
 	_apply_occlusion_fade()
 

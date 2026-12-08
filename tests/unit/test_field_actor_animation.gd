@@ -22,6 +22,14 @@ func _npc_bindings() -> Array:
 	return world.npc_bindings()
 
 
+func test_layer_rect_preserves_mirrored_rotation_geometry() -> void:
+	var image := {"width": 10, "height": 20, "x_offset": 2, "y_offset": 3}
+	assert_eq(FieldActors.layer_rect(0, {"x": 4, "y": 5}, image, 0),
+		{"x": -6, "y": -8, "width": 10, "height": 20, "flipX": false, "flipY": false, "rotation": 0})
+	assert_eq(FieldActors.layer_rect(1, {"x": 4, "y": 5, "transform": 17}, image, 1),
+		{"x": -8, "y": -8, "width": 20, "height": 10, "flipX": true, "flipY": false, "rotation": 3})
+
+
 func test_unchanged_and_horizontal_sync_do_not_reorder_feet() -> void:
 	var field := FieldActors.new()
 	add_child_autofree(field)
