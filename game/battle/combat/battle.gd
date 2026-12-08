@@ -740,7 +740,9 @@ func _strength(attacker: Dictionary, defender: Dictionary) -> int:
 ## 原生按 `|id|` 直接索引 rodata 表，这里夹到 `0..3`（表长 4），避免异常 id 越界。
 static func _slot_count(ball: Dictionary, code: int) -> int:
 	var statuses: Dictionary = ball.get("statuses", {})
-	return int(statuses[code].stacks) if statuses.has(code) else 0
+	if statuses.has(code):
+		return int(statuses[code].stacks)
+	return 0
 
 
 static func _slot_tier(ball: Dictionary, code: int) -> int:
@@ -801,21 +803,28 @@ func _active_defense(ball: Dictionary) -> int:
 
 func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill_code := 0) -> int:
 	var level_difference := int(attacker["level"]) - int(defender["level"])
-	var threshold := 1000 if level_difference > 10 else 950 if level_difference >= -9 else \
-		900 if level_difference >= -19 else 850
+	var threshold := 850
+	if level_difference > 10:
+		threshold = 1000
+	elif level_difference >= -9:
+		threshold = 950
+	elif level_difference >= -19:
+		threshold = 900
 	var hit := _roll(1000) < threshold
 	if not hit and not skill:
 		return 0
-	var offset := 2 if skill else 0
+	var offset := 0
+	if skill:
+		offset = 2
 	var attacker_stats: Array = attacker["stats"]
 	var attacker_value := effective_stat(attacker, offset) + \
 		int(int(attacker_stats[offset]) * _roll(3) / 100)
 	var attack_passives: Array = attacker.passives
 	var attack_percent := _active_attack(attacker, skill)
 	if int(defender.kind) in [0, 1]:
-		attack_percent += int(attack_passives[(4 if skill else 0) + int(defender.kind)])
+		attack_percent += int(attack_passives[2 * offset + int(defender.kind)])
 	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
-		attack_percent += int(attack_passives[6 if skill else 2])
+		attack_percent += int(attack_passives[2 * offset + 2])
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC`：攻击方饱食度 0 时把
 	# `atk1／atk2` 的「`active + passive` 之和」减半，防御方饱食度 0 时把 `def1／def2` 减半。
 	if int(MemberState.value(attacker, "food", ItemEffect.FOOD_MAX)) == 0:
@@ -824,12 +833,13 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 	var defense_index := offset + 1
 	var defense := effective_stat(defender, defense_index)
 	var passive_values: Array = defender["passives"]
-	var passive_defense := int(passive_values[(16 if skill else 12) + int(attacker["kind"])]) \
-		if int(attacker.kind) in [0, 1] else 0
+	var passive_defense := 0
+	if int(attacker.kind) in [0, 1]:
+		passive_defense = int(passive_values[12 + 2 * offset + int(attacker["kind"])])
 	if _strength(attacker, defender) == -1:
-		passive_defense += int(passive_values[18 if skill else 14])
+		passive_defense += int(passive_values[14 + 2 * offset])
 	if int(MemberState.value(defender, "hp")) < int(30 * int(defender.max_hp) / 100):
-		passive_defense += int(passive_values[19 if skill else 15])
+		passive_defense += int(passive_values[15 + 2 * offset])
 	var defense_percent := _active_defense(defender) + passive_defense
 	if int(MemberState.value(defender, "food", ItemEffect.FOOD_MAX)) == 0:
 		defense_percent /= 2
@@ -842,30 +852,15 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 			damage += int(SKILL_ADVANTAGE_DAMAGE_PERCENT * damage / 100)
 		elif relation == -1:
 			damage += int(SKILL_DISADVANTAGE_DAMAGE_PERCENT * damage / -100)
-		damage = _skill_passives(attacker, defender, damage if hit else 0, skill_code)
+		if not hit:
+			damage = 0
+		damage = _skill_passives(attacker, defender, damage, skill_code)
 		var drain_index := skill_code - SKILL_DRAIN_FIRST
 		if drain_index >= 0 and drain_index < SKILL_DRAIN_PERCENT.size() and damage > 0:
-			var drain_percent: int = SKILL_DRAIN_PERCENT[drain_index]
-			if _roll(100) < int(defender.passives[55]):
-				attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
-				var reflected := damage * (drain_percent + (20 if relation == -1 else 0)) / 100
-				defender["drain"] = maxi(int(defender.get("drain", 0)), reflected)
-				damage = 0
-			else:
-				var drain := damage * (drain_percent + (20 if relation == 1 else 0)) / 100
-				attacker["drain"] = maxi(int(attacker.get("drain", 0)), drain)
+			damage = _skill_drain(attacker, defender, damage, relation, SKILL_DRAIN_PERCENT[drain_index])
 		var lethal_index := skill_code - SKILL_LETHAL_FIRST
 		if lethal_index >= 0 and lethal_index < SKILL_LETHAL_PERCENT.size() and damage > 0:
-			var lethal_percent: int = SKILL_LETHAL_PERCENT[lethal_index]
-			if _roll(100) < int(defender.passives[47]):
-				if _roll(100) < lethal_percent + (5 if relation == -1 else 0):
-					attacker["pending"] = maxi(int(attacker.get("pending", 0)),
-						int(MemberState.value(attacker, "hp")))
-				damage = 0
-			elif _roll(100) < lethal_percent + (5 if relation == 1 else 0):
-				damage = int(MemberState.value(defender, "hp"))
-			else:
-				damage /= 2
+			damage = _skill_lethal(attacker, defender, damage, relation, SKILL_LETHAL_PERCENT[lethal_index])
 	else:
 		damage = _physical_passives(attacker, defender, damage)
 	# 原生 `Param_dmg1BASIC` 的 `v6[1] = max(伤害, PINFO[1])`：`PINFO[1]` 是被 47／55 反噬时
@@ -879,6 +874,36 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 	if int(attacker["priority"]) > 0:
 		damage = damage * int(attacker["priority"]) / 100
 	return damage
+
+
+func _skill_drain(attacker: Dictionary, defender: Dictionary, damage: int, relation: int, percent: int) -> int:
+	if _roll(100) < int(defender.passives[55]):
+		attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
+		if relation == -1:
+			percent += 20
+		var reflected := damage * percent / 100
+		defender["drain"] = maxi(int(defender.get("drain", 0)), reflected)
+		return 0
+	if relation == 1:
+		percent += 20
+	var drain := damage * percent / 100
+	attacker["drain"] = maxi(int(attacker.get("drain", 0)), drain)
+	return damage
+
+
+func _skill_lethal(attacker: Dictionary, defender: Dictionary, damage: int, relation: int, percent: int) -> int:
+	if _roll(100) < int(defender.passives[47]):
+		if relation == -1:
+			percent += 5
+		if _roll(100) < percent:
+			attacker["pending"] = maxi(int(attacker.get("pending", 0)),
+				int(MemberState.value(attacker, "hp")))
+		return 0
+	if relation == 1:
+		percent += 5
+	if _roll(100) < percent:
+		return int(MemberState.value(defender, "hp"))
+	return damage / 2
 
 
 ## `Param_dmg2BASIC` 的友方目标把技能攻击值写入治疗池，不走命中掷骰或防御扣减。
