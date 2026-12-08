@@ -1057,20 +1057,6 @@ func _native_catalog_item_name(item_type: int, index: int) -> String:
 	return "原材料 %d" % index
 
 
-func _member_caption(member: Variant) -> String:
-	if not member is Dictionary:
-		return "成员记录不可用"
-	var args: Variant = member.get("nativeArguments", [])
-	var species := "未知"
-	var level := "未知"
-	if args is Array and args.size() > 0:
-		species = str(args[0])
-	if args is Array and args.size() > 1:
-		level = str(args[1])
-	var nickname := str(member["nickname"]) if member.has("nickname") else "未记录"
-	return "个体 %s · Lv%s · 性格 %s" % [species, level, nickname]
-
-
 func _open_quest_detail() -> void:
 	if selected_tab != MenuModel.Tab.QUEST or not quest_navigation_open or selected_quest_index != 0 \
 			or quest_detail_open:
@@ -1347,16 +1333,6 @@ func _reset_status_confirmation() -> void:
 	if confirmation.has_method("stop_transition"):
 		confirmation.stop_transition()
 	confirmation.hide()
-
-
-func _select_inventory_item(index: int) -> void:
-	if item_actions_open or item_discard_open or index < 0 or index >= item_capacity():
-		return
-	selected_item_index = index
-	item_navigation_open = true
-	item_focus = 1
-	notice = ""
-	_render_content()
 
 
 func _select_party_slot(index: int) -> void:

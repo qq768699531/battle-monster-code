@@ -135,8 +135,6 @@ func _op_narration(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	var narration_source := "evt/evt%04d.cht" % s["eventId"]
 	var narration: Dictionary = _story._load("load_dialogue", narration_source)
-	if false:
-		return false
 	var narration_groups: Variant = narration.get("groups")
 	if not narration_groups is Array or p[0] < 0 or p[0] >= narration_groups.size() or \
 			not narration_groups[p[0]].get("records") is Array or \
