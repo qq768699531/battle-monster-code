@@ -38,7 +38,10 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 	$Bounce/Names.present(active)
 	material.set_shader_parameter("grayscale", not active)
 	$Bounce/Selection.visible = true
-	_present_selection(0 if active else 1)
+	var row := 1
+	if active:
+		row = 0
+	_present_selection(row)
 	$Bounce/Empty.visible = not occupied
 	$Bounce/Occupied.visible = occupied and not card.is_empty()
 	for index in range(PORTRAIT_COUNT):
@@ -47,7 +50,10 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 	if not $Bounce/Occupied.visible:
 		return
 	$Bounce/Occupied/Heading.text = card.heading
-	$Bounce/Occupied/Heading.color = Color.WHITE if active else Color("#B3B3B3")
+	var heading_color := Color("#B3B3B3")
+	if active:
+		heading_color = Color.WHITE
+	$Bounce/Occupied/Heading.color = heading_color
 	# 原生 `Prime_Game_DrawData`：`Menu_battleDrawIcon0(x + 135, y + 22, preferred_mastery_index, …)`
 	# 从 `ui_battle/frame-000`（六枚 13×13 的流派图标条）按下标横向取一帧。下标由
 	# `Story.preferred_mastery()` 给出，与状态页／战斗读的是同一个值；两个键都缺的档不画这一格。
@@ -56,7 +62,7 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 	mastery_icon.visible = mastery >= 0 and mastery < MonsterAttribute.COUNT
 	if mastery_icon.visible:
 		mastery_icon.texture.region.position.x = mastery_icon.texture.region.size.x * mastery
-	$Bounce/Occupied/Level.present("%02d" % card.level, 0 if active else 1)
+	$Bounce/Occupied/Level.present("%02d" % card.level, row)
 	var members := MenuModel.native_party_order(progress)
 	for member in range(PORTRAIT_COUNT):
 		var level := 0
@@ -64,12 +70,12 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 			var monster: Dictionary = progress.monsters[int(members[member])]
 			level = int(monster.level)
 			_present_portrait(member, monster, active)
-		get_node("Bounce/Occupied/Party%d" % member).present("%02d" % level, 0 if active else 1)
+		get_node("Bounce/Occupied/Party%d" % member).present("%02d" % level, row)
 	$Bounce/Occupied/Time.visible = progress.has("playedTimeMs")
 	if $Bounce/Occupied/Time.visible:
 		var seconds := int(progress.playedTimeMs / 1000)
 		$Bounce/Occupied/Time.present("%02d.%02d.%02d" % [int(seconds / 3600), int(seconds / 60) % 60, seconds % 60],
-			0 if active else 1)
+			row)
 
 
 ## 换选中栏位时播一次弹跳：时间轴、帧步长、位移量都在 tscn 的 `bounce` 里。
