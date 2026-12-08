@@ -37,7 +37,9 @@ func _ready() -> void:
 
 
 func present(text: Variant, source: Source) -> void:
-	var requested: String = "" if text == null else text.replace("\n", " ")
+	var requested := ""
+	if text != null:
+		requested = text.replace("\n", " ")
 	if requested.is_empty():
 		map_name = requested
 		refresh()
@@ -62,8 +64,10 @@ func set_animation_active(active: bool) -> void:
 func _on_visibility_changed() -> void:
 	if not is_node_ready():
 		return
-	_animation.process_mode = Node.PROCESS_MODE_INHERIT if is_visible_in_tree() \
-		else Node.PROCESS_MODE_DISABLED
+	if is_visible_in_tree():
+		_animation.process_mode = Node.PROCESS_MODE_INHERIT
+	else:
+		_animation.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func refresh() -> void:
