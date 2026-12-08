@@ -106,8 +106,8 @@ func _apply_presentation(content: Dictionary) -> void:
 
 ## 实测正文宽：`NativeTextLayout` 的可见正文（颜色标记零宽）加正文左右留白。
 func _fitted_width(text: String) -> int:
-	var measured := UI_THEME.default_font.get_string_size(TextLayout.plain_text(text),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x
+	var measured := TextLayout.single_line_width(UI_THEME.default_font, TextLayout.plain_text(text),
+		UI_THEME.default_font_size)
 	return clampi(int(ceil(measured)) + ConfirmLayout.WRAP_INSET,
 		width, ConfirmLayout.FIT_MAX_WIDTH)
 

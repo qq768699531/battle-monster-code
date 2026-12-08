@@ -3,6 +3,7 @@ extends Control
 ## 名字条由宿主的对象时钟推进场景动画，名字与图标只在展开完成后出现。
 
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 var _wanted := false
@@ -49,8 +50,8 @@ func _finished(animation: StringName) -> void:
 func _apply_geometry() -> void:
 	var text_width := 0
 	if not _text.is_empty() and UI_THEME.default_font != null:
-		text_width = ceili(UI_THEME.default_font.get_string_size(_text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x)
+		text_width = ceili(TextLayout.single_line_width(UI_THEME.default_font, _text,
+			UI_THEME.default_font_size))
 	var icon_width := 0
 	var name_offset := 0.0
 	if _has_icon:

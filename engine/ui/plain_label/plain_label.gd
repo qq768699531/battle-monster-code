@@ -27,7 +27,12 @@ func _draw() -> void:
 	var font_size: int = UI_THEME.default_font_size
 	var at := TextLayout.single_line_position(
 		font, text, Vector2.ZERO, anchor, font_size, TextLayout.TEXT_CELL_HEIGHT)
-	if outlined:
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size, 1, Color.BLACK)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	var cursor_x := at.x
+	for index in range(text.length()):
+		var character := text[index]
+		var codepoint := character.unicode_at(0)
+		var glyph_at := Vector2(cursor_x, at.y)
+		if outlined:
+			draw_char_outline(font, glyph_at, character, font_size, 1, Color.BLACK)
+		draw_char(font, glyph_at, character, font_size, color)
+		cursor_x += font.get_char_size(codepoint, font_size).x

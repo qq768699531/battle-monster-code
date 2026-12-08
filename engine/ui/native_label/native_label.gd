@@ -56,9 +56,7 @@ func _draw() -> void:
 		at.y = (size.y - TEXT_CELL_HEIGHT) / 2.0
 	elif vertical_alignment == 2:
 		at.y = size.y - TEXT_CELL_HEIGHT
-	var text_line := TextLine.new()
-	text_line.add_string(line.text, font, font_size)
-	at.y += ceilf((TEXT_CELL_HEIGHT - text_line.get_size().y) / 2.0) + text_line.get_line_ascent()
+	at.y += ceilf((TEXT_CELL_HEIGHT - font.get_height(font_size)) / 2.0) + font.get_ascent(font_size)
 	for glyph: Dictionary in line.glyphs:
 		if glyph.character == " ":
 			continue
