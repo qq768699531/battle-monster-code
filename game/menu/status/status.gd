@@ -64,7 +64,9 @@ func handle_key(key: String) -> bool:
 			host._render_content()
 		return true
 	if key in ["ArrowLeft", "ArrowRight"]:
-		var direction = -1 if key == "ArrowLeft" else 1
+		var direction := 1
+		if key == "ArrowLeft":
+			direction = -1
 		if host.status_skill_open:
 			host.selected_status_skill = posmod(host.selected_status_skill + direction, 6)
 		elif host.status_allocation_open:
@@ -127,18 +129,22 @@ func _render_status() -> void:
 		tab.disabled = slot >= host._status_page_count() or host.status_allocation_open or host.status_confirmation_open
 		var frame_index := 9
 		if slot == 0:
-			frame_index = 0 if host.status_navigation_open and host.selected_status_page == 0 else 7
+			frame_index = 7
+			if host.status_navigation_open and host.selected_status_page == 0:
+				frame_index = 0
 		elif slot <= order.size() and host.status_navigation_open and host.selected_status_page == slot:
 			var member_index := int(order[slot - 1])
 			var members: Variant = SaveData.monsters(host.story_progress)
 			if members is Array and member_index >= 0 and member_index < members.size():
 				frame_index = host._member_attribute_group(members[member_index])
-				if frame_index < 1 or frame_index > 6:
-					frame_index = 9
+			if frame_index < 1 or frame_index > 6:
+				frame_index = 9
 		elif slot <= order.size():
 			frame_index = 8
-		tab.get_node("Icon").texture = host._status_frames[frame_index] \
-			if frame_index < host._status_frames.size() else null
+		if frame_index < host._status_frames.size():
+			tab.get_node("Icon").texture = host._status_frames[frame_index]
+		else:
+			tab.get_node("Icon").texture = null
 	for node in [$Title, $CharacterName, $Monster, $Error, $MasteryIcon]:
 		node.hide()
 	var hero: bool = host.selected_status_page == 0
@@ -167,8 +173,9 @@ func _render_status() -> void:
 	else:
 		var member_index = int(order[host.selected_status_page - 1])
 		var members: Variant = SaveData.monsters(host.story_progress)
-		var member: Variant = members[member_index] if members is Array and \
-			member_index >= 0 and member_index < members.size() else null
+		var member: Variant = null
+		if members is Array and member_index >= 0 and member_index < members.size():
+			member = members[member_index]
 		var details = host.Menu.native_member_details(host.story_progress, host.gameplay_catalog, member_index)
 		if details.get("ok", false):
 			$Monster.present(member, details)
@@ -180,29 +187,41 @@ func _render_status() -> void:
 
 
 func _render_hero(parameter: Dictionary, order: Array) -> void:
-	var development: Variant = parameter.get("development", {}) \
-		if parameter is Dictionary else {}
-	var allocated: Variant = development.get("allocated", []) \
-		if development is Dictionary else []
+	var development: Variant = {}
+	if parameter is Dictionary:
+		development = parameter.get("development", {})
+	var allocated: Variant = []
+	if development is Dictionary:
+		allocated = development.get("allocated", [])
 	for index in range(3):
 		var card: Control = $Cards.get_child(index)
-		card.get_node("Choice").texture = host._status_choice_frames[
-			0 if host.status_allocation_open and index == host.selected_status_attribute else 1] \
-			if host._status_choice_frames.size() == 2 else null
+		var texture: Texture2D = null
+		if host._status_choice_frames.size() == 2:
+			var choice := 1
+			if host.status_allocation_open and index == host.selected_status_attribute:
+				choice = 0
+			texture = host._status_choice_frames[choice]
+		card.get_node("Choice").texture = texture
 		var count: Variant = null
 		if allocated is Array and index < allocated.size() and \
 				allocated[index] is int and allocated[index] >= 0:
-			var pending = host.pending_status_allocation[index] \
-				if index < host.pending_status_allocation.size() else 0
+			var pending := 0
+			if index < host.pending_status_allocation.size():
+				pending = host.pending_status_allocation[index]
 			if pending >= 0:
 				count = allocated[index] + pending
 		_present_number(card.get_node("Number"), count)
 	for index in range(4):
 		var metric: Control = get_node("Metric%d" % index)
-		metric.get_node("Icon").texture = host._status_indicator_frames[index] \
-			if index < host._status_indicator_frames.size() else null
-		var value: Variant = parameter.get("level") if index == 0 else \
-			host.Menu.guild_code(host.story_progress) if index == 1 else null
+		if index < host._status_indicator_frames.size():
+			metric.get_node("Icon").texture = host._status_indicator_frames[index]
+		else:
+			metric.get_node("Icon").texture = null
+		var value: Variant = null
+		if index == 0:
+			value = parameter.get("level")
+		elif index == 1:
+			value = host.Menu.guild_code(host.story_progress)
 		var denominator := -1
 		# 原生 Menu_Hero_Draw1 第一行右侧为 PARTY 已用/上限（Ball_stdGetPartys / Ball_guildPartys）。
 		if index == 2:
@@ -217,8 +236,10 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 				denominator = 65 * level * level
 		_present_number(metric.get_node("Number"), value, denominator)
 		metric.get_node("Unknown").visible = not metric.get_node("Number").visible
-	$Points/Icon.texture = host._status_indicator_frames[5] \
-		if host._status_indicator_frames.size() > 5 else null
+	if host._status_indicator_frames.size() > 5:
+		$Points/Icon.texture = host._status_indicator_frames[5]
+	else:
+		$Points/Icon.texture = null
 	# 原生 `Menu_battleDrawIcon0(destination_x + 3, y + 72, preferred_mastery_index, BOTTOM_LEFT)`：
 	# 立绘框左下角画 13×13 的流派图标（BOTTOM_LEFT 锚点 → 图标顶边 = y + 59）。
 	var mastery := int(parameter.get("preferredMastery", -1))
@@ -233,23 +254,28 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 		remaining_points = int(development["points"]) - spent
 	# 原生 `Menu_Hero_Draw1` 的余点行：`ability_points − 待分配点总数`，加点后立刻减。
 	_present_number($Points/Number, remaining_points)
-	var growth: Variant = development.get("growth", []) if development is Dictionary else []
-	var mastery_experience: Variant = development.get("masteryExperience", []) \
-		if development is Dictionary else []
+	var growth: Variant = []
+	var mastery_experience: Variant = []
+	if development is Dictionary:
+		growth = development.get("growth", [])
+		mastery_experience = development.get("masteryExperience", [])
 	var preferred_mastery: int = int(parameter.get("preferredMastery", -1))
 	for index in range(6):
 		var row: Control = $Growth.get_child(index)
-		row.set_attribute(host._status_attribute_frames[index] \
-			if index < host._status_attribute_frames.size() else null)
+		var attribute: Texture2D = null
+		if index < host._status_attribute_frames.size():
+			attribute = host._status_attribute_frames[index]
+		row.set_attribute(attribute)
 		row.set_marker(host._status_growth_icon)
 		# 右侧数字是 `mastery_progress[i].level`（`Menu_Attr_Draw` 取 `*(u8*)(a6 + 8)`）。
-		var level: Variant = growth[index] \
-			if growth is Array and index < growth.size() else null
+		var level: Variant = null
+		if growth is Array and index < growth.size():
+			level = growth[index]
 		row.present_number(host._assets, level)
-		_present_growth_fill(row, level,
-			mastery_experience[index] \
-				if mastery_experience is Array and index < mastery_experience.size() else null,
-			preferred_mastery, index)
+		var experience: Variant = null
+		if mastery_experience is Array and index < mastery_experience.size():
+			experience = mastery_experience[index]
+		_present_growth_fill(row, level, experience, preferred_mastery, index)
 
 
 ## 确认窗开着时按键归窗：左右只移光标（原生按光标分配触控键），OK 才落键，CLR 等价「否」。
@@ -293,7 +319,10 @@ func _present_number(number: Control, value: Variant, denominator: int = -1) -> 
 		push_error("Native status number texture is unavailable.")
 		number.hide()
 		return
-	number.present("%d/%d" % [value, denominator] if denominator >= 0 else str(value))
+	if denominator >= 0:
+		number.present("%d/%d" % [value, denominator])
+	else:
+		number.present(str(value))
 	for glyph: Control in number.get_node("Glyphs").get_children():
 		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
