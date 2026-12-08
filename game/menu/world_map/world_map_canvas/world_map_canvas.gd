@@ -153,7 +153,9 @@ func present(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, p
 	# 内外层（`+34`）与网格尺寸（`+30`）。从任务页进来时这个号是任务第一个关联地域，
 	# 从 HUD／野外进来时是角色所在地图；`_map_id` 只留给角色图标与总览闪烁。
 	_map_id = map_id
-	var anchor := focus_map_id if not data.node(focus_map_id).is_empty() else map_id
+	var anchor := map_id
+	if not data.node(focus_map_id).is_empty():
+		anchor = focus_map_id
 	# `reserved_0x152[18]`：`-5` 用它把焦点格写回去，所以这里存一份。
 	_anchor = anchor
 	_interior = WorldMapRules.interior(data, anchor)
@@ -175,7 +177,10 @@ func present(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, p
 			_cells[_cell(layer_id)] = layer_id
 	# `Map_worldINIT` 写的是 `(列 % 100, 行)` 这个原始格，进 DRAW 后才按可视范围夹取，
 	# 所以这里不夹（任务地域／角色所在地图就是初始焦点格）。
-	_focus_cell = _cell(_anchor) if not data.node(_anchor).is_empty() else _cell(_first_layer_id())
+	if not data.node(_anchor).is_empty():
+		_focus_cell = _cell(_anchor)
+	else:
+		_focus_cell = _cell(_first_layer_id())
 	_camera = centered_camera_cell(_focus_cell)
 	_place_camera()
 	_build_labels(catalog)
@@ -347,11 +352,15 @@ func mark_icon_origin(map_id: int) -> Vector2i:
 ## 图标浮动：画布计数 `% 10` 的三角波 5,4,3,2,1,0,1,2,3,4（加到 y 上，0–5 像素）。
 func _mark_float() -> int:
 	var phase := floori(phase_progress) % MARK_FLOAT_PERIOD
-	return MARK_FLOAT_AMPLITUDE - phase if phase <= MARK_FLOAT_AMPLITUDE else phase - MARK_FLOAT_AMPLITUDE
+	if phase <= MARK_FLOAT_AMPLITUDE:
+		return MARK_FLOAT_AMPLITUDE - phase
+	return phase - MARK_FLOAT_AMPLITUDE
 
 
 func _first_layer_id() -> int:
-	return int(_layer[0]) if not _layer.is_empty() else -1
+	if not _layer.is_empty():
+		return int(_layer[0])
+	return -1
 
 
 func _clamp_camera(camera: Vector2i) -> Vector2i:
@@ -488,7 +497,11 @@ func _draw_mark(map_id: int) -> void:
 func _draw_icon(index: int, center: Vector2, passed: bool) -> void:
 	if index < 0 or index >= _icons.size():
 		return
-	var texture: Texture2D = _icons[index] if passed else _gray_texture(index)
+	var texture: Texture2D
+	if passed:
+		texture = _icons[index]
+	else:
+		texture = _gray_texture(index)
 	if texture == null:
 		return
 	var texture_size := Vector2i(texture.get_size())
