@@ -76,4 +76,6 @@ func _check() -> void:
 	shop.queue_free()
 	if failures == 0:
 		print("BATTLE_ITEMS_EXPORT_OK")
-	get_tree().quit(1 if failures else 0)
+		get_tree().quit(0)
+	else:
+		get_tree().quit(1)
