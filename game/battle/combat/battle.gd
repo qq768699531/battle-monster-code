@@ -250,11 +250,12 @@ static func member_constructor_arguments(member: Dictionary) -> Array:
 
 static func passive_slot_table(args: Array, slots: Array) -> Array:
 	var complete := slots.size() == ItemEffect.PASSIVE_SLOT_COUNT
-	for entry: Variant in slots if complete else []:
-		if not entry is Array or entry.size() != 2 or not entry.all(
-				func(value: Variant) -> bool: return value is int):
-			complete = false
-			break
+	if complete:
+		for entry: Variant in slots:
+			if not entry is Array or entry.size() != 2 or not entry.all(
+					func(value: Variant) -> bool: return value is int):
+				complete = false
+				break
 	if complete:
 		var stored: Array = []
 		for entry: Array in slots:
@@ -294,8 +295,12 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 	var passives := Passives.effect_table(catalog, slot_table)
 
 	var awakening := 3 * awakened
-	var extra := int(awakening_value / 100) if awakening == 3 else 0
-	var growth_level := 1 if growth < 0 else growth
+	var extra := 0
+	if awakening == 3:
+		extra = int(awakening_value / 100)
+	var growth_level := growth
+	if growth < 0:
+		growth_level = 1
 	var stats: Array[int] = [
 		2 * (int(int(ability[0]) / 2) +
 			2 * (extra + growth_level + int(attributes[0]) +
@@ -331,7 +336,12 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 
 	var hp_base := stats[4] + 30 + int(nickname_values[4]) * int(stats[4] / 20)
 	var max_hp := hp_base + int((hp_base * hp_percent + 99) / 100)
-	var max_sp := passives[22] + 5 + (10 if awakening == 3 else 0)
+	var max_sp: int = passives[22] + 5
+	if awakening == 3:
+		max_sp += 10
+	var feel_state := ItemEffect.FeelState.NORMAL
+	if awakened == 1:
+		feel_state = ItemEffect.FeelState.AWAKENED
 	return {
 		"species": species_id,
 		"level": level,
@@ -356,8 +366,7 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 		"feel": 0,
 		"food": ItemEffect.FOOD_MAX,
 		# `Ball_stdSet` 的 `feel_state_code = 3 × a7`：觉醒档直接决定状态码。
-		"feel_state": ItemEffect.FeelState.AWAKENED if awakened == 1 else \
-			ItemEffect.FeelState.NORMAL,
+		"feel_state": feel_state,
 		# `Ball_stdSet` 之后的记录同样带着 `brain_current` 与固定的 `brain_limit` 99，
 		# 捕获时整份记录 memcpy 入包（`Ball_stdAddEx`），所以这两项跟着球走。
 		"brain_current": brain_current,
@@ -380,7 +389,9 @@ static func is_awakened(ball: Dictionary) -> bool:
 
 
 func settlement_enemy(index: int) -> Dictionary:
-	return _captured_enemies[index] if _captured_enemies.has(index) else balls[index]
+	if _captured_enemies.has(index):
+		return _captured_enemies[index]
+	return balls[index]
 
 
 func bind_party(progress: Dictionary, order: Array) -> void:
@@ -397,8 +408,12 @@ func commit_party_vitals(full := false) -> void:
 		if ball.is_empty() or not ball.has(MemberState.RECORD_KEY):
 			continue
 		var member: Dictionary = ball[MemberState.RECORD_KEY]
-		member["hp"] = int(ball["max_hp"] if full else ball["hp"])
-		member["sp"] = int(ball["max_sp"] if full else ball["sp"])
+		if full:
+			member["hp"] = int(ball["max_hp"])
+			member["sp"] = int(ball["max_sp"])
+		else:
+			member["hp"] = int(ball["hp"])
+			member["sp"] = int(ball["sp"])
 
 
 func presentation_balls() -> Array[Dictionary]:
@@ -523,7 +538,9 @@ static func effective_stat(ball: Dictionary, index: int) -> int:
 
 
 func _init(enemies: Array, party: Array, random: Callable = Callable()) -> void:
-	_random = random if random.is_valid() else Callable(self, "_default_random")
+	_random = random
+	if not random.is_valid():
+		_random = Callable(self, "_default_random")
 	balls.assign(enemies + party)
 	for ball: Dictionary in balls:
 		if ball.is_empty():
@@ -570,7 +587,9 @@ func _roll_opening_priority() -> void:
 		if _roll(100) >= int(ball.passives[PRIORITY_PASSIVE]):
 			continue
 		# 敌方（槽 0–2）锁我方、我方锁敌方，序号基址与本方阵营相反。
-		var hostile_base := ENEMY_SLOTS if index < ENEMY_SLOTS else 0
+		var hostile_base := 0
+		if index < ENEMY_SLOTS:
+			hostile_base = ENEMY_SLOTS
 		ball["priority"] = PRIORITY_BOOST
 		ball["designated_target"] = hostile_base + _roll(ENEMY_SLOTS)
 		if previous != NO_TARGET:
@@ -609,8 +628,9 @@ func targets() -> Array[int]:
 
 ## `Battle_Target_init` 用目标标志选敌／友，诱惑会交换阵营；友方列表始终包含行动者。
 func action_targets(action: String) -> Array[int]:
-	var flags := BattleActionProfile.skill_target_flags(int(balls[actor]["species"]), is_awakened(balls[actor])) \
-		if action == "skill" else BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
+	var flags := BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
+	if action == "skill":
+		flags = BattleActionProfile.skill_target_flags(int(balls[actor]["species"]), is_awakened(balls[actor]))
 	var friendly := (flags & 0x1f) == 2
 	var charmed: bool = balls[actor].get("statuses", {}).has(StatusEffect.Code.CHARM)
 	var output: Array[int] = []
@@ -646,15 +666,16 @@ func select_actor() -> void:
 			if ball.is_empty():
 				continue
 			var value := int(ball["speed"])
-			if int(MemberState.value(ball, "hp")) > 0:
-				# 原生 `Battle_Character_init`：行动值 = `100000 × ext[539] + speed`，
-				# 539 非 0 时先校验 `obj+264` 指向的对象还活着（`0x353f4`／`0x35522`），死了就清 0。
-				if int(ball["priority"]) > 0 and not _designated_alive(ball):
-					ball["priority"] = 0
-				value += PRIORITY_WEIGHT * int(ball["priority"])
-				if value > best_value:
-					selected = index
-					best_value = value
+			if int(MemberState.value(ball, "hp")) <= 0:
+				continue
+			# 原生 `Battle_Character_init`：行动值 = `100000 × ext[539] + speed`，
+			# 539 非 0 时先校验 `obj+264` 指向的对象还活着（`0x353f4`／`0x35522`），死了就清 0。
+			if int(ball["priority"]) > 0 and not _designated_alive(ball):
+				ball["priority"] = 0
+			value += PRIORITY_WEIGHT * int(ball["priority"])
+			if value > best_value:
+				selected = index
+				best_value = value
 		return selected
 	while true:
 		actor = choose.call()
@@ -688,12 +709,17 @@ func auto_action(player_controlled := false) -> Dictionary:
 	var charmed: bool = ball.statuses.has(StatusEffect.Code.CHARM)
 	if not charmed and ball.statuses.has(StatusEffect.Code.CONFUSION):
 		var confused_targets := action_targets("attack")
-		return {"action": "guard" if _roll(2) != 0 else "attack",
+		var confused_action := "attack"
+		if _roll(2) != 0:
+			confused_action = "guard"
+		return {"action": confused_action,
 			"target": confused_targets[_roll(confused_targets.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
 	var may_cast := (not player_controlled or charmed) and skill_available(ball)
-	var action := "skill" if may_cast and _roll(2) != 0 else "attack"
+	var action := "attack"
+	if may_cast and _roll(2) != 0:
+		action = "skill"
 	var candidates := action_targets(action)
 	return {
 		"action": action,
