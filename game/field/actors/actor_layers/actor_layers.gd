@@ -52,7 +52,9 @@ func set_monster_running(value: bool) -> void:
 
 ## 从第一帧重播当前动作（同一条 `present` 请求会被去重，采集两遍动作用这个）。
 func replay() -> bool:
-	return _monster.replay() if _active else false
+	if _active:
+		return _monster.replay()
+	return false
 
 
 func advance(delta: float) -> void:
@@ -66,4 +68,6 @@ func advance_motion(distance: float) -> void:
 
 
 func frame_index() -> int:
-	return _monster.frame_index() if _active else 0
+	if _active:
+		return _monster.frame_index()
+	return 0
