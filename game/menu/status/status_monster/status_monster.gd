@@ -36,7 +36,10 @@ func _ready() -> void:
 	$Toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
 		var slot: Button = $Skills/Slots.get_child(index)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE if party_view and not detail_view else Control.MOUSE_FILTER_STOP
+		if party_view and not detail_view:
+			slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		else:
+			slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		if not party_view or detail_view:
 			slot.pressed.connect(func(): _controller.select_skill(index))
 
@@ -260,8 +263,12 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 	var toggle_visible: bool
 	if presentation.is_empty():
 		var host: Control = _controller.host
-		equipment_open = host.party_equipment_display_open if party_view else host.status_equipment_open
-		toggle_visible = host.party_navigation_open if party_view else host.status_navigation_open
+		if party_view:
+			equipment_open = host.party_equipment_display_open
+			toggle_visible = host.party_navigation_open
+		else:
+			equipment_open = host.status_equipment_open
+			toggle_visible = host.status_navigation_open
 	else:
 		equipment_open = presentation.equipment_open
 		toggle_visible = presentation.toggle_visible
@@ -274,7 +281,13 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 
 func _present_metric(metric: Control, value: Variant, unknown := "--", percentage := false) -> void:
 	var available: bool = value is int and (value >= 0 or percentage)
-	metric.present_text(("%d%%" % value if percentage else str(value)) if available else unknown)
+	var text := unknown
+	if available:
+		if percentage:
+			text = "%d%%" % value
+		else:
+			text = str(value)
+	metric.present_text(text)
 
 
 ## 原生 `Menu_Abil_Draw1` 里 `a6 == 1` 那条：`Menu_numDrawNumber` 的 1 号格式
@@ -282,25 +295,42 @@ func _present_metric(metric: Control, value: Variant, unknown := "--", percentag
 ## `GRP_IMAGE_ANCHOR_MIDDLE_RIGHT`）。
 func _present_ratio(metric: Control, current: Variant, maximum: Variant, unknown: String) -> void:
 	var available: bool = current is int and current >= 0 and maximum is int and maximum >= 0
-	metric.present_text("%d/%d" % [current, maximum] if available else unknown)
+	var text := unknown
+	if available:
+		text = "%d/%d" % [current, maximum]
+	metric.present_text(text)
 
 
 func _present_vital(vital: Control, current: Variant, maximum: Variant, ratio: bool) -> void:
 	var available: bool = current is int and current >= 0 and maximum is int and maximum > 0
 	var number: Control = vital.get_node("Number")
-	var current_text := str(current) if current is int and current >= 0 else "--"
-	var maximum_text := str(maximum) if maximum is int and maximum > 0 else "--"
-	number.present("%s/%s" % [current_text, maximum_text] if ratio else current_text)
+	var current_text := "--"
+	if current is int and current >= 0:
+		current_text = str(current)
+	var maximum_text := "--"
+	if maximum is int and maximum > 0:
+		maximum_text = str(maximum)
+	if ratio:
+		number.present("%s/%s" % [current_text, maximum_text])
+	else:
+		number.present(current_text)
 	var track: Control = vital.get_node("Gauge/Track")
 	var fill: ColorRect = track.get_node("Fill")
 	fill.visible = available
-	fill.offset_right = floorf(track.size.x * clampf(float(current) / float(maximum), 0.0, 1.0)) if available else 0.0
+	if available:
+		fill.offset_right = floorf(track.size.x * clampf(float(current) / float(maximum), 0.0, 1.0))
+	else:
+		fill.offset_right = 0.0
 
 
 func _present_active(source: String) -> void:
 	var parts := source.split("/", true, 1)
-	var title: String = "[%s]" % parts[0] if not source.is_empty() else "--"
-	var text := title + (parts[1] if parts.size() > 1 else "")
+	var title: String = "--"
+	if not source.is_empty():
+		title = "[%s]" % parts[0]
+	var text := title
+	if parts.size() > 1:
+		text += parts[1]
 	var label: Control = $Skills/ActiveClip
 	var markup := "[color=#%s]%s[/color][color=#%s]%s[/color]" % [
 		label.default_color.to_html(false), title, Color.WHITE.to_html(false), text.substr(title.length())]
