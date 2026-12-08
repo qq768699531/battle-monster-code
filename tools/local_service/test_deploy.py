@@ -34,6 +34,13 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual((config["target"], config["ssh_port"], config["port"]),
                              ("root@example.com", 2222, 18765))
 
+    @mock.patch.dict("os.environ", {"BM_API_SSH": "root@example.com"}, clear=True)
+    def test_config_defaults_to_process_environment(self):
+        config = deploy.load_config(Path("missing-config"))
+        self.assertEqual(config["target"], "root@example.com")
+        with self.assertRaises(ValueError):
+            deploy.load_config(Path("missing-config"), {})
+
     def test_invalid_targets_ports_and_overlapping_directories_are_rejected(self):
         for values in (
             {"BM_API_SSH": "-oProxyCommand=bad"},
@@ -93,7 +100,9 @@ class RemoteDeploymentTests(unittest.TestCase):
 
                 config = {"sources": encoded_sources(), "port": 18765, "install_dir": "/opt/example",
                           "data_dir": "/var/lib/example"}
-                checks = [RuntimeError("new version failed"), None] if should_fail else [None]
+                checks = [None]
+                if should_fail:
+                    checks = [RuntimeError("new version failed"), None]
                 with mock.patch.object(remote, "LOCK", root / "lock"), \
                         mock.patch.object(remote, "PYTHON", sys.executable), \
                         mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \

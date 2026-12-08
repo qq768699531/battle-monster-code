@@ -39,7 +39,9 @@ def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None)
                 raise ValueError(f"{path}:{number}: expected KEY=value")
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip().strip("\"'")
-    values.update(os.environ if environ is None else environ)
+    if environ is None:
+        environ = os.environ
+    values.update(environ)
     target = values.get("BM_API_SSH", "")
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*", target):
         raise ValueError("BM_API_SSH must be user@hostname or user@IPv4-address")
