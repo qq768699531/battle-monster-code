@@ -13,6 +13,17 @@ class TimedStory extends RefCounted:
 	]
 
 
+class FadeEvents extends RefCounted:
+	var steps: Array[Dictionary] = []
+
+	func _schedule(next_steps: Array[Dictionary]) -> void:
+		steps = next_steps
+
+
+class FadeStory extends RefCounted:
+	var _events := FadeEvents.new()
+
+
 class NarrationEvents extends RefCounted:
 	var pending := {}
 
@@ -42,6 +53,26 @@ func test_flash_fades_using_the_event_clock_without_advancing_it() -> void:
 	story._timed[1].data.color = 0
 	assert_eq(events.timed_fade_alpha(), -1.0, "不同颜色之间保持离散切换")
 	events.release()
+
+
+func test_fade_modes_preserve_colors_and_endpoints() -> void:
+	var story := FadeStory.new()
+	var instructions := StoryInstructions.new(story)
+	var endpoints := [[0.0, 0.0], [0.0, 1.0], [0.0, 1.0],
+		[1.0, 0.0], [1.0, 0.0], [1.0, 1.0]]
+	for mode in range(6):
+		assert_true(instructions._op_fade([mode]))
+		var steps: Array[Dictionary] = story._events.steps
+		assert_eq(steps.size(), 9)
+		assert_eq([steps[0].data.alpha, steps[8].data.alpha], endpoints[mode])
+		var expected_color := 0
+		if mode in [2, 4]:
+			expected_color = 0xffffff
+		assert_eq(steps[0].data.color, expected_color)
+		assert_eq(steps[8].final, {"kind": "fade", "data": {"color": 0, "alpha": 0.0}})
+	assert_false(instructions._op_fade([-1]))
+	assert_push_error("未确认淡入淡出模式")
+	instructions.release()
 
 
 func test_narration_gates_valid_records_and_rejects_missing_group() -> void:
