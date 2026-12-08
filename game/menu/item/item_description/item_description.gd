@@ -47,8 +47,12 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	if height > 0.0:
 		content_height = height
 	var assets := get_node_or_null("/root/AssetCatalog")
-	var catalog: GameplayData = assets.load_gameplay_catalog() if assets != null else null
-	var record: ItemDefinition = catalog.item(item_id) if catalog != null else null
+	var catalog: GameplayData = null
+	if assets != null:
+		catalog = assets.load_gameplay_catalog()
+	var record: ItemDefinition = null
+	if catalog != null:
+		record = catalog.item(item_id)
 	if record == null:
 		_present({}, category, "", "", null, Callable())
 		return
@@ -78,14 +82,19 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 		return
 	var title: Control = $HeaderClip/SelectedItem
 	var is_book := ItemKind.kind_of(int(selected.get("id", -1))) == ItemKind.Kind.SKILL_BOOK
-	title.color = grade_color if (category == 1 or is_book) and grade_color is Color else _title_color
-	title.text = "[ %s ]" % item_name if category == 1 else \
-		"[ %s X %d ]" % [item_name, selected.quantity]
+	if (category == 1 or is_book) and grade_color is Color:
+		title.color = grade_color
+	else:
+		title.color = _title_color
+	if category == 1:
+		title.text = "[ %s ]" % item_name
+	else:
+		title.text = "[ %s X %d ]" % [item_name, selected.quantity]
 	if category == 1:
 		$EquipmentStats.show()
 		var slots: Array = selected.get("detail_slots", [])
-		tooltip_text = "装备属性未记录" if slots.is_empty() else ""
 		if slots.is_empty():
+			tooltip_text = "装备属性未记录"
 			_present_lines("--")
 		for index in range(14):
 			var metric: Control = $EquipmentStats.get_child(index)
@@ -93,17 +102,23 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 			if metric.visible:
 				metric.set_value("%d%%" % slots[index])
 	else:
-		var descriptions := PackedStringArray()
-		if message.is_valid():
-			var slots: Array = selected.get("detail_slots", [])
-			for index in [6, 8, 7, 9]:
-				if index < slots.size() and slots[index] != 0:
-					var message_id: int = {6: 179, 8: 180, 7: 181, 9: 182}[index]
-					descriptions.append(str(message.call(message_id)).replace("%d",
-						str(slots[index])).replace("%%", "%"))
+		var descriptions := _detail_descriptions(selected, message)
 		if not explanation.is_empty():
 			descriptions.append(explanation)
 		_present_lines("\n".join(descriptions))
+
+
+func _detail_descriptions(selected: Dictionary, message: Callable) -> PackedStringArray:
+	var descriptions := PackedStringArray()
+	if not message.is_valid():
+		return descriptions
+	var slots: Array = selected.get("detail_slots", [])
+	for index in [6, 8, 7, 9]:
+		if index < slots.size() and slots[index] != 0:
+			var message_id: int = {6: 179, 8: 180, 7: 181, 9: 182}[index]
+			descriptions.append(str(message.call(message_id)).replace("%d",
+				str(slots[index])).replace("%%", "%"))
+	return descriptions
 
 
 func _present_lines(text: String) -> void:

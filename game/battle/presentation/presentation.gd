@@ -29,7 +29,9 @@ func item_name(item: Dictionary) -> String:
 
 func item_color(item: Dictionary) -> Variant:
 	var grade: int = int(item.get("grade_index", -1))
-	return SlotGrade.ITEM_GRADE_RGB[grade] if grade in range(SlotGrade.ITEM_GRADE_RGB.size()) else null
+	if grade in range(SlotGrade.ITEM_GRADE_RGB.size()):
+		return SlotGrade.ITEM_GRADE_RGB[grade]
+	return null
 
 
 func item_texture(item: Dictionary) -> Texture2D:

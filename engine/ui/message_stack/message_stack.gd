@@ -192,7 +192,9 @@ static func _resolve(source: String, record_id: int, args: Array) -> String:
 	if text.is_empty():
 		push_error("消息提示栈：%s:%d 没有正文" % [source, record_id])
 		return ""
-	return text % args if not args.is_empty() else text
+	if not args.is_empty():
+		return text % args
+	return text
 
 
 static func _catalog_node() -> Node:
@@ -241,8 +243,13 @@ func _exit_tree() -> void:
 		return
 	# 全局浮层是 autoload `Messages`：临时实例（用例、独立预览）退出后把发送权还回去。
 	var tree := get_tree()
-	var autoload: Variant = tree.root.get_node_or_null("Messages") if tree != null else null
-	active = autoload if autoload is Control and autoload != self else null
+	var autoload: Variant = null
+	if tree != null:
+		autoload = tree.root.get_node_or_null("Messages")
+	if autoload is Control and autoload != self:
+		active = autoload
+	else:
+		active = null
 
 
 
@@ -270,7 +277,9 @@ func push(icon_frame: int, text: String) -> void:
 	slot.text = text
 	_serial += 1
 	slot.serial = _serial
-	var icon: Texture2D = _icon_texture(icon_frame) if icon_frame >= 0 else null
+	var icon: Texture2D = null
+	if icon_frame >= 0:
+		icon = _icon_texture(icon_frame)
 	_entries[_head].present(text, icon, icon_frame >= 0)
 	_head = (_head + 1) % SLOT_COUNT
 	_update_positions()
@@ -362,7 +371,9 @@ static func _visual_y(slot: Dictionary, age: float) -> float:
 
 ## 文字缩进（`Game_infoDraw:75` 的 `(~icon >> 31) & 0x15`：有图标 21、没有 0）。
 static func text_indent(icon_frame: int) -> int:
-	return ICON_INDENT if icon_frame >= 0 else 0
+	if icon_frame >= 0:
+		return ICON_INDENT
+	return 0
 
 
 ## `Game_infoDraw` 的 alpha 分档：(底板, 内容) / 255，分档只看 `remaining` 的原值。
