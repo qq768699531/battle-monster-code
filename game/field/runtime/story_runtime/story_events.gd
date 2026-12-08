@@ -62,7 +62,7 @@ func _item_condition(p: Array) -> bool:
 func _item_count(item_id: int) -> int:
 	var inventory: Dictionary = _story.progress["inventory"]
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			return int(inventory[key])
 	return 0
 

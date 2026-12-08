@@ -55,7 +55,7 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 	var inventory: Dictionary = progress.inventory
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if InventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
 				return "原物品背包存在重复数值键"
 			existing_key = str(key)
@@ -66,16 +66,16 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 	for key: Variant in inventory:
 		if str(key) == existing_key:
 			continue
-		var numeric_key := _canonical_numeric_key(str(key))
+		var numeric_key := InventoryRules.canonical_numeric_key(str(key))
 		if numeric_key.length() > 9:
 			return "原物品背包键无法判定容量分类"
 		var existing_id := int(numeric_key)
 		var existing_type := ItemKind.kind_of(existing_id)
 		var existing_index := ItemKind.index_of(existing_id)
 		if InventoryRules.bag_of(existing_type, existing_index) == bag:
-			occupied += _stack_slots(int(inventory[key]),
+			occupied += InventoryRules.stack_slots(int(inventory[key]),
 				InventoryRules.max_stack(existing_type, existing_index))
-	var final_slots := occupied + _stack_slots(previous + quantity,
+	var final_slots := occupied + InventoryRules.stack_slots(previous + quantity,
 		InventoryRules.max_stack(type, index))
 	if final_slots > SaveData.item_capacity(progress, bag):
 		return "原物品包已满（分类 %d）" % bag
@@ -88,14 +88,11 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 
 
 static func _canonical_numeric_key(value: String) -> String:
-	var first_nonzero := 0
-	while first_nonzero < value.length() - 1 and value.substr(first_nonzero, 1) == "0":
-		first_nonzero += 1
-	return value.substr(first_nonzero)
+	return InventoryRules.canonical_numeric_key(value)
 
 
 static func _stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
+	return InventoryRules.stack_slots(quantity, maximum)
 
 
 static func money_effect(amount: int) -> Dictionary:

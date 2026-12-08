@@ -77,14 +77,14 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	if record == null or record.type != type or record.index != index:
 		push_error("原物品目录缺少 %d:%d" % [type, index])
 		return false
-	if _item_bag(type, index) < 0:
+	if ItemInventoryRules.bag_of(type, index) < 0:
 		push_error("原物品类型 %d 没有可用背包" % type)
 		return false
 
 	var inventory: Dictionary = _story.progress["inventory"]
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
 				push_error("原物品背包存在重复数值键")
 				return false
@@ -163,7 +163,7 @@ func consume_item(item_id: int, quantity: int) -> bool:
 		return false
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			existing_key = str(key)
 			break
 	if existing_key.is_empty() or not inventory[existing_key] is int or \
