@@ -103,6 +103,10 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	if selector in GROUP_OBJECT_SELECTORS:
 		object_selector = selector
 	var path := "obj/obj_f_%02d" % object_selector
+	var resting_action := action
+	if path == TREE_OBJECT_PATH:
+		resting_action = MapItemInteraction.tree_resting_action(action)
+	var reacting := resting_action != action
 	var group: Node2D = MAP_OBJECT_SCENE.instantiate()
 	group.name = "MapObject_%d" % index
 	# 与 actor.tscn 根节点保持一致的原生绘制层级。
@@ -138,7 +142,7 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	# 没有加载到场景仍交给 present 报资源错误。
 	if packed == null or int(frames.get(action % 100, 0)) > 0:
 		drawing = body.present(
-			{"path": path, "action": action % 100, "direction": 0}, true, _limit)
+			{"path": path, "action": action % 100, "direction": 0}, not reacting, _limit)
 		if drawing.is_empty():
 			push_error("Cannot draw map object %d: %s action %d." % [index, path, action % 100])
 			remove_child(group)
@@ -146,7 +150,7 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 			_clear_map_objects()
 			return {}
 	return {"group": group, "body_node": body, "body": drawing, "record": record,
-		"action": action, "path": path, "resting_action": action, "reacting": false,
+		"action": action, "path": path, "resting_action": resting_action, "reacting": reacting,
 		"harvests": 0, "hidden": false, "hide_when_idle": false,
 		"occlusion_steps": 0}
 
@@ -330,8 +334,7 @@ func has_unopened_box(tile: Vector2i) -> bool:
 	return false
 
 
-## 原生 `Field_Object_procNext`：153..155 播完回 152。矿石受击时按朝向播其中一段，
-## 播完由 `_on_map_object_animation_finished` 收回静止帧。
+## 原生 `Field_Object_procNext`：树和矿石的受击动作播完收回对应静止帧。
 func react_at(tile: Vector2i, from_action: int, reaction_action: int) -> bool:
 	for view: Dictionary in _map_objects:
 		var record: Dictionary = view.record
@@ -371,7 +374,7 @@ func _on_map_object_animation_finished(index: int) -> void:
 	view["revert_action"] = int(view.get("resting_action", int(view.action)))
 
 
-## 矿石反应帧播完的收回点（`Field_Object_procNext` 的 153..155 → 152）。
+## 树与矿石反应动作播完的收回点（`Field_Object_procNext`）。
 func _apply_map_object_revert(view: Dictionary) -> void:
 	var revert := int(view.get("revert_action", -1))
 	if revert < 0:
