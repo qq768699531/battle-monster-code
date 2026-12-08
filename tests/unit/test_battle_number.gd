@@ -43,7 +43,9 @@ func test_glyph_component_uses_continuous_staggered_motion() -> void:
 	for kind: StringName in [&"damage", &"critical", &"heal", &"miss"]:
 		number.present(Vector2.ZERO, 12, kind)
 		var glyphs: Array[Sprite2D] = number.digits.glyphs
-		var advance := 18 if kind == &"critical" else 12
+		var advance := 12
+		if kind == &"critical":
+			advance = 18
 		assert_eq(glyphs[0].position, Vector2(-advance * number.digit_count / 2, -39))
 		assert_false(glyphs[1].visible)
 		number.animation_player.advance(0.025)

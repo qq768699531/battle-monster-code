@@ -21,7 +21,10 @@ class ClockSettlement extends RefCounted:
 	var gain_frames := 0
 
 	func step(fast: bool) -> Dictionary:
-		gain_frames = 20 if fast else gain_frames + 1
+		if fast:
+			gain_frames = 20
+		else:
+			gain_frames += 1
 		return {"level_ups": [], "done": gain_frames >= 20}
 
 	func shown_money() -> int:

@@ -76,8 +76,10 @@ func test_quest_grant_matches_display_after_partial_progress_and_at_level_cap() 
 		progress.monsters = []
 		progress.partyOrder = []
 		progress.parameter.level = level
-		progress.parameter.development.experience = \
-			ExperienceProgress.hero_threshold(level) - 20 if level < 99 else 0
+		if level < 99:
+			progress.parameter.development.experience = ExperienceProgress.hero_threshold(level) - 20
+		else:
+			progress.parameter.development.experience = 0
 		progress.parameter.development.points = 7
 		var reward := QuestReward.new({"reward_experience": 100, "reward_money": 20,
 			"reward_item": 0, "reward_item_count": 0}, progress)
