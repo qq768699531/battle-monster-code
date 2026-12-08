@@ -122,7 +122,9 @@ func test_semantic_monster_clips_work_for_idle_damage_and_follow() -> void:
 	add_child_autofree(view)
 	for identity: String in ["mon1/m_f_1321", "mon2/m_b_1321_1", "mon2/m_b_1321_2"]:
 		ScenePaths._scene_paths.erase(identity)
-		var actions: Array = [0, 1, 2] if identity.begins_with("mon1/") else [0, 1]
+		var actions: Array = [0, 1]
+		if identity.begins_with("mon1/"):
+			actions = [0, 1, 2]
 		for action: int in actions:
 			assert_true(view.present(identity, action), view.last_error)
 			assert_gt(view.frame_count(action), 0)

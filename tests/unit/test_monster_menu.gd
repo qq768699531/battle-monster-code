@@ -29,7 +29,10 @@ func test_mouse_selects_management_actions_instead_of_cancel() -> void:
 		_click(viewport, point)
 		if index == 1:
 			_click(viewport, point)
-		assert_eq(actions, ["mix" if index == 0 else "enchant"],
+		var expected := "enchant"
+		if index == 0:
+			expected = "mix"
+		assert_eq(actions, [expected],
 			"鼠标命中精灵管理所对应选项")
 		assert_true(closed_pages.is_empty(), "选项点击不应被取消背景吞掉")
 		menu.free()

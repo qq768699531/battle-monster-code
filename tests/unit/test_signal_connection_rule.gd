@@ -46,7 +46,9 @@ func _check(path: String, offenders: Array[String]) -> void:
 		if start.begins_with("func "):
 			var rest := start.substr(5)
 			var cut := rest.find("(")
-			current = rest.substr(0, cut) if cut > 0 else rest
+			current = rest
+			if cut > 0:
+				current = rest.substr(0, cut)
 		if not line.contains(".connect(") or not (current in REPEATED):
 			continue
 		if _creation_guarded(lines, index):

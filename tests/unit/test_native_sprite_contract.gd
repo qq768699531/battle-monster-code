@@ -36,7 +36,9 @@ func _make_scene() -> PackedScene:
 	clip.track_set_path(track, NodePath("BattleMotion:position"))
 	# 每帧往目标方向走 10 px，最后一帧再退回 0（离散保持，帧号即键位）。
 	for frame in FRAMES:
-		var x := 0.0 if frame == FRAMES - 1 else float(frame) * 10.0
+		var x := 0.0
+		if frame != FRAMES - 1:
+			x = float(frame) * 10.0
 		clip.track_insert_key(track, frame * STEP, Vector2(x, 0.0))
 	clip.track_set_interpolation_type(track, Animation.INTERPOLATION_NEAREST)
 	library.add_animation(StringName("action_%03d_attack" % AniAction.Clip.ATTACK), clip)

@@ -154,8 +154,11 @@ func test_invalid_listing_response_preserves_the_whole_page() -> void:
 		"status": "active", "monster": {"species": 4}}
 	for operation in ["market-list", "market-mine"]:
 		market.waiting = true
+		var limit := 6
+		if operation == "market-list":
+			limit = 5
 		market.complete(context, operation, 200, {"total": 2, "page": 1,
-			"limit": 5 if operation == "market-list" else 6, "listings": [good, bad]})
+			"limit": limit, "listings": [good, bad]})
 		assert_eq(int(market.page), market.Page.BUY_ATTR)
 		assert_eq(market.pending_error.message, "市场列表响应格式无效。")
 		assert_eq(market.listing_rows, [{"id": "previous"}])
