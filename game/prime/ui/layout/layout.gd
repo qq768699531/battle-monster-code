@@ -122,6 +122,12 @@ static func selection_key(index: int, selected: int) -> int:
 	return TouchCode.Pad.DOWN
 
 
+static func nonnegative_integer_text(value: Variant) -> String:
+	if value is int and int(value) >= 0:
+		return str(int(value))
+	return "--"
+
+
 static func box4_footer_rect(panel: Rect2i, icon: int) -> Rect2i:
 	var position_x := panel.end.x - 46
 	if icon == 0:

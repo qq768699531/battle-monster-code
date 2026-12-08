@@ -126,16 +126,14 @@ func present(paint: Dictionary) -> void:
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	var target: Dictionary = paint.get("network_island_target", {})
 	# 本人的编号要完整读得出来（好告诉别人）；别人的照原生 `Online_phnCONVERT2` 掩码。
-	_identity.text = IslandId.grouped_text(str(target.get("id", ""))) \
-		if origin == Origin.SELF else IslandId.masked(str(target.get("id", "")))
-	_level.text = _number(target.get("level", -1))
+	if origin == Origin.SELF:
+		_identity.text = IslandId.grouped_text(str(target.get("id", "")))
+	else:
+		_identity.text = IslandId.masked(str(target.get("id", "")))
+	_level.text = UI.nonnegative_integer_text(target.get("level", -1))
 	_experience_label.text = _experience(target.get("experience", []))
 	_my_visits.text = _visits(target.get("my_visits", -1))
 	_total_visits.text = _visits(target.get("visits", -1))
-
-
-static func _number(value: Variant) -> String:
-	return str(int(value)) if value is int and int(value) >= 0 else "--"
 
 
 static func _experience(value: Variant) -> String:

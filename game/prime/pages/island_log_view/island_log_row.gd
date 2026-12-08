@@ -7,6 +7,7 @@ extends Control
 ## 最后一列沿用本地服务的 visits 字段，不据 EXP 图标推断原生记录字段的含义。
 
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
+const UI = preload("res://game/prime/ui/layout/layout.gd")
 
 @export var icons: Array[Texture2D]
 @onready var row: Control = $Row
@@ -23,7 +24,7 @@ func present(entry: Dictionary, selected: bool) -> void:
 		"%02d" % maxi(0, int(entry.get("level", 0))),
 		"%02d:%02d:%02d" % [int(moment[3]), int(moment[4]), int(moment[5])],
 		IslandId.masked(str(entry.get("id", ""))),
-		_number(entry.get("visits", -1)),
+		UI.nonnegative_integer_text(entry.get("visits", -1)),
 	]
 	row.present_details(values, "%02d/%02d" % [int(moment[1]), int(moment[2])], selected)
 
@@ -38,9 +39,3 @@ static func _moment(timestamp: Variant) -> Array:
 	var moment := Time.get_datetime_dict_from_unix_time(seconds + offset)
 	return [int(moment.year), int(moment.month), int(moment.day), int(moment.hour),
 		int(moment.minute), int(moment.second)]
-
-
-static func _number(value: Variant) -> String:
-	if value is int and int(value) >= 0:
-		return str(int(value))
-	return "--"
