@@ -73,3 +73,13 @@ func test_pulse_reset_applies_while_host_is_paused() -> void:
 		"info": {"map_group": 0, "warps": []}})
 	assert_eq(view.pulse, 0.0)
 	assert_false(view.pulse_player.active)
+
+
+func test_walkable_pixels_keep_in_place_blur_order() -> void:
+	var pixels := PackedInt32Array([0, 0, 0, 0])
+	Minimap._fill_walkable_terrain(pixels, {"cell_flags": [[0]]}, 2, 2)
+	assert_eq(pixels, PackedInt32Array([0xffff, 0xffff, 0xffff, 0xffff]))
+	for y in range(1, -1, -1):
+		for x in range(1, -1, -1):
+			pixels[y * 2 + x] = Minimap._blur_pixel(pixels, x, y, 2, 2)
+	assert_eq(pixels, PackedInt32Array([25388, 29614, 31727, 35953]))

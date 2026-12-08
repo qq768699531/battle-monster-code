@@ -62,26 +62,11 @@ func set_map(map: Dictionary) -> void:
 	var pixels := PackedInt32Array()
 	pixels.resize(width * height)
 	if int(map.info.map_group) not in [7, 8, 12]:
-		for y in range(height):
-			for x in range(width):
-				if (int(terrain.cell_flags[y >> 1][x >> 1]) & 7) == 0:
-					pixels[y * width + x] = 0xffff
+		_fill_walkable_terrain(pixels, terrain, width, height)
 	# JC_grpFillBLUR updates RGB565 in place, from bottom-right to top-left.
 	for y in range(height - 1, -1, -1):
 		for x in range(width - 1, -1, -1):
-			var red := 0
-			var green := 0
-			var blue := 0
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					if x + dx < 0 or y + dy < 0 or x + dx >= width or y + dy >= height:
-						continue
-					var weight := (2 if dx == 0 else 1) * (2 if dy == 0 else 1)
-					var pixel := pixels[(y + dy) * width + x + dx]
-					red += ((pixel >> 11) & 31) * weight
-					green += ((pixel >> 5) & 63) * weight
-					blue += (pixel & 31) * weight
-			pixels[y * width + x] = ((red >> 4) << 11) | ((green >> 4) << 5) | (blue >> 4)
+			pixels[y * width + x] = _blur_pixel(pixels, x, y, width, height)
 	var image := Image.create(width, height, false, Image.FORMAT_RGB8)
 	for y in range(height):
 		for x in range(width):
@@ -126,6 +111,36 @@ func set_pulse_active(active: bool) -> void:
 	pulse_player.active = active
 
 
+static func _fill_walkable_terrain(pixels: PackedInt32Array, terrain: Dictionary,
+		width: int, height: int) -> void:
+	for y in range(height):
+		for x in range(width):
+			if (int(terrain.cell_flags[y >> 1][x >> 1]) & 7) == 0:
+				pixels[y * width + x] = 0xffff
+
+
+static func _blur_pixel(pixels: PackedInt32Array, x: int, y: int, width: int, height: int) -> int:
+	var red := 0
+	var green := 0
+	var blue := 0
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if x + dx < 0 or y + dy < 0 or x + dx >= width or y + dy >= height:
+				continue
+			var horizontal_weight := 1
+			var vertical_weight := 1
+			if dx == 0:
+				horizontal_weight = 2
+			if dy == 0:
+				vertical_weight = 2
+			var weight := horizontal_weight * vertical_weight
+			var pixel := pixels[(y + dy) * width + x + dx]
+			red += ((pixel >> 11) & 31) * weight
+			green += ((pixel >> 5) & 63) * weight
+			blue += (pixel & 31) * weight
+	return ((red >> 4) << 11) | ((green >> 4) << 5) | (blue >> 4)
+
+
 ## 首次出现与换图后直接落到目标左边界；之后锚点翻转才由场景轨道滑过去。
 func _show_anchor() -> void:
 	var target := _target_left_edge_of(_left)
@@ -143,7 +158,9 @@ func _show_anchor() -> void:
 ## 两种锚点各对应一个箱体左边界：右锚对齐箱体右边缘（原生 `n110 = viewport.width - 52`），
 ## 左锚对齐箱体左边缘（原生 `n110 = 110`）；箱体宽度随地图变化，所以端点按当前宽度换算。
 func _target_left_edge_of(left: bool) -> float:
-	return $LeftAnchor.position.x if left else $RightAnchor.position.x - bounds.size.x
+	if left:
+		return $LeftAnchor.position.x
+	return $RightAnchor.position.x - bounds.size.x
 
 
 ## 轨道端点按「起点 = 当前左边界、终点 = 目标左边界」写一次，逐帧位移全在 `Bounds:position:x` 上。
@@ -175,10 +192,12 @@ func _refresh_warps() -> void:
 	for index in _warps.size():
 		var warp: Dictionary = _warps[index]
 		var enabled: bool = bool(_warp_enabled.get(str(int(warp.destination_map_id)), false))
-		var color := enabled_warp_color if enabled else disabled_warp_color
+		var color := disabled_warp_color
 		var brightness := pulse / 255.0
-		color = color + Color(brightness, brightness, brightness, 0) if enabled else \
-			color - Color(brightness, brightness, brightness, 0)
+		if enabled:
+			color = enabled_warp_color + Color(brightness, brightness, brightness, 0)
+		else:
+			color -= Color(brightness, brightness, brightness, 0)
 		_warp_views[index].color = color.clamp()
 
 
