@@ -6,5 +6,9 @@ const DEFAULT_ANCHOR := Vector2(12, 31)
 
 
 static func of(definition: MonsterDefinition) -> Vector2:
-	var value := int(definition.prime_portrait_position) if definition != null else 0
-	return Vector2(value / 100, absi(value) % 100) if value != 0 else DEFAULT_ANCHOR
+	var value := 0
+	if definition != null:
+		value = int(definition.prime_portrait_position)
+	if value != 0:
+		return Vector2(value / 100, absi(value) % 100)
+	return DEFAULT_ANCHOR
