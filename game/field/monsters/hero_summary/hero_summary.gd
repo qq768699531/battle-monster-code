@@ -21,7 +21,10 @@ func present(parameter: Dictionary) -> void:
 			$Experience.present(str(experience))
 	if level != _level or experience != _experience:
 		# Param_expINIT(6): player EXP is a within-level remainder, not island progress.
-		$Gauge/Track/Fill.offset_right = 0 if experience == null else floorf(
-			$Gauge/Track.size.x * clampf(float(experience) / maxi(1, 65 * level * level), 0.0, 1.0))
+		if experience == null:
+			$Gauge/Track/Fill.offset_right = 0
+		else:
+			$Gauge/Track/Fill.offset_right = floorf(
+				$Gauge/Track.size.x * clampf(float(experience) / maxi(1, 65 * level * level), 0.0, 1.0))
 	_level = level
 	_experience = experience

@@ -67,7 +67,9 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 			return {"ok": false, "error": "道具数量不可用"}
 		inventory_key = key
 	var parameter: Variant = progress.get("parameter")
-	var balance: Variant = parameter.get("moneyBalance") if parameter is Dictionary else null
+	var balance: Variant = null
+	if parameter is Dictionary:
+		balance = parameter.get("moneyBalance")
 	if not balance is int:
 		return {"ok": false, "error": "当前进度未记录金币余额"}
 	if balance < MIX_FEE:
@@ -80,10 +82,12 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 	var member: Dictionary = monsters[member_index]
 	var passive_slots := Battle.member_passive_slots(member)
 	# 与 native_member_details 一致：记录未保存 HP 时，精灵的 HP 为满值。
+	var hp := int(member.get("hp", 1))
+	var feel_state: int = ItemEffect.FeelState.NORMAL
+	if Battle.record_awakened(member):
+		feel_state = ItemEffect.FeelState.AWAKENED
 	var result := ItemEffect.apply({"passive_slots": passive_slots,
-		"hp": int(member.get("hp", 1)),
-		"feel_state": ItemEffect.FeelState.AWAKENED if Battle.record_awakened(member)
-			else ItemEffect.FeelState.NORMAL}, item, Callable(), {"catalog": catalog})
+		"hp": hp, "feel_state": feel_state}, item, Callable(), {"catalog": catalog})
 	if not result.get("ok", false):
 		return result
 	parameter["moneyBalance"] = balance - MIX_FEE

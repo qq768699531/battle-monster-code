@@ -105,8 +105,10 @@ func test_challenge_gate_uses_native_order_and_boundary() -> void:
 		var field := _challenge_field(rank, [{"id": 0, "npc": 46, "guild_rank": 2}])
 		field._guild_menu_selected("challenge")
 		assert_eq(field.challenge_opened, rank > 2, "任务要求必须严格小于当前名次才允许挑战")
-		assert_eq(stack.messages, [] if rank > 2 else
-			[AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_QUEST)],
+		var expected_messages := []
+		if rank <= 2:
+			expected_messages = [AssetCatalog.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_QUEST)]
+		assert_eq(stack.messages, expected_messages,
 			"任务阻挡提示优先于最高名次提示")
 		field.story.dispose()
 		field.story = null

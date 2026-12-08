@@ -23,11 +23,15 @@ extends Control
 
 func _draw() -> void:
 	var rect := Rect2i(Vector2i.ZERO, Vector2i(size))
-	var rings := border_colors.size() if not border_colors.is_empty() else border_width
+	var rings := border_width
+	if not border_colors.is_empty():
+		rings = border_colors.size()
 	for inset in range(rings):
-		_round_rectangle(Rect2i(Vector2i(inset, inset),
-			rect.size - Vector2i(2 * inset, 2 * inset)),
-			border_colors[inset] if not border_colors.is_empty() else border_color, false)
+		var ring_rect := Rect2i(Vector2i(inset, inset), rect.size - Vector2i(2 * inset, 2 * inset))
+		var color := border_color
+		if not border_colors.is_empty():
+			color = border_colors[inset]
+		_round_rectangle(ring_rect, color, false)
 	var margin := Vector2i(rings, rings)
 	_round_rectangle(Rect2i(margin, rect.size - 2 * margin), background_color, true)
 

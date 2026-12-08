@@ -32,7 +32,12 @@ func render_map(map_data: Dictionary, asset_catalog: Node) -> bool:
 	$Layers.add_child(map_view)
 	map_size_tiles = map_view.get_meta("map_size_tiles")
 	var terrain := map_view.get_node_or_null("Terrain")
-	for layer: TileMapLayer in (terrain.get_children() if terrain != null else map_view.get_children()):
+	var layers: Array[Node]
+	if terrain != null:
+		layers = terrain.get_children()
+	else:
+		layers = map_view.get_children()
+	for layer: TileMapLayer in layers:
 		tile_count += layer.get_used_cells().size()
 	return true
 

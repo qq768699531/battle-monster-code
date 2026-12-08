@@ -46,7 +46,11 @@ func present_request(_host: Control, request: Dictionary) -> void:
 		# `obj/ui_eff` 是底板特效，由场景里的 `Effect` 常驻，不在 ANI 层里播。
 		if path == "obj/ui_eff":
 			continue
-		var animation: Node2D = monster if path.begins_with("mon2/") else hero
+		var animation: Node2D
+		if path.begins_with("mon2/"):
+			animation = monster
+		else:
+			animation = hero
 		if not animation.present(path, int(layer_request["action"]),
 				int(layer_request["direction"])):
 			_error = animation.last_error

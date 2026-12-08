@@ -91,8 +91,9 @@ func test_market_and_island_transitions_keep_the_network_prompt() -> void:
 		entry._runtime.island_runtime.open = operation == "island-logs"
 		entry._pending_local_action = {"action": operation, "slot": 0}
 		entry._on_network_busy_changed(true)
-		var payload := {"total": 0, "page": 1, "limit": 6, "listings": []} \
-			if operation == "market-mine" else {"logs": []}
+		var payload := {"logs": []}
+		if operation == "market-mine":
+			payload = {"total": 0, "page": 1, "limit": 6, "listings": []}
 		entry._on_local_service_response(operation, 200, payload)
 		entry._on_network_busy_changed(false)
 		assert_true(BusyOverlay.is_busy(), "%s 收窗期间提示仍显示" % operation)

@@ -27,7 +27,9 @@ var elapsed: float:
 func present(amount: int, kind: StringName) -> void:
 	var frames := _frames_for(kind, amount)
 	digit_count = frames.size()
-	var advance := CRITICAL_ADVANCE if kind == &"critical" else ADVANCE
+	var advance := ADVANCE
+	if kind == &"critical":
+		advance = CRITICAL_ADVANCE
 	var start := -((advance * digit_count) >> 1)
 	while glyphs.size() < digit_count:
 		var glyph := Sprite2D.new()
@@ -36,7 +38,10 @@ func present(amount: int, kind: StringName) -> void:
 		glyphs.append(glyph)
 	for index in range(glyphs.size()):
 		var glyph := glyphs[index]
-		glyph.texture = _frame_texture(frames[index]) if index < digit_count else null
+		if index < digit_count:
+			glyph.texture = _frame_texture(frames[index])
+		else:
+			glyph.texture = null
 		glyph.position.x = start + advance * index
 	elapsed = 0.0
 

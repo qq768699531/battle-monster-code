@@ -3,7 +3,6 @@ extends RefCounted
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 var assets: Node
 var catalog: GameplayData
@@ -21,11 +20,10 @@ func message(id: int) -> String:
 func item_name(item: Dictionary) -> String:
 	var record_key := str(item.get("name_record", ""))
 	if not record_key.is_empty():
-		# 名称记录键决定文本源：书类是 `common/item_skill.dat`、普通道具是
-		# `common/item_basic.dat`（`ItemText.text_source`；原生 `Item_stdAddEx:73-76`
-		# 与结算窗口都按道具记录自己的名字取，不能只查一份表）。
-		var messages: Dictionary = assets.text_messages(ItemText.text_source(record_key))
-		var text := str(messages.get(record_key, ""))
+		var source := "common/item_basic.dat"
+		if record_key.begins_with("item_skill."):
+			source = "common/item_skill.dat"
+		var text: String = assets.text_message(source, record_key)
 		if not text.is_empty():
 			return text
 	return str(item.get("name", "--"))
@@ -33,7 +31,9 @@ func item_name(item: Dictionary) -> String:
 
 func item_color(item: Dictionary) -> Variant:
 	var grade: int = int(item.get("grade_index", -1))
-	return SlotGrade.ITEM_GRADE_RGB[grade] if grade in range(SlotGrade.ITEM_GRADE_RGB.size()) else null
+	if grade in range(SlotGrade.ITEM_GRADE_RGB.size()):
+		return SlotGrade.ITEM_GRADE_RGB[grade]
+	return null
 
 
 func item_texture(item: Dictionary) -> Texture2D:

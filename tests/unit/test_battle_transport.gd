@@ -99,7 +99,10 @@ func test_real_service_battle_result_and_replay() -> void:
 		if response.size() != 3:
 			return
 		assert_eq(response[0], operation)
-		assert_eq(response[1], 201 if operation == "battle-recovery" else 200)
+		var expected_status := 200
+		if operation == "battle-recovery":
+			expected_status = 201
+		assert_eq(response[1], expected_status)
 		entry._on_local_service_response(response[0], response[1], response[2])
 	assert_eq(entry.opened_slot, 0)
 	if entry.opened_slot != 0:

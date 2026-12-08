@@ -388,7 +388,10 @@ func _confirm_finished(opened: bool) -> void:
 func _on_confirm_choice(accepted: bool) -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
-	_answer = Answer.YES if accepted else Answer.NO
+	if accepted:
+		_answer = Answer.YES
+	else:
+		_answer = Answer.NO
 	if not accepted:
 		_close_confirm()
 		return
@@ -472,7 +475,10 @@ func _render_grid() -> void:
 	for row in range(_category_species[category].size()):
 		var species := _species_at(row)
 		var known := species >= 0 and Book.contains(_knowledge, Book.BOOK_MONSTERS, species)
-		entries.append(row if known else null)
+		if known:
+			entries.append(row)
+		else:
+			entries.append(null)
 	grid.bind(entries, _category_species[category].size(), _describe_slot)
 	grid.set_cursor(cursor)
 	# 图鉴格亮度恒定，不跑 item_cell 的呼吸。
@@ -497,9 +503,13 @@ func _describe_slot(row: int, _slot: int) -> Dictionary:
 	if not found:
 		return {}
 	var record: MonsterDefinition = _catalog.monster(species)
-	var rarity: int = record.attribute_entry if record != null else -1
-	return {"grade": SlotGrade.BALL_GRADE_RGB[rarity] \
-		if rarity in range(SlotGrade.BALL_GRADE_RGB.size()) else null}
+	var rarity: int = -1
+	if record != null:
+		rarity = record.attribute_entry
+	var grade: Variant = null
+	if rarity in range(SlotGrade.BALL_GRADE_RGB.size()):
+		grade = SlotGrade.BALL_GRADE_RGB[rarity]
+	return {"grade": grade}
 
 
 func _on_grid_focused(index: int) -> void:
@@ -521,8 +531,11 @@ func _on_grid_activated(index: int) -> void:
 func _render_detail() -> void:
 	var detail: Control = %Detail
 	var species := _cursor_species()
-	var record: MonsterDefinition = _catalog.monster(species) if species >= 0 else null
-	var ball := Book.native_ball(_catalog, species) if species >= 0 else {}
+	var record: MonsterDefinition = null
+	var ball := {}
+	if species >= 0:
+		record = _catalog.monster(species)
+		ball = Book.native_ball(_catalog, species)
 	var portrait: Control = detail.get_node("Portrait")
 	var monster: Node2D = portrait.get_node("Clip/Monster")
 	monster.visible = not ball.is_empty()
@@ -531,24 +544,30 @@ func _render_detail() -> void:
 		if not monster.present(MonsterAnimation.battle_identity_for(species, false), 0, 0):
 			push_error(monster.last_error)
 		monster.position = PORTRAIT_ANCHOR
-		var offset: Vector2 = record.portrait_offset[0] \
-			if not record.portrait_offset.is_empty() else Vector2.ZERO
+		var offset := Vector2.ZERO
+		if not record.portrait_offset.is_empty():
+			offset = record.portrait_offset[0]
 		monster.get_node("Content").position = Vector2(offset.x, -offset.y)
 	detail.get_node("Vitals").visible = monster.visible
 	if monster.visible:
 		# `Game_monDraw2`：HP 只画当前值，SP 画「当前/上限」。
 		detail.get_node("Vitals/HP/Number").present(str(int(ball.hp)))
 		detail.get_node("Vitals/SP/Number").present("%d/%d" % [int(ball.sp), int(ball.max_sp)])
-	detail.get_node("Number").present("%03d" % (species + 1 if species >= 0 else 0))
-	var grade: int = record.attribute_entry if record != null else -1
+	detail.get_node("Number").present("%03d" % maxi(species + 1, 0))
+	var grade: int = -1
+	if record != null:
+		grade = record.attribute_entry
 	var rarity: TextureRect = detail.get_node("Rarity")
 	rarity.visible = grade in range(_rarity_frames.size())
 	if rarity.visible:
 		rarity.texture = _rarity_frames[grade]
 		rarity.size = _rarity_frames[grade].get_size()
-	detail.get_node("Name").text = record.name_text(_assets) \
-		if record != null else ""
-	var group: int = record.attribute_group - 1 if record != null else -1
+	var group: int = -1
+	if record != null:
+		detail.get_node("Name").text = record.name_text(_assets)
+		group = record.attribute_group - 1
+	else:
+		detail.get_node("Name").text = ""
 	var attribute: TextureRect = detail.get_node("Vitals/Attribute")
 	attribute.visible = group in range(_attribute_frames.size())
 	if attribute.visible:
@@ -558,7 +577,10 @@ func _render_detail() -> void:
 		metric.get_node("Icon").texture = _stat_labels[index]
 		# 空记录（未获得或 X 格）原生画 0，不是隐藏。
 		metric.get_node("Number").present(str(_stat_value(ball, index)))
-	_present_active(record.skill_text(_assets) if record != null and mode == Mode.BOOK else "")
+	var skill_text := ""
+	if record != null and mode == Mode.BOOK:
+		skill_text = record.skill_text(_assets)
+	_present_active(skill_text)
 	if mode == Mode.STARTER:
 		_present_prompt()
 
@@ -583,7 +605,10 @@ func _present_prompt() -> void:
 	%Detail/Skills/Active.visible = false
 	%Detail/Skills/ActiveClip.visible = false
 	var prompt: Control = %Detail/Skills/Prompt
-	prompt.text = _assets.text_message(Msg.SOURCE, 152) if _assets != null else "请选择精灵"
+	if _assets != null:
+		prompt.text = _assets.text_message(Msg.SOURCE, 152)
+	else:
+		prompt.text = "请选择精灵"
 	prompt.visible = true
 
 
@@ -601,8 +626,12 @@ func _present_active(source: String) -> void:
 	# 箭头跟着正文一起出现（原生 `Menu_battleDrawIcon8` 在正文分支末尾才画）。
 	%Detail/Skills/Arrow.visible = not source.is_empty()
 	var parts := source.split("/", true, 1)
-	var title := "[%s]" % parts[0] if not source.is_empty() else ""
-	var text := title + (parts[1] if parts.size() > 1 else "")
+	var title := ""
+	if not source.is_empty():
+		title = "[%s]" % parts[0]
+	var text := title
+	if parts.size() > 1:
+		text += parts[1]
 	var label: Control = clip.get_node("Text")
 	var markup := "[color=#%s]%s[/color][color=#%s]%s[/color]" % [
 		label.color.to_html(false), title, Color.WHITE.to_html(false), text.substr(title.length())]
@@ -611,7 +640,8 @@ func _present_active(source: String) -> void:
 	if not layout.error.is_empty():
 		push_error(layout.error)
 		return
-	_active_width = layout.lines[0].width if not layout.lines.is_empty() else 0.0
+	if not layout.lines.is_empty():
+		_active_width = layout.lines[0].width
 	for node in [clip.get_node("Text"), clip.get_node("Repeat")]:
 		node.text = text
 		node.set_line(layout.lines[0])
@@ -632,7 +662,10 @@ func _cursor_species() -> int:
 
 
 func _icon_anchor(species: int) -> Vector2:
-	return MonsterIconAnchor.of(_catalog.monster(species) if _catalog != null else null)
+	var record: MonsterDefinition = null
+	if _catalog != null:
+		record = _catalog.monster(species)
+	return MonsterIconAnchor.of(record)
 
 
 func _slice(texture: Texture2D, region: Rect2i) -> Texture2D:

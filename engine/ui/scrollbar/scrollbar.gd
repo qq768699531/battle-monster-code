@@ -58,6 +58,8 @@ func set_page(first_row: int, pages: int) -> void:
 	pages = maxi(1, pages)
 	var track := maxf(0.0, size.y - track_inset * 2.0)
 	var thumb_height := maxf(3.0, 3.0 * (1.0 - float(pages)) + track)
-	var value := 0.0 if pages <= 1 else float(first_row) / float(pages - 1)
+	var value := 0.0
+	if pages > 1:
+		value = float(first_row) / float(pages - 1)
 	_thumb.position = Vector2(_track.position.x, track_inset + value * (track - thumb_height))
 	_thumb.size = Vector2(thumb_width, thumb_height)

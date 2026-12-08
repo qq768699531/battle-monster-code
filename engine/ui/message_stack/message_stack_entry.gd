@@ -23,8 +23,10 @@ func present(text: String, icon: Texture2D, has_icon: bool) -> void:
 	_has_icon = has_icon
 	var font: Font = UI_THEME.default_font
 	var font_size: int = UI_THEME.default_font_size
-	_background.size.x = _text_width(TextMarkup.visible_text(text), font, font_size) \
-		+ (ICON_INDENT if has_icon else 0) + 4.0
+	var background_width := _text_width(TextMarkup.visible_text(text), font, font_size)
+	if has_icon:
+		background_width += ICON_INDENT
+	_background.size.x = background_width + 4.0
 	show()
 	_animation.stop()
 	_animation.play("life")
@@ -52,7 +54,9 @@ func _draw() -> void:
 	if _icon != null:
 		var origin := ICON_ANCHOR - (_icon.get_size() * 0.5).floor()
 		draw_texture_rect(_icon, Rect2(origin, _icon.get_size()), false)
-	var cursor_x := float(ICON_INDENT if _has_icon else 0)
+	var cursor_x := 0.0
+	if _has_icon:
+		cursor_x = float(ICON_INDENT)
 	var line := TextLine.new()
 	line.add_string("A", font, font_size)
 	var baseline := ceilf((TEXT_CELL_HEIGHT - line.get_size().y) / 2.0) + line.get_line_ascent()

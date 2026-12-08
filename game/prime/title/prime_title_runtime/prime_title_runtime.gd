@@ -123,19 +123,7 @@ func tick(delta: float) -> Dictionary:
 		paint["warning_state"] = warning_state
 		paint["warning_text"] = warning_text
 		if warning_state == -4:
-			if not _pending_warnings.is_empty():
-				var next: Dictionary = _pending_warnings.pop_front()
-				warning_kind = int(next.kind)
-				warning_text = String(next.text)
-				warning_state = 1
-				_clear_input()
-			else:
-				warning_kind = 0
-				warning_state = 0
-				warning_text = ""
-				if _modal_suspended:
-					_modal_suspended = false
-					modal_state = 1
+			_advance_warning_queue()
 	effects.append_array(take_pending_effects())
 	return {
 		"elapsed_ms": elapsed_ms,
@@ -143,6 +131,22 @@ func tick(delta: float) -> Dictionary:
 		"effects": effects,
 		"paint": paint,
 	}
+
+
+func _advance_warning_queue() -> void:
+	if not _pending_warnings.is_empty():
+		var next: Dictionary = _pending_warnings.pop_front()
+		warning_kind = int(next.kind)
+		warning_text = String(next.text)
+		warning_state = 1
+		_clear_input()
+	else:
+		warning_kind = 0
+		warning_state = 0
+		warning_text = ""
+		if _modal_suspended:
+			_modal_suspended = false
+			modal_state = 1
 
 
 func take_pending_effects() -> Array[Dictionary]:

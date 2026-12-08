@@ -78,7 +78,9 @@ func _ready() -> void:
 
 var focus_enabled: bool:
 	get:
-		return bool(slot_grid.focus_enabled) if slot_grid != null else false
+		if slot_grid != null:
+			return bool(slot_grid.focus_enabled)
+		return false
 	set(value):
 		if slot_grid != null:
 			slot_grid.focus_enabled = value
@@ -104,7 +106,9 @@ func move_step(step: int) -> void:
 
 
 func cursor() -> int:
-	return int(slot_grid.cursor) if slot_grid != null else -1
+	if slot_grid != null:
+		return int(slot_grid.cursor)
+	return -1
 
 
 func focus_grid() -> void:
@@ -116,7 +120,9 @@ func focus_grid() -> void:
 
 
 func cell(slot: int) -> Button:
-	return slot_grid.cell(slot) if slot_grid != null else null
+	if slot_grid != null:
+		return slot_grid.cell(slot)
+	return null
 
 
 func set_categories(count: int) -> void:
@@ -169,7 +175,9 @@ func select_category(index: int) -> void:
 func handle_key(key: String) -> bool:
 	if _take(key):
 		return true
-	return bool(fallback.call(key)) if fallback.is_valid() else false
+	if fallback.is_valid():
+		return bool(fallback.call(key))
+	return false
 
 
 ## 组件这一层吃的键。改变状态的都会发 `changed`，页面据此重画。
@@ -205,7 +213,9 @@ func _take(key: String) -> bool:
 			submitted.emit()
 		return true
 	if key in ["ArrowLeft", "ArrowRight"]:
-		var step := -1 if key == "ArrowLeft" else 1
+		var step := 1
+		if key == "ArrowLeft":
+			step = -1
 		if zone == 0:
 			select_category(category + step)
 			return true
@@ -213,7 +223,10 @@ func _take(key: String) -> bool:
 		_notify()
 		return true
 	if key in ["ArrowUp", "ArrowDown"] and zone == 1:
-		slot_grid.move_step(columns * (-1 if key == "ArrowUp" else 1))
+		var step := 1
+		if key == "ArrowUp":
+			step = -1
+		slot_grid.move_step(columns * step)
 		_notify()
 		return true
 	return false
@@ -249,7 +262,11 @@ func _refresh_tabs() -> void:
 
 ## 把这一层导出的格子参数落到内部 `SlotGrid`（场景里摆好的值，不做运行期搭建）。
 func _apply_grid() -> void:
-	var target: Control = slot_grid if is_node_ready() else get_node_or_null("SlotGrid")
+	var target: Control
+	if is_node_ready():
+		target = slot_grid
+	else:
+		target = get_node_or_null("SlotGrid")
 	if target == null:
 		return
 	target.columns = columns

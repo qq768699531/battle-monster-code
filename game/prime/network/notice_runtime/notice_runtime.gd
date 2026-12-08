@@ -44,4 +44,7 @@ func run(context: RefCounted) -> void:
 	if context.scene not in [C.PRESENT, C.ZONE]:
 		return
 	if context.modal_state == 0 and context.window_state == -4:
-		context._return_to_title(6 if context.scene == C.PRESENT else 7)
+		if context.scene == C.PRESENT:
+			context._return_to_title(6)
+		else:
+			context._return_to_title(7)

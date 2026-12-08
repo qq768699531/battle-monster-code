@@ -21,8 +21,11 @@ var _buttons: Array[Control] = []
 static func digit_rects(height: int = 240) -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
 	for index in range(DIGITS.size()):
-		var center := Vector2i(50, height - 64) if index == 9 else \
-			Vector2i(17 + (index % 3) * 33, height - 163 + int(index / 3) * 33)
+		var center: Vector2i
+		if index == 9:
+			center = Vector2i(50, height - 64)
+		else:
+			center = Vector2i(17 + (index % 3) * 33, height - 163 + int(index / 3) * 33)
 		result.append(Rect2i(center - Vector2i(15, 15), Vector2i(30, 30)))
 	return result
 

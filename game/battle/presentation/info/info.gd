@@ -17,8 +17,9 @@ func open_monster(ball: Dictionary, presentation: RefCounted) -> bool:
 		return false
 	var shown := MemberState.snapshot(ball)
 	var arguments: Array = shown.native_arguments
-	var member: Dictionary = ball[MemberState.RECORD_KEY].duplicate(true) \
-		if ball.has(MemberState.RECORD_KEY) else {}
+	var member: Dictionary = {}
+	if ball.has(MemberState.RECORD_KEY):
+		member = ball[MemberState.RECORD_KEY].duplicate(true)
 	member.merge({
 		"nativeArguments": [arguments[0], shown.level, arguments[5], arguments[8], arguments[2]],
 		"nickname": shown.nickname, "brainCurrent": shown.brain_current,

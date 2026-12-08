@@ -176,7 +176,11 @@ func _load(method: String, argument: Variant = null) -> Dictionary:
 	if _provider == null or not _provider.has_method(method):
 		push_error("资源接口缺少 %s" % method)
 		return {}
-	var value: Variant = _provider.call(method) if argument == null else _provider.call(method, argument)
+	var value: Variant
+	if argument == null:
+		value = _provider.call(method)
+	else:
+		value = _provider.call(method, argument)
 	if value is Resource:
 		value = value.get_meta("payload", null)
 	if not value is Dictionary or value.is_empty():
@@ -246,7 +250,10 @@ func dispose() -> void:
 func initialize(continuing: bool = false) -> void:
 	if _initialized or _disposed or false:
 		return
-	trace.append("Prime11→Game13:Game_Continue" if continuing else "Prime11→Game12:Game_New")
+	if continuing:
+		trace.append("Prime11→Game13:Game_Continue")
+	else:
+		trace.append("Prime11→Game12:Game_New")
 	trace.append("Game14:Game_Next→Game1:Field")
 	# 老存档没有图鉴字段、或怪物／技能书被直接写进 `monsters`／`inventory` 时，
 	# 进图前用「当前持有」把获得记录补齐（幂等，只会增长）。
@@ -261,9 +268,10 @@ func initialize(continuing: bool = false) -> void:
 	if parameter is Dictionary:
 		var legacy_rank: Variant = parameter.get("rank")
 		if not progress.has(GUILD_CODE_KEY):
-			progress[GUILD_CODE_KEY] = legacy_rank if legacy_rank is int and \
-				legacy_rank >= GUILD_CODE_MIN and legacy_rank <= GUILD_CODE_MAX else \
-				GUILD_CODE_INITIAL
+			if legacy_rank is int and legacy_rank >= GUILD_CODE_MIN and legacy_rank <= GUILD_CODE_MAX:
+				progress[GUILD_CODE_KEY] = legacy_rank
+			else:
+				progress[GUILD_CODE_KEY] = GUILD_CODE_INITIAL
 		parameter.erase("rank")
 		# 主角流派同理：原生只有一个 `preferred_mastery_index`，早期移植把建档初值另记在
 		# `parameter.trait`，于是存档槽图标（读 `trait`）与状态页／战斗（读 `preferredMastery`）
@@ -301,8 +309,16 @@ func initialize(continuing: bool = false) -> void:
 	# 不弹名称条。重制侧把「进入地图」统一成 map + map-name 两条效果，`field_runtime` 把首次渲染
 	# （`_shown_map_id == -1`）当换图处理，名称条因此会弹一次；之后剧情 opcode 14 的同图载入仍按
 	# bm-P2-104 不重播。
-	_emit("map-name", {"text": map.info.name_text if map.get("info") is Dictionary else null})
-	_emit("focus", {"position": progress["camera"] if progress["camera"] != null else progress["player"]})
+	var map_name: Variant = null
+	if map.get("info") is Dictionary:
+		map_name = map.info.name_text
+	_emit("map-name", {"text": map_name})
+	var focus: Variant
+	if progress["camera"] != null:
+		focus = progress["camera"]
+	else:
+		focus = progress["player"]
+	_emit("focus", {"position": focus})
 	# 进图（开局／载入存档）的曲目：事件曲优先，没有事件曲就回本图默认曲
 	# （`GameCanvas_mdaPlay:110/118`；原生每帧重算，这里在换图与事件起止的写点上重算）。
 	_refresh_music()

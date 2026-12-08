@@ -61,10 +61,14 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var confirming := bool(paint.get("network_market_sell_confirming", false))
 	if price_open:
 		var selected := int(paint.get("network_market_sell_confirm", 0))
-		result.append(UI._region(TouchCode.Key.OK if selected == 0 else TouchCode.Pad.LEFT,
-			layout.yes))
-		result.append(UI._region(TouchCode.Key.OK if selected == 1 else TouchCode.Pad.RIGHT,
-			layout.no))
+		var yes_key: int = TouchCode.Pad.LEFT
+		var no_key: int = TouchCode.Pad.RIGHT
+		if selected == 0:
+			yes_key = TouchCode.Key.OK
+		if selected == 1:
+			no_key = TouchCode.Key.OK
+		result.append(UI._region(yes_key, layout.yes))
+		result.append(UI._region(no_key, layout.no))
 		if confirming:
 			result.append(UI._region(TouchCode.Pad.UP, layout.value))
 		else:
@@ -117,14 +121,24 @@ func present(paint: Dictionary) -> void:
 	var transitioning := bool(paint.get("network_market_sell_price_transitioning", false))
 	number_pad.visible = content and price_open and not confirming and not transitioning
 	var cursor := int(paint.get("network_market_sell_price_cursor", 0))
-	number_pad.set_cursor(9 if cursor == 10 else cursor,
-		number_pad.visible and cursor not in [9, 11])
-	var focused_key := TouchCode.Key.BACK if cursor == 9 else \
-		TouchCode.Key.OK if cursor == 11 else 0
-	touch_keys.present(TouchControls.Style.NONE if transitioning else \
-		TouchControls.Mask.OK | TouchControls.Mask.BACK if number_pad.visible \
-		else TouchControls.Style.PAD_KEYS if content else TouchControls.Style.NONE,
-		focused_key if number_pad.visible else 0)
+	var pad_cursor := cursor
+	if cursor == 10:
+		pad_cursor = 9
+	number_pad.set_cursor(pad_cursor, number_pad.visible and cursor not in [9, 11])
+	var focused_key: int = 0
+	if cursor == 9:
+		focused_key = TouchCode.Key.BACK
+	elif cursor == 11:
+		focused_key = TouchCode.Key.OK
+	var style: int = TouchControls.Style.NONE
+	if not transitioning:
+		if number_pad.visible:
+			style = TouchControls.Mask.OK | TouchControls.Mask.BACK
+		elif content:
+			style = TouchControls.Style.PAD_KEYS
+	if not number_pad.visible:
+		focused_key = 0
+	touch_keys.present(style, focused_key)
 
 
 func _on_price_transition_finished(opened: bool) -> void:

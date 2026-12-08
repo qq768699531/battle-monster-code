@@ -76,8 +76,10 @@ func test_quest_grant_matches_display_after_partial_progress_and_at_level_cap() 
 		progress.monsters = []
 		progress.partyOrder = []
 		progress.parameter.level = level
-		progress.parameter.development.experience = \
-			ExperienceProgress.hero_threshold(level) - 20 if level < 99 else 0
+		if level < 99:
+			progress.parameter.development.experience = ExperienceProgress.hero_threshold(level) - 20
+		else:
+			progress.parameter.development.experience = 0
 		progress.parameter.development.points = 7
 		var reward := QuestReward.new({"reward_experience": 100, "reward_money": 20,
 			"reward_item": 0, "reward_item_count": 0}, progress)
@@ -91,6 +93,19 @@ func test_quest_grant_matches_display_after_partial_progress_and_at_level_cap() 
 			progress.parameter.development.points],
 			[row.level, row.experience, 7 + row.points])
 		assert_eq(effects.size(), 2)
+
+
+func test_equipment_drop_preserves_grade_roll_boundaries() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var settlement := Settlement.new(_won_battle(catalog), _progress(), catalog, _quiet)
+	for example: Array in [[1, 79, 0], [1, 80, 1], [2, 59, 0], [2, 90, 2],
+			[3, 74, 1], [3, 75, 2], [4, 39, 0], [4, 40, 1],
+			[4, 98, 6], [4, 99, 7], [5, 98, 6], [5, 99, 7]]:
+		var grade: int = example[0]
+		var slot: int = example[2]
+		settlement._random = _sequence([example[1], 0])
+		var equipment_index: int = settlement._drop_tables.equipment[grade][slot][0]
+		assert_eq(settlement._drop_equip(grade), ItemKind.id_of(ItemKind.Kind.EQUIPMENT, equipment_index))
 
 
 func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:

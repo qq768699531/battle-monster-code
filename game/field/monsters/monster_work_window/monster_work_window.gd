@@ -14,7 +14,6 @@ const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
@@ -152,7 +151,12 @@ func _monster_name(species: MonsterDefinition, nickname: int) -> String:
 
 
 func _item_name(record: ItemDefinition) -> String:
-	return ItemText.display_name(_assets, record)
+	if _assets == null or record == null or record.name_record.is_empty():
+		return ""
+	var source := "common/item_basic.dat"
+	if record.name_record.begins_with("item_skill."):
+		source = "common/item_skill.dat"
+	return str(_assets.text_message(source, record.name_record))
 
 
 func _inventory() -> Dictionary:
@@ -173,7 +177,9 @@ func _owned(item_id: int) -> int:
 
 func _money() -> int:
 	var parameter: Variant = _story.progress.get("parameter", {})
-	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+	if parameter is Dictionary:
+		return int(parameter.get("moneyBalance", 0))
+	return 0
 
 
 ## `ParamData.ability_values[slot]`：两页读的槽不同（合成读 0、强化读 1），取不到就是 0。
@@ -224,8 +230,10 @@ func _set_result_footer_visible(value: bool) -> void:
 
 func _play_result_effect(effect: Node2D, success: bool) -> void:
 	effect.show()
-	effect.present("obj/b_effect", SUCCEEDED_EFFECT_ACTION if success else FAILED_EFFECT_ACTION,
-		0, false)
+	var action := FAILED_EFFECT_ACTION
+	if success:
+		action = SUCCEEDED_EFFECT_ACTION
+	effect.present("obj/b_effect", action, 0, false)
 	effect.replay()
 
 
@@ -293,9 +301,12 @@ const BALL_GRADE_COLORS := [
 
 
 func _ball_grade_color(species: MonsterDefinition) -> Color:
-	var grade := int(species.attribute_entry) if species != null else -1
-	return BALL_GRADE_COLORS[clampi(grade, 0, BALL_GRADE_COLORS.size() - 1)] \
-		if grade >= 0 else Color.TRANSPARENT
+	var grade := -1
+	if species != null:
+		grade = int(species.attribute_entry)
+	if grade >= 0:
+		return BALL_GRADE_COLORS[clampi(grade, 0, BALL_GRADE_COLORS.size() - 1)]
+	return Color.TRANSPARENT
 
 
 ## 精灵表上限：怪物数据总容量 − 已编队数（原生 `Game_Monster_SetList` 排除出战）。
@@ -334,8 +345,12 @@ func _refresh_item_cells() -> void:
 	var grid := %Items/Grid
 	grid.bind(_items, _item_slot_capacity(), _describe_item)
 	grid.set_cursor(item_cursor)
-	var chosen := _items[item_cursor] if item_cursor < _items.size() else -1
-	var record: ItemDefinition = _catalog().item(chosen) if chosen >= 0 else null
+	var chosen := -1
+	if item_cursor < _items.size():
+		chosen = _items[item_cursor]
+	var record: ItemDefinition = null
+	if chosen >= 0:
+		record = _catalog().item(chosen)
 	var info := %Items.get_node_or_null("Info") as Control
 	if info != null:
 		if chosen >= 0:
@@ -343,7 +358,10 @@ func _refresh_item_cells() -> void:
 		else:
 			info.clear()
 		return
-	%Items/ItemName.text = "[ %s ]" % _item_name(record) if record != null else ""
+	var item_name := ""
+	if record != null:
+		item_name = "[ %s ]" % _item_name(record)
+	%Items/ItemName.text = item_name
 	var explanation := ""
 	if record != null:
 		explanation = Menu.native_item_explanation(Menu.item_row(record), _text)
@@ -366,8 +384,11 @@ func _describe_item(entry: Variant, _index: int) -> Dictionary:
 		atlas.atlas = MarkerSheet
 		atlas.region = Rect2(18, 0, 9, 9)
 		marker = atlas
+	var icon: Variant = null
+	if record != null and record.icon >= 0:
+		icon = _assets.item_icon(record.icon)
 	return {
-		"icon": _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null,
+		"icon": icon,
 		"quantity": _owned(item_id),
 		"marked": marked,
 		"marker_texture": marker,

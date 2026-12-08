@@ -117,8 +117,12 @@ func map(id: int) -> Variant:
 		if not names is Dictionary or not names.has("name"):
 			return _fail("MIF 地图名称契约不兼容：m%d" % id)
 		var value: Variant = names["name"]
-		info["name_text"] = null if value == null else String(value)
-		info["name_text_status"] = "unmapped" if value == null else "verified-mapping"
+		if value == null:
+			info["name_text"] = null
+			info["name_text_status"] = "unmapped"
+		else:
+			info["name_text"] = String(value)
+			info["name_text_status"] = "verified-mapping"
 	if not _valid_map_name(info) or not info.get("npcs") is Array or \
 			not info.get("warps") is Array or not info.get("palette_indices") is Array or \
 			not _integer(info.get("map_group")) or not _integer(info.get("map_index")):
@@ -135,8 +139,9 @@ func map(id: int) -> Variant:
 		if not sheet is Dictionary or not _integer(sheet.get("slot")):
 			return _fail("地图 runtime 或图像引用缺失：m%d" % id)
 		var slot := int(sheet.slot)
-		var palette: Variant = info.palette_indices[slot] if slot >= 0 and \
-			slot < info.palette_indices.size() else 0
+		var palette: Variant = 0
+		if slot >= 0 and slot < info.palette_indices.size():
+			palette = info.palette_indices[slot]
 		if slot < 0 or sheet.get("status") != "resolved" or \
 				not _integer(sheet.get("palette_index")) or palette != sheet.palette_index:
 			return _fail("地图图像/调色板尚未绑定：m%d 槽 %d（不会猜测 WEBP）" % [id, slot])
@@ -173,9 +178,12 @@ func npc_bindings() -> Variant:
 			if not action is int or action < 0 or not next is int or next == 0 or next < -3:
 				return _fail("NPC 动画结束行为不合法：id %d" % id)
 		var name: Variant = names.get(id)
+		var name_source := "verified-mapping"
+		if name == null:
+			name_source = "unmapped"
 		records.append({
 			"record_index": id,
-			"name_source": "unmapped" if name == null else "verified-mapping",
+			"name_source": name_source,
 			"name_text": name,
 			"field_sprite_id": sprite_id,
 			"interaction_code": interaction,
@@ -260,8 +268,9 @@ func quest_label(id: Variant) -> Variant:
 		if record is Dictionary and record.get("index") == id:
 			if not record.has("text") or not (record.text == null or record.text is String):
 				return _fail("事件提示契约不兼容：evt/evtlist.fxt")
-			return record.text if record.text != null else \
-				"【原文待 Unicode 转换：evt/evtlist.fxt #%d】" % int(id)
+			if record.text != null:
+				return record.text
+			return "【原文待 Unicode 转换：evt/evtlist.fxt #%d】" % int(id)
 	return _fail("事件提示记录不存在：evt/evtlist.fxt #%d" % int(id))
 
 

@@ -41,7 +41,9 @@ func _ready() -> void:
 
 func money() -> int:
 	var parameter: Variant = _story.progress.get("parameter", {})
-	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+	if parameter is Dictionary:
+		return int(parameter.get("moneyBalance", 0))
+	return 0
 
 
 func _cell(slot: int) -> ItemCell:

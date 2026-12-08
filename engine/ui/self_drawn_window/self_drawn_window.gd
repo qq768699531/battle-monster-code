@@ -32,7 +32,9 @@ func window_kind() -> int:
 
 
 func window_previous() -> int:
-	return UiWindowManager.Previous.KEEP_HIDDEN if keep_previous else UiWindowManager.Previous.DISMISS
+	if keep_previous:
+		return UiWindowManager.Previous.KEEP_HIDDEN
+	return UiWindowManager.Previous.DISMISS
 
 
 ## 自己状态变了就向管理器同步一次；栈的规则不在页面里写。

@@ -35,8 +35,15 @@ func present(text: String, row: int = 0) -> void:
 			continue
 		var character := text[index]
 		var digit: int = SYMBOL_DIGITS.get(character, text.unicode_at(index) - 48)
-		var width: int = (1 if digit == 10 else 5) if fixed_advance > 0 else NUMBER_WIDTHS[digit]
-		source_x = 5 * digit if fixed_advance > 0 else 0
+		var width: int
+		source_x = 0
+		if fixed_advance > 0:
+			width = 5
+			if digit == 10:
+				width = 1
+			source_x = 5 * digit
+		else:
+			width = NUMBER_WIDTHS[digit]
 		if fixed_advance == 0:
 			for preceding in range(digit):
 				source_x += NUMBER_WIDTHS[preceding]
@@ -45,12 +52,20 @@ func present(text: String, row: int = 0) -> void:
 		atlas.region = Rect2(source_x, source_y + glyph_height * row, width, glyph_height)
 		var image: TextureRect = glyph.get_node("Image")
 		image.texture = atlas
-		image.position.x = 2 if fixed_advance > 0 and digit == 10 and not compact_dot else 0
+		var offset := 0
+		if fixed_advance > 0 and digit == 10 and not compact_dot:
+			offset = 2
+		image.position.x = offset
 		image.size = atlas.get_size()
-		var advance: int = fixed_advance if fixed_advance > 0 else width - 1
+		var advance := width - 1
+		if fixed_advance > 0:
+			advance = fixed_advance
 		if fixed_advance > 0 and digit == 10 and compact_dot:
 			advance = 2
 		if index == text.length() - 1:
-			advance = advance - 1 if fixed_advance > 0 else width
+			if fixed_advance > 0:
+				advance -= 1
+			else:
+				advance = width
 		glyph.custom_minimum_size = Vector2(advance, glyph_height)
 	$Glyphs.notification(Container.NOTIFICATION_SORT_CHILDREN)

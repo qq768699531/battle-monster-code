@@ -117,9 +117,12 @@ func _sheets_of(tile_set: TileSet) -> Array:
 		var source := tile_set.get_source(slot) as TileSetAtlasSource
 		if source == null:
 			continue
+		var status := "unbound"
+		if source.texture != null:
+			status = "resolved"
 		result.append({
 			"slot": slot,
-			"status": "resolved" if source.texture != null else "unbound",
+			"status": status,
 			"sprite_id": String(source.get_meta("sprite_id", "")),
 			"palette_index": int(source.get_meta("palette_index", 0)),
 		})

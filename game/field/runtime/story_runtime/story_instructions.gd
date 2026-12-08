@@ -83,10 +83,20 @@ func _op_fade(p: Array) -> bool:
 		return false
 	var steps: Array[Dictionary] = []
 	for tick in range(9):
-		var opacity := 1.0 if p[0] == 5 else 0.0 if p[0] == 0 else \
-			tick / 8.0 if p[0] <= 2 else 1.0 - tick / 8.0
+		var opacity := 0.0
+		if p[0] == 5:
+			opacity = 1.0
+		elif p[0] == 0:
+			opacity = 0.0
+		elif p[0] <= 2:
+			opacity = tick / 8.0
+		else:
+			opacity = 1.0 - tick / 8.0
+		var color := 0
+		if p[0] in [2, 4]:
+			color = 0xffffff
 		steps.append({"kind": "fade", "data": {
-			"color": 0xffffff if p[0] in [2, 4] else 0, "alpha": opacity}})
+			"color": color, "alpha": opacity}})
 	steps[-1]["final"] = {"kind": "fade", "data": {"color": 0, "alpha": 0.0}}
 	_story._events._schedule(steps)
 	return true
@@ -152,7 +162,9 @@ func _op_narration(p: Array) -> bool:
 ## Evt_eftRESET 只在 (+46 − 1) <= 1 时解锁），所以按「无滤镜」静默处理。
 func _op_map_filter(p: Array) -> bool:
 	_story._map_filter = p[0]
-	var filter_mode: int = p[0] if p[0] in [MapFilter.GRAY, MapFilter.DARK] else MapFilter.NONE
+	var filter_mode: int = MapFilter.NONE
+	if p[0] in [MapFilter.GRAY, MapFilter.DARK]:
+		filter_mode = p[0]
 	_story._emit("map-filter", {"mode": filter_mode})
 	return true
 
@@ -170,7 +182,9 @@ func _op_free_resource(_p: Array) -> bool:
 func _op_place_actor(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	var point := _tile_point(p[1])
-	var id: int = 0 if p[0] <= 1 else p[0]
+	var id: int = 0
+	if p[0] > 1:
+		id = p[0]
 	var actor: Dictionary = _story._actor_pool._actor(id)
 	if actor.is_empty():
 		actor = _new_actor(id, point["x"], point["y"])
@@ -179,8 +193,11 @@ func _op_place_actor(p: Array) -> bool:
 		actor["x"] = point["x"]
 		actor["y"] = point["y"]
 	# 方向表只有 4 项；越界时原生两次 objDIRECT(0)，direction_flags 与 code 都清零。
-	var facing: int = PLACE_DIRECTION_FLAGS[p[2]] if p[2] >= 0 and p[2] <= 3 else 0
-	var facing_code: int = PLACE_DIRECTION_CODES[p[2]] if p[2] >= 0 and p[2] <= 3 else 0
+	var facing: int = 0
+	var facing_code: int = 0
+	if p[2] >= 0 and p[2] <= 3:
+		facing = PLACE_DIRECTION_FLAGS[p[2]]
+		facing_code = PLACE_DIRECTION_CODES[p[2]]
 	actor["direction"] = facing
 	actor["lastDirection"] = facing_code
 	actor["action"] = FieldActorState.Action.IDLE
@@ -212,12 +229,16 @@ func _op_move_actor(p: Array) -> bool:
 	# 的复合 flags，所以不能拿演员原来的朝向补齐非主轴。
 	var flags := int(actor.get("direction", 0))
 	if dx != 0:
-		var horizontal := _object_direct(flags,
-			FieldActorState.Facing.RIGHT if dx > 0 else FieldActorState.Facing.LEFT)
+		var direction := FieldActorState.Facing.LEFT
+		if dx > 0:
+			direction = FieldActorState.Facing.RIGHT
+		var horizontal := _object_direct(flags, direction)
 		flags = horizontal[0]
 	if dy != 0:
-		var vertical := _object_direct(flags,
-			FieldActorState.Facing.DOWN if dy > 0 else FieldActorState.Facing.UP)
+		var direction := FieldActorState.Facing.UP
+		if dy > 0:
+			direction = FieldActorState.Facing.DOWN
+		var vertical := _object_direct(flags, direction)
 		flags = vertical[0]
 	var axis := flags & FieldActorState.VERTICAL_MASK
 	if absf(dx) > absf(dy):
@@ -315,12 +336,19 @@ func _op_load_map(p: Array) -> bool:
 ## 两者都是 0 时原生就停在等待里（没有按键退出）。p[2] 是等待期间整屏填充色
 ## （`Evt_stdPAINT2:21-33`，见 `WaitCover`）。
 func _op_wait(p: Array) -> bool:
-	var ticks: int = p[0] if p[0] > 0 else \
-		int(ceil(p[1] / FramePacing.NATIVE_FRAME_SECONDS)) if p[1] > 0 else 0
+	var ticks: int = 0
+	if p[0] > 0:
+		ticks = p[0]
+	elif p[1] > 0:
+		ticks = int(ceil(p[1] / FramePacing.NATIVE_FRAME_SECONDS))
 	if ticks == 0:
 		push_error("原指令 %d 的空等待：原生会一直停在此处且不响应按键" % Op.WAIT)
 		return false
-	var blank := 0x000000 if p[2] == WaitCover.BLACK else 0xffffff if p[2] == WaitCover.WHITE else -1
+	var blank := -1
+	if p[2] == WaitCover.BLACK:
+		blank = 0x000000
+	elif p[2] == WaitCover.WHITE:
+		blank = 0xffffff
 	var steps: Array[Dictionary] = [{"ticks": ticks}]
 	if blank >= 0:
 		steps[0]["kind"] = "cover"
@@ -357,11 +385,17 @@ func _op_camera(p: Array) -> bool:
 		# 原生 `Map_posFOCUS` 只认 1–4，其余取值两支都不置 `+32`，事件永远停在这一条。
 		push_error("原指令 %d 的镜头模式 %d 在原版里永不释放" % [Op.CAMERA, camera_mode])
 		return false
-	s["camera"] = null if camera_mode <= CameraMode.FOLLOW else _tile_point(p[0])
+	if camera_mode <= CameraMode.FOLLOW:
+		s["camera"] = null
+	else:
+		s["camera"] = _tile_point(p[0])
 	if camera_mode <= CameraMode.INSTANT:
 		# `n2 <= 0`（回到跟随）与 `n2 == 1`（当场 `Map_posFOCUS` 定位）都把 `+32` 置 1，
 		# 所以这两条路径一步到位、不等待。
-		_story._emit("focus", {"position": s["camera"] if s["camera"] != null else s["player"]})
+		var position: Variant = s["camera"]
+		if position == null:
+			position = s["player"]
+		_story._emit("focus", {"position": position})
 	else:
 		# 模式 2／3／4 只写 `+10`／`+14`／`+26`，`+32` 留给逐帧回调；
 		# 收敛判定要用视口与地图尺寸，只有 field 侧知道，所以由它回调 `complete_camera`。
@@ -377,7 +411,9 @@ func _op_dialogue(p: Array) -> bool:
 	var document: Dictionary = _story._load("load_dialogue", source)
 	var groups: Variant = document.get("groups")
 	# Native 0x804e8..0x804fa; also preserved by qst.validate_links.
-	var group: int = 42 if s["eventId"] == 2 and p[0] == 41 else p[0]
+	var group: int = p[0]
+	if s["eventId"] == 2 and p[0] == 41:
+		group = 42
 	if not groups is Array or group < 0 or group >= groups.size() or \
 			not groups[group].get("records") is Array or groups[group]["records"].is_empty():
 		push_error("CHT 组不存在或为空")
@@ -468,7 +504,9 @@ func _op_heal_party(p: Array) -> bool:
 ## （那三项的初值来自 `Param_saveINIT` 的 memset 0），所以这里沿用已记录的上船位置。
 func _op_init_parameters(p: Array) -> bool:
 	var s: Dictionary = _story.progress
-	var previous: Dictionary = s["parameter"] if s["parameter"] is Dictionary else {}
+	var previous: Dictionary = {}
+	if s["parameter"] is Dictionary:
+		previous = s["parameter"]
 	s["parameter"] = {"identity": p[0], "level": p[1], "moneyBalance": 0,
 		"standardProgressPoints": 0, PREFERRED_MASTERY_KEY: _story._roll(MonsterAttribute.COUNT),
 		EXP_BONUS_KEY: 0,

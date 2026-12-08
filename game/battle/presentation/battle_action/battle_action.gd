@@ -89,7 +89,10 @@ func reset_poses(balls: Array) -> void:
 	poses.clear()
 	for index in range(balls.size()):
 		var ball: Dictionary = balls[index]
-		poses.append({} if ball.is_empty() else {"action": AniAction.Clip.IDLE, "frame": 0})
+		if ball.is_empty():
+			poses.append({})
+		else:
+			poses.append({"action": AniAction.Clip.IDLE, "frame": 0})
 
 
 func set_idle_pose(index: int) -> void:
@@ -387,7 +390,10 @@ func _refresh_recoil() -> void:
 			if not graves.has(raw_index):
 				poses[raw_index] = {"action": AniAction.Clip.IDLE, "frame": 0}
 			continue
-		recoil[raw_index] = int(HIT_RECOIL[maxi(age, 0)]) * (1 if raw_index >= 3 else -1)
+		var direction := -1
+		if raw_index >= 3:
+			direction = 1
+		recoil[raw_index] = int(HIT_RECOIL[maxi(age, 0)]) * direction
 
 
 ## 一帧的位移：定位读精灵场景的 `BattleMotion` 轨道，冲刺读片段的 `metadata/battle_dash`。
@@ -412,13 +418,17 @@ func _motion_at(index: int, action: int, counter: int) -> Vector4:
 	if pair.x != 0:
 		dash = float(pair.x * (counter + pair.y))
 	# 轨道里的 `w` 是作者写的追加位移（幅值，两边共用），与冲刺一样按方向取符号。
-	var sign := -1.0 if int(ball.direction) == BattleSide.Code.PLAYER else 1.0
+	var sign := 1.0
+	if int(ball.direction) == BattleSide.Code.PLAYER:
+		sign = -1.0
 	return Vector4(value.x, value.y, value.z, (dash + value.w) * sign)
 
 
 func _draw_at(index: int, action: int) -> Dictionary:
 	var ball := _ball_at(index)
-	return {} if ball.is_empty() else BattleActionProfile.draw_animation_frames(
+	if ball.is_empty():
+		return {}
+	return BattleActionProfile.draw_animation_frames(
 		int(ball.species), action, BattleModel.is_awakened(ball))
 
 

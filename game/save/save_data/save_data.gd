@@ -50,7 +50,9 @@ static func item_capacity(progress: Dictionary, bag: int) -> int:
 	if bag < 0 or bag >= BAG_COUNT:
 		return 0
 	var caps := item_capacities(progress)
-	return caps[bag] if bag < caps.size() else 0
+	if bag < caps.size():
+		return caps[bag]
+	return 0
 
 
 ## 怪物栏上限。必须是正整数；否则报错并返回 0。
@@ -83,7 +85,9 @@ static func monster_count(progress: Dictionary) -> int:
 
 static func monster_at(progress: Dictionary, index: int) -> Dictionary:
 	var all := monsters(progress)
-	return all[index] if index >= 0 and index < all.size() else {}
+	if index >= 0 and index < all.size():
+		return all[index]
+	return {}
 
 
 ## 出战顺序（存档 `partyOrder` 的下标表）。该字段允许缺省（没有出战队伍），

@@ -297,7 +297,10 @@ func _toggle_stone() -> void:
 		_refresh()
 		return
 	var index := ItemKind.index_of(_items[item_cursor])
-	stone_index = MonsterMixTable.NO_STONE if stone_index == index else index
+	if stone_index == index:
+		stone_index = MonsterMixTable.NO_STONE
+	else:
+		stone_index = index
 	_refresh()
 
 
@@ -348,10 +351,16 @@ func _resolve() -> void:
 	_charge_fee()
 	primary_index = -1
 	secondary_index = -1
-	sub_state = Phase.SUCCEEDED if success else Phase.FAILED
+	if success:
+		sub_state = Phase.SUCCEEDED
+	else:
+		sub_state = Phase.FAILED
 	_rebuild_monsters()
 	_rebuild_items()
-	cursor = maxi(0, _position_of(added_index)) if failure.is_empty() else 0
+	if failure.is_empty():
+		cursor = maxi(0, _position_of(added_index))
+	else:
+		cursor = 0
 	completed.emit()
 	_refresh()
 	if not failure.is_empty():
@@ -379,7 +388,9 @@ func _child_nickname(primary: Dictionary, secondary: Dictionary) -> int:
 	var first := int(primary.get("nickname", -1))
 	var second := int(secondary.get("nickname", -1))
 	if first > 0 and second > 0:
-		return first if randi() % 2 == 0 else second
+		if randi() % 2 == 0:
+			return first
+		return second
 	if first > 0:
 		return first
 	if second > 0:
@@ -526,9 +537,13 @@ func _refresh_stone_cell() -> void:
 		return
 	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index)
 	var record: ItemDefinition = _catalog().item(item_id)
-	var icon: Texture2D = _assets.item_icon(record.icon) if record != null and record.icon >= 0 else null
-	cell.present_cell(icon, SlotFilled, false,
-		SlotGrade.of(int(record.grade_index), false) if record != null else null, 0)
+	var icon: Texture2D = null
+	if record != null and record.icon >= 0:
+		icon = _assets.item_icon(record.icon)
+	var grade: Variant = null
+	if record != null:
+		grade = SlotGrade.of(int(record.grade_index), false)
+	cell.present_cell(icon, SlotFilled, false, grade, 0)
 
 
 func _on_effect_finished() -> void:
@@ -538,16 +553,21 @@ func _on_effect_finished() -> void:
 
 
 func _refresh_info() -> void:
-	var entry: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
-	var species: MonsterDefinition = _catalog().monster(int(entry.get("species", -1))) \
-		if not entry.is_empty() else null
+	var entry: Dictionary = {}
+	if cursor < _monsters.size():
+		entry = _monsters[cursor]
+	var species: MonsterDefinition = null
+	if not entry.is_empty():
+		species = _catalog().monster(int(entry.get("species", -1)))
 	var name := ""
 	if species != null:
 		name = _monster_name(species, int(entry.get("record", {}).get("nickname", -1)))
 	%Info/Name.text = name
 	%Info/Level/Icon.texture = _label_slice(0)
 	%Info/Brain/Icon.texture = _label_slice(6)
-	var grade := int(species.attribute_entry) if species != null else -1
+	var grade := -1
+	if species != null:
+		grade = int(species.attribute_entry)
 	var rarity := %Info/Rarity as TextureRect
 	rarity.visible = grade >= 0 and grade < GRADE_STRIP_WIDTHS.size()
 	if rarity.visible:
@@ -630,7 +650,9 @@ func _refresh_portraits() -> void:
 	var effect: Node2D = %Portraits/Effect
 	var merged_species := int(_outcome_record.get("species", -1))
 	var merged_definition: MonsterDefinition = _catalog().monster(merged_species)
-	var merged_grade := int(merged_definition.attribute_entry) if merged_definition != null else -1
+	var merged_grade := -1
+	if merged_definition != null:
+		merged_grade = int(merged_definition.attribute_entry)
 	for index in range(6):
 		%Outcome.get_node("Grade%d" % index).visible = index == merged_grade
 	if merged_species >= 0:
@@ -640,8 +662,10 @@ func _refresh_portraits() -> void:
 	if not _effect_finished:
 		_play_result_effect(effect, sub_state == Phase.SUCCEEDED)
 	var species: MonsterDefinition = _catalog().monster(merged_species)
-	%Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1))) \
-		if species != null else ""
+	if species != null:
+		%Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1)))
+	else:
+		%Outcome/Name.text = ""
 	%Outcome/Level/Icon.texture = _label_slice(0)
 	%Outcome/Brain/Icon.texture = _label_slice(6)
 	%Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
@@ -674,8 +698,9 @@ func _frame_slice(frame: int, region: Rect2) -> Texture2D:
 
 func _percent() -> int:
 	var primary := _monster_record(primary_index)
-	var species: MonsterDefinition = _catalog().monster(int(primary.get("species", -1))) \
-		if not primary.is_empty() else null
+	var species: MonsterDefinition = null
+	if not primary.is_empty():
+		species = _catalog().monster(int(primary.get("species", -1)))
 	if species == null:
 		return 0
 	return MonsterMixTable.percent(int(species.attribute_entry), stone_index)

@@ -91,8 +91,10 @@ func _confirm() -> void:
 			host._render_content()
 		return
 	_paying = offer
-	var body: String = host._menu_text(Msg.Id.NET_CONFIRM_BUY if int(offer.cash_tag) <= 3 \
-		else Msg.Id.NET_CONFIRM_PAY_AGAIN)
+	var message_id := Msg.Id.NET_CONFIRM_PAY_AGAIN
+	if int(offer.cash_tag) <= 3:
+		message_id = Msg.Id.NET_CONFIRM_BUY
+	var body: String = host._menu_text(message_id)
 	$Confirm.present_select(host._menu_text(Msg.Id.NET_CONFIRM_TITLE) + "\n" + body, 1)
 	$Confirm.show()
 	$Confirm.open_window()
@@ -114,8 +116,10 @@ func _on_payment_choice(accepted: bool) -> void:
 	if not is_inside_tree() or $Confirm.visible:
 		return
 	var bought: bool = host.buy_network_offer(offer)
-	$Confirm.present_message(host._menu_text(Msg.Id.NET_PURCHASED if bought \
-		else Msg.Id.NET_CANNOT_BUY))
+	var message_id := Msg.Id.NET_CANNOT_BUY
+	if bought:
+		message_id = Msg.Id.NET_PURCHASED
+	$Confirm.present_message(host._menu_text(message_id))
 	$Confirm.show()
 	$Confirm.open_window()
 
@@ -135,23 +139,33 @@ func _render_network() -> void:
 	$OfferGrid.bind(_offers, _capacity(), _describe_offer)
 	$OfferGrid.set_cursor(host.selected_network_index)
 	$Count.present("%d/%d" % [_offers.size(), _offers.size()])
-	var offer: Dictionary = _offers[host.selected_network_index] \
-		if host.selected_network_index < _offers.size() else {}
-	$Price.present(offer.cash_price if not offer.is_empty() else 0)
-	$Description.present_id(int(offer.get("id", -1)) if host.network_navigation_open else -1,
-		int(offer.get("quantity", 1)), 5)
+	var offer: Dictionary = {}
+	if host.selected_network_index < _offers.size():
+		offer = _offers[host.selected_network_index]
+	var price: Variant = 0
+	if not offer.is_empty():
+		price = offer.cash_price
+	$Price.present(price)
+	var item_id := -1
+	if host.network_navigation_open:
+		item_id = int(offer.get("id", -1))
+	$Description.present_id(item_id, int(offer.get("quantity", 1)), 5)
 
 
 func _describe_offer(entry: Variant, _index: int) -> Dictionary:
 	var offer: Dictionary = entry
 	var icon_id: int = host._item_icon_id(int(offer["id"]))
-	var record: ItemDefinition = host.gameplay_catalog.item(int(offer["id"])) \
-		if host.gameplay_catalog != null else null
+	var record: ItemDefinition = null
+	if host.gameplay_catalog != null:
+		record = host.gameplay_catalog.item(int(offer["id"]))
 	var grade: Variant = null
 	if record != null and record.type == ItemKind.Kind.SKILL_BOOK:
 		grade = SlotGrade.of(int(record.grade_index), false)
+	var icon: Variant = null
+	if icon_id >= 0:
+		icon = host._assets.item_icon(icon_id)
 	return {
-		"icon": host._assets.item_icon(icon_id) if icon_id >= 0 else null,
+		"icon": icon,
 		"quantity": int(offer.get("quantity", 0)),
 		"grade": grade,
 	}

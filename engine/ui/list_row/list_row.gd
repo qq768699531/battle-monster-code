@@ -82,12 +82,20 @@ func _refresh() -> void:
 	if label != null:
 		label.text = caption
 		label.visible = not caption.is_empty()
-		label.color = Color.WHITE if selected else idle_border_color
+		if selected:
+			label.color = Color.WHITE
+		else:
+			label.color = idle_border_color
 	var panel := get_node_or_null("Panel") as Control
 	if panel != null:
-		panel.border_width = selected_border_width if selected else idle_border_width
-		panel.border_color = selected_border_color if selected else idle_border_color
-		panel.background_color = selected_background if selected else background_color
+		if selected:
+			panel.border_width = selected_border_width
+			panel.border_color = selected_border_color
+			panel.background_color = selected_background
+		else:
+			panel.border_width = idle_border_width
+			panel.border_color = idle_border_color
+			panel.background_color = background_color
 	var outer_border := get_node_or_null("OuterBorder") as Control
 	if outer_border != null:
 		outer_border.visible = selected and selected_outer_border

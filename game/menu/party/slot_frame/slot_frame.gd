@@ -23,7 +23,12 @@ const FOCUSED_STEP := 1
 
 ## 唯一的帧号公式：`(在范围内 ? Frame.IN_RANGE : Frame.OUT_OF_RANGE) + (选中 ? FOCUSED_STEP : 0)`。
 static func index(in_range: bool, focused: bool) -> int:
-	return (Frame.IN_RANGE if in_range else Frame.OUT_OF_RANGE) + (FOCUSED_STEP if focused else 0)
+	var frame := Frame.OUT_OF_RANGE
+	if in_range:
+		frame = Frame.IN_RANGE
+	if focused:
+		frame += FOCUSED_STEP
+	return frame
 
 
 ## 按帧号从四帧表取图；`frames` 的顺序必须是

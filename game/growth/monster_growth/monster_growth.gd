@@ -43,7 +43,9 @@ const ENHANCER_KIND := ItemKind.Kind.CONSUMABLE
 ## `Ball_datBasic` 的 `kind_specific_84_bits`：`Ball_stdBasic` 用 `byte_132`（属性条目）取
 ## 六项数值的品级，工程里对应 `MonsterDefinition.attribute_entry`。
 static func grade_of(species: MonsterDefinition) -> int:
-	return int(species.attribute_entry) if species != null else 0
+	if species != null:
+		return int(species.attribute_entry)
+	return 0
 
 
 ## `Game_Monster_Enchant_GetJewel` 的默认强化剂：属性组（1–6）→ `byte_134`（0–5）。
@@ -77,8 +79,9 @@ static func percent(brain_current: int, orb_index: int) -> int:
 
 ## `Game_Monster_Enchant_Proc` 的 `(ability_values[1] - 1) / 30 + 1`，能力为 0 时按 1 层算。
 static func ability_tier(ability: int) -> int:
-	return clampi((ability - 1) / ABILITY_TIER_STEP + 1, 1, ABILITY_BONUS.size()) if ability > 0 \
-		else 1
+	if ability > 0:
+		return clampi((ability - 1) / ABILITY_TIER_STEP + 1, 1, ABILITY_BONUS.size())
+	return 1
 
 
 ## 同上函数的 `n10 = 10 * v6`：一次 `rand() % 100` 要多小才算触发加成。

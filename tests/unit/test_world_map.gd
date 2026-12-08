@@ -21,6 +21,14 @@ class RecordingCanvas extends WorldMapCanvas:
 		lines.append([from, to])
 
 
+func test_node_returns_only_dictionary_records() -> void:
+	var data := WorldMapDataScript.new()
+	data.nodes = {1: {"column": 2}, 2: "invalid"}
+	assert_eq(data.node(1), {"column": 2})
+	assert_eq(data.node(2), {})
+	assert_eq(data.node(3), {})
+
+
 func test_world_map_projection_preserves_layer_and_duplicate_selection() -> void:
 	var data := WorldMapDataScript.new()
 	data.nodes = {

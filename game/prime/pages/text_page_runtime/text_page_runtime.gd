@@ -27,8 +27,10 @@ func _dispatch_page_key(context: RefCounted, key: int) -> void:
 			if context.window_state > 0:
 				context.window_state = -1
 		TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT:
-			page_index = posmod(page_index + (1 if key == TouchCode.Pad.RIGHT else -1),
-			_pages[context.scene].size())
+			var step := -1
+			if key == TouchCode.Pad.RIGHT:
+				step = 1
+			page_index = posmod(page_index + step, _pages[context.scene].size())
 			if context.scene == C.METHOD:
 				page_scroll = 0
 		TouchCode.Pad.UP:
@@ -50,4 +52,7 @@ func paint_page(context: RefCounted, paint: Dictionary) -> void:
 
 func run(context: RefCounted) -> void:
 	if context.scene in [C.METHOD, C.INFO] and context.window_state == -4:
-		context._return_to_title(2 if context.scene == C.METHOD else 3)
+		if context.scene == C.METHOD:
+			context._return_to_title(2)
+		else:
+			context._return_to_title(3)

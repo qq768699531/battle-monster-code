@@ -134,8 +134,12 @@ var geometry_phase := float(BoxPhase.STABLE):
 		geometry_phase = value
 		if is_node_ready():
 			var start := floori(absf(value))
-			var end := mini(start + 1, -BoxPhase.CLOSING_FADED if value < 0.0 else BoxPhase.STABLE)
-			var sign := -1 if value < 0.0 else 1
+			var last_phase := BoxPhase.STABLE
+			var sign := 1
+			if value < 0.0:
+				last_phase = -BoxPhase.CLOSING_FADED
+				sign = -1
+			var end := mini(start + 1, last_phase)
 			var first := Rect2(_rect_for_state(start * sign))
 			var second := Rect2(_rect_for_state(end * sign))
 			var fraction := _sine_ease(absf(value) - float(start))
@@ -147,7 +151,10 @@ var transition_alpha := 1.0:
 		transition_alpha = value
 		if is_node_ready():
 			var alpha := _sine_alpha(value)
-			set_chrome_alpha(alpha if _player_apply_alpha else 1.0)
+			var chrome_alpha := 1.0
+			if _player_apply_alpha:
+				chrome_alpha = alpha
+			set_chrome_alpha(chrome_alpha)
 			if _alpha_owner != null:
 				_alpha_owner.modulate.a = alpha
 
@@ -205,12 +212,16 @@ func window_reuses_background() -> bool:
 ## 原生 `Menu_win_Box4_DrawWindow` 是页窗口、`Menu_win_Box2_DrawWindow` 是确认框：
 ## 两者各占一个槽，所以确认框可以叠在窗口上而不把窗口顶掉。
 func window_kind() -> int:
-	return UiWindowManager.Kind.DIALOG if kind == BoxKind.BOX2 else UiWindowManager.Kind.WINDOW
+	if kind == BoxKind.BOX2:
+		return UiWindowManager.Kind.DIALOG
+	return UiWindowManager.Kind.WINDOW
 
 
 ## 开本级时旧窗层的去向，由本窗场景里的 `keep_previous` 声明。
 func window_previous() -> int:
-	return UiWindowManager.Previous.KEEP_HIDDEN if keep_previous else UiWindowManager.Previous.DISMISS
+	if keep_previous:
+		return UiWindowManager.Previous.KEEP_HIDDEN
+	return UiWindowManager.Previous.DISMISS
 
 
 ## 自己状态变了就向管理器同步一次；窗口不把栈的规则写在页面里。
@@ -223,7 +234,9 @@ func _sync_membership() -> void:
 ## 只要还有窗口／确认框在显示，这个查询就为真；野外据此冻结地图。
 static func any_open() -> bool:
 	var manager := _window_manager()
-	return bool(manager.call("any_open")) if manager != null else false
+	if manager != null:
+		return bool(manager.call("any_open"))
+	return false
 
 
 ## 开窗：只播开合动画。入栈／出栈由窗口自己根据相位与可见性同步，背景层由管理器挂，
@@ -242,7 +255,10 @@ func set_footer_visible(slot: FooterSlot, value: bool) -> void:
 
 
 func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
-	_footer(slot).mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
+	var filter := Control.MOUSE_FILTER_IGNORE
+	if value:
+		filter = Control.MOUSE_FILTER_STOP
+	_footer(slot).mouse_filter = filter
 
 
 ## 快捷键只作用于稳态窗口的可见页脚，不在开合动画中触发页面动作。
@@ -334,9 +350,15 @@ func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasIt
 			$AnimationPlayer.stop(true)
 			phase = state
 			_sync_phase_visibility()
-	var alpha := _sine_alpha(transition_alpha) if is_transitioning() else \
-		WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0
-	set_chrome_alpha(alpha if apply_alpha else 1.0)
+	var alpha := 1.0
+	if is_transitioning():
+		alpha = _sine_alpha(transition_alpha)
+	elif phase in WindowGeometry.FADED_PHASES:
+		alpha = WindowGeometry.FADED_ALPHA
+	var chrome_alpha := 1.0
+	if apply_alpha:
+		chrome_alpha = alpha
+	set_chrome_alpha(chrome_alpha)
 	return alpha
 
 
@@ -368,7 +390,9 @@ func set_title_icon(texture: Texture2D) -> void:
 func set_content(node: CanvasItem) -> void:
 	if node.get_parent() != $Content:
 		var original_position := (get_global_transform().affine_inverse() * node.get_global_transform()).origin
-		var original_size: Vector2 = node.size if node is Control else Vector2.ZERO
+		var original_size := Vector2.ZERO
+		if node is Control:
+			original_size = node.size
 		node.reparent($Content, false)
 		if not content_follows_window:
 			if node is Control:
@@ -476,7 +500,10 @@ func _sync_phase_visibility() -> void:
 	$Bounds/Body.visible = body
 	$Bounds/Footer.visible = body
 	$Bounds/Interior.visible = body
-	set_chrome_alpha(WindowGeometry.FADED_ALPHA if phase in WindowGeometry.FADED_PHASES else 1.0)
+	var chrome_alpha := 1.0
+	if phase in WindowGeometry.FADED_PHASES:
+		chrome_alpha = WindowGeometry.FADED_ALPHA
+	set_chrome_alpha(chrome_alpha)
 
 
 func _apply_geometry() -> void:
@@ -489,7 +516,10 @@ func _apply_rect(rect: Rect2) -> void:
 	$Bounds.size = rect.size
 	$Content.position = rect.position
 	$Content.size = rect.size
-	$Content.clip_inset = BOX2_BORDER_WIDTH if kind == BoxKind.BOX2 else 0.0
+	var clip_inset := 0.0
+	if kind == BoxKind.BOX2:
+		clip_inset = BOX2_BORDER_WIDTH
+	$Content.clip_inset = clip_inset
 	$Content.queue_redraw()
 	if kind == BoxKind.BOX2:
 		_apply_box2_chrome()

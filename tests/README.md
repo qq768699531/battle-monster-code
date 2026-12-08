@@ -2,11 +2,35 @@
 
 GUT 9.7.1（`addons/gut`，MIT）＋ `tests/unit/` 下的用例，从旧仓库 `BattleMonster/game/tests` 迁回。
 
+## 控制流检查
+
+`python tools\check_control_flow.py --summary` 使用 `gdtoolkit` 4.5.0、Python 3.11+
+及 PowerShell 7 (`pwsh`) 的语法树检查 Git 跟踪及未忽略的 GDScript、Python、PowerShell
+文件，并用 GLSL 语法树检查 shader；先用 `python -m pip install -r
+tools\requirements-control-flow.txt` 安装 Python 依赖。有违规时返回 1，解析失败返回 2。
+可省略 `--summary` 查看位置，或在命令末尾指定文件。检查器自身的测试：
+`python -m unittest discover -s tools -p test_check_control_flow.py`。
+
+函数体本身不计层；每层 `if`／`elif`／`else`、`for`、`while` 和 `match` 控制结构计一层，
+同级分支不叠加，匿名函数重新计数。Python 的 `try`／`except`／`else`／`finally` 算一层；
+上下文管理器和推导式不算控制流语句。每条嵌套诊断标出首次超过三层的结构，
+不重复报告其内更深结构。条件表达式在函数内外均禁止。
+
+PowerShell 的 `try`／`catch`／`finally`、`trap`、`switch` 和循环分别算一层，脚本块
+表达式重新计数。shader 的 `if`／`else if`、`for`、`while`、`do` 和 `switch` 算一层；
+先剔除注释和字符串扫描 `?`，并去除单行 uniform 提示后用 GLSL 语法树检查嵌套，
+无法解析的 Godot 方言显式报错，不视为合规。
+
+CMD／BAT 仅接受简单的 PowerShell 启动器语法（注释、关闭回显、`setlocal`、
+调用脚本并返回退出码）；其他批处理语法以解析失败退出，不视为合规。它不是通用批处理解析器。
+`addons/` 等被忽略的第三方代码和生成产物不属于上述扫描范围。
+
 ## 跑法
 
 ```powershell
 .\tests\run_tests.ps1                                    # 全部用例（跑全量前先看「预算」与「结束策略」）
 .\tests\run_tests.ps1 -Tests test_story,test_battle      # 只跑指定文件
+.\tests\run_tests.ps1 -Tests test_story -TestName test_event_step_state # 筛选单个文件中的用例名
 .\tests\run_tests.ps1 -List                              # 只列用例文件名
 .\tests\run_tests.ps1 -Full                              # 打印 GUT 全量输出
 ```

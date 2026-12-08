@@ -7,25 +7,10 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
-
-
-class FixtureItemText:
-	func text_message(source: String, key: String) -> String:
-		return "%s:%s" % [source, key]
-
-
-func test_item_name_uses_the_record_source() -> void:
-	var record := ItemDefinition.new()
-	var assets := FixtureItemText.new()
-	record.name_record = "item_skill.42"
-	assert_eq(ItemText.display_name(assets, record), "common/item_skill.dat:item_skill.42")
-	record.name_record = "item_basic.3"
-	assert_eq(ItemText.display_name(assets, record), "common/item_basic.dat:item_basic.3")
 
 
 func _item(group: int, index: int) -> Dictionary:
@@ -218,8 +203,11 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	page._accept(1)
 	assert_eq(progress.inventory["7008"], 1, "关窗期间重复确认不会再次丢弃")
 	var selected_index: int = menu.selected_item_index
-	menu._pages.items._on_item_focused(0 if selected_index != 0 else 1)
-	menu._pages.items._on_item_activated(0 if selected_index != 0 else 1)
+	var other_index := 0
+	if selected_index == 0:
+		other_index = 1
+	menu._pages.items._on_item_focused(other_index)
+	menu._pages.items._on_item_activated(other_index)
 	menu.press("Enter")
 	assert_true(menu.item_discard_open, "关窗动画期间仍锁定丢弃状态")
 	assert_eq(menu.selected_item_index, selected_index, "关窗时不能穿透操作物品栏")
@@ -257,11 +245,15 @@ func test_level_supplements_catalog_and_replay() -> void:
 		assert_not_null(AssetCatalog.item_icon(catalog.item(id).icon), "新增图标可加载")
 		assert_eq(AssetCatalog.item_icon(catalog.item(id).icon).get_size(),
 			AssetCatalog.item_icon(catalog.item(7018).icon).get_size(), "与原爱之补充的消息图标尺寸一致")
-		assert_eq(ItemText.display_name(AssetCatalog, catalog.item(id)),
-			"橙色爱之补充" if id == 7024 else "紫色爱之补充", "道具显示名称可解析")
+		var expected_name := "紫色爱之补充"
+		var expected_explanation := "选择一只精灵，获得升至下一等级所需的经验值。"
+		if id == 7024:
+			expected_name = "橙色爱之补充"
+			expected_explanation = "主人公获得升至下一等级所需的经验值。"
+		assert_eq(AssetCatalog.text_message("common/item_basic.dat", catalog.item(id).name_record),
+			expected_name, "道具显示名称可解析")
 		assert_eq(Menu.native_item_explanation(Menu.item_row(catalog.item(id)), Callable()),
-			"主人公获得升至下一等级所需的经验值。" if id == 7024 else \
-			"选择一只精灵，获得升至下一等级所需的经验值。", "说明表明获得升级所需经验")
+			expected_explanation, "说明表明获得升级所需经验")
 		assert_true(offers.any(func(offer: Dictionary) -> bool:
 			return offer.id == id and offer.cash_price == 1000), "NET 货架出售该道具")
 	var hero_before: Dictionary = live.duplicate(true)
@@ -317,7 +309,7 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 		assert_eq(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, id - 7000)), id == 7027)
 		assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, id - 7000)).error,
 			ItemEffect.item_text("menu_only"), "战斗中不可使用")
-		assert_eq(ItemText.display_name(AssetCatalog, item), names[id - 7026])
+		assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), names[id - 7026])
 		assert_false(Menu.native_item_explanation(Menu.item_row(item), Callable()).is_empty())
 		assert_true(Menu.native_network_offers().any(func(offer: Dictionary) -> bool:
 			return offer.id == id and offer.cash_price == 1000))
@@ -330,14 +322,9 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 			assert_true(color.r < 0.2 and color.g > 0.7 and color.b > 0.7, "青色图标")
 		else:
 			assert_true(color.b > 0.7 and color.r < 0.3 and color.g < 0.6, "蓝色图标")
-		var same_alpha := true
-		for y in range(original.get_height()):
-			for x in range(original.get_width()):
-				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
-					same_alpha = false
-		assert_true(same_alpha, "图标轮廓与原补充剂一致")
+		assert_true(_same_alpha(icon, original), "图标轮廓与原补充剂一致")
 		var before: Dictionary = progress.duplicate(true)
-		var target := 0 if id == 7027 else -1
+		var target := _supplement_target(id)
 		assert_true(Menu.use_item(progress, catalog, id, target).consumed)
 		assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
 			{"kind": "use", "item_id": id, "member": target}), progress, "效果必须可重放")
@@ -359,7 +346,7 @@ func test_growth_supplements_reject_unavailable_and_capped_targets() -> void:
 	progress.parameter.development.growth[2] = 99
 	var before: Dictionary = progress.duplicate(true)
 	for id in [7026, 7027, 7028]:
-		var target := 0 if id == 7027 else -1
+		var target := _supplement_target(id)
 		assert_false(Menu.use_item(progress, catalog, id, target).ok, "达到上限不可使用")
 	assert_eq(progress, before, "达到上限不消耗道具或改变进度")
 	progress.parameter.preferredMastery = -1
@@ -384,7 +371,7 @@ func test_growth_supplements_reach_the_last_level() -> void:
 	assert_false(Menu.use_item(progress, catalog, 7028, 0).ok, "蓝色不能用于精灵")
 	assert_eq(progress, before, "错误目标不消耗道具")
 	for id in [7026, 7027, 7028]:
-		assert_true(Menu.use_item(progress, catalog, id, 0 if id == 7027 else -1).consumed)
+		assert_true(Menu.use_item(progress, catalog, id, _supplement_target(id)).consumed)
 	assert_eq([progress.guildCode, progress.monsters[0].brainCurrent,
 		progress.parameter.development.growth[2], progress.parameter.development.masteryExperience[2]],
 		[1, 99, 99, 0], "可以提升到各自的最高等级")
@@ -413,7 +400,7 @@ func test_talent_book_assigns_and_replays() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var item: ItemDefinition = catalog.item(7029)
 	var row := Menu.item_row(item)
-	assert_eq(ItemText.display_name(AssetCatalog, item), "天赋的咒语书")
+	assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), "天赋的咒语书")
 	assert_true(ItemEffect.supports(row) and ItemEffect.needs_target(row))
 	assert_eq(ItemEffect.apply({}, row).error, ItemEffect.item_text("menu_only"))
 	assert_false(Menu.native_item_explanation(row, Callable()).is_empty())
@@ -670,7 +657,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	assert_eq(detail_slot.learned_level, 1, "精灵详情页也显示合成后的技能等级")
 	var skill_name_key: String = catalog.item(4001).result_name_record
 	assert_true(detail.monster.get_node("Skills/Description").text.contains(
-		AssetCatalog.text_message(ItemText.text_source(skill_name_key), skill_name_key)),
+		AssetCatalog.text_message("common/item_skill.dat", skill_name_key)),
 		"选中被动技能时显示技能名称")
 	var skill_line: Dictionary = detail.monster.get_node("Skills/Description").line
 	assert_false(skill_line.text.contains("#C"), "技能描述不显示颜色控制码")
@@ -682,7 +669,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	assert_false(progress.inventory.has("4001"), "成功合成后消耗最后一本技能书")
 	assert_true(menu.item_target_open, "合成后保留精灵选择窗")
 	var definition: ItemDefinition = catalog.item(4001)
-	var skill_name := AssetCatalog.text_message(ItemText.text_source(definition.result_name_record),
+	var skill_name := AssetCatalog.text_message("common/item_skill.dat",
 		definition.result_name_record)
 	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DONE) % [
 		MessageStack.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
@@ -788,12 +775,21 @@ func test_level_icons_match_original_item_shape() -> void:
 	for id in [7024, 7025]:
 		var icon: Image = AssetCatalog.item_icon(catalog.item(id).icon).get_image()
 		assert_eq(icon.get_size(), original.get_size(), "与原道具图标尺寸一致")
-		var same_alpha := true
-		for y in range(original.get_height()):
-			for x in range(original.get_width()):
-				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
-					same_alpha = false
-		assert_true(same_alpha, "与原道具图标的透明轮廓一致")
+		assert_true(_same_alpha(icon, original), "与原道具图标的透明轮廓一致")
+
+
+func _same_alpha(icon: Image, original: Image) -> bool:
+	for y in range(original.get_height()):
+		for x in range(original.get_width()):
+			if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
+				return false
+	return true
+
+
+func _supplement_target(id: int) -> int:
+	if id == 7027:
+		return 0
+	return -1
 
 
 func test_green_supplement_icon_is_green() -> void:
@@ -961,7 +957,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var book: ItemDefinition = catalog.item(book_id)
 		var expected_text := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
 			MessageStack.ITEM_GRADE_COLORS[index - 13],
-			ItemText.display_name(AssetCatalog, book), 1]
+			AssetCatalog.text_message("common/item_skill.dat", book.name_record), 1]
 		assert_eq(stack.last, [[book.icon, expected_text]],
 			"消息包含实际入包技能书的名称、数量、图标与品级色")
 

@@ -79,7 +79,10 @@ func _control_hosts() -> Array[Node]:
 func _apply_filters(enabled: bool) -> void:
 	for control: Control in _controls():
 		var clickable := enabled and not _is_pad_arrow(control)
-		control.mouse_filter = Control.MOUSE_FILTER_STOP if clickable else Control.MOUSE_FILTER_IGNORE
+		var filter := Control.MOUSE_FILTER_IGNORE
+		if clickable:
+			filter = Control.MOUSE_FILTER_STOP
+		control.mouse_filter = filter
 
 
 func _is_pad_arrow(control: Control) -> bool:
@@ -192,8 +195,12 @@ func key_at(control: Control, local_point: Vector2) -> int:
 		var pad := $Pad as Control
 		var offset: Vector2 = local_point - pad.size * 0.5
 		if absf(offset.x) < absf(offset.y):
-			return TouchCode.Pad.UP if offset.y < 0 else TouchCode.Pad.DOWN
-		return TouchCode.Pad.LEFT if offset.x < 0 else TouchCode.Pad.RIGHT
+			if offset.y < 0:
+				return TouchCode.Pad.UP
+			return TouchCode.Pad.DOWN
+		if offset.x < 0:
+			return TouchCode.Pad.LEFT
+		return TouchCode.Pad.RIGHT
 	return int(control.get("key"))
 
 
@@ -262,7 +269,9 @@ func _hold(control: Control, key: int) -> void:
 
 ## 要点亮哪一颗：方向键的响应区在 `Pad` 上，按住的键是方向时反过来找对应的那颗箭头。
 func _lit_control() -> Control:
-	return _arrow_for(_pressed_key) if DIRECTIONS.has(_pressed_key) else _pressed_control
+	if DIRECTIONS.has(_pressed_key):
+		return _arrow_for(_pressed_key)
+	return _pressed_control
 
 
 func _arrow_for(key: int) -> Control:
@@ -275,14 +284,18 @@ func _arrow_for(key: int) -> Control:
 static func field_style(map_group: int, game_mode: int = 12) -> int:
 	if map_group == 6:
 		return Style.FIELD_GUILD
-	return Style.FIELD_TOWN if game_mode in [25, 26] else Style.FIELD_WILD
+	if game_mode in [25, 26]:
+		return Style.FIELD_TOWN
+	return Style.FIELD_WILD
 
 
 func present(style: int, pressed_key: int) -> void:
 	if style != _style:
 		_style = style
 		_rebuild()
-	held_key = pressed_key if pressed_key != 0 else _pressed_key
+	held_key = _pressed_key
+	if pressed_key != 0:
+		held_key = pressed_key
 	var lit := _lit_control()
 	for button: Dictionary in _buttons:
 		# 按下态只认「手指下那颗控件」：MENU 与 CLR 共用 -16，按键码点亮会把两颗一起点亮。

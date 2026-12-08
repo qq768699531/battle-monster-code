@@ -93,13 +93,15 @@ func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 		layout_paint.network_battle_button_rects = _battle_zone.button_rects()
 	var result := NetworkView.network_regions(layout_paint)
 	for region: Dictionary in result:
-		if region.get("footer", false):
-			if _slots != null and _slots.visible:
-				region.merge(UI._region(region.key, _slots.footer_rect(region.key)), true)
-			else:
-				var slot := WindowTransition.FooterSlot.LEFT if region.key == TouchCode.Key.OK \
-					else WindowTransition.FooterSlot.RIGHT
-				region.merge(UI._region(region.key, $Frame.footer_rect(slot)), true)
+		if not region.get("footer", false):
+			continue
+		if _slots != null and _slots.visible:
+			region.merge(UI._region(region.key, _slots.footer_rect(region.key)), true)
+		else:
+			var slot: int = WindowTransition.FooterSlot.RIGHT
+			if region.key == TouchCode.Key.OK:
+				slot = WindowTransition.FooterSlot.LEFT
+			region.merge(UI._region(region.key, $Frame.footer_rect(slot)), true)
 	return result
 
 
@@ -156,12 +158,18 @@ func present(paint: Dictionary) -> void:
 		not paint.get("network_detail", false))))
 	if not visible:
 		return
-	var panel := UI.control_rect($MenuGeometry) if network and paint.get("network_menu_open", false) and \
-		not paint.get("network_battle_zone", false) else _frame_rect
+	var panel := _frame_rect
+	if network and paint.get("network_menu_open", false) and not paint.get("network_battle_zone", false):
+		panel = UI.control_rect($MenuGeometry)
 	$Frame.window_size = Vector2i(panel.size)
 	modulate.a = $Frame.present_player_phase(state, false, self)
 	var rect: Rect2 = $Frame.window_rect()
-	$Frame.set_title(_text(Msg.Id.NETWORK_BATTLE_ZONE) if paint.get("network_battle_zone", false) else paint.notice.title)
+	var title: String
+	if paint.get("network_battle_zone", false):
+		title = _text(Msg.Id.NETWORK_BATTLE_ZONE)
+	else:
+		title = paint.notice.title
+	$Frame.set_title(title)
 	var content_visible := true
 	var show_network: bool = network and (paint.get("network_menu_open", false) or
 		paint.get("network_detail", false))

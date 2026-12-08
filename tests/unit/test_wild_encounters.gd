@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
+const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
@@ -57,8 +58,58 @@ func test_legacy_suite() -> void:
 		is_equal_approx(monster.x * 16, 256), "nearby monster alerts and pursues at 4px/50ms")
 
 
+func test_bind_keeps_spawn_homes_and_unique_actor_ids() -> void:
+	var actors := [
+		{"id": 10024, "species": 24, "x": 1, "y": 2},
+		{"id": 10024, "species": 24, "x": 3, "y": 4},
+	]
+	var spawns := [{"tile_x": 5, "tile_y": 6}, {"tile_x": 7, "tile_y": 8}]
+	Wild.bind(actors, spawns, AssetCatalog)
+	assert_eq([actors[0].wild.home, actors[1].wild.home], [Vector2(80, 96), Vector2(112, 128)])
+	assert_ne(actors[0].id, actors[1].id)
+
+
+func test_wild_skill_rarity_boundaries() -> void:
+	var books := WildSkillTables.new()
+	books.books = [[[10], [20], [30]]]
+	for rarity in [79, 80, 94, 95]:
+		var rolls := [rarity, 0]
+		var roll := func(_limit: int) -> int: return rolls.pop_front()
+		var expected := 20
+		if rarity < 80:
+			expected = 10
+		elif rarity >= 95:
+			expected = 30
+		assert_eq(Wild._roll_skill(books, 0, roll), expected)
+		assert_true(rolls.is_empty())
+
+
+func test_wild_skill_table_validation_rejects_invalid_ids() -> void:
+	var tables := WildSkillTables.new()
+	tables.books = [[[0], [1], [2]], [[0], [1], [2]], [[0], [1], [2]], [[0], [1], [2]]]
+	assert_eq(tables.validation_error(), "")
+	for invalid: Variant in [-1, ItemKind.ID_SCALE, "1"]:
+		tables.books[3][2] = [invalid]
+		assert_eq(tables.validation_error(), "野怪技能编号无效")
+
+
 ## 原生 `Map_mifLOAD` 的动态池（97–121 号图）：按玩家等级取权重行，
 ## 每一档稀有度随机取一只该稀有度的物种。
+func test_dynamic_level_boundaries_without_battle() -> void:
+	var catalog: GameplayData = Fixtures.data({
+		"encounters": {
+			97: {"mode": "native-dynamic-unimplemented", "world_level": 0},
+			1: {"world_level": 40},
+		},
+	})
+	var dynamic: EncounterDefinition = catalog.encounter(97)
+	var fixed: EncounterDefinition = catalog.encounter(1)
+	assert_eq(EncounterRules.resolved_world_level(dynamic, 25), 25)
+	assert_eq(EncounterRules.resolved_world_level(fixed, 25), 40)
+	assert_eq(EncounterRules.dynamic_monster_level(dynamic, 0), 5)
+	assert_eq(EncounterRules.dynamic_monster_level(dynamic, 100), 85)
+
+
 func test_dynamic_pool() -> void:
 	var catalog: GameplayData = Fixtures.data({
 		"monsters": [

@@ -29,6 +29,10 @@ func present(entry: Dictionary, selected: bool) -> void:
 	var result: String = entry.get("result", "")
 	var mode: String = entry.get("mode", "")
 	var record_values: Array[String] = [values[0], clock, values[2], ""]
-	_row.present_result(record_values, date,
-		friendly_icon if mode == "friendly" else ranked_icon,
-		loss_icon if result == "loss" else null, selected)
+	var mode_icon := ranked_icon
+	if mode == "friendly":
+		mode_icon = friendly_icon
+	var outcome_icon: Texture2D = null
+	if result == "loss":
+		outcome_icon = loss_icon
+	_row.present_result(record_values, date, mode_icon, outcome_icon, selected)

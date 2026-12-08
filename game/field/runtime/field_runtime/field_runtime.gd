@@ -561,7 +561,7 @@ func _advance_exp_bonus(delta: float) -> void:
 	if elapsed <= 0:
 		return
 	_exp_bonus_ms_remainder -= elapsed
-	parameter[Story.EXP_BONUS_KEY] = 0 if elapsed >= remaining else remaining - elapsed
+	parameter[Story.EXP_BONUS_KEY] = maxi(0, remaining - elapsed)
 	if menu_open and menu_view != null:
 		menu_view.sync_exp_bonus_remaining(int(parameter[Story.EXP_BONUS_KEY]))
 
@@ -645,7 +645,9 @@ func advance(delta: float) -> void:
 		if not _drain_effects():
 			return
 		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
-		var remaining := 0.0 if objects_paused else _advance_motions(delta)
+		var remaining := 0.0
+		if not objects_paused:
+			remaining = _advance_motions(delta)
 		if not _drain_effects():
 			return
 		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
@@ -807,6 +809,88 @@ func _encounter_finished() -> void:
 
 ## 消费 Story 产出的场景效果（Evt_* 指令的结果），逐个落到视图上。
 ## 事件推进后的效果按顺序套用。
+func _apply_map_effect(effect: Dictionary) -> bool:
+	# 换图先取消移动；重置镜头避免缓动期间显示新地图外的黑底。
+	var switched: bool = _shown_map_id != int(effect.mapId)
+	for id: int in _motions:
+		story.cancel_move(id)
+	_motions.clear()
+	# BattleMap.setup 同时需要 info 与 terrain，因此传完整载荷。
+	if not _map_view.render_map(effect.map, _assets):
+		push_error("地图无法显示：%s" % _map_view.last_error)
+		_clear_walk_input()
+		return false
+	_shown_map_id = int(effect.mapId)
+	_camera.reset()
+	if switched:
+		_map_name_source = MapNameView.Source.WARP
+	_minimap.set_map(effect.map)
+	_followers.clear()
+	# FieldCanvas_load 的 Map_summonLOAD/CREATE 在地图加载时重建被清除的跟随对象。
+	_summons_removed = false
+	_harvest = {}
+	_walk_tile = Vector2i(-1, -1)
+	if _actors.set_map_objects(effect.map.info, story.event_map_objects(),
+			_map_object_state(int(effect.map.get("id", -1)))):
+		_sync_actors()
+		return true
+	push_error("地图物件绘制失败，请查看资源错误。")
+	_clear_walk_input()
+	return false
+
+
+func _apply_move_effect(effect: Dictionary) -> bool:
+	var actor: Dictionary = _actor(int(effect.actor.id))
+	if actor.is_empty():
+		story.fail_effect(effect.id, "移动角色不存在")
+		push_error("原场景效果失败：移动角色不存在。")
+		_clear_walk_input()
+		return false
+	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
+	for motion_id: int in _motions.keys():
+		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
+			story.cancel_move(motion_id)
+			_motions.erase(motion_id)
+	_motions[int(effect.id)] = {"actor": actor,
+		"destination": effect.destination, "follow": effect.follow}
+	# p[2] > 0 锁定镜头目标，持续到下一次 Evt_camSET 或事件链结束。
+	if bool(effect.follow):
+		_camera.actor_id = int(actor.id)
+	return true
+
+
+func _apply_mastery_effect(effect: Dictionary) -> bool:
+	mastery = effect
+	_mastery_stage = int(effect.get("stage", Story.MasteryStage.MASTERY))
+	if _mastery_stage == Story.MasteryStage.STARTER:
+		# GameCanvas_SetNext 切换到自己播放开窗动画的二级页。
+		_mastery_view.clear()
+		var catalog := _gameplay_catalog()
+		if catalog == null or not _present_starter(effect, catalog):
+			mastery = {}
+			_clear_mastery_pages()
+			push_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
+			_clear_walk_input()
+			return false
+	elif not _mastery_view.present(_mastery_names(effect.species)):
+		mastery = {}
+		_clear_mastery_pages()
+		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
+		_clear_walk_input()
+		return false
+	return true
+
+
+func _apply_map_filter(effect: Dictionary) -> void:
+	if _world_filter == null:
+		return
+	_world_filter.set_shader_parameter("mode", int(effect.mode))
+	if int(effect.mode) != 0:
+		_world_view.material = _world_filter
+	else:
+		_world_view.material = null
+
+
 func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
 	for effect: Dictionary in story.take_effects():
@@ -814,38 +898,8 @@ func _drain_effects() -> bool:
 			break
 		match effect.kind:
 			"map":
-				# 换图：清掉未完成的脚本移动，重画地块、小地图与动态物件。
-				# 换图后镜头必须立刻落到新地图的合法中心：旧地图如果在边缘，旧镜头
-				# 对着新地图会是越界位置，逐帧缓动期间就会把地图外的黑底露出来。
-				var switched: bool = _shown_map_id != int(effect.mapId)
-				for id: int in _motions:
-					story.cancel_move(id)
-				_motions.clear()
-				# 载荷要整个传进去：`BattleMap.setup()` 同时要 `info` 与 `terrain`，
-				# 只给 `info` 会被当成“Map rules rejected the payload”。
-				if not _map_view.render_map(effect.map, _assets):
-					push_error("地图无法显示：%s" % _map_view.last_error)
-					_clear_walk_input()
+				if not _apply_map_effect(effect):
 					return false
-				else:
-					_shown_map_id = int(effect.mapId)
-					_camera.reset()
-					if switched:
-						_map_name_source = MapNameView.Source.WARP
-					_minimap.set_map(effect.map)
-					_followers.clear()
-					# 地图加载就是原生 `FieldCanvas_load:146-147` 的 `Map_summonLOAD/CREATE`，
-					# 之前被 `Op.CLEAR_ACTORS` 销毁的跟随对象在这里重建。
-					_summons_removed = false
-					_harvest = {}
-					_walk_tile = Vector2i(-1, -1)
-					if _actors.set_map_objects(effect.map.info, story.event_map_objects(),
-							_map_object_state(int(effect.map.get("id", -1)))):
-						_sync_actors()
-					else:
-						push_error("地图物件绘制失败，请查看资源错误。")
-						_clear_walk_input()
-						return false
 			"map-name":
 				_map_name_view.present(effect.text, _map_name_source)
 				_map_name_source = MapNameView.Source.STORY
@@ -872,25 +926,8 @@ func _drain_effects() -> bool:
 				# 到位那一刻才置 `+32`，由宿主完成剧情等待。
 				_camera.begin_pan(_point(effect.position), int(effect.id), int(effect.mode))
 			"move":
-				var actor: Dictionary = _actor(int(effect.actor.id))
-				if actor.is_empty():
-					story.fail_effect(effect.id, "移动角色不存在")
-					push_error("原场景效果失败：移动角色不存在。")
-					_clear_walk_input()
+				if not _apply_move_effect(effect):
 					return false
-				else:
-					# 原生一个对象只有一份 start/dest（新的 `Object_objARRIVE` 直接覆盖旧的），
-					# 先把同一演员的上一段移动取消，避免两个目的地同时生效、互相对拉。
-					for motion_id: int in _motions.keys():
-						if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
-							story.cancel_move(motion_id)
-							_motions.erase(motion_id)
-					_motions[int(effect.id)] = {"actor": actor,
-						"destination": effect.destination, "follow": effect.follow}
-					# `p[2] > 0`：原版把移动对象本身锁成镜头目标（`+6`），相机跟着它走；
-					# 这条锁会持续到下一次 `Evt_camSET`／事件链结束，不是只跟一段。
-					if bool(effect.follow):
-						_camera.actor_id = int(actor.id)
 			"dialogue":
 				dialogue = effect
 				dialogue_index = 0
@@ -902,28 +939,10 @@ func _drain_effects() -> bool:
 					_clear_walk_input()
 					return false
 			"mastery-select":
-				mastery = effect
-				_mastery_stage = int(effect.get("stage", Story.MasteryStage.MASTERY))
-				if _mastery_stage == Story.MasteryStage.STARTER:
-					# 原生状态 15 → 16 是 `GameCanvas_SetNext`：上一页不再画，二级页自己播开窗动画。
-					_mastery_view.clear()
-					var catalog := _gameplay_catalog()
-					if catalog == null or not _present_starter(effect, catalog):
-						mastery = {}
-						_clear_mastery_pages()
-						push_error("原初始精灵页无法显示：缺少原物种或游戏数值表。")
-						_clear_walk_input()
-						return false
-				elif not _mastery_view.present(_mastery_names(effect.species)):
-					mastery = {}
-					_clear_mastery_pages()
-					push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
-					_clear_walk_input()
+				if not _apply_mastery_effect(effect):
 					return false
 			"map-filter":
-				if _world_filter != null:
-					_world_filter.set_shader_parameter("mode", int(effect.mode))
-					_world_view.material = _world_filter if int(effect.mode) != 0 else null
+				_apply_map_filter(effect)
 			"map-effect":
 				if _map_effect.present(effect):
 					_on_map_effect_settled(int(effect.id))
@@ -1081,7 +1100,9 @@ func _position_camera(delta: float = 0.0) -> void:
 	var dimensions := Vector2(_map_view.map_size_tiles) * TILE
 	var idle: bool = not story.running and int(story.progress.cursor) == 0 and \
 		story._pending.is_empty() and story._motions.is_empty()
-	var locked := _actor(_camera.actor_id) if not idle and _camera.actor_id >= 0 else {}
+	var locked := {}
+	if not idle and _camera.actor_id >= 0:
+		locked = _actor(_camera.actor_id)
 	_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
 	_complete_camera_pan()
 	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
@@ -1101,7 +1122,9 @@ func _complete_camera_pan() -> void:
 
 
 func _advance_motions(delta: float) -> float:
-	var remaining := delta if _motions.is_empty() else 0.0
+	var remaining := 0.0
+	if _motions.is_empty():
+		remaining = delta
 	for id: int in _motions.keys():
 		var motion: Dictionary = _motions[id]
 		var actor: Dictionary = motion.actor
@@ -1115,7 +1138,9 @@ func _advance_motions(delta: float) -> float:
 			continue
 		var current := Vector2(actor.x, actor.y)
 		var destination := Vector2(motion.destination.x, motion.destination.y)
-		var speed := SCRIPT_HERO_SPEED if int(actor.id) == 0 else SCRIPT_OTHER_SPEED
+		var speed := SCRIPT_OTHER_SPEED
+		if int(actor.id) == 0:
+			speed = SCRIPT_HERO_SPEED
 		var next := current.move_toward(destination, speed * delta)
 		actor.x = next.x
 		actor.y = next.y
@@ -1190,8 +1215,9 @@ func _field_touch_style(allow_service: bool = false) -> int:
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
 	# 页按钮。OK 确认、CLR 关闭，和 `Menu_win_Box_DrawKeyInfo` 的窗口态一致。
 	if allow_service and service_open():
-		return TouchView.Style.PAD_KEYS if _service_direction_pad_enabled else \
-			TouchView.Mask.OK | TouchView.Mask.BACK
+		if _service_direction_pad_enabled:
+			return TouchView.Style.PAD_KEYS
+		return TouchView.Mask.OK | TouchView.Mask.BACK
 	return TouchView.field_style(int(story.map.info.map_group))
 
 
@@ -1209,7 +1235,9 @@ func _service_key_name(key: int) -> String:
 		return "ArrowLeft"
 	if direction.x > 0:
 		return "ArrowRight"
-	return "ArrowUp" if direction.y < 0 else "ArrowDown"
+	if direction.y < 0:
+		return "ArrowUp"
+	return "ArrowDown"
 
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
@@ -1386,8 +1414,10 @@ func _apply_walk_top() -> void:
 		return
 	if _walk_stick.direction != Vector2.ZERO:
 		var direction := _walk_stick.direction
-		_walk_direction = Vector2i(int(signf(direction.x)), 0) if absf(direction.x) >= absf(direction.y) \
-			else Vector2i(0, int(signf(direction.y)))
+		if absf(direction.x) >= absf(direction.y):
+			_walk_direction = Vector2i(int(signf(direction.x)), 0)
+		else:
+			_walk_direction = Vector2i(0, int(signf(direction.y)))
 		if _walk_slide_direction != Vector2i.ZERO:
 			_face(_walk_slide_direction)
 		else:
@@ -1395,7 +1425,9 @@ func _apply_walk_top() -> void:
 	else:
 		_walk_direction = _walk_stack.back()
 		_face(_walk_direction)
-	hero.action = FieldAction.Hero.RUN if _manual_running() else FieldAction.Hero.WALK
+	hero.action = FieldAction.Hero.WALK
+	if _manual_running():
+		hero.action = FieldAction.Hero.RUN
 	hero.erase("animationEndMode")
 	_sync_actors()
 
@@ -1436,17 +1468,23 @@ func _face_pixel(actor: Dictionary, pixel: Vector2) -> void:
 	var center := Vector2(float(actor.x), float(actor.y)) * TILE + Vector2(8, 8)
 	var dx := pixel.x - center.x
 	var dy := pixel.y - center.y
+	var horizontal := FieldAction.Facing.RIGHT
+	if dx < 0.0:
+		horizontal = FieldAction.Facing.LEFT
+	var vertical := FieldAction.Facing.DOWN
+	if dy < 0.0:
+		vertical = FieldAction.Facing.UP
 	var facings: Array[int] = []
 	if absf(dx) < absf(dy):
 		if dx != 0.0:
-			facings.append(FieldAction.Facing.LEFT if dx < 0.0 else FieldAction.Facing.RIGHT)
+			facings.append(horizontal)
 		if dy != 0.0:
-			facings.append(FieldAction.Facing.UP if dy < 0.0 else FieldAction.Facing.DOWN)
+			facings.append(vertical)
 	else:
 		if dy != 0.0:
-			facings.append(FieldAction.Facing.UP if dy < 0.0 else FieldAction.Facing.DOWN)
+			facings.append(vertical)
 		if dx != 0.0:
-			facings.append(FieldAction.Facing.LEFT if dx < 0.0 else FieldAction.Facing.RIGHT)
+			facings.append(horizontal)
 	var flags := int(actor.get("direction", 0))
 	var code := int(actor.get("lastDirection", FieldAction.Facing.DOWN))
 	for facing: int in facings:
@@ -1494,7 +1532,9 @@ func _advance_npc_idle(delta: float) -> void:
 			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty():
 		return
 	_sync_npc_home()
-	var talking := int(dialogue.get("npc_id", -1)) if dialogue.get("ordinary", false) else -1
+	var talking := -1
+	if dialogue.get("ordinary", false):
+		talking = int(dialogue.get("npc_id", -1))
 	var hero := _actor(0)
 	var dimensions := Vector2(_map_view.map_size_tiles) * TILE
 	for actor: Dictionary in story.progress.actors:
@@ -1547,18 +1587,8 @@ func _advance_npc_idle(delta: float) -> void:
 				continue
 		if _npc_movement_gate(id) != 0 and randf() > 0.5:
 			var home: Vector2 = _npc_home.get(id, Vector2(float(actor.x), float(actor.y)))
-			var chosen := Vector2.ZERO
-			var found := false
-			for attempt in range(8):
-				var px := clampf(home.x * TILE + 8.0 +
-					randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.x - 8.0))
-				var py := clampf(home.y * TILE + 8.0 +
-					randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.y - 8.0))
-				if _npc_pixel_free(Vector2(px, py), id):
-					chosen = Vector2(px, py)
-					found = true
-					break
-			if found:
+			var chosen: Variant = _choose_npc_wander(home, dimensions, id)
+			if chosen is Vector2:
 				_face_pixel(actor, chosen)
 				actor.action = 5
 				state["target"] = chosen
@@ -1568,6 +1598,18 @@ func _advance_npc_idle(delta: float) -> void:
 		else:
 			state["wait"] = 0.5 + randf() * 0.5
 		_npc_idle[id] = state
+
+
+func _choose_npc_wander(home: Vector2, dimensions: Vector2, npc_id: int) -> Variant:
+	for attempt in range(8):
+		var px := clampf(home.x * TILE + 8.0 +
+			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.x - 8.0))
+		var py := clampf(home.y * TILE + 8.0 +
+			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.y - 8.0))
+		var point := Vector2(px, py)
+		if _npc_pixel_free(point, npc_id):
+			return point
+	return null
 
 
 ## NPC 的 16×16 脚点碰撞：地形格不可走、或与其它实体（含主角，排除自己）重叠都算挡住。
@@ -1602,9 +1644,22 @@ func _face(direction: Vector2i) -> void:
 	var hero := _actor(0)
 	if hero.is_empty():
 		return
-	hero.lastDirection = FieldAction.Facing.LEFT if direction.x < 0 else FieldAction.Facing.RIGHT if direction.x > 0 else FieldAction.Facing.UP if direction.y < 0 else FieldAction.Facing.DOWN
-	var retained := int(hero.direction) & (FieldAction.VERTICAL_MASK if direction.x != 0 else 3)
-	hero.direction = (retained if retained != 0 else FieldAction.Facing.DOWN if direction.x != 0 else FieldAction.Facing.LEFT) | int(hero.lastDirection)
+	hero.lastDirection = FieldAction.Facing.DOWN
+	if direction.x < 0:
+		hero.lastDirection = FieldAction.Facing.LEFT
+	elif direction.x > 0:
+		hero.lastDirection = FieldAction.Facing.RIGHT
+	elif direction.y < 0:
+		hero.lastDirection = FieldAction.Facing.UP
+	var mask := 3
+	var default_direction := FieldAction.Facing.LEFT
+	if direction.x != 0:
+		mask = FieldAction.VERTICAL_MASK
+		default_direction = FieldAction.Facing.DOWN
+	var retained := int(hero.direction) & mask
+	if retained == 0:
+		retained = default_direction
+	hero.direction = retained | int(hero.lastDirection)
 
 
 func _clear_walk_input() -> void:
@@ -1676,11 +1731,10 @@ func handle_key(event: InputEvent) -> bool:
 					KEY_S: "Capture", KEY_C: "Capture"}[key])
 		elif _field_touch_style() != 0:
 			# 野外左右肩键与战斗／市场对应的左右功能相反，键盘快捷键不变。
-			if event is InputEventJoypadButton:
-				if key == KEY_M:
-					key = KEY_S
-				elif key == KEY_S:
-					key = KEY_M
+			if event is InputEventJoypadButton and key == KEY_M:
+				key = KEY_S
+			elif event is InputEventJoypadButton and key == KEY_S:
+				key = KEY_M
 			match key:
 				KEY_M: _press_field_key(FieldKey.MAP)
 				KEY_S: _press_field_key(TouchCode.Key.HELP)
@@ -1766,20 +1820,11 @@ func interact_npc() -> bool:
 		var doc: Variant = null
 		var icon := _quest_icon_code(npc_id, story.event_step())
 		if icon in [2, 3, 4]:
-			var log: QuestLog = story.quest_log()
-			var table: QuestTable = _quest_table_resource()
-			var quest_id := -1
-			if log != null and table != null:
-				quest_id = log.offered(table, npc_id, _quest_context())
-			if quest_id >= 0:
-				var quest_source := "qst/qst%04d.cht" % quest_id
-				var quest_group := icon - 2
-				var quest_doc: Variant = _dialogue_doc(quest_source)
-				var quest_records: Array = _dialogue_records(quest_doc, quest_group)
-				if not quest_records.is_empty():
-					doc = quest_doc
-					source = quest_source
-					group = quest_group
+			var quest_dialogue := _quest_dialogue(npc_id, icon)
+			if not quest_dialogue.is_empty():
+				doc = quest_dialogue.doc
+				source = quest_dialogue.source
+				group = quest_dialogue.group
 		if doc == null:
 			doc = _dialogue_doc(source)
 			group = 0
@@ -2061,7 +2106,9 @@ func _quest_title(quest_id: int, source := QuestSet.QUEST_SOURCE) -> String:
 	if _assets == null:
 		return ""
 	var payload: String = _assets.text_message(source, quest_id)
-	return payload.split("\t")[0].strip_edges() if payload.contains("\t") else payload.strip_edges()
+	if payload.contains("\t"):
+		return payload.split("\t")[0].strip_edges()
+	return payload.strip_edges()
 
 
 ## 入账：金钱／经验／属性进度由 `QuestReward.apply()` 写，道具走 `Story` 的背包规则。
@@ -2202,8 +2249,9 @@ func _apply_pending_warp() -> void:
 	_pending_warp = {}
 	if story == null:
 		return
-	var loaded: Variant = _resources.call("load_map", target) \
-		if _resources.has_method("load_map") else null
+	var loaded: Variant = null
+	if _resources.has_method("load_map"):
+		loaded = _resources.call("load_map", target)
 	if loaded is Resource:
 		loaded = loaded.get_meta("payload", null)
 	if loaded is Dictionary:
@@ -2295,8 +2343,9 @@ func _open_warp_world() -> bool:
 			not _pending_warp.is_empty() or battle_view != null or \
 			not _encounter.is_empty() or false:
 		return false
-	var data: Variant = _assets.call("load_world_map") \
-		if _assets.has_method("load_world_map") else null
+	var data: Variant = null
+	if _assets.has_method("load_world_map"):
+		data = _assets.call("load_world_map")
 	if data == null:
 		push_error("世界地图节点表缺失；未打开飞艇世界地图。")
 		_refresh()
@@ -2576,8 +2625,9 @@ func _close_guild_quest() -> void:
 func _open_guild_challenge() -> bool:
 	if story == null or _assets == null or guild_challenge_view != null:
 		return false
-	var catalog: Variant = _resources.call("load_gameplay") if _resources != null and \
-		_resources.has_method("load_gameplay") else null
+	var catalog: Variant = null
+	if _resources != null and _resources.has_method("load_gameplay"):
+		catalog = _resources.call("load_gameplay")
 	if catalog == null:
 		push_error("游戏数值表缺失；无法读取公会战对手。")
 		return false
@@ -2613,8 +2663,9 @@ func _close_guild_challenge() -> void:
 func _start_guild_challenge(constructors: Array) -> void:
 	if story == null or _assets == null or not _encounter.is_empty() or battle_view != null:
 		return
-	var catalog: Variant = _resources.call("load_gameplay") if _resources != null and \
-		_resources.has_method("load_gameplay") else null
+	var catalog: Variant = null
+	if _resources != null and _resources.has_method("load_gameplay"):
+		catalog = _resources.call("load_gameplay")
 	if catalog == null:
 		push_error("游戏数值表缺失；无法组建公会战。")
 		return
@@ -2674,20 +2725,39 @@ func _npc_dialogue_source(npc_id: int) -> String:
 	if story == null or not story.map.get("info") is Dictionary:
 		return _default_npc_dialogue_source(npc_id)
 	var npcs: Variant = story.map.info.get("npcs", [])
-	if npcs is Array:
-		for npc: Variant in npcs:
-			if npc is Dictionary and int(npc.get("resource_id", -1)) == npc_id:
-				var declared: Variant = npc.get("npc_dialogue", "")
-				if not declared is String:
-					return ""
-				if not declared.is_empty():
-					return declared
-				if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
-					var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
-					return source if source is String else ""
-				return ""
+	if not npcs is Array:
+		return _default_npc_dialogue_source(npc_id)
+	for npc: Variant in npcs:
+		if not npc is Dictionary or int(npc.get("resource_id", -1)) != npc_id:
+			continue
+		var declared: Variant = npc.get("npc_dialogue", "")
+		if not declared is String:
+			return ""
+		if not declared.is_empty():
+			return declared
+		if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
+			var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
+			if source is String:
+				return source
+		return ""
 	# 事件 `Op.NPC_RECORDS`（`progress.extraNpcs`）生成的 NPC 没有地图节点，按 NPC 记录号取默认源。
 	return _default_npc_dialogue_source(npc_id)
+
+
+func _quest_dialogue(npc_id: int, icon: int) -> Dictionary:
+	var log: QuestLog = story.quest_log()
+	var table: QuestTable = _quest_table_resource()
+	var quest_id := -1
+	if log != null and table != null:
+		quest_id = log.offered(table, npc_id, _quest_context())
+	if quest_id < 0:
+		return {}
+	var source := "qst/qst%04d.cht" % quest_id
+	var group := icon - 2
+	var doc: Variant = _dialogue_doc(source)
+	if _dialogue_records(doc, group).is_empty():
+		return {}
+	return {"doc": doc, "source": source, "group": group}
 
 
 func _default_npc_dialogue_source(npc_id: int) -> String:
@@ -2817,8 +2887,9 @@ func _extinguish_map_object(tile: Vector2i) -> bool:
 func _start_map_harvest(hero: Dictionary, tile: Vector2i, facing: Vector2i, kind: int, from_action: int) -> bool:
 	if not _harvest.is_empty():
 		return true
-	var action := FieldAction.Hero.MINE_ORE \
-		if kind == MapItemInteraction.Kind.ORE else FieldAction.Hero.SHAKE_TREE
+	var action := FieldAction.Hero.SHAKE_TREE
+	if kind == MapItemInteraction.Kind.ORE:
+		action = FieldAction.Hero.MINE_ORE
 	_harvest = {"kind": kind, "tile": tile, "facing": facing, "action": action,
 		"from_action": from_action, "play": 0, "hit": false}
 	hero.action = action
@@ -2842,8 +2913,9 @@ func _tick_map_harvest() -> void:
 		return
 	if bool(_harvest["hit"]):
 		return
-	var hit_frame := MapItemInteraction.MINE_HIT_FRAME \
-		if int(_harvest.kind) == MapItemInteraction.Kind.ORE else MapItemInteraction.SHAKE_HIT_FRAME
+	var hit_frame := MapItemInteraction.SHAKE_HIT_FRAME
+	if int(_harvest.kind) == MapItemInteraction.Kind.ORE:
+		hit_frame = MapItemInteraction.MINE_HIT_FRAME
 	if _actors.hero_frame() < hit_frame:
 		return
 	_harvest["hit"] = true
@@ -2855,8 +2927,10 @@ func _map_harvest_hit(second: bool) -> void:
 	var tile: Vector2i = _harvest["tile"]
 	var facing: Vector2i = _harvest["facing"]
 	var kind := int(_harvest["kind"])
-	effect_requested.emit(MapItemInteraction.HarvestSound.MINE if kind == MapItemInteraction.Kind.ORE \
-		else MapItemInteraction.HarvestSound.TREE)
+	var sound := MapItemInteraction.HarvestSound.TREE
+	if kind == MapItemInteraction.Kind.ORE:
+		sound = MapItemInteraction.HarvestSound.MINE
+	effect_requested.emit(sound)
 	if kind == MapItemInteraction.Kind.ORE:
 		_actors.react_at(tile, MapItemInteraction.ORE_FRAME,
 			MapItemInteraction.reaction_action(facing))
@@ -2904,8 +2978,9 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		return false
 	var map_id := int(story.map.get("id", -1))
 	var catalog: Node = get_node_or_null("/root/AssetCatalog")
-	var world: Variant = catalog.call("load_world_map") \
-		if catalog != null and catalog.has_method("load_world_map") else null
+	var world: Variant = null
+	if catalog != null and catalog.has_method("load_world_map"):
+		world = catalog.call("load_world_map")
 	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层。
 	var interior: bool = world != null and WorldMapRules.interior(world, map_id)
 	if StoryRuntime.is_island_map(map_id):
@@ -2920,7 +2995,9 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		push_error("宝箱物件帧切换失败；未猜测替代绘制。")
 		_refresh()
 		return true
-	note = "" if result.get("added", false) else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
+	note = ""
+	if not result.get("added", false):
+		note = _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
 	_save_from_event()
 	_refresh()
 	return true
@@ -2958,7 +3035,9 @@ func finish_island_box(map_id: int, tile: Vector2i, item: Dictionary, added: boo
 	if not result.get("ok", false) or result.get("added") != added or not _actors.open_box_at(tile):
 		push_error("宝箱回执已落盘，但野外结算与预演不一致。")
 		return false
-	note = "" if added else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
+	note = ""
+	if not added:
+		note = _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
 	_refresh()
 	return true
 
@@ -3015,9 +3094,12 @@ func _advance_manual_walk(delta: float) -> bool:
 	else:
 		_face(_walk_direction)
 	var running := _manual_running()
-	hero.action = FieldAction.Hero.RUN if running else FieldAction.Hero.WALK
+	hero.action = FieldAction.Hero.WALK
+	var speed_px := WALK_SPEED * TILE
+	if running:
+		hero.action = FieldAction.Hero.RUN
+		speed_px = RUN_SPEED * TILE
 	hero.erase("animationEndMode")
-	var speed_px := (RUN_SPEED if running else WALK_SPEED) * TILE
 	_walk_remainder_px += speed_px * delta
 	var pixels := int(floorf(_walk_remainder_px))
 	if pixels <= 0:
@@ -3106,8 +3188,9 @@ func _enter_warp(warp: Dictionary) -> bool:
 		_warp_blocked_bar.present(_assets.text_message(Msg.SOURCE, Msg.Id.MAP_BLOCKED),
 			MapNameView.Source.WARP)
 		return true
-	var loaded: Variant = _resources.call("load_map", target) \
-		if _resources.has_method("load_map") else null
+	var loaded: Variant = null
+	if _resources.has_method("load_map"):
+		loaded = _resources.call("load_map", target)
 	if loaded is Resource:
 		loaded = loaded.get_meta("payload", null)
 	if loaded is Dictionary:
@@ -3273,8 +3356,9 @@ func _open_world_map() -> void:
 			false or not dialogue.is_empty() or not focused:
 		return
 	var catalog: Node = get_node_or_null("/root/AssetCatalog")
-	var data: Variant = catalog.call("load_world_map") \
-		if catalog != null and catalog.has_method("load_world_map") else null
+	var data: Variant = null
+	if catalog != null and catalog.has_method("load_world_map"):
+		data = catalog.call("load_world_map")
 	if data == null:
 		note = "世界地图节点表缺失；未打开世界地图。"
 		_refresh()
@@ -3383,7 +3467,10 @@ func _open_menu() -> void:
 	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
-	menu_view.bind(story.progress.duplicate(true) if story != null else {}, catalog, quest)
+	var progress := {}
+	if story != null:
+		progress = story.progress.duplicate(true)
+	menu_view.bind(progress, catalog, quest)
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
 	if catalog == null:
@@ -3415,8 +3502,9 @@ func _menu_mastery_change_requested() -> void:
 	_close_menu()
 	_mastery_stage = Story.MasteryStage.MASTERY
 	var parameter: Variant = story.progress.get("parameter")
-	var choice := int(parameter.get("preferredMastery", 0)) \
-		if parameter is Dictionary else 0
+	var choice := 0
+	if parameter is Dictionary:
+		choice = int(parameter.get("preferredMastery", 0))
 	if not _mastery_view.present(_mastery_names(Story.mastery_species_choices()), choice):
 		_mastery_item_active = false
 		push_error("原流派选择无法显示：%s" % _mastery_view.last_error)
@@ -3770,14 +3858,17 @@ func set_focused(value: bool) -> void:
 		release_input()
 	if story != null:
 		story.paused = _field_paused()
+	var view_process_mode := Node.PROCESS_MODE_DISABLED
+	if value:
+		view_process_mode = Node.PROCESS_MODE_INHERIT
 	if encounter_view != null:
-		encounter_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		encounter_view.process_mode = view_process_mode
 	if battle_view != null:
-		battle_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		battle_view.process_mode = view_process_mode
 	if menu_view != null:
-		menu_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		menu_view.process_mode = view_process_mode
 	if book_view != null:
-		book_view.process_mode = Node.PROCESS_MODE_INHERIT if value else Node.PROCESS_MODE_DISABLED
+		book_view.process_mode = view_process_mode
 
 
 ## 失焦时按键／手指的抬起事件不会再来：松开正在走的格与触摸，别让英雄从失焦那刻一直走。
@@ -3963,7 +4054,9 @@ func submit_mastery() -> void:
 ## 原生 `Game_Character_Select_mKeyPressed:64-65` 选完回 FIELD；这里只落 `preferredMastery`。
 func _submit_mastery_item() -> void:
 	var index: int = _mastery_view.selected()
-	var parameter: Variant = story.progress.get("parameter") if story != null else null
+	var parameter: Variant = null
+	if story != null:
+		parameter = story.progress.get("parameter")
 	if index < 0 or index >= Story.mastery_species_choices().size() or not parameter is Dictionary:
 		push_error("流派选择结果无法写回存档参数")
 		return
@@ -3982,7 +4075,11 @@ func _complete_mastery() -> void:
 		return
 	var id := int(mastery.get("id", -1))
 	# 二极页的光标是 24 格里的一格，`complete_mastery` 要的是五只候选里的序号。
-	var index: int = _starter_view.starter_choice() if _starter_active() else _mastery_view.selected()
+	var index: int
+	if _starter_active():
+		index = _starter_view.starter_choice()
+	else:
+		index = _mastery_view.selected()
 	if index < 0:
 		return
 	mastery = {}
@@ -4040,7 +4137,9 @@ func _gameplay_catalog() -> GameplayData:
 	if _resources == null or not _resources.has_method("load_gameplay"):
 		return null
 	var catalog: Variant = _resources.call("load_gameplay")
-	return catalog if catalog is GameplayData else null
+	if catalog is GameplayData:
+		return catalog
+	return null
 
 
 ## 流派候选名称由物种定义提供。
@@ -4058,7 +4157,11 @@ func _save_from_event(snapshot: Dictionary = {}) -> void:
 	if _store == null:
 		push_warning("原指令 34 的自动存档没有可用存档槽；未写入替代存档。")
 		return
-	var state: Dictionary = snapshot if not snapshot.is_empty() else story.stable_state()
+	var state: Dictionary
+	if not snapshot.is_empty():
+		state = snapshot
+	else:
+		state = story.stable_state()
 	if state.is_empty():
 		state = story.progress.duplicate(true)
 	var error: int = _persist_state(state, not Story.is_island_location(int(state["mapId"])))
@@ -4076,7 +4179,9 @@ func _speaker_name(portrait: int) -> String:
 	if not binding is Dictionary:
 		return "???"
 	var name: Variant = binding.get("name_text")
-	return name if name is String and not name.is_empty() else "???"
+	if name is String and not name.is_empty():
+		return name
+	return "???"
 
 
 func _exit_tree() -> void:

@@ -11,7 +11,11 @@ func present(lines: Array, rich: Array = [], color: Color = Color.WHITE) -> void
 		var row := get_child(index)
 		row.visible = index - 1 < lines.size()
 		if row.visible:
-			row.present(str(lines[index - 1]), rich[index - 1] if index - 1 < rich.size() else {}, color)
+			var line_text := str(lines[index - 1])
+			var line_rich: Variant = {}
+			if index - 1 < rich.size():
+				line_rich = rich[index - 1]
+			row.present(line_text, line_rich, color)
 	notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 

@@ -73,4 +73,6 @@ static func has_layer(backdrop_id: int, role: String) -> bool:
 
 static func scene_path(backdrop_id: int, role: String) -> String:
 	var relative: Variant = SCENES.get(backdrop_id, {}).get(role)
-	return PRESENTATION + str(relative) if relative is String else ""
+	if relative is String:
+		return PRESENTATION + str(relative)
+	return ""

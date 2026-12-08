@@ -117,7 +117,9 @@ func _watch_dialog(layer: CanvasItem) -> void:
 
 
 func _dialog_finished(opened: bool) -> void:
-	var owner := _dialog_owner.get_ref() as CanvasItem if _dialog_owner != null else null
+	var owner: CanvasItem = null
+	if _dialog_owner != null:
+		owner = _dialog_owner.get_ref() as CanvasItem
 	if owner == null:
 		return
 	if opened:
@@ -134,7 +136,9 @@ func _dialog_exited() -> void:
 
 
 func _release_dialog() -> void:
-	var previous := _dialog_owner.get_ref() as CanvasItem if _dialog_owner != null else null
+	var previous: CanvasItem = null
+	if _dialog_owner != null:
+		previous = _dialog_owner.get_ref() as CanvasItem
 	_dialog_owner = null
 	if is_instance_valid(previous):
 		if previous.is_connected("transition_finished", _dialog_finished):
@@ -260,7 +264,9 @@ func any_open() -> bool:
 
 ## 整个栈共用的背景层；还没建过或已被宿主释放时为 null。
 func shade() -> ScreenShade:
-	return _shade if _shade != null and is_instance_valid(_shade) else null
+	if _shade != null and is_instance_valid(_shade):
+		return _shade
+	return null
 
 
 ## 当前定格的整帧；不在窗层会话里时为 null。
@@ -274,7 +280,10 @@ func last_background() -> Image:
 
 ## 换掉定格的整帧并立刻让背景层改用它（抓帧器与用例的入口）。
 func set_background(image: Image) -> void:
-	_background = image if image != null and not image.is_empty() and not _is_blank(image) else null
+	var valid_image: Image = null
+	if image != null and not image.is_empty() and not _is_blank(image):
+		valid_image = image
+	_background = valid_image
 	if _background != null:
 		_last_background = _background
 	if _shade != null and is_instance_valid(_shade):
@@ -327,8 +336,13 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var viewport := get_viewport()
-	var texture: ViewportTexture = viewport.get_texture() if viewport != null else null
-	set_background(texture.get_image() if texture != null else null)
+	var texture: ViewportTexture = null
+	if viewport != null:
+		texture = viewport.get_texture()
+	var image: Image = null
+	if texture != null:
+		image = texture.get_image()
+	set_background(image)
 	if is_instance_valid(layer):
 		layer.modulate.a = 1.0
 	_captures_in_flight -= 1

@@ -35,13 +35,17 @@ func has(group_code: int, map_id: int) -> bool:
 ## 货架道具 id（原生 `Item_stdSet(type, index)` 的展开顺序）。条目缺失或由事件参数提供时为空。
 func stock(group_code: int, map_id: int) -> Array:
 	var entry: Variant = _entry(group_code, map_id)
-	return (entry as Array).duplicate() if entry is Array else []
+	if entry is Array:
+		return (entry as Array).duplicate()
+	return []
 
 
 ## 非空表示这张货架由未知岛当日库存（`progress.islandStock`）填，不是 `stocks` 里的常量表。
 func dynamic_source(group_code: int, map_id: int) -> String:
 	var entry: Variant = _entry(group_code, map_id)
-	return str(entry.get("dynamic", "")) if entry is Dictionary else ""
+	if entry is Dictionary:
+		return str(entry.get("dynamic", ""))
+	return ""
 
 
 func _entry(group_code: int, map_id: int) -> Variant:

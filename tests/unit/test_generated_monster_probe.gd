@@ -24,26 +24,52 @@ func test_generated_scenes_load_and_emit_events() -> void:
 		view.clone_requested.connect(func(id: StringName) -> void: clones.append(String(id)))
 		view.sound_requested.connect(func(id: int) -> void: sounds.append(id))
 		for sequence: String in ["battle_attack", "battle_skill", "awakened_attack", "awakened_skill"]:
-			hits.clear()
-			clones.clear()
-			sounds.clear()
-			var clips: Array[StringName] = monster.get(sequence + "_clips") \
-				if sequence.begins_with("awakened_") else monster.get(sequence.trim_prefix("battle_") + "_clips")
-			assert_true(view.play_sequence(clips))
-			for i: int in 300:
-				view.animation_player.advance(0.05)
-			for event_id: String in monster.hit_events:
-				if event_id.begins_with(sequence + "_"):
-					assert_true(hits.has(event_id), event_id)
-			for event_id: String in monster.clone_events:
-				if event_id.begins_with(sequence + "_"):
-					assert_true(clones.has(event_id), event_id)
-			var profile: Array = monster.data.battle_profile["skill" if sequence.ends_with("skill") else "attack"]
-			var expected_sounds: Array[int] = []
-			for segment: Dictionary in profile:
-				for sound: Dictionary in segment.get("sounds", []):
-					expected_sounds.append(sound.id)
-			assert_eq(sounds, expected_sounds, "%d %s" % [monster.id, sequence])
+			_assert_sequence(view, monster, sequence, hits, clones, sounds)
+
+
+func test_track_comparison_detects_changed_values() -> void:
+	var original := Animation.new()
+	var converted := Animation.new()
+	for animation: Animation in [original, converted]:
+		var track := animation.add_track(Animation.TYPE_VALUE)
+		animation.track_set_path(track, NodePath("Layer0:visible"))
+		animation.track_insert_key(track, 0.0, true)
+	converted.track_set_path(0, NodePath("Body/B_Layer0:visible"))
+	var source := AnimationPlayer.new()
+	assert_true(_compare_track(source, original, converted, 0, "B_", true))
+	converted.track_set_key_value(0, 0, false)
+	assert_false(_compare_track(source, original, converted, 0, "B_", true))
+	source.free()
+
+
+func _assert_sequence(view: MonsterView, monster: Resource, sequence: String,
+		hits: Array[String], clones: Array[String], sounds: Array[int]) -> void:
+	hits.clear()
+	clones.clear()
+	sounds.clear()
+	var clips: Array[StringName]
+	if sequence.begins_with("awakened_"):
+		clips = monster.get(sequence + "_clips")
+	else:
+		clips = monster.get(sequence.trim_prefix("battle_") + "_clips")
+	assert_true(view.play_sequence(clips))
+	for i: int in 300:
+		view.animation_player.advance(0.05)
+	for event_id: String in monster.hit_events:
+		if event_id.begins_with(sequence + "_"):
+			assert_true(hits.has(event_id), event_id)
+	for event_id: String in monster.clone_events:
+		if event_id.begins_with(sequence + "_"):
+			assert_true(clones.has(event_id), event_id)
+	var profile_key := "attack"
+	if sequence.ends_with("skill"):
+		profile_key = "skill"
+	var profile: Array = monster.data.battle_profile[profile_key]
+	var expected_sounds: Array[int] = []
+	for segment: Dictionary in profile:
+		for sound: Dictionary in segment.get("sounds", []):
+			expected_sounds.append(sound.id)
+	assert_eq(sounds, expected_sounds, "%d %s" % [monster.id, sequence])
 
 
 func test_generated_libraries_preserve_source_tracks() -> void:
@@ -71,11 +97,19 @@ func test_generated_libraries_preserve_source_tracks() -> void:
 		var awakened := "res://content/monsters/mon2/m_b_%03d_2/m_b_%03d_2.tscn" % [id, id]
 		_compare_library(view.animation_player, field, "field", "F_")
 		_compare_library(view.animation_player, battle, "battle", "B_")
-		_compare_library(view.animation_player, awakened if ResourceLoader.exists(awakened) else battle,
-			"awakened", "A_" if ResourceLoader.exists(awakened) else "B_")
+		var awakened_path := battle
+		var awakened_prefix := "B_"
+		if ResourceLoader.exists(awakened):
+			awakened_path = awakened
+		if ResourceLoader.exists(awakened):
+			awakened_prefix = "A_"
+		_compare_library(view.animation_player, awakened_path, "awakened", awakened_prefix)
 		view.play_action(MonsterView.Action.AWAKENED_IDLE)
 		view.animation_player.advance(0.0)
-		assert_true(_visible_only(view, "A_" if ResourceLoader.exists(awakened) else "B_"))
+		var visible_prefix := "B_"
+		if ResourceLoader.exists(awakened):
+			visible_prefix = "A_"
+		assert_true(_visible_only(view, visible_prefix))
 		view.free()
 
 
@@ -104,35 +138,45 @@ func _compare_library(player: AnimationPlayer, path: String, name: String, prefi
 			continue
 		var same := is_equal_approx(old_animation.length, converted.length)
 		for track: int in old_animation.get_track_count():
-			var old_path := String(old_animation.track_get_path(track))
-			var new_path := "Body/" + prefix + old_path if old_path.begins_with("Layer") else old_path
-			var new_track := converted.find_track(NodePath(new_path), old_animation.track_get_type(track))
-			if new_track < 0:
-				same = same and _is_shadow_only_layer(source, old_path.get_slice(":", 0))
-				continue
-			same = same and converted.track_get_key_count(new_track) == old_animation.track_get_key_count(track)
-			for key: int in old_animation.track_get_key_count(track):
-				same = same and is_equal_approx(
-					old_animation.track_get_key_time(track, key), converted.track_get_key_time(new_track, key))
-				var old_value: Variant = old_animation.track_get_key_value(track, key)
-				var new_value: Variant = converted.track_get_key_value(new_track, key)
-				if old_value is AtlasTexture and old_value.atlas.resource_path.begins_with(
-						"res://engine/anim/actor_shadow/"):
-					same = same and new_value == null
-				elif old_value is AtlasTexture and old_value.atlas.resource_path == \
-						"res://engine/anim/monster_attack_effect/attack_effect.webp":
-					same = same and new_value is AtlasTexture and new_value.atlas == old_value.atlas \
-						and new_value.region == old_value.region
-				elif old_value is AtlasTexture and new_value is AtlasTexture:
-					same = same and old_value.region.size == new_value.region.size
-				elif old_value is ShaderMaterial and new_value is ShaderMaterial:
-					same = same and old_value.shader.resource_path == new_value.shader.resource_path
-				else:
-					same = same and old_value == new_value
+			same = _compare_track(source, old_animation, converted, track, prefix, same)
 		assert_true(same, "%s %s preserves source tracks" % [path, clip])
 		for track: int in converted.get_track_count():
 			assert_false(String(converted.track_get_path(track)).begins_with("ActorShadow:"))
 	original.free()
+
+
+func _compare_track(source: AnimationPlayer, original: Animation, converted: Animation,
+		track: int, prefix: String, same: bool) -> bool:
+	var old_path := String(original.track_get_path(track))
+	var new_path := old_path
+	if old_path.begins_with("Layer"):
+		new_path = "Body/" + prefix + old_path
+	var new_track := converted.find_track(NodePath(new_path), original.track_get_type(track))
+	if new_track < 0:
+		return same and _is_shadow_only_layer(source, old_path.get_slice(":", 0))
+	same = same and converted.track_get_key_count(new_track) == original.track_get_key_count(track)
+	for key: int in original.track_get_key_count(track):
+		same = same and is_equal_approx(
+			original.track_get_key_time(track, key), converted.track_get_key_time(new_track, key))
+		var old_value: Variant = original.track_get_key_value(track, key)
+		var new_value: Variant = converted.track_get_key_value(new_track, key)
+		same = _compare_track_value(old_value, new_value, same)
+	return same
+
+
+func _compare_track_value(old_value: Variant, new_value: Variant, same: bool) -> bool:
+	if old_value is AtlasTexture and old_value.atlas.resource_path.begins_with(
+			"res://engine/anim/actor_shadow/"):
+		return same and new_value == null
+	if old_value is AtlasTexture and old_value.atlas.resource_path == \
+			"res://engine/anim/monster_attack_effect/attack_effect.webp":
+		return same and new_value is AtlasTexture and new_value.atlas == old_value.atlas \
+			and new_value.region == old_value.region
+	if old_value is AtlasTexture and new_value is AtlasTexture:
+		return same and old_value.region.size == new_value.region.size
+	if old_value is ShaderMaterial and new_value is ShaderMaterial:
+		return same and old_value.shader.resource_path == new_value.shader.resource_path
+	return same and old_value == new_value
 
 
 func _is_shadow_only_layer(source: AnimationPlayer, layer: String) -> bool:

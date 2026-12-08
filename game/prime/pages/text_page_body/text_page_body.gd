@@ -30,5 +30,7 @@ func present(paint: Dictionary) -> void:
 func _present_line(row: Node, page: Dictionary, index: int,
 		indented: bool = false, gap: bool = false) -> void:
 	var rich: Array = page.get("rich_lines", [])
-	row.present(page.lines[index], rich[index] if index < rich.size() else {},
-		Color.WHITE, indented, gap)
+	var rich_line = {}
+	if index < rich.size():
+		rich_line = rich[index]
+	row.present(page.lines[index], rich_line, Color.WHITE, indented, gap)

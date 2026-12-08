@@ -48,16 +48,20 @@ func _modal_text(paint: Dictionary) -> String:
 	if paint.scene in [16, 17]:
 		return _text(Msg.Id.NETWORK_CONNECT_PROMPT)
 	# `slot_substate` 是存档页的键，网络页等其它场景的 paint 里没有它（以前用属性访问会直接报错）。
-	return _text(Msg.Id.MODAL_DELETE_SAVE if int(paint.get("slot_substate", 0)) == 1 \
-		else Msg.Id.MODAL_DELETE_DONE)
+	if int(paint.get("slot_substate", 0)) == 1:
+		return _text(Msg.Id.MODAL_DELETE_SAVE)
+	return _text(Msg.Id.MODAL_DELETE_DONE)
 
 
 func modal_layout(paint: Dictionary) -> Dictionary:
 	var island_modal: int = int(paint.get("network_island_modal", 0))
 	var custom_modal: bool = island_modal != 0 or int(paint.get("network_market_modal", 0)) != 0 \
 		or int(paint.get("network_battle_modal", 0)) != 0 or int(paint.get("mail_modal_action", 0)) != 0
-	var width: int = $Modal.get_meta("default_width") if custom_modal else \
-		($Modal.get_meta("network_width") if paint.scene in [16, 17] else $Modal.get_meta("default_width"))
+	var width: int
+	if not custom_modal and paint.scene in [16, 17]:
+		width = $Modal.get_meta("network_width")
+	else:
+		width = $Modal.get_meta("default_width")
 	return $Modal.measure(UI.wrap_text(_modal_text(paint), $Modal.text_width(width), UI.UI_FONT), width)
 
 
@@ -69,14 +73,27 @@ func _modal_regions(paint: Dictionary) -> Array[Dictionary]:
 	var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
 	var rects: Array[Rect2i] = $Modal.button_rects(layout, single)
 	for index in range(rects.size()):
-		result.append(UI._region(TouchCode.Key.OK if single or index == paint.modal_selection else (TouchCode.Pad.LEFT if index == 0 else TouchCode.Pad.RIGHT), rects[index]))
+		var key: int = TouchCode.Pad.RIGHT
+		if single or index == paint.modal_selection:
+			key = TouchCode.Key.OK
+		elif index == 0:
+			key = TouchCode.Pad.LEFT
+		result.append(UI._region(key, rects[index]))
 	return result
 
 
 func warning_layout(paint: Dictionary) -> Dictionary:
 	var kind := int(paint.warning_kind)
-	var text := str(paint.warning_text) if kind == 1 else _text(WARNING_IDS[kind])
-	var width: int = $Warning.get_meta("wide_width") if kind == 6 else $Warning.get_meta("default_width")
+	var text: String
+	if kind == 1:
+		text = str(paint.warning_text)
+	else:
+		text = _text(WARNING_IDS[kind])
+	var width: int
+	if kind == 6:
+		width = $Warning.get_meta("wide_width")
+	else:
+		width = $Warning.get_meta("default_width")
 	return $Warning.measure(UI.wrap_text(text, $Warning.text_width(width), UI.UI_FONT), width)
 
 
@@ -88,8 +105,16 @@ func sync_dialogs(paint: Dictionary) -> void:
 		$Modal.dismiss()
 	if $Modal.visible:
 		var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
-		var labels := [_text(Msg.Id.CONFIRM_OK)] if single else [_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO)]
-		$Modal.present(modal_layout(paint), modal_state, labels, 0 if single else int(paint.modal_selection))
+		var labels: Array
+		if single:
+			labels = [_text(Msg.Id.CONFIRM_OK)]
+		else:
+			labels = [_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO)]
+		var layout := modal_layout(paint)
+		var selection := 0
+		if not single:
+			selection = int(paint.modal_selection)
+		$Modal.present(layout, modal_state, labels, selection)
 	$Warning.visible = paint.get("warning_kind", 0) != 0
 	if not $Warning.visible:
 		$Warning.dismiss()

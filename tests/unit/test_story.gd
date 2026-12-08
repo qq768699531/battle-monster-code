@@ -234,8 +234,9 @@ func _provider(instructions: Array) -> FixtureProvider:
 
 
 func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
-	var story = Story.new(provider, state if not state.is_empty() else Story.initial_progress(0, 2),
-		StoryBattle, func(_limit: int) -> int: return 0)
+	if state.is_empty():
+		state = Story.initial_progress(0, 2)
+	var story = Story.new(provider, state, StoryBattle, func(_limit: int) -> int: return 0)
 	story.notice_sink = Callable(story, "_emit")
 	story.initialize()
 	return story
@@ -1610,7 +1611,10 @@ func _battle_story(result: String, trigger: int) -> RefCounted:
 	provider.events[0] = {"records": [_record(Story.Trigger.RECT, [99, 0, 0, 0, 0]),
 		_record(21, [9, 0, 0, 0, 0])]}
 	# 触发器 1（MAP）用不存在的地图号，保证 initialize() 时事件停在门口不进记录。
-	var params: Array = [99 if trigger == Story.Trigger.MAP else 0, 0, 0, 0, 0]
+	var map_id := 0
+	if trigger == Story.Trigger.MAP:
+		map_id = 99
+	var params: Array = [map_id, 0, 0, 0, 0]
 	provider.events[1] = {"records": [_record(trigger, params), _record(21, [12, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	var members: Array = []
@@ -1897,26 +1901,30 @@ func test_event21_scene_drives_bella_entrance() -> void:
 				break
 		assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
 		if dialogue_open:
-			var stationary := Vector2(float(bella.x), float(bella.y))
-			for frame in range(20):
-				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-			assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
-			var scripted_walk := false
-			for frame in range(240):
-				if not field.dialogue.is_empty():
-					field.confirm_dialogue()
-				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-				if int(field.story.progress.cursor) == 27 and float(bella.x) < stationary.x:
-					scripted_walk = true
-					break
-			assert_true(scripted_walk, "对白结束后原事件驱动贝拉向左行走")
-			if scripted_walk:
-				for frame in range(3):
-					field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-				assert_almost_eq(float(bella.x), 7.0, 0.001, "NPC 四帧走完一格")
-				assert_false(field.story._actor(3).is_empty())
-				field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-				assert_true(field.story._actor(3).is_empty(), "原事件第 5 帧才删除贝拉")
+			_assert_bella_walk(field, bella)
+
+
+func _assert_bella_walk(field: FieldRuntime, bella: Dictionary) -> void:
+	var stationary := Vector2(float(bella.x), float(bella.y))
+	for frame in range(20):
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
+	var scripted_walk := false
+	for frame in range(240):
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		if int(field.story.progress.cursor) == 27 and float(bella.x) < stationary.x:
+			scripted_walk = true
+			break
+	assert_true(scripted_walk, "对白结束后原事件驱动贝拉向左行走")
+	if scripted_walk:
+		for frame in range(3):
+			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_almost_eq(float(bella.x), 7.0, 0.001, "NPC 四帧走完一格")
+		assert_false(field.story._actor(3).is_empty())
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		assert_true(field.story._actor(3).is_empty(), "原事件第 5 帧才删除贝拉")
 
 
 ## `Evt_stdPROC` case 0xA（`:264-274`）与 `Object_procNEXT`：`p[2]` 原样写进

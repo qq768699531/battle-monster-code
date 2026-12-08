@@ -54,8 +54,7 @@ func test_story_battle_return() -> void:
 			var member: Dictionary = field.story._actor(13)
 			if not member.is_empty():
 				samples.append([float(member.x), float(member.y)])
-				if float(member.y) > 26.0:
-					moved = true
+				moved = moved or float(member.y) > 26.0
 		if moved and field.story.progress.eventId == 8 and field.story._actor(13).is_empty():
 			removed = true
 			break
@@ -114,10 +113,9 @@ func test_anna_first_appearance_after_battles() -> void:
 				var bounds: Rect2 = view.body.get("bounds", Rect2())
 				var in_view := Rect2(Vector2.ZERO, Vector2(400, 240)).intersects(
 					Rect2(pos + bounds.position, bounds.size))
-				if int(field.dialogue.get("group", -1)) == 0 and not in_view:
-					before_camera_reaches_anna = true
-				if in_view:
-					entered_view = true
+				before_camera_reaches_anna = before_camera_reaches_anna or \
+					(int(field.dialogue.get("group", -1)) == 0 and not in_view)
+				entered_view = entered_view or in_view
 			if int(field.dialogue.get("group", -1)) == 1:
 				reached_dialogue = true
 				break

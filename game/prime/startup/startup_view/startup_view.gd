@@ -70,11 +70,15 @@ func _text(id: int) -> String:
 
 ## 标题／正文记录号：原生两页共用同一绘制入口，只换文案。
 func _title_id(scene_index: int) -> int:
-	return Msg.Id.STARTUP_NOTICE_TITLE if scene_index == C.NOT_MEM else Msg.Id.STARTUP_STORAGE_TITLE
+	if scene_index == C.NOT_MEM:
+		return Msg.Id.STARTUP_NOTICE_TITLE
+	return Msg.Id.STARTUP_STORAGE_TITLE
 
 
 func _body_id(scene_index: int) -> int:
-	return Msg.Id.STARTUP_NOTICE_BODY if scene_index == C.NOT_MEM else Msg.Id.STARTUP_STORAGE_BODY
+	if scene_index == C.NOT_MEM:
+		return Msg.Id.STARTUP_NOTICE_BODY
+	return Msg.Id.STARTUP_STORAGE_BODY
 
 
 func startup_layout(paint: Dictionary) -> Dictionary:

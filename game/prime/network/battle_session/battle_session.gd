@@ -163,7 +163,10 @@ func _completed(outcome: Dictionary) -> void:
 		_fail("对局结束但结果尚未保存。")
 		return
 	_ended = true
-	finished.emit("win" if outcome.get("result") == "won" else "loss", "")
+	var result := "loss"
+	if outcome.get("result") == "won":
+		result = "win"
+	finished.emit(result, "")
 
 
 func _abandoned(_outcome: Dictionary) -> void:

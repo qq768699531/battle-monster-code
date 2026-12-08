@@ -89,7 +89,9 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 				push_error("原物品背包存在重复数值键")
 				return false
 			existing_key = str(key)
-	var held := 0 if existing_key.is_empty() else int(inventory[existing_key])
+	var held := 0
+	if not existing_key.is_empty():
+		held = int(inventory[existing_key])
 	# 扣除量以事件记录写的为准（原生 `Evt_stdPROC` 的 case 0x12 第二参数）。
 	# 原生没有告警／日志：`Item_stdDel@0x83D94:15-28` 请求量大于持有量时清零这一格、把差额当返回值。
 	if held <= 0:
@@ -207,7 +209,11 @@ func draw_box_drop(interior: bool) -> Dictionary:
 	if not table_error.is_empty():
 		push_error(table_error)
 		return {"ok": false, "error": table_error}
-	var table: Array = tables.interior if interior else tables.outdoor
+	var table: Array
+	if interior:
+		table = tables.interior
+	else:
+		table = tables.outdoor
 	var row: Array = table[_story._roll(table.size())]
 	return {"ok": true, "item": {"id": int(row[0]), "count": int(row[1])}}
 

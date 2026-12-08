@@ -49,7 +49,10 @@ func _ready() -> void:
 	for hit: String in ["MinusHit", "PlusHit"]:
 		var button: Button = body.get_node_or_null("%s" % hit) as Button
 		if button != null:
-			button.pressed.connect(_step_quantity.bind(-1 if hit == "MinusHit" else 1))
+			var step_size := 1
+			if hit == "MinusHit":
+				step_size = -1
+			button.pressed.connect(_step_quantity.bind(step_size))
 
 
 ## `prompt`／`yes`／`no` 是宿主取好的 `msg.fxt` 正文；`limit` 是可选数量上限（至少 1）。
@@ -133,8 +136,10 @@ func handle_key(key: String) -> bool:
 ## 价格牌几何交给通用控件自己算：只改 `length`／`height`，不去动它内部的图标／数字 offset。
 func _apply_window_size(kind: int) -> void:
 	$Window.window_size = ConfirmLayout.item_select_size(BOX_WIDTH, kind)
-	$Window.header_offset = ConfirmLayout.ITEM_SELECT_PRICE_ROW \
-		if kind != ConfirmLayout.ItemSelect.DISCARD else 0
+	var header_offset := 0
+	if kind != ConfirmLayout.ItemSelect.DISCARD:
+		header_offset = ConfirmLayout.ITEM_SELECT_PRICE_ROW
+	$Window.header_offset = header_offset
 	var plate := body.get_node_or_null("Price") as CurrencyAmount
 	if plate != null:
 		plate.position = Vector2(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.position)
@@ -176,7 +181,9 @@ func _on_confirm_choice(accepted: bool) -> void:
 	if step == 0:
 		step = 1
 		_step_changed()
-	selected = 0 if accepted else 1
+	selected = 1
+	if accepted:
+		selected = 0
 	_step_changed()
 	_confirm()
 
@@ -231,8 +238,14 @@ func _render() -> void:
 	var quantity_plate: Panel = body.get_node("QuantityBackground")
 	var plate_style: StyleBoxFlat = quantity_plate.get_theme_stylebox("panel") as StyleBoxFlat
 	if plate_style != null:
-		plate_style.bg_color = Color("#ff9600") if choosing else Color.BLACK
-	body.get_node("Quantity").modulate = Color.BLACK if choosing else Color.WHITE
+		var background := Color.BLACK
+		if choosing:
+			background = Color("#ff9600")
+		plate_style.bg_color = background
+	var quantity_color := Color.WHITE
+	if choosing:
+		quantity_color = Color.BLACK
+	body.get_node("Quantity").modulate = quantity_color
 	# 数量本身用字体（仅这一处；价格、计数仍走原生数字图集）。
 	body.get_node("Quantity").text = str(quantity)
 	if choosing:

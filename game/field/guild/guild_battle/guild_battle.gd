@@ -115,8 +115,10 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 	for args: Variant in constructors:
 		if not args is Array or args.size() != ARGUMENTS:
 			return _failure("公会战对手的构造实参不是 %d 个整数。" % ARGUMENTS)
-		enemies.append(Battle.make_ball(catalog, args,
-			Battle.roll_nickname(roll) if roll.is_valid() else 0))
+		var nickname := 0
+		if roll.is_valid():
+			nickname = Battle.roll_nickname(roll)
+		enemies.append(Battle.make_ball(catalog, args, nickname))
 	var order: Array = MenuModel.native_party_order(progress)
 	if order.size() != MONSTERS:
 		return _failure("公会战需要 %d 名出战队员，当前是 %d 名。" % [MONSTERS, order.size()])

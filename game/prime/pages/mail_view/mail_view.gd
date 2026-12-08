@@ -185,7 +185,11 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var regions: Array[Dictionary] = []
 	if page == MailRuntime.Page.FORM:
 		var kind := int(paint.get("mail_kind", 0))
-		var fields: Array = layout.money_form if kind == 1 else layout.gift_form if kind == 2 else layout.form
+		var fields: Array = layout.form
+		if kind == 1:
+			fields = layout.money_form
+		elif kind == 2:
+			fields = layout.gift_form
 		for index in range(fields.size()):
 			if kind == 0 or index != 2:
 				regions.append(UI._region(MailRuntime.FIELD_KEY_BASE + index, fields[index]))
@@ -196,8 +200,11 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			for key: int in layout.touch_keys:
 				regions.append(UI._region(key, layout.touch_keys[key]))
 		else:
-			var back: Rect2i = layout.money_form_back if kind == 1 else \
-				layout.gift_form_back if kind == 2 else layout.form_back
+			var back: Rect2i = layout.form_back
+			if kind == 1:
+				back = layout.money_form_back
+			elif kind == 2:
+				back = layout.gift_form_back
 			regions.append(UI._region(TouchCode.Key.BACK, back))
 		return regions
 	if page == MailRuntime.Page.MONSTERS:
@@ -223,8 +230,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		var first := int(paint.get("mail_first", 0))
 		for index in entries.size():
 			var row := first + index
-			var region := UI._region(TouchCode.Key.OK if row == selected else \
-				(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN), layout.inbox_rows[index])
+			var region := UI._region(UI.selection_key(row, selected), layout.inbox_rows[index])
 			region.repeats = maxi(1, absi(row - selected))
 			regions.append(region)
 		if not entries.is_empty():
@@ -241,7 +247,9 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 func presentation_window() -> Control:
 	if $BallPicker.visible:
 		return $BallPicker.presentation_window()
-	return $FormFrame if $FormFrame.visible else $Frame
+	if $FormFrame.visible:
+		return $FormFrame
+	return $Frame
 
 
 func present(paint: Dictionary) -> void:
@@ -256,8 +264,16 @@ func present(paint: Dictionary) -> void:
 	var form_page := page == MailRuntime.Page.FORM
 	var money_form := form_page and int(paint.get("mail_kind", 0)) == 1
 	var gift_form := form_page and int(paint.get("mail_kind", 0)) == 2
-	$Frame.window_size = Vector2i(228, 226 if inbox else 208)
-	$FormFrame.window_size = Vector2i(209, 141 if money_form else 149 if gift_form else 180)
+	var frame_height := 208
+	if inbox:
+		frame_height = 226
+	$Frame.window_size = Vector2i(228, frame_height)
+	var form_height := 180
+	if money_form:
+		form_height = 141
+	elif gift_form:
+		form_height = 149
+	$FormFrame.window_size = Vector2i(209, form_height)
 	if picker_open:
 		$Frame.hide()
 		$FormFrame.hide()
@@ -271,14 +287,24 @@ func present(paint: Dictionary) -> void:
 		$Frame.show()
 	modulate.a = 1.0
 	if not picker_open:
-		var frame: Control = $FormFrame if form_page else $Frame
+		var frame: Control = $Frame
+		if form_page:
+			frame = $FormFrame
 		modulate.a = frame.present_player_phase(state, false, self)
 	for clip: Control in [_home_clip, _inbox_clip, _form_clip, _money_clip, _gift_clip]:
 		clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	$Frame.set_title(_text(Msg.Id.MAIL_INBOX_TITLE if inbox else Msg.Id.MAIL_GIFT_BALL if \
-		page == MailRuntime.Page.CONFIRM_BALL else Msg.Id.MAIL_TITLE))
-	$FormFrame.set_title(_text(Msg.Id.MAIL_GIFT_MONEY if money_form else \
-		Msg.Id.MAIL_GIFT_ITEM if gift_form else Msg.Id.MAIL_GIFT_BALL))
+	var frame_title := Msg.Id.MAIL_TITLE
+	if inbox:
+		frame_title = Msg.Id.MAIL_INBOX_TITLE
+	elif page == MailRuntime.Page.CONFIRM_BALL:
+		frame_title = Msg.Id.MAIL_GIFT_BALL
+	$Frame.set_title(_text(frame_title))
+	var form_title := Msg.Id.MAIL_GIFT_BALL
+	if money_form:
+		form_title = Msg.Id.MAIL_GIFT_MONEY
+	elif gift_form:
+		form_title = Msg.Id.MAIL_GIFT_ITEM
+	$FormFrame.set_title(_text(form_title))
 	var form := form_page
 	var number_focus := form and state == UI.WINDOW_PHASE.STABLE and _form_number_focus(paint)
 	_home_clip.visible = not picker_open and not form_page and not inbox
@@ -321,8 +347,10 @@ func present(paint: Dictionary) -> void:
 			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
 	$TouchNumberPad.visible = number_focus
 	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible)
-	$TouchKeys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK if \
-		$TouchNumberPad.visible else TouchControls.Style.NONE, 0)
+	var touch_mask: int = TouchControls.Style.NONE
+	if $TouchNumberPad.visible:
+		touch_mask = TouchControls.Mask.OK | TouchControls.Mask.BACK
+	$TouchKeys.present(touch_mask, 0)
 	if form:
 		if money_form:
 			_present_money_form(paint)
@@ -343,15 +371,23 @@ func present(paint: Dictionary) -> void:
 	_mail_home_prompt.visible = page not in \
 		[MailRuntime.Page.HOME, MailRuntime.Page.FORM, MailRuntime.Page.MONSTERS] and not input_open
 	var prompt_lines := str(paint.get("mail_prompt", "")).split("\n", false, 1)
-	_mail_home_prompt.text = prompt_lines[0] if not prompt_lines.is_empty() else ""
+	var prompt_text := ""
+	if not prompt_lines.is_empty():
+		prompt_text = prompt_lines[0]
+	_mail_home_prompt.text = prompt_text
 	_mail_home_detail.visible = _mail_home_prompt.visible and prompt_lines.size() > 1
-	_mail_home_detail.text = prompt_lines[1] if prompt_lines.size() > 1 else ""
+	var detail_text := ""
+	if prompt_lines.size() > 1:
+		detail_text = prompt_lines[1]
+	_mail_home_detail.text = detail_text
 	_mail_home_cost.text = str(paint.get("mail_cost", ""))
 	_mail_home_cost.visible = _mail_home_prompt.visible and not _mail_home_cost.text.is_empty()
 	_mail_home_input_text.visible = input_open
 	_mail_home_input_text.text = "%s: %s" % [paint.get("mail_prompt", ""), paint.get("mail_input", "")]
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT,
-		not inbox_entries.is_empty() if inbox else not input_open and not form)
+	var left_footer_visible := not input_open and not form
+	if inbox:
+		left_footer_visible = not inbox_entries.is_empty()
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, left_footer_visible)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, inbox and not inbox_entries.is_empty())
 
@@ -370,13 +406,14 @@ func _present_form(paint: Dictionary) -> void:
 	if not monster.is_empty():
 		Story.migrate_legacy_monster(monster)
 		for slot: Dictionary in paint.get("mail_ball_slots", []):
-			if int(slot.index) == int(paint.get("mail_monster_index", -1)):
-				icon = _catalog.item_icon(int(slot.icon_id))
-				var grade_index := int(slot.grade)
-				if grade_index in range(SlotGrade.BALL_GRADE_RGB.size()):
-					grade = SlotGrade.BALL_GRADE_RGB[grade_index]
-				equipped = bool(slot.equipped)
-				break
+			if int(slot.index) != int(paint.get("mail_monster_index", -1)):
+				continue
+			icon = _catalog.item_icon(int(slot.icon_id))
+			var grade_index := int(slot.grade)
+			if grade_index in range(SlotGrade.BALL_GRADE_RGB.size()):
+				grade = SlotGrade.BALL_GRADE_RGB[grade_index]
+			equipped = bool(slot.equipped)
+			break
 	_ball_details.present(monster, icon, grade, equipped)
 
 
@@ -415,4 +452,7 @@ func _present_gift_form(paint: Dictionary) -> void:
 
 
 func _money_text(value: int, spaced := true) -> String:
-	return "%d%s[color=#FFFF00]G[/color]" % [value, " " if spaced else ""]
+	var separator := ""
+	if spaced:
+		separator = " "
+	return "%d%s[color=#FFFF00]G[/color]" % [value, separator]

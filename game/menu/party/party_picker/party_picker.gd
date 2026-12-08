@@ -38,7 +38,11 @@ func configure(catalog: Object) -> bool:
 
 
 func layout_geometry() -> Dictionary:
-	var party: Control = party_page if is_node_ready() else $Party
+	var party: Control
+	if is_node_ready():
+		party = party_page
+	else:
+		party = $Party
 	var result: Dictionary = party.selection_geometry()
 	if is_node_ready():
 		var offset := Vector2i($Frame/Content.position)
@@ -50,8 +54,11 @@ func layout_geometry() -> Dictionary:
 		var toggle: Rect2i = result.toggle
 		toggle.position += offset
 		result["toggle"] = toggle
-	var bounds := Rect2i($Frame.window_rect()) if is_node_ready() else \
-		WindowGeometry.box4_window_frame($Frame.window_size)
+	var bounds: Rect2i
+	if is_node_ready():
+		bounds = Rect2i($Frame.window_rect())
+	else:
+		bounds = WindowGeometry.box4_window_frame($Frame.window_size)
 	result["panel"] = bounds
 	result["footers"] = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
 		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]

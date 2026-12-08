@@ -8,7 +8,9 @@ const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
 
 static func species(catalog: GameplayData, species_id: int) -> MonsterDefinition:
-	return catalog.monster(species_id) if catalog != null else null
+	if catalog != null:
+		return catalog.monster(species_id)
+	return null
 
 
 static func member_species(catalog: GameplayData, member: Variant) -> MonsterDefinition:
@@ -25,22 +27,31 @@ static func icon(catalog: GameplayData, assets: Object, member: Variant) -> Text
 	if record == null:
 		return null
 	var icon_id: Variant = Menu.menu_ball_icon(record.attribute_group, AssetCatalog.ball_icon_frames())
-	return assets.item_icon(int(icon_id)) if icon_id != null else null
+	if icon_id != null:
+		return assets.item_icon(int(icon_id))
+	return null
 
 
 static func grade(catalog: GameplayData, member: Variant) -> Variant:
 	var record := member_species(catalog, member)
-	return SlotGrade.of(record.attribute_entry, true) if record != null else null
+	if record != null:
+		return SlotGrade.of(record.attribute_entry, true)
+	return null
 
 
 static func attribute(catalog: GameplayData, member: Variant) -> int:
 	var record := member_species(catalog, member)
-	return record.attribute_group if record != null else -1
+	if record != null:
+		return record.attribute_group
+	return -1
 
 
 static func item_icon(catalog: GameplayData, item_id: int) -> int:
-	var record: ItemDefinition = catalog.item(item_id) if catalog != null else null
-	return record.icon if record != null else -1
+	if catalog != null:
+		var record: ItemDefinition = catalog.item(item_id)
+		if record != null:
+			return record.icon
+	return -1
 
 
 static func item_name(item: Dictionary, names: Dictionary) -> String:
@@ -48,8 +59,9 @@ static func item_name(item: Dictionary, names: Dictionary) -> String:
 	if name_record is String and names.has(name_record):
 		return str(names[name_record])
 	var item_name: Variant = item.get("name")
-	return str(item_name) if item_name is String and not item_name.is_empty() else \
-		"原道具 %d:%d" % [int(item.get("type", -1)), int(item.get("index", -1))]
+	if item_name is String and not item_name.is_empty():
+		return str(item_name)
+	return "原道具 %d:%d" % [int(item.get("type", -1)), int(item.get("index", -1))]
 
 
 static func portrait_offset(catalog: GameplayData, species_id: int, variant: int) -> Vector2:

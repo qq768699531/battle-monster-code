@@ -39,7 +39,10 @@ func set_field_mode(value: bool) -> void:
 	transform = _default_transform
 	centered = _default_centered
 	material = _default_material
-	texture = field_texture if value else _battle_texture
+	if value:
+		texture = field_texture
+	else:
+		texture = _battle_texture
 	for layer: Sprite2D in _extra_layers:
 		layer.hide()
 	visible = _shadow_visible

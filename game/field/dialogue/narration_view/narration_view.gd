@@ -206,13 +206,18 @@ func _wrap(text: String) -> Array[String]:
 func _apply_backdrop() -> void:
 	var back: ColorRect = $Back
 	back.visible = placement == Format.WHITE_ON_BLACK or placement == Format.BLACK_ON_WHITE
-	back.color = Color.BLACK if placement == Format.WHITE_ON_BLACK else Color.WHITE
+	if placement == Format.WHITE_ON_BLACK:
+		back.color = Color.BLACK
+	else:
+		back.color = Color.WHITE
 
 
 ## `Evt_scrDRAW:152-159`：只有版式 1 设白、版式 2 设黑；版式 3 每行自己设白（`:52-58`）。
 ## 其余取值原生不调 `JC_fntSetRGB`（沿用调色板残留色，无从复现），这里固定按白字画。
 func _text_color() -> Color:
-	return Color.BLACK if placement == Format.BLACK_ON_WHITE else Color.WHITE
+	if placement == Format.BLACK_ON_WHITE:
+		return Color.BLACK
+	return Color.WHITE
 
 
 func _outlined() -> bool:

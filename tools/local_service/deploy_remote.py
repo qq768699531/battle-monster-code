@@ -153,6 +153,16 @@ def prepare_directories(config: dict) -> Path:
     return install / "local_server.py"
 
 
+def restore_files(targets: dict, previous: dict) -> None:
+    for filename in reversed(SOURCE_FILES):
+        path = targets[filename]
+        old_file = previous[filename]
+        if old_file is None:
+            path.unlink(missing_ok=True)
+        else:
+            replace_file(path, old_file[0], old_file[1])
+
+
 def deploy(config: dict) -> None:
     if os.geteuid() != 0:
         raise RuntimeError("SSH must connect as root")
@@ -186,8 +196,9 @@ def deploy(config: dict) -> None:
         for filename, path in targets.items():
             if path.is_symlink() or (path.exists() and not path.is_file()):
                 raise RuntimeError(f"invalid installation file: {path}")
-            previous[filename] = (
-                (path.read_bytes(), path.stat().st_mode & 0o777) if path.exists() else None)
+            previous[filename] = None
+            if path.exists():
+                previous[filename] = (path.read_bytes(), path.stat().st_mode & 0o777)
         if not existing and any(value is not None for value in previous.values()):
             raise RuntimeError(f"refusing to overwrite an unmanaged installation: {target.parent}")
         if was_active and previous["local_server.py"] is None:
@@ -205,13 +216,7 @@ def deploy(config: dict) -> None:
             wait_for_health(config["port"], old_service_id)
         except Exception as error:
             try:
-                for filename in reversed(SOURCE_FILES):
-                    path = targets[filename]
-                    old_file = previous[filename]
-                    if old_file is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        replace_file(path, old_file[0], old_file[1])
+                restore_files(targets, previous)
                 if was_active and previous["local_server.py"] is not None:
                     systemctl("restart", SERVICE)
                     wait_for_health(config["port"], old_service_id)
@@ -222,17 +227,15 @@ def deploy(config: dict) -> None:
                     UNIT.unlink()
                     systemctl("daemon-reload")
             except Exception as rollback_error:
-                raise RuntimeError(f"deployment failed: {error}; rollback failed: {rollback_error}") from error
+                raise RuntimeError(
+                    f"deployment failed: {error}; rollback failed: {rollback_error}"
+                ) from rollback_error
             raise RuntimeError(f"deployment failed and code was rolled back: {error}") from error
     print(f"API deployed and healthy on 127.0.0.1:{config['port']}; data preserved.")
 
 
 def main() -> None:
-    try:
-        deploy(json.load(sys.stdin))
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"Remote deployment failed: {error}", file=sys.stderr)
-        sys.exit(1)
+    deploy(json.load(sys.stdin))
 
 
 if __name__ == "__main__":

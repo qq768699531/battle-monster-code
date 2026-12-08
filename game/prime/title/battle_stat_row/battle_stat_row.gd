@@ -21,12 +21,21 @@ func _ready() -> void:
 
 func configure_units(units: Dictionary) -> void:
 	left_cell.set_unit(units[left_unit_id])
-	right_cell.set_unit(units[right_unit_id] if right_unit_id != 0 else "", Color("#fdc217"))
+	var unit: Variant = ""
+	if right_unit_id != 0:
+		unit = units[right_unit_id]
+	right_cell.set_unit(unit, Color("#fdc217"))
 
 
 func present(headings: Dictionary, stats: Dictionary) -> void:
 	heading.set_line(headings[heading_id])
 	var left_value: Variant = stats.get(left_key)
 	var right_value: Variant = stats.get(right_key)
-	left_cell.set_value("--" if left_value == null else str(left_value))
-	right_cell.set_value("--" if right_value == null else str(right_value))
+	left_cell.set_value(_value_text(left_value))
+	right_cell.set_value(_value_text(right_value))
+
+
+func _value_text(value: Variant) -> String:
+	if value == null:
+		return "--"
+	return str(value)

@@ -66,31 +66,47 @@ func animation_configuration_error(has_awakened: bool, extra_clips: Array[String
 		if not player.has_animation(clip):
 			return "Monster scene is missing animation: %s" % clip
 		var animation := player.get_animation(clip)
-		for track: int in animation.get_track_count():
-			if animation.track_get_type(track) != Animation.TYPE_METHOD or \
-					animation.track_get_path(track) != NodePath("."):
-				continue
-			for key: int in animation.track_get_key_count(track):
-				var call: Variant = animation.track_get_key_value(track, key)
-				if not call is Dictionary:
-					return "Invalid monster animation event: %s" % clip
-				var method: Variant = call.get("method", &"")
-				if method not in [&"notify_hit", &"notify_clone", &"notify_sound"]:
-					continue
-				var args: Variant = call.get("args", [])
-				if not args is Array or args.size() != 1:
-					return "Invalid monster animation event: %s" % clip
-				if method == &"notify_sound":
-					if not args[0] is int or args[0] < 0:
-						return "Invalid monster animation event: %s" % clip
-					continue
-				if not (args[0] is String or args[0] is StringName):
-					return "Invalid monster animation event: %s" % clip
-				var event_id := String(args[0])
-				if event_id.is_empty() or \
-						(method == &"notify_hit" and not hit_events.has(event_id)) or \
-						(method == &"notify_clone" and not clone_clips.has(event_id)):
-					return "Undefined monster animation event: %s" % event_id
+		var error := _animation_event_error(animation, clip, hit_events, clone_clips)
+		if not error.is_empty():
+			return error
+	return ""
+
+
+func _animation_event_error(animation: Animation, clip: StringName,
+		hit_events: Dictionary, clone_clips: Dictionary) -> String:
+	for track: int in animation.get_track_count():
+		if animation.track_get_type(track) != Animation.TYPE_METHOD or \
+				animation.track_get_path(track) != NodePath("."):
+			continue
+		for key: int in animation.track_get_key_count(track):
+			var error := _validate_animation_event(animation.track_get_key_value(track, key),
+				clip, hit_events, clone_clips)
+			if not error.is_empty():
+				return error
+	return ""
+
+
+static func _validate_animation_event(call: Variant, clip: StringName,
+		hit_events: Dictionary, clone_clips: Dictionary) -> String:
+	if not call is Dictionary:
+		return "Invalid monster animation event: %s" % clip
+	var method: Variant = call.get("method", &"")
+	if method not in [&"notify_hit", &"notify_clone", &"notify_sound"]:
+		return ""
+	var args: Variant = call.get("args", [])
+	if not args is Array or args.size() != 1:
+		return "Invalid monster animation event: %s" % clip
+	if method == &"notify_sound":
+		if not args[0] is int or args[0] < 0:
+			return "Invalid monster animation event: %s" % clip
+		return ""
+	if not (args[0] is String or args[0] is StringName):
+		return "Invalid monster animation event: %s" % clip
+	var event_id := String(args[0])
+	if event_id.is_empty() or \
+			(method == &"notify_hit" and not hit_events.has(event_id)) or \
+			(method == &"notify_clone" and not clone_clips.has(event_id)):
+		return "Undefined monster animation event: %s" % event_id
 	return ""
 
 
@@ -151,24 +167,29 @@ func sequence_events(clips: Array[StringName], clone_clips: Dictionary) -> Dicti
 			continue
 		visited[clip] = true
 		var animation := animation_player.get_animation(clip)
-		for track: int in animation.get_track_count():
-			if animation.track_get_type(track) != Animation.TYPE_METHOD or \
-					animation.track_get_path(track) != NodePath("."):
-				continue
-			for key: int in animation.track_get_key_count(track):
-				var call: Dictionary = animation.track_get_key_value(track, key)
-				var method: StringName = call.get("method", &"")
-				var args: Array = call.get("args", [])
-				if args.size() != 1 or method not in [&"notify_hit", &"notify_clone"]:
-					continue
-				var event_id := String(args[0])
-				if method == &"notify_hit" and not hits.has(event_id):
-					hits.append(event_id)
-				elif method == &"notify_clone" and clone_clips.has(event_id):
-					if not clones.has(event_id):
-						clones.append(event_id)
-					pending.append(clone_clips[event_id])
+		_collect_sequence_events(animation, clone_clips, pending, hits, clones)
 	return {"hits": hits, "clones": clones}
+
+
+static func _collect_sequence_events(animation: Animation, clone_clips: Dictionary,
+		pending: Array[StringName], hits: Array[String], clones: Array[String]) -> void:
+	for track: int in animation.get_track_count():
+		if animation.track_get_type(track) != Animation.TYPE_METHOD or \
+				animation.track_get_path(track) != NodePath("."):
+			continue
+		for key: int in animation.track_get_key_count(track):
+			var call: Dictionary = animation.track_get_key_value(track, key)
+			var method: StringName = call.get("method", &"")
+			var args: Array = call.get("args", [])
+			if args.size() != 1 or method not in [&"notify_hit", &"notify_clone"]:
+				continue
+			var event_id := String(args[0])
+			if method == &"notify_hit" and not hits.has(event_id):
+				hits.append(event_id)
+			if method == &"notify_clone" and clone_clips.has(event_id) and not clones.has(event_id):
+				clones.append(event_id)
+			if method == &"notify_clone" and clone_clips.has(event_id):
+				pending.append(clone_clips[event_id])
 
 
 func _on_animation_finished(animation: StringName) -> void:

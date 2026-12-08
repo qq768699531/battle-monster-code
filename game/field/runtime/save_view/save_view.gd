@@ -37,7 +37,10 @@ func open(texts: Dictionary, message_id: int = Msg.Id.FIELD_SAVE_IN_PROGRESS,
 	messages = texts
 	_closing = false
 	_pending_done = ""
-	_substate = 1 if saves else 3
+	if saves:
+		_substate = 1
+	else:
+		_substate = 3
 	show()
 	if saves:
 		_window.hide()
@@ -126,4 +129,6 @@ func _done_finished(opened: bool) -> void:
 
 func _text(message_id: int) -> String:
 	var value: Variant = messages.get(message_id, "")
-	return value if value is String else ""
+	if value is String:
+		return value
+	return ""

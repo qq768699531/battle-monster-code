@@ -47,7 +47,9 @@ class FixtureWorld extends RefCounted:
 		return AssetCatalog.load_gameplay_catalog()
 
 	func load_event(id: int) -> Dictionary:
-		return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]} if has_event(id) else {}
+		if has_event(id):
+			return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}
+		return {}
 
 	func has_event(id: int) -> bool:
 		return id == 0

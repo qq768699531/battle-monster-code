@@ -116,7 +116,10 @@ func test_network_record_rows_keep_frame_and_outer_border_styles() -> void:
 		var page: Node = load(test_case[0]).instantiate()
 		add_child(page)
 		var nested: bool = test_case[0].contains("/island_") or test_case[0].contains("/market_buy_list/")
-		var frame: Button = page.get_node("Row/Frame" if nested else "Frame")
+		var frame_path := "Frame"
+		if nested:
+			frame_path = "Row/Frame"
+		var frame: Button = page.get_node(frame_path)
 		assert_eq(frame.custom_minimum_size, Vector2(189, test_case[1]))
 		assert_eq(frame.idle_border_width, 1)
 		assert_eq(frame.selected_border_width, 1)

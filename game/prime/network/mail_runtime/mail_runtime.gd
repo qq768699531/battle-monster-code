@@ -62,7 +62,10 @@ func run(context: RefCounted) -> void:
 		modal_action = ModalAction.NONE
 		if modal_confirmed and selected < entries.size():
 			var message: Dictionary = entries[selected]
-			_send(context, "mail-claim" if action == ModalAction.CLAIM else "mail-delete",
+			var request_action := "mail-delete"
+			if action == ModalAction.CLAIM:
+				request_action = "mail-claim"
+			_send(context, request_action,
 				{"mail_id": message.id, "gift": message.gift,
 					"price": int(message.get("price", 0))})
 		modal_confirmed = false
@@ -96,7 +99,10 @@ func _form_content_type() -> int:
 		return LabeledField.ContentType.MONSTER_SELECTION
 	if form_focus == 1 and kind == 2:
 		return LabeledField.ContentType.ITEM_SELECTION
-	if form_focus == (2 if kind == 0 else 1):
+	var money_focus := 1
+	if kind == 0:
+		money_focus = 2
+	if form_focus == money_focus:
 		return LabeledField.ContentType.MONEY
 	return LabeledField.ContentType.DISPLAY
 
@@ -184,7 +190,10 @@ func dispatch(context: RefCounted, key: int) -> bool:
 		if key == TouchCode.Key.BACK:
 			return false
 		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
+			var step := 1
+			if key == TouchCode.Pad.UP:
+				step = -1
+			selected = posmod(selected + step, 4)
 		elif key == TouchCode.Key.OK:
 			kind = selected
 			gift = {}
@@ -223,32 +232,7 @@ func dispatch(context: RefCounted, key: int) -> bool:
 			selected = kind
 		return true
 	if page in [Page.INBOX, Page.MONSTERS]:
-		var count := entries.size() if page == Page.INBOX else monster_indices.size()
-		if page == Page.MONSTERS and key == EQUIPMENT_KEY:
-			equipment_open = not equipment_open
-		elif page == Page.MONSTERS and key >= BALL_KEY_BASE and key < BALL_KEY_BASE + BALLS_PER_ROW:
-			var target := int(selected / BALLS_PER_ROW) * BALLS_PER_ROW + key - BALL_KEY_BASE
-			selected = target
-			if target < count:
-				_select_monster(context)
-		elif (count > 0 or page == Page.MONSTERS) and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN, TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-			var step := -1 if key in [TouchCode.Pad.UP, TouchCode.Pad.LEFT] else 1
-			if page == Page.MONSTERS and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-				step *= BALLS_PER_ROW
-			var navigable := ceili(float(maxi(count, 1)) / BALLS_PER_ROW) * BALLS_PER_ROW \
-				if page == Page.MONSTERS else count
-			selected = posmod(selected + step, navigable)
-		elif selected < count and key == TouchCode.Key.OK:
-			if page == Page.INBOX:
-				if int(entries[selected].get("price", 0)) > \
-						Story.money_of(context.market_read_progress.call()):
-					context.set_warning(1, "金币不足，无法领取此邮件。")
-				else:
-					_open_modal(context, ModalAction.CLAIM)
-			else:
-				_select_monster(context)
-		elif count > 0 and page == Page.INBOX and key == UI.PanelKey.MIDDLE:
-			_open_modal(context, ModalAction.DELETE)
+		_dispatch_list(context, key)
 		return true
 	if key == TouchCode.Key.OK:
 		match page:
@@ -266,10 +250,47 @@ func dispatch(context: RefCounted, key: int) -> bool:
 	return true
 
 
+func _dispatch_list(context: RefCounted, key: int) -> void:
+	var count := monster_indices.size()
+	if page == Page.INBOX:
+		count = entries.size()
+	if page == Page.MONSTERS and key == EQUIPMENT_KEY:
+		equipment_open = not equipment_open
+	elif page == Page.MONSTERS and key >= BALL_KEY_BASE and key < BALL_KEY_BASE + BALLS_PER_ROW:
+		var target := int(selected / BALLS_PER_ROW) * BALLS_PER_ROW + key - BALL_KEY_BASE
+		selected = target
+		if target < count:
+			_select_monster(context)
+	elif (count > 0 or page == Page.MONSTERS) and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN, TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
+		var step := 1
+		if key in [TouchCode.Pad.UP, TouchCode.Pad.LEFT]:
+			step = -1
+		if page == Page.MONSTERS and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			step *= BALLS_PER_ROW
+		var navigable := count
+		if page == Page.MONSTERS:
+			navigable = ceili(float(maxi(count, 1)) / BALLS_PER_ROW) * BALLS_PER_ROW
+		selected = posmod(selected + step, navigable)
+	elif selected < count and key == TouchCode.Key.OK:
+		if page == Page.INBOX:
+			if int(entries[selected].get("price", 0)) > \
+					Story.money_of(context.market_read_progress.call()):
+				context.set_warning(1, "金币不足，无法领取此邮件。")
+			else:
+				_open_modal(context, ModalAction.CLAIM)
+		else:
+			_select_monster(context)
+	elif count > 0 and page == Page.INBOX and key == UI.PanelKey.MIDDLE:
+		_open_modal(context, ModalAction.DELETE)
+
+
 func _open_modal(context: RefCounted, action: ModalAction) -> void:
 	modal_action = action
 	modal_confirmed = false
-	context.modal_selection = 0 if action == ModalAction.CLAIM else 1
+	var modal_selection := 1
+	if action == ModalAction.CLAIM:
+		modal_selection = 0
+	context.modal_selection = modal_selection
 	context.modal_state = 1
 	context._clear_input()
 
@@ -312,8 +333,12 @@ func _select_monster(context: RefCounted) -> void:
 			return
 	monster_index = monster_indices[selected]
 	gift = {"kind": "monster", "monster": progress.monsters[monster_index].duplicate(true)}
-	gift_cost = "消耗道具 7022 ×1" if high_grade else ""
-	_change_page(context, Page.CONFIRM_BALL if high_grade else Page.FORM)
+	gift_cost = ""
+	var next_page := Page.FORM
+	if high_grade:
+		gift_cost = "消耗道具 7022 ×1"
+		next_page = Page.CONFIRM_BALL
+	_change_page(context, next_page)
 	form_focus = 1
 
 
@@ -329,25 +354,27 @@ func _dispatch_form(context: RefCounted, key: int) -> void:
 			_submit_form(context)
 		return
 	if key in [TouchCode.Pad.UP, NumberPad.Key.UP, TouchCode.Pad.DOWN, NumberPad.Key.DOWN]:
-		form_focus = posmod(form_focus + (-1 if key in [TouchCode.Pad.UP, NumberPad.Key.UP] else 1), 4)
+		var step := 1
+		if key in [TouchCode.Pad.UP, NumberPad.Key.UP]:
+			step = -1
+		form_focus = posmod(form_focus + step, 4)
 		if kind in [1, 2] and form_focus == 2:
-			form_focus = 1 if key in [TouchCode.Pad.UP, NumberPad.Key.UP] else 3
+			form_focus = 3
+			if key in [TouchCode.Pad.UP, NumberPad.Key.UP]:
+				form_focus = 1
 		return
 	if _form_number_focus():
 		if key in [NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-			cursor = posmod(cursor + (-1 if key == NumberPad.Key.LEFT else 1), TouchNumberPad.DIGITS.size())
+			var step := 1
+			if key == NumberPad.Key.LEFT:
+				step = -1
+			cursor = posmod(cursor + step, TouchNumberPad.DIGITS.size())
 			return
 		if key == NumberPad.Key.ACCEPT:
 			key = UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[cursor]
 		if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
 			var digit := key - UI.NUMBER_PAD_DIGIT_0
-			if _form_content_type() == LabeledField.ContentType.RECIPIENT_ID:
-				if recipient.length() < 11:
-					recipient += str(digit)
-			elif kind == 0:
-				price = mini(price * 10 + digit, Transaction.MAX_PRICE)
-			else:
-				amount = mini(amount * 10 + digit, Story.money_of(context.market_read_progress.call()))
+			_append_form_digit(context, digit)
 			return
 		if key == TouchCode.Key.BACK:
 			if form_focus == 0 and not recipient.is_empty():
@@ -367,6 +394,16 @@ func _dispatch_form(context: RefCounted, key: int) -> void:
 			_open_monsters(context)
 		elif form_focus == 3:
 			_submit_form(context)
+
+
+func _append_form_digit(context: RefCounted, digit: int) -> void:
+	if _form_content_type() == LabeledField.ContentType.RECIPIENT_ID:
+		if recipient.length() < 11:
+			recipient += str(digit)
+	elif kind == 0:
+		price = mini(price * 10 + digit, Transaction.MAX_PRICE)
+	else:
+		amount = mini(amount * 10 + digit, Story.money_of(context.market_read_progress.call()))
 
 
 func _submit_form(context: RefCounted) -> void:
@@ -397,7 +434,10 @@ func _dispatch_number(context: RefCounted, key: int) -> void:
 	if key == NumberPad.Key.ACCEPT:
 		key = UI.NUMBER_PAD_KEYS[cursor]
 	if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-		if input.length() < (11 if page == Page.RECIPIENT else 9):
+		var max_length := 9
+		if page == Page.RECIPIENT:
+			max_length = 11
+		if input.length() < max_length:
 			input += str(key - UI.NUMBER_PAD_DIGIT_0)
 		return
 	if key == TouchCode.Key.BACK:
@@ -424,11 +464,7 @@ func _dispatch_number(context: RefCounted, key: int) -> void:
 			if not progress.get("monsters") is Array:
 				context.set_warning(1, "无法读取精灵球袋。")
 				return
-			monster_indices.clear()
-			var party := SaveData.party_order(progress)
-			for index in range(progress.monsters.size()):
-				if index not in party:
-					monster_indices.append(index)
+			_selectable_monsters(progress)
 			selected = 0
 			_change_page(context, Page.MONSTERS)
 	else:
@@ -437,6 +473,14 @@ func _dispatch_number(context: RefCounted, key: int) -> void:
 			return
 		gift = {"kind": "money", "amount": int(input)}
 		_change_page(context, Page.CONFIRM_SEND)
+
+
+func _selectable_monsters(progress: Dictionary) -> void:
+	monster_indices.clear()
+	var party := SaveData.party_order(progress)
+	for index in range(progress.monsters.size()):
+		if index not in party:
+			monster_indices.append(index)
 
 
 func paint(context: RefCounted, paint: Dictionary) -> void:
@@ -451,25 +495,43 @@ func paint(context: RefCounted, paint: Dictionary) -> void:
 	match page:
 		Page.RECIPIENT: prompt = "收件人编号"
 		Page.AMOUNT: prompt = "赠送金币"
-		Page.MONSTERS: prompt = "没有可赠送的精灵" if monster_indices.is_empty() else "选择赠送的精灵"
+		Page.MONSTERS:
+			prompt = "选择赠送的精灵"
+			if monster_indices.is_empty():
+				prompt = "没有可赠送的精灵"
 		Page.INBOX:
-			prompt = "没有礼物" if entries.is_empty() else "收件箱（中键删除）"
+			prompt = "收件箱（中键删除）"
+			if entries.is_empty():
+				prompt = "没有礼物"
 		Page.CONFIRM_SEND: prompt = "确认赠送 %s\n给 %s？" % [_gift_text(gift), recipient]
 		Page.CONFIRM_BALL: prompt = "赠送高品级精灵\n将消耗道具 7022 ×1，确定？"
-	paint.merge({"mail_page": page, "mail_input": input, "mail_cursor": cursor,
+	var values := {"mail_page": page, "mail_input": input, "mail_cursor": cursor,
 		"mail_prompt": prompt, "mail_first": first,
 		"mail_entries": visible_entries, "mail_total": entries.size(), "mail_quarantined": quarantined,
-		"mail_modal_action": modal_action,
-		"mail_modal_text": ("要接受吗？" if int(entries[selected].get("price", 0)) == 0 else \
-			"付款 %d G，确认领取？" % int(entries[selected].get("price", 0))) \
-			if modal_action == ModalAction.CLAIM and selected < entries.size() else "确认删除邮件？",
-		"mail_selected": selected, "mail_cost": gift_cost if page in [Page.FORM, Page.CONFIRM_SEND] else "",
+		"mail_modal_action": modal_action}
+	var modal_text := "确认删除邮件？"
+	if modal_action == ModalAction.CLAIM and selected < entries.size():
+		var claim_price := int(entries[selected].get("price", 0))
+		if claim_price == 0:
+			modal_text = "要接受吗？"
+		else:
+			modal_text = "付款 %d G，确认领取？" % claim_price
+	var cost := ""
+	if page in [Page.FORM, Page.CONFIRM_SEND]:
+		cost = gift_cost
+	values.merge({"mail_modal_text": modal_text, "mail_selected": selected, "mail_cost": cost,
 		"mail_kind": kind, "mail_form_focus": form_focus, "mail_recipient": recipient, "mail_price": price,
-		"mail_amount": amount, "mail_balance": Story.money_of(context.market_read_progress.call()) \
-			if page == Page.FORM and kind == 1 else 0,
-		"mail_ball_slots": ball_slots, "mail_gift": gift, "mail_monster_index": monster_index,
-		"mail_progress": context.market_read_progress.call() if page == Page.MONSTERS else {},
-		"mail_equipment_open": equipment_open})
+		"mail_amount": amount})
+	var balance := 0
+	if page == Page.FORM and kind == 1:
+		balance = Story.money_of(context.market_read_progress.call())
+	values.merge({"mail_balance": balance, "mail_ball_slots": ball_slots, "mail_gift": gift,
+		"mail_monster_index": monster_index})
+	var progress: Variant = {}
+	if page == Page.MONSTERS:
+		progress = context.market_read_progress.call()
+	values.merge({"mail_progress": progress, "mail_equipment_open": equipment_open})
+	paint.merge(values)
 
 
 static func _gift_text(value: Dictionary) -> String:

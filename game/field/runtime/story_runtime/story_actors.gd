@@ -35,7 +35,11 @@ func remove_actor(actor_id: int) -> bool:
 
 
 func _actor(id: int) -> Dictionary:
-	var target := 0 if id <= 1 else 1000 + id % 1000 if id > 999 else id
+	var target := id
+	if id <= 1:
+		target = 0
+	elif id > 999:
+		target = 1000 + id % 1000
 	for actor: Dictionary in _story.progress["actors"]:
 		if actor["id"] == target or (target >= 1000 and actor.get("species", -1) == target % 1000):
 			return actor
@@ -121,16 +125,17 @@ func _make_wild_actor(spawn: Dictionary, index: int, pool: Array, actors: Array)
 	var choice: int = _story._roll(total)
 	for entry: EncounterEntry in pool:
 		choice -= entry.weight
-		if choice < 0:
-			var id := 1000 + entry.species
-			if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
-				id = 10000 + index
-				while actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
-					id += 1
-			var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
-			actor.species = entry.species
-			actor.wild = {"spawn_index": index}
-			return actor
+		if choice >= 0:
+			continue
+		var id := 1000 + entry.species
+		if actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
+			id = 10000 + index
+			while actors.any(func(existing: Dictionary) -> bool: return int(existing.id) == id):
+				id += 1
+		var actor := _new_actor(id, spawn["tile_x"], spawn["tile_y"])
+		actor.species = entry.species
+		actor.wild = {"spawn_index": index}
+		return actor
 	push_error("野怪遭遇权重无法选择物种")
 	return {}
 
@@ -164,7 +169,10 @@ func _player_level() -> int:
 
 func _set_emotion(actor: Dictionary, action: int, repeats: int) -> void:
 	var count := ((repeats & 255) ^ 128) - 128
-	actor["emotion"] = ((action & 255) ^ 128) - 128 if count > 0 else null
+	if count > 0:
+		actor["emotion"] = ((action & 255) ^ 128) - 128
+	else:
+		actor["emotion"] = null
 	actor["emotionFrame"] = 0
 	actor["emotionRepeats"] = maxi(0, count)
 	actor["emotionRevision"] = actor.get("emotionRevision", 0) + 1

@@ -54,7 +54,9 @@ var story_progress: Dictionary = {}
 var last_progress_operation: Dictionary = {}
 var _progress_change_rejected := false
 func item_capacity(category: int = -1) -> int:
-	var bag := selected_bag_category if category < 0 else category
+	var bag := category
+	if category < 0:
+		bag = selected_bag_category
 	return SaveData.item_capacity(story_progress, bag)
 
 
@@ -397,7 +399,10 @@ func join_selected_party_member() -> bool:
 	var result: Dictionary = Menu.join_party(story_progress, gameplay_catalog,
 		selected_party_member_index)
 	if not result.ok:
-		notice = _menu_text(result.message) if result.has("message") else result.error
+		if result.has("message"):
+			notice = _menu_text(result.message)
+		else:
+			notice = result.error
 		_render_content()
 		return false
 	party_actions_open = false
@@ -434,8 +439,10 @@ func open_party_discard() -> void:
 	party_discard_index = index
 	party_discard_target = story_progress.monsters[index].duplicate(true)
 	selected_party_discard = 1
-	notice = "丢弃会同时销毁身上的装备，不返还背包。" \
-		if int(party_discard_target.nativeArguments[3]) >= 0 else ""
+	if int(party_discard_target.nativeArguments[3]) >= 0:
+		notice = "丢弃会同时销毁身上的装备，不返还背包。"
+	else:
+		notice = ""
 	_render_content()
 	_pages.party_discard.window.open_window()
 
@@ -514,8 +521,10 @@ func press(key: String) -> void:
 		close_menu()
 	elif key in ["ArrowLeft", "ArrowRight"]:
 		var native_index: int = TAB_NATIVE_INDICES[selected_tab]
-		select_tab(TAB_NATIVE_INDICES.find(posmod(native_index +
-			(-1 if key == "ArrowLeft" else 1), Menu.MENU_TABS.size())))
+		var step := 1
+		if key == "ArrowLeft":
+			step = -1
+		select_tab(TAB_NATIVE_INDICES.find(posmod(native_index + step, Menu.MENU_TABS.size())))
 
 
 func _process(_delta: float) -> void:
@@ -551,9 +560,9 @@ func _load_native_ui() -> void:
 	_status_growth_icon = _slice_sprite(status_growth_sheet, Rect2i(0, 0, 11, 5))
 	if _status_growth_icon == null:
 		_native_ui_error = "Native status growth marker slicing failed."
-	var status_attribute_sheet: Variant = _assets.call("load_sprite",
-		"common/ui_battle/frame-000") if _assets != null and \
-		_assets.has_method("load_sprite") else null
+	var status_attribute_sheet: Variant = null
+	if _assets != null and _assets.has_method("load_sprite"):
+		status_attribute_sheet = _assets.call("load_sprite", "common/ui_battle/frame-000")
 	if status_attribute_sheet is Texture2D and \
 			status_attribute_sheet.get_width() >= 78 and status_attribute_sheet.get_height() >= 13:
 		for index in range(6):
@@ -710,7 +719,10 @@ func _render_content() -> void:
 	$TouchControls.set_interactive(not option_settings)
 	# Prime 页（帮助／环境设定）由 `main._open_field_page` 打开，点击归 Prime 侧的命中区按钮；
 	# 菜单这一层不再收触控（原生此时只有 Prime 画布判点，见 `EFC_mainTouch`）。
-	mouse_filter = Control.MOUSE_FILTER_IGNORE if option_modal else Control.MOUSE_FILTER_STOP
+	if option_modal:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		mouse_filter = Control.MOUSE_FILTER_STOP
 	for page in _pages.values():
 		# `item_target` 自己驱动显隐（窗口内置一份 `party`，不借用菜单里这一页）；
 		# 确认窗的开合也由窗自己播，不在刷新时被动 show/hide。
@@ -838,8 +850,14 @@ func open_item_discard() -> bool:
 		return false
 	item_actions_open = false
 	item_discard_item = item
-	item_discard_step = 1 if Menu.item_stack_limit(item) == 1 else 0
-	item_discard_count = 1 if item_discard_step == 1 else maxi(1, int(item.get("quantity", 1)))
+	if Menu.item_stack_limit(item) == 1:
+		item_discard_step = 1
+	else:
+		item_discard_step = 0
+	if item_discard_step == 1:
+		item_discard_count = 1
+	else:
+		item_discard_count = maxi(1, int(item.get("quantity", 1)))
 	selected_item_discard = 1
 	item_discard_open = true
 	notice = ""
@@ -927,8 +945,10 @@ func _confirm_item_mix() -> bool:
 		return false
 	var result := Menu.mix_item(story_progress, item, selected_party_member_index, gameplay_catalog)
 	if not result.get("ok", false):
-		notice = _menu_text(int(result["message_id"])) if result.has("message_id") \
-			else str(result.get("error", "道具合成失败"))
+		if result.has("message_id"):
+			notice = _menu_text(int(result["message_id"]))
+		else:
+			notice = str(result.get("error", "道具合成失败"))
 		_render_content()
 		return false
 	last_progress_operation = {"kind": "mix", "item_id": int(item.id),
@@ -968,7 +988,9 @@ func _item_target_quantity(item: Dictionary) -> int:
 	for key: Variant in inventory:
 		if key is String and key.is_valid_int() and int(key) == int(item["id"]):
 			var count: Variant = inventory[key]
-			return int(count) if count is int else 0
+			if count is int:
+				return int(count)
+			return 0
 	return 0
 
 
@@ -1045,13 +1067,15 @@ func _native_item_mix_status(item: Dictionary) -> String:
 	var slots: Variant = item.get("detail_slots")
 	if not slots is Array or slots.size() <= Menu.MIX_RECIPE_SLOTS.back():
 		return "合成配方不可用"
-	return "合成材料齐全" if Menu.material_recipe_possible(story_progress, item) \
-		else "合成材料不足"
+	if Menu.material_recipe_possible(story_progress, item):
+		return "合成材料齐全"
+	return "合成材料不足"
 
 
 func _native_catalog_item_name(item_type: int, index: int) -> String:
-	var entry: ItemDefinition = gameplay_catalog.item(ItemKind.id_of(item_type, index)) \
-		if gameplay_catalog != null else null
+	var entry: ItemDefinition = null
+	if gameplay_catalog != null:
+		entry = gameplay_catalog.item(ItemKind.id_of(item_type, index))
 	if entry != null and entry.type == item_type and entry.index == index:
 		return _native_item_name(Menu.item_row(entry))
 	return "原材料 %d" % index
@@ -1073,17 +1097,22 @@ func _open_quest_detail() -> void:
 func _open_world_map(focus_map_id := -1, quest_pages: Variant = null) -> void:
 	if selected_tab != MenuModel.Tab.QUEST or not quest_detail_open or world_map_open:
 		return
-	var data: Variant = _assets.call("load_world_map") \
-		if _assets != null and _assets.has_method("load_world_map") else null
+	var data: Variant = null
+	if _assets != null and _assets.has_method("load_world_map"):
+		data = _assets.call("load_world_map")
 	if data == null:
 		notice = "世界地图节点表缺失；未打开世界地图。"
 		_render_content()
 		return
-	var progress: Dictionary = story_progress if story_progress is Dictionary else {}
+	var progress: Dictionary = {}
+	if story_progress is Dictionary:
+		progress = story_progress
 	var player_map := int(progress.get("mapId", 0))
+	var map_focus := player_map
+	if focus_map_id > 0:
+		map_focus = focus_map_id
 	if not _pages.world_map.open(_assets, data, player_map, progress.get("warpEnabled", {}),
-			progress.get("warpPassed", {}), quest_pages,
-			focus_map_id if focus_map_id > 0 else player_map):
+			progress.get("warpPassed", {}), quest_pages, map_focus):
 		return
 	world_map_open = true
 	notice = ""
@@ -1129,7 +1158,10 @@ func _activate_option(index: int) -> void:
 			_pages.options.open_return()
 	_render_content()
 	if index in [1, 2]:
-		shared_page_requested.emit(12 if index == 1 else 13)
+		if index == 1:
+			shared_page_requested.emit(12)
+		else:
+			shared_page_requested.emit(13)
 
 
 func finish_shared_page(values: Dictionary) -> void:
@@ -1150,7 +1182,9 @@ func _begin_option_save() -> void:
 
 
 func _recorded(source: Dictionary, key: String) -> String:
-	return str(source[key]) if source.has(key) and source[key] != null else "未记录"
+	if source.has(key) and source[key] != null:
+		return str(source[key])
+	return "未记录"
 
 
 func _rounded_outline_style(color: Color, radius: int) -> StyleBoxFlat:
@@ -1177,7 +1211,9 @@ func _tab_focused(index: int) -> bool:
 
 
 func _item_visible_rows() -> int:
-	return 1 if selected_bag_category == ITEM_SINGLE_ROW_BAG else 2
+	if selected_bag_category == ITEM_SINGLE_ROW_BAG:
+		return 1
+	return 2
 
 
 func _party_display_members() -> Array[int]:

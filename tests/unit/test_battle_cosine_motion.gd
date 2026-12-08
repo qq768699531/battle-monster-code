@@ -54,62 +54,79 @@ func test_attack_and_skill_keep_visible_anchor_when_returning_to_idle() -> void:
 			[13, "attack", 0], [13, "skill", 0],
 			[35, "attack", 3], [35, "skill", 3], [35, "attack", 0], [35, "skill", 0],
 			[0, "skill", 3], [0, "skill", 0]]:
-		var species: int = scenario[0]
-		var actor: int = scenario[2]
-		var enemy: Dictionary = Battle.make_ball(catalog,
-			[species if actor == 0 else 13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
-		var party: Dictionary = Battle.make_ball(catalog,
-			[species if actor == 3 else 13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
-		var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
-		var view: Control = BattleScene.instantiate()
-		add_child_autofree(view)
-		assert_true(view.start(battle, null, AssetCatalog))
-		battle.actor = actor
-		view._display_balls = battle.presentation_balls()
-		view._action.reset_poses(battle.balls)
-		view._refresh_display()
-		view._run(scenario[1], 0 if actor == 3 else 3)
-		assert_eq(view.phase, "action")
-		var field: Control = view.get_node("Field")
-		var monster: Node2D = field._actors[actor].get_node("Pose/Monster")
-		monster.set_manual(true)
-		var timeline: AnimationPlayer = view._action._timeline
-		var reached_return := false
-		var repeated_frames_match := true
-		var mismatch := ""
-		for tick in (view._action.steps.size() + 1) * 2:
-			view._process(STEP * 0.5)
-			var shadow: Sprite2D = monster.visible_sprites()[0]
-			var previous_anchor := shadow.global_transform * shadow.get_rect().get_center()
-			monster._player.advance(STEP * 0.5)
-			timeline.advance(STEP * 0.5)
-			if view.phase != "position":
-				var pose: Dictionary = view._action.poses[actor]
-				# 在半帧处采样，避开动画长度的 float32 边界舍入。
-				if species == 0 and tick % 2 == 0 and int(pose.get("counter", 0)) >= \
-						monster.frame_count(int(pose.action)):
-					if repeated_frames_match and monster.frame_index() != int(pose.frame):
-						mismatch = "action=%d counter=%d expected=%d actual=%d time=%f" % [
-							int(pose.action), int(pose.counter), int(pose.frame),
-							monster.frame_index(), monster._player.current_animation_position]
-					repeated_frames_match = repeated_frames_match \
-						and monster.frame_index() == int(pose.frame)
-				continue
-			reached_return = true
-			shadow = monster.visible_sprites()[0]
-			var anchor := shadow.global_transform * shadow.get_rect().get_center()
-			assert_almost_eq(anchor.x, previous_anchor.x, 0.001,
-				"切回待机时阴影锚点不能横向跳动：%s" % str(scenario))
-			var start: Vector2 = field.actor_shift(actor)
-			timeline.advance(STEP * 0.5)
-			view._process(STEP * 0.5)
-			assert_lt(absf(field.actor_shift(actor).x), absf(start.x), "待机后继续平滑回槽")
-			timeline.advance(timeline.get_animation(&"return").length + STEP)
-			assert_almost_eq(field.actor_shift(actor).x, 0.0, 0.001,
-				"回槽结束必须清除图层交接位移")
-			break
-		assert_true(reached_return, "行动应进入回槽")
-		assert_true(repeated_frames_match, "跨循环段仍按原生步骤播放：%s" % mismatch)
+		_assert_visible_anchor_scenario(catalog, scenario)
+
+
+func _assert_visible_anchor_scenario(catalog: GameplayData, scenario: Array) -> void:
+	var species: int = scenario[0]
+	var actor: int = scenario[2]
+	var enemy_species := 13
+	var party_species := 13
+	var target := 3
+	if actor == 0:
+		enemy_species = species
+	else:
+		party_species = species
+		target = 0
+	var enemy: Dictionary = Battle.make_ball(catalog,
+		[enemy_species, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog,
+		[party_species, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = actor
+	view._display_balls = battle.presentation_balls()
+	view._action.reset_poses(battle.balls)
+	view._refresh_display()
+	view._run(scenario[1], target)
+	assert_eq(view.phase, "action")
+	var field: Control = view.get_node("Field")
+	var monster: Node2D = field._actors[actor].get_node("Pose/Monster")
+	monster.set_manual(true)
+	var timeline: AnimationPlayer = view._action._timeline
+	var reached_return := false
+	var repeated_frames_match := true
+	var mismatch := ""
+	for tick in (view._action.steps.size() + 1) * 2:
+		view._process(STEP * 0.5)
+		var shadow: Sprite2D = monster.visible_sprites()[0]
+		var previous_anchor := shadow.global_transform * shadow.get_rect().get_center()
+		monster._player.advance(STEP * 0.5)
+		timeline.advance(STEP * 0.5)
+		if view.phase != "position":
+			var pose: Dictionary = view._action.poses[actor]
+			# 在半帧处采样，避开动画长度的 float32 边界舍入。
+			if species == 0 and tick % 2 == 0 and int(pose.get("counter", 0)) >= \
+					monster.frame_count(int(pose.action)):
+				mismatch = _frame_mismatch(monster, pose, repeated_frames_match, mismatch)
+				repeated_frames_match = repeated_frames_match \
+					and monster.frame_index() == int(pose.frame)
+			continue
+		reached_return = true
+		shadow = monster.visible_sprites()[0]
+		var anchor := shadow.global_transform * shadow.get_rect().get_center()
+		assert_almost_eq(anchor.x, previous_anchor.x, 0.001,
+			"切回待机时阴影锚点不能横向跳动：%s" % str(scenario))
+		var start: Vector2 = field.actor_shift(actor)
+		timeline.advance(STEP * 0.5)
+		view._process(STEP * 0.5)
+		assert_lt(absf(field.actor_shift(actor).x), absf(start.x), "待机后继续平滑回槽")
+		timeline.advance(timeline.get_animation(&"return").length + STEP)
+		assert_almost_eq(field.actor_shift(actor).x, 0.0, 0.001,
+			"回槽结束必须清除图层交接位移")
+		break
+	assert_true(reached_return, "行动应进入回槽")
+	assert_true(repeated_frames_match, "跨循环段仍按原生步骤播放：%s" % mismatch)
+
+
+func _frame_mismatch(monster: Node2D, pose: Dictionary, matches: bool, previous: String) -> String:
+	if matches and monster.frame_index() != int(pose.frame):
+		return "action=%d counter=%d expected=%d actual=%d time=%f" % [
+			int(pose.action), int(pose.counter), int(pose.frame),
+			monster.frame_index(), monster._player.current_animation_position]
+	return previous
 
 
 func test_command_retreat_follows_native_frames() -> void:
@@ -146,7 +163,9 @@ func test_action_motion_keeps_native_frames() -> void:
 		var identity := MonsterAnimation.battle_identity_for(int(battle.balls[0].species),
 			Battle.is_awakened(battle.balls[0]))
 		var original: Dictionary = MonsterAnimation.motion_frames(identity)
-		var clip := AniAction.Clip.SKILL if kind == "skill" else AniAction.Clip.ATTACK
+		var clip := int(AniAction.Clip.ATTACK)
+		if kind == "skill":
+			clip = int(AniAction.Clip.SKILL)
 		MonsterAnimation._motion[identity] = {clip: [Vector4.ZERO, Vector4(40, 0, 0, 0)]}
 		view._run(kind, 3)
 		assert_eq(view.phase, "action")

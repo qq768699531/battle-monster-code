@@ -290,10 +290,11 @@ func test_battle_lists_bind_score_identity_and_share_friend_actions() -> void:
 	var zone := context.battle_zone_runtime
 	zone.open(context, {"username": "self"})
 	for operation: String in ["battle-ranked", "battle-log"]:
-		var payload := {"entries": [{"username": "rival", "rank": 12, "rating": 340,
-			"id": "13812348000"}]} if operation == "battle-ranked" else \
-			{"log": [{"opponent": "rival", "rank": 12, "id": "13812348000",
+		var payload := {"log": [{"opponent": "rival", "rank": 12, "id": "13812348000",
 				"at": 1796097600, "mode": "ranked", "result": "loss"}]}
+		if operation == "battle-ranked":
+			payload = {"entries": [{"username": "rival", "rank": 12, "rating": 340,
+				"id": "13812348000"}]}
 		assert_true(zone.complete(context, operation, payload))
 		context.modal_state = 0
 		zone.dispatch(context, 48)
@@ -622,7 +623,10 @@ func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void:
 	var outcomes: Array[int] = [999, 0]
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
-		func(limit: int) -> int: return outcomes.pop_front() if limit == 1000 else limit - 1)
+		func(limit: int) -> int:
+			if limit == 1000:
+				return outcomes.pop_front()
+			return limit - 1)
 	battle.allow_flee = true
 	for ball: Dictionary in battle.balls:
 		ball.speed = 50
@@ -661,7 +665,9 @@ func _action_sounds(species: int, kind: String, force_miss: bool) -> Array:
 	battle.balls[0].stats[2] = 10000
 	battle.balls[3].hp = 10000
 	battle.balls[3].max_hp = 10000
-	var clip := AniAction.Clip.SKILL if kind == "skill" else AniAction.Clip.ATTACK
+	var clip := int(AniAction.Clip.ATTACK)
+	if kind == "skill":
+		clip = int(AniAction.Clip.SKILL)
 	var response: Dictionary = battle.act(kind, 3, {species: {clip: 16}}, {}, true)
 	assert_true(response.ok, str(response.get("error", "")))
 	if force_miss:
@@ -1083,9 +1089,12 @@ func test_legacy_suite() -> void:
 	reflecting.balls[0].passives[Battle.REFLECT_SKILL_6_PASSIVE] = 100
 	var reflected: Dictionary = reflecting._skill_status_hit(3, 0, 6, 6)
 	var relation := int(reflecting._strength(reflecting.balls[3], reflecting.balls[0]))
+	var expected_remaining := -3
+	if relation == -1:
+		expected_remaining = 3
 	assert_true(int(reflected.target) == 3 and reflecting.balls[3].statuses.has(6) and
 		not reflecting.balls[0].statuses.has(6) and
-		int(reflecting.balls[3].statuses[6].remaining) == (3 if relation == -1 else -3),
+		int(reflecting.balls[3].statuses[6].remaining) == expected_remaining,
 		"passive 52 sends the skill-6 status back to the caster with the v33 tier")
 	reflecting.balls[0].passives[Battle.REFLECT_SKILL_6_PASSIVE] = 0
 	reflecting.balls[0].passives[Battle.REFLECT_SKILL_18_PASSIVE] = 100
@@ -1236,7 +1245,10 @@ func test_skill_drain_and_reflection_use_the_damage_pool() -> void:
 	assert_eq(battle._base_damage(attacker, target, true, 41), 0)
 	assert_eq([int(attacker.pending), int(target.drain)], [damage, damage * 50 / 100])
 	var missed := Battle.new(_battle_enemies(), _battle_party(),
-		func(limit: int) -> int: return 999 if limit == 1000 else 0)
+		func(limit: int) -> int:
+			if limit == 1000:
+				return 999
+			return 0)
 	missed.balls[3].level = 1
 	missed.balls[0].level = 99
 	assert_eq(missed._base_damage(missed.balls[3], missed.balls[0], true, 41), 0)
@@ -1290,7 +1302,10 @@ func test_skill_lethal_and_reflection_use_current_hp() -> void:
 	assert_eq(int(attacker.pending), 700, "反必杀使用施术者当前 HP")
 
 	var normal := Battle.new(_battle_enemies(), _battle_party(),
-		func(limit: int) -> int: return 99 if limit == 100 else 0)
+		func(limit: int) -> int:
+			if limit == 100:
+				return 99
+			return 0)
 	normal.balls[3].attribute = 0
 	normal.balls[0].attribute = 0
 	normal.balls[3].stats[2] = 1000
@@ -1318,7 +1333,10 @@ func test_skill_lethal_reflection_is_settled_on_hit() -> void:
 
 func test_status_skill_uses_hit_pool_without_dealing_damage() -> void:
 	var missed := Battle.new(_battle_enemies(), _battle_party(),
-		func(limit: int) -> int: return 999 if limit == 1000 else 0)
+		func(limit: int) -> int:
+			if limit == 1000:
+				return 999
+			return 0)
 	missed.actor = 3
 	missed.balls[3].species = 2
 	missed.balls[3].level = 1
@@ -1363,13 +1381,18 @@ func test_skill_status_reflection_and_poison_power() -> void:
 func test_skill_overkill_preserves_damage_across_hits() -> void:
 	for critical: bool in [false, true]:
 		var battle := Battle.new(_battle_enemies(), _battle_party(),
-			func(limit: int) -> int: return 0 if critical else limit - 1)
+			func(limit: int) -> int:
+				if critical:
+					return 0
+				return limit - 1)
 		battle.balls[3].passives[60] = 0
 		var target: Dictionary = battle.balls[0]
 		target.hp = 100
 		target.feel = 50
 		var pool := {0: 1000}
-		var expected_damage := 600 if critical else 500
+		var expected_damage := 500
+		if critical:
+			expected_damage = 600
 		var first: Array = battle._percent_hp_hit(3, 0, 0, 50, pool, {})
 		assert_eq([first.size(), int(first[0].damage), bool(first[0].critical),
 			bool(first[0].native_success), int(target.hp), int(target.feel), int(pool[0])],

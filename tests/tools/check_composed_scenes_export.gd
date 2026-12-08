@@ -140,4 +140,6 @@ func _check() -> void:
 	menu.queue_free()
 	if _failures == 0:
 		print("COMPOSED_SCENES_EXPORT_OK")
-	get_tree().quit(1 if _failures else 0)
+		get_tree().quit(0)
+	else:
+		get_tree().quit(1)

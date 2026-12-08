@@ -399,7 +399,9 @@ func event_drop_for(species: int) -> int:
 ## （停在首记录＝`Trigger`，执行指令＝`Op`），`parameter` 是其后第一个 int16——触发器 4 与
 ## `Qst_icoGET:17` 都把它当交互号／NPC 号。`index` 见上面两个常量。
 func event_step() -> Dictionary:
-	var index: int = STEP_INDEX_ENDED if _story._step_index_idle else int(_story.progress["cursor"])
+	var index := STEP_INDEX_ENDED
+	if not _story._step_index_idle:
+		index = int(_story.progress["cursor"])
 	var step := {"index": index, "kind": Trigger.ALWAYS, "parameter": 0}
 	if index == STEP_INDEX_ENDED:
 		return step

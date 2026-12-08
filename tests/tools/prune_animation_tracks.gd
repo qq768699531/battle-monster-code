@@ -29,11 +29,13 @@ func _initialize() -> void:
 	var total_after := 0
 	var touched := 0
 	var pruned_tracks := 0
+	var failed := false
 	for path: String in files:
 		var before := FileAccess.get_file_as_bytes(path).size()
 		var packed: PackedScene = load(path)
 		if packed == null:
 			push_error("无法加载场景：%s" % path)
+			failed = true
 			continue
 		var root: Node = packed.instantiate()
 		var scene_pruned := _prune(root)
@@ -41,25 +43,37 @@ func _initialize() -> void:
 		var after := before
 		if scene_pruned > 0:
 			touched += 1
-			var repacked := PackedScene.new()
-			if repacked.pack(root) != OK:
-				push_error("打包失败：%s" % path)
-				root.free()
-				continue
-			if apply:
-				var error := ResourceSaver.save(repacked, path)
-				if error != OK:
-					push_error("写回失败 %s：%s" % [path, error_string(error)])
-				else:
-					after = FileAccess.get_file_as_bytes(path).size()
+			after = _repack_scene(root, path, apply, before)
+			if after < 0:
+				failed = true
+				after = before
 		root.free()
 		total_before += before
 		total_after += after
 	print("场景 %d 个，改动 %d 个，裁掉 %d 条轨" % [files.size(), touched, pruned_tracks])
+	var mode := "dry-run，未写回"
+	if apply:
+		mode = "已写回"
 	print("体积 %.1f MB → %.1f MB（%s）" % [
-		total_before / 1048576.0, total_after / 1048576.0,
-		"已写回" if apply else "dry-run，未写回"])
-	quit(0 if apply or touched >= 0 else 1)
+		total_before / 1048576.0, total_after / 1048576.0, mode])
+	if failed:
+		quit(1)
+	else:
+		quit(0)
+
+
+func _repack_scene(root: Node, path: String, apply: bool, before: int) -> int:
+	var scene := PackedScene.new()
+	if scene.pack(root) != OK:
+		push_error("打包失败：%s" % path)
+		return -1
+	if not apply:
+		return before
+	var error := ResourceSaver.save(scene, path)
+	if error != OK:
+		push_error("写回失败 %s：%s" % [path, error_string(error)])
+		return -1
+	return FileAccess.get_file_as_bytes(path).size()
 
 
 ## 返回裁掉的轨数。
@@ -68,14 +82,20 @@ func _prune(root: Node) -> int:
 	for player: AnimationPlayer in root.find_children("*", "AnimationPlayer", true, false):
 		for library_name: String in player.get_animation_library_list():
 			var library := player.get_animation_library(library_name)
-			for animation_name: String in library.get_animation_list():
-				var animation := library.get_animation(animation_name)
-				if animation == null:
-					continue
-				for track: int in range(animation.get_track_count() - 1, -1, -1):
-					if _is_redundant(root, animation, track):
-						animation.remove_track(track)
-						pruned += 1
+			pruned += _prune_library(root, library)
+	return pruned
+
+
+func _prune_library(root: Node, library: AnimationLibrary) -> int:
+	var pruned := 0
+	for animation_name: String in library.get_animation_list():
+		var animation := library.get_animation(animation_name)
+		if animation == null:
+			continue
+		for track: int in range(animation.get_track_count() - 1, -1, -1):
+			if _is_redundant(root, animation, track):
+				animation.remove_track(track)
+				pruned += 1
 	return pruned
 
 

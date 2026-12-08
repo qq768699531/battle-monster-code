@@ -203,6 +203,7 @@ token returned by registration or login.
 
 JSON errors have `error` and `message` fields. The service caps request bodies
 at 1 MiB and uses atomic replacement for persisted state.
+Malformed integer market query parameters return HTTP 400 rather than using defaults.
 Opponent rows include the player's `id` and local `rating` for the masked PHONE
 and SCORE columns; recorded wins are not a score substitute. Ranked encounters
 (quick, ranked, challenge and rematch) apply zero-sum Elo updates with a 400-point

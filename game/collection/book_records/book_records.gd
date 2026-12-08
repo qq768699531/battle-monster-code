@@ -91,7 +91,9 @@ static func contains(knowledge: Dictionary, key: String, value: int) -> bool:
 
 static func count(knowledge: Dictionary, key: String) -> int:
 	var list: Variant = knowledge.get(key)
-	return list.size() if list is Array else 0
+	if list is Array:
+		return list.size()
+	return 0
 
 
 static func _is_record(value: Array, limit: int) -> bool:

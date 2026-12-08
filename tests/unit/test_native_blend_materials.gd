@@ -57,10 +57,10 @@ func test_materials_use_the_family_for_their_mode() -> void:
 			if block.contains("shader = ExtResource(\""):
 				var shader_id := block.split("shader = ExtResource(\"")[1].split("\"")[0]
 				shader_path = resources.get(shader_id, "")
-			if not shader_path.ends_with("native_blend_%s.gdshader" % expected):
-				if shader_path.contains("native_blend_"):
-					offenders.append("%s: 模式 %d 应走 %s，实为 %s" % [path.get_file(), mode,
-						expected, shader_path.get_file()])
+			if not shader_path.ends_with("native_blend_%s.gdshader" % expected) and \
+					shader_path.contains("native_blend_"):
+				offenders.append("%s: 模式 %d 应走 %s，实为 %s" % [path.get_file(), mode,
+					expected, shader_path.get_file()])
 	assert_eq(offenders, [] as Array[String], "每个材质的模式要落在对应族的 shader 上")
 
 

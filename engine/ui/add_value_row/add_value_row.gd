@@ -28,12 +28,18 @@ func layout_geometry() -> Dictionary:
 
 
 func present(value: String, active: bool, keyboard := false, interactive := true) -> void:
-	_frame.border_color = Color("#06cae9") if active else Color("#196485")
+	if active:
+		_frame.border_color = Color("#06cae9")
+	else:
+		_frame.border_color = Color("#196485")
 	_value.visible = not (keyboard and active)
 	_value.text = value
 	_caret.visible = active and not keyboard
 	input_field.visible = keyboard and active
-	input_field.mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
+	if interactive:
+		input_field.mouse_filter = Control.MOUSE_FILTER_STOP
+	else:
+		input_field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	input_field.editable = interactive
 	if input_field.text != value:
 		input_field.text = value

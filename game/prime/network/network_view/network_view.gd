@@ -59,7 +59,10 @@ static func footer_regions(panel: Rect2i) -> Array[Dictionary]:
 	for index in range(2):
 		var rect: Rect2i = data.footers[index]
 		rect.position += Vector2i(panel.position.x - data.panel.position.x, panel.end.y - data.panel.end.y)
-		var region := UI._region(TouchCode.Key.OK if index == 0 else TouchCode.Key.BACK, rect)
+		var key: int = TouchCode.Key.BACK
+		if index == 0:
+			key = TouchCode.Key.OK
+		var region := UI._region(key, rect)
 		region.footer = true
 		result.append(region)
 	return result
@@ -67,8 +70,9 @@ static func footer_regions(panel: Rect2i) -> Array[Dictionary]:
 
 static func network_panel(paint: Dictionary) -> Rect2i:
 	var data := geometry()
-	return data.panel if paint.get("network_battle_zone", false) or \
-		not paint.get("network_menu_open", false) else data.menu
+	if paint.get("network_battle_zone", false) or not paint.get("network_menu_open", false):
+		return data.panel
+	return data.menu
 
 
 static func network_regions(paint: Dictionary) -> Array[Dictionary]:
@@ -93,7 +97,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 			var slots: Dictionary = load("res://game/prime/slots/slot_view/slot_view.gd").geometry()
 			var slot_positions: Array = paint.get("slot_positions", [slots.cards[0].position, slots.cards[1].position])
 			for index in range(2):
-				result.append(UI._region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN),
+				result.append(UI._region(UI.selection_key(index, selected),
 					Rect2i(slot_positions[index], slots.cards[index].size)))
 			result.append_array(footer_regions(network_panel(paint)))
 		return result
@@ -126,9 +130,12 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 		var selected := int(paint.get("network_battle_selected", 0))
 		for index in range(BattleZoneView.BUTTON_COUNT):
 			var rects: Array = paint.get("network_battle_button_rects", [])
-			var rect: Rect2i = rects[index] if not rects.is_empty() else \
-				BattleZoneView.battle_zone_button_rect(index)
-			var region := UI._region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN), rect)
+			var rect: Rect2i
+			if not rects.is_empty():
+				rect = rects[index]
+			else:
+				rect = BattleZoneView.battle_zone_button_rect(index)
+			var region := UI._region(UI.selection_key(index, selected), rect)
 			region.repeats = maxi(1, absi(index - selected))
 			result.append(region)
 		result.append_array(footer_regions(network_panel(paint)))
@@ -140,7 +147,7 @@ static func network_regions(paint: Dictionary) -> Array[Dictionary]:
 	var button_rects: Array = paint.get("network_button_rects", geometry().buttons)
 	for index in range(button_rects.size()):
 		var selected := int(paint.get("network_selected", 0))
-		var region := UI._region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN),
+		var region := UI._region(UI.selection_key(index, selected),
 			button_rects[index])
 		region.repeats = maxi(1, absi(index - selected))
 		result.append(region)

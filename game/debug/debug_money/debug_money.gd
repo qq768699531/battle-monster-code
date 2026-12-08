@@ -62,22 +62,7 @@ func handle_key(key: String) -> bool:
 	if dialog.window.is_transitioning() or _mode == Mode.CLOSING:
 		return true
 	if _mode == Mode.EDIT:
-		var directions := {"ArrowUp": NumberPad.Key.UP, "ArrowDown": NumberPad.Key.DOWN,
-			"ArrowLeft": NumberPad.Key.LEFT, "ArrowRight": NumberPad.Key.RIGHT}
-		if directions.has(key):
-			_cursor = NumberPad.move(_cursor, directions[key])
-			_direct_input = false
-		elif key in ["Enter", "Space"]:
-			if _direct_input or _cursor == PAD_OK:
-				_confirm()
-			elif _cursor == PAD_BACK:
-				_back()
-			else:
-				_digit(0 if _cursor == PAD_ZERO else _cursor + 1)
-				_direct_input = false
-		elif key in ["Escape", "Backspace"]:
-			_back()
-		else:
+		if not _handle_edit_key(key):
 			return false
 	else:
 		match key:
@@ -92,6 +77,30 @@ func handle_key(key: String) -> bool:
 			_:
 				return false
 	_render()
+	return true
+
+
+func _handle_edit_key(key: String) -> bool:
+	var directions := {"ArrowUp": NumberPad.Key.UP, "ArrowDown": NumberPad.Key.DOWN,
+		"ArrowLeft": NumberPad.Key.LEFT, "ArrowRight": NumberPad.Key.RIGHT}
+	if directions.has(key):
+		_cursor = NumberPad.move(_cursor, directions[key])
+		_direct_input = false
+	elif key in ["Enter", "Space"]:
+		if _direct_input or _cursor == PAD_OK:
+			_confirm()
+		elif _cursor == PAD_BACK:
+			_back()
+		else:
+			var digit := _cursor + 1
+			if _cursor == PAD_ZERO:
+				digit = 0
+			_digit(digit)
+			_direct_input = false
+	elif key in ["Escape", "Backspace"]:
+		_back()
+	else:
+		return false
 	return true
 
 
@@ -163,5 +172,8 @@ func _render() -> void:
 		_assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_YES),
 		_assets.text_message(Msg.SOURCE, Msg.Id.ANSWER_NO))
 	_pad.visible = _mode == Mode.EDIT
-	_pad.set_cursor(9 if _cursor == PAD_ZERO else _cursor,
+	var pad_cursor := _cursor
+	if _cursor == PAD_ZERO:
+		pad_cursor = 9
+	_pad.set_cursor(pad_cursor,
 		_mode == Mode.EDIT and _cursor not in [PAD_BACK, PAD_OK])

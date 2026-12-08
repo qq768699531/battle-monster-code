@@ -314,16 +314,7 @@ func test_debug_npc_is_on_a_walkable_airship_tile() -> void:
 			occupied[Vector2i(npc.tile_x, npc.tile_y)] = true
 		for object: Dictionary in map.info.map_objects:
 			occupied[Vector2i(object.tile_x, object.tile_y)] = true
-		var queue: Array[Vector2i] = [Vector2i(7, 12)]
-		var visited := {queue[0]: true}
-		while not queue.is_empty():
-			var current: Vector2i = queue.pop_front()
-			for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				var next := current + step
-				if not visited.has(next) and not occupied.has(next) and \
-						not MapCollision.blocked(map.terrain, [], 148, next):
-					visited[next] = true
-					queue.append(next)
+		var visited := _reachable_tiles(map.terrain, occupied)
 		assert_true([Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(
 			func(step: Vector2i) -> bool: return visited.has(tile + step)),
 			"从飞艇入口应能到达调试 NPC 的相邻格")
@@ -332,6 +323,20 @@ func test_debug_npc_is_on_a_walkable_airship_tile() -> void:
 		assert_eq(bindings.size(), 1)
 		if bindings.size() == 1:
 			assert_eq(bindings[0].name_text, "调试")
+
+
+func _reachable_tiles(terrain: Variant, occupied: Dictionary) -> Dictionary:
+	var queue: Array[Vector2i] = [Vector2i(7, 12)]
+	var visited := {queue[0]: true}
+	while not queue.is_empty():
+		var current: Vector2i = queue.pop_front()
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next := current + step
+			if not visited.has(next) and not occupied.has(next) and \
+					not MapCollision.blocked(terrain, [], 148, next):
+				visited[next] = true
+				queue.append(next)
+	return visited
 
 
 func test_airship_npc_opens_and_closes_debug_service() -> void:

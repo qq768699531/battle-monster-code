@@ -93,8 +93,11 @@ func present(ball: Dictionary, action: int, alpha: float, looped: bool = false,
 		path = String(ball["presentation_identity"])
 	else:
 		path = MonsterAnimation.battle_identity_for(int(ball.species), Battle.is_awakened(ball))
+	var transform_action := -1
+	if transformed:
+		transform_action = 0
 	if monster.present(path, action, int(ball.direction), looped, false,
-			0 if transformed else -1) and restart:
+			transform_action) and restart:
 		var resolved_action := int(monster.playback_state().action)
 		monster.restore_playback({"identity": path, "direction": int(ball.direction),
 			"action": resolved_action, "looped": looped, "time": 0.0})

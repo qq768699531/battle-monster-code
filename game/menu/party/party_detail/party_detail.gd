@@ -48,8 +48,10 @@ func handle_key(key: String) -> bool:
 	elif key in ["0", "Digit0"]:
 		toggle_equipment()
 	elif key in ["ArrowLeft", "ArrowRight"] and not host.party_equipment_display_open:
-		select_skill(posmod(host.selected_party_detail_skill +
-			(-1 if key == "ArrowLeft" else 1), 6))
+		var step := 1
+		if key == "ArrowLeft":
+			step = -1
+		select_skill(posmod(host.selected_party_detail_skill + step, 6))
 	return true
 
 
@@ -85,7 +87,10 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		return
 	monster.present(member, details)
 	var nickname: String = monster.nickname_label.text
-	_caption.text = (nickname + " " if not nickname.is_empty() else "") + monster.name_label.text
+	var caption := ""
+	if not nickname.is_empty():
+		caption = nickname + " "
+	_caption.text = caption + monster.name_label.text
 	_caption.color = monster.name_label.color
 	var layout: Dictionary = TextLayout.layout(_caption.text, _caption.theme.default_font,
 		_caption.theme.default_font_size)

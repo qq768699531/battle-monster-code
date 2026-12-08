@@ -16,6 +16,9 @@ enum Tab { STATUS, ITEMS, PARTY, QUEST, NETWORK, OPTIONS }
 ## 图标与标题帧都是 `[未选中, 选中]` 两帧；`focused` 控制亮度材质（进入子层时页签不再发光）。
 func present(icons: Array, captions: Array, selected: bool, focused: bool) -> void:
 	var index := int(tab)
-	_icon.texture = icons[index][0 if selected else 1]
-	_caption.texture = captions[index][0 if selected else 1]
+	var frame := 1
+	if selected:
+		frame = 0
+	_icon.texture = icons[index][frame]
+	_caption.texture = captions[index][frame]
 	(_icon.material as ShaderMaterial).set_shader_parameter("focused", focused)

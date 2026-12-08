@@ -6,7 +6,10 @@ var clip_inset := 0.0:
 	set(value):
 		clip_inset = value
 		clip_contents = value <= 0.0
-		clip_children = CanvasItem.CLIP_CHILDREN_ONLY if value > 0.0 else CanvasItem.CLIP_CHILDREN_DISABLED
+		if value > 0.0:
+			clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		else:
+			clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
 		set_process(value > 0.0)
 		refresh_mask_alpha()
 		queue_redraw()
@@ -32,7 +35,10 @@ func refresh_mask_alpha() -> void:
 		if parent.top_level:
 			break
 		parent = parent.get_parent()
-	self_modulate.a = 1.0 / alpha if alpha > 0.0 else 1.0
+	if alpha > 0.0:
+		self_modulate.a = 1.0 / alpha
+	else:
+		self_modulate.a = 1.0
 
 
 func _draw() -> void:

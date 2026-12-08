@@ -85,7 +85,9 @@ static func kind_of(action: int, tree_group: bool) -> int:
 static func reaction_action(facing: Vector2i) -> int:
 	if facing.x == 0:
 		return ORE_REACTION_VERTICAL
-	return ORE_REACTION_RIGHT if facing.x > 0 else ORE_REACTION_LEFT
+	if facing.x > 0:
+		return ORE_REACTION_RIGHT
+	return ORE_REACTION_LEFT
 
 
 ## 当前树帧 → 受击摇摆帧（不在 0／5／10 三张基础帧上时返回 0）。
@@ -94,8 +96,12 @@ static func tree_reaction_action(action: int, facing: Vector2i) -> int:
 	if base == 0:
 		return 0
 	if facing.x == 0:
-		return base + (0 if facing.y > 0 else 1)
-	return base + (3 if facing.x > 0 else 2)
+		if facing.y > 0:
+			return base
+		return base + 1
+	if facing.x > 0:
+		return base + 3
+	return base + 2
 
 
 static func is_vertical(facing: Vector2i) -> bool:

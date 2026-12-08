@@ -77,7 +77,9 @@ func is_active() -> bool:
 func message_text() -> String:
 	if is_busy():
 		return _tasks.values().back()
-	return str(_confirmations[0].message) if not _confirmations.is_empty() else ""
+	if not _confirmations.is_empty():
+		return str(_confirmations[0].message)
+	return ""
 
 
 func _desired_key() -> String:

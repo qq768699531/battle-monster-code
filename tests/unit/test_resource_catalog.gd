@@ -13,6 +13,48 @@ const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_
 const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
+const BattlePresentation = preload("res://game/battle/presentation/presentation.gd")
+
+class FixtureMonsterText:
+	extends RefCounted
+
+	func text_message(source: String, key: String) -> String:
+		return "%s:%s" % [source, key]
+
+	func text_messages(_source: String) -> Dictionary:
+		return {"item_mon.group.7.entry.0.name": "legacy skill"}
+
+
+func test_monster_text_sources_preserve_fallbacks() -> void:
+	var assets := FixtureMonsterText.new()
+	var monster := MonsterDefinition.new()
+	monster.id = 7
+	assert_eq(monster.skill_text(assets), "legacy skill")
+	monster.content_text_keys["name"] = "custom:name"
+	assert_eq(monster.skill_text(assets), "")
+	monster.content_text_keys["skill_name"] = "custom:skill"
+	assert_eq(monster.skill_text(assets), "custom:skill")
+
+
+func test_battle_item_names_use_localized_records_and_report_missing_records() -> void:
+	var presentation := BattlePresentation.new(AssetCatalog)
+	var items: GameplayData = AssetCatalog.load_gameplay_catalog()
+	assert_eq(presentation.item_name({"name_record": items.item(7024).name_record}), "橙色爱之补充")
+	assert_eq(presentation.item_name({"name_record": items.item(4001).name_record}), "物理攻击M")
+	var previous_locale := TranslationServer.get_locale()
+	var translation := Translation.new()
+	translation.locale = "en"
+	translation.add_message("common/item_basic.dat:" + items.item(7024).name_record, "Hero supplement")
+	TranslationServer.add_translation(translation)
+	TranslationServer.set_locale("en")
+	assert_eq(presentation.item_name({"name_record": items.item(7024).name_record}), "Hero supplement")
+	TranslationServer.set_locale(previous_locale)
+	TranslationServer.remove_translation(translation)
+	assert_eq(presentation.item_name({"name": "备用"}), "备用")
+	assert_eq(presentation.item_name({"name_record": "item_skill.missing", "name": "备用"}),
+		"【文本 common/item_skill.dat:item_skill.missing 不可用】")
+	assert_push_error("Native text record is unavailable: common/item_skill.dat:item_skill.missing")
+
 
 class FixtureAnimationSceneProvider:
 	extends RefCounted

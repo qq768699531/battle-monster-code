@@ -62,7 +62,9 @@ const ITEM_SELECT_PRICE_PLATE := Rect2i(93, 37, 48, 9)
 ## `Menu_win_Box2_DrawSelect@0x4B630:41-44`（`Menu_win_Box2_DrawOk@0x4B11C:36-39` 逐字相同）：
 ## 高 = `13 × 折行数 + 33 + n11`，`n11` 有标题 29、无标题 11。
 static func select_size(width: int, lines: int, with_title := false) -> Vector2i:
-	var extra := TITLE_ROWS if with_title else PLAIN_ROWS
+	var extra := PLAIN_ROWS
+	if with_title:
+		extra = TITLE_ROWS
 	return Vector2i(width, LINE_STEP * lines + BODY_PADDING + extra)
 
 

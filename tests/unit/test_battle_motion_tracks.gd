@@ -345,7 +345,7 @@ func test_remote_attack_displays_its_projectile() -> void:
 		view._display_balls = battle.presentation_balls()
 		view._action.reset_poses(battle.balls)
 		view._refresh_display()
-		view._run("attack", 3 if actor == 0 else 0)
+		view._run("attack", _opposing_slot(actor))
 		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 2.0)
 		var field: Control = view.get_node("Field")
 		var projectile: Control = field.get_node("Effects").get_child(0)
@@ -358,9 +358,7 @@ func test_remote_attack_displays_its_projectile() -> void:
 				"特效图层的图集区域不能全透明")
 		var fills: Array[Dictionary] = projectile.beam_effect.rectangles()
 		assert_gt(fills.size(), 0, "不能只画 ANI 小段贴图，必须补绘原版光柱")
-		var bounds: Rect2 = fills[0].rect
-		for fill: Dictionary in fills:
-			bounds = bounds.merge(fill.rect)
+		var bounds := _beam_bounds(fills)
 		var screen := Rect2(bounds.position + projectile.position, bounds.size)
 		assert_gt(screen.size.x, 100.0, "炽影光柱应延伸至屏幕边缘，而不是十几像素的小段")
 		assert_eq(screen.size.y, 3.0, "原版第 0 帧为 3 像素高的色带")
@@ -368,22 +366,25 @@ func test_remote_attack_displays_its_projectile() -> void:
 		var strip_bounds: Rect2 = projectile.get_global_transform().affine_inverse() \
 			* strip.global_transform * strip.get_rect()
 		assert_eq(bounds.position.y, strip_bounds.position.y, "光柱与 ANI 末端色带必须齐平")
-		assert_almost_eq(screen.position.x if actor == 3 else screen.end.x,
-			0.0 if actor == 3 else field.size.x, 0.001)
+		var edge := screen.end.x
+		var screen_edge := field.size.x
+		if actor == 3:
+			edge = screen.position.x
+			screen_edge = 0.0
+		assert_almost_eq(edge, screen_edge, 0.001)
 		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
 		fills = projectile.beam_effect.rectangles()
-		bounds = fills[0].rect
-		for fill: Dictionary in fills:
-			bounds = bounds.merge(fill.rect)
+		bounds = _beam_bounds(fills)
 		assert_eq(bounds.size.y, strip_bounds.size.y, "ANI 暂停时，光柱不能由战斗步骤独自换帧")
 		for frame in range(1, 4):
-			projectile.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * (1.5 if frame == 1 else 1.0))
+			var multiplier := 1.0
+			if frame == 1:
+				multiplier = 1.5
+			projectile.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * multiplier)
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			fills = projectile.beam_effect.rectangles()
-			bounds = fills[0].rect
-			for fill: Dictionary in fills:
-				bounds = bounds.merge(fill.rect)
+			bounds = _beam_bounds(fills)
 			strip = projectile.monster.visible_sprites()[0]
 			strip_bounds = projectile.get_global_transform().affine_inverse() \
 				* strip.global_transform * strip.get_rect()
@@ -443,62 +444,91 @@ func _soul_warrior_skill(awakened: bool, actor: int) -> Control:
 	for slot: int in [0, 3]:
 		field._actors[slot].battle_pose.monster.set_manual(true)
 	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	view._run("skill", 3 if actor == 0 else 0)
+	view._run("skill", _opposing_slot(actor))
 	return view
+
+
+func _opposing_slot(actor: int) -> int:
+	if actor == 0:
+		return 3
+	return 0
+
+
+func _beam_bounds(fills: Array[Dictionary]) -> Rect2:
+	var bounds: Rect2 = fills[0].rect
+	for fill: Dictionary in fills:
+		bounds = bounds.merge(fill.rect)
+	return bounds
 
 
 func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
 	for awakened: bool in [false, true]:
 		for actor: int in [0, 3]:
-			var view := _soul_warrior_skill(awakened, actor)
-			var field: Control = $LaserBattle/Field
-			var pose = field._actors[actor].battle_pose
-			var beam_frames: Array[int] = []
-			var wave_frames: Array[int] = []
-			var cap_frames: Array[int] = []
-			var hit_frames: Array[int] = []
-			var third_widths: Array[float] = []
-			var target := 3 if actor == 0 else 0
-			var hp := int(view.battle.balls[target].hp)
-			for frame in range(41):
-				var seconds := FramePacing.NATIVE_FRAME_SECONDS * (0.5 if frame in [0, 35] else 1.0)
-				pose.monster.advance(seconds)
-				view._action._timeline.advance(seconds)
-				if not pose.beam_effect.rectangles().is_empty():
-					beam_frames.append(frame)
-					if frame in [32, 33, 34]:
-						var bounds: Rect2 = pose.beam_effect.rectangles()[0].rect
-						for fill: Dictionary in pose.beam_effect.rectangles():
-							bounds = bounds.merge(fill.rect)
-						third_widths.append(bounds.size.y)
-				if frame >= 31:
-					for sprite: Sprite2D in pose.monster.visible_sprites():
-						if sprite.name == (&"A_Layer017" if awakened else &"B_Layer015"):
-							wave_frames.append(frame)
-						if sprite.name == (&"A_Layer016" if awakened else &"B_Layer014"):
-							cap_frames.append(frame)
-				var after := int(view.battle.balls[target].hp)
-				if after < hp:
-					hit_frames.append(frame)
-				hp = after
-				if frame == 34:
-					pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
-					view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
-					assert_true(pose.beam_effect.rectangles().is_empty(),
-						"端点可见轨道关闭的同一边界就关闭光束，不能等浮点帧索引进位")
-			assert_eq(beam_frames, [8, 9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 31, 32, 33, 34],
-				"前两发不变，第三发只在手波存在期间显示光束")
-			assert_eq(wave_frames, [31, 32, 33, 34], "保留第三发原有手波动画")
-			assert_eq(cap_frames, wave_frames, "第三发端点不能在手波和光束结束后重新闪现")
-			assert_eq(third_widths.size(), 3, "第三发收尾的三帧均有光柱")
-			for index in range(third_widths.size()):
-				assert_almost_eq(third_widths[index], [50.0, 34.0, 18.0][index], 0.01,
-					"第三发光柱应逐帧收窄，而非满宽突然消失")
-			assert_eq(hit_frames, [9, 20, 32], "视觉调整不能改变三次实际伤害时点")
-			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
-			assert_eq(view.phase, "position", "完整本体动作结束后仍正常回位")
-			assert_true(pose.beam_effect.rectangles().is_empty(), "自然回位后不残留光束")
-			view.free()
+			_assert_third_beam(awakened, actor)
+
+
+func _assert_third_beam(awakened: bool, actor: int) -> void:
+	var view := _soul_warrior_skill(awakened, actor)
+	var field: Control = $LaserBattle/Field
+	var pose = field._actors[actor].battle_pose
+	var beam_frames: Array[int] = []
+	var wave_frames: Array[int] = []
+	var cap_frames: Array[int] = []
+	var hit_frames: Array[int] = []
+	var third_widths: Array[float] = []
+	var target := _opposing_slot(actor)
+	var hp := int(view.battle.balls[target].hp)
+	var wave_name := &"B_Layer015"
+	var cap_name := &"B_Layer014"
+	if awakened:
+		wave_name = &"A_Layer017"
+		cap_name = &"A_Layer016"
+	for frame in range(41):
+		var multiplier := 1.0
+		if frame in [0, 35]:
+			multiplier = 0.5
+		var seconds := FramePacing.NATIVE_FRAME_SECONDS * multiplier
+		pose.monster.advance(seconds)
+		view._action._timeline.advance(seconds)
+		if not pose.beam_effect.rectangles().is_empty():
+			beam_frames.append(frame)
+			if frame in [32, 33, 34]:
+				var bounds := _beam_bounds(pose.beam_effect.rectangles())
+				third_widths.append(bounds.size.y)
+		if frame >= 31:
+			_collect_beam_sprite_frames(pose.monster.visible_sprites(), frame,
+				wave_name, cap_name, wave_frames, cap_frames)
+		var after := int(view.battle.balls[target].hp)
+		if after < hp:
+			hit_frames.append(frame)
+		hp = after
+		if frame == 34:
+			pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
+			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
+			assert_true(pose.beam_effect.rectangles().is_empty(),
+				"端点可见轨道关闭的同一边界就关闭光束，不能等浮点帧索引进位")
+	assert_eq(beam_frames, [8, 9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 31, 32, 33, 34],
+		"前两发不变，第三发只在手波存在期间显示光束")
+	assert_eq(wave_frames, [31, 32, 33, 34], "保留第三发原有手波动画")
+	assert_eq(cap_frames, wave_frames, "第三发端点不能在手波和光束结束后重新闪现")
+	assert_eq(third_widths.size(), 3, "第三发收尾的三帧均有光柱")
+	for index in range(third_widths.size()):
+		assert_almost_eq(third_widths[index], [50.0, 34.0, 18.0][index], 0.01,
+			"第三发光柱应逐帧收窄，而非满宽突然消失")
+	assert_eq(hit_frames, [9, 20, 32], "视觉调整不能改变三次实际伤害时点")
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(view.phase, "position", "完整本体动作结束后仍正常回位")
+	assert_true(pose.beam_effect.rectangles().is_empty(), "自然回位后不残留光束")
+	view.free()
+
+
+func _collect_beam_sprite_frames(sprites: Array, frame: int, wave_name: StringName,
+		cap_name: StringName, wave_frames: Array[int], cap_frames: Array[int]) -> void:
+	for sprite: Sprite2D in sprites:
+		if sprite.name == wave_name:
+			wave_frames.append(frame)
+		if sprite.name == cap_name:
+			cap_frames.append(frame)
 
 
 func test_soul_warrior_interrupted_skill_clears_beam() -> void:
@@ -525,29 +555,30 @@ func test_soul_warrior_beam_automatic_playback() -> void:
 	Engine.max_fps = 120
 	for awakened: bool in [false, true]:
 		for actor: int in [0, 3]:
-			var view := _soul_warrior_skill(awakened, actor)
-			var pose = $LaserBattle/Field._actors[actor].battle_pose
-			pose.monster.set_manual(false)
-			view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-			var widths := {}
-			var deadline := Time.get_ticks_msec() + 4000
-			while Time.get_ticks_msec() < deadline and view.phase == "action":
-				await get_tree().process_frame
-				var frame: int = pose.monster.frame_index()
-				var fills: Array[Dictionary] = pose.beam_effect.rectangles()
-				if frame in [32, 33, 34] and not fills.is_empty():
-					var bounds: Rect2 = fills[0].rect
-					for fill: Dictionary in fills:
-						bounds = bounds.merge(fill.rect)
-					widths[frame] = bounds.size.y
-			assert_eq(widths.size(), 3, "自动播放应采到第三发的完整收尾")
-			for frame in [32, 33, 34]:
-				assert_almost_eq(float(widths.get(frame, -1.0)), [50.0, 34.0, 18.0][frame - 32],
-					0.01, "自动播放的光柱随端点逐帧收窄")
-			assert_true(pose.beam_effect.rectangles().is_empty(), "自动播放结束后不残留")
-			view.free()
+			await _assert_automatic_beam(awakened, actor)
 	Engine.max_fps = previous_max_fps
 
+
+func _assert_automatic_beam(awakened: bool, actor: int) -> void:
+	var view := _soul_warrior_skill(awakened, actor)
+	var pose = $LaserBattle/Field._actors[actor].battle_pose
+	pose.monster.set_manual(false)
+	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	var widths := {}
+	var deadline := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < deadline and view.phase == "action":
+		await get_tree().process_frame
+		var frame: int = pose.monster.frame_index()
+		var fills: Array[Dictionary] = pose.beam_effect.rectangles()
+		if frame in [32, 33, 34] and not fills.is_empty():
+			var bounds := _beam_bounds(fills)
+			widths[frame] = bounds.size.y
+	assert_eq(widths.size(), 3, "自动播放应采到第三发的完整收尾")
+	for frame in [32, 33, 34]:
+		assert_almost_eq(float(widths.get(frame, -1.0)), [50.0, 34.0, 18.0][frame - 32],
+			0.01, "自动播放的光柱随端点逐帧收窄")
+	assert_true(pose.beam_effect.rectangles().is_empty(), "自动播放结束后不残留")
+	view.free()
 
 func test_beam_endcap_visibility_is_opt_in() -> void:
 	var beam = preload("res://engine/anim/beam_effect/beam_effect.gd").new()
@@ -578,23 +609,30 @@ func test_skill_beams_attach_to_overlapping_endcaps() -> void:
 			pose.present_beams(profiles, Vector2(200, 100), direction == 1, 400, frame)
 			var fills: Array[Dictionary] = pose.beam_effect.rectangles()
 			assert_false(fills.is_empty(), "噬魂战将第 %d 帧应显示光柱" % frame)
-			var bounds: Rect2 = fills[0].rect
-			for fill: Dictionary in fills:
-				bounds = bounds.merge(fill.rect)
-			var cap := Rect2()
-			for sprite: Sprite2D in pose.monster.visible_sprites():
-				var rect: Rect2 = pose.get_global_transform().affine_inverse() \
-					* sprite.global_transform * sprite.get_rect()
-				if is_equal_approx(rect.size.y, bounds.size.y):
-					cap = rect
+			var bounds := _beam_bounds(fills)
+			var cap := _matching_beam_cap(pose, bounds.size.y)
 			assert_true(cap.has_area(), "实际 ANI 第 %d 帧方向 %d 应包含对应光束端点" \
 				% [frame, direction])
 			assert_eq(bounds.position.y, cap.position.y,
 				"光束不能因端点横向重叠而失去纵向对齐")
 			assert_eq(bounds.size.y, cap.size.y, "光束粗细与当前 ANI 帧一致")
-			assert_almost_eq(bounds.position.x if direction == 1 else bounds.end.x,
-				-200.0 if direction == 1 else 200.0, 0.001,
+			var edge := bounds.end.x
+			var expected_edge := 200.0
+			if direction == 1:
+				edge = bounds.position.x
+				expected_edge = -200.0
+			assert_almost_eq(edge, expected_edge, 0.001,
 				"光束应延伸至相应屏幕边缘")
+
+
+func _matching_beam_cap(pose: Control, width: float) -> Rect2:
+	var cap := Rect2()
+	for sprite: Sprite2D in pose.monster.visible_sprites():
+		var rect: Rect2 = pose.get_global_transform().affine_inverse() \
+			* sprite.global_transform * sprite.get_rect()
+		if is_equal_approx(rect.size.y, width):
+			cap = rect
+	return cap
 
 
 func test_battle_scenes_carry_motion_tracks() -> void:
@@ -606,15 +644,19 @@ func test_battle_scenes_carry_motion_tracks() -> void:
 		for action in [AniAction.Clip.ATTACK, AniAction.Clip.SKILL]:
 			var frames: Array = motion.get(action, [])
 			assert_gt(frames.size(), 0, "%s 的动作 %d 没有逐帧位移" % [identity, action])
-			for frame in frames.size():
-				var value: Vector4 = frames[frame]
-				assert_true([0.0, 1.0].has(value.z), "%s a%d f%d mode 只能是 0/1"
-					% [identity, action, frame])
-				if value.z == 1.0:
-					assert_true(TARGET_DISTANCES.has(value.x), "%s a%d f%d 的 a4 只可能是 0/17/160"
-						% [identity, action, frame])
-				assert_true(is_finite(value.w), "%s a%d f%d dash 必须是有限数"
-					% [identity, action, frame])
+			_assert_motion_frames(identity, action, frames)
+
+
+func _assert_motion_frames(identity: String, action: int, frames: Array) -> void:
+	for frame in frames.size():
+		var value: Vector4 = frames[frame]
+		assert_true([0.0, 1.0].has(value.z), "%s a%d f%d mode 只能是 0/1"
+			% [identity, action, frame])
+		if value.z == 1.0:
+			assert_true(TARGET_DISTANCES.has(value.x), "%s a%d f%d 的 a4 只可能是 0/17/160"
+				% [identity, action, frame])
+		assert_true(is_finite(value.w), "%s a%d f%d dash 必须是有限数"
+			% [identity, action, frame])
 
 
 ## 导出包里场景是二进制 `.scn`：轨道必须原样活下来（动画库与轨道都在 Animation 资源里）。
@@ -653,17 +695,21 @@ func test_dash_lives_in_clip_metadata_not_in_tracks() -> void:
 
 ## 贴身（mode 1）不是所有动作都有，但至少有物种用它——否则说明烤制规则被改坏了。
 func test_some_action_targets_the_victim() -> void:
-	var found := false
+	assert_true(_some_action_targets_the_victim(), "没有任何 mode 1（相对受击者）的帧")
+
+
+func _some_action_targets_the_victim() -> bool:
 	for identity in SAMPLES:
 		var motion := MonsterAnimation.motion_of(
 			load(MonsterAnimation.scene_path(identity)) as PackedScene)
 		for action: Variant in motion:
-			for value: Variant in motion[action]:
-				if (value as Vector4).z == 1.0:
-					found = true
-					break
-			if found:
-				break
-		if found:
-			break
-	assert_true(found, "没有任何 mode 1（相对受击者）的帧")
+			if _motion_targets_victim(motion[action]):
+				return true
+	return false
+
+
+func _motion_targets_victim(frames: Array) -> bool:
+	for value: Variant in frames:
+		if (value as Vector4).z == 1.0:
+			return true
+	return false

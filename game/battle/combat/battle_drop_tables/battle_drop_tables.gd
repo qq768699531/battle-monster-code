@@ -46,7 +46,10 @@ func validation_error() -> String:
 func _indices_valid(values: Array, count: int, allow_missing := false) -> bool:
 	if values.is_empty() or (count >= 0 and values.size() != count):
 		return false
+	var minimum := 0
+	if allow_missing:
+		minimum = -1
 	for value: Variant in values:
-		if not value is int or value < (-1 if allow_missing else 0) or value >= ItemKind.ID_SCALE:
+		if not value is int or value < minimum or value >= ItemKind.ID_SCALE:
 			return false
 	return true

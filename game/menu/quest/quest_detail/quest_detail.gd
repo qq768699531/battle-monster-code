@@ -117,8 +117,10 @@ func _render_quest_detail(data: Dictionary) -> void:
 	$Bounds/DiscardButton.visible = discardable
 	if discardable:
 		var owned: bool = host._pages.quest.quest_log().is_active(quest_id)
-		$Bounds/DiscardButton/Caption.text = host._menu_text(
-			Msg.Id.QUEST_ABANDON if owned else Msg.Id.QUEST_ACCEPT)
+		var message: int = Msg.Id.QUEST_ACCEPT
+		if owned:
+			message = Msg.Id.QUEST_ABANDON
+		$Bounds/DiscardButton/Caption.text = host._menu_text(message)
 	_render_pages()
 	# `Menu_Quest_Draw` 的 overlay 2 分支只 `Menu_world_Draw`（画世界地图窗口），详情层整段
 	# 不画；关窗后 `menu_view._render_content` 会重新走到这里，所以开／关两边都靠这一句切换。
@@ -137,8 +139,10 @@ func _render_pages() -> void:
 func _render_type(container: int) -> void:
 	var slices: Array[Texture2D] = host._quest_label_slices
 	var strip: TextureRect = $Bounds/QuestType
-	strip.texture = slices[container - 1] \
-		if container >= 1 and container <= slices.size() else null
+	if container >= 1 and container <= slices.size():
+		strip.texture = slices[container - 1]
+	else:
+		strip.texture = null
 	if strip.texture != null:
 		strip.size.x = float(strip.texture.get_width())
 

@@ -54,8 +54,16 @@ static func geometry() -> Dictionary:
 
 
 func layout_geometry() -> Dictionary:
-	var bounds: Control = _bounds if is_node_ready() else $Bounds
-	var buttons: VBoxContainer = _buttons if is_node_ready() else $Bounds/BodyClip/Body/Buttons
+	var bounds: Control
+	if is_node_ready():
+		bounds = _bounds
+	else:
+		bounds = $Bounds
+	var buttons: VBoxContainer
+	if is_node_ready():
+		buttons = _buttons
+	else:
+		buttons = $Bounds/BodyClip/Body/Buttons
 	var result := UI.menu_geometry(bounds, buttons, [])
 	result.footers = [$Frame.footer_rect(WindowTransition.FooterSlot.LEFT),
 		$Frame.footer_rect(WindowTransition.FooterSlot.RIGHT)]
@@ -93,16 +101,24 @@ func present(paint: Dictionary) -> void:
 	_total_visits_heading.text = _text(Msg.Id.ISLAND_TOTAL_VISITS)
 	_level.text = _number(my.get("level", -1))
 	var experience: Array = my.get("experience", [])
-	_experience.text = "%d/%d" % [int(experience[0]), int(experience[1])] \
-		if experience.size() == 2 else "--/--"
-	_my_visits.text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("my_visits", -1)) \
-		if int(my.get("my_visits", -1)) >= 0 else "--"
-	_total_visits.text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("visits", -1)) \
-		if int(my.get("visits", -1)) >= 0 else "--"
+	var experience_text := "--/--"
+	if experience.size() == 2:
+		experience_text = "%d/%d" % [int(experience[0]), int(experience[1])]
+	_experience.text = experience_text
+	var my_visits_text := "--"
+	if int(my.get("my_visits", -1)) >= 0:
+		my_visits_text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("my_visits", -1))
+	_my_visits.text = my_visits_text
+	var visits_text := "--"
+	if int(my.get("visits", -1)) >= 0:
+		visits_text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("visits", -1))
+	_total_visits.text = visits_text
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 ## 未拿到的数值画 `--`（原生没有「未知」形态，但本地服务确实可能还没有快照）。
 func _number(value: Variant) -> String:
-	return str(int(value)) if value is int and int(value) >= 0 else "--"
+	if value is int and int(value) >= 0:
+		return str(int(value))
+	return "--"

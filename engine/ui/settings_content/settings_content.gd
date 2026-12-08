@@ -29,23 +29,46 @@ func present(next_index: int, next_values: Dictionary, selected: bool,
 	$Caption.text = _text(ROW_TITLES[next_index])
 	$NarrowArrows.visible = narrow
 	$WideArrows.visible = not narrow
-	var arrow_nodes := $NarrowArrows.get_children() if narrow else $WideArrows.get_children()
+	var arrow_nodes: Array[Node]
+	if narrow:
+		arrow_nodes = $NarrowArrows.get_children()
+	else:
+		arrow_nodes = $WideArrows.get_children()
 	for i in range(2):
-		arrow_nodes[i].texture = active_arrows[i] if selected else inactive_arrows[i]
+		if selected:
+			arrow_nodes[i].texture = active_arrows[i]
+		else:
+			arrow_nodes[i].texture = inactive_arrows[i]
 	$Value.visible = not narrow
 	$FiveSegments.visible = next_index in [0, 2]
 	$ThreeSegments.visible = next_index == 3
 	if not narrow:
-		var id: int = SOUND_LABELS[int(next_values.sound_mode)] if next_index == 1 else \
-			DISPLAY_LABELS[int(next_values.display)]
+		var id: int
+		if next_index == 1:
+			id = SOUND_LABELS[int(next_values.sound_mode)]
+		else:
+			id = DISPLAY_LABELS[int(next_values.display)]
 		$Value.text = _text(id)
 		return
-	var value: int = int(next_values.speed) + 1 if next_index == 0 else (
-		int(next_values.volume) if next_index == 2 else int(next_values.vibration))
-	var segments := $ThreeSegments.get_children() if next_index == 3 else $FiveSegments.get_children()
+	var value: int
+	if next_index == 0:
+		value = int(next_values.speed) + 1
+	elif next_index == 2:
+		value = int(next_values.volume)
+	else:
+		value = int(next_values.vibration)
+	var segments: Array[Node]
+	if next_index == 3:
+		segments = $ThreeSegments.get_children()
+	else:
+		segments = $FiveSegments.get_children()
 	for i in range(segments.size()):
-		segments[i].color = Color.WHITE if selected and i < value else (
-			Color("#196485") if i < value else Color("#0E1B2F"))
+		var color := Color("#0E1B2F")
+		if i < value:
+			color = Color("#196485")
+			if selected:
+				color = Color.WHITE
+		segments[i].color = color
 		segments[i].get_node("Highlight").visible = selected and i < value
 
 

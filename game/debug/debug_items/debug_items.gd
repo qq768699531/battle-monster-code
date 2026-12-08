@@ -100,16 +100,23 @@ func _render() -> void:
 	_grid.bind(_records, capacity, _describe)
 	_grid.set_cursor(_cursor)
 	_list_frame.present_count(_records.size(), capacity)
-	var item: ItemDefinition = _records[_cursor] if _cursor >= 0 and _cursor < _records.size() else null
+	var item: ItemDefinition = null
+	if _cursor >= 0 and _cursor < _records.size():
+		item = _records[_cursor]
 	if item == null:
 		_detail.present_id(-1)
 	else:
-		_detail.present_id(item.id, 1, 1 if item.type == ItemKind.Kind.EQUIPMENT else 0)
+		var equipment := 0
+		if item.type == ItemKind.Kind.EQUIPMENT:
+			equipment = 1
+		_detail.present_id(item.id, 1, equipment)
 
 
 func _describe(item: ItemDefinition, _index: int) -> Dictionary:
-	return {"icon": _assets.item_icon(item.icon) if item.icon >= 0 else null,
-		"grade": SlotGrade.of(item.grade_index, false)}
+	var icon: Variant = null
+	if item.icon >= 0:
+		icon = _assets.item_icon(item.icon)
+	return {"icon": icon, "grade": SlotGrade.of(item.grade_index, false)}
 
 
 func _focused(index: int) -> void:

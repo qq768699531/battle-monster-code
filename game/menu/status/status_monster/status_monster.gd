@@ -10,7 +10,6 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const SkillSlot = preload("res://game/menu/status/status_skill/status_skill.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
 ## 记录缺失这四项时的占位：原生直接画记录里的字节，本工程取不到就不伪造数值。
@@ -37,7 +36,10 @@ func _ready() -> void:
 	$Toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
 		var slot: Button = $Skills/Slots.get_child(index)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE if party_view and not detail_view else Control.MOUSE_FILTER_STOP
+		if party_view and not detail_view:
+			slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		else:
+			slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		if not party_view or detail_view:
 			slot.pressed.connect(func(): _controller.select_skill(index))
 
@@ -69,12 +71,24 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	var host: Control = _controller.host
 	var args: Array = member.nativeArguments
 	var species: MonsterDefinition = host._party_species_record(int(args[0]))
-	var rarity: Variant = species.attribute_entry if species != null else null
+	var rarity: Variant = null
+	if species != null:
+		rarity = species.attribute_entry
 	var equipment: Variant = details.get("equipment")
-	var equipment_open: bool = host.party_equipment_display_open if party_view else host.status_equipment_open
-	var skill_selected: bool = (host.party_details_open if detail_view else
-		not party_view and host.status_navigation_open and host.status_skill_open) and not equipment_open
-	var selected_skill: int = host.selected_party_detail_skill if detail_view else host.selected_status_skill
+	var equipment_open: bool
+	if party_view:
+		equipment_open = host.party_equipment_display_open
+	else:
+		equipment_open = host.status_equipment_open
+	var skill_selected: bool
+	var selected_skill: int
+	if detail_view:
+		skill_selected = host.party_details_open and not equipment_open
+		selected_skill = host.selected_party_detail_skill
+	else:
+		skill_selected = not party_view and host.status_navigation_open and \
+			host.status_skill_open and not equipment_open
+		selected_skill = host.selected_status_skill
 	var nickname: Variant = member.get("nickname")
 	var slots: Array[int] = []
 	var skills: Array[Dictionary] = []
@@ -82,64 +96,101 @@ func present(member: Dictionary, details: Dictionary) -> void:
 	for index in 6:
 		var entry: Array = passive_slots[index]
 		var skill: Dictionary = {}
-		var state := (SkillSlot.State.EMPTY if index < 2 or args[2] == 1 else SkillSlot.State.LOCKED) \
-			if args[2] in [0, 1] else SkillSlot.State.UNKNOWN
-		if int(entry[1]) > 0:
-			var book: ItemDefinition = host.gameplay_catalog.item(
-				ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, int(entry[0])))
-			if book == null:
-				push_error("被动技能 %d 缺少技能书记录" % int(entry[0]))
-				state = SkillSlot.State.UNKNOWN
-			elif book.grade_index not in range(MessageStack.ITEM_GRADE_COLORS.size()):
-				push_error("被动技能 %d 的品级无效" % int(entry[0]))
-				state = SkillSlot.State.UNKNOWN
+		var state := SkillSlot.State.UNKNOWN
+		if args[2] in [0, 1]:
+			if index < 2 or args[2] == 1:
+				state = SkillSlot.State.EMPTY
 			else:
-				state = SkillSlot.State.LEARNED
-				var icon_texture: Texture2D = host._assets.item_icon(book.icon)
-				if icon_texture == null:
-					push_error("被动技能 %d 的图标不可用" % int(entry[0]))
-				skill = {"icon": icon_texture, "level": int(entry[1]), "book": book}
+				state = SkillSlot.State.LOCKED
+		if int(entry[1]) <= 0:
+			slots.append(state)
+			skills.append(skill)
+			continue
+		var book: ItemDefinition = host.gameplay_catalog.item(
+			ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, int(entry[0])))
+		if book == null:
+			push_error("被动技能 %d 缺少技能书记录" % int(entry[0]))
+			state = SkillSlot.State.UNKNOWN
+		elif book.grade_index not in range(MessageStack.ITEM_GRADE_COLORS.size()):
+			push_error("被动技能 %d 的品级无效" % int(entry[0]))
+			state = SkillSlot.State.UNKNOWN
+		else:
+			state = SkillSlot.State.LEARNED
+			var icon_texture: Texture2D = host._assets.item_icon(book.icon)
+			if icon_texture == null:
+				push_error("被动技能 %d 的图标不可用" % int(entry[0]))
+			skill = {"icon": icon_texture, "level": int(entry[1]), "book": book}
 		slots.append(state)
 		skills.append(skill)
-	var description: String = host._menu_text(151 if slots[selected_skill] == SkillSlot.State.EMPTY else 150) \
-		if slots[selected_skill] != SkillSlot.State.UNKNOWN else "--"
+	var description := "--"
+	if slots[selected_skill] != SkillSlot.State.UNKNOWN:
+		var message_id := 150
+		if slots[selected_skill] == SkillSlot.State.EMPTY:
+			message_id = 151
+		description = host._menu_text(message_id)
 	if slots[selected_skill] == SkillSlot.State.LEARNED:
 		var selected_book: ItemDefinition = skills[selected_skill].book
-		var skill_name := AssetCatalog.text_message(ItemText.text_source(selected_book.result_name_record),
-			selected_book.result_name_record)
-		var skill_description := AssetCatalog.text_message(
-			ItemText.text_source(selected_book.result_description_record),
+		var name_source := "common/item_basic.dat"
+		if selected_book.result_name_record.begins_with("item_skill."):
+			name_source = "common/item_skill.dat"
+		var skill_name := AssetCatalog.text_message(name_source, selected_book.result_name_record)
+		var description_source := "common/item_basic.dat"
+		if selected_book.result_description_record.begins_with("item_skill."):
+			description_source = "common/item_skill.dat"
+		var skill_description := AssetCatalog.text_message(description_source,
 			selected_book.result_description_record)
 		description = "%s[%s]#C6%s" % [
 			MessageStack.ITEM_GRADE_COLORS[selected_book.grade_index], skill_name, skill_description]
-	var grade: Variant = equipment.get("grade_index") if equipment is Dictionary else null
-	var icon: int = host._item_icon_id(int(equipment["id"])) \
-		if equipment is Dictionary and not equipment.is_empty() else -1
+	var grade: Variant = null
+	var icon: int = -1
+	if equipment is Dictionary:
+		grade = equipment.get("grade_index")
+		if not equipment.is_empty():
+			icon = host._item_icon_id(int(equipment["id"]))
 	var level := int(args[1])
-	present_record(int(args[0]), level, details, {
-		"species": species, "awakened": Battle.record_awakened(member),
-		"party_cost": host.Menu.PARTY_COSTS[rarity] if rarity is int and rarity in range(6) else null,
-		"nickname": host._menu_text(471 + nickname) if nickname is int and nickname in range(1, 7) else
-			"" if nickname is int and nickname == 0 else "--",
-		"attribute": host._member_attribute_group(member), "equipment_open": equipment_open,
-		"toggle_visible": host.party_navigation_open if party_view else host.status_navigation_open,
-		"equipment_empty": args[3] == -1, "empty_text": host._menu_text(149),
-		"equipment_name": host._native_item_name(equipment) if equipment is Dictionary else "--",
-		"equipment_color": host._native_grade_color(grade, false) if grade is int else null,
-		"equipment_icon": host._assets.item_icon(icon),
-		"slots": slots, "skill_selected": skill_selected, "selected_skill": selected_skill,
-		"skills": skills, "skill_description": description,
-		# `Menu_detailDrawAbil1` 右侧三项与左列 FOOD 都直接取记录里的字段；
-		# EXP 的上限不是记录字段，而是 `Ball_stdEXPS` 按等级重算的 `65 × 等级²`。
-		"metrics": {
-			"brain_current": int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL)),
-			"brain_limit": int(member.get("brainLimit", Battle.BRAIN_LIMIT)),
-			"experience": int(member.get("experience", 0)),
-			"experience_threshold": Settlement.EXPERIENCE_PER_LEVEL * level * level,
-			"food": int(member.get("food", ItemEffect.FOOD_MAX)),
-			"feel": int(member.get("feel", 0)),
-		},
-	})
+	var species_id := int(args[0])
+	var presentation := {"species": species, "awakened": Battle.record_awakened(member)}
+	presentation["party_cost"] = null
+	if rarity is int and rarity in range(6):
+		presentation["party_cost"] = host.Menu.PARTY_COSTS[rarity]
+	if nickname is int and nickname in range(1, 7):
+		presentation["nickname"] = host._menu_text(471 + nickname)
+	elif nickname is int and nickname == 0:
+		presentation["nickname"] = ""
+	else:
+		presentation["nickname"] = "--"
+	presentation["attribute"] = host._member_attribute_group(member)
+	presentation["equipment_open"] = equipment_open
+	if party_view:
+		presentation["toggle_visible"] = host.party_navigation_open
+	else:
+		presentation["toggle_visible"] = host.status_navigation_open
+	presentation["equipment_empty"] = args[3] == -1
+	presentation["empty_text"] = host._menu_text(149)
+	if equipment is Dictionary:
+		presentation["equipment_name"] = host._native_item_name(equipment)
+	else:
+		presentation["equipment_name"] = "--"
+	presentation["equipment_color"] = null
+	if grade is int:
+		presentation["equipment_color"] = host._native_grade_color(grade, false)
+	presentation["equipment_icon"] = host._assets.item_icon(icon)
+	presentation["slots"] = slots
+	presentation["skill_selected"] = skill_selected
+	presentation["selected_skill"] = selected_skill
+	presentation["skills"] = skills
+	presentation["skill_description"] = description
+	# `Menu_detailDrawAbil1` 右侧三项与左列 FOOD 都直接取记录里的字段；
+	# EXP 的上限不是记录字段，而是 `Ball_stdEXPS` 按等级重算的 `65 × 等级²`。
+	presentation["metrics"] = {
+		"brain_current": int(member.get("brainCurrent", Battle.BRAIN_CURRENT_INITIAL)),
+		"brain_limit": int(member.get("brainLimit", Battle.BRAIN_LIMIT)),
+		"experience": int(member.get("experience", 0)),
+		"experience_threshold": Settlement.EXPERIENCE_PER_LEVEL * level * level,
+		"food": int(member.get("food", ItemEffect.FOOD_MAX)),
+		"feel": int(member.get("feel", 0)),
+	}
+	present_record(species_id, level, details, presentation)
 
 
 func present_record(_species_id: int, level: int, details: Dictionary, presentation: Dictionary) -> void:
@@ -148,11 +199,18 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 	$Skills/ActiveClip.show()
 	var species: MonsterDefinition = presentation.species
 	$Nickname.text = presentation.nickname
-	$Name.text = species.name_text(AssetCatalog) if species != null else "--"
-	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if presentation.get("awakened", false) else Color.WHITE
+	if species != null:
+		$Name.text = species.name_text(AssetCatalog)
+	else:
+		$Name.text = "--"
+	var name_color := Color.WHITE
+	if presentation.get("awakened", false):
+		name_color = PartyPresentation.AWAKENED_NAME_COLOR
 	nickname_label.color = name_color
 	name_label.color = name_color
-	var rarity: Variant = species.attribute_entry if species != null else null
+	var rarity: Variant = null
+	if species != null:
+		rarity = species.attribute_entry
 	$Rarity.visible = rarity is int and rarity in range(rarity_frames.size())
 	if $Rarity.visible:
 		$Rarity.texture = rarity_frames[rarity]
@@ -181,9 +239,17 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 	$Vitals/Attribute.visible = group in range(1, 7)
 	if $Vitals/Attribute.visible:
 		$Vitals/Attribute.texture = attribute_frames[group - 1]
-	_present_vital($Vitals/HP, details.get("hp"), ball.get("max_hp") if ball is Dictionary else null, false)
-	_present_vital($Vitals/SP, details.get("sp"), ball.get("max_sp") if ball is Dictionary else null, true)
-	var active: String = species.skill_text(AssetCatalog) if species != null else ""
+	var max_hp: Variant = null
+	if ball is Dictionary:
+		max_hp = ball.get("max_hp")
+	_present_vital($Vitals/HP, details.get("hp"), max_hp, false)
+	var max_sp: Variant = null
+	if ball is Dictionary:
+		max_sp = ball.get("max_sp")
+	_present_vital($Vitals/SP, details.get("sp"), max_sp, true)
+	var active := ""
+	if species != null:
+		active = species.skill_text(AssetCatalog)
 	_present_active(active)
 	_present_mode(presentation)
 	var equipment_open: bool = $Equipment.visible
@@ -191,7 +257,10 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 	$Equipment/Empty.text = presentation.empty_text
 	var equipment: Variant = details.get("equipment")
 	$Equipment/Name.visible = not presentation.equipment_empty
-	$Equipment/Name.text = "[ %s ]" % presentation.equipment_name if equipment is Dictionary else "--"
+	if equipment is Dictionary:
+		$Equipment/Name.text = "[ %s ]" % presentation.equipment_name
+	else:
+		$Equipment/Name.text = "--"
 	$Equipment/Name.color = _equipment_name_color
 	$Equipment/Item.visible = equipment is Dictionary
 	if equipment is Dictionary:
@@ -204,13 +273,20 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 		item.icon_view.texture = presentation.equipment_icon
 	for index in range(14):
 		var metric: Control = $Equipment/Stats.get_child(index)
-		var slots: Array = equipment.get("detail_slots", []) if equipment is Dictionary else []
-		var value: Variant = slots[index] if index < slots.size() else null
+		var slots: Array = []
+		if equipment is Dictionary:
+			slots = equipment.get("detail_slots", [])
+		var value: Variant = null
+		if index < slots.size():
+			value = slots[index]
 		metric.visible = value is int and value != 0
 		metric.get_node("Icon").texture = equipment_icons[index]
 		if metric.visible:
 			_present_metric(metric, value, "--", true)
-	$Stats.tooltip_text = str(details.unavailable) if not ball is Dictionary else ""
+	if not ball is Dictionary:
+		$Stats.tooltip_text = str(details.unavailable)
+	else:
+		$Stats.tooltip_text = ""
 	var skill_selected: bool = presentation.skill_selected and not equipment_open
 	var selected_skill: int = presentation.selected_skill
 	for index in range(6):
@@ -219,8 +295,14 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 		var skill: Dictionary = presentation.skills[index]
 		slot.present(state, skill_selected and selected_skill == index, detail_view,
 			skill.get("icon"), int(skill.get("level", 0)))
-	$Skills/Description.present(presentation.skill_description if skill_selected else "")
-	$Skills.tooltip_text = "被动技能槽未记录" if presentation.slots.has(SkillSlot.State.UNKNOWN) else ""
+	if skill_selected:
+		$Skills/Description.present(presentation.skill_description)
+	else:
+		$Skills/Description.present("")
+	if presentation.slots.has(SkillSlot.State.UNKNOWN):
+		$Skills.tooltip_text = "被动技能槽未记录"
+	else:
+		$Skills.tooltip_text = ""
 
 
 func present_empty() -> void:
@@ -257,8 +339,12 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 	var toggle_visible: bool
 	if presentation.is_empty():
 		var host: Control = _controller.host
-		equipment_open = host.party_equipment_display_open if party_view else host.status_equipment_open
-		toggle_visible = host.party_navigation_open if party_view else host.status_navigation_open
+		if party_view:
+			equipment_open = host.party_equipment_display_open
+			toggle_visible = host.party_navigation_open
+		else:
+			equipment_open = host.status_equipment_open
+			toggle_visible = host.status_navigation_open
 	else:
 		equipment_open = presentation.equipment_open
 		toggle_visible = presentation.toggle_visible
@@ -271,7 +357,13 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 
 func _present_metric(metric: Control, value: Variant, unknown := "--", percentage := false) -> void:
 	var available: bool = value is int and (value >= 0 or percentage)
-	metric.present_text(("%d%%" % value if percentage else str(value)) if available else unknown)
+	var text := unknown
+	if available:
+		if percentage:
+			text = "%d%%" % value
+		else:
+			text = str(value)
+	metric.present_text(text)
 
 
 ## 原生 `Menu_Abil_Draw1` 里 `a6 == 1` 那条：`Menu_numDrawNumber` 的 1 号格式
@@ -279,25 +371,42 @@ func _present_metric(metric: Control, value: Variant, unknown := "--", percentag
 ## `GRP_IMAGE_ANCHOR_MIDDLE_RIGHT`）。
 func _present_ratio(metric: Control, current: Variant, maximum: Variant, unknown: String) -> void:
 	var available: bool = current is int and current >= 0 and maximum is int and maximum >= 0
-	metric.present_text("%d/%d" % [current, maximum] if available else unknown)
+	var text := unknown
+	if available:
+		text = "%d/%d" % [current, maximum]
+	metric.present_text(text)
 
 
 func _present_vital(vital: Control, current: Variant, maximum: Variant, ratio: bool) -> void:
 	var available: bool = current is int and current >= 0 and maximum is int and maximum > 0
 	var number: Control = vital.get_node("Number")
-	var current_text := str(current) if current is int and current >= 0 else "--"
-	var maximum_text := str(maximum) if maximum is int and maximum > 0 else "--"
-	number.present("%s/%s" % [current_text, maximum_text] if ratio else current_text)
+	var current_text := "--"
+	if current is int and current >= 0:
+		current_text = str(current)
+	var maximum_text := "--"
+	if maximum is int and maximum > 0:
+		maximum_text = str(maximum)
+	if ratio:
+		number.present("%s/%s" % [current_text, maximum_text])
+	else:
+		number.present(current_text)
 	var track: Control = vital.get_node("Gauge/Track")
 	var fill: ColorRect = track.get_node("Fill")
 	fill.visible = available
-	fill.offset_right = floorf(track.size.x * clampf(float(current) / float(maximum), 0.0, 1.0)) if available else 0.0
+	if available:
+		fill.offset_right = floorf(track.size.x * clampf(float(current) / float(maximum), 0.0, 1.0))
+	else:
+		fill.offset_right = 0.0
 
 
 func _present_active(source: String) -> void:
 	var parts := source.split("/", true, 1)
-	var title: String = "[%s]" % parts[0] if not source.is_empty() else "--"
-	var text := title + (parts[1] if parts.size() > 1 else "")
+	var title: String = "--"
+	if not source.is_empty():
+		title = "[%s]" % parts[0]
+	var text := title
+	if parts.size() > 1:
+		text += parts[1]
 	var label: Control = $Skills/ActiveClip
 	var markup := "[color=#%s]%s[/color][color=#%s]%s[/color]" % [
 		label.default_color.to_html(false), title, Color.WHITE.to_html(false), text.substr(title.length())]

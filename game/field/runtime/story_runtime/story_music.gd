@@ -42,7 +42,9 @@ static func battle_music_id(guild_battle: bool, rules: MusicRules) -> int:
 	if not error.is_empty():
 		push_error(error)
 		return 0
-	return rules.guild_battle_track if guild_battle else rules.battle_track
+	if guild_battle:
+		return rules.guild_battle_track
+	return rules.battle_track
 
 
 static func _validation_error(rules: MusicRules) -> String:

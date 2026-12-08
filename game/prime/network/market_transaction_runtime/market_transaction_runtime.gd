@@ -72,16 +72,9 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		if not _valid_listing(pending, listing):
 			return {"ok": false, "error": "市场事务结果无效，存档未更改。"}
 		if action in ["market-buy", "market-cancel"]:
-			if SaveData.monsters(next).size() >= SaveData.monster_capacity(next):
-				return {"ok": false, "error": "精灵球袋已满，市场交易尚未结算。"}
-			var monster: Dictionary = Story.normalize_integer_types(listing.monster)
-			if action == "market-buy":
-				var failure := MonsterAcquisition.obtain(next, monster, AssetCatalog.load_gameplay_catalog(),
-					func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
-				if not failure.is_empty():
-					return {"ok": false, "error": failure}
-			else:
-				next.monsters.append(monster)
+			var failure := _receive_monster(next, action, listing, gain_effects)
+			if not failure.is_empty():
+				return {"ok": false, "error": failure}
 		if action == "market-buy":
 			var price := int(listing.price)
 			if Story.money_of(next) < price:
@@ -99,6 +92,18 @@ static func settle(progress: Dictionary, status: int, receipt: Variant) -> Dicti
 		"gain_effects": gain_effects}
 
 
+static func _receive_monster(progress: Dictionary, action: String, listing: Dictionary,
+		gain_effects: Array) -> String:
+	if SaveData.monsters(progress).size() >= SaveData.monster_capacity(progress):
+		return "精灵球袋已满，市场交易尚未结算。"
+	var monster: Dictionary = Story.normalize_integer_types(listing.monster)
+	if action == "market-buy":
+		return MonsterAcquisition.obtain(progress, monster, AssetCatalog.load_gameplay_catalog(),
+			func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
+	progress.monsters.append(monster)
+	return ""
+
+
 ## 放弃未确认的旧账户事务时只恢复本地预留，不声称服务端请求未执行。
 static func abandon(progress: Dictionary) -> Dictionary:
 	var slot := int(progress.get("slot", -1))
@@ -113,13 +118,17 @@ static func abandon(progress: Dictionary) -> Dictionary:
 			return {"ok": false, "error": "无法恢复出售精灵的位置。"}
 		monsters.insert(index, pending.removed_monster.duplicate(true))
 		if next.get("partyOrder") is Array:
-			for i in next.partyOrder.size():
-				if int(next.partyOrder[i]) >= index:
-					next.partyOrder[i] = int(next.partyOrder[i]) + 1
+			_restore_party_indices(next.partyOrder, index)
 	next.erase(Transaction.KEY)
 	if not Story.validate_progress(next, slot):
 		return {"ok": false, "error": "恢复出售精灵后的存档无效。"}
 	return {"ok": true, "progress": next}
+
+
+static func _restore_party_indices(order: Array, index: int) -> void:
+	for i in order.size():
+		if int(order[i]) >= index:
+			order[i] = int(order[i]) + 1
 
 
 static func _valid_listing(pending: Dictionary, listing: Variant) -> bool:

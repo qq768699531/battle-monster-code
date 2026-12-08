@@ -39,7 +39,9 @@ def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None)
                 raise ValueError(f"{path}:{number}: expected KEY=value")
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip().strip("\"'")
-    values.update(os.environ if environ is None else environ)
+    if environ is None:
+        environ = os.environ
+    values.update(environ)
     target = values.get("BM_API_SSH", "")
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*", target):
         raise ValueError("BM_API_SSH must be user@hostname or user@IPv4-address")
@@ -83,14 +85,10 @@ def deploy(config: dict) -> None:
 
 def main() -> int:
     argparse.ArgumentParser(description="Publish the shared API using tools/local_service/.env").parse_args()
-    try:
-        config = load_config()
-        print(f"Deploying API to {config['target']} (SSH {config['ssh_port']}, "
-              f"loopback API {config['port']})", flush=True)
-        deploy(config)
-    except (OSError, ValueError, SyntaxError, subprocess.SubprocessError) as error:
-        print(f"Deployment failed: {error}", file=sys.stderr)
-        return 1
+    config = load_config()
+    print(f"Deploying API to {config['target']} (SSH {config['ssh_port']}, "
+          f"loopback API {config['port']})", flush=True)
+    deploy(config)
     return 0
 
 

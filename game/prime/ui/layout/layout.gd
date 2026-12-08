@@ -55,7 +55,7 @@ static func _region(key: int, rect: Rect2i) -> Dictionary:
 
 
 static func menu_geometry(bounds: Control, buttons: VBoxContainer, footers: Array[Control]) -> Dictionary:
-	var panel := Rect2i(bounds.get_global_rect()) if bounds.is_inside_tree() else control_rect(bounds)
+	var panel := _tree_or_local_rect(bounds)
 	var rects: Array[Rect2i] = []
 	if buttons.is_inside_tree():
 		buttons.notification(Container.NOTIFICATION_SORT_CHILDREN)
@@ -70,8 +70,14 @@ static func menu_geometry(bounds: Control, buttons: VBoxContainer, footers: Arra
 			y += minimum.y + buttons.get_theme_constant("separation")
 	var footer_rects: Array[Rect2i] = []
 	for footer in footers:
-		footer_rects.append(Rect2i(footer.get_global_rect()) if footer.is_inside_tree() else control_rect(footer, panel))
+		footer_rects.append(_tree_or_local_rect(footer, panel))
 	return {"panel": panel, "buttons": rects, "footers": footer_rects}
+
+
+static func _tree_or_local_rect(control: Control, parent: Rect2i = Rect2i()) -> Rect2i:
+	if control.is_inside_tree():
+		return Rect2i(control.get_global_rect())
+	return control_rect(control, parent)
 
 
 static var _scene_geometries: Dictionary = {}
@@ -99,7 +105,7 @@ static func menu_regions(data: Dictionary, selected: int, state: int) -> Array[D
 	if state != WINDOW_PHASE.STABLE:
 		return result
 	for index in range(data.buttons.size()):
-		var region := _region(TouchCode.Key.OK if index == selected else (TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN), data.buttons[index])
+		var region := _region(selection_key(index, selected), data.buttons[index])
 		region.repeats = maxi(1, absi(index - selected))
 		result.append(region)
 	if state == WINDOW_PHASE.STABLE:
@@ -108,9 +114,25 @@ static func menu_regions(data: Dictionary, selected: int, state: int) -> Array[D
 	return result
 
 
+static func selection_key(index: int, selected: int) -> int:
+	if index == selected:
+		return TouchCode.Key.OK
+	if index < selected:
+		return TouchCode.Pad.UP
+	return TouchCode.Pad.DOWN
+
+
+static func nonnegative_integer_text(value: Variant) -> String:
+	if value is int and int(value) >= 0:
+		return str(int(value))
+	return "--"
+
+
 static func box4_footer_rect(panel: Rect2i, icon: int) -> Rect2i:
-	return Rect2i(panel.position.x + 4 if icon == 0 else panel.end.x - 46,
-		panel.end.y - 15, 42, 12)
+	var position_x := panel.end.x - 46
+	if icon == 0:
+		position_x = panel.position.x + 4
+	return Rect2i(position_x, panel.end.y - 15, 42, 12)
 
 
 static func box4_footer_regions(panel: Rect2i) -> Array[Dictionary]:

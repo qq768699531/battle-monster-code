@@ -32,9 +32,14 @@ func _multi_actor_action(actor: int, target: int, action: String) -> Control:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var balls: Array = []
 	for slot in range(6):
+		var species := 35
+		if slot == actor:
+			species = 42
+		var nickname := 1
+		if slot < 3:
+			nickname = 0
 		var ball := Battle.make_ball(catalog,
-			[42 if slot == actor else 35, 41, -1, 0, 0, 0, 0, 0, -1, -1],
-			0 if slot < 3 else 1)
+			[species, 41, -1, 0, 0, 0, 0, 0, -1, -1], nickname)
 		ball.hp = 100000
 		ball.max_hp = 100000
 		balls.append(ball)
@@ -58,7 +63,9 @@ func _multi_actor_action(actor: int, target: int, action: String) -> Control:
 
 func test_skill_depth_uses_moved_object_position_for_both_sides() -> void:
 	for actor: int in [0, 3]:
-		var target := 5 if actor == 0 else 2
+		var target := 2
+		if actor == 0:
+			target = 5
 		var view := _multi_actor_action(actor, target, "skill")
 		var field: Control = $LayerBattle/Field
 		var pose = field._actors[actor].battle_pose
@@ -78,7 +85,9 @@ func test_skill_depth_uses_moved_object_position_for_both_sides() -> void:
 
 func test_attack_keeps_foreground_occlusion_and_resorts_during_return() -> void:
 	for actor: int in [2, 5]:
-		var target := 3 if actor == 2 else 0
+		var target := 0
+		if actor == 2:
+			target = 3
 		var view := _multi_actor_action(actor, target, "attack")
 		var field: Control = $LayerBattle/Field
 		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)

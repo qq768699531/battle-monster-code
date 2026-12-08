@@ -46,7 +46,10 @@ func open(assets: Node, catalog: GameplayData, progress: Dictionary,
 		return false
 	_assets = assets
 	_catalog = catalog
-	_knowledge = knowledge if not knowledge.is_empty() else Book.records(progress)
+	if not knowledge.is_empty():
+		_knowledge = knowledge
+	else:
+		_knowledge = Book.records(progress)
 	_pending = -1
 	_closing = false
 	_page = 0
@@ -78,7 +81,9 @@ func press(key: String) -> void:
 func _open(page: int) -> void:
 	if _closing:
 		return
-	var target := 1 if page == 0 else 2
+	var target := 2
+	if page == 0:
+		target = 1
 	if target == _page:
 		return
 	_pending = target

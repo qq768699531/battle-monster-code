@@ -29,7 +29,9 @@ static func box4_window_rect(rect: Rect2i, state: int, collapsed_height: int = 2
 
 
 static func phase_alpha(state: int) -> float:
-	return FADED_ALPHA if state in FADED_PHASES else 1.0
+	if state in FADED_PHASES:
+		return FADED_ALPHA
+	return 1.0
 
 
 ## 标题只补上本次位移与上次位移的差，避免相位切换累积偏移。

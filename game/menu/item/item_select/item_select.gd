@@ -22,7 +22,10 @@ func present_entity(assets: Node, catalog: GameplayData, content: int, id: int,
 			if item == null:
 				push_error("数量框找不到道具 ID %d" % id)
 				return
-			icon = assets.item_icon(item.icon) if item.icon >= 0 else null
+			if item.icon >= 0:
+				icon = assets.item_icon(item.icon)
+			else:
+				icon = null
 			grade = SlotGrade.of(item.grade_index, false)
 		Content.MONSTER:
 			var monster: MonsterDefinition = catalog.monster(id)

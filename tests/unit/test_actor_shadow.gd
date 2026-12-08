@@ -68,7 +68,9 @@ func test_battle_attack_projection_moves_on_the_body_clock_and_resets() -> void:
 	view.position = Vector2(120, 80)
 	view.set_manual(true)
 	for direction: int in [0, 1]:
-		var sign := 1.0 if direction == 0 else -1.0
+		var sign := -1.0
+		if direction == 0:
+			sign = 1.0
 		assert_true(view.present("mon2/m_b_000_1", AniAction.Clip.ATTACK, direction, false))
 		var shadow: Sprite2D = view.visible_sprites()[0]
 		assert_almost_eq((shadow.global_transform * shadow.get_rect().get_center()).x,
@@ -109,7 +111,9 @@ func test_native_skill_keeps_its_authored_shadow_near_attack_layer() -> void:
 	add_child_autofree(view)
 	view.set_manual(true)
 	for direction: int in [0, 1]:
-		var sign := 1.0 if direction == 0 else -1.0
+		var sign := -1.0
+		if direction == 0:
+			sign = 1.0
 		assert_true(view.present("mon2/m_b_013_1", AniAction.Clip.SKILL, direction, false))
 		var shadow: Sprite2D = view.visible_sprites()[0]
 		# 原 ANI 第 11 帧阴影 x=41；第 12 帧阴影 x=-74，攻击图层 x=-71/-76。

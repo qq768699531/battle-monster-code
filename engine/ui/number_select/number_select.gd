@@ -97,7 +97,11 @@ func present(value: int, editing: bool, selected: int, prompt: String, label: St
 	_label.text = label
 	amount.text = str(value)
 	unit_label.text = unit
-	_value_box.background_color = Color("#FF9200") if editing else Color("#808080")
-	amount.color = Color.BLACK if editing else Color.WHITE
+	if editing:
+		_value_box.background_color = Color("#FF9200")
+		amount.color = Color.BLACK
+	else:
+		_value_box.background_color = Color("#808080")
+		amount.color = Color.WHITE
 	_yes.present(yes, selected == 0, not editing)
 	_no.present(no, selected == 1, not editing)

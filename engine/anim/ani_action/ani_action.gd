@@ -109,7 +109,9 @@ static func action_of_clip(clip: StringName) -> int:
 	if not text.begins_with("action_") or text.length() < 10:
 		return -1
 	var digits := text.substr(7, 3)
-	return int(digits) if digits.is_valid_int() else -1
+	if digits.is_valid_int():
+		return int(digits)
+	return -1
 
 
 ## 动作号 → 该播放器里的片段名。片段名的语义后缀由 `script\ani_actions.py` 生成，

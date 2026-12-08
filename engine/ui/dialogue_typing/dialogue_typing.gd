@@ -25,7 +25,10 @@ func present(text: String, characters: int, complete: bool,
 	_frontier = 0
 	for index in text.length():
 		_byte_offsets.append(offset)
-		offset += 1 if text.unicode_at(index) < 128 else 2
+		if text.unicode_at(index) < 128:
+			offset += 1
+		else:
+			offset += 2
 		if index < characters:
 			_frontier = offset
 	if characters > text.length():
@@ -42,7 +45,9 @@ func _process_custom_fx(char_fx: CharFXTransform) -> bool:
 		var offsets: PackedInt32Array = char_fx.env.byte_offsets
 		var offset := offsets[char_fx.relative_index]
 		var weight := maxi(0, WINDOW_BYTES - absi(_frontier - offset))
-		color = revealed_color if offset < _frontier else pending_color
+		color = pending_color
+		if offset < _frontier:
+			color = revealed_color
 		color = Color8(
 			color.r8 + ((weight * (frontier_color.r8 - color.r8)) >> 3),
 			color.g8 + ((weight * (frontier_color.g8 - color.g8)) >> 3),

@@ -23,6 +23,8 @@ func test_palette_definition_applies_to_this_text() -> void:
 	var segments := TextMarkup.segments("#P1F0#C0绿")
 	assert_eq([segments[0].text, segments[0].rgb], ["绿", 0x10F000],
 		"#P 三字节按 (r<<20)|(g<<12)|(16*b) 展开")
+	var invalid := TextMarkup.segments("#PzF0#C0绿")
+	assert_eq(invalid[0].rgb, 0x00F000, "无效色值沿用零分量")
 
 
 func test_visible_text_strips_every_form() -> void:

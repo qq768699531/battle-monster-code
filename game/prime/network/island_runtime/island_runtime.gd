@@ -70,7 +70,11 @@ var favorite_selected := 0
 var input_state := IdInput.State.INACTIVE
 var input_open: bool:
 	get: return input_state != IdInput.State.INACTIVE
-	set(value): input_state = IdInput.State.SELECTED if value else IdInput.State.INACTIVE
+	set(value):
+		if value:
+			input_state = IdInput.State.SELECTED
+		else:
+			input_state = IdInput.State.INACTIVE
 var input_editing: bool:
 	get: return input_state == IdInput.State.EDITING
 var input_text := ""
@@ -199,7 +203,7 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 		context.network_runtime.switch_after_close(context, _leave_island.bind(context))
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), 4)
+		selected = posmod(selected + _list_step(key), 4)
 		return
 	if key != TouchCode.Key.OK:
 		return
@@ -222,7 +226,10 @@ func _dispatch_list(context: RefCounted, key: int) -> void:
 ## 目标资料页：OK 开进岛确认（324），48 在随机访问来的目标上开加喜欢确认（317）。
 func _dispatch_target(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
-		_change_page(context, Page.FAVORITE if target_origin == Origin.FAVORITE else Page.LIST)
+		var destination := Page.LIST
+		if target_origin == Origin.FAVORITE:
+			destination = Page.FAVORITE
+		_change_page(context, destination)
 	elif key == TouchCode.Key.OK:
 		_ask(context, Msg.Id.ISLAND_ENTER_CONFIRM, Action.VISIT, str(target.get("id", "")))
 	elif key == Layout.PanelKey.MIDDLE:
@@ -255,7 +262,7 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 		if key == TouchCode.Pad.DOWN and favorite_selected == favorites.size() - 1:
 			_open_input(context)
 			return
-		favorite_selected = posmod(favorite_selected + (-1 if key == TouchCode.Pad.UP else 1),
+		favorite_selected = posmod(favorite_selected + _list_step(key),
 			favorites.size())
 		context._clear_input()
 	elif key == TouchCode.Key.OK:
@@ -268,8 +275,10 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 
 ## 编号行的选中／编辑交接见 IdInput；只在满 11 位后的 OK 执行原有添加校验。
 func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
-	var result := IdInput.edit(input_text, input_cursor,
-		TouchCode.Key.OK if key == KEY_ADD else key, input_state)
+	var edit_key := key
+	if key == KEY_ADD:
+		edit_key = TouchCode.Key.OK
+	var result := IdInput.edit(input_text, input_cursor, edit_key, input_state)
 	input_text = result.text
 	input_cursor = result.cursor
 	input_state = result.state
@@ -308,7 +317,7 @@ func _dispatch_log(context: RefCounted, key: int) -> void:
 	if log_entries.is_empty():
 		return
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		log_selected = posmod(log_selected + (-1 if key == TouchCode.Pad.UP else 1),
+		log_selected = posmod(log_selected + _list_step(key),
 			log_entries.size())
 		context._clear_input()
 	elif key == Layout.PanelKey.MIDDLE:
@@ -317,6 +326,12 @@ func _dispatch_log(context: RefCounted, key: int) -> void:
 
 
 ## 开确认框：正文 id + 接受后的动作；光标默认停在「是」（原生 324／317／318 都是 0 起）。
+static func _list_step(key: int) -> int:
+	if key == TouchCode.Pad.UP:
+		return -1
+	return 1
+
+
 func _ask(context: RefCounted, message_id: int, action: Action, subject: String) -> void:
 	if subject.is_empty():
 		return
@@ -486,9 +501,10 @@ func _favorite_added(status: int, payload: Dictionary) -> void:
 			notices.append(Msg.Id.ISLAND_FAVORITE_ADDED)
 		409:
 			# 已经在列表里按「已添加」处理；超出 10 人是单独的错误码。
-			notices.append(Msg.Id.ISLAND_FAVORITE_LIMIT
-				if str(payload.get("error", "")) == "favorite_limit"
-				else Msg.Id.ISLAND_FAVORITE_ADDED)
+			var notice := Msg.Id.ISLAND_FAVORITE_ADDED
+			if str(payload.get("error", "")) == "favorite_limit":
+				notice = Msg.Id.ISLAND_FAVORITE_LIMIT
+			notices.append(notice)
 		400:
 			notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
 		404:
@@ -501,7 +517,9 @@ func _favorite_added(status: int, payload: Dictionary) -> void:
 ## 本地替身直接用服务端给的 `message`，没有就给一句固定的。
 static func _error_payload(payload: Dictionary) -> Dictionary:
 	var message := str(payload.get("message", ""))
-	return {"message": message if not message.is_empty() else "本地服务没有返回结果。"}
+	if message.is_empty():
+		message = "本地服务没有返回结果。"
+	return {"message": message}
 
 
 ## `GET/PUT /island` 的回包（`PUT` 回执同形）：自己的资料卡。缺字段时保留旧值
@@ -524,7 +542,9 @@ func _apply_my(payload: Dictionary) -> void:
 func _profile_from(payload: Dictionary) -> Dictionary:
 	var island: Variant = payload.get("island", {})
 	var snapshot: Dictionary = _snapshot(payload)
-	var source: Dictionary = island if island is Dictionary else {}
+	var source: Dictionary = {}
+	if island is Dictionary:
+		source = island
 	return {
 		"id": str(source.get("id", "")),
 		"username": str(source.get("username", "")),
@@ -539,7 +559,9 @@ func _profile_from(payload: Dictionary) -> Dictionary:
 
 static func _snapshot(payload: Dictionary) -> Dictionary:
 	var snapshot: Variant = payload.get("snapshot")
-	return snapshot if snapshot is Dictionary else {}
+	if snapshot is Dictionary:
+		return snapshot
+	return {}
 
 
 static func _entries(value: Variant) -> Variant:

@@ -14,7 +14,6 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
@@ -382,8 +381,11 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 	var middle_available := not _runtime.number_pad_active() and \
 		UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE)
 	var keycode := GameKeys.keycode_of(event, middle_available and not id_input)
-	var key := PrimeLayout.PanelKey.MIDDLE if middle_available and not id_input and \
-		keycode == KEY_SPACE else _runtime.device_keycode_to_native(keycode)
+	var key: int
+	if middle_available and not id_input and keycode == KEY_SPACE:
+		key = PrimeLayout.PanelKey.MIDDLE
+	else:
+		key = _runtime.device_keycode_to_native(keycode)
 	if _runtime.number_pad_active():
 		var digit := NumberPad.digit_of(event)
 		if digit >= 0:
@@ -431,7 +433,9 @@ func _load_resources() -> void:
 func _load_prime_pages() -> void:
 	var font := PrimeLayout.UI_FONT
 	for target in [PrimeTitleRuntime.METHOD, PrimeTitleRuntime.INFO]:
-		var path := "skt/method.fxt" if target == PrimeTitleRuntime.METHOD else "common/info.fxt"
+		var path := "common/info.fxt"
+		if target == PrimeTitleRuntime.METHOD:
+			path = "skt/method.fxt"
 		var resource: Variant = AssetCatalog.load_text(path)
 		if not resource is Dictionary or not resource.get("records") is Array or \
 				resource.records.size() == 0 or resource.records.size() % 2 != 0:
@@ -457,8 +461,11 @@ func _load_prime_pages() -> void:
 			var classification: bool = target == PrimeTitleRuntime.INFO and index == 4
 			var title_layout := NativeTextLayout.layout(records[index].text,
 				font, PrimeLayout.FONT_SIZE, 0.0, false, Color("#FFB655"))
+			var body_width := 173.0
+			if classification:
+				body_width = 0.0
 			var body_layout := NativeTextLayout.layout(body, font, PrimeLayout.FONT_SIZE,
-				0.0 if classification else 173.0, not classification)
+				body_width, not classification)
 			if not title_layout.error.is_empty() or not body_layout.error.is_empty():
 				push_error("Prime text layout failed: %s:%d: %s %s" % [
 					path, index, title_layout.error, body_layout.error])
@@ -575,7 +582,11 @@ func _apply_effects(effects: Array) -> void:
 			"save-slot-delete":
 				var slot := int(effect.slot)
 				var blocked := _market_slot_error(slot)
-				var error: int = ERR_BUSY if not blocked.is_empty() else _save_store.delete_slot(slot)
+				var error: int
+				if not blocked.is_empty():
+					error = ERR_BUSY
+				else:
+					error = _save_store.delete_slot(slot)
 				_runtime.complete_slot_delete(error)
 				if not blocked.is_empty():
 					_runtime.set_warning(1, blocked)
@@ -731,21 +742,7 @@ func _begin_local_service_action(action: Dictionary) -> void:
 		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
 		var progress: Variant = saved.get("progress")
 		if progress is Dictionary and progress.has(BattleChallenge.KEY):
-			var challenge: Variant = progress[BattleChallenge.KEY]
-			var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
-			if BattleChallenge.valid(challenge) and challenge.has("reward") and \
-					(not challenge.reward.claimed or \
-						Story.island_day(challenge.completed_at) == Story.island_day(now)):
-				_pending_local_action.clear()
-				_runtime.network_request_pending = false
-				_finish_challenge_reward(int(action.slot), true)
-				return
-			if BattleChallenge.valid(challenge) and challenge.completed_at > 0 and \
-					Story.island_day(challenge.completed_at) == Story.island_day(now):
-				var message := "今天已经完成挑战赛。"
-				if not challenge.has("reward"):
-					message += "旧记录未保存奖励明细，无法核实此前的发放结果。"
-				_finish_local_service_error("challenge_completed", message)
+			if _handle_existing_challenge(action, progress):
 				return
 	if action.get("action") == "network-time":
 		var slot := int(action.get("slot", -1))
@@ -879,11 +876,33 @@ func _finish_local_service_error(code: String, message: String) -> void:
 	})
 
 
+func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> bool:
+	var challenge: Variant = progress[BattleChallenge.KEY]
+	var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
+	if BattleChallenge.valid(challenge) and challenge.has("reward") and \
+			(not challenge.reward.claimed or \
+				Story.island_day(challenge.completed_at) == Story.island_day(now)):
+		_pending_local_action.clear()
+		_runtime.network_request_pending = false
+		_finish_challenge_reward(int(action.slot), true)
+		return true
+	if BattleChallenge.valid(challenge) and challenge.completed_at > 0 and \
+			Story.island_day(challenge.completed_at) == Story.island_day(now):
+		var message := "今天已经完成挑战赛。"
+		if not challenge.has("reward"):
+			message += "旧记录未保存奖励明细，无法核实此前的发放结果。"
+		_finish_local_service_error("challenge_completed", message)
+		return true
+	return false
+
+
 func _battle_recovery_fail(message: String) -> void:
 	var slot := int(_pending_local_action.get("slot", -1))
 	_battle_recovering = false
 	_battle_request_inflight = false
-	var operation := "battle-start" if _battle_starting or _battle_live_report else "network-time"
+	var operation := "network-time"
+	if _battle_starting or _battle_live_report:
+		operation = "battle-start"
 	_battle_starting = false
 	_battle_live_report = false
 	_pending_local_action = {"action": operation, "slot": slot}
@@ -1100,11 +1119,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if saved.get("status") != "ready" or not progress is Dictionary or \
 				not IslandProgressTransaction.receipt_matches(
 					progress.get(IslandProgressTransaction.KEY, {}), status, payload):
-			var detail := ""
-			if payload is Dictionary:
-				var result: Variant = payload.get("result")
-				detail = str(result.get("message", "")) if result is Dictionary else \
-					str(payload.get("message", ""))
+			var detail := _island_receipt_detail(payload)
 			_island_progress_fail("未知岛结算回执无法确认：%s；待结算记录已保留。" % detail)
 			return
 		var points := int(payload.result.standard_points)
@@ -1192,15 +1207,11 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		var claim_resources: Object = null
 		var pending_mail: Variant = saved.progress.get(MailTransaction.KEY)
-		if status == 200 and pending_mail is Dictionary and \
-				pending_mail.get("deferred_claim", false):
-			var body: Variant = JSON.parse_string(str(pending_mail.get("body_json", "")))
-			if body is Dictionary and body.get("gift") is Dictionary and \
-					body.gift.get("kind") != "money":
-				claim_resources = WorldResources.new()
-				if not claim_resources.initialize(AssetCatalog, event_scripts):
-					_mail_fail("无法读取邮件附件所需的游戏资源。")
-					return
+		if _mail_claim_needs_resources(status, pending_mail):
+			claim_resources = WorldResources.new()
+			if not claim_resources.initialize(AssetCatalog, event_scripts):
+				_mail_fail("无法读取邮件附件所需的游戏资源。")
+				return
 		var settled := MailTransactionRuntime.settle(saved.progress, status, payload, claim_resources)
 		if not settled.ok:
 			_mail_fail(str(settled.error) + " 请重新进入网络页恢复。")
@@ -1245,7 +1256,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	if operation == "battle-service-time":
 		if not _battle_recovering:
 			return
-		var timestamp: Variant = payload.get("server_time") if payload is Dictionary else null
+		var timestamp: Variant = null
+		if payload is Dictionary:
+			timestamp = payload.get("server_time")
 		if status != 200 or not (timestamp is int or timestamp is float) or \
 				not is_finite(float(timestamp)) or timestamp != int(timestamp) or \
 				timestamp <= 0 or timestamp > 2147483647:
@@ -1279,9 +1292,11 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				return
 			_open_network_battle(slot)
 			return
-		var confirmed := BattleTransactionRuntime.activate(saved.progress, status, payload) \
-			if pending.phase == "create" else \
-			BattleTransactionRuntime.acknowledge(saved.progress, status, payload)
+		var confirmed: Dictionary
+		if pending.phase == "create":
+			confirmed = BattleTransactionRuntime.activate(saved.progress, status, payload)
+		else:
+			confirmed = BattleTransactionRuntime.acknowledge(saved.progress, status, payload)
 		if not confirmed.ok:
 			_battle_recovery_fail(str(confirmed.error))
 			return
@@ -1464,8 +1479,12 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		operation = str(_pending_local_action.get("action", "local-account"))
 	elif operation == "download-save" and status >= 200 and status < 300:
-		var cloud_save: Variant = payload.get("save") if payload is Dictionary else null
-		var save_data: Variant = cloud_save.get("data") if cloud_save is Dictionary else null
+		var cloud_save: Variant = null
+		if payload is Dictionary:
+			cloud_save = payload.get("save")
+		var save_data: Variant = null
+		if cloud_save is Dictionary:
+			save_data = cloud_save.get("data")
 		var slot := int(_pending_local_action.get("slot", -1))
 		save_data = Story.normalize_integer_types(save_data)
 		var blocked := _market_slot_error(slot)
@@ -1498,7 +1517,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				payload = {"slot": slot, "downloaded": true}
 	var response_slot := int(_pending_local_action.get("slot", -1))
 	if operation == "island-entry" and status == 200:
-		var value: Variant = payload.get("standard_points") if payload is Dictionary else null
+		var value: Variant = null
+		if payload is Dictionary:
+			value = payload.get("standard_points")
 		var saved: Dictionary = _save_store.load_slot(response_slot)
 		if not (value is int or value is float) or not is_finite(float(value)) or \
 				float(value) != float(int(value)) or value < 0 or value > IslandProgressTransaction.MAX_POINTS or \
@@ -1517,18 +1538,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
 		if operation == "battle-records" and status == 200 and not _runtime.network_detail:
-			var saved: Dictionary = _save_store.load_slot(response_slot)
-			var progress: Variant = saved.get("progress")
-			var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
-			if saved.get("status") != "ready" or not progress is Dictionary or \
-					not _runtime.battle_zone_runtime.configure_challenge(progress, now):
-				_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
-			elif BattleChallenge.reward_notice_pending(progress.get(BattleChallenge.KEY)):
-				_finish_challenge_reward(response_slot)
-			elif BattleChallenge.can_continue(progress.get(BattleChallenge.KEY), Story.island_day(now)):
-				var zone := _runtime.battle_zone_runtime
-				if zone.page == zone.Page.TARGET and zone.target_source == zone.Page.CHALLENGE:
-					zone.prepare_next_challenge(_runtime)
+			_configure_challenge_after_records(response_slot)
 		elif operation == "network-time" and status == 200 and not _runtime.network_detail:
 			_finish_challenge_reward(response_slot)
 		_apply_island_results()
@@ -1547,6 +1557,37 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 
 
 ## 奖励与领取标记同一笔写盘；失败保留原奖项，不重抽、不丢弃，也不提前显示已获得。
+static func _island_receipt_detail(payload: Variant) -> String:
+	if not payload is Dictionary:
+		return ""
+	var result: Variant = payload.get("result")
+	if result is Dictionary:
+		return str(result.get("message", ""))
+	return str(payload.get("message", ""))
+
+
+static func _mail_claim_needs_resources(status: int, pending_mail: Variant) -> bool:
+	if status != 200 or not pending_mail is Dictionary or not pending_mail.get("deferred_claim", false):
+		return false
+	var body: Variant = JSON.parse_string(str(pending_mail.get("body_json", "")))
+	return body is Dictionary and body.get("gift") is Dictionary and body.gift.get("kind") != "money"
+
+
+func _configure_challenge_after_records(response_slot: int) -> void:
+	var saved: Dictionary = _save_store.load_slot(response_slot)
+	var progress: Variant = saved.get("progress")
+	var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
+	if saved.get("status") != "ready" or not progress is Dictionary or \
+			not _runtime.battle_zone_runtime.configure_challenge(progress, now):
+		_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
+	elif BattleChallenge.reward_notice_pending(progress.get(BattleChallenge.KEY)):
+		_finish_challenge_reward(response_slot)
+	elif BattleChallenge.can_continue(progress.get(BattleChallenge.KEY), Story.island_day(now)):
+		var zone := _runtime.battle_zone_runtime
+		if zone.page == zone.Page.TARGET and zone.target_source == zone.Page.CHALLENGE:
+			zone.prepare_next_challenge(_runtime)
+
+
 func _finish_challenge_reward(slot: int, force_notice := false) -> void:
 	if not force_notice and _runtime.warning_kind != 0:
 		return
@@ -1568,11 +1609,18 @@ func _finish_challenge_reward(slot: int, force_notice := false) -> void:
 		label = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONEY_LABEL)
 	else:
 		var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-		var record: ItemDefinition = catalog.item(reward.item) if catalog != null else null
+		var record: ItemDefinition = null
+		if catalog != null:
+			record = catalog.item(reward.item)
 		if record == null:
 			_runtime.set_warning(1, "无法读取挑战赛奖励道具 %d。" % reward.item)
 			return
-		label = ItemText.display_name(AssetCatalog, record)
+		label = ""
+		if not record.name_record.is_empty():
+			var source := "common/item_basic.dat"
+			if record.name_record.begins_with("item_skill."):
+				source = "common/item_skill.dat"
+			label = str(AssetCatalog.text_message(source, record.name_record))
 	if label.is_empty():
 		_runtime.set_warning(1, "挑战赛奖励缺少名称。")
 		return
@@ -1620,7 +1668,10 @@ func _refresh_slots() -> void:
 			recovered_slots.append(str(int(slot.slot) + 1))
 		elif not slot.get("recovered_from_backup", false):
 			_reported_slot_recovery.erase(slot.slot)
-		_slot_progress.append(slot.get("progress", {}) if slot.occupied else {})
+		if slot.occupied:
+			_slot_progress.append(slot.get("progress", {}))
+		else:
+			_slot_progress.append({})
 	if not recovered_slots.is_empty():
 		_runtime.set_warning(1, "存档槽 %s 的主文件缺失，已读取上一次保存前的备份；最近一次进度可能未保存。" %
 			"、".join(recovered_slots))
@@ -1767,7 +1818,10 @@ func _send_mail_transaction() -> void:
 		_slot_progress[slot] = progress
 	var path := "/mailbox"
 	if action != "mail-send":
-		path += "/%s/%s" % [pending.mail_id, "claim" if action == "mail-claim" else "delete"]
+		var endpoint := "delete"
+		if action == "mail-claim":
+			endpoint = "claim"
+		path += "/%s/%s" % [pending.mail_id, endpoint]
 	_mail_request_inflight = true
 	_local_service_client.request_json(action, HTTPClient.METHOD_POST, path, {}, pending.id,
 		pending.body_json, pending.service_id)
@@ -2015,8 +2069,11 @@ func _send_battle_recovery() -> void:
 		_local_service_client.request_json("battle-create-team", HTTPClient.METHOD_PUT,
 			"/battles/team", {"team": SaveData.party_monsters(progress)})
 		return
-	var method := HTTPClient.METHOD_POST if pending.phase == "result" else HTTPClient.METHOD_GET
-	var body := {"username": pending.username, "result": pending.result} if pending.phase == "result" else {}
+	var method: int = HTTPClient.METHOD_GET
+	var body := {}
+	if pending.phase == "result":
+		method = HTTPClient.METHOD_POST
+		body = {"username": pending.username, "result": pending.result}
 	_battle_request_inflight = true
 	_local_service_client.request_json("battle-recovery", method,
 		"/battles/encounters/" + pending.id, body,
@@ -2191,7 +2248,9 @@ func _market_progress() -> Dictionary:
 	if slot < 0 or slot >= _slot_progress.size():
 		return {}
 	var progress: Variant = _slot_progress[slot]
-	return progress if progress is Dictionary else {}
+	if progress is Dictionary:
+		return progress
+	return {}
 
 
 ## 市场状态机排队的结果提示（286／289／295／79／555）与失败正文落到 Prime 提示层。
@@ -2372,8 +2431,9 @@ func _return_to_title() -> void:
 
 
 func _save_settings(values: Dictionary) -> void:
-	var path: String = _field.menu_view.settings_path if _field_prime_page \
-		else PrimeSettingsStore.SETTINGS_PATH
+	var path: String = PrimeSettingsStore.SETTINGS_PATH
+	if _field_prime_page:
+		path = _field.menu_view.settings_path
 	var error := PrimeSettingsStore.save_settings(values, path)
 	if error != OK:
 		var message := "Could not save Prime settings: %s" % error_string(error)
@@ -2390,9 +2450,10 @@ func _save_settings(values: Dictionary) -> void:
 func _apply_display_setting(values: Dictionary) -> void:
 	if not values.has("display"):
 		return
-	get_viewport().canvas_item_default_texture_filter = \
-		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST if int(values.display) == 0 \
-		else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	var filter := Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	if int(values.display) == 0:
+		filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	get_viewport().canvas_item_default_texture_filter = filter
 
 
 func _field_music_requested(resource_id: int) -> void:

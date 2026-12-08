@@ -161,7 +161,9 @@ func is_scrollbar_visible() -> bool:
 
 
 func cell(slot: int) -> Button:
-	return _cells[slot] if slot >= 0 and slot < _cells.size() else null
+	if slot >= 0 and slot < _cells.size():
+		return _cells[slot]
+	return null
 
 
 ## 页面补画格内内容时，与格框、点击命中共用同一份可见窗口映射。
@@ -190,15 +192,18 @@ func _render() -> void:
 		_first_row = clampi(_first_row, 0, count_rows - rows)
 	for slot in _cells.size():
 		var index := visible_index(slot)
-		var entry: Variant = entries[index] if index < count else null
+		var entry: Variant = null
+		if index < count:
+			entry = entries[index]
 		var cell := _cells[slot]
 		cell.visible = true
 		# 三种栏位：有内容、上限内的空位、超过上限的禁用位（X 框）；禁用位也能被光标选中，
 		# 是否禁用只靠 `_frame_for` 的框面表达，不能靠 `Button.disabled`（那会连点击和光标都收不到）。
 		var in_range := index < capacity
 		cell.disabled = false
-		var info: Dictionary = _describe.call(entry, index) \
-			if entry != null and _describe.is_valid() else {}
+		var info: Dictionary = {}
+		if entry != null and _describe.is_valid():
+			info = _describe.call(entry, index)
 		# 有内容的栏位至少白框（稀有度只换颜色）；空位/禁用位没有品级，不画边框但空位可选中。
 		var grade: Variant = null
 		if entry != null:
@@ -216,8 +221,14 @@ func _render() -> void:
 
 
 func _frame_for(in_range: bool, focused: bool) -> Texture2D:
-	var index := (0 if in_range else 2) + (1 if focused else 0)
-	return cell_frames[index] if index < cell_frames.size() else null
+	var index := 2
+	if in_range:
+		index = 0
+	if focused:
+		index += 1
+	if index < cell_frames.size():
+		return cell_frames[index]
+	return null
 
 
 func _on_cell_pressed(slot: int) -> void:

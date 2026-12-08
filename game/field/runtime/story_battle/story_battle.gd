@@ -64,8 +64,10 @@ func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 		push_error(settlement.configuration_error)
 		return {"error": settlement.configuration_error}
 	var granted: Variant = _story._battle_drops.get(settlement.get_instance_id())
-	var report: Dictionary = settlement.apply(_story.progress,
-		_keep_granted_drop if granted is Dictionary else _add_battle_drop, _story.notice_sink)
+	var drop_handler := _add_battle_drop
+	if granted is Dictionary:
+		drop_handler = _keep_granted_drop
+	var report: Dictionary = settlement.apply(_story.progress, drop_handler, _story.notice_sink)
 	if granted is Dictionary:
 		report.items = granted.get("items", [])
 		report.full = granted.get("full", [])
@@ -157,8 +159,10 @@ func _start_battle(id: int) -> bool:
 	var balls: Array = []
 	for index in range(6):
 		# 对手侧没有记录，按 `Ball_stdSet` 掷一个；我方侧照抄记录里的性格，缺记录时同样掷一次。
-		var nickname := MonsterTraits.NICKNAME_UNSPECIFIED if index < 3 else int(
-			_story.progress["monsters"][_story._battle_order[index - 3]].get("nickname", MonsterTraits.NICKNAME_UNSPECIFIED))
+		var nickname := MonsterTraits.NICKNAME_UNSPECIFIED
+		if index >= 3:
+			nickname = int(_story.progress["monsters"][_story._battle_order[index - 3]].get(
+				"nickname", MonsterTraits.NICKNAME_UNSPECIFIED))
 		nickname = MonsterTraits.nickname_or_roll(nickname, _story._roll)
 		var member_slots: Array = []
 		if index >= 3:
@@ -171,9 +175,7 @@ func _start_battle(id: int) -> bool:
 			return false
 		if index >= 3:
 			var member: Dictionary = _story.progress["monsters"][_story._battle_order[index - 3]]
-			for stat: String in ["hp", "sp"]:
-				if member.has(stat):
-					ball[stat] = mini(int(member[stat]), int(ball["max_" + stat]))
+			_restore_member_vitals(ball, member)
 			ball["feel"] = int(member.get("feel", 0))
 			ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
 		for effect in range(ball["passives"].size()):
@@ -198,6 +200,12 @@ func _start_battle(id: int) -> bool:
 	_story._battle_effect = _story._emit("battle", {"scriptId": id})
 	_story._pending["id"] = _story._battle_effect
 	return true
+
+
+func _restore_member_vitals(ball: Dictionary, member: Dictionary) -> void:
+	for stat: String in ["hp", "sp"]:
+		if member.has(stat):
+			ball[stat] = mini(int(member[stat]), int(ball["max_" + stat]))
 
 
 ## 战后触发器的数值：原生 `Battle_Win_mKeyPressed`／`Battle_Position_mRun` 读的

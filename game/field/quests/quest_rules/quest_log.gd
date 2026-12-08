@@ -81,7 +81,10 @@ static func validate(value: Variant) -> bool:
 		for key: String in SLOT_KEYS:
 			if not slot.get(key) is int:
 				return false
-		if slot["marker"] != (CONTEXT_GUILD if index == SLOT_GUILD else CONTEXT_NPC):
+		var expected_marker := CONTEXT_NPC
+		if index == SLOT_GUILD:
+			expected_marker = CONTEXT_GUILD
+		if slot["marker"] != expected_marker:
 			return false
 		if slot["quest"] < 0 or slot["quest"] > 255 or seen.has(slot["quest"]):
 			return false
@@ -170,7 +173,9 @@ func active_for(npc_id: int) -> int:
 
 func progress_of(quest_id: int) -> int:
 	var index := slot_of(quest_id)
-	return 0 if index < 0 else int(slots[index]["progress"])
+	if index < 0:
+		return 0
+	return int(slots[index]["progress"])
 
 
 ## 完成任务时要交出去的量（`Qst_stdRemove` 的 `a2 == 1` 分支按它扣精灵／素材）。
@@ -328,7 +333,9 @@ func status(table: QuestTable, npc_id: int, context: Dictionary, progress: Dicti
 				count = QuestGoals.material_count(progress, int(slot["goal_target"]))
 		if count < 0:
 			return 2
-		return 4 if count >= int(slot["goal_count"]) else 3
+		if count >= int(slot["goal_count"]):
+			return 4
+		return 3
 	var record := _chain_head(table, npc_id)
 	if record.is_empty() or not _eligible(record, context):
 		return 0

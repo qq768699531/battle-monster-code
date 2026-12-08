@@ -23,7 +23,10 @@ func present(wanted: bool, text: String, icon: Texture2D, has_icon := false) -> 
 	if wanted != _wanted:
 		_wanted = wanted
 		show()
-		_animation.play(&"open" if wanted else &"close")
+		if wanted:
+			_animation.play(&"open")
+		else:
+			_animation.play(&"close")
 		_animation.advance(0.0)
 	_apply_geometry()
 
@@ -48,16 +51,24 @@ func _apply_geometry() -> void:
 	if not _text.is_empty() and UI_THEME.default_font != null:
 		text_width = ceili(UI_THEME.default_font.get_string_size(_text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UI_THEME.default_font_size).x)
-	var width := maxi(24, text_width + 10 + (20 if _has_icon else 0))
-	var height := lerpf(16.0, 12.0, clampf(geometry_phase - 2.0, 0.0, 1.0)) \
-		if geometry_phase < 3.0 else lerpf(12.0, 24.0, clampf(geometry_phase - 3.0, 0.0, 1.0))
+	var icon_width := 0
+	var name_offset := 0.0
+	if _has_icon:
+		icon_width = 20
+		name_offset = 10.0
+	var width := maxi(24, text_width + 10 + icon_width)
+	var height: float
+	if geometry_phase < 3.0:
+		height = lerpf(16.0, 12.0, clampf(geometry_phase - 2.0, 0.0, 1.0))
+	else:
+		height = lerpf(12.0, 24.0, clampf(geometry_phase - 3.0, 0.0, 1.0))
 	var top := 3.0 - height / 2.0
 	size = Vector2(width, height)
 	position = Vector2(-width / 2.0, top)
 	queue_redraw()
 	$Name.text = _text
 	$Name.size = Vector2(width, 10)
-	$Name.position = Vector2(10.0 if _has_icon else 0.0, 7.0)
+	$Name.position = Vector2(name_offset, 7.0)
 	$Name.visible = geometry_phase >= 4.0
 	$Icon.texture = _icon
 	$Icon.visible = geometry_phase >= 4.0 and _icon != null

@@ -77,7 +77,9 @@ func select_command(action: String) -> void:
 
 ## 指令序号 → 该指令的原生图标动作号；松开是按下 + `AniAction.COMMAND_PRESS_OFFSET`。
 func _feedback_action(command: int, released: bool) -> int:
-	return command + (AniAction.COMMAND_PRESS_OFFSET if released else 0)
+	if released:
+		return command + AniAction.COMMAND_PRESS_OFFSET
+	return command
 
 
 func _play_feedback(command: int, released := false) -> void:

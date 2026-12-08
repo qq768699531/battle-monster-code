@@ -128,17 +128,8 @@ func _build() -> void:
 	# 先把所有组根登记下来：扫外层组时要能认出哪个子目录属于别的组。
 	for groups: Array in [_direct_groups, _paced_groups, _background_groups]:
 		for group: Dictionary in groups:
-			if group.has("paths"):
-				if not group["paths"] is PackedStringArray:
-					push_error("Invalid startup preload paths: %s" % group)
-					return
-				continue
-			if not group.has("root") or not group.has("extensions") or \
-					not group["root"] is String or group["root"].is_empty() or \
-					not group["extensions"] is PackedStringArray or group["extensions"].is_empty():
-				push_error("Invalid startup preload group: %s" % group)
+			if not _register_group_root(group):
 				return
-			_group_roots[group["root"]] = true
 	for group in _direct_groups:
 		_append_group(group)
 	_direct_welcome_total = _paths.size()
@@ -147,6 +138,21 @@ func _build() -> void:
 	_welcome_total = _paths.size()
 	for group in _background_groups:
 		_append_group(group)
+
+
+func _register_group_root(group: Dictionary) -> bool:
+	if group.has("paths"):
+		if not group["paths"] is PackedStringArray:
+			push_error("Invalid startup preload paths: %s" % group)
+			return false
+		return true
+	if not group.has("root") or not group.has("extensions") or \
+			not group["root"] is String or group["root"].is_empty() or \
+			not group["extensions"] is PackedStringArray or group["extensions"].is_empty():
+		push_error("Invalid startup preload group: %s" % group)
+		return false
+	_group_roots[group["root"]] = true
+	return true
 
 
 ## 同一个根只扫一次：组表里重复写同一个目录也不会让资源进清单两次。

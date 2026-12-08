@@ -93,11 +93,16 @@ static func scene_libraries(packed: PackedScene) -> Array[AnimationLibrary]:
 			var property_name := String(state.get_node_property_name(node, property))
 			var value: Variant = state.get_node_property_value(node, property)
 			if property_name == "libraries" and value is Dictionary:
-				for key: Variant in value:
-					_append_library(libraries, seen, value[key])
+				_append_library_dictionary(libraries, seen, value)
 			elif property_name.begins_with("libraries/"):
 				_append_library(libraries, seen, value)
 	return libraries
+
+
+static func _append_library_dictionary(libraries: Array[AnimationLibrary], seen: Dictionary,
+		values: Dictionary) -> void:
+	for key: Variant in values:
+		_append_library(libraries, seen, values[key])
 
 
 static func _append_library(libraries: Array[AnimationLibrary], seen: Dictionary,
@@ -129,7 +134,9 @@ static func _content_library_name(identity: String, packed: PackedScene) -> Stri
 	if identity.begins_with("mon1/"):
 		name = &"field"
 	elif identity.begins_with("mon2/"):
-		name = &"awakened" if identity.ends_with("_2") else &"battle"
+		name = &"battle"
+		if identity.ends_with("_2"):
+			name = &"awakened"
 	if name == &"":
 		return &""
 	var library := _named_library(packed, name)
@@ -182,17 +189,26 @@ static func _semantic_library(packed: PackedScene, identity: String) -> Animatio
 			2: monster.follow_clips["side"]}
 	else:
 		var awakened: bool = identity.ends_with("_2") and not monster.awakened.is_empty()
-		clips = {AniAction.Clip.IDLE: &"awakened_idle" if awakened else &"battle_idle",
-			AniAction.Clip.DAMAGED: &"awakened_damaged" if awakened else &"battle_damaged",
-			AniAction.action_of(SKILL_PORTRAIT_ANIMATION_ID): &"awakened_idle" if awakened else &"battle_idle"}
+		var idle := &"battle_idle"
+		var damaged := &"battle_damaged"
+		if awakened:
+			idle = &"awakened_idle"
+			damaged = &"awakened_damaged"
+		clips = {AniAction.Clip.IDLE: idle, AniAction.Clip.DAMAGED: damaged,
+			AniAction.action_of(SKILL_PORTRAIT_ANIMATION_ID): idle}
 	var library := AnimationLibrary.new()
 	for clip: StringName in source.get_animation_list():
 		library.add_animation(clip, source.get_animation(clip))
 	for action: int in clips:
 		var animation_name := String(clips[action])
 		var parts := animation_name.split("/", true, 1)
-		var owner := _named_library(packed, StringName(parts[0]) if parts.size() == 2 else &"")
-		var animation := StringName(parts[1] if parts.size() == 2 else parts[0])
+		var owner_name := &""
+		if parts.size() == 2:
+			owner_name = StringName(parts[0])
+		var owner := _named_library(packed, owner_name)
+		var animation := StringName(parts[0])
+		if parts.size() == 2:
+			animation = StringName(parts[1])
 		if owner == null or not owner.has_animation(animation):
 			return null
 		library.add_animation(StringName("action_%03d" % action), owner.get_animation(animation))
@@ -300,7 +316,10 @@ static func motion_frames(identity: String) -> Dictionary:
 		var path := scene_path(identity)
 		if ResourceLoader.exists(path):
 			packed = load(path) as PackedScene
-		_motion[identity] = motion_of(packed, identity) if packed != null else {}
+		var motions := {}
+		if packed != null:
+			motions = motion_of(packed, identity)
+		_motion[identity] = motions
 	return _motion[identity]
 
 
@@ -403,7 +422,10 @@ static func battle_dash(identity: String) -> Dictionary:
 		var path := scene_path(identity)
 		if ResourceLoader.exists(path):
 			packed = load(path) as PackedScene
-		_dash[identity] = dash_of(packed, identity) if packed != null else {}
+		var dash := {}
+		if packed != null:
+			dash = dash_of(packed, identity)
+		_dash[identity] = dash
 	return _dash[identity]
 
 
@@ -424,7 +446,9 @@ static func battle_identity_for(species: int, is_awakened: bool) -> String:
 	var normal := "mon2/m_b_%03d_1" % species
 	var awakened := "mon2/m_b_%03d_2" % species
 	# Battle_Monster_resLOAD retries the base resource when the awakened ANI is absent.
-	return awakened if is_awakened and ResourceLoader.exists(scene_path(awakened)) else normal
+	if is_awakened and ResourceLoader.exists(scene_path(awakened)):
+		return awakened
+	return normal
 
 
 ## 动作号 → 当前 identity 的片段名；这个 identity 没有该动作时返回空名。
@@ -460,9 +484,14 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 		_attach_library(identity, looped)
 	_direction = direction
 	# Object_drawSPRITE 的镜像位：只翻转内容容器，不重建实例也不重播动作。
-	$Content.scale.x = -1.0 if direction == SpriteDirection.MIRRORED else 1.0
+	var horizontal_scale := 1.0
+	if direction == SpriteDirection.MIRRORED:
+		horizontal_scale = -1.0
+	$Content.scale.x = horizontal_scale
 	if frame_count(action) == 0 and fallback >= 0:
-		action = fallback if frame_count(fallback) > 0 else 0
+		action = 0
+		if frame_count(fallback) > 0:
+			action = fallback
 	var name := _clip(action)
 	if name == &"" or frame_count(action) == 0:
 		return _fail("Monster scene has no nonempty action %d: %s" % [action, identity])
@@ -501,8 +530,10 @@ func _enter_scene(identity: String, looped: bool) -> bool:
 		scene.sequence_finished.connect(func(): sequence_finished.emit())
 	_player = scene.get_node("AnimationPlayer")
 	_player.animation_finished.connect(func(_name: StringName): animation_finished.emit())
-	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL \
-		if _manual else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	var callback_mode := AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	if _manual:
+		callback_mode = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_player.callback_mode_process = callback_mode
 	_attach_library(identity, looped)
 	_identity = identity
 	for mode: int in scene.get_meta("unapplied_blend_modes", []):
@@ -511,7 +542,11 @@ func _enter_scene(identity: String, looped: bool) -> bool:
 			_reported_blends[warning_key] = true
 			push_warning("ANI special blend mode %d remains unapplied: %s." % [mode, identity])
 	# 记录各层原始材质，供 set_grayscale 切回原样。
-	var layers: Array[Node] = scene.sprite_layers() if scene is MonsterContentView else scene.get_children()
+	var layers: Array[Node]
+	if scene is MonsterContentView:
+		layers = scene.sprite_layers()
+	else:
+		layers = scene.get_children()
 	for node: Node in layers:
 		if node is Sprite2D:
 			_source_materials[node] = node.material
@@ -550,6 +585,12 @@ func _clear_sampling_materials() -> void:
 	_unsupported_sampling_materials.clear()
 
 
+func _report_unsupported_sampling(source: Material) -> void:
+	if not _unsupported_sampling_materials.has(source):
+		_unsupported_sampling_materials[source] = true
+		push_error("Unsupported monster pixel sampling material: %s" % source)
+
+
 ## 动画值轨可在任意帧替换材质；渲染前重新映射，材质副本按角色及原材质共享。
 ## 不使用 Compatibility 的实例 uniform，避免图层数量触及实例数据上限。
 func _sync_pixel_sampling() -> void:
@@ -563,11 +604,13 @@ func _sync_pixel_sampling() -> void:
 		if not _sampling_materials.has(source):
 			var shader := _pixel_sampling_shader(source)
 			if shader == null:
-				if not _unsupported_sampling_materials.has(source):
-					_unsupported_sampling_materials[source] = true
-					push_error("Unsupported monster pixel sampling material: %s" % source)
+				_report_unsupported_sampling(source)
 				continue
-			var material := ShaderMaterial.new() if source == null else source.duplicate() as ShaderMaterial
+			var material: ShaderMaterial
+			if source == null:
+				material = ShaderMaterial.new()
+			else:
+				material = source.duplicate() as ShaderMaterial
 			material.shader = shader
 			_sampling_materials[source] = material
 			_sampling_sources[material] = source
@@ -647,10 +690,15 @@ func _attach_library(identity: String, looped: bool) -> void:
 	if not _scene_libraries.has(identity):
 		var packed := load(scene_path(identity)) as PackedScene
 		var name := _content_library_name(identity, packed)
-		var semantic := _semantic_library(packed, identity) if name == &"" else null
-		_scene_libraries[identity] = semantic if semantic != null else \
-			_player.get_animation_library(name).duplicate() if name != &"" else \
-			_player.get_animation_library(&"")
+		var semantic: AnimationLibrary = null
+		if name == &"":
+			semantic = _semantic_library(packed, identity)
+		if semantic != null:
+			_scene_libraries[identity] = semantic
+		elif name != &"":
+			_scene_libraries[identity] = _player.get_animation_library(name).duplicate()
+		else:
+			_scene_libraries[identity] = _player.get_animation_library(&"")
 	var target: AnimationLibrary = _scene_libraries[identity]
 	if not _clip_names.has(identity):
 		var names := {}
@@ -664,18 +712,13 @@ func _attach_library(identity: String, looped: bool) -> void:
 			var locked := target.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as AnimationLibrary
 			for clip: StringName in locked.get_animation_list():
 				var animation := locked.get_animation(clip)
-				for track in animation.get_track_count():
-					if animation.track_get_type(track) != Animation.TYPE_VALUE or \
-							animation.track_get_path(track).get_concatenated_subnames() != "material":
-						continue
-					for key in animation.track_get_key_count(track):
-						var material: Variant = animation.track_get_key_value(track, key)
-						if material is ShaderMaterial and material.shader == NATIVE_BLEND_MIX:
-							animation.track_set_key_value(track, key, null)
+				_lock_animation_alpha(animation)
 			_alpha_locked_libraries[identity] = locked
 		target = _alpha_locked_libraries[identity]
 	if not looped:
-		var library_key := identity + "|alpha_locked" if _alpha_locked else identity
+		var library_key := identity
+		if _alpha_locked:
+			library_key = identity + "|alpha_locked"
 		if not _non_looping_libraries.has(library_key):
 			var copy := target.duplicate_deep(Resource.DEEP_DUPLICATE_INTERNAL) as AnimationLibrary
 			for clip in copy.get_animation_list():
@@ -687,13 +730,25 @@ func _attach_library(identity: String, looped: bool) -> void:
 		_player.add_animation_library(&"", target)
 
 
+func _lock_animation_alpha(animation: Animation) -> void:
+	for track in animation.get_track_count():
+		if animation.track_get_type(track) != Animation.TYPE_VALUE or \
+				animation.track_get_path(track).get_concatenated_subnames() != "material":
+			continue
+		for key in animation.track_get_key_count(track):
+			var material: Variant = animation.track_get_key_value(track, key)
+			if material is ShaderMaterial and material.shader == NATIVE_BLEND_MIX:
+				animation.track_set_key_value(track, key, null)
+
+
 func frame_count(action: int) -> int:
 	var name := _clip(action)
 	if not _player.has_animation(name):
 		return 0
 	var animation := _player.get_animation(name)
-	return int(animation.get_meta("frame_count")) if animation.has_meta("frame_count") \
-		else clip_frames(animation)
+	if animation.has_meta("frame_count"):
+		return int(animation.get_meta("frame_count"))
+	return clip_frames(animation)
 
 
 func bounds() -> Rect2:
@@ -723,8 +778,10 @@ func set_running(value: bool, reset_pose: bool = false) -> void:
 func set_manual(value: bool) -> void:
 	_manual = value
 	if _player != null:
-		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL \
-			if value else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		var callback_mode := AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		if value:
+			callback_mode = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_player.callback_mode_process = callback_mode
 
 
 func advance(delta: float) -> void:
@@ -752,7 +809,11 @@ func visible_sprites() -> Array[Sprite2D]:
 	if _player == null:
 		return result
 	var scene := _player.get_parent()
-	var layers: Array[Node] = scene.sprite_layers() if scene is MonsterContentView else scene.get_children()
+	var layers: Array[Node]
+	if scene is MonsterContentView:
+		layers = scene.sprite_layers()
+	else:
+		layers = scene.get_children()
 	for node: Node in layers:
 		if node is Sprite2D and node.visible:
 			result.append(node)
@@ -794,7 +855,10 @@ func _apply_gray_materials() -> void:
 	for sprite: Sprite2D in _source_materials:
 		if _grayscale and not _gray_materials.has(sprite):
 			_gray_materials[sprite] = _gray_material_of(_source_materials[sprite])
-		sprite.material = _gray_materials[sprite] if _grayscale else _source_materials[sprite]
+		if _grayscale:
+			sprite.material = _gray_materials[sprite]
+		else:
+			sprite.material = _source_materials[sprite]
 
 
 ## 原始材质能直接开灰度就复制一份；否则换纯灰度 shader。
@@ -819,8 +883,10 @@ static func _shader_has_gray(source: ShaderMaterial) -> bool:
 
 
 func playback_state() -> Dictionary:
+	if _player == null:
+		return {}
 	return {"identity": _identity, "direction": _direction, "action": _action,
-		"looped": _looped, "time": _player.current_animation_position} if _player != null else {}
+		"looped": _looped, "time": _player.current_animation_position}
 
 
 func restore_playback(state: Dictionary) -> bool:

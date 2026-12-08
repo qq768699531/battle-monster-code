@@ -26,6 +26,12 @@ def encoded_sources():
 
 
 class ConfigTests(unittest.TestCase):
+    def test_cli_preserves_configuration_exception(self):
+        with mock.patch.object(sys, "argv", ["deploy.py"]), \
+                mock.patch.object(deploy, "load_config", side_effect=ValueError("invalid origin")):
+            with self.assertRaisesRegex(ValueError, "invalid origin"):
+                deploy.main()
+
     def test_config_uses_ignored_file_and_environment_override(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / ".env"
@@ -33,6 +39,13 @@ class ConfigTests(unittest.TestCase):
             config = deploy.load_config(path, {"BM_API_SSH_PORT": "2222", "BM_API_PORT": "18765"})
             self.assertEqual((config["target"], config["ssh_port"], config["port"]),
                              ("root@example.com", 2222, 18765))
+
+    @mock.patch.dict("os.environ", {"BM_API_SSH": "root@example.com"}, clear=True)
+    def test_config_defaults_to_process_environment(self):
+        config = deploy.load_config(Path("missing-config"))
+        self.assertEqual(config["target"], "root@example.com")
+        with self.assertRaises(ValueError):
+            deploy.load_config(Path("missing-config"), {})
 
     def test_invalid_targets_ports_and_overlapping_directories_are_rejected(self):
         for values in (
@@ -58,6 +71,34 @@ class ConfigTests(unittest.TestCase):
 
 
 class RemoteDeploymentTests(unittest.TestCase):
+    def test_remote_cli_preserves_input_exception(self):
+        with mock.patch.object(remote.json, "load", side_effect=ValueError("invalid payload")):
+            with self.assertRaisesRegex(ValueError, "invalid payload"):
+                remote.main()
+
+    def test_deploy_preserves_rollback_exception_chain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "local_server.py"
+            target.write_bytes(b"old version")
+            config = {"sources": encoded_sources(), "port": 18765,
+                      "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
+            with mock.patch.object(remote, "LOCK", root / "lock"), \
+                    mock.patch.object(remote, "PYTHON", sys.executable), \
+                    mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \
+                    mock.patch.object(remote.os, "fchmod", create=True), \
+                    mock.patch.object(remote.subprocess, "run"), \
+                    mock.patch.object(remote, "systemctl", return_value="active"), \
+                    mock.patch.object(remote, "verify_existing"), \
+                    mock.patch.object(remote, "prepare_directories", return_value=target), \
+                    mock.patch.object(remote, "health", return_value="a" * 32), \
+                    mock.patch.object(remote, "wait_for_health", side_effect=[
+                        RuntimeError("new failure"), RuntimeError("restore failure")]):
+                with self.assertRaisesRegex(RuntimeError, "rollback failed") as error:
+                    remote.deploy(config)
+                self.assertEqual(str(error.exception.__cause__), "restore failure")
+                self.assertEqual(str(error.exception.__cause__.__context__), "new failure")
+
     def test_existing_unit_must_match_configured_port_and_paths(self):
         config = {"port": 18765, "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
         properties = {
@@ -93,7 +134,9 @@ class RemoteDeploymentTests(unittest.TestCase):
 
                 config = {"sources": encoded_sources(), "port": 18765, "install_dir": "/opt/example",
                           "data_dir": "/var/lib/example"}
-                checks = [RuntimeError("new version failed"), None] if should_fail else [None]
+                checks = [None]
+                if should_fail:
+                    checks = [RuntimeError("new version failed"), None]
                 with mock.patch.object(remote, "LOCK", root / "lock"), \
                         mock.patch.object(remote, "PYTHON", sys.executable), \
                         mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \

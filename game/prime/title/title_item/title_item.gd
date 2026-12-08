@@ -76,14 +76,23 @@ func reset_menu() -> void:
 
 
 func _apply_position() -> void:
-	position = Vector2(200, _base_y + (11.0 - bounce_offset if _selected and _interactive else 0.0))
+	var offset := 0.0
+	if _selected and _interactive:
+		offset = 11.0 - bounce_offset
+	position = Vector2(200, _base_y + offset)
 
 
 func _apply_selection() -> void:
 	var bright := _selected and _interactive and selected_bright
-	$Image.texture = _bright_texture if bright else _dark_texture
+	if bright:
+		$Image.texture = _bright_texture
+	else:
+		$Image.texture = _dark_texture
 	$Shine.texture = $Image.texture
-	$Label.add_theme_color_override("font_color", Color.WHITE if bright else Color("#7b7b7b"))
+	var color := Color("#7b7b7b")
+	if bright:
+		color = Color.WHITE
+	$Label.add_theme_color_override("font_color", color)
 
 
 func hit_rect() -> Rect2:

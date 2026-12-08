@@ -46,20 +46,15 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 				return {"ok": false, "error": "无法读取精灵赠送所需的游戏资源。"}
 			var story := Story.new(resources, next, StoryBattle)
 			var catalog: GameplayData = story._gameplay()
-			var definition: MonsterDefinition = catalog.monster(int(gift.monster.species)) \
-				if catalog != null else null
+			var definition: MonsterDefinition = null
+			if catalog != null:
+				definition = catalog.monster(int(gift.monster.species))
 			if definition == null:
 				story.dispose()
 				return {"ok": false, "error": "无法读取赠送精灵的品级。"}
-			if definition.attribute_entry > FREE_GIFT_GRADE_MAX:
-				var inventory: Dictionary = story.progress.inventory
-				var held := 0
-				for key: Variant in inventory:
-					if str(key).is_valid_int() and int(key) == HIGH_GRADE_GIFT_ITEM:
-						held += int(inventory[key])
-				if held < 1 or not story._delete_inventory_item(HIGH_GRADE_GIFT_ITEM, 1):
-					story.dispose()
-					return {"ok": false, "error": "赠送高品级精灵需要道具 7022。"}
+			if definition.attribute_entry > FREE_GIFT_GRADE_MAX and not _consume_gift_item(story):
+				story.dispose()
+				return {"ok": false, "error": "赠送高品级精灵需要道具 7022。"}
 			next = story.progress.duplicate(true)
 			story.dispose()
 			Story.remove_monster_at(next, index)
@@ -98,6 +93,15 @@ static func prepare(progress: Dictionary, action: String, parameters: Dictionary
 	return {"ok": true, "progress": saved}
 
 
+static func _consume_gift_item(story: Story) -> bool:
+	var inventory: Dictionary = story.progress.inventory
+	var held := 0
+	for key: Variant in inventory:
+		if str(key).is_valid_int() and int(key) == HIGH_GRADE_GIFT_ITEM:
+			held += int(inventory[key])
+	return held >= 1 and story._delete_inventory_item(HIGH_GRADE_GIFT_ITEM, 1)
+
+
 static func settle(progress: Dictionary, status: int, receipt: Variant,
 		resources: Object = null) -> Dictionary:
 	var slot := int(progress.get("slot", -1))
@@ -108,7 +112,11 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 		return {"ok": false, "error": "邮箱事务回执无法确认，存档未更改。"}
 	var succeeded := status == 200 or status == 201
 	var gain_effects: Array = []
-	var next: Dictionary = pending.success_progress.duplicate(true) if succeeded else progress.duplicate(true)
+	var next: Dictionary
+	if succeeded:
+		next = pending.success_progress.duplicate(true)
+	else:
+		next = progress.duplicate(true)
 	if succeeded and pending.action == "mail-claim" and pending.get("deferred_claim", false):
 		var body: Dictionary = JSON.parse_string(pending.body_json)
 		var current := progress.duplicate(true)
@@ -132,8 +140,9 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 			gain_effects = [{"itemId": int(body.gift.id), "count": int(body.gift.quantity)}]
 		else:
 			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-			var definition: MonsterDefinition = catalog.monster(int(body.gift.monster.species)) \
-				if catalog != null else null
+			var definition: MonsterDefinition = null
+			if catalog != null:
+				definition = catalog.monster(int(body.gift.monster.species))
 			if definition == null:
 				return {"ok": false, "error": "无法读取领取精灵的资料。"}
 			gain_effects = [MonsterAcquisition.effect(body.gift.monster, definition)]

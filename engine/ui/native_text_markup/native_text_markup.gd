@@ -164,7 +164,11 @@ static func to_markup(text: String, default_color: Color = Color.WHITE) -> Strin
 
 static func _segment(chunk: String, color_index: int, palette: Dictionary,
 		span_rgb: Variant) -> Dictionary:
-	var rgb := int(span_rgb) if span_rgb != null else int(palette.get(color_index, 0))
+	var rgb: int
+	if span_rgb != null:
+		rgb = int(span_rgb)
+	else:
+		rgb = int(palette.get(color_index, 0))
 	return {"text": chunk, "color_index": color_index, "rgb": rgb}
 
 
@@ -217,4 +221,6 @@ static func _hex_value(character: String) -> int:
 	if lower >= 0 and lower <= 5:
 		return lower + 10
 	var upper := code - "A".unicode_at(0)
-	return upper + 10 if upper >= 0 and upper <= 5 else 0
+	if upper >= 0 and upper <= 5:
+		return upper + 10
+	return 0

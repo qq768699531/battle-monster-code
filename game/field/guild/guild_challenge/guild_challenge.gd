@@ -172,7 +172,10 @@ func _cancel_confirm() -> void:
 func _on_confirm_choice(accepted: bool) -> void:
 	if _closing or page != Page.CONFIRM or $Confirm.is_transitioning():
 		return
-	choice = Answer.YES if accepted else Answer.NO
+	if accepted:
+		choice = Answer.YES
+	else:
+		choice = Answer.NO
 	_decide()
 
 
@@ -194,8 +197,14 @@ func _confirm_finished(opened: bool) -> void:
 
 func _resolve_enemies() -> void:
 	var resolution := GuildBattle.enemy_constructors(_catalog, code)
-	_constructors = resolution.constructors if resolution.get("ok", false) else []
-	_error = "" if _constructors.size() == GuildBattle.MONSTERS else str(resolution.get("error", ""))
+	if resolution.get("ok", false):
+		_constructors = resolution.constructors
+	else:
+		_constructors = []
+	if _constructors.size() == GuildBattle.MONSTERS:
+		_error = ""
+	else:
+		_error = str(resolution.get("error", ""))
 	if not _error.is_empty():
 		push_error("公会挑战页：%s" % _error)
 

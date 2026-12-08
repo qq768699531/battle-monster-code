@@ -14,18 +14,28 @@ func present(profiles: Array, origin: Vector2, to_left: bool, viewport_width: fl
 		endcaps: Array[Rect2] = []) -> void:
 	_rectangles.clear()
 	for profile: Dictionary in profiles:
-		var start := -origin.x if to_left else float(profile.x)
-		var end := -float(profile.x) if to_left else viewport_width - origin.x
+		var start: float
+		var end: float
+		if to_left:
+			start = -origin.x
+			end = -float(profile.x)
+		else:
+			start = float(profile.x)
+			end = viewport_width - origin.x
 		if end <= start:
 			continue
 		var top := -1.0 - float(profile.y)
-		var attachment_x := -float(profile.x) if to_left else float(profile.x)
+		var attachment_x := float(profile.x)
+		if to_left:
+			attachment_x = -float(profile.x)
 		var attachment_distance := INF
 		for cap: Rect2 in endcaps:
 			if cap.end.x < start or cap.position.x > end \
 					or not is_equal_approx(cap.size.y, float(profile.height)):
 				continue
-			var edge := cap.position.x if to_left else cap.end.x
+			var edge := cap.end.x
+			if to_left:
+				edge = cap.position.x
 			var distance := absf(edge - attachment_x)
 			if distance < attachment_distance:
 				attachment_distance = distance

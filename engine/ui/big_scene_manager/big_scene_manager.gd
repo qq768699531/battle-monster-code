@@ -68,7 +68,10 @@ func _set_menu(active: bool) -> void:
 	for node in _menu:
 		node.visible = active
 	for node in _menu_animated:
-		node.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+		if active:
+			node.process_mode = Node.PROCESS_MODE_INHERIT
+		else:
+			node.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _hide_field_for_battle() -> void:

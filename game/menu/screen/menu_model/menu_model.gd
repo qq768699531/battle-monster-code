@@ -71,7 +71,10 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 			if index >= 8 and index <= 16:
 				return str(text.call(426)).replace("%s", str(text.call(417 + index - 8)))
 			if index in [17, 18]:
-				return str(text.call(427)).replace("%d", "10" if index == 17 else "50").replace("%%", "%")
+				var amount := "50"
+				if index == 17:
+					amount = "10"
+				return str(text.call(427)).replace("%d", amount).replace("%%", "%")
 			if index >= 19 and index <= 24:
 				return str(text.call(434))
 			if index >= 25 and index <= 30:
@@ -225,9 +228,11 @@ static func party_point_limit(progress: Dictionary) -> Variant:
 	var level := standard_level(progress)
 	if level < 0:
 		return null
+	var full_level_bonus := 0
+	if level == MonsterAttribute.LEVEL_MAX:
+		full_level_bonus = PARTY_POINTS_FULL_LEVEL_BONUS
 	return GUILD_GRADE_PARTY_POINTS[guild_grade(guild_code(progress))] + \
-		floori(float(level) / PARTY_POINTS_PER_LEVEL_BAND) + \
-		(PARTY_POINTS_FULL_LEVEL_BONUS if level == MonsterAttribute.LEVEL_MAX else 0)
+		floori(float(level) / PARTY_POINTS_PER_LEVEL_BAND) + full_level_bonus
 
 
 ## 原生 `Param_stdSET`：标准进度点数按每级 `20 * level` 累计换算成等级（上限 99）。
@@ -481,7 +486,10 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 		inventory[inventory_key] += 1
 	progress["inventory"] = inventory
 	var item: ItemDefinition = catalog.item(item_id)
-	return {"ok": true, "item": item_row(item) if item != null else {}}
+	var item_data := {}
+	if item != null:
+		item_data = item_row(item)
+	return {"ok": true, "item": item_data}
 
 
 static func native_member_details(progress: Dictionary, catalog: GameplayData, index: int) -> Dictionary:
@@ -496,7 +504,9 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 			func(element: Variant) -> bool: return element is int):
 		return {"ok": false, "error": "成员原始参数不可用"}
 	var equipment: int = args[3]
-	var item: ItemDefinition = catalog.item(2000 + equipment) if equipment >= 0 else null
+	var item: ItemDefinition = null
+	if equipment >= 0:
+		item = catalog.item(2000 + equipment)
 	var ball: Variant = null
 	var unavailable := UNKNOWN_INDIVIDUAL
 	if member.has("nickname"):
@@ -517,8 +527,11 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 			hp = ball["max_hp"]
 		if sp == null:
 			sp = ball["max_sp"]
+	var equipment_data := {}
+	if item != null:
+		equipment_data = item_row(item)
 	return {"ok": true, "member": member, "ball": ball, "unavailable": unavailable,
-		"hp": hp, "sp": sp, "equipment": item_row(item) if item != null else {}}
+		"hp": hp, "sp": sp, "equipment": equipment_data}
 
 
 static func _integer_array(value: Variant, size: int) -> bool:
@@ -596,9 +609,11 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		return {"ok": false, "error": "背包中没有该道具"}
 	var parameter: Variant = progress.get("parameter", {})
 	var standard := standard_level(progress)
-	var context := {"catalog": catalog, "standard_level": standard if standard > 0 else 1,
-		"level": int(parameter.get("level", 1)) if parameter is Dictionary else 1,
-		"progress": progress}
+	var level := 1
+	if parameter is Dictionary:
+		level = int(parameter.get("level", 1))
+	var context := {"catalog": catalog, "standard_level": maxi(standard, 1),
+		"level": level, "progress": progress}
 	if random_seed >= 0:
 		context["random_seed"] = random_seed
 	var talent_book := ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
@@ -626,8 +641,12 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		ball = resolved
 		member = monsters[member_index]
 		# 记录上的运行时值灌进 `Ball_stdBasic` 算出的球：HP／SP 没记就是满，心情与饱食度恒有值。
-		ball["hp"] = mini(int(details["hp"]), int(ball["max_hp"])) if talent_book else int(details["hp"])
-		ball["sp"] = mini(int(details["sp"]), int(ball["max_sp"])) if talent_book else int(details["sp"])
+		if talent_book:
+			ball["hp"] = mini(int(details["hp"]), int(ball["max_hp"]))
+			ball["sp"] = mini(int(details["sp"]), int(ball["max_sp"]))
+		else:
+			ball["hp"] = int(details["hp"])
+			ball["sp"] = int(details["sp"])
 		ball["feel"] = int(member.get("feel", 0))
 		ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
 		# 第 7 组 3 写 `Ball_stdSet` 的 `brain_current`（+0x2B），菜单记录存在 `brainCurrent`。
@@ -706,13 +725,16 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		generated_species = int(generated_monster.get("species", -1))
 		# 随机球的品级＝球的档位（第 7 组 9–12 → 0–3），性格由 _generated_monster_record 掷。
 		generated_grade = ItemKind.index_of(item_id) - ItemEffect.ITEM_FIRST_RANDOM_BALL
-		generated_nickname = int(monsters.back().get("nickname", 0)) \
-			if not monsters.is_empty() and monsters.back() is Dictionary else 0
+		if not monsters.is_empty() and monsters.back() is Dictionary:
+			generated_nickname = int(monsters.back().get("nickname", 0))
+	var generated_item_id := -1
+	if generated_item is int:
+		generated_item_id = int(generated_item)
 	return {"ok": true, "item": selected, "member_index": member_index, "code": code,
 		"gain_effects": gain_effects,
 		"generated_species": generated_species, "generated_grade": generated_grade,
 		"generated_nickname": generated_nickname,
-		"generated_item": int(generated_item) if generated_item is int else -1,
+		"generated_item": generated_item_id,
 		"message_id": ItemEffect.message_id(code),
 		"consumed": bool(result.get("consumed", false)),
 		"hp_restored": int(result.get("hp_restored", 0)),
@@ -894,8 +916,10 @@ static func native_main_quest(progress: Dictionary, text: Variant) -> Dictionary
 	var values: Array[String] = []
 	var labels := ["标题", "说明"]
 	for index in range(2):
-		values.append(pages[index] if pages.size() > index and not pages[index].strip_edges().is_empty()
-			else "【%s · %s待转换】" % [source, labels[index]])
+		if pages.size() > index and not pages[index].strip_edges().is_empty():
+			values.append(pages[index])
+		else:
+			values.append("【%s · %s待转换】" % [source, labels[index]])
 	var region_ids: Array[int] = []
 	if pages.size() > 3:
 		var regions := pages[3].split(",", true)
@@ -1000,8 +1024,10 @@ static func _generated_monster_record(generated: Dictionary, random_seed: int = 
 	passive_slots[0] = [int(generated.get("passive_id", 0)), 1]
 	return {"species": species, "level": level,
 		"nativeArguments": [species, level, 0, -1, -1],
-		"nickname": Battle.roll_nickname(func(count: int) -> int: return (
-			nickname_rng.randi() if random_seed >= 0 else randi()) % count),
+		"nickname": Battle.roll_nickname(func(count: int) -> int:
+			if random_seed >= 0:
+				return nickname_rng.randi() % count
+			return randi() % count),
 		"experience": 0, "feel": 0, "food": ItemEffect.FOOD_MAX,
 		"brainCurrent": int(generated.get("brain_current", Battle.BRAIN_CURRENT_INITIAL)),
 		"brainLimit": Battle.BRAIN_LIMIT, "passiveSlots": passive_slots}

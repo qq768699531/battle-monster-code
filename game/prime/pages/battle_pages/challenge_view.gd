@@ -18,6 +18,10 @@ func configure(catalog: Object) -> void:
 
 
 func present(completed: Variant) -> void:
-	var status := "[color=#90D060]%s[/color]" % ("YES" if completed else "NO") \
-		if completed is bool else "--"
+	var status := "--"
+	if completed is bool:
+		var answer := "NO"
+		if completed:
+			answer = "YES"
+		status = "[color=#90D060]%s[/color]" % answer
 	status_label.text = _catalog.text_message(Msg.SOURCE, 242) + status

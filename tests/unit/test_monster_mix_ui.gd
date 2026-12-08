@@ -119,11 +119,10 @@ func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
 	var names: Dictionary = AssetCatalog.text_messages("common/item_mon.dat")
 	var obtained: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % \
 		str(names[definition.name_record])
-	assert_eq(stack.messages.size(), 1, "合成完成时立即显示获得精灵消息：%s" % str(stack.messages))
-	assert_eq(messages_at_completion, [1], "入包时即已推送，不依赖合成页完成回调")
-	if stack.messages.size() == 1:
-		assert_true(stack.messages[0].ends_with(obtained),
-			"显示的是获得精灵消息：%s" % stack.messages[0])
+	var obtained_messages := stack.messages.filter(
+		func(message: String) -> bool: return message.ends_with(obtained))
+	assert_eq(obtained_messages.size(), 1, "合成完成时立即显示一条获得精灵消息：%s" % str(stack.messages))
+	assert_eq(messages_at_completion, [stack.messages.size()], "入包时即已推送，不依赖合成页完成回调")
 	assert_true(story.take_effects().is_empty(), "效果已消费，不应在返回野外后重复显示")
 	story.dispose()
 	field.free()

@@ -88,8 +88,12 @@ class LocalServiceCore:
                 raise RuntimeError("Local service data has an invalid island record.")
             if "box_day" not in island:
                 snapshot = island.get("snapshot")
-                day = snapshot.get("day") if isinstance(snapshot, dict) else None
-                island["box_day"] = day if type(day) is int and day >= 0 else None
+                day = None
+                if isinstance(snapshot, dict):
+                    day = snapshot.get("day")
+                island["box_day"] = None
+                if type(day) is int and day >= 0:
+                    island["box_day"] = day
             for key, default in ISLAND_DEFAULTS.items():
                 island.setdefault(key, copy.deepcopy(default))
             if island["box_day"] is not None and \
@@ -138,10 +142,23 @@ class LocalServiceCore:
         try:
             salt = bytes.fromhex(record["salt"])
             expected = bytes.fromhex(record["digest"])
-        except (KeyError, ValueError):
-            return False
+        except (KeyError, ValueError) as error:
+            raise RuntimeError("Stored password record is invalid.") from error
         actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS)
         return hmac.compare_digest(actual, expected)
+
+    @staticmethod
+    def _replace_username(value: str, username: str, replacement: str) -> str:
+        if value == username:
+            return replacement
+        return value
+
+    @staticmethod
+    def _relocate_island_history(island: dict[str, Any], username: str, replacement: str) -> None:
+        for key in ("visited", "log"):
+            for record in island[key]:
+                if record.get("username") == username:
+                    record["username"] = replacement
 
     def _relocate_legacy_username(self, username: str) -> None:
         # 旧用户名与存档 ID 共用索引；迁走旧记录及其引用，避免新存档继承旧数据。
@@ -165,12 +182,12 @@ class LocalServiceCore:
                 if listing.get(key) == username:
                     listing[key] = replacement
         for match in self.state["matches"]:
-            match["players"] = [replacement if player == username else player
+            match["players"] = [self._replace_username(player, username, replacement)
                                 for player in match["players"]]
             if username in match["results"]:
                 match["results"][replacement] = match["results"].pop(username)
         for user in users.values():
-            user["friends"] = [replacement if friend == username else friend
+            user["friends"] = [self._replace_username(friend, username, replacement)
                                for friend in user["friends"]]
             for message in user["mail"]:
                 if message.get("from") == username:
@@ -183,12 +200,9 @@ class LocalServiceCore:
                 if encounter.get("opponent") == username:
                     encounter["opponent"] = replacement
             island = user["island"]
-            island["liked_by"] = [replacement if name == username else name
+            island["liked_by"] = [self._replace_username(name, username, replacement)
                                    for name in island["liked_by"]]
-            for key in ("visited", "log"):
-                for record in island[key]:
-                    if record.get("username") == username:
-                        record["username"] = replacement
+            self._relocate_island_history(island, username, replacement)
 
     def _new_user(self, username: str, password: str | None, island_id: Any = None,
                   save_id: bool = False) -> dict[str, Any]:
@@ -205,10 +219,13 @@ class LocalServiceCore:
                 raise ServiceError(409, "island_id_taken", "This save identifier is already registered.")
         else:
             island_id = self._new_island_id()
+        password_record = None
+        if not save_id:
+            password_record = self._password_record(password)
         user = {
             "username": username,
             "island_id": island_id,
-            "password": None if save_id else self._password_record(password),
+            "password": password_record,
             "save_id_account": save_id,
             "created_at": _now(),
             "profile": {"display_name": username, "bio": ""},
@@ -228,8 +245,9 @@ class LocalServiceCore:
 
     def _new_island_id(self, taken: set[str] | None = None) -> str:
         """分配一个未被占用的 11 位未知岛编号（原生电话号码形态，`Online_phnIsERROR` 可校验）。"""
-        used = taken if taken is not None else {
-            str(user.get("island_id", "")) for user in self.state["users"].values()}
+        used = taken
+        if taken is None:
+            used = {str(user.get("island_id", "")) for user in self.state["users"].values()}
         while True:
             candidate = "01" + str(secrets.randbelow(10)) + \
                 str(secrets.randbelow(9000) + 1000) + str(secrets.randbelow(9000) + 1000)
@@ -268,7 +286,9 @@ class LocalServiceCore:
             raise ServiceError(400, "invalid_input", "Market request must be valid JSON.") from error
         fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         transactions = self.state.get(namespace, {}).get(username, {})
-        existing = transactions.get(key) if key is not None else None
+        existing = None
+        if key is not None:
+            existing = transactions.get(key)
         if existing is not None:
             if existing["fingerprint"] != fingerprint:
                 raise ServiceError(409, "transaction_conflict", "Transaction request differs.")
@@ -290,7 +310,9 @@ class LocalServiceCore:
         except Exception:
             self.state = before
             raise
-        return status, self._transaction_receipt(key, payload) if key is not None else payload
+        if key is not None:
+            return status, self._transaction_receipt(key, payload)
+        return status, payload
 
     def _transaction_receipt(self, key: str, payload: dict[str, Any]) -> dict[str, Any]:
         return {"transaction_id": key, "service_id": self.state["service_id"],
@@ -300,7 +322,9 @@ class LocalServiceCore:
                 query: str = "", idempotency_key: str | None = None,
                 expected_service_id: str | None = None) -> tuple[int, dict[str, Any]]:
         with self.lock:
-            before = copy.deepcopy(self.state) if method in ("POST", "PUT", "DELETE", "PATCH") else None
+            before = None
+            if method in ("POST", "PUT", "DELETE", "PATCH"):
+                before = copy.deepcopy(self.state)
             tokens = self.tokens.copy()
             persisted = self._persist_count
             try:
@@ -327,6 +351,20 @@ class LocalServiceCore:
     def _public_user(user: dict[str, Any]) -> dict[str, Any]:
         return {"username": user["username"], "profile": user["profile"],
                 "island_id": user["island_id"]}
+
+    def _replace_legacy_with_save_id(self, island_id: str) -> dict[str, Any]:
+        previous_state = copy.deepcopy(self.state)
+        previous_tokens = self.tokens.copy()
+        created = False
+        try:
+            self._relocate_legacy_username(island_id)
+            user = self._new_user(island_id, None, island_id, save_id=True)
+            created = True
+        finally:
+            if not created:
+                self.state = previous_state
+                self.tokens = previous_tokens
+        return user
 
     def _request_public(
             self, method: str, route: str, body: dict[str, Any], token: str | None
@@ -358,17 +396,7 @@ class LocalServiceCore:
                 raise ServiceError(400, "invalid_island_id", "Invalid save identifier.")
             user = self.state["users"].get(island_id)
             if user is not None and not user.get("save_id_account"):
-                previous_state = copy.deepcopy(self.state)
-                previous_tokens = self.tokens.copy()
-                created = False
-                try:
-                    self._relocate_legacy_username(island_id)
-                    user = self._new_user(island_id, None, island_id, save_id=True)
-                    created = True
-                finally:
-                    if not created:
-                        self.state = previous_state
-                        self.tokens = previous_tokens
+                user = self._replace_legacy_with_save_id(island_id)
             if user is None:
                 user = self._new_user(island_id, None, island_id, save_id=True)
             elif not user.get("save_id_account") or user.get("island_id") != island_id:
@@ -438,7 +466,10 @@ class LocalServiceCore:
     def _request(self, method: str, path: str, body: Any, token: str | None,
                  query: str = "", idempotency_key: str | None = None,
                  expected_service_id: str | None = None) -> tuple[int, dict[str, Any]]:
-        body = _object(body) if body is not None else {}
+        if body is None:
+            body = {}
+        else:
+            body = _object(body)
         route = path.removeprefix(API_PREFIX).rstrip("/") or "/"
         params = parse_qs(query)
         parts = route.strip("/").split("/")

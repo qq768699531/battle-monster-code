@@ -47,7 +47,9 @@ func _init(record: Dictionary, progress: Dictionary) -> void:
 	attribute_experience = experience / ATTRIBUTE_DIVISOR
 	money = int(record["reward_money"])
 	money_left = money
-	_money_before = int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+	_money_before = 0
+	if parameter is Dictionary:
+		_money_before = int(parameter.get("moneyBalance", 0))
 	_build_rows(progress)
 	var item := int(record["reward_item"])
 	var count := int(record["reward_item_count"])
@@ -101,7 +103,9 @@ func step(fast: bool) -> Dictionary:
 ## `buy_item`／`sell_item`／`inn_rest` 里改 `moneyBalance`，`BattleSettlement.apply` 又只能由战斗构造），
 ## 所以入账由调用方接，这里只把原生算出来的量原样带出。
 func payload() -> Dictionary:
-	var item: Dictionary = items[0] if not items.is_empty() else {}
+	var item: Dictionary = {}
+	if not items.is_empty():
+		item = items[0]
 	return {
 		"money": money,
 		"experience": experience,
@@ -128,24 +132,24 @@ func apply(progress: Dictionary, catalog: GameplayData, emit_gain := Callable())
 	RewardGrant.experience(progress, experience, emit_gain)
 	RewardGrant.money(progress, money, emit_gain)
 	var development: Variant = parameter.get("development")
-	if development is Dictionary:
+	if development is Dictionary and attribute_experience > 0:
 		# `Field_Quest_Complete_SetResult` 的六格：每只在场且未阵亡的队员把自己那份
 		# `总经验 / 10` 写进 `BattleData + 10 + 属性`（**赋值**，同属性的两只共享一格、不叠加），
 		# 再由 `Battle_Win_mRun` 经 `Param_expSET` 入账；容器与阈值都在 `ExperienceProgress`。
-		if attribute_experience > 0:
-			var gains: Array[int] = MonsterAttribute.zero_points()
-			for index in range(1, rows.size()):
-				var row: Dictionary = rows[index]
-				var species: MonsterDefinition = catalog.monster(int(row.species)) \
-					if catalog != null else null
-				if species == null:
-					continue
-				var slot := MonsterAttribute.index_of(int(species.attribute_group))
-				if slot < 0 or slot >= MonsterAttribute.COUNT:
-					continue
-				gains[slot] = attribute_experience
-			ExperienceProgress.add_mastery_experience(development, gains,
-				ExperienceProgress.preferred_mastery(progress))
+		var gains: Array[int] = MonsterAttribute.zero_points()
+		for index in range(1, rows.size()):
+			var row: Dictionary = rows[index]
+			var species: MonsterDefinition = null
+			if catalog != null:
+				species = catalog.monster(int(row.species))
+			if species == null:
+				continue
+			var slot := MonsterAttribute.index_of(int(species.attribute_group))
+			if slot < 0 or slot >= MonsterAttribute.COUNT:
+				continue
+			gains[slot] = attribute_experience
+		ExperienceProgress.add_mastery_experience(development, gains,
+			ExperienceProgress.preferred_mastery(progress))
 	var monsters: Array = SaveData.monsters(progress)
 	for index in range(1, rows.size()):
 		var row: Dictionary = rows[index]

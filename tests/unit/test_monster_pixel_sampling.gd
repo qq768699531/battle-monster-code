@@ -15,14 +15,19 @@ func test_sampling_scope_in_composed_scenes() -> void:
 	for entry: Array in [[FieldLayers, &"Monster"], [BattlePose, &"Monster"],
 			[BattleField, &"CaptureHero"]]:
 		var state: SceneState = entry[0].get_state()
-		var enabled := false
-		for node: int in state.get_node_count():
-			if state.get_node_name(node) != entry[1]:
-				continue
-			for property: int in state.get_node_property_count(node):
-				if state.get_node_property_name(node, property) == &"pixel_aligned_sampling":
-					enabled = state.get_node_property_value(node, property)
+		var enabled := _sampling_enabled(state, entry[1])
 		assert_true(enabled, "组合场景实例根节点必须启用共同采样: %s" % entry[1])
+
+
+func _sampling_enabled(state: SceneState, target: StringName) -> bool:
+	var enabled := false
+	for node: int in state.get_node_count():
+		if state.get_node_name(node) != target:
+			continue
+		for property: int in state.get_node_property_count(node):
+			if state.get_node_property_name(node, property) == &"pixel_aligned_sampling":
+				enabled = state.get_node_property_value(node, property)
+	return enabled
 
 
 func test_field_and_battle_pixels_at_fractional_scales() -> void:

@@ -15,4 +15,7 @@ func _ready() -> void:
 
 
 func set_pressed(pressed: bool) -> void:
-	$Visuals.position = $Anchor.position + (Vector2.DOWN if pressed else Vector2.ZERO)
+	var offset := Vector2.ZERO
+	if pressed:
+		offset = Vector2.DOWN
+	$Visuals.position = $Anchor.position + offset

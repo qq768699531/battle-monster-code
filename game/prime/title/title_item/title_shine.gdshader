@@ -36,7 +36,10 @@ float style1_mask(vec2 p, vec2 origin, vec2 size) {
 	if (p.x < origin.x || p.y < origin.y || p.x >= origin.x + size.x || p.y >= origin.y + size.y) {
 		return 0.0;
 	}
-	float inset = (p.y < origin.y + 1.0 || p.y >= origin.y + size.y - 1.0) ? 1.0 : 0.0;
+	float inset = 0.0;
+	if (p.y < origin.y + 1.0 || p.y >= origin.y + size.y - 1.0) {
+		inset = 1.0;
+	}
 	if (p.x < origin.x + inset || p.x >= origin.x + size.x - inset) {
 		return 0.0;
 	}

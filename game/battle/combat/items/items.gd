@@ -38,8 +38,10 @@ func open_items(kind: String, progress: Dictionary, presentation: RefCounted,
 	mode = kind
 	_progress = progress
 	_presentation = presentation
-	rows = Menu.native_inventory_rows(progress, presentation.catalog,
-		ItemInventoryRules.Bag.CAPTURE_BALLS if mode == "capture" else ItemInventoryRules.Bag.ITEMS)
+	var bag := ItemInventoryRules.Bag.ITEMS
+	if mode == "capture":
+		bag = ItemInventoryRules.Bag.CAPTURE_BALLS
+	rows = Menu.native_inventory_rows(progress, presentation.catalog, bag)
 	if mode == "item":
 		# 普通道具页只列消耗品（19–30 号是属性提升类，归战斗外使用）加上 7020 这件战斗道具。
 		rows = rows.filter(func(item: Dictionary) -> bool:
@@ -106,23 +108,36 @@ func _render() -> void:
 		scroll_start = row * 6
 	elif selected >= scroll_start + 18:
 		scroll_start = (row - 2) * 6
-	$Window.set_title(_presentation.message(
-		Msg.Id.CAPTURE_WINDOW_TITLE if mode == "capture" else Msg.Id.ITEM_WINDOW_TITLE))
+	var title := Msg.Id.ITEM_WINDOW_TITLE
+	if mode == "capture":
+		title = Msg.Id.CAPTURE_WINDOW_TITLE
+	$Window.set_title(_presentation.message(title))
 	_body.set_category(categories[int(mode == "capture")])
-	_body.set_notice("当前进度未记录背包" if not _progress.has("inventory") else \
-		"没有可用道具" if rows.is_empty() else "")
+	var notice := ""
+	if not _progress.has("inventory"):
+		notice = "当前进度未记录背包"
+	elif rows.is_empty():
+		notice = "没有可用道具"
+	_body.set_notice(notice)
 	var balance: Variant = _progress.get("parameter", {}).get("moneyBalance")
 	_body.present_totals("%d/%d" % [rows.size(), capacity], balance)
 	for slot in 18:
 		var index := scroll_start + slot
 		var cell: ItemCell = _body.cell(slot)
 		var focused := index == selected
-		var cell_item: Dictionary = rows[index] if index < rows.size() else {}
+		var cell_item: Dictionary = {}
+		if index < rows.size():
+			cell_item = rows[index]
 		cell.present_cell(_presentation.item_texture(cell_item), frames[int(focused)], focused,
 			_presentation.item_color(cell_item), int(cell_item.get("quantity", 0)))
-	var item: Dictionary = rows[selected] if selected < rows.size() else {}
+	var item: Dictionary = {}
+	if selected < rows.size():
+		item = rows[selected]
+	var detail_mode := 0
+	if mode == "capture":
+		detail_mode = 4
 	_body.present_detail(int(item.get("id", -1)), maxi(1, int(item.get("quantity", 1))),
-		4 if mode == "capture" else 0)
+		detail_mode)
 	_body.set_page(row, capacity / 6)
 
 

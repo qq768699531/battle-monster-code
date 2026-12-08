@@ -30,7 +30,11 @@ func set_caption(text: String) -> void:
 
 
 func row_rect(panel: Rect2i) -> Rect2i:
-	var input_row: Control = row if is_node_ready() else $AddEntry
+	var input_row: Control
+	if is_node_ready():
+		input_row = row
+	else:
+		input_row = $AddEntry
 	return UI.control_rect(input_row, panel)
 
 
@@ -40,11 +44,16 @@ func key_rects() -> Dictionary:
 
 func present(row_visible: bool, active: bool, pad_visible: bool, text: String, cursor: int) -> void:
 	row.visible = row_visible
-	row.present(IslandId.input_text(text) if active else "", active)
+	var display_text := ""
+	if active:
+		display_text = IslandId.input_text(text)
+	row.present(display_text, active)
 	number_pad.visible = pad_visible
 	number_pad.set_cursor(cursor, pad_visible)
-	touch_keys.present(TouchControls.Mask.OK | TouchControls.Mask.BACK \
-		if pad_visible else TouchControls.Style.NONE, 0)
+	var touch_mask: int = TouchControls.Style.NONE
+	if pad_visible:
+		touch_mask = TouchControls.Mask.OK | TouchControls.Mask.BACK
+	touch_keys.present(touch_mask, 0)
 
 
 static func regions(touch_key_rects: Dictionary) -> Array[Dictionary]:
@@ -65,7 +74,10 @@ static func edit(text: String, cursor: int, key: int, state: State = State.EDITI
 		elif key == TouchCode.Key.BACK:
 			action = Action.EXIT
 		elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			action = Action.EXIT_UP if key == TouchCode.Pad.UP else Action.EXIT_DOWN
+			if key == TouchCode.Pad.UP:
+				action = Action.EXIT_UP
+			else:
+				action = Action.EXIT_DOWN
 		return {"text": text, "cursor": cursor, "action": action, "state": state}
 	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
 		cursor = NumberPad.move_digit(cursor, key)

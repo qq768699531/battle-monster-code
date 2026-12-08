@@ -54,7 +54,10 @@ func regions(_paint: Dictionary) -> Array[Dictionary]:
 
 static func page_scroll_origin(scene: int) -> Vector2i:
 	var navigation = load("res://game/prime/ui/page_navigation/page_navigation.tscn").instantiate()
-	var origin: Vector2i = UI.control_rect(navigation.get_node("MethodScroll" if scene == C.METHOD else "InfoScroll")).position
+	var scroll_name := "InfoScroll"
+	if scene == C.METHOD:
+		scroll_name = "MethodScroll"
+	var origin: Vector2i = UI.control_rect(navigation.get_node(scroll_name)).position
 	navigation.free()
 	return origin
 
@@ -83,12 +86,18 @@ func present(paint: Dictionary) -> void:
 
 func _page_step(step: int) -> void:
 	if _navigation_enabled:
-		navigation_key.emit("ArrowLeft" if step < 0 else "ArrowRight")
+		if step < 0:
+			navigation_key.emit("ArrowLeft")
+		else:
+			navigation_key.emit("ArrowRight")
 
 
 func _scroll_step(step: int) -> void:
 	if _navigation_enabled:
-		navigation_key.emit("ArrowUp" if step < 0 else "ArrowDown")
+		if step < 0:
+			navigation_key.emit("ArrowUp")
+		else:
+			navigation_key.emit("ArrowDown")
 
 
 func _back() -> void:

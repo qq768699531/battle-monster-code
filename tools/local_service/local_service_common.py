@@ -93,8 +93,8 @@ def _query_int(params: dict[str, list[str]], key: str, fallback: int) -> int:
         return fallback
     try:
         return int(values[0])
-    except (TypeError, ValueError):
-        return fallback
+    except (TypeError, ValueError) as error:
+        raise ServiceError(400, "invalid_input", f"{key} must be an integer.") from error
 
 
 def _valid_monster(monster: Any) -> bool:

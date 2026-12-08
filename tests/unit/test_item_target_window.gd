@@ -22,7 +22,7 @@ func test_item_target_opens_as_single_window() -> void:
 	menu.story_progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72],
 		"parameter": {}, "guildCode": 99}
-	menu.gameplay_catalog = Fixtures.data({"monsters": [{"id": 49, "kind": 0,
+	menu.gameplay_catalog = Fixtures.data({"monsters": [{"id": 49, "kind": 0, "name_record": "item_mon.group.49.name",
 		"attribute_group": 3, "attribute_entry": 0,
 		"ability_inputs": [14, 13, 12, 11, 17, 16],
 		"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
@@ -91,7 +91,7 @@ func test_item_use_stays_open_until_clear() -> void:
 				"detail_slots": [0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0]},
 			{"id": 1017, "type": 1, "index": 17, "icon": 1,
 				"detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0]}],
-		"monsters": [{"id": 49, "kind": 0, "attribute_group": 3, "attribute_entry": 0,
+		"monsters": [{"id": 49, "kind": 0, "name_record": "item_mon.group.49.name", "attribute_group": 3, "attribute_entry": 0,
 			"ability_inputs": [14, 13, 12, 11, 17, 16],
 			"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
 	menu.selected_tab = MenuModel.Tab.ITEMS
