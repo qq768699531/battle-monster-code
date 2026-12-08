@@ -73,9 +73,9 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 		var existing_type := ItemKind.kind_of(existing_id)
 		var existing_index := ItemKind.index_of(existing_id)
 		if InventoryRules.bag_of(existing_type, existing_index) == bag:
-			occupied += InventoryRules.stack_slots(int(inventory[key]),
+			occupied += _stack_slots(int(inventory[key]),
 				InventoryRules.max_stack(existing_type, existing_index))
-	var final_slots := occupied + InventoryRules.stack_slots(previous + quantity,
+	var final_slots := occupied + _stack_slots(previous + quantity,
 		InventoryRules.max_stack(type, index))
 	if final_slots > SaveData.item_capacity(progress, bag):
 		return "原物品包已满（分类 %d）" % bag
@@ -92,7 +92,7 @@ static func _canonical_numeric_key(value: String) -> String:
 
 
 static func _stack_slots(quantity: int, maximum: int) -> int:
-	return InventoryRules.stack_slots(quantity, maximum)
+	return int((quantity + maximum - 1) / maximum)
 
 
 static func money_effect(amount: int) -> Dictionary:

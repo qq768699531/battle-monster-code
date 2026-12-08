@@ -61,11 +61,5 @@ static func max_stack(kind: int, index: int) -> int:
 
 ## 保留一个零，并避免把超出整数范围的存档键转换成整数。
 static func canonical_numeric_key(value: String) -> String:
-	var first_nonzero := 0
-	while first_nonzero < value.length() - 1 and value.substr(first_nonzero, 1) == "0":
-		first_nonzero += 1
-	return value.substr(first_nonzero)
-
-
-static func stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
+	var stripped := value.lstrip("0")
+	return "0" if stripped.is_empty() and not value.is_empty() else stripped

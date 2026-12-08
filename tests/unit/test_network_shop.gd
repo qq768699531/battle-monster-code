@@ -146,7 +146,13 @@ func test_story_reads_and_deletes_padded_inventory_keys() -> void:
 	assert_eq(story._events._item_count(7000), 2)
 	assert_true(story._delete_inventory_item(7000, 1))
 	assert_eq(story.progress.inventory, {"0007000": 1})
+	assert_true(story._delete_inventory_item(7000, 2))
+	assert_true(story.progress.inventory.is_empty(), "超量删除只清空现有数量")
+	assert_true(story._delete_inventory_item(7000, 1), "未持有时删除仍成功")
 	assert_eq(Story._canonical_numeric_key("000"), "0")
+	assert_eq(Story._canonical_numeric_key(""), "")
+	assert_eq(Story.RewardGrant._canonical_numeric_key("0009223372036854775808"),
+		"9223372036854775808")
 	assert_eq(Story.RewardGrant._stack_slots(21, 20), 2)
 	story.dispose()
 

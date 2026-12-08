@@ -175,7 +175,7 @@ static func _item_max_stack(type: int, index: int) -> int:
 
 
 static func _stack_slots(quantity: int, maximum: int) -> int:
-	return ItemInventoryRules.stack_slots(quantity, maximum)
+	return int((quantity + maximum - 1) / maximum)
 
 
 static func _canonical_numeric_key(value: String) -> String:
