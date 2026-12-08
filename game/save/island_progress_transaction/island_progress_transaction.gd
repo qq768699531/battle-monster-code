@@ -28,7 +28,10 @@ static func receipt_matches(pending: Dictionary, status: int, receipt: Variant) 
 	var result: Dictionary = receipt.result
 	var points: Variant = result.get("standard_points")
 	var award: Variant = result.get("award")
+	var expected_award := 7
+	if pending.island_id == pending.username:
+		expected_award = 5
 	return result.get("island_id") == pending.island_id and result.get("map") == pending.map and \
-		award == (5 if pending.island_id == pending.username else 7) and \
+		award == expected_award and \
 		(points is int or points is float) and is_finite(float(points)) and \
 		float(points) == float(int(points)) and points >= 0 and points <= MAX_POINTS

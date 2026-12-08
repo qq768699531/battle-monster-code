@@ -55,9 +55,12 @@ static func start(progress: Dictionary, service_id: String, username: String,
 		return {"ok": true}
 	if previous is Dictionary and previous.completed_at > 0 and completed_day == today:
 		return {"ok": false, "error": "今天已经完成挑战赛。"}
+	var completed_at := 0
+	if previous is Dictionary:
+		completed_at = int(previous.completed_at)
 	progress[KEY] = {"version": VERSION, "active": true, "wins": 0,
 		"day": today,
-		"completed_at": int(previous.completed_at) if previous is Dictionary else 0,
+		"completed_at": completed_at,
 		"service_id": service_id, "username": username}
 	return {"ok": true}
 
