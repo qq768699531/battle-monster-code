@@ -166,7 +166,10 @@ func handle_key(key: String) -> void:
 			finished.emit()
 	elif key in ["ArrowUp", "ArrowDown"]:
 		# 原生 `Battle_Win_mKeyPressed` 子状态 2：-1（上）`--scroll`、-2（下）`++scroll`。
-		_scroll_by(1 if key == "ArrowDown" else -1)
+		var step := -1
+		if key == "ArrowDown":
+			step = 1
+		_scroll_by(step)
 
 
 ## 掉落列表滚动：三行可视，共 `items − 3` 个滚动位，上下都夹在两端。
@@ -195,7 +198,9 @@ func _render() -> void:
 
 ## 只预览下一次结算的增长，不修改经验、等级或金币；升级与快进仍由结算帧处理。
 func _render_gain() -> void:
-	var fraction := fposmod(progress_frame, 1.0) if stage == "gain" else 0.0
+	var fraction := 0.0
+	if stage == "gain":
+		fraction = fposmod(progress_frame, 1.0)
 	for index in mini(_rows.size(), settlement.rows.size()):
 		var data: Dictionary = settlement.rows[index]
 		var ratio := _experience_ratio(data, settlement.gain_frames, fraction)
@@ -210,7 +215,9 @@ func _render_gain() -> void:
 
 
 func _render_flash() -> void:
-	var fraction := fposmod(progress_frame, 1.0) if stage in ["gain", "items"] else 0.0
+	var fraction := 0.0
+	if stage in ["gain", "items"]:
+		fraction = fposmod(progress_frame, 1.0)
 	for index in mini(_rows.size(), settlement.rows.size()):
 		var remaining := int(settlement.rows[index].flash)
 		var flash: ColorRect = _rows[index].get_node("Flash")
@@ -245,9 +252,13 @@ func _render_items() -> void:
 		# 摆到 (rect.x + 17, y)：`common/ui_item.fbm` 的每一帧 xOffset/yOffset 都正好是
 		# (宽÷2, 高÷2)，所以图标是以这个点为中心的 1:1 原尺寸绘制，不是左上角对齐。
 		var icon: Control = row.get_node("Icon")
-		icon.texture = _presentation.item_texture(
-			{"icon": record.icon} if record != null else {})
-		var icon_size: Vector2 = icon.texture.get_size() if icon.texture != null else Vector2.ZERO
+		var icon_record := {}
+		if record != null:
+			icon_record = {"icon": record.icon}
+		icon.texture = _presentation.item_texture(icon_record)
+		var icon_size := Vector2.ZERO
+		if icon.texture != null:
+			icon_size = icon.texture.get_size()
 		icon.size = icon_size
 		icon.position = -(icon_size * 0.5).floor()
 		icon.visible = icon.texture != null
@@ -271,13 +282,17 @@ func _set_name(label: Control, data: Dictionary) -> void:
 			parts.append([_presentation.assets.text_message("npc", int(identity)), Color.WHITE])
 	else:
 		var combat_species := int(data.species)
-		var color := HIGHLIGHT if bool(data.get("awakened", false)) else Color.WHITE
+		var color := Color.WHITE
+		if bool(data.get("awakened", false)):
+			color = HIGHLIGHT
 		var nickname := int(data.nickname)
 		if nickname > 0:
 			parts.append([_presentation.message(471 + nickname) + " ", color])
 		var definition: MonsterDefinition = _presentation.catalog.monster(combat_species)
-		parts.append([definition.name_text(_presentation.assets) if definition != null \
-			else "怪物 %d" % combat_species, color])
+		var species_name := "怪物 %d" % combat_species
+		if definition != null:
+			species_name = definition.name_text(_presentation.assets)
+		parts.append([species_name, color])
 		if definition == null:
 			parts.append(["（原物种记录缺失）", Color("#ff2020")])
 	_apply(label, parts)
@@ -290,8 +305,9 @@ func _set_item_name(label: Control, record: ItemDefinition, count: int) -> void:
 		return
 	var item := {"name_record": record.name_record, "grade_index": record.grade_index}
 	var color: Variant = _presentation.item_color(item)
-	_apply(label, [[_presentation.item_name(item),
-		color if color is Color else Color.WHITE], [" X %d" % count, Color.WHITE]])
+	if not color is Color:
+		color = Color.WHITE
+	_apply(label, [[_presentation.item_name(item), color], [" X %d" % count, Color.WHITE]])
 
 
 func _apply(label: Control, parts: Array) -> void:
