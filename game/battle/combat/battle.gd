@@ -680,9 +680,7 @@ func select_actor() -> void:
 	while true:
 		actor = choose.call()
 		if actor < 0:
-			for ball: Dictionary in balls:
-				if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
-					ball["speed"] = int(ball["stats"][5])
+			_reset_living_speed()
 			actor = choose.call()
 		var ball: Dictionary = balls[actor]
 		if not StatusEffect.ACTION_BLOCKING_CODES.any(
@@ -693,6 +691,12 @@ func select_actor() -> void:
 		_delay(ball)
 		if not priority:
 			_tick_statuses(actor, 9)
+
+
+func _reset_living_speed() -> void:
+	for ball: Dictionary in balls:
+		if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
+			ball["speed"] = int(ball["stats"][5])
 
 
 ## 原生 `Battle_Menu_Auto`：诱惑、混乱和玩家的立即行动不等待手动指令。
@@ -950,7 +954,7 @@ func _physical_passives(attacker: Dictionary, defender: Dictionary, damage: int)
 			defender["designated_target"] = attacker_index
 	var kind := int(defender.kind)
 	var lethal := false
-	if kind in [0, 1] and _roll(100) < int(attacker.passives[37 if kind == 0 else 38]):
+	if kind in [0, 1] and _roll(100) < int(attacker.passives[37 + kind]):
 		lethal = true
 	if not lethal and _strength(attacker, defender) == 1 and \
 			_roll(100) < int(attacker.passives[39]):
@@ -964,7 +968,7 @@ func _physical_passives(attacker: Dictionary, defender: Dictionary, damage: int)
 		return int(defender.max_hp)
 	var attacker_kind := int(attacker.kind)
 	if attacker_kind in [0, 1] and \
-			_roll(100) < int(defender.passives[31 if attacker_kind == 0 else 32]):
+			_roll(100) < int(defender.passives[31 + attacker_kind]):
 		return 0
 	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[33]):
 		return 0
@@ -1012,7 +1016,10 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	var critical := _roll(100) < _critical_chance(attacker, defender, strength)
 	var attacker_passives: Array = attacker["passives"]
 	if reverse:
-		defender["direction"] = 1 if int(defender["direction"]) == 0 else 0
+		if int(defender["direction"]) == 0:
+			defender["direction"] = 1
+		else:
+			defender["direction"] = 0
 	remaining = _freeze(defender, remaining)
 	var portion := int(remaining * percent / 100)
 	pool[target_index] = remaining - portion
@@ -1021,8 +1028,12 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	var activated: Array[int] = []
 	if not skill and percent == 100:
 		activated = _passive_status(attacker_index, target_index, portion)
-	var damage := portion + (int(portion * ((20 if skill else 50) +
-		int(attacker_passives[60])) / 100) if critical else 0)
+	var damage := portion
+	if critical:
+		var critical_percent := 50
+		if skill:
+			critical_percent = 20
+		damage += int(portion * (critical_percent + int(attacker_passives[60])) / 100)
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC` 的 `+132`（槽 6 = 石化）非 0 时把伤害强制成 1。
 	if defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
 		damage = 1
@@ -1043,10 +1054,17 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 
 func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int) -> int:
 	var level_difference := int(attacker["level"]) - int(defender["level"])
-	var advantage := 1 if strength == 1 else 0
+	var advantage := 0
+	if strength == 1:
+		advantage = 1
 	var bonus := ADVANTAGE_CRITICAL_PERCENT * advantage
-	var chance := 30 + bonus if level_difference > 5 else \
-		20 + bonus if level_difference >= -2 else 5 if level_difference >= -8 else 1
+	var chance := 1
+	if level_difference > 5:
+		chance = 30 + bonus
+	elif level_difference >= -2:
+		chance = 20 + bonus
+	elif level_difference >= -8:
+		chance = 5
 	var attacker_passives: Array = attacker["passives"]
 	if int(defender.kind) in [0, 1]:
 		chance += int(attacker_passives[8 + int(defender.kind)])
@@ -1116,11 +1134,19 @@ func _status_hit(attacker_index: int, target_index: int, code: int, poison_power
 	var receiver := target_index
 	var ball: Dictionary = balls[receiver]
 	# 友方增益 12–17 固定 id 1，18–20 固定 id 3；其他状态按相性取档。
-	var status_id := 1 if code >= 12 and code <= 17 else 3 if code >= 18 and code <= 20 else \
-		3 if _strength(balls[attacker_index], balls[receiver]) == 1 else -3
-	_apply_slot(ball, code, status_id,
-		(poison_power if poison_power >= 0 else int(MemberState.value(ball, "hp"))) \
-			if StatusEffect.POISON_CODES.has(code) else 0)
+	var status_id := -3
+	if code >= 12 and code <= 17:
+		status_id = 1
+	elif code >= 18 and code <= 20:
+		status_id = 3
+	elif _strength(balls[attacker_index], balls[receiver]) == 1:
+		status_id = 3
+	var value := 0
+	if StatusEffect.POISON_CODES.has(code):
+		value = poison_power
+		if poison_power < 0:
+			value = int(MemberState.value(ball, "hp"))
+	_apply_slot(ball, code, status_id, value)
 	var tick := 0
 	if StatusEffect.POISON_CODES.has(code):
 		# 施加中毒的同一帧原生就调一次 `Param_dmgPOISON(obj)`（`Param_dmg2SKILL` 的毒分支直接调用，
