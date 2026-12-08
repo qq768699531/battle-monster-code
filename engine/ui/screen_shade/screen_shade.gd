@@ -33,8 +33,10 @@ func _on_visibility_changed() -> void:
 
 ## 由调用方设置一张定格背景（原生 `Field_Basic_Capture` 的时机）；不设时按纯黑底画。
 func set_snapshot(image: Image) -> void:
-	_snapshot = ImageTexture.create_from_image(image) \
-		if image != null and not image.is_empty() else null
+	if image != null and not image.is_empty():
+		_snapshot = ImageTexture.create_from_image(image)
+	else:
+		_snapshot = null
 	_apply_snapshot()
 
 
@@ -46,7 +48,10 @@ func _apply_snapshot() -> void:
 	var shader_material := material as ShaderMaterial
 	if shader_material == null:
 		return
-	shader_material.set_shader_parameter("snapshot", _snapshot if _snapshot != null else _blank_texture())
+	if _snapshot != null:
+		shader_material.set_shader_parameter("snapshot", _snapshot)
+	else:
+		shader_material.set_shader_parameter("snapshot", _blank_texture())
 
 
 static func _blank_texture() -> ImageTexture:
