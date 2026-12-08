@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import traceback
 
 from gdtoolkit.parser import parser
 from lark import Tree
@@ -141,6 +142,7 @@ def main():
             violations = check_file(path)
         except (OSError, SyntaxError, ValueError, LarkError) as error:
             print(f"{path}: {error}", file=sys.stderr)
+            traceback.print_exception(error, file=sys.stderr)
             failed = True
             continue
         for rule, line in violations:

@@ -1,4 +1,6 @@
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -104,6 +106,19 @@ function outer {
             path.write_text("function broken {", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "PowerShell parser failed"):
                 powershell_violations(path)
+
+    def test_parser_error_returns_failure_with_original_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "broken.py"
+            path.write_text("def broken(:\n", encoding="utf-8")
+            checker = Path(__file__).with_name("check_control_flow.py")
+            result = subprocess.run(
+                [sys.executable, str(checker), str(path)], capture_output=True,
+                encoding="utf-8", timeout=20,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Traceback", result.stderr)
+            self.assertIn("SyntaxError", result.stderr)
 
 
 if __name__ == "__main__":

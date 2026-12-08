@@ -70,15 +70,10 @@ $errFile = "$outFile.err"
 $script:killedPids = @()
 
 function Read-LogText([string]$path) {
-	if (-not (Test-Path $path)) { return "" }
-	try {
-		# 日志是 Godot 写的 UTF-8；PowerShell 5.1（run_tests.cmd 走的就是它）默认按
-		# ANSI 读，中文断言消息会变成「鐩綍涓嶅瓨鍦」这种乱码。
-		$raw = [string](Get-Content $path -Raw -Encoding UTF8 -ErrorAction Stop)
-		# GUT 的终端打印器会给用例名套 ESC[0m，不剥掉的话 `^\* test_` 这类行首
-		# 匹配全部失效（日志里看起来一样的行匹配不上），输出也带看不见的控制字符。
-		return [regex]::Replace($raw, "\x1b\[[0-9;]*[A-Za-z]", "")
-	} catch { return "" }
+	# 日志是 Godot 写的 UTF-8；PowerShell 5.1 默认按 ANSI 读会导致中文乱码。
+	$raw = [string](Get-Content $path -Raw -Encoding UTF8 -ErrorAction Stop)
+	# GUT 的终端打印器会给用例名套 ESC[0m，不剥掉会导致行首匹配失效。
+	return [regex]::Replace($raw, "\x1b\[[0-9;]*[A-Za-z]", "")
 }
 
 # Godot 的 `godot_console` 启动器会再拉起真正的游戏进程：只 Stop-Process 父进程会留下
@@ -189,6 +184,15 @@ $text = Read-LogText $outFile
 $errText = Read-LogText $errFile
 if (-not $text) { $text = $errText }
 
+function Report-FailureLogs {
+	if ($errText -and $errText -ne $text) {
+		Write-Host "--- stderr ---"
+		Write-Host $errText
+	}
+	Write-Host "完整日志：$outFile"
+	Write-Host "完整错误日志：$errFile"
+}
+
 if ($fatalName -or $timedOut) {
 	if ($fatalOffset -ge 0) {
 		$scope = $fatalContext.Substring(0, [Math]::Min($fatalOffset, $fatalContext.Length))
@@ -212,11 +216,7 @@ if ($fatalName -or $timedOut) {
 		Write-Host "--- 最后输出 ---"
 		Show-Tail $text 25
 	}
-	if ($errText -and $errText -ne $text) {
-		Write-Host "--- stderr ---"
-		Show-Tail $errText 20
-	}
-	Write-Host "完整日志：$outFile"
+	Report-FailureLogs
 	exit 1
 }
 
@@ -242,7 +242,7 @@ if (-not $passing.Success) {
 	} else {
 		Write-Host "FAILED: 没抓到 GUT 汇总行，无法确认用例真的跑过"
 	}
-	Write-Host "完整日志：$outFile"
+	Report-FailureLogs
 	exit 1
 }
 $passingCount = if ($passing.Groups[1].Value -eq 'none') { 0 } else { [int]$passing.Groups[1].Value }
@@ -253,19 +253,19 @@ $failingCount = if ($failing.Success -and $failing.Groups[1].Value -ne 'none') {
 }
 if ($failingCount -gt 0) {
 	Write-Host "FAILED: $failingCount 个用例失败"
-	Write-Host "完整日志：$outFile"
+	Report-FailureLogs
 	exit 1
 }
 if ($passingCount -le 0) {
 	Write-Host "FAILED: 汇总行里没有通过用例"
-	Write-Host "完整日志：$outFile"
+	Report-FailureLogs
 	exit 1
 }
 # Start-Process -PassThru 偶尔拿不到 ExitCode（拿到 $null），这时只信汇总行。
 $code = $process.ExitCode
 if ($null -ne $code -and $code -ne 0) {
 	Write-Host "FAILED: Godot 退出码 $code"
-	Write-Host "完整日志：$outFile"
+	Report-FailureLogs
 	exit 1
 }
 Remove-Item $outFile, $errFile -ErrorAction SilentlyContinue
