@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Check tracked GDScript and Python conditional expressions and nesting."""
+
+import argparse
+import ast
+from collections import Counter
+from pathlib import Path
+import subprocess
+import sys
+
+from gdtoolkit.parser import parser
+from lark import Tree
+from lark.exceptions import LarkError
+
+
+ROOT = Path(__file__).resolve().parent.parent
+GD_FUNCTIONS = {"func_def", "static_func_def", "lambda"}
+GD_BRANCHES = {
+    "if_branch", "elif_branch", "else_branch", "for_stmt",
+    "for_stmt_typed", "while_stmt", "match_stmt",
+}
+PY_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+PY_BRANCHES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Match, ast.Try, ast.TryStar)
+
+
+def gd_violations(source):
+    results = []
+    root = parser.parse(source, gather_metadata=True)
+
+    def visit(node, depth, in_function):
+        if not isinstance(node, Tree):
+            return
+        kind = str(node.data)
+        if kind in GD_FUNCTIONS:
+            depth = 0
+            in_function = True
+        if kind == "test_expr" and any(str(child) == "if" for child in node.children):
+            results.append(("ternary", node.meta.line))
+        if in_function and kind in GD_BRANCHES:
+            depth += 1
+            if depth == 4:
+                results.append(("nesting", node.meta.line))
+        for child in node.children:
+            visit(child, depth, in_function)
+
+    visit(root, 0, False)
+    return results
+
+
+def python_violations(source, filename):
+    results = []
+    root = ast.parse(source, filename=filename)
+
+    def visit(node, depth, in_function, parent):
+        if isinstance(node, PY_FUNCTIONS):
+            depth = 0
+            in_function = True
+        if isinstance(node, ast.IfExp):
+            results.append(("ternary", node.lineno))
+        is_elif = (
+            isinstance(node, ast.If)
+            and isinstance(parent, ast.If)
+            and node in parent.orelse
+            and node.col_offset == parent.col_offset
+        )
+        if in_function and isinstance(node, PY_BRANCHES) and not is_elif:
+            depth += 1
+            if depth == 4:
+                results.append(("nesting", node.lineno))
+        for child in ast.iter_child_nodes(node):
+            visit(child, depth, in_function, node)
+
+    visit(root, 0, False, None)
+    return results
+
+
+def tracked_files():
+    output = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         "--", "*.gd", "*.py"], cwd=ROOT
+    )
+    return [ROOT / path for path in output.decode("utf-8").split("\0") if path]
+
+
+def check_file(path):
+    source = path.read_text(encoding="utf-8-sig")
+    if path.suffix == ".gd":
+        return gd_violations(source)
+    if path.suffix == ".py":
+        return python_violations(source, str(path))
+    raise ValueError(f"unsupported file: {path}")
+
+
+def main():
+    arguments = argparse.ArgumentParser(description=__doc__)
+    arguments.add_argument("paths", nargs="*", type=Path)
+    arguments.add_argument("--summary", action="store_true")
+    options = arguments.parse_args()
+    files = options.paths
+    if not files:
+        files = tracked_files()
+    totals = Counter()
+    failed = False
+    for path in files:
+        try:
+            violations = check_file(path)
+        except (OSError, SyntaxError, ValueError, LarkError) as error:
+            print(f"{path}: {error}", file=sys.stderr)
+            failed = True
+            continue
+        for rule, line in violations:
+            totals[(path.suffix, rule)] += 1
+            if not options.summary:
+                print(f"{path}:{line}: {rule}")
+    for (suffix, rule), count in sorted(totals.items()):
+        print(f"{suffix} {rule}: {count}")
+    print(f"Checked {len(files)} files; shader and shell languages are not checked.")
+    if failed:
+        return 2
+    if totals:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
