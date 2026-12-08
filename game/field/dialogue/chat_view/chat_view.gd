@@ -5,6 +5,7 @@ extends Control
 ## 对话正文与消息栈、通用对话框复用同一份：`JC_fntDrawText:265-274` 换调色板下标、
 ## `JC_fntSetPALETTE` 定义调色板。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 
 const CHAT_WINDOW := Rect2(1, 184, 398, 55)
 const TEXT_PAGE_LINE_COUNT := 2
@@ -348,8 +349,8 @@ func _paginate_body(text: String) -> void:
 			line_text = ""
 			continue
 		var candidate := line_text + character
-		if not line.is_empty() and _font.get_string_size(candidate,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_FONT_SIZE).x > width:
+		if not line.is_empty() and TextLayout.single_line_width(_font, candidate,
+				TEXT_FONT_SIZE) > width:
 			lines.append(line)
 			line = []
 			candidate = character

@@ -1,5 +1,7 @@
 extends Control
 
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+
 ## 原生 `Evt_scrInit`／`Evt_scrDRAW`／`Evt_stdPAINT1`：叙事字幕（事件 opcode 4）把 CHT 组里
 ## 每条记录当一页；页内按步推进——每步 1000 ms 放出一行（最新一行在这一步内淡入），行放完后再
 ## 保持 3 步，然后从第一行起逐行淡出；一页走完由 `Evt_scrNEXT` 换下一条记录，没有下一条就结束。
@@ -192,8 +194,8 @@ func _wrap(text: String) -> Array[String]:
 		for character_index in range(paragraph.length()):
 			var character := paragraph.substr(character_index, 1)
 			var candidate := line + character
-			if not line.is_empty() and _font.get_string_size(candidate,
-					HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x > limit:
+			if not line.is_empty() and TextLayout.single_line_width(_font, candidate,
+					_font_size) > limit:
 				lines.append(line)
 				line = character
 			else:

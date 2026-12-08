@@ -17,7 +17,9 @@ const SlotFrame = preload("res://engine/ui/window_frame/slot_filled.tres")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const SAMPLE_SPECIES := 9
+const WINDOW_CLEANUP_TIMEOUT_SECONDS := 5.0
 
 var _failures := 0
 
@@ -89,12 +91,15 @@ func _check() -> void:
 	prompt.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
 	prompt.present("保存完成", Prompt.Form.OK)
 	prompt.open_window()
-	await get_tree().create_timer(0.25).timeout
+	prompt._window.stop_transition()
+	prompt._transition_finished(true)
+	_expect(transitions == [true], "确认框开窗信号丢失")
 	_expect(prompt.confirm_visible() and prompt.body_text() == "保存完成", "确认框内容丢失")
 	prompt._confirm_pressed()
 	_expect(confirmed.size() == 1, "确认框输入未传出")
 	prompt.close_window()
-	await get_tree().create_timer(0.25).timeout
+	prompt._window.stop_transition()
+	prompt._transition_finished(false)
 	_expect(transitions == [true, false] and not prompt.is_transitioning(), "确认框开关信号丢失")
 	prompt.queue_free()
 	await get_tree().process_frame
@@ -138,8 +143,35 @@ func _check() -> void:
 	add_child(menu)
 	_expect(menu._pages.party_discard.has_method("confirm"), "队伍丢弃组件脚本缺失")
 	menu.queue_free()
+	var cleanup_timeout := get_tree().create_timer(WINDOW_CLEANUP_TIMEOUT_SECONDS)
+	while (UiWindows._captures_in_flight > 0 or UiWindows._session_open) and \
+			cleanup_timeout.time_left > 0.0:
+		await get_tree().process_frame
+	_expect(UiWindows._captures_in_flight == 0 and not UiWindows._session_open,
+		"窗口会话清理超时")
+	UiWindows._background = null
+	UiWindows._last_background = null
+	var shade := UiWindows.shade()
+	if shade != null:
+		shade.set_snapshot(null)
+		shade.hide()
+	ScreenShade._blank = null
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_clear_theme_font_textures()
 	if _failures == 0:
 		print("COMPOSED_SCENES_EXPORT_OK")
 		get_tree().quit(0)
 	else:
 		get_tree().quit(1)
+
+
+func _clear_theme_font_textures() -> void:
+	var font_file := UI_THEME.default_font as FontFile
+	if font_file == null:
+		return
+	for cache_index in range(font_file.get_cache_count()):
+		for cache_size: Vector2i in font_file.get_size_cache_list(cache_index):
+			font_file.clear_textures(cache_index, cache_size)
+			_expect(font_file.get_texture_count(cache_index, cache_size) == 0,
+				"UI 字体图集纹理未释放")

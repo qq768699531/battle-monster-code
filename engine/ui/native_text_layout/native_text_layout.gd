@@ -21,9 +21,7 @@ const COLOR_SPAN_HEX_LENGTH := 7
 
 static func single_line_position(font: Font, text: String, at: Vector2, anchor: int,
 		font_size: int, cell_height: int) -> Vector2:
-	var line := TextLine.new()
-	line.add_string(text, font, font_size)
-	var size := line.get_size()
+	var size := Vector2(single_line_width(font, text, font_size), font.get_height(font_size))
 	if anchor & 3 == 1:
 		at.x -= floorf(size.x / 2.0)
 	elif anchor & 3 == 2:
@@ -32,8 +30,16 @@ static func single_line_position(font: Font, text: String, at: Vector2, anchor: 
 		at.y -= cell_height / 2
 	elif anchor & 0x30 == 0x20:
 		at.y -= cell_height
-	at.y += ceilf((cell_height - size.y) / 2.0) + line.get_line_ascent()
+	at.y += ceilf((cell_height - size.y) / 2.0) + font.get_ascent(font_size)
 	return at
+
+
+## The bitmap font measures each codepoint additively, matching the game's glyph-cell layout.
+static func single_line_width(font: Font, text: String, font_size: int) -> float:
+	var width := 0.0
+	for index in range(text.length()):
+		width += font.get_char_size(text[index].unicode_at(0), font_size).x
+	return width
 
 
 ## 原生 `JC_fntGetSPACE`／`JC_fntDrawText:284-289` 量宽时跳过控制码；
@@ -66,8 +72,8 @@ static func wrap_text(text: String, width: float, font: Font, font_size: int,
 				cursor += token.length()
 				continue
 			var character := paragraph[cursor]
-			if not visible.is_empty() and font.get_string_size(
-					visible + character, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+			if not visible.is_empty() and single_line_width(font, visible + character,
+					font_size) > width:
 				lines.append(_close_wrapped_color(line, open))
 				line = open
 				visible = ""

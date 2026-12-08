@@ -4,6 +4,7 @@ extends Control
 signal life_finished
 
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const ICON_INDENT := 21
 const ICON_ANCHOR := Vector2(10, 5)
@@ -57,19 +58,18 @@ func _draw() -> void:
 	var cursor_x := 0.0
 	if _has_icon:
 		cursor_x = float(ICON_INDENT)
-	var line := TextLine.new()
-	line.add_string("A", font, font_size)
-	var baseline := ceilf((TEXT_CELL_HEIGHT - line.get_size().y) / 2.0) + line.get_line_ascent()
+	var baseline := ceilf((TEXT_CELL_HEIGHT - font.get_height(font_size)) / 2.0) + font.get_ascent(font_size)
 	for segment: Dictionary in TextMarkup.segments(_text):
 		var chunk := String(segment.text)
-		draw_string(font, Vector2(cursor_x, baseline), chunk,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TextMarkup.rgb_color(int(segment.rgb)))
-		cursor_x += _text_width(chunk, font, font_size)
+		var color := TextMarkup.rgb_color(int(segment.rgb))
+		for index in range(chunk.length()):
+			var character := chunk[index]
+			var codepoint := character.unicode_at(0)
+			draw_char(font, Vector2(cursor_x, baseline), character, font_size, color)
+			cursor_x += font.get_char_size(codepoint, font_size).x
 
 
 static func _text_width(text: String, font: Font, font_size: int) -> float:
 	if text.is_empty():
 		return 0.0
-	var line := TextLine.new()
-	line.add_string(text, font, font_size)
-	return line.get_size().x
+	return TextLayout.single_line_width(font, text, font_size)
