@@ -10,6 +10,8 @@ extends Control
 ##
 ## 任务数据从 `host.story_progress["quests"]` 的菜单副本取；放弃通过宿主操作提交到
 ## 野外活进度，页面只负责列表与选择状态，不写存档。
+## 详情另画第 2 段目标：`Menu_Quest_DrawDetail` → `JC_fxtQUEST`，主线取绑定时的瞬时计数，
+## 公会／支线取 `_goal_count`；列表仍仅显示标题，不把目标挤进行内。
 
 ## `qst/qstlist.fxt` 的六段正文（行标题与 `Menu_Quest_DrawDetail` 用的是同一份）；
 ## 拆段规则复用野外详情页的同名 helper，避免同一份格式在两处各写一遍。
@@ -19,6 +21,7 @@ const FieldQuestDetail = preload("res://game/field/quests/quest_detail/quest_det
 ## 段序：0 标题、1 说明、2 目标、3 地图号（`JC_fxtQINDEX(slot, 3, i)`）。
 const TITLE_PAGE := 0
 const DESCRIPTION_PAGE := 1
+const GOAL_PAGE := 2
 const MAP_PAGE := 3
 ## `Menu_Quest_DrawDetail` 最多取 10 个地图号（`for i = 0; i != 10`）。
 const REGION_LIMIT := 10
@@ -269,6 +272,7 @@ func _main_quest_row() -> Dictionary:
 	if not text is String or (text as String).is_empty():
 		return {}
 	var quest: Dictionary = host.Menu.native_main_quest(host.story_progress, text)
+	quest["goal"] = _goal_text(quest["pages"], host.main_quest_progress)
 	quest["id"] = -1
 	quest["container"] = MAIN_QUEST_CONTAINER
 	quest["discardable"] = false
@@ -291,6 +295,7 @@ func _slot_row(slot: Dictionary) -> Dictionary:
 	return {"id": quest_id,
 		"title": title,
 		"description": description,
+		"goal": _goal_text(segments, count),
 		# 任务文本资源的分页原样带出去：世界地图要 page 3／page 4 画标记（`Map_worldDRAW`）。
 		"pages": segments,
 		"region_ids": _region_ids(segments), "container": int(slot["marker"]),
@@ -299,6 +304,12 @@ func _slot_row(slot: Dictionary) -> Dictionary:
 
 func _segments(quest_id: int) -> Array[String]:
 	return FieldQuestDetail.split_segments(host._assets.text_message(QuestSet.QUEST_SOURCE, quest_id))
+
+
+func _goal_text(pages: Variant, count: int) -> String:
+	if pages.size() <= GOAL_PAGE:
+		return ""
+	return FieldQuestDetail.quest_goal(str(pages[GOAL_PAGE]), count)
 
 
 func _region_ids(segments: Array[String]) -> Array[int]:

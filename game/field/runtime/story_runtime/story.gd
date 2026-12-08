@@ -516,6 +516,10 @@ func quest_log() -> QuestLog:
 	return _quests.quest_log()
 
 
+func main_quest_count() -> int:
+	return _quests.main_quest_count()
+
+
 func refresh_quest_goal(quest_id: int) -> void:
 	_quests.refresh_quest_goal(quest_id)
 

@@ -7,6 +7,90 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const QuestGoals = preload("res://game/field/quests/quest_rules/quest_goals.gd")
 const QuestLog = preload("res://game/field/quests/quest_rules/quest_log.gd")
+const FieldQuestDetail = preload("res://game/field/quests/quest_detail/quest_detail.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
+
+
+func test_main_quest_pages_preserve_goals_and_fit_real_detail_layout() -> void:
+	var menu: Control = MenuScene.instantiate()
+	add_child_autofree(menu)
+	var progress := Story.initial_progress(0, 4)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var quantified: Array[int] = []
+	for id in range(62):
+		progress.quest = id
+		var payload: String = AssetCatalog.text_message("evt/evtlist.fxt", id)
+		var pages := FieldQuestDetail.split_segments(payload)
+		menu.bind(progress, catalog, payload, 0)
+		menu.select_tab(MenuModel.Tab.QUEST)
+		menu.press("Enter")
+		menu.press("Enter")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var detail: Control = menu._pages.quest_detail
+		assert_true(menu.quest_detail_open, "通过列表确认进入详情")
+		assert_eq(detail.quest().description, pages[1], "说明不能被目标替换")
+		assert_eq(detail.goal_text.text, FieldQuestDetail.quest_goal(pages[2], 0))
+		assert_eq(detail.goal.visible, not pages[2].is_empty(), "没有目标段的不伪造数量")
+		assert_lte(detail.description_lines.get_combined_minimum_size().y,
+			detail.description_clip.size.y, "主线%d的说明不能裁行" % id)
+		if pages[2].is_empty():
+			continue
+		quantified.append(id)
+		assert_eq(detail.goal_caption.text,
+			AssetCatalog.text_message(Msg.SOURCE, Msg.Id.QUEST_ITEM_LABEL))
+		var line := TextLayout.layout(detail.goal_text.text,
+			UI_THEME.default_font, UI_THEME.default_font_size, 0, false)
+		assert_lte(float(line.lines[0].width), detail.goal_text.size.x,
+			"主线%d的目标不能横向裁字" % id)
+	assert_eq(quantified, [2, 11, 13, 17, 20, 21, 22, 31, 33, 36, 37, 38, 40, 45, 48, 49],
+		"全部62条原文中只有这16条具有独立数量条件，其余目标留在原说明内")
+	var previous_locale := TranslationServer.get_locale()
+	var translation := Translation.new()
+	translation.locale = "en"
+	translation.add_message("evt/evtlist.fxt:2",
+		"Fixture title\tFixture description\tFixture goal0/5\t3\t-1")
+	translation.add_message("common/msg.fxt:190", "[Fixture condition]")
+	TranslationServer.add_translation(translation)
+	TranslationServer.set_locale("en")
+	progress.quest = 2
+	menu.bind(progress, catalog, AssetCatalog.text_message("evt/evtlist.fxt", 2), 2)
+	menu.select_tab(MenuModel.Tab.QUEST)
+	menu.press("Enter")
+	menu.press("Enter")
+	assert_eq(menu._pages.quest_detail.goal_text.text, "Fixture goal 2/5",
+		"语言切换后从当前翻译重新格式化目标")
+	assert_eq(menu._pages.quest_detail.goal_caption.text, "[Fixture condition]")
+	TranslationServer.set_locale(previous_locale)
+	TranslationServer.remove_translation(translation)
+
+
+func test_menu_slot_conditions_use_native_monster_material_and_progress_counts() -> void:
+	var menu: Control = MenuScene.instantiate()
+	add_child_autofree(menu)
+	var progress := Story.initial_progress(0, 4)
+	progress.quests = QuestLog.empty_dict()
+	var log := QuestLog.new(progress.quests)
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var shown: Array[String] = []
+	for id in [0, 1, 42]:
+		log.accept(table, id)
+		log.advance(QuestTable.GOAL_PROGRESS, 91, 2)
+		progress.inventory["3004"] = 3
+		progress.monsters = [{"nativeArguments": [89, 1, 0, -1, 0]}]
+		progress.partyOrder = []
+		menu.bind(progress, AssetCatalog.load_gameplay_catalog(), "")
+		menu.select_tab(MenuModel.Tab.QUEST)
+		menu.press("Enter")
+		menu.press("ArrowDown")
+		menu.press("ArrowDown")
+		menu.press("Enter")
+		await get_tree().process_frame
+		shown.append(menu._pages.quest_detail.goal_text.text)
+		log.remove(id)
+	assert_eq(shown, ["捕捉阿软 1/1", "击退角龙兽 2/5", "获取远古卫士柔软的鼻子 3/5"],
+		"同一详情链也曾漏掉公会／支线条件，按原目标类型清点而非固定文案")
 
 
 func test_bag_counts_use_full_species_ids() -> void:

@@ -12,6 +12,8 @@ extends Control
 ## 收拢中的框仍要画：`Menu_Quest_Draw` 在层号 0 时也走 LABEL_9/LABEL_13，只要相位 < 0
 ## 就把 `Menu_win_Box2_DrawSelect` 画在列表之上。
 ## 菜单页没有「接受任务」这条路（那是野外 `Qst_chtDRAW` 的 `field/quest_detail`）。
+## 第 2 段目标独立于说明，标签取 msg 190。原生从页脚向上排：地域占 28px，目标再占 28px；
+## 说明裁剪到目标之前，不能用完整说明框遮住或替代条件行。
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
@@ -29,6 +31,15 @@ const CHOICE_YES := 0
 const MAIN_QUEST_CONTAINER := 1
 
 var host: Control
+
+@onready var description_clip: Control = $Bounds/Content/DescriptionClip
+@onready var description_lines: VBoxContainer = $Bounds/Content/DescriptionClip/Description
+@onready var goal: Control = $Bounds/Content/Goal
+@onready var goal_caption: Control = $Bounds/Content/Goal/Caption
+@onready var goal_text: Control = $Bounds/Content/Goal/Text
+@onready var regions_view: Control = $Bounds/Content/Regions
+@onready var _region_caption: Control = $Bounds/Content/Regions/Caption
+@onready var _region_names: Control = $Bounds/Content/Regions/Names
 
 var _quest: Dictionary = {}
 var _page := PAGE_MAP
@@ -96,20 +107,23 @@ func _render_quest_detail(data: Dictionary) -> void:
 	_render_type(int(data.get("container", MAIN_QUEST_CONTAINER)))
 	$Bounds/Title.text = "[ %s ]" % str(data.get("title", ""))
 	var description := TextLayout.layout(str(data.get("description", "")),
-		UI_THEME.default_font, UI_THEME.default_font_size, $Bounds/DescriptionClip.size.x)
+		UI_THEME.default_font, UI_THEME.default_font_size, description_clip.size.x)
 	if not description.error.is_empty():
 		push_error(description.error)
 		return
 	var lines: Array[String] = []
 	for line: Dictionary in description.lines:
 		lines.append(line.text)
-	$Bounds/DescriptionClip/Description.present(lines, description.lines)
+	description_lines.present(lines, description.lines)
 	var regions := PackedStringArray()
 	for id: int in data.get("region_ids", []):
 		regions.append(host._assets.text_message("map/m%d.mif" % id, "name"))
-	$Bounds/Regions.visible = not regions.is_empty()
-	$Bounds/Regions/Caption.text = host._menu_text(Msg.Id.QUEST_REGION_LABEL)
-	$Bounds/Regions/Names.text = "/".join(regions)
+	regions_view.visible = not regions.is_empty()
+	_region_caption.text = host._menu_text(Msg.Id.QUEST_REGION_LABEL)
+	_region_names.text = "/".join(regions)
+	goal_text.text = str(data.get("goal", ""))
+	goal.visible = not goal_text.text.is_empty()
+	goal_caption.text = host._menu_text(Msg.Id.QUEST_ITEM_LABEL)
 	$Bounds/MapButton/Caption.text = host._menu_text(Msg.Id.QUEST_WORLD_MAP)
 	var discardable := bool(data.get("discardable", false))
 	# `Menu_Quest_DrawDetail` 的右按钮整段包在 `if (n2 > 1)` 里（`n2` = 详情上下文，

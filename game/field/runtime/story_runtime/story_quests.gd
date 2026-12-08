@@ -10,6 +10,23 @@ const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
 
 var _story
 
+## 菜单的 `current_quest_progress` 快照：`Evt_stdCHECK` 对物品条件按现有数量清点并夹到需求量。
+## 不把瞬时计数写进存档；读档或菜单复用后仍从当前事件与背包重建，不影响消息栈。
+func main_quest_count() -> int:
+	if int(_story.progress["quest"]) < 0:
+		return 0
+	if _story._step_index_idle or int(_story.progress["cursor"]) != 0:
+		return _story.quest_progress
+	var records: Array = _story._events._records(int(_story.progress["eventId"]))
+	if records.is_empty():
+		return 0
+	var trigger: Dictionary = records[0]
+	if int(trigger["opcode"]) != Trigger.ITEM_COUNT:
+		return _story.quest_progress
+	var params: Array = trigger["params"]
+	return mini(_story._events._item_count(int(params[0])), int(params[1]))
+
+
 func _init(story: Object) -> void:
 	_story = story
 

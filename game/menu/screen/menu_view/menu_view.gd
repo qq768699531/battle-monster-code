@@ -67,6 +67,8 @@ func item_capacity(category: int = -1) -> int:
 var option_save_blocked := false
 var gameplay_catalog: GameplayData
 var text_resource: Variant
+## `Menu_Quest_init` 复制的主线瞬时进度，由野外宿主在绑定时清点，不属于可提交的存档副本。
+var main_quest_progress := 0
 var selected_tab := MenuModel.Tab.STATUS
 var selected_status_page := 0
 var status_navigation_open := false
@@ -182,12 +184,13 @@ func _ready() -> void:
 	_render_content()
 
 
-func bind(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
+func bind(progress: Dictionary, catalog: GameplayData, text: Variant, quest_count := 0) -> void:
 	if settings_open or help_open:
 		return
 	story_progress = progress
 	gameplay_catalog = catalog
 	text_resource = text
+	main_quest_progress = quest_count
 	selected_status_page = 0
 	status_navigation_open = false
 	status_equipment_open = false
