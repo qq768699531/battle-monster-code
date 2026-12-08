@@ -15,29 +15,47 @@ const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 static func data(values: Dictionary = {}) -> GameplayData:
 	var result: GameplayData = GameplayData.new()
 	for row: Variant in _list(values, "items"):
-		result.items.append(row if row is ItemDefinition else item(row))
+		if row is ItemDefinition:
+			result.items.append(row)
+		else:
+			result.items.append(item(row))
 	for row: Variant in _list(values, "monsters"):
-		result.monsters.append(row if row is MonsterDefinition else monster(row))
+		if row is MonsterDefinition:
+			result.monsters.append(row)
+		else:
+			result.monsters.append(monster(row))
 	for row: Variant in _list(values, "passives"):
-		result.passives.append(row if row is PassiveDefinition else passive(row))
+		if row is PassiveDefinition:
+			result.passives.append(row)
+		else:
+			result.passives.append(passive(row))
 	for key: Variant in _dict(values, "encounters"):
 		var row: Variant = values["encounters"][key]
-		result.encounters.append(row if row is EncounterDefinition else encounter(int(key), row))
+		if row is EncounterDefinition:
+			result.encounters.append(row)
+		else:
+			result.encounters.append(encounter(int(key), row))
 	for key: Variant in _dict(values, "script_battles"):
 		var row: Variant = values["script_battles"][key]
-		result.script_battles.append(
-			row if row is ScriptBattleDefinition else script_battle(int(key), row))
+		if row is ScriptBattleDefinition:
+			result.script_battles.append(row)
+		else:
+			result.script_battles.append(script_battle(int(key), row))
 	return result
 
 
 static func _list(values: Dictionary, key: String) -> Array:
 	var value: Variant = values.get(key)
-	return value if value is Array else []
+	if value is Array:
+		return value
+	return []
 
 
 static func _dict(values: Dictionary, key: String) -> Dictionary:
 	var value: Variant = values.get(key)
-	return value if value is Dictionary else {}
+	if value is Dictionary:
+		return value
+	return {}
 
 
 static func item(values: Dictionary) -> ItemDefinition:
