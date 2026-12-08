@@ -59,6 +59,19 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(status, 201)
         return response["token"]
 
+    def test_island_summary_preserves_legacy_invalid_values(self):
+        user = {
+            "username": "legacy", "profile": {"display_name": "Legacy"},
+            "island": {"snapshot": {"level": True, "experience": [1]},
+                       "likes": 0, "visits": 0, "my_visits": 0},
+        }
+        summary = self.service._island_summary("12345678901", user)
+        self.assertIsNone(summary["level"])
+        self.assertIsNone(summary["experience"])
+        user["island"]["snapshot"] = {"level": 7, "experience": [12, 40]}
+        summary = self.service._island_summary("12345678901", user)
+        self.assertEqual((summary["level"], summary["experience"]), (7, [12, 40]))
+
     def test_unexpected_error_is_reported_by_http_server(self):
         error_log = io.StringIO()
         reported = threading.Event()

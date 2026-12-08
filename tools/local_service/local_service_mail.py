@@ -27,8 +27,10 @@ class MailRoutes:
         day = f"{now.tm_year:04d}-{now.tm_yday:03d}"
         random_code = int.from_bytes(hashlib.sha256(user["island_id"].encode()).digest()[:4], "big") % 100
         item_id, quantity = DAILY_MAIL_GIFTS[(now.tm_yday - 1 + random_code) % len(DAILY_MAIL_GIFTS)]
-        gift = {"kind": "money", "amount": quantity} if item_id == 26000 else \
-            {"kind": "item", "id": item_id, "quantity": quantity}
+        if item_id == 26000:
+            gift = {"kind": "money", "amount": quantity}
+        else:
+            gift = {"kind": "item", "id": item_id, "quantity": quantity}
         return {"day": day, "gift": gift, "available": user.get("mail_gift_day") != day}
 
     def _send_mail(self, username: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -76,22 +78,23 @@ class MailRoutes:
         for index, message in enumerate(mailbox):
             if not isinstance(message, dict) or not _valid_mail_gift(message.get("gift")):
                 raise ServiceError(409, "invalid_mailbox", "Mailbox contains an invalid message.")
-            if message.get("id") == mail_id:
-                price = message.get("price", 0)
-                if type(price) is not int or not 0 <= price <= 20000 or \
-                        (price and message["gift"]["kind"] != "monster"):
-                    raise ServiceError(409, "invalid_mailbox", "Mail payment is invalid.")
-                if message["gift"] != body["gift"] or body.get("price", 0) != price or \
-                        type(body.get("price", 0)) is not int:
-                    raise ServiceError(409, "mail_changed", "Mail gift does not match the request.")
-                if price:
-                    sender = self._find_by_island_id(message.get("from"))
-                    if sender is None or not isinstance(sender.get("mailbox", []), list):
-                        raise ServiceError(409, "recipient_missing", "Payment recipient is unavailable.")
-                    sender.setdefault("mailbox", []).append({
-                        "id": secrets.token_hex(8), "from": self._user(username)["island_id"],
-                        "gift": {"kind": "money", "amount": price}, "created_at": _now()})
-                return 200, {"message": mailbox.pop(index)}
+            if message.get("id") != mail_id:
+                continue
+            price = message.get("price", 0)
+            if type(price) is not int or not 0 <= price <= 20000 or \
+                    (price and message["gift"]["kind"] != "monster"):
+                raise ServiceError(409, "invalid_mailbox", "Mail payment is invalid.")
+            if message["gift"] != body["gift"] or body.get("price", 0) != price or \
+                    type(body.get("price", 0)) is not int:
+                raise ServiceError(409, "mail_changed", "Mail gift does not match the request.")
+            if price:
+                sender = self._find_by_island_id(message.get("from"))
+                if sender is None or not isinstance(sender.get("mailbox", []), list):
+                    raise ServiceError(409, "recipient_missing", "Payment recipient is unavailable.")
+                sender.setdefault("mailbox", []).append({
+                    "id": secrets.token_hex(8), "from": self._user(username)["island_id"],
+                    "gift": {"kind": "money", "amount": price}, "created_at": _now()})
+            return 200, {"message": mailbox.pop(index)}
         raise ServiceError(404, "mail_missing", "Message not found.")
 
     def _delete_mail(self, username: str, mail_id: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:

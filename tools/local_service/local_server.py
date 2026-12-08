@@ -55,6 +55,21 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _read_body(self) -> Any:
+        length_text = self.headers.get("Content-Length", "")
+        if not length_text.isdigit():
+            raise ServiceError(411, "length_required", "Content-Length is required.")
+        length = int(length_text)
+        if length > MAX_BODY:
+            raise ServiceError(413, "body_too_large", "Request body exceeds 1 MB.")
+        raw = self.rfile.read(length)
+        try:
+            if raw:
+                return json.loads(raw.decode("utf-8"))
+            return {}
+        except (UnicodeError, json.JSONDecodeError) as error:
+            raise ServiceError(400, "invalid_json", "Request body must be valid UTF-8 JSON.") from error
+
     def _handle(self) -> None:
         try:
             parsed = urlsplit(self.path)
@@ -64,19 +79,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 raise ServiceError(400, "invalid_path", "Invalid API path.")
             body: Any = {}
             if self.command in ["POST", "PUT", "PATCH"]:
-                length_text = self.headers.get("Content-Length", "")
-                if not length_text.isdigit():
-                    raise ServiceError(411, "length_required", "Content-Length is required.")
-                length = int(length_text)
-                if length > MAX_BODY:
-                    raise ServiceError(413, "body_too_large", "Request body exceeds 1 MB.")
-                raw = self.rfile.read(length)
-                try:
-                    body = json.loads(raw.decode("utf-8")) if raw else {}
-                except (UnicodeError, json.JSONDecodeError) as error:
-                    raise ServiceError(400, "invalid_json", "Request body must be valid UTF-8 JSON.") from error
+                body = self._read_body()
             auth = self.headers.get("Authorization", "")
-            token = auth[7:] if auth.startswith("Bearer ") else None
+            token = None
+            if auth.startswith("Bearer "):
+                token = auth[7:]
             status, response = self.server.service.request(
                 self.command, parsed.path, body, token, parsed.query,
                 self.headers.get("Idempotency-Key"), self.headers.get("X-Service-Id"))

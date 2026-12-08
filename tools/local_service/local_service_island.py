@@ -63,7 +63,9 @@ class IslandRoutes:
         island = self._island(user)
         if island["standard_points"] is None:
             raise ServiceError(409, "island_progress_uninitialized", "Island progress is not initialized.")
-        award = 5 if island_id == user["island_id"] else 7
+        award = 7
+        if island_id == user["island_id"]:
+            award = 5
         island["standard_points"] = min(ISLAND_PROGRESS_MAX, island["standard_points"] + award)
         self._refresh_island_level(island)
         return 200, {"island_id": island_id, "map": map_id, "award": award,
@@ -113,16 +115,33 @@ class IslandRoutes:
     @staticmethod
     def _island_summary(island_id: str, user: dict[str, Any]) -> dict[str, Any]:
         island = user["island"]
-        snapshot = island["snapshot"] if isinstance(island.get("snapshot"), dict) else {}
+        snapshot = {}
+        if isinstance(island.get("snapshot"), dict):
+            snapshot = island["snapshot"]
         level = snapshot.get("level")
         experience = snapshot.get("experience")
+        if not isinstance(level, int) or isinstance(level, bool):
+            level = None
+        if not isinstance(experience, list) or len(experience) != 2:
+            experience = None
         return {"id": island_id, "username": user["username"],
                 "display_name": user["profile"]["display_name"],
                 "likes": island["likes"], "visits": island["visits"],
                 "my_visits": island["my_visits"],
-                "level": level if isinstance(level, int) and not isinstance(level, bool) else None,
-                "experience": experience if isinstance(experience, list) and len(experience) == 2
-                else None}
+                "level": level, "experience": experience}
+
+    def _island_logs(self, island: dict[str, Any]) -> list[dict[str, Any]]:
+        entries = []
+        for history in ("log", "visited"):
+            for entry in island[history]:
+                target = self.state["users"].get(entry["username"])
+                if target is None:
+                    continue
+                row = self._island_summary(str(target["island_id"]), target)
+                row["at"] = entry["at"]
+                entries.append(row)
+        entries.sort(key=lambda entry: entry["at"], reverse=True)
+        return entries[:MAX_ISLAND_LOG]
 
     def _request_island(
             self, method: str, route: str, body: dict[str, Any], username: str,
@@ -202,17 +221,7 @@ class IslandRoutes:
 
         if route == "/island/logs" and method == "GET":
             # 我访问过与来访过的岛统一按时间倒序显示；客户端不用逐条查询公开资料。
-            entries = []
-            for history in ("log", "visited"):
-                for entry in island[history]:
-                    target = self.state["users"].get(entry["username"])
-                    if target is None:
-                        continue
-                    row = self._island_summary(str(target["island_id"]), target)
-                    row["at"] = entry["at"]
-                    entries.append(row)
-            entries.sort(key=lambda entry: entry["at"], reverse=True)
-            return 200, {"logs": entries[:MAX_ISLAND_LOG]}
+            return 200, {"logs": self._island_logs(island)}
 
         if route == "/island/favorites" and method == "GET":
             return 200, {"favorites": self._island_favorites(island)}

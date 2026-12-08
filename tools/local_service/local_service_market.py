@@ -109,7 +109,9 @@ class MarketRoutes:
         collecting = method == "POST" and part.endswith(":collect")
         if not (buying or collecting or method == "DELETE"):
             raise ServiceError(404, "not_found", "Route not found.")
-        listing_id = part.rsplit(":", 1)[0] if buying or collecting else part
+        listing_id = part
+        if buying or collecting:
+            listing_id = part.rsplit(":", 1)[0]
         listing = next((item for item in self.state["listings"]
                         if isinstance(item, dict) and item.get("id") == listing_id), None)
         if listing is None:
