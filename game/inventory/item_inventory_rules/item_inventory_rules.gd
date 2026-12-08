@@ -48,18 +48,23 @@ static func bag_of(kind: int, index: int) -> int:
 static func max_stack(kind: int, index: int) -> int:
 	match kind:
 		ItemKind.Kind.CONSUMABLE:
-			return 10 if index >= 19 and index <= 24 else 99
+			if index >= 19 and index <= 24:
+				return 10
+			return 99
 		ItemKind.Kind.MATERIAL:
 			return 99
 		ItemKind.Kind.SKILL_BOOK:
 			return 10
 		ItemKind.Kind.GROUP_7:
-			return 1 if index in [
-				CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG] else 20
+			if index in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]:
+				return 1
+			return 20
 	return 1
 
 
 ## 保留一个零，并避免把超出整数范围的存档键转换成整数。
 static func canonical_numeric_key(value: String) -> String:
 	var stripped := value.lstrip("0")
-	return "0" if stripped.is_empty() and not value.is_empty() else stripped
+	if stripped.is_empty() and not value.is_empty():
+		return "0"
+	return stripped
