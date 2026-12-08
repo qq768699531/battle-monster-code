@@ -101,8 +101,9 @@ func request_json(operation: String, method: int, path: String,
 	var request := HTTPRequest.new()
 	if trusted_ca != null:
 		request.set_tls_options(TLSOptions.client(trusted_ca))
-	var timeout := HEALTH_TIMEOUT_SECONDS if operation == "service-health" and \
-		base_url.begins_with("http://") else REQUEST_TIMEOUT_SECONDS
+	var timeout := REQUEST_TIMEOUT_SECONDS
+	if operation == "service-health" and base_url.begins_with("http://"):
+		timeout = HEALTH_TIMEOUT_SECONDS
 	request.body_size_limit = MAX_RESPONSE_BYTES
 	request.timeout = timeout
 	request.max_redirects = 0
@@ -120,7 +121,10 @@ func request_json(operation: String, method: int, path: String,
 	var body := ""
 	if method in [HTTPClient.METHOD_POST, HTTPClient.METHOD_PUT, HTTPClient.METHOD_PATCH]:
 		headers.append("Content-Type: application/json")
-		body = encoded_payload if not encoded_payload.is_empty() else JSON.stringify(payload)
+		if not encoded_payload.is_empty():
+			body = encoded_payload
+		else:
+			body = JSON.stringify(payload)
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var error := request.request(base_url + path, headers, method, body)
@@ -201,10 +205,14 @@ func _on_request_completed(result: int, response_code: int,
 		return
 	_requests.erase(instance_id)
 	if result != HTTPRequest.RESULT_SUCCESS:
-		var failure := _timeout_payload(request.timeout) if result == HTTPRequest.RESULT_TIMEOUT else {
-			"error": "connection_failed",
-			"message": "服务器连接失败；请检查地址、网络及 HTTPS 证书。",
-		}
+		var failure: Dictionary
+		if result == HTTPRequest.RESULT_TIMEOUT:
+			failure = _timeout_payload(request.timeout)
+		else:
+			failure = {
+				"error": "connection_failed",
+				"message": "服务器连接失败；请检查地址、网络及 HTTPS 证书。",
+			}
 		response_received.emit(operation, 0, failure)
 		_sync_busy()
 		request.queue_free()
