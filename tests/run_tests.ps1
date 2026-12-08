@@ -1,5 +1,6 @@
 ﻿param(
 	[string[]]$Tests,
+	[string]$TestName = "",
 	[switch]$List,
 	[switch]$Full,
 	[string]$Godot = "",
@@ -53,6 +54,12 @@ if ($Tests -and $Tests.Count -gt 0) {
 } else {
 	$gutArgs += @("-gdir=res://tests/unit")
 	Write-Host "=== 全部用例（单项 ≤ 100ms）==="
+}
+if ($TestName) {
+	if (-not $Tests -or $Tests.Count -ne 1) {
+		throw "-TestName 需要配合一个 -Tests 文件名。"
+	}
+	$gutArgs += "-gunit_test_name=$TestName"
 }
 
 # 一出现就结束整轮：用例失败、GUT 内部错误、脚本错误、脚本加载失败、引擎崩溃。

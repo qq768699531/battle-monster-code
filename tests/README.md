@@ -29,6 +29,7 @@ PowerShell 的 `try`／`catch`／`finally`、`trap`、`switch` 和循环分别�
 ```powershell
 .\tests\run_tests.ps1                                    # 全部用例（跑全量前先看「预算」与「结束策略」）
 .\tests\run_tests.ps1 -Tests test_story,test_battle      # 只跑指定文件
+.\tests\run_tests.ps1 -Tests test_story -TestName test_event_step_state # 筛选单个文件中的用例名
 .\tests\run_tests.ps1 -List                              # 只列用例文件名
 .\tests\run_tests.ps1 -Full                              # 打印 GUT 全量输出
 ```
