@@ -1767,14 +1767,16 @@ func _action_timeline(segments: Array, frame_counts: Dictionary, segment_frames:
 			needed = maxi(needed, int(sound["frame"]) + 1)
 		# 原生 procNext 将本体停在末帧，分身播完才进入 POSITION。
 		var hold_until_clones := bool(segment.get("hold_until_clones", false))
+		var held_clones: Array = []
 		if hold_until_clones:
-			for clone: Dictionary in segment["clones"]:
-				var clone_clip := AniAction.action_of(int(clone["animation"]))
-				var clone_count := _frame_count(frame_counts, animation_species, clone_clip)
-				if clone_count <= 0:
-					return _frame_count_error(species, clone_clip)
-				needed = maxi(needed, int(clone["frame"]) +
-					_segment_frame_budget(segment_frames, animation_species, clone_clip, clone_count))
+			held_clones = segment["clones"]
+		for clone: Dictionary in held_clones:
+			var clone_clip := AniAction.action_of(int(clone["animation"]))
+			var clone_count := _frame_count(frame_counts, animation_species, clone_clip)
+			if clone_count <= 0:
+				return _frame_count_error(species, clone_clip)
+			needed = maxi(needed, int(clone["frame"]) +
+				_segment_frame_budget(segment_frames, animation_species, clone_clip, clone_count))
 		# 最后一遍停在末帧，不能先回卷首帧再由行动时间轴切待机。
 		var last_cycle := (needed - 1) / count * count
 		for frame in range(needed):
@@ -1817,10 +1819,17 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	# 技能（行动类型 2）只 tick 14–17，普攻（1）只 tick 12／13，其余槽两种都 tick；
 	# 27–29 与 33 不在这条函数里 tick；抢先行动绕过整次延迟，包括状态递减。
 	if int(ball["priority"]) == 0:
-		_tick_statuses(actor_index, 2 if action == "skill" else 3 if action == "guard" else 1)
+		var action_type := 1
+		if action == "skill":
+			action_type = 2
+		elif action == "guard":
+			action_type = 3
+		_tick_statuses(actor_index, action_type)
 	var skill := action == "skill"
 	if skill and not skill_available(ball):
-		return {"ok": false, "error": "原技能冷却中或SP不足" if not ball.statuses.has(StatusEffect.Code.SEAL) else "技能被封印"}
+		if ball.statuses.has(StatusEffect.Code.SEAL):
+			return {"ok": false, "error": "技能被封印"}
+		return {"ok": false, "error": "原技能冷却中或SP不足"}
 	# 原生 `Battle_Attack_init`／`Battle_Attack_mRun`：`ext[539]` 非 0 时目标与镜头
 	# 都取 `obj+264`，玩家在目标面板选的都不算。
 	var designated := action == "attack" and int(ball["priority"]) > 0 and _designated_alive(ball)
@@ -1854,39 +1863,43 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	# 所以要在结算任何命中之前取，不能边走时间轴边问 `targets()`。
 	var clone_targets: Array = candidates
 
-	var hits_all := _hits_all(segments if content_hits == null else [{"hits": content_hits}]) \
-		or (content_hits != null and content_clones_all)
-	var target_flags := BattleActionProfile.skill_target_flags(species, awakened) if skill else \
-		BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
+	var hit_segments := segments
+	if content_hits != null:
+		hit_segments = [{"hits": content_hits}]
+	var hits_all := _hits_all(hit_segments) or (content_hits != null and content_clones_all)
+	var target_flags := BattleActionProfile.DEFAULT_SKILL_TARGET_FLAGS
+	if skill:
+		target_flags = BattleActionProfile.skill_target_flags(species, awakened)
 	var target_all := skill and (target_flags & 0x60) == 0x40
+	var target_segments: Array = []
 	if target_all:
-		for segment: Dictionary in segments:
-			for clone: Dictionary in segment["clones"]:
-				if bool(clone.get("skip_first", false)):
-					target = candidates[0]
-	var attack_targets: Array = candidates if hits_all or target_all else [target]
+		target_segments = segments
+	for segment: Dictionary in target_segments:
+		for clone: Dictionary in segment["clones"]:
+			if bool(clone.get("skip_first", false)):
+				target = candidates[0]
+	var attack_targets: Array = [target]
+	if hits_all or target_all:
+		attack_targets = candidates
 	# 初始化技能池使用物种的 procSkill 返回值；命中时的 switch 键由各帧的 skill_code 决定。
-	var status_code := BattleActionProfile.status(species, awakened) if skill else 0
+	var status_code := 0
+	if skill:
+		status_code = BattleActionProfile.status(species, awakened)
 	var status_only := MODELED_STATUS.has(status_code)
 	var pool: Dictionary = {}
 	var healing_pool: Dictionary = {}
 	if action != "guard":
-		for index in attack_targets:
-			if skill and (target_flags & 3) == 2:
-				pool[index] = int(balls[index].get("pending", 0))
-				var skill_healing := _skill_healing(ball, balls[index])
-				healing_pool[index] = int(balls[index].get("drain", 0)) if status_only else \
-					maxi(int(balls[index].get("drain", 0)), skill_healing)
-			else:
-				pool[index] = _base_damage(ball, balls[index], skill, status_code)
-				healing_pool[index] = int(balls[index].get("drain", 0))
+		_fill_action_pools(ball, attack_targets, skill, target_flags, status_code, status_only,
+			pool, healing_pool)
 	_delay(ball)
 	if skill:
 		MemberState.set_value(ball, "sp", int(MemberState.value(ball, "sp")) - 1)
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`
 		# 写成这一手的目标组（`0x34e16` 单体 1／`0x34de8` 全体 2），随后被动 64 掷中就把刚写的
 		# 清回 0（`0x34dfe` → `0x34e20`）。
-		ball["ai_target_group"] = AiTargetGroup.ALL if target_all else AiTargetGroup.SINGLE
+		ball["ai_target_group"] = AiTargetGroup.SINGLE
+		if target_all:
+			ball["ai_target_group"] = AiTargetGroup.ALL
 		if _roll(100) < int(ball.passives[SKILL_BACKOFF_PASSIVE]):
 			ball["ai_target_group"] = AiTargetGroup.NONE
 
@@ -1908,39 +1921,8 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			steps.append(step)
 	else:
 		for index in range(timeline.size()):
-			var pending_hits: Array = []
-			var scheduled_targets: Array = []
-			var sounds: Array[int] = []
-			for sound: Dictionary in timeline[index]["sounds"]:
-				if int(sound["frame"]) == int(timeline[index]["counter"]):
-					var repeats := candidates.size() if bool(sound.get("all", false)) else 1
-					for _repeat in repeats:
-						sounds.append(int(sound["id"]))
-			for hit: Dictionary in timeline[index]["hits"]:
-				if int(hit["frame"]) == int(timeline[index]["counter"]):
-					pending_hits.append(hit)
-					for hit_target: int in candidates if bool(hit["all"]) else [target]:
-						if not scheduled_targets.has(hit_target):
-							scheduled_targets.append(hit_target)
-			# 命中用段内计数；展示侧用 pose_counter。通常二者相同，但末帧停住的本体
-			# 必须保持末帧的定位，而不是跟随分身的命中计数继续回卷。
-			var step := {"actor": actor_index, "action": int(timeline[index]["action"]),
-				"frame": int(timeline[index]["frame"]),
-				"looped": bool(timeline[index]["looped"]),
-				"counter": int(timeline[index]["pose_counter"]), "hits": [],
-				"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
-				"sounds": sounds}
-			if not defer_resolution:
-				step["hits"] = _resolve_action_hits(context, pending_hits, sounds)
-			var auxiliary := _clone_steps(clones, index, int(ball.direction), actor_index,
-				target, clone_targets)
-			if not auxiliary.is_empty():
-				step["auxiliary"] = auxiliary
-				for clone: Dictionary in auxiliary:
-					if bool(clone["hide_origin"]):
-						step["body_hidden"] = true
-						break
-			steps.append(step)
+			steps.append(_timeline_step(timeline[index], context, clones, index, ball,
+				clone_targets, defer_resolution))
 
 	if defer_resolution:
 		context["action"] = action
@@ -1948,6 +1930,63 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	else:
 		_finish_action(actor_index, action)
 	return {"ok": true, "steps": steps, "target": target, "candidates": candidates}
+
+
+func _fill_action_pools(ball: Dictionary, targets: Array, skill: bool, target_flags: int,
+		status_code: int, status_only: bool, pool: Dictionary, healing_pool: Dictionary) -> void:
+	for index in targets:
+		if skill and (target_flags & 3) == 2:
+			pool[index] = int(balls[index].get("pending", 0))
+			var skill_healing := _skill_healing(ball, balls[index])
+			if status_only:
+				healing_pool[index] = int(balls[index].get("drain", 0))
+			else:
+				healing_pool[index] = maxi(int(balls[index].get("drain", 0)), skill_healing)
+		else:
+			pool[index] = _base_damage(ball, balls[index], skill, status_code)
+			healing_pool[index] = int(balls[index].get("drain", 0))
+
+
+func _timeline_step(frame: Dictionary, context: Dictionary, clones: Array, index: int,
+		ball: Dictionary, clone_targets: Array, defer_resolution: bool) -> Dictionary:
+	var pending_hits: Array = []
+	var scheduled_targets: Array = []
+	var sounds: Array[int] = []
+	for sound: Dictionary in frame["sounds"]:
+		if int(sound["frame"]) != int(frame["counter"]):
+			continue
+		var repeats := 1
+		if bool(sound.get("all", false)):
+			repeats = context.candidates.size()
+		for _repeat in repeats:
+			sounds.append(int(sound["id"]))
+	for hit: Dictionary in frame["hits"]:
+		if int(hit["frame"]) != int(frame["counter"]):
+			continue
+		pending_hits.append(hit)
+		var hit_targets: Array = [context.target]
+		if bool(hit["all"]):
+			hit_targets = context.candidates
+		for hit_target: int in hit_targets:
+			if not scheduled_targets.has(hit_target):
+				scheduled_targets.append(hit_target)
+	# 命中用段内计数；本体停在末帧时展示侧仍需保持 pose_counter。
+	var step := {"actor": context.actor, "action": int(frame["action"]),
+		"frame": int(frame["frame"]), "looped": bool(frame["looped"]),
+		"counter": int(frame["pose_counter"]), "hits": [],
+		"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
+		"sounds": sounds}
+	if not defer_resolution:
+		step["hits"] = _resolve_action_hits(context, pending_hits, sounds)
+	var auxiliary := _clone_steps(clones, index, int(ball.direction), int(context.actor),
+		int(context.target), clone_targets)
+	if not auxiliary.is_empty():
+		step["auxiliary"] = auxiliary
+		for clone: Dictionary in auxiliary:
+			if bool(clone["hide_origin"]):
+				step["body_hidden"] = true
+				break
+	return step
 
 
 ## 原生 Battle_dmg1SKILL／Battle_dmg2SKILL 在失败时播放资源 138。
