@@ -1750,6 +1750,46 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 	return output
 
 
+func _action_timeline(segments: Array, frame_counts: Dictionary, segment_frames: Dictionary,
+		species: int, animation_species: int, awakened: bool) -> Variant:
+	var timeline: Array[Dictionary] = []
+	for segment: Dictionary in segments:
+		var clip := BattleActionProfile.animation_action(animation_species, int(segment["animation"]), awakened)
+		var count := _frame_count(frame_counts, animation_species, clip)
+		if count <= 0:
+			return _frame_count_error(species, clip)
+		var needed := _segment_frame_budget(segment_frames, animation_species, clip, count)
+		for hit: Dictionary in segment["hits"]:
+			# 命中帧跨循环累计：same_animation_request_count * frame_count + frame_index；
+			# 物种 106 的 7 帧分身动作在第 8／11 帧命中。
+			needed = maxi(needed, int(hit["frame"]) + 1)
+		for sound: Dictionary in segment.get("sounds", []):
+			needed = maxi(needed, int(sound["frame"]) + 1)
+		# 原生 procNext 将本体停在末帧，分身播完才进入 POSITION。
+		var hold_until_clones := bool(segment.get("hold_until_clones", false))
+		if hold_until_clones:
+			for clone: Dictionary in segment["clones"]:
+				var clone_clip := AniAction.action_of(int(clone["animation"]))
+				var clone_count := _frame_count(frame_counts, animation_species, clone_clip)
+				if clone_count <= 0:
+					return _frame_count_error(species, clone_clip)
+				needed = maxi(needed, int(clone["frame"]) +
+					_segment_frame_budget(segment_frames, animation_species, clone_clip, clone_count))
+		# 最后一遍停在末帧，不能先回卷首帧再由行动时间轴切待机。
+		var last_cycle := (needed - 1) / count * count
+		for frame in range(needed):
+			var pose_counter := frame
+			var displayed_frame := frame % count
+			if hold_until_clones:
+				pose_counter = mini(frame, count - 1)
+				displayed_frame = pose_counter
+			timeline.append({"action": clip, "frame": displayed_frame,
+				"counter": frame, "pose_counter": pose_counter,
+				"looped": not hold_until_clones and frame < last_cycle,
+				"hits": segment["hits"], "sounds": segment.get("sounds", [])})
+	return timeline
+
+
 func act(action: String, target: int, frame_counts: Dictionary = {},
 		segment_frames: Dictionary = {}, defer_resolution := false,
 		content_hits: Variant = null, content_clones_all := false) -> Dictionary:
@@ -1800,36 +1840,11 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var timeline: Array[Dictionary] = []
 	var clones: Array = []
 	if action != "guard" and content_hits == null:
-		for segment: Dictionary in segments:
-			var clip := BattleActionProfile.animation_action(animation_species, int(segment["animation"]), awakened)
-			var count := _frame_count(frame_counts, animation_species, clip)
-			if count <= 0:
-				return {"ok": false, "error": _frame_count_error(species, clip)}
-			var needed := _segment_frame_budget(segment_frames, animation_species, clip, count)
-			for hit: Dictionary in segment["hits"]:
-				# 命中帧还可以更远：原生 `same_animation_request_count * frame_count + frame_index`
-				# 是跨循环累计的（物种 106 的分身动作只有 7 帧，命中在第 8／11 帧，即第二趟）。
-				needed = maxi(needed, int(hit["frame"]) + 1)
-			for sound: Dictionary in segment.get("sounds", []):
-				needed = maxi(needed, int(sound["frame"]) + 1)
-			# 对应物种的原生 procNext 将本体停在末帧，分身播完才进入 POSITION。
-			var hold_until_clones := bool(segment.get("hold_until_clones", false))
-			if hold_until_clones:
-				for clone: Dictionary in segment["clones"]:
-					var clone_clip := AniAction.action_of(int(clone["animation"]))
-					var clone_count := _frame_count(frame_counts, animation_species, clone_clip)
-					if clone_count <= 0:
-						return {"ok": false, "error": _frame_count_error(species, clone_clip)}
-					needed = maxi(needed, int(clone["frame"]) +
-						_segment_frame_budget(segment_frames, animation_species, clone_clip, clone_count))
-			# 最后一遍停在末帧，不能先回卷首帧再由行动时间轴切待机。
-			var last_cycle := (needed - 1) / count * count
-			for frame in range(needed):
-				var pose_counter := mini(frame, count - 1) if hold_until_clones else frame
-				timeline.append({"action": clip, "frame": pose_counter if hold_until_clones else frame % count,
-					"counter": frame, "pose_counter": pose_counter,
-					"looped": not hold_until_clones and frame < last_cycle,
-					"hits": segment["hits"], "sounds": segment.get("sounds", [])})
+		var prepared: Variant = _action_timeline(segments, frame_counts, segment_frames,
+			species, animation_species, awakened)
+		if prepared is String:
+			return {"ok": false, "error": prepared}
+		timeline.assign(prepared)
 		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames, awakened)
 		if plan is String:
 			return {"ok": false, "error": plan}
