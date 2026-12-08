@@ -31,7 +31,11 @@ var pending_friend := ""
 var friend_input_state := IdInput.State.INACTIVE
 var friend_input: bool:
 	get: return friend_input_state != IdInput.State.INACTIVE
-	set(value): friend_input_state = IdInput.State.SELECTED if value else IdInput.State.INACTIVE
+	set(value):
+		if value:
+			friend_input_state = IdInput.State.SELECTED
+		else:
+			friend_input_state = IdInput.State.INACTIVE
 var friend_editing: bool:
 	get: return friend_input_state == IdInput.State.EDITING
 var friend_name := ""
@@ -86,7 +90,9 @@ func configure_challenge(progress: Dictionary, now: int) -> bool:
 	_challenge_completed_at = null
 	if now <= 0 or (state != null and not Challenge.valid(state)):
 		return false
-	_challenge_completed_at = int(state.completed_at) if state is Dictionary else 0
+	_challenge_completed_at = 0
+	if state is Dictionary:
+		_challenge_completed_at = int(state.completed_at)
 	_challenge_time_delta = now - int(Time.get_unix_time_from_system())
 	_update_challenge_status()
 	return true
@@ -109,7 +115,10 @@ func run(context: RefCounted) -> void:
 		modal_action = ""
 		modal_subject = ""
 	if network_battle_zone and _returning and context.window_state == UI.WINDOW_PHASE.CLOSED:
-		page = target_source if page == Page.TARGET else Page.HOME
+		var destination := Page.HOME
+		if page == Page.TARGET:
+			destination = target_source
+		page = destination
 		_returning = false
 		context.window_state = UI.WINDOW_PHASE.BAR_FADED
 		if page == Page.RANKED and _ranked_entries_stale:
@@ -152,11 +161,16 @@ func _ask_friend(context: RefCounted, action: String, username: String) -> void:
 	if username == own_username:
 		context.set_warning(1, "不能添加自己的账号。")
 		return
-	modal_id = 278 if action == "battle-friend-delete" else 271
+	var deleting := action == "battle-friend-delete"
+	modal_id = 271
+	var modal_selection := 0
+	if deleting:
+		modal_id = 278
+		modal_selection = 1
 	modal_action = action
 	modal_subject = username
 	_modal_confirmed = false
-	context.modal_selection = 1 if action == "battle-friend-delete" else 0
+	context.modal_selection = modal_selection
 	context.modal_state = 1
 	context._clear_input()
 
@@ -183,7 +197,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 	if key == TouchCode.Key.BACK:
 		context.network_runtime.switch_after_close(context, _leave_zone.bind(context))
 	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		network_battle_selected = posmod(network_battle_selected + (-1 if key == TouchCode.Pad.UP else 1),
+		network_battle_selected = posmod(network_battle_selected + _list_step(key),
 			View.BUTTON_COUNT)
 	elif key == TouchCode.Key.OK:
 		if network_battle_selected == 3:
@@ -196,8 +210,10 @@ func dispatch(context: RefCounted, key: int) -> void:
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
-		var result := IdInput.edit(friend_name, friend_input_cursor,
-			TouchCode.Key.OK if key == FRIEND_INPUT_KEY else key, friend_input_state)
+		var edit_key := key
+		if key == FRIEND_INPUT_KEY:
+			edit_key = TouchCode.Key.OK
+		var result := IdInput.edit(friend_name, friend_input_cursor, edit_key, friend_input_state)
 		friend_name = result.text
 		friend_input_cursor = result.cursor
 		friend_input_state = result.state
@@ -207,7 +223,9 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 			friend_input = false
 		elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
 			friend_input = false
-			selected = maxi(entries.size() - 1, 0) if result.action == IdInput.Action.EXIT_UP else 0
+			selected = 0
+			if result.action == IdInput.Action.EXIT_UP:
+				selected = maxi(entries.size() - 1, 0)
 		context._clear_input()
 		return
 	if key == TouchCode.Key.BACK:
@@ -229,8 +247,13 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 		_ask_friend(context, "battle-friend-add", str(target.get("username", "")))
 	elif key == UI.PanelKey.MIDDLE and page in [Page.RANKED, Page.FRIENDLY, Page.RANKING,
 			Page.LOG] and not entries.is_empty():
-		_ask_friend(context, "battle-friend-delete" if page == Page.FRIENDLY else "battle-friend-add",
-			str(entries[selected].get("opponent" if page == Page.LOG else "username", "")))
+		var action := "battle-friend-add"
+		var username_key := "username"
+		if page == Page.FRIENDLY:
+			action = "battle-friend-delete"
+		if page == Page.LOG:
+			username_key = "opponent"
+		_ask_friend(context, action, str(entries[selected].get(username_key, "")))
 	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
 		prepare_next_challenge(context)
 	elif page == Page.TARGET and key == TouchCode.Key.OK:
@@ -250,10 +273,14 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 				friend_name = ""
 				friend_input_cursor = 0
 			else:
-				selected = posmod(selected + (-1 if key == TouchCode.Pad.UP else 1), entries.size())
+				selected = posmod(selected + _list_step(key), entries.size())
 		elif key == TouchCode.Key.OK and page != Page.RANKING:
 			var entry: Variant = entries[selected]
-			var username: Variant = entry.get("opponent") if page == Page.LOG else entry.get("username")
+			var username: Variant
+			if page == Page.LOG:
+				username = entry.get("opponent")
+			else:
+				username = entry.get("username")
 			if not username is String or username.is_empty():
 				context.set_warning(1, "该记录没有可用的对手资料。")
 			else:
@@ -263,6 +290,12 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 				context.network_runtime.switch_after_close(context,
 					_request.bind(context, "battle-target", {"username": username}))
 			context._clear_input()
+
+
+static func _list_step(key: int) -> int:
+	if key == TouchCode.Pad.UP:
+		return -1
+	return 1
 
 
 func _request(context: RefCounted, action: String, extra: Dictionary = {}) -> void:
@@ -324,17 +357,15 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			var own: Variant = payload.get("own", {})
 			if not own is Dictionary:
 				return false
-			for field in ["rank", "rating"]:
-				if own.has(field) and (_battle_integer(own[field]) == null or own[field] < 0):
-					return false
+			if not _valid_nonnegative_fields(own, ["rank", "rating"]):
+				return false
 			ranking_own = own.duplicate(true)
 		for entry: Variant in payload.entries:
 			if not entry is Dictionary or not entry.get("username") is String or \
 					entry.username.is_empty() or not entry.get("display_name", "") is String:
 				return false
-			for key in ["rank", "wins", "losses", "score", "rating"]:
-				if entry.has(key) and (_battle_integer(entry[key]) == null or entry[key] < 0):
-					return false
+			if not _valid_nonnegative_fields(entry, ["rank", "wins", "losses", "score", "rating"]):
+				return false
 		entries = payload.entries.duplicate(true)
 		if operation == "battle-ranked":
 			_ranked_entries_stale = false
@@ -342,7 +373,9 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			if entries.is_empty():
 				context.set_warning(1, "没有可用的对手队伍。")
 				return true
-			target_source = Page.HOME if operation == "battle-quick" else Page.CHALLENGE
+			target_source = Page.CHALLENGE
+			if operation == "battle-quick":
+				target_source = Page.HOME
 			target_candidate = entries[randi() % entries.size()].duplicate(true)
 			_request(context, "battle-target", {"username": target_candidate.username})
 			return true
@@ -356,6 +389,13 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 	return true
 
 
+static func _valid_nonnegative_fields(value: Dictionary, fields: Array) -> bool:
+	for field in fields:
+		if value.has(field) and (_battle_integer(value[field]) == null or value[field] < 0):
+			return false
+	return true
+
+
 static func _valid_summary(value: Variant) -> bool:
 	if not value is Dictionary or not value.get("username") is String or value.username.is_empty() or \
 			not value.get("display_name") is String or not value.get("team") is Array or \
@@ -363,7 +403,10 @@ static func _valid_summary(value: Variant) -> bool:
 		return false
 	for field in ["rank", "wins", "losses"]:
 		var count: Variant = _battle_integer(value.get(field))
-		if count == null or count < (1 if field == "rank" else 0):
+		var minimum := 0
+		if field == "rank":
+			minimum = 1
+		if count == null or count < minimum:
 			return false
 	for member: Variant in value.team:
 		var normalized: Variant = Story.normalize_integer_types(member)
@@ -402,13 +445,8 @@ static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 			stats[mode + "_" + result] = null
 	var counts: Variant = payload.get("mode_counts")
 	if counts is Dictionary:
-		for mode in ["ranked", "friendly", "offline"]:
-			if not counts.get(mode) is Dictionary:
-				return stats
-			for result in ["wins", "losses"]:
-				var value: Variant = _battle_integer(counts[mode].get(result))
-				if value == null or value < 0:
-					return stats
+		if not _valid_mode_counts(counts):
+			return stats
 		for mode in ["ranked", "friendly", "offline"]:
 			for result in ["wins", "losses"]:
 				stats[mode + "_" + result] = _battle_integer(counts[mode][result])
@@ -430,9 +468,7 @@ static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 			stats[key] = 0
 	for record: Variant in log:
 		if not record is Dictionary:
-			for key in stats:
-				if key not in ["rank", "rank_change"]:
-					stats[key] = null
+			_clear_mode_stats(stats)
 			return stats
 		var mode := str(record.get("mode", ""))
 		if mode in ["quick", "ranked", "challenge", "rematch"]:
@@ -443,5 +479,25 @@ static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 			continue
 		var result := str(record.get("result", ""))
 		if result in ["win", "loss"]:
-			stats[mode + ("_wins" if result == "win" else "_losses")] += 1
+			var result_key := "_losses"
+			if result == "win":
+				result_key = "_wins"
+			stats[mode + result_key] += 1
 	return stats
+
+
+static func _valid_mode_counts(counts: Dictionary) -> bool:
+	for mode in ["ranked", "friendly", "offline"]:
+		if not counts.get(mode) is Dictionary:
+			return false
+		for result in ["wins", "losses"]:
+			var value: Variant = _battle_integer(counts[mode].get(result))
+			if value == null or value < 0:
+				return false
+	return true
+
+
+static func _clear_mode_stats(stats: Dictionary) -> void:
+	for key in stats:
+		if key not in ["rank", "rank_change"]:
+			stats[key] = null
