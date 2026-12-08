@@ -8,7 +8,10 @@ var captured: Texture2D
 func present(next_scene: int, texture: Texture2D) -> void:
 	scene = next_scene
 	captured = texture
-	$Fill.color = Color.WHITE if scene == Runtime.LOGO else Color.BLACK
+	if scene == Runtime.LOGO:
+		$Fill.color = Color.WHITE
+	else:
+		$Fill.color = Color.BLACK
 	$Capture.texture = captured
 	# 原生 `Prime_Title_Capture` 只把标题画面叠一层 50% 黑，不再做边缘渐隐；
 	# 抓取图本身就是整屏的标题画面，没有需要遮的矩形边。

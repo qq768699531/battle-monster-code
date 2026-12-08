@@ -103,8 +103,14 @@ static func battle_zone_button_rect(index: int) -> Rect2i:
 
 func button_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	var bounds: Control = _bounds if is_inside_tree() else $Bounds
-	var buttons: VBoxContainer = _buttons if is_inside_tree() else $Bounds/Buttons
+	var bounds: Control
+	var buttons: VBoxContainer
+	if is_inside_tree():
+		bounds = _bounds
+		buttons = _buttons
+	else:
+		bounds = $Bounds
+		buttons = $Bounds/Buttons
 	var y := 0.0
 	for button: Control in buttons.get_children():
 		if is_inside_tree():

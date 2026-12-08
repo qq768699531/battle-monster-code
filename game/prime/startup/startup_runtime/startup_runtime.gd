@@ -33,7 +33,10 @@ func complete_storage_check(context: RefCounted, error: int) -> void:
 		push_error("Prime storage result arrived outside the local startup check.")
 		return
 	storage_check_pending = false
-	context.scene = C.LOGO if error == OK else C.NOT_SPACE
+	if error == OK:
+		context.scene = C.LOGO
+	else:
+		context.scene = C.NOT_SPACE
 	context._clear_input()
 	if error != OK:
 		push_error("Prime local save storage check failed: %s" % error_string(error))
