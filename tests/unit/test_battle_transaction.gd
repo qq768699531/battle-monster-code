@@ -15,6 +15,7 @@ const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd"
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MainScene = preload("res://main.tscn")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 
 
 class FixtureStore extends RefCounted:
@@ -90,14 +91,25 @@ func _bind_account(entry: Node, store: FixtureStore, client: FixtureClient) -> v
 	entry._authenticated_service = client.base_url
 
 
+func _attach_prime_view(entry: Entry) -> void:
+	var view := PrimeViewScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog), view.last_error)
+	entry._prime_view = view
+
+
 func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void:
 	for completed_today in [false, true]:
 		var store := FixtureStore.new()
 		store.progress = Story.initial_progress(0, 0)
+		var completed_at := 1999913600
+		if completed_today:
+			completed_at = 2000000000
 		store.progress[Challenge.KEY] = {"version": 1, "active": false, "wins": 10,
-			"completed_at": 2000000000 if completed_today else 1999913600,
+			"completed_at": completed_at,
 			"service_id": "a".repeat(32), "username": "01123456789"}
 		var entry := FixtureStatusEntry.new()
+		_attach_prime_view(entry)
 		entry._save_store = store
 		entry._runtime = Prime.new()
 		entry._runtime.scene = Prime.NETWORK
@@ -415,13 +427,17 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	assert_eq(store.progress, saved)
 	var reward: Dictionary = store.progress[Challenge.KEY].reward
 	var item := int(reward.item)
-	var before: int = Story.money_of(store.progress) if item == 26000 else \
-		int(store.progress.inventory.get(str(item), 0))
+	var before: int
+	if item == 26000:
+		before = Story.money_of(store.progress)
+	else:
+		before = int(store.progress.inventory.get(str(item), 0))
 	assert_false(reward.claimed, "战果确认前仅保存奖项，不提前发放")
 	receipt.encounter.status = "complete"
 	receipt.encounter.result = "win"
 	store.progress = Transactions.acknowledge(store.progress, 200, receipt).progress
 	var entry := FixtureEntry.new()
+	_attach_prime_view(entry)
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._runtime.scene = Prime.NETWORK
@@ -431,8 +447,11 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	entry._pending_local_action = {"action": "battle-records", "slot": 0}
 	entry._on_local_service_response("battle-records", 200,
 		{"username": "01123456789", "rank": 1, "rating": 1000, "wins": 10, "losses": 0, "log": []})
-	var after: int = Story.money_of(store.progress) if item == 26000 else \
-		int(store.progress.inventory.get(str(item), 0))
+	var after: int
+	if item == 26000:
+		after = Story.money_of(store.progress)
+	else:
+		after = int(store.progress.inventory.get(str(item), 0))
 	assert_eq(after - before, reward.count, "真实十连胜奖励在确认后入账")
 	assert_true(store.progress[Challenge.KEY].reward.claimed and \
 		entry._runtime.warning_text.contains("获得"), "已保存的奖励用确认窗明确显示")
@@ -838,11 +857,14 @@ func test_live_battle_results_return_to_pre_battle_page() -> void:
 				"result": result}
 			if mode == "challenge":
 				store.progress[Challenge.KEY] = {"version": 1, "active": false,
-					"wins": 10 if result == "win" else 0,
-					"completed_at": 2000000000 if result == "win" else 0,
+					"wins": 0, "completed_at": 0,
 					"service_id": "a".repeat(32), "username": "01123456789"}
+			if mode == "challenge" and result == "win":
+				store.progress[Challenge.KEY].wins = 10
+				store.progress[Challenge.KEY].completed_at = 2000000000
 			var client := FixtureClient.new()
 			var entry := FixtureStatusEntry.new()
+			_attach_prime_view(entry)
 			entry._save_store = store
 			entry._local_service_client = client
 			_bind_account(entry, store, client)
