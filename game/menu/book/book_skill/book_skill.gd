@@ -128,7 +128,10 @@ func _render() -> void:
 	%Grid.focus_enabled = true
 	var entries: Array = []
 	for index in range(_count):
-		entries.append(index if Book.contains(_knowledge, Book.BOOK_SKILLS, index) else null)
+		if Book.contains(_knowledge, Book.BOOK_SKILLS, index):
+			entries.append(index)
+		else:
+			entries.append(null)
 	%Grid.bind(entries, slots, _describe_slot)
 	%Grid.set_cursor(cursor)
 	_render_detail()
@@ -158,27 +161,37 @@ func _describe_slot(index: int, _slot: int) -> Dictionary:
 	var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, index))
 	if record == null:
 		return {}
+	var icon: Variant = _assets.item_icon(int(record.icon))
+	var grade: Variant = null
+	if record.grade_index in range(SlotGrade.ITEM_GRADE_RGB.size()):
+		grade = SlotGrade.ITEM_GRADE_RGB[record.grade_index]
 	return {
-		"icon": _assets.item_icon(int(record.icon)),
-		"grade": SlotGrade.ITEM_GRADE_RGB[record.grade_index] \
-			if record.grade_index in range(SlotGrade.ITEM_GRADE_RGB.size()) else null,
+		"icon": icon,
+		"grade": grade,
 	}
 
 
 func _render_detail() -> void:
 	var detail: Control = %Detail
 	var found := cursor < _count and Book.contains(_knowledge, Book.BOOK_SKILLS, cursor)
-	detail.get_node("Number").present("%03d" % (cursor + 1 if found else 0))
-	var record: ItemDefinition = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, cursor)) \
-		if found else null
-	var name := str(_messages.get("item_skill.group.%d.name" % cursor, "")) if found else ""
+	var number := 0
+	if found:
+		number = cursor + 1
+	detail.get_node("Number").present("%03d" % number)
+	var record: ItemDefinition = null
+	var name := ""
+	if found:
+		record = _catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, cursor))
+		name = str(_messages.get("item_skill.group.%d.name" % cursor, ""))
 	# 说明取道具记录自己的正文（与 `menu/items.gd` 的书籍结果行同一入口）；记录没有说明槽时
 	# 原生 `Menu_skill_DrawBookList` 也不画这一行，所以留空而不是回落其它来源。
 	var description := ""
 	if found and record != null and not record.result_description_record.is_empty():
 		description = str(_messages.get(record.result_description_record, ""))
 	var name_label: Control = detail.get_node("Name")
-	name_label.text = "[ %s ]" % name if not name.is_empty() else ""
+	name_label.text = ""
+	if not name.is_empty():
+		name_label.text = "[ %s ]" % name
 	_paint_line(name_label, name_label.text, _grade_color(record))
 	var label: Control = detail.get_node("DescClip/Desc")
 	label.text = description
@@ -190,7 +203,9 @@ func _render_detail() -> void:
 	var layout := _paint_line(label, description, SlotGrade.ITEM_GRADE_RGB[WHITE_GRADE_INDEX])
 	if layout.is_empty():
 		return
-	_desc_width = layout.lines[0].width if not layout.lines.is_empty() else 0.0
+	_desc_width = 0.0
+	if not layout.lines.is_empty():
+		_desc_width = layout.lines[0].width
 	_desc_scroll.configure(label, null, _desc_width, %Detail/DescClip.size.x, 40.0)
 
 
@@ -198,7 +213,9 @@ func _render_detail() -> void:
 ## 其余（含没有记录）返回空串，落到默认调色板 `#C6`（白）。颜色表直接复用格框描边那张
 ## `SlotGrade.ITEM_GRADE_RGB`（`Item_stdGradeRGB` 的 `CSWTCH.125[0..3]`），不另起一份。
 func _grade_color(record: ItemDefinition) -> Color:
-	var grade := record.grade_index if record != null else WHITE_GRADE_INDEX
+	var grade := WHITE_GRADE_INDEX
+	if record != null:
+		grade = record.grade_index
 	if grade < 0 or grade >= SlotGrade.ITEM_GRADE_RGB.size():
 		grade = WHITE_GRADE_INDEX
 	return SlotGrade.ITEM_GRADE_RGB[grade]
