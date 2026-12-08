@@ -82,7 +82,10 @@ func present(species_id: int, focused: bool) -> bool:
 			Vector2(ICON_SIZE))
 		_icon_textures[attribute] = atlas
 	icon.texture = _icon_textures[attribute]
-	icon.material = null if focused else _gray_material
+	if focused:
+		icon.material = null
+	else:
+		icon.material = _gray_material
 	var portrait: Node2D = $Clip/Portrait
 	var layout: Vector3i = PORTRAIT_LAYOUT[attribute]
 	portrait.position = PORTRAIT_ORIGIN + Vector2(layout.x, layout.y)
@@ -97,7 +100,9 @@ func present(species_id: int, focused: bool) -> bool:
 
 ## 属性下标 0..5：`attribute_group` 是原生 1..6 组号。
 static func attribute_index(catalog: GameplayData, species_id: int) -> int:
-	var definition: MonsterDefinition = catalog.monster(species_id) if catalog != null else null
+	var definition: MonsterDefinition = null
+	if catalog != null:
+		definition = catalog.monster(species_id)
 	if definition == null:
 		return 0
 	return clampi(int(definition.attribute_group) - 1, 0, ATTRIBUTE_COUNT - 1)
