@@ -129,7 +129,9 @@ func present(paint: Dictionary) -> void:
 		return
 	_title_group.show()
 	# 入场（菜单未开）和菜单打开后的循环／压黑都走 Scene 里的动画：`title` / `menu_open`。
-	var animation := "menu_open" if menu_open else "title"
+	var animation := "title"
+	if menu_open:
+		animation = "menu_open"
 	if _playing != animation:
 		_player.play(animation)
 		_playing = animation
@@ -214,10 +216,16 @@ func menu_regions(selection: int, coordinate_space: Node2D = null) -> Array[Dict
 		if not item.visible:
 			continue
 		var rect: Rect2 = item.hit_rect()
-		rect.position = (coordinate_space if coordinate_space != null else self).to_local(rect.position)
+		var space: Node2D = self
+		if coordinate_space != null:
+			space = coordinate_space
+		rect.position = space.to_local(rect.position)
+		var key: int = TouchCode.Pad.DOWN
+		if index == selection:
+			key = TouchCode.Key.OK
+		elif index < selection:
+			key = TouchCode.Pad.UP
 		result.append({"x": int(rect.position.x), "y": int(rect.position.y),
 			"width": int(rect.size.x), "height": int(rect.size.y),
-			"key": TouchCode.Key.OK if index == selection else (
-				TouchCode.Pad.UP if index < selection else TouchCode.Pad.DOWN),
-			"repeats": 1 if index == selection else absi(index - selection)})
+			"key": key, "repeats": maxi(1, absi(index - selection))})
 	return result
