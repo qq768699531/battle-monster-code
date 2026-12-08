@@ -881,6 +881,16 @@ func _apply_mastery_effect(effect: Dictionary) -> bool:
 	return true
 
 
+func _apply_map_filter(effect: Dictionary) -> void:
+	if _world_filter == null:
+		return
+	_world_filter.set_shader_parameter("mode", int(effect.mode))
+	if int(effect.mode) != 0:
+		_world_view.material = _world_filter
+	else:
+		_world_view.material = null
+
+
 func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
 	for effect: Dictionary in story.take_effects():
@@ -932,12 +942,7 @@ func _drain_effects() -> bool:
 				if not _apply_mastery_effect(effect):
 					return false
 			"map-filter":
-				if _world_filter != null:
-					_world_filter.set_shader_parameter("mode", int(effect.mode))
-					if int(effect.mode) != 0:
-						_world_view.material = _world_filter
-					else:
-						_world_view.material = null
+				_apply_map_filter(effect)
 			"map-effect":
 				if _map_effect.present(effect):
 					_on_map_effect_settled(int(effect.id))
@@ -1561,18 +1566,8 @@ func _advance_npc_idle(delta: float) -> void:
 				continue
 		if _npc_movement_gate(id) != 0 and randf() > 0.5:
 			var home: Vector2 = _npc_home.get(id, Vector2(float(actor.x), float(actor.y)))
-			var chosen := Vector2.ZERO
-			var found := false
-			for attempt in range(8):
-				var px := clampf(home.x * TILE + 8.0 +
-					randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.x - 8.0))
-				var py := clampf(home.y * TILE + 8.0 +
-					randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.y - 8.0))
-				if _npc_pixel_free(Vector2(px, py), id):
-					chosen = Vector2(px, py)
-					found = true
-					break
-			if found:
+			var chosen: Variant = _choose_npc_wander(home, dimensions, id)
+			if chosen is Vector2:
 				_face_pixel(actor, chosen)
 				actor.action = 5
 				state["target"] = chosen
@@ -1582,6 +1577,18 @@ func _advance_npc_idle(delta: float) -> void:
 		else:
 			state["wait"] = 0.5 + randf() * 0.5
 		_npc_idle[id] = state
+
+
+func _choose_npc_wander(home: Vector2, dimensions: Vector2, npc_id: int) -> Variant:
+	for attempt in range(8):
+		var px := clampf(home.x * TILE + 8.0 +
+			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.x - 8.0))
+		var py := clampf(home.y * TILE + 8.0 +
+			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.y - 8.0))
+		var point := Vector2(px, py)
+		if _npc_pixel_free(point, npc_id):
+			return point
+	return null
 
 
 ## NPC 的 16×16 脚点碰撞：地形格不可走、或与其它实体（含主角，排除自己）重叠都算挡住。
@@ -1690,11 +1697,10 @@ func handle_key(event: InputEvent) -> bool:
 					KEY_S: "Capture", KEY_C: "Capture"}[key])
 		elif _field_touch_style() != 0:
 			# 野外左右肩键与战斗／市场对应的左右功能相反，键盘快捷键不变。
-			if event is InputEventJoypadButton:
-				if key == KEY_M:
-					key = KEY_S
-				elif key == KEY_S:
-					key = KEY_M
+			if event is InputEventJoypadButton and key == KEY_M:
+				key = KEY_S
+			elif event is InputEventJoypadButton and key == KEY_S:
+				key = KEY_M
 			match key:
 				KEY_M: _press_field_key(FieldKey.MAP)
 				KEY_S: _press_field_key(TouchCode.Key.HELP)
@@ -1780,20 +1786,11 @@ func interact_npc() -> bool:
 		var doc: Variant = null
 		var icon := _quest_icon_code(npc_id, story.event_step())
 		if icon in [2, 3, 4]:
-			var log: QuestLog = story.quest_log()
-			var table: QuestTable = _quest_table_resource()
-			var quest_id := -1
-			if log != null and table != null:
-				quest_id = log.offered(table, npc_id, _quest_context())
-			if quest_id >= 0:
-				var quest_source := "qst/qst%04d.cht" % quest_id
-				var quest_group := icon - 2
-				var quest_doc: Variant = _dialogue_doc(quest_source)
-				var quest_records: Array = _dialogue_records(quest_doc, quest_group)
-				if not quest_records.is_empty():
-					doc = quest_doc
-					source = quest_source
-					group = quest_group
+			var quest_dialogue := _quest_dialogue(npc_id, icon)
+			if not quest_dialogue.is_empty():
+				doc = quest_dialogue.doc
+				source = quest_dialogue.source
+				group = quest_dialogue.group
 		if doc == null:
 			doc = _dialogue_doc(source)
 			group = 0
@@ -2688,20 +2685,39 @@ func _npc_dialogue_source(npc_id: int) -> String:
 	if story == null or not story.map.get("info") is Dictionary:
 		return _default_npc_dialogue_source(npc_id)
 	var npcs: Variant = story.map.info.get("npcs", [])
-	if npcs is Array:
-		for npc: Variant in npcs:
-			if npc is Dictionary and int(npc.get("resource_id", -1)) == npc_id:
-				var declared: Variant = npc.get("npc_dialogue", "")
-				if not declared is String:
-					return ""
-				if not declared.is_empty():
-					return declared
-				if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
-					var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
-					return source if source is String else ""
-				return ""
+	if not npcs is Array:
+		return _default_npc_dialogue_source(npc_id)
+	for npc: Variant in npcs:
+		if not npc is Dictionary or int(npc.get("resource_id", -1)) != npc_id:
+			continue
+		var declared: Variant = npc.get("npc_dialogue", "")
+		if not declared is String:
+			return ""
+		if not declared.is_empty():
+			return declared
+		if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
+			var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
+			if source is String:
+				return source
+		return ""
 	# 事件 `Op.NPC_RECORDS`（`progress.extraNpcs`）生成的 NPC 没有地图节点，按 NPC 记录号取默认源。
 	return _default_npc_dialogue_source(npc_id)
+
+
+func _quest_dialogue(npc_id: int, icon: int) -> Dictionary:
+	var log: QuestLog = story.quest_log()
+	var table: QuestTable = _quest_table_resource()
+	var quest_id := -1
+	if log != null and table != null:
+		quest_id = log.offered(table, npc_id, _quest_context())
+	if quest_id < 0:
+		return {}
+	var source := "qst/qst%04d.cht" % quest_id
+	var group := icon - 2
+	var doc: Variant = _dialogue_doc(source)
+	if _dialogue_records(doc, group).is_empty():
+		return {}
+	return {"doc": doc, "source": source, "group": group}
 
 
 func _default_npc_dialogue_source(npc_id: int) -> String:
