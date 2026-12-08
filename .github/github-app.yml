@@ -1,0 +1,3 @@
+scripts:
+  - name: 查看工作区状态
+    command: git status --short --branch
