@@ -2106,7 +2106,9 @@ func _quest_title(quest_id: int, source := QuestSet.QUEST_SOURCE) -> String:
 	if _assets == null:
 		return ""
 	var payload: String = _assets.text_message(source, quest_id)
-	return payload.split("\t")[0].strip_edges() if payload.contains("\t") else payload.strip_edges()
+	if payload.contains("\t"):
+		return payload.split("\t")[0].strip_edges()
+	return payload.strip_edges()
 
 
 ## 入账：金钱／经验／属性进度由 `QuestReward.apply()` 写，道具走 `Story` 的背包规则。
@@ -2247,8 +2249,9 @@ func _apply_pending_warp() -> void:
 	_pending_warp = {}
 	if story == null:
 		return
-	var loaded: Variant = _resources.call("load_map", target) \
-		if _resources.has_method("load_map") else null
+	var loaded: Variant = null
+	if _resources.has_method("load_map"):
+		loaded = _resources.call("load_map", target)
 	if loaded is Resource:
 		loaded = loaded.get_meta("payload", null)
 	if loaded is Dictionary:
@@ -2340,8 +2343,9 @@ func _open_warp_world() -> bool:
 			not _pending_warp.is_empty() or battle_view != null or \
 			not _encounter.is_empty() or false:
 		return false
-	var data: Variant = _assets.call("load_world_map") \
-		if _assets.has_method("load_world_map") else null
+	var data: Variant = null
+	if _assets.has_method("load_world_map"):
+		data = _assets.call("load_world_map")
 	if data == null:
 		push_error("世界地图节点表缺失；未打开飞艇世界地图。")
 		_refresh()
@@ -2621,8 +2625,9 @@ func _close_guild_quest() -> void:
 func _open_guild_challenge() -> bool:
 	if story == null or _assets == null or guild_challenge_view != null:
 		return false
-	var catalog: Variant = _resources.call("load_gameplay") if _resources != null and \
-		_resources.has_method("load_gameplay") else null
+	var catalog: Variant = null
+	if _resources != null and _resources.has_method("load_gameplay"):
+		catalog = _resources.call("load_gameplay")
 	if catalog == null:
 		push_error("游戏数值表缺失；无法读取公会战对手。")
 		return false
@@ -2658,8 +2663,9 @@ func _close_guild_challenge() -> void:
 func _start_guild_challenge(constructors: Array) -> void:
 	if story == null or _assets == null or not _encounter.is_empty() or battle_view != null:
 		return
-	var catalog: Variant = _resources.call("load_gameplay") if _resources != null and \
-		_resources.has_method("load_gameplay") else null
+	var catalog: Variant = null
+	if _resources != null and _resources.has_method("load_gameplay"):
+		catalog = _resources.call("load_gameplay")
 	if catalog == null:
 		push_error("游戏数值表缺失；无法组建公会战。")
 		return
@@ -2881,8 +2887,9 @@ func _extinguish_map_object(tile: Vector2i) -> bool:
 func _start_map_harvest(hero: Dictionary, tile: Vector2i, facing: Vector2i, kind: int, from_action: int) -> bool:
 	if not _harvest.is_empty():
 		return true
-	var action := FieldAction.Hero.MINE_ORE \
-		if kind == MapItemInteraction.Kind.ORE else FieldAction.Hero.SHAKE_TREE
+	var action := FieldAction.Hero.SHAKE_TREE
+	if kind == MapItemInteraction.Kind.ORE:
+		action = FieldAction.Hero.MINE_ORE
 	_harvest = {"kind": kind, "tile": tile, "facing": facing, "action": action,
 		"from_action": from_action, "play": 0, "hit": false}
 	hero.action = action
@@ -2906,8 +2913,9 @@ func _tick_map_harvest() -> void:
 		return
 	if bool(_harvest["hit"]):
 		return
-	var hit_frame := MapItemInteraction.MINE_HIT_FRAME \
-		if int(_harvest.kind) == MapItemInteraction.Kind.ORE else MapItemInteraction.SHAKE_HIT_FRAME
+	var hit_frame := MapItemInteraction.SHAKE_HIT_FRAME
+	if int(_harvest.kind) == MapItemInteraction.Kind.ORE:
+		hit_frame = MapItemInteraction.MINE_HIT_FRAME
 	if _actors.hero_frame() < hit_frame:
 		return
 	_harvest["hit"] = true
@@ -2919,8 +2927,10 @@ func _map_harvest_hit(second: bool) -> void:
 	var tile: Vector2i = _harvest["tile"]
 	var facing: Vector2i = _harvest["facing"]
 	var kind := int(_harvest["kind"])
-	effect_requested.emit(MapItemInteraction.HarvestSound.MINE if kind == MapItemInteraction.Kind.ORE \
-		else MapItemInteraction.HarvestSound.TREE)
+	var sound := MapItemInteraction.HarvestSound.TREE
+	if kind == MapItemInteraction.Kind.ORE:
+		sound = MapItemInteraction.HarvestSound.MINE
+	effect_requested.emit(sound)
 	if kind == MapItemInteraction.Kind.ORE:
 		_actors.react_at(tile, MapItemInteraction.ORE_FRAME,
 			MapItemInteraction.reaction_action(facing))
@@ -2968,8 +2978,9 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		return false
 	var map_id := int(story.map.get("id", -1))
 	var catalog: Node = get_node_or_null("/root/AssetCatalog")
-	var world: Variant = catalog.call("load_world_map") \
-		if catalog != null and catalog.has_method("load_world_map") else null
+	var world: Variant = null
+	if catalog != null and catalog.has_method("load_world_map"):
+		world = catalog.call("load_world_map")
 	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层。
 	var interior: bool = world != null and WorldMapRules.interior(world, map_id)
 	if StoryRuntime.is_island_map(map_id):
@@ -2984,7 +2995,9 @@ func _open_map_chest(tile: Vector2i) -> bool:
 		push_error("宝箱物件帧切换失败；未猜测替代绘制。")
 		_refresh()
 		return true
-	note = "" if result.get("added", false) else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
+	note = ""
+	if not result.get("added", false):
+		note = _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
 	_save_from_event()
 	_refresh()
 	return true
@@ -3022,7 +3035,9 @@ func finish_island_box(map_id: int, tile: Vector2i, item: Dictionary, added: boo
 	if not result.get("ok", false) or result.get("added") != added or not _actors.open_box_at(tile):
 		push_error("宝箱回执已落盘，但野外结算与预演不一致。")
 		return false
-	note = "" if added else _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
+	note = ""
+	if not added:
+		note = _assets.text_message(Msg.SOURCE, Msg.Id.BOX_EMPTY)
 	_refresh()
 	return true
 
