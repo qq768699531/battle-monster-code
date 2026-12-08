@@ -56,7 +56,10 @@ def main():
                 if len(hits) == 1:
                     rewritten[0] += 1
                     return "res://" + hits[0]
-                unmapped.setdefault(path, ("ambiguous" if hits else "missing", len(hits)))
+                reason = "missing"
+                if hits:
+                    reason = "ambiguous"
+                unmapped.setdefault(path, (reason, len(hits)))
                 return path
         if os.path.exists(os.path.join(new_root, body.replace("/", os.sep))):
             return path
@@ -84,7 +87,9 @@ def main():
     print(f"tests copied={copied} refs rewritten={rewritten[0]} apply={args.apply}")
     print(f"unmapped={len(unmapped)}")
     for path, (why, count) in sorted(unmapped.items()):
-        suffix = f" x{count}" if why == "ambiguous" else ""
+        suffix = ""
+        if why == "ambiguous":
+            suffix = f" x{count}"
         print(f"  {path} -> {why}{suffix}")
 
     if args.apply:
