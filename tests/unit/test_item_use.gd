@@ -203,8 +203,11 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	page._accept(1)
 	assert_eq(progress.inventory["7008"], 1, "关窗期间重复确认不会再次丢弃")
 	var selected_index: int = menu.selected_item_index
-	menu._pages.items._on_item_focused(0 if selected_index != 0 else 1)
-	menu._pages.items._on_item_activated(0 if selected_index != 0 else 1)
+	var other_index := 0
+	if selected_index == 0:
+		other_index = 1
+	menu._pages.items._on_item_focused(other_index)
+	menu._pages.items._on_item_activated(other_index)
 	menu.press("Enter")
 	assert_true(menu.item_discard_open, "关窗动画期间仍锁定丢弃状态")
 	assert_eq(menu.selected_item_index, selected_index, "关窗时不能穿透操作物品栏")
@@ -242,11 +245,15 @@ func test_level_supplements_catalog_and_replay() -> void:
 		assert_not_null(AssetCatalog.item_icon(catalog.item(id).icon), "新增图标可加载")
 		assert_eq(AssetCatalog.item_icon(catalog.item(id).icon).get_size(),
 			AssetCatalog.item_icon(catalog.item(7018).icon).get_size(), "与原爱之补充的消息图标尺寸一致")
+		var expected_name := "紫色爱之补充"
+		var expected_explanation := "选择一只精灵，获得升至下一等级所需的经验值。"
+		if id == 7024:
+			expected_name = "橙色爱之补充"
+			expected_explanation = "主人公获得升至下一等级所需的经验值。"
 		assert_eq(AssetCatalog.text_message("common/item_basic.dat", catalog.item(id).name_record),
-			"橙色爱之补充" if id == 7024 else "紫色爱之补充", "道具显示名称可解析")
+			expected_name, "道具显示名称可解析")
 		assert_eq(Menu.native_item_explanation(Menu.item_row(catalog.item(id)), Callable()),
-			"主人公获得升至下一等级所需的经验值。" if id == 7024 else \
-			"选择一只精灵，获得升至下一等级所需的经验值。", "说明表明获得升级所需经验")
+			expected_explanation, "说明表明获得升级所需经验")
 		assert_true(offers.any(func(offer: Dictionary) -> bool:
 			return offer.id == id and offer.cash_price == 1000), "NET 货架出售该道具")
 	var hero_before: Dictionary = live.duplicate(true)
@@ -315,14 +322,9 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 			assert_true(color.r < 0.2 and color.g > 0.7 and color.b > 0.7, "青色图标")
 		else:
 			assert_true(color.b > 0.7 and color.r < 0.3 and color.g < 0.6, "蓝色图标")
-		var same_alpha := true
-		for y in range(original.get_height()):
-			for x in range(original.get_width()):
-				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
-					same_alpha = false
-		assert_true(same_alpha, "图标轮廓与原补充剂一致")
+		assert_true(_same_alpha(icon, original), "图标轮廓与原补充剂一致")
 		var before: Dictionary = progress.duplicate(true)
-		var target := 0 if id == 7027 else -1
+		var target := _supplement_target(id)
 		assert_true(Menu.use_item(progress, catalog, id, target).consumed)
 		assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
 			{"kind": "use", "item_id": id, "member": target}), progress, "效果必须可重放")
@@ -344,7 +346,7 @@ func test_growth_supplements_reject_unavailable_and_capped_targets() -> void:
 	progress.parameter.development.growth[2] = 99
 	var before: Dictionary = progress.duplicate(true)
 	for id in [7026, 7027, 7028]:
-		var target := 0 if id == 7027 else -1
+		var target := _supplement_target(id)
 		assert_false(Menu.use_item(progress, catalog, id, target).ok, "达到上限不可使用")
 	assert_eq(progress, before, "达到上限不消耗道具或改变进度")
 	progress.parameter.preferredMastery = -1
@@ -369,7 +371,7 @@ func test_growth_supplements_reach_the_last_level() -> void:
 	assert_false(Menu.use_item(progress, catalog, 7028, 0).ok, "蓝色不能用于精灵")
 	assert_eq(progress, before, "错误目标不消耗道具")
 	for id in [7026, 7027, 7028]:
-		assert_true(Menu.use_item(progress, catalog, id, 0 if id == 7027 else -1).consumed)
+		assert_true(Menu.use_item(progress, catalog, id, _supplement_target(id)).consumed)
 	assert_eq([progress.guildCode, progress.monsters[0].brainCurrent,
 		progress.parameter.development.growth[2], progress.parameter.development.masteryExperience[2]],
 		[1, 99, 99, 0], "可以提升到各自的最高等级")
@@ -773,12 +775,21 @@ func test_level_icons_match_original_item_shape() -> void:
 	for id in [7024, 7025]:
 		var icon: Image = AssetCatalog.item_icon(catalog.item(id).icon).get_image()
 		assert_eq(icon.get_size(), original.get_size(), "与原道具图标尺寸一致")
-		var same_alpha := true
-		for y in range(original.get_height()):
-			for x in range(original.get_width()):
-				if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
-					same_alpha = false
-		assert_true(same_alpha, "与原道具图标的透明轮廓一致")
+		assert_true(_same_alpha(icon, original), "与原道具图标的透明轮廓一致")
+
+
+func _same_alpha(icon: Image, original: Image) -> bool:
+	for y in range(original.get_height()):
+		for x in range(original.get_width()):
+			if icon.get_pixel(x, y).a != original.get_pixel(x, y).a:
+				return false
+	return true
+
+
+func _supplement_target(id: int) -> int:
+	if id == 7027:
+		return 0
+	return -1
 
 
 func test_green_supplement_icon_is_green() -> void:
