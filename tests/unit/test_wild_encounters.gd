@@ -84,6 +84,15 @@ func test_wild_skill_rarity_boundaries() -> void:
 		assert_true(rolls.is_empty())
 
 
+func test_wild_skill_table_validation_rejects_invalid_ids() -> void:
+	var tables := WildSkillTables.new()
+	tables.books = [[[0], [1], [2]], [[0], [1], [2]], [[0], [1], [2]], [[0], [1], [2]]]
+	assert_eq(tables.validation_error(), "")
+	for invalid: Variant in [-1, ItemKind.ID_SCALE, "1"]:
+		tables.books[3][2] = [invalid]
+		assert_eq(tables.validation_error(), "野怪技能编号无效")
+
+
 ## 原生 `Map_mifLOAD` 的动态池（97–121 号图）：按玩家等级取权重行，
 ## 每一档稀有度随机取一只该稀有度的物种。
 func test_dynamic_level_boundaries_without_battle() -> void:

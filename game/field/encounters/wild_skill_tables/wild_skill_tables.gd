@@ -13,7 +13,13 @@ func validation_error() -> String:
 		for row: Variant in grade:
 			if not row is Array or row.is_empty():
 				return "野怪技能表为空"
-			for value: Variant in row:
-				if not value is int or value < 0 or value >= ItemKind.ID_SCALE:
-					return "野怪技能编号无效"
+			if not _valid_skill_ids(row):
+				return "野怪技能编号无效"
 	return ""
+
+
+func _valid_skill_ids(row: Array) -> bool:
+	for value: Variant in row:
+		if not value is int or value < 0 or value >= ItemKind.ID_SCALE:
+			return false
+	return true
