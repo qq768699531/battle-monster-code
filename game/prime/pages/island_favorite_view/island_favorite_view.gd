@@ -107,8 +107,12 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var first := _first_row(entries.size(), selected)
 	for index in range(count):
 		var row := index + first
-		var region := UI._region(TouchCode.Key.OK if row == selected else
-			(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN),
+		var key: int = TouchCode.Pad.DOWN
+		if row == selected:
+			key = TouchCode.Key.OK
+		elif row < selected:
+			key = TouchCode.Pad.UP
+		var region := UI._region(key,
 			Rect2i(geometry().panel.position + row_rect(index).position, ROW_SIZE))
 		region.repeats = maxi(1, absi(row - selected))
 		result.append(region)
