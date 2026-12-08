@@ -176,18 +176,23 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	goal_text = quest_goal(segments[2], counted())
 	# `Qst_chtINIT`：`Qst_stdFind(quest_id)` 命中时 `quest_lookup_state = 1`（页脚只有
 	# 世界地图），否则 = 2（多一项「接受」）。
-	_page_count = PAGE_COUNT_MAP_ONLY if _log.is_active(id) else PAGE_COUNT_WITH_ACTION
+	_page_count = PAGE_COUNT_WITH_ACTION
+	if _log.is_active(id):
+		_page_count = PAGE_COUNT_MAP_ONLY
 	_reset_confirm()
 	$WorldMap.hide()
-	window.set_title(assets.text_message(Msg.SOURCE,
-		Msg.Id.QUEST_GUILD_DETAIL_TITLE if quest_context == QuestLog.CONTEXT_GUILD
-		else Msg.Id.QUEST_SIDE_DETAIL_TITLE))
+	var title := Msg.Id.QUEST_SIDE_DETAIL_TITLE
+	if quest_context == QuestLog.CONTEXT_GUILD:
+		title = Msg.Id.QUEST_GUILD_DETAIL_TITLE
+	window.set_title(assets.text_message(Msg.SOURCE, title))
 	guild_quest_type.visible = quest_context == QuestLog.CONTEXT_GUILD
 	side_quest_type.visible = quest_context == QuestLog.CONTEXT_NPC
 	# `Menu_Quest_DrawDetail` 的页脚正文：左项固定 msg 191，右项按 `Qst_stdFind` 取 193／192。
 	%MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
-	%ActionButton/Caption.text = assets.text_message(Msg.SOURCE,
-		Msg.Id.QUEST_ABANDON if _log.is_active(id) else Msg.Id.QUEST_ACCEPT)
+	var action := Msg.Id.QUEST_ACCEPT
+	if _log.is_active(id):
+		action = Msg.Id.QUEST_ABANDON
+	%ActionButton/Caption.text = assets.text_message(Msg.SOURCE, action)
 	_render_pages()
 	_render()
 	show()
@@ -254,7 +259,9 @@ func handle_key(key: String) -> bool:
 ## 第 `index` 段正文（超出实际段数返回空串）。`0` 标题、`1` 说明、`2` 目标、`3` 关联地域号、
 ## `4` 目标地域号（`QuestMark` 的两个标记页）、`5` 地域名；`qstlist.fxt` 里有 5 段的记录（如 30 号）。
 func segment(index: int) -> String:
-	return segments[index] if index >= 0 and index < segments.size() else ""
+	if index >= 0 and index < segments.size():
+		return segments[index]
+	return ""
 
 
 ## 目标行里显示的当前进度（原生：`goal_kind` 0 读槽里的 `progress_value`，1／2 现场清点背包）。
@@ -321,8 +328,9 @@ func _open_map() -> void:
 		notice_id = Msg.Id.QUEST_NO_INFO
 		_notice = _assets.text_message(Msg.SOURCE, Msg.Id.QUEST_NO_INFO)
 		return
-	var data: Variant = _assets.call("load_world_map") \
-		if _assets.has_method("load_world_map") else null
+	var data: Variant = null
+	if _assets.has_method("load_world_map"):
+		data = _assets.call("load_world_map")
 	if data == null:
 		_notice = "世界地图节点表缺失；未打开世界地图。"
 		return
@@ -424,7 +432,9 @@ func closing_confirm() -> bool:
 func _on_confirm_choice(accepted: bool) -> void:
 	if _layer != LAYER_CONFIRM:
 		return
-	_choice = CHOICE_YES if accepted else CHOICE_NO
+	_choice = CHOICE_NO
+	if accepted:
+		_choice = CHOICE_YES
 	_resolve_confirm(accepted)
 
 ## `Qst_chtKeyPress` 子状态 2 的 `-5`：选「否」退回详情，选「是」先 `Qst_stdEmpty`

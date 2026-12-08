@@ -37,7 +37,25 @@ class QuestIconField extends FixtureField:
 
 	func _quest_icon_code(npc_id: int, _step: Dictionary) -> int:
 		queried.append(npc_id)
-		return 4 if npc_id == 10 else -1
+		if npc_id == 10:
+			return 4
+		return -1
+
+
+func test_detail_uses_active_quest_state_and_segments() -> void:
+	var story := Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	story.progress["guildCode"] = 97
+	var table: QuestTable = AssetCatalog.load_quest_table()
+	var detail: QuestDetail = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
+	add_child_autofree(detail)
+	assert_true(detail.present(AssetCatalog, table, story.quest_log(), 0, QuestLog.CONTEXT_GUILD))
+	assert_eq(detail._page_count, detail.PAGE_COUNT_WITH_ACTION)
+	assert_eq(detail.segment(-1), "")
+	assert_eq(detail.segment(0), detail.segments[0])
+	assert_true(story.quest_log().accept(table, 0, QuestLog.CONTEXT_GUILD))
+	assert_true(detail.present(AssetCatalog, table, story.quest_log(), 0, QuestLog.CONTEXT_GUILD))
+	assert_eq(detail._page_count, detail.PAGE_COUNT_MAP_ONLY)
+	story.dispose()
 
 
 func test_quest_icons_only_query_present_actors() -> void:
