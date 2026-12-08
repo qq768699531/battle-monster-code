@@ -69,7 +69,10 @@ func _render_party_equipment() -> void:
 		var index := _first_index + slot
 		var cell := $Window/Content/BodyClip/Body/Grid.get_child(slot) as ItemCell
 		var is_selected: bool = index == host.selected_equipment_index
-		var frame: Texture2D = host._party_frames[1 if is_selected else 0]
+		var frame_index := 0
+		if is_selected:
+			frame_index = 1
+		var frame: Texture2D = host._party_frames[frame_index]
 		var icon: Texture2D = null
 		var grade: Variant = null
 		var quantity := 0
@@ -83,8 +86,9 @@ func _render_party_equipment() -> void:
 				grade = host._native_grade_color(grade_index, false)
 			quantity = int(item.quantity)
 		cell.present_cell(icon, frame, is_selected, grade, quantity)
-	var selected: Dictionary = rows[host.selected_equipment_index] \
-		if host.selected_equipment_index < rows.size() else {}
+	var selected: Dictionary = {}
+	if host.selected_equipment_index < rows.size():
+		selected = rows[host.selected_equipment_index]
 	$Window/Content/BodyClip/Body/DetailFrame.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
 	host._pages.items._update_scrollbar($Window/Content/BodyClip/Body/Scrollbar, selected_row, capacity / 6)
