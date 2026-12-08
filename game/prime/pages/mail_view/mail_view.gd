@@ -230,12 +230,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		var first := int(paint.get("mail_first", 0))
 		for index in entries.size():
 			var row := first + index
-			var key: int = TouchCode.Pad.DOWN
-			if row == selected:
-				key = TouchCode.Key.OK
-			elif row < selected:
-				key = TouchCode.Pad.UP
-			var region := UI._region(key, layout.inbox_rows[index])
+			var region := UI._region(UI.selection_key(row, selected), layout.inbox_rows[index])
 			region.repeats = maxi(1, absi(row - selected))
 			regions.append(region)
 		if not entries.is_empty():
