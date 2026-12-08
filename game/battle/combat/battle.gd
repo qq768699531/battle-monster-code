@@ -1592,14 +1592,19 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
 	_delay(balls[actor])
 	var caught := _roll(1000) < 10 * rating
-	var record := capture_record(target) if caught else {}
+	var record := {}
+	if caught:
+		record = capture_record(target)
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
 	if caught:
 		target["hp"] = 0
 		target["sp"] = 0
 		_captured_enemies[target_index] = target
 		balls[target_index] = {}
-	log.append("%d 捕获%s" % [int(balls[actor]["species"]), "成功" if caught else "失败"])
+	var outcome := "失败"
+	if caught:
+		outcome = "成功"
+	log.append("%d 捕获%s" % [int(balls[actor]["species"]), outcome])
 	turns += 1
 	select_actor()
 	return {"ok": true, "caught": caught, "steps": steps,
@@ -1614,7 +1619,9 @@ func capture_timeline(target_index: int, caught: bool) -> Array[Dictionary]:
 	var hide_end := CAPTURE_HIDE_FRAMES
 	var wait_end := hide_end + CAPTURE_WAIT_FRAMES
 	var throw_end := wait_end + CAPTURE_THROW_FRAMES
-	var total := throw_end + (CAPTURE_SUCCESS_FRAMES if caught else CAPTURE_FAILURE_FRAMES)
+	var total := throw_end + CAPTURE_FAILURE_FRAMES
+	if caught:
+		total = throw_end + CAPTURE_SUCCESS_FRAMES
 	for frame in total:
 		var stage := CaptureStage.RESULT
 		var stage_frame := frame - throw_end
@@ -1632,7 +1639,9 @@ func capture_timeline(target_index: int, caught: bool) -> Array[Dictionary]:
 		var capture := {"stage": stage, "frame": stage_frame, "target": target_index,
 			"caught": caught}
 		if stage == CaptureStage.RESULT and stage_frame == 0:
-			capture["effect"] = CAPTURE_EFFECT if caught else CAPTURE_EFFECT_FAIL
+			capture["effect"] = CAPTURE_EFFECT_FAIL
+			if caught:
+				capture["effect"] = CAPTURE_EFFECT
 		steps.append({"actor": actor, "action": AniAction.Clip.IDLE, "frame": 0,
 			"hits": [], "capture": capture})
 	return steps
@@ -1670,7 +1679,9 @@ func _frame_count_error(species: int, action_index: int) -> String:
 static func dash_offset(direction: int, step: int, dash: int, addend: int) -> float:
 	if dash <= 0:
 		return 0.0
-	var sign := -1 if direction == BattleSide.Code.PLAYER else 1
+	var sign := 1
+	if direction == BattleSide.Code.PLAYER:
+		sign = -1
 	return float(sign * dash * (step + addend))
 
 
@@ -1726,7 +1737,9 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 		if step >= int(clone["frames"]):
 			continue
 		var dash := dash_offset(direction, step, int(clone["dash"]), int(clone["dash_addend"]))
-		var clone_targets_for_clone: Array = clone_targets if bool(clone["all"]) else [action_target]
+		var clone_targets_for_clone: Array = [action_target]
+		if bool(clone["all"]):
+			clone_targets_for_clone = clone_targets
 		if bool(clone.get("skip_first", false)):
 			clone_targets_for_clone = clone_targets_for_clone.slice(1)
 		for clone_target: int in clone_targets_for_clone:
@@ -1933,10 +1946,17 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 	var pool: Dictionary = context.pool
 	var healing_pool: Dictionary = context.healing_pool
 	for hit: Dictionary in pending_hits:
-		var recorded_skill_code := BattleActionProfile.skill_code(hit) if skill else 0
-		var skill_code: int = context.status_code if recorded_skill_code == \
-			BattleActionProfile.SKILL_CODE_UNRECORDED else recorded_skill_code
-		var hit_targets: Array = context.candidates if bool(hit["all"]) else [int(context.target)]
+		var recorded_skill_code := 0
+		if skill:
+			recorded_skill_code = BattleActionProfile.skill_code(hit)
+		var skill_code := recorded_skill_code
+		if recorded_skill_code == BattleActionProfile.SKILL_CODE_UNRECORDED:
+			skill_code = int(context.status_code)
+		var hit_targets: Array
+		if bool(hit["all"]):
+			hit_targets = context.candidates
+		else:
+			hit_targets = [int(context.target)]
 		for hit_target: int in hit_targets:
 			var resolved: Array = []
 			var succeeded := false
@@ -1980,7 +2000,11 @@ func finish_deferred_action() -> void:
 
 
 func _finish_action(actor_index: int, action: String) -> void:
-	log.append("%d %s" % [int(balls[actor_index]["species"]),
-		"攻击" if action == "attack" else "技能" if action == "skill" else "防御"])
+	var label := "防御"
+	if action == "attack":
+		label = "攻击"
+	elif action == "skill":
+		label = "技能"
+	log.append("%d %s" % [int(balls[actor_index]["species"]), label])
 	turns += 1
 	select_actor()
