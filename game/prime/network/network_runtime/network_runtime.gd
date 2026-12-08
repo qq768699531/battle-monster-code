@@ -59,13 +59,18 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 		push_error("Local service response arrived outside a pending network action.")
 		return
 	network_request_pending = false
+	if not payload is Dictionary:
+		push_error("Invalid local service response: operation=%s status=%d payload=%s" %
+			[operation, status, str(payload)])
+		status = 0
+		payload = {"error": "invalid_response", "message": "服务器响应格式无效。"}
 	if operation in ["mail-list", "mail-present", "mail-send", "mail-claim", "mail-delete"]:
-		mail_runtime.complete(context, operation, status, payload if payload is Dictionary else {})
+		mail_runtime.complete(context, operation, status, payload)
 		context._clear_input()
 		return
 	if network_entry_request:
 		network_entry_request = false
-		var timestamp: Variant = payload.get("server_time") if payload is Dictionary else null
+		var timestamp: Variant = payload.get("server_time")
 		if status == 200 and (timestamp is int or timestamp is float) and \
 				timestamp == int(timestamp) and timestamp > 0 and timestamp <= 2147483647:
 			network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
@@ -76,9 +81,11 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 			network_result.clear()
 			context.window_state = 1
 		else:
+			var message := "服务器时间响应无效。"
+			if status != 200:
+				message = str(payload.get("message", "网络连接失败。"))
 			show_result(context, {"entry_error": true, "operation": operation, "status": status,
-				"payload": {"message": str(payload.get("message", "网络连接失败。")) \
-					if payload is Dictionary and status != 200 else "服务器时间响应无效。"}})
+				"payload": {"message": message}})
 		context._clear_input()
 		return
 	# 未知岛四个页面自带状态机：回包自己去落位，不走下面这扇通用详情窗
@@ -86,16 +93,14 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 	if IslandRuntime.handles(operation):
 		network_detail = false
 		network_result = {}
-		context.island_runtime.complete(context, operation, status,
-			payload if payload is Dictionary else {})
+		context.island_runtime.complete(context, operation, status, payload)
 		context._clear_input()
 		return
 	# 精灵市场六页同一套：请求与回包都归 `market_runtime`，宿主只转发。
 	if MarketRuntime.handles(operation) and not (network_detail and operation == "market-buy"):
 		network_detail = false
 		network_result = {}
-		context.market_runtime.complete(context, operation, status,
-			payload if payload is Dictionary else {})
+		context.market_runtime.complete(context, operation, status, payload)
 		context._clear_input()
 		return
 	if operation in ["battle-friend-add", "battle-friend-delete"] and status in [200, 201]:
@@ -118,7 +123,7 @@ func complete_network_request(context: RefCounted, operation: String, status: in
 	var result := {
 		"operation": operation,
 		"status": status,
-		"payload": payload if payload is Dictionary else {},
+		"payload": payload,
 	}
 	if operation == "battle-records" and status == 200:
 		if context.network_battle_zone:
@@ -151,28 +156,30 @@ func _show_result(context: RefCounted, result: Dictionary, before_show: Callable
 func _network_action_for_result(operation: String, payload: Dictionary) -> Dictionary:
 	if operation == "mail":
 		var messages: Variant = payload.get("messages", [])
-		if messages is Array:
-			for message in messages:
-				if message is Dictionary and not message.get("claimed", false) and \
-						message.get("id") is String:
-					return {"kind": "claim-mail", "id": message.id}
+		if not messages is Array:
+			return {}
+		for message in messages:
+			if message is Dictionary and not message.get("claimed", false) and \
+					message.get("id") is String:
+				return {"kind": "claim-mail", "id": message.id}
 	elif operation == "market":
 		var listings: Variant = payload.get("listings", [])
-		if listings is Array:
-			for listing in listings:
-				if not listing is Dictionary or listing.get("status") != "active" or \
-						not listing.get("id") is String:
-					continue
-				var raw_price: Variant = listing.get("price")
-				var price := -1
-				if raw_price is int:
-					price = raw_price
-				elif raw_price is float and is_finite(raw_price) and floor(raw_price) == raw_price \
-						and raw_price <= 1_000_000:
-					price = int(raw_price)
-				if price > 0:
-					return {"kind": "market-buy", "id": listing.id,
-						"seller": str(listing.get("seller", "")), "price": price}
+		if not listings is Array:
+			return {}
+		for listing in listings:
+			if not listing is Dictionary or listing.get("status") != "active" or \
+					not listing.get("id") is String:
+				continue
+			var raw_price: Variant = listing.get("price")
+			var price := -1
+			if raw_price is int:
+				price = raw_price
+			elif raw_price is float and is_finite(raw_price) and floor(raw_price) == raw_price \
+					and raw_price <= 1_000_000:
+				price = int(raw_price)
+			if price > 0:
+				return {"kind": "market-buy", "id": listing.id,
+					"seller": str(listing.get("seller", "")), "price": price}
 	return {}
 
 
@@ -308,7 +315,10 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 			context.window_state = 1
 			context._clear_input()
 	elif key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-		network_selected = posmod(network_selected + (3 if key == TouchCode.Pad.UP else 1), 4)
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = 3
+		network_selected = posmod(network_selected + step, 4)
 	elif key == TouchCode.Key.OK:
 		if network_selected == 1:
 			context.market_runtime.open_market(context)

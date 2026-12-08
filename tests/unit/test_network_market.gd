@@ -89,6 +89,17 @@ func test_menu_moves_between_the_three_entries() -> void:
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "对应自己的挂单列表")
 
 
+func test_invalid_market_response_reports_failure() -> void:
+	var context := _context(_progress([]))
+	context.scene = Context.NETWORK
+	context.network_request_pending = true
+	context.market_runtime.waiting = true
+	context.network_runtime.complete_network_request(context, "market-prices", 200, "malformed")
+	assert_push_error("Invalid local service response: operation=market-prices status=200 payload=malformed")
+	assert_false(context.market_runtime.waiting)
+	assert_eq(context.market_runtime.pending_error.get("message"), "服务器响应格式无效。")
+
+
 func test_detail_purchase_uses_market_buy_and_keeps_detail_response_route() -> void:
 	for status in [200, 409]:
 		var context: RefCounted = Context.new()
