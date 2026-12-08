@@ -77,7 +77,10 @@ class BattleRoutes:
         # Types 5, 6, 8 and 9 share the native ranked-result group.
         group = BATTLE_MODE_GROUPS.get(mode)
         if group is not None and result in ("win", "loss"):
-            counts[group]["wins" if result == "win" else "losses"] += 1
+            count_key = "losses"
+            if result == "win":
+                count_key = "wins"
+            counts[group][count_key] += 1
 
     @classmethod
     def _record_battle(cls, user: dict[str, Any], result: str, mode: str, opponent: str = "") -> None:
@@ -190,13 +193,16 @@ class BattleRoutes:
                 if mode not in ("quick", "ranked", "friendly", "challenge", "rematch") or \
                         not isinstance(opponent_name, str) or opponent_name == username:
                     raise ServiceError(400, "invalid_encounter", "Invalid mode or opponent.")
+                if encounter is not None and \
+                        (encounter["mode"] != mode or encounter["opponent"] != opponent_name):
+                    raise ServiceError(409, "encounter_conflict",
+                                       "Encounter identifier already used.")
                 if encounter is not None:
-                    if encounter["mode"] != mode or encounter["opponent"] != opponent_name:
-                        raise ServiceError(409, "encounter_conflict",
-                                           "Encounter identifier already used.")
                     return 200, receipt(encounter)
                 opponent = self.state["users"].get(opponent_name)
-                team = opponent["battle"].get("team") if opponent is not None else None
+                team = None
+                if opponent is not None:
+                    team = opponent["battle"].get("team")
                 own_team = user["battle"].get("team")
                 if not isinstance(own_team, list) or not own_team or \
                         not isinstance(team, list) or not team or \
@@ -220,9 +226,9 @@ class BattleRoutes:
                 result = body.get("result")
                 if result not in ("win", "loss", "draw"):
                     raise ServiceError(400, "invalid_result", "Invalid battle result.")
+                if encounter["status"] == "complete" and encounter["result"] != result:
+                    raise ServiceError(409, "result_conflict", "A different result was recorded.")
                 if encounter["status"] == "complete":
-                    if encounter["result"] != result:
-                        raise ServiceError(409, "result_conflict", "A different result was recorded.")
                     return 200, receipt(encounter)
                 if encounter["status"] != "active":
                     raise ServiceError(409, "invalid_encounter", "Stored encounter is invalid.")
@@ -275,13 +281,18 @@ class BattleRoutes:
                     raise ServiceError(404, "opponent_missing", "A different local account is required.")
             else:
                 opponents = [name for name in self.state["users"] if name != username]
-                opponent = sorted(opponents, key=str.casefold)[0] if opponents else None
-            match = {
-                "id": secrets.token_hex(8), "mode": mode, "players": [username, opponent]
-                if opponent else [username],
-                "status": "ready" if opponent else "waiting",
-                "created_at": _now(), "results": {},
-            }
+                opponent = None
+                if opponents:
+                    opponent = sorted(opponents, key=str.casefold)[0]
+            match = {"id": secrets.token_hex(8), "mode": mode}
+            match["players"] = [username]
+            if opponent:
+                match["players"].append(opponent)
+            match["status"] = "waiting"
+            if opponent:
+                match["status"] = "ready"
+            match["created_at"] = _now()
+            match["results"] = {}
             self.state["matches"].append(match)
             self._persist()
             return 201, {"match": match, "simulation": True}
