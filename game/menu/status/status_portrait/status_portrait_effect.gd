@@ -12,5 +12,8 @@ func _ready() -> void:
 		return
 	# 「停在首帧」用 `speed_scale = 0`，不能用 `pause()`：暂停发生在首次推进之前，
 	# 动画一帧都没应用，节点会停在 tscn 里的默认值（双层 + 加色混合，画成一团亮斑）。
-	_player.speed_scale = 0.0 if paused else 1.0
+	if paused:
+		_player.speed_scale = 0.0
+	else:
+		_player.speed_scale = 1.0
 	_player.play(animation)

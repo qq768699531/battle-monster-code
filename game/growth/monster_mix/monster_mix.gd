@@ -41,7 +41,9 @@ static func is_stone(item_id: int) -> bool:
 ## `ItemData.selected_enchant_item_0` → 定义号；没选或不是合成石时给
 ## `MonsterMixTable.NO_STONE`。
 static func stone_definition_id(item_id: int) -> int:
-	return ItemKind.index_of(item_id) if is_stone(item_id) else MonsterMixTable.NO_STONE
+	if is_stone(item_id):
+		return ItemKind.index_of(item_id)
+	return MonsterMixTable.NO_STONE
 
 
 ## `Game_Monster_Mix_Proc` 第 223–245 行：成功升一级、失败降一级，都夹在 0–5。

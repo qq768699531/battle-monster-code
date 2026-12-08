@@ -19,7 +19,10 @@ func present(state: int, selected: bool, compact: bool, icon: Texture2D = null,
 	$Unknown.visible = state == State.UNKNOWN
 	icon_view.visible = state == State.LEARNED and icon != null
 	icon_view.texture = icon
-	learned_level = level if state == State.LEARNED else 0
+	if state == State.LEARNED:
+		learned_level = level
+	else:
+		learned_level = 0
 	level_view.visible = learned_level > 0
 	if level_view.visible:
 		level_view.call("present", str(learned_level))

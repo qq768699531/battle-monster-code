@@ -54,8 +54,9 @@ static func zero_points() -> Array[int]:
 ## 该格流派的阈值系数：`Param_expINIT` 的 `preferred_mastery_index == i ? 120 : 130`。
 ## `ExperienceProgress.advance_levels` 按系数逐级扣阈值（系数 × 等级²）。
 static func threshold_factor(preferred_mastery: int, index: int) -> int:
-	return THRESHOLD_FACTOR_PREFERRED if preferred_mastery == index \
-		else THRESHOLD_FACTOR_OTHER
+	if preferred_mastery == index:
+		return THRESHOLD_FACTOR_PREFERRED
+	return THRESHOLD_FACTOR_OTHER
 
 
 ## 该格流派的下一级阈值（原生 `Param_expINIT` 写进 `next_level_threshold`）。
