@@ -31,6 +31,7 @@ const QuestMark = preload("res://game/field/quests/quest_mark/quest_mark.gd")
 @onready var bounds: Control = $Bounds
 @onready var slide: AnimationPlayer = $Slide
 @onready var pulse_player: AnimationPlayer = $Pulse
+@onready var terrain_view: Sprite2D = $Bounds/Terrain
 
 var _warps: Array = []
 var _warp_views: Array[ColorRect] = []
@@ -48,6 +49,7 @@ var _left := false
 			queue_redraw()
 var _has_map := false
 var _positioned := false
+var _terrain_cache: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -57,25 +59,10 @@ func _ready() -> void:
 
 func set_map(map: Dictionary) -> void:
 	var terrain: Dictionary = map.terrain
-	var width: int = int(terrain.width_tiles) * 2
-	var height: int = int(terrain.height_tiles) * 2
-	var pixels := PackedInt32Array()
-	pixels.resize(width * height)
-	if int(map.info.map_group) not in [7, 8, 12]:
-		_fill_walkable_terrain(pixels, terrain, width, height)
-	# JC_grpFillBLUR updates RGB565 in place, from bottom-right to top-left.
-	for y in range(height - 1, -1, -1):
-		for x in range(width - 1, -1, -1):
-			pixels[y * width + x] = _blur_pixel(pixels, x, y, width, height)
-	var image := Image.create(width, height, false, Image.FORMAT_RGB8)
-	for y in range(height):
-		for x in range(width):
-			var pixel := pixels[y * width + x]
-			image.set_pixel(x, y, Color8(((pixel >> 11) & 31) << 3,
-				((pixel >> 5) & 63) << 2, (pixel & 31) << 3))
-	$Bounds/Terrain.texture = ImageTexture.create_from_image(image)
-	$Bounds/Terrain.modulate.a = terrain_opacity
-	bounds.size = image.get_size()
+	var texture := _terrain_texture(terrain, int(map.info.map_group))
+	terrain_view.texture = texture
+	terrain_view.modulate.a = terrain_opacity
+	bounds.size = texture.get_size()
 	_warps = map.info.warps
 	for dot: ColorRect in _warp_views:
 		dot.free()
@@ -95,6 +82,37 @@ func set_map(map: Dictionary) -> void:
 	pulse_player.play(&"pulse")
 	pulse_player.advance(0)
 	pulse_player.active = was_active
+
+
+## 只保留最近两份地形；快照比较保证动态地形修改不会复用旧图。
+func _terrain_texture(terrain: Dictionary, group: int) -> Texture2D:
+	for index in _terrain_cache.size():
+		var entry: Dictionary = _terrain_cache[index]
+		if entry.group == group and entry.terrain == terrain:
+			_terrain_cache.remove_at(index)
+			_terrain_cache.append(entry)
+			return entry.texture
+	var width: int = int(terrain.width_tiles) * 2
+	var height: int = int(terrain.height_tiles) * 2
+	var pixels := PackedInt32Array()
+	pixels.resize(width * height)
+	if group not in [7, 8, 12]:
+		_fill_walkable_terrain(pixels, terrain, width, height)
+	# JC_grpFillBLUR updates RGB565 in place, from bottom-right to top-left.
+	for y in range(height - 1, -1, -1):
+		for x in range(width - 1, -1, -1):
+			pixels[y * width + x] = _blur_pixel(pixels, x, y, width, height)
+	var image := Image.create(width, height, false, Image.FORMAT_RGB8)
+	for y in range(height):
+		for x in range(width):
+			var pixel := pixels[y * width + x]
+			image.set_pixel(x, y, Color8(((pixel >> 11) & 31) << 3,
+				((pixel >> 5) & 63) << 2, (pixel & 31) << 3))
+	var texture := ImageTexture.create_from_image(image)
+	if _terrain_cache.size() == 2:
+		_terrain_cache.pop_front()
+	_terrain_cache.append({"group": group, "terrain": terrain.duplicate(true), "texture": texture})
+	return texture
 
 
 func present(actors: Array, warp_enabled: Dictionary, hero_screen: Vector2) -> void:

@@ -159,6 +159,7 @@ var battle_view: Control
 var _pending_evolutions := 0
 var _deferred_battle_outcome: Dictionary = {}
 var menu_view: Control
+var _cached_menu_view: Control
 var book_view: Control
 var world_map_view: WorldMap
 ## 公会页（原生状态 6／9）：`Field_Guild_List_*`／`Field_Guild_Info_Detail_*`。
@@ -810,7 +811,7 @@ func _encounter_finished() -> void:
 ## 消费 Story 产出的场景效果（Evt_* 指令的结果），逐个落到视图上。
 ## 事件推进后的效果按顺序套用。
 func _apply_map_effect(effect: Dictionary) -> bool:
-	# 换图先取消移动；重置镜头避免缓动期间显示新地图外的黑底。
+	# 换图先取消移动；镜头保留旧位置，继续跟随新地图目标。
 	var switched: bool = _shown_map_id != int(effect.mapId)
 	for id: int in _motions:
 		story.cancel_move(id)
@@ -821,7 +822,6 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 		_clear_walk_input()
 		return false
 	_shown_map_id = int(effect.mapId)
-	_camera.reset()
 	if switched:
 		_map_name_source = MapNameView.Source.WARP
 	_minimap.set_map(effect.map)
@@ -3456,21 +3456,28 @@ func _open_menu() -> void:
 		quest = _resources.call("quest_label", story.progress.quest)
 	if not quest is String:
 		quest = "【事件提示资源缺失或尚未接通；未替换任务文本】"
-	menu_view = MenuScene.instantiate()
-	menu_view.z_index = 250
-	add_child(menu_view)
-	menu_view.close_requested.connect(_close_menu)
-	menu_view.title_requested.connect(_menu_title_requested)
-	menu_view.shared_page_requested.connect(_menu_shared_page_requested)
-	menu_view.save_requested.connect(_menu_save_requested)
-	menu_view.progress_changed.connect(_menu_progress_changed)
-	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
-	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
+	if _cached_menu_view != null:
+		menu_view = _cached_menu_view
+		_cached_menu_view = null
+		menu_view.process_mode = Node.PROCESS_MODE_INHERIT
+		menu_view.prepare_reopen()
+	else:
+		menu_view = MenuScene.instantiate()
+		menu_view.z_index = 250
+		add_child(menu_view)
+		menu_view.close_requested.connect(_close_menu)
+		menu_view.title_requested.connect(_menu_title_requested)
+		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
+		menu_view.save_requested.connect(_menu_save_requested)
+		menu_view.progress_changed.connect(_menu_progress_changed)
+		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
+		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
 	var progress := {}
 	if story != null:
 		progress = story.progress.duplicate(true)
 	menu_view.bind(progress, catalog, quest)
+	menu_view.show()
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
 	if catalog == null:
@@ -3515,8 +3522,12 @@ func _menu_mastery_change_requested() -> void:
 
 func _close_menu() -> void:
 	if menu_view != null:
-		remove_child(menu_view)
-		menu_view.queue_free()
+		if menu_view.can_reuse_after_close():
+			menu_view.process_mode = Node.PROCESS_MODE_DISABLED
+			_cached_menu_view = menu_view
+		else:
+			remove_child(menu_view)
+			menu_view.queue_free()
 		menu_view = null
 	menu_open = false
 	_restore_field_pause()

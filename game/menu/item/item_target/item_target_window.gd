@@ -25,7 +25,6 @@ var _party
 func _ready() -> void:
 	window.set_content($Body)
 	host = get_parent()
-	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE))
 	_party = $Window/Content/Body/Party
 	# 队伍页的 `host` 按父节点取，这里是窗口的 `Content`，改成菜单宿主。
 	_party.host = host
@@ -38,6 +37,7 @@ func _ready() -> void:
 func open_target() -> void:
 	if _opened:
 		return
+	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE))
 	_opened = true
 	show()
 	window.open_window()

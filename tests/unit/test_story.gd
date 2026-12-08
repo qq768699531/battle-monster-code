@@ -952,7 +952,7 @@ func test_failed_camera_completion_stops_field() -> void:
 	field.free()
 
 
-func test_field_camera_prioritizes_actor_and_resets_on_map_change() -> void:
+func test_field_camera_prioritizes_actor_and_supports_explicit_reset() -> void:
 	var camera := FieldCamera.new()
 	var hero := {"x": 20, "y": 20, "direction": FieldAction.Facing.RIGHT}
 	var actor := {"x": 30, "y": 20}
@@ -965,7 +965,7 @@ func test_field_camera_prioritizes_actor_and_resets_on_map_change() -> void:
 	camera.begin_pan(Vector2.ZERO, 8, Story.CameraMode.PAN_FAST)
 	camera.reset()
 	camera.update(Vector2(100, 100), true, null, {}, hero, 0.05)
-	assert_eq(camera.center, Vector2(50, 50), "换图后立即定位并清除旧镜头推进")
+	assert_eq(camera.center, Vector2(50, 50), "显式重置后重新定位并清除旧镜头推进")
 	assert_true(camera.pan.is_empty())
 
 
