@@ -19,8 +19,13 @@ func present() -> void:
 	var index: int = host.selected_party_member_index
 	var member: Dictionary = host.story_progress.monsters[index]
 	var in_party: bool = host.Menu.native_party_order(host.story_progress).has(index)
-	_messages.assign([172 if in_party else 171, 175,
-		174 if member.nativeArguments[3] >= 0 else 173])
+	var party_action := 171
+	if in_party:
+		party_action = 172
+	var equipment_action := 173
+	if member.nativeArguments[3] >= 0:
+		equipment_action = 174
+	_messages.assign([party_action, 175, equipment_action])
 	if not in_party:
 		_messages.append(178)
 	host.selected_party_action = clampi(host.selected_party_action, 0, _messages.size() - 1)
@@ -38,8 +43,10 @@ func handle_key(key: String) -> bool:
 		host.notice = ""
 		host._render_content()
 	elif key in ["ArrowUp", "ArrowDown"]:
-		host.selected_party_action = posmod(host.selected_party_action +
-			(-1 if key == "ArrowUp" else 1), _messages.size())
+		var step := 1
+		if key == "ArrowUp":
+			step = -1
+		host.selected_party_action = posmod(host.selected_party_action + step, _messages.size())
 		host.notice = ""
 		host._render_content()
 	elif key in ["Enter", "Space"]:
