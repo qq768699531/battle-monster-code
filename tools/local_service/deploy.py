@@ -85,14 +85,10 @@ def deploy(config: dict) -> None:
 
 def main() -> int:
     argparse.ArgumentParser(description="Publish the shared API using tools/local_service/.env").parse_args()
-    try:
-        config = load_config()
-        print(f"Deploying API to {config['target']} (SSH {config['ssh_port']}, "
-              f"loopback API {config['port']})", flush=True)
-        deploy(config)
-    except (OSError, ValueError, SyntaxError, subprocess.SubprocessError) as error:
-        print(f"Deployment failed: {error}", file=sys.stderr)
-        return 1
+    config = load_config()
+    print(f"Deploying API to {config['target']} (SSH {config['ssh_port']}, "
+          f"loopback API {config['port']})", flush=True)
+    deploy(config)
     return 0
 
 

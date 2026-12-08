@@ -227,17 +227,15 @@ def deploy(config: dict) -> None:
                     UNIT.unlink()
                     systemctl("daemon-reload")
             except Exception as rollback_error:
-                raise RuntimeError(f"deployment failed: {error}; rollback failed: {rollback_error}") from error
+                raise RuntimeError(
+                    f"deployment failed: {error}; rollback failed: {rollback_error}"
+                ) from rollback_error
             raise RuntimeError(f"deployment failed and code was rolled back: {error}") from error
     print(f"API deployed and healthy on 127.0.0.1:{config['port']}; data preserved.")
 
 
 def main() -> None:
-    try:
-        deploy(json.load(sys.stdin))
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"Remote deployment failed: {error}", file=sys.stderr)
-        sys.exit(1)
+    deploy(json.load(sys.stdin))
 
 
 if __name__ == "__main__":

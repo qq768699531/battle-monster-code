@@ -72,6 +72,19 @@ class LocalServiceTest(unittest.TestCase):
         summary = self.service._island_summary("12345678901", user)
         self.assertEqual((summary["level"], summary["experience"]), (7, [12, 40]))
 
+    def test_invalid_market_query_reports_error(self):
+        token = self.register("invalid-query")
+        status, response = self.request("GET", "/market?page=not-a-number", token=token)
+        self.assertEqual(status, 400)
+        self.assertEqual(response["error"], "invalid_input")
+        self.assertIn("page", response["message"])
+
+    def test_corrupt_password_record_reports_original_error(self):
+        with self.assertRaisesRegex(RuntimeError, "Stored password record") as error:
+            self.service._password_matches("secret", {"salt": "not-hex", "digest": "00"})
+        self.assertIsInstance(error.exception.__cause__, ValueError)
+        self.assertFalse(self.service._password_matches("secret", None))
+
     def test_unexpected_error_is_reported_by_http_server(self):
         error_log = io.StringIO()
         reported = threading.Event()

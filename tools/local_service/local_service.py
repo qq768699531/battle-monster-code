@@ -142,8 +142,8 @@ class LocalServiceCore:
         try:
             salt = bytes.fromhex(record["salt"])
             expected = bytes.fromhex(record["digest"])
-        except (KeyError, ValueError):
-            return False
+        except (KeyError, ValueError) as error:
+            raise RuntimeError("Stored password record is invalid.") from error
         actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ROUNDS)
         return hmac.compare_digest(actual, expected)
 

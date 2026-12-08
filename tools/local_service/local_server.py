@@ -90,8 +90,6 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send(status, response)
         except ServiceError as error:
             self._send(error.status, {"error": error.code, "message": str(error)})
-        except (BrokenPipeError, ConnectionResetError):
-            return
 
     do_GET = _handle
     do_POST = _handle
@@ -118,8 +116,6 @@ def main() -> None:
     print(f"BattleMonster local service listening at http://{args.host}:{server.server_port}")
     try:
         server.serve_forever()
-    except KeyboardInterrupt:
-        pass
     finally:
         server.server_close()
 
