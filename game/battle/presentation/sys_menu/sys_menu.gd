@@ -294,10 +294,11 @@ func _prompt_key(key: String) -> void:
 func _on_prompt_choice(accepted: bool) -> void:
 	if _busy():
 		return
-	_prompt_selected = PromptChoice.YES if accepted else PromptChoice.NO
 	if accepted:
+		_prompt_selected = PromptChoice.YES
 		_close_to(NO_PAGE, 0, true)
 		return
+	_prompt_selected = PromptChoice.NO
 	_close_to(Page.CLEAR, ReturnCode.MAINMENU)
 
 
@@ -466,7 +467,9 @@ func _load_help_pages() -> bool:
 		var body: Dictionary = records[index + 1]
 		if not heading.get("text") is String:
 			return false
-		var text := String(body.get("text", "")) if body.get("text") is String else ""
+		var text := ""
+		if body.get("text") is String:
+			text = String(body.get("text", ""))
 		var title_layout := TextLayout.layout(heading.text, Layout.UI_FONT, Layout.FONT_SIZE,
 			0.0, false, Color("#FFB655"))
 		var body_layout := TextLayout.layout(text, Layout.UI_FONT, Layout.FONT_SIZE,
