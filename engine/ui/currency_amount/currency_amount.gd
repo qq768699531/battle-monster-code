@@ -75,8 +75,9 @@ func present_balance(value: Variant) -> void:
 	var known: bool = value is int or value is float
 	_number.visible = known
 	_unknown.visible = not known
-	tooltip_text = "" if known else UNKNOWN_TOOLTIP
+	tooltip_text = UNKNOWN_TOOLTIP
 	if known:
+		tooltip_text = ""
 		_number.present(grouped(int(value)))
 	else:
 		_unknown.present(UNKNOWN_TEXT)
@@ -90,4 +91,7 @@ static func grouped(value: int) -> String:
 		groups.insert(0, digits.right(GROUP_SIZE))
 		digits = digits.left(digits.length() - GROUP_SIZE)
 	groups.insert(0, digits)
-	return ("-" if value < 0 else "") + GROUP_SEPARATOR.join(groups)
+	var sign := ""
+	if value < 0:
+		sign = "-"
+	return sign + GROUP_SEPARATOR.join(groups)

@@ -30,8 +30,11 @@ func _set_expanded(value: bool) -> void:
 	if _expanded == value:
 		return
 	_expanded = value
-	var position := _animation.current_animation_position if _animation.current_animation == &"slide" \
-		else (0.0 if value else _animation.get_animation(&"slide").length)
+	var position := 0.0
+	if _animation.current_animation == &"slide":
+		position = _animation.current_animation_position
+	elif not value:
+		position = _animation.get_animation(&"slide").length
 	if value:
 		_animation.play(&"slide")
 	else:

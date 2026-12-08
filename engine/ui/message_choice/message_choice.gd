@@ -5,6 +5,12 @@ extends Control
 
 func present(text: String, selected: bool, active := true) -> void:
 	$Highlight.visible = selected
-	$Highlight.background_color = Color("#FF9200") if active else Color("#808080")
+	if active:
+		$Highlight.background_color = Color("#FF9200")
+	else:
+		$Highlight.background_color = Color("#808080")
 	$Caption.text = text
-	$Caption.color = Color.BLACK if selected else Color("#808080")
+	if selected:
+		$Caption.color = Color.BLACK
+	else:
+		$Caption.color = Color("#808080")
