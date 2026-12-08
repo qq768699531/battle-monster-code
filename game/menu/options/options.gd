@@ -39,7 +39,10 @@ func handle_key(key: String) -> bool:
 	if not host.option_navigation_open:
 		if key in ["ArrowUp", "ArrowDown", "Enter", "Space"]:
 			host.option_navigation_open = true
-			host.selected_option_index = host.OPTION_MESSAGE_IDS.size() - 1 if key == "ArrowUp" else 0
+			if key == "ArrowUp":
+				host.selected_option_index = host.OPTION_MESSAGE_IDS.size() - 1
+			else:
+				host.selected_option_index = 0
 			host._render_content()
 			return true
 		return false
@@ -52,7 +55,9 @@ func handle_key(key: String) -> bool:
 		host._activate_option(host.selected_option_index)
 		return true
 	if key in ["ArrowUp", "ArrowDown"]:
-		var direction = -1 if key == "ArrowUp" else 1
+		var direction := 1
+		if key == "ArrowUp":
+			direction = -1
 		host.selected_option_index = posmod(host.selected_option_index + direction, host.OPTION_MESSAGE_IDS.size())
 		host._render_content()
 		return true
@@ -88,7 +93,10 @@ func _select_option(index: int) -> void:
 func _on_return_choice(accepted: bool) -> void:
 	if $ReturnWindow.is_transitioning():
 		return
-	host.selected_option_return = 0 if accepted else 1
+	if accepted:
+		host.selected_option_return = 0
+	else:
+		host.selected_option_return = 1
 	_confirm_return()
 
 
