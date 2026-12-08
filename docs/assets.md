@@ -134,13 +134,14 @@ content/quests/quest_set/
 | 区域 | 去处 | 说明 |
 | --- | --- | --- |
 | 被多个场景使用 | `engine/ui/<name>/` | `gold_icon`、`plus_minus`、`tab_cell`、`stat_icon`、`party_heading`、`mix_marker` |
-| 只被一个场景使用 | 该场景同目录 | `status_header`、`empty_book`、`lock`、`quest_row`、`list_button`、`rarity_bar` |
+| 只被一个场景使用 | 该场景同目录 | `status_header`、`empty_book`、`lock`、`quest_row`、`list_button` |
 | 窗框本体 | `engine/ui/window_frame/window_frame_box4.webp`、`window_frame_box2.webp` | 由 `window_frame.tscn` 持有 |
 
 整张 `ui_window.webp` 已删除，不再有脚本从图集取帧：
 
 - 原生帧裁成独立图片，放在 `engine/ui/window_frame/window_frame_NNN.webp`；
 - 窗框资源由对应组件持有，不再通过旧的精灵 id 取帧。
+- 品级条共用原生第 4 帧，状态和队伍场景不再各存一份同图集。
 
 ## 玩法数据表
 

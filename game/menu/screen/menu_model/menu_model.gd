@@ -13,6 +13,8 @@ const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const MonsterGrowth = preload("res://game/growth/monster_growth/monster_growth.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const NetworkOffers = preload("res://game/menu/network/network_offers.gd")
+const SkillBookMix = preload("res://game/menu/item/skill_book_mix/skill_book_mix.gd")
 const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MENU_WINDOW := {"x": 86, "y": 0, "width": 228, "height": 240}
@@ -29,16 +31,6 @@ enum Tab {
 }
 ## 页签 → `scenes\menu.tscn` 里那页的节点名。
 const TAB_PAGE_NAMES := ["status", "items", "party", "quest", "options", "network"]
-const NETWORK_PACKAGES := [
-	[0, 1, 0], [0, 6, 1], [1, 3, 1], [1, 7, 2], [2, 2, 1], [2, 5, 2],
-	[4, 1, 0], [4, 6, 1], [5, 2, 1], [5, 5, 2], [6, 1, 0], [6, 6, 1],
-	[7, 3, 1], [7, 7, 2], [19, 3, 1], [19, 7, 2], [20, 1, 0], [20, 6, 1],
-	[23, 7, 1], [9, 1, 0], [10, 2, 1], [11, 2, 2], [12, 1, 2], [13, 3, 1],
-	[14, 3, 2], [3, 3, 2], [15, 1, 2], [16, 1, 2], [21, 1, 2], [17, 1, 2],
-	[18, 1, 0], [22, 1, 0], [22, 7, 1], [8, 1, 2], [24, 1, 2], [25, 1, 2],
-	[26, 1, 2], [27, 1, 2], [28, 1, 2], [29, 1, 2],
-]
-const NETWORK_PRICES := [100, 500, 1000, 3000, 4000]
 ## 每只怪占的 PARTY 点（`Ball_stdParty` 读 `CSWTCH.125[n5 + 18]`：1, 2, 4, 7, 8, 9），
 ## 下标是品级 `kind_specific_84`（本工程 `MonsterDefinition.attribute_entry`，0..5）；
 ## 超过 5 品级原生返回 0（本工程按资料缺失处理）。
@@ -59,19 +51,13 @@ const STATUS_ATTRIBUTE_MAX := 239
 const ITEM_ACTION_USE := 176
 const ITEM_ACTION_MIX := 177
 const ITEM_ACTION_DISCARD := 178
-## 技能书「合成」的固定费用（`Menu_Item_mKeyPressed` 的 `Param_moneySET(-200)`；
-## 书本详情页的费用行 `Menu_Item_DrawInfoBook` 画的也是这个数）。
-const MIX_FEE := 200
-## 配方槽的编码（`Menu_Item_Mix_IsPossible` 的 `LOBYTE`／`BYTE1`）：低字节是材料索引、
-## 高字节是需要的数量；整槽为 0 表示这一味不需要。
-const MIX_RECIPE_INDEX_MASK := 0xff
-const MIX_RECIPE_COUNT_SHIFT := 8
-const MIX_RECIPE_COUNT_MASK := 0xff
-## 配方读 `detail_values[1]`／`[2]` 两槽（`Menu_Item_DrawInfoBook` 画的是同两槽）。
-const MIX_RECIPE_SLOTS := [1, 2]
-## 技能书合成走 `ItemEffect`（返回码 31–34 → `msg 504`–`507`）；这里只留兜底提示。
-## 原生顺序（先扣 200 再结算）见 `mix_item`。
-const MIX_UNSUPPORTED := "该道具的合成效果尚未接通；未扣除金币。"
+## 技能书配方与合成事务见 SkillBookMix，保留页面使用的常量入口。
+const MIX_FEE := SkillBookMix.MIX_FEE
+const MIX_RECIPE_INDEX_MASK := SkillBookMix.MIX_RECIPE_INDEX_MASK
+const MIX_RECIPE_COUNT_SHIFT := SkillBookMix.MIX_RECIPE_COUNT_SHIFT
+const MIX_RECIPE_COUNT_MASK := SkillBookMix.MIX_RECIPE_COUNT_MASK
+const MIX_RECIPE_SLOTS := SkillBookMix.MIX_RECIPE_SLOTS
+const MIX_UNSUPPORTED := SkillBookMix.MIX_UNSUPPORTED
 const UNKNOWN_INDIVIDUAL := "旧槽未记录个体性格，派生属性未知；查看不会随机补值或改变存档。"
 
 
@@ -935,39 +921,16 @@ static func menu_tab_at(x: float, y: float) -> Variant:
 
 
 static func native_network_offers() -> Array[Dictionary]:
-	var offers: Array[Dictionary] = []
-	for package: Array in NETWORK_PACKAGES:
-		var index: int = package[0]
-		offers.append({"id": 7000 + index, "type": 7, "index": index,
-			"quantity": package[1], "cash_tag": package[2], "cash_price": NETWORK_PRICES[package[2]],
-			"name_record": "item_basic.group.7.entry.%d.name" % index})
-	return offers
+	return NetworkOffers.native_network_offers()
 
 
-## NET 商店付款尚未接通；绿色补充剂入手即生效，原版禁止重复购买。
-## 返回 `{"ok": true, "id": …, "count": …}` 或 `{"ok": false, "error": …}`。
+## NET 购买规则见 `network_offers.gd`；保留菜单调用与重放入口。
 static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictionary:
-	var item_id := int(offer.get("id", 0))
-	var count := int(offer.get("quantity", 0))
-	if item_id <= 0 or count <= 0:
-		return {"ok": false, "error": "NET 商品数据不完整"}
-	if item_id == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) and \
-			progress.get("parameter", {}).get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
-		return {"ok": false, "error": "不能再购买了"}
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null:
-		return {"ok": false, "error": "原道具目录未载入"}
-	var gain_effects: Array = []
-	var failure := RewardGrant.item(progress, item_id, count, catalog.item(item_id),
-		func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
-	if not failure.is_empty():
-		return {"ok": false, "error": "背包放不下这些道具"}
-	return {"ok": true, "id": item_id, "count": count, "gain_effects": gain_effects}
+	return NetworkOffers.buy_network_offer(progress, offer)
 
 
-## 同一条入包规则的试算：NET 页开付款确认前先核对背包放不放得下（原生 `Item_stdIsAdd`）。
 static func can_buy_network_offer(progress: Dictionary, offer: Dictionary) -> bool:
-	return bool(buy_network_offer(progress.duplicate(true), offer).get("ok", false))
+	return NetworkOffers.can_buy_network_offer(progress, offer)
 
 
 static func menu_footer_at(x: float, y: float) -> Variant:
@@ -1012,104 +975,13 @@ static func item_actions(item: Dictionary) -> Array[int]:
 	return [ITEM_ACTION_DISCARD]
 
 
-## `Menu_Item_Mix_IsPossible`：`Item_datBasic` 解得记录后按 `detail_values[1]`／`[2]`
-## 核材料——每槽用 `Item_fndCount(IK_METERIAL = 3, 低字节索引)` 比高字节数量，整槽为 0（或数量为 0）
-## 就算这一味不需要。原生日志解析不出来时返回 0，这里按「配方不可用」处理。
 static func material_recipe_possible(progress: Dictionary, item: Dictionary) -> bool:
-	var slots: Variant = item.get("detail_slots")
-	if not slots is Array or slots.size() <= MIX_RECIPE_SLOTS.back():
-		return false
-	var inventory: Variant = progress.get("inventory", {})
-	if not inventory is Dictionary:
-		return false
-	for slot: int in MIX_RECIPE_SLOTS:
-		var encoded: Variant = slots[slot]
-		if not encoded is int or encoded < 0:
-			return false
-		var recipe: int = encoded
-		if recipe == 0:
-			continue
-		var required := (recipe >> MIX_RECIPE_COUNT_SHIFT) & MIX_RECIPE_COUNT_MASK
-		var material_id := ItemKind.id_of(ItemKind.Kind.MATERIAL,
-			recipe & MIX_RECIPE_INDEX_MASK)
-		var owned: Variant = inventory.get(str(material_id), 0)
-		if not owned is int or owned < required:
-			return false
-	return true
+	return SkillBookMix.material_recipe_possible(progress, item)
 
 
-## 技能书「合成」的成员确认（`Menu_Item_mKeyPressed` 的 `quest_layer == 10` 分支）：
-## 原生先查余额并扣费，再调用 `Ball_stdUseEx`；即使技能书已用完也会扣费并提示无法使用。
-## 材料够不够在选动作那一步已查过，确认时原生仍会再次核对。
 static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 		catalog: GameplayData) -> Dictionary:
-	var monsters: Variant = SaveData.monsters(progress)
-	if not monsters is Array or member_index < 0 or member_index >= monsters.size() or \
-			not monsters[member_index] is Dictionary:
-		return {"ok": false, "error": "此精灵不在当前队伍中"}
-	if not ItemEffect.supports(item):
-		return {"ok": false, "error": MIX_UNSUPPORTED}
-	var inventory: Variant = progress.get("inventory")
-	if not inventory is Dictionary:
-		return {"ok": false, "error": "背包数据不可用"}
-	var inventory_key := ""
-	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or int(key) != int(item["id"]):
-			continue
-		if not inventory[key] is int or inventory[key] <= 0 or not inventory_key.is_empty():
-			return {"ok": false, "error": "道具数量不可用"}
-		inventory_key = key
-	var parameter: Variant = progress.get("parameter")
-	var balance: Variant = parameter.get("moneyBalance") if parameter is Dictionary else null
-	if not balance is int:
-		return {"ok": false, "error": "当前进度未记录金币余额"}
-	if balance < MIX_FEE:
-		return {"ok": false, "error": "金币不足", "message_id": Msg.Id.SHOP_NOT_ENOUGH_MONEY}
-	if inventory_key.is_empty():
-		parameter["moneyBalance"] = balance - MIX_FEE
-		return {"ok": true, "code": ItemEffect.Code.FAILED, "message_id": Msg.Id.ITEM_UNUSABLE}
-	# 原生 `Menu_Item_mKeyPressed:0xA`：`Param_moneySET(-200)` 紧在 `Ball_stdUseEx` 之前，
-	# 所以「重复被动(32)／空槽不足(34)」是先付钱再报；材料在 `Ball_stdUse:140-166` 里再核一次（33）。
-	var member: Dictionary = monsters[member_index]
-	var passive_slots := Battle.member_passive_slots(member)
-	# 与 native_member_details 一致：记录未保存 HP 时，精灵的 HP 为满值。
-	var result := ItemEffect.apply({"passive_slots": passive_slots,
-		"hp": int(member.get("hp", 1)),
-		"feel_state": ItemEffect.FeelState.AWAKENED if Battle.record_awakened(member)
-			else ItemEffect.FeelState.NORMAL}, item, Callable(), {"catalog": catalog})
-	if not result.get("ok", false):
-		return result
-	parameter["moneyBalance"] = balance - MIX_FEE
-	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
-		if not material_recipe_possible(progress, item):
-			return {"ok": true, "code": ItemEffect.Code.MIX_NO_MATERIAL,
-				"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
-		member["passiveSlots"] = passive_slots
-		_deduct_mix_materials(progress, item)
-		inventory[inventory_key] -= 1
-		if inventory[inventory_key] == 0:
-			inventory.erase(inventory_key)
-	return {"ok": true, "code": int(result["code"]), "slot": int(result.get("slot", -1)),
-		"message_id": ItemEffect.message_id(int(result["code"]))}
-
-
-## `Ball_stdUse:176-181`：合成成功时按 `detail_values[1]`／`[2]` 各扣一次材料。
-static func _deduct_mix_materials(progress: Dictionary, item: Dictionary) -> void:
-	var slots: Variant = item.get("detail_slots")
-	var inventory: Variant = progress.get("inventory")
-	if not slots is Array or not inventory is Dictionary:
-		return
-	for slot: int in MIX_RECIPE_SLOTS:
-		var recipe: int = int(slots[slot])
-		if recipe == 0:
-			continue
-		var required := (recipe >> MIX_RECIPE_COUNT_SHIFT) & MIX_RECIPE_COUNT_MASK
-		var key := str(ItemKind.id_of(ItemKind.Kind.MATERIAL, recipe & MIX_RECIPE_INDEX_MASK))
-		var left := int(inventory.get(key, 0)) - required
-		if left > 0:
-			inventory[key] = left
-		else:
-			inventory.erase(key)
+	return SkillBookMix.mix_item(progress, item, member_index, catalog)
 
 
 ## 第 7 组 9–12 的 `Ball_stdSet` 记录：`nativeArguments` 与捕获记录同形

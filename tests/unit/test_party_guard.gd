@@ -3,6 +3,23 @@ extends "res://tests/unit/gut_case.gd"
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 
+func test_monster_panels_share_rarity_frames() -> void:
+	var scenes: Array[PackedScene] = [
+		preload("res://game/menu/status/status_monster/status_monster.tscn"),
+		preload("res://game/menu/party/party_monster.tscn"),
+		preload("res://game/menu/party/party_detail/party_detail_monster.tscn"),
+	]
+	var regions := [Rect2(0, 0, 53, 10), Rect2(53, 0, 69, 10), Rect2(122, 0, 37, 10),
+		Rect2(159, 0, 56, 10), Rect2(215, 0, 53, 10), Rect2(268, 0, 29, 10)]
+	for scene in scenes:
+		var panel: Node = scene.instantiate()
+		autofree(panel)
+		assert_eq(panel.rarity_frames.size(), regions.size())
+		for index in range(panel.rarity_frames.size()):
+			var frame: AtlasTexture = panel.rarity_frames[index]
+			assert_eq(frame.region, regions[index])
+			assert_eq(frame.atlas.resource_path, "res://engine/ui/window_frame/window_frame_004.webp")
+
 
 func _menu(party: Array) -> Control:
 	var progress := {"inventory": {}, "monsters": [], "partyOrder": party,

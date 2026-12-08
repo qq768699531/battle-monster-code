@@ -66,6 +66,8 @@ NPC 绑定记录由资源目录从内容侧演员目录单独加载，不属于 
 怪物属性与成长阈值位于 `game/monsters/monster_attribute/`，资源目录通过注入校验器检查属性配置。
 图鉴、战斗结算和市场共用的怪物图标锚点规则位于 `game/monsters/monster_icon_anchor/`。
 捕获球编号位于 `game/inventory/capture_ball/`，战斗和背包规则共用；超级大理石的编号归道具效果规则。
+网络商店的商品列表和购买规则位于 `game/menu/network/network_offers.gd`；菜单模型保留重放及兼容入口。
+技能书合成的配方、费用和材料扣除位于 `game/menu/item/skill_book_mix/`；菜单模型保留重放及兼容入口。
 伪道具分类位于 `game/inventory/item_inventory_rules/`，编号编码仍由引擎数据契约负责。
 经验升级规则现位于 `game/growth/experience_progress/`，战斗与任务共用的奖励进度规则现位于
 `game/rewards/reward_progress/`。
