@@ -25,11 +25,20 @@ func present(source: Dictionary, icon: Texture2D, grade: Variant, equipped := fa
 		Story.migrate_legacy_monster(monster)
 	_icon.present_cell(icon, FRAME, false, grade, 0, false, equipped)
 	var nickname := int(monster.get("nickname", 0))
-	_nickname.text = _assets.text_message(Msg.SOURCE, 471 + nickname) if nickname in range(1, 7) else ""
-	var species: MonsterDefinition = _assets.load_gameplay_catalog().monster(int(monster["species"])) \
-		if not monster.is_empty() else null
-	_name.text = species.name_text(_assets) if species != null else ""
-	var name_color := PartyPresentation.AWAKENED_NAME_COLOR if Battle.record_awakened(monster) else Color.WHITE
+	if nickname in range(1, 7):
+		_nickname.text = _assets.text_message(Msg.SOURCE, 471 + nickname)
+	else:
+		_nickname.text = ""
+	var species: MonsterDefinition = null
+	if not monster.is_empty():
+		species = _assets.load_gameplay_catalog().monster(int(monster["species"]))
+	if species != null:
+		_name.text = species.name_text(_assets)
+	else:
+		_name.text = ""
+	var name_color := Color.WHITE
+	if Battle.record_awakened(monster):
+		name_color = PartyPresentation.AWAKENED_NAME_COLOR
 	_nickname.color = name_color
 	_name.color = name_color
 	_stats.visible = not monster.is_empty()
