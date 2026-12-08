@@ -778,6 +778,12 @@ func _change_target(change: int) -> void:
 	_refresh_display()
 
 
+static func _selection_delta(key: String) -> int:
+	if key in ["ArrowLeft", "ArrowUp"]:
+		return -1
+	return 1
+
+
 func press(key: String) -> void:
 	if _closed:
 		return
@@ -803,7 +809,7 @@ func press(key: String) -> void:
 	elif phase == "defeat":
 		# 原生状态 28 DIE：方向盘左右换是／否，OK 落键（确定页只有一颗键）。
 		if key in ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]:
-			$Defeat.move_selection(-1 if key in ["ArrowLeft", "ArrowUp"] else 1)
+			$Defeat.move_selection(_selection_delta(key))
 		elif confirm:
 			$Defeat.accept()
 	elif phase == "flee":
@@ -812,7 +818,7 @@ func press(key: String) -> void:
 		if key == "Escape":
 			$Flee.cancel()
 		elif key in ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]:
-			$Flee.move_selection(-1 if key in ["ArrowLeft", "ArrowUp"] else 1)
+			$Flee.move_selection(_selection_delta(key))
 		elif confirm:
 			$Flee.accept()
 	elif phase == "capture_result":
@@ -1048,6 +1054,18 @@ func _item_chosen(item: Dictionary) -> void:
 	_open_target()
 
 
+func _content_sequence_error(clips: Array[StringName]) -> String:
+	var error: String = $Field.content_sequence_error(_acting_actor, clips)
+	if not error.is_empty():
+		return error
+	for clone_clip: StringName in _content_monster.clone_clips.values():
+		var clone_sequence: Array[StringName] = [clone_clip]
+		error = $Field.content_sequence_error(_acting_actor, clone_sequence)
+		if not error.is_empty():
+			return error
+	return ""
+
+
 func _run(action: String, chosen_target: int) -> void:
 	if phase in ["action", "result"] or _closed:
 		return
@@ -1069,16 +1087,15 @@ func _run(action: String, chosen_target: int) -> void:
 		_content_monster = catalog.monsters[species] as MonsterContent
 		var awakened := Battle.is_awakened(ball) and not _content_monster.awakened.is_empty()
 		if action == "skill":
-			clips = _content_monster.awakened_skill_clips if awakened else _content_monster.skill_clips
+			if awakened:
+				clips = _content_monster.awakened_skill_clips
+			else:
+				clips = _content_monster.skill_clips
+		elif awakened:
+			clips = _content_monster.awakened_attack_clips
 		else:
-			clips = _content_monster.awakened_attack_clips if awakened else _content_monster.attack_clips
-		var sequence_error: String = $Field.content_sequence_error(_acting_actor, clips)
-		if sequence_error.is_empty():
-			for clone_clip: StringName in _content_monster.clone_clips.values():
-				var clone_sequence: Array[StringName] = [clone_clip]
-				sequence_error = $Field.content_sequence_error(_acting_actor, clone_sequence)
-				if not sequence_error.is_empty():
-					break
+			clips = _content_monster.attack_clips
+		var sequence_error := _content_sequence_error(clips)
 		if not sequence_error.is_empty():
 			_content_action_error(sequence_error)
 			return
@@ -1091,9 +1108,12 @@ func _run(action: String, chosen_target: int) -> void:
 				content_clones_all = true
 	var frame_counts := {species: _frame_counts.get(identity, {})}
 	var segment_frames := {species: _segment_frames.get(identity, {})}
-	var response: Dictionary = battle.act(action, chosen_target, frame_counts, segment_frames, true) \
-		if content_hits == null else battle.act(action, chosen_target, frame_counts,
-			segment_frames, true, content_hits, content_clones_all)
+	var response: Dictionary
+	if content_hits == null:
+		response = battle.act(action, chosen_target, frame_counts, segment_frames, true)
+	else:
+		response = battle.act(action, chosen_target, frame_counts, segment_frames,
+			true, content_hits, content_clones_all)
 	if not response.get("ok", false):
 		phase = "settlement_error"
 		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
@@ -1111,7 +1131,10 @@ func _run(action: String, chosen_target: int) -> void:
 		_display_balls[index].hp = before[index].hp
 		_display_balls[index].statuses = before[index].statuses.duplicate(true)
 		_display_balls[index].direction = before[index].direction
-		_display_balls[index].speed = before[index].speed if index != _acting_actor else battle.balls[index].speed
+		if index != _acting_actor:
+			_display_balls[index].speed = before[index].speed
+		else:
+			_display_balls[index].speed = battle.balls[index].speed
 	# 离开 MENU／TARGET 时原生用 `mHide(0)` 把所有人清零。
 	_fade.clear()
 	if action == "guard":
@@ -1149,7 +1172,11 @@ func _content_clone(clone_id: StringName) -> void:
 		return
 	var key := String(clone_id)
 	var config: Dictionary = _content_monster.clone_events.get(key, {})
-	var targets: Array = _content_candidates if bool(config.get("all", false)) else [_action_target]
+	var targets: Array
+	if bool(config.get("all", false)):
+		targets = _content_candidates
+	else:
+		targets = [_action_target]
 	if bool(config.get("skip_first", false)):
 		targets = targets.slice(1)
 	for clone_target: int in targets:
@@ -1184,8 +1211,9 @@ func _content_reaction_finished(actor: int) -> void:
 func _say_passive_activated(owner: int) -> void:
 	var passive_name: String = _assets.text_message(PASSIVE_NAME_SOURCE,
 		PASSIVE_NAME_RECORD % Battle.passive_id_of(battle.balls[owner]))
-	var color := PASSIVE_NOTICE_ENEMY_COLOR if owner < Battle.ENEMY_SLOTS \
-		else PASSIVE_NOTICE_ALLY_COLOR
+	var color := PASSIVE_NOTICE_ALLY_COLOR
+	if owner < Battle.ENEMY_SLOTS:
+		color = PASSIVE_NOTICE_ENEMY_COLOR
 	MessageStack.say("%s[%s] %s" % [color, passive_name,
 		_assets.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)])
 
@@ -1218,9 +1246,10 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 func _open_capture_result() -> void:
 	_capture_result_pending = false
 	phase = "capture_result"
-	$CaptureBox.present(_assets.text_message(Msg.SOURCE,
-		Msg.Id.CAPTURE_SUCCEEDED if _capture_caught else Msg.Id.CAPTURE_FAILED),
-		Box2Prompt.Form.OK)
+	var message := Msg.Id.CAPTURE_FAILED
+	if _capture_caught:
+		message = Msg.Id.CAPTURE_SUCCEEDED
+	$CaptureBox.present(_assets.text_message(Msg.SOURCE, message), Box2Prompt.Form.OK)
 	$CaptureBox.show()
 	$CaptureBox.open_window()
 	_refresh_display()
@@ -1282,7 +1311,9 @@ func _fade_targets() -> Array:
 				targets.append(index)
 		return targets
 	if phase in ["target", "target_exit"]:
-		var faded := target + 1 if target in [0, 1, 3, 4] else -1
+		var faded := -1
+		if target in [0, 1, 3, 4]:
+			faded = target + 1
 		if faded >= 0 and faded < _display_balls.size() and not _display_balls[faded].is_empty():
 			targets.append(faded)
 	return targets
@@ -1334,7 +1365,10 @@ func _open_defeat() -> void:
 		network_defeat_ready.emit()
 		_show_defeat_page(DefeatPage.NETWORK)
 	else:
-		_show_defeat_page(DefeatPage.ITEM if _revive_available() else DefeatPage.FEE)
+		var page := DefeatPage.FEE
+		if _revive_available():
+			page = DefeatPage.ITEM
+		_show_defeat_page(page)
 	$Defeat.open_window()
 	_refresh_display()
 
@@ -1495,7 +1529,9 @@ func _flee_chosen(accepted: bool) -> void:
 func _flee_confirmed() -> void:
 	if phase != "flee" or _closed:
 		return
-	_flee_after_close = "finish" if _flee_escaped else "position"
+	_flee_after_close = "position"
+	if _flee_escaped:
+		_flee_after_close = "finish"
 	$Flee.close_window()
 
 
@@ -1506,8 +1542,10 @@ func _flee_transition_finished(opened: bool) -> void:
 	_flee_after_close = ""
 	match after:
 		"result":
-			$Flee.present_message(_assets.text_message(Msg.SOURCE,
-				Msg.Id.FLEE_SUCCEEDED if _flee_escaped else Msg.Id.FLEE_FAILED))
+			var message := Msg.Id.FLEE_FAILED
+			if _flee_escaped:
+				message = Msg.Id.FLEE_SUCCEEDED
+			$Flee.present_message(_assets.text_message(Msg.SOURCE, message))
 			$Flee.open_window()
 		"command":
 			$Flee.hide()
@@ -1634,16 +1672,28 @@ func _banner_step() -> int:
 func _refresh_display() -> void:
 	$Flee.visible = phase == "flee"
 	# 行动期间 `battle.actor` 已经指向下一个行动者，站位要按本回合记下的行动者算。
-	var seat_actor := _acting_actor if phase in ["action", "result", "capture_result"] else \
-		(int(battle.actor) if battle != null else -1)
+	var seat_actor := -1
+	if phase in ["action", "result", "capture_result"]:
+		seat_actor = _acting_actor
+	elif battle != null:
+		seat_actor = int(battle.actor)
 	$Field.set_focus(_camera_focus(seat_actor))
 	_refresh_fade()
+	var display_phase := phase
+	if phase == "command_exit":
+		display_phase = "command"
+	elif phase == "target_exit":
+		display_phase = "target"
+	var candidates := []
+	if phase == "target":
+		candidates = _target_candidates()
+	var steps := float(_run_counter())
+	var shifts := {}
+	if phase == "position":
+		shifts = _action.shifts
 	$Field.present(_display_balls, _action.poses, _action.auxiliary, _acting_actor,
-		"command" if phase == "command_exit" else "target" if phase == "target_exit" else phase,
-		seat_actor, target,
-		_target_candidates() if phase == "target" else [], _action.popups,
-		float(_run_counter()),
-		_action.recoil, _fade, _action.shifts if phase == "position" else {}, _action_target,
+		display_phase, seat_actor, target, candidates, _action.popups, steps,
+		_action.recoil, _fade, shifts, _action_target,
 		_action.graves, _action.effect, _action.flashes, _banner_step())
 	_action.clear_effects()
 	if battle != null and battle.actor >= 0:
@@ -1655,10 +1705,14 @@ func _refresh_display() -> void:
 		# 战斗里任何相位都要留着底部操作界面：出手动画、结算、捕获这些相位原来落到 `0`
 		# （= 不画），玩家在看演出时手上没有任何键。原生 `EFC_mainTouchDRAW` 对战斗状态
 		# 始终给出档位，所以这里最后一档统一落到 `COMMAND`，不再传 0。
-		$TouchControls.present($SysMenu.touch_style() if phase == "sys" else
-			TouchStyle.SELECT if phase in ["target", "flee", "encounter", "items"] else
-			TouchStyle.INFO if phase == "info" else
-			TouchStyle.COMMAND, $TouchControls.held_key)
+		var touch_style := TouchStyle.COMMAND
+		if phase == "sys":
+			touch_style = $SysMenu.touch_style()
+		elif phase in ["target", "flee", "encounter", "items"]:
+			touch_style = TouchStyle.SELECT
+		elif phase == "info":
+			touch_style = TouchStyle.INFO
+		$TouchControls.present(touch_style, $TouchControls.held_key)
 		# 原生 `EFC_mainTouchDRAW:138-162`：自动战斗开着时 AUTO 键按 `GRP_MODE_BRIGHT` 画，亮度
 		# 取样成 64／0／64／128，即在 0 与 128 之间来回。那四档是按帧号取样的量化痕迹，按钮自己
 		# 逐帧算这圈呼吸（`touch_button._apply_pulse`，0.4 秒一轮），这里只切状态。
