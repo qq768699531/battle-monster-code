@@ -6,7 +6,8 @@ GUT 9.7.1（`addons/gut`，MIT）＋ `tests/unit/` 下的用例，从旧仓库 `
 
 `python tools\check_control_flow.py --summary` 使用 `gdtoolkit` 4.5.0、Python 3.11+
 及 PowerShell 7 (`pwsh`) 的语法树检查 Git 跟踪及未忽略的 GDScript、Python、PowerShell
-文件，也扫描 shader 的条件运算符；有违规时返回 1，解析失败返回 2。
+文件，并用 GLSL 语法树检查 shader；先用 `python -m pip install -r
+tools\requirements-control-flow.txt` 安装 Python 依赖。有违规时返回 1，解析失败返回 2。
 可省略 `--summary` 查看位置，或在命令末尾指定文件。检查器自身的测试：
 `python -m unittest discover -s tools -p test_check_control_flow.py`。
 
@@ -16,9 +17,11 @@ GUT 9.7.1（`addons/gut`，MIT）＋ `tests/unit/` 下的用例，从旧仓库 `
 不重复报告其内更深结构。条件表达式在函数内外均禁止。
 
 PowerShell 的 `try`／`catch`／`finally`、`trap`、`switch` 和循环分别算一层，脚本块
-表达式重新计数。shader 扫描剔除注释和字符串后识别 `?`，并非完整语法解析。
+表达式重新计数。shader 的 `if`／`else if`、`for`、`while`、`do` 和 `switch` 算一层；
+先剔除注释和字符串扫描 `?`，并去除单行 uniform 提示后用 GLSL 语法树检查嵌套，
+无法解析的 Godot 方言显式报错，不视为合规。
 
-目前检查器**不覆盖** shader 的嵌套深度或 CMD，因此不能作为全仓库合规证明；
+目前检查器**不覆盖** CMD，因此不能作为全仓库合规证明；
 `addons/` 等被忽略的第三方代码和生成产物不属于上述扫描范围。
 
 ## 跑法

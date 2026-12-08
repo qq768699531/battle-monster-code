@@ -83,6 +83,27 @@ def f():
         with self.assertRaises(ValueError):
             shader_violations("/* unterminated ?")
 
+    def test_shader_nesting_else_if_and_uniform_hints(self):
+        source = """\
+shader_type canvas_item;
+uniform float amount : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+    if (true) {
+    } else if (false) {
+        for (int x = 0; x < 2; x++) {
+            while (x > 0) {
+                if (x > 1) { break; }
+            }
+        }
+    } else {
+        if (true) {}
+    }
+}
+"""
+        self.assertEqual(shader_violations(source), [("nesting", 8)])
+        with self.assertRaisesRegex(ValueError, "shader syntax cannot be parsed"):
+            shader_violations("void fragment() { if ( }")
+
     def test_powershell_uses_syntax_tree_and_function_boundaries(self):
         source = """\
 function outer {
