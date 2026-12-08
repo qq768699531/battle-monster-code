@@ -70,7 +70,9 @@ func configure(catalog: Object) -> bool:
 
 
 static func _visible_rows(page: int) -> int:
-	return 5 if page in [Runtime.Page.FRIENDLY, Runtime.Page.RANKING] else 6
+	if page in [Runtime.Page.FRIENDLY, Runtime.Page.RANKING]:
+		return 5
+	return 6
 
 
 static func _first(count: int, selected: int, limit: int) -> int:
@@ -125,13 +127,13 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			var row: int = first + int(hit.get("index", 0))
 			if entries.is_empty() or (kind == IconList.Hit.ROW and row >= entries.size()):
 				continue
-			var key := TouchCode.Pad.UP if kind == IconList.Hit.UP else TouchCode.Pad.DOWN
-			if kind == IconList.Hit.ROW:
-				key = TouchCode.Key.OK if row == selected else \
-					(TouchCode.Pad.UP if row < selected else TouchCode.Pad.DOWN)
+			var key := _list_hit_key(kind, row, selected)
 			var rect: Rect2i = hit.rect
 			var region := UI._region(key, Rect2i(geometry().panel.position + rect.position, rect.size))
-			region.repeats = maxi(1, absi(row - selected)) if kind == IconList.Hit.ROW else 1
+			var repeats := 1
+			if kind == IconList.Hit.ROW:
+				repeats = maxi(1, absi(row - selected))
+			region.repeats = repeats
 			result.append(region)
 	if page != Runtime.Page.RANKING and (not entries.is_empty() or focused or \
 			page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]):
@@ -142,6 +144,18 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		result.append(UI._region(UI.PanelKey.MIDDLE, geometry().extra))
 	result.append(UI._region(TouchCode.Key.BACK, geometry().back))
 	return result
+
+
+static func _list_hit_key(kind: int, row: int, selected: int) -> int:
+	if kind == IconList.Hit.ROW:
+		if row == selected:
+			return TouchCode.Key.OK
+		if row < selected:
+			return TouchCode.Pad.UP
+		return TouchCode.Pad.DOWN
+	if kind == IconList.Hit.UP:
+		return TouchCode.Pad.UP
+	return TouchCode.Pad.DOWN
 
 
 static func _has_extra(paint: Dictionary, page: int, entries: Array) -> bool:
@@ -182,7 +196,10 @@ func present(paint: Dictionary) -> void:
 	var icon_page := list
 	_list_heading.visible = content and page in [Runtime.Page.RANKED, Runtime.Page.LOG]
 	if _list_heading.visible:
-		_list_heading.texture = ranking_heading if page == Runtime.Page.RANKED else log_heading
+		var heading := log_heading
+		if page == Runtime.Page.RANKED:
+			heading = ranking_heading
+		_list_heading.texture = heading
 		_list_heading.size = _list_heading.texture.get_size()
 	ranked_list.visible = content and page == Runtime.Page.RANKED
 	ranking_list.visible = content and page == Runtime.Page.RANKING
@@ -208,7 +225,9 @@ func present(paint: Dictionary) -> void:
 	var extra_visible := not focused and _has_extra(paint, page, entries)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, extra_visible)
 	if extra_visible:
-		var glyph := Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND
+		var glyph := Footer.Glyph.FRIEND
+		if page == Runtime.Page.FRIENDLY:
+			glyph = Footer.Glyph.DELETE
 		if glyph != _extra_glyph:
 			if not $Frame.configure_footer(_catalog, WindowTransition.FooterSlot.MIDDLE, glyph):
 				push_error("Battle page extra footer sprites are unavailable.")
@@ -227,8 +246,15 @@ func present(paint: Dictionary) -> void:
 	_empty.visible = content and list and entries.is_empty()
 	if _empty.visible:
 		if icon_page:
-			_empty.position.y = 35 if page == Runtime.Page.FRIENDLY else 45
-		var empty_id := 243 if page == Runtime.Page.LOG else (273 if page == Runtime.Page.FRIENDLY else 229)
+			var position_y := 45
+			if page == Runtime.Page.FRIENDLY:
+				position_y = 35
+			_empty.position.y = position_y
+		var empty_id := 229
+		if page == Runtime.Page.LOG:
+			empty_id = 243
+		elif page == Runtime.Page.FRIENDLY:
+			empty_id = 273
 		_empty.text = _catalog.text_message(Msg.SOURCE, empty_id)
 	_present_rows(entries, selected, page, content and list, not editing)
 
@@ -251,6 +277,13 @@ static func score_values(entry: Dictionary) -> Array[String]:
 	var rank: Variant = Runtime._battle_integer(entry.get("rank"))
 	var score: Variant = Runtime._battle_integer(entry.get("score", entry.get("rating")))
 	var id: Variant = entry.get("id", entry.get("phone", ""))
-	return [str(rank) if rank != null and rank > 0 else "XXXX",
-		str(score) if score != null and score >= 0 else "--",
-		IslandId.masked(id) if id is String and id.is_valid_int() else "XXX-XXXX-XXXX"]
+	var rank_text := "XXXX"
+	if rank != null and rank > 0:
+		rank_text = str(rank)
+	var score_text := "--"
+	if score != null and score >= 0:
+		score_text = str(score)
+	var id_text := "XXX-XXXX-XXXX"
+	if id is String and id.is_valid_int():
+		id_text = IslandId.masked(id)
+	return [rank_text, score_text, id_text]
