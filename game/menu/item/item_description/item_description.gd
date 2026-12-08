@@ -4,7 +4,6 @@ extends Panel
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 @export var content_height := 59.0:
 	set(value):
@@ -61,9 +60,16 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	var explanation := MenuModel.native_item_explanation(row,
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))
 	if not record.result_description_record.is_empty():
-		explanation = str(assets.text_message(ItemText.text_source(record.result_description_record),
-			record.result_description_record))
-	var item_name := ItemText.display_name(assets, record)
+		var source := "common/item_basic.dat"
+		if record.result_description_record.begins_with("item_skill."):
+			source = "common/item_skill.dat"
+		explanation = str(assets.text_message(source, record.result_description_record))
+	var item_name := ""
+	if not record.name_record.is_empty():
+		var source := "common/item_basic.dat"
+		if record.name_record.begins_with("item_skill."):
+			source = "common/item_skill.dat"
+		item_name = str(assets.text_message(source, record.name_record))
 	_present(row, category, item_name, explanation,
 		SlotGrade.of(int(record.grade_index), false),
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))

@@ -13,7 +13,6 @@ const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_
 const MonsterMixStones = preload("res://game/growth/monster_mix/monster_mix_stones.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const BattlePresentation = preload("res://game/battle/presentation/presentation.gd")
 
 class FixtureMonsterText:
@@ -26,7 +25,7 @@ class FixtureMonsterText:
 		return {"item_mon.group.7.entry.0.name": "legacy skill"}
 
 
-func test_monster_and_item_text_sources_preserve_fallbacks() -> void:
+func test_monster_text_sources_preserve_fallbacks() -> void:
 	var assets := FixtureMonsterText.new()
 	var monster := MonsterDefinition.new()
 	monster.id = 7
@@ -35,8 +34,6 @@ func test_monster_and_item_text_sources_preserve_fallbacks() -> void:
 	assert_eq(monster.skill_text(assets), "")
 	monster.content_text_keys["skill_name"] = "custom:skill"
 	assert_eq(monster.skill_text(assets), "custom:skill")
-	assert_eq(ItemText.text_source("item_skill.3"), "common/item_skill.dat")
-	assert_eq(ItemText.text_source("item_basic.3"), "common/item_basic.dat")
 
 
 func test_battle_item_names_use_localized_records_and_report_missing_records() -> void:

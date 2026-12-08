@@ -3,7 +3,6 @@ extends RefCounted
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 
 var assets: Node
 var catalog: GameplayData
@@ -21,7 +20,10 @@ func message(id: int) -> String:
 func item_name(item: Dictionary) -> String:
 	var record_key := str(item.get("name_record", ""))
 	if not record_key.is_empty():
-		var text: String = assets.text_message(ItemText.text_source(record_key), record_key)
+		var source := "common/item_basic.dat"
+		if record_key.begins_with("item_skill."):
+			source = "common/item_skill.dat"
+		var text: String = assets.text_message(source, record_key)
 		if not text.is_empty():
 			return text
 	return str(item.get("name", "--"))

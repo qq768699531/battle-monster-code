@@ -14,7 +14,6 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
@@ -1572,7 +1571,12 @@ func _finish_challenge_reward(slot: int, force_notice := false) -> void:
 		if record == null:
 			_runtime.set_warning(1, "无法读取挑战赛奖励道具 %d。" % reward.item)
 			return
-		label = ItemText.display_name(AssetCatalog, record)
+		label = ""
+		if not record.name_record.is_empty():
+			var source := "common/item_basic.dat"
+			if record.name_record.begins_with("item_skill."):
+				source = "common/item_skill.dat"
+			label = str(AssetCatalog.text_message(source, record.name_record))
 	if label.is_empty():
 		_runtime.set_warning(1, "挑战赛奖励缺少名称。")
 		return

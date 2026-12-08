@@ -14,7 +14,6 @@ const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
@@ -152,7 +151,12 @@ func _monster_name(species: MonsterDefinition, nickname: int) -> String:
 
 
 func _item_name(record: ItemDefinition) -> String:
-	return ItemText.display_name(_assets, record)
+	if _assets == null or record == null or record.name_record.is_empty():
+		return ""
+	var source := "common/item_basic.dat"
+	if record.name_record.begins_with("item_skill."):
+		source = "common/item_skill.dat"
+	return str(_assets.text_message(source, record.name_record))
 
 
 func _inventory() -> Dictionary:

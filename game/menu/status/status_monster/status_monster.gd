@@ -10,7 +10,6 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const SkillSlot = preload("res://game/menu/status/status_skill/status_skill.gd")
-const ItemText = preload("res://engine/data/item_text/item_text.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
 ## 记录缺失这四项时的占位：原生直接画记录里的字节，本工程取不到就不伪造数值。
@@ -105,10 +104,14 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		if slots[selected_skill] != SkillSlot.State.UNKNOWN else "--"
 	if slots[selected_skill] == SkillSlot.State.LEARNED:
 		var selected_book: ItemDefinition = skills[selected_skill].book
-		var skill_name := AssetCatalog.text_message(ItemText.text_source(selected_book.result_name_record),
-			selected_book.result_name_record)
-		var skill_description := AssetCatalog.text_message(
-			ItemText.text_source(selected_book.result_description_record),
+		var name_source := "common/item_basic.dat"
+		if selected_book.result_name_record.begins_with("item_skill."):
+			name_source = "common/item_skill.dat"
+		var skill_name := AssetCatalog.text_message(name_source, selected_book.result_name_record)
+		var description_source := "common/item_basic.dat"
+		if selected_book.result_description_record.begins_with("item_skill."):
+			description_source = "common/item_skill.dat"
+		var skill_description := AssetCatalog.text_message(description_source,
 			selected_book.result_description_record)
 		description = "%s[%s]#C6%s" % [
 			MessageStack.ITEM_GRADE_COLORS[selected_book.grade_index], skill_name, skill_description]

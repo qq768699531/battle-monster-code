@@ -154,6 +154,29 @@ func test_skill_mix_message_uses_rarity_and_restores_white() -> void:
 		assert_true(markup.visible_text(text).contains("合成完毕"), "提示包含合成结果")
 
 
+func test_item_messages_use_active_language_for_both_sources() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item: ItemDefinition = catalog.item(1003)
+	var book: ItemDefinition = catalog.item(4001)
+	var previous_locale := TranslationServer.get_locale()
+	var translation := Translation.new()
+	translation.locale = "en"
+	translation.add_message("common/item_basic.dat:" + item.name_record, "Basic item")
+	translation.add_message("common/item_skill.dat:" + book.name_record, "Skill book")
+	translation.add_message("%s:%s" % [Msg.SOURCE, Msg.Id.ITEM_OBTAINED], "%s%s x%d")
+	translation.add_message("%s:%s" % [Msg.SOURCE, Msg.Id.ITEM_MIX_DONE], "%s%s%s")
+	TranslationServer.add_translation(translation)
+	TranslationServer.set_locale("en")
+	assert_true(MessageStack.push_item(item.id))
+	assert_true(str(_stack.pushed.back()[1]).contains("Basic item"))
+	assert_true(MessageStack.push_item(book.id))
+	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
+	assert_true(MessageStack.push_item_mix(book.id))
+	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
+	TranslationServer.set_locale(previous_locale)
+	TranslationServer.remove_translation(translation)
+
+
 ## 提示的形态是固定的：调用方只给类型和数据，图标／高亮色／格式都由 `message_stack` 拼。
 func test_typed_entries_build_the_fixed_styles() -> void:
 	var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4001)
