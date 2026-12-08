@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check tracked GDScript and Python conditional expressions and nesting."""
+"""Check first-party conditional expressions and control-flow nesting."""
 
 import argparse
 import ast
 from collections import Counter
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -21,6 +22,11 @@ GD_BRANCHES = {
 }
 PY_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 PY_BRANCHES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Match, ast.Try, ast.TryStar)
+SHADER_TOKENS = re.compile(
+    r'(?P<block>/\*[\s\S]*?\*/)|(?P<line>//[^\r\n]*)|'
+    r'(?P<string>"(?:\\.|[^"\\])*")|(?P<question>\?)|'
+    r'(?P<unclosed_comment>/\*)|(?P<unclosed_string>")'
+)
 
 
 def gd_violations(source):
@@ -74,10 +80,35 @@ def python_violations(source, filename):
     return results
 
 
+def shader_violations(source):
+    results = []
+    for token in SHADER_TOKENS.finditer(source):
+        if token.lastgroup in {"unclosed_comment", "unclosed_string"}:
+            raise ValueError(f"unterminated shader {token.lastgroup}")
+        if token.lastgroup == "question":
+            results.append(("ternary", source.count("\n", 0, token.start()) + 1))
+    return results
+
+
+def powershell_violations(path):
+    command = [
+        "pwsh", "-NoProfile", "-NonInteractive", "-File",
+        str(ROOT / "tools" / "check_powershell_control_flow.ps1"), "-Path", str(path),
+    ]
+    output = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=False)
+    if output.returncode:
+        raise ValueError(f"PowerShell parser failed: {output.stderr.strip()}")
+    results = []
+    for line in output.stdout.splitlines():
+        rule, number = line.split("|")
+        results.append((rule, int(number)))
+    return results
+
+
 def tracked_files():
     output = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-         "--", "*.gd", "*.py"], cwd=ROOT
+         "--", "*.gd", "*.py", "*.gdshader", "*.gdshaderinc", "*.ps1"], cwd=ROOT
     )
     return [ROOT / path for path in output.decode("utf-8").split("\0") if path]
 
@@ -88,6 +119,10 @@ def check_file(path):
         return gd_violations(source)
     if path.suffix == ".py":
         return python_violations(source, str(path))
+    if path.suffix in {".gdshader", ".gdshaderinc"}:
+        return shader_violations(source)
+    if path.suffix == ".ps1":
+        return powershell_violations(path)
     raise ValueError(f"unsupported file: {path}")
 
 
@@ -114,7 +149,7 @@ def main():
                 print(f"{path}:{line}: {rule}")
     for (suffix, rule), count in sorted(totals.items()):
         print(f"{suffix} {rule}: {count}")
-    print(f"Checked {len(files)} files; shader and shell languages are not checked.")
+    print(f"Checked {len(files)} files; shader nesting and CMD are not checked.")
     if failed:
         return 2
     if totals:

@@ -1,6 +1,10 @@
+from pathlib import Path
+import tempfile
 import unittest
 
-from check_control_flow import gd_violations, python_violations
+from check_control_flow import (
+    gd_violations, powershell_violations, python_violations, shader_violations,
+)
 
 
 class ControlFlowChecks(unittest.TestCase):
@@ -70,6 +74,36 @@ def f():
                     pass
 """
         self.assertEqual(python_violations(source, "example.py"), [("nesting", 7)])
+
+    def test_shader_comments_and_strings_are_not_ternaries(self):
+        source = '// ?\n/* ? */\n#include "question?.gdshaderinc"\nfloat x = a ? b : c;\n'
+        self.assertEqual(shader_violations(source), [("ternary", 4)])
+        with self.assertRaises(ValueError):
+            shader_violations("/* unterminated ?")
+
+    def test_powershell_uses_syntax_tree_and_function_boundaries(self):
+        source = """\
+function outer {
+    if ($true) {
+        foreach ($x in 1) {
+            while ($x) {
+                if ($x) { break }
+                & { if ($true) { if ($true) { if ($true) {} } } }
+            }
+        }
+    }
+    $text = "?"
+    # $true ? 1 : 2
+    $value = $true ? 1 : 2
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.ps1"
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(powershell_violations(path), [("nesting", 5), ("ternary", 12)])
+            path.write_text("function broken {", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "PowerShell parser failed"):
+                powershell_violations(path)
 
 
 if __name__ == "__main__":
