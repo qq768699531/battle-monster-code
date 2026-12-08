@@ -24,25 +24,32 @@ static func bind(actors: Array, spawns: Array, assets: Node) -> void:
 		if int(actor.id) < 1000:
 			continue
 		if not actor.has("wild") or not actor.wild.has("home"):
-			var species := int(actor.get("species", int(actor.id) % 1000))
-			var definition: MonsterDefinition = assets.load_gameplay_catalog().monster(species)
-			if definition == null or definition.idle_frames <= 0:
-				push_error("Wild species has no recorded idle animation: %d" % species)
+			if not _bind_actor(actor, spawns, assets, index, identities):
 				continue
-			var idle_seconds: float = FramePacing.seconds_of_frames(definition.idle_frames)
-			var home := Vector2(actor.x, actor.y) * TILE
-			var spawn_index: int = int(actor.get("wild", {}).get("spawn_index", index))
-			if spawn_index < spawns.size():
-				home = Vector2(spawns[spawn_index].tile_x, spawns[spawn_index].tile_y) * TILE
-			actor.species = species
-			if identities.has(int(actor.id)):
-				actor.id = 10000 + index
-				while identities.has(int(actor.id)):
-					actor.id += 1
-			actor.wild = {"spawn_index": spawn_index, "home": home, "target": home, "state": 0,
-				"idle": idle_seconds, "idle_seconds": idle_seconds}
 		identities[int(actor.id)] = true
 		index += 1
+
+
+static func _bind_actor(actor: Dictionary, spawns: Array, assets: Node,
+		index: int, identities: Dictionary) -> bool:
+	var species := int(actor.get("species", int(actor.id) % 1000))
+	var definition: MonsterDefinition = assets.load_gameplay_catalog().monster(species)
+	if definition == null or definition.idle_frames <= 0:
+		push_error("Wild species has no recorded idle animation: %d" % species)
+		return false
+	var idle_seconds: float = FramePacing.seconds_of_frames(definition.idle_frames)
+	var home := Vector2(actor.x, actor.y) * TILE
+	var spawn_index: int = int(actor.get("wild", {}).get("spawn_index", index))
+	if spawn_index < spawns.size():
+		home = Vector2(spawns[spawn_index].tile_x, spawns[spawn_index].tile_y) * TILE
+	actor.species = species
+	if identities.has(int(actor.id)):
+		actor.id = 10000 + index
+		while identities.has(int(actor.id)):
+			actor.id += 1
+	actor.wild = {"spawn_index": spawn_index, "home": home, "target": home, "state": 0,
+		"idle": idle_seconds, "idle_seconds": idle_seconds}
+	return true
 
 
 static func contact(actors: Array, hero: Vector2) -> Dictionary:
@@ -113,28 +120,42 @@ static func advance(actors: Array, terrain: Dictionary, hero: Vector2,
 			step.x = clampf(step.x, minf(0, offset.x), maxf(0, offset.x))
 			step.y = clampf(step.y, minf(0, offset.y), maxf(0, offset.y))
 		# Map_tileMove resolves the secondary axis before the facing/dominant axis.
-		var axes := [Vector2(step.x, 0), Vector2(0, step.y)] if \
-			absf(step.x) <= absf(step.y) else [Vector2(0, step.y), Vector2(step.x, 0)]
+		var axes := [Vector2(0, step.y), Vector2(step.x, 0)]
+		if absf(step.x) <= absf(step.y):
+			axes = [Vector2(step.x, 0), Vector2(0, step.y)]
 		var next := point
 		for axis: Vector2 in axes:
 			if _passable(terrain, next + axis):
 				next += axis
 		if offset != Vector2.ZERO:
-			actor.lastDirection = (2 if offset.x > 0 else 1) if \
-				absf(offset.x) > absf(offset.y) else (32 if offset.y > 0 else 16)
+			actor.lastDirection = _direction_for_offset(offset)
 			actor.direction = actor.lastDirection
 		actor.x = next.x / TILE
 		actor.y = next.y / TILE
 		if next == point or next.is_equal_approx(target):
-			if int(state.state) == 7:
-				_emotion(actor, 6)
-				_arrive(actor, state.home, 8)
-			else:
-				if int(state.state) == 8:
-					state.home = next
-				state.state = 0
-				state.idle = state.idle_seconds
-				actor.action = FieldAction.Hero.IDLE
+			_finish_movement(actor, state, next)
+
+
+static func _direction_for_offset(offset: Vector2) -> int:
+	if absf(offset.x) > absf(offset.y):
+		if offset.x > 0:
+			return 2
+		return 1
+	if offset.y > 0:
+		return 32
+	return 16
+
+
+static func _finish_movement(actor: Dictionary, state: Dictionary, position: Vector2) -> void:
+	if int(state.state) == 7:
+		_emotion(actor, 6)
+		_arrive(actor, state.home, 8)
+		return
+	if int(state.state) == 8:
+		state.home = position
+	state.state = 0
+	state.idle = state.idle_seconds
+	actor.action = FieldAction.Hero.IDLE
 
 
 ## 队伍成员原始参数不可用（`MenuModel.native_member_details` 拿不到 `ball`）时的降级球：只留

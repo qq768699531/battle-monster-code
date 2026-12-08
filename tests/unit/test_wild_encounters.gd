@@ -57,6 +57,17 @@ func test_legacy_suite() -> void:
 		is_equal_approx(monster.x * 16, 256), "nearby monster alerts and pursues at 4px/50ms")
 
 
+func test_bind_keeps_spawn_homes_and_unique_actor_ids() -> void:
+	var actors := [
+		{"id": 10024, "species": 24, "x": 1, "y": 2},
+		{"id": 10024, "species": 24, "x": 3, "y": 4},
+	]
+	var spawns := [{"tile_x": 5, "tile_y": 6}, {"tile_x": 7, "tile_y": 8}]
+	Wild.bind(actors, spawns, AssetCatalog)
+	assert_eq([actors[0].wild.home, actors[1].wild.home], [Vector2(80, 96), Vector2(112, 128)])
+	assert_ne(actors[0].id, actors[1].id)
+
+
 ## 原生 `Map_mifLOAD` 的动态池（97–121 号图）：按玩家等级取权重行，
 ## 每一档稀有度随机取一只该稀有度的物种。
 func test_dynamic_pool() -> void:
