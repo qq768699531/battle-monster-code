@@ -64,14 +64,9 @@ static func _build_side(catalog: GameplayData, records: Array) -> Dictionary:
 		var slots: Variant = member.get("passiveSlots", [])
 		if not slots is Array or (not slots.is_empty() and slots.size() != ItemEffect.PASSIVE_SLOT_COUNT):
 			return {"ok": false, "error": "出战精灵的被动槽无效。"}
-		for slot: Variant in slots:
-			if not slot is Array or slot.size() != 2 or not slot[0] is int or \
-					not slot[1] is int or slot[0] < 0 or slot[1] < 0:
-				return {"ok": false, "error": "出战精灵的被动槽无效。"}
-			if slot[1] > 0:
-				var passive: PassiveDefinition = catalog.passive(slot[0])
-				if passive == null or passive.effect < 0 or passive.effect >= Passives.PASSIVE_EFFECT_COUNT:
-					return {"ok": false, "error": "出战精灵的被动资源无效。"}
+		var slot_error := _passive_slots_error(catalog, slots)
+		if not slot_error.is_empty():
+			return {"ok": false, "error": slot_error}
 		var details := MenuModel.native_member_details(temporary_progress, catalog, index)
 		var ball: Variant = details.get("ball")
 		if not ball is Dictionary:
@@ -84,3 +79,15 @@ static func _build_side(catalog: GameplayData, records: Array) -> Dictionary:
 	while balls.size() < PARTY_SIZE:
 		balls.append({})
 	return {"ok": true, "balls": balls}
+
+
+static func _passive_slots_error(catalog: GameplayData, slots: Array) -> String:
+	for slot: Variant in slots:
+		if not slot is Array or slot.size() != 2 or not slot[0] is int or \
+				not slot[1] is int or slot[0] < 0 or slot[1] < 0:
+			return "出战精灵的被动槽无效。"
+		if slot[1] > 0:
+			var passive: PassiveDefinition = catalog.passive(slot[0])
+			if passive == null or passive.effect < 0 or passive.effect >= Passives.PASSIVE_EFFECT_COUNT:
+				return "出战精灵的被动资源无效。"
+	return ""

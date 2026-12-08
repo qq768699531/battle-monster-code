@@ -17,7 +17,9 @@ static func prepare(progress: Dictionary, service_id: String, username: String,
 	var next := progress.duplicate(true)
 	if mode == "challenge":
 		var previous: Variant = next.get(Challenge.KEY)
-		var completed_at: int = int(previous.get("completed_at", 0)) if previous is Dictionary else 0
+		var completed_at := 0
+		if previous is Dictionary:
+			completed_at = int(previous.get("completed_at", 0))
 		var started := Challenge.start(next, service_id, username, now, Story.island_day(now),
 			Story.island_day(completed_at))
 		if not started.ok:

@@ -31,8 +31,11 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 	var pending: Variant = progress.get(Transaction.KEY)
 	if not Transaction.valid(pending) or not Transaction.receipt_matches(pending, status, receipt):
 		return {"ok": false, "error": "未知岛宝箱回执无法确认，存档未更改。"}
-	var next: Dictionary = pending.reward_progress.duplicate(true) if status == 200 else \
-		progress.duplicate(true)
+	var next: Dictionary
+	if status == 200:
+		next = pending.reward_progress.duplicate(true)
+	else:
+		next = progress.duplicate(true)
 	var gain_effects: Array = []
 	if status == 200 and pending.get("deferred_grant", false):
 		if resources == null:
