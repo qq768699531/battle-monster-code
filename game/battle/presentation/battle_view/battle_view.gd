@@ -237,7 +237,9 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		capture_monster: Callable = Callable()) -> bool:
 	battle = model
 	_resources = resources
-	_assets = assets if assets != null else get_node_or_null("/root/AssetCatalog")
+	_assets = assets
+	if assets == null:
+		_assets = get_node_or_null("/root/AssetCatalog")
 	_progress = progress
 	_consume_item = consume_item
 	_capture_monster = capture_monster
@@ -298,20 +300,28 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		if ball.is_empty():
 			continue
 		var species := int(ball.species)
-		ball.direction = 0 if index < 3 else 1
+		ball.direction = 1
+		if index < 3:
+			ball.direction = 0
 		# 待机／受击必播；攻击段、技能段与分身段按该物种导出的动作表取，
 		# 所以 20／21 乃至物种自带的 22、23 都由数据决定，不再按物种写死。
-		var actions := [AniAction.Clip.IDLE, AniAction.Clip.DAMAGED]
-		for awakened: bool in [false, true]:
-			var variant_actions: Array = actions.duplicate()
-			variant_actions.append_array(BattleActionProfile.clip_actions(species, awakened))
-			var identity := MonsterAnimation.battle_identity_for(species, awakened)
-			for action: int in variant_actions:
-				if not _load_action(identity, action):
-					return false
+		if not _load_monster_actions(species):
+			return false
 	_display_balls = battle.presentation_balls()
 	_next()
 	return not _closed
+
+
+func _load_monster_actions(species: int) -> bool:
+	var actions := [AniAction.Clip.IDLE, AniAction.Clip.DAMAGED]
+	for awakened: bool in [false, true]:
+		var variant_actions: Array = actions.duplicate()
+		variant_actions.append_array(BattleActionProfile.clip_actions(species, awakened))
+		var identity := MonsterAnimation.battle_identity_for(species, awakened)
+		for action: int in variant_actions:
+			if not _load_action(identity, action):
+				return false
+	return true
 
 
 func _load_action(identity: String, action: int) -> bool:
@@ -343,8 +353,10 @@ func _action_stepped() -> void:
 		match String(note.get("kind", "")):
 			"attribute":
 				var strength := int(note.get("strength", 0))
-				MessageStack.say_record(Msg.Id.DAMAGE_ADVANTAGE \
-					if strength == ATTRIBUTE_ADVANTAGE else Msg.Id.DAMAGE_DISADVANTAGE)
+				var message := Msg.Id.DAMAGE_DISADVANTAGE
+				if strength == ATTRIBUTE_ADVANTAGE:
+					message = Msg.Id.DAMAGE_ADVANTAGE
+				MessageStack.say_record(message)
 			"passive":
 				_say_passive_activated(int(note.get("owner", 0)))
 	_refresh_display()
@@ -476,10 +488,16 @@ func _process(_delta: float) -> void:
 	# 行动期间镜头跟着行动模块的每一步走；POSITION 的滑回也由模块的 `return` 片段逐帧驱动；
 	# 其余阶段只采样场景驱动的镜头和淡出，不再另建补步时钟。
 	if phase in ["action", "position"]:
-		var seat_actor := _acting_actor if phase == "action" else int(battle.actor)
+		var seat_actor: int
+		var shifts := {}
+		if phase == "action":
+			seat_actor = _acting_actor
+		else:
+			seat_actor = int(battle.actor)
+			shifts = _action.visual_shifts()
 		# 行动、分身和受击保持原生关键帧，只有结束后的回槽插值。
 		$Field.present_motion(_action.poses, seat_actor, _run_counter(),
-			_action.recoil, _action.visual_shifts() if phase == "position" else {},
+			_action.recoil, shifts,
 			_action_target, _action.graves, _action.auxiliary)
 		return
 	if $Field.camera_settled() and _fade_settled():
@@ -504,7 +522,9 @@ func _next() -> void:
 	for index in range(battle.balls.size()):
 		if battle.balls[index].is_empty():
 			continue
-		battle.balls[index].direction = 0 if index < 3 else 1
+		battle.balls[index].direction = 1
+		if index < 3:
+			battle.balls[index].direction = 0
 	_action.reset_poses(battle.balls)
 	_display_balls = battle.presentation_balls()
 	_clear_buttons()
@@ -578,8 +598,10 @@ func _open_result() -> void:
 		return
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
-	$Result.open(settlement, _presentation, _progress,
-		13 if battle.allow_flee else 14)
+	var title_id := 14
+	if battle.allow_flee:
+		title_id = 13
+	$Result.open(settlement, _presentation, _progress, title_id)
 
 
 func _result_ready_to_grant() -> void:
@@ -658,8 +680,12 @@ func _choose(action: String) -> void:
 	if action == "skill" and not Battle.skill_available(ball):
 		# 指令窗里的不可用提示：原生同类反馈经 `Game_infoInit` 进栈
 		# （`Battle_Menu_mKeyPressed` 是它的调用点之一），所以走提示栈而不是战斗面板。
-		_set_note("SP不足。" if int(MemberState.value(ball, "sp")) <= 0 else "技能被封印。" if
-			ball.statuses.has(7) else "技能冷却尚未结束。")
+		var reason := "技能冷却尚未结束。"
+		if int(MemberState.value(ball, "sp")) <= 0:
+			reason = "SP不足。"
+		elif ball.statuses.has(7):
+			reason = "技能被封印。"
+		_set_note(reason)
 		_refresh_display()
 		return
 	selected_action = action
@@ -707,6 +733,14 @@ func _manual_command() -> bool:
 	return battle != null and battle.get_manual() and not auto_mode and not battle.forced_auto()
 
 
+func _announce_auto_mode() -> void:
+	if _auto_announced:
+		return
+	_auto_announced = true
+	if Settlement.auto_experience_penalty(_progress.get("parameter", {})) != 0:
+		MessageStack.say_record(Msg.Id.AUTO_BATTLE)
+
+
 func _touch_command(key: int) -> void:
 	var keys := {TouchCode.Key.OK: "Enter", TouchCode.Key.BACK: "Escape",
 		TouchCode.Pad.UP: "ArrowUp", TouchCode.Pad.DOWN: "ArrowDown",
@@ -719,10 +753,7 @@ func _touch_command(key: int) -> void:
 		# 还要 `SetNext(state, 0)` 让这一手按新状态重来（这里对应 `_next()`）。
 		auto_mode = not auto_mode
 		if auto_mode:
-			if not _auto_announced:
-				_auto_announced = true
-				if Settlement.auto_experience_penalty(_progress.get("parameter", {})) != 0:
-					MessageStack.say_record(Msg.Id.AUTO_BATTLE)
+			_announce_auto_mode()
 			# 手操的这一手立刻交给 AUTO；敌方回合与已经在自动选招时不必重开轮盘。
 			if phase in ["command", "target"] and battle.get_manual() and not _auto_pending:
 				_next()
