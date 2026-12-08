@@ -28,7 +28,10 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 			(ball.hp == null or ball.hp > 0) and bool(pose.get("looped", true)),
 			revision != _hit_revision)
 		_hit_revision = revision
-	$Statuses.scale.x = -1.0 if int(ball.direction) == 1 else 1.0
+	if int(ball.direction) == 1:
+		$Statuses.scale.x = -1.0
+	else:
+		$Statuses.scale.x = 1.0
 	# 原生 `Param_activeDraw` 用对象**当前**坐标画状态图标（`Object_procDRAW` 传入的 a1／a2 已含
 	# `Battle_Monster_procPosition` 的逐帧位移与受击回弹），所以图标要跟姿态的位移走，不能钉在槽位上。
 	# y 轴留场景里的 20（原生 `Param_activeDraw` 的 `a2 + 20`）。
