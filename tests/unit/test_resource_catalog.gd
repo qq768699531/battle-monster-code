@@ -7,6 +7,7 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const WorldMapData = preload("res://engine/data/world_map/world_map_data.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MapRendererScene = preload("res://game/field/map/map_renderer.tscn")
 const BookRecords = preload("res://game/collection/book_records/book_records.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
@@ -74,13 +75,6 @@ class FixtureSpriteIndexProvider:
 
 	const FRAMES := {"fixture/frame-000": [
 		"res://game/battle/presentation/hud/ui_battle.webp", Rect2(0, 0, 78, 13)]}
-
-
-class FixtureNpcDialogueProvider:
-	extends RefCounted
-
-	static func dialogue_source(npc_id: int) -> String:
-		return "custom/%d" % npc_id
 
 
 class InvalidNpcRecord:
@@ -614,6 +608,7 @@ func test_content_text_fragments_register_dialogue_and_translations() -> void:
 	npc_english.locale = "en"
 	npc_english.add_message("npc/npc0100.cht:0/0", "NPC dialogue in English")
 	npc_english.add_message("npc/npc0100.cht:0/1", "English only")
+	npc_english.add_message("npc:100", "NPC name in English")
 	npc.translations.append(npc_english)
 	var event := TextTables.new()
 	event.payloads["evt/evt9998.cht"] = {
@@ -650,6 +645,7 @@ func test_content_text_fragments_register_dialogue_and_translations() -> void:
 	assert_eq(catalog.text_messages("npc")[100], "NPC name")
 	assert_eq(catalog.text_messages("npc/npc0100.cht")["0/1"], "")
 	TranslationServer.set_locale("en")
+	assert_eq(catalog.text_message("npc", 100), "NPC name in English")
 	assert_eq(catalog.text_message("npc/npc0100.cht", "0/0"), "NPC dialogue in English")
 	assert_eq(catalog.text_message("npc/npc0100.cht", "0/1"), "English only")
 	TranslationServer.set_locale("zh_CN")
@@ -658,9 +654,7 @@ func test_content_text_fragments_register_dialogue_and_translations() -> void:
 	record.dialogue_source = "npc/npc0100.cht"
 	catalog.npc_definition_directory = root
 	catalog._npc_definitions.append(record)
-	catalog.npc_dialogue_provider = FixtureNpcDialogueProvider
-	assert_eq(catalog.npc_dialogue_source(100), "npc/npc0100.cht")
-	assert_eq(catalog.npc_dialogue_source(27), "custom/27", "未配置新对白时保留原版规则")
+	assert_eq(catalog.npc_declared_dialogue_source(100), "npc/npc0100.cht")
 	catalog.free()
 	assert_eq(TranslationServer.translate("evt/evt9998.cht:0/0"), "evt/evt9998.cht:0/0")
 	TranslationServer.set_locale(old_locale)
@@ -786,16 +780,30 @@ func test_sprite_index_is_supplied_by_content() -> void:
 	catalog.free()
 
 
-func test_dynamic_npc_dialogue_sources_are_supplied_by_content() -> void:
+func test_npc_dialogue_sources_preserve_declared_and_dynamic_rules() -> void:
 	var catalog := _new_catalog()
-	assert_eq(catalog.npc_dialogue_source(27), "", "缺少对白来源提供者时报错")
-	assert_push_error("NPC dialogue provider must implement dialogue_source(npc_id)")
-	catalog.npc_dialogue_provider = FixtureNpcDialogueProvider
-	assert_eq(catalog.npc_dialogue_source(27), "custom/27", "使用配置的内容规则")
 	var field := FieldRuntime.new()
 	field._assets = catalog
-	assert_eq(field._npc_dialogue_source(27), "custom/27", "动态 NPC 使用内容配置的默认对白")
-	assert_eq(AssetCatalog.npc_dialogue_source(27), "npc/npc0027.cht", "原有默认来源不变")
+	var record := NpcDefinition.new()
+	record.id = 27
+	record.dialogue_source = "custom/27"
+	catalog.npc_definition_directory = "fixture"
+	catalog._npc_definitions.append(record)
+	assert_eq(field._npc_dialogue_source(27), "custom/27", "动态 NPC 优先使用定义来源")
+	record.dialogue_source = ""
+	assert_eq(field._npc_dialogue_source(27), "npc/npc0027.cht", "动态 NPC 使用原生默认来源")
+	record.dialogue_source = "../unsafe"
+	assert_eq(field._npc_dialogue_source(27), "")
+	assert_push_error("Unsafe NPC dialogue source: ../unsafe")
+	record.dialogue_source = "custom/27"
+	field.story = StoryRuntime.new(null, StoryRuntime.initial_progress(0, 2), StoryBattle)
+	field.story.map = {"info": {"npcs": [{"resource_id": 27, "npc_dialogue": "map/override"}]}}
+	assert_eq(field._npc_dialogue_source(27), "map/override", "静态 NPC 优先使用地图来源")
+	field.story.map.info.npcs[0].npc_dialogue = ""
+	assert_eq(field._npc_dialogue_source(27), "custom/27", "静态 NPC 使用定义来源")
+	record.dialogue_source = ""
+	assert_eq(field._npc_dialogue_source(27), "", "静态 NPC 不猜测来源")
+	field.story.dispose()
 	field.free()
 	catalog.free()
 
