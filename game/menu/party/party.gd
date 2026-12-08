@@ -3,6 +3,12 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 队伍页：球列表与怪物资料。
 
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
+const DIRECTION_STEPS := {
+	"ArrowLeft": -1,
+	"ArrowRight": 1,
+	"ArrowUp": -6,
+	"ArrowDown": 6,
+}
 
 signal selected(index: int)
 
@@ -86,11 +92,8 @@ func handle_key(key: String) -> bool:
 		host.notice = ""
 		host._render_content()
 		return true
-	if key in ["ArrowLeft", "ArrowRight"]:
-		_move_selection(-1 if key == "ArrowLeft" else 1)
-		return true
-	if key in ["ArrowUp", "ArrowDown"]:
-		_move_selection(-6 if key == "ArrowUp" else 6)
+	if key in DIRECTION_STEPS:
+		_move_selection(DIRECTION_STEPS[key])
 		return true
 	return false
 
@@ -104,11 +107,8 @@ func _handle_item_target_key(key: String) -> bool:
 	if key in ["Enter", "Space"]:
 		host.confirm_item_target()
 		return true
-	if key in ["ArrowLeft", "ArrowRight"]:
-		_move_selection(-1 if key == "ArrowLeft" else 1)
-		return true
-	if key in ["ArrowUp", "ArrowDown"]:
-		_move_selection(-6 if key == "ArrowUp" else 6)
+	if key in DIRECTION_STEPS:
+		_move_selection(DIRECTION_STEPS[key])
 		return true
 	return true
 
@@ -151,8 +151,9 @@ func _render_party() -> void:
 			cell.global_position.y)
 	$Portrait.visible = has_slots and not host.party_details_open and not host.party_equip_open
 	# 立绘由持有它的本页自己画；道具二级窗用的是本页的另一个实例，也走这里。
-	var portrait_index: int = indices[selected_index] \
-		if host.party_navigation_open and selected_index < indices.size() else -1
+	var portrait_index := -1
+	if host.party_navigation_open and selected_index < indices.size():
+		portrait_index = indices[selected_index]
 	$Portrait.present_request(host, StatusPortrait.member_request(host, portrait_index))
 	if not has_selected_member:
 		if has_slots:
@@ -160,7 +161,9 @@ func _render_party() -> void:
 			$Monster.visible = not host.party_details_open and not host.party_equip_open
 		return
 	var member_index: int = indices[selected_index]
-	var member: Variant = monsters[member_index] if member_index >= 0 and member_index < monsters.size() else null
+	var member: Variant = null
+	if member_index >= 0 and member_index < monsters.size():
+		member = monsters[member_index]
 	var details = host.Menu.native_member_details(host.story_progress, host.gameplay_catalog, member_index)
 	if details.get("ok", false):
 		$Monster.present(member, details)
@@ -182,14 +185,24 @@ func _describe_party_member(monster: Variant, index: int) -> Dictionary:
 
 func _present_summary(monsters: Array, order: Array) -> void:
 	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
-	var capacity_text := str(capacity) if capacity is int and capacity >= 0 else "--"
+	var capacity_text := "--"
+	if capacity is int and capacity >= 0:
+		capacity_text = str(capacity)
 	$BallCount.present("%d/%s" % [monsters.size(), capacity_text])
-	$BallCount.tooltip_text = "" if capacity_text != "--" else "当前进度未记录精灵球容量。"
+	$BallCount.tooltip_text = "当前进度未记录精灵球容量。"
+	if capacity_text != "--":
+		$BallCount.tooltip_text = ""
 	var used: Variant = host.Menu.party_points(host.story_progress, host.gameplay_catalog, order)
 	var point_limit: Variant = host.Menu.party_point_limit(host.story_progress)
+	var used_text := "--"
+	if used != null:
+		used_text = str(used)
+	var point_limit_text := "--"
+	if point_limit != null:
+		point_limit_text = str(point_limit)
 	$PartyUsage.set_value("%s/%s" % [
-		str(used) if used != null else "--",
-		str(point_limit) if point_limit != null else "--",
+		used_text,
+		point_limit_text,
 	])
 	if point_limit == null:
 		$PartyUsage.tooltip_text = "PARTY 点上限依赖公会档位与原生标准进度。\n" + \
