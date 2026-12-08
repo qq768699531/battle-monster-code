@@ -49,8 +49,12 @@ func live_regions(paint: Dictionary) -> Array[Dictionary]:
 		return result
 	for index in range(2):
 		var card := _slot_details[index].get_node("Hit") as Control
-		result.append(UI._region(TouchCode.Key.OK if index == paint.save_slot_selected else (TouchCode.Pad.UP if index == 0 else TouchCode.Pad.DOWN),
-			Rect2i(card.get_global_rect())))
+		var key: int = TouchCode.Pad.DOWN
+		if index == paint.save_slot_selected:
+			key = TouchCode.Key.OK
+		elif index == 0:
+			key = TouchCode.Pad.UP
+		result.append(UI._region(key, Rect2i(card.get_global_rect())))
 	if paint.window_state == WindowPhase.STABLE:
 		result.append(UI._region(TouchCode.Key.OK, footer_rect(TouchCode.Key.OK)))
 		result.append(UI._region(TouchCode.Key.BACK, footer_rect(TouchCode.Key.BACK)))
@@ -92,7 +96,10 @@ func _text(id: int) -> String:
 
 
 func footer_rect(key: int) -> Rect2i:
-	return $Window.footer_rect(WindowTransition.FooterSlot.LEFT if key == TouchCode.Key.OK else WindowTransition.FooterSlot.RIGHT)
+	var slot := WindowTransition.FooterSlot.RIGHT
+	if key == TouchCode.Key.OK:
+		slot = WindowTransition.FooterSlot.LEFT
+	return $Window.footer_rect(slot)
 
 
 func slot_card_data(progress: Dictionary) -> Dictionary:
@@ -125,15 +132,22 @@ func present(paint: Dictionary) -> void:
 	var state: int = paint.get("window_state", WindowPhase.STABLE)
 	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	$Window.present_player_phase(state)
-	$Window.set_title(_text(Msg.Id.TITLE_MENU_NETWORK if network else Msg.Id.TITLE_MENU_START))
+	var title := Msg.Id.TITLE_MENU_START
+	if network:
+		title = Msg.Id.TITLE_MENU_NETWORK
+	$Window.set_title(_text(title))
 	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	for index in range(2):
 		var details = _slot_details[index]
 		details.visible = details_visible
 		if details_visible:
 			details.position = Vector2(paint.slot_positions[index]) - Vector2(_frame_rect.position)
-			var progress: Dictionary = slot_progress[index] if index < slot_progress.size() else {}
-			var card := slot_card_data(progress) if not progress.is_empty() else {}
+			var progress: Dictionary = {}
+			if index < slot_progress.size():
+				progress = slot_progress[index]
+			var card := {}
+			if not progress.is_empty():
+				card = slot_card_data(progress)
 			details.present(bool(paint.save_slots[index]), index == paint.save_slot_selected, card, progress)
 	if details_visible:
 		var selected: int = int(paint.save_slot_selected)
