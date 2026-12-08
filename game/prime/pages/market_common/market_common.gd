@@ -34,7 +34,9 @@ static func present_portrait(portrait: Node2D, species: int, catalog: Object, an
 		portrait.visible = false
 		return false
 	var gameplay: GameplayData = catalog.load_gameplay_catalog()
-	var definition: MonsterDefinition = gameplay.monster(species) if gameplay != null else null
+	var definition: MonsterDefinition = null
+	if gameplay != null:
+		definition = gameplay.monster(species)
 	if definition == null:
 		portrait.visible = false
 		return false
@@ -61,7 +63,9 @@ static func brain_text(current: int, limit: int) -> String:
 ## 金币右对齐显示用；负数按 0 处理（存档金币不会为负）。
 static func money_text(value: int, grouped := false) -> String:
 	var amount := maxi(value, 0)
-	return Currency.grouped(amount).replace(Currency.GROUP_SEPARATOR, ",") if grouped else str(amount)
+	if grouped:
+		return Currency.grouped(amount).replace(Currency.GROUP_SEPARATOR, ",")
+	return str(amount)
 
 
 ## 滚动条两端的箭头命中区（原生 `Menu_Item_DrawScroll` 里的 `EFC_mainTouchSET(-1/-2, ...)`）：
@@ -86,11 +90,15 @@ static func grid_regions(rects: Array[Rect2i], selected: int, columns: int) -> A
 		if index != selected:
 			var other_row := int(index / columns)
 			if other_row == row:
-				key = TouchCode.Pad.LEFT if index < selected else TouchCode.Pad.RIGHT
+				key = TouchCode.Pad.RIGHT
 				repeats = maxi(1, absi(index - selected))
 			else:
-				key = TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN
+				key = TouchCode.Pad.DOWN
 				repeats = maxi(1, absi(other_row - row))
+			if other_row == row and index < selected:
+				key = TouchCode.Pad.LEFT
+			elif other_row != row and index < selected:
+				key = TouchCode.Pad.UP
 		result.append(_region(key, rects[index], repeats))
 	return result
 
@@ -101,7 +109,10 @@ static func list_regions(rects: Array[Rect2i], selected: int) -> Array[Dictionar
 	if selected < 0 or selected >= rects.size():
 		return result
 	for index in range(rects.size()):
-		var key: int = TouchCode.Key.OK if index == selected else \
-			(TouchCode.Pad.UP if index < selected else TouchCode.Pad.DOWN)
+		var key: int = TouchCode.Pad.DOWN
+		if index == selected:
+			key = TouchCode.Key.OK
+		elif index < selected:
+			key = TouchCode.Pad.UP
 		result.append(_region(key, rects[index], maxi(1, absi(index - selected))))
 	return result
