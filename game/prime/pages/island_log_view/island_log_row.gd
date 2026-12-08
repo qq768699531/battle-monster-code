@@ -31,7 +31,9 @@ func present(entry: Dictionary, selected: bool) -> void:
 ## Unix 秒 → 本地时区的 [年, 月, 日, 时, 分, 秒]；`Time.get_datetime_dict_from_unix_time`
 ## 给的是 UTC，所以先补上系统时区偏移（原生用的是 `localtime`）。
 static func _moment(timestamp: Variant) -> Array:
-	var seconds := int(timestamp) if timestamp is int and int(timestamp) > 0 else 0
+	var seconds := 0
+	if timestamp is int and int(timestamp) > 0:
+		seconds = int(timestamp)
 	var offset: int = Time.get_time_zone_from_system().bias * 60
 	var moment := Time.get_datetime_dict_from_unix_time(seconds + offset)
 	return [int(moment.year), int(moment.month), int(moment.day), int(moment.hour),
@@ -39,4 +41,6 @@ static func _moment(timestamp: Variant) -> Array:
 
 
 static func _number(value: Variant) -> String:
-	return str(int(value)) if value is int and int(value) >= 0 else "--"
+	if value is int and int(value) >= 0:
+		return str(int(value))
+	return "--"
