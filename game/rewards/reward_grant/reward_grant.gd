@@ -59,7 +59,9 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 			if not existing_key.is_empty():
 				return "原物品背包存在重复数值键"
 			existing_key = str(key)
-	var previous: int = inventory[existing_key] if not existing_key.is_empty() else 0
+	var previous := 0
+	if not existing_key.is_empty():
+		previous = inventory[existing_key]
 	if previous + quantity > 65535:
 		return "原物品数量超出可保存范围"
 	var occupied := 0
@@ -121,7 +123,9 @@ static func present_effects(effects: Array) -> void:
 		if effect.get("kind") == "monster-obtained":
 			var species := int(effect.species)
 			var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-			var definition: MonsterDefinition = catalog.monster(species) if catalog != null else null
+			var definition: MonsterDefinition = null
+			if catalog != null:
+				definition = catalog.monster(species)
 			if definition == null:
 				push_error("获得精灵提示缺少物种 %d" % species)
 				continue

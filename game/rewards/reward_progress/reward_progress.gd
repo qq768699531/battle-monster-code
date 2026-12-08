@@ -20,15 +20,21 @@ static func advance_frame(rows: Array[Dictionary], gain_frames: int, money_left:
 		var left := int(row.experience_left)
 		if left <= 0:
 			continue
-		var amount := left if fast else mini(ceili(float(left) / left_frames), left)
+		var amount := _gain_amount(left, left_frames, fast)
 		row.experience_left = left - amount
 		if grant(row, amount):
 			row.flash = FLASH_FRAMES
 			level_ups.append(index)
 	if money_left > 0:
-		var amount := money_left if fast else mini(ceili(float(money_left) / left_frames), money_left)
+		var amount := _gain_amount(money_left, left_frames, fast)
 		money_left -= amount
 	return {"level_ups": level_ups, "money_left": money_left}
+
+
+static func _gain_amount(left: int, left_frames: int, fast: bool) -> int:
+	if fast:
+		return left
+	return mini(ceili(float(left) / left_frames), left)
 
 
 static func make_row(kind: String, member_index: int, species: int, nickname: int, level: int,
