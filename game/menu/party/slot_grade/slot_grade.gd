@@ -16,7 +16,11 @@ const BALL_GRADE_RGB := [
 ## `Menu_Item_GetRGB`／`Menu_Party_GetRGB` 的取色结果：负数表示没有品级（不画描边），
 ## 超出表长的档位退化成白（原生 `CSWTCH.125` 之外的默认值）。
 static func of(grade_index: int, party_member: bool) -> Variant:
-	var palette: Array = BALL_GRADE_RGB if party_member else ITEM_GRADE_RGB
+	var palette: Array = ITEM_GRADE_RGB
+	if party_member:
+		palette = BALL_GRADE_RGB
 	if grade_index < 0:
 		return null
-	return palette[grade_index] if grade_index < palette.size() else Color.WHITE
+	if grade_index < palette.size():
+		return palette[grade_index]
+	return Color.WHITE
