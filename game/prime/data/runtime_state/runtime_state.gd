@@ -195,7 +195,10 @@ func apply_presentation(state: Dictionary) -> void:
 	if state.has("modal"):
 		var sample: Vector2i = state.modal
 		if not _modal_request_pending or _modal_request == sample.y:
-			_modal_state = 0 if _modal_suspended and sample.x == -4 else sample.x
+			if _modal_suspended and sample.x == -4:
+				_modal_state = 0
+			else:
+				_modal_state = sample.x
 			_modal_request_pending = false
 	if state.has("warning"):
 		var sample: Vector2i = state.warning

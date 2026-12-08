@@ -13,4 +13,7 @@ func configure(catalog: Object, index: int) -> bool:
 
 
 func present(active: bool) -> void:
-	modulate.a = 1.0 if active else 0.5
+	if active:
+		modulate.a = 1.0
+	else:
+		modulate.a = 0.5

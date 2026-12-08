@@ -25,7 +25,11 @@ func present(paint: Dictionary) -> void:
 	$InfoScroll.visible = scrolling and paint.scene != 13
 	if not scrolling:
 		return
-	var scroll := $MethodScroll if paint.scene == 13 else $InfoScroll
+	var scroll: Control
+	if paint.scene == 13:
+		scroll = $MethodScroll
+	else:
+		scroll = $InfoScroll
 	var track: Control = scroll.get_node("Track")
 	var thumb: Control = scroll.get_node("Track/Thumb")
 	var count: int = paint.page.lines.size() - int(get_meta("visible_lines")) + 1
@@ -36,7 +40,11 @@ func present(paint: Dictionary) -> void:
 
 
 func touch_rects(scene: int) -> Array[Rect2i]:
-	var scroll: Control = $MethodScroll if scene == 13 else $InfoScroll
+	var scroll: Control
+	if scene == 13:
+		scroll = $MethodScroll
+	else:
+		scroll = $InfoScroll
 	if is_inside_tree():
 		var scroll_rect := Rect2i(scroll.get_global_rect())
 		return [Rect2i($LeftHit.get_global_rect()), Rect2i($RightHit.get_global_rect()),

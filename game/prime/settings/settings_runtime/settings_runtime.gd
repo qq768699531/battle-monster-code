@@ -41,7 +41,9 @@ func _dispatch_settings_key(context: RefCounted, key: int) -> void:
 		if context.window_state > 0:
 			context.window_state = -1
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
-		var step := -1 if key == TouchCode.Pad.UP else 1
+		var step := 1
+		if key == TouchCode.Pad.UP:
+			step = -1
 		settings_selected = posmod(settings_selected + step, Store.DEFAULTS.size())
 	elif key == TouchCode.Pad.LEFT:
 		_adjust_setting(context, -1)

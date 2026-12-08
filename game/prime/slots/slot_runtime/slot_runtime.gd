@@ -59,7 +59,9 @@ func _dispatch_save_select_key(context: RefCounted, key: int) -> void:
 		context._clear_input()
 	elif key == TouchCode.Key.OK:
 		var occupied := save_slots[save_slot_selected]
-		var target := 13 if occupied else 12
+		var target := 12
+		if occupied:
+			target = 13
 		context._pending_effects.append({
 			"kind": "save-slot-selected",
 			"slot": save_slot_selected,
