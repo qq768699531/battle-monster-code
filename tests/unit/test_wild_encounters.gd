@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
+const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
@@ -66,6 +67,21 @@ func test_bind_keeps_spawn_homes_and_unique_actor_ids() -> void:
 	Wild.bind(actors, spawns, AssetCatalog)
 	assert_eq([actors[0].wild.home, actors[1].wild.home], [Vector2(80, 96), Vector2(112, 128)])
 	assert_ne(actors[0].id, actors[1].id)
+
+
+func test_wild_skill_rarity_boundaries() -> void:
+	var books := WildSkillTables.new()
+	books.books = [[[10], [20], [30]]]
+	for rarity in [79, 80, 94, 95]:
+		var rolls := [rarity, 0]
+		var roll := func(_limit: int) -> int: return rolls.pop_front()
+		var expected := 20
+		if rarity < 80:
+			expected = 10
+		elif rarity >= 95:
+			expected = 30
+		assert_eq(Wild._roll_skill(books, 0, roll), expected)
+		assert_true(rolls.is_empty())
 
 
 ## 原生 `Map_mifLOAD` 的动态池（97–121 号图）：按玩家等级取权重行，

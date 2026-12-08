@@ -165,10 +165,13 @@ static func _finish_movement(actor: Dictionary, state: Dictionary, position: Vec
 ## `Ball_stdNickAbils` 回落第 0 行）。
 static func _unknown_ball(species: MonsterDefinition, id: int, level: int,
 		nickname: int, roll: Callable, awakened: bool) -> Dictionary:
+	var feel_state := ItemEffect.FeelState.NORMAL
+	if awakened:
+		feel_state = ItemEffect.FeelState.AWAKENED
 	return {"species": id, "level": level,
 		"nickname": Battle.nickname_or_roll(nickname, roll),
 		"attribute": species.attribute_group - 1, "direction": 0,
-		"feel_state": ItemEffect.FeelState.AWAKENED if awakened else ItemEffect.FeelState.NORMAL,
+		"feel_state": feel_state,
 		"hp": null, "max_hp": null, "sp": null, "max_sp": null}
 
 
@@ -178,8 +181,21 @@ static func _species(catalog: GameplayData, id: int) -> MonsterDefinition:
 
 static func _roll_skill(books: WildSkillTables, grade: int, roll: Callable) -> int:
 	var rarity := int(roll.call(100))
-	var table: Array = books.books[grade][0 if rarity < 80 else 1 if rarity < 95 else 2]
+	var index := 2
+	if rarity < 80:
+		index = 0
+	elif rarity < 95:
+		index = 1
+	var table: Array = books.books[grade][index]
 	return int(table[int(roll.call(table.size()))])
+
+
+static func _append_weighted_candidate(candidates: Array, pool: Array, choice: int) -> void:
+	for row: EncounterEntry in pool:
+		choice -= row.weight
+		if choice < 0:
+			candidates.append(row.species)
+			return
 
 
 static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted:
@@ -195,19 +211,24 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	# 进图时 `Map_mifLOAD` 已经定好物种池与怪物等级（动态图按入口等级生成）。
 	var level: int = story.encounter_level
 	var pool: Array = story.encounter_pool
+	var encounter: EncounterDefinition = null
 	if pool.is_empty():
-		var encounter: EncounterDefinition = catalog.encounter(story.map.id)
-		if encounter != null:
-			if EncounterRules.is_dynamic(encounter):
-				var error := EncounterRules.weight_error()
-				if not error.is_empty():
-					push_error(error)
-					return null
-			level = EncounterRules.resolved_world_level(encounter, int(story._player_level()))
+		encounter = catalog.encounter(story.map.id)
+	if encounter != null:
+		if EncounterRules.is_dynamic(encounter):
+			var error := EncounterRules.weight_error()
+			if not error.is_empty():
+				push_error(error)
+				return null
+		level = EncounterRules.resolved_world_level(encounter, int(story._player_level()))
+		if EncounterRules.is_dynamic(encounter):
 			pool = EncounterRules.dynamic_pool(catalog, encounter,
-				int(story._player_level()), story._roll) \
-				if EncounterRules.is_dynamic(encounter) else encounter.pool
-	var count := int(story._roll(2)) + 1 + (1 if level > 9 else 0)
+				int(story._player_level()), story._roll)
+		else:
+			pool = encounter.pool
+	var count := int(story._roll(2)) + 1
+	if level > 9:
+		count += 1
 	var enemies: Array = []
 	var party: Array = []
 	var total := 0
@@ -217,11 +238,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	if total > 0:
 		for slot in 2:
 			var choice := int(story._roll(total))
-			for row: EncounterEntry in pool:
-				choice -= row.weight
-				if choice < 0:
-					candidates.append(row.species)
-					break
+			_append_weighted_candidate(candidates, pool, choice)
 	var mastery: Variant = story.progress.get("parameter", {}).get("development", {}).get("growth")
 	var known_mastery: bool = mastery is Array and mastery.size() == 6 and mastery.all(
 		func(value: Variant) -> bool: return value is int and value >= 1)
@@ -242,10 +259,12 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 			passive_id = _roll_skill(books, grade, story._roll)
 			passive_level = 1
 		var nickname := Battle.roll_nickname(story._roll)
-		enemies.append(Battle.make_ball(catalog,
-			[id, enemy_level, growth, 0, 0, int(awakened), passive_id, passive_level, -1, -1],
-			nickname) if known_mastery else
-			_unknown_ball(species, id, enemy_level, nickname, story._roll, awakened))
+		if known_mastery:
+			enemies.append(Battle.make_ball(catalog,
+				[id, enemy_level, growth, 0, 0, int(awakened), passive_id, passive_level, -1, -1],
+				nickname))
+		else:
+			enemies.append(_unknown_ball(species, id, enemy_level, nickname, story._roll, awakened))
 	for index: int in MenuModel.native_party_order(story.progress):
 		var details := MenuModel.native_member_details(story.progress, catalog, index)
 		var member: Dictionary = story.progress.monsters[index]
@@ -256,8 +275,14 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 				var args: Array = ball.native_arguments.duplicate()
 				args[2] = int(mastery[int(ball.attribute)])
 				ball = Battle.make_ball(catalog, args, int(ball.nickname), ball.passive_slots)
-			ball.hp = member.hp if member.get("hp") != null else ball.max_hp
-			ball.sp = member.sp if member.get("sp") != null else ball.max_sp
+			if member.get("hp") != null:
+				ball.hp = member.hp
+			else:
+				ball.hp = ball.max_hp
+			if member.get("sp") != null:
+				ball.sp = member.sp
+			else:
+				ball.sp = ball.max_sp
 			ball.feel = int(member.get("feel", 0))
 			ball.food = int(member.get("food", ItemEffect.FOOD_MAX))
 		else:
@@ -265,9 +290,12 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 			# `Ball_stdSet` 的负数分支掷 `EFC_mainGetRAND() % 7`。`nativeArguments`
 			# 在存档载入时已校验成 5 个整数（`story.gd` 的 `_integer_array(…, 5)`），可直接取等级。
 			var recorded: Variant = member.get("nickname")
+			var nickname := Battle.NICKNAME_UNSPECIFIED
+			if recorded is int:
+				nickname = int(recorded)
 			ball = _unknown_ball(_species(catalog, int(member.species)),
 				int(member.species), int(member.nativeArguments[1]),
-				int(recorded) if recorded is int else Battle.NICKNAME_UNSPECIFIED,
+				nickname,
 				story._roll, Battle.record_awakened(member))
 		party.append(ball)
 	while enemies.size() < 3:
@@ -283,7 +311,9 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	var parameter: Dictionary = story.progress.parameter
 	var development: Dictionary = parameter.get("development", {})
 	var allocated: Variant = development.get("allocated", [])
-	battle.hero_ability = int(allocated[2]) if allocated is Array and allocated.size() == 3 else 0
+	battle.hero_ability = 0
+	if allocated is Array and allocated.size() == 3:
+		battle.hero_ability = int(allocated[2])
 	battle.preferred_mastery = int(parameter.get("preferredMastery", -1))
 	battle.standard_level = MenuModel.standard_level(story.progress)
 	return battle
