@@ -79,16 +79,19 @@ static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictiona
 	if slot not in [0, 1] or preferred_mastery < -1 or \
 			preferred_mastery >= MonsterAttribute.COUNT:
 		return {}
+	var actor := _new_actor(0, 8, 8)
+	var mastery := preferred_mastery
+	if mastery == -1:
+		mastery = randi_range(0, MonsterAttribute.COUNT - 1)
 	return {
 		"schema": "battlemonster.native-chain", "version": 1, "slot": slot,
 		"mapId": 0, "player": {"x": 8, "y": 8},
-		"actors": [_new_actor(0, 8, 8)], "eventId": 0, "cursor": 0,
+		"actors": [actor], "eventId": 0, "cursor": 0,
 		"quest": 0, MUSIC_TRACK_KEY: 0, "warpEnabled": {}, "warpPassed": {},
 		"parameter": {"identity": 0, "level": 1, "moneyBalance": 0,
 			"standardProgressPoints": 0,
 			EXP_BONUS_KEY: 0,
-			PREFERRED_MASTERY_KEY: randi_range(0, MonsterAttribute.COUNT - 1) \
-				if preferred_mastery == -1 else preferred_mastery,
+			PREFERRED_MASTERY_KEY: mastery,
 			"development": initial_development(),
 			"warp_saved_map_id": WARP_SAVED_MAP_INITIAL,
 			"warp_saved_tile_x": WARP_SAVED_TILE_INITIAL,
@@ -121,7 +124,9 @@ static func exp_bonus_remaining(parameter: Variant) -> int:
 	if not parameter is Dictionary:
 		return 0
 	var remaining: Variant = parameter.get(EXP_BONUS_KEY, 0)
-	return int(remaining) if remaining is int and remaining > 0 else 0
+	if remaining is int and remaining > 0:
+		return int(remaining)
+	return 0
 
 
 ## `Field_Quest_Complete_SetResult:40-41` 的加成：窗口内 `v2 += v2 / 5`（整数除法）。
@@ -245,11 +250,8 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		if p.has(MarketTransaction.KEY) or p.has(IslandBoxTransaction.KEY) or \
 				not BattleTransaction.valid(battle):
 			return false
-		if battle.phase != "create":
-			for team in [battle.own_team, battle.team]:
-				for member: Variant in team:
-					if not valid_monster(member) or member.level == 0:
-						return false
+		if battle.phase != "create" and not _valid_battle_teams(battle):
+			return false
 	if p.has(MarketTransaction.KEY) and not MarketTransaction.valid(p[MarketTransaction.KEY]):
 		return false
 	if p.has(IslandBoxTransaction.KEY):
@@ -379,39 +381,16 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		var book: Variant = p["book"]
 		if not book is Dictionary:
 			return false
-		# 物种号不限定在原版图鉴范围；技能书仍使用固定的条目上限。
-		for pair in [[Book.BOOK_MONSTERS, Book.NO_SPECIES_LIMIT],
-				[Book.BOOK_SKILLS, Book.SKILL_SLOTS - 1]]:
-			var entries: Variant = book.get(pair[0])
-			if not entries is Array or (pair[1] >= 0 and entries.size() > pair[1] + 1):
-				return false
-			var previous := -1
-			for entry: Variant in entries:
-				if not entry is int or entry < 0 or (pair[1] >= 0 and entry > pair[1]) or \
-						entry <= previous:
-					return false
-				previous = entry
+		if not _valid_book_entries(book):
+			return false
 	# 任务槽（`ParamData.quests[11]`）与完成位图，布局见 `quest_log.gd`。
 	if p.has("quests") and not QuestLogModel.validate(p["quests"]):
 		return false
 	for key in ["inventory", "warpEnabled", "warpPassed"]:
 		if not p.get(key) is Dictionary:
 			return false
-		var inventory_ids := {}
-		for entry: Variant in p[key]:
-			if not _numeric_key(entry):
-				return false
-			if key == "inventory":
-				var item_id := ItemInventoryRules.canonical_numeric_key(entry)
-				if item_id.length() > MAX_INVENTORY_ID.length() or \
-						(item_id.length() == MAX_INVENTORY_ID.length() and item_id > MAX_INVENTORY_ID) or \
-						inventory_ids.has(item_id):
-					return false
-				inventory_ids[item_id] = true
-				if not _uint(p[key][entry]):
-					return false
-			elif not p[key][entry] is bool:
-				return false
+		if not _valid_numeric_map(p[key], key == "inventory"):
+			return false
 	# 已开的宝箱按地图号升序记录（原生 `MapData.box_missing_bits` 的逐位存档）。
 	if p.has("openedBoxes"):
 		var boxes: Variant = p["openedBoxes"]
@@ -431,14 +410,63 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		var stock: Variant = p["islandStock"]
 		if not stock is Dictionary:
 			return false
-		for group: String in ["equipment", "books"]:
-			var ids: Variant = stock.get(group, [])
-			if not ids is Array or ids.size() > _island_config().stock_size:
-				return false
-			for item_id: Variant in ids:
-				if not _uint(item_id):
-					return false
+		if not _valid_island_stock(stock):
+			return false
 	return p.has("camera") and (p["camera"] == null or _point_valid(p["camera"]))
+
+
+static func _valid_battle_teams(battle: Variant) -> bool:
+	for team in [battle.own_team, battle.team]:
+		for member: Variant in team:
+			if not valid_monster(member) or member.level == 0:
+				return false
+	return true
+
+
+## 物种号不限定在原版图鉴范围；技能书仍使用固定的条目上限。
+static func _valid_book_entries(book: Dictionary) -> bool:
+	for pair in [[Book.BOOK_MONSTERS, Book.NO_SPECIES_LIMIT],
+			[Book.BOOK_SKILLS, Book.SKILL_SLOTS - 1]]:
+		var entries: Variant = book.get(pair[0])
+		if not entries is Array or (pair[1] >= 0 and entries.size() > pair[1] + 1):
+			return false
+		var previous := -1
+		for entry: Variant in entries:
+			if not entry is int or entry < 0 or (pair[1] >= 0 and entry > pair[1]) or \
+					entry <= previous:
+				return false
+			previous = entry
+	return true
+
+
+static func _valid_numeric_map(values: Dictionary, inventory: bool) -> bool:
+	var inventory_ids := {}
+	for entry: Variant in values:
+		if not _numeric_key(entry):
+			return false
+		if inventory:
+			var item_id := ItemInventoryRules.canonical_numeric_key(entry)
+			if item_id.length() > MAX_INVENTORY_ID.length() or \
+					(item_id.length() == MAX_INVENTORY_ID.length() and item_id > MAX_INVENTORY_ID) or \
+					inventory_ids.has(item_id):
+				return false
+			inventory_ids[item_id] = true
+			if not _uint(values[entry]):
+				return false
+		elif not values[entry] is bool:
+			return false
+	return true
+
+
+static func _valid_island_stock(stock: Dictionary) -> bool:
+	for group: String in ["equipment", "books"]:
+		var ids: Variant = stock.get(group, [])
+		if not ids is Array or ids.size() > _island_config().stock_size:
+			return false
+		for item_id: Variant in ids:
+			if not _uint(item_id):
+				return false
+	return true
 
 
 static func _new_actor(id: int, x: int, y: int) -> Dictionary:
@@ -469,7 +497,10 @@ static func with_saved_location(state: Dictionary, saved: Dictionary) -> Diction
 	for key: String in ["mapId", "player", "actors", "camera", "music"]:
 		if saved.has(key):
 			var value: Variant = saved[key]
-			result[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+			if value is Dictionary or value is Array:
+				result[key] = value.duplicate(true)
+			else:
+				result[key] = value
 		else:
 			result.erase(key)
 	return result
@@ -497,7 +528,9 @@ static func _island_pools(items: Array, rules: IslandRulesConfig) -> Dictionary:
 		var type := int(record.get("type"))
 		# 记录可能只是带 id／type 的表（测试与存档侧数据），缺 grade_index 时按 0 级书处理。
 		var grade: Variant = record.get("grade_index")
-		var grade_index := 0 if grade == null else int(grade)
+		var grade_index := 0
+		if grade != null:
+			grade_index = int(grade)
 		if type == rules.item_group_equipment:
 			equipment.append(int(record.get("id")))
 		elif type == rules.item_group_book and grade_index == rules.shelf_book_grade:
@@ -519,7 +552,9 @@ static func _island_pick(pool: Array[int], stock_size: int, roll: Callable) -> A
 ## 金币支出不产生入手提示；收入统一走 RewardGrant.money。
 static func money_of(progress: Dictionary) -> int:
 	var parameter: Variant = progress.get("parameter")
-	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+	if parameter is Dictionary:
+		return int(parameter.get("moneyBalance", 0))
+	return 0
 
 
 static func add_money_to(progress: Dictionary, amount: int) -> void:
@@ -550,9 +585,13 @@ static func remove_monster_at(progress: Dictionary, index: int) -> Dictionary:
 			var position := int(member)
 			if position == index:
 				continue
-			order.append(position - 1 if position > index else position)
+			if position > index:
+				position -= 1
+			order.append(position)
 		progress["partyOrder"] = order
-	return record if record is Dictionary else {}
+	if record is Dictionary:
+		return record
+	return {}
 
 
 ## 进岛时的每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：同一天不动
@@ -639,7 +678,9 @@ static func island_shelf(stock: Dictionary, group: int) -> Array:
 	if key.is_empty():
 		return []
 	var ids: Variant = stock.get(key, [])
-	return ids.duplicate() if ids is Array else []
+	if ids is Array:
+		return ids.duplicate()
+	return []
 
 
 ## 原生 `Map_boxGetData`：25 位（id 97..121 → bit 0..24，低位先），bit=1 表示该图宝箱
@@ -702,10 +743,14 @@ static func _native_numbers(value: Variant) -> Variant:	# Converted .tres payloa
 static func _object_direct(flags: int, facing: int) -> Array[int]:
 	if facing == FieldActorState.Facing.UP or facing == FieldActorState.Facing.DOWN:
 		var horizontal := flags & (FieldActorState.Facing.LEFT | FieldActorState.Facing.RIGHT)
-		return [(horizontal if horizontal != 0 else FieldActorState.Facing.LEFT) | facing, facing]
+		if horizontal == 0:
+			horizontal = FieldActorState.Facing.LEFT
+		return [horizontal | facing, facing]
 	if facing == FieldActorState.Facing.LEFT or facing == FieldActorState.Facing.RIGHT:
 		var vertical := flags & FieldActorState.VERTICAL_MASK
-		return [(vertical if vertical != 0 else FieldActorState.Facing.DOWN) | facing, facing]
+		if vertical == 0:
+			vertical = FieldActorState.Facing.DOWN
+		return [vertical | facing, facing]
 	return [facing, facing]
 
 
