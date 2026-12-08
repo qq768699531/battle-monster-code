@@ -97,7 +97,9 @@ func entry_count() -> int:
 ## 光标所在的产品 id（`type * 1000 + index` 的 1000 号段），越过列表返回 −1。
 func selected_id() -> int:
 	var entry := _entry()
-	return int(entry.product_id) if not entry.is_empty() else -1
+	if not entry.is_empty():
+		return int(entry.product_id)
+	return -1
 
 
 ## 原生 `Field_Item_Food_mKeyPressed` 的 −5 分支 → `Field_Item_Food_Proc`。
@@ -138,7 +140,9 @@ func _build_entries() -> void:
 		return
 	for recipe: Dictionary in _recipes.entries:
 		var product_id := int(recipe.product_id)
-		var product: ItemDefinition = _catalog.item(product_id) if _catalog != null else null
+		var product: ItemDefinition = null
+		if _catalog != null:
+			product = _catalog.item(product_id)
 		if product == null or product.type != PRODUCT_KIND or product.index != ItemKind.index_of(product_id):
 			push_error("食物制作：原道具目录缺少产品 %d（`item_food.dat` 组 %d）。" \
 				% [product_id, ItemKind.index_of(product_id)])
@@ -159,7 +163,9 @@ func _padded_count(count: int) -> int:
 
 
 func _entry() -> Dictionary:
-	return _entries[cursor] if cursor >= 0 and cursor < _entries.size() else {}
+	if cursor >= 0 and cursor < _entries.size():
+		return _entries[cursor]
+	return {}
 
 
 ## `Field_Item_Food_Proc` 的 a2 = 0 那一趟：逐槽 `Item_fndCount >= 件数`，**分别**检查不合计。
@@ -188,7 +194,9 @@ func _refresh_cells() -> void:
 			cell.present_cell(null, frame, chosen, null, 0)
 			continue
 		var record: ItemDefinition = _entries[slot].product
-		var texture: Texture2D = _assets.item_icon(record.icon) if record.icon >= 0 else null
+		var texture: Texture2D = null
+		if record.icon >= 0:
+			texture = _assets.item_icon(record.icon)
 		cell.present_cell(texture, frame, chosen, SlotGrade.of(record.grade_index, false), 0)
 
 
@@ -207,8 +215,9 @@ func _refresh_strip() -> void:
 func _refresh_materials() -> void:
 	var entry := _entry()
 	var materials: Array = entry.get("materials", [])
-	%Panel/Title.text = "" if entry.is_empty() else \
-		"[ %s X %d ]" % [_item_name(entry.get("product")), int(entry.get("product_count", 0))]
+	%Panel/Title.text = ""
+	if not entry.is_empty():
+		%Panel/Title.text = "[ %s X %d ]" % [_item_name(entry.get("product")), int(entry.get("product_count", 0))]
 	# 静态提示行已退役：结果与失败都走提示栈（原生 `Game_infoInit`），面板不再承载提示文本。
 	%Panel/Notice.text = ""
 	for slot in range(3):
@@ -218,15 +227,24 @@ func _refresh_materials() -> void:
 		var have := 0
 		if slot < materials.size():
 			var material_id := int(materials[slot].id)
-			material = _catalog.item(material_id) if _catalog != null else null
+			if _catalog != null:
+				material = _catalog.item(material_id)
 			need = int(materials[slot].count)
 			have = _owned_count(material_id)
-		row.get_node("Icon").texture = _assets.item_icon(material.icon) \
-			if material != null and material.icon >= 0 else null
-		row.get_node("Name").text = _item_name(material) if material != null else ""
+		var texture: Texture2D = null
+		var material_name := ""
+		if material != null:
+			if material.icon >= 0:
+				texture = _assets.item_icon(material.icon)
+			material_name = _item_name(material)
+		row.get_node("Icon").texture = texture
+		row.get_node("Name").text = material_name
 		var count_number: Control = row.get_node("Count")
 		count_number.call("configure", _assets)
-		count_number.call("present", "%d/%d" % [have, need], 0 if have >= need else 3)
+		var color := 3
+		if have >= need:
+			color = 0
+		count_number.call("present", "%d/%d" % [have, need], color)
 
 
 func _select_slot(slot: int) -> void:
