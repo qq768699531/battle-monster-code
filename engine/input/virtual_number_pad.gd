@@ -12,7 +12,11 @@ static func digit_of(event: InputEvent) -> int:
 	if not event is InputEventKey or event.echo or event.alt_pressed or \
 			event.ctrl_pressed or event.meta_pressed:
 		return -1
-	var code: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+	var code: int
+	if event.physical_keycode != 0:
+		code = event.physical_keycode
+	else:
+		code = event.keycode
 	if code >= KEY_0 and code <= KEY_9:
 		return code - KEY_0
 	if code >= KEY_KP_0 and code <= KEY_KP_9:
@@ -44,6 +48,10 @@ static func move(cursor: int, key: int) -> int:
 ## 十个数字的最后一行只有居中的 0；方向导航不落到两侧空位或页面操作键。
 static func move_digit(cursor: int, key: int) -> int:
 	var zero_index := DIGITS.size() - 1
-	var cell := (ROWS - 1) * COLUMNS + COLUMNS / 2 if cursor == zero_index else cursor
+	var cell := cursor
+	if cursor == zero_index:
+		cell = (ROWS - 1) * COLUMNS + COLUMNS / 2
 	var moved := move(cell, key)
-	return zero_index if moved >= zero_index else moved
+	if moved >= zero_index:
+		return zero_index
+	return moved
