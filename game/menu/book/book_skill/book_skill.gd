@@ -189,9 +189,10 @@ func _render_detail() -> void:
 	if found and record != null and not record.result_description_record.is_empty():
 		description = str(_messages.get(record.result_description_record, ""))
 	var name_label: Control = detail.get_node("Name")
-	name_label.text = ""
+	var name_text := ""
 	if not name.is_empty():
-		name_label.text = "[ %s ]" % name
+		name_text = "[ %s ]" % name
+	name_label.text = name_text
 	_paint_line(name_label, name_label.text, _grade_color(record))
 	var label: Control = detail.get_node("DescClip/Desc")
 	label.text = description
