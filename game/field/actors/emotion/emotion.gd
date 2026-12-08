@@ -80,7 +80,10 @@ func present(actor: Dictionary, speaking: bool, report: Callable, facing := fals
 	_npc_code = npc_code
 	var explicit := actor.get("emotion") != null
 	# 原生只门控绘制，不改变名字条相位；对话关闭时原有面向对象可立即恢复。
-	_name_plate.modulate.a = 0.0 if dialogue_open or story_active else 1.0
+	var name_alpha := 1.0
+	if dialogue_open or story_active:
+		name_alpha = 0.0
+	_name_plate.modulate.a = name_alpha
 	_set_name_wanted(facing and not explicit and \
 		(not name_text.is_empty() or npc_code in [1, 2, 3, 4, 5, 6]))
 	_present_layers(actor, speaking, explicit, report)
@@ -90,8 +93,11 @@ func present(actor: Dictionary, speaking: bool, report: Callable, facing := fals
 
 
 func _present_layers(actor: Dictionary, speaking: bool, explicit: bool, report: Callable) -> void:
-	var request: Variant = [actor.emotion, actor.get("emotionRevision", 0)] if explicit \
-		else ["dialogue"] if speaking else null
+	var request: Variant = null
+	if explicit:
+		request = [actor.emotion, actor.get("emotionRevision", 0)]
+	elif speaking:
+		request = ["dialogue"]
 	if request == _request:
 		return
 	_request = request
@@ -129,7 +135,9 @@ static func quest_action(status: int) -> int:
 
 
 func _sync_quest(actor: Dictionary, allowed: bool, report: Callable) -> void:
-	var action := quest_action(int(actor.get("quest_status", QuestMark.Code.NONE))) if allowed else -1
+	var action := -1
+	if allowed:
+		action = quest_action(int(actor.get("quest_status", QuestMark.Code.NONE)))
 	if action == _quest_action:
 		return
 	_quest_action = action
@@ -173,9 +181,13 @@ func _set_name_wanted(wanted: bool) -> void:
 ## `Menu_win_Box2_Draw` 高度）；相位 1 与 −3 用 alpha 128。**名字与图标只在相位 4 出现**：
 ## 原生 12/16 px 的两档只调 `Menu_win_Box2_Draw`，文字/图标在 `v24 < 0`（相位 4）分支里。
 func _apply_name_plate() -> void:
-	var icon_index := _npc_code - 1 if _npc_code >= 1 and _npc_code <= 6 else -1
-	_name_plate.present(_name_wanted, _name_text,
-		_icon_texture(icon_index) if icon_index >= 0 else null, icon_index >= 0)
+	var icon_index := -1
+	if _npc_code >= 1 and _npc_code <= 6:
+		icon_index = _npc_code - 1
+	var texture: Texture2D = null
+	if icon_index >= 0:
+		texture = _icon_texture(icon_index)
+	_name_plate.present(_name_wanted, _name_text, texture, icon_index >= 0)
 
 
 ## `ui_battle/frame-015` 是 96×16 的 6 帧图标条（16×16/帧）；`load_sprite` 返回的是整条
