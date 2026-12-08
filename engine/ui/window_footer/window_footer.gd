@@ -41,7 +41,9 @@ func _configure_kind(catalog: Object, kind: int) -> bool:
 
 ## 三个通用页脚组件用：固定变体，只由 `Glyph` 枚举决定图标。
 func configure_option(catalog: Object, glyph: Glyph) -> bool:
-	var kind := preset_kind if preset_kind >= 0 else icon
+	var kind := icon
+	if preset_kind >= 0:
+		kind = preset_kind
 	if not _configure_kind(catalog, kind):
 		return false
 	var frames: Array[TextureRect] = [accept_frame, back_frame, middle_frame]
