@@ -530,8 +530,10 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 		assert_eq(entry._runtime.scene, Prime.NETWORK, "收框不能退出联网")
 		if selection in [0, 2]:
 			assert_true(entry._runtime.network_request_pending)
-			entry._runtime.complete_network_request(
-				"battle-records" if selection == 0 else "island-entry", 200, {})
+			var operation := "island-entry"
+			if selection == 0:
+				operation = "battle-records"
+			entry._runtime.complete_network_request(operation, 200, {})
 			entry._present_state(entry._runtime.tick(0.0).paint)
 		if selection == 0:
 			assert_true(entry._runtime.network_battle_zone, "战斗区域复用父页面的窗口")
@@ -874,7 +876,10 @@ func test_friend_number_pad_touch_input() -> void:
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.friend_name, "", "触控 CLR 退格")
 	for number: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
-		var rect: Rect2i = TouchNumberPad.digit_rects()[number - 1 if number > 0 else 9]
+		var index := 9
+		if number > 0:
+			index = number - 1
+		var rect: Rect2i = TouchNumberPad.digit_rects()[index]
 		_click(Vector2(rect.get_center()))
 		entry._present_state(entry._runtime.tick(0.0).paint)
 	_click(Vector2((keys[TouchCode.Key.OK] as Rect2i).get_center()))

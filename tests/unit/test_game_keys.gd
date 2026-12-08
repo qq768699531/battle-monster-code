@@ -494,22 +494,15 @@ func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
 			var unrelated := _key(KEY_W)
 			unrelated.pressed = true
 			assert_false(entry._handle_prime_key_event(unrelated), "野外飞艇快捷键 W 不提交编号")
-			var events: Array[InputEvent] = []
-			for binding in [[KEY_ENTER, JOY_BUTTON_A], [KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
-					[KEY_ENTER, JOY_BUTTON_A], [KEY_ESCAPE, JOY_BUTTON_B],
-					[KEY_ENTER, JOY_BUTTON_A], [KEY_ENTER, JOY_BUTTON_A]]:
-				if gamepad:
-					var event := InputEventJoypadButton.new()
-					event.button_index = binding[1]
-					event.pressed = true
-					events.append(event)
-				else:
-					var event := _key(binding[0])
-					event.pressed = true
-					events.append(event)
+			var events := _id_add_events(gamepad)
 			for index in 5:
 				_dispatch_id_event(entry, events[index])
-			assert_eq(zone.friend_name if friend else island.input_text, "2",
+			var input_text: String
+			if friend:
+				input_text = zone.friend_name
+			else:
+				input_text = island.input_text
+			assert_eq(input_text, "2",
 				"方向选数字，Enter/A 输入，Esc/B 删除一位，不提交编号")
 			if friend:
 				zone.friend_name = "01987654321"
@@ -531,6 +524,23 @@ func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
 					{"kind": "island-favorite-add", "id": "01987654321"},
 					"满 11 位后 Enter/A 提交喜欢岛编号")
 			entry.free()
+
+
+func _id_add_events(gamepad: bool) -> Array[InputEvent]:
+	var events: Array[InputEvent] = []
+	for binding in [[KEY_ENTER, JOY_BUTTON_A], [KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
+			[KEY_ENTER, JOY_BUTTON_A], [KEY_ESCAPE, JOY_BUTTON_B],
+			[KEY_ENTER, JOY_BUTTON_A], [KEY_ENTER, JOY_BUTTON_A]]:
+		if gamepad:
+			var event := InputEventJoypadButton.new()
+			event.button_index = binding[1]
+			event.pressed = true
+			events.append(event)
+		else:
+			var event := _key(binding[0])
+			event.pressed = true
+			events.append(event)
+	return events
 
 
 func test_gamepad_hints_are_global_and_show_id_add_action() -> void:

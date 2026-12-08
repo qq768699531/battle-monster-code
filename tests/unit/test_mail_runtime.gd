@@ -149,7 +149,10 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 		page.present(paint)
 		assert_true(clip.is_visible_in_tree())
 		assert_eq(page.presentation_window(), test_case[3])
-		assert_false(page.get_node("FormFrame" if test_case[3] == page.get_node("Frame") else "Frame").visible)
+		var hidden_frame := "Frame"
+		if test_case[3] == page.get_node("Frame"):
+			hidden_frame = "FormFrame"
+		assert_false(page.get_node(hidden_frame).visible)
 
 	var paint: Dictionary = context._paint(0.0)
 	paint.window_state = UI.WINDOW_PHASE.STABLE
@@ -658,14 +661,21 @@ func test_form_back_region_is_hidden_during_number_input() -> void:
 			var paint := {"mail_page": Mail.Page.FORM, "mail_kind": kind,
 				"mail_form_focus": focus, "window_state": 4}
 			var layout: Dictionary = MailView.geometry()
-			var back: Rect2i = layout.money_form_back if kind == 1 else \
-				layout.gift_form_back if kind == 2 else layout.form_back
-			var found := false
-			for region: Dictionary in MailView.regions(paint):
-				if region.key == TouchCode.Key.BACK and \
-						Rect2i(region.x, region.y, region.width, region.height) == back:
-					found = true
-			assert_eq(found, not numeric)
+			var back: Rect2i = layout.form_back
+			if kind == 1:
+				back = layout.money_form_back
+			elif kind == 2:
+				back = layout.gift_form_back
+			assert_eq(_has_back_region(MailView.regions(paint), back), not numeric)
+
+
+func _has_back_region(regions: Array, back: Rect2i) -> bool:
+	var found := false
+	for region: Dictionary in regions:
+		if region.key == TouchCode.Key.BACK and \
+				Rect2i(region.x, region.y, region.width, region.height) == back:
+			found = true
+	return found
 
 
 func test_warning_close_does_not_restart_on_repeated_input() -> void:

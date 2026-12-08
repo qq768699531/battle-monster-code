@@ -18,8 +18,10 @@ func test_body_is_mounted_once() -> void:
 		var page: Control = load(path).instantiate()
 		add_child(page)
 		await get_tree().process_frame
-		var expected_parent: Control = page.window.get_node(
-			"Content/BodyClip" if path in PAGES.slice(3) else "Content")
+		var expected_path := "Content"
+		if path in PAGES.slice(3):
+			expected_path = "Content/BodyClip"
+		var expected_parent: Control = page.window.get_node(expected_path)
 		results.append([page.body != null, page.body.get_parent() == expected_parent])
 		page.queue_free()
 		await get_tree().process_frame
@@ -35,7 +37,11 @@ func test_field_page_body_clipping_and_footer_follow_window() -> void:
 		var window: Control = page.window
 		var clip: Control = window.get_node("Content/BodyClip")
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
-		var content: Control = page.body if path in PAGES.slice(3) else page._card(0)
+		var content: Control
+		if path in PAGES.slice(3):
+			content = page.body
+		else:
+			content = page._card(0)
 		assert_true(clip.is_ancestor_of(content), path)
 		window.open_window()
 		for _sample in range(3):
