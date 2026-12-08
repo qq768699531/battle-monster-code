@@ -63,7 +63,9 @@ enum Form { OK, SELECT, MESSAGE }
 ## 窗框尺寸：与 `WindowFrame.window_size` 同一个值（`_present` 按折行数重算窗高）。
 var window_size: Vector2i:
 	get:
-		return window.window_size if window != null else Vector2i.ZERO
+		if window != null:
+			return window.window_size
+		return Vector2i.ZERO
 	set(value):
 		if window != null:
 			window.window_size = value
@@ -72,7 +74,9 @@ var window_size: Vector2i:
 ## 开合相位：与 `WindowFrame.phase` 同一个值。
 var phase: int:
 	get:
-		return window.phase if window != null else WindowTransition.BoxPhase.STABLE
+		if window != null:
+			return window.phase
+		return WindowTransition.BoxPhase.STABLE
 	set(value):
 		if window != null:
 			window.phase = value
@@ -81,7 +85,9 @@ var phase: int:
 ## 窗框种类：确认框在 `_ready` 里固定成 `BOX2`，这里转发给只读的宿主／测试。
 var kind: int:
 	get:
-		return window.kind if window != null else WindowTransition.BoxKind.BOX2
+		if window != null:
+			return window.kind
+		return WindowTransition.BoxKind.BOX2
 	set(value):
 		if window != null:
 			window.kind = value
@@ -195,8 +201,10 @@ func present_message(text: String) -> void:
 
 ## 原生 `Menu_win_Box2_DrawMessage`：纯正文，供网络连接、加载等尚未完成的操作使用。
 func present_status(text: String, indicator: String = "") -> void:
-	_request_presentation(text if indicator.is_empty() else "%s %s" % [text, indicator],
-		Form.MESSAGE, 0, false, text)
+	var displayed := text
+	if not indicator.is_empty():
+		displayed = "%s %s" % [text, indicator]
+	_request_presentation(displayed, Form.MESSAGE, 0, false, text)
 
 
 ## 原生 `Menu_win_Box2_DrawSelect`：一段正文 + 点线 + 是／否。`selected` 默认落在「否」。
@@ -220,7 +228,7 @@ func set_status_indicator(indicator: String) -> void:
 ## 数量步骤和选择高亮属于同一个交互，不请求独立确认框。
 func set_neutral_selection(neutral: bool, selected: int = 1) -> void:
 	_neutral = neutral
-	_selected = 1 if selected != 0 else 0
+	_selected = int(selected != 0)
 	_refresh_choices()
 
 
@@ -257,7 +265,10 @@ func set_choices_enabled(enabled: bool) -> void:
 ## 外部宿主统一管理触控命中区时，不让内部按钮抢走同一份输入。
 func set_choice_mouse_enabled(enabled: bool) -> void:
 	for button: Button in [_confirm, _yes, _no]:
-		button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+		if enabled:
+			button.mouse_filter = Control.MOUSE_FILTER_STOP
+		else:
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## OK／触控确认：确定页直接回报，选择页把当前光标当答案。
@@ -295,23 +306,31 @@ func body_text() -> String:
 ## 所以居中时把绘制原点挪到行宽的一半；富文本行才用 `native_label.horizontal_alignment`。
 func set_body_alignment(alignment: int) -> void:
 	var width := _lines.size.x
-	var origin := width * 0.5 if alignment == 1 else (width if alignment == 2 else 0.0)
+	var origin := 0.0
+	if alignment == 1:
+		origin = width * 0.5
+	elif alignment == 2:
+		origin = width
 	for index in range(1, _lines.get_child_count()):
 		var row: Control = _lines.get_child(index)
-		for path: String in ["Line/Normal/Plain", "Line/Indented/Plain"]:
-			var label: Variant = row.get_node_or_null(path)
-			if label == null:
-				continue
-			var plain := false
-			for property: Dictionary in label.get_property_list():
-				if property.name == "anchor":
-					plain = true
-					break
-			if plain:
-				label.set("anchor", alignment)
-				label.position.x = origin
-			else:
-				label.horizontal_alignment = alignment
+		_align_row(row, alignment, origin)
+
+
+func _align_row(row: Control, alignment: int, origin: float) -> void:
+	for path: String in ["Line/Normal/Plain", "Line/Indented/Plain"]:
+		var label: Variant = row.get_node_or_null(path)
+		if label == null:
+			continue
+		var plain := false
+		for property: Dictionary in label.get_property_list():
+			if property.name == "anchor":
+				plain = true
+				break
+		if plain:
+			label.set("anchor", alignment)
+			label.position.x = origin
+		else:
+			label.horizontal_alignment = alignment
 
 
 func selection() -> int:
@@ -339,7 +358,7 @@ func choice_rects(rect: Rect2i) -> Array[Rect2i]:
 func set_selection(index: int) -> void:
 	if _form != Form.SELECT:
 		return
-	_selected = 1 if index != 0 else 0
+	_selected = int(index != 0)
 	_refresh_choices()
 
 
@@ -348,7 +367,7 @@ func _present(text: String, form: Form, selected: int) -> void:
 	_form = form
 	_neutral = false
 	_body = text
-	_selected = 1 if selected != 0 else 0
+	_selected = int(selected != 0)
 	var lines: Array[String] = TextLayout.wrap_text(text, width - ConfirmLayout.WRAP_INSET,
 		UI_THEME.default_font, UI_THEME.default_font_size)
 	# 带段色的行交给 `native_label` 画彩色字形，其余行走原来的 `Plain` 标签；两边都不再自己扫控制码。
@@ -360,10 +379,15 @@ func _present(text: String, form: Form, selected: int) -> void:
 			rich_lines.append({})
 			continue
 		var layout := TextLayout.layout(line, UI_THEME.default_font, UI_THEME.default_font_size, 0.0, false)
-		rich_lines.append(layout.lines[0] if layout.has("lines") and not layout.lines.is_empty() else {})
+		if layout.has("lines") and not layout.lines.is_empty():
+			rich_lines.append(layout.lines[0])
+		else:
+			rich_lines.append({})
 	if not header:
-		window.window_size = ConfirmLayout.message_size(width, lines.size()) if form == Form.MESSAGE \
-			else ConfirmLayout.select_size(width, lines.size())
+		if form == Form.MESSAGE:
+			window.window_size = ConfirmLayout.message_size(width, lines.size())
+		else:
+			window.window_size = ConfirmLayout.select_size(width, lines.size())
 	_layout_body(lines.size())
 	_lines.present(plain_lines, rich_lines)
 	# `text_line_list` 的行原型最小宽度是 196（给正文页用），不归零会把 160 窗撑开、正文溢出。
@@ -425,7 +449,7 @@ func _refresh_choices() -> void:
 func _choose(accepted: bool) -> void:
 	if _form != Form.SELECT or is_transitioning():
 		return
-	var index := 0 if accepted else 1
+	var index := int(not accepted)
 	if _neutral or index != _selected:
 		_neutral = false
 		_selected = index
