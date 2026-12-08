@@ -100,7 +100,9 @@ func _apply_animation() -> void:
 		return
 	for sprite: Sprite2D in sprites:
 		sprite.material = null
-	var clip: StringName = &"press" if _pressed else &"idle"
+	var clip: StringName = &"idle"
+	if _pressed:
+		clip = &"press"
 	if $AnimationPlayer.current_animation == clip:
 		return
 	$AnimationPlayer.play(clip)

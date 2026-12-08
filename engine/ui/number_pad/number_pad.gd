@@ -14,7 +14,10 @@ static var _cell_rects: Array[Rect2i] = []
 
 func set_cursor(index: int) -> void:
 	for key_index in _keys.size():
-		_keys[key_index].border_color = Color.WHITE if key_index == index else Color("#196485")
+		if key_index == index:
+			_keys[key_index].border_color = Color.WHITE
+		else:
+			_keys[key_index].border_color = Color("#196485")
 
 
 ## 每个格子在键盘坐标系里的矩形，顺序是 1…9、退格、0、确定。

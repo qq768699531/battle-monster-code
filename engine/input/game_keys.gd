@@ -51,8 +51,10 @@ class Stick:
 		else:
 			axes.y = event.axis_value
 		strength = minf(axes.length(), 1.0)
-		direction = axes.normalized() if strength > DEADZONE and \
-				not is_equal_approx(strength, DEADZONE) else Vector2.ZERO
+		if strength > DEADZONE and not is_equal_approx(strength, DEADZONE):
+			direction = axes.normalized()
+		else:
+			direction = Vector2.ZERO
 		return true
 
 	func clear() -> void:
