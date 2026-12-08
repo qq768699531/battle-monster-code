@@ -248,8 +248,10 @@ func _accept() -> void:
 func _handle_confirm_key(key: String) -> bool:
 	match key:
 		"ArrowLeft", "ArrowRight":
-			$Confirm.select(WarpConfirmBox.Answer.NO
-				if $Confirm.selection() == WarpConfirmBox.Answer.YES else WarpConfirmBox.Answer.YES)
+			if $Confirm.selection() == WarpConfirmBox.Answer.YES:
+				$Confirm.select(WarpConfirmBox.Answer.NO)
+			else:
+				$Confirm.select(WarpConfirmBox.Answer.YES)
 		"Enter", "Space":
 			_decide()
 		"Escape", "Backspace":
@@ -297,7 +299,10 @@ func _present_candidates() -> void:
 			icon.size = Vector2(icon_size)
 			icon.position = Vector2((Vector2i(slot.size) - icon_size) / 2)
 		# `Map_warpIsPASS == 0` 时原生整帧用 `GRP_MODE_GRAY` 画，这里换成灰阶材质。
-		icon.material = null if _is_passed(destination.map_id) else _gray_material
+		if _is_passed(destination.map_id):
+			icon.material = null
+		else:
+			icon.material = _gray_material
 		slot.get_node("Disabled").visible = not _is_enabled(destination.map_id)
 
 
