@@ -63,15 +63,19 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 		position: int = 0) -> void:
 	_story = story
 	_assets = assets
-	shop_mode_code = 0 if next_shop_mode == 0 else 1
+	shop_mode_code = 1
+	if next_shop_mode == 0:
+		shop_mode_code = 0
 	entries = _entries()
 	cursor = clampi(position, 0, maxi(0, entries.size() - 1))
 	_closing = false
 	$Goods.hide()
 	$Window/Bounds.visible = true
 	body.visible = true
-	window.set_title(assets.text_message(Msg.SOURCE,
-		Msg.Id.SHOP_ITEMS_TITLE if shop_mode_code == 0 else Msg.Id.SHOP_EQUIPMENT_TITLE))
+	var title := Msg.Id.SHOP_EQUIPMENT_TITLE
+	if shop_mode_code == 0:
+		title = Msg.Id.SHOP_ITEMS_TITLE
+	window.set_title(assets.text_message(Msg.SOURCE, title))
 	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		push_error("Shop window footer sprites are unavailable.")
@@ -111,7 +115,9 @@ func handle_key(key: String) -> bool:
 
 func money() -> int:
 	var parameter: Variant = _story.progress.get("parameter", {})
-	return int(parameter.get("moneyBalance", 0)) if parameter is Dictionary else 0
+	if parameter is Dictionary:
+		return int(parameter.get("moneyBalance", 0))
+	return 0
 
 
 func row_messages() -> Array:
@@ -154,7 +160,9 @@ func _close_goods() -> void:
 func _entries() -> Array:
 	if shop_mode_code == 1:
 		return EQUIPMENT_ENTRIES
-	var map_id: Variant = _story.map.get("id") if _story.map is Dictionary else null
+	var map_id: Variant = null
+	if _story.map is Dictionary:
+		map_id = _story.map.get("id")
 	if not map_id is int:
 		push_error("野外商店：story.map 没有地图号，无法判断是否有「食物制作」行")
 		return []
@@ -166,7 +174,9 @@ func _entries() -> Array:
 ## `(208 − 36) / (条数 + 1)`：2 行 ⇒ 57（83／140）、3 行 ⇒ 43（69／112／155）。
 ## `Content` 已设 `content_follows_window`，所以这里的偏移是**相对窗口左上角**的（原生 `rect.x + 55`）。
 func _layout() -> void:
-	var spacing: float = (window.window_size.y - 36) / (entries.size() + 1) if not entries.is_empty() else 0
+	var spacing := 0.0
+	if not entries.is_empty():
+		spacing = (window.window_size.y - 36) / (entries.size() + 1)
 	for index in range(MAX_ROWS):
 		var card := _card(index)
 		card.visible = index < entries.size()
