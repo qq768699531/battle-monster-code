@@ -1,6 +1,9 @@
 extends Node2D
 ## ANI 场景的展示封装：按 identity/动作/朝向播放分层 Sprite2D。
 ## 动画库按 identity 只读共享，禁止逐实例改写。
+## 野外和战斗启用共同逻辑像素采样：每层先选同一个角色空间像素，再映射到各自纹素。
+## 变换保持浮点，帧与逻辑像素保持整数；旋转边界的纹素选择可能与逐层采样略有不同。
+## frame_pre_draw 只同步已有 AnimationPlayer 的变换和材质，不引入第二个动画时钟。
 
 signal animation_finished
 signal hit_requested(hit_id: StringName)
@@ -11,9 +14,25 @@ signal sequence_finished
 const SpriteDirection = preload("res://engine/anim/sprite_direction/sprite_direction.gd")
 const MonsterContentView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
+const ActorShadow = preload("res://engine/anim/actor_shadow/actor_shadow.gd")
 const GRAYSCALE_SHADER := preload("res://engine/anim/monster_animation/ani_brightness.gdshader")
 const NATIVE_BLEND_MIX := preload("res://engine/anim/native_blend/native_blend_mix.gdshader")
+const NATIVE_BLEND_ADD := preload("res://engine/anim/native_blend/native_blend_add.gdshader")
+const NATIVE_BLEND_MUL := preload("res://engine/anim/native_blend/native_blend_mul.gdshader")
+const PIXEL_DEFAULT := preload("res://engine/anim/monster_animation/pixel_sampling_default.gdshader")
+const PIXEL_BRIGHTNESS := preload("res://engine/anim/monster_animation/pixel_sampling_brightness.gdshader")
+const PIXEL_MIX := preload("res://engine/anim/monster_animation/pixel_sampling_mix.gdshader")
+const PIXEL_ADD := preload("res://engine/anim/monster_animation/pixel_sampling_add.gdshader")
+const PIXEL_MUL := preload("res://engine/anim/monster_animation/pixel_sampling_mul.gdshader")
 const SKILL_PORTRAIT_ANIMATION_ID := 107
+
+@export var pixel_aligned_sampling := false:
+	set(value):
+		pixel_aligned_sampling = value
+		if is_inside_tree():
+			_update_sampling_connection()
+			if not value:
+				_clear_sampling_materials()
 
 # 每个场景只报一次「未实现的混合模式」，避免刷屏。
 static var _reported_blends: Dictionary = {}
@@ -52,6 +71,10 @@ var _gray_materials: Dictionary = {}
 var _grayscale := false
 var _manual := false
 var _alpha_locked := false
+var _sampling_materials: Dictionary = {}
+var _sampling_sources: Dictionary = {}
+var _sampling_transforms: Dictionary = {}
+var _unsupported_sampling_materials: Dictionary = {}
 
 
 ## 场景状态里的全部动画库。同一份动画库在两种资源里有两种存法，两种都要认：
@@ -409,6 +432,15 @@ func _clip(action: int) -> StringName:
 	return _clip_names.get(_identity, {}).get(action, &"")
 
 
+func _enter_tree() -> void:
+	_update_sampling_connection()
+
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_sync_pixel_sampling):
+		RenderingServer.frame_pre_draw.disconnect(_sync_pixel_sampling)
+
+
 func _ready() -> void:
 	add_to_group("monster_animation")
 	visibility_changed.connect(_sync_active)
@@ -495,8 +527,75 @@ func clear() -> void:
 	_action = -1
 	_source_materials.clear()
 	_gray_materials.clear()
+	_clear_sampling_materials()
 	# 新场景的材质是原件，灰度状态必须重新从关开始。
 	_grayscale = false
+
+
+func _update_sampling_connection() -> void:
+	var connected := RenderingServer.frame_pre_draw.is_connected(_sync_pixel_sampling)
+	if pixel_aligned_sampling and not connected:
+		RenderingServer.frame_pre_draw.connect(_sync_pixel_sampling)
+	elif not pixel_aligned_sampling and connected:
+		RenderingServer.frame_pre_draw.disconnect(_sync_pixel_sampling)
+
+
+func _clear_sampling_materials() -> void:
+	for sprite: Sprite2D in _source_materials:
+		if _sampling_sources.has(sprite.material):
+			sprite.material = _sampling_sources[sprite.material]
+	_sampling_materials.clear()
+	_sampling_sources.clear()
+	_sampling_transforms.clear()
+	_unsupported_sampling_materials.clear()
+
+
+## 动画值轨可在任意帧替换材质；渲染前重新映射，材质副本按角色及原材质共享。
+## 不使用 Compatibility 的实例 uniform，避免图层数量触及实例数据上限。
+func _sync_pixel_sampling() -> void:
+	if not is_visible_in_tree() or _player == null or global_transform.determinant() == 0.0:
+		return
+	var inverse := global_transform.affine_inverse()
+	for layer: Sprite2D in visible_sprites():
+		if layer is ActorShadow or layer.get_parent() is ActorShadow:
+			continue
+		var source: Material = _sampling_sources.get(layer.material, layer.material)
+		if not _sampling_materials.has(source):
+			var shader := _pixel_sampling_shader(source)
+			if shader == null:
+				if not _unsupported_sampling_materials.has(source):
+					_unsupported_sampling_materials[source] = true
+					push_error("Unsupported monster pixel sampling material: %s" % source)
+				continue
+			var material := ShaderMaterial.new() if source == null else source.duplicate() as ShaderMaterial
+			material.shader = shader
+			_sampling_materials[source] = material
+			_sampling_sources[material] = source
+		var material: ShaderMaterial = _sampling_materials[source]
+		if layer.material != material:
+			layer.material = material
+		if not _sampling_transforms.has(material) or _sampling_transforms[material] != inverse:
+			material.set_shader_parameter("actor_inverse_basis", Vector4(
+				inverse.x.x, inverse.x.y, inverse.y.x, inverse.y.y))
+			material.set_shader_parameter("actor_inverse_origin", inverse.origin)
+			_sampling_transforms[material] = inverse
+
+
+func _pixel_sampling_shader(source: Material) -> Shader:
+	if source == null:
+		return PIXEL_DEFAULT
+	if not source is ShaderMaterial:
+		return null
+	var shader := (source as ShaderMaterial).shader
+	if shader == GRAYSCALE_SHADER:
+		return PIXEL_BRIGHTNESS
+	if shader == NATIVE_BLEND_MIX:
+		return PIXEL_MIX
+	if shader == NATIVE_BLEND_ADD:
+		return PIXEL_ADD
+	if shader == NATIVE_BLEND_MUL:
+		return PIXEL_MUL
+	return null
 
 
 func set_shadow_visible(value: bool) -> void:

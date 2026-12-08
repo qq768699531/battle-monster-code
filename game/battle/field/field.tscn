@@ -330,6 +330,7 @@ offset_top = 182.0
 
 [node name="CaptureHero" parent="." instance=ExtResource("monster")]
 visible = false
+pixel_aligned_sampling = true
 
 [node name="Effects" type="Control" parent="."]
 mouse_filter = 2
