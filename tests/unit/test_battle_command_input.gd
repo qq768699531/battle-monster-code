@@ -262,7 +262,9 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 		var result := ResultCapture.new()
 		result.name = "Result"
 		page.add_child(result)
-		page._progress = bought if scenario == "purchased" else base
+		page._progress = base
+		if scenario == "purchased":
+			page._progress = bought
 		page._presentation = Presentation.new(AssetCatalog)
 		if scenario != "manual":
 			page.press("Book")
@@ -270,17 +272,22 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 				page.press("Book")
 				page.press("Book")
 				page.press("Book")
-		assert_eq(notices.messages.size(), 1 if scenario in ["auto", "auto_off"] else 0,
+		var notice_count := 0
+		var expected := 1
+		if scenario in ["auto", "auto_off"]:
+			notice_count = 1
+			expected = 0
+		assert_eq(notices.messages.size(), notice_count,
 			"未购买提示一次，购买后和手操不提示")
 		if not notices.messages.is_empty():
 			assert_eq(notices.messages[0], AssetCatalog.text_message(Msg.SOURCE, Msg.Id.AUTO_BATTLE))
 		page.phase = "result"
 		page._open_result()
-		var expected := 0 if scenario in ["auto", "auto_off"] else 1
 		if scenario == "manual":
 			manual_gain = page.settlement.rows[0].experience_gain
-		var expected_gain: int = manual_gain if expected == 1 else \
-			manual_gain + int(manual_gain * -40 / 100)
+		var expected_gain: int = manual_gain
+		if expected != 1:
+			expected_gain = manual_gain + int(manual_gain * -40 / 100)
 		assert_eq(page.settlement.rows[0].experience_gain, expected_gain,
 			"结算使用本场曾启用 AUTO 的标志和购买权益")
 	MessageStack.active = old_stack

@@ -144,9 +144,14 @@ func test_scaled_tiled_layers_remain_seamless_as_camera_moves() -> void:
 		var host: Node2D = field._backdrop_host(role)
 		for column in 2:
 			var tile := ColorRect.new()
-			tile.color = Color.RED if role == "back" else Color(0, 1, 0, 0.5)
-			tile.position = Vector2(column * 200, 0 if role == "back" else 160)
-			tile.size = Vector2(200, 320 if role == "back" else 160)
+			if role == "back":
+				tile.color = Color.RED
+				tile.position = Vector2(column * 200, 0)
+				tile.size = Vector2(200, 320)
+			else:
+				tile.color = Color(0, 1, 0, 0.5)
+				tile.position = Vector2(column * 200, 160)
+				tile.size = Vector2(200, 160)
 			host.add_child(tile)
 	for camera_y in [2, 42]:
 		field._set_camera(Vector2(2, camera_y))
@@ -204,16 +209,8 @@ func test_skill_banner_clips_all_content_at_native_size() -> void:
 	banner.portrait.visible = false
 	await RenderingServer.frame_post_draw
 	var without_portrait := screen.get_texture().get_image()
-	var inside := 0
-	var outside := 0
-	for y in range(240):
-		for x in range(400):
-			if with_portrait.get_pixel(x, y) != without_portrait.get_pixel(x, y):
-				if y >= 44 and y < 82:
-					inside += 1
-				else:
-					outside += 1
-	assert_true(inside > 0 and outside == 0, "立绘只在黑带的裁剪范围内绘制")
+	var changed := _changed_pixels(with_portrait, without_portrait, 44, 82)
+	assert_true(changed.x > 0 and changed.y == 0, "立绘只在黑带的裁剪范围内绘制")
 	banner.show_skill({"species": 13, "direction": BattleSide.Code.ENEMY}, 0, "")
 	assert_eq([banner.portrait.global_scale, banner.portrait.global_position],
 		[Vector2.ONE, Vector2(51, 63)], "敌方开场窄带也保留原尺寸和镜像锚点")
@@ -228,22 +225,28 @@ func test_skill_banner_clips_all_content_at_native_size() -> void:
 	banner.text_content.visible = false
 	await RenderingServer.frame_post_draw
 	var without_text_icons := screen.get_texture().get_image()
-	inside = 0
-	outside = 0
 	var top := floori(banner.clip.global_position.y)
 	var bottom := ceili(banner.clip.global_position.y + banner.clip.size.y)
-	for y in range(240):
-		for x in range(400):
-			if with_text_icons.get_pixel(x, y) != without_text_icons.get_pixel(x, y):
-				if y >= top and y < bottom:
-					inside += 1
-				else:
-					outside += 1
-	assert_true(inside > 0 and outside == 0, "技能文字与装饰也只在窄带裁剪区域内绘制")
+	changed = _changed_pixels(with_text_icons, without_text_icons, top, bottom)
+	assert_true(changed.x > 0 and changed.y == 0, "技能文字与装饰也只在窄带裁剪区域内绘制")
 	screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	screen.queue_free()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+
+func _changed_pixels(before: Image, after: Image, top: int, bottom: int) -> Vector2i:
+	var inside := 0
+	var outside := 0
+	for y in range(240):
+		for x in range(400):
+			if before.get_pixel(x, y) == after.get_pixel(x, y):
+				continue
+			if y >= top and y < bottom:
+				inside += 1
+			else:
+				outside += 1
+	return Vector2i(inside, outside)
 
 
 func test_skill_banner_eases_and_rebounds_without_action_steps() -> void:
