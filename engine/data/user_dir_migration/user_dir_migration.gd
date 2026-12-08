@@ -23,7 +23,10 @@ static func migrate(file_names: Array[String], target := "", base := "") -> int:
 	# 移动端 / Web 的 `user://` 是应用私有或虚拟文件系统，不存在旧布局（也不适合 globalize）。
 	if target.is_empty() and not OS.has_feature("pc"):
 		return 0
-	var into := (target if not target.is_empty() else OS.get_user_data_dir()).rstrip("/")
+	var into := target
+	if target.is_empty():
+		into = OS.get_user_data_dir()
+	into = into.rstrip("/")
 	if into.is_empty() or FileAccess.file_exists(into.path_join(MARKER_FILE)):
 		return 0
 	var legacy := legacy_directory(into, base)
@@ -63,7 +66,10 @@ static func migrate(file_names: Array[String], target := "", base := "") -> int:
 ## Linux 上 Godot 的目录名是全小写 `godot`，所以两种拼写都探一下）。
 ## 存在则返回真实目录，否则返回理论路径。
 static func legacy_directory(target: String, base := "") -> String:
-	var root := (base if not base.is_empty() else target.get_base_dir()).rstrip("/")
+	var root := base
+	if base.is_empty():
+		root = target.get_base_dir()
+	root = root.rstrip("/")
 	if root.is_empty():
 		return ""
 	var project := _safe_directory_name(str(ProjectSettings.get_setting("application/config/name", "")))
@@ -92,7 +98,9 @@ static func _write_marker(into: String, legacy: String) -> Error:
 	if not marker.store_string(legacy + "\n"):
 		var store_error := marker.get_error()
 		marker.close()
-		return store_error if store_error != OK else ERR_FILE_CANT_WRITE
+		if store_error != OK:
+			return store_error
+		return ERR_FILE_CANT_WRITE
 	marker.flush()
 	var error := marker.get_error()
 	marker.close()
