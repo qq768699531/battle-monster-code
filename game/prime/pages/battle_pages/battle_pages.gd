@@ -148,11 +148,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 
 static func _list_hit_key(kind: int, row: int, selected: int) -> int:
 	if kind == IconList.Hit.ROW:
-		if row == selected:
-			return TouchCode.Key.OK
-		if row < selected:
-			return TouchCode.Pad.UP
-		return TouchCode.Pad.DOWN
+		return UI.selection_key(row, selected)
 	if kind == IconList.Hit.UP:
 		return TouchCode.Pad.UP
 	return TouchCode.Pad.DOWN
