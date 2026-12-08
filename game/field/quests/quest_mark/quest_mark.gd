@@ -45,7 +45,9 @@ static func event_step_code(step: Dictionary, object_id: int) -> int:
 	if int(step["index"]) != StoryRuntime.STEP_INDEX_TRIGGER or \
 			int(step["kind"]) != StoryRuntime.Trigger.INTERACT_LATCH:
 		return Code.NONE
-	return Code.EVENT if int(step["parameter"]) == object_id else Code.NONE
+	if int(step["parameter"]) == object_id:
+		return Code.EVENT
+	return Code.NONE
 
 
 ## 任务文本资源的页 → 地图号 → `MapMark`。原生按条目顺序逐条赋值，page 4 在 page 3 之后追加，

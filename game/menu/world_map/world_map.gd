@@ -133,7 +133,10 @@ func _on_arrow_input(event: InputEvent, direction: Vector2i, icon: TextureRect) 
 	var pressed: Variant = _event_pressed(event)
 	if pressed == null:
 		return
-	icon.modulate = PRESSED_MODULATE if pressed else Color.WHITE
+	if pressed:
+		icon.modulate = PRESSED_MODULATE
+	else:
+		icon.modulate = Color.WHITE
 	if pressed:
 		_press_arrow(direction)
 
