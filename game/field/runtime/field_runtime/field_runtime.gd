@@ -1100,7 +1100,9 @@ func _position_camera(delta: float = 0.0) -> void:
 	var dimensions := Vector2(_map_view.map_size_tiles) * TILE
 	var idle: bool = not story.running and int(story.progress.cursor) == 0 and \
 		story._pending.is_empty() and story._motions.is_empty()
-	var locked := _actor(_camera.actor_id) if not idle and _camera.actor_id >= 0 else {}
+	var locked := {}
+	if not idle and _camera.actor_id >= 0:
+		locked = _actor(_camera.actor_id)
 	_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
 	_complete_camera_pan()
 	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
@@ -1120,7 +1122,9 @@ func _complete_camera_pan() -> void:
 
 
 func _advance_motions(delta: float) -> float:
-	var remaining := delta if _motions.is_empty() else 0.0
+	var remaining := 0.0
+	if _motions.is_empty():
+		remaining = delta
 	for id: int in _motions.keys():
 		var motion: Dictionary = _motions[id]
 		var actor: Dictionary = motion.actor
@@ -1134,7 +1138,9 @@ func _advance_motions(delta: float) -> float:
 			continue
 		var current := Vector2(actor.x, actor.y)
 		var destination := Vector2(motion.destination.x, motion.destination.y)
-		var speed := SCRIPT_HERO_SPEED if int(actor.id) == 0 else SCRIPT_OTHER_SPEED
+		var speed := SCRIPT_OTHER_SPEED
+		if int(actor.id) == 0:
+			speed = SCRIPT_HERO_SPEED
 		var next := current.move_toward(destination, speed * delta)
 		actor.x = next.x
 		actor.y = next.y
@@ -1209,8 +1215,9 @@ func _field_touch_style(allow_service: bool = false) -> int:
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
 	# 页按钮。OK 确认、CLR 关闭，和 `Menu_win_Box_DrawKeyInfo` 的窗口态一致。
 	if allow_service and service_open():
-		return TouchView.Style.PAD_KEYS if _service_direction_pad_enabled else \
-			TouchView.Mask.OK | TouchView.Mask.BACK
+		if _service_direction_pad_enabled:
+			return TouchView.Style.PAD_KEYS
+		return TouchView.Mask.OK | TouchView.Mask.BACK
 	return TouchView.field_style(int(story.map.info.map_group))
 
 
@@ -1228,7 +1235,9 @@ func _service_key_name(key: int) -> String:
 		return "ArrowLeft"
 	if direction.x > 0:
 		return "ArrowRight"
-	return "ArrowUp" if direction.y < 0 else "ArrowDown"
+	if direction.y < 0:
+		return "ArrowUp"
+	return "ArrowDown"
 
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
@@ -1405,8 +1414,10 @@ func _apply_walk_top() -> void:
 		return
 	if _walk_stick.direction != Vector2.ZERO:
 		var direction := _walk_stick.direction
-		_walk_direction = Vector2i(int(signf(direction.x)), 0) if absf(direction.x) >= absf(direction.y) \
-			else Vector2i(0, int(signf(direction.y)))
+		if absf(direction.x) >= absf(direction.y):
+			_walk_direction = Vector2i(int(signf(direction.x)), 0)
+		else:
+			_walk_direction = Vector2i(0, int(signf(direction.y)))
 		if _walk_slide_direction != Vector2i.ZERO:
 			_face(_walk_slide_direction)
 		else:
@@ -1414,7 +1425,9 @@ func _apply_walk_top() -> void:
 	else:
 		_walk_direction = _walk_stack.back()
 		_face(_walk_direction)
-	hero.action = FieldAction.Hero.RUN if _manual_running() else FieldAction.Hero.WALK
+	hero.action = FieldAction.Hero.WALK
+	if _manual_running():
+		hero.action = FieldAction.Hero.RUN
 	hero.erase("animationEndMode")
 	_sync_actors()
 
@@ -1455,17 +1468,23 @@ func _face_pixel(actor: Dictionary, pixel: Vector2) -> void:
 	var center := Vector2(float(actor.x), float(actor.y)) * TILE + Vector2(8, 8)
 	var dx := pixel.x - center.x
 	var dy := pixel.y - center.y
+	var horizontal := FieldAction.Facing.RIGHT
+	if dx < 0.0:
+		horizontal = FieldAction.Facing.LEFT
+	var vertical := FieldAction.Facing.DOWN
+	if dy < 0.0:
+		vertical = FieldAction.Facing.UP
 	var facings: Array[int] = []
 	if absf(dx) < absf(dy):
 		if dx != 0.0:
-			facings.append(FieldAction.Facing.LEFT if dx < 0.0 else FieldAction.Facing.RIGHT)
+			facings.append(horizontal)
 		if dy != 0.0:
-			facings.append(FieldAction.Facing.UP if dy < 0.0 else FieldAction.Facing.DOWN)
+			facings.append(vertical)
 	else:
 		if dy != 0.0:
-			facings.append(FieldAction.Facing.UP if dy < 0.0 else FieldAction.Facing.DOWN)
+			facings.append(vertical)
 		if dx != 0.0:
-			facings.append(FieldAction.Facing.LEFT if dx < 0.0 else FieldAction.Facing.RIGHT)
+			facings.append(horizontal)
 	var flags := int(actor.get("direction", 0))
 	var code := int(actor.get("lastDirection", FieldAction.Facing.DOWN))
 	for facing: int in facings:
@@ -1513,7 +1532,9 @@ func _advance_npc_idle(delta: float) -> void:
 			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty():
 		return
 	_sync_npc_home()
-	var talking := int(dialogue.get("npc_id", -1)) if dialogue.get("ordinary", false) else -1
+	var talking := -1
+	if dialogue.get("ordinary", false):
+		talking = int(dialogue.get("npc_id", -1))
 	var hero := _actor(0)
 	var dimensions := Vector2(_map_view.map_size_tiles) * TILE
 	for actor: Dictionary in story.progress.actors:
@@ -1623,9 +1644,22 @@ func _face(direction: Vector2i) -> void:
 	var hero := _actor(0)
 	if hero.is_empty():
 		return
-	hero.lastDirection = FieldAction.Facing.LEFT if direction.x < 0 else FieldAction.Facing.RIGHT if direction.x > 0 else FieldAction.Facing.UP if direction.y < 0 else FieldAction.Facing.DOWN
-	var retained := int(hero.direction) & (FieldAction.VERTICAL_MASK if direction.x != 0 else 3)
-	hero.direction = (retained if retained != 0 else FieldAction.Facing.DOWN if direction.x != 0 else FieldAction.Facing.LEFT) | int(hero.lastDirection)
+	hero.lastDirection = FieldAction.Facing.DOWN
+	if direction.x < 0:
+		hero.lastDirection = FieldAction.Facing.LEFT
+	elif direction.x > 0:
+		hero.lastDirection = FieldAction.Facing.RIGHT
+	elif direction.y < 0:
+		hero.lastDirection = FieldAction.Facing.UP
+	var mask := 3
+	var default_direction := FieldAction.Facing.LEFT
+	if direction.x != 0:
+		mask = FieldAction.VERTICAL_MASK
+		default_direction = FieldAction.Facing.DOWN
+	var retained := int(hero.direction) & mask
+	if retained == 0:
+		retained = default_direction
+	hero.direction = retained | int(hero.lastDirection)
 
 
 func _clear_walk_input() -> void:
