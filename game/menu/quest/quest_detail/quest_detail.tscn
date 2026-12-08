@@ -80,39 +80,58 @@ clip_contents = true
 text = "[ 任务标题 ]"
 color = Color(1, 1, 0.666667, 1)
 
-[node name="DescriptionClip" type="Control" parent="Bounds"]
+[node name="Content" type="VBoxContainer" parent="Bounds"]
 anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = 4.0
 offset_top = 30.0
 offset_right = -4.0
-offset_bottom = 108.0
+offset_bottom = -32.0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="DescriptionClip" type="Control" parent="Bounds/Content"]
+layout_mode = 2
+offset_right = 204.0
+size_flags_vertical = 3
 clip_contents = true
 mouse_filter = 2
 
-[node name="Description" parent="Bounds/DescriptionClip" instance=ExtResource("lines")]
+[node name="Description" parent="Bounds/Content/DescriptionClip" instance=ExtResource("lines")]
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
 mouse_filter = 2
 
-[node name="Regions" type="Control" parent="Bounds"]
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -56.0
-offset_right = -4.0
-offset_bottom = -32.0
+[node name="Goal" type="Control" parent="Bounds/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
 mouse_filter = 2
 
-[node name="Caption" parent="Bounds/Regions" instance=ExtResource("label")]
+[node name="Caption" parent="Bounds/Content/Goal" instance=ExtResource("label")]
+anchor_right = 1.0
+offset_right = 0.0
+color = Color(0.427451, 0.713725, 1, 1)
+
+[node name="Text" parent="Bounds/Content/Goal" instance=ExtResource("label")]
+anchor_right = 1.0
+offset_top = 14.0
+offset_right = 0.0
+offset_bottom = 24.0
+
+[node name="Regions" type="Control" parent="Bounds/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Caption" parent="Bounds/Content/Regions" instance=ExtResource("label")]
 anchor_right = 1.0
 offset_right = 0.0
 text = "[关联地域]"
 color = Color(0.713725, 1, 0.333333, 1)
 
-[node name="Names" parent="Bounds/Regions" instance=ExtResource("label")]
+[node name="Names" parent="Bounds/Content/Regions" instance=ExtResource("label")]
 anchor_right = 1.0
 offset_top = 14.0
 offset_right = 0.0

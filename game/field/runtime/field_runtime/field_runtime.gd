@@ -3476,9 +3476,11 @@ func _open_menu() -> void:
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
 	var progress := {}
+	var quest_count := 0
 	if story != null:
 		progress = story.progress.duplicate(true)
-	menu_view.bind(progress, catalog, quest)
+		quest_count = story.main_quest_count()
+	menu_view.bind(progress, catalog, quest, quest_count)
 	menu_view.show()
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
@@ -3595,7 +3597,7 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 
 func _reject_menu_progress() -> void:
 	menu_view.bind(story.progress.duplicate(true), menu_view.gameplay_catalog,
-		menu_view.text_resource)
+		menu_view.text_resource, story.main_quest_count())
 	menu_view.reject_progress_change()
 	_menu_notice("当前流程不稳定或菜单变更无效；没有改变原流程记录。")
 
