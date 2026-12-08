@@ -297,8 +297,7 @@ func _resolve() -> void:
 		sub_state = Phase.CONFIRM
 		_refresh()
 		return
-	var percent := MonsterGrowth.percent(int(monster["brainCurrent"]),
-		orb_index if orb_index >= 0 else -1)
+	var percent := MonsterGrowth.percent(int(monster["brainCurrent"]), maxi(orb_index, -1))
 	var bonus := MonsterGrowth.ability_bonus(_ability(), MonsterGrowth.grade_of(species),
 		randi() % MonsterGrowth.ROLL_MODULUS)
 	if bonus > 0:
@@ -331,9 +330,15 @@ func _resolve() -> void:
 	var success := MonsterGrowth.is_success(percent,
 		randi() % MonsterGrowth.ROLL_MODULUS)
 	MonsterGrowth.apply_brain(monster, success)
-	sub_state = Phase.SUCCEEDED if success else Phase.FAILED
+	if success:
+		sub_state = Phase.SUCCEEDED
+	else:
+		sub_state = Phase.FAILED
 	completed.emit()
-	effect_requested.emit(SUCCEEDED_SOUND if success else FAILED_SOUND)
+	if success:
+		effect_requested.emit(SUCCEEDED_SOUND)
+	else:
+		effect_requested.emit(FAILED_SOUND)
 	_rebuild_items()
 	_refresh()
 	_play_result_effect(result_effect, success)
@@ -367,7 +372,10 @@ func _toggle_item() -> void:
 		selected_super = not selected_super
 	else:
 		var index := ItemKind.index_of(item_id)
-		orb_index = -1 if orb_index == index else index
+		if orb_index == index:
+			orb_index = -1
+		else:
+			orb_index = index
 	_refresh()
 
 
@@ -421,14 +429,17 @@ func _refresh() -> void:
 	%Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
 	%Confirm.visible = sub_state == Phase.CONFIRM
 	%Items.visible = sub_state == Phase.ITEM
-	%Confirm/Option0/Inner.modulate = Color.WHITE if choice == Choice.ITEM \
-		else Color("#186385")
+	if choice == Choice.ITEM:
+		%Confirm/Option0/Inner.modulate = Color.WHITE
+	else:
+		%Confirm/Option0/Inner.modulate = Color("#186385")
 	%Confirm/Option0/Outer.modulate = %Confirm/Option0/Inner.modulate
-	%Confirm/Option1/Inner.modulate = Color.WHITE if choice == Choice.RUN \
-		else Color("#186385")
+	if choice == Choice.RUN:
+		%Confirm/Option1/Inner.modulate = Color.WHITE
+	else:
+		%Confirm/Option1/Inner.modulate = Color("#186385")
 	%Confirm/Option1/Outer.modulate = %Confirm/Option1/Inner.modulate
-	%Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(),
-		orb_index if orb_index >= 0 else -1))
+	%Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(), maxi(orb_index, -1)))
 	%Confirm/Fee.present(MonsterGrowth.FEE)
 	%ListMoney.present(_money())
 	%ListCount.present("%d/%d" % [_monsters.size(),
@@ -461,16 +472,21 @@ func _monster_equipped(_slot: int, entry: Dictionary) -> bool:
 
 
 func _refresh_info() -> void:
-	var monster: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
-	var species: MonsterDefinition = _catalog().monster(int(monster.get("species", -1))) \
-		if not monster.is_empty() else null
+	var monster: Dictionary = {}
+	if cursor < _monsters.size():
+		monster = _monsters[cursor]
+	var species: MonsterDefinition = null
+	if not monster.is_empty():
+		species = _catalog().monster(int(monster.get("species", -1)))
 	var name := ""
 	if species != null:
 		name = _monster_name(species, int(monster.get("nickname", -1)))
 	%Info/Name.text = name
 	%Info/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
 	%Info/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
-	var grade := int(species.attribute_entry) if species != null else -1
+	var grade := -1
+	if species != null:
+		grade = int(species.attribute_entry)
 	var rarity := %Info/Rarity as TextureRect
 	if grade >= 0 and grade < GRADE_STRIP_WIDTHS.size():
 		_set_rarity(rarity, grade)
@@ -511,9 +527,12 @@ func _frame_slice(frame: int, region: Rect2) -> Texture2D:
 
 
 func _refresh_lower() -> void:
-	var monster: Dictionary = _monsters[cursor] if cursor < _monsters.size() else {}
-	var species: MonsterDefinition = _catalog().monster(int(monster["species"])) \
-		if not monster.is_empty() else null
+	var monster: Dictionary = {}
+	if cursor < _monsters.size():
+		monster = _monsters[cursor]
+	var species: MonsterDefinition = null
+	if not monster.is_empty():
+		species = _catalog().monster(int(monster["species"]))
 	%Ring.texture = _assets.load_sprite("obj/ui_eff/frame-000")
 	var portrait: Node2D = %Portrait
 	portrait.visible = species != null
@@ -546,19 +565,25 @@ func _refresh_lower() -> void:
 		count = int(need["count"])
 	_present_material(%Materials/Primary,
 		%Materials/PrimaryName, primary_id)
-	%Materials/PrimaryCount.text = "%d / %d" % [_owned(primary_id), count] \
-		if primary_id >= 0 else ""
+	if primary_id >= 0:
+		%Materials/PrimaryCount.text = "%d / %d" % [_owned(primary_id), count]
+	else:
+		%Materials/PrimaryCount.text = ""
 	_present_material(%Materials/Secondary,
 		%Materials/SecondaryName, _orb_item_id())
 
 
 func _present_material(cell: ItemCell, label: Control, item_id: int) -> void:
-	var record: ItemDefinition = _catalog().item(item_id) if item_id >= 0 else null
+	var record: ItemDefinition = null
+	if item_id >= 0:
+		record = _catalog().item(item_id)
 	if record == null:
 		cell.present_cell(null, SlotFilled, false)
 		label.text = _text(EMPTY_SLOT_MESSAGE)
 		return
-	var icon: Texture2D = _assets.item_icon(record.icon) if record.icon >= 0 else null
+	var icon: Texture2D = null
+	if record.icon >= 0:
+		icon = _assets.item_icon(record.icon)
 	cell.present_cell(icon, SlotFilled, false, SlotGrade.of(int(record.grade_index), false))
 	label.text = _item_name(record)
 
@@ -570,7 +595,9 @@ func _marked_item(item_id: int) -> bool:
 
 
 func _orb_item_id() -> int:
-	return ItemKind.id_of(ItemKind.Kind.GROUP_7, orb_index) if orb_index >= 0 else -1
+	if orb_index >= 0:
+		return ItemKind.id_of(ItemKind.Kind.GROUP_7, orb_index)
+	return -1
 
 
 ## `ParamData.ability_values[1]`：与 `wild_encounters.gd` 的 `allocated[2]`（捕获）同一组下标。
@@ -579,4 +606,6 @@ func _ability() -> int:
 
 
 func _brain_current() -> int:
-	return int(_monsters[cursor]["brainCurrent"]) if cursor < _monsters.size() else 0
+	if cursor < _monsters.size():
+		return int(_monsters[cursor]["brainCurrent"])
+	return 0
