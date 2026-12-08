@@ -167,14 +167,20 @@ func _initial_rows() -> Array[Control]:
 ## 六个属性格的屏幕矩形（复用方拿去做命中区，不靠猜坐标）。
 func slot_rects() -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
-	var rows: Array[Control] = _rows if is_node_ready() else _initial_rows()
+	var rows: Array[Control]
+	if is_node_ready():
+		rows = _rows
+	else:
+		rows = _initial_rows()
 	for slot: Control in rows:
 		result.append(Rect2i(Vector2i(slot.position), Vector2i(slot.size)))
 	return result
 
 
 func presentation_window() -> Control:
-	return window if is_node_ready() else $Window
+	if is_node_ready():
+		return window
+	return $Window
 
 
 func move(step: int) -> void:
@@ -182,7 +188,10 @@ func move(step: int) -> void:
 		return
 	if _confirm == ConfirmState.OPEN:
 		# 原生子相位 1 的 −4／−3 只翻单选的「是／否」（`Game_Character_Select_mKeyPressed:40-48`）。
-		$Confirm.move_selection(-1 if step < 0 else 1)
+		var delta := 1
+		if step < 0:
+			delta = -1
+		$Confirm.move_selection(delta)
 		_answer = $Confirm.selection()
 		return
 	var count := _mastery_names.size()
@@ -277,9 +286,10 @@ func _render_mastery() -> void:
 
 ## 头部一行：fxt 160「主角的 」+ fxt 161「请确认属性」（`Menu_CharacterSelect_Draw:93-98`）。
 func _mastery_headline() -> String:
-	return (AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE)
-		if headline_prefix else "") + \
-		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE_SUFFIX)
+	var prefix := ""
+	if headline_prefix:
+		prefix = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE)
+	return prefix + AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_HEADLINE_SUFFIX)
 
 
 ## 页脚一行：fxt 162「%s属性]精灵」套 fxt 154–159 的流派名，再接 fxt 163「正确使用」
@@ -293,8 +303,9 @@ func _mastery_notice() -> String:
 	var label := MasterySlot.attribute_label(
 		AssetCatalog.text_message(Msg.SOURCE, MASTERY_NAME_IDS[attribute]))
 	var template := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER)
-	var suffix := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER_SUFFIX) \
-		if footer_suffix else ""
+	var suffix := ""
+	if footer_suffix:
+		suffix = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MASTERY_FOOTER_SUFFIX)
 	# 原生模板 fxt 162 是 `[color=#FFFFFF]%s属性]精灵[/color]`，名字自带 `[水` 的换色。
 	# 这里按需求把整个 `[水属性]` 都换成属性色，只留「精灵」和 fxt 163 的白色。
 	var inner := template.substr(template.find("]") + 1)
@@ -360,7 +371,9 @@ func _confirm_prompt() -> String:
 func _on_confirm_choice(accepted: bool) -> void:
 	if _confirm != ConfirmState.OPEN or _closing_confirm:
 		return
-	_answer = Answer.YES if accepted else Answer.NO
+	_answer = Answer.NO
+	if accepted:
+		_answer = Answer.YES
 	if not accepted:
 		_close_confirm()
 		return
