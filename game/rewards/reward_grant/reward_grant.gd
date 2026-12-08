@@ -55,7 +55,7 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 	var inventory: Dictionary = progress.inventory
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if InventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
 				return "原物品背包存在重复数值键"
 			existing_key = str(key)
@@ -66,7 +66,7 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 	for key: Variant in inventory:
 		if str(key) == existing_key:
 			continue
-		var numeric_key := _canonical_numeric_key(str(key))
+		var numeric_key := InventoryRules.canonical_numeric_key(str(key))
 		if numeric_key.length() > 9:
 			return "原物品背包键无法判定容量分类"
 		var existing_id := int(numeric_key)
@@ -88,10 +88,7 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 
 
 static func _canonical_numeric_key(value: String) -> String:
-	var first_nonzero := 0
-	while first_nonzero < value.length() - 1 and value.substr(first_nonzero, 1) == "0":
-		first_nonzero += 1
-	return value.substr(first_nonzero)
+	return InventoryRules.canonical_numeric_key(value)
 
 
 static func _stack_slots(quantity: int, maximum: int) -> int:

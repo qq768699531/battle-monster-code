@@ -57,3 +57,9 @@ static func max_stack(kind: int, index: int) -> int:
 			return 1 if index in [
 				CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG] else 20
 	return 1
+
+
+## 保留一个零，并避免把超出整数范围的存档键转换成整数。
+static func canonical_numeric_key(value: String) -> String:
+	var stripped := value.lstrip("0")
+	return "0" if stripped.is_empty() and not value.is_empty() else stripped

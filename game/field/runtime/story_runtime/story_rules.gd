@@ -179,10 +179,7 @@ static func _stack_slots(quantity: int, maximum: int) -> int:
 
 
 static func _canonical_numeric_key(value: String) -> String:
-	var first_nonzero := 0
-	while first_nonzero < value.length() - 1 and value.substr(first_nonzero, 1) == "0":
-		first_nonzero += 1
-	return value.substr(first_nonzero)
+	return ItemInventoryRules.canonical_numeric_key(value)
 
 
 static func _integer_array(value: Variant, size: int) -> bool:
@@ -405,7 +402,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 			if not _numeric_key(entry):
 				return false
 			if key == "inventory":
-				var item_id := _canonical_numeric_key(entry)
+				var item_id := ItemInventoryRules.canonical_numeric_key(entry)
 				if item_id.length() > MAX_INVENTORY_ID.length() or \
 						(item_id.length() == MAX_INVENTORY_ID.length() and item_id > MAX_INVENTORY_ID) or \
 						inventory_ids.has(item_id):

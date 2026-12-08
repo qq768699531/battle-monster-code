@@ -43,7 +43,7 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 				_story.notice_sink)
 		return true
 	var catalog: GameplayData = _story._gameplay()
-	if catalog == null or (blocking and false):
+	if catalog == null:
 		return false
 	var failure: String = RewardGrant.item(_story.progress, item_id, quantity,
 		catalog.item(item_id), _story.notice_sink)
@@ -71,20 +71,20 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	var type := ItemKind.kind_of(item_id)
 	var index := ItemKind.index_of(item_id)
 	var catalog: GameplayData = _story._gameplay()
-	if catalog == null or false:
+	if catalog == null:
 		return false
 	var record: ItemDefinition = catalog.item(item_id)
 	if record == null or record.type != type or record.index != index:
 		push_error("原物品目录缺少 %d:%d" % [type, index])
 		return false
-	if _item_bag(type, index) < 0:
+	if ItemInventoryRules.bag_of(type, index) < 0:
 		push_error("原物品类型 %d 没有可用背包" % type)
 		return false
 
 	var inventory: Dictionary = _story.progress["inventory"]
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
 				push_error("原物品背包存在重复数值键")
 				return false
@@ -92,10 +92,9 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	var held := 0 if existing_key.is_empty() else int(inventory[existing_key])
 	# 扣除量以事件记录写的为准（原生 `Evt_stdPROC` 的 case 0x12 第二参数）。
 	# 原生没有告警／日志：`Item_stdDel@0x83D94:15-28` 请求量大于持有量时清零这一格、把差额当返回值。
-	var removed := mini(held, quantity)
-	if removed <= 0:
+	if held <= 0:
 		return true
-	var remaining := held - removed
+	var remaining := maxi(held - quantity, 0)
 	if remaining == 0:
 		inventory.erase(existing_key)
 	else:
@@ -106,7 +105,7 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 ## 原生 `Field_Item_Buy_mKeyPressed`：钱够就 `Item_stdAddEx` 入包再 `Param_moneySET(-总价)`。
 ## 返回空串表示成功，否则是给页面显示的拒绝原因。
 func buy_item(item_id: int, quantity: int) -> String:
-	if _story.progress.is_empty() or false:
+	if _story.progress.is_empty():
 		return "存档尚未载入或流程被拦住"
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null:
@@ -125,7 +124,7 @@ func buy_item(item_id: int, quantity: int) -> String:
 
 ## 原生 `Field_Item_Sell_mKeyPressed`：有货就扣货再 `Param_moneySET(+总价)`。
 func sell_item(item_id: int, quantity: int) -> String:
-	if _story.progress.is_empty() or false:
+	if _story.progress.is_empty():
 		return "存档尚未载入或流程被拦住"
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null:
@@ -142,7 +141,7 @@ func sell_item(item_id: int, quantity: int) -> String:
 ## 原生 `Field_Inn_mKeyPressed`：钱 **> 49** 时扣 50 并把三名出战队员的 HP／SP 回满
 ## （`Ball_stdHP／Ball_stdSP(ball, 0, 100)`），钱不够就什么都不做。
 func inn_rest() -> String:
-	if _story.progress.is_empty() or false:
+	if _story.progress.is_empty():
 		return "存档尚未载入或流程被拦住"
 	var money: int = int(_story.progress["parameter"].get("moneyBalance", 0))
 	if money < INN_COST:
@@ -163,7 +162,7 @@ func consume_item(item_id: int, quantity: int) -> bool:
 		return false
 	var existing_key := ""
 	for key: Variant in inventory:
-		if _canonical_numeric_key(str(key)) == str(item_id):
+		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			existing_key = str(key)
 			break
 	if existing_key.is_empty() or not inventory[existing_key] is int or \

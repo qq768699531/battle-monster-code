@@ -127,6 +127,36 @@ func test_model_rejects_a_full_bag() -> void:
 	assert_true(not progress["inventory"].has("7000"), "拒绝时不入包")
 
 
+func test_purchase_preserves_padded_keys_and_stack_capacity() -> void:
+	var progress := {"inventory": {"0007000": 19}, "itemCapacity": [1, 0, 0, 0, 0, 0]}
+	assert_true(Menu.buy_network_offer(progress, {"id": 7000, "quantity": 1}).ok)
+	assert_eq(progress.inventory, {"0007000": 20}, "已有前导零键应继续使用")
+	assert_false(Menu.buy_network_offer(progress, {"id": 7000, "quantity": 1}).ok,
+		"超出一格堆叠容量时拒绝")
+	assert_eq(progress.inventory, {"0007000": 20})
+	progress.inventory["7000"] = 1
+	assert_false(Menu.buy_network_offer(progress, {"id": 7000, "quantity": 1}).ok,
+		"数值相同的重复键不能入账")
+
+
+func test_story_reads_and_deletes_padded_inventory_keys() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 0)
+	progress.inventory = {"0007000": 2}
+	var story := Story.new(FixtureWorld.new(), progress, StoryBattle)
+	assert_eq(story._events._item_count(7000), 2)
+	assert_true(story._delete_inventory_item(7000, 1))
+	assert_eq(story.progress.inventory, {"0007000": 1})
+	assert_true(story._delete_inventory_item(7000, 2))
+	assert_true(story.progress.inventory.is_empty(), "超量删除只清空现有数量")
+	assert_true(story._delete_inventory_item(7000, 1), "未持有时删除仍成功")
+	assert_eq(Story._canonical_numeric_key("000"), "0")
+	assert_eq(Story._canonical_numeric_key(""), "")
+	assert_eq(Story.RewardGrant._canonical_numeric_key("0009223372036854775808"),
+		"9223372036854775808")
+	assert_eq(Story.RewardGrant._stack_slots(21, 20), 2)
+	story.dispose()
+
+
 ## 野外会把菜单提交的快照按 `last_progress_operation` 重放一遍校核（`_menu_progress_changed`），
 ## NET 购买走 Story 的入手入口，快照级重放仍要能对得上。
 func test_replay_reproduces_the_network_purchase() -> void:
