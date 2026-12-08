@@ -108,17 +108,21 @@ func _ready() -> void:
 static func original_layout(flags: int, portrait_resource_loaded: bool,
 		entry_frame: int, portrait: int) -> Dictionary:
 	var side := flags & 1
-	var face_x := CHAT_WINDOW.position.x + CHAT_WINDOW.size.x - 159 + 16 * entry_frame \
-		if side != 0 else CHAT_WINDOW.position.x + 159 - 16 * entry_frame
+	var face_x := CHAT_WINDOW.position.x + 159 - 16 * entry_frame
+	var direction := 1
+	var speaker_origin := CHAT_WINDOW.position.x + CHAT_WINDOW.size.x - 37
+	if side != 0:
+		face_x = CHAT_WINDOW.position.x + CHAT_WINDOW.size.x - 159 + 16 * entry_frame
+		direction = 0
+		speaker_origin = CHAT_WINDOW.position.x + 37
 	var text_offset := 6
 	if side == 0 and portrait_resource_loaded:
 		text_offset = int(FACE_TEXT_OFFSETS.get(portrait, 120))
 	return {
 		"window": CHAT_WINDOW,
 		"portrait_anchor": Vector2(face_x, CHAT_WINDOW.position.y + CHAT_WINDOW.size.y + 1),
-		"portrait_direction": 0 if side != 0 else 1,
-		"speaker_origin": CHAT_WINDOW.position.x + 37 if side != 0 else \
-			CHAT_WINDOW.position.x + CHAT_WINDOW.size.x - 37,
+		"portrait_direction": direction,
+		"speaker_origin": speaker_origin,
 		"text_origin": Vector2(CHAT_WINDOW.position.x + text_offset,
 			CHAT_WINDOW.position.y + 20),
 	}
@@ -140,7 +144,10 @@ func _on_touch_input(event: InputEvent, control: Control) -> void:
 	if not event.pressed:
 		set_touch_key(0)
 		return
-	key_touched.emit(TouchKey.EXIT if control == $Exit else TouchCode.Key.OK)
+	if control == $Exit:
+		key_touched.emit(TouchKey.EXIT)
+	else:
+		key_touched.emit(TouchCode.Key.OK)
 
 
 func configure(catalog: Object) -> void:
@@ -181,7 +188,10 @@ func present_record(record: Dictionary, speaker: String, record_identity: int = 
 	elif previous_flags != portrait_flags:
 		_render_portrait()
 	_update_layout()
-	_speaker_label.text = speaker if not speaker.is_empty() else "???"
+	var display_speaker := speaker
+	if speaker.is_empty():
+		display_speaker = "???"
+	_speaker_label.text = display_speaker
 	_paginate_body(text)
 	_text_page_index = 0
 	_visible_characters = 0
@@ -422,8 +432,7 @@ func _load_portrait() -> void:
 		return
 	_portrait_loaded = true
 	# Object_drawBASIC retries action zero when the requested action has no frames.
-	if not _portrait.present(path, portrait_action, 1 if portrait_flags == 0 else 0,
-			true, false, 0):
+	if not _portrait.present(path, portrait_action, _portrait_direction(), true, false, 0):
 		_fail(_portrait.last_error)
 		return
 	_portrait_render_action = _portrait.playback_state().action
@@ -435,7 +444,7 @@ func _render_portrait() -> void:
 	if not _portrait_loaded or not _portrait_action_valid:
 		return
 	var path := "face/fc%02d" % portrait_id
-	_portrait.present(path, _portrait_render_action, 1 if portrait_flags == 0 else 0)
+	_portrait.present(path, _portrait_render_action, _portrait_direction())
 	portrait_position = _portrait_anchor()
 	portrait_layers.position = portrait_position
 	_portrait_sprites.clear()
@@ -449,6 +458,12 @@ func _clear_portrait() -> void:
 	_portrait_sprites.clear()
 
 
+func _portrait_direction() -> int:
+	if portrait_flags == 0:
+		return 1
+	return 0
+
+
 func _update_layout() -> void:
 	portrait_position = _portrait_anchor()
 	portrait_layers.position = portrait_position
@@ -456,7 +471,9 @@ func _update_layout() -> void:
 	$Window.set_portrait_side(portrait_flags != 0)
 	$Speaker.visible = portrait_flags == 0
 	$SpeakerLeft.visible = portrait_flags != 0
-	_speaker_label = $SpeakerLeft if portrait_flags != 0 else $Speaker
+	_speaker_label = $Speaker
+	if portrait_flags != 0:
+		_speaker_label = $SpeakerLeft
 	for label: RichTextLabel in $TextLayouts.get_children():
 		label.hide()
 	var lane := "Normal"
@@ -466,15 +483,21 @@ func _update_layout() -> void:
 	if not _portrait_loaded:
 		_text_label = $TextLayouts/NoPortrait
 	else:
-		var side := "Right" if portrait_flags != 0 else "Left"
+		var side := "Left"
+		if portrait_flags != 0:
+			side = "Right"
 		_text_label = $TextLayouts.get_node(side + lane)
 	_update_text_page()
 	_text_label.visible = _entry_frame == 0
 
 
 func _portrait_anchor() -> Vector2:
-	var anchor: Marker2D = $RightPortraitAnchor if portrait_flags != 0 else $LeftPortraitAnchor
-	return anchor.position + $PortraitEntryOffset.position * (1 if portrait_flags == 0 else -1)
+	var anchor: Marker2D = $LeftPortraitAnchor
+	var direction := 1
+	if portrait_flags != 0:
+		anchor = $RightPortraitAnchor
+		direction = -1
+	return anchor.position + $PortraitEntryOffset.position * direction
 
 
 
