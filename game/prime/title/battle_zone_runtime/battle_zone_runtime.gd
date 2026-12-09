@@ -28,21 +28,20 @@ var modal_action := ""
 var modal_subject := ""
 var _modal_confirmed := false
 var pending_friend := ""
-var friend_input_state := IdInput.State.INACTIVE
+var friend_editor := IdInput.NumericInput.new()
 var friend_input: bool:
-	get: return friend_input_state != IdInput.State.INACTIVE
+	get: return friend_editor.state != IdInput.State.INACTIVE or friend_submit_selected
 	set(value):
-		if value:
-			friend_input_state = IdInput.State.SELECTED
-		else:
-			friend_input_state = IdInput.State.INACTIVE
+		friend_editor.focus(value)
+		if not value:
 			friend_submit_selected = false
 var friend_editing: bool:
-	get: return friend_input_state == IdInput.State.EDITING
+	get: return friend_editor.state == IdInput.State.EDITING
 var friend_name := ""
-var friend_input_cursor := 0
+var friend_input_cursor: int:
+	get: return friend_editor.cursor
+	set(value): friend_editor.cursor = value
 var friend_submit_selected := false
-var _friend_edit_base := ""
 var _returning := false
 var challenge_completed: Variant = null
 var _challenge_completed_at: Variant = null
@@ -218,28 +217,23 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 				submit_friend_name(context)
 			elif key in [FRIEND_INPUT_KEY, TouchCode.Key.BACK, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 				friend_submit_selected = false
+				friend_editor.focus(true)
 			context._clear_input()
 			return
 		var edit_key := key
 		if key == FRIEND_INPUT_KEY:
 			edit_key = TouchCode.Key.OK
-		var was_editing := friend_editing
-		var result := IdInput.edit(friend_name, friend_input_cursor, edit_key, friend_input_state)
-		if not was_editing and result.state == IdInput.State.EDITING:
-			_friend_edit_base = friend_name
-		friend_name = result.text
-		friend_input_cursor = result.cursor
-		friend_input_state = result.state
-		if result.action == IdInput.Action.SUBMIT:
+		var action := IdInput.edit(friend_editor, friend_name, edit_key)
+		friend_name = friend_editor.value
+		if action == IdInput.Action.SUBMIT:
 			friend_submit_selected = true
-		elif was_editing and result.state == IdInput.State.SELECTED:
-			friend_name = _friend_edit_base
-		elif result.action == IdInput.Action.EXIT:
+			friend_editor.focus(false)
+		elif action == IdInput.Action.EXIT:
 			friend_input = false
-		elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
+		elif action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
 			friend_input = false
 			selected = 0
-			if result.action == IdInput.Action.EXIT_UP:
+			if action == IdInput.Action.EXIT_UP:
 				selected = maxi(entries.size() - 1, 0)
 		context._clear_input()
 		return

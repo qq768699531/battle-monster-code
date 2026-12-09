@@ -94,6 +94,7 @@ func test_clicking_another_field_cancels_the_unconfirmed_draft() -> void:
 	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
 	assert_eq(mail.recipient, "", "离开编辑时还原未确认内容")
 	assert_eq(mail.form_focus, 3, "点击只移动焦点，不提交")
+	assert_eq(mail.number_input.state, mail.NumericInput.State.INACTIVE, "提交按钮选中时数值字段不选中")
 	assert_true(context._pending_effects.is_empty())
 
 
