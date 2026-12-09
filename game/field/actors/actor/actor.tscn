@@ -3,11 +3,11 @@
 [ext_resource type="PackedScene" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://game/field/actors/emotion/emotion.tscn" id="2"]
 [ext_resource type="Script" path="res://game/field/actors/actor/actor.gd" id="3"]
-[ext_resource type="Animation" path="res://game/field/actors/actor/actor_motion_clock.tres" id="4"]
+[ext_resource type="Animation" path="res://game/field/actors/actor/actor_motion_segment.tres" id="4"]
 
 [sub_resource type="AnimationLibrary" id="FieldActorMotionLibrary"]
 _data = {
-&"script_motion_clock": ExtResource("4")
+&"motion_segment_template": ExtResource("4")
 }
 
 [node name="Actor" type="Node2D"]
@@ -24,3 +24,5 @@ callback_mode_method = 1
 libraries = {
 &"": SubResource("FieldActorMotionLibrary")
 }
+
+[connection signal="animation_finished" from="MotionPlayer" to="." method="_on_motion_animation_finished"]

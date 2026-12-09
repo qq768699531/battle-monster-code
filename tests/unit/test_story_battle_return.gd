@@ -33,7 +33,11 @@ func test_npc_scripted_movement_does_not_block_player_input() -> void:
 	event.physical_keycode = KEY_RIGHT
 	event.pressed = true
 	assert_true(field.handle_key(event))
-	field.advance(get_process_delta_time())
+	for _frame in range(60):
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+		if float(field.story._actor(0).x) > before:
+			break
 	assert_gt(float(field.story._actor(0).x), before, "NPC 行走不应挡住主角移动")
 	assert_false(field._motions.is_empty(), "NPC 移动应继续，而不是为了输入被取消")
 

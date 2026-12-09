@@ -79,6 +79,38 @@ func test_dialogue_hides_nearby_name_plate_without_losing_facing_state() -> void
 	assert_true(field.snapshot()[1].emotion.has("name_plate"), "对话关闭后仍在范围内立即恢复")
 
 
+func test_common_motion_preserves_position_at_segment_boundaries() -> void:
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	var actor := {"id": 2, "x": 10.0, "y": 5.0, "action": 0, "direction": 32}
+	var view: Dictionary = actors._actor_view(2)
+	view["actor"] = actor
+	actors.update_position(actor)
+	var group: FieldActor = view["group"]
+	group.motion_position_changed.connect(
+		func(_effect_id: int, position: Vector2) -> void:
+			actor["x"] = (position.x - 8.0) / 16.0
+			actor["y"] = (position.y - 8.0) / 16.0
+	)
+	var start := group.position
+	var destination := start + Vector2(32.0, 0.0)
+	assert_true(actors.start_motion(2, 7, start, destination))
+	var previous := group.position
+	var arrived := false
+	for _frame in range(90):
+		await get_tree().create_timer(0.016).timeout
+		var current := group.position
+		assert_lte(previous.distance_to(current), 6.001,
+			"切换 AnimationPlayer 段落时演员位置不能跳回或闪现")
+		previous = current
+		if not group.has_active_motion():
+			arrived = true
+			break
+	assert_true(arrived, "公共移动应在有限渲染帧内到达")
+	assert_eq(group.position, destination)
+
+
 func test_story_presentation_suppresses_name_plate_through_battle_and_interrupt() -> void:
 	var field := FieldRuntime.new()
 	var actors := FieldActors.new()

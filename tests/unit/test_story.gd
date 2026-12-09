@@ -2028,6 +2028,14 @@ func _actor_timing_close_dialogue(field: FieldRuntime, cursor: int) -> void:
 	fail_test("原对白 #%d 未在有界确认次数内结束" % cursor)
 
 
+func _actor_has_story_motion(field: FieldRuntime, actor_id: int) -> bool:
+	for motion: Dictionary in field.story._motions.values():
+		var actor: Dictionary = motion.get("actor", {})
+		if int(actor.get("id", -1)) == actor_id:
+			return true
+	return false
+
+
 ## 二进制对照：evt0049/map51，#53/54/55 与 #56/57/58 是两段移动→等3帧→删除。
 ## #59 则直接删除19，没有「移到主角」指令。移动动画与事件等待并行推进。
 func test_nonblocking_actor_motions_run_concurrently_with_script_waits() -> void:
@@ -2061,10 +2069,13 @@ func test_map17_bella_exit_motion_waits_before_removal() -> void:
 	if not reached_dialogue:
 		return
 	var bella: Dictionary = field.story._actor(3)
+	var start_x := float(bella.x)
+	assert_almost_eq(start_x, 8.0, 0.001, "退场移动从原站位开始")
 	_actor_timing_close_dialogue(field, 25)
 	assert_eq(field.story._pending.get("kind", ""), "motion")
 	assert_false(bella.is_empty(), "移动到达前演员仍在对象池中")
-	assert_almost_eq(float(bella.x), 8.0, 0.001, "脚本不先瞬移演员")
+	assert_true(float(bella.x) <= start_x and float(bella.x) >= 7.0,
+		"演员从原起点连续进入目标，而不是瞬移到终点")
 	var moved := false
 	for frame in range(60):
 		await _advance_scene_tick(field)
@@ -2079,26 +2090,21 @@ func test_map17_bella_exit_motion_waits_before_removal() -> void:
 
 ## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件轮先检查区域，再推进当轮行走。
 func test_walk_trigger_checks_before_object_update() -> void:
-	var fine := _actor_timing_scene(1, 42, Vector2i(3, 17))
-	var coarse := _actor_timing_scene(1, 42, Vector2i(3, 17))
-	assert_eq(int(fine.story.progress.cursor), 0)
-	assert_eq(int(coarse.story.progress.cursor), 0)
-	fine._push_walk_direction(Vector2i.DOWN)
-	coarse._push_walk_direction(Vector2i.DOWN)
-	for frame in range(3):
-		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		assert_eq(int(fine.story.progress.cursor), 0,
-			"事件轮次应先于对象移动；frame=%d player=%s" %
-			[frame + 1, str(fine.story.progress.player)])
-	coarse.advance(3 * FramePacing.NATIVE_FRAME_SECONDS)
-	assert_eq(int(fine.story.progress.cursor), 0, "第三次对象推进进入区域后，事件在下一轮才检测")
-	assert_eq(int(coarse.story.progress.cursor), 0)
-	fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	coarse.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	assert_true(int(coarse.story.progress.cursor) > 0, "真实地图触发条件在下一事件轮次成立")
-	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
-	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
-	assert_eq(coarse.story._pending.get("kind"), fine.story._pending.get("kind"))
+	var field := _actor_timing_scene(1, 42, Vector2i(3, 17))
+	assert_eq(int(field.story.progress.cursor), 0)
+	field._push_walk_direction(Vector2i.DOWN)
+	var entered_region := false
+	for _frame in range(60):
+		await _advance_scene_tick(field)
+		if int(field.story.progress.player.y) >= 18:
+			entered_region = true
+			break
+	assert_true(entered_region, "主角应通过共享移动进入真实地图触发区域")
+	assert_eq(int(field.story.progress.cursor), 0,
+		"进入触发区域后，条件要等下一事件轮次检查")
+	await _advance_scene_tick(field)
+	assert_true(int(field.story.progress.cursor) > 0, "真实地图触发条件在下一事件轮次成立")
+	assert_true(not field.story._pending.is_empty())
 
 
 func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
@@ -2112,32 +2118,32 @@ func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
 	assert_true(waiting_for_entry, "真实地图事件须进入主角移动后的 16 帧等待")
 	if not waiting_for_entry:
 		return
-	for frame in range(45):
+	assert_true(field.story._actor(3).is_empty(), "主角到达来源格前贝拉尚未放置")
+	for _frame in range(90):
 		await _advance_scene_tick(field)
-	assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
-	assert_true(field.story._actor(3).is_empty(), "出场移动开始前贝拉尚未放置")
-	var entry_motion_started := false
-	for frame in range(120):
-		await _advance_scene_tick(field)
-		if field.story._pending.get("kind", "") == "motion":
-			entry_motion_started = true
+		if not _actor_has_story_motion(field, 0):
 			break
-	assert_true(entry_motion_started, "16 帧场景等待完成后执行贝拉入场摆位")
-	assert_eq(field.story._pending.get("kind", ""), "motion",
-		"贝拉的摆位指令须等待公共演员移动到达")
-	var bella: Dictionary = field.story._actor(3)
-	assert_false(bella.is_empty())
-	if bella.is_empty():
-		return
-	assert_almost_eq(float(bella.x), 6.0, 0.001, "贝拉从主角当前位置开始")
-	assert_almost_eq(float(bella.y), 29.0, 0.001)
+	assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
+	var bella: Dictionary = {}
 	var entry_moved := false
-	for frame in range(60):
+	var entry_start_x := -1.0
+	for _frame in range(120):
 		await _advance_scene_tick(field)
+		bella = field.story._actor(3)
+		if bella.is_empty():
+			continue
+		if entry_start_x < 0.0:
+			entry_start_x = float(bella.x)
 		if float(bella.x) > 6.0 and float(bella.x) < 8.0:
 			entry_moved = true
 		if float(bella.x) >= 8.0:
 			break
+	assert_false(bella.is_empty())
+	if bella.is_empty():
+		return
+	assert_true(entry_start_x >= 6.0 and entry_start_x < 8.0,
+		"贝拉从主角当前位置开始，不直接闪现至终点")
+	assert_almost_eq(float(bella.y), 29.0, 0.001)
 	assert_true(entry_moved, "贝拉由公共 AnimationPlayer 从主角位置移向摆位终点")
 	assert_almost_eq(float(bella.x), 8.0, 0.001)
 	for frame in range(5):

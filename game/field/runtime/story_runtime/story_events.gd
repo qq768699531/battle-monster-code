@@ -279,9 +279,11 @@ func _gate(kind: String, id: int = -1, consumed_records: int = 1) -> void:
 func _finish_pending() -> void:
 	var previous: Dictionary = _story._pending
 	_story._pending = {}
+	var consumed_records := int(previous.get("consumed_records", 1))
 	if previous["kind"] != "battle":
-		_story.progress["cursor"] += int(previous.get("consumed_records", 1))
-	_record_trace(previous["eventId"], previous["cursor"], previous["opcode"])
+		_story.progress["cursor"] += consumed_records
+	if consumed_records > 0:
+		_record_trace(previous["eventId"], previous["cursor"], previous["opcode"])
 	pump()
 
 

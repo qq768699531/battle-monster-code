@@ -14,6 +14,7 @@ entries = [{
 "opcode": 7,
 "source_actor_id": 0,
 "source_tile": Vector2i(6, 29),
+"wait_for_source_arrival": true,
 "wait_for_arrival": true
 }, {
 "actor_id": 3,
