@@ -61,7 +61,7 @@ func test_all_map_collision_layers_match_terrain() -> void:
 		[checked, mismatches, Time.get_ticks_msec() - started, slowest])
 
 
-func test_scene_collision_survives_setup_and_overlapping_rects() -> void:
+func test_collision_follows_terrain_and_overlapping_rects() -> void:
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var map_data: Dictionary = resources.load_map(17)
@@ -84,9 +84,11 @@ func test_scene_collision_survives_setup_and_overlapping_rects() -> void:
 	assert_eq(_collision_mismatches(map), 0)
 	map.collision_layer().erase_cell(cell)
 	assert_true(map.setup(map_data))
-	assert_eq(map.collision_layer().get_cell_source_id(cell), -1)
-	map.collision_layer().set_cell(cell, 0, Vector2i.ZERO)
+	assert_eq(map.collision_layer().get_cell_source_id(cell), 0)
 	assert_eq(_collision_mismatches(map), 0)
+	assert_true(map.setup_terrain({"width_tiles": 1, "height_tiles": 1, "cell_flags": [[0]]}))
+	assert_eq(_collision_mismatches(map), 0)
+	assert_eq(map.collision_layer().get_cell_source_id(Vector2i(2, 0)), -1)
 
 
 func test_map17_terrain_and_runtime_rects() -> void:
