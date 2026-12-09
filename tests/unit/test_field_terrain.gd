@@ -91,6 +91,48 @@ func test_collision_follows_terrain_and_overlapping_rects() -> void:
 	assert_eq(map.collision_layer().get_cell_source_id(Vector2i(2, 0)), -1)
 
 
+func test_manual_motion_bypasses_real_map_terrain() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map_data: Dictionary = resources.load_map(17)
+	var scene := load(AssetCatalog.map_scene_path(17)) as PackedScene
+	var map := scene.instantiate() as BattleMap
+	assert_true(map.setup(map_data))
+	add_child_autofree(map)
+	var cell := Vector2i(-1, -1)
+	for y in range(1, map.size_tiles.y - 1):
+		for x in range(2, map.size_tiles.x - 2):
+			var candidate := Vector2i(x, y)
+			if map.terrain_blocked(candidate) and not map.terrain_blocked(candidate + Vector2i.LEFT) \
+					and not map.terrain_blocked(candidate + Vector2i.RIGHT) \
+					and not map.terrain_blocked(candidate + Vector2i.UP) \
+					and not map.terrain_blocked(candidate + Vector2i(-1, -1)) \
+					and not map.terrain_blocked(candidate + Vector2i(1, -1)):
+				cell = candidate
+				break
+		if cell.x >= 0:
+			break
+	assert_ne(cell, Vector2i(-1, -1), "map17 needs an obstacle with a clear side")
+	if cell.x < 0:
+		Engine.max_fps = previous_fps
+		return
+	var actor := ACTOR_SCENE.instantiate() as FieldActor
+	actor.position = Vector2(cell.x * 16.0 - 24.0, cell.y * 16.0 + 8.0)
+	add_child_autofree(actor)
+	actor.configure(0)
+	var state := {"direction": 32, "action": 0}
+	assert_true(actor.start_continuous_motion(1, state, actor.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	for frame in range(150):
+		await get_tree().process_frame
+	assert_gt(actor.position.x, cell.x * 16.0 + 24.0, "manual motion passes a real terrain obstacle")
+	assert_eq(state.action, FieldActorState.Action.WALK)
+	assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps
+
+
 func test_map17_terrain_and_runtime_rects() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60

@@ -4,12 +4,33 @@ const ACTOR_SCENE = preload("res://game/field/actors/actor/actor.tscn")
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 
 
+class DetourProbe extends FieldActor:
+	var checked_forward := Vector2.ZERO
+
+	func _manual_detour_clear(_side: Vector2, _distance: float, forward: Vector2) -> bool:
+		checked_forward = forward
+		return false
+
+
 func _actor(start: Vector2, actor_id: int = 0) -> FieldActor:
 	var actor := ACTOR_SCENE.instantiate() as FieldActor
 	actor.position = start
 	add_child_autofree(actor)
 	actor.configure(actor_id)
 	return actor
+
+
+func test_diagonal_detour_checks_actual_direction() -> void:
+	var actor := ACTOR_SCENE.instantiate() as FieldActor
+	actor.set_script(DetourProbe)
+	add_child_autofree(actor)
+	actor.configure(0)
+	assert_true(actor.start_continuous_motion(1, {"direction": 32}, Vector2.ZERO,
+		Vector2(1, 1), 80.0, FieldActorState.Action.WALK))
+	actor.linear_velocity = Vector2.ZERO
+	actor._try_manual_detour(1)
+	assert_true((actor as DetourProbe).checked_forward.is_equal_approx(Vector2(1, 1).normalized()))
+	assert_true(actor.cancel_motion(1))
 
 
 func test_continuous_speeds_and_cancel() -> void:
@@ -113,6 +134,31 @@ func test_continuous_motion_bypasses_wall_and_continues() -> void:
 	assert_eq(state.lastDirection, FieldActorState.Facing.RIGHT)
 	assert_true(actor.cancel_motion(1))
 	assert_true(vertical.cancel_motion(2))
+	Engine.max_fps = previous_fps
+
+
+func test_manual_motion_bypasses_wall_left_and_up() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := TileMapLayer.new()
+	wall.tile_set = preload("res://game/field/map/terrain_collision.tres")
+	add_child_autofree(wall)
+	wall.set_cell(Vector2i(5, 2), 0, Vector2i.ZERO)
+	wall.set_cell(Vector2i(20, 5), 0, Vector2i.ZERO)
+	var left := _actor(Vector2(168, 40))
+	var up := _actor(Vector2(328, 168))
+	assert_true(left.start_continuous_motion(1, {"direction": 32}, left.position,
+		Vector2.LEFT, 80.0, FieldActorState.Action.WALK))
+	assert_true(up.start_continuous_motion(2, {"direction": 32}, up.position,
+		Vector2.UP, 80.0, FieldActorState.Action.WALK))
+	for frame in range(150):
+		await get_tree().process_frame
+	assert_lt(left.position.x, 64.0)
+	assert_gt(absf(left.position.y - 40.0), 7.0)
+	assert_lt(up.position.y, 64.0)
+	assert_gt(absf(up.position.x - 328.0), 7.0)
+	assert_true(left.cancel_motion(1))
+	assert_true(up.cancel_motion(2))
 	Engine.max_fps = previous_fps
 
 
