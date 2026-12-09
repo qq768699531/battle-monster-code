@@ -9,9 +9,9 @@ class_name StoryRuntime
 ## Provider 约定：同步的 load_map／load_event／load_dialogue／load_gameplay／load_box_drops；
 ## 地图、事件和对话 Resource 的载荷在 meta "payload"，玩法和宝箱表为 typed Resource。
 ## 战斗适配器由组装方传入 Script，构造时接收本宿主；必须提供剧情战斗门、结算、建球和 release 方法。
-## 效果队列：initialize／advance 之后 drain；对话与移动用 complete_effect(id) 确认，
-## 镜头用 complete_camera(id)，战斗用 complete_battle(id)。advance(delta) 的 delta 是秒；
-## 暂停／外部等待期间不计时。
+## 效果队列：initialize／pump 之后 drain；对话与移动用 complete_effect(id) 确认，
+## WAIT 与视觉片段用 complete_scene_segment(id)，镜头用 complete_camera(id)，
+## 战斗用 complete_battle(id)。表现时序由场景片段拥有。
 
 # ---- 依赖 ----
 
@@ -65,10 +65,6 @@ var _effect_serial := 0
 var _pending: Dictionary = {}
 
 var _motions: Dictionary = {}
-
-var _timed: Array[Dictionary] = []
-
-var _remaining := 0.0
 
 var _battle_order: Array = []
 
@@ -229,17 +225,11 @@ func take_effects() -> Array[Dictionary]:
 	return result
 
 
-## 表现层只读取当前事件时钟的帧间遮罩透明度，不改变事件或效果队列。
-func timed_fade_alpha() -> float:
-	return _events.timed_fade_alpha()
-
-
 func dispose() -> void:
 	_disposed = true
 	notice_sink = Callable()
 	_pending.clear()
 	_motions.clear()
-	_timed.clear()
 	_battle_drops.clear()
 	# 宿主与模块互相引用；不在这里断开，RefCounted 的环永远不会被回收。
 	for module: Variant in [_actor_pool, _events, _instructions, _map_state,
@@ -326,10 +316,18 @@ func initialize(continuing: bool = false) -> void:
 	_events.pump()
 
 
-## `sync_hero=false` 只更新存档坐标与事件触发（野外像素走位用）：主角位置由调用方
-## 按像素推进，不能在这里被格坐标覆盖回去。
+## 像素走位在对象推进后更新格坐标，但事件触发延至下一事件轮，保持事件先于对象的原生顺序。
 func after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool = false,
 		sync_hero: bool = true) -> bool:
+	return _after_move(destination_map, position, through_warp, sync_hero, true)
+
+
+func after_walk_step(position: Dictionary) -> bool:
+	return _after_move(map, position, false, false, false)
+
+
+func _after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool,
+		sync_hero: bool, evaluate_events: bool) -> bool:
 	if _disposed or false or not _point_valid(position) or not destination_map.has("id"):
 		return false
 	var changed: bool = progress["mapId"] != destination_map["id"]
@@ -354,7 +352,8 @@ func after_move(destination_map: Dictionary, position: Dictionary, through_warp:
 		_emit("map-name", {"text": map.info.name_text})
 	_emit("focus", {"position": position})
 	_actor_pool._actors()
-	_events.pump()
+	if evaluate_events:
+		_events.pump()
 	return true
 
 
@@ -380,15 +379,6 @@ func stable_state() -> Dictionary:
 
 
 # ---- 对外门面：表现层与测试只调这一段 ----
-
-## 宿主按事件现有的等待时钟切片，不另建演员计时器。
-func time_slice(delta: float) -> float:
-	return _events.time_slice(delta)
-
-
-func advance(delta: float) -> void:
-	_events.advance(delta)
-
 
 func apply_battle_drops(settlement: RefCounted) -> Dictionary:
 	return _battle.apply_battle_drops(settlement)
@@ -424,6 +414,14 @@ func complete_camera(id: int) -> bool:
 
 func complete_effect(id: int) -> bool:
 	return _events.complete_effect(id)
+
+
+func complete_scene_segment(id: int) -> bool:
+	return _events.complete_scene_segment(id)
+
+
+func update_motion_position(id: int, position: Vector2) -> bool:
+	return _events.update_motion_position(id, position)
 
 
 func complete_mastery(id: int, index: int) -> bool:

@@ -737,23 +737,6 @@ static func _native_numbers(value: Variant) -> Variant:	# Converted .tres payloa
 	return value
 
 
-## 原生 `Object_objDIRECT(obj, n16)`：`n16` 是朝向码（1 左／2 右／16 上／32 下），
-## 同时写复合的 `direction_flags` 与单一的 `direction_code`；不是朝向码的值原样写进两者。
-## 返回 `[flags, code]`。`Object_objARRIVE` 要求按顺序调用它（见 `Op.MOVE_ACTOR`）。
-static func _object_direct(flags: int, facing: int) -> Array[int]:
-	if facing == FieldActorState.Facing.UP or facing == FieldActorState.Facing.DOWN:
-		var horizontal := flags & (FieldActorState.Facing.LEFT | FieldActorState.Facing.RIGHT)
-		if horizontal == 0:
-			horizontal = FieldActorState.Facing.LEFT
-		return [horizontal | facing, facing]
-	if facing == FieldActorState.Facing.LEFT or facing == FieldActorState.Facing.RIGHT:
-		var vertical := flags & FieldActorState.VERTICAL_MASK
-		if vertical == 0:
-			vertical = FieldActorState.Facing.DOWN
-		return [vertical | facing, facing]
-	return [facing, facing]
-
-
 ## 原生 `Field_Item_Buy_Price`：总价 = 记录首 dword（购买价）× 数量。
 static func shop_buy_price(record: ItemDefinition, quantity: int) -> int:
 	if record == null or quantity <= 0 or record.purchase_price < 0:

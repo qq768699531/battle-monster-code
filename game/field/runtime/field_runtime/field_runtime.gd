@@ -28,6 +28,7 @@ const ItemIcon = preload("res://engine/ui/item_icon/item_icon.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 const EncounterScene = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
@@ -54,6 +55,7 @@ const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMap = preload("res://game/menu/world_map/world_map.gd")
+const StoryPerformanceHost = preload("res://game/field/runtime/story_performance_host/story_performance_host.gd")
 ## 伪道具（组 23–26）的入手提示文案记录（`Item_datBasic@0x843D8:54-64`）：组 23／25 取
 ## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
 ## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
@@ -66,10 +68,6 @@ const TILE := 16.0
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
 const RUN_SPEED := 10.0
-## `Field_Hero_procCurr`／`Field_Npc_procCurr`／`Field_Monster_procCurr` 调用
-## `Field_procCurr` 时分别传 6／4 px 每原生帧；坐标以格为单位。
-const SCRIPT_HERO_SPEED := 6.0 / TILE / FramePacing.NATIVE_FRAME_SECONDS
-const SCRIPT_OTHER_SPEED := 4.0 / TILE / FramePacing.NATIVE_FRAME_SECONDS
 ## 原生 `Field_Basic_mRun` 每帧调一次 `Map_posFOCUS`，所以镜头推进与跟随
 ## 收敛都以一帧为步长；移植侧一帧按 50ms 基准间隔（`EFC_thrSPEED` 的档位）算。
 const CAMERA_FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
@@ -208,6 +206,8 @@ var _assets: Node
 var _world: Node2D
 var _map_view: Node2D
 var _actors: Node2D
+@onready var _story_performance_host: StoryPerformanceHost = \
+	$WorldViewport/World/StoryPerformanceHost as StoryPerformanceHost
 var _chat_view: Control
 var _map_name_view: Control
 ## 原生第二条消息条（`Game_msgInit(0, …)` 的 index 0）：`Map_warpProc:59-60` 的 404 走这里，
@@ -260,6 +260,7 @@ var _mastery_stage := Story.MasteryStage.MASTERY
 var _mastery_item_active := false
 var _save_view: Control
 var _motions: Dictionary = {}
+var _hero_motion_id := -1
 ## 进行中的采集：`{kind, tile, facing, action, from_action, play, hit}`。两遍英雄动作，
 ## 每遍第 6 帧让物件反应一次，第二遍命中帧才发道具（见 `_tick_map_harvest`）。
 ## 只在主角还播着这场采集的动作时成立：动作被顶替（按移动键走／跑）就整场作废。
@@ -432,6 +433,14 @@ func _ready() -> void:
 	_actors = get_node("WorldViewport/World/Actors")
 	_actors.connect("animation_finished", _on_actor_animation_finished)
 	_actors.connect("actor_removed", _on_actor_removed)
+	_actors.connect("motion_arrived", _on_actor_motion_arrived)
+	_actors.connect("motion_position_changed", _on_actor_motion_position_changed)
+	_actors.connect("motion_cancelled", _on_actor_motion_cancelled)
+	_story_performance_host.actor_visibility_changed.connect(_on_story_actor_visibility_changed)
+	_story_performance_host.fade_changed.connect(_on_story_fade_changed)
+	_story_performance_host.cover_changed.connect(_on_story_cover_changed)
+	_story_performance_host.shake_changed.connect(_on_story_shake_changed)
+	_story_performance_host.segment_finished.connect(_on_story_segment_finished)
 	_chat_view = get_node("ChatView")
 	# 对话窗的按钮与字幕的整屏点击都由各自 Control 报上来。
 	_chat_view.key_touched.connect(_on_chat_key_touched)
@@ -584,23 +593,21 @@ func _sync_exp_bonus_hud(style: int) -> void:
 
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。
 ## 返回到处保持幂等——任何分支都只影响自己的部分。
-## 原生 GameCanvas_mRun → Evt_stdRUN / Field_Basic_mRun 每帧交替推进事件和对象。
-## 长帧也必须保留这种交接：否则 Story.advance 的等待余量会执行「新移动→删除」，
-## 而新演员从未经过 _advance_motions。沿用原生帧长并在现有等待边界切片，不丢弃余量。
-## 步0也要切片：走路阶段可进入触发区域，不能把触发前的整段耗时交给新演出。
 func advance(delta: float) -> void:
 	if not is_finite(delta) or delta < 0:
 		return
-	if delta == 0:
-		_advance_step(0)
-		return
-	var available := delta
-	while available > 0:
-		var interval := available
-		if story != null and focused and not story.paused:
-			interval = story.time_slice(minf(available, FramePacing.NATIVE_FRAME_SECONDS))
-		_advance_step(interval)
-		available = maxf(0, available - interval)
+	if _story_performance_host != null:
+		_story_performance_host.set_active(_story_timeline_should_advance())
+	_advance_step(delta)
+
+
+func _story_timeline_should_advance() -> bool:
+	return story != null and focused and not story.paused and not _island_box_transaction_pending and \
+		battle_view == null and not menu_open and not book_open and not save_open and \
+		not service_open() and not WindowTransitionScript.any_open() and narration.is_empty() and \
+		not _mastery_item_active and mastery.is_empty() and \
+		(_encounter.is_empty() or _encounter.stage == "battle") and \
+		not dialogue.get("ordinary", false)
 
 
 func _advance_step(delta: float) -> void:
@@ -623,6 +630,7 @@ func _advance_step(delta: float) -> void:
 	# 原生每次绘制都重算 `v13`，所以已显示的消息在切档时立刻跟着走，不等下一条。
 	# `GameCanvas_mPaint:29-40` 在每次绘制里推进经验加成窗口，与本帧其余推进无关。
 	_advance_exp_bonus(delta)
+	_actors.set_motions_paused(_motions_paused())
 	_actors.set_monster_running(story != null and focused and true and
 		not menu_open and not book_open and not save_open and not service_open() and battle_view == null and
 		_encounter.is_empty() and
@@ -633,7 +641,6 @@ func _advance_step(delta: float) -> void:
 		return
 	# 预读排在菜单／转场／对话这些等待帧里做，不额外占一帧。
 	_advance_battle_warmup()
-	# 镜头每帧都推进：事件 `camSET` 的平移/收敛不能因为窗体、字幕或流派选择页停住。
 	_position_camera(delta)
 	if menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open():
 		return
@@ -664,13 +671,22 @@ func _advance_step(delta: float) -> void:
 		# 镜头等交接可能已排入新的移动指令，先同步它们，不能让旧目标抢先推进。
 		if not _drain_effects():
 			return
-		# 暂停期间对象池整段不推进：已在飞的脚本位移冻在原地（剩余时间不消费、也不补帧）。
-		var remaining := 0.0
-		if not objects_paused:
-			remaining = _advance_motions(delta)
+		if not dialogue.get("ordinary", false):
+			story.pump()
 		if not _drain_effects():
 			return
-		# 脚本位移跑完后的剩余时间交给像素走位（原生也是对象池推进完再吃输入）。
+		objects_paused = story.objects_paused()
+		_actors.set_motions_paused(_motions_paused())
+		_actors.set_monster_running(story != null and focused and
+			not menu_open and not book_open and not save_open and not service_open() and battle_view == null and
+			_encounter.is_empty() and narration.is_empty() and mastery.is_empty() and
+			not objects_paused)
+		# 普通走位不能与脚本控制的英雄移动争用同一个角色视图。
+		var remaining := delta
+		if _hero_motion_id >= 0:
+			remaining = 0.0
+		if not _drain_effects():
+			return
 		if not objects_paused and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
 			manual_movement = _advance_manual_walk(remaining)
 		if not _drain_effects():
@@ -680,14 +696,6 @@ func _advance_step(delta: float) -> void:
 				[FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
 			_actor(0).action = FieldAction.Hero.IDLE
 			_sync_actors()
-		if not dialogue.get("ordinary", false):
-			story.advance(delta)
-		if not _drain_effects():
-			return
-		var interpolated_alpha: float = story.timed_fade_alpha()
-		if interpolated_alpha >= 0.0:
-			_fade.color.a = interpolated_alpha
-			_fade.visible = interpolated_alpha > 0.0
 		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
 		# `_mark_event_screen_black()` 落地，这里只补可见性翻转时那一次 sync。
 		if not Followers.event_step_running(story.progress):
@@ -832,9 +840,8 @@ func _encounter_finished() -> void:
 func _apply_map_effect(effect: Dictionary) -> bool:
 	# 换图先取消移动；镜头保留旧位置，继续跟随新地图目标。
 	var switched: bool = _shown_map_id != int(effect.mapId)
-	for id: int in _motions:
-		story.cancel_move(id)
-	_motions.clear()
+	for id: int in _motions.keys():
+		_cancel_field_motion(id)
 	# BattleMap.setup 同时需要 info 与 terrain，因此传完整载荷。
 	if not _map_view.render_map(effect.map, _assets):
 		push_error("地图无法显示：%s" % _map_view.last_error)
@@ -868,14 +875,36 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
 	for motion_id: int in _motions.keys():
 		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
-			story.cancel_move(motion_id)
-			_motions.erase(motion_id)
-	_motions[int(effect.id)] = {"actor": actor,
-		"destination": effect.destination, "follow": effect.follow}
+			_cancel_field_motion(motion_id)
+	var motion_id := int(effect.id)
+	_motions[int(effect.id)] = {"actor": actor, "destination": effect.destination,
+		"follow": effect.follow}
+	if int(actor.id) == 0:
+		_hero_motion_id = motion_id
+	if not _actors.start_motion(int(actor.id), motion_id, _point(actor),
+			_point(effect.destination)):
+		_motions.erase(motion_id)
+		if _hero_motion_id == motion_id:
+			_hero_motion_id = -1
+		story.fail_effect(motion_id, "通用演员移动场景无法启动")
+		return false
 	# p[2] > 0 锁定镜头目标，持续到下一次 Evt_camSET 或事件链结束。
 	if bool(effect.follow):
 		_camera.actor_id = int(actor.id)
 	return true
+
+
+func _cancel_field_motion(effect_id: int) -> void:
+	var motion: Dictionary = _motions.get(effect_id, {})
+	if not motion.is_empty():
+		var actor: Dictionary = motion.get("actor", {})
+		if not actor.is_empty():
+			_actors.cancel_motion(int(actor.get("id", -1)), effect_id)
+	_motions.erase(effect_id)
+	if _hero_motion_id == effect_id:
+		_hero_motion_id = -1
+	if story != null:
+		story.cancel_move(effect_id)
 
 
 func _apply_mastery_effect(effect: Dictionary) -> bool:
@@ -948,7 +977,7 @@ func _drain_effects() -> bool:
 				if not _apply_move_effect(effect):
 					return false
 			"move-cancel":
-				_motions.erase(int(effect.motion_id))
+				_cancel_field_motion(int(effect.motion_id))
 			"move-camera":
 				_camera.actor_id = int(effect.actor.id)
 			"dialogue":
@@ -982,21 +1011,18 @@ func _drain_effects() -> bool:
 			"save":
 				_save_from_event(effect.progress)
 			"fade":
-				var color := int(effect.color)
-				_fade.color = Color(float((color >> 16) & 255) / 255.0,
-					float((color >> 8) & 255) / 255.0, float(color & 255) / 255.0,
-					clampf(float(effect.alpha), 0, 1))
-				_fade.visible = effect.alpha > 0
-				if color == BLACK_RGB and float(effect.alpha) >= OPAQUE_ALPHA:
-					_mark_event_screen_black()
+				_set_fade_state(int(effect.color), float(effect.alpha))
+			"timeline":
+				if not _story_performance_host.play_segment(
+						StringName(effect.animation), int(effect.id), effect.get("data", {})):
+					story.fail_effect(int(effect.id), "剧情时间轴无法播放")
+					return false
+			"timeline-cancel":
+				if not _story_performance_host.cancel_segment(int(effect.timeline_id)):
+					push_error("剧情时间轴取消信号没有对应的活动片段。")
+					return false
 			"cover":
-				var cover_color := int(effect.get("color", BLACK_RGB))
-				_cover.color = Color(float((cover_color >> 16) & 255) / 255.0,
-					float((cover_color >> 8) & 255) / 255.0,
-					float(cover_color & 255) / 255.0, 1.0)
-				_cover.visible = effect.enabled
-				if effect.enabled:
-					_mark_event_screen_black()
+				_set_cover_state(int(effect.get("color", BLACK_RGB)), bool(effect.enabled))
 			"shake":
 				_shake = Vector2(effect.x, effect.y)
 				_position_camera()
@@ -1130,11 +1156,18 @@ func _position_camera(delta: float = 0.0) -> void:
 	_complete_camera_pan()
 	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
 	# 只对最终绘制位移取整（含震屏），保留镜头中心的精度用于跟随收敛与事件到位判定。
-	_world.position = (Vector2(200, 120) - _camera.center + _shake).round()
+	_world.position = (Vector2(200, 120) - _camera.center + _shake +
+		_story_camera_offset()).round()
 	# 特效层在 World 里夹在 MapView 与 Actors 之间，要自己抵消镜头偏移才始终盖满视口
 	# （原生 `Map_eftDRAW` 填的就是整个屏幕矩形）。
 	_map_effect.position = -_world.position
 	_actors.set_visible_world_rect(Rect2(Vector2.ZERO, Vector2(400, 240)))
+
+
+func _story_camera_offset() -> Vector2:
+	if _story_performance_host == null:
+		return Vector2.ZERO
+	return _story_performance_host.camera_offset()
 
 
 func _complete_camera_pan() -> void:
@@ -1144,47 +1177,99 @@ func _complete_camera_pan() -> void:
 		_clear_walk_input()
 
 
-func _advance_motions(delta: float) -> float:
-	var remaining := delta
-	for id: int in _motions.keys():
-		var motion: Dictionary = _motions[id]
-		var actor: Dictionary = motion.actor
-		# 原生 `Field_procCurr` case 1 只在对象 `animation_id == 6`（脚本走）时推进移动；
-		# 摆位／剧情动作／删除对象都会让这一段移动作废。否则旧目的地会继续拉扯演员，
-		# 与后来的移动互相对拉，`_motions` 永远清不掉（角色卡死、没有触控界面）。
-		var live := _actor(int(actor.get("id", -1)))
-		if live.is_empty() or not is_same(live, actor) or \
-				int(actor.get("action", 0)) != FieldAction.Hero.SCRIPT_WALK:
-			_motions.erase(id)
-			story.cancel_move(id)
-			continue
-		var current := Vector2(actor.x, actor.y)
-		var destination := Vector2(motion.destination.x, motion.destination.y)
-		var speed := SCRIPT_OTHER_SPEED
-		if int(actor.id) == 0:
-			speed = SCRIPT_HERO_SPEED
-			remaining = 0.0
-		var next := current.move_toward(destination, speed * delta)
-		actor.x = next.x
-		actor.y = next.y
-		if int(actor.id) == 0:
-			# `Field_procCurr:143`：事件执行记录期间（原生 `EvtData.step_index > 0`）跟随对象
-			# 直接返回、位置与轨迹都不推进；`Evt_stdPROC` case 9 的脚本走位也在事件内，所以
-			# 判据只有 `event_step_running` 一处，不按这次移动是谁发起的分叉。
-			Followers.advance(_followers, current, next, int(actor.action) == FieldAction.Hero.RUN,
-				not Followers.event_step_running(story.progress))
-			_sync_actors()
-		else:
-			_actors.update_position(actor)
-		if motion.follow:
-			_camera.focus = _point(actor)
-			_position_camera()
-		if next != destination:
-			continue
-		_motions.erase(id)
-		story.complete_effect(id)
-		_sync_actors()
-	return remaining
+func _on_actor_motion_arrived(actor_id: int, effect_id: int) -> void:
+	var motion: Dictionary = _motions.get(effect_id, {})
+	if motion.is_empty() or int(motion.actor.get("id", -1)) != actor_id:
+		push_error("通用演员到达信号没有对应的移动效果。")
+		return
+	_motions.erase(effect_id)
+	if _hero_motion_id == effect_id:
+		_hero_motion_id = -1
+	if not story.complete_effect(effect_id):
+		push_error("通用演员到达信号未能完成剧情移动。")
+		return
+	call_deferred("_sync_actors")
+
+
+func _on_actor_motion_position_changed(actor_id: int, effect_id: int,
+		position: Vector2) -> void:
+	var motion: Dictionary = _motions.get(effect_id, {})
+	var actor: Dictionary = motion.get("actor", {})
+	var live_actor := _actor(actor_id)
+	if motion.is_empty() or actor.is_empty() or not is_same(live_actor, actor):
+		push_error("通用演员位置更新引用了已替换的移动对象。")
+		_cancel_field_motion(effect_id)
+		return
+	var previous := Vector2(float(actor.x), float(actor.y))
+	var current := (position - Vector2(TILE / 2.0, TILE / 2.0)) / TILE
+	if not story.update_motion_position(effect_id, current):
+		push_error("通用演员位置更新没有对应的剧情移动。")
+		_cancel_field_motion(effect_id)
+		return
+	if actor_id == 0:
+		Followers.advance(_followers, previous, current,
+			int(actor.action) == FieldAction.Hero.RUN,
+			not Followers.event_step_running(story.progress))
+	if bool(motion.get("follow", false)):
+		_camera.focus = _point(actor)
+		_position_camera()
+	_actors.update_position(actor)
+
+
+func _on_actor_motion_cancelled(actor_id: int, effect_id: int) -> void:
+	var motion: Dictionary = _motions.get(effect_id, {})
+	if not motion.is_empty() and int(motion.actor.get("id", -1)) != actor_id:
+		push_error("通用演员取消信号与移动演员不匹配。")
+		return
+	_motions.erase(effect_id)
+	if _hero_motion_id == effect_id:
+		_hero_motion_id = -1
+	if story != null:
+		story.cancel_move(effect_id)
+
+
+func _on_story_actor_visibility_changed(_effect_id: int, actor_id: int, visible: bool) -> void:
+	if not _actors.set_actor_visible(actor_id, visible):
+		push_error("剧情可见性轨道引用了不存在的演员：%d" % actor_id)
+
+
+func _on_story_fade_changed(_effect_id: int, color: int, alpha: float) -> void:
+	_set_fade_state(color, alpha)
+
+
+func _on_story_cover_changed(_effect_id: int, color: int, enabled: bool) -> void:
+	_set_cover_state(color, enabled)
+
+
+func _on_story_shake_changed(_effect_id: int, offset: Vector2) -> void:
+	_shake = offset
+	_position_camera()
+
+
+func _set_cover_state(color: int, enabled: bool) -> void:
+	_cover.color = Color(float((color >> 16) & 255) / 255.0,
+		float((color >> 8) & 255) / 255.0, float(color & 255) / 255.0, 1.0)
+	_cover.visible = enabled
+	if enabled:
+		_mark_event_screen_black()
+
+
+func _set_fade_state(color: int, alpha: float) -> void:
+	var opacity := clampf(alpha, 0.0, 1.0)
+	_fade.color = Color(float((color >> 16) & 255) / 255.0,
+		float((color >> 8) & 255) / 255.0, float(color & 255) / 255.0, opacity)
+	_fade.visible = opacity > 0.0
+	if color == BLACK_RGB and opacity >= OPAQUE_ALPHA:
+		_mark_event_screen_black()
+
+
+func _on_story_segment_finished(effect_id: int) -> void:
+	if not story.complete_scene_segment(effect_id):
+		push_error("剧情时间轴结束信号没有对应的挂起事件。")
+		return
+	if not _drain_effects():
+		return
+	_refresh()
 
 
 func confirm_dialogue() -> bool:
@@ -1349,6 +1434,13 @@ func _field_paused() -> bool:
 		false or not _encounter.is_empty()
 
 
+func _motions_paused() -> bool:
+	if story == null:
+		return true
+	return story.paused or story.objects_paused() or _field_paused() or \
+		not narration.is_empty() or _mastery_item_active or not mastery.is_empty()
+
+
 ## 服务页关窗后把野外推进交回地图（原生关窗计数到 −4 → `SetNext(FIELD_STATE_BASIC)`）。
 func _restore_field_pause() -> void:
 	if story != null:
@@ -1511,7 +1603,7 @@ func _face_pixel(actor: Dictionary, pixel: Vector2) -> void:
 	var flags := int(actor.get("direction", 0))
 	var code := int(actor.get("lastDirection", FieldAction.Facing.DOWN))
 	for facing: int in facings:
-		var pair: Array[int] = Story._object_direct(flags, facing)
+		var pair: Array[int] = FieldActorState.with_facing(flags, facing)
 		flags = pair[0]
 		code = pair[1]
 	actor["direction"] = flags
@@ -2251,8 +2343,7 @@ func _begin_pending_warp(map_id: int, tile_x: int, tile_y: int) -> void:
 	# 换图动画播完后仍不出触控界面。
 	if story != null:
 		for motion_id: int in _motions.keys():
-			story.cancel_move(motion_id)
-	_motions.clear()
+			_cancel_field_motion(motion_id)
 	hero.action = FieldAction.Hero.WARP
 	hero["animationEndMode"] = ONE_SHOT_ANIMATION_END_MODE
 	_sync_actors()
@@ -3172,7 +3263,7 @@ func _follow_walk_tile(hero: Dictionary) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
 	if tile != _walk_tile:
 		_walk_tile = tile
-		if not story.after_move(story.map, {"x": tile.x, "y": tile.y}, false, false):
+		if not story.after_walk_step({"x": tile.x, "y": tile.y}):
 			return true
 	var hero_position := Vector2(float(hero.x), float(hero.y)) * TILE
 	var hero_rect := Rect2(hero_position, Vector2(TILE, TILE))
@@ -4221,4 +4312,6 @@ func _speaker_name(portrait: int) -> String:
 func _exit_tree() -> void:
 	Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 	if story != null:
+		if story._pending.get("kind") == "timeline":
+			_story_performance_host.cancel_segment(int(story._pending.get("id", -1)))
 		story.dispose()

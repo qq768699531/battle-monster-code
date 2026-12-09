@@ -1,0 +1,54 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/field/runtime/story_performance_host/story_performance_host.gd" id="1"]
+
+[sub_resource type="Animation" id="ParallelTracks"]
+resource_name = "parallel_tracks"
+length = 0.016
+step = 0.016
+tracks/0/type = "value"
+tracks/0/path = NodePath("CameraLane:position")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.016),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(8, 9)]
+}
+tracks/1/type = "method"
+tracks/1/path = NodePath(".")
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"values": [{
+	"args": [0.5],
+	"method": &"notify_fade"
+}]
+}
+tracks/2/type = "method"
+tracks/2/path = NodePath(".")
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"values": [{
+	"args": [3, false],
+	"method": &"notify_actor_visibility"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="PerformanceFixtureLibrary"]
+_data = {
+&"parallel_tracks": SubResource("ParallelTracks")
+}
+
+[node name="StoryPerformanceHost" type="Node2D"]
+script = ExtResource("1")
+
+[node name="CameraLane" type="Node2D" parent="."]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("PerformanceFixtureLibrary")
+}
+
+[connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]

@@ -11,6 +11,7 @@ const HERO := "hero/h_f_01"
 const TILE := 16.0
 const ACTOR_SCENE = preload("res://game/field/actors/actor/actor.tscn")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 # 地图物件只需要绘制体，不需要 actor 场景里的 Emotion（它内部还会再实例化一套 ANI）。
 ## 地图物件外壳：`Shake` 层承载 Scene 抖动动画，`Shake/Body` 仍是 `actor_layers` 绘制体。
 const MAP_OBJECT_SCENE = preload("res://game/field/runtime/map_object/map_object.tscn")
@@ -67,6 +68,11 @@ var _bindings: Array = []
 ## 已播完、等 `advance()` 接手的专用末帧回调（actor id → animation_next 的值）。
 var _pending_next: Dictionary = {}
 var _feet_dirty := false
+
+
+signal motion_position_changed(actor_id: int, effect_id: int, position: Vector2)
+signal motion_arrived(actor_id: int, effect_id: int)
+signal motion_cancelled(actor_id: int, effect_id: int)
 
 
 func configure(catalog: Object) -> void:
@@ -556,9 +562,10 @@ static func layer_rect(version: int, layer: Dictionary, image: Dictionary, direc
 func _actor_view(id: int) -> Dictionary:
 	if _actors.has(id):
 		return _actors[id]
-	var group := ACTOR_SCENE.instantiate() as Node2D
+	var group := ACTOR_SCENE.instantiate() as FieldActor
 	group.name = "Actor_%d" % id
 	add_child(group)
+	group.configure(id)
 	var body: Node2D = group.get_node("Body")
 	var emotion: Node2D = group.get_node("Emotion")
 	if id >= 1000:
@@ -567,6 +574,9 @@ func _actor_view(id: int) -> Dictionary:
 		"body": {}, "emotion": {}, "actor": {}, "name_text": "", "npc_code": 0}
 	_feet_dirty = true
 	body.animation_finished.connect(_on_body_animation_finished.bind(id))
+	group.motion_position_changed.connect(_on_actor_motion_position_changed.bind(id))
+	group.motion_arrived.connect(_on_actor_motion_arrived.bind(id))
+	group.motion_cancelled.connect(_on_actor_motion_cancelled.bind(id))
 	return _actors[id]
 
 func sync(actors: Array, bindings: Array = []) -> void:
@@ -585,27 +595,7 @@ func sync(actors: Array, bindings: Array = []) -> void:
 			continue
 		retained[id] = true
 		var view: Dictionary = _actor_view(id)
-		view["actor"] = actor
-		view["name_text"] = ""
-		var npc_binding := _bind_npc(view, bindings, id)
-		var art := field_artwork(actor, bindings)
-		var end_mode := int(actor.get("animationEndMode",
-			StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
-		var next := 0
-		if id > 0 and id < 1000 and end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
-			next = npc_next_action(npc_binding, int(actor.get("action", 0)))
-		var request := [art, actor.get("action", 0), end_mode, next]
-		if view.get("body_request") != request:
-			var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
-				and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
-			view["body_request"] = request
-			view["next_action"] = next
-			view["body"] = view.body_node.present(art, animation_repeats(next, end_mode),
-				_limit, preserve_phase)
-			if art.is_empty():
-				_limit("NPC %d has no confirmed artwork binding." % id)
-		_sync_emotion(view)
-		_update_position(actor)
+		_sync_actor_view(view, actor, bindings)
 	for id: int in _actors.keys():
 		if not retained.has(id):
 			remove(id)
@@ -628,6 +618,31 @@ static func _bind_npc(view: Dictionary, bindings: Array, id: int) -> Dictionary:
 		view["npc_code"] = int(binding.get("interaction_code", 0))
 		return binding
 	return {}
+
+
+func _sync_actor_view(view: Dictionary, actor: Dictionary, bindings: Array) -> void:
+	var id := int(actor["id"])
+	view["actor"] = actor
+	view["name_text"] = ""
+	var npc_binding := _bind_npc(view, bindings, id)
+	var art := field_artwork(actor, bindings)
+	var end_mode := int(actor.get("animationEndMode",
+		StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
+	var next := 0
+	if id > 0 and id < 1000 and end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
+		next = npc_next_action(npc_binding, int(actor.get("action", 0)))
+	var request := [art, actor.get("action", 0), end_mode, next]
+	if view.get("body_request") != request:
+		var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
+			and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
+		view["body_request"] = request
+		view["next_action"] = next
+		view["body"] = view.body_node.present(art, animation_repeats(next, end_mode),
+			_limit, preserve_phase)
+		if art.is_empty():
+			_limit("NPC %d has no confirmed artwork binding." % id)
+	_sync_emotion(view)
+	_sync_actor_position(view, actor)
 
 
 func _on_body_animation_finished(actor_id: int) -> void:
@@ -695,15 +710,85 @@ func update_position(actor: Dictionary) -> void:
 	_update_position(actor)
 
 
+func start_motion(actor_id: int, effect_id: int, start: Vector2,
+		destination: Vector2) -> bool:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
+		return false
+	var group: FieldActor = view["group"]
+	var actor: Dictionary = view.get("actor", {})
+	if actor.is_empty():
+		push_error("通用演员移动引用的角色状态尚未同步：%d" % actor_id)
+		return false
+	if not group.start_motion(effect_id, actor, start, destination):
+		return false
+	if view.has("body_request"):
+		_sync_actor_view(view, actor, _bindings)
+	return true
+
+
+func cancel_motion(actor_id: int, effect_id: int) -> bool:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		return false
+	var group: FieldActor = view["group"]
+	return group.cancel_motion(effect_id)
+
+
+func set_motions_paused(paused: bool) -> void:
+	for view: Dictionary in _actors.values():
+		var group: FieldActor = view["group"]
+		group.set_motion_paused(paused)
+
+
+func set_actor_visible(actor_id: int, visible: bool) -> bool:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		return false
+	var group: Node2D = view["group"]
+	group.visible = visible
+	return true
+
+
 func _update_position(actor: Dictionary) -> void:
 	var view: Dictionary = _actors.get(int(actor["id"]), {})
 	if view.is_empty():
 		return
 	var group: Node2D = view["group"]
-	var foot := Vector2(float(actor["x"]) * 16 + 8, float(actor["y"]) * 16 + 8)
+	var foot := _actor_foot(actor)
 	if group.position.y != foot.y:
 		_feet_dirty = true
 	group.position = foot
+
+
+func _sync_actor_position(view: Dictionary, actor: Dictionary) -> void:
+	var group: FieldActor = view["group"]
+	var foot := _actor_foot(actor)
+	if group.has_active_motion():
+		if int(actor.get("action", 0)) == FieldActorState.Action.SCRIPT_WALK and \
+				group.committed_position().is_equal_approx(foot):
+			return
+		group.cancel_motion(group.active_motion_id())
+	_update_position(actor)
+
+
+func _actor_foot(actor: Dictionary) -> Vector2:
+	return Vector2(float(actor["x"]) * TILE + TILE / 2.0,
+		float(actor["y"]) * TILE + TILE / 2.0)
+
+
+func _on_actor_motion_position_changed(effect_id: int, position: Vector2,
+		actor_id: int) -> void:
+	motion_position_changed.emit(actor_id, effect_id, position)
+
+
+func _on_actor_motion_arrived(effect_id: int, actor_id: int) -> void:
+	motion_arrived.emit(actor_id, effect_id)
+
+
+func _on_actor_motion_cancelled(effect_id: int, actor_id: int) -> void:
+	motion_cancelled.emit(actor_id, effect_id)
 
 
 func _sort_feet() -> void:
@@ -863,7 +948,9 @@ func clear_emotions() -> void:
 func remove(actor_id: int) -> void:
 	if not _actors.has(actor_id):
 		return
-	var group: Node2D = _actors[actor_id]["group"]
+	var group: FieldActor = _actors[actor_id]["group"]
+	if group.has_active_motion():
+		group.cancel_motion(group.active_motion_id())
 	_actors.erase(actor_id)
 	_feet_dirty = true
 	remove_child(group)
