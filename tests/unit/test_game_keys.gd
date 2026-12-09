@@ -10,6 +10,7 @@ const WindowTransition = preload("res://engine/ui/window_transition/window_trans
 const Entry = preload("res://game/prime/entry/entry.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
 
 class AirshipField:
 	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
@@ -71,6 +72,9 @@ class StickField:
 	func _sync_actors() -> void:
 		pass
 
+	func _motions_paused() -> bool:
+		return false
+
 
 class StickEntry extends Entry:
 	func _ready() -> void:
@@ -93,6 +97,16 @@ func _key(keycode: int) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = keycode
 	return event
+
+
+func _stick_field() -> StickField:
+	var field := StickField.new()
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	actors.sync([field.hero], [])
+	field._actors = actors
+	return field
 
 
 func test_actions_map_to_game_keycodes() -> void:
@@ -201,7 +215,7 @@ func test_press_and_release_detection() -> void:
 
 
 func test_left_stick_deadzone_direction_release_and_disconnect() -> void:
-	var field := StickField.new()
+	var field := _stick_field()
 	var event := InputEventJoypadMotion.new()
 	event.device = 0
 	event.axis = JOY_AXIS_LEFT_X
@@ -235,7 +249,7 @@ func test_left_stick_deadzone_direction_release_and_disconnect() -> void:
 
 
 func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
-	var field := StickField.new()
+	var field := _stick_field()
 	var event := InputEventJoypadMotion.new()
 	event.axis = JOY_AXIS_LEFT_X
 	event.axis_value = 0.45
@@ -270,7 +284,7 @@ func test_left_stick_strength_changes_walk_and_run_without_repressing() -> void:
 
 
 func test_left_stick_deadzone_threshold() -> void:
-	var field := StickField.new()
+	var field := _stick_field()
 	var event := InputEventJoypadMotion.new()
 	event.axis = JOY_AXIS_LEFT_X
 	event.axis_value = 0.4
@@ -299,7 +313,7 @@ func test_entry_stick_only_moves_in_field_and_never_controls_battle() -> void:
 		node.name = node_name
 		entry.add_child(node)
 	add_child_autofree(entry)
-	var walking := StickField.new()
+	var walking := _stick_field()
 	entry._field = walking
 	var event := InputEventJoypadMotion.new()
 	event.axis = JOY_AXIS_LEFT_X
