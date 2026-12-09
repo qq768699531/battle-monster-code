@@ -62,8 +62,7 @@ const StoryPerformanceHost = preload("res://game/field/runtime/story_performance
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
-## 像素走位的纯几何核心（逐 1px 判碰撞 + 原生侧滑扫向）。
-const PixelWalk = preload("res://game/field/runtime/pixel_walk/pixel_walk.gd")
+## 地图坐标单位；地形碰撞由地图的原生碰撞图层提供。
 const TILE := 16.0
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
@@ -203,11 +202,11 @@ var encounter_view: Control
 var _store: RefCounted
 var _resources: Object
 var _assets: Node
-var _world: Node2D
 var _map_view: Node2D
 var _actors: Node2D
 @onready var _story_performance_host: StoryPerformanceHost = \
 	$WorldViewport/World/StoryPerformanceHost as StoryPerformanceHost
+@onready var _world_viewport: SubViewport = $WorldViewport
 var _chat_view: Control
 var _map_name_view: Control
 ## 原生第二条消息条（`Game_msgInit(0, …)` 的 index 0）：`Map_warpProc:59-60` 的 404 走这里，
@@ -273,8 +272,8 @@ var _camera := FieldCamera.new()
 ## 无事件时每段待机结束有 50% 概率在**出生点** ±40 px 内随机走一段（`Object_objARRIVE`
 ## 的目标就是 `&y+3/+4` 的 home 坐标），走近主角 30 px 内则 `Object_objLOOK` 转向主角。
 const NPC_WANDER_RADIUS := 40.0
-## 原生闲置 NPC 速度 20 px/s，相对于公共 NPC 段速度 80 px/s。
-const NPC_IDLE_SPEED_SCALE := 0.25
+## 原生 `Field_procCurr` 的 NPC 逐帧位移约 1 px / 50 ms。
+const NPC_IDLE_SPEED := 20.0
 var _npc_home: Dictionary = {}
 var _npc_home_map := -1
 var _npc_idle: Dictionary = {}
@@ -427,7 +426,6 @@ func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
-	_world = get_node("WorldViewport/World")
 	_map_view = get_node("WorldViewport/World/MapView")
 	_map_effect = get_node("WorldViewport/World/MapEffect")
 	_map_effect.settled.connect(_on_map_effect_settled)
@@ -837,6 +835,8 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 		push_error("地图无法显示：%s" % _map_view.last_error)
 		_clear_walk_input()
 		return false
+	if not _map_view.set_move_rects(story.move_rects()):
+		return false
 	_shown_map_id = int(effect.mapId)
 	if switched:
 		_map_name_source = MapNameView.Source.WARP
@@ -862,6 +862,11 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 		push_error("原场景效果失败：移动角色不存在。")
 		_clear_walk_input()
 		return false
+	var speed: Variant = effect.get("speed_pixels_per_second", 0.0)
+	if not (speed is float or speed is int):
+		story.fail_effect(effect.id, "剧情移动速度必须是数字")
+		push_error("剧情移动速度必须是数字。")
+		return false
 	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
 	for motion_id: int in _motions.keys():
 		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
@@ -873,7 +878,7 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 	if int(actor.id) == 0:
 		_hero_motion_id = motion_id
 	if not _actors.start_motion(int(actor.id), motion_id, _point(actor),
-			_point(effect.destination)):
+			_point(effect.destination), float(speed)):
 		_motions.erase(motion_id)
 		if _hero_motion_id == motion_id:
 			_hero_motion_id = -1
@@ -940,6 +945,9 @@ func _drain_effects() -> bool:
 		match effect.kind:
 			"map":
 				if not _apply_map_effect(effect):
+					return false
+			"map-collision":
+				if not _map_view.set_move_rects(effect.rects):
 					return false
 			"map-name":
 				_map_name_view.present(effect.text, _map_name_source)
@@ -1149,12 +1157,13 @@ func _position_camera(delta: float = 0.0) -> void:
 	_complete_camera_pan()
 	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
 	# 只对最终绘制位移取整（含震屏），保留镜头中心的精度用于跟随收敛与事件到位判定。
-	_world.position = (Vector2(200, 120) - _camera.center + _shake +
+	var offset := (Vector2(200, 120) - _camera.center + _shake +
 		_story_camera_offset()).round()
+	_world_viewport.canvas_transform = Transform2D(0.0, offset)
 	# 特效层在 World 里夹在 MapView 与 Actors 之间，要自己抵消镜头偏移才始终盖满视口
 	# （原生 `Map_eftDRAW` 填的就是整个屏幕矩形）。
-	_map_effect.position = -_world.position
-	_actors.set_visible_world_rect(Rect2(Vector2.ZERO, Vector2(400, 240)))
+	_map_effect.position = -offset
+	_actors.set_visible_world_rect(Rect2(-offset, Vector2(400, 240)))
 
 
 func _story_camera_offset() -> Vector2:
@@ -1611,16 +1620,16 @@ func _ensure_manual_motion() -> void:
 	var direction := _walk_stick.direction
 	if direction == Vector2.ZERO:
 		direction = Vector2(_walk_direction)
-	var speed_scale := 1.0
+	var speed := WALK_SPEED * TILE
 	var action := FieldAction.Hero.WALK
 	if _manual_running():
-		speed_scale = RUN_SPEED / WALK_SPEED
+		speed = RUN_SPEED * TILE
 		action = FieldAction.Hero.RUN
 	if _manual_motion_id != -1:
 		var active: Dictionary = _motions.get(_manual_motion_id, {})
 		var active_direction: Vector2 = active.get("direction", Vector2.ZERO)
-		var active_speed: float = active.get("speed_scale", 0.0)
-		if active_direction.is_equal_approx(direction) and is_equal_approx(active_speed, speed_scale):
+		var active_speed: float = active.get("speed_pixels_per_second", 0.0)
+		if active_direction.is_equal_approx(direction) and is_equal_approx(active_speed, speed):
 			return
 		_cancel_field_motion(_manual_motion_id)
 	var hero := _actor(0)
@@ -1631,10 +1640,10 @@ func _ensure_manual_motion() -> void:
 	var start := Vector2(float(hero.x) * TILE + TILE / 2.0,
 		float(hero.y) * TILE + TILE / 2.0)
 	_motions[motion_id] = {"actor": hero, "kind": "manual",
-		"direction": direction, "speed_scale": speed_scale}
+		"direction": direction, "speed_pixels_per_second": speed}
 	_manual_motion_id = motion_id
 	if not _actors.start_continuous_motion(0, motion_id, start, direction,
-			speed_scale, action, Callable(self, "_resolve_manual_motion_segment")):
+			speed, action):
 		_motions.erase(motion_id)
 		_manual_motion_id = -1
 		push_error("主角的公共移动无法启动。")
@@ -1659,35 +1668,17 @@ func _stop_actor_locomotion(actor_id: int) -> void:
 	_sync_actors()
 
 
-func _resolve_manual_motion_segment(start: Vector2, destination: Vector2) -> Vector2:
-	var pixels := maxi(roundi(start.distance_to(destination)), 1)
-	if _walk_stick.direction != Vector2.ZERO:
-		var result: Dictionary = PixelWalk.move_vector(start,
-			_walk_stick.direction.normalized(), pixels, _walk_rect_free)
-		return result.position
-	var direction := Vector2i(int(signf(destination.x - start.x)),
-		int(signf(destination.y - start.y)))
-	var result: Dictionary = PixelWalk.move_step(start, direction, pixels, _walk_rect_free)
-	var moved := int(result.moved)
-	if moved >= pixels:
-		return result.position
-	var slide: Dictionary = PixelWalk.slide_direction(result.position, direction,
-		pixels - moved, _walk_rect_free)
-	if slide.is_empty():
-		return result.position
-	var slide_result: Dictionary = PixelWalk.move_step(result.position, slide.direction,
-		int(slide.pixels), _walk_rect_free)
-	return slide_result.position
-
-
 ## 原生 `Object_objNEAR(3, -1, -1, x, y, direction_code, 900)`：只找 kind 3（NPC），按
 ## `direction_code` 的半平面筛选（上：候选 y ≤ 主角 y；下：≥；左：x ≤；右：≥），
 ## 距离平方 < 900（30 px）取最近。`Field_Basic_mRun:24` 每帧调它。
 func _facing_npc(hero: Dictionary, facing: int) -> Dictionary:
 	var picked: Dictionary = {}
 	var best := 900.0
+	var nearby: Variant = _actors.nearby_actor_ids(0)
 	for actor: Dictionary in story.progress.actors:
 		if int(actor.id) == 0 or int(actor.id) >= 1000:
+			continue
+		if nearby != null and not nearby.has(int(actor.id)):
 			continue
 		var dx := (float(actor.x) - float(hero.x)) * TILE
 		var dy := (float(actor.y) - float(hero.y)) * TILE
@@ -1818,7 +1809,7 @@ func _advance_npc_idle(delta: float) -> void:
 				continue
 		if _npc_movement_gate(id) != 0 and randf() > 0.5:
 			var home: Vector2 = _npc_home.get(id, Vector2(float(actor.x), float(actor.y)))
-			var chosen: Variant = _choose_npc_wander(home, dimensions, id)
+			var chosen: Variant = _choose_npc_wander(home, dimensions)
 			if chosen is Vector2:
 				state["target"] = chosen
 				_start_npc_idle_motion(actor, state)
@@ -1840,22 +1831,14 @@ func _start_npc_idle_motion(actor: Dictionary, state: Dictionary) -> void:
 	state["motion_id"] = motion_id
 	_npc_idle[actor_id] = state
 	_motions[motion_id] = {"actor": actor, "kind": "npc_idle", "destination": target}
-	var resolver := Callable(self, "_resolve_npc_idle_segment").bind(actor_id)
-	if _actors.start_motion(actor_id, motion_id, start, target, NPC_IDLE_SPEED_SCALE,
-			5, resolver):
+	if _actors.start_motion(actor_id, motion_id, start, target, NPC_IDLE_SPEED,
+			5):
 		return
 	_motions.erase(motion_id)
 	state.erase("motion_id")
 	state["target"] = null
 	state["wait"] = 0.5 + randf() * 0.5
 	push_error("闲置 NPC 的公共移动无法启动。")
-
-
-func _resolve_npc_idle_segment(start: Vector2, destination: Vector2,
-		actor_id: int) -> Vector2:
-	if _npc_pixel_free(destination, actor_id):
-		return destination
-	return start
 
 
 func _has_story_field_motion() -> bool:
@@ -1865,42 +1848,16 @@ func _has_story_field_motion() -> bool:
 	return false
 
 
-func _choose_npc_wander(home: Vector2, dimensions: Vector2, npc_id: int) -> Variant:
+func _choose_npc_wander(home: Vector2, dimensions: Vector2) -> Variant:
 	for attempt in range(8):
 		var px := clampf(home.x * TILE + 8.0 +
 			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.x - 8.0))
 		var py := clampf(home.y * TILE + 8.0 +
 			randf_range(-NPC_WANDER_RADIUS, NPC_WANDER_RADIUS), 8.0, maxf(8.0, dimensions.y - 8.0))
 		var point := Vector2(px, py)
-		if _npc_pixel_free(point, npc_id):
+		if not story.tile_blocked(floori(px / TILE), floori(py / TILE)):
 			return point
 	return null
-
-
-## NPC 的 16×16 脚点碰撞：地形格不可走、或与其它实体（含主角，排除自己）重叠都算挡住。
-## 原生 NPC 走到墙前就停，不会穿地形；随机目标也要先过这一步才采用。
-func _npc_pixel_free(pixel: Vector2, npc_id: int) -> bool:
-	if story == null or not story.map.get("terrain") is Dictionary:
-		return false
-	var terrain: Dictionary = story.map.terrain
-	var min_px := pixel - Vector2(TILE, TILE) * 0.5
-	var x0 := floori(min_px.x / TILE)
-	var y0 := floori(min_px.y / TILE)
-	var x1 := floori((min_px.x + TILE - 0.001) / TILE)
-	var y1 := floori((min_px.y + TILE - 0.001) / TILE)
-	if x0 < 0 or y0 < 0 or x1 >= int(terrain.width_tiles) or y1 >= int(terrain.height_tiles):
-		return false
-	for ty in range(y0, y1 + 1):
-		for tx in range(x0, x1 + 1):
-			if story.tile_blocked(tx, ty):
-				return false
-	var rect := Rect2(min_px, Vector2(TILE, TILE))
-	for actor: Dictionary in story.progress.actors:
-		if int(actor.id) == npc_id:
-			continue
-		if rect.intersects(Rect2(Vector2(float(actor.x), float(actor.y)) * TILE, Vector2(TILE, TILE))):
-			return false
-	return true
 
 
 ## 原生 Object_objDIRECT：新方向写入 direction_code，复合 direction_flags 保留
@@ -3317,29 +3274,6 @@ func _gather_map_item(kind: int) -> bool:
 	return true
 
 
-## 原生 `Map_tileIsMoveRect` 的像素版：碰撞盒左上角先落到整数像素，再检查覆盖的格。
-## 摇杆位置可以有小数，但通行判定须与方向键的逐像素判定保持同一粒度。
-## NPC 不参与主角的通行判定；传送门由移动后的矩形相交判定。
-func _walk_rect_free(foot: Vector2) -> bool:
-	if story == null:
-		return false
-	var min_px := foot - Vector2(TILE, TILE) * 0.5
-	var pixel_x := floori(min_px.x)
-	var pixel_y := floori(min_px.y)
-	var terrain: Dictionary = story.map.terrain
-	var x0 := floori(pixel_x / TILE)
-	var y0 := floori(pixel_y / TILE)
-	var x1 := floori((pixel_x + TILE - 1.0) / TILE)
-	var y1 := floori((pixel_y + TILE - 1.0) / TILE)
-	if x0 < 0 or y0 < 0 or x1 >= int(terrain.width_tiles) or y1 >= int(terrain.height_tiles):
-		return false
-	for ty in range(y0, y1 + 1):
-		for tx in range(x0, x1 + 1):
-			if story.tile_blocked(tx, ty):
-				return false
-	return true
-
-
 ## 跨格时同步剧情坐标；每次移动后按脚点矩形检查传送，重叠多个时取最近的传送格。
 func _follow_walk_tile(hero: Dictionary) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
@@ -3815,7 +3749,7 @@ func _capture_battle_transition() -> void:
 	if _encounter.get("stage") != "capture":
 		return
 	_create_encounter_view()
-	encounter_view.capture(_world.position + _point(_actor(0)))
+	encounter_view.capture(_world_viewport.canvas_transform.origin + _point(_actor(0)))
 
 
 func _create_battle_view(id: int) -> void:
@@ -4210,7 +4144,7 @@ func _refresh() -> void:
 	if style != 0:
 		_hero_summary.present(story.progress.parameter)
 		_minimap.present(story.progress.actors, story.progress.warpEnabled,
-			_world.position + _point(_actor(0)))
+			_world_viewport.canvas_transform.origin + _point(_actor(0)))
 	if style == 0:
 		_clear_walk_input()
 	_chat_view.visible = not menu_open and not book_open and not save_open and not service_open() and \

@@ -10,10 +10,48 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const FieldActorScene = preload("res://game/field/actors/actor/actor.tscn")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 
 
 class Provider extends RefCounted:
 	pass
+
+
+func test_common_motion_accepts_scene_speeds() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var groups: Array[FieldActor] = []
+	for actor_id in [0, 0, 2, 2]:
+		var group: FieldActor = FieldActorScene.instantiate()
+		add_child_autofree(group)
+		group.configure(actor_id)
+		groups.append(group)
+	var actor := {"action": 0, "direction": 32}
+	var destination := Vector2(160, 0)
+	assert_true(groups[0].start_motion(1, actor.duplicate(), Vector2.ZERO, destination, 40.0))
+	assert_true(groups[1].start_continuous_motion(2, actor.duplicate(), Vector2.ZERO,
+		Vector2.RIGHT, 40.0, FieldActorState.Action.WALK))
+	assert_true(groups[2].start_motion(3, actor.duplicate(), Vector2.ZERO, destination))
+	assert_true(groups[3].start_motion(4, actor.duplicate(), Vector2.ZERO, destination, 20.0))
+	for _frame in range(15):
+		await get_tree().process_frame
+	var start := []
+	for group in groups:
+		start.append(group.position.x)
+	var started := Time.get_ticks_usec()
+	for _frame in range(45):
+		await get_tree().process_frame
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speeds: Array[float] = []
+	for index in range(groups.size()):
+		speeds.append((groups[index].position.x - float(start[index])) / elapsed)
+	print("MEASURE elapsed=%.3f story40=%.1f manual40=%.1f npc_default=%.1f npc_idle=%.1f px/s" %
+		[elapsed, speeds[0], speeds[1], speeds[2], speeds[3]])
+	assert_almost_eq(speeds[0], speeds[1], 5.0, "剧情与手控相同速度应有相同位移")
+	assert_gt(speeds[2], speeds[0] * 1.4, "NPC 默认速度应高于 40 px/s")
+	assert_gt(speeds[0], speeds[3] * 1.4, "剧情 40 px/s 应高于闲置 20 px/s")
+	Engine.max_fps = previous_fps
 
 
 func _npc_bindings() -> Array:
@@ -79,7 +117,7 @@ func test_dialogue_hides_nearby_name_plate_without_losing_facing_state() -> void
 	assert_true(field.snapshot()[1].emotion.has("name_plate"), "对话关闭后仍在范围内立即恢复")
 
 
-func test_common_motion_preserves_position_at_segment_boundaries() -> void:
+func test_common_motion_reaches_target_without_visible_jump() -> void:
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
 	actors.configure(AssetCatalog)
@@ -102,7 +140,7 @@ func test_common_motion_preserves_position_at_segment_boundaries() -> void:
 		await get_tree().create_timer(0.016).timeout
 		var current := group.position
 		assert_lte(previous.distance_to(current), 6.001,
-			"切换 AnimationPlayer 段落时演员位置不能跳回或闪现")
+			"场景连续移动时演员位置不能跳回或闪现")
 		previous = current
 		if not group.has_active_motion():
 			arrived = true

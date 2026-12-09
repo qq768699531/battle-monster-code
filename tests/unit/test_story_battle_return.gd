@@ -11,6 +11,15 @@ class Slot extends RefCounted:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
+func _open_npc_path(terrain: Dictionary) -> Array[Vector2i]:
+	for y in range(1, int(terrain.height_tiles) - 1):
+		var row: Array = terrain.cell_flags[y]
+		for x in range(1, int(terrain.width_tiles) - 5):
+			if row.slice(x, x + 5).all(func(flag: int) -> bool: return (flag & 7) == 0):
+				return [Vector2i(x, y), Vector2i(x + 4, y)]
+	return []
+
+
 func test_npc_scripted_movement_does_not_block_player_input() -> void:
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
@@ -25,8 +34,12 @@ func test_npc_scripted_movement_does_not_block_player_input() -> void:
 	var field = FieldScene.instantiate()
 	add_child_autofree(field)
 	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
-	field.story._instructions._op_place_actor([21, 2927, 0, 0, 0])
-	field.story._instructions._op_move_actor([21, 2913, 0, 0, 0])
+	var path := _open_npc_path(resources.load_map(32).terrain)
+	assert_eq(path.size(), 2, "测试地图须有可通行的 NPC 行走路径")
+	if path.size() != 2:
+		return
+	field.story._instructions._op_place_actor([21, path[0].x * 100 + path[0].y, 0, 0, 0])
+	field.story._instructions._op_move_actor([21, path[1].x * 100 + path[1].y, 0, 0, 0])
 	assert_true(field._drain_effects())
 	var before := float(field.story._actor(0).x)
 	var event := InputEventKey.new()
@@ -122,12 +135,22 @@ func test_anna_first_appearance_after_battles() -> void:
 	var reached_dialogue := false
 	var view: Dictionary = {}
 	var actor: Dictionary = {}
+	var enemy_positions := {}
+	var enemy_moved := {18: false, 19: false}
 	for _frame in range(12000):
 		if Time.get_ticks_msec() >= deadline:
 			break
 		if not field.dialogue.is_empty():
 			field.confirm_dialogue()
 		field.advance(get_process_delta_time())
+		for enemy_id in [18, 19]:
+			var enemy: Dictionary = field.story._actor(enemy_id)
+			if enemy.is_empty():
+				continue
+			var pos := Vector2(float(enemy.x), float(enemy.y))
+			if enemy_positions.has(enemy_id) and pos.distance_to(enemy_positions[enemy_id]) > 0.01:
+				enemy_moved[enemy_id] = true
+			enemy_positions[enemy_id] = pos
 		if field.battle_view != null:
 			var battle = field.battle_view
 			if not battle.auto_mode and battle.phase in ["command", "target"]:
@@ -140,7 +163,7 @@ func test_anna_first_appearance_after_battles() -> void:
 			if int(field.story.progress.cursor) < 6 and actor.is_empty() and view.is_empty():
 				before_placement = true
 			if not actor.is_empty() and not view.is_empty():
-				var pos: Vector2 = field._world.position + field._point(actor)
+				var pos: Vector2 = field._world_viewport.canvas_transform.origin + field._point(actor)
 				var bounds: Rect2 = view.body.get("bounds", Rect2())
 				var in_view := Rect2(Vector2.ZERO, Vector2(400, 240)).intersects(
 					Rect2(pos + bounds.position, bounds.size))
@@ -155,13 +178,15 @@ func test_anna_first_appearance_after_battles() -> void:
 	assert_true(before_camera_reaches_anna, "首次对白前安娜应位于镜头之外")
 	assert_true(entered_view, "镜头随主角行走时应看到安娜")
 	assert_true(reached_dialogue, "事件32应到达发现安娜的对白")
+	assert_true(enemy_moved[18], "第一名敌人应实际移动")
+	assert_true(enemy_moved[19], "第二名敌人应实际移动")
 	if not reached_dialogue or actor.is_empty() or view.is_empty() or view.body.is_empty():
 		return
 	assert_eq([actor.x, actor.y], [22, 7])
 	assert_eq(view.body.path, "npc/n_f_10")
 	assert_almost_eq(float(field.story._actor(0).y), 7.0, 0.001,
 		"原事件等待75帧后主角应走到安娜附近")
-	var screen_pos: Vector2 = field._world.position + field._point(actor)
+	var screen_pos: Vector2 = field._world_viewport.canvas_transform.origin + field._point(actor)
 	assert_true(Rect2(Vector2.ZERO, Vector2(400, 240)).has_point(screen_pos),
 		"发现安娜的对白打开时，安娜应在镜头内")
 	await RenderingServer.frame_post_draw
@@ -177,3 +202,16 @@ func test_anna_first_appearance_after_battles() -> void:
 			if with_anna.get_pixel(x, y) != without_anna.get_pixel(x, y):
 				changed_pixels += 1
 	assert_gt(changed_pixels, 0, "安娜不仅有绘制节点，还应产生实际屏幕像素")
+	var escape_deadline := Time.get_ticks_msec() + 25000
+	var enemy_removed := false
+	for _frame in range(6000):
+		if Time.get_ticks_msec() >= escape_deadline:
+			break
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		field.advance(get_process_delta_time())
+		if field.story._actor(19).is_empty():
+			enemy_removed = true
+			break
+		await get_tree().process_frame
+	assert_true(enemy_removed, "救出安娜后敌人应正常退场")

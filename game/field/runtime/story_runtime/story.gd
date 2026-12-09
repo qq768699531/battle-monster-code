@@ -551,6 +551,10 @@ func tile_blocked(x: int, y: int) -> bool:
 	return _map_state.tile_blocked(x, y)
 
 
+func move_rects() -> Array:
+	return _move_rects.duplicate(true)
+
+
 func trigger_interaction(id: int) -> bool:
 	return _events.trigger_interaction(id)
 
