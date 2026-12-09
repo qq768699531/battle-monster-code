@@ -13,6 +13,8 @@ const PartyPresentationHost = preload("res://game/menu/party/party_presentation_
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
+const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 
 class ClockSettlement extends RefCounted:
 	var rows: Array = []
@@ -193,6 +195,9 @@ class DefeatWindow extends Control:
 	var message := ""
 	var closed := false
 
+	func present_select(text: String, _selected: int) -> void:
+		message = text
+
 	func present_message(text: String) -> void:
 		message = text
 
@@ -201,6 +206,9 @@ class DefeatWindow extends Control:
 
 	func close_window() -> void:
 		closed = true
+
+	func is_replacing() -> bool:
+		return false
 
 
 class DefeatAssets extends Node:
@@ -227,6 +235,79 @@ func test_network_defeat_uses_native_message_and_finishes_after_confirmation() -
 	assert_eq(window.message, "%d %d " % [Msg.Id.NETWORK_DEFEAT_QUICK, Msg.Id.NETWORK_DEFEAT_SUFFIX])
 	view._defeat_confirmed()
 	assert_true(window.closed)
+	view.free()
+
+
+class WildDefeatView extends FixtureBattleView:
+	var resumed := false
+
+	func _state_25() -> void:
+		resumed = true
+		phase = "position"
+
+
+func _wild_defeat_view() -> WildDefeatView:
+	var view := WildDefeatView.new()
+	var window := DefeatWindow.new()
+	window.name = "Defeat"
+	view.add_child(window)
+	var result := Control.new()
+	result.name = "Result"
+	view.add_child(result)
+	var assets := DefeatAssets.new()
+	view.add_child(assets)
+	view._assets = assets
+	var action: Node = BattleActionScene.instantiate()
+	add_child_autofree(action)
+	view._action = action
+	var catalog: GameplayData = Fixtures.battle_catalog()
+	var enemy := Battle.make_ball(catalog, [93, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party := Battle.make_ball(catalog, [49, 66, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	view.battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+	view.battle.allow_flee = true
+	view.battle.balls[3].hp = 0
+	view.battle.balls[3].sp = 0
+	view.battle.result = "lost"
+	return view
+
+
+func test_wild_defeat_yes_revives_without_payment_and_resumes_battle() -> void:
+	for balance: int in [0, 500]:
+		var view := _wild_defeat_view()
+		view._progress = {"parameter": {"moneyBalance": balance}, "inventory": {7023: 1}}
+		var charges: Array = []
+		view._consume_item = func(id: int, count: int) -> bool:
+			charges.append([id, count])
+			return true
+		view._open_defeat()
+		assert_eq(view._defeat_page, view.DefeatPage.WILD_REVIVE)
+		view._defeat_chosen(true)
+		assert_eq([view.battle.result, view.battle.balls[3].hp, view.battle.balls[3].sp],
+			[null, view.battle.balls[3].max_hp, view.battle.balls[3].max_sp])
+		assert_eq([view._progress.parameter.moneyBalance, view._progress.inventory[7023], charges],
+			[balance, 1, []])
+		assert_eq(view._defeat_page, view.DefeatPage.REVIVED)
+		view._defeat_confirmed()
+		view._defeat_transition_finished(false)
+		assert_true(view.resumed and not view._closed and view.phase == "position")
+		view.free()
+
+
+func test_wild_defeat_no_preserves_return_confirmation_and_failure_exit() -> void:
+	var view := _wild_defeat_view()
+	view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
+	watch_signals(view)
+	view._open_defeat()
+	view._defeat_chosen(false)
+	assert_eq(view._defeat_page, view.DefeatPage.RETURN)
+	view._defeat_chosen(false)
+	assert_eq(view._defeat_page, view.DefeatPage.WILD_REVIVE)
+	assert_eq([view.battle.result, view.battle.balls[3].hp], ["lost", 0])
+	view._defeat_chosen(false)
+	view._defeat_chosen(true)
+	view._defeat_transition_finished(false)
+	assert_true(view._closed and not view.resumed)
+	assert_signal_emitted(view, "completed")
 	view.free()
 
 
