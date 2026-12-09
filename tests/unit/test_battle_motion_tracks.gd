@@ -498,12 +498,7 @@ func _assert_tero_skill_beams(awakened: bool, actor: int) -> void:
 	var effects: Node = field.get_node("Effects")
 	var heights := [3.0, 25.0, 25.0, 25.0, 11.0, 7.0, 3.0]
 	for frame in range(15):
-		if frame > 0:
-			actor_pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS + 0.000001)
-			for pose: Control in effects.get_children():
-				if pose.visible:
-					pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS + 0.000001)
-			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS + 0.000001)
+		_advance_tero_skill_frame(frame, actor_pose, effects, view._action._timeline)
 		var beams := 0
 		for index in view._action.auxiliary.size():
 			var auxiliary: Dictionary = view._action.auxiliary[index]
@@ -531,6 +526,19 @@ func _assert_tero_skill_beams(awakened: bool, actor: int) -> void:
 			assert_eq(beams, 0, "光柱只在原版的第 7–13 帧显示")
 	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS + 0.000001)
 	assert_eq(view.phase, "position", "15 帧动作结束后回位")
+
+
+func _advance_tero_skill_frame(
+	frame: int, actor_pose: Control, effects: Node, timeline: AnimationMixer
+) -> void:
+	if frame == 0:
+		return
+	var frame_seconds := FramePacing.NATIVE_FRAME_SECONDS + 0.000001
+	actor_pose.monster.advance(frame_seconds)
+	for pose: Control in effects.get_children():
+		if pose.visible:
+			pose.monster.advance(frame_seconds)
+	timeline.advance(frame_seconds)
 
 
 func test_soul_warrior_third_beam_follows_native_draw_timeline() -> void:

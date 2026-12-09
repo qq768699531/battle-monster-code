@@ -1661,19 +1661,7 @@ func test_tero_skill_uses_native_parallel_timeline() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	for awakened: bool in [false, true]:
 		for actor: int in [0, 3]:
-			var teams: Array = []
-			for side in range(2):
-				var members: Array = []
-				for index in range(3):
-					var species := 35
-					if index == 0:
-						species = 106
-					var ball := Battle.make_ball(catalog,
-						[species, 41, -1, 0, 0, int(awakened), 0, 0, -1, -1], side)
-					ball.hp = 100000
-					ball.max_hp = 100000
-					members.append(ball)
-				teams.append(members)
+			var teams := _tero_skill_teams(catalog, awakened)
 			var battle = Battle.new(teams[0], teams[1], func(_limit: int) -> int: return 0)
 			battle.actor = actor
 			var identity := MonsterAnimation.battle_identity_for(106, awakened)
@@ -1685,22 +1673,45 @@ func test_tero_skill_uses_native_parallel_timeline() -> void:
 			var result: Dictionary = battle.act("skill", target, counts, segments)
 			assert_true(result.ok, str(result.get("error", "")))
 			var steps: Array = result.steps
-			var beam_targets: Array[int] = []
-			var hit_frames: Array[int] = []
-			for frame in range(steps.size()):
-				for clone: Dictionary in steps[frame].get("auxiliary", []):
-					if int(clone.action) == AniAction.Clip.CLONE_B and int(clone.frame) == 0:
-						beam_targets.append(int(clone.target))
-				if not steps[frame].hits.is_empty():
-					hit_frames.append(frame)
+			var timeline_events := _tero_skill_timeline_events(steps)
 			assert_eq(steps.size(), 15, "动作 15 立即切换，不播放额外的 15 帧")
-			assert_eq(beam_targets, [target, target + 1, target + 2],
+			assert_eq(timeline_events.beam_targets, [target, target + 1, target + 2],
 				"第 7 帧本体及每个分身各创建一束光柱")
-			assert_eq(hit_frames, [8, 11], "两次命中使用原生 21／22 动作的帧号")
+			assert_eq(timeline_events.hit_frames, [8, 11],
+				"两次命中使用原生 21／22 动作的帧号")
 			assert_eq([steps[8].hits.size(), steps[11].hits.size()], [3, 3],
 				"每次命中覆盖所有目标")
 			assert_eq(int(steps[7].auxiliary.size()), 5, "第 7 帧两具分身和三束光柱并存")
 			assert_false(bool(steps[7].get("body_hidden", false)), "光柱不能隐藏本体")
+
+
+func _tero_skill_teams(catalog: GameplayData, awakened: bool) -> Array:
+	var teams: Array = []
+	for side in range(2):
+		var members: Array = []
+		for index in range(3):
+			var species := 35
+			if index == 0:
+				species = 106
+			var ball := Battle.make_ball(catalog,
+				[species, 41, -1, 0, 0, int(awakened), 0, 0, -1, -1], side)
+			ball.hp = 100000
+			ball.max_hp = 100000
+			members.append(ball)
+		teams.append(members)
+	return teams
+
+
+func _tero_skill_timeline_events(steps: Array) -> Dictionary:
+	var beam_targets: Array[int] = []
+	var hit_frames: Array[int] = []
+	for frame in range(steps.size()):
+		for clone: Dictionary in steps[frame].get("auxiliary", []):
+			if int(clone.action) == AniAction.Clip.CLONE_B and int(clone.frame) == 0:
+				beam_targets.append(int(clone.target))
+		if not steps[frame].hits.is_empty():
+			hit_frames.append(frame)
+	return {"beam_targets": beam_targets, "hit_frames": hit_frames}
 
 
 func test_tero_skill_with_fewer_targets() -> void:
