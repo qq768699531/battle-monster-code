@@ -39,6 +39,7 @@ var _motion_destination := Vector2.ZERO
 var _motion_velocity := Vector2.ZERO
 var _manual_velocity := Vector2.ZERO
 var _manual_detouring := false
+var _manual_was_pushing := false
 var _motion_targeted := false
 var _motion_paused := false
 var _arrival_pending := false
@@ -105,6 +106,7 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 	_redirected = false
 	_redirect_distance = INF
 	_manual_detouring = false
+	_manual_was_pushing = false
 	if targeted and direction.is_zero_approx():
 		call_deferred("_finish_target", effect_id)
 		return true
@@ -139,6 +141,10 @@ func _physics_process(_delta: float) -> void:
 		call_deferred("_mark_interaction_ready")
 	if _motion_effect_id == -1 or _motion_paused:
 		return
+	var pushing := manual_pushing_terrain()
+	if pushing and not _manual_was_pushing:
+		call_deferred("_try_manual_detour", _motion_effect_id)
+	_manual_was_pushing = pushing
 	if not position.is_equal_approx(_committed_position):
 		_committed_position = position
 		motion_position_changed.emit(_motion_effect_id, position)
@@ -196,7 +202,7 @@ func _try_manual_detour(effect_id: int) -> void:
 		sides = [Vector2.LEFT, Vector2.RIGHT]
 	for distance in range(1, MANUAL_SIDE_SCAN + 1):
 		for side: Vector2 in sides:
-			if _manual_detour_clear(side, float(distance), forward):
+			if _manual_detour_clear(side, float(distance), _manual_velocity.normalized()):
 				_begin_manual_detour(side, float(distance))
 				return
 
