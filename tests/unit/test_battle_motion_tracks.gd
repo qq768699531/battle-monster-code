@@ -461,7 +461,7 @@ func _beam_bounds(fills: Array[Dictionary]) -> Rect2:
 	return bounds
 
 
-func test_soul_warrior_third_beam_ends_with_hand_wave() -> void:
+func test_soul_warrior_third_beam_follows_native_draw_timeline() -> void:
 	for awakened: bool in [false, true]:
 		for actor: int in [0, 3]:
 			_assert_third_beam(awakened, actor)
@@ -492,7 +492,7 @@ func _assert_third_beam(awakened: bool, actor: int) -> void:
 		view._action._timeline.advance(seconds)
 		if not pose.beam_effect.rectangles().is_empty():
 			beam_frames.append(frame)
-			if frame in [32, 33, 34]:
+			if frame >= 31:
 				var bounds := _beam_bounds(pose.beam_effect.rectangles())
 				third_widths.append(bounds.size.y)
 		if frame >= 31:
@@ -505,16 +505,17 @@ func _assert_third_beam(awakened: bool, actor: int) -> void:
 		if frame == 34:
 			pose.monster.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
 			view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 0.5)
-			assert_true(pose.beam_effect.rectangles().is_empty(),
-				"端点可见轨道关闭的同一边界就关闭光束，不能等浮点帧索引进位")
-	assert_eq(beam_frames, [8, 9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24, 31, 32, 33, 34],
-		"前两发不变，第三发只在手波存在期间显示光束")
+			assert_false(pose.beam_effect.rectangles().is_empty(),
+				"35 帧手波结束、觉醒端点缺席时，原生 procDraw 仍绘制满宽光柱")
+	assert_eq(beam_frames, [8, 9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 24,
+		31, 32, 33, 34, 35, 36, 37, 38], "原生三发光柱完整绘制，39 帧才结束")
 	assert_eq(wave_frames, [31, 32, 33, 34], "保留第三发原有手波动画")
-	assert_eq(cap_frames, wave_frames, "第三发端点不能在手波和光束结束后重新闪现")
-	assert_eq(third_widths.size(), 3, "第三发收尾的三帧均有光柱")
-	for index in range(third_widths.size()):
-		assert_almost_eq(third_widths[index], [50.0, 34.0, 18.0][index], 0.01,
-			"第三发光柱应逐帧收窄，而非满宽突然消失")
+	var native_cap_frames := [31, 32, 33, 34, 35, 36, 37, 38]
+	if awakened:
+		native_cap_frames = [31, 32, 33, 34, 36, 37, 38, 39]
+	assert_eq(cap_frames, native_cap_frames, "保留原始 ANI 的端点显隐，不拿手波裁短端点")
+	assert_eq(third_widths, [14.0, 50.0, 50.0, 50.0, 50.0, 22.0, 14.0, 6.0],
+		"procDraw 第 31–38 帧：起束、满宽维持四帧、原生三帧收尾")
 	assert_eq(hit_frames, [9, 20, 32], "视觉调整不能改变三次实际伤害时点")
 	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
 	assert_eq(view.phase, "position", "完整本体动作结束后仍正常回位")
@@ -529,6 +530,34 @@ func _collect_beam_sprite_frames(sprites: Array, frame: int, wave_name: StringNa
 			wave_frames.append(frame)
 		if sprite.name == cap_name:
 			cap_frames.append(frame)
+
+
+func test_soul_warrior_native_beam_boundaries() -> void:
+	for awakened: bool in [false, true]:
+		for actor: int in [0, 3]:
+			_assert_native_beam_boundaries(awakened, actor)
+
+
+func _assert_native_beam_boundaries(awakened: bool, actor: int) -> void:
+	var view := _soul_warrior_skill(awakened, actor)
+	var pose = $LaserBattle/Field._actors[actor].battle_pose
+	# 原生 procDraw 的 31 起束、35 仍满宽、36 开始收尾、39 关闭；每侧采样距边界 0.05 ms。
+	var times := [30.999, 31.001, 34.999, 35.001, 35.999, 36.001, 38.999, 39.001]
+	var widths := []
+	var previous := 0.0
+	for frame: float in times:
+		var seconds := (frame - previous) * FramePacing.NATIVE_FRAME_SECONDS
+		pose.monster.advance(seconds)
+		view._action._timeline.advance(seconds)
+		var fills: Array[Dictionary] = pose.beam_effect.rectangles()
+		var width := 0.0
+		if not fills.is_empty():
+			width = _beam_bounds(fills).size.y
+		widths.append(width)
+		previous = frame
+	assert_eq(widths, [0.0, 14.0, 50.0, 50.0, 50.0, 22.0, 6.0, 0.0],
+		"发射、手波结束、收尾和消失边界不得提前或延后，也不能跟随觉醒端点断开")
+	view.free()
 
 
 func test_soul_warrior_interrupted_skill_clears_beam() -> void:
@@ -565,18 +594,26 @@ func _assert_automatic_beam(awakened: bool, actor: int) -> void:
 	pose.monster.set_manual(false)
 	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	var widths := {}
+	var discontinuities: Array[int] = []
 	var deadline := Time.get_ticks_msec() + 4000
 	while Time.get_ticks_msec() < deadline and view.phase == "action":
 		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
 		var frame: int = pose.monster.frame_index()
 		var fills: Array[Dictionary] = pose.beam_effect.rectangles()
-		if frame in [32, 33, 34] and not fills.is_empty():
-			var bounds := _beam_bounds(fills)
-			widths[frame] = bounds.size.y
-	assert_eq(widths.size(), 3, "自动播放应采到第三发的完整收尾")
-	for frame in [32, 33, 34]:
-		assert_almost_eq(float(widths.get(frame, -1.0)), [50.0, 34.0, 18.0][frame - 32],
-			0.01, "自动播放的光柱随端点逐帧收窄")
+		if frame >= 31 and frame <= 38:
+			var width := 0.0
+			if not fills.is_empty():
+				width = _beam_bounds(fills).size.y
+			widths[frame] = width
+			if width != [14.0, 50.0, 50.0, 50.0, 50.0, 22.0, 14.0, 6.0][frame - 31]:
+				discontinuities.append(frame)
+	assert_eq(discontinuities, [], "每个实际渲染帧均须连续，不能让后续正确采样覆盖瞬间断束")
+	assert_eq(widths.size(), 8, "自动播放应采到第三发连续八帧，不被端点显隐打断")
+	for frame in range(31, 39):
+		assert_almost_eq(float(widths.get(frame, -1.0)),
+			[14.0, 50.0, 50.0, 50.0, 50.0, 22.0, 14.0, 6.0][frame - 31],
+			0.01, "自动播放维持原生 procDraw 的帧时序")
 	assert_true(pose.beam_effect.rectangles().is_empty(), "自动播放结束后不残留")
 	view.free()
 
@@ -585,6 +622,7 @@ func test_beam_endcap_visibility_is_opt_in() -> void:
 	add_child_autofree(beam)
 	var profile: Dictionary = BattleActionProfile.draw_animation_frames(42, AniAction.Clip.SKILL)["34"][0] \
 		.duplicate(true)
+	profile["requires_endcap"] = true
 	beam.present([profile], Vector2(200, 100), false, 400)
 	assert_true(beam.rectangles().is_empty(), "要求端点的光柱随端点一起隐藏")
 	profile.erase("requires_endcap")
