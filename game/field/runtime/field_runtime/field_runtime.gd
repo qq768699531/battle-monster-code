@@ -261,6 +261,9 @@ var _mastery_item_active := false
 var _save_view: Control
 var _motions: Dictionary = {}
 var _hero_motion_id := -1
+var _manual_motion_id := -1
+var _next_runtime_motion_id := -2
+var _manual_motion_blocked := false
 ## 进行中的采集：`{kind, tile, facing, action, from_action, play, hit}`。两遍英雄动作，
 ## 每遍第 6 帧让物件反应一次，第二遍命中帧才发道具（见 `_tick_map_harvest`）。
 ## 只在主角还播着这场采集的动作时成立：动作被顶替（按移动键走／跑）就整场作废。
@@ -270,8 +273,8 @@ var _camera := FieldCamera.new()
 ## 无事件时每段待机结束有 50% 概率在**出生点** ±40 px 内随机走一段（`Object_objARRIVE`
 ## 的目标就是 `&y+3/+4` 的 home 坐标），走近主角 30 px 内则 `Object_objLOOK` 转向主角。
 const NPC_WANDER_RADIUS := 40.0
-## 原生 `Field_procCurr` 的 NPC 逐帧位移约 1 px / 50 ms（20 px/s）。
-const NPC_WALK_SPEED := 20.0
+## 原生闲置 NPC 速度 20 px/s，相对于公共 NPC 段速度 80 px/s。
+const NPC_IDLE_SPEED_SCALE := 0.25
 var _npc_home: Dictionary = {}
 var _npc_home_map := -1
 var _npc_idle: Dictionary = {}
@@ -284,11 +287,9 @@ var _touch_key := 0
 const MAP_OBJECT_GROUP_0 := 0
 var _walk_direction := Vector2i.ZERO
 var _walk_stick := GameKeys.Stick.new()
-var _walk_slide_direction := Vector2i.ZERO
 ## 方向键堆栈：后按下的在栈顶，移动方向永远取栈顶；松开栈顶就回到底下那个按着的方向。
 var _walk_stack: Array[Vector2i] = []
-## 像素走位的亚像素累加与当前所在格（只用于同步剧情坐标与传送判定）。
-var _walk_remainder_px := 0.0
+## 当前所在格（只用于同步剧情坐标与传送判定）。
 var _walk_tile := Vector2i(-1, -1)
 var _running := false
 var _last_walk_direction := Vector2i.ZERO
@@ -436,6 +437,7 @@ func _ready() -> void:
 	_actors.connect("motion_arrived", _on_actor_motion_arrived)
 	_actors.connect("motion_position_changed", _on_actor_motion_position_changed)
 	_actors.connect("motion_cancelled", _on_actor_motion_cancelled)
+	_actors.connect("motion_blocked", _on_actor_motion_blocked)
 	_story_performance_host.actor_visibility_changed.connect(_on_story_actor_visibility_changed)
 	_story_performance_host.fade_changed.connect(_on_story_fade_changed)
 	_story_performance_host.cover_changed.connect(_on_story_cover_changed)
@@ -667,7 +669,6 @@ func _advance_step(delta: float) -> void:
 		if _warp_ready and not _pending_warp.is_empty():
 			_apply_pending_warp()
 			return
-		var manual_movement := false
 		# 镜头等交接可能已排入新的移动指令，先同步它们，不能让旧目标抢先推进。
 		if not _drain_effects():
 			return
@@ -681,21 +682,10 @@ func _advance_step(delta: float) -> void:
 			not menu_open and not book_open and not save_open and not service_open() and battle_view == null and
 			_encounter.is_empty() and narration.is_empty() and mastery.is_empty() and
 			not objects_paused)
-		# 普通走位不能与脚本控制的英雄移动争用同一个角色视图。
-		var remaining := delta
-		if _hero_motion_id >= 0:
-			remaining = 0.0
+		_ensure_manual_motion()
+		var manual_movement := _manual_motion_id != -1
 		if not _drain_effects():
 			return
-		if not objects_paused and dialogue.is_empty() and _walk_direction != Vector2i.ZERO:
-			manual_movement = _advance_manual_walk(remaining)
-		if not _drain_effects():
-			return
-		# 松开按键立刻停在当前像素位置（原版走位不是整格步进）。
-		if _walk_direction == Vector2i.ZERO and int(_actor(0).action) in \
-				[FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
-			_actor(0).action = FieldAction.Hero.IDLE
-			_sync_actors()
 		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
 		# `_mark_event_screen_black()` 落地，这里只补可见性翻转时那一次 sync。
 		if not Followers.event_step_running(story.progress):
@@ -877,7 +867,8 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
 			_cancel_field_motion(motion_id)
 	var motion_id := int(effect.id)
-	_motions[int(effect.id)] = {"actor": actor, "destination": effect.destination,
+	_motions[int(effect.id)] = {"actor": actor, "kind": "story",
+		"destination": effect.destination,
 		"follow": effect.follow}
 	if int(actor.id) == 0:
 		_hero_motion_id = motion_id
@@ -900,10 +891,12 @@ func _cancel_field_motion(effect_id: int) -> void:
 		var actor: Dictionary = motion.get("actor", {})
 		if not actor.is_empty():
 			_actors.cancel_motion(int(actor.get("id", -1)), effect_id)
+	if String(motion.get("kind", "story")) == "manual" and _manual_motion_id == effect_id:
+		_manual_motion_id = -1
 	_motions.erase(effect_id)
 	if _hero_motion_id == effect_id:
 		_hero_motion_id = -1
-	if story != null:
+	if String(motion.get("kind", "story")) == "story" and story != null:
 		story.cancel_move(effect_id)
 
 
@@ -1182,13 +1175,37 @@ func _on_actor_motion_arrived(actor_id: int, effect_id: int) -> void:
 	if motion.is_empty() or int(motion.actor.get("id", -1)) != actor_id:
 		push_error("通用演员到达信号没有对应的移动效果。")
 		return
+	var kind := String(motion.get("kind", "story"))
 	_motions.erase(effect_id)
+	if kind == "story":
+		_finish_story_actor_motion(effect_id)
+		return
+	if kind == "npc_idle":
+		_finish_npc_idle_motion(actor_id, effect_id)
+
+
+func _finish_story_actor_motion(effect_id: int) -> void:
 	if _hero_motion_id == effect_id:
 		_hero_motion_id = -1
 	if not story.complete_effect(effect_id):
 		push_error("通用演员到达信号未能完成剧情移动。")
 		return
 	call_deferred("_sync_actors")
+
+
+func _finish_npc_idle_motion(actor_id: int, effect_id: int) -> void:
+	var state: Dictionary = _npc_idle.get(actor_id, {})
+	if state.is_empty() or int(state.get("motion_id", -1)) != effect_id:
+		return
+	state.erase("motion_id")
+	state["target"] = null
+	state["wait"] = 0.5 + randf() * 0.5
+	_npc_idle[actor_id] = state
+	var actor := _actor(actor_id)
+	if actor.is_empty():
+		return
+	actor.action = FieldAction.Hero.IDLE
+	_sync_actors()
 
 
 func _on_actor_motion_position_changed(actor_id: int, effect_id: int,
@@ -1200,6 +1217,14 @@ func _on_actor_motion_position_changed(actor_id: int, effect_id: int,
 		push_error("通用演员位置更新引用了已替换的移动对象。")
 		_cancel_field_motion(effect_id)
 		return
+	if String(motion.get("kind", "story")) != "story":
+		_update_local_actor_motion(actor_id, effect_id, motion, actor, position)
+		return
+	_update_story_actor_motion(actor_id, effect_id, motion, actor, position)
+
+
+func _update_story_actor_motion(actor_id: int, effect_id: int, motion: Dictionary,
+		actor: Dictionary, position: Vector2) -> void:
 	var previous := Vector2(float(actor.x), float(actor.y))
 	var current := (position - Vector2(TILE / 2.0, TILE / 2.0)) / TILE
 	if not story.update_motion_position(effect_id, current):
@@ -1216,16 +1241,59 @@ func _on_actor_motion_position_changed(actor_id: int, effect_id: int,
 	_actors.update_position(actor)
 
 
+func _update_local_actor_motion(actor_id: int, effect_id: int, motion: Dictionary,
+		actor: Dictionary, position: Vector2) -> void:
+	var previous := Vector2(float(actor.x), float(actor.y))
+	var current := (position - Vector2(TILE / 2.0, TILE / 2.0)) / TILE
+	actor.x = current.x
+	actor.y = current.y
+	if actor_id == 0:
+		Followers.advance(_followers, previous, current,
+			int(actor.action) == FieldAction.Hero.RUN,
+			not Followers.event_step_running(story.progress))
+		if String(motion.get("kind", "")) == "manual":
+			_actors.advance_hero_motion(previous.distance_to(current))
+			_camera.focus = _point(actor)
+			if _follow_walk_tile(actor):
+				_cancel_field_motion(effect_id)
+				return
+	_actors.update_position(actor)
+	if actor_id == 0:
+		_position_camera()
+
+
 func _on_actor_motion_cancelled(actor_id: int, effect_id: int) -> void:
 	var motion: Dictionary = _motions.get(effect_id, {})
 	if not motion.is_empty() and int(motion.actor.get("id", -1)) != actor_id:
 		push_error("通用演员取消信号与移动演员不匹配。")
 		return
+	var kind := String(motion.get("kind", "story"))
 	_motions.erase(effect_id)
 	if _hero_motion_id == effect_id:
 		_hero_motion_id = -1
-	if story != null:
+	if _manual_motion_id == effect_id:
+		_manual_motion_id = -1
+	if kind == "npc_idle":
+		_finish_npc_idle_motion(actor_id, effect_id)
+	if kind == "story" and story != null:
 		story.cancel_move(effect_id)
+
+
+func _on_actor_motion_blocked(actor_id: int, effect_id: int) -> void:
+	var motion: Dictionary = _motions.get(effect_id, {})
+	if motion.is_empty() or int(motion.actor.get("id", -1)) != actor_id:
+		push_error("通用演员阻挡信号没有对应的移动效果。")
+		return
+	var kind := String(motion.get("kind", "story"))
+	_motions.erase(effect_id)
+	if kind == "manual":
+		_manual_motion_id = -1
+		_manual_motion_blocked = true
+		_stop_actor_locomotion(actor_id)
+	elif kind == "npc_idle":
+		_finish_npc_idle_motion(actor_id, effect_id)
+	else:
+		story.fail_effect(effect_id, "剧情演员移动被公共移动策略阻挡")
 
 
 func _on_story_actor_visibility_changed(_effect_id: int, actor_id: int, visible: bool) -> void:
@@ -1491,7 +1559,6 @@ func _push_walk_direction(direction: Vector2i) -> void:
 	# 同一个方向再按一次（触控重复报同一键）只把它提到栈顶，不重复入栈。
 	_walk_stack.erase(direction)
 	_walk_stack.push_back(direction)
-	_walk_remainder_px = 0.0
 	_apply_walk_top()
 
 
@@ -1504,7 +1571,6 @@ func _release_walk_direction(direction: Vector2i) -> void:
 	_walk_stack.erase(direction)
 	if _walk_stack.is_empty():
 		_running = false
-	_walk_remainder_px = 0.0
 	_apply_walk_top()
 
 
@@ -1523,9 +1589,8 @@ func _apply_walk_top() -> void:
 	if _walk_stack.is_empty() and _walk_stick.direction == Vector2.ZERO:
 		_walk_direction = Vector2i.ZERO
 		_running = false
-		if int(hero.action) in [FieldAction.Hero.WALK, FieldAction.Hero.RUN]:
-			hero.action = FieldAction.Hero.IDLE
-			_sync_actors()
+		_manual_motion_blocked = false
+		_stop_manual_motion()
 		return
 	if _walk_stick.direction != Vector2.ZERO:
 		var direction := _walk_stick.direction
@@ -1533,18 +1598,86 @@ func _apply_walk_top() -> void:
 			_walk_direction = Vector2i(int(signf(direction.x)), 0)
 		else:
 			_walk_direction = Vector2i(0, int(signf(direction.y)))
-		if _walk_slide_direction != Vector2i.ZERO:
-			_face(_walk_slide_direction)
-		else:
-			_face_pixel(hero, Vector2(float(hero.x), float(hero.y)) * TILE + Vector2(8, 8) + direction)
 	else:
 		_walk_direction = _walk_stack.back()
-		_face(_walk_direction)
-	hero.action = FieldAction.Hero.WALK
+	_manual_motion_blocked = false
+	_ensure_manual_motion()
+
+
+func _ensure_manual_motion() -> void:
+	if _walk_direction == Vector2i.ZERO or _hero_motion_id >= 0 or \
+			_manual_motion_blocked or _motions_paused() or not dialogue.is_empty():
+		return
+	var direction := _walk_stick.direction
+	if direction == Vector2.ZERO:
+		direction = Vector2(_walk_direction)
+	var speed_scale := 1.0
+	var action := FieldAction.Hero.WALK
 	if _manual_running():
-		hero.action = FieldAction.Hero.RUN
-	hero.erase("animationEndMode")
+		speed_scale = RUN_SPEED / WALK_SPEED
+		action = FieldAction.Hero.RUN
+	if _manual_motion_id != -1:
+		var active: Dictionary = _motions.get(_manual_motion_id, {})
+		var active_direction: Vector2 = active.get("direction", Vector2.ZERO)
+		var active_speed: float = active.get("speed_scale", 0.0)
+		if active_direction.is_equal_approx(direction) and is_equal_approx(active_speed, speed_scale):
+			return
+		_cancel_field_motion(_manual_motion_id)
+	var hero := _actor(0)
+	if hero.is_empty():
+		return
+	var motion_id := _next_runtime_motion_id
+	_next_runtime_motion_id -= 1
+	var start := Vector2(float(hero.x) * TILE + TILE / 2.0,
+		float(hero.y) * TILE + TILE / 2.0)
+	_motions[motion_id] = {"actor": hero, "kind": "manual",
+		"direction": direction, "speed_scale": speed_scale}
+	_manual_motion_id = motion_id
+	if not _actors.start_continuous_motion(0, motion_id, start, direction,
+			speed_scale, action, Callable(self, "_resolve_manual_motion_segment")):
+		_motions.erase(motion_id)
+		_manual_motion_id = -1
+		push_error("主角的公共移动无法启动。")
+		return
 	_sync_actors()
+
+
+func _stop_manual_motion() -> void:
+	if _manual_motion_id != -1:
+		_cancel_field_motion(_manual_motion_id)
+	_manual_motion_blocked = false
+	_stop_actor_locomotion(0)
+
+
+func _stop_actor_locomotion(actor_id: int) -> void:
+	var actor := _actor(actor_id)
+	if actor.is_empty():
+		return
+	if int(actor.action) not in [FieldAction.Hero.WALK, FieldAction.Hero.RUN, 5]:
+		return
+	actor.action = FieldAction.Hero.IDLE
+	_sync_actors()
+
+
+func _resolve_manual_motion_segment(start: Vector2, destination: Vector2) -> Vector2:
+	var pixels := maxi(roundi(start.distance_to(destination)), 1)
+	if _walk_stick.direction != Vector2.ZERO:
+		var result: Dictionary = PixelWalk.move_vector(start,
+			_walk_stick.direction.normalized(), pixels, _walk_rect_free)
+		return result.position
+	var direction := Vector2i(int(signf(destination.x - start.x)),
+		int(signf(destination.y - start.y)))
+	var result: Dictionary = PixelWalk.move_step(start, direction, pixels, _walk_rect_free)
+	var moved := int(result.moved)
+	if moved >= pixels:
+		return result.position
+	var slide: Dictionary = PixelWalk.slide_direction(result.position, direction,
+		pixels - moved, _walk_rect_free)
+	if slide.is_empty():
+		return result.position
+	var slide_result: Dictionary = PixelWalk.move_step(result.position, slide.direction,
+		int(slide.pixels), _walk_rect_free)
+	return slide_result.position
 
 
 ## 原生 `Object_objNEAR(3, -1, -1, x, y, direction_code, 900)`：只找 kind 3（NPC），按
@@ -1641,7 +1774,7 @@ func _npc_movement_gate(npc_id: int) -> int:
 func _advance_npc_idle(delta: float) -> void:
 	if story == null or not focused or story.running or story.objects_paused() or \
 			int(story.progress.cursor) != 0 or not story._pending.is_empty() or \
-			not story._motions.is_empty() or not _motions.is_empty() or \
+			not story._motions.is_empty() or _has_story_field_motion() or \
 			menu_open or book_open or save_open or service_open() or \
 			world_map_view != null or battle_view != null or false or \
 			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty():
@@ -1660,25 +1793,8 @@ func _advance_npc_idle(delta: float) -> void:
 			_npc_home[id] = Vector2(float(actor.x), float(actor.y))
 		var state: Dictionary = _npc_idle.get(id, {"wait": 0.3 + randf() * 0.9, "target": null})
 		if state.get("target") is Vector2:
-			var target: Vector2 = state.target
-			var pixel := Vector2(float(actor.x), float(actor.y)) * TILE + Vector2(8, 8)
-			var next := pixel.move_toward(target, NPC_WALK_SPEED * delta)
-			if not _npc_pixel_free(next, id):
-				# 地形／其它实体挡住就到不了：原地待机，不穿墙。
-				state["target"] = null
-				state["wait"] = 0.5 + randf() * 0.5
-				actor.action = FieldAction.Hero.IDLE
-				_sync_actors()
-				_npc_idle[id] = state
-				continue
-			actor.x = (next.x - 8.0) / TILE
-			actor.y = (next.y - 8.0) / TILE
-			_actors.update_position(actor)
-			if next.distance_to(target) < 0.5:
-				state["target"] = null
-				state["wait"] = 0.5 + randf() * 0.5
-				actor.action = FieldAction.Hero.IDLE
-				_sync_actors()
+			if not state.has("motion_id"):
+				_start_npc_idle_motion(actor, state)
 			_npc_idle[id] = state
 			continue
 		if int(actor.action) not in [FieldAction.Hero.IDLE, FieldAction.Hero.WALK,
@@ -1704,15 +1820,49 @@ func _advance_npc_idle(delta: float) -> void:
 			var home: Vector2 = _npc_home.get(id, Vector2(float(actor.x), float(actor.y)))
 			var chosen: Variant = _choose_npc_wander(home, dimensions, id)
 			if chosen is Vector2:
-				_face_pixel(actor, chosen)
-				actor.action = 5
 				state["target"] = chosen
+				_start_npc_idle_motion(actor, state)
 				_sync_actors()
 			else:
 				state["wait"] = 0.5 + randf() * 0.5
 		else:
 			state["wait"] = 0.5 + randf() * 0.5
 		_npc_idle[id] = state
+
+
+func _start_npc_idle_motion(actor: Dictionary, state: Dictionary) -> void:
+	var actor_id := int(actor.id)
+	var target: Vector2 = state.get("target", Vector2.ZERO)
+	var motion_id := _next_runtime_motion_id
+	_next_runtime_motion_id -= 1
+	var start := Vector2(float(actor.x) * TILE + TILE / 2.0,
+		float(actor.y) * TILE + TILE / 2.0)
+	state["motion_id"] = motion_id
+	_npc_idle[actor_id] = state
+	_motions[motion_id] = {"actor": actor, "kind": "npc_idle", "destination": target}
+	var resolver := Callable(self, "_resolve_npc_idle_segment").bind(actor_id)
+	if _actors.start_motion(actor_id, motion_id, start, target, NPC_IDLE_SPEED_SCALE,
+			5, resolver):
+		return
+	_motions.erase(motion_id)
+	state.erase("motion_id")
+	state["target"] = null
+	state["wait"] = 0.5 + randf() * 0.5
+	push_error("闲置 NPC 的公共移动无法启动。")
+
+
+func _resolve_npc_idle_segment(start: Vector2, destination: Vector2,
+		actor_id: int) -> Vector2:
+	if _npc_pixel_free(destination, actor_id):
+		return destination
+	return start
+
+
+func _has_story_field_motion() -> bool:
+	for motion: Dictionary in _motions.values():
+		if String(motion.get("kind", "story")) == "story":
+			return true
+	return false
 
 
 func _choose_npc_wander(home: Vector2, dimensions: Vector2, npc_id: int) -> Variant:
@@ -1780,12 +1930,11 @@ func _face(direction: Vector2i) -> void:
 func _clear_walk_input() -> void:
 	_walk_stack.clear()
 	_walk_stick.clear()
-	_walk_slide_direction = Vector2i.ZERO
 	_walk_direction = Vector2i.ZERO
-	_walk_remainder_px = 0.0
 	_running = false
 	_last_walk_direction = Vector2i.ZERO
 	_last_walk_time = -1
+	_stop_manual_motion()
 
 
 ## 摇杆只控制野外移动，不转换成菜单按键；抬回死区恢复仍按住的方向键。
@@ -1796,9 +1945,6 @@ func handle_stick(event: InputEventJoypadMotion) -> bool:
 	var was_running := _manual_running()
 	if not _walk_stick.update(event):
 		return false
-	if _walk_stick.direction == Vector2.ZERO or \
-			(previous != Vector2.ZERO and previous.dot(_walk_stick.direction) < 0.7):
-		_walk_slide_direction = Vector2i.ZERO
 	if previous != _walk_stick.direction or was_running != _manual_running():
 		_apply_walk_top()
 	return true
@@ -1807,7 +1953,6 @@ func handle_stick(event: InputEventJoypadMotion) -> bool:
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	if not connected and _walk_stick.device == device:
 		_walk_stick.clear()
-		_walk_slide_direction = Vector2i.ZERO
 		_apply_walk_top()
 
 
@@ -3193,69 +3338,6 @@ func _walk_rect_free(foot: Vector2) -> bool:
 			if story.tile_blocked(tx, ty):
 				return false
 	return true
-
-
-## 原生单轴走位保留侧滑；摇杆逐像素检查碰撞并寻找入口，位移驱动步态。
-func _advance_manual_walk(delta: float) -> bool:
-	if story == null or delta <= 0.0 or _walk_direction == Vector2i.ZERO:
-		return false
-	var hero := _actor(0)
-	if hero.is_empty():
-		return false
-	if _walk_stick.direction != Vector2.ZERO:
-		_face_pixel(hero, Vector2(float(hero.x), float(hero.y)) * TILE + Vector2(8, 8) + _walk_stick.direction)
-	else:
-		_face(_walk_direction)
-	var running := _manual_running()
-	hero.action = FieldAction.Hero.WALK
-	var speed_px := WALK_SPEED * TILE
-	if running:
-		hero.action = FieldAction.Hero.RUN
-		speed_px = RUN_SPEED * TILE
-	hero.erase("animationEndMode")
-	_walk_remainder_px += speed_px * delta
-	var pixels := int(floorf(_walk_remainder_px))
-	if pixels <= 0:
-		return false
-	_walk_remainder_px -= float(pixels)
-	var before := Vector2(float(hero.x), float(hero.y))
-	var start := before * TILE + Vector2(TILE, TILE) * 0.5
-	var result: Dictionary
-	var stick_active := _walk_stick.direction != Vector2.ZERO
-	if stick_active:
-		result = PixelWalk.move_vector(start, _walk_stick.direction, pixels, _walk_rect_free)
-		_walk_slide_direction = result.slide_direction
-		if _walk_slide_direction != Vector2i.ZERO:
-			_face(_walk_slide_direction)
-	else:
-		result = PixelWalk.move_step(start, _walk_direction, pixels, _walk_rect_free)
-	var moved := float(result.moved)
-	if not stick_active and moved < pixels:
-		var slide: Dictionary = PixelWalk.slide_direction(result.position, _walk_direction,
-			pixels - int(moved), _walk_rect_free)
-		if not slide.is_empty():
-			var slide_result: Dictionary = PixelWalk.move_step(result.position, slide.direction,
-				int(slide.pixels), _walk_rect_free)
-			result.position = slide_result.position
-			moved += int(slide_result.moved)
-			if int(slide_result.moved) > 0:
-				_face(slide.direction)
-	if moved <= 0:
-		_follow_walk_tile(hero)
-		return false
-	var foot: Vector2 = result.position
-	hero.x = (foot.x - TILE * 0.5) / TILE
-	hero.y = (foot.y - TILE * 0.5) / TILE
-	var after := Vector2(float(hero.x), float(hero.y))
-	Followers.advance(_followers, before, after, running,
-		not Followers.event_step_running(story.progress))
-	_actors.update_position(hero)
-	_actors.advance_hero_motion(float(moved) / TILE)
-	_camera.focus = _point(hero)
-	var stopped := _follow_walk_tile(hero)
-	_sync_actors()
-	_position_camera()
-	return not stopped
 
 
 ## 跨格时同步剧情坐标；每次移动后按脚点矩形检查传送，重叠多个时取最近的传送格。

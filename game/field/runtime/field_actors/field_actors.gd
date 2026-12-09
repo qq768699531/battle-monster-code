@@ -73,6 +73,7 @@ var _feet_dirty := false
 signal motion_position_changed(actor_id: int, effect_id: int, position: Vector2)
 signal motion_arrived(actor_id: int, effect_id: int)
 signal motion_cancelled(actor_id: int, effect_id: int)
+signal motion_blocked(actor_id: int, effect_id: int)
 
 
 func configure(catalog: Object) -> void:
@@ -577,6 +578,8 @@ func _actor_view(id: int) -> Dictionary:
 	group.motion_position_changed.connect(_on_actor_motion_position_changed.bind(id))
 	group.motion_arrived.connect(_on_actor_motion_arrived.bind(id))
 	group.motion_cancelled.connect(_on_actor_motion_cancelled.bind(id))
+	group.motion_blocked.connect(_on_actor_motion_blocked.bind(id))
+	group.motion_pose_changed.connect(_on_actor_motion_pose_changed.bind(id))
 	return _actors[id]
 
 func sync(actors: Array, bindings: Array = []) -> void:
@@ -711,7 +714,9 @@ func update_position(actor: Dictionary) -> void:
 
 
 func start_motion(actor_id: int, effect_id: int, start: Vector2,
-		destination: Vector2) -> bool:
+		destination: Vector2, speed_scale: float = 1.0,
+		action: int = FieldActorState.Action.SCRIPT_WALK,
+		segment_resolver: Callable = Callable()) -> bool:
 	var view: Dictionary = _actors.get(actor_id, {})
 	if view.is_empty():
 		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
@@ -721,7 +726,28 @@ func start_motion(actor_id: int, effect_id: int, start: Vector2,
 	if actor.is_empty():
 		push_error("通用演员移动引用的角色状态尚未同步：%d" % actor_id)
 		return false
-	if not group.start_motion(effect_id, actor, start, destination):
+	if not group.start_motion(effect_id, actor, start, destination, speed_scale,
+			action, segment_resolver):
+		return false
+	if view.has("body_request"):
+		_sync_actor_view(view, actor, _bindings)
+	return true
+
+
+func start_continuous_motion(actor_id: int, effect_id: int, start: Vector2,
+		direction: Vector2, speed_scale: float, action: int,
+		segment_resolver: Callable = Callable()) -> bool:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
+		return false
+	var group: FieldActor = view["group"]
+	var actor: Dictionary = view.get("actor", {})
+	if actor.is_empty():
+		push_error("通用演员移动引用的角色状态尚未同步：%d" % actor_id)
+		return false
+	if not group.start_continuous_motion(effect_id, actor, start, direction,
+			speed_scale, action, segment_resolver):
 		return false
 	if view.has("body_request"):
 		_sync_actor_view(view, actor, _bindings)
@@ -755,19 +781,20 @@ func _update_position(actor: Dictionary) -> void:
 	var view: Dictionary = _actors.get(int(actor["id"]), {})
 	if view.is_empty():
 		return
-	var group: Node2D = view["group"]
+	var group: FieldActor = view["group"]
+	if group.has_active_motion():
+		return
 	var foot := _actor_foot(actor)
 	if group.position.y != foot.y:
 		_feet_dirty = true
-	group.position = foot
+	group.motion_position = foot
 
 
 func _sync_actor_position(view: Dictionary, actor: Dictionary) -> void:
 	var group: FieldActor = view["group"]
 	var foot := _actor_foot(actor)
 	if group.has_active_motion():
-		if int(actor.get("action", 0)) == FieldActorState.Action.SCRIPT_WALK and \
-				group.committed_position().is_equal_approx(foot):
+		if group.committed_position().is_equal_approx(foot):
 			return
 		group.cancel_motion(group.active_motion_id())
 	_update_position(actor)
@@ -789,6 +816,22 @@ func _on_actor_motion_arrived(effect_id: int, actor_id: int) -> void:
 
 func _on_actor_motion_cancelled(effect_id: int, actor_id: int) -> void:
 	motion_cancelled.emit(actor_id, effect_id)
+
+
+func _on_actor_motion_blocked(effect_id: int, actor_id: int) -> void:
+	motion_blocked.emit(actor_id, effect_id)
+
+
+func _on_actor_motion_pose_changed(_effect_id: int, actor_id: int) -> void:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		push_error("通用演员姿态更新引用了不存在的演员：%d" % actor_id)
+		return
+	var actor: Dictionary = view.get("actor", {})
+	if actor.is_empty():
+		push_error("通用演员姿态更新引用的状态尚未同步：%d" % actor_id)
+		return
+	_sync_actor_view(view, actor, _bindings)
 
 
 func _sort_feet() -> void:

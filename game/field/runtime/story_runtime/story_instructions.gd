@@ -189,6 +189,8 @@ func _op_place_actor(p: Array) -> bool:
 		id = p[0]
 	var actor: Dictionary = _story._actor_pool._actor(id)
 	var binding := _scene_binding(Op.PLACE_ACTOR, id, actor, destination)
+	if bool(binding.get("deferred", false)):
+		return true
 	if bool(binding.get("invalid", false)):
 		return false
 	_cancel_actor_motion(id)
@@ -283,6 +285,12 @@ func _scene_binding(opcode: int, actor_id: int, actor: Dictionary,
 	var destination_tile: Variant = binding.get("destination_tile", Vector2i(-1, -1))
 	var source_matches := not source_actor.is_empty() and _matches_scene_tile(source_actor, source_tile)
 	var destination_matches := _matches_scene_tile(destination, destination_tile)
+	if not source_matches and destination_matches and \
+			bool(binding.get("wait_for_source_arrival", false)):
+		var source_motion_id := _source_arrival_motion_id(source_actor_id, source_tile)
+		if source_motion_id != -1:
+			_story._events._gate("motion", source_motion_id, 0)
+			return {"deferred": true}
 	if not source_matches or not destination_matches:
 		var actual_source := Vector2(
 			float(source_actor.get("x", -1.0)), float(source_actor.get("y", -1.0)))
@@ -306,6 +314,17 @@ func _scene_binding(opcode: int, actor_id: int, actor: Dictionary,
 		"y": float(source_actor["y"]),
 	}
 	return binding
+
+
+func _source_arrival_motion_id(actor_id: int, tile: Variant) -> int:
+	for motion_id: int in _story._motions.keys():
+		var motion: Dictionary = _story._motions[motion_id]
+		var actor: Dictionary = motion.get("actor", {})
+		var destination: Dictionary = motion.get("destination", {})
+		if int(actor.get("id", -1)) == actor_id and \
+				_matches_scene_tile(destination, tile):
+			return motion_id
+	return -1
 
 
 func _matches_scene_tile(position: Dictionary, tile: Variant) -> bool:

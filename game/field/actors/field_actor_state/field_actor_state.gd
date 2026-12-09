@@ -20,6 +20,11 @@ const VERTICAL_MASK := Facing.UP | Facing.DOWN
 
 static func begin_script_motion(actor: Dictionary, start: Vector2,
 		destination: Vector2) -> void:
+	begin_motion(actor, start, destination, Action.SCRIPT_WALK)
+
+
+static func begin_motion(actor: Dictionary, start: Vector2,
+		destination: Vector2, action: int) -> void:
 	var dx := destination.x - start.x
 	var dy := destination.y - start.y
 	var flags := int(actor.get("direction", 0))
@@ -39,7 +44,7 @@ static func begin_script_motion(actor: Dictionary, start: Vector2,
 	var dominant := with_facing(flags, axis)
 	actor["direction"] = dominant[0]
 	actor["lastDirection"] = dominant[1]
-	actor["action"] = Action.SCRIPT_WALK
+	actor["action"] = action
 	actor.erase("animationEndMode")
 
 
