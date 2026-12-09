@@ -181,7 +181,7 @@ static func keycode_to_native(keycode: int) -> int:
 
 ## Physical controls navigate the visible number pad; touch retains its existing region codes.
 func device_keycode_to_native(keycode: int) -> int:
-	if id_input_selected() and keycode == KEY_SPACE:
+	if id_input_selected() and not number_pad_active() and keycode == KEY_SPACE:
 		return 0
 	if scene == NETWORK and market_runtime.is_open() and \
 			(market_runtime.page in [market_runtime.Page.BUY_LIST, market_runtime.Page.SELL_LIST] or \
@@ -225,6 +225,7 @@ func number_pad_active() -> bool:
 		var market_pad: bool = market_runtime.is_open() and \
 			market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
+			market_runtime.sell_price_state == market_runtime.NumericInput.State.EDITING and \
 			market_runtime.sell_price_transition == market_runtime.PriceTransition.NONE
 		var mail_pad: bool = network_runtime.network_mail_open and \
 			network_runtime.mail_runtime.number_pad_active()
@@ -233,6 +234,26 @@ func number_pad_active() -> bool:
 			battle_zone_runtime.friend_editing
 		return island_pad or market_pad or mail_pad or battle_pad
 	return false
+
+
+func select_number_pad_digit(digit: int) -> void:
+	if not number_pad_active():
+		return
+	var index := NumberPad.DIGITS.find(digit)
+	if index < 0:
+		return
+	if island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and \
+			island_runtime.input_editing:
+		island_runtime.input_cursor = index
+	elif network_battle_zone and battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and \
+			battle_zone_runtime.friend_editing:
+		battle_zone_runtime.friend_input_cursor = index
+	elif market_runtime.is_open() and market_runtime.page == market_runtime.Page.SELL_ITEM and \
+			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
+			market_runtime.sell_price_state == market_runtime.NumericInput.State.EDITING:
+		market_runtime.sell_price_cursor = index
+	elif network_runtime.network_mail_open:
+		network_runtime.mail_runtime.cursor = index
 
 
 static func title_layout(selection: int, opening: int, highlight: int) -> Dictionary:

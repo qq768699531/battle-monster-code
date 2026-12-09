@@ -33,6 +33,7 @@ const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
+const NumericInput = preload("res://engine/input/numeric_input.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 
 ## 原生 `ONLINE_STATE_AUCTION_*`（13–18）六页。
@@ -106,6 +107,8 @@ var sell_cursor := 0
 var sell_equipment := false
 var sell_price := 0
 var sell_price_cursor := 0
+var sell_price_state := NumericInput.State.INACTIVE
+var _sell_price_edit_base := 0
 var sell_price_transition := PriceTransition.NONE
 ## 价格确认框的光标：0 是、1 否。
 var sell_confirm := 0
@@ -157,6 +160,7 @@ func reset() -> void:
 	sell_equipment = false
 	sell_price = 0
 	sell_price_cursor = 0
+	sell_price_state = NumericInput.State.INACTIVE
 	sell_price_transition = PriceTransition.NONE
 	sell_confirm = 0
 	money = 0
@@ -362,6 +366,7 @@ func _sell_browse(context: RefCounted, key: int) -> void:
 			return
 		sell_price = 0
 		sell_price_cursor = 0
+		sell_price_state = NumericInput.State.SELECTED
 		sell_confirm = 0
 		sell_substate = SellSubstate.PRICE
 		sell_price_transition = PriceTransition.OPENING
@@ -396,41 +401,50 @@ func finish_price_transition(context: RefCounted, opened: bool) -> void:
 	context._clear_input()
 
 
-## 输价子状态：数字逐位追加（上限 20000），BACK 退一位／空值取消，OK 进是/否确认。
-## 触摸确认键先切入确认阶段；硬件方向键仍只移动数字键盘光标。
+## 价格行先选中再编辑；确认编辑后焦点进入是／否，返回则撤销本次编辑。
 func _sell_price(context: RefCounted, key: int) -> void:
-	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-		sell_price_cursor = NumberPad.move(sell_price_cursor, key)
+	var transition := NumericInput.transition(sell_price_state, key)
+	match transition.action:
+		NumericInput.Action.BEGIN:
+			_sell_price_edit_base = sell_price
+		NumericInput.Action.EXIT:
+			_close_sell_price(context)
+		NumericInput.Action.CANCEL:
+			sell_price = _sell_price_edit_base
+		NumericInput.Action.COMMIT:
+			sell_substate = SellSubstate.CONFIRM
+	if transition.action != NumericInput.Action.NONE:
+		sell_price_state = transition.state
 		context._clear_input()
 		return
-	if key == NumberPad.Key.ACCEPT:
-		_sell_price(context, Layout.NUMBER_PAD_KEYS[sell_price_cursor])
+	if sell_price_state == NumericInput.State.SELECTED:
+		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			sell_substate = SellSubstate.CONFIRM
+		context._clear_input()
+		return
+	if sell_price_state != NumericInput.State.EDITING:
+		return
+	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
+		sell_price_cursor = NumberPad.move_digit(sell_price_cursor, key)
+		context._clear_input()
+		return
+	if key == NumberPad.Key.DIGIT:
+		_sell_price(context, KEY_DIGIT_0 + NumberPad.DIGITS[sell_price_cursor])
+		return
+	if key == NumberPad.Key.DELETE:
+		sell_price = int(sell_price / 10)
+		context._clear_input()
 		return
 	if key >= KEY_DIGIT_0 and key <= KEY_DIGIT_0 + 9:
+		sell_price_cursor = NumberPad.DIGITS.find(key - KEY_DIGIT_0)
 		sell_price = mini(sell_price * 10 + (key - KEY_DIGIT_0), PRICE_MAX)
 		context._clear_input()
 		return
-	if key == TouchCode.Key.BACK:
-		if sell_price > 0:
-			sell_price = int(sell_price / 10)
-		else:
-			_close_sell_price(context)
-		context._clear_input()
-		return
-	if key in [TouchCode.Key.OK, TouchCode.Pad.UP, TouchCode.Pad.DOWN,
-			TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
-		if key == TouchCode.Pad.RIGHT:
-			sell_confirm = 1
-		elif key == TouchCode.Pad.LEFT:
-			sell_confirm = 0
-		sell_substate = SellSubstate.CONFIRM
-		context._clear_input()
-
-
 ## 价格确认子状态：左右切是/否，上下回数值行；否／CLR 关框，价 0 提示 283。
 func _sell_confirm(context: RefCounted, key: int) -> void:
 	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		sell_substate = SellSubstate.PRICE
+		sell_price_state = NumericInput.State.SELECTED
 		context._clear_input()
 		return
 	if key in [TouchCode.Pad.LEFT, TouchCode.Pad.RIGHT]:
@@ -1033,6 +1047,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_market_sell_equipment": sell_equipment,
 		"network_market_sell_selected": sell_cursor,
 		"network_market_sell_price": sell_price,
+		"network_market_sell_price_editing": sell_price_state == NumericInput.State.EDITING,
 		"network_market_sell_price_cursor": sell_price_cursor,
 		"network_market_sell_confirm": sell_confirm,
 		"network_market_attr": attr,

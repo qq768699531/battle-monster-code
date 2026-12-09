@@ -14,6 +14,8 @@ extends Node2D
 ## 子页里的窗框（`settings_view` 本身、各页的 `Frame`）是 `WindowTransition`，它们自己管入栈；
 ## 宿主不再按场景号替它们登记。
 
+const UI = preload("res://game/prime/ui/layout/layout.gd")
+
 ## 分发顺序：每个子页自己决定 `visible`。
 @onready var _pages: Array[Node] = [
 	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice, $Request,
@@ -38,6 +40,7 @@ extends Node2D
 
 ## 命中区按钮被点到：转给 `entry` 按原生键码派发（`repeats` 是同一区域连按次数）。
 signal region_pressed(key: int, repeats: int)
+signal region_hovered(key: int)
 ## 命中区按钮松开：清掉运行时按住的键。
 signal region_released
 signal market_price_transition_finished(opened: bool)
@@ -83,6 +86,7 @@ func advance_welcome(delta: float) -> void:
 
 func _ready() -> void:
 	_region_buttons.activated.connect(_on_region_activated)
+	_region_buttons.hovered.connect(func(key: int) -> void: region_hovered.emit(key))
 	_region_buttons.released.connect(func() -> void: region_released.emit())
 
 
@@ -139,6 +143,11 @@ func sync_dialogs(paint: Dictionary) -> void:
 
 ## 分发一帧 paint：先各页自绘，再取当前页的命中区，最后决定整层可见性与窗口登记。
 func present(paint: Dictionary) -> void:
+	var pressed_key: int = _region_buttons.pressed_key()
+	if pressed_key >= UI.NUMBER_PAD_DIGIT_0 and pressed_key <= UI.NUMBER_PAD_DIGIT_0 + 9:
+		paint["number_pad_pressed_digit"] = pressed_key - UI.NUMBER_PAD_DIGIT_0
+	else:
+		paint["number_pad_pressed_digit"] = -1
 	for page: Node in _pages:
 		if page != _dialogs:
 			page.present(paint)

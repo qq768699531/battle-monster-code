@@ -193,7 +193,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		for index in range(fields.size()):
 			if kind == 0 or index != 2:
 				regions.append(UI._region(MailRuntime.FIELD_KEY_BASE + index, fields[index]))
-		if _form_number_focus(paint):
+		if bool(paint.get("mail_form_editing", false)) and _form_number_focus(paint):
 			var rects := TouchNumberPad.digit_rects()
 			for index in range(rects.size()):
 				regions.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
@@ -216,10 +216,14 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 		regions.append(UI._region(TouchCode.Key.BACK, picker.footers[1]))
 		return regions
 	if page in [MailRuntime.Page.RECIPIENT, MailRuntime.Page.AMOUNT]:
-		var rects: Array[Rect2i] = IdPad.cell_rects()
-		for index in rects.size():
-			regions.append(UI._region(UI.NUMBER_PAD_KEYS[index], Rect2i(
-				rects[index].position + layout.panel.position + Vector2i(8, 25), rects[index].size)))
+		if paint.get("mail_number_editing", false):
+			var rects: Array[Rect2i] = IdPad.cell_rects()
+			for index in rects.size():
+				regions.append(UI._region(UI.NUMBER_PAD_KEYS[index], Rect2i(
+					rects[index].position + layout.panel.position + Vector2i(8, 25), rects[index].size)))
+		else:
+			regions.append(UI._region(MailRuntime.FIELD_KEY_BASE, layout.panel))
+			regions.append(UI._region(TouchCode.Key.OK, layout.footers[0]))
 		regions.append(UI._region(TouchCode.Key.BACK, layout.footers[1]))
 		return regions
 	if page == MailRuntime.Page.HOME:
@@ -306,7 +310,8 @@ func present(paint: Dictionary) -> void:
 		form_title = Msg.Id.MAIL_GIFT_ITEM
 	$FormFrame.set_title(_text(form_title))
 	var form := form_page
-	var number_focus := form and state == UI.WINDOW_PHASE.STABLE and _form_number_focus(paint)
+	var number_focus := form and state == UI.WINDOW_PHASE.STABLE and \
+		bool(paint.get("mail_form_editing", false)) and _form_number_focus(paint)
 	_home_clip.visible = not picker_open and not form_page and not inbox
 	_inbox_clip.visible = inbox
 	_form_clip.visible = form_page and not money_form and not gift_form
@@ -346,7 +351,8 @@ func present(paint: Dictionary) -> void:
 			int(paint.get("mail_selected", 0)), bool(paint.get("mail_equipment_open", false)),
 			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
 	$TouchNumberPad.visible = number_focus
-	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible)
+	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible,
+		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
 	var touch_mask: int = TouchControls.Style.NONE
 	if $TouchNumberPad.visible:
 		touch_mask = TouchControls.Mask.OK | TouchControls.Mask.BACK
@@ -367,7 +373,20 @@ func present(paint: Dictionary) -> void:
 		button.selected = index == selected
 	_mail_home_id_pad.visible = input_open
 	if input_open:
-		_mail_home_id_pad.set_cursor(int(paint.get("mail_cursor", 0)))
+		var legacy_cursor := -1
+		var legacy_pressed := -1
+		if paint.get("mail_number_editing", false):
+			legacy_cursor = int(paint.get("mail_cursor", 0))
+			if legacy_cursor == 9:
+				legacy_cursor = 10
+			var pressed_digit := int(paint.get("number_pad_pressed_digit", -1))
+			if pressed_digit == 0:
+				legacy_pressed = 10
+			elif pressed_digit > 0:
+				legacy_pressed = pressed_digit - 1
+			elif paint.get("number_pad_digit_held", false):
+				legacy_pressed = legacy_cursor
+		_mail_home_id_pad.set_cursor(legacy_cursor, legacy_pressed)
 	_mail_home_prompt.visible = page not in \
 		[MailRuntime.Page.HOME, MailRuntime.Page.FORM, MailRuntime.Page.MONSTERS] and not input_open
 	var prompt_lines := str(paint.get("mail_prompt", "")).split("\n", false, 1)
@@ -384,19 +403,28 @@ func present(paint: Dictionary) -> void:
 	_mail_home_cost.visible = _mail_home_prompt.visible and not _mail_home_cost.text.is_empty()
 	_mail_home_input_text.visible = input_open
 	_mail_home_input_text.text = "%s: %s" % [paint.get("mail_prompt", ""), paint.get("mail_input", "")]
-	var left_footer_visible := not input_open and not form
+	_mail_home_input_text.color = Color.WHITE
+	if input_open and not paint.get("mail_number_submit_selected", false):
+		_mail_home_input_text.color = Color("#06cae9")
+		if paint.get("mail_number_editing", false):
+			_mail_home_input_text.color = Color("#ff9200")
+	var left_footer_visible: bool = not form and (not input_open or not paint.get("mail_number_editing", false))
 	if inbox:
 		left_footer_visible = not inbox_entries.is_empty()
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, left_footer_visible)
+	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
+		input_open and bool(paint.get("mail_number_submit_selected", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, inbox and not inbox_entries.is_empty())
 
 
 func _present_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_form_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
+	_mail_form_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+		focus == 0 and bool(paint.get("mail_form_editing", false)))
 	_mail_form_ball_box.present("", focus == 1)
-	_mail_form_price_box.present(_money_text(int(paint.get("mail_price", 0))), focus == 2)
+	_mail_form_price_box.present(_money_text(int(paint.get("mail_price", 0))), focus == 2,
+		focus == 2 and bool(paint.get("mail_form_editing", false)))
 	_mail_form_send_button.button_pressed = focus == 3
 	var gift: Dictionary = paint.get("mail_gift", {})
 	var monster: Dictionary = gift.get("monster", {}).duplicate(true)
@@ -419,15 +447,18 @@ func _present_form(paint: Dictionary) -> void:
 
 func _present_money_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_money_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
-	_mail_money_amount_box.present(_money_text(int(paint.get("mail_amount", 0))), focus == 1)
+	_mail_money_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+		focus == 0 and bool(paint.get("mail_form_editing", false)))
+	_mail_money_amount_box.present(_money_text(int(paint.get("mail_amount", 0))), focus == 1,
+		focus == 1 and bool(paint.get("mail_form_editing", false)))
 	_mail_money_balance_box.present(_money_text(int(paint.get("mail_balance", 0)), false), false)
 	_mail_money_send_button.button_pressed = focus == 3
 
 
 func _present_gift_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_gift_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0)
+	_mail_gift_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+		focus == 0 and bool(paint.get("mail_form_editing", false)))
 	_mail_gift_item_box.present("", focus == 1)
 	_mail_gift_send_button.button_pressed = focus == 3
 	var gift: Dictionary = paint.get("mail_gift", {})

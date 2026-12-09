@@ -27,14 +27,17 @@ func layout_geometry() -> Dictionary:
 		"plus": Rect2(position + plus.position, plus.size)}
 
 
-func present(value: String, active: bool, keyboard := false, interactive := true) -> void:
-	if active:
+func present(value: String, active: bool, keyboard := false, interactive := true,
+		editing := true) -> void:
+	if active and editing:
+		_frame.border_color = Color("#ff9200")
+	elif active:
 		_frame.border_color = Color("#06cae9")
 	else:
 		_frame.border_color = Color("#196485")
 	_value.visible = not (keyboard and active)
 	_value.text = value
-	_caret.visible = active and not keyboard
+	_caret.visible = active and editing and not keyboard
 	input_field.visible = keyboard and active
 	if interactive:
 		input_field.mouse_filter = Control.MOUSE_FILTER_STOP

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Hardware navigation codes remain distinct from touch regions, whose OK submits directly.
 
-enum Key { UP = 120, DOWN, LEFT, RIGHT, ACCEPT }
+enum Key { UP = 120, DOWN, LEFT, RIGHT, ACCEPT, DIGIT, DELETE }
 
 const COLUMNS := 3
 const ROWS := 4
@@ -30,7 +30,8 @@ static func from_keycode(keycode: int) -> int:
 		KEY_DOWN: return Key.DOWN
 		KEY_LEFT: return Key.LEFT
 		KEY_RIGHT: return Key.RIGHT
-		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: return Key.ACCEPT
+		KEY_ENTER, KEY_KP_ENTER: return Key.ACCEPT
+		KEY_SPACE: return Key.DIGIT
 		_: return 0
 
 

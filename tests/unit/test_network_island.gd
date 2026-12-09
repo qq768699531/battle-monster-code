@@ -496,6 +496,8 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 	island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + 7)
 	assert_eq(str(island.input_text), THEIR_ID, "满 11 位后不再追加")
 	island.dispatch(context, TouchCode.Key.OK)
+	assert_true(island.input_submit_selected, "完成编辑后移到提交按钮")
+	island.dispatch(context, TouchCode.Key.OK)
 	var effect: Dictionary = context._pending_effects.back()
 	assert_eq([str(effect.action.kind), str(effect.action.id)], ["island-favorite-add", THEIR_ID],
 		"提交按输入的编号加喜欢")
@@ -526,11 +528,11 @@ func test_empty_favorites_and_gamepad_number_pad() -> void:
 	island.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
 	assert_eq(context.device_keycode_to_native(KEY_RIGHT), NumberPad.Key.RIGHT)
 	island.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
-	island.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
-	assert_eq(island.input_text, "2", "方向选择数字后确认输入")
+	island.dispatch(context, context.device_keycode_to_native(KEY_SPACE))
+	assert_eq(island.input_text, "2", "方向选择数字后用输入键写入")
 	island.dispatch(context, NumberPad.Key.DOWN)
 	island.dispatch(context, NumberPad.Key.LEFT)
-	island.dispatch(context, NumberPad.Key.ACCEPT)
+	island.dispatch(context, NumberPad.Key.DIGIT)
 	assert_eq(island.input_text, "24")
 	var entry := IslandEntry.new()
 	entry._runtime = context
@@ -556,8 +558,10 @@ func test_favorite_input_rejects_invalid_and_self() -> void:
 	for digit: int in [0, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9]:
 		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + digit)
 	island.dispatch(context, TouchCode.Key.OK)
+	island.dispatch(context, TouchCode.Key.OK)
 	assert_eq(island.take_notices(), [Msg.Id.ISLAND_INPUT_INVALID], "不是 01 开头提示 276")
 	# 上下键清空并退出输入态（原生 LEFT／RIGHT 的清空分支），再重新打开。
+	island.dispatch(context, TouchCode.Pad.DOWN)
 	island.dispatch(context, TouchCode.Pad.DOWN)
 	assert_false(island.input_open, "清空后回浏览态")
 	island.dispatch(context, IslandRuntime.KEY_ADD)
@@ -565,6 +569,7 @@ func test_favorite_input_rejects_invalid_and_self() -> void:
 	for index in range(MY_ID.length()):
 		island.dispatch(context, IslandRuntime.KEY_DIGIT_0 + int(MY_ID[index]))
 	assert_eq(str(island.input_text), MY_ID, "输入满 11 位")
+	island.dispatch(context, TouchCode.Key.OK)
 	island.dispatch(context, TouchCode.Key.OK)
 	assert_eq(island.take_notices(), [Msg.Id.ISLAND_FAVORITE_SELF], "加自己提示 312")
 

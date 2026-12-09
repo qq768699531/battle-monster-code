@@ -397,7 +397,7 @@ func test_id_pad_navigation_only_selects_digits() -> void:
 			positions.append(NumberPad.move_digit(cursor, key))
 	assert_true(positions.all(func(value: int) -> bool: return value in range(NumberPad.DIGITS.size())),
 		"方向键只在十个数字间移动，不选中 OK、CLR 或空位")
-	var zero := IdInput.edit("12", NumberPad.move_digit(7, NumberPad.Key.DOWN), NumberPad.Key.ACCEPT)
+	var zero := IdInput.edit("12", NumberPad.move_digit(7, NumberPad.Key.DOWN), NumberPad.Key.DIGIT)
 	assert_eq([zero.text, zero.cursor, zero.action], ["120", 9, IdInput.Action.NONE],
 		"最后一行的 0 可以输入，不会退格或提交")
 	assert_eq([NumberPad.move_digit(9, NumberPad.Key.LEFT), NumberPad.move_digit(9, NumberPad.Key.RIGHT),
@@ -405,6 +405,9 @@ func test_id_pad_navigation_only_selects_digits() -> void:
 
 
 func test_id_input_selection_editing_and_full_confirmation() -> void:
+	var inactive := IdInput.edit("", 0, 101, IdInput.State.INACTIVE)
+	var selected := IdInput.edit("", 0, 101, IdInput.State.SELECTED)
+	assert_eq([inactive.text, selected.text], ["", ""], "未选中或未编辑时不能输入")
 	var entered := IdInput.edit("", 0, TouchCode.Key.OK, IdInput.State.SELECTED)
 	assert_eq([entered.state, entered.text, entered.action],
 		[IdInput.State.EDITING, "", IdInput.Action.NONE], "选中行的 OK 只进入编辑")
@@ -412,8 +415,9 @@ func test_id_input_selection_editing_and_full_confirmation() -> void:
 	assert_eq([exited.state, exited.text, exited.action],
 		[IdInput.State.SELECTED, "", IdInput.Action.NONE], "空行 CLR 回选中，不离开编号行")
 	var confirmed := IdInput.edit("01987654321", 0, TouchCode.Key.OK, IdInput.State.EDITING)
-	assert_eq([confirmed.text, confirmed.action], ["01987654321", IdInput.Action.SUBMIT],
-		"满 11 位后的 OK 才触发添加")
+	assert_eq([confirmed.text, confirmed.action, confirmed.state],
+		["01987654321", IdInput.Action.SUBMIT, IdInput.State.SELECTED],
+		"编辑中的确认结束输入并推进焦点")
 
 
 func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> void:
@@ -512,19 +516,17 @@ func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
 			else:
 				input_text = island.input_text
 			assert_eq(input_text, "2",
-				"方向选数字，Enter/A 输入，Esc/B 删除一位，不提交编号")
+				"方向选数字，空格/X 输入，退格/Y 删除一位")
 			if friend:
 				zone.friend_name = "01987654321"
 			else:
 				island.input_text = "01987654321"
-			var space := _key(KEY_SPACE)
-			space.pressed = true
-			assert_false(entry._handle_prime_key_event(space), "编号行不再用空格确认")
-			var extra := InputEventJoypadButton.new()
-			extra.button_index = JOY_BUTTON_X
-			extra.pressed = true
-			assert_false(entry._handle_prime_key_event(extra), "编号行不再用 X 确认")
 			_dispatch_id_event(entry, events[5])
+			if friend:
+				assert_true(zone.friend_submit_selected)
+			else:
+				assert_true(island.input_submit_selected)
+			_dispatch_id_event(entry, events[6])
 			if friend:
 				assert_true(not zone.friend_input and zone.modal_id == 271,
 					"满 11 位后 Enter/A 触发好友添加确认")
@@ -538,8 +540,8 @@ func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
 func _id_add_events(gamepad: bool) -> Array[InputEvent]:
 	var events: Array[InputEvent] = []
 	for binding in [[KEY_ENTER, JOY_BUTTON_A], [KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
-			[KEY_ENTER, JOY_BUTTON_A], [KEY_ESCAPE, JOY_BUTTON_B],
-			[KEY_ENTER, JOY_BUTTON_A], [KEY_ENTER, JOY_BUTTON_A]]:
+			[KEY_SPACE, JOY_BUTTON_X], [KEY_BACKSPACE, JOY_BUTTON_Y],
+			[KEY_SPACE, JOY_BUTTON_X], [KEY_ENTER, JOY_BUTTON_A], [KEY_ENTER, JOY_BUTTON_A]]:
 		if gamepad:
 			var event := InputEventJoypadButton.new()
 			event.button_index = binding[1]
@@ -579,7 +581,7 @@ func test_gamepad_hints_are_global_and_show_id_add_action() -> void:
 	entry._runtime.battle_zone_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
 	entry._update_gamepad_hints()
 	assert_eq(GamepadHints._label.text,
-		"方向:选数字  A:输入/满11位添加  B:退格/空时结束输入  VIEW:提示",
+		"方向:选数字  X:输入  Y:删除  A:完成  B:取消  VIEW:提示",
 		"编辑状态提示满位添加和空时退出")
 	GamepadHints._set_expanded(false)
 	GamepadHints._animation.advance(0.2)

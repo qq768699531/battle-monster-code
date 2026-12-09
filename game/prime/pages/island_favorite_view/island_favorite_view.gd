@@ -153,9 +153,15 @@ func present(paint: Dictionary) -> void:
 	_empty.visible = content_visible and entries.is_empty()
 	_scrollbar.visible = content_visible and entries.size() > 1
 	var cursor := int(paint.get("network_island_input_cursor", 0))
-	id_input.present(content_visible, input_open, state == UI.WINDOW_PHASE.STABLE and editing,
-		str(paint.get("network_island_input_text", "")), cursor)
+	var input_text := ""
+	if input_open:
+		input_text = str(paint.get("network_island_input_text", ""))
+	id_input.present(content_visible, input_open and not paint.get("network_island_submit_selected", false), state == UI.WINDOW_PHASE.STABLE and editing,
+		input_text, cursor,
+		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing)
+	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
+		input_open and bool(paint.get("network_island_submit_selected", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not input_open)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
 	_present_rows(entries, selected, content_visible, input_open)

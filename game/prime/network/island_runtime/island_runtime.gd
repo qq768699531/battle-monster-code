@@ -75,10 +75,13 @@ var input_open: bool:
 			input_state = IdInput.State.SELECTED
 		else:
 			input_state = IdInput.State.INACTIVE
+			input_submit_selected = false
 var input_editing: bool:
 	get: return input_state == IdInput.State.EDITING
 var input_text := ""
 var input_cursor := 0
+var input_submit_selected := false
+var _input_edit_base := ""
 var log_entries: Array = []
 var log_selected := 0
 ## 确认框正文的消息 id（0 = 没有确认框）与接受后的动作。
@@ -275,22 +278,27 @@ func _dispatch_favorite(context: RefCounted, key: int) -> void:
 
 ## 编号行的选中／编辑交接见 IdInput；只在满 11 位后的 OK 执行原有添加校验。
 func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
+	if input_submit_selected:
+		if key == TouchCode.Key.OK:
+			_submit_favorite_input(context)
+		elif key in [KEY_ADD, TouchCode.Key.BACK, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+			input_submit_selected = false
+		context._clear_input()
+		return
 	var edit_key := key
 	if key == KEY_ADD:
 		edit_key = TouchCode.Key.OK
+	var was_editing := input_editing
 	var result := IdInput.edit(input_text, input_cursor, edit_key, input_state)
+	if not was_editing and result.state == IdInput.State.EDITING:
+		_input_edit_base = input_text
 	input_text = result.text
 	input_cursor = result.cursor
 	input_state = result.state
 	if result.action == IdInput.Action.SUBMIT:
-		if input_text.is_empty():
-			notices.append(Msg.Id.ISLAND_INPUT_EMPTY)
-		elif not IslandId.is_valid(input_text):
-			notices.append(Msg.Id.ISLAND_INPUT_INVALID)
-		elif input_text == str(my.get("id", "")):
-			notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
-		else:
-			_request(context, "island-favorite-add", input_text)
+		input_submit_selected = true
+	elif was_editing and result.state == IdInput.State.SELECTED:
+		input_text = _input_edit_base
 	elif result.action == IdInput.Action.EXIT:
 		input_open = false
 	elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
@@ -302,8 +310,20 @@ func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
 	context._clear_input()
 
 
+func _submit_favorite_input(context: RefCounted) -> void:
+	if input_text.is_empty():
+		notices.append(Msg.Id.ISLAND_INPUT_EMPTY)
+	elif not IslandId.is_valid(input_text):
+		notices.append(Msg.Id.ISLAND_INPUT_INVALID)
+	elif input_text == str(my.get("id", "")):
+		notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
+	else:
+		_request(context, "island-favorite-add", input_text)
+
+
 func _open_input(context: RefCounted) -> void:
 	input_open = true
+	input_submit_selected = false
 	input_text = ""
 	input_cursor = 0
 	context._clear_input()
@@ -602,6 +622,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_island_favorites": favorites.duplicate(true),
 		"network_island_favorite_selected": favorite_selected,
 		"network_island_input": input_open,
+		"network_island_submit_selected": input_submit_selected,
 		"network_island_editing": input_editing,
 		"network_island_input_text": input_text,
 		"network_island_input_cursor": input_cursor,

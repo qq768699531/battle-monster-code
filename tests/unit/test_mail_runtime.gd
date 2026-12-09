@@ -49,8 +49,11 @@ func _dispatch(mail: RefCounted, context: RefCounted, key: int) -> void:
 
 
 func _digits(mail: RefCounted, context: RefCounted, value: String) -> void:
+	if not mail.form_editing:
+		_dispatch(mail, context, TouchCode.Key.OK)
 	for digit in value:
 		_dispatch(mail, context, UI.NUMBER_PAD_DIGIT_0 + int(digit))
+	_dispatch(mail, context, TouchCode.Key.OK)
 
 
 func test_invalid_success_response_does_not_send_mail() -> void:
@@ -81,6 +84,19 @@ func test_money_send_builds_confirmed_transaction() -> void:
 	assert_eq(context._pending_effects.back().recipient_id, "01212345678")
 
 
+func test_clicking_another_field_cancels_the_unconfirmed_draft() -> void:
+	var context := _context()
+	var mail: RefCounted = context.network_runtime.mail_runtime
+	mail.selected = 1
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, UI.NUMBER_PAD_DIGIT_0 + 1)
+	_dispatch(mail, context, Mail.FIELD_KEY_BASE + 3)
+	assert_eq(mail.recipient, "", "离开编辑时还原未确认内容")
+	assert_eq(mail.form_focus, 3, "点击只移动焦点，不提交")
+	assert_true(context._pending_effects.is_empty())
+
+
 func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	var context := _context()
 	progress.parameter.moneyBalance = 245
@@ -90,9 +106,11 @@ func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	_dispatch(mail, context, TouchCode.Pad.DOWN)
 	_digits(mail, context, "9999")
 	assert_eq(mail.amount, 245)
-	_dispatch(mail, context, TouchCode.Key.BACK)
+	_dispatch(mail, context, TouchCode.Pad.UP)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, NumberPad.Key.DELETE)
 	assert_eq(mail.amount, 24)
-	_dispatch(mail, context, TouchCode.Pad.DOWN)
+	_dispatch(mail, context, TouchCode.Key.OK)
 	assert_eq(mail.form_focus, 3)
 	_dispatch(mail, context, TouchCode.Pad.UP)
 	assert_eq(mail.form_focus, 1)
@@ -164,6 +182,7 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MAIL_GIFT_MONEY))
 	assert_true(page.presentation_window().get_node("Bounds/FooterRight").visible)
 	paint.mail_form_focus = 1
+	paint.mail_form_editing = true
 	page.present(paint)
 	assert_false(page.presentation_window().get_node("Bounds/FooterRight").visible)
 
@@ -199,6 +218,9 @@ func test_money_form_touch_digit_clear_and_send() -> void:
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
+	_click(Vector2(200, 90))
+	view.present(context._paint(0.0))
+	await get_tree().process_frame
 	_click(Vector2(17, 77))
 	assert_eq(mail.recipient, "1")
 	_click(Vector2(375, 130))
@@ -211,6 +233,7 @@ func test_money_form_touch_digit_clear_and_send() -> void:
 	await get_tree().process_frame
 	_click(Vector2(17, 77))
 	assert_eq(mail.amount, 1)
+	context._dispatch_key(NumberPad.Key.ACCEPT)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
 	_click(Vector2(265, 150))
@@ -271,13 +294,20 @@ func test_number_pad_has_touch_regions_and_home_is_painted() -> void:
 	context.advance_phases(0.2)
 	var paint: Dictionary = context._paint(0.0)
 	assert_true(paint.network_mail_open)
+	assert_false(context.number_pad_active(), "选中字段还未进入编辑")
+	context._dispatch_key(UI.NUMBER_PAD_DIGIT_0 + 1)
+	assert_eq(mail.recipient, "", "未进入编辑时数字不生效")
+	context._dispatch_key(TouchCode.Key.OK)
+	paint = context._paint(0.0)
 	assert_true(context.number_pad_active())
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_gte(MailView.regions(paint).size(), 15)
 	context._dispatch_key(context.device_keycode_to_native(KEY_RIGHT))
 	assert_eq(mail.cursor, 1)
-	context._dispatch_key(NumberPad.Key.ACCEPT)
+	context._dispatch_key(NumberPad.Key.DIGIT)
 	assert_eq(mail.recipient, "2")
+	context._dispatch_key(NumberPad.Key.ACCEPT)
+	assert_eq(mail.form_focus, 1, "完成输入后焦点前进")
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
 	assert_true(page.configure(AssetCatalog))
@@ -396,8 +426,12 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
+	_click(Vector2(200, 70))
+	view.present(context._paint(0.0))
+	await get_tree().process_frame
 	_click(Vector2(17, 77))
 	assert_eq(mail.recipient, "1")
+	context._dispatch_key(NumberPad.Key.ACCEPT)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
 	_click(Vector2(200, 114))
@@ -453,8 +487,10 @@ func test_mail_windows_open_in_phases_and_ignore_input_until_stable() -> void:
 		assert_eq(window.phase, 2)
 	context.advance_phases(0.15)
 	assert_eq(context.window_state, 4)
+	context._dispatch_key(TouchCode.Key.OK)
 	context._dispatch_key(UI.NUMBER_PAD_DIGIT_0 + 1)
 	assert_eq(mail.recipient, "1")
+	context._dispatch_key(TouchCode.Key.OK)
 	context._dispatch_key(Mail.FIELD_KEY_BASE + 1)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.window_state, -1)
@@ -638,13 +674,18 @@ func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	context.advance_phases(0.2)
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
+	_click(Vector2(200, 85))
+	view.present(context._paint(0.0))
+	await get_tree().process_frame
 	_click(Vector2(17, 77))
 	assert_eq(mail.recipient, "1")
+	context._dispatch_key(TouchCode.Key.BACK)
+	view.present(context._paint(0.0))
+	await get_tree().process_frame
 	_click(Vector2(200, 120))
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(mail.form_focus, 1)
 	context._dispatch_key(Mail.FIELD_KEY_BASE)
-	context._dispatch_key(TouchCode.Key.BACK)
 	_digits(mail, context, "01212345678")
 	view.present(context._paint(0.0))
 	await get_tree().process_frame
@@ -659,7 +700,7 @@ func test_form_back_region_is_hidden_during_number_input() -> void:
 				continue
 			var numeric: bool = focus == 0 or (kind == 0 and focus == 2) or (kind == 1 and focus == 1)
 			var paint := {"mail_page": Mail.Page.FORM, "mail_kind": kind,
-				"mail_form_focus": focus, "window_state": 4}
+				"mail_form_focus": focus, "mail_form_editing": numeric, "window_state": 4}
 			var layout: Dictionary = MailView.geometry()
 			var back: Rect2i = layout.form_back
 			if kind == 1:
