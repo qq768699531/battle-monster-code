@@ -246,9 +246,7 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 	BigScenes.enter_menu()
 
 
-func test_session_persists_network_defeat_before_exit() -> void:
-	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
-		"nickname": 0, "hp": 1, "sp": 1}
+func _ranked_session_store(member: Dictionary) -> FixtureStore:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
 	store.progress.monsters = [member]
@@ -261,6 +259,13 @@ func test_session_persists_network_defeat_before_exit() -> void:
 	var active := Transactions.activate(prepared.progress, 201, receipt)
 	assert_true(active.ok)
 	store.progress = active.progress
+	return store
+
+
+func test_session_persists_network_defeat_before_exit() -> void:
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 1, "sp": 1}
+	var store := _ranked_session_store(member)
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
@@ -277,16 +282,7 @@ func test_session_persists_network_defeat_before_exit() -> void:
 func test_session_keeps_active_encounter_when_result_save_fails() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0}
-	var store := FixtureStore.new()
-	store.progress = Story.initial_progress(0, 0)
-	store.progress.monsters = [member]
-	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
-		"b".repeat(32), "bob", "ranked")
-	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
-		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
-			"status": "active", "own_team": [member], "team": [member]}}
-	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var store := _ranked_session_store(member)
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var session := FixtureSession.new()
@@ -303,16 +299,7 @@ func test_session_keeps_active_encounter_when_result_save_fails() -> void:
 func test_session_persists_victory_and_rewards_together_once() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0}
-	var store := FixtureStore.new()
-	store.progress = Story.initial_progress(0, 0)
-	store.progress.monsters = [member]
-	store.progress.partyOrder = [0]
-	var prepared := Transactions.prepare(store.progress, "a".repeat(32), "01123456789",
-		"b".repeat(32), "bob", "ranked")
-	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
-		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
-			"status": "active", "own_team": [member], "team": [member]}}
-	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
+	var store := _ranked_session_store(member)
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
@@ -529,12 +516,14 @@ func test_challenge_reward_survives_full_bag_and_save_failure() -> void:
 	entry._finish_challenge_reward(0)
 	assert_true(not store.progress[Challenge.KEY].reward.claimed and \
 		entry._runtime.warning_text.contains("已保留"), "背包满时保留奖项并明确提示")
+	entry._runtime._advance_warning_queue()
 	store.progress.inventory.clear()
 	store.error = ERR_FILE_CANT_WRITE
 	entry._finish_challenge_reward(0, true)
 	assert_true(store.progress.inventory.is_empty() and not store.progress[Challenge.KEY].reward.claimed and \
 		entry._runtime.warning_text.contains("保存失败"),
 		"保存失败不能显示已获得或丢失领取机会")
+	entry._runtime._advance_warning_queue()
 	store.error = OK
 	var client := FixtureClient.new()
 	entry._local_service_client = client
@@ -583,6 +572,7 @@ func test_challenge_recovery_returns_to_menu_without_forcing_next_fight() -> voi
 		"mode": "challenge", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
 	var client := FixtureClient.new()
 	var entry := FixtureEntry.new()
+	_attach_prime_view(entry)
 	entry._save_store = store
 	entry._local_service_client = client
 	_bind_account(entry, store, client)
@@ -634,6 +624,7 @@ func test_challenge_victory_previews_next_opponent_and_allows_leaving() -> void:
 		"mode": "challenge", "phase": "result", "own_team": [member], "team": [member], "result": "win"}
 	var client := FixtureClient.new()
 	var entry := FixtureEntry.new()
+	_attach_prime_view(entry)
 	entry._save_store = store
 	entry._local_service_client = client
 	_bind_account(entry, store, client)

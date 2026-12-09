@@ -206,17 +206,20 @@ func test_mastery_species_must_match_category_order() -> void:
 	catalog.free()
 
 
-func test_invalid_ball_icon_frame_count_is_reported() -> void:
-	var catalog := _new_catalog()
-	catalog.island_rules = AssetCatalog.island_rules
-	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
-	catalog.ball_icon_frame_ids = []
-	catalog._ready()
-	assert_eq(catalog.get_startup_errors(),
-		["Ball icon list must contain one frame per monster attribute"],
-		"属性球帧表必须覆盖全部属性组")
-	assert_push_error("Ball icon list must contain one frame per monster attribute")
-	catalog.free()
+func test_invalid_ball_icon_frames_are_reported() -> void:
+	var cases := [
+		[[], "Ball icon list must contain one frame per monster attribute"],
+		[[153, 152, -1, 157, 156, 155], "Invalid ball icon frame for attribute 2: -1"],
+	]
+	for sample: Array in cases:
+		var catalog := _new_catalog()
+		catalog.island_rules = AssetCatalog.island_rules
+		catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+		catalog.ball_icon_frame_ids.assign(sample[0])
+		catalog._ready()
+		assert_eq(catalog.get_startup_errors(), [sample[1]])
+		assert_push_error(sample[1])
+		catalog.free()
 
 
 func test_missing_monster_attribute_validator_is_reported() -> void:
@@ -232,48 +235,26 @@ func test_missing_monster_attribute_validator_is_reported() -> void:
 	catalog.free()
 
 
-func test_negative_ball_icon_frame_is_reported() -> void:
-	var catalog := _new_catalog()
-	catalog.island_rules = AssetCatalog.island_rules
-	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
-	catalog.ball_icon_frame_ids = [153, 152, -1, 157, 156, 155]
-	catalog._ready()
-	assert_eq(catalog.get_startup_errors(), ["Invalid ball icon frame for attribute 2: -1"],
-		"属性球帧不能使用无图标哨兵值")
-	assert_push_error("Invalid ball icon frame for attribute 2: -1")
-	catalog.free()
-
-
 func test_ball_icon_frames_are_supplied_by_content() -> void:
 	assert_eq(AssetCatalog.ball_icon_frames(), [153, 152, 154, 157, 156, 155],
 		"保留原生属性球图标映射")
 
 
-func test_invalid_default_enhancer_count_is_reported() -> void:
-	var catalog := _new_catalog()
-	catalog.island_rules = AssetCatalog.island_rules
-	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
-	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
-	catalog.attribute_enhancer_item_indexes = []
-	catalog._ready()
-	assert_eq(catalog.get_startup_errors(),
-		["Default enhancer list must contain one item per monster attribute"],
-		"默认强化剂表必须覆盖全部属性组")
-	assert_push_error("Default enhancer list must contain one item per monster attribute")
-	catalog.free()
-
-
-func test_negative_default_enhancer_index_is_reported() -> void:
-	var catalog := _new_catalog()
-	catalog.island_rules = AssetCatalog.island_rules
-	catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
-	catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
-	catalog.attribute_enhancer_item_indexes = [25, 26, -1, 30, 28, 29]
-	catalog._ready()
-	assert_eq(catalog.get_startup_errors(), ["Invalid default enhancer item for attribute 2: -1"],
-		"默认强化剂定义号不能为负")
-	assert_push_error("Invalid default enhancer item for attribute 2: -1")
-	catalog.free()
+func test_invalid_default_enhancer_indexes_are_reported() -> void:
+	var cases := [
+		[[], "Default enhancer list must contain one item per monster attribute"],
+		[[25, 26, -1, 30, 28, 29], "Invalid default enhancer item for attribute 2: -1"],
+	]
+	for sample: Array in cases:
+		var catalog := _new_catalog()
+		catalog.island_rules = AssetCatalog.island_rules
+		catalog.mastery_species_ids = AssetCatalog.mastery_species_ids
+		catalog.ball_icon_frame_ids = AssetCatalog.ball_icon_frame_ids
+		catalog.attribute_enhancer_item_indexes.assign(sample[0])
+		catalog._ready()
+		assert_eq(catalog.get_startup_errors(), [sample[1]])
+		assert_push_error(sample[1])
+		catalog.free()
 
 
 func test_default_enhancer_item_indexes_are_supplied_by_content() -> void:

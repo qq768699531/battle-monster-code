@@ -171,46 +171,26 @@ func test_live_claim_persists_before_sending_and_before_awarding() -> void:
 	client.free()
 
 
-func test_live_unknown_response_preserves_journal_and_leaves_field() -> void:
-	var store := FixtureStore.new()
-	store.progress = Story.initial_progress(0, 2)
-	var client := FixtureClient.new()
-	var entry := _entry(store, client)
-	var field := FixtureField.new()
-	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
-	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	entry._on_local_service_response("island-box-transaction", 0, {"error": "timeout"})
-	assert_true(entry.returned_to_title)
-	assert_true(store.progress.has(Transaction.KEY))
-	assert_eq(field.completed, 0)
-	field.free()
-	entry.free()
-	client.free()
-
-
-func test_live_wrong_service_keeps_journal_for_recovery() -> void:
-	var store := FixtureStore.new()
-	store.progress = Story.initial_progress(0, 2)
-	var client := FixtureClient.new()
-	var entry := _entry(store, client)
-	var field := FixtureField.new()
-	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
-	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	entry._on_local_service_response("island-box-transaction", 409, {"error": "wrong_service"})
-	assert_true(entry.returned_to_title)
-	assert_true(store.progress.has(Transaction.KEY))
-	assert_eq(field.completed, 0)
-	field.free()
-	entry.free()
-	client.free()
+func test_live_unconfirmed_responses_keep_journal_for_recovery() -> void:
+	for response: Array in [[0, "timeout"], [409, "wrong_service"]]:
+		var store := FixtureStore.new()
+		store.progress = Story.initial_progress(0, 2)
+		var client := FixtureClient.new()
+		var entry := _entry(store, client)
+		var field := FixtureField.new()
+		entry._field = field
+		entry._current_island_id = "01123456789"
+		entry._current_island_day = 10
+		entry._current_island_service_id = "b".repeat(32)
+		entry._current_island_username = "01123456789"
+		entry._on_island_box_requested(97, Vector2i.ZERO, false)
+		entry._on_local_service_response("island-box-transaction", response[0], {"error": response[1]})
+		assert_true(entry.returned_to_title, str(response))
+		assert_true(store.progress.has(Transaction.KEY), str(response))
+		assert_eq(field.completed, 0, str(response))
+		field.free()
+		entry.free()
+		client.free()
 
 
 func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
