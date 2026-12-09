@@ -879,6 +879,14 @@ func advance_hero_motion(distance: float) -> void:
 	view.body.frame = view.body_node.frame_index()
 
 
+func hero_pushing_terrain() -> bool:
+	var view: Dictionary = _actors.get(0, {})
+	if view.is_empty():
+		return false
+	var group: FieldActor = view["group"]
+	return group.manual_pushing_terrain()
+
+
 ## 让主角当前动作从第一帧重播一次（采集两遍用）。同一条 `present()` 请求会被去重，
 ## 所以第二遍只能走 `actor_layers.replay()`。
 func restart_hero_action() -> bool:

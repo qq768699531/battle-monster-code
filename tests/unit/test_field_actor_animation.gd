@@ -18,6 +18,19 @@ class Provider extends RefCounted:
 	pass
 
 
+class ManualField extends FieldRuntime:
+	var hero: Dictionary
+
+	func _actor(_id: int) -> Dictionary:
+		return hero
+
+	func _sync_actors() -> void:
+		_actors.sync([hero], [])
+
+	func _motions_paused() -> bool:
+		return false
+
+
 func test_common_motion_accepts_scene_speeds() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
@@ -51,6 +64,47 @@ func test_common_motion_accepts_scene_speeds() -> void:
 	assert_almost_eq(speeds[0], speeds[1], 5.0, "剧情与手控相同速度应有相同位移")
 	assert_gt(speeds[2], speeds[0] * 1.4, "NPC 默认速度应高于 40 px/s")
 	assert_gt(speeds[0], speeds[3] * 1.4, "剧情 40 px/s 应高于闲置 20 px/s")
+	Engine.max_fps = previous_fps
+
+
+func test_blocked_manual_motion_keeps_walk_animation_playing() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 40)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 1000)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actor := {"id": 0, "x": 1.0, "y": 2.0, "action": 0, "direction": 32}
+	field.sync([actor], [])
+	field.set_monster_running(true)
+	var runtime := ManualField.new()
+	runtime._actors = field
+	runtime.hero = actor
+	runtime._push_walk_direction(Vector2i.RIGHT)
+	assert_ne(runtime._manual_motion_id, -1)
+	var frames: Array[int] = []
+	for frame in range(120):
+		await get_tree().process_frame
+		var pushing: bool = field.hero_pushing_terrain()
+		runtime._advance_actor_animations(1.0 / 60.0, false)
+		if pushing:
+			var displayed: int = field.snapshot()[0].body.frame
+			if not frames.has(displayed):
+				frames.append(displayed)
+	assert_gt(frames.size(), 1, "walking animation must advance while held against a wall")
+	assert_eq(actor.action, FieldActorState.Action.WALK)
+	assert_eq(actor.lastDirection, FieldActorState.Facing.RIGHT)
+	runtime._release_walk_direction(Vector2i.RIGHT)
+	assert_eq(actor.action, FieldActorState.Action.IDLE)
+	assert_eq(runtime._manual_motion_id, -1)
+	runtime.free()
 	Engine.max_fps = previous_fps
 
 

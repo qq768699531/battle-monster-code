@@ -681,7 +681,6 @@ func _advance_step(delta: float) -> void:
 			_encounter.is_empty() and narration.is_empty() and mastery.is_empty() and
 			not objects_paused)
 		_ensure_manual_motion()
-		var manual_movement := _manual_motion_id != -1
 		if not _drain_effects():
 			return
 		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
@@ -690,7 +689,7 @@ func _advance_step(delta: float) -> void:
 			_event_covered = false
 		_refresh_followers()
 		_advance_npc_idle(delta)
-		_actors.advance(delta, not objects_paused, not manual_movement)
+		_advance_actor_animations(delta, objects_paused)
 		_tick_map_harvest()
 		if not _drain_effects():
 			return
@@ -698,6 +697,12 @@ func _advance_step(delta: float) -> void:
 		_advance_wild_respawns(delta)
 		_advance_wild(delta)
 	_refresh()
+
+
+func _advance_actor_animations(delta: float, objects_paused: bool) -> void:
+	var manual_movement := _manual_motion_id != -1
+	_actors.advance(delta, not objects_paused,
+		not manual_movement or _actors.hero_pushing_terrain())
 
 
 func _advance_wild_respawns(delta: float) -> void:
