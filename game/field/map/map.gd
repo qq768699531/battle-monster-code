@@ -11,12 +11,13 @@ extends Node2D
 ## - 事件矩形在矩形内无条件放行，优先于地形标志。
 ## - 演员间不阻挡；地形碰撞与事件通行矩形共用同一张通行表。
 ## - 越界一律视为阻挡，不做回绕。
-## 地形碰撞由场景的 Collision 层提供；修改该层不会自动更新原始通行表。
+## 地形碰撞在装配时从原始通行表生成，场景不保存第二份格子分布。
 
 signal warp_entered(warp: Dictionary)
 
 const TILE_SIZE := 16.0
 const MapCollision = preload("res://game/field/map/map_collision/map_collision.gd")
+const TERRAIN_COLLISION := preload("res://game/field/map/terrain_collision.tres")
 const BLOCK_MASK := MapCollision.BLOCK_MASK
 const DIRECTION_STEP := {
 	Vector2i.LEFT: Vector2i(-1, 0),
@@ -36,15 +37,19 @@ var move_rects: Array = []
 var configured := false
 
 var _cell_flags: Array = []
-@onready var _terrain_collision: TileMapLayer = $Terrain/Collision
+var _terrain_collision: TileMapLayer
 
 
 func _ready() -> void:
 	if not configured:
 		_adopt_scene_metadata()
+	_terrain_collision = TileMapLayer.new()
+	_terrain_collision.name = "Collision"
+	_terrain_collision.visible = false
+	_terrain_collision.tile_set = TERRAIN_COLLISION
+	add_child(_terrain_collision)
 	if configured:
-		for rect: Array in move_rects:
-			_refresh_collision_rect(rect)
+		_rebuild_collision()
 
 
 ## 用 WorldResources 的地图载荷装配规则；返回是否装配成功。
@@ -57,6 +62,8 @@ func setup(payload: Dictionary) -> bool:
 		return false
 	_adopt_info(payload.info)
 	configured = true
+	if is_node_ready():
+		_rebuild_collision()
 	return true
 
 
@@ -65,6 +72,8 @@ func setup_terrain(terrain: Dictionary) -> bool:
 	if not _adopt_terrain(terrain):
 		return false
 	configured = true
+	if is_node_ready():
+		_rebuild_collision()
 	return true
 
 
@@ -163,6 +172,16 @@ func set_move_rects(rects: Array) -> void:
 
 func collision_layer() -> TileMapLayer:
 	return _terrain_collision
+
+
+## 外围一圈对应越界阻挡；事件矩形只影响地图内部。
+func _rebuild_collision() -> void:
+	_terrain_collision.clear()
+	for y in range(-1, size_tiles.y + 1):
+		for x in range(-1, size_tiles.x + 1):
+			var cell := Vector2i(x, y)
+			if terrain_blocked(cell):
+				_terrain_collision.set_cell(cell, 0, Vector2i.ZERO)
 
 
 func _refresh_collision_rect(rect: Array) -> void:
