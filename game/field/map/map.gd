@@ -11,6 +11,7 @@ extends Node2D
 ## - 事件矩形在矩形内无条件放行，优先于地形标志。
 ## - 演员间不阻挡；地形碰撞与事件通行矩形共用同一张通行表。
 ## - 越界一律视为阻挡，不做回绕。
+## 地形碰撞由场景的 Collision 层提供；修改该层不会自动更新原始通行表。
 
 signal warp_entered(warp: Dictionary)
 
@@ -41,6 +42,9 @@ var _cell_flags: Array = []
 func _ready() -> void:
 	if not configured:
 		_adopt_scene_metadata()
+	if configured:
+		for rect: Array in move_rects:
+			_refresh_collision_rect(rect)
 
 
 ## 用 WorldResources 的地图载荷装配规则；返回是否装配成功。
@@ -147,7 +151,7 @@ func npc_at(cell: Vector2i) -> Dictionary:
 func set_move_rects(rects: Array) -> void:
 	var previous := move_rects
 	move_rects = rects.duplicate(true)
-	if not is_inside_tree():
+	if not is_node_ready():
 		return
 	for rect: Array in previous:
 		if not move_rects.has(rect):

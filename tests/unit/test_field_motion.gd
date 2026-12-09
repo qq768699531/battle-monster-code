@@ -86,6 +86,70 @@ func test_target_arrival_is_exact_without_visible_backstep() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_continuous_motion_bypasses_wall_and_continues() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := TileMapLayer.new()
+	wall.tile_set = preload("res://game/field/map/terrain_collision.tres")
+	add_child_autofree(wall)
+	wall.set_cell(Vector2i(5, 2), 0, Vector2i.ZERO)
+	wall.set_cell(Vector2i(4, 1), 0, Vector2i.ZERO)
+	wall.set_cell(Vector2i(10, 5), 0, Vector2i.ZERO)
+	var actor := _actor(Vector2(24, 40))
+	var vertical := _actor(Vector2(168, 24))
+	var state := {"direction": 32, "action": 0}
+	var vertical_state := {"direction": 32, "action": 0}
+	assert_true(actor.start_continuous_motion(1, state, actor.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	assert_true(vertical.start_continuous_motion(2, vertical_state, vertical.position,
+		Vector2.DOWN, 80.0, FieldActorState.Action.WALK))
+	for frame in range(150):
+		await get_tree().process_frame
+	assert_gt(actor.position.x, 104.0, "actor must pass the obstacle")
+	assert_gt(actor.position.y, 47.0, "actor must use the unobstructed side")
+	assert_gt(vertical.position.y, 104.0, "vertical motion must also pass the obstacle")
+	assert_gt(absf(vertical.position.x - 168.0), 7.0)
+	assert_eq(state.action, FieldActorState.Action.WALK)
+	assert_eq(state.lastDirection, FieldActorState.Facing.RIGHT)
+	assert_true(actor.cancel_motion(1))
+	assert_true(vertical.cancel_motion(2))
+	Engine.max_fps = previous_fps
+
+
+func test_manual_blocked_motion_resumes_when_wall_is_removed() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 40)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 1000)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	var state := {"direction": 32, "action": 0}
+	assert_true(actor.start_continuous_motion(1, state, actor.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	for frame in range(80):
+		await get_tree().process_frame
+	assert_lt(actor.position.x, 80.0)
+	assert_true(actor.manual_pushing_terrain())
+	assert_eq(state.action, FieldActorState.Action.WALK)
+	assert_eq(state.lastDirection, FieldActorState.Facing.RIGHT)
+	wall.queue_free()
+	for frame in range(60):
+		await get_tree().process_frame
+	assert_gt(actor.position.x, 104.0)
+	assert_false(actor.manual_pushing_terrain())
+	assert_true(actor.cancel_motion(1))
+	var stopped := actor.position
+	for frame in range(10):
+		await get_tree().process_frame
+	assert_eq(actor.position, stopped)
+	Engine.max_fps = previous_fps
+
+
 func test_targeted_motion_stops_at_terrain() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
