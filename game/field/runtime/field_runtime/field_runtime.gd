@@ -584,7 +584,25 @@ func _sync_exp_bonus_hud(style: int) -> void:
 
 ## 每帧推进：先决定角色动画是否运行，再按「菜单／遇敌转场／普通对话／正常地图」分派。
 ## 返回到处保持幂等——任何分支都只影响自己的部分。
+## 原生 GameCanvas_mRun → Evt_stdRUN / Field_Basic_mRun 每帧交替推进事件和对象。
+## 长帧也必须保留这种交接：否则 Story.advance 的等待余量会执行「新移动→删除」，
+## 而新演员从未经过 _advance_motions。沿用原生帧长并在现有等待边界切片，不丢弃余量。
 func advance(delta: float) -> void:
+	if not is_finite(delta) or delta < 0:
+		return
+	if delta == 0:
+		_advance_step(0)
+		return
+	var available := delta
+	while available > 0:
+		var interval := available
+		if story != null and focused and not story.paused and story.presentation_active():
+			interval = story.time_slice(minf(available, FramePacing.NATIVE_FRAME_SECONDS))
+		_advance_step(interval)
+		available = maxf(0, available - interval)
+
+
+func _advance_step(delta: float) -> void:
 	var hud_active := not _island_box_transaction_pending \
 		and story != null and focused and is_finite(delta) and delta >= 0.0
 	_map_name_view.set_animation_active(hud_active)

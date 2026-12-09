@@ -289,6 +289,14 @@ func _schedule(steps: Array[Dictionary]) -> void:
 		_story._emit(_story._timed[0]["kind"], _story._timed[0].get("data", {}))
 
 
+## 等待边界之前必须先推进该段时间里的对象，才可执行后续摆位／移除／新目标。
+## `_remaining` 是唯一时钟；不能让宿主一次推进对象后，事件机单独吃完多个等待。
+func time_slice(delta: float) -> float:
+	if _story._pending.get("kind") == "time":
+		return minf(delta, _story._remaining)
+	return delta
+
+
 func advance(delta: float) -> void:
 	if delta < 0 or not is_finite(delta) or _story.paused or _story._disposed or false:
 		return
