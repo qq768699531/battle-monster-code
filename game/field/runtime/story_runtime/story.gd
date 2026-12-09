@@ -381,6 +381,11 @@ func stable_state() -> Dictionary:
 
 # ---- 对外门面：表现层与测试只调这一段 ----
 
+## 宿主按事件现有的等待时钟切片，不另建演员计时器。
+func time_slice(delta: float) -> float:
+	return _events.time_slice(delta)
+
+
 func advance(delta: float) -> void:
 	_events.advance(delta)
 

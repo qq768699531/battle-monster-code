@@ -1940,6 +1940,133 @@ func test_event_chain_end_cancels_delivered_and_queued_movement() -> void:
 	story.dispose()
 
 
+func _actor_timing_scene(event_id: int, map_id: int, tile: Vector2i) -> FieldRuntime:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := StorySlot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, map_id, tile)
+	store.progress.eventId = event_id
+	store.progress.monsters = [{"species": 49, "level": 10,
+		"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0,
+		"hp": 100, "sp": 100}]
+	store.progress.partyOrder = [0]
+	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
+	var field: FieldRuntime = scene.instantiate()
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	field.story._battle_returned = true
+	field.story.pump()
+	assert_true(field._drain_effects())
+	return field
+
+
+func _actor_timing_dialogue(field: FieldRuntime, cursor: int) -> bool:
+	for frame in range(1200):
+		if int(field.story.progress.cursor) == cursor and not field.dialogue.is_empty():
+			return true
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	fail_test("原事件未在有界帧数内到达对白 #%d；当前 #%d" %
+		[cursor, int(field.story.progress.cursor)])
+	return false
+
+
+func _actor_timing_close_dialogue(field: FieldRuntime, cursor: int) -> void:
+	for page in range(64):
+		if int(field.story.progress.cursor) != cursor:
+			return
+		field.confirm_dialogue()
+	fail_test("原对白 #%d 未在有界确认次数内结束" % cursor)
+
+
+## 二进制对照：evt0049/map51，#53/54/55 与 #56/57/58 是两段移动→等3帧→删除。
+## #59 则直接删除19，没有「移到主角」指令。一次长帧不能吞掉第二个演员的全部移动。
+func test_scripted_timeline_preserves_consecutive_exits() -> void:
+	var field := _actor_timing_scene(49, 51, Vector2i(37, 16))
+	if not _actor_timing_dialogue(field, 52):
+		return
+	var first: Dictionary = field.story._actor(3)
+	var second: Dictionary = field.story._actor(8)
+	var direct: Dictionary = field.story._actor(19)
+	var first_start := Vector2(first.x, first.y)
+	var second_start := Vector2(second.x, second.y)
+	var direct_start := Vector2(direct.x, direct.y)
+	_actor_timing_close_dialogue(field, 52)
+	field.advance(6 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_true(Vector2(first.x, first.y) != first_start)
+	assert_almost_eq(float(second.x), second_start.x - 0.75, 0.001,
+		"第二段移动必须实际消费3帧，不能先被删除")
+	assert_true(field.story._actor(3).is_empty() and field.story._actor(8).is_empty()
+		and field.story._actor(19).is_empty(), "只按原脚本删除，不给直接删除补移动")
+	assert_eq(Vector2(direct.x, direct.y), direct_start, "明确直接删除不添加走向主角")
+
+
+## 二进制对照：evt0021/map17 #14 直接摆放3；#26 移到(7,29)，#27等5帧，#28删除。
+## 与下一段主角移动跨界时必须交接剩余时间；细分帧与长帧的演员位置须一致。
+func test_scripted_timeline_matches_partitioned_entrance_and_exit() -> void:
+	var fine := _actor_timing_scene(21, 17, Vector2i(1, 29))
+	var coarse := _actor_timing_scene(21, 17, Vector2i(1, 29))
+	if not _actor_timing_dialogue(fine, 25) or not _actor_timing_dialogue(coarse, 25):
+		return
+	var bella: Dictionary = coarse.story._actor(3)
+	assert_eq([int(bella.x), int(bella.y)], [8, 29], "保留原脚本明确摆位")
+	_actor_timing_close_dialogue(fine, 25)
+	_actor_timing_close_dialogue(coarse, 25)
+	for frame in range(10):
+		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	coarse.advance(10 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_almost_eq(float(bella.x), 7.0, 0.001, "到原目标后才删除，不改成主角坐标")
+	assert_eq(coarse.story.progress.player, fine.story.progress.player)
+	assert_almost_eq(float(coarse.story._actor(0).y), float(fine.story._actor(0).y), 0.001,
+		"退场后的异步主角移动不能丢失剩余时间")
+
+
+## 二进制对照：evt0060/map60 #7→8→9 连续两段主角移动，等待20帧与10帧。
+## 非整帧拆分也应等价；不能只把一个 delta 限幅后丢掉其余时间。
+func test_scripted_timeline_preserves_fractional_wait_boundary() -> void:
+	var fine := _actor_timing_scene(60, 60, Vector2i(28, 2))
+	var coarse := _actor_timing_scene(60, 60, Vector2i(28, 2))
+	for frame in range(200):
+		if int(fine.story.progress.cursor) == 8:
+			break
+		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	for frame in range(200):
+		if int(coarse.story.progress.cursor) == 8:
+			break
+		coarse.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(int(coarse.story.progress.cursor), 8)
+	fine.advance(0.025)
+	coarse.advance(0.025)
+	for frame in range(24):
+		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	coarse.advance(24 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
+	assert_almost_eq(float(coarse.story._actor(0).x), float(fine.story._actor(0).x), 0.001)
+	assert_almost_eq(float(coarse.story._actor(0).y), float(fine.story._actor(0).y), 0.001)
+	assert_true(float(coarse.story._actor(0).x) > 25.0 and float(coarse.story._actor(0).x) < 28.0,
+		"第二段登场移动仍在途中，不是瞬移到终点或停在起点")
+
+
+## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件可在一次野外更新的走路阶段才触发。
+## 更新入口仍在步0时也必须切片，否则新演出会一次消费整段行走耗时。
+func test_scripted_timeline_slices_the_activation_frame() -> void:
+	var fine := _actor_timing_scene(1, 42, Vector2i(3, 17))
+	var coarse := _actor_timing_scene(1, 42, Vector2i(3, 17))
+	assert_eq(int(fine.story.progress.cursor), 0)
+	assert_eq(int(coarse.story.progress.cursor), 0)
+	fine._push_walk_direction(Vector2i.DOWN)
+	coarse._push_walk_direction(Vector2i.DOWN)
+	for frame in range(4):
+		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	coarse.advance(4 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_true(int(coarse.story.progress.cursor) > 0, "真实地图中行走进入原触发区域")
+	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
+	assert_almost_eq(coarse.story.timed_fade_alpha(), fine.story.timed_fade_alpha(), 0.001,
+		"事件刚触发的更新也不能把触发前的整段耗时交给演出")
+
+
 func test_event21_scene_drives_bella_entrance() -> void:
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
