@@ -1,6 +1,6 @@
 class_name BattleMap
 extends Node2D
-## 地图交互规则的唯一实现：通行判定、传送点、实体占位、地图组归属。
+## 地图交互规则的唯一实现：通行判定、地形碰撞、传送点、地图组归属。
 ##
 ## 具体地图不再各写一套判定：场景根节点挂本脚本，由 `setup()` 接收
 ## WorldResources 的地图载荷（id/info/terrain），之后所有格子查询都走这里。
@@ -9,7 +9,7 @@ extends Node2D
 ## 约定：
 ## - `cell_flags` 是 `cell_flags[y][x]`，低 3 位非 0 即阻挡。
 ## - 事件矩形在矩形内无条件放行，优先于地形标志。
-## - 实体（玩家以外的 actor）占格另行判定，不写进地形。
+## - 演员间不阻挡；地形碰撞与事件通行矩形共用同一张通行表。
 ## - 越界一律视为阻挡，不做回绕。
 
 signal warp_entered(warp: Dictionary)
@@ -35,6 +35,7 @@ var move_rects: Array = []
 var configured := false
 
 var _cell_flags: Array = []
+@onready var _terrain_collision: TileMapLayer = $Terrain/Collision
 
 
 func _ready() -> void:
@@ -127,23 +128,6 @@ func is_walkable(cell: Vector2i) -> bool:
 	return not terrain_blocked(cell)
 
 
-## 本格上的实体（id 0 是玩家，默认不算阻挡）；没有则返回空字典。
-func actor_at(cell: Vector2i, actors: Array, exclude_id := 0) -> Dictionary:
-	for actor: Dictionary in actors:
-		if int(actor.get("id", 0)) == int(exclude_id):
-			continue
-		if Vector2i(roundi(actor.get("x", -1.0)), roundi(actor.get("y", -1.0))) == cell:
-			return actor
-	return {}
-
-
-## 走位判定：地形 + 实体占位。`actors` 为空时只看地形。
-func can_enter(cell: Vector2i, actors: Array = []) -> bool:
-	if terrain_blocked(cell):
-		return false
-	return actor_at(cell, actors).is_empty()
-
-
 ## 目标格上的传送点；没有返回空字典。目标非法不在这里判断（由换图流程报错）。
 func warp_at(cell: Vector2i) -> Dictionary:
 	for warp: Dictionary in warps:
@@ -161,7 +145,36 @@ func npc_at(cell: Vector2i) -> Dictionary:
 
 ## 事件矩形集合由 Story 在事件开始时下发；矩形格式 [map_id, x, y, w, h]。
 func set_move_rects(rects: Array) -> void:
-	move_rects = rects
+	var previous := move_rects
+	move_rects = rects.duplicate(true)
+	if not is_inside_tree():
+		return
+	for rect: Array in previous:
+		if not move_rects.has(rect):
+			_refresh_collision_rect(rect)
+	for rect: Array in move_rects:
+		if not previous.has(rect):
+			_refresh_collision_rect(rect)
+
+
+func collision_layer() -> TileMapLayer:
+	return _terrain_collision
+
+
+func _refresh_collision_rect(rect: Array) -> void:
+	if int(rect[0]) != map_id:
+		return
+	var x0 := clampi(int(rect[1]), 0, size_tiles.x)
+	var y0 := clampi(int(rect[2]), 0, size_tiles.y)
+	var x1 := clampi(int(rect[1]) + int(rect[3]), 0, size_tiles.x)
+	var y1 := clampi(int(rect[2]) + int(rect[4]), 0, size_tiles.y)
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			var cell := Vector2i(x, y)
+			if terrain_blocked(cell):
+				_terrain_collision.set_cell(cell, 0, Vector2i.ZERO)
+			else:
+				_terrain_collision.erase_cell(cell)
 
 
 func to_world(cell: Vector2i) -> Vector2:

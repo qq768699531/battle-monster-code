@@ -713,10 +713,21 @@ func update_position(actor: Dictionary) -> void:
 	_update_position(actor)
 
 
+func nearby_actor_ids(actor_id: int) -> Variant:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		return null
+	for actor_view: Dictionary in _actors.values():
+		var actor_group: FieldActor = actor_view["group"]
+		if not actor_group.interaction_ready():
+			return null
+	var group: FieldActor = view["group"]
+	return group.nearby_actor_ids()
+
+
 func start_motion(actor_id: int, effect_id: int, start: Vector2,
-		destination: Vector2, speed_scale: float = 1.0,
-		action: int = FieldActorState.Action.SCRIPT_WALK,
-		segment_resolver: Callable = Callable()) -> bool:
+		destination: Vector2, speed_pixels_per_second: float = 0.0,
+		action: int = FieldActorState.Action.SCRIPT_WALK) -> bool:
 	var view: Dictionary = _actors.get(actor_id, {})
 	if view.is_empty():
 		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
@@ -726,8 +737,8 @@ func start_motion(actor_id: int, effect_id: int, start: Vector2,
 	if actor.is_empty():
 		push_error("通用演员移动引用的角色状态尚未同步：%d" % actor_id)
 		return false
-	if not group.start_motion(effect_id, actor, start, destination, speed_scale,
-			action, segment_resolver):
+	if not group.start_motion(effect_id, actor, start, destination, speed_pixels_per_second,
+			action):
 		return false
 	if view.has("body_request"):
 		_sync_actor_view(view, actor, _bindings)
@@ -735,8 +746,7 @@ func start_motion(actor_id: int, effect_id: int, start: Vector2,
 
 
 func start_continuous_motion(actor_id: int, effect_id: int, start: Vector2,
-		direction: Vector2, speed_scale: float, action: int,
-		segment_resolver: Callable = Callable()) -> bool:
+		direction: Vector2, speed_pixels_per_second: float, action: int) -> bool:
 	var view: Dictionary = _actors.get(actor_id, {})
 	if view.is_empty():
 		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
@@ -747,7 +757,7 @@ func start_continuous_motion(actor_id: int, effect_id: int, start: Vector2,
 		push_error("通用演员移动引用的角色状态尚未同步：%d" % actor_id)
 		return false
 	if not group.start_continuous_motion(effect_id, actor, start, direction,
-			speed_scale, action, segment_resolver):
+			speed_pixels_per_second, action):
 		return false
 	if view.has("body_request"):
 		_sync_actor_view(view, actor, _bindings)

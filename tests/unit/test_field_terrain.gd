@@ -1,0 +1,105 @@
+extends "res://tests/unit/gut_case.gd"
+
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const ACTOR_SCENE = preload("res://game/field/actors/actor/actor.tscn")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
+
+
+func _isolated_wall(map: BattleMap) -> Vector2i:
+	for y in range(1, map.size_tiles.y - 1):
+		for x in range(2, map.size_tiles.x - 2):
+			var cell := Vector2i(x, y)
+			if not map.terrain_blocked(cell):
+				continue
+			if map.terrain_blocked(cell + Vector2i.LEFT) or \
+					map.terrain_blocked(cell + Vector2i.RIGHT) or \
+					map.terrain_blocked(cell + Vector2i(-2, 0)) or \
+					map.terrain_blocked(cell + Vector2i(2, 0)):
+				continue
+			return cell
+	return Vector2i(-1, -1)
+
+
+func _collision_mismatches(map: BattleMap) -> int:
+	var mismatches := 0
+	var layer := map.collision_layer()
+	for y in range(-1, map.size_tiles.y + 1):
+		for x in range(-1, map.size_tiles.x + 1):
+			var cell := Vector2i(x, y)
+			if map.terrain_blocked(cell) != (layer.get_cell_source_id(cell) != -1):
+				mismatches += 1
+	return mismatches
+
+
+func test_all_map_collision_layers_match_terrain() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map_ids: Array = AssetCatalog.map_scene_ids()
+	var mismatches := 0
+	var checked := 0
+	for map_id: int in map_ids:
+		var scene := load(AssetCatalog.map_scene_path(map_id)) as PackedScene
+		var map := scene.instantiate() as BattleMap
+		if map == null:
+			fail_test("Map %d has no BattleMap root" % map_id)
+			continue
+		if not map.setup(resources.load_map(map_id)):
+			fail_test("Map %d rejected its terrain" % map_id)
+			map.free()
+			continue
+		add_child(map)
+		mismatches += _collision_mismatches(map)
+		checked += 1
+		map.free()
+	assert_eq(checked, map_ids.size())
+	assert_eq(mismatches, 0)
+	print("FIELD_TERRAIN maps=%d cell_mismatches=%d" % [checked, mismatches])
+
+
+func test_map17_baked_terrain_and_runtime_rects() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var world := WorldResources.new()
+	assert_true(world.initialize(AssetCatalog))
+	var map_data: Dictionary = world.load_map(17)
+	var scene := load(AssetCatalog.map_scene_path(17)) as PackedScene
+	var map := scene.instantiate() as BattleMap
+	assert_not_null(map)
+	if map == null:
+		Engine.max_fps = previous_fps
+		return
+	assert_true(map.setup(map_data))
+	add_child_autofree(map)
+	assert_eq(_collision_mismatches(map), 0)
+	var cell := _isolated_wall(map)
+	assert_ne(cell, Vector2i(-1, -1), "map17 needs a traversable test corridor")
+	if cell == Vector2i(-1, -1):
+		Engine.max_fps = previous_fps
+		return
+	var actor := ACTOR_SCENE.instantiate() as FieldActor
+	actor.position = Vector2(cell.x * 16.0 - 24.0, cell.y * 16.0 + 8.0)
+	add_child_autofree(actor)
+	actor.configure(0)
+	assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
+		Vector2.RIGHT, 40.0, FieldActorState.Action.WALK))
+	for frame in range(45):
+		await get_tree().process_frame
+	var blocked := actor.position.x
+	assert_lt(blocked, cell.x * 16.0)
+	map.set_move_rects([[17, cell.x, cell.y, 1, 1]])
+	for frame in range(60):
+		await get_tree().process_frame
+	var opened := actor.position.x
+	assert_gt(opened, cell.x * 16.0 + 16.0)
+	assert_true(actor.cancel_motion(1))
+	map.set_move_rects([])
+	assert_true(actor.start_continuous_motion(2, {"direction": 32}, actor.position,
+		Vector2.LEFT, 40.0, FieldActorState.Action.WALK))
+	for frame in range(60):
+		await get_tree().process_frame
+	var restored := actor.position.x
+	assert_gt(restored, cell.x * 16.0 + 16.0)
+	assert_true(actor.cancel_motion(2))
+	print("FIELD_TERRAIN map17 cell=%s blocked=%.3f opened=%.3f restored=%.3f" %
+		[cell, blocked, opened, restored])
+	Engine.max_fps = previous_fps

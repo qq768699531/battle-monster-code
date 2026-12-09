@@ -7,6 +7,7 @@ extends Node2D
 var last_error := ""
 var map_size_tiles := Vector2i.ZERO
 var tile_count := 0
+var _map_rules: BattleMap
 
 
 func render_map(map_data: Dictionary, asset_catalog: Node) -> bool:
@@ -29,6 +30,7 @@ func render_map(map_data: Dictionary, asset_catalog: Node) -> bool:
 			last_error = "Map rules rejected the payload: " + path
 			map_view.free()
 			return false
+		_map_rules = map_view as BattleMap
 	$Layers.add_child(map_view)
 	map_size_tiles = map_view.get_meta("map_size_tiles")
 	var terrain := map_view.get_node_or_null("Terrain")
@@ -37,12 +39,24 @@ func render_map(map_data: Dictionary, asset_catalog: Node) -> bool:
 		layers = terrain.get_children()
 	else:
 		layers = map_view.get_children()
-	for layer: TileMapLayer in layers:
-		tile_count += layer.get_used_cells().size()
+	for layer: Node in layers:
+		if _map_rules != null and layer == _map_rules.collision_layer():
+			continue
+		if layer is TileMapLayer:
+			tile_count += (layer as TileMapLayer).get_used_cells().size()
+	return true
+
+
+func set_move_rects(rects: Array) -> bool:
+	if _map_rules == null:
+		push_error("地图未绑定地形碰撞。")
+		return false
+	_map_rules.set_move_rects(rects)
 	return true
 
 
 func clear() -> void:
+	_map_rules = null
 	for child in $Layers.get_children():
 		$Layers.remove_child(child)
 		child.free()

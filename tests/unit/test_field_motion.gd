@@ -1,0 +1,281 @@
+extends "res://tests/unit/gut_case.gd"
+
+const ACTOR_SCENE = preload("res://game/field/actors/actor/actor.tscn")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
+
+
+func _actor(start: Vector2, actor_id: int = 0) -> FieldActor:
+	var actor := ACTOR_SCENE.instantiate() as FieldActor
+	actor.position = start
+	add_child_autofree(actor)
+	actor.configure(actor_id)
+	return actor
+
+
+func test_continuous_speeds_and_cancel() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var speeds := [20.0, 40.0, 120.0, 160.0]
+	var actors: Array[FieldActor] = []
+	for speed: float in speeds:
+		var actor := _actor(Vector2.ZERO)
+		assert_true(actor.start_continuous_motion(int(speed), {"direction": 32},
+			Vector2.ZERO, Vector2.RIGHT, speed, FieldActorState.Action.WALK))
+		actors.append(actor)
+	for frame in range(15):
+		await get_tree().process_frame
+	var start := []
+	var last := []
+	var still := [0, 0, 0, 0]
+	for actor: FieldActor in actors:
+		start.append(actor.position.x)
+		last.append(actor.position.x)
+	var started := Time.get_ticks_usec()
+	for frame in range(90):
+		await get_tree().process_frame
+		for index in range(actors.size()):
+			if is_equal_approx(actors[index].position.x, last[index]):
+				still[index] += 1
+			last[index] = actors[index].position.x
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var measured := []
+	for index in range(actors.size()):
+		measured.append((actors[index].position.x - float(start[index])) / elapsed)
+		assert_almost_eq(measured[index], speeds[index], 5.0)
+		assert_lt(still[index], 4)
+		assert_true(actors[index].cancel_motion(int(speeds[index])))
+		assert_eq(actors[index].constant_force, Vector2.ZERO)
+		assert_eq(actors[index].linear_velocity, Vector2.ZERO)
+	var stopped := actors[3].position
+	for frame in range(10):
+		await get_tree().process_frame
+	assert_eq(actors[3].position, stopped)
+	print("FIELD_MOTION speeds=%s stationary_frames=%s" % [measured, still])
+	Engine.max_fps = previous_fps
+
+
+func test_target_arrival_is_exact_without_visible_backstep() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var actors: Array[FieldActor] = []
+	var destinations: Array[Vector2] = []
+	var arrived := [false, false, false, false]
+	var last := []
+	var backsteps := [0.0, 0.0, 0.0, 0.0]
+	for index in range(4):
+		var start := Vector2(24, 40 + index * 32)
+		var destination := start + Vector2(80 + index, 0)
+		var actor := _actor(start)
+		actor.motion_arrived.connect(func(_id: int) -> void: arrived[index] = true)
+		assert_true(actor.start_motion(index + 1, {"direction": 32}, start, destination, 160.0))
+		actors.append(actor)
+		destinations.append(destination)
+		last.append(start.x)
+	for frame in range(50):
+		await get_tree().process_frame
+		for index in range(actors.size()):
+			backsteps[index] = maxf(backsteps[index], float(last[index]) - actors[index].position.x)
+			last[index] = actors[index].position.x
+	for index in range(actors.size()):
+		assert_true(arrived[index])
+		assert_eq(actors[index].position, destinations[index])
+		assert_eq(actors[index].linear_velocity, Vector2.ZERO)
+		assert_eq(actors[index].constant_force, Vector2.ZERO)
+		assert_lte(backsteps[index], 0.01)
+	print("FIELD_MOTION rendered_backsteps=%s" % [backsteps])
+	Engine.max_fps = previous_fps
+
+
+func test_targeted_motion_stops_at_terrain() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 40)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 80)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	var blocked := [false]
+	var arrived := [false]
+	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(160, 40), 160.0))
+	for frame in range(60):
+		await get_tree().process_frame
+	assert_true(blocked[0])
+	assert_false(arrived[0])
+	assert_lt(actor.position.x, 74.0)
+	assert_eq(actor.constant_force, Vector2.ZERO)
+	assert_eq(actor.linear_velocity, Vector2.ZERO)
+	Engine.max_fps = previous_fps
+
+
+func test_targeted_motion_slides_and_reaches_free_destination() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 80)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 60)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	var destination := Vector2(120, 120)
+	var arrived := [false]
+	var blocked := [false]
+	var largest_step := 0.0
+	var previous := actor.position
+	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
+	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, destination, 80.0))
+	for frame in range(220):
+		await get_tree().process_frame
+		largest_step = maxf(largest_step, previous.distance_to(actor.position))
+		previous = actor.position
+		if arrived[0] or blocked[0]:
+			break
+	assert_true(arrived[0], "native sliding should lead to the reachable destination")
+	assert_false(blocked[0])
+	assert_eq(actor.position, destination)
+	assert_lt(largest_step, 4.0, "arrival must not teleport across the wall")
+	assert_eq(actor.constant_force, Vector2.ZERO)
+	Engine.max_fps = previous_fps
+
+
+func test_targeted_slide_reports_unreachable_destination() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 80)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 1000)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	var blocked := [false]
+	var arrived := [false]
+	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(120, 120), 80.0))
+	for frame in range(600):
+		await get_tree().process_frame
+		if blocked[0] or arrived[0]:
+			break
+	assert_true(blocked[0], "an unreachable target must stop instead of looping")
+	assert_false(arrived[0])
+	assert_lt(actor.position.x, 74.0)
+	assert_eq(actor.constant_force, Vector2.ZERO)
+	Engine.max_fps = previous_fps
+
+
+func test_diagonal_and_short_targets_arrive_exactly() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var diagonal := _actor(Vector2(24, 40))
+	var short := _actor(Vector2(24, 200))
+	var diagonal_end := Vector2(104, 120)
+	var short_end := Vector2(25, 200)
+	var arrivals := [false, false]
+	diagonal.motion_arrived.connect(func(_id: int) -> void: arrivals[0] = true)
+	short.motion_arrived.connect(func(_id: int) -> void: arrivals[1] = true)
+	assert_true(diagonal.start_motion(1, {"direction": 32}, diagonal.position, diagonal_end, 160))
+	assert_true(short.start_motion(2, {"direction": 32}, short.position, short_end, 160))
+	for frame in range(70):
+		await get_tree().process_frame
+	assert_true(arrivals[0])
+	assert_true(arrivals[1])
+	assert_eq(diagonal.position, diagonal_end)
+	assert_eq(short.position, short_end)
+	assert_eq(diagonal.constant_force, Vector2.ZERO)
+	assert_eq(short.constant_force, Vector2.ZERO)
+	Engine.max_fps = previous_fps
+
+
+func test_actors_cross_and_interaction_area_detects_contact() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var first := _actor(Vector2(24, 40), 0)
+	var second := _actor(Vector2(104, 40), 2)
+	assert_true(first.start_continuous_motion(1, {"direction": 32}, first.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	assert_true(second.start_continuous_motion(2, {"direction": 32}, second.position,
+		Vector2.LEFT, 80.0, FieldActorState.Action.WALK))
+	var detected := false
+	for frame in range(60):
+		await get_tree().process_frame
+		detected = detected or first.nearby_actor_ids().has(2)
+	assert_true(detected)
+	assert_gt(first.position.x, second.position.x)
+	assert_true(first.cancel_motion(1))
+	assert_true(second.cancel_motion(2))
+	Engine.max_fps = previous_fps
+
+
+func test_pause_resume_keeps_configured_speed() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var actor := _actor(Vector2.ZERO)
+	assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
+		Vector2.RIGHT, 40.0, FieldActorState.Action.WALK))
+	for frame in range(20):
+		await get_tree().process_frame
+	actor.set_motion_paused(true)
+	for frame in range(3):
+		await get_tree().process_frame
+	var paused := actor.position
+	for frame in range(15):
+		await get_tree().process_frame
+	assert_eq(actor.position, paused)
+	actor.set_motion_paused(false)
+	for frame in range(45):
+		await get_tree().process_frame
+	assert_almost_eq(actor.position.x - paused.x, 30.0, 2.0)
+	assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps
+
+
+func test_native_slide_and_speed_after_wall_removal() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(88, 80)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 160)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
+		Vector2.ONE, 40.0, FieldActorState.Action.WALK))
+	for frame in range(120):
+		await get_tree().process_frame
+	var sliding := actor.position
+	assert_lt(sliding.x, 74.0)
+	assert_gt(sliding.y, 85.0)
+	wall.queue_free()
+	for frame in range(15):
+		await get_tree().process_frame
+	var start := actor.position
+	var started := Time.get_ticks_usec()
+	var last := start
+	var max_step := 0.0
+	for frame in range(60):
+		await get_tree().process_frame
+		max_step = maxf(max_step, last.distance_to(actor.position))
+		last = actor.position
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speed := start.distance_to(actor.position) / elapsed
+	print("FIELD_MOTION slide=%s recovered_speed=%.2f max_step=%.3f" %
+		[sliding, speed, max_step])
+	assert_almost_eq(speed, 40.0, 3.0)
+	assert_lt(max_step, 1.0)
+	assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps

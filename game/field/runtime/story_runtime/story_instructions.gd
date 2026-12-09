@@ -336,11 +336,14 @@ func _matches_scene_tile(position: Dictionary, tile: Variant) -> bool:
 
 func _start_actor_motion(actor: Dictionary, destination: Dictionary, follow: bool,
 		binding: Dictionary) -> void:
-	var id: int = _story._emit("move", {
+	var effect := {
 		"actor": actor,
 		"destination": destination,
 		"follow": follow,
-	})
+	}
+	if binding.has("speed_pixels_per_second"):
+		effect["speed_pixels_per_second"] = binding["speed_pixels_per_second"]
+	var id: int = _story._emit("move", effect)
 	_story._motions[id] = {
 		"actor": actor,
 		"destination": destination,
@@ -577,6 +580,7 @@ func _op_event_objects(p: Array) -> bool:
 func _op_move_rects(p: Array) -> bool:
 	if not _story._map_state._move_rect_update(p):
 		return false
+	_story._emit("map-collision", {"rects": _story.move_rects()})
 	return true
 
 

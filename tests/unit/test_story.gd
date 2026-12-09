@@ -992,15 +992,15 @@ func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
 	var story = _story(_provider([]))
 	var field := FieldRuntime.new()
 	field.story = story
-	field._world = Node2D.new()
-	field.add_child(field._world)
+	field._world_viewport = SubViewport.new()
+	add_child_autofree(field._world_viewport)
 	field._map_view = preload("res://game/field/map/map_renderer.gd").new()
 	field.add_child(field._map_view)
 	field._map_view.map_size_tiles = Vector2i(64, 64)
 	field._map_effect = Node2D.new()
-	field._world.add_child(field._map_effect)
+	field._world_viewport.add_child(field._map_effect)
 	field._actors = FieldActors.new()
-	field._world.add_child(field._actors)
+	field._world_viewport.add_child(field._actors)
 	var hero := {"id": 0, "x": 30.125, "y": 25.25,
 		"direction": FieldAction.Facing.RIGHT, "lastDirection": FieldAction.Facing.RIGHT}
 	story.progress.actors = [hero]
@@ -1019,10 +1019,10 @@ func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
 		hero.y += 0.0625
 		field._shake = Vector2(-0.25, 0.75)
 		field._position_camera(1.0 / 60.0)
-		offsets.append(field._world.position)
+		offsets.append(field._world_viewport.canvas_transform.origin)
 		expected_offsets.append(
 			(Vector2(200, 120) - field._camera.center + field._shake).round())
-		effect_offsets.append(field._world.position + field._map_effect.position)
+		effect_offsets.append(field._world_viewport.canvas_transform.origin + field._map_effect.position)
 		fractional_center = fractional_center or \
 			field._camera.center != field._camera.center.round()
 	assert_eq(offsets, expected_offsets, "移动转向与震屏共用最终取整后的地图原点")
@@ -1905,6 +1905,166 @@ func _attach_motion_actors(field: FieldRuntime, actor_ids: Array[int]) -> FieldA
 	return actors
 
 
+func test_story_motion_forwards_optional_speed() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var story = _story(_provider([]))
+	story._instructions._op_place_actor([2, 1005, 0, 0, 0])
+	var actor: Dictionary = story._actor(2)
+	var field := FieldRuntime.new()
+	field.story = story
+	var actors := _attach_motion_actors(field, [2])
+	var start := Vector2(float(actor.x), float(actor.y))
+	story._instructions._start_actor_motion(actor, {"x": start.x + 10.0, "y": start.y},
+		false, {"speed_pixels_per_second": 40.0})
+	var move: Dictionary = {}
+	for effect: Dictionary in story.take_effects():
+		if effect.get("kind") == "move":
+			move = effect
+	assert_false(move.is_empty())
+	assert_true(field._apply_move_effect(move))
+	for _frame in range(15):
+		await get_tree().process_frame
+	var measured_start := float(actor.x)
+	var started := Time.get_ticks_usec()
+	for _frame in range(45):
+		await get_tree().process_frame
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speed := (float(actor.x) - measured_start) * FieldRuntime.TILE / elapsed
+	print("MEASURE story_effect40=%.1f px/s elapsed=%.3f" % [speed, elapsed])
+	assert_gt(speed, 25.0)
+	assert_lt(speed, 45.0)
+	field._cancel_field_motion(int(move.id))
+	actors.clear()
+	field.story = null
+	field.free()
+	story.dispose()
+	Engine.max_fps = previous_fps
+
+
+func test_npc_idle_uses_its_configured_speed() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var story = _story(_provider([]))
+	story._instructions._op_place_actor([2, 1005, 0, 0, 0])
+	var actor: Dictionary = story._actor(2)
+	var field := FieldRuntime.new()
+	field.story = story
+	var actors := _attach_motion_actors(field, [2])
+	field._start_npc_idle_motion(actor, {"target": field._point(actor) + Vector2(80, 0)})
+	for frame in range(15):
+		await get_tree().process_frame
+	var start := float(actor.x)
+	var started := Time.get_ticks_usec()
+	for frame in range(45):
+		await get_tree().process_frame
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speed := (float(actor.x) - start) * FieldRuntime.TILE / elapsed
+	print("MEASURE npc_idle=%.2f px/s" % speed)
+	assert_almost_eq(speed, 20.0, 2.0)
+	field._cancel_field_motion(int(field._npc_idle[2].motion_id))
+	actors.clear()
+	field.story = null
+	field.free()
+	story.dispose()
+	Engine.max_fps = previous_fps
+
+
+func _free_horizontal_run(terrain: Dictionary) -> Vector2i:
+	for y in range(1, int(terrain.height_tiles) - 1):
+		var length := 0
+		for x in range(int(terrain.width_tiles)):
+			if (int(terrain.cell_flags[y][x]) & 7) or \
+					(int(terrain.cell_flags[y - 1][x]) & 7) or \
+					(int(terrain.cell_flags[y + 1][x]) & 7):
+				length = 0
+			else:
+				length += 1
+			if length >= 12:
+				return Vector2i(x - length + 1, y)
+	return Vector2i(-1, -1)
+
+
+func _measure_manual_speed(tile: Vector2i, running: bool) -> float:
+	var field := _actor_timing_scene(9999, 17, tile)
+	field._running = running
+	field._push_walk_direction(Vector2i.RIGHT)
+	for frame in range(15):
+		await _advance_scene_tick(field)
+	var hero := field.story._actor(0)
+	var start := float(hero.x)
+	var started := Time.get_ticks_usec()
+	for frame in range(45):
+		await _advance_scene_tick(field)
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speed := (float(hero.x) - start) * FieldRuntime.TILE / elapsed
+	field._release_walk_direction(Vector2i.RIGHT)
+	field.queue_free()
+	await get_tree().process_frame
+	return speed
+
+
+func test_manual_walk_and_run_use_scene_speeds() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(17)
+	var tile := _free_horizontal_run(map.terrain)
+	assert_ne(tile, Vector2i(-1, -1))
+	if tile == Vector2i(-1, -1):
+		Engine.max_fps = previous_fps
+		return
+	var walk: float = await _measure_manual_speed(tile, false)
+	var run: float = await _measure_manual_speed(tile, true)
+	print("MEASURE map17 manual_walk=%.2f manual_run=%.2f px/s" % [walk, run])
+	assert_almost_eq(walk, 120.0, 5.0)
+	assert_almost_eq(run, 160.0, 5.0)
+	Engine.max_fps = previous_fps
+
+
+func test_manual_speed_recovers_after_slow_story_motion() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(17)
+	var tile := _free_horizontal_run(map.terrain)
+	assert_ne(tile, Vector2i(-1, -1))
+	if tile == Vector2i(-1, -1):
+		Engine.max_fps = previous_fps
+		return
+	var field := _actor_timing_scene(9999, 17, tile)
+	var hero := field.story._actor(0)
+	var destination := {"x": float(hero.x) + 2.0, "y": float(hero.y)}
+	field.story._instructions._start_actor_motion(hero, destination, false,
+		{"speed_pixels_per_second": 20.0})
+	assert_true(field._drain_effects())
+	var arrived := false
+	for frame in range(150):
+		await _advance_scene_tick(field)
+		if field._hero_motion_id == -1:
+			arrived = true
+			break
+	assert_true(arrived)
+	assert_almost_eq(float(hero.x), float(destination.x), 0.001)
+	field._push_walk_direction(Vector2i.RIGHT)
+	for frame in range(15):
+		await _advance_scene_tick(field)
+	var start := float(hero.x)
+	var started := Time.get_ticks_usec()
+	for frame in range(45):
+		await _advance_scene_tick(field)
+	var elapsed := float(Time.get_ticks_usec() - started) / 1000000.0
+	var speed := (float(hero.x) - start) * FieldRuntime.TILE / elapsed
+	print("MEASURE post_story_manual_walk=%.2f px/s" % speed)
+	assert_almost_eq(speed, 120.0, 5.0)
+	field._release_walk_direction(Vector2i.RIGHT)
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
 func test_removing_actor_cancels_only_its_movement() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.PLACE_ACTOR, [2, 1005, 0, 0, 0]),
@@ -2127,6 +2287,8 @@ func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
 	var bella: Dictionary = {}
 	var entry_moved := false
 	var entry_start_x := -1.0
+	var entry_previous := -1.0
+	var entry_backstep := 0.0
 	for _frame in range(120):
 		await _advance_scene_tick(field)
 		bella = field.story._actor(3)
@@ -2134,6 +2296,9 @@ func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
 			continue
 		if entry_start_x < 0.0:
 			entry_start_x = float(bella.x)
+		if entry_previous >= 0.0:
+			entry_backstep = maxf(entry_backstep, (entry_previous - float(bella.x)) * 16.0)
+		entry_previous = float(bella.x)
 		if float(bella.x) > 6.0 and float(bella.x) < 8.0:
 			entry_moved = true
 		if float(bella.x) >= 8.0:
@@ -2144,7 +2309,9 @@ func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
 	assert_true(entry_start_x >= 6.0 and entry_start_x < 8.0,
 		"贝拉从主角当前位置开始，不直接闪现至终点")
 	assert_almost_eq(float(bella.y), 29.0, 0.001)
-	assert_true(entry_moved, "贝拉由公共 AnimationPlayer 从主角位置移向摆位终点")
+	assert_true(entry_moved, "贝拉由公共移动从主角位置移向摆位终点")
+	assert_lte(entry_backstep, 0.01, "真实演出到达时不能出现向后闪跳")
+	print("EVENT21 rendered_entry_backstep_px=%.4f" % entry_backstep)
 	assert_almost_eq(float(bella.x), 8.0, 0.001)
 	for frame in range(5):
 		await _advance_scene_tick(field)
