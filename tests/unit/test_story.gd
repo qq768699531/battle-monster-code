@@ -9,6 +9,7 @@ const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
@@ -28,6 +29,13 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
+
+
+func _complete_scene_timeline(story: StoryRuntime) -> void:
+	if story._pending.get("kind") != "timeline":
+		return
+	story.complete_scene_segment(int(story._pending.get("id", -1)))
+
 
 class NoticeStack extends Control:
 	var messages: Array[String] = []
@@ -1596,7 +1604,7 @@ func test_event_camera_modes() -> void:
 	for effect: Dictionary in pan.take_effects():
 		if effect.kind == "camera-pan":
 			pan_id = int(effect.id)
-	pan.advance(1.0)
+	pan.pump()
 	assert_eq([pan_id > 0, pan._pending.get("kind"), pan.progress["quest"]], [true, "camera", 0],
 		"模式 2：停在镜头等待，时间推进也不放行，后续指令仍未执行")
 	assert_true(pan.complete_camera(pan_id) and pan.progress["quest"] == 9,
@@ -1684,12 +1692,12 @@ func test_wait_animations_gate() -> void:
 	assert_true(move_id >= 0 and int(story.progress["quest"]) == 0,
 		"角色还有移动动作时 opcode 16 不放行")
 	assert_true(story.complete_effect(move_id), "移动到位后动作清成待机")
-	story.advance(0.0)
+	story.pump()
 	assert_eq(int(story.progress["quest"]), 9, "对象动作清零后放行到下一条记录")
 
 	var emotive = _story(_provider([_record(Story.Op.EMOTION, [0, 7, 1, 0, 0]),
 		_record(Story.Op.WAIT_ANIMATIONS), _record(21, [11, 0, 0, 0, 0])]))
-	emotive.advance(0.0)
+	emotive.pump()
 	assert_eq([int(emotive.progress["quest"]), emotive.progress["actors"][0].emotion], [11, 7],
 		"挂着表情不算「在播」：opcode 16 照常放行")
 
@@ -1799,21 +1807,22 @@ func test_starter_select_recycles_prologue_monsters() -> void:
 		"同一条剧情里的 Op.INIT_PARAMETERS（Param_stdInit(0, 1, 99)）把角色状态与公会码回到初始")
 
 
-## `Object_objARRIVE`（`Evt_stdPROC` case 9）：斜向走位先按 x／y 增量各调一次
-## `Object_objDIRECT`，再按主轴把非主轴换成**本次移动**的方向。NPC 的行走帧组与镜像
-## 都读复合 flags，所以「面向左、向右上走」必须是 RIGHT|UP，而不是原来的 LEFT|DOWN。
-func test_scripted_diagonal_walk_uses_the_new_direction() -> void:
-	var provider := FixtureProvider.new()
-	provider.events[0] = {"records": [
-		_record(0),
-		_record(Story.Op.PLACE_ACTOR, [2, 1005, 0, 0, 0]),
-		_record(Story.Op.MOVE_ACTOR, [2, 1204, 0, 0, 0])]}
-	var story = _story(provider)
-	var actor: Dictionary = story._actor(2)
+## 公共演员移动组件按起终点选择斜向行走帧组与镜像方向，不依赖剧情层朝向预写。
+func test_common_actor_motion_selects_diagonal_direction() -> void:
+	var actor := {"id": 2, "x": 10.0, "y": 5.0, "direction": 0,
+		"lastDirection": 0, "action": FieldActorState.Action.IDLE}
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	var view: Dictionary = actors._actor_view(2)
+	view["actor"] = actor
+	actors.update_position(actor)
+	var destination := FieldRuntime._point({"x": 12.0, "y": 4.0})
+	assert_true(actors.start_motion(2, 1, actors._actor_foot(actor), destination))
 	assert_eq([int(actor["direction"]), int(actor["lastDirection"]), int(actor["action"])],
 		[FieldAction.Facing.RIGHT | FieldAction.Facing.UP, FieldAction.Facing.RIGHT,
 			FieldAction.Hero.SCRIPT_WALK],
-		"向右上斜走：x 写 RIGHT、y 写 UP，主轴 RIGHT，纵向位留在 flags 里")
+		"向右上走时由公共组件选 RIGHT|UP，主轴 RIGHT")
 	var art: Dictionary = FieldActors.field_artwork(actor,
 		[{"record_index": 2, "field_sprite_id": 6}])
 	assert_eq([int(art.get("action", -1)), int(art.get("direction", -1))], [3, 1],
@@ -1833,10 +1842,10 @@ func test_dialogue_interrupting_hero_walk_commits_an_integer_tile() -> void:
 	var dialogue_id: int = story._pending.id
 	assert_true(story.stable_state().is_empty(), "对话仍在等待时不能交出存档快照")
 	assert_true(story.complete_effect(dialogue_id))
-	assert_true(story.stable_state().is_empty(), "转向后仍须让表现层取消旧走位")
+	assert_false(story.stable_state().is_empty(), "后续摆位显式中断旧走位后可保存")
 	assert_eq([hero.x, hero.y, hero.action],
 		[16.0, 6.99999761581421, FieldAction.Hero.IDLE], "转向保留实际位置，不拉回目标格")
-	assert_true(story.cancel_move(motion_id))
+	assert_false(story._motions.has(motion_id), "后续摆位显式中断旧移动")
 	var snapshot: Dictionary = story.stable_state()
 	assert_eq(snapshot.player, {"x": 16, "y": 6})
 	assert_true(Story.validate_progress(snapshot, 0), "首个稳定快照必须可存，不等下一次手动跨格")
@@ -1863,6 +1872,7 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 		"保留的是后一条记录的终点")
 	var field := FieldRuntime.new()
 	field.story = story
+	var actors := _attach_motion_actors(field, [2])
 	var moves: Array[Dictionary] = []
 	for effect: Dictionary in story.take_effects():
 		if effect.kind in ["move", "move-cancel", "move-camera"]:
@@ -1871,9 +1881,28 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	assert_true(field._drain_effects())
 	assert_eq(field._camera.actor_id, 2, "旧移动的镜头跟随仍按原顺序生效")
 	assert_eq(field._motions.keys(), [int(moves[-1].id)], "表现层只执行最新目标")
+	actors.clear()
 	field.story = null
 	field.free()
 	story.dispose()
+
+
+func _attach_motion_actors(field: FieldRuntime, actor_ids: Array[int]) -> FieldActors:
+	var actors := FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	field._actors = actors
+	actors.motion_arrived.connect(field._on_actor_motion_arrived)
+	actors.motion_position_changed.connect(field._on_actor_motion_position_changed)
+	actors.motion_cancelled.connect(field._on_actor_motion_cancelled)
+	for actor_id: int in actor_ids:
+		var actor: Dictionary = field._actor(actor_id)
+		if actor.is_empty():
+			continue
+		var view: Dictionary = actors._actor_view(actor_id)
+		view["actor"] = actor
+		actors.update_position(actor)
+	return actors
 
 
 func test_removing_actor_cancels_only_its_movement() -> void:
@@ -1887,6 +1916,7 @@ func test_removing_actor_cancels_only_its_movement() -> void:
 	assert_eq(int(story._motions.values()[0].actor.id), 3, "其他演员的移动不能被取消")
 	var field := FieldRuntime.new()
 	field.story = story
+	var actors := _attach_motion_actors(field, [3])
 	var moves: Array[Dictionary] = []
 	for effect: Dictionary in story.take_effects():
 		if effect.kind in ["move", "move-cancel", "move-camera"]:
@@ -1895,9 +1925,17 @@ func test_removing_actor_cancels_only_its_movement() -> void:
 	assert_true(field._drain_effects())
 	assert_eq(field._motions.keys(), story._motions.keys(), "只保留其他演员的移动")
 	assert_true(story.remove_actor(3))
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "move-cancel":
+			field._cancel_field_motion(int(effect.motion_id))
+	actors.remove(3)
+	assert_true(field._motions.is_empty())
 	story._instructions._op_place_actor([3, 1105, 0, 0, 0])
-	field._advance_motions(0.05)
-	assert_true(field._motions.is_empty(), "重建同编号演员不能继承已删除对象的移动")
+	var rebuilt_view: Dictionary = actors._actor_view(3)
+	rebuilt_view["actor"] = field._actor(3)
+	actors.update_position(field._actor(3))
+	assert_true(field._motions.is_empty())
+	actors.clear()
 	field.story = null
 	field.free()
 	story.dispose()
@@ -1924,10 +1962,13 @@ func test_event_chain_end_cancels_delivered_and_queued_movement() -> void:
 	field.story = story
 	story._instructions._op_place_actor([2, 1005, 0, 0, 0])
 	story._instructions._op_move_actor([2, 1205, 0, 0, 0])
+	var actors := _attach_motion_actors(field, [2])
 	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
 		return effect.kind in ["move", "move-cancel", "move-camera"])
 	assert_true(field._drain_effects())
 	story._instructions._op_place_actor([3, 1105, 0, 0, 0])
+	actors._actor_view(3)
+	actors.update_position(field._actor(3))
 	story._instructions._op_move_actor([3, 1305, 0, 0, 0])
 	story._events._end_chain(999)
 	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
@@ -1935,6 +1976,7 @@ func test_event_chain_end_cancels_delivered_and_queued_movement() -> void:
 	assert_true(field._drain_effects())
 	assert_true(story._motions.is_empty())
 	assert_true(field._motions.is_empty(), "事件链结束须撤销已交付和待交付的移动")
+	actors.clear()
 	field.story = null
 	field.free()
 	story.dispose()
@@ -1967,10 +2009,15 @@ func _actor_timing_dialogue(field: FieldRuntime, cursor: int) -> bool:
 			return true
 		if not field.dialogue.is_empty():
 			field.confirm_dialogue()
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		await _advance_scene_tick(field)
 	fail_test("原事件未在有界帧数内到达对白 #%d；当前 #%d" %
 		[cursor, int(field.story.progress.cursor)])
 	return false
+
+
+func _advance_scene_tick(field: FieldRuntime) -> void:
+	field.advance(get_process_delta_time())
+	await get_tree().process_frame
 
 
 func _actor_timing_close_dialogue(field: FieldRuntime, cursor: int) -> void:
@@ -1982,10 +2029,11 @@ func _actor_timing_close_dialogue(field: FieldRuntime, cursor: int) -> void:
 
 
 ## 二进制对照：evt0049/map51，#53/54/55 与 #56/57/58 是两段移动→等3帧→删除。
-## #59 则直接删除19，没有「移到主角」指令。一次长帧不能吞掉第二个演员的全部移动。
-func test_scripted_timeline_preserves_consecutive_exits() -> void:
+## #59 则直接删除19，没有「移到主角」指令。移动动画与事件等待并行推进。
+func test_nonblocking_actor_motions_run_concurrently_with_script_waits() -> void:
 	var field := _actor_timing_scene(49, 51, Vector2i(37, 16))
-	if not _actor_timing_dialogue(field, 52):
+	var reached_dialogue: bool = await _actor_timing_dialogue(field, 52)
+	if not reached_dialogue:
 		return
 	var first: Dictionary = field.story._actor(3)
 	var second: Dictionary = field.story._actor(8)
@@ -1994,141 +2042,145 @@ func test_scripted_timeline_preserves_consecutive_exits() -> void:
 	var second_start := Vector2(second.x, second.y)
 	var direct_start := Vector2(direct.x, direct.y)
 	_actor_timing_close_dialogue(field, 52)
-	field.advance(6 * FramePacing.NATIVE_FRAME_SECONDS)
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if field.story._actor(3).is_empty() and field.story._actor(8).is_empty():
+			break
 	assert_true(Vector2(first.x, first.y) != first_start)
-	assert_almost_eq(float(second.x), second_start.x - 0.75, 0.001,
-		"第二段移动必须实际消费3帧，不能先被删除")
+	assert_true(float(second.x) < second_start.x,
+		"场景等待与第二段移动并行，删除前必须实际推进")
 	assert_true(field.story._actor(3).is_empty() and field.story._actor(8).is_empty()
 		and field.story._actor(19).is_empty(), "只按原脚本删除，不给直接删除补移动")
 	assert_eq(Vector2(direct.x, direct.y), direct_start, "明确直接删除不添加走向主角")
 
 
-## 二进制对照：evt0021/map17 #14 直接摆放3；#26 移到(7,29)，#27等5帧，#28删除。
-## 与下一段主角移动跨界时必须交接剩余时间；细分帧与长帧的演员位置须一致。
-func test_scripted_timeline_matches_partitioned_entrance_and_exit() -> void:
-	var fine := _actor_timing_scene(21, 17, Vector2i(1, 29))
-	var coarse := _actor_timing_scene(21, 17, Vector2i(1, 29))
-	if not _actor_timing_dialogue(fine, 25) or not _actor_timing_dialogue(coarse, 25):
+## evt0021/map17 #26 移动、#27 等待、#28 删除；等待仅由显式到达依赖阻塞。
+func test_map17_bella_exit_motion_waits_before_removal() -> void:
+	var field := _actor_timing_scene(21, 17, Vector2i(1, 29))
+	var reached_dialogue: bool = await _actor_timing_dialogue(field, 25)
+	if not reached_dialogue:
 		return
-	var bella: Dictionary = coarse.story._actor(3)
-	assert_eq([int(bella.x), int(bella.y)], [8, 29], "保留原脚本明确摆位")
-	_actor_timing_close_dialogue(fine, 25)
-	_actor_timing_close_dialogue(coarse, 25)
-	for frame in range(10):
-		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	coarse.advance(10 * FramePacing.NATIVE_FRAME_SECONDS)
-	assert_almost_eq(float(bella.x), 7.0, 0.001, "到原目标后才删除，不改成主角坐标")
-	assert_eq(coarse.story.progress.player, fine.story.progress.player)
-	assert_almost_eq(float(coarse.story._actor(0).y), float(fine.story._actor(0).y), 0.001,
-		"退场后的异步主角移动不能丢失剩余时间")
-
-
-## 二进制对照：evt0060/map60 #7→8→9 连续两段主角移动，等待20帧与10帧。
-## 非整帧拆分也应等价；不能只把一个 delta 限幅后丢掉其余时间。
-func test_scripted_timeline_preserves_fractional_wait_boundary() -> void:
-	var fine := _actor_timing_scene(60, 60, Vector2i(28, 2))
-	var coarse := _actor_timing_scene(60, 60, Vector2i(28, 2))
-	for frame in range(200):
-		if int(fine.story.progress.cursor) == 8:
+	var bella: Dictionary = field.story._actor(3)
+	_actor_timing_close_dialogue(field, 25)
+	assert_eq(field.story._pending.get("kind", ""), "motion")
+	assert_false(bella.is_empty(), "移动到达前演员仍在对象池中")
+	assert_almost_eq(float(bella.x), 8.0, 0.001, "脚本不先瞬移演员")
+	var moved := false
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if not field.story._actor(3).is_empty() and float(bella.x) < 8.0:
+			moved = true
+		if field.story._actor(3).is_empty():
 			break
-		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	for frame in range(200):
-		if int(coarse.story.progress.cursor) == 8:
-			break
-		coarse.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	assert_eq(int(coarse.story.progress.cursor), 8)
-	fine.advance(0.025)
-	coarse.advance(0.025)
-	for frame in range(24):
-		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	coarse.advance(24 * FramePacing.NATIVE_FRAME_SECONDS)
-	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
-	assert_almost_eq(float(coarse.story._actor(0).x), float(fine.story._actor(0).x), 0.001)
-	assert_almost_eq(float(coarse.story._actor(0).y), float(fine.story._actor(0).y), 0.001)
-	assert_true(float(coarse.story._actor(0).x) > 25.0 and float(coarse.story._actor(0).x) < 28.0,
-		"第二段登场移动仍在途中，不是瞬移到终点或停在起点")
+	assert_true(moved, "通用演员场景动画从起点推进到终点")
+	assert_almost_eq(float(bella.x), 7.0, 0.001, "按原脚本目标完成移动")
+	assert_true(field.story._actor(3).is_empty(), "移动与场景等待结束后才执行原删除记录")
 
 
-## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件可在一次野外更新的走路阶段才触发。
-## 更新入口仍在步0时也必须切片，否则新演出会一次消费整段行走耗时。
-func test_scripted_timeline_slices_the_activation_frame() -> void:
+## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件轮先检查区域，再推进当轮行走。
+func test_walk_trigger_checks_before_object_update() -> void:
 	var fine := _actor_timing_scene(1, 42, Vector2i(3, 17))
 	var coarse := _actor_timing_scene(1, 42, Vector2i(3, 17))
 	assert_eq(int(fine.story.progress.cursor), 0)
 	assert_eq(int(coarse.story.progress.cursor), 0)
 	fine._push_walk_direction(Vector2i.DOWN)
 	coarse._push_walk_direction(Vector2i.DOWN)
-	for frame in range(4):
+	for frame in range(3):
 		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	coarse.advance(4 * FramePacing.NATIVE_FRAME_SECONDS)
-	assert_true(int(coarse.story.progress.cursor) > 0, "真实地图中行走进入原触发区域")
+		assert_eq(int(fine.story.progress.cursor), 0,
+			"事件轮次应先于对象移动；frame=%d player=%s" %
+			[frame + 1, str(fine.story.progress.player)])
+	coarse.advance(3 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(int(fine.story.progress.cursor), 0, "第三次对象推进进入区域后，事件在下一轮才检测")
+	assert_eq(int(coarse.story.progress.cursor), 0)
+	fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	coarse.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_true(int(coarse.story.progress.cursor) > 0, "真实地图触发条件在下一事件轮次成立")
 	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
-	assert_almost_eq(coarse.story.timed_fade_alpha(), fine.story.timed_fade_alpha(), 0.001,
-		"事件刚触发的更新也不能把触发前的整段耗时交给演出")
+	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
+	assert_eq(coarse.story._pending.get("kind"), fine.story._pending.get("kind"))
 
 
-func test_event21_scene_drives_bella_entrance() -> void:
-	var resources := WorldResources.new()
-	assert_true(resources.initialize(AssetCatalog))
-	var store := StorySlot.new()
-	store.progress = Story.initial_progress(0, 2)
-	Story.place_hero(store.progress, 17, Vector2i(1, 29))
-	store.progress.eventId = 21
-	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
-	var field: FieldRuntime = scene.instantiate()
-	add_child_autofree(field)
-	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
-	var found := false
+func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
+	var field := _actor_timing_scene(21, 17, Vector2i(1, 29))
+	var waiting_for_entry := false
 	for frame in range(120):
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		await _advance_scene_tick(field)
 		if int(field.story.progress.cursor) == 13:
-			found = true
+			waiting_for_entry = true
 			break
-	assert_true(found, "真实地图事件须进入主角移动后的 16 帧等待")
-	if found:
-		for frame in range(15):
-			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
-		assert_true(field.story._actor(3).is_empty(), "贝拉尚未被原事件放置")
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		var bella: Dictionary = field.story._actor(3)
-		assert_false(bella.is_empty())
-		if not bella.is_empty():
-			var screen_position: Vector2 = field._world.position + field._point(bella)
-			assert_true(Rect2(Vector2.ZERO, Vector2(400, 240)).has_point(screen_position),
-				"事件首次摆位在本项目当前镜头内")
-		var dialogue_open := false
-		for frame in range(120):
-			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-			if int(field.story.progress.cursor) == 20 and not field.dialogue.is_empty():
-				dialogue_open = true
-				break
-		assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
-		if dialogue_open:
-			_assert_bella_walk(field, bella)
+	assert_true(waiting_for_entry, "真实地图事件须进入主角移动后的 16 帧等待")
+	if not waiting_for_entry:
+		return
+	for frame in range(45):
+		await _advance_scene_tick(field)
+	assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
+	assert_true(field.story._actor(3).is_empty(), "出场移动开始前贝拉尚未放置")
+	var entry_motion_started := false
+	for frame in range(120):
+		await _advance_scene_tick(field)
+		if field.story._pending.get("kind", "") == "motion":
+			entry_motion_started = true
+			break
+	assert_true(entry_motion_started, "16 帧场景等待完成后执行贝拉入场摆位")
+	assert_eq(field.story._pending.get("kind", ""), "motion",
+		"贝拉的摆位指令须等待公共演员移动到达")
+	var bella: Dictionary = field.story._actor(3)
+	assert_false(bella.is_empty())
+	if bella.is_empty():
+		return
+	assert_almost_eq(float(bella.x), 6.0, 0.001, "贝拉从主角当前位置开始")
+	assert_almost_eq(float(bella.y), 29.0, 0.001)
+	var entry_moved := false
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if float(bella.x) > 6.0 and float(bella.x) < 8.0:
+			entry_moved = true
+		if float(bella.x) >= 8.0:
+			break
+	assert_true(entry_moved, "贝拉由公共 AnimationPlayer 从主角位置移向摆位终点")
+	assert_almost_eq(float(bella.x), 8.0, 0.001)
+	for frame in range(5):
+		await _advance_scene_tick(field)
+	var dialogue_open := false
+	for frame in range(120):
+		if int(field.story.progress.cursor) == 20 and not field.dialogue.is_empty():
+			dialogue_open = true
+			break
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		await _advance_scene_tick(field)
+	assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
+	if dialogue_open:
+		await _assert_bella_walk(field, bella)
 
 
 func _assert_bella_walk(field: FieldRuntime, bella: Dictionary) -> void:
 	var stationary := Vector2(float(bella.x), float(bella.y))
 	for frame in range(20):
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
+		await _advance_scene_tick(field)
 	assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
-	var scripted_walk := false
+	var scene_walk := false
 	for frame in range(240):
 		if not field.dialogue.is_empty():
 			field.confirm_dialogue()
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		if int(field.story.progress.cursor) == 27 and float(bella.x) < stationary.x:
-			scripted_walk = true
+		await _advance_scene_tick(field)
+		if field.story._pending.get("kind", "") == "motion":
+			scene_walk = true
 			break
-	assert_true(scripted_walk, "对白结束后原事件驱动贝拉向左行走")
-	if scripted_walk:
-		for frame in range(3):
-			field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		assert_almost_eq(float(bella.x), 7.0, 0.001, "NPC 四帧走完一格")
-		assert_false(field.story._actor(3).is_empty())
-		field.advance(FramePacing.NATIVE_FRAME_SECONDS)
-		assert_true(field.story._actor(3).is_empty(), "原事件第 5 帧才删除贝拉")
+	assert_true(scene_walk, "对白结束后事件等待公共演员移动")
+	if not scene_walk:
+		return
+	var moved := false
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if not field.story._actor(3).is_empty() and float(bella.x) < stationary.x:
+			moved = true
+		if field.story._actor(3).is_empty():
+			break
+	assert_true(moved, "贝拉由公共演员场景动画移动，不是脚本按 delta 插值")
+	assert_almost_eq(float(bella.x), 7.0, 0.001)
+	assert_true(field.story._actor(3).is_empty(), "原事件删除记录在移动完成后执行")
 
 
 ## `Evt_stdPROC` case 0xA（`:264-274`）与 `Object_procNEXT`：`p[2]` 原样写进
@@ -2151,7 +2203,7 @@ func test_actor_animation_plays_once() -> void:
 		int(story.progress["cursor"])],
 		[Story.SCRIPTED_ANIMATION_FIRST + 14, Story.AnimationEndMode.HOLD_LAST_FRAME, 3],
 		"一次性偷袭动作只设一次、按停末帧档写进对象，步号只推进到等待记录")
-	story.advance(1.0)
+	_complete_scene_timeline(story)
 	clown = story._actor(6)
 	assert_eq([int(clown["action"]), int(clown["animationEndMode"]), int(story.progress["quest"])],
 		[Story.SCRIPTED_ANIMATION_FIRST, Story.AnimationEndMode.RESTART, 4],
@@ -2180,23 +2232,21 @@ func test_event33_clown_ambush_plays_once() -> void:
 		int(story.progress["cursor"])],
 		[Story.SCRIPTED_ANIMATION_FIRST + 14, Story.AnimationEndMode.CALLBACK_OR_RESTART, 3],
 		"33#35 的偷袭按重播档写入对象，随后停在 3 帧的等待记录")
-	for _frame in 3:
-		story.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	_complete_scene_timeline(story)
 	clown = story._actor(6)
 	assert_eq([int(clown.get("action", -1)), clown.has("animationEndMode"),
 		int(story.progress["quest"])],
 		[FieldAction.Hero.IDLE, false, 4],
 		"33#37 的放置记录在 3 帧后把动作写回待机")
 	assert_eq(story.trace.count("evt0#2:10"), 1, "偷袭动作记录只执行一次")
-	story.advance(1.0)
+	story.pump()
 	assert_eq([int(story._actor(6).get("action", -1)), story.trace.count("evt0#2:10")],
 		[FieldAction.Hero.IDLE, 1], "后续推进不会再回到偷袭动作（小丑只播一次）")
 
 
 ## opcode 3 的两条子模式按原生绘制语义落地（见 `wiki\event\event-chain-audit.md`
 ## 「动作／特效播放语义」）：
-## * 子模式 3 的闪光是 `Evt_stdPAINT2:70-81` 的加色递减（`300 - 60 * 帧号`，6 帧），
-##   末帧加色 0 等于不画，所以任何一帧都不该把画面压成黑色；
+## * 子模式 3 的闪光是 `Evt_stdPAINT2:70-81` 的加色递减，由场景轨道承载；
 ## * 子模式 6 只写 `EvtData+0x11`（`Evt_stdPROC:120-124`；`Evt_stdPAINT2:88-92` 读到 1 才
 ##   `Evt_chtDESTROY()`），是销毁原版对话窗的旗标，不是全屏黑遮罩。
 func test_screen_effect_playback() -> void:
@@ -2205,49 +2255,54 @@ func test_screen_effect_playback() -> void:
 		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.CHT_DESTROY, 0, 1, 0, 0]),
 		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.CHT_DESTROY, 0, 0, 0, 0]),
 		_record(21, [5, 0, 0, 0, 0])]))
-	story.advance(1.0)
-	var alphas: Array = []
+	var timeline: Dictionary = {}
 	var covers := 0
 	for effect: Dictionary in story.take_effects():
-		if effect.kind == "fade":
-			alphas.append(float(effect.alpha))
-			assert_eq(int(effect.color), 0xffffff, "闪光按加色白光画，不混黑")
+		if effect.kind == "timeline":
+			timeline = effect
 		elif effect.kind == "cover" and bool(effect.get("enabled", false)):
 			covers += 1
-	assert_eq(alphas.size(), Story.FLASH_FRAMES, "闪光正好 6 帧（`step_count > 5`）")
-	assert_true(float(alphas[0]) == 1.0 and float(alphas[-1]) == 0.0 and
-		float(alphas[1]) > float(alphas[-2]), "闪光从最亮单调收到全透明")
+	assert_eq(timeline.animation, &"flash", "闪光通过场景时间轴表现")
+	assert_eq(timeline.data, {"kind": "flash", "color": 0xffffff,
+		"start_alpha": 1.0}, "闪光绑定白色加色曲线")
 	assert_eq(covers, 0, "子模式 6 不产出全屏遮罩")
-	assert_eq(int(story.progress["quest"]), 5, "两条子模式 6 记录都立即推进到下一条")
+	assert_eq(int(story.progress["quest"]), 0, "场景片段完成前后续记录仍阻塞")
+	assert_true(story.complete_scene_segment(int(timeline.id)))
+	assert_eq(int(story.progress["quest"]), 5, "时间轴完成后子模式 6 记录正常推进")
 
 
-func test_flash_interpolation_uses_story_time() -> void:
+func test_flash_waits_for_scene_completion_and_pauses_with_story() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.FLASH, 0, 0, 0, 0]),
 		_record(Story.Op.SET_QUEST, [5, 0, 0, 0, 0])]))
-	story.advance(0.025)
-	assert_almost_eq(story.timed_fade_alpha(), 0.9, 0.001)
+	var timeline: Dictionary = {}
+	for effect: Dictionary in story.take_effects():
+		if effect.get("kind") == "timeline":
+			timeline = effect
+	assert_eq(timeline.animation, &"flash")
 	story.paused = true
-	story.advance(0.1)
-	assert_almost_eq(story.timed_fade_alpha(), 0.9, 0.001, "暂停时插值不推进")
+	story.pump()
+	assert_true(story.take_effects().is_empty(), "暂停时不推进剧情帧")
+	assert_eq(int(story.progress["quest"]), 0)
 	story.paused = false
-	story.advance(0.1)
-	assert_almost_eq(story.timed_fade_alpha(), 0.5, 0.001, "跨越多个采样点后仍使用剩余时间")
-	story.advance(1.0)
-	assert_eq(story.timed_fade_alpha(), -1.0)
-	assert_eq(int(story.progress["quest"]), 5, "淡出完成后事件正常推进")
+	assert_true(story.complete_scene_segment(int(timeline.id)))
+	assert_eq(int(story.progress["quest"]), 5, "动画完成信号后事件正常推进")
 
 
-## `Evt_stdPROC:306-325`：`WAIT` 的 `p[0]` 是帧数，一帧 = 原生默认 50 ms
-## （`EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → `EFC_thrSLEEP(50)`，见 `wiki\ui\frame-pacing.md`）。
-func test_wait_counts_native_frames() -> void:
+## `Evt_stdPROC:306-325`：`WAIT` 的 `p[0]` 是帧数；原生 50 ms 帧时长由对应场景片段承载。
+func test_wait_gates_until_scene_timeline_completion() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.WAIT, [4, 0, 0, 0, 0]),
 		_record(Story.Op.SET_QUEST, [7, 0, 0, 0, 0])]))
-	story.advance(0.19)
-	assert_eq(int(story.progress["quest"]), 0, "4 帧的等待在 0.19 s 时还没走完（一帧 0.05 s）")
-	story.advance(0.02)
-	assert_eq(int(story.progress["quest"]), 7, "超过 0.2 s 后等待结束并推进到下一条")
+	var timeline: Dictionary = {}
+	for effect: Dictionary in story.take_effects():
+		if effect.get("kind") == "timeline":
+			timeline = effect
+	assert_eq(timeline.animation, &"wait_frames_004")
+	story.pump()
+	assert_eq(int(story.progress["quest"]), 0, "场景等待完成前后续记录仍阻塞")
+	assert_true(story.complete_scene_segment(int(timeline.id)))
+	assert_eq(int(story.progress["quest"]), 7, "动画完成信号后事件正常推进")
 
 
 ## opcode 22（`Evt_stdPROC:465`）把参数整字节写进 `EvtData+0x28` 后立即推进下一条；
@@ -2264,7 +2319,7 @@ func test_pause_objects() -> void:
 	assert_eq([paused_flags, story.objects_paused(), int(story.progress["quest"])],
 		[[true], true, 0],
 		"参数 1 写暂停位：事件还在执行记录（等 16 帧），对象池整轮不推进")
-	story.advance(2.0)
+	_complete_scene_timeline(story)
 	assert_eq([story.objects_paused(), int(story.progress["quest"])], [false, 7],
 		"链尾等到后继触发器（cursor 回到 0）后不再冻结对象")
 
@@ -2350,7 +2405,7 @@ func test_event_music_only_while_the_event_is_running() -> void:
 		_record(Story.Op.WAIT, [16, 0, 0, 0, 0])]}
 	var story = _story(provider, _state_at(38))
 	var running := _music_tracks(story)
-	story.advance(2.0)
+	_complete_scene_timeline(story)
 	var ended := _music_tracks(story)
 	assert_eq([running, ended], [[104, 107], [104]],
 		"进图先默认曲 104，事件执行中换事件曲 107，事件链结束回 104")

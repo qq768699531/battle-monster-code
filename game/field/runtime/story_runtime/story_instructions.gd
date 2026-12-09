@@ -7,6 +7,9 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 需要等外部完成的指令不在这里计时：用 `_story._events._gate()／_schedule()` 挂起，
 ## 由表现层的 `complete_*()` 回来推进（见 `story_events.gd`）。
 
+const STORY_PERFORMANCE_BINDINGS: Resource = preload(
+	"res://game/field/runtime/story_performance_host/story_performance_bindings.tres")
+
 var _story
 
 func _init(story: Object) -> void:
@@ -76,29 +79,30 @@ func _op_jump(p: Array) -> bool:
 	return _story._events._jump_event(p[0])
 
 
-## 0x02 `Op.FADE`：九帧线性淡入淡出；方向与填充色都由 `p[0]` 决定（2／4 白色，其余黑色）。
+## 0x02 `Op.FADE`：选择场景时间轴；方向与填充色都由 `p[0]` 决定（2／4 白色，其余黑色）。
 func _op_fade(p: Array) -> bool:
 	if p[0] < 0 or p[0] > 5:
 		push_error("未确认淡入淡出模式")
 		return false
-	var steps: Array[Dictionary] = []
-	for tick in range(9):
-		var opacity := 0.0
-		if p[0] == 5:
-			opacity = 1.0
-		elif p[0] == 0:
-			opacity = 0.0
-		elif p[0] <= 2:
-			opacity = tick / 8.0
-		else:
-			opacity = 1.0 - tick / 8.0
-		var color := 0
-		if p[0] in [2, 4]:
-			color = 0xffffff
-		steps.append({"kind": "fade", "data": {
-			"color": color, "alpha": opacity}})
-	steps[-1]["final"] = {"kind": "fade", "data": {"color": 0, "alpha": 0.0}}
-	_story._events._schedule(steps)
+	var animation: StringName = &"fade_zero"
+	var start_alpha := 0.0
+	if p[0] in [1, 2]:
+		animation = &"fade_in"
+	elif p[0] in [3, 4]:
+		animation = &"fade_out"
+		start_alpha = 1.0
+	elif p[0] == 5:
+		animation = &"fade_hold"
+		start_alpha = 1.0
+	var color := 0
+	if p[0] in [2, 4]:
+		color = 0xffffff
+	_story._events._schedule(animation, {
+		"kind": "fade",
+		"color": color,
+		"start_alpha": start_alpha,
+		"final_alpha": 0.0,
+	})
 	return true
 
 
@@ -119,18 +123,16 @@ func _op_screen_effect(p: Array) -> bool:
 		# 所以这里不画任何东西（曾经误当成全屏黑遮罩，把整段演出压成黑屏）。
 		pass
 	elif p[0] == ScreenEffect.SHAKE:
-		var steps: Array[Dictionary] = []
-		for offset in [[p[1], p[1]], [-p[1], p[1]], [p[1], -p[1]], [-p[1], -p[1]]]:
-			steps.append({"kind": "shake", "data": {"x": offset[0], "y": offset[1]}})
-		steps[-1]["final"] = {"kind": "shake", "data": {"x": 0, "y": 0}}
-		_story._events._schedule(steps)
+		_story._events._schedule(&"shake", {
+			"kind": "shake",
+			"amplitude": float(p[1]),
+		})
 	elif p[0] == ScreenEffect.FLASH:
-		var steps: Array[Dictionary] = []
-		for tick in range(FLASH_FRAMES):
-			steps.append({"kind": "fade", "data": {
-				"color": 0xffffff,
-				"alpha": float(maxi(0, FLASH_PEAK - FLASH_STEP * tick)) / float(FLASH_PEAK)}})
-		_story._events._schedule(steps)
+		_story._events._schedule(&"flash", {
+			"kind": "flash",
+			"color": 0xffffff,
+			"start_alpha": 1.0,
+		})
 	else:
 		push_error("原画面效果 %d 的生命周期尚未接通" % p[0])
 		return false
@@ -181,11 +183,18 @@ func _op_free_resource(_p: Array) -> bool:
 ## player 与野外 `_follow_walk_tile()` 一样向下取整，不能把插值坐标写入整数瓦片字段。
 func _op_place_actor(p: Array) -> bool:
 	var s: Dictionary = _story.progress
-	var point := _tile_point(p[1])
+	var destination := _tile_point(p[1])
 	var id: int = 0
 	if p[0] > 1:
 		id = p[0]
 	var actor: Dictionary = _story._actor_pool._actor(id)
+	var binding := _scene_binding(Op.PLACE_ACTOR, id, actor, destination)
+	if bool(binding.get("invalid", false)):
+		return false
+	_cancel_actor_motion(id)
+	var point: Dictionary = destination
+	if not binding.is_empty():
+		point = binding["source_position"]
 	if actor.is_empty():
 		actor = _new_actor(id, point["x"], point["y"])
 		s["actors"].append(actor)
@@ -205,59 +214,121 @@ func _op_place_actor(p: Array) -> bool:
 	if id == 0:
 		s["player"] = {"x": floori(float(actor["x"])), "y": floori(float(actor["y"]))}
 	_story._actor_pool._actors()
+	if not binding.is_empty():
+		_start_actor_motion(actor, destination, false, binding)
 	return true
 
 
 ## 0x08 `Op.REMOVE_ACTOR`：从对象池移除该演员。
 ## 原生 `Object_objRemove`：指令与 NPC 专用末帧回调共用同一条移除路径。
 func _op_remove_actor(p: Array) -> bool:
+	_cancel_actor_motion(int(p[0]))
 	_story._actor_pool.remove_actor(p[0])
 	return true
 
 
-## 0x09 `Op.MOVE_ACTOR`：写演员的移动目标与朝向；同一演员同时只保留一段未完成移动。
+## 0x09 `Op.MOVE_ACTOR`：提交移动目标；公共演员组件按起终点选择行走朝向与动作。
 func _op_move_actor(p: Array) -> bool:
 	var point := _tile_point(p[1])
 	var actor: Dictionary = _story._actor_pool._actor(p[0])
 	if actor.is_empty():
 		return true
-	var dx: float = point["x"] - actor["x"]
-	var dy: float = point["y"] - actor["y"]
-	# `Object_objARRIVE`：先按 x／y 增量各调一次 `Object_objDIRECT`（另一轴保留旧位），
-	# 再按主轴（|dx| > |dy|，相等按纵向）把非主轴换成**本次移动**的新方向，
-	# 最后 `Object_objANI(obj, 6)`。斜向走位时 NPC 的行走帧组与镜像读的就是这里
-	# 的复合 flags，所以不能拿演员原来的朝向补齐非主轴。
-	var flags := int(actor.get("direction", 0))
-	if dx != 0:
-		var direction := FieldActorState.Facing.LEFT
-		if dx > 0:
-			direction = FieldActorState.Facing.RIGHT
-		var horizontal := _object_direct(flags, direction)
-		flags = horizontal[0]
-	if dy != 0:
-		var direction := FieldActorState.Facing.UP
-		if dy > 0:
-			direction = FieldActorState.Facing.DOWN
-		var vertical := _object_direct(flags, direction)
-		flags = vertical[0]
-	var axis := flags & FieldActorState.VERTICAL_MASK
-	if absf(dx) > absf(dy):
-		axis = flags & (FieldActorState.Facing.LEFT | FieldActorState.Facing.RIGHT)
-	var dominant := _object_direct(flags, axis)
-	actor["direction"] = dominant[0]
-	actor["lastDirection"] = dominant[1]
+	var scene_segment := _scene_binding(Op.MOVE_ACTOR, int(actor.id), actor, point)
+	if bool(scene_segment.get("invalid", false)):
+		return false
 	# 原生 `Object_objARRIVE` 只写对象自己的 start/dest 四个字段，一个对象同时只有
 	# 一个移动目标：后一条记录直接覆盖前一条。先取消同一演员的未完成移动，否则
 	# 两段目的地会同时生效、把演员拉在原地（`_motions` 永远清不掉）。
-	for motion_id: int in _story._motions.keys():
-		if int(_story._motions[motion_id].actor.get("id", -1)) == int(actor.get("id", -1)):
-			_story._events.cancel_move(motion_id)
-	actor["action"] = FieldActorState.Action.SCRIPT_WALK
-	actor.erase("animationEndMode")
-	_story._actor_pool._actors()
-	var id: int = _story._emit("move", {"actor": actor, "destination": point, "follow": p[2] > 0})
-	_story._motions[id] = {"actor": actor, "destination": point}
+	_cancel_actor_motion(int(actor.id))
+	if not scene_segment.is_empty():
+		_start_actor_motion(actor, point, p[2] > 0, scene_segment)
+		return true
+	var id: int = _story._emit("move", {
+		"actor": actor,
+		"destination": point,
+		"follow": p[2] > 0,
+	})
+	_story._motions[id] = {
+		"actor": actor,
+		"destination": point,
+		"follow": p[2] > 0,
+	}
 	return true
+
+
+func _cancel_actor_motion(actor_id: int) -> void:
+	for motion_id: int in _story._motions.keys():
+		var motion: Dictionary = _story._motions[motion_id]
+		if int(motion.actor.get("id", -1)) == actor_id:
+			_story._events.cancel_move(motion_id)
+
+
+func _scene_binding(opcode: int, actor_id: int, actor: Dictionary,
+		destination: Dictionary) -> Dictionary:
+	var binding: Dictionary = STORY_PERFORMANCE_BINDINGS.call(
+		"find_binding",
+		int(_story.progress.get("mapId", -1)),
+		int(_story.progress.get("eventId", -1)),
+		int(_story.progress.get("cursor", -1)),
+		opcode,
+		actor_id,
+	)
+	if binding.is_empty():
+		return {}
+	var source_actor := actor
+	var source_actor_id := int(binding.get("source_actor_id", -1))
+	if source_actor_id >= 0:
+		source_actor = _story._actor_pool._actor(source_actor_id)
+	var source_tile: Variant = binding.get("source_tile", Vector2i(-1, -1))
+	var destination_tile: Variant = binding.get("destination_tile", Vector2i(-1, -1))
+	var source_matches := not source_actor.is_empty() and _matches_scene_tile(source_actor, source_tile)
+	var destination_matches := _matches_scene_tile(destination, destination_tile)
+	if not source_matches or not destination_matches:
+		var actual_source := Vector2(
+			float(source_actor.get("x", -1.0)), float(source_actor.get("y", -1.0)))
+		var actual_destination := Vector2(
+			float(destination.get("x", -1.0)), float(destination.get("y", -1.0)))
+		var detail := "剧情场景时间轴与演员起终点不匹配（map=%d event=%d cursor=%d actor=%d " \
+			+ "source=%s expected=%s destination=%s expected=%s）"
+		push_error(detail % [
+				int(_story.progress.get("mapId", -1)),
+				int(_story.progress.get("eventId", -1)),
+				int(_story.progress.get("cursor", -1)),
+				actor_id,
+				str(actual_source),
+				str(source_tile),
+				str(actual_destination),
+				str(destination_tile),
+			])
+		return {"invalid": true}
+	binding["source_position"] = {
+		"x": float(source_actor["x"]),
+		"y": float(source_actor["y"]),
+	}
+	return binding
+
+
+func _matches_scene_tile(position: Dictionary, tile: Variant) -> bool:
+	if not tile is Vector2i:
+		return false
+	return is_equal_approx(float(position.get("x", -1.0)), float(tile.x)) and \
+		is_equal_approx(float(position.get("y", -1.0)), float(tile.y))
+
+
+func _start_actor_motion(actor: Dictionary, destination: Dictionary, follow: bool,
+		binding: Dictionary) -> void:
+	var id: int = _story._emit("move", {
+		"actor": actor,
+		"destination": destination,
+		"follow": follow,
+	})
+	_story._motions[id] = {
+		"actor": actor,
+		"destination": destination,
+		"follow": follow,
+	}
+	if bool(binding.get("wait_for_arrival", false)):
+		_story._events._gate("motion", id, int(binding.get("consumed_records", 1)))
 
 
 ## 0x0A `Op.ACTOR_ANIMATION`：播剧情动作（`100 + p[1]`）并写入末帧结束模式。
@@ -336,25 +407,32 @@ func _op_load_map(p: Array) -> bool:
 ## 两者都是 0 时原生就停在等待里（没有按键退出）。p[2] 是等待期间整屏填充色
 ## （`Evt_stdPAINT2:21-33`，见 `WaitCover`）。
 func _op_wait(p: Array) -> bool:
-	var ticks: int = 0
+	var animation: StringName = &""
 	if p[0] > 0:
-		ticks = p[0]
+		if p[0] > 255:
+			push_error("原等待帧数超出场景时间轴支持范围")
+			return false
+		animation = StringName("wait_frames_%03d" % p[0])
 	elif p[1] > 0:
-		ticks = int(ceil(p[1] / FramePacing.NATIVE_FRAME_SECONDS))
-	if ticks == 0:
+		if p[1] > 255:
+			push_error("原等待秒数超出场景时间轴支持范围")
+			return false
+		animation = StringName("wait_seconds_%03d" % p[1])
+	else:
 		push_error("原指令 %d 的空等待：原生会一直停在此处且不响应按键" % Op.WAIT)
 		return false
-	var blank := -1
+	var cover_enabled := false
+	var color := 0
 	if p[2] == WaitCover.BLACK:
-		blank = 0x000000
+		cover_enabled = true
 	elif p[2] == WaitCover.WHITE:
-		blank = 0xffffff
-	var steps: Array[Dictionary] = [{"ticks": ticks}]
-	if blank >= 0:
-		steps[0]["kind"] = "cover"
-		steps[0]["data"] = {"enabled": true, "color": blank}
-		steps[-1]["final"] = {"kind": "cover", "data": {"enabled": false}}
-	_story._events._schedule(steps)
+		cover_enabled = true
+		color = 0xffffff
+	_story._events._schedule(animation, {
+		"kind": "wait",
+		"cover_enabled": cover_enabled,
+		"color": color,
+	})
 	return true
 
 

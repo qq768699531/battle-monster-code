@@ -3,8 +3,8 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 事件链状态机：触发条件判定、记录推进、等待／挂起与效果完成。
 ## 链路：`pump()` 读当前记录 → `_trigger()` 判首记录 → 指令分派 → `_schedule()` 挂起 →
 ## 外部 `complete_*()` → `_finish_pending()` → 下一条记录。
-## 时钟：`advance(delta)` 是按秒推进的唯一入口；等待类记录按原生帧数折算（`FramePacing`）。
-## 状态（`_pending／_motions／_timed／_opcode／_step_index_idle`）留在宿主，本模块只改它。
+## 时间轨道由 `StoryPerformanceHost` 的 AnimationPlayer 推进；本模块只等待它的完成信号。
+## 状态（`_pending／_motions／_opcode／_step_index_idle`）留在宿主，本模块只改它。
 
 var _story
 
@@ -157,10 +157,13 @@ func _end_chain(id: int) -> void:
 	_story.progress["eventId"] = id
 	_story.progress["cursor"] = 0
 	_story.progress["camera"] = null
+	if _story._pending.get("kind") == "timeline":
+		_story._emit("timeline-cancel", {
+			"timeline_id": int(_story._pending.get("id", -1)),
+		})
 	_story._pending.clear()
 	for motion_id: int in _story._motions.keys():
 		cancel_move(motion_id)
-	_story._timed.clear()
 	_story._trigger_latch = false
 	_story._battle_returned = false
 	_story._map_state._reset_map_filter()
@@ -267,72 +270,27 @@ func _record_trace(event_id: int, cursor: int, opcode: int) -> void:
 		_story.trace.pop_front()
 
 
-func _gate(kind: String, id: int = -1) -> void:
+func _gate(kind: String, id: int = -1, consumed_records: int = 1) -> void:
 	_story._pending = {"kind": kind, "id": id, "eventId": _story.progress["eventId"],
-		"cursor": _story.progress["cursor"], "opcode": _story._opcode}
+		"cursor": _story.progress["cursor"], "opcode": _story._opcode,
+		"consumed_records": consumed_records}
 
 
 func _finish_pending() -> void:
 	var previous: Dictionary = _story._pending
 	_story._pending = {}
 	if previous["kind"] != "battle":
-		_story.progress["cursor"] += 1
+		_story.progress["cursor"] += int(previous.get("consumed_records", 1))
 	_record_trace(previous["eventId"], previous["cursor"], previous["opcode"])
 	pump()
 
 
-func _schedule(steps: Array[Dictionary]) -> void:
-	_gate("time")
-	_story._timed = steps
-	_story._remaining = FramePacing.seconds_of_frames(_story._timed[0].get("ticks", 1))
-	if _story._timed[0].has("kind"):
-		_story._emit(_story._timed[0]["kind"], _story._timed[0].get("data", {}))
-
-
-## 等待边界之前必须先推进该段时间里的对象，才可执行后续摆位／移除／新目标。
-## `_remaining` 是唯一时钟；不能让宿主一次推进对象后，事件机单独吃完多个等待。
-func time_slice(delta: float) -> float:
-	if _story._pending.get("kind") == "time":
-		return minf(delta, _story._remaining)
-	return delta
-
-
-func advance(delta: float) -> void:
-	if delta < 0 or not is_finite(delta) or _story.paused or _story._disposed or false:
-		return
-	pump()
-	var available := delta
-	while _story._pending.get("kind") == "time" and not _story.paused and true:
-		if available + 0.000000001 < _story._remaining:
-			_story._remaining -= available
-			break
-		available = maxf(0, available - _story._remaining)
-		var ended: Dictionary = _story._timed.pop_front()
-		if ended.has("final"):
-			_story._emit(ended["final"]["kind"], ended["final"].get("data", {}))
-		if _story._timed.is_empty():
-			_finish_pending()
-		else:
-			_story._remaining = FramePacing.seconds_of_frames(_story._timed[0].get("ticks", 1))
-			if _story._timed[0].has("kind"):
-				_story._emit(_story._timed[0]["kind"], _story._timed[0].get("data", {}))
-
-
-## 返回当前淡入／淡出与下一采样点之间的透明度；-1 表示当前没有可插值的遮罩。
-func timed_fade_alpha() -> float:
-	if _story._pending.get("kind") != "time" or _story._timed.size() < 2:
-		return -1.0
-	var current: Dictionary = _story._timed[0]
-	var next: Dictionary = _story._timed[1]
-	if current.get("kind") != "fade" or next.get("kind") != "fade":
-		return -1.0
-	var from: Dictionary = current["data"]
-	var to: Dictionary = next["data"]
-	if int(from["color"]) != int(to["color"]):
-		return -1.0
-	var duration := FramePacing.seconds_of_frames(current.get("ticks", 1))
-	var fraction := clampf(1.0 - _story._remaining / duration, 0.0, 1.0)
-	return lerpf(float(from["alpha"]), float(to["alpha"]), fraction)
+func _schedule(animation: StringName, data: Dictionary) -> void:
+	var effect_id: int = _story._emit("timeline", {
+		"animation": animation,
+		"data": data,
+	})
+	_gate("timeline", effect_id)
 
 
 func complete_effect(id: int) -> bool:
@@ -348,11 +306,31 @@ func complete_effect(id: int) -> bool:
 		if actor["id"] == 0:
 			_story.progress["player"] = motion["destination"].duplicate()
 		_story._actor_pool._actors()
+		if _story._pending.get("kind") == "motion" and _story._pending.get("id") == id:
+			_finish_pending()
 		return true
 	if _story._pending.get("id") == id and _story._pending.get("kind") in ["dialogue", "narration", "map-effect"]:
 		_finish_pending()
 		return true
 	return false
+
+
+func update_motion_position(id: int, position: Vector2) -> bool:
+	if _story._disposed or not _story._motions.has(id):
+		return false
+	var actor: Dictionary = _story._motions[id]["actor"]
+	actor["x"] = position.x
+	actor["y"] = position.y
+	_story._actor_pool._actors()
+	return true
+
+
+func complete_scene_segment(id: int) -> bool:
+	if _story._disposed or _story._pending.get("kind") != "timeline" or \
+			_story._pending.get("id") != id:
+		return false
+	_finish_pending()
+	return true
 
 
 ## 镜头推进到位：原生 `Map_posFOCUS` 把 `+32` 置 1 后，`Evt_stdPROC`
@@ -369,6 +347,13 @@ func fail_effect(id: int, detail: String) -> bool:
 	if _story._disposed or false or (not _story._motions.has(id) and _story._pending.get("id") != id):
 		return false
 	push_error("原场景效果失败：%s" % detail)
+	if _story._pending.get("kind") == "timeline" and _story._pending.get("id") == id:
+		_story._pending.clear()
+		_end_chain(int(_story.progress["eventId"]))
+	elif _story._pending.get("kind") == "motion" and _story._pending.get("id") == id:
+		_end_chain(int(_story.progress["eventId"]))
+	elif _story._motions.has(id):
+		cancel_move(id)
 	return true
 
 
@@ -377,6 +362,8 @@ func cancel_move(id: int) -> bool:
 	# commit its old-map destination over a subsequent teleport/new-map pose.
 	if _story._disposed or not _story._motions.has(id):
 		return false
+	var waiting_for_arrival: bool = _story._pending.get("kind") == "motion" and \
+		_story._pending.get("id") == id
 	_story._motions.erase(id)
 	# 同批次尚未交给表现层的移动直接撤销；跟随镜头是独立副作用，须保留原顺序。
 	for index in range(_story._effects.size()):
@@ -389,6 +376,9 @@ func cancel_move(id: int) -> bool:
 			_story._effects.remove_at(index)
 		break
 	_story._emit("move-cancel", {"motion_id": id})
+	if waiting_for_arrival:
+		push_error("剧情等待到达的演员移动被中断。")
+		_end_chain(int(_story.progress["eventId"]))
 	return true
 
 

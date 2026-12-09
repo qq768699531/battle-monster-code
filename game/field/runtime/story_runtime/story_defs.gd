@@ -7,10 +7,9 @@ extends RefCounted
 ## Original native-chain event model, independent of scenes and persistence.
 ## Provider: synchronous load_map/load_event/load_dialogue/load_gameplay methods
 ## returning Dictionaries or Resources with Dictionary metadata named "payload".
-## Drain effects after initialize/advance. Acknowledge dialogue and move effects
-## with complete_effect(id); camera pans with complete_camera(id); battle effects
-## with complete_battle(id).
-## Call advance(_process delta in seconds). Paused/external waits accrue no time.
+## Drain effects after initialize/pump. Acknowledge dialogue and move effects with
+## complete_effect(id), scene timelines with complete_scene_segment(id), camera
+## pans with complete_camera(id), and battle effects with complete_battle(id).
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MonsterTraits = preload("res://game/monsters/monster_traits/monster_traits.gd")
@@ -29,9 +28,8 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 const QuestLogModel = preload("res://game/field/quests/quest_rules/quest_log.gd")
 
-## 事件记录的等待、淡入淡出、闪光与抖动都按帧计数（`Evt_stdPROC` 的 `step_count`），
-## 折成秒一律乘 `FramePacing.NATIVE_FRAME_SECONDS`（原生默认档 50 ms/帧，
-## `EFC_thrInitialize:14` → `EFC_thrSPEED(4)` → 50 ms；`EFC_thrPLAY:3-5`）。
+## WAIT、淡入淡出、闪光与抖动时长由共享 StoryPerformanceHost 的 AnimationPlayer 片段拥有；
+## 事件机只在 complete_scene_segment(id) 后继续，不累计 delta、帧数或等待余量。
 const STANDARD_PROGRESS_POINTS_MAX := 99000
 
 ## `Param_stdSET@0x76B5C` 的累加常数：第 n 级需要 `20 × n` 点，满 99 级时本级阈值为 1980
@@ -181,14 +179,8 @@ enum ScreenEffect {
 	CHT_DESTROY = 6,
 }
 
-## `Evt_stdPAINT2:70-81` 的闪光曲线：`GRP_MODE_LINEAR_DODGE`（加色）叠加
-## `RGB = 300 - 60 * 帧号`，负值按 0 处理；`Evt_stdPROC:132-133` 的 `step_count > 5`
-## 决定闪 6 帧。加色 0 等于不画，所以闪光是「白光往透明收」，最后一帧不是黑色。
-const FLASH_PEAK := 300
-
-const FLASH_STEP := 60
-
-const FLASH_FRAMES := 6
+## `Evt_stdPAINT2:70-81` 的闪光曲线与 `Evt_stdPROC:132-133` 的六帧边界，
+## 由 `story_timeline_animations.tres` 的场景轨道承载，不在指令脚本中计时。
 
 
 ## 原生 `MapData+46` 的地图滤镜（`Evt_eftSET`／`Evt_eftRESET`）。
