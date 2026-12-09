@@ -2049,6 +2049,24 @@ func test_scripted_timeline_preserves_fractional_wait_boundary() -> void:
 		"第二段登场移动仍在途中，不是瞬移到终点或停在起点")
 
 
+## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件可在一次野外更新的走路阶段才触发。
+## 更新入口仍在步0时也必须切片，否则新演出会一次消费整段行走耗时。
+func test_scripted_timeline_slices_the_activation_frame() -> void:
+	var fine := _actor_timing_scene(1, 42, Vector2i(3, 17))
+	var coarse := _actor_timing_scene(1, 42, Vector2i(3, 17))
+	assert_eq(int(fine.story.progress.cursor), 0)
+	assert_eq(int(coarse.story.progress.cursor), 0)
+	fine._push_walk_direction(Vector2i.DOWN)
+	coarse._push_walk_direction(Vector2i.DOWN)
+	for frame in range(4):
+		fine.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	coarse.advance(4 * FramePacing.NATIVE_FRAME_SECONDS)
+	assert_true(int(coarse.story.progress.cursor) > 0, "真实地图中行走进入原触发区域")
+	assert_eq(int(coarse.story.progress.cursor), int(fine.story.progress.cursor))
+	assert_almost_eq(coarse.story.timed_fade_alpha(), fine.story.timed_fade_alpha(), 0.001,
+		"事件刚触发的更新也不能把触发前的整段耗时交给演出")
+
+
 func test_event21_scene_drives_bella_entrance() -> void:
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))

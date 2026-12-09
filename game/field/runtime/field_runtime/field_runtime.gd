@@ -587,6 +587,7 @@ func _sync_exp_bonus_hud(style: int) -> void:
 ## 原生 GameCanvas_mRun → Evt_stdRUN / Field_Basic_mRun 每帧交替推进事件和对象。
 ## 长帧也必须保留这种交接：否则 Story.advance 的等待余量会执行「新移动→删除」，
 ## 而新演员从未经过 _advance_motions。沿用原生帧长并在现有等待边界切片，不丢弃余量。
+## 步0也要切片：走路阶段可进入触发区域，不能把触发前的整段耗时交给新演出。
 func advance(delta: float) -> void:
 	if not is_finite(delta) or delta < 0:
 		return
@@ -596,7 +597,7 @@ func advance(delta: float) -> void:
 	var available := delta
 	while available > 0:
 		var interval := available
-		if story != null and focused and not story.paused and story.presentation_active():
+		if story != null and focused and not story.paused:
 			interval = story.time_slice(minf(available, FramePacing.NATIVE_FRAME_SECONDS))
 		_advance_step(interval)
 		available = maxf(0, available - interval)
