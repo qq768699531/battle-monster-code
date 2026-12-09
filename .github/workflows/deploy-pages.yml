@@ -1,0 +1,79 @@
+name: Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Prepare Web export
+        env:
+          BATTLEMONSTER_SERVICE_URL: ${{ vars.BATTLEMONSTER_SERVICE_URL }}
+        run: |
+          cp .github/pages-export-presets.cfg export_presets.cfg
+          if [ -n "$BATTLEMONSTER_SERVICE_URL" ]; then
+            python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          endpoint = os.environ["BATTLEMONSTER_SERVICE_URL"].strip()
+          if not endpoint or "\n" in endpoint or "\r" in endpoint:
+              raise SystemExit("BATTLEMONSTER_SERVICE_URL must be a single-line service URL.")
+          Path("server-config.tres").write_text(
+              '[gd_resource type="Resource" format=3]\n\n'
+              '[resource]\nmetadata/service_url = '
+              + json.dumps(endpoint)
+              + '\n',
+              encoding="utf-8",
+          )
+          PY
+          else
+            echo "::warning::BATTLEMONSTER_SERVICE_URL is unset; the Web client will use its local default service URL."
+          fi
+
+      - name: Import project resources
+        run: godot --headless --path . --import
+
+      - name: Export Web client
+        run: |
+          mkdir -p export/web
+          godot --headless --path . --export-release "Web" export/web/index.html
+          touch export/web/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: export/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
