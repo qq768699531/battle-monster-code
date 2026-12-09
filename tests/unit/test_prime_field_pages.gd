@@ -835,7 +835,8 @@ func test_favorite_full_id_ok_displays_local_rejection_without_request() -> void
 		island.open = true
 		island.page = island.Page.FAVORITE
 		island.my = {"id": "01123456789"}
-		island.input_state = IdInput.State.EDITING
+		island.input_editor.focus(true)
+		island.input_editor.handle(TouchCode.Key.OK, island.input_text, 11)
 		island.input_text = scenario.id
 		context.window_state = 1
 		entry._present_state(context._paint(0.0))

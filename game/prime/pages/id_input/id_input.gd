@@ -5,7 +5,6 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
-const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const NumericInput = preload("res://engine/input/numeric_input.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -66,38 +65,19 @@ static func regions(touch_key_rects: Dictionary) -> Array[Dictionary]:
 	return result
 
 
-static func edit(text: String, cursor: int, key: int, state: int = State.EDITING) -> Dictionary:
-	var action := Action.NONE
-	if state == State.INACTIVE:
-		return {"text": text, "cursor": cursor, "action": action, "state": state}
-	var transition := NumericInput.transition(state, key)
-	if transition.action == NumericInput.Action.COMMIT:
-		action = Action.SUBMIT
-	elif transition.action == NumericInput.Action.EXIT:
-		action = Action.EXIT
-	if transition.action != NumericInput.Action.NONE:
-		return {"text": text, "cursor": cursor, "action": action, "state": transition.state}
-	if state == State.SELECTED:
-		if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
-			if key == TouchCode.Pad.UP:
-				action = Action.EXIT_UP
-			else:
-				action = Action.EXIT_DOWN
-		return {"text": text, "cursor": cursor, "action": action, "state": state}
-	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-		cursor = NumberPad.move_digit(cursor, key)
-	elif key == NumberPad.Key.DIGIT:
-		return edit(text, cursor, UI.NUMBER_PAD_DIGIT_0 + NumberPad.DIGITS[cursor])
-	elif key == NumberPad.Key.DELETE:
-		text = text.left(-1)
-	elif key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-		cursor = NumberPad.DIGITS.find(key - UI.NUMBER_PAD_DIGIT_0)
-		if text.length() < IslandId.LENGTH:
-			text += str(key - UI.NUMBER_PAD_DIGIT_0)
-	elif key == TouchCode.Pad.UP:
-		text = ""
-		action = Action.EXIT_UP
-	elif key == TouchCode.Pad.DOWN:
-		text = ""
-		action = Action.EXIT_DOWN
-	return {"text": text, "cursor": cursor, "action": action, "state": state}
+static func edit(editor: NumericInput, text: String, key: int) -> int:
+	var action := editor.handle(key, text, IslandId.LENGTH)
+	if action == NumericInput.Action.COMMIT:
+		return Action.SUBMIT
+	if action == NumericInput.Action.EXIT:
+		return Action.EXIT
+	if editor.state == State.INACTIVE or action != NumericInput.Action.NONE:
+		return Action.NONE
+	if key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+		if editor.state == State.EDITING:
+			editor.value = ""
+		editor.focus(false)
+		if key == TouchCode.Pad.UP:
+			return Action.EXIT_UP
+		return Action.EXIT_DOWN
+	return Action.NONE

@@ -443,7 +443,12 @@ func test_friend_number_pad_input_and_navigation() -> void:
 	zone.friend_name = "2"
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_true(zone.friend_submit_selected, "完成输入后焦点前进")
+	assert_eq(zone.friend_editor.state, zone.IdInput.State.INACTIVE, "焦点离开时输入控件不再选中")
 	assert_eq(zone.modal_id, 0)
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.friend_editor.state, zone.IdInput.State.SELECTED, "返回数值行时重新选中")
+	zone.dispatch(context, TouchCode.Key.OK)
+	zone.dispatch(context, TouchCode.Key.OK)
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(zone.modal_id, 0)
 	assert_true(zone.friend_input, "无效编号保留输入")

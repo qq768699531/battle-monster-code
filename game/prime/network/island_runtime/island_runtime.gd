@@ -67,21 +67,20 @@ var target_origin_pending := Origin.RANDOM
 var favorites: Array = []
 var favorite_selected := 0
 ## 喜欢页的「按编号添加」输入态（原生子状态 1）：输入缓冲最多 11 位数字。
-var input_state := IdInput.State.INACTIVE
+var input_editor := IdInput.NumericInput.new()
 var input_open: bool:
-	get: return input_state != IdInput.State.INACTIVE
+	get: return input_editor.state != IdInput.State.INACTIVE or input_submit_selected
 	set(value):
-		if value:
-			input_state = IdInput.State.SELECTED
-		else:
-			input_state = IdInput.State.INACTIVE
+		input_editor.focus(value)
+		if not value:
 			input_submit_selected = false
 var input_editing: bool:
-	get: return input_state == IdInput.State.EDITING
+	get: return input_editor.state == IdInput.State.EDITING
 var input_text := ""
-var input_cursor := 0
+var input_cursor: int:
+	get: return input_editor.cursor
+	set(value): input_editor.cursor = value
 var input_submit_selected := false
-var _input_edit_base := ""
 var log_entries: Array = []
 var log_selected := 0
 ## 确认框正文的消息 id（0 = 没有确认框）与接受后的动作。
@@ -283,27 +282,22 @@ func _dispatch_favorite_input(context: RefCounted, key: int) -> void:
 			_submit_favorite_input(context)
 		elif key in [KEY_ADD, TouchCode.Key.BACK, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 			input_submit_selected = false
+			input_editor.focus(true)
 		context._clear_input()
 		return
 	var edit_key := key
 	if key == KEY_ADD:
 		edit_key = TouchCode.Key.OK
-	var was_editing := input_editing
-	var result := IdInput.edit(input_text, input_cursor, edit_key, input_state)
-	if not was_editing and result.state == IdInput.State.EDITING:
-		_input_edit_base = input_text
-	input_text = result.text
-	input_cursor = result.cursor
-	input_state = result.state
-	if result.action == IdInput.Action.SUBMIT:
+	var action := IdInput.edit(input_editor, input_text, edit_key)
+	input_text = input_editor.value
+	if action == IdInput.Action.SUBMIT:
 		input_submit_selected = true
-	elif was_editing and result.state == IdInput.State.SELECTED:
-		input_text = _input_edit_base
-	elif result.action == IdInput.Action.EXIT:
+		input_editor.focus(false)
+	elif action == IdInput.Action.EXIT:
 		input_open = false
-	elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
+	elif action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
 		input_open = false
-		if result.action == IdInput.Action.EXIT_UP:
+		if action == IdInput.Action.EXIT_UP:
 			favorite_selected = maxi(favorites.size() - 1, 0)
 		else:
 			favorite_selected = 0

@@ -19,7 +19,7 @@ enum PanelKey {
 }
 
 ## 数字键绕开 Prime 对原生数字键码的方向键归一化。
-const NUMBER_PAD_DIGIT_0 := 100
+const NUMBER_PAD_DIGIT_0 := preload("res://engine/input/virtual_number_pad.gd").DIGIT_0
 const NUMBER_PAD_KEYS := [NUMBER_PAD_DIGIT_0 + 1, NUMBER_PAD_DIGIT_0 + 2,
 	NUMBER_PAD_DIGIT_0 + 3, NUMBER_PAD_DIGIT_0 + 4, NUMBER_PAD_DIGIT_0 + 5,
 	NUMBER_PAD_DIGIT_0 + 6, NUMBER_PAD_DIGIT_0 + 7, NUMBER_PAD_DIGIT_0 + 8,

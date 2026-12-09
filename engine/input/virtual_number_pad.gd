@@ -3,6 +3,7 @@ extends RefCounted
 
 enum Key { UP = 120, DOWN, LEFT, RIGHT, ACCEPT, DIGIT, DELETE }
 
+const DIGIT_0 := 100
 const COLUMNS := 3
 const ROWS := 4
 const DIGITS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]

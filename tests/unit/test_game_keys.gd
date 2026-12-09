@@ -397,27 +397,51 @@ func test_id_pad_navigation_only_selects_digits() -> void:
 			positions.append(NumberPad.move_digit(cursor, key))
 	assert_true(positions.all(func(value: int) -> bool: return value in range(NumberPad.DIGITS.size())),
 		"方向键只在十个数字间移动，不选中 OK、CLR 或空位")
-	var zero := IdInput.edit("12", NumberPad.move_digit(7, NumberPad.Key.DOWN), NumberPad.Key.DIGIT)
-	assert_eq([zero.text, zero.cursor, zero.action], ["120", 9, IdInput.Action.NONE],
+	var editor := IdInput.NumericInput.new()
+	editor.focus(true)
+	editor.handle(TouchCode.Key.OK, "12", 11)
+	editor.cursor = NumberPad.move_digit(7, NumberPad.Key.DOWN)
+	var action := IdInput.edit(editor, "12", NumberPad.Key.DIGIT)
+	assert_eq([editor.value, editor.cursor, action], ["120", 9, IdInput.Action.NONE],
 		"最后一行的 0 可以输入，不会退格或提交")
 	assert_eq([NumberPad.move_digit(9, NumberPad.Key.LEFT), NumberPad.move_digit(9, NumberPad.Key.RIGHT),
 		NumberPad.move_digit(9, NumberPad.Key.UP)], [9, 9, 7], "0 的左右空位不获得焦点")
 
 
 func test_id_input_selection_editing_and_full_confirmation() -> void:
-	var inactive := IdInput.edit("", 0, 101, IdInput.State.INACTIVE)
-	var selected := IdInput.edit("", 0, 101, IdInput.State.SELECTED)
-	assert_eq([inactive.text, selected.text], ["", ""], "未选中或未编辑时不能输入")
-	var entered := IdInput.edit("", 0, TouchCode.Key.OK, IdInput.State.SELECTED)
-	assert_eq([entered.state, entered.text, entered.action],
+	var editor := IdInput.NumericInput.new()
+	IdInput.edit(editor, "", 101)
+	var inactive: String = editor.value
+	editor.focus(true)
+	IdInput.edit(editor, "", 101)
+	assert_eq([inactive, editor.value], ["", ""], "未选中或未编辑时不能输入")
+	var entered := IdInput.edit(editor, "", TouchCode.Key.OK)
+	assert_eq([editor.state, editor.value, entered],
 		[IdInput.State.EDITING, "", IdInput.Action.NONE], "选中行的 OK 只进入编辑")
-	var exited := IdInput.edit("", 0, TouchCode.Key.BACK, entered.state)
-	assert_eq([exited.state, exited.text, exited.action],
+	IdInput.edit(editor, "", 101)
+	var exited := IdInput.edit(editor, editor.value, TouchCode.Key.BACK)
+	assert_eq([editor.state, editor.value, exited],
 		[IdInput.State.SELECTED, "", IdInput.Action.NONE], "空行 CLR 回选中，不离开编号行")
-	var confirmed := IdInput.edit("01987654321", 0, TouchCode.Key.OK, IdInput.State.EDITING)
-	assert_eq([confirmed.text, confirmed.action, confirmed.state],
+	IdInput.edit(editor, "01987654321", TouchCode.Key.OK)
+	var confirmed := IdInput.edit(editor, "01987654321", TouchCode.Key.OK)
+	assert_eq([editor.value, confirmed, editor.state],
 		["01987654321", IdInput.Action.SUBMIT, IdInput.State.SELECTED],
 		"编辑中的确认结束输入并推进焦点")
+
+
+func test_numeric_inputs_keep_independent_cancel_snapshots() -> void:
+	var first := IdInput.NumericInput.new()
+	var second := IdInput.NumericInput.new()
+	first.focus(true)
+	second.focus(true)
+	first.handle(TouchCode.Key.OK, "12", 11)
+	second.handle(TouchCode.Key.OK, 2, 25)
+	first.handle(103, "12", 11)
+	second.handle(109, 2, 25)
+	assert_eq([first.value, second.value], ["123", 25], "编号和金币按各自的限制输入")
+	first.handle(TouchCode.Key.BACK, first.value, 11)
+	assert_eq([first.value, first.state, second.state], ["12", first.State.SELECTED, second.State.EDITING],
+		"取消只恢复当前字段，另一字段继续编辑")
 
 
 func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> void:

@@ -24,7 +24,10 @@ const EQUIPMENT_KEY := 220
 
 var page := Page.HOME
 var selected := 0
-var cursor := 0
+var number_input := NumericInput.new()
+var cursor: int:
+	get: return number_input.cursor
+	set(value): number_input.cursor = value
 var input := ""
 var recipient := ""
 var kind := 0
@@ -36,13 +39,9 @@ var monster_index := -1
 var gift_cost := ""
 var quarantined := 0
 var form_focus := 0
-var form_state := NumericInput.State.INACTIVE
 var form_editing: bool:
-	get: return form_state == NumericInput.State.EDITING
-var _form_edit_base: Variant
-var number_state := NumericInput.State.INACTIVE
+	get: return number_input.state == NumericInput.State.EDITING
 var number_submit_selected := false
-var _number_edit_base := ""
 var price := 0
 var amount := 0
 var ball_slots: Array = []
@@ -61,8 +60,7 @@ func open() -> void:
 	modal_action = ModalAction.NONE
 	modal_confirmed = false
 	_claim_refresh_pending = false
-	form_state = NumericInput.State.INACTIVE
-	number_state = NumericInput.State.INACTIVE
+	number_input.focus(false)
 	number_submit_selected = false
 
 
@@ -89,20 +87,19 @@ func _change_page(context: RefCounted, next: Page) -> void:
 
 func _commit_page(context: RefCounted, next: Page) -> void:
 	page = next
-	form_state = NumericInput.State.INACTIVE
-	number_state = NumericInput.State.INACTIVE
+	number_input.focus(false)
 	number_submit_selected = false
 	if page == Page.FORM:
-		_sync_form_state()
+		number_input.focus(_form_number_focus())
 	elif page in [Page.RECIPIENT, Page.AMOUNT]:
-		number_state = NumericInput.State.SELECTED
+		number_input.focus(true)
 		cursor = 0
 	context.window_state = 1
 	context._clear_input()
 
 
 func number_pad_active() -> bool:
-	return (page in [Page.RECIPIENT, Page.AMOUNT] and number_state == NumericInput.State.EDITING) or \
+	return (page in [Page.RECIPIENT, Page.AMOUNT] and number_input.state == NumericInput.State.EDITING) or \
 		(page == Page.FORM and form_editing and _form_number_focus())
 
 
@@ -374,13 +371,13 @@ func _dispatch_form(context: RefCounted, key: int) -> void:
 				return
 			_cancel_form_edit()
 			form_focus = target
-			_sync_form_state()
+			number_input.focus(_form_number_focus())
 			return
 		if target == form_focus and _form_number_focus():
-			_begin_form_edit()
+			number_input.handle(TouchCode.Key.OK, _form_value(), 0)
 			return
 		form_focus = target
-		_sync_form_state()
+		number_input.focus(_form_number_focus())
 		if _form_content_type() == LabeledField.ContentType.MONSTER_SELECTION:
 			_open_monsters(context)
 		elif form_focus == 3:
@@ -398,88 +395,56 @@ func _dispatch_form(context: RefCounted, key: int) -> void:
 			form_focus = 3
 			if key in [TouchCode.Pad.UP, NumberPad.Key.UP]:
 				form_focus = 1
-		_sync_form_state()
+		number_input.focus(_form_number_focus())
 		return
 	if key == TouchCode.Key.BACK:
 		_change_page(context, Page.HOME)
 		selected = kind
 	elif key == TouchCode.Key.OK:
 		if _form_number_focus():
-			_begin_form_edit()
+			number_input.handle(TouchCode.Key.OK, _form_value(), 0)
 		elif _form_content_type() == LabeledField.ContentType.MONSTER_SELECTION:
 			_open_monsters(context)
 		elif form_focus == 3:
 			_submit_form(context)
 
 
-func _begin_form_edit() -> void:
-	var transition := NumericInput.transition(form_state, TouchCode.Key.OK)
-	if transition.action != NumericInput.Action.BEGIN:
-		return
-	form_state = transition.state
+func _form_value() -> Variant:
 	if form_focus == 0:
-		_form_edit_base = recipient
+		return recipient
+	if kind == 0:
+		return price
+	return amount
+
+
+func _set_form_value(value: Variant) -> void:
+	if form_focus == 0:
+		recipient = value
 	elif kind == 0:
-		_form_edit_base = price
+		price = value
 	else:
-		_form_edit_base = amount
+		amount = value
 
 
 func _cancel_form_edit() -> void:
-	if form_focus == 0:
-		recipient = _form_edit_base
-	elif kind == 0:
-		price = _form_edit_base
-	else:
-		amount = _form_edit_base
-	form_state = NumericInput.transition(form_state, TouchCode.Key.BACK).state
-
-
-func _sync_form_state() -> void:
-	form_state = NumericInput.State.INACTIVE
-	if _form_number_focus():
-		form_state = NumericInput.State.SELECTED
+	number_input.handle(TouchCode.Key.BACK, _form_value(), 0)
+	_set_form_value(number_input.value)
 
 
 func _dispatch_form_number(context: RefCounted, key: int) -> void:
-	var transition := NumericInput.transition(form_state, key)
-	if transition.action == NumericInput.Action.COMMIT:
-		form_state = transition.state
+	var limit := 11
+	if form_focus != 0:
+		limit = Transaction.MAX_PRICE
+		if kind != 0 and (key == NumberPad.Key.DIGIT or \
+				(key >= NumberPad.DIGIT_0 and key <= NumberPad.DIGIT_0 + 9)):
+			limit = Story.money_of(context.market_read_progress.call())
+	var action := number_input.handle(key, _form_value(), limit)
+	_set_form_value(number_input.value)
+	if action == NumericInput.Action.COMMIT:
 		form_focus += 1
 		if kind in [1, 2] and form_focus == 2:
 			form_focus = 3
-		_sync_form_state()
-		return
-	if transition.action == NumericInput.Action.CANCEL:
-		_cancel_form_edit()
-		return
-	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-		cursor = NumberPad.move_digit(cursor, key)
-		return
-	if key == NumberPad.Key.DIGIT:
-		key = UI.NUMBER_PAD_DIGIT_0 + NumberPad.DIGITS[cursor]
-	if key == NumberPad.Key.DELETE:
-		if form_focus == 0:
-			recipient = recipient.left(-1)
-		elif kind == 0:
-			price = int(price / 10)
-		else:
-			amount = int(amount / 10)
-		return
-	if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-		var digit := key - UI.NUMBER_PAD_DIGIT_0
-		cursor = NumberPad.DIGITS.find(digit)
-		_append_form_digit(context, digit)
-
-
-func _append_form_digit(context: RefCounted, digit: int) -> void:
-	if _form_content_type() == LabeledField.ContentType.RECIPIENT_ID:
-		if recipient.length() < 11:
-			recipient += str(digit)
-	elif kind == 0:
-		price = mini(price * 10 + digit, Transaction.MAX_PRICE)
-	else:
-		amount = mini(amount * 10 + digit, Story.money_of(context.market_read_progress.call()))
+		number_input.focus(_form_number_focus())
 
 
 func _submit_form(context: RefCounted) -> void:
@@ -509,41 +474,22 @@ func _dispatch_number(context: RefCounted, key: int) -> void:
 			_submit_number(context)
 		elif key in [FIELD_KEY_BASE, TouchCode.Key.BACK, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 			number_submit_selected = false
+			number_input.focus(true)
 		return
 	if key == FIELD_KEY_BASE:
 		key = TouchCode.Key.OK
-	var transition := NumericInput.transition(number_state, key)
-	match transition.action:
-		NumericInput.Action.BEGIN:
-			_number_edit_base = input
+	var max_length := 9
+	if page == Page.RECIPIENT:
+		max_length = 11
+	var action := number_input.handle(key, input, max_length)
+	input = number_input.value
+	match action:
 		NumericInput.Action.COMMIT:
 			number_submit_selected = true
-		NumericInput.Action.CANCEL:
-			input = _number_edit_base
+			number_input.focus(false)
 		NumericInput.Action.EXIT:
 			_change_page(context, Page.HOME)
 			selected = kind
-	if transition.action != NumericInput.Action.NONE:
-		number_state = transition.state
-		return
-	if number_state != NumericInput.State.EDITING:
-		return
-	if key in [NumberPad.Key.UP, NumberPad.Key.DOWN, NumberPad.Key.LEFT, NumberPad.Key.RIGHT]:
-		cursor = NumberPad.move_digit(cursor, key)
-		return
-	if key == NumberPad.Key.DIGIT:
-		key = UI.NUMBER_PAD_DIGIT_0 + NumberPad.DIGITS[cursor]
-	if key == NumberPad.Key.DELETE:
-		input = input.left(-1)
-		return
-	if key >= UI.NUMBER_PAD_DIGIT_0 and key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-		cursor = NumberPad.DIGITS.find(key - UI.NUMBER_PAD_DIGIT_0)
-		var max_length := 9
-		if page == Page.RECIPIENT:
-			max_length = 11
-		if input.length() < max_length:
-			input += str(key - UI.NUMBER_PAD_DIGIT_0)
-		return
 
 func _submit_number(context: RefCounted) -> void:
 	if page == Page.RECIPIENT:
@@ -603,7 +549,7 @@ func paint(context: RefCounted, paint: Dictionary) -> void:
 		Page.CONFIRM_SEND: prompt = "确认赠送 %s\n给 %s？" % [_gift_text(gift), recipient]
 		Page.CONFIRM_BALL: prompt = "赠送高品级精灵\n将消耗道具 7022 ×1，确定？"
 	var values := {"mail_page": page, "mail_input": input, "mail_cursor": cursor,
-		"mail_number_editing": number_state == NumericInput.State.EDITING,
+		"mail_number_editing": number_input.state == NumericInput.State.EDITING,
 		"mail_number_submit_selected": number_submit_selected,
 		"mail_prompt": prompt, "mail_first": first,
 		"mail_entries": visible_entries, "mail_total": entries.size(), "mail_quarantined": quarantined,

@@ -225,7 +225,7 @@ func number_pad_active() -> bool:
 		var market_pad: bool = market_runtime.is_open() and \
 			market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
-			market_runtime.sell_price_state == market_runtime.NumericInput.State.EDITING and \
+			market_runtime.sell_price_input.state == market_runtime.NumericInput.State.EDITING and \
 			market_runtime.sell_price_transition == market_runtime.PriceTransition.NONE
 		var mail_pad: bool = network_runtime.network_mail_open and \
 			network_runtime.mail_runtime.number_pad_active()
@@ -250,7 +250,7 @@ func select_number_pad_digit(digit: int) -> void:
 		battle_zone_runtime.friend_input_cursor = index
 	elif market_runtime.is_open() and market_runtime.page == market_runtime.Page.SELL_ITEM and \
 			market_runtime.sell_substate == market_runtime.SellSubstate.PRICE and \
-			market_runtime.sell_price_state == market_runtime.NumericInput.State.EDITING:
+			market_runtime.sell_price_input.state == market_runtime.NumericInput.State.EDITING:
 		market_runtime.sell_price_cursor = index
 	elif network_runtime.network_mail_open:
 		network_runtime.mail_runtime.cursor = index
