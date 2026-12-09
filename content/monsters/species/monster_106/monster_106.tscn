@@ -12902,8 +12902,8 @@ tracks/56/keys = {
 tracks/57/type = "method"
 tracks/57/path = NodePath(".")
 tracks/57/keys = {
-"times": PackedFloat32Array(0.35),
-"values": [{"method": &"notify_clone", "args": [&"battle_skill_1_clone_0"]}]
+"times": PackedFloat32Array(0, 0.35),
+"values": [{"method": &"notify_clone", "args": [&"battle_skill_0_clone_0"]}, {"method": &"notify_clone", "args": [&"battle_skill_1_clone_0"]}]
 }
 
 tracks/58/type = "method"
@@ -14566,8 +14566,8 @@ tracks/59/keys = {
 tracks/60/type = "method"
 tracks/60/path = NodePath(".")
 tracks/60/keys = {
-"times": PackedFloat32Array(0.35),
-"values": [{"method": &"notify_clone", "args": [&"awakened_skill_1_clone_0"]}]
+"times": PackedFloat32Array(0, 0.35),
+"values": [{"method": &"notify_clone", "args": [&"awakened_skill_0_clone_0"]}, {"method": &"notify_clone", "args": [&"awakened_skill_1_clone_0"]}]
 }
 
 tracks/61/type = "method"
