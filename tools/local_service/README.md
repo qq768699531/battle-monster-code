@@ -102,6 +102,14 @@ separately as below, using the configured loopback API port. The game endpoint
 and certificate are separately configured in `server-config.tres`; changing
 deployment settings does not update or republish the game.
 
+The game Web client is deployed via GitHub Pages, not to this API server.
+Removing the former SSH publisher does not remove a previously deployed site:
+on the server, identify the old static site by the former `BM_PUBLISH_DIR`
+setting and its `battle-monster.html` entry point, then disable only its Nginx
+static-file routing. Preserve the `/api/v1` proxy, HTTPS configuration and
+service data. The old target was configured outside the repository, so its
+actual host, path and Nginx configuration must be checked by the operator.
+
 Run **one** backend process on the server's loopback interface, with a persistent
 data directory and shared mode enabled:
 
