@@ -64,6 +64,9 @@ func _digit_input(event: InputEvent, digit: int) -> void:
 		digit_pressed.emit(digit)
 
 
-func set_cursor(index: int, active: bool) -> void:
+func set_cursor(index: int, active: bool, pressed_digit := -1, held := false) -> void:
 	for button_index in range(_buttons.size()):
-		_buttons[button_index].set_pressed(active and button_index == index)
+		var pressed: bool = active and (DIGITS[button_index] == pressed_digit or
+			(held and button_index == index))
+		_buttons[button_index].set_bright(active and button_index == index and not pressed)
+		_buttons[button_index].set_pressed(pressed)

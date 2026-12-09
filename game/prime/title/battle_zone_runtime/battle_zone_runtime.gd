@@ -36,10 +36,13 @@ var friend_input: bool:
 			friend_input_state = IdInput.State.SELECTED
 		else:
 			friend_input_state = IdInput.State.INACTIVE
+			friend_submit_selected = false
 var friend_editing: bool:
 	get: return friend_input_state == IdInput.State.EDITING
 var friend_name := ""
 var friend_input_cursor := 0
+var friend_submit_selected := false
+var _friend_edit_base := ""
 var _returning := false
 var challenge_completed: Variant = null
 var _challenge_completed_at: Variant = null
@@ -210,15 +213,27 @@ func dispatch(context: RefCounted, key: int) -> void:
 
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
+		if friend_submit_selected:
+			if key == TouchCode.Key.OK:
+				submit_friend_name(context)
+			elif key in [FRIEND_INPUT_KEY, TouchCode.Key.BACK, TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
+				friend_submit_selected = false
+			context._clear_input()
+			return
 		var edit_key := key
 		if key == FRIEND_INPUT_KEY:
 			edit_key = TouchCode.Key.OK
+		var was_editing := friend_editing
 		var result := IdInput.edit(friend_name, friend_input_cursor, edit_key, friend_input_state)
+		if not was_editing and result.state == IdInput.State.EDITING:
+			_friend_edit_base = friend_name
 		friend_name = result.text
 		friend_input_cursor = result.cursor
 		friend_input_state = result.state
 		if result.action == IdInput.Action.SUBMIT:
-			submit_friend_name(context)
+			friend_submit_selected = true
+		elif was_editing and result.state == IdInput.State.SELECTED:
+			friend_name = _friend_edit_base
 		elif result.action == IdInput.Action.EXIT:
 			friend_input = false
 		elif result.action in [IdInput.Action.EXIT_UP, IdInput.Action.EXIT_DOWN]:
@@ -234,11 +249,13 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 		context._clear_input()
 	elif page == Page.FRIENDLY and key == FRIEND_INPUT_KEY:
 		friend_input = true
+		friend_submit_selected = false
 		friend_name = ""
 		friend_input_cursor = 0
 		context._clear_input()
 	elif page == Page.FRIENDLY and entries.is_empty() and key in [TouchCode.Pad.UP, TouchCode.Pad.DOWN]:
 		friend_input = true
+		friend_submit_selected = false
 		friend_name = ""
 		friend_input_cursor = 0
 		context._clear_input()
@@ -427,6 +444,7 @@ func paint_page(paint: Dictionary) -> void:
 		"network_battle_ranking_own": ranking_own.duplicate(true),
 		"network_battle_friend_input": friend_input, "network_battle_friend_name": friend_name,
 		"network_battle_friend_editing": friend_editing,
+		"network_battle_friend_submit_selected": friend_submit_selected,
 		"network_battle_friend_cursor": friend_input_cursor})
 
 

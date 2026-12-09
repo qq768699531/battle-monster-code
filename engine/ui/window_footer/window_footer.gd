@@ -22,6 +22,12 @@ var icon := 0
 @onready var middle_icon: TextureRect = $Middle/Icon
 
 
+func set_selected(selected: bool) -> void:
+	modulate = Color.WHITE
+	if selected:
+		modulate = Color("#ffcf66")
+
+
 func _configure_kind(catalog: Object, kind: int) -> bool:
 	icon = kind
 	var frame: Texture2D = catalog.load_sprite("common/ui_battle/frame-011")

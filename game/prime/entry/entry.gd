@@ -170,6 +170,7 @@ var _title_flash: Node2D:
 
 func _ready() -> void:
 	_prime_view.region_pressed.connect(_on_region_pressed)
+	_prime_view.region_hovered.connect(_on_region_hovered)
 	_prime_view.region_released.connect(_on_region_released)
 	_prime_view.market_price_transition_finished.connect(
 		func(opened: bool) -> void: _runtime.market_runtime.finish_price_transition(_runtime, opened))
@@ -352,12 +353,14 @@ func _update_gamepad_hints() -> void:
 			text = "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图"
 	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
 		if _runtime.id_input_active():
-			text = "方向:选数字  A:输入/满11位添加  B:退格/空时结束输入"
+			text = "方向:选数字  X:输入  Y:删除  A:完成  B:取消"
 		elif _runtime.id_input_selected():
 			text = "A:进入输入  B:返回"
 		elif _runtime.market_runtime.is_open() and _runtime.market_runtime.sell_substate == \
 				_runtime.market_runtime.SellSubstate.PRICE:
-			text = "方向:选数字  A:输入  B:退格"
+			text = "方向:选择  X:输入  Y:删除  A:确认  B:返回"
+		elif _runtime.network_runtime.network_mail_open and _runtime.number_pad_active():
+			text = "方向:选数字  X:输入  Y:删除  A:完成  B:取消"
 		elif _runtime.market_runtime.is_open() and \
 				_runtime.market_runtime.page == _runtime.market_runtime.Page.BUY_LIST:
 			text = "方向:选择  A:确认  B:返回  LB/RB:排序"
@@ -382,7 +385,15 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 		UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE)
 	var keycode := GameKeys.keycode_of(event, middle_available and not id_input)
 	var key: int
-	if middle_available and not id_input and keycode == KEY_SPACE:
+	var editing_number := _runtime.number_pad_active()
+	var delete_key: bool = event is InputEventKey and \
+		(event.physical_keycode == KEY_BACKSPACE or event.keycode == KEY_BACKSPACE)
+	if editing_number and (delete_key or (event is InputEventJoypadButton and \
+			InputMap.event_is_action(event, "game_book"))):
+		key = NumberPad.Key.DELETE
+	elif editing_number and InputMap.event_is_action(event, "game_window_middle"):
+		key = NumberPad.Key.DIGIT
+	elif middle_available and not id_input and keycode == KEY_SPACE:
 		key = PrimeLayout.PanelKey.MIDDLE
 	else:
 		key = _runtime.device_keycode_to_native(keycode)
@@ -404,6 +415,13 @@ func _on_region_pressed(key: int, repeats: int) -> void:
 	if _runtime == null or BusyOverlay.is_active():
 		return
 	_runtime.key_repeat(key, repeats)
+
+
+func _on_region_hovered(key: int) -> void:
+	if _runtime == null or BusyOverlay.is_active():
+		return
+	if key >= PrimeLayout.NUMBER_PAD_DIGIT_0 and key <= PrimeLayout.NUMBER_PAD_DIGIT_0 + 9:
+		_runtime.select_number_pad_digit(key - PrimeLayout.NUMBER_PAD_DIGIT_0)
 
 
 ## 命中区按钮松开：与原生触点抬起一样，把按住的键清回 0。
@@ -479,6 +497,7 @@ func _load_prime_pages() -> void:
 
 
 func _present_state(paint: Dictionary) -> void:
+	paint["number_pad_digit_held"] = _runtime != null and _runtime._held_key == NumberPad.Key.DIGIT
 	_prime_view.sync_dialogs(paint)
 	_render(paint)
 

@@ -16,6 +16,7 @@ const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
+const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 var CATALOG: GameplayData = Fixtures.battle_catalog()
 
@@ -399,6 +400,7 @@ func test_friend_id_input_opens_confirmation() -> void:
 	zone.dispatch(context, TouchCode.Key.OK)
 	zone.friend_name = "01987654321"
 	zone.dispatch(context, TouchCode.Key.OK)
+	zone.dispatch(context, TouchCode.Key.OK)
 	assert_false(zone.friend_input)
 	assert_eq(zone.modal_id, 271)
 	context.modal_state = 4
@@ -421,18 +423,27 @@ func test_friend_number_pad_input_and_navigation() -> void:
 	zone.dispatch(context, BattleZoneRuntime.FRIEND_INPUT_KEY)
 	context.scene = context.NETWORK
 	context.window_state = WindowPhase.STABLE
+	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 1)
+	assert_eq(zone.friend_name, "", "未进入编辑前不接受数字")
 	zone.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
 	assert_true(context.number_pad_active())
 	zone.dispatch(context, context.device_keycode_to_native(KEY_RIGHT))
-	zone.dispatch(context, context.device_keycode_to_native(KEY_ENTER))
+	zone.dispatch(context, context.device_keycode_to_native(KEY_SPACE))
 	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 3)
 	assert_eq(zone.friend_name, "23")
-	zone.dispatch(context, TouchCode.Key.BACK)
+	zone.dispatch(context, NumberPad.Key.DELETE)
 	assert_eq(zone.friend_name, "2", "CLR 删除最后一位")
+	zone.dispatch(context, TouchCode.Key.BACK)
+	assert_eq(zone.friend_name, "", "返回撤销草稿并回到选中态")
+	assert_false(zone.friend_editing)
+	zone.dispatch(context, TouchCode.Key.OK)
 	zone.friend_name = "2".repeat(11)
 	zone.dispatch(context, PrimeLayout.NUMBER_PAD_DIGIT_0 + 1)
 	assert_eq(zone.friend_name.length(), 11, "编号最多输入 11 位")
 	zone.friend_name = "2"
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_true(zone.friend_submit_selected, "完成输入后焦点前进")
+	assert_eq(zone.modal_id, 0)
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(zone.modal_id, 0)
 	assert_true(zone.friend_input, "无效编号保留输入")

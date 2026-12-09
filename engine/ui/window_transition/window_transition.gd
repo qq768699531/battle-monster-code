@@ -254,6 +254,10 @@ func set_footer_visible(slot: FooterSlot, value: bool) -> void:
 	_footer(slot).visible = value
 
 
+func set_footer_selected(slot: FooterSlot, value: bool) -> void:
+	_footer(slot).set_selected(value)
+
+
 func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
 	var filter := Control.MOUSE_FILTER_IGNORE
 	if value:

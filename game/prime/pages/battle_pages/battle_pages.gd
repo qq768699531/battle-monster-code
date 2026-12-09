@@ -213,10 +213,15 @@ func present(paint: Dictionary) -> void:
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0
 	var cursor := int(paint.get("network_battle_friend_cursor", 0))
 	var friend_name := str(paint.get("network_battle_friend_name", ""))
-	id_input.present(friendly, focused, editing and state == UI.WINDOW_PHASE.STABLE and \
-		not paint.get("network_request_pending", false), friend_name, cursor)
+	if not focused:
+		friend_name = ""
+	id_input.present(friendly, focused and not paint.get("network_battle_friend_submit_selected", false), editing and state == UI.WINDOW_PHASE.STABLE and \
+		not paint.get("network_request_pending", false), friend_name, cursor,
+		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and page != Runtime.Page.RANKING and \
 		(not entries.is_empty() or focused or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
+	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
+		focused and bool(paint.get("network_battle_friend_submit_selected", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
 	var extra_visible := not focused and _has_extra(paint, page, entries)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, extra_visible)

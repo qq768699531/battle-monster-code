@@ -59,6 +59,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 	var layout := geometry()
 	var price_open := bool(paint.get("network_market_sell_price_open", false))
 	var confirming := bool(paint.get("network_market_sell_confirming", false))
+	var editing := bool(paint.get("network_market_sell_price_editing", false))
 	if price_open:
 		var selected := int(paint.get("network_market_sell_confirm", 0))
 		var yes_key: int = TouchCode.Pad.LEFT
@@ -67,22 +68,24 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			yes_key = TouchCode.Key.OK
 		if selected == 1:
 			no_key = TouchCode.Key.OK
-		result.append(UI._region(yes_key, layout.yes))
-		result.append(UI._region(no_key, layout.no))
 		if confirming:
+			result.append(UI._region(yes_key, layout.yes))
+			result.append(UI._region(no_key, layout.no))
 			result.append(UI._region(TouchCode.Pad.UP, layout.value))
-		else:
+		elif editing:
 			var rects := TouchNumberPad.digit_rects()
 			for index in range(rects.size()):
 				result.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index],
 					rects[index]))
+		else:
+			result.append(UI._region(TouchCode.Key.OK, layout.value))
 	else:
 		var cursor := int(paint.get("network_market_sell_selected", 0))
 		result.append_array(Common.grid_regions(layout.slots, cursor % SLOT_COUNT, SLOT_COUNT))
 		result.append(UI._region(EQUIPMENT_KEY, layout.toggle))
 	for key: int in layout.touch_keys:
 		result.append(UI._region(key, layout.touch_keys[key]))
-	if not price_open or confirming:
+	if not price_open or not editing:
 		for key: int in TouchControls.DIRECTIONS:
 			result.append(UI._region(key, layout.pad_keys[key]))
 	return result
@@ -119,17 +122,12 @@ func present(paint: Dictionary) -> void:
 	else:
 		price_dialog.close_window()
 	var transitioning := bool(paint.get("network_market_sell_price_transitioning", false))
-	number_pad.visible = content and price_open and not confirming and not transitioning
+	number_pad.visible = content and price_open and not confirming and not transitioning and \
+		bool(paint.get("network_market_sell_price_editing", false))
 	var cursor := int(paint.get("network_market_sell_price_cursor", 0))
-	var pad_cursor := cursor
-	if cursor == 10:
-		pad_cursor = 9
-	number_pad.set_cursor(pad_cursor, number_pad.visible and cursor not in [9, 11])
+	number_pad.set_cursor(cursor, number_pad.visible,
+		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
 	var focused_key: int = 0
-	if cursor == 9:
-		focused_key = TouchCode.Key.BACK
-	elif cursor == 11:
-		focused_key = TouchCode.Key.OK
 	var style: int = TouchControls.Style.NONE
 	if not transitioning:
 		if number_pad.visible:

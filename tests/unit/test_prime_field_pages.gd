@@ -14,6 +14,7 @@ class FieldPageEntry extends Entry:
 		# 只初始化共享页面，不启动预载、网络及用户存档迁移。
 		_runtime = PrimeTitleRuntime.new()
 		_prime_view.region_pressed.connect(_on_region_pressed)
+		_prime_view.region_hovered.connect(_on_region_hovered)
 		_prime_view.region_released.connect(_on_region_released)
 		_prime_view_configured = _prime_view.configure(AssetCatalog)
 		_load_prime_pages()
@@ -868,13 +869,25 @@ func test_friend_number_pad_touch_input() -> void:
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	var digit: Rect2i = TouchNumberPad.digit_rects()[0]
+	var hover := InputEventMouseMotion.new()
+	hover.position = Vector2(TouchNumberPad.digit_rects()[1].get_center())
+	hover.global_position = hover.position
+	get_tree().root.push_input(hover, true)
+	await get_tree().process_frame
+	assert_eq(zone.friend_input_cursor, 1, "鼠标悬停只移动数字光标")
+	assert_eq(zone.friend_name, "", "悬停不输入数字")
 	_click(Vector2(digit.get_center()))
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.friend_name, "1")
+	assert_eq(zone.friend_input_cursor, 0, "点击数字同步选中光标")
 	var keys: Dictionary = BattlePageView.geometry().touch_keys
 	_click(Vector2((keys[TouchCode.Key.BACK] as Rect2i).get_center()))
 	entry._present_state(entry._runtime.tick(0.0).paint)
-	assert_eq(zone.friend_name, "", "触控 CLR 退格")
+	assert_eq(zone.friend_name, "", "触控 CLR 取消输入并返回选中态")
+	assert_false(zone.friend_editing)
+	zone.dispatch(entry._runtime, TouchCode.Key.OK)
+	entry._present_state(entry._runtime.tick(0.0).paint)
+	await get_tree().process_frame
 	for number: int in [0, 1, 9, 8, 7, 6, 5, 4, 3, 2, 1]:
 		var index := 9
 		if number > 0:
@@ -883,6 +896,11 @@ func test_friend_number_pad_touch_input() -> void:
 		_click(Vector2(rect.get_center()))
 		entry._present_state(entry._runtime.tick(0.0).paint)
 	_click(Vector2((keys[TouchCode.Key.OK] as Rect2i).get_center()))
+	entry._present_state(entry._runtime.tick(0.0).paint)
+	assert_true(zone.friend_submit_selected)
+	await get_tree().process_frame
+	var accept: Rect2i = BattlePageView.geometry().accept
+	_click(Vector2(accept.get_center()))
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	assert_eq(zone.modal_id, 271, "触控 OK 打开添加好友确认")
 	await get_tree().process_frame

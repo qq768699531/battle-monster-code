@@ -12,9 +12,11 @@ static var _cell_rects: Array[Rect2i] = []
 	$Key7, $Key8, $Key9, $KeyBack, $Key0, $KeyOk]
 
 
-func set_cursor(index: int) -> void:
+func set_cursor(index: int, pressed_index := -1) -> void:
 	for key_index in _keys.size():
-		if key_index == index:
+		if key_index == pressed_index:
+			_keys[key_index].border_color = Color("#ff9200")
+		elif key_index == index:
 			_keys[key_index].border_color = Color.WHITE
 		else:
 			_keys[key_index].border_color = Color("#196485")

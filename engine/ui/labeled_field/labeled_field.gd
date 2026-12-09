@@ -14,8 +14,10 @@ enum ContentType { DISPLAY, RECIPIENT_ID, MONEY, MONSTER_SELECTION, ITEM_SELECTI
 var _mounted_content: Control
 
 
-func present(value: String, selected: bool) -> void:
-	if selected:
+func present(value: String, selected: bool, editing := false) -> void:
+	if editing:
+		_panel.border_color = Color("#ff9200")
+	elif selected:
 		_panel.border_color = Color("#06cae9")
 	else:
 		_panel.border_color = Color("#196485")
