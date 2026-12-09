@@ -141,6 +141,9 @@ func _physics_process(_delta: float) -> void:
 		call_deferred("_mark_interaction_ready")
 	if _motion_effect_id == -1 or _motion_paused:
 		return
+	if _manual_detouring and not get_colliding_bodies().is_empty() and \
+			linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED:
+		call_deferred("_finish_manual_detour", _motion_effect_id)
 	var pushing := manual_pushing_terrain()
 	if pushing and not _manual_was_pushing:
 		call_deferred("_try_manual_detour", _motion_effect_id)

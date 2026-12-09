@@ -2023,6 +2023,117 @@ func test_manual_walk_and_run_use_scene_speeds() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_gamepad_stick_changes_direction_and_releases_in_field() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(17)
+	var tile := _free_horizontal_run(map.terrain)
+	assert_ne(tile, Vector2i(-1, -1))
+	if tile == Vector2i(-1, -1):
+		Engine.max_fps = previous_fps
+		return
+	var field := _actor_timing_scene(9999, 17, tile)
+	var hero := field.story._actor(0)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.6
+	assert_true(field.handle_stick(stick))
+	for frame in range(10):
+		await _advance_scene_tick(field)
+	var first_x := float(hero.x)
+	assert_gt(first_x, float(tile.x))
+	stick.axis_value = 1.0
+	assert_true(field.handle_stick(stick))
+	assert_eq(hero.action, FieldAction.Hero.RUN)
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.5
+	assert_true(field.handle_stick(stick))
+	for frame in range(10):
+		await _advance_scene_tick(field)
+	assert_gt(float(hero.y), float(tile.y))
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.0
+	field.handle_stick(stick)
+	stick.axis = JOY_AXIS_LEFT_Y
+	field.handle_stick(stick)
+	assert_eq(hero.action, FieldAction.Hero.IDLE)
+	assert_eq(field._manual_motion_id, -1)
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_DPAD_RIGHT
+	button.pressed = true
+	assert_true(field.handle_key(button))
+	assert_eq(hero.action, FieldAction.Hero.WALK)
+	button.pressed = false
+	assert_true(field.handle_key(button))
+	assert_eq(hero.action, FieldAction.Hero.IDLE)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_LEFT
+	key.pressed = true
+	assert_true(field.handle_key(key))
+	assert_eq(hero.action, FieldAction.Hero.WALK)
+	key.pressed = false
+	field.handle_key(key)
+	assert_eq(hero.action, FieldAction.Hero.IDLE)
+	field._push_walk_direction(Vector2i.RIGHT)
+	assert_eq(hero.action, FieldAction.Hero.WALK)
+	field._release_walk_direction(Vector2i.RIGHT)
+	assert_eq(hero.action, FieldAction.Hero.IDLE)
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_gamepad_recovers_from_closed_real_map_detour() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _actor_timing_scene(9999, 17, Vector2i(31, 3))
+	var hero := field.story._actor(0)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	assert_true(field._map_view.set_move_rects([[17, 32, 2, 1, 1]]))
+	for frame in range(3):
+		await _advance_scene_tick(field)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.6
+	assert_true(field.handle_stick(stick))
+	var detoured := false
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if actor._manual_detouring:
+			detoured = true
+			field._map_view.set_move_rects([])
+			break
+	assert_true(detoured)
+	for frame in range(30):
+		await _advance_scene_tick(field)
+	assert_true(actor.manual_pushing_terrain())
+	var blocked_x := float(hero.x)
+	stick.axis_value = -0.6
+	field.handle_stick(stick)
+	for frame in range(6):
+		await _advance_scene_tick(field)
+	assert_lt(float(hero.x), blocked_x)
+	stick.axis_value = 0.0
+	field.handle_stick(stick)
+	assert_eq(hero.action, FieldAction.Hero.IDLE)
+	stick.axis_value = 0.6
+	field.handle_stick(stick)
+	for frame in range(25):
+		await _advance_scene_tick(field)
+	assert_true(actor.manual_pushing_terrain())
+	assert_true(field._map_view.set_move_rects([[17, 33, 3, 1, 1]]))
+	for frame in range(60):
+		await _advance_scene_tick(field)
+	assert_gt(float(hero.x), 34.0)
+	stick.axis_value = 0.0
+	field.handle_stick(stick)
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
 func test_manual_speed_recovers_after_slow_story_motion() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60

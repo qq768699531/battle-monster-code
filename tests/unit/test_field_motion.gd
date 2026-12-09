@@ -196,6 +196,28 @@ func test_manual_blocked_motion_resumes_when_wall_is_removed() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_interrupted_detour_resumes_original_direction() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(40, 16)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 16)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(40, 40))
+	assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	actor._begin_manual_detour(Vector2.UP, 24.0)
+	for frame in range(90):
+		await get_tree().process_frame
+	assert_gt(actor.position.x, 80.0, "a blocked detour must not trap a free forward input")
+	assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps
+
+
 func test_targeted_motion_stops_at_terrain() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
