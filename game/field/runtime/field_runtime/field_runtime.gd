@@ -64,6 +64,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 地图坐标单位；地形碰撞由地图的原生碰撞图层提供。
 const TILE := 16.0
+const NO_WARP_CONTACT := Vector3i(-1, -1, -1)
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
 const RUN_SPEED := 10.0
@@ -290,6 +291,7 @@ var _walk_stick := GameKeys.Stick.new()
 var _walk_stack: Array[Vector2i] = []
 ## 当前所在格（只用于同步剧情坐标与传送判定）。
 var _walk_tile := Vector2i(-1, -1)
+var _warp_contact := NO_WARP_CONTACT
 var _running := false
 var _last_walk_direction := Vector2i.ZERO
 var _last_walk_time := -1
@@ -851,6 +853,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 	_summons_removed = false
 	_harvest = {}
 	_walk_tile = Vector2i(-1, -1)
+	_warp_contact = NO_WARP_CONTACT
 	if _actors.set_map_objects(effect.map.info, story.event_map_objects(),
 			_map_object_state(int(effect.map.get("id", -1)))):
 		_sync_actors()
@@ -1553,6 +1556,8 @@ func _press_field_key(key: int) -> void:
 
 
 func _begin_walk(direction: Vector2i) -> void:
+	# A fresh digital direction must override the last analog vector.
+	_walk_stick.clear()
 	_start_manual_walk(direction)
 
 
@@ -1622,9 +1627,8 @@ func _ensure_manual_motion() -> void:
 	if _walk_direction == Vector2i.ZERO or _hero_motion_id >= 0 or \
 			_manual_motion_blocked or _motions_paused() or not dialogue.is_empty():
 		return
-	var direction := _walk_stick.direction
-	if direction == Vector2.ZERO:
-		direction = Vector2(_walk_direction)
+	# Analog magnitude still selects walk/run; movement shares the four-way direction used by keys.
+	var direction := Vector2(_walk_direction)
 	var speed := WALK_SPEED * TILE
 	var action := FieldAction.Hero.WALK
 	if _manual_running():
@@ -3294,7 +3298,7 @@ func _gather_map_item(kind: int) -> bool:
 	return true
 
 
-## 跨格时同步剧情坐标；每次移动后按脚点矩形检查传送，重叠多个时取最近的传送格。
+## 跨格时同步剧情坐标；只在脚点矩形进入最近传送格时检查，受阻传送不打断移动。
 func _follow_walk_tile(hero: Dictionary) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
 	if tile != _walk_tile:
@@ -3313,9 +3317,15 @@ func _follow_walk_tile(hero: Dictionary) -> bool:
 		if distance < nearest_distance:
 			nearest = warp
 			nearest_distance = distance
-	if not nearest.is_empty():
-		return _enter_warp(nearest)
-	return false
+	if nearest.is_empty():
+		_warp_contact = NO_WARP_CONTACT
+		return false
+	var contact := Vector3i(int(story.map.get("id", -1)),
+		int(nearest.get("tile_x", -1)), int(nearest.get("tile_y", -1)))
+	if contact == _warp_contact:
+		return false
+	_warp_contact = contact
+	return _enter_warp(nearest)
 
 
 
@@ -3336,7 +3346,7 @@ func _enter_warp(warp: Dictionary) -> bool:
 	if not bool(story.progress.warpEnabled.get(str(target), false)):
 		_warp_blocked_bar.present(_assets.text_message(Msg.SOURCE, Msg.Id.MAP_BLOCKED),
 			MapNameView.Source.WARP)
-		return true
+		return false
 	var loaded: Variant = null
 	if _resources.has_method("load_map"):
 		loaded = _resources.call("load_map", target)
@@ -4144,7 +4154,7 @@ func press(key: int) -> void:
 			interact_map_object()
 	else:
 		if DIRECTION_KEYS.has(key):
-			_start_manual_walk(DIRECTION_KEYS[key])
+			_begin_walk(DIRECTION_KEYS[key])
 	_refresh()
 
 

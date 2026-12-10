@@ -1,0 +1,422 @@
+extends "res://tests/unit/gut_case.gd"
+
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const FieldActor = preload("res://game/field/actors/actor/actor.gd")
+const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
+const FIELD_EVENT_ID := 9999
+const COAST_MAP_ID := 7
+const COAST_START_TILE := Vector2i(20, 10)
+
+enum InputSource { STICK, DPAD, KEYBOARD, TOUCH }
+
+
+class FieldInputEntry extends "res://game/prime/entry/entry.gd":
+	func _ready() -> void:
+		set_process(false)
+		set_process_input(true)
+
+
+class StorySlot extends RefCounted:
+	var progress: Dictionary
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+	func save(_slot: int, value: Dictionary) -> int:
+		progress = value.duplicate(true)
+		return OK
+
+
+func _make_field(map_id: int, tile: Vector2i) -> FieldRuntime:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := StorySlot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, map_id, tile)
+	store.progress.eventId = FIELD_EVENT_ID
+	store.progress.monsters = [{"species": 49, "level": 10,
+		"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0,
+		"hp": 100, "sp": 100}]
+	store.progress.partyOrder = [0]
+	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
+	var field := scene.instantiate() as FieldRuntime
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	field.story._battle_returned = true
+	field.story._step_index_idle = true
+	field.story.progress.cursor = Story.STEP_INDEX_TRIGGER
+	field.story.pump()
+	assert_true(field._drain_effects())
+	return field
+
+
+func _make_input_entry(field: FieldRuntime) -> FieldInputEntry:
+	var entry := FieldInputEntry.new()
+	for node_name: String in ["Title", "Background", "PrimeView"]:
+		var node := Node2D.new()
+		node.name = node_name
+		entry.add_child(node)
+	add_child_autofree(entry)
+	entry._field = field
+	return entry
+
+
+func _push_stick(entry: FieldInputEntry, axis: int, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	entry._input(event)
+
+
+func _push_dpad(entry: FieldInputEntry, button_index: int, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button_index
+	event.pressed = pressed
+	entry._input(event)
+
+
+func _advance(field: FieldRuntime) -> void:
+	field.advance(get_process_delta_time())
+	await get_tree().process_frame
+
+
+func _add_wall(parent: Node, position: Vector2, size: Vector2) -> StaticBody2D:
+	var wall := StaticBody2D.new()
+	wall.position = position
+	var shape := RectangleShape2D.new()
+	shape.size = size
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	parent.add_child(wall)
+	return wall
+
+
+func _measure_right_wall(input_source: int, seed_stick: bool) -> Vector2:
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	assert_false(field._motions_paused(), "field must be able to advance for source %s" % input_source)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start_position := actor.position
+	var wall := _add_wall(actor.get_parent(), start_position + Vector2(32.0, 0.0),
+		Vector2(16.0, 1000.0))
+	await get_tree().physics_frame
+	if seed_stick:
+		_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+		_push_stick(entry, JOY_AXIS_LEFT_Y, 0.1)
+	match input_source:
+		InputSource.STICK:
+			_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+			_push_stick(entry, JOY_AXIS_LEFT_Y, 0.1)
+		InputSource.DPAD:
+			_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
+		InputSource.KEYBOARD:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_RIGHT
+			key.pressed = true
+			entry._input(key)
+		InputSource.TOUCH:
+			field._touch_view.key_pressed.emit(TouchCode.Pad.RIGHT)
+	if input_source != InputSource.STICK:
+		assert_eq(field._walk_stick.direction, Vector2.ZERO,
+			"方向键应接管上一条摇杆输入")
+	assert_eq(field._walk_direction, Vector2i.RIGHT,
+		"source %s must request the same rightward direction" % input_source)
+	for frame in range(60):
+		await _advance(field)
+	assert_lte(actor.position.x, wall.position.x - 15.5,
+		"所有输入都必须停在同一面地形墙前；actor %s wall %s" % [actor.position, wall.position])
+	assert_gte(actor.position.x, wall.position.x - 16.5,
+		"角色应沿同一碰撞边界前进，而非提前停住；actor %s wall %s" % [actor.position, wall.position])
+	var contact_position := actor.position
+	match input_source:
+		InputSource.STICK:
+			_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+			_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+		InputSource.DPAD:
+			_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, false)
+		InputSource.KEYBOARD:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_RIGHT
+			entry._input(key)
+		InputSource.TOUCH:
+			field._touch_view.key_released.emit(TouchCode.Pad.RIGHT)
+	for frame in range(2):
+		await _advance(field)
+	assert_false(actor.has_active_motion(), "松开输入后公共移动应停止")
+	assert_lt(actor.position.distance_to(contact_position), 1.0)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	return contact_position
+
+
+func test_stick_dpad_and_keyboard_share_coast_wall_reach() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var stick_position := await _measure_right_wall(InputSource.STICK, false)
+	var dpad_position := await _measure_right_wall(InputSource.DPAD, true)
+	var keyboard_position := await _measure_right_wall(InputSource.KEYBOARD, true)
+	var touch_position := await _measure_right_wall(InputSource.TOUCH, true)
+	assert_lt(absf(stick_position.x - dpad_position.x), 0.75,
+		"stick/d-pad x mismatch: %s vs %s" % [stick_position, dpad_position])
+	assert_lt(absf(stick_position.x - keyboard_position.x), 0.75,
+		"stick/keyboard x mismatch: %s vs %s" % [stick_position, keyboard_position])
+	assert_lt(absf(stick_position.y - dpad_position.y), 0.75,
+		"stick/d-pad y mismatch: %s vs %s" % [stick_position, dpad_position])
+	assert_lt(absf(stick_position.y - keyboard_position.y), 0.75,
+		"stick/keyboard y mismatch: %s vs %s" % [stick_position, keyboard_position])
+	assert_lt(stick_position.distance_to(touch_position), 0.75,
+		"stick/touch mismatch: %s vs %s" % [stick_position, touch_position])
+	Engine.max_fps = previous_fps
+
+
+func test_stick_input_event_uses_shared_detour_and_resumes_direction() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	assert_false(field._motions_paused(), "野外回归测试必须从可推进的状态开始")
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start_x := actor.position.x
+	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+		Vector2(16.0, 16.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+	assert_eq(field._walk_stick.direction, Vector2.LEFT, "摇杆轴事件应进入野外方向状态")
+	assert_true(actor.has_active_motion(), "摇杆方向应启动公共连续移动")
+	var saw_detour := false
+	for frame in range(90):
+		await _advance(field)
+		if actor._manual_detouring:
+			saw_detour = true
+			break
+	assert_true(saw_detour, "摇杆输入事件应触发公共侧向探测")
+	var finished_detour := false
+	for frame in range(90):
+		await _advance(field)
+		if not actor._manual_detouring:
+			finished_detour = true
+			break
+	assert_true(finished_detour)
+	assert_lt(actor.position.x, start_x - 8.0, "绕过障碍后应沿原摇杆方向继续移动")
+	assert_lt(actor._manual_velocity.x, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_dpad_cannot_cross_wall_when_both_side_routes_are_blocked() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var wall := _add_wall(actor.get_parent(), actor.position + Vector2(16.0, 0.0),
+		Vector2(16.0, 1000.0))
+	var wall_right := wall.global_position.x + 8.0
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.1)
+	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
+	assert_eq(field._walk_stick.direction, Vector2.ZERO,
+		"十字键按下后应清除上一次的连续摇杆方向")
+	assert_eq(field._walk_direction, Vector2i.RIGHT)
+	for frame in range(60):
+		await _advance(field)
+	assert_lte(actor.global_position.x, wall.global_position.x - 15.5,
+		"两侧都无通路时不得穿过地形墙")
+	assert_true(actor.manual_pushing_terrain())
+	wall.queue_free()
+	await get_tree().process_frame
+	for frame in range(30):
+		await _advance(field)
+	assert_gt(actor.global_position.x, wall_right, "障碍移除后应恢复仍按住的手柄方向")
+	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, false)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_stick_dead_end_can_reverse_with_dpad_and_release() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+		Vector2(16.0, 1000.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+	for frame in range(60):
+		await _advance(field)
+	assert_true(actor.manual_pushing_terrain(),
+		"持续摇杆输入应停在死胡同墙前；位置 %s，请求速度 %s，物理速度 %s，接触 %d" % [
+			actor.position, actor._manual_velocity, actor.linear_velocity,
+			actor.get_colliding_bodies().size()])
+	var blocked_position := actor.position
+	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
+	assert_eq(field._walk_stick.direction, Vector2.ZERO)
+	assert_eq(field._walk_direction, Vector2i.RIGHT)
+	var detour_starts := 0
+	var was_detouring := false
+	for frame in range(60):
+		await _advance(field)
+		if actor._manual_detouring and not was_detouring:
+			detour_starts += 1
+		was_detouring = actor._manual_detouring
+	assert_gt(actor.position.x, blocked_position.x + 8.0,
+		"方向键反向后应能离开死胡同；状态：%s" % str([
+			field._walk_direction, field._walk_stack, field._manual_motion_id,
+			field._hero_motion_id, actor._manual_velocity, actor.linear_velocity,
+			actor._manual_detouring, actor._manual_stalled, actor.manual_pushing_terrain()]))
+	assert_lte(detour_starts, 1, "反向脱困后不得反复侧移回环")
+	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, false)
+	for frame in range(2):
+		await _advance(field)
+	assert_false(actor.has_active_motion(), "松开方向键后应停止")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_keyboard_still_uses_shared_detour_and_stops_on_release() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var hero := field.story._actor(0)
+	var start_x := actor.position.x
+	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+		Vector2(16.0, 16.0))
+	await get_tree().physics_frame
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_LEFT
+	key.pressed = true
+	entry._input(key)
+	var saw_detour := false
+	for frame in range(60):
+		await _advance(field)
+		if actor._manual_detouring:
+			saw_detour = true
+			break
+	assert_true(saw_detour, "键盘输入仍应使用公共侧向探测")
+	for frame in range(90):
+		await _advance(field)
+		if not actor._manual_detouring and actor.position.x < start_x - 8.0:
+			break
+	assert_lt(actor.position.x, start_x - 8.0, "键盘绕障后应恢复请求方向")
+	key.pressed = false
+	get_tree().root.push_input(key, true)
+	assert_eq(int(hero.action), FieldActorState.Action.IDLE)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func _measure_coast_escape(input_source: int) -> Vector2:
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start := actor.position
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+	var saw_detour := false
+	for frame in range(90):
+		await _advance(field)
+		if actor._manual_detouring:
+			saw_detour = true
+			break
+	assert_true(saw_detour, "海岸原有地形应触发公共绕障，无需添加测试墙")
+	match input_source:
+		InputSource.DPAD:
+			_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
+		InputSource.KEYBOARD:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_RIGHT
+			key.pressed = true
+			entry._input(key)
+		InputSource.TOUCH:
+			field._touch_view.key_pressed.emit(TouchCode.Pad.RIGHT)
+	assert_eq(field._walk_stick.direction, Vector2.ZERO, "新设备方向应接管摇杆")
+	var detour_starts := 0
+	var was_detouring := actor._manual_detouring
+	for frame in range(15):
+		await _advance(field)
+		if actor._manual_detouring and not was_detouring:
+			detour_starts += 1
+		was_detouring = actor._manual_detouring
+	assert_gt(actor.position.x, start.x, "反向输入应离开原有海岸障碍")
+	assert_eq(detour_starts, 0, "反向脱困不得重新侧移回环")
+	match input_source:
+		InputSource.DPAD:
+			_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, false)
+		InputSource.KEYBOARD:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_RIGHT
+			entry._input(key)
+		InputSource.TOUCH:
+			field._touch_view.key_released.emit(TouchCode.Pad.RIGHT)
+	var stopped := actor.position
+	for frame in range(3):
+		await _advance(field)
+	assert_false(actor.has_active_motion())
+	assert_lt(actor.position.distance_to(stopped), 1.0, "松开后不恢复残留摇杆输入")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	return stopped
+
+
+func test_coast_terrain_escape_and_release_share_all_digital_inputs() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var dpad := await _measure_coast_escape(InputSource.DPAD)
+	var keyboard := await _measure_coast_escape(InputSource.KEYBOARD)
+	var touch := await _measure_coast_escape(InputSource.TOUCH)
+	assert_lt(dpad.distance_to(keyboard), 3.0, "同一海岸地形上的脱困路径应一致")
+	assert_lt(dpad.distance_to(touch), 3.0, "触控不得使用不同的脱困或碰撞规则")
+	Engine.max_fps = previous_fps
+
+
+func test_stick_retains_deadzone_run_threshold_and_held_touch_direction() -> void:
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.4)
+	assert_eq(field._walk_direction, Vector2i.ZERO, "径向死区边界不移动")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, -0.2)
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "斜推以主轴形成统一移动意图")
+	assert_eq(actor._manual_velocity, Vector2.RIGHT * 120.0, "轻推仍使用走路速度")
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.95)
+	assert_eq(actor._manual_velocity, Vector2.RIGHT * 160.0, "同方向达到阈值切换奔跑")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	assert_eq(actor._manual_velocity, Vector2.RIGHT * 120.0, "收回幅度恢复走路")
+	field._touch_view.key_pressed.emit(TouchCode.Pad.LEFT)
+	assert_eq(field._walk_direction, Vector2i.LEFT)
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "新摇杆事件接管仍按住的触控")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	assert_eq(field._walk_direction, Vector2i.LEFT, "摇杆回中恢复仍按住的触控")
+	field._touch_view.key_released.emit(TouchCode.Pad.LEFT)
+	assert_false(actor.has_active_motion(), "全部释放后停止公共移动")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
