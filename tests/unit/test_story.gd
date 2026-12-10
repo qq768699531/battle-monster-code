@@ -44,6 +44,12 @@ class NoticeStack extends Control:
 		messages.append(text)
 
 
+class FieldInputEntry extends "res://game/prime/entry/entry.gd":
+	func _ready() -> void:
+		set_process(false)
+		set_process_input(true)
+
+
 class CaptureField extends Node:
 	func capture_frame(_stage: int, _frame: int) -> void:
 		pass
@@ -2191,6 +2197,207 @@ func test_gamepad_stick_changes_direction_and_releases_in_field() -> void:
 	field.queue_free()
 	await get_tree().process_frame
 	Engine.max_fps = previous_fps
+
+
+func test_airship_reachable_corner_keeps_blocked_animation() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _actor_timing_scene(9999, 148, Vector2i(7, 12))
+	var entry := FieldInputEntry.new()
+	for node_name: String in ["Title", "Background", "PrimeView"]:
+		var node := Node2D.new()
+		node.name = node_name
+		entry.add_child(node)
+	add_child_autofree(entry)
+	entry._field = field
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	_corner_key(KEY_UP, true)
+	for frame in range(40):
+		await _advance_scene_tick(field)
+		if actor.position.y <= 184.0:
+			break
+	_corner_key(KEY_UP, false)
+	_corner_key(KEY_RIGHT, true)
+	for frame in range(160):
+		await _advance_scene_tick(field)
+		if actor.position.x >= 310.0:
+			break
+	_corner_key(KEY_RIGHT, false)
+	_corner_key(KEY_DOWN, true)
+	for frame in range(60):
+		await _advance_scene_tick(field)
+		if actor.position.y >= 215.0:
+			break
+	_corner_key(KEY_DOWN, false)
+	assert_gte(actor.position.x, 310.0, "应从入口走到飞艇最右侧")
+	assert_gte(actor.position.y, 215.0, "应从入口走到右下角")
+	for direction in [KEY_RIGHT, KEY_DOWN, KEY_RIGHT]:
+		_corner_key(direction, true)
+		var start := actor.position
+		var frames := []
+		for frame in range(120):
+			await _advance_scene_tick(field)
+			var pose: int = field._actors.snapshot()[0].body.frame
+			if frame >= 15 and not frames.has(pose):
+				frames.append(pose)
+		assert_gt(frames.size(), 1, "顶住边界时走路动画应继续")
+		assert_lt(actor.position.distance_to(start), 4.0, "顶边不应穿过障碍")
+		assert_true(actor.manual_pushing_terrain())
+		assert_eq(int(field.story._actor(0).action), FieldActorState.Action.WALK)
+		_corner_key(direction, false)
+		assert_eq(int(field.story._actor(0).action), FieldActorState.Action.IDLE)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func _corner_key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	get_tree().root.push_input(event, true)
+
+
+func test_airship_diagonal_stick_keeps_animating_when_blocked() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _actor_timing_scene(9999, 148, Vector2i(15, 13))
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = -0.6
+	field.handle_stick(stick)
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 0.6
+	field.handle_stick(stick)
+	var frames := []
+	for frame in range(90):
+		await _advance_scene_tick(field)
+		var pose: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(pose):
+			frames.append(pose)
+	assert_gt(frames.size(), 1, "斜向受阻时走路动画应继续")
+	var released_at := actor.position
+	stick.axis_value = 0.0
+	field.handle_stick(stick)
+	for frame in range(40):
+		await _advance_scene_tick(field)
+	assert_lt(actor.position.x, released_at.x - 8.0, "摇杆回到单轴时应绕障恢复左移")
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_airship_corner_simultaneous_directions() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	await _check_airship_corner(KEY_LEFT, KEY_DOWN)
+	await _check_airship_corner(KEY_DOWN, KEY_LEFT)
+	Engine.max_fps = previous_fps
+
+
+func _check_airship_corner(first: Key, second: Key) -> void:
+	var field := _actor_timing_scene(9999, 148, Vector2i(15, 13))
+	var entry := FieldInputEntry.new()
+	for node_name: String in ["Title", "Background", "PrimeView"]:
+		var node := Node2D.new()
+		node.name = node_name
+		entry.add_child(node)
+	add_child_autofree(entry)
+	entry._field = field
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start := actor.position
+	var key := InputEventKey.new()
+	key.physical_keycode = first
+	key.pressed = true
+	get_tree().root.push_input(key, true)
+	key = InputEventKey.new()
+	key.physical_keycode = second
+	key.pressed = true
+	get_tree().root.push_input(key, true)
+	var frames := []
+	for frame in range(80):
+		await _advance_scene_tick(field)
+		var pose: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(pose):
+			frames.append(pose)
+	assert_gt(frames.size(), 1, "按住两个方向时走路动画应持续播放")
+	assert_eq(int(field.story._actor(0).action), FieldActorState.Action.WALK)
+	if second == KEY_DOWN:
+		assert_true(actor.manual_pushing_terrain(), "后按下方向应被甲板边缘阻挡")
+	else:
+		assert_gt(actor.position.distance_to(start), 16.0, "后按左方向应绕过障碍继续移动")
+	var released_at := actor.position
+	key.pressed = false
+	get_tree().root.push_input(key, true)
+	for frame in range(40):
+		await _advance_scene_tick(field)
+	if second == KEY_DOWN:
+		assert_gt(actor.position.distance_to(released_at), 8.0, "松开下键应恢复仍按住的左键")
+	key.physical_keycode = first
+	get_tree().root.push_input(key, true)
+	assert_eq(int(field.story._actor(0).action), FieldActorState.Action.IDLE)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func test_airship_detour_displays_actual_sideways_direction() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	await _check_airship_detour(false)
+	await _check_airship_detour(true)
+	Engine.max_fps = previous_fps
+
+
+func _check_airship_detour(gamepad: bool) -> void:
+	var field := _actor_timing_scene(9999, 148, Vector2i(19, 13))
+	var hero := field.story._actor(0)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_LEFT
+	key.pressed = true
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = -0.6
+	if gamepad:
+		field.handle_stick(stick)
+	else:
+		field.handle_key(key)
+	var detoured := false
+	for frame in range(90):
+		await _advance_scene_tick(field)
+		if actor._manual_detouring:
+			detoured = true
+			break
+	assert_true(detoured, "飞艇真实地形应触发侧移")
+	assert_eq(int(field._actors.snapshot()[0].body.action), 4, "侧移朝上应显示朝上走路")
+	assert_eq(int(hero.lastDirection), FieldActorState.Facing.LEFT, "侧移不改变请求朝向")
+	for frame in range(90):
+		await _advance_scene_tick(field)
+		if not actor._manual_detouring:
+			break
+	assert_false(actor._manual_detouring)
+	assert_eq(int(field._actors.snapshot()[0].body.action), 5, "恢复左移后应显示侧向走路")
+	var x := actor.position.x
+	if gamepad:
+		stick.axis_value = 0.0
+		field.handle_stick(stick)
+		stick.axis_value = -0.6
+		field.handle_stick(stick)
+	else:
+		key.pressed = false
+		field.handle_key(key)
+		key.pressed = true
+		field.handle_key(key)
+	for frame in range(6):
+		await _advance_scene_tick(field)
+	assert_lt(actor.position.x, x, "松开重按后应继续移动")
+	field.queue_free()
+	await get_tree().process_frame
 
 
 func test_gamepad_recovers_from_closed_real_map_detour() -> void:

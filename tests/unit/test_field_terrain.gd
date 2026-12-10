@@ -91,6 +91,29 @@ func test_collision_follows_terrain_and_overlapping_rects() -> void:
 	assert_eq(map.collision_layer().get_cell_source_id(Vector2i(2, 0)), -1)
 
 
+func test_airship_collision_matches_native_corner_boundaries() -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map_data: Dictionary = resources.load_map(148)
+	var scene := load(AssetCatalog.map_scene_path(148)) as PackedScene
+	var map := scene.instantiate() as BattleMap
+	assert_true(map.setup(map_data))
+	add_child_autofree(map)
+	for frame in range(3):
+		await get_tree().physics_frame
+	var query := PhysicsPointQueryParameters2D.new()
+	query.collision_mask = 1
+	var space := map.get_world_2d().direct_space_state
+	for sample: Array in [
+			[Vector2(239.5, 216.0), true],
+			[Vector2(240.5, 216.0), false],
+			[Vector2(248.0, 223.5), false],
+			[Vector2(248.0, 224.5), true]]:
+		query.position = sample[0]
+		assert_eq(not space.intersect_point(query, 1).is_empty(), sample[1],
+			"飞艇障碍边界应与原始 MDT 格子坐标一致")
+
+
 func test_manual_motion_bypasses_real_map_terrain() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
