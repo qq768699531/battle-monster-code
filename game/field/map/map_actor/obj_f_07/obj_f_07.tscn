@@ -979,6 +979,7 @@ _data = {
 }
 
 [node name="obj_f_07" type="Node2D"]
+z_index = -1
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 metadata/frame_index = 0
