@@ -177,7 +177,8 @@ def cmd_violations(source):
 def tracked_files():
     output = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-         "--", "*.gd", "*.py", "*.gdshader", "*.gdshaderinc", "*.ps1", "*.cmd", "*.bat"], cwd=ROOT
+         "--", "*.gd", "*.py", "*.gdshader", "*.gdshaderinc", "*.ps1", "*.cmd", "*.bat",
+         ":(exclude)addons/**"], cwd=ROOT
     )
     return [ROOT / path for path in output.decode("utf-8").split("\0") if path]
 
