@@ -130,25 +130,36 @@ class LocalServiceTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertTrue(result["registered"])
 
-    def test_cors_lets_the_web_export_preflight_and_call_the_service(self):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
-        connection.request("OPTIONS", "/api/v1/health", headers={
-            "Origin": "http://127.0.0.1:8060",
-            "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "content-type",
-        })
-        response = connection.getresponse()
-        self.assertEqual(response.status, 204)
-        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
-        self.assertIn("GET", response.getheader("Access-Control-Allow-Methods"))
-        response.read()
-        connection.close()
+    def test_cors_allows_only_the_web_export_and_development_origins(self):
+        for origin in ("https://qq768699531.github.io", "http://127.0.0.1:8060"):
+            with self.subTest(origin=origin):
+                connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+                connection.request("OPTIONS", "/api/v1/health", headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "content-type",
+                })
+                response = connection.getresponse()
+                self.assertEqual(response.status, 204)
+                self.assertEqual(response.getheader("Access-Control-Allow-Origin"), origin)
+                self.assertIn("GET", response.getheader("Access-Control-Allow-Methods"))
+                response.read()
+                connection.close()
+
+                connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+                connection.request("GET", "/api/v1/health", headers={"Origin": origin})
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("Access-Control-Allow-Origin"), origin)
+                response.read()
+                connection.close()
+
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         connection.request("GET", "/api/v1/health",
-                           headers={"Origin": "http://127.0.0.1:8060"})
+                           headers={"Origin": "https://unlisted.example"})
         response = connection.getresponse()
         self.assertEqual(response.status, 200)
-        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+        self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
         response.read()
         connection.close()
 
