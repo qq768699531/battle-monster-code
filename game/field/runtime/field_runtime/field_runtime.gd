@@ -1636,7 +1636,12 @@ func _ensure_manual_motion() -> void:
 		var active_speed: float = active.get("speed_pixels_per_second", 0.0)
 		if active_direction.is_equal_approx(direction) and is_equal_approx(active_speed, speed):
 			return
-		_cancel_field_motion(_manual_motion_id)
+		if not _actors.update_continuous_motion(0, _manual_motion_id, direction, speed, action):
+			push_error("主角的公共移动无法更新。")
+			return
+		active["direction"] = direction
+		active["speed_pixels_per_second"] = speed
+		return
 	var hero := _actor(0)
 	if hero.is_empty():
 		return
@@ -1705,6 +1710,15 @@ func _facing_npc(hero: Dictionary, facing: int) -> Dictionary:
 func _look_at(hero: Dictionary, target: Dictionary) -> void:
 	_face_pixel(hero, _point(target))
 	_sync_actors()
+
+
+func _prepare_npc_interaction(actor: Dictionary, hero: Dictionary) -> void:
+	var state: Dictionary = _npc_idle.get(int(actor.id), {})
+	if state.has("motion_id"):
+		_cancel_field_motion(int(state.motion_id))
+	actor.action = FieldActorState.Action.IDLE
+	actor.erase("animationEndMode")
+	_look_at(actor, hero)
 
 
 ## 朝向一个**像素**点：`Object_objLookAt`／`Object_objARRIVE` 的同一套主轴规则。
@@ -2008,6 +2022,7 @@ func interact_npc() -> bool:
 	for actor: Dictionary in story.progress.actors:
 		if int(actor.id) != int(facing_npc.id):
 			continue
+		_prepare_npc_interaction(actor, hero)
 		if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == DEBUG_NPC_ID:
 			return _open_debug_menu()
 		# 原生 `Field_Basic_mRun` 每帧用 `Object_objNEAR(3, -1, -1, hero.x, hero.y, direction_code, 900)`
