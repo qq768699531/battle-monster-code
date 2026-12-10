@@ -3,7 +3,8 @@ extends RigidBody2D
 
 ## Shared motion owner for manual input, ambient NPC movement and story targets.
 ## The physics engine advances the body; an Area marks targeted arrival. Only the
-## arrival boundary calibrates the body to the requested endpoint. Contacts can
+## arrival boundary calibrates the body to the requested endpoint. Continuous
+## input changes update an active body without freezing or restarting it. Contacts can
 ## slide natively; manual head-on contacts can steer sideways to a nearby opening.
 ## The 14px body leaves 1px clearance in 16px cells; ray CCD avoids shape CCD's
 ## spurious corner contacts during the map 51 scripted walk.
@@ -84,6 +85,37 @@ func start_continuous_motion(effect_id: int, actor: Dictionary, start: Vector2,
 		return false
 	return _begin_motion(effect_id, actor, start, direction, Vector2.ZERO,
 		false, speed_pixels_per_second, action)
+
+
+func update_continuous_motion(effect_id: int, direction: Vector2,
+		speed: float, action: int) -> bool:
+	if _motion_effect_id != effect_id or _motion_targeted or direction.is_zero_approx() \
+			or not is_finite(speed) or speed <= 0.0:
+		push_error("连续演员移动更新的编号、方向或速度无效。")
+		return false
+	_commit_position(effect_id)
+	if _motion_effect_id != effect_id:
+		return false
+	var velocity := direction.normalized() * speed
+	if _manual_detouring and _manual_velocity.dot(velocity) <= 0.0:
+		_arrival_goal.collision_layer = 0
+		_arrival_pending = false
+		_manual_detouring = false
+		_manual_was_pushing = false
+	_manual_velocity = velocity
+	if _manual_detouring:
+		_motion_velocity = _motion_velocity.normalized() * speed
+	else:
+		_motion_velocity = velocity
+	_motion_action = action
+	FieldActorState.begin_motion(_motion_actor, position, position + direction, action)
+	motion_pose_changed.emit(effect_id)
+	if _motion_effect_id != effect_id:
+		return false
+	if not _motion_paused:
+		linear_velocity = _motion_velocity
+	constant_force = _motion_velocity * mass * linear_damp
+	return true
 
 
 func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction: Vector2,

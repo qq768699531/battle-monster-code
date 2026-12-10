@@ -2023,6 +2023,114 @@ func test_manual_walk_and_run_use_scene_speeds() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_interaction_stops_wandering_npc_and_faces_hero() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var field := _actor_timing_scene(9999, 148, Vector2i(8, 9))
+	var hero := field.story._actor(0)
+	var npc := field.story._actor(46)
+	assert_false(npc.is_empty())
+	if npc.is_empty():
+		field.queue_free()
+		Engine.max_fps = previous_fps
+		return
+	hero.lastDirection = FieldAction.Facing.RIGHT
+	field._sync_npc_home()
+	field._start_npc_idle_motion(npc, {"target": field._point(npc) + Vector2(80, 0)})
+	for frame in range(5):
+		await _advance_scene_tick(field)
+	assert_true(field._npc_idle[46].has("motion_id"))
+	assert_true(field.interact_npc())
+	assert_false(field.dialogue.is_empty(), "交互应进入普通对话")
+	assert_false(field._npc_idle[46].has("motion_id"))
+	assert_eq(npc.action, FieldActorState.Action.IDLE)
+	assert_eq(npc.lastDirection, FieldActorState.Facing.LEFT)
+	var stopped := Vector2(float(npc.x), float(npc.y))
+	for frame in range(6):
+		await _advance_scene_tick(field)
+	assert_eq(Vector2(float(npc.x), float(npc.y)), stopped, "对话期间 NPC 应保持静止")
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_interaction_allows_scripted_npc_motion_to_take_over() -> void:
+	var field := _actor_timing_scene(9999, 148, Vector2i(8, 9))
+	var hero := field.story._actor(0)
+	var npc := field.story._actor(46)
+	hero.lastDirection = FieldAction.Facing.RIGHT
+	field._sync_npc_home()
+	field._start_npc_idle_motion(npc, {"target": field._point(npc) + Vector2(80, 0)})
+	var wandering_id := int(field._npc_idle[46].motion_id)
+	var provider := FixtureProvider.new()
+	provider.events[9999] = {"records": [
+		_record(4, [46, 0, 0, 0, 0]),
+		_record(Story.Op.MOVE_ACTOR, [46, 1309, 0, 0, 0]),
+		_record(Story.Op.WAIT, [8, 0, 0, 0, 0])]}
+	field.story._provider = provider
+	field.story._step_index_idle = false
+	assert_true(field.interact_npc())
+	assert_false(field._motions.has(wandering_id))
+	assert_true(_actor_has_story_motion(field, 46), "剧情应能接管 NPC 移动")
+	assert_eq(npc.action, FieldActorState.Action.SCRIPT_WALK)
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func test_gamepad_stick_updates_continuously_at_60_fps() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(17)
+	var tile := _free_horizontal_run(map.terrain)
+	assert_ne(tile, Vector2i(-1, -1))
+	if tile == Vector2i(-1, -1):
+		Engine.max_fps = previous_fps
+		return
+	var field := _actor_timing_scene(9999, 17, tile)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var hero := field.story._actor(0)
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.6
+	field.handle_stick(stick)
+	for frame in range(5):
+		await _advance_scene_tick(field)
+	var stable_deltas: Array[float] = []
+	var stable_x := actor.position.x
+	for frame in range(12):
+		await _advance_scene_tick(field)
+		stable_deltas.append(actor.position.x - stable_x)
+		stable_x = actor.position.x
+	var deltas: Array[float] = []
+	var model_deltas: Array[float] = []
+	var previous_x := actor.position.x
+	var previous_model_x := float(hero.x) * FieldRuntime.TILE
+	stick.axis = JOY_AXIS_LEFT_Y
+	for frame in range(24):
+		stick.axis_value = 0.02
+		if frame % 2 == 0:
+			stick.axis_value = 0.04
+		field.handle_stick(stick)
+		await _advance_scene_tick(field)
+		deltas.append(actor.position.x - previous_x)
+		model_deltas.append(float(hero.x) * FieldRuntime.TILE - previous_model_x)
+		previous_x = actor.position.x
+		previous_model_x = float(hero.x) * FieldRuntime.TILE
+	assert_gt(stable_deltas.min(), 0.5, "稳定摇杆输入不应出现停顿")
+	assert_lt(stable_deltas.max(), 4.0, "稳定摇杆输入不应跳帧")
+	assert_gt(deltas.min(), 0.5, "摇杆连续移动不应出现停顿")
+	assert_lt(deltas.max(), 4.0, "摇杆连续移动不应跳帧")
+	assert_gt(model_deltas.min(), 0.5, "角色位置更新不应出现停顿")
+	assert_lt(model_deltas.max(), 4.0, "角色位置更新不应跳帧")
+	assert_almost_eq((actor.position.x - stable_x) / deltas.size(), 2.0, 0.2,
+		"60 FPS 下走路速度应保持约 120 像素每秒")
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
 func test_gamepad_stick_changes_direction_and_releases_in_field() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60

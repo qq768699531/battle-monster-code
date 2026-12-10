@@ -764,6 +764,16 @@ func start_continuous_motion(actor_id: int, effect_id: int, start: Vector2,
 	return true
 
 
+func update_continuous_motion(actor_id: int, effect_id: int, direction: Vector2,
+		speed_pixels_per_second: float, action: int) -> bool:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		push_error("通用演员移动引用了不存在的演员：%d" % actor_id)
+		return false
+	var group: FieldActor = view["group"]
+	return group.update_continuous_motion(effect_id, direction, speed_pixels_per_second, action)
+
+
 func cancel_motion(actor_id: int, effect_id: int) -> bool:
 	var view: Dictionary = _actors.get(actor_id, {})
 	if view.is_empty():
