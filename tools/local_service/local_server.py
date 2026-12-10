@@ -13,6 +13,11 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from local_service import LocalService
 from local_service_common import API_PREFIX, MAX_BODY, ServiceError
 
+CORS_ALLOWED_ORIGINS = frozenset({
+    "http://127.0.0.1:8060",
+    "https://qq768699531.github.io",
+})
+
 class LocalServiceServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -41,9 +46,10 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def _cors_headers(self) -> None:
-        # Web 导出的页面与本地服务不同源（游戏在 80xx，服务在 8765）：预检与
-        # 实际请求都要求这些响应头，否则 Web 版永远连不上本地服务。
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Vary", "Origin")
+        if self.headers.get("Origin", "") not in CORS_ALLOWED_ORIGINS:
+            return
+        self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
         self.send_header("Access-Control-Allow-Headers",
                          "Content-Type, Authorization, Idempotency-Key, X-Service-Id")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")

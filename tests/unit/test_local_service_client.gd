@@ -103,6 +103,8 @@ func test_service_url_requires_tls_for_remote_servers() -> void:
 	assert_false(Client.configured_base_url("", "70000").ok)
 	assert_eq(Client.configured_base_url("https://GAME.example:8443/api/v1/", "").url,
 		"https://game.example:8443/api/v1")
+	assert_eq(Client.configured_base_url("https://api-bm.vorga.cn/api/v1", "").url,
+		"https://api-bm.vorga.cn/api/v1")
 	assert_true(Client.configured_base_url("http://localhost:8765/api/v1", "").ok)
 	for address in ["game.example:8443", "http://example.com/api/v1", "https://user@example.com/api/v1",
 			"https://example.com/api/v1?redirect=x", "https://example.com:99999/api/v1",

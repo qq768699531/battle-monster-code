@@ -103,6 +103,10 @@ and certificate are separately configured in `server-config.tres`; changing
 deployment settings does not update or republish the game.
 
 The game Web client is deployed via GitHub Pages, not to this API server.
+The Pages workflow writes `BATTLEMONSTER_SERVICE_URL` into the exported service
+resource; if the Actions variable is unset, it uses
+`https://api-bm.vorga.cn/api/v1`. The variable remains available for another
+deployment endpoint.
 Removing the former SSH publisher does not remove a previously deployed site:
 on the server, identify the old static site by the former `BM_PUBLISH_DIR`
 setting and its `battle-monster.html` entry point, then disable only its Nginx
@@ -172,7 +176,8 @@ server {
 Set the publisher's endpoint to `https://game.example.com/api/v1` after DNS,
 firewall and TLS are configured. Tune rate limits for shared IPs and monitor and
 back up the service. Enable Internet permission in each Android export preset.
-Web exports require a secure origin and browser-compatible CORS.
+Web exports require a secure origin and browser-compatible CORS; see [Web
+builds](#web-builds) for the exact allowed origins.
 
 **Trust boundary:** this is a shared-service prototype, not an authoritative or
 production-hardened game backend. Clients still supply saves, teams and battle
@@ -333,9 +338,13 @@ so the client can add a favorite from an ID the player typed in.
 ## Web builds
 
 The exported Web build runs in a browser, which cannot start a local Python
-process. Start the service yourself and open the game page over plain `http`
-(an `https` page cannot call `http://127.0.0.1` because of mixed-content
-blocking). The service answers CORS preflight and sends
-`Access-Control-Allow-Origin: *`, so the page may be served from any port; the
-game's HTTP client also has a watchdog, so a blocked request surfaces as
-`request_timeout` instead of freezing the network page.
+process. Production Pages builds use `https://api-bm.vorga.cn/api/v1`; local
+Web development may serve the page from `http://127.0.0.1:8060` and connect to
+the local service over HTTP. The service grants CORS only to
+`https://qq768699531.github.io` (the current Pages origin) and
+`http://127.0.0.1:8060`; arbitrary origins and ports are not allowed. If the
+Pages origin changes, update `CORS_ALLOWED_ORIGINS` in `local_server.py` and
+deploy the service update. An HTTPS page must use an HTTPS API endpoint because
+browsers block mixed-content requests. The game's HTTP client also has a
+watchdog, so a blocked request surfaces as `request_timeout` instead of
+freezing the network page.

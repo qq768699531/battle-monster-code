@@ -27,7 +27,7 @@ jobs:
 
       - name: Prepare Web export
         env:
-          BATTLEMONSTER_SERVICE_URL: ${{ vars.BATTLEMONSTER_SERVICE_URL }}
+          BATTLEMONSTER_SERVICE_URL: ${{ vars.BATTLEMONSTER_SERVICE_URL || 'https://api-bm.vorga.cn/api/v1' }}
         run: |
           cp .github/pages-export-presets.cfg export_presets.cfg
           if [ -n "$BATTLEMONSTER_SERVICE_URL" ]; then
@@ -47,8 +47,6 @@ jobs:
               encoding="utf-8",
           )
           PY
-          else
-            echo "::warning::BATTLEMONSTER_SERVICE_URL is unset; the Web client will use its local default service URL."
           fi
 
       - name: Import project resources
