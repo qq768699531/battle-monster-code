@@ -1,10 +1,9 @@
 extends Node2D
 
-## Scene animation view for actors and MIF objects.
+## Scene animation view for actors and MIF objects, sharing native foot ordering.
 ## Actor dictionaries are retained by reference (including finite emotion state).
 ## ANI layers support native multiply/screen/lighten; other modes remain reported.
 ## Optionally set_visible_world_rect(camera_bounds) to freeze offscreen emotions.
-## 地图物件始终先于角色绘制；各自内部仍按绘制序和脚点排序。
 ## 脚点只在成员／纵坐标变化时排序；位移先合并，到 sync()/advance() 绘制前落地。
 ## 单帧循环物件保持 present() 摆好的静态姿态；一次性受击仍推进并回报末帧。
 
@@ -32,6 +31,13 @@ const GROUP_OBJECT_SELECTORS := [1, 2, 3, 4, 7, COMMON_OBJECT_SELECTOR]
 ## 公共帧 156–163（`obj_f_99`）的原生绘制序为 -1，其余物件为 0。
 const COMMON_BACK_FRAME_FIRST := 156
 const COMMON_BACK_FRAME_LAST := 163
+## 原生 `Object_procDRAW:165-215` 的遮挡淡出：0 序物件中 `resource_id == 1`（第 0 组，
+## 即 `obj/obj_f_01`）且当前动画码 ≤ 14 的树木，在被主角绘制之后又与主角的绘制矩形相交时
+## 每帧 +1 档（上限 7），离开后每帧 −1 档；alpha = (256 − 12×档位) / 256。
+## 档位存在物件自己的字节里，不写档。
+const OCCLUSION_FADE_MAX_STEPS := 7
+const OCCLUSION_FADE_ALPHA_STEP := 12
+const OCCLUSION_FADE_ACTION_MAX := 14
 const TREE_OBJECT_PATH := "obj/obj_f_01"
 ## 英雄 `action` → 待机／走跑基帧（原生 `Field_Hero_procAction`）：基帧后两帧是「朝上」「朝侧」
 ## 变体，朝下直接用基帧本身。action 1／6 都是走路，10／11 是剧情用动作。
@@ -152,7 +158,8 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 			return {}
 	return {"group": group, "body_node": body, "body": drawing, "record": record,
 		"action": action, "path": path, "resting_action": resting_action, "reacting": reacting,
-		"harvests": 0, "hidden": false, "hide_when_idle": false}
+		"harvests": 0, "hidden": false, "hide_when_idle": false,
+		"occlusion_steps": 0}
 
 
 ## 该格上的地图物件当前的动作号（`Object_objHIT` 命中后看 `animation_id`），没有就返回 −1。
@@ -860,14 +867,14 @@ func _sort_feet() -> void:
 	var views: Array = _actors.values()
 	views.append_array(_map_objects)
 	views.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a.has("actor") != b.has("actor"):
-			return not a.has("actor")
 		var a_order := int(a.group.get_meta("draw_order_key", 0))
 		var b_order := int(b.group.get_meta("draw_order_key", 0))
 		if a_order != b_order:
 			return a_order < b_order
 		if a.group.position.y != b.group.position.y:
 			return a.group.position.y < b.group.position.y
+		if a.has("actor") != b.has("actor"):
+			return not a.has("actor")
 		if a.has("actor"):
 			return int(a.actor.id) != 0 and int(b.actor.id) == 0
 		return int(a.group.get_meta("map_object_index")) > int(b.group.get_meta("map_object_index")))
@@ -972,6 +979,34 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 			emotion_delta = delta
 		view.emotion_node.advance(emotion_delta)
 		_sync_emotion(view)
+	_apply_occlusion_fade()
+
+
+## 原生 `Object_procDRAW` 的遮挡淡出：只处理第 0 组（`obj/obj_f_01`）且动画码 ≤14 的
+## 0 序树木，且必须绘制在主角之后（脚点更靠下）。档位每帧 ±1，alpha = (256−12×档位)/256。
+func _apply_occlusion_fade() -> void:
+	var hero_view: Dictionary = _actors.get(0, {})
+	if hero_view.is_empty() or hero_view.get("body", {}).is_empty():
+		return
+	var hero_rect: Rect2 = hero_view.group.get_global_transform() * hero_view.body["bounds"]
+	var hero_index: int = int(hero_view.group.get_index())
+	for view: Dictionary in _map_objects:
+		var body: Dictionary = view.get("body", {})
+		if bool(view.get("hidden", false)) or \
+				int(view.group.get_meta("draw_order_key", 0)) != 0 or \
+				str(view.get("path", "")) != TREE_OBJECT_PATH or \
+				int(view.get("resting_action", 0)) % 100 > OCCLUSION_FADE_ACTION_MAX or \
+				body.is_empty():
+			continue
+		var steps := int(view.get("occlusion_steps", 0))
+		var overlapping: bool = view.group.get_index() > hero_index and \
+			(view.group.get_global_transform() * body["bounds"]).intersects(hero_rect, true)
+		if overlapping:
+			steps = mini(steps + 1, OCCLUSION_FADE_MAX_STEPS)
+		else:
+			steps = maxi(steps - 1, 0)
+		view["occlusion_steps"] = steps
+		view.group.modulate.a = float(256 - OCCLUSION_FADE_ALPHA_STEP * steps) / 256.0
 
 
 func clear_emotions() -> void:

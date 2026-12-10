@@ -275,41 +275,12 @@ func test_vertical_moves_are_sorted_together_before_drawing() -> void:
 	field.advance(0.0, false)
 	var snapshot := field.snapshot()
 	assert_lt(int(snapshot[0].order), int(snapshot[1].order), "绘制前按最终脚点排序")
-	assert_eq(int(snapshot[0].order), 2, "即使物件脚点更靠下，角色也画在全部物件之后")
 	actors[0].y = actors[1].y
 	field.update_position(actors[0])
 	field.advance(0.0, false)
 	snapshot = field.snapshot()
 	assert_gt(int(snapshot[0].order), int(snapshot[1].order), "同脚点仍将主角画在 NPC 之后")
-	assert_eq(int(snapshot[1].order), 2, "同脚点物件仍画在角色之前")
-
-
-func test_airship_shadow_draws_over_map_objects() -> void:
-	var screen := SubViewport.new()
-	screen.size = Vector2i(416, 320)
-	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child_autofree(screen)
-	var world := Node2D.new()
-	screen.add_child(world)
-	var map: Dictionary = AssetCatalog.load_map(148)
-	var map_scene := load(AssetCatalog.map_scene_path(148)) as PackedScene
-	world.add_child(map_scene.instantiate())
-	var field := FieldActors.new()
-	world.add_child(field)
-	field.configure(AssetCatalog)
-	assert_true(field.set_map_objects(map.info))
-	field.sync([{"id": 0, "x": 15.0, "y": 13.5, "action": 0, "direction": 32}], [])
-	field.advance(0.0, false)
-	field.set_actor_visible(0, false)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	var without_hero := screen.get_texture().get_image().get_pixel(248, 229)
-	field.set_actor_visible(0, true)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	var with_hero := screen.get_texture().get_image().get_pixel(248, 229)
-	assert_lt(with_hero.get_luminance(), without_hero.get_luminance(),
-		"飞艇右下侧的地图物件不能遮住角色脚底阴影")
+	assert_eq(int(snapshot[1].order), 2, "背景绘制序优先，同脚点物件仍画在角色之前")
 
 
 func test_static_map_object_still_completes_its_one_shot_reaction() -> void:
