@@ -18,7 +18,7 @@ var _missing_item := -1
 @onready var _cell: Control = $Body/Cell
 @onready var _item_background: Control = $Body/ItemBackground
 @onready var _item_text: Control = $Body/ItemText
-@onready var _monster: Control = $Body/Monster
+@onready var _monster: Control = $MonsterMount/Monster
 
 
 func _ready() -> void:
