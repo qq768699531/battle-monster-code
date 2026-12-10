@@ -3,8 +3,8 @@ extends Control
 ##
 ## 原生一行从左到右：LV、DATE（月／日与时分秒）、PHONE、EXP 图标及数字。
 ## 时间戳是 Unix 秒，原生用 `localtime` 拆成月／日与时:分:秒。
-## 布局与数字绘制归通用 icon_detail_row；此处只绑定本地服务记录。
-## 最后一列沿用本地服务的 visits 字段，不据 EXP 图标推断原生记录字段的含义。
+## 布局与数字绘制归通用 icon_detail_row；此处只绑定服务记录。
+## 最后一列沿用服务的 visits 字段，不据 EXP 图标推断原生记录字段的含义。
 
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")

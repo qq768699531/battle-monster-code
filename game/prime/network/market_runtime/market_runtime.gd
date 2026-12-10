@@ -3,7 +3,7 @@ extends RefCounted
 ## `Sell_List` 六页）的状态机。
 ##
 ## 链路：`network_runtime._dispatch_network_key` → 本模块 `dispatch()`；请求追加进宿主的
-## `_pending_effects`（`local-service-request`），回包经 `network_runtime.complete_network_request`
+## `_pending_effects`（`service-request`），回包经 `network_runtime.complete_network_request`
 ## → 本模块 `complete()` 落位。每帧 `paint_page()` 把页面状态并进 paint，五个页面只读 paint。
 ##
 ## **paint 不读存档**：`network_runtime.paint_page` 每帧都会调到这里（市场关着时也调），
@@ -20,7 +20,7 @@ extends RefCounted
 ## （296／299／300），结果提示走 Prime 警告框（286／289／295／79／555）。
 ## 取消成功提示等确认框收完后再打开，列表刷新不关闭它，必须由用户明确确认结束。
 ##
-## 本地替身分页口径：原生由服务端按属性／种类／页／排序分页回包；本地服务
+## 兼容服务分页口径：原生由服务端按属性／种类／页／排序分页回包；服务
 ## 一次按参数算好再回，所以请求就是原生那组参数（`attr`／`species`／`page`／`limit`／`sort`），
 ## 客户端不做二次筛选。购买及出售列表的「0 键详情」直接复用队伍的 party_detail：
 ## 保留挂单记录快照，详情输入交给视图，收窗完成前不允许操作下方列表。
@@ -750,7 +750,7 @@ func _send_mine(context: RefCounted, target_page: int) -> void:
 func _send(context: RefCounted, action: String, extra: Dictionary = {}) -> void:
 	waiting = true
 	context.network_request_pending = true
-	var effect := {"kind": "local-service-request", "action": action,
+	var effect := {"kind": "service-request", "action": action,
 		"slot": context.save_slot_selected}
 	effect.merge(extra)
 	context._pending_effects.append(effect)
@@ -960,7 +960,7 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 static func _error_payload(payload: Dictionary) -> Dictionary:
 	var message := str(payload.get("message", ""))
 	if message.is_empty():
-		message = "本地服务没有返回结果。"
+		message = "服务没有返回结果。"
 	return {"message": message}
 
 

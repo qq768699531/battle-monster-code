@@ -14,7 +14,7 @@ func _ready() -> void:
 	_row.set_icons(icons)
 
 
-## `entry` 是本地服务的一条喜欢记录（id／display_name／level／visits／my_visits）。
+## `entry` 是服务的一条喜欢记录（id／display_name／level／visits／my_visits）。
 func present(entry: Dictionary, selected: bool) -> void:
 	var values: Array[String] = [
 		"%02d" % maxi(0, int(entry.get("level", 0))),

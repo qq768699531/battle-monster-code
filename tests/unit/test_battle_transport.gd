@@ -38,7 +38,7 @@ func _next(queue: Array) -> Array:
 
 func test_real_service_battle_result_and_replay() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
-		pending("此集成用例需要独立的临时本地服务")
+		pending("此集成用例需要独立的临时服务")
 		return
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0}
@@ -84,14 +84,14 @@ func test_real_service_battle_result_and_replay() -> void:
 	var entry := FixtureEntry.new()
 	autofree(entry)
 	entry._save_store = store
-	entry._local_service_client = client
-	entry._local_service_id = username
-	entry._local_service_slot = 0
+	entry._service_client = client
+	entry._service_island_id = username
+	entry._service_slot = 0
 	entry._authenticated_id = store.progress.networkId
 	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
-	entry._begin_local_service_action({"action": "battle-start", "slot": 0,
+	entry._begin_service_action({"action": "battle-start", "slot": 0,
 		"opponent": opponent, "mode": "ranked"})
 	for operation in ["battle-service-health", "battle-create-team", "battle-recovery"]:
 		response = await _next(responses)
@@ -103,7 +103,7 @@ func test_real_service_battle_result_and_replay() -> void:
 		if operation == "battle-recovery":
 			expected_status = 201
 		assert_eq(response[1], expected_status)
-		entry._on_local_service_response(response[0], response[1], response[2])
+		entry._on_service_response(response[0], response[1], response[2])
 	assert_eq(entry.opened_slot, 0)
 	if entry.opened_slot != 0:
 		return
@@ -119,7 +119,7 @@ func test_real_service_battle_result_and_replay() -> void:
 		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 	session._settlement_ready(settlement)
 	var pending: Dictionary = store.progress[Journal.KEY].duplicate(true)
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	for operation in ["battle-service-health", "battle-recovery"]:
 		response = await _next(responses)
 		assert_eq(response.size(), 3, operation)
@@ -127,7 +127,7 @@ func test_real_service_battle_result_and_replay() -> void:
 			return
 		assert_eq(response[0], operation)
 		assert_eq(response[1], 200)
-		entry._on_local_service_response(response[0], response[1], response[2])
+		entry._on_service_response(response[0], response[1], response[2])
 	assert_false(store.progress.has(Journal.KEY))
 	# Consume the ordinary time request issued after recovery.
 	response = await _next(responses)

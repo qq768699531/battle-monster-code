@@ -1,4 +1,4 @@
-"""Market routes for the local compatibility service."""
+"""Market routes for the compatibility service."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import copy
 import json
 import secrets
 from typing import Any
-from local_service_common import (
+from service_common import (
     MARKET_GROUP_SIZE, ServiceError, _now, _positive_int, _query_int, _require_market_listing,
     _valid_island_id, _valid_monster, _valid_name,
 )

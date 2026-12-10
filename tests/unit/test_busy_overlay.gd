@@ -17,12 +17,12 @@ class ChainedRequestEntry extends TimeoutEntry:
 
 	func _apply_effects(effects: Array) -> void:
 		for effect: Dictionary in effects:
-			if effect.get("kind") == "local-service-request":
-				_pending_local_action = effect
+			if effect.get("kind") == "service-request":
+				_pending_service_action = effect
 				next_request = HTTPRequest.new()
-				_local_service_client.add_child(next_request)
-				_local_service_client._requests[next_request.get_instance_id()] = effect.action
-				_local_service_client._sync_busy()
+				_service_client.add_child(next_request)
+				_service_client._requests[next_request.get_instance_id()] = effect.action
+				_service_client._sync_busy()
 
 
 func _settle_busy() -> void:
@@ -48,9 +48,9 @@ func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
 	assert_true(entry._runtime.network_request_pending)
 	var client := Client.new()
 	add_child_autofree(client)
-	entry._local_service_client = client
+	entry._service_client = client
 	client.busy_changed.connect(entry._on_network_busy_changed)
-	client.response_received.connect(entry._on_local_service_response)
+	client.response_received.connect(entry._on_service_response)
 	var busy_changes: Array[bool] = []
 	client.busy_changed.connect(func(active: bool) -> void: busy_changes.append(active))
 	entry._apply_effects(entry._runtime.take_pending_effects())
@@ -59,7 +59,7 @@ func test_quick_battle_keeps_one_prompt_across_both_requests() -> void:
 		JSON.stringify({"entries": [{"username": "rival"}]}).to_utf8_buffer(), initial_request)
 	assert_eq(busy_changes, [true], "对手请求接续时等待窗不能收起重开")
 	assert_true(BusyOverlay.is_busy())
-	assert_eq(entry._pending_local_action.action, "battle-target")
+	assert_eq(entry._pending_service_action.action, "battle-target")
 	assert_true(entry._runtime._pending_effects.is_empty(), "后续请求不能在下一帧重复发送")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,
 		"wins": 0, "losses": 0, "team": []}
@@ -89,12 +89,12 @@ func test_market_and_island_transitions_keep_the_network_prompt() -> void:
 		entry._runtime.network_request_pending = true
 		entry._runtime.market_runtime.open = operation == "market-mine"
 		entry._runtime.island_runtime.open = operation == "island-logs"
-		entry._pending_local_action = {"action": operation, "slot": 0}
+		entry._pending_service_action = {"action": operation, "slot": 0}
 		entry._on_network_busy_changed(true)
 		var payload := {"logs": []}
 		if operation == "market-mine":
 			payload = {"total": 0, "page": 1, "limit": 6, "listings": []}
-		entry._on_local_service_response(operation, 200, payload)
+		entry._on_service_response(operation, 200, payload)
 		entry._on_network_busy_changed(false)
 		assert_true(BusyOverlay.is_busy(), "%s 收窗期间提示仍显示" % operation)
 		entry._on_network_busy_changed(true)
@@ -180,7 +180,7 @@ func test_timeout_requires_confirmation_and_dismisses_the_underlying_error() -> 
 	var client := Client.new()
 	add_child_autofree(client)
 	client.busy_changed.connect(entry._on_network_busy_changed)
-	client.response_received.connect(entry._on_local_service_response)
+	client.response_received.connect(entry._on_service_response)
 	BusyOverlay.confirmation_closed.connect(entry._on_network_timeout_confirmed)
 	client._requests[4242] = "network-time"
 	client._sync_busy()

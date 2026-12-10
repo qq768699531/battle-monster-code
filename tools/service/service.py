@@ -14,18 +14,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
-from local_service_common import (
+from service_common import (
     API_PREFIX, ISLAND_DEFAULTS, ISLAND_PROGRESS_MAX, MAX_BATTLE_RATING, MAX_PASSWORD,
     PBKDF2_ROUNDS, ServiceError, _now, _object, _valid_island_id, _valid_name,
 )
-from local_service_battle import BattleRoutes
-from local_service_cash import CashRoutes
-from local_service_island import IslandRoutes
-from local_service_mail import MailRoutes
-from local_service_market import MarketRoutes
+from service_battle import BattleRoutes
+from service_cash import CashRoutes
+from service_island import IslandRoutes
+from service_mail import MailRoutes
+from service_market import MarketRoutes
 
-class LocalServiceCore:
-    """Persistent account-scoped data and explicit local simulation capabilities."""
+class ServiceCore:
+    """Persistent account-scoped data and explicit simulation capabilities."""
 
     def __init__(self, data_dir: Path, shared: bool = False):
         self.data_dir = data_dir
@@ -41,7 +41,7 @@ class LocalServiceCore:
             self._persist()
         elif not isinstance(self.state["service_id"], str) or \
                 not re.fullmatch(r"[0-9a-f]{32}", self.state["service_id"]):
-            raise RuntimeError("Local service data has an invalid service identifier.")
+            raise RuntimeError("Service data has an invalid service identifier.")
 
     def _load(self) -> dict[str, Any]:
         if not self.path.exists():
@@ -49,12 +49,12 @@ class LocalServiceCore:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
-            raise RuntimeError(f"Cannot load local service data: {error}") from error
+            raise RuntimeError(f"Cannot load service data: {error}") from error
         if not isinstance(data, dict) or data.get("version") != 1 or \
                 not isinstance(data.get("users"), dict) or \
                 not isinstance(data.get("listings"), list) or \
                 not isinstance(data.get("matches"), list):
-            raise RuntimeError("Local service data has an unsupported or invalid structure.")
+            raise RuntimeError("Service data has an unsupported or invalid structure.")
         for namespace in ("market_transactions", "island_box_transactions", "island_progress_transactions", "mail_transactions"):
             transactions = data.setdefault(namespace, {})
             if not isinstance(transactions, dict) or any(
@@ -67,25 +67,25 @@ class LocalServiceCore:
                         not isinstance(record.get("payload"), dict)
                         for key, record in records.items())
                     for owner, records in transactions.items()):
-                raise RuntimeError(f"Local service data has invalid {namespace}.")
+                raise RuntimeError(f"Service data has invalid {namespace}.")
         # 旧数据文件里的未知岛只有 snapshot／likes／visits／visited／liked_by，
         # 新字段（my_visits／favorites／log）在这里补默认值；读到时补齐，不必升版本号。
         for user in data["users"].values():
             if not isinstance(user, dict):
-                raise RuntimeError("Local service data has an invalid user record.")
+                raise RuntimeError("Service data has an invalid user record.")
             battle = user.setdefault("battle", {})
             if not isinstance(battle, dict):
-                raise RuntimeError("Local service data has an invalid battle record.")
+                raise RuntimeError("Service data has an invalid battle record.")
             battle.setdefault("rating", 1000)
             battle.setdefault("rank_change", 0)
             if type(battle["rating"]) is not int or \
                     not 0 <= battle["rating"] <= MAX_BATTLE_RATING or \
                     type(battle["rank_change"]) is not int or \
                     not -MAX_BATTLE_RATING <= battle["rank_change"] <= MAX_BATTLE_RATING:
-                raise RuntimeError("Local service data has an invalid battle rating.")
+                raise RuntimeError("Service data has an invalid battle rating.")
             island = user.setdefault("island", {})
             if not isinstance(island, dict):
-                raise RuntimeError("Local service data has an invalid island record.")
+                raise RuntimeError("Service data has an invalid island record.")
             if "box_day" not in island:
                 snapshot = island.get("snapshot")
                 day = None
@@ -98,18 +98,18 @@ class LocalServiceCore:
                 island.setdefault(key, copy.deepcopy(default))
             if island["box_day"] is not None and \
                     (type(island["box_day"]) is not int or island["box_day"] < 0):
-                raise RuntimeError("Local service data has an invalid island box day.")
+                raise RuntimeError("Service data has an invalid island box day.")
             if island["standard_points"] is not None and \
                     (type(island["standard_points"]) is not int or
                      not 0 <= island["standard_points"] <= ISLAND_PROGRESS_MAX):
-                raise RuntimeError("Local service data has invalid island progress.")
+                raise RuntimeError("Service data has invalid island progress.")
         # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
         seen: set[str] = set()
         for user in data["users"].values():
             if user.get("save_id_account"):
                 if not _valid_island_id(user.get("island_id")) or \
                         user.get("username") != user["island_id"]:
-                    raise RuntimeError("Local service data has an invalid save ID account.")
+                    raise RuntimeError("Service data has an invalid save ID account.")
                 continue
             current = user.get("island_id")
             if _valid_island_id(current) and current not in seen:
@@ -211,7 +211,7 @@ class LocalServiceCore:
         if not save_id and (not isinstance(password, str) or not 8 <= len(password) <= MAX_PASSWORD):
             raise ServiceError(400, "invalid_password", "Password must contain 8-128 characters.")
         if username.casefold() in {key.casefold() for key in self.state["users"]}:
-            raise ServiceError(409, "name_taken", "This local username is already registered.")
+            raise ServiceError(409, "name_taken", "This username is already registered.")
         if island_id is not None:
             if not _valid_island_id(island_id):
                 raise ServiceError(400, "invalid_island_id", "Invalid save identifier.")
@@ -261,10 +261,10 @@ class LocalServiceCore:
 
     def authenticate(self, token: str | None) -> str:
         if not token:
-            raise ServiceError(401, "unauthorized", "Sign in to a local account first.")
+            raise ServiceError(401, "unauthorized", "Sign in to a account first.")
         username = self.tokens.get(token)
         if username is None or username not in self.state["users"]:
-            raise ServiceError(401, "unauthorized", "The local session is no longer valid.")
+            raise ServiceError(401, "unauthorized", "The session is no longer valid.")
         return username
 
     def _user(self, username: str) -> dict[str, Any]:
@@ -495,5 +495,5 @@ class LocalServiceCore:
                     return response
         raise ServiceError(404, "not_found", "Route not found.")
 
-class LocalService(MailRoutes, BattleRoutes, MarketRoutes, IslandRoutes, CashRoutes, LocalServiceCore):
+class Service(MailRoutes, BattleRoutes, MarketRoutes, IslandRoutes, CashRoutes, ServiceCore):
     pass

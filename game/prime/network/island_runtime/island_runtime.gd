@@ -2,7 +2,7 @@ extends RefCounted
 ## 未知岛功能模块的状态机：原生 `Online_Unknown_List`／`Target`／`Favorite`／`Log` 四页共用一份。
 ##
 ## 链路：`network_runtime._dispatch_network_key` → 本模块 `dispatch()`；要发的请求追加进宿主的
-## `_pending_effects`（`local-service-request`／`local-service-detail-action`），回包经
+## `_pending_effects`（`service-request`／`service-detail-action`），回包经
 ## `network_runtime.complete_network_request` → 本模块 `complete()` 落位。每帧 `paint_page()`
 ## 把页面状态并进 paint，四个页面脚本只读 paint、不自己决定去哪。
 ##
@@ -10,7 +10,7 @@ extends RefCounted
 ## 本模块只给消息 id 与「接受后做什么」；结果提示走 Prime 的警告框（宿主 `set_warning`，单键确定）。
 ## 这两处都不新增场景，也不自己数时间。
 ##
-## **口径（本地替身，不是原生协议）**：服务为本地账户分配未知岛编号，按编号查询并添加喜欢。
+## **口径（兼容服务，不是原生协议）**：服务为账户分配未知岛编号，按编号查询并添加喜欢。
 ## 其余行为按原生：`Online_Unknown_List_mKeyPressed`（四入口）、`Online_Unknown_Target_mKeyPressed`
 ## （324 进岛确认／317 加喜欢确认）、`Online_Unknown_Favorite_mKeyPressed`（OK 进目标、48 删除确认 318）、
 ## `Online_Unknown_Log_mKeyPressed`（48 加喜欢确认 317）。
@@ -19,7 +19,7 @@ const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
 
-## 喜欢列表上限由本地服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
+## 喜欢列表上限由服务强制（原生消息 314）；客户端只认服务端的 `favorite_limit` 错误码。
 ## 未知岛的目的地图与落点：原生 `Online_Unknown_Target_mRun` 的进岛分支写
 ## `MapData.map_id = 97`、`hero_tile = (15, 13)`；与 `warp_world.gd` 的「未知岛1」同一张图。
 const ISLAND_MAP_ID := 97
@@ -382,14 +382,14 @@ func _close_modal(context: RefCounted) -> void:
 
 func _send(context: RefCounted, action: String) -> void:
 	context.network_request_pending = true
-	context._pending_effects.append({"kind": "local-service-request", "action": action,
+	context._pending_effects.append({"kind": "service-request", "action": action,
 		"slot": context.save_slot_selected})
 	context._clear_input()
 
 
 func _request(context: RefCounted, kind: String, island_id: String) -> void:
 	context.network_request_pending = true
-	context._pending_effects.append({"kind": "local-service-detail-action",
+	context._pending_effects.append({"kind": "service-detail-action",
 		"action": {"kind": kind, "id": island_id}})
 	context._clear_input()
 
@@ -528,11 +528,11 @@ func _favorite_added(status: int, payload: Dictionary) -> void:
 
 
 ## 失败回包交宿主：原生 `Online_netDrawMessage` 按错误码选通用网络错误文案；
-## 本地替身直接用服务端给的 `message`，没有就给一句固定的。
+## 兼容服务直接用服务端给的 `message`，没有就给一句固定的。
 static func _error_payload(payload: Dictionary) -> Dictionary:
 	var message := str(payload.get("message", ""))
 	if message.is_empty():
-		message = "本地服务没有返回结果。"
+		message = "服务没有返回结果。"
 	return {"message": message}
 
 

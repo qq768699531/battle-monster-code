@@ -94,17 +94,17 @@ func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
 	entry._runtime = Context.new()
 	entry._field = field
 	entry._field_slot = 0
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._on_island_progress_requested(109)
 	assert_true(field.frozen)
 	assert_true(store.progress.has(IslandProgress.KEY))
 	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
 	assert_eq(client.requests[0].operation, "island-progress-health")
-	entry._local_service_id = MY_ID
-	entry._local_service_slot = 0
+	entry._service_island_id = MY_ID
+	entry._service_slot = 0
 	entry._authenticated_id = MY_ID
 	entry._authenticated_service = "test"
-	entry._on_local_service_response("island-progress-health", 200,
+	entry._on_service_response("island-progress-health", 200,
 		{"island_progress_transactions": true, "service_id": pending.service_id})
 	assert_eq(client.requests[1].key, pending.id)
 	assert_eq(client.requests[1].body, {"island_id": THEIR_ID, "map": 109})
@@ -120,7 +120,7 @@ func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
 	wrong_receipt["service_id"] = "b".repeat(32)
 	assert_false(IslandProgress.receipt_matches(pending, 200, wrong_receipt))
 	assert_false(IslandProgress.receipt_matches(pending, 0, receipt))
-	entry._on_local_service_response("island-progress", 200, receipt)
+	entry._on_service_response("island-progress", 200, receipt)
 	assert_false(store.progress.has(IslandProgress.KEY))
 	assert_eq(store.progress.parameter.standardProgressPoints, 8700)
 	assert_eq(Story.standard_progress(8700).level, 30)
@@ -143,10 +143,10 @@ func test_island_progress_applies_matching_receipt_to_live_field() -> void:
 	entry._field = field
 	entry._island_progress_live = true
 	entry._island_progress_inflight = true
-	entry._pending_local_action = {"action": "island-progress", "slot": 0}
+	entry._pending_service_action = {"action": "island-progress", "slot": 0}
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"island_id": MY_ID, "map": 97, "award": 5, "standard_points": 20}}
-	entry._on_local_service_response("island-progress", 200, receipt)
+	entry._on_service_response("island-progress", 200, receipt)
 	assert_false(store.progress.has(IslandProgress.KEY))
 	assert_eq(store.progress.parameter.standardProgressPoints, 20)
 	assert_eq(field.points, 20)
@@ -166,7 +166,7 @@ func _next_island_response(queue: Array) -> Array:
 
 func test_island_progress_recovery_against_service() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
-		pending("此集成用例需要独立的临时本地服务")
+		pending("此集成用例需要独立的临时服务")
 		return
 	var store := IslandStore.new()
 	var client := LocalClient.new()
@@ -198,33 +198,33 @@ func test_island_progress_recovery_against_service() -> void:
 	entry._runtime = Context.new()
 	entry._field = field
 	entry._field_slot = 0
-	entry._local_service_client = client
-	entry._local_service_slot = 0
+	entry._service_client = client
+	entry._service_slot = 0
 	entry._authenticated_id = username
 	entry._authenticated_service = client.base_url
 	entry._on_island_progress_requested(97)
 	response = await _next_island_response(responses)
-	entry._on_local_service_response(response[0], response[1], response[2])
+	entry._on_service_response(response[0], response[1], response[2])
 	response = await _next_island_response(responses)
 	assert_eq(response[1], 200)
 	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
-	entry._on_local_service_response("island-progress", 0, {"message": "连接中断"})
+	entry._on_service_response("island-progress", 0, {"message": "连接中断"})
 	assert_true(entry.field_returned)
 	assert_true(store.progress.has(IslandProgress.KEY))
 	entry.free()
 	entry = IslandEntry.new()
 	entry._save_store = store
 	entry._runtime = Context.new()
-	entry._local_service_client = client
-	entry._local_service_slot = 0
+	entry._service_client = client
+	entry._service_slot = 0
 	entry._authenticated_id = username
 	entry._authenticated_service = client.base_url
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	response = await _next_island_response(responses)
-	entry._on_local_service_response(response[0], response[1], response[2])
+	entry._on_service_response(response[0], response[1], response[2])
 	response = await _next_island_response(responses)
 	assert_eq(response[2].transaction_id, pending.id)
-	entry._on_local_service_response(response[0], response[1], response[2])
+	entry._on_service_response(response[0], response[1], response[2])
 	assert_false(store.progress.has(IslandProgress.KEY))
 	assert_eq(store.progress.parameter.standardProgressPoints, 15)
 	response = await _next_island_response(responses)
@@ -244,7 +244,7 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	entry._runtime.save_slots = [true, false]
 	entry._save_store = store
 	store.progress["networkId"] = MY_ID
-	entry._local_service_id = MY_ID
+	entry._service_island_id = MY_ID
 	var request := {"island_id": THEIR_ID, "boxes": 1, "service_id": "a".repeat(32)}
 	store.error = ERR_FILE_CANT_WRITE
 	entry._enter_island(request)
@@ -505,8 +505,8 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 	var client := ProgressClient.new()
 	autofree(entry)
 	autofree(client)
-	entry._local_service_client = client
-	entry._send_local_service_detail_action(effect.action)
+	entry._service_client = client
+	entry._send_service_detail_action(effect.action)
 	assert_eq([client.last_method, client.requests[0].operation, client.requests[0].path,
 		client.requests[0].body], [HTTPClient.METHOD_POST, "island-favorite-add",
 		"/island/favorites", {"id": THEIR_ID}], "添加请求必须携带指定编号")

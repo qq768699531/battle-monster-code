@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loopback backend for local use or an HTTPS reverse-proxied shared service."""
+"""Loopback backend for an HTTPS reverse-proxied shared service."""
 
 from __future__ import annotations
 
@@ -10,24 +10,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
-from local_service import LocalService
-from local_service_common import API_PREFIX, MAX_BODY, ServiceError
+from service import Service
+from service_common import API_PREFIX, MAX_BODY, ServiceError
 
 CORS_ALLOWED_ORIGINS = frozenset({
     "http://127.0.0.1:8060",
     "https://qq768699531.github.io",
 })
 
-class LocalServiceServer(ThreadingHTTPServer):
+class ServiceServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], service: LocalService):
+    def __init__(self, address: tuple[str, int], service: Service):
         super().__init__(address, RequestHandler)
         self.service = service
 
 class RequestHandler(BaseHTTPRequestHandler):
-    server: LocalServiceServer
+    server: ServiceServer
     protocol_version = "HTTP/1.1"
 
     def log_message(self, _format: str, *args: Any) -> None:
@@ -111,15 +111,15 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path, default=default_data_dir)
     parser.add_argument("--shared", action="store_true",
-                        help="disable local-only simulation writes for an HTTPS-proxied shared service")
+                        help="disable simulation writes for an HTTPS-proxied shared service")
     args = parser.parse_args()
     if args.host not in ["127.0.0.1", "::1", "localhost"]:
         parser.error("this service is loopback-only; use 127.0.0.1 or ::1")
     if not 0 <= args.port <= 65535:
         parser.error("port must be in range 0-65535")
-    service = LocalService(args.data_dir, shared=args.shared)
-    server = LocalServiceServer((args.host, args.port), service)
-    print(f"BattleMonster local service listening at http://{args.host}:{server.server_port}")
+    service = Service(args.data_dir, shared=args.shared)
+    server = ServiceServer((args.host, args.port), service)
+    print(f"BattleMonster service listening at http://{args.host}:{server.server_port}")
     try:
         server.serve_forever()
     finally:

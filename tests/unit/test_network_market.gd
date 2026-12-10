@@ -95,7 +95,7 @@ func test_invalid_market_response_reports_failure() -> void:
 	context.network_request_pending = true
 	context.market_runtime.waiting = true
 	context.network_runtime.complete_network_request(context, "market-prices", 200, "malformed")
-	assert_push_error("Invalid local service response: operation=market-prices status=200 payload=malformed")
+	assert_push_error("Invalid service response: operation=market-prices status=200 payload=malformed")
 	assert_false(context.market_runtime.waiting)
 	assert_eq(context.market_runtime.pending_error.get("message"), "服务器响应格式无效。")
 

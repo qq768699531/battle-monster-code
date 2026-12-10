@@ -62,7 +62,7 @@ func test_invalid_success_response_does_not_send_mail() -> void:
 	mail.page = Mail.Page.FORM
 	context.network_request_pending = true
 	context.network_runtime.complete_network_request(context, "mail-send", 201, "malformed")
-	assert_push_error("Invalid local service response: operation=mail-send status=201 payload=malformed")
+	assert_push_error("Invalid service response: operation=mail-send status=201 payload=malformed")
 	assert_false(context.network_request_pending)
 	assert_eq(mail.page, Mail.Page.FORM)
 	assert_eq(context.warning_text, "服务器响应格式无效。")

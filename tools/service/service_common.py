@@ -1,4 +1,4 @@
-"""Constants and validation helpers shared by the local service modules."""
+"""Constants and validation helpers shared by the service modules."""
 
 from __future__ import annotations
 

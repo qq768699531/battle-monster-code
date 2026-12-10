@@ -43,9 +43,9 @@ class NetworkRequestEntry extends FieldPageEntry:
 	func _advance_startup_preload() -> void:
 		pass
 
-	func _begin_local_service_action(action: Dictionary) -> void:
+	func _begin_service_action(action: Dictionary) -> void:
 		started.append(action)
-		_pending_local_action = action
+		_pending_service_action = action
 		_on_network_busy_changed(true)
 
 
@@ -225,7 +225,7 @@ func test_network_requests_wait_for_the_current_page_window() -> void:
 				payload = {"logs": []}
 			"mail-list":
 				payload = {"messages": []}
-		entry._on_local_service_response(operation, 200, payload)
+		entry._on_service_response(operation, 200, payload)
 		assert_false(context.network_runtime.transition_pending(), "%s 回包不再重复收旧窗" % operation)
 		assert_eq(context.window_state, 1, "%s 回包直接展开目标页面" % operation)
 		match operation:
@@ -304,9 +304,9 @@ func test_failed_navigation_request_does_not_close_a_missing_window() -> void:
 		context.network_runtime.network_mail_open = operation == "mail-list"
 		context.window_state = -4
 		context.network_request_pending = true
-		entry._pending_local_action = {"action": operation, "slot": 0}
+		entry._pending_service_action = {"action": operation, "slot": 0}
 		entry._on_network_busy_changed(true)
-		entry._on_local_service_response(operation, 500, {"message": "连接失败"})
+		entry._on_service_response(operation, 500, {"message": "连接失败"})
 		assert_false(context.network_runtime.transition_pending(), "%s 不重复关闭旧窗口" % operation)
 		assert_eq(context.window_state, 1, "%s 打开错误提示或恢复原页" % operation)
 		if operation == "mail-list":
@@ -558,9 +558,9 @@ func test_mail_request_keeps_prompt_until_page_transition_finishes() -> void:
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
 	entry._runtime.network_request_pending = true
-	entry._pending_local_action = {"action": "mail-list", "slot": 0}
+	entry._pending_service_action = {"action": "mail-list", "slot": 0}
 	entry._on_network_busy_changed(true)
-	entry._on_local_service_response("mail-list", 200, {"messages": []})
+	entry._on_service_response("mail-list", 200, {"messages": []})
 	entry._on_network_busy_changed(false)
 	assert_true(BusyOverlay.is_busy(), "邮箱旧窗关闭期间保留联网提示")
 	_advance_page(entry, 1.0)
@@ -812,7 +812,7 @@ func test_favorite_full_id_ok_reaches_entry_request_and_updates_list() -> void:
 	assert_eq(entry.started, [{"action": "detail-action", "slot": 0,
 		"detail": {"kind": "island-favorite-add", "id": "01987654321"}}],
 		"满 11 位后的 OK 必须到达入口请求")
-	entry._on_local_service_response("island-favorite-add", 201,
+	entry._on_service_response("island-favorite-add", 201,
 		{"favorites": [{"id": "01987654321", "level": 3, "visits": 0, "my_visits": 0}]})
 	assert_eq([island.input_open, island.favorites.size(), context.warning_kind], [false, 1, 1],
 		"添加成功后结束输入、刷新列表并显示确认提示")

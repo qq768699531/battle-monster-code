@@ -10,19 +10,19 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
-from local_server import LocalService, LocalServiceServer, ServiceError
+from server import Service, ServiceServer, ServiceError
 
 
 def monster(species, level=5):
     return {"species": species, "level": level, "nativeArguments": [species, level, 0, -1, 0]}
 
 
-class LocalServiceTest(unittest.TestCase):
+class ServiceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory()
-        cls.service = LocalService(Path(cls.temporary.name))
-        cls.server = LocalServiceServer(("127.0.0.1", 0), cls.service)
+        cls.service = Service(Path(cls.temporary.name))
+        cls.server = ServiceServer(("127.0.0.1", 0), cls.service)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.port = cls.server.server_port
@@ -110,9 +110,9 @@ class LocalServiceTest(unittest.TestCase):
                 connection.close()
         self.assertIn("RuntimeError: original failure", error_log.getvalue())
 
-    def test_shared_service_disables_local_simulation_writes(self):
+    def test_shared_service_disables_simulation_writes(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory), shared=True)
+            service = Service(Path(directory), shared=True)
             status, account = service.request("POST", "/api/v1/auth/register",
                                               {"username": "shared_player",
                                                "password": "safe-test-pass"}, None)
@@ -164,7 +164,9 @@ class LocalServiceTest(unittest.TestCase):
         connection.close()
 
     def test_health_and_capabilities_are_explicit_about_disabled_real_services(self):
-        self.assertEqual(self.request("GET", "/health")[0], 200)
+        status, health = self.request("GET", "/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(health["service"], "battlemonster-local")
         _, capabilities = self.request("GET", "/capabilities")
         self.assertEqual(capabilities["sms"], "disabled")
         self.assertEqual(capabilities["payment"], "simulated-only")
@@ -209,14 +211,14 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_save_id_alone_selects_or_creates_server_data(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             first = "01255993228"
             second = "01345678912"
             _, account = service.request("POST", "/auth/save-id", {"island_id": first}, None)
             service.request("PUT", "/profile", {"display_name": "first"}, account["token"])
             _, other = service.request("POST", "/auth/save-id", {"island_id": second}, None)
             self.assertNotEqual(other["user"]["profile"]["display_name"], "first")
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, reopened = service.request("POST", "/auth/save-id", {"island_id": first}, None)
             self.assertEqual(reopened["user"]["island_id"], first)
             self.assertEqual(reopened["user"]["profile"]["display_name"], "first")
@@ -227,7 +229,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_save_id_does_not_bind_legacy_account_with_same_public_id(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             island_id = "01255993228"
             _, legacy = service.request("POST", "/auth/register", {
                 "username": "legacy_owner", "password": "safe-test-pass", "island_id": island_id,
@@ -236,13 +238,13 @@ class LocalServiceTest(unittest.TestCase):
             _, current = service.request("POST", "/auth/save-id", {"island_id": island_id}, None)
             self.assertEqual(current["user"]["username"], island_id)
             self.assertNotEqual(current["user"]["profile"]["display_name"], "legacy")
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             self.assertEqual(service._find_by_island_id(island_id)["username"], island_id)
             self.assertEqual(service.state["users"]["legacy_owner"]["island_id"], island_id)
 
     def test_save_id_relocates_legacy_account_with_same_username(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             save_id = "01255993228"
             _, legacy = service.request("POST", "/auth/register", {
                 "username": save_id, "password": "safe-test-pass",
@@ -275,14 +277,14 @@ class LocalServiceTest(unittest.TestCase):
             self.assertIn(relocated, service.state["market_transactions"])
             self.assertEqual(service.request("GET", "/market/mine", {}, current["token"])[1]
                              ["listings"], [])
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, reopened = service.request("POST", "/auth/save-id", {"island_id": save_id}, None)
             self.assertEqual(reopened["user"]["username"], save_id)
             self.assertEqual(service.state["users"][relocated]["profile"]["display_name"], "legacy")
 
     def test_legacy_relocation_rolls_back_if_persistence_fails(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             save_id = "01255993228"
             _, legacy = service.request("POST", "/auth/register", {
                 "username": save_id, "password": "safe-test-pass",
@@ -298,7 +300,7 @@ class LocalServiceTest(unittest.TestCase):
         token = self.register("saver")
         self.assertEqual(self.request("PUT", "/saves/2", {"save": {}}, token)[0], 400)
         self.assertEqual(self.request("PUT", "/saves/0", {"save": {"version": 1}}, token)[0], 200)
-        replacement = LocalService(Path(self.temporary.name))
+        replacement = Service(Path(self.temporary.name))
         login_status, login = replacement.request("POST", "/auth/login", {
             "username": "saver", "password": "safe-test-pass",
         }, None)
@@ -319,7 +321,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_mailbox_transactions_are_private_and_replay_after_restart(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, sender = service.request("POST", "/api/v1/auth/register",
                                         {"username": "sender", "password": "safe-test-pass"}, None)
             _, recipient = service.request("POST", "/api/v1/auth/register",
@@ -342,7 +344,7 @@ class LocalServiceTest(unittest.TestCase):
                                     idempotency_key="b" * 32, expected_service_id=service_id)
             self.assertEqual(claim[0], 200)
             self.assertEqual(service.request("GET", "/api/v1/mailbox", {}, recipient_token)[1]["messages"], [])
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, logged_in = service.request("POST", "/api/v1/auth/login",
                                            {"username": "recipient", "password": "safe-test-pass"}, None)
             self.assertEqual(service.request("POST", path, {"gift": gift}, logged_in["token"],
@@ -407,7 +409,7 @@ class LocalServiceTest(unittest.TestCase):
         self.assertEqual(len(payments), 1)
         self.assertEqual(payments[0]["gift"], {"kind": "money", "amount": 20000})
         self.assertEqual(self.request("GET", "/mailbox", token=recipient)[1]["messages"], [])
-        restarted = LocalService(Path(self.temporary.name))
+        restarted = Service(Path(self.temporary.name))
         _, logged_in = restarted.request("POST", "/api/v1/auth/login",
                                         {"username": "paid_recipient", "password": "safe-test-pass"}, None)
         replay = restarted.request("POST", "/api/v1" + path, {"gift": gift, "price": 20000},
@@ -542,7 +544,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_market_rejects_incomplete_records_without_fabricating_values(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, account = service.request("POST", "/api/v1/auth/register",
                                          {"username": "seller", "password": "safe-test-pass"}, None)
             seller = account["token"]
@@ -558,7 +560,7 @@ class LocalServiceTest(unittest.TestCase):
                              legacy, "legacy optional fields are not invented")
             service.state["listings"][0]["monster"] = {"species": 4}
             service._persist()
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             _, account = restarted.request("POST", "/api/v1/auth/login",
                                            {"username": "buyer", "password": "safe-test-pass"}, None)
             buyer = account["token"]
@@ -579,7 +581,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_market_transaction_survives_restart_and_rolls_back_failed_persistence(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, account = service.request("POST", "/api/v1/auth/register",
                                          {"username": "restarttx", "password": "safe-test-pass"}, None)
             token = account["token"]
@@ -592,7 +594,7 @@ class LocalServiceTest(unittest.TestCase):
             self.assertEqual(json.dumps(service.state, sort_keys=True), before)
             result = service.request("POST", "/api/v1/market", body, token, "", "e" * 32,
                                      service.state["service_id"])
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             _, login = restarted.request("POST", "/api/v1/auth/login",
                                          {"username": "restarttx", "password": "safe-test-pass"}, None)
             replay = restarted.request("POST", "/api/v1/market", body, login["token"], "", "e" * 32,
@@ -602,7 +604,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_failed_nonmarket_mutations_do_not_leak_into_later_saves(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, account = service.request("POST", "/api/v1/auth/register",
                                          {"username": "rollback", "password": "safe-test-pass"}, None)
             token = account["token"]
@@ -619,7 +621,7 @@ class LocalServiceTest(unittest.TestCase):
                                     {"username": "failed", "password": "safe-test-pass"}, None)
             self.assertEqual(json.dumps(service.state, sort_keys=True), original)
             service.request("PUT", "/api/v1/profile", {"display_name": "ok"}, token)
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             self.assertNotIn("failed", restarted.state["users"])
             user = restarted.state["users"]["rollback"]
             self.assertEqual(user["saves"], {})
@@ -627,12 +629,12 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_response_failure_after_persistence_keeps_committed_state(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             with patch.object(service, "_public_user", side_effect=RuntimeError("response failed")):
                 with self.assertRaises(RuntimeError):
                     service.request("POST", "/api/v1/auth/register",
                                     {"username": "committed", "password": "safe-test-pass"}, None)
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             self.assertIn("committed", service.state["users"])
             self.assertEqual(service.state["users"], restarted.state["users"])
 
@@ -647,13 +649,13 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_service_identity_is_persisted_before_health_reports_it(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-            service = LocalService(Path(first))
+            service = Service(Path(first))
             _, health = service.request("GET", "/api/v1/health", {}, None)
             self.assertTrue(health["market_transactions"])
             self.assertEqual(health["service_id"],
-                             LocalService(Path(first)).state["service_id"])
+                             Service(Path(first)).state["service_id"])
             self.assertNotEqual(health["service_id"],
-                                LocalService(Path(second)).state["service_id"])
+                                Service(Path(second)).state["service_id"])
 
     def test_island_progress_is_idempotent_and_authoritative(self):
         owner, visitor = self.register("progress_owner"), self.register("progress_visitor")
@@ -673,7 +675,7 @@ class LocalServiceTest(unittest.TestCase):
                          (200, 7, 8701))
         self.request("POST", "/island/progress",
                      {"island_id": visitor_id, "map": 97}, visitor, "d" * 32)
-        reloaded = LocalService(self.service.data_dir)
+        reloaded = Service(self.service.data_dir)
         _, login = reloaded.request("POST", "/auth/login",
                                     {"username": "progress_visitor", "password": "safe-test-pass"}, None)
         status, recovered = reloaded.request("POST", "/island/progress",
@@ -711,7 +713,7 @@ class LocalServiceTest(unittest.TestCase):
         for token in (owner, outgoing, incoming):
             self.request("PUT", "/island", {"snapshot": snapshot}, token)
 
-        with patch("local_service_island._now", side_effect=[100, 200]):
+        with patch("service_island._now", side_effect=[100, 200]):
             self.request("POST", f"/islands/{outgoing_id}/visit", token=owner)
             self.request("POST", f"/islands/{owner_id}/visit", token=incoming)
 
@@ -803,14 +805,14 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_island_box_day_migrates_from_existing_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, account = service.request("POST", "/api/v1/auth/register",
                                          {"username": "dayowner", "password": "safe-test-pass"}, None)
             service.request("PUT", "/api/v1/island", {"snapshot": {"day": 7}, "boxes": 3},
                             account["token"])
             del service.state["users"]["dayowner"]["island"]["box_day"]
             service._persist()
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             self.assertEqual(restarted.state["users"]["dayowner"]["island"]["box_day"], 7)
 
     def test_island_box_updates_merge_and_are_replayable(self):
@@ -840,7 +842,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_island_box_claim_survives_restart_and_failed_persistence(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             _, owner = service.request("POST", "/api/v1/auth/register",
                                        {"username": "restartowner", "password": "safe-test-pass"}, None)
             _, visitor = service.request("POST", "/api/v1/auth/register",
@@ -861,7 +863,7 @@ class LocalServiceTest(unittest.TestCase):
             self.assertEqual(service.request("GET", "/api/v1/island", None, owner["token"])[1]["boxes"], 0)
             claimed = service.request("POST", path, body, visitor["token"],
                                       idempotency_key=key, expected_service_id=service_id)
-            restarted = LocalService(Path(directory))
+            restarted = Service(Path(directory))
             _, login = restarted.request("POST", "/api/v1/auth/login",
                                          {"username": "restartvisitor", "password": "safe-test-pass"}, None)
             self.assertEqual(restarted.request("POST", path, body, login["token"],
@@ -904,19 +906,19 @@ class LocalServiceTest(unittest.TestCase):
         self.assertLess(names.index("rating-high"), names.index("rating-low"))
 
     def test_elo_rating_delta_uses_signed_win_loss_and_draw_scores(self):
-        delta = LocalService._elo_rating_delta
+        delta = Service._elo_rating_delta
         self.assertEqual(delta(1000, 1000, "win"), 16)
         self.assertEqual(delta(1000, 1000, "loss"), -16)
         self.assertEqual(delta(1000, 1000, "draw"), 0)
         self.assertEqual(delta(800, 1200, "win"), 29)
         user = {"battle": {"rating": 3, "rank_change": 0}}
         opponent = {"battle": {"rating": 0, "rank_change": 0}}
-        self.assertEqual(LocalService._update_battle_ratings(user, opponent, "loss"), (-3, 3))
+        self.assertEqual(Service._update_battle_ratings(user, opponent, "loss"), (-3, 3))
         self.assertEqual((user["battle"]["rating"], opponent["battle"]["rating"]), (0, 3))
 
     def test_legacy_accounts_receive_default_battle_rating_fields(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             service.request("POST", "/api/v1/auth/register",
                             {"username": "rating-legacy", "password": "safe-test-pass"}, None)
             battle = service.state["users"]["rating-legacy"]["battle"]
@@ -924,7 +926,7 @@ class LocalServiceTest(unittest.TestCase):
             battle.pop("rank_change")
             service._persist()
 
-            restored = LocalService(Path(directory))
+            restored = Service(Path(directory))
             restored_battle = restored.state["users"]["rating-legacy"]["battle"]
             self.assertEqual((restored_battle["rating"], restored_battle["rank_change"]),
                              (1000, 0))
@@ -946,7 +948,7 @@ class LocalServiceTest(unittest.TestCase):
         self.assertGreater(details["opponent"]["rank"], 0)
         self.assertEqual(self.request("PUT", "/battles/team", {"team": team * 2}, alice)[0], 400)
         self.assertEqual(self.request("PUT", "/battles/team", {"team": [monster(1, 0)]}, alice)[0], 400)
-        restarted = LocalService(Path(self.temporary.name))
+        restarted = Service(Path(self.temporary.name))
         token = restarted.request("POST", "/auth/login",
                                   {"username": "team-bob", "password": "safe-test-pass"}, None)[1]["token"]
         self.assertEqual(restarted.request("GET", "/battles/teams/team-alice", {}, token)[1]["team"], team)
@@ -955,18 +957,18 @@ class LocalServiceTest(unittest.TestCase):
     def test_battle_mode_counts_survive_log_truncation_and_legacy_migration(self):
         complete = {"battle": {"wins": 0, "losses": 0, "draws": 0, "log": [], "rating": 1000}}
         for _ in range(101):
-            LocalService._record_battle(complete, "win", "ranked")
-        LocalService._record_battle(complete, "win", "challenge")
-        LocalService._record_battle(complete, "win", "rematch")
-        LocalService._record_battle(complete, "loss", "friendly")
+            Service._record_battle(complete, "win", "ranked")
+        Service._record_battle(complete, "win", "challenge")
+        Service._record_battle(complete, "win", "rematch")
+        Service._record_battle(complete, "loss", "friendly")
         self.assertEqual(len(complete["battle"]["log"]), 100)
-        counts = LocalService._battle_mode_counts(complete["battle"])
+        counts = Service._battle_mode_counts(complete["battle"])
         self.assertEqual(counts["ranked"]["wins"], 103)
         self.assertEqual(counts["friendly"]["losses"], 1)
         legacy = {"battle": {"wins": 101, "losses": 0, "draws": 0, "rating": 1000,
                              "log": [{"mode": "ranked", "result": "win"}] * 100}}
-        LocalService._record_battle(legacy, "win", "ranked")
-        self.assertIsNone(LocalService._battle_mode_counts(legacy["battle"]))
+        Service._record_battle(legacy, "win", "ranked")
+        self.assertIsNone(Service._battle_mode_counts(legacy["battle"]))
 
     def test_battle_opponents_filter_unregistered_teams_and_friends(self):
         alice = self.register("opponents-alice")
@@ -995,7 +997,7 @@ class LocalServiceTest(unittest.TestCase):
 
     def test_battle_opponents_use_native_rank_windows(self):
         with tempfile.TemporaryDirectory() as directory:
-            service = LocalService(Path(directory))
+            service = Service(Path(directory))
             for index in range(40):
                 name = f"window-{index:02}"
                 service.state["users"][name] = {
@@ -1064,7 +1066,7 @@ class LocalServiceTest(unittest.TestCase):
         self.assertLess(
             next(index for index, entry in enumerate(ranking) if entry["username"] == "encounter-alice"),
             next(index for index, entry in enumerate(ranking) if entry["username"] == "encounter-bob"))
-        restarted = LocalService(Path(self.temporary.name))
+        restarted = Service(Path(self.temporary.name))
         token = restarted.request("POST", "/auth/login",
                                   {"username": "encounter-alice", "password": "safe-test-pass"}, None)[1]["token"]
         with self.assertRaises(ServiceError):
@@ -1079,7 +1081,7 @@ class LocalServiceTest(unittest.TestCase):
             {"username": "encounter-bob", "password": "safe-test-pass"}, None)[1]["token"]
         self.assertEqual(restarted.request("GET", "/battles/records", {}, restarted_bob)[1]["losses"], 1)
 
-    def test_local_friends_and_match_records(self):
+    def test_friends_and_match_records(self):
         alice, bob = self.register("alice-battle"), self.register("bob-battle")
         status, friends = self.request("POST", "/friends", {"username": "bob-battle"}, alice)
         self.assertEqual(status, 201)

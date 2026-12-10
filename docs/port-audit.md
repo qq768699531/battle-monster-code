@@ -41,7 +41,7 @@
 | `test/`（31 个 Python 用例） | `decompile/tests/` | 测的是上面这些解析器 |
 | `script/check_conventions.py` | `decompile/tools/` | 规则表绑定旧 `AGENTS.md` 与 `script/ani_actions.py`，与本仓库结构未对齐 |
 | `wiki/` 的取证与格式页（109 页） | `decompile/wiki/` | 内容来源是原版二进制 |
-| `script/local_service/`（3 个文件） | **本仓库** `tools/local_service/` | 自有的回环服务，Python 标准库实现，不含原版内容 |
+| 服务脚本 | **本仓库** `tools/service/` | 自有兼容服务，Python 标准库实现，不含原版内容 |
 | `script/res_outline.py` | 未迁（本地开发脚本） | 结构清单工具绑本机约定，不入库 |
 | `script/run_tests.ps1` | **本仓库** `tests/run_tests.ps1` | 重写为适配 `tests/unit` 与无管道输出 |
 | `wiki/` 的流程页（15 页） | **本仓库** `docs/wiki/` | 仓库流程与自有工具说明 |
@@ -53,6 +53,5 @@
 
 ## 三、连带修掉的问题
 
-- `prime/entry.gd`：本地服务脚本路径改为仓库内 `tools/local_service/local_server.py`；
-  `test_local_service_autostart`、`test_service_client` 由失败转为通过（回环服务真正可用了）。
+- 兼容服务与游戏进程独立运行；客户端使用 HTTPS 连接服务器。
 - `tools/` 带 `.gdignore`，Godot 不扫描该目录的 `.py`。

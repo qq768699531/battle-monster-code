@@ -40,6 +40,17 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual((config["target"], config["ssh_port"], config["port"]),
                              ("root@example.com", 2222, 18765))
 
+    def test_legacy_config_fallback_and_new_config_precedence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            current, legacy = root / "new.env", root / "old.env"
+            legacy.write_text("BM_API_SSH=root@old.example.com\n", encoding="utf-8")
+            with mock.patch.object(deploy, "CONFIG_FILE", current), \
+                    mock.patch.object(deploy, "LEGACY_CONFIG_FILE", legacy):
+                self.assertEqual(deploy.load_config(current, {})["target"], "root@old.example.com")
+                current.write_text("BM_API_SSH=root@new.example.com\n", encoding="utf-8")
+                self.assertEqual(deploy.load_config(current, {})["target"], "root@new.example.com")
+
     @mock.patch.dict("os.environ", {"BM_API_SSH": "root@example.com"}, clear=True)
     def test_config_defaults_to_process_environment(self):
         config = deploy.load_config(Path("missing-config"))
@@ -66,7 +77,7 @@ class ConfigTests(unittest.TestCase):
         payload = json.loads(kwargs["input"])
         sources = payload["sources"]
         self.assertEqual(set(sources), set(deploy.SERVICE_FILES))
-        self.assertIn(b"class LocalService", base64.b64decode(sources["local_service.py"]))
+        self.assertIn(b"class Service", base64.b64decode(sources["service.py"]))
         self.assertTrue(kwargs["check"])
 
 
@@ -79,7 +90,7 @@ class RemoteDeploymentTests(unittest.TestCase):
     def test_deploy_preserves_rollback_exception_chain(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            target = root / "local_server.py"
+            target = root / "server.py"
             target.write_bytes(b"old version")
             config = {"sources": encoded_sources(), "port": 18765,
                       "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
@@ -89,7 +100,7 @@ class RemoteDeploymentTests(unittest.TestCase):
                     mock.patch.object(remote.os, "fchmod", create=True), \
                     mock.patch.object(remote.subprocess, "run"), \
                     mock.patch.object(remote, "systemctl", return_value="active"), \
-                    mock.patch.object(remote, "verify_existing"), \
+                    mock.patch.object(remote, "verify_existing", return_value="server.py"), \
                     mock.patch.object(remote, "prepare_directories", return_value=target), \
                     mock.patch.object(remote, "health", return_value="a" * 32), \
                     mock.patch.object(remote, "wait_for_health", side_effect=[
@@ -104,11 +115,13 @@ class RemoteDeploymentTests(unittest.TestCase):
         properties = {
             "LoadState": "loaded", "FragmentPath": str(remote.UNIT),
             "User": remote.SERVICE, "Group": remote.SERVICE,
-            "ExecStart": "{ argv[]=/usr/bin/python3 -u /opt/example/local_server.py "
+            "ExecStart": "{ argv[]=/usr/bin/python3 -u /opt/example/server.py "
                          "--host 127.0.0.1 --port 18765 --data-dir /var/lib/example --shared ; }",
         }
         with mock.patch.object(remote, "systemctl", side_effect=lambda *args: properties[args[3]]):
-            remote.verify_existing(config)
+            self.assertEqual(remote.verify_existing(config), "server.py")
+            properties["ExecStart"] = properties["ExecStart"].replace("server.py", "local_server.py")
+            self.assertEqual(remote.verify_existing(config), "local_server.py")
             config["port"] = 18766
             with self.assertRaisesRegex(RuntimeError, "does not match"):
                 remote.verify_existing(config)
@@ -117,9 +130,9 @@ class RemoteDeploymentTests(unittest.TestCase):
         for should_fail in (False, True):
             with self.subTest(failed=should_fail), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                target = root / "local_server.py"
+                target = root / "server.py"
                 target.write_bytes(b"old version")
-                common = root / "local_service_common.py"
+                common = root / "service_common.py"
                 common.write_bytes(b"old common")
                 service_id = "a" * 32
                 calls = []
@@ -143,7 +156,7 @@ class RemoteDeploymentTests(unittest.TestCase):
                         mock.patch.object(remote.os, "fchmod", create=True), \
                         mock.patch.object(remote.subprocess, "run"), \
                         mock.patch.object(remote, "systemctl", side_effect=systemctl), \
-                        mock.patch.object(remote, "verify_existing"), \
+                        mock.patch.object(remote, "verify_existing", return_value="server.py"), \
                         mock.patch.object(remote, "prepare_directories", return_value=target), \
                         mock.patch.object(remote, "health", return_value=service_id), \
                         mock.patch.object(remote, "wait_for_health", side_effect=checks) as check:
@@ -152,7 +165,7 @@ class RemoteDeploymentTests(unittest.TestCase):
                             remote.deploy(config)
                         self.assertEqual(target.read_bytes(), b"old version")
                         self.assertEqual(common.read_bytes(), b"old common")
-                        self.assertFalse((root / "local_service_mail.py").exists())
+                        self.assertFalse((root / "service_mail.py").exists())
                         self.assertEqual(calls.count(("restart", remote.SERVICE)), 2)
                     else:
                         remote.deploy(config)
@@ -160,10 +173,40 @@ class RemoteDeploymentTests(unittest.TestCase):
                         self.assertEqual(common.read_bytes(), b"print('new')")
                     check.assert_called_with(18765, service_id)
 
+    def test_legacy_unit_launcher_and_rollback(self):
+        for fail in (False, True):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                legacy = root / remote.LEGACY_ENTRY
+                legacy.write_bytes(b"old legacy server")
+                target = root / "server.py"
+                config = {"sources": encoded_sources(), "port": 18765,
+                          "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
+                checks = [RuntimeError("new failed"), None] if fail else [None]
+                with mock.patch.object(remote, "LOCK", root / "lock"), \
+                        mock.patch.object(remote, "PYTHON", sys.executable), \
+                        mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \
+                        mock.patch.object(remote.os, "fchmod", create=True), \
+                        mock.patch.object(remote.subprocess, "run"), \
+                        mock.patch.object(remote, "systemctl", return_value="active"), \
+                        mock.patch.object(remote, "verify_existing", return_value=remote.LEGACY_ENTRY), \
+                        mock.patch.object(remote, "prepare_directories", return_value=target), \
+                        mock.patch.object(remote, "health", return_value="a" * 32), \
+                        mock.patch.object(remote, "wait_for_health", side_effect=checks):
+                    if fail:
+                        with self.assertRaisesRegex(RuntimeError, "rolled back"):
+                            remote.deploy(config)
+                        self.assertEqual(legacy.read_bytes(), b"old legacy server")
+                        self.assertFalse(target.exists())
+                    else:
+                        remote.deploy(config)
+                        self.assertEqual(legacy.read_bytes(), remote.LEGACY_LAUNCHER)
+                        self.assertTrue(target.is_file())
+
     def test_first_deployment_creates_unit_and_enables_service(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            target = root / "local_server.py"
+            target = root / "server.py"
             config = {"sources": encoded_sources(), "port": 18765,
                       "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
             with mock.patch.object(remote, "LOCK", root / "lock"), \
@@ -178,7 +221,7 @@ class RemoteDeploymentTests(unittest.TestCase):
                 remote.deploy(config)
                 self.assertIn("--shared", remote.UNIT.read_text(encoding="utf-8"))
                 self.assertEqual(target.read_bytes(), b"print('new')")
-                self.assertTrue((root / "local_service_mail.py").is_file())
+                self.assertTrue((root / "service_mail.py").is_file())
                 systemctl.assert_any_call("enable", remote.SERVICE)
 
 
