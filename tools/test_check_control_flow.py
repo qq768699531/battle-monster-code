@@ -3,13 +3,27 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+import check_control_flow
 from check_control_flow import (
     cmd_violations, gd_violations, powershell_violations, python_violations, shader_violations,
 )
 
 
 class ControlFlowChecks(unittest.TestCase):
+    def test_tracked_files_excludes_vendored_addons(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            plugin = root / "addons" / "gut" / "test.gd"
+            plugin.parent.mkdir(parents=True)
+            plugin.write_text("extends Node\n", encoding="utf-8")
+            (root / "own.gd").write_text("extends Node\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "addons/gut/test.gd"], check=True)
+            with mock.patch.object(check_control_flow, "ROOT", root):
+                self.assertEqual(check_control_flow.tracked_files(), [root / "own.gd"])
+
     def test_gdscript_syntax_and_scopes(self):
         source = """\
 func outer():
