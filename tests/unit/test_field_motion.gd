@@ -7,6 +7,9 @@ const FieldActorState = preload("res://game/field/actors/field_actor_state/field
 class DetourProbe extends FieldActor:
 	var checked_forward := Vector2.ZERO
 
+	func _manual_forward_clear(_forward: Vector2) -> bool:
+		return false
+
 	func _manual_detour_clear(_side: Vector2, _distance: float, forward: Vector2) -> bool:
 		checked_forward = forward
 		return false
@@ -31,6 +34,29 @@ func test_diagonal_detour_checks_actual_direction() -> void:
 	actor._try_manual_detour(1)
 	assert_true((actor as DetourProbe).checked_forward.is_equal_approx(Vector2(1, 1).normalized()))
 	assert_true(actor.cancel_motion(1))
+
+
+func test_diagonal_contact_probes_side_route_while_solver_slides() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(40, 40)
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(16, 16)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	add_child_autofree(wall)
+	var actor := _actor(Vector2(24, 40))
+	assert_true(actor.start_continuous_motion(1, {}, actor.position,
+		Vector2(1, -1), 80.0, FieldActorState.Action.WALK))
+	await get_tree().process_frame
+	actor.linear_velocity = Vector2.UP * 80.0
+	actor._try_manual_detour(1)
+	assert_true(actor._manual_detouring,
+		"斜向请求仍有切向速度时，接触地形也应搜索可恢复请求方向的侧路")
+	assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps
 
 
 func test_continuous_speeds_and_cancel() -> void:
@@ -258,7 +284,8 @@ func test_targeted_motion_stops_at_terrain() -> void:
 	var arrived := [false]
 	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
 	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
-	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(160, 40), 160.0))
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(160, 40),
+		160.0, FieldActorState.Action.WALK))
 	for frame in range(60):
 		await get_tree().process_frame
 	assert_true(blocked[0])
@@ -288,7 +315,8 @@ func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 	var previous := actor.position
 	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
 	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
-	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, destination, 80.0))
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, destination, 80.0,
+		FieldActorState.Action.WALK))
 	for frame in range(220):
 		await get_tree().process_frame
 		largest_step = maxf(largest_step, previous.distance_to(actor.position))
@@ -319,7 +347,8 @@ func test_targeted_slide_reports_unreachable_destination() -> void:
 	var arrived := [false]
 	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
 	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
-	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(120, 120), 80.0))
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, Vector2(120, 120),
+		80.0, FieldActorState.Action.WALK))
 	for frame in range(600):
 		await get_tree().process_frame
 		if blocked[0] or arrived[0]:

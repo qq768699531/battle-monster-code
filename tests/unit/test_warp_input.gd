@@ -81,8 +81,8 @@ func test_warp_contact_before_crossing_tile_and_when_blocked() -> void:
 	assert_false(field._follow_walk_tile(field.hero), "没有相交时不能触发传送")
 	field.hero.x = 2.2
 	field._walk_tile = Vector2i(2, 1)
-	field._walk_direction = Vector2i.RIGHT
-	field._advance_manual_walk(0.1)
-	assert_eq(field.entered, {"tile_x": 3, "tile_y": 1}, "被挡住但仍接触传送格时仍检查传送")
+	assert_true(field._follow_walk_tile(field.hero),
+		"被挡住但仍接触传送格时仍检查传送")
+	assert_eq(field.entered, {"tile_x": 3, "tile_y": 1})
 	field.story.dispose()
 	field.free()

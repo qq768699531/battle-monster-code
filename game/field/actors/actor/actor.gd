@@ -5,7 +5,9 @@ extends RigidBody2D
 ## The physics engine advances the body; an Area marks targeted arrival. Only the
 ## arrival boundary calibrates the body to the requested endpoint. Continuous
 ## input changes update an active body without freezing or restarting it. Contacts can
-## slide natively; manual head-on contacts can steer sideways to a nearby opening.
+## slide natively; manual terrain contacts also probe nearby side routes.
+## Only the explicit story-walk action bypasses terrain; its original collision mask
+## is restored whenever that motion stops.
 ## The body uses the original 16px footprint; solver contacts still differ from
 ## the original integer rectangle checks. Ray CCD avoids spurious corner contacts
 ## during the map 51 scripted walk.
@@ -43,6 +45,8 @@ var _manual_velocity := Vector2.ZERO
 var _manual_detouring := false
 var _manual_was_pushing := false
 var _manual_stalled := false
+var _script_original_collision_mask := 0
+var _script_terrain_bypass_active := false
 var _motion_targeted := false
 var _motion_paused := false
 var _arrival_pending := false
@@ -139,6 +143,10 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 	_motion_actor = actor
 	_motion_action = action
 	_motion_targeted = targeted
+	if targeted and action == FieldActorState.Action.SCRIPT_WALK:
+		_script_original_collision_mask = collision_mask
+		collision_mask &= ~TERRAIN_LAYER
+		_script_terrain_bypass_active = true
 	_motion_destination = destination
 	_arrival_pending = false
 	_collision_pending = false
@@ -230,20 +238,20 @@ func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
 	call_deferred("_finish_blocked", _motion_effect_id)
 
 
-## Inset the query by half a pixel per edge so solver penetration does not hide a clear side.
-## The physical body keeps its existing footprint.
+## Probe side routes only when the requested direction is blocked; stale contacts must not
+## redirect a reverse input. The inset query prevents solver penetration hiding a clear side.
 func _try_manual_detour(effect_id: int) -> void:
 	if _motion_effect_id != effect_id or _motion_paused or _motion_targeted or _manual_detouring:
 		return
 	var forward := _manual_velocity.normalized()
-	if not is_zero_approx(forward.x) and not is_zero_approx(forward.y) and \
-			not manual_pushing_terrain() and \
-			linear_velocity.length_squared() > _manual_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED:
-		return
 	if absf(forward.x) >= absf(forward.y):
 		forward = Vector2(signf(forward.x), 0.0)
 	else:
 		forward = Vector2(0.0, signf(forward.y))
+	if _manual_forward_clear(forward):
+		# Collision callbacks can precede the inset cast reaching the obstacle.
+		_manual_was_pushing = false
+		return
 	var sides := [Vector2.UP, Vector2.DOWN]
 	if is_zero_approx(forward.x):
 		sides = [Vector2.LEFT, Vector2.RIGHT]
@@ -252,6 +260,19 @@ func _try_manual_detour(effect_id: int) -> void:
 			if _manual_detour_clear(side, float(distance), _manual_velocity.normalized()):
 				_begin_manual_detour(side, float(distance))
 				return
+
+
+func _manual_forward_clear(forward: Vector2) -> bool:
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = _manual_probe_shape
+	query.transform = _body_shape.global_transform
+	query.collision_mask = TERRAIN_LAYER
+	query.exclude = [get_rid()]
+	var clearance := _manual_velocity.length() / float(Engine.physics_ticks_per_second) + \
+		TERRAIN_CLEARANCE
+	query.motion = global_transform.basis_xform(forward * clearance)
+	var space := get_world_2d().direct_space_state
+	return space.cast_motion(query)[0] >= 1.0
 
 
 func _manual_detour_clear(side: Vector2, distance: float, forward: Vector2) -> bool:
@@ -370,6 +391,10 @@ func _finish_blocked(effect_id: int) -> void:
 
 
 func _stop_motion() -> void:
+	if _script_terrain_bypass_active:
+		collision_mask = _script_original_collision_mask
+		_script_original_collision_mask = 0
+		_script_terrain_bypass_active = false
 	freeze = true
 	_motion_actor = {}
 	constant_force = Vector2.ZERO
