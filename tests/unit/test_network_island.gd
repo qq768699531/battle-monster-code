@@ -282,6 +282,9 @@ func test_standard_progress_folds_like_param_std_set() -> void:
 func test_island_id_formatting_matches_the_native_helpers() -> void:
 	assert_eq(IslandId.grouped_text(MY_ID), "011-2345-6789", "本人编号按 3-4-4 分组")
 	assert_eq(IslandId.masked(MY_ID), "011-XXXX-6789", "别人的编号掩掉中间四位")
+	assert_eq([IslandId.input_text("012"), IslandId.input_text("0121"),
+		IslandId.input_text("0121234567"), IslandId.input_text(MY_ID)],
+		["012", "012-1", "012-123-4567", "011-2345-6789"], "编辑中按原生规则分组")
 	assert_true(IslandId.is_valid(MY_ID), "11 位、01 开头、两组四位非 0")
 	assert_false(IslandId.is_valid("0112345678"), "10 位不算")
 	assert_false(IslandId.is_valid("02123456789"), "不是 01 开头不算")

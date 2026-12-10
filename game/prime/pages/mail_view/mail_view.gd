@@ -14,6 +14,7 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
+const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const BALL_FRAME = preload("res://engine/ui/window_frame/slot_filled.tres")
 ## Item_datBasic 的金币伪物品（类型 26）使用图标字节 -92，即帧 164。
 const MONEY_GIFT_ICON := 164
@@ -402,7 +403,10 @@ func present(paint: Dictionary) -> void:
 	_mail_home_cost.text = str(paint.get("mail_cost", ""))
 	_mail_home_cost.visible = _mail_home_prompt.visible and not _mail_home_cost.text.is_empty()
 	_mail_home_input_text.visible = input_open
-	_mail_home_input_text.text = "%s: %s" % [paint.get("mail_prompt", ""), paint.get("mail_input", "")]
+	var display_input := str(paint.get("mail_input", ""))
+	if page == MailRuntime.Page.RECIPIENT:
+		display_input = IslandId.input_text(display_input)
+	_mail_home_input_text.text = "%s: %s" % [paint.get("mail_prompt", ""), display_input]
 	_mail_home_input_text.color = Color.WHITE
 	if input_open and not paint.get("mail_number_submit_selected", false):
 		_mail_home_input_text.color = Color("#06cae9")
@@ -418,9 +422,13 @@ func present(paint: Dictionary) -> void:
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, inbox and not inbox_entries.is_empty())
 
 
+func _recipient_text(paint: Dictionary) -> String:
+	return IslandId.input_text(str(paint.get("mail_recipient", "")))
+
+
 func _present_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_form_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+	_mail_form_recipient_box.present(_recipient_text(paint), focus == 0,
 		focus == 0 and bool(paint.get("mail_form_editing", false)))
 	_mail_form_ball_box.present("", focus == 1)
 	_mail_form_price_box.present(_money_text(int(paint.get("mail_price", 0))), focus == 2,
@@ -447,7 +455,7 @@ func _present_form(paint: Dictionary) -> void:
 
 func _present_money_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_money_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+	_mail_money_recipient_box.present(_recipient_text(paint), focus == 0,
 		focus == 0 and bool(paint.get("mail_form_editing", false)))
 	_mail_money_amount_box.present(_money_text(int(paint.get("mail_amount", 0))), focus == 1,
 		focus == 1 and bool(paint.get("mail_form_editing", false)))
@@ -457,7 +465,7 @@ func _present_money_form(paint: Dictionary) -> void:
 
 func _present_gift_form(paint: Dictionary) -> void:
 	var focus := int(paint.get("mail_form_focus", 0))
-	_mail_gift_recipient_box.present(str(paint.get("mail_recipient", "")), focus == 0,
+	_mail_gift_recipient_box.present(_recipient_text(paint), focus == 0,
 		focus == 0 and bool(paint.get("mail_form_editing", false)))
 	_mail_gift_item_box.present("", focus == 1)
 	_mail_gift_send_button.button_pressed = focus == 3

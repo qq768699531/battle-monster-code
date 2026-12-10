@@ -6,10 +6,11 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Mail = preload("res://game/prime/network/mail_runtime/mail_runtime.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
-const PrimeView = preload("res://game/prime/startup/prime_view/prime_view.tscn")
+const PRIME_VIEW_PATH := "res://game/prime/startup/prime_view/prime_view.tscn"
 const Field = preload("res://engine/ui/labeled_field/labeled_field.gd")
 const FieldScene = preload("res://engine/ui/labeled_field/labeled_field.tscn")
 const PartyScript = preload("res://game/menu/party/party.gd")
+const PartySummary = preload("res://game/menu/party/party_summary/party_summary.gd")
 const PartySummaryScene = preload("res://game/menu/party/party_summary/party_summary.tscn")
 const AtlasNumber = preload("res://engine/ui/atlas_number/atlas_number.gd")
 const MailGiftRow = preload("res://game/prime/pages/mail_view/mail_gift_row.gd")
@@ -208,7 +209,7 @@ func test_money_form_touch_digit_clear_and_send() -> void:
 	var context := _context()
 	progress.parameter.moneyBalance = 500
 	var mail: RefCounted = context.network_runtime.mail_runtime
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
@@ -418,7 +419,7 @@ func test_touch_digit_and_ball_are_activated_once() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	progress.monsters = [{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
@@ -458,7 +459,7 @@ func test_mail_windows_open_in_phases_and_ignore_input_until_stable() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	progress.monsters = [{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
@@ -661,7 +662,7 @@ func test_daily_money_gift_preserves_preview_and_can_return() -> void:
 func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
@@ -799,6 +800,70 @@ func test_inbox_rows_present_all_gift_types_and_sender() -> void:
 	assert_true(row._monster.visible)
 
 
+func test_mailbox_monster_row_aligns_left_group_and_centers_stats() -> void:
+	var rows := VBoxContainer.new()
+	rows.size = Vector2(189.0, 34.0)
+	add_child_autofree(rows)
+	var inbox_row: MailGiftRow = MailGiftRowScene.instantiate()
+	rows.add_child(inbox_row)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var summary: PartySummary = inbox_row._monster as PartySummary
+	var row_position: Vector2 = inbox_row.get_global_rect().position
+	assert_eq(summary.get_global_rect(),
+		Rect2(row_position + Vector2(1.0, 0.0), Vector2(120.0, 34.0)),
+		"精灵摘要由独立满行高容器布局")
+	assert_eq([
+		summary._icon.get_global_rect().position,
+		summary._nickname.get_global_rect().position,
+		summary._name.get_global_rect().position,
+	], [
+		row_position + Vector2(2.0, 2.0),
+		row_position + Vector2(33.0, 5.0),
+		row_position + Vector2(33.0, 19.0),
+	], "邮箱实例左侧图标和名称使用实排后的行内坐标")
+	var stats_center_y: float = summary._stats.get_global_rect().get_center().y
+	var stats_content_center_y: float = (summary._level.get_global_rect().position.y +
+		summary._brain.get_global_rect().end.y) / 2.0
+	assert_almost_eq(stats_content_center_y, stats_center_y, 0.01,
+		"邮箱实例的属性内容在属性列中垂直居中")
+
+
+func test_mail_recipient_display_groups_edits_and_keeps_canonical_id() -> void:
+	var context := _context()
+	var mail: RefCounted = context.network_runtime.mail_runtime
+	mail.page = Mail.Page.RECIPIENT
+	mail.kind = 1
+	mail.number_input.focus(true)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_digits(mail, context, "01212345678")
+	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	page.present(context._paint(0.0))
+	var full_input := str(page._mail_home_input_text.get("text"))
+	_dispatch(mail, context, NumberPad.Key.DELETE)
+	page.present(context._paint(0.0))
+	var partial_input := str(page._mail_home_input_text.get("text"))
+	_dispatch(mail, context, NumberPad.Key.DIGIT)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	_dispatch(mail, context, TouchCode.Key.OK)
+	assert_eq(mail.recipient, "01212345678", "删除与数字键盘光标操作只编辑原始数字")
+	mail.page = Mail.Page.FORM
+	page.present(context._paint(0.0))
+	var recipient_field: Field = page._mail_money_recipient_box as Field
+	var form_recipient := str(recipient_field._value.get("text"))
+	mail.page = Mail.Page.CONFIRM_SEND
+	mail.gift = {"kind": "money", "amount": 50}
+	var confirmation := str(context._paint(0.0).mail_prompt)
+	assert_eq([full_input, partial_input, form_recipient], [
+		"收件人编号: 012-1234-5678",
+		"收件人编号: 012-123-4567",
+		"012-1234-5678",
+	], "完整输入、删除后的部分输入及表单显示均按手机号分组")
+	assert_true("012-1234-5678" in confirmation, "确认提示也只格式化显示")
+
+
 func test_inbox_five_rows_scroll_and_confirmation_overlays_list() -> void:
 	var context := _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
@@ -807,7 +872,7 @@ func test_inbox_five_rows_scroll_and_confirmation_overlays_list() -> void:
 		mail.entries.append({"id": "%016x" % (index + 1), "from": "01212345678",
 			"gift": {"kind": "money", "amount": index + 1}})
 	mail.selected = 5
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)
@@ -851,7 +916,7 @@ func test_inbox_row_touch_selects_then_opens_confirmation() -> void:
 	for index in 2:
 		mail.entries.append({"id": "%016x" % (index + 1), "from": "01212345678",
 			"gift": {"kind": "money", "amount": index + 1}})
-	var view := PrimeView.instantiate()
+	var view = load(PRIME_VIEW_PATH).instantiate()
 	add_child_autofree(view)
 	assert_true(view.configure(AssetCatalog))
 	context.use_view(view)

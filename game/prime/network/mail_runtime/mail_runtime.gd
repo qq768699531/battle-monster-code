@@ -546,7 +546,8 @@ func paint(context: RefCounted, paint: Dictionary) -> void:
 			prompt = "收件箱（中键删除）"
 			if entries.is_empty():
 				prompt = "没有礼物"
-		Page.CONFIRM_SEND: prompt = "确认赠送 %s\n给 %s？" % [_gift_text(gift), recipient]
+		Page.CONFIRM_SEND: prompt = "确认赠送 %s\n给 %s？" % [
+			_gift_text(gift), IslandId.input_text(recipient)]
 		Page.CONFIRM_BALL: prompt = "赠送高品级精灵\n将消耗道具 7022 ×1，确定？"
 	var values := {"mail_page": page, "mail_input": input, "mail_cursor": cursor,
 		"mail_number_editing": number_input.state == NumericInput.State.EDITING,
