@@ -1,9 +1,9 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 本地服务客户端：每个请求必须有且只有一次回包（Web 上浏览器把请求挂住时，
+## 服务客户端：每个请求必须有且只有一次回包（Web 上浏览器把请求挂住时，
 ## 没有看门狗会让网络页的 `network_request_pending` 永远不落）。
 
-const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Client = preload("res://game/field/network/service_client/service_client.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Entry = preload("res://game/prime/entry/entry.gd")
@@ -126,6 +126,26 @@ func test_service_config_loads_resource_and_rejects_bad_values() -> void:
 	assert_eq(ResourceSaver.save(config, path), OK)
 	assert_false(Client.load_service_config(path, "").ok)
 	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
+func test_service_config_default_preserves_overrides() -> void:
+	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
+	var default_path := Entry.DEFAULT_SERVICE_CONFIG_PATH
+	assert_eq(Client.load_service_config(path, "", default_path).url,
+		"https://api-bm.vorga.cn/api/v1")
+	assert_eq(Client.load_service_config(path, "9000", default_path).url,
+		"http://127.0.0.1:9000/api/v1")
+	var config := Resource.new()
+	config.set_meta("service_url", "https://custom.example/api/v1")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_eq(Client.load_service_config(path, "9000", default_path).url,
+		"https://custom.example/api/v1")
+	config.set_meta("service_url", "")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_eq(Client.load_service_config(path, "9000", default_path).url,
+		"http://127.0.0.1:9000/api/v1")
+	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+	assert_false(Client.load_service_config(path, "", path).ok)
 
 
 class UnwritableStore extends RefCounted:

@@ -1,6 +1,6 @@
 extends "res://tests/unit/gut_case.gd"
 
-const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Client = preload("res://game/field/network/service_client/service_client.gd")
 
 
 func test_transaction_identifier_is_sent_on_delete() -> void:

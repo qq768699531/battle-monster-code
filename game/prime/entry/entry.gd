@@ -16,10 +16,11 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
-const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
-## 服务与游戏独立启动；发布地址由不纳入版本控制的资源预设指定。
+const ServiceClient = preload("res://game/field/network/service_client/service_client.gd")
+## 服务与游戏独立启动；发布者配置优先，其次为本地端口或游戏默认地址。
 const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
 const SERVICE_CONFIG_PATH := "res://server-config.tres"
+const DEFAULT_SERVICE_CONFIG_PATH := "res://game/prime/entry/default_service_config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
@@ -198,8 +199,9 @@ func _ready() -> void:
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
 	var port_text := OS.get_environment(LOCAL_SERVICE_PORT_ENV).strip_edges()
-	var service_config := LocalServiceClient.load_service_config(SERVICE_CONFIG_PATH, port_text)
-	_local_service_client = LocalServiceClient.new()
+	var service_config := ServiceClient.load_service_config(
+		SERVICE_CONFIG_PATH, port_text, DEFAULT_SERVICE_CONFIG_PATH)
+	_local_service_client = ServiceClient.new()
 	if service_config.ok:
 		_local_service_client.base_url = service_config.url
 		_local_service_client.trusted_ca = service_config.get("trusted_ca")

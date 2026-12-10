@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Entry = preload("res://game/prime/entry/entry.gd")
-const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Client = preload("res://game/field/network/service_client/service_client.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Journal = preload("res://game/save/battle_transaction/battle_transaction.gd")

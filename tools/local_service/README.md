@@ -10,7 +10,7 @@ Start the service separately from the game, from the repository root in PowerShe
 python tools\local_service\local_server.py
 ```
 
-The default endpoint is `http://127.0.0.1:8765/api/v1`. The Godot Prime
+The game's default endpoint is `https://api-bm.vorga.cn/api/v1`. The Godot Prime
 Network page retains the native notice, occupied-save selection with OK/BACK footers, waiting
 dialog, and server-time synchronization before opening the four native online
 entries. The game only connects to the service; it never starts or stops the
@@ -27,13 +27,21 @@ The publisher selects the endpoint before export in the ignored file
 metadata/service_url = "https://game.example.com/api/v1"
 ```
 
-An empty URL or absent file selects the local default. Remote URLs require HTTPS;
-HTTP is accepted only for `localhost` and `127.0.0.1`. With an empty URL,
-`BATTLEMONSTER_LOCAL_SERVICE_PORT` can select a different local port. Godot's
+An explicit configuration takes priority, including an empty URL, which selects
+the local default `http://127.0.0.1:8765/api/v1`. Without that file the game
+uses its bundled production endpoint; setting `BATTLEMONSTER_LOCAL_SERVICE_PORT`
+instead selects the local service at that port. With an empty configured URL,
+the same variable can select a different local port. Remote URLs require HTTPS;
+HTTP is accepted only for `localhost` and `127.0.0.1`. Godot's
 `all_resources` export includes the `.tres`; ensure the export preset does not
 exclude it, and verify the exported pack after changing it. The file is not
 committed, but the address and certificate are visible to anyone with the build:
 do not place secrets in it.
+
+The editor reads this configuration on startup. Native builds embed it: rebuild
+and redistribute the EXE or APK after changing either the bundled default or
+publisher configuration; existing installed builds cannot pick up this change
+automatically. On Android, localhost refers to the device itself.
 
 For a private/self-signed certificate, the publisher may additionally set
 `metadata/trusted_certificate` to its PEM text (with line breaks encoded as
@@ -258,7 +266,7 @@ Run the API and Godot client tests with:
 
 ```powershell
 python -m unittest discover -s tools\local_service -p "test_*.py" -v
-.\tests\run_tests.ps1 -Tests test_local_service_client
+.\tests\run_tests.ps1 -Tests test_service_client
 ```
 
 For the battle transport integration test, start an isolated disposable service,

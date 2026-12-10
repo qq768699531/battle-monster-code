@@ -1,4 +1,4 @@
-class_name LocalServiceClient
+class_name ServiceClient
 extends Node
 ## 兼容服务的 HTTP 客户端；远程服务必须使用 HTTPS，不代表原版在线协议。
 ## busy_changed 覆盖所有在途请求；回包交给宿主后才更新，认证／重试接续请求不会闪收提示框。
@@ -21,11 +21,15 @@ var _requests: Dictionary = {}
 var _busy := false
 
 
-static func load_service_config(path: String, local_port: String) -> Dictionary:
+static func load_service_config(path: String, local_port: String, default_path: String = "") -> Dictionary:
 	if not ResourceLoader.exists(path):
 		if FileAccess.file_exists(path):
 			return {"ok": false, "error": "无法读取服务器配置。"}
-		return configured_base_url("", local_port)
+		if not local_port.is_empty() or default_path.is_empty():
+			return configured_base_url("", local_port)
+		if not ResourceLoader.exists(default_path):
+			return {"ok": false, "error": "无法读取默认服务器配置。"}
+		path = default_path
 	var config := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if config == null or not config.has_meta("service_url") or \
 			not config.get_meta("service_url") is String:

@@ -54,5 +54,5 @@
 ## 三、连带修掉的问题
 
 - `prime/entry.gd`：本地服务脚本路径改为仓库内 `tools/local_service/local_server.py`；
-  `test_local_service_autostart`、`test_local_service_client` 由失败转为通过（回环服务真正可用了）。
+  `test_local_service_autostart`、`test_service_client` 由失败转为通过（回环服务真正可用了）。
 - `tools/` 带 `.gdignore`，Godot 不扫描该目录的 `.py`。
