@@ -2029,6 +2029,30 @@ func test_manual_walk_and_run_use_scene_speeds() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_interaction_preserves_scripted_npc_pose_and_direction() -> void:
+	var field := _actor_timing_scene(9999, 148, Vector2i(8, 9))
+	var hero := field.story._actor(0)
+	var npc := field.story._actor(46)
+	hero.lastDirection = FieldAction.Facing.RIGHT
+	npc.action = 104
+	npc.direction = FieldAction.Facing.UP | FieldAction.Facing.RIGHT
+	npc.lastDirection = FieldAction.Facing.UP
+	npc.animationEndMode = Story.AnimationEndMode.HOLD_LAST_FRAME
+	var pose := npc.duplicate(true)
+	for _interaction in range(3):
+		assert_true(field.interact_npc())
+		assert_true(field.dialogue.get("ordinary", false))
+		field.dialogue = {}
+	assert_eq(npc.action, pose.action, "特殊姿态不能因交互变成站立")
+	assert_eq(npc.direction, pose.direction, "特殊姿态不能强制转向玩家")
+	assert_eq(npc.get("animationEndMode"), pose.animationEndMode, "保留剧情动作的结束方式")
+	npc.action = FieldActorState.Action.IDLE
+	field._prepare_npc_interaction(npc, hero)
+	assert_eq(npc.lastDirection, FieldAction.Facing.LEFT, "剧情回待机后恢复普通交互朝向")
+	field.queue_free()
+	await get_tree().process_frame
+
+
 func test_interaction_stops_wandering_npc_and_faces_hero() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60

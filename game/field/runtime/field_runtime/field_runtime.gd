@@ -440,6 +440,7 @@ func _ready() -> void:
 	_actors.connect("motion_blocked", _on_actor_motion_blocked)
 	_story_performance_host.actor_visibility_changed.connect(_on_story_actor_visibility_changed)
 	_story_performance_host.fade_changed.connect(_on_story_fade_changed)
+	_story_performance_host.screen_covered.connect(_on_story_screen_covered)
 	_story_performance_host.cover_changed.connect(_on_story_cover_changed)
 	_story_performance_host.shake_changed.connect(_on_story_shake_changed)
 	_story_performance_host.segment_finished.connect(_on_story_segment_finished)
@@ -1322,6 +1323,13 @@ func _on_story_fade_changed(_effect_id: int, color: int, alpha: float) -> void:
 	_set_fade_state(color, alpha)
 
 
+func _on_story_screen_covered(_effect_id: int, color: int) -> void:
+	_set_fade_state(color, 1.0)
+	# Blackout-dependent actor hiding belongs to the actual covered frame, not completion.
+	if color == BLACK_RGB:
+		_mark_event_screen_black()
+
+
 func _on_story_cover_changed(_effect_id: int, color: int, enabled: bool) -> void:
 	_set_cover_state(color, enabled)
 
@@ -1354,6 +1362,7 @@ func _on_story_segment_finished(effect_id: int) -> void:
 		return
 	if not _drain_effects():
 		return
+	_story_performance_host.release_completed_cover(effect_id)
 	_refresh()
 
 
@@ -1716,7 +1725,10 @@ func _look_at(hero: Dictionary, target: Dictionary) -> void:
 	_sync_actors()
 
 
+## 原版交互只打开对话；特殊动作按原有末帧规则持续，不套用普通游走 NPC 的转向与待机。
 func _prepare_npc_interaction(actor: Dictionary, hero: Dictionary) -> void:
+	if int(actor.action) >= FieldAction.NPC_SCRIPTED_ACTION_BASE:
+		return
 	var state: Dictionary = _npc_idle.get(int(actor.id), {})
 	if state.has("motion_id"):
 		_cancel_field_motion(int(state.motion_id))

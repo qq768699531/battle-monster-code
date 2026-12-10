@@ -171,6 +171,28 @@ func test_dialogue_hides_nearby_name_plate_without_losing_facing_state() -> void
 	assert_true(field.snapshot()[1].emotion.has("name_plate"), "对话关闭后仍在范围内立即恢复")
 
 
+func test_story_prompt_stays_hidden_while_name_animation_advances() -> void:
+	var scene: PackedScene = load("res://game/field/actors/emotion/emotion.tscn")
+	var emotion: Node2D = scene.instantiate()
+	add_child_autofree(emotion)
+	var actor := {"id": 6, "emotion": null}
+	emotion.present(actor, false, fail_test, true, "NPC")
+	emotion.advance(0.3)
+	assert_true(emotion.drawing().has("name_plate"))
+	emotion.present(actor, false, fail_test, true, "NPC", 0, false, true)
+	emotion.advance(0.05)
+	assert_false(emotion.drawing().has("name_plate"), "剧情开始立即隐藏已有提示")
+	emotion.present(actor, false, fail_test, false, "NPC", 0, false, true)
+	emotion.advance(0.05)
+	assert_false(emotion.drawing().has("name_plate"), "剧情内离开时收起动画不能恢复提示")
+	emotion.present(actor, false, fail_test, true, "NPC", 0, false, true)
+	emotion.advance(0.05)
+	assert_false(emotion.drawing().has("name_plate"), "剧情内重新靠近时展开动画不能恢复提示")
+	emotion.present(actor, false, fail_test, true, "NPC")
+	emotion.advance(0.3)
+	assert_true(emotion.drawing().has("name_plate"), "剧情结束后正常恢复提示")
+
+
 func test_common_motion_reaches_target_without_visible_jump() -> void:
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
@@ -439,6 +461,37 @@ func test_one_shot_actions_do_not_repeat() -> void:
 		"RESTART 模式不查回调，直接重播")
 	assert_true(not FieldActors.animation_repeats(0, Story.AnimationEndMode.HOLD_LAST_FRAME),
 		"HOLD_LAST_FRAME 停末帧")
+
+
+func test_replaced_npc_action_cancels_pending_removal() -> void:
+	var field := FieldActors.new()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var actor := {"id": 6, "x": 10.0, "y": 10.0, "action": 115, "direction": 32}
+	var bindings := _npc_bindings()
+	var removed: Array[int] = []
+	field.actor_removed.connect(func(id: int) -> void: removed.append(id))
+	field.sync([actor], bindings)
+	field._on_body_animation_finished(6)
+	actor.action = 0
+	field.sync([actor], bindings)
+	field.advance(0.0, false)
+	assert_true(removed.is_empty(), "旧退场动作的延迟回调不能移除已切换动作的演员")
+	actor.action = 115
+	field.sync([actor], bindings)
+	field._on_body_animation_finished(6)
+	actor.animationRevision = 1
+	field.sync([actor], bindings)
+	field.advance(0.0, false)
+	assert_true(removed.is_empty(), "相同退场动作重新播放也必须撤销旧回调")
+	field._on_body_animation_finished(6)
+	field.remove(6)
+	field.sync([actor], bindings)
+	field.advance(0.0, false)
+	assert_true(removed.is_empty(), "旧对象的延迟回调不能移除同编号的新对象")
+	field._on_body_animation_finished(6)
+	field.advance(0.0, false)
+	assert_eq(removed, [6], "未被替换的退场动作仍正常移除演员")
 
 
 func test_npc_animation_behavior_follows_content_binding() -> void:

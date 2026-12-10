@@ -79,6 +79,7 @@ func _op_jump(p: Array) -> bool:
 	return _story._events._jump_event(p[0])
 
 
+## 淡至不透明后保持遮盖，后续摆位/移除在遮盖下执行，直到揭幕指令；不能在片段结束时先清空。
 ## 0x02 `Op.FADE`：选择场景时间轴；方向与填充色都由 `p[0]` 决定（2／4 白色，其余黑色）。
 func _op_fade(p: Array) -> bool:
 	if p[0] < 0 or p[0] > 5:
@@ -86,14 +87,17 @@ func _op_fade(p: Array) -> bool:
 		return false
 	var animation: StringName = &"fade_zero"
 	var start_alpha := 0.0
+	var final_alpha := 0.0
 	if p[0] in [1, 2]:
 		animation = &"fade_in"
+		final_alpha = 1.0
 	elif p[0] in [3, 4]:
 		animation = &"fade_out"
 		start_alpha = 1.0
 	elif p[0] == 5:
 		animation = &"fade_hold"
 		start_alpha = 1.0
+		final_alpha = 1.0
 	var color := 0
 	if p[0] in [2, 4]:
 		color = 0xffffff
@@ -101,7 +105,7 @@ func _op_fade(p: Array) -> bool:
 		"kind": "fade",
 		"color": color,
 		"start_alpha": start_alpha,
-		"final_alpha": 0.0,
+		"final_alpha": final_alpha,
 	})
 	return true
 
@@ -367,6 +371,7 @@ func _op_actor_animation(p: Array) -> bool:
 		return false
 	actor["action"] = SCRIPTED_ANIMATION_FIRST + p[1]
 	actor["animationEndMode"] = p[2]
+	actor["animationRevision"] = int(actor.get("animationRevision", 0)) + 1
 	_story._actor_pool._actors()
 	return true
 

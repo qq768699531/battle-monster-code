@@ -46,6 +46,7 @@ func test_fade_modes_bind_named_scene_tracks_and_cleanup_state() -> void:
 	var animations: Array[StringName] = [&"fade_zero", &"fade_in", &"fade_in",
 		&"fade_out", &"fade_out", &"fade_hold"]
 	var start_alphas := [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+	var final_alphas := [0.0, 1.0, 1.0, 0.0, 0.0, 1.0]
 	for mode in range(6):
 		assert_true(instructions._op_fade([mode]))
 		assert_eq(story._events.animation, animations[mode])
@@ -56,7 +57,7 @@ func test_fade_modes_bind_named_scene_tracks_and_cleanup_state() -> void:
 			"kind": "fade",
 			"color": expected_color,
 			"start_alpha": start_alphas[mode],
-			"final_alpha": 0.0,
+			"final_alpha": final_alphas[mode],
 		})
 	assert_false(instructions._op_fade([-1]))
 	assert_push_error("未确认淡入淡出模式")

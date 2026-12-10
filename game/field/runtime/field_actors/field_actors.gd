@@ -640,14 +640,22 @@ func _sync_actor_view(view: Dictionary, actor: Dictionary, bindings: Array) -> v
 	var next := 0
 	if id > 0 and id < 1000 and end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
 		next = npc_next_action(npc_binding, int(actor.get("action", 0)))
-	var request := [art, actor.get("action", 0), end_mode, next]
+	var revision := int(actor.get("animationRevision", 0))
+	var request := [art, actor.get("action", 0), end_mode, next, revision]
 	if view.get("body_request") != request:
+		# 末帧回调延迟到下一次对象推进；中途换动作后旧回调不再拥有这个演员。
+		_pending_next.erase(id)
+		var replay_requested: bool = view.has("body_request") and \
+			int(view.body_request[4]) != revision
 		var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
 			and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
 		view["body_request"] = request
 		view["next_action"] = next
 		view["body"] = view.body_node.present(art, animation_repeats(next, end_mode),
 			_limit, preserve_phase)
+		if replay_requested and not view.body.is_empty():
+			view.body_node.replay()
+			view.body.frame = view.body_node.frame_index()
 		if art.is_empty():
 			_limit("NPC %d has no confirmed artwork binding." % id)
 	_sync_emotion(view)
@@ -1023,6 +1031,7 @@ func clear_emotions() -> void:
 
 
 func remove(actor_id: int) -> void:
+	_pending_next.erase(actor_id)
 	if not _actors.has(actor_id):
 		return
 	var group: FieldActor = _actors[actor_id]["group"]

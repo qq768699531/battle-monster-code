@@ -25,7 +25,8 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 @onready var _scripted: Node2D = $Scripted
 @onready var _quest: Node2D = $Quest
 @onready var _animation: AnimationPlayer = $AnimationPlayer
-@onready var _name_plate: Control = $NamePlate
+@onready var _name_gate: Node2D = $NameGate
+@onready var _name_plate: Control = $NameGate/NamePlate
 var _request: Variant = null
 var _quest_action := -1
 var _actor: Dictionary = {}
@@ -79,11 +80,8 @@ func present(actor: Dictionary, speaking: bool, report: Callable, facing := fals
 	_name_text = name_text
 	_npc_code = npc_code
 	var explicit := actor.get("emotion") != null
-	# 原生只门控绘制，不改变名字条相位；对话关闭时原有面向对象可立即恢复。
-	var name_alpha := 1.0
-	if dialogue_open or story_active:
-		name_alpha = 0.0
-	_name_plate.modulate.a = name_alpha
+	# 显示门独立于名字条动画的透明度轨道，动画推进不能重新打开剧情提示。
+	_name_gate.visible = not dialogue_open and not story_active
 	_set_name_wanted(facing and not explicit and \
 		(not name_text.is_empty() or npc_code in [1, 2, 3, 4, 5, 6]))
 	_present_layers(actor, speaking, explicit, report)
@@ -226,6 +224,6 @@ func drawing() -> Dictionary:
 	if _quest.visible:
 		return {"path": "obj/f_emoticon", "action": _quest_action,
 			"frames": _quest.frame_count(_quest_action), "frame": _quest.frame_index()}
-	if _name_plate.visible and _name_plate.modulate.a > 0.0:
+	if _name_gate.visible and _name_plate.visible and _name_plate.modulate.a > 0.0:
 		return {"name_plate": true}
 	return {}
