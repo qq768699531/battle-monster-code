@@ -143,16 +143,17 @@ func test_command_retreat_is_driven_by_scene_animation() -> void:
 	actions.bind_retreat(targets, 3)
 	var player: AnimationPlayer = actions.fade_player
 	player.advance(STEP * 0.5)
-	assert_eq(field.actor_shift(3).x, 0.0)
+	assert_almost_eq(field.actor_shift(3).x, 0.5, 0.001)
+	assert_almost_eq(field.actor_shift(4).x, 2.5, 0.001)
 	player.advance(STEP * 0.6)
 	var poses: Array[Dictionary] = [{}, {}, {}, {}, {}, {}]
 	field.present_motion(poses, 3, 5.0, {}, {}, -1, {})
-	assert_eq(field.actor_shift(3).x, 1.0, "场景轨道直接控制行动者")
-	assert_eq(field.actor_shift(4).x, 5.0, "同伴按场景轨道后退")
+	assert_almost_eq(field.actor_shift(3).x, 1.1, 0.001, "场景轨道直接控制行动者")
+	assert_almost_eq(field.actor_shift(4).x, 5.5, 0.001, "同伴按场景轨道后退")
 	assert_eq(field.actor_shift(0).x, 0.0, "敌方不参与")
 	player.pause()
 	await get_tree().process_frame
-	assert_eq(field.actor_shift(4).x, 5.0, "暂停同一个播放器即暂停平移")
+	assert_almost_eq(field.actor_shift(4).x, 5.5, 0.001, "暂停同一个播放器即暂停平移")
 	player.play()
 	player.advance(STEP * 5)
 	assert_eq(field.actor_shift(3).x, 5.0)
@@ -183,11 +184,14 @@ func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:
 	wheel.advance(STEP * 2.1)
 	actions.fade_player.advance(STEP * 2.1)
 	view._process(0.0)
-	assert_eq(field.actor_shift(3).x, 2.0)
-	assert_eq(field.actor_shift(4).x, 10.0, "画面刷新不能覆盖场景动画")
+	assert_almost_eq(field.actor_shift(3).x, 2.1, 0.001)
+	assert_almost_eq(field.actor_shift(4).x, 10.5, 0.001, "画面刷新不能覆盖场景动画")
 	assert_eq(field.actor_shift(0).x, 0.0, "敌方不参与友方后退")
 	view._clear_buttons()
 	assert_false(actions.fade_player.is_playing(), "关闭指令窗中断后退")
+	view._process(0.0)
+	assert_almost_eq(field.actor_shift(3).x, 2.1, 0.001, "中断后保留行动者实际位置")
+	assert_almost_eq(field.actor_shift(4).x, 10.5, 0.001, "中断后保留同伴实际位置")
 
 
 func test_action_motion_keeps_native_frames() -> void:
