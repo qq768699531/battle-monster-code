@@ -210,25 +210,12 @@ func _key_confirm(key: String) -> bool:
 
 ## 子状态 2：−1／−2 换页（×6）、−3／−4 单格、−5 选中／取消、−16 回子状态 1。
 func _key_stone(key: String) -> bool:
-	var span := _item_span()
-	match key:
-		"ArrowLeft":
-			return _move_item(-1, span)
-		"ArrowRight":
-			return _move_item(1, span)
-		"ArrowUp":
-			return _move_item(-MONSTER_COLUMNS, span)
-		"ArrowDown":
-			return _move_item(MONSTER_COLUMNS, span)
-		"Enter", "Space":
-			_toggle_stone()
-			return true
-		"Escape", "Backspace":
-			sub_state = Phase.CONFIRM
-			_refresh()
-			return true
-		_:
-			return false
+	return _handle_material_key(key, Callable(self, "_toggle_stone"),
+		Callable(self, "_return_to_confirm"))
+
+
+func _return_to_confirm() -> void:
+	sub_state = Phase.CONFIRM
 
 
 ## 精灵表按 6 列分页；右例滚动条用同一页号。

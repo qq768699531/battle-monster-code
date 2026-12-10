@@ -200,7 +200,7 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	menu.press("Enter")
 	menu.press("Enter")
 	assert_eq(progress.inventory["7008"], 1, "只丢弃选定的两个道具")
-	page._accept(1)
+	page.decided.emit(1)
 	assert_eq(progress.inventory["7008"], 1, "关窗期间重复确认不会再次丢弃")
 	var selected_index: int = menu.selected_item_index
 	var other_index := 0
@@ -215,7 +215,7 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	await wait_seconds(0.5)
 	assert_false(menu.item_discard_open, "关窗动画结束后退出丢弃状态")
 	assert_false(menu.item_actions_open, "不会返回连续丢弃动作菜单")
-	page._accept(1)
+	page.decided.emit(1)
 	assert_eq(progress.inventory["7008"], 1, "退出后不能再次丢弃")
 
 

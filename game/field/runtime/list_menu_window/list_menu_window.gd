@@ -3,9 +3,9 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ## `Game_Menu_List_Draw` 那一族竖排卡片菜单的共用部分：公会列表（`Field_Guild_List`，状态 6）、
 ## 精灵管理所（`Game_Monster_List`，状态 21）、商店列表（`Field_Item_List`，状态 12）。
 ##
-## 三页的原生绘制与按键都是同一套：`mPaint` → `Game_Menu_List_Draw` 逐行画 118×20 的框，
-## 未选中框与字同色、选中框换成亮色而字写白；`mKeyPressed` 的 −1／−2 循环移游标、−5 按游标分派。
-## 差在行表来源、行数与确认后去哪一页——这些由子页的 `row_messages()`／`_confirm()` 决定。
+## 三页的原生绘制都是同一套：`mPaint` → `Game_Menu_List_Draw` 逐行画 118×20 的框，
+## 未选中框与字同色、选中框换成亮色而字写白。公会／商店共用标准上下移动与确认键；
+## 怪物管理所保留自己的方向键和无开合锁行为。行表来源、行数与确认落点由子页决定。
 
 ## `JC_grpSetRGB(0x196485)`：未选中框与字色，也是 `Menu_Item_DrawList` 的外框色。
 const BORDER := Color("#196485")
@@ -43,6 +43,23 @@ func _confirm() -> void:
 ## `Game_Monster_List` 的 `mRun` 是空壳、没有开合锁定，那一页覆盖成只看关页标志。
 func _accepts_input() -> bool:
 	return not _closing and not window.is_transitioning()
+
+
+func handle_key(key: String) -> bool:
+	if not _accepts_input():
+		return true
+	match key:
+		"ArrowUp":
+			_move(-1)
+		"ArrowDown":
+			_move(1)
+		"Enter", "Space":
+			_confirm()
+		"Escape", "Backspace":
+			close()
+		_:
+			return false
+	return true
 
 
 func _card(index: int) -> Button:

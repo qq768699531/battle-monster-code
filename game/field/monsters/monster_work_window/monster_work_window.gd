@@ -5,7 +5,7 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ##
 ## 两页的原生 init 都是「`Game_Monster_SetList` 建 6 格精灵表 → `_SetJewel`／`GetJewel` 建 6 格
 ## 道具表」，绘制都是 `Game_Monster_DrawList` + `Game_Monster_DrawInfo1`，读数都取包裹与
-## `ParamData.money_balance`。所以列表格、道具格、包裹与金额读数放这里；子状态机、成功率与
+## `ParamData.money_balance`。所以列表格、道具格键位、包裹与金额读数放这里；子状态机、成功率与
 ## 结算仍留在各自页面（原生 `Game_Monster_Mix_Proc` 与 `Game_Monster_Enchant_Proc` 完全不同）。
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -205,6 +205,29 @@ func _item_span() -> int:
 func _move_item(step: int, _span: int) -> bool:
 	%Items/Grid.move_step(step)
 	return true
+
+
+## 两页共用材料格的键位；选择动作与返回确认状态由各自页面提供。
+func _handle_material_key(key: String, select_action: Callable, back_action: Callable) -> bool:
+	var span := _item_span()
+	match key:
+		"ArrowLeft":
+			return _move_item(-1, span)
+		"ArrowRight":
+			return _move_item(1, span)
+		"ArrowUp":
+			return _move_item(-MONSTER_COLUMNS, span)
+		"ArrowDown":
+			return _move_item(MONSTER_COLUMNS, span)
+		"Enter", "Space":
+			select_action.call()
+			return true
+		"Escape", "Backspace":
+			back_action.call()
+			_refresh()
+			return true
+		_:
+			return false
 
 
 ## 子类实现：按当前游标重画（两页的格阵与角标不同，基类只留这一个钩子）。

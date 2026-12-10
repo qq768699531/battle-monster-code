@@ -95,6 +95,7 @@ var item_discard_item: Dictionary = {}
 var item_discard_count := 1
 var item_discard_step := 0
 var selected_item_discard := 1
+var _item_discard_decision_pending := false
 var selected_party_member_index := 0
 var party_navigation_open := false
 var party_actions_open := false
@@ -177,6 +178,14 @@ func _ready() -> void:
 		push_error(_status_attribute_error)
 	_pages.world_map.close_requested.connect(_close_world_map)
 	_pages.status_confirmation.chosen.connect(_resolve_status_confirmation)
+	_pages.item_discard.decided.connect(_on_item_discard_decided)
+	_pages.item_discard.cancelled.connect(_on_item_discard_cancelled)
+	_pages.item_discard.quantity_changed.connect(_on_item_discard_quantity_changed)
+	_pages.item_discard.selection_changed.connect(_on_item_discard_selection_changed)
+	_pages.item_discard.transition_finished.connect(_on_item_discard_transition_finished)
+	_pages.party_discard.decided.connect(_on_party_discard_decided)
+	_pages.party_discard.cancelled.connect(_on_party_discard_cancelled)
+	_pages.party_discard.selection_changed.connect(_on_party_discard_selection_changed)
 	if not _native_ui_error.is_empty():
 		push_error(_native_ui_error)
 		notice = _native_ui_error
@@ -472,6 +481,40 @@ func open_party_discard() -> void:
 		notice = ""
 	_render_content()
 	_pages.party_discard.window.open_window()
+
+
+func _on_party_discard_decided(_count: int) -> void:
+	if not party_discard_open:
+		return
+	var members: Array = story_progress.monsters
+	var index: int = party_discard_index
+	if index < 0 or index >= members.size() or members[index] != party_discard_target:
+		notice = "所选成员已变化，未丢弃；请取消后重新选择。"
+	else:
+		var result: Dictionary = Menu.discard_party_member(story_progress, index)
+		if not result.ok:
+			notice = str(result.error)
+		else:
+			notice = ""
+			progress_changed.emit(story_progress.duplicate(true))
+	party_discard_open = false
+	party_discard_index = -1
+	party_discard_target = {}
+	selected_party_discard = 1
+	_render_content()
+
+
+func _on_party_discard_cancelled() -> void:
+	party_discard_open = false
+	party_discard_index = -1
+	party_discard_target = {}
+	selected_party_discard = 1
+	notice = ""
+	_render_content()
+
+
+func _on_party_discard_selection_changed(_step: int, selection: int) -> void:
+	selected_party_discard = selection
 
 
 func open_party_equipment() -> void:
@@ -886,6 +929,7 @@ func open_item_discard() -> bool:
 	else:
 		item_discard_count = maxi(1, int(item.get("quantity", 1)))
 	selected_item_discard = 1
+	_item_discard_decision_pending = false
 	item_discard_open = true
 	notice = ""
 	_render_content()
@@ -907,6 +951,47 @@ func discard_selected_item() -> bool:
 	progress_changed.emit(story_progress.duplicate(true))
 	_render_content()
 	return true
+
+
+func _on_item_discard_decided(count: int) -> void:
+	if not item_discard_open or _item_discard_decision_pending:
+		return
+	_item_discard_decision_pending = true
+	item_discard_count = count
+	selected_item_discard = _pages.item_discard.selected
+	if selected_item_discard == 0:
+		discard_selected_item()
+	else:
+		item_discard_open = false
+		item_discard_step = 0
+		_render_content()
+
+
+func _on_item_discard_cancelled() -> void:
+	_reset_item_discard_after_close()
+
+
+func _on_item_discard_quantity_changed(quantity: int) -> void:
+	item_discard_count = quantity
+
+
+func _on_item_discard_selection_changed(next_step: int, next_selection: int) -> void:
+	item_discard_step = next_step
+	selected_item_discard = next_selection
+
+
+func _on_item_discard_transition_finished(opened: bool) -> void:
+	if opened or not _item_discard_decision_pending:
+		return
+	_item_discard_decision_pending = false
+	_reset_item_discard_after_close()
+
+
+func _reset_item_discard_after_close() -> void:
+	item_discard_open = false
+	item_discard_step = 0
+	selected_item_discard = 1
+	_render_content()
 
 
 ## 与道具操作一样交宿主重放、提交；只改菜单副本会让 NPC 仍认为任务正在进行。

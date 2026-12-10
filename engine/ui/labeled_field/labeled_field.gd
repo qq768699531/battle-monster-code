@@ -1,6 +1,8 @@
 extends Control
 ## 带标题块的原生字段。类型描述页面可执行的操作，业务输入和选择由宿主处理。
 
+const ContentMount = preload("res://engine/ui/content_mount/content_mount.gd")
+
 enum ContentType { DISPLAY, RECIPIENT_ID, MONEY, MONSTER_SELECTION, ITEM_SELECTION }
 
 @export var caption := ""
@@ -29,16 +31,5 @@ func present(value: String, selected: bool, editing := false) -> void:
 func set_content(content: Control) -> void:
 	if content == _mounted_content:
 		return
-	if is_instance_valid(_mounted_content):
-		if _mounted_content.get_parent() == _content:
-			_content.remove_child(_mounted_content)
-		else:
-			_mounted_content.hide()
-	_mounted_content = content
+	_mounted_content = ContentMount.replace_content(_content, _mounted_content, content)
 	_value.visible = content == null
-	if content != null:
-		if content.get_parent() == null:
-			_content.add_child(content)
-			content.position = Vector2.ZERO
-		else:
-			content.global_position = _content.global_position

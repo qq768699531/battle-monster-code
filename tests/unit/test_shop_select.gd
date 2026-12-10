@@ -72,6 +72,34 @@ func test_choice_click_moves_cursor_then_confirms() -> void:
 	assert_eq(cancelled[0], 1, "光标已在「否」上，第二次点才真正取消")
 
 
+func test_item_select_emits_state_and_close_events() -> void:
+	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
+	var window: Control = page.get_node("Window")
+	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
+	var states: Array[Vector2i] = []
+	var quantities: Array[int] = []
+	var transitions: Array[bool] = []
+	var outcomes: Array[String] = []
+	page.selection_changed.connect(func(step: int, selected: int) -> void:
+		states.append(Vector2i(step, selected)))
+	page.quantity_changed.connect(func(quantity: int) -> void: quantities.append(quantity))
+	page.cancelled.connect(func() -> void: outcomes.append("cancelled"))
+	page.transition_finished.connect(func(opened: bool) -> void:
+		transitions.append(opened)
+		if not opened:
+			outcomes.append("closed"))
+	page.handle_key("ArrowRight")
+	page.handle_key("ArrowDown")
+	page.handle_key("ArrowRight")
+	assert_eq(states, [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+		"数量、阶段与选择变化通过类型化信号上报")
+	assert_eq(quantities, [2], "数量变化通过专用信号上报")
+	page.handle_key("Enter")
+	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
+	assert_eq(transitions, [false], "收窗结束后发出关闭事件")
+	assert_eq(outcomes, ["cancelled", "closed"], "取消事件先于收窗完成事件")
+
+
 ## 第一次点「是」同样只移光标；第二次点才按当前数量确认。
 func test_choice_yes_needs_two_clicks() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)

@@ -1,5 +1,6 @@
 extends "res://game/menu/item/item_select/item_select.gd"
 ## PARTY 丢弃确认：直接复用通用物品数量／确认框，不再自己画一套窗口。
+## 业务状态由 MenuView 订阅 ItemSelect 信号处理；本页面只呈现目标成员。
 
 var host: Control
 var _was_open := false
@@ -29,37 +30,3 @@ func render() -> void:
 
 func confirm() -> void:
 	_confirm()
-
-
-func _step_changed() -> void:
-	host.selected_party_discard = selected
-
-
-func _accept(_count: int) -> void:
-	var members: Array = host.story_progress.monsters
-	var index: int = host.party_discard_index
-	if index < 0 or index >= members.size() or members[index] != host.party_discard_target:
-		host.notice = "所选成员已变化，未丢弃；请取消后重新选择。"
-	else:
-		var result: Dictionary = host.Menu.discard_party_member(host.story_progress, index)
-		if not result.ok:
-			host.notice = str(result.error)
-		else:
-			host.notice = ""
-			host.progress_changed.emit(host.story_progress.duplicate(true))
-	host.party_discard_open = false
-	host.party_discard_index = -1
-	host.party_discard_target = {}
-	host.selected_party_discard = 1
-	_was_open = false
-	host._render_content()
-
-
-func _cancel() -> void:
-	host.party_discard_open = false
-	host.party_discard_index = -1
-	host.party_discard_target = {}
-	host.selected_party_discard = 1
-	host.notice = ""
-	_was_open = false
-	host._render_content()
