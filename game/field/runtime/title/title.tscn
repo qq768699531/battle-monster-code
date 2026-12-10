@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://game/prime/startup/loading/loading.webp" id="Sheet_loading"]
+[ext_resource type="Texture2D" path="res://game/field/runtime/title/transition_word.webp" id="Transition_word"]
 
 [sub_resource type="AtlasTexture" id="Tex_Frame000"]
 atlas = ExtResource("Sheet_loading")
@@ -17,18 +18,6 @@ region = Rect2(308, 0, 1, 1)
 [sub_resource type="AtlasTexture" id="Tex_Frame003"]
 atlas = ExtResource("Sheet_loading")
 region = Rect2(0, 36, 100, 34)
-
-[sub_resource type="AtlasTexture" id="Tex_Frame004"]
-atlas = ExtResource("Sheet_loading")
-region = Rect2(154, 36, 154, 36)
-
-[sub_resource type="AtlasTexture" id="Tex_Frame005"]
-atlas = ExtResource("Sheet_loading")
-region = Rect2(308, 36, 30, 11)
-
-[sub_resource type="AtlasTexture" id="Tex_Frame006"]
-atlas = ExtResource("Sheet_loading")
-region = Rect2(0, 72, 35, 13)
 
 [sub_resource type="AtlasTexture" id="Tex_Frame007"]
 atlas = ExtResource("Sheet_loading")
@@ -230,7 +219,7 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -77, -11)]
+"values": [Transform2D(1, 0, 0, 1, -81, -11)]
 }
 tracks/16/type = "value"
 tracks/16/imported = false
@@ -259,19 +248,19 @@ tracks/17/keys = {
 tracks/18/type = "value"
 tracks/18/imported = false
 tracks/18/enabled = true
-tracks/18/path = NodePath("Frame005:transform")
+tracks/18/path = NodePath("Frame007:transform")
 tracks/18/interp = 1
 tracks/18/loop_wrap = true
 tracks/18/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -81, 25)]
+"values": [Transform2D(1, 0, 0, 1, -18, 19)]
 }
 tracks/19/type = "value"
 tracks/19/imported = false
 tracks/19/enabled = true
-tracks/19/path = NodePath("Frame005:visible")
+tracks/19/path = NodePath("Frame007:visible")
 tracks/19/interp = 1
 tracks/19/loop_wrap = true
 tracks/19/keys = {
@@ -283,82 +272,10 @@ tracks/19/keys = {
 tracks/20/type = "value"
 tracks/20/imported = false
 tracks/20/enabled = true
-tracks/20/path = NodePath("Frame005:modulate")
+tracks/20/path = NodePath("Frame007:modulate")
 tracks/20/interp = 1
 tracks/20/loop_wrap = true
 tracks/20/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Color(1, 1, 1, 1)]
-}
-tracks/21/type = "value"
-tracks/21/imported = false
-tracks/21/enabled = true
-tracks/21/path = NodePath("Frame006:transform")
-tracks/21/interp = 1
-tracks/21/loop_wrap = true
-tracks/21/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 46, 25)]
-}
-tracks/22/type = "value"
-tracks/22/imported = false
-tracks/22/enabled = true
-tracks/22/path = NodePath("Frame006:visible")
-tracks/22/interp = 1
-tracks/22/loop_wrap = true
-tracks/22/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/23/type = "value"
-tracks/23/imported = false
-tracks/23/enabled = true
-tracks/23/path = NodePath("Frame006:modulate")
-tracks/23/interp = 1
-tracks/23/loop_wrap = true
-tracks/23/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Color(1, 1, 1, 1)]
-}
-tracks/24/type = "value"
-tracks/24/imported = false
-tracks/24/enabled = true
-tracks/24/path = NodePath("Frame007:transform")
-tracks/24/interp = 1
-tracks/24/loop_wrap = true
-tracks/24/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, -18, 19)]
-}
-tracks/25/type = "value"
-tracks/25/imported = false
-tracks/25/enabled = true
-tracks/25/path = NodePath("Frame007:visible")
-tracks/25/interp = 1
-tracks/25/loop_wrap = true
-tracks/25/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
-}
-tracks/26/type = "value"
-tracks/26/imported = false
-tracks/26/enabled = true
-tracks/26/path = NodePath("Frame007:modulate")
-tracks/26/interp = 1
-tracks/26/loop_wrap = true
-tracks/26/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
@@ -561,7 +478,7 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, 0, 33), Transform2D(1, 0, 0, 1, 0, 33), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32), Transform2D(1, 0, 0, 1, 0, 32)]
+"values": [Transform2D(1, 0, 0, 1, -4, 33), Transform2D(1, 0, 0, 1, -4, 33), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32), Transform2D(1, 0, 0, 1, -4, 32)]
 }
 tracks/16/type = "value"
 tracks/16/imported = false
@@ -590,19 +507,19 @@ tracks/17/keys = {
 tracks/18/type = "value"
 tracks/18/imported = false
 tracks/18/enabled = true
-tracks/18/path = NodePath("Frame005:transform")
+tracks/18/path = NodePath("Frame007:transform")
 tracks/18/interp = 1
 tracks/18/loop_wrap = true
 tracks/18/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -4, 69), Transform2D(1, 0, 0, 1, -4, 69), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68), Transform2D(1, 0, 0, 1, -4, 68)]
+"values": [Transform2D(1, 0, 0, 1, 57, 66), Transform2D(1, 0, 0, 1, 57, 66), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65)]
 }
 tracks/19/type = "value"
 tracks/19/imported = false
 tracks/19/enabled = true
-tracks/19/path = NodePath("Frame005:visible")
+tracks/19/path = NodePath("Frame007:visible")
 tracks/19/interp = 1
 tracks/19/loop_wrap = true
 tracks/19/keys = {
@@ -614,82 +531,10 @@ tracks/19/keys = {
 tracks/20/type = "value"
 tracks/20/imported = false
 tracks/20/enabled = true
-tracks/20/path = NodePath("Frame005:modulate")
+tracks/20/path = NodePath("Frame007:modulate")
 tracks/20/interp = 1
 tracks/20/loop_wrap = true
 tracks/20/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/21/type = "value"
-tracks/21/imported = false
-tracks/21/enabled = true
-tracks/21/path = NodePath("Frame006:transform")
-tracks/21/interp = 1
-tracks/21/loop_wrap = true
-tracks/21/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 123, 69), Transform2D(1, 0, 0, 1, 123, 69), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68), Transform2D(1, 0, 0, 1, 123, 68)]
-}
-tracks/22/type = "value"
-tracks/22/imported = false
-tracks/22/enabled = true
-tracks/22/path = NodePath("Frame006:visible")
-tracks/22/interp = 1
-tracks/22/loop_wrap = true
-tracks/22/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [true, true, true, true, true, true, true, true, true]
-}
-tracks/23/type = "value"
-tracks/23/imported = false
-tracks/23/enabled = true
-tracks/23/path = NodePath("Frame006:modulate")
-tracks/23/interp = 1
-tracks/23/loop_wrap = true
-tracks/23/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/24/type = "value"
-tracks/24/imported = false
-tracks/24/enabled = true
-tracks/24/path = NodePath("Frame007:transform")
-tracks/24/interp = 1
-tracks/24/loop_wrap = true
-tracks/24/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 57, 66), Transform2D(1, 0, 0, 1, 57, 66), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65), Transform2D(1, 0, 0, 1, 57, 65)]
-}
-tracks/25/type = "value"
-tracks/25/imported = false
-tracks/25/enabled = true
-tracks/25/path = NodePath("Frame007:visible")
-tracks/25/interp = 1
-tracks/25/loop_wrap = true
-tracks/25/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [true, true, true, true, true, true, true, true, true]
-}
-tracks/26/type = "value"
-tracks/26/imported = false
-tracks/26/enabled = true
-tracks/26/path = NodePath("Frame007:modulate")
-tracks/26/interp = 1
-tracks/26/loop_wrap = true
-tracks/26/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
@@ -892,7 +737,7 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11)]
+"values": [Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11)]
 }
 tracks/16/type = "value"
 tracks/16/imported = false
@@ -921,19 +766,19 @@ tracks/17/keys = {
 tracks/18/type = "value"
 tracks/18/imported = false
 tracks/18/enabled = true
-tracks/18/path = NodePath("Frame005:transform")
+tracks/18/path = NodePath("Frame007:transform")
 tracks/18/interp = 1
 tracks/18/loop_wrap = true
 tracks/18/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25)]
+"values": [Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19)]
 }
 tracks/19/type = "value"
 tracks/19/imported = false
 tracks/19/enabled = true
-tracks/19/path = NodePath("Frame005:visible")
+tracks/19/path = NodePath("Frame007:visible")
 tracks/19/interp = 1
 tracks/19/loop_wrap = true
 tracks/19/keys = {
@@ -945,82 +790,10 @@ tracks/19/keys = {
 tracks/20/type = "value"
 tracks/20/imported = false
 tracks/20/enabled = true
-tracks/20/path = NodePath("Frame005:modulate")
+tracks/20/path = NodePath("Frame007:modulate")
 tracks/20/interp = 1
 tracks/20/loop_wrap = true
 tracks/20/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/21/type = "value"
-tracks/21/imported = false
-tracks/21/enabled = true
-tracks/21/path = NodePath("Frame006:transform")
-tracks/21/interp = 1
-tracks/21/loop_wrap = true
-tracks/21/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25)]
-}
-tracks/22/type = "value"
-tracks/22/imported = false
-tracks/22/enabled = true
-tracks/22/path = NodePath("Frame006:visible")
-tracks/22/interp = 1
-tracks/22/loop_wrap = true
-tracks/22/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [false, false, false, false, false, false]
-}
-tracks/23/type = "value"
-tracks/23/imported = false
-tracks/23/enabled = true
-tracks/23/path = NodePath("Frame006:modulate")
-tracks/23/interp = 1
-tracks/23/loop_wrap = true
-tracks/23/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/24/type = "value"
-tracks/24/imported = false
-tracks/24/enabled = true
-tracks/24/path = NodePath("Frame007:transform")
-tracks/24/interp = 1
-tracks/24/loop_wrap = true
-tracks/24/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19)]
-}
-tracks/25/type = "value"
-tracks/25/imported = false
-tracks/25/enabled = true
-tracks/25/path = NodePath("Frame007:visible")
-tracks/25/interp = 1
-tracks/25/loop_wrap = true
-tracks/25/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [false, false, false, false, false, false]
-}
-tracks/26/type = "value"
-tracks/26/imported = false
-tracks/26/enabled = true
-tracks/26/path = NodePath("Frame007:modulate")
-tracks/26/interp = 1
-tracks/26/loop_wrap = true
-tracks/26/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
@@ -1223,7 +996,7 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 0,
-"values": [Transform2D(1, 0, 0, 1, 100, -8), Transform2D(1, 0, 0, 1, 59, -11), Transform2D(1, 0, 0, 1, -17, -11), Transform2D(1, 0, 0, 1, -51, -11), Transform2D(1, 0, 0, 1, -72, -11), Transform2D(1, 0, 0, 1, -76, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11), Transform2D(1, 0, 0, 1, -77, -11)]
+"values": [Transform2D(1, 0, 0, 1, 96, -8), Transform2D(1, 0, 0, 1, 55, -11), Transform2D(1, 0, 0, 1, -21, -11), Transform2D(1, 0, 0, 1, -55, -11), Transform2D(1, 0, 0, 1, -76, -11), Transform2D(1, 0, 0, 1, -80, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11), Transform2D(1, 0, 0, 1, -81, -11)]
 }
 tracks/16/type = "value"
 tracks/16/imported = false
@@ -1252,106 +1025,34 @@ tracks/17/keys = {
 tracks/18/type = "value"
 tracks/18/imported = false
 tracks/18/enabled = true
-tracks/18/path = NodePath("Frame005:transform")
+tracks/18/path = NodePath("Frame007:transform")
 tracks/18/interp = 1
 tracks/18/loop_wrap = true
 tracks/18/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [Transform2D(1, 0, 0, 1, 96, 28), Transform2D(1, 0, 0, 1, 55, 25), Transform2D(1, 0, 0, 1, -21, 25), Transform2D(1, 0, 0, 1, -55, 25), Transform2D(1, 0, 0, 1, -76, 25), Transform2D(1, 0, 0, 1, -80, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25), Transform2D(1, 0, 0, 1, -81, 25)]
+"update": 1,
+"values": [Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19)]
 }
 tracks/19/type = "value"
 tracks/19/imported = false
 tracks/19/enabled = true
-tracks/19/path = NodePath("Frame005:visible")
+tracks/19/path = NodePath("Frame007:visible")
 tracks/19/interp = 1
 tracks/19/loop_wrap = true
 tracks/19/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 1,
-"values": [true, true, true, true, true, true, true, true, true]
+"values": [false, false, false, false, false, true, true, true, true]
 }
 tracks/20/type = "value"
 tracks/20/imported = false
 tracks/20/enabled = true
-tracks/20/path = NodePath("Frame005:modulate")
+tracks/20/path = NodePath("Frame007:modulate")
 tracks/20/interp = 1
 tracks/20/loop_wrap = true
 tracks/20/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/21/type = "value"
-tracks/21/imported = false
-tracks/21/enabled = true
-tracks/21/path = NodePath("Frame006:transform")
-tracks/21/interp = 1
-tracks/21/loop_wrap = true
-tracks/21/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [Transform2D(1, 0, 0, 1, 223, 28), Transform2D(1, 0, 0, 1, 182, 25), Transform2D(1, 0, 0, 1, 106, 25), Transform2D(1, 0, 0, 1, 72, 25), Transform2D(1, 0, 0, 1, 51, 25), Transform2D(1, 0, 0, 1, 47, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25), Transform2D(1, 0, 0, 1, 46, 25)]
-}
-tracks/22/type = "value"
-tracks/22/imported = false
-tracks/22/enabled = true
-tracks/22/path = NodePath("Frame006:visible")
-tracks/22/interp = 1
-tracks/22/loop_wrap = true
-tracks/22/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [true, true, true, true, true, true, true, true, true]
-}
-tracks/23/type = "value"
-tracks/23/imported = false
-tracks/23/enabled = true
-tracks/23/path = NodePath("Frame006:modulate")
-tracks/23/interp = 1
-tracks/23/loop_wrap = true
-tracks/23/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 1)]
-}
-tracks/24/type = "value"
-tracks/24/imported = false
-tracks/24/enabled = true
-tracks/24/path = NodePath("Frame007:transform")
-tracks/24/interp = 1
-tracks/24/loop_wrap = true
-tracks/24/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19), Transform2D(1, 0, 0, 1, -18, 19)]
-}
-tracks/25/type = "value"
-tracks/25/imported = false
-tracks/25/enabled = true
-tracks/25/path = NodePath("Frame007:visible")
-tracks/25/interp = 1
-tracks/25/loop_wrap = true
-tracks/25/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [false, false, false, false, false, true, true, true, true]
-}
-tracks/26/type = "value"
-tracks/26/imported = false
-tracks/26/enabled = true
-tracks/26/path = NodePath("Frame007:modulate")
-tracks/26/interp = 1
-tracks/26/loop_wrap = true
-tracks/26/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 0,
@@ -1554,7 +1255,7 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -77, -11)]
+"values": [Transform2D(1, 0, 0, 1, -81, -11)]
 }
 tracks/16/type = "value"
 tracks/16/imported = false
@@ -1583,19 +1284,19 @@ tracks/17/keys = {
 tracks/18/type = "value"
 tracks/18/imported = false
 tracks/18/enabled = true
-tracks/18/path = NodePath("Frame005:transform")
+tracks/18/path = NodePath("Frame007:transform")
 tracks/18/interp = 1
 tracks/18/loop_wrap = true
 tracks/18/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
-"values": [Transform2D(1, 0, 0, 1, -81, 25)]
+"values": [Transform2D(1, 0, 0, 1, -18, 19)]
 }
 tracks/19/type = "value"
 tracks/19/imported = false
 tracks/19/enabled = true
-tracks/19/path = NodePath("Frame005:visible")
+tracks/19/path = NodePath("Frame007:visible")
 tracks/19/interp = 1
 tracks/19/loop_wrap = true
 tracks/19/keys = {
@@ -1607,82 +1308,10 @@ tracks/19/keys = {
 tracks/20/type = "value"
 tracks/20/imported = false
 tracks/20/enabled = true
-tracks/20/path = NodePath("Frame005:modulate")
+tracks/20/path = NodePath("Frame007:modulate")
 tracks/20/interp = 1
 tracks/20/loop_wrap = true
 tracks/20/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Color(1, 1, 1, 1)]
-}
-tracks/21/type = "value"
-tracks/21/imported = false
-tracks/21/enabled = true
-tracks/21/path = NodePath("Frame006:transform")
-tracks/21/interp = 1
-tracks/21/loop_wrap = true
-tracks/21/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, 46, 25)]
-}
-tracks/22/type = "value"
-tracks/22/imported = false
-tracks/22/enabled = true
-tracks/22/path = NodePath("Frame006:visible")
-tracks/22/interp = 1
-tracks/22/loop_wrap = true
-tracks/22/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/23/type = "value"
-tracks/23/imported = false
-tracks/23/enabled = true
-tracks/23/path = NodePath("Frame006:modulate")
-tracks/23/interp = 1
-tracks/23/loop_wrap = true
-tracks/23/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Color(1, 1, 1, 1)]
-}
-tracks/24/type = "value"
-tracks/24/imported = false
-tracks/24/enabled = true
-tracks/24/path = NodePath("Frame007:transform")
-tracks/24/interp = 1
-tracks/24/loop_wrap = true
-tracks/24/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [Transform2D(1, 0, 0, 1, -18, 19)]
-}
-tracks/25/type = "value"
-tracks/25/imported = false
-tracks/25/enabled = true
-tracks/25/path = NodePath("Frame007:visible")
-tracks/25/interp = 1
-tracks/25/loop_wrap = true
-tracks/25/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/26/type = "value"
-tracks/26/imported = false
-tracks/26/enabled = true
-tracks/26/path = NodePath("Frame007:modulate")
-tracks/26/interp = 1
-tracks/26/loop_wrap = true
-tracks/26/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
@@ -1734,20 +1363,8 @@ centered = false
 
 [node name="Frame004" type="Sprite2D" parent="."]
 visible = false
-position = Vector2(-77, -11)
-texture = SubResource("Tex_Frame004")
-centered = false
-
-[node name="Frame005" type="Sprite2D" parent="."]
-visible = false
-position = Vector2(-81, 25)
-texture = SubResource("Tex_Frame005")
-centered = false
-
-[node name="Frame006" type="Sprite2D" parent="."]
-visible = false
-position = Vector2(46, 25)
-texture = SubResource("Tex_Frame006")
+position = Vector2(-81, -11)
+texture = ExtResource("Transition_word")
 centered = false
 
 [node name="Frame007" type="Sprite2D" parent="."]

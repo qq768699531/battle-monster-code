@@ -51,9 +51,7 @@ func test_title_motion_interpolates_between_samples() -> void:
 	var animation := library.get_animation(&"action_005")
 	var positions := {
 		"Frame003:transform": -141.0,
-		"Frame004:transform": 21.0,
-		"Frame005:transform": 17.0,
-		"Frame006:transform": 144.0,
+		"Frame004:transform": 17.0,
 	}
 	for path: String in positions:
 		var track := animation.find_track(NodePath(path), Animation.TYPE_VALUE)
@@ -64,6 +62,60 @@ func test_title_motion_interpolates_between_samples() -> void:
 	assert_eq(animation.value_track_get_update_mode(fade), Animation.UPDATE_CONTINUOUS)
 	var color: Color = animation.value_track_interpolate(fade, 0.275)
 	assert_almost_eq(color.a, 0.34375, 0.001, "艺术字淡入连续变化")
+
+
+func test_title_word_renders_without_seams_at_scaled_sizes() -> void:
+	var atlas: Image = (load("res://game/prime/startup/loading/loading.webp") as Texture2D).get_image()
+	var reference := Image.create(162, 49, false, Image.FORMAT_RGBA8)
+	reference.blit_rect(atlas, Rect2i(154, 36, 154, 36), Vector2i(4, 0))
+	reference.blit_rect(atlas, Rect2i(308, 36, 30, 11), Vector2i(0, 36))
+	reference.blit_rect(atlas, Rect2i(0, 72, 35, 13), Vector2i(127, 36))
+	var reference_texture := ImageTexture.create_from_image(reference)
+	var screens: Array[SubViewport] = []
+	var cases := [[1.0, 0.0], [1.25, 0.25], [1.5, 0.5], [2.0, 0.0]]
+	for test_case: Array in cases:
+		var factor: float = test_case[0]
+		var phase: float = test_case[1]
+		var actual := _title_render_viewport()
+		var title := TitleScene.instantiate() as Node2D
+		actual.add_child(title)
+		title.position = Vector2(200, 120) * factor + Vector2.ONE * phase
+		title.scale = Vector2.ONE * factor
+		var player := title.get_child(-1) as AnimationPlayer
+		player.play(&"action_005")
+		player.seek(0.1, true)
+		player.pause()
+		screens.append(actual)
+		var expected := _title_render_viewport()
+		var sprite := Sprite2D.new()
+		sprite.texture = reference_texture
+		sprite.centered = false
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.position = Vector2(179, 109) * factor + Vector2.ONE * phase
+		sprite.scale = Vector2.ONE * factor
+		expected.add_child(sprite)
+		screens.append(expected)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for index in cases.size():
+		var factor: float = cases[index][0]
+		var phase: float = cases[index][1]
+		var rect := Rect2i(
+			Vector2i(floori(179 * factor + phase), ceili(109 * factor + phase)),
+			Vector2i(ceili(341 * factor + phase) - floori(179 * factor + phase),
+				floori(158 * factor + phase) - ceili(109 * factor + phase)))
+		var actual := screens[index * 2].get_texture().get_image().get_region(rect)
+		var expected := screens[index * 2 + 1].get_texture().get_image().get_region(rect)
+		assert_true(actual.get_data() == expected.get_data(), "缩放 %.2f 时图标像素与无缝参考一致" % factor)
+
+
+func _title_render_viewport() -> SubViewport:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(700, 340)
+	screen.transparent_bg = true
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(screen)
+	return screen
 
 
 func test_ready_moves_and_fades_linearly() -> void:
