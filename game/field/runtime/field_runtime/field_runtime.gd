@@ -1023,6 +1023,8 @@ func _drain_effects() -> bool:
 			"fade":
 				_set_fade_state(int(effect.color), float(effect.alpha))
 			"timeline":
+				# 战斗退出会在帧内继续剧情；启动片段前先交回推进权限，不能等下一帧再恢复。
+				_story_performance_host.set_active(_story_timeline_should_advance())
 				if not _story_performance_host.play_segment(
 						StringName(effect.animation), int(effect.id), effect.get("data", {})):
 					story.fail_effect(int(effect.id), "剧情时间轴无法播放")
@@ -3807,6 +3809,8 @@ func _create_battle_view(id: int) -> void:
 		_flush_battle_warmup()
 	battle_view = BattleScene.instantiate()
 	battle_view.z_index = 300
+	battle_view.continue_after_defeat = story._pending.get("kind") == "battle" and \
+		story._battle._post_battle_trigger() == Story.Trigger.BATTLE_RETURNED_ALT
 	# 原生 `Evt_stdSET(3, 物种)`：事件等待触发器 3 时，击杀对应物种会掉它的条件物品。
 	battle_view.event_drop = story.event_drop_for
 	add_child(battle_view)

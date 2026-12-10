@@ -151,6 +151,8 @@ var _closed := false
 ## 不是一次性的「帮我打一手」。`Battle_Menu_Auto:52-53` 每帧读它（唯一调用点
 ## `Battle_Menu_mPaint:57`），置 1 时直接替当前行动者选动作，指令菜单因此不再等输入。
 var auto_mode := false
+## 剧情宿主按战后触发器 8 指定败北返回；普通战仍进入原有复活／回标题流程。
+var continue_after_defeat := false
 ## 原生 `BattleData + 25`：本场是否启用过 AUTO，提示最多一次，结算也读取此标志。
 var _auto_announced := false
 ## AUTO／敌方 AI 的轮盘时序：原生 `Battle_Menu_mPaint` 的子状态 0 先把轮盘入场动画完整播完，
@@ -543,6 +545,9 @@ func _next() -> void:
 			_begin_victory()
 			return
 		if battle.result == "lost":
+			if continue_after_defeat:
+				call_deferred("_finish")
+				return
 			# 原生状态 28 DIE：`Battle_Die_init` 按复活道具决定第一页（子状态 1／5），
 			# 之后 3／2 或 5／7／6、4／8 在同一个 Box2 窗口里换页；确认「返回主菜单吗?」
 			# 走 `Game_out()` 回标题，复活则 `SetNext(POSITION)` 继续打。
