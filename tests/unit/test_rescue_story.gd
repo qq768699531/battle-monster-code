@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 
 class StorySlot extends RefCounted:
@@ -28,6 +29,60 @@ func _field(event_id: int, map_id: int, tile: Vector2i, cursor: int = 0) -> Fiel
 	add_child_autofree(field)
 	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
 	return field
+
+
+func test_coast_hostages_keep_original_pose_after_repeated_interactions() -> void:
+	for event_id: int in [23, 27]:
+		await _coast_hostages_after_event(event_id)
+
+
+func _coast_hostages_after_event(event_id: int) -> void:
+	var field := _field(event_id, 19, Vector2i(27, 15), 1)
+	var deadline := Time.get_ticks_msec() + 30000
+	for _frame in range(2400):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		if int(field.story.progress.eventId) == event_id + 1 and field.story._pending.is_empty():
+			break
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+	assert_eq(int(field.story.progress.eventId), event_id + 1, "须先完整播放真实海岸剧情")
+	if int(field.story.progress.eventId) != event_id + 1:
+		return
+	for actor_id: int in [16, 17]:
+		await _interact_with_coast_hostage(field, actor_id)
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func _interact_with_coast_hostage(field: FieldRuntime, actor_id: int) -> void:
+	var npc := field.story._actor(actor_id)
+	assert_false(npc.is_empty(), "原版剧情必须实际创建人质")
+	if npc.is_empty():
+		return
+	assert_eq(int(npc.action), 104, "原版事件把两名人质设为倒地动作4")
+	var pose := npc.duplicate(true)
+	var packed := (int(npc.x) - 1) * 100 + int(npc.y)
+	assert_true(field.story._instructions._op_place_actor([0, packed, 0, 0, 0]))
+	field.story._actor(0).lastDirection = FieldAction.Facing.RIGHT
+	field.story._actor(0).direction = FieldAction.Facing.DOWN | FieldAction.Facing.RIGHT
+	assert_true(field._drain_effects())
+	for _frame in range(3):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+	for _interaction in range(3):
+		assert_true(field.interact_npc(), "人质%d第%d次交互" % [actor_id, _interaction + 1])
+		assert_true(field.dialogue.is_empty(), "两名人质原版没有普通对白，不应编造对话或报缺资源")
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+	var body: Dictionary = field._actors._actors[actor_id].body
+	assert_eq([npc.action, npc.direction, npc.get("animationEndMode")],
+		[pose.action, pose.direction, pose.get("animationEndMode")],
+		"反复交互后保留原版倒地动作、朝向及结束规则")
+	assert_eq([body.action, field._actors._actors[actor_id].group.visible], [4, true],
+		"Godot实际呈现仍为倒地动作，而非只有剧情状态保留")
 
 
 func test_rescue_entry() -> void:

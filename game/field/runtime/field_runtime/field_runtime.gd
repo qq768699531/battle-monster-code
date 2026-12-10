@@ -2081,6 +2081,10 @@ func interact_npc() -> bool:
 				source = quest_dialogue.source
 				group = quest_dialogue.group
 		if doc == null:
+			# 原版默认 NPC 对白可以不存在；加载不到时交互直接结束，不伪造对白或改动姿态。
+			if source == "npc/npc%04d.cht" % npc_id and not _assets.has_text(source):
+				_refresh()
+				return true
 			doc = _dialogue_doc(source)
 			group = 0
 		var records: Array = _dialogue_records(doc, group)
