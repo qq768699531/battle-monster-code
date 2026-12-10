@@ -43,6 +43,8 @@ var _manual_velocity := Vector2.ZERO
 var _manual_detouring := false
 var _manual_was_pushing := false
 var _manual_stalled := false
+var _script_original_collision_mask := 0
+var _script_terrain_bypass_active := false
 var _motion_targeted := false
 var _motion_paused := false
 var _arrival_pending := false
@@ -138,6 +140,10 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 	_motion_effect_id = effect_id
 	_motion_actor = actor
 	_motion_action = action
+	if targeted and action == FieldActorState.Action.SCRIPT_WALK:
+		_script_original_collision_mask = collision_mask
+		collision_mask &= ~TERRAIN_LAYER
+		_script_terrain_bypass_active = true
 	_motion_targeted = targeted
 	_motion_destination = destination
 	_arrival_pending = false
@@ -370,6 +376,10 @@ func _finish_blocked(effect_id: int) -> void:
 
 
 func _stop_motion() -> void:
+	if _script_terrain_bypass_active:
+		collision_mask = _script_original_collision_mask
+		_script_original_collision_mask = 0
+		_script_terrain_bypass_active = false
 	freeze = true
 	_motion_actor = {}
 	constant_force = Vector2.ZERO
