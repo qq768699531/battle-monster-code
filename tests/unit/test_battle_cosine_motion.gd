@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const ActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
 const FieldScene = preload("res://game/battle/field/field.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const ActionsScene = preload("res://game/battle/combat/actions/actions.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const STEP := FramePacing.NATIVE_FRAME_SECONDS
@@ -116,6 +117,7 @@ func _assert_visible_anchor_scenario(catalog: GameplayData, scenario: Array) -> 
 		timeline.advance(timeline.get_animation(&"return").length + STEP)
 		assert_almost_eq(field.actor_shift(actor).x, 0.0, 0.001,
 			"回槽结束必须清除图层交接位移")
+		assert_ne(view.phase, "position", "回槽结束后进入下一状态")
 		break
 	assert_true(reached_return, "行动应进入回槽")
 	assert_true(repeated_frames_match, "跨循环段仍按原生步骤播放：%s" % mismatch)
@@ -129,23 +131,64 @@ func _frame_mismatch(monster: Node2D, pose: Dictionary, matches: bool, previous:
 	return previous
 
 
-func test_command_retreat_follows_native_frames() -> void:
-	var view: Control = BattleScene.instantiate()
-	add_child_autofree(view)
-	view.phase = "command"
-	var player: AnimationPlayer = view.get_node("Actions/Commands/Art/AnimationPlayer")
-	player.play(&"action_000_command_idle")
-	player.advance(STEP * 0.25)
+func test_command_retreat_is_driven_by_scene_animation() -> void:
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)
-	field._place_actors([{"hp": 1}, {"hp": 1}])
-	var poses: Array[Dictionary] = [{}, {}]
-	field.present_motion(poses, 0, float(view._run_counter()), {}, {}, -1, {})
-	assert_eq(field.actor_shift(0).x, 0.0, "帧间不提前后移")
-	player.advance(STEP * 0.75)
-	field.present_motion(poses, 0, float(view._run_counter()), {}, {}, -1, {})
-	assert_eq(field.actor_shift(0).x, -1.0, "到达原生帧后再后移")
-	assert_eq(field.actor_shift(1).x, -5.0)
+	var balls := [{}, {}, {}, {"hp": 1}, {"hp": 1}, {}]
+	field._place_actors(balls)
+	var targets: Dictionary = field.scene_motion_targets(balls, 3)
+	field.set_scene_motion_targets(targets)
+	var actions: Control = ActionsScene.instantiate()
+	add_child_autofree(actions)
+	actions.bind_retreat(targets, 3)
+	var player: AnimationPlayer = actions.fade_player
+	player.advance(STEP * 0.5)
+	assert_eq(field.actor_shift(3).x, 0.0)
+	player.advance(STEP * 0.6)
+	var poses: Array[Dictionary] = [{}, {}, {}, {}, {}, {}]
+	field.present_motion(poses, 3, 5.0, {}, {}, -1, {})
+	assert_eq(field.actor_shift(3).x, 1.0, "场景轨道直接控制行动者")
+	assert_eq(field.actor_shift(4).x, 5.0, "同伴按场景轨道后退")
+	assert_eq(field.actor_shift(0).x, 0.0, "敌方不参与")
+	player.pause()
+	await get_tree().process_frame
+	assert_eq(field.actor_shift(4).x, 5.0, "暂停同一个播放器即暂停平移")
+	player.play()
+	player.advance(STEP * 5)
+	assert_eq(field.actor_shift(3).x, 5.0)
+	assert_eq(field.actor_shift(4).x, 25.0)
+	actions.bind_retreat(targets, 4)
+	player.advance(STEP * 1.1)
+	var stopped: Vector2 = field.actor_shift(4)
+	actions.clear()
+	assert_false(player.is_playing(), "中断指令窗时停止场景动画")
+	assert_eq(field.actor_shift(4), stopped, "中断时保留当前位置")
+
+
+func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog, [35, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var ally: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, {}], [party, ally, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	view._turn_steps = 0
+	view._next()
+	var actions: Control = view.get_node("Actions")
+	var field: Control = view.get_node("Field")
+	var wheel: AnimationPlayer = actions.get_node("Commands/Art/AnimationPlayer")
+	wheel.advance(STEP * 2.1)
+	actions.fade_player.advance(STEP * 2.1)
+	view._process(0.0)
+	assert_eq(field.actor_shift(3).x, 2.0)
+	assert_eq(field.actor_shift(4).x, 10.0, "画面刷新不能覆盖场景动画")
+	assert_eq(field.actor_shift(0).x, 0.0, "敌方不参与友方后退")
+	view._clear_buttons()
+	assert_false(actions.fade_player.is_playing(), "关闭指令窗中断后退")
+
 
 func test_action_motion_keeps_native_frames() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
@@ -191,29 +234,29 @@ func test_return_continuously_halves_each_native_frame() -> void:
 	for start in [Vector2(40, 20), Vector2(-37.5, -13.25)]:
 		var action: Node = ActionScene.instantiate()
 		add_child_autofree(action)
-		action.begin_return({0: start})
+		var target := Control.new()
+		add_child_autofree(target)
+		action.begin_return({0: start}, {0: target})
 		var duration: float = action._timeline.current_animation_length
 		assert_almost_eq(duration, 11 * STEP, 0.001, "保持原回槽时长")
-		assert_eq(action.visual_shifts()[0], start, "进入回槽时不跳动")
+		assert_eq(target.position, start, "进入回槽时不跳动")
 		action._timeline.advance(STEP * 0.5)
-		var offset: Vector2 = action.visual_shifts()[0]
-		assert_almost_eq(offset.x, start.x / sqrt(2.0), 0.001, "半帧也连续衰减")
-		assert_almost_eq(offset.y, start.y / sqrt(2.0), 0.001)
+		var offset: Vector2 = target.position
+		assert_almost_eq(offset.x, start.x * 0.75, 0.001, "半帧连续衰减")
+		assert_almost_eq(offset.y, start.y * 0.75, 0.001)
 		action._timeline.pause()
 		await get_tree().process_frame
 		await get_tree().process_frame
-		assert_eq(action.visual_shifts()[0], offset, "暂停播放器时没有另一套时钟推进位移")
+		assert_eq(target.position, offset, "暂停播放器时没有另一套时钟推进位移")
 		action._timeline.play(&"return")
-		action._timeline.advance(STEP)
-		assert_eq(action.shifts[0], start * 0.5, "第一帧关键帧仍归还一半")
-		action._timeline.advance(STEP * 0.5)
-		offset = action.visual_shifts()[0]
+		action._timeline.advance(STEP * 1.5)
+		offset = target.position
 		assert_almost_eq(offset.x, start.x * 0.25, 0.001, "两帧后剩余四分之一")
 		assert_almost_eq(offset.y, start.y * 0.25, 0.001)
 		action._timeline.advance(duration - STEP * 2.5)
 		assert_true(action._timeline.is_playing(), "不能因偏移变小而提前结束")
 		action._timeline.advance(STEP * 0.5)
-		assert_true(action.visual_shifts().is_empty(), "结束后清除回槽偏移")
+		assert_eq(target.position, Vector2.ZERO, "结束后回到原点")
 
 
 func test_repeated_hits_restart_recoil_on_the_hit_frame() -> void:
