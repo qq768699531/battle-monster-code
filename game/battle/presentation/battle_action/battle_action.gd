@@ -192,6 +192,7 @@ func remove_content_clone(slot: int) -> void:
 
 func stop() -> void:
 	_timeline.stop()
+	_release_return_tracks()
 	return_frame = 0
 	_content_actor = -1
 	steps = []
@@ -239,8 +240,7 @@ func is_playing() -> bool:
 func begin_return(from: Dictionary, targets: Dictionary) -> void:
 	_timeline.stop()
 	var clip := _timeline.get_animation(&"return")
-	for slot in RETURN_SLOT_COUNT:
-		clip.track_set_enabled(RETURN_POSITION_TRACK_BASE + slot, false)
+	_release_return_tracks()
 	for index: int in from:
 		var target: Control = targets[index]
 		var start: Vector2 = from[index]
@@ -253,6 +253,13 @@ func begin_return(from: Dictionary, targets: Dictionary) -> void:
 	return_frame = 0
 	_timeline.play(&"return")
 	_timeline.advance(0.0)
+
+
+## 回槽结束或中断后不再让播放器缓存持有角色位置属性。
+func _release_return_tracks() -> void:
+	var clip := _timeline.get_animation(&"return")
+	for slot in RETURN_SLOT_COUNT:
+		clip.track_set_enabled(RETURN_POSITION_TRACK_BASE + slot, false)
 
 
 func _start_timeline() -> void:
@@ -276,6 +283,7 @@ func _start_timeline() -> void:
 func _timeline_finished(animation: StringName) -> void:
 	if animation == &"return":
 		return_frame = 0
+		_release_return_tracks()
 		return_finished.emit()
 		return
 	if animation != &"action":

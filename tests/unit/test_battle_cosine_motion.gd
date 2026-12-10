@@ -194,6 +194,71 @@ func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:
 	assert_almost_eq(field.actor_shift(4).x, 10.5, 0.001, "中断后保留同伴实际位置")
 
 
+func test_return_tracks_release_all_positions_before_attack_and_skill() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var old_fps := Engine.max_fps
+	Engine.max_fps = 60
+	for kind in ["attack", "skill"]:
+		for interrupted in [false, true]:
+			var enemies: Array = []
+			var party: Array = []
+			for species in [13, 35, 49]:
+				enemies.append(Battle.make_ball(catalog,
+					[species, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0))
+				party.append(Battle.make_ball(catalog,
+					[species, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1))
+			var battle = Battle.new(enemies, party, func(_limit: int) -> int: return 0)
+			var view: Control = BattleScene.instantiate()
+			add_child_autofree(view)
+			assert_true(view.start(battle, null, AssetCatalog))
+			battle.actor = 3
+			view._turn_steps = 0.0
+			view._next()
+			var field: Control = view.get_node("Field")
+			var targets: Dictionary = field.scene_motion_targets(battle.presentation_balls())
+			for index in 6:
+				var target: Control = targets[index]
+				target.position = Vector2((index + 1) * 17.0, (index + 1) * 4.0)
+			view._state_25()
+			if interrupted:
+				view._action._timeline.advance(STEP * 2.0)
+				view._action.stop()
+				field.set_scene_motion_targets({})
+			else:
+				view._action._timeline.advance(STEP * 11.0 + 0.001)
+			battle.actor = 3
+			view._clear_buttons()
+			view._turn_steps = 5.0
+			view.phase = "command"
+			view._run(kind, 0)
+			assert_eq(view.phase, "action", "%s 应进入行动" % kind)
+			var first_frame: Array[Vector2] = []
+			for index in 6:
+				first_frame.append(field.actor_shift(index))
+			view._process(0.0)
+			for index in 6:
+				assert_almost_eq(field.actor_shift(index).x, first_frame[index].x, 0.001,
+					"%s 中断=%s 槽%d 的行动首帧不能被旧归位轨道覆盖" % [kind, interrupted, index])
+				assert_almost_eq(field.actor_shift(index).y, first_frame[index].y, 0.001,
+					"%s 中断=%s 槽%d 的行动首帧纵向位置不能闪回" % [kind, interrupted, index])
+			assert_lt(field.actor_shift(3).x, 0.0, "行动者应按动作接近目标")
+			assert_almost_eq(field.actor_shift(4).x, 25.0, 0.001, "未行动的友方保持退让位置")
+			assert_almost_eq(field.actor_shift(1).x, 0.0, 0.001, "未受击的敌方保持原位")
+			var mismatch := ""
+			for sample in 4:
+				await RenderingServer.frame_post_draw
+				var rendered: Array[Vector2] = []
+				for index in 6:
+					rendered.append(field.actor_shift(index))
+				view._process(0.0)
+				for index in 6:
+					if not field.actor_shift(index).is_equal_approx(rendered[index]):
+						mismatch = "%s 中断=%s 采样%d 槽%d" % [kind, interrupted, sample, index]
+			assert_eq(mismatch, "", "渲染位置必须与当前动作一致")
+			view.queue_free()
+	Engine.max_fps = old_fps
+
+
 func test_action_motion_keeps_native_frames() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	for kind in ["skill", "attack"]:
