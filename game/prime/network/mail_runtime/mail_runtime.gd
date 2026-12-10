@@ -124,7 +124,7 @@ func _form_content_type() -> int:
 
 func _send(context: RefCounted, action: String, parameters: Dictionary = {}) -> void:
 	context.network_request_pending = true
-	var effect := {"kind": "local-service-request", "action": action,
+	var effect := {"kind": "service-request", "action": action,
 		"slot": context.save_slot_selected}
 	effect.merge(parameters)
 	context._pending_effects.append(effect)

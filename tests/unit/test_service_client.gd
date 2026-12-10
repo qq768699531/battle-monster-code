@@ -1,9 +1,9 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 本地服务客户端：每个请求必须有且只有一次回包（Web 上浏览器把请求挂住时，
+## 服务客户端：每个请求必须有且只有一次回包（Web 上浏览器把请求挂住时，
 ## 没有看门狗会让网络页的 `network_request_pending` 永远不落）。
 
-const Client = preload("res://game/field/network/local_service_client/local_service_client.gd")
+const Client = preload("res://game/field/network/service_client/service_client.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const Entry = preload("res://game/prime/entry/entry.gd")
@@ -33,17 +33,17 @@ class FixtureEntry extends "res://game/prime/entry/entry.gd":
 	var auth_error := ""
 	var responses: Array = []
 
-	func _finish_local_service_error(code: String, _message: String) -> void:
+	func _finish_service_error(code: String, _message: String) -> void:
 		auth_error = code
 
-	func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	func _on_service_response(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload])
 
 
 class RoutingEntry extends "res://game/prime/entry/entry.gd":
 	var responses: Array = []
 
-	func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+	func _on_service_response(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload])
 
 
@@ -82,16 +82,16 @@ class RecordingClient extends Node:
 		return true
 
 
-func test_friend_actions_use_local_service_endpoints() -> void:
+func test_friend_actions_use_service_endpoints() -> void:
 	var entry := Entry.new()
 	var client := RecordingClient.new()
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "battle-friend-add", "username": "01987654321"}
-	entry._send_local_service_action()
+	entry._service_client = client
+	entry._pending_service_action = {"action": "battle-friend-add", "username": "01987654321"}
+	entry._send_service_action()
 	assert_eq(client.calls.back(), ["battle-friend-add", HTTPClient.METHOD_POST,
 		"/friends", {"username": "01987654321"}])
-	entry._pending_local_action = {"action": "battle-friend-delete", "username": "player_123"}
-	entry._send_local_service_action()
+	entry._pending_service_action = {"action": "battle-friend-delete", "username": "player_123"}
+	entry._send_service_action()
 	assert_eq(client.calls.back(), ["battle-friend-delete", HTTPClient.METHOD_DELETE,
 		"/friends/player_123", {}])
 	entry.free()
@@ -99,33 +99,52 @@ func test_friend_actions_use_local_service_endpoints() -> void:
 
 
 func test_service_url_requires_tls_for_remote_servers() -> void:
-	assert_eq(Client.configured_base_url("", "9000").url, "http://127.0.0.1:9000/api/v1")
-	assert_false(Client.configured_base_url("", "70000").ok)
-	assert_eq(Client.configured_base_url("https://GAME.example:8443/api/v1/", "").url,
-		"https://game.example:8443/api/v1")
-	assert_eq(Client.configured_base_url("https://api-bm.vorga.cn/api/v1", "").url,
+	assert_eq(Client.configured_base_url("https://GAME.example/api/v1/").url,
+		"https://game.example/api/v1")
+	assert_eq(Client.configured_base_url("https://api-bm.vorga.cn/api/v1").url,
 		"https://api-bm.vorga.cn/api/v1")
-	assert_true(Client.configured_base_url("http://localhost:8765/api/v1", "").ok)
-	for address in ["game.example:8443", "http://example.com/api/v1", "https://user@example.com/api/v1",
-			"https://example.com/api/v1?redirect=x", "https://example.com:99999/api/v1",
+	assert_true(Client.configured_base_url("http://localhost:8765/api/v1").ok)
+	assert_true(Client.configured_base_url("http://192.168.1.1:8080/api/v1").ok)
+	assert_true(Client.configured_base_url("https://192.168.1.1:8443/api/v1").ok)
+	for address in ["", "http://example.com/api/v1", "https://user@example.com/api/v1",
+			"https://example.com/api/v1?redirect=x", "https://example.com:65536/api/v1",
+			"http://172.32.0.1/api/v1",
 			"https://example.com/other"]:
-		assert_false(Client.configured_base_url(address, "").ok, address)
+		assert_false(Client.configured_base_url(address).ok, address)
 
 
 func test_service_config_loads_resource_and_rejects_bad_values() -> void:
 	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
-	assert_eq(Client.load_service_config(path, "9000").url, "http://127.0.0.1:9000/api/v1")
+	var default_path := Entry.DEFAULT_SERVICE_CONFIG_PATH
+	assert_eq(Client.load_service_config(path, default_path).url, "https://api-bm.vorga.cn/api/v1")
 	var config := Resource.new()
 	config.set_meta("service_url", "https://game.example/api/v1")
 	assert_eq(ResourceSaver.save(config, path), OK)
-	assert_eq(Client.load_service_config(path, "").url, "https://game.example/api/v1")
+	assert_eq(Client.load_service_config(path, default_path).url, "https://game.example/api/v1")
 	config.set_meta("service_url", "http://game.example/api/v1")
 	assert_eq(ResourceSaver.save(config, path), OK)
-	assert_false(Client.load_service_config(path, "").ok)
+	assert_false(Client.load_service_config(path, default_path).ok)
 	config.set_meta("service_url", 42)
 	assert_eq(ResourceSaver.save(config, path), OK)
-	assert_false(Client.load_service_config(path, "").ok)
+	assert_false(Client.load_service_config(path, default_path).ok)
 	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
+func test_service_config_default_preserves_overrides() -> void:
+	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
+	var default_path := Entry.DEFAULT_SERVICE_CONFIG_PATH
+	assert_eq(Client.load_service_config(path, default_path).url,
+		"https://api-bm.vorga.cn/api/v1")
+	var config := Resource.new()
+	config.set_meta("service_url", "https://custom.example/api/v1")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_eq(Client.load_service_config(path, default_path).url,
+		"https://custom.example/api/v1")
+	config.set_meta("service_url", "")
+	assert_eq(ResourceSaver.save(config, path), OK)
+	assert_false(Client.load_service_config(path, default_path).ok)
+	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+	assert_false(Client.load_service_config(path, path).ok)
 
 
 class UnwritableStore extends RefCounted:
@@ -159,10 +178,10 @@ class IdentityEntry extends "res://game/prime/entry/entry.gd":
 	var auth_error := ""
 	var actions := 0
 
-	func _finish_local_service_error(code: String, _message: String) -> void:
+	func _finish_service_error(code: String, _message: String) -> void:
 		auth_error = code
 
-	func _send_local_service_action() -> void:
+	func _send_service_action() -> void:
 		actions += 1
 
 
@@ -175,10 +194,10 @@ class RealIdentityEntry extends "res://game/prime/entry/entry.gd":
 	var auth_error := ""
 	var actions := 0
 
-	func _finish_local_service_error(code: String, _message: String) -> void:
+	func _finish_service_error(code: String, _message: String) -> void:
 		auth_error = code
 
-	func _send_local_service_action() -> void:
+	func _send_service_action() -> void:
 		actions += 1
 
 
@@ -192,7 +211,7 @@ func _next_response(queue: Array) -> Array:
 
 func test_real_service_assigns_distinct_ids_to_slots() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
-		pending("此集成用例需要独立的临时本地服务")
+		pending("此集成用例需要独立的临时服务")
 		return
 	var folder := "user://network-identity-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	assert_eq(DirAccess.make_dir_recursive_absolute(folder), OK)
@@ -214,11 +233,11 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 	var entry := RealIdentityEntry.new()
 	autofree(entry)
 	entry._save_store = store
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._runtime = Prime.new()
 	var ids: Array[String] = []
 	for slot in 2:
-		entry._begin_local_service_action({"action": "network-time", "slot": slot})
+		entry._begin_service_action({"action": "network-time", "slot": slot})
 		if slot == 0:
 			assert_eq(store.load_slot(0).progress.monsters, old_save.monsters)
 		var response: Array = await _next_response(responses)
@@ -227,7 +246,7 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 			break
 		assert_eq(response[0], "save-id")
 		assert_eq(response[1], 200)
-		entry._on_local_service_response(response[0], response[1], response[2])
+		entry._on_service_response(response[0], response[1], response[2])
 		client.request_json("island", HTTPClient.METHOD_GET, "/island")
 		response = await _next_response(responses)
 		assert_eq(response.size(), 3)
@@ -238,12 +257,12 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 		assert_eq(response[2].id, store.load_slot(slot).progress.networkId)
 	if ids.size() == 2:
 		assert_ne(ids[0], ids[1])
-		entry._begin_local_service_action({"action": "network-time", "slot": 0})
+		entry._begin_service_action({"action": "network-time", "slot": 0})
 		var response: Array = await _next_response(responses)
 		assert_eq(response.size(), 3)
 		if response.size() == 3:
 			assert_eq(response[0], "save-id")
-			entry._on_local_service_response(response[0], response[1], response[2])
+			entry._on_service_response(response[0], response[1], response[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			response = await _next_response(responses)
 			assert_eq(response.size(), 3)
@@ -252,13 +271,13 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 		var changed: Dictionary = store.load_slot(0).progress
 		changed.networkId = ids[1]
 		assert_eq(store.save(0, changed), OK)
-		entry._begin_local_service_action({"action": "network-time", "slot": 0})
+		entry._begin_service_action({"action": "network-time", "slot": 0})
 		response = await _next_response(responses)
 		assert_eq(response.size(), 3)
 		if response.size() == 3:
 			assert_eq(response[0], "save-id")
 			assert_eq(response[2].user.island_id, ids[1])
-			entry._on_local_service_response(response[0], response[1], response[2])
+			entry._on_service_response(response[0], response[1], response[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			response = await _next_response(responses)
 			assert_eq(response.size(), 3)
@@ -266,14 +285,14 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 				assert_eq(response[2].id, ids[1])
 		assert_eq(store.delete_slot(0), OK)
 		assert_eq(store.save(0, Story.initial_progress(0, 2)), OK)
-		entry._begin_local_service_action({"action": "network-time", "slot": 0})
+		entry._begin_service_action({"action": "network-time", "slot": 0})
 		var replacement: String = store.load_slot(0).progress.networkId
 		assert_ne(ids[0], replacement)
 		var registration: Array = await _next_response(responses)
 		assert_eq(registration.size(), 3)
 		if registration.size() == 3:
 			assert_eq(registration[1], 200)
-			entry._on_local_service_response(registration[0], registration[1], registration[2])
+			entry._on_service_response(registration[0], registration[1], registration[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			var replacement_island: Array = await _next_response(responses)
 			assert_eq(replacement_island.size(), 3)
@@ -289,34 +308,34 @@ func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "network-time", "slot": 0}
-	entry._begin_local_service_auth()
+	entry._service_client = client
+	entry._pending_service_action = {"action": "network-time", "slot": 0}
+	entry._begin_service_auth()
 	var first_id: String = store.slots[0].networkId
 	assert_eq(client.requests[0], first_id)
-	entry._on_local_service_response("save-id", 200,
+	entry._on_service_response("save-id", 200,
 		{"token": "first", "user": {"island_id": first_id}})
 	assert_eq(entry.actions, 1)
-	entry._pending_local_action.slot = 1
-	entry._begin_local_service_auth()
+	entry._pending_service_action.slot = 1
+	entry._begin_service_auth()
 	assert_eq(client.token, "", "切换槽位不能沿用旧会话")
 	assert_ne(client.requests[1], first_id)
 	assert_ne(store.slots[1].networkId, first_id)
-	entry._pending_local_action.slot = 0
-	entry._begin_local_service_auth()
+	entry._pending_service_action.slot = 0
+	entry._begin_service_auth()
 	assert_eq(client.requests.back(), first_id)
 	client.base_url = "https://two.example/api/v1"
-	entry._begin_local_service_auth()
+	entry._begin_service_auth()
 	assert_eq(client.requests.back(), first_id)
 	var replacement_id := "01987654321"
 	if first_id != "01123456789":
 		replacement_id = "01123456789"
 	store.slots[0]["networkId"] = replacement_id
-	entry._begin_local_service_auth()
+	entry._begin_service_auth()
 	assert_eq(client.requests.back(), store.slots[0].networkId)
 	store.slots[0] = Story.initial_progress(0, 2)
 	client.base_url = "https://one.example/api/v1"
-	entry._begin_local_service_auth()
+	entry._begin_service_auth()
 	assert_ne(store.slots[0].networkId, first_id)
 	client.free()
 	entry.free()
@@ -327,11 +346,11 @@ func test_old_binding_is_removed_before_connecting() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._runtime = Prime.new()
 	store.slots[0]["networkIdentities"] = {client.base_url.sha256_text(): "a".repeat(32)}
 	store.slots[0]["networkId"] = "01255993228"
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_false(store.slots[0].has("networkIdentities"))
 	assert_eq(client.requests, ["01255993228"])
 	client.free()
@@ -350,7 +369,7 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 	var downloaded: Dictionary = store.load_slot(0).progress
 	downloaded.parameter.moneyBalance = 321
 	downloaded["networkIdentities"] = {"old": "binding"}
-	entry._local_service_id = result.id
+	entry._service_island_id = result.id
 	var other_id := "01987654321"
 	if result.id != "01123456789":
 		other_id = "01123456789"
@@ -359,18 +378,18 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 			downloaded.erase("networkId")
 		else:
 			downloaded.networkId = supplied_id
-		entry._pending_local_action = {"action": "download-save", "slot": 0}
-		entry._on_local_service_response("download-save", 200, {"save": {"data": downloaded}})
+		entry._pending_service_action = {"action": "download-save", "slot": 0}
+		entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
 		assert_eq(store.slots[0].networkId, result.id)
 		assert_eq(store.slots[0].parameter.moneyBalance, 321)
 		assert_false(store.slots[0].has("networkIdentities"))
-	entry._pending_local_action = {"action": "download-save", "slot": 0}
-	entry._on_local_service_response("download-save", 200, {"save": "invalid"})
+	entry._pending_service_action = {"action": "download-save", "slot": 0}
+	entry._on_service_response("download-save", 200, {"save": "invalid"})
 	assert_eq(store.slots[0].parameter.moneyBalance, 321)
 	store.slots[0].networkId = other_id
 	downloaded.parameter.moneyBalance = 999
-	entry._pending_local_action = {"action": "download-save", "slot": 0}
-	entry._on_local_service_response("download-save", 200, {"save": {"data": downloaded}})
+	entry._pending_service_action = {"action": "download-save", "slot": 0}
+	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
 	assert_eq(store.slots[0].parameter.moneyBalance, 321, "请求期间切换存档不能覆盖新存档")
 	entry.free()
 
@@ -380,10 +399,10 @@ func test_auth_rejects_server_id_mismatch() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "network-time", "slot": 0}
-	entry._begin_local_service_auth()
-	entry._on_local_service_response("save-id", 200,
+	entry._service_client = client
+	entry._pending_service_action = {"action": "network-time", "slot": 0}
+	entry._begin_service_auth()
+	entry._on_service_response("save-id", 200,
 		{"token": "wrong", "user": {"island_id": "01123456789"}})
 	assert_eq(entry.auth_error, "identity_mismatch")
 	assert_eq(client.token, "")
@@ -398,13 +417,13 @@ func test_expired_session_reconnects_with_the_same_save_id() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._runtime = Prime.new()
-	entry._pending_local_action = {"action": "profile", "slot": 0}
+	entry._pending_service_action = {"action": "profile", "slot": 0}
 	client.token = "expired"
-	entry._on_local_service_response("profile", 401, {"error": "unauthorized"})
+	entry._on_service_response("profile", 401, {"error": "unauthorized"})
 	assert_eq(client.requests, ["01255993228"])
-	entry._on_local_service_response("save-id", 200,
+	entry._on_service_response("save-id", 200,
 		{"token": "renewed", "user": {"island_id": "01255993228"}})
 	assert_eq(client.token, "renewed")
 	assert_eq(entry.actions, 1)
@@ -417,9 +436,9 @@ func test_failed_identity_save_does_not_register() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "network-time", "slot": 0}
-	entry._begin_local_service_auth()
+	entry._service_client = client
+	entry._pending_service_action = {"action": "network-time", "slot": 0}
+	entry._begin_service_auth()
 	assert_eq(entry.auth_error, "local_save_error")
 	assert_true(client.requests.is_empty())
 	assert_eq(store.save_attempts, 1)
@@ -444,10 +463,10 @@ func test_legacy_market_reservation_is_restored_before_new_registration() -> voi
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._runtime = Prime.new()
 	assert_eq(entry._market_slot_error(0), "", "旧事务不再阻止读取存档")
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_eq(store.slots[0].monsters, original.monsters)
 	assert_eq(store.slots[0].partyOrder, original.partyOrder)
 	assert_false(store.slots[0].has(MarketTransaction.KEY))
@@ -502,10 +521,10 @@ func test_legacy_discard_save_failure_preserves_transaction() -> void:
 	var client := StubAuthClient.new()
 	var entry := IdentityEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._runtime = Prime.new()
 	assert_true(entry._market_slot_error(0).contains("无法保存"))
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_true(store.slots[0].has(MarketTransaction.KEY))
 	assert_true(client.requests.is_empty())
 	assert_eq(entry.auth_error, "local_save_error")
@@ -519,7 +538,7 @@ func test_invalid_request_emits_one_failure() -> void:
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		received.append([operation, status, payload]))
 	assert_false(client.request_json("probe", HTTPClient.METHOD_GET, "invalid"))
-	assert_push_error("Invalid local service operation or path.")
+	assert_push_error("Invalid service operation or path.")
 	assert_eq(received.size(), 1)
 	assert_eq(received[0][2]["error"], "invalid_request")
 	client.free()
@@ -527,6 +546,7 @@ func test_invalid_request_emits_one_failure() -> void:
 
 func test_request_activity_stays_busy_across_chained_responses() -> void:
 	var client := Client.new()
+	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child_autofree(client)
 	var activity: Array = []
 	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
@@ -549,6 +569,7 @@ func test_request_activity_stays_busy_across_chained_responses() -> void:
 
 func test_freeing_client_clears_request_activity() -> void:
 	var client := Client.new()
+	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child(client)
 	var activity: Array = []
 	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
@@ -563,9 +584,9 @@ func test_invalid_save_slot_completes_request() -> void:
 	client.response_received.connect(func(operation: String, _status: int, _payload: Variant) -> void:
 		received.append(operation))
 	assert_false(client.upload_save(2, {}))
-	assert_push_error("Local service save slot must be 0 or 1.")
+	assert_push_error("Service save slot must be 0 or 1.")
 	assert_false(client.download_save(-1))
-	assert_push_error("Local service save slot must be 0 or 1.")
+	assert_push_error("Service save slot must be 0 or 1.")
 	assert_eq(received, ["upload-save", "download-save"])
 	client.free()
 
@@ -573,10 +594,10 @@ func test_invalid_save_slot_completes_request() -> void:
 func test_synchronous_request_failure_is_not_delivered_twice() -> void:
 	var entry := FixtureEntry.new()
 	var client := FailingRequestClient.new()
-	client.receiver = entry._on_local_service_response
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "network-time"}
-	entry._send_local_service_action()
+	client.receiver = entry._on_service_response
+	entry._service_client = client
+	entry._pending_service_action = {"action": "network-time"}
+	entry._send_service_action()
 	assert_eq(entry.responses.size(), 1)
 	client.free()
 	entry.free()
@@ -587,21 +608,21 @@ func test_battle_zone_registers_selected_party_before_loading_records() -> void:
 	var client := RecordingClient.new()
 	entry._runtime = Prime.new()
 	entry._save_store = BattleTeamStore.new()
-	entry._local_service_client = client
-	entry._pending_local_action = {"action": "battle-records", "slot": 0}
-	entry._send_local_service_action()
+	entry._service_client = client
+	entry._pending_service_action = {"action": "battle-records", "slot": 0}
+	entry._send_service_action()
 	assert_eq(client.calls[0], ["battle-team-register", HTTPClient.METHOD_PUT,
 		"/battles/team", {"team": [
 			{"species": 3, "level": 5, "nativeArguments": [3, 5, 0, -1, 0]},
 			{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]}])
-	entry._on_local_service_response("battle-team-register", 200, {"registered": true})
+	entry._on_service_response("battle-team-register", 200, {"registered": true})
 	assert_eq(client.calls[1][0], "battle-records")
-	entry._pending_local_action.clear()
-	entry._on_local_service_response("battle-team-register", 200, {"registered": true})
+	entry._pending_service_action.clear()
+	entry._on_service_response("battle-team-register", 200, {"registered": true})
 	assert_eq(client.calls.size(), 2)
-	entry._pending_local_action = {"action": "battle-records", "slot": 0}
-	entry._on_local_service_response("battle-team-register", 400, {"error": "invalid_battle_team"})
-	assert_true(entry._pending_local_action.is_empty())
+	entry._pending_service_action = {"action": "battle-records", "slot": 0}
+	entry._on_service_response("battle-team-register", 400, {"error": "invalid_battle_team"})
+	assert_true(entry._pending_service_action.is_empty())
 	assert_eq(client.calls.size(), 2, "登记失败不能继续请求战绩")
 	client.free()
 	entry.free()
@@ -609,12 +630,12 @@ func test_battle_zone_registers_selected_party_before_loading_records() -> void:
 
 func test_auth_failure_preserves_pending_operation() -> void:
 	var entry := RoutingEntry.new()
-	entry._pending_local_action = {"action": "market-create"}
-	entry._finish_local_service_error("credentials_unavailable", "凭据不可用")
+	entry._pending_service_action = {"action": "market-create"}
+	entry._finish_service_error("credentials_unavailable", "凭据不可用")
 	assert_eq(entry.responses[0][0], "market-create")
 	assert_eq(entry.responses[0][1], 0)
-	entry._pending_local_action = {"action": "island-random"}
-	entry._finish_local_service_error("credentials_unavailable", "凭据不可用")
+	entry._pending_service_action = {"action": "island-random"}
+	entry._finish_service_error("credentials_unavailable", "凭据不可用")
 	assert_eq(entry.responses[1][0], "island-random-list")
 	entry.free()
 
@@ -622,7 +643,7 @@ func test_auth_failure_preserves_pending_operation() -> void:
 func test_island_entry_does_not_upload_unreadable_save() -> void:
 	var entry := FixtureEntry.new()
 	var client := FailingRequestClient.new()
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._save_store = UnreadableStore.new()
 	entry._send_island_entry(0)
 	assert_eq(entry.auth_error, "local_save_error")
@@ -635,7 +656,7 @@ func test_island_entry_does_not_upload_unsaved_refresh() -> void:
 	var entry := FixtureEntry.new()
 	var client := FailingRequestClient.new()
 	var store := UnwritableStore.new()
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._send_island_entry(0)
@@ -650,7 +671,7 @@ func test_island_entry_preserves_save_when_item_catalog_is_empty() -> void:
 	var entry := FixtureEntry.new()
 	var client := FailingRequestClient.new()
 	var store := UnwritableStore.new()
-	entry._local_service_client = client
+	entry._service_client = client
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	var previous: GameplayData = AssetCatalog._gameplay_data

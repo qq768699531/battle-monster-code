@@ -5,7 +5,7 @@ extends Node2D
 ## 首行 (13, 25)，列表框 (8,22) 212×144，滚动条在 (204,25)。空表画 311「没有喜欢列表.」。
 ## 行内容在 `island_favorite_row.tscn`；OK 进目标资料页（state 24）、48 开删除确认（318）。
 ##
-## 编号输入使用本地服务的岛编号与屏幕数字键盘；方向键和手柄可选择键位。
+## 编号输入使用服务的岛编号与屏幕数字键盘；方向键和手柄可选择键位。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")

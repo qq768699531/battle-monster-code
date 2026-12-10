@@ -4,18 +4,13 @@ This standard-library Python service provides a substitute for the original
 Prime server. Its backend listens only on loopback; an HTTPS reverse proxy can
 make one shared instance available to players on other devices.
 
-Start the service separately from the game, from the repository root in PowerShell:
-
-```powershell
-python tools\local_service\local_server.py
-```
-
-The default endpoint is `http://127.0.0.1:8765/api/v1`. The Godot Prime
+The game's default endpoint is set in `default_service_config.tres`. Change its
+single `service_url` to use another HTTPS service. The Godot Prime
 Network page retains the native notice, occupied-save selection with OK/BACK footers, waiting
 dialog, and server-time synchronization before opening the four native online
 entries. The game only connects to the service; it never starts or stops the
 service process. If the service is unavailable, the request reports a connection
-error. Start or stop the service independently with the command above.
+error. Operators deploy and manage the service independently of the game.
 
 The publisher selects the endpoint before export in the ignored file
 `server-config.tres` at the project root:
@@ -27,13 +22,21 @@ The publisher selects the endpoint before export in the ignored file
 metadata/service_url = "https://game.example.com/api/v1"
 ```
 
-An empty URL or absent file selects the local default. Remote URLs require HTTPS;
-HTTP is accepted only for `localhost` and `127.0.0.1`. With an empty URL,
-`BATTLEMONSTER_LOCAL_SERVICE_PORT` can select a different local port. Godot's
+This optional file overrides the bundled address. The full URL may include a
+port or refer to a LAN or loopback host; public services require HTTPS. HTTP is
+limited to loopback and private IPv4 addresses. Android and browsers can block
+cleartext HTTP, and HTTPS certificates must be trusted and match the host.
+An empty or invalid override is an error. Without this file the game uses its
+bundled address. Godot's
 `all_resources` export includes the `.tres`; ensure the export preset does not
 exclude it, and verify the exported pack after changing it. The file is not
 committed, but the address and certificate are visible to anyone with the build:
 do not place secrets in it.
+
+The editor reads this configuration on startup. Native builds embed it: rebuild
+and redistribute the EXE or APK after changing either the bundled default or
+publisher configuration; existing installed builds cannot pick up this change
+automatically.
 
 For a private/self-signed certificate, the publisher may additionally set
 `metadata/trusted_certificate` to its PEM text (with line breaks encoded as
@@ -59,13 +62,12 @@ If a legacy username equals a save ID, the service relocates the legacy username
 and its account references before creating the new save-ID record; the new record
 does not inherit the legacy account's data.
 Changing servers does not move records or pending transactions; return to the
-original server to recover an unfinished transaction. Service data defaults to
-`%LOCALAPPDATA%\BattleMonster\local-service\service.json`. Use `--data-dir`
-to select another local data directory or `--port` to select another port.
+original server to recover an unfinished transaction. Existing service data
+directories are not migrated or removed by the deployment process.
 
 ## Shared server deployment
 
-To publish the API over SSH, create `tools/local_service/.env` (ignored by Git):
+To publish the API over SSH, create `tools/service/.env` (ignored by Git). If absent, the previous `tools/local_service/.env` is read for compatibility:
 
 ```ini
 BM_API_SSH=root@example.com
@@ -82,16 +84,21 @@ must be Linux with root SSH access, Python 3.10+ at `/usr/bin/python3`, systemd,
 `useradd` and `groupadd`. Run from the repository root:
 
 ```powershell
-python tools\local_service\deploy.py
+python tools\service\deploy.py
 ```
 
-The script uploads `local_server.py` and its service modules as one package,
+`BM_API_PORT` is the private backend port used by the reverse proxy, not a game
+client setting. Players connect to the public HTTPS endpoint on port 443.
+
+The script uploads `server.py` and its service modules as one package,
 creates a dedicated service account and systemd unit on a fresh installation,
 starts the shared-mode service on loopback, and verifies `/health`. A failed
 health check restores the complete previous module set. For an existing
 installation, its unit, account, port
-and paths must match the configuration; mismatches stop deployment rather than
-overwriting an unrelated service. A deployment lock prevents concurrent runs.
+and paths must match the configuration; an existing unit using the previous
+`local_server.py` entry point retains that path via a compatibility launcher.
+Mismatches stop deployment rather than overwriting an unrelated service. A
+deployment lock prevents concurrent runs.
 If restart or health verification fails, the previous code is restored and
 restarted when possible. This is a **code rollback only**: back up the data
 directory before deployment, since data changes or migrations are not reversed.
@@ -103,10 +110,9 @@ and certificate are separately configured in `server-config.tres`; changing
 deployment settings does not update or republish the game.
 
 The game Web client is deployed via GitHub Pages, not to this API server.
-The Pages workflow writes `BATTLEMONSTER_SERVICE_URL` into the exported service
-resource; if the Actions variable is unset, it uses
-`https://api-bm.vorga.cn/api/v1`. The variable remains available for another
-deployment endpoint.
+When the Pages Actions variable `BATTLEMONSTER_SERVICE_URL` is set, the workflow
+writes that address as the override; otherwise Web uses the same bundled default
+as native builds.
 Removing the former SSH publisher does not remove a previously deployed site:
 on the server, identify the old static site by the former `BM_PUBLISH_DIR`
 setting and its `battle-monster.html` entry point, then disable only its Nginx
@@ -118,7 +124,7 @@ Run **one** backend process on the server's loopback interface, with a persisten
 data directory and shared mode enabled:
 
 ```sh
-python3 tools/local_service/local_server.py --host 127.0.0.1 --port 18765 \
+python3 tools/service/server.py --host 127.0.0.1 --port 18765 \
   --data-dir /var/lib/battlemonster-service --shared
 ```
 
@@ -197,33 +203,33 @@ token returned by registration or login.
 | `GET /time` | Unix time for the native connection handshake; no authentication or state mutation |
 | `POST /auth/save-id`, `POST /auth/logout` | Select or create a record by save ID; no ownership verification |
 | `POST /auth/register`, `POST /auth/login` | Legacy password-based API, not used by the game |
-| `GET/PUT /profile` | Local display name and profile |
+| `GET/PUT /profile` | Display name and profile |
 | `GET /saves`, `GET/PUT/DELETE /saves/{0,1}` | Per-account copies of the two game slots |
 | `GET/POST /mail`, `POST /mail/{id}` | Legacy mailbox API; its messages are isolated from the game mailbox |
 | `GET/POST /mailbox`, `GET /mailbox/present`, `POST /mailbox/{id}/claim`, `POST /mailbox/{id}/delete` | Transactional mailbox, daily gift preview, claim and deletion |
-| `GET/POST /friends`, `DELETE /friends/{username}` | Local friend list, capped at ten; POST accepts a username or the player's island identifier and returns the resolved `friend` username and `id` alongside `friends` |
-| `GET /battles/records`, `POST /battles/records` | Local result history |
+| `GET/POST /friends`, `DELETE /friends/{username}` | Friend list, capped at ten; POST accepts a username or the player's island identifier and returns the resolved `friend` username and `id` alongside `friends` |
+| `GET /battles/records`, `POST /battles/records` | Result history |
 | `PUT /battles/team`, `GET /battles/teams/{username}` | Register and read up to three saved party records; own/opponent summaries include rank, wins, losses and island identifier |
-| `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or local friend list |
+| `GET /battles/opponents?mode={quick,ranked,friendly,challenge}` | Eligible registered teams in the native rank window or friend list |
 | `PUT/GET/POST /battles/encounters/{id}` | Start or retrieve a quick, ranked, friendly, challenge or log-rematch encounter with both teams snapshotted, and finish it with an idempotent client-reported result |
-| `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Local match lobby and participant-reported result records |
-| `GET /ranking` | Local Elo-rating ranking, with identifiers and a separate authenticated player's `own` row |
-| `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Local monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
-| `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Local island snapshots, likes, favorites and chronological visit history for both visits made and received |
+| `GET/POST /battles/matches`, `GET/POST /battles/matches/{id}` | Match lobby and participant-reported result records |
+| `GET /ranking` | Elo-rating ranking, with identifiers and a separate authenticated player's `own` row |
+| `GET/POST /market`, `GET /market/prices`, `GET /market/mine`, `DELETE /market/{id}`, `POST /market/{id}:buy`, `POST /market/{id}:collect` | Monster listings: filtered/paged listing page, per-species available count and lowest price, own listings, cancel, buy and collect |
+| `GET/PUT /island`, `GET /islands`, `GET /islands/{id}`, `POST /islands/{id}/visit`, `POST /islands/{id}/like`, `GET /island/visits`, `GET /island/logs`, `GET/POST /island/favorites`, `DELETE /island/favorites/{id}` | Island snapshots, likes, favorites and chronological visit history for both visits made and received |
 | `POST /island/progress` | Idempotent island battle victory settlement |
-| `GET /cash`, `POST /cash/test-credit` | Simulated local balance and explicitly confirmed test credits |
+| `GET /cash`, `POST /cash/test-credit` | Simulated balance and explicitly confirmed test credits |
 | `POST /cash/purchase` | Always rejects real-money purchases |
 
 JSON errors have `error` and `message` fields. The service caps request bodies
 at 1 MiB and uses atomic replacement for persisted state.
 Malformed integer market query parameters return HTTP 400 rather than using defaults.
-Opponent rows include the player's `id` and local `rating` for the masked PHONE
+Opponent rows include the player's `id` and `rating` for the masked PHONE
 and SCORE columns; recorded wins are not a score substitute. Ranked encounters
 (quick, ranked, challenge and rematch) apply zero-sum Elo updates with a 400-point
 scale and K=32, rounded to integer points. Rating transfers cannot reduce a score
 below zero. Each completed encounter writes reciprocal result records for both
 accounts, including each opponent's rank and identifier at match start and the
-signed rating change. This is the local service's scoring rule: the native
+signed rating change. This is the service's scoring rule: the native
 client displays a server-provided signed rank change, but does not expose the
 original server's scoring formula.
 Older records without these fields retain unknown-value placeholders in the UI.
@@ -257,14 +263,15 @@ before using this mailbox on a shared server.
 Run the API and Godot client tests with:
 
 ```powershell
-python -m unittest discover -s tools\local_service -p "test_*.py" -v
-.\tests\run_tests.ps1 -Tests test_local_service_client
+python -m unittest discover -s tools\service -p "test_*.py" -v
+.\tests\run_tests.ps1 -Tests test_service_client
 ```
 
-For the battle transport integration test, start an isolated disposable service,
-set `BM_TEST_SERVICE_URL` to its `/api/v1` URL, and run
+For the battle transport integration test, use an isolated disposable HTTPS
+service on a dedicated test host, set `BM_TEST_SERVICE_URL` to its `/api/v1`
+URL, and run
 `.\tests\run_tests.ps1 -Tests test_battle_transport`. The test creates accounts
-and records a battle in that service's data directory.
+and records a battle in that service's data directory; do not use production.
 
 ## Compatibility boundary
 
@@ -293,8 +300,8 @@ the service's transaction identity, including for legacy accounts.
 
 The native battle engine is not an authoritative server simulation: a local
 match stores participant-reported results, and the ranking view reflects the
-local Elo rating rather than claiming the original ranking formula.
-Likewise, island snapshots and gifts are user-supplied local payloads; the
+service Elo rating rather than claiming the original ranking formula.
+Likewise, island snapshots and gifts are user-supplied payloads; the
 original inventory/economy rules are not inferred by this service.
 
 The island routes keep the native view/enter split: `GET /islands/{id}`
@@ -337,13 +344,11 @@ so the client can add a favorite from an ID the player typed in.
 
 ## Web builds
 
-The exported Web build runs in a browser, which cannot start a local Python
-process. Production Pages builds use `https://api-bm.vorga.cn/api/v1`; local
-Web development may serve the page from `http://127.0.0.1:8060` and connect to
-the local service over HTTP. The service grants CORS only to
+Production Pages builds use `https://api-bm.vorga.cn/api/v1`. The service grants CORS only to
 `https://qq768699531.github.io` (the current Pages origin) and
-`http://127.0.0.1:8060`; arbitrary origins and ports are not allowed. If the
-Pages origin changes, update `CORS_ALLOWED_ORIGINS` in `local_server.py` and
+`http://127.0.0.1:8060` (a development page origin, not an API endpoint);
+arbitrary origins and ports are not allowed. If the
+Pages origin changes, update `CORS_ALLOWED_ORIGINS` in `server.py` and
 deploy the service update. An HTTPS page must use an HTTPS API endpoint because
 browsers block mixed-content requests. The game's HTTP client also has a
 watchdog, so a blocked request surfaces as `request_timeout` instead of

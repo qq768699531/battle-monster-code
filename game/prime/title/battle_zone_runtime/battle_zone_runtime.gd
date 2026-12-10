@@ -311,7 +311,7 @@ static func _list_step(key: int) -> int:
 
 func _request(context: RefCounted, action: String, extra: Dictionary = {}) -> void:
 	context.network_request_pending = true
-	var effect := {"kind": "local-service-request", "action": action,
+	var effect := {"kind": "service-request", "action": action,
 		"slot": context.save_slot_selected}
 	effect.merge(extra)
 	context._pending_effects.append(effect)

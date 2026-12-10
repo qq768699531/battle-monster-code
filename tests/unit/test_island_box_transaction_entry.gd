@@ -25,7 +25,7 @@ class FixtureStore extends RefCounted:
 
 class FixtureClient extends Node:
 	var token := "token"
-	var base_url := "http://127.0.0.1:8765/api/v1"
+	var base_url := "https://service.example/api/v1"
 	var requests: Array = []
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
@@ -74,9 +74,9 @@ func _entry(store: FixtureStore, client: FixtureClient) -> Node:
 		store.progress[Transaction.KEY].reward_progress["networkId"] = store.progress.networkId
 	var entry := FixtureEntry.new()
 	entry._save_store = store
-	entry._local_service_client = client
-	entry._local_service_id = store.progress.networkId
-	entry._local_service_slot = 0
+	entry._service_client = client
+	entry._service_island_id = store.progress.networkId
+	entry._service_slot = 0
 	entry._authenticated_id = store.progress.networkId
 	entry._authenticated_service = client.base_url
 	entry._runtime = Prime.new()
@@ -95,7 +95,7 @@ func _prepared() -> Dictionary:
 
 
 func _health(entry: Node, service := "b".repeat(32)) -> void:
-	entry._on_local_service_response("island-box-health", 200,
+	entry._on_service_response("island-box-health", 200,
 		{"island_box_transactions": true, "service_id": service})
 
 
@@ -105,33 +105,33 @@ func test_recovery_replays_exact_request_and_preserves_failed_save() -> void:
 	var client := FixtureClient.new()
 	var entry := _entry(store, client)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_eq(client.requests.back().operation, "island-box-health")
 	_health(entry, "c".repeat(32))
 	assert_true(store.progress.has(Transaction.KEY), "不向其他服务重放")
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
 	assert_eq(client.requests.back().key, pending.id)
 	assert_eq(client.requests.back().body, {"map": 97, "day": 10})
 	assert_eq(client.requests.back().service_id, pending.service_id)
-	entry._on_local_service_response("island-box-transaction", 0, {"error": "timeout"})
+	entry._on_service_response("island-box-transaction", 0, {"error": "timeout"})
 	assert_true(store.progress.has(Transaction.KEY), "丢回包不得结算")
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	entry._on_service_response("island-box-transaction", 200, receipt)
 	assert_true(store.progress.has(Transaction.KEY), "写盘失败保留事务")
 	store.save_error = OK
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
-	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	entry._on_service_response("island-box-transaction", 200, receipt)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(int(store.progress.inventory["1003"]), 5)
 	assert_eq(client.requests.back().operation, "network-time")
 	var saves := store.saves
-	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	entry._on_service_response("island-box-transaction", 200, receipt)
 	assert_eq(store.saves, saves, "重复回包不重复发奖")
 	entry.free()
 	client.free()
@@ -159,12 +159,12 @@ func test_live_claim_persists_before_sending_and_before_awarding() -> void:
 	assert_eq(client.requests.back().service_id, entry._current_island_service_id)
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
-	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	entry._on_service_response("island-box-transaction", 200, receipt)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(int(store.progress.inventory["1003"]), 5)
 	assert_eq(field.completed, 1)
 	assert_true(field.focused)
-	entry._on_local_service_response("island-box-transaction", 200, receipt)
+	entry._on_service_response("island-box-transaction", 200, receipt)
 	assert_eq(field.completed, 1)
 	field.free()
 	entry.free()
@@ -184,7 +184,7 @@ func test_live_unconfirmed_responses_keep_journal_for_recovery() -> void:
 		entry._current_island_service_id = "b".repeat(32)
 		entry._current_island_username = "01123456789"
 		entry._on_island_box_requested(97, Vector2i.ZERO, false)
-		entry._on_local_service_response("island-box-transaction", response[0], {"error": response[1]})
+		entry._on_service_response("island-box-transaction", response[0], {"error": response[1]})
 		assert_true(entry.returned_to_title, str(response))
 		assert_true(store.progress.has(Transaction.KEY), str(response))
 		assert_eq(field.completed, 0, str(response))
@@ -213,7 +213,7 @@ func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_local_service_response("island-box-transaction", 200,
+	entry._on_service_response("island-box-transaction", 200,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
 	assert_true(entry.returned_to_title)
@@ -237,7 +237,7 @@ func test_live_rejection_saves_without_reward_and_returns_to_title() -> void:
 	entry._current_island_username = "01123456789"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_local_service_response("island-box-transaction", 409,
+	entry._on_service_response("island-box-transaction", 409,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"error": "stale_island_day", "message": "day changed"}})
 	assert_true(entry.returned_to_title)
@@ -257,17 +257,17 @@ func test_recovery_rejects_wrong_account_and_settles_recorded_rejection() -> voi
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	store.progress.networkId = "01987654321"
 	entry._authenticated_id = store.progress.networkId
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
 	assert_eq(client.requests.back().operation, "island-box-health", "账户不同不发送领取")
 	assert_true(store.progress.has(Transaction.KEY))
 	store.progress.networkId = "01123456789"
 	entry._authenticated_id = store.progress.networkId
-	entry._begin_local_service_action({"action": "network-time", "slot": 0})
+	entry._begin_service_action({"action": "network-time", "slot": 0})
 	_health(entry)
 	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"error": "stale_island_day", "message": "day changed"}}
-	entry._on_local_service_response("island-box-transaction", 409, receipt)
+	entry._on_service_response("island-box-transaction", 409, receipt)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_false(store.progress.inventory.has("1003"), "日期不匹配时不发奖")
 	assert_eq(client.requests.back().operation, "network-time")

@@ -42,7 +42,7 @@ content/         游戏数据块：游戏数据与内容设计，不承载运行
   resource_catalog/  资源目录的内容组装场景
 
 tests/           GUT 用例与测试脚本
-tools/           自有工具（资源轮廓、本地服务），带 .gdignore 不被引擎扫描
+tools/           自有工具（资源轮廓、兼容服务），带 .gdignore 不被引擎扫描
 docs/            文档：结构、资源约定、wiki、对账记录
 addons/          GUT 9.7.1（vendored，MIT）
 ```

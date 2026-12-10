@@ -117,7 +117,7 @@ func present(paint: Dictionary) -> void:
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
-## 未拿到的数值画 `--`（原生没有「未知」形态，但本地服务确实可能还没有快照）。
+## 未拿到的数值画 `--`（原生没有「未知」形态，但服务确实可能还没有快照）。
 func _number(value: Variant) -> String:
 	if value is int and int(value) >= 0:
 		return str(int(value))

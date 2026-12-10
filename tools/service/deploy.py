@@ -16,20 +16,23 @@ from pathlib import Path
 
 DIRECTORY = Path(__file__).resolve().parent
 CONFIG_FILE = DIRECTORY / ".env"
+LEGACY_CONFIG_FILE = DIRECTORY.parent / "local_service" / ".env"
 SERVICE_FILES = (
-    "local_service_common.py",
-    "local_service_mail.py",
-    "local_service_market.py",
-    "local_service_battle.py",
-    "local_service_island.py",
-    "local_service_cash.py",
-    "local_service.py",
-    "local_server.py",
+    "service_common.py",
+    "service_mail.py",
+    "service_market.py",
+    "service_battle.py",
+    "service_island.py",
+    "service_cash.py",
+    "service.py",
+    "server.py",
 )
 
 
 def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None) -> dict:
     values: dict[str, str] = {}
+    if path == CONFIG_FILE and not path.is_file() and LEGACY_CONFIG_FILE.is_file():
+        path = LEGACY_CONFIG_FILE
     if path.is_file():
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             line = line.strip()
@@ -84,7 +87,7 @@ def deploy(config: dict) -> None:
 
 
 def main() -> int:
-    argparse.ArgumentParser(description="Publish the shared API using tools/local_service/.env").parse_args()
+    argparse.ArgumentParser(description="Publish the shared API using tools/service/.env").parse_args()
     config = load_config()
     print(f"Deploying API to {config['target']} (SSH {config['ssh_port']}, "
           f"loopback API {config['port']})", flush=True)

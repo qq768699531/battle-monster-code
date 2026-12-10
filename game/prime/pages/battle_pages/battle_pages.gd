@@ -2,7 +2,7 @@ extends Node2D
 ## 战斗区域子页：排行、好友、日志、挑战说明及双方阵容。
 ## 排名战／排行／友谊战／战斗记录复用 engine 的 icon_scroll_list；行几何分别对照
 ## Online_Basic_DrawRankingData、Online_Friendly_List_DrawItem、Online_Basic_DrawLogData。
-## SCORE 使用本地服务 rating，不拿 wins 代替积分；PHONE 使用真实编号，缺字段不造数。
+## SCORE 使用服务 rating，不拿 wins 代替积分；PHONE 使用真实编号，缺字段不造数。
 ## 标题、正文与页脚交给通用窗口，开合时由同一播放器驱动裁切和位置。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")

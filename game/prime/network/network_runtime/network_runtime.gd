@@ -56,11 +56,11 @@ func _leave_mail(context: RefCounted) -> void:
 
 func complete_network_request(context: RefCounted, operation: String, status: int, payload: Variant) -> void:
 	if context.scene != C.NETWORK or not network_request_pending:
-		push_error("Local service response arrived outside a pending network action.")
+		push_error("Service response arrived outside a pending network action.")
 		return
 	network_request_pending = false
 	if not payload is Dictionary:
-		push_error("Invalid local service response: operation=%s status=%d payload=%s" %
+		push_error("Invalid service response: operation=%s status=%d payload=%s" %
 			[operation, status, str(payload)])
 		status = 0
 		payload = {"error": "invalid_response", "message": "服务器响应格式无效。"}
@@ -294,7 +294,7 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 				network_entry_request = true
 				network_slot_page = false
 				context.window_state = 1
-				context._pending_effects.append({"kind": "local-service-request",
+				context._pending_effects.append({"kind": "service-request",
 					"action": "network-time", "slot": context.save_slot_selected})
 				context._clear_input()
 			return
@@ -334,7 +334,7 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 			return
 		context.window_state = UI.WINDOW_PHASE.HIDDEN
 		network_request_pending = true
-		context._pending_effects.append({"kind": "local-service-request",
+		context._pending_effects.append({"kind": "service-request",
 			"action": ["battle-records", "market", "island-entry", "mail"][network_selected],
 			"slot": context.save_slot_selected})
 		context._clear_input()
@@ -343,7 +343,7 @@ func _dispatch_network_key(context: RefCounted, key: int, after_close := false) 
 ## 详情的最终确认也走旧窗口收完后的提交；快回包不能在关闭途中切换正文或打开警告。
 func _submit_detail_action(context: RefCounted, action: Dictionary) -> void:
 	network_request_pending = true
-	context._pending_effects.append({"kind": "local-service-detail-action", "action": action})
+	context._pending_effects.append({"kind": "service-detail-action", "action": action})
 	context._clear_input()
 
 

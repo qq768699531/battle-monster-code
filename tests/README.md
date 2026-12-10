@@ -83,7 +83,7 @@ GUT 不报单项耗时，用「逐项单跑」的方式测：每次只跑一个 
 | `test_book` | 2.2s | 长流程 |
 | `test_field_runtime`（12 项） | 均 0.4–1.9s | 走位等待 |
 | 各 `*_view` 渲染用例 | 0.6–3.7s | UI 截图/布局断言 |
-| `test_local_service_*` | 0.6–1.1s | 起服务、等端口 |
+| `test_service_client` | 0.6–1.1s | 服务客户端 |
 | `test_message_stack` | 0.15s/项 | 像素断言 |
 | `test_original_resource_export` | 0.19s | 加载 1300+ 资源 |
 

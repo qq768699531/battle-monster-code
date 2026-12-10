@@ -1,10 +1,10 @@
-"""Cash routes for the local compatibility service."""
+"""Cash routes for the compatibility service."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from local_service_common import ServiceError, _now, _positive_int
+from service_common import ServiceError, _now, _positive_int
 
 
 class CashRoutes:
@@ -28,5 +28,5 @@ class CashRoutes:
             return 201, {"balance": user["cash"]["balance"], "simulated": True}
         if route == "/cash/purchase" and method == "POST":
             raise ServiceError(501, "payment_disabled",
-                               "Real-money and Cash purchases are disabled in this local service.")
+                               "Real-money and Cash purchases are disabled in this service.")
         return None

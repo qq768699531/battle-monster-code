@@ -1,36 +1,36 @@
-class_name LocalServiceClient
+class_name ServiceClient
 extends Node
-## 兼容服务的 HTTP 客户端；远程服务必须使用 HTTPS，不代表原版在线协议。
+## 兼容服务客户端，不代表原版在线协议；远程服务使用 HTTPS。
 ## busy_changed 覆盖所有在途请求；回包交给宿主后才更新，认证／重试接续请求不会闪收提示框。
 
 signal response_received(operation: String, status: int, payload: Variant)
 signal busy_changed(active: bool)
 
-const DEFAULT_BASE_URL := "http://127.0.0.1:8765/api/v1"
 const MAX_RESPONSE_BYTES := 1_048_576
 ## Web 导出里 `HTTPRequest.timeout` 不一定生效（浏览器把请求挂住时不会回来），
 ## 所以每个请求另起一个 `SceneTreeTimer` 看门狗：到点取消并回一个超时错误，
 ## 否则 `network_request_pending` 永远挂着，网络页整页不再接受输入。
-const HEALTH_TIMEOUT_SECONDS := 1.0
 const REQUEST_TIMEOUT_SECONDS := 8.0
 
-var base_url := DEFAULT_BASE_URL
+var base_url := ""
 var token := ""
 var trusted_ca: X509Certificate
 var _requests: Dictionary = {}
 var _busy := false
 
 
-static func load_service_config(path: String, local_port: String) -> Dictionary:
+static func load_service_config(path: String, default_path: String) -> Dictionary:
 	if not ResourceLoader.exists(path):
 		if FileAccess.file_exists(path):
 			return {"ok": false, "error": "无法读取服务器配置。"}
-		return configured_base_url("", local_port)
+		if not ResourceLoader.exists(default_path):
+			return {"ok": false, "error": "无法读取默认服务器配置。"}
+		path = default_path
 	var config := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if config == null or not config.has_meta("service_url") or \
 			not config.get_meta("service_url") is String:
 		return {"ok": false, "error": "服务器配置缺少有效的 service_url。"}
-	var configured := configured_base_url(config.get_meta("service_url"), local_port)
+	var configured := configured_base_url(config.get_meta("service_url"))
 	if not configured.ok:
 		return configured
 	var pem: Variant = config.get_meta("trusted_certificate", "")
@@ -46,24 +46,31 @@ static func load_service_config(path: String, local_port: String) -> Dictionary:
 	return configured
 
 
-static func configured_base_url(configured: String, local_port: String) -> Dictionary:
+static func configured_base_url(configured: String) -> Dictionary:
 	var url := configured.strip_edges().trim_suffix("/")
-	if url.is_empty():
-		var port := 8765
-		if not local_port.is_empty():
-			if not local_port.is_valid_int() or local_port.to_int() < 1024 or local_port.to_int() > 65535:
-				return {"ok": false, "error": "本地服务端口必须在 1024 到 65535 之间。"}
-			port = local_port.to_int()
-		return {"ok": true, "url": "http://127.0.0.1:%d/api/v1" % port}
 	var expression := RegEx.new()
-	expression.compile("^(?:https://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\])|http://(?:127\\.0\\.0\\.1|localhost))(?::([0-9]{1,5}))?/api/v1$")
+	expression.compile("^(https?)://([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\])(?::([0-9]{1,5}))?/api/v1$")
 	var matched := expression.search(url)
 	if matched == null:
-		return {"ok": false, "error": "服务地址必须是 HTTPS，或使用本机 HTTP，并以 /api/v1 结尾。"}
-	var port_text := matched.get_string(1)
+		return {"ok": false, "error": "服务地址必须是 HTTP 或 HTTPS URL，并以 /api/v1 结尾。"}
+	var port_text := matched.get_string(3)
 	if not port_text.is_empty() and (port_text.to_int() < 1 or port_text.to_int() > 65535):
 		return {"ok": false, "error": "服务地址端口无效。"}
+	if matched.get_string(1) == "http" and not _is_private_host(matched.get_string(2).to_lower()):
+		return {"ok": false, "error": "公网服务地址必须使用 HTTPS。"}
 	return {"ok": true, "url": url.to_lower()}
+
+
+static func _is_private_host(host: String) -> bool:
+	if host == "localhost" or host.ends_with(".localhost") or host == "[::1]":
+		return true
+	if not host.is_valid_ip_address() or host.contains(":"):
+		return false
+	var parts := host.split(".")
+	var first := int(parts[0])
+	var second := int(parts[1])
+	return first == 10 or first == 127 or (first == 172 and second >= 16 and second <= 31) \
+		or (first == 192 and second == 168) or (first == 169 and second == 254)
 
 
 func _sync_busy() -> void:
@@ -93,17 +100,15 @@ func request_json(operation: String, method: int, path: String,
 			(idempotency_key.is_empty() != service_id.is_empty()) or \
 			(not service_id.is_empty() and (service_id.length() != 32 or \
 			not service_id.is_valid_hex_number(false) or service_id.to_lower() != service_id)):
-		push_error("Invalid local service operation or path.")
+		push_error("Invalid service operation or path.")
 		response_received.emit(operation, 0, {
-			"error": "invalid_request", "message": "本地服务请求参数无效。",
+			"error": "invalid_request", "message": "服务请求参数无效。",
 		})
 		return false
 	var request := HTTPRequest.new()
 	if trusted_ca != null:
 		request.set_tls_options(TLSOptions.client(trusted_ca))
 	var timeout := REQUEST_TIMEOUT_SECONDS
-	if operation == "service-health" and base_url.begins_with("http://"):
-		timeout = HEALTH_TIMEOUT_SECONDS
 	request.body_size_limit = MAX_RESPONSE_BYTES
 	request.timeout = timeout
 	request.max_redirects = 0
@@ -131,11 +136,11 @@ func request_json(operation: String, method: int, path: String,
 	if error != OK:
 		_requests.erase(instance_id)
 		request.queue_free()
-		push_error("Could not send local service request: %s" % error_string(error))
+		push_error("Could not send service request: %s" % error_string(error))
 		# 发送失败也要回一次：否则宿主的 `network_request_pending` 永远不落（Web 上尤其致命）。
 		response_received.emit(operation, 0, {
 			"error": "request_failed",
-			"message": "无法发送本地服务请求：%s" % error_string(error),
+			"message": "无法发送服务请求：%s" % error_string(error),
 		})
 		_sync_busy()
 		return false
@@ -153,7 +158,7 @@ func logout() -> bool:
 
 func upload_save(slot: int, save: Dictionary) -> bool:
 	if slot not in [0, 1]:
-		push_error("Local service save slot must be 0 or 1.")
+		push_error("Service save slot must be 0 or 1.")
 		response_received.emit("upload-save", 0, {
 			"error": "invalid_request", "message": "本地存档槽编号无效。",
 		})
@@ -164,7 +169,7 @@ func upload_save(slot: int, save: Dictionary) -> bool:
 
 func download_save(slot: int) -> bool:
 	if slot not in [0, 1]:
-		push_error("Local service save slot must be 0 or 1.")
+		push_error("Service save slot must be 0 or 1.")
 		response_received.emit("download-save", 0, {
 			"error": "invalid_request", "message": "本地存档槽编号无效。",
 		})

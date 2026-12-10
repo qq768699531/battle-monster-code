@@ -16,10 +16,10 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
-const LocalServiceClient = preload("res://game/field/network/local_service_client/local_service_client.gd")
-## 服务与游戏独立启动；发布地址由不纳入版本控制的资源预设指定。
-const LOCAL_SERVICE_PORT_ENV := "BATTLEMONSTER_LOCAL_SERVICE_PORT"
+const ServiceClient = preload("res://game/field/network/service_client/service_client.gd")
+## 发布者配置优先，否则使用游戏默认服务地址。
 const SERVICE_CONFIG_PATH := "res://server-config.tres"
+const DEFAULT_SERVICE_CONFIG_PATH := "res://game/prime/entry/default_service_config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
@@ -90,18 +90,18 @@ var _fade_overlay: ColorRect:
 	get: return _title._fade_overlay
 	set(value): _title._fade_overlay = value
 var _save_store: RefCounted
-var _local_service_client: Node
+var _service_client: Node
 var _network_busy_task := 0
 var _network_transport_busy := false
 var _network_transition_waiting := false
 var _network_timeout_task := 0
 var _network_timeout_message := ""
-var _local_service_id := ""
+var _service_island_id := ""
 var _authenticated_id := ""
-var _local_service_slot := -1
+var _service_slot := -1
 var _authenticated_service := ""
-var _local_service_auth_retried := false
-var _pending_local_action := {}
+var _service_auth_retried := false
+var _pending_service_action := {}
 var _market_service_id := ""
 var _market_recovering := false
 var _market_request_inflight := false
@@ -140,7 +140,7 @@ var _island_box_interior := false
 var _island_progress_live := false
 var _island_progress_recovering := false
 var _island_progress_inflight := false
-var _local_service_configuration_error := ""
+var _service_configuration_error := ""
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
 var _current_island_id := ""
@@ -197,18 +197,17 @@ func _ready() -> void:
 		return
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
-	var port_text := OS.get_environment(LOCAL_SERVICE_PORT_ENV).strip_edges()
-	var service_config := LocalServiceClient.load_service_config(SERVICE_CONFIG_PATH, port_text)
-	_local_service_client = LocalServiceClient.new()
+	var service_config := ServiceClient.load_service_config(SERVICE_CONFIG_PATH, DEFAULT_SERVICE_CONFIG_PATH)
+	_service_client = ServiceClient.new()
 	if service_config.ok:
-		_local_service_client.base_url = service_config.url
-		_local_service_client.trusted_ca = service_config.get("trusted_ca")
+		_service_client.base_url = service_config.url
+		_service_client.trusted_ca = service_config.get("trusted_ca")
 	else:
-		_local_service_configuration_error = str(service_config.error)
-	_local_service_client.response_received.connect(_on_local_service_response)
-	_local_service_client.busy_changed.connect(_on_network_busy_changed)
+		_service_configuration_error = str(service_config.error)
+	_service_client.response_received.connect(_on_service_response)
+	_service_client.busy_changed.connect(_on_network_busy_changed)
 	BusyOverlay.confirmation_closed.connect(_on_network_timeout_confirmed)
-	add_child(_local_service_client)
+	add_child(_service_client)
 	_refresh_slots()
 	_runtime.set_settings(PrimeSettingsStore.load_settings())
 	_apply_display_setting(_runtime.settings)
@@ -612,16 +611,16 @@ func _apply_effects(effects: Array) -> void:
 				if error == OK:
 					_refresh_slots()
 			"local-account":
-				_begin_local_service_action({"action": "profile", "slot": _runtime.save_slot_selected})
-			"local-service-request":
-				_begin_local_service_action(effect)
-			"local-service-detail-action":
+				_begin_service_action({"action": "profile", "slot": _runtime.save_slot_selected})
+			"service-request":
+				_begin_service_action(effect)
+			"service-detail-action":
 				if effect.action.get("kind") == "market-buy":
-					_begin_local_service_action({"action": "market-buy",
+					_begin_service_action({"action": "market-buy",
 						"slot": _runtime.save_slot_selected, "id": effect.action.get("id", ""),
 						"price": effect.action.get("price", 0), "detail": true})
 				else:
-					_begin_local_service_action({"action": "detail-action",
+					_begin_service_action({"action": "detail-action",
 						"slot": _runtime.save_slot_selected, "detail": effect.action})
 
 
@@ -731,9 +730,9 @@ func _on_network_timeout_confirmed(task: int) -> void:
 			_present_state(_runtime._paint(0.0))
 
 
-func _begin_local_service_action(action: Dictionary) -> void:
-	_pending_local_action = action.duplicate(true)
-	_local_service_auth_retried = false
+func _begin_service_action(action: Dictionary) -> void:
+	_pending_service_action = action.duplicate(true)
+	_service_auth_retried = false
 	_mail_service_id = ""
 	_mail_recovering = false
 	_mail_request_inflight = false
@@ -751,11 +750,11 @@ func _begin_local_service_action(action: Dictionary) -> void:
 	if action.has("slot") and str(action.get("action", "")) != "network-time":
 		var blocked := _market_slot_error(int(action.slot))
 		if not blocked.is_empty():
-			_finish_local_service_error("local_save_blocked", blocked)
+			_finish_service_error("local_save_blocked", blocked)
 			return
-	if not _local_service_configuration_error.is_empty():
-		_finish_local_service_error("invalid_service_configuration",
-			_local_service_configuration_error)
+	if not _service_configuration_error.is_empty():
+		_finish_service_error("invalid_service_configuration",
+			_service_configuration_error)
 		return
 	if action.get("action") == "battle-challenge":
 		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
@@ -767,55 +766,55 @@ func _begin_local_service_action(action: Dictionary) -> void:
 		var slot := int(action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") == "error":
-			_finish_local_service_error("local_save_error",
+			_finish_service_error("local_save_error",
 				"无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
 			return
 		var progress: Variant = saved.get("progress")
 		if saved.get("status") == "ready" and progress is Dictionary:
 			var discarded := _discard_legacy_if_needed(slot, progress)
 			if not discarded.ok:
-				_finish_local_service_error("local_save_error", discarded.error)
+				_finish_service_error("local_save_error", discarded.error)
 				return
 			progress = discarded.progress
 		if progress is Dictionary and progress.has(MailTransaction.KEY):
 			_mail_recovering = true
-			_pending_local_action = {"action": progress[MailTransaction.KEY].action, "slot": action.slot}
-			_local_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
+			_pending_service_action = {"action": progress[MailTransaction.KEY].action, "slot": action.slot}
+			_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
 			return
 		if progress is Dictionary and progress.has(BattleTransaction.KEY):
 			_battle_recovering = true
-			_pending_local_action = {"action": "battle-recovery", "slot": action.slot}
-			_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+			_pending_service_action = {"action": "battle-recovery", "slot": action.slot}
+			_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
 			return
 		if progress is Dictionary and progress.has(IslandBoxTransaction.KEY):
 			_island_box_recovering = true
-			_pending_local_action = {"action": "island-box-transaction", "slot": action.slot}
-			_local_service_client.request_json("island-box-health", HTTPClient.METHOD_GET, "/health")
+			_pending_service_action = {"action": "island-box-transaction", "slot": action.slot}
+			_service_client.request_json("island-box-health", HTTPClient.METHOD_GET, "/health")
 			return
 		if progress is Dictionary and progress.has(IslandProgressTransaction.KEY):
 			_island_progress_recovering = true
-			_pending_local_action = {"action": "island-progress", "slot": action.slot}
-			_local_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
+			_pending_service_action = {"action": "island-progress", "slot": action.slot}
+			_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
 			return
 		if progress is Dictionary and progress.has(MarketTransaction.KEY):
 			var pending: Dictionary = progress[MarketTransaction.KEY]
 			_market_recovering = true
-			_pending_local_action = {"action": pending.action, "slot": action.slot}
+			_pending_service_action = {"action": pending.action, "slot": action.slot}
 			_start_market_health()
 			return
 	if action.get("action") == "battle-start":
 		_battle_recovering = true
 		_battle_starting = true
-		_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+		_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
 		return
 	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
 		_start_market_health()
 		return
 	if str(action.get("action", "")) in MailTransaction.ACTIONS:
-		_local_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
+		_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
 		return
 	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
-	_begin_local_service_auth()
+	_begin_service_auth()
 
 
 func _has_legacy_network_state(progress: Dictionary) -> bool:
@@ -856,22 +855,22 @@ func _discard_legacy_network_state(slot: int, progress: Dictionary) -> Dictionar
 
 
 func _start_market_health() -> void:
-	_local_service_client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
+	_service_client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
 
 
 func _market_fail(message: String) -> void:
 	_market_request_inflight = false
 	if _market_recovering:
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		_market_recovering = false
-		_pending_local_action = {"action": "network-time", "slot": slot}
-		_on_local_service_response("network-time", 0, {"error": "market_recovery", "message": message})
+		_pending_service_action = {"action": "network-time", "slot": slot}
+		_on_service_response("network-time", 0, {"error": "market_recovery", "message": message})
 		return
-	var operation := str(_pending_local_action.get("action", "market"))
-	_on_local_service_response(operation, 0, {"error": "market_transaction", "message": message})
+	var operation := str(_pending_service_action.get("action", "market"))
+	_on_service_response(operation, 0, {"error": "market_transaction", "message": message})
 
 
-func _finish_local_service_error(code: String, message: String) -> void:
+func _finish_service_error(code: String, message: String) -> void:
 	if _island_progress_live or _island_progress_recovering:
 		_island_progress_fail(message)
 		return
@@ -887,10 +886,10 @@ func _finish_local_service_error(code: String, message: String) -> void:
 	if _island_box_recovering or _island_box_live:
 		_island_box_fail(message)
 		return
-	var action := str(_pending_local_action.get("action", "local-service"))
+	var action := str(_pending_service_action.get("action", "service"))
 	if action == "island-random":
 		action = "island-random-list"
-	_on_local_service_response(action, 0, {
+	_on_service_response(action, 0, {
 		"error": code, "message": message,
 	})
 
@@ -901,7 +900,7 @@ func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> boo
 	if BattleChallenge.valid(challenge) and challenge.has("reward") and \
 			(not challenge.reward.claimed or \
 				Story.island_day(challenge.completed_at) == Story.island_day(now)):
-		_pending_local_action.clear()
+		_pending_service_action.clear()
 		_runtime.network_request_pending = false
 		_finish_challenge_reward(int(action.slot), true)
 		return true
@@ -910,13 +909,13 @@ func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> boo
 		var message := "今天已经完成挑战赛。"
 		if not challenge.has("reward"):
 			message += "旧记录未保存奖励明细，无法核实此前的发放结果。"
-		_finish_local_service_error("challenge_completed", message)
+		_finish_service_error("challenge_completed", message)
 		return true
 	return false
 
 
 func _battle_recovery_fail(message: String) -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	_battle_recovering = false
 	_battle_request_inflight = false
 	var operation := "network-time"
@@ -924,28 +923,28 @@ func _battle_recovery_fail(message: String) -> void:
 		operation = "battle-start"
 	_battle_starting = false
 	_battle_live_report = false
-	_pending_local_action = {"action": operation, "slot": slot}
-	_on_local_service_response(operation, 0, {"error": "battle_recovery", "message": message})
+	_pending_service_action = {"action": operation, "slot": slot}
+	_on_service_response(operation, 0, {"error": "battle_recovery", "message": message})
 
 
 ## 使用所选存档的 ID 连接；切换 ID 或服务时不能复用旧令牌。
-func _begin_local_service_auth() -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+func _begin_service_auth() -> void:
+	var slot := int(_pending_service_action.get("slot", -1))
 	var id_result := _ensure_save_network_id(slot)
 	if not id_result.ok:
-		_finish_local_service_error("local_save_error", id_result.error)
+		_finish_service_error("local_save_error", id_result.error)
 		return
-	_local_service_id = id_result.id
-	if slot == _local_service_slot and _authenticated_id == _local_service_id and \
-			_authenticated_service == _local_service_client.base_url and \
-			not _local_service_client.token.is_empty():
-		_send_local_service_action()
+	_service_island_id = id_result.id
+	if slot == _service_slot and _authenticated_id == _service_island_id and \
+			_authenticated_service == _service_client.base_url and \
+			not _service_client.token.is_empty():
+		_send_service_action()
 		return
-	_local_service_client.token = ""
+	_service_client.token = ""
 	_authenticated_id = ""
 	_authenticated_service = ""
-	_local_service_slot = slot
-	_local_service_client.connect_save_id(_local_service_id)
+	_service_slot = slot
+	_service_client.connect_save_id(_service_island_id)
 
 
 func _ensure_save_network_id(slot: int) -> Dictionary:
@@ -973,36 +972,36 @@ func _ensure_save_network_id(slot: int) -> Dictionary:
 func _selected_save_id_matches(slot: int) -> bool:
 	var saved: Dictionary = _save_store.load_slot(slot)
 	return saved.get("status") == "ready" and \
-			saved.progress.get("networkId") == _local_service_id
+			saved.progress.get("networkId") == _service_island_id
 
 
-func _send_local_service_action() -> void:
-	if _pending_local_action.is_empty():
+func _send_service_action() -> void:
+	if _pending_service_action.is_empty():
 		return
-	var action := str(_pending_local_action.get("action", "profile"))
-	var slot := int(_pending_local_action.get("slot", 0))
+	var action := str(_pending_service_action.get("action", "profile"))
+	var slot := int(_pending_service_action.get("slot", 0))
 	match action:
 		"network-time":
-			_local_service_client.request_json("network-time", HTTPClient.METHOD_GET, "/time")
+			_service_client.request_json("network-time", HTTPClient.METHOD_GET, "/time")
 		"profile":
-			_local_service_client.request_json("profile", HTTPClient.METHOD_GET, "/profile")
+			_service_client.request_json("profile", HTTPClient.METHOD_GET, "/profile")
 		"upload-save":
 			var saved: Dictionary = _save_store.load_slot(slot)
 			if saved.get("status") == "error":
-				_on_local_service_response("upload-save", 0, {
+				_on_service_response("upload-save", 0, {
 					"error": "local_save_error",
 					"message": "本地存档无法读取：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))),
 				})
 			else:
-				_local_service_client.upload_save(slot, saved.get("progress", {}))
+				_service_client.upload_save(slot, saved.get("progress", {}))
 		"download-save":
-			_local_service_client.download_save(slot)
+			_service_client.download_save(slot)
 		"mail":
-			_local_service_client.request_json("mail", HTTPClient.METHOD_GET, "/mail")
+			_service_client.request_json("mail", HTTPClient.METHOD_GET, "/mail")
 		"mail-list":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox")
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox")
 		"mail-present":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox/present")
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox/present")
 		"mail-send", "mail-claim", "mail-delete":
 			_send_mail_transaction()
 		"battle-records":
@@ -1010,31 +1009,31 @@ func _send_local_service_action() -> void:
 		"battle-recovery", "battle-start":
 			_send_battle_recovery()
 		"battle-ranking":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/ranking")
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/ranking")
 		"battle-friend-add":
-			_local_service_client.request_json(action, HTTPClient.METHOD_POST,
-				"/friends", {"username": str(_pending_local_action.get("username", ""))})
+			_service_client.request_json(action, HTTPClient.METHOD_POST,
+				"/friends", {"username": str(_pending_service_action.get("username", ""))})
 		"battle-friend-delete":
-			_local_service_client.request_json(action, HTTPClient.METHOD_DELETE,
-				"/friends/" + str(_pending_local_action.get("username", "")).uri_encode())
+			_service_client.request_json(action, HTTPClient.METHOD_DELETE,
+				"/friends/" + str(_pending_service_action.get("username", "")).uri_encode())
 		"battle-quick", "battle-ranked", "battle-friendly", "battle-challenge":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
+			_service_client.request_json(action, HTTPClient.METHOD_GET,
 				"/battles/opponents?mode=" + action.trim_prefix("battle-"))
 		"battle-target":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
-				"/battles/teams/" + str(_pending_local_action.get("username", "")).uri_encode())
+			_service_client.request_json(action, HTTPClient.METHOD_GET,
+				"/battles/teams/" + str(_pending_service_action.get("username", "")).uri_encode())
 		"battle-log":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/records")
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/records")
 		"market":
-			_local_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
+			_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
 		"market-prices":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET,
-				"/market/prices?attr=%d" % int(_pending_local_action.get("attr", 1)))
+			_service_client.request_json(action, HTTPClient.METHOD_GET,
+				"/market/prices?attr=%d" % int(_pending_service_action.get("attr", 1)))
 		"market-list":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market?%s" %
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/market?%s" %
 				_market_query())
 		"market-mine":
-			_local_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
+			_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
 				_market_query())
 		"market-create", "market-buy", "market-cancel", "market-collect":
 			_send_market_transaction()
@@ -1043,27 +1042,27 @@ func _send_local_service_action() -> void:
 		"island-progress":
 			_send_island_progress()
 		"island-random":
-			_local_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
+			_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
 		"island-favorites":
-			_local_service_client.request_json("island-favorites", HTTPClient.METHOD_GET,
+			_service_client.request_json("island-favorites", HTTPClient.METHOD_GET,
 				"/island/favorites")
 		"island-logs":
-			_local_service_client.request_json("island-logs", HTTPClient.METHOD_GET,
+			_service_client.request_json("island-logs", HTTPClient.METHOD_GET,
 				"/island/logs")
 		"island-entry":
 			_send_island_entry(slot)
 		"cash":
-			_local_service_client.request_json("cash", HTTPClient.METHOD_GET, "/cash")
+			_service_client.request_json("cash", HTTPClient.METHOD_GET, "/cash")
 		"detail-action":
-			_send_local_service_detail_action(_pending_local_action.get("detail", {}))
+			_send_service_detail_action(_pending_service_action.get("detail", {}))
 		_:
-			_on_local_service_response(action, 0, {
-				"error": "unsupported_action", "message": "此本地服务操作尚未接入。",
+			_on_service_response(action, 0, {
+				"error": "unsupported_action", "message": "此服务操作尚未接入。",
 			})
 
 
-func _send_local_service_detail_action(detail: Dictionary) -> void:
+func _send_service_detail_action(detail: Dictionary) -> void:
 	var identifier := str(detail.get("id", ""))
 	var island_id := str(detail.get("id", "")).uri_encode()
 	var operation := ""
@@ -1090,29 +1089,29 @@ func _send_local_service_detail_action(detail: Dictionary) -> void:
 			path = "/island/favorites/%s" % island_id
 			method = HTTPClient.METHOD_DELETE
 		_:
-			_on_local_service_response("detail-action", 0, {
-				"error": "unsupported_action", "message": "此本地服务操作尚未接入。",
+			_on_service_response("detail-action", 0, {
+				"error": "unsupported_action", "message": "此服务操作尚未接入。",
 			})
 			return
-	_local_service_client.request_json(operation, method, path, body)
+	_service_client.request_json(operation, method, path, body)
 
 
 ## 原版进入战斗区域前上传出战三格；这里先保存原始存档记录，战斗初始化另负责恢复能力值。
 func _register_battle_team(slot: int) -> void:
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") != "ready":
-		_finish_local_service_error("local_save_error", "无法读取出战队伍的存档。")
+		_finish_service_error("local_save_error", "无法读取出战队伍的存档。")
 		return
 	var team := SaveData.party_monsters(saved.progress)
-	_local_service_client.request_json("battle-team-register", HTTPClient.METHOD_PUT,
+	_service_client.request_json("battle-team-register", HTTPClient.METHOD_PUT,
 		"/battles/team", {"team": team})
 
 
-func _on_local_service_response(operation: String, status: int, payload: Variant) -> void:
+func _on_service_response(operation: String, status: int, payload: Variant) -> void:
 	if operation == "island-progress-health":
 		if not _island_progress_live and not _island_progress_recovering:
 			return
-		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 		var progress: Variant = saved.get("progress")
 		if status != 200 or not payload is Dictionary or \
 				payload.get("island_progress_transactions") != true or \
@@ -1121,18 +1120,18 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				payload.get("service_id") != progress[IslandProgressTransaction.KEY].service_id:
 			_island_progress_fail("无法确认未知岛结算所属服务；待结算记录已保留。")
 			return
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
 	if operation == "island-progress":
 		if not _island_progress_inflight:
 			return
 		_island_progress_inflight = false
-		if status == 401 and not _local_service_auth_retried:
-			_local_service_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+		if status == 401 and not _service_auth_retried:
+			_service_auth_retried = true
+			_service_client.token = ""
+			_begin_service_auth()
 			return
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		var progress: Variant = saved.get("progress")
 		if saved.get("status") != "ready" or not progress is Dictionary or \
@@ -1152,13 +1151,13 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_slot_progress[slot] = progress
 		if _island_progress_live:
 			_island_progress_live = false
-			_pending_local_action.clear()
+			_pending_service_action.clear()
 			_field.finish_island_progress(points)
 			_field.set_island_box_pending(false)
 			return
 		_island_progress_recovering = false
-		_pending_local_action = {"action": "network-time", "slot": slot}
-		_send_local_service_action()
+		_pending_service_action = {"action": "network-time", "slot": slot}
+		_send_service_action()
 		return
 	if operation == "battle-create-team":
 		if not _battle_request_inflight:
@@ -1167,8 +1166,8 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
 				not _battle_auth_retried:
 			_battle_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+			_service_client.token = ""
+			_begin_service_auth()
 			return
 		if status != 200 or not payload is Dictionary or payload.get("registered") != true:
 			_battle_recovery_fail("出战队伍登记失败；对局日志已保留，可重新连接后恢复。")
@@ -1176,10 +1175,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		_send_battle_create()
 		return
 	if operation == "battle-team-register":
-		if _pending_local_action.get("action") != "battle-records":
+		if _pending_service_action.get("action") != "battle-records":
 			return
 		if status == 200 and payload is Dictionary and payload.get("registered") == true:
-			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET,
+			_service_client.request_json("battle-records", HTTPClient.METHOD_GET,
 				"/battles/records")
 			return
 		if status == 200:
@@ -1195,9 +1194,9 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_mail_fail("无法确认支持事务恢复的邮箱服务，未发送交易。")
 			return
 		_mail_service_id = payload.service_id
-		var paid_required := int(_pending_local_action.get("price", 0)) > 0
+		var paid_required := int(_pending_service_action.get("price", 0)) > 0
 		if _mail_recovering:
-			var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+			var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 			var progress: Variant = saved.get("progress")
 			if saved.get("status") != "ready" or not progress is Dictionary or \
 					not MailTransaction.valid(progress.get(MailTransaction.KEY)) or \
@@ -1209,17 +1208,17 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if paid_required and payload.get("mail_paid_gifts") != true:
 			_mail_fail("服务不支持要求付款的邮件交易，未发送请求。")
 			return
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
-	if _mail_request_inflight and operation == str(_pending_local_action.get("action", "")):
+	if _mail_request_inflight and operation == str(_pending_service_action.get("action", "")):
 		_mail_request_inflight = false
 		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
 				not _mail_auth_retried:
 			_mail_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+			_service_client.token = ""
+			_begin_service_auth()
 			return
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") != "ready":
 			_mail_fail("无法读取邮箱事务，请重新进入网络页恢复。")
@@ -1245,32 +1244,32 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		payload = settled.result
 		if _mail_recovering:
 			_mail_recovering = false
-			_pending_local_action = {"action": "network-time", "slot": slot}
+			_pending_service_action = {"action": "network-time", "slot": slot}
 			if status >= 400:
 				_runtime.set_warning(1, "邮箱事务已恢复：%s" % str(payload.get("message", "")))
-			_send_local_service_action()
+			_send_service_action()
 			return
 	if operation == "battle-service-health":
 		if not _battle_recovering:
 			return
-		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 		var progress: Variant = saved.get("progress")
 		if status != 200 or not payload is Dictionary or payload.get("battle_encounters") != true or \
 				not MarketTransaction._hex(payload.get("service_id"), 32) or \
 				saved.get("status") != "ready" or not progress is Dictionary:
-			_battle_recovery_fail("无法确认对局所属的本地服务，存档未更改。")
+			_battle_recovery_fail("无法确认对局所属的服务，存档未更改。")
 			return
 		if not _battle_starting and (not BattleTransaction.valid(progress.get(BattleTransaction.KEY)) or \
 				progress[BattleTransaction.KEY].service_id != payload.service_id):
-			_battle_recovery_fail("对局所属的本地服务不匹配，存档未更改。")
+			_battle_recovery_fail("对局所属的服务不匹配，存档未更改。")
 			return
 		_battle_service_id = payload.service_id
 		var pending: Variant = progress.get(BattleTransaction.KEY)
-		if _pending_local_action.get("mode") == "challenge" or \
+		if _pending_service_action.get("mode") == "challenge" or \
 				(BattleTransaction.valid(pending) and pending.mode == "challenge"):
-			_local_service_client.request_json("battle-service-time", HTTPClient.METHOD_GET, "/time")
+			_service_client.request_json("battle-service-time", HTTPClient.METHOD_GET, "/time")
 			return
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
 	if operation == "battle-service-time":
 		if not _battle_recovering:
@@ -1284,7 +1283,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_battle_recovery_fail("无法确认服务器时间，挑战赛进度未更改。")
 			return
 		_runtime.network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
 	if operation == "battle-recovery":
 		if not _battle_request_inflight:
@@ -1293,10 +1292,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
 				not _battle_auth_retried:
 			_battle_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+			_service_client.token = ""
+			_begin_service_auth()
 			return
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") != "ready":
 			_battle_recovery_fail("无法读取待确认的对局。")
@@ -1332,29 +1331,29 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if _battle_live_report:
 			_battle_live_report = false
 			# 联网战果确认后刷新战绩并返回开战前页面；不走单机回标题的出口（Game_out）。
-			_pending_local_action = {"action": "battle-records", "slot": slot}
-			_local_service_client.request_json("battle-records", HTTPClient.METHOD_GET, "/battles/records")
+			_pending_service_action = {"action": "battle-records", "slot": slot}
+			_service_client.request_json("battle-records", HTTPClient.METHOD_GET, "/battles/records")
 			return
-		_pending_local_action = {"action": "network-time", "slot": slot}
-		_send_local_service_action()
+		_pending_service_action = {"action": "network-time", "slot": slot}
+		_send_service_action()
 		return
 	if operation == "island-box-health":
 		if not _island_box_recovering:
 			return
-		var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+		var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 		var progress: Variant = saved.get("progress")
 		if status != 200 or not payload is Dictionary or payload.get("island_box_transactions") != true or \
 				not IslandBoxTransaction._hex(payload.get("service_id"), 32) or \
 				saved.get("status") != "ready" or not progress is Dictionary:
-			_island_box_fail("无法确认宝箱事务所属的本地服务，存档未更改。")
+			_island_box_fail("无法确认宝箱事务所属的服务，存档未更改。")
 			return
 		if not IslandBoxTransaction.valid(
 				progress.get(IslandBoxTransaction.KEY)) or \
 				progress[IslandBoxTransaction.KEY].service_id != payload.service_id:
-			_island_box_fail("宝箱事务所属的本地服务不匹配。")
+			_island_box_fail("宝箱事务所属的服务不匹配。")
 			return
 		_island_box_service_id = payload.service_id
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
 	if operation == "island-box-transaction":
 		if not _island_box_inflight:
@@ -1363,10 +1362,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
 				not _island_box_auth_retried:
 			_island_box_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+			_service_client.token = ""
+			_begin_service_auth()
 			return
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") != "ready":
 			_island_box_fail("无法读取待确认的宝箱事务。")
@@ -1391,7 +1390,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		if _island_box_live:
 			_island_box_live = false
 			_island_box_journal_saved = false
-			_pending_local_action.clear()
+			_pending_service_action.clear()
 			if status == 200 and not _field.finish_island_box(
 					_island_box_map, _island_box_tile, pending.item, pending.added):
 				_return_to_title()
@@ -1406,39 +1405,39 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			return
 		RewardGrant.present_effects(settled.gain_effects)
 		_island_box_recovering = false
-		_pending_local_action = {"action": "network-time", "slot": slot}
+		_pending_service_action = {"action": "network-time", "slot": slot}
 		if status >= 400:
 			_runtime.set_warning(1, "宝箱事务已恢复：%s" % str(settled.result.get("message", "")))
-		_send_local_service_action()
+		_send_service_action()
 		return
 	if operation in MarketTransaction.ACTIONS and not _market_request_inflight and \
-			operation != str(_pending_local_action.get("action", "")):
+			operation != str(_pending_service_action.get("action", "")):
 		return
 	if operation == "market-service-health":
 		if status != 200 or not payload is Dictionary or payload.get("market_transactions") != true or \
 				not MarketTransaction._hex(payload.get("service_id"), 32):
-			_market_fail("无法确认支持事务恢复的本地服务，未发送市场交易。")
+			_market_fail("无法确认支持事务恢复的服务，未发送市场交易。")
 			return
 		_market_service_id = payload.service_id
 		if _market_recovering:
-			var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+			var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 			var progress: Variant = saved.get("progress")
 			if saved.get("status") != "ready" or not progress is Dictionary or \
 					not MarketTransaction.valid(progress.get(MarketTransaction.KEY)) or \
 					progress[MarketTransaction.KEY].service_id != _market_service_id:
-				_market_fail("本地服务与待恢复交易不匹配，存档未更改。")
+				_market_fail("服务与待恢复交易不匹配，存档未更改。")
 				return
-		_begin_local_service_auth()
+		_begin_service_auth()
 		return
-	if _market_request_inflight and operation == str(_pending_local_action.get("action", "")):
+	if _market_request_inflight and operation == str(_pending_service_action.get("action", "")):
 		_market_request_inflight = false
 		if status == 401 and payload is Dictionary and payload.get("error") == "unauthorized" and \
 				not _market_auth_retried:
 			_market_auth_retried = true
-			_local_service_client.token = ""
-			_begin_local_service_auth()
+			_service_client.token = ""
+			_begin_service_auth()
 			return
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		var saved: Dictionary = _save_store.load_slot(slot)
 		if saved.get("status") != "ready":
 			_market_fail("无法读取待确认交易；请重新进入网络页恢复。")
@@ -1458,30 +1457,30 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		RewardGrant.present_effects(settled.gain_effects)
 		if _market_recovering:
 			_market_recovering = false
-			_pending_local_action = {"action": "network-time", "slot": slot}
+			_pending_service_action = {"action": "network-time", "slot": slot}
 			if status >= 400:
 				_runtime.set_warning(1, "市场交易已恢复：%s" % str(payload.get("message", "")))
-			_send_local_service_action()
+			_send_service_action()
 			return
 	if operation != "save-id" and status == 401 and payload is Dictionary and \
-			payload.get("error") == "unauthorized" and not _pending_local_action.is_empty() and \
-			not _local_service_auth_retried:
-		_local_service_auth_retried = true
-		_local_service_client.token = ""
-		_begin_local_service_auth()
+			payload.get("error") == "unauthorized" and not _pending_service_action.is_empty() and \
+			not _service_auth_retried:
+		_service_auth_retried = true
+		_service_client.token = ""
+		_begin_service_auth()
 		return
 	if operation == "save-id":
 		if status >= 200 and status < 300 and payload is Dictionary and \
 				payload.get("token") is String:
 			if not payload.get("user") is Dictionary or \
-					payload.user.get("island_id") != _local_service_id:
-				_finish_local_service_error("identity_mismatch",
+					payload.user.get("island_id") != _service_island_id:
+				_finish_service_error("identity_mismatch",
 					"服务器账户编号与存档不一致；联网操作未执行。")
 				return
-			_local_service_client.token = payload.token
-			_authenticated_id = _local_service_id
-			_authenticated_service = _local_service_client.base_url
-			_send_local_service_action()
+			_service_client.token = payload.token
+			_authenticated_id = _service_island_id
+			_authenticated_service = _service_client.base_url
+			_send_service_action()
 			return
 		if _island_progress_recovering or _island_progress_live:
 			_island_progress_fail("未知岛结算账户认证失败；待结算记录已保留。")
@@ -1493,10 +1492,10 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			_battle_recovery_fail("对局原账户登录失败，未创建新账户。")
 			return
 		if _mail_recovering or (_mail_auth_retried and \
-				str(_pending_local_action.get("action", "")) in MailTransaction.ACTIONS):
+				str(_pending_service_action.get("action", "")) in MailTransaction.ACTIONS):
 			_mail_fail("邮箱事务原账户登录失败，未创建新账户。")
 			return
-		operation = str(_pending_local_action.get("action", "local-account"))
+		operation = str(_pending_service_action.get("action", "local-account"))
 	elif operation == "download-save" and status >= 200 and status < 300:
 		var cloud_save: Variant = null
 		if payload is Dictionary:
@@ -1504,7 +1503,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 		var save_data: Variant = null
 		if cloud_save is Dictionary:
 			save_data = cloud_save.get("data")
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		save_data = Story.normalize_integer_types(save_data)
 		var blocked := _market_slot_error(slot)
 		if not blocked.is_empty():
@@ -1517,7 +1516,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			status = 422
 			payload = {"error": "invalid_save", "message": "服务器存档格式无效；本地存档未更改。"}
 		else:
-			save_data["networkId"] = _local_service_id
+			save_data["networkId"] = _service_island_id
 		if status >= 200 and status < 300 and (not Story.validate_progress(save_data, slot) or \
 				save_data.has(MarketTransaction.KEY) or save_data.has(IslandBoxTransaction.KEY) or \
 				save_data.has(BattleTransaction.KEY) or save_data.has(MailTransaction.KEY) or \
@@ -1534,7 +1533,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 			else:
 				_refresh_slots()
 				payload = {"slot": slot, "downloaded": true}
-	var response_slot := int(_pending_local_action.get("slot", -1))
+	var response_slot := int(_pending_service_action.get("slot", -1))
 	if operation == "island-entry" and status == 200:
 		var value: Variant = null
 		if payload is Dictionary:
@@ -1553,7 +1552,7 @@ func _on_local_service_response(operation: String, status: int, payload: Variant
 				payload = {"error": "local_save_error", "message": "未知岛进度保存失败：%s" % error_string(error)}
 			elif response_slot >= 0 and response_slot < _slot_progress.size():
 				_slot_progress[response_slot] = saved.progress
-	_pending_local_action.clear()
+	_pending_service_action.clear()
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		_runtime.complete_network_request(operation, int(status), payload)
 		if operation == "battle-records" and status == 200 and not _runtime.network_detail:
@@ -1768,9 +1767,9 @@ func _market_slot_error(slot: int) -> String:
 			return discarded.error
 		progress = discarded.progress
 	if progress.has(MarketTransaction.KEY):
-		return "该存档有待确认的市场交易，请连接原本地服务恢复交易后再操作。"
+		return "该存档有待确认的市场交易，请连接原服务恢复交易后再操作。"
 	if progress.has(IslandBoxTransaction.KEY):
-		return "该存档有待确认的未知岛宝箱，请连接原本地服务恢复交易后再操作。"
+		return "该存档有待确认的未知岛宝箱，请连接原服务恢复交易后再操作。"
 	if progress.has(IslandProgressTransaction.KEY):
 		return "该存档有待确认的未知岛战斗结算，请连接原服务恢复后再操作。"
 	if progress.has(BattleTransaction.KEY):
@@ -1782,30 +1781,30 @@ func _market_slot_error(slot: int) -> String:
 
 func _mail_fail(message: String) -> void:
 	_mail_request_inflight = false
-	var operation := str(_pending_local_action.get("action", "mail-list"))
+	var operation := str(_pending_service_action.get("action", "mail-list"))
 	if _mail_recovering:
-		var slot := int(_pending_local_action.get("slot", -1))
+		var slot := int(_pending_service_action.get("slot", -1))
 		_mail_recovering = false
 		operation = "network-time"
-		_pending_local_action = {"action": operation, "slot": slot}
-	_on_local_service_response(operation, 0, {"error": "mail_transaction", "message": message})
+		_pending_service_action = {"action": operation, "slot": slot}
+	_on_service_response(operation, 0, {"error": "mail_transaction", "message": message})
 
 
 func _send_mail_transaction() -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") != "ready":
 		_mail_fail("无法读取邮箱事务的存档。")
 		return
 	var progress: Dictionary = saved.progress
-	var action := str(_pending_local_action.get("action", ""))
+	var action := str(_pending_service_action.get("action", ""))
 	var pending: Variant = progress.get(MailTransaction.KEY)
 	if pending == null:
 		if _mail_recovering:
 			_mail_fail("待恢复的邮箱事务已不存在。")
 			return
 		var resources: Object = null
-		var gift: Variant = _pending_local_action.get("gift")
+		var gift: Variant = _pending_service_action.get("gift")
 		if gift is Dictionary and (action == "mail-claim" and gift.get("kind") != "money" or \
 				action == "mail-send" and gift.get("kind") == "monster"):
 			resources = WorldResources.new()
@@ -1813,8 +1812,8 @@ func _send_mail_transaction() -> void:
 				_mail_fail("无法读取邮件附件所需的游戏资源。")
 				return
 		var id := Crypto.new().generate_random_bytes(16).hex_encode()
-		var prepared := MailTransactionRuntime.prepare(progress, action, _pending_local_action,
-			_mail_service_id, _local_service_id, id, resources)
+		var prepared := MailTransactionRuntime.prepare(progress, action, _pending_service_action,
+			_mail_service_id, _service_island_id, id, resources)
 		if not prepared.ok:
 			_mail_fail(str(prepared.error))
 			return
@@ -1830,7 +1829,7 @@ func _send_mail_transaction() -> void:
 		pending = progress.get(MailTransaction.KEY)
 	if not MailTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _mail_service_id or \
-			pending.username != _local_service_id:
+			pending.username != _service_island_id:
 		_mail_fail("邮箱事务的账户或服务身份不匹配，未发送请求。")
 		return
 	if slot >= 0 and slot < _slot_progress.size():
@@ -1842,7 +1841,7 @@ func _send_mail_transaction() -> void:
 			endpoint = "claim"
 		path += "/%s/%s" % [pending.mail_id, endpoint]
 	_mail_request_inflight = true
-	_local_service_client.request_json(action, HTTPClient.METHOD_POST, path, {}, pending.id,
+	_service_client.request_json(action, HTTPClient.METHOD_POST, path, {}, pending.id,
 		pending.body_json, pending.service_id)
 
 
@@ -1852,7 +1851,7 @@ func _send_mail_transaction() -> void:
 func _send_island_entry(slot: int) -> void:
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") == "error":
-		_finish_local_service_error("local_save_error",
+		_finish_service_error("local_save_error",
 			"本地存档无法读取：%s；未上传未知岛资料。" %
 			error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
 		return
@@ -1866,7 +1865,7 @@ func _send_island_entry(slot: int) -> void:
 	# 跨天则重掷两组货架并让 25 张岛图的宝箱恢复；刷完就写盘（原版刷完也存档）。
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	if catalog == null or catalog.items.is_empty():
-		_finish_local_service_error("island_content_error", "未知岛道具数据不可用；未刷新或上传岛屿资料。")
+		_finish_service_error("island_content_error", "未知岛道具数据不可用；未刷新或上传岛屿资料。")
 		return
 	var day := Story.island_day(Time.get_unix_time_from_system() +
 		float(_runtime.network_server_time_delta_seconds))
@@ -1875,14 +1874,14 @@ func _send_island_entry(slot: int) -> void:
 	if not progress.is_empty() and Story.refresh_island(progress, day, items, roll):
 		var save_error: int = _save_store.save(slot, progress)
 		if save_error != OK:
-			_finish_local_service_error("local_save_error",
+			_finish_service_error("local_save_error",
 				"未知岛每日刷新后写盘失败：%s；未上传未知岛资料。" % error_string(save_error))
 			return
 	var snapshot := {"level": int(level_progress.level),
 		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)],
 		"day": day, "stock": progress.get("islandStock", {}),
 		"boxes": Story.island_box_bitmap(progress)}
-	_local_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
+	_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
 		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress),
 			"standard_points": points})
 
@@ -1890,14 +1889,14 @@ func _send_island_entry(slot: int) -> void:
 ## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
 ## 与进岛（原生把 `map_id = 97`、`hero_tile = (15, 13)` 写进 MapData 后切回 GameCanvas）。
 ## 精灵市场的请求参数：原生 `Net_auction_3REQUEST` 的 (种类, 属性, —, —, 页, 条数, 排序)。
-## 本地服务按这组参数在服务端筛选/排序/分页，客户端不再二次过滤。
+## 服务按这组参数在服务端筛选/排序/分页，客户端不再二次过滤。
 func _market_query() -> String:
 	return "page=%d&limit=%d&sort=%d&attr=%d&species=%d" % [
-		maxi(1, int(_pending_local_action.get("page", 1))),
-		maxi(1, int(_pending_local_action.get("limit", 5))),
-		int(_pending_local_action.get("sort", 2)),
-		int(_pending_local_action.get("attr", 0)),
-		int(_pending_local_action.get("species", -1))]
+		maxi(1, int(_pending_service_action.get("page", 1))),
+		maxi(1, int(_pending_service_action.get("limit", 5))),
+		int(_pending_service_action.get("sort", 2)),
+		int(_pending_service_action.get("attr", 0)),
+		int(_pending_service_action.get("species", -1))]
 
 
 ## 胜利后的角色数据与待上报意图一起落盘；回包丢失时用同一事务号重发。
@@ -1940,27 +1939,27 @@ func _on_island_progress_requested(map_id: int) -> void:
 		_runtime.set_warning(1, "未知岛战斗保存失败：%s；未发送结算。" % error_string(error))
 		return
 	_island_progress_live = true
-	_local_service_auth_retried = false
-	_pending_local_action = {"action": "island-progress", "slot": slot}
-	if not _local_service_configuration_error.is_empty():
-		_island_progress_fail(_local_service_configuration_error)
+	_service_auth_retried = false
+	_pending_service_action = {"action": "island-progress", "slot": slot}
+	if not _service_configuration_error.is_empty():
+		_island_progress_fail(_service_configuration_error)
 		return
-	_local_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
+	_service_client.request_json("island-progress-health", HTTPClient.METHOD_GET, "/health")
 
 
 func _send_island_progress() -> void:
-	var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+	var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary or \
 			not IslandProgressTransaction.valid(progress.get(IslandProgressTransaction.KEY)):
 		_island_progress_fail("无法读取未知岛待结算记录。")
 		return
 	var pending: Dictionary = progress[IslandProgressTransaction.KEY]
-	if pending.username != _local_service_id:
+	if pending.username != _service_island_id:
 		_island_progress_fail("未知岛结算账户不匹配。")
 		return
 	_island_progress_inflight = true
-	_local_service_client.request_json("island-progress", HTTPClient.METHOD_POST,
+	_service_client.request_json("island-progress", HTTPClient.METHOD_POST,
 		"/island/progress", {"island_id": pending.island_id, "map": pending.map},
 		pending.id, "", pending.service_id)
 
@@ -1969,14 +1968,14 @@ func _island_progress_fail(message: String) -> void:
 	_island_progress_inflight = false
 	if _island_progress_live:
 		_island_progress_live = false
-		_pending_local_action.clear()
+		_pending_service_action.clear()
 		_return_to_title()
 		_runtime.set_warning(1, message + " 请连接原服务恢复结算。")
 		return
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	_island_progress_recovering = false
-	_pending_local_action = {"action": "network-time", "slot": slot}
-	_on_local_service_response("network-time", 0,
+	_pending_service_action = {"action": "network-time", "slot": slot}
+	_on_service_response("network-time", 0,
 		{"error": "island_progress_recovery", "message": message})
 
 
@@ -1985,7 +1984,7 @@ func _island_box_fail(message: String) -> void:
 	_island_box_inflight = false
 	if _island_box_live:
 		_island_box_live = false
-		_pending_local_action.clear()
+		_pending_service_action.clear()
 		if _island_box_journal_saved:
 			_island_box_journal_saved = false
 			_return_to_title()
@@ -1994,15 +1993,15 @@ func _island_box_fail(message: String) -> void:
 			_field.set_island_box_pending(false)
 			MessageStack.say(message)
 		return
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	_island_box_recovering = false
-	_pending_local_action = {"action": "network-time", "slot": slot}
-	_on_local_service_response("network-time", 0,
+	_pending_service_action = {"action": "network-time", "slot": slot}
+	_on_service_response("network-time", 0,
 		{"error": "island_box_recovery", "message": message + " 请重新进入网络页恢复。"})
 
 
 func _send_island_box_transaction() -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	var saved: Dictionary = _save_store.load_slot(slot)
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary:
@@ -2013,7 +2012,7 @@ func _send_island_box_transaction() -> void:
 		return
 	if _island_box_live and not progress.has(IslandBoxTransaction.KEY):
 		if _current_island_username.is_empty() or \
-				_current_island_username != _local_service_id:
+				_current_island_username != _service_island_id:
 			_island_box_fail("当前账户与访问未知岛的账户不匹配。")
 			return
 		var preview: Dictionary = _field.prepare_island_box(progress, _island_box_map,
@@ -2023,7 +2022,7 @@ func _send_island_box_transaction() -> void:
 			return
 		var details := {"id": Crypto.new().generate_random_bytes(16).hex_encode(),
 			"service_id": _island_box_service_id,
-			"username": _local_service_id,
+			"username": _service_island_id,
 			"island_id": _current_island_id, "map": _island_box_map, "day": _current_island_day,
 			"item": preview.item, "added": preview.added, "deferred_grant": true}
 		var prepared := IslandBoxRuntime.prepare(preview.base, preview.rewarded, details)
@@ -2043,17 +2042,17 @@ func _send_island_box_transaction() -> void:
 		return
 	var pending: Dictionary = progress[IslandBoxTransaction.KEY]
 	if pending.service_id != _island_box_service_id or \
-			pending.username != _local_service_id:
+			pending.username != _service_island_id:
 		_island_box_fail("宝箱事务的账户或服务身份不匹配。")
 		return
 	_island_box_inflight = true
-	_local_service_client.request_json("island-box-transaction", HTTPClient.METHOD_POST,
+	_service_client.request_json("island-box-transaction", HTTPClient.METHOD_POST,
 		"/islands/%s/box-claim" % pending.island_id.uri_encode(),
 		{"map": pending.map, "day": pending.day}, pending.id, "", pending.service_id)
 
 
 func _send_battle_recovery() -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	var saved: Dictionary = _save_store.load_slot(slot)
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary:
@@ -2061,9 +2060,9 @@ func _send_battle_recovery() -> void:
 		return
 	if _battle_starting and not progress.has(BattleTransaction.KEY):
 		var prepared := BattleTransactionRuntime.prepare(progress, _battle_service_id,
-			_local_service_id,
+			_service_island_id,
 			Crypto.new().generate_random_bytes(16).hex_encode(),
-			str(_pending_local_action.get("opponent", "")), str(_pending_local_action.get("mode", "")),
+			str(_pending_service_action.get("opponent", "")), str(_pending_service_action.get("mode", "")),
 			int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds)
 		if not prepared.ok:
 			_battle_recovery_fail(str(prepared.error))
@@ -2080,12 +2079,12 @@ func _send_battle_recovery() -> void:
 		return
 	var pending: Dictionary = progress[BattleTransaction.KEY]
 	if pending.service_id != _battle_service_id or \
-			pending.username != _local_service_id:
+			pending.username != _service_island_id:
 		_battle_recovery_fail("对局的账户或服务身份不匹配。")
 		return
 	if pending.phase == "create":
 		_battle_request_inflight = true
-		_local_service_client.request_json("battle-create-team", HTTPClient.METHOD_PUT,
+		_service_client.request_json("battle-create-team", HTTPClient.METHOD_PUT,
 			"/battles/team", {"team": SaveData.party_monsters(progress)})
 		return
 	var method: int = HTTPClient.METHOD_GET
@@ -2094,13 +2093,13 @@ func _send_battle_recovery() -> void:
 		method = HTTPClient.METHOD_POST
 		body = {"username": pending.username, "result": pending.result}
 	_battle_request_inflight = true
-	_local_service_client.request_json("battle-recovery", method,
+	_service_client.request_json("battle-recovery", method,
 		"/battles/encounters/" + pending.id, body,
 		pending.id, "", pending.service_id)
 
 
 func _send_battle_create() -> void:
-	var saved: Dictionary = _save_store.load_slot(int(_pending_local_action.get("slot", -1)))
+	var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary or \
 			not BattleTransaction.valid(progress.get(BattleTransaction.KEY)):
@@ -2108,11 +2107,11 @@ func _send_battle_create() -> void:
 		return
 	var pending: Dictionary = progress[BattleTransaction.KEY]
 	if pending.phase != "create" or pending.service_id != _battle_service_id or \
-			pending.username != _local_service_id:
+			pending.username != _service_island_id:
 		_battle_recovery_fail("待创建对局的账户或服务身份不匹配。")
 		return
 	_battle_request_inflight = true
-	_local_service_client.request_json("battle-recovery", HTTPClient.METHOD_PUT,
+	_service_client.request_json("battle-recovery", HTTPClient.METHOD_PUT,
 		"/battles/encounters/" + pending.id,
 		{"username": pending.username, "opponent": pending.opponent, "mode": pending.mode},
 		pending.id, "", pending.service_id)
@@ -2163,7 +2162,7 @@ func _network_battle_ready() -> void:
 		return
 	_battle_recovering = false
 	_battle_starting = false
-	_pending_local_action.clear()
+	_pending_service_action.clear()
 	_runtime.network_request_pending = false
 	_runtime.network_entry_request = false
 	_runtime.network_menu_open = true
@@ -2203,28 +2202,28 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	_battle_recovering = true
 	_battle_live_report = true
 	_battle_auth_retried = false
-	_pending_local_action = {"action": "battle-recovery", "slot": slot}
+	_pending_service_action = {"action": "battle-recovery", "slot": slot}
 	_runtime.network_request_pending = true
-	_local_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
+	_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
 	_present_state(_runtime._paint(0.0))
 
 
 func _send_market_transaction() -> void:
-	var slot := int(_pending_local_action.get("slot", -1))
+	var slot := int(_pending_service_action.get("slot", -1))
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") != "ready":
 		_market_fail("无法读取市场交易的存档。")
 		return
 	var progress: Dictionary = saved.progress
-	var action := str(_pending_local_action.get("action", ""))
+	var action := str(_pending_service_action.get("action", ""))
 	var pending: Variant = progress.get(MarketTransaction.KEY)
 	if pending == null:
 		if _market_recovering:
 			_market_fail("待恢复的市场交易已不存在。")
 			return
 		var id := Crypto.new().generate_random_bytes(16).hex_encode()
-		var prepared := MarketTransactionRuntime.prepare(progress, action, _pending_local_action,
-			_market_service_id, _local_service_id, id)
+		var prepared := MarketTransactionRuntime.prepare(progress, action, _pending_service_action,
+			_market_service_id, _service_island_id, id)
 		if not prepared.ok:
 			_market_fail(str(prepared.error))
 			return
@@ -2240,7 +2239,7 @@ func _send_market_transaction() -> void:
 		pending = progress.get(MarketTransaction.KEY)
 	if not MarketTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _market_service_id or \
-			pending.username != _local_service_id:
+			pending.username != _service_island_id:
 		_market_fail("市场事务的账户或服务身份不匹配，未发送请求。")
 		return
 	if slot >= 0 and slot < _slot_progress.size():
@@ -2257,7 +2256,7 @@ func _send_market_transaction() -> void:
 			method = HTTPClient.METHOD_DELETE
 			path = "/market/%s" % identifier
 	_market_request_inflight = true
-	_local_service_client.request_json(action, method, path, {}, pending.id,
+	_service_client.request_json(action, method, path, {}, pending.id,
 		pending.body_json, pending.service_id)
 
 
@@ -2348,7 +2347,7 @@ func _enter_island(request: Dictionary) -> void:
 	_current_island_id = str(request.get("island_id", ""))
 	_current_island_day = int(request.get("island_day", -1))
 	_current_island_service_id = str(request.get("service_id", ""))
-	_current_island_username = _local_service_id
+	_current_island_username = _service_island_id
 	_close_prime_for_field()
 
 
@@ -2368,7 +2367,7 @@ func _apply_island_state(request: Dictionary) -> int:
 	var service_id: Variant = request.get("service_id")
 	if not island_id is String or not IslandId.is_valid(island_id) or \
 			not IslandProgressTransaction._hex(service_id) or \
-			progress.get("networkId") != _local_service_id or _local_service_id.is_empty():
+			progress.get("networkId") != _service_island_id or _service_island_id.is_empty():
 		return ERR_INVALID_DATA
 	Story.enable_island_cluster(progress)
 	progress["islandVisit"] = {"island_id": island_id, "service_id": service_id}
@@ -2566,16 +2565,16 @@ func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> vo
 	_island_box_map = map_id
 	_island_box_tile = tile
 	_island_box_interior = interior
-	_pending_local_action = {"action": "island-box-transaction", "slot": _field.story.progress.slot}
+	_pending_service_action = {"action": "island-box-transaction", "slot": _field.story.progress.slot}
 	if _current_island_id.is_empty() or _current_island_day < 0 or \
 			not IslandBoxTransaction._hex(_current_island_service_id, 32):
 		_island_box_fail("缺少未知岛的身份、访问日期或服务标识，未领取宝箱。")
 		return
-	if not _local_service_configuration_error.is_empty():
-		_island_box_fail(_local_service_configuration_error)
+	if not _service_configuration_error.is_empty():
+		_island_box_fail(_service_configuration_error)
 		return
 	_island_box_service_id = _current_island_service_id
-	_begin_local_service_auth()
+	_begin_service_auth()
 
 
 func _capture_title() -> void:

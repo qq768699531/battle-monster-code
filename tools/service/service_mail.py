@@ -1,4 +1,4 @@
-"""Mail routes for the local compatibility service."""
+"""Mail routes for the compatibility service."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import secrets
 import time
 from collections.abc import Callable
 from typing import Any
-from local_service_common import DAILY_MAIL_GIFTS, ServiceError, _now, _valid_island_id, _valid_mail_gift
+from service_common import DAILY_MAIL_GIFTS, ServiceError, _now, _valid_island_id, _valid_mail_gift
 
 class MailRoutes:
     def _mail_mutation(self, username: str, route: str, body: dict[str, Any],
@@ -158,7 +158,7 @@ class MailRoutes:
             message = body.get("message", "")
             if not isinstance(recipient, str) or recipient not in self.state["users"] or \
                     not isinstance(message, str) or len(message) > 240:
-                raise ServiceError(400, "invalid_mail", "A local recipient and message (max 240 chars) are required.")
+                raise ServiceError(400, "invalid_mail", "A recipient and message (max 240 chars) are required.")
             if recipient == username:
                 raise ServiceError(400, "invalid_mail", "You cannot send a gift to yourself.")
             mail = {"id": secrets.token_hex(8), "from": username, "message": message,

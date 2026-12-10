@@ -1,4 +1,4 @@
-"""Island routes for the local compatibility service."""
+"""Island routes for the compatibility service."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import copy
 import json
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
-from local_service_common import (
+from service_common import (
     ISLAND_DEFAULTS, ISLAND_LEVEL_MAX, ISLAND_MAP_FIRST, ISLAND_MAP_LAST, ISLAND_PROGRESS_MAX,
     MAX_ISLAND_FAVORITES, MAX_ISLAND_LOG, ServiceError, _now, _object, _valid_island_id,
 )
@@ -32,7 +32,7 @@ class IslandRoutes:
         """取账户的未知岛记录，顺便补齐旧数据文件缺的字段。"""
         island = user.setdefault("island", {})
         if not isinstance(island, dict):
-            raise RuntimeError("Local service data has an invalid island record.")
+            raise RuntimeError("Service data has an invalid island record.")
         for key, default in ISLAND_DEFAULTS.items():
             island.setdefault(key, copy.deepcopy(default))
         return island
@@ -333,7 +333,7 @@ class IslandRoutes:
             if island_id == user["island_id"]:
                 raise ServiceError(400, "self_like", "You cannot like your own island.")
             if username in liking["liked_by"]:
-                raise ServiceError(409, "already_liked", "You already liked this local island.")
+                raise ServiceError(409, "already_liked", "You already liked this island.")
             liking["liked_by"].append(username)
             liking["likes"] += 1
             self._persist()

@@ -22,15 +22,19 @@ UNIT = Path("/etc/systemd/system") / f"{SERVICE}.service"
 LOCK = Path("/run/lock") / f"{SERVICE}-deploy.lock"
 PYTHON = "/usr/bin/python3"
 SOURCE_FILES = (
-    "local_service_common.py",
-    "local_service_mail.py",
-    "local_service_market.py",
-    "local_service_battle.py",
-    "local_service_island.py",
-    "local_service_cash.py",
-    "local_service.py",
-    "local_server.py",
+    "service_common.py",
+    "service_mail.py",
+    "service_market.py",
+    "service_battle.py",
+    "service_island.py",
+    "service_cash.py",
+    "service.py",
+    "server.py",
 )
+# The existing unit may still execute this historical path. Keep it as a
+# launcher rather than rewriting the administrator's unit.
+LEGACY_ENTRY = "local_server.py"
+LEGACY_LAUNCHER = b"from server import main\n\nif __name__ == '__main__':\n    main()\n"
 
 
 def systemctl(*args: str) -> str:
@@ -81,18 +85,21 @@ def replace_file(path: Path, contents: bytes, mode: int = 0o644) -> None:
             os.unlink(temporary)
 
 
-def verify_existing(config: dict) -> None:
+def verify_existing(config: dict) -> str:
     properties = {}
     for key in ("LoadState", "FragmentPath", "User", "Group", "ExecStart"):
         properties[key] = systemctl("show", SERVICE, "-p", key, "--value")
-    expected = [PYTHON, "-u", f"{config['install_dir']}/local_server.py", "--host",
-                "127.0.0.1", "--port", str(config["port"]), "--data-dir",
-                config["data_dir"], "--shared"]
+    expected_tail = ["--host", "127.0.0.1", "--port", str(config["port"]),
+                     "--data-dir", config["data_dir"], "--shared"]
     match = re.search(r"argv\[\]=(.*?)\s*;", properties["ExecStart"])
+    argv = shlex.split(match.group(1)) if match else []
+    entry = Path(argv[2]).name if len(argv) >= 3 else ""
     if properties["LoadState"] != "loaded" or properties["FragmentPath"] != str(UNIT) or \
             properties["User"] != SERVICE or properties["Group"] != SERVICE or \
-            match is None or shlex.split(match.group(1)) != expected:
+            entry not in ("server.py", LEGACY_ENTRY) or \
+            argv != [PYTHON, "-u", f"{config['install_dir']}/{entry}", *expected_tail]:
         raise RuntimeError("existing systemd unit does not match the deployment configuration")
+    return entry
 
 
 def create_unit(config: dict) -> None:
@@ -104,7 +111,7 @@ After=network.target
 Type=simple
 User={SERVICE}
 Group={SERVICE}
-ExecStart={PYTHON} -u {config['install_dir']}/local_server.py --host 127.0.0.1 --port {config['port']} --data-dir {config['data_dir']} --shared
+ExecStart={PYTHON} -u {config['install_dir']}/server.py --host 127.0.0.1 --port {config['port']} --data-dir {config['data_dir']} --shared
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
@@ -150,11 +157,11 @@ def prepare_directories(config: dict) -> Path:
         os.chown(data, account.pw_uid, group.gr_gid)
     elif data.stat().st_uid != account.pw_uid:
         raise RuntimeError(f"existing data directory is not owned by {SERVICE}: {data}")
-    return install / "local_server.py"
+    return install / "server.py"
 
 
 def restore_files(targets: dict, previous: dict) -> None:
-    for filename in reversed(SOURCE_FILES):
+    for filename in reversed(tuple(targets)):
         path = targets[filename]
         old_file = previous[filename]
         if old_file is None:
@@ -182,8 +189,9 @@ def deploy(config: dict) -> None:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         state = systemctl("show", SERVICE, "-p", "LoadState", "--value")
         existing = state != "not-found"
+        entry = "server.py"
         if existing:
-            verify_existing(config)
+            entry = verify_existing(config)
         elif UNIT.exists() or UNIT.is_symlink():
             raise RuntimeError(f"unloaded unit already exists: {UNIT}")
         old_service_id = None
@@ -191,7 +199,9 @@ def deploy(config: dict) -> None:
         if was_active:
             old_service_id = health(config["port"])
         target = prepare_directories(config)
-        targets = {filename: target.with_name(filename) for filename in SOURCE_FILES}
+        if entry == LEGACY_ENTRY:
+            sources[LEGACY_ENTRY] = LEGACY_LAUNCHER
+        targets = {filename: target.with_name(filename) for filename in sources}
         previous = {}
         for filename, path in targets.items():
             if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -201,11 +211,11 @@ def deploy(config: dict) -> None:
                 previous[filename] = (path.read_bytes(), path.stat().st_mode & 0o777)
         if not existing and any(value is not None for value in previous.values()):
             raise RuntimeError(f"refusing to overwrite an unmanaged installation: {target.parent}")
-        if was_active and previous["local_server.py"] is None:
-            raise RuntimeError(f"active service has no installation file: {target}")
+        if was_active and previous[entry] is None:
+            raise RuntimeError(f"active service has no installation file: {targets[entry]}")
         created_unit = False
         try:
-            for filename in SOURCE_FILES:
+            for filename in targets:
                 replace_file(targets[filename], sources[filename])
             if not existing:
                 create_unit(config)
@@ -217,7 +227,7 @@ def deploy(config: dict) -> None:
         except Exception as error:
             try:
                 restore_files(targets, previous)
-                if was_active and previous["local_server.py"] is not None:
+                if was_active and previous[entry] is not None:
                     systemctl("restart", SERVICE)
                     wait_for_health(config["port"], old_service_id)
                 elif existing:

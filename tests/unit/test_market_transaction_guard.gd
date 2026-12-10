@@ -29,7 +29,7 @@ class FixtureStore extends RefCounted:
 class FixtureEntry extends "res://game/prime/entry/entry.gd":
 	var failure := ""
 
-	func _finish_local_service_error(_code: String, message: String) -> void:
+	func _finish_service_error(_code: String, message: String) -> void:
 		failure = message
 
 
@@ -53,10 +53,10 @@ func test_pending_transaction_blocks_game_and_remote_operations() -> void:
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	assert_false(entry._start_field(0), "事务未确认时不能进入野外")
-	entry._begin_local_service_action({"action": "upload-save", "slot": 0})
+	entry._begin_service_action({"action": "upload-save", "slot": 0})
 	assert_true(entry.failure.contains("市场交易"), "不能上传未完成交易的存档")
 	entry.failure = ""
-	entry._begin_local_service_action({"action": "download-save", "slot": 0})
+	entry._begin_service_action({"action": "download-save", "slot": 0})
 	assert_true(entry.failure.contains("市场交易"), "不能覆盖未完成交易的存档")
 	var audio := FixtureAudio.new()
 	entry._audio = audio
@@ -77,14 +77,14 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 	entry._runtime = Prime.new()
 	var downloaded: Dictionary = Story.initial_progress(0, 2)
 	downloaded[Transaction.KEY] = _pending()
-	entry._pending_local_action = {"slot": 0}
-	entry._on_local_service_response("download-save", 200, {"save": {"data": downloaded}})
+	entry._pending_service_action = {"slot": 0}
+	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
 	assert_eq(store.saves, 0, "不可导入其他存档的待确认事务")
 	store.progress = Story.initial_progress(0, 2)
 	store.progress["networkId"] = "01123456789"
 	store.progress[Transaction.KEY] = _pending()
-	entry._pending_local_action = {"slot": 0}
-	entry._on_local_service_response("download-save", 200,
+	entry._pending_service_action = {"slot": 0}
+	entry._on_service_response("download-save", 200,
 		{"save": {"data": Story.initial_progress(0, 2)}})
 	assert_eq(store.saves, 0, "回包到达前已产生的待确认事务不能被覆盖")
 	store.progress = Story.initial_progress(0, 2)
@@ -93,7 +93,7 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 		"item": {"id": 1003, "count": 5}, "added": true}
 	var island_pending: Dictionary = IslandBoxRuntime.prepare(store.progress, store.progress, details)
 	assert_true(island_pending.ok)
-	entry._on_local_service_response("download-save", 200,
+	entry._on_service_response("download-save", 200,
 		{"save": {"data": island_pending.progress}})
 	assert_eq(store.saves, 0, "不可导入其他存档的宝箱待确认事务")
 	entry.free()
@@ -108,10 +108,10 @@ func test_pending_island_box_blocks_slot_operations() -> void:
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	assert_false(entry._start_field(0), "宝箱待确认时不能进入野外")
-	entry._begin_local_service_action({"action": "upload-save", "slot": 0})
+	entry._begin_service_action({"action": "upload-save", "slot": 0})
 	assert_true(entry.failure.contains("宝箱"), "宝箱待确认时不能上传")
 	entry.failure = ""
-	entry._begin_local_service_action({"action": "download-save", "slot": 0})
+	entry._begin_service_action({"action": "download-save", "slot": 0})
 	assert_true(entry.failure.contains("宝箱"), "宝箱待确认时不能覆盖")
 	var audio := FixtureAudio.new()
 	entry._audio = audio

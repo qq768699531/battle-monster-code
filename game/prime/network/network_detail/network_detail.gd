@@ -20,9 +20,9 @@ func present(paint: Dictionary) -> void:
 					format = "再次确认购买首个挂单：%s Cash"
 				action_label = format % str(detail_action.get("price", 0))
 			"visit-island":
-				action_label = "确认：访问首个本地岛屿"
+				action_label = "确认：访问首个岛屿"
 			"like-island":
 				action_label = "确认：为此岛点赞（每个账号限一次）"
 	elif paint.get("network_request_pending", false):
-		action_label = "正在处理本地请求…"
+		action_label = "正在处理网络请求…"
 	$Actions.present(UI.wrap_text(action_label, $Actions.size.x, UI.UI_FONT).slice(0, 2), [], Color("#FFB655"))

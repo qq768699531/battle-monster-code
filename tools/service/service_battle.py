@@ -1,4 +1,4 @@
-"""Battle routes for the local compatibility service."""
+"""Battle routes for the compatibility service."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 import secrets
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
-from local_service_common import (
+from service_common import (
     BATTLE_MODE_GROUPS, BATTLE_RANKED_MODES, BATTLE_RATING_K_FACTOR, BATTLE_RATING_SCALE,
     MAX_BATTLE_RATING, ServiceError, _now, _valid_monster,
 )
@@ -21,7 +21,7 @@ class BattleRoutes:
 
     @staticmethod
     def _elo_rating_delta(rating: int, opponent_rating: int, result: str) -> int:
-        # Native sends this signed value from its server; K=32 is the local service rule.
+        # Native sends this signed value from its server; K=32 is the service rule.
         score = {"win": 1.0, "draw": 0.5, "loss": 0.0}.get(result)
         if score is None:
             raise ValueError(f"Unsupported Elo result: {result}")
@@ -177,7 +177,7 @@ class BattleRoutes:
                 raise ServiceError(400, "invalid_encounter", "Invalid encounter identifier.")
             if idempotency_key != encounter_id or expected_service_id != self.state["service_id"]:
                 raise ServiceError(409, "encounter_identity_mismatch",
-                                   "Encounter identifier or local service does not match.")
+                                   "Encounter identifier or service does not match.")
             if method in ("PUT", "POST") and body.get("username") != username:
                 raise ServiceError(409, "encounter_account_mismatch",
                                    "Encounter account does not match the authenticated user.")
@@ -273,12 +273,12 @@ class BattleRoutes:
         if route == "/battles/matches" and method == "POST":
             mode = body.get("mode")
             if mode not in ["quick", "ranked", "friendly", "challenge"]:
-                raise ServiceError(400, "invalid_mode", "Unsupported local battle mode.")
+                raise ServiceError(400, "invalid_mode", "Unsupported battle mode.")
             opponent = body.get("opponent")
             if mode in ["friendly", "challenge"]:
                 if not isinstance(opponent, str) or opponent == username or \
                         opponent not in self.state["users"]:
-                    raise ServiceError(404, "opponent_missing", "A different local account is required.")
+                    raise ServiceError(404, "opponent_missing", "A different account is required.")
             else:
                 opponents = [name for name in self.state["users"] if name != username]
                 opponent = None
@@ -305,7 +305,7 @@ class BattleRoutes:
             match = next((entry for entry in self.state["matches"]
                           if entry["id"] == parts[2]), None)
             if match is None or username not in match["players"]:
-                raise ServiceError(404, "match_missing", "Local match not found.")
+                raise ServiceError(404, "match_missing", "Match not found.")
             if method == "GET":
                 return 200, {"match": match, "simulation": True}
             if method == "POST":
@@ -339,11 +339,11 @@ class BattleRoutes:
                 friend = next((name for name, entry in self.state["users"].items()
                                if entry["island_id"] == friend), friend)
             if not isinstance(friend, str) or friend not in self.state["users"] or friend == username:
-                raise ServiceError(404, "friend_missing", "A different local account is required.")
+                raise ServiceError(404, "friend_missing", "A different account is required.")
             if friend in user["friends"]:
-                raise ServiceError(409, "friend_exists", "This local account is already on the list.")
+                raise ServiceError(409, "friend_exists", "This account is already on the list.")
             if len(user["friends"]) >= 10:
-                raise ServiceError(409, "friend_limit", "The local friend list is limited to 10 accounts.")
+                raise ServiceError(409, "friend_limit", "The friend list is limited to 10 accounts.")
             user["friends"].append(friend)
             self._persist()
             return 201, {"friends": user["friends"], "friend": friend,
