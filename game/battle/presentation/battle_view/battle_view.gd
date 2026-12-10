@@ -129,7 +129,7 @@ var _content_monster: MonsterContent
 var _content_candidates: Array[int] = []
 var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
-var _turn_steps := 0
+var _turn_steps := 0.0
 ## 状态 12 POISON 的 16 帧等待由战斗场景播放器持有，结束事件切 MENU。
 @onready var _poison_player: AnimationPlayer = $PoisonPlayer
 @onready var _fade_player: AnimationPlayer = $ObjectFade
@@ -143,7 +143,7 @@ var object_fade_frame := 0.0:
 ## 指令／目标窗口期间被淡出的对象（序号 → 原生 `extended_state[541]` 的帧数 0..7）。
 var _fade: Dictionary = {}
 ## 已经写进 `Field` 的步骤，用来避免每帧重复刷新。
-var _applied_steps := 0
+var _applied_steps := 0.0
 var _started := false
 ## 原生 `Battle_Die_mPaint` 的窗口文本取自 `common/msg.fxt`（`Msg.Id`）。
 var _closed := false
@@ -1625,6 +1625,10 @@ func _set_note(text: String) -> void:
 
 
 func _clear_buttons() -> void:
+	var player: AnimationPlayer = $Actions.fade_player
+	if player.is_playing() and player.current_animation == &"retreat":
+		# 交还位置控制权前保留场景播放器的实际进度，避免中断时退回上一帧。
+		_turn_steps = maxf(_turn_steps, player.current_animation_position / STEP_SECONDS)
 	$Actions.clear()
 	$Field.set_scene_motion_targets({})
 	_buttons.clear()
@@ -1672,11 +1676,11 @@ func _camera_focus(seat_actor: int) -> Vector2:
 ## （7 帧 / 0.35 秒）同步，保证「其他己方怪物后移」与「选项按钮出现」同步。
 ## 同一回合里只增不减（取消目标选择会重播图标动画，但原生 CHARACTER 一回合只跑一次）。
 ## 友方后移由指令场景的位置轨直接驱动；计数继续为敌方定位及行动时的固定偏移提供数据。
-func _run_counter() -> int:
+func _run_counter() -> float:
 	if phase == "command":
 		var player: AnimationPlayer = $Actions/Commands/Art/AnimationPlayer
 		if not player.current_animation.is_empty():
-			_turn_steps = maxi(_turn_steps,
+			_turn_steps = maxf(_turn_steps,
 				mini(int(player.current_animation_position / STEP_SECONDS), 5))
 	return _turn_steps
 
