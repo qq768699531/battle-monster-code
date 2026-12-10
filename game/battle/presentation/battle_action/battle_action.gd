@@ -5,7 +5,7 @@ extends Node
 ## 链路：`battle.act()` 生成行动步骤 → `play()` 创建时间轴（每步 0.05 秒一个 method key）→
 ## `_apply()` 在命中帧调用模型结算并更新显示状态，`emit stepped` 后宿主重画；行动播完
 ## `emit finished`，宿主进 POSITION；回槽的关键帧、连续进度与时长在 `battle_action.tscn`。
-## 同一个 Timeline 播放器驱动回槽，脚本只用轨道进度计算指数位移并消费结束事件。
+## 同一个 Timeline 播放器驱动回槽：场景权重关键帧绑定到实际控件的 position 轨，脚本只消费事件。
 ##
 ## 「一帧里怪站在哪、挨打弹多远、冲刺多少」这些数值只在本文件合成：
 ## - 定位（贴身／落点）：精灵场景的 `BattleMotion` 轨道（转换器从原生 `Battle_Monster_procPosition`
@@ -15,7 +15,7 @@ extends Node
 ##   烤进轨道：片段会被 `procNext` 重播（绿海龟技能第二段 4 帧 × 4 遍），逐帧烤会在每遍回卷时
 ##   把位移弹回起点（表现为来回滚动）；
 ## - 受击回弹：`HIT_RECOIL`（原生 `Battle_Monster_procCurr` 的 `animation_id == 12` 分支）。
-## 结果形态由 `field` 直接落地（`poses[槽].motion` 的 mode/x/y/dash 与 `shifts`），它不反查物种表。
+## 结果形态由 `field` 直接落地（`poses[槽].motion` 的 mode/x/y/dash），它不反查物种表。
 ##
 ## 宿主约定：`display` 数组由宿主持有、本模块就地改它的血／速度／状态／朝向（同一个数组对象），
 ## 所以宿主在行动期间读到的就是本帧的显示状态；`notes` 只给「该推哪条提示」的语义事件，
@@ -44,9 +44,11 @@ const ATTRIBUTE_DISADVANTAGE := -1
 
 ## 原生每游戏帧 50 ms（`EFC_thrSPEED` 的基准档）；一个行动步就是一帧。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
+const RETURN_WEIGHT_TRACK := 0
+const RETURN_POSITION_TRACK_BASE := 2
+const RETURN_SLOT_COUNT := 6
 ## 场景的 POSITION 片段保留原生 `run_counter > 10` 的结束时机：11 帧（约 0.55 秒）。
-## 回槽用 `起始偏移 * 2^(-经过帧数)` 连续表达原版逐帧减半，不做整数截断。
-## 第 11 帧清除剩余尾差，结束时机不变。
+## 回槽关键帧表达原版逐帧减半，第 11 帧清除剩余尾差，结束时机不变。
 ## 原生 `Battle_Monster_procCurr` 的受击回弹表：`animation_id == 12` 时按受击帧号取值，
 ## 第 5 帧起回槽（`n4 > 4` → `animation_id = 0`）。
 const HIT_RECOIL := [8, 6, 4, 2, 0]
@@ -66,13 +68,9 @@ var flashes: Array[Dictionary] = []
 var recoil: Dictionary = {}
 ## 阵亡但还没换墓碑的槽（动作播完才换，见 `field.present`）。
 var graves: Dictionary = {}
-## POSITION 阶段每槽的滑回偏移（`field` 的 `shifts`）。
-var shifts: Dictionary = {}
 var return_frame := 0
-## 由场景的连续属性轨道写入，不在脚本中累计时间或推算进度。
-var return_progress_frame := 0.0
+var return_weight := 1.0
 
-var _return_offsets: Dictionary = {}
 var _recoil_start: Dictionary = {}
 var _reported_strength: Dictionary = {}
 var _reported_passive: Dictionary = {}
@@ -82,6 +80,16 @@ var _resolve_step: Callable
 var _content_actor := -1
 
 @onready var _timeline: AnimationPlayer = $Timeline
+
+
+func _ready() -> void:
+	# 初始化时各复制一次，避免动画库字典中的子资源在实例之间共享。
+	var library := _timeline.get_animation_library(&"").duplicate(true) as AnimationLibrary
+	var return_clip := library.get_animation(&"return").duplicate(true) as Animation
+	library.remove_animation(&"return")
+	library.add_animation(&"return", return_clip)
+	_timeline.remove_animation_library(&"")
+	_timeline.add_animation_library(&"", library)
 
 
 ## 重摆各槽的待机姿态（回合开始、回槽收尾用）。空槽保留空字典。
@@ -112,6 +120,8 @@ func set_damaged_pose(index: int, revision: int) -> void:
 ## 开演一手：`steps` 来自模型，`display` 是宿主持有的显示用球（本模块就地改它），
 ## `balls` 是模型侧的球（读朝向与状态）。步 0 立即应用，随后时间轴每 0.05 秒推一步。
 func play(new_steps: Array, display: Array, balls: Array, resolve_step: Callable = Callable()) -> void:
+	if _timeline.assigned_animation == &"return":
+		stop()
 	steps = new_steps
 	_display = display
 	_balls = balls
@@ -120,7 +130,6 @@ func play(new_steps: Array, display: Array, balls: Array, resolve_step: Callable
 	auxiliary.clear()
 	recoil.clear()
 	graves.clear()
-	shifts.clear()
 	_recoil_start.clear()
 	_reported_strength.clear()
 	_reported_passive.clear()
@@ -182,17 +191,17 @@ func remove_content_clone(slot: int) -> void:
 
 
 func stop() -> void:
+	_timeline.stop()
+	return_frame = 0
 	_content_actor = -1
 	steps = []
 	current_step = -1
 	auxiliary.clear()
 	recoil.clear()
 	graves.clear()
-	shifts.clear()
 	_recoil_start.clear()
 	clear_effects()
 	notes.clear()
-	_timeline.stop()
 
 
 ## 行动播完后的收尾：清掉只在行动期间有意义的状态（宿主在 `finished` 里调）。
@@ -225,24 +234,23 @@ func is_playing() -> bool:
 	return _timeline.is_playing() and current_step >= 0
 
 
-func visual_shifts() -> Dictionary:
-	var result := shifts.duplicate()
-	if _timeline.assigned_animation != &"return":
-		return result
-	for index: int in _return_offsets:
-		result[index] = _return_shift_at(index, return_progress_frame)
-	return result
-
-
-## 开始 POSITION 回槽：`from` 是各槽当前画出来的偏移（宿主的 `$Field.actor_shift`）。
-func begin_return(from: Dictionary) -> void:
-	shifts.clear()
-	_return_offsets.clear()
-	for index: int in from.keys():
-		shifts[index] = from[index]
-		_return_offsets[index] = from[index]
+## `from` 为各槽当前局部 position，`targets` 为对应的实际 Control；归位点是局部原点。
+## 宿主在播放和暂停期间不能再写这些控件的 position。
+func begin_return(from: Dictionary, targets: Dictionary) -> void:
+	_timeline.stop()
+	var clip := _timeline.get_animation(&"return")
+	for slot in RETURN_SLOT_COUNT:
+		clip.track_set_enabled(RETURN_POSITION_TRACK_BASE + slot, false)
+	for index: int in from:
+		var target: Control = targets[index]
+		var start: Vector2 = from[index]
+		var track: int = RETURN_POSITION_TRACK_BASE + index
+		clip.track_set_path(track, NodePath("%s:position" % get_path_to(target)))
+		for key in clip.track_get_key_count(RETURN_WEIGHT_TRACK):
+			var weight: float = clip.track_get_key_value(RETURN_WEIGHT_TRACK, key)
+			clip.track_set_key_value(track, key, start * weight)
+		clip.track_set_enabled(track, true)
 	return_frame = 0
-	return_progress_frame = 0.0
 	_timeline.play(&"return")
 	_timeline.advance(0.0)
 
@@ -267,10 +275,7 @@ func _start_timeline() -> void:
 
 func _timeline_finished(animation: StringName) -> void:
 	if animation == &"return":
-		shifts.clear()
-		_return_offsets.clear()
 		return_frame = 0
-		return_progress_frame = 0.0
 		return_finished.emit()
 		return
 	if animation != &"action":
@@ -465,14 +470,7 @@ func _ball_at(index: int) -> Dictionary:
 
 
 
-func _return_shift_at(index: int, frame: float) -> Vector2:
-	var start: Vector2 = _return_offsets[index]
-	return start * pow(0.5, frame)
-
-
-## POSITION 关键帧与画面采样共用指数曲线；起点不变，仍在第 11 帧收尾。
+## 方法轨保持原有帧事件；position 不由事件或宿主逐帧更新。
 func _apply_return_step(frame_number: int) -> void:
 	return_frame = frame_number
-	for index: int in _return_offsets.keys():
-		shifts[index] = _return_shift_at(index, frame_number)
 	return_stepped.emit(frame_number)

@@ -268,6 +268,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	auto_mode = false
 	_started = true
 	_action.stop()
+	$Field.set_scene_motion_targets({})
 	phase = "loading"
 	# 原生没有「载入本战动作」这类提示（`Game_infoInit` 的战斗调用点里没有加载分支），所以不上屏。
 	_frame_counts.clear()
@@ -386,7 +387,7 @@ func _action_finished() -> void:
 ## 与 `Object_objANI(obj, 19)` 负责，19 映射 ANI 动作 0（待机），于是滑回期间是待机姿势。
 ## 工程衔接还将动作图层相对待机的横向锚点差移交给回位起点（见 `pose.idle_return_shift`），
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
-## 工程回槽曲线见 `battle_action.gd`，用指数衰减连续表达原版逐帧减半。
+## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
 	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
 	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
@@ -401,7 +402,9 @@ func _state_25() -> void:
 		from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
-	_action.begin_return(from)
+	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
+	$Field.set_scene_motion_targets(targets)
+	_action.begin_return(from, targets)
 	_refresh_display()
 
 
@@ -414,6 +417,7 @@ func _return_stepped(_frame: int) -> void:
 
 func _finish_return() -> void:
 	# 全部对象已经回到编队槽，下一回合的后移从 0 重新数。
+	$Field.set_scene_motion_targets({})
 	_turn_steps = 0
 	_applied_steps = -1
 	if _begin_poison():
@@ -459,10 +463,11 @@ func _finish_poison() -> void:
 func _exit_tree() -> void:
 	_closed = true
 	$Field.clear_content_sequence()
+	$Field.set_scene_motion_targets({})
 	_action.stop()
 
 
-## 回合开始的后移跟指令图标动画同步，需要逐帧重排才会动起来（只在按键时刷新是看不到的）。
+## 回合开始由场景播放器驱动友方后移；敌方仍沿用既有的指令帧定位。
 func _process(_delta: float) -> void:
 	if not _started or _closed or battle == null:
 		return
@@ -489,15 +494,13 @@ func _process(_delta: float) -> void:
 	# 其余阶段只采样场景驱动的镜头和淡出，不再另建补步时钟。
 	if phase in ["action", "position"]:
 		var seat_actor: int
-		var shifts := {}
 		if phase == "action":
 			seat_actor = _acting_actor
 		else:
 			seat_actor = int(battle.actor)
-			shifts = _action.visual_shifts()
 		# 行动、分身和受击保持原生关键帧，只有结束后的回槽插值。
 		$Field.present_motion(_action.poses, seat_actor, _run_counter(),
-			_action.recoil, shifts,
+			_action.recoil, {},
 			_action_target, _action.graves, _action.auxiliary)
 		return
 	if $Field.camera_settled() and _fade_settled():
@@ -528,6 +531,10 @@ func _next() -> void:
 	_action.reset_poses(battle.balls)
 	_display_balls = battle.presentation_balls()
 	_clear_buttons()
+	if battle.result == null and int(battle.actor) >= 3 and _turn_steps == 0:
+		var targets: Dictionary = $Field.scene_motion_targets(_display_balls, 3)
+		$Field.set_scene_motion_targets(targets)
+		$Actions.bind_retreat(targets, int(battle.actor))
 	if battle.result != null:
 		phase = "result"
 		if battle.result == "won":
@@ -660,6 +667,7 @@ func _command_finished() -> void:
 ## 轮盘入场动画（`obj/b_icon2` 动作 0）播完：原生 `Battle_Menu_mPaint` 的子状态 0 在这一刻
 ## 调 `Battle_Menu_Auto`，所以 AUTO／敌方 AI 与玩家看到的是同一套轮盘与退场动画。
 func _wheel_intro_finished() -> void:
+	$Field.set_scene_motion_targets({})
 	if not _auto_pending or phase != "command" or _closed:
 		return
 	if battle == null or battle.result != null:
@@ -1618,6 +1626,7 @@ func _set_note(text: String) -> void:
 
 func _clear_buttons() -> void:
 	$Actions.clear()
+	$Field.set_scene_motion_targets({})
 	_buttons.clear()
 
 
@@ -1661,8 +1670,8 @@ func _camera_focus(seat_actor: int) -> Vector2:
 ## 原生状态 11 CHARACTER 的 `run_counter`：轮到这个怪物作指令时每帧 +1（0.05 秒/帧），`> 5` 切
 ## POISON→MENU。它和「指令窗口图标出现」是同一时刻开始的，所以直接跟指令图标的 `action_000`
 ## （7 帧 / 0.35 秒）同步，保证「其他己方怪物后移」与「选项按钮出现」同步。
-## 同一回合里只增不减（取消目标选择会重播图标动画，但原生 CHARACTER 一回合只跑一次），
-## 位置一直保持到行动结束，再由状态 25 POSITION 的入场帧直接写回编队槽（见 `_state_25`）。
+## 同一回合里只增不减（取消目标选择会重播图标动画，但原生 CHARACTER 一回合只跑一次）。
+## 友方后移由指令场景的位置轨直接驱动；计数继续为敌方定位及行动时的固定偏移提供数据。
 func _run_counter() -> int:
 	if phase == "command":
 		var player: AnimationPlayer = $Actions/Commands/Art/AnimationPlayer
@@ -1701,12 +1710,9 @@ func _refresh_display() -> void:
 	if phase == "target":
 		candidates = _target_candidates()
 	var steps := float(_run_counter())
-	var shifts := {}
-	if phase == "position":
-		shifts = _action.shifts
 	$Field.present(_display_balls, _action.poses, _action.auxiliary, _acting_actor,
 		display_phase, seat_actor, target, candidates, _action.popups, steps,
-		_action.recoil, _fade, shifts, _action_target,
+		_action.recoil, _fade, {}, _action_target,
 		_action.graves, _action.effect, _action.flashes, _banner_step())
 	_action.clear_effects()
 	if battle != null and battle.actor >= 0:

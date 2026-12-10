@@ -14,10 +14,15 @@ var _feedback := 0
 ## 退出动作播完后，由场景 FadePlayer 播放四个原生帧（0.2 秒）的轮盘淡出。
 @onready var fade_player: AnimationPlayer = $FadePlayer
 var _fading := false
+var _retreat_template: Animation
 
 
 func _ready() -> void:
 	$Commands/Art/AnimationPlayer.animation_finished.connect(_command_animation_finished)
+	var library := fade_player.get_animation_library(&"").duplicate(true) as AnimationLibrary
+	fade_player.remove_animation_library(&"")
+	fade_player.add_animation_library(&"", library)
+	_retreat_template = fade_player.get_animation(&"retreat").duplicate() as Animation
 
 
 func clear() -> void:
@@ -36,6 +41,26 @@ func clear() -> void:
 	animation.play(AniAction.clip_name(animation, AniAction.Icon.IDLE))
 	animation.seek(0.0, true)
 	animation.pause()
+
+
+## 将场景中的后退关键帧绑定到本回合的对象，和指令轮盘同时开始。
+func bind_retreat(targets: Dictionary, actor: int) -> void:
+	var clip := fade_player.get_animation(&"retreat")
+	for track in clip.get_track_count():
+		var index := track + 3
+		clip.track_set_enabled(track, targets.has(index))
+		if not targets.has(index):
+			continue
+		var target: Control = targets[index]
+		clip.track_set_path(track, NodePath("%s:position" % get_path_to(target)))
+		var distance := 5.0
+		if index == actor:
+			distance = 1.0
+		for key in clip.track_get_key_count(track):
+			clip.track_set_key_value(track, key,
+				Vector2(float(_retreat_template.track_get_key_value(track, key)) * distance, 0.0))
+	fade_player.play(&"retreat")
+	fade_player.advance(0.0)
 
 
 func add_button(_x: float, text: String, callback: Callable, enabled := true) -> void:
@@ -114,7 +139,9 @@ func _fade_out() -> void:
 	fade_player.advance(0.0)
 
 
-func _fade_finished(_animation: StringName) -> void:
+func _fade_finished(animation: StringName) -> void:
+	if animation != &"fade":
+		return
 	_fading = false
 	$Commands.hide()
 	$Commands.modulate.a = 1.0

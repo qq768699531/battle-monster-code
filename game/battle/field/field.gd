@@ -150,6 +150,7 @@ var _hud_exiting := false
 ## 槽位序号 → `$Actors` 的节点。绘制序按原生规则重排过（见 `_sort_actors()`），
 ## 所以任何地方都不能再用 `$Actors.get_child(序号)` 当代号。
 var _actors: Array = []
+var _scene_positions: Dictionary = {}
 var _content_actor := -1
 var _content_source_finished := false
 var _content_clones: Dictionary = {}
@@ -457,7 +458,7 @@ func _pick_ground_action(scene: Node) -> void:
 ## 之后 MENU／TARGET／ATTACK 都不再重排。**状态 25 POSITION 才是回位**：每帧
 ## `x = (编队槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2` 半程收敛（整数除法向 0 截断），
 ## `run_counter > 10` 才切下一位行动者，所以后移位是「滑」回槽位的（25 → 12 → 6 → 3 → 1 → 0）。
-## 工程回槽曲线见 `battle_action.gd`，使用连续指数衰减，保留原生时长。
+## 工程回槽的半程关键帧与时长由 `battle_action.tscn` 定义。
 ## `animation_id` 13／19 不在场时不参与。
 ##
 ## 受击回弹是原生唯一会挪动战斗对象的逐帧位移：`Battle_Monster_procCurr` 只在
@@ -471,6 +472,8 @@ func _pick_ground_action(scene: Node) -> void:
 ## 见 `BattleModel.dash_offset`）。
 func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = null,
 		returning = null, motion := Vector4.ZERO, command_target := -1) -> void:
+	if _scene_positions.has(index):
+		return
 	if recoil != null:
 		pose.position.x = float(recoil)
 		return
@@ -865,6 +868,18 @@ func actor_render_position(index: int) -> Vector2:
 ## 所以这里读渲染后的实际位置，不能重算后移量。
 func actor_shift(index: int) -> Vector2:
 	return _actors[index].get_node("Pose").position
+
+
+func scene_motion_targets(balls: Array, first: int = 0) -> Dictionary:
+	var targets := {}
+	for index in range(first, mini(_actors.size(), balls.size())):
+		if not balls[index].is_empty():
+			targets[index] = _actors[index].battle_pose
+	return targets
+
+
+func set_scene_motion_targets(targets: Dictionary) -> void:
+	_scene_positions = targets.duplicate()
 
 
 func _present_beams(pose: Control, state: Dictionary, ball: Dictionary, origin: Vector2) -> void:
