@@ -191,8 +191,8 @@ func remove_content_clone(slot: int) -> void:
 
 
 func stop() -> void:
-	_timeline.stop()
-	_release_return_tracks()
+	# 默认停止会将旧片段求值到首帧，切换时必须保留当前画面。
+	_timeline.stop(true)
 	return_frame = 0
 	_content_actor = -1
 	steps = []
@@ -238,32 +238,25 @@ func is_playing() -> bool:
 ## `from` 为各槽当前局部 position，`targets` 为对应的实际 Control；归位点是局部原点。
 ## 宿主在播放和暂停期间不能再写这些控件的 position。
 func begin_return(from: Dictionary, targets: Dictionary) -> void:
-	_timeline.stop()
+	_timeline.stop(true)
 	var clip := _timeline.get_animation(&"return")
-	_release_return_tracks()
+	for slot in RETURN_SLOT_COUNT:
+		clip.track_set_enabled(RETURN_POSITION_TRACK_BASE + slot, from.has(slot))
 	for index: int in from:
+		var track: int = RETURN_POSITION_TRACK_BASE + index
 		var target: Control = targets[index]
 		var start: Vector2 = from[index]
-		var track: int = RETURN_POSITION_TRACK_BASE + index
 		clip.track_set_path(track, NodePath("%s:position" % get_path_to(target)))
 		for key in clip.track_get_key_count(RETURN_WEIGHT_TRACK):
 			var weight: float = clip.track_get_key_value(RETURN_WEIGHT_TRACK, key)
 			clip.track_set_key_value(track, key, start * weight)
-		clip.track_set_enabled(track, true)
 	return_frame = 0
 	_timeline.play(&"return")
 	_timeline.advance(0.0)
 
 
-## 回槽结束或中断后不再让播放器缓存持有角色位置属性。
-func _release_return_tracks() -> void:
-	var clip := _timeline.get_animation(&"return")
-	for slot in RETURN_SLOT_COUNT:
-		clip.track_set_enabled(RETURN_POSITION_TRACK_BASE + slot, false)
-
-
 func _start_timeline() -> void:
-	_timeline.stop()
+	_timeline.stop(true)
 	var library := _timeline.get_animation_library(&"")
 	var clip := Animation.new()
 	clip.length = maxf(STEP_SECONDS, steps.size() * STEP_SECONDS)
@@ -283,7 +276,6 @@ func _start_timeline() -> void:
 func _timeline_finished(animation: StringName) -> void:
 	if animation == &"return":
 		return_frame = 0
-		_release_return_tracks()
 		return_finished.emit()
 		return
 	if animation != &"action":

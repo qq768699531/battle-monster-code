@@ -194,7 +194,7 @@ func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:
 	assert_almost_eq(field.actor_shift(4).x, 10.5, 0.001, "中断后保留同伴实际位置")
 
 
-func test_return_tracks_release_all_positions_before_attack_and_skill() -> void:
+func test_return_stop_preserves_positions_before_attack_and_skill() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var old_fps := Engine.max_fps
 	Engine.max_fps = 60
@@ -222,7 +222,13 @@ func test_return_tracks_release_all_positions_before_attack_and_skill() -> void:
 			view._state_25()
 			if interrupted:
 				view._action._timeline.advance(STEP * 2.0)
+				var before_stop: Array[Vector2] = []
+				for index in 6:
+					before_stop.append(field.actor_shift(index))
 				view._action.stop()
+				for index in 6:
+					assert_eq(field.actor_shift(index), before_stop[index],
+						"中断回槽不能重放旧片段首帧")
 				field.set_scene_motion_targets({})
 			else:
 				view._action._timeline.advance(STEP * 11.0 + 0.001)
