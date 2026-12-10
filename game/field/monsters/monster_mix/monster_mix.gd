@@ -425,19 +425,11 @@ func _monster_activated() -> void:
 
 
 func _select_stone(slot: int) -> void:
-	if _closing or is_transitioning() or sub_state != Phase.STONE:
-		return
-	# 空道具格现在也画出来（原生照画空位格底），点它不应进入确认流程。
-	if slot >= _items.size():
-		return
-	item_cursor = slot
-	_toggle_stone()
+	_select_work_item(slot, sub_state == Phase.STONE, _toggle_stone)
 
 
 func _on_item_focused(index: int) -> void:
-	if sub_state == Phase.STONE:
-		item_cursor = index
-		_refresh_item_cells()
+	_on_work_item_focused(index, sub_state == Phase.STONE)
 
 
 func _choose(index: int) -> void:
@@ -463,8 +455,7 @@ func _rebuild_monsters() -> void:
 ## `Game_Monster_Mix_SetJewel`：袋 0 里 `kind 7` 的定义号 4／5
 ## （袋内顺序同强化页：道具号升序）。
 func _rebuild_items() -> void:
-	_items = _owned_item_ids(MonsterMix.is_stone)
-	item_cursor = clampi(item_cursor, 0, maxi(0, _items.size() - 1))
+	_rebuild_work_items(MonsterMix.is_stone)
 
 
 func _refresh() -> void:

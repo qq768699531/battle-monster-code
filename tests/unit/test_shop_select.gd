@@ -100,6 +100,12 @@ func test_item_select_emits_state_and_close_events() -> void:
 	assert_eq(outcomes, ["cancelled", "closed"], "取消事件先于收窗完成事件")
 
 
+func test_body_quantity_step_updates_the_dialog() -> void:
+	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
+	page.body.quantity_step_requested.emit(1)
+	assert_eq(page.quantity, 2, "正文组件的步进事件沿用数量框的步进逻辑")
+
+
 ## 第一次点「是」同样只移光标；第二次点才按当前数量确认。
 func test_choice_yes_needs_two_clicks() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)

@@ -5,7 +5,8 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ##
 ## 两页的原生 init 都是「`Game_Monster_SetList` 建 6 格精灵表 → `_SetJewel`／`GetJewel` 建 6 格
 ## 道具表」，绘制都是 `Game_Monster_DrawList` + `Game_Monster_DrawInfo1`，读数都取包裹与
-## `ParamData.money_balance`。所以列表格、道具格键位、包裹与金额读数放这里；子状态机、成功率与
+## `ParamData.money_balance`。所以列表格、道具格键位、材料焦点/选择校验、列表筛选与光标夹取、
+## 包裹和金额读数放这里；子状态机、材料效果、成功率与
 ## 结算仍留在各自页面（原生 `Game_Monster_Mix_Proc` 与 `Game_Monster_Enchant_Proc` 完全不同）。
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -106,6 +107,28 @@ func _select_monster(index: int) -> void:
 		return
 	cursor = index
 	_on_monster_activated(index)
+
+
+## 两页材料表的光标、空格校验和焦点刷新相同；具体相位与选中效果由页面传入。
+func _select_work_item(slot: int, active: bool, selection: Callable) -> void:
+	if _closing or is_transitioning() or not active:
+		return
+	if slot >= _items.size():
+		return
+	item_cursor = slot
+	selection.call()
+
+
+func _on_work_item_focused(index: int, active: bool) -> void:
+	if not active:
+		return
+	item_cursor = index
+	_refresh_item_cells()
+
+
+func _rebuild_work_items(accepts: Callable) -> void:
+	_items = _owned_item_ids(accepts)
+	item_cursor = clampi(item_cursor, 0, maxi(0, _items.size() - 1))
 
 
 func _move_monster(step: int, _count: int = 0) -> bool:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_small.tscn" id="num_small"]
 [ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
+[ext_resource type="Script" path="res://engine/ui/item_select/item_select_body.gd" id="body_script"]
 
 [sub_resource type="AtlasTexture" id="Atlas_7"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -52,6 +53,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("body_script")
 [node name="Item" parent="Body" instance=ExtResource("3")]
 offset_left = 9.0
 offset_top = 6.0
@@ -113,3 +115,6 @@ theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
+
+[connection signal="pressed" from="Body/MinusHit" to="Body" method="_on_minus_pressed"]
+[connection signal="pressed" from="Body/PlusHit" to="Body" method="_on_plus_pressed"]
