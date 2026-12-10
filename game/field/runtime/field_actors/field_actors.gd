@@ -628,7 +628,13 @@ func _sync_actor_view(view: Dictionary, actor: Dictionary, bindings: Array) -> v
 	view["actor"] = actor
 	view["name_text"] = ""
 	var npc_binding := _bind_npc(view, bindings, id)
-	var art := field_artwork(actor, bindings)
+	var artwork_actor := actor
+	var group: FieldActor = view["group"]
+	var detour_facing := group.manual_detour_facing()
+	if id == 0 and detour_facing != 0:
+		artwork_actor = actor.duplicate()
+		artwork_actor["lastDirection"] = detour_facing
+	var art := field_artwork(artwork_actor, bindings)
 	var end_mode := int(actor.get("animationEndMode",
 		StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART))
 	var next := 0

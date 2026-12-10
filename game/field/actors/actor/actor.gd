@@ -6,8 +6,9 @@ extends RigidBody2D
 ## arrival boundary calibrates the body to the requested endpoint. Continuous
 ## input changes update an active body without freezing or restarting it. Contacts can
 ## slide natively; manual head-on contacts can steer sideways to a nearby opening.
-## The 14px body leaves 1px clearance in 16px cells; ray CCD avoids shape CCD's
-## spurious corner contacts during the map 51 scripted walk.
+## The body uses the original 16px footprint; solver contacts still differ from
+## the original integer rectangle checks. Ray CCD avoids spurious corner contacts
+## during the map 51 scripted walk.
 signal motion_position_changed(effect_id: int, position: Vector2)
 signal motion_arrived(effect_id: int)
 signal motion_cancelled(effect_id: int)
@@ -41,6 +42,7 @@ var _motion_velocity := Vector2.ZERO
 var _manual_velocity := Vector2.ZERO
 var _manual_detouring := false
 var _manual_was_pushing := false
+var _manual_stalled := false
 var _motion_targeted := false
 var _motion_paused := false
 var _arrival_pending := false
@@ -49,6 +51,7 @@ var _redirected := false
 var _redirect_distance := INF
 var _committed_position := Vector2.ZERO
 var _interaction_ready := false
+var _manual_probe_shape: RectangleShape2D
 var motion_position: Vector2:
 	set(value):
 		if position != value:
@@ -68,6 +71,8 @@ func configure(actor_id: int) -> void:
 		_default_speed = HERO_DEFAULT_SPEED
 	_arrival_shape.shape = _arrival_shape.shape.duplicate()
 	_redirect_shape.shape = _redirect_shape.shape.duplicate()
+	_manual_probe_shape = (_body_shape.shape as RectangleShape2D).duplicate() as RectangleShape2D
+	_manual_probe_shape.size -= Vector2.ONE * TERRAIN_CLEARANCE
 	_committed_position = position
 
 
@@ -97,6 +102,8 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 	if _motion_effect_id != effect_id:
 		return false
 	var velocity := direction.normalized() * speed
+	if not _manual_velocity.normalized().is_equal_approx(velocity.normalized()):
+		_manual_was_pushing = false
 	if _manual_detouring and _manual_velocity.dot(velocity) <= 0.0:
 		_arrival_goal.collision_layer = 0
 		_arrival_pending = false
@@ -173,11 +180,14 @@ func _physics_process(_delta: float) -> void:
 		call_deferred("_mark_interaction_ready")
 	if _motion_effect_id == -1 or _motion_paused:
 		return
-	if _manual_detouring and not get_colliding_bodies().is_empty() and \
-			linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED:
+	_manual_stalled = not _motion_targeted and \
+		not get_colliding_bodies().is_empty() and \
+		(position.is_equal_approx(_committed_position) or \
+		linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED)
+	if _manual_detouring and _manual_stalled:
 		call_deferred("_finish_manual_detour", _motion_effect_id)
 	var pushing := manual_pushing_terrain()
-	if pushing and not _manual_was_pushing:
+	if pushing and not _manual_was_pushing and not _manual_detouring:
 		call_deferred("_try_manual_detour", _motion_effect_id)
 	_manual_was_pushing = pushing
 	if not position.is_equal_approx(_committed_position):
@@ -220,12 +230,14 @@ func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
 	call_deferred("_finish_blocked", _motion_effect_id)
 
 
-## Query the actual body shape against the terrain layer; physics still advances the body.
+## Inset the query by half a pixel per edge so solver penetration does not hide a clear side.
+## The physical body keeps its existing footprint.
 func _try_manual_detour(effect_id: int) -> void:
 	if _motion_effect_id != effect_id or _motion_paused or _motion_targeted or _manual_detouring:
 		return
 	var forward := _manual_velocity.normalized()
 	if not is_zero_approx(forward.x) and not is_zero_approx(forward.y) and \
+			not manual_pushing_terrain() and \
 			linear_velocity.length_squared() > _manual_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED:
 		return
 	if absf(forward.x) >= absf(forward.y):
@@ -244,7 +256,7 @@ func _try_manual_detour(effect_id: int) -> void:
 
 func _manual_detour_clear(side: Vector2, distance: float, forward: Vector2) -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _body_shape.shape
+	query.shape = _manual_probe_shape
 	query.transform = _body_shape.global_transform
 	query.collision_mask = TERRAIN_LAYER
 	query.exclude = [get_rid()]
@@ -272,6 +284,7 @@ func _begin_manual_detour(side: Vector2, distance: float) -> void:
 		_motion_velocity, _arrival_goal, _arrival_shape)
 	linear_velocity = _motion_velocity
 	constant_force = _motion_velocity * mass * linear_damp
+	motion_pose_changed.emit(_motion_effect_id)
 
 
 func _finish_manual_detour(effect_id: int) -> void:
@@ -280,15 +293,29 @@ func _finish_manual_detour(effect_id: int) -> void:
 	_arrival_goal.collision_layer = 0
 	_arrival_pending = false
 	_manual_detouring = false
+	_manual_was_pushing = _manual_stalled
 	_motion_velocity = _manual_velocity
 	linear_velocity = _motion_velocity
 	constant_force = _motion_velocity * mass * linear_damp
+	motion_pose_changed.emit(effect_id)
+
+
+## Sideways movement changes the displayed pose, not the requested facing.
+func manual_detour_facing() -> int:
+	if not _manual_detouring:
+		return 0
+	if _motion_velocity.x < 0.0:
+		return FieldActorState.Facing.LEFT
+	if _motion_velocity.x > 0.0:
+		return FieldActorState.Facing.RIGHT
+	if _motion_velocity.y < 0.0:
+		return FieldActorState.Facing.UP
+	return FieldActorState.Facing.DOWN
 
 
 func manual_pushing_terrain() -> bool:
 	return _motion_effect_id != -1 and not _motion_targeted and not _motion_paused and \
-		not _manual_detouring and not get_colliding_bodies().is_empty() and \
-		linear_velocity.length_squared() <= _manual_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED
+		_manual_stalled
 
 
 func _finish_target(effect_id: int) -> void:
@@ -353,6 +380,8 @@ func _stop_motion() -> void:
 	_arrival_pending = false
 	_collision_pending = false
 	_manual_detouring = false
+	_manual_stalled = false
+	_manual_was_pushing = false
 
 
 func cancel_motion(effect_id: int) -> bool:

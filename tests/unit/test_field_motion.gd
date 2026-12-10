@@ -137,6 +137,30 @@ func test_continuous_motion_bypasses_wall_and_continues() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_manual_motion_traverses_one_tile_corridor() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var walls := TileMapLayer.new()
+	walls.tile_set = preload("res://game/field/map/terrain_collision.tres")
+	add_child_autofree(walls)
+	for x in range(1, 10):
+		walls.set_cell(Vector2i(x, 1), 0, Vector2i.ZERO)
+		walls.set_cell(Vector2i(x, 3), 0, Vector2i.ZERO)
+	var actors: Array[FieldActor] = []
+	for offset in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+		var actor := _actor(Vector2(24, 40 + offset))
+		assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
+			Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+		actors.append(actor)
+	for frame in range(120):
+		await get_tree().process_frame
+	for actor: FieldActor in actors:
+		assert_gt(actor.position.x, 130.0, "角色应能通过一格宽的通道")
+		assert_almost_eq(actor.position.y, 40.0, 0.4)
+		assert_true(actor.cancel_motion(1))
+	Engine.max_fps = previous_fps
+
+
 func test_manual_motion_bypasses_wall_left_and_up() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
