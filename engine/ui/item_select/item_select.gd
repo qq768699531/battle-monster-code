@@ -21,12 +21,8 @@ signal transition_finished(opened: bool)
 
 ## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
 @onready var window: Control = $Window
-## 宿主内容区：`$Window.set_content($Body)` 挂进来的节点。确认框是组合结构，正文区在窗口子实例
-## 下面，写 `Window/Content/Body/...` 路径会多穿一层；现取而不是 `@onready`（基类的 onready 变量
-## 在整棵树 ready 之前就初始化，那时宿主还没调 `set_content()`）。
-var body: Control:
-	get:
-		return $Window.body
+## 宿主重挂正文前先取得组件引用；正文内部节点与价格可选逻辑由组件封装。
+@onready var body: ItemSelectBody = $Body
 
 ## 原生 `n4`：0 = 数量步进，1 = 是／否。
 var step := 0
@@ -49,13 +45,7 @@ func _ready() -> void:
 	$Window.transition_finished.connect(_transition_finished)
 	$Window.chosen.connect(_on_confirm_choice)
 	$Window.choice_focused.connect(_on_choice_focused)
-	for hit: String in ["MinusHit", "PlusHit"]:
-		var button: Button = body.get_node_or_null("%s" % hit) as Button
-		if button != null:
-			var step_size := 1
-			if hit == "MinusHit":
-				step_size = -1
-			button.pressed.connect(_step_quantity.bind(step_size))
+	body.quantity_step_requested.connect(_step_quantity)
 
 
 ## `prompt`／`yes`／`no` 是宿主取好的 `msg.fxt` 正文；`limit` 是可选数量上限（至少 1）。
@@ -81,7 +71,7 @@ func present_item(prompt: String, yes: String, no: String, icon: Texture2D, limi
 	_no = no
 	_frame_texture = frame_texture
 	_grade_color = grade_color
-	_render_item(icon)
+	body.present_item(icon, _frame_texture, _grade_color)
 	_apply_window_size(kind)
 	$Window.present_neutral(prompt)
 	$Window.set_body_alignment(1)
@@ -143,12 +133,8 @@ func _apply_window_size(kind: int) -> void:
 	if kind != ConfirmLayout.ItemSelect.DISCARD:
 		header_offset = ConfirmLayout.ITEM_SELECT_PRICE_ROW
 	$Window.header_offset = header_offset
-	var plate := body.get_node_or_null("Price") as CurrencyAmount
-	if plate != null:
-		plate.position = Vector2(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.position)
-		plate.length = float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.x)
-		plate.height = float(ConfirmLayout.ITEM_SELECT_PRICE_PLATE.size.y)
-		plate.visible = kind != ConfirmLayout.ItemSelect.DISCARD
+	body.configure_price(ConfirmLayout.ITEM_SELECT_PRICE_PLATE,
+		kind != ConfirmLayout.ItemSelect.DISCARD)
 
 
 func _step_quantity(direction: int) -> void:
@@ -229,19 +215,7 @@ func _transition_finished(opened: bool) -> void:
 ## 未选中那只确认键是灰字、没有底色（`Menu_win_Box2_DrawSelect` 的 0x808080 分支）。
 func _render() -> void:
 	var choosing := step == 0
-	var quantity_plate: Panel = body.get_node("QuantityBackground")
-	var plate_style: StyleBoxFlat = quantity_plate.get_theme_stylebox("panel") as StyleBoxFlat
-	if plate_style != null:
-		var background := Color.BLACK
-		if choosing:
-			background = Color("#ff9600")
-		plate_style.bg_color = background
-	var quantity_color := Color.WHITE
-	if choosing:
-		quantity_color = Color.BLACK
-	body.get_node("Quantity").modulate = quantity_color
-	# 数量本身用字体（仅这一处；价格、计数仍走原生数字图集）。
-	body.get_node("Quantity").text = str(quantity)
+	body.present_quantity(quantity, choosing)
 	if choosing:
 		$Window.set_neutral_selection(true)
 	else:
@@ -250,12 +224,5 @@ func _render() -> void:
 	$Window.set_choices_enabled(true)
 	# 原生数量框的提示行是居中；`present_*` 会重造行，所以每次重画后都要再设。
 	$Window.set_body_alignment(1)
-	var plate := body.get_node_or_null("Price") as CurrencyAmount
-	if plate != null and _kind != ConfirmLayout.ItemSelect.DISCARD:
-		plate.present(_unit_price * quantity)
-
-
-## 道具格：格底、图标、品级都走通用 `ItemCell.present_cell`。
-func _render_item(icon: Texture2D) -> void:
-	var cell: Control = body.get_node("Item")
-	cell.present_cell(icon, _frame_texture, false, _grade_color, 0)
+	if _kind != ConfirmLayout.ItemSelect.DISCARD:
+		body.present_price(_unit_price * quantity)

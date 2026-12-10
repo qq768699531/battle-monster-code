@@ -90,12 +90,12 @@ func handle_key(key: String) -> bool:
 		return actions.handle_key(key)
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
-	# 组件持有导航状态：把宿主字段对齐一次再交给它（渲染仍读宿主字段）。
+	# 宿主字段是可恢复/重画口径；每次按键前导入，避免其他页面动作改写宿主后组件仍留旧状态。
 	_sync_navigation()
 	return _navigation.handle_key(key)
 
 
-## 宿主字段是渲染口径，组件持有导航状态；每次重画/按键前把宿主字段送进组件一次。
+## 宿主字段供重画、切页和弹窗恢复使用；组件在导航期间负责移动，变化后再回填宿主。
 func _sync_navigation() -> void:
 	_navigation.navigation = host.item_navigation_open
 	_navigation.zone = host.item_focus

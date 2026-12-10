@@ -378,19 +378,11 @@ func _monster_activated() -> void:
 
 
 func _select_item(slot: int) -> void:
-	if _closing or is_transitioning() or sub_state != Phase.ITEM:
-		return
-	# 空道具格现在也画出来（原生照画空位格底），点它不应切换选中道具。
-	if slot >= _items.size():
-		return
-	item_cursor = slot
-	_toggle_item()
+	_select_work_item(slot, sub_state == Phase.ITEM, _toggle_item)
 
 
 func _on_item_focused(index: int) -> void:
-	if sub_state == Phase.ITEM:
-		item_cursor = index
-		_refresh_item_cells()
+	_on_work_item_focused(index, sub_state == Phase.ITEM)
 
 
 func _choose(index: int) -> void:
@@ -402,8 +394,7 @@ func _choose(index: int) -> void:
 
 func _rebuild_items() -> void:
 	# 原生 `Item_bagList(0)` 的袋内顺序就是道具号升序（见 `shop_goods.gd` 的卖页说明）。
-	_items = _owned_item_ids(MonsterGrowth.is_enhancer)
-	item_cursor = clampi(item_cursor, 0, maxi(0, _items.size() - 1))
+	_rebuild_work_items(MonsterGrowth.is_enhancer)
 
 
 func _refresh() -> void:
