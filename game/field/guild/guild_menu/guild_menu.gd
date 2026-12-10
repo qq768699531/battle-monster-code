@@ -52,23 +52,6 @@ func present(assets: Node, position: int = 0) -> void:
 	window.open_window()
 
 
-func handle_key(key: String) -> bool:
-	if window.is_transitioning() or _closing:
-		return true
-	match key:
-		"ArrowUp":
-			_move(-1)
-		"ArrowDown":
-			_move(1)
-		"Enter", "Space":
-			_confirm()
-		"Escape", "Backspace":
-			close()
-		_:
-			return false
-	return true
-
-
 ## 原生确认直接 `SetNext(7 / 8 / 9)`，不播关窗；新页自己重播开窗动画。
 func _confirm() -> void:
 	if not _accepts_input():

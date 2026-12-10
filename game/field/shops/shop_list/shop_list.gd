@@ -97,20 +97,7 @@ func restore_cursor(index: int) -> void:
 func handle_key(key: String) -> bool:
 	if $Goods.visible:
 		return $Goods.handle_key(key)
-	if window.is_transitioning() or _closing:
-		return true
-	match key:
-		"ArrowUp":
-			_move(-1)
-		"ArrowDown":
-			_move(1)
-		"Enter", "Space":
-			_confirm()
-		"Escape", "Backspace":
-			close()
-		_:
-			return false
-	return true
+	return super.handle_key(key)
 
 
 func money() -> int:

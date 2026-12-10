@@ -193,25 +193,12 @@ func _key_confirm(key: String) -> bool:
 
 ## 子状态 2：−1／−2 换页（×6）、−3／−4 单格、−5 选中／取消、−16 回子状态 1。
 func _key_item(key: String) -> bool:
-	var span := _item_span()
-	match key:
-		"ArrowLeft":
-			return _move_item(-1, span)
-		"ArrowRight":
-			return _move_item(1, span)
-		"ArrowUp":
-			return _move_item(-MONSTER_COLUMNS, span)
-		"ArrowDown":
-			return _move_item(MONSTER_COLUMNS, span)
-		"Enter", "Space":
-			_toggle_item()
-			return true
-		"Escape", "Backspace":
-			sub_state = Phase.CONFIRM
-			_refresh()
-			return true
-		_:
-			return false
+	return _handle_material_key(key, Callable(self, "_toggle_item"),
+		Callable(self, "_return_to_confirm"))
+
+
+func _return_to_confirm() -> void:
+	sub_state = Phase.CONFIRM
 
 
 ## `48`／−5 选精灵：`brain_current >= brain_limit` 时只弹 `msg 127`，否则进确认框。

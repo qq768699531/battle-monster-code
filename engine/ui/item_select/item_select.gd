@@ -6,8 +6,8 @@ extends Control
 ## 先选数量（数字嵌在橙色底上），再切是／否（数字改黑底白字）；是／否与一般确认框一致：
 ## 光标不在按钮上时第一次点只移光标（数量阶段从“无光标”切进框里），光标已在按钮上再点才确认。
 ##
-## 具体宿主（商店买卖、道具页丢弃）只负责提供名称、图标、格底、品级色与确认后的副作用，
-## 数量步进、是／否、开合、小号数字和居中提示都在这里，避免两份实现走偏。
+## 宿主提供名称、图标、格底、品级色并订阅下方信号处理业务；数量步进、是／否、开合、
+## 小号数字和居中提示都在这里，避免各宿主维护不同的交互实现。
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 
@@ -15,6 +15,9 @@ const BOX_WIDTH := 160
 
 signal decided(count: int)
 signal cancelled
+signal quantity_changed(quantity: int)
+signal selection_changed(step: int, selected: int)
+signal transition_finished(opened: bool)
 
 ## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
 @onready var window: Control = $Window
@@ -97,7 +100,7 @@ func handle_key(key: String) -> bool:
 	# 左右在数量上改数值、在是/否上切换；−/＋ 不参与焦点，只接鼠标点击。
 	if key in ["ArrowUp", "ArrowDown"]:
 		step = 1 - step
-		_step_changed()
+		_emit_selection_changed()
 		_render()
 		return true
 	if step == 0:
@@ -108,7 +111,7 @@ func handle_key(key: String) -> bool:
 				_step_quantity(1)
 			"Enter", "Space":
 				step = 1
-				_step_changed()
+				_emit_selection_changed()
 				_render()
 			"Escape", "Backspace":
 				_close()
@@ -118,13 +121,13 @@ func handle_key(key: String) -> bool:
 	match key:
 		"ArrowLeft", "ArrowRight":
 			selected = 1 - selected
-			_step_changed()
+			_emit_selection_changed()
 			_render()
 		"Enter", "Space":
 			_confirm()
 		"Escape", "Backspace":
 			step = 0
-			_step_changed()
+			_emit_selection_changed()
 			_render()
 		_:
 			return false
@@ -151,14 +154,22 @@ func _apply_window_size(kind: int) -> void:
 func _step_quantity(direction: int) -> void:
 	# 鼠标点 −/＋ 时把焦点移回数量；键盘左右在数量焦点上走同一条路径。
 	step = 0
-	_step_changed()
+	_emit_selection_changed()
 	quantity = quantity + direction
 	if quantity > maximum:
 		quantity = 1
 	elif quantity < 1:
 		quantity = maximum
-	_quantity_changed()
+	_emit_quantity_changed()
 	_render()
+
+
+func _emit_selection_changed() -> void:
+	selection_changed.emit(step, selected)
+
+
+func _emit_quantity_changed() -> void:
+	quantity_changed.emit(quantity)
 
 
 func _confirm() -> void:
@@ -170,7 +181,7 @@ func _confirm() -> void:
 	var count := quantity
 	_decided = true
 	_close()
-	_accept(count)
+	decided.emit(count)
 
 
 ## 触控：第一次点不在光标上的是／否只切光标（`choice_focused`），光标已在该键再点才到这里。
@@ -180,11 +191,11 @@ func _on_confirm_choice(accepted: bool) -> void:
 		return
 	if step == 0:
 		step = 1
-		_step_changed()
+		_emit_selection_changed()
 	selected = 1
 	if accepted:
 		selected = 0
-	_step_changed()
+	_emit_selection_changed()
 	_confirm()
 
 
@@ -195,7 +206,7 @@ func _on_choice_focused(index: int) -> void:
 		return
 	step = 1
 	selected = index
-	_step_changed()
+	_emit_selection_changed()
 	_render()
 
 
@@ -205,31 +216,14 @@ func _close() -> void:
 
 func _transition_finished(opened: bool) -> void:
 	if opened:
+		transition_finished.emit(opened)
 		return
 	hide()
 	if _decided:
 		_decided = false
-		return
-	_cancel()
-
-
-## 宿主可覆写：买／卖发 `decided`，丢弃把数量交给宿主并执行丢弃。
-func _accept(count: int) -> void:
-	decided.emit(count)
-
-
-## 宿主可覆写：CLR 取消时恢复宿主状态。
-func _cancel() -> void:
-	cancelled.emit()
-
-
-## 宿主可覆写：数量／相位变化时同步宿主字段。
-func _quantity_changed() -> void:
-	pass
-
-
-func _step_changed() -> void:
-	pass
+	else:
+		cancelled.emit()
+	transition_finished.emit(opened)
 
 
 ## 未选中那只确认键是灰字、没有底色（`Menu_win_Box2_DrawSelect` 的 0x808080 分支）。
