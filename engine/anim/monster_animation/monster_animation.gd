@@ -2,6 +2,7 @@ extends Node2D
 ## ANI 场景的展示封装：按 identity/动作/朝向播放分层 Sprite2D。
 ## 动画库按 identity 只读共享，禁止逐实例改写。
 ## 野外和战斗启用共同逻辑像素采样：每层先选同一个角色空间像素，再映射到各自纹素。
+## 图层保守扩展覆盖后按原图集区域裁剪；每层材质独立保存其变换与裁剪边界。
 ## 变换保持浮点，帧与逻辑像素保持整数；旋转边界的纹素选择可能与逐层采样略有不同。
 ## frame_pre_draw 只同步已有 AnimationPlayer 的变换和材质，不引入第二个动画时钟。
 
@@ -73,6 +74,10 @@ var _alpha_locked := false
 var _sampling_materials: Dictionary = {}
 var _sampling_sources: Dictionary = {}
 var _sampling_transforms: Dictionary = {}
+var _sampling_layer_transforms: Dictionary = {}
+var _sampling_bounds: Dictionary = {}
+var _sampling_clip_bounds: Dictionary = {}
+var _sampling_directions: Dictionary = {}
 var _unsupported_sampling_materials: Dictionary = {}
 
 
@@ -582,6 +587,10 @@ func _clear_sampling_materials() -> void:
 	_sampling_materials.clear()
 	_sampling_sources.clear()
 	_sampling_transforms.clear()
+	_sampling_layer_transforms.clear()
+	_sampling_bounds.clear()
+	_sampling_clip_bounds.clear()
+	_sampling_directions.clear()
 	_unsupported_sampling_materials.clear()
 
 
@@ -591,17 +600,18 @@ func _report_unsupported_sampling(source: Material) -> void:
 		push_error("Unsupported monster pixel sampling material: %s" % source)
 
 
-## 动画值轨可在任意帧替换材质；渲染前重新映射，材质副本按角色及原材质共享。
+## 动画值轨可在任意帧替换材质；渲染前重新映射，每层材质保存自己的裁剪范围。
 ## 不使用 Compatibility 的实例 uniform，避免图层数量触及实例数据上限。
 func _sync_pixel_sampling() -> void:
 	if not is_visible_in_tree() or _player == null or global_transform.determinant() == 0.0:
 		return
-	var inverse := global_transform.affine_inverse()
+	var actor_transform: Transform2D = global_transform
 	for layer: Sprite2D in visible_sprites():
 		if layer is ActorShadow or layer.get_parent() is ActorShadow:
 			continue
 		var source: Material = _sampling_sources.get(layer.material, layer.material)
-		if not _sampling_materials.has(source):
+		var materials: Dictionary = _sampling_materials.get(layer, {})
+		if not materials.has(source):
 			var shader := _pixel_sampling_shader(source)
 			if shader == null:
 				_report_unsupported_sampling(source)
@@ -612,16 +622,87 @@ func _sync_pixel_sampling() -> void:
 			else:
 				material = source.duplicate() as ShaderMaterial
 			material.shader = shader
-			_sampling_materials[source] = material
+			materials[source] = material
+			_sampling_materials[layer] = materials
 			_sampling_sources[material] = source
-		var material: ShaderMaterial = _sampling_materials[source]
+		var material: ShaderMaterial = materials[source]
 		if layer.material != material:
 			layer.material = material
-		if not _sampling_transforms.has(material) or _sampling_transforms[material] != inverse:
-			material.set_shader_parameter("actor_inverse_basis", Vector4(
-				inverse.x.x, inverse.x.y, inverse.y.x, inverse.y.y))
-			material.set_shader_parameter("actor_inverse_origin", inverse.origin)
-			_sampling_transforms[material] = inverse
+		if not _sampling_transforms.has(material) or _sampling_transforms[material] != actor_transform:
+			material.set_shader_parameter("actor_basis", Vector4(
+				actor_transform.x.x, actor_transform.x.y, actor_transform.y.x, actor_transform.y.y))
+			material.set_shader_parameter("actor_origin", actor_transform.origin)
+			_sampling_transforms[material] = actor_transform
+		var layer_transform: Transform2D = _layer_transform(layer)
+		if not _sampling_layer_transforms.has(material) or _sampling_layer_transforms[material] != layer_transform:
+			material.set_shader_parameter("layer_basis", Vector4(layer_transform.x.x, layer_transform.x.y,
+				layer_transform.y.x, layer_transform.y.y))
+			material.set_shader_parameter("layer_origin", layer_transform.origin)
+			_sampling_layer_transforms[material] = layer_transform
+		var rect: Rect2 = layer.get_rect()
+		var direction: Vector2 = Vector2.ONE
+		if layer.flip_h:
+			direction.x = -1.0
+		if layer.flip_v:
+			direction.y = -1.0
+		if not _sampling_bounds.has(material) or _sampling_bounds[material] != rect:
+			material.set_shader_parameter("layer_bounds", Vector4(rect.position.x, rect.position.y,
+				rect.size.x, rect.size.y))
+			_sampling_bounds[material] = rect
+		var clip: Rect2 = _layer_clip_bounds(layer, rect)
+		if not _sampling_clip_bounds.has(material) or _sampling_clip_bounds[material] != clip:
+			material.set_shader_parameter("clip_bounds", Vector4(clip.position.x, clip.position.y,
+				clip.size.x, clip.size.y))
+			_sampling_clip_bounds[material] = clip
+		if not _sampling_directions.has(material) or _sampling_directions[material] != direction:
+			material.set_shader_parameter("uv_direction", direction)
+			_sampling_directions[material] = direction
+
+
+func _layer_transform(layer: Sprite2D) -> Transform2D:
+	var relative: Transform2D = Transform2D.IDENTITY
+	var current: Node = layer
+	while current != self:
+		if current is CanvasItem:
+			relative = (current as CanvasItem).get_transform() * relative
+		current = current.get_parent()
+	return relative
+
+
+func _layer_clip_bounds(layer: Sprite2D, bounds: Rect2) -> Rect2:
+	var texture: Texture2D = layer.texture
+	if not texture is AtlasTexture:
+		return bounds
+	var source: Rect2 = Rect2(Vector2.ZERO, texture.get_size())
+	if layer.region_enabled:
+		source = layer.region_rect
+	source.size /= Vector2(layer.hframes, layer.vframes)
+	source.position += Vector2(layer.frame_coords) * source.size
+	while texture is AtlasTexture:
+		var atlas: AtlasTexture = texture as AtlasTexture
+		if atlas.atlas == null:
+			return Rect2()
+		var region: Rect2 = atlas.region
+		region.size = region.size.floor()
+		if region.size.x == 0.0:
+			region.size.x = atlas.atlas.get_width()
+		if region.size.y == 0.0:
+			region.size.y = atlas.atlas.get_height()
+		source.position += region.position - atlas.margin.position
+		var clipped: Rect2 = source.intersection(region)
+		if not clipped.has_area():
+			return Rect2()
+		var shift: Vector2 = clipped.position - source.position
+		if layer.flip_h:
+			shift.x = source.size.x - shift.x - clipped.size.x
+		if layer.flip_v:
+			shift.y = source.size.y - shift.y - clipped.size.y
+		var scale: Vector2 = bounds.size / source.size
+		bounds.position += shift * scale
+		bounds.size = clipped.size * scale
+		source = clipped
+		texture = atlas.atlas
+	return bounds
 
 
 func _pixel_sampling_shader(source: Material) -> Shader:
