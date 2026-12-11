@@ -94,6 +94,105 @@ func _add_wall(parent: Node, position: Vector2, size: Vector2) -> StaticBody2D:
 	return wall
 
 
+func test_narrow_route_matches_stick_dpad_keyboard_and_touch() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	var reference: Vector2 = await _measure_narrow_route(InputSource.STICK, false)
+	for input_source: int in [InputSource.DPAD, InputSource.KEYBOARD, InputSource.TOUCH]:
+		var result: Vector2 = await _measure_narrow_route(input_source, false)
+		assert_lt(result.distance_to(reference), 3.0, "同一窄地形的设备路径应一致")
+	await _measure_narrow_route(InputSource.STICK, true)
+	await _measure_narrow_route(InputSource.DPAD, true)
+	Engine.max_fps = previous_fps
+
+
+func _measure_narrow_route(input_source: int, reverse: bool) -> Vector2:
+	var field: FieldRuntime = _make_field(42, Vector2i(8, 24))
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start: Vector2 = actor.position
+	var walls: Array[StaticBody2D] = [
+		_add_wall(actor.get_parent(), start + Vector2(32, 0), Vector2(16, 16)),
+		_add_wall(actor.get_parent(), start + Vector2(64, -16), Vector2(16, 16)),
+		_add_wall(actor.get_parent(), start + Vector2(40, -32), Vector2(128, 16)),
+		_add_wall(actor.get_parent(), start + Vector2(40, 48), Vector2(128, 16))]
+	await get_tree().physics_frame
+	_set_narrow_direction(entry, field, input_source, Vector2i.RIGHT)
+	assert_eq(actor._manual_velocity, Vector2.RIGHT * 120.0)
+	var saw_detour: bool = false
+	var reverse_frame: int = -1
+	var resumed: bool = false
+	var previous_progress: float = actor.position.x
+	var largest_backstep: float = 0.0
+	for frame: int in range(180):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+		if saw_detour and not reverse and not actor._manual_detouring:
+			largest_backstep = maxf(largest_backstep, previous_progress - actor.position.x)
+		previous_progress = actor.position.x
+		saw_detour = saw_detour or actor._manual_detouring
+		if reverse and saw_detour and reverse_frame < 0:
+			reverse_frame = frame
+			_set_narrow_direction(entry, field, input_source, Vector2i.LEFT, Vector2i.RIGHT)
+		if reverse_frame >= 0 and not resumed and frame >= reverse_frame + 15:
+			assert_lt(actor.position.x, start.x - 4.0, "手柄反向应离开窄入口")
+			_set_narrow_direction(entry, field, input_source, Vector2i.RIGHT, Vector2i.LEFT)
+			resumed = true
+		if actor.position.x > start.x + 32.0 and actor.position.x < start.x + 47.0:
+			assert_gte(absf(actor.position.y - start.y), 15.5, "必须沿合法侧路，不能穿过挡路地形")
+		if actor.position.x >= start.x + 88.0:
+			break
+	assert_true(saw_detour)
+	assert_gte(actor.position.x, start.x + 88.0, "窄地形应能自动绕行通过")
+	if not reverse:
+		assert_lte(largest_backstep, 0.5, "恢复请求方向后不得回环")
+	var result: Vector2 = actor.position - start
+	print("PAD_NARROW source=%s reverse=%s displacement=%s" % [
+		InputSource.keys()[input_source], reverse, result])
+	for wall: StaticBody2D in walls:
+		wall.queue_free()
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	return result
+
+
+func _set_narrow_direction(entry: FieldInputEntry, field: FieldRuntime, input_source: int,
+		direction: Vector2i, previous: Vector2i = Vector2i.ZERO) -> void:
+	if input_source == InputSource.STICK:
+		_push_stick(entry, JOY_AXIS_LEFT_X, float(direction.x) * 0.6)
+		_push_stick(entry, JOY_AXIS_LEFT_Y, -0.2)
+		return
+	_narrow_digital_input(entry, field, input_source, direction, true)
+	if previous != Vector2i.ZERO:
+		_narrow_digital_input(entry, field, input_source, previous, false)
+
+
+func _narrow_digital_input(entry: FieldInputEntry, field: FieldRuntime, input_source: int,
+		direction: Vector2i, pressed: bool) -> void:
+	var button: int = JOY_BUTTON_DPAD_RIGHT
+	var keycode: int = KEY_RIGHT
+	var touch: int = TouchCode.Pad.RIGHT
+	if direction.x < 0:
+		button = JOY_BUTTON_DPAD_LEFT
+		keycode = KEY_LEFT
+		touch = TouchCode.Pad.LEFT
+	match input_source:
+		InputSource.DPAD:
+			_push_dpad(entry, button, pressed)
+		InputSource.KEYBOARD:
+			var event: InputEventKey = InputEventKey.new()
+			event.physical_keycode = keycode
+			event.pressed = pressed
+			entry._input(event)
+		InputSource.TOUCH:
+			if pressed:
+				field._touch_view.key_pressed.emit(touch)
+			else:
+				field._touch_view.key_released.emit(touch)
+
+
 func _measure_right_wall(input_source: int, seed_stick: bool) -> Vector2:
 	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
 	assert_false(field._motions_paused(), "field must be able to advance for source %s" % input_source)
@@ -198,7 +297,7 @@ func test_stick_input_event_uses_shared_detour_and_resumes_direction() -> void:
 	var finished_detour := false
 	for frame in range(90):
 		await _advance(field)
-		if not actor._manual_detouring:
+		if not actor._manual_detouring and actor.position.x < start_x - 8.0:
 			finished_detour = true
 			break
 	assert_true(finished_detour)
