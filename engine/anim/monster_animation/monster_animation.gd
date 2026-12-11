@@ -609,54 +609,70 @@ func _sync_pixel_sampling() -> void:
 	for layer: Sprite2D in visible_sprites():
 		if layer is ActorShadow or layer.get_parent() is ActorShadow:
 			continue
-		var source: Material = _sampling_sources.get(layer.material, layer.material)
-		var materials: Dictionary = _sampling_materials.get(layer, {})
-		if not materials.has(source):
-			var shader := _pixel_sampling_shader(source)
-			if shader == null:
-				_report_unsupported_sampling(source)
-				continue
-			var material: ShaderMaterial
-			if source == null:
-				material = ShaderMaterial.new()
-			else:
-				material = source.duplicate() as ShaderMaterial
-			material.shader = shader
-			materials[source] = material
-			_sampling_materials[layer] = materials
-			_sampling_sources[material] = source
-		var material: ShaderMaterial = materials[source]
+		var material: ShaderMaterial = _sampling_material_for(layer)
+		if material == null:
+			continue
 		if layer.material != material:
 			layer.material = material
-		if not _sampling_transforms.has(material) or _sampling_transforms[material] != actor_transform:
-			material.set_shader_parameter("actor_basis", Vector4(
-				actor_transform.x.x, actor_transform.x.y, actor_transform.y.x, actor_transform.y.y))
-			material.set_shader_parameter("actor_origin", actor_transform.origin)
-			_sampling_transforms[material] = actor_transform
-		var layer_transform: Transform2D = _layer_transform(layer)
-		if not _sampling_layer_transforms.has(material) or _sampling_layer_transforms[material] != layer_transform:
-			material.set_shader_parameter("layer_basis", Vector4(layer_transform.x.x, layer_transform.x.y,
-				layer_transform.y.x, layer_transform.y.y))
-			material.set_shader_parameter("layer_origin", layer_transform.origin)
-			_sampling_layer_transforms[material] = layer_transform
-		var rect: Rect2 = layer.get_rect()
-		var direction: Vector2 = Vector2.ONE
-		if layer.flip_h:
-			direction.x = -1.0
-		if layer.flip_v:
-			direction.y = -1.0
-		if not _sampling_bounds.has(material) or _sampling_bounds[material] != rect:
-			material.set_shader_parameter("layer_bounds", Vector4(rect.position.x, rect.position.y,
-				rect.size.x, rect.size.y))
-			_sampling_bounds[material] = rect
-		var clip: Rect2 = _layer_clip_bounds(layer, rect)
-		if not _sampling_clip_bounds.has(material) or _sampling_clip_bounds[material] != clip:
-			material.set_shader_parameter("clip_bounds", Vector4(clip.position.x, clip.position.y,
-				clip.size.x, clip.size.y))
-			_sampling_clip_bounds[material] = clip
-		if not _sampling_directions.has(material) or _sampling_directions[material] != direction:
-			material.set_shader_parameter("uv_direction", direction)
-			_sampling_directions[material] = direction
+		_sync_sampling_transforms(material, layer, actor_transform)
+		_sync_sampling_region(material, layer)
+
+
+func _sampling_material_for(layer: Sprite2D) -> ShaderMaterial:
+	var source: Material = _sampling_sources.get(layer.material, layer.material)
+	var materials: Dictionary = _sampling_materials.get(layer, {})
+	if materials.has(source):
+		return materials[source]
+	var shader: Shader = _pixel_sampling_shader(source)
+	if shader == null:
+		_report_unsupported_sampling(source)
+		return null
+	var material: ShaderMaterial
+	if source == null:
+		material = ShaderMaterial.new()
+	else:
+		material = source.duplicate() as ShaderMaterial
+	material.shader = shader
+	materials[source] = material
+	_sampling_materials[layer] = materials
+	_sampling_sources[material] = source
+	return material
+
+
+func _sync_sampling_transforms(material: ShaderMaterial, layer: Sprite2D,
+		actor_transform: Transform2D) -> void:
+	if not _sampling_transforms.has(material) or _sampling_transforms[material] != actor_transform:
+		material.set_shader_parameter("actor_basis", Vector4(
+			actor_transform.x.x, actor_transform.x.y, actor_transform.y.x, actor_transform.y.y))
+		material.set_shader_parameter("actor_origin", actor_transform.origin)
+		_sampling_transforms[material] = actor_transform
+	var layer_transform: Transform2D = _layer_transform(layer)
+	if not _sampling_layer_transforms.has(material) or _sampling_layer_transforms[material] != layer_transform:
+		material.set_shader_parameter("layer_basis", Vector4(layer_transform.x.x, layer_transform.x.y,
+			layer_transform.y.x, layer_transform.y.y))
+		material.set_shader_parameter("layer_origin", layer_transform.origin)
+		_sampling_layer_transforms[material] = layer_transform
+
+
+func _sync_sampling_region(material: ShaderMaterial, layer: Sprite2D) -> void:
+	var rect: Rect2 = layer.get_rect()
+	var direction: Vector2 = Vector2.ONE
+	if layer.flip_h:
+		direction.x = -1.0
+	if layer.flip_v:
+		direction.y = -1.0
+	if not _sampling_bounds.has(material) or _sampling_bounds[material] != rect:
+		material.set_shader_parameter("layer_bounds", Vector4(rect.position.x, rect.position.y,
+			rect.size.x, rect.size.y))
+		_sampling_bounds[material] = rect
+	var clip: Rect2 = _layer_clip_bounds(layer, rect)
+	if not _sampling_clip_bounds.has(material) or _sampling_clip_bounds[material] != clip:
+		material.set_shader_parameter("clip_bounds", Vector4(clip.position.x, clip.position.y,
+			clip.size.x, clip.size.y))
+		_sampling_clip_bounds[material] = clip
+	if not _sampling_directions.has(material) or _sampling_directions[material] != direction:
+		material.set_shader_parameter("uv_direction", direction)
+		_sampling_directions[material] = direction
 
 
 func _layer_transform(layer: Sprite2D) -> Transform2D:
