@@ -5,14 +5,17 @@ const FieldActorState = preload("res://game/field/actors/field_actor_state/field
 
 
 class DetourProbe extends FieldActor:
-	var checked_forward := Vector2.ZERO
+	var checked_forward: Vector2 = Vector2.ZERO
+	var forward_clear: bool = false
+	var clear_side: Vector2 = Vector2.ZERO
+	var clear_distance: float = 1.0
 
 	func _manual_forward_clear(_forward: Vector2) -> bool:
-		return false
+		return forward_clear
 
-	func _manual_detour_clear(_side: Vector2, _distance: float, forward: Vector2) -> bool:
+	func _manual_detour_clear(side: Vector2, distance: float, forward: Vector2) -> bool:
 		checked_forward = forward
-		return false
+		return side == clear_side and distance == clear_distance
 
 
 func _actor(start: Vector2, actor_id: int = 0) -> FieldActor:
@@ -23,6 +26,121 @@ func _actor(start: Vector2, actor_id: int = 0) -> FieldActor:
 	return actor
 
 
+func _narrow_wall(position: Vector2, size: Vector2) -> StaticBody2D:
+	var wall: StaticBody2D = StaticBody2D.new()
+	wall.position = position
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = size
+	var collision: CollisionShape2D = CollisionShape2D.new()
+	collision.shape = shape
+	wall.add_child(collision)
+	add_child_autofree(wall)
+	return wall
+
+
+func test_manual_detour_through_footprint_width_corridor() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	await _narrow_corridor(1.0)
+	await _narrow_corridor(-1.0)
+	Engine.max_fps = previous_fps
+
+
+func test_narrow_detour_preserves_long_and_multicell_wall_progress() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	await _long_narrow_corridor(1.0, false)
+	await _long_narrow_corridor(-1.0, false)
+	await _long_narrow_corridor(1.0, true)
+	await _long_narrow_corridor(-1.0, true)
+	Engine.max_fps = previous_fps
+
+
+func _long_narrow_corridor(direction: float, multicell: bool) -> void:
+	var walls: Array[StaticBody2D] = [
+		_narrow_wall(Vector2(40 * direction, -32), Vector2(128, 16)),
+		_narrow_wall(Vector2(40 * direction, 72), Vector2(128, 128))]
+	if multicell:
+		for cell: int in range(3):
+			walls.append(_narrow_wall(Vector2((32 + cell * 16) * direction, 0), Vector2(16, 16)))
+	else:
+		walls.append(_narrow_wall(Vector2(56 * direction, 0), Vector2(64, 16)))
+	var actor: FieldActor = _actor(Vector2.ZERO)
+	await get_tree().physics_frame
+	assert_true(actor.start_continuous_motion(1, {}, actor.position,
+		Vector2.RIGHT * direction, 80.0, FieldActorState.Action.WALK))
+	var previous_progress: float = actor.position.x * direction
+	var largest_backstep: float = 0.0
+	var saw_detour: bool = false
+	for frame: int in range(180):
+		await get_tree().physics_frame
+		var progress: float = actor.position.x * direction
+		if saw_detour and not actor._manual_detouring:
+			largest_backstep = maxf(largest_backstep, previous_progress - progress)
+		previous_progress = progress
+		saw_detour = saw_detour or actor._manual_detouring
+		if progress > 104.0:
+			break
+	assert_gt(actor.position.x * direction, 104.0, "长墙和连续多格障碍应保持前进")
+	assert_true(saw_detour, "必须实际沿16像素窄通道绕障")
+	assert_lte(largest_backstep, 0.5, "绕障不能向来路反复回退")
+	assert_true(actor.cancel_motion(1))
+	actor.queue_free()
+	for wall: StaticBody2D in walls:
+		wall.queue_free()
+	await get_tree().process_frame
+
+
+func _narrow_corridor(direction: float) -> void:
+	var walls: Array[StaticBody2D] = [
+		_narrow_wall(Vector2(32 * direction, 0), Vector2(16, 16)),
+		_narrow_wall(Vector2(64 * direction, -16), Vector2(16, 16)),
+		_narrow_wall(Vector2(40 * direction, -32), Vector2(128, 16)),
+		_narrow_wall(Vector2(40 * direction, 72), Vector2(128, 128))]
+	var actor: FieldActor = _actor(Vector2.ZERO)
+	await get_tree().physics_frame
+	assert_true(actor.start_continuous_motion(1, {}, actor.position,
+		Vector2.RIGHT * direction, 80.0, FieldActorState.Action.WALK))
+	for frame: int in range(180):
+		await get_tree().physics_frame
+		if actor.position.x * direction > 88.0:
+			break
+	assert_gt(actor.position.x * direction, 88.0, "合法通路应连续绕过地形而非进入窄死角")
+	assert_true(actor.cancel_motion(1))
+	actor.queue_free()
+	for wall: StaticBody2D in walls:
+		wall.queue_free()
+	await get_tree().process_frame
+
+
+func test_too_narrow_route_blocks_without_preventing_reverse() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	var walls: Array[StaticBody2D] = [
+		_narrow_wall(Vector2(32, 0), Vector2(16, 16)),
+		_narrow_wall(Vector2(40, -30), Vector2(128, 16)),
+		_narrow_wall(Vector2(40, 72), Vector2(128, 128))]
+	var actor: FieldActor = _actor(Vector2.ZERO)
+	await get_tree().physics_frame
+	assert_true(actor.start_continuous_motion(1, {}, actor.position,
+		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
+	for frame: int in range(90):
+		await get_tree().physics_frame
+	assert_lte(actor.position.x, 16.5, "不足脚宽的通路不能穿墙")
+	assert_true(actor.manual_pushing_terrain())
+	assert_true(actor.update_continuous_motion(1, Vector2.LEFT, 80.0, FieldActorState.Action.WALK))
+	for frame: int in range(30):
+		await get_tree().physics_frame
+	assert_lt(actor.position.x, -8.0, "反向输入必须能离开窄入口")
+	assert_false(actor._manual_detouring)
+	assert_true(actor.cancel_motion(1))
+	actor.queue_free()
+	for wall: StaticBody2D in walls:
+		wall.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
 func test_diagonal_detour_checks_actual_direction() -> void:
 	var actor := ACTOR_SCENE.instantiate() as FieldActor
 	actor.set_script(DetourProbe)
@@ -31,7 +149,7 @@ func test_diagonal_detour_checks_actual_direction() -> void:
 	assert_true(actor.start_continuous_motion(1, {"direction": 32}, Vector2.ZERO,
 		Vector2(1, 1), 80.0, FieldActorState.Action.WALK))
 	actor.linear_velocity = Vector2.ZERO
-	actor._try_manual_detour(1)
+	actor._update_manual_motion(1.0 / 60.0)
 	assert_true((actor as DetourProbe).checked_forward.is_equal_approx(Vector2(1, 1).normalized()))
 	assert_true(actor.cancel_motion(1))
 
@@ -52,11 +170,32 @@ func test_diagonal_contact_probes_side_route_while_solver_slides() -> void:
 		Vector2(1, -1), 80.0, FieldActorState.Action.WALK))
 	await get_tree().process_frame
 	actor.linear_velocity = Vector2.UP * 80.0
-	actor._try_manual_detour(1)
+	actor._update_manual_motion(1.0 / 60.0)
 	assert_true(actor._manual_detouring,
 		"斜向请求仍有切向速度时，接触地形也应搜索可恢复请求方向的侧路")
 	assert_true(actor.cancel_motion(1))
 	Engine.max_fps = previous_fps
+
+
+func test_side_step_uses_budget_and_retries_forward_next_update() -> void:
+	var actor: FieldActor = ACTOR_SCENE.instantiate() as FieldActor
+	actor.set_script(DetourProbe)
+	add_child_autofree(actor)
+	actor.configure(0)
+	var probe: DetourProbe = actor as DetourProbe
+	probe.clear_side = Vector2.UP
+	assert_true(actor.start_continuous_motion(1, {}, actor.position,
+		Vector2.RIGHT, 160.0, FieldActorState.Action.RUN))
+	actor._update_manual_motion(1.0 / 60.0)
+	assert_eq(actor.linear_velocity, Vector2.UP * 60.0, "1像素侧移不应消耗完整跑步步长")
+	probe.forward_clear = true
+	actor._update_manual_motion(1.0 / 60.0)
+	assert_eq(actor.linear_velocity, Vector2.RIGHT * 160.0, "下一次更新立即重试请求方向")
+	probe.forward_clear = false
+	probe.clear_distance = 32.0
+	actor._update_manual_motion(1.0 / 60.0)
+	assert_false(actor._manual_detouring, "原版侧向搜索不包括32像素")
+	assert_true(actor.cancel_motion(1))
 
 
 func test_continuous_speeds_and_cancel() -> void:
@@ -246,7 +385,7 @@ func test_manual_blocked_motion_resumes_when_wall_is_removed() -> void:
 	Engine.max_fps = previous_fps
 
 
-func test_interrupted_detour_resumes_original_direction() -> void:
+func test_changed_input_leaves_terrain_contact() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
 	var wall := StaticBody2D.new()
@@ -259,11 +398,13 @@ func test_interrupted_detour_resumes_original_direction() -> void:
 	add_child_autofree(wall)
 	var actor := _actor(Vector2(40, 40))
 	assert_true(actor.start_continuous_motion(1, {"direction": 32}, actor.position,
-		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
-	actor._begin_manual_detour(Vector2.UP, 24.0)
+		Vector2.UP, 80.0, FieldActorState.Action.WALK))
+	for frame: int in range(30):
+		await get_tree().physics_frame
+	assert_true(actor.update_continuous_motion(1, Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
 	for frame in range(90):
 		await get_tree().process_frame
-	assert_gt(actor.position.x, 80.0, "a blocked detour must not trap a free forward input")
+	assert_gt(actor.position.x, 80.0, "改变输入后应离开真实接触地形，实际位置 %s" % actor.position)
 	assert_true(actor.cancel_motion(1))
 	Engine.max_fps = previous_fps
 

@@ -5,6 +5,8 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 
+enum StairInput { STICK, DPAD, KEYBOARD, TOUCH }
+
 class StorySlot extends RefCounted:
 	var progress: Dictionary
 
@@ -29,6 +31,63 @@ func _field(event_id: int, map_id: int, tile: Vector2i, cursor: int = 0) -> Fiel
 	add_child_autofree(field)
 	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
 	return field
+
+
+func test_real_stair_entry_uses_shared_detour() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	for input_source: int in StairInput.values():
+		await _walk_real_stair(Vector2i(4, 24), Vector2(0.6, -0.9), input_source)
+		await _walk_real_stair(Vector2i(2, 24), Vector2(-0.6, -0.9), input_source)
+	Engine.max_fps = previous_fps
+
+
+func _walk_real_stair(tile: Vector2i, stick: Vector2, input_source: int) -> void:
+	var field: FieldRuntime = _field(1, 42, tile)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	assert_eq(int(field.story.progress.cursor), 0)
+	await get_tree().physics_frame
+	_press_stair_input(field, stick, input_source)
+	var used_detour: bool = false
+	for frame: int in range(180):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+		used_detour = used_detour or actor._manual_detouring
+		if int(field.story.progress.cursor) > 0:
+			break
+	assert_true(used_detour, "实际台阶侧墙应触发公共绕障，无需合成墙体")
+	assert_gt(int(field.story.progress.cursor), 0, "真实地图通行后进入未改动的原剧情")
+	assert_eq(int(field.story.progress.mapId), 42)
+	assert_almost_eq(actor.position.x, (3.0 + 0.5) * FieldRuntime.TILE, 0.5,
+		"各设备应从同一条实际台阶窄通道进入")
+	print("REAL_STAIR input=%s start=%s final=%s cursor=%d" % [
+		StairInput.keys()[input_source], tile, actor.position, int(field.story.progress.cursor)])
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func _press_stair_input(field: FieldRuntime, stick: Vector2, input_source: int) -> void:
+	match input_source:
+		StairInput.STICK:
+			for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+				var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+				event.axis = axis
+				event.axis_value = stick.x
+				if axis == JOY_AXIS_LEFT_Y:
+					event.axis_value = stick.y
+				assert_true(field.handle_stick(event))
+		StairInput.DPAD:
+			var event: InputEventJoypadButton = InputEventJoypadButton.new()
+			event.button_index = JOY_BUTTON_DPAD_UP
+			event.pressed = true
+			assert_true(field.handle_key(event))
+		StairInput.KEYBOARD:
+			var event: InputEventKey = InputEventKey.new()
+			event.physical_keycode = KEY_UP
+			event.pressed = true
+			assert_true(field.handle_key(event))
+		StairInput.TOUCH:
+			field._touch_view.key_pressed.emit(TouchCode.Pad.UP)
 
 
 func test_coast_hostages_keep_original_pose_after_repeated_interactions() -> void:

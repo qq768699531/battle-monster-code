@@ -5,7 +5,11 @@ extends RigidBody2D
 ## The physics engine advances the body; an Area marks targeted arrival. Only the
 ## arrival boundary calibrates the body to the requested endpoint. Continuous
 ## input changes update an active body without freezing or restarting it. Contacts can
-## slide natively; manual terrain contacts also probe nearby side routes.
+## slide natively. Manual input retries its direction each physics update; when
+## blocked, offsets 1..31px assist local entrance alignment (up/down or left/right).
+## A side step uses only this update's budget, with no persistent goal or path search.
+## Actual forward velocity detects corner contacts missed by the inset probe.
+## Godot owns displacement, animation and rendering; there is no second clock.
 ## Only the explicit story-walk action bypasses terrain; its original collision mask
 ## is restored whenever that motion stops.
 ## The body uses the original 16px footprint; solver contacts still differ from
@@ -43,7 +47,6 @@ var _motion_destination := Vector2.ZERO
 var _motion_velocity := Vector2.ZERO
 var _manual_velocity := Vector2.ZERO
 var _manual_detouring := false
-var _manual_was_pushing := false
 var _manual_stalled := false
 var _script_original_collision_mask := 0
 var _script_terrain_bypass_active := false
@@ -105,27 +108,13 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 	_commit_position(effect_id)
 	if _motion_effect_id != effect_id:
 		return false
-	var velocity := direction.normalized() * speed
-	if not _manual_velocity.normalized().is_equal_approx(velocity.normalized()):
-		_manual_was_pushing = false
-	if _manual_detouring and _manual_velocity.dot(velocity) <= 0.0:
-		_arrival_goal.collision_layer = 0
-		_arrival_pending = false
-		_manual_detouring = false
-		_manual_was_pushing = false
+	var velocity: Vector2 = direction.normalized() * speed
 	_manual_velocity = velocity
-	if _manual_detouring:
-		_motion_velocity = _motion_velocity.normalized() * speed
-	else:
-		_motion_velocity = velocity
 	_motion_action = action
 	FieldActorState.begin_motion(_motion_actor, position, position + direction, action)
 	motion_pose_changed.emit(effect_id)
 	if _motion_effect_id != effect_id:
 		return false
-	if not _motion_paused:
-		linear_velocity = _motion_velocity
-	constant_force = _motion_velocity * mass * linear_damp
 	return true
 
 
@@ -153,7 +142,6 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 	_redirected = false
 	_redirect_distance = INF
 	_manual_detouring = false
-	_manual_was_pushing = false
 	if targeted and direction.is_zero_approx():
 		call_deferred("_finish_target", effect_id)
 		return true
@@ -183,7 +171,7 @@ func _place_arrival_goal(start: Vector2, destination: Vector2, velocity: Vector2
 	goal.collision_layer = ARRIVAL_LAYER
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not _interaction_ready:
 		call_deferred("_mark_interaction_ready")
 	if _motion_effect_id == -1 or _motion_paused:
@@ -192,12 +180,8 @@ func _physics_process(_delta: float) -> void:
 		not get_colliding_bodies().is_empty() and \
 		(position.is_equal_approx(_committed_position) or \
 		linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED)
-	if _manual_detouring and _manual_stalled:
-		call_deferred("_finish_manual_detour", _motion_effect_id)
-	var pushing := manual_pushing_terrain()
-	if pushing and not _manual_was_pushing and not _manual_detouring:
-		call_deferred("_try_manual_detour", _motion_effect_id)
-	_manual_was_pushing = pushing
+	if not _motion_targeted:
+		_update_manual_motion(delta)
 	if not position.is_equal_approx(_committed_position):
 		_committed_position = position
 		motion_position_changed.emit(_motion_effect_id, position)
@@ -209,11 +193,6 @@ func _mark_interaction_ready() -> void:
 
 func _on_arrival_area_entered(area: Area2D) -> void:
 	if area != _arrival_goal and area != _redirect_goal:
-		return
-	if _manual_detouring and area == _arrival_goal:
-		if not _arrival_pending and not _motion_paused:
-			_arrival_pending = true
-			call_deferred("_finish_manual_detour", _motion_effect_id)
 		return
 	if not _motion_targeted or _motion_effect_id == -1:
 		return
@@ -228,8 +207,6 @@ func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
 	if _motion_effect_id == -1 or _motion_paused:
 		return
 	if not _motion_targeted:
-		if not _manual_detouring:
-			call_deferred("_try_manual_detour", _motion_effect_id)
 		return
 	if not is_zero_approx(_motion_velocity.x) and not is_zero_approx(_motion_velocity.y) \
 			and linear_velocity.length() > 0.1:
@@ -238,87 +215,69 @@ func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
 	call_deferred("_finish_blocked", _motion_effect_id)
 
 
-## Probe side routes only when the requested direction is blocked; stale contacts must not
-## redirect a reverse input. The inset query prevents solver penetration hiding a clear side.
-func _try_manual_detour(effect_id: int) -> void:
-	if _motion_effect_id != effect_id or _motion_paused or _motion_targeted or _manual_detouring:
-		return
-	var forward := _manual_velocity.normalized()
-	if absf(forward.x) >= absf(forward.y):
-		forward = Vector2(signf(forward.x), 0.0)
-	else:
-		forward = Vector2(0.0, signf(forward.y))
-	if _manual_forward_clear(forward):
-		# Collision callbacks can precede the inset cast reaching the obstacle.
-		_manual_was_pushing = false
-		return
-	var sides := [Vector2.UP, Vector2.DOWN]
-	if is_zero_approx(forward.x):
+func _update_manual_motion(delta: float) -> void:
+	var previous_velocity: Vector2 = _motion_velocity
+	var forward_stalled: bool = not _manual_detouring and \
+		previous_velocity.normalized().is_equal_approx(_manual_velocity.normalized()) and \
+		_manual_forward_stalled()
+	_manual_detouring = false
+	_motion_velocity = _manual_velocity
+	if forward_stalled or not _manual_forward_clear(_manual_velocity.normalized()):
+		_choose_manual_side_step(delta)
+	linear_velocity = _motion_velocity
+	constant_force = _motion_velocity * mass * linear_damp
+	if not previous_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
+		motion_pose_changed.emit(_motion_effect_id)
+
+
+func _manual_forward_stalled() -> bool:
+	if get_colliding_bodies().is_empty():
+		return false
+	var forward_speed: float = linear_velocity.dot(_manual_velocity.normalized())
+	return forward_speed <= 0.0 or \
+		forward_speed * forward_speed <= _manual_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED
+
+
+func _choose_manual_side_step(delta: float) -> void:
+	var forward: Vector2 = _manual_velocity.normalized()
+	var sides: Array[Vector2] = [Vector2.UP, Vector2.DOWN]
+	if absf(forward.x) < absf(forward.y):
 		sides = [Vector2.LEFT, Vector2.RIGHT]
-	for distance in range(1, MANUAL_SIDE_SCAN + 1):
+	for distance: int in range(1, MANUAL_SIDE_SCAN):
 		for side: Vector2 in sides:
-			if _manual_detour_clear(side, float(distance), _manual_velocity.normalized()):
-				_begin_manual_detour(side, float(distance))
+			if _manual_detour_clear(side, float(distance), forward):
+				_manual_detouring = true
+				_motion_velocity = side * minf(_manual_velocity.length(), float(distance) / delta)
 				return
 
 
 func _manual_forward_clear(forward: Vector2) -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 	query.shape = _manual_probe_shape
 	query.transform = _body_shape.global_transform
 	query.collision_mask = TERRAIN_LAYER
 	query.exclude = [get_rid()]
-	var clearance := _manual_velocity.length() / float(Engine.physics_ticks_per_second) + \
-		TERRAIN_CLEARANCE
-	query.motion = global_transform.basis_xform(forward * clearance)
-	var space := get_world_2d().direct_space_state
+	query.motion = global_transform.basis_xform(forward)
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	return space.cast_motion(query)[0] >= 1.0
 
 
 func _manual_detour_clear(side: Vector2, distance: float, forward: Vector2) -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
+	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 	query.shape = _manual_probe_shape
 	query.transform = _body_shape.global_transform
 	query.collision_mask = TERRAIN_LAYER
 	query.exclude = [get_rid()]
-	var clearance := _manual_velocity.length() / float(Engine.physics_ticks_per_second) + TERRAIN_CLEARANCE
-	var lateral := side * (distance + clearance)
-	query.motion = global_transform.basis_xform(lateral)
-	var space := get_world_2d().direct_space_state
+	query.motion = global_transform.basis_xform(side * distance)
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	if space.cast_motion(query)[0] < 1.0:
 		return false
 	query.transform.origin += query.motion
 	query.motion = Vector2.ZERO
 	if not space.intersect_shape(query, 1).is_empty():
 		return false
-	query.motion = global_transform.basis_xform(forward * clearance)
+	query.motion = global_transform.basis_xform(forward)
 	return space.cast_motion(query)[0] >= 1.0
-
-
-func _begin_manual_detour(side: Vector2, distance: float) -> void:
-	var speed := _manual_velocity.length()
-	var clearance := speed / float(Engine.physics_ticks_per_second) + TERRAIN_CLEARANCE
-	_manual_detouring = true
-	_arrival_pending = false
-	_motion_velocity = side * speed
-	_place_arrival_goal(position, position + side * (distance + clearance),
-		_motion_velocity, _arrival_goal, _arrival_shape)
-	linear_velocity = _motion_velocity
-	constant_force = _motion_velocity * mass * linear_damp
-	motion_pose_changed.emit(_motion_effect_id)
-
-
-func _finish_manual_detour(effect_id: int) -> void:
-	if _motion_effect_id != effect_id or _motion_paused or not _manual_detouring:
-		return
-	_arrival_goal.collision_layer = 0
-	_arrival_pending = false
-	_manual_detouring = false
-	_manual_was_pushing = _manual_stalled
-	_motion_velocity = _manual_velocity
-	linear_velocity = _motion_velocity
-	constant_force = _motion_velocity * mass * linear_damp
-	motion_pose_changed.emit(effect_id)
 
 
 ## Sideways movement changes the displayed pose, not the requested facing.
@@ -406,7 +365,6 @@ func _stop_motion() -> void:
 	_collision_pending = false
 	_manual_detouring = false
 	_manual_stalled = false
-	_manual_was_pushing = false
 
 
 func cancel_motion(effect_id: int, commit_position: bool = true) -> bool:
@@ -437,10 +395,6 @@ func set_motion_paused(paused: bool) -> void:
 	freeze = paused
 	if not paused:
 		linear_velocity = _motion_velocity
-		if _manual_detouring and _arrival_pending:
-			call_deferred("_finish_manual_detour", _motion_effect_id)
-		elif not _motion_targeted and not get_colliding_bodies().is_empty():
-			call_deferred("_try_manual_detour", _motion_effect_id)
 
 
 func has_active_motion() -> bool:
