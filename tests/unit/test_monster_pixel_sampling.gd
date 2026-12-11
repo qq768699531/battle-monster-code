@@ -4,7 +4,7 @@ const AnimationView = preload("res://engine/anim/monster_animation/monster_anima
 const FieldLayers = preload("res://game/field/actors/actor_layers/actor_layers.tscn")
 const BattlePose = preload("res://game/battle/presentation/pose/pose.tscn")
 const BattleField = preload("res://game/battle/field/field.tscn")
-const FACTORS := [1.0, 1.33, 1.5, 2.0]
+const FACTORS := [1.0, 1.25, 1.33, 1.5, 2.0]
 const CENTER := Vector2(128, 128)
 
 
@@ -51,7 +51,8 @@ func test_field_and_battle_pixels_at_fractional_scales() -> void:
 				"%s × %s 的逻辑像素采样" % [cases[group], FACTORS[index]])
 
 
-func _screen(identity: String, factor: float, aligned: bool, locked: bool = false) -> SubViewport:
+func _screen(identity: String, factor: float, aligned: bool, locked: bool = false,
+		offset: Vector2 = Vector2.ZERO) -> SubViewport:
 	var screen := SubViewport.new()
 	screen.size = Vector2i(256, 256)
 	screen.transparent_bg = true
@@ -61,12 +62,70 @@ func _screen(identity: String, factor: float, aligned: bool, locked: bool = fals
 	var actor := AnimationView.instantiate()
 	actor.pixel_aligned_sampling = aligned
 	screen.add_child(actor)
-	actor.position = CENTER
+	actor.position = CENTER + offset
 	actor.scale = Vector2.ONE * factor
 	actor.set_manual(true)
 	actor.set_alpha_locked(locked)
 	assert_true(actor.present(identity, AniAction.Clip.IDLE, 0, true), identity)
 	return screen
+
+
+func test_fractional_offsets_preserve_opaque_pixels() -> void:
+	var identities: Array[String] = ["mon2/m_b_000_1", "mon2/m_b_017_1",
+		"mon2/m_b_049_1", "mon2/m_b_062_1", "mon2/m_b_086_1"]
+	var offsets: Array[Vector2] = [Vector2(0.25, 0.25), Vector2(0.6, 0.7)]
+	var screens: Array[SubViewport] = []
+	for identity: String in identities:
+		screens.append(_screen(identity, 1.0, true))
+		for offset: Vector2 in offsets:
+			screens.append(_screen(identity, 1.25, true, false, offset))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for group: int in identities.size():
+		var reference: Image = screens[group * 3].get_texture().get_image()
+		for index: int in offsets.size():
+			var actual: Image = screens[group * 3 + index + 1].get_texture().get_image()
+			assert_eq(_missing_opaque_pixels(reference, actual, offsets[index]), 0,
+				"%s offset %s missing opaque pixels" % [identities[group], offsets[index]])
+
+
+func _missing_opaque_pixels(reference: Image, actual: Image, offset: Vector2) -> int:
+	var missing: int = 0
+	for y: int in range(50, 180):
+		for x: int in range(50, 190):
+			var source: Vector2 = (Vector2(x + 0.5, y + 0.5) - CENTER - offset) / 1.25 + CENTER
+			if reference.get_pixel(floori(source.x), floori(source.y)).a > 0.9 and \
+					actual.get_pixel(x, y).a < 0.1:
+				missing += 1
+	return missing
+
+
+func test_canvas_scaling_matches_actor_scaling() -> void:
+	var screens: Array[SubViewport] = []
+	for factor: float in [1.25, 1.5, 1.33]:
+		screens.append(_screen("mon2/m_b_017_1", factor, true))
+		var canvas_screen: SubViewport = _screen("mon2/m_b_017_1", 1.0, true)
+		canvas_screen.canvas_transform = Transform2D(0.0, Vector2.ONE * factor, 0.0,
+			CENTER * (1.0 - factor))
+		screens.append(canvas_screen)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for index: int in 3:
+		var reference: Image = screens[index * 2].get_texture().get_image()
+		var actual: Image = screens[index * 2 + 1].get_texture().get_image()
+		assert_true(reference.get_data() == actual.get_data(),
+			"canvas 缩放和角色缩放应一致: %d" % index)
+	for screen: SubViewport in screens:
+		var actor: Node2D = screen.get_child(0)
+		actor.modulate.a = 0.5
+		assert_true(actor.present("mon2/m_b_017_1", AniAction.Clip.SKILL, 0, true))
+		actor.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for index: int in 3:
+		assert_true(screens[index * 2].get_texture().get_image().get_data() ==
+			screens[index * 2 + 1].get_texture().get_image().get_data(),
+			"半透明动态帧的 canvas 缩放应一致: %d" % index)
 
 
 func _source_pixel(position: Vector2i, factor: float) -> Vector2i:
