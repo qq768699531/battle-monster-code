@@ -31,7 +31,8 @@ vec4 aligned_texture(sampler2D image, vec2 uv, vec2 pixel_size, vec2 fragment_po
 		canvas_inverse_y * fragment_position.y + canvas_inverse_t).xy;
 	vec2 actor_pos = actor_inverse_basis.xy * world_pos.x +
 		actor_inverse_basis.zw * world_pos.y + actor_inverse_origin;
-	vec2 logical_pixel = floor(actor_pos) + vec2(0.5);
+	// Matrix roundoff can put the same boundary on opposite sides in different canvas transforms.
+	vec2 logical_pixel = floor(actor_pos + vec2(0.0001)) + vec2(0.5);
 	vec2 layer_pos = (layer_inverse_x * actor_pos.x + layer_inverse_y * actor_pos.y + layer_inverse_t).xy;
 	vec2 logical_layer_pos = (layer_inverse_x * logical_pixel.x +
 		layer_inverse_y * logical_pixel.y + layer_inverse_t).xy;
