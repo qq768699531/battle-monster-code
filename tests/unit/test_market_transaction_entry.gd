@@ -4,7 +4,12 @@ const Entry = preload("res://game/prime/entry/entry.gd")
 const Prime = preload("res://tests/unit/prime_presented_context.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
+const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
+const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
+const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const USER := "01123456789"
 const LISTING := "cccccccccccccccc"
@@ -61,9 +66,9 @@ func _monster(species: int) -> Dictionary:
 	return {"species": species, "level": 5, "nativeArguments": [species, 5, 0, 0, 0]}
 
 
-func _entry(store: FixtureStore, client: FixtureClient) -> Node:
+func _entry(store: FixtureStore, client: FixtureClient) -> FixtureEntry:
 	store.progress["networkId"] = USER
-	var entry := FixtureEntry.new()
+	var entry: FixtureEntry = FixtureEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._audio = FixtureAudio.new()
@@ -86,7 +91,66 @@ func _receipt(pending: Dictionary, result: Dictionary) -> Dictionary:
 	return {"transaction_id": pending.id, "service_id": SERVICE, "result": result}
 
 
-func test_lost_reply_and_failed_save_recover_the_same_transaction() -> void:
+func test_network_entry_reports_pending_transactions_without_replay() -> void:
+	for key: String in [Transaction.KEY, MailTransaction.KEY, BattleTransaction.KEY,
+			IslandBoxTransaction.KEY, IslandProgressTransaction.KEY]:
+		var store: FixtureStore = FixtureStore.new()
+		store.progress = Story.initial_progress(0, 2)
+		store.progress[key] = {"id": "preserve"}
+		var client: FixtureClient = FixtureClient.new()
+		var entry: FixtureEntry = _entry(store, client)
+		var original: Dictionary = store.progress.duplicate(true)
+		entry._pending_service_action = {"action": "existing"}
+		entry._begin_service_action({"action": "network-time", "slot": 0})
+		assert_push_error("待确认的")
+		assert_eq(client.requests.size(), 0)
+		assert_eq(store.saves, 0)
+		assert_eq(store.progress, original)
+		assert_eq(entry._pending_service_action, {"action": "existing"})
+		store.progress.erase("networkId")
+		store.progress["networkIdentities"] = {"old": "account"}
+		original = store.progress.duplicate(true)
+		entry._begin_service_action({"action": "network-time", "slot": 0})
+		assert_push_error("待确认的")
+		assert_eq(client.requests.size(), 0)
+		assert_eq(store.saves, 0)
+		assert_eq(store.progress, original)
+		entry.free()
+		client.free()
+
+
+func test_invalid_query_response_preserves_request_without_presenting_error() -> void:
+	for operation: String in ["market-prices", "island-favorites", "market-list", "mail-list"]:
+		var store: FixtureStore = FixtureStore.new()
+		store.progress = Story.initial_progress(0, 2)
+		var client: FixtureClient = FixtureClient.new()
+		var entry: FixtureEntry = _entry(store, client)
+		entry._runtime.scene = Prime.NETWORK
+		entry._runtime.network_request_pending = true
+		entry._runtime.market_runtime.waiting = true
+		entry._pending_service_action = {"action": operation, "slot": 0}
+		if operation == "market-list":
+			entry._on_service_response(operation, 200, "malformed")
+			assert_push_error("Invalid service response: operation=market-list")
+		else:
+			entry._on_service_response(operation, 200, {})
+		if operation == "market-prices":
+			assert_push_error("市场数量响应格式无效")
+		elif operation == "island-favorites":
+			assert_push_error("未知岛列表响应格式无效")
+		elif operation == "mail-list":
+			assert_push_error("邮件列表响应无效")
+		assert_eq(entry._pending_service_action, {"action": operation, "slot": 0})
+		assert_true(entry._runtime.network_request_pending)
+		assert_true(entry._runtime.market_runtime.pending_error.is_empty())
+		assert_true(entry._runtime.island_runtime.pending_error.is_empty())
+		assert_true(entry.last_paint.is_empty())
+		assert_true(client.requests.is_empty())
+		entry.free()
+		client.free()
+
+
+func test_lost_reply_retains_transaction_without_replay() -> void:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	store.progress.monsters = [_monster(1), _monster(2)]
@@ -103,32 +167,20 @@ func test_lost_reply_and_failed_save_recover_the_same_transaction() -> void:
 	assert_eq(sent.encoded, pending.body_json)
 	assert_eq(store.progress.monsters.size(), 1, "先保存事务再发送")
 	entry._on_service_response("market-create", 0, {"error": "request_timeout"})
+	assert_push_error("市场事务回执无法确认")
+	assert_true(entry._market_request_inflight)
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY), "不确定回包不能回滚")
 	entry.free()
 
-	var resumed := _entry(store, client)
+	var resumed: FixtureEntry = _entry(store, client)
+	var request_count: int = client.requests.size()
 	resumed._begin_service_action({"action": "network-time", "slot": 0})
-	_health(resumed, "d".repeat(32))
-	assert_true(store.progress.has(Transaction.KEY), "错误服务不得接收重放")
-	resumed._begin_service_action({"action": "network-time", "slot": 0})
-	_health(resumed)
-	assert_eq(client.requests.back().key, pending.id)
-	assert_eq(client.requests.back().encoded, pending.body_json)
-	var listing := {"id": LISTING, "status": "active", "seller": USER, "price": 25,
-		"monster": _monster(2)}
-	store.save_error = ERR_FILE_CANT_WRITE
-	resumed._on_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
-	assert_true(store.progress.has(Transaction.KEY), "结算写盘失败保留事务")
-	store.save_error = OK
-	resumed._begin_service_action({"action": "network-time", "slot": 0})
-	_health(resumed)
-	resumed._on_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
-	assert_false(store.progress.has(Transaction.KEY))
+	assert_push_error("待确认的市场交易")
+	assert_eq(resumed._runtime.warning_kind, 0)
+	assert_eq(store.progress[Transaction.KEY], pending)
+	assert_eq(client.requests.size(), request_count)
 	assert_eq(store.progress.monsters.size(), 1)
-	var saves := store.saves
-	resumed._on_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
-	assert_eq(store.saves, saves, "重复回包不能重复结算")
-	assert_eq(client.requests.back().operation, "network-time")
 	resumed.free()
 	client.free()
 
@@ -142,9 +194,50 @@ func test_failed_initial_save_never_sends_market_request() -> void:
 	var entry := _entry(store, client)
 	entry._begin_service_action({"action": "market-create", "slot": 0, "index": 0, "price": 25})
 	_health(entry)
+	assert_push_error("无法保存市场事务")
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_eq(client.requests.size(), 1, "事务不能持久化时不发送交易")
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(store.progress.monsters.size(), 1)
+	entry.free()
+	client.free()
+
+
+func test_market_preparation_distinguishes_invalid_request_from_insufficient_money() -> void:
+	var store: FixtureStore = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 0
+	var client: FixtureClient = FixtureClient.new()
+	var entry: FixtureEntry = _entry(store, client)
+	entry._runtime.network_request_pending = true
+	entry._runtime.market_runtime.waiting = true
+	entry._begin_service_action({"action": "market-create", "slot": 0, "index": "bad", "price": 25})
+	_health(entry)
+	assert_push_error("出售精灵下标或价格类型无效")
+	assert_true(entry._runtime.network_request_pending)
+	assert_true(entry._runtime.market_runtime.waiting)
+	assert_eq(entry._pending_service_action.action, "market-create")
+	assert_eq(entry._runtime.warning_kind, 0)
+	assert_eq(store.saves, 0)
+	entry.free()
+	client.free()
+
+	store = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 0
+	client = FixtureClient.new()
+	entry = _entry(store, client)
+	entry._runtime.network_request_pending = true
+	entry._runtime.market_runtime.waiting = true
+	entry._begin_service_action({"action": "market-buy", "slot": 0,
+		"id": LISTING, "price": 25})
+	_health(entry)
+	assert_eq(entry._runtime.warning_kind, 1)
+	assert_false(entry._runtime.network_request_pending)
+	assert_false(entry._runtime.market_runtime.waiting)
+	assert_true(entry._pending_service_action.is_empty())
+	assert_eq(store.saves, 0)
+	assert_eq(client.requests.size(), 1)
 	entry.free()
 	client.free()
 
@@ -158,26 +251,34 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 	var client: FixtureClient = autofree(FixtureClient.new())
 	var entry: Node = autofree(_entry(store, client))
 	var context: RefCounted = entry._runtime
+	entry._prime_view = context.view
 	context.scene = Prime.NETWORK
 	context._notices[Prime.NETWORK] = []
 	context.save_slot_selected = 0
 	context.market_read_progress = func() -> Dictionary: return store.progress.duplicate(true)
 	var market: Object = context.market_runtime
 	market.open_market(context)
+	context.window_state = 4
+	context.present_view()
 	market.dispatch(context, TouchCode.Key.OK)
-	context.advance_phases(0.2)
-	var page: Node = load("res://game/prime/pages/market_sell_item/market_sell_item.tscn").instantiate()
-	add_child_autofree(page)
-	assert_true(bool(page.configure(AssetCatalog)))
+	context.advance_phases(0.25)
+	context.tick(0.0)
+	context.advance_phases(0.25)
+	assert_eq(market.page, market.Page.SELL_ITEM)
+	var page: Node = context.view.market_sell_item
 	page.price_transition_finished.connect(func(opened: bool) -> void:
 		market.finish_price_transition(context, opened))
 	market.dispatch(context, TouchCode.Key.OK)
 	for _frame in range(60):
 		var tick: Dictionary = context.tick(1.0 / 60.0)
 		page.present(tick.paint)
+		page.price_dialog.window.advance_transition(1.0 / 60.0)
 		await get_tree().process_frame
 		if market.sell_price_transition == market.PriceTransition.NONE:
 			break
+	assert_eq(market.sell_price_transition, market.PriceTransition.NONE)
+	assert_eq(market.sell_substate, market.SellSubstate.PRICE)
+	market.dispatch(context, TouchCode.Key.OK)
 	market.dispatch(context, 102)
 	market.dispatch(context, 105)
 	market.dispatch(context, TouchCode.Key.OK)
@@ -190,6 +291,7 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 				requests += 1
 				entry._begin_service_action(effect)
 		page.present(tick.paint)
+		page.price_dialog.window.advance_transition(1.0 / 60.0)
 		await get_tree().process_frame
 		if requests > 0 and not page.price_dialog.is_active():
 			break
@@ -221,6 +323,10 @@ func test_cancel_receipt_refresh_starts_once_and_restores_input() -> void:
 	store.progress.partyOrder = [0]
 	var client: FixtureClient = autofree(FixtureClient.new())
 	var entry: Node = autofree(_entry(store, client))
+	var view: Node = PrimeViewScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog), view.last_error)
+	entry._prime_view = view
 	var context: RefCounted = entry._runtime
 	context.scene = Prime.NETWORK
 	context._notices[Prime.NETWORK] = []
@@ -326,7 +432,7 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 	messages.free()
 
 
-func test_buy_notice_waits_for_save_and_recovery_only_announces_once() -> void:
+func test_buy_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 	var previous: Control = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
@@ -342,16 +448,17 @@ func test_buy_notice_waits_for_save_and_recovery_only_announces_once() -> void:
 		"price": 25, "monster": _monster(2)}
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
+	assert_push_error("市场回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "存档失败不提示获得")
 	assert_true(store.progress.has(Transaction.KEY))
 	store.save_error = OK
+	var request_count: int = client.requests.size()
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	_health(entry)
-	entry._on_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
-	assert_eq(messages.pushed.size(), 1, "恢复并写盘后提示一次")
-	assert_eq(store.progress.monsters.size(), 1)
-	entry._on_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
-	assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
+	assert_push_error("待确认的市场交易")
+	assert_eq(client.requests.size(), request_count)
+	assert_eq(store.progress[Transaction.KEY], pending)
+	assert_eq(store.progress.monsters.size(), 0)
+	assert_eq(messages.pushed.size(), 0)
 	entry.free()
 	client.free()
 	MessageStack.active = previous
@@ -360,18 +467,18 @@ func test_buy_notice_waits_for_save_and_recovery_only_announces_once() -> void:
 
 func test_rejected_buy_does_not_announce_a_monster() -> void:
 	var previous: Control = MessageStack.active
-	var messages := FixtureMessages.new()
+	var messages: FixtureMessages = FixtureMessages.new()
 	MessageStack.active = messages
-	var store := FixtureStore.new()
+	var store: FixtureStore = FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	store.progress.parameter.moneyBalance = 100
-	var client := FixtureClient.new()
-	var entry := _entry(store, client)
+	var client: FixtureClient = FixtureClient.new()
+	var entry: FixtureEntry = _entry(store, client)
 	entry._begin_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
 	_health(entry)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	entry._on_service_response("market-buy", 409,
-		_receipt(pending, {"error": "sold", "message": "商品已售出"}))
+		_receipt(pending, {"error": "listing_closed", "message": "商品已售出"}))
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(store.progress.monsters.size(), 0)
 	assert_eq(messages.pushed.size(), 0, "失败回执不提示获得")
@@ -381,7 +488,26 @@ func test_rejected_buy_does_not_announce_a_monster() -> void:
 	messages.free()
 
 
-func test_collect_notice_waits_for_save_and_recovery() -> void:
+func test_invalid_listing_receipt_preserves_pending_transaction() -> void:
+	var store: FixtureStore = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 100
+	var client: FixtureClient = FixtureClient.new()
+	var entry: FixtureEntry = _entry(store, client)
+	entry._begin_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
+	_health(entry)
+	var pending: Dictionary = store.progress[Transaction.KEY].duplicate(true)
+	entry._on_service_response("market-buy", 409,
+		_receipt(pending, {"error": "invalid_listing", "message": "invalid stored listing"}))
+	assert_push_error("市场事务技术错误")
+	assert_true(entry._market_request_inflight)
+	assert_eq(store.progress[Transaction.KEY], pending)
+	assert_true(entry._runtime.network_result.is_empty())
+	entry.free()
+	client.free()
+
+
+func test_collect_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 	var previous: Control = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
@@ -396,16 +522,17 @@ func test_collect_notice_waits_for_save_and_recovery() -> void:
 		"monster": _monster(2), "collected": true}
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
+	assert_push_error("市场回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "写盘失败不提示金币")
 	assert_eq(Story.money_of(store.progress), 0)
 	store.save_error = OK
+	var request_count: int = client.requests.size()
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	_health(entry)
-	entry._on_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
-	assert_eq(Story.money_of(store.progress), 25)
-	assert_eq(messages.pushed.size(), 1, "恢复成功后只提示一次")
-	entry._on_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
-	assert_eq(messages.pushed.size(), 1)
+	assert_push_error("待确认的市场交易")
+	assert_eq(client.requests.size(), request_count)
+	assert_eq(store.progress[Transaction.KEY], pending)
+	assert_eq(Story.money_of(store.progress), 0)
+	assert_eq(messages.pushed.size(), 0)
 	entry.free()
 	client.free()
 	MessageStack.active = previous

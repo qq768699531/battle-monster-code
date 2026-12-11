@@ -97,7 +97,7 @@ func test_quest_grant_matches_display_after_partial_progress_and_at_level_cap() 
 
 func test_equipment_drop_preserves_grade_roll_boundaries() -> void:
 	var catalog := Fixtures.battle_catalog()
-	var settlement := Settlement.new(_won_battle(catalog), _progress(), catalog, _quiet)
+	var settlement: BattleSettlement = Settlement.create(_won_battle(catalog), _progress(), catalog, _quiet)
 	for example: Array in [[1, 79, 0], [1, 80, 1], [2, 59, 0], [2, 90, 2],
 			[3, 74, 1], [3, 75, 2], [4, 39, 0], [4, 40, 1],
 			[4, 98, 6], [4, 99, 7], [5, 98, 6], [5, 99, 7]]:
@@ -109,13 +109,13 @@ func test_equipment_drop_preserves_grade_roll_boundaries() -> void:
 
 
 func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
-	var catalog := Fixtures.battle_catalog()
-	var battle := _won_battle(catalog)
+	var catalog: GameplayData = Fixtures.battle_catalog()
+	var battle: RefCounted = _won_battle(catalog)
 	var original: Resource = AssetCatalog.battle_drop_tables
-	var changed := original.duplicate(true) as DropTables
+	var changed: DropTables = original.duplicate(true) as DropTables
 	changed.item1_grade[0] = 19
 	AssetCatalog.battle_drop_tables = changed
-	var settlement := Settlement.new(battle, _progress(), catalog, _quiet)
+	var settlement: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
 	settlement._random = _sequence([0, 20])
 	assert_eq(settlement._drop_item1(0, 0), 3019, "掉落使用注入的内容表")
 	changed.item1_grade[0] = 21
@@ -128,18 +128,12 @@ func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
 		"嵌套表也属于结算快照")
 	changed.item2_low.clear()
 	assert_eq(Battle.drop_table_error(), "战斗掉落 ITEM2 表无效", "开战前验证表结构")
-	assert_eq(GuildBattle.create_battle(catalog, _progress(), []),
-		{"ok": false, "error": "战斗掉落 ITEM2 表无效"}, "公会战在构建前拒绝无效配置")
-	var invalid := Settlement.new(battle, _progress(), catalog, _quiet)
+	assert_eq(GuildBattle.create_battle(catalog, _progress(), []), {},
+		"公会战在构建前拒绝无效配置")
 	assert_push_error("战斗掉落 ITEM2 表无效")
-	assert_false(invalid.is_finished(), "无效结算不会显示完成")
-	var unchanged := _progress()
-	var before := unchanged.duplicate(true)
-	assert_eq(invalid.step(true), {"done": false, "error": "战斗掉落 ITEM2 表无效"},
-		"无效结算不能推进")
-	assert_eq(invalid.apply(unchanged), {"error": "战斗掉落 ITEM2 表无效"},
-		"无效配置不发放奖励")
-	assert_eq(unchanged, before, "无效结算不修改进度")
+	var invalid: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
+	assert_push_error("战斗掉落 ITEM2 表无效")
+	assert_null(invalid, "无效配置不会构造结算对象")
 	AssetCatalog.battle_drop_tables = original
 
 
@@ -179,11 +173,11 @@ func _won_battle(catalog: GameplayData, enemy_level := 10) -> RefCounted:
 func test_network_experience_uses_native_mode_divisor() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)
-	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 800)
+	assert_eq(Settlement.create(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 800)
 	battle.kind = Battle.Kind.RANKED
-	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 400)
+	assert_eq(Settlement.create(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 400)
 	battle.kind = Battle.Kind.FRIENDLY
-	assert_eq(Settlement.new(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 200)
+	assert_eq(Settlement.create(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 200)
 
 
 func test_passive_rewards_belong_to_party_members() -> void:
@@ -198,7 +192,7 @@ func test_passive_rewards_belong_to_party_members() -> void:
 	battle.balls[3].passives[62] = 100
 	var progress := _progress()
 	progress.monsters[0].sp = 0
-	var settlement := Settlement.new(battle, progress, catalog, _quiet)
+	var settlement: BattleSettlement = Settlement.create(battle, progress, catalog, _quiet)
 	assert_eq(settlement.rows.map(func(row: Dictionary) -> int: return row.experience_gain),
 		[1000, 1100, 1200, 1000], "队员经验加成取己方对应槽，队伍经验加成共享")
 	settlement._random = func(_limit: int) -> int: return 0
@@ -220,7 +214,7 @@ func test_ranked_battle_adds_ranking_drop() -> void:
 	catalog.items.append(item)
 	var battle := _won_battle(catalog)
 	battle.kind = Battle.Kind.RANKED
-	var settlement := Settlement.new(battle, _progress(), catalog, _quiet)
+	var settlement: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
 	settlement._random = _sequence([99, 99, 99, 99, 99, 99, 99, 99, 99, 1, 0])
 	settlement._build_items(battle)
 	assert_eq(settlement.items, [{"id": 7000, "type": ItemKind.Kind.GROUP_7, "index": 0, "count": 1}])
@@ -232,7 +226,7 @@ func test_battle_grants_attribute_experience() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)
 	var progress := _progress()
-	var settlement := Settlement.new(battle, progress, catalog, _quiet)
+	var settlement: BattleSettlement = Settlement.create(battle, progress, catalog, _quiet)
 	settlement.step(true)
 	settlement.apply(progress)
 	var development: Dictionary = progress["parameter"]["development"]
@@ -258,8 +252,8 @@ func test_captured_enemy_contributes_to_victory_rewards() -> void:
 	var attempt: Dictionary = captured.capture({"id": 5001, "type": 5, "index": 1}, 0,
 		func(_id: int, _count: int) -> bool: return true)
 	var event_drop := func(_species: int) -> int: return 1000
-	var expected := Settlement.new(defeated, _progress(), catalog, _quiet, false, event_drop)
-	var actual := Settlement.new(captured, _progress(), catalog, _quiet, false, event_drop)
+	var expected: BattleSettlement = Settlement.create(defeated, _progress(), catalog, _quiet, false, event_drop)
+	var actual: BattleSettlement = Settlement.create(captured, _progress(), catalog, _quiet, false, event_drop)
 	expected._random = func(_limit: int) -> int: return 0
 	actual._random = func(_limit: int) -> int: return 0
 	expected._build_money(defeated)
@@ -275,7 +269,7 @@ func test_legacy_suite() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)
 	var progress := _progress()
-	var quiet := Settlement.new(battle, progress, catalog, _quiet)
+	var quiet: BattleSettlement = Settlement.create(battle, progress, catalog, _quiet)
 	assert_true(quiet.rows.size() == 4 and
 		quiet.rows.all(func(row: Dictionary) -> bool: return int(row.experience_left) == 800) and
 		int(quiet.money) == 0 and quiet.items.is_empty(),
@@ -286,12 +280,12 @@ func test_legacy_suite() -> void:
 		int(progress.parameter.development.experience) == 475 and
 		int(progress.parameter.development.points) == 6,
 		"level ups spend 65 x level^2 and keep the remaining experience")
-	var money := Settlement.new(battle, progress, catalog, _quiet)
+	var money: BattleSettlement = Settlement.create(battle, progress, catalog, _quiet)
 	money._random = _sequence([0, 0, 0])
 	money._build_money(battle)
 	assert_true(int(money.money) == 180, "three level-10 enemies drop 60 gold each")
 	# 经验／金币按 GAIN_FRAMES 帧均摊：到第 n 帧就发完，不会像原生 1%／帧那样拖几百帧。
-	var paced := Settlement.new(battle, _progress(), catalog, _quiet)
+	var paced: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
 	paced.step(false)
 	var moved: int = int(paced.rows[0].experience_left)
 	assert_true(moved < 800 and not paced.is_finished(),
@@ -303,17 +297,17 @@ func test_legacy_suite() -> void:
 	# 唯一写值是任务完成那一路 `Field_Quest_Complete_SetResult` 的 `总经验 / 10`，
 	# 且是 `=` 赋值——同属性两只怪写同一格、值相同所以不叠加。
 	# 49／62 属属性组 3（下标 2），86 属属性组 4（下标 3）。
-	var quest := Settlement.new(battle, _progress(), catalog, _quiet, false, Callable(), 800)
+	var quest: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet, false, Callable(), 800)
 	assert_true(quest.mastery_experience == [0, 0, 80, 80, 0, 0],
 		"each surviving member credits total/10 to its attribute slot once, never doubled")
 	var saved := _progress()
 	saved.parameter.development.masteryExperience = [5, 0, 5, 0, 0, 0]
-	Settlement.new(battle, saved, catalog, _quiet, false, Callable(), 800).apply(saved)
+	Settlement.create(battle, saved, catalog, _quiet, false, Callable(), 800).apply(saved)
 	assert_true(saved.parameter.development.masteryExperience == [5, 0, 85, 80, 0, 0],
 		"apply() adds the six slots onto development.masteryExperience")
 	battle.balls[4] = {}
 	battle.balls[5].hp = 0
-	var absent := Settlement.new(battle, _progress(), catalog, _quiet, false, Callable(), 800)
+	var absent: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet, false, Callable(), 800)
 	assert_true(absent.mastery_experience == [0, 0, 80, 0, 0, 0],
 		"absent or knocked-out members credit no attribute experience")
 	# 流派阈值（`Param_expINIT`／`Param_expSET`）：偏好流派 `120 × 等级²`、
@@ -329,7 +323,7 @@ func test_legacy_suite() -> void:
 		mastery.masteryExperience == [0, 0, 0, 0, 0, 0] and int(mastery.points) == 0,
 		"the 120th and 130th points each level once, keep no remainder and grant no ability points")
 	# 掉落入口由调用方给出时（故事层的 `_add_inventory_item`），`apply` 逐件回调并把结果记进报告。
-	var dropped := Settlement.new(battle, _progress(), catalog, _quiet)
+	var dropped: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
 	dropped.items = [{"id": 3001, "type": 3, "index": 1, "count": 1}]
 	var added: Array = []
 	var hooked := dropped.apply(_progress(), func(item_id: int, count: int) -> bool:
@@ -342,7 +336,7 @@ func test_legacy_suite() -> void:
 	var awakening := _progress()
 	awakening.monsters[0]["feel"] = ItemEffect.FEEL_MAX - 1
 	awakening.monsters[0]["passiveSlots"] = [[3, 1], [39, 1], [3, 1], [39, 1], [0, 0], [0, 0]]
-	var evolution_settlement := Settlement.new(_won_battle(catalog), awakening, catalog, _quiet)
+	var evolution_settlement: BattleSettlement = Settlement.create(_won_battle(catalog), awakening, catalog, _quiet)
 	watch_signals(evolution_settlement)
 	evolution_settlement.apply(awakening)
 	evolution_settlement.apply(awakening)

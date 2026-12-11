@@ -23,7 +23,6 @@ const KINDS := {"quick": Battle.Kind.QUICK, "ranked": Battle.Kind.RANKED,
 	"friendly": Battle.Kind.FRIENDLY, "challenge": Battle.Kind.CHALLENGE,
 	"rematch": Battle.Kind.REMATCH}
 
-var last_error := ""
 var battle_view: Control
 var story: RefCounted
 var _store: RefCounted
@@ -53,20 +52,18 @@ func prepare(store: RefCounted, slot: int, resources: Object, assets: Node,
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary or \
 			not Journal.valid(progress.get(Journal.KEY)) or progress[Journal.KEY].phase != "active":
-		last_error = "无法读取已确认的对局快照。"
+		push_error("无法读取已确认的对局快照。")
 		return false
 	var catalog: GameplayData = assets.load_gameplay_catalog()
 	if catalog == null:
-		last_error = "无法读取战斗资源。"
+		push_error("无法读取战斗资源。")
 		return false
 	story = Story.new(resources, progress, StoryBattle)
 	story.notice_sink = Callable(story, "_emit")
 	var pending: Dictionary = story.progress[Journal.KEY]
 	var setup := Setup.create(catalog, story.progress, pending.team, KINDS[pending.mode])
 	if not setup.ok:
-		last_error = str(setup.error)
-		story.dispose()
-		story = null
+		push_error(str(setup.error))
 		return false
 	story.combat = setup.battle
 	story.combat.evolution_requested.connect(evolution_requested.emit)
@@ -86,7 +83,7 @@ func start_view() -> bool:
 	battle_view.exclusive_effect_requested.connect(exclusive_effect_requested.emit)
 	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
 	if not battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item):
-		last_error = "无法启动联网战斗画面；已保存的对局可重试。"
+		push_error("无法启动联网战斗画面。")
 		return false
 	return true
 
@@ -112,7 +109,7 @@ func _settlement_ready(settlement: RefCounted) -> void:
 	settlement.evolution_requested.connect(evolution_requested.emit)
 	var report: Dictionary = story.apply_battle_settlement(settlement)
 	if report.has("error") or not settlement.applied:
-		_fail("战斗奖励无法结算，原对局仍可重试。")
+		push_error("战斗奖励无法结算：%s" % str(report.get("error", "结算未应用")))
 		return
 	_persist_result("win")
 
@@ -130,15 +127,15 @@ func _persist_result(result: String) -> void:
 			now, Story.island_day(now),
 			func(limit: int) -> int: return randi_range(0, limit - 1))
 		if not finished.ok:
-			_fail(str(finished.error))
+			push_error(str(finished.error))
 			return
 	var recorded := Transactions.record_result(story.progress, result)
 	if not recorded.ok:
-		_fail(str(recorded.error))
+		push_error(str(recorded.error))
 		return
 	var error: int = _store.save(_slot, recorded.progress)
 	if error != OK:
-		_fail("对局结果保存失败：%s；原对局仍可重试。" % error_string(error))
+		push_error("对局结果保存失败：%s。" % error_string(error))
 		return
 	_recorded = true
 	var gains: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
@@ -153,14 +150,12 @@ func _completed(outcome: Dictionary) -> void:
 		if story.progress[Journal.KEY].mode == "challenge":
 			var saved: Dictionary = _store.load_slot(_slot)
 			if saved.get("status") != "ready" or not saved.get("progress") is Dictionary:
-				_fail("无法读取挑战赛战前存档。")
+				push_error("无法读取挑战赛战前存档。")
 				return
 			story.progress = saved.progress
-		else:
-			story.combat.commit_party_vitals(true)
-		_persist_result("loss")
+			_persist_result("loss")
 	if not _recorded:
-		_fail("对局结束但结果尚未保存。")
+		push_error("对局结束但结果尚未保存。")
 		return
 	_ended = true
 	var result := "loss"
@@ -174,15 +169,6 @@ func _abandoned(_outcome: Dictionary) -> void:
 		return
 	_ended = true
 	finished.emit("", "对局未结束；请重新连接后恢复。")
-
-
-func _fail(message: String) -> void:
-	if _ended:
-		return
-	_ended = true
-	last_error = message
-	push_error(message)
-	finished.emit("", message)
 
 
 func _exit_tree() -> void:

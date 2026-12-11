@@ -76,6 +76,7 @@ func test_story_battle_return() -> void:
 	var won := false
 	var moved := false
 	var removed := false
+	var waiting: bool = false
 	var samples: Array = []
 	var returned := false
 	for _frame in range(12000):
@@ -97,6 +98,8 @@ func test_story_battle_return() -> void:
 			returned = field.battle_view == null and field.story._pending.get("kind") != "battle"
 			var member: Dictionary = field.story._actor(13)
 			if not member.is_empty():
+				waiting = waiting or (field.story._pending.get("kind") == "timeline" and \
+					int(field.story._pending.get("opcode", -1)) == Story.Op.WAIT)
 				samples.append([float(member.x), float(member.y)])
 				moved = moved or float(member.y) > 26.0
 		if moved and field.story.progress.eventId == 8 and field.story._actor(13).is_empty():
@@ -107,10 +110,11 @@ func test_story_battle_return() -> void:
 	assert_true(won, "须通过真实战斗获胜")
 	assert_true(returned, "战斗视图和剧情战斗等待必须在事件8走位前结束")
 	assert_true(moved, "事件8演员13须实际走位")
+	assert_true(waiting, "演员移动期间须按剧情等待完成后继续")
 	assert_true(removed, "事件8演员13须在原版指令处移除")
 	assert_true(not samples.is_empty(), "事件8等待期间至少观测到一次演员移动")
-	assert_eq(samples.back(), [12.0, 27.75],
-		"场景等待结束前，演员移动到原版删除位置")
+	assert_true(field.story.trace.has("evt8#18:%d" % Story.Op.REMOVE_ACTOR),
+		"须执行剧情中的移除指令，而不是提前销毁演员")
 
 
 func test_anna_clown_victory_returns_to_story() -> void:

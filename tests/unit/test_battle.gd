@@ -581,8 +581,9 @@ func test_content_hits_are_settled_only_when_requested() -> void:
 	target.hp = 10000
 	target.max_hp = 10000
 	var hit := {"percent": 50, "all": false, "behind": false}
-	var invalid := battle.act("attack", 3, {}, {}, true, [{"power": 50}])
-	assert_false(invalid.ok)
+	var invalid: Dictionary = battle.act("attack", 3, {}, {}, true, [{"power": 50}])
+	assert_push_error("内容动作命中配置无效")
+	assert_true(invalid.is_empty())
 	assert_eq([target.hp, battle.turns], [10000, 0])
 	var response := battle.act("attack", 3, {}, {}, true, [hit])
 	assert_true(response.ok, str(response.get("error", "")))
@@ -634,6 +635,27 @@ func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 	action.stop()
 	action.free()
 	battle.finish_deferred_action()
+
+
+func test_capture_rejects_missing_technical_data_without_consuming_item() -> void:
+	var battle: Battle = Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	battle.allow_flee = true
+	var consumed: Array[int] = []
+	var consume: Callable = func(_id: int, _count: int) -> bool:
+		consumed.append(1)
+		return true
+	var item: Dictionary = {"id": 5000, "type": 5, "index": 0}
+	battle.standard_level = -1
+	assert_true(battle.capture(item, 0, consume).is_empty())
+	assert_push_error("标准进度未记录")
+	battle.standard_level = 0
+	assert_true(battle.capture({}, 0, consume).is_empty())
+	assert_push_error("捕获道具记录不可用")
+	battle.balls[0]["native_arguments"] = []
+	assert_true(battle.capture(item, 0, consume).is_empty())
+	assert_push_error("对手没有记录原始参数")
+	assert_true(consumed.is_empty())
 
 
 func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void:

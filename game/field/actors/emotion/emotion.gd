@@ -74,7 +74,7 @@ func _clear_emote_layers() -> void:
 	_quest.visible = false
 
 
-func present(actor: Dictionary, speaking: bool, report: Callable, facing := false,
+func present(actor: Dictionary, speaking: bool, facing: bool = false,
 		name_text := "", npc_code := 0, dialogue_open := false, story_active := false) -> void:
 	_actor = actor
 	_name_text = name_text
@@ -84,13 +84,13 @@ func present(actor: Dictionary, speaking: bool, report: Callable, facing := fals
 	_name_gate.visible = not dialogue_open and not story_active
 	_set_name_wanted(facing and not explicit and \
 		(not name_text.is_empty() or npc_code in [1, 2, 3, 4, 5, 6]))
-	_present_layers(actor, speaking, explicit, report)
+	_present_layers(actor, speaking, explicit)
 	# 原生先画面部表情再画名字条／任务图标：显式表情进行中、该 NPC 正是当前对话对象
 	# （`Field_Basic_Chat` 打开对话时直接把任务码清 0）、或改画名字条时都不画任务图标。
-	_sync_quest(actor, not explicit and not speaking and (not facing or dialogue_open), report)
+	_sync_quest(actor, not explicit and not speaking and (not facing or dialogue_open))
 
 
-func _present_layers(actor: Dictionary, speaking: bool, explicit: bool, report: Callable) -> void:
+func _present_layers(actor: Dictionary, speaking: bool, explicit: bool) -> void:
 	var request: Variant = null
 	if explicit:
 		request = [actor.emotion, actor.get("emotionRevision", 0)]
@@ -110,8 +110,6 @@ func _present_layers(actor: Dictionary, speaking: bool, explicit: bool, report: 
 	if explicit:
 		_animation.stop()
 		if not _scripted.present("obj/f_emoticon", int(actor.emotion), 0, false):
-			report.call(_scripted.last_error)
-			hide()
 			return
 		_scripted.restart()
 		_scripted.seek_frame(int(actor.get("emotionFrame", 0)))
@@ -132,7 +130,7 @@ static func quest_action(status: int) -> int:
 	return -1
 
 
-func _sync_quest(actor: Dictionary, allowed: bool, report: Callable) -> void:
+func _sync_quest(actor: Dictionary, allowed: bool) -> void:
 	var action := -1
 	if allowed:
 		action = quest_action(int(actor.get("quest_status", QuestMark.Code.NONE)))
@@ -147,9 +145,7 @@ func _sync_quest(actor: Dictionary, allowed: bool, report: Callable) -> void:
 		return
 	show()
 	if not _quest.present("obj/f_emoticon", action, 0, true):
-		report.call(_quest.last_error)
-		_quest.visible = false
-		_quest_action = -1
+		return
 
 
 func advance(delta: float) -> void:

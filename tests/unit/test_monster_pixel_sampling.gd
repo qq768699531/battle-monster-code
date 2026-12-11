@@ -65,7 +65,7 @@ func _screen(identity: String, factor: float, aligned: bool, locked: bool = fals
 	actor.scale = Vector2.ONE * factor
 	actor.set_manual(true)
 	actor.set_alpha_locked(locked)
-	assert_true(actor.present(identity, AniAction.Clip.IDLE, 0, true), actor.last_error)
+	assert_true(actor.present(identity, AniAction.Clip.IDLE, 0, true), identity)
 	return screen
 
 

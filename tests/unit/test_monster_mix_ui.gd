@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 合成页 UI：选中切换／MIX 按钮／资料条。
 
 const MixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
@@ -33,11 +34,11 @@ class FakeStack extends Control:
 class FakeStory extends RefCounted:
 	var progress: Dictionary = {}
 
-	func capture_monster(record: Dictionary) -> String:
+	func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 		if progress["monsters"].size() >= int(progress.get("monsterCapacity", 20)):
-			return "怪物背包已满"
+			return MonsterAcquisition.Outcome.BAG_FULL
 		progress["monsters"].append(record)
-		return ""
+		return MonsterAcquisition.Outcome.OBTAINED
 
 
 func test_monster_change_reports_autosave_failure() -> void:
@@ -73,7 +74,7 @@ func _view(count := 3) -> Control:
 		"monsterCapacity": 20,
 		"itemCapacity": [99, 99, 99, 99, 99, 99],
 		"parameter": {"moneyBalance": 1867, "preferredMastery": 1, "development": {}},
-		"quests": {"slots": []},
+		"quests": QuestLog.empty_dict(),
 	}
 	var view: Control = MixScene.instantiate()
 	add_child_autofree(view)
@@ -140,10 +141,10 @@ func test_capture_monster_notifies_at_grant_and_not_on_failure() -> void:
 		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
 		"goal_kind": QuestTable.GOAL_MONSTER, "goal_target": 1, "goal_count": 3, "progress": 0}
 	var record := {"species": 1, "nickname": 0, "nativeArguments": [1, 2, 0, -1, 0]}
-	assert_eq(story.capture_monster(record), "")
+	assert_eq(story.capture_monster(record), MonsterAcquisition.Outcome.OBTAINED)
 	assert_eq(stack.messages.size(), 3, "成功入包立即发送获得及任务进度消息")
 	story.progress["monsterCapacity"] = story.progress["monsters"].size()
-	assert_false(story.capture_monster(record).is_empty())
+	assert_eq(story.capture_monster(record), MonsterAcquisition.Outcome.BAG_FULL)
 	assert_eq(stack.messages.size(), 3, "入包失败不发送获得消息")
 	assert_true(story.take_effects().is_empty(), "获得消息不排入野外效果队列")
 	story.dispose()
@@ -164,6 +165,29 @@ func test_resolve_rejects_missing_parent_definition() -> void:
 	catalog.monsters = definitions
 	assert_eq(view._story.progress, before, "物种定义缺失时不能消耗素材或生成虚构精灵")
 	assert_push_error("合成精灵的物种定义不存在")
+
+
+func test_resolve_rejects_corrupt_quests_before_consuming_parents() -> void:
+	var view: Control = _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view._story.progress["quests"] = {"slots": []}
+	var before: Dictionary = view._story.progress.duplicate(true)
+	view._resolve()
+	assert_eq(view._story.progress, before, "入包数据损坏时不扣合成石、不删除原精灵")
+	assert_push_error("任务槽数据损坏，无法获得精灵")
+
+
+func test_resolve_rejects_undiscardable_parent_before_consuming_stone() -> void:
+	var view: Control = _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view.stone_index = 4
+	view._story.progress["partyOrder"] = [1]
+	var before: Dictionary = view._story.progress.duplicate(true)
+	view._resolve()
+	assert_eq(view._story.progress, before, "亲代无法移出时不扣合成石、不删除任何精灵")
+	assert_push_error("合成亲代无法移出球袋")
 
 
 func test_first_click_moves_cursor_second_click_selects() -> void:

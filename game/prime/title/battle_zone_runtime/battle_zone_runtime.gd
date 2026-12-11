@@ -318,7 +318,8 @@ func _request(context: RefCounted, action: String, extra: Dictionary = {}) -> vo
 	context._clear_input()
 
 
-## 回包只接受完整的列表／队伍形状；失败交给网络页显示原始错误。
+## 回包只接受完整的列表／队伍形状：形状无效时返回 false 且不改任何状态（含待发请求标记），
+## 由网络页原生报错；校验全部通过后才结束待发请求，再应用结果或发起后续请求。
 func complete(context: RefCounted, operation: String, payload: Dictionary) -> bool:
 	if operation in ["battle-friend-add", "battle-friend-delete"]:
 		var friends: Variant = payload.get("friends")
@@ -327,6 +328,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 		if operation == "battle-friend-delete":
 			if pending_friend.is_empty() or friends.has(pending_friend):
 				return false
+			context.network_request_pending = false
 			pending_friend = ""
 			_request(context, "battle-friendly")
 		else:
@@ -335,6 +337,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			if pending_friend.is_empty() or not friend is String or not friend_id is String or \
 					not friends.has(friend) or pending_friend not in [friend, friend_id]:
 				return false
+			context.network_request_pending = false
 			pending_friend = ""
 			context.set_warning(1, "已添加好友。")
 			if page == Page.FRIENDLY:
@@ -346,6 +349,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 				not _valid_summary(payload.get("opponent")) or \
 				payload.opponent.username != payload.username or payload.opponent.team != payload.team:
 			return false
+		context.network_request_pending = false
 		target = target_candidate.duplicate(true)
 		target.merge(payload, true)
 		_change_page(context, Page.TARGET)
@@ -357,6 +361,7 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			if not record is Dictionary or not record.get("opponent", "") is String or \
 					record.get("result") not in ["win", "loss", "draw"]:
 				return false
+		context.network_request_pending = false
 		entries = payload.log.duplicate(true)
 		entries.reverse()
 		_change_page(context, Page.LOG)
@@ -364,19 +369,22 @@ func complete(context: RefCounted, operation: String, payload: Dictionary) -> bo
 			"battle-quick", "battle-challenge"]:
 		if not payload.get("entries") is Array:
 			return false
+		var own: Dictionary = {}
 		if operation == "battle-ranking":
-			var own: Variant = payload.get("own", {})
-			if not own is Dictionary:
+			if not payload.get("own", {}) is Dictionary:
 				return false
+			own = payload.get("own", {})
 			if not _valid_nonnegative_fields(own, ["rank", "rating"]):
 				return false
-			ranking_own = own.duplicate(true)
 		for entry: Variant in payload.entries:
 			if not entry is Dictionary or not entry.get("username") is String or \
 					entry.username.is_empty() or not entry.get("display_name", "") is String:
 				return false
 			if not _valid_nonnegative_fields(entry, ["rank", "wins", "losses", "score", "rating"]):
 				return false
+		context.network_request_pending = false
+		if operation == "battle-ranking":
+			ranking_own = own.duplicate(true)
 		entries = payload.entries.duplicate(true)
 		if operation == "battle-ranked":
 			_ranked_entries_stale = false

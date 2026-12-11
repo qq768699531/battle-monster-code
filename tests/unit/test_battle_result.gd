@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 个滚动位；左右键不参与。
 
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const ResultPage = preload("res://game/battle/presentation/result/result.gd")
 const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -15,6 +16,8 @@ const MemberState = preload("res://game/monsters/battle_member_state/battle_memb
 const StatusPortrait = preload("res://game/menu/status/status_portrait/status_portrait.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const BattleActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
+const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
+const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 
 class ClockSettlement extends RefCounted:
 	var rows: Array = []
@@ -160,7 +163,26 @@ class FailedActionBattle extends RefCounted:
 
 	func act(_action: String, _target: int, _frames: Dictionary, _segments: Dictionary,
 			_deferred := false) -> Dictionary:
-		return {"ok": false, "error": "动作数据缺失"}
+		push_error("动作数据缺失")
+		return {}
+
+
+class ItemUseBattle extends RefCounted:
+	func use_item(_item: Dictionary, _target: int) -> Dictionary:
+		return {"ok": true, "code": 0, "consumed": true}
+
+
+class InvalidItemBattle extends RefCounted:
+	func use_item(_item: Dictionary, _target: int) -> Dictionary:
+		return {"ok": false, "error": "道具配置无效"}
+
+
+class InvalidCaptureBattle extends RefCounted:
+	var actor: int = 0
+
+	func capture(_item: Dictionary, _target: int, _consume: Callable) -> Dictionary:
+		push_error("捕获数据无效")
+		return {}
 
 
 class StubCatalog:
@@ -189,6 +211,11 @@ class CaptureField extends Control:
 
 	func capture_end() -> void:
 		pass
+
+
+class NoCloneSlots extends Control:
+	func content_clone_capacity() -> int:
+		return 0
 
 
 class DefeatWindow extends Control:
@@ -320,7 +347,8 @@ func test_capture_sounds_follow_outcome_frames() -> void:
 	var exclusive: Array[int] = []
 	view.effect_requested.connect(func(id: int): sounds.append(id))
 	view.exclusive_effect_requested.connect(func(id: int): exclusive.append(id))
-	view._capture_monster = func(_record: Dictionary) -> String: return ""
+	view._capture_monster = func(_record: Dictionary) -> MonsterAcquisition.Outcome:
+		return MonsterAcquisition.Outcome.OBTAINED
 	view._capture_caught = false
 	view._show_capture_stage(Battle.CaptureStage.HIDE, 0, 0)
 	assert_eq(exclusive, [], "退场期间不提前播放捕获音效")
@@ -336,6 +364,28 @@ func test_capture_sounds_follow_outcome_frames() -> void:
 	view._show_capture_stage(Battle.CaptureStage.RESULT, 27, 0)
 	assert_eq(sounds, [117], "成功音效只在入包帧播放")
 	view.free()
+
+
+## 入包结果：满包是业务提示；资料无效已由入包入口原生报告，战斗停止推进且不往画面写技术错误。
+func test_capture_grant_separates_full_bag_from_technical_error() -> void:
+	var outcomes: Array[MonsterAcquisition.Outcome] = [
+		MonsterAcquisition.Outcome.BAG_FULL, MonsterAcquisition.Outcome.INVALID_DATA]
+	var disabled: Array[bool] = []
+	var notes: Array[String] = []
+	for outcome: MonsterAcquisition.Outcome in outcomes:
+		var view: FixtureBattleView = FixtureBattleView.new()
+		var field: CaptureField = CaptureField.new()
+		field.name = "Field"
+		view.add_child(field)
+		view._capture_monster = func(_record: Dictionary) -> MonsterAcquisition.Outcome:
+			return outcome
+		view._capture_record = {"species": 1}
+		view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+		disabled.append(view.process_mode == Node.PROCESS_MODE_DISABLED)
+		notes.append(view.failure_message)
+		view.free()
+	assert_eq(disabled, [false, true])
+	assert_eq(notes, ["怪物背包已满，捕获到的精灵没有入包", ""])
 
 
 func test_capture_result_resumes_battle_music_when_closed() -> void:
@@ -357,44 +407,149 @@ func test_capture_result_resumes_battle_music_when_closed() -> void:
 	view.free()
 
 
-func test_invalid_settlement_offers_title_without_completing_battle() -> void:
+func test_invalid_settlement_stops_without_completing_battle() -> void:
 	var original: Resource = AssetCatalog.battle_drop_tables
 	AssetCatalog.battle_drop_tables = null
-	var view := FixtureBattleView.new()
-	var actions := Control.new()
+	var view: FixtureBattleView = FixtureBattleView.new()
+	var actions: Control = Control.new()
 	actions.name = "Actions"
 	view.add_child(actions)
 	view.battle = StubBattle.new()
 	view._presentation = SettlementPresentation.new()
 	view.phase = "result"
-	var completions := []
-	var exits := []
+	var completions: Array[Dictionary] = []
+	var exits: Array[Dictionary] = []
 	view.completed.connect(func(outcome: Dictionary) -> void: completions.append(outcome))
 	view.title_requested.connect(func(outcome: Dictionary) -> void: exits.append(outcome))
 	view._open_result()
 	assert_push_error("战斗掉落表未配置或类型无效")
-	assert_eq(view.phase, "settlement_error")
-	assert_string_contains(view.failure_message, "读取存档")
-	assert_true(actions.visible)
-	assert_true(view.exit_action.is_valid())
-	view.press("Enter")
-	assert_eq(exits.size(), 1)
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.phase, "result")
+	assert_null(view.settlement)
+	assert_eq(view.failure_message, "")
+	assert_false(view.exit_action.is_valid())
+	assert_eq(exits.size(), 0)
 	assert_eq(completions.size(), 0, "配置失败不能伪造胜利结算")
 	view.free()
 	AssetCatalog.battle_drop_tables = original
 
 
-func test_failed_action_offers_title_instead_of_freezing() -> void:
-	var view := FixtureBattleView.new()
-	var actions := Control.new()
+func test_invalid_action_stops_without_a_title_prompt() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	var actions: Control = Control.new()
 	actions.name = "Actions"
 	view.add_child(actions)
 	view.battle = FailedActionBattle.new()
 	view.phase = "command"
 	view._run("skill", 0)
-	assert_eq(view.phase, "settlement_error")
-	assert_string_contains(view.failure_message, "动作数据缺失")
-	assert_true(view.exit_action.is_valid())
+	assert_push_error("动作数据缺失")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.phase, "action")
+	assert_eq(view.failure_message, "")
+	assert_false(view.exit_action.is_valid())
+	view._action_finished()
+	view.free()
+
+
+func test_item_consumption_failure_stops_without_a_title_prompt() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	view.battle = ItemUseBattle.new()
+	view.selected_item = {"id": 42}
+	view._progress = {"inventory": {42: 1}}
+	view._consume_item = func(_id: int, _count: int) -> bool: return false
+	view._use_item()
+	assert_push_error("战斗道具扣除失败")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.phase, "target")
+	assert_eq(view.failure_message, "")
+	assert_false(view.exit_action.is_valid())
+	view.free()
+
+
+func test_missing_consumption_receiver_is_not_reported_as_empty_inventory() -> void:
+	var item_view: FixtureBattleView = FixtureBattleView.new()
+	item_view.selected_item = {"id": 42}
+	item_view._progress = {"inventory": {42: 1}}
+	item_view._use_item()
+	assert_push_error("战斗道具记录或扣除入口不可用")
+	assert_eq(item_view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(item_view.failure_message, "")
+	item_view.free()
+	var capture_view: FixtureBattleView = FixtureBattleView.new()
+	capture_view.phase = "target"
+	capture_view.selected_item = {"id": 5000}
+	capture_view._progress = {"inventory": {5000: 1}}
+	capture_view._run_capture()
+	assert_push_error("捕获道具记录或扣除入口不可用")
+	assert_eq(capture_view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(capture_view.failure_message, "")
+	capture_view.free()
+
+
+func test_invalid_item_effect_reports_error_without_a_scene_message() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	view.battle = InvalidItemBattle.new()
+	view.selected_item = {"id": 42}
+	view._progress = {"inventory": {42: 1}}
+	view._consume_item = func(_id: int, _count: int) -> bool: return true
+	view._use_item()
+	assert_push_error("战斗道具使用失败：道具配置无效")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.failure_message, "")
+	view.free()
+
+
+func test_capture_technical_failure_stops_without_a_scene_message() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	view.battle = InvalidCaptureBattle.new()
+	view.phase = "target"
+	view.selected_item = {"id": 5000}
+	view._progress = {"inventory": {5000: 1}}
+	view._consume_item = func(_id: int, _count: int) -> bool: return true
+	view._run_capture()
+	assert_push_error("捕获数据无效")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.phase, "action")
+	assert_eq(view.failure_message, "")
+	assert_false(view._capture_result_pending)
+	view.free()
+
+
+func test_missing_capture_receiver_preserves_the_obtained_record() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	view._capture_record = {"species": 49}
+	view._display_balls = [{"species": 49}]
+	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+	assert_push_error("捕获入口不可用")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view._capture_record, {"species": 49})
+	assert_eq(view._display_balls, [{"species": 49}])
+	assert_eq(view.failure_message, "")
+	view.free()
+
+
+func test_clone_capacity_error_stops_callbacks_without_clearing_evidence() -> void:
+	var view: FixtureBattleView = FixtureBattleView.new()
+	var field: NoCloneSlots = NoCloneSlots.new()
+	field.name = "Field"
+	view.add_child(field)
+	var action: BattleAction = BattleActionScene.instantiate()
+	view.add_child(action)
+	view._action = action
+	var content: MonsterContent = MonsterContent.new()
+	content.clone_events["clone"] = {"all": false}
+	view._content_monster = content
+	view.phase = "action"
+	action.notes.append({"kind": "evidence"})
+	view._content_clone(&"clone")
+	assert_push_error("精灵分身数量超过表现槽位")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.phase, "action")
+	assert_eq(view._content_monster, content)
+	assert_false(view.exit_action.is_valid())
+	view._action_finished()
+	view._action_stepped()
+	assert_eq(action.notes, [{"kind": "evidence"}])
 	view.free()
 
 

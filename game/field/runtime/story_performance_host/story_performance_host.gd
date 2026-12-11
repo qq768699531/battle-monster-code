@@ -20,6 +20,7 @@ var _active_data: Dictionary = {}
 var _pending_finish_ids: Dictionary = {}
 var _covered_notified := false
 var _retained_cover_id := -1
+var _retained_wait_cover_id: int = -1
 var fade_alpha := 0.0:
 	set(value):
 		fade_alpha = value
@@ -70,6 +71,9 @@ func set_active(active: bool) -> void:
 ## The caller releases a completed cover only after applying following story records.
 ## A following fade/flash takes ownership instead, keeping paired transitions covered.
 func release_completed_cover(effect_id: int) -> void:
+	if _retained_wait_cover_id == effect_id:
+		_retained_wait_cover_id = -1
+		cover_changed.emit(effect_id, 0, false)
 	if _retained_cover_id != effect_id:
 		return
 	_retained_cover_id = -1
@@ -129,9 +133,13 @@ func _begin_timeline() -> void:
 		"fade", "flash":
 			_retained_cover_id = -1
 			fade_alpha = float(_active_data.get("start_alpha", 0.0))
+			if _retained_wait_cover_id >= 0:
+				cover_changed.emit(_retained_wait_cover_id, color, false)
+				_retained_wait_cover_id = -1
 		"wait":
 			var cover_enabled := bool(_active_data.get("cover_enabled", false))
 			if cover_enabled:
+				_retained_wait_cover_id = -1
 				cover_changed.emit(_active_effect_id, color, true)
 		"shake":
 			shake_changed.emit(_active_effect_id, Vector2.ZERO)
@@ -149,7 +157,10 @@ func _clear_timeline(effect_id: int, cancelled: bool = false) -> void:
 				_retained_cover_id = effect_id
 		"wait":
 			if bool(_active_data.get("cover_enabled", false)):
-				cover_changed.emit(effect_id, color, false)
+				if cancelled:
+					cover_changed.emit(effect_id, color, false)
+				else:
+					_retained_wait_cover_id = effect_id
 		"shake":
 			shake_changed.emit(effect_id, Vector2.ZERO)
 

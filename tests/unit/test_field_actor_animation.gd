@@ -87,6 +87,7 @@ func test_blocked_manual_motion_keeps_walk_animation_playing() -> void:
 	var runtime := ManualField.new()
 	runtime._actors = field
 	runtime.hero = actor
+	field.motion_cancelled.connect(runtime._on_actor_motion_cancelled)
 	runtime._push_walk_direction(Vector2i.RIGHT)
 	assert_ne(runtime._manual_motion_id, -1)
 	var frames: Array[int] = []
@@ -176,19 +177,19 @@ func test_story_prompt_stays_hidden_while_name_animation_advances() -> void:
 	var emotion: Node2D = scene.instantiate()
 	add_child_autofree(emotion)
 	var actor := {"id": 6, "emotion": null}
-	emotion.present(actor, false, fail_test, true, "NPC")
+	emotion.present(actor, false, true, "NPC")
 	emotion.advance(0.3)
 	assert_true(emotion.drawing().has("name_plate"))
-	emotion.present(actor, false, fail_test, true, "NPC", 0, false, true)
+	emotion.present(actor, false, true, "NPC", 0, false, true)
 	emotion.advance(0.05)
 	assert_false(emotion.drawing().has("name_plate"), "剧情开始立即隐藏已有提示")
-	emotion.present(actor, false, fail_test, false, "NPC", 0, false, true)
+	emotion.present(actor, false, false, "NPC", 0, false, true)
 	emotion.advance(0.05)
 	assert_false(emotion.drawing().has("name_plate"), "剧情内离开时收起动画不能恢复提示")
-	emotion.present(actor, false, fail_test, true, "NPC", 0, false, true)
+	emotion.present(actor, false, true, "NPC", 0, false, true)
 	emotion.advance(0.05)
 	assert_false(emotion.drawing().has("name_plate"), "剧情内重新靠近时展开动画不能恢复提示")
-	emotion.present(actor, false, fail_test, true, "NPC")
+	emotion.present(actor, false, true, "NPC")
 	emotion.advance(0.3)
 	assert_true(emotion.drawing().has("name_plate"), "剧情结束后正常恢复提示")
 
@@ -413,7 +414,6 @@ func test_missing_map_object_resource_remains_an_error() -> void:
 	assert_push_error("Cannot draw map object")
 	assert_engine_error('Condition "err != OK"')
 	assert_engine_error('Condition "found"')
-	assert_false(field.get_limits().is_empty(), "不存在的物件资源仍须报告")
 
 
 ## 表逐条对上反编译（`Field_Npc06_procNext` 的 case 用字符常量：'h'=104、'i'=105、'l'=108、

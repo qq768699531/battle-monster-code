@@ -8,9 +8,6 @@ extends RefCounted
 ## 与编辑器共用同一批档，不往可执行文件旁边写。
 const FORMAT := "battlemonster.native-save"
 const VERSION := 1
-## 「能不能存档」的整轮探测次数与间隔：启动时多花几十毫秒，换掉一次误判进不了游戏。
-const STORAGE_ATTEMPTS := 3
-const STORAGE_RETRY_DELAY_MSEC := 40
 
 var directory: String
 
@@ -116,18 +113,9 @@ func slots() -> Array:
 ## 原生 `Prime_NotSpace`（361/362）的判据：能不能在存档目录里写下一份存档大小的块。
 ##
 ## 探测前先把目录建出来（全新安装、或启动时 `user://` 还没建会让 `DirAccess.open()` 直接
-## 失败，那并不是「空间不足」）；写完删不掉也不算失败——删除只是收尾，能写已经证明可写，
-## Windows 上杀软／索引器会短暂占用刚写完的临时文件；写失败在 `_probe_write` 里还会重试一次。
-## 整轮再重试 `STORAGE_ATTEMPTS` 次：前几次失败大多是瞬时占用，真写不进去才把错误交给启动页。
+## 失败，那并不是「空间不足」）；探测文件清理失败也必须报告。
 func check_storage() -> int:
-	var error := OK
-	for attempt in range(STORAGE_ATTEMPTS):
-		error = _check_directory(directory)
-		if error == OK:
-			return OK
-		if attempt + 1 < STORAGE_ATTEMPTS:
-			OS.delay_msec(STORAGE_RETRY_DELAY_MSEC)
-	return error
+	return _check_directory(directory)
 
 
 ## 在一个目录里真写一次探测块；返回 `OK` 表示能存档。
@@ -143,7 +131,12 @@ func _check_directory(target: String) -> int:
 	if FileAccess.file_exists(path) or folder.dir_exists(path.get_file()):
 		return ERR_ALREADY_EXISTS
 	var error := _probe_write(path)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if FileAccess.file_exists(path):
+		var cleanup_error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		if cleanup_error != OK:
+			push_error("存档探测文件无法删除：%s" % error_string(cleanup_error))
+			if error == OK:
+				return cleanup_error
 	return error
 
 
@@ -151,26 +144,20 @@ func _probe_name() -> String:
 	return ".prime-storage-%d-%d.tmp" % [OS.get_process_id(), Time.get_ticks_usec()]
 
 
-## 写一个两倍存档大小的块并核对长度；失败重试一次（新目录首次打开可能被外部短暂占用）。
+## 写一个两倍存档大小的块并核对长度。
 func _probe_write(path: String) -> int:
 	var bytes := PackedByteArray()
 	bytes.resize(2 * 9576)
-	var last_error := ERR_FILE_CANT_WRITE
-	for attempt in range(2):
-		var probe := FileAccess.open(path, FileAccess.WRITE)
-		if probe == null:
-			last_error = FileAccess.get_open_error()
-			continue
-		probe.store_buffer(bytes)
-		probe.flush()
-		var error := probe.get_error()
-		if error == OK and probe.get_length() != bytes.size():
-			error = ERR_FILE_CANT_WRITE
-		probe.close()
-		if error == OK:
-			return OK
-		last_error = error
-	return last_error
+	var probe: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if probe == null:
+		return FileAccess.get_open_error()
+	probe.store_buffer(bytes)
+	probe.flush()
+	var error: Error = probe.get_error()
+	if error == OK and probe.get_length() != bytes.size():
+		error = ERR_FILE_CANT_WRITE
+	probe.close()
+	return error
 
 
 ## Write and validate a same-directory staging file before replacing the slot.

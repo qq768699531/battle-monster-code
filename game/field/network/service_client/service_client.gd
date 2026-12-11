@@ -159,9 +159,6 @@ func logout() -> bool:
 func upload_save(slot: int, save: Dictionary) -> bool:
 	if slot not in [0, 1]:
 		push_error("Service save slot must be 0 or 1.")
-		response_received.emit("upload-save", 0, {
-			"error": "invalid_request", "message": "本地存档槽编号无效。",
-		})
 		return false
 	return request_json("upload-save", HTTPClient.METHOD_PUT, "/saves/%d" % slot,
 		{"save": save})
@@ -170,9 +167,6 @@ func upload_save(slot: int, save: Dictionary) -> bool:
 func download_save(slot: int) -> bool:
 	if slot not in [0, 1]:
 		push_error("Service save slot must be 0 or 1.")
-		response_received.emit("download-save", 0, {
-			"error": "invalid_request", "message": "本地存档槽编号无效。",
-		})
 		return false
 	return request_json("download-save", HTTPClient.METHOD_GET, "/saves/%d" % slot)
 

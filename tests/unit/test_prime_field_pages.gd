@@ -289,33 +289,77 @@ func test_selecting_network_list_entry_closes_before_request() -> void:
 		entry.queue_free()
 
 
-func test_failed_navigation_request_does_not_close_a_missing_window() -> void:
-	for operation in ["battle-log", "market-mine", "island-logs", "mail-list"]:
-		var entry: Node2D = MainScene.instantiate()
-		entry.set_script(NetworkRequestEntry)
-		add_child_autofree(entry)
+## 服务端定义的对战业务拒绝（好友已在列表）仍进通用结果窗，并结束待发请求。
+func test_battle_business_rejection_still_opens_result_window() -> void:
+	var entry: Node2D = _failed_navigation_entry("battle-friend-add", 409,
+		{"error": "friend_exists", "message": "This account is already on the list."})
+	var context: Object = entry._runtime
+	assert_eq([context.network_detail, context.network_request_pending,
+		context.network_result.get("status")], [true, false, 409])
+	entry._on_network_busy_changed(false)
+	entry.queue_free()
+	await _settle_busy()
+
+
+## 市场／未知岛／邮箱／对战的 HTTP 500 与对战成功码下的坏形状都是技术错误：只原生报错并停在原状态，
+## 不开错误窗、不写画面文字、不改页面状态，也不把待发请求当作已完成。
+## 通用结果窗只保留服务端定义的业务拒绝：领取已不存在的邮件（404 mail_missing）仍开结果窗。
+func test_claim_mail_missing_still_opens_result_window() -> void:
+	var entry: Node2D = _failed_navigation_entry("claim-mail", 404,
+		{"error": "mail_missing", "message": "Message not found."})
+	var context: Object = entry._runtime
+	assert_eq([context.network_detail, context.network_request_pending,
+		context.network_result.get("status")], [true, false, 404])
+	entry._on_network_busy_changed(false)
+	entry.queue_free()
+	await _settle_busy()
+
+
+func test_failed_page_request_reports_natively_without_scene_error() -> void:
+	var cases: Dictionary[String, String] = {
+		"market-mine": "市场请求失败：market-mine HTTP 500",
+		"island-logs": "未知岛请求失败：island-logs HTTP 500",
+		"mail-list": "邮箱请求失败：mail-list HTTP 500",
+		"battle-log": "对战请求失败：battle-log HTTP 500",
+		"battle-ranking": "对战响应无效：battle-ranking HTTP 200",
+		"network-time": "网络请求失败：network-time HTTP 500",
+		"island-entry": "服务器未知岛进度无效",
+	}
+	for operation: String in cases:
+		var status: int = 500
+		if operation in ["battle-ranking", "island-entry"]:
+			status = 200
+		var entry: Node2D = _failed_navigation_entry(operation, status)
 		var context: Object = entry._runtime
-		context.scene = Prime.NETWORK
-		context.network_runtime.network_menu_open = true
-		context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
-		context.battle_zone_runtime.network_battle_zone = operation == "battle-log"
-		context.market_runtime.open = operation == "market-mine"
-		context.island_runtime.open = operation == "island-logs"
-		context.network_runtime.network_mail_open = operation == "mail-list"
-		context.window_state = -4
-		context.network_request_pending = true
-		entry._pending_service_action = {"action": operation, "slot": 0}
-		entry._on_network_busy_changed(true)
-		entry._on_service_response(operation, 500, {"message": "连接失败"})
-		assert_false(context.network_runtime.transition_pending(), "%s 不重复关闭旧窗口" % operation)
-		assert_eq(context.window_state, 1, "%s 打开错误提示或恢复原页" % operation)
-		if operation == "mail-list":
-			assert_eq(context.warning_kind, 1)
-		else:
-			assert_true(context.network_detail)
+		assert_push_error(cases[operation])
+		assert_eq([context.window_state, context.warning_kind, context.network_detail,
+			context.network_result.is_empty(), context.network_runtime.transition_pending()],
+			[-4, 0, false, true, false], "%s 不开错误窗也不写画面提示" % operation)
+		assert_true(context.network_request_pending, "%s 失败不当作请求已完成" % operation)
 		entry._on_network_busy_changed(false)
 		entry.queue_free()
 		await _settle_busy()
+
+
+func _failed_navigation_entry(operation: String, status: int = 500,
+		payload: Dictionary = {"message": "连接失败"}) -> Node2D:
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(NetworkRequestEntry)
+	add_child_autofree(entry)
+	var context: Object = entry._runtime
+	context.scene = Prime.NETWORK
+	context.network_runtime.network_menu_open = true
+	context.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	context.battle_zone_runtime.network_battle_zone = operation.begins_with("battle-")
+	context.market_runtime.open = operation == "market-mine"
+	context.island_runtime.open = operation == "island-logs"
+	context.network_runtime.network_mail_open = operation == "mail-list"
+	context.window_state = -4
+	context.network_request_pending = true
+	entry._pending_service_action = {"action": operation, "slot": 0}
+	entry._on_network_busy_changed(true)
+	entry._on_service_response(operation, status, payload)
+	return entry
 
 
 func test_market_buy_selection_shows_dialog_without_leaving_list() -> void:
@@ -534,7 +578,10 @@ func test_network_menu_closes_before_opening_each_child() -> void:
 			var operation := "island-entry"
 			if selection == 0:
 				operation = "battle-records"
-			entry._runtime.complete_network_request(operation, 200, {})
+			var payload: Dictionary = {}
+			if selection == 2:
+				payload = {"id": "01123456789"}
+			entry._runtime.complete_network_request(operation, 200, payload)
 			entry._present_state(entry._runtime.tick(0.0).paint)
 		if selection == 0:
 			assert_true(entry._runtime.network_battle_zone, "战斗区域复用父页面的窗口")
@@ -596,7 +643,8 @@ func test_network_notice_closes_before_slot_page() -> void:
 	assert_eq(entry._prime_view._presented_window(), parent)
 
 
-func test_network_request_error_opens_after_menu_closes() -> void:
+## 战绩入口 HTTP 500 是技术错误：原生报错，不在网络菜单收框后补开错误详情。
+func test_network_request_error_reports_natively_after_menu_closes() -> void:
 	var entry := _entry()
 	entry._field = null
 	entry._runtime.scene = Prime.NETWORK
@@ -608,11 +656,13 @@ func test_network_request_error_opens_after_menu_closes() -> void:
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
-	entry._runtime.complete_network_request("battle-records", 500, {"message": "连接失败"})
+	assert_eq(entry._runtime.complete_network_request("battle-records", 500,
+		{"message": "连接失败"}), ERR_CANT_CONNECT)
+	assert_push_error("对战请求失败：battle-records HTTP 500")
 	entry._present_state(entry._runtime.tick(0.0).paint)
-	assert_true(entry._runtime.network_detail)
-	assert_true(entry._prime_view._notice.presentation_window().is_transitioning(),
-		"请求失败时也须重新打开详情窗口")
+	assert_eq([entry._runtime.network_detail, entry._runtime.network_result.is_empty(),
+		entry._runtime.network_request_pending, entry._runtime.network_battle_zone],
+		[false, true, true, false], "不开错误详情、不进战斗区、不当作请求完成")
 
 
 func test_battle_subpage_closes_before_returning_home() -> void:
@@ -699,7 +749,8 @@ func test_market_attribute_window_closes_before_network_prompt() -> void:
 	assert_false(attribute_window.is_visible_in_tree(), "联网提示结束后不能重显属性窗")
 
 
-func test_market_attribute_request_failure_opens_error_without_reopening_attribute() -> void:
+## market-prices HTTP 500 是技术错误：原生报错并停止，不开错误详情、不重显属性窗、不切页。
+func test_market_attribute_request_failure_reports_natively_without_reopening_attribute() -> void:
 	var entry := _entry()
 	entry._field = null
 	entry._runtime.scene = Prime.NETWORK
@@ -715,18 +766,16 @@ func test_market_attribute_request_failure_opens_error_without_reopening_attribu
 	entry._runtime.key_repeat(TouchCode.Key.OK, 1)
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	_advance_page(entry, 1.0)
-	entry._runtime.complete_network_request("market-prices", 500, {"message": "连接失败"})
+	assert_eq(entry._runtime.complete_network_request("market-prices", 500, {"message": "连接失败"}),
+		ERR_CANT_CONNECT)
+	assert_push_error("市场请求失败：market-prices HTTP 500")
 	entry._apply_market_results()
 	entry._present_state(entry._runtime.tick(0.0).paint)
-	assert_true(entry._runtime.network_detail)
-	assert_false(attribute_window.is_visible_in_tree(), "失败详情打开前不能重显属性窗")
 	_advance_page(entry, 1.0)
-	entry._runtime.key_repeat(TouchCode.Key.BACK, 1)
-	entry._present_state(entry._runtime.tick(0.0).paint)
-	_advance_page(entry, 1.0)
-	assert_false(entry._runtime.network_detail)
-	assert_eq(market.page, market.Page.BUY_ATTR)
-	assert_true(attribute_window.is_visible_in_tree(), "关闭错误详情后恢复属性选择")
+	assert_eq([entry._runtime.network_detail, entry._runtime.warning_kind, market.pending_error,
+		market.page, entry._runtime.network_request_pending],
+		[false, 0, {}, market.Page.BUY_ATTR, true], "不开错误窗、不切页、请求不当作完成")
+	assert_false(attribute_window.is_visible_in_tree(), "技术失败不重显属性窗")
 
 
 func test_market_error_detail_closes_each_window_before_switching() -> void:
@@ -809,6 +858,9 @@ func test_favorite_full_id_ok_reaches_entry_request_and_updates_list() -> void:
 	assert_eq(island.input_text, "01987654321")
 	entry._handle_prime_key_event(accept.duplicate())
 	entry._process(0.0)
+	assert_true(island.input_submit_selected, "完成编辑后先移到提交按钮")
+	entry._handle_prime_key_event(accept.duplicate())
+	entry._process(0.0)
 	assert_eq(entry.started, [{"action": "detail-action", "slot": 0,
 		"detail": {"kind": "island-favorite-add", "id": "01987654321"}}],
 		"满 11 位后的 OK 必须到达入口请求")
@@ -845,6 +897,9 @@ func test_favorite_full_id_ok_displays_local_rejection_without_request() -> void
 		event.physical_keycode = KEY_ENTER
 		event.pressed = true
 		entry._handle_prime_key_event(event)
+		entry._process(0.0)
+		assert_true(island.input_submit_selected, "完成编辑后先移到提交按钮")
+		entry._handle_prime_key_event(event.duplicate())
 		entry._process(0.0)
 		assert_eq([entry.started.size(), context.warning_kind], [0, 1])
 		assert_eq(context.warning_text, AssetCatalog.text_message(Msg.SOURCE, scenario.message),

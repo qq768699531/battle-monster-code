@@ -457,11 +457,11 @@ func test_event_scripts_use_content_default_or_explicit_override() -> void:
 	assert_true(world.initialize(AssetCatalog), "默认事件表来自内容配置")
 	assert_true(world.event_ids.has(0) and world.load_event(0) is Dictionary, "默认事件可读取")
 	var event: Dictionary = world.load_event(4)
-	assert_eq(event.records[0].params, [6004.0, 5.0, 112.0, 100.0, 0.0],
-		"独立事件资源与原有内容合并")
+	assert_eq(event.trigger.arguments, [6004, 5, 112, 100, 0],
+		"事件总表中的事件可读取")
 	var custom := EventScripts.new()
-	custom.scripts = {123: {"schema": "battlemonster.qst.v1",
-		"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}}
+	custom.scripts = {123: {"trigger": {"kind": "ALWAYS", "arguments": [0, 0, 0, 0, 0]},
+		"actions": [], "preserved_data": ""}}
 	assert_true(world.initialize(AssetCatalog, custom), "允许场景覆盖事件表")
 	assert_eq(world.event_ids, [123], "覆盖不混入默认事件")
 	assert_true(world.load_event(123) is Dictionary, "覆盖的事件可读取")
@@ -470,10 +470,10 @@ func test_event_scripts_use_content_default_or_explicit_override() -> void:
 func test_event_scripts_reject_duplicate_fragment_ids() -> void:
 	var custom := EventScripts.new()
 	custom.scripts = {4: {}}
-	custom.fragments_directory = "res://content/events"
+	custom.fragments_directory = "res://tests/fixtures/event_scripts_duplicate"
 	var world := WorldResources.new()
 	assert_false(world.initialize(AssetCatalog, custom), "重复事件不能按扫描顺序覆盖")
-	assert_eq(world.last_error, "事件编号重复：4")
+	assert_push_error("事件编号重复：4")
 
 
 func test_world_map_data_is_supplied_by_content() -> void:
@@ -795,7 +795,7 @@ func test_world_rejects_invalid_npc_record_fields() -> void:
 	var world := WorldResources.new()
 	world._assets = catalog
 	assert_null(world.npc_bindings(), "无效的内容记录不会被当成合法 NPC")
-	assert_true(world.last_error.begins_with("NPC 绑定记录字段不合法"), "明确报告无效字段")
+	assert_push_error("NPC 绑定记录字段不合法")
 	catalog.free()
 
 
@@ -807,5 +807,5 @@ func test_world_rejects_invalid_npc_animation_behavior() -> void:
 	var world := WorldResources.new()
 	world._assets = catalog
 	assert_null(world.npc_bindings(), "无效的动画结束行为不能载入")
-	assert_true(world.last_error.begins_with("NPC 动画结束行为不合法"), "明确报告无效行为")
+	assert_push_error("NPC 动画结束行为不合法")
 	catalog.free()

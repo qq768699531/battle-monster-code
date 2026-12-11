@@ -59,7 +59,6 @@ static var _motion: Dictionary = {}
 ## identity → {动作号: Vector2i(dash, addend)}：冲刺系数（见 `battle_dash`）。
 static var _dash: Dictionary = {}
 
-var last_error := ""
 var _identity := ""
 var _direction := 0
 var _action := -1
@@ -476,7 +475,6 @@ func _ready() -> void:
 ## fallback 对应原生 Object_drawBASIC 在请求动作无帧时回退到默认动作的行为。
 func present(identity: String, action: int = 0, direction: int = 0, looped: bool = true,
 		preserve_phase: bool = false, fallback: int = -1) -> bool:
-	last_error = ""
 	if identity != _identity or _player == null:
 		if not _enter_scene(identity, looped):
 			return false
@@ -494,7 +492,8 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 			action = fallback
 	var name := _clip(action)
 	if name == &"" or frame_count(action) == 0:
-		return _fail("Monster scene has no nonempty action %d: %s" % [action, identity])
+		push_error("Monster scene has no nonempty action %d: %s" % [action, identity])
+		return false
 	if action == _action and looped == _looped:
 		return true
 	var phase := 0.0
@@ -514,12 +513,13 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 
 # 按 identity 重建 ANI 场景树，并挂上只读共享的动画库。
 func _enter_scene(identity: String, looped: bool) -> bool:
-	clear()
 	var path := scene_path(identity)
 	var packed := load(path) as PackedScene
 	if packed == null:
-		return _fail("Monster scene is unavailable: " + path)
+		push_error("Monster scene is unavailable: " + path)
+		return false
 	_normalize_scene(packed)
+	clear()
 	var scene := packed.instantiate() as Node2D
 	$Content.add_child(scene)
 	if scene is MonsterContentView:
@@ -648,7 +648,8 @@ func set_shadow_visible(value: bool) -> void:
 
 func play_content_sequence(clips: Array[StringName]) -> bool:
 	if _player == null or not _player.get_parent() is MonsterContentView:
-		return _fail("Monster scene does not support content sequences: " + _identity)
+		push_error("Monster scene does not support content sequences: " + _identity)
+		return false
 	return (_player.get_parent() as MonsterContentView).play_sequence(clips)
 
 
@@ -899,10 +900,3 @@ func restore_playback(state: Dictionary) -> bool:
 	_grayscale = false
 	set_grayscale(gray)
 	return true
-
-
-func _fail(message: String) -> bool:
-	clear()
-	last_error = message
-	push_error(message)
-	return false

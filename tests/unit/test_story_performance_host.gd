@@ -103,6 +103,41 @@ func test_linear_blackout_holds_cover_until_reveal() -> void:
 	assert_eq(finished, [903, 904])
 
 
+func test_covered_wait_retains_cover_until_next_segment_takes_over() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var covers: Array[bool] = []
+	host.cover_changed.connect(func(_id: int, _color: int, enabled: bool) -> void:
+		covers.append(enabled))
+	assert_true(host.play_segment(&"wait_frames_001", 907,
+		{"kind": "wait", "cover_enabled": true, "color": 0}))
+	host._animation_player.advance(1.0)
+	assert_eq(covers, [true], "等待结束后，后继剧情尚未接手时仍保持遮罩")
+	await get_tree().process_frame
+	assert_true(host.play_segment(&"fade_out", 908,
+		{"kind": "fade", "start_alpha": 1.0, "final_alpha": 0.0}))
+	assert_eq(host.fade_alpha, 1.0, "揭幕接手时必须先完全遮盖")
+	assert_eq(covers, [true, false], "揭幕接手后立即撤去等待遮罩")
+	host.release_completed_cover(907)
+	assert_eq(covers, [true, false], "旧完成回调不能再次改变新片段的遮罩")
+
+
+func test_completed_covered_wait_releases_when_no_next_cover() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var covers: Array[bool] = []
+	host.cover_changed.connect(func(_id: int, _color: int, enabled: bool) -> void:
+		covers.append(enabled))
+	assert_true(host.play_segment(&"wait_frames_001", 909,
+		{"kind": "wait", "cover_enabled": true, "color": 0}))
+	host._animation_player.advance(1.0)
+	await get_tree().process_frame
+	host.release_completed_cover(909)
+	assert_eq(covers, [true, false], "短暂遮罩在后续记录处理后立即解除")
+
+
 func test_flash_peak_and_linear_decay_survive_pause_and_cancel() -> void:
 	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
 	add_child_autofree(host)

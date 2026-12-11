@@ -15,25 +15,30 @@ func _init(live: Dictionary, catalog: GameplayData) -> void:
 	_catalog = catalog
 
 
-## null 表示变更不匹配；成功结果只包含独立的候选副本。
-func evaluate(proposed: Dictionary, operation: Dictionary) -> Variant:
+## 不匹配返回 ERR_INVALID_DATA；ERR_BUG 表示重放已报告技术错误。
+func evaluate(proposed: Dictionary, operation: Dictionary, output: Dictionary) -> Error:
 	if not operation.is_empty():
 		var replay: Dictionary = MenuModel.replay_operation(_live, _catalog, operation)
+		if replay.is_empty():
+			return ERR_BUG
 		var replayed: Variant = replay.get("progress")
 		if not bool(replay.get("ok", false)) or not replayed is Dictionary or replayed != proposed:
-			return null
+			return ERR_INVALID_DATA
 		gain_effects = replay.get("result", {}).get("gain_effects", [])
-		return replayed
+		output.assign(replayed)
+		return OK
 	if proposed.get("parameter") != _live.get("parameter"):
 		var status_change := MenuModel.status_allocation_change(_live, proposed)
 		if not status_change.get("ok", false) or not status_change.get("changed", false):
-			return null
-		return proposed.duplicate(true)
+			return ERR_INVALID_DATA
+		output.assign(proposed.duplicate(true))
+		return OK
 	var discarded := _menu_expected_discard_progress(proposed)
 	if not discarded.is_empty():
-		return discarded
+		output.assign(discarded)
+		return OK
 	if not _menu_party_order_valid(proposed):
-		return null
+		return ERR_INVALID_DATA
 	var candidate: Dictionary = _live.duplicate(true)
 	var party_order: Variant = SaveData.party_order(proposed)
 	if party_order is Array:
@@ -43,27 +48,27 @@ func evaluate(proposed: Dictionary, operation: Dictionary) -> Variant:
 	var menu_inventory: Variant = proposed.get("inventory")
 	var inventory_changes: Variant = _menu_inventory_changes(_live.get("inventory"), menu_inventory)
 	if inventory_changes == null:
-		return null
+		return ERR_INVALID_DATA
 	var has_inventory_change: bool = not inventory_changes.is_empty()
 	if has_inventory_change and \
 			inventory_changes.item_id >= ItemKind.id_of(ItemKind.Kind.CONSUMABLE, 0) and \
 			inventory_changes.item_id < ItemKind.id_of(ItemKind.Kind.EQUIPMENT, 0):
 		if inventory_changes.direction != 1:
-			return null
+			return ERR_INVALID_DATA
 		candidate = _menu_expected_item_use(proposed, inventory_changes.item_id)
 		if candidate.is_empty():
-			return null
+			return ERR_INVALID_DATA
 	else:
 		var gear_changes: Variant = _menu_equipment_changes(SaveData.monsters(_live),
 			SaveData.monsters(proposed))
 		if gear_changes == null or not _menu_snapshot_matches_except_mutations(_live, proposed):
-			return null
+			return ERR_INVALID_DATA
 		var has_gear_change: bool = not gear_changes.member_indices.is_empty()
 		if has_inventory_change != has_gear_change or \
 				(has_inventory_change and
 				(not gear_changes.has(inventory_changes.item_id) or
 				gear_changes[inventory_changes.item_id] != inventory_changes.direction)):
-			return null
+			return ERR_INVALID_DATA
 		if has_inventory_change:
 			candidate["inventory"] = menu_inventory.duplicate(true)
 		if has_gear_change:
@@ -71,7 +76,8 @@ func evaluate(proposed: Dictionary, operation: Dictionary) -> Variant:
 			for member_index: int in gear_changes.member_indices:
 				candidate.monsters[member_index]["nativeArguments"] = \
 					proposed.monsters[member_index]["nativeArguments"].duplicate()
-	return candidate
+	output.assign(candidate)
+	return OK
 
 
 func _menu_expected_discard_progress(proposed: Dictionary) -> Dictionary:
@@ -81,7 +87,8 @@ func _menu_expected_discard_progress(proposed: Dictionary) -> Dictionary:
 		return {}
 	for index in range(before.size()):
 		var candidate: Dictionary = _live.duplicate(true)
-		if MenuModel.discard_party_member(candidate, index).ok and candidate == proposed:
+		if MenuModel.discard_party_member(candidate, index) == MenuModel.Discard.DISCARDED and \
+				candidate == proposed:
 			return candidate
 	return {}
 
@@ -97,7 +104,8 @@ func _menu_party_order_valid(proposed: Dictionary) -> bool:
 		if not after.back() is int:
 			return false
 		var admitted: Dictionary = _live.duplicate(true)
-		return MenuModel.join_party(admitted, _catalog, after.back()).ok and \
+		return MenuModel.join_party(admitted, _catalog, after.back()) == \
+				MenuModel.PartyChange.CHANGED and \
 			MenuModel.native_party_order(admitted) == after
 	if after.size() != before.size() - 1:
 		return false

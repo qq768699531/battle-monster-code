@@ -118,8 +118,6 @@ func _present_portrait(ball: Dictionary) -> void:
 	if key != _portrait_key:
 		_portrait_key = ""
 		if not portrait.present(identity, action, direction, false):
-			portrait.visible = false
-			push_error(portrait.last_error)
 			return
 		_portrait_key = key
 		portrait.visible = true

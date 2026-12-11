@@ -134,6 +134,60 @@ func test_rescue_entry() -> void:
 	assert_true(clown_frames.has(0) and clown_frames.has(3), "小丑的四帧出场动作应从头播到尾")
 
 
+func test_rescue_camera_follows_real_first_walk() -> void:
+	var field: FieldRuntime = _field(1, 42, Vector2i(3, 17), 9)
+	var start: Vector2 = Vector2.ZERO
+	var moved: bool = false
+	for _frame: int in range(60):
+		field.advance(1.0 / 60.0)
+		if field._story_camera.enabled:
+			if start == Vector2.ZERO:
+				start = field._camera.center
+			elif field._camera.center.distance_to(start) > 0.1:
+				moved = true
+				break
+		await get_tree().process_frame
+	assert_eq(field._story_camera_mode, Story.CameraMode.PAN_FAST,
+		"真实营救移动记录启用连续跟随")
+	assert_true(moved, "真实移动片段中 Godot 镜头位置随角色推进")
+
+
+func test_real_story_pan_waits_for_arrival_before_next_record() -> void:
+	var field: FieldRuntime = _field(88, 95, Vector2i(15, 26), 6)
+	var saw_wait: bool = false
+	var moved: bool = false
+	var origin: Vector2 = Vector2.ZERO
+	for _frame: int in range(360):
+		field.advance(1.0 / 60.0)
+		if field._camera_pan_id >= 0:
+			saw_wait = saw_wait or field.story._pending.get("kind") == "camera"
+			if origin == Vector2.ZERO:
+				origin = field._camera_pan_actor.position
+			elif field._camera_pan_actor.position.distance_to(origin) > 0.1:
+				moved = true
+		if saw_wait and field._camera_pan_id < 0:
+			break
+		await get_tree().physics_frame
+	assert_true(saw_wait and moved, "真实事件的慢速镜头移动期间必须等待")
+	assert_lt(field._camera_pan_id, 0, "真实镜头到位后完成等待")
+	assert_gte(int(field.story.progress.cursor), 9, "到位后才继续原剧情下一条")
+
+
+func test_story_fade_then_dialogue_releases_cover() -> void:
+	var field: FieldRuntime = _field(92, 0, Vector2i(8, 8), 2)
+	var deadline: int = Time.get_ticks_msec() + 8000
+	for _frame: int in range(300):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+		if not field.dialogue.is_empty():
+			break
+	assert_false(field.dialogue.is_empty(), "真实剧情淡黑后进入对白")
+	assert_false(field._fade.visible, "对白显示时不再保留前一淡黑片段的遮罩")
+	assert_false(field._cover.visible)
+
+
 func test_rescue_setup_stays_covered_until_scene_reveal() -> void:
 	var field := _field(1, 42, Vector2i(3, 18))
 	var peak_alphas: Array[float] = []
@@ -153,6 +207,106 @@ func test_rescue_setup_stays_covered_until_scene_reveal() -> void:
 	assert_eq(setup[0].alpha, 1.0, "演员摆好后开始揭幕，不能中途闪现透明帧")
 	assert_eq(Vector2(setup[0].actor.x, setup[0].actor.y), Vector2(12, 12))
 	assert_almost_eq(field._fade.color.a, 0.0, 0.001, "揭幕后画面正常显示")
+
+
+func test_rescue_battle_return_repositions_during_blackout() -> void:
+	var field: FieldRuntime = _field(2, 42, Vector2i(9, 12), 2)
+	var handoffs: Array[Dictionary] = []
+	var reveal_alphas: Array[float] = []
+	field._story_performance_host.fade_changed.connect(func(_id: int, color: int, alpha: float) -> void:
+		if color == 0 and int(field.story.progress.cursor) == 10:
+			reveal_alphas.append(alpha))
+	field._story_performance_host.segment_finished.connect(func(_id: int) -> void:
+		if int(field.story.progress.cursor) == 10:
+			handoffs.append({"hero": field.story._actor(0).duplicate(),
+				"reia": field.story._actor(2).duplicate(),
+				"clown": field.story._actor(6).duplicate(),
+				"visible": field._fade.visible, "alpha": field._fade.color.a}))
+	var deadline: int = Time.get_ticks_msec() + 8000
+	for _frame: int in range(400):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+		if int(field.story.progress.cursor) >= 11:
+			break
+	assert_eq(handoffs.size(), 1, "战后摆位后须进入揭幕")
+	if handoffs.is_empty():
+		return
+	assert_true(handoffs[0].visible and handoffs[0].alpha == 1.0, "揭幕接手时保持不透明黑幕")
+	assert_eq(Vector2(handoffs[0].hero.x, handoffs[0].hero.y), Vector2(9, 12))
+	assert_eq(Vector2(handoffs[0].reia.x, handoffs[0].reia.y), Vector2(12, 12))
+	assert_eq(Vector2(handoffs[0].clown.x, handoffs[0].clown.y), Vector2(6, 12))
+	assert_true(reveal_alphas.has(0.0), "揭幕结束后恢复透明，下一条闪光可立即接手")
+
+
+func test_rescue_blackout_covers_rendered_scene() -> void:
+	var field: FieldRuntime = _field(2, 42, Vector2i(9, 12), 3)
+	field._story_performance_host.set_active(false)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	for point: Vector2i in [Vector2i(100, 100), Vector2i(200, 120), Vector2i(300, 160)]:
+		var pixel: Color = image.get_pixel(point.x, point.y)
+		assert_lt(maxf(pixel.r, maxf(pixel.g, pixel.b)), 0.02,
+			"黑幕保持期间实际画面应为黑色")
+
+
+func test_covered_wait_hands_real_actor_placement_to_reveal() -> void:
+	var field: FieldRuntime = _field(65, 136, Vector2i(4, 5), 9)
+	var handoffs: Array[Dictionary] = []
+	field._story_performance_host.cover_changed.connect(func(_id: int, _color: int, enabled: bool) -> void:
+		if not enabled:
+			handoffs.append({"actor": field.story._actor(3).duplicate(),
+				"fade_visible": field._fade.visible, "fade_alpha": field._fade.color.a,
+				"cover_visible": field._cover.visible}))
+	var saw_wait: bool = false
+	var wait_exposed: bool = false
+	var deadline: int = Time.get_ticks_msec() + 8000
+	for _frame: int in range(400):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+		if int(field.story.progress.cursor) == 13:
+			saw_wait = true
+			wait_exposed = wait_exposed or not field._cover.visible or field._cover.color.a != 1.0
+		if int(field.story.progress.cursor) >= 16:
+			break
+	assert_true(saw_wait and not wait_exposed, "真实剧情的带色等待必须全程使用不透明黑幕")
+	assert_eq(handoffs.size(), 1, "等待黑幕只在揭幕接手后解除一次")
+	if handoffs.is_empty():
+		return
+	assert_eq(Vector2(handoffs[0].actor.x, handoffs[0].actor.y), Vector2(5, 7),
+		"后续演员须按记录直接摆位")
+	assert_true(handoffs[0].fade_visible and handoffs[0].fade_alpha == 1.0 \
+		and not handoffs[0].cover_visible, "摆位后的揭幕接手瞬间不能暴露场景")
+	assert_almost_eq(field._fade.color.a, 0.0, 0.001, "原剧情揭幕完成后恢复显示")
+
+
+func test_infirmary_placement_stays_covered_until_reveal() -> void:
+	var field: FieldRuntime = _field(33, 128, Vector2i(4, 3), 162)
+	var handoffs: Array[Dictionary] = []
+	field._story_performance_host.segment_finished.connect(func(_id: int) -> void:
+		if int(field.story.progress.cursor) == 168:
+			handoffs.append({"hero": field.story._actor(0).duplicate(),
+				"companion": field.story._actor(3).duplicate(),
+				"visible": field._fade.visible, "alpha": field._fade.color.a}))
+	var deadline: int = Time.get_ticks_msec() + 8000
+	for _frame: int in range(400):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		field.advance(get_process_delta_time())
+		await get_tree().process_frame
+		if int(field.story.progress.cursor) >= 169:
+			break
+	assert_eq(handoffs.size(), 1, "保持黑幕后须进入原剧情揭幕")
+	if handoffs.is_empty():
+		return
+	assert_true(handoffs[0].visible and handoffs[0].alpha == 1.0, "摆位和揭幕交接须完全遮盖")
+	assert_eq(Vector2(handoffs[0].hero.x, handoffs[0].hero.y), Vector2(4, 5))
+	assert_eq(Vector2(handoffs[0].companion.x, handoffs[0].companion.y), Vector2(4, 3))
+	assert_almost_eq(field._fade.color.a, 0.0, 0.001, "按剧情揭幕后恢复显示")
 
 
 func test_opening_path() -> void:

@@ -55,6 +55,8 @@ const EXP_BONUS_DIVISOR := 5
 ## 存档校验上限：`validate_progress` 用 `_uint(parameter["moneyBalance"], MONEY_MAX)` 判钱；
 ## 加钱一律夹到这个上限（原生 `Param_moneySET` 的饱和值）。
 const MONEY_MAX := RewardGrant.MONEY_MAX
+## 剧情交付道具时的固定扣除上限。
+const STORY_ITEM_REMOVAL_LIMIT: int = 65536
 
 ## 手动存档准入：原生 `ParamData.current_event_resource_id > 2` 才允许存档
 ## （`Field_Basic_mKeyPressed` 与 `Menu_Option_mKeyPressed` 两处入口同一道门）。
@@ -110,9 +112,8 @@ enum Op {
 	MASTERY_SELECT = 32,
 	## `Evt_stdPROC:1105-1108`：`Field_Basic_Capture()` + `GameCanvas_SetNext(GAME_STATE_GUILD_BATTLE_6, p[0])`。
 	BATTLE = 33,
-	## `Evt_stdPROC:1109-1123`：进 `GAME_STATE_HEROINE_SELECT`，回来按 `EvtData+13` 选 `p[1]`（选了）
-	## 或 `p[0]`，再 `Game_saveSAVE()`；本移植没有 heroine 数据，只走 `p[0]`。
-	JUMP_AND_SAVE = 34,
+	## 选择后跳转对应事件并保存。
+	CHOOSE_AND_SAVE = 34,
 }
 
 

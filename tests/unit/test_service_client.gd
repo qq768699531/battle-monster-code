@@ -21,8 +21,8 @@ const BattleChallenge = preload("res://game/save/battle_challenge/battle_challen
 
 class StubAuthClient extends Node:
 	var requests: Array[String] = []
-	var token := ""
-	var base_url := "https://one.example/api/v1"
+	var token: String = ""
+	var base_url: String = "https://one.example/api/v1"
 
 	func connect_save_id(island_id: String) -> bool:
 		requests.append(island_id)
@@ -30,7 +30,7 @@ class StubAuthClient extends Node:
 
 
 class FixtureEntry extends "res://game/prime/entry/entry.gd":
-	var auth_error := ""
+	var auth_error: String = ""
 	var responses: Array = []
 
 	func _finish_service_error(code: String, _message: String) -> void:
@@ -49,7 +49,7 @@ class RoutingEntry extends "res://game/prime/entry/entry.gd":
 
 class FailingRequestClient extends Node:
 	var receiver: Callable
-	var requests := 0
+	var requests: int = 0
 
 	func request_json(operation: String, _method: int, _path: String,
 			_body: Dictionary = {}) -> bool:
@@ -83,8 +83,8 @@ class RecordingClient extends Node:
 
 
 func test_friend_actions_use_service_endpoints() -> void:
-	var entry := Entry.new()
-	var client := RecordingClient.new()
+	var entry: Entry = Entry.new()
+	var client: RecordingClient = RecordingClient.new()
 	entry._service_client = client
 	entry._pending_service_action = {"action": "battle-friend-add", "username": "01987654321"}
 	entry._send_service_action()
@@ -106,7 +106,7 @@ func test_service_url_requires_tls_for_remote_servers() -> void:
 	assert_true(Client.configured_base_url("http://localhost:8765/api/v1").ok)
 	assert_true(Client.configured_base_url("http://192.168.1.1:8080/api/v1").ok)
 	assert_true(Client.configured_base_url("https://192.168.1.1:8443/api/v1").ok)
-	for address in ["", "http://example.com/api/v1", "https://user@example.com/api/v1",
+	for address: String in ["", "http://example.com/api/v1", "https://user@example.com/api/v1",
 			"https://example.com/api/v1?redirect=x", "https://example.com:65536/api/v1",
 			"http://172.32.0.1/api/v1",
 			"https://example.com/other"]:
@@ -114,10 +114,10 @@ func test_service_url_requires_tls_for_remote_servers() -> void:
 
 
 func test_service_config_loads_resource_and_rejects_bad_values() -> void:
-	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
-	var default_path := Entry.DEFAULT_SERVICE_CONFIG_PATH
+	var path: String = "user://service-config-test-%s.tres" % Time.get_ticks_usec()
+	var default_path: String = Entry.DEFAULT_SERVICE_CONFIG_PATH
 	assert_eq(Client.load_service_config(path, default_path).url, "https://api-bm.vorga.cn/api/v1")
-	var config := Resource.new()
+	var config: Resource = Resource.new()
 	config.set_meta("service_url", "https://game.example/api/v1")
 	assert_eq(ResourceSaver.save(config, path), OK)
 	assert_eq(Client.load_service_config(path, default_path).url, "https://game.example/api/v1")
@@ -131,11 +131,11 @@ func test_service_config_loads_resource_and_rejects_bad_values() -> void:
 
 
 func test_service_config_default_preserves_overrides() -> void:
-	var path := "user://service-config-test-%s.tres" % Time.get_ticks_usec()
-	var default_path := Entry.DEFAULT_SERVICE_CONFIG_PATH
+	var path: String = "user://service-config-test-%s.tres" % Time.get_ticks_usec()
+	var default_path: String = Entry.DEFAULT_SERVICE_CONFIG_PATH
 	assert_eq(Client.load_service_config(path, default_path).url,
 		"https://api-bm.vorga.cn/api/v1")
-	var config := Resource.new()
+	var config: Resource = Resource.new()
 	config.set_meta("service_url", "https://custom.example/api/v1")
 	assert_eq(ResourceSaver.save(config, path), OK)
 	assert_eq(Client.load_service_config(path, default_path).url,
@@ -148,7 +148,7 @@ func test_service_config_default_preserves_overrides() -> void:
 
 
 class UnwritableStore extends RefCounted:
-	var save_attempts := 0
+	var save_attempts: int = 0
 
 	func load_slot(_slot: int) -> Dictionary:
 		return {"status": "ready", "progress": Story.initial_progress(0, 2)}
@@ -159,8 +159,8 @@ class UnwritableStore extends RefCounted:
 
 
 class IdentityStore extends RefCounted:
-	var slots := [Story.initial_progress(0, 2), Story.initial_progress(1, 2)]
-	var save_error := OK
+	var slots: Array = [Story.initial_progress(0, 2), Story.initial_progress(1, 2)]
+	var save_error: int = OK
 
 	func load_slot(slot: int) -> Dictionary:
 		if slot not in [0, 1]:
@@ -175,8 +175,8 @@ class IdentityStore extends RefCounted:
 
 
 class IdentityEntry extends "res://game/prime/entry/entry.gd":
-	var auth_error := ""
-	var actions := 0
+	var auth_error: String = ""
+	var actions: int = 0
 
 	func _finish_service_error(code: String, _message: String) -> void:
 		auth_error = code
@@ -191,8 +191,8 @@ class DownloadEntry extends IdentityEntry:
 
 
 class RealIdentityEntry extends "res://game/prime/entry/entry.gd":
-	var auth_error := ""
-	var actions := 0
+	var auth_error: String = ""
+	var actions: int = 0
 
 	func _finish_service_error(code: String, _message: String) -> void:
 		auth_error = code
@@ -202,7 +202,7 @@ class RealIdentityEntry extends "res://game/prime/entry/entry.gd":
 
 
 func _next_response(queue: Array) -> Array:
-	for _frame in 600:
+	for _frame: int in 600:
 		if not queue.is_empty():
 			return queue.pop_front()
 		await get_tree().process_frame
@@ -213,30 +213,30 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
 		pending("此集成用例需要独立的临时服务")
 		return
-	var folder := "user://network-identity-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var folder: String = "user://network-identity-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	assert_eq(DirAccess.make_dir_recursive_absolute(folder), OK)
-	var store := SaveStore.new(folder, Callable(Story, "initial_progress"),
+	var store: SaveStore = SaveStore.new(folder, Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	var old_save: Dictionary = Story.initial_progress(0, 2)
 	old_save.monsters = [{"species": 2, "level": 5, "nativeArguments": [2, 5, 0, 0, 0]}]
-	var legacy := MarketRuntime.prepare(old_save, "market-create", {"index": 0, "price": 25},
-		"a".repeat(32), "old_user", "b".repeat(32))
-	assert_true(legacy.ok)
+	var legacy: TransactionPreparation = MarketRuntime.prepare(old_save, "market-create",
+		{"index": 0, "price": 25}, "a".repeat(32), "old_user", "b".repeat(32))
+	assert_eq(legacy.status, TransactionPreparation.Status.PREPARED)
 	assert_eq(store.save(0, legacy.progress), OK)
 	assert_eq(store.save(1, Story.initial_progress(1, 2)), OK)
-	var client := Client.new()
+	var client: Client = Client.new()
 	add_child_autofree(client)
 	client.base_url = OS.get_environment("BM_TEST_SERVICE_URL")
-	var responses := []
+	var responses: Array = []
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload]))
-	var entry := RealIdentityEntry.new()
+	var entry: RealIdentityEntry = RealIdentityEntry.new()
 	autofree(entry)
 	entry._save_store = store
 	entry._service_client = client
 	entry._runtime = Prime.new()
 	var ids: Array[String] = []
-	for slot in 2:
+	for slot: int in 2:
 		entry._begin_service_action({"action": "network-time", "slot": slot})
 		if slot == 0:
 			assert_eq(store.load_slot(0).progress.monsters, old_save.monsters)
@@ -298,15 +298,15 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 			assert_eq(replacement_island.size(), 3)
 			if replacement_island.size() == 3:
 				assert_ne(replacement_island[2].id, ids[0])
-	for slot in 2:
+	for slot: int in 2:
 		assert_eq(store.delete_slot(slot), OK)
 	assert_eq(DirAccess.remove_absolute(folder), OK)
 
 
 func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
-	var store := IdentityStore.new()
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var store: IdentityStore = IdentityStore.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._pending_service_action = {"action": "network-time", "slot": 0}
@@ -327,7 +327,7 @@ func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
 	client.base_url = "https://two.example/api/v1"
 	entry._begin_service_auth()
 	assert_eq(client.requests.back(), first_id)
-	var replacement_id := "01987654321"
+	var replacement_id: String = "01987654321"
 	if first_id != "01123456789":
 		replacement_id = "01123456789"
 	store.slots[0]["networkId"] = replacement_id
@@ -342,9 +342,9 @@ func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
 
 
 func test_old_binding_is_removed_before_connecting() -> void:
-	var store := IdentityStore.new()
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var store: IdentityStore = IdentityStore.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._runtime = Prime.new()
@@ -358,8 +358,8 @@ func test_old_binding_is_removed_before_connecting() -> void:
 
 
 func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
-	var store := IdentityStore.new()
-	var entry := DownloadEntry.new()
+	var store: IdentityStore = IdentityStore.new()
+	var entry: DownloadEntry = DownloadEntry.new()
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	var result: Dictionary = entry._ensure_save_network_id(0)
@@ -370,7 +370,7 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 	downloaded.parameter.moneyBalance = 321
 	downloaded["networkIdentities"] = {"old": "binding"}
 	entry._service_island_id = result.id
-	var other_id := "01987654321"
+	var other_id: String = "01987654321"
 	if result.id != "01123456789":
 		other_id = "01123456789"
 	for supplied_id in [null, other_id, "bad"]:
@@ -385,121 +385,125 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 		assert_false(store.slots[0].has("networkIdentities"))
 	entry._pending_service_action = {"action": "download-save", "slot": 0}
 	entry._on_service_response("download-save", 200, {"save": "invalid"})
+	assert_push_error("服务器存档格式无效")
 	assert_eq(store.slots[0].parameter.moneyBalance, 321)
 	store.slots[0].networkId = other_id
 	downloaded.parameter.moneyBalance = 999
 	entry._pending_service_action = {"action": "download-save", "slot": 0}
 	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
+	assert_push_error("所选存档已更换")
 	assert_eq(store.slots[0].parameter.moneyBalance, 321, "请求期间切换存档不能覆盖新存档")
 	entry.free()
 
 
 func test_auth_rejects_server_id_mismatch() -> void:
-	var store := IdentityStore.new()
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var store: IdentityStore = IdentityStore.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._pending_service_action = {"action": "network-time", "slot": 0}
 	entry._begin_service_auth()
 	entry._on_service_response("save-id", 200,
 		{"token": "wrong", "user": {"island_id": "01123456789"}})
-	assert_eq(entry.auth_error, "identity_mismatch")
+	assert_push_error("服务器账户编号与存档不一致")
+	assert_eq(entry.auth_error, "")
 	assert_eq(client.token, "")
 	assert_eq(entry.actions, 0)
 	client.free()
 	entry.free()
 
 
-func test_expired_session_reconnects_with_the_same_save_id() -> void:
-	var store := IdentityStore.new()
+func test_expired_session_does_not_reconnect_or_resend() -> void:
+	var store: IdentityStore = IdentityStore.new()
 	store.slots[0]["networkId"] = "01255993228"
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._runtime = Prime.new()
 	entry._pending_service_action = {"action": "profile", "slot": 0}
 	client.token = "expired"
 	entry._on_service_response("profile", 401, {"error": "unauthorized"})
-	assert_eq(client.requests, ["01255993228"])
-	entry._on_service_response("save-id", 200,
-		{"token": "renewed", "user": {"island_id": "01255993228"}})
-	assert_eq(client.token, "renewed")
-	assert_eq(entry.actions, 1)
+	assert_push_error("服务操作 profile 认证失败")
+	assert_true(client.requests.is_empty())
+	assert_eq(client.token, "expired")
+	assert_eq(entry.actions, 0)
 	client.free()
 	entry.free()
 
 
 func test_failed_identity_save_does_not_register() -> void:
-	var store := UnwritableStore.new()
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var store: UnwritableStore = UnwritableStore.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._pending_service_action = {"action": "network-time", "slot": 0}
 	entry._begin_service_auth()
-	assert_eq(entry.auth_error, "local_save_error")
+	assert_push_error("无法保存存档编号")
+	assert_eq(entry.auth_error, "")
 	assert_true(client.requests.is_empty())
 	assert_eq(store.save_attempts, 1)
 	client.free()
 	entry.free()
 
 
-func test_legacy_market_reservation_is_restored_before_new_registration() -> void:
-	var store := IdentityStore.new()
+func test_legacy_market_reservation_is_preserved_without_registration() -> void:
+	var store: IdentityStore = IdentityStore.new()
 	var original: Dictionary = store.slots[0]
 	original.monsters = [
 		{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, 0, 0]},
 		{"species": 2, "level": 5, "nativeArguments": [2, 5, 0, 0, 0]},
 		{"species": 3, "level": 5, "nativeArguments": [3, 5, 0, 0, 0]}]
 	original.partyOrder = [0, 2]
-	var prepared := MarketRuntime.prepare(original, "market-create", {"index": 1, "price": 25},
-		"a".repeat(32), "old_user", "b".repeat(32))
-	assert_true(prepared.ok)
+	var prepared: TransactionPreparation = MarketRuntime.prepare(original, "market-create",
+		{"index": 1, "price": 25}, "a".repeat(32), "old_user", "b".repeat(32))
+	assert_eq(prepared.status, TransactionPreparation.Status.PREPARED)
 	prepared.progress["networkId"] = "01255993228"
 	prepared.progress["networkIdentities"] = {"old": "binding"}
 	store.slots[0] = prepared.progress
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._runtime = Prime.new()
-	assert_eq(entry._market_slot_error(0), "", "旧事务不再阻止读取存档")
+	var retained: Dictionary = store.slots[0].duplicate(true)
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	assert_eq(store.slots[0].monsters, original.monsters)
-	assert_eq(store.slots[0].partyOrder, original.partyOrder)
-	assert_false(store.slots[0].has(MarketTransaction.KEY))
-	assert_false(store.slots[0].has("networkIdentities"))
-	assert_eq(store.slots[0].networkId, "01255993228")
-	assert_eq(client.requests.size(), 1)
-	assert_eq(entry._runtime.warning_kind, 1)
+	assert_push_error("待确认的市场交易")
+	assert_eq(store.slots[0], retained)
+	assert_true(client.requests.is_empty())
+	assert_eq(entry._runtime.warning_kind, 0)
 	client.free()
 	entry.free()
 
 
 func test_legacy_unconfirmed_snapshots_and_challenge_are_discarded() -> void:
-	var store := IdentityStore.new()
-	var entry := IdentityEntry.new()
+	var store: IdentityStore = IdentityStore.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	var base: Dictionary = Story.initial_progress(0, 2)
 	base.parameter.moneyBalance = 100
-	var mail := MailRuntime.prepare(base, "mail-send",
+	var mail: TransactionPreparation = MailRuntime.prepare(base, "mail-send",
 		{"recipient_id": "01212345678", "gift": {"kind": "money", "amount": 30}},
 		"a".repeat(32), "old_user", "b".repeat(32))
-	var rewarded := base.duplicate(true)
+	var rewarded: Dictionary = base.duplicate(true)
 	rewarded.inventory["1003"] = 5
-	var island := IslandRuntime.prepare(base, rewarded,
+	var island: TransactionPreparation = IslandRuntime.prepare(base, rewarded,
 		{"id": "b".repeat(32), "service_id": "a".repeat(32), "username": "old_user",
 		"island_id": "01123456789", "map": 97, "day": 10,
 		"item": {"id": 1003, "count": 5}, "added": true})
-	var battle := BattleRuntime.prepare(base, "a".repeat(32), "old_user", "b".repeat(32),
+	var battle: Dictionary = BattleRuntime.prepare(base, "a".repeat(32), "old_user", "b".repeat(32),
 		"opponent", "challenge", 2000000000)
-	for prepared in [mail, island, battle]:
-		assert_true(prepared.ok, str(prepared.get("error", "")))
-		store.slots[0] = prepared.progress
-		var discarded: Dictionary = entry._discard_legacy_network_state(0, prepared.progress)
-		assert_true(discarded.ok)
+	assert_eq(mail.status, TransactionPreparation.Status.PREPARED)
+	assert_eq(island.status, TransactionPreparation.Status.PREPARED)
+	assert_true(battle.ok, str(battle.get("error", "")))
+	var pending_progresses: Array[Dictionary] = [mail.progress, island.progress, battle.progress]
+	for pending_progress: Dictionary in pending_progresses:
+		store.slots[0] = pending_progress
+		var discarded: TransactionSettlement = entry._discard_legacy_network_state(0,
+			pending_progress)
+		assert_eq(discarded.status, TransactionSettlement.Status.SETTLED)
 		assert_false(discarded.progress.has(MailTransaction.KEY))
 		assert_false(discarded.progress.has(IslandTransaction.KEY))
 		assert_false(discarded.progress.has(BattleTransaction.KEY))
@@ -509,32 +513,32 @@ func test_legacy_unconfirmed_snapshots_and_challenge_are_discarded() -> void:
 	entry.free()
 
 
-func test_legacy_discard_save_failure_preserves_transaction() -> void:
-	var store := IdentityStore.new()
+func test_pending_legacy_transaction_never_attempts_discard() -> void:
+	var store: IdentityStore = IdentityStore.new()
 	var original: Dictionary = store.slots[0]
 	original.monsters = [{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, 0, 0]}]
-	var prepared := MarketRuntime.prepare(original, "market-create", {"index": 0, "price": 25},
-		"a".repeat(32), "old_user", "b".repeat(32))
-	assert_true(prepared.ok)
+	var prepared: TransactionPreparation = MarketRuntime.prepare(original, "market-create",
+		{"index": 0, "price": 25}, "a".repeat(32), "old_user", "b".repeat(32))
+	assert_eq(prepared.status, TransactionPreparation.Status.PREPARED)
 	store.slots[0] = prepared.progress
 	store.save_error = ERR_FILE_CANT_WRITE
-	var client := StubAuthClient.new()
-	var entry := IdentityEntry.new()
+	var client: StubAuthClient = StubAuthClient.new()
+	var entry: IdentityEntry = IdentityEntry.new()
 	entry._save_store = store
 	entry._service_client = client
 	entry._runtime = Prime.new()
-	assert_true(entry._market_slot_error(0).contains("无法保存"))
 	entry._begin_service_action({"action": "network-time", "slot": 0})
+	assert_push_error("待确认的市场交易")
 	assert_true(store.slots[0].has(MarketTransaction.KEY))
 	assert_true(client.requests.is_empty())
-	assert_eq(entry.auth_error, "local_save_error")
+	assert_eq(entry.auth_error, "")
 	client.free()
 	entry.free()
 
 
 func test_invalid_request_emits_one_failure() -> void:
 	var client: Node = Client.new()
-	var received := []
+	var received: Array = []
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		received.append([operation, status, payload]))
 	assert_false(client.request_json("probe", HTTPClient.METHOD_GET, "invalid"))
@@ -545,7 +549,7 @@ func test_invalid_request_emits_one_failure() -> void:
 
 
 func test_request_activity_stays_busy_across_chained_responses() -> void:
-	var client := Client.new()
+	var client: Client = Client.new()
 	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child_autofree(client)
 	var activity: Array = []
@@ -568,7 +572,7 @@ func test_request_activity_stays_busy_across_chained_responses() -> void:
 
 
 func test_freeing_client_clears_request_activity() -> void:
-	var client := Client.new()
+	var client: Client = Client.new()
 	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child(client)
 	var activity: Array = []
@@ -578,22 +582,23 @@ func test_freeing_client_clears_request_activity() -> void:
 	assert_eq(activity, [true, false], "客户端释放不能遗留等待框")
 
 
-func test_invalid_save_slot_completes_request() -> void:
+## 槽号无效是调用方编程错误：只原生报错并返回 false，不伪造状态 0 回包。
+func test_invalid_save_slot_reports_natively_without_response() -> void:
 	var client: Node = Client.new()
-	var received := []
+	var received: Array = []
 	client.response_received.connect(func(operation: String, _status: int, _payload: Variant) -> void:
 		received.append(operation))
 	assert_false(client.upload_save(2, {}))
 	assert_push_error("Service save slot must be 0 or 1.")
 	assert_false(client.download_save(-1))
 	assert_push_error("Service save slot must be 0 or 1.")
-	assert_eq(received, ["upload-save", "download-save"])
+	assert_eq(received, [])
 	client.free()
 
 
 func test_synchronous_request_failure_is_not_delivered_twice() -> void:
-	var entry := FixtureEntry.new()
-	var client := FailingRequestClient.new()
+	var entry: FixtureEntry = FixtureEntry.new()
+	var client: FailingRequestClient = FailingRequestClient.new()
 	client.receiver = entry._on_service_response
 	entry._service_client = client
 	entry._pending_service_action = {"action": "network-time"}
@@ -604,8 +609,8 @@ func test_synchronous_request_failure_is_not_delivered_twice() -> void:
 
 
 func test_battle_zone_registers_selected_party_before_loading_records() -> void:
-	var entry := Entry.new()
-	var client := RecordingClient.new()
+	var entry: Entry = Entry.new()
+	var client: RecordingClient = RecordingClient.new()
 	entry._runtime = Prime.new()
 	entry._save_store = BattleTeamStore.new()
 	entry._service_client = client
@@ -629,7 +634,7 @@ func test_battle_zone_registers_selected_party_before_loading_records() -> void:
 
 
 func test_auth_failure_preserves_pending_operation() -> void:
-	var entry := RoutingEntry.new()
+	var entry: RoutingEntry = RoutingEntry.new()
 	entry._pending_service_action = {"action": "market-create"}
 	entry._finish_service_error("credentials_unavailable", "凭据不可用")
 	assert_eq(entry.responses[0][0], "market-create")
@@ -641,36 +646,38 @@ func test_auth_failure_preserves_pending_operation() -> void:
 
 
 func test_island_entry_does_not_upload_unreadable_save() -> void:
-	var entry := FixtureEntry.new()
-	var client := FailingRequestClient.new()
+	var entry: FixtureEntry = FixtureEntry.new()
+	var client: FailingRequestClient = FailingRequestClient.new()
 	entry._service_client = client
 	entry._save_store = UnreadableStore.new()
 	entry._send_island_entry(0)
-	assert_eq(entry.auth_error, "local_save_error")
+	assert_push_error("本地存档无法读取")
+	assert_eq(entry.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
 	entry.free()
 
 
 func test_island_entry_does_not_upload_unsaved_refresh() -> void:
-	var entry := FixtureEntry.new()
-	var client := FailingRequestClient.new()
-	var store := UnwritableStore.new()
+	var entry: FixtureEntry = FixtureEntry.new()
+	var client: FailingRequestClient = FailingRequestClient.new()
+	var store: UnwritableStore = UnwritableStore.new()
 	entry._service_client = client
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._send_island_entry(0)
+	assert_push_error("未知岛每日刷新后写盘失败")
 	assert_eq(store.save_attempts, 1)
-	assert_eq(entry.auth_error, "local_save_error")
+	assert_eq(entry.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
 	entry.free()
 
 
 func test_island_entry_preserves_save_when_item_catalog_is_empty() -> void:
-	var entry := FixtureEntry.new()
-	var client := FailingRequestClient.new()
-	var store := UnwritableStore.new()
+	var entry: FixtureEntry = FixtureEntry.new()
+	var client: FailingRequestClient = FailingRequestClient.new()
+	var store: UnwritableStore = UnwritableStore.new()
 	entry._service_client = client
 	entry._save_store = store
 	entry._runtime = Prime.new()
@@ -678,8 +685,9 @@ func test_island_entry_preserves_save_when_item_catalog_is_empty() -> void:
 	AssetCatalog._gameplay_data = GameplayData.new()
 	entry._send_island_entry(0)
 	AssetCatalog._gameplay_data = previous
+	assert_push_error("未知岛道具数据不可用")
 	assert_eq(store.save_attempts, 0)
-	assert_eq(entry.auth_error, "island_content_error")
+	assert_eq(entry.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
 	entry.free()
@@ -711,7 +719,7 @@ func test_completed_after_timeout_does_not_emit_again() -> void:
 	var received: Array = []
 	client.response_received.connect(func(_operation: String, _status: int, _payload: Variant) -> void:
 		received.append(1))
-	var request := HTTPRequest.new()
+	var request: HTTPRequest = HTTPRequest.new()
 	client.add_child(request)
 	# 没有登记 = 看门狗已经回过（或被取消），迟到的完成回调不能再回一次。
 	client._on_request_completed(HTTPRequest.RESULT_CANT_CONNECT, 0,
@@ -720,14 +728,14 @@ func test_completed_after_timeout_does_not_emit_again() -> void:
 
 
 func test_http_request_timeout_preserves_the_timeout_error() -> void:
-	var client := Client.new()
+	var client: Client = Client.new()
 	add_child_autofree(client)
 	var received: Array = []
 	var activity: Array = []
 	client.response_received.connect(func(_operation: String, _status: int, payload: Variant) -> void:
 		received.append(payload))
 	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
-	var request := HTTPRequest.new()
+	var request: HTTPRequest = HTTPRequest.new()
 	request.timeout = Client.REQUEST_TIMEOUT_SECONDS
 	client.add_child(request)
 	client._requests[request.get_instance_id()] = "mail"
@@ -746,7 +754,7 @@ func test_invalid_success_response_is_not_reported_as_success() -> void:
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		received.append([operation, status, payload]))
 	for body: String in ["{", "[]", "null"]:
-		var request := HTTPRequest.new()
+		var request: HTTPRequest = HTTPRequest.new()
 		client.add_child(request)
 		client._requests[request.get_instance_id()] = "market-prices"
 		client._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200,

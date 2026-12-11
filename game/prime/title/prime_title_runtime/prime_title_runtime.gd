@@ -62,8 +62,8 @@ func set_notice(target: int, notice: Dictionary) -> void:
 	notice_runtime.set_notice(target, notice)
 
 
-func complete_network_request(operation: String, status: int, payload: Variant) -> void:
-	network_runtime.complete_network_request(self, operation, status, payload)
+func complete_network_request(operation: String, status: int, payload: Dictionary) -> Error:
+	return network_runtime.complete_network_request(self, operation, status, payload)
 
 
 func start() -> void:

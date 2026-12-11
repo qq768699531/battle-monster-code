@@ -163,9 +163,9 @@ func test_menu_quest_abandon_commits_live_state_and_allows_npc_reaccept() -> voi
 		add_child_autofree(menu)
 		menu.bind(story.progress.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
 		menu.progress_changed.connect(func(proposed: Dictionary) -> void:
-			var candidate: Variant = MenuProgressChange.new(story.progress, catalog).evaluate(
-				proposed, menu.take_progress_operation())
-			assert_not_null(candidate, "放弃操作必须通过活状态重放")
+			var candidate: Dictionary = {}
+			assert_eq(MenuProgressChange.new(story.progress, catalog).evaluate(
+				proposed, menu.take_progress_operation(), candidate), OK, "放弃操作必须通过活状态重放")
 			story.progress = candidate
 		)
 		assert_true(menu._pages.quest.discard_quest(0))
@@ -188,13 +188,15 @@ func test_quest_abandon_replay_only_removes_selected_slot() -> void:
 	var operation := {"kind": "quest-discard", "quest_id": 0}
 	var proposed: Dictionary = MenuModel.replay_operation(live, null, operation).progress
 	var change := MenuProgressChange.new(live, null)
-	assert_eq(change.evaluate(proposed, operation), proposed, "放弃可通过菜单对账")
+	var candidate: Dictionary = {}
+	assert_eq(change.evaluate(proposed, operation, candidate), OK)
+	assert_eq(candidate, proposed, "放弃可通过菜单对账")
 	var remaining := QuestLog.new(proposed.quests)
 	assert_eq([live, remaining.active_for(29), remaining.slot_of(42), remaining.completed()],
 		[before, 42, QuestLog.SLOT_FIRST_NORMAL, []],
 		"不修改活副本或完成记录，其他任务按原规则压实")
 	proposed.quests.completed.append(0)
-	assert_null(change.evaluate(proposed, operation), "放弃不能夹带任务完成或奖励变更")
+	assert_eq(change.evaluate(proposed, operation, {}), ERR_INVALID_DATA, "放弃不能夹带任务完成或奖励变更")
 
 
 func test_rejected_quest_abandon_keeps_the_task() -> void:

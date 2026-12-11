@@ -8,6 +8,7 @@ const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 
 class FakeStack extends Control:
@@ -18,7 +19,7 @@ class FakeStack extends Control:
 
 
 class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
-	var rejected := false
+	var rejected: bool = false
 	var drained := false
 
 	func _reject_menu_progress() -> void:
@@ -32,9 +33,13 @@ class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime
 class FixtureOperationMenu extends Control:
 	var gameplay_catalog: GameplayData
 	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
+	var rejected: bool = false
 
 	func take_progress_operation() -> Dictionary:
 		return operation
+
+	func reject_progress_change() -> void:
+		rejected = true
 
 
 class FixtureMenu extends "res://game/menu/screen/menu_view/menu_view.gd":
@@ -48,11 +53,17 @@ class FixtureWorld extends RefCounted:
 
 	func load_event(id: int) -> Dictionary:
 		if has_event(id):
-			return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}
+			return {"trigger": {"kind": "ALWAYS", "arguments": [0, 0, 0, 0, 0]},
+				"actions": [], "preserved_data": ""}
 		return {}
 
 	func has_event(id: int) -> bool:
 		return id == 0
+
+
+class MissingWorld extends FixtureWorld:
+	func load_gameplay() -> GameplayData:
+		return null
 
 
 ## NET 页的宿主（`menu_view`）在测试里只留确认时真正用到的接口。
@@ -76,9 +87,9 @@ class FakeHost extends Control:
 	func _item_icon_id(_item_id: int) -> int:
 		return -1
 
-	func buy_network_offer(offer: Dictionary) -> bool:
+	func buy_network_offer(offer: Dictionary) -> Error:
 		bought.append(offer)
-		return true
+		return OK
 
 
 ## 付款阶段尚未接通：整包数量一次入包，金币不动。
@@ -102,9 +113,11 @@ func test_green_purchase_activates_and_survives_reload() -> void:
 	var result := Menu.buy_network_offer(after, offer)
 	assert_true(result.ok and after.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY])
 	assert_false(after.inventory.has("7017"), "绿色补充剂入手直接生效，不占背包")
+	var replayed: Dictionary = {}
 	assert_eq(MenuProgressChange.new(before, AssetCatalog.load_gameplay_catalog()).evaluate(after,
-		{"kind": "network-buy", "item_id": 7017, "count": 1}), after, "真实菜单购买可重放")
-	assert_false(Menu.can_buy_network_offer(after, offer), "生效后不能重复购买")
+		{"kind": "network-buy", "item_id": 7017, "count": 1}, replayed), OK)
+	assert_eq(replayed, after, "真实菜单购买可重放")
+	assert_false(Menu.buy_network_offer(after.duplicate(true), offer).ok, "生效后不能重复购买")
 	assert_eq(store.save(0, after), OK)
 	var story := Story.new(FixtureWorld.new(), store.load_slot(0).progress, StoryBattle)
 	assert_true(story.progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "权益读档后仍有效")
@@ -138,8 +151,37 @@ func test_purchase_preserves_padded_keys_and_stack_capacity() -> void:
 		"超出一格堆叠容量时拒绝")
 	assert_eq(progress.inventory, {"0007000": 20})
 	progress.inventory["7000"] = 1
-	assert_false(Menu.buy_network_offer(progress, {"id": 7000, "quantity": 1}).ok,
-		"数值相同的重复键不能入账")
+	var invalid: Dictionary = Menu.buy_network_offer(progress, {"id": 7000, "quantity": 1})
+	assert_push_error("原物品背包存在重复数值键")
+	assert_true(invalid.is_empty(), "重复数值键是技术错误")
+
+
+func test_purchase_data_error_does_not_show_full_bag_notice() -> void:
+	var host: FakeHost = FakeHost.new()
+	add_child_autofree(host)
+	host.story_progress.inventory = {"0007000": 1, "7000": 1}
+	var screen: Control = NetworkScene.instantiate()
+	host.add_child(screen)
+	screen._confirm()
+	assert_push_error("原物品背包存在重复数值键")
+	assert_eq(host.notice, "")
+	assert_false(screen.get_node("Confirm").visible)
+	assert_true(host.bought.is_empty())
+	var menu: FixtureMenu = FixtureMenu.new()
+	menu.story_progress = host.story_progress.duplicate(true)
+	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_BUG)
+	assert_push_error("原物品背包存在重复数值键")
+	assert_eq(menu.notice, "")
+	menu.free()
+
+
+func test_invalid_offer_and_missing_item_report_technical_errors() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	assert_true(Menu.buy_network_offer(progress, {"id": 7000}).is_empty())
+	assert_push_error("NET 商品数据无效")
+	assert_true(Menu.buy_network_offer(progress, {"id": 7999, "quantity": 1}).is_empty())
+	assert_push_error("原物品目录缺少")
+	assert_true(progress.inventory.is_empty())
 
 
 func test_story_reads_and_deletes_padded_inventory_keys() -> void:
@@ -183,11 +225,12 @@ func test_menu_progress_change_accepts_equipment_and_rejects_unrelated_mutations
 	proposed.monsters[0].nativeArguments[3] = 0
 	proposed.inventory.erase("2000")
 	var change := MenuProgressChange.new(live, AssetCatalog.load_gameplay_catalog())
-	var candidate: Variant = change.evaluate(proposed, {})
+	var candidate: Dictionary = {}
+	assert_eq(change.evaluate(proposed, {}, candidate), OK)
 	assert_eq(candidate, proposed, "装备与背包变更一起生效")
 	assert_eq(live, before, "对账不直接修改活进度")
 	proposed.monsters[0].level = 6
-	assert_null(change.evaluate(proposed, {}), "装备操作不能夹带其他字段变更")
+	assert_eq(change.evaluate(proposed, {}, candidate), ERR_INVALID_DATA, "装备操作不能夹带其他字段变更")
 	assert_eq(live, before, "拒绝时活进度不变")
 
 
@@ -197,7 +240,7 @@ func test_menu_progress_change_rejects_mismatched_replay() -> void:
 	var proposed: Dictionary = Menu.replay_operation(live, null, operation).progress
 	proposed.inventory["7000"] = 2
 	var change := MenuProgressChange.new(live, null)
-	assert_null(change.evaluate(proposed, operation), "提交快照必须与重放结果一致")
+	assert_eq(change.evaluate(proposed, operation, {}), ERR_INVALID_DATA, "提交快照必须与重放结果一致")
 	assert_false(live.inventory.has("7000"))
 
 
@@ -213,18 +256,19 @@ func test_red_supplement_countdown_stays_synced_with_menu_replay() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var used := Menu.use_item(menu.story_progress, catalog, 7018, -1)
 	var change := MenuProgressChange.new(field.story.progress, catalog)
-	var candidate: Variant = change.evaluate(menu.story_progress,
-		{"kind": "use", "item_id": 7018, "member": -1})
-	assert_true(used.consumed and candidate is Dictionary, "红色道具开启窗口并通过宿主对账")
+	var candidate: Dictionary = {}
+	assert_true(used.consumed)
+	assert_eq(change.evaluate(menu.story_progress,
+		{"kind": "use", "item_id": 7018, "member": -1}, candidate), OK)
 	field.story.progress = candidate
 	field._advance_exp_bonus(1.0)
 	assert_eq(menu.story_progress.parameter[Story.EXP_BONUS_KEY],
 		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单副本与活进度共用倒计时结果")
 	var discard := Menu.discard_inventory_item(menu.story_progress, {"id": 7008}, 1)
 	change = MenuProgressChange.new(field.story.progress, catalog)
-	candidate = change.evaluate(menu.story_progress,
-		{"kind": "discard", "item_id": 7008, "count": 1, "category": 0})
-	assert_true(discard.ok and candidate is Dictionary, "计时后其他菜单操作仍能提交")
+	assert_true(discard.ok)
+	assert_eq(change.evaluate(menu.story_progress,
+		{"kind": "discard", "item_id": 7008, "count": 1, "category": 0}, candidate), OK)
 	assert_eq(candidate.parameter[Story.EXP_BONUS_KEY],
 		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单操作不会重置加成")
 	field._advance_exp_bonus(Story.EXP_BONUS_MILLISECONDS / 1000.0)
@@ -265,14 +309,14 @@ func test_screen_reports_rejected_purchase() -> void:
 	var menu := FixtureMenu.new()
 	menu.story_progress = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72]}
 	menu.progress_changed.connect(func(_progress: Dictionary) -> void: menu.reject_progress_change())
-	assert_false(menu.buy_network_offer({"id": 7000, "quantity": 1}),
+	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_SKIP,
 		"宿主拒绝时不显示购买成功")
 	menu.free()
 
 
 func test_rejected_network_purchase_does_not_change_live_progress() -> void:
-	var field := FixtureField.new()
-	var menu := FixtureOperationMenu.new()
+	var field: FixtureField = FixtureField.new()
+	var menu: FixtureOperationMenu = FixtureOperationMenu.new()
 	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
 	field.menu_view = menu
 	field.menu_open = true
@@ -284,6 +328,57 @@ func test_rejected_network_purchase_does_not_change_live_progress() -> void:
 	assert_true(field.rejected, "不稳定状态拒绝购买")
 	assert_eq(field.story.progress, before, "拒绝前不修改活存档")
 	assert_true(field.story.take_effects().is_empty(), "拒绝前不产生入手效果")
+	field.story.dispose()
+	field.free()
+	menu.free()
+
+
+func test_network_replay_technical_error_does_not_show_rejection() -> void:
+	var field: FixtureField = FixtureField.new()
+	var menu: FixtureOperationMenu = FixtureOperationMenu.new()
+	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
+	menu.operation.item_id = 7999
+	field.menu_view = menu
+	field.menu_open = true
+	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	var before: Dictionary = field.story.progress.duplicate(true)
+	field._menu_progress_changed(before)
+	assert_push_error("原物品目录缺少")
+	assert_true(menu.rejected)
+	assert_false(field.rejected)
+	assert_eq(field.story.progress, before)
+	field.story.dispose()
+	field.free()
+	menu.free()
+
+
+func test_random_item_replay_stops_on_technical_error() -> void:
+	var live: Dictionary = Story.initial_progress(0, 2)
+	live.inventory = {"7013": 1, "4155": 1, "04155": 1}
+	var before: Dictionary = live.duplicate(true)
+	var change: RefCounted = MenuProgressChange.new(live, AssetCatalog.load_gameplay_catalog())
+	var candidate: Dictionary = {}
+	assert_eq(change.evaluate(live, {"kind": "use", "item_id": 7013,
+		"member": -1, "seed": 0}, candidate), ERR_BUG)
+	assert_push_error("原物品背包存在重复数值键")
+	assert_true(candidate.is_empty())
+	assert_eq(live, before)
+
+
+func test_story_purchase_technical_error_does_not_show_rejection() -> void:
+	var field: FixtureField = FixtureField.new()
+	var menu: FixtureOperationMenu = FixtureOperationMenu.new()
+	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
+	field.menu_view = menu
+	field.menu_open = true
+	field.story = Story.new(MissingWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	var before: Dictionary = field.story.progress.duplicate(true)
+	var replay: Dictionary = Menu.replay_operation(before, menu.gameplay_catalog, menu.operation)
+	field._menu_progress_changed(replay.progress)
+	assert_push_error("原资源缺失: load_gameplay")
+	assert_true(menu.rejected)
+	assert_false(field.rejected)
+	assert_eq(field.story.progress, before)
 	field.story.dispose()
 	field.free()
 	menu.free()

@@ -7,9 +7,6 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 需要等外部完成的指令不在这里计时：用 `_story._events._gate()／_schedule()` 挂起，
 ## 由表现层的 `complete_*()` 回来推进（见 `story_events.gd`）。
 
-const STORY_PERFORMANCE_BINDINGS: Resource = preload(
-	"res://game/field/runtime/story_performance_host/story_performance_bindings.tres")
-
 var _story
 
 func _init(story: Object) -> void:
@@ -58,7 +55,7 @@ func _instruction(opcode: int, p: Array) -> bool:
 		Op.ADD_MONSTER: return _op_add_monster(p)
 		Op.MASTERY_SELECT: return _op_mastery_select(p)
 		Op.BATTLE: return _op_battle(p)
-		Op.JUMP_AND_SAVE: return _op_jump_and_save(p)
+		Op.CHOOSE_AND_SAVE: return _op_jump_and_save(p)
 		_:
 			push_error("原指令 %d 尚未实现；没有跳过或发放替代奖励" % opcode)
 			return false
@@ -168,6 +165,7 @@ func _op_narration(p: Array) -> bool:
 ## Evt_eftRESET 只在 (+46 − 1) <= 1 时解锁），所以按「无滤镜」静默处理。
 func _op_map_filter(p: Array) -> bool:
 	_story._map_filter = p[0]
+	_story._map_state._reset_map_effect()
 	var filter_mode: int = MapFilter.NONE
 	if p[0] in [MapFilter.GRAY, MapFilter.DARK]:
 		filter_mode = p[0]
@@ -192,21 +190,13 @@ func _op_place_actor(p: Array) -> bool:
 	if p[0] > 1:
 		id = p[0]
 	var actor: Dictionary = _story._actor_pool._actor(id)
-	var binding := _scene_binding(Op.PLACE_ACTOR, id, actor, destination)
-	if bool(binding.get("deferred", false)):
-		return true
-	if bool(binding.get("invalid", false)):
-		return false
 	_cancel_actor_motion(id)
-	var point: Dictionary = destination
-	if not binding.is_empty():
-		point = binding["source_position"]
 	if actor.is_empty():
-		actor = _new_actor(id, point["x"], point["y"])
+		actor = _new_actor(id, destination["x"], destination["y"])
 		s["actors"].append(actor)
 	if p[1] != 0:
-		actor["x"] = point["x"]
-		actor["y"] = point["y"]
+		actor["x"] = destination["x"]
+		actor["y"] = destination["y"]
 	# 方向表只有 4 项；越界时原生两次 objDIRECT(0)，direction_flags 与 code 都清零。
 	var facing: int = 0
 	var facing_code: int = 0
@@ -220,8 +210,6 @@ func _op_place_actor(p: Array) -> bool:
 	if id == 0:
 		s["player"] = {"x": floori(float(actor["x"])), "y": floori(float(actor["y"]))}
 	_story._actor_pool._actors()
-	if not binding.is_empty():
-		_start_actor_motion(actor, destination, false, binding)
 	return true
 
 
@@ -239,26 +227,14 @@ func _op_move_actor(p: Array) -> bool:
 	var actor: Dictionary = _story._actor_pool._actor(p[0])
 	if actor.is_empty():
 		return true
-	var scene_segment := _scene_binding(Op.MOVE_ACTOR, int(actor.id), actor, point)
-	if bool(scene_segment.get("invalid", false)):
+	if int(p[2]) > CameraMode.PAN_FAST:
+		push_error("剧情演员跟随镜头模式 %d 尚未接通。" % int(p[2]))
 		return false
 	# 原生 `Object_objARRIVE` 只写对象自己的 start/dest 四个字段，一个对象同时只有
 	# 一个移动目标：后一条记录直接覆盖前一条。先取消同一演员的未完成移动，否则
 	# 两段目的地会同时生效、把演员拉在原地（`_motions` 永远清不掉）。
 	_cancel_actor_motion(int(actor.id))
-	if not scene_segment.is_empty():
-		_start_actor_motion(actor, point, p[2] > 0, scene_segment)
-		return true
-	var id: int = _story._emit("move", {
-		"actor": actor,
-		"destination": point,
-		"follow": p[2] > 0,
-	})
-	_story._motions[id] = {
-		"actor": actor,
-		"destination": point,
-		"follow": p[2] > 0,
-	}
+	_start_actor_motion(actor, point, p[2] > 0, {"camera_mode": p[2]})
 	return true
 
 
@@ -269,92 +245,23 @@ func _cancel_actor_motion(actor_id: int) -> void:
 			_story._events.cancel_move(motion_id)
 
 
-func _scene_binding(opcode: int, actor_id: int, actor: Dictionary,
-		destination: Dictionary) -> Dictionary:
-	var binding: Dictionary = STORY_PERFORMANCE_BINDINGS.call(
-		"find_binding",
-		int(_story.progress.get("mapId", -1)),
-		int(_story.progress.get("eventId", -1)),
-		int(_story.progress.get("cursor", -1)),
-		opcode,
-		actor_id,
-	)
-	if binding.is_empty():
-		return {}
-	var source_actor := actor
-	var source_actor_id := int(binding.get("source_actor_id", -1))
-	if source_actor_id >= 0:
-		source_actor = _story._actor_pool._actor(source_actor_id)
-	var source_tile: Variant = binding.get("source_tile", Vector2i(-1, -1))
-	var destination_tile: Variant = binding.get("destination_tile", Vector2i(-1, -1))
-	var source_matches := not source_actor.is_empty() and _matches_scene_tile(source_actor, source_tile)
-	var destination_matches := _matches_scene_tile(destination, destination_tile)
-	if not source_matches and destination_matches and \
-			bool(binding.get("wait_for_source_arrival", false)):
-		var source_motion_id := _source_arrival_motion_id(source_actor_id, source_tile)
-		if source_motion_id != -1:
-			_story._events._gate("motion", source_motion_id, 0)
-			return {"deferred": true}
-	if not source_matches or not destination_matches:
-		var actual_source := Vector2(
-			float(source_actor.get("x", -1.0)), float(source_actor.get("y", -1.0)))
-		var actual_destination := Vector2(
-			float(destination.get("x", -1.0)), float(destination.get("y", -1.0)))
-		var detail := "剧情场景时间轴与演员起终点不匹配（map=%d event=%d cursor=%d actor=%d " \
-			+ "source=%s expected=%s destination=%s expected=%s）"
-		push_error(detail % [
-				int(_story.progress.get("mapId", -1)),
-				int(_story.progress.get("eventId", -1)),
-				int(_story.progress.get("cursor", -1)),
-				actor_id,
-				str(actual_source),
-				str(source_tile),
-				str(actual_destination),
-				str(destination_tile),
-			])
-		return {"invalid": true}
-	binding["source_position"] = {
-		"x": float(source_actor["x"]),
-		"y": float(source_actor["y"]),
-	}
-	return binding
-
-
-func _source_arrival_motion_id(actor_id: int, tile: Variant) -> int:
-	for motion_id: int in _story._motions.keys():
-		var motion: Dictionary = _story._motions[motion_id]
-		var actor: Dictionary = motion.get("actor", {})
-		var destination: Dictionary = motion.get("destination", {})
-		if int(actor.get("id", -1)) == actor_id and \
-				_matches_scene_tile(destination, tile):
-			return motion_id
-	return -1
-
-
-func _matches_scene_tile(position: Dictionary, tile: Variant) -> bool:
-	if not tile is Vector2i:
-		return false
-	return is_equal_approx(float(position.get("x", -1.0)), float(tile.x)) and \
-		is_equal_approx(float(position.get("y", -1.0)), float(tile.y))
-
-
 func _start_actor_motion(actor: Dictionary, destination: Dictionary, follow: bool,
-		binding: Dictionary) -> void:
+		options: Dictionary) -> void:
 	var effect := {
 		"actor": actor,
 		"destination": destination,
 		"follow": follow,
 	}
-	if binding.has("speed_pixels_per_second"):
-		effect["speed_pixels_per_second"] = binding["speed_pixels_per_second"]
+	if options.has("speed_pixels_per_second"):
+		effect["speed_pixels_per_second"] = options["speed_pixels_per_second"]
+	if options.has("camera_mode"):
+		effect["camera_mode"] = options["camera_mode"]
 	var id: int = _story._emit("move", effect)
 	_story._motions[id] = {
 		"actor": actor,
 		"destination": destination,
 		"follow": follow,
 	}
-	if bool(binding.get("wait_for_arrival", false)):
-		_story._events._gate("motion", id, int(binding.get("consumed_records", 1)))
 
 
 ## 0x0A `Op.ACTOR_ANIMATION`：播剧情动作（`100 + p[1]`）并写入末帧结束模式。
@@ -386,6 +293,7 @@ func _op_reload_map(_p: Array) -> bool:
 ## 0x0C `Op.CLEAR_ACTORS`：清掉除主角外的演员，并通知表现层移除跟随精灵。
 func _op_clear_actors(_p: Array) -> bool:
 	var s: Dictionary = _story.progress
+	_story._actor_pool.cancel_non_player_motions()
 	s["actors"] = s["actors"].filter(func(a: Dictionary) -> bool: return a["id"] == 0)
 	_story._actor_pool._actors()
 	# 原生 `Evt_stdPROC:292-293`：opcode 0xC 连跟随对象一起 `Map_summonREMOVE/FREE`，
@@ -394,11 +302,10 @@ func _op_clear_actors(_p: Array) -> bool:
 	return true
 
 
-## 0x0D `Op.WARP_ENABLE`：开／关该图的传送点（`warpEnabled[地图号]`）。
+## 开／关传送点只更新状态；门的画面由后续刷新指令接管。
 func _op_warp_enable(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	s["warpEnabled"][str(p[0])] = (p[1] & 255) == 1
-	_story._emit("warp-enabled")
 	return true
 
 
@@ -472,15 +379,15 @@ func _op_wait_animations(_p: Array) -> bool:
 
 ## 0x11 `Op.ADD_ITEM`：入包（数量取 `p[1]`）。
 func _op_add_item(p: Array) -> bool:
-	return _story._inventory._add_inventory_item(p[0], p[1])
+	return _story._inventory._add_inventory_item(p[0], p[1], true)
 
 
-## 0x12 `Op.REMOVE_ITEM`：扣道具（数量取 `p[1]`）。
+## 剧情交付按固定上限扣除，记录中的第二参数不决定扣除量。
 func _op_remove_item(p: Array) -> bool:
-	return _story._inventory._delete_inventory_item(p[0], p[1])
+	return _story._inventory._delete_inventory_item(p[0], STORY_ITEM_REMOVAL_LIMIT)
 
 
-## 0x13 `Op.CAMERA`：设置镜头目标与模式；模式 2–4 挂起等镜头收敛。
+## 定点镜头模式 2／3 等待到位；未被剧情使用的模式 4 尚未接通。
 ## `Evt_stdPROC` case 0x13 → `Evt_camSET(x, y, 0, p[1])`：`p[0]` 是
 ## `瓦片 x * 100 + 瓦片 y`，`p[1]` 是 `CameraMode` 的模式号（不是帧数）。
 func _op_camera(p: Array) -> bool:
@@ -489,6 +396,9 @@ func _op_camera(p: Array) -> bool:
 	if camera_mode > CameraMode.HALF_CONVERGE:
 		# 原生 `Map_posFOCUS` 只认 1–4，其余取值两支都不置 `+32`，事件永远停在这一条。
 		push_error("原指令 %d 的镜头模式 %d 在原版里永不释放" % [Op.CAMERA, camera_mode])
+		return false
+	if camera_mode == CameraMode.HALF_CONVERGE:
+		push_error("剧情定点镜头模式 %d 尚未接通。" % camera_mode)
 		return false
 	if camera_mode <= CameraMode.FOLLOW:
 		s["camera"] = null
@@ -500,9 +410,9 @@ func _op_camera(p: Array) -> bool:
 		var position: Variant = s["camera"]
 		if position == null:
 			position = s["player"]
-		_story._emit("focus", {"position": position})
+		_story._emit("focus", {"position": position, "mode": camera_mode})
 	else:
-		# 模式 2／3／4 只写 `+10`／`+14`／`+26`，`+32` 留给逐帧回调；
+		# 模式 2／3 只写 `+10`／`+14`／`+26`，`+32` 留给到位回调；
 		# 收敛判定要用视口与地图尺寸，只有 field 侧知道，所以由它回调 `complete_camera`。
 		_story._events._gate("camera", _story._emit("camera-pan",
 			{"position": s["camera"], "mode": camera_mode}))
@@ -532,6 +442,7 @@ func _op_dialogue(p: Array) -> bool:
 func _op_set_quest(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	s["quest"] = p[0]
+	_story.quest_progress = 0
 	# 原生 `Evt_stdPROC@0x7EC3C:459-462`（case 0x15）：`Evt_stdQUEST(p)` 与
 	# `ParamData.current_quest_progress = 0` 之后推 `Evt_msgSET(current_quest_text_resource, -1, 0)`，
 	# 也就是 `Game_infoInit(0x94, "#C5"+任务标题+"(接受)")`（`Evt_msgSET@0x7CFC8:14-32`）。
@@ -568,13 +479,18 @@ func _op_music(p: Array) -> bool:
 	return true
 
 
-## 0x19 `Op.REFRESH`：通知表现层重画一次。
+## 刷新请求携带当时的地图物件和开关快照，避免后续记录覆盖排队中的刷新。
 func _op_refresh(_p: Array) -> bool:
-	_story._emit("changed")
+	_story._emit("portals-refresh", {
+		"info": _story.map.info,
+		"objects": _story._map_state.event_map_objects(),
+		"state": {"map_id": int(_story.progress["mapId"]),
+			"warps": _story.progress.get("warpEnabled", {})},
+	})
 	return true
 
 
-## `Evt_stdPROC` case 0x1A 只增删事件物件表，换图时 `Map_objCREATE` 才读取该表。
+## 事件物件先更新记录，换图或传送门刷新时才由表现层读取。
 func _op_event_objects(p: Array) -> bool:
 	if not _story._map_state._event_object_update(p):
 		return false
@@ -633,16 +549,26 @@ func _op_init_parameters(p: Array) -> bool:
 func _op_add_monster(p: Array) -> bool:
 	var s: Dictionary = _story.progress
 	var catalog: GameplayData = _story._gameplay()
-	if catalog == null or catalog.monster(int(p[0])) == null:
+	if catalog == null:
+		return false
+	if catalog.monster(int(p[0])) == null:
 		push_error("缺少原物种 %d" % p[0])
 		return false
-	if s["monsters"].size() >= SaveData.monster_capacity(s):
-		push_error("原怪物背包已满")
+	if not s.get("monsters") is Array:
+		push_error("存档缺少有效的精灵列表")
 		return false
+	var capacity: int = SaveData.monster_capacity(s)
+	if capacity <= 0:
+		return false
+	# 先构造个体再尝试入包：满包也会消耗这次性格随机数。
+	var nickname: int = MonsterTraits.roll_nickname(_story._roll)
+	if s["monsters"].size() >= capacity:
+		push_warning("剧情赠送精灵失败：怪物背包已满（物种 %d）" % p[0])
+		return true
 	# 同一支 `Ball_stdSet`：`feel_value` 与 `brain_current` 都传 0、`food_value` 写死 100、
 	# `brain_limit` 写死 99（`Evt_stdPROC` 的 0x1F 分支）。
 	if not _story._party._add_monster(catalog, {"species": p[0], "level": p[1],
-		"nativeArguments": p.duplicate(), "nickname": MonsterTraits.roll_nickname(_story._roll), "experience": 0,
+		"nativeArguments": p.duplicate(), "nickname": nickname, "experience": 0,
 		"feel": 0, "food": MonsterState.FOOD_MAX,
 		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT}):
 		return false
@@ -667,14 +593,8 @@ func _op_battle(p: Array) -> bool:
 	return _story._battle._start_battle(p[0])
 
 
-## 0x22 `Op.JUMP_AND_SAVE`：跳事件并立即存档。
-## Heroine_Select 之后 Evt_stdINIT(选中 ? p[1] : p[0]) 并立即存档。
-## 本移植没有 heroine 数据，按「未选择」走 p[0]，不伪造 p[1] 分支。
 func _op_jump_and_save(p: Array) -> bool:
-	if not _story._events._jump_event(p[0]):
-		return false
-	var snapshot: Dictionary = _story.progress.duplicate(true)
-	for actor: Dictionary in snapshot.actors:
-		actor.erase("wild")
-	_story._emit("save", {"progress": snapshot})
+	var effect_id: int = _story._emit("story-choice", {})
+	_story._events._gate("story-choice", effect_id)
+	_story._pending["targets"] = [p[0], p[1]]
 	return true

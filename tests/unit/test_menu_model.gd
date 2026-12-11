@@ -34,7 +34,7 @@ func _run() -> void:
 			{"nativeArguments": [49, 16, 0, -1, 0]},
 			{"nativeArguments": [49, 15, 0, -1, 0]}]}
 	var admission_catalog := Fixtures.data({"monsters": [{"id": 49, "attribute_entry": 5}]})
-	assert_true(Menu.join_party(admission, admission_catalog, 3).ok
+	assert_true(Menu.join_party(admission, admission_catalog, 3) == Menu.PartyChange.CHANGED
 		and admission.partyOrder == [0, 3]
 		and Menu.party_points(admission, admission_catalog, admission.partyOrder) == 18,
 		"party admission appends an owned ball within the native point limit")
@@ -44,8 +44,8 @@ func _run() -> void:
 		"initial and top guild ranks select their respective titles")
 	var capped := {"parameter": {"level": 10}, "guildCode": Story.GUILD_CODE_MAX,
 		"partyOrder": [], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}]}
-	assert_true(Menu.join_party(capped, admission_catalog, 0).get("message") == \
-			Msg.Id.PARTY_POINTS_SHORT and capped.partyOrder == [],
+	assert_true(Menu.join_party(capped, admission_catalog, 0) == \
+			Menu.PartyChange.POINTS_SHORT and capped.partyOrder == [],
 		"party admission rejects a member above the guild grade's point cap")
 	assert_true(Menu.item_actions({"id": 1001, "type": 1, "index": 1}) ==
 			[Menu.ITEM_ACTION_USE, Menu.ITEM_ACTION_DISCARD]
@@ -472,6 +472,17 @@ func _run() -> void:
 		and Menu.item_use_supported({"id": 7017, "type": 7, "index": 17})
 		and not Menu.item_use_supported({"id": 7019, "type": 7, "index": 19}),
 		"supports() admits every native use branch; 19 has no 使用 action")
+
+func test_random_book_reports_invalid_inventory_as_technical_error() -> void:
+	var progress: Dictionary = {"monsters": [], "partyOrder": [],
+		"inventory": {"7013": 1, "4155": 1, "04155": 1},
+		"parameter": {"level": 7}, "monsterCapacity": 20,
+		"itemCapacity": [72, 72, 72, 72, 72, 72]}
+	var result: Dictionary = Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 7013, -1, 0)
+	assert_push_error("原物品背包存在重复数值键")
+	assert_true(result.get("status") == Story.RewardGrant.ItemStatus.ERROR, str(result))
+	assert_eq(progress.inventory["7013"], 1)
+
 
 func test_legacy_suite() -> void:
 	_run()

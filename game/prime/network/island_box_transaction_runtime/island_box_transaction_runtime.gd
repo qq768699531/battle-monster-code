@@ -7,48 +7,51 @@ const Market = preload("res://game/save/market_transaction/market_transaction.gd
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
-static func prepare(progress: Dictionary, rewarded: Dictionary, details: Dictionary) -> Dictionary:
-	var slot := int(progress.get("slot", -1))
+## 准备只写本地待确认快照；存档已有事务或快照无效都是技术错误（宿主应在之前拦截），本流程无业务拒绝。
+static func prepare(progress: Dictionary, rewarded: Dictionary,
+		details: Dictionary) -> TransactionPreparation:
+	var slot: int = int(progress.get("slot", -1))
 	if progress.has(Transaction.KEY) or progress.has(Market.KEY) or \
 			not Story.validate_progress(progress, slot) or \
 			not Story.validate_progress(rewarded, slot):
-		return {"ok": false, "error": "存档无效或已有待确认交易。"}
-	var pending := details.duplicate(true)
+		return TransactionPreparation.technical_error("存档无效或已有待确认交易。")
+	var pending: Dictionary = details.duplicate(true)
 	pending["version"] = Transaction.VERSION
 	pending["reward_progress"] = rewarded.duplicate(true)
-	var next := progress.duplicate(true)
+	var next: Dictionary = progress.duplicate(true)
 	next[Transaction.KEY] = pending
 	if not Story.validate_progress(next, slot):
-		return {"ok": false, "error": "未知岛宝箱事务参数无效。"}
-	return {"ok": true, "progress": next}
+		return TransactionPreparation.technical_error("未知岛宝箱事务参数无效。")
+	return TransactionPreparation.prepared(next)
 
 
-static func settle(progress: Dictionary, status: int, receipt: Variant,
-		resources: Object = null) -> Dictionary:
-	var slot := int(progress.get("slot", -1))
-	if not Story.validate_progress(progress, slot):
-		return {"ok": false, "error": "未知岛宝箱事务存档无效。"}
-	var pending: Variant = progress.get(Transaction.KEY)
+## 回执结算：回执、资源或预检快照不符均为技术错误；本流程没有业务拒绝分支（4xx 回执由服务端判定后照常结算）。
+static func settle(progress: Dictionary, status: int, receipt: Dictionary,
+		resources: Object = null) -> TransactionSettlement:
+	var slot: int = int(progress.get("slot", -1))
+	if not Story.validate_progress(progress, slot) or not progress.get(Transaction.KEY) is Dictionary:
+		return TransactionSettlement.technical_error("未知岛宝箱事务存档无效。")
+	var pending: Dictionary = progress[Transaction.KEY]
 	if not Transaction.valid(pending) or not Transaction.receipt_matches(pending, status, receipt):
-		return {"ok": false, "error": "未知岛宝箱回执无法确认，存档未更改。"}
+		return TransactionSettlement.technical_error("未知岛宝箱回执无法确认，存档未更改。")
 	var next: Dictionary
 	if status == 200:
 		next = pending.reward_progress.duplicate(true)
 	else:
 		next = progress.duplicate(true)
-	var gain_effects: Array = []
+	var gain_effects: Array[Dictionary] = []
 	if status == 200 and pending.get("deferred_grant", false):
 		if resources == null:
-			return {"ok": false, "error": "无法读取宝箱奖励所需的游戏资源。"}
-		var current := progress.duplicate(true)
+			return TransactionSettlement.technical_error("无法读取宝箱奖励所需的游戏资源。")
+		var current: Dictionary = progress.duplicate(true)
 		current.erase(Transaction.KEY)
-		var story := Story.new(resources, current, StoryBattle)
+		var story: Story = Story.new(resources, current, StoryBattle)
 		story.notice_sink = Callable(story, "_emit")
 		var granted: Dictionary = story.apply_box_drop(pending.map, pending.item)
 		if not granted.get("ok", false) or granted.get("added") != pending.added or \
 				story.progress != pending.reward_progress:
 			story.dispose()
-			return {"ok": false, "error": "宝箱奖励与预检结果不一致。"}
+			return TransactionSettlement.technical_error("宝箱奖励与预检结果不一致。")
 		for effect: Dictionary in story.take_effects():
 			if effect.kind in ["item-obtained", "monster-obtained", "quest-progress"]:
 				gain_effects.append(effect)
@@ -58,6 +61,6 @@ static func settle(progress: Dictionary, status: int, receipt: Variant,
 		gain_effects.append({"itemId": pending.item.id, "count": pending.item.count})
 	next.erase(Transaction.KEY)
 	if not Story.validate_progress(next, slot):
-		return {"ok": false, "error": "未知岛宝箱结算结果无效。"}
-	return {"ok": true, "progress": next, "result": receipt.result, "status": status,
-		"gain_effects": gain_effects}
+		return TransactionSettlement.technical_error("未知岛宝箱结算结果无效。")
+	var result: Dictionary = receipt.result
+	return TransactionSettlement.settled(next, result, status, gain_effects)

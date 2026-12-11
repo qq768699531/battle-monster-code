@@ -28,11 +28,7 @@ func _trigger(opcode: int, p: Array) -> bool:
 		Trigger.ITEM_COUNT: return _item_condition(p)
 		# 4：玩家在同图的可交互对象上按下确定（Event_stdSET(4, 定义号) 的锁存）。
 		Trigger.INTERACT_LATCH: return _story._trigger_latch
-		Trigger.RECT:
-			return _story.progress["mapId"] == p[0] and _story.progress["player"]["x"] >= int(p[1] / 100) and \
-				_story.progress["player"]["y"] >= p[1] % 100 and \
-				_story.progress["player"]["x"] < int(p[1] / 100) + int(p[2] / 100) and \
-				_story.progress["player"]["y"] < p[1] % 100 + p[2] % 100
+		Trigger.RECT: return _point_in_trigger_rect(p)
 		# 6：在区域里做过动作（动画 3／4）并已停下。
 		Trigger.AREA_ACTION: return _area_action_trigger(p)
 		Trigger.BATTLE_RETURNED, Trigger.BATTLE_RETURNED_ALT: return _story._battle_returned
@@ -53,6 +49,7 @@ func _monster_present() -> bool:
 func _item_condition(p: Array) -> bool:
 	var required: int = p[1]
 	var count := _item_count(p[0])
+	_story.quest_progress = count
 	if count < required:
 		return false
 	_story.quest_progress = required
@@ -65,6 +62,20 @@ func _item_count(item_id: int) -> int:
 		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			return int(inventory[key])
 	return 0
+
+
+## 区域触发使用主角脚点，而不是只在跨格时更新的存档坐标。
+func _point_in_trigger_rect(p: Array) -> bool:
+	if _story.progress["mapId"] != p[0]:
+		return false
+	var hero: Dictionary = _story._actor_pool._actor(0)
+	if hero.is_empty():
+		return false
+	var x: float = float(hero["x"]) + 0.5
+	var y: float = float(hero["y"]) + 0.5
+	var left: int = int(p[1] / 100)
+	var top: int = p[1] % 100
+	return x >= left and y >= top and x < left + int(p[2] / 100) and y < top + p[2] % 100
 
 
 ## `Evt_stdIsPROC` 的 case 6：英雄脚点 24×24 与区域矩形相交，
@@ -99,27 +110,32 @@ func _hero_in_area(p: Array) -> bool:
 		hero_y + 12.0 < area_y or hero_y - 12.0 > area_y + area_h)
 
 
-## 当前事件正停在触发 6（区域调查）且区域包含主角时返回 true：
-## 这类交互的奖励由原版事件脚本给出（如 `evt0016.qst`／`evt0019.qst`），
-## 通用采集兜底要让位，避免同一次动作发两份奖励。
-func pending_area_action() -> bool:
-	if _story._disposed or _story._step_index_idle or int(_story.progress["cursor"]) != 0 or false:
-		return false
-	var records: Array = _records(int(_story.progress["eventId"]))
-	if records.is_empty():
-		return false
-	var trigger: Dictionary = records[0]
-	if int(trigger.get("opcode", -1)) != Trigger.AREA_ACTION or not trigger.get("params") is Array:
-		return false
-	return _hero_in_area(trigger["params"])
-
-
 func _records(id: int) -> Array:
 	var event: Dictionary = _story._load("load_event", id)
-	if not event.get("records") is Array or event["records"].is_empty():
-		push_error("原事件记录缺失")
+	if not event.get("trigger") is Dictionary or not event.get("actions") is Array:
+		push_error("剧情事件缺少触发条件或动作")
 		return []
-	return event["records"]
+	var trigger: Dictionary = _decode_step(event["trigger"], Trigger)
+	if trigger.is_empty():
+		return []
+	var records: Array = [trigger]
+	for index: int in event["actions"].size():
+		if not event["actions"][index] is Dictionary:
+			push_error("剧情事件包含不支持或损坏的步骤")
+			return []
+		var step: Dictionary = _decode_step(event["actions"][index], Op)
+		if step.is_empty():
+			return []
+		records.append(step)
+	return records
+
+
+func _decode_step(value: Dictionary, kinds: Dictionary) -> Dictionary:
+	if not value.get("kind") is String or \
+			not kinds.has(value["kind"]) or not _integer_array(value.get("arguments"), 5):
+		push_error("剧情事件包含不支持或损坏的步骤")
+		return {}
+	return {"kind": kinds[value["kind"]], "arguments": value["arguments"]}
 
 
 func _next_event() -> bool:
@@ -139,7 +155,7 @@ func _next_event() -> bool:
 	_story._map_state._reset_map_effect()
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._emit("cover", {"enabled": false})
-	if next[0]["opcode"] != Op.NONE:
+	if next[0]["kind"] != Trigger.ALWAYS:
 		_story._set_event_music_track(MUSIC_TRACK_CLEARED)
 	else:
 		# 新事件停在触发器上（`step_index = 0`）：曲目回本图默认曲，事件曲字段留着不动。
@@ -189,8 +205,8 @@ func _jump_event(id: int) -> bool:
 	var records := _records(id)
 	if records.is_empty():
 		return false
-	if not records[0] is Dictionary or not records[0].get("opcode") is int or \
-			not _integer_array(records[0].get("params"), 5):
+	if not records[0] is Dictionary or not records[0].get("kind") is int or \
+			not _integer_array(records[0].get("arguments"), 5):
 		push_error("原跳转事件触发器构造输入损坏")
 		return false
 	_story._step_index_idle = false
@@ -205,7 +221,7 @@ func _jump_event(id: int) -> bool:
 	_story._emit("cover", {"enabled": false})
 	_story._emit("shake", {"x": 0, "y": 0})
 	_story._emit("fade", {"color": 0, "alpha": 0.0})
-	if records[0]["opcode"] != Op.NONE:
+	if records[0]["kind"] != Trigger.ALWAYS:
 		_story._set_event_music_track(MUSIC_TRACK_CLEARED)
 	else:
 		# 跳转目标停在触发器上（`step_index = 0`）：曲目回本图默认曲。
@@ -215,7 +231,7 @@ func _jump_event(id: int) -> bool:
 
 
 func pump() -> void:
-	if _story.running or _story.paused or _story._disposed or not _story._initialized or false or \
+	if _story.running or _story.paused or _story._disposed or not _story._initialized or \
 			_story._step_index_idle:
 		return
 	if not _story._pending.is_empty():
@@ -237,14 +253,14 @@ func pump() -> void:
 				break
 			continue
 		var record: Dictionary = records[_story.progress["cursor"]]
-		if not record.get("opcode") is int or not _integer_array(record.get("params"), 5):
+		if not record.get("kind") is int or not _integer_array(record.get("arguments"), 5):
 			push_error("原事件构造输入损坏")
 			break
-		var opcode: int = record["opcode"]
+		var opcode: int = record["kind"]
 		_story._opcode = opcode
 		_story.message = "evt%d #%d opcode %d" % [_story.progress["eventId"], _story.progress["cursor"], opcode]
 		if _story.progress["cursor"] == 0:
-			if not _trigger(opcode, record["params"]):
+			if not _trigger(opcode, record["arguments"]):
 				_story.message += " · 等待原触发条件"
 				break
 			# 原生 `Evt_stdPROC` 在 `Evt_stdSTYLE` 之后立刻把「已打回来」标志清 0：
@@ -254,11 +270,12 @@ func pump() -> void:
 		else:
 			var event_id: int = _story.progress["eventId"]
 			var cursor: int = _story.progress["cursor"]
-			if not _story._instructions._instruction(opcode, record["params"]):
+			if not _story._instructions._instruction(opcode, record["arguments"]):
+				push_error("剧情指令执行失败：事件 %d、步骤 %d" % [event_id, cursor])
 				break
-			if not _story._pending.is_empty() or false:
+			if not _story._pending.is_empty():
 				break
-			if opcode not in [Op.JUMP, Op.BATTLE, Op.JUMP_AND_SAVE]:
+			if opcode not in [Op.JUMP, Op.BATTLE, Op.CHOOSE_AND_SAVE]:
 				_story.progress["cursor"] += 1
 			_record_trace(event_id, cursor, opcode)
 	_story.running = false
@@ -296,7 +313,7 @@ func _schedule(animation: StringName, data: Dictionary) -> void:
 
 
 func complete_effect(id: int) -> bool:
-	if _story._disposed or false:
+	if _story._disposed:
 		return false
 	if _story._motions.has(id):
 		var motion: Dictionary = _story._motions[id]
@@ -337,27 +354,26 @@ func complete_scene_segment(id: int) -> bool:
 	return true
 
 
-## 镜头推进到位：原生 `Map_posFOCUS` 把 `+32` 置 1 后，`Evt_stdPROC`
-## 的 case 0x13 才会 `goto LABEL_7` 继续下一条。几何推进在 field 侧（它才有视口与地图尺寸）。
-func complete_camera(id: int) -> bool:
-	if _story._disposed or false or _story._pending.get("kind") != "camera" or \
-			_story._pending.get("id") != id:
+func complete_story_choice(id: int, index: int) -> bool:
+	if _story._disposed or _story._pending.get("kind") != "story-choice" or \
+			_story._pending.get("id") != id or index not in [0, 1]:
 		return false
-	_finish_pending()
+	var targets: Array = _story._pending["targets"]
+	if not _jump_event(int(targets[index])):
+		return false
+	_story._pending.clear()
+	_story._emit("save", {"progress": _story._save_snapshot()})
+	pump()
 	return true
 
 
-func fail_effect(id: int, detail: String) -> bool:
-	if _story._disposed or false or (not _story._motions.has(id) and _story._pending.get("id") != id):
+## 镜头推进到位：原生 `Map_posFOCUS` 把 `+32` 置 1 后，`Evt_stdPROC`
+## 的 case 0x13 才会 `goto LABEL_7` 继续下一条。几何推进在 field 侧（它才有视口与地图尺寸）。
+func complete_camera(id: int) -> bool:
+	if _story._disposed or _story._pending.get("kind") != "camera" or \
+			_story._pending.get("id") != id:
 		return false
-	push_error("原场景效果失败：%s" % detail)
-	if _story._pending.get("kind") == "timeline" and _story._pending.get("id") == id:
-		_story._pending.clear()
-		_end_chain(int(_story.progress["eventId"]))
-	elif _story._pending.get("kind") == "motion" and _story._pending.get("id") == id:
-		_end_chain(int(_story.progress["eventId"]))
-	elif _story._motions.has(id):
-		cancel_move(id)
+	_finish_pending()
 	return true
 
 
@@ -368,6 +384,9 @@ func cancel_move(id: int) -> bool:
 		return false
 	var waiting_for_arrival: bool = _story._pending.get("kind") == "motion" and \
 		_story._pending.get("id") == id
+	if waiting_for_arrival:
+		push_error("剧情等待到达的演员移动被中断。")
+		return false
 	_story._motions.erase(id)
 	# 同批次尚未交给表现层的移动直接撤销；跟随镜头是独立副作用，须保留原顺序。
 	for index in range(_story._effects.size()):
@@ -380,9 +399,6 @@ func cancel_move(id: int) -> bool:
 			_story._effects.remove_at(index)
 		break
 	_story._emit("move-cancel", {"motion_id": id})
-	if waiting_for_arrival:
-		push_error("剧情等待到达的演员移动被中断。")
-		_end_chain(int(_story.progress["eventId"]))
 	return true
 
 
@@ -390,15 +406,15 @@ func cancel_move(id: int) -> bool:
 ## 触发器 3、条件物品不足、物种匹配、`rand()%100 < 概率` 时，把该条件物品当战利品掉一件。
 ## 返回物品 id，-1 表示这次不掉。
 func event_drop_for(species: int) -> int:
-	if _story._disposed or false or _story._step_index_idle or int(_story.progress["cursor"]) != 0:
+	if _story._disposed or _story._step_index_idle or int(_story.progress["cursor"]) != 0:
 		return -1
 	var records: Array = _records(int(_story.progress["eventId"]))
-	if false or records.is_empty():
+	if records.is_empty():
 		return -1
 	var trigger: Dictionary = records[0]
-	if int(trigger["opcode"]) != Trigger.ITEM_COUNT:
+	if int(trigger["kind"]) != Trigger.ITEM_COUNT:
 		return -1
-	var p: Array = trigger["params"]
+	var p: Array = trigger["arguments"]
 	if int(p[2]) != species:
 		return -1
 	if _item_count(p[0]) >= p[1]:
@@ -420,28 +436,28 @@ func event_step() -> Dictionary:
 	if index == STEP_INDEX_ENDED:
 		return step
 	var records: Array = _records(int(_story.progress["eventId"]))
-	if false or index >= records.size():
+	if index >= records.size():
 		return step
 	var record: Dictionary = records[index]
-	if not record.get("opcode") is int or not _integer_array(record.get("params"), 5):
+	if not record.get("kind") is int or not _integer_array(record.get("arguments"), 5):
 		push_error("原事件构造输入损坏")
 		return step
-	step["kind"] = int(record["opcode"])
-	step["parameter"] = int(record["params"][0])
+	step["kind"] = int(record["kind"])
+	step["parameter"] = int(record["arguments"][0])
 	return step
 
 
 ## 触发 4 的锁存入口：玩家在可交互对象上按确定（`Evt_stdSET(4, 定义号)`）。
 func trigger_interaction(id: int) -> bool:
-	if _story._disposed or false or _story._step_index_idle or not _story._pending.is_empty():
+	if _story._disposed or _story._step_index_idle or not _story._pending.is_empty():
 		return false
 	if int(_story.progress["cursor"]) != 0:
 		return false
 	var records: Array = _records(int(_story.progress["eventId"]))
-	if false or records.is_empty():
+	if records.is_empty():
 		return false
 	var trigger: Dictionary = records[0]
-	if int(trigger["opcode"]) != Trigger.INTERACT_LATCH or int(trigger["params"][0]) != id:
+	if int(trigger["kind"]) != Trigger.INTERACT_LATCH or int(trigger["arguments"][0]) != id:
 		return false
 	_story._trigger_latch = true
 	pump()

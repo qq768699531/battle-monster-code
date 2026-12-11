@@ -1570,29 +1570,32 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not unavailable.is_empty():
-		return {"ok": false, "error": unavailable}
+		push_error(unavailable)
+		return {}
 	if not allow_flee:
 		return {"ok": false, "error": "这场战斗不能捕获"}
 	if standard_level < 0:
-		return {"ok": false, "error": "标准进度未记录，无法确认捕获率"}
+		push_error("标准进度未记录，无法确认捕获率")
+		return {}
 	if not targets().has(target_index):
 		return {"ok": false, "error": "目标不在原有效敌方候选中"}
 	if not item.get("id") is int or not item.get("type") is int or not item.get("index") is int \
 			or not consume_item.is_valid():
-		return {"ok": false, "error": "捕获道具记录不可用"}
+		push_error("捕获道具记录不可用")
+		return {}
 	var target: Dictionary = balls[target_index]
-	var arguments: Variant = target.get("native_arguments")
-	if not arguments is Array or arguments.size() < 6:
-		return {"ok": false, "error": "对手没有记录原始参数；未执行捕获"}
-	var rating := capture_rating(target, item, _roll(100),
+	if not target.get("native_arguments") is Array or target.native_arguments.size() < 6:
+		push_error("对手没有记录原始参数；未执行捕获")
+		return {}
+	var rating: int = capture_rating(target, item, _roll(100),
 		hero_ability, preferred_mastery, standard_level)
 	if not consume_item.call(int(item.id), 1):
 		return {"ok": false, "error": "捕获道具数量不足或背包不可用"}
 	if int(balls[actor]["priority"]) == 0:
 		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
 	_delay(balls[actor])
-	var caught := _roll(1000) < 10 * rating
-	var record := {}
+	var caught: bool = _roll(1000) < 10 * rating
+	var record: Dictionary = {}
 	if caught:
 		record = capture_record(target)
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
@@ -1601,7 +1604,7 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		target["sp"] = 0
 		_captured_enemies[target_index] = target
 		balls[target_index] = {}
-	var outcome := "失败"
+	var outcome: String = "失败"
 	if caught:
 		outcome = "成功"
 	log.append("%d 捕获%s" % [int(balls[actor]["species"]), outcome])
@@ -1796,20 +1799,26 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		segment_frames: Dictionary = {}, defer_resolution := false,
 		content_hits: Variant = null, content_clones_all := false) -> Dictionary:
 	if result != null:
-		return {"ok": false, "error": "战斗已结束"}
+		push_error("战斗已结束")
+		return {}
 	if not _deferred_action.is_empty():
-		return {"ok": false, "error": "上一手行动尚未结束"}
+		push_error("上一手行动尚未结束")
+		return {}
 	if not unavailable.is_empty():
-		return {"ok": false, "error": unavailable}
+		push_error(unavailable)
+		return {}
 	if not ["attack", "skill", "guard"].has(action):
-		return {"ok": false, "error": "无效行动"}
+		push_error("无效行动")
+		return {}
 	if content_hits != null:
 		if not defer_resolution or action == "guard" or not content_hits is Array:
-			return {"ok": false, "error": "内容动作必须延迟结算"}
+			push_error("内容动作必须延迟结算")
+			return {}
 		for hit: Variant in content_hits:
 			if not hit is Dictionary or not hit.get("percent") is int or \
 					not hit.get("all") is bool or not hit.get("behind") is bool:
-				return {"ok": false, "error": "内容动作命中配置无效"}
+				push_error("内容动作命中配置无效")
+				return {}
 	var actor_index := actor
 	var ball: Dictionary = balls[actor_index]
 	var candidates: Array[int] = []
@@ -1843,7 +1852,8 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var awakened := is_awakened(ball)
 	var segments: Array = BattleActionProfile.segments(species, skill, awakened)
 	if segments.is_empty():
-		return {"ok": false, "error": "怪物%d没有记录攻击／技能分段" % species}
+		push_error("怪物%d没有记录攻击／技能分段" % species)
+		return {}
 	# 本体按原生顺序播的段：每段的 ANI 动作与帧数。`Battle_Monster_procNext` 正常的
 	# 物种在攻击／技能播完就回待机，只有少数物种会被 `procNext` 接着播 20／21 段。
 	var timeline: Array[Dictionary] = []
@@ -1852,11 +1862,13 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		var prepared: Variant = _action_timeline(segments, frame_counts, segment_frames,
 			species, animation_species, awakened)
 		if prepared is String:
-			return {"ok": false, "error": prepared}
+			push_error(prepared)
+			return {}
 		timeline.assign(prepared)
 		var plan: Variant = _clone_plan(segments, frame_counts, animation_species, segment_frames, awakened)
 		if plan is String:
-			return {"ok": false, "error": plan}
+			push_error(plan)
+			return {}
 		clones = plan
 	# 分身的敌人名单在**行动开始时**就固定（原生 `BattleData + 20676` 那张目标表由
 	# `Battle_Attack_init`／`Battle_Skill_init` 建档，中途死人也不会缩短循环次数），

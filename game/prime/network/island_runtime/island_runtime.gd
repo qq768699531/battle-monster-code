@@ -407,15 +407,39 @@ func _is_self() -> bool:
 	return not mine.is_empty() and str(target.get("id", "")) == mine
 
 
-## 回包落位。HTTP 层失败（含服务端业务错误码）用 `island-error` 交宿主把服务端文案放进
-## 通用详情窗；能对上原生消息的业务分支用页内/警告框提示（312／313／314／315／316）。
-func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
-	var ok := status >= 200 and status < 300
-	if not ok and operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]:
-		pending_error = _error_payload(payload)
-		if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-			context.window_state = 1
-		return
+## 协议错误保留请求现场；能对上原生消息的业务拒绝使用页内提示。
+func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> Error:
+	var ok: bool = status >= 200 and status < 300
+	if status >= 400 and status < 500 and status != 401 and not _business_rejection(operation, status, payload):
+		push_error("未知岛响应无效：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_INVALID_DATA
+	if not ok and (status < 400 or status == 401 or status >= 500 or \
+			operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]):
+		push_error("未知岛请求失败：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_CANT_CONNECT
+	if ok and operation == "island-entry":
+		if not payload.get("id") is String or not IslandId.is_valid(payload.id):
+			push_error("未知岛身份响应无效。")
+			return ERR_INVALID_DATA
+	if ok and operation in ["island-target", "island-visit"]:
+		if not payload.get("island") is Dictionary:
+			push_error("未知岛目标资料无效。")
+			return ERR_INVALID_DATA
+		var profile: Dictionary = payload.island
+		if not profile.get("id") is String or not IslandId.is_valid(profile.id):
+			push_error("未知岛目标身份无效。")
+			return ERR_INVALID_DATA
+	var list_key: String = ""
+	if operation == "island-random-list":
+		list_key = "islands"
+	elif operation == "island-logs":
+		list_key = "logs"
+	elif operation in ["island-favorites", "island-favorite-add", "island-favorite-delete"]:
+		list_key = "favorites"
+	if ok and not list_key.is_empty() and _entries(payload.get(list_key)) == null:
+		push_error("未知岛列表响应格式无效。")
+		return ERR_INVALID_DATA
+	context.network_request_pending = false
 	match operation:
 		"island-entry":
 			_apply_my(payload)
@@ -423,17 +447,12 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			page = Page.LIST
 			selected = 0
 		"island-random-list":
-			var candidates: Variant = _entries(payload.get("islands"))
-			if candidates == null:
-				pending_error = {"message": "未知岛列表响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-					context.window_state = 1
-				return
+			var candidates: Array = _entries(payload.get("islands"))
 			if candidates.is_empty():
 				notices.append(Msg.Id.ISLAND_NOT_REGISTERED)
 			else:
 				_open_target(context, candidates[randi() % candidates.size()], Origin.RANDOM)
-				return
+				return OK
 		"island-target":
 			if ok:
 				target = _profile_from(payload)
@@ -455,7 +474,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 					"boxes": int(payload.get("boxes", -1)),
 					"island_id": str(target.get("id", my.get("id", ""))),
 					"service_id": str(payload.get("service_id", ""))}
-				var day := _integer(_snapshot(payload).get("day"))
+				var day: int = _integer(_snapshot(payload).get("day"))
 				if day >= 0:
 					enter_request["island_day"] = day
 			else:
@@ -464,48 +483,48 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			_favorite_added(status, payload)
 		"island-favorite-delete":
 			if ok:
-				var entries: Variant = _entries(payload.get("favorites"))
-				if entries == null:
-					pending_error = {"message": "未知岛列表响应格式无效。"}
-					context.window_state = 1
-					return
+				var entries: Array = _entries(payload.get("favorites"))
 				favorites = entries
 				favorite_selected = clampi(favorite_selected, 0, maxi(favorites.size() - 1, 0))
 				notices.append(Msg.Id.ISLAND_FAVORITE_REMOVED)
 			else:
 				pending_error = _error_payload(payload)
 		"island-favorites":
-			var entries: Variant = _entries(payload.get("favorites"))
-			if entries == null:
-				pending_error = {"message": "未知岛列表响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-					context.window_state = 1
-				return
+			var entries: Array = _entries(payload.get("favorites"))
 			favorites = entries
 			favorite_selected = 0
 			_change_page(context, Page.FAVORITE)
 		"island-logs":
-			var entries: Variant = _entries(payload.get("logs"))
-			if entries == null:
-				pending_error = {"message": "未知岛列表响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-					context.window_state = 1
-				return
+			var entries: Array = _entries(payload.get("logs"))
 			log_entries = entries
 			log_selected = 0
 			_change_page(context, Page.LOG)
 	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY and \
 			(context.window_state != Layout.WINDOW_PHASE.CLOSED or pending_error.is_empty()):
 		context.window_state = 1
+	return OK
+
+
+static func _business_rejection(operation: String, status: int, payload: Dictionary) -> bool:
+	if not payload.get("error") is String or not payload.get("message") is String or \
+			payload.message.is_empty():
+		return false
+	if status == 404:
+		if operation in ["island-target", "island-visit", "island-favorite-add"]:
+			return payload.error == "island_missing"
+		return operation == "island-favorite-delete" and payload.error == "favorite_missing"
+	if operation == "island-favorite-add":
+		if status == 400:
+			return payload.error == "self_favorite"
+		if status == 409:
+			return payload.error in ["already_favorite", "favorite_limit"]
+	return false
 
 
 func _favorite_added(status: int, payload: Dictionary) -> void:
-	var entries: Variant = null
+	var entries: Array = []
 	if status in [200, 201]:
 		entries = _entries(payload.get("favorites"))
-		if entries == null:
-			pending_error = {"message": "未知岛列表响应格式无效。"}
-			return
 	# 原生加完就清空输入缓冲；成功时回包里带新列表，不用再取一次。
 	input_open = false
 	input_text = ""

@@ -40,7 +40,7 @@ func test_existing_actors_use_the_shared_shadow() -> void:
 			assert_eq(shadows[0].field_mode, actor[2], actor[1])
 		var view := preload("res://engine/anim/monster_animation/monster_animation.tscn").instantiate() as MonsterAnimation
 		add_child_autofree(view)
-		assert_true(view.present(actor[1], 0), view.last_error)
+		assert_true(view.present(actor[1], 0), str(actor[1]))
 
 
 func test_migrated_actors_have_valid_animation_tracks() -> void:
@@ -57,7 +57,7 @@ func test_migrated_actors_have_valid_animation_tracks() -> void:
 		for action: int in counts:
 			if int(counts[action]) <= 0:
 				continue
-			assert_true(view.present(identity, action, 0, false), view.last_error)
+			assert_true(view.present(identity, action, 0, false), identity)
 			for frame: int in int(counts[action]):
 				view.seek_frame(frame)
 

@@ -117,7 +117,7 @@ func craft() -> int:
 	var product_id := int(entry.product_id)
 	# 原生顺序：先 `Item_stdAddEx`（不管返回值）→ `Param_moneySET(-100)` → 递归那一趟才扣材料。
 	# 本工程把入包失败当成中止（原生会静默丢材料），不编造提示。
-	if not _story._add_inventory_item(product_id, int(entry.product_count), false):
+	if not _story._add_inventory_item(product_id, int(entry.product_count)):
 		push_error("食物制作：%d 放不进背包，本次不扣材料也不扣钱。" % product_id)
 		_refresh()
 		return notice_id

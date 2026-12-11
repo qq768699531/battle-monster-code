@@ -10,6 +10,8 @@ const Book = preload("res://game/collection/book_records/book_records.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MONEY_MAX := 999999999
 
+enum ItemStatus { SUCCESS, FULL, ERROR }
+
 
 static func money(progress: Dictionary, amount: int, emit := Callable()) -> void:
 	if amount <= 0:
@@ -37,40 +39,47 @@ static func experience(progress: Dictionary, amount: int, emit := Callable()) ->
 ## 返回空串表示已入账；失败时不修改存档，也不发送提示。
 static func item(progress: Dictionary, item_id: int, quantity: int,
 		record: ItemDefinition, emit := Callable()) -> String:
+	return str(item_result(progress, item_id, quantity, record, emit).message)
+
+
+static func item_result(progress: Dictionary, item_id: int, quantity: int,
+		record: ItemDefinition, emit: Callable = Callable()) -> Dictionary:
 	var type := ItemKind.kind_of(item_id)
 	var index := ItemKind.index_of(item_id)
 	if item_id < 0 or quantity <= 0 or record == null or \
 			record.type != type or record.index != index:
-		return "原物品目录缺少 %d:%d" % [type, index]
+		return {"status": ItemStatus.ERROR, "message": "原物品目录缺少 %d:%d" % [type, index]}
 	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.AUTO_EXPERIENCE_INDEX:
 		var parameter: Variant = progress.get("parameter")
 		if not parameter is Dictionary:
-			return "获得绿色补充剂失败：存档参数无效"
+			return {"status": ItemStatus.ERROR, "message": "获得绿色补充剂失败：存档参数无效"}
 		parameter[StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY] = true
 		announce({"kind": "auto-experience-obtained"}, emit)
-		return ""
+		return {"status": ItemStatus.SUCCESS, "message": ""}
 	var bag := InventoryRules.bag_of(type, index)
 	if bag < 0 or not progress.get("inventory") is Dictionary:
-		return "原物品类型 %d 没有可用背包" % type
+		return {"status": ItemStatus.ERROR, "message": "原物品类型 %d 没有可用背包" % type}
 	var inventory: Dictionary = progress.inventory
 	var existing_key := ""
 	for key: Variant in inventory:
 		if InventoryRules.canonical_numeric_key(str(key)) == str(item_id):
 			if not existing_key.is_empty():
-				return "原物品背包存在重复数值键"
+				return {"status": ItemStatus.ERROR, "message": "原物品背包存在重复数值键"}
 			existing_key = str(key)
 	var previous := 0
 	if not existing_key.is_empty():
 		previous = inventory[existing_key]
+	if previous < 0 or previous > 65535:
+		return {"status": ItemStatus.ERROR, "message": "原物品已有数量超出可保存范围"}
 	if previous + quantity > 65535:
-		return "原物品数量超出可保存范围"
+		return {"status": ItemStatus.FULL, "message": "原物品数量超出可保存范围"}
 	var occupied := 0
 	for key: Variant in inventory:
 		if str(key) == existing_key:
 			continue
 		var numeric_key := InventoryRules.canonical_numeric_key(str(key))
 		if numeric_key.length() > 9:
-			return "原物品背包键无法判定容量分类"
+			return {"status": ItemStatus.ERROR, "message": "原物品背包键无法判定容量分类"}
 		var existing_id := int(numeric_key)
 		var existing_type := ItemKind.kind_of(existing_id)
 		var existing_index := ItemKind.index_of(existing_id)
@@ -79,14 +88,17 @@ static func item(progress: Dictionary, item_id: int, quantity: int,
 				InventoryRules.max_stack(existing_type, existing_index))
 	var final_slots := occupied + _stack_slots(previous + quantity,
 		InventoryRules.max_stack(type, index))
-	if final_slots > SaveData.item_capacity(progress, bag):
-		return "原物品包已满（分类 %d）" % bag
+	var capacities: Array[int] = SaveData.item_capacities(progress)
+	if capacities.is_empty():
+		return {"status": ItemStatus.ERROR, "message": "存档道具包容量无效"}
+	if final_slots > capacities[bag]:
+		return {"status": ItemStatus.FULL, "message": "原物品包已满（分类 %d）" % bag}
 	if existing_key.is_empty():
 		existing_key = str(item_id)
 	inventory[existing_key] = previous + quantity
 	Book.discover_item(progress, item_id)
 	announce({"itemId": item_id, "count": quantity, "iconFrame": record.icon}, emit)
-	return ""
+	return {"status": ItemStatus.SUCCESS, "message": ""}
 
 
 static func _canonical_numeric_key(value: String) -> String:

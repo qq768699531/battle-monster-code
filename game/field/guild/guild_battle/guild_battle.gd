@@ -49,26 +49,34 @@ static func group_of(code: int) -> int:
 
 
 ## `Game_Guild_Battle_init` 的敌方三只。返回
-## `{ok: true, code, group, level, constructors: [[10 个整数] × 3]}` 或 `{ok: false, error}`。
+## `{ok: true, code, group, level, constructors: [[10 个整数] × 3]}`。
+## 最高名次没有下一个对手；损坏的资源通过 Godot 错误输出。
 static func enemy_constructors(catalog: GameplayData, code: int) -> Dictionary:
 	if catalog == null:
-		return _failure("缺少玩法数据，公会战读不出对手阵容。")
+		push_error("缺少玩法数据，公会战读不出对手阵容。")
+		return {}
+	if code == Story.GUILD_CODE_MIN:
+		return {"ok": false}
 	var group := group_of(code)
 	if group < GROUP_MIN or group > GROUP_MAX:
-		return _failure("公会码 %d 换算出的组号 %d 不在 item_guild.dat 的 %d–%d 里。" %
+		push_error("公会码 %d 换算出的组号 %d 不在 item_guild.dat 的 %d–%d 里。" %
 			[code, group, GROUP_MIN, GROUP_MAX])
+		return {}
 	var record: ItemDefinition = catalog.item(ItemKind.id_of(GROUP_TYPE, group))
 	if record == null or record.type != GROUP_TYPE:
-		return _failure("缺少公会战对手数据：道具类型 %d 的组 %d（组号 = 99 − code%%1000，code = %d）。" %
+		push_error("缺少公会战对手数据：道具类型 %d 的组 %d（组号 = 99 − code%%1000，code = %d）。" %
 			[GROUP_TYPE, group, code])
+		return {}
 	var slots: Array[int] = record.detail_slots
 	if slots.size() != MONSTERS * SLOTS_PER_MONSTER:
-		return _failure("组 %d 的原始记录不是 %d 条 × %d 槽（实际 %d 个整数）。" %
+		push_error("组 %d 的原始记录不是 %d 条 × %d 槽（实际 %d 个整数）。" %
 			[group, MONSTERS, SLOTS_PER_MONSTER, slots.size()])
+		return {}
 	var level := record.name_record.to_int()
 	if level < MonsterAttribute.LEVEL_MIN or level > MonsterAttribute.LEVEL_MAX:
-		return _failure("组 %d 的共用等级参数「%s」不在 %d–%d。" %
+		push_error("组 %d 的共用等级参数「%s」不在 %d–%d。" %
 			[group, record.name_record, MonsterAttribute.LEVEL_MIN, MonsterAttribute.LEVEL_MAX])
+		return {}
 	var constructors: Array = []
 	for index in range(MONSTERS):
 		var base := index * SLOTS_PER_MONSTER
@@ -80,21 +88,24 @@ static func enemy_constructors(catalog: GameplayData, code: int) -> Dictionary:
 		# 同一条证据（`bm-P0-8`）。
 		if species == null or species.ability_inputs.size() != 6 or \
 				species.attribute_inputs.size() != 6:
-			return _failure("组 %d 第 %d 只的物种 %d 没有可用的原始属性。" % [group, index + 1, species_id])
+			push_error("组 %d 第 %d 只的物种 %d 没有可用的原始属性。" % [group, index + 1, species_id])
+			return {}
 		var passive_id: int = slots[base + Slot.PASSIVE]
 		var passive_level: int = slots[base + Slot.PASSIVE_LEVEL]
 		if passive_level > 0:
 			var passive: PassiveDefinition = catalog.passive(passive_id)
 			if passive == null or passive.effect < 0 or passive.effect >= PASSIVE_SLOTS:
-				return _failure("组 %d 第 %d 只的被动 %d 没有可用的原始记录。" %
+				push_error("组 %d 第 %d 只的被动 %d 没有可用的原始记录。" %
 					[group, index + 1, passive_id])
+				return {}
 		var equipment: int = slots[base + Slot.EQUIPMENT_PLUS_ONE] - 1
 		if equipment >= 0:
 			var item: ItemDefinition = catalog.item(
 				ItemKind.id_of(ItemKind.Kind.EQUIPMENT, equipment))
 			if item == null or item.detail_slots.size() < 14:
-				return _failure("组 %d 第 %d 只的装备 %d 没有可用的原装备属性。" %
+				push_error("组 %d 第 %d 只的装备 %d 没有可用的原装备属性。" %
 					[group, index + 1, equipment])
+				return {}
 		constructors.append([species_id, level, record.guild_mastery, record.guild_brain, record.guild_feel,
 			slots[base + Slot.AWAKENED], passive_id, passive_level, equipment, -1])
 	return {"ok": true, "code": code, "group": group, "level": level, "constructors": constructors}
@@ -103,30 +114,34 @@ static func enemy_constructors(catalog: GameplayData, code: int) -> Dictionary:
 ## 用挑战页给出的构造实参开一场公会战：对手在前、我方出战队在后（`BattleCanvas_load`
 ## 先建 `party_monsters` 再建 `online_battle_monsters`，`Battle.new` 的球序同样是敌 3 后我 3）。
 ## 我方按 `Game_Ready_Battle_mRun` 进战前的 `Param_ballFULL(1)` 补满 HP/SP。
-## 返回 `{ok: true, battle, order}` 或 `{ok: false, error}`。
+## 队员不足返回业务拒绝；资源错误通过 Godot 错误输出。
 static func create_battle(catalog: GameplayData, progress: Dictionary, constructors: Array,
 		roll := Callable()) -> Dictionary:
 	var table_error := Battle.drop_table_error()
 	if not table_error.is_empty():
-		return _failure(table_error)
+		push_error(table_error)
+		return {}
 	if constructors.size() != MONSTERS:
-		return _failure("公会战对手必须是 %d 只，实际 %d 只。" % [MONSTERS, constructors.size()])
+		push_error("公会战对手必须是 %d 只，实际 %d 只。" % [MONSTERS, constructors.size()])
+		return {}
 	var enemies: Array = []
 	for args: Variant in constructors:
 		if not args is Array or args.size() != ARGUMENTS:
-			return _failure("公会战对手的构造实参不是 %d 个整数。" % ARGUMENTS)
+			push_error("公会战对手的构造实参不是 %d 个整数。" % ARGUMENTS)
+			return {}
 		var nickname := 0
 		if roll.is_valid():
 			nickname = Battle.roll_nickname(roll)
 		enemies.append(Battle.make_ball(catalog, args, nickname))
 	var order: Array = MenuModel.native_party_order(progress)
 	if order.size() != MONSTERS:
-		return _failure("公会战需要 %d 名出战队员，当前是 %d 名。" % [MONSTERS, order.size()])
+		return {"ok": false, "error": "公会战需要 %d 名出战队员，当前是 %d 名。" % [MONSTERS, order.size()]}
 	var party: Array = []
 	for index: int in order:
 		var details := MenuModel.native_member_details(progress, catalog, index)
 		if details.ball == null:
-			return _failure("出战成员 %d 的原始参数不可用：%s" % [index, details.unavailable])
+			push_error("出战成员 %d 的原始参数不可用：%s" % [index, details.unavailable])
+			return {}
 		var ball: Dictionary = details.ball
 		ball.hp = int(ball.max_hp)
 		ball.sp = int(ball.max_sp)
@@ -150,14 +165,11 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 static func apply_win(progress: Dictionary, kind: int) -> Dictionary:
 	var before := Story.guild_code(progress)
 	if before < Story.GUILD_CODE_MIN or before > Story.GUILD_CODE_MAX:
-		return _failure("存档里的公会码记录无效（%s）。" % str(progress.get(Story.GUILD_CODE_KEY)))
+		push_error("存档里的公会码记录无效（%s）。" % str(progress.get(Story.GUILD_CODE_KEY)))
+		return {}
 	if kind != KIND_CHALLENGE:
 		return {"ok": true, "changed": false, "code": before}
 	if before <= Story.GUILD_CODE_MIN:
 		return {"ok": true, "changed": false, "code": before}
 	progress[Story.GUILD_CODE_KEY] = before - 1
 	return {"ok": true, "changed": true, "code": before - 1}
-
-
-static func _failure(detail: String) -> Dictionary:
-	return {"ok": false, "error": detail}

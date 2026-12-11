@@ -13,7 +13,7 @@ class FakeStory extends RefCounted:
 	func _init(money: int, inventory: Dictionary) -> void:
 		progress = {"parameter": {"moneyBalance": money}, "inventory": inventory.duplicate()}
 
-	func _add_inventory_item(item_id: int, quantity: int, _blocking := true, _announce := true) -> bool:
+	func _add_inventory_item(item_id: int, quantity: int) -> bool:
 		var key := str(item_id)
 		progress.inventory[key] = int(progress.inventory.get(key, 0)) + quantity
 		return true

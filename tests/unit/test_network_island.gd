@@ -83,6 +83,29 @@ class ProgressClient extends Node:
 		return true
 
 
+func test_island_progress_missing_visit_reports_without_leaving_field() -> void:
+	var store: IslandStore = IslandStore.new()
+	store.progress["networkId"] = MY_ID
+	var entry: IslandEntry = IslandEntry.new()
+	var field: ProgressField = ProgressField.new()
+	var client: ProgressClient = ProgressClient.new()
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._field = field
+	entry._field_slot = 0
+	entry._service_client = client
+	entry._on_island_progress_requested(109)
+	assert_push_error("缺少未知岛访问身份")
+	assert_false(entry.field_returned)
+	assert_true(field.frozen)
+	assert_true(client.requests.is_empty())
+	assert_eq(entry._runtime.warning_kind, 0)
+	assert_false(store.progress.has(IslandProgress.KEY))
+	entry.free()
+	field.free()
+	client.free()
+
+
 func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
 	var store := IslandStore.new()
 	store.progress["networkId"] = MY_ID
@@ -125,6 +148,34 @@ func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
 	assert_eq(store.progress.parameter.standardProgressPoints, 8700)
 	assert_eq(Story.standard_progress(8700).level, 30)
 	entry._field = null
+	entry.free()
+	field.free()
+	client.free()
+
+
+func test_island_progress_invalid_receipt_preserves_live_state() -> void:
+	var store: IslandStore = IslandStore.new()
+	store.progress["networkId"] = MY_ID
+	store.progress[IslandProgress.KEY] = {"version": 1, "id": "b".repeat(32),
+		"service_id": "a".repeat(32), "username": MY_ID, "island_id": MY_ID, "map": 97}
+	var entry: IslandEntry = IslandEntry.new()
+	var field: ProgressField = ProgressField.new()
+	var client: ProgressClient = ProgressClient.new()
+	field.frozen = true
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._field = field
+	entry._service_client = client
+	entry._island_progress_live = true
+	entry._island_progress_inflight = true
+	entry._pending_service_action = {"action": "island-progress", "slot": 0}
+	entry._on_service_response("island-progress", 0, {"error": "timeout"})
+	assert_push_error("未知岛结算回执无法确认")
+	assert_true(entry._island_progress_inflight and field.frozen)
+	assert_false(entry.field_returned)
+	assert_true(store.progress.has(IslandProgress.KEY))
+	assert_true(client.requests.is_empty())
+	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()
 	field.free()
 	client.free()
@@ -248,14 +299,16 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	var request := {"island_id": THEIR_ID, "boxes": 1, "service_id": "a".repeat(32)}
 	store.error = ERR_FILE_CANT_WRITE
 	entry._enter_island(request)
+	assert_push_error("未知岛状态保存失败")
 	assert_false(entry.field_started)
 	assert_false(entry.prime_closed)
 	assert_eq(entry._current_island_id, "")
-	assert_true(entry._runtime.warning_text.contains("保存失败"))
+	assert_eq(entry._runtime.warning_kind, 0)
 	store.error = OK
 	store.progress["pendingMarketTransaction"] = {}
 	var saves := store.saves
 	entry._enter_island(request)
+	assert_push_error("待确认的市场交易")
 	assert_eq(store.saves, saves)
 	assert_false(entry.field_started)
 	store.progress.erase("pendingMarketTransaction")
@@ -297,10 +350,49 @@ func test_failed_queries_do_not_open_or_replace_pages() -> void:
 	var context: RefCounted = Context.new()
 	var island: Object = context.island_runtime
 	for operation in ["island-entry", "island-random-list", "island-favorites", "island-logs"]:
-		island.complete(context, operation, 0, {"message": "连接失败"})
+		assert_eq(island.complete(context, operation, 0, {"message": "连接失败"}), ERR_CANT_CONNECT)
+		assert_push_error("未知岛请求失败")
 		assert_false(island.open)
-		assert_eq(island.pending_error.message, "连接失败")
+		assert_true(island.pending_error.is_empty())
 		assert_true(island.notices.is_empty())
+
+
+func test_failed_mutations_preserve_request_without_scene_error() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	context.network_request_pending = true
+	for operation: String in ["island-target", "island-visit", "island-favorite-add",
+			"island-favorite-delete"]:
+		assert_eq(island.complete(context, operation, 503, {"message": "unavailable"}), ERR_CANT_CONNECT)
+		assert_push_error("未知岛请求失败")
+		assert_true(context.network_request_pending)
+		assert_true(island.pending_error.is_empty())
+		assert_true(island.notices.is_empty())
+
+
+func test_invalid_favorite_id_is_not_reported_as_self_favorite() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	context.network_request_pending = true
+	assert_eq(island.complete(context, "island-favorite-add", 400,
+		{"error": "invalid_island_id", "message": "invalid identifier"}), ERR_INVALID_DATA)
+	assert_push_error("未知岛响应无效")
+	assert_true(context.network_request_pending)
+	assert_true(island.notices.is_empty())
+	assert_true(island.pending_error.is_empty())
+
+
+func test_favorite_business_rejections_keep_their_native_notices() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	context.network_request_pending = true
+	assert_eq(island.complete(context, "island-favorite-add", 400,
+		{"error": "self_favorite", "message": "own island"}), OK)
+	assert_eq(island.take_notices(), [Msg.Id.ISLAND_FAVORITE_SELF])
+	context.network_request_pending = true
+	assert_eq(island.complete(context, "island-favorite-add", 409,
+		{"error": "favorite_limit", "message": "list full"}), OK)
+	assert_eq(island.take_notices(), [Msg.Id.ISLAND_FAVORITE_LIMIT])
 
 
 func test_random_visit_uses_island_id_not_account_name() -> void:
@@ -324,13 +416,30 @@ func test_invalid_lists_do_not_replace_existing_state_or_report_success() -> voi
 			["island-favorite-add", "favorites"]]:
 		for value in [null, [{"id": THEIR_ID}, {"id": "bad"}]]:
 			var payload: Dictionary = {pair[1]: value}
-			island.complete(context, pair[0], 200, payload)
-			assert_eq(island.pending_error.message, "未知岛列表响应格式无效。")
+			assert_eq(island.complete(context, pair[0], 200, payload), ERR_INVALID_DATA)
+			assert_push_error("未知岛列表响应格式无效")
+			assert_true(island.pending_error.is_empty())
 			assert_eq(int(island.page), island.Page.LIST)
 			assert_eq(island.favorites, [{"id": MY_ID}])
 			assert_eq(island.log_entries, [{"id": THEIR_ID}])
 			assert_true(island.take_notices().is_empty())
 	assert_true(context._pending_effects.is_empty(), "坏随机列表不能发访问请求")
+
+
+func test_invalid_island_identity_never_opens_or_enters_a_page() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	context.network_request_pending = true
+	assert_eq(island.complete(context, "island-entry", 200, {}), ERR_INVALID_DATA)
+	assert_push_error("未知岛身份响应无效")
+	assert_false(island.open)
+	for operation: String in ["island-target", "island-visit"]:
+		assert_eq(island.complete(context, operation, 200, {"island": {"id": "bad"}}),
+			ERR_INVALID_DATA)
+		assert_push_error("未知岛目标身份无效")
+		assert_true(island.target.is_empty())
+		assert_true(island.enter_request.is_empty())
+	assert_true(context.network_request_pending)
 
 
 func test_entry_opens_the_menu_with_my_profile() -> void:

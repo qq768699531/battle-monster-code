@@ -33,6 +33,7 @@ const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
 ## `GameData.current_state_index_bits + 1`（原生 `current_state_index_bits[1]`）的六个子状态。
 enum Phase {
@@ -315,26 +316,36 @@ func _resolve() -> void:
 	if bonus > 0:
 		percent += bonus
 		MessageStack.say_record(Msg.Id.MONSTER_MIX_BONUS, [bonus])
+	var success: bool = MonsterMix.is_success(percent, randi() % MonsterGrowth.ROLL_MODULUS)
+	var result: Dictionary = MonsterMix.resolve(_catalog(), primary_species, secondary_species,
+		success)
+	var record: Dictionary = _child_record(result, primary, secondary)
+	# 扣合成石、删两只之前，先在存档副本上演练同一组删除与入包检查；列表已排除出战成员，
+	# 演练失败都是已原生报告的技术错误，本次合成不产生任何副作用。
+	if not _mix_commit_valid(record):
+		sub_state = Phase.MONSTER
+		_refresh()
+		return
+	# 合成石是第一笔写入：扣除失败时尚无任何副作用。
 	if stone_index >= 0:
-		_story.consume_item(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index), 1)
+		if not _story.consume_item(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index), 1):
+			push_error("合成石扣除失败：%d" % stone_index)
+			sub_state = Phase.MONSTER
+			_refresh()
+			return
 		stone_index = MonsterMixTable.NO_STONE
-	var success := MonsterMix.is_success(percent, randi() % MonsterGrowth.ROLL_MODULUS)
-	var result := MonsterMix.resolve(_catalog(), primary_species, secondary_species, success)
-	var record := _child_record(result, primary, secondary)
-	var removed := [primary_index, secondary_index]
-	removed.sort()
-	removed.reverse()
-	var failure := ""
-	for index: int in removed:
-		var dropped: Dictionary = Menu.discard_party_member(_story.progress, index)
-		if not dropped.get("ok", false):
-			failure = str(dropped.get("error", "成员不存在"))
+	# 以下与演练同序单次提交；演练已通过，仍失败即存档在提交中途被改写，原生报错并停止，
+	# 不回滚、不重试，也不把技术错误写进画面。
+	for index: int in _parents_descending():
+		if Menu.discard_party_member(_story.progress, index) != Menu.Discard.DISCARDED:
+			push_error("合成亲代删除失败：%d" % index)
+			return
 	var added_index: int = int(_story.progress["monsters"].size())
-	if failure.is_empty():
-		failure = _story.capture_monster(record)
-		_outcome_record = record
-	else:
-		_outcome_record = {}
+	var obtained: MonsterAcquisition.Outcome = _story.capture_monster(record)
+	if obtained != MonsterAcquisition.Outcome.OBTAINED:
+		push_error("合成精灵入包失败：%d" % obtained)
+		return
+	_outcome_record = record
 	_charge_fee()
 	primary_index = -1
 	secondary_index = -1
@@ -344,14 +355,31 @@ func _resolve() -> void:
 		sub_state = Phase.FAILED
 	_rebuild_monsters()
 	_rebuild_items()
-	if failure.is_empty():
-		cursor = maxi(0, _position_of(added_index))
-	else:
-		cursor = 0
+	cursor = maxi(0, _position_of(added_index))
 	completed.emit()
 	_refresh()
-	if not failure.is_empty():
-		MessageStack.say(failure)
+
+
+## 在存档副本上按提交顺序删除两只亲代并检查入包：任一步失败即原生报错并返回 false。
+## 删除两只后球袋必有空位，此时的满包只可能来自容量数据损坏，同样按技术错误报告。
+func _mix_commit_valid(record: Dictionary) -> bool:
+	var preview: Dictionary = _story.progress.duplicate(true)
+	for index: int in _parents_descending():
+		if Menu.discard_party_member(preview, index) != Menu.Discard.DISCARDED:
+			push_error("合成亲代无法移出球袋：%d" % index)
+			return false
+	var outcome: MonsterAcquisition.Outcome = MonsterAcquisition.check(preview, record, _catalog())
+	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+		push_error("合成亲代移出后球袋仍满")
+	return outcome == MonsterAcquisition.Outcome.OBTAINED
+
+
+## 先删较大的下标，删除第一只不会让第二只的下标移位。
+func _parents_descending() -> Array[int]:
+	var parents: Array[int] = [primary_index, secondary_index]
+	parents.sort()
+	parents.reverse()
+	return parents
 
 
 ## `Ball_stdSet(&r0_, v15, r2_0, -1, brain, feel, v51, 0, 0, -1, nickname)` 的记录映射：

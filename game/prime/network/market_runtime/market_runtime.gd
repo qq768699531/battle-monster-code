@@ -31,6 +31,7 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
+const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const NumericInput = preload("res://engine/input/numeric_input.gd")
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
@@ -600,43 +601,41 @@ func finish_detail(context: RefCounted) -> void:
 	context._clear_input()
 
 
-## 回包落位。服务端错误只在其业务分支里能对上原生消息，其余交宿主开通用详情窗。
-func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
-	var ok := status >= 200 and status < 300
+## 有效回包才释放请求并更新页面；协议错误保留现场。
+func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> Error:
+	var ok: bool = status >= 200 and status < 300
+	if status >= 400 and status < 500 and status != 401 and \
+			not MarketTransactionRuntime.is_business_rejection(operation, status, payload):
+		push_error("市场响应无效：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_INVALID_DATA
+	if not ok and (status < 400 or status == 401 or status >= 500 or \
+			operation in ["market-prices", "market-list", "market-mine"]):
+		push_error("市场请求失败：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_CANT_CONNECT
+	if ok and operation == "market-prices" and not _apply_counts(payload):
+		push_error("市场数量响应格式无效。")
+		return ERR_INVALID_DATA
+	if ok and operation == "market-list" and not _apply_list(payload):
+		push_error("市场列表响应格式无效。")
+		return ERR_INVALID_DATA
+	if ok and operation == "market-mine" and not _apply_mine(payload):
+		push_error("市场列表响应格式无效。")
+		return ERR_INVALID_DATA
+	context.network_request_pending = false
 	waiting = false
-	if not ok and operation in ["market-prices", "market-list", "market-mine"]:
-		pending_error = _error_payload(payload)
-		if context.window_state not in [Layout.WINDOW_PHASE.HIDDEN, Layout.WINDOW_PHASE.CLOSED]:
-			context.window_state = 1
-		return
 	match operation:
 		"market-prices":
-			if not _apply_counts(payload):
-				pending_error = {"message": "市场数量响应格式无效。"}
-				if context.window_state not in [Layout.WINDOW_PHASE.HIDDEN, Layout.WINDOW_PHASE.CLOSED]:
-					context.window_state = 1
-				return
 			kind_cursor = 0
 			kind_scroll = 0
 			_change_page(context, Page.BUY_KIND)
 		"market-list":
-			if not _apply_list(payload):
-				pending_error = {"message": "市场列表响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-					context.window_state = 1
-				return
 			kind_counts[listing_species] = listing_total
 			if page == Page.BUY_KIND and listing_total == 0:
 				notices.append(Msg.Id.MARKET_EMPTY)
-				return
+				return OK
 			listing_cursor = 0
 			_change_page(context, Page.BUY_LIST)
 		"market-mine":
-			if not _apply_mine(payload):
-				pending_error = {"message": "市场列表响应格式无效。"}
-				if context.window_state != Layout.WINDOW_PHASE.CLOSED:
-					context.window_state = 1
-				return
 			my_cursor = 0
 			_change_page(context, Page.SELL_LIST)
 		"market-create":
@@ -649,6 +648,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			_finish_buy(context, ok, payload)
 	if context.window_state != Layout.WINDOW_PHASE.CLOSING_BODY:
 		context.window_state = 1
+	return OK
 
 
 func _apply_counts(payload: Dictionary) -> bool:
@@ -697,10 +697,8 @@ func _finish_listing(context: RefCounted, ok: bool, payload: Dictionary) -> void
 		notices.append(Msg.Id.MARKET_LISTED)
 	else:
 		pending_error = _error_payload(payload)
-	var progress_after := _progress(context)
-	var error := _rebuild_sell_slots(progress_after)
-	if not error.is_empty() and pending_error.is_empty():
-		pending_error = {"message": error}
+	if not _rebuild_sell_slots(_progress(context)):
+		return
 	sell_substate = SellSubstate.BROWSE
 	sell_price_transition = PriceTransition.NONE
 	sell_price = 0
@@ -813,13 +811,7 @@ func _ball_full(context: RefCounted) -> bool:
 
 ## 出售选择页：从球袋重建只读投影（出战的三只不上架，原生 `Game_Monster_SetList(0)`）。
 func _open_sell_item(context: RefCounted) -> void:
-	var progress := _progress(context)
-	if progress.is_empty():
-		context.set_warning(1, "没有可用的存档，精灵市场读不到球袋。")
-		return
-	var error := _rebuild_sell_slots(progress)
-	if not error.is_empty():
-		context.set_warning(1, error)
+	if not _rebuild_sell_slots(_progress(context)):
 		return
 	sell_cursor = 0
 	sell_equipment = false
@@ -831,48 +823,56 @@ func _open_sell_item(context: RefCounted) -> void:
 
 ## 球袋 → 只读取景：`index` 是 `progress.monsters` 的下标，上架按它取出这只。
 ## 候选列表与完整资料快照保持同一版本，显示由共用精灵选择窗负责。
-func _rebuild_sell_slots(progress: Dictionary) -> String:
-	var result := build_ball_slots(progress)
-	if not result.ok:
-		return result.error
-	sell_slots = result.slots
+## 投影失败（缺存档、玩法数据、物种或图标）都是资源／存档故障：已在源头原生报错，
+## 返回 false 时调用方停止且保留原列表，不写画面提示。
+func _rebuild_sell_slots(progress: Dictionary) -> bool:
+	var slots: Array[Dictionary] = []
+	if not build_ball_slots(progress, slots):
+		return false
+	sell_slots = slots
 	sell_progress = progress.duplicate(true)
 	sell_cursor = clampi(sell_cursor, 0, maxi(sell_slots.size() - 1, 0))
-	return ""
+	return true
 
 
-static func build_ball_slots(progress: Dictionary) -> Dictionary:
+## 成功时把完整列表追加进 `slots`；任一记录缺资料则原生报错并返回 false，`slots` 不变。
+static func build_ball_slots(progress: Dictionary, slots: Array[Dictionary]) -> bool:
 	if progress.is_empty():
-		return {"ok": false, "error": "没有可用的存档，精灵市场读不到球袋。"}
-	var result: Array = []
+		push_error("没有可用的存档，精灵市场读不到球袋。")
+		return false
+	var result: Array[Dictionary] = []
 	var monsters: Array = progress["monsters"]
-	var party := SaveData.party_order(progress)
+	var party: Array[int] = SaveData.party_order(progress)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	if catalog == null:
-		return {"ok": false, "error": "精灵市场缺少玩法数据。"}
+		push_error("精灵市场缺少玩法数据。")
+		return false
 	var ball_icons: Array[int] = AssetCatalog.ball_icon_frames()
-	for index in range(monsters.size()):
+	for index: int in range(monsters.size()):
 		if party.has(index):
 			continue
 		var record: Dictionary = monsters[index]
 		var species: int = record["species"]
 		var definition: MonsterDefinition = catalog.monster(species)
 		if definition == null:
-			return {"ok": false, "error": "精灵市场缺少物种 %d 的定义。" % species}
-		var icon: Variant = MenuModel.menu_ball_icon(definition.attribute_group, ball_icons)
-		if icon == null:
-			return {"ok": false, "error": "精灵市场缺少物种 %d 的球图标配置。" % species}
+			push_error("精灵市场缺少物种 %d 的定义。" % species)
+			return false
+		if not MenuModel.menu_ball_icon(definition.attribute_group, ball_icons) is int:
+			push_error("精灵市场缺少物种 %d 的球图标配置。" % species)
+			return false
+		var icon: int = MenuModel.menu_ball_icon(definition.attribute_group, ball_icons)
 		var arguments: Array = record["nativeArguments"]
 		result.append({
 			"index": index,
 			"species": species,
 			"level": record["level"],
-			"icon_id": int(icon),
+			"icon_id": icon,
 			"grade": definition.attribute_entry,
 			"marked": false,
 			"equipped": arguments[3] >= 0,
 		})
-	return {"ok": true, "slots": result}
+	slots.append_array(result)
+	return true
 
 
 func _sync_kind_scroll() -> void:

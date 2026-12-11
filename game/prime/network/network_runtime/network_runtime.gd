@@ -6,6 +6,7 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 const View = preload("res://game/prime/network/network_view/network_view.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const MarketRuntime = preload("res://game/prime/network/market_runtime/market_runtime.gd")
+const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 const MailRuntime = preload("res://game/prime/network/mail_runtime/mail_runtime.gd")
 
 var network_selected := 0
@@ -21,6 +22,12 @@ var network_action_confirming := false
 var network_mail_open := false
 var network_mail_selected := 0
 var mail_runtime := MailRuntime.new()
+
+## 战斗区经通用结果路径回包的操作；成功码见 `tools/service/service_battle.py`
+## （加好友 201，其余 200）。
+const BATTLE_OPERATIONS: Array[String] = ["battle-records", "battle-quick", "battle-ranked",
+	"battle-friendly", "battle-challenge", "battle-ranking", "battle-log", "battle-target",
+	"battle-friend-add", "battle-friend-delete"]
 var _after_window_close := Callable()
 
 
@@ -54,87 +61,128 @@ func _leave_mail(context: RefCounted) -> void:
 	context._clear_input()
 
 
-func complete_network_request(context: RefCounted, operation: String, status: int, payload: Variant) -> void:
+func complete_network_request(context: RefCounted, operation: String, status: int, payload: Dictionary) -> Error:
 	if context.scene != C.NETWORK or not network_request_pending:
 		push_error("Service response arrived outside a pending network action.")
-		return
-	network_request_pending = false
-	if not payload is Dictionary:
-		push_error("Invalid service response: operation=%s status=%d payload=%s" %
-			[operation, status, str(payload)])
-		status = 0
-		payload = {"error": "invalid_response", "message": "服务器响应格式无效。"}
-	if operation in ["mail-list", "mail-present", "mail-send", "mail-claim", "mail-delete"]:
-		mail_runtime.complete(context, operation, status, payload)
-		context._clear_input()
-		return
-	if network_entry_request:
-		network_entry_request = false
-		var timestamp: Variant = payload.get("server_time")
-		if status == 200 and (timestamp is int or timestamp is float) and \
-				timestamp == int(timestamp) and timestamp > 0 and timestamp <= 2147483647:
-			network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
-			network_menu_open = true
-			network_slot_page = false
-			network_detail = false
-			network_selected = 0
-			network_result.clear()
-			context.window_state = 1
-		else:
-			var message := "服务器时间响应无效。"
-			if status != 200:
-				message = str(payload.get("message", "网络连接失败。"))
-			show_result(context, {"entry_error": true, "operation": operation, "status": status,
-				"payload": {"message": message}})
-		context._clear_input()
-		return
-	# 未知岛四个页面自带状态机：回包自己去落位，不走下面这扇通用详情窗
-	# （失败时由状态机把正文交给宿主，再由 entry 开详情窗）。
-	if IslandRuntime.handles(operation):
-		network_detail = false
-		network_result = {}
-		context.island_runtime.complete(context, operation, status, payload)
-		context._clear_input()
-		return
-	# 精灵市场六页同一套：请求与回包都归 `market_runtime`，宿主只转发。
+		return ERR_INVALID_DATA
+	if operation == "market-buy" and network_detail and status >= 400 and status < 500 and status != 401 and \
+			not MarketTransactionRuntime.is_business_rejection(operation, status, payload):
+		push_error("市场响应无效：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_INVALID_DATA
+	if operation == "market-buy" and network_detail and \
+			(status < 200 or (status >= 300 and status < 400) or status == 401 or status >= 500):
+		push_error("市场请求失败：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_CANT_CONNECT
 	if MarketRuntime.handles(operation) and not (network_detail and operation == "market-buy"):
+		var error: Error = context.market_runtime.complete(context, operation, status, payload)
+		if error != OK:
+			return error
 		network_detail = false
 		network_result = {}
-		context.market_runtime.complete(context, operation, status, payload)
 		context._clear_input()
-		return
-	if operation in ["battle-friend-add", "battle-friend-delete"] and status in [200, 201]:
-		if payload is Dictionary and context.battle_zone_runtime.complete(context, operation, payload):
-			network_detail = false
-			network_result.clear()
-			context._clear_input()
-			return
-		status = 0
-		payload = {"error": "invalid_response", "message": "好友操作响应格式无效。"}
-	if operation in ["battle-quick", "battle-ranked", "battle-friendly", "battle-challenge",
-			"battle-ranking", "battle-log", "battle-target"] and status == 200:
-		if payload is Dictionary and context.battle_zone_runtime.complete(context, operation, payload):
-			network_detail = false
-			network_result.clear()
-			context._clear_input()
-			return
-		status = 0
-		payload = {"error": "invalid_response", "message": "战斗区域响应格式无效。"}
-	var result := {
-		"operation": operation,
-		"status": status,
-		"payload": payload,
-	}
-	if operation == "battle-records" and status == 200:
-		if context.network_battle_zone:
-			context.battle_zone_runtime.refresh_records(context, result.payload)
-		else:
-			context.battle_zone_runtime.open(context, result.payload)
+		return OK
+	if IslandRuntime.handles(operation):
+		var error: Error = context.island_runtime.complete(context, operation, status, payload)
+		if error != OK:
+			return error
 		network_detail = false
-		network_result.clear()
+		network_result = {}
 		context._clear_input()
-		return
-	show_result(context, result)
+		return OK
+	if operation in ["mail-list", "mail-present", "mail-send", "mail-claim", "mail-delete"]:
+		var error: Error = mail_runtime.complete(context, operation, status, payload)
+		if error != OK:
+			return error
+		context._clear_input()
+		return OK
+	if network_entry_request:
+		if status != 200:
+			push_error("网络入口请求失败：%s HTTP %d %s" % [operation, status, payload])
+			return ERR_CANT_CONNECT
+		if not payload.get("server_time") is int and not payload.get("server_time") is float:
+			push_error("服务器时间响应无效。")
+			return ERR_INVALID_DATA
+		var timestamp: float = float(payload.server_time)
+		if not is_finite(timestamp) or timestamp <= 0 or timestamp > 2147483647 or timestamp != floor(timestamp):
+			push_error("服务器时间响应无效。")
+			return ERR_INVALID_DATA
+		network_request_pending = false
+		network_entry_request = false
+		network_server_time_delta_seconds = int(timestamp) - int(Time.get_unix_time_from_system())
+		network_menu_open = true
+		network_slot_page = false
+		network_detail = false
+		network_selected = 0
+		network_result.clear()
+		context.window_state = 1
+		context._clear_input()
+		return OK
+	if operation in BATTLE_OPERATIONS:
+		return _complete_battle(context, operation, status, payload)
+	if not _is_result_response(operation, status, payload):
+		push_error("网络请求失败：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_CANT_CONNECT
+	network_request_pending = false
+	show_result(context, {"operation": operation, "status": status, "payload": payload})
+	return OK
+
+
+## 通用结果窗只收 2xx 结果与服务端定义的业务拒绝：领取不存在的邮件（`service_mail.py`
+## 404 mail_missing）、详情购买的市场拒绝（与交易页共用 MarketTransactionRuntime 的逐操作白名单）；
+## 未接入操作（状态 0）与其余错误码都是技术错误，由调用方原生报错。
+static func _is_result_response(operation: String, status: int, payload: Dictionary) -> bool:
+	if status >= 200 and status < 300:
+		return true
+	if operation == "market-buy":
+		return MarketTransactionRuntime.is_business_rejection(operation, status, payload)
+	return operation == "claim-mail" and status == 404 and \
+		str(payload.get("error", "")) == "mail_missing"
+
+
+## 战斗区回包：服务端定义的业务拒绝照常进结果窗；其余非成功码与形状无效的成功回包都是
+## 技术错误——原生报错并停在原状态，不开结果窗、不结束待发请求。
+func _complete_battle(context: RefCounted, operation: String, status: int,
+		payload: Dictionary) -> Error:
+	if _is_battle_rejection(operation, status, payload):
+		network_request_pending = false
+		show_result(context, {"operation": operation, "status": status, "payload": payload})
+		return OK
+	if not _is_battle_success(operation, status):
+		push_error("对战请求失败：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_CANT_CONNECT
+	if operation == "battle-records":
+		network_request_pending = false
+		if context.network_battle_zone:
+			context.battle_zone_runtime.refresh_records(context, payload)
+		else:
+			context.battle_zone_runtime.open(context, payload)
+	elif not context.battle_zone_runtime.complete(context, operation, payload):
+		push_error("对战响应无效：%s HTTP %d %s" % [operation, status, payload])
+		return ERR_INVALID_DATA
+	network_detail = false
+	network_result.clear()
+	context._clear_input()
+	return OK
+
+
+## 业务拒绝只认 `service_battle.py` 抛出的错误码：好友不存在／已在列表／满 10 人，
+## 以及对手未登记队伍；其余 4xx 都是请求或协议错误。
+static func _is_battle_rejection(operation: String, status: int, payload: Dictionary) -> bool:
+	var error: String = str(payload.get("error", ""))
+	if operation == "battle-friend-add":
+		return (status == 404 and error == "friend_missing") or \
+			(status == 409 and error in ["friend_exists", "friend_limit"])
+	if operation == "battle-friend-delete":
+		return status == 404 and error == "friend_missing"
+	if operation == "battle-target":
+		return status == 404 and error == "battle_team_missing"
+	return false
+
+
+static func _is_battle_success(operation: String, status: int) -> bool:
+	if operation in ["battle-friend-add", "battle-friend-delete"]:
+		return status in [200, 201]
+	return status == 200
 
 
 func show_result(context: RefCounted, result: Dictionary, before_show := Callable()) -> void:

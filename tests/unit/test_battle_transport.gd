@@ -111,11 +111,11 @@ func test_real_service_battle_result_and_replay() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog))
 	if session.story == null:
 		return
 	session.story.combat.result = "won"
-	var settlement := Settlement.new(session.story.combat, session.story.progress,
+	var settlement: BattleSettlement = Settlement.create(session.story.combat, session.story.progress,
 		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 	session._settlement_ready(settlement)
 	var pending: Dictionary = store.progress[Journal.KEY].duplicate(true)

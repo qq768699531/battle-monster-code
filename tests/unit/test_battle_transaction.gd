@@ -21,11 +21,13 @@ const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.t
 class FixtureStore extends RefCounted:
 	var progress: Dictionary
 	var error := OK
+	var save_calls: int = 0
 
 	func load_slot(_slot: int) -> Dictionary:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 	func save(_slot: int, value: Dictionary) -> int:
+		save_calls += 1
 		if error != OK:
 			return error
 		progress = value.duplicate(true)
@@ -60,13 +62,6 @@ class FixtureEntry extends Entry:
 				_begin_service_action(effect)
 
 
-class FixtureSession extends Session:
-	var failure := ""
-
-	func _fail(message: String) -> void:
-		failure = message
-
-
 class FixtureStatusEntry extends Entry:
 	var last_paint := {}
 
@@ -98,6 +93,32 @@ func _attach_prime_view(entry: Entry) -> void:
 	entry._prime_view = view
 
 
+func test_authentication_failure_never_retries_or_changes_transaction() -> void:
+	var client: FixtureClient = FixtureClient.new()
+	var entry: FixtureEntry = FixtureEntry.new()
+	entry._service_client = client
+	entry._runtime = Prime.new()
+	entry._pending_service_action = {"action": "mail-claim", "slot": 0}
+	entry._mail_request_inflight = true
+	entry._market_request_inflight = true
+	entry._battle_request_inflight = true
+	entry._island_box_inflight = true
+	entry._island_progress_inflight = true
+	for operation: String in ["save-id", "mail-claim", "market-create", "battle-create-team",
+			"battle-recovery", "island-box-transaction", "island-progress", "network-time"]:
+		entry._on_service_response(operation, 401, {"error": "unauthorized"})
+		assert_push_error("服务操作 %s 认证失败" % operation)
+	assert_true(client.requests.is_empty())
+	assert_eq(client.token, "token")
+	assert_eq(entry._pending_service_action, {"action": "mail-claim", "slot": 0})
+	assert_true(entry._mail_request_inflight and entry._market_request_inflight and \
+		entry._battle_request_inflight and entry._island_box_inflight and \
+		entry._island_progress_inflight)
+	assert_eq(entry._runtime.warning_kind, 0)
+	entry.free()
+	client.free()
+
+
 func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void:
 	for completed_today in [false, true]:
 		var store := FixtureStore.new()
@@ -124,7 +145,7 @@ func test_battle_zone_binds_daily_challenge_status_from_saved_progress() -> void
 		entry.free()
 
 
-func test_entry_persists_create_before_request_and_recovers_active_snapshot() -> void:
+func test_entry_persists_create_and_does_not_replay_active_snapshot() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
@@ -156,21 +177,17 @@ func test_entry_persists_create_before_request_and_recovers_active_snapshot() ->
 	assert_eq(store.progress[Journal.KEY].phase, "active")
 	assert_eq(entry.opened_slot, 0)
 	entry.opened_slot = -1
+	var request_count: int = client.requests.size()
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	assert_eq(client.requests.back().method, HTTPClient.METHOD_GET)
-	assert_eq(client.requests.back().key, pending.id)
-	var changed_receipt := receipt.duplicate(true)
+	assert_push_error("待确认的联网对局")
+	assert_eq(client.requests.size(), request_count)
+	var changed_receipt: Dictionary = receipt.duplicate(true)
 	changed_receipt.encounter.team[0].level = 6
-	entry._on_service_response("battle-recovery", 200, changed_receipt)
+	assert_false(Transactions.matches_active(store.progress, 200, changed_receipt))
+	assert_true(Transactions.matches_active(store.progress, 200, receipt))
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_eq(entry.opened_slot, -1)
 	assert_eq(store.progress[Journal.KEY].phase, "active")
-	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	entry._on_service_response("battle-recovery", 200, receipt)
-	assert_eq(entry.opened_slot, 0)
 	entry.free()
 	client.free()
 
@@ -192,6 +209,8 @@ func test_failed_create_save_does_not_send_team_or_encounter() -> void:
 		"opponent": "bob", "mode": "ranked"})
 	entry._on_service_response("battle-service-health", 200,
 		{"battle_encounters": true, "service_id": "a".repeat(32)})
+	assert_push_error("无法保存对局日志")
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_eq(client.requests.size(), 1)
 	assert_false(store.progress.has(Journal.KEY))
 	assert_eq(entry.opened_slot, -1)
@@ -270,7 +289,7 @@ func test_session_persists_network_defeat_before_exit() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog))
 	if session.story == null or session.battle_view == null:
 		return
 	session._network_defeat_ready()
@@ -285,15 +304,39 @@ func test_session_keeps_active_encounter_when_result_save_fails() -> void:
 	var store := _ranked_session_store(member)
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
-	var session := FixtureSession.new()
+	var session: Session = Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog))
 	if session.story == null or session.battle_view == null:
 		return
 	store.error = ERR_FILE_CANT_WRITE
+	watch_signals(session)
 	session._network_defeat_ready()
+	assert_push_error("对局结果保存失败")
 	assert_eq(store.progress[Journal.KEY].phase, "active")
-	assert_true(session.failure.contains("保存失败"))
+	session._completed({"result": "lost"})
+	assert_push_error("对局结束但结果尚未保存。")
+	assert_eq(store.save_calls, 1, "失败后结束回调不能重放结果保存")
+	assert_signal_not_emitted(session, "finished")
+
+
+func test_session_prepare_error_stays_out_of_game_ui() -> void:
+	var store: FixtureStore = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 0)
+	var entry: Node2D = MainScene.instantiate()
+	entry.set_script(FixtureTransitionEntry)
+	add_child_autofree(entry)
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._runtime.network_request_pending = true
+	entry._battle_recovering = true
+	entry._open_network_battle(0)
+	assert_push_error("无法读取已确认的对局快照。")
+	assert_not_null(entry._battle_session, "保留失败现场")
+	assert_null(entry._battle_transition)
+	assert_true(entry._battle_recovering)
+	assert_true(entry._runtime.network_request_pending)
+	assert_eq(entry._runtime.warning_kind, 0, "技术错误不显示在游戏画面")
 
 
 func test_session_persists_victory_and_rewards_together_once() -> void:
@@ -304,11 +347,11 @@ func test_session_persists_victory_and_rewards_together_once() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog))
 	if session.story == null or session.battle_view == null:
 		return
 	session.story.combat.result = "won"
-	var settlement := Settlement.new(session.story.combat, session.story.progress,
+	var settlement: BattleSettlement = Settlement.create(session.story.combat, session.story.progress,
 		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 	session._settlement_ready(settlement)
 	assert_eq(store.progress[Journal.KEY].phase, "result")
@@ -397,11 +440,11 @@ func test_final_challenge_victory_is_saved_with_reward_and_result() -> void:
 	var session := Session.new()
 	add_child_autofree(session)
 	assert_true(session.start(store, 0, resources, AssetCatalog,
-		2000000000 - int(Time.get_unix_time_from_system())), session.last_error)
+		2000000000 - int(Time.get_unix_time_from_system())))
 	if session.story == null or session.battle_view == null:
 		return
 	session.story.combat.result = "won"
-	var settlement := Settlement.new(session.story.combat, session.story.progress,
+	var settlement: BattleSettlement = Settlement.create(session.story.combat, session.story.progress,
 		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 	session._settlement_ready(settlement)
 	assert_eq(store.progress[Journal.KEY].result, "win")
@@ -462,7 +505,7 @@ func test_challenge_defeat_discards_unsaved_battle_changes() -> void:
 	assert_true(resources.initialize(AssetCatalog))
 	var session := Session.new()
 	add_child_autofree(session)
-	assert_true(session.start(store, 0, resources, AssetCatalog), session.last_error)
+	assert_true(session.start(store, 0, resources, AssetCatalog))
 	if session.story == null or session.battle_view == null:
 		return
 	session.story.progress.parameter.moneyBalance = 123
@@ -520,10 +563,10 @@ func test_challenge_reward_survives_full_bag_and_save_failure() -> void:
 	store.progress.inventory.clear()
 	store.error = ERR_FILE_CANT_WRITE
 	entry._finish_challenge_reward(0, true)
+	assert_push_error("挑战赛奖励保存失败")
 	assert_true(store.progress.inventory.is_empty() and not store.progress[Challenge.KEY].reward.claimed and \
-		entry._runtime.warning_text.contains("保存失败"),
-		"保存失败不能显示已获得或丢失领取机会")
-	entry._runtime._advance_warning_queue()
+		entry._runtime.warning_kind == 0,
+		"保存失败不得显示技术错误或丢失领取机会")
 	store.error = OK
 	var client := FixtureClient.new()
 	entry._service_client = client
@@ -558,7 +601,7 @@ func test_challenge_money_reward_waits_for_balance_capacity() -> void:
 	entry.free()
 
 
-func test_challenge_recovery_returns_to_menu_without_forcing_next_fight() -> void:
+func test_pending_challenge_result_is_not_replayed_or_changed() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
@@ -582,30 +625,19 @@ func test_challenge_recovery_returns_to_menu_without_forcing_next_fight() -> voi
 	entry._runtime.network_request_pending = true
 	entry._runtime.network_entry_request = true
 	entry._slot_progress = [store.progress.duplicate(true)]
+	var original: Dictionary = store.progress.duplicate(true)
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	assert_eq(client.requests.back().operation, "battle-service-time")
-	entry._on_service_response("battle-service-time", 200, {"server_time": 2000000000})
-	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
+	assert_push_error("待确认的联网对局")
+	assert_true(client.requests.is_empty())
+	assert_eq(store.progress, original)
+	var receipt: Dictionary = {"service_id": "a".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "challenge",
 			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
-	entry._on_service_response("battle-recovery", 200, receipt)
-	assert_false(store.progress.has(Journal.KEY))
-	assert_eq(client.requests.back().operation, "network-time")
-	entry._on_service_response("network-time", 200, {"server_time": 2000000000})
-	assert_eq([client.requests.back().operation, entry._runtime.network_menu_open,
-		store.progress[Challenge.KEY].wins], ["network-time", true, 1],
-		"恢复或重新进入网络页不强制继续挑战")
-	entry._begin_service_action({"action": "battle-start", "slot": 0,
-		"mode": "challenge", "opponent": "bob"})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	entry._on_service_response("battle-service-time", 200, {"server_time": 2000000000})
-	assert_eq(store.progress[Journal.KEY].mode, "challenge")
-	assert_eq(store.progress[Journal.KEY].phase, "create")
-	assert_eq(store.progress[Challenge.KEY].wins, 1)
-	assert_eq(client.requests.back().operation, "battle-create-team")
+	var result: Dictionary = Transactions.acknowledge(store.progress, 200, receipt)
+	assert_true(result.ok)
+	assert_false(result.progress.has(Journal.KEY))
+	assert_eq(result.progress[Challenge.KEY].wins, 1)
+	assert_eq(store.progress, original)
 	entry.free()
 	client.free()
 
@@ -667,8 +699,8 @@ func test_challenge_victory_previews_next_opponent_and_allows_leaving() -> void:
 	zone.dispatch(entry._runtime, TouchCode.Key.BACK)
 	entry._runtime.window_state = UI.WINDOW_PHASE.CLOSED
 	entry._runtime.network_runtime.run(entry._runtime)
-	assert_eq([zone.page, store.progress[Challenge.KEY].wins, entry._market_slot_error(0)],
-		[zone.Page.CHALLENGE, 1, ""], "中途退出保留连胜，不锁住其他存档操作")
+	assert_eq([zone.page, store.progress[Challenge.KEY].wins, entry._slot_network_blocked(0)],
+		[zone.Page.CHALLENGE, 1, false], "中途退出保留连胜，不锁住其他存档操作")
 	entry.free()
 	client.free()
 
@@ -687,6 +719,8 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 	_bind_account(entry, store, client)
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
+	entry._audio = AudioManager
+	_attach_prime_view(entry)
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
 	var health := {"battle_encounters": true, "service_id": "a".repeat(32)}
@@ -713,15 +747,16 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 		var session := Session.new()
 		add_child(session)
 		assert_true(session.start(store, 0, resources, AssetCatalog,
-			entry._runtime.network_server_time_delta_seconds), session.last_error)
+			entry._runtime.network_server_time_delta_seconds))
 		session.story.combat.result = "won"
-		var settlement := Settlement.new(session.story.combat, session.story.progress,
+		var settlement: BattleSettlement = Settlement.create(session.story.combat, session.story.progress,
 			AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 		session._settlement_ready(settlement)
-		session.free()
 		assert_eq(store.progress[Challenge.KEY].wins, win)
 		assert_eq(store.progress[Journal.KEY].phase, "result")
-		entry._begin_service_action({"action": "network-time", "slot": 0})
+		entry._battle_session = session
+		entry._close_network_battle("win", "", 0)
+		assert_eq(client.requests.back().operation, "battle-service-health")
 		entry._on_service_response("battle-service-health", 200, health)
 		entry._on_service_response("battle-service-time", 200, {"server_time": 2000000000})
 		receipt.encounter.status = "complete"
@@ -729,7 +764,7 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 		entry._on_service_response("battle-recovery", 200, receipt)
 		assert_false(store.progress.has(Journal.KEY))
 		if win < 10:
-			assert_eq(client.requests.back().operation, "network-time")
+			assert_eq(client.requests.back().operation, "battle-records")
 			entry._begin_service_action({"action": "battle-start", "slot": 0,
 				"opponent": "bob", "mode": "challenge"})
 			entry._on_service_response("battle-service-health", 200, health)
@@ -786,7 +821,7 @@ func test_encounter_snapshot_result_and_restart_recovery() -> void:
 	assert_eq(DirAccess.remove_absolute(folder), OK)
 
 
-func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
+func test_entry_preserves_persisted_result_without_replay() -> void:
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0]}
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 0)
@@ -804,32 +839,21 @@ func test_entry_replays_persisted_result_without_duplicate_rewards() -> void:
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	assert_eq(client.requests.back().operation, "battle-service-health")
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "c".repeat(32)})
+	assert_push_error("待确认的联网对局")
 	assert_true(store.progress.has(Journal.KEY))
-	assert_eq(client.requests.size(), 1)
-	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	assert_eq(client.requests.back().key, "b".repeat(32))
-	assert_eq(client.requests.back().body, {"username": "01123456789", "result": "win"})
-	var receipt := {"service_id": "a".repeat(32), "username": "01123456789",
+	assert_true(client.requests.is_empty())
+	var receipt: Dictionary = {"service_id": "c".repeat(32), "username": "01123456789",
 		"encounter": {"id": "b".repeat(32), "opponent": "bob", "mode": "ranked",
 			"status": "complete", "result": "win", "own_team": [member], "team": [member]}}
-	store.error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("battle-recovery", 200, receipt)
+	assert_false(Transactions.acknowledge(store.progress, 200, receipt).ok)
+	receipt.service_id = "a".repeat(32)
+	var acknowledged: Dictionary = Transactions.acknowledge(store.progress, 200, receipt)
+	assert_true(acknowledged.ok)
+	assert_false(acknowledged.progress.has(Journal.KEY))
+	assert_eq(acknowledged.progress.parameter.moneyBalance, 123)
+	assert_eq(store.progress.parameter.moneyBalance, 123)
+	assert_false(Transactions.acknowledge(acknowledged.progress, 200, receipt).ok)
 	assert_true(store.progress.has(Journal.KEY))
-	store.error = OK
-	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("battle-service-health", 200,
-		{"battle_encounters": true, "service_id": "a".repeat(32)})
-	entry._on_service_response("battle-recovery", 200, receipt)
-	assert_false(store.progress.has(Journal.KEY))
-	assert_eq(store.progress.parameter.moneyBalance, 123)
-	assert_eq(client.requests.back().operation, "network-time")
-	entry._on_service_response("battle-recovery", 200, receipt)
-	assert_eq(store.progress.parameter.moneyBalance, 123)
 	entry.free()
 	client.free()
 

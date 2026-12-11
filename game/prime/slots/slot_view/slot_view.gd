@@ -81,11 +81,9 @@ func configure(catalog: Object) -> bool:
 		return false
 	var world := WorldResources.new()
 	if not world.initialize(catalog):
-		last_error = world.last_error
 		return false
 	var bindings: Variant = world.npc_bindings()
 	if bindings == null:
-		last_error = world.last_error
 		return false
 	_npc_records = bindings
 	return true

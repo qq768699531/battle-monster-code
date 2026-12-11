@@ -1,5 +1,6 @@
 extends Control
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 ## The caller supplies the encounter and resources; settlement remains caller-owned.
 ## Godot players animate poses and schedule display steps; results await confirmation.
 ##
@@ -348,10 +349,10 @@ func _load_action(identity: String, action: int) -> bool:
 
 ## 一步已应用：把模块算好的状态落成提示，再重画。本页不再逐帧算姿态／位移。
 func _action_stepped() -> void:
-	var pending := _action.notes.duplicate()
-	_action.notes.clear()
-	if phase != "action" or _closed:
+	if phase != "action" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
+	var pending: Array = _action.notes.duplicate()
+	_action.notes.clear()
 	for note: Dictionary in pending:
 		match String(note.get("kind", "")):
 			"attribute":
@@ -366,7 +367,7 @@ func _action_stepped() -> void:
 
 
 func _action_finished() -> void:
-	if phase == "action" and not _closed:
+	if phase == "action" and not _closed and process_mode != Node.PROCESS_MODE_DISABLED:
 		_content_monster = null
 		_applied_steps = -1
 		if _capture_result_pending:
@@ -600,17 +601,14 @@ func _begin_victory() -> void:
 func _open_result() -> void:
 	if phase != "result" or battle == null or battle.result != "won" or settlement != null:
 		return
-	settlement = Settlement.new(battle, _progress, _presentation.catalog,
+	settlement = Settlement.create(battle, _progress, _presentation.catalog,
 		battle._random, _auto_announced, event_drop)
-	if not settlement.configuration_error.is_empty():
-		phase = "settlement_error"
-		_set_note("战斗结算配置错误，无法发放奖励；返回标题后请读取存档。")
-		$Actions.show()
-		_button(200, "返回标题", _exit_to_title)
+	if settlement == null:
+		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
-	var title_id := 14
+	var title_id: int = 14
 	if battle.allow_flee:
 		title_id = 13
 	$Result.open(settlement, _presentation, _progress, title_id)
@@ -943,26 +941,28 @@ func _target_accepted(index: int) -> void:
 ## 所以「HP 已满」这类结果只是显示 msg.fxt 482／483／484，道具不消耗、仍停在选目标。
 func _use_item() -> void:
 	phase = "target"
-	var item_id := int(selected_item.get("id", -1))
-	if item_id < 0 or _inventory_count(item_id) <= 0 or not _consume_item.is_valid():
-		_set_note("道具数量不足或背包不可用。")
+	var item_id: int = int(selected_item.get("id", -1))
+	if item_id < 0 or not _consume_item.is_valid():
+		push_error("战斗道具记录或扣除入口不可用")
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	if _inventory_count(item_id) <= 0:
+		_set_note("道具数量不足。")
 		_refresh_display()
 		return
 	var response: Dictionary = battle.use_item(selected_item, target)
 	if not response.get("ok", false):
+		push_error("战斗道具使用失败：%s" % str(response.get("error", "")))
+		process_mode = Node.PROCESS_MODE_DISABLED
 		return
-	var code := int(response.get("code", 0))
-	# 原生 `Battle_Target_mKeyPressed` 是 `Game_infoInit` 的调用点之一：道具结果的记录
-	# （msg.fxt 482／483／484 等）由 `_item_message` 取出后进提示栈。
-	_set_note(_item_message(code))
+	var code: int = int(response.get("code", 0))
 	# 扣道具只看 `Ball_stdUse` 的 `v6`：经验窗口、随机生成等分支也要扣，并不止会播特效的那几种。
 	if bool(response.get("consumed", false)) and not _consume_item.call(item_id, 1):
-		phase = "settlement_error"
-		_set_note("道具扣除失败；返回标题后请读取存档。")
-		$Actions.show()
-		_button(200, "返回标题", _exit_to_title)
-		_refresh_display()
+		push_error("战斗道具扣除失败：%d" % item_id)
+		process_mode = Node.PROCESS_MODE_DISABLED
 		return
+	# 原生 `Battle_Target_mKeyPressed` 是 `Game_infoInit` 的调用点之一。
+	_set_note(_item_message(code))
 	# 原生 switch 只处理 0..17；18（吃不下了）不推进状态，只弹 495，仍停在选目标。
 	if not [ItemEffect.Code.HP, ItemEffect.Code.SP, ItemEffect.Code.BOTH, ItemEffect.Code.REVIVED,
 			ItemEffect.Code.CURED, ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD,
@@ -978,7 +978,6 @@ func _use_item() -> void:
 ## 第 0 步把 `b_effect` 挂在目标身上。
 func _begin_item_action(code: int) -> void:
 	phase = "action"
-	_clear_buttons()
 	_acting_actor = battle.actor
 	_action_target = target
 	_action_kind = "item"
@@ -1022,8 +1021,12 @@ func _item_message(code: int) -> String:
 func _run_capture() -> void:
 	if phase in ["action", "result"] or _closed:
 		return
-	var item_id := int(selected_item.get("id", -1))
-	if item_id < 0 or _inventory_count(item_id) <= 0 or not _consume_item.is_valid():
+	var item_id: int = int(selected_item.get("id", -1))
+	if item_id < 0 or not _consume_item.is_valid():
+		push_error("捕获道具记录或扣除入口不可用")
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	if _inventory_count(item_id) <= 0:
 		phase = "target"
 		_set_note("捕获道具数量不足，无法捕获。")
 		_refresh_display()
@@ -1035,11 +1038,15 @@ func _run_capture() -> void:
 	# 捕获成功时敌人在结果帧才消失，所以这 0.05 秒一步的演出从动作前的快照开始。
 	var shown: Array = _display_balls.duplicate(true)
 	var response: Dictionary = battle.capture(selected_item, target, _consume_item)
+	if response.is_empty():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	if not response.get("ok", false):
 		phase = "target"
 		_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
 		_refresh_display()
 		return
+	_clear_buttons()
 	_capture_caught = bool(response.get("caught", false))
 	_action_kind = "capture"
 	_capture_result_pending = true
@@ -1108,9 +1115,10 @@ func _run(action: String, chosen_target: int) -> void:
 			clips = _content_monster.awakened_attack_clips
 		else:
 			clips = _content_monster.attack_clips
-		var sequence_error := _content_sequence_error(clips)
+		var sequence_error: String = _content_sequence_error(clips)
 		if not sequence_error.is_empty():
-			_content_action_error(sequence_error)
+			push_error(sequence_error)
+			process_mode = Node.PROCESS_MODE_DISABLED
 			return
 		content_hits = []
 		var events: Dictionary = $Field.content_events(_acting_actor, clips, _content_monster.clone_clips)
@@ -1127,6 +1135,9 @@ func _run(action: String, chosen_target: int) -> void:
 	else:
 		response = battle.act(action, chosen_target, frame_counts, segment_frames,
 			true, content_hits, content_clones_all)
+	if response.is_empty():
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	if not response.get("ok", false):
 		phase = "settlement_error"
 		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
@@ -1156,23 +1167,14 @@ func _run(action: String, chosen_target: int) -> void:
 		_action.begin_content(_display_balls, battle.balls, _acting_actor, action == "skill")
 		_refresh_display()
 		if not $Field.play_content_sequence(_acting_actor, clips):
-			_content_action_error("无法播放精灵动作")
+			process_mode = Node.PROCESS_MODE_DISABLED
 	else:
 		_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
 
 
-func _content_action_error(error: String) -> void:
-	$Field.clear_content_sequence()
-	_content_monster = null
-	phase = "settlement_error"
-	_set_note("无法执行战斗：%s；返回标题后请读取存档。" % error)
-	$Actions.show()
-	_button(200, "返回标题", _exit_to_title)
-	_refresh_display()
-
-
 func _content_hit(hit_id: StringName, target: int) -> void:
-	if phase != "action" or _content_monster == null:
+	if phase != "action" or _content_monster == null or \
+			process_mode == Node.PROCESS_MODE_DISABLED:
 		return
 	var sounds: Array[int] = []
 	var hits: Array[Dictionary] = battle.resolve_content_hit(
@@ -1181,7 +1183,8 @@ func _content_hit(hit_id: StringName, target: int) -> void:
 
 
 func _content_clone(clone_id: StringName) -> void:
-	if phase != "action" or _content_monster == null:
+	if phase != "action" or _content_monster == null or \
+			process_mode == Node.PROCESS_MODE_DISABLED:
 		return
 	var key := String(clone_id)
 	var config: Dictionary = _content_monster.clone_events.get(key, {})
@@ -1199,23 +1202,26 @@ func _content_clone(clone_id: StringName) -> void:
 			entry["motion"] = Vector4(0, 0, 1, 0)
 		var slot: int = _action.add_content_clone(entry, $Field.content_clone_capacity())
 		if slot < 0:
-			_content_action_error("精灵分身数量超过表现槽位")
+			push_error("精灵分身数量超过表现槽位")
+			process_mode = Node.PROCESS_MODE_DISABLED
 			return
 		$Field.register_content_clone(slot, clone_target)
 		_refresh_display()
 		if not $Field.play_content_clone(slot, _content_monster.clone_clips[key]):
-			_content_action_error("无法播放精灵分身")
+			process_mode = Node.PROCESS_MODE_DISABLED
 			return
 
 
 func _content_clone_finished(slot: int) -> void:
-	if phase == "action" and _content_monster != null:
+	if phase == "action" and _content_monster != null and \
+			process_mode != Node.PROCESS_MODE_DISABLED:
 		_action.remove_content_clone(slot)
 		_refresh_display()
 
 
 func _content_reaction_finished(actor: int) -> void:
-	if phase == "action" and _content_monster != null:
+	if phase == "action" and _content_monster != null and \
+			process_mode != Node.PROCESS_MODE_DISABLED:
 		_action.content_reaction_finished(actor)
 
 
@@ -1234,6 +1240,12 @@ func _say_passive_activated(owner: int) -> void:
 ## 捕获演出的一个分镜：位移／淡入淡出／主角投球都由 `$Field.capture_frame` 按原生帧序做，
 ## 这里只接结果帧（`b_effect` 37／38）与成功第 21 帧的入包（原生 `Object_objRemove` + `Ball_stdAddEx`）。
 func _show_capture_stage(stage: int, frame: int, target: int) -> void:
+	if process_mode == Node.PROCESS_MODE_DISABLED:
+		return
+	if stage == Battle.CaptureStage.OBTAINED and not _capture_monster.is_valid():
+		push_error("捕获入口不可用")
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return
 	$Field.capture_frame(stage, frame)
 	if stage == Battle.CaptureStage.WAIT and frame == 0:
 		exclusive_effect_requested.emit(Sound.CAPTURE_START)
@@ -1243,15 +1255,15 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 		effect_requested.emit(Sound.CAPTURE_SUCCESS)
 		if target >= 0 and target < _display_balls.size():
 			_display_balls[target] = {}
-		var record := _capture_record
+		var record: Dictionary = _capture_record
 		_capture_record = {}
-		if not _capture_monster.is_valid():
-			_set_note("无法入包：捕获入口不可用。")
-			push_error("捕获入口不可用")
-		elif not record.is_empty():
-			var failure: String = _capture_monster.call(record)
-			if not failure.is_empty():
-				_set_note(failure)
+		if record.is_empty():
+			return
+		var outcome: MonsterAcquisition.Outcome = _capture_monster.call(record)
+		if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+			_set_note("怪物背包已满，捕获到的精灵没有入包")
+		elif outcome == MonsterAcquisition.Outcome.INVALID_DATA:
+			process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## 原生 `Battle_Capture_Action_mPaint`：演出收尾后开 Box2 结果窗（`Menu_win_Box2_DrawOk`），
@@ -1459,13 +1471,17 @@ func _defeat_confirmed() -> void:
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
 ## 野外免费复活复用恢复和后续时序，但不调用道具扣除或现金购买。
-func _defeat_revive(free := false) -> void:
+func _defeat_revive(free: bool = false) -> void:
 	if battle.result != "lost":
 		return
 	if not free:
-		var item_id := Battle.revive_item_id()
-		if not _consume_item.is_valid() or not _consume_item.call(item_id, 1):
-			_set_note("复活道具数量不足或背包不可用。")
+		var item_id: int = Battle.revive_item_id()
+		if not _consume_item.is_valid():
+			push_error("复活道具扣除入口不可用")
+			process_mode = Node.PROCESS_MODE_DISABLED
+			return
+		if not _consume_item.call(item_id, 1):
+			_set_note("复活道具数量不足。")
 			return
 	battle.revive()
 	_display_balls = battle.presentation_balls()

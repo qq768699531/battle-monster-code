@@ -12,6 +12,7 @@ const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const ItemSelect = preload("res://game/menu/item/item_select/item_select.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
 enum Page { MENU, MONSTER, ITEMS, SKILL, MONEY, PARTY }
 const LABELS := ["获得精灵", "获得物品", "获得技能书", "获得金币", "修改精灵"]
@@ -222,15 +223,22 @@ func _grant_monster(species: int) -> void:
 	var record := {"species": species, "level": 1, "nativeArguments": [species, 1, 0, -1, 0],
 		"nickname": 0, "experience": 0, "feel": 0, "food": MonsterState.FOOD_MAX,
 		"brainCurrent": MonsterTraits.BRAIN_CURRENT_INITIAL, "brainLimit": MonsterTraits.BRAIN_LIMIT}
-	var failure := _story.capture_monster(record)
-	if not failure.is_empty():
-		MessageStack.notify(-1, failure)
+	var outcome: MonsterAcquisition.Outcome = MonsterAcquisition.check(_story.progress, record,
+		_catalog)
+	if outcome == MonsterAcquisition.Outcome.INVALID_DATA:
+		return
+	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+		MessageStack.notify(-1, "怪物背包已满，精灵没有入包")
+		return
+	var obtained: MonsterAcquisition.Outcome = _story.capture_monster(record)
+	if obtained != MonsterAcquisition.Outcome.OBTAINED:
+		push_error("精灵入包检查通过后仍未入包：%d" % obtained)
 		return
 	changed.emit()
 
 
 func _grant_skill(item_id: int) -> void:
-	if not _story._add_inventory_item(item_id, 1, false):
+	if not _story._add_inventory_item(item_id, 1):
 		MessageStack.notify(-1, "技能书无法放入背包")
 		return
 	changed.emit()
@@ -256,7 +264,7 @@ func _money_editing_changed(editing: bool) -> void:
 
 
 func _amount_decided(quantity: int) -> void:
-	if not _story._add_inventory_item(_item_id, quantity, false):
+	if not _story._add_inventory_item(_item_id, quantity):
 		MessageStack.notify(-1, "物品无法放入背包")
 		return
 	changed.emit()
