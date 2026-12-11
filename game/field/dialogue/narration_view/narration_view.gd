@@ -47,7 +47,6 @@ const TEXT_MARGIN := 50
 const RHYTHM_ANIMATION := &"step"
 
 var placement: int = Format.WHITE_ON_BLACK
-var last_error := ""
 ## Scene 的 `Rhythm/step` 每帧写进来：本步已过的比例（0→1），给最新一行／淡出行算 alpha。
 var ramp: float = 0.0
 
@@ -86,7 +85,7 @@ func _ready() -> void:
 	gui_input.connect(_on_touch_input)
 	_font = _lines.get_theme_font("font")
 	if _font == null:
-		last_error = "字幕字体缺失"
+		push_error("字幕字体缺失")
 	_viewport_size = Vector2i(int(_lines.offset_right - _lines.offset_left),
 		int(_lines.offset_bottom - _lines.offset_top))
 	var first: Label = _lines.get_child(0) as Label
@@ -97,7 +96,7 @@ func _ready() -> void:
 
 
 ## 建立字幕：`records` 是 CHT 组记录，`layout` 是版式号（原样收下，1–3 之外的取值也要跑完时间轴）。
-## 返回 false 表示没有任何正文（翻译缺失），调用方应立即结束该指令而不是显示空白屏。
+## 没有正文时报告资源错误并停止该指令。
 func present(records: Array, layout: int) -> bool:
 	placement = layout
 	_pages.clear()
@@ -108,7 +107,7 @@ func present(records: Array, layout: int) -> bool:
 		if text is String and not text.is_empty():
 			_pages.append(_wrap(text))
 	if _pages.is_empty():
-		last_error = "叙事字幕没有正文"
+		push_error("叙事字幕没有正文")
 		return false
 	_apply_backdrop()
 	_page = 0

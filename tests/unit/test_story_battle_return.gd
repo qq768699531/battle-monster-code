@@ -76,6 +76,7 @@ func test_story_battle_return() -> void:
 	var won := false
 	var moved := false
 	var removed := false
+	var waiting: bool = false
 	var samples: Array = []
 	var returned := false
 	for _frame in range(12000):
@@ -97,6 +98,8 @@ func test_story_battle_return() -> void:
 			returned = field.battle_view == null and field.story._pending.get("kind") != "battle"
 			var member: Dictionary = field.story._actor(13)
 			if not member.is_empty():
+				waiting = waiting or (field.story._pending.get("kind") == "timeline" and \
+					int(field.story._pending.get("opcode", -1)) == Story.Op.WAIT)
 				samples.append([float(member.x), float(member.y)])
 				moved = moved or float(member.y) > 26.0
 		if moved and field.story.progress.eventId == 8 and field.story._actor(13).is_empty():
@@ -107,10 +110,83 @@ func test_story_battle_return() -> void:
 	assert_true(won, "须通过真实战斗获胜")
 	assert_true(returned, "战斗视图和剧情战斗等待必须在事件8走位前结束")
 	assert_true(moved, "事件8演员13须实际走位")
+	assert_true(waiting, "演员移动期间须按剧情等待完成后继续")
 	assert_true(removed, "事件8演员13须在原版指令处移除")
 	assert_true(not samples.is_empty(), "事件8等待期间至少观测到一次演员移动")
-	assert_eq(samples.back(), [12.0, 27.75],
-		"场景等待结束前，演员移动到原版删除位置")
+	assert_true(field.story.trace.has("evt8#18:%d" % Story.Op.REMOVE_ACTOR),
+		"须执行剧情中的移除指令，而不是提前销毁演员")
+
+
+func test_anna_clown_victory_returns_to_story() -> void:
+	var members: Array[Dictionary] = []
+	for species: int in [110, 15, 106]:
+		members.append({"species": species, "level": 99,
+			"nativeArguments": [species, 99, 1, 57, 0], "brainCurrent": 16,
+			"passiveSlots": [[142, 6], [45, 6], [130, 6], [0, 0], [0, 0], [0, 0]],
+			"nickname": 0, "experience": 0})
+	await _anna_clown_return(members, "won")
+
+
+func test_anna_clown_defeat_returns_to_story() -> void:
+	var members: Array[Dictionary] = []
+	for _index in range(3):
+		members.append({"species": 49, "level": 1,
+			"nativeArguments": [49, 1, 0, -1, 0], "nickname": 0, "experience": 0})
+	await _anna_clown_return(members, "lost")
+
+
+func _anna_clown_return(members: Array[Dictionary], expected_result: String) -> void:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var store := Slot.new()
+	store.progress = Story.initial_progress(0, 2)
+	Story.place_hero(store.progress, 26, Vector2i(19, 32))
+	store.progress.eventId = 32
+	# 原版开战前的黑幕检查点；记录 84 开战，85 回满，事件 33 以战斗返回触发器 8 继续。
+	store.progress.cursor = 83
+	store.progress.monsters = members
+	store.progress.partyOrder = [0, 1, 2]
+	var field = FieldScene.instantiate()
+	add_child_autofree(field)
+	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
+	var deadline := Time.get_ticks_msec() + 120000
+	var entered := false
+	var result_observed := false
+	var resumed := false
+	var finished := false
+	var final_dialogue := false
+	for _frame in range(12000):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		if int(field.story.progress.eventId) == 33 and int(field.dialogue.get("group", -1)) == 33:
+			final_dialogue = true
+		if not field.dialogue.is_empty():
+			field.confirm_dialogue()
+		field.advance(get_process_delta_time())
+		if field.battle_view != null:
+			entered = true
+			var view = field.battle_view
+			if not view.auto_mode and view.phase in ["command", "target"]:
+				view.press("Book")
+			result_observed = result_observed or view.battle.result == expected_result
+			if view.phase in ["result", "defeat"]:
+				view.press("Enter")
+		if int(field.story.progress.eventId) == 33 and int(field.dialogue.get("group", -1)) == 0:
+			resumed = field.battle_view == null and field.story._pending.get("kind") == "dialogue"
+		if int(field.story.progress.eventId) == 34:
+			finished = int(field.story.progress.quest) == 20
+			break
+		await get_tree().process_frame
+	assert_true(entered, "须实际进入营救安娜的小丑战斗")
+	assert_true(result_observed, "须通过真实战斗得到 %s 结果" % expected_result)
+	assert_true(resumed, "退出战斗后须到达原版后续对白")
+	assert_true(finished and final_dialogue, "完整播放战后剧情并推进任务，不能停在黑幕或中途对白")
+	if not finished:
+		return
+	var anna: Dictionary = field.story._actor(10)
+	var bella: Dictionary = field.story._actor(3)
+	assert_eq([field.story.progress.mapId, anna.x, anna.y, bella.action], [128, 6, 4, 104],
+		"原事件结尾回到病房，安娜在床边，贝拉保持躺卧动作")
 
 
 func test_anna_first_appearance_after_battles() -> void:

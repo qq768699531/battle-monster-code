@@ -22,6 +22,12 @@ func _actors() -> void:
 	_story._emit("actors", {"actors": _story.progress["actors"]})
 
 
+func cancel_non_player_motions() -> void:
+	for motion_id: int in _story._motions.keys():
+		if int(_story._motions[motion_id].actor.id) != 0:
+			_story._events.cancel_move(motion_id)
+
+
 ## 原生 `Object_objRemove`：把对象移出对象池。指令（opcode 8）与 NPC 专用末帧回调都走这里。
 ## 按 id 比较，不能比较字典值相等（否则会删掉内容相同的另一个演员）。
 func remove_actor(actor_id: int) -> bool:
@@ -158,6 +164,7 @@ func respawn_wild(index: int) -> bool:
 
 
 func _apply_population(population: Dictionary) -> void:
+	cancel_non_player_motions()
 	_story.encounter_pool = population["encounter_pool"]
 	_story.encounter_level = population["encounter_level"]
 	_story.progress["actors"] = population["actors"]

@@ -18,9 +18,34 @@ func test_obtain_uses_the_complete_species_id() -> void:
 	var effects: Array = []
 	var sink := func(_kind: String, effect: Dictionary) -> void: effects.append(effect)
 	var record := {"species": 1001, "nativeArguments": [1001, 1, 0, -1, 0]}
-	assert_eq(MonsterAcquisition.obtain(progress, record, catalog, sink), "")
+	assert_eq(MonsterAcquisition.obtain(progress, record, catalog, sink),
+		MonsterAcquisition.Outcome.OBTAINED)
 	assert_eq(effects[0].grade, 7)
 	assert_eq(progress.book.monsters, [1001])
+
+
+func test_missing_species_is_invalid_data_without_mutation() -> void:
+	var catalog: GameplayData = GameplayData.new()
+	var progress: Dictionary = {"monsters": [], "monsterCapacity": 2}
+	var record: Dictionary = {"species": 77, "nativeArguments": [77, 1, 0, -1, 0]}
+	var sink: Callable = func(_kind: String, _effect: Dictionary) -> void: pass
+	assert_eq(MonsterAcquisition.obtain(progress, record, catalog, sink),
+		MonsterAcquisition.Outcome.INVALID_DATA)
+	assert_push_error("入包精灵缺少物种定义")
+	assert_eq(progress.monsters, [])
+
+
+func test_full_bag_is_business_rejection() -> void:
+	var catalog: GameplayData = GameplayData.new()
+	var definition: MonsterDefinition = MonsterDefinition.new()
+	definition.id = 1
+	catalog.monsters = [definition]
+	var held: Dictionary = {"species": 1, "nativeArguments": [1, 1, 0, -1, 0]}
+	var progress: Dictionary = {"monsters": [held], "monsterCapacity": 1}
+	var record: Dictionary = {"species": 1, "nativeArguments": [1, 1, 0, -1, 0]}
+	assert_eq(MonsterAcquisition.check(progress, record, catalog),
+		MonsterAcquisition.Outcome.BAG_FULL)
+	assert_eq(progress.monsters.size(), 1)
 
 
 func test_high_species_id_survives_save_validation() -> void:

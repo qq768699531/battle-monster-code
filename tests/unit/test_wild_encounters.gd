@@ -196,7 +196,7 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	assert_eq([member.passives[20], member.passives[23]], [50, 25], "战斗效果表保留两个技能")
 	var without := Battle.make_ball(catalog, member.native_arguments, int(member.nickname))
 	assert_true(member.max_hp > without.max_hp, "生命上限被动实际改变战斗数值")
-	var settlement := Settlement.new(battle, story.progress, catalog, func(limit: int) -> int: return limit - 1)
+	var settlement: BattleSettlement = Settlement.create(battle, story.progress, catalog, func(limit: int) -> int: return limit - 1)
 	var base: int = settlement.rows[0].experience_gain
 	assert_eq(settlement.rows[1].experience_gain, base + (base * 25 + 99) / 100,
 		"合成的经验被动作用于精灵结算")

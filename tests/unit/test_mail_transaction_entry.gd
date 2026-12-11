@@ -67,7 +67,7 @@ func _next(queue: Array) -> Array:
 	return []
 
 
-func test_failed_save_does_not_send_and_lost_reply_is_replayed() -> void:
+func test_failed_save_does_not_send_and_lost_reply_is_preserved() -> void:
 	var store := FixtureStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	store.progress.parameter.moneyBalance = 100
@@ -79,6 +79,8 @@ func test_failed_save_does_not_send_and_lost_reply_is_replayed() -> void:
 	entry._begin_service_action(action)
 	entry._on_service_response("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
+	assert_push_error("无法保存邮箱事务")
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_eq(client.requests.size(), 1)
 	assert_false(store.progress.has(Transaction.KEY))
 	store.save_error = OK
@@ -88,12 +90,15 @@ func test_failed_save_does_not_send_and_lost_reply_is_replayed() -> void:
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	assert_eq(client.requests.back().key, pending.id)
 	entry._on_service_response("mail-send", 0, {"error": "request_timeout"})
+	assert_push_error("邮箱事务回执无法确认")
+	assert_true(entry._mail_request_inflight)
+	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY))
+	var request_count: int = client.requests.size()
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("mail-service-health", 200,
-		{"mail_transactions": true, "service_id": SERVICE})
-	assert_eq(client.requests.back().key, pending.id)
-	assert_eq(client.requests.back().encoded, pending.body_json)
+	assert_push_error("待确认的邮箱交易")
+	assert_eq(client.requests.size(), request_count)
+	assert_eq(store.progress[Transaction.KEY], pending)
 	entry.free()
 	client.free()
 
@@ -106,13 +111,54 @@ func test_paid_request_requires_service_capability() -> void:
 	entry._begin_service_action({"action": "mail-send", "slot": 0, "price": 1})
 	entry._on_service_response("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
+	assert_push_error("服务不支持要求付款的邮件交易")
 	assert_eq(client.requests.size(), 1)
 	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(entry._pending_service_action.action, "mail-send")
+	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()
 	client.free()
 
 
-func test_money_claim_announces_only_after_successful_save() -> void:
+func test_mail_preparation_distinguishes_invalid_gift_from_insufficient_money() -> void:
+	var store: FixtureStore = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 0
+	var client: FixtureClient = FixtureClient.new()
+	var entry: Node = _entry(store, client, "01123456789")
+	entry._runtime.network_request_pending = true
+	entry._begin_service_action({"action": "mail-send", "slot": 0,
+		"recipient_id": "01212345678", "gift": "bad"})
+	entry._on_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	assert_push_error("赠送内容无效")
+	assert_true(entry._runtime.network_request_pending)
+	assert_eq(entry._pending_service_action.action, "mail-send")
+	assert_eq(entry._runtime.warning_kind, 0)
+	assert_false(store.progress.has(Transaction.KEY))
+	entry.free()
+	client.free()
+
+	store = FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.parameter.moneyBalance = 0
+	client = FixtureClient.new()
+	entry = _entry(store, client, "01123456789")
+	entry._runtime.network_request_pending = true
+	entry._begin_service_action({"action": "mail-send", "slot": 0,
+		"recipient_id": "01212345678", "gift": {"kind": "money", "amount": 30}})
+	entry._on_service_response("mail-service-health", 200,
+		{"mail_transactions": true, "service_id": SERVICE})
+	assert_false(entry._runtime.network_request_pending)
+	assert_true(entry._pending_service_action.is_empty())
+	assert_eq(entry._runtime.warning_kind, 1)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_eq(client.requests.size(), 1)
+	entry.free()
+	client.free()
+
+
+func test_money_claim_does_not_announce_or_replay_after_failed_save() -> void:
 	var previous: Control = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
@@ -131,16 +177,16 @@ func test_money_claim_announces_only_after_successful_save() -> void:
 	assert_eq(messages.pushed.size(), 0, "准备快照时不提示")
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_service_response("mail-claim", 200, receipt)
+	assert_push_error("邮箱回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "写盘失败不提示")
 	store.save_error = OK
+	var request_count: int = client.requests.size()
 	entry._begin_service_action({"action": "network-time", "slot": 0})
-	entry._on_service_response("mail-service-health", 200,
-		{"mail_transactions": true, "service_id": SERVICE})
-	entry._on_service_response("mail-claim", 200, receipt)
-	assert_eq(Story.money_of(store.progress), 30)
-	assert_eq(messages.pushed.size(), 1)
-	entry._on_service_response("mail-claim", 200, receipt)
-	assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
+	assert_push_error("待确认的邮箱交易")
+	assert_eq(client.requests.size(), request_count)
+	assert_eq(store.progress[Transaction.KEY], pending)
+	assert_eq(Story.money_of(store.progress), 0)
+	assert_eq(messages.pushed.size(), 0)
 	entry.free()
 	client.free()
 	MessageStack.active = previous
@@ -173,13 +219,6 @@ func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
 			pending.success_progress.monsters.is_empty(), "回执前不提交奖励")
 		var receipt := {"transaction_id": pending.id, "service_id": SERVICE, "result": {
 			"message": {"id": mail_id, "from": "01212345678", "gift": gift, "price": 0}}}
-		store.save_error = ERR_FILE_CANT_WRITE
-		entry._on_service_response("mail-claim", 200, receipt)
-		assert_true(messages.pushed.is_empty() and store.progress.has(Transaction.KEY))
-		store.save_error = OK
-		entry._begin_service_action({"action": "network-time", "slot": 0})
-		entry._on_service_response("mail-service-health", 200,
-			{"mail_transactions": true, "service_id": SERVICE})
 		entry._on_service_response("mail-claim", 200, receipt)
 		assert_false(store.progress.has(Transaction.KEY))
 		if gift.kind == "item":
@@ -239,6 +278,7 @@ func test_real_service_send_recovery_and_claim() -> void:
 	assert_eq(response[1], 201)
 	var pending: Dictionary = sender_store.progress[Transaction.KEY]
 	sender._on_service_response("mail-send", 0, {"error": "request_timeout"})
+	assert_push_error("邮箱事务回执无法确认")
 	assert_true(sender_store.progress.has(Transaction.KEY))
 	sender._begin_service_action({"action": "network-time", "slot": 0})
 	response = await _next(queues[0])
@@ -299,6 +339,7 @@ func test_real_service_send_recovery_and_claim() -> void:
 		response = await _next(queues[1])
 		assert_eq(response[1], 200)
 		receiver._on_service_response("mail-claim", 0, {"error": "request_timeout"})
+		assert_push_error("邮箱事务回执无法确认")
 		assert_true(recipient_store.progress.has(Transaction.KEY))
 		receiver._begin_service_action({"action": "network-time", "slot": 0})
 		response = await _next(queues[1])

@@ -173,8 +173,8 @@ func test_native_guild_rosters_cover_every_challenge_rank() -> void:
 	var failures: Array[String] = []
 	for rank in range(2, 100):
 		var result := GuildBattle.enemy_constructors(catalog, rank)
-		if not result.ok:
-			failures.append("%d: %s" % [rank, result.error])
+		if result.is_empty() or not result.ok:
+			failures.append(str(rank))
 	assert_eq(failures, [], "排名 99–2 均能读取原版对手")
 	var first := GuildBattle.enemy_constructors(catalog, 99)
 	assert_eq(first.constructors, [
@@ -186,6 +186,14 @@ func test_native_guild_rosters_cover_every_challenge_rank() -> void:
 	assert_eq(last.constructors[0], [92, 99, 80, 80, 900, 0, 82, 9, 66, -1],
 		"第 2 名使用原版末组的对手参数")
 	assert_false(GuildBattle.enemy_constructors(catalog, 1).ok, "没有第一名之后的对手组")
+
+
+func test_missing_guild_catalog_reports_without_showing_page() -> void:
+	var page: Control = CHALLENGE_SCENE.instantiate()
+	add_child_autofree(page)
+	page.present(AssetCatalog, null, 99)
+	assert_push_error("缺少玩法数据，公会战读不出对手阵容。")
+	assert_false(page.visible)
 
 
 func test_rank_99_opens_confirmation() -> void:

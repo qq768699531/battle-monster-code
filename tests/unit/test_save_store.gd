@@ -13,6 +13,14 @@ class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
 		return ERR_FILE_CANT_WRITE
 
 
+class FailingProbeStore extends "res://engine/data/save_store/save_store.gd":
+	var calls: int = 0
+
+	func _check_directory(_target: String) -> int:
+		calls += 1
+		return ERR_FILE_CANT_WRITE
+
+
 func _cleanup(path: String) -> void:
 	var folder := DirAccess.open(path)
 	if folder == null:
@@ -49,6 +57,13 @@ func test_storage_check_reports_an_unwritable_directory() -> void:
 	assert_ne(store.check_storage(), OK, "目录不可写时返回错误")
 	assert_eq(store.directory, blocker, "报错时也不换存档目录")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(blocker))
+
+
+func test_storage_check_does_not_retry_failure() -> void:
+	var store: FailingProbeStore = FailingProbeStore.new("user://unused", Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), ERR_FILE_CANT_WRITE)
+	assert_eq(store.calls, 1)
 
 
 func test_legacy_suite() -> void:
@@ -104,7 +119,8 @@ func test_menu_candidate_is_distinct_from_live_and_file_progress() -> void:
 	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
 	var proposed: Dictionary = MenuModel.replay_operation(live, null, operation).progress
 	var change := MenuProgressChange.new(live, null)
-	var candidate: Dictionary = change.evaluate(proposed, operation)
+	var candidate: Dictionary = {}
+	assert_eq(change.evaluate(proposed, operation, candidate), OK)
 	assert_eq(candidate.inventory["7000"], 1)
 	assert_false(live.inventory.has("7000"), "对账不直接修改活存档")
 	assert_false(store.load_slot(0).progress.inventory.has("7000"), "对账不写入磁盘")

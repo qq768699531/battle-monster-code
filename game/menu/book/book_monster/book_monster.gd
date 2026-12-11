@@ -542,7 +542,7 @@ func _render_detail() -> void:
 	monster.get_node("Content").position = Vector2.ZERO
 	if monster.visible:
 		if not monster.present(MonsterAnimation.battle_identity_for(species, false), 0, 0):
-			push_error(monster.last_error)
+			return
 		monster.position = PORTRAIT_ANCHOR
 		var offset := Vector2.ZERO
 		if not record.portrait_offset.is_empty():

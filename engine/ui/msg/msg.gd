@@ -79,6 +79,9 @@ enum Id {
 	## 初始精灵选择（一级 `Game_Character_Select_mPaint` → `Menu_CharacterSelect_Draw`、
 	## 二级 `Game_Book_Monster_mPaint`），见 wiki\growth\starter-select.md。
 	MASTERY_TITLE = 96,            ## 属性决定（`:7` 的 `JC_fxt2Return(96)` 交给 `Menu_win_Box4_DrawTitle`）
+	STORY_CHOICE_TITLE = 129,
+	STORY_CHOICE_FIRST = 130,
+	STORY_CHOICE_SECOND = 131,
 	BOOK_LOADING = 100,            ## 读取中.（`Game_Book_Monster_mPaint:19-22` 的 `Menu_win_Box2_DrawMessage`）
 	STARTER_CONFIRM = 101,         ## [%s]确定吗?（`:33`，%s 是 `Item_datBasic` 读出的物种名）
 	MASTERY_NAME_WATER = 154,      ## [水（`Menu_CharacterSelect_Draw:56-61` 的 v44 六个流派名）

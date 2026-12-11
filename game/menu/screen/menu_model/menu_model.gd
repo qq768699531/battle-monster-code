@@ -2,7 +2,8 @@ extends RefCounted
 class_name MenuModel
 
 ## Pure menu projections over native progress/catalog dictionaries, without scene dependencies.
-## Invalid operations return {ok: false, error: ...} instead of throwing.
+## Older operations return {ok: false, error: ...}; party changes and discard return typed results
+## whose technical failures are reported natively at the source and carry no on-screen text.
 ## Member projections never mutate progress or invent missing individual/resource values.
 ## 被动技能升级卡未消耗时不回写目标投影，避免失败后的菜单快照污染宿主重放。
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -137,46 +138,69 @@ static func native_party_order(progress: Dictionary) -> Array:
 	return order
 
 
-static func move_party_member_last(progress: Dictionary, index: int) -> Dictionary:
-	var order := native_party_order(progress)
+## 队伍成员变更的结果：组队三条原生拒绝与装备袋满是可显示的业务结果；
+## 其余（成员不存在、资料或存档损坏、动作菜单本应排除的状态）已在源头原生报错，调用方停止且不写提示。
+enum PartyChange { CHANGED, PARTY_FULL, POINTS_SHORT, LEVEL_GAP, EQUIPMENT_BAG_FULL, INVALID_DATA }
+
+const EQUIPMENT_BAG_FULL_NOTICE: String = "装备背包已满，未卸下装备"
+
+
+static func _party_change_error(message: String) -> PartyChange:
+	push_error(message)
+	return PartyChange.INVALID_DATA
+
+
+static func move_party_member_last(progress: Dictionary, index: int) -> PartyChange:
+	var order: Array = native_party_order(progress)
 	if not order.has(index):
-		return {"ok": false, "error": "此成员不在当前出战队伍中"}
+		return _party_change_error("要调整的成员不在当前出战队伍中：%d" % index)
 	var next_order: Array = []
 	for member_index: Variant in order:
 		if member_index != index:
 			next_order.append(member_index)
 	next_order.append(index)
 	progress["partyOrder"] = next_order
-	return {"ok": true}
+	return PartyChange.CHANGED
 
 
-static func leave_party(progress: Dictionary, index: int) -> Dictionary:
-	var order := native_party_order(progress)
+## 动作菜单只对出战成员提供「离开」，成员不在队伍中即状态不一致。
+static func leave_party(progress: Dictionary, index: int) -> PartyChange:
+	var order: Array = native_party_order(progress)
 	if not order.has(index):
-		return {"ok": false, "error": "此成员不在当前出战队伍中"}
+		return _party_change_error("要离开的成员不在当前出战队伍中：%d" % index)
 	order.erase(index)
 	progress["partyOrder"] = order
-	return {"ok": true}
+	return PartyChange.CHANGED
 
 
-static func discard_party_member(progress: Dictionary, index: int) -> Dictionary:
+## 丢弃球袋成员的结果：出战中是可显示的业务拒绝；下标或队伍记录损坏已原生报错，调用方停止且不进画面。
+enum Discard { DISCARDED, IN_PARTY, INVALID_DATA }
+
+const DISCARD_IN_PARTY_NOTICE: String = "请先让成员离开队伍，再丢弃。"
+
+
+static func discard_party_member(progress: Dictionary, index: int) -> Discard:
 	# 必须改存档里的原数组；`SaveData.monsters()` 会复制一份，改副本不会生效。
-	var monsters: Variant = progress.get("monsters")
-	if not monsters is Array or index < 0 or index >= monsters.size() or \
-			not monsters[index] is Dictionary:
-		return {"ok": false, "error": "此成员不存在"}
-	var order := native_party_order(progress)
+	if not progress.get("monsters") is Array:
+		push_error("球袋记录无效，未丢弃成员。")
+		return Discard.INVALID_DATA
+	var monsters: Array = progress.get("monsters")
+	if index < 0 or index >= monsters.size() or not monsters[index] is Dictionary:
+		push_error("要丢弃的成员不存在：%d" % index)
+		return Discard.INVALID_DATA
+	var order: Array = native_party_order(progress)
 	if order.has(index):
-		return {"ok": false, "error": "请先让成员离开队伍，再丢弃。"}
+		return Discard.IN_PARTY
 	var remaining: Array = []
 	for member_index: Variant in order:
 		if not member_index is int or member_index < 0 or member_index >= monsters.size() \
 				or remaining.has(member_index - int(member_index > index)):
-			return {"ok": false, "error": "出战队伍记录无效，未丢弃成员。"}
+			push_error("出战队伍记录无效，未丢弃成员。")
+			return Discard.INVALID_DATA
 		remaining.append(member_index - int(member_index > index))
 	monsters.remove_at(index)
 	progress["partyOrder"] = remaining
-	return {"ok": true}
+	return Discard.DISCARDED
 
 
 static func party_points(progress: Dictionary, catalog: GameplayData, order: Array) -> Variant:
@@ -250,38 +274,54 @@ static func standard_level(progress: Dictionary) -> int:
 
 ## 原生 `Ball_stdIsPartyOn`：队伍满（−2／`msg 470`）、PARTY 点超上限（−3／`msg 471`）、
 ## 等级差超过 5（−4／`msg 559`）三条拒绝分支，其余返回已出战的只数。
-static func join_party(progress: Dictionary, catalog: GameplayData, index: int) -> Dictionary:
+## 动作菜单只对非出战成员提供「加入」，成员已在队伍中即状态不一致。
+static func join_party(progress: Dictionary, catalog: GameplayData, index: int) -> PartyChange:
 	# 必须改存档里的原数组；`SaveData.monsters()` 会复制一份，改副本不会生效。
-	var monsters: Variant = progress.get("monsters")
-	if not monsters is Array or index < 0 or index >= monsters.size() or \
-			not monsters[index] is Dictionary:
-		return {"ok": false, "error": "此成员不存在"}
-	var args: Variant = monsters[index].get("nativeArguments")
-	if not _integer_array(args, 5) or args[1] < 0 or args[1] > MonsterAttribute.LEVEL_MAX:
-		return {"ok": false, "error": "成员原始参数不可用"}
-	var order := native_party_order(progress)
+	if not progress.get("monsters") is Array:
+		return _party_change_error("球袋记录无效，无法组队")
+	var monsters: Array = progress.get("monsters")
+	if index < 0 or index >= monsters.size() or not monsters[index] is Dictionary:
+		return _party_change_error("要组队的成员不存在：%d" % index)
+	var member: Dictionary = monsters[index]
+	if not _integer_array(member.get("nativeArguments"), 5):
+		return _party_change_error("成员原始参数不可用")
+	var args: Array = member.get("nativeArguments")
+	if args[1] < 0 or args[1] > MonsterAttribute.LEVEL_MAX:
+		return _party_change_error("成员等级无效")
+	var order: Array = native_party_order(progress)
 	if order.has(index):
-		return {"ok": false, "error": "此成员已在当前出战队伍中"}
+		return _party_change_error("要组队的成员已在当前出战队伍中：%d" % index)
 	if order.size() >= PARTY_MEMBER_MAX:
-		return {"ok": false, "error": "组队上限是3.", "message": Msg.Id.PARTY_FULL}
-	var parameter: Variant = progress.get("parameter")
-	if not parameter is Dictionary or not parameter.get("level") is int or \
-			parameter.level < 0 or parameter.level > MonsterAttribute.LEVEL_MAX:
-		return {"ok": false, "error": "主角等级记录不可用"}
+		return PartyChange.PARTY_FULL
+	var hero_level: int = _hero_level(progress)
+	if hero_level < 0:
+		return _party_change_error("主角等级记录不可用")
 	order.append(index)
-	var points: Variant = party_points(progress, catalog, order)
-	if points == null:
-		return {"ok": false, "error": "成员品级资料缺失，无法确认所需 PARTY 点"}
-	var point_limit: Variant = party_point_limit(progress)
-	if not point_limit is int:
-		return {"ok": false, "error": "标准进度未记录，无法确认 PARTY 点上限"}
+	if not party_points(progress, catalog, order) is int:
+		return _party_change_error("成员品级资料缺失，无法确认所需 PARTY 点")
+	var points: int = party_points(progress, catalog, order)
+	if not party_point_limit(progress) is int:
+		return _party_change_error("标准进度未记录，无法确认 PARTY 点上限")
+	var point_limit: int = party_point_limit(progress)
 	if points > point_limit:
-		return {"ok": false, "error": "组队点数不足.", "message": Msg.Id.PARTY_POINTS_SHORT}
-	if args[1] > parameter.level + PARTY_LEVEL_GAP:
-		return {"ok": false, "error": "不可与比主人公高5级以上的组队",
-			"message": Msg.Id.PARTY_LEVEL_GAP}
+		return PartyChange.POINTS_SHORT
+	if int(args[1]) > hero_level + PARTY_LEVEL_GAP:
+		return PartyChange.LEVEL_GAP
 	progress["partyOrder"] = order
-	return {"ok": true}
+	return PartyChange.CHANGED
+
+
+## 主角等级；记录缺失或越界返回 -1（只供 `join_party` 判定后原生报错）。
+static func _hero_level(progress: Dictionary) -> int:
+	if not progress.get("parameter") is Dictionary:
+		return -1
+	var parameter: Dictionary = progress.get("parameter")
+	if not parameter.get("level") is int:
+		return -1
+	var level: int = parameter.get("level")
+	if level < 0 or level > MonsterAttribute.LEVEL_MAX:
+		return -1
+	return level
 
 
 static func status_page_count(progress: Dictionary) -> int:
@@ -396,20 +436,27 @@ static func _status_development(progress: Dictionary) -> Dictionary:
 	return development
 
 
+## 装备／卸下的结果：`status` 为 `PartyChange`，成功时 `item` 是装备行；装备袋满是业务拒绝，
+## 其余失败都是动作菜单与装备列表本应排除的状态或存档损坏，已在此原生报错，不带画面文案。
+static func _equipment_error(message: String) -> Dictionary:
+	push_error(message)
+	return {"status": PartyChange.INVALID_DATA}
+
+
 static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 		member_index: int, item_id: int) -> Dictionary:
 	var monsters: Variant = SaveData.monsters(progress)
 	if not monsters is Array or \
 			member_index < 0 or member_index >= monsters.size() or \
 			not monsters[member_index] is Dictionary:
-		return {"ok": false, "error": "此成员不存在"}
+		return _equipment_error("此成员不存在")
 	var member: Dictionary = monsters[member_index]
 	var args: Variant = member.get("nativeArguments")
 	if not args is Array or args.size() < 4 or \
 			not args.slice(0, 4).all(func(value: Variant) -> bool: return value is int):
-		return {"ok": false, "error": "成员原始装备参数不可用"}
+		return _equipment_error("成员原始装备参数不可用")
 	if args[3] >= 0:
-		return {"ok": false, "error": "成员已装备；请先卸下当前装备。"}
+		return _equipment_error("成员已装备；请先卸下当前装备。")
 	var rows := native_inventory_rows(progress, catalog, 1)
 	var selected: Dictionary = {}
 	for row: Dictionary in rows:
@@ -417,10 +464,10 @@ static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 			selected = row
 			break
 	if selected.is_empty():
-		return {"ok": false, "error": "该装备不在可用背包中"}
+		return _equipment_error("该装备不在可用背包中")
 	var inventory: Variant = progress.get("inventory", {})
 	if not inventory is Dictionary:
-		return {"ok": false, "error": "背包数据不可用"}
+		return _equipment_error("背包数据不可用")
 	var inventory_key := ""
 	for key: Variant in inventory:
 		if key is String and key.is_valid_int() and key.length() <= 9 and \
@@ -428,13 +475,13 @@ static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 			inventory_key = key
 			break
 	if inventory_key.is_empty():
-		return {"ok": false, "error": "装备数量不可用"}
+		return _equipment_error("装备数量不可用")
 	var entry: ItemDefinition = catalog.item(item_id)
 	var item_index := -1
 	if entry != null and entry.type == ItemKind.Kind.EQUIPMENT:
 		item_index = entry.index
 	if item_index < 0:
-		return {"ok": false, "error": "原装备索引不可用"}
+		return _equipment_error("原装备索引不可用")
 	var next_args: Array = args.duplicate()
 	next_args[3] = item_index
 	member["nativeArguments"] = next_args
@@ -442,7 +489,7 @@ static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 	if inventory[inventory_key] == 0:
 		inventory.erase(inventory_key)
 	progress["inventory"] = inventory
-	return {"ok": true, "item": selected}
+	return {"status": PartyChange.CHANGED, "item": selected}
 
 
 static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
@@ -451,18 +498,18 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 	if not monsters is Array or \
 			member_index < 0 or member_index >= monsters.size() or \
 			not monsters[member_index] is Dictionary:
-		return {"ok": false, "error": "此成员不存在"}
+		return _equipment_error("此成员不存在")
 	var member: Dictionary = monsters[member_index]
 	var args: Variant = member.get("nativeArguments")
 	if not args is Array or args.size() < 4 or \
 			not args.slice(0, 4).all(func(value: Variant) -> bool: return value is int):
-		return {"ok": false, "error": "成员原始装备参数不可用"}
+		return _equipment_error("成员原始装备参数不可用")
 	var equipment: int = args[3]
 	if equipment < 0 or equipment > 999:
-		return {"ok": false, "error": "成员没有有效装备索引"}
+		return _equipment_error("成员没有有效装备索引")
 	var inventory: Variant = progress.get("inventory", {})
 	if not inventory is Dictionary:
-		return {"ok": false, "error": "背包数据不可用"}
+		return _equipment_error("背包数据不可用")
 	var occupied := 0
 	var inventory_key := ""
 	var item_id := 2000 + equipment
@@ -476,7 +523,7 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 			if id == item_id and inventory_key.is_empty():
 				inventory_key = key
 	if occupied >= SaveData.item_capacity(progress, SaveData.EQUIPMENT_BAG):
-		return {"ok": false, "error": "装备背包已满，未卸下装备"}
+		return {"status": PartyChange.EQUIPMENT_BAG_FULL}
 	var next_args: Array = args.duplicate()
 	next_args[3] = -1
 	member["nativeArguments"] = next_args
@@ -489,7 +536,7 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 	var item_data := {}
 	if item != null:
 		item_data = item_row(item)
-	return {"ok": true, "item": item_data}
+	return {"status": PartyChange.CHANGED, "item": item_data}
 
 
 static func native_member_details(progress: Dictionary, catalog: GameplayData, index: int) -> Dictionary:
@@ -676,18 +723,24 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		if monsters.size() >= SaveData.monster_capacity(progress):
 			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
 		progress["monsters"] = monsters
-		var failure := MonsterAcquisition.obtain(progress, _generated_monster_record(generated_monster, random_seed),
-			catalog, collect_gain, ItemKind.index_of(item_id) - ItemEffect.ITEM_FIRST_RANDOM_BALL)
-		if not failure.is_empty():
-			push_error(failure)
-			return {"ok": false, "error": failure}
+		var outcome: MonsterAcquisition.Outcome = MonsterAcquisition.obtain(progress,
+			_generated_monster_record(generated_monster, random_seed), catalog, collect_gain,
+			ItemKind.index_of(item_id) - ItemEffect.ITEM_FIRST_RANDOM_BALL)
+		if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BALL_FULL)
+		# 资料损坏已由 `MonsterAcquisition` 原生报告；只回技术错误状态，调用方停止且不写提示。
+		if outcome == MonsterAcquisition.Outcome.INVALID_DATA:
+			return {"status": RewardGrant.ItemStatus.ERROR}
 	# 第 7 组 13–14：书袋满时 `Item_stdAddEx` 返回 0 → 24、不扣。
 	var generated_item: Variant = result.get("generated_item")
 	if generated_item is int:
-		var failure := RewardGrant.item(progress, int(generated_item), 1,
+		var item_result: Dictionary = RewardGrant.item_result(progress, int(generated_item), 1,
 			catalog.item(int(generated_item)), collect_gain)
-		if not failure.is_empty():
+		if item_result.status == RewardGrant.ItemStatus.FULL:
 			return _generated_failure(selected, member_index, ItemEffect.Code.RANDOM_BOOK_FULL)
+		if item_result.status == RewardGrant.ItemStatus.ERROR:
+			push_error(item_result.message)
+			return item_result
 	if bool(result.get("consumed", false)):
 		inventory[inventory_key] -= 1
 		if inventory[inventory_key] == 0:
@@ -871,13 +924,17 @@ static func replay_operation(progress: Dictionary, catalog: GameplayData,
 	var item_id := int(operation.get("item_id", -1))
 	var member := int(operation.get("member", -1))
 	if kind == "use":
-		var used := use_item(candidate, catalog, item_id, member,
+		var used: Dictionary = use_item(candidate, catalog, item_id, member,
 			int(operation.get("seed", -1)))
+		if used.get("status") == RewardGrant.ItemStatus.ERROR:
+			return {}
 		return {"ok": bool(used.get("ok", false)), "progress": candidate,
 			"result": used}
 	if kind == "network-buy":
-		var bought := buy_network_offer(candidate, {"id": item_id, "quantity":
+		var bought: Dictionary = buy_network_offer(candidate, {"id": item_id, "quantity":
 			int(operation.get("count", 1))})
+		if bought.is_empty():
+			return {}
 		return {"ok": bool(bought.get("ok", false)), "progress": candidate, "result": bought}
 	var category := int(operation.get("category", ItemInventoryRules.Bag.ITEMS))
 	var row := _inventory_row(candidate, catalog, item_id, category)
@@ -951,10 +1008,6 @@ static func native_network_offers() -> Array[Dictionary]:
 ## NET 购买规则见 `network_offers.gd`；保留菜单调用与重放入口。
 static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictionary:
 	return NetworkOffers.buy_network_offer(progress, offer)
-
-
-static func can_buy_network_offer(progress: Dictionary, offer: Dictionary) -> bool:
-	return NetworkOffers.can_buy_network_offer(progress, offer)
 
 
 static func menu_footer_at(x: float, y: float) -> Variant:

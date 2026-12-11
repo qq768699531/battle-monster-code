@@ -68,3 +68,109 @@ func test_native_wait_timeline_pauses_and_cancels_with_bound_effect() -> void:
 		if not finished.is_empty():
 			break
 	assert_eq(finished, [902], "场景动画结束信号放行当前效果编号")
+
+
+func test_linear_blackout_holds_cover_until_reveal() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var peaks: Array[float] = []
+	var finished: Array[int] = []
+	host.screen_covered.connect(func(_id: int, _color: int) -> void: peaks.append(host.fade_alpha))
+	host.segment_finished.connect(func(id: int) -> void: finished.append(id))
+	assert_true(host.play_segment(&"fade_in", 903,
+		{"kind": "fade", "start_alpha": 0.0, "final_alpha": 1.0}))
+	host._animation_player.advance(0.1)
+	assert_almost_eq(host.fade_alpha, 0.25, 0.001)
+	host._animation_player.advance(0.1)
+	assert_almost_eq(host.fade_alpha, 0.5, 0.001)
+	assert_true(peaks.is_empty(), "没有完全遮盖前不能通知场景换人")
+	host._animation_player.advance(0.21)
+	assert_eq(peaks, [1.0], "峰值事件必须对应实际完全遮盖")
+	host._animation_player.advance(0.1)
+	await get_tree().process_frame
+	assert_eq(finished, [903])
+	assert_eq(host.fade_alpha, 1.0, "剧情恢复执行时仍须保持遮盖")
+	assert_true(host.play_segment(&"fade_out", 904,
+		{"kind": "fade", "start_alpha": 1.0, "final_alpha": 0.0}))
+	host._animation_player.advance(0.1)
+	assert_almost_eq(host.fade_alpha, 0.75, 0.001)
+	host._animation_player.advance(0.1)
+	assert_almost_eq(host.fade_alpha, 0.5, 0.001)
+	host._animation_player.advance(0.31)
+	await get_tree().process_frame
+	assert_eq(host.fade_alpha, 0.0)
+	assert_eq(finished, [903, 904])
+
+
+func test_covered_wait_retains_cover_until_next_segment_takes_over() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var covers: Array[bool] = []
+	host.cover_changed.connect(func(_id: int, _color: int, enabled: bool) -> void:
+		covers.append(enabled))
+	assert_true(host.play_segment(&"wait_frames_001", 907,
+		{"kind": "wait", "cover_enabled": true, "color": 0}))
+	host._animation_player.advance(1.0)
+	assert_eq(covers, [true], "等待结束后，后继剧情尚未接手时仍保持遮罩")
+	await get_tree().process_frame
+	assert_true(host.play_segment(&"fade_out", 908,
+		{"kind": "fade", "start_alpha": 1.0, "final_alpha": 0.0}))
+	assert_eq(host.fade_alpha, 1.0, "揭幕接手时必须先完全遮盖")
+	assert_eq(covers, [true, false], "揭幕接手后立即撤去等待遮罩")
+	host.release_completed_cover(907)
+	assert_eq(covers, [true, false], "旧完成回调不能再次改变新片段的遮罩")
+
+
+func test_completed_covered_wait_releases_when_no_next_cover() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var covers: Array[bool] = []
+	host.cover_changed.connect(func(_id: int, _color: int, enabled: bool) -> void:
+		covers.append(enabled))
+	assert_true(host.play_segment(&"wait_frames_001", 909,
+		{"kind": "wait", "cover_enabled": true, "color": 0}))
+	host._animation_player.advance(1.0)
+	await get_tree().process_frame
+	host.release_completed_cover(909)
+	assert_eq(covers, [true, false], "短暂遮罩在后续记录处理后立即解除")
+
+
+func test_flash_peak_and_linear_decay_survive_pause_and_cancel() -> void:
+	var host: PerformanceHostScript = TimelineHostScene.instantiate() as PerformanceHostScript
+	add_child_autofree(host)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var peaks: Array[Dictionary] = []
+	var finished: Array[int] = []
+	host.screen_covered.connect(func(id: int, color: int) -> void:
+		peaks.append({"id": id, "color": color, "alpha": host.fade_alpha}))
+	host.segment_finished.connect(func(id: int) -> void: finished.append(id))
+	assert_true(host.play_segment(&"flash", 905,
+		{"kind": "flash", "color": 0xffffff, "start_alpha": 1.0}))
+	host._animation_player.advance(0.0)
+	assert_eq(peaks, [{"id": 905, "color": 0xffffff, "alpha": 1.0}])
+	host._animation_player.advance(0.0625)
+	assert_almost_eq(host.fade_alpha, 0.75, 0.001)
+	host._animation_player.advance(0.0625)
+	assert_almost_eq(host.fade_alpha, 0.5, 0.001)
+	host.set_active(false)
+	for _frame in range(3):
+		await get_tree().process_frame
+	assert_almost_eq(host.fade_alpha, 0.5, 0.001)
+	host.notify_actor_visibility(3, false)
+	assert_true(host.cancel_segment(905))
+	assert_eq(host.fade_alpha, 0.0)
+	var visibility: Array[int] = []
+	host.actor_visibility_changed.connect(func(id: int, _actor: int, _visible: bool) -> void:
+		visibility.append(id))
+	host.set_active(true)
+	assert_true(host.play_segment(&"flash", 906,
+		{"kind": "flash", "color": 0xffffff, "start_alpha": 1.0}))
+	host._animation_player.advance(0.31)
+	await get_tree().process_frame
+	assert_eq(host.fade_alpha, 0.0)
+	assert_eq(finished, [906], "取消的旧片段不能放行新剧情")
+	assert_true(visibility.is_empty(), "取消后旧可见性回调不得影响新片段")
+	assert_eq(peaks.size(), 2, "每次闪光只通知一次峰值")

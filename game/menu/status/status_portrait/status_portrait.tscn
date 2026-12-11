@@ -101,14 +101,3 @@ offset_bottom = 2.0
 mouse_filter = 2
 color = Color(0.109804, 0.392157, 0.533333, 1)
 
-[node name="PortraitError" type="Label" parent="."]
-visible = false
-offset_left = 96.0
-offset_top = 111.0
-offset_right = 162.0
-offset_bottom = 135.0
-theme_override_colors/font_color = Color(0.901961, 0.639216, 0.611765, 1)
-theme_override_font_sizes/font_size = 7
-text = "画像不可用"
-autowrap_mode = 3
-

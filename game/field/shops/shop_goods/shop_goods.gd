@@ -69,8 +69,6 @@ var shop_mode_code := 0
 ## 页签与格子的键路由（页签号、方向键、焦点/激活转发）统一交给通用组件，
 ## 本页只管「换档后重取哪一组货架」与页签的贴图。
 var _typed_grid: Control
-## 货架取不到时的原因（`shops.tres` 缺条目／事件参数／目录缺记录）；空串表示正常。
-var stock_error := ""
 var quantity := 1
 ## 当前页的「物品栏上限」：卖页取角色 `progress.itemCapacity[袋号]`（原生 `Item_bagList` 的
 ## `slot_capacity`），买页仍是列表格数。计数与滚动条都按这个上限画，不再写死 18。
@@ -126,7 +124,6 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	_first = 0
 	quantity = 1
 	notice_id = -1
-	stock_error = ""
 	_closing = false
 	_catalog = assets.load_gameplay_catalog()
 	_shops = assets.shop_tables as ShopTable
@@ -257,7 +254,6 @@ func _rebuild() -> void:
 	_owned = _inventory_counts()
 	quantity = 1
 	_records.clear()
-	stock_error = ""
 	var map_id := _map_id()
 	if mode == BUY:
 		_load_shelf(map_id)
@@ -276,10 +272,10 @@ func _rebuild() -> void:
 func _load_shelf(map_id: int) -> void:
 	var group := group_code()
 	if _shops == null:
-		_fail_stock("资源目录未提供有效货架表")
+		push_error("野外商店：资源目录未提供有效货架表")
 		return
 	if not _shops.has(group, map_id):
-		_fail_stock("shops.tres 缺少 %d 号组（地图 %d）的货架" % [group, map_id])
+		push_error("野外商店：shops.tres 缺少 %d 号组（地图 %d）的货架" % [group, map_id])
 		return
 	var dynamic := _shops.dynamic_source(group, map_id)
 	if not dynamic.is_empty():
@@ -295,11 +291,11 @@ func _load_shelf(map_id: int) -> void:
 func _load_island_shelf(group: int) -> void:
 	var stock: Variant = _story.progress.get("islandStock", {})
 	if not stock is Dictionary:
-		_fail_stock("未知岛的货架缺少当日库存")
+		push_error("野外商店：未知岛的货架缺少当日库存")
 		return
 	var shelf: Array = StoryRuntime.island_shelf(stock, group)
 	if shelf.is_empty():
-		_fail_stock("未知岛的 %d 号组今天没有商品" % group)
+		push_error("野外商店：未知岛的 %d 号组今天没有商品" % group)
 		return
 	_append_shelf(shelf)
 
@@ -309,7 +305,7 @@ func _append_shelf(item_ids: Array) -> void:
 	for item_id: Variant in item_ids:
 		var record: ItemDefinition = _catalog.item(int(item_id))
 		if record == null:
-			_fail_stock("原道具目录缺少货架上的 %d" % int(item_id))
+			push_error("野外商店：原道具目录缺少货架上的 %d" % int(item_id))
 			return
 		_records.append(record)
 
@@ -336,16 +332,6 @@ func _prepare_typed_grid() -> void:
 
 func _on_category_changed(_index: int) -> void:
 	_switch_group()
-
-## 货架缺失（组表没登记该组／原道具目录缺记录）时响亮失败：控制台报错 + 详情行显示原因，
-## 不回退到任何自造货架。
-func _fail_stock(message: String) -> void:
-	_records.clear()
-	stock_error = message
-	push_error("野外商店：" + message)
-	# 数据缺失对玩家也是一条要看见的反馈（原生此时会弹信息行），所以同时进提示栈。
-	MessageStack.say(message)
-
 
 func _map_id() -> int:
 	return int(_story.progress.get("mapId", -1))

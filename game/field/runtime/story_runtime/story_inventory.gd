@@ -2,7 +2,7 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 
 ## 背包与商店：入包／删包（含堆叠与上限）、买卖、旅店、宝箱、采集、捕获。
 ## 入口统一走 `_add_inventory_item()`：入库 → 获得提示 → 任务清点；事件与战斗共用同一条规则，
-## `blocking=false` 的调用（开宝箱）只告警、不推进事件。
+## 包满按业务失败处理；资源与数据错误直接报告。
 
 var _story
 
@@ -16,10 +16,16 @@ func release() -> void:
 	_story = null
 
 
-func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
+func _add_inventory_item(item_id: int, quantity: int, continue_on_full: bool = false) -> bool:
+	var status: int = _add_inventory_item_status(item_id, quantity)
+	return status == RewardGrant.ItemStatus.SUCCESS or \
+		(continue_on_full and status == RewardGrant.ItemStatus.FULL)
+
+
+func _add_inventory_item_status(item_id: int, quantity: int) -> int:
 	if item_id < 0 or quantity <= 0:
-		_inventory_block("原添加物品指令参数未确认", blocking)
-		return false
+		push_error("原添加物品指令参数无效")
+		return RewardGrant.ItemStatus.ERROR
 	var type := ItemKind.kind_of(item_id)
 	if ItemInventoryRules.is_pseudo(type):
 		match type:
@@ -41,27 +47,25 @@ func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
 		if type in [ItemInventoryRules.Pseudo.GROUP_23, ItemInventoryRules.Pseudo.GROUP_24]:
 			RewardGrant.announce({"itemId": item_id, "count": quantity, "iconFrame": -1},
 				_story.notice_sink)
-		return true
+		return RewardGrant.ItemStatus.SUCCESS
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null:
-		return false
-	var failure: String = RewardGrant.item(_story.progress, item_id, quantity,
+		return RewardGrant.ItemStatus.ERROR
+	var result: Dictionary = RewardGrant.item_result(_story.progress, item_id, quantity,
 		catalog.item(item_id), _story.notice_sink)
-	if not failure.is_empty():
-		_inventory_block(failure, blocking)
-		return false
+	if result.status != RewardGrant.ItemStatus.SUCCESS:
+		if result.status == RewardGrant.ItemStatus.FULL:
+			push_warning(result.message)
+		else:
+			push_error(result.message)
+		return int(result.status)
 	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) == ItemEffect.AUTO_EXPERIENCE_INDEX:
-		return true
+		return RewardGrant.ItemStatus.SUCCESS
 	# 原生 `Item_stdAddEx@0x85BE4:77-78`：入袋后先 `Qst_stdCHECK(2, 道具号)`（素材袋清点），
 	# 再 `Evt_stdCHECK(3, 道具号)`（当前事件步的「持有数量」条件）。
 	_story._quests._check_material_quest(item_id)
 	_story._quests._check_event_item_quest(item_id)
-	return true
-
-
-## `blocking` 为 false 的调用（如开宝箱）只报告失败，不把事件执行器推进边界。
-func _inventory_block(message: String, _blocking: bool) -> void:
-	push_warning(message)
+	return RewardGrant.ItemStatus.SUCCESS
 
 
 func _delete_inventory_item(item_id: int, quantity: int) -> bool:
@@ -92,8 +96,7 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	var held := 0
 	if not existing_key.is_empty():
 		held = int(inventory[existing_key])
-	# 扣除量以事件记录写的为准（原生 `Evt_stdPROC` 的 case 0x12 第二参数）。
-	# 原生没有告警／日志：`Item_stdDel@0x83D94:15-28` 请求量大于持有量时清零这一格、把差额当返回值。
+	# 请求量大于持有量时清零这一格，不阻断调用方。
 	if held <= 0:
 		return true
 	var remaining := maxi(held - quantity, 0)
@@ -231,28 +234,26 @@ func apply_box_drop(map_id: int, drop: Dictionary) -> Dictionary:
 	boxes.sort()
 	_story.progress["openedBoxes"] = boxes
 	return {"ok": true, "item": drop,
-		"added": _add_inventory_item(int(drop.id), int(drop.count), false)}
+		"added": _add_inventory_item(int(drop.id), int(drop.count))}
 
 
-## 通用采集入口（本工程新增）：把材料入包并推入手提示。
-## `blocking=false`：包满只告警，不把事件执行器推进边界（与开宝箱同一条口径）。
-func gather_item(item_id: int, quantity: int) -> Dictionary:
+## 通用采集入口：把道具入包并推入手提示。
+func gather_item(item_id: int, quantity: int) -> int:
 	if _story._disposed or _story.progress.is_empty():
-		return {"ok": false, "error": "存档尚未载入"}
+		push_error("采集失败：存档尚未载入")
+		return RewardGrant.ItemStatus.ERROR
 	if item_id <= 0 or quantity <= 0:
-		return {"ok": false, "error": "采集参数非法"}
-	if not _add_inventory_item(item_id, quantity, false):
-		return {"ok": false, "error": "道具入包失败（背包可能已满）"}
-	return {"ok": true, "id": item_id, "count": quantity}
+		push_error("采集失败：采集参数非法")
+		return RewardGrant.ItemStatus.ERROR
+	return _add_inventory_item_status(item_id, quantity)
 
 
 ## NET 商店的一单购买（原生 `Menu_Network_mKeyPressed` 组 1 的 −5 → `Game_Cash_*`）：
 ## 原生付款走 `JB_sysPurchase` 的应用内付费，本工程没有可接的渠道，确认后按成功处理。
 ## 入手走与其它来源同一条 `_add_inventory_item`，绿色补充剂直接激活永久权益，
 ## 野外会照标准入手栈消息处理。返回空串表示成功，否则是给页面显示的拒绝原因。
-func network_buy_item(item_id: int, quantity: int) -> String:
-	if _story._disposed or _story.progress.is_empty() or false:
-		return "存档尚未载入或流程被拦住"
-	if not _add_inventory_item(item_id, quantity):
-		return "背包放不下这些道具"
-	return ""
+func network_buy_item(item_id: int, quantity: int) -> int:
+	if _story._disposed or _story.progress.is_empty():
+		push_error("NET 购买时存档尚未载入")
+		return RewardGrant.ItemStatus.ERROR
+	return _add_inventory_item_status(item_id, quantity)

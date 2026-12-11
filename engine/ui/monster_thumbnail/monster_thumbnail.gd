@@ -9,7 +9,6 @@ const Direction = preload("res://engine/anim/sprite_direction/sprite_direction.g
 func present(identity: String, anchor: Vector2, active: bool = true, grayscale: bool = false) -> bool:
 	animation.position = anchor
 	if not animation.present(identity, 0, Direction.MIRRORED):
-		push_error(animation.last_error)
 		return false
 	animation.set_running(active, not active)
 	animation.set_grayscale(grayscale)

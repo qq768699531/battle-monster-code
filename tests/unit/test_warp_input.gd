@@ -24,14 +24,15 @@ class WarpField:
 
 
 class ContactField extends WarpField:
-	var entered := {}
+	var entered: Dictionary = {}
+	var cancelled: Array[int] = []
 
 	func _enter_warp(warp: Dictionary) -> bool:
 		entered = warp
 		return true
 
-	func _walk_rect_free(_foot: Vector2) -> bool:
-		return false
+	func _cancel_field_motion(effect_id: int, _commit_position: bool = true) -> void:
+		cancelled.append(effect_id)
 
 
 func test_warp_blocks_keyboard_and_touch_until_arrival_finishes() -> void:
@@ -60,29 +61,38 @@ func test_warp_blocks_keyboard_and_touch_until_arrival_finishes() -> void:
 	field.free()
 
 
-func test_warp_contact_before_crossing_tile_and_when_blocked() -> void:
-	var field := ContactField.new()
+func test_warp_contact_picks_nearest_overlap_once_per_contact() -> void:
+	var field: ContactField = ContactField.new()
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
-	field.story.map = {"info": {"warps": [
+	field.story.map = {"id": 0, "info": {"warps": [
 		{"tile_x": 3, "tile_y": 1},
 		{"tile_x": 2, "tile_y": 2},
 	]}}
+	const MOTION: int = 7
+	field._motions[MOTION] = {"actor": field.hero, "kind": "manual"}
 	field.hero.x = 2.2
 	field.hero.y = 1.1
-	field.hero.direction = FieldAction.Facing.DOWN
-	field.hero.lastDirection = FieldAction.Facing.DOWN
 	field._walk_tile = Vector2i(2, 1)
-	assert_true(field._follow_walk_tile(field.hero))
+	field._follow_walk_tile(field.hero, MOTION)
+	assert_true(field.entered.is_empty(), "物理位置回调内不直接传送")
+	await wait_process_frames(2)
 	assert_eq(field.entered, {"tile_x": 3, "tile_y": 1}, "相交多个传送格时选择距离最近者")
+	assert_eq(field.cancelled, [MOTION], "传送成功后才结束这次移动")
 	field.entered = {}
+	field._follow_walk_tile(field.hero, MOTION)
+	await wait_process_frames(2)
+	assert_true(field.entered.is_empty(), "同一次接触不重复触发")
 	field.hero.x = 1.0
 	field.hero.y = 1.0
 	field._walk_tile = Vector2i(1, 1)
-	assert_false(field._follow_walk_tile(field.hero), "没有相交时不能触发传送")
+	field._follow_walk_tile(field.hero, MOTION)
+	await wait_process_frames(2)
+	assert_true(field.entered.is_empty(), "没有相交时不能触发传送")
 	field.hero.x = 2.2
 	field._walk_tile = Vector2i(2, 1)
-	assert_true(field._follow_walk_tile(field.hero),
+	field._follow_walk_tile(field.hero, MOTION)
+	await wait_process_frames(2)
+	assert_eq(field.entered, {"tile_x": 3, "tile_y": 1},
 		"被挡住但仍接触传送格时仍检查传送")
-	assert_eq(field.entered, {"tile_x": 3, "tile_y": 1})
 	field.story.dispose()
 	field.free()

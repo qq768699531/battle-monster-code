@@ -1,13 +1,12 @@
 extends RefCounted
 ## Synchronous, validated world data backed exclusively by AssetCatalog's native resources.
 ## Call initialize(root.get_node("AssetCatalog")) after the autoload is ready.
-## Loaders return null on failure; last_error contains the diagnostic (no timing or I/O here).
+## Loaders report invalid resources with Godot errors and return null.
 
 const GameplayData = preload("res://engine/data/gameplay_data/gameplay_data.gd")
 
 var map_ids: Array[int] = []
 var event_ids: Array[int] = []
-var last_error := ""
 
 var _assets: Node
 var _event_scripts: Variant
@@ -22,14 +21,13 @@ func initialize(asset_catalog: Node, event_scripts: Variant = null) -> bool:
 	_events.clear()
 	map_ids.clear()
 	event_ids.clear()
-	last_error = ""
 	if not is_instance_valid(asset_catalog):
-		_fail("转换资源清单格式不受支持")
+		push_error("转换资源清单格式不受支持")
 		return false
 	# 地图注册与资源路径由目录提供，避免与加载器使用不同的内容目录。
 	var scene_ids: Variant = asset_catalog.map_scene_ids()
 	if not scene_ids is Array:
-		_fail("地图场景目录缺失或配置无效")
+		push_error("地图场景目录缺失或配置无效")
 		return false
 	for id: int in scene_ids:
 		_map_scenes[id] = true
@@ -38,21 +36,20 @@ func initialize(asset_catalog: Node, event_scripts: Variant = null) -> bool:
 	if _event_scripts == null:
 		_event_scripts = asset_catalog.default_event_scripts
 	if _event_scripts == null:
-		_fail("事件脚本表未配置")
+		push_error("事件脚本表未配置")
 		return false
 	var event_scripts_data: Variant
 	if _event_scripts is Dictionary:
 		event_scripts_data = _event_scripts.get("scripts")
 		if not event_scripts_data is Dictionary:
-			_fail("事件脚本表格式不合法")
+			push_error("事件脚本表格式不合法")
 			return false
 	elif _event_scripts is EventScripts:
 		event_scripts_data = _event_scripts.collect_scripts()
 		if event_scripts_data == null:
-			_fail(_event_scripts.last_error)
 			return false
 	else:
-		_fail("事件脚本表格式不合法")
+		push_error("事件脚本表格式不合法")
 		return false
 	for id: Variant in event_scripts_data:
 		_events[int(id)] = event_scripts_data[id]
@@ -69,7 +66,8 @@ func gameplay() -> GameplayData:
 	var data: GameplayData = _assets.load_gameplay_catalog()
 	if data == null or data.items.is_empty() or data.monsters.is_empty() or \
 			data.encounters.is_empty():
-		return _fail("游戏数值目录缺失或版本不兼容")
+		push_error("游戏数值目录缺失或版本不兼容")
+		return null
 	return data
 
 
@@ -105,17 +103,20 @@ func map(id: int) -> Variant:
 	if not _begin_load():
 		return null
 	if not _map_scenes.has(id):
-		return _fail("地图场景未登记：m%d" % id)
+		push_error("地图场景未登记：m%d" % id)
+		return null
 	var data: Variant = _assets.load_map(id)
 	if not data is Dictionary or not data.get("info") is Dictionary:
-		return _fail("MIF runtime 契约不兼容：m%d" % id)
+		push_error("MIF runtime 契约不兼容：m%d" % id)
+		return null
 	var info: Dictionary = data.info.duplicate(true)
 	# 地图名只在翻译资源里（`map/m<id>.mif:name`）：地图结构在地图 Scene，没有单独载荷。
 	var name_id := "map/m%d.mif" % id
 	if _assets.has_text(name_id):
 		var names: Variant = _assets.text_messages(name_id)
 		if not names is Dictionary or not names.has("name"):
-			return _fail("MIF 地图名称契约不兼容：m%d" % id)
+			push_error("MIF 地图名称契约不兼容：m%d" % id)
+			return null
 		var value: Variant = names["name"]
 		if value == null:
 			info["name_text"] = null
@@ -126,7 +127,8 @@ func map(id: int) -> Variant:
 	if not _valid_map_name(info) or not info.get("npcs") is Array or \
 			not info.get("warps") is Array or not info.get("palette_indices") is Array or \
 			not _integer(info.get("map_group")) or not _integer(info.get("map_index")):
-		return _fail("MIF runtime 契约不兼容：m%d" % id)
+		push_error("MIF runtime 契约不兼容：m%d" % id)
+		return null
 	var bindings: Variant = npc_bindings()
 	if bindings == null:
 		return null
@@ -134,19 +136,23 @@ func map(id: int) -> Variant:
 	var terrain: Variant = data.get("layout")
 	var sheets: Variant = data.get("images")
 	if not _valid_terrain(terrain) or not sheets is Array or sheets.is_empty():
-		return _fail("地图通行格或图像引用缺失：m%d" % id)
+		push_error("地图通行格或图像引用缺失：m%d" % id)
+		return null
 	for sheet: Variant in sheets:
 		if not sheet is Dictionary or not _integer(sheet.get("slot")):
-			return _fail("地图 runtime 或图像引用缺失：m%d" % id)
+			push_error("地图 runtime 或图像引用缺失：m%d" % id)
+			return null
 		var slot := int(sheet.slot)
 		var palette: Variant = 0
 		if slot >= 0 and slot < info.palette_indices.size():
 			palette = info.palette_indices[slot]
 		if slot < 0 or sheet.get("status") != "resolved" or \
 				not _integer(sheet.get("palette_index")) or palette != sheet.palette_index:
-			return _fail("地图图像/调色板尚未绑定：m%d 槽 %d（不会猜测 WEBP）" % [id, slot])
+			push_error("地图图像/调色板尚未绑定：m%d 槽 %d（不会猜测 WEBP）" % [id, slot])
+			return null
 		if not sheet.get("sprite_id") is String or not _assets.sprite_exists(sheet.sprite_id):
-			return _fail("地图精灵未登记：m%d 槽 %d" % [id, slot])
+			push_error("地图精灵未登记：m%d 槽 %d" % [id, slot])
+			return null
 	return {"id": id, "info": info, "terrain": terrain.duplicate(true), "sheets": sheets.duplicate(true)}
 
 
@@ -155,12 +161,14 @@ func map(id: int) -> Variant:
 func npc_bindings() -> Variant:
 	var definitions: Array[Resource] = _assets.load_npc_definitions()
 	if definitions.is_empty():
-		return _fail("NPC 绑定记录缺失")
+		push_error("NPC 绑定记录缺失")
+		return null
 	var names: Dictionary = _assets.text_messages("npc")
 	var records: Array = []
 	for record: Resource in definitions:
 		if record == null:
-			return _fail("NPC 绑定记录为空")
+			push_error("NPC 绑定记录为空")
+			return null
 		var id: Variant = record.get("id")
 		var sprite_id: Variant = record.get("field_sprite_id")
 		var interaction: Variant = record.get("interaction_code")
@@ -169,14 +177,17 @@ func npc_bindings() -> Variant:
 		# 记录号必须从 0 连续：贴图与说话人名字都按这个序号索引。
 		if not id is int or not sprite_id is int or not interaction is int or not movement_gate is int \
 				or not animation_next is Dictionary:
-			return _fail("NPC 绑定记录字段不合法：%s" % record.resource_path)
+			push_error("NPC 绑定记录字段不合法：%s" % record.resource_path)
+			return null
 		if id != records.size() or sprite_id < 0 or sprite_id > 255 or interaction < 0 or \
 				interaction > 255 or movement_gate < 0 or movement_gate > 255:
-			return _fail("NPC 绑定记录不合法：id %d" % id)
+			push_error("NPC 绑定记录不合法：id %d" % id)
+			return null
 		for action: Variant in animation_next:
 			var next: Variant = animation_next[action]
 			if not action is int or action < 0 or not next is int or next == 0 or next < -3:
-				return _fail("NPC 动画结束行为不合法：id %d" % id)
+				push_error("NPC 动画结束行为不合法：id %d" % id)
+				return null
 		var name: Variant = names.get(id)
 		var name_source := "verified-mapping"
 		if name == null:
@@ -197,10 +208,12 @@ func text(source_id: String) -> Variant:
 	if not _begin_load():
 		return null
 	if not _assets.has_text(source_id):
-		return _fail("文本资源未登记：%s（不是 Unicode 待转换）" % source_id)
+		push_error("文本资源未登记：%s（不是 Unicode 待转换）" % source_id)
+		return null
 	var data: Variant = _assets.load_text(source_id)
 	if not data is Dictionary:
-		return _fail("文本资源无法加载：%s" % source_id)
+		push_error("文本资源无法加载：%s" % source_id)
+		return null
 	return data.duplicate(true)
 
 
@@ -209,22 +222,25 @@ func dialogue(source_id: String) -> Variant:
 	if doc == null:
 		return null
 	if doc.get("schema") != "battlemonster.cht.runtime.v1" or not doc.get("groups") is Array:
-		return _fail("CHT runtime 契约不兼容：%s" % source_id)
+		push_error("CHT runtime 契约不兼容：%s" % source_id)
+		return null
 	for group: Variant in doc.groups:
 		if not group is Dictionary or not group.get("records") is Array:
-			return _fail("CHT runtime 契约不兼容：%s" % source_id)
+			push_error("CHT runtime 契约不兼容：%s" % source_id)
+			return null
 		for record: Variant in group.records:
 			if not record is Dictionary or not record.has("text") or \
 					not (record.text == null or record.text is String) or \
 					not record.get("text_status") is String or \
 					(record.text == null and record.text_status != "unmapped"):
-				return _fail("CHT runtime 契约不兼容：%s" % source_id)
+				push_error("CHT runtime 契约不兼容：%s" % source_id)
+				return null
 	return doc
 
 
 ## 事件表里有没有这一号：原生 `Evt_stdSTYLE:20` 用 `JC_memGET(evt/evtNNNN.qst) == nullptr`
 ## 判「没有这个事件资源」，`Evt_stdINIT:33` 据此把 `EvtData.step_index` 置 −1 安静收尾。
-## 只查 `initialize()` 已经收进来的那张总表，不做加载/转换，也不改 `last_error`。
+## 只查 `initialize()` 已经收进来的那张总表，不做加载/转换。
 func has_event(id: int) -> bool:
 	return _events.has(id)
 
@@ -232,46 +248,62 @@ func has_event(id: int) -> bool:
 func event(id: int) -> Variant:
 	if not _begin_load():
 		return null
-	var key := "evt/evt%04d.qst" % id
 	if not _events.has(id):
-		return _fail("文本资源未登记：%s（不是 Unicode 待转换）" % key)
+		push_error("剧情资源未登记：%d" % id)
+		return null
 	var doc: Variant = _events[id]
 	if doc is String:
 		doc = text(doc)
 	if doc == null:
 		return null
-	if doc.get("schema") != "battlemonster.qst.v1" or \
-			not doc.get("records") is Array or doc.records.is_empty():
-		return _fail("QST runtime 契约不兼容：%s" % key)
-	for record: Variant in doc.records:
-		if not record is Dictionary or not _integer(record.get("opcode")) or \
-				not record.get("params") is Array or record.params.size() != 5:
-			return _fail("QST runtime 契约不兼容：%s" % key)
-		for value: Variant in record.params:
-			if not _integer(value) or value < -32768 or value > 32767:
-				return _fail("QST runtime 契约不兼容：%s" % key)
+	if not doc is Dictionary or not doc.get("actions") is Array or \
+			not doc.get("preserved_data") is String or not doc.get("trigger") is Dictionary:
+		push_error("剧情资源格式不合法：%d" % id)
+		return null
+	if not _valid_event_step(doc.trigger):
+		push_error("剧情资源格式不合法：%d" % id)
+		return null
+	for index: int in doc.actions.size():
+		if not doc.actions[index] is Dictionary or not _valid_event_step(doc.actions[index]):
+			push_error("剧情资源步骤不合法：%d" % id)
+			return null
 	return doc
 
 
+func _valid_event_step(step: Dictionary) -> bool:
+	if not step.get("kind") is String or \
+			not step.get("arguments") is Array or step["arguments"].size() != 5:
+		return false
+	for index: int in step.arguments.size():
+		if not _integer(step.arguments[index]) or step.arguments[index] < -32768 or step.arguments[index] > 32767:
+			return false
+	return true
+
+
 func quest_label(id: Variant) -> Variant:
-	last_error = ""
 	if id == null:
 		return "未设置事件提示（不是任务完成状态）"
 	if not _integer(id):
-		return _fail("事件提示编号必须是整数")
+		push_error("事件提示编号必须是整数")
+		return null
+	if id == -1:
+		return ""
 	var doc: Variant = text("evt/evtlist.fxt")
 	if doc == null:
 		return null
 	if not doc.get("records") is Array:
-		return _fail("事件提示契约不兼容：evt/evtlist.fxt")
+		push_error("事件提示契约不兼容：evt/evtlist.fxt")
+		return null
 	for record: Variant in doc.records:
 		if record is Dictionary and record.get("index") == id:
 			if not record.has("text") or not (record.text == null or record.text is String):
-				return _fail("事件提示契约不兼容：evt/evtlist.fxt")
+				push_error("事件提示契约不兼容：evt/evtlist.fxt")
+				return null
 			if record.text != null:
 				return record.text
 			return "【原文待 Unicode 转换：evt/evtlist.fxt #%d】" % int(id)
-	return _fail("事件提示记录不存在：evt/evtlist.fxt #%d" % int(id))
+	push_error("事件提示记录不存在：evt/evtlist.fxt #%d" % int(id))
+	return null
 
 
 func _valid_map_name(info: Dictionary) -> bool:
@@ -309,13 +341,7 @@ func _integer(value: Variant) -> bool:
 
 
 func _begin_load() -> bool:
-	last_error = ""
 	if not is_instance_valid(_assets):
-		_fail("世界资源尚未初始化")
+		push_error("世界资源尚未初始化")
 		return false
 	return true
-
-
-func _fail(message: String) -> Variant:
-	last_error = message
-	return null

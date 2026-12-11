@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const MapItem = preload("res://game/field/runtime/map_item_interaction/map_item_interaction.gd")
 const FieldActors = preload("res://game/field/runtime/field_actors/field_actors.gd")
+const Drop = MapItem.GatherDrop
 const FieldAction = preload("res://game/field/runtime/field_action/field_action.gd")
 
 class HarvestActors extends Node2D:
@@ -12,6 +13,42 @@ class HarvestActors extends Node2D:
 class HarvestField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
 	func _refresh() -> void:
 		pass
+
+
+class Rolls extends RefCounted:
+	var values: Array[int]
+	var limits: Array[int] = []
+
+	func _init(sequence: Array[int]) -> void:
+		values = sequence
+
+	func next(limit: int) -> int:
+		limits.append(limit)
+		return values.pop_front()
+
+
+func test_harvest_rolls_match_native_branches() -> void:
+	var empty: Rolls = Rolls.new([80])
+	assert_eq(MapItem.gather_drop(MapItem.Kind.ORE, empty.next).status, Drop.Status.EMPTY)
+	assert_eq(empty.limits, [100])
+	var ore: Rolls = Rolls.new([79, 76, 2, 3])
+	_assert_item(MapItem.gather_drop(MapItem.Kind.ORE, ore.next), 3026, 4)
+	assert_eq(ore.limits, [100, 100, 3, 4])
+	var tree: Rolls = Rolls.new([0, 0, 0, 1])
+	_assert_item(MapItem.gather_drop(MapItem.Kind.TREE, tree.next), 3027, 2)
+	assert_eq(tree.limits, [100, 100, 3, 2])
+	var consumable: Rolls = Rolls.new([0, 77, 10, 1])
+	_assert_item(MapItem.gather_drop(MapItem.Kind.TREE, consumable.next), 1037, 2)
+	var last_consumable: Rolls = Rolls.new([0, 96, 0, 0])
+	_assert_item(MapItem.gather_drop(MapItem.Kind.ORE, last_consumable.next), 1001, 1)
+	var rare: Rolls = Rolls.new([0, 97, 2])
+	_assert_item(MapItem.gather_drop(MapItem.Kind.ORE, rare.next), 7006, 1)
+	assert_eq(rare.limits, [100, 100, 3])
+
+
+func _assert_item(drop: Drop, item_id: int, quantity: int) -> void:
+	assert_eq(drop.status, Drop.Status.ITEM)
+	assert_eq([drop.id, drop.count], [item_id, quantity])
 
 
 func test_harvest_hits_request_matching_sounds() -> void:

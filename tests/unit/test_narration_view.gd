@@ -22,7 +22,7 @@ func test_failed_narration_logs_without_global_freeze() -> void:
 	var effect_id: int = story._emit("narration", {"records": [], "placement": 1})
 	story._events._gate("narration", effect_id)
 	assert_false(field._drain_effects())
-	assert_push_error("原叙事字幕无法显示：")
+	assert_push_error("叙事字幕没有正文")
 	assert_eq(int(story._pending.id), effect_id, "失败没有放行剧情等待")
 	var music := []
 	field.music_requested.connect(func(track: int) -> void: music.append(track))
@@ -41,7 +41,7 @@ func test_failed_starter_page_keeps_story_gate_closed() -> void:
 		"species": [], "stage": Story.MasteryStage.STARTER})
 	story._events._gate("mastery", effect_id)
 	assert_false(field._drain_effects())
-	assert_push_error("原初始精灵页无法显示：")
+	assert_push_error("初始精灵选择缺少有效的流派")
 	assert_eq(int(story._pending.id), effect_id)
 	field.submit_mastery()
 	assert_eq(int(story._pending.id), effect_id, "页面失败后确认不能放行事件")

@@ -29,8 +29,7 @@ func clear_layers() -> void:
 	_monster.visible = false
 
 
-func present(art: Dictionary, looped: bool, report: Callable,
-		preserve_phase: bool = false) -> Dictionary:
+func present(art: Dictionary, looped: bool, preserve_phase: bool = false) -> Dictionary:
 	if art.is_empty():
 		clear_layers()
 		return {}
@@ -38,7 +37,6 @@ func present(art: Dictionary, looped: bool, report: Callable,
 	_active = true
 	if not _monster.present(art.path, int(art.action), int(art.direction), looped,
 			preserve_phase, int(art.get("fallback", -1))):
-		report.call(_monster.last_error)
 		return {}
 	return {"path": art.path, "action": _monster.playback_state().action,
 		"direction": art.direction, "bounds": _monster.bounds(), "frame": _monster.frame_index(),

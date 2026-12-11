@@ -18,6 +18,7 @@ signal touch_key_pressed(key: int)
 signal mastery_change_requested
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -39,6 +40,12 @@ const TAB_LABEL_REGIONS := [
 	Rect2i(126, 0, 33, 5),
 ]
 const TAB_NATIVE_INDICES := Menu.TAB_NATIVE_INDICES
+## 原生 `Ball_stdIsPartyOn` 三条组队拒绝对应的 `msg` 记录。
+const PARTY_JOIN_REJECTIONS: Dictionary[Menu.PartyChange, int] = {
+	Menu.PartyChange.PARTY_FULL: Msg.Id.PARTY_FULL,
+	Menu.PartyChange.POINTS_SHORT: Msg.Id.PARTY_POINTS_SHORT,
+	Menu.PartyChange.LEVEL_GAP: Msg.Id.PARTY_LEVEL_GAP,
+}
 const QUEST_LABEL_WIDTHS := [68, 74, 60]
 const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
 ## OPTION 保存复用野外 save_view，文案、开合时序和确认行为均由该组件维护。
@@ -402,15 +409,8 @@ func move_selected_party_member_last() -> bool:
 		notice = "当前没有可调整的出战成员"
 		_render_content()
 		return false
-	var index := selected_party_member_index
-	if not order.has(index):
-		notice = "此成员不在当前出战队伍中"
-		_render_content()
-		return false
-	var result: Dictionary = Menu.move_party_member_last(story_progress, index)
-	if not result.get("ok", false):
-		notice = str(result.get("error", "队伍调整不可用"))
-		_render_content()
+	if Menu.move_party_member_last(story_progress, selected_party_member_index) != \
+			Menu.PartyChange.CHANGED:
 		return false
 	notice = "已调整队伍顺序"
 	progress_changed.emit(story_progress.duplicate(true))
@@ -419,10 +419,7 @@ func move_selected_party_member_last() -> bool:
 
 
 func leave_selected_party_member() -> bool:
-	var result: Dictionary = Menu.leave_party(story_progress, selected_party_member_index)
-	if not result.ok:
-		notice = result.error
-		_render_content()
+	if Menu.leave_party(story_progress, selected_party_member_index) != Menu.PartyChange.CHANGED:
 		return false
 	party_actions_open = false
 	notice = "已离开队伍"
@@ -432,13 +429,12 @@ func leave_selected_party_member() -> bool:
 
 
 func join_selected_party_member() -> bool:
-	var result: Dictionary = Menu.join_party(story_progress, gameplay_catalog,
+	var result: Menu.PartyChange = Menu.join_party(story_progress, gameplay_catalog,
 		selected_party_member_index)
-	if not result.ok:
-		if result.has("message"):
-			notice = _menu_text(result.message)
-		else:
-			notice = result.error
+	if result == Menu.PartyChange.INVALID_DATA:
+		return false
+	if result != Menu.PartyChange.CHANGED:
+		notice = _menu_text(PARTY_JOIN_REJECTIONS[result])
 		_render_content()
 		return false
 	party_actions_open = false
@@ -463,11 +459,13 @@ func open_party_detail() -> void:
 func open_party_discard() -> void:
 	if selected_tab != MenuModel.Tab.PARTY or party_discard_open or party_details_open or party_equip_open:
 		return
-	var index := selected_party_member_index
+	var index: int = selected_party_member_index
 	var preview: Dictionary = story_progress.duplicate(true)
-	var result := Menu.discard_party_member(preview, index)
-	if not result.ok:
-		notice = result.error
+	var result: Menu.Discard = Menu.discard_party_member(preview, index)
+	if result == Menu.Discard.INVALID_DATA:
+		return
+	if result == Menu.Discard.IN_PARTY:
+		notice = Menu.DISCARD_IN_PARTY_NOTICE
 		_render_content()
 		return
 	party_actions_open = false
@@ -491,17 +489,22 @@ func _on_party_discard_decided(_count: int) -> void:
 	if index < 0 or index >= members.size() or members[index] != party_discard_target:
 		notice = "所选成员已变化，未丢弃；请取消后重新选择。"
 	else:
-		var result: Dictionary = Menu.discard_party_member(story_progress, index)
-		if not result.ok:
-			notice = str(result.error)
-		else:
-			notice = ""
-			progress_changed.emit(story_progress.duplicate(true))
+		notice = _discard_party_member(index)
 	party_discard_open = false
 	party_discard_index = -1
 	party_discard_target = {}
 	selected_party_discard = 1
 	_render_content()
+
+
+## 确认丢弃：出战中返回业务提示；数据损坏已原生报错，不写提示。
+func _discard_party_member(index: int) -> String:
+	var result: Menu.Discard = Menu.discard_party_member(story_progress, index)
+	if result == Menu.Discard.IN_PARTY:
+		return Menu.DISCARD_IN_PARTY_NOTICE
+	if result == Menu.Discard.DISCARDED:
+		progress_changed.emit(story_progress.duplicate(true))
+	return ""
 
 
 func _on_party_discard_cancelled() -> void:
@@ -547,12 +550,10 @@ func equip_selected_party_member() -> bool:
 	var rows := Menu.native_inventory_rows(story_progress, gameplay_catalog, 1)
 	if selected_equipment_index < 0 or selected_equipment_index >= rows.size():
 		return false
-	var result := Menu.equip_party_member(story_progress, gameplay_catalog,
+	var result: Dictionary = Menu.equip_party_member(story_progress, gameplay_catalog,
 		selected_party_member_index,
 		int(rows[selected_equipment_index].id))
-	if not result.get("ok", false):
-		notice = str(result.get("error", "装备不可用"))
-		_render_content()
+	if result.status != Menu.PartyChange.CHANGED:
 		return false
 	notice = "已装备 %s" % _native_item_name(result.item)
 	_pages.party_equipment.window.close_window()
@@ -561,10 +562,12 @@ func equip_selected_party_member() -> bool:
 
 
 func unequip_selected_party_member() -> bool:
-	var result := Menu.unequip_party_member(story_progress, gameplay_catalog,
+	var result: Dictionary = Menu.unequip_party_member(story_progress, gameplay_catalog,
 		selected_party_member_index)
-	if not result.get("ok", false):
-		notice = str(result.get("error", "卸下装备不可用"))
+	if result.status == Menu.PartyChange.INVALID_DATA:
+		return false
+	if result.status == Menu.PartyChange.EQUIPMENT_BAG_FULL:
+		notice = Menu.EQUIPMENT_BAG_FULL_NOTICE
 		_render_content()
 		return false
 	party_actions_open = false
@@ -699,11 +702,9 @@ func _load_status_npc_records() -> void:
 		return
 	var world := WorldResources.new()
 	if not world.initialize(_assets):
-		push_error(world.last_error)
 		return
 	var records: Variant = world.npc_bindings()
 	if not records is Array:
-		push_error(world.last_error)
 		return
 	_npc_records = records
 
@@ -871,6 +872,8 @@ func use_selected_item() -> bool:
 		var direct_seed := randi()
 		var direct: Dictionary = Menu.use_item(story_progress, gameplay_catalog, int(item.id), -1,
 			direct_seed)
+		if direct.get("status") == RewardGrant.ItemStatus.ERROR:
+			return false
 		if not bool(direct.get("ok", false)):
 			notice = str(direct.get("error", _menu_text(Msg.Id.ITEM_UNUSABLE)))
 			_render_content()
@@ -1008,19 +1011,23 @@ func discard_quest(quest_id: int) -> bool:
 
 
 ## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通；入手效果由物品规则决定，不扣金币。
-func buy_network_offer(offer: Dictionary) -> bool:
-	var result := Menu.buy_network_offer(story_progress, offer)
+func buy_network_offer(offer: Dictionary) -> Error:
+	var result: Dictionary = Menu.buy_network_offer(story_progress, offer)
+	if result.is_empty():
+		return ERR_BUG
 	if not result.get("ok", false):
 		notice = str(result.get("error", "NET 购买失败"))
 		_render_content()
-		return false
+		return ERR_UNAVAILABLE
 	notice = ""
 	last_progress_operation = {"kind": "network-buy", "item_id": int(offer.id),
 		"count": int(offer.quantity)}
 	_progress_change_rejected = false
 	progress_changed.emit(story_progress.duplicate(true))
+	if _progress_change_rejected:
+		return ERR_SKIP
 	_render_content()
-	return not _progress_change_rejected
+	return OK
 
 
 func _selected_inventory_item() -> Dictionary:
@@ -1123,6 +1130,8 @@ func use_selected_item_on_target() -> bool:
 	var random_seed := randi()
 	var result := Menu.use_item(story_progress, gameplay_catalog, int(item.id), member_index,
 		random_seed)
+	if result.get("status") == RewardGrant.ItemStatus.ERROR:
+		return false
 	if not result.get("ok", false):
 		notice = str(result.get("error", "道具使用失败"))
 		_render_content()

@@ -51,7 +51,6 @@ func start(species: int, nickname: int, assets: Node, background: Image) -> bool
 
 func _show_form(awakened: bool) -> bool:
 	if not monster.present(MonsterAnimation.battle_identity_for(_species, awakened), 0):
-		push_error(monster.last_error)
 		return false
 	if awakened:
 		_name.color = _awakened_name_color

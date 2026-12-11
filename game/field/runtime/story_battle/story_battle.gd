@@ -28,20 +28,16 @@ func make_ball(catalog: GameplayData, args: Array, nickname: int, passive_slots:
 ## 已经发完、窗口还开着，原生逐件 `Item_stdAddEx`——入包并推 fxt416 入手提示。
 ## 经验与金币仍留给 `apply_battle_settlement`，所以这里不碰能力值、金币与队员记录。
 func apply_battle_drops(settlement: RefCounted) -> Dictionary:
-	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
-		push_error(settlement.configuration_error)
-		return {"error": settlement.configuration_error}
-	var report := {"items": [], "full": []}
+	var report: Dictionary = {"items": [], "full": []}
 	if settlement == null:
 		return report
-	var key := settlement.get_instance_id()
+	var key: int = settlement.get_instance_id()
 	if _story._battle_drops.has(key):
 		return _story._battle_drops[key]
-	var drops: Variant = settlement.get("items")
-	if drops is Array:
-		for item: Dictionary in drops:
-			var item_id := int(item.get("id", -1))
-			var count := int(item.get("count", 0))
+	if settlement.get("items") is Array:
+		for item: Dictionary in settlement.get("items"):
+			var item_id: int = int(item.get("id", -1))
+			var count: int = int(item.get("count", 0))
 			if item_id < 0 or count <= 0:
 				continue
 			if _add_battle_drop(item_id, count):
@@ -60,18 +56,16 @@ func apply_battle_drops(settlement: RefCounted) -> Dictionary:
 ## 随后按 `Battle_Win_mRun@0x322F0:192-197` 对每只在场的敌人推进「击倒 N 只」类任务。
 ## 如调用方已单独入包掉落，这里只发放其余奖励，报告沿用那次结果。
 func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
-	if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
-		push_error(settlement.configuration_error)
-		return {"error": settlement.configuration_error}
-	var granted: Variant = _story._battle_drops.get(settlement.get_instance_id())
-	var drop_handler := _add_battle_drop
-	if granted is Dictionary:
+	var key: int = settlement.get_instance_id()
+	var has_grant: bool = _story._battle_drops.get(key) is Dictionary
+	var drop_handler: Callable = _add_battle_drop
+	if has_grant:
 		drop_handler = _keep_granted_drop
 	var report: Dictionary = settlement.apply(_story.progress, drop_handler, _story.notice_sink)
-	if granted is Dictionary:
-		report.items = granted.get("items", [])
-		report.full = granted.get("full", [])
-		_story._battle_drops.erase(settlement.get_instance_id())
+	if has_grant:
+		report.items = _story._battle_drops[key].get("items", [])
+		report.full = _story._battle_drops[key].get("full", [])
+		_story._battle_drops.erase(key)
 	else:
 		# 没有经历结算窗口的路径（直接驱动模型）在这里补一次击倒类任务的清点。
 		_check_defeated_monster_quests()
@@ -90,7 +84,7 @@ func _check_defeated_monster_quests() -> void:
 
 ## 结算掉落的背包入口：与剧情同一条规则；背包满只告警，不把事件推进边界（原生 `Param_ballFULL`）。
 func _add_battle_drop(item_id: int, count: int) -> bool:
-	return _story._inventory._add_inventory_item(item_id, count, false)
+	return _story._inventory._add_inventory_item(item_id, count)
 
 
 ## `BattleSettlement.apply()` 再列一遍掉落时的回执：掉落已由 `apply_battle_drops` 入包，
@@ -222,15 +216,15 @@ func _post_battle_trigger() -> int:
 	# 换成后继（cursor 回到 0）；这时战后触发器就是当前事件的首记录。
 	if int(_story.progress["cursor"]) == 0:
 		var current: Array = _story._events._records(event_id)
-		if not current.is_empty() and current[0].get("opcode") is int:
-			return int(current[0]["opcode"])
+		if not current.is_empty() and current[0].get("kind") is int:
+			return int(current[0]["kind"])
 	var successor := event_id + 1
 	if not _story._has_event(successor):
 		return -1
 	var next: Array = _story._events._records(successor)
-	if next.is_empty() or not next[0].get("opcode") is int:
+	if next.is_empty() or not next[0].get("kind") is int:
 		return -1
-	return int(next[0]["opcode"])
+	return int(next[0]["kind"])
 
 
 ## The scene runs the emitted combat model; outcomes are never supplied/invented
@@ -240,31 +234,21 @@ func _post_battle_trigger() -> int:
 ## 败北按战后触发器的 opcode（原生 `EvtData.step_kind`，见 `pump` 的说明）分两支：
 ## 8 → 队伍回满并继续剧情，其余 → `game-over`（`Game_out()` 回标题）。
 func complete_battle(id: int, settlement: RefCounted = null) -> bool:
-	if _story._disposed or false or _story._pending.get("kind") != "battle" or \
+	if _story._disposed or _story._pending.get("kind") != "battle" or \
 			id != _story._battle_effect or _story.combat == null or _story.combat.result == null:
 		return false
-	if _story.combat.result == "won":
-		if settlement is BattleSettlementModel and not settlement.configuration_error.is_empty():
-			push_error(settlement.configuration_error)
+	var grant: RefCounted = settlement
+	if _story.combat.result == "won" and grant == null:
+		grant = BattleSettlementModel.create(_story.combat, _story.progress, _story._gameplay(), _story._random)
+		if grant == null:
 			return false
-		if settlement == null:
-			var table_error := Battle.drop_table_error()
-			if not table_error.is_empty():
-				push_error(table_error)
-				return false
-	var party: Array = _story.combat.balls.slice(3, 6)
-	var already_settled: bool = settlement is BattleSettlementModel and settlement.applied
-	var trigger := _post_battle_trigger()
-	if false:
-		return false
+	var party: Array[Dictionary] = _story.combat.balls.slice(3, 6)
+	var already_settled: bool = grant is BattleSettlementModel and grant.applied
+	var trigger: int = _post_battle_trigger()
 	if not already_settled and (_story.combat.result == "won" or \
 			(_story.combat.result == "lost" and trigger == Trigger.BATTLE_RETURNED_ALT)):
 		_story.combat.commit_party_vitals()
 	if _story.combat.result == "won":
-		var grant: RefCounted = settlement
-		if grant == null:
-			# 没有战斗视图（例如直接驱动模型）时按同一套原生规则结算，不另造奖励。
-			grant = BattleSettlementModel.new(_story.combat, _story.progress, _story._gameplay(), _story._random)
 		if not already_settled:
 			apply_battle_settlement(grant)
 		# 原生 `Battle_Win_mKeyPressed` 的子状态 2：只有 `EvtData.step_kind ∈ {7, 8}`（战斗之后那个
@@ -279,7 +263,7 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 	if _story.combat.result == "lost" and trigger == Trigger.BATTLE_RETURNED_ALT:
 		# 原生 `Battle_Position_mRun` 末尾：只有 `EvtData.step_kind == 8` 才
 		# `Param_ballFULL(0)` ＋ 置标志，也就是这一场允许打输（队伍回满后剧情继续）。
-		for index in range(3):
+		for index: int in range(3):
 			_story.progress["monsters"][_story._battle_order[index]]["hp"] = party[index]["max_hp"]
 			_story.progress["monsters"][_story._battle_order[index]]["sp"] = party[index]["max_sp"]
 		_story._party.restore_downed_monsters()

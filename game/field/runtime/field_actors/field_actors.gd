@@ -54,6 +54,7 @@ const NEXT_REMOVE := -3
 var _catalog: Object
 var _actors: Dictionary = {}
 var _map_objects: Array[Dictionary] = []
+var _next_map_object_index: int = 0
 var _limits: Array[String] = []
 var _visible_world_rect: Variant = null
 var _dialogue_speaker := -1
@@ -92,10 +93,12 @@ func set_map_objects(info: Dictionary, extras: Array = [], map_state: Dictionary
 	records.append_array(extras)
 	for index in records.size():
 		var record: Dictionary = records[index]
-		var body := _create_map_object(index, record, info, map_state)
+		var body: Dictionary = _create_map_object(_next_map_object_index, record, info, map_state)
 		if body.is_empty():
+			_clear_map_objects()
 			return false
 		_map_objects.append(body)
+		_next_map_object_index += 1
 	_sort_feet()
 	return true
 
@@ -120,7 +123,7 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	group.z_index = 30
 	var body: Node2D = group.get_node("Shake/Body")
 	add_child(group)
-	body.animation_finished.connect(_on_map_object_animation_finished.bind(index))
+	body.animation_finished.connect(_on_map_object_animation_finished.bind(group))
 	var anchor := Vector2(8, 8)
 	if int(record.frame_id) in WIDE_FRAME_IDS:
 		anchor = Vector2(16, 8)
@@ -149,12 +152,11 @@ func _create_map_object(index: int, record: Dictionary, info: Dictionary,
 	# 没有加载到场景仍交给 present 报资源错误。
 	if packed == null or int(frames.get(action % 100, 0)) > 0:
 		drawing = body.present(
-			{"path": path, "action": action % 100, "direction": 0}, not reacting, _limit)
+			{"path": path, "action": action % 100, "direction": 0}, not reacting)
 		if drawing.is_empty():
 			push_error("Cannot draw map object %d: %s action %d." % [index, path, action % 100])
 			remove_child(group)
 			group.free()
-			_clear_map_objects()
 			return {}
 	return {"group": group, "body_node": body, "body": drawing, "record": record,
 		"action": action, "path": path, "resting_action": resting_action, "reacting": reacting,
@@ -263,7 +265,7 @@ func switch_object_at(tile: Vector2i, from_action: int, to_action: int) -> bool:
 			continue
 		var drawing: Dictionary = view.body_node.present(
 			{"path": str(view.get("path", "obj/obj_f_00")), "action": int(to_action) % 100,
-				"direction": 0}, true, _limit)
+				"direction": 0}, true)
 		if drawing.is_empty():
 			return false
 		view["action"] = to_action
@@ -311,7 +313,7 @@ func refresh_portals(info: Dictionary, map_state: Dictionary) -> bool:
 		if action == int(view.action):
 			continue
 		var drawing: Dictionary = view.body_node.present(
-			{"path": view.path, "action": action % 100, "direction": 0}, true, _limit)
+			{"path": view.path, "action": action % 100, "direction": 0}, true)
 		if drawing.is_empty():
 			push_error("Cannot update portal at (%d, %d): action %d." % [
 				int(record.tile_x), int(record.tile_y), action])
@@ -322,11 +324,60 @@ func refresh_portals(info: Dictionary, map_state: Dictionary) -> bool:
 	return true
 
 
+## 按剧情刷新时刻的记录同步门，保留其余物件及正在播放的动画。
+func sync_portals(info: Dictionary, extras: Array, map_state: Dictionary) -> bool:
+	var records: Array = info.map_objects.duplicate()
+	records.append_array(extras)
+	var unmatched: Array[Dictionary] = []
+	for view: Dictionary in _map_objects:
+		if int(view.record.frame_id) in PORTAL_FRAME_IDS:
+			unmatched.append(view)
+	var additions: Array[Dictionary] = []
+	for record: Dictionary in records:
+		if int(record.frame_id) not in PORTAL_FRAME_IDS:
+			continue
+		var match_index: int = _matching_portal(unmatched, record)
+		if match_index >= 0:
+			unmatched.remove_at(match_index)
+			continue
+		var view: Dictionary = _create_map_object(_next_map_object_index, record, info, map_state)
+		if view.is_empty():
+			for added: Dictionary in additions:
+				remove_child(added.group)
+				added.group.free()
+			return false
+		_next_map_object_index += 1
+		additions.append(view)
+	if not refresh_portals(info, map_state):
+		for added: Dictionary in additions:
+			remove_child(added.group)
+			added.group.free()
+		return false
+	for view: Dictionary in unmatched:
+		_map_objects.erase(view)
+		remove_child(view.group)
+		view.group.free()
+	_map_objects.append_array(additions)
+	if not unmatched.is_empty() or not additions.is_empty():
+		_feet_dirty = true
+		_sort_feet()
+	return true
+
+
+func _matching_portal(views: Array[Dictionary], record: Dictionary) -> int:
+	for index in views.size():
+		var existing: Dictionary = views[index].record
+		if int(existing.tile_x) == int(record.tile_x) and int(existing.tile_y) == int(record.tile_y):
+			return index
+	return -1
+
+
 func _clear_map_objects() -> void:
 	for view: Dictionary in _map_objects:
 		remove_child(view.group)
 		view.group.free()
 	_map_objects.clear()
+	_next_map_object_index = 0
 	_feet_dirty = true
 
 
@@ -353,7 +404,7 @@ func react_at(tile: Vector2i, from_action: int, reaction_action: int) -> bool:
 		_apply_map_object_revert(view)
 		var drawing: Dictionary = view.body_node.present(
 			{"path": str(view.get("path", "obj/obj_f_99")), "action": int(reaction_action) % 100,
-				"direction": 0}, false, _limit)
+				"direction": 0}, false)
 		if drawing.is_empty():
 			return false
 		view["reacting"] = true
@@ -370,15 +421,14 @@ func hero_frame() -> int:
 	return int(body.get("frame", -1))
 
 
-func _on_map_object_animation_finished(index: int) -> void:
-	if index < 0 or index >= _map_objects.size():
+func _on_map_object_animation_finished(group: Node2D) -> void:
+	for view: Dictionary in _map_objects:
+		if view.group != group or not bool(view.get("reacting", false)):
+			continue
+		view["reacting"] = false
+		# 不在动画回调栈里重建层：只登记要收回的静止帧，下一帧 advance 开头再换。
+		view["revert_action"] = int(view.get("resting_action", int(view.action)))
 		return
-	var view: Dictionary = _map_objects[index]
-	if not bool(view.get("reacting", false)):
-		return
-	view["reacting"] = false
-	# 不在动画回调栈里重建层：只登记要收回的静止帧，下一帧 advance 开头再换。
-	view["revert_action"] = int(view.get("resting_action", int(view.action)))
 
 
 ## 树与矿石反应动作播完的收回点（`Field_Object_procNext`）。
@@ -393,7 +443,7 @@ func _apply_map_object_revert(view: Dictionary) -> void:
 		return
 	var drawing: Dictionary = view.body_node.present(
 		{"path": str(view.get("path", "obj/obj_f_99")), "action": revert % 100,
-			"direction": 0}, true, _limit)
+			"direction": 0}, true)
 	if drawing.is_empty():
 		return
 	view["action"] = revert
@@ -408,7 +458,7 @@ func open_box_at(tile: Vector2i) -> bool:
 				int(view.action) != CHEST_FRAME_CLOSED:
 			continue
 		var drawing: Dictionary = view.body_node.present(
-			{"path": "obj/obj_f_99", "action": CHEST_FRAME_OPEN % 100, "direction": 0}, true, _limit)
+			{"path": "obj/obj_f_99", "action": CHEST_FRAME_OPEN % 100, "direction": 0}, true)
 		if drawing.is_empty():
 			return false
 		view["action"] = CHEST_FRAME_OPEN
@@ -640,14 +690,22 @@ func _sync_actor_view(view: Dictionary, actor: Dictionary, bindings: Array) -> v
 	var next := 0
 	if id > 0 and id < 1000 and end_mode == StoryRuntime.AnimationEndMode.CALLBACK_OR_RESTART:
 		next = npc_next_action(npc_binding, int(actor.get("action", 0)))
-	var request := [art, actor.get("action", 0), end_mode, next]
+	var revision := int(actor.get("animationRevision", 0))
+	var request := [art, actor.get("action", 0), end_mode, next, revision]
 	if view.get("body_request") != request:
+		# 末帧回调延迟到下一次对象推进；中途换动作后旧回调不再拥有这个演员。
+		_pending_next.erase(id)
+		var replay_requested: bool = view.has("body_request") and \
+			int(view.body_request[4]) != revision
 		var preserve_phase: bool = id == 0 and int(actor.get("action", 0)) in [1, 2] \
 			and not view.body.is_empty() and int(view.body_request[1]) in [1, 2]
 		view["body_request"] = request
 		view["next_action"] = next
 		view["body"] = view.body_node.present(art, animation_repeats(next, end_mode),
-			_limit, preserve_phase)
+			preserve_phase)
+		if replay_requested and not view.body.is_empty():
+			view.body_node.replay()
+			view.body.frame = view.body_node.frame_index()
 		if art.is_empty():
 			_limit("NPC %d has no confirmed artwork binding." % id)
 	_sync_emotion(view)
@@ -671,7 +729,7 @@ func _sync_emotion(view: Dictionary) -> void:
 		speaker_id = 1
 	var speaking := _dialogue_speaker >= 0 and actor_id < 1000 and \
 		speaker_id == maxi(1, _dialogue_speaker)
-	view.emotion_node.present(actor, speaking, _limit, actor_id == _facing_id,
+	view.emotion_node.present(actor, speaking, actor_id == _facing_id,
 		str(view.get("name_text", "")), int(view.get("npc_code", 0)), _dialogue_speaker >= 0,
 		_story_presentation_active)
 	view.emotion = view.emotion_node.drawing()
@@ -780,12 +838,12 @@ func update_continuous_motion(actor_id: int, effect_id: int, direction: Vector2,
 	return group.update_continuous_motion(effect_id, direction, speed_pixels_per_second, action)
 
 
-func cancel_motion(actor_id: int, effect_id: int) -> bool:
+func cancel_motion(actor_id: int, effect_id: int, commit_position: bool = true) -> bool:
 	var view: Dictionary = _actors.get(actor_id, {})
 	if view.is_empty():
 		return false
 	var group: FieldActor = view["group"]
-	return group.cancel_motion(effect_id)
+	return group.cancel_motion(effect_id, commit_position)
 
 
 func set_motions_paused(paused: bool) -> void:
@@ -822,7 +880,7 @@ func _sync_actor_position(view: Dictionary, actor: Dictionary) -> void:
 	if group.has_active_motion():
 		if group.committed_position().is_equal_approx(foot):
 			return
-		group.cancel_motion(group.active_motion_id())
+		group.cancel_motion(group.active_motion_id(), false)
 	_update_position(actor)
 
 
@@ -1023,11 +1081,12 @@ func clear_emotions() -> void:
 
 
 func remove(actor_id: int) -> void:
+	_pending_next.erase(actor_id)
 	if not _actors.has(actor_id):
 		return
 	var group: FieldActor = _actors[actor_id]["group"]
 	if group.has_active_motion():
-		group.cancel_motion(group.active_motion_id())
+		group.cancel_motion(group.active_motion_id(), false)
 	_actors.erase(actor_id)
 	_feet_dirty = true
 	remove_child(group)

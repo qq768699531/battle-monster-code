@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=24 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [ext_resource type="Script" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
@@ -19,6 +19,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="exp_icon"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/story_performance_host/story_performance_host.tscn" id="story_performance"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/story_choice/story_choice.tscn" id="story_choice"]
+[ext_resource type="PackedScene" path="res://game/field/actors/actor/actor.tscn" id="camera_motion"]
 
 [sub_resource type="AtlasTexture" id="Atlas_exp_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -30,6 +32,9 @@ shader = ExtResource("10")
 shader_parameter/mode = 1
 shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
 
+[sub_resource type="World2D" id="StoryCameraWorld"]
+resource_local_to_scene = true
+
 [node name="FieldRuntime" type="Node2D"]
 script = ExtResource("1")
 
@@ -37,6 +42,21 @@ script = ExtResource("1")
 disable_3d = true
 render_target_update_mode = 4
 size = Vector2i(400, 240)
+
+[node name="StoryCameraViewport" type="SubViewport" parent="."]
+disable_3d = true
+render_target_update_mode = 0
+size = Vector2i(400, 240)
+world_2d = SubResource("StoryCameraWorld")
+
+[node name="StoryCamera" type="Camera2D" parent="StoryCameraViewport"]
+process_priority = -1
+enabled = false
+process_callback = 1
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0
+
+[node name="PanMotion" parent="StoryCameraViewport" instance=ExtResource("camera_motion")]
 
 [node name="World" type="Node2D" parent="WorldViewport"]
 
@@ -118,5 +138,10 @@ z_index = 201
 [node name="Starter" parent="." instance=ExtResource("book_monster")]
 z_index = 201
 
+[node name="StoryChoice" parent="." instance=ExtResource("story_choice")]
+z_index = 201
+
 [node name="Save" parent="." instance=ExtResource("13")]
 z_index = 202
+
+[connection signal="motion_arrived" from="StoryCameraViewport/PanMotion" to="." method="_on_story_camera_pan_arrived"]

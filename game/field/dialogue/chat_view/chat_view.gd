@@ -18,9 +18,9 @@ const FACE_TEXT_OFFSETS := {
 	5: 160, 6: 140, 9: 140, 47: 160, 49: 140,
 }
 ## 原版对话记录引用了这些不存在的立绘，加载失败时按无立绘排版。
-const ABSENT_FACE_FIRST := 25
+const ABSENT_FACE_FIRST: int = 10
 const ABSENT_FACE_LAST := 45
-const ABSENT_FACE_IDS := [50, 51, 231]
+const ABSENT_FACE_IDS: Array[int] = [7, 13, 50, 51, 231]
 const TEXT_SETTLE_TICKS := 4
 ## 原生把三种写法都当换行：`\n`（0x0A）、`\r\n`（0x0D 0x0A）、反斜杠 + `n`（0x5C 0x6E），
 ## 依据 `JC_fntGetSPACE:70-92` 与 `JC_fntDrawText:290-307`。
@@ -30,7 +30,6 @@ const ESCAPED_LINE_BREAK_FOLLOW := "n"
 ## 折行插进去的换行字符没有字形；这个颜色只用来占住 `relative_index` 的位置。
 const INSERTED_LINE_BREAK_COLOR := Color("#FFFFFF")
 
-var last_error := ""
 ## 对话窗的贴图按钮本身就是 Control：谁被点到就报出对应的键（OK／退出），不再靠坐标表。
 signal key_touched(key: int)
 var portrait_id := 999
@@ -164,8 +163,6 @@ func present_record(record: Dictionary, speaker: String, record_identity: int = 
 	var text := ""
 	if record.get("text") is String:
 		text = record.text
-	else:
-		last_error = "CHT record has no body text: %d" % record_identity
 	var key := [record_identity, id, animation_1based, flags, text, speaker]
 	if key == _record_key:
 		return
@@ -423,19 +420,17 @@ func _load_portrait() -> void:
 	_portrait_loaded = false
 	_portrait_action_valid = false
 	_portrait_render_action = -1
-	last_error = ""
 	if portrait_id == 999 or portrait_id in ABSENT_FACE_IDS \
 			or (portrait_id >= ABSENT_FACE_FIRST and portrait_id <= ABSENT_FACE_LAST):
 		return
 	var path := "face/fc%02d" % portrait_id
 	if not ResourceLoader.exists(_portrait.scene_path(path)):
-		_fail("Native portrait animation is not registered: %s." % path)
+		push_error("Native portrait animation is not registered: %s." % path)
 		return
-	_portrait_loaded = true
 	# Object_drawBASIC retries action zero when the requested action has no frames.
 	if not _portrait.present(path, portrait_action, _portrait_direction(), true, false, 0):
-		_fail(_portrait.last_error)
 		return
+	_portrait_loaded = true
 	_portrait_render_action = _portrait.playback_state().action
 	_portrait_action_valid = true
 	_render_portrait()
@@ -499,11 +494,3 @@ func _portrait_anchor() -> Vector2:
 		anchor = $RightPortraitAnchor
 		direction = -1
 	return anchor.position + $PortraitEntryOffset.position * direction
-
-
-
-func _fail(message: String) -> void:
-	if last_error == message:
-		return
-	last_error = message
-	push_warning(message)

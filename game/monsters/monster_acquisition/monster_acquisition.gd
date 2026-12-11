@@ -10,28 +10,52 @@ const QuestGoals = preload("res://game/field/quests/quest_rules/quest_goals.gd")
 const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 
 
-static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayData,
-		sink: Callable = Callable(), grade_override := -1) -> String:
-	var species := int(record.get("species", -1))
-	var definition: MonsterDefinition = null
-	if catalog != null:
-		definition = catalog.monster(species)
-	if definition == null:
-		return "缺少原物种 %d" % species
-	if not progress.get("monsters") is Array or \
-			progress.monsters.size() >= SaveData.monster_capacity(progress):
-		return "怪物背包已满，捕获到的精灵没有入包"
+## 入包结果：`BAG_FULL` 是原生 `Ball_stdAdd` 满包返回空指针的正常业务拒绝；
+## `INVALID_DATA` 是物种定义、存档或任务槽损坏，已在 `check` 处原生报错。
+enum Outcome { OBTAINED, BAG_FULL, INVALID_DATA }
+
+
+## 不改存档的入包前检查；调用方可在产生其他副作用前先确认能入包。
+static func check(progress: Dictionary, record: Dictionary, catalog: GameplayData) -> Outcome:
+	if not record.get("species") is int:
+		push_error("入包精灵缺少整数物种：%s" % record)
+		return Outcome.INVALID_DATA
+	var species: int = record["species"]
+	if catalog == null or catalog.monster(species) == null:
+		push_error("入包精灵缺少物种定义：%d" % species)
+		return Outcome.INVALID_DATA
+	if not progress.get("monsters") is Array:
+		push_error("存档缺少 monsters，无法入包")
+		return Outcome.INVALID_DATA
+	var capacity: int = SaveData.monster_capacity(progress)
+	if capacity <= 0:
+		return Outcome.INVALID_DATA
 	if progress.has("quests") and not QuestLog.validate(progress["quests"]):
-		return "任务槽数据损坏，无法获得精灵"
-	progress.monsters.append(record)
+		push_error("任务槽数据损坏，无法获得精灵")
+		return Outcome.INVALID_DATA
+	var monsters: Array = progress["monsters"]
+	if monsters.size() >= capacity:
+		return Outcome.BAG_FULL
+	return Outcome.OBTAINED
+
+
+static func obtain(progress: Dictionary, record: Dictionary, catalog: GameplayData,
+		sink: Callable = Callable(), grade_override: int = -1) -> Outcome:
+	var outcome: Outcome = check(progress, record, catalog)
+	if outcome != Outcome.OBTAINED:
+		return outcome
+	var species: int = record["species"]
+	var definition: MonsterDefinition = catalog.monster(species)
+	var monsters: Array = progress["monsters"]
+	monsters.append(record)
 	Book.discover_monster(progress, species)
 	RewardGrant.announce(effect(record, definition, grade_override), sink)
 	if progress.has("quests"):
-		var count := QuestGoals.bag_monster_count(progress, species)
-		var log := QuestLog.new(progress["quests"])
+		var count: int = QuestGoals.bag_monster_count(progress, species)
+		var log: QuestLog = QuestLog.new(progress["quests"])
 		for report: Dictionary in log.advance(QuestTable.GOAL_MONSTER, species, count):
 			QuestNotice.progress(int(report["quest"]), int(report["count"]), false, sink)
-	return ""
+	return Outcome.OBTAINED
 
 
 static func effect(record: Dictionary, definition: MonsterDefinition,

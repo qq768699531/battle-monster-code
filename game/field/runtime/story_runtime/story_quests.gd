@@ -11,7 +11,7 @@ const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
 var _story
 
 ## 菜单的 `current_quest_progress` 快照：`Evt_stdCHECK` 对物品条件按现有数量清点并夹到需求量。
-## 不把瞬时计数写进存档；读档或菜单复用后仍从当前事件与背包重建，不影响消息栈。
+## 等待物品时从背包重建实时显示；其余状态显示已保存的事件计数。
 func main_quest_count() -> int:
 	if int(_story.progress["quest"]) < 0:
 		return 0
@@ -21,9 +21,9 @@ func main_quest_count() -> int:
 	if records.is_empty():
 		return 0
 	var trigger: Dictionary = records[0]
-	if int(trigger["opcode"]) != Trigger.ITEM_COUNT:
+	if int(trigger["kind"]) != Trigger.ITEM_COUNT:
 		return _story.quest_progress
-	var params: Array = trigger["params"]
+	var params: Array = trigger["arguments"]
 	return mini(_story._events._item_count(int(params[0])), int(params[1]))
 
 
@@ -81,8 +81,8 @@ func _check_event_item_quest(item_id: int) -> void:
 	if records.is_empty():
 		return
 	var trigger: Dictionary = records[0]
-	var params: Array = trigger.get("params", [])
-	if int(trigger["opcode"]) != Trigger.ITEM_COUNT or params.size() < 2 or \
+	var params: Array = trigger.get("arguments", [])
+	if int(trigger["kind"]) != Trigger.ITEM_COUNT or params.size() < 2 or \
 			int(params[0]) != item_id:
 		return
 	var required := int(params[1])
@@ -118,7 +118,7 @@ func grant_quest_reward(model: RefCounted) -> Dictionary:
 	for item: Dictionary in model.items:
 		var id := int(item.get("id", 0))
 		var count := int(item.get("count", 0))
-		if id > 0 and count > 0 and _story._inventory._add_inventory_item(id, count, false):
+		if id > 0 and count > 0 and _story._inventory._add_inventory_item(id, count):
 			report.items.append(id)
 		else:
 			report.full.append(id)

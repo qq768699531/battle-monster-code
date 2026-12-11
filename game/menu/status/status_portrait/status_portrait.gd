@@ -10,7 +10,6 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 
 var _key := ""
 var _frame_key := ""
-var _error := ""
 
 
 ## 按请求重建立绘；空请求或层请求为空时整块收起。
@@ -18,7 +17,6 @@ func present_request(_host: Control, request: Dictionary) -> void:
 	if request.is_empty():
 		_key = ""
 		_frame_key = ""
-		_error = ""
 		$StatusPortraitLayers.visible = false
 		$StatusPortraitBorder.visible = false
 		return
@@ -29,18 +27,11 @@ func present_request(_host: Control, request: Dictionary) -> void:
 		return
 	var monster: Node2D = $StatusPortraitLayers/Monster
 	var hero: Node2D = $StatusPortraitLayers/Hero
-	var error: Control = $PortraitError
 	monster.visible = bool(request.get("monster", false))
 	hero.visible = String(request.get("key", "")) == "hero"
-	error.hide()
 	var requested_key := String(request["key"])
 	if _key == requested_key and _frame_key == requested_key:
-		if not _error.is_empty():
-			error.show()
 		return
-	_key = requested_key
-	_frame_key = requested_key
-	_error = ""
 	for layer_request: Dictionary in layer_requests:
 		var path: String = layer_request["path"]
 		# `obj/ui_eff` 是底板特效，由场景里的 `Effect` 常驻，不在 ANI 层里播。
@@ -53,13 +44,11 @@ func present_request(_host: Control, request: Dictionary) -> void:
 			animation = hero
 		if not animation.present(path, int(layer_request["action"]),
 				int(layer_request["direction"])):
-			_error = animation.last_error
-			error.show()
-			$StatusPortraitLayers.visible = false
-			$StatusPortraitBorder.visible = false
 			return
 		if animation == monster:
 			monster.get_node("Content").position = layer_request["offset"]
+	_key = requested_key
+	_frame_key = requested_key
 	$StatusPortraitLayers.visible = true
 	$StatusPortraitBorder.visible = true
 

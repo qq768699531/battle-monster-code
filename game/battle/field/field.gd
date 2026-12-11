@@ -217,7 +217,6 @@ func play_content_sequence(actor: int, clips: Array[StringName]) -> bool:
 	_content_source_finished = false
 	_content_clones.clear()
 	if not _actors[actor].battle_pose.monster.play_content_sequence(clips):
-		clear_content_sequence()
 		return false
 	return true
 
@@ -241,7 +240,7 @@ func clear_content_sequence() -> void:
 
 
 func _content_event_active(index: int, clone: bool) -> bool:
-	if _content_actor < 0:
+	if not can_process() or _content_actor < 0:
 		return false
 	if clone:
 		return _content_clones.has(index)
@@ -280,7 +279,7 @@ func _content_finished(index: int, clone: bool) -> void:
 
 
 func _reaction_finished(index: int) -> void:
-	if _content_actor >= 0:
+	if can_process() and _content_actor >= 0:
 		content_reaction_finished.emit(index)
 
 

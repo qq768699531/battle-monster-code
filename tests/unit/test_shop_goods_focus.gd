@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const ShopScene = preload("res://game/field/shops/shop_goods/shop_goods.tscn")
 const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 
 
 class FakeStory extends RefCounted:
@@ -14,6 +15,13 @@ class FakeStory extends RefCounted:
 		# 97 号地图的装备店有两档（装备组 1、技能书组 3），货架来自当日库存。
 		progress = {"mapId": 97, "inventory": {}, "parameter": {"moneyBalance": 500},
 			"islandStock": {"equipment": [2000, 2002], "books": [4000, 4001]}}
+
+
+class NoticeCapture extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
 
 
 func _opened() -> Control:
@@ -69,11 +77,16 @@ func test_shop_uses_catalog_shelf_configuration() -> void:
 
 func test_missing_catalog_shelf_is_reported() -> void:
 	var original: Resource = AssetCatalog.shop_tables
+	var previous: Control = MessageStack.active
+	var notices: NoticeCapture = NoticeCapture.new()
+	MessageStack.active = notices
 	AssetCatalog.shop_tables = null
 	var page: Control = await _opened()
 	assert_push_error("野外商店：资源目录未提供有效货架表")
-	assert_ne(page.stock_error, "")
+	assert_true(notices.messages.is_empty(), "技术错误不能进入游戏画面的消息栈")
 	AssetCatalog.shop_tables = original
+	MessageStack.active = previous
+	notices.free()
 	page.free()
 
 

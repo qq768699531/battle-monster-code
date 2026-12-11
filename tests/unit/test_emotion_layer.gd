@@ -48,7 +48,7 @@ func test_emotion_follows_the_moved_camera() -> void:
 func test_emotion_stays_in_the_object_layer() -> void:
 	assert_true(_emotion.z_as_relative, "表情不设绝对 z")
 	assert_eq(_effective_z(_emotion), _effective_z(_actor), "与角色同层")
-	assert_eq(_effective_z(_emotion.get_node("NamePlate")), _effective_z(_actor), "名字条同层")
+	assert_eq(_effective_z(_emotion._name_plate), _effective_z(_actor), "名字条同层")
 	var field: Node = FieldScene.instantiate()
 	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("ChatView")), "在对话框之下")
 	assert_lt(_effective_z(_emotion), _effective_z(field.get_node("Cover")), "在剧情遮罩之下")
@@ -57,8 +57,8 @@ func test_emotion_stays_in_the_object_layer() -> void:
 
 
 func test_name_plate_uses_object_delta_for_linear_open_and_close() -> void:
-	_emotion.present({}, false, func(_error: String) -> void: pass, true, "NPC")
-	var plate: Control = _emotion.get_node("NamePlate")
+	_emotion.present({}, false, true, "NPC")
+	var plate: Control = _emotion._name_plate
 	_emotion.advance(0.1)
 	var bar_height := plate.size.y
 	_emotion.advance(0.025)
@@ -68,21 +68,20 @@ func test_name_plate_uses_object_delta_for_linear_open_and_close() -> void:
 	_emotion.advance(0.025)
 	assert_almost_eq(halfway_height, (bar_height + plate.size.y) / 2.0, 0.01,
 		"展开的中间帧按时间线性插值")
-	_emotion.present({}, false, func(_error: String) -> void: pass, false, "NPC")
+	_emotion.present({}, false, false, "NPC")
 	_emotion.advance(0.15)
 	assert_false(plate.visible, "离开后收窗完成才隐藏")
 
 
 func test_dialogue_gates_name_plate_rendering_without_closing_it() -> void:
-	var report := func(_error: String) -> void: pass
-	var plate: Control = _emotion.get_node("NamePlate")
-	_emotion.present({}, false, report, true, "NPC")
+	var plate: Control = _emotion._name_plate
+	_emotion.present({}, false, true, "NPC")
 	_emotion.advance(0.3)
 	var phase: float = plate.geometry_phase
-	_emotion.present({}, false, report, true, "NPC", 0, true)
-	assert_eq(plate.modulate.a, 0.0, "对话期间立即阻止名字条及其子节点绘制")
-	_emotion.present({}, false, report, true, "NPC", 0, false)
-	assert_eq(plate.modulate.a, 1.0, "关闭对话后恢复绘制")
+	_emotion.present({}, false, true, "NPC", 0, true)
+	assert_false(_emotion._name_gate.visible, "对话期间立即阻止名字条及其子节点绘制")
+	_emotion.present({}, false, true, "NPC", 0, false)
+	assert_true(_emotion._name_gate.visible, "关闭对话后恢复绘制")
 	assert_eq(plate.geometry_phase, phase, "对话切换不重开名字条动画")
 
 

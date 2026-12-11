@@ -131,22 +131,52 @@ func _send(context: RefCounted, action: String, parameters: Dictionary = {}) -> 
 	context._clear_input()
 
 
-func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> void:
+func complete(context: RefCounted, operation: String, status: int, payload: Dictionary) -> Error:
 	if status not in [200, 201]:
+		if status < 400 or status == 401 or status >= 500:
+			push_error("邮箱请求失败：%s HTTP %d %s" % [operation, status, payload])
+			return ERR_CANT_CONNECT
+		context.network_request_pending = false
 		if operation == "mail-list":
 			_claim_refresh_pending = false
 		context.set_warning(1, str(payload.get("message", "邮箱连接失败。")))
-		return
+		return OK
+	if operation == "mail-present" and \
+			(not payload.get("available") is bool or not payload.get("day") is String or \
+			not Transaction.valid_gift(payload.get("gift")) or \
+			payload.gift.kind not in ["money", "item"]):
+		push_error("每日礼物响应无效。")
+		return ERR_INVALID_DATA
+	var messages: Array = []
+	if operation == "mail-list":
+		if not payload.get("messages") is Array or \
+				not Transaction._integer(payload.get("quarantined", 0), 0, 2147483647):
+			push_error("邮件列表响应无效。")
+			return ERR_INVALID_DATA
+		messages = Story.normalize_integer_types(payload.messages)
+		for index: int in messages.size():
+			if not messages[index] is Dictionary:
+				push_error("邮件列表包含无效附件。")
+				return ERR_INVALID_DATA
+			var message: Dictionary = messages[index]
+			if not MarketTransaction._hex(message.get("id"), 16) \
+					or not message.get("from") is String or not IslandId.is_valid(message.from) \
+					or not Transaction.valid_gift(message.get("gift")) \
+					or not Transaction._integer(message.get("price", 0), 0, Transaction.MAX_PRICE) \
+					or (int(message.get("price", 0)) > 0 and message.gift.kind != "monster"):
+				push_error("邮件列表包含无效附件。")
+				return ERR_INVALID_DATA
+			if message.gift.kind == "monster" and \
+					(not Story.valid_monster(message.gift.monster) or \
+					not message.gift.monster.get("level") is int or message.gift.monster.level <= 0):
+				push_error("邮件列表包含无效精灵。")
+				return ERR_INVALID_DATA
+	context.network_request_pending = false
 	match operation:
 		"mail-present":
-			if not payload.get("available") is bool or not payload.get("day") is String or \
-					not Transaction.valid_gift(payload.get("gift")) or \
-					payload.gift.kind not in ["money", "item"]:
-				context.set_warning(1, "每日礼物响应无效。")
-				return
 			if not payload.available:
 				context.set_warning(1, "今天的礼物已经赠送。")
-				return
+				return OK
 			gift = Story.normalize_integer_types(payload.gift)
 			present_day = payload.day
 			_change_page(context, Page.FORM)
@@ -154,26 +184,8 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			recipient = ""
 			cursor = 0
 		"mail-list":
-			var reopen_after_claim := _claim_refresh_pending
+			var reopen_after_claim: bool = _claim_refresh_pending
 			_claim_refresh_pending = false
-			if not payload.get("messages") is Array or \
-					not Transaction._integer(payload.get("quarantined", 0), 0, 2147483647):
-				context.set_warning(1, "邮件列表响应无效。")
-				return
-			var messages: Array = Story.normalize_integer_types(payload.messages)
-			for message: Variant in messages:
-				if not message is Dictionary or not MarketTransaction._hex(message.get("id"), 16) \
-						or not message.get("from") is String or not IslandId.is_valid(message.from) \
-						or not Transaction.valid_gift(message.get("gift")) \
-						or not Transaction._integer(message.get("price", 0), 0, Transaction.MAX_PRICE) \
-						or (int(message.get("price", 0)) > 0 and message.gift.kind != "monster"):
-					context.set_warning(1, "邮件列表包含无效附件。")
-					return
-				if message.gift.kind == "monster" and \
-						(not Story.valid_monster(message.gift.monster) or \
-						not message.gift.monster.get("level") is int or message.gift.monster.level <= 0):
-					context.set_warning(1, "邮件列表包含无效精灵。")
-					return
 			entries = messages.duplicate(true)
 			quarantined = int(payload.get("quarantined", 0))
 			selected = clampi(selected, 0, maxi(entries.size() - 1, 0))
@@ -192,6 +204,7 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 			_send(context, "mail-list")
 		"mail-delete":
 			_send(context, "mail-list")
+	return OK
 
 
 func _begin_recipient(context: RefCounted) -> void:
@@ -326,11 +339,10 @@ func dispatch_modal(context: RefCounted, key: int) -> void:
 
 
 func _open_monsters(context: RefCounted) -> void:
-	var result := MarketRuntime.build_ball_slots(context.market_read_progress.call())
-	if not result.ok:
-		context.set_warning(1, result.error)
+	var slots: Array[Dictionary] = []
+	if not MarketRuntime.build_ball_slots(context.market_read_progress.call(), slots):
 		return
-	ball_slots = result.slots
+	ball_slots = slots
 	monster_indices.clear()
 	for slot: Dictionary in ball_slots:
 		monster_indices.append(slot.index)

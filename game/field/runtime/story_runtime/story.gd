@@ -16,6 +16,7 @@ class_name StoryRuntime
 # ---- 依赖 ----
 
 const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const StoryActors = preload("res://game/field/runtime/story_runtime/story_actors.gd")
 const StoryEvents = preload("res://game/field/runtime/story_runtime/story_events.gd")
 const StoryInstructions = preload("res://game/field/runtime/story_runtime/story_instructions.gd")
@@ -104,13 +105,25 @@ var _map_filter := 0
 ## 档位表在 `scripts\data\map_effect.gd`。空字典＝没有特效。
 var _map_effect: Dictionary = {}
 
-## 原生 ParamData 的事件表（不进存档）：opcode 27 的通行矩形与 opcode 26 的地图物件。
-var _move_rects: Array = []
+## 剧情修改的通行矩形和地图物件随进度存档。
+var _move_rects: Array:
+	get:
+		return progress["moveRects"]
+	set(value):
+		progress["moveRects"] = value
 
-var _event_objects: Array = []
+var _event_objects: Array:
+	get:
+		return progress["eventObjects"]
+	set(value):
+		progress["eventObjects"] = value
 
-## 原生 ParamData.current_quest_progress（触发 3 写入的条件数量）。
-var quest_progress := 0
+## 任务计数由剧情触发器更新并随进度存档。
+var quest_progress: int:
+	get:
+		return int(progress.get("questProgress", 0))
+	set(value):
+		progress["questProgress"] = value
 
 ## 本次进图解析出的遇敌池与野外怪物等级（原生 `Map_mifLOAD` 加载时定好）。
 var encounter_pool: Array = []
@@ -148,6 +161,11 @@ func _init(provider: Object, state: Dictionary, battle_driver: Script,
 	if not validate_progress(progress, int(progress.get("slot", -1))):
 		push_error("原流程状态损坏/版本不兼容")
 		return
+	if not progress.has("questProgress"):
+		progress["questProgress"] = 0
+	for key: String in ["eventObjects", "moveRects"]:
+		if not progress.has(key):
+			progress[key] = []
 	# 旧版错误地把已购买的绿色补充剂放入背包；读取时迁为原版入手即生效。
 	for key: Variant in progress.inventory.keys():
 		if str(key).is_valid_int() and int(key) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
@@ -196,6 +214,7 @@ func _has_event(id: int) -> bool:
 ## 野外拿回控制权。这里只留一条便于排查的 trace。
 func _mark_step_idle(id: int) -> void:
 	_step_index_idle = true
+	progress["quest"] = -1
 	trace.append("Evt_stdINIT(%d):无事件资源→EvtData.step_index=-1（安静结束）" % id)
 
 
@@ -238,7 +257,7 @@ func dispose() -> void:
 
 
 func initialize(continuing: bool = false) -> void:
-	if _initialized or _disposed or false:
+	if _initialized or _disposed:
 		return
 	if continuing:
 		trace.append("Prime11→Game13:Game_Continue")
@@ -291,7 +310,7 @@ func initialize(continuing: bool = false) -> void:
 		_load("load_event", progress["eventId"])
 	else:
 		_mark_step_idle(progress["eventId"])
-	if false or not _actor_pool._populate():
+	if not _actor_pool._populate():
 		return
 	_emit("map", {"mapId": progress["mapId"], "map": map})
 	# 进图（开局／载入存档）也要报一次区域名：原生这条卷轴条只由 `Map_warpProc:54` 的
@@ -318,17 +337,20 @@ func initialize(continuing: bool = false) -> void:
 
 ## 像素走位在对象推进后更新格坐标，但事件触发延至下一事件轮，保持事件先于对象的原生顺序。
 func after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool = false,
-		sync_hero: bool = true) -> bool:
-	return _after_move(destination_map, position, through_warp, sync_hero, true)
+		sync_hero: bool = true, mark_warp_passed: bool = false, settle_hero: bool = false) -> bool:
+	return _after_move(destination_map, position, through_warp, sync_hero, true, mark_warp_passed,
+		settle_hero)
 
 
 func after_walk_step(position: Dictionary) -> bool:
-	return _after_move(map, position, false, false, false)
+	return _after_move(map, position, false, false, false, false, false)
 
 
 func _after_move(destination_map: Dictionary, position: Dictionary, through_warp: bool,
-		sync_hero: bool, evaluate_events: bool) -> bool:
-	if _disposed or false or not _point_valid(position) or not destination_map.has("id"):
+		sync_hero: bool, evaluate_events: bool, mark_warp_passed: bool,
+		settle_hero: bool) -> bool:
+	if _disposed or not _point_valid(position) or not destination_map.has("id"):
+		push_error("地图迁移参数无效或剧情已释放。")
 		return false
 	var changed: bool = progress["mapId"] != destination_map["id"]
 	var population: Dictionary = {}
@@ -336,6 +358,12 @@ func _after_move(destination_map: Dictionary, position: Dictionary, through_warp
 		population = _actor_pool._prepare_population(destination_map)
 		if population.is_empty():
 			return false
+	if mark_warp_passed:
+		progress["warpPassed"][str(destination_map["id"])] = true
+	if settle_hero:
+		var hero: Dictionary = _actor_pool._actor(0)
+		hero["action"] = FieldActorState.Action.IDLE
+		hero.erase("animationEndMode")
 	map = destination_map
 	progress["mapId"] = map["id"]
 	progress["player"] = position.duplicate()
@@ -372,6 +400,10 @@ func stable_state() -> Dictionary:
 	# This is a native in-memory snapshot, not a persistence implementation.
 	if running or not _pending.is_empty() or not _motions.is_empty() or progress["cursor"] != 0:
 		return {}
+	return _save_snapshot()
+
+
+func _save_snapshot() -> Dictionary:
 	var state := progress.duplicate(true)
 	for actor: Dictionary in state.actors:
 		actor.erase("wild")
@@ -400,7 +432,7 @@ func cancel_move(id: int) -> bool:
 	return _events.cancel_move(id)
 
 
-func capture_monster(record: Dictionary) -> String:
+func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 	return _party.capture_monster(record)
 
 
@@ -418,6 +450,10 @@ func complete_effect(id: int) -> bool:
 
 func complete_scene_segment(id: int) -> bool:
 	return _events.complete_scene_segment(id)
+
+
+func complete_story_choice(id: int, index: int) -> bool:
+	return _events.complete_story_choice(id, index)
 
 
 func update_motion_position(id: int, position: Vector2) -> bool:
@@ -471,11 +507,7 @@ func event_step() -> Dictionary:
 	return _events.event_step()
 
 
-func fail_effect(id: int, detail: String) -> bool:
-	return _events.fail_effect(id, detail)
-
-
-func gather_item(item_id: int, quantity: int) -> Dictionary:
+func gather_item(item_id: int, quantity: int) -> int:
 	return _inventory.gather_item(item_id, quantity)
 
 
@@ -487,7 +519,7 @@ func inn_rest() -> String:
 	return _inventory.inn_rest()
 
 
-func network_buy_item(item_id: int, quantity: int) -> String:
+func network_buy_item(item_id: int, quantity: int) -> int:
 	return _inventory.network_buy_item(item_id, quantity)
 
 
@@ -505,10 +537,6 @@ func draw_box_drop(interior: bool) -> Dictionary:
 
 func apply_box_drop(map_id: int, drop: Dictionary) -> Dictionary:
 	return _inventory.apply_box_drop(map_id, drop)
-
-
-func pending_area_action() -> bool:
-	return _events.pending_area_action()
 
 
 func pump() -> void:
@@ -567,8 +595,12 @@ func _add_battle_drop(item_id: int, count: int) -> bool:
 	return _battle._add_battle_drop(item_id, count)
 
 
-func _add_inventory_item(item_id: int, quantity: int, blocking := true) -> bool:
-	return _inventory._add_inventory_item(item_id, quantity, blocking)
+func _add_inventory_item(item_id: int, quantity: int) -> bool:
+	return _inventory._add_inventory_item(item_id, quantity)
+
+
+func _add_inventory_item_status(item_id: int, quantity: int) -> int:
+	return _inventory._add_inventory_item_status(item_id, quantity)
 
 
 func _delete_inventory_item(item_id: int, quantity: int) -> bool:

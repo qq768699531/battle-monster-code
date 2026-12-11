@@ -27,26 +27,29 @@ static func native_network_offers() -> Array[Dictionary]:
 
 
 ## NET 商店付款尚未接通；绿色补充剂入手即生效，原版禁止重复购买。
-## 返回 `{"ok": true, "id": …, "count": …}` 或 `{"ok": false, "error": …}`。
+## 业务拒绝返回结果；技术错误记录后终止操作。
 static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictionary:
-	var item_id := int(offer.get("id", 0))
-	var count := int(offer.get("quantity", 0))
+	if not offer.get("id") is int or not offer.get("quantity") is int:
+		push_error("NET 商品数据无效：%s" % offer)
+		return {}
+	var item_id: int = offer.id
+	var count: int = offer.quantity
 	if item_id <= 0 or count <= 0:
-		return {"ok": false, "error": "NET 商品数据不完整"}
+		push_error("NET 商品数据无效：%s" % offer)
+		return {}
 	if item_id == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) and \
 			progress.get("parameter", {}).get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
 		return {"ok": false, "error": "不能再购买了"}
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	if catalog == null:
-		return {"ok": false, "error": "原道具目录未载入"}
-	var gain_effects: Array = []
-	var failure := RewardGrant.item(progress, item_id, count, catalog.item(item_id),
+		push_error("NET 购买无法读取原道具目录")
+		return {}
+	var gain_effects: Array[Dictionary] = []
+	var item_result: Dictionary = RewardGrant.item_result(progress, item_id, count, catalog.item(item_id),
 		func(_kind: String, effect: Dictionary) -> void: gain_effects.append(effect))
-	if not failure.is_empty():
+	if item_result.status == RewardGrant.ItemStatus.FULL:
 		return {"ok": false, "error": "背包放不下这些道具"}
+	if item_result.status == RewardGrant.ItemStatus.ERROR:
+		push_error(item_result.message)
+		return {}
 	return {"ok": true, "id": item_id, "count": count, "gain_effects": gain_effects}
-
-
-## 同一条入包规则的试算：NET 页开付款确认前先核对背包放不放得下（原生 `Item_stdIsAdd`）。
-static func can_buy_network_offer(progress: Dictionary, offer: Dictionary) -> bool:
-	return bool(buy_network_offer(progress.duplicate(true), offer).get("ok", false))

@@ -3,9 +3,12 @@ class_name FieldAction
 ## 地图角色的 `action` 状态号（原生 `Field_Hero_procAction`／`Map_obj*` 用来选 ANI）。
 ##
 ## 只登记能对上原生分支的取值；剧情给的动作码（3／4／10／11 的基帧表在
-## `field_actors.gd` 的 `HERO_ACTION_BASES`、`100 + N` 是物件动作）不在这里命名。
+## `field_actors.gd` 的 `HERO_ACTION_BASES`、`100 + N` 是 NPC 特殊动作）不在这里逐个命名。
 
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
+
+## 原版 NPC 动作大于 99 时属于持续剧情姿态，不由普通交互恢复待机或转向。
+const NPC_SCRIPTED_ACTION_BASE := 100
 
 enum Hero {
 	IDLE = FieldActorState.Action.IDLE,

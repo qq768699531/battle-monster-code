@@ -37,6 +37,7 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 @onready var _request: Node = $Request
 @onready var _slots: Node = $Slots
 @onready var _region_buttons: Control = $RegionButtons
+@onready var market_sell_item: Node2D = $MarketSellItem
 
 ## 命中区按钮被点到：转给 `entry` 按原生键码派发（`repeats` 是同一区域连按次数）。
 signal region_pressed(key: int, repeats: int)

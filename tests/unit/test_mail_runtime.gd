@@ -58,15 +58,26 @@ func _digits(mail: RefCounted, context: RefCounted, value: String) -> void:
 
 
 func test_invalid_success_response_does_not_send_mail() -> void:
-	var context := _context()
+	var context: RefCounted = _context()
 	var mail: RefCounted = context.network_runtime.mail_runtime
 	mail.page = Mail.Page.FORM
 	context.network_request_pending = true
-	context.network_runtime.complete_network_request(context, "mail-send", 201, "malformed")
-	assert_push_error("Invalid service response: operation=mail-send status=201 payload=malformed")
-	assert_false(context.network_request_pending)
+	assert_eq(context.network_runtime.complete_network_request(
+		context, "mail-present", 200, {}), ERR_INVALID_DATA)
+	assert_push_error("每日礼物响应无效")
+	assert_true(context.network_request_pending)
 	assert_eq(mail.page, Mail.Page.FORM)
-	assert_eq(context.warning_text, "服务器响应格式无效。")
+	assert_eq(context.warning_kind, 0)
+
+
+func test_authentication_failure_preserves_pending_mail_request() -> void:
+	var context: RefCounted = _context()
+	context.network_request_pending = true
+	assert_eq(context.network_runtime.complete_network_request(context, "mail-list", 401, {}),
+		ERR_CANT_CONNECT)
+	assert_push_error("邮箱请求失败")
+	assert_true(context.network_request_pending)
+	assert_eq(context.warning_kind, 0)
 
 
 func test_money_send_builds_confirmed_transaction() -> void:

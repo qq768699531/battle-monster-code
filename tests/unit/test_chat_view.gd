@@ -8,11 +8,22 @@ func test_native_absent_portrait_uses_full_width_without_warning() -> void:
 	var view: ChatView = CHAT_SCENE.instantiate()
 	add_child_autofree(view)
 	view.configure(AssetCatalog)
-	view.present_record({"portrait_id": 51, "portrait_animation_1based": 1,
+	for portrait_id: int in [7, 11, 13, 51]:
+		view.present_record({"portrait_id": portrait_id, "portrait_animation_1based": 1,
+			"flags": 0, "text": "对话"}, "说话人")
+		assert_true(not view._portrait_loaded
+			and view._text_label.size.x == 384.0,
+			"未提供的立绘 %d 不报错，正文使用无立绘布局" % portrait_id)
+
+
+func test_unregistered_portrait_reports_error() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	view.present_record({"portrait_id": 900, "portrait_animation_1based": 1,
 		"flags": 0, "text": "对话"}, "说话人")
-	assert_true(view.last_error.is_empty() and not view._portrait_loaded
-		and view._text_label.size.x == 384.0,
-		"原版没有的 fc51 不报错，正文使用无立绘布局")
+	assert_push_error("Native portrait animation is not registered: face/fc900.")
+	assert_false(view._portrait_loaded)
 
 
 func test_typing_uses_scene_progress_and_pauses_with_its_player() -> void:

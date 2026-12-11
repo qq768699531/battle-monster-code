@@ -26,7 +26,7 @@ func release() -> void:
 ## * 第二级（`Game_Book_Monster_mKeyPressed:148-159` 校验、
 ##   `:38-94` 入队）把选中的那只写进 `progress.monsters` 并进队伍，然后放行事件。
 func complete_mastery(id: int, index: int) -> bool:
-	if _story._disposed or false or _story._pending.get("kind") != "mastery" or \
+	if _story._disposed or _story._pending.get("kind") != "mastery" or \
 			_story._pending.get("id") != id:
 		return false
 	if _story._mastery_stage == MasteryStage.STARTER:
@@ -45,7 +45,7 @@ func complete_mastery(id: int, index: int) -> bool:
 ## `GameCanvas_SetNext(GAME_STATE_CHARACTER_SELECT_15, preferred_mastery_index)`——回第一级，
 ## 光标停回已选流派。这里只把门退回第一级，不发新效果（视图自己翻页）。
 func return_mastery() -> bool:
-	if _story._disposed or false or _story._pending.get("kind") != "mastery" or \
+	if _story._disposed or _story._pending.get("kind") != "mastery" or \
 			_story._mastery_stage != MasteryStage.STARTER:
 		return false
 	_story._mastery_stage = MasteryStage.MASTERY
@@ -114,12 +114,11 @@ func _recruit_starter(index: int) -> bool:
 ## `Op.ADD_MONSTER`（`Evt_stdPROC:1076`）与初始精灵三只（`Game_Book_Monster_mKeyPressed:38-94`），
 ## 提示跟着入包一起发，没有「排队等对话结束」这种特例。
 func _add_monster(catalog: GameplayData, record: Dictionary) -> bool:
-	var failure: String = MonsterAcquisition.obtain(_story.progress, record, catalog,
-		_story.notice_sink)
-	if not failure.is_empty():
-		push_error(failure)
-		return false
-	return true
+	var outcome: MonsterAcquisition.Outcome = MonsterAcquisition.obtain(_story.progress, record,
+		catalog, _story.notice_sink)
+	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+		push_error("怪物背包已满，事件精灵没有入包")
+	return outcome == MonsterAcquisition.Outcome.OBTAINED
 
 
 ## 教程期旧存档的空队伍修复：只对没做完新手教程、背包里有精灵但出战队伍为空的档动手；
@@ -167,7 +166,7 @@ func _starter_recruits(species: int, mastery: int) -> Array[int]:
 ## case 0x1D：`Ball_stdHP／Ball_stdSP(ball, 0, 百分比)`，只补当前值，不超上限。
 func _heal_party(hp_percent: int, sp_percent: int) -> bool:
 	var catalog: GameplayData = _story._gameplay()
-	if catalog == null or false:
+	if catalog == null:
 		return false
 	for index: int in _party_indices():
 		var member: Dictionary = _story.progress["monsters"][index]
@@ -220,12 +219,12 @@ func _party_indices() -> Array:
 
 
 ## 原生 `Ball_stdAdd`：捕获到的个体进怪物背包，`Param_bookSetMonster(定义号 % 1000, 1)`
-## 登记图鉴。背包满时原生 `Ball_stdAdd` 返回空指针、什么也不加，这里同样只报错不入包。
-func capture_monster(record: Dictionary) -> String:
+## 登记图鉴。背包满时原生 `Ball_stdAdd` 返回空指针、什么也不加，返回 `BAG_FULL` 业务结果；
+## `INVALID_DATA` 是已原生报告的技术错误（存档未载入或资料损坏），调用方必须停止调用链，
+## 不得把它显示进画面。
+func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 	if _story._disposed or _story.progress.is_empty():
-		return "存档尚未载入"
-	var failure: String = MonsterAcquisition.obtain(_story.progress, record, _story._gameplay(),
+		push_error("存档尚未载入，无法入包精灵")
+		return MonsterAcquisition.Outcome.INVALID_DATA
+	return MonsterAcquisition.obtain(_story.progress, record, _story._gameplay(),
 		_story.notice_sink)
-	if not failure.is_empty():
-		return failure
-	return ""

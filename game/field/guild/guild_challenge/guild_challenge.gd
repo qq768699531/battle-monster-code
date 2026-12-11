@@ -2,8 +2,6 @@ extends Control
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
-const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
-
 ## 原生 `Field_Guild_Challenge_*`（`FieldCanvas` 状态 7）：`Field_Guild_Challenge_init`
 ## （开窗）／`mRun`（关窗计数到 −4 才 `SetNext(6)`）／`mKeyPressed`／
 ## `mPaint` → `Field_Guild_Challenge_Draw` ＋ `Menu_win_Box2_DrawSelect`。
@@ -22,8 +20,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ## 与原生的一处**有意差异**：原生进确认框时把光标置 0（「是」）；这里默认停在「否」，
 ## 免得连按 OK 直接开战，按 ←／→ 或点另一只键切到「是」才发 `started`。
 ##
-## 对手阵容读不出来时不在本页造替代阵容：`GuildBattle.enemy_constructors()` 失败即
-## `push_error` ＋ 提示栈（原生没有这一行，是本工程响亮失败的出口），确认框也不开。
+## 对手阵容读不出来时不造替代阵容，使用 Godot 错误输出。
 
 ## 确认「是」：`constructors` 是 `Game_Guild_Battle_init` 的三条实参，宿主据此开战
 ## （`guild_battle.create_battle()`），`kind` 恒为 `guild_battle.KIND_CHALLENGE`。
@@ -49,9 +46,6 @@ var choice := Answer.NO
 var _assets: Node
 var _catalog: GameplayData
 var _constructors: Array = []
-var _error := ""
-## 已推到提示栈的那条错误，避免每帧重复推。
-var _error_shown := ""
 var _closing := false
 @onready var _body_content: Array[Control] = [
 	$Body/Subtitle, $Body/Panel, $Body/Fill, $Body/RankCurrent, $Body/RankOpponent, $Body/Up,
@@ -78,7 +72,8 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	page = Page.MAIN
 	choice = Answer.NO
 	_closing = false
-	_resolve_enemies()
+	if not _resolve_enemies():
+		return
 	$Window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE))
 	if not $Window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not $Window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
@@ -138,8 +133,6 @@ func _handle_confirm_key(key: String) -> bool:
 func _open_confirm() -> void:
 	if _closing or page != Page.MAIN or $Window.is_transitioning() or $Confirm.is_transitioning():
 		return
-	if not _error.is_empty():
-		return
 	page = Page.CONFIRM
 	choice = Answer.NO
 	_render()
@@ -195,18 +188,15 @@ func _confirm_finished(opened: bool) -> void:
 	_render()
 
 
-func _resolve_enemies() -> void:
+func _resolve_enemies() -> bool:
 	var resolution := GuildBattle.enemy_constructors(_catalog, code)
-	if resolution.get("ok", false):
-		_constructors = resolution.constructors
-	else:
-		_constructors = []
-	if _constructors.size() == GuildBattle.MONSTERS:
-		_error = ""
-	else:
-		_error = str(resolution.get("error", ""))
-	if not _error.is_empty():
-		push_error("公会挑战页：%s" % _error)
+	if resolution.is_empty():
+		return false
+	if not resolution.get("ok", false):
+		push_error("公会挑战页没有下一名对手。")
+		return false
+	_constructors = resolution.constructors
+	return true
 
 
 func _render() -> void:
@@ -215,11 +205,7 @@ func _render() -> void:
 	%RankCurrent.text = _format(Msg.Id.GUILD_CHALLENGE_RANK, code)
 	%RankOpponent.text = _format(Msg.Id.GUILD_CHALLENGE_OPPONENT_RANK, code - 1)
 	%Up.text = _assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_UP)
-	# 静态诊断行已退役：数据缺失的说明改走提示栈（错误本身仍 push_error 响亮记录）。
 	$Error.visible = false
-	if not _error.is_empty() and _error != _error_shown:
-		_error_shown = _error
-		MessageStack.say(_error)
 
 
 ## 原生 `EX_knlSprintk(s, JC_fxt2Return(56/57), 值)`：记录正文里带 `%d`。

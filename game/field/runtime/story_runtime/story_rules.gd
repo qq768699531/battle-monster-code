@@ -87,7 +87,7 @@ static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictiona
 		"schema": "battlemonster.native-chain", "version": 1, "slot": slot,
 		"mapId": 0, "player": {"x": 8, "y": 8},
 		"actors": [actor], "eventId": 0, "cursor": 0,
-		"quest": 0, MUSIC_TRACK_KEY: 0, "warpEnabled": {}, "warpPassed": {},
+		"quest": 0, "questProgress": 0, MUSIC_TRACK_KEY: 0, "warpEnabled": {}, "warpPassed": {},
 		"parameter": {"identity": 0, "level": 1, "moneyBalance": 0,
 			"standardProgressPoints": 0,
 			EXP_BONUS_KEY: 0,
@@ -98,7 +98,8 @@ static func initial_progress(slot: int, preferred_mastery: int = -1) -> Dictiona
 			"warp_saved_tile_y": WARP_SAVED_TILE_INITIAL},
 		"itemCapacity": SaveData.initial_item_capacities(),
 		"monsterCapacity": SaveData.INITIAL_MONSTER_CAPACITY,
-		"inventory": {}, "monsters": [], "extraNpcs": [], "camera": null,
+		"inventory": {}, "monsters": [], "extraNpcs": [], "eventObjects": [], "moveRects": [],
+		"camera": null,
 		"book": {Book.BOOK_MONSTERS: [], Book.BOOK_SKILLS: []},
 		"quests": QuestLogModel.empty_dict(),
 		"openedBoxes": [],
@@ -269,9 +270,16 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		return false
 	if p.get("schema") != "battlemonster.native-chain" or p.get("version") != 1 or p.get("slot") != slot:
 		return false
-	for key in ["mapId", "eventId", "cursor", "quest"]:
+	for key: String in ["mapId", "eventId", "cursor"]:
 		if not _uint(p.get(key)):
 			return false
+	if not p.get("quest") is int:
+		return false
+	var quest: int = p.quest
+	if quest != -1 and not _uint(quest):
+		return false
+	if p.has("questProgress") and not _uint(p["questProgress"], 2147483647):
+		return false
 	if not (p.get(MUSIC_TRACK_KEY) == MUSIC_TRACK_CLEARED or
 			_uint(p.get(MUSIC_TRACK_KEY), MUSIC_TRACK_MAX)) or not _point_valid(p.get("player")):
 		return false
@@ -322,7 +330,7 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 					func(n: int) -> bool: return _uint(n, 2147483647))):
 			return false
 	# 公会码只认原生可达的 1..99（新档 99、每胜一场 −1、1 为最高名次）；0 是原生不存在的
-	# 未初始化值，越界一律判损坏（由 `_init` 的 `_block("原流程状态损坏/版本不兼容")` 报出），
+	# 未初始化值，越界一律判损坏（由 `_init` 报出），
 	# 不在这里夹断成合法值。缺这个键的老存档靠 `initialize()` 的补齐路径。
 	if p.has("guildCode") and (not p["guildCode"] is int or
 			p["guildCode"] < GUILD_CODE_MIN or p["guildCode"] > GUILD_CODE_MAX):
@@ -371,6 +379,20 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	for row: Variant in p["extraNpcs"]:
 		if not _integer_array(row, 5) or not row.all(func(n: int) -> bool: return _uint(n, 255)):
 			return false
+	for table: String in ["eventObjects", "moveRects"]:
+		if not p.has(table):
+			continue
+		if not p[table] is Array:
+			return false
+		var columns: int = 4
+		if table == "moveRects":
+			columns = 5
+		for row_index: int in p[table].size():
+			if not p[table][row_index] is Array:
+				return false
+			if not _integer_array(p[table][row_index], columns) or \
+					not p[table][row_index].all(func(n: int) -> bool: return _uint(n, 255)):
+				return false
 	var item_caps: Variant = p.get("itemCapacity")
 	if not item_caps is Array or item_caps.size() != SaveData.BAG_COUNT:
 		return false

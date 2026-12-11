@@ -13,8 +13,7 @@ class_name MapItemInteraction
 ## - 166 → 167 是原生的换帧（发光石熄灭），不给道具。
 ## - 176 是宝箱（`Field_Box_Set`，已有独立实现）。
 ##
-## 原版把采矿／摇树的奖励放在「区域调查」事件里（触发 6：英雄在该区域做过动作 3／4）。
-## 本工程保留事件优先，只有当前没有这类事件等着时才按材质表兜底掉一件材料。
+## 原版 `Field_Hero_procCurr` 直接按概率抽取奖励，独立于区域调查事件。
 
 enum Kind {
 	NONE,
@@ -48,10 +47,11 @@ const ORE_REACTION_LEFT := 154
 ## 原生 case 4 的映射是下=base、上=base+1、左=base+2、右=base+3。
 const TREE_REACTION_BASE := {0: 1, 5: 6, 10: 11}
 
-## 兜底掉落表：第 3 组材料，`[道具号, 数量]`（取原生 `Field_Hero_procCurr` 的组内候选）：
-## 矿取纯金／铜／铁（索引 24–26），树取空心的果实／昆虫／蜜（索引 27–29）。
-const ORE_DROPS := [[3024, 1], [3025, 1], [3026, 1]]
-const TREE_DROPS := [[3027, 1], [3028, 1], [3029, 1]]
+## `Field_Hero_procCurr` 的三组候选索引；组 3 随采矿／摇树使用不同候选。
+const ORE_DROPS: Array[int] = [24, 25, 26]
+const TREE_DROPS: Array[int] = [27, 28, 29]
+const CONSUMABLE_DROPS: Array[int] = [1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 37]
+const GROUP_7_DROPS: Array[int] = [0, 4, 6]
 
 ## 采集节奏与次数上限（对齐原生 `Field_Hero_procCurr` 的 active_state）：
 ## 一次采集播两遍英雄动作（第一遍计数 0，结束回调重播时计数变 1），
@@ -117,15 +117,6 @@ static func is_vertical(facing: Vector2i) -> bool:
 	return facing.x == 0
 
 
-static func gather_table(kind: int) -> Array:
-	match kind:
-		Kind.ORE:
-			return ORE_DROPS
-		Kind.TREE:
-			return TREE_DROPS
-	return []
-
-
 ## 单个采集点的收获次数上限：矿石与树各一份；其它种类 0（不参与采集）。
 static func harvest_limit(kind: int) -> int:
 	match kind:
@@ -148,10 +139,52 @@ static func harvest_continues(harvest: Dictionary, hero_action: int) -> bool:
 	return int(harvest["action"]) == hero_action
 
 
-## 纯函数式抽表：`roll` 由调用方给，测试可固定。越界时夹到两端。
-static func gather_drop(kind: int, roll: int) -> Dictionary:
-	var table: Array = gather_table(kind)
-	if table.is_empty():
-		return {}
-	var row: Array = table[clampi(roll, 0, table.size() - 1)]
-	return {"id": int(row[0]), "count": int(row[1])}
+## 一次采集抽签的结果：空手是正常业务结果，类型无效是已原生报告的技术错误。
+class GatherDrop extends RefCounted:
+	enum Status { EMPTY, ITEM, TECHNICAL_ERROR }
+	var status: Status = Status.TECHNICAL_ERROR
+	var id: int = 0
+	var count: int = 0
+
+	static func empty() -> GatherDrop:
+		var drop: GatherDrop = GatherDrop.new()
+		drop.status = Status.EMPTY
+		return drop
+
+	static func item(item_id: int, quantity: int) -> GatherDrop:
+		var drop: GatherDrop = GatherDrop.new()
+		drop.status = Status.ITEM
+		drop.id = item_id
+		drop.count = quantity
+		return drop
+
+	static func technical_error(message: String) -> GatherDrop:
+		push_error(message)
+		return GatherDrop.new()
+
+
+## 两次百分比抽签依次判定空手和组别；随后按原版顺序抽索引和数量。
+static func gather_drop(kind: int, roll: Callable) -> GatherDrop:
+	if kind not in [Kind.ORE, Kind.TREE]:
+		return GatherDrop.technical_error("采集类型无效：%d" % kind)
+	if int(roll.call(100)) > 79:
+		return GatherDrop.empty()
+	var group_roll: int = int(roll.call(100))
+	var group: ItemKind.Kind = ItemKind.Kind.CONSUMABLE
+	var candidates: Array[int] = CONSUMABLE_DROPS
+	if group_roll <= 76:
+		group = ItemKind.Kind.MATERIAL
+		candidates = ORE_DROPS
+		if kind == Kind.TREE:
+			candidates = TREE_DROPS
+	elif group_roll > 96:
+		group = ItemKind.Kind.GROUP_7
+		candidates = GROUP_7_DROPS
+	var index: int = candidates[int(roll.call(candidates.size()))]
+	var quantity: int = 1
+	if group != ItemKind.Kind.GROUP_7:
+		var limit: int = 4
+		if kind == Kind.TREE:
+			limit = 2
+		quantity += int(roll.call(limit))
+	return GatherDrop.item(ItemKind.id_of(group, index), quantity)

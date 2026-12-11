@@ -78,7 +78,10 @@ func _confirm() -> void:
 		host._render_content()
 		return
 	var offer: Dictionary = _offers[host.selected_network_index]
-	if not host.Menu.can_buy_network_offer(host.story_progress, offer):
+	var preview: Dictionary = host.Menu.buy_network_offer(host.story_progress.duplicate(true), offer)
+	if preview.is_empty():
+		return
+	if not preview.get("ok", false):
 		var owned_green: bool = int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
 			ItemEffect.AUTO_EXPERIENCE_INDEX) and \
 			host.story_progress.get("parameter", {}).get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true
@@ -115,9 +118,11 @@ func _on_payment_choice(accepted: bool) -> void:
 	await $Confirm.transition_finished
 	if not is_inside_tree() or $Confirm.visible:
 		return
-	var bought: bool = host.buy_network_offer(offer)
+	var bought: Error = host.buy_network_offer(offer)
+	if bought == ERR_BUG or bought == ERR_SKIP:
+		return
 	var message_id := Msg.Id.NET_CANNOT_BUY
-	if bought:
+	if bought == OK:
 		message_id = Msg.Id.NET_PURCHASED
 	$Confirm.present_message(host._menu_text(message_id))
 	$Confirm.show()

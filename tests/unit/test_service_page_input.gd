@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 窗口页的 `Body` 只是布局载体（铺满页面坐标系），必须让出鼠标：它默认 STOP 会把盖在下面的
 ## 触控面板（十字／OK／CLR）的点击全部吃掉，表现成「窗口按钮能点、面板按不动」。
 
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const SERVICE_PAGES := [
 	"res://game/field/guild/guild_challenge/guild_challenge.tscn",
 	"res://game/field/guild/guild_info/guild_info.tscn",
@@ -86,5 +87,5 @@ func _filled(count: int, value: Variant) -> Array:
 class FakeStory extends RefCounted:
 	var progress: Dictionary = {}
 
-	func capture_monster(_record: Dictionary) -> String:
-		return ""
+	func capture_monster(_record: Dictionary) -> MonsterAcquisition.Outcome:
+		return MonsterAcquisition.Outcome.OBTAINED

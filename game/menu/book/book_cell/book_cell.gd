@@ -11,6 +11,6 @@ func hide_monster() -> void:
 func present_monster(identity: String, active: bool, anchor: Vector2) -> void:
 	_monster.show()
 	if not _monster.present(identity, 0, 0):
-		push_error(_monster.last_error)
+		return
 	_monster.set_running(active, true)
 	_monster.position = anchor

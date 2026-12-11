@@ -89,19 +89,8 @@ func test_menu_moves_between_the_three_entries() -> void:
 	assert_eq(str(context._pending_effects.back().action), "market-mine", "对应自己的挂单列表")
 
 
-func test_invalid_market_response_reports_failure() -> void:
-	var context := _context(_progress([]))
-	context.scene = Context.NETWORK
-	context.network_request_pending = true
-	context.market_runtime.waiting = true
-	context.network_runtime.complete_network_request(context, "market-prices", 200, "malformed")
-	assert_push_error("Invalid service response: operation=market-prices status=200 payload=malformed")
-	assert_false(context.market_runtime.waiting)
-	assert_eq(context.market_runtime.pending_error.get("message"), "服务器响应格式无效。")
-
-
 func test_detail_purchase_uses_market_buy_and_keeps_detail_response_route() -> void:
-	for status in [200, 409]:
+	for status: int in [200, 409]:
 		var context: RefCounted = Context.new()
 		context.scene = Context.NETWORK
 		context.window_state = 0
@@ -111,22 +100,92 @@ func test_detail_purchase_uses_market_buy_and_keeps_detail_response_route() -> v
 		assert_eq(action.kind, "market-buy")
 		network.network_detail = true
 		network.network_request_pending = true
-		network.complete_network_request(context, "market-buy", status, {"message": "result"})
+		network.complete_network_request(context, "market-buy", status,
+			{"error": "listing_closed", "message": "result"})
 		assert_true(network.network_detail, "详情购买回包仍由详情处理")
 		assert_eq(network.network_result.operation, "market-buy")
 		assert_eq(network.network_result.status, status)
 
 
+func test_detail_purchase_service_failure_preserves_pending_request() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = Context.NETWORK
+	var network: Object = context.network_runtime
+	network.network_detail = true
+	network.network_request_pending = true
+	assert_eq(network.complete_network_request(context, "market-buy", 503, {}), ERR_CANT_CONNECT)
+	assert_push_error("市场请求失败")
+	assert_true(network.network_request_pending)
+	assert_true(network.network_result.is_empty())
+
+
+func test_network_entry_errors_preserve_pending_request() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = Context.NETWORK
+	var network: Object = context.network_runtime
+	network.network_entry_request = true
+	network.network_request_pending = true
+	assert_eq(network.complete_network_request(context, "server-time", 503, {}), ERR_CANT_CONNECT)
+	assert_push_error("网络入口请求失败")
+	assert_eq(network.complete_network_request(context, "server-time", 200,
+		{"server_time": "invalid"}), ERR_INVALID_DATA)
+	assert_push_error("服务器时间响应无效")
+	assert_true(network.network_entry_request)
+	assert_true(network.network_request_pending)
+	assert_true(network.network_result.is_empty())
+	assert_false(network.network_menu_open)
+
+
+func test_network_entry_accepts_valid_server_time() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = Context.NETWORK
+	var network: Object = context.network_runtime
+	network.network_entry_request = true
+	network.network_request_pending = true
+	assert_eq(network.complete_network_request(context, "server-time", 200,
+		{"server_time": 2000000000}), OK)
+	assert_false(network.network_entry_request)
+	assert_false(network.network_request_pending)
+	assert_true(network.network_menu_open)
+
+
 func test_failed_queries_preserve_page_and_report_error() -> void:
-	var context := _context(_progress([]))
+	var context: RefCounted = _context(_progress([]))
 	var market: Object = context.market_runtime
 	market.page = market.Page.BUY_ATTR
-	for operation in ["market-prices", "market-list", "market-mine"]:
+	for operation: String in ["market-prices", "market-list", "market-mine"]:
 		market.waiting = true
-		market.complete(context, operation, 0, {"message": "连接失败"})
+		assert_eq(market.complete(context, operation, 0, {"message": "连接失败"}), ERR_CANT_CONNECT)
+		assert_push_error("市场请求失败")
 		assert_eq(int(market.page), market.Page.BUY_ATTR)
-		assert_false(market.waiting)
-		assert_eq(market.pending_error.message, "连接失败")
+		assert_true(market.waiting)
+		assert_true(market.pending_error.is_empty())
+
+
+func test_failed_mutations_preserve_request_without_scene_error() -> void:
+	var context: RefCounted = _context(_progress([]))
+	var market: Object = context.market_runtime
+	context.network_request_pending = true
+	market.waiting = true
+	for operation: String in ["market-create", "market-cancel", "market-collect", "market-buy"]:
+		assert_eq(market.complete(context, operation, 503, {"message": "unavailable"}), ERR_CANT_CONNECT)
+		assert_push_error("市场请求失败")
+		assert_true(context.network_request_pending)
+		assert_true(market.waiting)
+		assert_true(market.pending_error.is_empty())
+
+
+func test_invalid_listing_error_is_not_a_business_rejection() -> void:
+	var context: RefCounted = _context(_progress([]))
+	var market: Object = context.market_runtime
+	context.network_request_pending = true
+	market.waiting = true
+	assert_eq(market.complete(context, "market-create", 400,
+		{"error": "invalid_listing", "message": "invalid monster"}), ERR_INVALID_DATA)
+	assert_push_error("市场响应无效")
+	assert_true(context.network_request_pending)
+	assert_true(market.waiting)
+	assert_true(market.pending_error.is_empty())
 
 
 func test_invalid_count_response_does_not_replace_market_state() -> void:
@@ -135,11 +194,13 @@ func test_invalid_count_response_does_not_replace_market_state() -> void:
 	market.page = market.Page.BUY_ATTR
 	market.kind_counts = {3: 2}
 	market.waiting = true
-	market.complete(context, "market-prices", 200,
-		{"prices": [{"species": 4, "price": 80, "count": 3}, {"species": 5}]})
+	assert_eq(market.complete(context, "market-prices", 200,
+		{"prices": [{"species": 4, "price": 80, "count": 3}, {"species": 5}]}), ERR_INVALID_DATA)
+	assert_push_error("市场数量响应格式无效")
 	assert_eq(int(market.page), market.Page.BUY_ATTR)
 	assert_eq(market.kind_counts, {3: 2}, "错误回包不能提交部分结果")
-	assert_eq(market.pending_error.message, "市场数量响应格式无效。")
+	assert_true(market.waiting)
+	assert_true(market.pending_error.is_empty())
 
 
 func test_invalid_listing_response_preserves_the_whole_page() -> void:
@@ -157,10 +218,12 @@ func test_invalid_listing_response_preserves_the_whole_page() -> void:
 		var limit := 6
 		if operation == "market-list":
 			limit = 5
-		market.complete(context, operation, 200, {"total": 2, "page": 1,
-			"limit": limit, "listings": [good, bad]})
+		assert_eq(market.complete(context, operation, 200, {"total": 2, "page": 1,
+			"limit": limit, "listings": [good, bad]}), ERR_INVALID_DATA)
+		assert_push_error("市场列表响应格式无效")
 		assert_eq(int(market.page), market.Page.BUY_ATTR)
-		assert_eq(market.pending_error.message, "市场列表响应格式无效。")
+		assert_true(market.waiting)
+		assert_true(market.pending_error.is_empty())
 		assert_eq(market.listing_rows, [{"id": "previous"}])
 		assert_eq(market.my_rows, [{"id": "previous"}])
 
@@ -231,14 +294,15 @@ func test_sell_rejects_missing_species_definition_without_partial_slots() -> voi
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(int(market.page), market.Page.LIST)
 	assert_eq(market.sell_slots, [{"index": 99}], "物种缺失时不能显示部分出售列表")
-	assert_eq(context.warning_text, "精灵市场缺少物种 65535 的定义。")
+	assert_eq(context.warning_text, "", "资源缺失原生报错，不写画面提示")
+	assert_push_error("精灵市场缺少物种 65535 的定义。")
 
 
 ## 输价子状态：数字逐位追加、上限 20000、BACK 退一位；确认后先取出精灵再发上架请求。
 func test_price_entry_and_listing_moves_the_monster() -> void:
-	var species := _species(0, 3, 16)
-	var progress := _progress([_monster(species), _monster(species), _monster(species)], [0])
-	var context := _context(progress)
+	var species: int = _species(0, 3, 16)
+	var progress: Dictionary = _progress([_monster(species), _monster(species), _monster(species)], [0])
+	var context: RefCounted = _context(progress)
 	context.scene = Context.NETWORK
 	context._notices[Context.NETWORK] = []
 	var market: Object = context.market_runtime
@@ -249,10 +313,10 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.dispatch(context, 101)
 	assert_eq(market.sell_price, 0, "选中但未编辑时不能输入")
 	market.dispatch(context, TouchCode.Key.OK)
-	for digit in [1, 2, 3, 4, 5]:
+	for digit: int in [1, 2, 3, 4, 5]:
 		market.dispatch(context, 100 + digit)
 	assert_eq(int(market.sell_price), 12345, "数字键逐位追加")
-	for _index in range(10):
+	for _index: int in range(10):
 		market.dispatch(context, 100 + 9)
 	assert_eq(int(market.sell_price), 20000, "价格上限 20000")
 	market.dispatch(context, NumberPad.Key.DELETE)
@@ -271,7 +335,7 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.complete(context, "market-create", 201, {"listing": {"id": "x", "price": 2000}})
 	assert_eq(int(market.notices.back()), Msg.Id.MARKET_LISTED, "成功提示 286")
 	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "成功后回浏览态")
-	# 再来一次，这次让服务端拒绝：取出的那只必须原样放回球袋。
+	# 再来一次，服务端报告无效上架资料时保留请求现场。
 	market.dispatch(context, TouchCode.Key.OK)
 	market.finish_price_transition(context, true)
 	market.dispatch(context, TouchCode.Key.OK)
@@ -281,9 +345,11 @@ func test_price_entry_and_listing_moves_the_monster() -> void:
 	market.finish_price_transition(context, false)
 	context.tick(0.0)
 	assert_eq(int(progress.monsters.size()), 2, "未结算前页面不修改球袋")
-	market.complete(context, "market-create", 409, {"message": "挂单已关闭。"})
-	assert_eq(int(progress.monsters.size()), 2, "失败后精灵放回球袋")
-	assert_eq(int(market.sell_substate), market.SellSubstate.BROWSE, "失败也回浏览态")
+	assert_eq(market.complete(context, "market-create", 400,
+		{"error": "invalid_listing", "message": "无效上架资料。"}), ERR_INVALID_DATA)
+	assert_push_error("市场响应无效")
+	assert_eq(int(progress.monsters.size()), 2)
+	assert_true(market.waiting)
 
 
 func test_gamepad_price_keypad_enters_and_confirms_price() -> void:
@@ -472,12 +538,12 @@ func test_sell_list_cancel_and_collect() -> void:
 
 
 func test_failed_cancel_keeps_the_error_without_a_success_notice() -> void:
-	var context := _context(_progress([]))
+	var context: RefCounted = _context(_progress([]))
 	context.scene = Context.NETWORK
 	context._notices[Context.NETWORK] = []
 	var market: Object = context.market_runtime
 	market.page = market.Page.SELL_LIST
-	market.complete(context, "market-cancel", 409, {"message": "挂单已售出。"})
+	market.complete(context, "market-cancel", 409, {"error": "listing_closed", "message": "挂单已售出。"})
 	context.tick(0.2)
 	context.tick(0.2)
 	assert_eq(market.pending_error.get("message"), "挂单已售出。")

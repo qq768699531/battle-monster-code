@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const FieldMap = preload("res://game/field/map/map.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
@@ -17,6 +18,7 @@ const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const QuestReward = preload("res://game/field/quests/quest_reward/quest_reward.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const Book = preload("res://game/menu/book/book_model/book_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
@@ -42,6 +44,22 @@ class NoticeStack extends Control:
 
 	func push(_icon: int, text: String) -> void:
 		messages.append(text)
+
+
+class ErrorCaptureField extends FieldRuntime:
+	var message_count: int = 0
+	var input_cleared: bool = false
+
+	func _push_message(_icon_frame: int, _text: String) -> void:
+		message_count += 1
+
+	func _clear_walk_input() -> void:
+		input_cleared = true
+
+
+class SaveFailureField extends ErrorCaptureField:
+	func _persist_state(_state: Dictionary, _save_location: bool = true) -> int:
+		return ERR_CANT_CREATE
 
 
 class FieldInputEntry extends "res://game/prime/entry/entry.gd":
@@ -89,7 +107,19 @@ class FixtureProvider extends RefCounted:
 		return _resource(maps.get(id, {}))
 
 	func load_event(id: int) -> Resource:
-		return _resource(events.get(id, {}))
+		if not events.has(id):
+			return _resource({})
+		var records: Array = events[id]["records"]
+		if records.is_empty():
+			return _resource({"trigger": null, "actions": []})
+		var actions: Array = []
+		for record: Dictionary in records.slice(1):
+			actions.append(_fixture_step(record, Story.Op))
+		return _resource({"trigger": _fixture_step(records[0], Story.Trigger),
+			"actions": actions, "preserved_data": ""})
+
+	func _fixture_step(record: Dictionary, kinds: Dictionary) -> Dictionary:
+		return {"kind": kinds.find_key(record["kind"]), "arguments": record["arguments"]}
 
 	func has_event(id: int) -> bool:
 		return events.has(id)
@@ -168,16 +198,45 @@ class SaveResultField extends BoxField:
 
 
 class WarpFailureField extends FieldRuntime:
+	var walk_cleared: bool = false
+
 	func _refresh() -> void:
 		pass
 
 	func _sync_actors() -> void:
 		pass
 
+	func _position_camera(_delta: float = 0.0) -> void:
+		pass
+
+	func _clear_walk_input() -> void:
+		walk_cleared = true
+
 
 class WarpContactField extends WarpFailureField:
+	var cancelled: bool = false
+
 	func _drain_effects() -> bool:
 		return true
+
+	func _cancel_field_motion(_effect_id: int, _commit_position: bool = true) -> void:
+		cancelled = true
+
+
+class WarpMapView extends Node2D:
+	var last_error: String = "地图测试资源缺失"
+	var render_ok: bool = false
+
+	func render_map(_map: Dictionary, _assets: Node) -> bool:
+		return render_ok
+
+	func set_move_rects(_rects: Array) -> bool:
+		return true
+
+
+class WarpMapActors extends Node2D:
+	func set_map_objects(_info: Dictionary, _extras: Array, _state: Dictionary) -> bool:
+		return false
 
 
 class BoardField extends FieldRuntime:
@@ -221,6 +280,26 @@ class FinishedChat extends Control:
 		return false
 
 
+class FinishedNarration extends Control:
+	var cleared: bool = false
+
+	func finished() -> bool:
+		return true
+
+	func clear() -> void:
+		cleared = true
+
+
+class SelectedMastery extends Control:
+	var cleared: bool = false
+
+	func selected() -> int:
+		return 0
+
+	func clear() -> void:
+		cleared = true
+
+
 class CaptureStore extends RefCounted:
 	var progress := {}
 
@@ -236,8 +315,8 @@ class StorySlot extends RefCounted:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
-func _record(opcode: int, params: Array = [0, 0, 0, 0, 0]) -> Dictionary:
-	return {"opcode": opcode, "params": params}
+func _record(kind: int, arguments: Array = [0, 0, 0, 0, 0]) -> Dictionary:
+	return {"kind": kind, "arguments": arguments}
 
 
 func _provider(instructions: Array) -> FixtureProvider:
@@ -247,7 +326,7 @@ func _provider(instructions: Array) -> FixtureProvider:
 	return provider
 
 
-func _story(provider: FixtureProvider, state: Dictionary = {}) -> RefCounted:
+func _story(provider: FixtureProvider, state: Dictionary = {}) -> Story:
 	if state.is_empty():
 		state = Story.initial_progress(0, 2)
 	var story = Story.new(provider, state, StoryBattle, func(_limit: int) -> int: return 0)
@@ -263,16 +342,52 @@ func test_missing_event_records_do_not_advance_the_story() -> void:
 	story.progress.eventId = 0
 	story.progress.cursor = 0
 	story.pump()
-	assert_push_error("原事件记录缺失")
+	assert_push_error("剧情事件缺少触发条件或动作")
 	assert_eq([story.progress.eventId, story.progress.cursor], [0, 0],
 		"当前事件损坏时不能跳到后继")
 	provider.events[1] = {"records": []}
 	assert_false(story._events._next_event())
-	assert_push_error("原事件记录缺失")
+	assert_push_error("剧情事件缺少触发条件或动作")
 	assert_false(story._events._jump_event(1))
-	assert_push_error("原事件记录缺失")
+	assert_push_error("剧情事件缺少触发条件或动作")
 	assert_eq([story.progress.eventId, story.progress.cursor], [0, 0],
 		"后继或跳转目标损坏时保留当前位置")
+	story.dispose()
+
+
+func test_invalid_story_steps_report_each_error() -> void:
+	var story: Story = _story(_provider([]))
+	story.take_effects()
+	assert_true(story._events._decode_step(
+		{"kind": "NOT_SUPPORTED", "arguments": [0, 0, 0, 0, 0]}, Story.Op).is_empty())
+	assert_push_error("剧情事件包含不支持或损坏的步骤")
+	assert_true(story._events._decode_step(
+		{"kind": "WAIT", "arguments": [1, 0]}, Story.Op).is_empty())
+	assert_push_error("剧情事件包含不支持或损坏的步骤")
+	story.dispose()
+
+
+func test_failed_story_instruction_reports_and_stops() -> void:
+	var story: Story = _story(_provider([_record(Story.Op.WAIT, [-1, 0, 0, 0, 0])]))
+	assert_push_error("原指令 %d 的空等待：原生会一直停在此处且不响应按键" % Story.Op.WAIT)
+	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+	assert_eq(story.progress.cursor, 1)
+	story.dispose()
+
+
+func test_old_timeline_completion_cannot_advance_next_wait() -> void:
+	var story: Story = _story(_provider([
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0]),
+		_record(Story.Op.WAIT, [2, 0, 0, 0, 0]),
+		_record(Story.Op.SET_QUEST, [7, 0, 0, 0, 0])]))
+	var first_id: int = story._pending.id
+	assert_true(story.complete_scene_segment(first_id))
+	var second_id: int = story._pending.id
+	assert_ne(first_id, second_id)
+	assert_false(story.complete_scene_segment(first_id), "旧完成信号不能结束新等待")
+	assert_eq([story._pending.id, story.progress.quest], [second_id, 0])
+	assert_true(story.complete_scene_segment(second_id))
+	assert_eq(story.progress.quest, 7)
 	story.dispose()
 
 
@@ -310,7 +425,7 @@ func test_failed_destination_population_keeps_live_state() -> void:
 	story.dispose()
 
 
-func test_warp_enable_updates_current_portals_without_rebuilding_other_objects() -> void:
+func test_warp_enable_waits_for_portal_refresh_without_rebuilding_other_objects() -> void:
 	var story := _story(_provider([]))
 	story.map.info = {
 		"map_group": 2,
@@ -336,12 +451,126 @@ func test_warp_enable_updates_current_portals_without_rebuilding_other_objects()
 	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165)
 	assert_true(story._instructions._op_warp_enable([42, 1]))
 	field._drain_effects()
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165, "开关状态不直接刷新门图像")
+	assert_true(story._instructions._op_refresh([]))
+	field._drain_effects()
 	assert_eq(actors.object_action_at(Vector2i(3, 1)), 164, "开放目标后更新门的显示")
 	assert_eq(actors.object_action_at(Vector2i(29, 39)), 165, "其他目标保持关闭")
 	assert_eq(actors.object_action_at(Vector2i(5, 5)), 167, "其他物件状态不重置")
 	assert_true(story._instructions._op_warp_enable([42, 0]))
 	field._drain_effects()
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 164, "关闭开关后保持旧图像直到刷新")
+	assert_true(story._instructions._op_refresh([]))
+	field._drain_effects()
 	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165, "关闭目标后恢复灰色")
+	field.free()
+	story.dispose()
+
+
+func test_story_portal_refresh_adds_and_removes_without_interrupting_objects() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.EVENT_OBJECTS, [0, 505, 164, 0, 0]),
+		_record(Story.Op.REFRESH),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0]),
+		_record(Story.Op.EVENT_OBJECTS, [0, 405, 164, 1, 0]),
+		_record(Story.Op.EVENT_OBJECTS, [0, 505, 164, 1, 0]),
+		_record(Story.Op.REFRESH),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.map.info = {"map_group": 2, "map_objects": [],
+		"warps": [{"tile_x": 5, "tile_y": 5, "destination_map_id": 42}]}
+	story.progress.warpEnabled["42"] = true
+	assert_true(story._instructions._op_event_objects([0, 405, 164, 0, 0]))
+	assert_true(story._instructions._op_event_objects([0, 202, 152, 0, 0]))
+	story.take_effects()
+	var field: FieldRuntime = FieldRuntime.new()
+	field.story = story
+	var actors: FieldActors = FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	field._actors = actors
+	assert_true(actors.set_map_objects(story.map.info, story.event_map_objects(),
+		field._map_object_state(0)))
+	var ore: Dictionary = actors.object_at(Vector2(32, 40), FieldActorState.Facing.RIGHT)
+	var ore_group: Node2D = ore.group
+	assert_true(actors.react_at(Vector2i(2, 2), 152, 153))
+	assert_true(story.trigger_interaction(7))
+	var timeline_id: int = int(story._pending.id)
+	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "portals-refresh")
+	assert_true(field._drain_effects())
+	assert_eq(actors.object_action_at(Vector2i(5, 5)), 164, "剧情刷新显示已启用的新门")
+	assert_eq(actors.object_action_at(Vector2i(4, 5)), 165, "已有关闭的门仍在")
+	assert_true(story.complete_scene_segment(timeline_id))
+	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "portals-refresh")
+	assert_true(field._drain_effects())
+	assert_eq(actors.object_action_at(Vector2i(4, 5)), -1, "剧情刷新移除旧门")
+	assert_eq(actors.object_action_at(Vector2i(5, 5)), -1, "剧情刷新移除新增的门")
+	actors.advance(2.0)
+	actors.advance(0.0)
+	assert_eq(actors.object_action_at(Vector2i(2, 2)), 152, "门移除后矿石动画回调仍作用于原物件")
+	ore = actors.object_at(Vector2(32, 40), FieldActorState.Facing.RIGHT)
+	assert_true(is_same(ore.group, ore_group), "刷新不能替换其他物件")
+	field.free()
+	story.dispose()
+
+
+func test_queued_portal_refreshes_keep_their_own_records() -> void:
+	var story: Story = _story(_provider([
+		_record(Story.Op.EVENT_OBJECTS, [0, 505, 164, 0, 0]),
+		_record(Story.Op.WARP_ENABLE, [42, 1, 0, 0, 0]),
+		_record(Story.Op.REFRESH),
+		_record(Story.Op.EVENT_OBJECTS, [0, 505, 164, 1, 0]),
+		_record(Story.Op.WARP_ENABLE, [42, 0, 0, 0, 0]),
+		_record(Story.Op.REFRESH),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]))
+	var snapshots: Array = []
+	var warp_states: Array = []
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "portals-refresh":
+			snapshots.append(effect.objects)
+			warp_states.append(effect.state.warps["42"])
+	assert_eq(snapshots, [[{"frame_id": 164, "tile_x": 5, "tile_y": 5}], []],
+		"连续刷新应分别保留执行时的记录")
+	assert_eq(warp_states, [true, false], "连续刷新应分别保留执行时的门开关")
+	story.dispose()
+
+
+func test_real_story_refresh_updates_current_map_portal() -> void:
+	var resources: WorldResources = WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var event: Dictionary = resources.event(0)
+	var actions: Array = event.actions
+	var start: int = -1
+	for index: int in actions.size():
+		if actions[index].kind == "WARP_ENABLE" and actions[index].arguments == [42, 1, 0, 0, 0]:
+			start = index
+			break
+	assert_gte(start, 0, "真实剧情中应存在传送门开启记录")
+	assert_eq(actions[start + 2].kind, "REFRESH", "真实剧情紧接着刷新传送门")
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	Story.place_hero(progress, 41, Vector2i(3, 1))
+	progress.eventId = 0
+	progress.cursor = start + 1
+	var story: Story = Story.new(resources, progress, StoryBattle, func(_limit: int) -> int: return 0)
+	story.notice_sink = Callable(story, "_emit")
+	story.initialize()
+	var field: FieldRuntime = FieldRuntime.new()
+	field.story = story
+	var actors: FieldActors = FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	field._actors = actors
+	assert_true(actors.set_map_objects(story.map.info, [], {"map_id": 41, "warps": {}}))
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 165)
+	story._effects = story._effects.filter(func(effect: Dictionary) -> bool:
+		return effect.kind == "portals-refresh")
+	assert_true(field._drain_effects())
+	assert_eq(actors.object_action_at(Vector2i(3, 1)), 164,
+		"实际剧情片段应按刷新时的开启状态更新当前地图的门")
 	field.free()
 	story.dispose()
 
@@ -360,13 +589,14 @@ func test_failed_warp_population_does_not_mark_destination_passed() -> void:
 	field._resources = provider
 	var before: Dictionary = story.progress.duplicate(true)
 	var warp := {"destination_map_id": 1, "destination_tile_x": 4, "destination_tile_y": 5}
-	assert_true(field._enter_warp(warp))
+	assert_false(field._enter_warp(warp))
 	assert_push_error("原动态地图怪物池无法生成")
 	assert_eq(story.progress, before, "普通传送失败不记录已通过或改变主角")
 	field._pending_warp = {"map_id": 1, "tile_x": 4, "tile_y": 5}
 	field._apply_pending_warp()
 	assert_push_error("原动态地图怪物池无法生成")
 	assert_eq(story.progress, before, "飞艇传送失败不记录已通过或换图")
+	assert_eq(field._pending_warp.map_id, 1, "失败时保留传送请求")
 	field.free()
 	story.dispose()
 
@@ -390,11 +620,128 @@ func test_warp_contact_loads_destination_before_actor_crosses_tile() -> void:
 	hero.x = 2.2
 	hero.y = 1.0
 	field._walk_tile = Vector2i(2, 1)
-	assert_true(field._follow_walk_tile(hero))
+	field._motions[42] = {"actor": hero, "kind": "manual"}
+	field._follow_walk_tile(hero, 42)
+	assert_eq(story.progress.mapId, 0, "物理位置回调不直接换图")
+	await wait_process_frames(2)
 	assert_eq([story.progress.mapId, hero.x, hero.y], [1, 4, 5],
 		"接触传送格即载入目标地图并将角色放到目标格")
+	assert_true(field.cancelled, "成功完成后才取消原移动")
 	field.free()
 	story.dispose()
+
+
+func test_failed_warp_contact_reports_once_without_cancelling_motion() -> void:
+	var provider: FixtureProvider = _provider([])
+	provider.maps[1] = {
+		"id": 1, "info": {"name_text": "目标地图", "npcs": [], "monster_spawns": []},
+		"terrain": {"width_tiles": 20, "height_tiles": 20}, "sheets": [],
+	}
+	var story: Story = _story(provider)
+	provider.gameplay = Fixtures.data({"encounters": {1: {"mode": "native-dynamic-unimplemented"}}})
+	story.progress.warpEnabled["1"] = true
+	story.map.info["warps"] = [
+		{"tile_x": 3, "tile_y": 1, "destination_map_id": 1,
+			"destination_tile_x": 4, "destination_tile_y": 5},
+	]
+	var field: WarpFailureField = WarpFailureField.new()
+	field.story = story
+	field._resources = provider
+	var hero: Dictionary = field._actor(0)
+	hero.x = 2.2
+	hero.y = 1.0
+	field._walk_tile = Vector2i(2, 1)
+	field._motions[42] = {"actor": hero, "kind": "manual"}
+	field._follow_walk_tile(hero, 42)
+	field._follow_walk_tile(hero, 42)
+	await wait_process_frames(2)
+	assert_push_error("原动态地图怪物池无法生成")
+	field._follow_walk_tile(hero, 42)
+	await wait_process_frames(2)
+	assert_eq(story.progress.mapId, 0)
+	assert_true(field._motions.has(42), "失败不能取消正在运行的移动")
+	assert_false(field.walk_cleared, "失败不能清除移动输入")
+	field.free()
+	story.dispose()
+
+
+func test_failed_warp_contact_from_physics_reports_once() -> void:
+	var provider: FixtureProvider = _provider([])
+	provider.maps[1] = {
+		"id": 1, "info": {"name_text": "目标地图", "npcs": [], "monster_spawns": []},
+		"terrain": {"width_tiles": 20, "height_tiles": 20}, "sheets": [],
+	}
+	var story: Story = _story(provider)
+	provider.gameplay = Fixtures.data({"encounters": {1: {"mode": "native-dynamic-unimplemented"}}})
+	story.progress.warpEnabled["1"] = true
+	story.map.info["warps"] = [
+		{"tile_x": 3, "tile_y": 1, "destination_map_id": 1,
+			"destination_tile_x": 4, "destination_tile_y": 5},
+	]
+	var field: WarpFailureField = WarpFailureField.new()
+	field.story = story
+	field._resources = provider
+	var hero: Dictionary = field._actor(0)
+	hero.x = 2.0
+	hero.y = 1.0
+	field._walk_tile = Vector2i(2, 1)
+	var actors: FieldActors = _attach_motion_actors(field, [0])
+	field._motions[42] = {"actor": hero, "kind": "manual"}
+	assert_true(actors.start_continuous_motion(0, 42, field._point(hero), Vector2.RIGHT, 40.0,
+		FieldActorState.Action.WALK))
+	await wait_physics_frames(24)
+	assert_push_error("原动态地图怪物池无法生成")
+	assert_gt(float(hero.x), 2.0, "错误后原有物理移动没有被取消")
+	assert_true(field._motions.has(42))
+	assert_false(field.walk_cleared)
+	assert_true(actors.cancel_motion(0, 42))
+	actors.clear()
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_failed_warp_map_views_do_not_cancel_motion() -> void:
+	var story: Story = _story(_provider([]))
+	var field: WarpContactField = WarpContactField.new()
+	field.story = story
+	var map_view: WarpMapView = WarpMapView.new()
+	var actors: WarpMapActors = WarpMapActors.new()
+	field._map_view = map_view
+	field._actors = actors
+	field._motions[42] = {"actor": field._actor(0), "kind": "manual"}
+	var effect: Dictionary = {"mapId": 0, "map": story.map}
+	assert_false(field._apply_map_effect(effect))
+	assert_push_error("地图无法显示：地图测试资源缺失")
+	assert_false(field.cancelled)
+	map_view.render_ok = true
+	assert_false(field._apply_map_effect(effect))
+	assert_push_error("地图物件绘制失败")
+	assert_false(field.cancelled)
+	map_view.free()
+	actors.free()
+	field.free()
+	story.dispose()
+
+
+func test_warp_contact_from_physics_finishes_before_clearing_input() -> void:
+	var resources: WorldResources = WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var map: Dictionary = resources.load_map(17)
+	var tile: Vector2i = _free_horizontal_run(map.terrain)
+	assert_ne(tile, Vector2i(-1, -1))
+	var field: FieldRuntime = _actor_timing_scene(9999, 17, tile)
+	field.story.map.info.warps = [{
+		"tile_x": tile.x + 1, "tile_y": tile.y, "destination_map_id": 17,
+		"destination_tile_x": tile.x + 4, "destination_tile_y": tile.y,
+	}]
+	field.story.progress.warpEnabled["17"] = true
+	field._push_walk_direction(Vector2i.RIGHT)
+	await wait_physics_frames(30)
+	var hero: Dictionary = field.story._actor(0)
+	assert_eq([hero.x, hero.y], [tile.x + 4, tile.y])
+	assert_eq(field._walk_direction, Vector2i.ZERO)
+	assert_eq(field._hero_motion_id, -1)
 
 
 func test_legacy_mastery_experience_is_migrated_before_rewards() -> void:
@@ -560,6 +907,7 @@ func test_event_instruction_gaps() -> void:
 	provider.events[0] = {"records": [_record(4, [7, 0, 0, 0, 0]),
 		_record(28, [42, 1212, 2, 1, 0]), _record(28, [42, 1212, 2, 1, 1]),
 		_record(21, [5, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	assert_true(story.progress["quest"] == 0 and story.trigger_interaction(6) == false,
 		"trigger 4 only latches on the recorded interaction id")
@@ -586,7 +934,7 @@ func test_event_instruction_gaps() -> void:
 	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(7),
 		drop_story.event_drop_for(1112)], [6004, -1, -1],
 		"trigger 3 drops its required item only for the recorded species")
-	drop_provider.events[0]["records"][0]["params"][2] = 1112
+	drop_provider.events[0]["records"][0]["arguments"][2] = 1112
 	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(1112)], [-1, 6004],
 		"事件掉落必须匹配完整物种号")
 
@@ -614,14 +962,143 @@ func test_event_step_state() -> void:
 	assert_eq(done.event_step()["index"], Story.STEP_INDEX_ENDED, "事件链结束按原生 step_index = -1")
 
 
+func test_real_story_map_records_survive_between_events() -> void:
+	var resources: WorldResources = WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var story: Story = Story.new(resources, Story.initial_progress(0, 2), StoryBattle)
+	var first: Array = story._events._records(10)
+	var later: Array = story._events._records(20)
+	assert_eq(first[24].kind, Story.Op.MOVE_RECTS)
+	assert_eq(later[55].kind, Story.Op.MOVE_RECTS)
+	assert_eq(later[56].kind, Story.Op.EVENT_OBJECTS)
+	assert_true(story._instructions._op_move_rects(first[24].arguments))
+	var reloaded: Story = Story.new(resources, story._save_snapshot(), StoryBattle)
+	assert_eq(reloaded._move_rects, [[8, 13, 17, 2, 1]])
+	assert_true(reloaded._instructions._op_move_rects(later[55].arguments))
+	assert_true(reloaded._instructions._op_event_objects(later[56].arguments))
+	assert_true(reloaded._move_rects.is_empty())
+	assert_eq(reloaded._event_objects, [[8, 13, 17, 161]])
+	story.dispose()
+	reloaded.dispose()
+
+
+func test_event_map_records_survive_save_and_legacy_load() -> void:
+	var provider: FixtureProvider = _provider([])
+	var story: Story = _story(provider)
+	assert_true(story._instructions._op_event_objects([0, 204, 161, 0, 0]))
+	assert_true(story._instructions._op_move_rects([0, 305, 102, 0, 0]))
+	assert_true(story._instructions._op_npc_records([0, 407, 2, 1, 0]))
+	story.quest_progress = 3
+	var saved: Dictionary = story.stable_state()
+	var directory: String = "user://story-map-record-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	assert_eq(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory)), OK)
+	var store: SaveStore = SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.save(0, saved), OK)
+	var result: Dictionary = store.load_slot(0)
+	assert_eq(result.status, "ready")
+	var reloaded: Story = _story(provider, result.progress)
+	assert_eq(reloaded._event_objects, [[0, 2, 4, 161]])
+	assert_eq(reloaded._move_rects, [[0, 3, 5, 1, 2]])
+	assert_eq(reloaded.progress.extraNpcs, [[0, 4, 7, 2, 1]])
+	assert_eq(reloaded.quest_progress, 3)
+	assert_true(reloaded._instructions._op_event_objects([0, 204, 161, 1, 0]))
+	assert_true(reloaded._instructions._op_move_rects([0, 305, 102, 1, 0]))
+	assert_true(reloaded._event_objects.is_empty() and reloaded._move_rects.is_empty())
+	assert_eq(saved.eventObjects.size(), 1, "读取后修改不能改变原存档快照")
+	var legacy: Dictionary = saved.duplicate(true)
+	legacy.erase("eventObjects")
+	legacy.erase("moveRects")
+	var migrated: Story = _story(provider, legacy)
+	assert_true(migrated._event_objects.is_empty() and migrated._move_rects.is_empty())
+	saved.eventObjects = [[0, 2, 4, 256]]
+	assert_false(Story.validate_progress(saved, 0))
+	saved.eventObjects = []
+	saved.moveRects = [[0, 3, 5, 1]]
+	assert_false(Story.validate_progress(saved, 0))
+	assert_eq(store.delete_slot(0), OK)
+	assert_eq(DirAccess.remove_absolute(ProjectSettings.globalize_path(directory)), OK)
+	story.dispose()
+	reloaded.dispose()
+	migrated.dispose()
+
+
+func test_event_quest_progress_survives_save_and_legacy_load() -> void:
+	var provider: FixtureProvider = _provider([])
+	var story: Story = _story(provider)
+	story.progress.quest = 7
+	story.quest_progress = 3
+	var saved: Dictionary = story.stable_state()
+	assert_eq(int(saved.questProgress), 3)
+	var reloaded: Story = _story(provider, saved)
+	assert_eq(reloaded.quest_progress, 3)
+	assert_eq(reloaded._quests.main_quest_count(), 3)
+	var legacy: Dictionary = saved.duplicate(true)
+	legacy.erase("questProgress")
+	var migrated: Story = _story(provider, legacy)
+	assert_eq(migrated.quest_progress, 0)
+	assert_true(Story.validate_progress(migrated.progress, 0))
+	saved.questProgress = -1
+	assert_false(Story.validate_progress(saved, 0))
+	saved.questProgress = 1.5
+	assert_false(Story.validate_progress(saved, 0))
+	story.dispose()
+	reloaded.dispose()
+	migrated.dispose()
+
+
+func test_item_trigger_updates_progress_and_quest_change_resets_it() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [_record(Story.Trigger.ITEM_COUNT, [3000, 3, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0]),
+		_record(Story.Op.SET_QUEST, [-1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.progress.inventory["3000"] = 2
+	story.pump()
+	assert_eq(story.quest_progress, 2, "数量不足时也要记录实际持有量")
+	assert_eq(story.progress.cursor, 0, "数量不足不能触发事件")
+	story.progress.inventory["3000"] = 5
+	story.pump()
+	assert_eq(story.quest_progress, 3, "达到条件时进度按需求量封顶")
+	assert_eq(story.progress.cursor, 1, "达到条件后执行原有等待")
+	var timeline: Dictionary = {}
+	for effect: Dictionary in story.take_effects():
+		if effect.get("kind") == "timeline":
+			timeline = effect
+	assert_true(story.complete_scene_segment(int(timeline.id)))
+	assert_eq(story.quest_progress, 0, "更换任务时重置上一个任务的计数")
+	story.dispose()
+
+
+func test_rect_trigger_uses_live_hero_position() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [_record(Story.Trigger.RECT, [0, 202, 101, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	var hero: Dictionary = story._actor(0)
+	hero["x"] = 2.49
+	hero["y"] = 2.0
+	assert_true(story._events._trigger(Story.Trigger.RECT, [0, 202, 101, 0, 0]))
+	hero["x"] = 2.5
+	assert_false(story._events._trigger(Story.Trigger.RECT, [0, 202, 101, 0, 0]),
+		"脚点到达右边界即离开区域")
+	hero["x"] = 1.49
+	story.pump()
+	assert_eq(story.progress.cursor, 0, "脚点尚未进入时不能触发")
+	hero["x"] = 1.5
+	story.pump()
+	assert_eq(story.progress.cursor, 1, "脚点进入时无需等待存档格坐标更新")
+	story.dispose()
+
+
 ## 触发 6（区域调查）：主角在矩形里做出动作 3／4 后锁存，动作回到 0 才让事件开跑。
-## 采矿（帧 152）与摇树（第 0 组帧 0／5／10）的原版奖励就走这条。
+## 采集自身的掉落独立于这条事件触发。
 func test_area_action_trigger() -> void:
 	var provider := FixtureProvider.new()
 	provider.events[0] = {"records": [_record(Story.Trigger.AREA_ACTION, [0, 808, 101, 0, 0]),
 		_record(21, [9, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
-	assert_true(story.pending_area_action(), "主角在区域里且事件停在触发 6 时优先走原版事件")
 	var hero: Dictionary = story.progress["actors"][0]
 	hero["action"] = 3
 	story.pump()
@@ -629,10 +1106,6 @@ func test_area_action_trigger() -> void:
 	hero["action"] = 0
 	story.pump()
 	assert_eq(story.progress["quest"], 9, "动作结束后的下一帧才跑 opcode 21")
-	var outside = _story(provider)
-	outside.progress["player"]["x"] = 20
-	outside.progress["actors"][0]["x"] = 20
-	assert_true(not outside.pending_area_action(), "区域外不算等待中的调查事件")
 
 
 ## 战斗结算 / 任务奖励：经验与金币用组 23／24 伪道具各推一条 fxt415（无图标）。
@@ -667,13 +1140,34 @@ func test_quest_reward_grants_item_and_messages_only_once() -> void:
 	story.dispose()
 
 
-## 通用采集入口：兜底材料走与开宝箱同一条非阻塞入包口径。
+## 通用采集入口使用同一条物品入包口径。
 func test_gather_item() -> void:
 	var story = _story(_provider([]))
-	var result: Dictionary = story.gather_item(1000, 2)
-	assert_true(result.get("ok", false), "采集材料入包成功")
+	var result: int = story.gather_item(1000, 2)
+	assert_eq(result, RewardGrant.ItemStatus.SUCCESS, "采集材料入包成功")
 	assert_eq(int(story.progress["inventory"].get("1000", 0)), 2, "材料数量写进背包")
-	assert_true(not story.gather_item(0, 1).get("ok", false), "非法道具号被拒绝")
+	assert_eq(story.gather_item(0, 1), RewardGrant.ItemStatus.ERROR, "非法道具号被拒绝")
+	assert_push_error("采集失败：采集参数非法")
+
+
+func test_gather_runs_during_area_event_without_auto_save() -> void:
+	var provider: FixtureProvider = _provider([])
+	provider.events[0] = {"records": [_record(Story.Trigger.AREA_ACTION, [0, 808, 101, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	provider.gameplay = Fixtures.data({"items": [{"id": 3024, "type": 3, "index": 24}]})
+	var story: Story = _story(provider)
+	var field: FieldRuntime = FieldRuntime.new()
+	field.story = story
+	assert_eq(story.progress.cursor, 0)
+	assert_true(field._gather_map_item(MapItemInteraction.Kind.ORE))
+	assert_eq(int(story.progress.inventory.get("3024", 0)), 1)
+	assert_eq(story.progress.cursor, 0, "采集掉落不替代区域事件")
+	story.progress.inventory["3024"] = 65535
+	assert_true(field._gather_map_item(MapItemInteraction.Kind.ORE), "满包仍完成本次采集")
+	assert_push_warning("原物品数量超出可保存范围")
+	assert_eq(int(story.progress.inventory["3024"]), 65535, "满包不增加物品")
+	field.free()
+	story.dispose()
 
 
 ## P1-3 的商店与旅店数值：`Field_Item_Buy_Price`（购买价 × 数量）、
@@ -711,7 +1205,7 @@ func test_capture_party_add() -> void:
 	story.progress["inventory"] = {"5001": 1}
 	var record := {"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
 		"nickname": 0, "experience": 0}
-	assert_true(story.capture_monster(record).is_empty() and
+	assert_true(story.capture_monster(record) == MonsterAcquisition.Outcome.OBTAINED and
 		story.progress["monsters"].size() == 1 and
 		story.progress["book"][Book.BOOK_MONSTERS].has(49) and
 		story.consume_item(5001, 1) and story.progress["inventory"].is_empty(),
@@ -938,15 +1432,36 @@ func test_island_scripted_battle_requests_progress_settlement() -> void:
 	field.free()
 
 
+func test_dialogue_group_selection_uses_event_specific_mapping() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	for index: int in range(43):
+		provider.dialogue.groups.append({"records": [{"text": str(index)}]})
+	for test_case: Array in [[2, 41, 42], [2, 40, 40], [3, 41, 41]]:
+		var event_id: int = test_case[0]
+		provider.events[event_id] = {"records": [_record(Story.Trigger.ALWAYS),
+			_record(Story.Op.DIALOGUE, [test_case[1], 0, 0, 0, 0])]}
+		var progress: Dictionary = Story.initial_progress(0, 2)
+		progress.eventId = event_id
+		var story: Story = _story(provider, progress)
+		var dialogues: Array = story.take_effects().filter(
+			func(effect: Dictionary) -> bool: return effect.kind == "dialogue")
+		assert_eq(dialogues.size(), 1)
+		if dialogues.size() == 1:
+			assert_eq(int(dialogues[0].group), test_case[2])
+		story.dispose()
+
+
 func test_failed_dialogue_completion_stops_field() -> void:
 	var story = _story(_provider([]))
-	var field := FailedBattleField.new()
+	var field: ErrorCaptureField = ErrorCaptureField.new()
 	field.story = story
 	var chat := FinishedChat.new()
 	field._chat_view = chat
 	field.dialogue = {"id": 123, "records": ["text"]}
 	assert_false(field.confirm_dialogue())
 	assert_push_error("对话结束")
+	assert_eq(int(field.dialogue.id), 123, "失败时保留尚未完成的对白")
+	assert_false(field.input_cleared)
 	story.dispose()
 	field.story = null
 	chat.free()
@@ -957,13 +1472,145 @@ func test_failed_camera_completion_stops_field() -> void:
 	var story = _story(_provider([]))
 	var field := FailedBattleField.new()
 	field.story = story
-	field._camera.begin_pan(Vector2.ZERO, 123, Story.CameraMode.PAN_FAST)
-	field._camera.step_pan(Vector2.ZERO, 0.05)
-	field._complete_camera_pan()
+	field._complete_camera_pan(123)
 	assert_push_error("镜头到位")
 	story.dispose()
 	field.story = null
 	field.free()
+
+
+func test_story_technical_error_stops_without_scene_message() -> void:
+	var story: Story = _story(_provider([]))
+	story.take_effects()
+	var field: ErrorCaptureField = ErrorCaptureField.new()
+	field.story = story
+	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}, "follow": false}))
+	assert_push_error("移动角色不存在")
+	assert_false(field.input_cleared, "剧情错误不能以清除输入兜底")
+	assert_eq(field.message_count, 0, "技术错误不能进入游戏画面的消息栈")
+	story.dispose()
+	field.story = null
+	field.free()
+
+
+func test_story_autosave_error_does_not_show_scene_message() -> void:
+	var field: SaveFailureField = SaveFailureField.new()
+	field._store = RefCounted.new()
+	field._save_from_event({"mapId": 0})
+	assert_push_error("剧情自动存档失败")
+	assert_eq(field.note, "")
+	assert_eq(field.message_count, 0)
+	field.free()
+
+
+func test_unstable_autosave_does_not_write_live_progress() -> void:
+	var story: Story = _story(_provider([]))
+	var field: SaveFailureField = SaveFailureField.new()
+	field.story = story
+	field._store = RefCounted.new()
+	story.running = true
+	field._save_from_event()
+	assert_push_error("剧情自动存档没有稳定快照")
+	assert_eq(field.message_count, 0)
+	assert_false(field.input_cleared)
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_invalid_actor_camera_mode_stops_without_starting_motion() -> void:
+	for camera_fields: Dictionary in [{}, {"camera_mode": 3}]:
+		var story: Story = _story(_provider([]))
+		var field: ErrorCaptureField = ErrorCaptureField.new()
+		field.story = story
+		var actor: Dictionary = story._actor(0)
+		var effect: Dictionary = {"id": 123, "actor": actor, "follow": true}
+		effect.merge(camera_fields)
+		story._motions[123] = {"actor": actor}
+		assert_false(field._apply_move_effect(effect))
+		assert_push_error("演员跟随镜头模式缺失或无效")
+		assert_true(story._motions.has(123), "失败时保留剧情移动现场")
+		assert_true(field._motions.is_empty(), "无效模式不得启动场景移动")
+		assert_false(field.input_cleared)
+		field.story = null
+		field.free()
+		story.dispose()
+
+
+func test_failed_narration_and_mastery_keep_their_pages() -> void:
+	var story: Story = _story(_provider([]))
+	var field: ErrorCaptureField = ErrorCaptureField.new()
+	field.story = story
+	var caption: FinishedNarration = FinishedNarration.new()
+	var mastery_page: SelectedMastery = SelectedMastery.new()
+	field._narration_view = caption
+	field._mastery_view = mastery_page
+	field.narration = {"id": 123}
+	field.mastery = {"id": 124}
+	field._advance_narration()
+	assert_push_error("原叙事字幕结束未能完成")
+	field._complete_mastery()
+	assert_push_error("原流派选择结果未能写回")
+	assert_eq(int(field.narration.id), 123)
+	assert_eq(int(field.mastery.id), 124)
+	assert_false(caption.cleared)
+	assert_false(mastery_page.cleared)
+	assert_false(field.input_cleared)
+	field.story = null
+	field.free()
+	caption.free()
+	mastery_page.free()
+	story.dispose()
+
+
+func test_interrupted_waiting_motion_preserves_pending_state() -> void:
+	var story: Story = _story(_provider([]))
+	story._motions[123] = {"actor": {"id": 1}}
+	story._pending = {"id": 123, "kind": "motion"}
+	assert_false(story._events.cancel_move(123))
+	assert_push_error("剧情等待到达的演员移动被中断")
+	assert_true(story._motions.has(123))
+	assert_eq(int(story._pending.id), 123)
+	story.dispose()
+
+
+func test_motion_callback_errors_keep_the_failed_state() -> void:
+	for missing_story_motion: bool in [false, true]:
+		var story: Story = _story(_provider([]))
+		var field: ErrorCaptureField = ErrorCaptureField.new()
+		field.story = story
+		var actor: Dictionary = story._actor(0)
+		field._motions[123] = {"actor": actor, "kind": "story"}
+		if not missing_story_motion:
+			field._motions[123].actor = actor.duplicate()
+		field._on_actor_motion_position_changed(0, 123, Vector2.ZERO)
+		if missing_story_motion:
+			assert_push_error("位置更新没有对应的剧情移动")
+		else:
+			assert_push_error("位置更新引用了已替换的移动对象")
+		assert_true(field._motions.has(123))
+		assert_false(field.input_cleared)
+		field.story = null
+		field.free()
+		story.dispose()
+
+
+func test_blocked_story_motion_keeps_wait_and_field_motion() -> void:
+	var story: Story = _story(_provider([]))
+	var field: ErrorCaptureField = ErrorCaptureField.new()
+	field.story = story
+	var actor: Dictionary = story._actor(0)
+	story._motions[123] = {"actor": actor}
+	story._pending = {"id": 123, "kind": "motion"}
+	field._motions[123] = {"actor": actor, "kind": "story"}
+	field._on_actor_motion_blocked(0, 123)
+	assert_push_error("剧情演员移动被公共移动策略阻挡")
+	assert_true(field._motions.has(123))
+	assert_true(story._motions.has(123))
+	assert_eq(int(story._pending.id), 123)
+	field.story = null
+	field.free()
+	story.dispose()
 
 
 func test_field_camera_prioritizes_actor_and_supports_explicit_reset() -> void:
@@ -976,22 +1623,9 @@ func test_field_camera_prioritizes_actor_and_supports_explicit_reset() -> void:
 	assert_eq(camera.center, Vector2(488, 328), "事件角色优先于事件瓦片")
 	camera.update(dimensions, true, null, actor, hero, 0.05)
 	assert_eq(camera.actor_id, -1, "事件结束解除角色锁定")
-	camera.begin_pan(Vector2.ZERO, 8, Story.CameraMode.PAN_FAST)
 	camera.reset()
 	camera.update(Vector2(100, 100), true, null, {}, hero, 0.05)
 	assert_eq(camera.center, Vector2(50, 50), "显式重置后重新定位并清除旧镜头推进")
-	assert_true(camera.pan.is_empty())
-
-
-func test_field_camera_pan_completes_only_at_target() -> void:
-	var camera := FieldCamera.new()
-	camera.begin_pan(Vector2(14, 0), 42, Story.CameraMode.PAN_FAST)
-	camera.step_pan(Vector2(14, 0), 0.05)
-	assert_eq(camera.center, Vector2(7, 0))
-	assert_null(camera.take_completed_pan())
-	camera.step_pan(Vector2(14, 0), 0.05)
-	assert_eq(camera.take_completed_pan(), 42)
-	assert_null(camera.take_completed_pan(), "等待门只完成一次")
 
 
 func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
@@ -1040,27 +1674,30 @@ func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
 	field.free()
 
 
-func test_jump_and_save_captures_state_before_next_event() -> void:
-	var provider := _provider([_record(Story.Op.JUMP_AND_SAVE, [1, 0, 0, 0, 0])])
-	provider.events[1] = {"records": [_record(0),
-		_record(Story.Op.ADD_ITEM, [26000, 50, 0, 0, 0])]}
-	var story = _story(provider)
-	var saves: Array = story.take_effects().filter(func(effect: Dictionary) -> bool:
-		return effect.kind == "save")
-	assert_eq(saves.size(), 1)
-	assert_eq(int(saves[0].progress.eventId), 1)
-	assert_eq(int(saves[0].progress.cursor), 0)
-	assert_eq(int(saves[0].progress.parameter.moneyBalance), 0)
-	assert_eq(int(story.progress.parameter.moneyBalance), 50)
-	var field := BoxField.new()
-	var store := CaptureStore.new()
-	field.story = story
-	field._store = store
-	field._save_from_event(saves[0].progress)
-	assert_eq(int(store.progress.parameter.moneyBalance), 0)
-	field.story = null
-	field.free()
-	story.dispose()
+func test_story_choice_jumps_then_saves_selected_branch() -> void:
+	for index: int in [0, 1]:
+		var provider: FixtureProvider = _provider([_record(Story.Op.CHOOSE_AND_SAVE, [2, 3, 0, 0, 0])])
+		for target: int in [2, 3]:
+			provider.events[target] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
+		var story: Story = _story(provider)
+		story.progress.actors[0]["wild"] = {"spawn_index": 0}
+		var effects: Array = story.take_effects()
+		var choices: Array = effects.filter(func(effect: Dictionary) -> bool: return effect.kind == "story-choice")
+		assert_eq(choices.size(), 1)
+		assert_true(effects.filter(func(effect: Dictionary) -> bool: return effect.kind == "save").is_empty())
+		var choice_id: int = choices[0].id
+		assert_false(story.complete_story_choice(choice_id + 1, index))
+		assert_false(story.complete_story_choice(choice_id, 2))
+		assert_true(story.complete_story_choice(choice_id, index))
+		effects = story.take_effects()
+		var saves: Array = effects.filter(func(effect: Dictionary) -> bool: return effect.kind == "save")
+		assert_eq(saves.size(), 1)
+		assert_eq([story.progress.eventId, saves[0].progress.eventId, saves[0].progress.cursor],
+			[2 + index, 2 + index, 0])
+		assert_false(saves[0].progress.actors[0].has("wild"), "存档不包含临时野生状态")
+		assert_true(story.progress.actors[0].has("wild"), "保存快照不能修改现场")
+		assert_false(story.complete_story_choice(choice_id, index))
+		story.dispose()
 
 
 func test_box_drop_can_be_prepared_before_applying() -> void:
@@ -1162,7 +1799,7 @@ func test_event_battle_defeat() -> void:
 ## 胜利的「已打回来」标志同样读**后继事件**的触发器：原生 `EvtData.step_kind` 在战斗确认前
 ## 已经 INIT 到后继事件，7／8 才置位并继续战后剧情；其它触发器只回地图。
 func test_invalid_drop_tables_keep_event_battle_pending() -> void:
-	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
+	var story: RefCounted = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
 	var before: Dictionary = story.progress.duplicate(true)
 	var original: Resource = AssetCatalog.battle_drop_tables
 	AssetCatalog.battle_drop_tables = null
@@ -1170,12 +1807,9 @@ func test_invalid_drop_tables_keep_event_battle_pending() -> void:
 	assert_push_error("战斗掉落表未配置或类型无效")
 	assert_false(story.complete_battle(story._battle_effect))
 	assert_push_error("战斗掉落表未配置或类型无效")
-	var invalid := Settlement.new(story.combat, story.progress, story._gameplay())
+	var invalid: BattleSettlement = Settlement.create(story.combat, story.progress, story._gameplay())
 	assert_push_error("战斗掉落表未配置或类型无效")
-	assert_eq(story.apply_battle_settlement(invalid), {"error": invalid.configuration_error})
-	assert_push_error("战斗掉落表未配置或类型无效")
-	assert_eq(story.apply_battle_drops(invalid), {"error": invalid.configuration_error})
-	assert_push_error("战斗掉落表未配置或类型无效")
+	assert_null(invalid, "无效配置不会构造结算对象")
 	assert_eq(story.progress, before, "无效配置不写回战斗结果")
 	assert_eq(story._pending.get("kind"), "battle", "无效配置不释放剧情门")
 	AssetCatalog.battle_drop_tables = original
@@ -1185,7 +1819,7 @@ func test_battle_rewards_are_granted_when_result_window_opens() -> void:
 	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
 	for slot in range(3, 6):
 		story.combat.balls[slot].hp = 10
-	var settlement := Settlement.new(story.combat, story.progress, story._gameplay(),
+	var settlement: BattleSettlement = Settlement.create(story.combat, story.progress, story._gameplay(),
 		func(_limit: int) -> int: return 0, false, func(_species: int) -> int: return 1000)
 	var field := SettlementField.new()
 	field.story = story
@@ -1331,7 +1965,7 @@ func test_event_monsters_join_the_party() -> void:
 	provider.events[1] = {"records": []}
 	var before: Dictionary = story.progress.duplicate(true)
 	assert_false(story._battle._start_battle(9))
-	assert_push_error("原事件记录缺失")
+	assert_push_error("剧情事件缺少触发条件或动作")
 	assert_eq(story.progress, before, "后继事件损坏时不改存档")
 	assert_true(story.combat == null and story._pending.is_empty(),
 		"后继事件损坏时不建立战斗或等待门")
@@ -1370,6 +2004,72 @@ func test_event_monster_evicts_first_when_party_full() -> void:
 	})
 	var story = _story(provider)
 	assert_eq(story.progress.get("partyOrder", []), [1, 2, 3], "满队后建球：踢掉 0 号、新的补队尾")
+
+
+func test_event_monster_full_bag_warns_and_continues() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var state: Dictionary = Story.initial_progress(0, 2)
+	state.monsterCapacity = 1
+	state.monsters = [{"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "experience": 0}]
+	state.partyOrder = [0]
+	var rolls: Array = []
+	var story: Story = Story.new(provider, state, StoryBattle, func(limit: int) -> int:
+		rolls.append(limit)
+		return 0)
+	story.notice_sink = Callable(story, "_emit")
+	story.initialize()
+	story.take_effects()
+	rolls.clear()
+	var before: Dictionary = story.progress.duplicate(true)
+	assert_true(story.trigger_interaction(7))
+	assert_push_warning("剧情赠送精灵失败：怪物背包已满（物种 49）")
+	assert_eq(story.progress.monsters, before.monsters, "满包不能改变精灵")
+	assert_eq(story.progress.partyOrder, before.partyOrder, "满包不能改变队伍")
+	assert_eq(rolls, [7], "入包失败前仍构造个体并抽取性格")
+	assert_eq(story._pending.kind, "timeline", "满包后继续执行后续等待")
+	assert_false(story.take_effects().any(func(effect: Dictionary) -> bool:
+		return effect.kind == "monster-obtained"), "失败不发送获得提示")
+	story.dispose()
+
+
+func test_event_monster_missing_resource_blocks_even_when_bag_full() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_MONSTER, [32000, 10, 0, -1, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var state: Dictionary = Story.initial_progress(0, 2)
+	state.monsterCapacity = 1
+	state.monsters = [{"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+		"nickname": 0, "experience": 0}]
+	state.partyOrder = [0]
+	var story: Story = _story(provider, state)
+	assert_true(story.trigger_interaction(7))
+	assert_push_error("缺少原物种 32000")
+	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+	assert_eq(story.progress.cursor, 1, "资源缺失不能按满包处理并继续")
+	assert_true(story._pending.is_empty())
+	story.dispose()
+
+
+func test_event_monster_invalid_capacity_blocks() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.progress.monsterCapacity = 0
+	assert_true(story.trigger_interaction(7))
+	assert_push_error("存档缺少合法的 monsterCapacity：0")
+	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+	assert_eq(story.progress.cursor, 1, "损坏的容量不能按普通满包处理")
+	story.dispose()
 
 
 ## 旧版本允许教程中存档，会留下「临时精灵在包里、出战队伍为空」的档；读档时按
@@ -1581,6 +2281,25 @@ func test_map_effect_tiers() -> void:
 		"未确认的地图滤镜值按原生静默：不再 _block，也不切任何滤镜")
 
 
+func test_map_filter_clears_previous_map_effect() -> void:
+	var story: Story = _story(_provider([
+		_record(Story.Op.SCREEN_EFFECT,
+			[Story.ScreenEffect.MAP_EFFECT, 0, MapEffectCatalog.BLACKOUT_PARAMETER, 0, 0]),
+		_record(Story.Op.MAP_FILTER, [Story.MapFilter.GRAY, 0, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]))
+	var tiers: Array = []
+	var modes: Array = []
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "map-effect":
+			tiers.append(int(effect.tier))
+		elif effect.kind == "map-filter":
+			modes.append(int(effect.mode))
+	assert_eq(tiers, [MapEffectCatalog.Kind.BLACK, MapEffectCatalog.Kind.BLANK],
+		"设置滤镜时释放先前的全屏地图特效")
+	assert_eq(modes, [Story.MapFilter.GRAY])
+	story.dispose()
+
+
 ## 事件镜头（`Evt_camSET`／`wiki\event\event-camera.md`）：`p[1]` 是 `Map_posFOCUS`
 ## 的模式号而不是帧数——0／1 立即放行，2 起停在等待里，直到 field 侧收敛后 `complete_camera`。
 func test_event_camera_modes() -> void:
@@ -1615,6 +2334,11 @@ func test_event_camera_modes() -> void:
 		"模式 2：停在镜头等待，时间推进也不放行，后续指令仍未执行")
 	assert_true(pan.complete_camera(pan_id) and pan.progress["quest"] == 9,
 		"收敛到位后 complete_camera 放行并继续执行后续指令")
+	assert_false(pan._instructions._op_camera([1807, Story.CameraMode.HALF_CONVERGE, 0, 0, 0]))
+	assert_push_error("剧情定点镜头模式")
+	instant.dispose()
+	follow.dispose()
+	pan.dispose()
 
 
 ## 造一场「已打完」的事件战：战斗事件自己的触发器是 RECT（用不存在的地图号停在门口），
@@ -1630,6 +2354,7 @@ func _battle_story(result: String, trigger: int) -> RefCounted:
 		map_id = 99
 	var params: Array = [map_id, 0, 0, 0, 0]
 	provider.events[1] = {"records": [_record(trigger, params), _record(21, [12, 0, 0, 0, 0])]}
+	provider.events[2] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	var members: Array = []
 	for _index in range(3):
@@ -1666,23 +2391,47 @@ func test_chain_end_without_successor() -> void:
 	assert_true(not story.running and story._pending.is_empty() and
 		story.progress["eventId"] == 1 and story._step_index_idle,
 		"后继事件不存在时安静结束：不落边界、无待办效果、事件号前进到不存在的 1")
+	assert_eq(int(story.progress["quest"]), -1, "事件链结束时清除当前任务")
+	assert_true(Story.validate_progress(story.progress, 0), "结束状态可以保存")
+	var resources: WorldResources = WorldResources.new()
+	assert_eq(resources.quest_label(story.progress.quest), "", "无任务时不加载任务文本")
+	var invalid_quest: Dictionary = story.progress.duplicate(true)
+	invalid_quest.quest = -2
+	assert_false(Story.validate_progress(invalid_quest, 0))
+	invalid_quest.quest = -1.0
+	assert_false(Story.validate_progress(invalid_quest, 0))
 	assert_true(not story.trigger_interaction(0), "安静结束后不再轮询触发器（原生 step_index = -1）")
 	story.pump()
 	assert_true(story.progress["eventId"] == 1,
 		"pump 不再重试加载缺失事件")
 
 	var jumping := FixtureProvider.new()
-	jumping.events[0] = {"records": [_record(Story.Trigger.ALWAYS),
+	jumping.events[0] = {"records": [_record(Story.Trigger.ALWAYS), _record(Story.Op.SET_QUEST, [3, 0, 0, 0, 0]),
 		_record(Story.Op.JUMP, [99, 0, 0, 0, 0])]}
 	var jump_story = _story(jumping)
 	assert_true(jump_story._step_index_idle and
 		jump_story.progress["eventId"] == 99,
 		"跳转目标不存在时同样安静结束（跳转分支也是 Evt_stdINIT）")
+	assert_eq(int(jump_story.progress["quest"]), -1, "跳转到不存在的事件也清除当前任务")
 
 	var continued = _story(_provider([_record(21, [3, 0, 0, 0, 0])]))
 	assert_true(not continued._step_index_idle and
 		continued.progress["eventId"] == 1 and continued.progress["cursor"] == 0,
 		"存在的后继事件照原样继续（event 1 的触发器 1 在等地图号 99）")
+	assert_eq(int(continued.progress["quest"]), 3, "存在后继事件时保留当前任务")
+	continued.quest_progress = 7
+	continued._mark_step_idle(99)
+	assert_eq(continued.quest_progress, 7, "仅清除任务号，不重置计数")
+	var saved: Dictionary = Story.initial_progress(0, 2)
+	saved.eventId = 99
+	saved.quest = 3
+	var loaded: Story = _story(FixtureProvider.new(), saved)
+	assert_true(loaded._step_index_idle)
+	assert_eq(int(loaded.progress["quest"]), -1, "载入已结束的事件链时也清除当前任务")
+	story.dispose()
+	jump_story.dispose()
+	continued.dispose()
+	loaded.dispose()
 
 
 ## opcode 16 的放行条件照 `Evt_stdPROC` case 0x10：所有活动对象的 `animation_id` 都为 0
@@ -1726,6 +2475,7 @@ func test_starter_select() -> void:
 	]})
 	provider.events[0] = {"records": [_record(Story.Op.NONE),
 		_record(Story.Op.MASTERY_SELECT), _record(Story.Op.SET_QUEST, [17, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	var first := _mastery_effect(story)
 	assert_eq([first.get("species"), int(first.get("stage"))],
@@ -1883,6 +2633,8 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	for effect: Dictionary in story.take_effects():
 		if effect.kind in ["move", "move-cancel", "move-camera"]:
 			moves.append(effect)
+	assert_eq(int(moves[0].camera_mode), Story.CameraMode.PAN_FAST,
+		"被同批移动覆盖时保留镜头模式")
 	story._effects = moves
 	assert_true(field._drain_effects())
 	assert_eq(field._camera.actor_id, 2, "旧移动的镜头跟随仍按原顺序生效")
@@ -2027,6 +2779,30 @@ func test_manual_walk_and_run_use_scene_speeds() -> void:
 	assert_almost_eq(walk, 120.0, 5.0)
 	assert_almost_eq(run, 160.0, 5.0)
 	Engine.max_fps = previous_fps
+
+
+func test_interaction_preserves_scripted_npc_pose_and_direction() -> void:
+	var field := _actor_timing_scene(9999, 148, Vector2i(8, 9))
+	var hero := field.story._actor(0)
+	var npc := field.story._actor(46)
+	hero.lastDirection = FieldAction.Facing.RIGHT
+	npc.action = 104
+	npc.direction = FieldAction.Facing.UP | FieldAction.Facing.RIGHT
+	npc.lastDirection = FieldAction.Facing.UP
+	npc.animationEndMode = Story.AnimationEndMode.HOLD_LAST_FRAME
+	var pose := npc.duplicate(true)
+	for _interaction in range(3):
+		assert_true(field.interact_npc())
+		assert_true(field.dialogue.get("ordinary", false))
+		field.dialogue = {}
+	assert_eq(npc.action, pose.action, "特殊姿态不能因交互变成站立")
+	assert_eq(npc.direction, pose.direction, "特殊姿态不能强制转向玩家")
+	assert_eq(npc.get("animationEndMode"), pose.animationEndMode, "保留剧情动作的结束方式")
+	npc.action = FieldActorState.Action.IDLE
+	field._prepare_npc_interaction(npc, hero)
+	assert_eq(npc.lastDirection, FieldAction.Facing.LEFT, "剧情回待机后恢复普通交互朝向")
+	field.queue_free()
+	await get_tree().process_frame
 
 
 func test_interaction_stops_wandering_npc_and_faces_hero() -> void:
@@ -2491,6 +3267,80 @@ func test_manual_speed_recovers_after_slow_story_motion() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_clear_and_reload_cancel_removed_actor_motions() -> void:
+	var provider: FixtureProvider = _provider([])
+	provider.maps[0].info.npcs = [{"resource_id": 2, "tile_x": 10, "tile_y": 5}]
+	var story: Story = _story(provider)
+	story.take_effects()
+	story._instructions._op_move_actor([0, 205, 0, 0, 0])
+	story._instructions._op_move_actor([2, 1205, 0, 0, 0])
+	var hero_id: int = -1
+	var npc_id: int = -1
+	for motion_id: int in story._motions:
+		if int(story._motions[motion_id].actor.id) == 0:
+			hero_id = motion_id
+		else:
+			npc_id = motion_id
+	assert_true(story._instructions._op_clear_actors([]))
+	assert_true(story._motions.has(hero_id), "清场保留主角的移动")
+	assert_false(story._motions.has(npc_id), "清场取消尚未投递的 NPC 移动")
+	assert_false(story.take_effects().any(
+		func(effect: Dictionary) -> bool: return effect.kind == "move" and effect.id == npc_id))
+	assert_true(story._instructions._op_reload_map([]))
+	story.take_effects()
+	story._instructions._op_move_actor([2, 1205, 0, 0, 0])
+	var moving_npc_id: int = -1
+	for motion_id: int in story._motions:
+		if int(story._motions[motion_id].actor.id) == 2:
+			moving_npc_id = motion_id
+	var field: FieldRuntime = FieldRuntime.new()
+	field.story = story
+	var actors: FieldActors = _attach_motion_actors(field, [2])
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "move":
+			assert_true(field._apply_move_effect(effect))
+	assert_true(story._instructions._op_reload_map([]))
+	assert_true(story._motions.has(hero_id), "重建 NPC 不影响主角移动")
+	assert_false(story._motions.has(moving_npc_id), "重建前取消已投递的旧 NPC 移动")
+	var effects: Array = story.take_effects()
+	assert_true(effects.any(
+		func(effect: Dictionary) -> bool:
+			return effect.kind == "move-cancel" and effect.motion_id == moving_npc_id))
+	for effect: Dictionary in effects:
+		if effect.kind == "move-cancel":
+			field._cancel_field_motion(int(effect.motion_id))
+	assert_true(field._motions.is_empty(), "表现层也停止已销毁演员的移动")
+	assert_false(story.complete_effect(moving_npc_id), "旧回调不能修改重建后的演员")
+	actors.clear()
+	field.story = null
+	field.free()
+	story.dispose()
+
+
+func test_scripted_reposition_does_not_commit_cancelled_motion() -> void:
+	var story: Story = _story(_provider([]))
+	story.take_effects()
+	story._instructions._op_place_actor([2, 1005, 0, 0, 0])
+	story.take_effects()
+	story._instructions._op_move_actor([2, 1205, 0, 0, 0])
+	var effect: Dictionary = story.take_effects().filter(
+		func(entry: Dictionary) -> bool: return entry.kind == "move")[0]
+	var field: FieldRuntime = FieldRuntime.new()
+	field.story = story
+	var actors: FieldActors = _attach_motion_actors(field, [2])
+	assert_true(field._apply_move_effect(effect))
+	var group: FieldActor = actors._actor_view(2)["group"]
+	group.position += Vector2(2, 0)
+	assert_true(story._instructions._op_place_actor([2, 2005, 0, 0, 0]))
+	field._cancel_field_motion(int(effect.id), false)
+	assert_true(field._motions.is_empty())
+	assert_eq(float(story._actor(2).x), 20.0, "摆位不能被旧移动的最终坐标覆盖")
+	actors.clear()
+	field.story = null
+	field.free()
+	story.dispose()
+
+
 func test_removing_actor_cancels_only_its_movement() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.PLACE_ACTOR, [2, 1005, 0, 0, 0]),
@@ -2532,11 +3382,11 @@ func test_active_movement_with_missing_actor_reports_error() -> void:
 	var field := FieldRuntime.new()
 	field.story = story
 	story._motions[123] = {"actor": {"id": 99}}
-	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}}))
-	assert_push_error("原场景效果失败：移动角色不存在")
-	assert_push_error("原场景效果失败：移动角色不存在。")
-	assert_false(field._apply_move_effect({"id": 124, "actor": {"id": 99}}))
-	assert_push_error("原场景效果失败：移动角色不存在。")
+	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}, "follow": false}))
+	assert_push_error("移动角色不存在")
+	assert_true(story._motions.has(123))
+	assert_false(field._apply_move_effect({"id": 124, "actor": {"id": 99}, "follow": false}))
+	assert_push_error("移动角色不存在")
 	field.story = null
 	field.free()
 	story.dispose()
@@ -2648,7 +3498,7 @@ func test_nonblocking_actor_motions_run_concurrently_with_script_waits() -> void
 	assert_eq(Vector2(direct.x, direct.y), direct_start, "明确直接删除不添加走向主角")
 
 
-## evt0021/map17 #26 移动、#27 等待、#28 删除；等待仅由显式到达依赖阻塞。
+## 移动与后续等待并行，删除由等待完成而非额外到达门触发。
 func test_map17_bella_exit_motion_waits_before_removal() -> void:
 	var field := _actor_timing_scene(21, 17, Vector2i(1, 29))
 	var reached_dialogue: bool = await _actor_timing_dialogue(field, 25)
@@ -2658,7 +3508,8 @@ func test_map17_bella_exit_motion_waits_before_removal() -> void:
 	var start_x := float(bella.x)
 	assert_almost_eq(start_x, 8.0, 0.001, "退场移动从原站位开始")
 	_actor_timing_close_dialogue(field, 25)
-	assert_eq(field.story._pending.get("kind", ""), "motion")
+	assert_eq(field.story._pending.get("kind", ""), "timeline")
+	assert_eq(int(field.story.progress.cursor), 27, "移动后立即进入原有等待记录")
 	assert_false(bella.is_empty(), "移动到达前演员仍在对象池中")
 	assert_true(float(bella.x) <= start_x and float(bella.x) >= 7.0,
 		"演员从原起点连续进入目标，而不是瞬移到终点")
@@ -2670,8 +3521,8 @@ func test_map17_bella_exit_motion_waits_before_removal() -> void:
 		if field.story._actor(3).is_empty():
 			break
 	assert_true(moved, "通用演员场景动画从起点推进到终点")
-	assert_almost_eq(float(bella.x), 7.0, 0.001, "按原脚本目标完成移动")
-	assert_true(field.story._actor(3).is_empty(), "移动与场景等待结束后才执行原删除记录")
+	assert_true(field.story._actor(3).is_empty(), "等待结束后执行原删除记录")
+	assert_true(field.story.trace.has("evt21#28:%d" % Story.Op.REMOVE_ACTOR))
 
 
 ## evt0001/map42 的首记录是区域(2,18)-(5,19)；事件轮先检查区域，再推进当轮行走。
@@ -2682,10 +3533,10 @@ func test_walk_trigger_checks_before_object_update() -> void:
 	var entered_region := false
 	for _frame in range(60):
 		await _advance_scene_tick(field)
-		if int(field.story.progress.player.y) >= 18:
+		if float(field.story._actor(0).y) + 0.5 >= 18.0:
 			entered_region = true
 			break
-	assert_true(entered_region, "主角应通过共享移动进入真实地图触发区域")
+	assert_true(entered_region, "主角脚点应通过共享移动进入真实地图触发区域")
 	assert_eq(int(field.story.progress.cursor), 0,
 		"进入触发区域后，条件要等下一事件轮次检查")
 	await _advance_scene_tick(field)
@@ -2693,93 +3544,26 @@ func test_walk_trigger_checks_before_object_update() -> void:
 	assert_true(not field.story._pending.is_empty())
 
 
-func test_event21_bella_entry_and_exit_use_shared_actor_motion() -> void:
+func test_event21_placement_is_immediate_and_preserves_next_wait() -> void:
 	var field := _actor_timing_scene(21, 17, Vector2i(1, 29))
-	var waiting_for_entry := false
-	for frame in range(120):
+	var placement_reached: bool = false
+	for _frame: int in range(240):
 		await _advance_scene_tick(field)
-		if int(field.story.progress.cursor) == 13:
-			waiting_for_entry = true
+		if int(field.story.progress.cursor) == 15:
+			placement_reached = true
 			break
-	assert_true(waiting_for_entry, "真实地图事件须进入主角移动后的 16 帧等待")
-	if not waiting_for_entry:
+	assert_true(placement_reached, "直接摆位后必须进入独立等待")
+	if not placement_reached:
 		return
-	assert_true(field.story._actor(3).is_empty(), "主角到达来源格前贝拉尚未放置")
-	for _frame in range(90):
-		await _advance_scene_tick(field)
-		if not _actor_has_story_motion(field, 0):
-			break
-	assert_almost_eq(float(field.story._actor(0).x), 6.0, 0.001)
-	var bella: Dictionary = {}
-	var entry_moved := false
-	var entry_start_x := -1.0
-	var entry_previous := -1.0
-	var entry_backstep := 0.0
-	for _frame in range(120):
-		await _advance_scene_tick(field)
-		bella = field.story._actor(3)
-		if bella.is_empty():
-			continue
-		if entry_start_x < 0.0:
-			entry_start_x = float(bella.x)
-		if entry_previous >= 0.0:
-			entry_backstep = maxf(entry_backstep, (entry_previous - float(bella.x)) * 16.0)
-		entry_previous = float(bella.x)
-		if float(bella.x) > 6.0 and float(bella.x) < 8.0:
-			entry_moved = true
-		if float(bella.x) >= 8.0:
-			break
+	var bella: Dictionary = field.story._actor(3)
 	assert_false(bella.is_empty())
 	if bella.is_empty():
 		return
-	assert_true(entry_start_x >= 6.0 and entry_start_x < 8.0,
-		"贝拉从主角当前位置开始，不直接闪现至终点")
-	assert_almost_eq(float(bella.y), 29.0, 0.001)
-	assert_true(entry_moved, "贝拉由公共移动从主角位置移向摆位终点")
-	assert_lte(entry_backstep, 0.01, "真实演出到达时不能出现向后闪跳")
-	print("EVENT21 rendered_entry_backstep_px=%.4f" % entry_backstep)
-	assert_almost_eq(float(bella.x), 8.0, 0.001)
-	for frame in range(5):
-		await _advance_scene_tick(field)
-	var dialogue_open := false
-	for frame in range(120):
-		if int(field.story.progress.cursor) == 20 and not field.dialogue.is_empty():
-			dialogue_open = true
-			break
-		if not field.dialogue.is_empty():
-			field.confirm_dialogue()
-		await _advance_scene_tick(field)
-	assert_true(dialogue_open, "事件应到达贝拉静止的第一段对白")
-	if dialogue_open:
-		await _assert_bella_walk(field, bella)
-
-
-func _assert_bella_walk(field: FieldRuntime, bella: Dictionary) -> void:
-	var stationary := Vector2(float(bella.x), float(bella.y))
-	for frame in range(20):
-		await _advance_scene_tick(field)
-	assert_eq(Vector2(float(bella.x), float(bella.y)), stationary)
-	var scene_walk := false
-	for frame in range(240):
-		if not field.dialogue.is_empty():
-			field.confirm_dialogue()
-		await _advance_scene_tick(field)
-		if field.story._pending.get("kind", "") == "motion":
-			scene_walk = true
-			break
-	assert_true(scene_walk, "对白结束后事件等待公共演员移动")
-	if not scene_walk:
-		return
-	var moved := false
-	for frame in range(60):
-		await _advance_scene_tick(field)
-		if not field.story._actor(3).is_empty() and float(bella.x) < stationary.x:
-			moved = true
-		if field.story._actor(3).is_empty():
-			break
-	assert_true(moved, "贝拉由公共演员场景动画移动，不是脚本按 delta 插值")
-	assert_almost_eq(float(bella.x), 7.0, 0.001)
-	assert_true(field.story._actor(3).is_empty(), "原事件删除记录在移动完成后执行")
+	assert_eq(Vector2(float(bella.x), float(bella.y)), Vector2(8, 29),
+		"演员直接放置到记录指定的位置")
+	assert_false(_actor_has_story_motion(field, 3), "摆位不能变成移动")
+	assert_eq(field.story._pending.get("kind", ""), "timeline")
+	assert_true(field.story.trace.has("evt21#14:%d" % Story.Op.PLACE_ACTOR))
 
 
 ## `Evt_stdPROC` case 0xA（`:264-274`）与 `Object_procNEXT`：`p[2]` 原样写进
@@ -2796,6 +3580,7 @@ func test_actor_animation_plays_once() -> void:
 		_record(Story.Op.WAIT, [6, 0, 0, 0, 0]),
 		_record(Story.Op.ACTOR_ANIMATION, [6, 0, Story.AnimationEndMode.RESTART, 0, 0]),
 		_record(21, [4, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	var clown: Dictionary = story._actor(6)
 	assert_eq([int(clown.get("action", -1)), int(clown.get("animationEndMode", -1)),
@@ -2825,6 +3610,7 @@ func test_event33_clown_ambush_plays_once() -> void:
 		_record(Story.Op.WAIT, [3, 0, 0, 0, 0]),
 		_record(Story.Op.PLACE_ACTOR, [6, 0, 1, 0, 0]),
 		_record(21, [4, 0, 0, 0, 0])]}
+	provider.events[1] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 	var story = _story(provider)
 	var clown: Dictionary = story._actor(6)
 	assert_eq([int(clown.get("action", -1)), int(clown.get("animationEndMode", -1)),
@@ -2949,15 +3735,85 @@ func test_remove_item_clamps_instead_of_blocking() -> void:
 	assert_true(not story.progress["inventory"].has("3000"), "整格清零")
 	assert_true(story._delete_inventory_item(3000, 1), "袋里根本没有这一项也是空操作")
 
-## 扣除量以事件记录里的数量为准（case 0x12 的第二个参数就是数量）：多扣不会超扣，
-## 手里还有剩余时只扣记录要求的那些。
-func test_remove_item_opcode_deducts_the_recorded_quantity() -> void:
+
+func test_event_item_full_bag_warns_and_continues() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_ITEM, [3000, 1, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.progress.itemCapacity[2] = 0
+	story.take_effects()
+	assert_true(story.trigger_interaction(7))
+	assert_push_warning("原物品包已满（分类 2）")
+	assert_true(story.progress.inventory.is_empty(), "背包已满不能发放物品")
+	assert_eq(story._pending.kind, "timeline", "背包已满后继续下一条等待")
+	assert_false(story.take_effects().any(func(effect: Dictionary) -> bool:
+		return effect.kind == "item-obtained"), "失败不发送获得提示")
+	assert_false(story._add_inventory_item(3000, 1), "普通调用仍须返回未入包")
+	assert_push_warning("原物品包已满（分类 2）")
+	story.dispose()
+
+
+func test_event_item_invalid_capacity_blocks() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_ITEM, [3000, 1, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.progress.itemCapacity = []
+	assert_true(story.trigger_interaction(7))
+	assert_push_error("存档缺少合法的 itemCapacity[6]：[]")
+	assert_push_error("存档道具包容量无效")
+	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+	assert_eq(story.progress.cursor, 1, "损坏的容量不能按普通满包处理")
+	story.dispose()
+
+
+func test_event_item_quantity_limit_distinguishes_full_and_invalid() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
+	var story: Story = _story(provider)
+	story.progress.inventory["3000"] = 65535
+	assert_false(story._add_inventory_item(3000, 1))
+	assert_push_warning("原物品数量超出可保存范围")
+	story.progress.inventory["3000"] = 65536
+	assert_false(story._add_inventory_item(3000, 1))
+	assert_push_error("原物品已有数量超出可保存范围")
+	story.dispose()
+
+
+func test_event_item_missing_resource_blocks_even_when_bag_full() -> void:
+	var provider: FixtureProvider = FixtureProvider.new()
+	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
+	provider.events[0] = {"records": [
+		_record(Story.Trigger.INTERACT_LATCH, [7, 0, 0, 0, 0]),
+		_record(Story.Op.ADD_ITEM, [3001, 1, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	var story: Story = _story(provider)
+	story.progress.itemCapacity[2] = 0
+	assert_true(story.trigger_interaction(7))
+	assert_push_error("原物品目录缺少 3:1")
+	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+	assert_eq(story.progress.cursor, 1, "资源缺失不能按普通满包处理")
+	story.dispose()
+
+
+func test_remove_item_opcode_uses_fixed_removal_limit() -> void:
 	var provider := _provider([])
 	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
 	var story = _story(provider)
 	story.progress["inventory"] = {"3000": 4}
 	assert_true(story._instruction(Story.Op.REMOVE_ITEM, [3000, 2]), "指令照常成功")
-	assert_eq(int(story.progress["inventory"]["3000"]), 2, "只扣记录里的 2 个")
+	assert_false(story.progress["inventory"].has("3000"), "剧情交付不限于记录里的数量")
+	story.progress["inventory"] = {"3000": 65537}
+	assert_true(story._instruction(Story.Op.REMOVE_ITEM, [3000, 0]))
+	assert_eq(int(story.progress["inventory"]["3000"]), 1, "固定扣除上限不能误当成无限")
+	story.dispose()
 
 
 ## 取本次产生的曲目请求（效果 `music` 的 `track` 就是音频资源号）。

@@ -74,7 +74,8 @@ class FixtureWorld extends RefCounted:
 
 	func load_event(id: int) -> Dictionary:
 		if has_event(id):
-			return {"records": [{"opcode": 0, "params": [0, 0, 0, 0, 0]}]}
+			return {"trigger": {"kind": "ALWAYS", "arguments": [0, 0, 0, 0, 0]},
+				"actions": [], "preserved_data": ""}
 		return {}
 
 	func has_event(id: int) -> bool:

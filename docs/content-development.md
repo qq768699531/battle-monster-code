@@ -152,18 +152,16 @@
 ## 新增剧情事件
 
 1. 在 `content/events/` 或其子目录新增 `*.event.tres`，使用
-   `engine/data/event_scripts/event_scripts.gd`，在 `scripts` 字典中填写唯一整数事件号及
-   QST 载荷；参考 `content/events/event_0004.event.tres`。每条载荷的 `schema` 为
-   `battlemonster.qst.v1`，`records` 非空，每条记录包含整数 `opcode` 和恰好五个
-   有符号 16 位范围内的整数参数。原有记录大部分仍在 `event_scripts.tres`。
+   `engine/data/event_scripts/event_scripts.gd`，在 `scripts` 字典中填写唯一整数事件号。
+   每个事件包含 `trigger`、有序 `actions` 和 `preserved_data`；每个触发条件或动作
+   都有语义名称 `kind` 和五个整数 `arguments`。参考 `event_scripts.tres`。
    加载器递归合并分片，重复事件号或无效分片会让世界初始化失败，不按文件顺序覆盖。
-2. 第一条记录是触发条件，后续记录才是指令：例如触发 1 是进入指定地图，4 是与指定
-   NPC 交互，5 是区域，7／8 是战斗返回，9 是等级。完整枚举和参数见
-   `story_defs.gd`、`story_events.gd` 和 `story_instructions.gd`；同一数字在首记录
-   和后续记录中可能有不同含义。每条指令的参数以对应 `_op_*` 注释为准。
+2. 触发条件和动作使用独立的名称空间，例如 `MAP`、`INTERACT_LATCH` 或 `RECT`
+   是触发条件，`DIALOGUE`、`MOVE_ACTOR` 和 `WAIT` 是动作。定义与参数语义分别见
+   `story_defs.gd`、`story_events.gd` 和 `story_instructions.gd`。
 3. 将事件接入现有事件链：正常执行结束后转到当前事件号加 1；`Op.JUMP` 使用参数 0
    指定目标事件。后继不存在时链停止，事件不是因为文件存在就自动触发。
-   需要与 NPC 对话触发时，首记录的触发 4 参数 0 必须匹配 NPC 记录号。
+   需要与 NPC 对话触发时，`INTERACT_LATCH` 的第一个参数必须匹配 NPC 记录号。
 4. 使用 `Op.DIALOGUE` 时，当前事件号对应 `evt/evtNNNN.cht`，参数 0 选择对白组。
    在事件目录创建 `*.text.tres`，以该来源和 `evt/evtNNNN.cht:组号/记录号` 翻译键
    填写对白。事件任务标题及任务记录分别查看
@@ -172,8 +170,8 @@
    直接发奖、写档或切换场景。若确需新指令，先在 `story_defs.gd` 定义协议，再在
    `story_instructions.gd` 实现并覆盖测试；不要将内容分支散入页面。
 
-原版 `event_scripts.tres` 若从外部重新生成，须同步保留已迁到分片的事件并移除生成表中
-对应条目，否则会被重复编号检查拒绝。场景传入独立 `EventScripts` 时会整体替换默认表；
+事件总表包含现有剧情事件；新增分片不得使用总表中已有的编号，否则会被重复编号检查
+拒绝。场景传入独立 `EventScripts` 时会整体替换默认表；
 如需分片，须在该资源自身配置目录。
 
 ## NPC 和剧情文本分片

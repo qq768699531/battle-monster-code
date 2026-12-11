@@ -15,6 +15,16 @@ const ScenePaths = preload("res://content/resource_catalog/animation_scene_paths
 const Catalog = preload("res://engine/data/monster_content/monster_content_catalog.gd")
 
 
+func test_invalid_action_reports_without_clearing_current_animation() -> void:
+	var view: MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.tscn").instantiate() as MonsterAnimation
+	add_child_autofree(view)
+	assert_true(view.present(IDENTITY, 0))
+	assert_false(view.present(IDENTITY, 9999))
+	assert_push_error("Monster scene has no nonempty action 9999: " + IDENTITY)
+	assert_eq(view.playback_state().action, 0)
+	assert_gt(view.frame_count(0), 0)
+
+
 func test_animation_paths_and_awakened_fallback() -> void:
 	assert_eq(MonsterAnimation.scene_path("obj/f_emoticon"),
 		"res://game/field/actors/f_emoticon/f_emoticon.tscn", "别名映射不变")
@@ -73,7 +83,7 @@ func test_manifest_content_supplies_the_monster_scene() -> void:
 	add_child_autofree(view)
 	for identity: String in ["mon1/m_f_321", "mon2/m_b_321_1", "mon2/m_b_321_2"]:
 		ScenePaths._scene_paths.erase(identity)
-		assert_true(view.present(identity, 0), view.last_error)
+		assert_true(view.present(identity, 0), identity)
 		assert_gt(view.frame_count(0), 0)
 		assert_gt(view.visible_sprites().size(), 1, identity)
 		view.set_grayscale(true)
@@ -126,7 +136,7 @@ func test_semantic_monster_clips_work_for_idle_damage_and_follow() -> void:
 		if identity.begins_with("mon1/"):
 			actions = [0, 1, 2]
 		for action: int in actions:
-			assert_true(view.present(identity, action), view.last_error)
+			assert_true(view.present(identity, action), identity)
 			assert_gt(view.frame_count(action), 0)
 			assert_gt(view.bounds().size.x, 0.0, "语义片段没有预计算边界时使用当前精灵图层")
 		if identity == "mon1/m_f_1321":

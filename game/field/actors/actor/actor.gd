@@ -409,11 +409,12 @@ func _stop_motion() -> void:
 	_manual_was_pushing = false
 
 
-func cancel_motion(effect_id: int) -> bool:
+func cancel_motion(effect_id: int, commit_position: bool = true) -> bool:
 	if _motion_effect_id != effect_id:
 		return false
 	_stop_motion()
-	_commit_position(effect_id)
+	if commit_position:
+		_commit_position(effect_id)
 	if _motion_effect_id != effect_id:
 		return true
 	_motion_effect_id = -1

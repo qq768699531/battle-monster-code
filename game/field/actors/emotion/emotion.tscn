@@ -84,7 +84,9 @@ visible = false
 visible = false
 
 
-[node name="NamePlate" parent="." instance=ExtResource("name_plate")]
+[node name="NameGate" type="Node2D" parent="."]
+
+[node name="NamePlate" parent="NameGate" instance=ExtResource("name_plate")]
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 callback_mode_process = 2
 libraries = {

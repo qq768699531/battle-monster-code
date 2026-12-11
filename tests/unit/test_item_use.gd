@@ -9,6 +9,12 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
+
+
+func _evaluate_change(change: RefCounted, proposed: Dictionary, operation: Dictionary) -> Dictionary:
+	var candidate: Dictionary = {}
+	assert_eq(change.evaluate(proposed, operation, candidate), OK)
+	return candidate
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 
@@ -101,7 +107,7 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 			menu.press("Enter")
 		menu.press("Enter")
 		var replay := MenuProgressChange.new(before, catalog)
-		assert_eq(replay.evaluate(menu.story_progress, menu.take_progress_operation()),
+		assert_eq(_evaluate_change(replay, menu.story_progress, menu.take_progress_operation()),
 			menu.story_progress, "丢弃变更可被宿主回放")
 		assert_false(menu.story_progress.inventory.has(str(item_id)), "确认后扣除所选数量")
 		await wait_seconds(0.5)
@@ -262,14 +268,14 @@ func test_level_supplements_catalog_and_replay() -> void:
 	assert_eq([live.parameter.level, live.parameter.development.experience,
 		live.parameter.development.points],
 		[6, 0, hero_before.parameter.development.points + 3], "补足升级经验并获得成长点")
-	assert_eq(MenuProgressChange.new(hero_before, catalog).evaluate(live,
+	assert_eq(_evaluate_change(MenuProgressChange.new(hero_before, catalog), live,
 		{"kind": "use", "item_id": 7024, "member": -1}), live, "主角升级可重放")
 	var monster_before: Dictionary = live.duplicate(true)
 	var monster := Menu.use_item(live, catalog, 7025, 0)
 	assert_true(monster.get("consumed", false), "紫色道具消耗")
 	assert_eq([live.monsters[0].level, live.monsters[0].nativeArguments[1],
 		live.monsters[0].experience], [6, 6, 0], "补足所选精灵的升级经验")
-	assert_eq(MenuProgressChange.new(monster_before, catalog).evaluate(live,
+	assert_eq(_evaluate_change(MenuProgressChange.new(monster_before, catalog), live,
 		{"kind": "use", "item_id": 7025, "member": 0}), live, "精灵升级可重放")
 	live.inventory = {"7024": 1, "7025": 1}
 	live.parameter.level = 98
@@ -326,7 +332,7 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 		var before: Dictionary = progress.duplicate(true)
 		var target := _supplement_target(id)
 		assert_true(Menu.use_item(progress, catalog, id, target).consumed)
-		assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
+		assert_eq(_evaluate_change(MenuProgressChange.new(before, catalog), progress,
 			{"kind": "use", "item_id": id, "member": target}), progress, "效果必须可重放")
 	assert_eq(progress.guildCode, 89, "黄色提升一名 RANK")
 	assert_eq(progress.monsters[0].brainCurrent, 5, "青色提升所选精灵的强化等级")
@@ -439,7 +445,7 @@ func test_talent_book_assigns_and_replays() -> void:
 	assert_true(new_details.ball.max_hp < old_details.ball.max_hp, "词条改变派生属性")
 	assert_eq(progress.monsters[0].hp, new_details.ball.max_hp, "当前 HP 不超过新上限")
 	assert_eq(progress.monsters[0].sp, 1, "不恢复当前 SP")
-	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress,
+	assert_eq(_evaluate_change(MenuProgressChange.new(before, catalog), progress,
 		{"kind": "use", "item_id": 7029, "member": 0, "seed": seed}), progress, "随机效果可重放")
 	var after: Dictionary = progress.duplicate(true)
 	assert_false(Menu.use_item(progress, catalog, 7029, 0, seed).ok, "用完后不能使用")
@@ -475,7 +481,7 @@ func test_talent_book_selects_monster_without_success_message() -> void:
 	assert_true(progress.monsters[0].nickname >= 1 and progress.monsters[0].nickname <= 6)
 	assert_eq(progress.monsters[0].hp, 0, "不复活目标")
 	assert_true(stack.last.is_empty(), "获得词条时不显示栈消息")
-	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress, menu.take_progress_operation()),
+	assert_eq(_evaluate_change(MenuProgressChange.new(before, catalog), progress, menu.take_progress_operation()),
 		progress, "选择窗口操作记录随机种子")
 	assert_false(menu.use_selected_item_on_target(), "用完后继续使用失败")
 	assert_false(stack.last.is_empty(), "用完后仍提示无法使用")
@@ -563,7 +569,7 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	menu.selected_party_member_index = 1
 	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
 	var operation: Dictionary = menu.take_progress_operation()
-	assert_eq(MenuProgressChange.new(before, catalog).evaluate(progress, operation), progress,
+	assert_eq(_evaluate_change(MenuProgressChange.new(before, catalog), progress, operation), progress,
 		"技能升级与道具消耗可由活进度重放")
 	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
 		[[1, 9], 1], "技能升到九级并消耗一张卡")
@@ -681,7 +687,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 		"技能书用完后提示无法使用")
 	assert_eq(progress.monsters[0].passiveSlots[0], [1, 1], "重复尝试不改变技能")
 	assert_eq(progress.parameter.moneyBalance, 100, "技能书耗尽仍按原版先扣费")
-	assert_eq(MenuProgressChange.new(before_retry, catalog).evaluate(progress, menu.take_progress_operation()),
+	assert_eq(_evaluate_change(MenuProgressChange.new(before_retry, catalog), progress, menu.take_progress_operation()),
 		progress, "技能书耗尽时的扣费可回放并写入活进度")
 	assert_true(menu.item_target_open, "重复提示不关闭选择窗")
 
@@ -727,7 +733,7 @@ func test_green_supplement_persists_and_replays() -> void:
 	var after: Dictionary = before.duplicate(true)
 	assert_true(Menu.use_item(after, catalog, 7017, -1).consumed, "绿色道具首次消耗")
 	assert_true(after.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "永久效果写入存档参数")
-	assert_eq(MenuProgressChange.new(before, catalog).evaluate(after,
+	assert_eq(_evaluate_change(MenuProgressChange.new(before, catalog), after,
 		{"kind": "use", "item_id": 7017, "member": -1}), after, "效果能由活存档重放")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(after))
 	assert_true(saved.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY], "永久效果经过存档序列化保留")
@@ -892,9 +898,8 @@ func test_random_ball_rejects_invalid_quest_state_without_consuming_item() -> vo
 	progress.inventory = {"7009": 1}
 	progress.quests.slots = []
 	var before := progress.duplicate(true)
-	var result := Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 7009, -1, 424242)
-	assert_false(result.ok)
-	assert_eq(result.error, "任务槽数据损坏，无法获得精灵")
+	var result: Dictionary = Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 7009, -1, 424242)
+	assert_eq(result, {"status": RewardGrant.ItemStatus.ERROR}, "技术错误只回状态，不带画面文案")
 	assert_eq(progress, before)
 	assert_push_error("任务槽数据损坏，无法获得精灵")
 
@@ -939,7 +944,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var before := progress.duplicate(true)
 		var apply_change := func(proposed: Dictionary) -> void:
 			var change := MenuProgressChange.new(before, catalog)
-			if change.evaluate(proposed, menu.take_progress_operation()) != null:
+			if change.evaluate(proposed, menu.take_progress_operation(), {}) == OK:
 				RewardGrant.present_effects(change.gain_effects)
 		menu.progress_changed.connect(apply_change)
 		menu.set("_assets", AssetCatalog)

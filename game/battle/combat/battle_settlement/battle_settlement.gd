@@ -59,20 +59,26 @@ var mastery_experience: Array[int] = MonsterAttribute.zero_points()
 var _random: Callable
 var _catalog: GameplayData
 var _drop_tables: DropTables
-var configuration_error := ""
 var _money_before := 0
 ## `Evt_stdSET(3, 物种)` 的事件掉落（见 `story.event_drop_for`）：返回物品 id 或 -1。
 var _event_drop: Callable
 
 
-func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
-		random: Callable = Callable(), auto_battle := false,
-		event_drop: Callable = Callable(), result_experience := 0) -> void:
-	configuration_error = Battle.drop_table_error()
-	if not configuration_error.is_empty():
-		push_error(configuration_error)
-		return
-	_drop_tables = AssetCatalog.battle_drop_tables.duplicate(true) as DropTables
+static func create(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
+		random: Callable = Callable(), auto_battle: bool = false,
+		event_drop: Callable = Callable(), result_experience: int = 0) -> BattleSettlement:
+	var table_error: String = Battle.drop_table_error()
+	if not table_error.is_empty():
+		push_error(table_error)
+		return null
+	return BattleSettlement.new(AssetCatalog.battle_drop_tables, combat, progress, catalog,
+		random, auto_battle, event_drop, result_experience)
+
+
+func _init(drop_tables: DropTables, combat: RefCounted, progress: Dictionary, catalog: GameplayData,
+		random: Callable = Callable(), auto_battle: bool = false,
+		event_drop: Callable = Callable(), result_experience: int = 0) -> void:
+	_drop_tables = drop_tables.duplicate(true) as DropTables
 	_catalog = catalog
 	_random = random
 	if not random.is_valid():
@@ -80,21 +86,21 @@ func _init(combat: RefCounted, progress: Dictionary, catalog: GameplayData,
 	_event_drop = event_drop
 	_money_before = int(progress.get("parameter", {}).get("moneyBalance", 0))
 	_build_rows(progress)
-	var gain := _base_experience(combat, auto_battle, progress.get("parameter", {}))
+	var gain: int = _base_experience(combat, auto_battle, progress.get("parameter", {}))
 	# 原生普通战斗没有任务那条 `BattleData+16`（`Battle_Win_SetResult` 把六格清零），
 	# 这里按「本场每行经验量」当总经验，六格仍走 `总经验 / 10` 的同一条分配规则
 	# （在场且存活队员的属性格，同属性共享、不叠加）。
-	var mastery_experience := gain
+	var mastery_experience: int = gain
 	if result_experience > 0:
 		mastery_experience = result_experience
 	_build_mastery_experience(combat, mastery_experience)
-	for row_index in range(rows.size()):
+	for row_index: int in range(rows.size()):
 		var row: Dictionary = rows[row_index]
-		var amount := gain
+		var amount: int = gain
 		if row.kind == "member":
 			# 战斗球先敌方三只再我方三只；结果页第 1 行对应我方第 0 只。
-			var ball_index := row_index + 2
-			var bonus := 0
+			var ball_index: int = row_index + 2
+			var bonus: int = 0
 			if ball_index >= 0 and ball_index < combat.balls.size():
 				bonus = int(_passive(combat.balls[ball_index], 23))
 			if bonus > 0:
@@ -175,7 +181,7 @@ func _build_rows(progress: Dictionary) -> void:
 	rows.append(make_row("hero", -1, -1, 0, hero_level,
 		int(development.get("experience", 0))))
 	var order: Array = MenuModel.native_party_order(progress)
-	var monsters: Array = SaveData.monsters(progress)
+	var monsters: Array[Dictionary] = SaveData.monsters(progress)
 	for slot in range(3):
 		if slot >= order.size():
 			break
@@ -452,8 +458,6 @@ func shown_money() -> int:
 
 
 func is_finished() -> bool:
-	if not configuration_error.is_empty():
-		return false
 	return rows_finished(rows, money_left)
 
 
@@ -461,10 +465,8 @@ func is_finished() -> bool:
 ## （取整向上，最后一帧一定发完），快进（子状态 1 按确认键）时一次发完；
 ## 升级的行记 `FLASH_FRAMES` 帧高亮。
 func step(fast: bool) -> Dictionary:
-	if not configuration_error.is_empty():
-		return {"done": false, "error": configuration_error}
 	gain_frames += 1
-	var outcome := advance_frame(rows, gain_frames, money_left, fast)
+	var outcome: Dictionary = advance_frame(rows, gain_frames, money_left, fast)
 	money_left = int(outcome["money_left"])
 	return {"level_ups": outcome["level_ups"], "done": is_finished()}
 
@@ -474,10 +476,8 @@ func step(fast: bool) -> Dictionary:
 ## `add_item` 是入包入口：传故事层的背包规则时，掉落在结算内就走同一条 `Item_stdAddEx` 等价路径
 ## （因此会推 fxt416 入手提示）；直接驱动模型时也走相同奖励入口。
 ## 返回 `{"items": 已入包道具号, "full": 背包满未入包的道具号}`。
-func apply(progress: Dictionary, add_item := Callable(), emit_gain := Callable()) -> Dictionary:
-	if not configuration_error.is_empty():
-		return {"error": configuration_error}
-	var report := {"items": [], "full": []}
+func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Callable = Callable()) -> Dictionary:
+	var report: Dictionary = {"items": [], "full": []}
 	if applied or rows.is_empty():
 		return report
 	applied = true
@@ -488,14 +488,13 @@ func apply(progress: Dictionary, add_item := Callable(), emit_gain := Callable()
 	var parameter: Dictionary = progress.get("parameter", {})
 	RewardGrant.experience(progress, int(final_rows[0].experience_gain), emit_gain)
 	RewardGrant.money(progress, money, emit_gain)
-	var development: Variant = parameter.get("development")
-	if development is Dictionary:
-		add_mastery_experience(development, mastery_experience,
+	if parameter.get("development") is Dictionary:
+		add_mastery_experience(parameter.development, mastery_experience,
 			preferred_mastery(progress))
 	var monsters: Array = SaveData.monsters(progress)
-	for index in range(1, final_rows.size()):
+	for index: int in range(1, final_rows.size()):
 		var row: Dictionary = final_rows[index]
-		var member_index := int(row.member_index)
+		var member_index: int = int(row.member_index)
 		if member_index < 0 or member_index >= monsters.size():
 			continue
 		var member: Dictionary = monsters[member_index]
@@ -505,38 +504,36 @@ func apply(progress: Dictionary, add_item := Callable(), emit_gain := Callable()
 		# （`Ball_stdFeel` 的 LABEL_5），已觉醒的只把 `feel_value` 夹在 0–999。
 		member.food = clampi(int(member.get("food", ItemEffect.FOOD_MAX)) - int(row.get("food_loss", 0)),
 			0, ItemEffect.FOOD_MAX)
-		var feel := int(member.get("feel", 0)) + int(row.get("feel_gain", 0))
-		var evolved := feel >= ItemEffect.FEEL_MAX and not Battle.record_awakened(member)
+		var feel: int = int(member.get("feel", 0)) + int(row.get("feel_gain", 0))
+		var evolved: bool = feel >= ItemEffect.FEEL_MAX and not Battle.record_awakened(member)
 		if evolved:
 			Battle.awaken_record(member)
 			evolution_requested.emit(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
 		else:
 			member.feel = mini(ItemEffect.FEEL_MAX, feel)
-		var arguments: Array = member.nativeArguments
-		arguments[1] = int(row.level)
+		member.nativeArguments[1] = int(row.level)
 		# 原生 `Ball_stdEXP` 升级时 `Ball_stdBasic` 重算数值并把 HP／SP 回满；
 		# 战後被动 56／62 也要用到重算后的上限，所以这里一次算好。
-		var details := MenuModel.native_member_details(progress, _catalog, member_index)
-		var ball: Variant = details.get("ball")
-		var known: bool = details.get("ok", false) and ball != null
+		var details: Dictionary = MenuModel.native_member_details(progress, _catalog, member_index)
+		var known: bool = details.get("ok", false) and details.get("ball") != null
 		# 觉醒同 `Ball_stdBasic` 之后的两句 `Ball_stdHP(ball, 0, 100)`／`Ball_stdSP(ball, 0, 100)`：
 		# HP／SP 按新物种的上限回满（`member.get("hp") != null` 才表示记录里存过当前值）。
 		if evolved and known and member.get("hp") != null:
-			member.hp = int(ball.max_hp)
-			member.sp = int(ball.max_sp)
+			member.hp = int(details.ball.max_hp)
+			member.sp = int(details.ball.max_sp)
 		elif int(row.level) != int(row.start_level) and known:
-			member.hp = int(ball.max_hp)
-			member.sp = int(ball.max_sp)
+			member.hp = int(details.ball.max_hp)
+			member.sp = int(details.ball.max_sp)
 		if known:
-			var heal := int(row.get("hp_heal", 0))
+			var heal: int = int(row.get("hp_heal", 0))
 			if heal > 0:
-				member.hp = mini(int(ball.max_hp),
-					int(member.get("hp", ball.max_hp)) + int(int(ball.max_hp) * heal / 100))
+				member.hp = mini(int(details.ball.max_hp),
+					int(member.get("hp", details.ball.max_hp)) + int(int(details.ball.max_hp) * heal / 100))
 			if bool(row.get("sp_full", false)):
-				member.sp = int(ball.max_sp)
+				member.sp = int(details.ball.max_sp)
 	for item: Dictionary in items:
-		var item_id := int(item.id)
-		var count := int(item.count)
+		var item_id: int = int(item.id)
+		var count: int = int(item.count)
 		var added: bool
 		if add_item.is_valid():
 			added = bool(add_item.call(item_id, count))
