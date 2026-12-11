@@ -4,6 +4,12 @@ const AnimationView = preload("res://engine/anim/monster_animation/monster_anima
 const FieldLayers = preload("res://game/field/actors/actor_layers/actor_layers.tscn")
 const BattlePose = preload("res://game/battle/presentation/pose/pose.tscn")
 const BattleField = preload("res://game/battle/field/field.tscn")
+const BLEND_SHADERS: Array[Shader] = [
+	preload("res://engine/anim/native_blend/native_blend_mix.gdshader"),
+	preload("res://engine/anim/native_blend/native_blend_add.gdshader"),
+	preload("res://engine/anim/native_blend/native_blend_mul.gdshader"),
+]
+const BLEND_MODES: Array[int] = [14, 22, 20]
 const FACTORS := [1.0, 1.25, 1.33, 1.5, 2.0]
 const CENTER := Vector2(128, 128)
 
@@ -87,6 +93,37 @@ func test_fractional_offsets_preserve_opaque_pixels() -> void:
 			var actual: Image = screens[group * 3 + index + 1].get_texture().get_image()
 			assert_eq(_missing_opaque_pixels(reference, actual, offsets[index]), 0,
 				"%s offset %s missing opaque pixels" % [identities[group], offsets[index]])
+
+
+func test_pixel_coverage_at_subpixel_boundaries() -> void:
+	var reference_screen: SubViewport = _screen("mon2/m_b_017_1", 1.0, false)
+	var screens: Array[SubViewport] = []
+	var factors: Array[float] = [1.01, 1.25, 1.33, 1.5, 1.75]
+	var offsets: Array[float] = [-0.004, -0.0002, -0.000061, 0.000061, 0.0002, 0.004, 0.25, 0.6]
+	for factor: float in factors:
+		for offset: float in offsets:
+			screens.append(_screen("mon2/m_b_017_1", factor, true, false, Vector2(offset, offset)))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var reference: Image = reference_screen.get_texture().get_image()
+	for factor_index: int in factors.size():
+		for offset_index: int in offsets.size():
+			var screen: SubViewport = screens[factor_index * offsets.size() + offset_index]
+			var actor: Node2D = screen.get_child(0)
+			var errors: int = _pixel_mismatches(reference, screen.get_texture().get_image(),
+				actor.scale.x, actor.position)
+			assert_eq(errors, 0, "factor=%s position=%s" % [factors[factor_index], actor.position])
+
+
+func _pixel_mismatches(reference: Image, actual: Image, factor: float, position: Vector2) -> int:
+	var errors: int = 0
+	for y: int in range(50, 180):
+		for x: int in range(50, 190):
+			var source_x: int = floori((float(x) + 0.5 - float(position.x)) / factor + CENTER.x)
+			var source_y: int = floori((float(y) + 0.5 - float(position.y)) / factor + CENTER.y)
+			if reference.get_pixel(source_x, source_y) != actual.get_pixel(x, y):
+				errors += 1
+	return errors
 
 
 func _missing_opaque_pixels(reference: Image, actual: Image, offset: Vector2) -> int:
@@ -202,6 +239,174 @@ func test_grayscale_and_alpha_lock() -> void:
 		await RenderingServer.frame_post_draw
 		assert_true(screens[0].get_texture().get_image().get_data() ==
 			screens[1].get_texture().get_image().get_data(), "灰度切换和 alpha 锁定必须保留原混合")
+
+
+func test_native_blends_and_atlas_flips() -> void:
+	var screens: Array[SubViewport] = []
+	for index: int in BLEND_SHADERS.size():
+		screens.append(_blended_screen(index, 1.0, false, 0.0))
+		for offset: float in [0.000061, 0.0002, 0.004]:
+			screens.append(_blended_screen(index, 1.25, true, offset))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for index: int in BLEND_SHADERS.size():
+		var reference: Image = screens[index * 4].get_texture().get_image()
+		for offset_index: int in range(1, 4):
+			var screen: SubViewport = screens[index * 4 + offset_index]
+			var actor: Node2D = screen.get_child(0)
+			assert_eq(_pixel_mismatches(reference, screen.get_texture().get_image(), 1.25, actor.position),
+				0, "原生混合和图集翻转必须保持一致: %d %d" % [index, offset_index])
+
+
+func _blended_screen(index: int, factor: float, aligned: bool, offset: float) -> SubViewport:
+	var screen: SubViewport = _screen("mon2/m_b_017_1", factor, aligned, false, Vector2(offset, offset))
+	var actor: Node2D = screen.get_child(0)
+	actor.set_shadow_visible(false)
+	var background: ColorRect = ColorRect.new()
+	background.size = Vector2(256, 256)
+	background.color = Color(0.3, 0.5, 0.7, 1.0)
+	background.z_index = -1
+	screen.add_child(background)
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = BLEND_SHADERS[index]
+	material.set_shader_parameter("native_mode", BLEND_MODES[index])
+	material.set_shader_parameter("native_alpha", 8)
+	for layer: Sprite2D in actor.visible_sprites():
+		layer.material = material
+		layer.flip_h = true
+		layer.flip_v = true
+	return screen
+
+
+func test_centered_layers_and_offsets() -> void:
+	var screens: Array[SubViewport] = []
+	for aligned: bool in [false, true]:
+		var screen: SubViewport = _screen("mon2/m_b_017_1", 1.0, aligned)
+		var actor: Node2D = screen.get_child(0)
+		actor.set_shadow_visible(false)
+		for layer: Sprite2D in actor.visible_sprites():
+			layer.centered = true
+			layer.offset = Vector2(0.25, 0.25)
+		screens.append(screen)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var reference: Image = screens[0].get_texture().get_image()
+	var actual: Image = screens[1].get_texture().get_image()
+	assert_true(reference.get_data() == actual.get_data(), "部件的中心与偏移不能改变纹素选择")
+
+
+func test_expanded_geometry_respects_atlas_region() -> void:
+	var image: Image = Image.create(7, 7, false, Image.FORMAT_RGBA8)
+	image.fill(Color.RED)
+	for y: int in 3:
+		for x: int in 3:
+			image.set_pixel(x + 2, y + 2, Color8(20 + x * 40, 30 + y * 40, 160, 255))
+	var atlas: AtlasTexture = AtlasTexture.new()
+	atlas.atlas = ImageTexture.create_from_image(image)
+	atlas.region = Rect2(2, 2, 3, 3)
+	var padded_atlas: AtlasTexture = atlas.duplicate() as AtlasTexture
+	padded_atlas.margin = Rect2(1, 1, 2, 2)
+	var nested_atlas: AtlasTexture = AtlasTexture.new()
+	nested_atlas.atlas = padded_atlas
+	nested_atlas.region = Rect2(0, 0, 5, 5)
+	nested_atlas.margin = Rect2(1, 0, 3, 2)
+	var screens: Array[SubViewport] = [
+		_atlas_screen(atlas, 1.25, 0.0002, false, 0.0, 0.0, Vector2i.ZERO),
+		_atlas_screen(atlas, 1.0, 0.0, true, 0.0, 0.0, Vector2i.ZERO),
+		_atlas_screen(atlas, 1.5, -0.000061, true, 0.0, 0.0, Vector2i.ZERO),
+		_atlas_screen(atlas, 1.33, 0.0002, true, 0.4, 0.27, Vector2i(1, 0)),
+		_atlas_screen(atlas, 1.5, -0.000061, false, -0.3, -0.2, Vector2i(0, 1)),
+		_atlas_screen(padded_atlas, 1.25, 0.0002, true, 0.0, 0.0, Vector2i.ZERO),
+		_atlas_screen(padded_atlas, 1.33, 0.0002, false, 0.4, 0.27, Vector2i(1, 0)),
+		_atlas_screen(nested_atlas, 1.5, 0.0002, false, 0.3, -0.2, Vector2i(1, 1)),
+		_atlas_screen(atlas, 0.5, 0.0002, false, 0.3, 0.0, Vector2i.ZERO),
+	]
+	var mirrored: SubViewport = _atlas_screen(atlas, 1.0, -0.0002, true, 0.3, 0.27, Vector2i(1, 0))
+	var mirrored_actor: Node2D = mirrored.get_child(0)
+	mirrored_actor.scale = Vector2(-1.25, 0.8)
+	screens.append(mirrored)
+	var partial: SubViewport = _atlas_screen(padded_atlas, 1.25, 0.004, false, 0.0, 0.0, Vector2i(1, 0))
+	var partial_actor: Node2D = partial.get_child(0)
+	for layer: Sprite2D in partial_actor.visible_sprites():
+		if layer.texture == padded_atlas:
+			layer.region_enabled = true
+			layer.region_rect = Rect2(0, 0, 4, 4)
+			layer.hframes = 2
+			layer.vframes = 2
+			layer.frame_coords = Vector2i(1, 1)
+	screens.append(partial)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for screen: SubViewport in screens:
+		_check_atlas_pixels(screen, image)
+
+
+func _atlas_screen(atlas: AtlasTexture, factor: float, offset: float, centered: bool,
+		layer_rotation: float, actor_rotation: float, flips: Vector2i) -> SubViewport:
+	var screen: SubViewport = _screen("mon2/m_b_017_1", factor, true, false, Vector2(offset, offset))
+	var actor: Node2D = screen.get_child(0)
+	actor.set_shadow_visible(false)
+	var target: Sprite2D
+	for layer: Sprite2D in actor.visible_sprites():
+		if not layer.is_visible_in_tree():
+			continue
+		if target == null and layer.texture != null:
+			target = layer
+		else:
+			layer.hide()
+	assert_not_null(target)
+	target.texture = atlas
+	target.position = Vector2.ZERO
+	if layer_rotation != 0.0:
+		target.position = Vector2(0.35, -0.27)
+	target.centered = centered
+	target.rotation = layer_rotation
+	target.flip_h = flips.x != 0
+	target.flip_v = flips.y != 0
+	actor.rotation = actor_rotation
+	return screen
+
+
+func _check_atlas_pixels(screen: SubViewport, image: Image) -> void:
+	var actor: Node2D = screen.get_child(0)
+	var target: Sprite2D
+	for layer: Sprite2D in actor.visible_sprites():
+		if layer.is_visible_in_tree() and layer.texture != null:
+			target = layer
+	var actual: Image = screen.get_texture().get_image()
+	var screen_to_actor: Transform2D = actor.global_transform.affine_inverse()
+	var actor_to_layer: Transform2D = actor._layer_transform(target).affine_inverse()
+	var mismatches: int = 0
+	for y: int in range(120, 136):
+		for x: int in range(120, 136):
+			var actor_point: Vector2 = screen_to_actor * Vector2(float(x) + 0.5, float(y) + 0.5)
+			var logical: Vector2 = actor_point.floor() + Vector2(0.5, 0.5)
+			var expected: Color = _atlas_pixel(image, target, actor_to_layer * logical)
+			if actual.get_pixel(x, y) != expected:
+				mismatches += 1
+	assert_eq(mismatches, 0, "图集裁剪和纹素选择")
+
+
+func _atlas_pixel(image: Image, target: Sprite2D, local: Vector2) -> Color:
+	var bounds: Rect2 = target.get_rect()
+	if not bounds.has_point(local):
+		return Color(0.0, 0.0, 0.0, 0.0)
+	var source: Vector2i = Vector2i((local - bounds.position).floor())
+	if target.flip_h:
+		source.x = int(bounds.size.x) - 1 - source.x
+	if target.flip_v:
+		source.y = int(bounds.size.y) - 1 - source.y
+	source += target.frame_coords * Vector2i(bounds.size)
+	if target.region_enabled:
+		source += Vector2i(target.region_rect.position)
+	var texture: Texture2D = target.texture
+	while texture is AtlasTexture:
+		var atlas: AtlasTexture = texture as AtlasTexture
+		source += Vector2i(atlas.region.position - atlas.margin.position)
+		if not atlas.region.has_point(Vector2(source) + Vector2(0.5, 0.5)):
+			return Color(0.0, 0.0, 0.0, 0.0)
+		texture = atlas.atlas
+	return image.get_pixelv(source)
 
 
 func test_sampling_lifecycle() -> void:
