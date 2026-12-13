@@ -55,10 +55,12 @@ func test_listing_technical_rejection_keeps_pending_and_does_not_mutate_source()
 	assert_eq(original.monsters.size(), 3)
 	assert_eq(prepared.progress.monsters.size(), 2)
 	assert_eq(prepared.progress.partyOrder, [0, 1])
+	var pending_progress: Dictionary = prepared.progress.duplicate(true)
 	var rejected: TransactionSettlement = Runtime.settle(prepared.progress, 400,
 		_receipt({"error": "invalid_listing", "message": "invalid monster"}))
 	assert_push_error("市场事务技术错误")
 	assert_eq(rejected.status, TECHNICAL)
+	assert_eq(prepared.progress, pending_progress)
 	assert_eq(prepared.progress.monsters.size(), 2)
 	assert_eq(prepared.progress.partyOrder, [0, 1])
 	assert_true(prepared.progress.has(Transaction.KEY), "结算前的存档不能被原地修改")
@@ -71,19 +73,6 @@ func test_listing_technical_rejection_keeps_pending_and_does_not_mutate_source()
 	listed.monster = _monster(3)
 	assert_eq(Runtime.settle(prepared.progress, 201, _receipt({"listing": listed})).status, TECHNICAL)
 	assert_push_error("市场事务结果无效")
-
-
-func test_technical_rejection_keeps_the_pending_transaction() -> void:
-	var original: Dictionary = _progress()
-	var prepared: TransactionPreparation = Runtime.prepare(original, "market-create", {"index": 1, "price": 25},
-		SERVICE, USER, ID)
-	var pending_progress: Dictionary = prepared.progress.duplicate(true)
-	var result: TransactionSettlement = Runtime.settle(prepared.progress, 400,
-		_receipt({"error": "invalid_listing", "message": "invalid monster"}))
-	assert_push_error("市场事务技术错误")
-	assert_eq(result.status, TECHNICAL)
-	assert_eq(prepared.progress, pending_progress)
-	assert_true(prepared.progress.has(Transaction.KEY))
 
 
 func test_missing_bought_species_reports_error_and_keeps_transaction() -> void:
