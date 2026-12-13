@@ -241,6 +241,7 @@ func test_menu_queues_only_after_verified_commit() -> void:
 	progress.partyOrder = [0]
 	progress.inventory = {"1031": 1}
 	field.story = Story.new(FixtureWorld.new(), progress, StoryBattle)
+	field._menu_actors = field.story.progress.actors.duplicate(true)
 	var replay := Menu.replay_operation(progress, menu.gameplay_catalog, menu.operation)
 	watch_signals(field)
 	field.focused = false

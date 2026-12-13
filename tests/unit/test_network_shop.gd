@@ -32,8 +32,14 @@ class FixtureField extends "res://game/field/runtime/field_runtime/field_runtime
 
 class FixtureOperationMenu extends Control:
 	var gameplay_catalog: GameplayData
+	var text_resource: String = ""
+	var story_progress: Dictionary = {}
 	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
 	var rejected: bool = false
+
+	func bind(progress: Dictionary, _catalog: GameplayData, _text: String,
+			_quest_count: int) -> void:
+		story_progress = progress
 
 	func take_progress_operation() -> Dictionary:
 		return operation
@@ -322,6 +328,7 @@ func test_rejected_network_purchase_does_not_change_live_progress() -> void:
 	field.menu_open = true
 	field.focused = false
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	field._menu_actors = field.story.progress.actors.duplicate(true)
 	var before: Dictionary = field.story.progress.duplicate(true)
 	var replay := Menu.replay_operation(before, menu.gameplay_catalog, menu.operation)
 	field._menu_progress_changed(replay.progress)
@@ -341,6 +348,7 @@ func test_network_replay_technical_error_does_not_show_rejection() -> void:
 	field.menu_view = menu
 	field.menu_open = true
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	field._menu_actors = field.story.progress.actors.duplicate(true)
 	var before: Dictionary = field.story.progress.duplicate(true)
 	field._menu_progress_changed(before)
 	assert_push_error("原物品目录缺少")
@@ -372,6 +380,7 @@ func test_story_purchase_technical_error_does_not_show_rejection() -> void:
 	field.menu_view = menu
 	field.menu_open = true
 	field.story = Story.new(MissingWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	field._menu_actors = field.story.progress.actors.duplicate(true)
 	var before: Dictionary = field.story.progress.duplicate(true)
 	var replay: Dictionary = Menu.replay_operation(before, menu.gameplay_catalog, menu.operation)
 	field._menu_progress_changed(replay.progress)
@@ -394,6 +403,7 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	field.menu_view = menu
 	field.menu_open = true
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	field._menu_actors = field.story.progress.actors.duplicate(true)
 	var replay := Menu.replay_operation(field.story.progress, menu.gameplay_catalog, menu.operation)
 	field._menu_progress_changed(replay.progress)
 	assert_false(field.rejected, "合法购买被接受")

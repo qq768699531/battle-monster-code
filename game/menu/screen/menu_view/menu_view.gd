@@ -195,7 +195,6 @@ func _ready() -> void:
 	_pages.party_discard.selection_changed.connect(_on_party_discard_selection_changed)
 	if not _native_ui_error.is_empty():
 		push_error(_native_ui_error)
-		notice = _native_ui_error
 	_build_frame()
 	_render_content()
 
@@ -882,15 +881,21 @@ func use_selected_item() -> bool:
 		# 原生 `Ball_stdUseEx` 的返回码照样要拼 `common/msg.fxt`：忘却的咒语书（第 7 组 15）
 		# → 500「主人公能力值初始化.」／501「没有可初始化的主人公能力值.」；随机球／书、
 		# 经验窗口这类 `message_id()` 为 0 的返回码没有额外结果提示；随机球／书另推获得消息。
-		notice = ItemEffect.describe(int(direct.get("code", 0)),
+		var direct_notice: String = ItemEffect.describe(int(direct.get("code", 0)),
 			item.get("detail_slots", []), func(id: int) -> String: return _menu_text(id))
 		if int(direct.get("code", 0)) == ItemEffect.Code.FAILED \
 				and not bool(direct.get("consumed", false)):
+			notice = direct_notice
 			_render_content()
 			return false
 		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
 			"seed": direct_seed}
+		_progress_change_rejected = false
 		progress_changed.emit(story_progress.duplicate(true))
+		if _progress_change_rejected:
+			_render_content()
+			return false
+		notice = direct_notice
 		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
 			# 原生 `Ball_stdUse`：扣一件后 `SetNext(CHARACTER_SELECT_17, preferred_mastery_index)`；
 			# 页面由宿主开，本页不再 _render_content（宿主会关菜单）。

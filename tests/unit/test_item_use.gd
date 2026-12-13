@@ -1015,15 +1015,24 @@ func test_ability_recovery_pushes_the_native_message() -> void:
 func test_expert_seal_requests_mastery_page() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress["inventory"] = {"7016": 1}
+	var live: Dictionary = progress.duplicate(true)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(progress, catalog, null)
 	menu.selected_item_index = 0
 	var requested := [0]
 	menu.mastery_change_requested.connect(func() -> void: requested[0] += 1)
 	var used: bool = menu.use_selected_item()
 	assert_true(used and requested[0] == 1, "使用印章后请求宿主开流派页")
 	assert_false(progress["inventory"].has("7016"), "印章被扣掉")
+	menu.bind(live.duplicate(true), catalog, null)
+	menu.progress_changed.connect(func(_snapshot: Dictionary) -> void:
+		menu.bind(live.duplicate(true), catalog, null)
+		menu.reject_progress_change())
+	assert_false(menu.use_selected_item(), "提交失败时不报告使用成功")
+	assert_eq(requested[0], 1, "提交失败时不进入流派页")
+	assert_eq(menu.story_progress.inventory["7016"], 1, "提交失败时恢复印章")
 
 
 ## 精灵包扩容后继续用随机球拿第 21 只：宿主 `_menu_progress_changed` 除了逐字段对账，

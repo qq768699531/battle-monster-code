@@ -159,6 +159,7 @@ var _pending_evolutions := 0
 var _deferred_battle_outcome: Dictionary = {}
 var menu_view: Control
 var _cached_menu_view: Control
+var _menu_actors: Array = []
 var book_view: Control
 var world_map_view: WorldMap
 ## 公会页（原生状态 6／9）：`Field_Guild_List_*`／`Field_Guild_Info_Detail_*`。
@@ -3735,15 +3736,15 @@ func _open_menu() -> void:
 	var quest_count := 0
 	if story != null:
 		progress = story.progress.duplicate(true)
+		_menu_actors = progress.actors.duplicate(true)
 		quest_count = story.main_quest_count()
 	menu_view.bind(progress, catalog, quest, quest_count)
 	menu_view.show()
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
 	if catalog == null:
-		_menu_notice("游戏数值目录缺失；菜单没有生成替代数值。")
-	else:
-		_menu_notice("")
+		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
+	note = ""
 	_refresh()
 
 
@@ -3795,14 +3796,6 @@ func _close_menu() -> void:
 	_refresh()
 
 
-func _menu_notice(message: String) -> void:
-	note = message
-	if menu_view != null:
-		menu_view.notice = message
-		menu_view._render_content()
-	_refresh()
-
-
 func _menu_save_requested(_progress: Dictionary) -> void:
 	if not focused or not menu_open or battle_view != null or not _encounter.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or not _motions.is_empty() or \
@@ -3820,11 +3813,18 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 	if not menu_open or menu_view == null or story == null:
 		return
 	var operation: Dictionary = menu_view.take_progress_operation()
+	# 角色池归野外持有，开页后的停步和任务标记可继续改变活记录；
+	# 菜单无权改写角色池，对照开页副本后仅在校验副本中使用当前活记录。
+	if progress.get("actors") != _menu_actors:
+		_reject_menu_progress()
+		return
+	var proposed: Dictionary = progress.duplicate(true)
+	proposed["actors"] = story.progress.actors.duplicate(true)
 	var change := MenuProgressChange.new(story.progress, menu_view.gameplay_catalog)
 	var candidate: Dictionary = {}
-	var evaluation: Error = change.evaluate(progress, operation, candidate)
+	var evaluation: Error = change.evaluate(proposed, operation, candidate)
 	if evaluation == ERR_BUG:
-		menu_view.reject_progress_change()
+		_restore_menu_progress()
 		return
 	if evaluation != OK or not focused or not dialogue.is_empty() or \
 			not _motions.is_empty() or battle_view != null or story.stable_state().is_empty() or \
@@ -3836,7 +3836,7 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 		var bought: int = story.network_buy_item(int(operation.get("item_id", -1)),
 			int(operation.get("count", 1)))
 		if bought == RewardGrant.ItemStatus.ERROR:
-			menu_view.reject_progress_change()
+			_restore_menu_progress()
 			return
 		if bought == RewardGrant.ItemStatus.FULL:
 			_reject_menu_progress()
@@ -3859,10 +3859,15 @@ func _menu_progress_changed(progress: Dictionary) -> void:
 
 
 func _reject_menu_progress() -> void:
+	push_error("菜单变更校验失败；没有改变原流程记录。")
+	_restore_menu_progress()
+
+
+func _restore_menu_progress() -> void:
+	_menu_actors = story.progress.actors.duplicate(true)
 	menu_view.bind(story.progress.duplicate(true), menu_view.gameplay_catalog,
 		menu_view.text_resource, story.main_quest_count())
 	menu_view.reject_progress_change()
-	_menu_notice("当前流程不稳定或菜单变更无效；没有改变原流程记录。")
 
 
 ## 原生 `GameCanvas_Link` 的野外、公会和剧情战共用 `Game_Ready_Battle_mRun/mPaint`：
