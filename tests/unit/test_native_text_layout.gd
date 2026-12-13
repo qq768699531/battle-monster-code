@@ -4,7 +4,7 @@ const Layout = preload("res://engine/ui/native_text_layout/native_text_layout.gd
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 
 
-func test_legacy_suite() -> void:
+func test_color_spans_wrap_and_invalid_markup_is_rejected() -> void:
 	var font: Font = PrimeLayout.UI_FONT
 	var white := Color8(240, 240, 240)
 	var accent := Color8(240, 176, 144)
