@@ -7,17 +7,6 @@ const Migration = preload("res://engine/data/user_dir_migration/user_dir_migrati
 const FILES: Array[String] = ["native-slot-0.cfg", "native-slot-1.cfg", "setup.cfg"]
 
 
-func _cleanup(path: String) -> void:
-	var folder := DirAccess.open(path)
-	if folder == null:
-		return
-	for child in folder.get_directories():
-		_cleanup(path.path_join(child))
-	for child in folder.get_files():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(child)))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-
-
 func _write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)

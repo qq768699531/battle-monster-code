@@ -5,6 +5,24 @@ extends GutTest
 static var _autoloads: Array[String] = []
 
 
+## 递归清理各用例独立创建的测试目录，删除失败时让测试明确报错。
+func _cleanup(path: String) -> void:
+	var folder: DirAccess = DirAccess.open(path)
+	if folder == null:
+		push_error("Cannot open test directory for cleanup: %s" % path)
+		return
+	for child: String in folder.get_directories():
+		_cleanup(path.path_join(child))
+	for child: String in folder.get_files():
+		var file_path: String = ProjectSettings.globalize_path(path.path_join(child))
+		var file_error: Error = DirAccess.remove_absolute(file_path)
+		if file_error != OK:
+			push_error("Cannot remove test file: %s (error %d)" % [file_path, file_error])
+	var directory_error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if directory_error != OK:
+		push_error("Cannot remove test directory: %s (error %d)" % [path, directory_error])
+
+
 func before_each() -> void:
 	hide_runner_gui()
 
