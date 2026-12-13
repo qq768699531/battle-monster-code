@@ -540,6 +540,7 @@ func _op_init_parameters(p: Array) -> bool:
 	# 所以公会码跟着重置（`events.tres` 的两处用法是 (0, 1, 99) 与 (1, 78, 1)）。
 	s["guildCode"] = p[2]
 	s["inventory"] = {}
+	_story.item_inventory().update_full()
 	s["monsters"] = []
 	s.erase("partyOrder")
 	return true

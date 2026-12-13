@@ -292,25 +292,17 @@ func _resolve() -> void:
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_BONUS, [bonus])
 	var need := MonsterGrowth.enhancer_requirement(species, int(monster["brainCurrent"]),
 		_super_ready(), AssetCatalog.default_enhancer_item_indexes())
-	var inventory: Dictionary = _story.progress["inventory"]
-	var inventory_before := inventory.duplicate(true)
-	if not _story.consume_item(int(need["id"]), int(need["count"])):
+	var required: Dictionary[int, int] = {int(need["id"]): int(need["count"])}
+	if orb_index >= 0 and _orb_item_id() >= 0:
+		var orb_id: int = _orb_item_id()
+		required[orb_id] = required.get(orb_id, 0) + 1
+	if not _story.consume_items(required):
 		push_error("强化剂扣除失败，未执行强化。")
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_SHORTAGE)
 		_reset_animation()
 		sub_state = Phase.CONFIRM
 		_refresh()
 		return
-	if orb_index >= 0 and _orb_item_id() >= 0:
-		if not _story.consume_item(_orb_item_id(), 1):
-			inventory.clear()
-			inventory.merge(inventory_before)
-			push_error("强化宝珠扣除失败，未执行强化。")
-			MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_SHORTAGE)
-			_reset_animation()
-			sub_state = Phase.CONFIRM
-			_refresh()
-			return
 	_story.progress["parameter"]["moneyBalance"] = maxi(0, _money() - MonsterGrowth.FEE)
 	selected_super = false
 	orb_index = -1

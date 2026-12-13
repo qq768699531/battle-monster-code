@@ -7,6 +7,15 @@ const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 class FakeStory extends RefCounted:
 	var progress: Dictionary
 
+	func consume_items(items: Dictionary[int, int]) -> bool:
+		var inventory: Dictionary = progress["inventory"]
+		for item_id: int in items:
+			if int(inventory.get(str(item_id), 0)) < items[item_id]:
+				return false
+		for item_id: int in items:
+			consume_item(item_id, items[item_id])
+		return true
+
 	func consume_item(item_id: int, quantity: int) -> bool:
 		var key := str(item_id)
 		var inventory: Dictionary = progress["inventory"]
