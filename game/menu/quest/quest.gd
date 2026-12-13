@@ -72,12 +72,12 @@ func row_count() -> int:
 
 ## 共享进度上的任务槽视图；落盘仍由野外流程负责。
 func quest_log() -> QuestLog:
-	if not host.story_progress.has("quests"):
-		host.story_progress["quests"] = QuestLog.empty_dict()
-	if not QuestLog.validate(host.story_progress["quests"]):
+	if not host.story_runtime.progress.has("quests"):
+		host.story_runtime.progress["quests"] = QuestLog.empty_dict()
+	if not QuestLog.validate(host.story_runtime.progress["quests"]):
 		push_error("任务槽数据损坏，无法显示任务")
 		return null
-	return QuestLog.new(host.story_progress["quests"])
+	return QuestLog.new(host.story_runtime.progress["quests"])
 
 
 ## 放弃确认选「是」后由详情页调用：清槽并压实（`QuestLog.remove` 即 `Qst_stdRemove`），
@@ -280,7 +280,7 @@ func _main_quest_row() -> Dictionary:
 	var text: Variant = host.text_resource
 	if not text is String or (text as String).is_empty():
 		return {}
-	var quest: Dictionary = host.Menu.native_main_quest(host.story_progress, text)
+	var quest: Dictionary = host.Menu.native_main_quest(host.story_runtime.progress, text)
 	quest["goal"] = _goal_text(quest["pages"], host.main_quest_progress)
 	quest["id"] = -1
 	quest["container"] = MAIN_QUEST_CONTAINER
@@ -338,4 +338,4 @@ func _region_ids(segments: Array[String]) -> Array[int]:
 
 ## `Menu_Quest_DrawItem` 的达标数：`goal_kind` 0 读槽里的 `progress_value`，1／2 现场清点背包。
 func _goal_count(slot: Dictionary) -> int:
-	return QuestGoals.count(host.story_progress, slot, int(slot["progress"]))
+	return QuestGoals.count(host.story_runtime.progress, slot, int(slot["progress"]))

@@ -3729,13 +3729,10 @@ func _open_menu() -> void:
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
-	var progress := {}
 	var quest_count := 0
 	if story != null:
-		progress = story.progress
 		quest_count = story.main_quest_count()
-	menu_view.story_runtime = story
-	menu_view.bind(progress, catalog, quest, quest_count)
+	menu_view.bind(story, catalog, quest, quest_count)
 	menu_view.show()
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)

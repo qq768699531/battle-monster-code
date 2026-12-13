@@ -123,7 +123,7 @@ func _assert_condition_views(menu: Control, field: Control, table: QuestTable,
 	for context in [QuestLog.CONTEXT_GUILD, QuestLog.CONTEXT_NPC]:
 		log.accept(table, 0, context)
 		progress.quests = log.data
-		menu.bind(progress, AssetCatalog.load_gameplay_catalog(),
+		menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(),
 			AssetCatalog.text_message("evt/evtlist.fxt", 2), 0)
 		menu.select_tab(MenuModel.Tab.QUEST)
 		menu.press("Enter")
@@ -143,7 +143,7 @@ func _assert_condition_views(menu: Control, field: Control, table: QuestTable,
 		assert_eq(field.goal.visible, not condition.strip_edges().is_empty())
 		assert_eq(field.goal_text, QuestDetail.quest_goal(condition.strip_edges(), 0))
 		log.remove(0)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(),
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(),
 		AssetCatalog.text_message("evt/evtlist.fxt", 2), 0)
 	menu.select_tab(MenuModel.Tab.QUEST)
 	menu.press("Enter")

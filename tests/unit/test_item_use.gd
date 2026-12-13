@@ -26,7 +26,7 @@ func test_item_actions_open_on_first_and_scrolled_rows() -> void:
 		progress["inventory"][str(ItemKind.id_of(ItemKind.Kind.CONSUMABLE, index))] = 1
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -45,7 +45,7 @@ func test_clicking_another_item_closes_the_actions_menu() -> void:
 		progress["inventory"][str(ItemKind.id_of(ItemKind.Kind.CONSUMABLE, index))] = 1
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -68,14 +68,14 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 	progress["inventory"] = {"7008": 2, "3001": 2, "4001": 2, "7006": 1, "1001": 2}
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
 	for entry: Array in [[7008, 0], [3001, 2], [4001, 3], [7006, 4], [1001, 0]]:
 		var item_id: int = entry[0]
 		menu.selected_bag_category = entry[1]
-		var rows: Array = Menu.native_inventory_rows(menu.story_progress, catalog, entry[1])
+		var rows: Array = Menu.native_inventory_rows(menu.story_runtime.progress, catalog, entry[1])
 		menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool:
 			return row.id == item_id)
 		assert_true(menu.selected_item_index >= 0, "待丢弃物品在对应背包中")
@@ -100,8 +100,8 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 		if menu.item_discard_step == 0:
 			menu.press("Enter")
 		menu.press("Enter")
-		assert_true(is_same(menu.story_progress, progress), "丢弃直接更新共享进度")
-		assert_false(menu.story_progress.inventory.has(str(item_id)), "确认后扣除所选数量")
+		assert_true(is_same(menu.story_runtime.progress, progress), "丢弃直接更新共享进度")
+		assert_false(menu.story_runtime.progress.inventory.has(str(item_id)), "确认后扣除所选数量")
 		await wait_seconds(0.5)
 		assert_false(menu.item_discard_open, "确认后关闭丢弃框")
 
@@ -128,7 +128,7 @@ func test_capacity_item_stops_at_max_and_shows_stack_message() -> void:
 	progress.monsterCapacity = SaveData.MONSTER_CAPACITY_MAX - 10
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -162,7 +162,7 @@ func test_direct_use_ignores_stale_action_selection() -> void:
 	progress.inventory = {"7008": 3}
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -181,7 +181,7 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	progress.inventory = {"7008": 3, "1001": 1}
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -375,7 +375,7 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 		"brainCurrent": 3, "brainLimit": 5}]
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -383,7 +383,7 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 	assert_true(menu.use_selected_item())
 	assert_true(menu.item_target_open, "青色道具应选择精灵")
 	assert_true(menu.use_selected_item_on_target())
-	assert_eq(menu.story_progress.monsters[0].brainCurrent, 4)
+	assert_eq(menu.story_runtime.progress.monsters[0].brainCurrent, 4)
 
 
 func test_talent_book_assigns_and_replays() -> void:
@@ -447,7 +447,7 @@ func test_talent_book_selects_monster_without_success_message() -> void:
 		"nickname": 0, "hp": 0, "sp": 1, "feel": 0, "food": 100}]
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -478,7 +478,7 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	progress.partyOrder = [0, 1]
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -489,7 +489,7 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	assert_true(menu.item_target_open, "使用后保持精灵选择窗")
 	menu.selected_party_member_index = 1
 	assert_true(menu.use_selected_item_on_target(), "可继续选择另一只精灵使用")
-	assert_eq([menu.story_progress.monsters[0].level, menu.story_progress.monsters[1].level],
+	assert_eq([menu.story_runtime.progress.monsters[0].level, menu.story_runtime.progress.monsters[1].level],
 		[6, 6], "两只精灵分别升级")
 	assert_true(menu.item_target_open, "道具用完后选择窗仍保持打开")
 	assert_false(menu.use_selected_item_on_target(), "道具用完后不能再使用")
@@ -502,7 +502,7 @@ func test_skill_book_names_use_rarity_colors() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	var page: Control = menu._pages.items
 	var title: Control = page.get_node("BookDetailFrame/HeaderClip/Content/SelectedItem")
 	var row := Menu.item_row(catalog.item(4001))
@@ -536,7 +536,7 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	var before := progress.duplicate(true)
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -577,7 +577,7 @@ func test_passive_upgrade_business_rejection_keeps_shared_progress() -> void:
 		"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -586,8 +586,8 @@ func test_passive_upgrade_business_rejection_keeps_shared_progress() -> void:
 	menu.press("Enter")
 	progress.monsters[0].passiveSlots[0] = [1, 9]
 	assert_false(menu.confirm_item_target(), "达到上限不能报告升级成功")
-	assert_eq([menu.story_progress.monsters[0].passiveSlots[0],
-		menu.story_progress.inventory[str(card_id)]], [[1, 9], 1], "业务拒绝不消耗道具")
+	assert_eq([menu.story_runtime.progress.monsters[0].passiveSlots[0],
+		menu.story_runtime.progress.inventory[str(card_id)]], [[1, 9], 1], "业务拒绝不消耗道具")
 
 
 func test_skill_book_mix_selects_owned_monster() -> void:
@@ -607,7 +607,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	progress.partyOrder = []
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.selected_bag_category = 3
 	menu.item_navigation_open = true
@@ -901,7 +901,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, index)
 		var progress: Dictionary = Story.initial_progress(0, 2)
 		progress["inventory"] = {str(item_id): 1}
-		menu.bind(progress, catalog, null)
+		menu.bind(menu_fixture_story(progress), catalog, null)
 		var apply_effects := func(result: Dictionary) -> void:
 			RewardGrant.present_effects(result.gain_effects)
 		menu.item_applied.connect(apply_effects)
@@ -931,7 +931,7 @@ func test_full_book_bag_does_not_push_an_obtained_message() -> void:
 	progress["itemCapacity"] = [0, 0, 0, 0, 0, 0]
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_item_index = 0
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
@@ -955,7 +955,7 @@ func test_ability_recovery_pushes_the_native_message() -> void:
 	progress["inventory"] = {"7015": 1}
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_item_index = 0
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
@@ -976,7 +976,7 @@ func test_expert_seal_requests_mastery_page() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.bind(progress, catalog, null)
+	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_item_index = 0
 	var requested := [0]
 	menu.mastery_change_requested.connect(func() -> void: requested[0] += 1)

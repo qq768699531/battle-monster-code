@@ -56,6 +56,10 @@ class ItemQuestWorld extends FixtureWorld:
 
 
 ## NET 页的宿主（`menu_view`）在测试里只留确认时真正用到的接口。
+class FakeProgress extends RefCounted:
+	var progress: Dictionary = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72], "parameter": {"moneyBalance": 0}}
+
+
 class FakeHost extends Control:
 	const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 
@@ -63,7 +67,7 @@ class FakeHost extends Control:
 	var selected_network_index := 0
 	var network_scroll_start := 0
 	var notice := ""
-	var story_progress: Dictionary = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72], "parameter": {"moneyBalance": 0}}
+	var story_runtime := FakeProgress.new()
 	var bought: Array = []
 	var renders := 0
 
@@ -144,7 +148,7 @@ func test_purchase_preserves_padded_keys_and_stack_capacity() -> void:
 func test_purchase_data_error_does_not_show_full_bag_notice() -> void:
 	var host: FakeHost = FakeHost.new()
 	add_child_autofree(host)
-	host.story_progress.inventory = {"0007000": 1, "7000": 1}
+	host.story_runtime.progress.inventory = {"0007000": 1, "7000": 1}
 	var screen: Control = NetworkScene.instantiate()
 	host.add_child(screen)
 	screen._confirm()
@@ -154,9 +158,8 @@ func test_purchase_data_error_does_not_show_full_bag_notice() -> void:
 	assert_true(host.bought.is_empty())
 	var menu: FixtureMenu = FixtureMenu.new()
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
-	story.progress.inventory = host.story_progress.inventory.duplicate(true)
+	story.progress.inventory = host.story_runtime.progress.inventory.duplicate(true)
 	menu.story_runtime = story
-	menu.story_progress = story.progress
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_BUG)
 	assert_push_error("原物品背包存在重复数值键")
 	assert_eq(menu.notice, "")
@@ -199,19 +202,19 @@ func test_red_supplement_countdown_uses_shared_progress() -> void:
 	field.story = Story.new(FixtureWorld.new(), live, StoryBattle)
 	field.menu_view = menu
 	field.menu_open = true
-	menu.story_progress = field.story.progress
+	menu.story_runtime = field.story
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var used := Menu.use_item(menu.story_progress, catalog, 7018, -1)
+	var used := Menu.use_item(menu.story_runtime.progress, catalog, 7018, -1)
 	assert_true(used.consumed)
 	field._advance_exp_bonus(1.0)
-	assert_eq(menu.story_progress.parameter[Story.EXP_BONUS_KEY],
+	assert_eq(menu.story_runtime.progress.parameter[Story.EXP_BONUS_KEY],
 		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单与野外读取同一倒计时")
-	var discard := Menu.discard_inventory_item(menu.story_progress, {"id": 7008}, 1)
+	var discard := Menu.discard_inventory_item(menu.story_runtime.progress, {"id": 7008}, 1)
 	assert_true(discard.ok)
 	assert_eq(field.story.progress.parameter[Story.EXP_BONUS_KEY],
 		Story.EXP_BONUS_MILLISECONDS - 1000, "菜单操作不会重置加成")
 	field._advance_exp_bonus(Story.EXP_BONUS_MILLISECONDS / 1000.0)
-	assert_eq(menu.story_progress.parameter[Story.EXP_BONUS_KEY], 0, "过期同步到菜单")
+	assert_eq(menu.story_runtime.progress.parameter[Story.EXP_BONUS_KEY], 0, "过期同步到菜单")
 	field.story.dispose()
 	field.free()
 	menu.free()
@@ -249,7 +252,6 @@ func test_screen_reports_full_bag_purchase() -> void:
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	story.progress.itemCapacity = [0, 0, 0, 0, 0, 0]
 	menu.story_runtime = story
-	menu.story_progress = story.progress
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_UNAVAILABLE)
 	assert_false(story.progress.inventory.has("7000"))
 	story.dispose()
@@ -260,7 +262,6 @@ func test_network_purchase_technical_error_does_not_show_rejection() -> void:
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	var menu := FixtureMenu.new()
 	menu.story_runtime = story
-	menu.story_progress = story.progress
 	var before: Dictionary = story.progress.duplicate(true)
 	assert_eq(menu.buy_network_offer({"id": 7999, "quantity": 1}), ERR_BUG)
 	assert_push_error("原物品目录缺少")
@@ -285,7 +286,6 @@ func test_story_purchase_technical_error_does_not_show_rejection() -> void:
 	var menu := FixtureMenu.new()
 	field.story = Story.new(MissingWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	menu.story_runtime = field.story
-	menu.story_progress = field.story.progress
 	var before: Dictionary = field.story.progress.duplicate(true)
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_BUG)
 	assert_push_error("原资源缺失: load_gameplay")
@@ -306,7 +306,6 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	field.menu_open = true
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	menu.story_runtime = field.story
-	menu.story_progress = field.story.progress
 	menu.network_purchase_completed.connect(field._menu_network_purchase_completed)
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), OK)
 	assert_true(field.drained, "入手效果交给野外层")
@@ -336,7 +335,6 @@ func test_network_purchase_checks_event_item_goal() -> void:
 		effects.append({"kind": kind, "effect": effect})
 	var menu := FixtureMenu.new()
 	menu.story_runtime = story
-	menu.story_progress = story.progress
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), OK)
 	assert_eq(effects.map(func(entry: Dictionary) -> String: return entry.kind),
 		["item-obtained", "quest-progress"])
@@ -378,7 +376,7 @@ func test_owned_green_offer_shows_native_warning() -> void:
 	add_child_autofree(host)
 	var screen: Control = NetworkScene.instantiate()
 	host.add_child(screen)
-	host.story_progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY] = true
+	host.story_runtime.progress.parameter[Story.AUTO_EXPERIENCE_BONUS_KEY] = true
 	for index in screen._offers.size():
 		if screen._offers[index].id == 7017:
 			host.selected_network_index = index

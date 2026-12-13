@@ -17,7 +17,7 @@ func test_party_discard_opens_and_removes_member() -> void:
 		"brainLimit": 99, "nickname": 0, "nativeArguments": [1, 5, 0, -1, 0]}]
 	progress["partyOrder"] = []
 	progress["monsterCapacity"] = 6
-	menu.bind(progress, assets.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), assets.load_gameplay_catalog(), null)
 	menu.selected_tab = 2
 	menu.party_navigation_open = true
 	menu.selected_party_member_index = 0
@@ -38,7 +38,7 @@ func test_party_discard_opens_and_removes_member() -> void:
 	assert_true(menu.selected_party_discard == 1, "默认落在否")
 	page.selected = 0
 	page.confirm()
-	assert_eq(menu.story_progress["monsters"].size(), 0, "确认后删除成员")
+	assert_eq(menu.story_runtime.progress["monsters"].size(), 0, "确认后删除成员")
 	await wait_seconds(0.5)
 	assert_false(menu.party_discard_open, "关闭确认框")
 
@@ -50,18 +50,18 @@ func test_party_discard_separates_party_rejection_from_corrupt_order() -> void:
 	progress["monsters"] = [{"species": 1, "level": 2, "brainCurrent": 0,
 		"brainLimit": 99, "nickname": 0, "nativeArguments": [1, 5, 0, -1, 0]}]
 	progress["partyOrder"] = [0]
-	menu.bind(progress, get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
 	menu.selected_tab = 2
 	menu.selected_party_member_index = 0
 	menu.open_party_discard()
 	assert_eq([menu.party_discard_open, menu.notice], [false, "请先让成员离开队伍，再丢弃。"],
 		"出战成员是可显示的业务拒绝")
 	menu.notice = ""
-	menu.story_progress["partyOrder"] = [0, 0]
-	menu.story_progress["monsters"].append(menu.story_progress["monsters"][0].duplicate(true))
+	menu.story_runtime.progress["partyOrder"] = [0, 0]
+	menu.story_runtime.progress["monsters"].append(menu.story_runtime.progress["monsters"][0].duplicate(true))
 	menu.selected_party_member_index = 1
 	menu.open_party_discard()
-	assert_eq([menu.party_discard_open, menu.notice, menu.story_progress["monsters"].size()],
+	assert_eq([menu.party_discard_open, menu.notice, menu.story_runtime.progress["monsters"].size()],
 		[false, "", 2], "队伍记录损坏原生报错，不写画面提示也不删除")
 	assert_push_error("出战队伍记录无效")
 
@@ -75,15 +75,15 @@ func test_party_join_separates_native_rejection_from_corrupt_hero_level() -> voi
 	progress["monsters"] = [member, member.duplicate(true), member.duplicate(true),
 		member.duplicate(true)]
 	progress["partyOrder"] = [0, 1, 2]
-	menu.bind(progress, get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
 	menu.selected_tab = 2
 	menu.selected_party_member_index = 3
 	assert_false(menu.join_selected_party_member())
 	assert_ne(menu.notice, "", "队伍已满是原生 msg 提示")
 	menu.notice = ""
-	menu.story_progress["partyOrder"] = []
-	menu.story_progress["parameter"] = {"level": "bad"}
-	assert_eq([menu.join_selected_party_member(), menu.notice, menu.story_progress.partyOrder],
+	menu.story_runtime.progress["partyOrder"] = []
+	menu.story_runtime.progress["parameter"] = {"level": "bad"}
+	assert_eq([menu.join_selected_party_member(), menu.notice, menu.story_runtime.progress.partyOrder],
 		[false, "", []], "主角等级损坏原生报错，不写画面提示也不改队伍")
 	assert_push_error("主角等级记录不可用")
 
@@ -92,7 +92,7 @@ func test_item_discard_resolves_cell_from_item_id() -> void:
 	var menu: Control = MenuScene.instantiate()
 	add_child_autofree(menu)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	menu.bind(Story.initial_progress(0, 2), catalog, null)
+	menu.bind(menu_fixture_story(Story.initial_progress(0, 2)), catalog, null)
 	var item: ItemDefinition = catalog.item(1003)
 	menu.item_discard_item = {"id": item.id, "quantity": 2}
 	menu.item_discard_open = true

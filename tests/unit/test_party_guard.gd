@@ -28,7 +28,7 @@ func _menu(party: Array) -> Control:
 		"quests": {"slots": []}, "warpEnabled": {}}
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
-	menu.open(progress, AssetCatalog.load_gameplay_catalog(), null)
+	menu.open(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	return menu
 
 

@@ -70,8 +70,8 @@ func toggle_equipment() -> void:
 
 
 func _render_party_detail() -> void:
-	var member: Dictionary = host.story_progress.monsters[host.selected_party_member_index]
-	var details: Dictionary = host.Menu.native_member_details(host.story_progress,
+	var member: Dictionary = host._presentation_progress().monsters[host.selected_party_member_index]
+	var details: Dictionary = host.Menu.native_member_details(host._presentation_progress(),
 		host.gameplay_catalog, host.selected_party_member_index)
 	present(member, details)
 

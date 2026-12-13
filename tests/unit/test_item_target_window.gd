@@ -33,6 +33,7 @@ func test_open_refreshes_title() -> void:
 
 func test_item_target_opens_as_single_window() -> void:
 	var menu: Control = MenuScene.instantiate()
+	menu.story_runtime = menu_fixture_story({})
 	get_tree().root.add_child(menu)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -40,7 +41,7 @@ func test_item_target_opens_as_single_window() -> void:
 	var win: Control = window.get_node("Window")
 	var window_party: Control = win.get_node("Content/Body/Party")
 	var menu_party: Control = menu.get_node("party")
-	menu.story_progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
+	menu.story_runtime.progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72],
 		"parameter": {}, "guildCode": 99}
 	menu.gameplay_catalog = Fixtures.data({"monsters": [{"id": 49, "kind": 0, "name_record": "item_mon.group.49.name",
@@ -98,10 +99,11 @@ func test_item_target_opens_as_single_window() -> void:
 ## 所以二级窗能连续使用；CLR（-16）才关窗回背包。
 func test_item_use_stays_open_until_clear() -> void:
 	var menu: Control = MenuScene.instantiate()
+	menu.story_runtime = menu_fixture_story({})
 	get_tree().root.add_child(menu)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	menu.story_progress = {"monsters": [
+	menu.story_runtime.progress = {"monsters": [
 		{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 5, "sp": 5},
 		{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 5, "sp": 5}],
 		"partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72], "inventory": {"1001": 2, "1017": 1},
@@ -121,21 +123,21 @@ func test_item_use_stays_open_until_clear() -> void:
 	await wait_seconds(0.3)
 	assert_true(menu.confirm_item_target(), "第一次 OK 使用成功")
 	assert_true(menu.item_target_open, "OK 使用后不关窗")
-	assert_eq(int(menu.story_progress.inventory.get("1001", 0)), 1, "第一次扣掉一个")
+	assert_eq(int(menu.story_runtime.progress.inventory.get("1001", 0)), 1, "第一次扣掉一个")
 	menu._select_party_slot(1)
 	assert_true(menu.confirm_item_target(), "换一只精灵继续 OK 使用")
 	assert_true(menu.item_target_open, "连续使用后仍停在二级窗")
-	assert_eq(int(menu.story_progress.inventory.get("1001", 0)), 0, "第二次扣掉最后一个")
+	assert_eq(int(menu.story_runtime.progress.inventory.get("1001", 0)), 0, "第二次扣掉最后一个")
 	# 道具用完后仍停在二级窗；锁定的是进入时的那件道具，不会误用到背包里别的道具。
 	menu.confirm_item_target()
 	assert_true(menu.item_target_open, "用完仍不自动退出，等 CLR")
-	assert_eq(int(menu.story_progress.inventory.get("1017", 0)), 1, "不会换成别的道具继续用")
+	assert_eq(int(menu.story_runtime.progress.inventory.get("1017", 0)), 1, "不会换成别的道具继续用")
 	# 与 PARTY 页一致：补齐的空格也能点击选中，只是 OK 什么都不做。
 	menu._select_party_slot(5)
 	assert_eq(menu.selected_party_member_index, 5, "空位可以选中")
 	assert_false(menu.confirm_item_target(), "空位按 OK 不生效")
 	assert_true(menu.item_target_open, "空位按 OK 不关窗")
-	assert_eq(int(menu.story_progress.inventory.get("1017", 0)), 1, "空位不会消耗道具")
+	assert_eq(int(menu.story_runtime.progress.inventory.get("1017", 0)), 1, "空位不会消耗道具")
 	menu.cancel_item_target()
 	await wait_seconds(0.3)
 	assert_false(menu.get_node("item_target").visible, "CLR 后关窗")

@@ -55,7 +55,7 @@ func test_first_menu_direct_item_use_while_stopping() -> void:
 	assert_eq(int(field._actor(0).action), FieldAction.Hero.WALK, "进入菜单前正在移动")
 	field._open_menu()
 	var menu: Control = field.menu_view
-	assert_true(is_same(menu.story_progress, field.story.progress), "菜单与野外共享同一份活进度")
+	assert_true(is_same(menu.story_runtime.progress, field.story.progress), "菜单与野外共享同一份活进度")
 	menu.select_tab(MenuModel.Tab.ITEMS)
 	menu.item_navigation_open = true
 	menu.item_focus = 1
@@ -169,7 +169,11 @@ func test_reopen_resets_selection_and_reads_live_progress() -> void:
 	assert_same(field.menu_view, menu, "正常关闭后复用场景")
 	assert_eq(menu.selected_tab, MenuModel.Tab.STATUS, "重开回到默认页签")
 	assert_eq(menu.selected_bag_category, 0, "重开回到默认背包")
-	assert_eq(menu.story_progress.parameter.moneyBalance, 123, "重开读取实时进度")
+	assert_eq(menu.story_runtime.progress.parameter.moneyBalance, 123, "重开读取实时进度")
+	var replaced: Dictionary = field.story.progress.duplicate(true)
+	replaced.itemCapacity[0] = 11
+	field.story.progress = replaced
+	assert_eq(menu.item_capacity(0), 11, "运行时更换进度后菜单不保留旧引用")
 	field._close_menu()
 	field._open_menu()
 	assert_ne(field.menu_view, menu, "宿主强制关闭时不复用可能未完成的子窗口")

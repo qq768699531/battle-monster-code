@@ -121,7 +121,7 @@ func select_skill(index: int) -> void:
 
 
 func _render_status() -> void:
-	var order: Array = host.Menu.native_party_order(host.story_progress)
+	var order: Array = host.Menu.native_party_order(host.story_runtime.progress)
 	if host.selected_status_page > order.size():
 		host.selected_status_page = 0
 	for slot in range(4):
@@ -134,7 +134,7 @@ func _render_status() -> void:
 				frame_index = 0
 		elif slot <= order.size() and host.status_navigation_open and host.selected_status_page == slot:
 			var member_index := int(order[slot - 1])
-			var members: Variant = SaveData.monsters(host.story_progress)
+			var members: Variant = SaveData.monsters(host.story_runtime.progress)
 			if members is Array and member_index >= 0 and member_index < members.size():
 				frame_index = host._member_attribute_group(members[member_index])
 			if frame_index < 1 or frame_index > 6:
@@ -153,10 +153,10 @@ func _render_status() -> void:
 		node.visible = hero
 	$Portrait.show()
 	if host.selected_status_page == 0:
-		var parameter: Variant = host.story_progress.get("parameter", {})
+		var parameter: Variant = host.story_runtime.progress.get("parameter", {})
 		if not parameter is Dictionary:
 			parameter = {}
-		$Title.text = host._menu_text(host.Menu.guild_title_record(host.story_progress))
+		$Title.text = host._menu_text(host.Menu.guild_title_record(host.story_runtime.progress))
 		$Title.show()
 		var identity: Variant = parameter.get("identity")
 		if identity is int and identity >= 0 and identity < host._npc_records.size():
@@ -172,11 +172,11 @@ func _render_status() -> void:
 		_render_hero(parameter, order)
 	else:
 		var member_index = int(order[host.selected_status_page - 1])
-		var members: Variant = SaveData.monsters(host.story_progress)
+		var members: Variant = SaveData.monsters(host.story_runtime.progress)
 		var member: Variant = null
 		if members is Array and member_index >= 0 and member_index < members.size():
 			member = members[member_index]
-		var details = host.Menu.native_member_details(host.story_progress, host.gameplay_catalog, member_index)
+		var details = host.Menu.native_member_details(host.story_runtime.progress, host.gameplay_catalog, member_index)
 		if details.get("ok", false):
 			$Monster.present(member, details)
 			$Monster.show()
@@ -221,13 +221,13 @@ func _render_hero(parameter: Dictionary, order: Array) -> void:
 		if index == 0:
 			value = parameter.get("level")
 		elif index == 1:
-			value = host.Menu.guild_code(host.story_progress)
+			value = host.Menu.guild_code(host.story_runtime.progress)
 		var denominator := -1
 		# 原生 Menu_Hero_Draw1 第一行右侧为 PARTY 已用/上限（Ball_stdGetPartys / Ball_guildPartys）。
 		if index == 2:
-			var limit: Variant = host.Menu.party_point_limit(host.story_progress)
+			var limit: Variant = host.Menu.party_point_limit(host.story_runtime.progress)
 			if limit is int:
-				value = host.Menu.party_points(host.story_progress, host.gameplay_catalog, order)
+				value = host.Menu.party_points(host.story_runtime.progress, host.gameplay_catalog, order)
 				denominator = limit
 		elif index == 3 and development is Dictionary:
 			var level: Variant = parameter.get("level")
@@ -332,7 +332,7 @@ func _status_portrait_request() -> Dictionary:
 		return {"key": "hero", "layers": [
 			{"path": "obj/ui_eff", "action": 1, "frame": 0, "direction": 0},
 			{"path": "face/fc00", "action": 0, "direction": 1}]}
-	var order: Array = host.Menu.native_party_order(host.story_progress)
+	var order: Array = host.Menu.native_party_order(host.story_runtime.progress)
 	var member_slot: int = host.selected_status_page - 1
 	if member_slot < 0 or member_slot >= order.size():
 		return {}

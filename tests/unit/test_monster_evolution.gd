@@ -231,7 +231,7 @@ func test_menu_queues_evolution_after_shared_progress_changes() -> void:
 	progress.partyOrder = [0]
 	progress.inventory = {"1031": 1}
 	field.story = Story.new(FixtureWorld.new(), progress, StoryBattle)
-	menu.bind(field.story.progress, catalog, null)
+	menu.bind(field.story, catalog, null)
 	menu.item_applied.connect(field._menu_item_applied)
 	menu.item_target_open = true
 	menu.item_target_item = Menu.item_row(catalog.item(1031))

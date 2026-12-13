@@ -56,13 +56,18 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ITEM_SINGLE_ROW_BAG := 3
 const WINDOW_RULE := Color("#196485")
 
-var story_progress: Dictionary = {}
 var story_runtime: StoryRuntime
+
+
+func _presentation_progress() -> Dictionary:
+	return story_runtime.progress
+
+
 func item_capacity(category: int = -1) -> int:
 	var bag := category
 	if category < 0:
 		bag = selected_bag_category
-	return SaveData.item_capacity(story_progress, bag)
+	return SaveData.item_capacity(story_runtime.progress, bag)
 
 
 ## 原生 `Menu_Option_mKeyPressed:37-40`：`ParamData.current_event_resource_id <= 2` 时存档项
@@ -194,13 +199,14 @@ func _ready() -> void:
 	if not _native_ui_error.is_empty():
 		push_error(_native_ui_error)
 	_build_frame()
-	_render_content()
+	if story_runtime != null:
+		_render_content()
 
 
-func bind(progress: Dictionary, catalog: GameplayData, text: Variant, quest_count := 0) -> void:
+func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count := 0) -> void:
 	if settings_open or help_open:
 		return
-	story_progress = progress
+	story_runtime = story
 	gameplay_catalog = catalog
 	text_resource = text
 	main_quest_progress = quest_count
@@ -218,7 +224,7 @@ func bind(progress: Dictionary, catalog: GameplayData, text: Variant, quest_coun
 	party_navigation_open = false
 	party_actions_open = false
 	selected_party_action = 0
-	var party_order := Menu.native_party_order(story_progress)
+	var party_order := Menu.native_party_order(story_runtime.progress)
 	if not party_order.is_empty():
 		selected_party_member_index = int(party_order[0])
 	party_equip_open = false
@@ -285,8 +291,8 @@ func can_reuse_after_close() -> bool:
 		not _pages.item_target.is_active()
 
 
-func open(progress: Dictionary, catalog: GameplayData, text: Variant) -> void:
-	bind(progress, catalog, text)
+func open(story: StoryRuntime, catalog: GameplayData, text: Variant) -> void:
+	bind(story, catalog, text)
 	show()
 
 
@@ -357,7 +363,7 @@ func set_touch_key(key: int) -> void:
 
 func request_save() -> void:
 	if not closed:
-		save_requested.emit(story_progress.duplicate(true))
+		save_requested.emit(story_runtime.progress.duplicate(true))
 
 
 func finish_save(error: int) -> void:
@@ -369,7 +375,7 @@ func finish_save(error: int) -> void:
 func _may_leave_party(current: int, target: int) -> bool:
 	if current != MenuModel.Tab.PARTY or target == MenuModel.Tab.PARTY:
 		return true
-	if not Menu.native_party_order(story_progress).is_empty():
+	if not Menu.native_party_order(story_runtime.progress).is_empty():
 		return true
 	notice = _menu_text(Msg.Id.PARTY_REQUIRED)
 	_render_content()
@@ -399,32 +405,32 @@ func close_menu() -> void:
 
 
 func move_selected_party_member_last() -> bool:
-	var order: Array = Menu.native_party_order(story_progress)
+	var order: Array = Menu.native_party_order(story_runtime.progress)
 	if order.is_empty():
 		notice = "当前没有可调整的出战成员"
 		_render_content()
 		return false
-	if Menu.move_party_member_last(story_progress, selected_party_member_index) != \
+	if Menu.move_party_member_last(story_runtime.progress, selected_party_member_index) != \
 			Menu.PartyChange.CHANGED:
 		return false
 	notice = "已调整队伍顺序"
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	_render_content()
 	return true
 
 
 func leave_selected_party_member() -> bool:
-	if Menu.leave_party(story_progress, selected_party_member_index) != Menu.PartyChange.CHANGED:
+	if Menu.leave_party(story_runtime.progress, selected_party_member_index) != Menu.PartyChange.CHANGED:
 		return false
 	party_actions_open = false
 	notice = "已离开队伍"
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	_render_content()
 	return true
 
 
 func join_selected_party_member() -> bool:
-	var result: Menu.PartyChange = Menu.join_party(story_progress, gameplay_catalog,
+	var result: Menu.PartyChange = Menu.join_party(story_runtime.progress, gameplay_catalog,
 		selected_party_member_index)
 	if result == Menu.PartyChange.INVALID_DATA:
 		return false
@@ -434,7 +440,7 @@ func join_selected_party_member() -> bool:
 		return false
 	party_actions_open = false
 	notice = "已设定出战队伍"
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	_render_content()
 	return true
 
@@ -455,7 +461,7 @@ func open_party_discard() -> void:
 	if selected_tab != MenuModel.Tab.PARTY or party_discard_open or party_details_open or party_equip_open:
 		return
 	var index: int = selected_party_member_index
-	var preview: Dictionary = story_progress.duplicate(true)
+	var preview: Dictionary = story_runtime.progress.duplicate(true)
 	var result: Menu.Discard = Menu.discard_party_member(preview, index)
 	if result == Menu.Discard.INVALID_DATA:
 		return
@@ -466,7 +472,7 @@ func open_party_discard() -> void:
 	party_actions_open = false
 	party_discard_open = true
 	party_discard_index = index
-	party_discard_target = story_progress.monsters[index].duplicate(true)
+	party_discard_target = story_runtime.progress.monsters[index].duplicate(true)
 	selected_party_discard = 1
 	if int(party_discard_target.nativeArguments[3]) >= 0:
 		notice = "丢弃会同时销毁身上的装备，不返还背包。"
@@ -479,7 +485,7 @@ func open_party_discard() -> void:
 func _on_party_discard_decided(_count: int) -> void:
 	if not party_discard_open:
 		return
-	var members: Array = story_progress.monsters
+	var members: Array = story_runtime.progress.monsters
 	var index: int = party_discard_index
 	if index < 0 or index >= members.size() or members[index] != party_discard_target:
 		notice = "所选成员已变化，未丢弃；请取消后重新选择。"
@@ -494,11 +500,11 @@ func _on_party_discard_decided(_count: int) -> void:
 
 ## 确认丢弃：出战中返回业务提示；数据损坏已原生报错，不写提示。
 func _discard_party_member(index: int) -> String:
-	var result: Menu.Discard = Menu.discard_party_member(story_progress, index)
+	var result: Menu.Discard = Menu.discard_party_member(story_runtime.progress, index)
 	if result == Menu.Discard.IN_PARTY:
 		return Menu.DISCARD_IN_PARTY_NOTICE
 	if result == Menu.Discard.DISCARDED:
-		progress_changed.emit(story_progress)
+		progress_changed.emit(story_runtime.progress)
 	return ""
 
 
@@ -518,11 +524,11 @@ func _on_party_discard_selection_changed(_step: int, selection: int) -> void:
 func open_party_equipment() -> void:
 	if party_equip_open:
 		return
-	var monsters: Variant = SaveData.monsters(story_progress)
+	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	if not monsters is Array or selected_party_member_index < 0 or \
 			selected_party_member_index >= monsters.size():
 		return
-	var details := Menu.native_member_details(story_progress, gameplay_catalog,
+	var details := Menu.native_member_details(story_runtime.progress, gameplay_catalog,
 		selected_party_member_index)
 	var equipment: Variant = details.get("member", {}).get("nativeArguments", [])
 	if equipment is Array and equipment.size() >= 4 and equipment[3] is int and \
@@ -542,22 +548,22 @@ func open_party_equipment() -> void:
 func equip_selected_party_member() -> bool:
 	if not party_equip_open or _pages.party_equipment.window.is_transitioning():
 		return false
-	var rows := Menu.native_inventory_rows(story_progress, gameplay_catalog, 1)
+	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog, 1)
 	if selected_equipment_index < 0 or selected_equipment_index >= rows.size():
 		return false
-	var result: Dictionary = Menu.equip_party_member(story_progress, gameplay_catalog,
+	var result: Dictionary = Menu.equip_party_member(story_runtime.progress, gameplay_catalog,
 		selected_party_member_index,
 		int(rows[selected_equipment_index].id))
 	if result.status != Menu.PartyChange.CHANGED:
 		return false
 	notice = "已装备 %s" % _native_item_name(result.item)
 	_pages.party_equipment.window.close_window()
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	return true
 
 
 func unequip_selected_party_member() -> bool:
-	var result: Dictionary = Menu.unequip_party_member(story_progress, gameplay_catalog,
+	var result: Dictionary = Menu.unequip_party_member(story_runtime.progress, gameplay_catalog,
 		selected_party_member_index)
 	if result.status == Menu.PartyChange.INVALID_DATA:
 		return false
@@ -567,7 +573,7 @@ func unequip_selected_party_member() -> bool:
 		return false
 	party_actions_open = false
 	notice = "已卸下 %s" % _native_item_name(result.item)
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	_render_content()
 	return true
 
@@ -858,7 +864,7 @@ func use_selected_item() -> bool:
 	if not Menu.item_needs_target(item):
 		# 原生第二层状态 5：`Ball_stdUseEx(0, 0, record)` —— 不选精灵，效果直接结算。
 		var direct_seed := randi()
-		var direct: Dictionary = Menu.use_item(story_progress, gameplay_catalog, int(item.id), -1,
+		var direct: Dictionary = Menu.use_item(story_runtime.progress, gameplay_catalog, int(item.id), -1,
 			direct_seed)
 		if direct.get("status") == RewardGrant.ItemStatus.ERROR:
 			return false
@@ -877,7 +883,7 @@ func use_selected_item() -> bool:
 			notice = direct_notice
 			_render_content()
 			return false
-		progress_changed.emit(story_progress)
+		progress_changed.emit(story_runtime.progress)
 		item_applied.emit(direct)
 		notice = direct_notice
 		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
@@ -890,7 +896,7 @@ func use_selected_item() -> bool:
 			return true
 		_render_content()
 		return true
-	var monsters: Variant = SaveData.monsters(story_progress)
+	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	if not monsters is Array or monsters.is_empty():
 		notice = "当前没有可选择的精灵。"
 		_render_content()
@@ -931,14 +937,14 @@ func open_item_discard() -> bool:
 
 ## 原生状态 7 的确认（`Item_stdDels`）：扣除后回到道具列表。
 func discard_selected_item() -> bool:
-	var result := Menu.discard_inventory_item(story_progress, item_discard_item,
+	var result := Menu.discard_inventory_item(story_runtime.progress, item_discard_item,
 		item_discard_count)
 	if not result.get("ok", false):
 		notice = str(result.get("error", "道具丢弃失败"))
 		_render_content()
 		return false
 	notice = "已丢弃 %s ×%d" % [_native_item_name(item_discard_item), item_discard_count]
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	_render_content()
 	return true
 
@@ -986,14 +992,14 @@ func _reset_item_discard_after_close() -> void:
 
 ## 放弃任务直接更新野外运行时持有的任务槽。
 func discard_quest(quest_id: int) -> bool:
-	var result := Menu.discard_quest(story_progress, quest_id)
+	var result := Menu.discard_quest(story_runtime.progress, quest_id)
 	if not result.ok:
 		if result.get("status") == RewardGrant.ItemStatus.ERROR:
 			return false
 		notice = result.error
 		_render_content()
 		return false
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	return true
 
 
@@ -1004,13 +1010,10 @@ func buy_network_offer(offer: Dictionary) -> Error:
 		push_error("NET 商品数据无效：%s" % offer)
 		return ERR_BUG
 	if int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) \
-			and story_progress.parameter.get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+			and story_runtime.progress.parameter.get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
 		notice = "不能再购买了"
 		_render_content()
 		return ERR_UNAVAILABLE
-	if story_runtime == null or not is_same(story_runtime.progress, story_progress):
-		push_error("NET 购买缺少共享的野外进度")
-		return ERR_BUG
 	var status: int = story_runtime.network_buy_item(int(offer.id), int(offer.quantity))
 	if status == RewardGrant.ItemStatus.ERROR:
 		return ERR_BUG
@@ -1019,14 +1022,14 @@ func buy_network_offer(offer: Dictionary) -> Error:
 		_render_content()
 		return ERR_UNAVAILABLE
 	notice = ""
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	network_purchase_completed.emit()
 	_render_content()
 	return OK
 
 
 func _selected_inventory_item() -> Dictionary:
-	var rows := Menu.native_inventory_rows(story_progress, gameplay_catalog,
+	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog,
 		selected_bag_category)
 	if selected_item_index < 0 or selected_item_index >= rows.size():
 		return {}
@@ -1038,7 +1041,7 @@ func confirm_item_target() -> bool:
 	if not item_target_open:
 		return false
 	# 与 PARTY 页一致：光标停在没有记录的格位时 OK 什么也不做（原生 `n2 > ::n2` 直接返回）。
-	var monsters: Variant = SaveData.monsters(story_progress)
+	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	if not monsters is Array or selected_party_member_index < 0 or \
 			selected_party_member_index >= monsters.size():
 		return false
@@ -1057,7 +1060,7 @@ func _confirm_item_mix() -> bool:
 		notice = "道具已不可用。"
 		_render_content()
 		return false
-	var result := Menu.mix_item(story_progress, item, selected_party_member_index, gameplay_catalog)
+	var result := Menu.mix_item(story_runtime.progress, item, selected_party_member_index, gameplay_catalog)
 	if not result.get("ok", false):
 		if result.has("message_id"):
 			notice = _menu_text(int(result["message_id"]))
@@ -1065,7 +1068,7 @@ func _confirm_item_mix() -> bool:
 			notice = str(result.get("error", "道具合成失败"))
 		_render_content()
 		return false
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	notice = ""
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
 		MessageStack.push_item_mix(int(item.id))
@@ -1090,7 +1093,7 @@ func cancel_item_target() -> void:
 
 ## 二级选择的当前持有量（原生 `Item_fndCount`）：道具行消失后仍能用快照里的 id 查。
 func _item_target_quantity(item: Dictionary) -> int:
-	var inventory: Variant = story_progress.get("inventory")
+	var inventory: Variant = story_runtime.progress.get("inventory")
 	if not inventory is Dictionary or not item.has("id"):
 		return 0
 	for key: Variant in inventory:
@@ -1106,7 +1109,7 @@ func use_selected_item_on_target() -> bool:
 	if not item_target_open:
 		return false
 	var item := item_target_item
-	var monsters: Variant = SaveData.monsters(story_progress)
+	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	if item.is_empty() or _item_target_quantity(item) <= 0:
 		# 原生 `Ball_stdUseEx` 的 default 分支：道具已用完／不可用只提示 510，不关窗。
 		notice = _menu_text(Msg.Id.ITEM_UNUSABLE)
@@ -1117,7 +1120,7 @@ func use_selected_item_on_target() -> bool:
 		return false
 	var member_index := selected_party_member_index
 	var random_seed := randi()
-	var result := Menu.use_item(story_progress, gameplay_catalog, int(item.id), member_index,
+	var result := Menu.use_item(story_runtime.progress, gameplay_catalog, int(item.id), member_index,
 		random_seed)
 	if result.get("status") == RewardGrant.ItemStatus.ERROR:
 		return false
@@ -1134,7 +1137,7 @@ func use_selected_item_on_target() -> bool:
 			func(id: int) -> String: return _menu_text(id))
 		_render_content()
 		return false
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 	item_applied.emit(result)
 	notice = ItemEffect.describe(code, item.get("detail_slots", []),
 		func(id: int) -> String: return _menu_text(id))
@@ -1161,7 +1164,7 @@ func _native_item_mix_status(item: Dictionary) -> String:
 	var slots: Variant = item.get("detail_slots")
 	if not slots is Array or slots.size() <= Menu.MIX_RECIPE_SLOTS.back():
 		return "合成配方不可用"
-	if Menu.material_recipe_possible(story_progress, item):
+	if Menu.material_recipe_possible(story_runtime.progress, item):
 		return "合成材料齐全"
 	return "合成材料不足"
 
@@ -1198,15 +1201,13 @@ func _open_world_map(focus_map_id := -1, quest_pages: Variant = null) -> void:
 		notice = "世界地图节点表缺失；未打开世界地图。"
 		_render_content()
 		return
-	var progress: Dictionary = {}
-	if story_progress is Dictionary:
-		progress = story_progress
-	var player_map := int(progress.get("mapId", 0))
+	var player_map := int(story_runtime.progress.get("mapId", 0))
 	var map_focus := player_map
 	if focus_map_id > 0:
 		map_focus = focus_map_id
-	if not _pages.world_map.open(_assets, data, player_map, progress.get("warpEnabled", {}),
-			progress.get("warpPassed", {}), quest_pages, map_focus):
+	if not _pages.world_map.open(_assets, data, player_map,
+			story_runtime.progress.get("warpEnabled", {}),
+			story_runtime.progress.get("warpPassed", {}), quest_pages, map_focus):
 		return
 	world_map_open = true
 	notice = ""
@@ -1311,7 +1312,7 @@ func _item_visible_rows() -> int:
 
 
 func _party_display_members() -> Array[int]:
-	var monsters: Variant = SaveData.monsters(story_progress)
+	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	var members: Array[int] = []
 	if monsters is Array:
 		for index in range(monsters.size()):
@@ -1336,7 +1337,7 @@ func _native_grade_color(grade_index: int, party_member: bool) -> Variant:
 
 
 func _status_page_count() -> int:
-	return Menu.status_page_count(story_progress)
+	return Menu.status_page_count(story_runtime.progress)
 
 
 func _member_attribute_group(member: Variant) -> int:
@@ -1398,7 +1399,7 @@ func _stage_status_attribute(index: int) -> void:
 
 
 func _stage_status_allocation() -> void:
-	var result := Menu.status_allocation_preview(story_progress,
+	var result := Menu.status_allocation_preview(story_runtime.progress,
 		pending_status_allocation, selected_status_attribute)
 	if not result.get("ok", false):
 		notice = str(result.get("error", "能力点暂不可分配"))
@@ -1444,14 +1445,14 @@ func _resolve_status_confirmation(accepted: bool) -> void:
 	if not accepted:
 		_close_status_confirmation()
 		return
-	var result := Menu.apply_status_allocation(story_progress,
+	var result := Menu.apply_status_allocation(story_runtime.progress,
 		pending_status_allocation)
 	if not result.get("ok", false):
 		_close_status_confirmation()
 		notice = str(result.get("error", "能力点应用失败"))
 		return
 	_close_status_confirmation()
-	progress_changed.emit(story_progress)
+	progress_changed.emit(story_runtime.progress)
 
 
 ## 菜单收起／重绑时把确认窗直接落回稳态，不留半开动画。
