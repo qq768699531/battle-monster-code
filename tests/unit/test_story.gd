@@ -3016,6 +3016,11 @@ func test_gamepad_stick_changes_direction_and_releases_in_field() -> void:
 	stick.axis = JOY_AXIS_LEFT_Y
 	stick.axis_value = 0.5
 	assert_true(field.handle_stick(stick))
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "横轴幅度更大时斜推仍向右")
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.0
+	assert_true(field.handle_stick(stick))
+	assert_eq(field._walk_direction, Vector2i.DOWN, "横轴回中后应沿仍按住的纵轴移动")
 	for frame in range(10):
 		await _advance_scene_tick(field)
 	assert_gt(float(hero.y), float(tile.y))
