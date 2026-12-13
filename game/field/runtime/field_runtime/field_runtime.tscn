@@ -28,8 +28,9 @@ region = Rect2(0, 0, 87, 28)
 [sub_resource type="ViewportTexture" id="ViewportTexture_world"]
 viewport_path = NodePath("WorldViewport")
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_tint"]
+resource_local_to_scene = true
 shader = ExtResource("10")
-shader_parameter/mode = 1
+shader_parameter/mode = 0
 shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
 
 [sub_resource type="World2D" id="StoryCameraWorld"]
