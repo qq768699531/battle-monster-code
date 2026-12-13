@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_button/dialogue_button.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_window/dialogue_window.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_text/dialogue_text.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="8"]
 
 [sub_resource type="AtlasTexture" id="Atlas_5"]
 atlas = ExtResource("Sheet_common_ui_battle")

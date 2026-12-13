@@ -6,6 +6,7 @@ extends Control
 ## `JC_fntSetPALETTE` 定义调色板。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const PortraitAnimation = preload("res://engine/anim/portrait_animation/portrait_animation.gd")
 
 const CHAT_WINDOW := Rect2(1, 184, 398, 55)
 const TEXT_PAGE_LINE_COUNT := 2
@@ -60,10 +61,11 @@ var _font: Font
 var _portrait_loaded := false
 var _portrait_action_valid := false
 var _portrait_render_action := -1
+var _portrait_scene: PackedScene
 var _entry_frame := 0
 ## 立绘正在播淡出（原生没有这一段，是本工程给对话收尾补的退场）。
 var _exiting := false
-@onready var _portrait: Node2D = $PortraitLayers/PortraitAnimation
+@onready var _portrait: PortraitAnimation = $PortraitLayers/PortraitAnimation
 @onready var _entry_player: AnimationPlayer = $PortraitEntry
 
 
@@ -423,15 +425,17 @@ func _load_portrait() -> void:
 	if portrait_id == 999 or portrait_id in ABSENT_FACE_IDS \
 			or (portrait_id >= ABSENT_FACE_FIRST and portrait_id <= ABSENT_FACE_LAST):
 		return
-	var path := "face/fc%02d" % portrait_id
-	if not ResourceLoader.exists(_portrait.scene_path(path)):
-		push_error("Native portrait animation is not registered: %s." % path)
+	var identity := "face/fc%02d" % portrait_id
+	var path: String = _catalog.animation_scene_path(identity)
+	if not ResourceLoader.exists(path):
+		push_error("Native portrait animation is not registered: %s." % identity)
 		return
+	_portrait_scene = load(path) as PackedScene
 	# Object_drawBASIC retries action zero when the requested action has no frames.
-	if not _portrait.present(path, portrait_action, _portrait_direction(), true, false, 0):
+	if not _portrait.present(_portrait_scene, portrait_action, _portrait_direction(), 0):
 		return
 	_portrait_loaded = true
-	_portrait_render_action = _portrait.playback_state().action
+	_portrait_render_action = _portrait.current_action()
 	_portrait_action_valid = true
 	_render_portrait()
 
@@ -439,8 +443,7 @@ func _load_portrait() -> void:
 func _render_portrait() -> void:
 	if not _portrait_loaded or not _portrait_action_valid:
 		return
-	var path := "face/fc%02d" % portrait_id
-	_portrait.present(path, _portrait_render_action, _portrait_direction())
+	_portrait.present(_portrait_scene, _portrait_render_action, _portrait_direction())
 	portrait_position = _portrait_anchor()
 	portrait_layers.position = portrait_position
 	_portrait_sprites.clear()
@@ -451,6 +454,7 @@ func _clear_portrait() -> void:
 	if not is_instance_valid(portrait_layers):
 		return
 	_portrait.clear()
+	_portrait_scene = null
 	_portrait_sprites.clear()
 
 

@@ -66,6 +66,7 @@ var _action := -1
 var _looped := true
 var _running := true
 var _player: AnimationPlayer
+var _packed: PackedScene
 var _source_materials: Dictionary = {}
 var _gray_materials: Dictionary = {}
 var _grayscale := false
@@ -480,11 +481,28 @@ func _ready() -> void:
 ## fallback 对应原生 Object_drawBASIC 在请求动作无帧时回退到默认动作的行为。
 func present(identity: String, action: int = 0, direction: int = 0, looped: bool = true,
 		preserve_phase: bool = false, fallback: int = -1) -> bool:
+	return _present(identity, null, action, direction, looped, preserve_phase, fallback)
+
+
+## 上层可直接注入动画场景，供不依赖资源目录的通用播放器复用。
+func present_scene(packed: PackedScene, action: int = 0, direction: int = 0, looped: bool = true,
+		preserve_phase: bool = false, fallback: int = -1) -> bool:
+	if packed == null:
+		push_error("Animation scene is missing.")
+		return false
+	var identity: String = "scene:" + packed.resource_path
+	if packed.resource_path.is_empty():
+		identity = "scene:%d" % packed.get_instance_id()
+	return _present(identity, packed, action, direction, looped, preserve_phase, fallback)
+
+
+func _present(identity: String, packed: PackedScene, action: int, direction: int, looped: bool,
+		preserve_phase: bool, fallback: int) -> bool:
 	if identity != _identity or _player == null:
-		if not _enter_scene(identity, looped):
+		if not _enter_scene(identity, packed, looped):
 			return false
 	elif looped != _looped:
-		_attach_library(identity, looped)
+		_attach_library(identity, looped, _packed)
 	_direction = direction
 	# Object_drawSPRITE 的镜像位：只翻转内容容器，不重建实例也不重播动作。
 	var horizontal_scale := 1.0
@@ -517,14 +535,15 @@ func present(identity: String, action: int = 0, direction: int = 0, looped: bool
 
 
 # 按 identity 重建 ANI 场景树，并挂上只读共享的动画库。
-func _enter_scene(identity: String, looped: bool) -> bool:
-	var path := scene_path(identity)
-	var packed := load(path) as PackedScene
+func _enter_scene(identity: String, packed: PackedScene, looped: bool) -> bool:
 	if packed == null:
-		push_error("Monster scene is unavailable: " + path)
+		packed = load(scene_path(identity)) as PackedScene
+	if packed == null:
+		push_error("Monster scene is unavailable: " + identity)
 		return false
 	_normalize_scene(packed)
 	clear()
+	_packed = packed
 	var scene := packed.instantiate() as Node2D
 	$Content.add_child(scene)
 	if scene is MonsterContentView:
@@ -539,7 +558,7 @@ func _enter_scene(identity: String, looped: bool) -> bool:
 	if _manual:
 		callback_mode = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_player.callback_mode_process = callback_mode
-	_attach_library(identity, looped)
+	_attach_library(identity, looped, packed)
 	_identity = identity
 	for mode: int in scene.get_meta("unapplied_blend_modes", []):
 		var warning_key := "%s:%d" % [identity, mode]
@@ -564,6 +583,7 @@ func clear() -> void:
 		$Content.remove_child(node)
 		node.free()
 	_player = null
+	_packed = null
 	_action = -1
 	_source_materials.clear()
 	_gray_materials.clear()
@@ -784,9 +804,8 @@ func set_alpha_locked(value: bool) -> void:
 	_alpha_locked = value
 
 
-func _attach_library(identity: String, looped: bool) -> void:
+func _attach_library(identity: String, looped: bool, packed: PackedScene) -> void:
 	if not _scene_libraries.has(identity):
-		var packed := load(scene_path(identity)) as PackedScene
 		var name := _content_library_name(identity, packed)
 		var semantic: AnimationLibrary = null
 		if name == &"":
