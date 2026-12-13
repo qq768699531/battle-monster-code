@@ -193,6 +193,11 @@ func test_passive_rewards_belong_to_party_members() -> void:
 	var progress := _progress()
 	progress.monsters[0].sp = 0
 	var settlement: BattleSettlement = Settlement.create(battle, progress, catalog, _quiet)
+	assert_eq(settlement.passive_notices, [
+		{"owner": 3, "effect": 24}, {"owner": 3, "effect": 56},
+		{"owner": 3, "effect": 62}, {"owner": 3, "effect": 23},
+		{"owner": 4, "effect": 23}, {"owner": 3, "effect": 61}],
+		"按原版顺序保留每次被动发动，包括相同效果的不同持有者")
 	assert_eq(settlement.rows.map(func(row: Dictionary) -> int: return row.experience_gain),
 		[1000, 1100, 1200, 1000], "队员经验加成取己方对应槽，队伍经验加成共享")
 	settlement._random = func(_limit: int) -> int: return 0
@@ -203,6 +208,21 @@ func test_passive_rewards_belong_to_party_members() -> void:
 	settlement.apply(progress)
 	assert_eq([progress.monsters[0].hp, progress.monsters[0].sp],
 		[mini(max_hp, 40 + max_hp / 2), max_sp], "战后恢复被动写回存档")
+
+
+func test_reward_notices_repeat_and_skip_fallen_members() -> void:
+	var catalog: GameplayData = Fixtures.battle_catalog()
+	var battle: RefCounted = _won_battle(catalog)
+	battle.balls[3].passives[24] = 10
+	battle.balls[4].passives[24] = 10
+	battle.balls[5].passives[24] = 10
+	battle.balls[5].hp = 0
+	battle.balls[4].passives[61] = 10
+	var settlement: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
+	assert_eq(settlement.passive_notices, [
+		{"owner": 3, "effect": 24}, {"owner": 4, "effect": 24},
+		{"owner": 4, "effect": 61}],
+		"相同效果逐只提示，倒下队员不参与")
 
 
 func test_ranked_battle_adds_ranking_drop() -> void:

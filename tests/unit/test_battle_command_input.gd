@@ -84,6 +84,7 @@ class TargetSelectionView:
 	var executed := false
 	var executed_target := -1
 	var executed_action := ""
+	var observed_flashes: Array[Dictionary] = []
 
 	func _ready() -> void:
 		pass
@@ -100,7 +101,9 @@ class TargetSelectionView:
 		pass
 
 	func _refresh_display() -> void:
-		pass
+		if _action != null:
+			observed_flashes.append_array(_action.flashes.duplicate(true))
+			_action.clear_effects()
 
 
 class TouchShortcutView:
@@ -110,6 +113,21 @@ class TouchShortcutView:
 
 	func _touch_command(key: int) -> void:
 		keys.append(key)
+
+
+class ReturnSelectionView:
+	extends TargetSelectionView
+
+	var return_started := false
+
+	func _begin_poison() -> bool:
+		return false
+
+	func _next() -> void:
+		pass
+
+	func _state_25() -> void:
+		return_started = true
 
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
@@ -178,6 +196,7 @@ func _ball(species: int) -> Dictionary:
 
 func _target_selection_page(model: BattleModel, actions: Control) -> TargetSelectionView:
 	var page := TargetSelectionView.new()
+	page.add_child(FieldScene.instantiate())
 	page.add_child(actions)
 	page.add_child(BattleActionScene.instantiate())
 	for clock_name in ["PoisonPlayer", "ObjectFade"]:
@@ -290,6 +309,167 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 			expected_gain = manual_gain + int(manual_gain * -40 / 100)
 		assert_eq(page.settlement.rows[0].experience_gain, expected_gain,
 			"结算使用本场曾启用 AUTO 的标志和购买权益")
+	MessageStack.active = old_stack
+
+
+func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> void:
+	var old_stack: Control = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var enemies: Array[Dictionary] = [_ball(0), _ball(13), _ball(49)]
+	var party: Array[Dictionary] = [_ball(49), _ball(62), _ball(86)]
+	enemies[0].passives[Battle.PRIORITY_PASSIVE] = 100
+	enemies[0].passive_slots = [[155, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	party[2].passives[Battle.PRIORITY_PASSIVE] = 100
+	party[2].passive_slots = [[149, 1], [155, 0], [155, 1], [155, 1], [0, 0], [0, 0]]
+	var model := Battle.new(enemies, party, func(_limit: int) -> int: return 0)
+	var page := _target_selection_page(model, ActionsScene.instantiate())
+	page._assets = AssetCatalog
+	MessageStack.say("existing")
+	page._announce_opening_passive()
+	page._announce_opening_passive()
+	var name_text: String = AssetCatalog.text_message("common/item_skill.dat",
+		"item_skill.group.155.name")
+	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
+	assert_eq(notices.messages, ["existing", "#PFF0#C0[%s] %s" % [name_text, activated]],
+		"双方命中只提示最后一位，忽略失效槽及重复效果，且不清除已有消息")
+	notices.messages.clear()
+	model.opening_passive_owner = 0
+	page._announce_opening_passive()
+	assert_eq(notices.messages, ["#PF00#C0[%s] %s" % [name_text, activated]],
+		"敌方提示使用敌方颜色")
+	notices.messages.clear()
+	model.opening_passive_owner = Battle.NO_TARGET
+	page._announce_opening_passive()
+	assert_eq(notices.messages, [], "没有发动时不提示")
+	MessageStack.active = old_stack
+
+
+func test_passive_return_revival_uses_scene_frame_and_reports_each_side_once() -> void:
+	var old_stack: Control = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	for slot: int in [0, 4]:
+		model.balls[slot].hp = 0
+		model.balls[slot].passives[Battle.REVIVE_PASSIVE] = 50
+		model.balls[slot].passive_slots = [[152, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	model.result = "won"
+	var page := _target_selection_page(model, ActionsScene.instantiate())
+	page._assets = AssetCatalog
+	page.phase = "position"
+	page._display_balls = model.presentation_balls()
+	page._action.reset_poses(model.balls)
+	page._action.return_stepped.connect(page._return_stepped)
+	page._action.begin_return({}, {})
+	page._action._timeline.advance(0.45)
+	assert_eq([model.balls[0].hp, model.balls[4].hp, notices.messages.size()],
+		[0, 0, 0], "第 10 帧前不复活或提示")
+	page._action._timeline.advance(0.06)
+	var name_text: String = AssetCatalog.text_message("common/item_skill.dat",
+		"item_skill.group.152.name")
+	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
+	assert_eq([page.observed_flashes, notices.messages, model.result],
+		[[{"slot": 0, "action": AniAction.Effect.REVIVE},
+			{"slot": 4, "action": AniAction.Effect.REVIVE}],
+			["#PF00#C0[%s] %s" % [name_text, activated],
+			"#PFF0#C0[%s] %s" % [name_text, activated]], null],
+		"第 10 帧按敌我顺序复活并分别产生特效和提示")
+	page._return_stepped(BattleView.RETURN_REVIVE_FRAME)
+	assert_eq([page.observed_flashes.size(), notices.messages.size()], [2, 2],
+		"每只精灵只复活一次")
+	MessageStack.active = old_stack
+
+
+func test_return_selects_next_actor_once_after_revival() -> void:
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	for ball: Dictionary in model.balls:
+		ball.speed = 0
+	model.balls[0].speed = 300
+	model.balls[0].statuses[2] = {"stacks": 1, "remaining": 3}
+	model.balls[3].speed = 200
+	var page: Control = BattleScene.instantiate()
+	page.set_script(ReturnSelectionView)
+	add_child_autofree(page)
+	page.battle = model
+	page._selection_pending = true
+	page._finish_return()
+	assert_eq(int(model.balls[0].statuses[2].remaining), 2)
+	page._finish_return()
+	assert_eq(int(model.balls[0].statuses[2].remaining), 2, "回位重复通知不得重复选择")
+
+
+func test_poison_death_enters_return_before_selecting_next_actor() -> void:
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	var page: Control = BattleScene.instantiate()
+	page.set_script(ReturnSelectionView)
+	add_child_autofree(page)
+	page.battle = model
+	model.balls[model.actor].hp = 0
+	page._finish_poison()
+	assert_true(page.return_started)
+	assert_true(page._selection_pending)
+
+
+func test_passive_settlement_notices_remain_in_global_stack() -> void:
+	var old_stack: Control = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	for slot: int in [3, 4]:
+		model.balls[slot].passives[24] = 10
+		model.balls[slot].passive_slots = [[70, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	model.balls[4].passives[61] = 10
+	model.balls[4].passive_slots[1] = [157, 1]
+	var page := _target_selection_page(model, ActionsScene.instantiate())
+	page._assets = AssetCatalog
+	page._presentation = Presentation.new(AssetCatalog)
+	page._progress = Story.initial_progress(0, 2)
+	assert_true(page._prepare_settlement())
+	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
+	var growth: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.70.name")
+	var money: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.157.name")
+	page.queue_free()
+	await get_tree().process_frame
+	assert_eq(notices.messages, ["#PFF0#C0[%s] %s" % [growth, activated],
+		"#PFF0#C0[%s] %s" % [growth, activated],
+		"#PFF0#C0[%s] %s" % [money, activated]],
+		"同名提示按每次发动入栈，页面退出不清除全局栈")
+	MessageStack.active = old_stack
+
+
+func test_action_passive_notices_resolve_actual_effect_and_preserve_repeats() -> void:
+	var old_stack: Control = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
+	model.balls[3].passive_slots = [[73, 1], [88, 1], [0, 0], [0, 0], [0, 0], [0, 0]]
+	model.balls[0].passive_slots = [[145, 1], [103, 1], [0, 0], [0, 0], [0, 0], [0, 0]]
+	model.balls[3].passives[30] = 100
+	model.balls[0].passives[55] = 100
+	model.balls[0].passives[35] = 50
+	var page := _target_selection_page(model, ActionsScene.instantiate())
+	page._assets = AssetCatalog
+	model.passive_activated.connect(page._say_effect_activated)
+	model._physical_passives(model.balls[3], model.balls[0], 10)
+	model._physical_passives(model.balls[3], model.balls[0], 10)
+	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
+	var drain: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.88.name")
+	var reflect: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.145.name")
+	var counter: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.103.name")
+	var triplet := ["#PFF0#C0[%s] %s" % [drain, activated],
+		"#PF00#C0[%s] %s" % [reflect, activated],
+		"#PF00#C0[%s] %s" % [counter, activated]]
+	assert_eq(notices.messages, triplet + triplet, "按实际效果查装备，重复发动逐条保留")
 	MessageStack.active = old_stack
 
 

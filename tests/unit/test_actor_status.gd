@@ -41,6 +41,48 @@ func test_sleep_faint_and_transform_have_icons() -> void:
 	assert_eq([int(StatusEffect.ICONS[10]), int(StatusEffect.ICONS[2]), int(StatusEffect.ICONS[24])],
 		[14, 3, 34], "图标动作与 Param_dmg2SKILL 的 case 对应")
 
+
+func test_freeze_effect_starts_loops_and_clears() -> void:
+	var actor: Control = ActorScene.instantiate()
+	add_child_autofree(actor)
+	var ball := {"direction": 0, "hp": 10, "statuses": {2: {"stacks": 1, "remaining": 3}}}
+	actor.present(ball, {})
+	var icon: Node2D = actor.status_icons.get_child(0)
+	assert_eq([icon.visible, icon.playback_state().action], [true, 3], "冻结先播放入场动作")
+	icon.set_manual(true)
+	icon.advance(10.0)
+	assert_eq([icon.visible, icon.playback_state().action, icon.playback_state().looped],
+		[true, 4, true], "入场结束后循环")
+	ball.statuses.clear()
+	actor.present(ball, {})
+	assert_false(icon.visible, "解除冻结后立即隐藏")
+
+
+func test_freeze_effect_renders_and_disappears() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(160, 160)
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var actor: Control = ActorScene.instantiate()
+	viewport.add_child(actor)
+	actor.position = Vector2(80, 80)
+	var ball := {"direction": 0, "hp": 10, "statuses": {2: {"stacks": 1, "remaining": 3}}}
+	actor.present(ball, {})
+	var icon: Node2D = actor.status_icons.get_child(0)
+	icon.set_manual(true)
+	icon.advance(0.1)
+	await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	var frozen: Image = viewport.get_texture().get_image()
+	assert_gt(frozen.get_used_rect().get_area(), 0, "冻结状态产生可见像素")
+	ball.statuses.clear()
+	actor.present(ball, {})
+	await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	var cleared: Image = viewport.get_texture().get_image()
+	assert_eq(cleared.get_used_rect().get_area(), 0, "解除后不再渲染冰晶")
+
 ## 原生 `Param_activeDraw` 用对象当前坐标画状态图标（已经含 `procPosition` 的逐帧位移），
 ## y 轴固定 +20；所以图标要跟 `Pose` 的位移走，不能钉在槽位上。
 func test_icons_follow_the_pose_shift() -> void:

@@ -44,6 +44,8 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
+## 原版回位状态在第 10 帧检查所有对象的复活被动。
+const RETURN_REVIVE_FRAME := 10
 ## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
 const ITEM_FRAMES := 16
 ## 原生 Battle_Defence_init、Battle_Capture_Action_*、Battle_Win_init。
@@ -126,6 +128,7 @@ var _action_target := -1
 ## 本次演出的行动种类（attack／skill／guard／item／capture）。`battle.actor` 在行动结算后就指向
 ## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
 var _action_kind := "attack"
+var _selection_pending := false
 var _content_monster: MonsterContent
 var _content_candidates: Array[int] = []
 var _buttons: Array[Button] = []
@@ -175,6 +178,7 @@ var _presentation: RefCounted
 ## 胜利结算（原生状态 26）：`Battle_Win_SetResult` 一次算好的经验／金币／掉落，
 ## 由 `Result` 窗口展示，窗口打开后由调用方发放奖励。
 var settlement: RefCounted
+var _result_opened: bool = false
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
 ## 等待演出到第 21 帧的捕获记录。
@@ -238,14 +242,19 @@ func _ready() -> void:
 func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		progress: Dictionary = {}, consume_item: Callable = Callable(),
 		capture_monster: Callable = Callable()) -> bool:
+	if battle != null and battle.passive_activated.is_connected(_say_effect_activated):
+		battle.passive_activated.disconnect(_say_effect_activated)
 	battle = model
 	_resources = resources
 	_assets = assets
 	if assets == null:
 		_assets = get_node_or_null("/root/AssetCatalog")
+	if not battle.passive_activated.is_connected(_say_effect_activated):
+		battle.passive_activated.connect(_say_effect_activated)
 	_progress = progress
 	_consume_item = consume_item
 	_capture_monster = capture_monster
+	_selection_pending = false
 	$Info.hide()
 	$Items.hide()
 	$Result.hide()
@@ -258,6 +267,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Actions.show()
 	$Field.reset_hud()
 	settlement = null
+	_result_opened = false
 	_capture_record.clear()
 	_capture_caught = false
 	_capture_result_pending = false
@@ -312,6 +322,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		if not _load_monster_actions(species):
 			return false
 	_display_balls = battle.presentation_balls()
+	_announce_opening_passive()
 	_next()
 	return not _closed
 
@@ -361,8 +372,6 @@ func _action_stepped() -> void:
 				if strength == ATTRIBUTE_ADVANTAGE:
 					message = Msg.Id.DAMAGE_ADVANTAGE
 				MessageStack.say_record(message)
-			"passive":
-				_say_passive_activated(int(note.get("owner", 0)))
 	_refresh_display()
 
 
@@ -375,6 +384,7 @@ func _action_finished() -> void:
 			return
 		if _action_kind in ["attack", "skill", "guard"]:
 			battle.finish_deferred_action()
+			_selection_pending = true
 		_state_25()
 
 
@@ -392,11 +402,6 @@ func _action_finished() -> void:
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
-	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
-	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
-	var revived: int = battle.revive_by_passive()
-	if revived >= 0:
-		_action.drop_grave(revived)
 	var from := {}
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
@@ -411,10 +416,20 @@ func _state_25() -> void:
 	_refresh_display()
 
 
-## POSITION 的一个关键帧已推进：只需重画（模块采样整段回槽曲线）。
-func _return_stepped(_frame: int) -> void:
+## 第 10 帧复活并逐个推效果与提示，随后才进入胜败判断。
+func _return_stepped(frame: int) -> void:
 	if phase != "position" or _closed:
 		return
+	if frame == RETURN_REVIVE_FRAME:
+		var revived: Array[int] = battle.revive_by_passive()
+		if not revived.is_empty():
+			battle.result = null
+			_display_balls = battle.presentation_balls()
+		for owner: int in revived:
+			_action.drop_grave(owner)
+			_action.set_idle_pose(owner)
+			_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
+			_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
 	_refresh_display()
 
 
@@ -423,6 +438,9 @@ func _finish_return() -> void:
 	$Field.set_scene_motion_targets({})
 	_turn_steps = 0
 	_applied_steps = -1
+	if _selection_pending:
+		_selection_pending = false
+		battle.select_actor()
 	if _begin_poison():
 		return
 	_next()
@@ -436,6 +454,8 @@ func _begin_poison() -> bool:
 		return false
 	var index := int(battle.actor)
 	var response: Dictionary = battle.settle_poison(index)
+	if bool(response.get("passive_healed", false)):
+		_say_effect_activated(index, Battle.POISON_HEAL_PASSIVE)
 	var damage := int(response.get("damage", 0))
 	if damage <= 0:
 		return false
@@ -459,7 +479,9 @@ func _finish_poison() -> void:
 		var index := int(battle.actor)
 		if index >= 0 and not battle.balls[index].is_empty() and int(MemberState.value(battle.balls[index], "hp")) <= 0:
 			# 被毒打倒：原生走 `BattleCanvas_SetNext(POSITION)` 让状态 25 处理阵亡并换下一位。
-			battle.select_actor()
+			_selection_pending = true
+			_state_25()
+			return
 	_next()
 
 
@@ -584,6 +606,8 @@ func _next() -> void:
 ## 底部友方怪物信息按 `BattleCanvas_mon_DrawUI` 的平方序列滑出并隐藏，右侧常驻触控键
 ## （OK／MON INFO／AUTO／CAPTURE／CLR）由 `EFC_mainTouchINIT` 全部撤掉，滑完才开 228×240 窗口。
 func _begin_victory() -> void:
+	if not _prepare_settlement():
+		return
 	audio_stop_requested.emit()
 	exclusive_effect_requested.emit(Sound.VICTORY)
 	_clear_buttons()
@@ -599,19 +623,30 @@ func _begin_victory() -> void:
 ## `JC_fxt2Return(13)`（一般战斗）或 `(14)`（`GameState == GAME_STATE_FIELD`，即剧情事件战）。
 ## 奖励在窗口打开完成后交给调用方，数字展示不决定发放时机。
 func _open_result() -> void:
-	if phase != "result" or battle == null or battle.result != "won" or settlement != null:
+	if phase != "result" or battle == null or battle.result != "won" or _result_opened:
 		return
-	settlement = Settlement.create(battle, _progress, _presentation.catalog,
-		battle._random, _auto_announced, event_drop)
-	if settlement == null:
-		process_mode = Node.PROCESS_MODE_DISABLED
+	if not _prepare_settlement():
 		return
+	_result_opened = true
 	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
 	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
 	var title_id: int = 14
 	if battle.allow_flee:
 		title_id = 13
 	$Result.open(settlement, _presentation, _progress, title_id)
+
+
+func _prepare_settlement() -> bool:
+	if settlement != null:
+		return true
+	settlement = Settlement.create(battle, _progress, _presentation.catalog,
+		battle._random, _auto_announced, event_drop)
+	if settlement == null:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return false
+	for notice: Dictionary in settlement.passive_notices:
+		_say_effect_activated(int(notice.owner), int(notice.effect))
+	return true
 
 
 func _result_ready_to_grant() -> void:
@@ -956,6 +991,8 @@ func _use_item() -> void:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	var code: int = int(response.get("code", 0))
+	if response.has("passive_slots_before"):
+		_say_effect_activated(target, ItemEffect.FEEL_PASSIVE, response.passive_slots_before)
 	# 扣道具只看 `Ball_stdUse` 的 `v6`：经验窗口、随机生成等分支也要扣，并不止会播特效的那几种。
 	if bool(response.get("consumed", false)) and not _consume_item.call(item_id, 1):
 		push_error("战斗道具扣除失败：%d" % item_id)
@@ -1225,11 +1262,38 @@ func _content_reaction_finished(actor: int) -> void:
 		_action.content_reaction_finished(actor)
 
 
-## 原生 `Param_atkPASSIVE` 的「被动发动」提示（`"[%s] %s"` 的第一个 `%s` 是被动记录名、
-## 第二个是 `JC_fxt2Return(556)` 的正文「发动」），行首调色板码按「敌方 / 我方」分档。
-func _say_passive_activated(owner: int) -> void:
+## 开场只对最后一次成功的先手判定提示；同效果的多个装备只取第一个有效槽。
+func _announce_opening_passive() -> void:
+	var owner: int = battle.opening_passive_owner
+	battle.opening_passive_owner = Battle.NO_TARGET
+	if owner == Battle.NO_TARGET:
+		return
+	_say_effect_activated(owner, Battle.PRIORITY_PASSIVE)
+
+
+func _say_effect_activated(owner: int, effect: int, saved_slots: Array = []) -> void:
+	var catalog: GameplayData = _assets.load_gameplay_catalog()
+	if catalog == null:
+		push_error("战斗被动提示无法读取玩法目录")
+		return
+	var slots: Array = saved_slots
+	if slots.is_empty():
+		slots = battle.balls[owner].passive_slots
+	for slot: Array in slots:
+		if int(slot[1]) <= 0:
+			continue
+		var definition: PassiveDefinition = catalog.passive(int(slot[0]))
+		if definition == null:
+			push_error("战斗被动提示找不到技能 %d" % int(slot[0]))
+			return
+		if definition.effect == effect:
+			_say_passive_record(owner, definition.id)
+			return
+
+
+func _say_passive_record(owner: int, passive_id: int) -> void:
 	var passive_name: String = _assets.text_message(PASSIVE_NAME_SOURCE,
-		PASSIVE_NAME_RECORD % Battle.passive_id_of(battle.balls[owner]))
+		PASSIVE_NAME_RECORD % passive_id)
 	var color := PASSIVE_NOTICE_ALLY_COLOR
 	if owner < Battle.ENEMY_SLOTS:
 		color = PASSIVE_NOTICE_ENEMY_COLOR

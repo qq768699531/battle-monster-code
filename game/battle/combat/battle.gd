@@ -4,6 +4,7 @@ class_name BattleModel
 ## 不持有任何视图；界面由 battle_view 消费这里的结果。
 
 signal evolution_requested(species: int, nickname: int)
+signal passive_activated(owner: int, effect: int)
 
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
@@ -28,9 +29,7 @@ enum Kind { STANDARD = 0, QUICK = 5, RANKED = 6, FRIENDLY = 7, CHALLENGE = 8, RE
 ##   暴击 8／9／10／11、暴击倍率 60、封印抗性 53、经验 23、金钱 61、逃跑 63、HP 上限 20、
 ##   逃跑 63、HP 上限 20、SP 上限 22 由本模型直接读（明细见各函数）。
 ## `Param_dmg1PASSIVE` 的 25–29（附状态）与 48／49／50／53／54（这五个状态的抗性／反弹）
-## 也已经在 `_passive_status` 里读；该函数顺带把「哪几只的被动这次发动了」带进命中结果
-## （`activated_passives`，原生 `Param_dmg1PASSIVE` 的两组 `Param_atkPASSIVE` 调用），
-## 提示栈的 556「发动」由界面按这份名单推。
+## 也已经在 `_passive_status` 里读；发动事件携带实际效果及持有者，交由界面逐次提示。
 ## 曾按未接通用 `support_error()` 挡住、挂在 `bm-P0-9`（已闭环）上的 9 个残留编号
 ## 已逐个处置：3／7 按该条的判定**不建模**（门 `extended_state[537] != 0` 恒不成立，537 全库无写入点，
 ## 见 `wiki\battle\passive-residue.md` §2.1／§2.2）；21 是 `ItemEffect` 的 `FEEL_PASSIVE`、57 是
@@ -137,6 +136,7 @@ const REVIVE_ITEM_INDEX := 23
 ## `v3 > 0` 时先 `Ball_stdHP(球, 0, v3)`（`Ball_stdHP`：`hp += 0 + 上限 × v3 / 100`，夹到 `[0, 上限]`），
 ## 之后才 `Param_dmgPOISON(球)` 结算毒伤——所以是毒回合先回血再掉血。
 const POISON_HEAL_PASSIVE := 57
+const REVIVE_PASSIVE := 58
 ## 被动 59（`extended_state + 527`）：`Battle_Ready_Set` 开场逐只掷
 ## `rand()%100 < passives[59]`（`0x33126`／`0x33178`），命中就把自己的 `ext[539]` 写成 100
 ## （`0x331ac`／`0x331dc`）并把 `obj+264` 写成对方阵营的随机序号（`0x331c4`／`0x331f2`）。
@@ -205,6 +205,8 @@ static func passive_id_of(ball: Dictionary) -> int:
 ## `MonsterDefinition.battle_profile`；模型这边不按物种写死。
 
 var balls: Array[Dictionary] = []
+## 开场先手判定最后命中的对象；表现层入栈一次后消费。
+var opening_passive_owner: int = NO_TARGET
 ## 捕获移除战斗对象，但原生敌方记录仍供胜利结算使用。
 var _captured_enemies: Dictionary = {}
 var actor := -1
@@ -481,7 +483,14 @@ func support_error() -> String:
 func use_item(item: Dictionary, target: int) -> Dictionary:
 	if target < 3 or target >= balls.size() or balls[target].is_empty():
 		return {"ok": false, "error": "道具目标不是场上的我方对象"}
-	return ItemEffect.apply(balls[target], item, _awaken, {"catalog": catalog})
+	var ball: Dictionary = balls[target]
+	var slots: Array = ball.passive_slots.duplicate(true)
+	var feel_passive := int(ball.passives[ItemEffect.FEEL_PASSIVE]) > 0
+	var response: Dictionary = ItemEffect.apply(ball, item, _awaken, {"catalog": catalog})
+	if bool(response.get("ok", false)) and feel_passive and \
+			int(response.get("code", -1)) in [ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD]:
+		response["passive_slots_before"] = slots
+	return response
 
 
 ## 只在实际战斗觉醒时发事件；菜单预演也调用 awaken_ball，但不能由预演入队。
@@ -595,6 +604,7 @@ func _roll_opening_priority() -> void:
 		if previous != NO_TARGET:
 			balls[previous]["priority"] = 0
 		previous = index
+	opening_passive_owner = previous
 
 
 ## 原生 `Battle_Character_init` 读 `obj+264` 前先用 `Battle_objFIND` 取对象，要求它存在、
@@ -612,6 +622,10 @@ func _ball_index(ball: Dictionary) -> int:
 		if is_same(balls[index], ball):
 			return index
 	return NO_TARGET
+
+
+func _notice_passive(ball: Dictionary, effect: int) -> void:
+	passive_activated.emit(_ball_index(ball), effect)
 
 
 func get_manual() -> bool:
@@ -826,9 +840,14 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 	var attack_passives: Array = attacker.passives
 	var attack_percent := _active_attack(attacker, skill)
 	if int(defender.kind) in [0, 1]:
-		attack_percent += int(attack_passives[2 * offset + int(defender.kind)])
+		var effect := 2 * offset + int(defender.kind)
+		attack_percent += int(attack_passives[effect])
+		if int(attack_passives[effect]) > 0:
+			_notice_passive(attacker, effect)
 	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		attack_percent += int(attack_passives[2 * offset + 2])
+		if int(attack_passives[2 * offset + 2]) > 0:
+			_notice_passive(attacker, 2 * offset + 2)
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC`：攻击方饱食度 0 时把
 	# `atk1／atk2` 的「`active + passive` 之和」减半，防御方饱食度 0 时把 `def1／def2` 减半。
 	if int(MemberState.value(attacker, "food", ItemEffect.FOOD_MAX)) == 0:
@@ -840,10 +859,16 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 	var passive_defense := 0
 	if int(attacker.kind) in [0, 1]:
 		passive_defense = int(passive_values[12 + 2 * offset + int(attacker["kind"])])
+		if passive_defense > 0:
+			_notice_passive(defender, 12 + 2 * offset + int(attacker.kind))
 	if _strength(attacker, defender) == -1:
 		passive_defense += int(passive_values[14 + 2 * offset])
+		if int(passive_values[14 + 2 * offset]) > 0:
+			_notice_passive(defender, 14 + 2 * offset)
 	if int(MemberState.value(defender, "hp")) < int(30 * int(defender.max_hp) / 100):
 		passive_defense += int(passive_values[15 + 2 * offset])
+		if int(passive_values[15 + 2 * offset]) > 0:
+			_notice_passive(defender, 15 + 2 * offset)
 	var defense_percent := _active_defense(defender) + passive_defense
 	if int(MemberState.value(defender, "food", ItemEffect.FOOD_MAX)) == 0:
 		defense_percent /= 2
@@ -866,7 +891,10 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 		if lethal_index >= 0 and lethal_index < SKILL_LETHAL_PERCENT.size() and damage > 0:
 			damage = _skill_lethal(attacker, defender, damage, relation, SKILL_LETHAL_PERCENT[lethal_index])
 	else:
-		damage = _physical_passives(attacker, defender, damage)
+		if defender.statuses.has(StatusEffect.Code.PETRIFY):
+			damage = 1
+		else:
+			damage = _physical_passives(attacker, defender, damage)
 	# 原生 `Param_dmg1BASIC` 的 `v6[1] = max(伤害, PINFO[1])`：`PINFO[1]` 是被 47／55 反噬时
 	# 写进攻击方的残值，攻击方自己挨打时至少吃这么多伤害；`Param_dmgBASIC` 按 `n100%` 消费后扣减，
 	# 所以这里用一次就清掉。
@@ -882,6 +910,7 @@ func _base_damage(attacker: Dictionary, defender: Dictionary, skill: bool, skill
 
 func _skill_drain(attacker: Dictionary, defender: Dictionary, damage: int, relation: int, percent: int) -> int:
 	if _roll(100) < int(defender.passives[55]):
+		_notice_passive(defender, 55)
 		attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
 		if relation == -1:
 			percent += 20
@@ -897,6 +926,7 @@ func _skill_drain(attacker: Dictionary, defender: Dictionary, damage: int, relat
 
 func _skill_lethal(attacker: Dictionary, defender: Dictionary, damage: int, relation: int, percent: int) -> int:
 	if _roll(100) < int(defender.passives[47]):
+		_notice_passive(defender, 47)
 		if relation == -1:
 			percent += 5
 		if _roll(100) < percent:
@@ -917,8 +947,12 @@ func _skill_healing(attacker: Dictionary, defender: Dictionary) -> int:
 	var percent := _active_attack(attacker, true)
 	if int(defender.kind) in [0, 1]:
 		percent += int(attacker.passives[4 + int(defender.kind)])
+		if int(attacker.passives[4 + int(defender.kind)]) > 0:
+			_notice_passive(attacker, 4 + int(defender.kind))
 	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		percent += int(attacker.passives[6])
+		if int(attacker.passives[6]) > 0:
+			_notice_passive(attacker, 6)
 	if int(MemberState.value(attacker, "food", ItemEffect.FOOD_MAX)) == 0:
 		percent /= 2
 	return int(value * maxi(0, percent) / 100)
@@ -937,48 +971,50 @@ func _skill_healing(attacker: Dictionary, defender: Dictionary) -> int:
 ## `pending` 残值写成它的最大 HP（必杀被反噬成 0 伤害），55 在吸血那一支把这一击的伤害改写成
 ## 攻击方的 `pending`（反噬攻击者，吸血池不增）。
 func _physical_passives(attacker: Dictionary, defender: Dictionary, damage: int) -> int:
-	# 原生 `Param_dmg1BASIC` 的 `0x79938`：受方被打后把**自己**的 `ext[539]` 置成被动 35、
-	# `obj+264` 指成攻击方；相性不利时再把被动 36 加上去（`0x79ab0`，上限 255）。下一回合它抢先
-	# 行动、锁定这个攻击方，这一击的伤害按 `539%` 结算。原生把它写在 37–33／30 那几支之后，但那几支
-	# 都不读 539，所以放在最前面等价。
+	var kind := int(defender.kind)
+	if kind in [0, 1] and _roll(100) < int(attacker.passives[37 + kind]):
+		_notice_passive(attacker, 37 + kind)
+		damage = _physical_lethal(attacker, defender)
+	if _strength(attacker, defender) == 1 and _roll(100) < int(attacker.passives[39]):
+		_notice_passive(attacker, 39)
+		damage = _physical_lethal(attacker, defender)
+	var attacker_kind := int(attacker.kind)
+	if attacker_kind in [0, 1] and \
+			_roll(100) < int(defender.passives[31 + attacker_kind]):
+		_notice_passive(defender, 31 + attacker_kind)
+		damage = 0
+	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[33]):
+		_notice_passive(defender, 33)
+		damage = 0
+	if _roll(100) < int(attacker.passives[30]):
+		_notice_passive(attacker, 30)
+		if _roll(100) < int(defender.passives[55]):
+			_notice_passive(defender, 55)
+			attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
+			damage = 0
+		else:
+			attacker["drain"] = maxi(int(attacker.get("drain", 0)), damage)
 	var attacker_index := _ball_index(attacker)
 	var counter := int(defender.passives[COUNTER_PRIORITY_PASSIVE])
 	if counter > 0:
 		defender["priority"] = counter
 		defender["designated_target"] = attacker_index
+		_notice_passive(defender, COUNTER_PRIORITY_PASSIVE)
 	if _strength(attacker, defender) == -1:
 		var disadvantage := int(defender.passives[COUNTER_DISADVANTAGE_PASSIVE])
 		if disadvantage > 0:
-			defender["priority"] = mini(PRIORITY_LIMIT,
-				disadvantage + int(defender["priority"]))
+			defender["priority"] = mini(PRIORITY_LIMIT, disadvantage + int(defender["priority"]))
 			defender["designated_target"] = attacker_index
-	var kind := int(defender.kind)
-	var lethal := false
-	if kind in [0, 1] and _roll(100) < int(attacker.passives[37 + kind]):
-		lethal = true
-	if not lethal and _strength(attacker, defender) == 1 and \
-			_roll(100) < int(attacker.passives[39]):
-		lethal = true
-	if lethal:
-		# 目标被动 47：必杀被反噬——原生把**攻击方**的 `PINFO[1]` 写成它的最大 HP，
-		# 那个残值要等攻击方自己挨打时才被消费（见 `_base_damage` 末尾的 `pending`）。
-		if _roll(100) < int(defender.passives[47]):
-			attacker["pending"] = maxi(int(attacker.get("pending", 0)), int(attacker.max_hp))
-			return 0
-		return int(defender.max_hp)
-	var attacker_kind := int(attacker.kind)
-	if attacker_kind in [0, 1] and \
-			_roll(100) < int(defender.passives[31 + attacker_kind]):
-		return 0
-	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[33]):
-		return 0
-	if _roll(100) < int(attacker.passives[30]):
-		# 目标被动 55：反吸血——这次伤害改成反噬攻击者（写进它的 `pending`）。
-		if _roll(100) < int(defender.passives[55]):
-			attacker["pending"] = maxi(int(attacker.get("pending", 0)), damage)
-			return 0
-		attacker["drain"] = maxi(int(attacker.get("drain", 0)), damage)
+			_notice_passive(defender, COUNTER_DISADVANTAGE_PASSIVE)
 	return damage
+
+
+func _physical_lethal(attacker: Dictionary, defender: Dictionary) -> int:
+	if _roll(100) < int(defender.passives[47]):
+		_notice_passive(defender, 47)
+		attacker["pending"] = maxi(int(attacker.get("pending", 0)), int(attacker.max_hp))
+		return 0
+	return int(defender.max_hp)
 
 
 ## 原生 `Param_dmg2BASIC` 的两支：
@@ -989,11 +1025,13 @@ func _skill_passives(attacker: Dictionary, defender: Dictionary, damage: int,
 		skill_code := 0) -> int:
 	if _strength(attacker, defender) == -1 and _roll(100) < int(defender.passives[34]):
 		damage = 0
+		_notice_passive(defender, 34)
 	if skill_code == 0 and defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
 		return 1
 	var attribute := int(attacker.get("attribute", -1))
 	if skill_code == 0 and attribute >= 0 and attribute < 6 and \
 			_roll(100) < int(defender.passives[40 + attribute]):
+		_notice_passive(defender, 40 + attribute)
 		return 0
 	return damage
 
@@ -1025,14 +1063,17 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	pool[target_index] = remaining - portion
 	# 原生 `Param_dmgBASIC1` 只在满命中（`n100 == 100`）且本次伤害 > 0 时抽查被动附状态；
 	# 技能的附加状态来自物种定义中的 `_procSkill` 返回值，不走这一条。
-	var activated: Array[int] = []
+	var passive_status: Dictionary = {}
 	if not skill and percent == 100:
-		activated = _passive_status(attacker_index, target_index, portion)
+		passive_status = _passive_status(attacker_index, target_index, portion,
+			int(pool.get(attacker_index, attacker.get("pending", 0))))
 	var damage := portion
 	if critical:
 		var critical_percent := 50
 		if skill:
 			critical_percent = 20
+		if int(attacker_passives[60]) > 0:
+			_notice_passive(attacker, 60)
 		damage += int(portion * (critical_percent + int(attacker_passives[60])) / 100)
 	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC` 的 `+132`（槽 6 = 石化）非 0 时把伤害强制成 1。
 	if defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
@@ -1045,10 +1086,9 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	# `skill` 随命中带出去：相克提示只有技能那一支会推（原生 `Param_dmg2BASIC`
 	# 的 `0x79056`，而它只被 `Battle_Skill_init` 调用；普攻走 `Param_dmg1BASIC`）。
 	var hit := {"target": target_index, "damage": damage, "critical": critical, "speed_loss": 0,
-		"strength": strength, "skill": skill}
-	# `activated_passives`：这一击里发动了被动的对象序号（原生 `Param_atkPASSIVE` 在掷中时就推 556）。
-	if not activated.is_empty():
-		hit["activated_passives"] = activated
+		"strength": strength, "skill": skill, "statuses": defender.statuses.duplicate(true)}
+	if not passive_status.is_empty():
+		hit["passive_status"] = passive_status
 	return hit
 
 
@@ -1068,34 +1108,39 @@ func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int)
 	var attacker_passives: Array = attacker["passives"]
 	if int(defender.kind) in [0, 1]:
 		chance += int(attacker_passives[8 + int(defender.kind)])
+		if int(attacker_passives[8 + int(defender.kind)]) > 0:
+			_notice_passive(attacker, 8 + int(defender.kind))
 	if advantage == 1:
 		chance += int(attacker_passives[10])
+		if int(attacker_passives[10]) > 0:
+			_notice_passive(attacker, 10)
 	if int(MemberState.value(attacker, "hp")) < int(30 * int(attacker.max_hp) / 100):
 		chance += int(attacker_passives[11])
+		if int(attacker_passives[11]) > 0:
+			_notice_passive(attacker, 11)
 	return chance
 
 
-## 原生 `Param_dmg1PASSIVE`：见 `INFLICT_PASSIVES` 的说明。返回本次「被动发动」要提示的对象序号
-## （原生在这一支里调两处 `Param_atkPASSIVE`：掷中就先报攻击方的 25–29，受方抵抗成立时再报它的
-## 48／49／50／53／54）；空数组表示没掷中（或这一击会打死目标，原生那条 `PINFO[1] >= 目标 HP` 的门）。
-## 状态施加本身由 `_status_hit` 完成，返回值只给界面推 556 用。
-func _passive_status(attacker_index: int, target_index: int, damage: int) -> Array[int]:
+## 附状态和反弹都经过技能状态结算，后者可能再触发受方的抗性。
+func _passive_status(attacker_index: int, target_index: int, damage: int,
+		attacker_pool := 0) -> Dictionary:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	if damage <= 0 or damage >= int(MemberState.value(defender, "hp")):
-		return []
+		return {}
 	for entry: Array in INFLICT_PASSIVES:
 		if _roll(100) >= int(attacker.passives[entry[0]]):
 			continue
 		var code: int = entry[1]
+		_notice_passive(attacker, int(entry[0]))
+		var status_hit: Dictionary
 		if _roll(100) < int(defender.passives[entry[2]]):
-			# 抵抗成立：`Param_dmg2SKILL(目标, 攻击方, code, 100)` 把状态反弹回攻击者，
-			# 随后为受方的抗性被动再推一条「被动发动」。
-			_status_hit(target_index, attacker_index, code)
-			return [attacker_index, target_index]
-		_status_hit(attacker_index, target_index, code)
-		return [attacker_index]
-	return []
+			status_hit = _skill_status_hit(target_index, attacker_index, code, code, attacker_pool)
+			_notice_passive(defender, int(entry[2]))
+		else:
+			status_hit = _skill_status_hit(attacker_index, target_index, code, code, damage)
+		return {"hit": status_hit}
+	return {}
 
 
 ## 原生 `Param_dmgNUMBER`：扣血后 HP 归零、且原来非 0 时 `Ball_stdFeel(ball, -20)`。
@@ -1164,13 +1209,18 @@ func _status_hit(attacker_index: int, target_index: int, code: int, poison_power
 func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_code: int,
 		damage_pool := -1) -> Dictionary:
 	# 原生每次技能结算都先掷暴击；状态技能不使用结果，但后续随机数必须保持顺序。
-	_roll(100)
+	var critical_roll := _roll(100)
+	var attacker: Dictionary = balls[attacker_index]
+	if critical_roll < _critical_chance(attacker, balls[target_index],
+			_strength(attacker, balls[target_index])) and int(attacker.passives[60]) > 0:
+		_notice_passive(attacker, 60)
 	var requires_damage := (code >= 1 and code <= 11) or (code >= 21 and code <= 32) or \
 		SLOW_CODES.has(code)
 	if requires_damage and damage_pool == 0:
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": 0}
 	var reflect := int(SKILL_REFLECT_PASSIVES.get(skill_code, 0))
 	if reflect > 0 and _roll(100) < int(balls[target_index].passives[reflect]):
+		_notice_passive(balls[target_index], reflect)
 		return _status_hit(target_index, attacker_index, code, damage_pool)
 	return _status_hit(attacker_index, target_index, code, damage_pool)
 
@@ -1246,14 +1296,16 @@ static func _has_poison(statuses: Dictionary) -> bool:
 ## 被动 57 只在中毒回合（状态 12 的 init）生效：先按上限的 `值%` 回血再结算；施毒当帧
 ## （`Param_dmg2SKILL` 的毒分支直接调 `Param_dmgPOISON`）不经过状态 12，`poison_state_init`
 ## 那时传 `false`。
-## 返回 `{"damage": 总和, "died": 是否被打到 0}`。
+## 返回伤害、死亡状态及毒回合回血被动是否发动。
 func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 	var ball: Dictionary = balls[index]
 	if ball.is_empty():
 		return {"damage": 0}
 	var statuses: Dictionary = ball.statuses
 	var previous := int(MemberState.value(ball, "hp"))
+	var passive_healed: bool = false
 	if poison_state_init and _has_poison(statuses):
+		passive_healed = int(ball.passives[POISON_HEAL_PASSIVE]) > 0
 		MemberState.set_value(ball, "hp", ItemEffect.restored(int(ball.max_hp), previous, 0,
 			int(ball.passives[POISON_HEAL_PASSIVE])))
 		previous = int(MemberState.value(ball, "hp"))
@@ -1274,10 +1326,11 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 		else:
 			statuses.erase(code)
 	if total <= 0:
-		return {"damage": 0}
+		return {"damage": 0, "passive_healed": passive_healed}
 	MemberState.set_value(ball, "hp", maxi(0, previous - total))
 	_feel_on_death(ball, previous)
-	return {"damage": total, "died": int(MemberState.value(ball, "hp")) == 0}
+	return {"damage": total, "died": int(MemberState.value(ball, "hp")) == 0,
+		"passive_healed": passive_healed}
 
 
 ## 行动后的速度／冷却结算。原生没有「状态按回合递减」这一环：槽的 `+4` 持续值只被写、没有任何
@@ -1295,6 +1348,8 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 	var critical_bonus := 0
 	if critical:
 		critical_bonus = 20 + maxi(0, int(attacker.passives[60]))
+		if int(attacker.passives[60]) > 0:
+			_notice_passive(attacker, 60)
 	if code == FLIP_DIRECTION:
 		if int(defender["direction"]) == 0:
 			defender["direction"] = 1
@@ -1330,15 +1385,18 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		if damage > 0:
 			output.append({"target": index, "damage": damage,
 				"critical": critical and pass_index == 0, "speed_loss": 0,
-				"skill": pass_index == 0, "strength": _strength(attacker, defender)})
+				"skill": pass_index == 0, "strength": _strength(attacker, defender),
+				"statuses": ball.statuses.duplicate(true)})
 		var after_damage := int(MemberState.value(ball, "hp"))
 		MemberState.set_value(ball, "hp", mini(int(ball.max_hp), after_damage + healing))
 		var healing_applied := int(MemberState.value(ball, "hp")) - after_damage
 		if healing_applied > 0:
 			output.append({"target": index, "damage": -healing_applied,
-				"critical": critical and pass_index == 0, "speed_loss": 0})
+				"critical": critical and pass_index == 0, "speed_loss": 0,
+				"statuses": ball.statuses.duplicate(true)})
 		elif damage == 0:
-			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0})
+			output.append({"target": index, "damage": 0, "critical": false, "speed_loss": 0,
+				"statuses": ball.statuses.duplicate(true)})
 	if not output.is_empty():
 		output[0]["native_success"] = native_success
 	return output
@@ -1368,30 +1426,28 @@ func _delay(ball: Dictionary) -> void:
 		return
 	if _roll(100) >= int(ball.passives[65]):
 		ball.speed = maxi(0, int(ball.speed) - 200)
+	else:
+		_notice_passive(ball, 65)
 	if int(ball["ai_target_group"]) > 0:
 		ball["ai_target_group"] = int(ball["ai_target_group"]) - 1
 
 
-## 原生 `Battle_Position_mRun` 里的被动 58 分支：扫一遍我方，发现 HP 0、且这一支还没用过的
-## 队员就 `Battle_Die_Revival(obj, 2, 值)`（`Ball_stdInit(ball, -1, 0, 0, 值, 100)`，即
-## HP = 上限 × 值 / 100、SP 回满、速度与饱食度不变），用过的记在 `revived_by_passive` 上。
-## 返回被复活的槽位（没有则 −1）。
-func revive_by_passive() -> int:
-	var revived := -1
-	for index in range(3, balls.size()):
+## 回位第 10 帧按敌方、我方槽位顺序检查一次性复活，返回所有实际复活的对象。
+func revive_by_passive() -> Array[int]:
+	var revived: Array[int] = []
+	for index in range(balls.size()):
 		var ball: Dictionary = balls[index]
 		if ball.is_empty() or int(MemberState.value(ball, "hp")) > 0 or bool(ball.get("revived_by_passive", false)):
 			continue
 		ball["revived_by_passive"] = true
-		var percent := int(ball.passives[58])
+		var percent := int(ball.passives[REVIVE_PASSIVE])
 		if percent <= 0:
 			continue
 		# 58 走的也是 `Battle_Die_Revival` 这个入口，同一个 `0x31bfe` 会清 `ext[536]`。
 		ball["ai_target_group"] = AiTargetGroup.NONE
 		MemberState.set_value(ball, "hp", maxi(1, int(int(ball.max_hp) * percent / 100)))
 		MemberState.set_value(ball, "sp", int(ball.max_sp))
-		if revived < 0:
-			revived = index
+		revived.append(index)
 	return revived
 
 
@@ -1413,6 +1469,8 @@ func flee() -> Dictionary:
 	for ball: Dictionary in balls.slice(3):
 		if not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0:
 			chance += int(ball.passives[63])
+			if int(ball.passives[63]) > 0:
+				_notice_passive(ball, 63)
 	var escaped := _roll(100) < chance
 	if escaped:
 		result = "escaped"
@@ -1914,6 +1972,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			ball["ai_target_group"] = AiTargetGroup.ALL
 		if _roll(100) < int(ball.passives[SKILL_BACKOFF_PASSIVE]):
 			ball["ai_target_group"] = AiTargetGroup.NONE
+			_notice_passive(ball, SKILL_BACKOFF_PASSIVE)
 
 	var steps: Array[Dictionary] = []
 	var context := {"actor": actor_index, "target": target, "candidates": candidates,
@@ -2062,10 +2121,10 @@ func resolve_content_hit(hit: Dictionary, target: int, sounds: Array) -> Array[D
 func finish_deferred_action() -> void:
 	var context := _deferred_action
 	_deferred_action = {}
-	_finish_action(int(context.actor), String(context.action))
+	_finish_action(int(context.actor), String(context.action), false)
 
 
-func _finish_action(actor_index: int, action: String) -> void:
+func _finish_action(actor_index: int, action: String, choose_next := true) -> void:
 	var label := "防御"
 	if action == "attack":
 		label = "攻击"
@@ -2073,4 +2132,5 @@ func _finish_action(actor_index: int, action: String) -> void:
 		label = "技能"
 	log.append("%d %s" % [int(balls[actor_index]["species"]), label])
 	turns += 1
-	select_actor()
+	if choose_next:
+		select_actor()
