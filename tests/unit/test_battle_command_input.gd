@@ -25,7 +25,7 @@ class NoticeCapture extends Control:
 
 class ResultCapture extends Control:
 	signal finished
-	signal ready_to_grant
+	signal display_finished
 	func open(_model: RefCounted, _presentation: RefCounted, _progress: Dictionary,
 			_title: int) -> bool:
 		return true
@@ -531,6 +531,11 @@ func test_passive_settlement_notices_remain_in_global_stack() -> void:
 	page._presentation = Presentation.new(AssetCatalog)
 	page._progress = Story.initial_progress(0, 2)
 	assert_true(page._prepare_settlement())
+	assert_eq(notices.messages, [], "准备结算不提前显示被动提示")
+	page.phase = "result"
+	page._result_opened = true
+	page._result_display_finished()
+	page._result_display_finished()
 	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
 	var growth: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.70.name")
 	var money: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.157.name")
