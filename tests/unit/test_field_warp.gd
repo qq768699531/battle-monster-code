@@ -1,7 +1,11 @@
 extends "res://tests/unit/gut_case.gd"
 
+## 野外传送场景：离开与落地时的输入隔离、接触传送格的选择与去重、受阻时提示和移动。
+
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
+const BLOCKED_MOTION: int = -2
 
 class WarpField:
 	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
@@ -35,6 +39,25 @@ class ContactField extends WarpField:
 		cancelled.append(effect_id)
 
 
+class MessageAssets extends Node:
+	func text_message(_source: String, _message_id: int) -> String:
+		return "temporarily unavailable"
+
+
+class BlockedBar extends Control:
+	var presentations: int = 0
+
+	func present(_text: String, _source: int) -> void:
+		presentations += 1
+
+
+class BlockedWarpField extends FieldRuntime:
+	var hero: Dictionary = {"id": 0, "x": 2.2, "y": 1.1}
+
+	func _actor(_id: int) -> Dictionary:
+		return hero
+
+
 func test_warp_blocks_keyboard_and_touch_until_arrival_finishes() -> void:
 	var field := WarpField.new()
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
@@ -58,6 +81,47 @@ func test_warp_blocks_keyboard_and_touch_until_arrival_finishes() -> void:
 	assert_eq(field.interactions, 2, "落地动画结束后恢复交互")
 	assert_ne(field._field_touch_style(), 0, "落地动画结束后恢复野外按键")
 	field.story.dispose()
+	field.free()
+
+
+func test_blocked_warp_warns_on_entry_without_stopping_or_repeating_inside() -> void:
+	var field: BlockedWarpField = BlockedWarpField.new()
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.map = {"id": 41, "info": {"warps": [
+		{"tile_x": 3, "tile_y": 1, "destination_map_id": 42,
+			"destination_tile_x": 4, "destination_tile_y": 5},
+	]}}
+	field.story.progress.warpEnabled["42"] = false
+	var assets: MessageAssets = MessageAssets.new()
+	var bar: BlockedBar = BlockedBar.new()
+	field._assets = assets
+	field._warp_blocked_bar = bar
+	field._walk_tile = Vector2i(2, 1)
+	field._motions[BLOCKED_MOTION] = {"actor": field.hero, "kind": "manual"}
+
+	field._follow_walk_tile(field.hero, BLOCKED_MOTION)
+	await wait_process_frames(2)
+	assert_true(field._motions.has(BLOCKED_MOTION), "A blocked transition must not cancel field movement")
+	assert_eq(bar.presentations, 1, "Entering a blocked warp warns once")
+	field.hero.x = 2.4
+	field._follow_walk_tile(field.hero, BLOCKED_MOTION)
+	await wait_process_frames(2)
+	assert_true(field._motions.has(BLOCKED_MOTION), "Remaining inside a blocked warp must not stop movement")
+	assert_eq(bar.presentations, 1, "Remaining inside does not repeat the warning")
+	field.hero.x = 1.0
+	field._walk_tile = Vector2i(1, 1)
+	field._follow_walk_tile(field.hero, BLOCKED_MOTION)
+	await wait_process_frames(2)
+	assert_eq(bar.presentations, 1, "Leaving the warp does not warn")
+	field.hero.x = 2.2
+	field._walk_tile = Vector2i(2, 1)
+	field._follow_walk_tile(field.hero, BLOCKED_MOTION)
+	await wait_process_frames(2)
+	assert_true(field._motions.has(BLOCKED_MOTION))
+	assert_eq(bar.presentations, 2, "Re-entering the warp evaluates and warns again")
+	field.story.dispose()
+	assets.free()
+	bar.free()
 	field.free()
 
 
