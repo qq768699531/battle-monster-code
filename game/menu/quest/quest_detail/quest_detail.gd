@@ -134,7 +134,7 @@ func _render_quest_detail(data: Dictionary) -> void:
 	npc_name.text = ""
 	if npc.visible:
 		npc_name.text = host._assets.text_message("npc", npc_id)
-	$Bounds/MapButton/Caption.text = host._menu_text(Msg.Id.QUEST_WORLD_MAP)
+	$Bounds/MapButton.caption = host._menu_text(Msg.Id.QUEST_WORLD_MAP)
 	var discardable := bool(data.get("discardable", false))
 	# `Menu_Quest_DrawDetail` 的右按钮整段包在 `if (n2 > 1)` 里（`n2` = 详情上下文，
 	# 脚本任务那一层是 1），所以只有公会／普通槽才有右按钮。
@@ -144,7 +144,7 @@ func _render_quest_detail(data: Dictionary) -> void:
 		var message: int = Msg.Id.QUEST_ACCEPT
 		if owned:
 			message = Msg.Id.QUEST_ABANDON
-		$Bounds/DiscardButton/Caption.text = host._menu_text(message)
+		$Bounds/DiscardButton.caption = host._menu_text(message)
 	_render_pages()
 	# `Menu_Quest_Draw` 的 overlay 2 分支只 `Menu_world_Draw`（画世界地图窗口），详情层整段
 	# 不画；关窗后 `menu_view._render_content` 会重新走到这里，所以开／关两边都靠这一句切换。

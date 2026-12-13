@@ -107,18 +107,18 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
 [node name="Button" parent="Body/First" instance=ExtResource("button")]
-custom_minimum_size = Vector2(0, 0)
-offset_left = 5.0
-offset_top = 176.0
-offset_right = 105.0
-offset_bottom = 194.0
+offset_left = 6.0
+offset_top = 177.0
+offset_right = 106.0
+offset_bottom = 200.0
 mouse_filter = 2
+button_size = Vector2(100, 23)
 
 [node name="Name" parent="Body/First" instance=ExtResource("label")]
-offset_left = 5.0
-offset_top = 176.0
-offset_right = 105.0
-offset_bottom = 194.0
+offset_left = 6.0
+offset_top = 177.0
+offset_right = 106.0
+offset_bottom = 200.0
 mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -160,18 +160,18 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
 [node name="Button" parent="Body/Second" instance=ExtResource("button")]
-custom_minimum_size = Vector2(0, 0)
-offset_left = 3.0
-offset_top = 176.0
-offset_right = 103.0
-offset_bottom = 194.0
+offset_left = 4.0
+offset_top = 177.0
+offset_right = 104.0
+offset_bottom = 200.0
 mouse_filter = 2
+button_size = Vector2(100, 23)
 
 [node name="Name" parent="Body/Second" instance=ExtResource("label")]
-offset_left = 3.0
-offset_top = 176.0
-offset_right = 103.0
-offset_bottom = 194.0
+offset_left = 4.0
+offset_top = 177.0
+offset_right = 104.0
+offset_bottom = 200.0
 mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1

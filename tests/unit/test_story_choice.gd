@@ -142,6 +142,7 @@ func test_touch_changes_selection_then_confirms() -> void:
 	assert_lt(_chromatic_pixels(first_image, Rect2i(203, 26, 101, 168)), 50, "未选肖像显示灰色")
 	assert_gt(_chromatic_pixels(first_image, Rect2i(95, 196, 100, 18)), 100, "选中按钮显示蓝色")
 	assert_lt(_chromatic_pixels(first_image, Rect2i(203, 196, 100, 18)), 50, "未选按钮显示灰色")
+	assert_gt(_chromatic_pixels(first_image, Rect2i(97, 215, 98, 4)), 100, "按钮延伸至原图对应的底部边界")
 	var first_blink: Array[bool] = await _observe_blink(viewport, Rect2i(120, 83, 56, 26), Rect2i(217, 81, 52, 30))
 	assert_eq(first_blink, [true, false], "第一位眨眼，未选中的第二位保持首帧")
 	var point: Vector2 = Vector2(253, 205)

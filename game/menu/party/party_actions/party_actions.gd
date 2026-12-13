@@ -1,6 +1,8 @@
 extends VBoxContainer
 ## 队伍页的动作菜单。
 
+const GradientButton = preload("res://engine/ui/gradient_button/gradient_button.gd")
+
 @onready var host: Control = get_parent().get_parent().get_parent()
 
 var _messages: Array[int] = []
@@ -30,10 +32,10 @@ func present() -> void:
 		_messages.append(178)
 	host.selected_party_action = clampi(host.selected_party_action, 0, _messages.size() - 1)
 	for row in range(get_child_count()):
-		var button: Button = get_child(row)
+		var button: GradientButton = get_child(row)
 		button.visible = row < _messages.size()
 		if button.visible:
-			button.get_node("Caption").text = host._menu_text(_messages[row])
+			button.caption = host._menu_text(_messages[row])
 			button.button_pressed = row == host.selected_party_action
 
 
