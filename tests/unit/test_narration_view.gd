@@ -6,14 +6,6 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 
 
-class TrackingStory extends Story:
-	func advance(_delta: float) -> void:
-		pass
-
-	func event_step() -> Dictionary:
-		return {}
-
-
 func test_failed_narration_logs_without_global_freeze() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)
@@ -80,24 +72,6 @@ func test_event_objects_update_table_without_rebuilding_current_map() -> void:
 	assert_eq(field._actors.object_action_at(Vector2i(13, 17)), 161, "下次载图读取事件物件表")
 
 
-func test_replaced_story_move_takes_effect_before_field_motion() -> void:
-	var field: Node = FIELD.instantiate()
-	add_child_autofree(field)
-	var story := TrackingStory.new(null, Story.initial_progress(0, 2), StoryBattle)
-	field.story = story
-	story.map = {"info": {"map_group": 0, "monster_spawns": [], "npc_bindings": []}}
-	var actor: Dictionary = story.progress.actors[0].duplicate(true)
-	actor.id = 2
-	actor.x = 8.9
-	story.progress.actors.append(actor)
-	story._instructions._op_move_actor([2, 908, 0])
-	field._drain_effects()
-	story._instructions._op_move_actor([2, 809, 0])
-	field.advance(0.05)
-	assert_true(actor.x < 8.9 and actor.y > 8.0, "新目标先替换旧目标，再推进角色")
-	assert_eq(story._motions.size(), 1, "新移动仍在进行")
-
-
 func test_failed_dialogue_completion_logs_and_returns_failure() -> void:
 	var field: Node = FIELD.instantiate()
 	add_child_autofree(field)
@@ -110,7 +84,7 @@ func test_failed_dialogue_completion_logs_and_returns_failure() -> void:
 ## opcode 4 的叙事字幕（`Evt_scrDRAW`）：版式 3 不盖背景、块心在 `height / 3`；1–3 之外的版式号
 ## 照常走完时间轴；步长取自 Scene 的 `Rhythm/step` 动画长度（原生 1000 ms 一步）；确定键直接结束
 ## 整条指令而不是快进到最后一页。
-func test_legacy_suite() -> void:
+func test_narration_layout_reveal_and_completion() -> void:
 	var narration = NARRATION.instantiate()
 	add_child_autofree(narration)
 	var lines: Control = narration.get_node("Lines")

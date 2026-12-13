@@ -2639,6 +2639,13 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	assert_true(field._drain_effects())
 	assert_eq(field._camera.actor_id, 2, "旧移动的镜头跟随仍按原顺序生效")
 	assert_eq(field._motions.keys(), [int(moves[-1].id)], "表现层只执行最新目标")
+	assert_true(story._instructions._op_move_actor([2, 906, 0, 0, 0]))
+	assert_true(field._drain_effects())
+	var replacement_id: int = story._motions.keys()[0]
+	var group: FieldActor = actors._actor_view(2)["group"]
+	assert_eq(field._motions.keys(), [replacement_id], "已交付的旧移动也被替换")
+	assert_true(group.linear_velocity.x < 0.0 and group.linear_velocity.y > 0.0,
+		"新目标在下一次移动前改变演员方向")
 	actors.clear()
 	field.story = null
 	field.free()
