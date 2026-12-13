@@ -19,8 +19,8 @@ func present() -> void:
 	if not visible:
 		return
 	var index: int = host.selected_party_member_index
-	var member: Dictionary = host.story_progress.monsters[index]
-	var in_party: bool = host.Menu.native_party_order(host.story_progress).has(index)
+	var member: Dictionary = host._presentation_progress().monsters[index]
+	var in_party: bool = host.Menu.native_party_order(host._presentation_progress()).has(index)
 	var party_action := 171
 	if in_party:
 		party_action = 172

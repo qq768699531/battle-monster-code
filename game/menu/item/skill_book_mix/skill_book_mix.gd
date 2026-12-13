@@ -1,6 +1,6 @@
 extends RefCounted
 
-## 技能书合成的材料、金币与被动槽事务，菜单宿主用同一入口重放。
+## 技能书合成的材料、金币与被动槽事务。
 const Battle = preload("res://game/battle/combat/battle.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 

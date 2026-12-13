@@ -17,7 +17,7 @@ func test_party_second_click_opens_actions() -> void:
 		"brainLimit": 99, "nickname": 0, "nativeArguments": [2, 5, 0, -1, 0]}]
 	progress["partyOrder"] = [0, 1]
 	progress["monsterCapacity"] = 6
-	menu.bind(progress, assets.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), assets.load_gameplay_catalog(), null)
 	menu.party_navigation_open = true
 	menu.selected_tab = 2
 	menu._render_content()

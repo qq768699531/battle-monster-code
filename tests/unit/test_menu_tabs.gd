@@ -9,6 +9,7 @@ const SaveScene = preload("res://game/field/runtime/save_view/save_view.tscn")
 
 func test_tabs_are_instances_with_enum() -> void:
 	var view: Control = MenuScene.instantiate()
+	view.story_runtime = menu_fixture_story({})
 	add_child_autofree(view)
 	await get_tree().process_frame
 	var tabs: Array = []
@@ -23,6 +24,7 @@ func test_tabs_are_instances_with_enum() -> void:
 func test_option_save_uses_the_field_page_and_returns_to_options() -> void:
 	Engine.time_scale = 100.0
 	var view: Control = MenuScene.instantiate()
+	view.story_runtime = menu_fixture_story({})
 	add_child_autofree(view)
 	view.select_tab(MenuModel.Tab.OPTIONS)
 	view.press("Enter")

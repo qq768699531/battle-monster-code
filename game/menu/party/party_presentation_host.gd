@@ -20,6 +20,10 @@ var party_discard_open := false
 var party_equipment_display_open := false
 
 
+func _presentation_progress() -> Dictionary:
+	return story_progress
+
+
 func configure_presentation(catalog: Object) -> bool:
 	_assets = catalog
 	gameplay_catalog = catalog.load_gameplay_catalog()

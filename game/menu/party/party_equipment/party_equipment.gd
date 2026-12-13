@@ -23,7 +23,7 @@ func _ready() -> void:
 
 
 func slot_count() -> int:
-	var rows: Array = host.Menu.native_inventory_rows(host.story_progress,
+	var rows: Array = host.Menu.native_inventory_rows(host._presentation_progress(),
 		host.gameplay_catalog, 1)
 	return maxi(18, ceili(float(rows.size()) / 6.0) * 6)
 
@@ -49,7 +49,7 @@ func handle_key(key: String) -> bool:
 
 
 func _render_party_equipment() -> void:
-	var rows: Array = host.Menu.native_inventory_rows(host.story_progress,
+	var rows: Array = host.Menu.native_inventory_rows(host._presentation_progress(),
 		host.gameplay_catalog, 1)
 	var capacity := slot_count()
 	host.selected_equipment_index = clampi(host.selected_equipment_index, 0, capacity - 1)
@@ -63,7 +63,7 @@ func _render_party_equipment() -> void:
 	host.equipment_scroll_start = _first_index
 	window.set_title(host._menu_text(76))
 	$Window/Content/BodyClip/Body/Count.present("%d/%d" % [rows.size(), capacity])
-	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
+	var balance: Variant = host._presentation_progress().get("parameter", {}).get("moneyBalance")
 	($Window/Content/BodyClip/Body/Money as CurrencyAmount).present_balance(balance)
 	for slot in range(18):
 		var index := _first_index + slot

@@ -59,8 +59,8 @@ static func member_request(host: Control, member_index: int) -> Dictionary:
 	var layers: Array[Dictionary] = [{
 		"path": "obj/ui_eff", "action": 1, "frame": 0, "direction": 0,
 	}]
-	var monsters: Variant = SaveData.monsters(host.story_progress)
-	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
+	var monsters: Variant = SaveData.monsters(host._presentation_progress())
+	var capacity: Variant = SaveData.monster_capacity(host._presentation_progress())
 	if not monsters is Array:
 		return {}
 	if member_index < 0 or member_index >= monsters.size():

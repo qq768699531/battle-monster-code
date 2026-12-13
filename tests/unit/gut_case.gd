@@ -3,6 +3,21 @@ extends GutTest
 ## 会污染后一个用例；这里在每个用例结束时复位。
 
 static var _autoloads: Array[String] = []
+const MenuFixtureStory = preload("res://game/field/runtime/story_runtime/story.gd")
+const MenuFixtureBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+var _menu_fixture_stories: Array[StoryRuntime] = []
+
+
+func menu_fixture_story(progress: Dictionary) -> StoryRuntime:
+	for story: StoryRuntime in _menu_fixture_stories:
+		if is_same(story.progress, progress):
+			return story
+	var story := MenuFixtureStory.new(null, MenuFixtureStory.initial_progress(0, 2),
+		MenuFixtureBattle)
+	story.progress = progress
+	_menu_fixture_stories.append(story)
+	return story
 
 
 ## 递归清理各用例独立创建的测试目录，删除失败时让测试明确报错。
@@ -29,6 +44,9 @@ func before_each() -> void:
 
 func after_each() -> void:
 	reset_scene()
+	for story: StoryRuntime in _menu_fixture_stories:
+		story.dispose()
+	_menu_fixture_stories.clear()
 
 
 ## GUT 的 runner 界面是画在 root viewport 上的 CanvasLayer，会盖住用例自己截的

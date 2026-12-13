@@ -79,11 +79,11 @@ func _confirm_mix() -> void:
 	if item.is_empty():
 		return
 	host.item_actions_open = false
-	if not host.Menu.material_recipe_possible(host.story_progress, item):
+	if not host.Menu.material_recipe_possible(host.story_runtime.progress, item):
 		host.notice = host._menu_text(Msg.Id.ITEM_MIX_NO_MATERIAL)
 		host._render_content()
 		return
-	if host.SaveData.monsters(host.story_progress).is_empty():
+	if host.SaveData.monsters(host.story_runtime.progress).is_empty():
 		host.notice = "当前没有可选择的精灵。"
 		host._render_content()
 		return
