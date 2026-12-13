@@ -180,6 +180,7 @@ var _presentation: RefCounted
 ## 由 `Result` 窗口展示，窗口打开后由调用方发放奖励。
 var settlement: RefCounted
 var _result_opened: bool = false
+var _settlement_announced := false
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
 ## 等待演出到第 21 帧的捕获记录。
@@ -258,8 +259,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_selection_pending = false
 	$Info.hide()
 	$Items.hide()
-	$Result.hide()
-	$Result.stage = "closed"
+	$Result.reset()
 	$CaptureBox.hide()
 	$Defeat.hide()
 	_defeat_page = DefeatPage.ITEM
@@ -269,6 +269,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Field.reset_hud()
 	settlement = null
 	_result_opened = false
+	_settlement_announced = false
 	_capture_record.clear()
 	_capture_caught = false
 	_capture_result_pending = false
@@ -622,7 +623,6 @@ func _begin_victory() -> void:
 	exclusive_effect_requested.emit(Sound.VICTORY)
 	_clear_buttons()
 	$Actions.hide()
-	$Field.hud_exit_finished.connect(_open_result, CONNECT_ONE_SHOT)
 	$Field.start_hud_exit()
 	if $Field.hud_exited():
 		_open_result()
@@ -631,15 +631,13 @@ func _begin_victory() -> void:
 ## 原生状态 26 WIN：`Battle_Win_init` 先 `Battle_Win_SetResult` 算好经验／金币／掉落，
 ## 再载入 `common/ui_window.fbm` 开 228×240 窗口；标题按 `Battle_Win_Draw` 取
 ## `JC_fxt2Return(13)`（一般战斗）或 `(14)`（`GameState == GAME_STATE_FIELD`，即剧情事件战）。
-## 奖励在窗口打开完成后交给调用方，数字展示不决定发放时机。
+## 窗口打开完成后先恢复栈位置，再依次显示被动提示并发放奖励；数字展示不决定发放时机。
 func _open_result() -> void:
 	if phase != "result" or battle == null or battle.result != "won" or _result_opened:
 		return
 	if not _prepare_settlement():
 		return
 	_result_opened = true
-	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
-	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
 	var title_id: int = 14
 	if battle.allow_flee:
 		title_id = 13
@@ -654,14 +652,17 @@ func _prepare_settlement() -> bool:
 	if settlement == null:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return false
-	for notice: Dictionary in settlement.passive_notices:
-		_say_effect_activated(int(notice.owner), int(notice.effect))
 	return true
 
 
-func _result_ready_to_grant() -> void:
-	if settlement == null:
+func _result_display_finished() -> void:
+	if _closed or phase != "result" or not _result_opened or settlement == null or _settlement_announced:
 		return
+	_settlement_announced = true
+	if _message_position_applied:
+		Messages.message_position = _previous_message_position
+	for notice: Dictionary in settlement.passive_notices:
+		_say_effect_activated(int(notice.owner), int(notice.effect))
 	settlement_ready.emit(settlement)
 
 

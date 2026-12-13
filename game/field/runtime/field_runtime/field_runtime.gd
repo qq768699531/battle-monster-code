@@ -309,7 +309,6 @@ var _last_walk_time := -1
 var _played_time_remainder := 0.0
 var _legacy_time_reported := false
 ## 消息提示栈（`main.tscn` 的 `MessageStack`，原生 `Game_infoDraw`）。
-var messages: Control
 var _followers: Dictionary = {}
 var _encounter: Dictionary = {}
 var _wild_respawns: Dictionary = {}
@@ -418,11 +417,6 @@ const SERVICE_PAGES := {
 }
 
 
-## 宿主（`main.gd`）在加入场景后挂上提示栈：全局顶层 HUD，位置与地图／菜单无关。
-func set_messages(node: Control) -> void:
-	messages = node
-
-
 ## `Game_infoInit(icon_frame, text)`：图标帧号 < 0 表示无图标。
 func _push_message(icon_frame: int, text: String) -> void:
 	MessageStack.notify(icon_frame, text)
@@ -492,8 +486,6 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 	_store = store
 	_resources = resources
 	_assets = assets
-	if messages != null and messages.has_method("configure"):
-		messages.call("configure", _assets)
 	_chat_view.configure(assets)
 	var loaded: Dictionary = store.load_slot(slot)
 	if loaded.status == "error":

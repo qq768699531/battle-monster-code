@@ -199,3 +199,7 @@ z_index = 5
 [node name="SysMenu" parent="." instance=ExtResource("sysmenu")]
 z_index = 6
 
+[connection signal="hud_exit_finished" from="Field" to="." method="_open_result"]
+[connection signal="display_finished" from="Result" to="." method="_result_display_finished"]
+[connection signal="finished" from="Result" to="." method="_finish"]
+
