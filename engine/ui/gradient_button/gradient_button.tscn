@@ -1,0 +1,93 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/gradient_button/gradient_button.gd" id="script"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="StyleBoxFlat" id="selected_border"]
+bg_color = Color(0.152941, 0.309804, 0.619608, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.647059, 0.878431, 1, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="normal_border"]
+bg_color = Color(0.392157, 0.392157, 0.392157, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.823529, 0.823529, 0.823529, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="Gradient" id="selected_gradient"]
+offsets = PackedFloat32Array(0, 0.44, 0.45, 0.65, 1)
+colors = PackedColorArray(0.0705882, 0.239216, 0.619608, 1, 0.160784, 0.376471, 0.74902, 1, 0, 0, 0, 1, 0, 0.02, 0.1, 1, 0.02, 0.1, 0.36, 1)
+
+[sub_resource type="GradientTexture2D" id="selected_fill"]
+gradient = SubResource("selected_gradient")
+width = 1
+height = 64
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="normal_gradient"]
+offsets = PackedFloat32Array(0, 0.44, 0.45, 0.65, 1)
+colors = PackedColorArray(0.27451, 0.27451, 0.27451, 1, 0.360784, 0.360784, 0.360784, 1, 0, 0, 0, 1, 0.05, 0.05, 0.05, 1, 0.164706, 0.164706, 0.164706, 1)
+
+[sub_resource type="GradientTexture2D" id="normal_fill"]
+gradient = SubResource("normal_gradient")
+width = 1
+height = 64
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[node name="GradientButton" type="Button"]
+offset_right = 100.0
+offset_bottom = 18.0
+focus_mode = 0
+toggle_mode = true
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+script = ExtResource("script")
+selected_border = SubResource("selected_border")
+normal_border = SubResource("normal_border")
+selected_fill = SubResource("selected_fill")
+normal_fill = SubResource("normal_fill")
+
+[node name="Border" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Fill" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = -3.0
+offset_bottom = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture_filter = 1
+expand_mode = 1
+
+[connection signal="toggled" from="." to="." method="_on_toggled"]

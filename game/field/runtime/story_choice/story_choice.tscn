@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://game/field/runtime/story_choice/story_choice.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="portrait"]
-[ext_resource type="Texture2D" path="res://game/menu/screen/menu_list_button/list_button.webp" id="button"]
+[ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="portrait"]
+[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
 
 [sub_resource type="StyleBoxFlat" id="outline"]
 draw_center = false
@@ -106,18 +106,13 @@ offset_bottom = 175.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
-[node name="Button" type="NinePatchRect" parent="Body/First"]
+[node name="Button" parent="Body/First" instance=ExtResource("button")]
+custom_minimum_size = Vector2(0, 0)
 offset_left = 5.0
 offset_top = 176.0
 offset_right = 105.0
 offset_bottom = 194.0
 mouse_filter = 2
-texture = ExtResource("button")
-region_rect = Rect2(0, 0, 49, 22)
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
 
 [node name="Name" parent="Body/First" instance=ExtResource("label")]
 offset_left = 5.0
@@ -164,18 +159,13 @@ offset_bottom = 175.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
-[node name="Button" type="NinePatchRect" parent="Body/Second"]
+[node name="Button" parent="Body/Second" instance=ExtResource("button")]
+custom_minimum_size = Vector2(0, 0)
 offset_left = 3.0
 offset_top = 176.0
 offset_right = 103.0
 offset_bottom = 194.0
 mouse_filter = 2
-texture = ExtResource("button")
-region_rect = Rect2(49, 0, 49, 22)
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
 
 [node name="Name" parent="Body/Second" instance=ExtResource("label")]
 offset_left = 3.0

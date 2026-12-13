@@ -4,6 +4,26 @@ const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const CHAT_SCENE = preload("res://game/field/dialogue/chat_view/chat_view.tscn")
 const MessageText = preload("res://engine/ui/message_stack/message_stack.gd")
 
+
+func test_heroine_portraits_use_shared_blink_animation() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	for portrait_id: int in [2, 3]:
+		view.present_record({"portrait_id": portrait_id, "portrait_animation_1based": 1,
+			"flags": 0, "text": "对话"}, "说话人", portrait_id)
+		view.advance(0.56)
+		var before: int = view._portrait.visible_sprites().size()
+		view.advance(0.1)
+		var blinking: int = view._portrait.visible_sprites().size()
+		view.advance(0.1)
+		var after: int = view._portrait.visible_sprites().size()
+		assert_eq([before, blinking, after], [1, 2, 1], "对话立绘 %d 通过共同动画播放眨眼" % portrait_id)
+	view.present_record({"portrait_id": 2, "portrait_animation_1based": 255,
+		"flags": 0, "text": "对话"}, "说话人", 255)
+	assert_eq(view._portrait.current_action(), 0, "缺失动作沿用对话立绘的默认动作")
+
+
 func test_native_absent_portrait_uses_full_width_without_warning() -> void:
 	var view: ChatView = CHAT_SCENE.instantiate()
 	add_child_autofree(view)
