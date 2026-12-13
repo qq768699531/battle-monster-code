@@ -19,6 +19,8 @@ signal island_progress_requested(map_id: int)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const BagFullIndicator = preload(
+	"res://game/field/monsters/hero_summary/bag_full_indicator/bag_full_indicator.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -238,6 +240,8 @@ var _followers_visible := true
 ## 跟随精灵随画面一起淡出，黑屏之后到事件结束都不再单独画；步号回到 0 时解锁。
 var _event_covered := false
 var _hero_summary: Control
+@onready var _bag_full_hud: Node2D = $BagFullHud
+@onready var _bag_full_indicator: BagFullIndicator = $BagFullHud/BagFullIndicator
 var _minimap: Control
 ## 经验 +20% 窗口的 HUD（`Field_Basic_hero_DrawUI:64-77`）：图标是第 7 组第 18 号道具，
 ## 下方数字是 `(+7 + 59999) / 60000` 的剩余分钟。
@@ -506,7 +510,13 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 			Vector2i(int(start["tile_x"]), int(start["tile_y"])))
 	_actors.configure(assets)
 	_map_effect.clear()
+	if story != null:
+		if story.item_inventory().full_changed.is_connected(_bag_full_indicator.present):
+			story.item_inventory().full_changed.disconnect(_bag_full_indicator.present)
+		story.dispose()
 	story = Story.new(resources, loaded.progress, StoryBattle)
+	story.item_inventory().full_changed.connect(_bag_full_indicator.present)
+	_bag_full_indicator.present(story.item_inventory().is_full())
 	story.initialize(loaded.status == "ready")
 	# 原生 `FieldCanvas_load`：载入存档／进野外画布时，HP 归 0 的精灵恢复成 1 HP。
 	story.restore_downed_monsters()
@@ -4284,6 +4294,7 @@ func _refresh() -> void:
 	var style := _field_touch_style()
 	_touch_view.present(_field_touch_style(true), _touch_key)
 	_hero_summary.visible = style != 0
+	_bag_full_hud.visible = style != 0
 	_sync_exp_bonus_hud(style)
 	_minimap.visible = style != 0 and world_map_view == null
 	if style != 0:
