@@ -40,6 +40,7 @@ const FOOD_LOSS_HARD := 2
 ## `Field_Quest_Complete_SetResult`：`v5 = v2 / 10`，`v2` 是结果页的总经验，
 ## `v5` 写进六格属性经验（`BattleData + 10 + 属性`）。整数截断。
 const ATTRIBUTE_EXPERIENCE_DIVISOR := 10
+enum RewardPassive { MEMBER_EXP = 23, PARTY_EXP = 24, HP = 56, MONEY = 61, SP = 62 }
 
 ## 四行：0 是主角（`Battle_Win_Draw` 的 `n4_1 == 0` 分支），1..3 是出战队员。
 var rows: Array[Dictionary] = []
@@ -50,6 +51,8 @@ var money_left := 0
 var gain_frames := 0
 ## 掉落清单（每项一条，原生每个掉落各占一个槽位、数量固定 1）。
 var items: Array[Dictionary] = []
+## 胜利初始化按原版顺序产生的被动事件，允许同名技能重复入栈。
+var passive_notices: Array[Dictionary] = []
 var applied := false
 ## 结果页六格属性经验（原生 `BattleData + 10..15`，一格一个属性，下标见 `MonsterAttribute`）。
 ## 原生只有任务完成那一路（`Field_Quest_Complete_SetResult`）写值，
@@ -113,6 +116,30 @@ func _init(drop_tables: DropTables, combat: RefCounted, progress: Dictionary, ca
 	_build_feel_food(combat, progress)
 	_build_items(combat)
 	_build_money(combat)
+	_collect_passive_notices(combat)
+
+
+func _collect_passive_notices(combat: RefCounted) -> void:
+	for slot: int in range(Battle.ENEMY_SLOTS, combat.balls.size()):
+		_append_reward_notice(combat, slot, RewardPassive.PARTY_EXP)
+	for slot: int in range(Battle.ENEMY_SLOTS, combat.balls.size()):
+		var row_index: int = slot - Battle.ENEMY_SLOTS + 1
+		if row_index >= rows.size():
+			continue
+		_append_reward_notice(combat, slot, RewardPassive.HP)
+		if bool(rows[row_index].get("sp_full", false)):
+			_append_reward_notice(combat, slot, RewardPassive.SP)
+		_append_reward_notice(combat, slot, RewardPassive.MEMBER_EXP)
+	for slot: int in range(Battle.ENEMY_SLOTS, combat.balls.size()):
+		_append_reward_notice(combat, slot, RewardPassive.MONEY)
+
+
+func _append_reward_notice(combat: RefCounted, slot: int, effect: int) -> void:
+	var ball: Dictionary = combat.balls[slot]
+	if ball.is_empty() or int(MemberState.value(ball, "hp")) <= 0:
+		return
+	if int(_passive(ball, effect)) > 0:
+		passive_notices.append({"owner": slot, "effect": effect})
 
 
 ## 原生 `Battle_Win_SetResult` 的战後心情／饱食度（`Ball_stdFeel`／`Ball_stdFood`）：

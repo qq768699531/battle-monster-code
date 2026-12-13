@@ -170,6 +170,12 @@ var _capture_action_frame := 0
 var _capture_hero := false
 var _capture_throw_started := false
 @onready var capture_hero: Node2D = $CaptureHero
+@onready var skill_banner: Control = $SkillBanner
+@onready var party_cards: Array[Control] = [$Hud/Party0, $Hud/Party1, $Hud/Party2]
+
+
+func _skill_banner_finished() -> void:
+	_dim_backdrop(-1)
 
 
 func _ready() -> void:
@@ -648,7 +654,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			enemy.present(balls[index], index == highlighted)
 	_has_party = false
 	for index in 3:
-		var card: Control = $Hud.get_node("Party%d" % index)
+		var card: Control = party_cards[index]
 		_party_available[index] = index + 3 < balls.size() and not balls[index + 3].is_empty()
 		if _party_available[index]:
 			_has_party = true
@@ -828,7 +834,7 @@ func _apply_layer_visibility() -> void:
 	var transitional := _transition_in_progress
 	_bag_warning.visible = transitional or not _resting_expanded
 	for index in 3:
-		$Hud.get_node("Party%d" % index).visible = _party_available[index] \
+		party_cards[index].visible = _party_available[index] \
 			and (transitional or not _resting_expanded)
 	$Hud/Current.visible = _has_party and (transitional or _resting_expanded)
 	$Hud/Skill.visible = _has_party and (transitional or _resting_expanded)
@@ -852,7 +858,7 @@ func _set_neutral_pose() -> void:
 	_bag_warning.show()
 	_reset_card_offsets()
 	for index in 3:
-		$Hud.get_node("Party%d" % index).visible = _party_available[index]
+		party_cards[index].visible = _party_available[index]
 	$Hud/Current.hide()
 	$Hud/Skill.hide()
 

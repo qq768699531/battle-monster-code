@@ -108,6 +108,7 @@ layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 script = ExtResource("1")
+message_stack_position = Vector2(90, 187)
 
 [node name="PoisonPlayer" type="AnimationPlayer" parent="."]
 libraries = {
