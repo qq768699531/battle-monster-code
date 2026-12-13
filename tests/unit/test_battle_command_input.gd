@@ -346,7 +346,40 @@ func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> v
 	MessageStack.active = old_stack
 
 
-func test_passive_return_revival_uses_scene_frame_and_reports_each_side_once() -> void:
+func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
+	Messages.advance(10.0)
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	var page: Control = BattleScene.instantiate()
+	page.scale = Vector2(0.75, 0.75)
+	page.position = Vector2(0, 30)
+	add_child(page)
+	assert_true(page.start(model, null, AssetCatalog, {"mapId": 0}))
+	var boundary: Vector2 = page._field.message_stack_boundary()
+	Messages.push(-1, "first")
+	Messages.push(-1, "second")
+	Messages.push(-1, "third")
+	assert_true(Messages._clip.clip_contents)
+	assert_almost_eq(Messages._clip.get_global_rect().end.y, boundary.y, 0.001,
+		"入场和叠放内容裁剪在精灵信息框上方")
+	Messages.advance(1.0)
+	var newest: Control = Messages._entries[(Messages._head + MessageStack.SLOT_COUNT - 1) % MessageStack.SLOT_COUNT]
+	var bottom: Vector2 = newest.get_global_transform_with_canvas() * Vector2(0, 12)
+	assert_gte(bottom.y, boundary.y - 1.0, "稳定后的提示紧邻信息框上沿")
+	assert_lte(bottom.y, boundary.y, "像素对齐后仍不覆盖信息框")
+	assert_eq(Messages.count(), 3, "同名和多条提示仍逐条保留")
+	page._field.position.y = -3.0
+	boundary = page._field.message_stack_boundary()
+	assert_almost_eq(Messages._clip.get_global_rect().end.y, boundary.y, 0.001,
+		"战斗画面震动时消息裁剪边界跟随信息框")
+	remove_child(page)
+	page.free()
+	assert_eq(Messages.base_y, MessageStack.BASE_Y, "离开战斗恢复野外位置")
+	assert_eq(Messages.count(), 3, "切场景时不清除尚未结束的消息")
+	Messages.advance(10.0)
+
+
+func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -> void:
 	var old_stack: Control = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
@@ -361,14 +394,19 @@ func test_passive_return_revival_uses_scene_frame_and_reports_each_side_once() -
 	var page := _target_selection_page(model, ActionsScene.instantiate())
 	page._assets = AssetCatalog
 	page.phase = "position"
+	page._return_revivals_pending = true
 	page._display_balls = model.presentation_balls()
 	page._action.reset_poses(model.balls)
-	page._action.return_stepped.connect(page._return_stepped)
+	page._action.return_revival_due.connect(page._return_revival_due)
 	page._action.begin_return({}, {})
 	page._action._timeline.advance(0.45)
 	assert_eq([model.balls[0].hp, model.balls[4].hp, notices.messages.size()],
-		[0, 0, 0], "第 10 帧前不复活或提示")
-	page._action._timeline.advance(0.06)
+		[0, 0, 0], "复活事件前不复活或提示")
+	page._action._timeline.pause()
+	await get_tree().process_frame
+	assert_eq(notices.messages.size(), 0, "暂停时不推进复活事件")
+	page._action._timeline.play(&"return")
+	page._action._timeline.advance(0.09)
 	var name_text: String = AssetCatalog.text_message("common/item_skill.dat",
 		"item_skill.group.152.name")
 	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
@@ -377,11 +415,73 @@ func test_passive_return_revival_uses_scene_frame_and_reports_each_side_once() -
 			{"slot": 4, "action": AniAction.Effect.REVIVE}],
 			["#PF00#C0[%s] %s" % [name_text, activated],
 			"#PFF0#C0[%s] %s" % [name_text, activated]], null],
-		"第 10 帧按敌我顺序复活并分别产生特效和提示")
-	page._return_stepped(BattleView.RETURN_REVIVE_FRAME)
+		"跨过复活事件时按敌我顺序产生特效和提示")
+	page._return_revival_due()
 	assert_eq([page.observed_flashes.size(), notices.messages.size()], [2, 2],
 		"每只精灵只复活一次")
 	MessageStack.active = old_stack
+
+
+func test_return_completion_resolves_revival_when_event_is_skipped() -> void:
+	var old_stack: Control = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	model.balls[0].hp = 0
+	model.balls[0].passives[Battle.REVIVE_PASSIVE] = 50
+	model.balls[0].passive_slots = [[152, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+	model.result = "won"
+	var page: Control = BattleScene.instantiate()
+	page.set_script(ReturnSelectionView)
+	add_child_autofree(page)
+	page.battle = model
+	page._assets = AssetCatalog
+	page.phase = "position"
+	page._return_revivals_pending = true
+	page._display_balls = model.presentation_balls()
+	page._action.reset_poses(model.balls)
+	page._action.return_revival_due.connect(page._return_revival_due)
+	page._action.return_finished.connect(page._finish_return)
+	page._action.begin_return({}, {})
+	page._action._timeline.get_animation(&"return").track_set_enabled(7, false)
+	page._action._timeline.advance(0.6)
+	assert_eq([page.observed_flashes.size(), notices.messages.size(), model.result],
+		[1, 1, null], "结束前补结算一次，再选择下一行动")
+	page._return_revival_due()
+	assert_eq(notices.messages.size(), 1, "结束后的迟到事件不会重复触发")
+	MessageStack.active = old_stack
+
+
+func test_item_effects_and_completion_are_driven_by_scene() -> void:
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	var page := _target_selection_page(model, ActionsScene.instantiate())
+	var completions := {"count": 0}
+	page.target = 3
+	page._action.reset_poses(model.balls)
+	page._action.stepped.connect(page._action_stepped)
+	page._action.finished.connect(func() -> void: completions.count += 1)
+	page._begin_item_action(ItemEffect.Code.BOTH)
+	assert_eq(page.observed_flashes,
+		[{"slot": 3, "action": AniAction.Effect.ITEM_HP},
+		{"slot": 3, "action": AniAction.Effect.ITEM_SP}], "治疗效果同时出现")
+	page._action._timeline.advance(0.7)
+	assert_eq(completions.count, 0, "场景未完成时保持道具演出")
+	page._action._timeline.advance(0.2)
+	assert_eq(completions.count, 1, "跨过结束点时只结束一次")
+
+
+func test_skill_banner_finishing_restores_backdrop_without_return_steps() -> void:
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	var field: Control = page._field
+	field._dim_backdrop(3)
+	assert_true(field._dimmed)
+	field.skill_banner.animation_player.play(&"show")
+	field.skill_banner.animation_player.advance(1.0)
+	assert_false(field._dimmed, "横幅结束信号恢复底图，不等待回位逐帧刷新")
 
 
 func test_return_selects_next_actor_once_after_revival() -> void:

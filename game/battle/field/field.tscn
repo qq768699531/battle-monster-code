@@ -286,6 +286,7 @@ libraries = {
 }
 
 [connection signal="animation_finished" from="CameraPlayer" to="." method="_camera_finished"]
+[connection signal="finished" from="SkillBanner" to="." method="_skill_banner_finished"]
 
 [node name="BackdropBase" type="SubViewportContainer" parent="."]
 material = SubResource("BackdropPremultiplied")

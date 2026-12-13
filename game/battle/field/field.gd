@@ -168,6 +168,15 @@ var _capture_action_frame := 0
 var _capture_hero := false
 var _capture_throw_started := false
 @onready var capture_hero: Node2D = $CaptureHero
+@onready var skill_banner: Control = $SkillBanner
+
+
+func message_stack_boundary() -> Vector2:
+	return $Hud/Party0.get_global_transform_with_canvas().origin
+
+
+func _skill_banner_finished() -> void:
+	_dim_backdrop(-1)
 
 
 func _ready() -> void:

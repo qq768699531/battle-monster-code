@@ -1,4 +1,5 @@
 extends Control
+signal finished
 ## 技能横幅：原生 `Battle_Skill_mPaint` 的移植。
 ##
 ## 技能态（`Battle_Skill_*`）期间，原生先 `Battle_mapDraw(0)` 画底图与战斗对象，再叠一条
@@ -64,6 +65,7 @@ func clear() -> void:
 func _animation_finished(animation: StringName) -> void:
 	if animation == SHOW_CLIP:
 		visible = false
+		finished.emit()
 
 
 ## 技能步上显示横幅：`ball` 是施术者，`step` 是本次行动的时间轴步号（一步 = 原生一帧），

@@ -25,8 +25,8 @@ extends Node
 
 signal stepped
 signal finished
-signal return_stepped(frame: int)
 signal return_finished
+signal return_revival_due
 signal effect_requested(resource_id: int)
 ## 暴击命中要抖屏（原生把 `BattleData + 0x44` 置 6）：整屏偏移由宿主的播放器做。
 signal hit_shake
@@ -45,7 +45,7 @@ const ATTRIBUTE_DISADVANTAGE := -1
 ## 原生每游戏帧 50 ms（`EFC_thrSPEED` 的基准档）；一个行动步就是一帧。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const RETURN_WEIGHT_TRACK := 0
-const RETURN_POSITION_TRACK_BASE := 2
+const RETURN_POSITION_TRACK_BASE := 1
 const RETURN_SLOT_COUNT := 6
 ## 场景的 POSITION 片段保留原生 `run_counter > 10` 的结束时机：11 帧（约 0.55 秒）。
 ## 回槽关键帧表达原版逐帧减半，第 11 帧清除剩余尾差，结束时机不变。
@@ -68,7 +68,6 @@ var flashes: Array[Dictionary] = []
 var recoil: Dictionary = {}
 ## 阵亡但还没换墓碑的槽（动作播完才换，见 `field.present`）。
 var graves: Dictionary = {}
-var return_frame := 0
 var return_weight := 1.0
 
 var _recoil_start: Dictionary = {}
@@ -148,6 +147,16 @@ func begin_content(display: Array, balls: Array, actor: int, skill: bool) -> voi
 	poses[actor]["content_skill"] = skill
 
 
+func begin_item(display: Array, balls: Array, actor: int, effects: Array[Dictionary]) -> void:
+	play([], display, balls)
+	current_step = 0
+	set_idle_pose(actor)
+	flashes.assign(effects)
+	stepped.emit()
+	_timeline.play(&"item")
+	_timeline.advance(0.0)
+
+
 func apply_content_hits(hits: Array[Dictionary], sounds: Array) -> void:
 	current_step += 1
 	popups.clear()
@@ -192,7 +201,6 @@ func remove_content_clone(slot: int) -> void:
 func stop() -> void:
 	# 默认停止会将旧片段求值到首帧，切换时必须保留当前画面。
 	_timeline.stop(true)
-	return_frame = 0
 	_content_actor = -1
 	steps = []
 	current_step = -1
@@ -249,7 +257,6 @@ func begin_return(from: Dictionary, targets: Dictionary) -> void:
 		for key in clip.track_get_key_count(RETURN_WEIGHT_TRACK):
 			var weight: float = clip.track_get_key_value(RETURN_WEIGHT_TRACK, key)
 			clip.track_set_key_value(track, key, start * weight)
-	return_frame = 0
 	_timeline.play(&"return")
 	_timeline.advance(0.0)
 
@@ -274,10 +281,9 @@ func _start_timeline() -> void:
 
 func _timeline_finished(animation: StringName) -> void:
 	if animation == &"return":
-		return_frame = 0
 		return_finished.emit()
 		return
-	if animation != &"action":
+	if animation != &"action" and animation != &"item":
 		return
 	finish()
 	finished.emit()
@@ -482,7 +488,5 @@ func _ball_at(index: int) -> Dictionary:
 
 
 
-## 方法轨保持原有帧事件；position 不由事件或宿主逐帧更新。
-func _apply_return_step(frame_number: int) -> void:
-	return_frame = frame_number
-	return_stepped.emit(frame_number)
+func _emit_return_revival() -> void:
+	return_revival_due.emit()

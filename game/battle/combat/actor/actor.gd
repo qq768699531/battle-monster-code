@@ -6,6 +6,7 @@ var _hit_revision := 0
 var _status_stacks: Dictionary = {}
 var _status_nodes: Dictionary = {}
 var _frozen := false
+var _frozen_pose_applied := false
 
 const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const BattlePose = preload("res://game/battle/presentation/pose/pose.gd")
@@ -25,6 +26,8 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 	var statuses: Dictionary = ball.get("statuses", {})
 	_frozen = ball.get("hp") != null and int(ball.hp) > 0 and \
 		StatusEffect.FROZEN_CODES.any(func(code: int) -> bool: return statuses.has(code))
+	if not _frozen:
+		_frozen_pose_applied = false
 	battle_pose.monster.set_running(not _frozen)
 	$Pose.visible = not pose.is_empty()
 	if not pose.is_empty():
@@ -32,11 +35,11 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 		var action := int(pose.action)
 		var looped: bool = (ball.hp == null or ball.hp > 0) and bool(pose.get("looped", true))
 		var restart := revision != _hit_revision
-		var playback: Dictionary = battle_pose.monster.playback_state()
-		if _frozen and not playback.is_empty():
-			action = int(playback.action)
-			looped = bool(playback.looped)
-			restart = false
+		if _frozen:
+			action = AniAction.Clip.DAMAGED
+			looped = true
+			restart = not _frozen_pose_applied
+			_frozen_pose_applied = true
 		else:
 			_hit_revision = revision
 		# 需要跨循环的动作由步骤声明；最后一遍不循环，避免切待机之前提前回卷首帧。

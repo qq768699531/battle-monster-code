@@ -30,8 +30,9 @@ const SHIFT_STEP := 15
 const BASE_X := 90
 const BASE_Y := 220
 
-## `y` 基准的固定档（400×240 下 220）。栈是全局顶层 HUD，位置不随地图／菜单改变。
+## 默认位置用于野外等页面；宿主可限定入场消息的底边以避开自己的信息栏。
 var base_y := BASE_Y
+var _boundary_owner: Node
 
 ## 提示种类：原生每条 `Game_infoInit(icon, fxtN)` 的形态是固定的（图标 + 固定格式 + 固定高亮色），
 ## 所以调用方只给「类型 + 数据」，文本、颜色、图标都在这里拼——页面不再自己写 `#C5` 这类颜色码。
@@ -221,6 +222,7 @@ var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
 var _icons: Dictionary = {}
+@onready var _clip: Control = $Clip
 
 
 func _init() -> void:
@@ -232,7 +234,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	for _index in SLOT_COUNT:
 		var entry: Entry = EntryScene.instantiate()
-		add_child(entry)
+		_clip.add_child(entry)
 		_entries.append(entry)
 		entry.life_finished.connect(_on_entry_finished.bind(_index))
 	var deferred: Array = _deferred
@@ -257,6 +259,26 @@ func _exit_tree() -> void:
 		active = autoload
 	else:
 		active = null
+
+
+## 坐标来自宿主的画布空间；裁剪入场内容以免覆盖下方信息栏。
+func limit_bottom(owner: Node, canvas_point: Vector2) -> void:
+	_boundary_owner = owner
+	var point := get_global_transform_with_canvas().affine_inverse() * canvas_point
+	base_y = floori(point.y - BOX_HEIGHT + 2.0)
+	_clip.anchor_bottom = 0.0
+	_clip.offset_bottom = point.y
+	_update_positions()
+
+
+func release_bottom(owner: Node) -> void:
+	if _boundary_owner != owner:
+		return
+	_boundary_owner = null
+	base_y = BASE_Y
+	_clip.anchor_bottom = 1.0
+	_clip.offset_bottom = 0.0
+	_update_positions()
 
 
 

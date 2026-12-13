@@ -44,10 +44,6 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
-## 原版回位状态在第 10 帧检查所有对象的复活被动。
-const RETURN_REVIVE_FRAME := 10
-## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
-const ITEM_FRAMES := 16
 ## 原生 Battle_Defence_init、Battle_Capture_Action_*、Battle_Win_init。
 enum Sound {
 	VICTORY = 115,
@@ -87,6 +83,7 @@ enum DefeatPage { ITEM, FEE, REVIVED, RETURN, NETWORK, WILD_REVIVE }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
+@onready var _field: Control = $Field
 ## 原生 `Battle_Menu_mHide`／`Battle_Taget_mHide` 的淡出帧数上限 7：
 ## `Object_drawSPRITE` 按 `alpha = 256 − 12 * n` 画，所以最低到 172/256。
 const FADE_STEPS := 7
@@ -129,6 +126,7 @@ var _action_target := -1
 ## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
 var _action_kind := "attack"
 var _selection_pending := false
+var _return_revivals_pending := false
 var _content_monster: MonsterContent
 var _content_candidates: Array[int] = []
 var _buttons: Array[Button] = []
@@ -199,11 +197,12 @@ var _sys_ready := false
 func _ready() -> void:
 	_action.stepped.connect(_action_stepped)
 	_action.finished.connect(_action_finished)
-	_action.return_stepped.connect(_return_stepped)
+	_action.return_revival_due.connect(_return_revival_due)
 	_action.return_finished.connect(_finish_return)
 	_action.hit_shake.connect(_shake_hit)
 	_action.effect_requested.connect(effect_requested.emit)
 	_action.capture_stage.connect(_show_capture_stage)
+	_field.item_rect_changed.connect(_update_message_boundary)
 	$TouchControls.key_pressed.connect(_touch_command)
 	$TouchControls.set_extra_buttons($TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
@@ -300,6 +299,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		_resources = Resources.new()
 		_resources.initialize(_assets)
 	$Field.configure(_assets)
+	_update_message_boundary()
 	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
 		$Field.present_network_backdrop()
@@ -410,30 +410,32 @@ func _state_25() -> void:
 		from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
+	_return_revivals_pending = true
 	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 	$Field.set_scene_motion_targets(targets)
 	_action.begin_return(from, targets)
 	_refresh_display()
 
 
-## 第 10 帧复活并逐个推效果与提示，随后才进入胜败判断。
-func _return_stepped(frame: int) -> void:
-	if phase != "position" or _closed:
+## 场景事件与结束信号共用一次性检查，确保跳过方法轨时仍在胜败判断前结算。
+func _return_revival_due() -> void:
+	if phase != "position" or _closed or not _return_revivals_pending:
 		return
-	if frame == RETURN_REVIVE_FRAME:
-		var revived: Array[int] = battle.revive_by_passive()
-		if not revived.is_empty():
-			battle.result = null
-			_display_balls = battle.presentation_balls()
-		for owner: int in revived:
-			_action.drop_grave(owner)
-			_action.set_idle_pose(owner)
-			_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
-			_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
+	_return_revivals_pending = false
+	var revived: Array[int] = battle.revive_by_passive()
+	if not revived.is_empty():
+		battle.result = null
+		_display_balls = battle.presentation_balls()
+	for owner: int in revived:
+		_action.drop_grave(owner)
+		_action.set_idle_pose(owner)
+		_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
+		_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
 	_refresh_display()
 
 
 func _finish_return() -> void:
+	_return_revival_due()
 	# 全部对象已经回到编队槽，下一回合的后移从 0 重新数。
 	$Field.set_scene_motion_targets({})
 	_turn_steps = 0
@@ -487,9 +489,15 @@ func _finish_poison() -> void:
 
 func _exit_tree() -> void:
 	_closed = true
+	Messages.release_bottom(self)
 	$Field.clear_content_sequence()
 	$Field.set_scene_motion_targets({})
 	_action.stop()
+
+
+func _update_message_boundary() -> void:
+	if _started and not _closed:
+		Messages.limit_bottom(self, _field.message_stack_boundary())
 
 
 ## 回合开始由场景播放器驱动友方后移；敌方仍沿用既有的指令帧定位。
@@ -1009,40 +1017,26 @@ func _use_item() -> void:
 	_begin_item_action(code)
 
 
-## 原生使用了道具之后进状态 21 ITEM2：`Battle_Item2_mRun` 空跑 `Object_procRUN`
-## ＋`Battle_mapFOCUS` 16 帧（0.8 秒，特效在这段时间里播完），然后 `SetNext(POSITION)`；
-## `Battle_Item2_mPaint` 只画场地，不画窗口。这里用同样的 16 步空步驱动，
-## 第 0 步把 `b_effect` 挂在目标身上。
+## 使用道具后由场景片段保持效果的播放时间，片段结束后进入回位。
 func _begin_item_action(code: int) -> void:
 	phase = "action"
 	_acting_actor = battle.actor
 	_action_target = target
 	_action_kind = "item"
-	var frames: Array = []
-	for step in ITEM_FRAMES:
-		var frame: Dictionary = {"actor": battle.actor, "action": AniAction.Clip.IDLE,
-			"frame": 0, "hits": []}
-		if step == 0:
-			# code 5（HP＋SP 一起回）在原生是连着建两个特效对象（28 与 27）。
-			frame["flash"] = []
-			if code in [ItemEffect.Code.HP, ItemEffect.Code.BOTH, ItemEffect.Code.FEEL_GOOD,
-					ItemEffect.Code.FEEL_BAD, ItemEffect.Code.FOOD_RESTORED]:
-				frame["flash"].append({"slot": target, "action": HitEffect.ITEM_HP_ACTION})
-			if code in [ItemEffect.Code.SP, ItemEffect.Code.BOTH]:
-				frame["flash"].append({"slot": target, "action": HitEffect.ITEM_SP_ACTION})
-			# code 5（HP＋SP 一起回）在原生是连着建两个特效对象（28 与 27）；治疗异常状态
-			# （`Ball_stdUse` 返回 7）在 `Battle_Target_mKeyPressed` 里走 `LABEL_25`，与复活同为动作 29。
-			if code in [ItemEffect.Code.REVIVED, ItemEffect.Code.CURED]:
-				frame["flash"].append({"slot": target, "action": HitEffect.REVIVE_ACTION})
-			if code == ItemEffect.Code.REVIVED:
-				# 原生状态 21 之后进 POSITION 时 `Battle_objANI(obj, 0)` 把复活的对象切回待机，
-				# 所以这里直接把显示动作换成待机，不留墓碑。
-				_action.drop_grave(target)
-		frames.append(frame)
+	var effects: Array[Dictionary] = []
+	if code in [ItemEffect.Code.HP, ItemEffect.Code.BOTH, ItemEffect.Code.FEEL_GOOD,
+			ItemEffect.Code.FEEL_BAD, ItemEffect.Code.FOOD_RESTORED]:
+		effects.append({"slot": target, "action": HitEffect.ITEM_HP_ACTION})
+	if code in [ItemEffect.Code.SP, ItemEffect.Code.BOTH]:
+		effects.append({"slot": target, "action": HitEffect.ITEM_SP_ACTION})
+	if code in [ItemEffect.Code.REVIVED, ItemEffect.Code.CURED]:
+		effects.append({"slot": target, "action": HitEffect.REVIVE_ACTION})
+	if code == ItemEffect.Code.REVIVED:
+		_action.drop_grave(target)
 	_display_balls = battle.presentation_balls()
 	_fade.clear()
 	selected_item = {}
-	_action.play(frames, _display_balls, battle.balls)
+	_action.begin_item(_display_balls, battle.balls, battle.actor, effects)
 
 
 ## `Ball_stdUseEx` 的返回码 → 提示文本。拼装规则（HP／SP 前缀、481 的百分比）与其他
@@ -1771,12 +1765,12 @@ func _run_counter() -> float:
 
 
 ## 行动步号仅用于识别横幅触发／清除与底图压暗；横幅的连续几何由自己的场景播放器持有。
-## POSITION 仍延续步号，使短技能返回待机时不会立即取消横幅的退出段。
+## POSITION 保持当前步号，使短技能返回待机时不会重新触发横幅。
 func _banner_step() -> int:
 	if phase == "action":
 		return _action.current_step
 	if phase == "position":
-		return _action.current_step + _action.return_frame
+		return _action.current_step
 	return -1
 
 
