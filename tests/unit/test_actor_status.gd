@@ -58,6 +58,73 @@ func test_freeze_effect_starts_loops_and_clears() -> void:
 	assert_false(icon.visible, "解除冻结后立即隐藏")
 
 
+func test_freeze_pauses_only_the_affected_monster_and_resumes_its_frame() -> void:
+	var actor: Control = ActorScene.instantiate()
+	var other: Control = ActorScene.instantiate()
+	add_child_autofree(actor)
+	add_child_autofree(other)
+	var ball := {"species": 3, "direction": 0, "hp": 10, "statuses": {}}
+	var other_ball: Dictionary = ball.duplicate(true)
+	var pose := {"action": AniAction.Clip.IDLE, "revision": 0}
+	actor.battle_pose.monster.set_manual(true)
+	other.battle_pose.monster.set_manual(true)
+	actor.present(ball, pose)
+	other.present(other_ball, pose)
+	actor.battle_pose.monster.advance(0.12)
+	var before: Dictionary = actor.battle_pose.monster.playback_state()
+	for code: int in StatusEffect.FROZEN_CODES:
+		ball.statuses = {code: {"stacks": 1, "remaining": 3}}
+		actor.present(ball, pose)
+		actor.battle_pose.monster.advance(0.2)
+		assert_eq(actor.battle_pose.monster.playback_state().time, before.time,
+			"每种冻结状态都保持原帧")
+	other.battle_pose.monster.advance(0.1)
+	assert_gt(float(other.battle_pose.monster.playback_state().time), 0.0, "其他精灵继续播放")
+	var icon: Node2D = actor.status_icons.get_child(actor.status_icons.get_child_count() - 1)
+	icon.set_manual(true)
+	icon.advance(0.1)
+	assert_gt(float(icon.playback_state().time), 0.0, "冰晶特效继续播放")
+	actor.present(ball, {"action": AniAction.Clip.DAMAGED, "revision": 1})
+	actor.present(ball, pose)
+	assert_eq(actor.battle_pose.monster.playback_state(), before, "冻结期间切换姿态不重置帧")
+	ball.statuses.clear()
+	actor.present(ball, pose)
+	assert_eq(actor.battle_pose.monster.playback_state().time, before.time, "解除时保留帧进度")
+	actor.battle_pose.monster.advance(0.05)
+	assert_gt(float(actor.battle_pose.monster.playback_state().time), float(before.time),
+		"解除冻结后继续播放")
+	ball.statuses[2] = {"stacks": 1, "remaining": 3}
+	actor.present(ball, pose)
+	var damaged := {"action": AniAction.Clip.DAMAGED, "revision": 1}
+	actor.present(ball, damaged)
+	ball.statuses.clear()
+	actor.present(ball, damaged)
+	assert_eq(int(actor.battle_pose.monster.playback_state().action), AniAction.Clip.DAMAGED,
+		"解除冻结时恢复受击动作")
+
+
+func test_frozen_actor_death_and_revival_restore_playback() -> void:
+	var actor: Control = ActorScene.instantiate()
+	add_child_autofree(actor)
+	var ball := {"species": 3, "direction": 0, "hp": 10,
+		"statuses": {2: {"stacks": 1, "remaining": 3}}}
+	var pose := {"action": AniAction.Clip.IDLE, "revision": 0}
+	actor.battle_pose.monster.set_manual(true)
+	actor.present(ball, pose)
+	ball.hp = 0
+	ball.statuses.clear()
+	ball["presentation_identity"] = "special/battle_grave"
+	actor.present(ball, pose)
+	actor.battle_pose.monster.advance(0.05)
+	assert_eq(actor.battle_pose.monster.playback_state().identity, "special/battle_grave")
+	assert_gt(float(actor.battle_pose.monster.playback_state().time), 0.0, "墓碑不继承冻结")
+	ball.hp = 10
+	ball.erase("presentation_identity")
+	actor.present(ball, pose)
+	actor.battle_pose.monster.advance(0.05)
+	assert_gt(float(actor.battle_pose.monster.playback_state().time), 0.0, "复活后的精灵继续播放")
+
+
 func test_freeze_effect_renders_and_disappears() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(160, 160)
