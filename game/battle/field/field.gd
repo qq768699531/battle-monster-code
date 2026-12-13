@@ -22,6 +22,7 @@ const HitEffectScene = preload("res://game/battle/presentation/hit_effect/hit_ef
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
+const BagFullIndicator = preload("res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
 ## 原生站位表 `Battle_objGetPosition` 的 10 个世界坐标槽（rodata 0x97864），
 ## 选槽规则见 `Battle_objGetPosition2`：我方 8／10／12、敌方 3／5／7，各自减去实际人数，
 ## 因此 1～2 只在战时会被摆到整列中间。减去战斗镜头偏移后即 400×240 屏幕坐标。
@@ -147,6 +148,9 @@ var _target_active := false
 ## 结果阶段的 HUD 位移和结束时刻由场景动画共同驱动。
 var _hud_exiting := false
 @onready var _hud_exit_player: AnimationPlayer = $HudExitPlayer
+@onready var _party_transition_player: AnimationPlayer = $Hud/TransitionPlayer
+@onready var _bag_warning: Node2D = $Hud/BagWarning
+@onready var _bag_indicator: BagFullIndicator = $Hud/BagWarning/Indicator
 ## 槽位序号 → `$Actors` 的节点。绘制序按原生规则重排过（见 `_sort_actors()`），
 ## 所以任何地方都不能再用 `$Actors.get_child(序号)` 当代号。
 var _actors: Array = []
@@ -173,7 +177,7 @@ var _capture_throw_started := false
 func _ready() -> void:
 	$BackdropBase/Viewport.world_2d = World2D.new()
 	$BackdropFront/Viewport.world_2d = World2D.new()
-	$Hud/TransitionPlayer.animation_finished.connect(_transition_finished)
+	_party_transition_player.animation_finished.connect(_transition_finished)
 	_hud_exit_player.animation_finished.connect(_hud_exit_finished)
 	# 一次性表现的槽位开局建满：运行期只循环复用，不再临时创建／销毁。
 	_fill_slots($Popups, DamageNumberScene, "Number")
@@ -772,7 +776,7 @@ func start_hud_exit() -> void:
 	for index in 3:
 		$Hud.get_node("Enemy%d" % index).hide()
 	$Hud/TopShade.hide()
-	$Hud/TransitionPlayer.stop()
+	_party_transition_player.stop()
 	_hud_exit_player.play(&"exit")
 	_hud_exit_player.advance(0.0)
 
@@ -801,7 +805,7 @@ func reset_hud() -> void:
 func _start_transition(expanded: bool) -> void:
 	_transition_in_progress = true
 	_apply_layer_visibility()
-	var player: AnimationPlayer = $Hud/TransitionPlayer
+	var player: AnimationPlayer = _party_transition_player
 	var animation := "collapse"
 	if expanded:
 		animation = "expand"
@@ -821,8 +825,14 @@ func _transition_finished(animation: StringName) -> void:
 		_start_transition(_requested_expanded)
 
 
+## 满袋图标属于底部队伍层，展开完成后隐藏，收起和退场沿用队伍 HUD 的动画。
+func present_bag_full(full: bool) -> void:
+	_bag_indicator.present(full)
+
+
 func _apply_layer_visibility() -> void:
 	var transitional := _transition_in_progress
+	_bag_warning.visible = transitional or not _resting_expanded
 	for index in 3:
 		$Hud.get_node("Party%d" % index).visible = _party_available[index] \
 			and (transitional or not _resting_expanded)
@@ -840,11 +850,12 @@ func _reset_card_offsets() -> void:
 
 
 func _set_neutral_pose() -> void:
-	var player: AnimationPlayer = $Hud/TransitionPlayer
+	var player: AnimationPlayer = _party_transition_player
 	player.stop()
 	_transition_in_progress = false
 	_resting_expanded = false
 	_requested_expanded = false
+	_bag_warning.show()
 	_reset_card_offsets()
 	for index in 3:
 		$Hud.get_node("Party%d" % index).visible = _party_available[index]

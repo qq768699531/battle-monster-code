@@ -1,5 +1,5 @@
 extends Sprite2D
-## 满袋警示使用相同锚点；两帧各自的偏移与默认 0.2 秒间隔由场景动画持有。
+## 野外与战斗共用满袋警示；宿主设置锚点，两帧偏移与间隔由场景动画持有。
 
 @onready var player: AnimationPlayer = $AnimationPlayer
 
