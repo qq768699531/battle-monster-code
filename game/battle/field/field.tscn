@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/skill_banner/skill_banner.tscn" id="skill_banner"]
+[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
 
 [sub_resource type="AtlasTexture" id="Atlas_headings"]
@@ -426,6 +427,12 @@ offset_left = 241.0
 offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
+
+[node name="BagWarning" type="Node2D" parent="Hud"]
+
+[node name="Indicator" parent="Hud/BagWarning" instance=ExtResource("bag_full_indicator")]
+position = Vector2(307, 217)
+
 [node name="Current" parent="Hud" instance=ExtResource("card")]
 visible = false
 offset_left = 83.0

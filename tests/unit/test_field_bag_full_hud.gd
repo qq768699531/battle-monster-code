@@ -1,9 +1,9 @@
 extends "res://tests/unit/gut_case.gd"
 
 const BagFullIndicator = preload(
-	"res://game/field/monsters/hero_summary/bag_full_indicator/bag_full_indicator.gd")
+	"res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
 const BagFullIndicatorScene = preload(
-	"res://game/field/monsters/hero_summary/bag_full_indicator/bag_full_indicator.tscn")
+	"res://game/inventory/bag_full_indicator/bag_full_indicator.tscn")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -12,6 +12,7 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const Battle = preload("res://game/battle/combat/battle.gd")
 
 class MemorySlot extends RefCounted:
 	var progress: Dictionary
@@ -46,6 +47,7 @@ func _field() -> FieldRuntime:
 func test_item_bag_warning_tracks_animation_visibility() -> void:
 	var indicator: BagFullIndicator = BagFullIndicatorScene.instantiate()
 	add_child_autofree(indicator)
+	indicator.position = Vector2(55, 39)
 	assert_false(indicator.visible, "初始时不显示背包满格警示")
 	assert_true(indicator.player.is_playing(), "警示动画由场景自动播放")
 	indicator.present(true)
@@ -168,3 +170,66 @@ func test_read_and_replace_progress_sync_full_status() -> void:
 	assert_true(field.start_slot(slot, 0, field._resources, AssetCatalog))
 	assert_true(field._bag_full_indicator.visible, "读档时同步当前满袋状态")
 	assert_eq(old_inventory.full_changed.get_connections().size(), 0, "读档断开旧背包信号")
+
+
+func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
+	var field: FieldRuntime = _field()
+	assert_true(field.story._add_inventory_item(1003, 1))
+	assert_eq(field._bag_full_indicator.position, Vector2(55, 39), "野外锚点保持不变")
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var balls: Array[Dictionary] = []
+	for index: int in range(6):
+		var ball: Dictionary = Battle.make_ball(catalog,
+			[49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		balls.append(ball)
+	field.story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6),
+		func(_limit: int) -> int: return 0)
+	field._create_battle_view(-2)
+	var view: Control = field.battle_view
+	var indicator: BagFullIndicator
+	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
+		if view.is_ancestor_of(node):
+			indicator = node as BagFullIndicator
+	assert_not_null(indicator, "战斗使用共享满袋组件")
+	if indicator == null:
+		return
+	assert_true(field.story.item_inventory().full_changed.is_connected(indicator.present),
+		"活背包信号直接连接战斗组件")
+	assert_eq(field.story.item_inventory().full_changed.get_connections().size(), 2,
+		"野外和当前战斗各连接一次")
+	view.set_process(false)
+	view._action.stop()
+	view._auto_pending = false
+	view.phase = "action"
+	view._clear_buttons()
+	view._refresh_display()
+	assert_true(indicator.visible, "战斗开始即显示已满物品袋")
+	assert_eq(indicator.position, Vector2(307, 217), "图标位于队伍卡旁的原版锚点")
+	indicator.player.pause()
+	var paused_at: float = indicator.player.current_animation_position
+	await wait_process_frames(2)
+	assert_eq(indicator.player.current_animation_position, paused_at, "暂停时动画不前进")
+	indicator.player.play()
+	assert_true(field.story.consume_item(1003, 1))
+	assert_false(indicator.visible, "战斗内消耗物品后立即隐藏")
+	assert_true(field.story._add_inventory_item(1003, 1))
+	assert_true(indicator.visible, "战斗内重新满袋后立即显示")
+	view.battle.actor = 3
+	view.phase = "command"
+	view._refresh_display()
+	await wait_seconds(0.65)
+	assert_false(indicator.is_visible_in_tree(), "队伍展开后隐藏满袋图标")
+	assert_true(field.story.consume_item(1003, 1))
+	assert_false(indicator.visible, "隐藏期间仍接收背包变化")
+	assert_true(field.story._add_inventory_item(1003, 1))
+	view.phase = "action"
+	view._refresh_display()
+	await wait_seconds(0.65)
+	assert_true(indicator.is_visible_in_tree(), "队伍收起后恢复当前满袋图标")
+	view._begin_victory()
+	await wait_seconds(0.55)
+	assert_false(indicator.is_visible_in_tree(), "结果阶段跟随队伍 HUD 退场")
+	field._close_battle()
+	await wait_process_frames(2)
+	assert_eq(field.story.item_inventory().full_changed.get_connections().size(), 1,
+		"战斗结束后不保留战斗信号连接")

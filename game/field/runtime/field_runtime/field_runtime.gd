@@ -20,7 +20,7 @@ signal island_progress_requested(map_id: int)
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const BagFullIndicator = preload(
-	"res://game/field/monsters/hero_summary/bag_full_indicator/bag_full_indicator.gd")
+	"res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -3930,6 +3930,20 @@ func _create_battle_view(id: int) -> void:
 	battle_view.exclusive_effect_requested.connect(exclusive_effect_requested.emit)
 	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
 	battle_view.battle_music_requested.connect(_resume_battle_music)
+	# 只接当前战斗子树的共享组件，避免把野外组件重复连接。
+	var battle_indicator: BagFullIndicator
+	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
+		if not battle_view.is_ancestor_of(node):
+			continue
+		if battle_indicator != null:
+			push_error("战斗场景包含多个满袋警示组件")
+			return
+		battle_indicator = node as BagFullIndicator
+	if battle_indicator == null:
+		push_error("战斗场景缺少满袋警示组件")
+		return
+	story.item_inventory().full_changed.connect(battle_indicator.present)
+	battle_indicator.present(story.item_inventory().is_full())
 	# 原生战斗态一套 `height − 51`（`0x788B` 掩码外的状态）；在 `start()` 之前切，战斗内第一条提示就落在基线。
 	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item,
 		_battle_capture_monster)
