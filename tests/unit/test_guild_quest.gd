@@ -6,13 +6,11 @@ const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const QuestDetail = preload("res://game/field/quests/quest_detail/quest_detail.gd")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 
 
 class FixtureField extends FieldRuntime:
 	var reopened_at := -1
-
-	func _ready() -> void:
-		pass
 
 	func _reopen_guild_menu(position: int) -> void:
 		reopened_at = position
@@ -41,6 +39,12 @@ class QuestIconField extends FixtureField:
 		if npc_id == 10:
 			return 4
 		return -1
+
+
+func _fixture_field() -> FixtureField:
+	var field: Node2D = FieldScene.instantiate()
+	field.set_script(FixtureField)
+	return field as FixtureField
 
 
 func test_detail_uses_active_quest_state_and_segments() -> void:
@@ -182,7 +186,7 @@ func test_quest_confirmation_blocks_underlying_back_button() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	add_child_autofree(viewport)
-	var field := FixtureField.new()
+	var field := _fixture_field()
 	viewport.add_child(field)
 	field._assets = AssetCatalog
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
@@ -220,7 +224,7 @@ func test_guild_quest_rank_notice_uses_pending_quest_requirement() -> void:
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	MessageStack.active = stack
-	var field := FixtureField.new()
+	var field := _fixture_field()
 	add_child_autofree(field)
 	field._assets = AssetCatalog
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
@@ -259,7 +263,7 @@ func test_guild_quest_rank_notice_uses_pending_quest_requirement() -> void:
 
 
 func test_guild_quest_world_map_opens_and_returns_with_current_progress() -> void:
-	var field := FixtureField.new()
+	var field := _fixture_field()
 	add_child_autofree(field)
 	field._assets = AssetCatalog
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
