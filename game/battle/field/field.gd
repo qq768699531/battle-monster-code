@@ -22,7 +22,6 @@ const HitEffectScene = preload("res://game/battle/presentation/hit_effect/hit_ef
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
-const BagFullIndicator = preload("res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
 ## 原生站位表 `Battle_objGetPosition` 的 10 个世界坐标槽（rodata 0x97864），
 ## 选槽规则见 `Battle_objGetPosition2`：我方 8／10／12、敌方 3／5／7，各自减去实际人数，
 ## 因此 1～2 只在战时会被摆到整列中间。减去战斗镜头偏移后即 400×240 屏幕坐标。
@@ -150,7 +149,6 @@ var _hud_exiting := false
 @onready var _hud_exit_player: AnimationPlayer = $HudExitPlayer
 @onready var _party_transition_player: AnimationPlayer = $Hud/TransitionPlayer
 @onready var _bag_warning: Node2D = $Hud/BagWarning
-@onready var _bag_indicator: BagFullIndicator = $Hud/BagWarning/Indicator
 ## 槽位序号 → `$Actors` 的节点。绘制序按原生规则重排过（见 `_sort_actors()`），
 ## 所以任何地方都不能再用 `$Actors.get_child(序号)` 当代号。
 var _actors: Array = []
@@ -825,11 +823,7 @@ func _transition_finished(animation: StringName) -> void:
 		_start_transition(_requested_expanded)
 
 
-## 满袋图标属于底部队伍层，展开完成后隐藏，收起和退场沿用队伍 HUD 的动画。
-func present_bag_full(full: bool) -> void:
-	_bag_indicator.present(full)
-
-
+## 满袋警示随队伍 HUD 退场，展开完成后隐藏，收起时恢复。
 func _apply_layer_visibility() -> void:
 	var transitional := _transition_in_progress
 	_bag_warning.visible = transitional or not _resting_expanded

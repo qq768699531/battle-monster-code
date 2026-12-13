@@ -85,9 +85,6 @@ enum DefeatPage { ITEM, FEE, REVIVED, RETURN, NETWORK, WILD_REVIVE }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
-var battle_field: Control:
-	get:
-		return $Field
 ## 原生 `Battle_Menu_mHide`／`Battle_Taget_mHide` 的淡出帧数上限 7：
 ## `Object_drawSPRITE` 按 `alpha = 256 − 12 * n` 画，所以最低到 172/256。
 const FADE_STEPS := 7
@@ -236,10 +233,6 @@ func _ready() -> void:
 	if battle != null and not _started:
 		start(battle, _resources, _assets)
 	_refresh_display()
-
-
-func present_bag_full(full: bool) -> void:
-	battle_field.present_bag_full(full)
 
 
 func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,

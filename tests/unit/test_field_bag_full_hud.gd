@@ -186,34 +186,49 @@ func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 		func(_limit: int) -> int: return 0)
 	field._create_battle_view(-2)
 	var view: Control = field.battle_view
-	var arena: Control = view.battle_field
-	assert_true(arena._bag_indicator.visible, "战斗开始即显示已满物品袋")
-	assert_eq(arena._bag_indicator.position, Vector2(307, 217), "图标位于队伍卡旁的原版锚点")
-	arena._bag_indicator.player.pause()
-	var paused_at: float = arena._bag_indicator.player.current_animation_position
-	await wait_process_frames(2)
-	assert_eq(arena._bag_indicator.player.current_animation_position, paused_at, "暂停时动画不前进")
-	arena._bag_indicator.player.play()
-	assert_true(field.story.consume_item(1003, 1))
-	assert_false(arena._bag_indicator.visible, "战斗内消耗物品后立即隐藏")
-	assert_true(field.story._add_inventory_item(1003, 1))
-	assert_true(arena._bag_indicator.visible, "战斗内重新满袋后立即显示")
+	var indicator: BagFullIndicator
+	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
+		if view.is_ancestor_of(node):
+			indicator = node as BagFullIndicator
+	assert_not_null(indicator, "战斗使用共享满袋组件")
+	if indicator == null:
+		return
+	assert_true(field.story.item_inventory().full_changed.is_connected(indicator.present),
+		"活背包信号直接连接战斗组件")
+	assert_eq(field.story.item_inventory().full_changed.get_connections().size(), 2,
+		"野外和当前战斗各连接一次")
 	view.set_process(false)
-	arena._set_neutral_pose()
-	assert_true(arena._has_party, "战斗队伍已经加载")
-	arena._party_transition_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	arena._request_pose(true)
-	arena._party_transition_player.advance(1.0)
-	assert_false(arena._bag_warning.visible, "队伍展开后隐藏满袋图标")
+	view._action.stop()
+	view._auto_pending = false
+	view.phase = "action"
+	view._clear_buttons()
+	view._refresh_display()
+	assert_true(indicator.visible, "战斗开始即显示已满物品袋")
+	assert_eq(indicator.position, Vector2(307, 217), "图标位于队伍卡旁的原版锚点")
+	indicator.player.pause()
+	var paused_at: float = indicator.player.current_animation_position
+	await wait_process_frames(2)
+	assert_eq(indicator.player.current_animation_position, paused_at, "暂停时动画不前进")
+	indicator.player.play()
 	assert_true(field.story.consume_item(1003, 1))
-	assert_false(arena._bag_indicator.visible, "隐藏期间仍接收背包变化")
+	assert_false(indicator.visible, "战斗内消耗物品后立即隐藏")
 	assert_true(field.story._add_inventory_item(1003, 1))
-	arena._request_pose(false)
-	arena._party_transition_player.advance(1.0)
-	assert_true(arena._bag_indicator.is_visible_in_tree(), "队伍收起后恢复当前满袋图标")
-	arena.start_hud_exit()
-	arena._hud_exit_player.advance(1.0)
-	assert_false(arena._bag_warning.is_visible_in_tree(), "结果阶段跟随队伍 HUD 退场")
+	assert_true(indicator.visible, "战斗内重新满袋后立即显示")
+	view.battle.actor = 3
+	view.phase = "command"
+	view._refresh_display()
+	await wait_seconds(0.65)
+	assert_false(indicator.is_visible_in_tree(), "队伍展开后隐藏满袋图标")
+	assert_true(field.story.consume_item(1003, 1))
+	assert_false(indicator.visible, "隐藏期间仍接收背包变化")
+	assert_true(field.story._add_inventory_item(1003, 1))
+	view.phase = "action"
+	view._refresh_display()
+	await wait_seconds(0.65)
+	assert_true(indicator.is_visible_in_tree(), "队伍收起后恢复当前满袋图标")
+	view._begin_victory()
+	await wait_seconds(0.55)
+	assert_false(indicator.is_visible_in_tree(), "结果阶段跟随队伍 HUD 退场")
 	field._close_battle()
 	await wait_process_frames(2)
 	assert_eq(field.story.item_inventory().full_changed.get_connections().size(), 1,
