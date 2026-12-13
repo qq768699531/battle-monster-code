@@ -32,6 +32,16 @@ func _joy(button: JoyButton) -> InputEventJoypadButton:
 	return event
 
 
+func _chromatic_pixels(image: Image, area: Rect2i) -> int:
+	var count: int = 0
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var pixel: Color = image.get_pixel(x, y)
+			if maxf(pixel.r, maxf(pixel.g, pixel.b)) - minf(pixel.r, minf(pixel.g, pixel.b)) > 0.18:
+				count += 1
+	return count
+
+
 func test_keyboard_and_gamepad_route_to_choice() -> void:
 	var view: Control = ChoiceScene.instantiate()
 	add_child_autofree(view)
@@ -53,6 +63,7 @@ func test_touch_changes_selection_then_confirms() -> void:
 	var viewport: SubViewport = SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	viewport.handle_input_locally = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child_autofree(viewport)
 	var view: Control = ChoiceScene.instantiate()
 	viewport.add_child(view)
@@ -60,8 +71,12 @@ func test_touch_changes_selection_then_confirms() -> void:
 	view.chosen.connect(func(index: int) -> void: selected.append(index))
 	view.present()
 	await wait_seconds(0.5)
+	await RenderingServer.frame_post_draw
+	var first_image: Image = viewport.get_texture().get_image()
+	assert_gt(_chromatic_pixels(first_image, Rect2i(96, 26, 101, 168)), 500, "选中肖像显示彩色")
+	assert_lt(_chromatic_pixels(first_image, Rect2i(203, 26, 101, 168)), 50, "未选肖像显示灰色")
 	var point: Vector2 = view.choice_rects()[1].get_center()
-	for _tap: int in range(2):
+	for tap: int in range(2):
 		var event: InputEventScreenTouch = InputEventScreenTouch.new()
 		event.position = point
 		event.pressed = true
@@ -71,6 +86,11 @@ func test_touch_changes_selection_then_confirms() -> void:
 		event.pressed = false
 		viewport.push_input(event, true)
 		await get_tree().process_frame
+		if tap == 0:
+			await RenderingServer.frame_post_draw
+			var second_image: Image = viewport.get_texture().get_image()
+			assert_lt(_chromatic_pixels(second_image, Rect2i(96, 26, 101, 168)), 50, "切换后第一位灰化")
+			assert_gt(_chromatic_pixels(second_image, Rect2i(203, 26, 101, 168)), 500, "切换后第二位显示彩色")
 	assert_eq(view.selected(), 1)
 	await wait_seconds(0.5)
 	assert_eq(selected, [1], "首次触碰选中，再次触碰确认")
