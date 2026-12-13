@@ -4,7 +4,6 @@ const Store = preload("res://engine/data/save_store/save_store.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 
 
 class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
@@ -109,22 +108,17 @@ func test_quest_counts_follow_live_progress_not_the_saved_file() -> void:
 	_cleanup(directory)
 
 
-func test_menu_candidate_is_distinct_from_live_and_file_progress() -> void:
+func test_live_menu_changes_reach_disk_only_after_save() -> void:
 	var directory := "user://menu-save-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	var store := Store.new(directory, Callable(Story, "initial_progress"),
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	var live: Dictionary = Story.initial_progress(0, 0)
 	assert_eq(store.save(0, live), OK)
-	var operation := {"kind": "network-buy", "item_id": 7000, "count": 1}
-	var proposed: Dictionary = MenuModel.replay_operation(live, null, operation).progress
-	var change := MenuProgressChange.new(live, null)
-	var candidate: Dictionary = {}
-	assert_eq(change.evaluate(proposed, operation, candidate), OK)
-	assert_eq(candidate.inventory["7000"], 1)
-	assert_false(live.inventory.has("7000"), "对账不直接修改活存档")
-	assert_false(store.load_slot(0).progress.inventory.has("7000"), "对账不写入磁盘")
-	assert_eq(store.save(0, candidate), OK)
+	assert_true(MenuModel.buy_network_offer(live, {"id": 7000, "quantity": 1}).ok)
+	assert_eq(live.inventory["7000"], 1)
+	assert_false(store.load_slot(0).progress.inventory.has("7000"), "菜单操作不直接写入磁盘")
+	assert_eq(store.save(0, live), OK)
 	assert_eq(store.load_slot(0).progress.inventory["7000"], 1, "明确保存后才写入磁盘")
 	_cleanup(directory)
 

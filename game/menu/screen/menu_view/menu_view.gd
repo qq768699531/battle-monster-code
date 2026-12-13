@@ -5,14 +5,15 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ##
 ## 两层导航：顶部页签（selected_tab）→ 页内层级。每个 `*_open` 标志表示「已进入该页的内层」，
 ## 内层的 CLR/Up 先退回外层，只有顶层的 CLR 才真正关闭菜单。
-## 所有会改动进度的操作都通过 progress_changed 交回 host 校验，菜单本身不写存档。
-## 道具目标使用在宿主接受重放后才提示成功；拒绝时保留宿主回滚后的状态与提示。
+## 菜单与野外运行时共享同一份活进度；操作就地修改，写盘仍由宿主负责。
 
 signal close_requested
 signal title_requested
 signal shared_page_requested(page: int)
 signal save_requested(progress: Dictionary)
 signal progress_changed(progress: Dictionary)
+signal item_applied(result: Dictionary)
+signal network_purchase_completed
 signal touch_key_pressed(key: int)
 ## 第 7 组 16「专家的印章」：道具已扣，宿主须关菜单、开原生 `CHARACTER_SELECT_17` 流派页。
 signal mastery_change_requested
@@ -56,10 +57,7 @@ const ITEM_SINGLE_ROW_BAG := 3
 const WINDOW_RULE := Color("#196485")
 
 var story_progress: Dictionary = {}
-## 菜单只声明「做了哪个操作」，宿主持活状态用 `MenuModel.replay_operation` 重放对账；
-## 随机球／技能书把本次种子一并带出，回放才能得到同一只怪／同一本书。
-var last_progress_operation: Dictionary = {}
-var _progress_change_rejected := false
+var story_runtime: StoryRuntime
 func item_capacity(category: int = -1) -> int:
 	var bag := category
 	if category < 0:
@@ -273,8 +271,6 @@ func prepare_reopen() -> void:
 	item_scroll_start = 0
 	help_page_index = 0
 	help_scroll_line = 0
-	last_progress_operation.clear()
-	_progress_change_rejected = false
 	_settings.clear()
 	_item_names.clear()
 	_load_item_names()
@@ -412,7 +408,7 @@ func move_selected_party_member_last() -> bool:
 			Menu.PartyChange.CHANGED:
 		return false
 	notice = "已调整队伍顺序"
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	_render_content()
 	return true
 
@@ -422,7 +418,7 @@ func leave_selected_party_member() -> bool:
 		return false
 	party_actions_open = false
 	notice = "已离开队伍"
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	_render_content()
 	return true
 
@@ -438,7 +434,7 @@ func join_selected_party_member() -> bool:
 		return false
 	party_actions_open = false
 	notice = "已设定出战队伍"
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	_render_content()
 	return true
 
@@ -502,7 +498,7 @@ func _discard_party_member(index: int) -> String:
 	if result == Menu.Discard.IN_PARTY:
 		return Menu.DISCARD_IN_PARTY_NOTICE
 	if result == Menu.Discard.DISCARDED:
-		progress_changed.emit(story_progress.duplicate(true))
+		progress_changed.emit(story_progress)
 	return ""
 
 
@@ -556,7 +552,7 @@ func equip_selected_party_member() -> bool:
 		return false
 	notice = "已装备 %s" % _native_item_name(result.item)
 	_pages.party_equipment.window.close_window()
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	return true
 
 
@@ -571,7 +567,7 @@ func unequip_selected_party_member() -> bool:
 		return false
 	party_actions_open = false
 	notice = "已卸下 %s" % _native_item_name(result.item)
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	_render_content()
 	return true
 
@@ -837,11 +833,6 @@ func _sync_item_target_window() -> void:
 		_pages.item_target.close_target()
 
 
-## 倒计时由野外宿主持有；菜单副本必须同步剩余时间，才能与宿主重放结果对账。
-func sync_exp_bonus_remaining(remaining: int) -> void:
-	story_progress["parameter"][Story.EXP_BONUS_KEY] = remaining
-
-
 func open_selected_item_actions() -> bool:
 	if item_discard_open or item_target_open or _selected_inventory_item().is_empty():
 		return false
@@ -866,8 +857,6 @@ func use_selected_item() -> bool:
 		return false
 	if not Menu.item_needs_target(item):
 		# 原生第二层状态 5：`Ball_stdUseEx(0, 0, record)` —— 不选精灵，效果直接结算。
-		# 随机球／随机书这类结果由种子决定，_menu_progress_changed 会按 last_progress_operation
-		# 重放一次校核，所以种子必须记进操作里，否则重放结果不同、整单会被拒。
 		var direct_seed := randi()
 		var direct: Dictionary = Menu.use_item(story_progress, gameplay_catalog, int(item.id), -1,
 			direct_seed)
@@ -888,13 +877,8 @@ func use_selected_item() -> bool:
 			notice = direct_notice
 			_render_content()
 			return false
-		last_progress_operation = {"kind": "use", "item_id": int(item.id), "member": -1,
-			"seed": direct_seed}
-		_progress_change_rejected = false
-		progress_changed.emit(story_progress.duplicate(true))
-		if _progress_change_rejected:
-			_render_content()
-			return false
+		progress_changed.emit(story_progress)
+		item_applied.emit(direct)
 		notice = direct_notice
 		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
 			# 原生 `Ball_stdUse`：扣一件后 `SetNext(CHARACTER_SELECT_17, preferred_mastery_index)`；
@@ -954,9 +938,7 @@ func discard_selected_item() -> bool:
 		_render_content()
 		return false
 	notice = "已丢弃 %s ×%d" % [_native_item_name(item_discard_item), item_discard_count]
-	last_progress_operation = {"kind": "discard", "item_id": int(item_discard_item.id),
-		"count": item_discard_count, "category": selected_bag_category}
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 	_render_content()
 	return true
 
@@ -1002,35 +984,43 @@ func _reset_item_discard_after_close() -> void:
 	_render_content()
 
 
-## 与道具操作一样交宿主重放、提交；只改菜单副本会让 NPC 仍认为任务正在进行。
+## 放弃任务直接更新野外运行时持有的任务槽。
 func discard_quest(quest_id: int) -> bool:
 	var result := Menu.discard_quest(story_progress, quest_id)
 	if not result.ok:
+		if result.get("status") == RewardGrant.ItemStatus.ERROR:
+			return false
 		notice = result.error
 		_render_content()
 		return false
-	last_progress_operation = {"kind": "quest-discard", "quest_id": quest_id}
-	_progress_change_rejected = false
-	progress_changed.emit(story_progress.duplicate(true))
-	return not _progress_change_rejected
+	progress_changed.emit(story_progress)
+	return true
 
 
 ## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通；入手效果由物品规则决定，不扣金币。
 func buy_network_offer(offer: Dictionary) -> Error:
-	var result: Dictionary = Menu.buy_network_offer(story_progress, offer)
-	if result.is_empty():
+	if not offer.get("id") is int or not offer.get("quantity") is int \
+			or int(offer.id) <= 0 or int(offer.quantity) <= 0:
+		push_error("NET 商品数据无效：%s" % offer)
 		return ERR_BUG
-	if not result.get("ok", false):
-		notice = str(result.get("error", "NET 购买失败"))
+	if int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) \
+			and story_progress.parameter.get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
+		notice = "不能再购买了"
+		_render_content()
+		return ERR_UNAVAILABLE
+	if story_runtime == null or not is_same(story_runtime.progress, story_progress):
+		push_error("NET 购买缺少共享的野外进度")
+		return ERR_BUG
+	var status: int = story_runtime.network_buy_item(int(offer.id), int(offer.quantity))
+	if status == RewardGrant.ItemStatus.ERROR:
+		return ERR_BUG
+	if status == RewardGrant.ItemStatus.FULL:
+		notice = "背包放不下这些道具"
 		_render_content()
 		return ERR_UNAVAILABLE
 	notice = ""
-	last_progress_operation = {"kind": "network-buy", "item_id": int(offer.id),
-		"count": int(offer.quantity)}
-	_progress_change_rejected = false
-	progress_changed.emit(story_progress.duplicate(true))
-	if _progress_change_rejected:
-		return ERR_SKIP
+	progress_changed.emit(story_progress)
+	network_purchase_completed.emit()
 	_render_content()
 	return OK
 
@@ -1075,13 +1065,7 @@ func _confirm_item_mix() -> bool:
 			notice = str(result.get("error", "道具合成失败"))
 		_render_content()
 		return false
-	last_progress_operation = {"kind": "mix", "item_id": int(item.id),
-		"member": selected_party_member_index, "category": selected_bag_category}
-	_progress_change_rejected = false
-	progress_changed.emit(story_progress.duplicate(true))
-	if _progress_change_rejected:
-		_render_content()
-		return false
+	progress_changed.emit(story_progress)
 	notice = ""
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
 		MessageStack.push_item_mix(int(item.id))
@@ -1141,7 +1125,7 @@ func use_selected_item_on_target() -> bool:
 		notice = str(result.get("error", "道具使用失败"))
 		_render_content()
 		return false
-	# 原生 `Ball_stdUseEx` 用返回码选 `common/msg.fxt`；成功提示要等宿主确认提交。
+	# 原生 `Ball_stdUseEx` 用返回码选 `common/msg.fxt`。
 	var code := int(result.get("code", 0))
 	# 原生无提示的返回码（随机球／书、经验窗口、换流派等）保持静默，不再补占位文案。
 	if not bool(result.get("consumed", false)):
@@ -1150,13 +1134,8 @@ func use_selected_item_on_target() -> bool:
 			func(id: int) -> String: return _menu_text(id))
 		_render_content()
 		return false
-	last_progress_operation = {"kind": "use", "item_id": int(item.id),
-		"member": member_index, "seed": random_seed}
-	_progress_change_rejected = false
-	progress_changed.emit(story_progress.duplicate(true))
-	if _progress_change_rejected:
-		_render_content()
-		return false
+	progress_changed.emit(story_progress)
+	item_applied.emit(result)
 	notice = ItemEffect.describe(code, item.get("detail_slots", []),
 		func(id: int) -> String: return _menu_text(id))
 	# 原生 `Menu_Item_mKeyPressed` 的 quest_layer 9 按 OK 只调 `Ball_stdUseEx`，不改 layer：
@@ -1170,17 +1149,6 @@ func use_selected_item_on_target() -> bool:
 		_render_content()
 		mastery_change_requested.emit()
 	return true
-
-
-## 宿主取走本轮的菜单操作令牌；取过即清，避免下一轮按钮刷新时被重放。
-func take_progress_operation() -> Dictionary:
-	var operation := last_progress_operation
-	last_progress_operation = {}
-	return operation
-
-
-func reject_progress_change() -> void:
-	_progress_change_rejected = true
 
 
 func _native_item_explanation(item: Dictionary) -> String:
@@ -1482,9 +1450,8 @@ func _resolve_status_confirmation(accepted: bool) -> void:
 		_close_status_confirmation()
 		notice = str(result.get("error", "能力点应用失败"))
 		return
-	story_progress = result["progress"]
 	_close_status_confirmation()
-	progress_changed.emit(story_progress.duplicate(true))
+	progress_changed.emit(story_progress)
 
 
 ## 菜单收起／重绑时把确认窗直接落回稳态，不留半开动画。

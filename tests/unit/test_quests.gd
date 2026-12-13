@@ -2,7 +2,6 @@ extends "res://tests/unit/gut_case.gd"
 
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
-const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const QuestGoals = preload("res://game/field/quests/quest_rules/quest_goals.gd")
@@ -161,13 +160,8 @@ func test_menu_quest_abandon_commits_live_state_and_allows_npc_reaccept() -> voi
 		story.quest_log().accept(table, 0, context)
 		var menu: Control = MenuScene.instantiate()
 		add_child_autofree(menu)
-		menu.bind(story.progress.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
-		menu.progress_changed.connect(func(proposed: Dictionary) -> void:
-			var candidate: Dictionary = {}
-			assert_eq(MenuProgressChange.new(story.progress, catalog).evaluate(
-				proposed, menu.take_progress_operation(), candidate), OK, "放弃操作必须通过活状态重放")
-			story.progress = candidate
-		)
+		menu.bind(story.progress, catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
+		assert_true(is_same(menu.story_progress, story.progress))
 		assert_true(menu._pages.quest.discard_quest(0))
 		var log: QuestLog = story.quest_log()
 		assert_eq([log.is_active(0), log.is_completed(0),
@@ -177,44 +171,29 @@ func test_menu_quest_abandon_commits_live_state_and_allows_npc_reaccept() -> voi
 		story.dispose()
 
 
-func test_quest_abandon_replay_only_removes_selected_slot() -> void:
+func test_quest_abandon_only_removes_selected_slot() -> void:
 	var live := Story.initial_progress(0, 2)
 	live["quests"] = QuestLog.empty_dict()
 	var table: QuestTable = AssetCatalog.load_quest_table()
 	var log := QuestLog.new(live.quests)
 	log.accept(table, 0)
 	log.accept(table, 42)
-	var before: Dictionary = live.duplicate(true)
-	var operation := {"kind": "quest-discard", "quest_id": 0}
-	var proposed: Dictionary = MenuModel.replay_operation(live, null, operation).progress
-	var change := MenuProgressChange.new(live, null)
-	var candidate: Dictionary = {}
-	assert_eq(change.evaluate(proposed, operation, candidate), OK)
-	assert_eq(candidate, proposed, "放弃可通过菜单对账")
-	var remaining := QuestLog.new(proposed.quests)
-	assert_eq([live, remaining.active_for(29), remaining.slot_of(42), remaining.completed()],
-		[before, 42, QuestLog.SLOT_FIRST_NORMAL, []],
-		"不修改活副本或完成记录，其他任务按原规则压实")
-	proposed.quests.completed.append(0)
-	assert_eq(change.evaluate(proposed, operation, {}), ERR_INVALID_DATA, "放弃不能夹带任务完成或奖励变更")
+	assert_true(MenuModel.discard_quest(live, 0).ok)
+	var remaining := QuestLog.new(live.quests)
+	assert_eq([remaining.active_for(29), remaining.slot_of(42), remaining.completed()],
+		[42, QuestLog.SLOT_FIRST_NORMAL, []], "其他任务按原规则压实")
 
 
-func test_rejected_quest_abandon_keeps_the_task() -> void:
+func test_invalid_quest_abandon_keeps_the_task() -> void:
 	var live := Story.initial_progress(0, 2)
 	live["quests"] = QuestLog.empty_dict()
 	QuestLog.new(live.quests).accept(AssetCatalog.load_quest_table(), 0)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var menu: Control = MenuScene.instantiate()
 	add_child_autofree(menu)
-	menu.bind(live.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
-	menu.progress_changed.connect(func(_proposed: Dictionary) -> void:
-		menu.take_progress_operation()
-		menu.bind(live.duplicate(true), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
-		menu.reject_progress_change()
-	)
-	assert_false(menu._pages.quest.discard_quest(0), "宿主拒绝时不能报告放弃成功")
-	assert_true(QuestLog.new(menu.story_progress.quests).is_active(0), "拒绝后菜单恢复原任务")
-	assert_true(QuestLog.new(live.quests).is_active(0), "拒绝后活状态仍持有原任务")
+	menu.bind(live, catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
+	assert_false(menu._pages.quest.discard_quest(42), "未接取的任务不能放弃")
+	assert_true(QuestLog.new(live.quests).is_active(0), "业务拒绝不改变其他任务")
 
 
 func test_legacy_suite() -> void:

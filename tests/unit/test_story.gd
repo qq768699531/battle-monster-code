@@ -882,8 +882,7 @@ func test_legacy_suite() -> void:
 ## 怪物栏上限跟着存档走：原生 `ItemData.monster_slot_capacity` 是运行时全局值
 ## （`Ball_bagList` 直接返回它），`Ball_bagPlus` 每次 +20 并夹到 100。所以精灵包扩容后
 ## 第 21 只起的进度仍然合法；只有「条目数 > 存档上限」或「上限 > 100」才算损坏。
-## 这里以前写死 20，菜单提交第 21 只时会被 `_menu_progress_changed` 判成无效、
-## 弹「当前流程不稳定或菜单变更无效」并把整单退回。
+## 这里以前写死 20，导致扩容后的合法记录无法通过存档校验。
 func test_monster_capacity_follows_the_save() -> void:
 	var progress := Story.initial_progress(0)
 	progress["monsterCapacity"] = 40

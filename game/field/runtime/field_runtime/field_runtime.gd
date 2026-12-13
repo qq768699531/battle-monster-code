@@ -27,7 +27,6 @@ const TouchView = preload("res://game/field/runtime/touch_controls/touch_control
 const GameKeys = preload("res://engine/input/game_keys.gd")
 const ItemIcon = preload("res://engine/ui/item_icon/item_icon.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
@@ -159,7 +158,6 @@ var _pending_evolutions := 0
 var _deferred_battle_outcome: Dictionary = {}
 var menu_view: Control
 var _cached_menu_view: Control
-var _menu_actors: Array = []
 var book_view: Control
 var world_map_view: WorldMap
 ## 公会页（原生状态 6／9）：`Field_Guild_List_*`／`Field_Guild_Info_Detail_*`。
@@ -587,8 +585,6 @@ func _advance_exp_bonus(delta: float) -> void:
 		return
 	_exp_bonus_ms_remainder -= elapsed
 	parameter[Story.EXP_BONUS_KEY] = maxi(0, remaining - elapsed)
-	if menu_open and menu_view != null:
-		menu_view.sync_exp_bonus_remaining(int(parameter[Story.EXP_BONUS_KEY]))
 
 
 ## HUD 只在 `+7 > 0` 且地图 HUD 本身可见时出现；原生以分钟向上取整并补齐两位。
@@ -3728,16 +3724,17 @@ func _open_menu() -> void:
 		menu_view.title_requested.connect(_menu_title_requested)
 		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
 		menu_view.save_requested.connect(_menu_save_requested)
-		menu_view.progress_changed.connect(_menu_progress_changed)
+		menu_view.item_applied.connect(_menu_item_applied)
+		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
 	var progress := {}
 	var quest_count := 0
 	if story != null:
-		progress = story.progress.duplicate(true)
-		_menu_actors = progress.actors.duplicate(true)
+		progress = story.progress
 		quest_count = story.main_quest_count()
+	menu_view.story_runtime = story
 	menu_view.bind(progress, catalog, quest, quest_count)
 	menu_view.show()
 	menu_open = true
@@ -3802,72 +3799,25 @@ func _menu_save_requested(_progress: Dictionary) -> void:
 			not dialogue.is_empty():
 		menu_view.finish_save(ERR_BUSY)
 		return
-	# Never write the view's snapshot wholesale; the host owns the live checkpoint.
+	# Save the host's stable checkpoint, not a transient menu state.
 	# 两处手动保存均把实际写盘结果交回共享 save_view，不借 note／notice 传递状态。
 	menu_view.finish_save(_commit_save())
 	_refresh()
 
 
-## 菜单副本经独立模块对照活进度后，宿主仍负责稳定性检查与提交。
-func _menu_progress_changed(progress: Dictionary) -> void:
-	if not menu_open or menu_view == null or story == null:
+## 操作完成后只呈现这次入手效果及进化，不重放或替换活进度。
+func _menu_item_applied(result: Dictionary) -> void:
+	RewardGrant.present_effects(result.get("gain_effects", []))
+	if not bool(result.get("evolved", false)):
 		return
-	var operation: Dictionary = menu_view.take_progress_operation()
-	# 角色池归野外持有，开页后的停步和任务标记可继续改变活记录；
-	# 菜单无权改写角色池，对照开页副本后仅在校验副本中使用当前活记录。
-	if progress.get("actors") != _menu_actors:
-		_reject_menu_progress()
-		return
-	var proposed: Dictionary = progress.duplicate(true)
-	proposed["actors"] = story.progress.actors.duplicate(true)
-	var change := MenuProgressChange.new(story.progress, menu_view.gameplay_catalog)
-	var candidate: Dictionary = {}
-	var evaluation: Error = change.evaluate(proposed, operation, candidate)
-	if evaluation == ERR_BUG:
-		_restore_menu_progress()
-		return
-	if evaluation != OK or not focused or not dialogue.is_empty() or \
-			not _motions.is_empty() or battle_view != null or story.stable_state().is_empty() or \
-			not Story.validate_progress(candidate, int(story.progress.slot)):
-		_reject_menu_progress()
-		return
-	# NET 购买必须走 Story 入手入口，保留入手效果及任务检查。
-	if not operation.is_empty() and str(operation.get("kind", "")) == "network-buy":
-		var bought: int = story.network_buy_item(int(operation.get("item_id", -1)),
-			int(operation.get("count", 1)))
-		if bought == RewardGrant.ItemStatus.ERROR:
-			_restore_menu_progress()
-			return
-		if bought == RewardGrant.ItemStatus.FULL:
-			_reject_menu_progress()
-			return
-		if not _drain_effects():
-			return
-		return
-	if str(operation.get("kind", "")) == "use":
-		var member_index := int(operation.get("member", -1))
-		if member_index >= 0 and member_index < story.progress.monsters.size() and \
-				not Battle.record_awakened(story.progress.monsters[member_index]) and \
-				Battle.record_awakened(candidate.monsters[member_index]):
-			var member: Dictionary = candidate.monsters[member_index]
-			story.progress = candidate.duplicate(true)
-			RewardGrant.present_effects(change.gain_effects)
-			_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
-			return
-	story.progress = candidate.duplicate(true)
-	RewardGrant.present_effects(change.gain_effects)
+	var member_index: int = int(result["member_index"])
+	var member: Dictionary = story.progress.monsters[member_index]
+	_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
 
 
-func _reject_menu_progress() -> void:
-	push_error("菜单变更校验失败；没有改变原流程记录。")
-	_restore_menu_progress()
-
-
-func _restore_menu_progress() -> void:
-	_menu_actors = story.progress.actors.duplicate(true)
-	menu_view.bind(story.progress.duplicate(true), menu_view.gameplay_catalog,
-		menu_view.text_resource, story.main_quest_count())
-	menu_view.reject_progress_change()
+func _menu_network_purchase_completed() -> void:
+	if not _drain_effects():
+		push_error("NET 购买后的野外效果处理失败")
 
 
 ## 原生 `GameCanvas_Link` 的野外、公会和剧情战共用 `Game_Ready_Battle_mRun/mPaint`：

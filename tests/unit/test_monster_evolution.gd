@@ -47,10 +47,7 @@ class FixtureField extends Node2D:
 
 
 class MenuField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
-	var rejected := false
-
-	func _reject_menu_progress() -> void:
-		rejected = true
+	pass
 
 
 class DeferredField extends "res://game/field/runtime/field_runtime/field_runtime.gd":
@@ -58,14 +55,6 @@ class DeferredField extends "res://game/field/runtime/field_runtime/field_runtim
 
 	func _finish_story_battle(_outcome: Dictionary) -> void:
 		resumed += 1
-
-
-class FixtureMenu extends Control:
-	var gameplay_catalog: GameplayData
-	var operation := {"kind": "use", "item_id": 1031, "member": 0, "seed": 1}
-
-	func take_progress_operation() -> Dictionary:
-		return operation
 
 
 class FixtureWorld extends RefCounted:
@@ -229,10 +218,11 @@ func test_failed_evolution_keeps_queue_and_restores_field() -> void:
 	assert_eq(field.releases, 1)
 
 
-func test_menu_queues_only_after_verified_commit() -> void:
+func test_menu_queues_evolution_after_shared_progress_changes() -> void:
 	var field := MenuField.new()
-	var menu := FixtureMenu.new()
-	menu.gameplay_catalog = AssetCatalog.load_gameplay_catalog()
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	field.menu_view = menu
 	field.menu_open = true
 	var progress: Dictionary = Story.initial_progress(0, 2)
@@ -241,19 +231,16 @@ func test_menu_queues_only_after_verified_commit() -> void:
 	progress.partyOrder = [0]
 	progress.inventory = {"1031": 1}
 	field.story = Story.new(FixtureWorld.new(), progress, StoryBattle)
-	field._menu_actors = field.story.progress.actors.duplicate(true)
-	var replay := Menu.replay_operation(progress, menu.gameplay_catalog, menu.operation)
+	menu.bind(field.story.progress, catalog, null)
+	menu.item_applied.connect(field._menu_item_applied)
+	menu.item_target_open = true
+	menu.item_target_item = Menu.item_row(catalog.item(1031))
 	watch_signals(field)
-	field.focused = false
-	field._menu_progress_changed(replay.progress)
-	assert_signal_not_emitted(field, "evolution_requested", "拒绝的预演不入队")
-	field.focused = true
-	field._menu_progress_changed(replay.progress)
+	assert_true(menu.use_selected_item_on_target())
 	assert_eq(get_signal_parameters(field, "evolution_requested"), [49, 0])
-	assert_eq(int(field.story.progress.monsters[0].nativeArguments[2]), 1, "提交后才入队")
+	assert_eq(int(field.story.progress.monsters[0].nativeArguments[2]), 1, "状态写入后才入队")
 	field.story.dispose()
 	field.free()
-	menu.free()
 
 
 func test_network_settlement_forwards_evolution_once() -> void:

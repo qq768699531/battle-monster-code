@@ -8,8 +8,7 @@ extends Control
 ## `[结束]`；空槽写 msg 187。行数 `max(非空普通槽, 3)`（`Menu_Quest_init` 的补齐分支），滚动走
 ## `JC_knlSTART`：`top = max(min(new, old), new - 2)`。
 ##
-## 任务数据从 `host.story_progress["quests"]` 的菜单副本取；放弃通过宿主操作提交到
-## 野外活进度，页面只负责列表与选择状态，不写存档。
+## 任务数据从共享进度取；放弃直接修改活状态，落盘由野外流程负责。
 ## 详情另画第 2 段目标：`Menu_Quest_DrawDetail` → `JC_fxtQUEST`，主线取绑定时的瞬时计数，
 ## 公会／支线取 `_goal_count`；列表仍仅显示标题，不把目标挤进行内。
 
@@ -71,10 +70,13 @@ func row_count() -> int:
 	return _row_count
 
 
-## 菜单副本上的任务槽视图；变更须经宿主提交，落盘仍由野外流程负责。
+## 共享进度上的任务槽视图；落盘仍由野外流程负责。
 func quest_log() -> QuestLog:
-	if not host.story_progress.has("quests") or not QuestLog.validate(host.story_progress["quests"]):
+	if not host.story_progress.has("quests"):
 		host.story_progress["quests"] = QuestLog.empty_dict()
+	if not QuestLog.validate(host.story_progress["quests"]):
+		push_error("任务槽数据损坏，无法显示任务")
+		return null
 	return QuestLog.new(host.story_progress["quests"])
 
 
@@ -83,7 +85,10 @@ func quest_log() -> QuestLog:
 func discard_quest(quest_id: int) -> bool:
 	if not host.discard_quest(quest_id):
 		return false
-	_row_count = _normal_row_count(quest_log())
+	var log := quest_log()
+	if log == null:
+		return false
+	_row_count = _normal_row_count(log)
 	if _row_count <= MIN_ROWS:
 		_scroll_top = 0
 	host.selected_quest_index = mini(host.selected_quest_index, FIRST_NORMAL_ROW + _row_count - 1)
@@ -181,6 +186,8 @@ func _confirm() -> void:
 
 func _render_quest() -> void:
 	var log := quest_log()
+	if log == null:
+		return
 	_row_count = _normal_row_count(log)
 	_scroll_top = clampi(_scroll_top, 0, maxi(0, _row_count - VISIBLE_ROWS))
 	for index in range(3):
@@ -260,6 +267,8 @@ func _row_quest(row: int) -> Dictionary:
 	if row == ROW_MAIN_QUEST:
 		return _main_quest_row()
 	var log := quest_log()
+	if log == null:
+		return {}
 	if row == ROW_GUILD:
 		return _slot_row(log.slot_at(QuestLog.SLOT_GUILD))
 	return _slot_row(log.slot_at(QuestLog.SLOT_FIRST_NORMAL + _scroll_top + row - FIRST_NORMAL_ROW))

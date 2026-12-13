@@ -5,7 +5,7 @@ class_name MenuModel
 ## Older operations return {ok: false, error: ...}; party changes and discard return typed results
 ## whose technical failures are reported natively at the source and carry no on-screen text.
 ## Member projections never mutate progress or invent missing individual/resource values.
-## 被动技能升级卡未消耗时不回写目标投影，避免失败后的菜单快照污染宿主重放。
+## 被动技能升级卡未消耗时不回写目标投影，失败不改变活进度。
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
@@ -365,62 +365,10 @@ static func apply_status_allocation(progress: Dictionary, pending: Array) -> Dic
 			return {"ok": false, "error": "该能力已达到原生上限"}
 	if spent <= 0 or spent > development["points"]:
 		return {"ok": false, "error": "待分配点数超出可用范围"}
-	var updated := progress.duplicate(true)
-	var updated_development: Dictionary = updated["parameter"]["development"]
 	for index in range(3):
-		updated_development["allocated"][index] += pending[index]
-	updated_development["points"] -= spent
-	return {"ok": true, "progress": updated, "spent": spent}
-
-
-static func status_allocation_change(before: Dictionary, after: Dictionary) -> Dictionary:
-	if before == after:
-		return {"ok": true, "changed": false}
-	var old_parameter: Variant = before.get("parameter")
-	var new_parameter: Variant = after.get("parameter")
-	if not old_parameter is Dictionary or not new_parameter is Dictionary:
-		return {"ok": false, "error": "角色参数记录不可用"}
-	var old_development: Variant = old_parameter.get("development")
-	var new_development: Variant = new_parameter.get("development")
-	if not old_development is Dictionary or not new_development is Dictionary:
-		return {"ok": false, "error": "角色培养记录不可用"}
-	var old_parameter_fields: Dictionary = old_parameter.duplicate(true)
-	var new_parameter_fields: Dictionary = new_parameter.duplicate(true)
-	old_parameter_fields.erase("development")
-	new_parameter_fields.erase("development")
-	var old_development_fields: Dictionary = old_development.duplicate(true)
-	var new_development_fields: Dictionary = new_development.duplicate(true)
-	old_development_fields.erase("points")
-	old_development_fields.erase("allocated")
-	new_development_fields.erase("points")
-	new_development_fields.erase("allocated")
-	var old_other := before.duplicate(true)
-	var new_other := after.duplicate(true)
-	old_other.erase("parameter")
-	new_other.erase("parameter")
-	if old_parameter_fields != new_parameter_fields or \
-			old_development_fields != new_development_fields or old_other != new_other:
-		return {"ok": false, "error": "状态变更包含未授权字段"}
-	if not old_development.get("points") is int or \
-			not new_development.get("points") is int or \
-			not _integer_array(old_development.get("allocated"), 3) or \
-			not _integer_array(new_development.get("allocated"), 3):
-		return {"ok": false, "error": "角色培养记录无效"}
-	var increments: Array[int] = []
-	var spent := 0
-	for index in range(3):
-		var amount: int = new_development["allocated"][index] - \
-				old_development["allocated"][index]
-		if amount < 0:
-			return {"ok": false, "error": "不能撤回已分配能力点"}
-		increments.append(amount)
-		spent += amount
-	if spent <= 0 or old_development["points"] - new_development["points"] != spent:
-		return {"ok": false, "error": "能力点变化不匹配"}
-	var expected := apply_status_allocation(before, increments)
-	if not expected.get("ok", false) or expected.get("progress") != after:
-		return {"ok": false, "error": "能力点变化超出原生范围"}
-	return {"ok": true, "changed": true, "increments": increments}
+		development["allocated"][index] += pending[index]
+	development["points"] -= spent
+	return {"ok": true, "progress": progress, "spent": spent}
 
 
 static func _status_development(progress: Dictionary) -> Dictionary:
@@ -623,7 +571,7 @@ static func item_use_supported(item: Dictionary) -> bool:
 ## 菜单侧使用道具：菜单记录与战斗球的字段形状不同，这里先把记录适配成 `ItemEffect` 的 `subject`，
 ## 再走与战斗相同的一份 `Ball_stdUse` 分派（战斗侧是 `BattleModel.use_item`），
 ## 最后把 HP／SP／心情／饱食度与觉醒档写回记录。原始返回码与提示记录号一并带出去。
-## `random_seed` 只给宿主的回放校验用：同一种子重算随机球／技能书／天赋词条的抽取结果。
+## 指定 `random_seed` 可让随机球／技能书／天赋词条的抽取结果确定。
 static func use_item(progress: Dictionary, catalog: GameplayData,
 		item_id: int, member_index: int, random_seed: int = -1) -> Dictionary:
 	# 原生二级选择是 `Menu_Party_Draw` 的 `Ball_bagList`：全部持有精灵都能当目标，
@@ -904,63 +852,11 @@ static func _use_level_item(progress: Dictionary, catalog: GameplayData, item_id
 static func discard_quest(progress: Dictionary, quest_id: int) -> Dictionary:
 	var quests: Variant = progress.get("quests")
 	if not quests is Dictionary or not QuestLog.validate(quests):
-		return {"ok": false, "error": "任务记录不可用，无法放弃任务。"}
+		push_error("任务记录损坏，无法放弃任务")
+		return {"ok": false, "status": RewardGrant.ItemStatus.ERROR}
 	if not QuestLog.new(quests).remove(quest_id):
 		return {"ok": false, "error": "该任务已不在任务列表中。"}
 	return {"ok": true}
-
-
-## 菜单宿主只认「菜单自己声明的操作」而不信任提交上来的快照：用活状态重放同一操作，
-## 结果必须逐字段等于快照。随机球／技能书带 `seed`，重抽结果才能对齐（`ItemEffect._roll`）。
-## kind：`use`（`item_id`／`member`／`seed`）、`mix`（`item_id`／`member`）、
-## `discard`（`item_id`／`count`／`category`）、`quest-discard`（`quest_id`）。
-static func replay_operation(progress: Dictionary, catalog: GameplayData,
-		operation: Dictionary) -> Dictionary:
-	var candidate: Dictionary = progress.duplicate(true)
-	var kind := str(operation.get("kind", ""))
-	if kind == "quest-discard":
-		var discarded := discard_quest(candidate, int(operation.get("quest_id", -1)))
-		return {"ok": bool(discarded.ok), "progress": candidate, "result": discarded}
-	var item_id := int(operation.get("item_id", -1))
-	var member := int(operation.get("member", -1))
-	if kind == "use":
-		var used: Dictionary = use_item(candidate, catalog, item_id, member,
-			int(operation.get("seed", -1)))
-		if used.get("status") == RewardGrant.ItemStatus.ERROR:
-			return {}
-		return {"ok": bool(used.get("ok", false)), "progress": candidate,
-			"result": used}
-	if kind == "network-buy":
-		var bought: Dictionary = buy_network_offer(candidate, {"id": item_id, "quantity":
-			int(operation.get("count", 1))})
-		if bought.is_empty():
-			return {}
-		return {"ok": bool(bought.get("ok", false)), "progress": candidate, "result": bought}
-	var category := int(operation.get("category", ItemInventoryRules.Bag.ITEMS))
-	var row := _inventory_row(candidate, catalog, item_id, category)
-	if row.is_empty() and kind == "mix" and category == ItemInventoryRules.Bag.SKILL_BOOKS:
-		var record: ItemDefinition = catalog.item(item_id)
-		if record != null and record.type == ItemKind.Kind.SKILL_BOOK:
-			row = item_row(record)
-	if row.is_empty():
-		return {"ok": false, "progress": candidate, "result": {"error": "背包中没有该道具"}}
-	if kind == "mix":
-		var mixed := mix_item(candidate, row, member, catalog)
-		return {"ok": bool(mixed.get("ok", false)), "progress": candidate,
-			"result": mixed}
-	if kind == "discard":
-		var dropped := discard_inventory_item(candidate, row, int(operation.get("count", 1)))
-		return {"ok": bool(dropped.get("ok", false)), "progress": candidate,
-			"result": dropped}
-	return {"ok": false, "progress": candidate, "result": {"error": "未知的道具操作"}}
-
-
-static func _inventory_row(progress: Dictionary, catalog: GameplayData,
-		item_id: int, category: int) -> Dictionary:
-	for row: Dictionary in native_inventory_rows(progress, catalog, category):
-		if int(row.get("id", -1)) == item_id:
-			return row
-	return {}
 
 
 static func native_main_quest(progress: Dictionary, text: Variant) -> Dictionary:
@@ -1005,7 +901,7 @@ static func native_network_offers() -> Array[Dictionary]:
 	return NetworkOffers.native_network_offers()
 
 
-## NET 购买规则见 `network_offers.gd`；保留菜单调用与重放入口。
+## NET 购买预览规则见 `network_offers.gd`。
 static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictionary:
 	return NetworkOffers.buy_network_offer(progress, offer)
 
