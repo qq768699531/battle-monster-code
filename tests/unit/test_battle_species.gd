@@ -102,7 +102,7 @@ func test_every_monster_has_a_valid_battle_profile() -> void:
 			"物种 %d 的战斗配置有效" % monster.id)
 
 
-func test_legacy_suite() -> void:
+func test_species_profiles_cover_registered_ids_and_multihit_timing() -> void:
 	# 132 支 `Battle_Monster_00NN_procCurr` 全部导出；1–131 是 `item_mon.dat` 里存在的物种。
 	var missing: Array = []
 	for species in range(1, 132):
