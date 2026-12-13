@@ -108,6 +108,9 @@ const PASSIVE_NOTICE_ALLY_COLOR := "#PFF0#C0"
 const PASSIVE_NOTICE_ENEMY_COLOR := "#PF00#C0"
 
 var battle: RefCounted
+@export var message_stack_position: Vector2
+var _previous_message_position: Vector2
+var _message_position_applied := false
 var phase := "loading"
 var target := 0
 var selected_action := "attack"
@@ -202,7 +205,6 @@ func _ready() -> void:
 	_action.hit_shake.connect(_shake_hit)
 	_action.effect_requested.connect(effect_requested.emit)
 	_action.capture_stage.connect(_show_capture_stage)
-	_field.item_rect_changed.connect(_update_message_boundary)
 	$TouchControls.key_pressed.connect(_touch_command)
 	$TouchControls.set_extra_buttons($TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
@@ -299,7 +301,10 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		_resources = Resources.new()
 		_resources.initialize(_assets)
 	$Field.configure(_assets)
-	_update_message_boundary()
+	if not _message_position_applied:
+		_previous_message_position = Messages.message_position
+		_message_position_applied = true
+	Messages.message_position = message_stack_position
 	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
 		$Field.present_network_backdrop()
@@ -489,15 +494,12 @@ func _finish_poison() -> void:
 
 func _exit_tree() -> void:
 	_closed = true
-	Messages.release_bottom(self)
+	if _message_position_applied:
+		Messages.message_position = _previous_message_position
+		_message_position_applied = false
 	$Field.clear_content_sequence()
 	$Field.set_scene_motion_targets({})
 	_action.stop()
-
-
-func _update_message_boundary() -> void:
-	if _started and not _closed:
-		Messages.limit_bottom(self, _field.message_stack_boundary())
 
 
 ## 回合开始由场景播放器驱动友方后移；敌方仍沿用既有的指令帧定位。

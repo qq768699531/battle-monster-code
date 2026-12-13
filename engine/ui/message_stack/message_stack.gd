@@ -1,15 +1,11 @@
 extends Control
 ## 原生消息提示栈（`Game_infoInit` / `Game_infoDraw`，见 `wiki\ui\message-stack.md`）。
 ##
-## 8 槽环形缓冲：`push()` 先把**所有**槽的 `target_y` 减 15（旧消息整体上移一行），
-## 再占用 `head` 槽（`current_y = 15` 从下方一行升上来、`target_y = 0`、`remaining = 80`）。
-## 每条消息的场景 life 动画是唯一时钟：年龄轨道在 4 秒内从 0 到 80，
-## 整数年龄派生原生位置与 remaining，分数年龄插值；结束信号清槽。
-## `advance_frames()` 与 `advance()` 只手动推进同一播放器。
+## 8 槽环形缓冲：新消息入栈时旧消息上移一行，每条消息的场景播放器负责移动和生命周期，
+## 生命周期结束信号清槽；新消息不会重置已有消息的生命周期。
 ##
-## 锚点：`v14 = viewport.width / 2 - 110`、`v13` 按画面状态三档（400×240 下 220／189／180，见 `State`）；
-## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑；`slot_alphas()` 保留原生档位，
-## 每条消息的位置在其场景动画的原生步进之间插值；
+## 提示位置由宿主配置；
+## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑；
 ## 图标 `fbmDrawSPRITE(x + 10, y + 5)`（fbm 帧的 offset 就是半宽半高 ⇒ 以该点为中心），帧号走
 ## `ItemRes.item_ui_resource` 即 `common/ui_item`；正文每帧 `JC_fntSetRGB(0, 0xFFFFFF)` 固定白，
 ## 行内 `#C<十六进制>` 换色由 `text_segments()` 处理（`JC_fntDrawText:265-274`），
@@ -17,22 +13,18 @@ extends Control
 ## 翻译资源里的换色改写成内联 `[color=#RRGGBB]…[/color]` 标记（`script\export_text_colors.py`
 ## 把原生 `#C`／`#P` 的调色板语义展开成 `JC_fntGetRGB` 的 `0xRRGGBB`），`text_segments()` 同一遍扫描里也认它。
 
-const FRAME_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const EntryScene = preload("res://engine/ui/message_stack/message_stack_entry.tscn")
 const Entry = preload("res://engine/ui/message_stack/message_stack_entry.gd")
 const SLOT_COUNT := 8
-## 一条消息的存活帧数（`v3[2] = 80`）。
-const SLOT_LIFETIME := 80
 ## 新消息的起始 y 偏移与每次 push 的整列步长。
 const NEW_OFFSET := 15
 const SHIFT_STEP := 15
-## `x` 基准 = `PixelData.viewport.width / 2 - 110`；`y` 基准的默认档 `height - 20`（400×240 下 220）。
-const BASE_X := 90
-const BASE_Y := 220
-
-## 默认位置用于野外等页面；宿主可限定入场消息的底边以避开自己的信息栏。
-var base_y := BASE_Y
-var _boundary_owner: Node
+## 野外等未指定位置的宿主使用场景默认值。
+@export var message_position := Vector2.ZERO:
+	set(value):
+		message_position = value
+		if is_node_ready():
+			_apply_position()
 
 ## 提示种类：原生每条 `Game_infoInit(icon, fxtN)` 的形态是固定的（图标 + 固定格式 + 固定高亮色），
 ## 所以调用方只给「类型 + 数据」，文本、颜色、图标都在这里拼——页面不再自己写 `#C5` 这类颜色码。
@@ -223,6 +215,7 @@ var _head := 0
 var _serial := 0
 var _icons: Dictionary = {}
 @onready var _clip: Control = $Clip
+@onready var _entries_layer: Control = $Clip/Entries
 
 
 func _init() -> void:
@@ -234,13 +227,14 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	for _index in SLOT_COUNT:
 		var entry: Entry = EntryScene.instantiate()
-		_clip.add_child(entry)
+		_entries_layer.add_child(entry)
 		_entries.append(entry)
 		entry.life_finished.connect(_on_entry_finished.bind(_index))
 	var deferred: Array = _deferred
 	_deferred = []
 	for item: Array in deferred:
 		push(int(item[0]), str(item[1]))
+	_apply_position()
 
 
 func _enter_tree() -> void:
@@ -261,47 +255,24 @@ func _exit_tree() -> void:
 		active = null
 
 
-## 坐标来自宿主的画布空间；裁剪入场内容以免覆盖下方信息栏。
-func limit_bottom(owner: Node, canvas_point: Vector2) -> void:
-	_boundary_owner = owner
-	var point := get_global_transform_with_canvas().affine_inverse() * canvas_point
-	base_y = floori(point.y - BOX_HEIGHT + 2.0)
+func _apply_position() -> void:
 	_clip.anchor_bottom = 0.0
-	_clip.offset_bottom = point.y
-	_update_positions()
-
-
-func release_bottom(owner: Node) -> void:
-	if _boundary_owner != owner:
-		return
-	_boundary_owner = null
-	base_y = BASE_Y
-	_clip.anchor_bottom = 1.0
-	_clip.offset_bottom = 0.0
-	_update_positions()
+	_clip.offset_bottom = message_position.y + BOX_HEIGHT - 2.0
+	_entries_layer.position = message_position
 
 
 
 
 func push(icon_frame: int, text: String) -> void:
-	_update_positions()
 	for index in SLOT_COUNT:
 		var existing: Dictionary = _slots[index]
-		if int(existing.remaining) > 0:
-			var age := _entries[index].age_frame
-			var visual_y := _visual_y(existing, age)
+		if bool(existing.occupied):
 			existing.target_y = int(existing.target_y) - SHIFT_STEP
-			_start_visual_motion(existing, visual_y, age)
-		else:
-			existing.target_y = int(existing.target_y) - SHIFT_STEP
+			_entries[index].move_to(float(existing.target_y))
 	var slot: Dictionary = _slots[_head]
-	slot.current_y = NEW_OFFSET
 	slot.target_y = 0
-	slot.remaining = SLOT_LIFETIME
-	# 底板必须从屏幕内开始淡入，否则下缘裁切会让文字看起来逐帧跳出。
-	var visible_offset := get_viewport_rect().size.y - float(base_y + BOX_HEIGHT - 2)
-	slot.step = 0
-	_start_visual_motion(slot, minf(float(NEW_OFFSET), visible_offset), 0.0)
+	slot.occupied = true
+	_entries[_head].position = Vector2(0, NEW_OFFSET)
 	slot.icon = icon_frame
 	slot.text = text
 	_serial += 1
@@ -310,8 +281,8 @@ func push(icon_frame: int, text: String) -> void:
 	if icon_frame >= 0:
 		icon = _icon_texture(icon_frame)
 	_entries[_head].present(text, icon, icon_frame >= 0)
+	_entries[_head].move_to(0.0)
 	_head = (_head + 1) % SLOT_COUNT
-	_update_positions()
 
 
 func clear_all() -> void:
@@ -322,39 +293,28 @@ func clear_all() -> void:
 
 ## 当前显示条数。
 func count() -> int:
-	_update_positions()
 	var total := 0
 	for slot: Dictionary in _slots:
-		if int(slot.remaining) > 0:
+		if bool(slot.occupied):
 			total += 1
 	return total
 
 
 ## 按消息先后（最旧在前）取槽，测试与宿主核对用。
 func slot_at(index: int) -> Dictionary:
-	_update_positions()
 	var ordered := _ordered()
 	if index < 0 or index >= ordered.size():
 		return {}
-	var slot: Dictionary = _slots[ordered[index]]
-	return {"current_y": int(slot.current_y), "target_y": int(slot.target_y),
-		"remaining": int(slot.remaining), "icon": int(slot.icon), "text": String(slot.text)}
-
-
-## 手动推进场景播放器；不另设逻辑时钟。
-func advance_frames(frames: int) -> void:
-	advance(float(frames) * FRAME_SECONDS)
+	var slot_index := ordered[index]
+	var slot: Dictionary = _slots[slot_index]
+	return {"target_y": int(slot.target_y), "remaining_seconds": _entries[slot_index].remaining_time(),
+		"icon": int(slot.icon), "text": String(slot.text)}
 
 
 func advance(seconds: float) -> void:
 	for index in SLOT_COUNT:
-		if int(_slots[index].remaining) > 0:
+		if bool(_slots[index].occupied):
 			_entries[index].advance(seconds)
-	_update_positions()
-
-
-func _process(_delta: float) -> void:
-	_update_positions()
 
 
 func _on_entry_finished(index: int) -> void:
@@ -362,62 +322,11 @@ func _on_entry_finished(index: int) -> void:
 	_entries[index].dismiss()
 
 
-func _update_positions() -> void:
-	for index in SLOT_COUNT:
-		var slot: Dictionary = _slots[index]
-		if int(slot.remaining) > 0:
-			var age := _entries[index].age_frame
-			var step := mini(floori(age + 0.00001), SLOT_LIFETIME)
-			while int(slot.step) < step:
-				slot.step = int(slot.step) + 1
-				slot.current_y = _next_y(int(slot.current_y), int(slot.target_y))
-				slot.remaining = SLOT_LIFETIME - int(slot.step)
-				_start_visual_motion(slot, float(slot.current_y), float(slot.step))
-			_entries[index].position = Vector2(BASE_X, float(base_y) + _visual_y(slot, age))
-
-
-static func _next_y(current: int, target: int) -> int:
-	if absi(target - current) == 1:
-		return target
-	# 原生 `((n >> 31) + n) << 15 >> 16` 是向负无穷取整。
-	return floori((target + current) / 2.0)
-
-
-func _start_visual_motion(slot: Dictionary, from_y: float, start_age: float) -> void:
-	slot.visual_start_y = from_y
-	slot.visual_target_y = float(_next_y(int(slot.current_y), int(slot.target_y)))
-	slot.visual_start_age = start_age
-	slot.visual_end_age = float(int(slot.step) + 1)
-
-
-static func _visual_y(slot: Dictionary, age: float) -> float:
-	var duration := float(slot.visual_end_age) - float(slot.visual_start_age)
-	if duration <= 0.0:
-		return float(slot.visual_target_y)
-	var progress := clampf((age - float(slot.visual_start_age)) / duration, 0.0, 1.0)
-	return lerpf(float(slot.visual_start_y), float(slot.visual_target_y), progress)
-
-
 ## 文字缩进（`Game_infoDraw:75` 的 `(~icon >> 31) & 0x15`：有图标 21、没有 0）。
 static func text_indent(icon_frame: int) -> int:
 	if icon_frame >= 0:
 		return ICON_INDENT
 	return 0
-
-
-## `Game_infoDraw` 的 alpha 分档：(底板, 内容) / 255，分档只看 `remaining` 的原值。
-static func slot_alphas(remaining: int) -> Vector2i:
-	match remaining:
-		1, SLOT_LIFETIME:
-			return Vector2i(44, 88)
-		2, SLOT_LIFETIME - 1:
-			return Vector2i(88, 176)
-		3, SLOT_LIFETIME - 2:
-			return Vector2i(132, 255)
-		4, SLOT_LIFETIME - 3:
-			return Vector2i(176, 255)
-		_:
-			return Vector2i(220, 255)
 
 
 ## `0xRRGGBB` → Color。
@@ -443,7 +352,7 @@ static func visible_text(text: String) -> String:
 func _ordered() -> Array[int]:
 	var result: Array[int] = []
 	for index in SLOT_COUNT:
-		if int(_slots[index].remaining) > 0:
+		if bool(_slots[index].occupied):
 			result.append(index)
 	result.sort_custom(func(a: int, b: int) -> bool:
 		return int(_slots[a].serial) < int(_slots[b].serial))
@@ -459,4 +368,4 @@ func _icon_texture(frame: int) -> Texture2D:
 
 
 func _empty_slot() -> Dictionary:
-	return {"current_y": 0, "target_y": 0, "remaining": 0, "icon": -1, "text": "", "serial": 0}
+	return {"occupied": false, "target_y": 0, "icon": -1, "text": "", "serial": 0}

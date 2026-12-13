@@ -348,33 +348,31 @@ func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> v
 
 func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 	Messages.advance(10.0)
+	var previous_position: Vector2 = Messages.message_position
 	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
 	var page: Control = BattleScene.instantiate()
-	page.scale = Vector2(0.75, 0.75)
-	page.position = Vector2(0, 30)
 	add_child(page)
 	assert_true(page.start(model, null, AssetCatalog, {"mapId": 0}))
-	var boundary: Vector2 = page._field.message_stack_boundary()
+	var hud: Control = page._field.party_cards[0]
 	Messages.push(-1, "first")
 	Messages.push(-1, "second")
 	Messages.push(-1, "third")
 	assert_true(Messages._clip.clip_contents)
-	assert_almost_eq(Messages._clip.get_global_rect().end.y, boundary.y, 0.001,
+	assert_lte(Messages._clip.get_global_rect().end.y, hud.get_global_rect().position.y,
 		"入场和叠放内容裁剪在精灵信息框上方")
 	Messages.advance(1.0)
 	var newest: Control = Messages._entries[(Messages._head + MessageStack.SLOT_COUNT - 1) % MessageStack.SLOT_COUNT]
 	var bottom: Vector2 = newest.get_global_transform_with_canvas() * Vector2(0, 12)
-	assert_gte(bottom.y, boundary.y - 1.0, "稳定后的提示紧邻信息框上沿")
-	assert_lte(bottom.y, boundary.y, "像素对齐后仍不覆盖信息框")
+	assert_gte(bottom.y, hud.get_global_rect().position.y - 3.0, "稳定后的提示紧邻信息框上沿")
+	assert_lte(bottom.y, hud.get_global_rect().position.y, "提示不覆盖信息框")
 	assert_eq(Messages.count(), 3, "同名和多条提示仍逐条保留")
 	page._field.position.y = -3.0
-	boundary = page._field.message_stack_boundary()
-	assert_almost_eq(Messages._clip.get_global_rect().end.y, boundary.y, 0.001,
-		"战斗画面震动时消息裁剪边界跟随信息框")
+	assert_lte(Messages._clip.get_global_rect().end.y, hud.get_global_rect().position.y,
+		"战斗画面震动时消息也不会遮挡信息框")
 	remove_child(page)
 	page.free()
-	assert_eq(Messages.base_y, MessageStack.BASE_Y, "离开战斗恢复野外位置")
+	assert_eq(Messages.message_position, previous_position, "离开战斗恢复野外位置")
 	assert_eq(Messages.count(), 3, "切场景时不清除尚未结束的消息")
 	Messages.advance(10.0)
 

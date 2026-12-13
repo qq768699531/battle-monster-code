@@ -13,6 +13,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("stack")
+message_position = Vector2(90, 220)
 
 [node name="Clip" type="Control" parent="."]
 layout_mode = 1
@@ -23,3 +24,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 clip_contents = true
+
+[node name="Entries" type="Control" parent="Clip"]
+layout_mode = 0
+mouse_filter = 2
