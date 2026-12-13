@@ -5,7 +5,8 @@ extends RigidBody2D
 ## The physics engine advances the body; an Area marks targeted arrival. Only the
 ## arrival boundary calibrates the body to the requested endpoint. Continuous
 ## input changes update an active body without freezing or restarting it. Contacts can
-## slide natively. Manual input retries its direction each physics update; when
+## slide natively. Manual input and NPC wandering retry their
+## requested direction each physics update; when
 ## blocked, offsets 1..31px assist local entrance alignment (up/down or left/right).
 ## A side step uses only this update's budget, with no persistent goal or path search.
 ## Actual forward velocity detects corner contacts missed by the inset probe.
@@ -180,7 +181,7 @@ func _physics_process(delta: float) -> void:
 		not get_colliding_bodies().is_empty() and \
 		(position.is_equal_approx(_committed_position) or \
 		linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED)
-	if not _motion_targeted:
+	if not _motion_targeted or _motion_action == FieldActorState.Action.WANDER:
 		_update_manual_motion(delta)
 	if not position.is_equal_approx(_committed_position):
 		_committed_position = position
@@ -206,7 +207,7 @@ func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
 		_local_shape: int) -> void:
 	if _motion_effect_id == -1 or _motion_paused:
 		return
-	if not _motion_targeted:
+	if not _motion_targeted or _motion_action == FieldActorState.Action.WANDER:
 		return
 	if not is_zero_approx(_motion_velocity.x) and not is_zero_approx(_motion_velocity.y) \
 			and linear_velocity.length() > 0.1:
@@ -224,6 +225,9 @@ func _update_manual_motion(delta: float) -> void:
 	_motion_velocity = _manual_velocity
 	if forward_stalled or not _manual_forward_clear(_manual_velocity.normalized()):
 		_choose_manual_side_step(delta)
+	if _motion_targeted and forward_stalled and not _manual_detouring:
+		_finish_blocked(_motion_effect_id)
+		return
 	linear_velocity = _motion_velocity
 	constant_force = _motion_velocity * mass * linear_damp
 	if not previous_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
@@ -301,7 +305,7 @@ func manual_pushing_terrain() -> bool:
 func _finish_target(effect_id: int) -> void:
 	if _motion_effect_id != effect_id or _motion_paused or _collision_pending:
 		return
-	var arrival_tolerance := _motion_velocity.length() / float(Engine.physics_ticks_per_second) + 0.1
+	var arrival_tolerance := _manual_velocity.length() / float(Engine.physics_ticks_per_second) + 0.1
 	if position.distance_to(_motion_destination) > arrival_tolerance:
 		_redirect_target(effect_id)
 		return
@@ -324,7 +328,9 @@ func _redirect_target(effect_id: int) -> void:
 	_arrival_goal.collision_layer = 0
 	_redirect_goal.collision_layer = 0
 	var direction := (_motion_destination - position).normalized()
-	_motion_velocity = direction * _motion_velocity.length()
+	_motion_velocity = direction * _manual_velocity.length()
+	_manual_velocity = _motion_velocity
+	_manual_detouring = false
 	FieldActorState.begin_motion(_motion_actor, position, _motion_destination, _motion_action)
 	motion_pose_changed.emit(effect_id)
 	if _motion_effect_id != effect_id:

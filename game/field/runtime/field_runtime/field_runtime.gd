@@ -1987,7 +1987,7 @@ func _start_npc_idle_motion(actor: Dictionary, state: Dictionary) -> void:
 	_npc_idle[actor_id] = state
 	_motions[motion_id] = {"actor": actor, "kind": "npc_idle", "destination": target}
 	if _actors.start_motion(actor_id, motion_id, start, target, NPC_IDLE_SPEED,
-			5):
+			FieldActorState.Action.WANDER):
 		return
 	_motions.erase(motion_id)
 	state.erase("motion_id")
