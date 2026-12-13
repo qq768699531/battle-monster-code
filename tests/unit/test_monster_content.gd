@@ -4,6 +4,15 @@ const Catalog = preload("res://engine/data/monster_content/monster_content_catal
 const ResourceCatalog = preload("res://engine/data/resource_catalog/resource_catalog.gd")
 const MonsterView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
 const LITTLE = preload("res://tests/unit/monster_definition_fixture/little.monster.gd")
+const MANIFEST = preload("res://content/monsters/monster_manifest.tres")
+
+
+func test_converted_species_from_explicit_manifest_load() -> void:
+	var catalog := Catalog.new()
+	catalog.entries = MANIFEST.entries.duplicate()
+	assert_false(catalog.entries.is_empty())
+	assert_true(catalog.load_manifest())
+	assert_eq(catalog.monsters.size(), MANIFEST.entries.size())
 
 
 func test_awakened_battle_profile_is_converted_with_gameplay_data() -> void:

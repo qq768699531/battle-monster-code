@@ -11,7 +11,7 @@ const DEFAULTS := {
 }
 
 
-func test_legacy_suite() -> void:
+func test_settings_defaults_round_trip_and_reject_invalid_values() -> void:
 	var absolute_path := ProjectSettings.globalize_path(TEST_PATH)
 	if FileAccess.file_exists(TEST_PATH):
 		DirAccess.remove_absolute(absolute_path)
