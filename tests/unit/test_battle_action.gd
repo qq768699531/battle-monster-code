@@ -11,6 +11,36 @@ const SPECIES := 0
 const ACTION := 1
 
 
+## 墓碑在行动结束时才显现，不能在命中时或清理特效时提前切换。
+func test_action_end_reveals_the_grave() -> void:
+	var action: Node = ActionScene.instantiate()
+	add_child_autofree(action)
+	action.graves[2] = true
+	assert_true(action.graves.has(2), "前提：命中帧先把 2 号标成延后换墓碑")
+	action.finish()
+	assert_false(action.graves.has(2), "行动播完必须立刻换墓碑，不能拖到下一手")
+
+
+func test_grave_stays_deferred_until_the_action_ends() -> void:
+	var action: Node = ActionScene.instantiate()
+	add_child_autofree(action)
+	action.graves[2] = true
+	action.clear_effects()
+	assert_true(action.graves.has(2), "行动没播完就不能提前换墓碑")
+
+
+func test_healing_hit_updates_display_without_damage_pose() -> void:
+	var action: Node = ActionScene.instantiate()
+	add_child_autofree(action)
+	var display := [{"hp": 50, "max_hp": 100, "speed": 10, "direction": 1}]
+	action.reset_poses(display)
+	action.play([{"actor": 0, "action": 0, "frame": 0,
+		"hits": [{"target": 0, "damage": -20, "critical": false}]}], display, [{}])
+	assert_eq(int(display[0].hp), 70)
+	assert_eq(int(action.popups[0].damage), -20)
+	assert_eq(int(action.poses[0].action), 0, "治疗不播放受击姿态")
+
+
 func test_attack_stays_on_battle_clock_until_return() -> void:
 	var old_fps := Engine.max_fps
 	Engine.max_fps = 60
