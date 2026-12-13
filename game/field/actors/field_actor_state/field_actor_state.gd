@@ -5,6 +5,7 @@ enum Action {
 	IDLE = 0,
 	WALK = 1,
 	RUN = 2,
+	WANDER = 5,
 	SCRIPT_WALK = 6,
 }
 

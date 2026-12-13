@@ -437,6 +437,75 @@ func test_targeted_motion_stops_at_terrain() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_npc_wander_assists_narrow_entry_and_reaches_target() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	_narrow_wall(Vector2(32, 0), Vector2(16, 16))
+	_narrow_wall(Vector2(64, -16), Vector2(16, 16))
+	_narrow_wall(Vector2(40, -32), Vector2(128, 16))
+	_narrow_wall(Vector2(40, 72), Vector2(128, 128))
+	var actor: FieldActor = _actor(Vector2.ZERO, 2)
+	var destination: Vector2 = Vector2(120, 0)
+	var arrived: Array[bool] = [false]
+	var blocked: Array[bool] = [false]
+	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
+	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	await get_tree().physics_frame
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, destination, 80.0,
+		FieldActorState.Action.WANDER))
+	var saw_detour: bool = false
+	var recovered: bool = false
+	var largest_step: float = 0.0
+	var moving_samples: int = 0
+	var stationary_samples: int = 0
+	var previous: Vector2 = actor.position
+	for frame: int in range(240):
+		await get_tree().physics_frame
+		largest_step = maxf(largest_step, previous.distance_to(actor.position))
+		if recovered and actor.position.x > 80.0 and actor.position.x < 110.0:
+			moving_samples += 1
+			if previous.is_equal_approx(actor.position):
+				stationary_samples += 1
+		previous = actor.position
+		saw_detour = saw_detour or actor._manual_detouring
+		if saw_detour and not actor._manual_detouring and actor.linear_velocity.x > 0.0:
+			recovered = true
+		if arrived[0] or blocked[0]:
+			break
+	assert_true(saw_detour, "自主游走应使用现有窄入口辅助")
+	assert_true(recovered, "侧移后应恢复目标方向")
+	assert_true(arrived[0], "自主游走应到达原目标")
+	assert_false(blocked[0])
+	assert_eq(actor.position, destination)
+	assert_lt(largest_step, 4.0, "60 FPS 下不能跳跃到目标")
+	assert_gt(moving_samples, 10, "应检查恢复前进后的连续帧")
+	assert_lt(stationary_samples, 4, "60 FPS 下不能人为分段推进")
+	Engine.max_fps = previous_fps
+
+
+func test_npc_wander_reports_impenetrable_terrain() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	_narrow_wall(Vector2(64, 0), Vector2(16, 1000))
+	var actor: FieldActor = _actor(Vector2.ZERO, 2)
+	var blocked: Array[bool] = [false]
+	var arrived: Array[bool] = [false]
+	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
+	await get_tree().physics_frame
+	assert_true(actor.start_motion(1, {"direction": 32}, actor.position,
+		Vector2(120, 0), 80.0, FieldActorState.Action.WANDER))
+	for frame: int in range(120):
+		await get_tree().physics_frame
+		if blocked[0]:
+			break
+	assert_true(blocked[0], "无侧路时应结束本段自主游走")
+	assert_false(arrived[0])
+	assert_lt(actor.position.x, 50.0)
+	assert_eq(actor.linear_velocity, Vector2.ZERO)
+	Engine.max_fps = previous_fps
+
+
 func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
@@ -449,24 +518,34 @@ func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 	wall.add_child(collider)
 	add_child_autofree(wall)
 	var actor := _actor(Vector2(24, 40))
+	var npc: FieldActor = _actor(Vector2(24, 40), 2)
 	var destination := Vector2(120, 120)
 	var arrived := [false]
 	var blocked := [false]
+	var npc_arrived: Array[bool] = [false]
+	var npc_blocked: Array[bool] = [false]
 	var largest_step := 0.0
 	var previous := actor.position
 	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
 	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
+	npc.motion_arrived.connect(func(_id: int) -> void: npc_arrived[0] = true)
+	npc.motion_blocked.connect(func(_id: int) -> void: npc_blocked[0] = true)
 	assert_true(actor.start_motion(1, {"direction": 32}, actor.position, destination, 80.0,
 		FieldActorState.Action.WALK))
+	assert_true(npc.start_motion(2, {"direction": 32}, npc.position, destination, 80.0,
+		FieldActorState.Action.WANDER))
 	for frame in range(220):
 		await get_tree().process_frame
 		largest_step = maxf(largest_step, previous.distance_to(actor.position))
 		previous = actor.position
-		if arrived[0] or blocked[0]:
+		if (arrived[0] or blocked[0]) and (npc_arrived[0] or npc_blocked[0]):
 			break
 	assert_true(arrived[0], "native sliding should lead to the reachable destination")
 	assert_false(blocked[0])
 	assert_eq(actor.position, destination)
+	assert_true(npc_arrived[0], "斜向自主游走应到达可通行的目标")
+	assert_false(npc_blocked[0])
+	assert_eq(npc.position, destination)
 	assert_lt(largest_step, 4.0, "arrival must not teleport across the wall")
 	assert_eq(actor.constant_force, Vector2.ZERO)
 	Engine.max_fps = previous_fps
@@ -529,16 +608,24 @@ func test_actors_cross_and_interaction_area_detects_contact() -> void:
 	Engine.max_fps = 60
 	var first := _actor(Vector2(24, 40), 0)
 	var second := _actor(Vector2(104, 40), 2)
+	var npc_first: FieldActor = _actor(Vector2(24, 100), 3)
+	var npc_second: FieldActor = _actor(Vector2(104, 100), 4)
 	assert_true(first.start_continuous_motion(1, {"direction": 32}, first.position,
 		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
 	assert_true(second.start_continuous_motion(2, {"direction": 32}, second.position,
 		Vector2.LEFT, 80.0, FieldActorState.Action.WALK))
+	assert_true(npc_first.start_motion(3, {}, npc_first.position, Vector2(104, 100), 80.0,
+		FieldActorState.Action.WANDER))
+	assert_true(npc_second.start_motion(4, {}, npc_second.position, Vector2(24, 100), 80.0,
+		FieldActorState.Action.WANDER))
 	var detected := false
-	for frame in range(60):
+	for frame in range(80):
 		await get_tree().process_frame
 		detected = detected or first.nearby_actor_ids().has(2)
 	assert_true(detected)
 	assert_gt(first.position.x, second.position.x)
+	assert_eq(npc_first.position, Vector2(104, 100))
+	assert_eq(npc_second.position, Vector2(24, 100))
 	assert_true(first.cancel_motion(1))
 	assert_true(second.cancel_motion(2))
 	Engine.max_fps = previous_fps
