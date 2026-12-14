@@ -1748,8 +1748,10 @@ func _ensure_manual_motion() -> void:
 	if _walk_direction == Vector2i.ZERO or _hero_motion_id >= 0 or \
 			_manual_motion_blocked or _motions_paused() or not dialogue.is_empty():
 		return
-	# Analog magnitude still selects walk/run; movement shares the four-way direction used by keys.
-	var direction := Vector2(_walk_direction)
+	# Facing remains four-way, but analog movement keeps its continuous direction.
+	var direction: Vector2 = Vector2(_walk_direction)
+	if _walk_stick.direction != Vector2.ZERO:
+		direction = _walk_stick.direction
 	var speed := WALK_SPEED * TILE
 	var action := FieldAction.Hero.WALK
 	if _manual_running():
