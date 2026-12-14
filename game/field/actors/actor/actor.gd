@@ -5,8 +5,8 @@ extends RigidBody2D
 ## only integer positions validated against the map's 16px footprint. Cardinal
 ## detours search offsets 1..31px; diagonal movement slides along a free component
 ## and uses the same local search when both requested components are blocked.
-## Direction changes discard
-## old detour momentum, while speed-only changes retain it.
+## Detours retain their side while the requested heading remains in the same
+## quadrant and dominant axis; an actual turn discards old detour momentum.
 ## Script walks bypass terrain, but still commit integer positions. The separate
 ## camera-pan instance uses its existing unconstrained physics-driven target motion.
 signal motion_position_changed(effect_id: int, position: Vector2)
@@ -112,9 +112,12 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 	var requested_direction: Vector2 = direction.normalized()
 	var direction_changed: bool = not _manual_velocity.normalized().is_equal_approx(
 		requested_direction)
+	var retain_detour: bool = _manual_detouring and \
+		_same_manual_heading(_manual_velocity, requested_direction)
 	var velocity: Vector2 = requested_direction * speed
 	_manual_velocity = velocity
-	if direction_changed:
+	var detour_changed: bool = direction_changed and _manual_detouring and not retain_detour
+	if direction_changed and not retain_detour:
 		_manual_detouring = false
 		_target_realign = false
 		_motion_velocity = Vector2.ZERO
@@ -124,11 +127,27 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 	if _uses_integer_motion():
 		_motion_tween.set_speed_scale(speed)
 	_motion_action = action
-	FieldActorState.begin_motion(_motion_actor, position, position + direction, action)
-	motion_pose_changed.emit(effect_id)
+	var pose: Dictionary = _motion_actor.duplicate()
+	FieldActorState.begin_motion(pose, position, position + direction, action)
+	var pose_changed: bool = pose.get("direction") != _motion_actor.get("direction") or \
+		pose.get("lastDirection") != _motion_actor.get("lastDirection") or \
+		pose.get("action") != _motion_actor.get("action")
+	if pose_changed:
+		_motion_actor["direction"] = pose["direction"]
+		_motion_actor["lastDirection"] = pose["lastDirection"]
+		_motion_actor["action"] = pose["action"]
+		_motion_actor.erase("animationEndMode")
+	if pose_changed or detour_changed:
+		motion_pose_changed.emit(effect_id)
 	if _motion_effect_id != effect_id:
 		return false
 	return true
+
+
+func _same_manual_heading(previous: Vector2, next: Vector2) -> bool:
+	if signf(previous.x) * signf(next.x) < 0.0 or signf(previous.y) * signf(next.y) < 0.0:
+		return false
+	return (absf(previous.x) >= absf(previous.y)) == (absf(next.x) >= absf(next.y))
 
 
 func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction: Vector2,
@@ -291,12 +310,14 @@ func _analog_detour_direction() -> Vector2i:
 		if side != Vector2i.ZERO and side.x * forward.x + side.y * forward.y == 0 \
 				and _integer_footprint_clear(Vector2i(position) + side):
 			return side
-	if not _integer_footprint_clear(Vector2i(position) + axes[0] + axes[1]) \
-			and _integer_footprint_clear(Vector2i(position) + axes[0]) \
-			and _integer_footprint_clear(Vector2i(position) + axes[1]):
-		return axes[0]
-	if _integer_footprint_clear(Vector2i(position) + forward) \
-			or _integer_footprint_clear(Vector2i(position) + axes[1]):
+	var primary_clear: bool = _integer_footprint_clear(Vector2i(position) + axes[0])
+	var secondary_clear: bool = _integer_footprint_clear(Vector2i(position) + axes[1])
+	if not _integer_footprint_clear(Vector2i(position) + axes[0] + axes[1]):
+		if primary_clear:
+			return axes[0]
+		if secondary_clear:
+			return axes[1]
+	if primary_clear or secondary_clear:
 		return Vector2i.ZERO
 	var choice: Dictionary = _integer_side_step(forward)
 	if not choice.is_empty() and _integer_footprint_clear(Vector2i(position) + choice.direction):
@@ -320,6 +341,7 @@ func _advance_integer_motion() -> void:
 	if travel.is_zero_approx():
 		return
 	var start: Vector2 = _virtual_position
+	var initial_position: Vector2 = position
 	var end := start + travel
 	var cursor := Vector2i(roundi(start.x), roundi(start.y))
 	var target := Vector2i(roundi(end.x), roundi(end.y))
@@ -430,6 +452,8 @@ func _advance_integer_motion() -> void:
 		if _motion_paused:
 			_virtual_position = position
 		return
+	if position == initial_position and (blocked_x or blocked_y):
+		_manual_stalled = true
 	if _motion_targeted and _manual_stalled:
 		_finish_blocked(_motion_effect_id)
 		return

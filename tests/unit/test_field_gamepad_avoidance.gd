@@ -367,6 +367,63 @@ func test_diagonal_stick_detours_against_its_blocked_component() -> void:
 	await get_tree().process_frame
 
 
+func test_shallow_stick_slides_along_wall_without_stalling() -> void:
+	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start: Vector2 = actor.position
+	_add_wall(field, start + Vector2(32.0, 0.0), Vector2(16.0, 1000.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.02)
+	var frames: Array[int] = []
+	var previous_y: float = actor.position.y
+	for frame: int in range(90):
+		var stick_y: float = 0.02
+		if frame % 2 == 0:
+			stick_y = 0.03
+		_push_stick(entry, JOY_AXIS_LEFT_Y, stick_y)
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+		assert_gte(actor.position.y, previous_y, "摇杆微调不能使绕障方向来回反转")
+		previous_y = actor.position.y
+		var displayed: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(displayed):
+			frames.append(displayed)
+	assert_lte(actor.position.x, start.x + 16.0, "滑行不能穿过墙")
+	assert_gt(actor.position.y, start.y + 24.0, "浅角持续输入应沿可通行方向推进")
+	assert_gt(frames.size(), 1, "持续绕障时步态应继续推进")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func test_stick_adjustments_keep_pose_until_state_changes() -> void:
+	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var changes: Array[int] = [0]
+	actor.motion_pose_changed.connect(func(_effect_id: int) -> void: changes[0] += 1)
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.1)
+	var initial_changes: int = changes[0]
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.2)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.3)
+	assert_eq(changes[0], initial_changes, "同朝向同动作的摇杆变化不应重新提交姿态")
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.9)
+	assert_gt(changes[0], initial_changes, "朝向或走跑状态变化应提交姿态")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	assert_eq(int(field._actor(0).action), FieldActorState.Action.IDLE, "松开摇杆应恢复待机")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+
+
 func test_turning_during_detour_drops_old_side_velocity_for_keys_and_stick() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
@@ -585,6 +642,17 @@ func test_stick_dead_end_can_reverse_with_dpad_and_release() -> void:
 		"持续摇杆输入应停在死胡同墙前；位置 %s，请求速度 %s，物理速度 %s，接触 %d" % [
 			actor.position, actor._manual_velocity, actor.linear_velocity,
 			actor.get_colliding_bodies().size()])
+	var blocked_frames: Array[int] = []
+	for frame: int in range(30):
+		var strength: float = -0.6
+		if frame % 2 == 0:
+			strength = -0.7
+		_push_stick(entry, JOY_AXIS_LEFT_X, strength)
+		await _advance(field)
+		var displayed: int = field._actors.snapshot()[0].body.frame
+		if not blocked_frames.has(displayed):
+			blocked_frames.append(displayed)
+	assert_gt(blocked_frames.size(), 1, "受阻持续输入时步态不能反复重置或停滞")
 	var blocked_position := actor.position
 	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
 	assert_eq(field._walk_stick.direction, Vector2.ZERO)
