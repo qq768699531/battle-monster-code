@@ -1,21 +1,13 @@
 class_name FieldActor
 extends RigidBody2D
 
-## Shared motion owner for manual input, ambient NPC movement and story targets.
-## The physics engine advances the body; an Area marks targeted arrival. Only the
-## arrival boundary calibrates the body to the requested endpoint. Continuous
-## input changes update an active body without freezing or restarting it. Contacts can
-## slide natively. Manual input and NPC wandering retry their
-## requested direction each physics update; when
-## blocked, offsets 1..31px assist local entrance alignment (up/down or left/right).
-## A side step uses only this update's budget, with no persistent goal or path search.
-## Actual forward velocity detects corner contacts missed by the inset probe.
-## Godot owns displacement, animation and rendering; there is no second clock.
-## Only the explicit story-walk action bypasses terrain; its original collision mask
-## is restored whenever that motion stops.
-## The body uses the original 16px footprint; solver contacts still differ from
-## the original integer rectangle checks. Ray CCD avoids spurious corner contacts
-## during the map 51 scripted walk.
+## Map movement consumes distance interpolated by a physics-mode Tween and commits
+## only integer positions validated against the map's 16px footprint. Cardinal
+## detours search offsets 1..31px; diagonal movement checks both intermediate
+## positions and slides along an unobstructed component. Direction changes discard
+## old detour momentum, while speed-only changes retain it.
+## Script walks bypass terrain, but still commit integer positions. The separate
+## camera-pan instance uses its existing unconstrained physics-driven target motion.
 signal motion_position_changed(effect_id: int, position: Vector2)
 signal motion_arrived(effect_id: int)
 signal motion_cancelled(effect_id: int)
@@ -27,13 +19,9 @@ const NPC_DEFAULT_SPEED := 80.0
 const ARRIVAL_LAYER := 4
 const TERRAIN_LAYER := 1
 const MANUAL_SIDE_SCAN := 32
-const TERRAIN_CLEARANCE := 1.0
-## Treat solver residuals below 1% of requested speed as stationary.
-const STOP_SPEED_RATIO_SQUARED := 0.0001
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 
 @onready var _interaction_area: Area2D = $InteractionArea
-@onready var _body_shape: CollisionShape2D = $CollisionShape2D
 @onready var _arrival_goal: Area2D = $ArrivalGoal
 @onready var _arrival_shape: CollisionShape2D = $ArrivalGoal/CollisionShape2D
 @onready var _redirect_goal: Area2D = $RedirectGoal
@@ -53,13 +41,19 @@ var _script_original_collision_mask := 0
 var _script_terrain_bypass_active := false
 var _motion_targeted := false
 var _motion_paused := false
+var _target_realign := false
 var _arrival_pending := false
-var _collision_pending := false
 var _redirected := false
 var _redirect_distance := INF
 var _committed_position := Vector2.ZERO
 var _interaction_ready := false
-var _manual_probe_shape: RectangleShape2D
+var _collision_map: BattleMap
+var _motion_tween: Tween
+var _travel_progress := 0.0
+var _travel_cycles := 0
+var _travel_extent := 0.0
+var _previous_distance := 0.0
+var _virtual_position := Vector2.ZERO
 var motion_position: Vector2:
 	set(value):
 		if position != value:
@@ -79,9 +73,11 @@ func configure(actor_id: int) -> void:
 		_default_speed = HERO_DEFAULT_SPEED
 	_arrival_shape.shape = _arrival_shape.shape.duplicate()
 	_redirect_shape.shape = _redirect_shape.shape.duplicate()
-	_manual_probe_shape = (_body_shape.shape as RectangleShape2D).duplicate() as RectangleShape2D
-	_manual_probe_shape.size -= Vector2.ONE * TERRAIN_CLEARANCE
 	_committed_position = position
+
+
+func set_collision_map(map: BattleMap) -> void:
+	_collision_map = map
 
 
 func start_motion(effect_id: int, actor: Dictionary, start: Vector2,
@@ -106,11 +102,26 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 			or not is_finite(speed) or speed <= 0.0:
 		push_error("连续演员移动更新的编号、方向或速度无效。")
 		return false
-	_commit_position(effect_id)
+	if _uses_integer_motion():
+		_advance_integer_motion()
+	else:
+		_commit_position(effect_id)
 	if _motion_effect_id != effect_id:
 		return false
-	var velocity: Vector2 = direction.normalized() * speed
+	var requested_direction: Vector2 = direction.normalized()
+	var direction_changed: bool = not _manual_velocity.normalized().is_equal_approx(
+		requested_direction)
+	var velocity: Vector2 = requested_direction * speed
 	_manual_velocity = velocity
+	if direction_changed:
+		_manual_detouring = false
+		_target_realign = false
+		_motion_velocity = Vector2.ZERO
+		linear_velocity = Vector2.ZERO
+		constant_force = Vector2.ZERO
+		_virtual_position = position
+	if _uses_integer_motion():
+		_motion_tween.set_speed_scale(speed)
 	_motion_action = action
 	FieldActorState.begin_motion(_motion_actor, position, position + direction, action)
 	motion_pose_changed.emit(effect_id)
@@ -129,6 +140,10 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 		return false
 	if speed == 0.0:
 		speed = _default_speed
+	var integer_motion: bool = _actor_id >= 0
+	if integer_motion and _collision_map == null:
+		push_error("地形移动未绑定地图通行规则。")
+		return false
 	_motion_effect_id = effect_id
 	_motion_actor = actor
 	_motion_action = action
@@ -139,10 +154,10 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 		_script_terrain_bypass_active = true
 	_motion_destination = destination
 	_arrival_pending = false
-	_collision_pending = false
 	_redirected = false
 	_redirect_distance = INF
 	_manual_detouring = false
+	_target_realign = false
 	if targeted and direction.is_zero_approx():
 		call_deferred("_finish_target", effect_id)
 		return true
@@ -151,6 +166,25 @@ func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction:
 	_manual_velocity = velocity
 	FieldActorState.begin_motion(actor, start, start + direction, action)
 	motion_pose_changed.emit(effect_id)
+	if _motion_effect_id != effect_id:
+		return true
+	if integer_motion:
+		var before_rounding := position
+		motion_position = Vector2(roundi(position.x), roundi(position.y))
+		if before_rounding != position:
+			motion_position_changed.emit(effect_id, position)
+			if _motion_effect_id != effect_id:
+				return true
+		if targeted:
+			_motion_destination = Vector2(roundi(destination.x), roundi(destination.y))
+			if _motion_destination == position:
+				call_deferred("_finish_target", effect_id)
+				return true
+			_motion_velocity = (_motion_destination - position).normalized() * speed
+			_manual_velocity = _motion_velocity
+		_start_integer_motion(speed)
+		freeze = true
+		return true
 	if targeted:
 		_place_arrival_goal(start, destination, velocity, _arrival_goal, _arrival_shape)
 	linear_velocity = velocity
@@ -172,17 +206,14 @@ func _place_arrival_goal(start: Vector2, destination: Vector2, velocity: Vector2
 	goal.collision_layer = ARRIVAL_LAYER
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if not _interaction_ready:
 		call_deferred("_mark_interaction_ready")
 	if _motion_effect_id == -1 or _motion_paused:
 		return
-	_manual_stalled = not _motion_targeted and \
-		not get_colliding_bodies().is_empty() and \
-		(position.is_equal_approx(_committed_position) or \
-		linear_velocity.length_squared() <= _motion_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED)
-	if not _motion_targeted or _motion_action == FieldActorState.Action.WANDER:
-		_update_manual_motion(delta)
+	if _uses_integer_motion():
+		_advance_integer_motion()
+		return
 	if not position.is_equal_approx(_committed_position):
 		_committed_position = position
 		motion_position_changed.emit(_motion_effect_id, position)
@@ -190,6 +221,199 @@ func _physics_process(delta: float) -> void:
 
 func _mark_interaction_ready() -> void:
 	_interaction_ready = true
+
+
+func _uses_integer_motion() -> bool:
+	return _actor_id >= 0
+
+
+func _start_integer_motion(speed: float) -> void:
+	_virtual_position = position
+	_travel_progress = 0.0
+	_travel_cycles = 0
+	_previous_distance = 0.0
+	_travel_extent = float(_collision_map.size_tiles.x + _collision_map.size_tiles.y) * BattleMap.TILE_SIZE
+	_motion_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_loops()
+	_motion_tween.set_speed_scale(speed)
+	_motion_tween.loop_finished.connect(_on_travel_cycle_finished)
+	_motion_tween.tween_property(self, "_travel_progress", _travel_extent, _travel_extent).from(0.0)
+	if _motion_paused:
+		_motion_tween.pause()
+
+
+func _on_travel_cycle_finished(_count: int) -> void:
+	_travel_cycles += 1
+	_travel_progress = 0.0
+
+
+func _commit_integer_step(point: Vector2i) -> bool:
+	if not _integer_footprint_clear(point):
+		return false
+	var effect_id := _motion_effect_id
+	motion_position = Vector2(point)
+	motion_position_changed.emit(effect_id, position)
+	if _motion_effect_id != effect_id:
+		return false
+	if _motion_targeted and position == _motion_destination:
+		_finish_target(effect_id)
+		return false
+	return true
+
+
+func _integer_footprint_clear(point: Vector2i) -> bool:
+	return (_motion_targeted and _motion_action == FieldActorState.Action.SCRIPT_WALK) or \
+		_collision_map.actor_footprint_clear(point)
+
+
+func _integer_side_step(forward: Vector2i) -> Dictionary:
+	var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN]
+	if forward.y != 0:
+		sides = [Vector2i.LEFT, Vector2i.RIGHT]
+	var center := Vector2i(position)
+	for distance: int in range(1, MANUAL_SIDE_SCAN):
+		for side: Vector2i in sides:
+			if _integer_footprint_clear(center + side * distance + forward):
+				return {"direction": side, "distance": distance}
+	return {}
+
+
+func _advance_integer_motion() -> void:
+	var distance := float(_travel_cycles) * _travel_extent + _travel_progress
+	var travel: Vector2 = _manual_velocity.normalized() * (distance - _previous_distance)
+	_previous_distance = distance
+	if travel.is_zero_approx():
+		return
+	var start: Vector2 = _virtual_position
+	var end := start + travel
+	var cursor := Vector2i(roundi(start.x), roundi(start.y))
+	var target := Vector2i(roundi(end.x), roundi(end.y))
+	var direction := Vector2i(signi(target.x - cursor.x), signi(target.y - cursor.y))
+	var reroute := false
+	var blocked_x := false
+	var blocked_y := false
+	var side := Vector2i.ZERO
+	var side_remaining := 0
+	var passed_target_axis := false
+	var old_velocity := _motion_velocity
+	# Subpixel travel does not finish an in-progress detour.
+	if cursor != target:
+		_manual_detouring = false
+	_manual_stalled = false
+	while cursor != target and _motion_effect_id != -1 and not _motion_paused:
+		var tx := INF
+		var ty := INF
+		if cursor.x != target.x:
+			tx = (float(cursor.x) + 0.5 * direction.x - start.x) / travel.x
+		if cursor.y != target.y:
+			ty = (float(cursor.y) + 0.5 * direction.y - start.y) / travel.y
+		var step := Vector2i.ZERO
+		if tx <= ty:
+			step.x = direction.x
+			cursor.x += direction.x
+		if ty <= tx:
+			step.y = direction.y
+			cursor.y += direction.y
+		if side != Vector2i.ZERO:
+			if not _commit_integer_step(Vector2i(position) + side):
+				break
+			side_remaining -= 1
+			if side_remaining == 0:
+				side = Vector2i.ZERO
+			continue
+		if _motion_targeted:
+			if step.x != 0 and step.x * (position.x - _motion_destination.x) >= 0.0:
+				step.x = 0
+				blocked_x = true
+				passed_target_axis = true
+				reroute = true
+			if step.y != 0 and step.y * (position.y - _motion_destination.y) >= 0.0:
+				step.y = 0
+				blocked_y = true
+				passed_target_axis = true
+				reroute = true
+			if step == Vector2i.ZERO:
+				continue
+		if step.x != 0 and step.y != 0:
+			var center := Vector2i(position)
+			var x_step := Vector2i(step.x, 0)
+			var y_step := Vector2i(0, step.y)
+			var x_clear := not blocked_x and _integer_footprint_clear(center + x_step)
+			var y_clear := not blocked_y and _integer_footprint_clear(center + y_step)
+			if x_clear and y_clear and _integer_footprint_clear(center + step):
+				_commit_integer_step(center + step)
+			elif x_clear:
+				blocked_y = true
+				reroute = true
+				_commit_integer_step(center + x_step)
+			elif y_clear:
+				blocked_x = true
+				reroute = true
+				_commit_integer_step(center + y_step)
+			else:
+				_manual_stalled = true
+				reroute = true
+				break
+		else:
+			if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
+				continue
+			if _commit_integer_step(Vector2i(position) + step):
+				_manual_detouring = false
+				continue
+			if _motion_effect_id == -1 or _motion_paused:
+				break
+			if not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y):
+				blocked_x = blocked_x or step.x != 0
+				blocked_y = blocked_y or step.y != 0
+				reroute = true
+				continue
+			# A blocked destination cannot be reached by alternating side routes.
+			if _motion_targeted and not _integer_footprint_clear(Vector2i(_motion_destination)):
+				_manual_stalled = true
+				break
+			var choice := _integer_side_step(step)
+			reroute = true
+			if choice.is_empty():
+				_manual_stalled = true
+				break
+			side = choice.direction
+			side_remaining = choice.distance
+			if not _commit_integer_step(Vector2i(position) + side):
+				_manual_stalled = true
+				break
+			side_remaining -= 1
+			_manual_detouring = true
+			_motion_velocity = Vector2(side) * _manual_velocity.length()
+			if side_remaining == 0:
+				side = Vector2i.ZERO
+	if _motion_effect_id == -1 or _motion_paused:
+		if _motion_paused:
+			_virtual_position = position
+		return
+	if _motion_targeted and _manual_stalled:
+		_finish_blocked(_motion_effect_id)
+		return
+	if reroute:
+		var remainder := Vector2.ZERO
+		if cursor == target:
+			remainder = end - Vector2(target)
+			if blocked_x:
+				remainder.x = 0.0
+			if blocked_y:
+				remainder.y = 0.0
+		_virtual_position = position + remainder
+	else:
+		_virtual_position = end
+	if _motion_targeted:
+		_target_realign = _target_realign or reroute
+		# Keep advancing toward the target axis after a detour; immediately
+		# aiming back at the target can trap the actor between nearby walls.
+		if _target_realign and not _manual_detouring and passed_target_axis:
+			_manual_velocity = (_motion_destination - position).normalized() * _manual_velocity.length()
+			_target_realign = false
+	if not _manual_detouring:
+		_motion_velocity = _manual_velocity
+	if not old_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
+		motion_pose_changed.emit(_motion_effect_id)
 
 
 func _on_arrival_area_entered(area: Area2D) -> void:
@@ -201,87 +425,6 @@ func _on_arrival_area_entered(area: Area2D) -> void:
 		return
 	_arrival_pending = true
 	call_deferred("_finish_target", _motion_effect_id)
-
-
-func _on_terrain_shape_entered(_rid: RID, _body: Node, _body_shape: int,
-		_local_shape: int) -> void:
-	if _motion_effect_id == -1 or _motion_paused:
-		return
-	if not _motion_targeted or _motion_action == FieldActorState.Action.WANDER:
-		return
-	if not is_zero_approx(_motion_velocity.x) and not is_zero_approx(_motion_velocity.y) \
-			and linear_velocity.length() > 0.1:
-		return
-	_collision_pending = true
-	call_deferred("_finish_blocked", _motion_effect_id)
-
-
-func _update_manual_motion(delta: float) -> void:
-	var previous_velocity: Vector2 = _motion_velocity
-	var forward_stalled: bool = not _manual_detouring and \
-		previous_velocity.normalized().is_equal_approx(_manual_velocity.normalized()) and \
-		_manual_forward_stalled()
-	_manual_detouring = false
-	_motion_velocity = _manual_velocity
-	if forward_stalled or not _manual_forward_clear(_manual_velocity.normalized()):
-		_choose_manual_side_step(delta)
-	if _motion_targeted and forward_stalled and not _manual_detouring:
-		_finish_blocked(_motion_effect_id)
-		return
-	linear_velocity = _motion_velocity
-	constant_force = _motion_velocity * mass * linear_damp
-	if not previous_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
-		motion_pose_changed.emit(_motion_effect_id)
-
-
-func _manual_forward_stalled() -> bool:
-	if get_colliding_bodies().is_empty():
-		return false
-	var forward_speed: float = linear_velocity.dot(_manual_velocity.normalized())
-	return forward_speed <= 0.0 or \
-		forward_speed * forward_speed <= _manual_velocity.length_squared() * STOP_SPEED_RATIO_SQUARED
-
-
-func _choose_manual_side_step(delta: float) -> void:
-	var forward: Vector2 = _manual_velocity.normalized()
-	var sides: Array[Vector2] = [Vector2.UP, Vector2.DOWN]
-	if absf(forward.x) < absf(forward.y):
-		sides = [Vector2.LEFT, Vector2.RIGHT]
-	for distance: int in range(1, MANUAL_SIDE_SCAN):
-		for side: Vector2 in sides:
-			if _manual_detour_clear(side, float(distance), forward):
-				_manual_detouring = true
-				_motion_velocity = side * minf(_manual_velocity.length(), float(distance) / delta)
-				return
-
-
-func _manual_forward_clear(forward: Vector2) -> bool:
-	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
-	query.shape = _manual_probe_shape
-	query.transform = _body_shape.global_transform
-	query.collision_mask = TERRAIN_LAYER
-	query.exclude = [get_rid()]
-	query.motion = global_transform.basis_xform(forward)
-	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	return space.cast_motion(query)[0] >= 1.0
-
-
-func _manual_detour_clear(side: Vector2, distance: float, forward: Vector2) -> bool:
-	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
-	query.shape = _manual_probe_shape
-	query.transform = _body_shape.global_transform
-	query.collision_mask = TERRAIN_LAYER
-	query.exclude = [get_rid()]
-	query.motion = global_transform.basis_xform(side * distance)
-	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	if space.cast_motion(query)[0] < 1.0:
-		return false
-	query.transform.origin += query.motion
-	query.motion = Vector2.ZERO
-	if not space.intersect_shape(query, 1).is_empty():
-		return false
-	query.motion = global_transform.basis_xform(forward)
-	return space.cast_motion(query)[0] >= 1.0
 
 
 ## Sideways movement changes the displayed pose, not the requested facing.
@@ -303,7 +446,7 @@ func manual_pushing_terrain() -> bool:
 
 
 func _finish_target(effect_id: int) -> void:
-	if _motion_effect_id != effect_id or _motion_paused or _collision_pending:
+	if _motion_effect_id != effect_id or _motion_paused:
 		return
 	var arrival_tolerance := _manual_velocity.length() / float(Engine.physics_ticks_per_second) + 0.1
 	if position.distance_to(_motion_destination) > arrival_tolerance:
@@ -361,6 +504,9 @@ func _stop_motion() -> void:
 		_script_original_collision_mask = 0
 		_script_terrain_bypass_active = false
 	freeze = true
+	if _motion_tween != null:
+		_motion_tween.kill()
+		_motion_tween = null
 	_motion_actor = {}
 	constant_force = Vector2.ZERO
 	linear_velocity = Vector2.ZERO
@@ -368,7 +514,6 @@ func _stop_motion() -> void:
 	_arrival_goal.collision_layer = 0
 	_redirect_goal.collision_layer = 0
 	_arrival_pending = false
-	_collision_pending = false
 	_manual_detouring = false
 	_manual_stalled = false
 
@@ -397,6 +542,15 @@ func set_motion_paused(paused: bool) -> void:
 		return
 	_motion_paused = paused
 	if not has_active_motion():
+		return
+	if _uses_integer_motion():
+		if _motion_tween != null:
+			if paused:
+				_motion_tween.pause()
+			else:
+				_motion_tween.play()
+		elif not paused and _motion_targeted and position == _motion_destination:
+			call_deferred("_finish_target", _motion_effect_id)
 		return
 	freeze = paused
 	if not paused:
