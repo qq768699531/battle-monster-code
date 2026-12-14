@@ -98,11 +98,12 @@ vec4 aligned_texture(sampler2D image, vec2 uv, vec2 pixel_size, vec2 fragment_po
 	vec2 screen_delta = vec2(layer_dy.y * delta.x - layer_dy.x * delta.y,
 		-layer_dx.y * delta.x + layer_dx.x * delta.y) / determinant;
 	vec2 target_uv = uv + dFdx(uv) * screen_delta.x + dFdy(uv) * screen_delta.y;
-	// Derivatives must be evaluated before the per-fragment clip.
-	if (any(lessThan(layer_pixel, clip_bounds.xy)) ||
-			any(greaterThanEqual(layer_pixel, clip_bounds.xy + clip_bounds.zw))) {
-		discard;
-	}
+	// Transparent coverage preserves every blend mode without discard in the sampling helper:
+	// ANGLE's D3D11 pixel-program specialization can fail and lose the WebGL context with discard.
+	float coverage = float(all(greaterThanEqual(layer_pixel, clip_bounds.xy)) &&
+		all(lessThan(layer_pixel, clip_bounds.xy + clip_bounds.zw)));
 	vec2 texel = (floor(target_uv / pixel_size) + vec2(0.5)) * pixel_size;
-	return vertex_color * texture(image, texel);
+	vec4 source = vertex_color * texture(image, texel);
+	source.a *= coverage;
+	return source;
 }
