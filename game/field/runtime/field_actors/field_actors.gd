@@ -52,6 +52,7 @@ const NEXT_REMOVE := -3
 
 
 var _catalog: Object
+var _collision_map: BattleMap
 var _actors: Dictionary = {}
 var _map_objects: Array[Dictionary] = []
 var _next_map_object_index: int = 0
@@ -80,6 +81,13 @@ signal motion_blocked(actor_id: int, effect_id: int)
 func configure(catalog: Object) -> void:
 	clear()
 	_catalog = catalog
+
+
+func set_collision_map(map: BattleMap) -> void:
+	_collision_map = map
+	for view: Dictionary in _actors.values():
+		var group: FieldActor = view["group"]
+		group.set_collision_map(map)
 
 
 ## 按 MIF 的 map_objects 建立动态绘制体（树冠、石柱、建筑、公共装饰等）。
@@ -617,6 +625,7 @@ func _actor_view(id: int) -> Dictionary:
 	group.name = "Actor_%d" % id
 	add_child(group)
 	group.configure(id)
+	group.set_collision_map(_collision_map)
 	var body: Node2D = group.get_node("Body")
 	var emotion: Node2D = group.get_node("Emotion")
 	if id >= 1000:
@@ -849,6 +858,15 @@ func cancel_motion(actor_id: int, effect_id: int, commit_position: bool = true) 
 func set_motions_paused(paused: bool) -> void:
 	for view: Dictionary in _actors.values():
 		var group: FieldActor = view["group"]
+		group.set_motion_paused(paused)
+
+
+func set_actor_motion_paused(actor_id: int, effect_id: int, paused: bool) -> void:
+	var view: Dictionary = _actors.get(actor_id, {})
+	if view.is_empty():
+		return
+	var group: FieldActor = view["group"]
+	if group.active_motion_id() == effect_id:
 		group.set_motion_paused(paused)
 
 

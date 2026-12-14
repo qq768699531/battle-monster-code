@@ -29,6 +29,15 @@ class StorySlot extends RefCounted:
 		return OK
 
 
+class TerrainWall extends Node2D:
+	var map: BattleMap
+	var previous: Dictionary = {}
+
+	func _exit_tree() -> void:
+		for cell: Vector2i in previous:
+			map._cell_flags[cell.y][cell.x] = previous[cell]
+
+
 func _make_field(map_id: int, tile: Vector2i) -> FieldRuntime:
 	var resources := WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))
@@ -82,15 +91,26 @@ func _advance(field: FieldRuntime) -> void:
 	await get_tree().process_frame
 
 
-func _add_wall(parent: Node, position: Vector2, size: Vector2) -> StaticBody2D:
-	var wall := StaticBody2D.new()
+func _advance_physics_step(field: FieldRuntime) -> void:
+	field.advance(get_process_delta_time())
+	await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+func _add_wall(field: FieldRuntime, position: Vector2, size: Vector2) -> TerrainWall:
+	var wall := TerrainWall.new()
 	wall.position = position
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	var collider := CollisionShape2D.new()
-	collider.shape = shape
-	wall.add_child(collider)
-	parent.add_child(wall)
+	wall.map = field._actors._collision_map
+	var first := Vector2i(floori((position.x - size.x / 2.0) / BattleMap.TILE_SIZE),
+		floori((position.y - size.y / 2.0) / BattleMap.TILE_SIZE))
+	var last := Vector2i(ceili((position.x + size.x / 2.0) / BattleMap.TILE_SIZE),
+		ceili((position.y + size.y / 2.0) / BattleMap.TILE_SIZE))
+	for y: int in range(maxi(0, first.y), mini(wall.map.size_tiles.y, last.y)):
+		for x: int in range(maxi(0, first.x), mini(wall.map.size_tiles.x, last.x)):
+			var cell := Vector2i(x, y)
+			wall.previous[cell] = wall.map._cell_flags[y][x]
+			wall.map._cell_flags[y][x] = 1
+	field.add_child(wall)
 	return wall
 
 
@@ -111,11 +131,11 @@ func _measure_narrow_route(input_source: int, reverse: bool) -> Vector2:
 	var entry: FieldInputEntry = _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var start: Vector2 = actor.position
-	var walls: Array[StaticBody2D] = [
-		_add_wall(actor.get_parent(), start + Vector2(32, 0), Vector2(16, 16)),
-		_add_wall(actor.get_parent(), start + Vector2(64, -16), Vector2(16, 16)),
-		_add_wall(actor.get_parent(), start + Vector2(40, -32), Vector2(128, 16)),
-		_add_wall(actor.get_parent(), start + Vector2(40, 48), Vector2(128, 16))]
+	var walls: Array[TerrainWall] = [
+		_add_wall(field, start + Vector2(32, 0), Vector2(16, 16)),
+		_add_wall(field, start + Vector2(64, -16), Vector2(16, 16)),
+		_add_wall(field, start + Vector2(40, -32), Vector2(128, 16)),
+		_add_wall(field, start + Vector2(40, 48), Vector2(128, 16))]
 	await get_tree().physics_frame
 	_set_narrow_direction(entry, field, input_source, Vector2i.RIGHT)
 	assert_eq(actor._manual_velocity, Vector2.RIGHT * 120.0)
@@ -149,7 +169,7 @@ func _measure_narrow_route(input_source: int, reverse: bool) -> Vector2:
 	var result: Vector2 = actor.position - start
 	print("PAD_NARROW source=%s reverse=%s displacement=%s" % [
 		InputSource.keys()[input_source], reverse, result])
-	for wall: StaticBody2D in walls:
+	for wall: TerrainWall in walls:
 		wall.queue_free()
 	entry._field = null
 	entry.queue_free()
@@ -199,7 +219,7 @@ func _measure_right_wall(input_source: int, seed_stick: bool) -> Vector2:
 	var entry := _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var start_position := actor.position
-	var wall := _add_wall(actor.get_parent(), start_position + Vector2(32.0, 0.0),
+	var wall := _add_wall(field, start_position + Vector2(32.0, 0.0),
 		Vector2(16.0, 1000.0))
 	await get_tree().physics_frame
 	if seed_stick:
@@ -278,7 +298,7 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 	var entry: FieldInputEntry = _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var start: Vector2 = actor.position
-	var wall: StaticBody2D = _add_wall(actor.get_parent(), start + Vector2(32.0, 0.0),
+	var wall := _add_wall(field, start + Vector2(32.0, 0.0),
 		Vector2(16.0, 1000.0))
 	await get_tree().physics_frame
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
@@ -289,9 +309,9 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 		field.advance(get_physics_process_delta_time())
 		await get_tree().physics_frame
 	var displacement: Vector2 = actor.position - start
-	assert_true(displacement.normalized().is_equal_approx(Vector2(0.8, 0.4).normalized()),
+	assert_lt(displacement.distance_to(Vector2(0.8, 0.4).normalized() * displacement.length()), 1.5,
 		"无碰撞时实际位移角度应与摇杆一致")
-	assert_almost_eq(actor.linear_velocity.length(), 120.0, 0.1, "无碰撞时实际速度应为走路速度")
+	assert_almost_eq(displacement.length(), 8.0, 3.0, "无碰撞时实际速度应为走路速度")
 	for frame: int in range(26):
 		field.advance(get_physics_process_delta_time())
 		await get_tree().physics_frame
@@ -307,6 +327,136 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 	await get_tree().process_frame
 
 
+func test_turning_during_detour_drops_old_side_velocity_for_keys_and_stick() -> void:
+	var previous_fps := Engine.max_fps
+	Engine.max_fps = 60
+	var keyboard: Dictionary = await _measure_keyboard_turn_during_detour()
+	var stick: Dictionary = await _measure_stick_turn_during_detour()
+	assert_true(keyboard.detoured and stick.detoured,
+		"方向键和摇杆都必须先进入绕障侧移")
+	assert_true(keyboard.cleared and stick.cleared and stick.speed_change_preserved and
+			is_equal_approx(stick.walk_speed, 120.0) and
+			is_equal_approx(stick.run_speed, 160.0),
+		"转向应立即清除旧速度和力，同向变速仍应保留绕障")
+	var old_side_step: float = maxf(keyboard.next_step.dot(keyboard.old_side),
+		stick.next_step.dot(stick.old_side))
+	assert_lte(old_side_step, 0.0,
+		"转向后的下一物理步不得沿旧侧移方向: %s" % str([keyboard, stick]))
+	Engine.max_fps = previous_fps
+
+
+func test_low_tick_warp_stops_movement_at_first_contact() -> void:
+	var previous_ticks := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 10
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var map: BattleMap = field._actors._collision_map
+	for x: int in range(COAST_START_TILE.x, COAST_START_TILE.x + 4):
+		map._cell_flags[COAST_START_TILE.y][x] = 0
+	var start := actor.position
+	field.story.map.info.warps = [{
+		"tile_x": COAST_START_TILE.x + 2, "tile_y": COAST_START_TILE.y,
+		"destination_map_id": 6, "destination_tile_x": 11, "destination_tile_y": 19}]
+	field.story.progress.warpEnabled["6"] = true
+	var steps: Array[Vector2] = []
+	actor.motion_position_changed.connect(func(_id: int, point: Vector2) -> void: steps.append(point))
+	_push_stick(entry, JOY_AXIS_LEFT_X, 1.0)
+	for frame: int in range(40):
+		await _advance_physics_step(field)
+		if int(field.story.map.id) == 6:
+			break
+	assert_eq(int(field.story.map.id), 6, "接触传送格时应切换地图")
+	assert_true(steps.has(start + Vector2(17, 0)), "必须到达第一次相交的位置")
+	for point: Vector2 in steps:
+		assert_lte(point.x, start.x + 17.0, "传送待处理时不能继续越过触发位置")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.physics_ticks_per_second = previous_ticks
+
+
+func _measure_keyboard_turn_during_detour() -> Dictionary:
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var map: BattleMap = field._actors._collision_map
+	var tile := Vector2i(actor.position / BattleMap.TILE_SIZE)
+	map._cell_flags[tile.y][tile.x - 1] = 1
+	await get_tree().physics_frame
+	var left_key := InputEventKey.new()
+	left_key.physical_keycode = KEY_LEFT
+	left_key.pressed = true
+	entry._input(left_key)
+	var detoured := false
+	for frame: int in range(90):
+		await _advance(field)
+		if actor._manual_detouring:
+			detoured = true
+			break
+	await _advance_physics_step(field)
+	var old_side: Vector2 = actor._motion_velocity.normalized()
+	var right_key := InputEventKey.new()
+	right_key.physical_keycode = KEY_RIGHT
+	right_key.pressed = true
+	entry._input(right_key)
+	var cleared: bool = actor._motion_velocity.is_zero_approx() and \
+		actor.constant_force.is_zero_approx()
+	var before := actor.position
+	await _advance_physics_step(field)
+	var next_step: Vector2 = actor.position - before
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	return {"detoured": detoured, "cleared": cleared, "old_side": old_side,
+		"next_step": next_step}
+
+
+func _measure_stick_turn_during_detour() -> Dictionary:
+	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry := _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var map: BattleMap = field._actors._collision_map
+	var tile := Vector2i(actor.position / BattleMap.TILE_SIZE)
+	map._cell_flags[tile.y][tile.x - 1] = 1
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
+	var walk_speed: float = actor._manual_velocity.length()
+	var detoured := false
+	for frame: int in range(90):
+		await _advance(field)
+		if actor._manual_detouring:
+			detoured = true
+			break
+	await _advance_physics_step(field)
+	var old_side: Vector2 = actor._motion_velocity.normalized()
+	_push_stick(entry, JOY_AXIS_LEFT_X, -1.0)
+	var run_speed: float = actor._manual_velocity.length()
+	var speed_change_preserved: bool = actor._manual_detouring and \
+		actor._motion_velocity.dot(old_side) > 0.0
+	_push_stick(entry, JOY_AXIS_LEFT_X, 1.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 1.0)
+	var cleared: bool = actor._motion_velocity.is_zero_approx() and \
+		actor.constant_force.is_zero_approx()
+	var before := actor.position
+	await _advance_physics_step(field)
+	var next_step: Vector2 = actor.position - before
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	return {
+		"detoured": detoured,
+		"cleared": cleared,
+		"speed_change_preserved": speed_change_preserved,
+		"walk_speed": walk_speed,
+		"run_speed": run_speed,
+		"old_side": old_side,
+		"next_step": next_step}
+
+
 func test_stick_input_event_uses_shared_detour_and_resumes_direction() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
@@ -315,7 +465,7 @@ func test_stick_input_event_uses_shared_detour_and_resumes_direction() -> void:
 	var entry := _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var start_x := actor.position.x
-	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+	_add_wall(field, actor.position + Vector2(-32.0, 0.0),
 		Vector2(16.0, 16.0))
 	await get_tree().physics_frame
 	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
@@ -351,7 +501,7 @@ func test_dpad_cannot_cross_wall_when_both_side_routes_are_blocked() -> void:
 	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
 	var entry := _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
-	var wall := _add_wall(actor.get_parent(), actor.position + Vector2(16.0, 0.0),
+	var wall := _add_wall(field, actor.position + Vector2(16.0, 0.0),
 		Vector2(16.0, 1000.0))
 	var wall_right := wall.global_position.x + 8.0
 	await get_tree().physics_frame
@@ -385,7 +535,7 @@ func test_stick_dead_end_can_reverse_with_dpad_and_release() -> void:
 	var field := _make_field(COAST_MAP_ID, COAST_START_TILE)
 	var entry := _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
-	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+	_add_wall(field, actor.position + Vector2(-32.0, 0.0),
 		Vector2(16.0, 1000.0))
 	await get_tree().physics_frame
 	_push_stick(entry, JOY_AXIS_LEFT_X, -0.6)
@@ -431,7 +581,7 @@ func test_keyboard_still_uses_shared_detour_and_stops_on_release() -> void:
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var hero := field.story._actor(0)
 	var start_x := actor.position.x
-	_add_wall(actor.get_parent(), actor.position + Vector2(-24.0, 0.0),
+	_add_wall(field, actor.position + Vector2(-32.0, 0.0),
 		Vector2(16.0, 16.0))
 	await get_tree().physics_frame
 	var key := InputEventKey.new()

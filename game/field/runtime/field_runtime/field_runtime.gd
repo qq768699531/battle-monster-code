@@ -64,7 +64,7 @@ const StoryPerformanceHost = preload("res://game/field/runtime/story_performance
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
-## 地图坐标单位；地形碰撞由地图的原生碰撞图层提供。
+## 地图坐标单位；角色通行由地图整数规则判定。
 const TILE := 16.0
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
@@ -856,6 +856,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 		return false
 	if not _map_view.set_move_rects(story.move_rects()):
 		return false
+	_actors.set_collision_map(_map_view.collision_rules())
 	if not _actors.set_map_objects(effect.map.info, story.event_map_objects(),
 			_map_object_state(int(effect.map.get("id", -1)))):
 		push_error("地图物件绘制失败，请查看资源错误。")
@@ -1387,7 +1388,9 @@ func _update_local_actor_motion(actor_id: int, effect_id: int, motion: Dictionar
 		if String(motion.get("kind", "")) == "manual":
 			_actors.advance_hero_motion(previous.distance_to(current))
 			_camera.focus = _point(actor)
-			_follow_walk_tile(actor, effect_id)
+			if _follow_walk_tile(actor, effect_id):
+				motion["warp_wait"] = true
+				_actors.set_actor_motion_paused(actor_id, effect_id, true)
 	_actors.update_position(actor)
 	if actor_id == 0:
 		_position_camera()
@@ -3410,12 +3413,12 @@ func _gather_map_item(kind: int) -> bool:
 
 
 ## 跨格时同步剧情坐标；进入最近传送格时延迟检查，受阻传送不打断移动。
-func _follow_walk_tile(hero: Dictionary, effect_id: int) -> void:
+func _follow_walk_tile(hero: Dictionary, effect_id: int) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
 	if tile != _walk_tile:
 		_walk_tile = tile
 		if not story.after_walk_step({"x": tile.x, "y": tile.y}):
-			return
+			return false
 	var hero_position := Vector2(float(hero.x), float(hero.y)) * TILE
 	var hero_rect := Rect2(hero_position, Vector2(TILE, TILE))
 	var nearest: Dictionary = {}
@@ -3430,12 +3433,13 @@ func _follow_walk_tile(hero: Dictionary, effect_id: int) -> void:
 			nearest_distance = distance
 	if nearest.is_empty():
 		_walk_warp_contact = NO_WARP_CONTACT
-		return
+		return false
 	var contact: Vector3i = Vector3i(int(story.map.id), int(nearest.tile_x), int(nearest.tile_y))
 	if _walk_warp_contact == contact:
-		return
+		return false
 	_walk_warp_contact = contact
 	call_deferred("_complete_walk_warp", nearest.duplicate(true), effect_id, contact.x)
+	return true
 
 
 func _complete_walk_warp(warp: Dictionary, effect_id: int, source_map: int) -> void:
@@ -3447,6 +3451,8 @@ func _complete_walk_warp(warp: Dictionary, effect_id: int, source_map: int) -> v
 		return
 	if _enter_warp(warp):
 		_cancel_field_motion(effect_id)
+	elif motion.erase("warp_wait"):
+		_actors.set_actor_motion_paused(0, effect_id, _motions_paused())
 
 
 

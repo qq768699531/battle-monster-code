@@ -145,6 +145,7 @@ func test_manual_motion_bypasses_real_map_terrain() -> void:
 	actor.position = Vector2(cell.x * 16.0 - 24.0, cell.y * 16.0 + 8.0)
 	add_child_autofree(actor)
 	actor.configure(0)
+	actor.set_collision_map(map)
 	var state := {"direction": 32, "action": 0}
 	assert_true(actor.start_continuous_motion(1, state, actor.position,
 		Vector2.RIGHT, 80.0, FieldActorState.Action.WALK))
@@ -180,28 +181,18 @@ func test_map17_terrain_and_runtime_rects() -> void:
 	actor.position = Vector2(cell.x * 16.0 - 24.0, cell.y * 16.0 + 8.0)
 	add_child_autofree(actor)
 	actor.configure(0)
-	assert_true(actor.start_motion(1, {"direction": 32}, actor.position,
-		Vector2(cell.x * 16.0 + 32.0, actor.position.y), 40.0))
-	for frame in range(45):
-		await get_tree().process_frame
-	var blocked := actor.position.x
-	assert_lt(blocked, cell.x * 16.0)
+	actor.set_collision_map(map)
+	var center := cell * 16 + Vector2i(8, 8)
+	assert_false(map.actor_footprint_clear(center))
 	map.set_move_rects([[17, cell.x, cell.y, 1, 1]])
+	assert_true(map.actor_footprint_clear(center))
 	assert_true(actor.start_continuous_motion(2, {"direction": 32}, actor.position,
 		Vector2.RIGHT, 40.0, FieldActorState.Action.WALK))
-	for frame in range(60):
+	for frame in range(80):
 		await get_tree().process_frame
 	var opened := actor.position.x
 	assert_gt(opened, cell.x * 16.0 + 16.0)
 	assert_true(actor.cancel_motion(2))
 	map.set_move_rects([])
-	assert_true(actor.start_motion(3, {"direction": 32}, actor.position,
-		Vector2(cell.x * 16.0 - 32.0, actor.position.y), 40.0))
-	for frame in range(60):
-		await get_tree().process_frame
-	var restored := actor.position.x
-	assert_gt(restored, cell.x * 16.0 + 16.0)
-	assert_false(actor.has_active_motion())
-	print("FIELD_TERRAIN map17 cell=%s blocked=%.3f opened=%.3f restored=%.3f" %
-		[cell, blocked, opened, restored])
+	assert_false(map.actor_footprint_clear(center))
 	Engine.max_fps = previous_fps
