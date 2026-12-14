@@ -257,6 +257,7 @@ var _world_filter: ShaderMaterial
 var _world_view: TextureRect
 var _world_filter_mode: int = 0
 var _heat_haze_enabled: bool = false
+@onready var _heat_haze_animation: AnimationPlayer = $HeatHazeAnimation
 var _map_effect: Node2D
 var _narration_view: Control
 ## 一级（状态 15，`Game_Character_Select`）与二级（状态 16，与图鉴同一张 `Game_Book_Monster`）。
@@ -956,10 +957,15 @@ func _apply_map_filter(effect: Dictionary) -> void:
 
 
 ## 原版按地图组 1 与默认值为 2 的效果设置启用；未接入的设置不映射到无关的显示设置。
+## 场景动画以 2.5 秒循环驱动相位，较原版 3.2 秒稍快；不另设脚本时钟。
 func _set_heat_haze(enabled: bool) -> void:
 	_heat_haze_enabled = enabled
 	_world_filter.set_shader_parameter("heat_haze", enabled)
 	_update_world_material()
+	if enabled:
+		_heat_haze_animation.play("heat_haze")
+	else:
+		_heat_haze_animation.stop()
 
 
 func _update_world_material() -> void:

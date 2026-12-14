@@ -45,3 +45,27 @@ func test_haze_only_applies_to_world_view() -> void:
 	assert_null(field._hero_summary.material, "角色状态界面不参与扭曲")
 	assert_null(field._minimap.material, "小地图不参与扭曲")
 	assert_gt(field._hero_summary.z_index, field._world_view.z_index)
+
+
+func test_haze_animation_uses_scene_clock_and_is_instance_local() -> void:
+	var field: FieldRuntime = FieldScene.instantiate() as FieldRuntime
+	var other: FieldRuntime = FieldScene.instantiate() as FieldRuntime
+	add_child_autofree(field)
+	add_child_autofree(other)
+	field._set_heat_haze(true)
+	field._heat_haze_animation.advance(0.625)
+	assert_almost_eq(float(field._world_filter.get_shader_parameter("heat_phase")), 0.25, 0.001)
+	assert_almost_eq(float(other._world_filter.get_shader_parameter("heat_phase")), 0.0, 0.001)
+	field._set_heat_haze(true)
+	assert_true(field._heat_haze_animation.is_playing())
+	field._heat_haze_animation.advance(0.125)
+	assert_almost_eq(float(field._world_filter.get_shader_parameter("heat_phase")), 0.3, 0.001)
+	field._heat_haze_animation.advance(2.5)
+	assert_almost_eq(float(field._world_filter.get_shader_parameter("heat_phase")), 0.3, 0.001)
+	field._apply_map_filter({"mode": 1})
+	field._set_heat_haze(false)
+	assert_false(field._heat_haze_animation.is_playing())
+	assert_eq(field._world_filter.get_shader_parameter("mode"), 1)
+	field._set_heat_haze(true)
+	field._heat_haze_animation.advance(0.625)
+	assert_almost_eq(float(field._world_filter.get_shader_parameter("heat_phase")), 0.25, 0.001)

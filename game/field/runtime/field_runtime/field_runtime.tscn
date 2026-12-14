@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=26 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [ext_resource type="Script" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
@@ -31,13 +31,39 @@ viewport_path = NodePath("WorldViewport")
 resource_local_to_scene = true
 shader = ExtResource("10")
 shader_parameter/mode = 0
+shader_parameter/heat_phase = 0.0
 shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
+
+[sub_resource type="Animation" id="Animation_heat_haze"]
+resource_name = "heat_haze"
+length = 2.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("WorldView:material:shader_parameter/heat_phase")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 2.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_heat_haze"]
+_data = {
+&"heat_haze": SubResource("Animation_heat_haze")
+}
 
 [sub_resource type="World2D" id="StoryCameraWorld"]
 resource_local_to_scene = true
 
 [node name="FieldRuntime" type="Node2D"]
 script = ExtResource("1")
+
+[node name="HeatHazeAnimation" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_heat_haze")
 
 [node name="WorldViewport" type="SubViewport" parent="."]
 disable_3d = true
