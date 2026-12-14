@@ -258,6 +258,20 @@ func test_native_blends_and_atlas_flips() -> void:
 				0, "原生混合和图集翻转必须保持一致: %d %d" % [index, offset_index])
 
 
+func test_expanded_coverage_preserves_native_blend_backgrounds() -> void:
+	var screens: Array[SubViewport] = []
+	for index: int in BLEND_SHADERS.size():
+		screens.append(_blended_screen(index, 1.0, false, 0.0))
+		screens.append(_blended_screen(index, 1.0, true, 0.0))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for index: int in BLEND_SHADERS.size():
+		var reference: Image = screens[index * 2].get_texture().get_image()
+		var actual: Image = screens[index * 2 + 1].get_texture().get_image()
+		assert_eq(actual.get_data(), reference.get_data(),
+			"透明覆盖不得改变原生混合模式 %d 的背景或像素" % BLEND_MODES[index])
+
+
 func _blended_screen(index: int, factor: float, aligned: bool, offset: float) -> SubViewport:
 	var screen: SubViewport = _screen("mon2/m_b_017_1", factor, aligned, false, Vector2(offset, offset))
 	var actor: Node2D = screen.get_child(0)
