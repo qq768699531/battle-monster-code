@@ -3755,6 +3755,7 @@ func _open_menu() -> void:
 		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
 		menu_view.save_requested.connect(_menu_save_requested)
 		menu_view.item_applied.connect(_menu_item_applied)
+		menu_view.progress_changed.connect(_menu_progress_changed)
 		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
@@ -3770,6 +3771,10 @@ func _open_menu() -> void:
 		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
 	note = ""
 	_refresh()
+
+
+func _menu_progress_changed(_progress: Dictionary) -> void:
+	story.item_inventory().update_full()
 
 
 func _menu_title_requested() -> void:
