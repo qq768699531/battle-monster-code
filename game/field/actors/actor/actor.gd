@@ -3,8 +3,9 @@ extends RigidBody2D
 
 ## Map movement consumes distance interpolated by a physics-mode Tween and commits
 ## only integer positions validated against the map's 16px footprint. Cardinal
-## detours search offsets 1..31px; diagonal movement checks both intermediate
-## positions and slides along an unobstructed component. Direction changes discard
+## detours search offsets 1..31px; diagonal movement slides along a free component
+## and uses the same local search when both requested components are blocked.
+## Direction changes discard
 ## old detour momentum, while speed-only changes retain it.
 ## Script walks bypass terrain, but still commit integer positions. The separate
 ## camera-pan instance uses its existing unconstrained physics-driven target motion.
@@ -277,9 +278,44 @@ func _integer_side_step(forward: Vector2i) -> Dictionary:
 	return {}
 
 
+func _analog_detour_direction() -> Vector2i:
+	if _motion_targeted or is_zero_approx(_manual_velocity.x) or is_zero_approx(_manual_velocity.y):
+		return Vector2i.ZERO
+	var axes: Array[Vector2i] = [
+		Vector2i(signi(_manual_velocity.x), 0), Vector2i(0, signi(_manual_velocity.y))]
+	if absf(_manual_velocity.y) > absf(_manual_velocity.x):
+		axes.reverse()
+	var forward: Vector2i = axes[0]
+	if not _integer_footprint_clear(Vector2i(position) + forward) and _manual_detouring:
+		var side := Vector2i(signi(_motion_velocity.x), signi(_motion_velocity.y))
+		if side != Vector2i.ZERO and side.x * forward.x + side.y * forward.y == 0 \
+				and _integer_footprint_clear(Vector2i(position) + side):
+			return side
+	if not _integer_footprint_clear(Vector2i(position) + axes[0] + axes[1]) \
+			and _integer_footprint_clear(Vector2i(position) + axes[0]) \
+			and _integer_footprint_clear(Vector2i(position) + axes[1]):
+		return axes[0]
+	if _integer_footprint_clear(Vector2i(position) + forward) \
+			or _integer_footprint_clear(Vector2i(position) + axes[1]):
+		return Vector2i.ZERO
+	var choice: Dictionary = _integer_side_step(forward)
+	if not choice.is_empty() and _integer_footprint_clear(Vector2i(position) + choice.direction):
+		return choice.direction
+	return Vector2i.ZERO
+
+
 func _advance_integer_motion() -> void:
 	var distance := float(_travel_cycles) * _travel_extent + _travel_progress
-	var travel: Vector2 = _manual_velocity.normalized() * (distance - _previous_distance)
+	var old_velocity := _motion_velocity
+	var detour_direction: Vector2i = _analog_detour_direction()
+	var travel_direction: Vector2 = _manual_velocity.normalized()
+	if detour_direction != Vector2i.ZERO:
+		travel_direction = Vector2(detour_direction)
+	if not _motion_targeted and not is_zero_approx(_manual_velocity.x) \
+			and not is_zero_approx(_manual_velocity.y) \
+			and not old_velocity.normalized().is_equal_approx(travel_direction):
+		_virtual_position = position
+	var travel: Vector2 = travel_direction * (distance - _previous_distance)
 	_previous_distance = distance
 	if travel.is_zero_approx():
 		return
@@ -294,10 +330,11 @@ func _advance_integer_motion() -> void:
 	var side := Vector2i.ZERO
 	var side_remaining := 0
 	var passed_target_axis := false
-	var old_velocity := _motion_velocity
 	# Subpixel travel does not finish an in-progress detour.
 	if cursor != target:
-		_manual_detouring = false
+		_manual_detouring = detour_direction != Vector2i.ZERO
+	if detour_direction != Vector2i.ZERO:
+		_motion_velocity = travel_direction * _manual_velocity.length()
 	_manual_stalled = false
 	while cursor != target and _motion_effect_id != -1 and not _motion_paused:
 		var tx := INF
@@ -357,9 +394,13 @@ func _advance_integer_motion() -> void:
 			if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
 				continue
 			if _commit_integer_step(Vector2i(position) + step):
-				_manual_detouring = false
+				_manual_detouring = detour_direction != Vector2i.ZERO
 				continue
 			if _motion_effect_id == -1 or _motion_paused:
+				break
+			if detour_direction != Vector2i.ZERO:
+				_manual_stalled = true
+				reroute = true
 				break
 			if not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y):
 				blocked_x = blocked_x or step.x != 0
