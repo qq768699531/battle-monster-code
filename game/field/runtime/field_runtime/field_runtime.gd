@@ -66,6 +66,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 地图坐标单位；角色通行由地图整数规则判定。
 const TILE := 16.0
+const HEAT_HAZE_MAP_GROUP: int = 1
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
 const WALK_SPEED := 7.5
 const RUN_SPEED := 10.0
@@ -257,6 +258,9 @@ var _cover: ColorRect
 ## 显示它的 `WorldView` 上，读的是这张渲染目标而不是屏幕；关闭时把材质置空。
 var _world_filter: ShaderMaterial
 var _world_view: TextureRect
+var _world_filter_mode: int = 0
+var _heat_haze_enabled: bool = false
+@onready var _heat_haze_animation: AnimationPlayer = $HeatHazeAnimation
 var _map_effect: Node2D
 var _narration_view: Control
 ## 一级（状态 15，`Game_Character_Select`）与二级（状态 16，与图鉴同一张 `Game_Book_Monster`）。
@@ -865,6 +869,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 	for id: int in _motions.keys():
 		_cancel_field_motion(id, false)
 	_shown_map_id = int(effect.mapId)
+	_set_heat_haze(int(effect.map.info.map_group) == HEAT_HAZE_MAP_GROUP)
 	if switched:
 		_map_name_source = MapNameView.Source.WARP
 	_minimap.set_map(effect.map)
@@ -946,10 +951,25 @@ func _apply_mastery_effect(effect: Dictionary) -> bool:
 
 
 func _apply_map_filter(effect: Dictionary) -> void:
-	if _world_filter == null:
-		return
-	_world_filter.set_shader_parameter("mode", int(effect.mode))
-	if int(effect.mode) != 0:
+	_world_filter_mode = int(effect.mode)
+	_world_filter.set_shader_parameter("mode", _world_filter_mode)
+	_update_world_material()
+
+
+## 原版按地图组 1 与默认值为 2 的效果设置启用；未接入的设置不映射到无关的显示设置。
+## 场景动画以 2.5 秒循环驱动相位，较原版 3.2 秒稍快；不另设脚本时钟。
+func _set_heat_haze(enabled: bool) -> void:
+	_heat_haze_enabled = enabled
+	_world_filter.set_shader_parameter("heat_haze", enabled)
+	_update_world_material()
+	if enabled:
+		_heat_haze_animation.play("heat_haze")
+	else:
+		_heat_haze_animation.stop()
+
+
+func _update_world_material() -> void:
+	if _heat_haze_enabled or _world_filter_mode != 0:
 		_world_view.material = _world_filter
 	else:
 		_world_view.material = null
@@ -3735,6 +3755,7 @@ func _open_menu() -> void:
 		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
 		menu_view.save_requested.connect(_menu_save_requested)
 		menu_view.item_applied.connect(_menu_item_applied)
+		menu_view.progress_changed.connect(_menu_progress_changed)
 		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
@@ -3750,6 +3771,10 @@ func _open_menu() -> void:
 		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
 	note = ""
 	_refresh()
+
+
+func _menu_progress_changed(_progress: Dictionary) -> void:
+	story.item_inventory().update_full()
 
 
 func _menu_title_requested() -> void:

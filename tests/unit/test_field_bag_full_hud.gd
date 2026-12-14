@@ -129,7 +129,7 @@ func test_live_inventory_signal_drives_hud_and_capacity_changes() -> void:
 	assert_eq(changes, [true, false, true, false])
 
 
-func test_battle_drop_and_menu_snapshot_commit_notify_once() -> void:
+func test_battle_drop_and_menu_discard_notify_once() -> void:
 	var field: FieldRuntime = _field()
 	var changes: Array[bool] = []
 	field.story.item_inventory().full_changed.connect(func(full: bool) -> void: changes.append(full))
@@ -139,19 +139,15 @@ func test_battle_drop_and_menu_snapshot_commit_notify_once() -> void:
 	field.story.apply_battle_drops(drops)
 	assert_eq(changes, [true], "重复结算不重复通知")
 	field._open_menu()
-	var operation: Dictionary = {"kind": "discard", "item_id": 1003, "count": 1, "category": 0}
-	var replay: Dictionary = MenuModel.replay_operation(field.story.progress,
-		field.menu_view.gameplay_catalog, operation)
-	assert_true(replay.ok)
-	assert_eq(changes, [true], "候选快照不通知活背包")
-	var invalid: Dictionary = replay.progress.duplicate(true)
-	invalid.inventory["1004"] = 1
-	field.menu_view.last_progress_operation = operation
-	field._menu_progress_changed(invalid)
-	assert_eq(changes, [true], "被拒绝的候选快照不通知活背包")
+	field.menu_view.item_discard_item = MenuModel.item_row(
+		field.menu_view.gameplay_catalog.item(1003))
+	var count: int = int(field.story.progress.inventory["1003"])
+	field.menu_view.item_discard_count = count + 1
+	assert_false(field.menu_view.discard_selected_item())
+	assert_eq(changes, [true], "丢弃失败不通知活背包")
 	assert_true(field._bag_full_indicator.visible)
-	field.menu_view.last_progress_operation = operation
-	field._menu_progress_changed(replay.progress)
+	field.menu_view.item_discard_count = count
+	assert_true(field.menu_view.discard_selected_item())
 	assert_eq(changes, [true, false], "菜单操作提交后通知一次")
 	assert_false(field._bag_full_indicator.visible)
 	field._close_menu()
