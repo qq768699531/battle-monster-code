@@ -5,6 +5,8 @@ extends Control
 var _hit_revision := 0
 var _status_stacks: Dictionary = {}
 var _status_nodes: Dictionary = {}
+var _frozen := false
+var _frozen_pose_applied := false
 
 const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const BattlePose = preload("res://game/battle/presentation/pose/pose.gd")
@@ -14,20 +16,35 @@ const BattlePose = preload("res://game/battle/presentation/pose/pose.gd")
 
 
 func idle_return_shift(ball: Dictionary) -> Vector2:
+	if _frozen:
+		return battle_pose.position
 	return battle_pose.idle_return_shift(ball)
 
 
 func present(ball: Dictionary, pose: Dictionary) -> void:
 	visible = true
+	var statuses: Dictionary = ball.get("statuses", {})
+	_frozen = ball.get("hp") != null and int(ball.hp) > 0 and \
+		StatusEffect.FROZEN_CODES.any(func(code: int) -> bool: return statuses.has(code))
+	if not _frozen:
+		_frozen_pose_applied = false
+	battle_pose.monster.set_running(not _frozen)
 	$Pose.visible = not pose.is_empty()
 	if not pose.is_empty():
 		var revision := int(pose.get("revision", 0))
+		var action := int(pose.action)
+		var looped: bool = (ball.hp == null or ball.hp > 0) and bool(pose.get("looped", true))
+		var restart := revision != _hit_revision
+		if _frozen:
+			action = AniAction.Clip.DAMAGED
+			looped = true
+			restart = not _frozen_pose_applied
+			_frozen_pose_applied = true
+		else:
+			_hit_revision = revision
 		# 需要跨循环的动作由步骤声明；最后一遍不循环，避免切待机之前提前回卷首帧。
 		# 待机与受击未声明 looped，仍沿用其持续播放约定。
-		$Pose.present(ball, int(pose.action), 1.0,
-			(ball.hp == null or ball.hp > 0) and bool(pose.get("looped", true)),
-			revision != _hit_revision)
-		_hit_revision = revision
+		battle_pose.present(ball, action, 1.0, looped, restart)
 	if int(ball.direction) == 1:
 		$Statuses.scale.x = -1.0
 	else:

@@ -14,21 +14,23 @@ func _make_actor(start: Vector2, actor_id: int) -> FieldActor:
 	return actor
 
 
-func _add_wall(parent: Node, position: Vector2, size: Vector2) -> StaticBody2D:
-	var wall := StaticBody2D.new()
-	wall.position = position
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	var collider := CollisionShape2D.new()
-	collider.shape = shape
-	wall.add_child(collider)
-	parent.add_child(wall)
-	return wall
+func _terrain() -> BattleMap:
+	var map := BattleMap.new()
+	var rows: Array = []
+	for y: int in range(16):
+		var row: Array = []
+		row.resize(16)
+		row.fill(0)
+		row[5] = 1
+		rows.append(row)
+	assert_true(map.setup_terrain({"width_tiles": 16, "height_tiles": 16, "cell_flags": rows}))
+	add_child_autofree(map)
+	return map
 
 
 func test_script_walk_bypasses_terrain_and_restores_mask_on_arrival_and_cancel() -> void:
 	var actor := _make_actor(Vector2(24.0, 40.0), 0)
-	_add_wall(actor.get_parent(), Vector2(88.0, 40.0), Vector2(16.0, 1000.0))
+	actor.set_collision_map(_terrain())
 	var original_mask := actor.collision_mask
 	var destination := Vector2(152.0, 40.0)
 	assert_true(actor.start_motion(1, {}, actor.position, destination, 80.0,
@@ -47,7 +49,7 @@ func test_script_walk_bypasses_terrain_and_restores_mask_on_arrival_and_cancel()
 
 func test_npc_wander_target_keeps_terrain_collision() -> void:
 	var npc := _make_actor(Vector2(24.0, 40.0), 1)
-	_add_wall(npc.get_parent(), Vector2(88.0, 40.0), Vector2(16.0, 1000.0))
+	npc.set_collision_map(_terrain())
 	var original_mask := npc.collision_mask
 	assert_true(npc.start_motion(NPC_WANDER_ACTION, {}, npc.position,
 		Vector2(152.0, 40.0), 80.0, NPC_WANDER_ACTION))

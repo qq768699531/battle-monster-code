@@ -19,15 +19,14 @@ func _run() -> void:
 		"preferredMastery": 1, "development": {"experience": 120, "growth": [1, 2, 3, 4, 5, 6],
 			"points": 3, "allocated": [1, 0, 2]}},
 		"inventory": {"1001": 2}, "monsters": []}
-	var before: Dictionary = progress.duplicate(true)
 	var preview := Menu.status_allocation_preview(progress, [0, 0, 0], 1)
 	var result := Menu.apply_status_allocation(progress, [1, 1, 0])
 	assert_true(preview.get("ok", false) and preview.pending == [0, 1, 0]
 		and result.get("ok", false) and result.spent == 2
 		and result.progress.parameter.development.points == 1
 		and result.progress.parameter.development.allocated == [2, 1, 2]
-		and progress == before,
-		"status allocation previews and applies point deltas on an isolated copy")
+		and is_same(result.progress, progress),
+		"status allocation previews and applies point deltas to shared progress")
 	var admission := {"parameter": {"level": 10}, "guildCode": 1, "partyOrder": [0],
 		"monsters": [{"nativeArguments": [49, 5, 0, -1, 0]},
 			{"nativeArguments": [49, 5, 0, -1, 0]},
@@ -90,16 +89,6 @@ func _run() -> void:
 	assert_true(Menu.discard_inventory_item(bag, {"id": 1001}, 2).ok
 		and bag.inventory == {"3000": 1},
 		"discard drops the key when the stack is emptied")
-	# 丢弃也走宿主回放：同一件道具、同一数量重做一次，快照必须一致。
-	var discard_source := {"inventory": {"1001": 3}}
-	var discard_direct := discard_source.duplicate(true)
-	Menu.discard_inventory_item(discard_direct, {"id": 1001}, 2)
-	var discard_catalog := Fixtures.data({"items": [{"id": 1001, "type": 1, "index": 1,
-		"icon": 1, "detail_slots": [0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0]}]})
-	var discard_replay := Menu.replay_operation(discard_source, discard_catalog,
-		{"kind": "discard", "item_id": 1001, "count": 2, "category": 0})
-	assert_true(discard_replay.get("ok", false) and discard_replay.progress == discard_direct,
-		"replay_operation reproduces an item discard")
 	# 菜单侧使用道具与战斗共用 `ItemEffect`（`Ball_stdUse`）：HP 药扣一个并回血；
 	# 复活道具对活着的成员返回 10 且不扣、对倒下的成员回满并扣掉最后一个；未接的效果直接拒绝。
 	var use_catalog := Fixtures.data({"items": [
@@ -292,22 +281,14 @@ func _run() -> void:
 		and int(book_progress.inventory["4001"]) == 1
 		and book_progress.monsters[0]["passiveSlots"][0] == [1, 1],
 		"mix charges 200, writes the passive and consumes materials and one book")
-	# 宿主回放合成：同一份活存档重做扣钱、扣料与写被动，快照必须逐字段相同。
 	var mix_source := {"partyOrder": [0], "monsters": [{"nativeArguments": [49, 5, 0, -1, 0]}],
 		"inventory": {"3001": 2, "4001": 1}, "parameter": {"moneyBalance": 500}}
 	var mix_direct := mix_source.duplicate(true)
 	Menu.mix_item(mix_direct, book, 0, use_catalog)
-	var mix_replay := Menu.replay_operation(mix_source, use_catalog,
-		{"kind": "mix", "item_id": 4001, "member": 0, "category": 3})
-	assert_true(mix_replay.get("ok", false) and mix_replay.progress == mix_direct,
-		"replay_operation reproduces the mix fee, materials and passive slot")
 	var missing_book := mix_direct.duplicate(true)
 	var unavailable := Menu.mix_item(missing_book, book, 0, use_catalog)
 	assert_eq([unavailable.code, unavailable.message_id, missing_book.parameter.moneyBalance],
 		[ItemEffect.Code.FAILED, Msg.Id.ITEM_UNUSABLE, 100], "书已用完时按原版先扣费再提示")
-	var missing_replay := Menu.replay_operation(mix_direct, use_catalog,
-		{"kind": "mix", "item_id": 4001, "member": 0, "category": 3})
-	assert_eq(missing_replay.progress, missing_book, "书已耗尽时的扣费也可重放")
 	assert_eq(Menu.mix_item(missing_book, book, 0, use_catalog).message_id,
 		Msg.Id.SHOP_NOT_ENOUGH_MONEY, "金币不足时原版优先提示金币不足")
 	book_progress.monsters[0]["passiveSlots"] = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
@@ -442,7 +423,7 @@ func _run() -> void:
 		and full_roll.monsters.size() == 1
 		and int(full_roll.inventory["7009"]) == 1,
 		"a full monster bag reports 22 with msg 498 and keeps the ball")
-	# 宿主回放：同一种子的随机球必须生成同一只怪，菜单提交的快照才能逐字段对账。
+	# 固定种子的随机球产生确定结果。
 	var replay_seed := 424242
 	var replay_source := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 			"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0],
@@ -450,11 +431,9 @@ func _run() -> void:
 		"itemCapacity": [0, 0, 0, 0, 0, 0]}
 	var direct := replay_source.duplicate(true)
 	Menu.use_item(direct, use_catalog, 7009, 0, replay_seed)
-	var replayed := Menu.replay_operation(replay_source, use_catalog,
-		{"kind": "use", "item_id": 7009, "member": 0, "seed": replay_seed})
-	assert_true(replayed.get("ok", false) and replayed.progress == direct
-		and replayed.progress.monsters.size() == 2,
-		"replay_operation regenerates the same random ball from the carried seed")
+	var rolled := Menu.use_item(replay_source, use_catalog, 7009, 0, replay_seed)
+	assert_true(rolled.get("ok", false) and replay_source == direct
+		and replay_source.monsters.size() == 2, "same seed produces the same result")
 	var full_book := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5}], "partyOrder": [0], "inventory": {"7013": 1},
 		"parameter": {"level": 7}, "monsterCapacity": 20,

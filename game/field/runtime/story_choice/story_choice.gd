@@ -1,12 +1,26 @@
 extends Control
+## 剧情选择使用 228×240 通用窗口；两侧肖像复用对话的立绘播放器，未选一侧停在首帧并灰化。
+## 原版在事件选择指令处打开窗口，确认后返回事件分支并存档；这里仅提交选择结果。
 
 signal chosen(index: int)
+
+const PortraitAnimation = preload("res://engine/anim/portrait_animation/portrait_animation.gd")
+const GradientButton = preload("res://engine/ui/gradient_button/gradient_button.gd")
+const SpriteDirection = preload("res://engine/anim/sprite_direction/sprite_direction.gd")
+const PORTRAIT_SCENES: Array[PackedScene] = [
+	preload("res://content/actors/portrait/fc02/fc02.tscn"),
+	preload("res://content/actors/portrait/fc03/fc03.tscn"),
+]
+const PORTRAIT_DIRECTIONS: Array[int] = [SpriteDirection.MIRRORED, SpriteDirection.FORWARD]
 
 @onready var _window: Control = $Window
 @onready var _body: Control = $Body
 @onready var _cards: Array[Control] = [$Body/First, $Body/Second]
-@onready var _outlines: Array[Control] = [$Body/First/Outline, $Body/Second/Outline]
+@onready var _outlines: Array[Control] = [$Body/First/PortraitOutline, $Body/Second/PortraitOutline]
 @onready var _names: Array[Control] = [$Body/First/Name, $Body/Second/Name]
+@onready var _backgrounds: Array[Control] = [$Body/First/PortraitClip/Background, $Body/Second/PortraitClip/Background]
+@onready var _portraits: Array[PortraitAnimation] = [$Body/First/PortraitClip/Portrait, $Body/Second/PortraitClip/Portrait]
+@onready var _buttons: Array[GradientButton] = [$Body/First/Button, $Body/Second/Button]
 
 var _selected: int = 0
 var _closing: bool = false
@@ -18,6 +32,8 @@ func _ready() -> void:
 	_window.transition_finished.connect(_on_transition_finished)
 	for index: int in range(_cards.size()):
 		_cards[index].gui_input.connect(_on_card_input.bind(index))
+		if not _portraits[index].present(PORTRAIT_SCENES[index], 0, PORTRAIT_DIRECTIONS[index]):
+			push_error("剧情选择肖像加载失败：%s" % PORTRAIT_SCENES[index].resource_path)
 
 
 func present() -> void:
@@ -66,7 +82,12 @@ func _on_card_input(event: InputEvent, index: int) -> void:
 
 func _update_selection() -> void:
 	for index: int in range(_outlines.size()):
-		_outlines[index].visible = index == _selected
+		var focused: bool = index == _selected
+		_outlines[index].visible = focused
+		_backgrounds[index].visible = focused
+		_portraits[index].set_running(focused, not focused)
+		_portraits[index].set_grayscale(not focused)
+		_buttons[index].set_selected(focused)
 
 
 func _submit() -> void:

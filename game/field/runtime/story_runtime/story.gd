@@ -28,7 +28,13 @@ const StoryQuests = preload("res://game/field/runtime/story_runtime/story_quests
 
 # ---- 状态 ----
 
-var progress: Dictionary
+var progress: Dictionary:
+	set(value):
+		progress = value
+		if _inventory_tracking:
+			_inventory.update_full()
+
+var _inventory_tracking: bool = false
 
 var running := false
 
@@ -175,6 +181,12 @@ func _init(provider: Object, state: Dictionary, battle_driver: Script,
 	for actor: Dictionary in progress["actors"]:
 		if actor["emotion"] != null and not actor.has("emotionRepeats"):
 			_actor_pool._set_emotion(actor, 0, 0)
+	_inventory_tracking = true
+	_inventory.update_full()
+
+
+func item_inventory() -> StoryInventory:
+	return _inventory
 
 
 func _roll(limit: int) -> int:
@@ -466,6 +478,10 @@ func complete_mastery(id: int, index: int) -> bool:
 
 func consume_item(item_id: int, quantity: int) -> bool:
 	return _inventory.consume_item(item_id, quantity)
+
+
+func consume_items(items: Dictionary[int, int]) -> bool:
+	return _inventory.consume_items(items)
 
 
 func current_music_id() -> int:

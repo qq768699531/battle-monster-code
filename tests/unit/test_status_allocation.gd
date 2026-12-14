@@ -64,7 +64,7 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress["parameter"]["development"]["points"] = 10
 	progress["parameter"]["preferredMastery"] = 3
-	menu.bind(progress, assets.load_gameplay_catalog(), null)
+	menu.bind(menu_fixture_story(progress), assets.load_gameplay_catalog(), null)
 	menu.status_navigation_open = true
 	menu._select_status_attribute(0)
 	assert_true(menu.status_allocation_open, "在主角页选卡后进入分配")
@@ -99,7 +99,7 @@ func test_allocation_flow_in_the_real_menu() -> void:
 	assert_eq(confirmation.selection(), 0, "第一次按左只把光标移到「是」")
 	status.handle_key("Enter")
 	confirmation.get_node("WindowFrame/AnimationPlayer").advance(1.0)
-	var development: Dictionary = menu.story_progress["parameter"]["development"]
+	var development: Dictionary = menu.story_runtime.progress["parameter"]["development"]
 	assert_eq([menu.status_allocation_open, menu.status_confirmation_open,
 		development["allocated"], int(development["points"])], [true, false, [1, 1, 0], 8],
 		"确认「是」后待分配点写进已分配值、可用点从 10 扣到 8，仍停在能力分配页")

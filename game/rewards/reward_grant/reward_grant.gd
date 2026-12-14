@@ -101,6 +101,48 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 	return {"status": ItemStatus.SUCCESS, "message": ""}
 
 
+## 任一物品袋没有空格时显示野外容量警示；背包槽数沿用入包时的堆叠规则。
+static func any_item_bag_full(progress: Dictionary) -> bool:
+	if not progress.get("inventory") is Dictionary:
+		push_error("读取物品背包容量失败：存档背包无效")
+		return false
+	var inventory: Dictionary = progress["inventory"]
+	var capacities: Array[int] = SaveData.item_capacities(progress)
+	if capacities.size() != InventoryRules.BAG_COUNT:
+		return false
+	var used_slots_by_bag: Array[int] = []
+	for _bag_index: int in InventoryRules.BAG_COUNT:
+		used_slots_by_bag.append(0)
+	for item_key: String in inventory:
+		var numeric_key: String = InventoryRules.canonical_numeric_key(item_key)
+		if not numeric_key.is_valid_int():
+			push_error("读取物品背包容量失败：道具键无法分类")
+			return false
+		var item_id: int = int(numeric_key)
+		if item_id < 0:
+			push_error("读取物品背包容量失败：道具编号无效")
+			return false
+		var item_type: int = ItemKind.kind_of(item_id)
+		var item_index: int = ItemKind.index_of(item_id)
+		var bag: int = InventoryRules.bag_of(item_type, item_index)
+		if bag < 0:
+			push_error("读取物品背包容量失败：道具类型没有对应的背包")
+			return false
+		if not inventory[item_key] is int:
+			push_error("读取物品背包容量失败：道具数量无效")
+			return false
+		var quantity: int = inventory[item_key]
+		if quantity < 0:
+			push_error("读取物品背包容量失败：道具数量为负")
+			return false
+		var stack_limit: int = InventoryRules.max_stack(item_type, item_index)
+		used_slots_by_bag[bag] += _stack_slots(quantity, stack_limit)
+	for bag_index: int in InventoryRules.BAG_COUNT:
+		if used_slots_by_bag[bag_index] >= capacities[bag_index]:
+			return true
+	return false
+
+
 static func _canonical_numeric_key(value: String) -> String:
 	return InventoryRules.canonical_numeric_key(value)
 

@@ -4,6 +4,69 @@ const ChatView = preload("res://game/field/dialogue/chat_view/chat_view.gd")
 const CHAT_SCENE = preload("res://game/field/dialogue/chat_view/chat_view.tscn")
 const MessageText = preload("res://engine/ui/message_stack/message_stack.gd")
 
+
+## 立绘入场的位置和透明度轨道必须连续插值；仅设置线性插值而使用离散更新仍会跳帧。
+func test_portrait_entry_interpolates_position_and_opacity() -> void:
+	var view: Control = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	var player: AnimationPlayer = view.get_node("PortraitEntry")
+	var clip: Animation = player.get_animation(&"enter")
+	assert_eq(clip.track_get_interpolation_type(2), Animation.INTERPOLATION_LINEAR, "透明度播放入场用线性")
+	assert_eq(clip.track_get_interpolation_type(1), Animation.INTERPOLATION_LINEAR, "位移也线性")
+	assert_eq(clip.value_track_get_update_mode(2), Animation.UPDATE_CONTINUOUS,
+		"透明度轨道连续取值，不能停在每个关键帧")
+	assert_eq(clip.value_track_get_update_mode(1), Animation.UPDATE_CONTINUOUS,
+		"位移轨道同样连续")
+	var layers: Node2D = view.get_node("PortraitLayers")
+	var offset: Marker2D = view.get_node("PortraitEntryOffset")
+	player.play(&"enter")
+	player.advance(0.12)
+	# 两个关键帧之间取样，确认透明度和位置都不是停在上一帧的离散值。
+	var middle := layers.modulate.a
+	assert_true(middle > 0.26 and middle < 0.50, "中段透明度按时间插值（%f）" % middle)
+	assert_true(offset.position.x > -48.0 and offset.position.x < -32.0,
+		"中段位移按时间插值（%f）" % offset.position.x)
+	player.advance(0.2)
+	assert_almost_eq(layers.modulate.a, 1.0, 0.01, "播完不透明")
+
+
+func test_portrait_exit_fades_and_moves_out() -> void:
+	var view: Control = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	var player: AnimationPlayer = view.get_node("PortraitEntry")
+	var clip: Animation = player.get_animation(&"exit")
+	assert_not_null(clip, "有 exit 剪辑")
+	var layers: Node2D = view.get_node("PortraitLayers")
+	var offset: Node2D = view.get_node("PortraitEntryOffset")
+	player.play(&"enter")
+	player.advance(1.0)
+	player.play(&"exit")
+	player.advance(0.1)
+	assert_true(layers.modulate.a < 0.9, "中段已经在变透明（%f）" % layers.modulate.a)
+	player.advance(0.2)
+	assert_almost_eq(layers.modulate.a, 0.0, 0.02, "播完完全透明")
+	assert_almost_eq(offset.position.x, -16.0, 0.5, "同时向左退 16px")
+
+
+func test_heroine_portraits_use_shared_blink_animation() -> void:
+	var view: ChatView = CHAT_SCENE.instantiate()
+	add_child_autofree(view)
+	view.configure(AssetCatalog)
+	for portrait_id: int in [2, 3]:
+		view.present_record({"portrait_id": portrait_id, "portrait_animation_1based": 1,
+			"flags": 0, "text": "对话"}, "说话人", portrait_id)
+		view.advance(0.56)
+		var before: int = view._portrait.visible_sprites().size()
+		view.advance(0.1)
+		var blinking: int = view._portrait.visible_sprites().size()
+		view.advance(0.1)
+		var after: int = view._portrait.visible_sprites().size()
+		assert_eq([before, blinking, after], [1, 2, 1], "对话立绘 %d 通过共同动画播放眨眼" % portrait_id)
+	view.present_record({"portrait_id": 2, "portrait_animation_1based": 255,
+		"flags": 0, "text": "对话"}, "说话人", 255)
+	assert_eq(view._portrait.current_action(), 0, "缺失动作沿用对话立绘的默认动作")
+
+
 func test_native_absent_portrait_uses_full_width_without_warning() -> void:
 	var view: ChatView = CHAT_SCENE.instantiate()
 	add_child_autofree(view)
@@ -85,7 +148,7 @@ func test_right_portrait_exit_keeps_its_side_and_can_be_interrupted() -> void:
 	assert_eq(view._visible_characters, 2, "新记录仍正常逐字显示")
 
 
-func test_legacy_suite() -> void:
+func test_record_presents_text_and_routes_touch() -> void:
 	var catalog: Node = get_tree().root.get_node("AssetCatalog")
 	var view := CHAT_SCENE.instantiate() as ChatView
 	get_tree().root.add_child(view)

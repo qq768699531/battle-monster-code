@@ -16,6 +16,7 @@ const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
+const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const QuestReward = preload("res://game/field/quests/quest_reward/quest_reward.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
@@ -28,6 +29,7 @@ const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const MessageStackScene = preload("res://engine/ui/message_stack/message_stack.tscn")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 ## `item_basic.dat` 第 1 组第 3 号在原生表里的 `ui_item` 帧号（记录第 133 字节，`gameplay.tres` 同值）。
 const CONSUMABLE_ICON_FRAME := 3
@@ -82,12 +84,12 @@ class SettlementField extends FieldRuntime:
 		return true
 
 
+class SettlementBattleView extends BattleView:
+	@onready var result_page: Control = $Result
+
+
 class IslandStoryBattleField extends SettlementField:
 	func _refresh() -> void:
-		pass
-
-class SettlementResult extends "res://game/battle/presentation/result/result.gd":
-	func _render() -> void:
 		pass
 
 class FixtureProvider extends RefCounted:
@@ -882,8 +884,7 @@ func test_legacy_suite() -> void:
 ## 怪物栏上限跟着存档走：原生 `ItemData.monster_slot_capacity` 是运行时全局值
 ## （`Ball_bagList` 直接返回它），`Ball_bagPlus` 每次 +20 并夹到 100。所以精灵包扩容后
 ## 第 21 只起的进度仍然合法；只有「条目数 > 存档上限」或「上限 > 100」才算损坏。
-## 这里以前写死 20，菜单提交第 21 只时会被 `_menu_progress_changed` 判成无效、
-## 弹「当前流程不稳定或菜单变更无效」并把整单退回。
+## 这里以前写死 20，导致扩容后的合法记录无法通过存档校验。
 func test_monster_capacity_follows_the_save() -> void:
 	var progress := Story.initial_progress(0)
 	progress["monsterCapacity"] = 40
@@ -1819,39 +1820,107 @@ func test_battle_rewards_are_granted_when_result_window_opens() -> void:
 	var story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
 	for slot in range(3, 6):
 		story.combat.balls[slot].hp = 10
-	var settlement: BattleSettlement = Settlement.create(story.combat, story.progress, story._gameplay(),
-		func(_limit: int) -> int: return 0, false, func(_species: int) -> int: return 1000)
+	story.combat._random = func(limit: int) -> int: return limit - 1
+	story.combat.balls[3].passives[24] = 10
+	story.combat.balls[3].passive_slots = [[70, 1], [0, 0], [0, 0], [0, 0], [0, 0]]
+	story.notice_sink = Callable()
 	var field := SettlementField.new()
 	field.story = story
-	var result := SettlementResult.new()
-	result.progress_player = AnimationPlayer.new()
-	result.add_child(result.progress_player)
-	var library := AnimationLibrary.new()
-	library.add_animation("gain", Animation.new())
-	result.progress_player.add_animation_library("", library)
-	result.settlement = settlement
-	result.stage = "opening"
-	result.ready_to_grant.connect(func(): field._battle_settlement_ready(settlement))
+	Messages.advance(10.0)
+	var previous_position: Vector2 = Messages.message_position
+	var default_stack: Control = MessageStackScene.instantiate()
+	assert_eq(previous_position, default_stack.message_position, "进入战斗前使用场景配置的底部位置")
+	default_stack.free()
+	Messages.push(-1, "existing")
+	var page: Control = BattleScene.instantiate()
+	page.set_script(SettlementBattleView)
+	add_child(page)
+	page.event_drop = func(_species: int) -> int: return 1000
+	page.settlement_ready.connect(field._battle_settlement_ready)
 	var before: Dictionary = story.progress.duplicate(true)
-	result._transition_finished(false)
-	assert_true(not settlement.applied and story.progress == before,
-		"结算窗口尚未打开时不发放奖励")
-	result._transition_finished(true)
+	assert_true(page.start(story.combat, null, AssetCatalog, story.progress))
+	var settlement: BattleSettlement = page.settlement
+	settlement.money = 180
+	settlement.money_left = 180
+	assert_eq(Messages.message_position, page.message_stack_position, "战斗信息显示时提示位于上方")
+	assert_true(not settlement.applied and story.progress == before and Messages.count() == 1,
+		"战斗信息退场期间不发奖、不插入结算提示")
+	page._field._hud_exit_player.advance(10.0)
+	var result: Control = page.result_page
+	watch_signals(result)
+	watch_signals(page)
+	assert_eq(result.stage, "opening")
+	assert_true(not settlement.applied and story.progress == before and Messages.count() == 1,
+		"窗口打开动画期间仍不发奖、不插入结算提示")
+	assert_eq(Messages.message_position, page.message_stack_position)
+	var interrupted: BattleSettlement = settlement
+	assert_true(page.start(story.combat, null, AssetCatalog, story.progress))
+	settlement = page.settlement
+	settlement.money = 180
+	settlement.money_left = 180
+	result.window.advance_transition(10.0)
+	assert_true(not interrupted.applied and not settlement.applied and Messages.count() == 1,
+		"中止旧窗口后，旧动画不能发奖或提前提示")
+	assert_signal_emit_count(result, "display_finished", 0)
+	page._field._hud_exit_player.advance(10.0)
+	assert_eq(result.stage, "opening", "同一窗口实例重新打开")
+	result.window.advance_transition(10.0)
+	assert_signal_emit_count(result, "display_finished", 1)
+	assert_signal_emit_count(page, "settlement_ready", 1)
 	var granted: Dictionary = story.progress.duplicate(true)
 	assert_true(settlement.applied and int(granted.parameter.moneyBalance) > 0 and
 		int(granted.parameter.level) > int(before.parameter.level) and
 		int(granted.inventory.get("1000", 0)) == 3,
 		"窗口打开后立即发放经验、金币和道具")
+	assert_eq(Messages.message_position, previous_position, "发奖前恢复底部位置")
+	assert_eq(Messages.slot_at(0).text, "existing", "原有提示保持最先")
+	assert_true(Messages.slot_at(1).text.contains(AssetCatalog.text_message(
+		"common/item_skill.dat", "item_skill.group.70.name")), "被动提示先于奖励提示")
+	assert_true(Messages.slot_at(2).text.contains(AssetCatalog.text_message(
+		Msg.SOURCE, Msg.Id.EXPERIENCE_LABEL)), "经验提示排在被动提示之后")
+	assert_true(Messages.slot_at(3).text.contains(AssetCatalog.text_message(
+		Msg.SOURCE, Msg.Id.MONEY_LABEL)), "金币提示排在经验提示之后")
+	assert_eq([Messages.slot_at(4).text, Messages.slot_at(5).text, Messages.slot_at(6).text],
+		[Messages.slot_at(4).text, Messages.slot_at(4).text, Messages.slot_at(4).text],
+		"三个相同掉落依次保留")
+	var notice_count: int = Messages.count()
+	assert_eq(notice_count, 7, "原有消息、被动、经验、金币及三个掉落各出现一次")
 	assert_true(result.stage == "gain" and not settlement.is_finished(),
 		"发奖不依赖经验展示完成")
 	result._settlement_step(true)
+	result._transition_finished(true)
+	assert_signal_emit_count(result, "display_finished", 1, "重复窗口事件不得重复发送完成信号")
+	page._result_display_finished()
 	field._battle_settlement_ready(settlement)
+	assert_eq(Messages.count(), notice_count, "重复回调不重复提示")
 	story.complete_battle(story._battle_effect, settlement)
 	assert_true(story.progress.parameter == granted.parameter and
 		story.progress.inventory == granted.inventory and
 		int(story.progress.monsters[0].hp) == int(granted.monsters[0].hp),
 		"重复回调和离场不重复发奖或覆盖升级后的生命")
-	result.free()
+	result.handle_key("Enter")
+	var next_story = _battle_story("won", Story.Trigger.BATTLE_RETURNED)
+	for slot in range(3, 6):
+		next_story.combat.balls[slot].hp = 10
+	next_story.combat._random = func(limit: int) -> int: return limit - 1
+	next_story.notice_sink = Callable()
+	field.story = next_story
+	assert_true(page.start(next_story.combat, null, AssetCatalog, next_story.progress))
+	assert_eq(page.result_page, result, "同一战斗场景复用结算窗口")
+	var next_settlement: BattleSettlement = page.settlement
+	page._field._hud_exit_player.advance(10.0)
+	assert_false(next_settlement.applied)
+	result.window.advance_transition(10.0)
+	assert_true(next_settlement.applied, "复用窗口的新一场战斗正常发奖")
+	assert_eq(int(next_story.progress.inventory.get("1000", 0)), 3)
+	assert_signal_emit_count(result, "display_finished", 2)
+	assert_signal_emit_count(page, "settlement_ready", 2, "每场仅发放一次")
+	notice_count = Messages.count()
+	remove_child(page)
+	page.free()
+	assert_eq(Messages.message_position, previous_position)
+	assert_eq(Messages.count(), notice_count, "跨场景保留待显示消息")
+	Messages.advance(10.0)
 	field.free()
 
 
@@ -2639,6 +2708,13 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	assert_true(field._drain_effects())
 	assert_eq(field._camera.actor_id, 2, "旧移动的镜头跟随仍按原顺序生效")
 	assert_eq(field._motions.keys(), [int(moves[-1].id)], "表现层只执行最新目标")
+	assert_true(story._instructions._op_move_actor([2, 906, 0, 0, 0]))
+	assert_true(field._drain_effects())
+	var replacement_id: int = story._motions.keys()[0]
+	var group: FieldActor = actors._actor_view(2)["group"]
+	assert_eq(field._motions.keys(), [replacement_id], "已交付的旧移动也被替换")
+	assert_true(group.linear_velocity.x < 0.0 and group.linear_velocity.y > 0.0,
+		"新目标在下一次移动前改变演员方向")
 	actors.clear()
 	field.story = null
 	field.free()
@@ -2940,6 +3016,11 @@ func test_gamepad_stick_changes_direction_and_releases_in_field() -> void:
 	stick.axis = JOY_AXIS_LEFT_Y
 	stick.axis_value = 0.5
 	assert_true(field.handle_stick(stick))
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "横轴幅度更大时斜推仍向右")
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = 0.0
+	assert_true(field.handle_stick(stick))
+	assert_eq(field._walk_direction, Vector2i.DOWN, "横轴回中后应沿仍按住的纵轴移动")
 	for frame in range(10):
 		await _advance_scene_tick(field)
 	assert_gt(float(hero.y), float(tile.y))

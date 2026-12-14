@@ -1,9 +1,11 @@
 extends "res://tests/unit/gut_case.gd"
 
+## 启动预载场景：资源去重、地图目录分档与嵌套扫描、物种清单、调用方指定扩展名。
+## 嵌套地图目录不能重复预载或进入直接欢迎档；扩展名只按调用方配置扫描。
+
+const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
 const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_config.gd")
 const MonsterCatalog = preload("res://engine/data/monster_content/monster_content_catalog.gd")
-
-## 预载清单按配置展开；精灵场景只从显式物种清单获取。
 
 func test_each_resource_appears_once() -> void:
 	var loader = StartupPreloadConfig.create(
@@ -53,3 +55,31 @@ func test_monster_scenes_follow_manifest() -> void:
 	assert_true(loader._paths.has("res://content/monsters/species/monster_000/monster_000.tscn"))
 	assert_false(loader._paths.has("res://content/monsters/species/monster_001/monster_001.tscn"))
 	assert_true(loader._paths.has("res://content/monsters/mon2/m_b_999_1/m_b_999_1.tscn"))
+
+
+func test_nested_map_directory_is_not_scanned_twice() -> void:
+	var nested_directory: String = "res://game/field/map"
+	var loader: StartupPreload = StartupPreloadConfig.create(
+		nested_directory, AssetCatalog.load_monster_content_catalog())
+	loader.total()
+	var nested_paths: Dictionary = {}
+	for index: int in loader._paths.size():
+		var path: String = loader._paths[index]
+		if not path.begins_with(nested_directory + "/"):
+			continue
+		assert_true(index >= loader._direct_welcome_total, "嵌套目录只进入地图档")
+		assert_false(nested_paths.has(path), "嵌套资源不重复")
+		nested_paths[path] = true
+	assert_false(nested_paths.is_empty(), "测试覆盖实际嵌套资源")
+
+
+func test_groups_and_extensions_are_supplied_by_caller() -> void:
+	var groups: Array[Dictionary] = [
+		{"root": "res://tests/unit/map_catalog_fixture", "extensions": PackedStringArray(["tres"])}
+	]
+	var loader: StartupPreload = StartupPreload.new(groups, [], [])
+	assert_eq(loader.total(), 0, "只扫描调用方指定的扩展名")
+	groups[0]["extensions"] = PackedStringArray(["tscn"])
+	loader = StartupPreload.new(groups, [], [])
+	assert_eq(loader.total(), 1, "调用方可指定场景扩展名")
+	assert_eq(loader.roots()[0], "res://tests/unit/map_catalog_fixture", "使用调用方目录")

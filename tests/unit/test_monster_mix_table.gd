@@ -26,7 +26,7 @@ func test_mix_table_uses_configured_content() -> void:
 	AssetCatalog.monster_mix_file = original
 
 
-func test_legacy_suite() -> void:
+func test_mix_table_shape_selection_and_probability() -> void:
 	var table := MonsterMixTable.data()
 	assert_eq([table.percent_by_grade.size(), table.target_group_by_pair.size(),
 		table.candidate_pick.size()], [6, 11, 4], "成功率 6 项、组表 11 项、判定树 4 个候选数")

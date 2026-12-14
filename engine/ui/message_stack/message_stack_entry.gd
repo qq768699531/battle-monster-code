@@ -13,9 +13,15 @@ const TEXT_CELL_HEIGHT := 10
 var _text := ""
 var _icon: Texture2D
 var _has_icon := false
-var age_frame := 0.0
 @onready var _background: ColorRect = $Background
 @onready var _animation: AnimationPlayer = $AnimationPlayer
+@onready var _movement: AnimationPlayer = $MovePlayer
+
+
+func _ready() -> void:
+	var library := _movement.get_animation_library(&"").duplicate(true) as AnimationLibrary
+	_movement.remove_animation_library(&"")
+	_movement.add_animation_library(&"", library)
 
 
 func present(text: String, icon: Texture2D, has_icon: bool) -> void:
@@ -36,7 +42,23 @@ func present(text: String, icon: Texture2D, has_icon: bool) -> void:
 
 
 func advance(seconds: float) -> void:
+	_movement.advance(seconds)
 	_animation.advance(seconds)
+
+
+func move_to(target: float) -> void:
+	var start := position.y
+	var clip := _movement.get_animation(&"move")
+	for key in clip.track_get_key_count(0):
+		var weight: float = clip.track_get_key_value(0, key)
+		clip.track_set_key_value(1, key, lerpf(start, target, weight))
+	_movement.stop(true)
+	_movement.play(&"move")
+	_movement.advance(0.0)
+
+
+func remaining_time() -> float:
+	return _animation.current_animation_length - _animation.current_animation_position
 
 
 func _on_animation_finished(animation_name: StringName) -> void:
@@ -46,6 +68,7 @@ func _on_animation_finished(animation_name: StringName) -> void:
 
 func dismiss() -> void:
 	_animation.stop()
+	_movement.stop(true)
 	hide()
 
 

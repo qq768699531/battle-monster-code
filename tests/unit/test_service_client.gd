@@ -545,6 +545,12 @@ func test_invalid_request_emits_one_failure() -> void:
 	assert_push_error("Invalid service operation or path.")
 	assert_eq(received.size(), 1)
 	assert_eq(received[0][2]["error"], "invalid_request")
+	received.clear()
+	assert_false(client.request_json("cancel", HTTPClient.METHOD_DELETE, "/market/123", {}, "bad"))
+	assert_push_error("Invalid service operation or path.")
+	assert_eq(received.size(), 1)
+	assert_eq(received[0][0], "cancel")
+	assert_eq(received[0][2]["error"], "invalid_request")
 	client.free()
 
 

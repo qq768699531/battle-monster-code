@@ -4,7 +4,11 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 入口统一走 `_add_inventory_item()`：入库 → 获得提示 → 任务清点；事件与战斗共用同一条规则，
 ## 包满按业务失败处理；资源与数据错误直接报告。
 
+signal full_changed(full: bool)
+
 var _story
+var _full: bool = false
+var _full_initialized: bool = false
 
 func _init(story: Object) -> void:
 	_story = story
@@ -14,6 +18,32 @@ func _init(story: Object) -> void:
 ## 宿主 `dispose()` 时逐个调它。
 func release() -> void:
 	_story = null
+
+
+## 仅在活背包提交后调用；缓存只用于去重，存档仍是唯一数据源。
+func update_full() -> void:
+	var full: bool = RewardGrant.any_item_bag_full(_story.progress)
+	if _full_initialized and _full == full:
+		return
+	_full = full
+	_full_initialized = true
+	full_changed.emit(full)
+
+
+func is_full() -> bool:
+	return _full
+
+
+func set_capacities(capacities: Array[int]) -> void:
+	if capacities.size() != ItemInventoryRules.BAG_COUNT:
+		push_error("物品袋容量数量无效")
+		return
+	for capacity: int in capacities:
+		if capacity < 0:
+			push_error("物品袋容量不能为负")
+			return
+	_story.progress["itemCapacity"] = capacities.duplicate()
+	update_full()
 
 
 func _add_inventory_item(item_id: int, quantity: int, continue_on_full: bool = false) -> bool:
@@ -61,6 +91,7 @@ func _add_inventory_item_status(item_id: int, quantity: int) -> int:
 		return int(result.status)
 	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) == ItemEffect.AUTO_EXPERIENCE_INDEX:
 		return RewardGrant.ItemStatus.SUCCESS
+	update_full()
 	# 原生 `Item_stdAddEx@0x85BE4:77-78`：入袋后先 `Qst_stdCHECK(2, 道具号)`（素材袋清点），
 	# 再 `Evt_stdCHECK(3, 道具号)`（当前事件步的「持有数量」条件）。
 	_story._quests._check_material_quest(item_id)
@@ -104,6 +135,7 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 		inventory.erase(existing_key)
 	else:
 		inventory[existing_key] = remaining
+	update_full()
 	return true
 
 
@@ -160,10 +192,26 @@ func inn_rest() -> String:
 ## 战斗内消耗道具（原生 `Battle_Capture_Action_IsCapture` 里的 `Item_stdDel(item, 1, 1)`）。
 ## 与 `_delete_inventory_item` 的区别：战斗中的扣除失败不进事件边界，只返回 false。
 func consume_item(item_id: int, quantity: int) -> bool:
-	if item_id < 0 or quantity <= 0 or _story.progress.is_empty():
+	var items: Dictionary[int, int] = {item_id: quantity}
+	return consume_items(items)
+
+
+## 多项扣除先在副本上完成，全部成功才提交并发出状态变化。
+func consume_items(items: Dictionary[int, int]) -> bool:
+	if _story.progress.is_empty():
 		return false
-	var inventory: Variant = _story.progress.get("inventory", {})
-	if not inventory is Dictionary:
+	var current: Dictionary = _story.progress["inventory"]
+	var candidate: Dictionary = current.duplicate(true)
+	for item_id: int in items:
+		if not _consume_from(candidate, item_id, items[item_id]):
+			return false
+	current.assign(candidate)
+	update_full()
+	return true
+
+
+func _consume_from(inventory: Dictionary, item_id: int, quantity: int) -> bool:
+	if item_id < 0 or quantity <= 0 or _story.progress.is_empty():
 		return false
 	var existing_key := ""
 	for key: Variant in inventory:

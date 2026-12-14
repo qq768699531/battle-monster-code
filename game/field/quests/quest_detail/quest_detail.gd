@@ -197,11 +197,11 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	guild_quest_type.visible = quest_context == QuestLog.CONTEXT_GUILD
 	side_quest_type.visible = quest_context == QuestLog.CONTEXT_NPC
 	# `Menu_Quest_DrawDetail` 的页脚正文：左项固定 msg 191，右项按 `Qst_stdFind` 取 193／192。
-	%MapButton/Caption.text = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
+	%MapButton.caption = assets.text_message(Msg.SOURCE, Msg.Id.QUEST_WORLD_MAP)
 	var action := Msg.Id.QUEST_ACCEPT
 	if _log.is_active(id):
 		action = Msg.Id.QUEST_ABANDON
-	%ActionButton/Caption.text = assets.text_message(Msg.SOURCE, action)
+	%ActionButton.caption = assets.text_message(Msg.SOURCE, action)
 	_render_pages()
 	_render()
 	show()

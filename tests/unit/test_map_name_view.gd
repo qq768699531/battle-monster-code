@@ -83,7 +83,7 @@ func test_name_is_clipped_and_centered_during_open_and_close() -> void:
 			roll.get_global_rect().get_center().y, 0.01)
 
 
-func test_legacy_suite() -> void:
+func test_map_name_visibility_and_replay_follow_source() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS

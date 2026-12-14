@@ -19,6 +19,8 @@ signal island_progress_requested(map_id: int)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const BagFullIndicator = preload(
+	"res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
@@ -27,7 +29,6 @@ const TouchView = preload("res://game/field/runtime/touch_controls/touch_control
 const GameKeys = preload("res://engine/input/game_keys.gd")
 const ItemIcon = preload("res://engine/ui/item_icon/item_icon.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
-const MenuProgressChange = preload("res://game/menu/screen/menu_progress_change/menu_progress_change.gd")
 const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
 const FieldActorState = preload("res://game/field/actors/field_actor_state/field_actor_state.gd")
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
@@ -63,7 +64,7 @@ const StoryPerformanceHost = preload("res://game/field/runtime/story_performance
 ## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
-## 地图坐标单位；地形碰撞由地图的原生碰撞图层提供。
+## 地图坐标单位；角色通行由地图整数规则判定。
 const TILE := 16.0
 const HEAT_HAZE_MAP_GROUP: int = 1
 # Native 6/8px steps at the 50ms base interval; Engine.time_scale applies the speed setting.
@@ -239,6 +240,8 @@ var _followers_visible := true
 ## 跟随精灵随画面一起淡出，黑屏之后到事件结束都不再单独画；步号回到 0 时解锁。
 var _event_covered := false
 var _hero_summary: Control
+@onready var _bag_full_hud: Node2D = $BagFullHud
+@onready var _bag_full_indicator: BagFullIndicator = $BagFullHud/BagFullIndicator
 var _minimap: Control
 ## 经验 +20% 窗口的 HUD（`Field_Basic_hero_DrawUI:64-77`）：图标是第 7 组第 18 号道具，
 ## 下方数字是 `(+7 + 59999) / 60000` 的剩余分钟。
@@ -310,7 +313,6 @@ var _last_walk_time := -1
 var _played_time_remainder := 0.0
 var _legacy_time_reported := false
 ## 消息提示栈（`main.tscn` 的 `MessageStack`，原生 `Game_infoDraw`）。
-var messages: Control
 var _followers: Dictionary = {}
 var _encounter: Dictionary = {}
 var _wild_respawns: Dictionary = {}
@@ -419,11 +421,6 @@ const SERVICE_PAGES := {
 }
 
 
-## 宿主（`main.gd`）在加入场景后挂上提示栈：全局顶层 HUD，位置与地图／菜单无关。
-func set_messages(node: Control) -> void:
-	messages = node
-
-
 ## `Game_infoInit(icon_frame, text)`：图标帧号 < 0 表示无图标。
 func _push_message(icon_frame: int, text: String) -> void:
 	MessageStack.notify(icon_frame, text)
@@ -493,8 +490,6 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 	_store = store
 	_resources = resources
 	_assets = assets
-	if messages != null and messages.has_method("configure"):
-		messages.call("configure", _assets)
 	_chat_view.configure(assets)
 	var loaded: Dictionary = store.load_slot(slot)
 	if loaded.status == "error":
@@ -510,7 +505,13 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 			Vector2i(int(start["tile_x"]), int(start["tile_y"])))
 	_actors.configure(assets)
 	_map_effect.clear()
+	if story != null:
+		if story.item_inventory().full_changed.is_connected(_bag_full_indicator.present):
+			story.item_inventory().full_changed.disconnect(_bag_full_indicator.present)
+		story.dispose()
 	story = Story.new(resources, loaded.progress, StoryBattle)
+	story.item_inventory().full_changed.connect(_bag_full_indicator.present)
+	_bag_full_indicator.present(story.item_inventory().is_full())
 	story.initialize(loaded.status == "ready")
 	# 原生 `FieldCanvas_load`：载入存档／进野外画布时，HP 归 0 的精灵恢复成 1 HP。
 	story.restore_downed_monsters()
@@ -590,8 +591,6 @@ func _advance_exp_bonus(delta: float) -> void:
 		return
 	_exp_bonus_ms_remainder -= elapsed
 	parameter[Story.EXP_BONUS_KEY] = maxi(0, remaining - elapsed)
-	if menu_open and menu_view != null:
-		menu_view.sync_exp_bonus_remaining(int(parameter[Story.EXP_BONUS_KEY]))
 
 
 ## HUD 只在 `+7 > 0` 且地图 HUD 本身可见时出现；原生以分钟向上取整并补齐两位。
@@ -861,6 +860,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 		return false
 	if not _map_view.set_move_rects(story.move_rects()):
 		return false
+	_actors.set_collision_map(_map_view.collision_rules())
 	if not _actors.set_map_objects(effect.map.info, story.event_map_objects(),
 			_map_object_state(int(effect.map.get("id", -1)))):
 		push_error("地图物件绘制失败，请查看资源错误。")
@@ -1408,7 +1408,9 @@ func _update_local_actor_motion(actor_id: int, effect_id: int, motion: Dictionar
 		if String(motion.get("kind", "")) == "manual":
 			_actors.advance_hero_motion(previous.distance_to(current))
 			_camera.focus = _point(actor)
-			_follow_walk_tile(actor, effect_id)
+			if _follow_walk_tile(actor, effect_id):
+				motion["warp_wait"] = true
+				_actors.set_actor_motion_paused(actor_id, effect_id, true)
 	_actors.update_position(actor)
 	if actor_id == 0:
 		_position_camera()
@@ -1769,8 +1771,10 @@ func _ensure_manual_motion() -> void:
 	if _walk_direction == Vector2i.ZERO or _hero_motion_id >= 0 or \
 			_manual_motion_blocked or _motions_paused() or not dialogue.is_empty():
 		return
-	# Analog magnitude still selects walk/run; movement shares the four-way direction used by keys.
-	var direction := Vector2(_walk_direction)
+	# Facing remains four-way, but analog movement keeps its continuous direction.
+	var direction: Vector2 = Vector2(_walk_direction)
+	if _walk_stick.direction != Vector2.ZERO:
+		direction = _walk_stick.direction
 	var speed := WALK_SPEED * TILE
 	var action := FieldAction.Hero.WALK
 	if _manual_running():
@@ -2000,7 +2004,7 @@ func _start_npc_idle_motion(actor: Dictionary, state: Dictionary) -> void:
 	_npc_idle[actor_id] = state
 	_motions[motion_id] = {"actor": actor, "kind": "npc_idle", "destination": target}
 	if _actors.start_motion(actor_id, motion_id, start, target, NPC_IDLE_SPEED,
-			5):
+			FieldActorState.Action.WANDER):
 		return
 	_motions.erase(motion_id)
 	state.erase("motion_id")
@@ -3429,12 +3433,12 @@ func _gather_map_item(kind: int) -> bool:
 
 
 ## 跨格时同步剧情坐标；进入最近传送格时延迟检查，受阻传送不打断移动。
-func _follow_walk_tile(hero: Dictionary, effect_id: int) -> void:
+func _follow_walk_tile(hero: Dictionary, effect_id: int) -> bool:
 	var tile := Vector2i(floori(float(hero.x)), floori(float(hero.y)))
 	if tile != _walk_tile:
 		_walk_tile = tile
 		if not story.after_walk_step({"x": tile.x, "y": tile.y}):
-			return
+			return false
 	var hero_position := Vector2(float(hero.x), float(hero.y)) * TILE
 	var hero_rect := Rect2(hero_position, Vector2(TILE, TILE))
 	var nearest: Dictionary = {}
@@ -3449,12 +3453,13 @@ func _follow_walk_tile(hero: Dictionary, effect_id: int) -> void:
 			nearest_distance = distance
 	if nearest.is_empty():
 		_walk_warp_contact = NO_WARP_CONTACT
-		return
+		return false
 	var contact: Vector3i = Vector3i(int(story.map.id), int(nearest.tile_x), int(nearest.tile_y))
 	if _walk_warp_contact == contact:
-		return
+		return false
 	_walk_warp_contact = contact
 	call_deferred("_complete_walk_warp", nearest.duplicate(true), effect_id, contact.x)
+	return true
 
 
 func _complete_walk_warp(warp: Dictionary, effect_id: int, source_map: int) -> void:
@@ -3466,6 +3471,8 @@ func _complete_walk_warp(warp: Dictionary, effect_id: int, source_map: int) -> v
 		return
 	if _enter_warp(warp):
 		_cancel_field_motion(effect_id)
+	elif motion.erase("warp_wait"):
+		_actors.set_actor_motion_paused(0, effect_id, _motions_paused())
 
 
 
@@ -3747,23 +3754,21 @@ func _open_menu() -> void:
 		menu_view.title_requested.connect(_menu_title_requested)
 		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
 		menu_view.save_requested.connect(_menu_save_requested)
-		menu_view.progress_changed.connect(_menu_progress_changed)
+		menu_view.item_applied.connect(_menu_item_applied)
+		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
-	var progress := {}
 	var quest_count := 0
 	if story != null:
-		progress = story.progress.duplicate(true)
 		quest_count = story.main_quest_count()
-	menu_view.bind(progress, catalog, quest, quest_count)
+	menu_view.bind(story, catalog, quest, quest_count)
 	menu_view.show()
 	menu_open = true
 	menu_view.set_touch_key(_touch_key)
 	if catalog == null:
-		_menu_notice("游戏数值目录缺失；菜单没有生成替代数值。")
-	else:
-		_menu_notice("")
+		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
+	note = ""
 	_refresh()
 
 
@@ -3815,74 +3820,31 @@ func _close_menu() -> void:
 	_refresh()
 
 
-func _menu_notice(message: String) -> void:
-	note = message
-	if menu_view != null:
-		menu_view.notice = message
-		menu_view._render_content()
-	_refresh()
-
-
 func _menu_save_requested(_progress: Dictionary) -> void:
 	if not focused or not menu_open or battle_view != null or not _encounter.is_empty() or \
 			not narration.is_empty() or not mastery.is_empty() or not _motions.is_empty() or \
 			not dialogue.is_empty():
 		menu_view.finish_save(ERR_BUSY)
 		return
-	# Never write the view's snapshot wholesale; the host owns the live checkpoint.
+	# Save the host's stable checkpoint, not a transient menu state.
 	# 两处手动保存均把实际写盘结果交回共享 save_view，不借 note／notice 传递状态。
 	menu_view.finish_save(_commit_save())
 	_refresh()
 
 
-## 菜单副本经独立模块对照活进度后，宿主仍负责稳定性检查与提交。
-func _menu_progress_changed(progress: Dictionary) -> void:
-	if not menu_open or menu_view == null or story == null:
+## 操作完成后只呈现这次入手效果及进化，不重放或替换活进度。
+func _menu_item_applied(result: Dictionary) -> void:
+	RewardGrant.present_effects(result.get("gain_effects", []))
+	if not bool(result.get("evolved", false)):
 		return
-	var operation: Dictionary = menu_view.take_progress_operation()
-	var change := MenuProgressChange.new(story.progress, menu_view.gameplay_catalog)
-	var candidate: Dictionary = {}
-	var evaluation: Error = change.evaluate(progress, operation, candidate)
-	if evaluation == ERR_BUG:
-		menu_view.reject_progress_change()
-		return
-	if evaluation != OK or not focused or not dialogue.is_empty() or \
-			not _motions.is_empty() or battle_view != null or story.stable_state().is_empty() or \
-			not Story.validate_progress(candidate, int(story.progress.slot)):
-		_reject_menu_progress()
-		return
-	# NET 购买必须走 Story 入手入口，保留入手效果及任务检查。
-	if not operation.is_empty() and str(operation.get("kind", "")) == "network-buy":
-		var bought: int = story.network_buy_item(int(operation.get("item_id", -1)),
-			int(operation.get("count", 1)))
-		if bought == RewardGrant.ItemStatus.ERROR:
-			menu_view.reject_progress_change()
-			return
-		if bought == RewardGrant.ItemStatus.FULL:
-			_reject_menu_progress()
-			return
-		if not _drain_effects():
-			return
-		return
-	if str(operation.get("kind", "")) == "use":
-		var member_index := int(operation.get("member", -1))
-		if member_index >= 0 and member_index < story.progress.monsters.size() and \
-				not Battle.record_awakened(story.progress.monsters[member_index]) and \
-				Battle.record_awakened(candidate.monsters[member_index]):
-			var member: Dictionary = candidate.monsters[member_index]
-			story.progress = candidate.duplicate(true)
-			RewardGrant.present_effects(change.gain_effects)
-			_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
-			return
-	story.progress = candidate.duplicate(true)
-	RewardGrant.present_effects(change.gain_effects)
+	var member_index: int = int(result["member_index"])
+	var member: Dictionary = story.progress.monsters[member_index]
+	_record_evolution(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
 
 
-func _reject_menu_progress() -> void:
-	menu_view.bind(story.progress.duplicate(true), menu_view.gameplay_catalog,
-		menu_view.text_resource, story.main_quest_count())
-	menu_view.reject_progress_change()
-	_menu_notice("当前流程不稳定或菜单变更无效；没有改变原流程记录。")
+func _menu_network_purchase_completed() -> void:
+	if not _drain_effects():
+		push_error("NET 购买后的野外效果处理失败")
 
 
 ## 原生 `GameCanvas_Link` 的野外、公会和剧情战共用 `Game_Ready_Battle_mRun/mPaint`：
@@ -3940,6 +3902,20 @@ func _create_battle_view(id: int) -> void:
 	battle_view.exclusive_effect_requested.connect(exclusive_effect_requested.emit)
 	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
 	battle_view.battle_music_requested.connect(_resume_battle_music)
+	# 只接当前战斗子树的共享组件，避免把野外组件重复连接。
+	var battle_indicator: BagFullIndicator
+	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
+		if not battle_view.is_ancestor_of(node):
+			continue
+		if battle_indicator != null:
+			push_error("战斗场景包含多个满袋警示组件")
+			return
+		battle_indicator = node as BagFullIndicator
+	if battle_indicator == null:
+		push_error("战斗场景缺少满袋警示组件")
+		return
+	story.item_inventory().full_changed.connect(battle_indicator.present)
+	battle_indicator.present(story.item_inventory().is_full())
 	# 原生战斗态一套 `height − 51`（`0x788B` 掩码外的状态）；在 `start()` 之前切，战斗内第一条提示就落在基线。
 	battle_view.start(story.combat, _resources, _assets, story.progress, story.consume_item,
 		_battle_capture_monster)
@@ -4304,6 +4280,7 @@ func _refresh() -> void:
 	var style := _field_touch_style()
 	_touch_view.present(_field_touch_style(true), _touch_key)
 	_hero_summary.visible = style != 0
+	_bag_full_hud.visible = style != 0
 	_sync_exp_bonus_hud(style)
 	_minimap.visible = style != 0 and world_map_view == null
 	if style != 0:

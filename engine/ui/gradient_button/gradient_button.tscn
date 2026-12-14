@@ -1,0 +1,55 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://engine/ui/gradient_button/gradient_button.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="Gradient" id="selected_gradient"]
+offsets = PackedFloat32Array(0, 0.26, 0.499, 0.5, 0.65, 1)
+colors = PackedColorArray(0.0705882, 0.239216, 0.619608, 1, 0.145098, 0.360784, 0.733333, 1, 0.164706, 0.376471, 0.74902, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0117647, 0.0823529, 0.321569, 1)
+
+[sub_resource type="GradientTexture2D" id="selected_fill"]
+gradient = SubResource("selected_gradient")
+width = 1
+height = 64
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="normal_gradient"]
+offsets = PackedFloat32Array(0, 0.26, 0.499, 0.5, 0.65, 1)
+colors = PackedColorArray(0.27451, 0.27451, 0.27451, 1, 0.360784, 0.360784, 0.360784, 1, 0.360784, 0.360784, 0.360784, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0.164706, 0.164706, 0.164706, 1)
+
+[sub_resource type="GradientTexture2D" id="normal_fill"]
+gradient = SubResource("normal_gradient")
+width = 1
+height = 64
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[node name="GradientButton" type="Button"]
+custom_minimum_size = Vector2(49, 22)
+offset_right = 49.0
+offset_bottom = 22.0
+focus_mode = 0
+toggle_mode = true
+theme_override_styles/normal = SubResource("empty")
+theme_override_styles/hover = SubResource("empty")
+theme_override_styles/pressed = SubResource("empty")
+theme_override_styles/hover_pressed = SubResource("empty")
+theme_override_styles/focus = SubResource("empty")
+script = ExtResource("script")
+selected_fill = SubResource("selected_fill")
+normal_fill = SubResource("normal_fill")
+
+[node name="Caption" parent="." instance=ExtResource("label")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1

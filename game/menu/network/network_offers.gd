@@ -1,6 +1,6 @@
 extends RefCounted
 
-## NET 商品列表与购买规则；菜单宿主重放同一购买操作，不负责付款。
+## NET 商品列表与购买预览规则；付款尚未接通。
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 

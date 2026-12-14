@@ -18,7 +18,7 @@ func _present(kind: int, unit_price: int) -> Control:
 	return page
 
 
-func test_legacy_suite() -> void:
+func test_purchase_and_discard_layouts_show_the_correct_price() -> void:
 	var discard := _present(ConfirmLayout.ItemSelect.DISCARD, 0)
 	var discard_window: Control = discard.get_node("Window")
 	assert_eq(discard_window.window_size, Vector2i(160, 81),

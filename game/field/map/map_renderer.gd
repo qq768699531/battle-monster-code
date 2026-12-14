@@ -55,6 +55,10 @@ func set_move_rects(rects: Array) -> bool:
 	return true
 
 
+func collision_rules() -> BattleMap:
+	return _map_rules
+
+
 func clear() -> void:
 	_map_rules = null
 	for child in $Layers.get_children():

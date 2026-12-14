@@ -571,6 +571,96 @@ func test_deferred_hits_update_battle_vitals_on_the_hit_step() -> void:
 	assert_eq(battle.turns, 1, "行动结束后才推进回合")
 
 
+func test_passive_events_report_every_effect_in_native_order() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var events: Array[Dictionary] = []
+	battle.passive_activated.connect(func(owner: int, effect: int) -> void:
+		events.append({"owner": owner, "effect": effect}))
+	var attacker: Dictionary = battle.balls[3]
+	var defender: Dictionary = battle.balls[0]
+	attacker.passives[30] = 100
+	defender.passives[55] = 100
+	defender.passives[35] = 50
+	battle._physical_passives(attacker, defender, 20)
+	battle._physical_passives(attacker, defender, 20)
+	assert_eq(events, [{"owner": 3, "effect": 30}, {"owner": 0, "effect": 55},
+		{"owner": 0, "effect": 35}, {"owner": 3, "effect": 30},
+		{"owner": 0, "effect": 55}, {"owner": 0, "effect": 35}],
+		"反吸血与反击均按每次生效顺序提示，不按角色去重")
+	events.clear()
+	attacker.passives[30] = 0
+	defender.passives[55] = 0
+	defender.passives[35] = 0
+	battle._physical_passives(attacker, defender, 20)
+	assert_eq(events, [], "未发动的效果不提示")
+
+
+func test_inflicted_status_can_reflect_twice_in_native_order() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var events: Array[Dictionary] = []
+	battle.passive_activated.connect(func(owner: int, effect: int) -> void:
+		events.append({"owner": owner, "effect": effect}))
+	battle.balls[3].passives[25] = 100
+	battle.balls[3].passives[48] = 100
+	battle.balls[0].passives[48] = 100
+	var status: Dictionary = battle._passive_status(3, 0, 10, 10)
+	assert_eq(events, [{"owner": 3, "effect": 25}, {"owner": 3, "effect": 48},
+		{"owner": 0, "effect": 48}], "嵌套抗性先于外层抗性提示")
+	assert_eq(int(status.hit.target), 0, "两次反弹后状态回到原目标")
+	events.clear()
+	status = battle._passive_status(3, 0, 10, 0)
+	assert_false(status.hit.has("status"), "反弹目标没有伤害池时状态不生效")
+	assert_eq(events, [{"owner": 3, "effect": 25}, {"owner": 0, "effect": 48}])
+
+
+func test_status_snapshots_follow_freeze_and_reflection() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(_limit: int) -> int: return 0)
+	var events: Array[Dictionary] = []
+	battle.passive_activated.connect(func(owner: int, effect: int) -> void:
+		events.append({"owner": owner, "effect": effect}))
+	var display := battle.presentation_balls()
+	var action: Node = BattleActionScene.instantiate()
+	add_child_autofree(action)
+	action.reset_poses(battle.balls)
+	action.play([], display, battle.balls)
+	var frozen: Dictionary = battle._skill_status_hit(3, 0, 2, 2, 10)
+	action._apply_hit(frozen)
+	assert_true(display[0].statuses.has(2), "冻结命中时立即显示状态")
+	var damage: Dictionary = battle._hit(3, 0, false, 100, {0: 10}, false)
+	action._apply_hit(damage)
+	assert_false(display[0].statuses.has(2), "受到伤害解除冻结时同步移除效果")
+	battle.balls[3].passives[25] = 100
+	battle.balls[0].passives[48] = 100
+	var reflected: Dictionary = battle._hit(3, 0, false, 100, {0: 10, 3: 10}, false)
+	action._apply_hit(reflected)
+	reflected = battle._hit(3, 0, false, 100, {0: 10, 3: 10}, false)
+	action._apply_hit(reflected)
+	assert_true(display[3].statuses.has(StatusEffect.Code.POISON_HIGH), "反弹状态显示在攻击者")
+	assert_eq(events.slice(-4), [{"owner": 3, "effect": 25}, {"owner": 0, "effect": 48},
+		{"owner": 3, "effect": 25}, {"owner": 0, "effect": 48}], "同一角色多次发动均保留")
+
+
+func test_deferred_action_selects_only_after_revival() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(),
+		func(limit: int) -> int: return limit - 1)
+	for ball: Dictionary in battle.balls:
+		ball.speed = 0
+	battle.balls[0].speed = 300
+	battle.balls[0].statuses[2] = {"stacks": 1, "remaining": 3}
+	battle.balls[3].speed = 200
+	battle.balls[4].hp = 0
+	battle.balls[4].passives[Battle.REVIVE_PASSIVE] = 50
+	battle._deferred_action = {"actor": 3, "action": "attack"}
+	battle.finish_deferred_action()
+	assert_eq(int(battle.balls[0].statuses[2].remaining), 3, "回位前不提前消费受控状态")
+	assert_eq(battle.revive_by_passive(), [4])
+	battle.select_actor()
+	assert_eq(int(battle.balls[0].statuses[2].remaining), 2, "复活后仅选择一次并消费一次状态")
+
+
 func test_content_hits_are_settled_only_when_requested() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -899,11 +989,13 @@ func test_legacy_suite() -> void:
 	# 被动 21（`Ball_stdUse` 的 `0x86ed6`／`0x87178`）：心情增量再叠加该值。
 	fed.balls[3].passives.fill(0)
 	fed.balls[3].passives[ItemEffect.FEEL_PASSIVE] = 40
+	fed.balls[3].passive_slots[0] = [63, 1]
 	fed.balls[3].food = 10
 	var before_passive := int(fed.balls[3].feel)
-	fed.use_item(food_item.call(taste), 3)
+	var fed_result: Dictionary = fed.use_item(food_item.call(taste), 3)
 	assert_eq(int(fed.balls[3].feel) - before_passive, 30 + 40,
 		"passive 21 adds its value to the food feel gain")
+	assert_eq(fed_result.passive_slots_before[0], [63, 1], "提示保留觉醒前的技能槽")
 	# 原生是 `if ((char)v106[21] > 0)`：负的被动 21 不加（也不减）心情。
 	fed.balls[3].passives[ItemEffect.FEEL_PASSIVE] = -40
 	fed.balls[3].food = 10
@@ -1066,8 +1158,8 @@ func test_legacy_suite() -> void:
 	ready_party[2].passives[Battle.PRIORITY_PASSIVE] = 100
 	var ready := Battle.new(ready_enemies, ready_party, func(_limit: int) -> int: return 0)
 	assert_eq([int(ready.balls[0].priority), int(ready.balls[5].priority),
-		int(ready.balls[5].designated_target), ready.actor],
-		[0, Battle.PRIORITY_BOOST, 0, 5],
+		int(ready.balls[5].designated_target), ready.actor, ready.opening_passive_owner],
+		[0, Battle.PRIORITY_BOOST, 0, 5, 5],
 		"passive 59 keeps the first-strike priority only on the last roller")
 	# 35／36（`Param_dmg1BASIC` 的 `0x79938`／`0x79ab0`）：受方被普攻打中后把自己的
 	# `ext[539]` 置成 35、`obj+264` 指向攻击方（相性不利时再叠加 36，上限 255）。
@@ -1097,8 +1189,8 @@ func test_legacy_suite() -> void:
 	warded.balls[4].passives[58] = 50
 	warded.balls[4].hp = 0
 	assert_eq([int(warded._base_damage(warded.balls[3], warded.balls[0], true)),
-		int(warded.revive_by_passive()), int(warded.balls[4].hp)],
-		[0, 4, int(int(warded.balls[4].max_hp) * 50 / 100)],
+		warded.revive_by_passive(), int(warded.balls[4].hp)],
+		[0, [4], int(int(warded.balls[4].max_hp) * 50 / 100)],
 		"passive 40-45 negates a skill by the attacker attribute and 58 revives a fainted member")
 	# 命中附状态（`Param_dmg1PASSIVE`）：攻击方被动 25 掷中 → 目标中毒，目标被动 48
 	# 抗性掷中时把状态反弹回攻击者；本次伤害不小于目标当前 HP（一击必杀）时不附状态。
@@ -1106,19 +1198,26 @@ func test_legacy_suite() -> void:
 	# 受方抵抗成立时的 48／49／50／53／54）。
 	var inflicting := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
+	var passive_events: Array[Dictionary] = []
+	inflicting.passive_activated.connect(func(owner: int, effect: int) -> void:
+		passive_events.append({"owner": owner, "effect": effect}))
 	inflicting.balls[3].passives[25] = 100
-	var poisoned_target: Array = inflicting._passive_status(3, 0, 10)
+	var poisoned_target: Dictionary = inflicting._passive_status(3, 0, 10)
 	inflicting.balls[1].passives[48] = 100
-	var rebounded: Array = inflicting._passive_status(3, 1, 10)
-	assert_true(poisoned_target == [3] and
+	var rebounded: Dictionary = inflicting._passive_status(3, 1, 10, 10)
+	assert_true(int(poisoned_target.hit.target) == 0 and
 		inflicting.balls[0].statuses.has(StatusEffect.Code.POISON_HIGH) and
-		rebounded == [3, 1] and inflicting.balls[3].statuses.has(StatusEffect.Code.POISON_HIGH) and
+		int(rebounded.hit.target) == 3 and
+		passive_events == [{"owner": 3, "effect": 25}, {"owner": 3, "effect": 25},
+			{"owner": 1, "effect": 48}] and
+		inflicting.balls[3].statuses.has(StatusEffect.Code.POISON_HIGH) and
 		inflicting._passive_status(3, 2, int(inflicting.balls[2].hp)).is_empty(),
 		"passive 25 inflicts poison, the 48 resistance rebounds it, and a lethal hit carries none")
 	# 同一份名单要随命中结果交给界面（`battle_view` 据此推 556「发动」）。
+	passive_events.clear()
 	var landing: Dictionary = inflicting._hit(3, 0, false, 100,
 		{0: int(inflicting.balls[0].hp) / 2}, false)
-	assert_eq(landing.get("activated_passives", []), [3],
+	assert_eq(passive_events, [{"owner": 3, "effect": 25}],
 		"the landed hit carries the passive owner for the 556 notice")
 	# 技能附状态时的反弹（`Param_dmg2SKILL` 的 `case 1`／`0x18–1A`／`case 6`）：受方被动
 	# 掷中就改附给施术者，强度档换成攻击方的 `v33`（攻击方相性不利才 +3）；没这条被动就照常附给受方。
@@ -1188,8 +1287,8 @@ func test_legacy_suite() -> void:
 	var expected_tick := poison_value * \
 		int(Battle.POISON_PERCENT[StatusEffect.POISON_CODES.find(StatusEffect.Code.POISON_HIGH)]
 			[poison_tier - 1]) / 100
-	assert_eq([int(healed.damage), int(healer.hp)],
-		[expected_tick, before_heal + int(healer.max_hp) * heal_percent / 100 - expected_tick],
+	assert_eq([int(healed.damage), int(healer.hp), bool(healed.passive_healed)],
+		[expected_tick, before_heal + int(healer.max_hp) * heal_percent / 100 - expected_tick, true],
 		"passive 57 heals before the poison tick")
 	# 主动效果槽的读取（`Param_atk1ACTIVE`／`Param_atk2ACTIVE`／
 	# `Param_def1ACTIVE`）：普攻攻击加成读槽 12／13（每层 ×(rand%2+2)／×(rand%3+2)），

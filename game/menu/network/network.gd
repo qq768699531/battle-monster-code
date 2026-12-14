@@ -78,13 +78,13 @@ func _confirm() -> void:
 		host._render_content()
 		return
 	var offer: Dictionary = _offers[host.selected_network_index]
-	var preview: Dictionary = host.Menu.buy_network_offer(host.story_progress.duplicate(true), offer)
+	var preview: Dictionary = host.Menu.buy_network_offer(host.story_runtime.progress.duplicate(true), offer)
 	if preview.is_empty():
 		return
 	if not preview.get("ok", false):
 		var owned_green: bool = int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
 			ItemEffect.AUTO_EXPERIENCE_INDEX) and \
-			host.story_progress.get("parameter", {}).get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true
+			host.story_runtime.progress.get("parameter", {}).get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true
 		if owned_green:
 			$Confirm.present_message(host._menu_text(Msg.Id.WARNING_CANNOT_BUY))
 			$Confirm.show()

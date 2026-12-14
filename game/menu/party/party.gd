@@ -37,7 +37,7 @@ func _open_party_actions(index: int) -> void:
 
 func slot_count() -> int:
 	var count: int = host._party_display_members().size()
-	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
+	var capacity: Variant = SaveData.monster_capacity(host._presentation_progress())
 	if capacity is int and capacity >= 0:
 		count = maxi(count, capacity)
 	# 真实上限只到容量本身；补齐到整页由 `slot_grid` 画成禁用栏位。
@@ -119,7 +119,7 @@ func _render_party() -> void:
 		$Monster.hide()
 		host._pages.party_equipment._render_party_equipment()
 		return
-	var monsters: Variant = SaveData.monsters(host.story_progress)
+	var monsters: Variant = SaveData.monsters(host._presentation_progress())
 	if not monsters is Array:
 		monsters = []
 	var indices: Array[int] = host._party_display_members()
@@ -127,8 +127,8 @@ func _render_party() -> void:
 	for index in indices:
 		if index >= 0 and index < monsters.size():
 			displayed.append(monsters[index])
-	var order: Array = host.Menu.native_party_order(host.story_progress)
-	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
+	var order: Array = host.Menu.native_party_order(host._presentation_progress())
+	var capacity: Variant = SaveData.monster_capacity(host._presentation_progress())
 	_present_summary(monsters, order)
 	var navigable: int = ceili(float(slot_count()) / float($Grid.columns)) * $Grid.columns
 	host.selected_party_member_index = clampi(host.selected_party_member_index, 0, navigable - 1)
@@ -164,7 +164,7 @@ func _render_party() -> void:
 	var member: Variant = null
 	if member_index >= 0 and member_index < monsters.size():
 		member = monsters[member_index]
-	var details = host.Menu.native_member_details(host.story_progress, host.gameplay_catalog, member_index)
+	var details = host.Menu.native_member_details(host._presentation_progress(), host.gameplay_catalog, member_index)
 	if details.get("ok", false):
 		$Monster.present(member, details)
 		$Monster.visible = not host.party_equip_open
@@ -174,7 +174,7 @@ func _render_party() -> void:
 
 
 func _describe_party_member(monster: Variant, index: int) -> Dictionary:
-	var order: Array = host.Menu.native_party_order(host.story_progress)
+	var order: Array = host.Menu.native_party_order(host._presentation_progress())
 	return {
 		"icon": host._party_icon(monster),
 		"grade": host._party_grade_color(monster),
@@ -184,7 +184,7 @@ func _describe_party_member(monster: Variant, index: int) -> Dictionary:
 
 
 func _present_summary(monsters: Array, order: Array) -> void:
-	var capacity: Variant = SaveData.monster_capacity(host.story_progress)
+	var capacity: Variant = SaveData.monster_capacity(host._presentation_progress())
 	var capacity_text := "--"
 	if capacity is int and capacity >= 0:
 		capacity_text = str(capacity)
@@ -192,8 +192,8 @@ func _present_summary(monsters: Array, order: Array) -> void:
 	$BallCount.tooltip_text = "当前进度未记录精灵球容量。"
 	if capacity_text != "--":
 		$BallCount.tooltip_text = ""
-	var used: Variant = host.Menu.party_points(host.story_progress, host.gameplay_catalog, order)
-	var point_limit: Variant = host.Menu.party_point_limit(host.story_progress)
+	var used: Variant = host.Menu.party_points(host._presentation_progress(), host.gameplay_catalog, order)
+	var point_limit: Variant = host.Menu.party_point_limit(host._presentation_progress())
 	var used_text := "--"
 	if used != null:
 		used_text = str(used)
@@ -210,7 +210,7 @@ func _present_summary(monsters: Array, order: Array) -> void:
 	else:
 		# 原生 `Ball_guildPartys`：档位基数（`Ball_guildGrade` 档位）+ 标准等级 / 20。
 		var grade_title: String = str(host._menu_text(
-			host.Menu.guild_title_record(host.story_progress)))
+			host.Menu.guild_title_record(host._presentation_progress())))
 		$PartyUsage.tooltip_text = "当前公会档位：%s，PARTY 点上限 %d。" % [grade_title, point_limit]
 	if used == null:
 		$PartyUsage.tooltip_text += "\n出战成员品级资料缺失，已用 PARTY 点也无法确定。"

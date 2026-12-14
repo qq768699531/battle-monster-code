@@ -44,8 +44,6 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
-## 用了道具之后原生状态 21 ITEM2 空跑 16 帧（`Battle_Item2_mRun` 的 `run_counter > 15`）。
-const ITEM_FRAMES := 16
 ## 原生 Battle_Defence_init、Battle_Capture_Action_*、Battle_Win_init。
 enum Sound {
 	VICTORY = 115,
@@ -85,6 +83,7 @@ enum DefeatPage { ITEM, FEE, REVIVED, RETURN, NETWORK, WILD_REVIVE }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
+@onready var _field: Control = $Field
 ## 原生 `Battle_Menu_mHide`／`Battle_Taget_mHide` 的淡出帧数上限 7：
 ## `Object_drawSPRITE` 按 `alpha = 256 − 12 * n` 画，所以最低到 172/256。
 const FADE_STEPS := 7
@@ -109,6 +108,9 @@ const PASSIVE_NOTICE_ALLY_COLOR := "#PFF0#C0"
 const PASSIVE_NOTICE_ENEMY_COLOR := "#PF00#C0"
 
 var battle: RefCounted
+@export var message_stack_position: Vector2
+var _previous_message_position: Vector2
+var _message_position_applied := false
 var phase := "loading"
 var target := 0
 var selected_action := "attack"
@@ -126,6 +128,8 @@ var _action_target := -1
 ## 本次演出的行动种类（attack／skill／guard／item／capture）。`battle.actor` 在行动结算后就指向
 ## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
 var _action_kind := "attack"
+var _selection_pending := false
+var _return_revivals_pending := false
 var _content_monster: MonsterContent
 var _content_candidates: Array[int] = []
 var _buttons: Array[Button] = []
@@ -175,6 +179,8 @@ var _presentation: RefCounted
 ## 胜利结算（原生状态 26）：`Battle_Win_SetResult` 一次算好的经验／金币／掉落，
 ## 由 `Result` 窗口展示，窗口打开后由调用方发放奖励。
 var settlement: RefCounted
+var _result_opened: bool = false
+var _settlement_announced := false
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
 ## 等待演出到第 21 帧的捕获记录。
@@ -195,7 +201,7 @@ var _sys_ready := false
 func _ready() -> void:
 	_action.stepped.connect(_action_stepped)
 	_action.finished.connect(_action_finished)
-	_action.return_stepped.connect(_return_stepped)
+	_action.return_revival_due.connect(_return_revival_due)
 	_action.return_finished.connect(_finish_return)
 	_action.hit_shake.connect(_shake_hit)
 	_action.effect_requested.connect(effect_requested.emit)
@@ -238,18 +244,22 @@ func _ready() -> void:
 func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		progress: Dictionary = {}, consume_item: Callable = Callable(),
 		capture_monster: Callable = Callable()) -> bool:
+	if battle != null and battle.passive_activated.is_connected(_say_effect_activated):
+		battle.passive_activated.disconnect(_say_effect_activated)
 	battle = model
 	_resources = resources
 	_assets = assets
 	if assets == null:
 		_assets = get_node_or_null("/root/AssetCatalog")
+	if not battle.passive_activated.is_connected(_say_effect_activated):
+		battle.passive_activated.connect(_say_effect_activated)
 	_progress = progress
 	_consume_item = consume_item
 	_capture_monster = capture_monster
+	_selection_pending = false
 	$Info.hide()
 	$Items.hide()
-	$Result.hide()
-	$Result.stage = "closed"
+	$Result.reset()
 	$CaptureBox.hide()
 	$Defeat.hide()
 	_defeat_page = DefeatPage.ITEM
@@ -258,6 +268,8 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Actions.show()
 	$Field.reset_hud()
 	settlement = null
+	_result_opened = false
+	_settlement_announced = false
 	_capture_record.clear()
 	_capture_caught = false
 	_capture_result_pending = false
@@ -290,6 +302,10 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		_resources = Resources.new()
 		_resources.initialize(_assets)
 	$Field.configure(_assets)
+	if not _message_position_applied:
+		_previous_message_position = Messages.message_position
+		_message_position_applied = true
+	Messages.message_position = message_stack_position
 	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
 		$Field.present_network_backdrop()
@@ -312,6 +328,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 		if not _load_monster_actions(species):
 			return false
 	_display_balls = battle.presentation_balls()
+	_announce_opening_passive()
 	_next()
 	return not _closed
 
@@ -361,8 +378,6 @@ func _action_stepped() -> void:
 				if strength == ATTRIBUTE_ADVANTAGE:
 					message = Msg.Id.DAMAGE_ADVANTAGE
 				MessageStack.say_record(message)
-			"passive":
-				_say_passive_activated(int(note.get("owner", 0)))
 	_refresh_display()
 
 
@@ -375,6 +390,7 @@ func _action_finished() -> void:
 			return
 		if _action_kind in ["attack", "skill", "guard"]:
 			battle.finish_deferred_action()
+			_selection_pending = true
 		_state_25()
 
 
@@ -392,11 +408,6 @@ func _action_finished() -> void:
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
-	# 原生 `Battle_Position_mRun` 的被动 58 分支：状态 25 时对「HP 0 且还没用过」的队员
-	# `Battle_Die_Revival(obj, 2, 值)`（HP = 上限 × 值 / 100、SP 回满）。
-	var revived: int = battle.revive_by_passive()
-	if revived >= 0:
-		_action.drop_grave(revived)
 	var from := {}
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
@@ -405,24 +416,39 @@ func _state_25() -> void:
 		from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
+	_return_revivals_pending = true
 	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 	$Field.set_scene_motion_targets(targets)
 	_action.begin_return(from, targets)
 	_refresh_display()
 
 
-## POSITION 的一个关键帧已推进：只需重画（模块采样整段回槽曲线）。
-func _return_stepped(_frame: int) -> void:
-	if phase != "position" or _closed:
+## 场景事件与结束信号共用一次性检查，确保跳过方法轨时仍在胜败判断前结算。
+func _return_revival_due() -> void:
+	if phase != "position" or _closed or not _return_revivals_pending:
 		return
+	_return_revivals_pending = false
+	var revived: Array[int] = battle.revive_by_passive()
+	if not revived.is_empty():
+		battle.result = null
+		_display_balls = battle.presentation_balls()
+	for owner: int in revived:
+		_action.drop_grave(owner)
+		_action.set_idle_pose(owner)
+		_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
+		_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
 	_refresh_display()
 
 
 func _finish_return() -> void:
+	_return_revival_due()
 	# 全部对象已经回到编队槽，下一回合的后移从 0 重新数。
 	$Field.set_scene_motion_targets({})
 	_turn_steps = 0
 	_applied_steps = -1
+	if _selection_pending:
+		_selection_pending = false
+		battle.select_actor()
 	if _begin_poison():
 		return
 	_next()
@@ -436,6 +462,8 @@ func _begin_poison() -> bool:
 		return false
 	var index := int(battle.actor)
 	var response: Dictionary = battle.settle_poison(index)
+	if bool(response.get("passive_healed", false)):
+		_say_effect_activated(index, Battle.POISON_HEAL_PASSIVE)
 	var damage := int(response.get("damage", 0))
 	if damage <= 0:
 		return false
@@ -459,12 +487,17 @@ func _finish_poison() -> void:
 		var index := int(battle.actor)
 		if index >= 0 and not battle.balls[index].is_empty() and int(MemberState.value(battle.balls[index], "hp")) <= 0:
 			# 被毒打倒：原生走 `BattleCanvas_SetNext(POSITION)` 让状态 25 处理阵亡并换下一位。
-			battle.select_actor()
+			_selection_pending = true
+			_state_25()
+			return
 	_next()
 
 
 func _exit_tree() -> void:
 	_closed = true
+	if _message_position_applied:
+		Messages.message_position = _previous_message_position
+		_message_position_applied = false
 	$Field.clear_content_sequence()
 	$Field.set_scene_motion_targets({})
 	_action.stop()
@@ -584,11 +617,12 @@ func _next() -> void:
 ## 底部友方怪物信息按 `BattleCanvas_mon_DrawUI` 的平方序列滑出并隐藏，右侧常驻触控键
 ## （OK／MON INFO／AUTO／CAPTURE／CLR）由 `EFC_mainTouchINIT` 全部撤掉，滑完才开 228×240 窗口。
 func _begin_victory() -> void:
+	if not _prepare_settlement():
+		return
 	audio_stop_requested.emit()
 	exclusive_effect_requested.emit(Sound.VICTORY)
 	_clear_buttons()
 	$Actions.hide()
-	$Field.hud_exit_finished.connect(_open_result, CONNECT_ONE_SHOT)
 	$Field.start_hud_exit()
 	if $Field.hud_exited():
 		_open_result()
@@ -597,26 +631,38 @@ func _begin_victory() -> void:
 ## 原生状态 26 WIN：`Battle_Win_init` 先 `Battle_Win_SetResult` 算好经验／金币／掉落，
 ## 再载入 `common/ui_window.fbm` 开 228×240 窗口；标题按 `Battle_Win_Draw` 取
 ## `JC_fxt2Return(13)`（一般战斗）或 `(14)`（`GameState == GAME_STATE_FIELD`，即剧情事件战）。
-## 奖励在窗口打开完成后交给调用方，数字展示不决定发放时机。
+## 窗口打开完成后先恢复栈位置，再依次显示被动提示并发放奖励；数字展示不决定发放时机。
 func _open_result() -> void:
-	if phase != "result" or battle == null or battle.result != "won" or settlement != null:
+	if phase != "result" or battle == null or battle.result != "won" or _result_opened:
 		return
-	settlement = Settlement.create(battle, _progress, _presentation.catalog,
-		battle._random, _auto_announced, event_drop)
-	if settlement == null:
-		process_mode = Node.PROCESS_MODE_DISABLED
+	if not _prepare_settlement():
 		return
-	$Result.finished.connect(_finish, CONNECT_ONE_SHOT)
-	$Result.ready_to_grant.connect(_result_ready_to_grant, CONNECT_ONE_SHOT)
+	_result_opened = true
 	var title_id: int = 14
 	if battle.allow_flee:
 		title_id = 13
 	$Result.open(settlement, _presentation, _progress, title_id)
 
 
-func _result_ready_to_grant() -> void:
+func _prepare_settlement() -> bool:
+	if settlement != null:
+		return true
+	settlement = Settlement.create(battle, _progress, _presentation.catalog,
+		battle._random, _auto_announced, event_drop)
 	if settlement == null:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		return false
+	return true
+
+
+func _result_display_finished() -> void:
+	if _closed or phase != "result" or not _result_opened or settlement == null or _settlement_announced:
 		return
+	_settlement_announced = true
+	if _message_position_applied:
+		Messages.message_position = _previous_message_position
+	for notice: Dictionary in settlement.passive_notices:
+		_say_effect_activated(int(notice.owner), int(notice.effect))
 	settlement_ready.emit(settlement)
 
 
@@ -956,6 +1002,8 @@ func _use_item() -> void:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	var code: int = int(response.get("code", 0))
+	if response.has("passive_slots_before"):
+		_say_effect_activated(target, ItemEffect.FEEL_PASSIVE, response.passive_slots_before)
 	# 扣道具只看 `Ball_stdUse` 的 `v6`：经验窗口、随机生成等分支也要扣，并不止会播特效的那几种。
 	if bool(response.get("consumed", false)) and not _consume_item.call(item_id, 1):
 		push_error("战斗道具扣除失败：%d" % item_id)
@@ -972,40 +1020,26 @@ func _use_item() -> void:
 	_begin_item_action(code)
 
 
-## 原生使用了道具之后进状态 21 ITEM2：`Battle_Item2_mRun` 空跑 `Object_procRUN`
-## ＋`Battle_mapFOCUS` 16 帧（0.8 秒，特效在这段时间里播完），然后 `SetNext(POSITION)`；
-## `Battle_Item2_mPaint` 只画场地，不画窗口。这里用同样的 16 步空步驱动，
-## 第 0 步把 `b_effect` 挂在目标身上。
+## 使用道具后由场景片段保持效果的播放时间，片段结束后进入回位。
 func _begin_item_action(code: int) -> void:
 	phase = "action"
 	_acting_actor = battle.actor
 	_action_target = target
 	_action_kind = "item"
-	var frames: Array = []
-	for step in ITEM_FRAMES:
-		var frame: Dictionary = {"actor": battle.actor, "action": AniAction.Clip.IDLE,
-			"frame": 0, "hits": []}
-		if step == 0:
-			# code 5（HP＋SP 一起回）在原生是连着建两个特效对象（28 与 27）。
-			frame["flash"] = []
-			if code in [ItemEffect.Code.HP, ItemEffect.Code.BOTH, ItemEffect.Code.FEEL_GOOD,
-					ItemEffect.Code.FEEL_BAD, ItemEffect.Code.FOOD_RESTORED]:
-				frame["flash"].append({"slot": target, "action": HitEffect.ITEM_HP_ACTION})
-			if code in [ItemEffect.Code.SP, ItemEffect.Code.BOTH]:
-				frame["flash"].append({"slot": target, "action": HitEffect.ITEM_SP_ACTION})
-			# code 5（HP＋SP 一起回）在原生是连着建两个特效对象（28 与 27）；治疗异常状态
-			# （`Ball_stdUse` 返回 7）在 `Battle_Target_mKeyPressed` 里走 `LABEL_25`，与复活同为动作 29。
-			if code in [ItemEffect.Code.REVIVED, ItemEffect.Code.CURED]:
-				frame["flash"].append({"slot": target, "action": HitEffect.REVIVE_ACTION})
-			if code == ItemEffect.Code.REVIVED:
-				# 原生状态 21 之后进 POSITION 时 `Battle_objANI(obj, 0)` 把复活的对象切回待机，
-				# 所以这里直接把显示动作换成待机，不留墓碑。
-				_action.drop_grave(target)
-		frames.append(frame)
+	var effects: Array[Dictionary] = []
+	if code in [ItemEffect.Code.HP, ItemEffect.Code.BOTH, ItemEffect.Code.FEEL_GOOD,
+			ItemEffect.Code.FEEL_BAD, ItemEffect.Code.FOOD_RESTORED]:
+		effects.append({"slot": target, "action": HitEffect.ITEM_HP_ACTION})
+	if code in [ItemEffect.Code.SP, ItemEffect.Code.BOTH]:
+		effects.append({"slot": target, "action": HitEffect.ITEM_SP_ACTION})
+	if code in [ItemEffect.Code.REVIVED, ItemEffect.Code.CURED]:
+		effects.append({"slot": target, "action": HitEffect.REVIVE_ACTION})
+	if code == ItemEffect.Code.REVIVED:
+		_action.drop_grave(target)
 	_display_balls = battle.presentation_balls()
 	_fade.clear()
 	selected_item = {}
-	_action.play(frames, _display_balls, battle.balls)
+	_action.begin_item(_display_balls, battle.balls, battle.actor, effects)
 
 
 ## `Ball_stdUseEx` 的返回码 → 提示文本。拼装规则（HP／SP 前缀、481 的百分比）与其他
@@ -1225,11 +1259,38 @@ func _content_reaction_finished(actor: int) -> void:
 		_action.content_reaction_finished(actor)
 
 
-## 原生 `Param_atkPASSIVE` 的「被动发动」提示（`"[%s] %s"` 的第一个 `%s` 是被动记录名、
-## 第二个是 `JC_fxt2Return(556)` 的正文「发动」），行首调色板码按「敌方 / 我方」分档。
-func _say_passive_activated(owner: int) -> void:
+## 开场只对最后一次成功的先手判定提示；同效果的多个装备只取第一个有效槽。
+func _announce_opening_passive() -> void:
+	var owner: int = battle.opening_passive_owner
+	battle.opening_passive_owner = Battle.NO_TARGET
+	if owner == Battle.NO_TARGET:
+		return
+	_say_effect_activated(owner, Battle.PRIORITY_PASSIVE)
+
+
+func _say_effect_activated(owner: int, effect: int, saved_slots: Array = []) -> void:
+	var catalog: GameplayData = _assets.load_gameplay_catalog()
+	if catalog == null:
+		push_error("战斗被动提示无法读取玩法目录")
+		return
+	var slots: Array = saved_slots
+	if slots.is_empty():
+		slots = battle.balls[owner].passive_slots
+	for slot: Array in slots:
+		if int(slot[1]) <= 0:
+			continue
+		var definition: PassiveDefinition = catalog.passive(int(slot[0]))
+		if definition == null:
+			push_error("战斗被动提示找不到技能 %d" % int(slot[0]))
+			return
+		if definition.effect == effect:
+			_say_passive_record(owner, definition.id)
+			return
+
+
+func _say_passive_record(owner: int, passive_id: int) -> void:
 	var passive_name: String = _assets.text_message(PASSIVE_NAME_SOURCE,
-		PASSIVE_NAME_RECORD % Battle.passive_id_of(battle.balls[owner]))
+		PASSIVE_NAME_RECORD % passive_id)
 	var color := PASSIVE_NOTICE_ALLY_COLOR
 	if owner < Battle.ENEMY_SLOTS:
 		color = PASSIVE_NOTICE_ENEMY_COLOR
@@ -1707,12 +1768,12 @@ func _run_counter() -> float:
 
 
 ## 行动步号仅用于识别横幅触发／清除与底图压暗；横幅的连续几何由自己的场景播放器持有。
-## POSITION 仍延续步号，使短技能返回待机时不会立即取消横幅的退出段。
+## POSITION 保持当前步号，使短技能返回待机时不会重新触发横幅。
 func _banner_step() -> int:
 	if phase == "action":
 		return _action.current_step
 	if phase == "position":
-		return _action.current_step + _action.return_frame
+		return _action.current_step
 	return -1
 
 

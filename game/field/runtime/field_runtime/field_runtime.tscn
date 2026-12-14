@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=29 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [ext_resource type="Script" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://game/field/map/map_name_view/map_name_view.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://game/field/map/map_effect.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://game/field/monsters/hero_summary/hero_summary.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
 [ext_resource type="PackedScene" path="res://game/field/map/minimap/minimap.tscn" id="9"]
 [ext_resource type="Shader" path="res://game/field/runtime/field_runtime/map_filter.gdshader" id="10"]
 [ext_resource type="PackedScene" path="res://game/field/dialogue/narration_view/narration_view.tscn" id="11"]
@@ -105,6 +106,13 @@ texture = SubResource("ViewportTexture_world")
 
 [node name="HeroSummary" parent="." instance=ExtResource("8")]
 z_index = 98
+
+[node name="BagFullHud" type="Node2D" parent="."]
+visible = false
+z_index = 99
+
+[node name="BagFullIndicator" parent="BagFullHud" instance=ExtResource("bag_full_indicator")]
+position = Vector2(55, 39)
 
 [node name="ExpBonus" type="Control" parent="."]
 visible = false

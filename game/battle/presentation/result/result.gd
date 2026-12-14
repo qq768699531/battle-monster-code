@@ -21,8 +21,8 @@ const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 ## 数值全部来自 `BattleSettlement`（`Param_expSET`／`Ball_stdEXP` 的同一套阈值）。
 
 signal finished
-## 结算窗口完全打开后通知宿主发放奖励，与数字展示的推进无关。
-signal ready_to_grant
+## 结算窗口完成显示时通知宿主，与数字展示的推进无关。
+signal display_finished
 signal effect_requested(resource_id: int)
 
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
@@ -77,7 +77,13 @@ func _ready() -> void:
 	for row: Control in _item_rows:
 		row.get_node("Icon").set_anchors_preset(Control.PRESET_TOP_LEFT)
 	%Confirm.pressed.connect(_on_confirm_pressed)
-	window.transition_finished.connect(_transition_finished)
+
+
+func reset() -> void:
+	stage = "closed"
+	progress_player.stop()
+	window.stop_transition()
+	hide()
 
 
 ## `Battle_Win_init`：传入算好的结算与窗口标题（`JC_fxt2Return(13)` 战斗、`(14)` 野外事件）。
@@ -107,7 +113,7 @@ func _transition_finished(opened: bool) -> void:
 	if not opened or stage != "opening":
 		return
 	stage = "gain"
-	ready_to_grant.emit()
+	display_finished.emit()
 	progress_player.play(&"gain")
 	progress_player.advance(0.0)
 	_render()

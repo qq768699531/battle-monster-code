@@ -25,8 +25,8 @@ extends Node
 
 signal stepped
 signal finished
-signal return_stepped(frame: int)
 signal return_finished
+signal return_revival_due
 signal effect_requested(resource_id: int)
 ## 暴击命中要抖屏（原生把 `BattleData + 0x44` 置 6）：整屏偏移由宿主的播放器做。
 signal hit_shake
@@ -45,7 +45,7 @@ const ATTRIBUTE_DISADVANTAGE := -1
 ## 原生每游戏帧 50 ms（`EFC_thrSPEED` 的基准档）；一个行动步就是一帧。
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
 const RETURN_WEIGHT_TRACK := 0
-const RETURN_POSITION_TRACK_BASE := 2
+const RETURN_POSITION_TRACK_BASE := 1
 const RETURN_SLOT_COUNT := 6
 ## 场景的 POSITION 片段保留原生 `run_counter > 10` 的结束时机：11 帧（约 0.55 秒）。
 ## 回槽关键帧表达原版逐帧减半，第 11 帧清除剩余尾差，结束时机不变。
@@ -68,12 +68,10 @@ var flashes: Array[Dictionary] = []
 var recoil: Dictionary = {}
 ## 阵亡但还没换墓碑的槽（动作播完才换，见 `field.present`）。
 var graves: Dictionary = {}
-var return_frame := 0
 var return_weight := 1.0
 
 var _recoil_start: Dictionary = {}
 var _reported_strength: Dictionary = {}
-var _reported_passive: Dictionary = {}
 var _balls: Array = []
 var _display: Array = []
 var _resolve_step: Callable
@@ -132,7 +130,6 @@ func play(new_steps: Array, display: Array, balls: Array, resolve_step: Callable
 	graves.clear()
 	_recoil_start.clear()
 	_reported_strength.clear()
-	_reported_passive.clear()
 	clear_effects()
 	notes.clear()
 	if steps.is_empty():
@@ -150,6 +147,16 @@ func begin_content(display: Array, balls: Array, actor: int, skill: bool) -> voi
 	poses[actor]["content_skill"] = skill
 
 
+func begin_item(display: Array, balls: Array, actor: int, effects: Array[Dictionary]) -> void:
+	play([], display, balls)
+	current_step = 0
+	set_idle_pose(actor)
+	flashes.assign(effects)
+	stepped.emit()
+	_timeline.play(&"item")
+	_timeline.advance(0.0)
+
+
 func apply_content_hits(hits: Array[Dictionary], sounds: Array) -> void:
 	current_step += 1
 	popups.clear()
@@ -163,6 +170,7 @@ func apply_content_hits(hits: Array[Dictionary], sounds: Array) -> void:
 			poses[target] = actor_pose
 		elif int(hit.damage) >= 0:
 			poses[target]["looped"] = false
+	_append_speed_flashes(hits)
 	_recoil_start.clear()
 	recoil.clear()
 	stepped.emit()
@@ -193,7 +201,6 @@ func remove_content_clone(slot: int) -> void:
 func stop() -> void:
 	# 默认停止会将旧片段求值到首帧，切换时必须保留当前画面。
 	_timeline.stop(true)
-	return_frame = 0
 	_content_actor = -1
 	steps = []
 	current_step = -1
@@ -250,7 +257,6 @@ func begin_return(from: Dictionary, targets: Dictionary) -> void:
 		for key in clip.track_get_key_count(RETURN_WEIGHT_TRACK):
 			var weight: float = clip.track_get_key_value(RETURN_WEIGHT_TRACK, key)
 			clip.track_set_key_value(track, key, start * weight)
-	return_frame = 0
 	_timeline.play(&"return")
 	_timeline.advance(0.0)
 
@@ -275,10 +281,9 @@ func _start_timeline() -> void:
 
 func _timeline_finished(animation: StringName) -> void:
 	if animation == &"return":
-		return_frame = 0
 		return_finished.emit()
 		return
-	if animation != &"action":
+	if animation != &"action" and animation != &"item":
 		return
 	finish()
 	finished.emit()
@@ -325,9 +330,16 @@ func _apply_step(step: Dictionary) -> void:
 		if stage == BattleModel.CaptureStage.RESULT and capture.has("effect"):
 			effect = {"target": int(capture.get("target", -1)), "effect": int(capture.effect)}
 	flashes.assign(step.get("flash", []))
-	for hit: Dictionary in step.hits:
-		if int(hit.get("speed_loss", 0)) > 0:
-			flashes.append({"slot": int(hit.target), "action": AniAction.Effect.SLOW})
+	_append_speed_flashes(step.hits)
+
+
+func _append_speed_flashes(hits: Array) -> void:
+	for hit: Dictionary in hits:
+		var passive_status: Dictionary = hit.get("passive_status", {})
+		var status_hit: Dictionary = passive_status.get("hit", {})
+		for effect_hit: Dictionary in [hit, status_hit]:
+			if int(effect_hit.get("speed_loss", 0)) > 0:
+				flashes.append({"slot": int(effect_hit.target), "action": AniAction.Effect.SLOW})
 
 
 func _apply_hit(hit: Dictionary) -> void:
@@ -352,12 +364,18 @@ func _apply_hit(hit: Dictionary) -> void:
 			not _reported_strength.has(strength):
 		_reported_strength[strength] = true
 		notes.append({"kind": "attribute", "strength": strength})
-	# 被动发动（原生 `Param_dmg1PASSIVE` 的两处 `Param_atkPASSIVE`）：按「一次行动每只一条」推。
-	for owner: int in hit.get("activated_passives", []):
-		if _reported_passive.has(owner):
-			continue
-		_reported_passive[owner] = true
-		notes.append({"kind": "passive", "owner": owner})
+	var passive_status: Dictionary = hit.get("passive_status", {})
+	if not passive_status.is_empty():
+		var status_hit: Dictionary = passive_status.hit
+		var status_target: int = int(status_hit.target)
+		if status_hit.has("statuses"):
+			_display[status_target].statuses = status_hit.statuses.duplicate(true)
+		_display[status_target].speed -= int(status_hit.get("speed_loss", 0))
+		if bool(status_hit.get("poison", false)):
+			_display[status_target].hp = maxi(0, int(_display[status_target].hp) - int(status_hit.damage))
+			if int(_display[status_target].hp) <= 0:
+				graves[status_target] = true
+			popups.append({"target": status_target, "damage": int(status_hit.damage), "critical": false})
 	# 中毒的即时一跳（`Param_dmgPOISON` → `Param_dmgNUMBER`）也出红色数字。
 	if damage >= 0 and (not hit.has("status") or bool(hit.get("poison", false))):
 		popups.append({"target": index, "damage": damage,
@@ -470,7 +488,5 @@ func _ball_at(index: int) -> Dictionary:
 
 
 
-## 方法轨保持原有帧事件；position 不由事件或宿主逐帧更新。
-func _apply_return_step(frame_number: int) -> void:
-	return_frame = frame_number
-	return_stepped.emit(frame_number)
+func _emit_return_revival() -> void:
+	return_revival_due.emit()

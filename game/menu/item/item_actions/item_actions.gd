@@ -1,6 +1,8 @@
 extends VBoxContainer
 ## 道具页的动作菜单（原生 `Menu_List_Draw`，动作号取自 `common/msg.fxt`）。
 
+const GradientButton = preload("res://engine/ui/gradient_button/gradient_button.gd")
+
 @onready var host: Control = get_parent().get_parent().get_parent()
 
 var _actions: Array[int] = []
@@ -19,10 +21,10 @@ func present() -> void:
 	_actions = host.Menu.item_actions(host._selected_inventory_item())
 	host.selected_item_action = clampi(host.selected_item_action, 0, maxi(0, _actions.size() - 1))
 	for row in range(get_child_count()):
-		var button: Button = get_child(row)
+		var button: GradientButton = get_child(row)
 		button.visible = row < _actions.size()
 		if button.visible:
-			button.get_node("Caption").text = host._menu_text(_actions[row])
+			button.caption = host._menu_text(_actions[row])
 		button.button_pressed = button.visible and row == host.selected_item_action
 
 
@@ -77,11 +79,11 @@ func _confirm_mix() -> void:
 	if item.is_empty():
 		return
 	host.item_actions_open = false
-	if not host.Menu.material_recipe_possible(host.story_progress, item):
+	if not host.Menu.material_recipe_possible(host.story_runtime.progress, item):
 		host.notice = host._menu_text(Msg.Id.ITEM_MIX_NO_MATERIAL)
 		host._render_content()
 		return
-	if host.SaveData.monsters(host.story_progress).is_empty():
+	if host.SaveData.monsters(host.story_runtime.progress).is_empty():
 		host.notice = "当前没有可选择的精灵。"
 		host._render_content()
 		return

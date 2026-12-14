@@ -120,7 +120,7 @@ func _on_navigation_fallback(key: String) -> bool:
 
 func _render_items() -> void:
 	_sync_navigation()
-	var rows: Array = host.Menu.native_inventory_rows(host.story_progress,
+	var rows: Array = host.Menu.native_inventory_rows(host.story_runtime.progress,
 		host.gameplay_catalog, host.selected_bag_category)
 	var capacity: int = host.item_capacity()
 	host.selected_item_index = clampi(host.selected_item_index, 0, capacity - 1)
@@ -147,7 +147,7 @@ func _render_items() -> void:
 		money = $MoneyOne as CurrencyAmount
 	else:
 		money = $MoneyTwo as CurrencyAmount
-	var balance: Variant = host.story_progress.get("parameter", {}).get("moneyBalance")
+	var balance: Variant = host.story_runtime.progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
 
 	var count: Control
@@ -227,7 +227,7 @@ func _present_book(selected: Dictionary) -> void:
 		var encoded: int = slots[index + 1]
 		var material_index := encoded & 0xff
 		var required := (encoded >> 8) & 0xff
-		var owned: int = host.story_progress.get("inventory", {}).get(str(ItemKind.id_of(ItemKind.Kind.MATERIAL, material_index)), 0)
+		var owned: int = host.story_runtime.progress.get("inventory", {}).get(str(ItemKind.id_of(ItemKind.Kind.MATERIAL, material_index)), 0)
 		row.get_node("Name").text = host._native_catalog_item_name(3, material_index)
 		var icon_id: int = host._item_icon_id(ItemKind.id_of(ItemKind.Kind.MATERIAL, material_index))
 		row.get_node("Icon").visible = icon_id >= 0

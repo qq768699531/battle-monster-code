@@ -1617,8 +1617,6 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_field = FIELD_SCENE.instantiate()
 	add_child(_field)
 	BigScenes.enter_field(_field)
-	# 消息提示栈（原生 `Game_infoDraw`）是 `GameCanvas` 顶层浮层，交给野外运行时推消息与让位。
-	_field.set_messages(_messages)
 	_apply_current_settings()
 	_field.title_requested.connect(_return_to_title)
 	_field.shared_page_requested.connect(_open_field_page)

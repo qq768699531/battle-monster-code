@@ -50,7 +50,7 @@ func _click(viewport: SubViewport, point: Vector2) -> void:
 		viewport.push_input(event, true)
 
 
-func test_legacy_suite() -> void:
+func test_management_menu_navigation_selection_and_close() -> void:
 	var assets := get_node("/root/AssetCatalog")
 	var menu: Control = MonsterMenuScene.instantiate()
 	get_tree().root.add_child(menu)

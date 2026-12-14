@@ -141,6 +141,19 @@ func is_walkable(cell: Vector2i) -> bool:
 	return not terrain_blocked(cell)
 
 
+## 原版脚点矩形使用整数中心和包含末像素的瓦片范围。
+func actor_footprint_clear(center: Vector2i) -> bool:
+	var first := center - Vector2i(8, 8)
+	var last := first + Vector2i(15, 15)
+	if first.x < 0 or first.y < 0:
+		return false
+	for y: int in range(first.y / 16, last.y / 16 + 1):
+		for x: int in range(first.x / 16, last.x / 16 + 1):
+			if terrain_blocked(Vector2i(x, y)):
+				return false
+	return true
+
+
 ## 目标格上的传送点；没有返回空字典。目标非法不在这里判断（由换图流程报错）。
 func warp_at(cell: Vector2i) -> Dictionary:
 	for warp: Dictionary in warps:

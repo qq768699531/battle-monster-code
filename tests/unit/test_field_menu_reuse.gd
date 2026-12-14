@@ -4,6 +4,8 @@ const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const Msg = preload("res://engine/ui/msg/msg.gd")
 
 
 class Slot extends RefCounted:
@@ -11,6 +13,136 @@ class Slot extends RefCounted:
 
 	func load_slot(_slot: int) -> Dictionary:
 		return {"status": "ready", "progress": progress.duplicate(true)}
+
+
+class FakeStack extends Control:
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
+
+
+func _tap(viewport: SubViewport, position: Vector2) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.position = position
+	touch.pressed = true
+	viewport.push_input(touch, true)
+	touch = InputEventScreenTouch.new()
+	touch.position = position
+	touch.pressed = false
+	viewport.push_input(touch, true)
+
+
+func _field_with_items(parent: Node, inventory: Dictionary) -> FieldRuntime:
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var slot := Slot.new()
+	slot.progress = Story.initial_progress(0, 2)
+	Story.place_hero(slot.progress, 41, Vector2i(3, 2))
+	slot.progress.eventId = 65535
+	slot.progress.inventory = inventory
+	var field: FieldRuntime = FieldScene.instantiate()
+	autofree(field)
+	parent.add_child(field)
+	assert_true(field.start_slot(slot, 0, resources, AssetCatalog))
+	return field
+
+
+func test_first_menu_direct_item_use_while_stopping() -> void:
+	var field: FieldRuntime = _field_with_items(self, {"7008": 3})
+	field.story.progress.monsterCapacity = 60
+	field.press(KEY_RIGHT)
+	assert_eq(int(field._actor(0).action), FieldAction.Hero.WALK, "进入菜单前正在移动")
+	field._open_menu()
+	var menu: Control = field.menu_view
+	assert_true(is_same(menu.story_runtime.progress, field.story.progress), "菜单与野外共享同一份活进度")
+	menu.select_tab(MenuModel.Tab.ITEMS)
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous: Control = MessageStack.active
+	MessageStack.active = stack
+	field.press(KEY_ENTER)
+	field.press(KEY_ENTER)
+	field.press(KEY_ENTER)
+	field.press(KEY_ENTER)
+	assert_eq(field.story.progress.inventory.get("7008", 0), 1,
+		"首次打开菜单时连续两次使用均应提交")
+	assert_eq(field.story.progress.monsterCapacity, 100, "两次扩容均生效")
+	assert_eq(int(field._actor(0).action), FieldAction.Hero.IDLE, "菜单提交不得覆盖野外停步状态")
+	assert_true(stack.messages.is_empty(), "成功使用没有技术错误提示")
+	field.press(KEY_ENTER)
+	field.press(KEY_ENTER)
+	MessageStack.active = previous
+	assert_eq(field.story.progress.inventory["7008"], 1, "达到上限后不消耗道具")
+	assert_eq(stack.messages, [AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_UNUSABLE)],
+		"业务拒绝仍显示原版提示")
+
+
+func test_touch_direct_item_use_after_first_menu_open() -> void:
+	var container := SubViewportContainer.new()
+	container.size = Vector2(400, 240)
+	add_child_autofree(container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.handle_input_locally = true
+	container.add_child(viewport)
+	var field: FieldRuntime = _field_with_items(viewport, {"7008": 3})
+	field._touch_view.key_pressed.emit(TouchCode.Pad.RIGHT)
+	assert_eq(int(field._actor(0).action), FieldAction.Hero.WALK)
+	field._open_menu()
+	var menu: Control = field.menu_view
+	menu.select_tab(MenuModel.Tab.ITEMS)
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	menu._render_content()
+	await get_tree().process_frame
+	var grid: Control = menu._pages.items._navigation
+	var actions: Control = menu._pages.items.actions
+	var use_button: Button = actions.get_child(0)
+	_tap(viewport, grid.cell(0).get_global_rect().get_center())
+	await get_tree().process_frame
+	_tap(viewport, use_button.get_global_rect().get_center())
+	await get_tree().process_frame
+	_tap(viewport, grid.cell(0).get_global_rect().get_center())
+	await get_tree().process_frame
+	_tap(viewport, use_button.get_global_rect().get_center())
+	assert_eq(field.story.progress.inventory["7008"], 1, "触控两次使用各消耗一个")
+	assert_eq(field.story.progress.monsterCapacity, 60, "触控两次扩容均生效")
+	assert_eq(int(field._actor(0).action), FieldAction.Hero.IDLE, "提交保留野外角色状态")
+	menu._on_touch_key_pressed(TouchCode.Key.OK)
+	menu._on_touch_key_pressed(TouchCode.Key.OK)
+	assert_false(field.story.progress.inventory.has("7008"), "同一轮触控确认不依赖帧推进")
+	assert_eq(field.story.progress.monsterCapacity, 80, "连续确认立即提交效果")
+
+
+func test_item_data_error_only_reaches_native_error_output() -> void:
+	var field: FieldRuntime = _field_with_items(self, {"7009": 1})
+	field._open_menu()
+	var menu: Control = field.menu_view
+	menu.select_tab(MenuModel.Tab.ITEMS)
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	field.story.progress.quests = {"slots": "invalid"}
+	var before: Dictionary = field.story.progress.duplicate(true)
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	var previous: Control = MessageStack.active
+	MessageStack.active = stack
+	menu.use_selected_item()
+	MessageStack.active = previous
+	assert_push_error("任务槽数据损坏")
+	assert_eq(field.story.progress, before, "数据错误不得消耗道具或改变进度")
+	assert_true(stack.messages.is_empty(), "技术错误不进入提示栈")
+	assert_null(menu._pages.quest.quest_log(), "损坏的任务槽不能被替换为空记录")
+	assert_push_error("任务槽数据损坏")
+	MessageStack.active = stack
+	assert_false(menu.discard_quest(0))
+	MessageStack.active = previous
+	assert_push_error("任务记录损坏")
+	assert_true(stack.messages.is_empty(), "任务数据错误不进入提示栈")
+	assert_eq(field.story.progress, before, "读取任务页不得覆盖损坏的数据")
 
 
 func test_reopen_resets_selection_and_reads_live_progress() -> void:
@@ -37,7 +169,11 @@ func test_reopen_resets_selection_and_reads_live_progress() -> void:
 	assert_same(field.menu_view, menu, "正常关闭后复用场景")
 	assert_eq(menu.selected_tab, MenuModel.Tab.STATUS, "重开回到默认页签")
 	assert_eq(menu.selected_bag_category, 0, "重开回到默认背包")
-	assert_eq(menu.story_progress.parameter.moneyBalance, 123, "重开读取实时进度")
+	assert_eq(menu.story_runtime.progress.parameter.moneyBalance, 123, "重开读取实时进度")
+	var replaced: Dictionary = field.story.progress.duplicate(true)
+	replaced.itemCapacity[0] = 11
+	field.story.progress = replaced
+	assert_eq(menu.item_capacity(0), 11, "运行时更换进度后菜单不保留旧引用")
 	field._close_menu()
 	field._open_menu()
 	assert_ne(field.menu_view, menu, "宿主强制关闭时不复用可能未完成的子窗口")

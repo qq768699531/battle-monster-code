@@ -3,6 +3,39 @@ extends GutTest
 ## 会污染后一个用例；这里在每个用例结束时复位。
 
 static var _autoloads: Array[String] = []
+const MenuFixtureStory = preload("res://game/field/runtime/story_runtime/story.gd")
+const MenuFixtureBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+
+var _menu_fixture_stories: Array[StoryRuntime] = []
+
+
+func menu_fixture_story(progress: Dictionary) -> StoryRuntime:
+	for story: StoryRuntime in _menu_fixture_stories:
+		if is_same(story.progress, progress):
+			return story
+	var story := MenuFixtureStory.new(null, MenuFixtureStory.initial_progress(0, 2),
+		MenuFixtureBattle)
+	story.progress = progress
+	_menu_fixture_stories.append(story)
+	return story
+
+
+## 递归清理各用例独立创建的测试目录，删除失败时让测试明确报错。
+func _cleanup(path: String) -> void:
+	var folder: DirAccess = DirAccess.open(path)
+	if folder == null:
+		push_error("Cannot open test directory for cleanup: %s" % path)
+		return
+	for child: String in folder.get_directories():
+		_cleanup(path.path_join(child))
+	for child: String in folder.get_files():
+		var file_path: String = ProjectSettings.globalize_path(path.path_join(child))
+		var file_error: Error = DirAccess.remove_absolute(file_path)
+		if file_error != OK:
+			push_error("Cannot remove test file: %s (error %d)" % [file_path, file_error])
+	var directory_error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if directory_error != OK:
+		push_error("Cannot remove test directory: %s (error %d)" % [path, directory_error])
 
 
 func before_each() -> void:
@@ -11,6 +44,9 @@ func before_each() -> void:
 
 func after_each() -> void:
 	reset_scene()
+	for story: StoryRuntime in _menu_fixture_stories:
+		story.dispose()
+	_menu_fixture_stories.clear()
 
 
 ## GUT 的 runner 界面是画在 root viewport 上的 CanvasLayer，会盖住用例自己截的

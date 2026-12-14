@@ -40,7 +40,7 @@ func _monster(point: Vector2, state: int = 5) -> Dictionary:
 			"idle": 0.0, "idle_seconds": 0.4}}
 
 
-func test_legacy_suite() -> void:
+func test_wild_contact_boundary_and_pursuit() -> void:
 	var terrain := {"width_tiles": 50, "height_tiles": 50, "cell_flags": []}
 	for y in 50:
 		terrain.cell_flags.append([])

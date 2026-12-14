@@ -30,6 +30,8 @@ enum Code {
 
 ## 中毒的三段槽，下标与 `battle.gd` 的 `POISON_PERCENT` 对应。
 const POISON_CODES := [Code.POISON_HIGH, Code.POISON_MID, Code.POISON_LOW]
+## 冻结图标对应的状态槽；冻结期间精灵本体的动作暂停，图标继续播放。
+const FROZEN_CODES := [2, 3, 4, 5]
 
 ## `Battle_Character_init` 逐槽检查，命中就按行动类型 9 消费延迟并重新选人。
 const ACTION_BLOCKING_CODES := [2, 3, 4, 5, 6, 9, 10, 11, 24, 25, 26]
