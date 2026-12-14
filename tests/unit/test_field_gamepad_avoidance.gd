@@ -327,6 +327,46 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 	await get_tree().process_frame
 
 
+func test_diagonal_stick_detours_against_its_blocked_component() -> void:
+	var field: FieldRuntime = _make_field(42, Vector2i(8, 24))
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start: Vector2 = actor.position
+	_add_wall(field, start + Vector2(32, -16), Vector2(16, 16))
+	_add_wall(field, start + Vector2(40, -32), Vector2(128, 16))
+	_add_wall(field, start + Vector2(40, 48), Vector2(128, 16))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, -0.4)
+	var detoured: bool = false
+	var moved_down: bool = false
+	var previous: Vector2 = actor.position
+	for frame: int in range(180):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+		detoured = detoured or actor._manual_detouring
+		moved_down = moved_down or (actor._manual_detouring and actor.position.y > previous.y)
+		assert_true(field._actors._collision_map.actor_footprint_clear(Vector2i(actor.position)))
+		assert_lte(actor.position.distance_to(previous), 120.0 / Engine.physics_ticks_per_second + 2.0,
+			"绕障每步不能超过移动预算及整数像素取整误差")
+		previous = actor.position
+		if actor.position.x >= start.x + 40.0:
+			break
+	assert_true(detoured, "斜向摇杆应进入共享侧向绕障")
+	assert_true(moved_down, "上方封闭时应选择与摇杆纵向分量相反的可通行侧")
+	assert_gte(actor.position.x, start.x + 40.0, "绕过障碍后应继续请求方向")
+	_push_stick(entry, JOY_AXIS_LEFT_X, -1.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	assert_false(actor._manual_detouring, "反向输入必须丢弃旧侧移方向")
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2.LEFT * 160.0),
+		"反向满幅摇杆仍使用原有跑步速度")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+
+
 func test_turning_during_detour_drops_old_side_velocity_for_keys_and_stick() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
