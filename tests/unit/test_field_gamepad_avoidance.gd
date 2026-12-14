@@ -162,7 +162,7 @@ func _set_narrow_direction(entry: FieldInputEntry, field: FieldRuntime, input_so
 		direction: Vector2i, previous: Vector2i = Vector2i.ZERO) -> void:
 	if input_source == InputSource.STICK:
 		_push_stick(entry, JOY_AXIS_LEFT_X, float(direction.x) * 0.6)
-		_push_stick(entry, JOY_AXIS_LEFT_Y, -0.2)
+		_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
 		return
 	_narrow_digital_input(entry, field, input_source, direction, true)
 	if previous != Vector2i.ZERO:
@@ -208,7 +208,7 @@ func _measure_right_wall(input_source: int, seed_stick: bool) -> Vector2:
 	match input_source:
 		InputSource.STICK:
 			_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
-			_push_stick(entry, JOY_AXIS_LEFT_Y, 0.1)
+			_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
 		InputSource.DPAD:
 			_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
 		InputSource.KEYBOARD:
@@ -271,6 +271,40 @@ func test_stick_dpad_and_keyboard_share_coast_wall_reach() -> void:
 	assert_lt(stick_position.distance_to(touch_position), 0.75,
 		"stick/touch mismatch: %s vs %s" % [stick_position, touch_position])
 	Engine.max_fps = previous_fps
+
+
+func test_diagonal_stick_uses_shared_wall_collision() -> void:
+	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start: Vector2 = actor.position
+	var wall: StaticBody2D = _add_wall(actor.get_parent(), start + Vector2(32.0, 0.0),
+		Vector2(16.0, 1000.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.4)
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2(0.8, 0.4).normalized() * 120.0),
+		"斜向输入应直接进入公共移动")
+	for frame: int in range(4):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+	var displacement: Vector2 = actor.position - start
+	assert_true(displacement.normalized().is_equal_approx(Vector2(0.8, 0.4).normalized()),
+		"无碰撞时实际位移角度应与摇杆一致")
+	assert_almost_eq(actor.linear_velocity.length(), 120.0, 0.1, "无碰撞时实际速度应为走路速度")
+	for frame: int in range(26):
+		field.advance(get_physics_process_delta_time())
+		await get_tree().physics_frame
+	assert_lte(actor.position.x, wall.position.x - 15.5, "斜向移动不能穿过地形墙")
+	assert_gt(actor.position.y, start.y + 2.0, "斜向移动应保留纵向分量")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	assert_false(actor.has_active_motion())
+	entry._field = null
+	wall.queue_free()
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
 
 
 func test_stick_input_event_uses_shared_detour_and_resumes_direction() -> void:
@@ -500,8 +534,9 @@ func test_stick_retains_deadzone_run_threshold_and_held_touch_direction() -> voi
 	assert_eq(field._walk_direction, Vector2i.ZERO, "径向死区边界不移动")
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, -0.2)
-	assert_eq(field._walk_direction, Vector2i.RIGHT, "斜推以主轴形成统一移动意图")
-	assert_eq(actor._manual_velocity, Vector2.RIGHT * 120.0, "轻推仍使用走路速度")
+	assert_eq(field._walk_direction, Vector2i.RIGHT, "斜推以主轴选择朝向")
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2(0.6, -0.2).normalized() * 120.0),
+		"轻推应保持角度并使用走路速度")
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.95)
 	assert_eq(actor._manual_velocity, Vector2.RIGHT * 160.0, "同方向达到阈值切换奔跑")

@@ -106,6 +106,7 @@ func _stick_field() -> StickField:
 	actors.configure(AssetCatalog)
 	actors.sync([field.hero], [])
 	field._actors = actors
+	actors.motion_cancelled.connect(field._on_actor_motion_cancelled)
 	return field
 
 
@@ -245,6 +246,35 @@ func test_left_stick_deadzone_direction_release_and_disconnect() -> void:
 		"断开手柄后停止摇杆并恢复仍按住的方向键")
 	field._release_walk_direction(Vector2i.DOWN)
 	assert_eq(field.hero.action, FieldAction.Hero.IDLE, "松开所有输入后回待机")
+	field.free()
+
+
+func test_left_stick_preserves_continuous_motion_direction() -> void:
+	var field: StickField = _stick_field()
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	field.handle_stick(event)
+	var motion_id: int = field._manual_motion_id
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = -0.4
+	field.handle_stick(event)
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2(0.8, -0.4).normalized() * 120.0),
+		"非轴对齐摇杆应保持角度和走路速度")
+	event.axis_value = -0.8
+	field.handle_stick(event)
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2(1.0, -1.0).normalized() * 160.0),
+		"斜向推满应保持角度并按径向幅度跑步")
+	assert_eq(field._manual_motion_id, motion_id, "持续换向不应重启公共移动")
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.0
+	field.handle_stick(event)
+	assert_true(actor._manual_velocity.is_equal_approx(Vector2.UP * 120.0),
+		"释放横轴后应保留纵轴方向和对应速度")
+	event.axis = JOY_AXIS_LEFT_Y
+	field.handle_stick(event)
+	assert_false(actor.has_active_motion(), "释放两个轴后应停止移动")
 	field.free()
 
 
