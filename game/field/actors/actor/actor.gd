@@ -3,8 +3,8 @@ extends RigidBody2D
 
 ## Map movement consumes distance interpolated by a physics-mode Tween and commits
 ## only integer positions validated against the map's 16px footprint. Cardinal
-## detours search offsets 1..31px. Manual input moves in its complete requested
-## direction or a locally selected complete detour direction, without axis sliding.
+## detours search offsets 1..31px. Manual input slides along any clear requested
+## component and detours only when every nonzero component is blocked.
 ## A detour retains its side while it remains viable and the input heading is unchanged.
 ## Script walks bypass terrain, but still commit integer positions. The separate
 ## camera-pan instance uses its existing unconstrained physics-driven target motion.
@@ -365,7 +365,13 @@ func _advance_integer_motion() -> void:
 	var travel_direction: Vector2 = _manual_velocity.normalized()
 	if not _motion_targeted:
 		var forward: Vector2i = Vector2i(signi(_manual_velocity.x), signi(_manual_velocity.y))
-		if not _integer_footprint_clear(Vector2i(position) + forward):
+		var center := Vector2i(position)
+		var x_clear := forward.x != 0 and _integer_footprint_clear(center + Vector2i(forward.x, 0))
+		var y_clear := forward.y != 0 and _integer_footprint_clear(center + Vector2i(0, forward.y))
+		var needs_detour := not x_clear and not y_clear
+		if _manual_detouring:
+			needs_detour = not _integer_footprint_clear(center + forward)
+		if needs_detour:
 			detour_direction = _manual_side_step(forward)
 			if detour_direction == Vector2i.ZERO:
 				_previous_distance = distance
@@ -423,14 +429,6 @@ func _advance_integer_motion() -> void:
 			if side_remaining == 0:
 				side = Vector2i.ZERO
 			continue
-		if not _motion_targeted:
-			var forward: Vector2i = Vector2i(signi(travel_direction.x), signi(travel_direction.y))
-			if not _integer_footprint_clear(Vector2i(position) + forward) or \
-					not _commit_integer_step(Vector2i(position) + step):
-				_manual_stalled = true
-				reroute = true
-				break
-			continue
 		if _motion_targeted:
 			if step.x != 0 and step.x * (position.x - _motion_destination.x) >= 0.0:
 				step.x = 0
@@ -468,7 +466,8 @@ func _advance_integer_motion() -> void:
 			if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
 				continue
 			if _commit_integer_step(Vector2i(position) + step):
-				_manual_detouring = false
+				if detour_direction == Vector2i.ZERO:
+					_manual_detouring = false
 				continue
 			if _motion_effect_id == -1 or _motion_paused:
 				break
@@ -476,7 +475,8 @@ func _advance_integer_motion() -> void:
 				_manual_stalled = true
 				reroute = true
 				break
-			if not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y):
+			if not _motion_targeted or \
+					(not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y)):
 				blocked_x = blocked_x or step.x != 0
 				blocked_y = blocked_y or step.y != 0
 				reroute = true
