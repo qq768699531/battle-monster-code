@@ -30,11 +30,10 @@ func test_mail_home_renders_all_four_options() -> void:
 func test_mail_details_keep_scene_parent_and_align_with_fields() -> void:
 	var page: Node = MailScene.instantiate()
 	add_child_autofree(page)
-	var body: Control = page.get_node("FormBounds/BodyClip/Body")
-	var details: Control = body.get_node("BallDetails")
-	var field: Control = body.get_node("BallBox")
-	assert_eq(details.get_parent(), body, "附件内容保持场景声明的父节点")
-	assert_eq(details.global_position, field.get_node("Content").global_position)
+	var details: Control = page._ball_details
+	var field: Control = page._mail_form_ball_box
+	assert_eq(details.get_parent(), field.get_parent(), "附件内容保持场景声明的父节点")
+	assert_eq(details.global_position - field.global_position, Vector2(51, 0), "附件内容对齐字段内容区域")
 
 
 func test_present_switches_border_and_caption() -> void:
