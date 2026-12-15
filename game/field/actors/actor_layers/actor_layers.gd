@@ -60,11 +60,6 @@ func advance(delta: float) -> void:
 		_monster.advance(delta)
 
 
-func advance_motion(distance: float) -> void:
-	if _active:
-		_monster.advance_motion(distance)
-
-
 func frame_index() -> int:
 	if _active:
 		return _monster.frame_index()

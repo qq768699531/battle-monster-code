@@ -965,12 +965,6 @@ func set_monster_running(value: bool) -> void:
 		view.body_node.set_monster_running(value)
 
 
-func advance_hero_motion(distance: float) -> void:
-	var view: Dictionary = _actors[0]
-	view.body_node.advance_motion(distance)
-	view.body.frame = view.body_node.frame_index()
-
-
 func hero_pushing_terrain() -> bool:
 	var view: Dictionary = _actors.get(0, {})
 	if view.is_empty():
@@ -1027,7 +1021,7 @@ func _apply_pending_animation_next() -> void:
 	sync(_synced_actors, _bindings)
 
 
-func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = true) -> void:
+func advance(delta: float, animate_bodies: bool = true) -> void:
 	if not is_finite(delta) or delta < 0:
 		return
 	_apply_pending_animation_next()
@@ -1040,9 +1034,8 @@ func advance(delta: float, animate_bodies: bool = true, animate_hero: bool = tru
 			view.body_node.advance(delta)
 			view.body.frame = view.body_node.frame_index()
 	for view: Dictionary in _actors.values():
-		var actor: Dictionary = view["actor"]
 		var body: Dictionary = view["body"]
-		if animate_bodies and (animate_hero or int(actor.id) != 0) and not body.is_empty():
+		if animate_bodies and not body.is_empty():
 			view.body_node.advance(delta)
 			body.frame = view.body_node.frame_index()
 		if _visible_world_rect != null and not body.is_empty():

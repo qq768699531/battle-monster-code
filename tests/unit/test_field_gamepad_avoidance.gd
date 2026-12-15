@@ -327,34 +327,95 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 	await get_tree().process_frame
 
 
-func test_diagonal_stick_detours_against_its_blocked_component() -> void:
+func test_diagonal_corner_uses_layout_then_resumes_complete_direction() -> void:
+	var map: BattleMap = BattleMap.new()
+	var rows: Array = []
+	for y: int in range(8):
+		var row: Array = []
+		row.resize(8)
+		row.fill(0)
+		rows.append(row)
+	rows[2][2] = 1
+	assert_true(map.setup_terrain({"width_tiles": 8, "height_tiles": 8, "cell_flags": rows}))
+	add_child_autofree(map)
+	var scene: PackedScene = load("res://game/field/actors/actor/actor.tscn")
+	var actor: FieldActor = scene.instantiate()
+	add_child_autofree(actor)
+	actor.configure(0)
+	actor.set_collision_map(map)
+	actor.motion_position = Vector2(24, 24)
+	actor._manual_velocity = Vector2(1, 1).normalized() * 120.0
+	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
+		"完全对称且等距时优先横轴")
+	actor._manual_velocity = Vector2(0.5, 1.0).normalized() * 120.0
+	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
+		"局部通路对称时不因摇杆倾角改变横轴优先")
+	actor._manual_velocity = Vector2(1, 1).normalized() * 120.0
+	map._cell_flags[1][4] = 1
+	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
+		"局部侧移与首次恢复通路等价时不预判后续障碍")
+	var state: Dictionary = {"action": 0, "direction": 32}
+	assert_true(actor.start_continuous_motion(1, state, actor.position, Vector2(1, 1),
+		120.0, FieldActorState.Action.WALK))
+	actor._motion_tween.pause()
+	for step: int in range(34):
+		actor._travel_progress += 1.0
+		actor._advance_integer_motion()
+	assert_eq(actor._motion_velocity.normalized(), Vector2.DOWN,
+		"实际遇到出口后的新障碍时应重新选择可通行方向")
+	assert_true(actor.cancel_motion(1))
+	actor.motion_position = Vector2(24, 24)
+	map._cell_flags[1][4] = 0
+	map._cell_flags[1][3] = 1
+	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.DOWN,
+		"横向通路受阻时按实际地形选择纵向")
+	assert_true(actor.start_continuous_motion(1, state, actor.position, Vector2(1, 1),
+		120.0, FieldActorState.Action.WALK))
+	actor._motion_tween.pause()
+	for step: int in range(31):
+		actor._travel_progress += 1.0
+		actor._advance_integer_motion()
+	assert_eq(actor.position, Vector2(24, 55), "绕障按完整方向和距离移动")
+	for step: int in range(6):
+		actor._travel_progress += 1.0
+		actor._advance_integer_motion()
+	assert_false(actor._manual_detouring, "通路恢复后结束侧移")
+	assert_true(actor._motion_velocity.normalized().is_equal_approx(Vector2(1, 1).normalized()),
+		"绕障后恢复完整斜向，而非单轴分量")
+	assert_gt(actor.position.x, 24.0)
+	assert_gt(actor.position.y, 55.0)
+
+
+func test_diagonal_stick_keeps_complete_direction_when_path_is_clear() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
 	var field: FieldRuntime = _make_field(42, Vector2i(8, 24))
 	var entry: FieldInputEntry = _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var start: Vector2 = actor.position
-	_add_wall(field, start + Vector2(32, -16), Vector2(16, 16))
-	_add_wall(field, start + Vector2(40, -32), Vector2(128, 16))
-	_add_wall(field, start + Vector2(40, 48), Vector2(128, 16))
+	var map: BattleMap = field._actors._collision_map
+	for y: int in range(16, 29):
+		for x: int in range(4, 17):
+			map._cell_flags[y][x] = 0
+	_add_wall(field, start + Vector2(32, 16), Vector2(16, 16))
 	await get_tree().physics_frame
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, -0.4)
 	var detoured: bool = false
-	var moved_down: bool = false
 	var previous: Vector2 = actor.position
 	for frame: int in range(180):
 		field.advance(get_physics_process_delta_time())
 		await get_tree().physics_frame
 		detoured = detoured or actor._manual_detouring
-		moved_down = moved_down or (actor._manual_detouring and actor.position.y > previous.y)
 		assert_true(field._actors._collision_map.actor_footprint_clear(Vector2i(actor.position)))
 		assert_lte(actor.position.distance_to(previous), 120.0 / Engine.physics_ticks_per_second + 2.0,
 			"绕障每步不能超过移动预算及整数像素取整误差")
 		previous = actor.position
 		if actor.position.x >= start.x + 40.0:
 			break
-	assert_true(detoured, "斜向摇杆应进入共享侧向绕障")
-	assert_true(moved_down, "上方封闭时应选择与摇杆纵向分量相反的可通行侧")
-	assert_gte(actor.position.x, start.x + 40.0, "绕过障碍后应继续请求方向")
+	assert_false(detoured, "完整斜向可通行时不应因单轴受阻而绕障")
+	assert_gte(actor.position.x, start.x + 40.0, "完整斜向应继续前进")
+	assert_lt(actor.position.y, start.y - 8.0, "完整斜向应保留纵向移动")
 	_push_stick(entry, JOY_AXIS_LEFT_X, -1.0)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
 	assert_false(actor._manual_detouring, "反向输入必须丢弃旧侧移方向")
@@ -365,9 +426,82 @@ func test_diagonal_stick_detours_against_its_blocked_component() -> void:
 	entry.queue_free()
 	field.queue_free()
 	await get_tree().process_frame
+	Engine.max_fps = previous_fps
 
 
-func test_shallow_stick_slides_along_wall_without_stalling() -> void:
+func test_stick_with_axis_noise_detours_and_keeps_animating() -> void:
+	var previous_fps: int = Engine.max_fps
+	Engine.max_fps = 60
+	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	var start: Vector2 = actor.position
+	_add_wall(field, start + Vector2(32.0, 0.0), Vector2(16.0, 16.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	var motion_id: int = field._manual_motion_id
+	var frames: Array[int] = []
+	for frame: int in range(120):
+		var noise: float = 0.001
+		if frame % 2 == 0:
+			noise = -0.001
+		_push_stick(entry, JOY_AXIS_LEFT_Y, noise)
+		await _advance_physics_step(field)
+		var displayed: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(displayed):
+			frames.append(displayed)
+	assert_gte(actor.position.x, start.x + 48.0, "摇杆轴轻微抖动时应绕过有限障碍并恢复前进")
+	assert_eq(field._manual_motion_id, motion_id, "持续输入不应重启移动")
+	assert_gt(frames.size(), 1, "持续撞墙时走路动画应继续")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
+	assert_false(actor.has_active_motion(), "松开摇杆后应停止")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+	Engine.max_fps = previous_fps
+
+
+func test_blocked_input_stays_blocked_between_pixel_steps() -> void:
+	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
+	var entry: FieldInputEntry = _make_input_entry(field)
+	var actor: FieldActor = field._actors._actors[0]["group"]
+	_add_wall(field, actor.position + Vector2(32.0, 0.0), Vector2(16.0, 1000.0))
+	await get_tree().physics_frame
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	for frame: int in range(90):
+		await _advance_physics_step(field)
+		if actor.manual_pushing_terrain():
+			break
+	assert_true(actor.manual_pushing_terrain(), "撞墙后应保持受阻状态")
+	actor._motion_tween.pause()
+	actor._virtual_position = actor.position
+	actor._previous_distance = float(actor._travel_cycles) * actor._travel_extent \
+		+ actor._travel_progress
+	actor._travel_progress += 0.1
+	actor._advance_integer_motion()
+	assert_true(actor.manual_pushing_terrain(), "未跨越下一像素时不能清除受阻状态")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.6)
+	actor._motion_tween.pause()
+	assert_false(actor.manual_pushing_terrain(), "刚开始走动时不依赖受阻状态")
+	var frames: Array[int] = []
+	for frame: int in range(90):
+		field.advance(1.0 / 60.0)
+		var displayed: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(displayed):
+			frames.append(displayed)
+	assert_gt(frames.size(), 1, "走路状态即使没有位移或受阻标记也应驱动动画")
+	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
+	assert_false(actor.has_active_motion(), "松开摇杆后应停止")
+	entry._field = null
+	entry.queue_free()
+	field.queue_free()
+	await get_tree().process_frame
+
+
+func test_shallow_stick_stops_at_wall_without_axis_sliding() -> void:
 	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
 	var entry: FieldInputEntry = _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
@@ -377,7 +511,7 @@ func test_shallow_stick_slides_along_wall_without_stalling() -> void:
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.8)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.02)
 	var frames: Array[int] = []
-	var previous_y: float = actor.position.y
+	var blocked_position: Vector2 = Vector2.ZERO
 	for frame: int in range(90):
 		var stick_y: float = 0.02
 		if frame % 2 == 0:
@@ -385,14 +519,15 @@ func test_shallow_stick_slides_along_wall_without_stalling() -> void:
 		_push_stick(entry, JOY_AXIS_LEFT_Y, stick_y)
 		field.advance(get_physics_process_delta_time())
 		await get_tree().physics_frame
-		assert_gte(actor.position.y, previous_y, "摇杆微调不能使绕障方向来回反转")
-		previous_y = actor.position.y
+		if frame == 45:
+			blocked_position = actor.position
 		var displayed: int = field._actors.snapshot()[0].body.frame
 		if not frames.has(displayed):
 			frames.append(displayed)
-	assert_lte(actor.position.x, start.x + 16.0, "滑行不能穿过墙")
-	assert_gt(actor.position.y, start.y + 24.0, "浅角持续输入应沿可通行方向推进")
-	assert_gt(frames.size(), 1, "持续绕障时步态应继续推进")
+	assert_lte(actor.position.x, start.x + 16.0, "不能穿过墙")
+	assert_eq(actor.position, blocked_position, "无可通行侧路时不得沿输入分量滑行")
+	assert_true(actor.manual_pushing_terrain(), "方向受阻时应保持走路状态")
+	assert_gt(frames.size(), 1, "持续输入时步态应继续推进")
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
 	entry._field = null
@@ -413,6 +548,15 @@ func test_stick_adjustments_keep_pose_until_state_changes() -> void:
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.2)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.3)
 	assert_eq(changes[0], initial_changes, "同朝向同动作的摇杆变化不应重新提交姿态")
+	var start: Vector2 = actor.position
+	actor._motion_tween.pause()
+	for step: int in range(30):
+		actor._travel_progress += 0.1
+		var axis: float = 0.2
+		if step % 2 == 0:
+			axis = 0.3
+		_push_stick(entry, JOY_AXIS_LEFT_Y, axis)
+	assert_gt(actor.position.x, start.x, "持续细微更新不应丢失亚像素位移")
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.9)
 	assert_gt(changes[0], initial_changes, "朝向或走跑状态变化应提交姿态")
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
@@ -498,7 +642,8 @@ func _measure_keyboard_turn_during_detour() -> Dictionary:
 	right_key.physical_keycode = KEY_RIGHT
 	right_key.pressed = true
 	entry._input(right_key)
-	var cleared: bool = actor._motion_velocity.is_zero_approx() and \
+	var cleared: bool = (actor._motion_velocity.is_zero_approx() or \
+		actor._motion_velocity.is_equal_approx(actor._manual_velocity)) and \
 		actor.constant_force.is_zero_approx()
 	var before := actor.position
 	await _advance_physics_step(field)
@@ -535,7 +680,8 @@ func _measure_stick_turn_during_detour() -> Dictionary:
 		actor._motion_velocity.dot(old_side) > 0.0
 	_push_stick(entry, JOY_AXIS_LEFT_X, 1.0)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 1.0)
-	var cleared: bool = actor._motion_velocity.is_zero_approx() and \
+	var cleared: bool = (actor._motion_velocity.is_zero_approx() or \
+		actor._motion_velocity.is_equal_approx(actor._manual_velocity)) and \
 		actor.constant_force.is_zero_approx()
 	var before := actor.position
 	await _advance_physics_step(field)
