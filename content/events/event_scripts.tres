@@ -435,6 +435,7 @@ scripts = {
 {"kind": "WARP_ENABLE", "arguments": [1, 1, 0, 0, 0]},
 {"kind": "WARP_ENABLE", "arguments": [2, 1, 0, 0, 0]},
 {"kind": "WARP_ENABLE", "arguments": [3, 1, 0, 0, 0]},
+{"kind": "REFRESH", "arguments": [0, 0, 0, 0, 0]},
 {"kind": "SET_QUEST", "arguments": [2, 0, 0, 0, 0]},
 {"kind": "REMOVE_ACTOR", "arguments": [2, 0, 0, 0, 0]},
 {"kind": "FADE", "arguments": [3, 0, 0, 0, 0]},
