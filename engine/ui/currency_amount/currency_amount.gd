@@ -11,9 +11,8 @@ extends Panel
 
 const AtlasNumber = preload("res://engine/ui/atlas_number/atlas_number.gd")
 
-## 余额缺失时的占位与提示（道具页／战斗背包／装备页原本各写一份）。
+## 余额缺失时的占位（道具页／战斗背包／装备页共用）。
 const UNKNOWN_TEXT := "--"
-const UNKNOWN_TOOLTIP := "当前进度未记录金币余额"
 ## 原生金币数字按三位用 `.` 分组（`1234567` → `1.234.567`）。
 const GROUP_SIZE := 3
 const GROUP_SEPARATOR := "."
@@ -75,9 +74,7 @@ func present_balance(value: Variant) -> void:
 	var known: bool = value is int or value is float
 	_number.visible = known
 	_unknown.visible = not known
-	tooltip_text = UNKNOWN_TOOLTIP
 	if known:
-		tooltip_text = ""
 		_number.present(grouped(int(value)))
 	else:
 		_unknown.present(UNKNOWN_TEXT)

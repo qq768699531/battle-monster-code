@@ -214,7 +214,6 @@ offset_top = 169
 offset_right = 61
 offset_bottom = 191
 button_pressed = true
-tooltip_text = "打开世界地图，定位任务关联地域。"
 
 [node name="ActionButton" parent="Body" instance=ExtResource("button")]
 unique_name_in_owner = true
@@ -223,7 +222,6 @@ offset_left = 167
 offset_top = 169
 offset_right = 216
 offset_bottom = 191
-tooltip_text = "接受这项任务。"
 
 [node name="BackHit" type="Button" parent="Body"]
 unique_name_in_owner = true

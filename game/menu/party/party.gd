@@ -189,9 +189,6 @@ func _present_summary(monsters: Array, order: Array) -> void:
 	if capacity is int and capacity >= 0:
 		capacity_text = str(capacity)
 	$BallCount.present("%d/%s" % [monsters.size(), capacity_text])
-	$BallCount.tooltip_text = "当前进度未记录精灵球容量。"
-	if capacity_text != "--":
-		$BallCount.tooltip_text = ""
 	var used: Variant = host.Menu.party_points(host._presentation_progress(), host.gameplay_catalog, order)
 	var point_limit: Variant = host.Menu.party_point_limit(host._presentation_progress())
 	var used_text := "--"
@@ -204,15 +201,5 @@ func _present_summary(monsters: Array, order: Array) -> void:
 		used_text,
 		point_limit_text,
 	])
-	if point_limit == null:
-		$PartyUsage.tooltip_text = "PARTY 点上限依赖公会档位与原生标准进度。\n" + \
-			"当前存档未记录可用的标准进度。"
-	else:
-		# 原生 `Ball_guildPartys`：档位基数（`Ball_guildGrade` 档位）+ 标准等级 / 20。
-		var grade_title: String = str(host._menu_text(
-			host.Menu.guild_title_record(host._presentation_progress())))
-		$PartyUsage.tooltip_text = "当前公会档位：%s，PARTY 点上限 %d。" % [grade_title, point_limit]
-	if used == null:
-		$PartyUsage.tooltip_text += "\n出战成员品级资料缺失，已用 PARTY 点也无法确定。"
 
 

@@ -283,10 +283,6 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 		metric.get_node("Icon").texture = equipment_icons[index]
 		if metric.visible:
 			_present_metric(metric, value, "--", true)
-	if not ball is Dictionary:
-		$Stats.tooltip_text = str(details.unavailable)
-	else:
-		$Stats.tooltip_text = ""
 	var skill_selected: bool = presentation.skill_selected and not equipment_open
 	var selected_skill: int = presentation.selected_skill
 	for index in range(6):
@@ -299,10 +295,6 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 		$Skills/Description.present(presentation.skill_description)
 	else:
 		$Skills/Description.present("")
-	if presentation.slots.has(SkillSlot.State.UNKNOWN):
-		$Skills.tooltip_text = "被动技能槽未记录"
-	else:
-		$Skills.tooltip_text = ""
 
 
 func present_empty() -> void:
@@ -317,12 +309,10 @@ func present_empty() -> void:
 	_present_metric($Brain, null, "0/0")
 	_present_metric($Experience, null, "0/0")
 	_present_metric($Feel, null, "0/999")
-	$Stats.tooltip_text = ""
 	$Skills/Arrow.hide()
 	$Skills/ActiveClip.hide()
 	$Skills/ActiveClip.present("")
 	$Skills/Description.present("")
-	$Skills.tooltip_text = ""
 	for slot: SkillSlot in $Skills/Slots.get_children():
 		slot.present(SkillSlot.State.EMPTY, false, detail_view)
 	_present_mode()

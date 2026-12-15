@@ -217,7 +217,6 @@ func _present_book(selected: Dictionary) -> void:
 	_present_book_result.call_deferred(host._item_names.get(
 		selected.get("result_description_record"), "--"))
 	var slots: Array = selected.get("detail_slots", [])
-	$BookDetailFrame.tooltip_text = host._native_item_mix_status(selected)
 	$BookDetailFrame/Unknown.visible = slots.is_empty()
 	for index in range(2):
 		var row: Control = $BookDetailFrame.get_node("Recipe%d" % index)
