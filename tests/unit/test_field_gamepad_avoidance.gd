@@ -327,7 +327,7 @@ func test_diagonal_stick_uses_shared_wall_collision() -> void:
 	await get_tree().process_frame
 
 
-func test_diagonal_corner_uses_layout_then_resumes_complete_direction() -> void:
+func test_diagonal_blocked_components_detour_then_resume() -> void:
 	var map: BattleMap = BattleMap.new()
 	var rows: Array = []
 	for y: int in range(8):
@@ -335,7 +335,8 @@ func test_diagonal_corner_uses_layout_then_resumes_complete_direction() -> void:
 		row.resize(8)
 		row.fill(0)
 		rows.append(row)
-	rows[2][2] = 1
+	rows[2][3] = 1
+	rows[3][2] = 1
 	assert_true(map.setup_terrain({"width_tiles": 8, "height_tiles": 8, "cell_flags": rows}))
 	add_child_autofree(map)
 	var scene: PackedScene = load("res://game/field/actors/actor/actor.tscn")
@@ -343,47 +344,26 @@ func test_diagonal_corner_uses_layout_then_resumes_complete_direction() -> void:
 	add_child_autofree(actor)
 	actor.configure(0)
 	actor.set_collision_map(map)
-	actor.motion_position = Vector2(24, 24)
-	actor._manual_velocity = Vector2(1, 1).normalized() * 120.0
-	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
-		"完全对称且等距时优先横轴")
-	actor._manual_velocity = Vector2(0.5, 1.0).normalized() * 120.0
-	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
-		"局部通路对称时不因摇杆倾角改变横轴优先")
-	actor._manual_velocity = Vector2(1, 1).normalized() * 120.0
-	map._cell_flags[1][4] = 1
-	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.RIGHT,
-		"局部侧移与首次恢复通路等价时不预判后续障碍")
+	actor.motion_position = Vector2(40, 40)
+	assert_true(map.actor_footprint_clear(Vector2i(actor.position)))
 	var state: Dictionary = {"action": 0, "direction": 32}
 	assert_true(actor.start_continuous_motion(1, state, actor.position, Vector2(1, 1),
 		120.0, FieldActorState.Action.WALK))
 	actor._motion_tween.pause()
-	for step: int in range(34):
+	for step: int in range(8):
 		actor._travel_progress += 1.0
 		actor._advance_integer_motion()
-	assert_eq(actor._motion_velocity.normalized(), Vector2.DOWN,
-		"实际遇到出口后的新障碍时应重新选择可通行方向")
-	assert_true(actor.cancel_motion(1))
-	actor.motion_position = Vector2(24, 24)
-	map._cell_flags[1][4] = 0
-	map._cell_flags[1][3] = 1
-	assert_eq(actor._manual_side_step(Vector2i(1, 1)), Vector2i.DOWN,
-		"横向通路受阻时按实际地形选择纵向")
-	assert_true(actor.start_continuous_motion(1, state, actor.position, Vector2(1, 1),
-		120.0, FieldActorState.Action.WALK))
-	actor._motion_tween.pause()
-	for step: int in range(31):
-		actor._travel_progress += 1.0
-		actor._advance_integer_motion()
-	assert_eq(actor.position, Vector2(24, 55), "绕障按完整方向和距离移动")
-	for step: int in range(6):
+		assert_eq(actor._motion_velocity.normalized(), Vector2.UP,
+			"绕障过程中不能在原方向和侧向之间反复切换")
+	assert_lt(actor.position.y, 40.0, "两个有效分量都受阻时应侧移")
+	for step: int in range(30):
 		actor._travel_progress += 1.0
 		actor._advance_integer_motion()
 	assert_false(actor._manual_detouring, "通路恢复后结束侧移")
 	assert_true(actor._motion_velocity.normalized().is_equal_approx(Vector2(1, 1).normalized()),
-		"绕障后恢复完整斜向，而非单轴分量")
-	assert_gt(actor.position.x, 24.0)
-	assert_gt(actor.position.y, 55.0)
+		"绕障后恢复原始斜向")
+	assert_gt(actor.position.x, 40.0)
+	assert_true(map.actor_footprint_clear(Vector2i(actor.position)))
 
 
 func test_diagonal_stick_keeps_complete_direction_when_path_is_clear() -> void:
@@ -501,7 +481,7 @@ func test_blocked_input_stays_blocked_between_pixel_steps() -> void:
 	await get_tree().process_frame
 
 
-func test_shallow_stick_stops_at_wall_without_axis_sliding() -> void:
+func test_shallow_stick_slides_along_wall_without_turning() -> void:
 	var field: FieldRuntime = _make_field(COAST_MAP_ID, COAST_START_TILE)
 	var entry: FieldInputEntry = _make_input_entry(field)
 	var actor: FieldActor = field._actors._actors[0]["group"]
@@ -512,6 +492,7 @@ func test_shallow_stick_stops_at_wall_without_axis_sliding() -> void:
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.02)
 	var frames: Array[int] = []
 	var blocked_position: Vector2 = Vector2.ZERO
+	var detoured := false
 	for frame: int in range(90):
 		var stick_y: float = 0.02
 		if frame % 2 == 0:
@@ -519,14 +500,15 @@ func test_shallow_stick_stops_at_wall_without_axis_sliding() -> void:
 		_push_stick(entry, JOY_AXIS_LEFT_Y, stick_y)
 		field.advance(get_physics_process_delta_time())
 		await get_tree().physics_frame
+		detoured = detoured or actor._manual_detouring
 		if frame == 45:
 			blocked_position = actor.position
 		var displayed: int = field._actors.snapshot()[0].body.frame
 		if not frames.has(displayed):
 			frames.append(displayed)
 	assert_lte(actor.position.x, start.x + 16.0, "不能穿过墙")
-	assert_eq(actor.position, blocked_position, "无可通行侧路时不得沿输入分量滑行")
-	assert_true(actor.manual_pushing_terrain(), "方向受阻时应保持走路状态")
+	assert_gt(actor.position.y, blocked_position.y, "可通行分量应沿墙继续移动")
+	assert_false(detoured, "存在可移动分量时不能切换到绕障方向")
 	assert_gt(frames.size(), 1, "持续输入时步态应继续推进")
 	_push_stick(entry, JOY_AXIS_LEFT_X, 0.0)
 	_push_stick(entry, JOY_AXIS_LEFT_Y, 0.0)
@@ -799,6 +781,15 @@ func test_stick_dead_end_can_reverse_with_dpad_and_release() -> void:
 		if not blocked_frames.has(displayed):
 			blocked_frames.append(displayed)
 	assert_gt(blocked_frames.size(), 1, "受阻持续输入时步态不能反复重置或停滞")
+	_push_stick(entry, JOY_AXIS_LEFT_X, -1.0)
+	var running_frames: Array[int] = []
+	for frame: int in range(30):
+		await _advance(field)
+		var displayed: int = field._actors.snapshot()[0].body.frame
+		if not running_frames.has(displayed):
+			running_frames.append(displayed)
+	assert_eq(int(field._actor(0).action), FieldActorState.Action.RUN)
+	assert_gt(running_frames.size(), 1, "持续撞墙时跑步动画也应继续")
 	var blocked_position := actor.position
 	_push_dpad(entry, JOY_BUTTON_DPAD_RIGHT, true)
 	assert_eq(field._walk_stick.direction, Vector2.ZERO)
