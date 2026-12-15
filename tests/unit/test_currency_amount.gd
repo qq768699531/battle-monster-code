@@ -16,11 +16,9 @@ func test_present_balance_swaps_the_number_and_the_placeholder() -> void:
 	amount.present_balance(null)
 	assert_true(amount.get_node("Unknown").visible, "缺档画 -- 占位")
 	assert_false(amount.get_node("Number").visible, "缺档不画数字")
-	assert_eq(amount.tooltip_text, CurrencyAmount.UNKNOWN_TOOLTIP, "缺档给提示")
 	amount.present_balance(1234)
 	assert_false(amount.get_node("Unknown").visible, "有余额收起占位")
 	assert_true(amount.get_node("Number").visible, "有余额画数字")
-	assert_eq(amount.tooltip_text, "")
 	var shown := 0
 	for glyph: Node in amount.get_node("Number/Glyphs").get_children():
 		if glyph.visible:

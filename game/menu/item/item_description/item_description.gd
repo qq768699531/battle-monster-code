@@ -81,7 +81,6 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 	$ExplanationArrow.visible = not selected.is_empty() and category != 1
 	$Lines.hide()
 	$EquipmentStats.hide()
-	tooltip_text = ""
 	for line: Control in $Lines.get_children():
 		line.text = ""
 	if selected.is_empty():
@@ -100,7 +99,6 @@ func _present(selected: Dictionary, category: int, item_name: String, explanatio
 		$EquipmentStats.show()
 		var slots: Array = selected.get("detail_slots", [])
 		if slots.is_empty():
-			tooltip_text = "装备属性未记录"
 			_present_lines("--")
 		for index in range(14):
 			var metric: Control = $EquipmentStats.get_child(index)

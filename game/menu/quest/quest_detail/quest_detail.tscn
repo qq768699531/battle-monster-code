@@ -174,7 +174,6 @@ offset_top = -25.0
 offset_right = 53.0
 offset_bottom = -3.0
 button_pressed = true
-tooltip_text = "打开世界地图，定位任务关联地域。"
 
 [node name="DiscardButton" parent="Bounds" instance=ExtResource("button")]
 visible = false

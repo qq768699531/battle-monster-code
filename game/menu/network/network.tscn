@@ -77,7 +77,6 @@ offset_left = 211.0
 offset_top = 151.0
 offset_right = 303.0
 offset_bottom = 158.0
-tooltip_text = "当前所选套餐的原生定价，并非账户余额。"
 
 [node name="Description" parent="." instance=ExtResource("description")]
 offset_left = 94.0

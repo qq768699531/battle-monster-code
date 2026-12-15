@@ -1158,17 +1158,6 @@ func _native_item_explanation(item: Dictionary) -> String:
 	return Menu.native_item_explanation(item, _menu_text)
 
 
-## 书本详情页的材料状态行。判定本身只在 `MenuModel.material_recipe_possible` 一处
-## （`Menu_Item_Mix_IsPossible`），这里只按配方槽是否存在分三档文案。
-func _native_item_mix_status(item: Dictionary) -> String:
-	var slots: Variant = item.get("detail_slots")
-	if not slots is Array or slots.size() <= Menu.MIX_RECIPE_SLOTS.back():
-		return "合成配方不可用"
-	if Menu.material_recipe_possible(story_runtime.progress, item):
-		return "合成材料齐全"
-	return "合成材料不足"
-
-
 func _native_catalog_item_name(item_type: int, index: int) -> String:
 	var entry: ItemDefinition = null
 	if gameplay_catalog != null:
