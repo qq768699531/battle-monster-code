@@ -31,22 +31,41 @@ class ManualField extends FieldRuntime:
 		return false
 
 
+func _motion_map(wall_column: int = -1) -> BattleMap:
+	var map: BattleMap = BattleMap.new()
+	var rows: Array = []
+	for y: int in range(32):
+		var row: Array = []
+		row.resize(32)
+		row.fill(0)
+		if wall_column >= 0:
+			row[wall_column] = 1
+		rows.append(row)
+	assert_true(map.setup_terrain({"width_tiles": 32, "height_tiles": 32, "cell_flags": rows}))
+	add_child_autofree(map)
+	return map
+
+
 func test_common_motion_accepts_scene_speeds() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
 	var groups: Array[FieldActor] = []
+	var map: BattleMap = _motion_map()
+	var origin := Vector2(32, 32)
 	for actor_id in [0, 0, 2, 2]:
 		var group: FieldActor = FieldActorScene.instantiate()
 		add_child_autofree(group)
 		group.configure(actor_id)
+		group.set_collision_map(map)
+		group.motion_position = origin
 		groups.append(group)
 	var actor := {"action": 0, "direction": 32}
-	var destination := Vector2(160, 0)
-	assert_true(groups[0].start_motion(1, actor.duplicate(), Vector2.ZERO, destination, 40.0))
-	assert_true(groups[1].start_continuous_motion(2, actor.duplicate(), Vector2.ZERO,
+	var destination := Vector2(192, 32)
+	assert_true(groups[0].start_motion(1, actor.duplicate(), origin, destination, 40.0))
+	assert_true(groups[1].start_continuous_motion(2, actor.duplicate(), origin,
 		Vector2.RIGHT, 40.0, FieldActorState.Action.WALK))
-	assert_true(groups[2].start_motion(3, actor.duplicate(), Vector2.ZERO, destination))
-	assert_true(groups[3].start_motion(4, actor.duplicate(), Vector2.ZERO, destination, 20.0))
+	assert_true(groups[2].start_motion(3, actor.duplicate(), origin, destination))
+	assert_true(groups[3].start_motion(4, actor.duplicate(), origin, destination, 20.0))
 	for _frame in range(15):
 		await get_tree().process_frame
 	var start := []
@@ -70,17 +89,10 @@ func test_common_motion_accepts_scene_speeds() -> void:
 func test_blocked_manual_motion_keeps_walk_animation_playing() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
-	var wall := StaticBody2D.new()
-	wall.position = Vector2(88, 40)
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2(16, 1000)
-	var collider := CollisionShape2D.new()
-	collider.shape = shape
-	wall.add_child(collider)
-	add_child_autofree(wall)
 	var field := FieldActors.new()
 	add_child_autofree(field)
 	field.configure(AssetCatalog)
+	field.set_collision_map(_motion_map(5))
 	var actor := {"id": 0, "x": 1.0, "y": 2.0, "action": 0, "direction": 32}
 	field.sync([actor], [])
 	field.set_monster_running(true)
@@ -198,6 +210,7 @@ func test_common_motion_reaches_target_without_visible_jump() -> void:
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
 	actors.configure(AssetCatalog)
+	actors.set_collision_map(_motion_map())
 	var actor := {"id": 2, "x": 10.0, "y": 5.0, "action": 0, "direction": 32}
 	var view: Dictionary = actors._actor_view(2)
 	view["actor"] = actor

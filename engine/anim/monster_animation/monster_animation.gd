@@ -906,20 +906,6 @@ func advance(delta: float) -> void:
 		_player.advance(delta)
 
 
-## 按实际位移推进步态。只有走跑片段声明了 cycle_distance；待机与剧情动作没有步态，
-## 位移照常由调用方处理，这里不推进动画（原生 Field_Hero_procMOVE 同款前提）。
-func advance_motion(distance: float) -> void:
-	if _player == null or _action < 0:
-		return
-	var clip := _player.get_animation(_clip(_action))
-	if clip == null or not clip.has_meta("cycle_distance"):
-		return
-	var cycle := float(clip.get_meta("cycle_distance"))
-	if cycle <= 0.0:
-		return
-	_player.advance(distance / cycle * clip.length)
-
-
 # 原生按当前帧可见图层绘制：眨眼等叠加层只在特定帧出现，隐藏层不参与渲染。
 func visible_sprites() -> Array[Sprite2D]:
 	var result: Array[Sprite2D] = []

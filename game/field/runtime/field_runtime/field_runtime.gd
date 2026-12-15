@@ -718,9 +718,7 @@ func _advance_step(delta: float) -> void:
 
 
 func _advance_actor_animations(delta: float, objects_paused: bool) -> void:
-	var manual_movement := _manual_motion_id != -1
-	_actors.advance(delta, not objects_paused,
-		not manual_movement or _actors.hero_pushing_terrain())
+	_actors.advance(delta, not objects_paused)
 
 
 func _advance_wild_respawns(delta: float) -> void:
@@ -1406,7 +1404,6 @@ func _update_local_actor_motion(actor_id: int, effect_id: int, motion: Dictionar
 			int(actor.action) == FieldAction.Hero.RUN,
 			not Followers.event_step_running(story.progress))
 		if String(motion.get("kind", "")) == "manual":
-			_actors.advance_hero_motion(previous.distance_to(current))
 			_camera.focus = _point(actor)
 			if _follow_walk_tile(actor, effect_id):
 				motion["warp_wait"] = true

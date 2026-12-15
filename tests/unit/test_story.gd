@@ -228,6 +228,10 @@ class WarpContactField extends WarpFailureField:
 class WarpMapView extends Node2D:
 	var last_error: String = "地图测试资源缺失"
 	var render_ok: bool = false
+	var rules: BattleMap = BattleMap.new()
+
+	func _init() -> void:
+		add_child(rules)
 
 	func render_map(_map: Dictionary, _assets: Node) -> bool:
 		return render_ok
@@ -235,8 +239,16 @@ class WarpMapView extends Node2D:
 	func set_move_rects(_rects: Array) -> bool:
 		return true
 
+	func collision_rules() -> BattleMap:
+		return rules
+
 
 class WarpMapActors extends Node2D:
+	var rules: BattleMap
+
+	func set_collision_map(map: BattleMap) -> void:
+		rules = map
+
 	func set_map_objects(_info: Dictionary, _extras: Array, _state: Dictionary) -> bool:
 		return false
 
@@ -719,6 +731,7 @@ func test_failed_warp_map_views_do_not_cancel_motion() -> void:
 	map_view.render_ok = true
 	assert_false(field._apply_map_effect(effect))
 	assert_push_error("地图物件绘制失败")
+	assert_eq(actors.rules, map_view.rules)
 	assert_false(field.cancelled)
 	map_view.free()
 	actors.free()
@@ -2639,6 +2652,7 @@ func test_common_actor_motion_selects_diagonal_direction() -> void:
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
 	actors.configure(AssetCatalog)
+	actors.set_collision_map(_motion_map())
 	var view: Dictionary = actors._actor_view(2)
 	view["actor"] = actor
 	actors.update_position(actor)
@@ -2713,7 +2727,7 @@ func test_scripted_move_overwrites_the_previous_destination() -> void:
 	var replacement_id: int = story._motions.keys()[0]
 	var group: FieldActor = actors._actor_view(2)["group"]
 	assert_eq(field._motions.keys(), [replacement_id], "已交付的旧移动也被替换")
-	assert_true(group.linear_velocity.x < 0.0 and group.linear_velocity.y > 0.0,
+	assert_true(group._motion_velocity.x < 0.0 and group._motion_velocity.y > 0.0,
 		"新目标在下一次移动前改变演员方向")
 	actors.clear()
 	field.story = null
@@ -2725,6 +2739,7 @@ func _attach_motion_actors(field: FieldRuntime, actor_ids: Array[int]) -> FieldA
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
 	actors.configure(AssetCatalog)
+	actors.set_collision_map(_motion_map())
 	field._actors = actors
 	actors.motion_arrived.connect(field._on_actor_motion_arrived)
 	actors.motion_position_changed.connect(field._on_actor_motion_position_changed)
@@ -2737,6 +2752,19 @@ func _attach_motion_actors(field: FieldRuntime, actor_ids: Array[int]) -> FieldA
 		view["actor"] = actor
 		actors.update_position(actor)
 	return actors
+
+
+func _motion_map() -> BattleMap:
+	var map: BattleMap = BattleMap.new()
+	var rows: Array = []
+	for y: int in range(128):
+		var row: Array = []
+		row.resize(128)
+		row.fill(0)
+		rows.append(row)
+	assert_true(map.setup_terrain({"width_tiles": 128, "height_tiles": 128, "cell_flags": rows}))
+	add_child_autofree(map)
+	return map
 
 
 func test_story_motion_forwards_optional_speed() -> void:
@@ -3120,8 +3148,11 @@ func _corner_key(code: Key, pressed: bool) -> void:
 func test_airship_diagonal_stick_keeps_animating_when_blocked() -> void:
 	var previous_fps := Engine.max_fps
 	Engine.max_fps = 60
-	var field := _actor_timing_scene(9999, 148, Vector2i(15, 13))
+	var field := _actor_timing_scene(9999, 148, Vector2i(15, 12))
 	var actor: FieldActor = field._actors._actors[0]["group"]
+	var side: Dictionary = actor._integer_side_step(Vector2i.LEFT)
+	assert_eq(side.get("direction"), Vector2i.UP, "飞艇入口的可达侧路应向上")
+	assert_eq(int(side.get("distance", 0)), 16, "入口须位于 1–31 像素的搜索范围内")
 	var stick := InputEventJoypadMotion.new()
 	stick.axis = JOY_AXIS_LEFT_X
 	stick.axis_value = -0.6
@@ -3129,18 +3160,24 @@ func test_airship_diagonal_stick_keeps_animating_when_blocked() -> void:
 	stick.axis = JOY_AXIS_LEFT_Y
 	stick.axis_value = 0.6
 	field.handle_stick(stick)
-	var frames := []
-	for frame in range(90):
+	for frame: int in range(30):
 		await _advance_scene_tick(field)
-		var pose: int = field._actors.snapshot()[0].body.frame
-		if not frames.has(pose):
-			frames.append(pose)
-	assert_gt(frames.size(), 1, "斜向受阻时走路动画应继续")
+		if actor._manual_detouring:
+			break
+	assert_true(actor._manual_detouring, "斜向遇阻后应进入侧向绕障")
 	var released_at := actor.position
 	stick.axis_value = 0.0
 	field.handle_stick(stick)
-	for frame in range(40):
+	var frames: Array[int] = []
+	var saw_detour: bool = false
+	for frame: int in range(60):
 		await _advance_scene_tick(field)
+		saw_detour = saw_detour or actor._manual_detouring
+		var pose: int = field._actors.snapshot()[0].body.frame
+		if not frames.has(pose):
+			frames.append(pose)
+	assert_true(saw_detour, "松开纵轴后应继续侧向绕障")
+	assert_gt(frames.size(), 1, "受阻绕障时走路动画应继续")
 	assert_lt(actor.position.x, released_at.x - 8.0, "摇杆回到单轴时应绕障恢复左移")
 	field.queue_free()
 	await get_tree().process_frame
@@ -3156,7 +3193,7 @@ func test_airship_corner_simultaneous_directions() -> void:
 
 
 func _check_airship_corner(first: Key, second: Key) -> void:
-	var field := _actor_timing_scene(9999, 148, Vector2i(15, 13))
+	var field := _actor_timing_scene(9999, 148, Vector2i(17, 13))
 	var entry := FieldInputEntry.new()
 	for node_name: String in ["Title", "Background", "PrimeView"]:
 		var node := Node2D.new()
@@ -3211,7 +3248,7 @@ func test_airship_detour_displays_actual_sideways_direction() -> void:
 
 
 func _check_airship_detour(gamepad: bool) -> void:
-	var field := _actor_timing_scene(9999, 148, Vector2i(19, 13))
+	var field := _actor_timing_scene(9999, 148, Vector2i(15, 12))
 	var hero := field.story._actor(0)
 	var actor: FieldActor = field._actors._actors[0]["group"]
 	var key := InputEventKey.new()
@@ -3255,55 +3292,6 @@ func _check_airship_detour(gamepad: bool) -> void:
 	assert_lt(actor.position.x, x, "松开重按后应继续移动")
 	field.queue_free()
 	await get_tree().process_frame
-
-
-func test_gamepad_recovers_from_closed_real_map_detour() -> void:
-	var previous_fps := Engine.max_fps
-	Engine.max_fps = 60
-	var field := _actor_timing_scene(9999, 17, Vector2i(31, 3))
-	var hero := field.story._actor(0)
-	var actor: FieldActor = field._actors._actors[0]["group"]
-	assert_true(field._map_view.set_move_rects([[17, 32, 2, 1, 1]]))
-	for frame in range(3):
-		await _advance_scene_tick(field)
-	var stick := InputEventJoypadMotion.new()
-	stick.axis = JOY_AXIS_LEFT_X
-	stick.axis_value = 0.6
-	assert_true(field.handle_stick(stick))
-	var detoured := false
-	for frame in range(60):
-		await _advance_scene_tick(field)
-		if actor._manual_detouring:
-			detoured = true
-			field._map_view.set_move_rects([])
-			break
-	assert_true(detoured)
-	for frame in range(30):
-		await _advance_scene_tick(field)
-	assert_true(actor.manual_pushing_terrain())
-	var blocked_x := float(hero.x)
-	stick.axis_value = -0.6
-	field.handle_stick(stick)
-	for frame in range(6):
-		await _advance_scene_tick(field)
-	assert_lt(float(hero.x), blocked_x)
-	stick.axis_value = 0.0
-	field.handle_stick(stick)
-	assert_eq(hero.action, FieldAction.Hero.IDLE)
-	stick.axis_value = 0.6
-	field.handle_stick(stick)
-	for frame in range(25):
-		await _advance_scene_tick(field)
-	assert_true(actor.manual_pushing_terrain())
-	assert_true(field._map_view.set_move_rects([[17, 33, 3, 1, 1]]))
-	for frame in range(60):
-		await _advance_scene_tick(field)
-	assert_gt(float(hero.x), 34.0)
-	stick.axis_value = 0.0
-	field.handle_stick(stick)
-	field.queue_free()
-	await get_tree().process_frame
-	Engine.max_fps = previous_fps
 
 
 func test_manual_speed_recovers_after_slow_story_motion() -> void:

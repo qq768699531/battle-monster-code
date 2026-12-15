@@ -3,10 +3,9 @@ extends RigidBody2D
 
 ## Map movement consumes distance interpolated by a physics-mode Tween and commits
 ## only integer positions validated against the map's 16px footprint. Cardinal
-## detours search offsets 1..31px; diagonal movement slides along a free component
-## and uses the same local search when both requested components are blocked.
-## Detours retain their side while the requested heading remains in the same
-## quadrant and dominant axis; an actual turn discards old detour momentum.
+## detours search offsets 1..31px. Manual input moves in its complete requested
+## direction or a locally selected complete detour direction, without axis sliding.
+## A detour retains its side while it remains viable and the input heading is unchanged.
 ## Script walks bypass terrain, but still commit integer positions. The separate
 ## camera-pan instance uses its existing unconstrained physics-driven target motion.
 signal motion_position_changed(effect_id: int, position: Vector2)
@@ -120,10 +119,13 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 	if direction_changed and not retain_detour:
 		_manual_detouring = false
 		_target_realign = false
-		_motion_velocity = Vector2.ZERO
-		linear_velocity = Vector2.ZERO
-		constant_force = Vector2.ZERO
-		_virtual_position = position
+		if detour_changed:
+			_motion_velocity = Vector2.ZERO
+			linear_velocity = Vector2.ZERO
+			constant_force = Vector2.ZERO
+			_virtual_position = position
+		else:
+			_motion_velocity = velocity
 	if _uses_integer_motion():
 		_motion_tween.set_speed_scale(speed)
 	_motion_action = action
@@ -145,9 +147,12 @@ func update_continuous_motion(effect_id: int, direction: Vector2,
 
 
 func _same_manual_heading(previous: Vector2, next: Vector2) -> bool:
-	if signf(previous.x) * signf(next.x) < 0.0 or signf(previous.y) * signf(next.y) < 0.0:
+	var horizontal: bool = absf(previous.x) >= absf(previous.y)
+	if horizontal != (absf(next.x) >= absf(next.y)):
 		return false
-	return (absf(previous.x) >= absf(previous.y)) == (absf(next.x) >= absf(next.y))
+	if horizontal:
+		return signf(previous.x) == signf(next.x)
+	return signf(previous.y) == signf(next.y)
 
 
 func _begin_motion(effect_id: int, actor: Dictionary, start: Vector2, direction: Vector2,
@@ -285,10 +290,26 @@ func _integer_footprint_clear(point: Vector2i) -> bool:
 		_collision_map.actor_footprint_clear(point)
 
 
-func _integer_side_step(forward: Vector2i) -> Dictionary:
+func _target_has_clear_step() -> bool:
+	var center: Vector2i = Vector2i(position)
+	var remaining: Vector2 = _motion_destination - position
+	var horizontal: int = signi(_manual_velocity.x)
+	var vertical: int = signi(_manual_velocity.y)
+	if horizontal * remaining.x > 0.0 and \
+			_integer_footprint_clear(center + Vector2i(horizontal, 0)):
+		return true
+	if vertical * remaining.y > 0.0 and \
+			_integer_footprint_clear(center + Vector2i(0, vertical)):
+		return true
+	return false
+
+
+func _integer_side_step(forward: Vector2i, preferred: Vector2i = Vector2i.ZERO) -> Dictionary:
 	var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN]
 	if forward.y != 0:
 		sides = [Vector2i.LEFT, Vector2i.RIGHT]
+	if sides[1] == preferred:
+		sides.reverse()
 	var center := Vector2i(position)
 	for distance: int in range(1, MANUAL_SIDE_SCAN):
 		for side: Vector2i in sides:
@@ -297,48 +318,72 @@ func _integer_side_step(forward: Vector2i) -> Dictionary:
 	return {}
 
 
-func _analog_detour_direction() -> Vector2i:
-	if _motion_targeted or is_zero_approx(_manual_velocity.x) or is_zero_approx(_manual_velocity.y):
-		return Vector2i.ZERO
-	var axes: Array[Vector2i] = [
-		Vector2i(signi(_manual_velocity.x), 0), Vector2i(0, signi(_manual_velocity.y))]
-	if absf(_manual_velocity.y) > absf(_manual_velocity.x):
-		axes.reverse()
-	var forward: Vector2i = axes[0]
-	if not _integer_footprint_clear(Vector2i(position) + forward) and _manual_detouring:
-		var side := Vector2i(signi(_motion_velocity.x), signi(_motion_velocity.y))
-		if side != Vector2i.ZERO and side.x * forward.x + side.y * forward.y == 0 \
-				and _integer_footprint_clear(Vector2i(position) + side):
-			return side
-	var primary_clear: bool = _integer_footprint_clear(Vector2i(position) + axes[0])
-	var secondary_clear: bool = _integer_footprint_clear(Vector2i(position) + axes[1])
-	if not _integer_footprint_clear(Vector2i(position) + axes[0] + axes[1]):
-		if primary_clear:
-			return axes[0]
-		if secondary_clear:
-			return axes[1]
-	if primary_clear or secondary_clear:
-		return Vector2i.ZERO
-	var choice: Dictionary = _integer_side_step(forward)
-	if not choice.is_empty() and _integer_footprint_clear(Vector2i(position) + choice.direction):
-		return choice.direction
-	return Vector2i.ZERO
+func _manual_side_step(forward: Vector2i) -> Vector2i:
+	var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN]
+	if forward.y != 0 and forward.x == 0:
+		sides = [Vector2i.LEFT, Vector2i.RIGHT]
+	elif forward.x != 0 and forward.y != 0:
+		sides = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+	var center: Vector2i = Vector2i(position)
+	var reachable: Array[Vector2i] = sides.duplicate()
+	var current: Vector2i = Vector2i(signi(_motion_velocity.x), signi(_motion_velocity.y))
+	var best: Vector2i = Vector2i.ZERO
+	var opposite: Vector2i = Vector2i.ZERO
+	for distance: int in range(1, MANUAL_SIDE_SCAN):
+		for side: Vector2i in sides:
+			if not reachable.has(side):
+				continue
+			if (absf(_manual_velocity.x) >= absf(_manual_velocity.y) and side.x * forward.x < 0) \
+					or (absf(_manual_velocity.y) > absf(_manual_velocity.x) and side.y * forward.y < 0):
+				continue
+			var candidate: Vector2i = center + side * distance
+			if not _integer_footprint_clear(candidate):
+				reachable.erase(side)
+				continue
+			if not _integer_footprint_clear(candidate + forward):
+				continue
+			if _manual_detouring and side == current:
+				return side
+			if side.x * forward.x + side.y * forward.y < 0 and opposite == Vector2i.ZERO:
+				opposite = side
+			if side.x * forward.x + side.y * forward.y < 0:
+				continue
+			if best == Vector2i.ZERO:
+				best = side
+		if best != Vector2i.ZERO and (not _manual_detouring or not reachable.has(current)):
+			return best
+	if best != Vector2i.ZERO:
+		return best
+	return opposite
 
 
 func _advance_integer_motion() -> void:
 	var distance := float(_travel_cycles) * _travel_extent + _travel_progress
 	var old_velocity := _motion_velocity
-	var detour_direction: Vector2i = _analog_detour_direction()
+	var was_detouring: bool = _manual_detouring
+	var detour_direction: Vector2i = Vector2i.ZERO
 	var travel_direction: Vector2 = _manual_velocity.normalized()
-	if detour_direction != Vector2i.ZERO:
-		travel_direction = Vector2(detour_direction)
-	if not _motion_targeted and not is_zero_approx(_manual_velocity.x) \
-			and not is_zero_approx(_manual_velocity.y) \
-			and not old_velocity.normalized().is_equal_approx(travel_direction):
-		_virtual_position = position
+	if not _motion_targeted:
+		var forward: Vector2i = Vector2i(signi(_manual_velocity.x), signi(_manual_velocity.y))
+		if not _integer_footprint_clear(Vector2i(position) + forward):
+			detour_direction = _manual_side_step(forward)
+			if detour_direction == Vector2i.ZERO:
+				_previous_distance = distance
+				_virtual_position = position
+				_manual_stalled = true
+				return
+			travel_direction = Vector2(detour_direction)
+		if (_manual_detouring or detour_direction != Vector2i.ZERO) and \
+				not old_velocity.normalized().is_equal_approx(travel_direction):
+			_virtual_position = position
+		_manual_detouring = detour_direction != Vector2i.ZERO
+		_motion_velocity = travel_direction * _manual_velocity.length()
 	var travel: Vector2 = travel_direction * (distance - _previous_distance)
 	_previous_distance = distance
 	if travel.is_zero_approx():
+		if (_motion_targeted or was_detouring or _manual_detouring) and \
+				not old_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
+			motion_pose_changed.emit(_motion_effect_id)
 		return
 	var start: Vector2 = _virtual_position
 	var initial_position: Vector2 = position
@@ -352,12 +397,11 @@ func _advance_integer_motion() -> void:
 	var side := Vector2i.ZERO
 	var side_remaining := 0
 	var passed_target_axis := false
-	# Subpixel travel does not finish an in-progress detour.
-	if cursor != target:
-		_manual_detouring = detour_direction != Vector2i.ZERO
+	# Subpixel travel cannot resolve a manual detour or blocked movement.
+	if cursor != target or _motion_targeted:
+		_manual_stalled = false
 	if detour_direction != Vector2i.ZERO:
 		_motion_velocity = travel_direction * _manual_velocity.length()
-	_manual_stalled = false
 	while cursor != target and _motion_effect_id != -1 and not _motion_paused:
 		var tx := INF
 		var ty := INF
@@ -378,6 +422,14 @@ func _advance_integer_motion() -> void:
 			side_remaining -= 1
 			if side_remaining == 0:
 				side = Vector2i.ZERO
+			continue
+		if not _motion_targeted:
+			var forward: Vector2i = Vector2i(signi(travel_direction.x), signi(travel_direction.y))
+			if not _integer_footprint_clear(Vector2i(position) + forward) or \
+					not _commit_integer_step(Vector2i(position) + step):
+				_manual_stalled = true
+				reroute = true
+				break
 			continue
 		if _motion_targeted:
 			if step.x != 0 and step.x * (position.x - _motion_destination.x) >= 0.0:
@@ -416,7 +468,7 @@ func _advance_integer_motion() -> void:
 			if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
 				continue
 			if _commit_integer_step(Vector2i(position) + step):
-				_manual_detouring = detour_direction != Vector2i.ZERO
+				_manual_detouring = false
 				continue
 			if _motion_effect_id == -1 or _motion_paused:
 				break
@@ -452,8 +504,9 @@ func _advance_integer_motion() -> void:
 		if _motion_paused:
 			_virtual_position = position
 		return
-	if position == initial_position and (blocked_x or blocked_y):
-		_manual_stalled = true
+	if position == initial_position and (blocked_x or blocked_y) and not passed_target_axis:
+		if not _motion_targeted or not _target_has_clear_step():
+			_manual_stalled = true
 	if _motion_targeted and _manual_stalled:
 		_finish_blocked(_motion_effect_id)
 		return
@@ -477,7 +530,8 @@ func _advance_integer_motion() -> void:
 			_target_realign = false
 	if not _manual_detouring:
 		_motion_velocity = _manual_velocity
-	if not old_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
+	if (_motion_targeted or was_detouring or _manual_detouring) and \
+			not old_velocity.normalized().is_equal_approx(_motion_velocity.normalized()):
 		motion_pose_changed.emit(_motion_effect_id)
 
 

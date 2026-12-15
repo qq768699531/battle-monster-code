@@ -753,8 +753,11 @@ func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 	var blocked := [false]
 	var npc_arrived: Array[bool] = [false]
 	var npc_blocked: Array[bool] = [false]
-	var largest_step := 0.0
-	var previous := actor.position
+	var largest_step: Array[float] = [0.0]
+	var previous: Array[Vector2] = [actor.position]
+	actor.motion_position_changed.connect(func(_id: int, point: Vector2) -> void:
+		largest_step[0] = maxf(largest_step[0], previous[0].distance_to(point))
+		previous[0] = point)
 	actor.motion_arrived.connect(func(_id: int) -> void: arrived[0] = true)
 	actor.motion_blocked.connect(func(_id: int) -> void: blocked[0] = true)
 	npc.motion_arrived.connect(func(_id: int) -> void: npc_arrived[0] = true)
@@ -765,8 +768,6 @@ func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 		FieldActorState.Action.WANDER))
 	for frame in range(220):
 		await get_tree().process_frame
-		largest_step = maxf(largest_step, previous.distance_to(actor.position))
-		previous = actor.position
 		if (arrived[0] or blocked[0]) and (npc_arrived[0] or npc_blocked[0]):
 			break
 	assert_true(arrived[0], "native sliding should lead to the reachable destination")
@@ -775,7 +776,7 @@ func test_targeted_motion_slides_and_reaches_free_destination() -> void:
 	assert_true(npc_arrived[0], "斜向自主游走应到达可通行的目标")
 	assert_false(npc_blocked[0])
 	assert_eq(npc.position, destination)
-	assert_lt(largest_step, 4.0, "arrival must not teleport across the wall")
+	assert_lt(largest_step[0], 4.0, "arrival must not teleport across the wall")
 	assert_eq(actor.constant_force, Vector2.ZERO)
 	Engine.max_fps = previous_fps
 
