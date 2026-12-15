@@ -589,6 +589,37 @@ func test_real_story_refresh_updates_current_map_portal() -> void:
 	story.dispose()
 
 
+func test_coco_story_refreshes_portal_before_next_event() -> void:
+	var field := _actor_timing_scene(4, 1, Vector2i(19, 38))
+	var actions: Array = field._resources.event(3).actions
+	var first_warp := -1
+	for index: int in actions.size():
+		if actions[index].kind == "WARP_ENABLE" and actions[index].arguments[0] == 0:
+			first_warp = index
+			break
+	assert_gte(first_warp, 0)
+	if first_warp < 0:
+		return
+	assert_eq(field._actors.object_action_at(Vector2i(20, 39)), 165)
+	field.story.progress.eventId = 3
+	field.story.progress.cursor = first_warp + 1
+	field.story.pump()
+	assert_true(field.story.progress.warpEnabled["2"])
+	assert_eq(field._actors.object_action_at(Vector2i(20, 39)), 165,
+		"效果尚未交给表现层")
+	assert_true(field._drain_effects())
+	assert_eq(field._actors.object_action_at(Vector2i(20, 39)), 164,
+		"剧情指令刷新当前地图的门")
+	assert_true(field.story.complete_scene_segment(int(field.story._pending.id)))
+	assert_true(field._drain_effects())
+	assert_eq(int(field.story.progress.eventId), 4)
+	var warp: Dictionary = field.story.map.info.warps.filter(
+		func(record: Dictionary) -> bool:
+			return int(record.tile_x) == 20 and int(record.tile_y) == 39)[0]
+	assert_true(field._enter_warp(warp), "刷新后仍可进入已开放的传送点")
+	assert_eq(int(field.story.map.id), 2)
+
+
 func test_failed_warp_population_does_not_mark_destination_passed() -> void:
 	var provider := _provider([])
 	provider.maps[1] = {
