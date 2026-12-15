@@ -54,7 +54,6 @@ const OPTION_MESSAGE_IDS := [197, 33, 34, 35]
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 ## 该袋在原生道具列表里只有一行（袋号 3 本身的含义未确认，这里只记录列表高度差异）。
 const ITEM_SINGLE_ROW_BAG := 3
-const WINDOW_RULE := Color("#196485")
 
 var story_runtime: StoryRuntime
 
@@ -169,7 +168,6 @@ var _npc_records: Array = []
 var _settings: Dictionary = {}
 var _native_ui_error := ""
 var _assets: Node
-var _native_outline_style: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -179,7 +177,6 @@ func _ready() -> void:
 		_pages[name] = get_node(name)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_process(true)
-	_native_outline_style = _rounded_outline_style(WINDOW_RULE, 1)
 	_assets = get_node_or_null("/root/AssetCatalog")
 	_load_item_names()
 	_load_native_ui()
@@ -1269,17 +1266,6 @@ func _recorded(source: Dictionary, key: String) -> String:
 	if source.has(key) and source[key] != null:
 		return str(source[key])
 	return "未记录"
-
-
-func _rounded_outline_style(color: Color, radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color.TRANSPARENT
-	style.draw_center = false
-	style.set_border_width_all(1)
-	style.border_color = color
-	style.set_corner_radius_all(radius)
-	style.anti_aliasing = false
-	return style
 
 
 ## 页签是否发光：选中且没有停在子层（原生进入内层导航时页签不再高亮）。

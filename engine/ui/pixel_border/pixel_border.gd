@@ -1,11 +1,12 @@
 @tool
 extends Control
-## Engine UI frame with one-pixel clipped corners and an optional inner fill.
+## Matches the original list_row panel: clipped outer corners plus four inner
+## corner pixels per ring. The clipped fill must not overwrite those pixels.
 
 @export var bg_color := Color.TRANSPARENT:
 	set(value):
 		bg_color = value
-		_refresh_background()
+		queue_redraw()
 @export var border_color := Color("#196485"):
 	set(value):
 		border_color = value
@@ -13,41 +14,51 @@ extends Control
 @export_range(0, 8, 1) var border_width := 1:
 	set(value):
 		border_width = value
-		_refresh_background()
 		queue_redraw()
-
-@onready var _background: ColorRect = $Background
-
-
-func _ready() -> void:
-	_refresh_background()
-
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		_refresh_background()
+		queue_redraw()
 
 
 func _draw() -> void:
-	draw_outline(Rect2i(Vector2i.ZERO, Vector2i(size)), border_color, border_width)
-
-
-func _refresh_background() -> void:
-	if not is_node_ready():
-		return
-	var fill_rect := background_rect(Rect2(Vector2.ZERO, size), _background_inset())
-	_background.color = bg_color
-	_background.position = fill_rect.position
-	_background.size = fill_rect.size
+	var rect := Rect2i(Vector2i.ZERO, Vector2i(size))
+	var rings := _background_inset()
+	for inset in range(rings):
+		var ring := Rect2i(Vector2i.ONE * inset, rect.size - Vector2i.ONE * inset * 2)
+		draw_outline(ring, _ring_color(inset), 1)
+	draw_background(rect, rings)
 
 
 func _background_inset() -> int:
 	return border_width
 
 
+func _ring_color(_inset: int) -> Color:
+	return border_color
+
+
 func draw_outline(rect: Rect2i, color: Color, width: int) -> void:
 	for segment in outline_segments(rect, width):
 		draw_rect(segment, color)
+
+
+func draw_background(rect: Rect2i, inset: int) -> void:
+	var fill_rect := Rect2i(background_rect(Rect2(rect), inset))
+	for segment in background_segments(fill_rect):
+		draw_rect(segment, bg_color)
+
+
+static func background_segments(rect: Rect2i) -> Array[Rect2i]:
+	if rect.size.x <= 0 or rect.size.y <= 0:
+		return []
+	if rect.size.x < 3 or rect.size.y < 3:
+		return [rect]
+	return [
+		Rect2i(rect.position + Vector2i(1, 0), Vector2i(rect.size.x - 2, 1)),
+		Rect2i(rect.position.x + 1, rect.end.y - 1, rect.size.x - 2, 1),
+		Rect2i(rect.position + Vector2i(0, 1), Vector2i(rect.size.x, rect.size.y - 2)),
+	]
 
 
 static func background_rect(rect: Rect2, inset: int) -> Rect2:
@@ -74,4 +85,9 @@ static func outline_segments(rect: Rect2i, width: int) -> Array[Rect2i]:
 		segments.append(Rect2i(ring.position.x + 1, ring.end.y - 1, ring.size.x - 2, 1))
 		segments.append(Rect2i(ring.position + Vector2i(0, 1), Vector2i(1, ring.size.y - 2)))
 		segments.append(Rect2i(ring.end.x - 1, ring.position.y + 1, 1, ring.size.y - 2))
+		for corner in [
+			Vector2i(1, 1), Vector2i(ring.size.x - 2, 1),
+			Vector2i(1, ring.size.y - 2), ring.size - Vector2i(2, 2),
+		]:
+			segments.append(Rect2i(ring.position + corner, Vector2i.ONE))
 	return segments

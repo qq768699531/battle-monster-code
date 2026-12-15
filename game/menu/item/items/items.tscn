@@ -43,11 +43,6 @@ offset_bottom = 129.0
 mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrameOne" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="GridFrameTwo" type="Control" parent="."]
@@ -59,11 +54,6 @@ offset_bottom = 161.0
 mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrameTwo" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="GridMaskOne" type="ColorRect" parent="."]
@@ -98,11 +88,6 @@ mouse_filter = 2
 clip_contents = true
 [node name="InsetPixelBorder" parent="BookDetailFrame" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="HeaderClip" type="Control" parent="BookDetailFrame"]
 offset_left = 2.0

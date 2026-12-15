@@ -49,20 +49,48 @@ func test_present_switches_border_and_caption() -> void:
 	assert_eq(row.get_node("Label").color, ListRow.BORDER, "常态字色跟边框一致")
 
 
-func test_pixel_border_insets_each_corner_by_one_pixel() -> void:
+func test_pixel_border_matches_original_row_corners() -> void:
 	var segments: Array[Rect2i] = PixelBorder.outline_segments(Rect2i(0, 0, 6, 6), 1)
 	var expected: Array[Rect2i] = [
 		Rect2i(1, 0, 4, 1),
 		Rect2i(1, 5, 4, 1),
 		Rect2i(0, 1, 1, 4),
 		Rect2i(5, 1, 1, 4),
+		Rect2i(1, 1, 1, 1),
+		Rect2i(4, 1, 1, 1),
+		Rect2i(1, 4, 1, 1),
+		Rect2i(4, 4, 1, 1),
 	]
-	assert_eq(segments, expected, "四角各缺 1 px，直边从内缩 1 px 处开始")
+	assert_eq(segments, expected, "原始行的外角缺点、内角补点")
 	assert_eq(PixelBorder.background_rect(Rect2(Vector2.ZERO, Vector2(6, 6)), 1), Rect2(1, 1, 4, 4))
+	assert_eq(PixelBorder.background_segments(Rect2i(1, 1, 4, 4)), [
+		Rect2i(2, 1, 2, 1), Rect2i(2, 4, 2, 1), Rect2i(1, 2, 4, 2),
+	], "填充切角，保留描边的四个内角像素")
 	var border := PixelBorderScene.instantiate() as PixelBorder
 	border.bg_color = Color("#123456")
 	add_child_autofree(border)
 	assert_eq(border.bg_color, Color("#123456"))
+
+
+func test_pixel_border_two_rings_match_original_row_mask() -> void:
+	var segments := PixelBorder.outline_segments(Rect2i(3, 5, 8, 8), 2)
+	var rows: Array[String] = []
+	for y in range(5, 13):
+		var row := ""
+		for x in range(3, 11):
+			var pixel := "."
+			for segment: Rect2i in segments:
+				if segment.has_point(Vector2i(x, y)):
+					pixel = "#"
+			row += pixel
+		rows.append(row)
+	assert_eq(rows, [
+		".######.", "########", "###..###", "##....##",
+		"##....##", "###..###", "########", ".######.",
+	], "两层描边沿用原始行的逐层内角补点，支持非零原点")
+	assert_eq(PixelBorder.background_segments(Rect2i(2, 2, 2, 2)), [Rect2i(2, 2, 2, 2)])
+	assert_true(PixelBorder.background_segments(Rect2i(0, 0, 0, 2)).is_empty())
+	assert_true(PixelBorder.outline_segments(Rect2i(0, 0, 8, 8), 0).is_empty())
 
 
 ## 设置页单行把内容放在行外，只借用这一件的边框：文字为空时标签隐藏。
