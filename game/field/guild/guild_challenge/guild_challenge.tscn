@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/field/guild/guild_challenge/guild_challenge.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
@@ -6,19 +6,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
-
-[sub_resource type="StyleBoxFlat" id="PanelFrame"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="StyleBoxFlat" id="PanelFill"]
 bg_color = Color(0.05490196, 0.105882354, 0.184313729, 1)
@@ -59,15 +47,22 @@ offset_bottom = 89.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
-[node name="Panel" type="Panel" parent="Body"]
+[node name="Panel" type="Control" parent="Body"]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 95.0
 offset_right = 280.0
 offset_bottom = 169.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("PanelFrame")
 
+[node name="InsetPixelBorder" parent="Body/Panel" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Fill" type="Panel" parent="Body"]
 layout_mode = 0
 offset_left = 121.0

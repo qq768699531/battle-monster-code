@@ -11,22 +11,11 @@
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="palette"]
 [ext_resource type="Script" path="res://game/menu/party/party_equipment/equipment_body.gd" id="body_script"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
-[sub_resource type="StyleBoxFlat" id="ListOutline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 [sub_resource type="AtlasTexture" id="EquipmentCategory"]
 atlas = ExtResource("part_tab_cell")
@@ -51,13 +40,20 @@ offset_bottom = 51.0
 mouse_filter = 2
 texture_filter = 1
 texture = SubResource("EquipmentCategory")
-[node name="GridFrame" type="Panel" parent="."]
+[node name="GridFrame" type="Control" parent="."]
 offset_left = 95.0
 offset_top = 52.0
 offset_right = 307.0
 offset_bottom = 163.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("ListOutline")
+[node name="InsetPixelBorder" parent="GridFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="GridMask" type="ColorRect" parent="."]
 offset_left = 96.0
 offset_top = 151.0

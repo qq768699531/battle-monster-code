@@ -14,7 +14,7 @@ script = ExtResource("script")
 [node name="DescriptionFrame" parent="." instance=ExtResource("panel")]
 offset_right = 212.0
 offset_bottom = 136.0
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Description" parent="." instance=ExtResource("text")]
 offset_left = 12.0
@@ -27,7 +27,7 @@ theme_override_constants/separation = 2
 offset_top = 139.0
 offset_right = 212.0
 offset_bottom = 169.0
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Status" parent="." instance=ExtResource("label")]
 offset_left = 12.0

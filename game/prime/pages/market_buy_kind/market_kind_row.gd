@@ -31,9 +31,9 @@ func present(row: Dictionary, selected: bool, grade: int) -> void:
 	# 向外那圈由 list_row 画在行框外，列表的裁切层要给它留 1px。
 	$Frame.selected = selected
 	if grade in range(SlotGrade.BALL_GRADE_RGB.size()):
-		$Block.background_color = SlotGrade.BALL_GRADE_RGB[grade]
+		$Block.bg_color = SlotGrade.BALL_GRADE_RGB[grade]
 	else:
-		$Block.background_color = EMPTY_GRADE_COLOR
+		$Block.bg_color = EMPTY_GRADE_COLOR
 	var species := int(row.get("species", -1))
 	Common.present_portrait(_portrait, species, _catalog, Vector2(1, 1))
 	# 选中行播立绘动画；其它行停在首帧（原生同一函数里的两个帧计数：画布帧计数 vs 0）。

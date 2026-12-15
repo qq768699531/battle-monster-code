@@ -1,4 +1,4 @@
-extends Panel
+extends Control
 ## 物品说明框：名称、正文、图标与箭头。
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")

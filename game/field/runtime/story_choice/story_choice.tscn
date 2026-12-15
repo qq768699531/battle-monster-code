@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="portrait"]
 [ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="StyleBoxFlat" id="outline"]
 draw_center = false
@@ -13,18 +14,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="interior"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -62,14 +51,22 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Interior" type="Panel" parent="Body"]
+[node name="Interior" type="Control" parent="Body"]
 offset_left = 92.0
 offset_top = 22.0
 offset_right = 308.0
 offset_bottom = 222.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("interior")
 
+[node name="InsetPixelBorder" parent="Body/Interior" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 [node name="First" type="Control" parent="Body"]
 offset_left = 90.0
 offset_top = 20.0

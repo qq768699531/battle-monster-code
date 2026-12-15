@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_icons"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -50,30 +51,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0, 0, 0, 1)
-anti_aliasing = false
-[sub_resource type="StyleBoxFlat" id="ListFrame"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
-[sub_resource type="StyleBoxFlat" id="ItemsFrame"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.00784314, 0.270588, 0.384314, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
 anti_aliasing = false
 [sub_resource type="StyleBoxFlat" id="MoneyBox"]
 bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
@@ -124,21 +101,37 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="ListFrame" type="Panel" parent="Body"]
+[node name="ListFrame" type="Control" parent="Body"]
 offset_left = 94.0
 offset_top = 22.0
 offset_right = 306.0
 offset_bottom = 148.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("ListFrame")
 
-[node name="ItemsFrame" type="Panel" parent="Body"]
+[node name="InsetPixelBorder" parent="Body/ListFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="ItemsFrame" type="Control" parent="Body"]
 offset_left = 94.0
 offset_top = 150.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("ItemsFrame")
+
+[node name="InsetPixelBorder" parent="Body/ItemsFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
 [node name="MoneyBand" type="ColorRect" parent="Body"]
 offset_left = 95.0

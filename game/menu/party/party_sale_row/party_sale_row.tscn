@@ -52,7 +52,7 @@ offset_right = 20.0
 offset_bottom = 21.0
 mouse_filter = 2
 border_width = 0
-background_color = Color(0.00784314, 0.309804, 0.521569, 1)
+bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
 [node name="LevelIcon" type="TextureRect" parent="."]
 offset_left = 4.0
@@ -98,7 +98,7 @@ offset_right = 122.0
 offset_bottom = 21.0
 mouse_filter = 2
 border_width = 0
-background_color = Color(0.00784314, 0.309804, 0.521569, 1)
+bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
 [node name="Status" parent="." instance=ExtResource("3")]
 layout_mode = 0

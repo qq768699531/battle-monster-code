@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=34 format=3]
 [ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
 [ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster_effect.tscn" id="effect"]
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_headings"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -31,30 +32,6 @@ region = Rect2(844, 0, 422, 7)
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
 [sub_resource type="StyleBoxEmpty" id="Empty"]
-[sub_resource type="StyleBoxFlat" id="Outline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
-[sub_resource type="StyleBoxFlat" id="PortraitBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.109804, 0.392157, 0.533333, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 [sub_resource type="StyleBoxFlat" id="BoxFill"]
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 corner_radius_top_left = 2
@@ -233,14 +210,22 @@ grow_vertical = 2
 mouse_filter = 2
 texture_filter = 1
 
-[node name="GridFrame" type="Panel" parent="Body"]
+[node name="GridFrame" type="Control" parent="Body"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 54.0
 offset_right = 306.0
 offset_bottom = 122.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+
+[node name="InsetPixelBorder" parent="Body/GridFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Grid" parent="Body" instance=ExtResource("grid")]
 unique_name_in_owner = true
@@ -286,12 +271,20 @@ clip_contents = true
 position = Vector2(34, 36)
 [node name="Monster" parent="Body/Detail/Portrait/Clip" instance=ExtResource("monster")]
 position = Vector2(34, 64)
-[node name="Border" type="Panel" parent="Body/Detail/Portrait"]
+[node name="Border" type="Control" parent="Body/Detail/Portrait"]
 layout_mode = 0
 offset_right = 70.0
 offset_bottom = 75.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("PortraitBorder")
+
+[node name="InsetPixelBorder" parent="Body/Detail/Portrait/Border" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.109804, 0.392157, 0.533333, 1)
 
 [node name="Vitals" type="Control" parent="Body/Detail"]
 layout_mode = 0
@@ -517,13 +510,20 @@ offset_top = 67.0
 offset_right = 212.0
 offset_bottom = 74.0
 
-[node name="Skills" type="Panel" parent="Body/Detail"]
+[node name="Skills" type="Control" parent="Body/Detail"]
 layout_mode = 0
 offset_top = 77.0
 offset_right = 212.0
 offset_bottom = 98.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="Body/Detail/Skills" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Active" type="TextureRect" parent="Body/Detail/Skills"]
 layout_mode = 0
 offset_left = 4.0

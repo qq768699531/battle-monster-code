@@ -49,4 +49,4 @@ offset_top = -1.0
 offset_right = 1.0
 offset_bottom = 1.0
 mouse_filter = 2
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)

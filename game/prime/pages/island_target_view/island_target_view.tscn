@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Level"]
 resource_local_to_scene = true
@@ -13,15 +14,6 @@ region = Rect2(0, 0, 29, 5)
 [sub_resource type="AtlasTexture" id="Experience"]
 resource_local_to_scene = true
 region = Rect2(0, 15, 29, 5)
-
-[sub_resource type="StyleBoxFlat" id="Information"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-anti_aliasing = false
 
 [node name="IslandTarget" type="Node2D"]
 script = ExtResource("1")
@@ -48,14 +40,22 @@ offset_right = 200.0
 offset_bottom = 177.0
 mouse_filter = 2
 
-[node name="Information" type="Panel" parent="Bounds/BodyClip/Body"]
+[node name="Information" type="Control" parent="Bounds/BodyClip/Body"]
 offset_left = 10.0
 offset_top = 25.0
 offset_right = 190.0
 offset_bottom = 156.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Information")
 
+[node name="InsetPixelBorder" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 [node name="Identity" parent="Bounds/BodyClip/Body/Information" instance=ExtResource("7")]
 offset_top = 10.0
 offset_right = 180.0
@@ -86,7 +86,7 @@ offset_top = 37.0
 offset_right = 43.0
 offset_bottom = 45.0
 border_width = 0
-background_color = Color(0.00784314, 0.270588, 0.384314, 1)
+bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
 [node name="LevelIcon" type="TextureRect" parent="Bounds/BodyClip/Body/Information"]
 offset_left = 5.0
@@ -120,7 +120,7 @@ offset_top = 55.0
 offset_right = 43.0
 offset_bottom = 63.0
 border_width = 0
-background_color = Color(0.00784314, 0.270588, 0.384314, 1)
+bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
 [node name="ExperienceIcon" type="TextureRect" parent="Bounds/BodyClip/Body/Information"]
 offset_left = 5.0

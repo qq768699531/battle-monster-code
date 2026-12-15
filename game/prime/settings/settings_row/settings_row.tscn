@@ -17,14 +17,14 @@ offset_top = 6.0
 offset_right = 105.0
 offset_bottom = 13.0
 border_width = 0
-background_color = Color(0.02745098, 0.24313725, 0.3372549, 1)
+bg_color = Color(0.02745098, 0.24313725, 0.3372549, 1)
 [node name="WideTrack" parent="." instance=ExtResource("2")]
 offset_left = 54.0
 offset_top = 4.0
 offset_right = 110.0
 offset_bottom = 15.0
 border_width = 0
-background_color = Color(0.02745098, 0.24313725, 0.3372549, 1)
+bg_color = Color(0.02745098, 0.24313725, 0.3372549, 1)
 [node name="Content" parent="." instance=ExtResource("3")]
 [node name="Decrease" type="Control" parent="."]
 offset_right = 82.0

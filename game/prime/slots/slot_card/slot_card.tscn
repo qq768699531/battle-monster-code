@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://game/prime/slots/slot_card/slot_card.gd" id="1"]
 
@@ -89,7 +89,7 @@ offset_top = 45.0
 offset_right = 35.0
 offset_bottom = 69.0
 border_width = 0
-background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
+bg_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
 [node name="Backing1" parent="Bounce" instance=ExtResource("5")]
@@ -98,7 +98,7 @@ offset_top = 45.0
 offset_right = 81.0
 offset_bottom = 69.0
 border_width = 0
-background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
+bg_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
 [node name="Backing2" parent="Bounce" instance=ExtResource("5")]
@@ -107,7 +107,7 @@ offset_top = 45.0
 offset_right = 127.0
 offset_bottom = 69.0
 border_width = 0
-background_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
+bg_color = Color(0.09411765, 0.05098039, 0.01568628, 1)
 use_parent_material = true
 
 [node name="Clip0" parent="Bounce" instance=ExtResource("thumbnail")]

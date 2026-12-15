@@ -36,7 +36,7 @@ offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 194.0
-background_color = Color(0, 0, 0, 0.3)
+bg_color = Color(0, 0, 0, 0.3)
 
 [node name="Empty" parent="Bounds/BodyClip/Body" instance=ExtResource("7")]
 offset_left = 23.0

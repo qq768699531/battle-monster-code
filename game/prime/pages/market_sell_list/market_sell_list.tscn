@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_sell_list/market_sell_list.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
@@ -40,7 +40,7 @@ offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 176.0
 mouse_filter = 2
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body"]
 clip_contents = true

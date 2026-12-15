@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 [ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="StyleBoxFlat" id="SelectionOutline"]
 draw_center = false
@@ -15,19 +16,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
-
-[sub_resource type="StyleBoxFlat" id="FrameOutline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -52,14 +40,22 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Frame" type="Panel" parent="Body/MasteryPage"]
+[node name="Frame" type="Control" parent="Body/MasteryPage"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 35.0
 offset_right = 306.0
 offset_bottom = 189.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("FrameOutline")
+
+[node name="InsetPixelBorder" parent="Body/MasteryPage/Frame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Headline" parent="Body/MasteryPage" instance=ExtResource("label")]
 layout_mode = 0
@@ -77,15 +73,22 @@ offset_top = 58.0
 offset_right = 303.0
 offset_bottom = 59.0
 
-[node name="FooterFrame" type="Panel" parent="Body/MasteryPage"]
+[node name="FooterFrame" type="Control" parent="Body/MasteryPage"]
 layout_mode = 0
 offset_left = 94.0
 offset_top = 191.0
 offset_right = 306.0
 offset_bottom = 209.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("FrameOutline")
 
+[node name="InsetPixelBorder" parent="Body/MasteryPage/FooterFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Notice" parent="Body/MasteryPage" instance=ExtResource("label")]
 layout_mode = 0
 offset_left = 94.0

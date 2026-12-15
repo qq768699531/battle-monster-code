@@ -12,6 +12,7 @@
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_actions/item_actions.tscn" id="actions"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -19,18 +20,6 @@ region = Rect2(0, 0, 87, 28)
 [sub_resource type="AtlasTexture" id="Atlas_bullet"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(1266, 53, 12, 7)
-[sub_resource type="StyleBoxFlat" id="Outline"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 [sub_resource type="AtlasTexture" id="Bullet"]
 atlas = SubResource("Atlas_bullet")
 region = Rect2(6, 0, 6, 7)
@@ -45,22 +34,38 @@ offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="GridFrameOne" type="Panel" parent="."]
+[node name="GridFrameOne" type="Control" parent="."]
 show_behind_parent = true
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 129.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
-[node name="GridFrameTwo" type="Panel" parent="."]
+[node name="InsetPixelBorder" parent="GridFrameOne" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="GridFrameTwo" type="Control" parent="."]
 show_behind_parent = true
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 161.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="GridFrameTwo" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
 [node name="GridMaskOne" type="ColorRect" parent="."]
 show_behind_parent = true
 offset_left = 95.0
@@ -84,14 +89,21 @@ offset_top = 163.0
 offset_right = 306.0
 offset_bottom = 222.0
 
-[node name="BookDetailFrame" type="Panel" parent="."]
+[node name="BookDetailFrame" type="Control" parent="."]
 offset_left = 94.0
 offset_top = 131.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
 clip_contents = true
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="BookDetailFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="HeaderClip" type="Control" parent="BookDetailFrame"]
 offset_left = 2.0
 offset_top = 5.0

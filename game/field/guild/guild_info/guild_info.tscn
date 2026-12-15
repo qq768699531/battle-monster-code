@@ -5,15 +5,7 @@
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-
-[sub_resource type="StyleBoxFlat" id="PanelFrame"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-anti_aliasing = false
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="Gradient" id="Dots"]
 interpolation_mode = 1
@@ -54,14 +46,22 @@ offset_bottom = 53.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
-[node name="Panel" type="Panel" parent="Body"]
+[node name="Panel" type="Control" parent="Body"]
 layout_mode = 0
 offset_left = 106.0
 offset_top = 59.0
 offset_right = 294.0
 offset_bottom = 206.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("PanelFrame")
+
+[node name="InsetPixelBorder" parent="Body/Panel" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Separator" type="TextureRect" parent="Body"]
 texture_filter = 1

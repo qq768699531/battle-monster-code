@@ -91,11 +91,11 @@ func _refresh() -> void:
 		if selected:
 			panel.border_width = selected_border_width
 			panel.border_color = selected_border_color
-			panel.background_color = selected_background
+			panel.bg_color = selected_background
 		else:
 			panel.border_width = idle_border_width
 			panel.border_color = idle_border_color
-			panel.background_color = background_color
+			panel.bg_color = background_color
 	var outer_border := get_node_or_null("OuterBorder") as Control
 	if outer_border != null:
 		outer_border.visible = selected and selected_outer_border
