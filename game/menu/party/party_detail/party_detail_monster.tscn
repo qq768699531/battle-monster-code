@@ -400,11 +400,6 @@ offset_bottom = 201.0
 mouse_filter = 2
 [node name="InsetPixelBorder" parent="Skills" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Active" type="TextureRect" parent="Skills"]
@@ -470,11 +465,6 @@ offset_bottom = 201.0
 mouse_filter = 2
 [node name="InsetPixelBorder" parent="Equipment" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Empty" parent="Equipment" instance=ExtResource("label")]
 offset_left = 2.0

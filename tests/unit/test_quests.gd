@@ -9,6 +9,37 @@ const QuestLog = preload("res://game/field/quests/quest_rules/quest_log.gd")
 const FieldQuestDetail = preload("res://game/field/quests/quest_detail/quest_detail.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
+const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
+
+
+func test_quest_windows_reuse_pixel_border_without_changing_navigation() -> void:
+	var menu: Control = MenuScene.instantiate()
+	add_child_autofree(menu)
+	var progress := Story.initial_progress(0, 4)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(),
+		AssetCatalog.text_message("evt/evtlist.fxt", 0))
+	menu.select_tab(MenuModel.Tab.QUEST)
+	var page: Control = menu._pages.quest
+	for panel: Control in page._panels:
+		var borders: Array[PixelBorder] = []
+		for child: Node in panel.get_children():
+			if child is PixelBorder:
+				borders.append(child)
+		assert_eq(borders.size(), 1, "每个原有列表窗只替换一条描边")
+		assert_eq(borders[0].bg_color, Color.TRANSPARENT, "列表窗不新增填充")
+		assert_eq(borders[0].mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_false(panel is Panel, "不再叠加原生 Panel 样式")
+	menu.press("Enter")
+	menu.press("Enter")
+	assert_true(menu.quest_detail_open, "列表确认仍进入详情")
+	for panel: Control in page._panels:
+		assert_false(panel.visible, "详情替换列表，不同时显示")
+	var outlines: Array[PixelBorder] = []
+	for child: Node in menu._pages.quest_detail.find_children("*", "Control", true, false):
+		if child is PixelBorder and child.border_color == Color(0.811765, 0.8, 0.8, 1):
+			outlines.append(child)
+	assert_eq(outlines.size(), 1, "详情只替换原有灰色描边，不改成蓝色")
+	assert_eq(outlines[0].bg_color, Color.TRANSPARENT)
 
 
 func test_main_quest_pages_preserve_goals_and_fit_real_detail_layout() -> void:

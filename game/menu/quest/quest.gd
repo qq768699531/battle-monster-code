@@ -56,6 +56,8 @@ var _row_count := MIN_ROWS
 
 @onready var _rows: Array[Button] = [$Panel0/QuestRow, $Panel1/QuestRow,
 	$Panel2/QuestRow0, $Panel2/QuestRow1, $Panel2/QuestRow2]
+@onready var _panels: Array[Control] = [$Panel0, $Panel1, $Panel2]
+@onready var _captions: Array[TextureRect] = [$Panel0/Caption, $Panel1/Caption, $Panel2/Caption]
 
 
 func _ready() -> void:
@@ -191,14 +193,13 @@ func _render_quest() -> void:
 	_row_count = _normal_row_count(log)
 	_scroll_top = clampi(_scroll_top, 0, maxi(0, _row_count - VISIBLE_ROWS))
 	for index in range(3):
-		var panel: Panel = get_node("Panel%d" % index)
+		var panel := _panels[index]
 		# `Menu_Quest_Draw` 的 overlay 1／2 都不画列表（只画详情／世界地图窗口）。
 		panel.visible = not host.quest_detail_open and not host.world_map_open
-		panel.add_theme_stylebox_override("panel", host._native_outline_style)
 		var texture: Variant = null
 		if index < host._quest_label_slices.size():
 			texture = host._quest_label_slices[index]
-		panel.get_node("Caption").texture = texture
+		_captions[index].texture = texture
 	_present_row(ROW_MAIN_QUEST, _main_quest_row())
 	_present_row(ROW_GUILD, _slot_row(log.slot_at(QuestLog.SLOT_GUILD)))
 	for offset in range(VISIBLE_ROWS):

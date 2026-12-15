@@ -48,11 +48,6 @@ offset_bottom = 163.0
 mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrame" instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-border_width = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="GridMask" type="ColorRect" parent="."]
 offset_left = 96.0
