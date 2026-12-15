@@ -6,22 +6,11 @@
 [ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail_monster.tscn" id="monster"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(0, 0, 78, 13)
-[sub_resource type="StyleBoxFlat" id="Outline"]
-draw_center = false
-border_width_left = 1
-border_width_right = 1
-border_width_top = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
 [sub_resource type="AtlasTexture" id="Wind"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(39, 0, 13, 13)
@@ -44,13 +33,21 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="Heading" type="Panel" parent="Body"]
+[node name="Heading" type="Control" parent="Body"]
 offset_left = 94.0
 offset_top = 42.0
 offset_right = 306.0
 offset_bottom = 65.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="Body/Heading" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
 [node name="Center" type="CenterContainer" parent="Body/Heading"]
 anchor_right = 1.0
 anchor_bottom = 1.0

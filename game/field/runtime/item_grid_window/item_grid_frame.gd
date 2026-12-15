@@ -1,4 +1,4 @@
-extends Panel
+extends Control
 ## 物品栏外框统一显示当前数量与容量，右侧金币栏可由页面开关。
 
 @export var show_right_content := true:

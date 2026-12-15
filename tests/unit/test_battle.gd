@@ -167,8 +167,8 @@ func test_challenge_description_and_ready_team_preview() -> void:
 	zone.paint_page(paint)
 	view.present(paint)
 	assert_true(view.challenge_view.visible)
-	assert_eq([view.challenge_view.description_frame.background_color.a,
-		view.challenge_view.status_frame.background_color.a], [0.0, 0.0],
+	assert_eq([view.challenge_view.description_frame.bg_color.a,
+		view.challenge_view.status_frame.bg_color.a], [0.0, 0.0],
 		"说明与今日状态只画边框，不遮住窗口后的背景")
 	assert_string_contains(view.challenge_view.status_label.text, "[color=#90D060]NO[/color]")
 	zone.dispatch(context, TouchCode.Key.OK)

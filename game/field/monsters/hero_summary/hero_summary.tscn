@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
@@ -52,7 +52,7 @@ offset_top = 34.0
 offset_right = 104.0
 offset_bottom = 59.0
 border_width = 0
-background_color = Color(0, 0, 0, 0.5)
+bg_color = Color(0, 0, 0, 0.5)
 
 [node name="Outer" parent="." instance=ExtResource("panel")]
 offset_left = 5.0
@@ -60,7 +60,7 @@ offset_top = 36.0
 offset_right = 53.0
 offset_bottom = 57.0
 border_color = Color(0, 0, 0, 1)
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Inner" parent="." instance=ExtResource("panel")]
 offset_left = 6.0
@@ -68,7 +68,7 @@ offset_top = 37.0
 offset_right = 52.0
 offset_bottom = 56.0
 border_color = Color(0.784314, 0.8, 0.784314, 1)
-background_color = Color(0.031373, 0.094118, 0.172549, 1)
+bg_color = Color(0.031373, 0.094118, 0.172549, 1)
 
 [node name="Portrait" type="Sprite2D" parent="."]
 position = Vector2(8, 54)
@@ -82,7 +82,7 @@ offset_top = 41.0
 offset_right = 102.0
 offset_bottom = 48.0
 border_width = 0
-background_color = Color(0.031373, 0.094118, 0.172549, 1)
+bg_color = Color(0.031373, 0.094118, 0.172549, 1)
 
 [node name="LevelIcon" type="TextureRect" parent="."]
 offset_left = 52.0

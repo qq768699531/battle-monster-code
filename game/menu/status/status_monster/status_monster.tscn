@@ -14,6 +14,7 @@
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="slot_filled"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -158,18 +159,6 @@ atlas = SubResource("Atlas_footer_text")
 region = Rect2(82, 0, 38, 8)
 [sub_resource type="ShaderMaterial" id="NumberKey"]
 shader = ExtResource("key")
-[sub_resource type="StyleBoxFlat" id="Outline"]
-draw_center = false
-border_width_left = 1
-border_width_right = 1
-border_width_top = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
 [sub_resource type="StyleBoxFlat" id="AttributeBorder"]
 draw_center = false
 border_width_left = 1
@@ -400,13 +389,21 @@ offset_left = 13.0
 offset_right = 52.0
 texture = SubResource("Atlas_digits")
 
-[node name="Skills" type="Panel" parent="."]
+[node name="Skills" type="Control" parent="."]
 offset_left = 94.0
 offset_top = 159.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="Skills" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
 [node name="Active" type="TextureRect" parent="Skills"]
 offset_left = 6.0
 offset_top = 3.0
@@ -454,7 +451,7 @@ offset_top = 50.0
 offset_right = 207.0
 offset_bottom = 60.0
 
-[node name="Equipment" type="Panel" parent="."]
+[node name="Equipment" type="Control" parent="."]
 visible = false
 clip_contents = true
 offset_left = 94.0
@@ -462,7 +459,14 @@ offset_top = 159.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="Equipment" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Empty" parent="Equipment" instance=ExtResource("label")]
 offset_left = 2.0
 offset_top = 8.0

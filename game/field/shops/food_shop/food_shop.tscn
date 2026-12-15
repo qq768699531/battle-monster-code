@@ -14,36 +14,11 @@
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="TabCell"]
 atlas = ExtResource("part_tab_cell")
 region = Rect2(0, 0, 33, 30)
-
-[sub_resource type="StyleBoxFlat" id="ListBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="PanelBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
 
 [node name="FoodShop" type="Control"]
 visible = false
@@ -70,13 +45,21 @@ offset_bottom = 51.0
 mouse_filter = 2
 texture = SubResource("TabCell")
 
-[node name="ListFrame" type="Panel" parent="Body"]
+[node name="ListFrame" type="Control" parent="Body"]
 offset_left = 95.0
 offset_top = 52.0
 offset_right = 307.0
 offset_bottom = 131.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("ListBorder")
+
+[node name="InsetPixelBorder" parent="Body/ListFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="InfoStrip" type="ColorRect" parent="Body"]
 offset_left = 96.0
@@ -175,15 +158,22 @@ offset_top = 121.0
 offset_right = 304.0
 offset_bottom = 128.0
 
-[node name="Panel" type="Panel" parent="Body"]
+[node name="Panel" type="Control" parent="Body"]
 unique_name_in_owner = true
 offset_left = 95.0
 offset_top = 132.0
 offset_right = 307.0
 offset_bottom = 223.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("PanelBorder")
 
+[node name="InsetPixelBorder" parent="Body/Panel" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Title" parent="Body/Panel" instance=ExtResource("label")]
 offset_left = 2.0
 offset_top = 5.0

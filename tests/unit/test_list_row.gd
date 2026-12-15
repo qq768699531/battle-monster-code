@@ -4,6 +4,8 @@ extends "res://tests/unit/gut_case.gd"
 
 const ListRowScene = preload("res://engine/ui/list_row/list_row.tscn")
 const ListRow = preload("res://engine/ui/list_row/list_row.gd")
+const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
+const PixelBorderScene = preload("res://engine/ui/pixel_border/pixel_border.tscn")
 const MailScene = preload("res://game/prime/pages/mail_view/mail_view.tscn")
 
 
@@ -46,6 +48,22 @@ func test_present_switches_border_and_caption() -> void:
 	row.call("present", "选项", false)
 	assert_eq(row.get_node("Panel").border_color, ListRow.BORDER, "常态边框 #195573")
 	assert_eq(row.get_node("Label").color, ListRow.BORDER, "常态字色跟边框一致")
+
+
+func test_pixel_border_insets_each_corner_by_one_pixel() -> void:
+	var segments: Array[Rect2i] = PixelBorder.outline_segments(Rect2i(0, 0, 6, 6), 1)
+	var expected: Array[Rect2i] = [
+		Rect2i(1, 0, 4, 1),
+		Rect2i(1, 5, 4, 1),
+		Rect2i(0, 1, 1, 4),
+		Rect2i(5, 1, 1, 4),
+	]
+	assert_eq(segments, expected, "四角各缺 1 px，直边从内缩 1 px 处开始")
+	assert_eq(PixelBorder.background_rect(Rect2(Vector2.ZERO, Vector2(6, 6)), 1), Rect2(1, 1, 4, 4))
+	var border := PixelBorderScene.instantiate() as PixelBorder
+	border.bg_color = Color("#123456")
+	add_child_autofree(border)
+	assert_eq(border.bg_color, Color("#123456"))
 
 
 ## 设置页单行把内容放在行外，只借用这一件的边框：文字为空时标签隐藏。

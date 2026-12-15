@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://game/field/map/minimap/minimap.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
@@ -91,7 +91,7 @@ offset_top = -3.0
 offset_right = 3.0
 offset_bottom = 3.0
 border_color = Color(0, 0, 0, 1)
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Middle" parent="Bounds" instance=ExtResource("panel")]
 anchor_right = 1.0
@@ -101,7 +101,7 @@ offset_top = -2.0
 offset_right = 2.0
 offset_bottom = 2.0
 border_color = Color(0.784314, 0.784314, 0.784314, 1)
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)
 
 [node name="Inner" parent="Bounds" instance=ExtResource("panel")]
 anchor_right = 1.0
@@ -111,4 +111,4 @@ offset_top = -1.0
 offset_right = 1.0
 offset_bottom = 1.0
 border_color = Color(0, 0, 0, 1)
-background_color = Color(0, 0, 0, 0)
+bg_color = Color(0, 0, 0, 0)

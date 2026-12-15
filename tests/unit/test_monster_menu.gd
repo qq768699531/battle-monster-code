@@ -73,7 +73,7 @@ func test_management_menu_navigation_selection_and_close() -> void:
 
 	# 行样式统一到通用 list_row：native_panel 底、2px 描边、选中亮蓝（设置页单行的样式）。
 	var panel: Control = menu.get_node("Window/Content/BodyClip/Option0/Panel")
-	assert_eq(panel.background_color, ROW_FILL, "行底色仍是 #0E1B2F")
+	assert_eq(panel.bg_color, ROW_FILL, "行底色仍是 #0E1B2F")
 	assert_eq(panel.border_width, 2, "统一成 2px 描边")
 	assert_eq(panel.border_color, Color("#7ad0fa"), "选中行边框换成亮蓝")
 

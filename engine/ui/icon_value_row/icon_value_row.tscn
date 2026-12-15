@@ -28,7 +28,7 @@ offset_top = 2.0
 offset_right = 26.0
 offset_bottom = 24.0
 border_width = 0
-background_color = Color(0.00784314, 0.309804, 0.521569, 1)
+bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
 [node name="FirstBackground" parent="." instance=ExtResource("panel")]
 offset_left = 97.0
@@ -36,7 +36,7 @@ offset_top = 2.0
 offset_right = 142.0
 offset_bottom = 24.0
 border_width = 0
-background_color = Color(0.00784314, 0.309804, 0.521569, 1)
+bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
 
 [node name="LevelIcon" type="TextureRect" parent="."]
 offset_left = 7.0

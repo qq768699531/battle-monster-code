@@ -162,13 +162,13 @@ func present(paint: Dictionary) -> void:
 	list_footer.present(int(paint.get("network_market_page_index", 1)),
 		int(paint.get("network_market_page_count", 1)), int(paint.get("network_market_money", 0)))
 	if bool(paint.get("network_market_sort_price_active", false)):
-		_sort_price.background_color = Color("#024F85")
+		_sort_price.bg_color = Color("#024F85")
 	else:
-		_sort_price.background_color = Color("#0E1B2F")
+		_sort_price.bg_color = Color("#0E1B2F")
 	if bool(paint.get("network_market_sort_level_active", false)):
-		_sort_level.background_color = Color("#024F85")
+		_sort_level.bg_color = Color("#024F85")
 	else:
-		_sort_level.background_color = Color("#0E1B2F")
+		_sort_level.bg_color = Color("#0E1B2F")
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not rows.is_empty())

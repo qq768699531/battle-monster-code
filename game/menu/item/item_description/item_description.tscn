@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://game/menu/item/item_description/item_description.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_arrows"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -13,18 +14,6 @@ region = Rect2(1266, 53, 12, 7)
 atlas = SubResource("Atlas_arrows")
 region = Rect2(6, 0, 6, 7)
 
-[sub_resource type="StyleBoxFlat" id="Outline"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 [sub_resource type="AtlasTexture" id="Stat0"]
 atlas = ExtResource("part_stat_icon")
@@ -69,14 +58,21 @@ region = Rect2(0, 60, 23, 5)
 atlas = ExtResource("part_stat_icon")
 region = Rect2(0, 65, 23, 5)
 
-[node name="ItemDescription" type="Panel"]
+[node name="ItemDescription" type="Control"]
 offset_right = 212.0
 offset_bottom = 59.0
 mouse_filter = 2
 clip_contents = true
-theme_override_styles/panel = SubResource("Outline")
 script = ExtResource("script")
 
+[node name="InsetPixelBorder" parent="." instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="HeaderClip" type="Control" parent="."]
 offset_left = 2.0
 offset_top = 5.0

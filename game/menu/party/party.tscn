@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_actions/party_actions.tscn" id="actions"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -20,18 +21,6 @@ shader = ExtResource("key")
 [sub_resource type="AtlasTexture" id="PartyHeading"]
 atlas = ExtResource("part_party_heading")
 region = Rect2(0, 10, 29, 5)
-[sub_resource type="StyleBoxFlat" id="Outline"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [node name="party" type="Control"]
@@ -49,14 +38,21 @@ offset_right = 305.0
 offset_bottom = 96.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="SlotFrame" type="Panel" parent="."]
+[node name="SlotFrame" type="Control" parent="."]
 show_behind_parent = true
 offset_left = 94.0
 offset_top = 50.0
 offset_right = 306.0
 offset_bottom = 97.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Outline")
+[node name="InsetPixelBorder" parent="SlotFrame" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+border_width = 1
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 [node name="Grid" parent="." instance=ExtResource("grid")]
 offset_left = 98.0
 offset_top = 53.0

@@ -843,7 +843,7 @@ func test_kind_page_draws_frame_mask_scrollbar_and_counts() -> void:
 		"network_market_kind_selected": 2, "network_market_kind_cursor": 3,
 		"network_market_kind_rows": rows, "network_market_waiting": false}
 	page.present(paint)
-	assert_eq(page._inner.background_color.a, 0.0, "外框只画描边，内部不填色")
+	assert_eq(page._inner.bg_color.a, 0.0, "外框只画描边，内部不填色")
 	assert_true(page.get_node("Frame/Bounds/Body/Background").color.a < 1.0, "内部透出窗体的半透明底")
 	assert_true(page._ranking.texture != null, "RANKING 是图标（原生 ui_window/frame-009）")
 	assert_eq(page._ranking.texture.get_size(), Vector2(48, 5), "RANKING 图标 48×5")
@@ -861,7 +861,7 @@ func test_kind_page_draws_frame_mask_scrollbar_and_counts() -> void:
 	assert_eq(str(page._rows_container.get_child(1).get_node("Count").text), "7", "显示实际数量")
 	assert_eq(row.get_node("Count").color, Color.WHITE, "数量数字是白字")
 	assert_eq(row.get_node("CountBox").border_color, Color.WHITE, "数量框是白框")
-	assert_true(bool(row.get_node("CountBox").background_color.v < 0.3), "数量框底板是深色")
+	assert_true(bool(row.get_node("CountBox").bg_color.v < 0.3), "数量框底板是深色")
 	assert_true(bool(row.get_node("Clip").clip_contents), "单行立绘也被裁切")
 	assert_eq(row.get_node("Name").outline, Color.BLACK, "精灵名称有黑色描边")
 	assert_false(bool(row.get_node("Frame").selected), "未选中行没有外侧描边")
@@ -886,12 +886,12 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 		"network_market_page_count": 3, "network_market_sort": 0,
 		"network_market_sort_price_active": true, "network_market_sort_level_active": false,
 		"network_market_money": 1275, "network_market_waiting": false})
-	assert_eq(buy._inner.background_color.a, 0.0, "购买列表外框只画描边")
+	assert_eq(buy._inner.bg_color.a, 0.0, "购买列表外框只画描边")
 	assert_true(buy.get_node("Frame/Bounds/Body/Background").color.a < 1.0, "内部透出窗体的半透明底")
 	assert_true(bool(buy._rows_clip.clip_contents), "购买列表行区有遮罩")
 	assert_true(bool(buy._scrollbar.visible), "购买列表有滚动条")
-	assert_eq(buy._sort_price.background_color, Color("#024F85"), "价格序高亮")
-	assert_eq(buy._sort_level.background_color, Color("#0E1B2F"), "等级序未选中")
+	assert_eq(buy._sort_price.bg_color, Color("#024F85"), "价格序高亮")
+	assert_eq(buy._sort_level.bg_color, Color("#0E1B2F"), "等级序未选中")
 	assert_eq(buy.list_footer.amount.text, "1,275", "金币按千位分组")
 	assert_eq(buy.list_footer.amount.get_global_rect().end, Vector2(291, 204), "金币数字右对齐原版坐标")
 	assert_eq(buy.list_footer.unit.get_global_rect().end, Vector2(301, 204), "金币单位独立右对齐")
@@ -926,7 +926,7 @@ func test_auction_lists_share_frame_mask_and_scrollbar() -> void:
 		"network_market_mine_total": 7, "network_market_mine_page_index": 1,
 		"network_market_mine_page_count": 2, "network_market_money": 100,
 		"network_market_waiting": false})
-	assert_eq(sell._list_frame.background_color.a, 0.0, "出售列表外框只画描边")
+	assert_eq(sell._list_frame.bg_color.a, 0.0, "出售列表外框只画描边")
 	assert_true(bool(sell._rows_clip.clip_contents), "出售列表行区有遮罩")
 	assert_true(bool(sell._scrollbar.visible), "出售列表有滚动条")
 	assert_eq(sell._row_container.get_child_count(), 6, "六行在裁切层里")
@@ -958,7 +958,7 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 	assert_eq(sell.list_footer.next_arrow.arrow_image.get_global_rect(), Rect2(176, 194, 8, 13))
 	assert_eq(sell.list_footer.previous_arrow.get_global_rect(), Rect2(90, 187, 40, 25),
 		"角标点击区随图标一起对齐")
-	assert_eq(sell.list_footer.page_box.background_color.a, 1.0, "页码框不透出背景")
+	assert_eq(sell.list_footer.page_box.bg_color.a, 1.0, "页码框不透出背景")
 	assert_eq(sell.list_footer.page_box.get_global_rect(), Rect2(120, 192, 50, 16))
 	assert_eq(sell.list_footer.money_box.get_global_rect(), Rect2(210, 192, 96, 16))
 	assert_eq(sell.list_footer.page_text.get_global_rect().position.y, 195.0)
