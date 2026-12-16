@@ -6,6 +6,7 @@ const MasterySlot = preload("res://game/field/monsters/mastery_view/mastery_slot
 const SlotScene = preload("res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.tscn")
 const MasteryScene = preload("res://game/field/monsters/mastery_view/mastery_view.tscn")
 const GameKeys = preload("res://engine/input/game_keys.gd")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 
 
 func test_attribute_resolution_follows_the_species_group() -> void:
@@ -26,6 +27,9 @@ func test_slot_presents_the_attribute_icon_frame() -> void:
 		"图标取 frame-014 的 33×30 一格")
 	assert_true(slot.get_node("Selected").visible and slot.get_node("Outline").visible,
 		"选中态的渐变与白框可见")
+	var outline: Control = slot.find_child("Outline", false, false)
+	assert_eq(outline.get_script(), PixelBorderScript)
+	assert_eq(outline.get("border_color"), Color.WHITE)
 
 
 func test_gamepad_mastery_confirmation_requires_yes() -> void:

@@ -27,6 +27,15 @@ offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
+[node name="InfoBackground" type="ColorRect" parent="." unique_id=1861490886]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 149.0
+offset_right = 305.0
+offset_bottom = 160.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
 [node name="GridFrame" type="Control" parent="." unique_id=1501052573]
 anchors_preset = 0
 offset_left = 94.0
@@ -38,15 +47,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrame" unique_id=1055140943 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="InfoBackground" type="ColorRect" parent="." unique_id=1861490886]
-layout_mode = 0
-offset_left = 95.0
-offset_top = 149.0
-offset_right = 305.0
-offset_bottom = 160.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="OfferGrid" parent="." unique_id=741356390 instance=ExtResource("grid")]
 layout_mode = 0

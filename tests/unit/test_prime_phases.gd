@@ -6,7 +6,7 @@ const StartupView = preload("res://game/prime/startup/startup_view/startup_view.
 const DialogMessage = preload("res://game/prime/network/dialog_message/dialog_message.tscn")
 const ConfirmBox = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
-const NativePanel = preload("res://engine/ui/native_panel/native_panel.gd")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 
 func test_window_phases_follow_scene_animation() -> void:
 	var context: RefCounted = Context.new()
@@ -269,16 +269,17 @@ func test_welcome_view_uses_scene_progress_and_ready_event() -> void:
 	var paint: Dictionary = context.tick(1.5).paint
 	assert_almost_eq(paint.startup_progress, 0.5, 0.001)
 	view.present(paint)
-	var frames: Array[NativePanel] = []
+	var frames: Array[Control] = []
 	for child: Node in view.find_children("*", "Control", true, false):
-		if child is NativePanel and not child.border_colors.is_empty():
-			frames.append(child)
+		if child.get_script() == PixelBorderScript:
+			var border_colors: PackedColorArray = child.get("border_colors")
+			if not border_colors.is_empty():
+				frames.append(child as Control)
 	assert_eq(frames.size(), 1, "启动框沿用已有三层描边，不重复新增框")
-	assert_true(frames[0] is PixelBorder)
-	assert_eq(frames[0].border_colors, PackedColorArray([
+	assert_eq(frames[0].get("border_colors"), PackedColorArray([
 		Color.BLACK, Color.BLACK, Color(0.8117647, 0.8, 0.8, 1),
 	]), "保留启动框的黑黑灰，不强制变为蓝色")
-	assert_eq(frames[0].bg_color, Color("#0E1B2F"))
+	assert_eq(frames[0].get("bg_color"), Color("#0E1B2F"))
 	view.advance_welcome(1.5)
 	assert_true(view.regions(paint).is_empty())
 	paint = context.tick(1.501).paint

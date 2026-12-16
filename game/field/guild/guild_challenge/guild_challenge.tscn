@@ -48,6 +48,15 @@ offset_bottom = 89.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
+[node name="Fill" type="Panel" parent="Body" unique_id=1488785790]
+layout_mode = 0
+offset_left = 121.0
+offset_top = 96.0
+offset_right = 279.0
+offset_bottom = 168.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("PanelFill")
+
 [node name="Panel" type="Control" parent="Body" unique_id=169557948]
 anchors_preset = 0
 offset_left = 120.0
@@ -59,15 +68,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="Body/Panel" unique_id=33115956 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="Fill" type="Panel" parent="Body" unique_id=1488785790]
-layout_mode = 0
-offset_left = 121.0
-offset_top = 96.0
-offset_right = 279.0
-offset_bottom = 168.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("PanelFill")
 
 [node name="RankCurrent" parent="Body" unique_id=2117734099 instance=ExtResource("label")]
 unique_name_in_owner = true

@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
 [ext_resource type="Script" path="res://game/battle/field/field.gd" id="script"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -283,30 +284,6 @@ _data = {
 &"target_fade": SubResource("TargetFadeClip")
 }
 
-[sub_resource type="StyleBoxFlat" id="SkillOuter"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-
-[sub_resource type="StyleBoxFlat" id="SkillInner"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.811765, 0.8, 0.8, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-
 [sub_resource type="AtlasTexture" id="Atlas_headings"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(844, 53, 197, 5)
@@ -522,7 +499,7 @@ offset_top = 202.0
 offset_right = 160.0
 offset_bottom = 239.0
 
-[node name="Skill" type="Panel" parent="Hud" unique_id=1293309163]
+[node name="Skill" type="Control" parent="Hud" unique_id=1293309163]
 visible = false
 layout_mode = 0
 offset_left = 162.0
@@ -530,16 +507,16 @@ offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("SkillOuter")
 
-[node name="Inner" type="Panel" parent="Hud/Skill" unique_id=863846729]
-layout_mode = 0
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 155.0
-offset_bottom = 36.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("SkillInner")
+[node name="Border" parent="Hud/Skill" instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+border_colors = PackedColorArray(0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="Rule" type="ColorRect" parent="Hud/Skill" unique_id=1805713369]
 layout_mode = 0

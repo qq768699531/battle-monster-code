@@ -7,6 +7,7 @@ extends "res://tests/unit/gut_case.gd"
 const ResultScene = preload("res://game/battle/presentation/result/result.tscn")
 const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const ResultPage = preload("res://game/battle/presentation/result/result.gd")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const RewardProgress = preload("res://game/rewards/reward_progress/reward_progress.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const InfoScene = preload("res://game/battle/presentation/info/info.tscn")
@@ -66,6 +67,57 @@ func test_experience_preview_interpolates_without_changing_settlement() -> void:
 	row.level = 99
 	row.experience = 0
 	assert_eq(ResultPage._experience_ratio(row, 0, 0.5), 0.0, "满级后不预览经验增长")
+
+
+func test_result_avatar_frames_reuse_pixel_border_and_keep_the_clip() -> void:
+	var page: Control = ResultScene.instantiate()
+	add_child_autofree(page)
+	for index in range(4):
+		var row: Control = page.find_child("Row%d" % index, true, false)
+		var box: Control = row.find_child("Box", false, false)
+		var clip: Control = row.find_child("Clip", false, false)
+		assert_eq(box.get_script(), PixelBorderScript, "头像框直接组合共享 PixelBorder 场景")
+		assert_eq(box.size, Vector2(24, 24))
+		assert_eq(box.get("border_color"), Color.BLACK)
+		assert_eq(box.get("bg_color"), Color.TRANSPARENT)
+		assert_true(box.get("inset_corners"))
+		var background: ColorRect = row.find_child("Background", false, false)
+		assert_eq(background.color, Color(0.0941176, 0.0509804, 0.0156863, 1))
+		assert_lt(background.get_index(), clip.get_index())
+		assert_lt(clip.get_index(), box.get_index(), "头像不能遮盖边框内角")
+		assert_true(clip.clip_contents)
+		assert_eq(clip.position, Vector2(1, 1))
+		assert_eq(clip.size, Vector2(22, 22))
+
+
+func test_result_upper_frame_reuses_pixel_border_and_keeps_geometry() -> void:
+	var page: Control = ResultScene.instantiate()
+	add_child_autofree(page)
+	var list_frame: Control = page.find_child("ListFrame", true, false)
+	var money_band: Control = page.find_child("MoneyBand", true, false)
+	var border: Control = list_frame.find_child("InsetPixelBorder", false, false)
+	assert_eq(money_band.get_parent(), list_frame, "金币色带作为上框内容绘制")
+	assert_lt(money_band.get_index(), border.get_index(), "共享 PixelBorder 位于色带上层")
+	assert_eq(border.get_script(), PixelBorderScript)
+	assert_eq(border.get("border_color"), Color(0.0980392, 0.392157, 0.521569, 1))
+	assert_eq(list_frame.size, Vector2(212, 126))
+	assert_eq(money_band.size, Vector2(210, 9))
+	assert_eq(money_band.position, Vector2(1, 116))
+
+
+func test_result_experience_gage_outlines_use_pixel_border() -> void:
+	var page: Control = ResultScene.instantiate()
+	add_child_autofree(page)
+	for index in range(4):
+		var row: Control = page.find_child("Row%d" % index, true, false)
+		var gage: Control = row.find_child("Gage", false, false)
+		var outline: Control = gage.find_child("Outline", false, false)
+		assert_lt(gage.find_child("Track", false, false).get_index(), outline.get_index())
+		assert_lt(gage.find_child("FillBottom", false, false).get_index(), outline.get_index())
+		assert_eq(outline.get_script(), PixelBorderScript)
+		assert_eq(outline.size, Vector2(114, 5))
+		assert_eq(outline.get("border_color"), Color.BLACK)
+		assert_eq(outline.get("bg_color"), Color(0, 0, 0, 0))
 
 
 func test_battle_info_reuses_party_detail_with_live_read_only_values() -> void:

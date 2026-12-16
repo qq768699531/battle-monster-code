@@ -35,6 +35,9 @@ func _rendered_count(frame: Control) -> String:
 func test_item_grid_frame_count_and_optional_right_content() -> void:
 	var frame: Control = ItemGridFrame.instantiate()
 	add_child_autofree(frame)
+	var strip: ColorRect = frame.get_node("InfoStrip")
+	var border: Control = frame.get_node("InsetPixelBorder")
+	assert_lt(strip.get_index(), border.get_index(), "底部信息底色不能盖住边框内角")
 	assert_eq(_rendered_count(frame), "0/0", "默认显示数量和上限")
 	assert_true(frame._right_content.visible)
 	frame.present_count(12, 345)

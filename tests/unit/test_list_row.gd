@@ -6,6 +6,7 @@ const ListRowScene = preload("res://engine/ui/list_row/list_row.tscn")
 const ListRow = preload("res://engine/ui/list_row/list_row.gd")
 const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const PixelBorderScene = preload("res://engine/ui/pixel_border/pixel_border.tscn")
+const NativePanelScene = preload("res://engine/ui/native_panel/native_panel.tscn")
 const MailScene = preload("res://game/prime/pages/mail_view/mail_view.tscn")
 
 
@@ -72,6 +73,23 @@ func test_pixel_border_matches_original_row_corners() -> void:
 	assert_eq(border.bg_color, Color("#123456"))
 
 
+func test_pixel_border_components_clip_child_content_to_their_bounds() -> void:
+	var pixel_border := PixelBorderScene.instantiate() as Control
+	add_child_autofree(pixel_border)
+	assert_true(pixel_border.clip_contents, PixelBorderScene.resource_path)
+
+	var native_panel := NativePanelScene.instantiate() as Control
+	add_child_autofree(native_panel)
+	assert_true(native_panel.clip_contents, NativePanelScene.resource_path)
+	var border: Control = native_panel.get_node("PixelBorder")
+	assert_eq(border.get_script(), PixelBorder, "NativePanel 组合共享 PixelBorder 场景")
+	assert_true(border.clip_contents, "共享组件本身也裁切在边框边界")
+	native_panel.set("bg_color", Color("#123456"))
+	assert_eq(border.get("bg_color"), Color("#123456"), "NativePanel 外观参数转发给共享组件")
+	native_panel.set("inset_corners", false)
+	assert_false(border.get("inset_corners"), "NativePanel 转发角点配置")
+
+
 func test_pixel_border_two_rings_match_original_row_mask() -> void:
 	var segments := PixelBorder.outline_segments(Rect2i(3, 5, 8, 8), 2)
 	var rows: Array[String] = []
@@ -91,6 +109,25 @@ func test_pixel_border_two_rings_match_original_row_mask() -> void:
 	assert_eq(PixelBorder.background_segments(Rect2i(2, 2, 2, 2)), [Rect2i(2, 2, 2, 2)])
 	assert_true(PixelBorder.background_segments(Rect2i(0, 0, 0, 2)).is_empty())
 	assert_true(PixelBorder.outline_segments(Rect2i(0, 0, 8, 8), 0).is_empty())
+
+
+func test_pixel_border_square_corners_keep_the_default_inset_mode_separate() -> void:
+	assert_eq(PixelBorder.outline_segments(Rect2i(3, 5, 6, 6), 1, true), [
+		Rect2i(4, 5, 4, 1), Rect2i(4, 10, 4, 1),
+		Rect2i(3, 6, 1, 4), Rect2i(8, 6, 1, 4),
+		Rect2i(4, 6, 1, 1), Rect2i(7, 6, 1, 1),
+		Rect2i(4, 9, 1, 1), Rect2i(7, 9, 1, 1),
+	], "默认内缩角仍保留原始逐像素形状")
+	assert_eq(PixelBorder.outline_segments(Rect2i(3, 5, 6, 6), 1, false), [
+		Rect2i(3, 5, 6, 1), Rect2i(3, 10, 6, 1),
+		Rect2i(3, 6, 1, 4), Rect2i(8, 6, 1, 4),
+	], "不内缩模式保留四个方角")
+	assert_eq(PixelBorder.outline_segments(Rect2i(0, 0, 59, 7), 1, false), [
+		Rect2i(0, 0, 59, 1), Rect2i(0, 6, 59, 1),
+		Rect2i(0, 1, 1, 5), Rect2i(58, 1, 1, 5),
+	], "长条形尺寸也保留四角")
+	assert_eq(PixelBorder.background_segments(Rect2i(4, 6, 4, 4), false),
+		[Rect2i(4, 6, 4, 4)], "不内缩模式填满内角")
 
 
 ## 设置页单行把内容放在行外，只借用这一件的边框：文字为空时标签隐藏。

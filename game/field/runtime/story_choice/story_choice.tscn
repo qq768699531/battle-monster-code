@@ -16,18 +16,6 @@ width = 1
 height = 168
 fill_to = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="outline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
 [sub_resource type="Gradient" id="second_gradient"]
 colors = PackedColorArray(0.796078, 0, 0, 1, 0.176471, 0.0313725, 0.0352941, 1)
 
@@ -96,14 +84,15 @@ expand_mode = 1
 [node name="Portrait" parent="Body/First/PortraitClip" unique_id=2112550699 instance=ExtResource("portrait")]
 position = Vector2(140, 168)
 
-[node name="PortraitOutline" type="Panel" parent="Body/First" unique_id=175199600]
+[node name="PortraitOutline" parent="Body/First" unique_id=175199600 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 offset_left = 5.0
 offset_top = 5.0
 offset_right = 108.0
 offset_bottom = 175.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("outline")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(1, 1, 1, 1)
 
 [node name="Button" parent="Body/First" unique_id=259761663 instance=ExtResource("button")]
 custom_minimum_size = Vector2(100, 23)
@@ -154,14 +143,15 @@ expand_mode = 1
 [node name="Portrait" parent="Body/Second/PortraitClip" unique_id=1641458890 instance=ExtResource("portrait")]
 position = Vector2(-41, 168)
 
-[node name="PortraitOutline" type="Panel" parent="Body/Second" unique_id=110699741]
+[node name="PortraitOutline" parent="Body/Second" unique_id=110699741 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 5.0
 offset_right = 105.0
 offset_bottom = 175.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("outline")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(1, 1, 1, 1)
 
 [node name="Button" parent="Body/Second" unique_id=1778228315 instance=ExtResource("button")]
 custom_minimum_size = Vector2(100, 23)

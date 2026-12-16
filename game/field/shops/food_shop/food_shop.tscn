@@ -50,6 +50,15 @@ offset_bottom = 51.0
 mouse_filter = 2
 texture = SubResource("TabCell")
 
+[node name="InfoStrip" type="ColorRect" parent="Body" unique_id=178713658]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 119.0
+offset_right = 306.0
+offset_bottom = 130.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
 [node name="ListFrame" type="Control" parent="Body" unique_id=76048633]
 anchors_preset = 0
 offset_left = 95.0
@@ -61,15 +70,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="Body/ListFrame" unique_id=2121965522 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="InfoStrip" type="ColorRect" parent="Body" unique_id=178713658]
-layout_mode = 0
-offset_left = 96.0
-offset_top = 119.0
-offset_right = 306.0
-offset_bottom = 130.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="Cell0" parent="Body" unique_id=1035521584 instance=ExtResource("cell")]
 layout_mode = 0
