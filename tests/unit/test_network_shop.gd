@@ -297,7 +297,7 @@ func test_story_purchase_technical_error_does_not_show_rejection() -> void:
 
 
 func test_valid_network_purchase_runs_story_item_effect() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	MessageStack.active = stack
 	var field := FixtureField.new()

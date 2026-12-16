@@ -1,5 +1,5 @@
-extends CanvasLayer
-## 全局耗时操作提示；调用方用 begin_task／end_task 配对，不以计时猜测操作是否完成。
+extends Control
+## 启动场景持有耗时操作提示；调用方用 begin_task／end_task 配对，不以计时猜测操作是否完成。
 ## 多项操作重叠时保留最后一项的正文，全部结束才恢复输入与先前焦点。
 ## 这里只拦截输入，不暂停 SceneTree，避免冻结 HTTP 回包与超时看门狗。
 ## 反编译对照：Prime_Network_mPaint／Online_Unknown_List_mPaint 使用 160 宽 DrawMessage；
@@ -140,7 +140,7 @@ func _finish_close() -> void:
 	_refresh()
 
 
-## 宿主的 _input 可能先于 autoload 执行，必须先交这里处理，不能直接吞掉确认键。
+## 宿主先处理输入时须把确认键交给提示框，不能直接吞掉。
 func handle_key_event(event: InputEvent) -> bool:
 	if not is_active():
 		return false

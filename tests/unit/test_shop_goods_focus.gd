@@ -77,7 +77,7 @@ func test_shop_uses_catalog_shelf_configuration() -> void:
 
 func test_missing_catalog_shelf_is_reported() -> void:
 	var original: Resource = AssetCatalog.shop_tables
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var notices: NoticeCapture = NoticeCapture.new()
 	MessageStack.active = notices
 	AssetCatalog.shop_tables = null

@@ -55,14 +55,7 @@ var _pressed_key := 0
 
 
 func _ready() -> void:
-	set_notify_transform(true)
-	_sync_layer()
 	_wire_controls()
-
-
-func _sync_layer() -> void:
-	$InteractionLayer.visible = is_visible_in_tree()
-	$InteractionLayer.transform = get_global_transform()
 
 
 ## 页面在 `_ready` 里把额外按钮的容器交给本组件；之后再重建一次按钮表。
@@ -154,8 +147,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_TRANSFORM_CHANGED] and is_node_ready():
-		_sync_layer()
 	# 只在整窗失焦时清指针：页面收起只是 `visible = false`，抬起事件仍会经 `_input`
 	# 进来；若这时替用户「松开」，按住 MENU／CLR 的按钮会在手指没抬时弹回。
 	# 万一真的漏了抬起，`_on_control_input` 的下一次按下会自愈。

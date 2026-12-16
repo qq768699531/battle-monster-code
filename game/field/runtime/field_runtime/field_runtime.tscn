@@ -147,9 +147,6 @@ bar_index = 0
 [node name="ChatView" parent="." instance=ExtResource("4")]
 z_index = 200
 
-[node name="TouchView" parent="." instance=ExtResource("5")]
-z_index = 260
-
 [node name="Fade" type="ColorRect" parent="."]
 visible = false
 z_index = 100
@@ -186,5 +183,9 @@ z_index = 201
 
 [node name="Save" parent="." instance=ExtResource("13")]
 z_index = 202
+
+[node name="Windows" type="Node2D" parent="."]
+
+[node name="TouchView" parent="." instance=ExtResource("5")]
 
 [connection signal="motion_arrived" from="StoryCameraViewport/PanMotion" to="." method="_on_story_camera_pan_arrived"]

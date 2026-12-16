@@ -42,7 +42,7 @@ class FakeStory extends RefCounted:
 
 
 func test_monster_change_reports_autosave_failure() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	MessageStack.active = stack
 	var field := FixtureField.new()
@@ -94,7 +94,7 @@ func test_resolve_consumes_both_parents() -> void:
 
 
 func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	MessageStack.active = stack
 	var view := _view()
@@ -132,7 +132,7 @@ func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
 
 
 func test_capture_monster_notifies_at_grant_and_not_on_failure() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	MessageStack.active = stack
 	var story := Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)

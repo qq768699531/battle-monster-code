@@ -383,7 +383,7 @@ func test_cancel_receipt_refresh_starts_once_and_restores_input() -> void:
 
 
 func test_buy_cancel_and_collect_save_only_verified_results() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
 	for action in ["market-buy", "market-cancel", "market-collect"]:
@@ -433,7 +433,7 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 
 
 func test_buy_notice_is_not_shown_or_replayed_after_save_failure() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
 	var store := FixtureStore.new()
@@ -466,7 +466,7 @@ func test_buy_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 
 
 func test_rejected_buy_does_not_announce_a_monster() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages: FixtureMessages = FixtureMessages.new()
 	MessageStack.active = messages
 	var store: FixtureStore = FixtureStore.new()
@@ -508,7 +508,7 @@ func test_invalid_listing_receipt_preserves_pending_transaction() -> void:
 
 
 func test_collect_notice_is_not_shown_or_replayed_after_save_failure() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
 	var store := FixtureStore.new()

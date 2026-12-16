@@ -67,6 +67,7 @@ func _make_input_entry(field: FieldRuntime) -> FieldInputEntry:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	entry._field = field
 	return entry

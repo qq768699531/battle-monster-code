@@ -3,5 +3,8 @@
 [ext_resource type="Script" path="res://engine/ui/touch_number_pad/touch_number_pad.gd" id="1"]
 
 [node name="TouchNumberPad" type="Node2D"]
+visibility_layer = 2
+z_index = 4095
+z_as_relative = false
 texture_filter = 1
 script = ExtResource("1")

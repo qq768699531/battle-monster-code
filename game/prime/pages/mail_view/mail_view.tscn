@@ -26,11 +26,6 @@ visible = false
 visible = false
 z_index = 1
 
-[node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
-visible = false
-z_index = 1
-interactive = true
-
 [node name="Frame" parent="." instance=ExtResource("2")]
 window_size = Vector2i(228, 208)
 
@@ -412,3 +407,7 @@ offset_top = 90.0
 offset_right = 218.0
 offset_bottom = 102.0
 horizontal_alignment = 1
+
+[node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
+visible = false
+interactive = true

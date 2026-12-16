@@ -178,6 +178,7 @@ _data = {
 }
 
 [node name="MenuView" type="Control" unique_id=1087441342]
+visibility_layer = 2
 custom_minimum_size = Vector2(400, 240)
 offset_right = 400.0
 offset_bottom = 240.0
@@ -381,15 +382,15 @@ theme_override_colors/font_color = Color(1, 0.886275, 0.541176, 1)
 theme_override_font_sizes/font_size = 8
 autowrap_mode = 3
 
-[node name="TouchControls" parent="." unique_id=242083043 instance=ExtResource("14")]
-interactive = true
-
 [node name="OptionSave" parent="." instance=ExtResource("44_saveprompt")]
 anchor_right = 0.0
 anchor_bottom = 0.0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 0
+
+[node name="TouchControls" parent="." unique_id=242083043 instance=ExtResource("14")]
+interactive = true
 
 [connection signal="key_pressed" from="TouchControls" to="." method="_on_touch_key_pressed"]
 [connection signal="key_released" from="TouchControls" to="." method="_on_touch_key_released"]

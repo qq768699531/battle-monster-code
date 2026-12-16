@@ -25,7 +25,7 @@ class InterruptedStore extends "res://engine/data/save_store/save_store.gd":
 
 
 func test_deferred_box_grants_through_story_only_after_receipt() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack: NoticeStack = NoticeStack.new()
 	MessageStack.active = stack
 	var resources: WorldResources = WorldResources.new()

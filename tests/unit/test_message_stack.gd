@@ -28,7 +28,7 @@ func after_each() -> void:
 
 
 func test_message_fades_interpolate_on_the_existing_frame_clock() -> void:
-	var stack: Control = StackScene.instantiate()
+	var stack: CanvasLayer = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.set_process(false)
 	stack.push(-1, "test")
@@ -63,7 +63,7 @@ func test_message_fades_interpolate_on_the_existing_frame_clock() -> void:
 
 
 func test_message_movement_is_continuous_during_fade_and_new_push() -> void:
-	var stack: Control = StackScene.instantiate()
+	var stack: CanvasLayer = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.set_process(false)
 	stack.push(-1, "first")
@@ -88,7 +88,7 @@ func test_message_movement_is_continuous_during_fade_and_new_push() -> void:
 
 
 func test_reusing_a_slot_restarts_its_scene_fade() -> void:
-	var stack: Control = StackScene.instantiate()
+	var stack: CanvasLayer = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.set_process(false)
 	stack.push(-1, "first")
@@ -102,7 +102,7 @@ func test_reusing_a_slot_restarts_its_scene_fade() -> void:
 
 
 func test_configured_position_moves_active_entries_without_restarting_them() -> void:
-	var stack: Control = StackScene.instantiate()
+	var stack: CanvasLayer = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.push(-1, "first")
 	stack.push(-1, "second")
@@ -116,7 +116,7 @@ func test_configured_position_moves_active_entries_without_restarting_them() -> 
 
 
 func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
-	var stack: Control = StackScene.instantiate()
+	var stack: CanvasLayer = StackScene.instantiate()
 	add_child_autofree(stack)
 	stack.set_process(false)
 	stack.push(-1, "first")

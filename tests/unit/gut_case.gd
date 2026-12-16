@@ -5,8 +5,43 @@ extends GutTest
 static var _autoloads: Array[String] = []
 const MenuFixtureStory = preload("res://game/field/runtime/story_runtime/story.gd")
 const MenuFixtureBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
+const BusyFixtureScene = preload("res://engine/ui/busy_overlay/busy_overlay.tscn")
 
 var _menu_fixture_stories: Array[StoryRuntime] = []
+
+
+func add_entry_overlay_fixture(entry: Node2D) -> void:
+	var content := Node2D.new()
+	content.name = "DynamicContent"
+	entry.add_child(content)
+	var overlay := BusyFixtureScene.instantiate()
+	entry.add_child(overlay)
+	entry._busy_overlay = overlay
+
+
+func _image_difference(first: Image, second: Image, area: Rect2i) -> int:
+	var count := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var a := first.get_pixel(x, y)
+			var b := second.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.05:
+				count += 1
+	return count
+
+
+func _excluded_overlay_pixels(base: Image, overlay: Image, frozen: Image, area: Rect2i) -> int:
+	var count := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var source := base.get_pixel(x, y)
+			var top := overlay.get_pixel(x, y)
+			var captured := frozen.get_pixel(x, y)
+			var overlay_delta := absf(source.r - top.r) + absf(source.g - top.g) + absf(source.b - top.b)
+			var capture_delta := absf(source.r - captured.r) + absf(source.g - captured.g) + absf(source.b - captured.b)
+			if overlay_delta > 0.1 and capture_delta < 0.05:
+				count += 1
+	return count
 
 
 func menu_fixture_story(progress: Dictionary) -> StoryRuntime:

@@ -11,6 +11,8 @@ const Manager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 const RuntimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
+const TouchScene = preload("res://game/field/runtime/touch_controls/touch_controls.tscn")
+const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 
 var _host: Control
 var _first: Control
@@ -22,8 +24,7 @@ func before_each() -> void:
 	_host = Control.new()
 	_host.size = Vector2(400, 240)
 	add_child_autofree(_host)
-	# 抓帧抓的是窗层下面的画面：裸测试场景只有清屏黑，管理器会把它当空帧丢掉。
-	# 铺一块亮底图，等价于真实页面里窗层下面本该有的场景。
+	# 铺一块亮底图，方便区分捕获内容与窗层。
 	var backdrop := ColorRect.new()
 	backdrop.color = Color.WHITE
 	backdrop.size = Vector2(400, 240)
@@ -52,6 +53,8 @@ func test_shade_sits_directly_beneath_the_open_window() -> void:
 	_open(_first)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
 	var shade: Control = UiWindows.shade()
 	assert_not_null(shade, "开窗后建出唯一一层背景")
 	assert_eq(shade.get_parent(), _host, "背景层挂到窗层所在的宿主")
@@ -79,19 +82,86 @@ func test_switching_window_hosts_creates_shade_in_new_host() -> void:
 	assert_eq(shade.get_index() + 1, window.get_index())
 
 
-## 抓帧那一帧窗层被 `modulate.a = 0` 藏起来，抓完必须恢复，否则窗口开着却看不见。
-## 同时守住「同一扇窗关了立刻再开」：原 modulate 只在第一次记，不被第二次抓帧的 0 覆盖。
-func test_the_open_window_is_visible_again_after_the_capture() -> void:
+## 抓帧和重开都不应改变窗层本身的绘制状态。
+func test_the_open_window_remains_visible_during_capture() -> void:
 	_open(_first)
+	assert_eq(_first.modulate.a, 1.0, "抓帧开始时窗层仍可见")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_eq(_first.modulate.a, 1.0, "抓帧后窗层恢复不透明")
+	assert_eq(_first.modulate.a, 1.0, "抓帧后窗层仍不透明")
 	_first.hide()
 	await get_tree().process_frame
 	_open(_first)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq(_first.modulate.a, 1.0, "同一扇窗关了再开仍要能看见")
+
+
+func test_capture_excludes_windows_and_overlay_canvases() -> void:
+	var effect := ColorRect.new()
+	effect.color = Color.BLUE
+	effect.position = Vector2(8, 8)
+	effect.size = Vector2(16, 16)
+	_host.add_child(effect)
+	var window_ink := ColorRect.new()
+	window_ink.color = Color.RED
+	window_ink.position = Vector2(40, 8)
+	window_ink.size = Vector2(16, 16)
+	_first.add_child(window_ink)
+	var overlay := CanvasLayer.new()
+	overlay.layer = 1
+	_host.add_child(overlay)
+	var overlay_ink := ColorRect.new()
+	overlay_ink.color = Color.GREEN
+	overlay_ink.position = Vector2(72, 8)
+	overlay_ink.size = Vector2(16, 16)
+	overlay.add_child(overlay_ink)
+	_open(_first)
+	assert_eq(_first.modulate.a, 1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen)
+	assert_gt(frozen.get_pixel(16, 16).b, 0.9, "场景特效进入快照")
+	assert_gt(frozen.get_pixel(48, 16).g, 0.9, "窗层不进入快照")
+	assert_gt(frozen.get_pixel(80, 16).r, 0.9, "独立交互画布不进入快照")
+
+
+func test_capture_excludes_real_touch_controls() -> void:
+	(_host.get_child(0) as ColorRect).color = Color(0.1, 0.2, 0.3)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var base: Image = get_viewport().get_texture().get_image()
+	var controls: Node2D = TouchScene.instantiate()
+	_host.add_child(controls)
+	controls.present(BattleView.TouchStyle.SELECT, 0)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var overlay: Image = get_viewport().get_texture().get_image()
+	var area := Rect2i(320, 100, 80, 110)
+	assert_gt(_image_difference(base, overlay, area), 20, "真实操作按钮必须绘制")
+	_open(_first)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen)
+	assert_gt(_excluded_overlay_pixels(base, overlay, frozen, area), 20,
+		"操作按钮绘制区域中的快照像素保留背景")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var opened: Image = get_viewport().get_texture().get_image()
+	var above_shade := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var b := base.get_pixel(x, y)
+			var o := overlay.get_pixel(x, y)
+			var top := opened.get_pixel(x, y)
+			if o.r > b.r + 0.1 and top.r > o.r * 0.5 + 0.05:
+				above_shade += 1
+	assert_gt(above_shade, 20,
+		"开窗后操作按钮仍显示在遮罩上方")
 
 
 ## 同一宿主同类（都是 Box4 窗口）只能有一扇可见：后开的把先开的顶掉并收起。
@@ -269,19 +339,16 @@ func test_switching_windows_keeps_the_same_frozen_frame() -> void:
 	assert_true(UiWindows.shade().is_visible_in_tree(), "背景层没有中断")
 
 
-## 抓帧撞上还没画出来的全黑帧时不能存：视口抓帧不透明（alpha 恒为 1），
-## 只看 alpha 会把黑帧当内容存下来，画出来就是整屏不透明黑；应该退回实时采样。
-func test_a_black_frame_falls_back_to_the_live_screen() -> void:
+## 全黑也可能是场景特效的有效结果，不能按亮度丢弃。
+func test_a_black_frame_is_preserved() -> void:
 	_open(_first)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var black := Image.create_empty(400, 240, false, Image.FORMAT_RGBA8)
 	black.fill(Color(0, 0, 0, 1))
 	UiWindows.set_background(black)
-	assert_null(UiWindows.background(), "全黑帧不存")
-	var frozen: Variant = UiWindows.shade().material.get_shader_parameter("frozen")
-	# `frozen` 可能是 null（着色器参数没设过）：`bool(null)` 会直接报错，这里按「不为 true」判。
-	assert_ne(frozen, true, "背景层退回实时采样")
+	assert_eq(UiWindows.background(), black)
+	assert_not_null(UiWindows.shade().snapshot())
 
 
 ## `keep_previous` 的旧窗只收起不出栈：本窗关掉后再露出来（菜单收 Frame 开二级窗那一类）。
