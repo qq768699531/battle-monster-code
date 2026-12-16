@@ -311,6 +311,121 @@ func test_rescue_blackout_covers_rendered_scene() -> void:
 			"黑幕保持期间实际画面应为黑色")
 
 
+func test_dialogue_backdrop_and_fade_are_independent() -> void:
+	var field: FieldRuntime = _field(1, 42, Vector2i(6, 12), 26)
+	var host := field._story_performance_host
+	host.set_active(true)
+	host._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var fade := {"kind": "fade", "color": 0, "start_alpha": 1.0, "final_alpha": 0.0}
+	assert_true(host.play_segment(&"fade_out", 930, fade))
+	host._animation_player.advance(0.2)
+	assert_almost_eq(field._fade.color.a, 0.5, 0.001)
+	assert_true(host.cancel_segment(930))
+	assert_true(field._dialogue_backdrop.visible, "结束渐变不能关闭即时黑幕")
+
+	assert_true(host.play_segment(&"fade_out", 931, fade))
+	host._animation_player.advance(0.2)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var covered: Image = get_viewport().get_texture().get_image()
+	var pixel: Color = covered.get_pixel(200, 100)
+	assert_lt(maxf(pixel.r, maxf(pixel.g, pixel.b)), 0.02, "即时黑幕覆盖正在进行的渐变")
+	assert_true(field.story._instructions._op_screen_effect(
+		[Story.ScreenEffect.DIALOGUE_BACKDROP, 0, 0, 0, 0]))
+	assert_true(field._drain_effects())
+	assert_false(field._dialogue_backdrop.visible)
+	assert_true(field._chat_view.visible)
+	assert_almost_eq(field._fade.color.a, 0.5, 0.001, "取消黑幕不改变渐变进度")
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var fading: Image = get_viewport().get_texture().get_image()
+	assert_gt(_lit_pixels(fading, Rect2i(0, 0, 400, 180)), 0, "取消黑幕后显示尚未结束的渐变")
+	host._animation_player.advance(0.1)
+	assert_almost_eq(field._fade.color.a, 0.25, 0.001, "渐变仍由原时间轴继续")
+	assert_true(host.cancel_segment(931))
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var revealed: Image = get_viewport().get_texture().get_image()
+	assert_gt(_changed_pixels(fading, revealed, Rect2i(0, 0, 400, 180)), 0,
+		"结束渐变后画面继续变化")
+
+
+func test_rescue_dialogue_backdrop_and_reveal_render() -> void:
+	var field: FieldRuntime = _field(1, 42, Vector2i(6, 12), 26)
+	assert_true(field.story._instructions._op_place_actor([2, 812, 0, 0, 0]))
+	assert_true(field._drain_effects())
+	field._refresh()
+	assert_eq(int(field.dialogue.get("group", -1)), 2, "真实事件进入黑底对白")
+	assert_true(field._dialogue_backdrop.visible and field._chat_view.visible)
+	field._set_cover_state(0, true)
+	field._set_cover_state(0, false)
+	assert_true(field._dialogue_backdrop.visible, "普通遮罩结束不能解除对白黑底")
+	field._chat_view.advance(1.0)
+	field._chat_view.reveal_text_page()
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image: Image = get_viewport().get_texture().get_image()
+	var pixel: Color = image.get_pixel(200, 100)
+	assert_lt(maxf(pixel.r, maxf(pixel.g, pixel.b)), 0.02, "对白期间地图与角色被黑底遮住")
+	assert_gt(_lit_pixels(image, Rect2i(0, 184, 400, 56)), 0, "黑底上实际绘制对白")
+	field._chat_view._text_label.visible = false
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var without_text: Image = get_viewport().get_texture().get_image()
+	field._chat_view._text_label.visible = true
+	assert_gt(_changed_pixels(image, without_text, Rect2i(0, 200, 400, 35)), 0,
+		"黑底对白的正文实际绘制在画面上")
+	assert_eq(Vector2(field.story._actor(2).x, field.story._actor(2).y), Vector2(8, 12))
+
+	var placement_at_reveal: Array[Dictionary] = []
+	field._dialogue_backdrop.visibility_changed.connect(func() -> void:
+		if not field._dialogue_backdrop.visible:
+			placement_at_reveal.append({
+				"reia": field._actors._actors[2].group.position,
+				"clown": field._actors._actors[6].group.position,
+			}))
+	for _step in range(40):
+		if int(field.story.progress.cursor) != 27:
+			break
+		assert_true(field._dialogue_backdrop.visible, "对白结束前保持黑底")
+		assert_true(field.confirm_dialogue())
+		if int(field.story.progress.cursor) != 27:
+			break
+		await get_tree().process_frame
+	assert_eq(int(field.story.progress.cursor), 35, "摆位和取消黑幕不增加等待")
+	assert_eq(Vector2(field.story._actor(2).x, field.story._actor(2).y), Vector2(12, 12))
+	assert_eq(Vector2(field.story._actor(6).x, field.story._actor(6).y), Vector2(9, 12))
+	assert_eq(placement_at_reveal, [{"reia": Vector2(200, 200), "clown": Vector2(152, 200)}],
+		"取消黑幕时两个演员节点已完成摆位")
+	assert_false(field._fade.visible)
+	assert_false(field._cover.visible)
+	assert_false(field._dialogue_backdrop.visible)
+	await RenderingServer.frame_post_draw
+	image = get_viewport().get_texture().get_image()
+	assert_gt(_lit_pixels(image, Rect2i(0, 0, 400, 180)), 0, "揭幕后实际画面恢复")
+
+
+func _lit_pixels(image: Image, area: Rect2i) -> int:
+	var count := 0
+	for y in range(area.position.y, area.end.y, 4):
+		for x in range(area.position.x, area.end.x, 4):
+			var pixel := image.get_pixel(x, y)
+			if maxf(pixel.r, maxf(pixel.g, pixel.b)) > 0.1:
+				count += 1
+	return count
+
+
+func _changed_pixels(first: Image, second: Image, area: Rect2i) -> int:
+	var count := 0
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var a := first.get_pixel(x, y)
+			var b := second.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.1:
+				count += 1
+	return count
+
+
 func test_covered_wait_hands_real_actor_placement_to_reveal() -> void:
 	var field: FieldRuntime = _field(65, 136, Vector2i(4, 5), 9)
 	var handoffs: Array[Dictionary] = []
