@@ -3729,31 +3729,57 @@ func test_event33_clown_ambush_plays_once() -> void:
 		[FieldAction.Hero.IDLE, 1], "后续推进不会再回到偷袭动作（小丑只播一次）")
 
 
-## opcode 3 的两条子模式按原生绘制语义落地（见 `wiki\event\event-chain-audit.md`
-## 「动作／特效播放语义」）：
-## * 子模式 3 的闪光是 `Evt_stdPAINT2:70-81` 的加色递减，由场景轨道承载；
-## * 子模式 6 只写 `EvtData+0x11`（`Evt_stdPROC:120-124`；`Evt_stdPAINT2:88-92` 读到 1 才
-##   `Evt_chtDESTROY()`），是销毁原版对话窗的旗标，不是全屏黑遮罩。
 func test_screen_effect_playback() -> void:
 	var story = _story(_provider([
 		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.FLASH, 0, 0, 0, 0]),
-		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.CHT_DESTROY, 0, 1, 0, 0]),
-		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.CHT_DESTROY, 0, 0, 0, 0]),
+		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.DIALOGUE_BACKDROP, 0, 1, 0, 0]),
+		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.DIALOGUE_BACKDROP, 0, 0, 0, 0]),
 		_record(21, [5, 0, 0, 0, 0])]))
 	var timeline: Dictionary = {}
-	var covers := 0
 	for effect: Dictionary in story.take_effects():
 		if effect.kind == "timeline":
 			timeline = effect
-		elif effect.kind == "cover" and bool(effect.get("enabled", false)):
-			covers += 1
 	assert_eq(timeline.animation, &"flash", "闪光通过场景时间轴表现")
 	assert_eq(timeline.data, {"kind": "flash", "color": 0xffffff,
 		"start_alpha": 1.0}, "闪光绑定白色加色曲线")
-	assert_eq(covers, 0, "子模式 6 不产出全屏遮罩")
 	assert_eq(int(story.progress["quest"]), 0, "场景片段完成前后续记录仍阻塞")
 	assert_true(story.complete_scene_segment(int(timeline.id)))
-	assert_eq(int(story.progress["quest"]), 5, "时间轴完成后子模式 6 记录正常推进")
+	var covers: Array[bool] = []
+	var reveal: Dictionary = {}
+	for effect: Dictionary in story.take_effects():
+		if effect.kind == "dialogue-backdrop":
+			covers.append(bool(effect.enabled))
+		elif effect.kind == "timeline":
+			reveal = effect
+	assert_eq(covers, [true, false, false], "对白黑底按指令开关，事件切换时复位")
+	assert_true(reveal.is_empty(), "取消黑底不添加渐变或等待")
+	assert_eq(int(story.progress["quest"]), 5, "取消黑底后立即推进")
+
+
+func test_dialogue_backdrop_clear_without_open_is_immediate() -> void:
+	var story = _story(_provider([
+		_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.DIALOGUE_BACKDROP, 0, 0, 0, 0]),
+		_record(Story.Op.SET_QUEST, [5, 0, 0, 0, 0])]))
+	assert_eq(int(story.progress["quest"]), 5, "未启用黑底时关闭指令不能凭空生成揭幕")
+	for effect: Dictionary in story.take_effects():
+		assert_ne(effect.kind, "timeline", "未启用黑底时不应启动时间轴")
+
+
+func test_dialogue_backdrop_clears_on_event_boundary() -> void:
+	for route: String in ["next", "end", "jump"]:
+		var instructions := [
+			_record(Story.Op.SCREEN_EFFECT, [Story.ScreenEffect.DIALOGUE_BACKDROP, 0, 1, 0, 0])]
+		if route == "jump":
+			instructions.append(_record(Story.Op.JUMP, [1, 0, 0, 0, 0]))
+		var provider := _provider(instructions)
+		if route == "end":
+			provider.events.erase(1)
+		var story := _story(provider)
+		var covers: Array[bool] = []
+		for effect: Dictionary in story.take_effects():
+			if effect.kind == "dialogue-backdrop":
+				covers.append(bool(effect.enabled))
+		assert_eq(covers, [true, false], "进入后继事件、跳转或结束事件链均须清除黑底")
 
 
 func test_flash_waits_for_scene_completion_and_pauses_with_story() -> void:
