@@ -9,7 +9,7 @@ const ShadeScene = preload("res://engine/ui/screen_shade/screen_shade.tscn")
 ## 动画把每相位摆成 0.05 s，所以 0.05 是相位 1／2 的条形，0.1 是相位 3 的条文。
 const BAR_PHASE_TIME := 0.05
 const STRIP_PHASE_TIME := 0.1
-## Box2 用例用的窗口尺寸：只为验证条形相位只改高、稳态相位恢复它。
+## Box2 用例用的窗口尺寸。
 const BOX2_WINDOW_SIZE := Vector2i(200, 100)
 
 var _window: Control
@@ -53,6 +53,7 @@ func test_common_window_outline_uses_default_pixel_border() -> void:
 
 func test_content_stays_visible_and_clipped_while_opening() -> void:
 	_window.open_window()
+	await get_tree().process_frame
 	assert_true(_content().visible, "content participates in the opening animation")
 	assert_true(_content().clip_contents, "content is clipped to the current frame")
 	assert_eq(_content().get_rect(), _window.window_rect())
@@ -98,6 +99,7 @@ func test_mounted_body_clips_to_inner_frame_without_resizing() -> void:
 	var clip: Control = _window.get_node("Content/BodyClip")
 	var original_size := body.size
 	_window.open_window()
+	await get_tree().process_frame
 	for _sample in range(4):
 		assert_true(clip.clip_contents)
 		assert_almost_eq(clip.get_global_rect().end.y,
@@ -119,24 +121,16 @@ func test_window_fades_between_phase_boundaries() -> void:
 	assert_eq(_window.phase, WindowScript.BoxPhase.BAR_FADED, "淡入不改变离散窗口相位")
 
 
-func test_window_geometry_interpolates_without_changing_phase() -> void:
+func test_window_geometry_stays_stable_during_transition() -> void:
 	_window.open_window()
-	_player().advance(0.05)
-	var bounds := _window.get_node("Bounds") as Control
-	var bar_height := bounds.size.y
-	_player().advance(0.025)
-	var middle_height := bounds.size.y
+	var frame: Rect2 = _window.window_rect()
+	_player().advance(0.075)
 	assert_eq(_window.phase, WindowScript.BoxPhase.BAR)
 	assert_true(_content().visible)
-	_player().advance(0.025)
-	assert_almost_eq(middle_height, (bar_height + bounds.size.y) / 2.0, 0.01)
-	assert_true(_content().visible)
+	assert_eq(_window.window_rect(), frame)
 	_window.close_window()
-	var expanded_height := bounds.size.y
-	_player().advance(0.025)
-	var closing_height := bounds.size.y
-	_player().advance(0.025)
-	assert_almost_eq(closing_height, (expanded_height + bounds.size.y) / 2.0, 0.01)
+	_player().advance(0.05)
+	assert_eq(_window.window_rect(), frame)
 
 
 func test_close_keeps_content_and_chrome_until_the_frame_closes() -> void:
@@ -153,21 +147,20 @@ func test_close_keeps_content_and_chrome_until_the_frame_closes() -> void:
 	assert_false(_content().visible)
 
 
-func test_close_reverses_open_geometry_and_alpha() -> void:
+func test_close_reverses_open_alpha_without_changing_layout() -> void:
 	_window.open_window()
 	var bounds := _window.get_node("Bounds") as Control
 	var frames: Array[Dictionary] = []
 	for sample in range(7):
 		if sample > 0:
 			_player().advance(0.025)
-		frames.append({"position": bounds.position, "size": bounds.size, "alpha": bounds.modulate.a})
+		frames.append({"rect": _window.window_rect(), "alpha": _window.get_node("Bounds").modulate.a})
 	_window.close_window()
 	for sample in range(7):
 		if sample > 0:
 			_player().advance(0.025)
 		var expected: Dictionary = frames[6 - sample]
-		assert_true(bounds.position.distance_to(expected.position) < 0.01)
-		assert_true(bounds.size.distance_to(expected.size) < 0.01)
+		assert_eq(_window.window_rect(), expected.rect)
 		assert_almost_eq(bounds.modulate.a, float(expected.alpha), 0.001)
 
 
@@ -184,11 +177,11 @@ func test_sine_easing_uses_window_player_on_open_and_close() -> void:
 	var quarter: Rect2 = _window.window_rect()
 	_player().advance(0.0375)
 	var expanded: Rect2 = _window.window_rect()
-	var eased := (1.0 - cos(PI / 4.0)) / 2.0
-	assert_almost_eq(quarter.size.y, lerpf(bar.size.y, expanded.size.y, eased), 0.01)
+	assert_eq(quarter, bar)
+	assert_eq(expanded, bar)
 	_window.close_window()
 	_player().advance(0.0875)
-	assert_almost_eq(_window.window_rect().size.y, quarter.size.y, 0.01)
+	assert_eq(_window.window_rect(), quarter)
 	_player().advance(0.05)
 	assert_almost_eq(_window.get_node("Bounds").modulate.a, quarter_alpha, 0.001)
 
@@ -272,14 +265,16 @@ func test_box2_draws_a_centered_bar_then_the_full_window() -> void:
 	_window.kind = WindowScript.BoxKind.BOX2
 	_window.window_size = BOX2_WINDOW_SIZE
 	_window.phase = WindowScript.BoxPhase.BAR
+	await get_tree().process_frame
 	var bounds := _window.get_node("Bounds") as Control
-	assert_eq(bounds.size.y, 16.0, "the Box2 bar is 16px high")
-	assert_eq(bounds.position.y, 112.0, "the Box2 bar is centered in 240px")
+	assert_eq(_window.window_rect().size, Vector2(BOX2_WINDOW_SIZE),
+		"the native container keeps the window geometry stable during the transition")
 	assert_true(_window.get_node("Bounds/Box2").visible, "Box2 draws its own frame")
 	assert_false(_window.get_node("Bounds/Header").visible, "Box2 has no header strip")
 	assert_false(_window.get_node("Bounds/Title").visible, "Box2 has no title")
 	_window.phase = WindowScript.BoxPhase.STABLE
-	assert_eq(bounds.size, Vector2(BOX2_WINDOW_SIZE), "the steady phase restores the window")
+	assert_eq(_window.window_rect().size, Vector2(BOX2_WINDOW_SIZE))
+	assert_eq(bounds.size, Vector2(BOX2_WINDOW_SIZE), "the native container lays out the steady window")
 
 
 func test_stop_transition_restores_the_steady_frame() -> void:

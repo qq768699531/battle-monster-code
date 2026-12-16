@@ -133,6 +133,7 @@ func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	context.advance_phases(0.2)
 	var paint: Dictionary = context._paint(0.0)
 	page.present(paint)
+	await get_tree().process_frame
 	var layout: Dictionary = page.layout_geometry()
 	assert_eq(layout.money_form[0], Rect2i(107, 79, 185, 26))
 	assert_eq(layout.money_form[1], Rect2i(107, 110, 185, 26))
@@ -169,6 +170,7 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 		for state in [UI.WINDOW_PHASE.BAR, UI.WINDOW_PHASE.CLOSING_BAR]:
 			paint.window_state = state
 			page.present(paint)
+			await get_tree().process_frame
 			var frame: Control = test_case[3]
 			assert_true(frame.is_ancestor_of(clip))
 			assert_true(clip.get_parent().clip_contents)
