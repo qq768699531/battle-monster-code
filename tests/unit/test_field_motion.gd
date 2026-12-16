@@ -225,6 +225,106 @@ func _narrow_wall(position: Vector2, size: Vector2) -> StaticBody2D:
 	return wall
 
 
+func test_manual_offset_narrow_entrance_does_not_oscillate() -> void:
+	for forward: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		for offset: int in [-7, 7]:
+			for speed: float in [120.0, 160.0, 480.0]:
+				await _offset_narrow_entrance(forward, offset, speed)
+
+
+func test_manual_narrow_exit_spends_budget_once() -> void:
+	await _narrow_exit_budget(Vector2i.UP)
+	await _narrow_exit_budget(Vector2i.DOWN)
+
+
+func _narrow_exit_budget(forward: Vector2i) -> void:
+	var map := _entrance_map(forward)
+	var y: float = 72.0 - 16.0 * forward.y
+	var actor := _actor(Vector2(87, y))
+	actor.set_collision_map(map)
+	await get_tree().physics_frame
+	assert_true(actor.start_continuous_motion(1, {}, actor.position, Vector2(forward),
+		120.0, FieldActorState.Action.WALK))
+	actor._motion_tween.pause()
+	actor._travel_progress = 8.0
+	actor._advance_integer_motion()
+	assert_eq(actor.position, Vector2(88, y + 7.0 * forward.y),
+		"八像素预算应先侧移一像素，再前进七像素")
+	assert_true(actor.cancel_motion(1))
+	actor.queue_free()
+	map.queue_free()
+	await get_tree().process_frame
+
+
+func _entrance_map(forward: Vector2i) -> BattleMap:
+	var map := BattleMap.new()
+	var rows: Array = []
+	for y: int in range(12):
+		var row: Array = []
+		row.resize(12)
+		row.fill(0)
+		rows.append(row)
+	for index: int in range(12):
+		if index == 5:
+			continue
+		if forward.y != 0:
+			rows[4][index] = 1
+		else:
+			rows[index][4] = 1
+	assert_true(map.setup_terrain({"width_tiles": 12, "height_tiles": 12, "cell_flags": rows}))
+	add_child_autofree(map)
+	return map
+
+
+func _offset_narrow_entrance(forward: Vector2i, offset: int, speed: float) -> void:
+	var map := _entrance_map(forward)
+	var center: int = 72 - 32 * (forward.x + forward.y)
+	var start := Vector2(88 + offset, center)
+	if forward.x != 0:
+		start = Vector2(center, 88 + offset)
+	var actor := _actor(start)
+	actor.set_collision_map(map)
+	await get_tree().physics_frame
+	assert_true(actor.start_continuous_motion(1, {}, actor.position, Vector2(forward),
+		speed, FieldActorState.Action.WALK))
+	var path: Array[Vector2] = []
+	actor.motion_position_changed.connect(func(_id: int, point: Vector2) -> void: path.append(point))
+	var previous_frame_position: Vector2 = start
+	var largest_frame_move: float = 0.0
+	var resumed_in_frame: bool = false
+	for frame: int in range(90):
+		await get_tree().physics_frame
+		var movement: Vector2 = actor.position - previous_frame_position
+		largest_frame_move = maxf(largest_frame_move, movement.length())
+		resumed_in_frame = resumed_in_frame or \
+			(movement.dot(Vector2(forward)) > 0.0 and absf(movement.cross(Vector2(forward))) > 0.0)
+		previous_frame_position = actor.position
+		if (actor.position - start).dot(Vector2(forward)) >= 32.0:
+			break
+	assert_gte((actor.position - start).dot(Vector2(forward)), 32.0,
+		"偏离窄入口后应对齐并前进：%s %s %s 轨迹 %s" % [forward, offset, speed, path])
+	var previous: Vector2 = start
+	var clear_path: bool = true
+	var reversed: bool = false
+	for point: Vector2 in path:
+		clear_path = clear_path and map.actor_footprint_clear(Vector2i(point))
+		var sideways: Vector2 = point - previous
+		if forward.y != 0:
+			reversed = reversed or sideways.x * offset > 0.0
+		else:
+			reversed = reversed or sideways.y * offset > 0.0
+		previous = point
+	assert_true(clear_path, "移动不得穿越地形")
+	assert_false(reversed, "纠偏不能反复反向")
+	if speed == 480.0:
+		assert_gt(largest_frame_move, 2.0, "逐像素判断不得把移动限制为每帧一像素")
+		assert_true(resumed_in_frame, "对齐后应在同一预算内继续请求方向")
+	assert_true(actor.cancel_motion(1))
+	actor.queue_free()
+	map.queue_free()
+	await get_tree().process_frame
+
+
 func test_manual_detour_through_footprint_width_corridor() -> void:
 	var previous_fps: int = Engine.max_fps
 	Engine.max_fps = 60
