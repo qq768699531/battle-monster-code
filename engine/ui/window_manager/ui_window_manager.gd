@@ -312,8 +312,8 @@ func _is_blank(image: Image) -> bool:
 ## 抓到的图就是原生 `Field_Basic_Capture` 写进 `MapRes.map_scratch_image` 的那一张
 ## （`Map_Draw` + `Object_procDRAW`，不含 HUD、也不含窗本身）；之后同一会话里的子窗都画
 ## 这一张，背景完全静止。抓帧必须在「窗层出现前」完成：实时采样屏幕纹理
-## 要渲染器自己拷 back buffer，拷到的帧可能与窗层下面的实际画面不一致——实测飞艇地图
-## 下半截的图块在背景层里整块消失（`CanvasLayer` 的背景还在、图块没了）。
+## 独立视口共享场景画布，只捕获窗口以下的画面；交互、提示和点击反馈各自位于 CanvasLayer，
+## 不参与快照，也不需要为抓帧改变这些层的可见性。
 func _begin_window_session(layer: CanvasItem) -> void:
 	if layer == null:
 		return
@@ -333,15 +333,19 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	layer.modulate.a = 0.0
 	# process_frame 在宿主的 _process 之前发出，视口仍可能保留带 HUD 的上一帧。
 	# 先留出完整的逻辑更新，再等这一帧实际画完；读取纹理后才能恢复窗层与背景层。
+	var viewport := layer.get_viewport()
+	var capture_viewport := SubViewport.new()
+	capture_viewport.disable_3d = true
+	add_child(capture_viewport)
+	capture_viewport.world_2d = viewport.world_2d
+	capture_viewport.size = Vector2i(viewport.get_visible_rect().size)
+	capture_viewport.canvas_transform = viewport.canvas_transform
+	capture_viewport.global_canvas_transform = viewport.global_canvas_transform
+	capture_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var viewport := get_viewport()
-	var texture: ViewportTexture = null
-	if viewport != null:
-		texture = viewport.get_texture()
-	var image: Image = null
-	if texture != null:
-		image = texture.get_image()
+	var image := capture_viewport.get_texture().get_image()
+	capture_viewport.queue_free()
 	set_background(image)
 	if is_instance_valid(layer):
 		layer.modulate.a = 1.0

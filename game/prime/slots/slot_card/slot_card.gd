@@ -1,26 +1,53 @@
 extends Node2D
-## 存档槽卡片：原生面板、选中框、三只队伍精灵与文字。
+## 单条存档记录的展示和触控；槽位编号与选择由宿主决定。
 ## 存档物种号是基础形态，觉醒标志来自 nativeArguments，头像动画由共用组件裁剪。
 
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const PORTRAIT_COUNT := 3
 
+signal activated
+signal released
+
 var _portrait_positions: Dictionary = {}
+var _catalog: Object
+var _npc_records: Array = []
 @onready var _backings: Array[Control] = [$Bounce/Backing0, $Bounce/Backing1, $Bounce/Backing2]
 @onready var _portraits: Array[Control] = [$Bounce/Clip0, $Bounce/Clip1, $Bounce/Clip2]
 
 
-func configure(catalog: Object, index: int) -> bool:
-	var names_ready: bool = $Bounce/Names.configure(catalog, index)
+func set_interactive(value: bool) -> void:
+	$Hit.disabled = not value
+
+
+func set_label(label: Node2D) -> void:
+	label.reparent($Bounce, false)
+
+
+func play_bounce() -> void:
+	$AnimationPlayer.play(&"bounce")
+
+
+func _on_hit_button_down() -> void:
+	activated.emit()
+
+
+func _on_hit_button_up() -> void:
+	released.emit()
+
+
+func configure(catalog: Object, npc_records: Array) -> bool:
+	_catalog = catalog
+	_npc_records = npc_records
 	$Bounce/Empty.texture.atlas = catalog.load_sprite("common/ui_name/frame-003")
 	var icons: Texture2D = catalog.load_window_frame(7)
 	for icon in [$Bounce/Occupied/LevelCaption, $Bounce/Occupied/TimeCaption, $Bounce/Occupied/TimeUnit]:
 		icon.texture.atlas = icons
 	$Bounce/Occupied/Trait.texture.atlas = catalog.load_sprite("common/ui_battle/frame-000")
-	var success: bool = names_ready and $Bounce/Empty.texture.atlas != null and icons != null and $Bounce/Occupied/Trait.texture.atlas != null
+	var success: bool = $Bounce/Empty.texture.atlas != null and icons != null and $Bounce/Occupied/Trait.texture.atlas != null
 	for number in [$Bounce/Occupied/Level, $Bounce/Occupied/Party0, $Bounce/Occupied/Party1, $Bounce/Occupied/Party2, $Bounce/Occupied/Time]:
 		if not number.configure(catalog):
 			success = false
@@ -33,10 +60,17 @@ func configure(catalog: Object, index: int) -> bool:
 	return success
 
 
-func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionary) -> void:
-	$Bounce/Panel.call("present", "", active)
-	$Bounce/Names.present(active)
+func set_appearance(active: bool) -> void:
 	material.set_shader_parameter("grayscale", not active)
+
+
+func present(progress: Dictionary) -> void:
+	var active := not bool(material.get_shader_parameter("grayscale"))
+	var occupied := not progress.is_empty()
+	var card := {}
+	if occupied:
+		card = _card_data(progress)
+	$Bounce/Panel.call("present", "", active)
 	$Bounce/Selection.visible = true
 	var row := 1
 	if active:
@@ -78,9 +112,16 @@ func present(occupied: bool, active: bool, card: Dictionary, progress: Dictionar
 			row)
 
 
-## 换选中栏位时播一次弹跳：时间轴、帧步长、位移量都在 tscn 的 `bounce` 里。
-func play_bounce() -> void:
-	$AnimationPlayer.play(&"bounce")
+func _card_data(progress: Dictionary) -> Dictionary:
+	var parameter: Dictionary = progress.parameter
+	var identity := int(parameter.identity)
+	if identity >= _npc_records.size() or not _npc_records[identity].name_text is String:
+		push_error("Prime slot identity has no exported NPC name: %d" % identity)
+		return {}
+	var title_id := MenuModel.guild_title_record(progress)
+	return {"heading": "%s %s" % [_catalog.text_message(Msg.SOURCE, title_id),
+		_npc_records[identity].name_text], "level": int(parameter.level),
+		"mastery": Story.preferred_mastery(progress)}
 
 
 func release_portraits() -> void:

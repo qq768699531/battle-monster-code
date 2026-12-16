@@ -20,6 +20,7 @@ config/icon="uid://b20ukqkf5ogsq"
 
 [autoload]
 
+ViewLayout="*res://engine/ui/view_layout/view_layout.gd"
 AssetCatalog="*res://content/resource_catalog/resource_catalog.tscn"
 AudioManager="*res://engine/audio/audio_manager/audio_manager.tscn"
 NativeTouchFeedback="*res://game/field/runtime/native_touch_feedback/native_touch_feedback.tscn"

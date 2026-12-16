@@ -19,6 +19,8 @@ signal content_geometry_changed
 signal content_opacity_changed
 signal content_visibility_changed
 signal footer_input(slot: int, event: InputEvent)
+signal footer_pressed(slot: int)
+signal footer_released
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
@@ -183,7 +185,7 @@ func _ready() -> void:
 	$AnimationPlayer.animation_finished.connect(_finished)
 	$Content.visibility_changed.connect(func() -> void: content_visibility_changed.emit())
 	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
-		_footer(slot).gui_input.connect(func(event: InputEvent) -> void: footer_input.emit(slot, event))
+		_footer(slot).gui_input.connect(_on_footer_gui_input.bind(slot))
 	_apply_geometry()
 	_sync_membership()
 
@@ -263,6 +265,21 @@ func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
 	if value:
 		filter = Control.MOUSE_FILTER_STOP
 	_footer(slot).mouse_filter = filter
+
+
+func _on_footer_gui_input(event: InputEvent, slot: int) -> void:
+	footer_input.emit(slot, event)
+	if event is InputEventMouseButton:
+		if event.button_index != MOUSE_BUTTON_LEFT or event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+	elif not event is InputEventScreenTouch:
+		return
+	if event is InputEventScreenTouch and event.canceled:
+		footer_released.emit()
+	elif event.pressed:
+		footer_pressed.emit(slot)
+	else:
+		footer_released.emit()
 
 
 ## 快捷键只作用于稳态窗口的可见页脚，不在开合动画中触发页面动作。

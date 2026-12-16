@@ -113,6 +113,7 @@ func _ready() -> void:
 	$Method.window.phase_changed.connect(_phase_changed)
 	$Method.navigation_key.connect(handle_key)
 	$SettingsRegions.activated.connect(_settings_region_pressed)
+	$Settings.region_pressed.connect(_settings_region_pressed)
 	$List/Content/BodyClip/Body/Option0.pressed.connect(_select.bind(0))
 	$List/Content/BodyClip/Body/Option1.pressed.connect(_select.bind(1))
 	$List/Content/BodyClip/Body/Option2.pressed.connect(_select.bind(2))

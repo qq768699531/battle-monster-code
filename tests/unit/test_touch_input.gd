@@ -28,9 +28,9 @@ func _panel(style := TouchControls.Style.FIELD_WILD) -> Node2D:
 
 func test_direction_pad_hit_area_follows_style_mask() -> void:
 	var controls := _panel(TouchControls.Mask.OK | TouchControls.Mask.BACK)
-	assert_false(controls.get_node("Pad").visible)
+	assert_false(controls.get_node("InteractionLayer/Pad").visible)
 	controls.present(TouchControls.Style.PAD_KEYS, 0)
-	assert_true(controls.get_node("Pad").visible)
+	assert_true(controls.get_node("InteractionLayer/Pad").visible)
 
 
 func _press(controls: Node2D, control: Control) -> void:
@@ -131,10 +131,10 @@ func test_touch_feedback_drag_capacity_and_speed() -> void:
 ## 面板是真实控件：方向盘按触点方位取四向、其它按钮用自己的 `key`，没有坐标命中表。
 func test_pad_maps_points_to_directions() -> void:
 	var controls := _panel()
-	var pad: Control = controls.get_node("Pad")
+	var pad: Control = controls.get_node("InteractionLayer/Pad")
 	assert_eq([controls.key_at(pad, Vector2(83, 40)), controls.key_at(pad, Vector2(30, 10))],
 		[TouchCode.Pad.RIGHT, TouchCode.Pad.UP], "方向盘按触点方位给四向键")
-	var ok: Control = controls.get_node("Confirm")
+	var ok: Control = controls.get_node("InteractionLayer/Confirm")
 	assert_eq(controls.key_at(ok, Vector2(20, 20)), int(ok.get("key")),
 		"普通按钮用自己的 `key`")
 
@@ -153,7 +153,7 @@ func test_noninteractive_panel_does_not_dispatch_mouse_or_touch() -> void:
 	var pressed: Array[int] = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
 	await get_tree().process_frame
-	var point: Vector2 = controls.get_node("Clear").get_global_rect().get_center()
+	var point: Vector2 = controls.get_node("InteractionLayer/Clear").get_global_rect().get_center()
 	for touch in [false, true]:
 		for down in [true, false]:
 			if touch:
@@ -188,7 +188,7 @@ func test_noninteractive_panel_does_not_dispatch_mouse_or_touch() -> void:
 ## 按下报 key_pressed，抬起报 key_released（野外靠这两个信号开始/结束按住的方向）。
 func test_press_and_release_emit_keys() -> void:
 	var controls := _panel()
-	var pad: Control = controls.get_node("Pad")
+	var pad: Control = controls.get_node("InteractionLayer/Pad")
 	var pressed: Array = []
 	var released: Array = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
@@ -207,8 +207,8 @@ func test_press_and_release_emit_keys() -> void:
 ## 没有 checked／保持状态，抬起后一律回 idle。MENU 与 CLR 同键码，只点亮手指下那颗。
 func test_press_paints_and_correct_release_reports_the_key() -> void:
 	var controls := _panel(PANEL_WITH_MENU_KEYS)
-	var menu: Control = controls.get_node("Menu")
-	var clear: Control = controls.get_node("Clear")
+	var menu: Control = controls.get_node("InteractionLayer/Menu")
+	var clear: Control = controls.get_node("InteractionLayer/Clear")
 	var pressed: Array = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
 	assert_eq(int(menu.get("key")), int(clear.get("key")), "MENU 与 CLR 共用 -16")
@@ -224,7 +224,7 @@ func test_press_paints_and_correct_release_reports_the_key() -> void:
 
 func test_release_outside_the_control_does_not_report() -> void:
 	var controls := _panel(PANEL_WITH_MENU_KEYS)
-	var menu: Control = controls.get_node("Menu")
+	var menu: Control = controls.get_node("InteractionLayer/Menu")
 	var pressed: Array = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
 	_press(controls, menu)
@@ -238,7 +238,7 @@ func test_release_outside_the_control_does_not_report() -> void:
 ## 方向盘是按住走：下一次按下自愈后要重新报键，否则玩家会觉得点一次之后面板就死了。
 func test_lost_release_on_the_pad_still_reports_the_next_press() -> void:
 	var controls := _panel()
-	var pad: Control = controls.get_node("Pad")
+	var pad: Control = controls.get_node("InteractionLayer/Pad")
 	var pressed: Array = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
 	var event := InputEventMouseButton.new()
@@ -255,7 +255,7 @@ func test_lost_release_on_the_pad_still_reports_the_next_press() -> void:
 ## 下一次正确的抬起仍然只报一个键。
 func test_lost_release_on_a_button_does_not_double_report() -> void:
 	var controls := _panel(PANEL_WITH_MENU_KEYS)
-	var menu: Control = controls.get_node("Menu")
+	var menu: Control = controls.get_node("InteractionLayer/Menu")
 	var pressed: Array = []
 	controls.key_pressed.connect(func(key: int) -> void: pressed.append(key))
 	_press(controls, menu)
@@ -269,7 +269,7 @@ func test_lost_release_on_a_button_does_not_double_report() -> void:
 ## 真正的抬起由 `_input` 送来（页面隐藏时它照样收鼠标事件）。
 func test_hiding_the_panel_keeps_the_pointer_until_release() -> void:
 	var controls := _panel()
-	var pad: Control = controls.get_node("Pad")
+	var pad: Control = controls.get_node("InteractionLayer/Pad")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
@@ -294,8 +294,8 @@ func test_hiding_the_panel_keeps_the_pointer_until_release() -> void:
 func test_touch_drag_turns_while_held() -> void:
 	await get_tree().process_frame
 	var controls := _panel()
-	assert_eq([(controls.get_node("Right") as Control).mouse_filter,
-		(controls.get_node("Pad") as Control).mouse_filter],
+	assert_eq([(controls.get_node("InteractionLayer/Right") as Control).mouse_filter,
+		(controls.get_node("InteractionLayer/Pad") as Control).mouse_filter],
 		[Control.MOUSE_FILTER_IGNORE, Control.MOUSE_FILTER_STOP], "方向键只是贴图，命中区在 Pad 上")
 	var log := _key_log(controls)
 	_touch(Vector2(83, 190), true)
@@ -330,7 +330,7 @@ func test_mouse_drag_turns_while_held() -> void:
 ## 拖回来落进左半边才换向；抬手只收尾当前方向，不补报第二次。
 func test_held_direction_survives_leaving_the_pad() -> void:
 	var controls := _panel()
-	var pad: Control = controls.get_node("Pad")
+	var pad: Control = controls.get_node("InteractionLayer/Pad")
 	var log := _key_log(controls)
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -342,7 +342,7 @@ func test_held_direction_survives_leaving_the_pad() -> void:
 	out.device = 0
 	out.position = Vector2(-20, 53)
 	controls._on_control_input(out, pad)
-	assert_eq([log, controls.held_key, (controls.get_node("Right") as Control).get("_pressed")],
+	assert_eq([log, controls.held_key, (controls.get_node("InteractionLayer/Right") as Control).get("_pressed")],
 		[[["pressed", TouchCode.Pad.RIGHT]], TouchCode.Pad.RIGHT, true], "拖出响应区仍保持按下")
 	var back := InputEventMouseMotion.new()
 	back.device = 0

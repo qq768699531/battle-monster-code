@@ -80,6 +80,20 @@ func test_first_menu_direct_item_use_while_stopping() -> void:
 		"业务拒绝仍显示原版提示")
 
 
+func test_shared_page_touch_is_forwarded_once_after_menu_reuse() -> void:
+	var field: FieldRuntime = _field_with_items(self, {})
+	var events: Array = []
+	field.shared_page_touch_pressed.connect(func(key: int) -> void: events.append(["down", key]))
+	field.shared_page_touch_released.connect(func(key: int) -> void: events.append(["up", key]))
+	for iteration in range(2):
+		field._open_menu()
+		field.menu_view.touch_key_pressed.emit(TouchCode.Key.OK)
+		field.menu_view.touch_key_released.emit(TouchCode.Key.OK)
+		field._close_menu()
+	assert_eq(events, [["down", TouchCode.Key.OK], ["up", TouchCode.Key.OK],
+		["down", TouchCode.Key.OK], ["up", TouchCode.Key.OK]])
+
+
 func test_touch_direct_item_use_after_first_menu_open() -> void:
 	var container := SubViewportContainer.new()
 	container.size = Vector2(400, 240)

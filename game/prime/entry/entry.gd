@@ -1620,6 +1620,8 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	_apply_current_settings()
 	_field.title_requested.connect(_return_to_title)
 	_field.shared_page_requested.connect(_open_field_page)
+	_field.shared_page_touch_pressed.connect(_on_field_page_touch_pressed)
+	_field.shared_page_touch_released.connect(_on_field_page_touch_released)
 	_field.music_requested.connect(_field_music_requested)
 	_field.effect_requested.connect(_field_effect_requested)
 	_field.exclusive_effect_requested.connect(_field_exclusive_effect_requested)
@@ -2251,6 +2253,18 @@ func _open_field_page(page: int) -> void:
 		# 底部只有半透明摇杆 + OK/CLR（没有窗口内图标）。
 		_runtime.settings_touch_style = TouchControls.Style.PAD_KEYS
 	_present_state(_runtime._paint(0.0))
+
+
+func _on_field_page_touch_pressed(key: int) -> void:
+	if _field_prime_page and _runtime.scene == PrimeTitleRuntime.SETTINGS and \
+			_runtime.window_state == PrimeLayout.WINDOW_PHASE.STABLE and \
+			_runtime.modal_state == 0 and _runtime.warning_kind == 0:
+		_on_region_pressed(key, 1)
+
+
+func _on_field_page_touch_released(_key: int) -> void:
+	if _field_prime_page and _runtime.scene == PrimeTitleRuntime.SETTINGS:
+		_on_region_released()
 
 
 func _finish_field_page() -> void:

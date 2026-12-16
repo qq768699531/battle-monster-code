@@ -45,6 +45,11 @@ z_index = 2
 
 [node name="Slots" parent="." instance=ExtResource("9")]
 
+[connection signal="region_pressed" from="Slots" to="." method="_on_region_activated"]
+[connection signal="region_released" from="Slots" to="." method="_on_slot_released"]
+[connection signal="region_pressed" from="Settings" to="." method="_on_region_activated"]
+[connection signal="region_released" from="Settings" to="." method="_on_slot_released"]
+
 [node name="BattleZone" parent="." instance=ExtResource("10")]
 visible = false
 z_index = 1

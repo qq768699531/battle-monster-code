@@ -7,33 +7,38 @@ const WindowTransition = preload("res://engine/ui/window_transition/window_trans
 const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
-const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
-var _npc_records: Array = []
+signal region_pressed(key: int, repeats: int)
+signal region_released
+
 var slot_progress: Array[Dictionary] = []
 var _portraits_released := true
-## 上一次画的选中栏位：换栏位时给新选中的卡片播一次弹跳（时间轴在卡片 tscn 里）。
+## 上一次画的选中栏位：换栏位时由卡片播放编号共用的弹跳。
 var _last_selected := -1
 var _catalog: Object
+var _selected := 0
 var last_error := ""
 @onready var _frame_rect := UI.box4_window_frame($Window.window_size)
 @onready var _content: Control = $Content
-@onready var _slot_details: Array[Node2D] = [$Content/Card0, $Content/Card1]
+@onready var _slot_frames: Array[Node2D] = [$Content/Slot0, $Content/Slot1]
+@onready var _slot_details: Array[Node2D] = [$Content/Slot0/Card, $Content/Slot1/Card]
+@onready var _slot_names: Array[Node2D] = [$Content/Slot0/Names, $Content/Slot1/Names]
 static var _scene_geometry: Dictionary = {}
 
 
 func _ready() -> void:
 	$Window.set_content(_content)
-	for card: Node2D in _slot_details:
-		$Window.set_body_content(card)
+	for index in _slot_frames.size():
+		_slot_details[index].set_label(_slot_names[index])
+		$Window.set_body_content(_slot_frames[index])
 
 
 static func geometry() -> Dictionary:
 	if _scene_geometry.is_empty():
 		var scene = load("res://game/prime/slots/slot_view/slot_view.tscn").instantiate()
 		var cards: Array[Rect2i] = []
-		for card: Node2D in [scene.get_node("Content/Card0"), scene.get_node("Content/Card1")]:
-			cards.append(UI.control_rect(card.get_node("Hit"), Rect2i(Vector2i(card.position), Vector2i.ZERO)))
+		for slot: Node2D in [scene.get_node("Content/Slot0"), scene.get_node("Content/Slot1")]:
+			cards.append(UI.control_rect(slot.get_node("Card/Hit"), Rect2i(Vector2i(slot.position), Vector2i.ZERO)))
 		var window: Control = scene.get_node("Window")
 		_scene_geometry = {"window": UI.box4_window_frame(window.window_size),
 		"cards": cards,
@@ -43,49 +48,52 @@ static func geometry() -> Dictionary:
 	return _scene_geometry
 
 
-func live_regions(paint: Dictionary) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if paint.get("slot_substate", 0) != 0 or paint.window_state != WindowPhase.STABLE:
-		return result
-	for index in range(2):
-		var card := _slot_details[index].get_node("Hit") as Control
-		var key: int = TouchCode.Pad.DOWN
-		if index == paint.save_slot_selected:
-			key = TouchCode.Key.OK
-		elif index == 0:
-			key = TouchCode.Pad.UP
-		result.append(UI._region(key, Rect2i(card.get_global_rect())))
-	if paint.window_state == WindowPhase.STABLE:
-		result.append(UI._region(TouchCode.Key.OK, footer_rect(TouchCode.Key.OK)))
-		result.append(UI._region(TouchCode.Key.BACK, footer_rect(TouchCode.Key.BACK)))
-		if paint.scene == C.SAVE_SELECT and paint.save_slots[paint.save_slot_selected]:
-			result.append(UI._region(UI.PanelKey.MIDDLE, $Window.footer_rect(WindowTransition.FooterSlot.MIDDLE)))
-	return result
+func regions(_paint: Dictionary) -> Array[Dictionary]:
+	return []
 
 
-## 存档槽页自己的命中区（两张卡、OK／BACK、删除）。网络页的存档槽子页由网络页汇总。
-func regions(paint: Dictionary) -> Array[Dictionary]:
-	if int(paint.get("scene", -1)) != C.SAVE_SELECT:
-		return []
-	return live_regions(paint)
+func _on_card_activated(index: int) -> void:
+	var key: int = TouchCode.Pad.DOWN
+	if index == _selected:
+		key = TouchCode.Key.OK
+	elif index == 0:
+		key = TouchCode.Pad.UP
+	region_pressed.emit(key, 1)
+
+
+func _on_card_released() -> void:
+	region_released.emit()
+
+
+func _on_footer_pressed(slot: int) -> void:
+	var key: int = TouchCode.Key.BACK
+	if slot == WindowTransition.FooterSlot.LEFT:
+		key = TouchCode.Key.OK
+	elif slot == WindowTransition.FooterSlot.MIDDLE:
+		key = UI.PanelKey.MIDDLE
+	region_pressed.emit(key, 1)
 
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not _slot_details[0].configure(catalog, 0) or not _slot_details[1].configure(catalog, 1) or \
-			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, WindowFooter.Glyph.OK) or \
-			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, WindowFooter.Glyph.BACK) or \
-			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, WindowFooter.Glyph.DELETE):
-		last_error = "Prime slot sprites are unavailable."
-		push_error(last_error)
-		return false
 	var world := WorldResources.new()
 	if not world.initialize(catalog):
 		return false
 	var bindings: Variant = world.npc_bindings()
 	if bindings == null:
 		return false
-	_npc_records = bindings
+	for index in _slot_details.size():
+		if not _slot_details[index].configure(catalog, bindings) or \
+				not _slot_names[index].configure(catalog, index):
+			last_error = "Prime slot sprites are unavailable."
+			push_error(last_error)
+			return false
+	if not $Window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, WindowFooter.Glyph.OK) or \
+			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, WindowFooter.Glyph.BACK) or \
+			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, WindowFooter.Glyph.DELETE):
+		last_error = "Prime slot sprites are unavailable."
+		push_error(last_error)
+		return false
 	return true
 
 
@@ -98,19 +106,6 @@ func footer_rect(key: int) -> Rect2i:
 	if key == TouchCode.Key.OK:
 		slot = WindowTransition.FooterSlot.LEFT
 	return $Window.footer_rect(slot)
-
-
-func slot_card_data(progress: Dictionary) -> Dictionary:
-	var parameter: Dictionary = progress.parameter
-	var identity := int(parameter.identity)
-	if identity >= _npc_records.size() or not _npc_records[identity].name_text is String:
-		push_error("Prime slot identity has no exported NPC name: %d" % identity)
-		return {}
-	# 流派图标走存档层的唯一读点（原生 `Prime_Game_DrawData` 传 `preferred_mastery_index`）：
-	# 新存档读 `preferredMastery`，旧存档回落 `parameter.trait`，与状态页／战斗读的是同一个值。
-	var title_id := MenuModel.guild_title_record(progress)
-	return {"heading": "%s %s" % [_text(title_id), _npc_records[identity].name_text],
-		"level": int(parameter.level), "mastery": Story.preferred_mastery(progress)}
 
 
 func presentation_window() -> Control:
@@ -128,6 +123,9 @@ func present(paint: Dictionary) -> void:
 		return
 	_portraits_released = false
 	var state: int = paint.get("window_state", WindowPhase.STABLE)
+	_selected = int(paint.save_slot_selected)
+	var interactive: bool = state == WindowPhase.STABLE and \
+		int(paint.get("slot_substate", 0)) == 0 and int(paint.get("modal_state", 0)) == 0
 	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	$Window.present_player_phase(state)
 	var title := Msg.Id.TITLE_MENU_START
@@ -135,18 +133,22 @@ func present(paint: Dictionary) -> void:
 		title = Msg.Id.TITLE_MENU_NETWORK
 	$Window.set_title(_text(title))
 	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	for index in range(2):
+	for index in _slot_details.size():
 		var details = _slot_details[index]
-		details.visible = details_visible
+		details.set_interactive(interactive)
+		_slot_frames[index].visible = details_visible
 		if details_visible:
-			details.position = Vector2(paint.slot_positions[index]) - Vector2(_frame_rect.position)
+			_slot_frames[index].position = Vector2(paint.slot_positions[index]) - Vector2(_frame_rect.position)
 			var progress: Dictionary = {}
 			if index < slot_progress.size():
 				progress = slot_progress[index]
-			var card := {}
-			if not progress.is_empty():
-				card = slot_card_data(progress)
-			details.present(bool(paint.save_slots[index]), index == paint.save_slot_selected, card, progress)
+			if not paint.save_slots[index]:
+				progress = {}
+			elif progress.is_empty():
+				push_error("Prime slot %d is occupied but has no save record." % index)
+			details.set_appearance(index == _selected)
+			details.present(progress)
+			_slot_names[index].present(index == _selected)
 	if details_visible:
 		var selected: int = int(paint.save_slot_selected)
 		if selected != _last_selected:
@@ -155,6 +157,9 @@ func present(paint: Dictionary) -> void:
 	$Window.set_footer_visible(WindowTransition.FooterSlot.LEFT, details_visible)
 	$Window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, details_visible)
 	$Window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, saving and details_visible and paint.save_slots[paint.save_slot_selected])
+	for slot: WindowTransition.FooterSlot in [WindowTransition.FooterSlot.LEFT,
+			WindowTransition.FooterSlot.RIGHT, WindowTransition.FooterSlot.MIDDLE]:
+		$Window.set_footer_interactive(slot, interactive)
 
 
 func _release_portraits() -> void:

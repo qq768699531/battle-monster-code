@@ -55,7 +55,14 @@ var _pressed_key := 0
 
 
 func _ready() -> void:
+	set_notify_transform(true)
+	_sync_layer()
 	_wire_controls()
+
+
+func _sync_layer() -> void:
+	$InteractionLayer.visible = is_visible_in_tree()
+	$InteractionLayer.transform = get_global_transform()
 
 
 ## 页面在 `_ready` 里把额外按钮的容器交给本组件；之后再重建一次按钮表。
@@ -67,7 +74,7 @@ func set_extra_buttons(node: Node) -> void:
 
 
 func _control_hosts() -> Array[Node]:
-	var hosts: Array[Node] = [self]
+	var hosts: Array[Node] = [$InteractionLayer]
 	if _extras != null and is_instance_valid(_extras):
 		hosts.append(_extras)
 	return hosts
@@ -86,7 +93,7 @@ func _apply_filters(enabled: bool) -> void:
 
 
 func _is_pad_arrow(control: Control) -> bool:
-	return control != $Pad and DIRECTIONS.has(int(control.get("key")))
+	return control != $InteractionLayer/Pad and DIRECTIONS.has(int(control.get("key")))
 
 
 func _wire_controls() -> void:
@@ -125,10 +132,11 @@ static func draws_window_keys(style: int) -> bool:
 
 
 func key_rects(include_pad := false) -> Dictionary:
-	var result := {TouchCode.Key.OK: Rect2i($Confirm.get_rect()),
-		TouchCode.Key.BACK: Rect2i($Clear.get_rect())}
+	var result := {TouchCode.Key.OK: Rect2i($InteractionLayer/Confirm.get_rect()),
+		TouchCode.Key.BACK: Rect2i($InteractionLayer/Clear.get_rect())}
 	if include_pad:
-		for arrow: Control in [$Up, $Down, $Left, $Right]:
+		for arrow: Control in [$InteractionLayer/Up, $InteractionLayer/Down,
+				$InteractionLayer/Left, $InteractionLayer/Right]:
 			result[arrow.key] = Rect2i(arrow.get_rect())
 	return result
 
@@ -146,6 +154,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_VISIBILITY_CHANGED, NOTIFICATION_TRANSFORM_CHANGED] and is_node_ready():
+		_sync_layer()
 	# 只在整窗失焦时清指针：页面收起只是 `visible = false`，抬起事件仍会经 `_input`
 	# 进来；若这时替用户「松开」，按住 MENU／CLR 的按钮会在手指没抬时弹回。
 	# 万一真的漏了抬起，`_on_control_input` 的下一次按下会自愈。
@@ -171,7 +181,8 @@ func _release_pointer(point := Vector2(-1.0, -1.0)) -> void:
 	if DIRECTIONS.has(key):
 		key_released.emit(key)
 		return
-	if control != null and is_instance_valid(control) and control.get_global_rect().has_point(point):
+	if control != null and is_instance_valid(control) and Rect2(Vector2.ZERO, control.size).has_point(
+			control.get_global_transform_with_canvas().affine_inverse() * point):
 		# 先让「抬起后」的面板画出去，再执行事件：否则事件里做的快照（遇敌转场、窗口底图）
 		# 会拍到按钮还按着的上一帧。
 		_emit_after_frame(key)
@@ -191,8 +202,8 @@ func _emit_after_frame(key: int) -> void:
 func key_at(control: Control, local_point: Vector2) -> int:
 	if not Rect2(Vector2.ZERO, control.size).has_point(local_point):
 		return 0
-	if control == $Pad:
-		var pad := $Pad as Control
+	if control == $InteractionLayer/Pad:
+		var pad := $InteractionLayer/Pad as Control
 		var offset: Vector2 = local_point - pad.size * 0.5
 		if absf(offset.x) < absf(offset.y):
 			if offset.y < 0:
@@ -248,7 +259,7 @@ func _on_control_input(event: InputEvent, control: Control) -> void:
 ##   栈里始终留着一个方向，「跑着换向不掉回走、抬起手指才停」这条行为才成立。
 ## 点按钮不吃这一套：只更新按下态，等正确的抬起才报（见 `_release_pointer`）。
 func _hold(control: Control, key: int) -> void:
-	var arrow := control == $Pad or DIRECTIONS.has(_pressed_key)
+	var arrow := control == $InteractionLayer/Pad or DIRECTIONS.has(_pressed_key)
 	if not arrow:
 		if control == _pressed_control and key == _pressed_key:
 			return
@@ -305,10 +316,10 @@ func present(style: int, pressed_key: int) -> void:
 
 func _rebuild() -> void:
 	_buttons.clear()
-	$Pad.visible = _style & Mask.PAD != 0
+	$InteractionLayer/Pad.visible = _style & Mask.PAD != 0
 	for host: Node in _control_hosts():
 		for button in host.get_children():
-			if button == $Pad:
+			if button == $InteractionLayer/Pad:
 				continue
 			button.visible = _style & button.style_mask != 0
 			if not button.visible:

@@ -8,6 +8,8 @@ const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/mons
 
 signal title_requested
 signal shared_page_requested(page: int)
+signal shared_page_touch_pressed(key: int)
+signal shared_page_touch_released(key: int)
 signal music_requested(resource_id: int)
 signal effect_requested(resource_id: int)
 signal exclusive_effect_requested(resource_id: int)
@@ -1227,13 +1229,14 @@ func _apply_camera_focus(effect: Dictionary) -> void:
 func _apply_camera_transform() -> void:
 	# TileMap 与 shader 物件共用整数像素原点，避免小数位移使接边落在不同像素上。
 	# 只对最终绘制位移取整（含震屏），保留镜头中心的精度用于跟随收敛与事件到位判定。
-	var offset := (Vector2(200, 120) - _camera.center + _shake +
+	var view_size := ViewLayout.logical_size()
+	var offset := (view_size * 0.5 - _camera.center + _shake +
 		_story_camera_offset()).round()
 	_world_viewport.canvas_transform = Transform2D(0.0, offset)
 	# 特效层在 World 里夹在 MapView 与 Actors 之间，要自己抵消镜头偏移才始终盖满视口
 	# （原生 `Map_eftDRAW` 填的就是整个屏幕矩形）。
 	_map_effect.position = -offset
-	_actors.set_visible_world_rect(Rect2(-offset, Vector2(400, 240)))
+	_actors.set_visible_world_rect(Rect2(-offset, view_size))
 
 
 func _valid_actor_camera_mode(effect: Dictionary) -> bool:
@@ -3760,6 +3763,7 @@ func _open_menu() -> void:
 		menu_view.progress_changed.connect(_menu_progress_changed)
 		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
 		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
+		menu_view.touch_key_released.connect(_menu_touch_key_released)
 		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 	menu_view.option_save_blocked = save_blocked()
 	var quest_count := 0
@@ -3791,6 +3795,11 @@ func _menu_shared_page_requested(page: int) -> void:
 
 func _menu_touch_key_pressed(key: int) -> void:
 	_touch_key = key
+	shared_page_touch_pressed.emit(key)
+
+
+func _menu_touch_key_released(key: int) -> void:
+	shared_page_touch_released.emit(key)
 
 
 ## 第 7 组 16 的页面：原生 `Ball_stdUse` 扣道具后 `SetNext(CHARACTER_SELECT_17)`，
