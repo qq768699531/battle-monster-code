@@ -2,12 +2,13 @@ extends CanvasLayer
 ## 原生消息提示栈（`Game_infoInit` / `Game_infoDraw`，见 `wiki\ui\message-stack.md`）。
 ##
 ## 8 槽环形缓冲：新消息入栈时旧消息上移一行，每条消息的场景播放器负责移动和生命周期，
-## 生命周期结束信号清槽；新消息不会重置已有消息的生命周期。
+## 生命周期结束信号清槽；新消息不会重置已有消息的生命周期。入场起点受视口底边限制，
+## 图标、正文和底板作为完整消息一起上移，不通过裁切边界逐步露出。
 ##
 ## 提示位置由宿主配置；
 ## 底板 `FillRECT(x - 2, y - 2, 字宽 + 图标缩进 + 4, 14)` 用黑；
 ## 图标 `fbmDrawSPRITE(x + 10, y + 5)`（fbm 帧的 offset 就是半宽半高 ⇒ 以该点为中心），帧号走
-## `ItemRes.item_ui_resource` 即 `common/ui_item`；正文每帧 `JC_fntSetRGB(0, 0xFFFFFF)` 固定白，
+## `ItemRes.item_ui_resource` 即 `common/ui_item`；正文默认白色，
 ## 行内 `#C<十六进制>` 换色由 `text_segments()` 处理（`JC_fntDrawText:265-274`），
 ## 记录正文开头的 `#P<3 位十六进制>` 调色板定义也走同一处（`JC_fntSetPALETTE@0x20CC0`）。
 ## 翻译资源里的换色改写成内联 `[color=#RRGGBB]…[/color]` 标记（`script\export_text_colors.py`
@@ -16,7 +17,7 @@ extends CanvasLayer
 const EntryScene = preload("res://engine/ui/message_stack/message_stack_entry.tscn")
 const Entry = preload("res://engine/ui/message_stack/message_stack_entry.gd")
 const SLOT_COUNT := 8
-## 新消息的起始 y 偏移与每次 push 的整列步长。
+## 新消息起始 y 偏移的上限与每次 push 的整列步长。
 const NEW_OFFSET := 15
 const SHIFT_STEP := 15
 ## 野外等未指定位置的宿主使用场景默认值。
@@ -204,18 +205,14 @@ static func _catalog_node() -> Node:
 	return tree.root.get_node_or_null("AssetCatalog")
 ## 有图标时文字右移的宽度（`Game_infoDraw:75` 的 `(~icon >> 31) & 0x15`：有图标 21、没有 0）。
 const ICON_INDENT := 21
-## 图标锚点相对 (x, y)（`JC_fbmDrawSPRITE(slot_x + 10, slot_y + 5, …)`，`0x416D0:85`）。
-const BOX_HEIGHT := 14
-
-## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处；消息栈只按段绘制。
+## 正文控制码（`#C`／`#P`／`[color=…]`）的唯一解析处；消息条目按段绑定原生文本节点。
 const TextMarkup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 var _slots: Array[Dictionary] = []
 var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
 var _icons: Dictionary = {}
-@onready var _clip: Control = $Clip
-@onready var _entries_layer: Control = $Clip/Entries
+@onready var _entries_layer: Control = $Entries
 
 
 func _init() -> void:
@@ -255,8 +252,6 @@ func _exit_tree() -> void:
 
 
 func _apply_position() -> void:
-	_clip.anchor_bottom = 0.0
-	_clip.offset_bottom = message_position.y + BOX_HEIGHT - 2.0
 	_entries_layer.position = message_position
 
 
@@ -271,7 +266,6 @@ func push(icon_frame: int, text: String) -> void:
 	var slot: Dictionary = _slots[_head]
 	slot.target_y = 0
 	slot.occupied = true
-	_entries[_head].position = Vector2(0, NEW_OFFSET)
 	slot.icon = icon_frame
 	slot.text = text
 	_serial += 1
@@ -280,6 +274,9 @@ func push(icon_frame: int, text: String) -> void:
 	if icon_frame >= 0:
 		icon = _icon_texture(icon_frame)
 	_entries[_head].present(text, icon, icon_frame >= 0)
+	var available := get_viewport().get_visible_rect().end.y - message_position.y \
+		- _entries[_head].bottom_extent()
+	_entries[_head].position = Vector2(0, clampf(floorf(available), 0.0, float(NEW_OFFSET)))
 	_entries[_head].move_to(0.0)
 	_head = (_head + 1) % SLOT_COUNT
 
