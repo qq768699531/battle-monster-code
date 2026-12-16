@@ -79,6 +79,9 @@ func _network_regions(paint: Dictionary) -> Array[Dictionary]:
 				paint.get("window_state", UI.WINDOW_PHASE.HIDDEN) in UI.BODY_PHASES:
 			return [UI._region(TouchCode.Key.OK, _request.okay_rect())]
 		return []
+	if paint.get("network_slot_page", false) and not paint.get("network_menu_open", false) and \
+			not paint.get("network_detail", false):
+		return []
 	var layout_paint := paint.duplicate()
 	var button_rects: Array[Rect2i] = []
 	button_rects.assign(_network.button_rects())

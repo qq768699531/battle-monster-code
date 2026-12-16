@@ -43,9 +43,11 @@ func test_help_navigation_buttons() -> void:
 	add_child_autofree(menu)
 	assert_true(menu.configure(AssetCatalog))
 	menu.open(2)
-	await get_tree().create_timer(0.25).timeout
+	menu.get_node("List").advance_transition(1.0)
 	menu.handle_key("Enter")
-	await get_tree().create_timer(0.5).timeout
+	menu.get_node("List").advance_transition(1.0)
+	menu.get_node("Method").window.advance_transition(1.0)
+	await wait_process_frames(2)
 	assert_eq(menu.page, menu.Page.METHOD)
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -62,7 +64,7 @@ func test_help_navigation_buttons() -> void:
 		event.position = Vector2(289, 215)
 		event.global_position = event.position
 		get_tree().root.push_input(event, true)
-	await get_tree().create_timer(0.5).timeout
+	menu.get_node("Method").window.advance_transition(1.0)
 	assert_eq(menu.page, menu.Page.CLEAR, "点击 BACK 返回战斗菜单")
 
 
@@ -79,10 +81,12 @@ func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
 	battle.actor = 3
 	view.phase = "command"
 	view.press("Escape")
-	await get_tree().create_timer(0.25).timeout
+	menu.get_node("List").advance_transition(1.0)
 	view.press("ArrowDown")
 	view.press("Enter")
-	await get_tree().create_timer(0.5).timeout
+	menu.get_node("List").advance_transition(1.0)
+	menu.get_node("Settings").window.advance_transition(1.0)
+	await wait_process_frames(2)
 	assert_eq(menu.page, menu.Page.SETUP)
 
 	_tap(Vector2(50, 222))
@@ -99,14 +103,16 @@ func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
 	_tap(Vector2(375, 130))
 	await get_tree().process_frame
 	assert_true(menu.back_requested, "外侧 CLR 可返回")
-	await get_tree().create_timer(0.5).timeout
+	settings_view.window.advance_transition(1.0)
+	menu.get_node("List").advance_transition(1.0)
 	assert_eq(menu.page, menu.Page.CLEAR)
 	view.press("Enter")
-	await get_tree().create_timer(0.5).timeout
+	menu.get_node("List").advance_transition(1.0)
+	settings_view.window.advance_transition(1.0)
 	assert_eq(menu.page, menu.Page.SETUP)
 	menu.back_requested = false
 	var back: Control = settings_view.get_node("Window/Bounds/FooterRight")
 	_tap(back.get_global_rect().get_center())
 	assert_true(menu.back_requested, "窗口内 BACK 可返回")
-	await get_tree().create_timer(0.5).timeout
+	settings_view.window.advance_transition(1.0)
 	assert_eq(menu.page, menu.Page.CLEAR)

@@ -214,8 +214,8 @@ var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
 var _icons: Dictionary = {}
-@onready var _clip: Control = $Clip
-@onready var _entries_layer: Control = $Clip/Entries
+@onready var _clip: Control = $MessageLayer/Clip
+@onready var _entries_layer: Control = $MessageLayer/Clip/Entries
 
 
 func _init() -> void:
@@ -225,6 +225,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	_sync_layer_visibility()
 	for _index in SLOT_COUNT:
 		var entry: Entry = EntryScene.instantiate()
 		_entries_layer.add_child(entry)
@@ -235,6 +236,10 @@ func _ready() -> void:
 	for item: Array in deferred:
 		push(int(item[0]), str(item[1]))
 	_apply_position()
+
+
+func _sync_layer_visibility() -> void:
+	$MessageLayer.visible = is_visible_in_tree()
 
 
 func _enter_tree() -> void:

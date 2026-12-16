@@ -198,7 +198,13 @@ var _defeat_after_close := ""
 var _sys_ready := false
 
 
+func _sync_touch_extras_layer() -> void:
+	$TouchExtrasLayer.visible = is_visible_in_tree()
+	$TouchExtrasLayer.transform = get_global_transform()
+
+
 func _ready() -> void:
+	_sync_touch_extras_layer()
 	_action.stepped.connect(_action_stepped)
 	_action.finished.connect(_action_finished)
 	_action.return_revival_due.connect(_return_revival_due)
@@ -207,7 +213,7 @@ func _ready() -> void:
 	_action.effect_requested.connect(effect_requested.emit)
 	_action.capture_stage.connect(_show_capture_stage)
 	$TouchControls.key_pressed.connect(_touch_command)
-	$TouchControls.set_extra_buttons($TouchExtras)
+	$TouchControls.set_extra_buttons($TouchExtrasLayer/TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
 	$Flee.confirmed.connect(_flee_confirmed)
 	$Flee.transition_finished.connect(_flee_transition_finished)
@@ -1821,4 +1827,4 @@ func _refresh_display() -> void:
 		# 原生 `EFC_mainTouchDRAW:138-162`：自动战斗开着时 AUTO 键按 `GRP_MODE_BRIGHT` 画，亮度
 		# 取样成 64／0／64／128，即在 0 与 128 之间来回。那四档是按帧号取样的量化痕迹，按钮自己
 		# 逐帧算这圈呼吸（`touch_button._apply_pulse`，0.4 秒一轮），这里只切状态。
-		$TouchExtras/Auto.set_bright(auto_mode)
+		$TouchExtrasLayer/TouchExtras/Auto.set_bright(auto_mode)

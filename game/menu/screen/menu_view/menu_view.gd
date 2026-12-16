@@ -15,6 +15,7 @@ signal progress_changed(progress: Dictionary)
 signal item_applied(result: Dictionary)
 signal network_purchase_completed
 signal touch_key_pressed(key: int)
+signal touch_key_released(key: int)
 ## 第 7 组 16「专家的印章」：道具已扣，宿主须关菜单、开原生 `CHARACTER_SELECT_17` 流派页。
 signal mastery_change_requested
 
@@ -347,6 +348,10 @@ func _on_touch_key_pressed(key: int) -> void:
 	touch_key_pressed.emit(key)
 	press({-1: "ArrowUp", -2: "ArrowDown", -3: "ArrowLeft",
 		-4: "ArrowRight", -5: "Enter", -16: "Escape"}[key])
+
+
+func _on_touch_key_released(key: int) -> void:
+	touch_key_released.emit(key)
 
 
 func set_touch_key(key: int) -> void:
@@ -764,7 +769,7 @@ func _render_content() -> void:
 	var option_modal := selected_tab == MenuModel.Tab.OPTIONS and (help_open or settings_open)
 	# 环境设定是从菜单开出的 Prime 页（`main._open_field_page`）：原生 style 35 把半透明方向盘
 	# 与 OK／CLR 留在 228×208 窗口外的两侧（`EFC_mainTouchDRAW`），所以只收菜单 chrome、
-	# 不收触控面板；命中判据在 Prime 侧（`settings_view.live_regions`），面板本身交出输入。
+	# 不收触控面板；面板自身接收输入，事件转交给 Prime 页面。
 	var option_settings := selected_tab == MenuModel.Tab.OPTIONS and settings_open
 	var status_modal := selected_tab == MenuModel.Tab.STATUS and (status_allocation_open or status_confirmation_open)
 	var party_modal := selected_tab == MenuModel.Tab.PARTY and (party_equip_open or party_details_open)
@@ -785,9 +790,11 @@ func _render_content() -> void:
 		button.present(_tab_icons, _tab_label_frames, index == selected_tab, _tab_focused(index))
 	set_touch_key($TouchControls.held_key)
 	$TouchControls.visible = not option_modal or option_settings
-	$TouchControls.set_interactive(not option_settings)
-	# Prime 页（帮助／环境设定）由 `main._open_field_page` 打开，点击归 Prime 侧的命中区按钮；
-	# 菜单这一层不再收触控（原生此时只有 Prime 画布判点，见 `EFC_mainTouch`）。
+	$TouchControls.set_interactive(true)
+	$TouchControls.process_mode = Node.PROCESS_MODE_INHERIT
+	if option_settings:
+		$TouchControls.process_mode = Node.PROCESS_MODE_PAUSABLE
+	# Prime 页（帮助／环境设定）由 `main._open_field_page` 打开，菜单正文不再收触控。
 	if option_modal:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:

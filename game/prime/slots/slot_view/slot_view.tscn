@@ -1,10 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/prime/slots/slot_view/slot_view.gd" id="1"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 
 [ext_resource type="PackedScene" path="res://game/prime/slots/slot_card/slot_card.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://game/prime/slots/slot_names/slot_names.tscn" id="4"]
 
 [node name="Slots" type="Node2D"]
 script = ExtResource("1")
@@ -19,10 +20,25 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Card0" parent="Content" instance=ExtResource("3")]
+[node name="Slot0" type="Node2D" parent="Content"]
 position = Vector2(95, 37)
+
+[node name="Card" parent="Content/Slot0" instance=ExtResource("3")]
 mouse_filter = 2
 
-[node name="Card1" parent="Content" instance=ExtResource("3")]
+[node name="Names" parent="Content/Slot0" instance=ExtResource("4")]
+
+[node name="Slot1" type="Node2D" parent="Content"]
 position = Vector2(95, 124)
+
+[node name="Card" parent="Content/Slot1" instance=ExtResource("3")]
 mouse_filter = 2
+
+[node name="Names" parent="Content/Slot1" instance=ExtResource("4")]
+
+[connection signal="footer_pressed" from="Window" to="." method="_on_footer_pressed"]
+[connection signal="footer_released" from="Window" to="." method="_on_card_released"]
+[connection signal="activated" from="Content/Slot0/Card" to="." method="_on_card_activated" binds=[0]]
+[connection signal="released" from="Content/Slot0/Card" to="." method="_on_card_released"]
+[connection signal="activated" from="Content/Slot1/Card" to="." method="_on_card_activated" binds=[1]]
+[connection signal="released" from="Content/Slot1/Card" to="." method="_on_card_released"]

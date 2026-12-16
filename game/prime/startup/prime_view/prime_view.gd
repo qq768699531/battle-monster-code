@@ -113,6 +113,10 @@ func _on_region_activated(key: int, repeats: int) -> void:
 	region_pressed.emit(key, repeats)
 
 
+func _on_slot_released() -> void:
+	region_released.emit()
+
+
 func _on_help_navigation(key: String) -> void:
 	var touch_key: int
 	match key:

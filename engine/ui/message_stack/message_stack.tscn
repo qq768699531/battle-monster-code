@@ -15,7 +15,10 @@ mouse_filter = 2
 script = ExtResource("stack")
 message_position = Vector2(90, 220)
 
-[node name="Clip" type="Control" parent="."]
+[node name="MessageLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Clip" type="Control" parent="MessageLayer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,6 +28,8 @@ grow_vertical = 2
 mouse_filter = 2
 clip_contents = true
 
-[node name="Entries" type="Control" parent="Clip"]
+[node name="Entries" type="Control" parent="MessageLayer/Clip"]
 layout_mode = 0
 mouse_filter = 2
+
+[connection signal="visibility_changed" from="." to="." method="_sync_layer_visibility"]

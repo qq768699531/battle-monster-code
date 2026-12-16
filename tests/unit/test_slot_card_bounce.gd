@@ -1,24 +1,22 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 存档槽选中弹跳是卡片场景里的时间轴（`bounce`），脚本只负责「现在播」。
+## 存档槽选中弹跳由卡片时间轴驱动，页面只负责「现在播」。
 ## 这条用例守住三件事：没有跑回脚本计时、位移落在 `Bounce` 包装节点上、末帧回原位。
-## 另守一格：卡片画的主角流派图标取自 `card.mastery`（原生 `Prime_Game_DrawData` 的
+## 另守一格：卡片画的主角流派图标取自存档数据（原生 `Prime_Game_DrawData` 的
 ## `Menu_battleDrawIcon0(…, preferred_mastery_index, …)`），不是另存的旧键。
 
 const CardScene = preload("res://game/prime/slots/slot_card/slot_card.tscn")
 const SlotScene = preload("res://game/prime/slots/slot_view/slot_view.tscn")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 
 
 func test_card_owns_the_bounce_timeline() -> void:
 	var card: Node = CardScene.instantiate()
-	var player: AnimationPlayer = card.get_node_or_null("AnimationPlayer")
-	assert_not_null(player, "卡片自带 AnimationPlayer")
+	var player: AnimationPlayer = card.get_node("AnimationPlayer")
 	assert_true(player.has_animation(&"bounce"), "时间轴名字是 bounce")
-	assert_true(card.get_node_or_null("Bounce") is Node2D, "位移有独立的包装节点")
-	var empty: Node = card.get_node_or_null("Bounce/Empty")
-	assert_not_null(empty, "卡片内容挂在 Bounce 下")
+	assert_true(card.get_node("Bounce") is Node2D, "位移有独立的包装节点")
 	card.free()
 
 
@@ -37,40 +35,53 @@ func test_bounce_keys_hop_and_return_to_rest() -> void:
 
 
 func test_present_draws_the_saved_mastery_icon() -> void:
-	var card: Node = CardScene.instantiate()
-	add_child_autofree(card)
-	var progress := {"parameter": {"preferredMastery": 4}, "monsters": [], "partyOrder": []}
-	card.present(true, true, {"heading": "测试", "level": 7, "mastery": 4}, progress)
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var card: Node = page._slot_details[0]
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.parameter.preferredMastery = 4
+	card.set_appearance(true)
+	card.present(progress)
 	var mastery_icon: TextureRect = card.get_node("Bounce/Occupied/Trait")
 	assert_true(mastery_icon.visible, "有流派下标时画图标")
 	assert_eq(mastery_icon.texture.region.position.x, 4 * mastery_icon.texture.region.size.x,
 		"图标条按下标横向取帧（六枚 13×13 的 ui_battle/frame-000）")
-	card.present(true, true, {"heading": "测试", "level": 7, "mastery": -1}, progress)
+	progress.parameter.erase("preferredMastery")
+	progress.parameter.erase("trait")
+	card.set_appearance(true)
+	card.present(progress)
 	assert_false(mastery_icon.visible, "流派键缺失时不画图标")
 
 
 func test_slot_portrait_uses_saved_evolution_and_selection() -> void:
-	var card: Node = CardScene.instantiate()
-	add_child_autofree(card)
-	assert_true(card.configure(AssetCatalog, 0))
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var card: Node = page._slot_details[0]
 	var monster := {"species": 13, "level": 5, "nativeArguments": [13, 5, 1, -1, 0]}
-	var progress := {"monsters": [monster], "partyOrder": [0]}
-	var details := {"heading": "测试", "level": 7, "mastery": -1}
-	card.present(true, true, details, progress)
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.monsters = [monster]
+	progress.partyOrder = [0]
+	card.set_appearance(true)
+	card.present(progress)
 	var portrait: Control = card._portraits[0]
 	assert_eq(portrait.animation._identity, "mon2/m_b_013_2")
 	assert_true(portrait.animation._running)
-	card.present(true, false, details, progress)
+	card.set_appearance(false)
+	card.present(progress)
 	assert_false(portrait.animation._running)
 	assert_true(portrait.animation._grayscale)
 	monster.nativeArguments[2] = 0
-	card.present(true, true, details, progress)
+	card.set_appearance(true)
+	card.present(progress)
 	assert_eq(portrait.animation._identity, "mon2/m_b_013_1")
 	assert_false(portrait.animation._grayscale)
 	monster.species = 49
 	monster.nativeArguments = [49, 5, 1, -1, 0]
-	card.present(true, true, details, progress)
-	assert_eq(portrait.animation._identity, "mon2/m_b_049_1", "缺少进化资源时沿用原生基础形态")
+	card.set_appearance(true)
+	card.present(progress)
+	assert_eq(portrait.animation._identity, "mon2/m_b_049_2", "已登记的觉醒形态应使用觉醒动作")
 
 
 func test_slot_window_owns_title_and_footers() -> void:
@@ -90,6 +101,41 @@ func test_slot_window_owns_title_and_footers() -> void:
 	assert_eq(page.geometry().footers, [page.footer_rect(TouchCode.Key.OK), page.footer_rect(TouchCode.Key.BACK)])
 
 
+func test_slot_instances_keep_data_and_selection_independent() -> void:
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var first: Dictionary = Story.initial_progress(0, 2)
+	var second: Dictionary = Story.initial_progress(1, 2)
+	first.parameter.preferredMastery = 1
+	second.parameter.preferredMastery = 4
+	var progress: Array[Dictionary] = [first, second]
+	page.slot_progress = progress
+	var paint := {
+		"scene": C.SAVE_SELECT, "window_state": 4,
+		"slot_positions": [Vector2(95, 37), Vector2(95, 124)],
+		"save_slots": [true, true], "save_slot_selected": 0,
+	}
+	page.present(paint)
+	var first_card: Node2D = page._slot_details[0]
+	var second_card: Node2D = page._slot_details[1]
+	var first_icon: TextureRect = first_card.get_node("Bounce/Occupied/Trait")
+	var second_icon: TextureRect = second_card.get_node("Bounce/Occupied/Trait")
+	assert_eq(first_icon.texture.region.position.x, 13.0)
+	assert_eq(second_icon.texture.region.position.x, 52.0)
+	assert_false(first_card.material.get_shader_parameter("grayscale"))
+	assert_true(second_card.material.get_shader_parameter("grayscale"))
+	paint.save_slots = [false, true]
+	paint.save_slot_selected = 1
+	page.present(paint)
+	assert_true(first_card.get_node("Bounce/Empty").visible)
+	assert_false(first_card.get_node("Bounce/Occupied").visible)
+	assert_true(second_card.get_node("Bounce/Occupied").visible)
+	assert_eq(second_icon.texture.region.position.x, 52.0, "改变另一槽不能污染数据")
+	assert_true(first_card.material.get_shader_parameter("grayscale"))
+	assert_false(second_card.material.get_shader_parameter("grayscale"))
+
+
 func test_slot_labels_follow_their_cards_bounce() -> void:
 	var page: Node2D = SlotScene.instantiate()
 	add_child_autofree(page)
@@ -103,9 +149,8 @@ func test_slot_labels_follow_their_cards_bounce() -> void:
 		paint.save_slot_selected = index
 		page.present(paint)
 		var card: Node2D = page._slot_details[index]
-		var other: Node2D = page._slot_details[1 - index]
-		var names: Node2D = card.get_node("Bounce/Names")
-		var other_names: Node2D = other.get_node("Bounce/Names")
+		var names: Node2D = page._slot_names[index]
+		var other_names: Node2D = page._slot_names[1 - index]
 		var panel: Control = card.get_node("Bounce/Panel")
 		var player: AnimationPlayer = card.get_node("AnimationPlayer")
 		player.seek(0.15, true)

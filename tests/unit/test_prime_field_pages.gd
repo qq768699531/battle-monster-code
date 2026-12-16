@@ -3,10 +3,22 @@ extends "res://tests/unit/gut_case.gd"
 const Entry = preload("res://game/prime/entry/entry.gd")
 const MainScene = preload("res://main.tscn")
 const MenuView = preload("res://game/menu/screen/menu_view/menu_view.gd")
+const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
+const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
 const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+
+
+class FieldSlot extends RefCounted:
+	var progress: Dictionary
+
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
 class FieldPageEntry extends Entry:
@@ -50,6 +62,9 @@ class NetworkRequestEntry extends FieldPageEntry:
 
 
 class FieldHost extends Node2D:
+	signal shared_page_touch_pressed(key: int)
+	signal shared_page_touch_released(key: int)
+
 	var menu_open := true
 	var menu_view: Control
 	var focused := true
@@ -120,6 +135,10 @@ func _entry() -> Node2D:
 	field.menu_view = MenuView.new()
 	autofree(field.menu_view)
 	field.menu_view.shared_page_requested.connect(entry._open_field_page)
+	field.shared_page_touch_pressed.connect(entry._on_field_page_touch_pressed)
+	field.shared_page_touch_released.connect(entry._on_field_page_touch_released)
+	field.menu_view.touch_key_pressed.connect(field.shared_page_touch_pressed.emit)
+	field.menu_view.touch_key_released.connect(field.shared_page_touch_released.emit)
 	entry._field = field
 	assert_true(entry._prime_view_configured)
 	return entry
@@ -419,8 +438,8 @@ func test_field_option_settings_remains_visible_and_returns_to_menu() -> void:
 	entry._runtime.window_state = 4
 	entry._present_state(entry._runtime._paint(0.0))
 	_advance_page(entry, 0.15)
-	assert_false(entry._prime_view.regions.is_empty(), "设置页保留触控命中区")
-	entry._runtime.key_repeat(TouchCode.Pad.DOWN, 1)
+	assert_true(entry._prime_view.regions.is_empty(), "设置页不复制触控面板命中区")
+	entry._field.menu_view.touch_key_pressed.emit(TouchCode.Pad.DOWN)
 	entry._runtime.tick(0.0)
 	assert_eq(entry._runtime.settings_selected, 1, "设置页可移动选中行")
 	_close_page(entry)
@@ -970,6 +989,119 @@ func _click(point: Vector2) -> void:
 		event.position = point
 		event.global_position = point
 		get_tree().root.push_input(event, true)
+
+
+func test_save_slot_mouse_hit() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.SAVE_SELECT
+	entry._runtime.window_state = 4
+	entry._runtime.save_slot_selected = 0
+	entry._present_state(entry._runtime._paint(0.0))
+	await wait_process_frames(2)
+	var card: Control = entry._prime_view._slots._slot_details[1].get_node("Hit")
+	_click(card.get_global_rect().get_center())
+	entry._runtime.tick(0.0)
+	assert_eq(entry._runtime.save_slot_selected, 1, "鼠标点击可选中显示的存档槽")
+	entry._present_state(entry._runtime._paint(0.0))
+	_click(card.get_global_rect().get_center())
+	var result: Dictionary = entry._runtime.tick(0.0)
+	assert_true(result.effects.any(func(effect: Dictionary) -> bool:
+		return effect.get("kind") == "save-slot-selected" and effect.get("slot") == 1),
+		"再次点击已选存档槽触发确认")
+
+
+func test_settings_footer_uses_its_visible_controls() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.SETTINGS
+	entry._runtime.window_state = 4
+	var pressed: Array[int] = []
+	var repeats: Array[int] = []
+	var released: Array[bool] = []
+	entry._prime_view.region_pressed.connect(func(key: int, count: int) -> void:
+		pressed.append(key)
+		repeats.append(count))
+	entry._prime_view.region_released.connect(func() -> void: released.append(true))
+	entry._present_state(entry._runtime._paint(0.0))
+	await wait_process_frames(2)
+	var settings: Control = entry._prime_view.get_node("Settings")
+	assert_true(settings.configure(AssetCatalog))
+	for item: Array in [["Window/Bounds/FooterLeft", TouchCode.Key.OK],
+			["Window/Bounds/FooterRight", TouchCode.Key.BACK]]:
+		var footer: Control = settings.get_node(item[0])
+		_click(footer.get_global_rect().get_center())
+		assert_eq(pressed.size(), 1, "重复配置不得重复连接")
+		assert_eq(pressed.pop_back(), item[1], "点击可见页脚应发出对应动作")
+		assert_eq(repeats.pop_back(), 1)
+		assert_eq(released.size(), 1)
+		released.clear()
+	for item: Array in [["Window/Content/BodyClip/Rows/Row0/Decrease", TouchCode.Pad.LEFT, 1],
+			["Window/Content/BodyClip/Rows/Row0/Increase", TouchCode.Pad.RIGHT, 1],
+			["Window/Content/BodyClip/Rows/Row4/Select", TouchCode.Pad.DOWN, 4]]:
+		var row_hit: Control = settings.get_node(item[0])
+		_click(row_hit.get_global_rect().get_center())
+		assert_eq(pressed.size(), 1, "重复配置不得重复连接")
+		assert_eq(pressed.pop_back(), item[1], "点击可见设置行应发出对应动作")
+		assert_eq(repeats.pop_back(), item[2])
+		assert_eq(released.size(), 1)
+		released.clear()
+	for index in range(5):
+		entry._runtime.settings_selected = index
+		entry._present_state(entry._runtime._paint(0.0))
+		await wait_process_frames(1)
+		var increase: Control = settings.get_node("Window/Content/BodyClip/Rows/Row%d/Increase" % index)
+		_click(increase.get_global_rect().get_center())
+		assert_eq(pressed, [TouchCode.Pad.RIGHT], "每个枚举行均处理自己的增加事件")
+		assert_eq(repeats, [1])
+		assert_eq(released.size(), 1)
+		pressed.clear()
+		repeats.clear()
+		released.clear()
+
+
+func test_field_settings_panel_uses_its_own_controls() -> void:
+	var entry := _entry()
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var slot := FieldSlot.new()
+	slot.progress = Story.initial_progress(0, 2)
+	Story.place_hero(slot.progress, 41, Vector2i(3, 2))
+	slot.progress.eventId = 65535
+	var field: Node2D = FieldScene.instantiate()
+	entry.add_child(field)
+	entry._field = field
+	assert_true(field.start_slot(slot, 0, resources, AssetCatalog))
+	field.shared_page_requested.connect(entry._open_field_page)
+	field.shared_page_touch_pressed.connect(entry._on_field_page_touch_pressed)
+	field.shared_page_touch_released.connect(entry._on_field_page_touch_released)
+	field._open_menu()
+	var menu: Control = field.menu_view
+	menu.select_tab(MenuModel.Tab.OPTIONS)
+	menu._activate_option(1)
+	var panel: Node2D = menu.get_node("TouchControls")
+	var pressed: Array[int] = []
+	panel.key_pressed.connect(func(key: int) -> void: pressed.append(key))
+	assert_true(menu.settings_open, "从选项页打开环境设定")
+	_advance_page(entry, 0.15)
+	await wait_process_frames(2)
+	var down: Control = panel.get_node("InteractionLayer/Down")
+	_click(down.get_global_rect().get_center())
+	entry._runtime.tick(0.0)
+	assert_eq(pressed, [TouchCode.Pad.DOWN], "方向盘只发送一次")
+	assert_eq(entry._runtime.settings_selected, 1, "方向盘可通过原生控件切换设置项")
+	var before: int = entry._runtime.settings.sound_mode
+	_click((panel.get_node("InteractionLayer/Confirm") as Control).get_global_rect().get_center())
+	await wait_process_frames(3)
+	entry._runtime.tick(0.0)
+	assert_eq(pressed, [TouchCode.Pad.DOWN, TouchCode.Key.OK], "OK 只发送一次")
+	assert_ne(int(entry._runtime.settings.sound_mode), before, "OK 修改当前设置")
+	_click((panel.get_node("InteractionLayer/Clear") as Control).get_global_rect().get_center())
+	await wait_process_frames(3)
+	entry._runtime.tick(0.0)
+	assert_eq(pressed, [TouchCode.Pad.DOWN, TouchCode.Key.OK, TouchCode.Key.BACK], "CLR 只发送一次")
+	assert_lt(entry._runtime.window_state, 0, "CLR 开始关闭设置")
+	entry._runtime.key_up()
 
 
 func test_field_without_shared_page_keeps_stale_prime_overlay_hidden() -> void:

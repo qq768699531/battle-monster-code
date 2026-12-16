@@ -35,15 +35,28 @@ mouse_filter = 2
 
 [node name="Row0" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 40)
+setting = 0
 
 [node name="Row1" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 68)
+setting = 1
 
 [node name="Row2" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 96)
+setting = 2
 
 [node name="Row3" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 124)
+setting = 3
 
 [node name="Row4" parent="Body/Rows" instance=ExtResource("row")]
 position = Vector2(55, 152)
+setting = 4
+
+[connection signal="footer_pressed" from="Window" to="." method="_on_footer_pressed"]
+[connection signal="footer_released" from="Window" to="." method="_on_footer_released"]
+[connection signal="interaction" from="Body/Rows/Row0" to="." method="_on_row_interaction"]
+[connection signal="interaction" from="Body/Rows/Row1" to="." method="_on_row_interaction"]
+[connection signal="interaction" from="Body/Rows/Row2" to="." method="_on_row_interaction"]
+[connection signal="interaction" from="Body/Rows/Row3" to="." method="_on_row_interaction"]
+[connection signal="interaction" from="Body/Rows/Row4" to="." method="_on_row_interaction"]

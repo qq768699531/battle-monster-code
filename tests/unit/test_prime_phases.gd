@@ -43,20 +43,22 @@ func test_save_slot_labels_draw_above_both_cards() -> void:
 	context.window_state = 4
 	context.present_view()
 	var slots: Node2D = context.view._slots
-	var names: Node2D = slots._names
+	var names: Array[Node2D] = []
 	for index in range(2):
 		var card: Node2D = slots._slot_details[index]
-		var slot: Node2D = names.get_child(index)
-		assert_eq(names.get_parent(), card.get_parent(), "标签和卡片共用正文裁剪区")
-		assert_gt(names.get_index(), card.get_index(), "槽位标签必须画在卡片底板上方")
-		for icon: TextureRect in slot.get_children():
+		var slot: Node2D = slots._slot_names[index]
+		var panel: Control = card.get_node("Bounce/Panel")
+		names.append(slot)
+		assert_eq(slot.get_parent(), panel.get_parent(), "标签和卡片共用弹跳容器")
+		assert_gt(slot.get_index(), panel.get_index(), "槽位标签必须画在卡片底板上方")
+		for icon: TextureRect in slot.get_children().filter(func(child: Node) -> bool: return child.visible):
 			assert_not_null(icon.texture.atlas, "槽位文字与编号使用已加载的图集")
 			assert_true(icon.is_visible_in_tree())
-			assert_true((names.get_parent() as Control).get_global_rect().encloses(icon.get_global_rect()),
+			assert_true((slots._slot_frames[index].get_parent() as Control).get_global_rect().encloses(icon.get_global_rect()),
 				"槽位图标应完整位于正文裁剪区")
 	context.save_slot_selected = 1
 	context.present_view()
-	assert_eq([names.get_child(0).modulate.a, names.get_child(1).modulate.a], [0.5, 1.0])
+	assert_eq([names[0].modulate.a, names[1].modulate.a], [0.5, 1.0])
 
 
 func test_warning_closes_and_restores_the_underlying_modal() -> void:
