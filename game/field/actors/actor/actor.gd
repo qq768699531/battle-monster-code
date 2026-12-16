@@ -5,7 +5,7 @@ extends RigidBody2D
 ## only integer positions validated against the map's 16px footprint. Cardinal
 ## detours search offsets 1..31px. Manual input slides along any clear requested
 ## component and detours only when every nonzero component is blocked.
-## A detour retains its side while it remains viable and the input heading is unchanged.
+## A detour retains its side while viable and stops at the first clear forward exit.
 ## Script walks bypass terrain, but still commit integer positions. The separate
 ## camera-pan instance uses its existing unconstrained physics-driven target motion.
 signal motion_position_changed(effect_id: int, position: Vector2)
@@ -362,9 +362,9 @@ func _advance_integer_motion() -> void:
 	var old_velocity := _motion_velocity
 	var was_detouring: bool = _manual_detouring
 	var detour_direction: Vector2i = Vector2i.ZERO
+	var forward: Vector2i = Vector2i(signi(_manual_velocity.x), signi(_manual_velocity.y))
 	var travel_direction: Vector2 = _manual_velocity.normalized()
 	if not _motion_targeted:
-		var forward: Vector2i = Vector2i(signi(_manual_velocity.x), signi(_manual_velocity.y))
 		var center := Vector2i(position)
 		var x_clear := forward.x != 0 and _integer_footprint_clear(center + Vector2i(forward.x, 0))
 		var y_clear := forward.y != 0 and _integer_footprint_clear(center + Vector2i(0, forward.y))
@@ -406,8 +406,6 @@ func _advance_integer_motion() -> void:
 	# Subpixel travel cannot resolve a manual detour or blocked movement.
 	if cursor != target or _motion_targeted:
 		_manual_stalled = false
-	if detour_direction != Vector2i.ZERO:
-		_motion_velocity = travel_direction * _manual_velocity.length()
 	while cursor != target and _motion_effect_id != -1 and not _motion_paused:
 		var tx := INF
 		var ty := INF
@@ -462,44 +460,56 @@ func _advance_integer_motion() -> void:
 				_manual_stalled = true
 				reroute = true
 				break
-		else:
-			if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
-				continue
-			if _commit_integer_step(Vector2i(position) + step):
-				if detour_direction == Vector2i.ZERO:
-					_manual_detouring = false
-				continue
-			if _motion_effect_id == -1 or _motion_paused:
-				break
-			if detour_direction != Vector2i.ZERO:
-				_manual_stalled = true
-				reroute = true
-				break
-			if not _motion_targeted or \
-					(not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y)):
-				blocked_x = blocked_x or step.x != 0
-				blocked_y = blocked_y or step.y != 0
-				reroute = true
-				continue
-			# A blocked destination cannot be reached by alternating side routes.
-			if _motion_targeted and not _integer_footprint_clear(Vector2i(_motion_destination)):
-				_manual_stalled = true
-				break
-			var choice := _integer_side_step(step)
+			continue
+		if (step.x != 0 and blocked_x) or (step.y != 0 and blocked_y):
+			continue
+		if _commit_integer_step(Vector2i(position) + step):
+			if detour_direction == Vector2i.ZERO:
+				_manual_detouring = false
+			elif _integer_footprint_clear(Vector2i(position) + forward):
+				var remaining: float = maxf(travel.length() - position.distance_to(start), 0.0)
+				detour_direction = Vector2i.ZERO
+				_manual_detouring = false
+				travel_direction = _manual_velocity.normalized()
+				_motion_velocity = _manual_velocity
+				start = position
+				travel = travel_direction * remaining
+				end = start + travel
+				cursor = Vector2i(position)
+				target = Vector2i(roundi(end.x), roundi(end.y))
+				direction = Vector2i(signi(target.x - cursor.x), signi(target.y - cursor.y))
+			continue
+		if _motion_effect_id == -1 or _motion_paused:
+			break
+		if detour_direction != Vector2i.ZERO:
+			_manual_stalled = true
 			reroute = true
-			if choice.is_empty():
-				_manual_stalled = true
-				break
-			side = choice.direction
-			side_remaining = choice.distance
-			if not _commit_integer_step(Vector2i(position) + side):
-				_manual_stalled = true
-				break
-			side_remaining -= 1
-			_manual_detouring = true
-			_motion_velocity = Vector2(side) * _manual_velocity.length()
-			if side_remaining == 0:
-				side = Vector2i.ZERO
+			break
+		if not _motion_targeted or \
+				(not is_zero_approx(_manual_velocity.x) and not is_zero_approx(_manual_velocity.y)):
+			blocked_x = blocked_x or step.x != 0
+			blocked_y = blocked_y or step.y != 0
+			reroute = true
+			continue
+		# A blocked destination cannot be reached by alternating side routes.
+		if _motion_targeted and not _integer_footprint_clear(Vector2i(_motion_destination)):
+			_manual_stalled = true
+			break
+		var choice := _integer_side_step(step)
+		reroute = true
+		if choice.is_empty():
+			_manual_stalled = true
+			break
+		side = choice.direction
+		side_remaining = choice.distance
+		if not _commit_integer_step(Vector2i(position) + side):
+			_manual_stalled = true
+			break
+		side_remaining -= 1
+		_manual_detouring = true
+		_motion_velocity = Vector2(side) * _manual_velocity.length()
+		if side_remaining == 0:
+			side = Vector2i.ZERO
 	if _motion_effect_id == -1 or _motion_paused:
 		if _motion_paused:
 			_virtual_position = position
