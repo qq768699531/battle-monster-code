@@ -1,6 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/message_stack/message_stack_entry.gd" id="script"]
+[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="theme"]
+
+[sub_resource type="StyleBoxEmpty" id="text_style"]
 
 [sub_resource type="Animation" id="life"]
 resource_name = "life"
@@ -8,7 +11,7 @@ length = 4.0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath(".:self_modulate:a")
+tracks/0/path = NodePath(".:modulate:a")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -16,18 +19,6 @@ tracks/0/keys = {
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
 "values": [0.0, 1.0, 1.0, 0.0]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("Background:modulate:a")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.2, 3.75, 4),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [0.0, 0.8627451, 0.8627451, 0.0]
 }
 
 [sub_resource type="AnimationLibrary" id="library"]
@@ -83,7 +74,30 @@ offset_top = -2.0
 offset_right = 2.0
 offset_bottom = 12.0
 mouse_filter = 2
-color = Color(0, 0, 0, 1)
+color = Color(0, 0, 0, 0.8627451)
+
+[node name="TextLine" type="HBoxContainer" parent="."]
+offset_bottom = 10.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="IconGap" type="Control" parent="TextLine"]
+custom_minimum_size = Vector2(21, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Text" type="RichTextLabel" parent="TextLine"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme = ExtResource("theme")
+theme_override_styles/normal = SubResource("text_style")
+scroll_active = false
+fit_content = true
+autowrap_mode = 0
+
+[node name="Icon" type="Sprite2D" parent="."]
+centered = false
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1632532993]
 libraries/ = SubResource("library")

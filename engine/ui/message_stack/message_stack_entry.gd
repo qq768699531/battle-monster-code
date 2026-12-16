@@ -1,5 +1,6 @@
 extends Control
 ## 单条消息的 life 场景动画同时驱动年龄、淡入淡出和结束事件。
+## 图标、正文和底板组成完整条目，共享场景动画的位移与淡入淡出。
 
 signal life_finished
 
@@ -8,12 +9,11 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const ICON_INDENT := 21
 const ICON_ANCHOR := Vector2(10, 5)
-const TEXT_CELL_HEIGHT := 10
 
-var _text := ""
-var _icon: Texture2D
-var _has_icon := false
 @onready var _background: ColorRect = $Background
+@onready var _icon: Sprite2D = $Icon
+@onready var _icon_gap: Control = $TextLine/IconGap
+@onready var _label: RichTextLabel = $TextLine/Text
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 @onready var _movement: AnimationPlayer = $MovePlayer
 
@@ -25,12 +25,20 @@ func _ready() -> void:
 
 
 func present(text: String, icon: Texture2D, has_icon: bool) -> void:
-	_text = text
-	_icon = icon
-	_has_icon = has_icon
+	_icon.texture = icon
+	if icon != null:
+		_icon.offset = ICON_ANCHOR - (icon.get_size() * 0.5).floor()
+	_icon_gap.visible = has_icon
 	var font: Font = UI_THEME.default_font
 	var font_size: int = UI_THEME.default_font_size
-	var background_width := _text_width(TextMarkup.visible_text(text), font, font_size)
+	var text_width := _text_width(TextMarkup.visible_text(text), font, font_size)
+	_label.custom_minimum_size.x = text_width
+	_label.clear()
+	for segment: Dictionary in TextMarkup.segments(text):
+		_label.push_color(TextMarkup.rgb_color(int(segment.rgb)))
+		_label.add_text(String(segment.text))
+		_label.pop()
+	var background_width := text_width
 	if has_icon:
 		background_width += ICON_INDENT
 	_background.size.x = background_width + 4.0
@@ -38,7 +46,6 @@ func present(text: String, icon: Texture2D, has_icon: bool) -> void:
 	_animation.stop()
 	_animation.play("life")
 	_animation.advance(0.0)
-	queue_redraw()
 
 
 func advance(seconds: float) -> void:
@@ -61,6 +68,13 @@ func remaining_time() -> float:
 	return _animation.current_animation_length - _animation.current_animation_position
 
 
+func bottom_extent() -> float:
+	var bottom := _background.position.y + _background.size.y
+	if _icon.texture != null:
+		bottom = maxf(bottom, _icon.offset.y + _icon.texture.get_height())
+	return bottom
+
+
 func _on_animation_finished(animation_name: StringName) -> void:
 	if animation_name == &"life":
 		life_finished.emit()
@@ -70,26 +84,6 @@ func dismiss() -> void:
 	_animation.stop()
 	_movement.stop(true)
 	hide()
-
-
-func _draw() -> void:
-	var font: Font = UI_THEME.default_font
-	var font_size: int = UI_THEME.default_font_size
-	if _icon != null:
-		var origin := ICON_ANCHOR - (_icon.get_size() * 0.5).floor()
-		draw_texture_rect(_icon, Rect2(origin, _icon.get_size()), false)
-	var cursor_x := 0.0
-	if _has_icon:
-		cursor_x = float(ICON_INDENT)
-	var baseline := ceilf((TEXT_CELL_HEIGHT - font.get_height(font_size)) / 2.0) + font.get_ascent(font_size)
-	for segment: Dictionary in TextMarkup.segments(_text):
-		var chunk := String(segment.text)
-		var color := TextMarkup.rgb_color(int(segment.rgb))
-		for index in range(chunk.length()):
-			var character := chunk[index]
-			var codepoint := character.unicode_at(0)
-			draw_char(font, Vector2(cursor_x, baseline), character, font_size, color)
-			cursor_x += font.get_char_size(codepoint, font_size).x
 
 
 static func _text_width(text: String, font: Font, font_size: int) -> float:
