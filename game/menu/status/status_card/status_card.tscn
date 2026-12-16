@@ -21,19 +21,19 @@ theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/disabled = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Background" type="Control" parent="." unique_id=901396685]
+[node name="Background" type="ColorRect" parent="." unique_id=901396685]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = -1.0
+offset_bottom = -1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="InsetPixelBorder" parent="Background" unique_id=1857248884 instance=ExtResource("pixel_border_component")]
-layout_mode = 1
-bg_color = Color(0.0627451, 0.290196, 0.388235, 1)
-border_color = Color(0.109804, 0.396078, 0.529412, 1)
+color = Color(0.0627451, 0.290196, 0.388235, 1)
 
 [node name="ValueBackground" type="ColorRect" parent="." unique_id=477010882]
 layout_mode = 1
@@ -47,6 +47,10 @@ offset_right = -1.0
 offset_bottom = -1.0
 mouse_filter = 2
 color = Color(0.027451, 0.0588235, 0.105882, 1)
+
+[node name="InsetPixelBorder" parent="." unique_id=1857248884 instance=ExtResource("pixel_border_component")]
+layout_mode = 1
+border_color = Color(0.109804, 0.396078, 0.529412, 1)
 
 [node name="Label" parent="." unique_id=1613827174 instance=ExtResource("3")]
 layout_mode = 0

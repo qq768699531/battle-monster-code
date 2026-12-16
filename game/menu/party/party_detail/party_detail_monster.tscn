@@ -155,19 +155,6 @@ region = Rect2(0, 35, 29, 5)
 atlas = ExtResource("part_party_heading")
 region = Rect2(0, 20, 29, 5)
 
-[sub_resource type="StyleBoxFlat" id="AttributeBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-anti_aliasing = false
-
 [sub_resource type="AtlasTexture" id="Atlas_vitals"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(844, 0, 422, 7)
@@ -395,14 +382,6 @@ offset_right = 163.0
 offset_bottom = 141.0
 mouse_filter = 2
 
-[node name="Border" type="Panel" parent="Vitals" unique_id=1247106457]
-layout_mode = 0
-offset_top = 1.0
-offset_right = 15.0
-offset_bottom = 16.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("AttributeBorder")
-
 [node name="Attribute" type="TextureRect" parent="Vitals" unique_id=1061575764]
 layout_mode = 0
 offset_left = 1.0
@@ -411,6 +390,15 @@ offset_right = 14.0
 offset_bottom = 15.0
 mouse_filter = 2
 texture = SubResource("Wind")
+
+[node name="Border" parent="Vitals" unique_id=1247106457 instance=ExtResource("pixel_border_component")]
+layout_mode = 0
+offset_top = 1.0
+offset_right = 15.0
+offset_bottom = 16.0
+mouse_filter = 2
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0, 0, 0, 1)
 
 [node name="HP" type="Control" parent="Vitals" unique_id=270820987]
 anchors_preset = 0

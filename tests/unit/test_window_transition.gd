@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const WindowScene = preload("res://engine/ui/window_transition/window_transition.tscn")
 const WindowScript = preload("res://engine/ui/window_transition/window_transition.gd")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 const ShadeScene = preload("res://engine/ui/screen_shade/screen_shade.tscn")
 ## 原生 `Menu_win_Box4_DrawWindow` 每帧推进 1／2／3／4 四个相位，每相位一帧；
@@ -20,6 +21,34 @@ func before_each() -> void:
 	add_child_autofree(_window)
 	# 可见即开窗（窗口自己同步入栈），用例里默认收起，需要开窗的用例自己 show()。
 	_window.hide()
+
+
+func test_common_window_outline_uses_default_pixel_border() -> void:
+	var outline: Control = _window.find_child("Outline", true, false)
+	assert_not_null(outline)
+	assert_eq(outline.get_script(), PixelBorderScript, "通用窗框直接实例化共享边框")
+	assert_eq(outline.get("border_width"), 1)
+	assert_eq(outline.get("border_color"), Color.BLACK)
+	assert_eq(outline.get("border_colors"), PackedColorArray([
+		Color.BLACK, Color.BLACK, Color(0.72549, 0.72549, 0.72549, 1),
+	]))
+	assert_true(outline.get("inset_corners"))
+	assert_eq(outline.get("bg_color").a, 0.0)
+	assert_eq(outline.size, (_window.get_node("Bounds") as Control).size)
+	var header: Control = outline.get_parent().find_child("Header", false, false)
+	assert_lt(outline.get_index(), header.get_index(), "窗框先绘制，标题层留在其上")
+	var edge: Control = _window.find_child("Edge", true, false)
+	assert_eq(edge.get_script(), PixelBorderScript)
+	assert_eq(edge.get("border_color"), Color(0.72549, 0.72549, 0.72549, 1))
+	assert_false(edge.get("inset_corners"), "内容边框四角不内缩")
+	var box2: Control = _window.get_node("Bounds/Box2")
+	assert_eq(box2.get_script(), PixelBorderScript)
+	assert_eq(box2.get("border_width"), 1)
+	assert_eq(box2.get("border_color"), Color.BLACK)
+	assert_eq(box2.get("border_colors"), PackedColorArray([
+		Color.BLACK, Color.BLACK, Color(0.8117647, 0.8, 0.8, 1),
+	]))
+	assert_true(box2.get("inset_corners"))
 
 
 func test_content_stays_visible_and_clipped_while_opening() -> void:
@@ -54,6 +83,8 @@ func test_common_footer_slots_track_window_bounds() -> void:
 	_window.window_size = Vector2i(200, 100)
 	frame = _window.window_rect()
 	assert_eq(_window.footer_rect(WindowScript.FooterSlot.LEFT).position.y, int(frame.end.y) - 15)
+	assert_eq(_window.footer_rect(WindowScript.FooterSlot.LEFT).end.y, int(frame.end.y) - 3,
+		"页脚按钮下缘紧贴灰色内框")
 	assert_eq(_window.footer_rect(WindowScript.FooterSlot.RIGHT).end.x, int(frame.end.x) - 4)
 
 

@@ -126,6 +126,16 @@ offset_right = 306.0
 offset_bottom = 36.0
 horizontal_alignment = 1
 
+[node name="ListStrip" type="ColorRect" parent="Body" unique_id=944907690]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 95.0
+offset_top = 78.0
+offset_right = 305.0
+offset_bottom = 89.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
 [node name="ListFrame" type="Control" parent="Body" unique_id=1572388485]
 unique_name_in_owner = true
 anchors_preset = 0
@@ -138,16 +148,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="Body/ListFrame" unique_id=1055031136 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="ListStrip" type="ColorRect" parent="Body" unique_id=944907690]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 95.0
-offset_top = 78.0
-offset_right = 305.0
-offset_bottom = 89.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="ListCount" parent="Body" unique_id=133828320 instance=ExtResource("num_top")]
 unique_name_in_owner = true

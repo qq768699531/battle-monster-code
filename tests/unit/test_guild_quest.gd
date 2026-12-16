@@ -4,6 +4,7 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const QuestDetail = preload("res://game/field/quests/quest_detail/quest_detail.gd")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
@@ -53,6 +54,14 @@ func test_detail_uses_active_quest_state_and_segments() -> void:
 	var table: QuestTable = AssetCatalog.load_quest_table()
 	var detail: QuestDetail = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
 	add_child_autofree(detail)
+	var frame: Control
+	for node: Node in detail.find_children("Frame", "Control", true, false):
+		if node.get_script() == PixelBorderScript:
+			frame = node as Control
+			break
+	assert_not_null(frame)
+	assert_eq(frame.get_script(), PixelBorderScript)
+	assert_eq(frame.get("border_color"), Color(0.811765, 0.8, 0.8, 1))
 	assert_true(detail.present(AssetCatalog, table, story.quest_log(), 0, QuestLog.CONTEXT_GUILD))
 	assert_eq(detail._page_count, detail.PAGE_COUNT_WITH_ACTION)
 	assert_eq(detail.segment(-1), "")

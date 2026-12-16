@@ -12,6 +12,7 @@ const MonsterScene = preload("res://engine/anim/monster_animation/monster_animat
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
+const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const VitalsScene = preload("res://game/battle/combat/vitals/vitals.tscn")
@@ -54,6 +55,22 @@ func test_vitals_numbers_align_vertically_with_hp_and_sp_icons() -> void:
 						var image: TextureRect = glyph.get_child(0)
 						assert_almost_eq(image.global_position.y, icons[line].global_position.y,
 							0.01, "数字字形与各自的 HP/SP 标签顶部对齐")
+		vitals.free()
+
+
+func test_vitals_attribute_frames_use_pixel_border_without_moving_icons() -> void:
+	for scene: PackedScene in [VitalsScene, CompactVitalsScene]:
+		var vitals: Control = scene.instantiate()
+		var attribute: Control = vitals.find_child("Attribute", false, false)
+		var icon: TextureRect = attribute.find_child("Icon", false, false)
+		var border: Control = attribute
+		if attribute.has_node("PixelBorder"):
+			border = attribute.get_node("PixelBorder") as Control
+		assert_eq(border.get_script(), PixelBorderScript)
+		assert_eq(attribute.get("border_color"), Color.BLACK)
+		assert_eq(attribute.get("bg_color"), Color(0, 0, 0, 0))
+		assert_eq(icon.position, Vector2(1, 1))
+		assert_eq(icon.size, Vector2(13, 13))
 		vitals.free()
 
 
@@ -200,6 +217,77 @@ func test_party_portrait_only_animates_for_active_actor() -> void:
 	card.present(ball, catalog.monsters[13], true)
 	assert_true(card.get_node("Gradient").visible)
 	assert_true(portrait._running)
+
+
+func test_party_portrait_frame_uses_pixel_border_without_moving_portrait() -> void:
+	var card: Control = PartyCardScene.instantiate()
+	add_child_autofree(card)
+	var border: Control = card.find_child("PortraitBorder", false, false)
+	assert_not_null(border)
+	assert_eq(border.get_script(), PixelBorderScript)
+	assert_eq(border.size, Vector2(35, 35))
+	assert_eq(border.get("border_colors"), PackedColorArray([
+		Color.BLACK, Color(0.811765, 0.8, 0.8, 1),
+	]))
+	assert_eq(border.get("bg_color"), Color.TRANSPARENT)
+	assert_true(border.get("inset_corners"))
+	var background: ColorRect = card.find_child("PortraitBackground", false, false)
+	assert_eq(background.color, Color(0.054902, 0.105882, 0.184314, 1))
+	var gradient: Control = card.find_child("Gradient", false, false)
+	var portrait: Control = card.find_child("Portrait", false, false)
+	assert_eq(gradient.position, Vector2(2, 2))
+	assert_eq(gradient.size, Vector2(31, 31))
+	assert_eq(portrait.position, Vector2(2, 2))
+	assert_eq(portrait.size, Vector2(31, 31))
+	assert_lt(background.get_index(), gradient.get_index())
+	assert_lt(gradient.get_index(), portrait.get_index())
+	assert_lt(portrait.get_index(), border.get_index(), "头像不能遮盖边框内角")
+	assert_lt(card.find_child("Food", false, false).get_index(), border.get_index())
+
+
+func test_skill_description_frame_uses_pixel_border_and_keeps_layout() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	var skill: Control = field.find_child("Skill", true, false)
+	var border: Control = skill.find_child("Border", false, false)
+	assert_not_null(border)
+	var shared_border: Control = border
+	if border.has_node("PixelBorder"):
+		shared_border = border.get_node("PixelBorder") as Control
+	assert_eq(shared_border.get_script(), PixelBorderScript)
+	assert_eq(skill.size, Vector2(156, 37))
+	assert_eq(border.size, skill.size)
+	assert_eq(border.get("border_colors"), PackedColorArray([
+		Color.BLACK, Color(0.811765, 0.8, 0.8, 1),
+	]))
+	assert_eq(border.get("bg_color"), Color(0.054902, 0.105882, 0.184314, 1))
+	assert_eq(skill.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var rule: ColorRect = skill.find_child("Rule", false, false)
+	assert_eq(rule.position, Vector2(1, 18))
+	assert_eq(rule.size, Vector2(154, 1))
+	assert_lt(border.get_index(), rule.get_index(), "像素外框在标题与分隔线下方绘制")
+
+
+func test_enemy_vitals_highlight_uses_white_pixel_border_for_current_actor() -> void:
+	var view := _multi_actor_action(0, 5, "attack")
+	var field: Control = view._field
+	var enemy0: Control = field.get_node("Hud/Enemy0")
+	var enemy1: Control = field.get_node("Hud/Enemy1")
+	var selection0: Control = enemy0.find_child("Selection", false, false)
+	var selection1: Control = enemy1.find_child("Selection", false, false)
+	var shared_border: Control = selection0
+	if selection0.has_node("PixelBorder"):
+		shared_border = selection0.get_node("PixelBorder") as Control
+	assert_eq(shared_border.get_script(), PixelBorderScript)
+	assert_eq(selection0.get("border_colors"), PackedColorArray([Color.WHITE]))
+	assert_eq(selection0.get("bg_color"), Color.BLACK)
+	assert_true(selection0.visible, "敌方行动时突出对应上方精灵信息")
+	assert_false(selection1.visible)
+	view._acting_actor = 1
+	view._refresh_display()
+	assert_false(selection0.visible, "切换行动者时清除前一项高亮")
+	assert_true(selection1.visible, "切换行动者时高亮新的上方精灵信息")
+	view.free()
 
 
 func test_damage_numbers_draw_above_the_backdrop_layers() -> void:

@@ -39,6 +39,26 @@ offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("1")
 
+[node name="GridMaskOne" type="ColorRect" parent="." unique_id=1909383374]
+show_behind_parent = true
+layout_mode = 0
+offset_left = 95.0
+offset_top = 117.0
+offset_right = 305.0
+offset_bottom = 128.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
+[node name="GridMaskTwo" type="ColorRect" parent="." unique_id=152830227]
+show_behind_parent = true
+layout_mode = 0
+offset_left = 95.0
+offset_top = 149.0
+offset_right = 305.0
+offset_bottom = 160.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
 [node name="GridFrameOne" type="Control" parent="." unique_id=1282998842]
 show_behind_parent = true
 anchors_preset = 0
@@ -64,26 +84,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrameTwo" unique_id=464063032 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="GridMaskOne" type="ColorRect" parent="." unique_id=1909383374]
-show_behind_parent = true
-layout_mode = 0
-offset_left = 95.0
-offset_top = 117.0
-offset_right = 305.0
-offset_bottom = 128.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
-
-[node name="GridMaskTwo" type="ColorRect" parent="." unique_id=152830227]
-show_behind_parent = true
-layout_mode = 0
-offset_left = 95.0
-offset_top = 149.0
-offset_right = 305.0
-offset_bottom = 160.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="DetailFrame" parent="." unique_id=398352886 instance=ExtResource("description")]
 show_behind_parent = true

@@ -19,14 +19,7 @@
 [ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="44_saveprompt"]
 [ext_resource type="Script" path="res://game/menu/party/party_discard/party_discard.gd" id="party_discard_script"]
 [ext_resource type="PackedScene" path="res://game/menu/screen/menu_tab/menu_tab.tscn" id="tab"]
-
-[sub_resource type="StyleBoxFlat" id="BodyOutline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 1)
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [node name="MenuView" type="Control" unique_id=1087441342]
 visibility_layer = 2
@@ -56,14 +49,16 @@ offset_right = 311.0
 offset_bottom = 46.0
 mouse_filter = 2
 
-[node name="BodyEdge" type="Panel" parent="Frame" unique_id=1662556110]
+[node name="BodyEdge" parent="Frame" unique_id=1662556110 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 offset_left = 89.0
 offset_top = 46.0
 offset_right = 311.0
 offset_bottom = 225.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("BodyOutline")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(1, 1, 1, 1)
+inset_corners = false
 
 [node name="Body" type="ColorRect" parent="Frame" unique_id=640679295]
 layout_mode = 0

@@ -27,8 +27,7 @@ const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manage
 const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 窗框种类：原生 `Menu_win_Box4_DrawWindow@0x4F82C`（带头部白条／标题／页脚，正文窗）与
-## `Menu_win_Box2_DrawWindow@0x4ADE8`（只有 `Menu_win_Box2_Draw@0x4AD78` 三层描边＋填充的
-## 确认框，无头部、无标题、无页脚）。
+## `Menu_win_Box2_DrawWindow@0x4ADE8`（带填充的确认框，无头部、无标题、无页脚）。
 enum BoxKind {
 	BOX4,
 	BOX2,
@@ -55,7 +54,7 @@ enum BoxPhase {
 ## 页脚白条颜色：Box2 没有页脚（`Menu_win_Box2_Draw` 只画三层描边与填充），页脚设透明而
 ## 不是隐藏，因为 `Bounds/Footer:visible` 挂在开合轨道上。
 const BOX2_FOOTER_COLOR := Color.TRANSPARENT
-## Box2 的三层边框在内容之下绘制，内容裁剪必须停在内侧。
+## 保持 Box2 正文既有的裁剪边界，不随外框样式变化。
 const BOX2_BORDER_WIDTH := 3.0
 ## Box4 的头部／正文内框构件。有些页在场景里主动把它们关掉（`inn`／`warp_confirm`／
 ## `guild_challenge` 与 `mastery_view` 的确认窗自带内框，所以藏起 `Header`／`Title`／
@@ -576,8 +575,7 @@ func _apply_box4_chrome() -> void:
 	$Bounds/Box2.visible = false
 
 
-## 原生 `Menu_win_Box2_Draw@0x4AD78` 画的是一整块三层描边（黑·黑·#CFCCCC）＋填充的圆角框，
-## 没有头部白条、标题与页脚；所以只留 `Bounds/Box2`，其余 Box4 的构件全部收起。
+## Box2 没有头部白条、标题与页脚；只留复用像素边框的 `Bounds/Box2`。
 func _apply_box2_chrome() -> void:
 	$Bounds/Outline.visible = false
 	$Bounds/Header.visible = false

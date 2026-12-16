@@ -43,6 +43,15 @@ offset_bottom = 51.0
 mouse_filter = 2
 texture = SubResource("EquipmentCategory")
 
+[node name="GridMask" type="ColorRect" parent="." unique_id=2133361663]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 151.0
+offset_right = 306.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.054902, 0.105882, 0.184314, 1)
+
 [node name="GridFrame" type="Control" parent="." unique_id=1304934851]
 anchors_preset = 0
 offset_left = 95.0
@@ -54,15 +63,6 @@ mouse_filter = 2
 [node name="InsetPixelBorder" parent="GridFrame" unique_id=378084527 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-
-[node name="GridMask" type="ColorRect" parent="." unique_id=2133361663]
-layout_mode = 0
-offset_left = 96.0
-offset_top = 151.0
-offset_right = 306.0
-offset_bottom = 162.0
-mouse_filter = 2
-color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="Count" parent="." unique_id=370292130 instance=ExtResource("num_default")]
 unique_name_in_owner = true

@@ -1,19 +1,10 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/window_transition/window_content.gd" id="content_script"]
-[ext_resource type="PackedScene" path="res://engine/ui/dialog_panel/dialog_panel.tscn" id="dialog"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/menu_outline/menu_outline.tscn" id="outline"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 [ext_resource type="Script" path="res://engine/ui/window_transition/window_transition.gd" id="script"]
-
-[sub_resource type="StyleBoxFlat" id="BodyEdge"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.72549, 0.72549, 0.72549, 1)
 
 [sub_resource type="Animation" id="Animation_r3ls7"]
 resource_name = "close"
@@ -240,7 +231,7 @@ offset_right = 314.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Box2" parent="Bounds" unique_id=938575248 instance=ExtResource("dialog")]
+[node name="Box2" parent="Bounds" unique_id=938575248 instance=ExtResource("pixel_border_component")]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -248,6 +239,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
+border_color = Color(0, 0, 0, 1)
+border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.8117647, 0.8, 0.8, 1)
 
 [node name="Interior" type="Control" parent="Bounds" unique_id=708572479]
 visible = false
@@ -256,7 +250,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Outline" parent="Bounds" unique_id=647232744 instance=ExtResource("outline")]
+[node name="Outline" parent="Bounds" unique_id=647232744 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -265,6 +259,8 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
+border_color = Color(0, 0, 0, 1)
+border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.72549, 0.72549, 0.72549, 1)
 
 [node name="Header" type="ColorRect" parent="Bounds" unique_id=1021466522]
 layout_mode = 0
@@ -285,14 +281,16 @@ offset_right = -3.0
 offset_bottom = -15.0
 mouse_filter = 2
 
-[node name="Edge" type="Panel" parent="Bounds/Body" unique_id=602742503]
+[node name="Edge" parent="Bounds/Body" unique_id=602742503 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 1.0
 offset_right = -1.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("BodyEdge")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.72549, 0.72549, 0.72549, 1)
+inset_corners = false
 
 [node name="Background" type="ColorRect" parent="Bounds/Body" unique_id=136748635]
 layout_mode = 0

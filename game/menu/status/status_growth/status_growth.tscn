@@ -29,6 +29,7 @@ mouse_filter = 2
 layout_mode = 1
 bg_color = Color(0.027451, 0.0588235, 0.105882, 1)
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+inset_corners = false
 
 [node name="BarInterior" type="ColorRect" parent="." unique_id=4936630]
 layout_mode = 0

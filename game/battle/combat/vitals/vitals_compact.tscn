@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://game/battle/combat/vitals/vitals.gd" id="script"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -41,18 +42,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-
-[sub_resource type="StyleBoxFlat" id="AttributeBorder"]
-bg_color = Color(0, 0, 0, 0)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
 corner_radius_bottom_right = 1
@@ -96,12 +85,13 @@ offset_bottom = 18.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Selected")
 
-[node name="Attribute" type="Panel" parent="." unique_id=1908617046]
+[node name="Attribute" parent="." unique_id=1908617046 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 offset_top = -15.0
 offset_right = 15.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("AttributeBorder")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0, 0, 0, 1)
 
 [node name="Icon" type="TextureRect" parent="Attribute" unique_id=1517719595]
 layout_mode = 0

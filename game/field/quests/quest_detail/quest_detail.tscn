@@ -7,19 +7,7 @@
 [ext_resource type="Script" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="world_map"]
-
-[sub_resource type="StyleBoxFlat" id="Frame"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.811765, 0.8, 0.8, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-anti_aliasing = false
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="GuildQuestType"]
 atlas = ExtResource("quest_types")
@@ -69,14 +57,15 @@ offset_bottom = 193.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="Frame" type="Panel" parent="Body" unique_id=2122421831]
+[node name="Frame" parent="Body" unique_id=2122421831 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 194.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Frame")
+bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.811765, 0.8, 0.8, 1)
 
 [node name="GuildQuestType" type="TextureRect" parent="Body" unique_id=1133825366]
 texture_filter = 1
