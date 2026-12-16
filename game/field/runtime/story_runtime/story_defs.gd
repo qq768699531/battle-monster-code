@@ -173,11 +173,9 @@ enum ScreenEffect {
 	## `Evt_stdPROC:105` 的子模式 5：`p[2] == 4` 时 `Map_eftSET(1, 3, 0, 0, 1)` 整屏黑，
 	## 其余值 `Map_eftReset(1)`；两种都是立即推进记录。见 `wiki\field\map-effects.md`。
 	MAP_EFFECT = 5,
-	## `Evt_stdPROC:120-124` 的子模式 6 只把 `p[2]` 写进 `EvtData+0x11`（`cht_destroy_flag`），
-	## 下一帧由 `Evt_stdPAINT2:88-92` 读到 1 才 `Evt_chtDESTROY()` 并清 0——销毁的是原版那扇
-	## 常驻对话窗，**不是**全屏遮罩，任何一帧都不填色。见 `wiki\event\event-chain-audit.md`
-	## 「动作／特效播放语义」。
-	CHT_DESTROY = 6,
+	## 子模式 6 的 1／0 控制剧情对白黑底的开关；对白层位于黑底之上。
+	## 这是本项目按演出要求采用的 Godot 表现，不声称复刻原版渲染时序。
+	DIALOGUE_BACKDROP = 6,
 }
 
 ## `Evt_stdPAINT2:70-81` 的闪光曲线与 `Evt_stdPROC:132-133` 的六帧边界，

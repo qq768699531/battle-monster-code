@@ -153,6 +153,7 @@ func _next_event() -> bool:
 	_story._trigger_latch = false
 	_story._map_state._reset_map_filter()
 	_story._map_state._reset_map_effect()
+	_story._emit("dialogue-backdrop", {"enabled": false})
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._emit("cover", {"enabled": false})
 	if next[0]["kind"] != Trigger.ALWAYS:
@@ -184,6 +185,7 @@ func _end_chain(id: int) -> void:
 	_story._battle_returned = false
 	_story._map_state._reset_map_filter()
 	_story._map_state._reset_map_effect()
+	_story._emit("dialogue-backdrop", {"enabled": false})
 	# INIT 把 `MapData.reserved_0x126` 那组镜头字段清零，镜头回到跟随英雄。
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._mark_step_idle(id)
@@ -217,6 +219,7 @@ func _jump_event(id: int) -> bool:
 	_story._trigger_latch = false
 	_story._map_state._reset_map_filter()
 	_story._map_state._reset_map_effect()
+	_story._emit("dialogue-backdrop", {"enabled": false})
 	_story._emit("focus", {"position": _story.progress["player"]})
 	_story._emit("cover", {"enabled": false})
 	_story._emit("shake", {"x": 0, "y": 0})

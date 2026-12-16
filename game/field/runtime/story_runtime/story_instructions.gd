@@ -107,7 +107,7 @@ func _op_fade(p: Array) -> bool:
 	return true
 
 
-## 0x03 `Op.SCREEN_EFFECT`：画面效果子模式（地图特效／销毁对话窗／抖动／闪光）。
+## 0x03 `Op.SCREEN_EFFECT`：画面效果子模式（地图特效／对白黑底／抖动／闪光）。
 func _op_screen_effect(p: Array) -> bool:
 	if p[0] == ScreenEffect.MAP_EFFECT:
 		# Evt_stdPROC case 3 子模式 5：match_parameter（p[2]）为 4 时
@@ -116,13 +116,11 @@ func _op_screen_effect(p: Array) -> bool:
 		var map_effect_id: int = _story._emit("map-effect", _story._map_effect)
 		if MapEffectCatalog.is_graded(int(_story._map_effect["tier"])):
 			_story._events._gate("map-effect", map_effect_id)
-	elif p[0] == ScreenEffect.CHT_DESTROY:
-		# 子模式 6 只写 `EvtData+0x11`（`Evt_stdPROC:120-124`），下一帧
-		# `Evt_stdPAINT2:88-92` 读到 1 才 `Evt_chtDESTROY()` 并清 0：销毁的是原版那扇
-		# 常驻对话窗，`p[2] == 0` 时连这条也不做；两种取值都立即推进记录。
-		# 工程的对话窗随 `Op.DIALOGUE` 的记录建立、那道门一收就拆，没有常驻窗可销毁，
-		# 所以这里不画任何东西（曾经误当成全屏黑遮罩，把整段演出压成黑屏）。
-		pass
+	elif p[0] == ScreenEffect.DIALOGUE_BACKDROP:
+		if p[2] not in [0, 1]:
+			push_error("对白黑底参数无效：%d" % p[2])
+			return false
+		_story._emit("dialogue-backdrop", {"enabled": p[2] == 1})
 	elif p[0] == ScreenEffect.SHAKE:
 		_story._events._schedule(&"shake", {
 			"kind": "shake",

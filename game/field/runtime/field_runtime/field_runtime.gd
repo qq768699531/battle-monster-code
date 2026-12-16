@@ -254,6 +254,7 @@ var _exp_bonus_shown_minutes := -1
 var _touch_view: Node2D
 var _fade: ColorRect
 var _cover: ColorRect
+@onready var _dialogue_backdrop: ColorRect = $DialogueBackdrop
 ## 世界画面滤镜（原生 `Evt_eftSET`）：世界渲染进 `WorldViewport`，滤镜材质挂在
 ## 显示它的 `WorldView` 上，读的是这张渲染目标而不是屏幕；关闭时把材质置空。
 var _world_filter: ShaderMaterial
@@ -1072,6 +1073,10 @@ func _drain_effects() -> bool:
 					return false
 			"cover":
 				_set_cover_state(int(effect.get("color", BLACK_RGB)), bool(effect.enabled))
+			"dialogue-backdrop":
+				_dialogue_backdrop.visible = bool(effect.enabled)
+				if _dialogue_backdrop.visible:
+					_mark_event_screen_black()
 			"shake":
 				_shake = Vector2(effect.x, effect.y)
 				_position_camera()
