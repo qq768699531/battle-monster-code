@@ -131,6 +131,41 @@ func test_touch_direct_item_use_after_first_menu_open() -> void:
 	assert_eq(field.story.progress.monsterCapacity, 80, "连续确认立即提交效果")
 
 
+func test_field_item_target_layout_and_touch_selection() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var field: FieldRuntime = _field_with_items(viewport, {"1001": 2})
+	field.story.progress.monsters = [
+		{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+			"nickname": 0, "hp": 1, "sp": 1, "feel": 0, "food": 100},
+		{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+			"nickname": 0, "hp": 1, "sp": 1, "feel": 0, "food": 100}]
+	field.story.progress.partyOrder = [0, 1]
+	field._open_menu()
+	var menu: Control = field.menu_view
+	menu.select_tab(MenuModel.Tab.ITEMS)
+	menu.item_navigation_open = true
+	menu.item_focus = 1
+	field.press(KEY_ENTER)
+	field.press(KEY_ENTER)
+	await wait_seconds(0.3)
+	assert_true(menu.item_target_open, "野外菜单经道具使用进入目标页")
+	var target: Control = menu._pages.item_target
+	var party: Control = target._party
+	assert_eq(party.global_position, Vector2(0, -13), "选择页正文保留设计坐标")
+	var slots: Array = party.selection_geometry().slots
+	for slot: Rect2i in slots:
+		assert_true(target.window.window_rect().encloses(Rect2(slot)), "精灵格完整位于窗口内")
+	_tap(viewport, Vector2(slots[1].get_center()))
+	assert_eq(menu.selected_party_member_index, 1, "触控选择第二只精灵")
+	field.press(KEY_ENTER)
+	assert_eq(field.story.progress.inventory["1001"], 1, "确认仅消耗一件道具")
+	field.press(KEY_ESCAPE)
+	await wait_seconds(0.3)
+	assert_false(menu.item_target_open, "返回道具页")
+
+
 func test_item_data_error_only_reaches_native_error_output() -> void:
 	var field: FieldRuntime = _field_with_items(self, {"7009": 1})
 	field._open_menu()

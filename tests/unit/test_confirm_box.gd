@@ -39,10 +39,10 @@ func test_select_layout_matches_the_native_box2() -> void:
 		"选择页是「是／否」，没有确定键")
 
 
-## 几何由脚本落定，不依赖实例根上的场景覆盖：导出转二进制时覆盖一旦丢掉，
-## Content 会退化成 0×0、正文与是/否全叠在原点（导出版本里出现过）。
+## 正文位置由窗口布局事件同步，内容尺寸由固有尺寸传给原生场景容器。
 func test_select_geometry_comes_from_the_script() -> void:
 	_box.present_select("前往飞艇吗?", 0)
+	await get_tree().process_frame
 	var content: Control = _box.get_node("ContentClip")
 	var body: Control = content.get_node("ConfirmBody")
 	var lines: Control = body.get_node("Lines")
@@ -60,6 +60,7 @@ func test_open_and_close_clip_content_above_box2_bottom_border() -> void:
 	var content: Control = _box.get_node("ContentClip")
 	var player: AnimationPlayer = _box.get_node("WindowFrame/AnimationPlayer")
 	_box.open_window()
+	await get_tree().process_frame
 	player.advance(0.05)
 	assert_true(content.clip_contents)
 	assert_eq(content.mouse_filter, Control.MOUSE_FILTER_IGNORE, "裁剪容器不阻挡触控")

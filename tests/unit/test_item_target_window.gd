@@ -33,7 +33,7 @@ func test_open_refreshes_title() -> void:
 
 func test_item_target_opens_as_single_window() -> void:
 	var menu: Control = MenuScene.instantiate()
-	menu.story_runtime = menu_fixture_story({})
+	menu.story_runtime = menu_fixture_story(MenuFixtureStory.initial_progress(0, 2))
 	get_tree().root.add_child(menu)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -43,7 +43,7 @@ func test_item_target_opens_as_single_window() -> void:
 	var menu_party: Control = menu.get_node("party")
 	menu.story_runtime.progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72],
-		"parameter": {}, "guildCode": 99}
+		"parameter": {}, "guildCode": 99, "inventory": {}}
 	menu.gameplay_catalog = Fixtures.data({"monsters": [{"id": 49, "kind": 0, "name_record": "item_mon.group.49.name",
 		"attribute_group": 3, "attribute_entry": 0,
 		"ability_inputs": [14, 13, 12, 11, 17, 16],
@@ -98,9 +98,12 @@ func test_item_target_opens_as_single_window() -> void:
 ## 原生 `Menu_Item_mKeyPressed` 的 quest_layer 9：OK 只调 `Ball_stdUseEx`，不改 layer，
 ## 所以二级窗能连续使用；CLR（-16）才关窗回背包。
 func test_item_use_stays_open_until_clear() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
 	var menu: Control = MenuScene.instantiate()
-	menu.story_runtime = menu_fixture_story({})
-	get_tree().root.add_child(menu)
+	menu.story_runtime = menu_fixture_story(MenuFixtureStory.initial_progress(0, 2))
+	viewport.add_child(menu)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	menu.story_runtime.progress = {"monsters": [
@@ -121,6 +124,17 @@ func test_item_use_stays_open_until_clear() -> void:
 	menu.selected_item_index = 0
 	assert_true(menu.use_selected_item(), "进二级选择窗")
 	await wait_seconds(0.3)
+	var target: Control = menu._pages.item_target
+	var party: Control = target._party
+	var frame: Rect2 = target.window.window_rect()
+	assert_eq(party.global_position, Vector2(0, -13), "选择页正文保留设计坐标")
+	var slots: Array = party.selection_geometry().slots
+	for slot: Rect2i in slots:
+		assert_true(frame.encloses(Rect2(slot)), "精灵格完整位于窗口内")
+	_click(viewport, Vector2(slots[1].get_center()))
+	assert_eq(menu.selected_party_member_index, 1, "点击窗口内第二只精灵")
+	_click(viewport, Vector2(slots[0].get_center()))
+	assert_eq(menu.selected_party_member_index, 0, "点击返回第一只精灵")
 	assert_true(menu.confirm_item_target(), "第一次 OK 使用成功")
 	assert_true(menu.item_target_open, "OK 使用后不关窗")
 	assert_eq(int(menu.story_runtime.progress.inventory.get("1001", 0)), 1, "第一次扣掉一个")
@@ -142,5 +156,29 @@ func test_item_use_stays_open_until_clear() -> void:
 	await wait_seconds(0.3)
 	assert_false(menu.get_node("item_target").visible, "CLR 后关窗")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")
+	menu.selected_tab = MenuModel.Tab.PARTY
+	menu.selected_party_member_index = 0
+	menu.open_party_detail()
+	await wait_seconds(0.3)
+	var detail: Control = menu._pages.party_detail
+	assert_true(menu.party_details_open, "打开详细情报")
+	assert_eq(detail.monster.global_position, Vector2.ZERO, "详细情报正文保留设计坐标")
+	assert_true(detail.window.window_rect().encloses(detail._caption.get_global_rect()),
+		"详细情报标题完整位于窗口内")
+	detail.handle_key("Escape")
+	await wait_seconds(0.3)
+	assert_false(menu.party_details_open, "详细情报可返回")
 	menu.queue_free()
 	await get_tree().process_frame
+
+
+func _click(viewport: SubViewport, point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	viewport.push_input(motion, true)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = pressed
+		viewport.push_input(event, true)

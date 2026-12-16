@@ -34,6 +34,7 @@ func test_field_page_body_clipping_and_footer_follow_window() -> void:
 		var page: Control = load(path).instantiate()
 		add_child(page)
 		page.show()
+		await get_tree().process_frame
 		var window: Control = page.window
 		var clip: Control = window.get_node("Content/BodyClip")
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
@@ -68,6 +69,7 @@ func test_guild_pages_clip_body_without_clipping_footer() -> void:
 		var page: Control = load(path).instantiate()
 		add_child(page)
 		page.show()
+		await get_tree().process_frame
 		var window: Control = page.get_node("Window")
 		var clip: Control = window.get_node("Content/BodyClip")
 		var panel: Control = clip.get_node("Panel")
@@ -92,6 +94,7 @@ func test_quest_detail_clips_body_and_keeps_footer_attached() -> void:
 	var page: Control = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
 	add_child_autofree(page)
 	page.show()
+	await get_tree().process_frame
 	var window: Control = page.window
 	var clip: Control = window.get_node("Content/BodyClip")
 	var footer: Control = window.get_node("Bounds/FooterLeft")
@@ -116,6 +119,7 @@ func test_monster_work_pages_clip_body_without_clipping_footer() -> void:
 		var page: Control = load(path).instantiate()
 		add_child(page)
 		page.show()
+		await get_tree().process_frame
 		var window: Control = page.window
 		var clip: Control = window.get_node("Content/BodyClip")
 		assert_not_null(clip.get_node_or_null("MonsterGrid"))

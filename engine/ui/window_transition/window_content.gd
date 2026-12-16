@@ -1,6 +1,11 @@
 @tool
 extends Control
 
+func _get_minimum_size() -> Vector2:
+	var size: Vector2 = get_parent().call("minimum_window_size")
+	return size
+
+
 ## 遮罩只限制子节点绘制，不改变内容布局或层级。
 var clip_inset := 0.0:
 	set(value):

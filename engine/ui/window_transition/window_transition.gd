@@ -2,9 +2,9 @@
 extends Control
 ## 窗口开合动画的播放与状态恢复。
 ##
-## `Content`、`Bounds/Body`、`Bounds/Footer`、`Bounds/Interior` 的显隐挂在 `open`／`close` 动画轨道上，
-## 相位 1／2 是条形，3 是展开过冲，4 是稳态。开合时保留窗框、标题、正文和页脚，
-## 并裁切到当前窗口矩形；几何与透明度在相位间用对称正弦缓动，关闭时逆向播放。
+## `Bounds` 与 `Content` 由场景中的 `CenterContainer` 按共同固有尺寸居中；开合动画只控制
+## 构件显隐与透明度，不改变窗口几何，因此动态正文定位和父级裁剪在整个过渡中保持一致。
+## `Content`、`Bounds/Body`、`Bounds/Footer`、`Bounds/Interior` 的显隐挂在 `open`／`close` 动画轨道上。
 ## 开窗先应用首相位，等请求所在帧绘制结束再启用播放器；同步装载页面的耗时不计入开窗。
 ## AnimationPlayer 仍是唯一时钟，宿主无需为图鉴或调试页单独延迟、计时或重播。
 ##
@@ -69,58 +69,39 @@ const BOX4_CHROME_NODES := [
 	set(value):
 		kind = value
 		if is_node_ready():
-			_apply_geometry()
+			_apply_chrome()
 
-## 条形相位（1／2／-2／-3）的窗高。原生 `Menu_win_Box4_DrawWindow` 用的是
-## `height_2 + 6`（`height_2` 即 `header_height`），头部 16 的页是 22；头部 12 的页（世界地图）
-## 要在自己的场景里声明 18。
+## 保留既有场景的序列化配置；窗口过渡不再改变窗框几何。
 @export var collapsed_height := 22
 ## 头部白条高度（原生 `Menu_win_Box4_Draw(..., widtha, height)` 的 height；世界地图是 12）。
 @export var header_height := 16:
 	set(value):
 		header_height = value
 		if is_node_ready():
-			_apply_geometry()
+			_apply_chrome()
 ## 两侧白边宽度（`Menu_win_Box4_Draw` 的第一个参数；资料／说明／世界地图窗是 12）。
 @export var side_width := 1:
 	set(value):
 		side_width = value
 		if is_node_ready():
-			_apply_geometry()
-## 窗口正文尺寸。原生 `Menu_win_Box4_DrawWindow(w, h)` 把窗口在 400×240 里居中，
-## 所以继承页只声明宽高即可，不用再去改 `Bounds` 的 offset。`Vector2i.ZERO` 表示沿用
-## 场景里已经摆好的 `Bounds` 矩形（给需要偏离居中规则的老页面用）。
+			_apply_chrome()
+## 窗口正文尺寸；CenterContainer 在场景布局中以该尺寸为最小值居中。
 @export var window_size := Vector2i.ZERO:
 	set(value):
 		window_size = value
 		if is_node_ready():
-			var previous_position := _normal_rect.position
-			_normal_rect = _base_rect()
-			if not content_follows_window:
-				var offset := Vector2(previous_position - _normal_rect.position)
-				for node: CanvasItem in $Content.get_children():
-					if node != $Content/BodyClip and (node is Control or node is Node2D):
-						node.position += offset
-				for node: CanvasItem in $Content/BodyClip.get_children():
-					if node is Control or node is Node2D:
-						node.position += offset
-			_apply_geometry()
+			_update_minimum_size()
 @export var phase := BoxPhase.STABLE:
 	set(value):
 		phase = value
 		if is_node_ready():
-			_apply_geometry()
+			_apply_chrome()
 			phase_changed.emit(value)
 			_sync_membership()
-## 正文是否跟着 `box4_window_rect` 的开合矩形走。原生各页的正文都相对
-## `Menu_win_Box4_DrawWindow` 写回的那个矩形画（相位 3 是 `y-6`、`height+12` 的条文），
-## 所以开了这一项的页把 `Content` 的子节点按稳态窗框相对摆位，相位偏移由组件统一给。
-## 默认关：老页面仍按 400×240 绝对坐标摆位。
+## 正文挂载时是否按窗口局部坐标保留原始位置；关闭时将原设计坐标换算为窗口局部坐标。
 @export var content_follows_window := false:
 	set(value):
 		content_follows_window = value
-		if is_node_ready():
-			_apply_geometry()
 ## 开本级时旧窗层的去向：false = 出栈（管理器收起它，调用方自己关窗／释放），
 ## true = 旧窗层留在栈里先收起，本级关掉后自动恢复（菜单收起 `Frame` 再开二级选择窗那种）。
 ## 窗口栈、背景层与冻结判据都归 `UiWindows`（`engine/ui/window_manager`）。
@@ -129,23 +110,6 @@ const BOX4_CHROME_NODES := [
 @export var reuse_previous_background := false
 ## 开合动画播放倍率；默认保持原生逐相位时长，页面可按表现需求单独调整。
 @export_range(0.1, 10.0, 0.1) var transition_speed := 1.0
-
-var geometry_phase := float(BoxPhase.STABLE):
-	set(value):
-		geometry_phase = value
-		if is_node_ready():
-			var start := floori(absf(value))
-			var last_phase := BoxPhase.STABLE
-			var sign := 1
-			if value < 0.0:
-				last_phase = -BoxPhase.CLOSING_FADED
-				sign = -1
-			var end := mini(start + 1, last_phase)
-			var first := Rect2(_rect_for_state(start * sign))
-			var second := Rect2(_rect_for_state(end * sign))
-			var fraction := _sine_ease(absf(value) - float(start))
-			_apply_rect(Rect2(first.position.lerp(second.position, fraction),
-				first.size.lerp(second.size, fraction)))
 
 var transition_alpha := 1.0:
 	set(value):
@@ -165,8 +129,6 @@ var _alpha_owner: CanvasItem
 var _dialog_started := false
 var _dialog_waiting := false
 
-var _normal_rect: Rect2i
-var _current_rect: Rect2
 ## Box4 稳态下场景自己声明的构件显隐与页脚颜色（见 `BOX4_CHROME_NODES`）。
 var _box4_chrome_visible: Dictionary = {}
 var _box4_title_visible: bool
@@ -175,17 +137,18 @@ var _box4_footer_color: Color
 
 func _ready() -> void:
 	$AnimationPlayer.speed_scale = transition_speed
-	_normal_rect = _base_rect()
 	_box4_title_visible = $Bounds/Title.visible
 	_box4_footer_color = $Bounds/Footer.color
-	$Content/BodyClip.offset_bottom = $Bounds/Body.offset_bottom
 	for path: String in BOX4_CHROME_NODES:
 		_box4_chrome_visible[path] = (get_node(path) as Control).visible
 	$AnimationPlayer.animation_finished.connect(_finished)
 	$Content.visibility_changed.connect(func() -> void: content_visibility_changed.emit())
+	$Bounds.item_rect_changed.connect(func() -> void: content_geometry_changed.emit())
+	$Content.item_rect_changed.connect(func() -> void: content_geometry_changed.emit())
 	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
 		_footer(slot).gui_input.connect(_on_footer_gui_input.bind(slot))
-	_apply_geometry()
+	_apply_chrome()
+	_update_minimum_size()
 	_sync_membership()
 
 
@@ -288,14 +251,15 @@ func footer_available(slot: FooterSlot) -> bool:
 
 func footer_rect(slot: FooterSlot) -> Rect2i:
 	var footer: Control = _footer(slot)
-	if is_inside_tree():
-		return Rect2i(footer.get_global_rect())
 	var panel := Rect2(_base_rect())
 	var start := panel.position + panel.size * Vector2(footer.anchor_left, footer.anchor_top) + \
 		Vector2(footer.offset_left, footer.offset_top)
 	var end := panel.position + panel.size * Vector2(footer.anchor_right, footer.anchor_bottom) + \
 		Vector2(footer.offset_right, footer.offset_bottom)
-	return Rect2i(start, end - start)
+	var transform := get_global_transform()
+	var global_start := transform * start
+	var global_end := transform * end
+	return Rect2i(global_start, global_end - global_start)
 
 
 func _footer(slot: FooterSlot) -> Control:
@@ -390,7 +354,9 @@ func phase_fraction() -> float:
 
 
 func window_rect() -> Rect2:
-	return _current_rect
+	var frame := Rect2(_base_rect())
+	var transform := get_transform()
+	return Rect2(transform * frame.position, transform.basis_xform(frame.size))
 
 
 func content_alpha() -> float:
@@ -410,20 +376,21 @@ func set_title_icon(texture: Texture2D) -> void:
 func set_content(node: CanvasItem) -> void:
 	if node.get_parent() != $Content:
 		var original_position := (get_global_transform().affine_inverse() * node.get_global_transform()).origin
-		var original_size := Vector2.ZERO
-		if node is Control:
-			original_size = node.size
-		node.reparent($Content, false)
+		node.reparent($Content, not content_follows_window)
 		if not content_follows_window:
-			if node is Control:
-				node.anchor_left = 0.0
-				node.anchor_top = 0.0
-				node.anchor_right = 0.0
-				node.anchor_bottom = 0.0
-				node.position = original_position - Vector2(_normal_rect.position)
-				node.size = original_size
-			elif node is Node2D:
-				node.position = original_position - Vector2(_normal_rect.position)
+			node.set("position", original_position - Vector2(_base_rect().position))
+
+
+func minimum_window_size() -> Vector2:
+	var minimum := Vector2(228, 240)
+	if window_size != Vector2i.ZERO:
+		minimum = Vector2(window_size)
+	return minimum
+
+
+func _update_minimum_size() -> void:
+	$Bounds.update_minimum_size()
+	$Content.update_minimum_size()
 
 
 ## 正文单独裁切到内框下沿，标题与页脚仍由完整窗口区域裁切。
@@ -526,16 +493,7 @@ func _sync_phase_visibility() -> void:
 	set_chrome_alpha(chrome_alpha)
 
 
-func _apply_geometry() -> void:
-	_apply_rect(Rect2(_rect_for_state(phase)))
-
-
-func _apply_rect(rect: Rect2) -> void:
-	_current_rect = rect
-	$Bounds.position = rect.position
-	$Bounds.size = rect.size
-	$Content.position = rect.position
-	$Content.size = rect.size
+func _apply_chrome() -> void:
 	var clip_inset := 0.0
 	if kind == BoxKind.BOX2:
 		clip_inset = BOX2_BORDER_WIDTH
@@ -545,13 +503,6 @@ func _apply_rect(rect: Rect2) -> void:
 		_apply_box2_chrome()
 	else:
 		_apply_box4_chrome()
-	content_geometry_changed.emit()
-
-
-func _rect_for_state(state: int) -> Rect2i:
-	if kind == BoxKind.BOX2:
-		return WindowGeometry.box2_window_rect(_normal_rect, state)
-	return WindowGeometry.box4_window_rect(_normal_rect, state, collapsed_height)
 
 
 ## 原生 `Menu_win_Box4_Draw`：头部白条 3 + header_height，正文两侧各留 side_width 白边，
@@ -589,9 +540,7 @@ func _apply_box2_chrome() -> void:
 
 
 func _base_rect() -> Rect2i:
-	if window_size == Vector2i.ZERO:
-		return Rect2i($Bounds.get_rect())
-	return WindowGeometry.box4_window_frame(window_size)
+	return WindowGeometry.box4_window_frame(Vector2i(minimum_window_size()))
 
 
 func _finished(animation: StringName) -> void:
