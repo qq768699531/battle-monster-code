@@ -26,9 +26,14 @@ _data = {
 "activity": SubResource("activity")
 }
 
-[node name="BusyOverlay" type="CanvasLayer"]
+[node name="BusyOverlay" type="Control"]
 process_mode = 3
-layer = 100
+visibility_layer = 2
+z_index = 4094
+z_as_relative = false
+offset_right = 400.0
+offset_bottom = 240.0
+mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Blocker" type="Control" parent="."]

@@ -153,6 +153,7 @@ func test_queue_waits_for_battle_and_freezes_field() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	var field := FixtureField.new()
 	entry.add_child(field)
@@ -202,6 +203,7 @@ func test_failed_evolution_keeps_queue_and_restores_field() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	var field := FixtureField.new()
 	entry.add_child(field)

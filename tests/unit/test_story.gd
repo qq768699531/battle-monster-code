@@ -1807,7 +1807,7 @@ func test_quest_progress_prompt() -> void:
 
 
 func test_quest_notices_are_immediate_and_ordered() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := NoticeStack.new()
 	MessageStack.active = stack
 	var story = _story(_provider([]))
@@ -1872,7 +1872,7 @@ func test_battle_rewards_are_granted_when_result_window_opens() -> void:
 	field.story = story
 	Messages.advance(10.0)
 	var previous_position: Vector2 = Messages.message_position
-	var default_stack: Control = MessageStackScene.instantiate()
+	var default_stack: CanvasLayer = MessageStackScene.instantiate()
 	assert_eq(previous_position, default_stack.message_position, "进入战斗前使用场景配置的底部位置")
 	default_stack.free()
 	Messages.push(-1, "existing")
@@ -3124,6 +3124,7 @@ func test_airship_reachable_corner_keeps_blocked_animation() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	entry._field = field
 	var actor: FieldActor = field._actors._actors[0]["group"]
@@ -3230,6 +3231,7 @@ func _check_airship_corner(first: Key, second: Key) -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	entry._field = field
 	var actor: FieldActor = field._actors._actors[0]["group"]

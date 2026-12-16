@@ -34,6 +34,8 @@ enum Previous {
 const SCREEN_SHADE_SCENE := preload("res://engine/ui/screen_shade/screen_shade.tscn")
 ## 逻辑分辨率：背景层按整屏铺，和 400×240 的窗口坐标系一致。
 const LOGICAL_SIZE := Vector2(400, 240)
+## 场景画布使用第 1 层，窗口与背景组件使用第 2 层；独立视口只读取场景层。
+const SCENE_CANVAS_MASK := 1
 
 ## 入栈顺序（栈底在前）。`host` 记入栈时的父节点：出栈时窗层可能已经被换父或释放。
 var _entries: Array[Dictionary] = []
@@ -52,9 +54,7 @@ var _shade_queued := false
 var _background: Image
 ## 原版 MapRes.map_scratch_image 在关窗后仍存在，进化演出会复用上一张。
 var _last_background: Image
-## 正在抓帧的会话数。抓帧期间背景层必须保持不画：快照要的是窗层下面的原始画面，
-## 背景层自己要是也被抓进去，画快照时就会再压暗一次（两次各压 50% ≈ 只余四分之一亮度），
-## 看起来就是「不透明黑」而不是半透明模糊。
+## 抓帧结束后才展示背景，避免定格图尚未就绪时先显示空背景。
 var _captures_in_flight := 0
 ## 背景层会话还开着：栈空过但没超过换页宽限期。换页时栈会瞬间变空（前一页收起、后一页入栈），
 ## 这期间要沿用同一张定格帧、不重新抓帧也不收背景层，否则会闪一帧「没有半透明模糊」。
@@ -280,64 +280,41 @@ func last_background() -> Image:
 
 ## 换掉定格的整帧并立刻让背景层改用它（抓帧器与用例的入口）。
 func set_background(image: Image) -> void:
-	var valid_image: Image = null
-	if image != null and not image.is_empty() and not _is_blank(image):
-		valid_image = image
-	_background = valid_image
-	if _background != null:
-		_last_background = _background
+	if image == null or image.is_empty():
+		push_error("窗口背景抓帧为空，无法设置定格背景。")
+		return
+	_background = image
+	_last_background = image
 	if _shade != null and is_instance_valid(_shade):
 		_shade.set_snapshot(_background)
 
 
-## 抓帧可能撞上「场景还没画出来」的那一帧（战斗结算、切场景时都遇到过）：
-## 全黑快照画出来就是整屏黑。这种快照宁可不存，让 `ScreenShade` 退回实时采样——
-## 至少能看到半透明模糊的场景，而不是黑色盖住一切。
-func _is_blank(image: Image) -> bool:
-	var step_x: int = maxi(1, image.get_width() / 8)
-	var step_y: int = maxi(1, image.get_height() / 8)
-	var samples := 0
-	for y in range(0, image.get_height(), step_y):
-		for x in range(0, image.get_width(), step_x):
-			var color := image.get_pixel(x, y)
-			# 只看颜色深浅，不看 alpha：视口抓帧是不透明的（alpha 恒为 1），
-			# 把 alpha 算进来会让任何一张全黑帧都不算 blank，检查形同虚设。
-			if color.r > 0.03 or color.g > 0.03 or color.b > 0.03:
-				return false
-			samples += 1
-	return samples > 0
-
-
-## 窗层会话的第一扇窗：先让它在这一帧里不画，等宿主把 HUD 收起后抓一整帧，再把窗层放出来。
+## 窗层会话的第一扇窗：等宿主把 HUD 收起后，通过独立视口抓取场景画布。
 ## 抓到的图就是原生 `Field_Basic_Capture` 写进 `MapRes.map_scratch_image` 的那一张
 ## （`Map_Draw` + `Object_procDRAW`，不含 HUD、也不含窗本身）；之后同一会话里的子窗都画
-## 这一张，背景完全静止。抓帧必须在「窗层出现前」完成：实时采样屏幕纹理
-## 独立视口共享场景画布，只捕获窗口以下的画面；交互、提示和点击反馈各自位于 CanvasLayer，
-## 不参与快照，也不需要为抓帧改变这些层的可见性。
+## 这一张，背景完全静止。窗口与遮罩的画布位不在视口掩码里，独立 CanvasLayer 也不共享，
+## 因此不需要在抓帧时更改窗口、交互、提示或点击反馈的绘制状态。
 func _begin_window_session(layer: CanvasItem) -> void:
 	if layer == null:
 		return
 	if layer.has_method("window_reuses_background") and layer.call("window_reuses_background"):
+		if _last_background == null:
+			push_error("窗口要求复用背景，但没有先前的定格背景。")
+			return
 		_session_open = true
 		_background = _last_background
 		_sync_shade()
 		return
-	# 这一帧先不把窗层画进去：只关绘制、不改可见性，`any_open()` 与页面状态都不受影响。
-	# 背景层同样不能画：上一会话刚收起时它的隐藏还排在空中帧里，不先压住就会连自己
-	# 一起被抓进快照（叠两次压暗 = 近黑不透明），`_apply_shade` 在抓帧期间也不再放它出来。
 	_captures_in_flight += 1
 	_session_open = true
-	if _shade != null and is_instance_valid(_shade):
-		_shade.hide()
-	# 只改 modulate.a、不改可见性：`any_open()` 与页面状态照旧，宿主这一帧照常收 HUD。
-	layer.modulate.a = 0.0
 	# process_frame 在宿主的 _process 之前发出，视口仍可能保留带 HUD 的上一帧。
-	# 先留出完整的逻辑更新，再等这一帧实际画完；读取纹理后才能恢复窗层与背景层。
+	# 先留出完整的逻辑更新，再等这一帧实际画完。
 	var viewport := layer.get_viewport()
 	var capture_viewport := SubViewport.new()
 	capture_viewport.disable_3d = true
 	add_child(capture_viewport)
 	capture_viewport.world_2d = viewport.world_2d
+	capture_viewport.canvas_cull_mask = SCENE_CANVAS_MASK
 	capture_viewport.size = Vector2i(viewport.get_visible_rect().size)
 	capture_viewport.canvas_transform = viewport.canvas_transform
 	capture_viewport.global_canvas_transform = viewport.global_canvas_transform
@@ -347,8 +324,6 @@ func _begin_window_session(layer: CanvasItem) -> void:
 	var image := capture_viewport.get_texture().get_image()
 	capture_viewport.queue_free()
 	set_background(image)
-	if is_instance_valid(layer):
-		layer.modulate.a = 1.0
 	_captures_in_flight -= 1
 	_sync_shade()
 
@@ -424,7 +399,7 @@ func _sync_shade() -> void:
 func _apply_shade() -> void:
 	_shade_queued = false
 	if _captures_in_flight > 0:
-		# 抓帧这一帧不能出现背景层（见 `_begin_window_session`）；抓完会再 `_sync_shade()`。
+		# 定格图就绪后再展示背景层。
 		return
 	var bottom := _bottom_layer()
 	if bottom == null:

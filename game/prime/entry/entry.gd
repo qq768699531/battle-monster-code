@@ -12,6 +12,7 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 ## 全在各视图的 `AnimationPlayer` 里，脚本只消费它们的 `animation_finished`。这个游戏没有 pause。
 
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const BusyOverlayView = preload("res://engine/ui/busy_overlay/busy_overlay.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
@@ -45,6 +46,7 @@ const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtim
 const EVOLUTION_SCENE = preload("res://game/growth/monster_evolution/monster_evolution.tscn")
 const EVOLUTION_SOUND := 119
 const TITLE_MUSIC := 101
+const SCENE_TRANSITION_Z := RenderingServer.CANVAS_ITEM_Z_MAX - 2
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
@@ -66,9 +68,11 @@ const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
 @onready var _title = $Title
 @onready var _background = $Background
 @onready var _prime_view: Node2D = $PrimeView
+@onready var _dynamic_content: Node2D = $DynamicContent
+@onready var _busy_overlay: BusyOverlayView = $BusyOverlay
 @onready var _gamepad_hints: CanvasLayer = GamepadHints
 ## 消息栈是 autoload（`Messages`）：全局唯一浮层，这里只取引用传给野外运行时。
-@onready var _messages: Control = get_node_or_null("/root/Messages") as Control
+@onready var _messages: CanvasLayer = get_node_or_null("/root/Messages") as CanvasLayer
 @onready var _audio: Node = get_node("/root/AudioManager")
 
 var _runtime: PrimeTitleRuntime
@@ -201,7 +205,7 @@ func _ready() -> void:
 		_service_configuration_error = str(service_config.error)
 	_service_client.response_received.connect(_on_service_response)
 	_service_client.busy_changed.connect(_on_network_busy_changed)
-	BusyOverlay.confirmation_closed.connect(_on_network_timeout_confirmed)
+	_busy_overlay.confirmation_closed.connect(_on_network_timeout_confirmed)
 	add_child(_service_client)
 	_refresh_slots()
 	_runtime.set_settings(PrimeSettingsStore.load_settings())
@@ -308,15 +312,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadMotion:
-		if not BusyOverlay.is_active() and _battle_session == null and \
+		if not _busy_overlay.is_active() and _battle_session == null and \
 				_field != null and not _field_prime_page and _field.battle_view == null and \
 				_field.handle_stick(event):
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
-	if BusyOverlay.is_active() and event.is_pressed():
-		BusyOverlay.handle_key_event(event)
+	if _busy_overlay.is_active() and event.is_pressed():
+		_busy_overlay.handle_key_event(event)
 		get_viewport().set_input_as_handled()
 		return
 	if _battle_session != null:
@@ -368,8 +372,8 @@ func _update_gamepad_hints() -> void:
 
 
 func _handle_prime_key_event(event: InputEvent) -> bool:
-	if BusyOverlay.is_active() and event.is_pressed():
-		return BusyOverlay.handle_key_event(event)
+	if _busy_overlay.is_active() and event.is_pressed():
+		return _busy_overlay.handle_key_event(event)
 	if (_field != null and not _field_prime_page) or _runtime == null:
 		return false
 	if event is InputEventKey and event.echo:
@@ -406,13 +410,13 @@ func _handle_prime_key_event(event: InputEvent) -> bool:
 
 ## 命中区按钮被点到：按原生键码派发（`repeats` = 同一区域连按次数，等价原生触点的 press_count）。
 func _on_region_pressed(key: int, repeats: int) -> void:
-	if _runtime == null or BusyOverlay.is_active():
+	if _runtime == null or _busy_overlay.is_active():
 		return
 	_runtime.key_repeat(key, repeats)
 
 
 func _on_region_hovered(key: int) -> void:
-	if _runtime == null or BusyOverlay.is_active():
+	if _runtime == null or _busy_overlay.is_active():
 		return
 	if key >= PrimeLayout.NUMBER_PAD_DIGIT_0 and key <= PrimeLayout.NUMBER_PAD_DIGIT_0 + 9:
 		_runtime.select_number_pad_digit(key - PrimeLayout.NUMBER_PAD_DIGIT_0)
@@ -698,14 +702,14 @@ func _on_network_busy_changed(active: bool) -> void:
 		if _network_busy_task == 0:
 			_network_timeout_message = ""
 			_runtime.key_up()
-			_network_busy_task = BusyOverlay.begin_task(
+			_network_busy_task = _busy_overlay.begin_task(
 				AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
 	elif _network_busy_task != 0:
 		if _network_transition_waiting:
 			return
 		if not _network_timeout_message.is_empty():
 			_network_timeout_task = _network_busy_task
-		BusyOverlay.end_task(_network_busy_task, _network_timeout_message)
+		_busy_overlay.end_task(_network_busy_task, _network_timeout_message)
 		_network_busy_task = 0
 		_network_timeout_message = ""
 
@@ -1615,7 +1619,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		return false
 	_audio.stop_all(self)
 	_field = FIELD_SCENE.instantiate()
-	add_child(_field)
+	_dynamic_content.add_child(_field)
 	BigScenes.enter_field(_field)
 	_apply_current_settings()
 	_field.title_requested.connect(_return_to_title)
@@ -1633,7 +1637,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
 	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
 		push_error("野外载入失败：存档槽 %d" % slot)
-		remove_child(_field)
+		_dynamic_content.remove_child(_field)
 		_field.queue_free()
 		_field = null
 		BigScenes.enter_menu()
@@ -1975,7 +1979,7 @@ func _open_network_battle(slot: int) -> void:
 	if not resources.initialize(AssetCatalog, event_scripts):
 		return
 	var session := BattleSession.new()
-	add_child(session)
+	_dynamic_content.add_child(session)
 	_battle_session = session
 	if not session.prepare(_save_store, slot, resources, AssetCatalog, _runtime.network_server_time_delta_seconds):
 		return
@@ -1986,9 +1990,9 @@ func _open_network_battle(slot: int) -> void:
 	session.audio_stop_requested.connect(_field_audio_stop_requested)
 	_battle_transition = BattleTransition.instantiate()
 	# PrimeView 位于 z=900；准备动画和交接后的淡出都必须盖住菜单与战斗画面。
-	_battle_transition.z_index = RenderingServer.CANVAS_ITEM_Z_MAX
+	_battle_transition.z_index = SCENE_TRANSITION_Z
 	_battle_transition.hide()
-	add_child(_battle_transition)
+	_dynamic_content.add_child(_battle_transition)
 	_battle_transition.effect_requested.connect(_field_effect_requested)
 	_battle_transition.battle_ready.connect(_network_battle_ready)
 	_battle_transition.completed.connect(_network_battle_transition_finished)
@@ -2284,7 +2288,7 @@ func _return_to_title() -> void:
 	_field.effect_requested.disconnect(_field_effect_requested)
 	_field.exclusive_effect_requested.disconnect(_field_exclusive_effect_requested)
 	_field.audio_stop_requested.disconnect(_field_audio_stop_requested)
-	remove_child(_field)
+	_dynamic_content.remove_child(_field)
 	_field.queue_free()
 	_field = null
 	_current_island_id = ""
@@ -2364,7 +2368,7 @@ func _start_queued_evolution() -> bool:
 	_evolution_field_visible = _field.visible
 	_field.visible = false
 	_evolution_view = EVOLUTION_SCENE.instantiate()
-	add_child(_evolution_view)
+	_dynamic_content.add_child(_evolution_view)
 	if not _evolution_view.start(int(evolution.species), int(evolution.nickname), AssetCatalog,
 			background):
 		_evolution_view.hide()

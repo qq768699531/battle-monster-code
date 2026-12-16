@@ -159,7 +159,7 @@ func test_mail_preparation_distinguishes_invalid_gift_from_insufficient_money() 
 
 
 func test_money_claim_does_not_announce_or_replay_after_failed_save() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
 	var store := FixtureStore.new()
@@ -194,7 +194,7 @@ func test_money_claim_does_not_announce_or_replay_after_failed_save() -> void:
 
 
 func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var messages := FixtureMessages.new()
 	MessageStack.active = messages
 	var gifts := [

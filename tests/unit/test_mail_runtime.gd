@@ -735,6 +735,8 @@ func _has_back_region(regions: Array, back: Rect2i) -> bool:
 func test_warning_close_does_not_restart_on_repeated_input() -> void:
 	var context := _context()
 	context.set_warning(1, "赠送成功。")
+	context.tick(0.2)
+	assert_eq(context.warning_state, 4)
 	context._dispatch_key(TouchCode.Key.OK)
 	context.tick(0.06)
 	assert_eq(context.warning_state, -2)
@@ -847,7 +849,8 @@ func test_mail_recipient_display_groups_edits_and_keeps_canonical_id() -> void:
 	mail.kind = 1
 	mail.number_input.focus(true)
 	_dispatch(mail, context, TouchCode.Key.OK)
-	_digits(mail, context, "01212345678")
+	for digit in "01212345678":
+		_dispatch(mail, context, UI.NUMBER_PAD_DIGIT_0 + int(digit))
 	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
 	add_child_autofree(page)
 	assert_true(page.configure(AssetCatalog))

@@ -61,7 +61,7 @@ func test_first_menu_direct_item_use_while_stopping() -> void:
 	menu.item_focus = 1
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	MessageStack.active = stack
 	field.press(KEY_ENTER)
 	field.press(KEY_ENTER)
@@ -142,7 +142,7 @@ func test_item_data_error_only_reaches_native_error_output() -> void:
 	var before: Dictionary = field.story.progress.duplicate(true)
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	MessageStack.active = stack
 	menu.use_selected_item()
 	MessageStack.active = previous

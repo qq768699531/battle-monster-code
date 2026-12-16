@@ -12,6 +12,8 @@ const IdInput = preload("res://game/prime/pages/id_input/id_input.gd")
 const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
+const MapEffectCatalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
+const MailView = preload("res://game/prime/pages/mail_view/mail_view.gd")
 
 
 class FieldSlot extends RefCounted:
@@ -182,16 +184,10 @@ func _click_selected_market_row(entry: Node2D) -> void:
 	fail_test("购买行缺少触控命中区")
 
 
-func _settle_busy() -> void:
+func _settle_busy(entry: Node2D) -> void:
 	for index in range(5):
-		BusyOverlay._box.window.advance_transition(1.0)
+		entry._busy_overlay._box.window.advance_transition(1.0)
 		await get_tree().process_frame
-
-
-func before_each() -> void:
-	super()
-	if BusyOverlay.is_active() and not BusyOverlay.is_busy():
-		await _settle_busy()
 
 
 func test_network_requests_wait_for_the_current_page_window() -> void:
@@ -227,13 +223,13 @@ func test_network_requests_wait_for_the_current_page_window() -> void:
 		assert_eq(context.window_state, -1, "%s 开始收窗" % operation)
 		assert_true(window.window_open(), "%s 收窗时仍显示窗口" % operation)
 		assert_true(entry.started.is_empty(), "%s 收窗前不启动请求" % operation)
-		assert_false(BusyOverlay.is_busy(), "%s 收窗前不显示等待提示" % operation)
+		assert_false(entry._busy_overlay.is_busy(), "%s 收窗前不显示等待提示" % operation)
 		entry._prime_view.advance_presentations(1.0)
 		entry._process(0.0)
 		assert_false(window.window_open(), "%s 收窗完成" % operation)
 		assert_eq(entry.started.size(), 1)
 		assert_eq(entry.started[0].action, operation)
-		assert_true(BusyOverlay.is_busy(), "%s 收窗后显示等待提示" % operation)
+		assert_true(entry._busy_overlay.is_busy(), "%s 收窗后显示等待提示" % operation)
 		var payload: Dictionary
 		match operation:
 			"battle-log":
@@ -316,8 +312,8 @@ func test_battle_business_rejection_still_opens_result_window() -> void:
 	assert_eq([context.network_detail, context.network_request_pending,
 		context.network_result.get("status")], [true, false, 409])
 	entry._on_network_busy_changed(false)
+	await _settle_busy(entry)
 	entry.queue_free()
-	await _settle_busy()
 
 
 ## 市场／未知岛／邮箱／对战的 HTTP 500 与对战成功码下的坏形状都是技术错误：只原生报错并停在原状态，
@@ -330,8 +326,8 @@ func test_claim_mail_missing_still_opens_result_window() -> void:
 	assert_eq([context.network_detail, context.network_request_pending,
 		context.network_result.get("status")], [true, false, 404])
 	entry._on_network_busy_changed(false)
+	await _settle_busy(entry)
 	entry.queue_free()
-	await _settle_busy()
 
 
 func test_failed_page_request_reports_natively_without_scene_error() -> void:
@@ -356,8 +352,8 @@ func test_failed_page_request_reports_natively_without_scene_error() -> void:
 			[-4, 0, false, true, false], "%s 不开错误窗也不写画面提示" % operation)
 		assert_true(context.network_request_pending, "%s 失败不当作请求已完成" % operation)
 		entry._on_network_busy_changed(false)
+		await _settle_busy(entry)
 		entry.queue_free()
-		await _settle_busy()
 
 
 func _failed_navigation_entry(operation: String, status: int = 500,
@@ -529,7 +525,7 @@ func test_friend_id_accepts_keyboard_input() -> void:
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	await get_tree().process_frame
 	assert_true(zone.friend_input)
-	assert_false(BusyOverlay.is_active())
+	assert_false(entry._busy_overlay.is_active())
 	zone.dispatch(entry._runtime, TouchCode.Key.OK)
 	entry._present_state(entry._runtime.tick(0.0).paint)
 	var event := InputEventKey.new()
@@ -628,11 +624,63 @@ func test_mail_request_keeps_prompt_until_page_transition_finishes() -> void:
 	entry._on_network_busy_changed(true)
 	entry._on_service_response("mail-list", 200, {"messages": []})
 	entry._on_network_busy_changed(false)
-	assert_true(BusyOverlay.is_busy(), "邮箱旧窗关闭期间保留联网提示")
+	assert_true(entry._busy_overlay.is_busy(), "邮箱旧窗关闭期间保留联网提示")
 	_advance_page(entry, 1.0)
 	assert_eq(mail.page, mail.Page.INBOX)
 	entry._finish_network_transition()
-	assert_false(BusyOverlay.is_busy())
+	assert_false(entry._busy_overlay.is_busy())
+
+
+func test_mail_number_input_touch_keys_use_region_buttons() -> void:
+	var entry := _entry()
+	entry._field = null
+	entry._runtime.scene = Prime.NETWORK
+	entry._runtime.network_menu_open = true
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
+	entry._runtime.network_runtime.network_mail_open = true
+	var mail: RefCounted = entry._runtime.network_runtime.mail_runtime
+	mail.open()
+	mail.page = mail.Page.FORM
+	mail.number_input.focus(true)
+	mail.number_input.handle(TouchCode.Key.OK, "", 11)
+	entry._runtime.window_state = 4
+	var backdrop := ColorRect.new()
+	backdrop.size = Vector2(400, 240)
+	backdrop.color = Color(0.1, 0.3, 0.5)
+	backdrop.z_index = 899
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry._dynamic_content.add_child(backdrop)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var base := get_viewport().get_texture().get_image()
+	var pressed: Array[int] = []
+	var released: Array[bool] = []
+	entry._prime_view.region_pressed.connect(func(key: int, _repeats: int) -> void:
+		pressed.append(key))
+	entry._prime_view.region_released.connect(func() -> void: released.append(true))
+	entry._present_state(entry._runtime._paint(0.0))
+	await wait_process_frames(2)
+	await RenderingServer.frame_post_draw
+	var overlay := get_viewport().get_texture().get_image()
+	var frozen: Image = UiWindows.background()
+	var area := Rect2i(0, 60, 100, 150)
+	assert_gt(_image_difference(base, overlay, area), 20, "邮箱数字面板必须实际绘制")
+	assert_not_null(frozen)
+	assert_eq(_image_difference(base, frozen, area), 0, "邮箱数字面板不能进入窗口定格帧")
+	var geometry: Dictionary = MailView.geometry()
+	for key: int in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		var point := Vector2((geometry.touch_keys[key] as Rect2i).get_center())
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = point
+			event.global_position = point
+			get_tree().root.push_input(event, true)
+			await get_tree().process_frame
+		assert_eq(pressed.pop_back(), key, "邮箱触控键应由 RegionButtons 命中")
+		assert_eq(released.size(), 1, "邮箱触控键松开应只派发一次")
+		released.clear()
 
 
 func test_network_notice_closes_before_slot_page() -> void:
@@ -1058,6 +1106,73 @@ func test_settings_footer_uses_its_visible_controls() -> void:
 		pressed.clear()
 		repeats.clear()
 		released.clear()
+
+
+func test_field_window_capture_keeps_map_effect_but_excludes_overlays() -> void:
+	var entry := _entry()
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var slot := FieldSlot.new()
+	slot.progress = Story.initial_progress(0, 2)
+	Story.place_hero(slot.progress, 41, Vector2i(3, 2))
+	slot.progress.eventId = 65535
+	var field: Node2D = FieldScene.instantiate()
+	entry.add_child(field)
+	entry._field = field
+	assert_true(field.start_slot(slot, 0, resources, AssetCatalog))
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var ordinary: Image = field._world_viewport.get_texture().get_image()
+	var screen_without_effect: Image = get_viewport().get_texture().get_image()
+	field._map_effect.present(MapEffectCatalog.static_state(MapEffectCatalog.Kind.WHITE))
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var with_effect: Image = field._world_viewport.get_texture().get_image()
+	var before_menu: Image = get_viewport().get_texture().get_image()
+	assert_gt(_image_difference(ordinary, with_effect, Rect2i(150, 30, 40, 40)), 100,
+		"真实地图特效必须改变野外画面")
+	var message_position: Vector2 = Messages.message_position
+	Messages.message_position = Vector2(135, 60)
+	Messages.push(-1, "capture overlay")
+	Messages.advance(0.3)
+	NativeTouchFeedback._accept_position(Vector2(260, 100), false)
+	NativeTouchFeedback._effects.back().player.pause()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var with_overlays: Image = get_viewport().get_texture().get_image()
+	var message_area := Rect2i(135, 50, 100, 25)
+	var feedback_area := Rect2i(240, 80, 40, 40)
+	assert_gt(_image_difference(before_menu, with_overlays, message_area), 10,
+		"消息必须实际绘制在画面上")
+	assert_gt(_image_difference(before_menu, with_overlays, feedback_area), 10,
+		"点击特效必须实际绘制在画面上")
+	field._open_menu()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen)
+	var scene_area := Rect2i(150, 30, 40, 15)
+	assert_gt(_image_difference(screen_without_effect, frozen, scene_area), 100,
+		"窗口快照保留真实地图特效")
+	assert_lt(_image_difference(before_menu, frozen, scene_area), 5)
+	assert_gt(_excluded_overlay_pixels(before_menu, with_overlays, frozen, message_area), 200,
+		"消息绘制区域中的快照像素保留背景")
+	assert_gt(_excluded_overlay_pixels(before_menu, with_overlays, frozen, feedback_area), 200,
+		"点击特效绘制区域中的快照像素保留背景")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var opened: Image = get_viewport().get_texture().get_image()
+	assert_gt(_excluded_overlay_pixels(with_overlays, before_menu, opened, message_area), 10,
+		"消息保持在窗口和遮罩之上")
+	assert_gt(_excluded_overlay_pixels(with_overlays, before_menu, opened, feedback_area), 10,
+		"点击特效保持在窗口和遮罩之上")
+	assert_true(Messages.visible)
+	assert_true(NativeTouchFeedback._effects.back().is_visible_in_tree())
+	assert_true(field.menu_view.get_node("TouchControls").is_visible_in_tree())
+	Messages.clear_all()
+	Messages.message_position = message_position
 
 
 func test_field_settings_panel_uses_its_own_controls() -> void:

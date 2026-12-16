@@ -36,11 +36,13 @@ region = Rect2(37, 74, 24, 7)
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(74, 74, 19, 7)
 [node name="TouchControls" type="Node2D"]
+visibility_layer = 2
+z_index = 4095
+z_as_relative = false
 texture_filter = 1
 script = ExtResource("1")
 
-[node name="InteractionLayer" type="CanvasLayer" parent="."]
-layer = 1
+[node name="InteractionLayer" type="Node2D" parent="."]
 
 [node name="Pad" type="Control" parent="InteractionLayer"]
 position = Vector2(-3, 137)

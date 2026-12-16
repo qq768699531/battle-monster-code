@@ -224,6 +224,7 @@ _data = {
 }
 
 [node name="WindowTransition" type="Control"]
+visibility_layer = 2
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2

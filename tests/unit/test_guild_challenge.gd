@@ -76,7 +76,7 @@ func _challenge_field(rank: int, entries: Array, completed: Array = []) -> Chall
 
 
 func test_challenge_gate_top_rank_stays_in_guild_menu() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	MessageStack.active = stack
@@ -96,7 +96,7 @@ func test_challenge_gate_top_rank_stays_in_guild_menu() -> void:
 
 
 func test_challenge_gate_uses_native_order_and_boundary() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	MessageStack.active = stack

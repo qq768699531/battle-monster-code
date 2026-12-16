@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 ## 原生消息提示栈（`Game_infoInit` / `Game_infoDraw`，见 `wiki\ui\message-stack.md`）。
 ##
 ## 8 槽环形缓冲：新消息入栈时旧消息上移一行，每条消息的场景播放器负责移动和生命周期，
@@ -143,7 +143,7 @@ static func push_quest_progress(title: String, goal_text: String) -> bool:
 
 ## 全局唯一实例。原生 `Game_infoInit` 是**全局函数**，任何系统都能直接推一条；
 ## 本工程用静态实例指针复刻这一点：持有者 `_enter_tree()` 登记，`_exit_tree()` 注销。
-static var active: Control
+static var active: Node
 ## 栈还没挂上时（标题层、启动期）先缓存，挂上后按顺序补推；超过 8 条丢最旧的，与环形缓冲同规则。
 static var _deferred: Array = []
 
@@ -214,8 +214,8 @@ var _entries: Array[Entry] = []
 var _head := 0
 var _serial := 0
 var _icons: Dictionary = {}
-@onready var _clip: Control = $MessageLayer/Clip
-@onready var _entries_layer: Control = $MessageLayer/Clip/Entries
+@onready var _clip: Control = $Clip
+@onready var _entries_layer: Control = $Clip/Entries
 
 
 func _init() -> void:
@@ -224,8 +224,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	mouse_filter = MOUSE_FILTER_IGNORE
-	_sync_layer_visibility()
 	for _index in SLOT_COUNT:
 		var entry: Entry = EntryScene.instantiate()
 		_entries_layer.add_child(entry)
@@ -236,10 +234,6 @@ func _ready() -> void:
 	for item: Array in deferred:
 		push(int(item[0]), str(item[1]))
 	_apply_position()
-
-
-func _sync_layer_visibility() -> void:
-	$MessageLayer.visible = is_visible_in_tree()
 
 
 func _enter_tree() -> void:
@@ -254,7 +248,7 @@ func _exit_tree() -> void:
 	var autoload: Variant = null
 	if tree != null:
 		autoload = tree.root.get_node_or_null("Messages")
-	if autoload is Control and autoload != self:
+	if autoload is CanvasLayer and autoload != self:
 		active = autoload
 	else:
 		active = null

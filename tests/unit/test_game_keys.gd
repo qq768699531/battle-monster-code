@@ -101,9 +101,19 @@ func _key(keycode: int) -> InputEventKey:
 
 func _stick_field() -> StickField:
 	var field := StickField.new()
+	var map := BattleMap.new()
+	var rows: Array = []
+	for y: int in range(8):
+		var row: Array = []
+		row.resize(8)
+		row.fill(0)
+		rows.append(row)
+	assert_true(map.setup_terrain({"width_tiles": 8, "height_tiles": 8, "cell_flags": rows}))
+	add_child_autofree(map)
 	var actors := FieldActors.new()
 	add_child_autofree(actors)
 	actors.configure(AssetCatalog)
+	actors.set_collision_map(map)
 	actors.sync([field.hero], [])
 	field._actors = actors
 	actors.motion_cancelled.connect(field._on_actor_motion_cancelled)
@@ -342,6 +352,7 @@ func test_entry_stick_only_moves_in_field_and_never_controls_battle() -> void:
 		var node := Node2D.new()
 		node.name = node_name
 		entry.add_child(node)
+	add_entry_overlay_fixture(entry)
 	add_child_autofree(entry)
 	var walking := _stick_field()
 	entry._field = walking
@@ -495,6 +506,7 @@ func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> v
 	window.phase = WindowTransition.BoxPhase.STABLE
 	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, true)
 	var entry := Entry.new()
+	add_entry_overlay_fixture(entry)
 	entry._runtime = Prime.new()
 	entry._runtime.scene = entry._runtime.NETWORK
 	entry._runtime.window_state = 4
@@ -571,6 +583,7 @@ func test_id_add_bindings_for_keyboard_and_gamepad() -> void:
 				island.input_open = true
 				island.my = {"id": "01123456789"}
 			var entry := Entry.new()
+			add_entry_overlay_fixture(entry)
 			entry._runtime = context
 			var unrelated := _key(KEY_W)
 			unrelated.pressed = true

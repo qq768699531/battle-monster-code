@@ -243,6 +243,7 @@ var _followers_visible := true
 var _event_covered := false
 var _hero_summary: Control
 @onready var _bag_full_hud: Node2D = $BagFullHud
+@onready var _windows: Node2D = $Windows
 @onready var _bag_full_indicator: BagFullIndicator = $BagFullHud/BagFullIndicator
 var _minimap: Control
 ## 经验 +20% 窗口的 HUD（`Field_Basic_hero_DrawUI:64-77`）：图标是第 7 组第 18 号道具，
@@ -1584,7 +1585,7 @@ func _service_key_name(key: int) -> String:
 
 ## 面板按下：服务页把键交给页面的 `handle_key`，野外则走原有的按键分派（走路／开菜单等）。
 func _on_touch_key_pressed(key: int) -> void:
-	if not focused or BusyOverlay.is_active():
+	if not focused:
 		return
 	_touch_key = key
 	if service_open():
@@ -2248,7 +2249,7 @@ func _open_debug_menu() -> bool:
 		return false
 	debug_menu_view = DebugMenuScene.instantiate()
 	debug_menu_view.z_index = 250
-	add_child(debug_menu_view)
+	_windows.add_child(debug_menu_view)
 	debug_menu_view.closed.connect(_close_debug_menu.call_deferred)
 	debug_menu_view.changed.connect(_shop_completed)
 	debug_menu_view.direction_pad_enabled_changed.connect(_set_service_direction_pad_enabled)
@@ -2326,7 +2327,7 @@ func _open_shop(shop_mode: int) -> bool:
 		return false
 	shop_view = ShopListScene.instantiate()
 	shop_view.z_index = 250
-	add_child(shop_view)
+	_windows.add_child(shop_view)
 	shop_view.closed.connect(_close_shop)
 	shop_view.completed.connect(_shop_completed)
 	shop_view.food_requested.connect(_open_food_shop)
@@ -2341,11 +2342,11 @@ func _open_shop(shop_mode: int) -> bool:
 ## 原生 CLR 走 `mRun` 的关窗计数到 −4 才 `SetNext(FIELD_STATE_BASIC)`。
 func _close_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
-		remove_child(food_view)
+		_windows.remove_child(food_view)
 		food_view.queue_free()
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
-		remove_child(shop_view)
+		_windows.remove_child(shop_view)
 		shop_view.queue_free()
 	shop_view = null
 	service_page = ServicePage.NONE
@@ -2362,7 +2363,7 @@ func _open_food_shop() -> void:
 		shop_view.hide()
 	food_view = FoodShopScene.instantiate()
 	food_view.z_index = 250
-	add_child(food_view)
+	_windows.add_child(food_view)
 	food_view.closed.connect(_close_food_shop)
 	food_view.completed.connect(_shop_completed)
 	food_view.call("present", story, _assets)
@@ -2373,7 +2374,7 @@ func _open_food_shop() -> void:
 ## 商店列表页整页恢复：光标放回第三行，窗口重新打开。
 func _close_food_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
-		remove_child(food_view)
+		_windows.remove_child(food_view)
 		food_view.queue_free()
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
@@ -2452,7 +2453,7 @@ func _open_quest_detail(quest_id: int, context: int) -> bool:
 	quest_view = QuestDetailScene.instantiate()
 	_quest_container = quest_view
 	quest_view.z_index = 250
-	add_child(quest_view)
+	_windows.add_child(quest_view)
 	quest_view.closed.connect(_close_quest)
 	quest_view.accepted.connect(_quest_accepted)
 	service_page = ServicePage.QUEST
@@ -2473,7 +2474,7 @@ func _open_quest_complete(quest_id: int) -> bool:
 		return false
 	_quest_container = QuestCompleteScene.instantiate()
 	_quest_container.z_index = 250
-	add_child(_quest_container)
+	_windows.add_child(_quest_container)
 	quest_view = _quest_container.view
 	quest_view.rewarded.connect(_quest_rewarded)
 	quest_view.finished.connect(_close_quest)
@@ -2526,7 +2527,7 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 
 func _close_quest() -> void:
 	if _quest_container != null and is_instance_valid(_quest_container):
-		remove_child(_quest_container)
+		_windows.remove_child(_quest_container)
 		_quest_container.queue_free()
 	_quest_container = null
 	quest_view = null
@@ -2542,7 +2543,7 @@ func _open_inn() -> bool:
 		return false
 	inn_view = InnScene.instantiate()
 	inn_view.z_index = 250
-	add_child(inn_view)
+	_windows.add_child(inn_view)
 	inn_view.closed.connect(_close_inn)
 	service_page = ServicePage.INN
 	_clear_walk_input()
@@ -2554,7 +2555,7 @@ func _open_inn() -> bool:
 ## 原生 `Field_Inn_mRun` 的关窗计数到 −4 才 `SetNext(FIELD_STATE_BASIC)`。
 func _close_inn() -> void:
 	if inn_view != null and is_instance_valid(inn_view):
-		remove_child(inn_view)
+		_windows.remove_child(inn_view)
 		inn_view.queue_free()
 	inn_view = null
 	service_page = ServicePage.NONE
@@ -2580,7 +2581,7 @@ func _open_warp_confirm() -> bool:
 		return false
 	warp_confirm_view = WarpConfirmScene.instantiate()
 	warp_confirm_view.z_index = 250
-	add_child(warp_confirm_view)
+	_windows.add_child(warp_confirm_view)
 	warp_confirm_view.closed.connect(_close_warp_confirm)
 	warp_confirm_view.board_requested.connect(_board_airship)
 	service_page = ServicePage.WARP_CONFIRM
@@ -2593,7 +2594,7 @@ func _open_warp_confirm() -> bool:
 ## 原生 `Field_Warp1_mRun`：关窗计数到 −4 才回 `FIELD_STATE_BASIC`。
 func _close_warp_confirm() -> void:
 	if warp_confirm_view != null and is_instance_valid(warp_confirm_view):
-		remove_child(warp_confirm_view)
+		_windows.remove_child(warp_confirm_view)
 		warp_confirm_view.queue_free()
 	warp_confirm_view = null
 	service_page = ServicePage.NONE
@@ -2729,7 +2730,7 @@ func _open_warp_world() -> bool:
 	var parameter: Dictionary = story.progress["parameter"]
 	warp_world_view = WarpWorldScene.instantiate()
 	warp_world_view.z_index = 250
-	add_child(warp_world_view)
+	_windows.add_child(warp_world_view)
 	warp_world_view.closed.connect(_free_warp_world)
 	warp_world_view.close_requested.connect(_close_warp_world)
 	warp_world_view.move_requested.connect(_begin_pending_warp)
@@ -2738,7 +2739,7 @@ func _open_warp_world() -> bool:
 			int(parameter.get("warp_saved_tile_x", Story.WARP_SAVED_TILE_INITIAL)),
 			int(parameter.get("warp_saved_tile_y", Story.WARP_SAVED_TILE_INITIAL)),
 			story.progress.warpEnabled, story.progress.warpPassed):
-		remove_child(warp_world_view)
+		_windows.remove_child(warp_world_view)
 		warp_world_view.queue_free()
 		warp_world_view = null
 		return false
@@ -2757,7 +2758,7 @@ func _close_warp_world() -> void:
 
 func _free_warp_world() -> void:
 	if warp_world_view != null and is_instance_valid(warp_world_view):
-		remove_child(warp_world_view)
+		_windows.remove_child(warp_world_view)
 		warp_world_view.queue_free()
 	warp_world_view = null
 	service_page = ServicePage.NONE
@@ -2777,7 +2778,7 @@ func _open_monster_menu(position: int = 0) -> bool:
 		return false
 	monster_menu_view = MonsterMenuScene.instantiate()
 	monster_menu_view.z_index = 250
-	add_child(monster_menu_view)
+	_windows.add_child(monster_menu_view)
 	monster_menu_view.closed.connect(_close_monster_menu)
 	monster_menu_view.selected.connect(_monster_menu_selected)
 	monster_menu_view.call("present", _assets, position)
@@ -2791,7 +2792,7 @@ func _open_monster_menu(position: int = 0) -> bool:
 ## 关页瞬时，野外由 `Field_Basic_init` 重新初始化（本移植等价于一次 `_refresh()`）。
 func _close_monster_menu() -> void:
 	if monster_menu_view != null and is_instance_valid(monster_menu_view):
-		remove_child(monster_menu_view)
+		_windows.remove_child(monster_menu_view)
 		monster_menu_view.queue_free()
 	monster_menu_view = null
 	service_page = ServicePage.NONE
@@ -2828,7 +2829,7 @@ func _open_monster_mix() -> bool:
 		return false
 	monster_mix_view = MonsterMixScene.instantiate()
 	monster_mix_view.z_index = 250
-	add_child(monster_mix_view)
+	_windows.add_child(monster_mix_view)
 	monster_mix_view.closed.connect(_close_monster_mix)
 	monster_mix_view.completed.connect(_monster_mix_completed)
 	monster_mix_view.call("present", story, _assets)
@@ -2845,7 +2846,7 @@ func _open_monster_mix() -> bool:
 ## 才把推进交回地图。
 func _close_monster_mix() -> void:
 	if monster_mix_view != null and is_instance_valid(monster_mix_view):
-		remove_child(monster_mix_view)
+		_windows.remove_child(monster_mix_view)
 		monster_mix_view.queue_free()
 	monster_mix_view = null
 	service_page = ServicePage.NONE
@@ -2870,7 +2871,7 @@ func _open_monster_enchant() -> bool:
 		return false
 	monster_enchant_view = MonsterEnchantScene.instantiate()
 	monster_enchant_view.z_index = 250
-	add_child(monster_enchant_view)
+	_windows.add_child(monster_enchant_view)
 	monster_enchant_view.closed.connect(_close_monster_enchant)
 	monster_enchant_view.completed.connect(_monster_enchant_completed)
 	monster_enchant_view.effect_requested.connect(effect_requested.emit)
@@ -2885,7 +2886,7 @@ func _open_monster_enchant() -> bool:
 ## 回精灵管理所并把游标停在「精灵强化」那一行，不直接回野外（同合成页，野外此时仍冻结）。
 func _close_monster_enchant() -> void:
 	if monster_enchant_view != null and is_instance_valid(monster_enchant_view):
-		remove_child(monster_enchant_view)
+		_windows.remove_child(monster_enchant_view)
 		monster_enchant_view.queue_free()
 	monster_enchant_view = null
 	service_page = ServicePage.NONE
@@ -2916,7 +2917,7 @@ func _open_guild_menu(position: int = 0) -> bool:
 		return false
 	guild_menu_view = GuildMenuScene.instantiate()
 	guild_menu_view.z_index = 250
-	add_child(guild_menu_view)
+	_windows.add_child(guild_menu_view)
 	guild_menu_view.selected.connect(_guild_menu_selected)
 	guild_menu_view.closed.connect(_close_guild)
 	service_page = ServicePage.GUILD
@@ -2974,7 +2975,7 @@ func _open_guild_quest() -> bool:
 		return false
 	_guild_quest_container = GuildQuestScene.instantiate()
 	_guild_quest_container.z_index = 250
-	add_child(_guild_quest_container)
+	_windows.add_child(_guild_quest_container)
 	guild_quest_view = _guild_quest_container.view
 	guild_quest_view.closed.connect(_close_guild_quest)
 	guild_quest_view.accepted.connect(_quest_accepted)
@@ -3009,7 +3010,7 @@ func _open_guild_challenge() -> bool:
 		return false
 	guild_challenge_view = GuildChallengeScene.instantiate()
 	guild_challenge_view.z_index = 250
-	add_child(guild_challenge_view)
+	_windows.add_child(guild_challenge_view)
 	guild_challenge_view.closed.connect(_close_guild_challenge)
 	guild_challenge_view.started.connect(_start_guild_challenge)
 	guild_challenge_view.call("present", _assets, catalog,
@@ -3067,7 +3068,7 @@ func _open_guild_info(page: int = 0) -> bool:
 		return false
 	guild_info_view = GuildInfoScene.instantiate()
 	guild_info_view.z_index = 250
-	add_child(guild_info_view)
+	_windows.add_child(guild_info_view)
 	guild_info_view.closed.connect(_close_guild_info)
 	guild_info_view.call("present", _assets, page)
 	return true
@@ -3089,7 +3090,7 @@ func _close_guild() -> void:
 func _free_guild_pages() -> void:
 	for view: Control in [guild_menu_view, guild_info_view, guild_challenge_view, _guild_quest_container]:
 		if view != null and is_instance_valid(view):
-			remove_child(view)
+			_windows.remove_child(view)
 			view.queue_free()
 	guild_menu_view = null
 	guild_info_view = null
@@ -3656,11 +3657,11 @@ func _open_world_map() -> void:
 		return
 	world_map_view = WorldMapScene.instantiate()
 	world_map_view.z_index = 250
-	add_child(world_map_view)
+	_windows.add_child(world_map_view)
 	world_map_view.close_requested.connect(_close_world_map)
 	if not world_map_view.open(catalog, data, int(story.map.get("id", -1)),
 			story.progress.warpEnabled, story.progress.warpPassed):
-		remove_child(world_map_view)
+		_windows.remove_child(world_map_view)
 		world_map_view.queue_free()
 		world_map_view = null
 		return
@@ -3679,7 +3680,7 @@ func _close_world_map() -> void:
 func _free_world_map() -> void:
 	if world_map_view == null:
 		return
-	remove_child(world_map_view)
+	_windows.remove_child(world_map_view)
 	world_map_view.queue_free()
 	world_map_view = null
 	_restore_field_pause()
@@ -3709,10 +3710,10 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 		return false
 	book_view = BookScene.instantiate()
 	book_view.z_index = 250
-	add_child(book_view)
+	_windows.add_child(book_view)
 	book_view.closed.connect(_close_book)
 	if not book_view.open(_assets, catalog, story.progress, knowledge):
-		remove_child(book_view)
+		_windows.remove_child(book_view)
 		book_view.queue_free()
 		book_view = null
 		note = "图鉴打不开：玩法数值目录缺失。"
@@ -3727,7 +3728,7 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 func _close_book() -> void:
 	if book_view == null:
 		return
-	remove_child(book_view)
+	_windows.remove_child(book_view)
 	book_view.queue_free()
 	book_view = null
 	book_open = false
@@ -3754,7 +3755,7 @@ func _open_menu() -> void:
 	else:
 		menu_view = MenuScene.instantiate()
 		menu_view.z_index = 250
-		add_child(menu_view)
+		_windows.add_child(menu_view)
 		menu_view.close_requested.connect(_close_menu)
 		menu_view.title_requested.connect(_menu_title_requested)
 		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
@@ -3827,7 +3828,7 @@ func _close_menu() -> void:
 			menu_view.process_mode = Node.PROCESS_MODE_DISABLED
 			_cached_menu_view = menu_view
 		else:
-			remove_child(menu_view)
+			_windows.remove_child(menu_view)
 			menu_view.queue_free()
 		menu_view = null
 	menu_open = false
@@ -4175,8 +4176,6 @@ func release_input() -> void:
 ## 把物理按键分派给当前持有输入的视图：战斗 → 菜单 → 对话 → 地图。
 ## 切页不等于松开，按键释放由 Main 统一处理。
 func press(key: int) -> void:
-	if BusyOverlay.is_active():
-		return
 	if not focused or (not _encounter.is_empty() and _encounter.stage != "battle"):
 		return
 	if not story_choice.is_empty():

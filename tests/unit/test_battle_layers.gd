@@ -12,6 +12,8 @@ const MonsterScene = preload("res://engine/anim/monster_animation/monster_animat
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
+const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
+const Presentation = preload("res://game/battle/presentation/presentation.gd")
 
 
 func _sibling_order() -> Dictionary:
@@ -112,6 +114,36 @@ func test_hit_effect_uses_native_layer_offset() -> void:
 	field._show_popups([{"target": 0, "damage": 10}], [ball])
 	var effect: Node2D = field.get_node("Hits").get_child(0)
 	assert_almost_eq(effect.position.y, field.actor_render_position(0).y + 20.0, 0.01)
+
+
+func test_battle_window_capture_includes_hit_effect() -> void:
+	var view := _multi_actor_action(0, 5, "attack")
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var without_effect: Image = get_viewport().get_texture().get_image()
+	var field: Control = view._field
+	field._show_action_effects([{"slot": 5, "action": HitEffect.DAMAGE_ACTION}], view._display_balls)
+	var hit: Node2D = field.get_node("Hits").get_child(0)
+	hit._flash.set_manual(true)
+	hit._flash.seek_frame(1)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var with_effect: Image = get_viewport().get_texture().get_image()
+	var area := Rect2i(0, 0, 400, 200)
+	assert_true(hit.is_visible_in_tree())
+	assert_gt(_image_difference(without_effect, with_effect, area), 10,
+		"真实战斗命中特效必须改变画面")
+	view.get_node("Items").open_items("item", {"inventory": {}, "parameter": {"moneyBalance": 0}},
+		Presentation.new(AssetCatalog))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	var frozen: Image = UiWindows.background()
+	assert_not_null(frozen)
+	assert_gt(_excluded_overlay_pixels(with_effect, without_effect, frozen, area), 10,
+		"窗口快照保留真实战斗命中特效")
 
 
 func test_party_portrait_only_animates_for_active_actor() -> void:

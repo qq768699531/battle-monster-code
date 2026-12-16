@@ -1,8 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 ## 战斗页的操作权归属：敌方、AUTO、强制状态及立即行动都不接受手操选招。
-## 另外，各窗框借用的整屏布局载体必须是 IGNORE：窗层在树里排在触控面板之后，铺满整屏的
-## Control 会把盖在下层的 OK／CLR／方向盘点击全吃掉（道具窗「点不到 OK 和 CLR」就是这条）。
+## 各窗框借用的整屏布局载体必须是 IGNORE，避免非正文区域拦截其他控件的点击。
 
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
@@ -190,6 +189,52 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 			player.advance(0.05)
 
 
+func test_item_window_gui_controls_and_shake() -> void:
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	var items: Control = page.get_node("Items")
+	var window: Control = items.get_node("Window")
+	var controls: Node2D = page.get_node("TouchControls")
+	var progress := {"inventory": {}, "parameter": {"moneyBalance": 0}}
+	items.open_items("item", progress, Presentation.new(AssetCatalog))
+	window.advance_transition(0.5)
+	page.phase = "items"
+	controls.present(BattleView.TouchStyle.SELECT, 0)
+	var keys: Array[int] = []
+	controls.key_pressed.connect(func(key: int) -> void: keys.append(key))
+	await get_tree().process_frame
+	var rects: Dictionary = controls.key_rects(true)
+	await _tap_mouse(rects[TouchCode.Pad.DOWN].get_center())
+	assert_eq(items.selected, 6)
+	await _tap_mouse(rects[TouchCode.Key.OK].get_center())
+	assert_eq(items.selected, 6)
+	assert_false(window.is_transitioning())
+	await _tap_mouse(rects[TouchCode.Key.BACK].get_center())
+	assert_eq(keys, [TouchCode.Pad.DOWN, TouchCode.Key.OK, TouchCode.Key.BACK])
+	assert_true(window.is_transitioning())
+	page._shake_hit()
+	assert_eq(controls.position, page._field.position)
+	assert_ne(controls.position, Vector2.ZERO)
+	page.hide()
+	assert_false(controls.is_visible_in_tree())
+	page.show()
+	assert_true(controls.is_visible_in_tree())
+
+
+func _tap_mouse(point: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = point
+	event.global_position = point
+	event.pressed = true
+	get_tree().root.push_input(event)
+	await get_tree().process_frame
+	event = event.duplicate()
+	event.pressed = false
+	get_tree().root.push_input(event)
+	await get_tree().process_frame
+
+
 func _ball(species: int) -> Dictionary:
 	return Battle.make_ball(CATALOG, [species, 50, -1, 0, 0, 0, 0, 0, 64, -1], 0)
 
@@ -313,7 +358,7 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 
 
 func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> void:
-	var old_stack: Control = MessageStack.active
+	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
 	MessageStack.active = notices
@@ -378,7 +423,7 @@ func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 
 
 func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -> void:
-	var old_stack: Control = MessageStack.active
+	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
 	MessageStack.active = notices
@@ -421,7 +466,7 @@ func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -
 
 
 func test_return_completion_resolves_revival_when_event_is_skipped() -> void:
-	var old_stack: Control = MessageStack.active
+	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
 	MessageStack.active = notices
@@ -515,7 +560,7 @@ func test_poison_death_enters_return_before_selecting_next_actor() -> void:
 
 
 func test_passive_settlement_notices_remain_in_global_stack() -> void:
-	var old_stack: Control = MessageStack.active
+	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
 	MessageStack.active = notices
@@ -549,7 +594,7 @@ func test_passive_settlement_notices_remain_in_global_stack() -> void:
 
 
 func test_action_passive_notices_resolve_actual_effect_and_preserve_repeats() -> void:
-	var old_stack: Control = MessageStack.active
+	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
 	add_child_autofree(notices)
 	MessageStack.active = notices

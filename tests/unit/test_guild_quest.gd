@@ -220,7 +220,7 @@ func test_quest_confirmation_blocks_underlying_back_button() -> void:
 
 
 func test_guild_quest_rank_notice_uses_pending_quest_requirement() -> void:
-	var previous: Control = MessageStack.active
+	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	MessageStack.active = stack

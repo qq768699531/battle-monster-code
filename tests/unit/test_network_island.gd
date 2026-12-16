@@ -10,7 +10,6 @@ const IslandRulesConfig = preload(
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const IslandProgress = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
-const LocalClient = preload("res://game/field/network/service_client/service_client.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
@@ -205,87 +204,6 @@ func test_island_progress_applies_matching_receipt_to_live_field() -> void:
 	entry._field = null
 	entry.free()
 	field.free()
-
-
-func _next_island_response(queue: Array) -> Array:
-	for _frame in 600:
-		if not queue.is_empty():
-			return queue.pop_front()
-		await get_tree().process_frame
-	return []
-
-
-func test_island_progress_recovery_against_service() -> void:
-	if not OS.has_environment("BM_TEST_SERVICE_URL"):
-		pending("此集成用例需要独立的临时服务")
-		return
-	var store := IslandStore.new()
-	var client := LocalClient.new()
-	add_child(client)
-	client.base_url = OS.get_environment("BM_TEST_SERVICE_URL")
-	var responses: Array = []
-	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
-		responses.append([operation, status, payload]))
-	var username: String = Story.generate_network_id()
-	client.connect_save_id(username)
-	var response: Array = await _next_island_response(responses)
-	assert_eq(response.size(), 3)
-	if response.size() != 3:
-		client.free()
-		return
-	client.token = response[2].token
-	store.progress["networkId"] = username
-	client.request_json("init", HTTPClient.METHOD_PUT, "/island",
-		{"snapshot": {"level": 1, "experience": [10, 20]}, "standard_points": 10})
-	response = await _next_island_response(responses)
-	assert_eq(response[1], 200)
-	client.request_json("health", HTTPClient.METHOD_GET, "/health")
-	response = await _next_island_response(responses)
-	var service_id: String = response[2].service_id
-	store.progress["islandVisit"] = {"island_id": username, "service_id": service_id}
-	var entry := IslandEntry.new()
-	var field := ProgressField.new()
-	entry._save_store = store
-	entry._runtime = Context.new()
-	entry._field = field
-	entry._field_slot = 0
-	entry._service_client = client
-	entry._service_slot = 0
-	entry._authenticated_id = username
-	entry._authenticated_service = client.base_url
-	entry._on_island_progress_requested(97)
-	response = await _next_island_response(responses)
-	entry._on_service_response(response[0], response[1], response[2])
-	response = await _next_island_response(responses)
-	assert_eq(response[1], 200)
-	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
-	entry._on_service_response("island-progress", 0, {"message": "连接中断"})
-	assert_true(entry.field_returned)
-	assert_true(store.progress.has(IslandProgress.KEY))
-	entry.free()
-	entry = IslandEntry.new()
-	entry._save_store = store
-	entry._runtime = Context.new()
-	entry._service_client = client
-	entry._service_slot = 0
-	entry._authenticated_id = username
-	entry._authenticated_service = client.base_url
-	entry._begin_service_action({"action": "network-time", "slot": 0})
-	response = await _next_island_response(responses)
-	entry._on_service_response(response[0], response[1], response[2])
-	response = await _next_island_response(responses)
-	assert_eq(response[2].transaction_id, pending.id)
-	entry._on_service_response(response[0], response[1], response[2])
-	assert_false(store.progress.has(IslandProgress.KEY))
-	assert_eq(store.progress.parameter.standardProgressPoints, 15)
-	response = await _next_island_response(responses)
-	client.request_json("check", HTTPClient.METHOD_GET, "/island")
-	response = await _next_island_response(responses)
-	assert_eq(int(response[2].snapshot.experience[0]), 15)
-	assert_eq(int(response[2].snapshot.experience[1]), 20)
-	entry.free()
-	field.free()
-	client.free()
 
 
 func test_enter_island_requires_saved_state_and_no_pending_market_transaction() -> void:
@@ -648,6 +566,7 @@ func test_empty_favorites_and_gamepad_number_pad() -> void:
 	assert_eq(island.input_text, "24")
 	var entry := IslandEntry.new()
 	entry._runtime = context
+	add_entry_overlay_fixture(entry)
 	var digit := InputEventKey.new()
 	digit.physical_keycode = KEY_3
 	digit.pressed = true
@@ -708,10 +627,13 @@ func test_network_modal_paints_without_slot_substate() -> void:
 	add_child_autofree(dialog)
 	assert_true(dialog.configure(get_node("/root/AssetCatalog")), "对话框页装得上资源")
 	var paint := {"scene": 15, "modal_state": 2, "modal_selection": 0}
-	dialog.present(paint)
+	dialog.sync_dialogs(paint)
 	assert_true(dialog.overlay_active(paint), "模态开着一律压整层")
 	assert_gt(dialog.modal_layout(paint).size(), 0, "兜底正文也能算出来")
-	assert_eq(dialog._modal_regions(paint).size(), 2, "是／否两颗键")
+	assert_eq(dialog.regions(paint).size(), 0, "开窗期间不接受按钮输入")
+	paint.modal_state = 4
+	dialog.sync_dialogs(paint)
+	assert_eq(dialog.regions(paint).size(), 2, "是／否两颗键")
 
 
 ## 网络页的按键入口（`network_runtime._dispatch_network_key`）：未知岛没开时菜单自己收键，

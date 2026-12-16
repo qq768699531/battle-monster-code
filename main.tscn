@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://game/prime/title/title_visual/title_visual.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://game/prime/startup/prime_view/prime_view.tscn" id="6"]
 [ext_resource type="Resource" path="res://content/events/event_scripts.tres" id="8"]
+[ext_resource type="PackedScene" path="res://engine/ui/busy_overlay/busy_overlay.tscn" id="busy"]
 
 [node name="Main" type="Node2D" unique_id=234776110]
 script = ExtResource("1")
@@ -17,3 +18,7 @@ event_scripts = ExtResource("8")
 [node name="PrimeView" parent="." unique_id=1458624342 instance=ExtResource("6")]
 visible = false
 z_index = 900
+
+[node name="DynamicContent" type="Node2D" parent="."]
+
+[node name="BusyOverlay" parent="." instance=ExtResource("busy")]

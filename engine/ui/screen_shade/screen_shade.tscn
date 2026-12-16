@@ -9,6 +9,7 @@ resource_local_to_scene = true
 shader = ExtResource("blur")
 
 [node name="ScreenShade" type="ColorRect"]
+visibility_layer = 2
 visible = false
 material = SubResource("ShadeMaterial")
 anchors_preset = 15
