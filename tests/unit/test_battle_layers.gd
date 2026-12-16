@@ -14,6 +14,47 @@ const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
+const VitalsScene = preload("res://game/battle/combat/vitals/vitals.tscn")
+const CompactVitalsScene = preload("res://game/battle/combat/vitals/vitals_compact.tscn")
+const TopNumberScene = preload("res://engine/ui/number/number_top.tscn")
+
+
+func test_top_numbers_keep_glyphs_at_the_top_with_zero_or_full_height() -> void:
+	var number: Control = TopNumberScene.instantiate()
+	add_child_autofree(number)
+	for height in [0.0, 7.0]:
+		number.size = Vector2(50, height)
+		number.present("1/88")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for glyph: Control in number.get_child(0).get_children():
+			var image: TextureRect = glyph.get_child(0)
+			assert_almost_eq(image.global_position.y, number.global_position.y, 0.01,
+				"数字字形不因容器高度不足而上移")
+
+
+func test_vitals_numbers_align_vertically_with_hp_and_sp_icons() -> void:
+	for scene: PackedScene in [VitalsScene, CompactVitalsScene]:
+		var vitals: Control = scene.instantiate()
+		vitals.name = "VitalsTest"
+		vitals.position = Vector2(30, 40)
+		add_child_autofree(vitals)
+		for values: Array in [[1, 1, 11], [8888, 8888, 9999], [11, 9, 10]]:
+			vitals.present({"attribute": 0, "hp": values[0], "max_hp": 9999,
+				"sp": values[1], "max_sp": values[2]})
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var numbers: Array[Control] = [$VitalsTest/Metrics/HP/Number,
+				$VitalsTest/Metrics/SP/Number]
+			var icons: Array[Control] = [$VitalsTest/Metrics/HP/Icon,
+				$VitalsTest/Metrics/SP/Icon]
+			for line in range(numbers.size()):
+				for glyph: Control in numbers[line].get_child(0).get_children():
+					if glyph.visible:
+						var image: TextureRect = glyph.get_child(0)
+						assert_almost_eq(image.global_position.y, icons[line].global_position.y,
+							0.01, "数字字形与各自的 HP/SP 标签顶部对齐")
+		vitals.free()
 
 
 func _sibling_order() -> Dictionary:
