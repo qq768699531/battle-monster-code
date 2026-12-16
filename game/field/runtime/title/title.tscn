@@ -28,7 +28,6 @@ resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.05
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -287,7 +286,6 @@ resource_local_to_scene = true
 resource_name = "action_003"
 length = 0.45
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -545,8 +543,8 @@ tracks/20/keys = {
 resource_local_to_scene = true
 resource_name = "action_004"
 length = 0.3
-step = 0.05
 loop_mode = 1
+step = 0.05
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -805,7 +803,6 @@ resource_local_to_scene = true
 resource_name = "action_005"
 length = 0.45
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1064,7 +1061,6 @@ resource_local_to_scene = true
 resource_name = "action_006"
 length = 0.05
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1324,54 +1320,54 @@ _data = {
 &"action_003": SubResource("action_003"),
 &"action_004": SubResource("action_004"),
 &"action_005": SubResource("action_005"),
-&"action_006": SubResource("action_006"),
+&"action_006": SubResource("action_006")
 }
 
-[node name="title" type="Node2D"]
+[node name="title" type="Node2D" unique_id=630207425]
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
-[node name="Frame000" type="Sprite2D" parent="."]
+[node name="Frame000" type="Sprite2D" parent="." unique_id=738038168]
 visible = false
 position = Vector2(-22, -3)
 texture = SubResource("Tex_Frame000")
 centered = false
 
-[node name="Frame001" type="Sprite2D" parent="."]
+[node name="Frame001" type="Sprite2D" parent="." unique_id=1506912593]
 visible = false
 position = Vector2(18, 2)
 texture = SubResource("Tex_Frame001")
 centered = false
 
-[node name="Frame002A" type="Sprite2D" parent="."]
+[node name="Frame002A" type="Sprite2D" parent="." unique_id=1693211782]
 visible = false
 position = Vector2(23, 3)
 texture = SubResource("Tex_Frame002")
 centered = false
 
-[node name="Frame002B" type="Sprite2D" parent="."]
+[node name="Frame002B" type="Sprite2D" parent="." unique_id=1157929005]
 visible = false
 position = Vector2(27, 3)
 texture = SubResource("Tex_Frame002")
 centered = false
 
-[node name="Frame003" type="Sprite2D" parent="."]
+[node name="Frame003" type="Sprite2D" parent="." unique_id=427726092]
 visible = false
 position = Vector2(-52, -45)
 texture = SubResource("Tex_Frame003")
 centered = false
 
-[node name="Frame004" type="Sprite2D" parent="."]
+[node name="Frame004" type="Sprite2D" parent="." unique_id=2010979069]
 visible = false
 position = Vector2(-81, -11)
 texture = ExtResource("Transition_word")
 centered = false
 
-[node name="Frame007" type="Sprite2D" parent="."]
+[node name="Frame007" type="Sprite2D" parent="." unique_id=58117675]
 visible = false
 position = Vector2(-18, 19)
 texture = SubResource("Tex_Frame007")
 centered = false
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = { &"": SubResource("Library") }
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=795531551]
+libraries/ = SubResource("Library")

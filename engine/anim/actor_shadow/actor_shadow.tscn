@@ -1,14 +1,20 @@
 [gd_scene format=3]
 
-[ext_resource type="AtlasTexture" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
-[ext_resource type="Script" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="Multiply"]
+[ext_resource type="Script" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
+[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
 
 [sub_resource type="ShaderMaterial" id="ShadowMaterial"]
 shader = ExtResource("Multiply")
 shader_parameter/native_mode = 20
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
 
-[node name="ActorShadow" type="Sprite2D"]
+[node name="ActorShadow" type="Sprite2D" unique_id=436726066]
 material = SubResource("ShadowMaterial")
 texture = ExtResource("Shadow")
 script = ExtResource("Script")

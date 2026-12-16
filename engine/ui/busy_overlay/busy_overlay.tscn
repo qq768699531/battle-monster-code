@@ -1,7 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/busy_overlay/busy_overlay.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="box"]
+[ext_resource type="Script" path="res://engine/ui/busy_overlay/busy_overlay.gd" id="script"]
 
 [sub_resource type="Animation" id="activity"]
 resource_name = "activity"
@@ -23,33 +23,34 @@ tracks/0/keys = {
 
 [sub_resource type="AnimationLibrary" id="library"]
 _data = {
-"activity": SubResource("activity")
+&"activity": SubResource("activity")
 }
 
-[node name="BusyOverlay" type="Control"]
+[node name="BusyOverlay" type="Control" unique_id=1234192806]
 process_mode = 3
 visibility_layer = 2
 z_index = 4094
 z_as_relative = false
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Blocker" type="Control" parent="."]
+[node name="Blocker" type="Control" parent="." unique_id=405775257]
 visible = false
-anchors_preset = 15
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Message" parent="Blocker" instance=ExtResource("box")]
+[node name="Message" parent="Blocker" unique_id=206711851 instance=ExtResource("box")]
+anchors_preset = 0
 
-[node name="Activity" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("library")
-}
+[node name="Activity" type="AnimationPlayer" parent="." unique_id=1480191911]
+libraries/ = SubResource("library")
 
 [connection signal="confirmed" from="Blocker/Message" to="." method="_on_confirmed"]
 [connection signal="transition_finished" from="Blocker/Message" to="." method="_on_box_transition_finished"]

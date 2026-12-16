@@ -1,27 +1,28 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/slot_grid/slot_grid.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
+[ext_resource type="Script" path="res://engine/ui/slot_grid/slot_grid.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 
-[node name="SlotGrid" type="Control"]
+[node name="SlotGrid" type="Control" unique_id=6853744]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 204.0
 offset_bottom = 33.0
 mouse_filter = 2
 script = ExtResource("script")
 cell_frames = Array[Texture2D]([ExtResource("filled"), ExtResource("filled_focused"), ExtResource("empty"), ExtResource("empty_focused")])
 
-[node name="Cells" type="Control" parent="."]
-layout_mode = 0
+[node name="Cells" type="Control" parent="." unique_id=1034615891]
+anchors_preset = 0
 offset_right = 192.0
 offset_bottom = 30.0
 mouse_filter = 2
 
-[node name="_Scrollbar" parent="." instance=ExtResource("scroll")]
+[node name="_Scrollbar" parent="." unique_id=1245893266 instance=ExtResource("scroll")]
+layout_mode = 0
 offset_left = 191.0
-offset_top = 0.0
 offset_right = 204.0
-offset_bottom = 33.0

@@ -22,30 +22,30 @@ region = Rect2(0, 36, 35, 13)
 atlas = ExtResource("Sheet_loading")
 region = Rect2(154, 36, 37, 13)
 
-[node name="title_detail" type="Node2D"]
+[node name="title_detail" type="Node2D" unique_id=1679360174]
 texture_filter = 1
 
-[node name="Frame003" type="Sprite2D" parent="."]
+[node name="Frame003" type="Sprite2D" parent="." unique_id=1195557120]
 position = Vector2(149, 126)
 texture = SubResource("Tex_Frame003")
 centered = false
 
-[node name="Frame004" type="Sprite2D" parent="."]
+[node name="Frame004" type="Sprite2D" parent="." unique_id=1907524623]
 position = Vector2(124, 160)
 texture = SubResource("Tex_Frame004")
 centered = false
 
-[node name="Frame005" type="Sprite2D" parent="."]
+[node name="Frame005" type="Sprite2D" parent="." unique_id=28926851]
 position = Vector2(120, 196)
 texture = SubResource("Tex_Frame005")
 centered = false
 
-[node name="Frame006" type="Sprite2D" parent="."]
+[node name="Frame006" type="Sprite2D" parent="." unique_id=1471444306]
 position = Vector2(247, 196)
 texture = SubResource("Tex_Frame006")
 centered = false
 
-[node name="Frame007" type="Sprite2D" parent="."]
+[node name="Frame007" type="Sprite2D" parent="." unique_id=1674503981]
 position = Vector2(181, 193)
 texture = SubResource("Tex_Frame007")
 centered = false

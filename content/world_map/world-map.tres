@@ -1,157 +1,1051 @@
-[gd_resource type="Resource" script_class="WorldMapData" format=3]
+[gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://engine/data/world_map/world_map_data.gd" id="1_world_map"]
 
 [resource]
 script = ExtResource("1_world_map")
 nodes = {
-0: {"icon": 0, "level": 1, "row": 0, "column": 1, "links": [1]},
-1: {"icon": 0, "level": 1, "row": 1, "column": 1, "links": [0, 2]},
-2: {"icon": 0, "level": 1, "row": 2, "column": 1, "links": [3, 1, 4]},
-3: {"icon": 4, "level": 2, "row": 2, "column": 0, "links": [2]},
-4: {"icon": 0, "level": 3, "row": 2, "column": 2, "links": [2, 5]},
-5: {"icon": 0, "level": 3, "row": 2, "column": 4, "links": [4, 6]},
-6: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": [5, 30, 27]},
-7: {"icon": 3, "level": 4, "row": 3, "column": 2, "links": [6, 8]},
-8: {"icon": 3, "level": 4, "row": 4, "column": 2, "links": [15, 7, 9]},
-9: {"icon": 3, "level": 5, "row": 5, "column": 2, "links": [8, 10]},
-10: {"icon": 3, "level": 5, "row": 6, "column": 2, "links": [9, 11, 13]},
-11: {"icon": 0, "level": 6, "row": 6, "column": 3, "links": [10, 12]},
-12: {"icon": 0, "level": 6, "row": 6, "column": 4, "links": [11]},
-13: {"icon": 0, "level": 7, "row": 7, "column": 2, "links": [10, 14]},
-14: {"icon": 4, "level": 9, "row": 7, "column": 3, "links": [13]},
-15: {"icon": 3, "level": 10, "row": 4, "column": 1, "links": [8, 16]},
-16: {"icon": 3, "level": 10, "row": 10, "column": 1, "links": [15, 17]},
-17: {"icon": 3, "level": 10, "row": 10, "column": 2, "links": [16, 18, 20]},
-18: {"icon": 3, "level": 11, "row": 9, "column": 2, "links": [19, 17]},
-19: {"icon": 3, "level": 11, "row": 8, "column": 2, "links": [18]},
-20: {"icon": 0, "level": 12, "row": 10, "column": 3, "links": [17, 21]},
-21: {"icon": 0, "level": 12, "row": 10, "column": 4, "links": [20, 24]},
-22: {"icon": 2, "level": 14, "row": 9, "column": 4, "links": []},
-23: {"icon": 2, "level": 14, "row": 9, "column": 4, "links": []},
-24: {"icon": 2, "level": 15, "row": 9, "column": 4, "links": [21]},
-25: {"icon": 2, "level": 15, "row": 9, "column": 4, "links": []},
-26: {"icon": 2, "level": 15, "row": 9, "column": 4, "links": []},
-27: {"icon": 0, "level": 16, "row": 4, "column": 4, "links": [28, 6]},
-28: {"icon": 0, "level": 16, "row": 4, "column": 3, "links": [27]},
-29: {"icon": 4, "level": 18, "row": 5, "column": 3, "links": [28]},
-30: {"icon": 1, "level": 19, "row": 3, "column": 5, "links": [6, 31]},
-31: {"icon": 1, "level": 19, "row": 4, "column": 5, "links": [30, 32]},
-32: {"icon": 1, "level": 20, "row": 4, "column": 6, "links": [31, 33, 46]},
-33: {"icon": 1, "level": 20, "row": 3, "column": 6, "links": [34, 32]},
-34: {"icon": 0, "level": 21, "row": 3, "column": 7, "links": [33, 35]},
-35: {"icon": 0, "level": 21, "row": 2, "column": 7, "links": [36, 34]},
-36: {"icon": 5, "level": 0, "row": 2, "column": 8, "links": [35, 37, 43]},
-37: {"icon": 0, "level": 22, "row": 1, "column": 8, "links": [36]},
-38: {"icon": 0, "level": 22, "row": 1, "column": 7, "links": [41, 37]},
-39: {"icon": 2, "level": 24, "row": 0, "column": 7, "links": []},
-40: {"icon": 2, "level": 24, "row": 0, "column": 7, "links": []},
-41: {"icon": 2, "level": 25, "row": 0, "column": 7, "links": [38]},
-42: {"icon": 2, "level": 25, "row": 0, "column": 7, "links": []},
-43: {"icon": 3, "level": 26, "row": 2, "column": 9, "links": [36, 44]},
-44: {"icon": 3, "level": 26, "row": 2, "column": 10, "links": [43, 45]},
-45: {"icon": 3, "level": 26, "row": 3, "column": 10, "links": [44]},
-46: {"icon": 1, "level": 27, "row": 5, "column": 6, "links": [32, 47]},
-47: {"icon": 1, "level": 27, "row": 5, "column": 7, "links": [46, 53, 50, 54]},
-48: {"icon": 2, "level": 29, "row": 5, "column": 8, "links": []},
-49: {"icon": 2, "level": 29, "row": 5, "column": 8, "links": []},
-50: {"icon": 2, "level": 30, "row": 5, "column": 8, "links": [47, 52]},
-51: {"icon": 2, "level": 30, "row": 5, "column": 8, "links": []},
-52: {"icon": 0, "level": 31, "row": 5, "column": 9, "links": [50]},
-53: {"icon": 0, "level": 31, "row": 4, "column": 7, "links": [47]},
-54: {"icon": 1, "level": 32, "row": 6, "column": 7, "links": [47, 55, 58]},
-55: {"icon": 1, "level": 32, "row": 6, "column": 8, "links": [54, 56]},
-56: {"icon": 4, "level": 35, "row": 7, "column": 8, "links": [55]},
-57: {"icon": 4, "level": 35, "row": 7, "column": 8, "links": []},
-58: {"icon": 1, "level": 36, "row": 7, "column": 7, "links": [54, 59]},
-59: {"icon": 1, "level": 36, "row": 8, "column": 7, "links": [58, 60]},
-60: {"icon": 1, "level": 36, "row": 9, "column": 7, "links": [61, 59, 64]},
-61: {"icon": 4, "level": 39, "row": 9, "column": 6, "links": [60]},
-62: {"icon": 4, "level": 39, "row": 9, "column": 6, "links": []},
-63: {"icon": 4, "level": 39, "row": 9, "column": 6, "links": []},
-64: {"icon": 1, "level": 40, "row": 10, "column": 7, "links": [60, 65]},
-65: {"icon": 1, "level": 40, "row": 11, "column": 7, "links": [64, 66]},
-66: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": [65, 80, 74, 67]},
-67: {"icon": 1, "level": 41, "row": 13, "column": 9, "links": [68, 66]},
-68: {"icon": 1, "level": 41, "row": 13, "column": 8, "links": [71, 69, 67]},
-69: {"icon": 0, "level": 42, "row": 12, "column": 8, "links": [70, 68]},
-70: {"icon": 4, "level": 45, "row": 12, "column": 7, "links": [69]},
-71: {"icon": 0, "level": 46, "row": 13, "column": 7, "links": [72, 68]},
-72: {"icon": 4, "level": 49, "row": 13, "column": 6, "links": [71]},
-73: {"icon": 4, "level": 49, "row": 13, "column": 6, "links": []},
-74: {"icon": 1, "level": 50, "row": 11, "column": 10, "links": [66, 76]},
-75: {"icon": 4, "level": 53, "row": 11, "column": 11, "links": [74]},
-76: {"icon": 0, "level": 54, "row": 12, "column": 10, "links": [74]},
-77: {"icon": 4, "level": 55, "row": 11, "column": 9, "links": []},
-78: {"icon": 4, "level": 55, "row": 11, "column": 9, "links": []},
-79: {"icon": 4, "level": 55, "row": 11, "column": 9, "links": []},
-80: {"icon": 1, "level": 56, "row": 10, "column": 9, "links": [81, 66]},
-81: {"icon": 1, "level": 56, "row": 9, "column": 9, "links": [88, 84, 80]},
-82: {"icon": 2, "level": 58, "row": 9, "column": 10, "links": []},
-83: {"icon": 2, "level": 58, "row": 9, "column": 10, "links": []},
-84: {"icon": 2, "level": 59, "row": 9, "column": 10, "links": [81]},
-85: {"icon": 2, "level": 59, "row": 9, "column": 10, "links": []},
-86: {"icon": 2, "level": 60, "row": 9, "column": 10, "links": []},
-87: {"icon": 2, "level": 60, "row": 9, "column": 10, "links": []},
-88: {"icon": 0, "level": 61, "row": 8, "column": 9, "links": [89, 81]},
-89: {"icon": 0, "level": 61, "row": 7, "column": 9, "links": [90, 88]},
-90: {"icon": 0, "level": 61, "row": 6, "column": 9, "links": [91, 89]},
-91: {"icon": 2, "level": 64, "row": 6, "column": 10, "links": [90]},
-92: {"icon": 2, "level": 64, "row": 6, "column": 10, "links": []},
-93: {"icon": 2, "level": 65, "row": 6, "column": 10, "links": []},
-94: {"icon": 2, "level": 65, "row": 6, "column": 10, "links": []},
-95: {"icon": 2, "level": 0, "row": 6, "column": 10, "links": []},
-96: {"icon": 4, "level": 0, "row": 99, "column": 99, "links": []},
-97: {"icon": 0, "level": 0, "row": 3, "column": 101, "links": [98, 110]},
-98: {"icon": 3, "level": 0, "row": 3, "column": 102, "links": [97, 103, 99]},
-99: {"icon": 0, "level": 0, "row": 3, "column": 103, "links": [98, 100]},
-100: {"icon": 2, "level": 0, "row": 2, "column": 103, "links": [99]},
-101: {"icon": 2, "level": 0, "row": 2, "column": 103, "links": []},
-102: {"icon": 2, "level": 0, "row": 2, "column": 103, "links": []},
-103: {"icon": 3, "level": 0, "row": 2, "column": 102, "links": [104, 98]},
-104: {"icon": 0, "level": 0, "row": 1, "column": 102, "links": [105, 103]},
-105: {"icon": 2, "level": 0, "row": 0, "column": 102, "links": [104]},
-106: {"icon": 2, "level": 0, "row": 0, "column": 102, "links": []},
-107: {"icon": 2, "level": 0, "row": 0, "column": 102, "links": []},
-108: {"icon": 2, "level": 0, "row": 0, "column": 102, "links": []},
-109: {"icon": 2, "level": 0, "row": 0, "column": 102, "links": []},
-110: {"icon": 0, "level": 0, "row": 4, "column": 101, "links": [111, 97, 114]},
-111: {"icon": 2, "level": 0, "row": 4, "column": 100, "links": [110]},
-112: {"icon": 2, "level": 0, "row": 4, "column": 100, "links": []},
-113: {"icon": 2, "level": 0, "row": 4, "column": 100, "links": []},
-114: {"icon": 0, "level": 0, "row": 4, "column": 104, "links": [110, 115]},
-115: {"icon": 1, "level": 0, "row": 1, "column": 104, "links": [121, 116, 114]},
-116: {"icon": 2, "level": 0, "row": 1, "column": 105, "links": [115]},
-117: {"icon": 2, "level": 0, "row": 1, "column": 105, "links": []},
-118: {"icon": 2, "level": 0, "row": 1, "column": 105, "links": []},
-119: {"icon": 2, "level": 0, "row": 1, "column": 105, "links": []},
-120: {"icon": 2, "level": 0, "row": 1, "column": 105, "links": []},
-121: {"icon": 1, "level": 0, "row": 1, "column": 103, "links": [115]},
-122: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-123: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-124: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-125: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-126: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-127: {"icon": 6, "level": 0, "row": 3, "column": 4, "links": []},
-128: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-129: {"icon": 5, "level": 0, "row": 3, "column": 4, "links": []},
-130: {"icon": 5, "level": 0, "row": 2, "column": 8, "links": []},
-131: {"icon": 5, "level": 0, "row": 2, "column": 8, "links": []},
-132: {"icon": 5, "level": 0, "row": 2, "column": 8, "links": []},
-133: {"icon": 5, "level": 0, "row": 3, "column": 10, "links": []},
-134: {"icon": 5, "level": 0, "row": 6, "column": 7, "links": []},
-135: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-136: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-137: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-138: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-139: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-140: {"icon": 5, "level": 0, "row": 11, "column": 9, "links": []},
-141: {"icon": 5, "level": 0, "row": 2, "column": 4, "links": []},
-142: {"icon": 5, "level": 0, "row": 4, "column": 4, "links": []},
-143: {"icon": 5, "level": 0, "row": 2, "column": 7, "links": []},
-144: {"icon": 5, "level": 0, "row": 12, "column": 8, "links": []},
-145: {"icon": 5, "level": 0, "row": 12, "column": 10, "links": []},
-146: {"icon": 5, "level": 0, "row": 3, "column": 101, "links": []},
-147: {"icon": 5, "level": 0, "row": 0, "column": 0, "links": []},
-148: {"icon": 5, "level": 0, "row": 0, "column": 0, "links": []},
+0: {
+"column": 1,
+"icon": 0,
+"level": 1,
+"links": [1],
+"row": 0
+},
+1: {
+"column": 1,
+"icon": 0,
+"level": 1,
+"links": [0, 2],
+"row": 1
+},
+2: {
+"column": 1,
+"icon": 0,
+"level": 1,
+"links": [3, 1, 4],
+"row": 2
+},
+3: {
+"column": 0,
+"icon": 4,
+"level": 2,
+"links": [2],
+"row": 2
+},
+4: {
+"column": 2,
+"icon": 0,
+"level": 3,
+"links": [2, 5],
+"row": 2
+},
+5: {
+"column": 4,
+"icon": 0,
+"level": 3,
+"links": [4, 6],
+"row": 2
+},
+6: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [5, 30, 27],
+"row": 3
+},
+7: {
+"column": 2,
+"icon": 3,
+"level": 4,
+"links": [6, 8],
+"row": 3
+},
+8: {
+"column": 2,
+"icon": 3,
+"level": 4,
+"links": [15, 7, 9],
+"row": 4
+},
+9: {
+"column": 2,
+"icon": 3,
+"level": 5,
+"links": [8, 10],
+"row": 5
+},
+10: {
+"column": 2,
+"icon": 3,
+"level": 5,
+"links": [9, 11, 13],
+"row": 6
+},
+11: {
+"column": 3,
+"icon": 0,
+"level": 6,
+"links": [10, 12],
+"row": 6
+},
+12: {
+"column": 4,
+"icon": 0,
+"level": 6,
+"links": [11],
+"row": 6
+},
+13: {
+"column": 2,
+"icon": 0,
+"level": 7,
+"links": [10, 14],
+"row": 7
+},
+14: {
+"column": 3,
+"icon": 4,
+"level": 9,
+"links": [13],
+"row": 7
+},
+15: {
+"column": 1,
+"icon": 3,
+"level": 10,
+"links": [8, 16],
+"row": 4
+},
+16: {
+"column": 1,
+"icon": 3,
+"level": 10,
+"links": [15, 17],
+"row": 10
+},
+17: {
+"column": 2,
+"icon": 3,
+"level": 10,
+"links": [16, 18, 20],
+"row": 10
+},
+18: {
+"column": 2,
+"icon": 3,
+"level": 11,
+"links": [19, 17],
+"row": 9
+},
+19: {
+"column": 2,
+"icon": 3,
+"level": 11,
+"links": [18],
+"row": 8
+},
+20: {
+"column": 3,
+"icon": 0,
+"level": 12,
+"links": [17, 21],
+"row": 10
+},
+21: {
+"column": 4,
+"icon": 0,
+"level": 12,
+"links": [20, 24],
+"row": 10
+},
+22: {
+"column": 4,
+"icon": 2,
+"level": 14,
+"links": [],
+"row": 9
+},
+23: {
+"column": 4,
+"icon": 2,
+"level": 14,
+"links": [],
+"row": 9
+},
+24: {
+"column": 4,
+"icon": 2,
+"level": 15,
+"links": [21],
+"row": 9
+},
+25: {
+"column": 4,
+"icon": 2,
+"level": 15,
+"links": [],
+"row": 9
+},
+26: {
+"column": 4,
+"icon": 2,
+"level": 15,
+"links": [],
+"row": 9
+},
+27: {
+"column": 4,
+"icon": 0,
+"level": 16,
+"links": [28, 6],
+"row": 4
+},
+28: {
+"column": 3,
+"icon": 0,
+"level": 16,
+"links": [27],
+"row": 4
+},
+29: {
+"column": 3,
+"icon": 4,
+"level": 18,
+"links": [28],
+"row": 5
+},
+30: {
+"column": 5,
+"icon": 1,
+"level": 19,
+"links": [6, 31],
+"row": 3
+},
+31: {
+"column": 5,
+"icon": 1,
+"level": 19,
+"links": [30, 32],
+"row": 4
+},
+32: {
+"column": 6,
+"icon": 1,
+"level": 20,
+"links": [31, 33, 46],
+"row": 4
+},
+33: {
+"column": 6,
+"icon": 1,
+"level": 20,
+"links": [34, 32],
+"row": 3
+},
+34: {
+"column": 7,
+"icon": 0,
+"level": 21,
+"links": [33, 35],
+"row": 3
+},
+35: {
+"column": 7,
+"icon": 0,
+"level": 21,
+"links": [36, 34],
+"row": 2
+},
+36: {
+"column": 8,
+"icon": 5,
+"level": 0,
+"links": [35, 37, 43],
+"row": 2
+},
+37: {
+"column": 8,
+"icon": 0,
+"level": 22,
+"links": [36],
+"row": 1
+},
+38: {
+"column": 7,
+"icon": 0,
+"level": 22,
+"links": [41, 37],
+"row": 1
+},
+39: {
+"column": 7,
+"icon": 2,
+"level": 24,
+"links": [],
+"row": 0
+},
+40: {
+"column": 7,
+"icon": 2,
+"level": 24,
+"links": [],
+"row": 0
+},
+41: {
+"column": 7,
+"icon": 2,
+"level": 25,
+"links": [38],
+"row": 0
+},
+42: {
+"column": 7,
+"icon": 2,
+"level": 25,
+"links": [],
+"row": 0
+},
+43: {
+"column": 9,
+"icon": 3,
+"level": 26,
+"links": [36, 44],
+"row": 2
+},
+44: {
+"column": 10,
+"icon": 3,
+"level": 26,
+"links": [43, 45],
+"row": 2
+},
+45: {
+"column": 10,
+"icon": 3,
+"level": 26,
+"links": [44],
+"row": 3
+},
+46: {
+"column": 6,
+"icon": 1,
+"level": 27,
+"links": [32, 47],
+"row": 5
+},
+47: {
+"column": 7,
+"icon": 1,
+"level": 27,
+"links": [46, 53, 50, 54],
+"row": 5
+},
+48: {
+"column": 8,
+"icon": 2,
+"level": 29,
+"links": [],
+"row": 5
+},
+49: {
+"column": 8,
+"icon": 2,
+"level": 29,
+"links": [],
+"row": 5
+},
+50: {
+"column": 8,
+"icon": 2,
+"level": 30,
+"links": [47, 52],
+"row": 5
+},
+51: {
+"column": 8,
+"icon": 2,
+"level": 30,
+"links": [],
+"row": 5
+},
+52: {
+"column": 9,
+"icon": 0,
+"level": 31,
+"links": [50],
+"row": 5
+},
+53: {
+"column": 7,
+"icon": 0,
+"level": 31,
+"links": [47],
+"row": 4
+},
+54: {
+"column": 7,
+"icon": 1,
+"level": 32,
+"links": [47, 55, 58],
+"row": 6
+},
+55: {
+"column": 8,
+"icon": 1,
+"level": 32,
+"links": [54, 56],
+"row": 6
+},
+56: {
+"column": 8,
+"icon": 4,
+"level": 35,
+"links": [55],
+"row": 7
+},
+57: {
+"column": 8,
+"icon": 4,
+"level": 35,
+"links": [],
+"row": 7
+},
+58: {
+"column": 7,
+"icon": 1,
+"level": 36,
+"links": [54, 59],
+"row": 7
+},
+59: {
+"column": 7,
+"icon": 1,
+"level": 36,
+"links": [58, 60],
+"row": 8
+},
+60: {
+"column": 7,
+"icon": 1,
+"level": 36,
+"links": [61, 59, 64],
+"row": 9
+},
+61: {
+"column": 6,
+"icon": 4,
+"level": 39,
+"links": [60],
+"row": 9
+},
+62: {
+"column": 6,
+"icon": 4,
+"level": 39,
+"links": [],
+"row": 9
+},
+63: {
+"column": 6,
+"icon": 4,
+"level": 39,
+"links": [],
+"row": 9
+},
+64: {
+"column": 7,
+"icon": 1,
+"level": 40,
+"links": [60, 65],
+"row": 10
+},
+65: {
+"column": 7,
+"icon": 1,
+"level": 40,
+"links": [64, 66],
+"row": 11
+},
+66: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [65, 80, 74, 67],
+"row": 11
+},
+67: {
+"column": 9,
+"icon": 1,
+"level": 41,
+"links": [68, 66],
+"row": 13
+},
+68: {
+"column": 8,
+"icon": 1,
+"level": 41,
+"links": [71, 69, 67],
+"row": 13
+},
+69: {
+"column": 8,
+"icon": 0,
+"level": 42,
+"links": [70, 68],
+"row": 12
+},
+70: {
+"column": 7,
+"icon": 4,
+"level": 45,
+"links": [69],
+"row": 12
+},
+71: {
+"column": 7,
+"icon": 0,
+"level": 46,
+"links": [72, 68],
+"row": 13
+},
+72: {
+"column": 6,
+"icon": 4,
+"level": 49,
+"links": [71],
+"row": 13
+},
+73: {
+"column": 6,
+"icon": 4,
+"level": 49,
+"links": [],
+"row": 13
+},
+74: {
+"column": 10,
+"icon": 1,
+"level": 50,
+"links": [66, 76],
+"row": 11
+},
+75: {
+"column": 11,
+"icon": 4,
+"level": 53,
+"links": [74],
+"row": 11
+},
+76: {
+"column": 10,
+"icon": 0,
+"level": 54,
+"links": [74],
+"row": 12
+},
+77: {
+"column": 9,
+"icon": 4,
+"level": 55,
+"links": [],
+"row": 11
+},
+78: {
+"column": 9,
+"icon": 4,
+"level": 55,
+"links": [],
+"row": 11
+},
+79: {
+"column": 9,
+"icon": 4,
+"level": 55,
+"links": [],
+"row": 11
+},
+80: {
+"column": 9,
+"icon": 1,
+"level": 56,
+"links": [81, 66],
+"row": 10
+},
+81: {
+"column": 9,
+"icon": 1,
+"level": 56,
+"links": [88, 84, 80],
+"row": 9
+},
+82: {
+"column": 10,
+"icon": 2,
+"level": 58,
+"links": [],
+"row": 9
+},
+83: {
+"column": 10,
+"icon": 2,
+"level": 58,
+"links": [],
+"row": 9
+},
+84: {
+"column": 10,
+"icon": 2,
+"level": 59,
+"links": [81],
+"row": 9
+},
+85: {
+"column": 10,
+"icon": 2,
+"level": 59,
+"links": [],
+"row": 9
+},
+86: {
+"column": 10,
+"icon": 2,
+"level": 60,
+"links": [],
+"row": 9
+},
+87: {
+"column": 10,
+"icon": 2,
+"level": 60,
+"links": [],
+"row": 9
+},
+88: {
+"column": 9,
+"icon": 0,
+"level": 61,
+"links": [89, 81],
+"row": 8
+},
+89: {
+"column": 9,
+"icon": 0,
+"level": 61,
+"links": [90, 88],
+"row": 7
+},
+90: {
+"column": 9,
+"icon": 0,
+"level": 61,
+"links": [91, 89],
+"row": 6
+},
+91: {
+"column": 10,
+"icon": 2,
+"level": 64,
+"links": [90],
+"row": 6
+},
+92: {
+"column": 10,
+"icon": 2,
+"level": 64,
+"links": [],
+"row": 6
+},
+93: {
+"column": 10,
+"icon": 2,
+"level": 65,
+"links": [],
+"row": 6
+},
+94: {
+"column": 10,
+"icon": 2,
+"level": 65,
+"links": [],
+"row": 6
+},
+95: {
+"column": 10,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 6
+},
+96: {
+"column": 99,
+"icon": 4,
+"level": 0,
+"links": [],
+"row": 99
+},
+97: {
+"column": 101,
+"icon": 0,
+"level": 0,
+"links": [98, 110],
+"row": 3
+},
+98: {
+"column": 102,
+"icon": 3,
+"level": 0,
+"links": [97, 103, 99],
+"row": 3
+},
+99: {
+"column": 103,
+"icon": 0,
+"level": 0,
+"links": [98, 100],
+"row": 3
+},
+100: {
+"column": 103,
+"icon": 2,
+"level": 0,
+"links": [99],
+"row": 2
+},
+101: {
+"column": 103,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 2
+},
+102: {
+"column": 103,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 2
+},
+103: {
+"column": 102,
+"icon": 3,
+"level": 0,
+"links": [104, 98],
+"row": 2
+},
+104: {
+"column": 102,
+"icon": 0,
+"level": 0,
+"links": [105, 103],
+"row": 1
+},
+105: {
+"column": 102,
+"icon": 2,
+"level": 0,
+"links": [104],
+"row": 0
+},
+106: {
+"column": 102,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 0
+},
+107: {
+"column": 102,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 0
+},
+108: {
+"column": 102,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 0
+},
+109: {
+"column": 102,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 0
+},
+110: {
+"column": 101,
+"icon": 0,
+"level": 0,
+"links": [111, 97, 114],
+"row": 4
+},
+111: {
+"column": 100,
+"icon": 2,
+"level": 0,
+"links": [110],
+"row": 4
+},
+112: {
+"column": 100,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 4
+},
+113: {
+"column": 100,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 4
+},
+114: {
+"column": 104,
+"icon": 0,
+"level": 0,
+"links": [110, 115],
+"row": 4
+},
+115: {
+"column": 104,
+"icon": 1,
+"level": 0,
+"links": [121, 116, 114],
+"row": 1
+},
+116: {
+"column": 105,
+"icon": 2,
+"level": 0,
+"links": [115],
+"row": 1
+},
+117: {
+"column": 105,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 1
+},
+118: {
+"column": 105,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 1
+},
+119: {
+"column": 105,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 1
+},
+120: {
+"column": 105,
+"icon": 2,
+"level": 0,
+"links": [],
+"row": 1
+},
+121: {
+"column": 103,
+"icon": 1,
+"level": 0,
+"links": [115],
+"row": 1
+},
+122: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+123: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+124: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+125: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+126: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+127: {
+"column": 4,
+"icon": 6,
+"level": 0,
+"links": [],
+"row": 3
+},
+128: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+129: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+130: {
+"column": 8,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 2
+},
+131: {
+"column": 8,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 2
+},
+132: {
+"column": 8,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 2
+},
+133: {
+"column": 10,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+134: {
+"column": 7,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 6
+},
+135: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+136: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+137: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+138: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+139: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+140: {
+"column": 9,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 11
+},
+141: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 2
+},
+142: {
+"column": 4,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 4
+},
+143: {
+"column": 7,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 2
+},
+144: {
+"column": 8,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 12
+},
+145: {
+"column": 10,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 12
+},
+146: {
+"column": 101,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 3
+},
+147: {
+"column": 0,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 0
+},
+148: {
+"column": 0,
+"icon": 5,
+"level": 0,
+"links": [],
+"row": 0
+}
 }

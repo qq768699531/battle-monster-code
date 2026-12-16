@@ -1,7 +1,7 @@
-[gd_scene format=4]
-[ext_resource type="Script" path="res://game/field/map/map.gd" id="MapRoot"]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://content/maps/m5/t5_13.tscn" id="1_0kg6h"]
+[ext_resource type="Script" path="res://game/field/map/map.gd" id="MapRoot"]
 
 [node name="Map_135" type="Node2D" unique_id=1653933520]
 script = ExtResource("MapRoot")
@@ -45,8 +45,4 @@ metadata/map_npc = {
 }
 metadata/npc_dialogue = "npc/npc0040.cht"
 
-[node name="Terrain" type="Node2D" parent="." unique_id=1084864298 instance=ExtResource("1_0kg6h")]
-texture_filter = 1
-metadata/source_layout = "mdt/m5_13"
-metadata/map_size_tiles = Vector2i(11, 10)
-metadata/map_cell_flags = PackedByteArray("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAQEBAQEBAQEBAAABAQEBAAEBAQEAAAAAAAEBAQEBAQEAAAAAAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQE=")
+[node name="Terrain" parent="." unique_id=1084864298 instance=ExtResource("1_0kg6h")]

@@ -1,6 +1,12 @@
 [gd_resource type="Resource" script_class="GameplayData" format=3]
-[ext_resource type="Script" path="res://engine/data/gameplay_data/gameplay_data.gd" id="data_script"]
+
+[ext_resource type="Script" path="res://engine/data/encounter_definition/encounter_definition.gd" id="1_sfed8"]
 [ext_resource type="Script" path="res://engine/data/item_definition/item_definition.gd" id="3_m2eon"]
+[ext_resource type="Script" path="res://engine/data/monster_definition/monster_definition.gd" id="3_xqr1e"]
+[ext_resource type="Script" path="res://engine/data/passive_definition/passive_definition.gd" id="4_3xiix"]
+[ext_resource type="Script" path="res://engine/data/script_battle_definition/script_battle_definition.gd" id="6_0kavh"]
+[ext_resource type="Script" path="res://engine/data/gameplay_data/gameplay_data.gd" id="data_script"]
+
 [sub_resource type="Resource" id="Resource_0e8ta"]
 script = ExtResource("3_m2eon")
 id = 1000
@@ -1449,8 +1455,8 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5000
 type = 5
-purchase_price = 100
 icon = 151
+purchase_price = 100
 name_record = "item_basic.group.5.entry.0.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1458,9 +1464,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5001
 type = 5
-purchase_price = 100
 index = 1
 icon = 152
+purchase_price = 100
 name_record = "item_basic.group.5.entry.1.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1468,9 +1474,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5002
 type = 5
-purchase_price = 100
 index = 2
 icon = 153
+purchase_price = 100
 name_record = "item_basic.group.5.entry.2.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1478,9 +1484,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5003
 type = 5
-purchase_price = 100
 index = 3
 icon = 154
+purchase_price = 100
 name_record = "item_basic.group.5.entry.3.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1488,9 +1494,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5004
 type = 5
-purchase_price = 100
 index = 4
 icon = 155
+purchase_price = 100
 name_record = "item_basic.group.5.entry.4.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1498,9 +1504,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5005
 type = 5
-purchase_price = 100
 index = 5
 icon = 156
+purchase_price = 100
 name_record = "item_basic.group.5.entry.5.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -1508,9 +1514,9 @@ detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 script = ExtResource("3_m2eon")
 id = 5006
 type = 5
-purchase_price = 100
 index = 6
 icon = 157
+purchase_price = 100
 name_record = "item_basic.group.5.entry.6.name"
 detail_slots = Array[int]([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -4148,11 +4154,9 @@ result_description_record = "item_skill.group.165.entry.0.name"
 script = ExtResource("3_m2eon")
 id = 28000
 type = 28
-index = 0
 name_record = "2"
 detail_slots = Array[int]([66, 0, 0, 0, 8, 88, 0, 0, 0, 8, 110, 0, 0, 0, 8])
 guild_mastery = 1
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_1"]
@@ -4163,7 +4167,6 @@ index = 1
 name_record = "3"
 detail_slots = Array[int]([23, 0, 0, 0, 8, 45, 0, 0, 0, 8, 67, 0, 0, 0, 8])
 guild_mastery = 1
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_2"]
@@ -4174,7 +4177,6 @@ index = 2
 name_record = "4"
 detail_slots = Array[int]([89, 0, 0, 0, 8, 111, 0, 0, 0, 8, 1, 0, 0, 0, 8])
 guild_mastery = 1
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_3"]
@@ -4185,7 +4187,6 @@ index = 3
 name_record = "5"
 detail_slots = Array[int]([46, 0, 0, 0, 8, 68, 0, 0, 0, 8, 90, 0, 0, 0, 8])
 guild_mastery = 1
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_4"]
@@ -4196,7 +4197,6 @@ index = 4
 name_record = "6"
 detail_slots = Array[int]([112, 0, 0, 0, 8, 2, 0, 0, 0, 8, 24, 0, 0, 0, 8])
 guild_mastery = 2
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_5"]
@@ -4207,7 +4207,6 @@ index = 5
 name_record = "7"
 detail_slots = Array[int]([69, 0, 0, 0, 8, 91, 0, 0, 0, 8, 113, 0, 0, 0, 8])
 guild_mastery = 2
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_6"]
@@ -4218,7 +4217,6 @@ index = 6
 name_record = "8"
 detail_slots = Array[int]([3, 0, 0, 0, 8, 25, 0, 0, 0, 8, 47, 0, 0, 0, 8])
 guild_mastery = 2
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_7"]
@@ -4229,7 +4227,6 @@ index = 7
 name_record = "9"
 detail_slots = Array[int]([0, 0, 0, 0, 8, 91, 0, 0, 0, 8, 113, 0, 0, 0, 8])
 guild_mastery = 3
-guild_brain = 0
 guild_feel = 100
 
 [sub_resource type="Resource" id="GuildRoster_8"]

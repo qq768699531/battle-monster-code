@@ -1,22 +1,25 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/menu/party/party_actions/party_actions.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="Script" path="res://game/menu/party/party_actions/party_actions.gd" id="script"]
 
-[node name="PartyActions" type="VBoxContainer"]
+[node name="PartyActions" type="VBoxContainer" unique_id=1690827058]
 offset_right = 49.0
 offset_bottom = 68.0
 mouse_filter = 2
 theme_override_constants/separation = 1
 script = ExtResource("script")
 
-[node name="Party" parent="." instance=ExtResource("button")]
+[node name="Party" parent="." unique_id=1856306317 instance=ExtResource("button")]
 layout_mode = 2
 button_pressed = true
-[node name="Details" parent="." instance=ExtResource("button")]
+
+[node name="Details" parent="." unique_id=1308489027 instance=ExtResource("button")]
 layout_mode = 2
-[node name="Equipment" parent="." instance=ExtResource("button")]
+
+[node name="Equipment" parent="." unique_id=346155582 instance=ExtResource("button")]
 layout_mode = 2
-[node name="Discard" parent="." instance=ExtResource("button")]
+
+[node name="Discard" parent="." unique_id=1676113576 instance=ExtResource("button")]
 visible = false
 layout_mode = 2

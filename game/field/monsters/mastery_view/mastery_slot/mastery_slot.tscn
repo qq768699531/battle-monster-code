@@ -1,14 +1,14 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="Script" path="res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd" id="script"]
 
 [sub_resource type="StyleBoxFlat" id="CellFill"]
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
-corner_radius_bottom_left = 3
 corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 anti_aliasing = false
 
 [sub_resource type="StyleBoxFlat" id="SelectionOutline"]
@@ -20,11 +20,11 @@ border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
-corner_radius_bottom_left = 3
 corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 anti_aliasing = false
 
-[node name="MasterySlot" type="Control"]
+[node name="MasterySlot" type="Control" unique_id=2023640071]
 custom_minimum_size = Vector2(33, 125)
 layout_mode = 3
 anchors_preset = 0
@@ -33,14 +33,14 @@ offset_bottom = 125.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Frame" type="Panel" parent="."]
+[node name="Frame" type="Panel" parent="." unique_id=701070634]
 layout_mode = 0
 offset_right = 33.0
 offset_bottom = 93.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("CellFill")
 
-[node name="Selected" type="TextureRect" parent="."]
+[node name="Selected" type="TextureRect" parent="." unique_id=821022693]
 visible = false
 layout_mode = 0
 offset_right = 33.0
@@ -48,17 +48,17 @@ offset_bottom = 93.0
 mouse_filter = 2
 expand_mode = 1
 
-[node name="Clip" type="Control" parent="."]
+[node name="Clip" type="Control" parent="." unique_id=978325208]
 clip_contents = true
-layout_mode = 0
+anchors_preset = 0
 offset_right = 33.0
 offset_bottom = 93.0
 mouse_filter = 2
 
-[node name="Portrait" parent="Clip" instance=ExtResource("monster")]
+[node name="Portrait" parent="Clip" unique_id=1343225117 instance=ExtResource("monster")]
 position = Vector2(18, 83)
 
-[node name="Outline" type="Panel" parent="."]
+[node name="Outline" type="Panel" parent="." unique_id=500937169]
 visible = false
 layout_mode = 0
 offset_left = -1.0
@@ -68,10 +68,9 @@ offset_bottom = 94.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SelectionOutline")
 
-[node name="Icon" type="TextureRect" parent="."]
+[node name="Icon" type="TextureRect" parent="." unique_id=465385611]
 layout_mode = 0
 offset_top = 95.0
 offset_right = 33.0
 offset_bottom = 125.0
 mouse_filter = 2
-region_enabled = true

@@ -4,4 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-scripts = {4: {}}
+scripts = {
+4: {}
+}

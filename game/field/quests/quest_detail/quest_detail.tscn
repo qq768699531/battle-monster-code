@@ -1,14 +1,12 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="line"]
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
-[ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="world_map"]
+[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_013.webp" id="quest_types"]
+[ext_resource type="Script" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="world_map"]
 
 [sub_resource type="StyleBoxFlat" id="Frame"]
 draw_center = false
@@ -19,11 +17,9 @@ border_width_bottom = 1
 border_color = Color(0.811765, 0.8, 0.8, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 anti_aliasing = false
-
-[sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [sub_resource type="AtlasTexture" id="GuildQuestType"]
 atlas = ExtResource("quest_types")
@@ -33,74 +29,87 @@ region = Rect2(68, 0, 74, 6)
 atlas = ExtResource("quest_types")
 region = Rect2(142, 0, 60, 6)
 
-[node name="QuestDetail" type="Control"]
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="QuestDetail" type="Control" unique_id=352723601]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1634392587 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 212)
 content_follows_window = true
 
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=1870486811]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="TypeBar" type="ColorRect" parent="Body"]
-offset_left = 9
-offset_top = 23
-offset_right = 219
-offset_bottom = 34
+mouse_filter = 2
+
+[node name="TypeBar" type="ColorRect" parent="Body" unique_id=562870897]
+layout_mode = 0
+offset_left = 9.0
+offset_top = 23.0
+offset_right = 219.0
+offset_bottom = 34.0
 mouse_filter = 2
 color = Color(0.0156863, 0.027451, 0.0470588, 1)
 
-[node name="BodyFill" type="ColorRect" parent="Body"]
-offset_left = 9
-offset_top = 34
-offset_right = 219
-offset_bottom = 193
+[node name="BodyFill" type="ColorRect" parent="Body" unique_id=1494420167]
+layout_mode = 0
+offset_left = 9.0
+offset_top = 34.0
+offset_right = 219.0
+offset_bottom = 193.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="Frame" type="Panel" parent="Body"]
-offset_left = 8
-offset_top = 22
-offset_right = 220
-offset_bottom = 194
+[node name="Frame" type="Panel" parent="Body" unique_id=2122421831]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 22.0
+offset_right = 220.0
+offset_bottom = 194.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Frame")
 
-[node name="GuildQuestType" type="TextureRect" parent="Body"]
+[node name="GuildQuestType" type="TextureRect" parent="Body" unique_id=1133825366]
+texture_filter = 1
+layout_mode = 0
 offset_left = 12.0
 offset_top = 26.0
 offset_right = 86.0
 offset_bottom = 32.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("GuildQuestType")
 
-[node name="SideQuestType" type="TextureRect" parent="Body"]
+[node name="SideQuestType" type="TextureRect" parent="Body" unique_id=322054528]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 12.0
 offset_top = 26.0
 offset_right = 72.0
 offset_bottom = 32.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("SideQuestType")
 
-[node name="Name" parent="Body" instance=ExtResource("label")]
+[node name="Name" parent="Body" unique_id=1202479729 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_left = 12
-offset_top = 38
-offset_right = 216
-offset_bottom = 48
+layout_mode = 0
+offset_left = 12.0
+offset_top = 38.0
+offset_right = 216.0
+offset_bottom = 48.0
 color = Color(1, 1, 0.666667, 1)
 
-[node name="Content" type="VBoxContainer" parent="Body"]
+[node name="Content" type="VBoxContainer" parent="Body" unique_id=254467200]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 52.0
 offset_right = 216.0
@@ -108,151 +117,164 @@ offset_bottom = 162.0
 mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="DescriptionClip" type="Control" parent="Body/Content"]
-layout_mode = 2
-offset_right = 204.0
-size_flags_vertical = 3
+[node name="DescriptionClip" type="Control" parent="Body/Content" unique_id=326985368]
 clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="Desc0" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
-offset_right = 204
-offset_bottom = 10
+[node name="Desc0" parent="Body/Content/DescriptionClip" unique_id=1693104377 instance=ExtResource("label")]
+layout_mode = 0
+offset_right = 204.0
 
-[node name="Desc1" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
-offset_top = 12
-offset_right = 204
-offset_bottom = 22
+[node name="Desc1" parent="Body/Content/DescriptionClip" unique_id=32166104 instance=ExtResource("label")]
+layout_mode = 0
+offset_top = 12.0
+offset_right = 204.0
+offset_bottom = 22.0
 
-[node name="Desc2" parent="Body/Content/DescriptionClip" instance=ExtResource("label")]
-offset_top = 24
-offset_right = 204
-offset_bottom = 34
+[node name="Desc2" parent="Body/Content/DescriptionClip" unique_id=1743394885 instance=ExtResource("label")]
+layout_mode = 0
+offset_top = 24.0
+offset_right = 204.0
+offset_bottom = 34.0
 
-[node name="Goal" type="Control" parent="Body/Content"]
+[node name="Goal" type="Control" parent="Body/Content" unique_id=1318774368]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="GoalCaption" parent="Body/Content/Goal" instance=ExtResource("label")]
+[node name="GoalCaption" parent="Body/Content/Goal" unique_id=1509377403 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_right = 204
-offset_bottom = 10
+layout_mode = 0
+offset_right = 204.0
 color = Color(0.427451, 0.713725, 1, 1)
 
-[node name="GoalText" parent="Body/Content/Goal" instance=ExtResource("label")]
+[node name="GoalText" parent="Body/Content/Goal" unique_id=746621911 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_top = 14
-offset_right = 204
-offset_bottom = 24
+layout_mode = 0
+offset_top = 14.0
+offset_right = 204.0
+offset_bottom = 24.0
 
-[node name="Npc" type="Control" parent="Body/Content"]
+[node name="Npc" type="Control" parent="Body/Content" unique_id=891291709]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="NpcCaption" parent="Body/Content/Npc" instance=ExtResource("label")]
+[node name="NpcCaption" parent="Body/Content/Npc" unique_id=1042100435 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_right = 204
-offset_bottom = 10
+layout_mode = 0
+offset_right = 204.0
 color = Color(0.427451, 0.713725, 1, 1)
 
-[node name="NpcName" parent="Body/Content/Npc" instance=ExtResource("label")]
+[node name="NpcName" parent="Body/Content/Npc" unique_id=1262518477 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_top = 14
-offset_right = 204
-offset_bottom = 24
+layout_mode = 0
+offset_top = 14.0
+offset_right = 204.0
+offset_bottom = 24.0
 
-[node name="Regions" type="Control" parent="Body/Content"]
+[node name="Regions" type="Control" parent="Body/Content" unique_id=1099419261]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="RegionCaption" parent="Body/Content/Regions" instance=ExtResource("label")]
+[node name="RegionCaption" parent="Body/Content/Regions" unique_id=1208460212 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_right = 50
-offset_bottom = 10
+layout_mode = 0
+offset_right = 50.0
 color = Color(0.713725, 1, 0.333333, 1)
 
-[node name="RegionNames" parent="Body/Content/Regions" instance=ExtResource("label")]
+[node name="RegionNames" parent="Body/Content/Regions" unique_id=766305489 instance=ExtResource("label")]
 unique_name_in_owner = true
-offset_top = 14
-offset_right = 204
-offset_bottom = 24
+layout_mode = 0
+offset_top = 14.0
+offset_right = 204.0
+offset_bottom = 24.0
 
-[node name="Reward" parent="Body" instance=ExtResource("label")]
+[node name="Reward" parent="Body" unique_id=1471642703 instance=ExtResource("label")]
 unique_name_in_owner = true
 visible = false
-offset_left = 40
-offset_top = 138
-offset_right = 216
-offset_bottom = 148
+layout_mode = 0
+offset_left = 40.0
+offset_top = 138.0
+offset_right = 216.0
+offset_bottom = 148.0
 horizontal_alignment = 2
 
-[node name="Notice" parent="Body" instance=ExtResource("label")]
+[node name="Notice" parent="Body" unique_id=1228017945 instance=ExtResource("label")]
 unique_name_in_owner = true
 visible = false
-offset_left = 12
-offset_top = 180
-offset_right = 220
-offset_bottom = 190
+layout_mode = 0
+offset_left = 12.0
+offset_top = 180.0
+offset_right = 220.0
+offset_bottom = 190.0
 color = Color(1, 0.313726, 0.313726, 1)
 
-[node name="Divider" type="ColorRect" parent="Body"]
-offset_left = 11
-offset_top = 166
-offset_right = 217
-offset_bottom = 167
+[node name="Divider" type="ColorRect" parent="Body" unique_id=682091402]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 166.0
+offset_right = 217.0
+offset_bottom = 167.0
 mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
-[node name="MapButton" parent="Body" instance=ExtResource("button")]
+[node name="MapButton" parent="Body" unique_id=1015534094 instance=ExtResource("button")]
 unique_name_in_owner = true
-caption = "世界地图"
-offset_left = 12
-offset_top = 169
-offset_right = 61
-offset_bottom = 191
+layout_mode = 0
+offset_left = 12.0
+offset_top = 169.0
+offset_right = 61.0
+offset_bottom = 191.0
 button_pressed = true
+caption = "世界地图"
 
-[node name="ActionButton" parent="Body" instance=ExtResource("button")]
+[node name="ActionButton" parent="Body" unique_id=449448041 instance=ExtResource("button")]
 unique_name_in_owner = true
+layout_mode = 0
+offset_left = 167.0
+offset_top = 169.0
+offset_right = 216.0
+offset_bottom = 191.0
 caption = "接受"
-offset_left = 167
-offset_top = 169
-offset_right = 216
-offset_bottom = 191
 
-[node name="BackHit" type="Button" parent="Body"]
+[node name="BackHit" type="Button" parent="Body" unique_id=990356984]
 unique_name_in_owner = true
+layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 182
-offset_top = -15
-offset_right = 224
-offset_bottom = -3
+offset_left = 182.0
+offset_top = -15.0
+offset_right = 224.0
+offset_bottom = -3.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="AcceptHit" type="Button" parent="Body"]
+[node name="AcceptHit" type="Button" parent="Body" unique_id=1520616938]
 unique_name_in_owner = true
+layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 4
-offset_top = -15
-offset_right = 46
-offset_bottom = -3
+offset_left = 4.0
+offset_top = -15.0
+offset_right = 46.0
+offset_bottom = -3.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Confirm" parent="." instance=ExtResource("confirm_box")]
+[node name="Confirm" parent="." unique_id=49837554 instance=ExtResource("confirm_box")]
 visible = false
-[node name="WorldMap" parent="." instance=ExtResource("world_map")]
-visible = false
+layout_mode = 0
 
+[node name="WorldMap" parent="." unique_id=492034438 instance=ExtResource("world_map")]
+visible = false
+anchors_preset = 0

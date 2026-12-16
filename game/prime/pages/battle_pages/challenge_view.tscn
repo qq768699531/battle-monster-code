@@ -1,35 +1,41 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/challenge_view.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://game/prime/pages/battle_pages/challenge_view.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="text"]
 
-[node name="ChallengeView" type="Control"]
+[node name="ChallengeView" type="Control" unique_id=521563271]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 212.0
 offset_bottom = 169.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="DescriptionFrame" parent="." instance=ExtResource("panel")]
+[node name="DescriptionFrame" parent="." unique_id=1390810549 instance=ExtResource("panel")]
+layout_mode = 0
 offset_right = 212.0
 offset_bottom = 136.0
 bg_color = Color(0, 0, 0, 0)
 
-[node name="Description" parent="." instance=ExtResource("text")]
+[node name="Description" parent="." unique_id=662430632 instance=ExtResource("text")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 200.0
 offset_bottom = 24.0
 theme_override_constants/separation = 2
 
-[node name="StatusFrame" parent="." instance=ExtResource("panel")]
+[node name="StatusFrame" parent="." unique_id=1413882086 instance=ExtResource("panel")]
+layout_mode = 0
 offset_top = 139.0
 offset_right = 212.0
 offset_bottom = 169.0
 bg_color = Color(0, 0, 0, 0)
 
-[node name="Status" parent="." instance=ExtResource("label")]
+[node name="Status" parent="." unique_id=2049207289 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 149.0
 offset_right = 200.0

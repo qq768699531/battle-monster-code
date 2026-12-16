@@ -1,44 +1,51 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/list_row/list_row.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://engine/ui/list_row/list_row.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="ListRow" type="Button"]
+[node name="ListRow" type="Button" unique_id=1707953759]
 custom_minimum_size = Vector2(118, 20)
 offset_right = 118.0
 offset_bottom = 20.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 script = ExtResource("script")
 
-[node name="Panel" parent="." instance=ExtResource("panel")]
+[node name="Panel" parent="." unique_id=571044147 instance=ExtResource("panel")]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
-mouse_filter = 2
+grow_horizontal = 2
+grow_vertical = 2
+border_colors = PackedColorArray()
+bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
+border_color = Color(0.09803922, 0.33333334, 0.4509804, 1)
 border_width = 2
 
-[node name="Label" parent="." instance=ExtResource("label")]
+[node name="Label" parent="." unique_id=1734740091 instance=ExtResource("label")]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
-mouse_filter = 2
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09803922, 0.33333334, 0.4509804, 1)
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="OuterBorder" parent="." instance=ExtResource("panel")]
+[node name="OuterBorder" parent="." unique_id=2051281499 instance=ExtResource("panel")]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -48,5 +55,8 @@ offset_left = -1.0
 offset_top = -1.0
 offset_right = 1.0
 offset_bottom = 1.0
-mouse_filter = 2
+grow_horizontal = 2
+grow_vertical = 2
+border_colors = PackedColorArray()
 bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.47843137, 0.8156863, 0.98039216, 1)

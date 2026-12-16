@@ -1,20 +1,25 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
 [ext_resource type="Script" path="res://game/battle/combat/flee/flee.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="Flee" type="Control"]
+[node name="Flee" type="Control" unique_id=1460481333]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="WindowFrame" parent="." instance=ExtResource("window")]
+[node name="WindowFrame" parent="." unique_id=1805653055 instance=ExtResource("window")]
+layout_mode = 0
 
-[node name="ContentClip" type="Control" parent="."]
+[node name="ContentClip" type="Control" parent="." unique_id=1626104072]
 clip_contents = true
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="ConfirmBody" parent="ContentClip" instance=ExtResource("body")]
+[node name="ConfirmBody" parent="ContentClip" unique_id=754532803 instance=ExtResource("body")]
+layout_mode = 1

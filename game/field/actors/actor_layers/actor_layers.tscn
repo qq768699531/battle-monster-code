@@ -1,11 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/actors/actor_layers/actor_layers.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="2"]
 
-[node name="ActorLayers" type="Node2D"]
+[node name="ActorLayers" type="Node2D" unique_id=1824477820]
 script = ExtResource("1")
 
-[node name="Monster" parent="." instance=ExtResource("2")]
+[node name="Monster" parent="." unique_id=1633334375 instance=ExtResource("2")]
 visible = false
 pixel_aligned_sampling = true

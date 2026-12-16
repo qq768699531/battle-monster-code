@@ -1,84 +1,79 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
+[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="item_desc"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="Script" path="res://game/field/shops/shop_goods/shop_goods.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="select"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
 
-[node name="ShopGoods" type="Control"]
-visible = false
-script = ExtResource("script")
-cell_frames = Array[Texture2D]([ExtResource("cell_filled"), ExtResource("cell_filled_focused"), ExtResource("cell_empty"), ExtResource("cell_empty_focused")])
+[node name="ShopGoods" type="Control" unique_id=1851089253]
 layout_mode = 3
 anchors_preset = 0
-anchors_preset = 0
-anchors_preset = 0
-anchors_preset = 0
-anchors_preset = 0
-visible = true
-anchors_preset = 0
+script = ExtResource("script")
+cell_frames = Array[Texture2D]([ExtResource("cell_filled"), ExtResource("cell_filled_focused"), ExtResource("cell_empty"), ExtResource("cell_empty_focused")])
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=2030026739 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 240)
 content_follows_window = true
 
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=848987756]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="ListFrame" parent="Body" instance=ExtResource("list_frame")]
+mouse_filter = 2
+
+[node name="ListFrame" parent="Body" unique_id=1304610982 instance=ExtResource("list_frame")]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 52.0
 offset_right = 221.0
 offset_bottom = 163.0
 
-[node name="Tab0" parent="Body" instance=ExtResource("tab")]
+[node name="Tab0" parent="Body" unique_id=1969388112 instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 9.0
 offset_top = 21.0
 offset_right = 42.0
 offset_bottom = 51.0
 
-[node name="Tab1" parent="Body" instance=ExtResource("tab")]
+[node name="Tab1" parent="Body" unique_id=601733032 instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 44.0
 offset_top = 21.0
 offset_right = 77.0
 offset_bottom = 51.0
 
-[node name="Tab2" parent="Body" instance=ExtResource("tab")]
+[node name="Tab2" parent="Body" unique_id=1000682670 instance=ExtResource("tab")]
 layout_mode = 0
 offset_left = 79.0
 offset_top = 21.0
 offset_right = 112.0
 offset_bottom = 51.0
 
-[node name="Grid" parent="Body" instance=ExtResource("grid")]
+[node name="Grid" parent="Body" unique_id=603182131 instance=ExtResource("grid")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 13.0
 offset_top = 55.0
 offset_right = 218.0
 offset_bottom = 149.0
-columns = 6
 rows = 3
 cell_scene = ExtResource("cell")
 
 [node name="Detail" parent="Body" unique_id=1364004520 instance=ExtResource("item_desc")]
-layout_mode = 0
+anchors_preset = 0
 offset_left = 9.0
 offset_top = 164.0
 offset_right = 221.0
@@ -86,30 +81,29 @@ offset_bottom = 223.0
 
 [node name="BuyPrice" parent="Body" unique_id=108367652 instance=ExtResource("money")]
 unique_name_in_owner = true
-icon_offset = Vector2i(0, 1)
-number_offset = Vector2i(0, 1)
-length = 60.0
-height = 9.0
 layout_mode = 0
 offset_left = 158.0
 offset_top = 210.0
 offset_right = 218.0
 offset_bottom = 219.0
+length = 60.0
+height = 9.0
+icon_offset = Vector2i(0, 1)
+number_offset = Vector2i(0, 1)
 
 [node name="SellPrice" parent="Body" unique_id=1944189255 instance=ExtResource("money")]
 unique_name_in_owner = true
-icon_offset = Vector2i(0, 1)
-number_offset = Vector2i(0, 1)
-length = 48.0
-height = 9.0
 visible = false
 layout_mode = 0
 offset_left = 170.0
 offset_top = 210.0
 offset_right = 218.0
 offset_bottom = 219.0
+length = 48.0
+height = 9.0
+icon_offset = Vector2i(0, 1)
+number_offset = Vector2i(0, 1)
 
 [node name="Select" parent="." unique_id=1098356483 instance=ExtResource("select")]
 visible = false
 anchors_preset = 0
-

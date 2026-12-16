@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/map/minimap/minimap.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
@@ -30,8 +30,11 @@ resource_name = "pulse"
 length = 0.8
 loop_mode = 1
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:pulse")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -44,71 +47,78 @@ _data = {
 &"pulse": SubResource("Animation_pulse")
 }
 
-[node name="Minimap" type="Control"]
+[node name="Minimap" type="Control" unique_id=1430010315]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
-texture_filter = 1
 script = ExtResource("1")
-terrain_opacity = 0.625
 player_color = Color(0, 0.988235, 0, 1)
 monster_color = Color(0.972549, 0, 0, 1)
 enabled_warp_color = Color(0, 0, 0.972549, 1)
 disabled_warp_color = Color(0.972549, 0, 0, 1)
-marker_border_color = Color(0, 0, 0, 1)
 
-[node name="RightAnchor" type="Marker2D" parent="."]
+[node name="RightAnchor" type="Marker2D" parent="." unique_id=1025714801]
 position = Vector2(348, 6)
 
-[node name="LeftAnchor" type="Marker2D" parent="."]
+[node name="LeftAnchor" type="Marker2D" parent="." unique_id=1957297682]
 position = Vector2(110, 6)
 
-[node name="Slide" type="AnimationPlayer" parent="."]
+[node name="Slide" type="AnimationPlayer" parent="." unique_id=273830167]
 libraries/ = SubResource("AnimationLibrary_minimap")
 
-[node name="Pulse" type="AnimationPlayer" parent="."]
+[node name="Pulse" type="AnimationPlayer" parent="." unique_id=1447971171]
 libraries/ = SubResource("AnimationLibrary_pulse")
 
-[node name="Bounds" type="Control" parent="."]
+[node name="Bounds" type="Control" parent="." unique_id=1162876914]
 show_behind_parent = true
+anchors_preset = 0
 offset_left = 268.0
 offset_top = 6.0
 offset_right = 348.0
 offset_bottom = 82.0
 mouse_filter = 2
 
-[node name="Terrain" type="Sprite2D" parent="Bounds"]
+[node name="Terrain" type="Sprite2D" parent="Bounds" unique_id=823904676]
 modulate = Color(1, 1, 1, 0.625)
 centered = false
 
-[node name="Warps" type="Node2D" parent="Bounds"]
+[node name="Warps" type="Node2D" parent="Bounds" unique_id=248590312]
 
-[node name="Outer" parent="Bounds" instance=ExtResource("panel")]
+[node name="Outer" parent="Bounds" unique_id=1632873215 instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -3.0
 offset_top = -3.0
 offset_right = 3.0
 offset_bottom = 3.0
-border_color = Color(0, 0, 0, 1)
 bg_color = Color(0, 0, 0, 0)
+border_color = Color(0, 0, 0, 1)
 
-[node name="Middle" parent="Bounds" instance=ExtResource("panel")]
+[node name="Middle" parent="Bounds" unique_id=1885690430 instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -2.0
 offset_top = -2.0
 offset_right = 2.0
 offset_bottom = 2.0
-border_color = Color(0.784314, 0.784314, 0.784314, 1)
 bg_color = Color(0, 0, 0, 0)
+border_color = Color(0.784314, 0.784314, 0.784314, 1)
 
-[node name="Inner" parent="Bounds" instance=ExtResource("panel")]
+[node name="Inner" parent="Bounds" unique_id=806684726 instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -1.0
 offset_top = -1.0
 offset_right = 1.0
 offset_bottom = 1.0
-border_color = Color(0, 0, 0, 1)
 bg_color = Color(0, 0, 0, 0)
+border_color = Color(0, 0, 0, 1)

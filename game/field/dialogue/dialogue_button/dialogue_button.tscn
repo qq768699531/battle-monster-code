@@ -1,29 +1,35 @@
-[gd_scene load_steps=4 format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/dialogue/dialogue_button/dialogue_button.gd" id="1"]
+[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [sub_resource type="AtlasTexture" id="Atlas_2"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(74, 0, 30, 29)
+
 [sub_resource type="AtlasTexture" id="Atlas_3"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(111, 74, 16, 9)
-[node name="DialogueButton" type="Control"]
+
+[node name="DialogueButton" type="Control" unique_id=1948951117]
 z_index = 4
 texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
 offset_right = 40.0
 offset_bottom = 40.0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="Anchor" type="Marker2D" parent="."]
+[node name="Anchor" type="Marker2D" parent="." unique_id=1321738272]
 position = Vector2(20, 20)
-[node name="Visuals" type="Node2D" parent="."]
+
+[node name="Visuals" type="Node2D" parent="." unique_id=722790911]
 modulate = Color(1, 1, 1, 0.5019608)
 position = Vector2(20, 20)
-[node name="Base" type="Sprite2D" parent="Visuals"]
+
+[node name="Base" type="Sprite2D" parent="Visuals" unique_id=914780302]
 texture = SubResource("Atlas_2")
 
-[node name="Icon" type="Sprite2D" parent="Visuals"]
+[node name="Icon" type="Sprite2D" parent="Visuals" unique_id=7700164]
 texture = SubResource("Atlas_3")

@@ -32,7 +32,7 @@ scales = Dictionary[int, int]({
 5: 220
 })
 
-[node name="AssetCatalog" type="Node"]
+[node name="AssetCatalog" type="Node" unique_id=950389085]
 script = ExtResource("1_catalog")
 quest_set_provider = ExtResource("2_quests")
 text_source_provider = ExtResource("6_text_sources")
@@ -44,7 +44,6 @@ translation_external_sources = Array[String](["npc"])
 translation_source_prefixes = Array[String](["map/", "game/startup", "game/item", "monster/"])
 translation_integer_suffixes = Array[String]([".fxt", ".nm"])
 text_table_files = Dictionary[String, String]({
-"npc": "res://content/text_tables/npc.tres",
 "common": "res://content/text_tables/common.tres",
 "ktf": "res://content/text_tables/creature_names.tres",
 "ktf2": "res://content/text_tables/creature_names.tres",
@@ -52,6 +51,7 @@ text_table_files = Dictionary[String, String]({
 "lgt": "res://content/text_tables/creature_names.tres",
 "lgt2": "res://content/text_tables/creature_names.tres",
 "lgtA": "res://content/text_tables/creature_names.tres",
+"npc": "res://content/text_tables/npc.tres",
 "skt": "res://content/text_tables/creature_names.tres",
 "skt2": "res://content/text_tables/creature_names.tres",
 "sktA": "res://content/text_tables/creature_names.tres"
@@ -60,6 +60,14 @@ animation_scene_provider = ExtResource("3_animation")
 sprite_index_provider = ExtResource("8_sprite_index")
 item_icon_sprite_prefix = "common/ui_item/frame-"
 sprite_origins = ExtResource("10_sprite_origins")
+gameplay_table_files = Dictionary[String, String]({
+"encounters": "res://content/gameplay_tables/encounters.tres",
+"items": "res://content/gameplay_tables/items.tres",
+"passives": "res://content/gameplay_tables/passives.tres",
+"script_battles": "res://content/gameplay_tables/script_battles.tres"
+})
+monster_manifest = ExtResource("25_monsters")
+npc_definition_directory = "res://content/actors"
 battle_drop_tables = ExtResource("11_battle_drops")
 encounter_weights = ExtResource("12_encounter_weights")
 wild_skill_tables = ExtResource("13_wild_skills")
@@ -76,17 +84,9 @@ ball_icon_frame_ids = Array[int]([153, 152, 154, 157, 156, 155])
 attribute_enhancer_item_indexes = Array[int]([25, 26, 27, 30, 28, 29])
 monster_mix_file = "res://content/gameplay_tables/monster-mix.tres"
 monster_mix_stones = SubResource("MonsterMixStones")
-default_event_scripts = ExtResource("4_events")
-world_map_data = ExtResource("5_world_map")
 map_scene_directory = "res://content/maps"
 map_scene_reader = ExtResource("21_map_reader")
 audio_directory = "res://content/audio/ogg"
 platform_image_directory = "res://game/prime/data/platform-images"
-monster_manifest = ExtResource("25_monsters")
-npc_definition_directory = "res://content/actors"
-gameplay_table_files = Dictionary[String, String]({
-"passives": "res://content/gameplay_tables/passives.tres",
-"items": "res://content/gameplay_tables/items.tres",
-"encounters": "res://content/gameplay_tables/encounters.tres",
-"script_battles": "res://content/gameplay_tables/script_battles.tres"
-})
+default_event_scripts = ExtResource("4_events")
+world_map_data = ExtResource("5_world_map")

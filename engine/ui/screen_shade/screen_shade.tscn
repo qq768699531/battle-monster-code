@@ -1,16 +1,16 @@
-[gd_scene load_steps=5 format=3]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/screen_shade/screen_shade.gd" id="script"]
 [ext_resource type="Shader" path="res://engine/ui/screen_shade/menu_map_blur.gdshader" id="blur"]
+[ext_resource type="Script" path="res://engine/ui/screen_shade/screen_shade.gd" id="script"]
 
 [sub_resource type="ShaderMaterial" id="ShadeMaterial"]
 resource_local_to_scene = true
 shader = ExtResource("blur")
+shader_parameter/pixel_step = Vector2(0.0025, 0.004166667)
 
-[node name="ScreenShade" type="ColorRect"]
-visibility_layer = 2
+[node name="ScreenShade" type="ColorRect" unique_id=679848055]
 visible = false
+visibility_layer = 2
 material = SubResource("ShadeMaterial")
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,4 +20,3 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
 script = ExtResource("script")
-

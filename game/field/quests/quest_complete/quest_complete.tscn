@@ -1,12 +1,15 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3]
 
+[ext_resource type="Script" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/result/result.tscn" id="result"]
 [ext_resource type="Script" path="res://game/field/quests/quest_complete/quest_complete.gd" id="script"]
-[ext_resource type="Script" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
 
-[node name="QuestComplete" type="Control"]
+[node name="QuestComplete" type="Control" unique_id=547520792]
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("container")
 
-[node name="View" parent="." instance=ExtResource("result")]
+[node name="View" parent="." unique_id=575107707 instance=ExtResource("result")]
+layout_mode = 0
 script = ExtResource("script")

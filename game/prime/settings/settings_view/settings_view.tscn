@@ -1,21 +1,22 @@
-[gd_scene load_steps=4 format=3]
-
-[ext_resource type="Script" path="res://game/prime/settings/settings_view/settings_view.gd" id="script"]
-
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/prime/settings/settings_row/settings_row.tscn" id="row"]
+[ext_resource type="Script" path="res://game/prime/settings/settings_view/settings_view.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="Settings" type="Control"]
+[node name="Settings" type="Control" unique_id=244289626]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1459166829 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 208)
 content_follows_window = true
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=2009129234]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,7 +25,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Rows" type="Control" parent="Body"]
+[node name="Rows" type="Control" parent="Body" unique_id=1952848048]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,23 +34,22 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Row0" parent="Body/Rows" instance=ExtResource("row")]
+[node name="Row0" parent="Body/Rows" unique_id=570955676 instance=ExtResource("row")]
 position = Vector2(55, 40)
-setting = 0
 
-[node name="Row1" parent="Body/Rows" instance=ExtResource("row")]
+[node name="Row1" parent="Body/Rows" unique_id=14832910 instance=ExtResource("row")]
 position = Vector2(55, 68)
 setting = 1
 
-[node name="Row2" parent="Body/Rows" instance=ExtResource("row")]
+[node name="Row2" parent="Body/Rows" unique_id=2125376036 instance=ExtResource("row")]
 position = Vector2(55, 96)
 setting = 2
 
-[node name="Row3" parent="Body/Rows" instance=ExtResource("row")]
+[node name="Row3" parent="Body/Rows" unique_id=1094616972 instance=ExtResource("row")]
 position = Vector2(55, 124)
 setting = 3
 
-[node name="Row4" parent="Body/Rows" instance=ExtResource("row")]
+[node name="Row4" parent="Body/Rows" unique_id=302381827 instance=ExtResource("row")]
 position = Vector2(55, 152)
 setting = 4
 

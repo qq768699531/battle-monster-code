@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="7"]
 
 [node name="BattleZone" type="Control" unique_id=1203890205]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
@@ -16,9 +18,11 @@ theme = ExtResource("6")
 script = ExtResource("1")
 
 [node name="FramePreview" parent="." unique_id=1995960042 instance=ExtResource("7")]
+layout_mode = 0
 window_size = Vector2i(228, 212)
 
 [node name="TitlePreview" parent="." unique_id=629122429 instance=ExtResource("3")]
+layout_mode = 0
 offset_left = 90.0
 offset_top = 17.0
 offset_right = 310.0
@@ -28,28 +32,33 @@ color = Color(0.12549, 0, 0.560784, 1)
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Bounds" type="Control" parent="."]
+[node name="Bounds" type="Control" parent="." unique_id=1132952277]
+clip_contents = true
+anchors_preset = 0
 offset_left = 86.0
 offset_top = 14.0
 offset_right = 314.0
 offset_bottom = 226.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Statistics" type="Control" parent="Bounds"]
+[node name="Statistics" type="Control" parent="Bounds" unique_id=1697106587]
+anchors_preset = 0
 offset_left = 10.0
 offset_top = 30.0
 offset_right = 130.0
 offset_bottom = 186.0
 mouse_filter = 2
 
-[node name="Panel" parent="Bounds/Statistics" instance=ExtResource("2")]
+[node name="Panel" parent="Bounds/Statistics" unique_id=966954609 instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
 
 [node name="Heading" parent="Bounds/Statistics" unique_id=1393971491 instance=ExtResource("3")]
+layout_mode = 0
 offset_top = 5.0
 offset_right = 120.0
 offset_bottom = 15.0
@@ -66,13 +75,13 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="Rank" parent="Bounds/Statistics/Rows" unique_id=1793235487 instance=ExtResource("4")]
-left_unit_id = 252
-right_unit_id = 0
-right_number_width = 54.0
 layout_mode = 2
 heading_id = 251
 left_key = "rank"
 right_key = "rank_change"
+left_unit_id = 252
+right_unit_id = 0
+right_number_width = 54.0
 
 [node name="Ranked" parent="Bounds/Statistics/Rows" unique_id=864921287 instance=ExtResource("4")]
 layout_mode = 2
@@ -102,45 +111,50 @@ mouse_filter = 2
 theme_override_constants/separation = 7
 
 [node name="Quick" parent="Bounds/Buttons" unique_id=920398128 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "快速战斗"
 selected = true
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Ranked" parent="Bounds/Buttons" unique_id=473450350 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排名战"
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Friendly" parent="Bounds/Buttons" unique_id=1069611411 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "友谊战"
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Challenge" parent="Bounds/Buttons" unique_id=1042187015 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "挑战赛"
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Ranking" parent="Bounds/Buttons" unique_id=696278493 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "排行"
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Log" parent="Bounds/Buttons" unique_id=426068700 instance=ExtResource("5")]
+custom_minimum_size = Vector2(80, 20)
 layout_mode = 2
 mouse_filter = 2
 row_width = 80
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "战斗记录"
-
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)

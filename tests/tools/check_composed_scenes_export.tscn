@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tests/tools/check_composed_scenes_export.gd" id="script"]
 
-[node name="ComposedScenesExportCheck" type="Node"]
+[node name="ComposedScenesExportCheck" type="Node" unique_id=1379925661]
 script = ExtResource("script")

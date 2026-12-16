@@ -1,27 +1,31 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/battle/combat/actor/actor.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/pose/pose.tscn" id="pose"]
+[ext_resource type="Script" path="res://game/battle/combat/actor/actor.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="Actor" type="Control"]
+[node name="Actor" type="Control" unique_id=260731778]
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Pose" parent="." instance=ExtResource("pose")]
+[node name="Pose" parent="." unique_id=780109456 instance=ExtResource("pose")]
+anchors_preset = 0
 
-[node name="Statuses" type="Node2D" parent="."]
+[node name="Statuses" type="Node2D" parent="." unique_id=2009106320]
 position = Vector2(0, 20)
 
-[node name="TargetHit" type="Button" parent="."]
+[node name="TargetHit" type="Button" parent="." unique_id=1270712162]
 visible = false
+layout_mode = 0
 offset_left = -28.0
 offset_top = -64.0
 offset_right = 28.0
 offset_bottom = 5.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")

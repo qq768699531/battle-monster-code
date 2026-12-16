@@ -1,249 +1,249 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/dialogue/dialogue_window/dialogue_window.gd" id="1"]
 
-[node name="DialogueWindow" type="Node2D"]
+[node name="DialogueWindow" type="Node2D" unique_id=1027951048]
 script = ExtResource("1")
 
-[node name="Right" type="Node2D" parent="."]
+[node name="Right" type="Node2D" parent="." unique_id=1528254258]
 visible = false
 
-[node name="Black0" type="Polygon2D" parent="Right"]
+[node name="Black0" type="Polygon2D" parent="Right" unique_id=205577931]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(0, 185, 1, 185, 1, 240, 0, 240)
 
-[node name="Black1" type="Polygon2D" parent="Right"]
+[node name="Black1" type="Polygon2D" parent="Right" unique_id=1893037817]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(2, 183, 74, 183, 74, 184, 2, 184)
 
-[node name="Black2" type="Polygon2D" parent="Right"]
+[node name="Black2" type="Polygon2D" parent="Right" unique_id=1952944883]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(75, 185, 76, 185, 76, 194, 75, 194)
 
-[node name="Black3" type="Polygon2D" parent="Right"]
+[node name="Black3" type="Polygon2D" parent="Right" unique_id=1460876305]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(75, 194, 398, 194, 398, 195, 75, 195)
 
-[node name="Black4" type="Polygon2D" parent="Right"]
+[node name="Black4" type="Polygon2D" parent="Right" unique_id=275533405]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(399, 196, 400, 196, 400, 240, 399, 240)
 
-[node name="Black5" type="Polygon2D" parent="Right"]
+[node name="Black5" type="Polygon2D" parent="Right" unique_id=1926756407]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 239, 399, 239, 399, 240, 1, 240)
 
-[node name="Black6" type="Polygon2D" parent="Right"]
+[node name="Black6" type="Polygon2D" parent="Right" unique_id=538270379]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 184, 2, 184, 2, 185, 1, 185)
 
-[node name="Black7" type="Polygon2D" parent="Right"]
+[node name="Black7" type="Polygon2D" parent="Right" unique_id=159021691]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(74, 184, 75, 184, 75, 185, 74, 185)
 
-[node name="Black8" type="Polygon2D" parent="Right"]
+[node name="Black8" type="Polygon2D" parent="Right" unique_id=1930982998]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 238, 2, 238, 2, 239, 1, 239)
 
-[node name="Black9" type="Polygon2D" parent="Right"]
+[node name="Black9" type="Polygon2D" parent="Right" unique_id=573937597]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(398, 195, 399, 195, 399, 196, 398, 196)
 
-[node name="Black10" type="Polygon2D" parent="Right"]
+[node name="Black10" type="Polygon2D" parent="Right" unique_id=1428869142]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(398, 238, 399, 238, 399, 239, 398, 239)
 
-[node name="Black11" type="Polygon2D" parent="Right"]
+[node name="Black11" type="Polygon2D" parent="Right" unique_id=1965241737]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(1, 188, 2, 188, 2, 235, 1, 235)
 
-[node name="Edge12" type="Polygon2D" parent="Right"]
+[node name="Edge12" type="Polygon2D" parent="Right" unique_id=1653234193]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(2, 188, 3, 188, 3, 235, 2, 235)
 
-[node name="White13" type="Polygon2D" parent="Right"]
+[node name="White13" type="Polygon2D" parent="Right" unique_id=987061687]
 polygon = PackedVector2Array(3, 188, 4, 188, 4, 235, 3, 235)
 
-[node name="Black14" type="Polygon2D" parent="Right"]
+[node name="Black14" type="Polygon2D" parent="Right" unique_id=1520982401]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(5, 184, 71, 184, 71, 185, 5, 185)
 
-[node name="Edge15" type="Polygon2D" parent="Right"]
+[node name="Edge15" type="Polygon2D" parent="Right" unique_id=603218997]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(5, 185, 71, 185, 71, 186, 5, 186)
 
-[node name="White16" type="Polygon2D" parent="Right"]
+[node name="White16" type="Polygon2D" parent="Right" unique_id=1870705495]
 polygon = PackedVector2Array(4, 186, 72, 186, 72, 198, 4, 198)
 
-[node name="Black17" type="Polygon2D" parent="Right"]
+[node name="Black17" type="Polygon2D" parent="Right" unique_id=1688845173]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(74, 188, 75, 188, 75, 195, 74, 195)
 
-[node name="Edge18" type="Polygon2D" parent="Right"]
+[node name="Edge18" type="Polygon2D" parent="Right" unique_id=1735834046]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(73, 188, 74, 188, 74, 196, 73, 196)
 
-[node name="White19" type="Polygon2D" parent="Right"]
+[node name="White19" type="Polygon2D" parent="Right" unique_id=182021747]
 polygon = PackedVector2Array(72, 188, 73, 188, 73, 198, 72, 198)
 
-[node name="Black20" type="Polygon2D" parent="Right"]
+[node name="Black20" type="Polygon2D" parent="Right" unique_id=917986252]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(75, 195, 395, 195, 395, 196, 75, 196)
 
-[node name="Edge21" type="Polygon2D" parent="Right"]
+[node name="Edge21" type="Polygon2D" parent="Right" unique_id=1825995075]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(74, 196, 395, 196, 395, 197, 74, 197)
 
-[node name="White22" type="Polygon2D" parent="Right"]
+[node name="White22" type="Polygon2D" parent="Right" unique_id=1950695837]
 polygon = PackedVector2Array(73, 197, 395, 197, 395, 198, 73, 198)
 
-[node name="Black23" type="Polygon2D" parent="Right"]
+[node name="Black23" type="Polygon2D" parent="Right" unique_id=1983474404]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(398, 199, 399, 199, 399, 235, 398, 235)
 
-[node name="Edge24" type="Polygon2D" parent="Right"]
+[node name="Edge24" type="Polygon2D" parent="Right" unique_id=1953465000]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(397, 199, 398, 199, 398, 235, 397, 235)
 
-[node name="White25" type="Polygon2D" parent="Right"]
+[node name="White25" type="Polygon2D" parent="Right" unique_id=1652038064]
 polygon = PackedVector2Array(396, 199, 397, 199, 397, 235, 396, 235)
 
-[node name="Black26" type="Polygon2D" parent="Right"]
+[node name="Black26" type="Polygon2D" parent="Right" unique_id=251370247]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(5, 238, 395, 238, 395, 239, 5, 239)
 
-[node name="Edge27" type="Polygon2D" parent="Right"]
+[node name="Edge27" type="Polygon2D" parent="Right" unique_id=918703913]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(5, 237, 395, 237, 395, 238, 5, 238)
 
-[node name="White28" type="Polygon2D" parent="Right"]
+[node name="White28" type="Polygon2D" parent="Right" unique_id=401901119]
 polygon = PackedVector2Array(5, 236, 395, 236, 395, 237, 5, 237)
 
-[node name="White29" type="Polygon2D" parent="Right"]
+[node name="White29" type="Polygon2D" parent="Right" unique_id=70451911]
 polygon = PackedVector2Array(73, 196, 74, 196, 74, 197, 73, 197)
 
-[node name="Accent30" type="Polygon2D" parent="Right"]
+[node name="Accent30" type="Polygon2D" parent="Right" unique_id=2052347197]
 color = Color(0.5254902, 0.5215686, 0.5215686, 1)
 polygon = PackedVector2Array(74, 195, 75, 195, 75, 196, 74, 196)
 
-[node name="Left" type="Node2D" parent="."]
+[node name="Left" type="Node2D" parent="." unique_id=699381212]
 
-[node name="Black0" type="Polygon2D" parent="Left"]
+[node name="Black0" type="Polygon2D" parent="Left" unique_id=366447613]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(0, 196, 1, 196, 1, 240, 0, 240)
 
-[node name="Black1" type="Polygon2D" parent="Left"]
+[node name="Black1" type="Polygon2D" parent="Left" unique_id=1693421799]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(2, 194, 325, 194, 325, 195, 2, 195)
 
-[node name="Black2" type="Polygon2D" parent="Left"]
+[node name="Black2" type="Polygon2D" parent="Left" unique_id=395597929]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(324, 185, 325, 185, 325, 194, 324, 194)
 
-[node name="Black3" type="Polygon2D" parent="Left"]
+[node name="Black3" type="Polygon2D" parent="Left" unique_id=998400576]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(326, 183, 398, 183, 398, 184, 326, 184)
 
-[node name="Black4" type="Polygon2D" parent="Left"]
+[node name="Black4" type="Polygon2D" parent="Left" unique_id=913638284]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(399, 185, 400, 185, 400, 240, 399, 240)
 
-[node name="Black5" type="Polygon2D" parent="Left"]
+[node name="Black5" type="Polygon2D" parent="Left" unique_id=1919226554]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 239, 399, 239, 399, 240, 1, 240)
 
-[node name="Black6" type="Polygon2D" parent="Left"]
+[node name="Black6" type="Polygon2D" parent="Left" unique_id=1259269189]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 195, 2, 195, 2, 196, 1, 196)
 
-[node name="Black7" type="Polygon2D" parent="Left"]
+[node name="Black7" type="Polygon2D" parent="Left" unique_id=586354122]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(325, 184, 326, 184, 326, 185, 325, 185)
 
-[node name="Black8" type="Polygon2D" parent="Left"]
+[node name="Black8" type="Polygon2D" parent="Left" unique_id=769754975]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(398, 184, 399, 184, 399, 185, 398, 185)
 
-[node name="Black9" type="Polygon2D" parent="Left"]
+[node name="Black9" type="Polygon2D" parent="Left" unique_id=1695460705]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(1, 238, 2, 238, 2, 239, 1, 239)
 
-[node name="Black10" type="Polygon2D" parent="Left"]
+[node name="Black10" type="Polygon2D" parent="Left" unique_id=1766372125]
 color = Color(0, 0, 0, 0.5019608)
 polygon = PackedVector2Array(398, 238, 399, 238, 399, 239, 398, 239)
 
-[node name="Black11" type="Polygon2D" parent="Left"]
+[node name="Black11" type="Polygon2D" parent="Left" unique_id=1831038899]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(1, 199, 2, 199, 2, 235, 1, 235)
 
-[node name="Edge12" type="Polygon2D" parent="Left"]
+[node name="Edge12" type="Polygon2D" parent="Left" unique_id=1650959460]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(2, 199, 3, 199, 3, 235, 2, 235)
 
-[node name="White13" type="Polygon2D" parent="Left"]
+[node name="White13" type="Polygon2D" parent="Left" unique_id=112819420]
 polygon = PackedVector2Array(3, 199, 4, 199, 4, 235, 3, 235)
 
-[node name="Black14" type="Polygon2D" parent="Left"]
+[node name="Black14" type="Polygon2D" parent="Left" unique_id=772722231]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(5, 195, 325, 195, 325, 196, 5, 196)
 
-[node name="Edge15" type="Polygon2D" parent="Left"]
+[node name="Edge15" type="Polygon2D" parent="Left" unique_id=461297594]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(5, 196, 326, 196, 326, 197, 5, 197)
 
-[node name="White16" type="Polygon2D" parent="Left"]
+[node name="White16" type="Polygon2D" parent="Left" unique_id=1086405368]
 polygon = PackedVector2Array(5, 197, 327, 197, 327, 198, 5, 198)
 
-[node name="Black17" type="Polygon2D" parent="Left"]
+[node name="Black17" type="Polygon2D" parent="Left" unique_id=1228804715]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(325, 188, 326, 188, 326, 195, 325, 195)
 
-[node name="Edge18" type="Polygon2D" parent="Left"]
+[node name="Edge18" type="Polygon2D" parent="Left" unique_id=1239164040]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(326, 188, 327, 188, 327, 196, 326, 196)
 
-[node name="White19" type="Polygon2D" parent="Left"]
+[node name="White19" type="Polygon2D" parent="Left" unique_id=1402273911]
 polygon = PackedVector2Array(327, 188, 328, 188, 328, 198, 327, 198)
 
-[node name="Black20" type="Polygon2D" parent="Left"]
+[node name="Black20" type="Polygon2D" parent="Left" unique_id=2114768619]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(328, 184, 396, 184, 396, 185, 328, 185)
 
-[node name="Edge21" type="Polygon2D" parent="Left"]
+[node name="Edge21" type="Polygon2D" parent="Left" unique_id=1206288940]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(328, 185, 396, 185, 396, 186, 328, 186)
 
-[node name="White22" type="Polygon2D" parent="Left"]
+[node name="White22" type="Polygon2D" parent="Left" unique_id=682778813]
 polygon = PackedVector2Array(328, 186, 396, 186, 396, 198, 328, 198)
 
-[node name="Black23" type="Polygon2D" parent="Left"]
+[node name="Black23" type="Polygon2D" parent="Left" unique_id=2139109610]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(398, 188, 399, 188, 399, 235, 398, 235)
 
-[node name="Edge24" type="Polygon2D" parent="Left"]
+[node name="Edge24" type="Polygon2D" parent="Left" unique_id=2115048105]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(397, 188, 398, 188, 398, 235, 397, 235)
 
-[node name="White25" type="Polygon2D" parent="Left"]
+[node name="White25" type="Polygon2D" parent="Left" unique_id=1119052676]
 polygon = PackedVector2Array(396, 188, 397, 188, 397, 235, 396, 235)
 
-[node name="Black26" type="Polygon2D" parent="Left"]
+[node name="Black26" type="Polygon2D" parent="Left" unique_id=2139741682]
 color = Color(0, 0, 0, 1)
 polygon = PackedVector2Array(5, 238, 395, 238, 395, 239, 5, 239)
 
-[node name="Edge27" type="Polygon2D" parent="Left"]
+[node name="Edge27" type="Polygon2D" parent="Left" unique_id=257333427]
 color = Color(0.8117647, 0.8, 0.8, 1)
 polygon = PackedVector2Array(5, 237, 395, 237, 395, 238, 5, 238)
 
-[node name="White28" type="Polygon2D" parent="Left"]
+[node name="White28" type="Polygon2D" parent="Left" unique_id=310384068]
 polygon = PackedVector2Array(5, 236, 395, 236, 395, 237, 5, 237)
 
-[node name="White29" type="Polygon2D" parent="Left"]
+[node name="White29" type="Polygon2D" parent="Left" unique_id=1552244074]
 polygon = PackedVector2Array(326, 196, 327, 196, 327, 197, 326, 197)
 
-[node name="Accent30" type="Polygon2D" parent="Left"]
+[node name="Accent30" type="Polygon2D" parent="Left" unique_id=79217362]
 color = Color(0.5254902, 0.5215686, 0.5215686, 1)
 polygon = PackedVector2Array(325, 195, 326, 195, 326, 196, 325, 196)
 
-[node name="Body" type="Polygon2D" parent="."]
+[node name="Body" type="Polygon2D" parent="." unique_id=638813359]
 color = Color(0, 0, 0, 0.6980392)
 polygon = PackedVector2Array(4, 198, 396, 198, 396, 236, 4, 236)

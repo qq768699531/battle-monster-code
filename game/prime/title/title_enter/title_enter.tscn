@@ -2,20 +2,19 @@
 
 [ext_resource type="Texture2D" path="res://game/prime/title/title_enter/title_enter.webp" id="Sheet_title"]
 
-[sub_resource type="AtlasTexture" id="Tex_Frame019"]
-atlas = ExtResource("Sheet_title")
-region = Rect2(0, 0, 187, 9)
-
 [sub_resource type="AtlasTexture" id="Tex_Frame020"]
 atlas = ExtResource("Sheet_title")
 region = Rect2(187, 0, 63, 70)
+
+[sub_resource type="AtlasTexture" id="Tex_Frame019"]
+atlas = ExtResource("Sheet_title")
+region = Rect2(0, 0, 187, 9)
 
 [sub_resource type="Animation" id="RESET"]
 resource_local_to_scene = true
 resource_name = "RESET"
 length = 0.05
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -130,7 +129,6 @@ resource_local_to_scene = true
 resource_name = "action_000"
 length = 0.8
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -243,30 +241,30 @@ tracks/8/keys = {
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
-&"action_000": SubResource("action_000"),
+&"action_000": SubResource("action_000")
 }
 
-[node name="title_enter" type="Node2D"]
+[node name="title_enter" type="Node2D" unique_id=466719360]
 texture_filter = 1
 
-[node name="Frame020A" type="Sprite2D" parent="."]
+[node name="Frame020A" type="Sprite2D" parent="." unique_id=67151475]
 visible = false
 position = Vector2(124, 9)
 texture = SubResource("Tex_Frame020")
 centered = false
 
-[node name="Frame020B" type="Sprite2D" parent="."]
+[node name="Frame020B" type="Sprite2D" parent="." unique_id=1376101342]
 visible = false
-flip_h = true
 position = Vector2(213, 9)
 texture = SubResource("Tex_Frame020")
 centered = false
+flip_h = true
 
-[node name="Frame019" type="Sprite2D" parent="."]
+[node name="Frame019" type="Sprite2D" parent="." unique_id=1081095959]
 visible = false
 position = Vector2(109, 228)
 texture = SubResource("Tex_Frame019")
 centered = false
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = { &"": SubResource("Library") }
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=816995716]
+libraries/ = SubResource("Library")

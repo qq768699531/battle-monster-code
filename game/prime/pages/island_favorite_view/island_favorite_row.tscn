@@ -1,8 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/island_favorite_view/island_favorite_row.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/icon_value_row/icon_value_row.tscn" id="row"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
+[ext_resource type="PackedScene" path="res://engine/ui/icon_value_row/icon_value_row.tscn" id="row"]
+[ext_resource type="Script" path="res://game/prime/pages/island_favorite_view/island_favorite_row.gd" id="script"]
 
 [sub_resource type="AtlasTexture" id="level"]
 atlas = ExtResource("battle")
@@ -20,11 +20,14 @@ region = Rect2(1008, 0, 26, 7)
 atlas = ExtResource("battle")
 region = Rect2(1123, 0, 28, 7)
 
-[node name="IslandFavoriteRow" type="Control"]
+[node name="IslandFavoriteRow" type="Control" unique_id=1018508787]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 189.0
 offset_bottom = 26.0
 mouse_filter = 2
 script = ExtResource("script")
 icons = Array[Texture2D]([SubResource("level"), SubResource("phone"), SubResource("visit"), SubResource("guest")])
 
-[node name="Row" parent="." instance=ExtResource("row")]
+[node name="Row" parent="." unique_id=1810710339 instance=ExtResource("row")]
+layout_mode = 0

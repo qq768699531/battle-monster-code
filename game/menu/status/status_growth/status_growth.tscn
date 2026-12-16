@@ -1,54 +1,72 @@
-[gd_scene load_steps=6 format=3]
-[ext_resource type="Script" path="res://game/menu/status/status_growth/status_growth.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[gd_scene format=3]
+
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" path="res://game/menu/status/status_growth/status_growth.gd" id="script"]
+
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
 shader = ExtResource("2")
-[node name="Growth" type="Control"]
-script = ExtResource("script")
+
+[node name="Growth" type="Control" unique_id=679460080]
 custom_minimum_size = Vector2(100, 13)
+layout_mode = 3
+anchors_preset = 0
 offset_right = 100.0
 offset_bottom = 13.0
 mouse_filter = 2
-[node name="Bar" type="Control" parent="."]
+script = ExtResource("script")
+
+[node name="Bar" type="Control" parent="." unique_id=1510237425]
+anchors_preset = 0
 offset_left = 16.0
 offset_top = 3.0
 offset_right = 75.0
 offset_bottom = 10.0
 mouse_filter = 2
-[node name="InsetPixelBorder" parent="Bar" instance=ExtResource("pixel_border_component")]
+
+[node name="InsetPixelBorder" parent="Bar" unique_id=990412148 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 bg_color = Color(0.027451, 0.0588235, 0.105882, 1)
-[node name="BarInterior" type="ColorRect" parent="."]
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="BarInterior" type="ColorRect" parent="." unique_id=4936630]
+layout_mode = 0
 offset_left = 18.0
 offset_top = 5.0
 offset_right = 73.0
 offset_bottom = 8.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
-[node name="Attribute" type="TextureRect" parent="."]
+
+[node name="Attribute" type="TextureRect" parent="." unique_id=1171311697]
+texture_filter = 1
+layout_mode = 0
 offset_right = 13.0
 offset_bottom = 13.0
 mouse_filter = 2
-texture_filter = 1
 expand_mode = 1
-[node name="Marker" type="TextureRect" parent="."]
+
+[node name="Marker" type="TextureRect" parent="." unique_id=419207672]
+texture_filter = 1
+layout_mode = 0
 offset_left = 78.0
 offset_top = 4.0
 offset_right = 89.0
 offset_bottom = 9.0
 mouse_filter = 2
-texture_filter = 1
 expand_mode = 1
-[node name="Number" parent="." instance=ExtResource("num_top")]
+
+[node name="Number" parent="." unique_id=2098484926 instance=ExtResource("num_top")]
 material = SubResource("NumberPalette")
 use_parent_material = false
+layout_mode = 0
 offset_top = 3.0
 offset_bottom = 10.0
 mouse_filter = 2
-[node name="Fill" type="ColorRect" parent="."]
+
+[node name="Fill" type="ColorRect" parent="." unique_id=116763740]
+layout_mode = 0
 offset_left = 18.0
 offset_top = 5.0
 offset_right = 18.0

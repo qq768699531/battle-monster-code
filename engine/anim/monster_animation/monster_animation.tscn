@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://engine/anim/monster_animation/monster_animation.gd" id="1"]
 
-[node name="MonsterAnimation" type="Node2D"]
+[node name="MonsterAnimation" type="Node2D" unique_id=932556324]
 script = ExtResource("1")
 
-[node name="Content" type="Node2D" parent="."]
+[node name="Content" type="Node2D" parent="." unique_id=1674114957]

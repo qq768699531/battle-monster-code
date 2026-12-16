@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
@@ -25,89 +25,92 @@
 [ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_pages.tscn" id="24"]
 
-[node name="PrimeView" type="Node2D"]
+[node name="PrimeView" type="Node2D" unique_id=299865074]
 visibility_layer = 2
 script = ExtResource("1")
 
-[node name="Title" parent="." instance=ExtResource("2")]
+[node name="Title" parent="." unique_id=383116776 instance=ExtResource("2")]
 
-[node name="Startup" parent="." instance=ExtResource("3")]
+[node name="Startup" parent="." unique_id=2002961009 instance=ExtResource("3")]
 
-[node name="Settings" parent="." instance=ExtResource("4")]
+[node name="Settings" parent="." unique_id=1844123596 instance=ExtResource("4")]
 
-[node name="Dialogs" parent="." instance=ExtResource("5")]
+[node name="Dialogs" parent="." unique_id=1926631849 instance=ExtResource("5")]
 
-[node name="TextPage" parent="." instance=ExtResource("6")]
+[node name="TextPage" parent="." unique_id=1916282133 instance=ExtResource("6")]
 
-[node name="Notice" parent="." instance=ExtResource("7")]
+[node name="Notice" parent="." unique_id=1418691752 instance=ExtResource("7")]
 
-[node name="Request" parent="." instance=ExtResource("8")]
+[node name="Request" parent="." unique_id=1815460103 instance=ExtResource("8")]
 z_index = 2
 
-[node name="Slots" parent="." instance=ExtResource("9")]
+[node name="Slots" parent="." unique_id=488889360 instance=ExtResource("9")]
 
-[connection signal="region_pressed" from="Slots" to="." method="_on_region_activated"]
-[connection signal="region_released" from="Slots" to="." method="_on_slot_released"]
+[node name="BattleZone" parent="." unique_id=1459445889 instance=ExtResource("10")]
+visible = false
+z_index = 1
+layout_mode = 3
+anchors_preset = 0
+
+[node name="BattlePages" parent="." unique_id=1481438683 instance=ExtResource("24")]
+visible = false
+z_index = 1
+
+[node name="Info" parent="." unique_id=1060659156 instance=ExtResource("11")]
+
+[node name="Market" parent="." unique_id=1371967553 instance=ExtResource("12")]
+visible = false
+z_index = 1
+
+[node name="MarketSellItem" parent="." unique_id=1347102804 instance=ExtResource("19")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyAttr" parent="." unique_id=1543914279 instance=ExtResource("20")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyKind" parent="." unique_id=109488865 instance=ExtResource("21")]
+visible = false
+z_index = 1
+
+[node name="MarketBuyList" parent="." unique_id=850769302 instance=ExtResource("22")]
+visible = false
+z_index = 1
+
+[node name="MarketSellList" parent="." unique_id=208013039 instance=ExtResource("23")]
+visible = false
+z_index = 1
+
+[node name="Island" parent="." unique_id=2030998489 instance=ExtResource("13")]
+visible = false
+z_index = 1
+
+[node name="IslandTarget" parent="." unique_id=570730846 instance=ExtResource("16")]
+visible = false
+z_index = 1
+
+[node name="IslandFavorite" parent="." unique_id=2078225062 instance=ExtResource("17")]
+visible = false
+z_index = 1
+
+[node name="IslandLog" parent="." unique_id=1352510273 instance=ExtResource("18")]
+visible = false
+z_index = 1
+
+[node name="Mail" parent="." unique_id=745842118 instance=ExtResource("14")]
+visible = false
+z_index = 1
+
+[node name="RegionButtons" parent="." unique_id=1598258431 instance=ExtResource("15")]
+grow_horizontal = 2
+grow_vertical = 2
+
 [connection signal="region_pressed" from="Settings" to="." method="_on_region_activated"]
 [connection signal="region_released" from="Settings" to="." method="_on_slot_released"]
-
-[node name="BattleZone" parent="." instance=ExtResource("10")]
-visible = false
-z_index = 1
-
-[node name="BattlePages" parent="." instance=ExtResource("24")]
-visible = false
-z_index = 1
-
-[node name="Info" parent="." instance=ExtResource("11")]
-
-[node name="Market" parent="." instance=ExtResource("12")]
-visible = false
-z_index = 1
-
-[node name="MarketSellItem" parent="." instance=ExtResource("19")]
-visible = false
-z_index = 1
-
-[node name="MarketBuyAttr" parent="." instance=ExtResource("20")]
-visible = false
-z_index = 1
-
-[node name="MarketBuyKind" parent="." instance=ExtResource("21")]
-visible = false
-z_index = 1
-
-[node name="MarketBuyList" parent="." instance=ExtResource("22")]
-visible = false
-z_index = 1
-
-[node name="MarketSellList" parent="." instance=ExtResource("23")]
-visible = false
-z_index = 1
-
-[node name="Island" parent="." instance=ExtResource("13")]
-visible = false
-z_index = 1
-
-[node name="IslandTarget" parent="." instance=ExtResource("16")]
-visible = false
-z_index = 1
-
-[node name="IslandFavorite" parent="." instance=ExtResource("17")]
-visible = false
-z_index = 1
-
-[node name="IslandLog" parent="." instance=ExtResource("18")]
-visible = false
-z_index = 1
-
-[node name="Mail" parent="." instance=ExtResource("14")]
-visible = false
-z_index = 1
-
-[node name="RegionButtons" parent="." instance=ExtResource("15")]
-
 [connection signal="navigation_key" from="TextPage" to="." method="_on_help_navigation"]
+[connection signal="region_pressed" from="Slots" to="." method="_on_region_activated"]
+[connection signal="region_released" from="Slots" to="." method="_on_slot_released"]
 [connection signal="price_transition_finished" from="MarketSellItem" to="." method="_on_market_price_transition_finished"]
 [connection signal="detail_closed" from="MarketBuyList" to="." method="_on_market_detail_closed"]
 [connection signal="detail_closed" from="MarketSellList" to="." method="_on_market_detail_closed"]

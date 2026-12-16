@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/menu/item/item_cell/item_cell.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
+[ext_resource type="Script" path="res://game/menu/item/item_cell/item_cell.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -17,4 +17,5 @@ theme_override_styles/disabled = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 script = ExtResource("script")
 
-[node name="Content" parent="." instance=ExtResource("content")]
+[node name="Content" parent="." unique_id=343070151 instance=ExtResource("content")]
+anchors_preset = 0

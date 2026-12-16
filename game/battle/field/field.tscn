@@ -1,146 +1,108 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
-[ext_resource type="Script" path="res://game/battle/field/field.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/actor/actor.tscn" id="actor"]
-; 战斗背景不写死在场景里：`field.gd.present_backdrop()` 按当前地图选 `battle_backdrop.gd` 的四层场景。
-[ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals.tscn" id="vitals"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/skill_banner/skill_banner.tscn" id="skill_banner"]
 [ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
+[ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
+[ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="Script" path="res://game/battle/field/field.gd" id="script"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" path="res://game/battle/presentation/skill_banner/skill_banner.tscn" id="skill_banner"]
+[ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals.tscn" id="vitals"]
 
-[sub_resource type="AtlasTexture" id="Atlas_headings"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(844, 53, 197, 5)
-[sub_resource type="AtlasTexture" id="Atlas_arrows"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(1266, 53, 12, 7)
-[sub_resource type="AtlasTexture" id="SkillHeading"]
-atlas = SubResource("Atlas_headings")
-region = Rect2(163, 0, 34, 5)
-[sub_resource type="AtlasTexture" id="Arrow"]
-atlas = SubResource("Atlas_arrows")
-region = Rect2(6, 0, 6, 7)
-[sub_resource type="StyleBoxFlat" id="SkillOuter"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-[sub_resource type="StyleBoxFlat" id="SkillInner"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.811765, 0.8, 0.8, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-
-[sub_resource type="Animation" id="ExpandParty"]
-resource_name = "expand"
-length = 0.45
+[sub_resource type="Animation" id="CameraFocus"]
+resource_name = "focus"
+length = 0.8
 step = 0.05
 tracks/0/type = "value"
-tracks/0/path = NodePath("Current:offset_top")
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:camera_weight")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
 "update": 0,
-"values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
-}
-tracks/1/type = "value"
-tracks/1/path = NodePath("Current:offset_bottom")
-tracks/1/interp = 1
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
-}
-tracks/2/type = "value"
-tracks/2/path = NodePath("Skill:offset_top")
-tracks/2/interp = 1
-tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
-}
-tracks/3/type = "value"
-tracks/3/path = NodePath("Skill:offset_bottom")
-tracks/3/interp = 1
-tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
+"values": [0.0, 0.25, 0.4375, 0.578125, 0.68359375, 0.7626953, 0.8220215, 0.8665161, 0.8998871, 0.9249153137207032, 0.9436864852905272, 0.9577648639678956, 0.96832365, 0.9762427359819412, 0.982182051986456, 0.986636538989842, 1.0]
 }
 
-[sub_resource type="Animation" id="CollapseParty"]
-resource_name = "collapse"
-length = 0.45
-step = 0.05
-tracks/0/type = "value"
-tracks/0/path = NodePath("Current:offset_top")
-tracks/0/interp = 1
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
-}
-tracks/1/type = "value"
-tracks/1/path = NodePath("Current:offset_bottom")
-tracks/1/interp = 1
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
-}
-tracks/2/type = "value"
-tracks/2/path = NodePath("Skill:offset_top")
-tracks/2/interp = 1
-tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
-}
-tracks/3/type = "value"
-tracks/3/path = NodePath("Skill:offset_bottom")
-tracks/3/interp = 1
-tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
-}
-
-[sub_resource type="AnimationLibrary" id="HudAnimations"]
+[sub_resource type="AnimationLibrary" id="CameraLibrary"]
 _data = {
-&"expand": SubResource("ExpandParty"),
-&"collapse": SubResource("CollapseParty")
+&"focus": SubResource("CameraFocus")
+}
+
+[sub_resource type="CanvasItemMaterial" id="BackdropPremultiplied"]
+blend_mode = 4
+
+[sub_resource type="Animation" id="DimBackdrop"]
+resource_name = "dim"
+length = 0.2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BackdropBase/Viewport/Background:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BackdropBase/Viewport/Ground:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BackdropFront/Viewport/Foreground:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Top:modulate")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="BackdropAnimations"]
+_data = {
+&"dim": SubResource("DimBackdrop")
 }
 
 [sub_resource type="Animation" id="HudExit"]
 resource_name = "exit"
 length = 0.4
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("Hud:position:y")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -153,11 +115,122 @@ _data = {
 &"exit": SubResource("HudExit")
 }
 
+[sub_resource type="Animation" id="CollapseParty"]
+resource_name = "collapse"
+length = 0.45
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Current:offset_top")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Current:offset_bottom")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Skill:offset_top")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [203.0, 206.0, 211.0, 218.0, 227.0, 238.0, 251.0, 266.0, 283.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Skill:offset_bottom")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [240.0, 243.0, 248.0, 255.0, 264.0, 275.0, 288.0, 303.0, 320.0]
+}
+
+[sub_resource type="Animation" id="ExpandParty"]
+resource_name = "expand"
+length = 0.45
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Current:offset_top")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Current:offset_bottom")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Skill:offset_top")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [266.0, 251.0, 238.0, 227.0, 218.0, 211.0, 206.0, 203.0, 202.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Skill:offset_bottom")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [303.0, 288.0, 275.0, 264.0, 255.0, 248.0, 243.0, 240.0, 239.0]
+}
+
+[sub_resource type="AnimationLibrary" id="HudAnimations"]
+_data = {
+&"collapse": SubResource("CollapseParty"),
+&"expand": SubResource("ExpandParty")
+}
+
 [sub_resource type="Animation" id="TargetShakeClip"]
 resource_name = "target_shake"
 length = 0.15
 step = 0.05
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -181,8 +254,11 @@ resource_name = "target_fade"
 length = 0.1
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("TargetInfo:color")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.1),
 "transitions": PackedFloat32Array(1, 1),
@@ -190,8 +266,11 @@ tracks/0/keys = {
 "values": [Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.5)]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("TargetInfo/Shake:modulate")
 tracks/1/interp = 1
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.1),
 "transitions": PackedFloat32Array(1, 1),
@@ -204,306 +283,330 @@ _data = {
 &"target_fade": SubResource("TargetFadeClip")
 }
 
-[sub_resource type="Animation" id="DimBackdrop"]
-resource_name = "dim"
-length = 0.2
-step = 0.05
-loop_mode = 0
-tracks/0/type = "value"
-tracks/0/path = NodePath("BackdropBase/Viewport/Background:modulate")
-tracks/0/interp = 1
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
-}
-tracks/1/type = "value"
-tracks/1/path = NodePath("BackdropBase/Viewport/Ground:modulate")
-tracks/1/interp = 1
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
-}
-tracks/2/type = "value"
-tracks/2/path = NodePath("BackdropFront/Viewport/Foreground:modulate")
-tracks/2/interp = 1
-tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
-}
+[sub_resource type="StyleBoxFlat" id="SkillOuter"]
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 
-tracks/3/type = "value"
-tracks/3/path = NodePath("Top:modulate")
-tracks/3/interp = 1
-tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [Color(0.8125, 0.8125, 0.8125, 1), Color(0.625, 0.625, 0.625, 1), Color(0.4375, 0.4375, 0.4375, 1), Color(0.25, 0.25, 0.25, 1)]
-}
+[sub_resource type="StyleBoxFlat" id="SkillInner"]
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.811765, 0.8, 0.8, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 
-[sub_resource type="AnimationLibrary" id="BackdropAnimations"]
-_data = {
-&"dim": SubResource("DimBackdrop")
-}
+[sub_resource type="AtlasTexture" id="Atlas_headings"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(844, 53, 197, 5)
 
-; 透明 SubViewport 输出预乘颜色，合成时不能再次乘透明度。
-[sub_resource type="CanvasItemMaterial" id="BackdropPremultiplied"]
-blend_mode = 4
+[sub_resource type="AtlasTexture" id="SkillHeading"]
+atlas = SubResource("Atlas_headings")
+region = Rect2(163, 0, 34, 5)
 
-[sub_resource type="Animation" id="CameraFocus"]
-resource_name = "focus"
-length = 0.8
-step = 0.05
-tracks/0/type = "value"
-tracks/0/path = NodePath(".:camera_weight")
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 0,
-"values": [0.0, 0.25, 0.4375, 0.578125, 0.68359375, 0.7626953125, 0.822021484375, 0.86651611328125, 0.8998870849609375, 0.9249153137207031, 0.9436864852905273, 0.9577648639678955, 0.9683236479759216, 0.9762427359819412, 0.9821820519864559, 0.986636538989842, 1.0]
-}
+[sub_resource type="AtlasTexture" id="Atlas_arrows"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(1266, 53, 12, 7)
 
-[sub_resource type="AnimationLibrary" id="CameraLibrary"]
-_data = {
-&"focus": SubResource("CameraFocus")
-}
+[sub_resource type="AtlasTexture" id="Arrow"]
+atlas = SubResource("Atlas_arrows")
+region = Rect2(6, 0, 6, 7)
 
-[node name="Field" type="Control"]
+[node name="Field" type="Control" unique_id=1132140022]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
-clip_contents = true
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="CameraPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("CameraLibrary")
-}
+[node name="CameraPlayer" type="AnimationPlayer" parent="." unique_id=1778058148]
+libraries/ = SubResource("CameraLibrary")
 
-[connection signal="animation_finished" from="CameraPlayer" to="." method="_camera_finished"]
-[connection signal="finished" from="SkillBanner" to="." method="_skill_banner_finished"]
-
-[node name="BackdropBase" type="SubViewportContainer" parent="."]
-material = SubResource("BackdropPremultiplied")
+[node name="BackdropBase" type="SubViewportContainer" parent="." unique_id=2115959959]
 texture_filter = 1
+material = SubResource("BackdropPremultiplied")
+layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Viewport" type="SubViewport" parent="BackdropBase"]
-transparent_bg = true
+[node name="Viewport" type="SubViewport" parent="BackdropBase" unique_id=618153646]
 disable_3d = true
+transparent_bg = true
+handle_input_locally = false
 size = Vector2i(400, 240)
 render_target_update_mode = 4
 
-[node name="Background" type="Node2D" parent="BackdropBase/Viewport"]
+[node name="Background" type="Node2D" parent="BackdropBase/Viewport" unique_id=1631084523]
 position = Vector2(-2, -82)
 
-[node name="Ground" type="Node2D" parent="BackdropBase/Viewport"]
+[node name="Ground" type="Node2D" parent="BackdropBase/Viewport" unique_id=89242957]
 position = Vector2(-2, -82)
 
-[node name="Actors" type="Control" parent="."]
+[node name="Actors" type="Control" parent="." unique_id=925566810]
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="Enemy0" parent="Actors" instance=ExtResource("actor")]
+[node name="Enemy0" parent="Actors" unique_id=948884491 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 118.0
 offset_top = 100.0
-[node name="Enemy1" parent="Actors" instance=ExtResource("actor")]
+
+[node name="Enemy1" parent="Actors" unique_id=979835893 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 109.0
 offset_top = 141.0
-[node name="Enemy2" parent="Actors" instance=ExtResource("actor")]
+
+[node name="Enemy2" parent="Actors" unique_id=29887695 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 118.0
 offset_top = 182.0
-[node name="Party0" parent="Actors" instance=ExtResource("actor")]
+
+[node name="Party0" parent="Actors" unique_id=173747267 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 281.0
 offset_top = 100.0
-[node name="Party1" parent="Actors" instance=ExtResource("actor")]
+
+[node name="Party1" parent="Actors" unique_id=188667580 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 290.0
 offset_top = 141.0
-[node name="Party2" parent="Actors" instance=ExtResource("actor")]
+
+[node name="Party2" parent="Actors" unique_id=447696321 instance=ExtResource("actor")]
+layout_mode = 0
 offset_left = 281.0
 offset_top = 182.0
 
-[node name="CaptureHero" parent="." instance=ExtResource("monster")]
+[node name="CaptureHero" parent="." unique_id=1524719306 instance=ExtResource("monster")]
 visible = false
 pixel_aligned_sampling = true
 
-[node name="Effects" type="Control" parent="."]
+[node name="Effects" type="Control" parent="." unique_id=1922231892]
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="Hits" type="Control" parent="."]
+[node name="Hits" type="Control" parent="." unique_id=1889672155]
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="BackdropFront" type="SubViewportContainer" parent="."]
-material = SubResource("BackdropPremultiplied")
+[node name="BackdropFront" type="SubViewportContainer" parent="." unique_id=1092558991]
 texture_filter = 1
+material = SubResource("BackdropPremultiplied")
+layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Viewport" type="SubViewport" parent="BackdropFront"]
-transparent_bg = true
+[node name="Viewport" type="SubViewport" parent="BackdropFront" unique_id=1857410272]
 disable_3d = true
+transparent_bg = true
+handle_input_locally = false
 size = Vector2i(400, 240)
 render_target_update_mode = 4
 
-[node name="Foreground" type="Node2D" parent="BackdropFront/Viewport"]
+[node name="Foreground" type="Node2D" parent="BackdropFront/Viewport" unique_id=601041808]
 position = Vector2(-2, -82)
 
-[node name="Top" type="Node2D" parent="."]
+[node name="Top" type="Node2D" parent="." unique_id=1864547507]
 position = Vector2(-2, -82)
 
-[node name="Popups" type="Control" parent="."]
+[node name="Popups" type="Control" parent="." unique_id=576284244]
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="DimPlayer" type="AnimationPlayer" parent="."]
-libraries = { &"": SubResource("BackdropAnimations") }
+[node name="DimPlayer" type="AnimationPlayer" parent="." unique_id=1428980148]
+libraries/ = SubResource("BackdropAnimations")
 
-[node name="HudExitPlayer" type="AnimationPlayer" parent="."]
-libraries = { &"": SubResource("HudExitAnimations") }
+[node name="HudExitPlayer" type="AnimationPlayer" parent="." unique_id=781841162]
+libraries/ = SubResource("HudExitAnimations")
 
-[node name="Cursor" parent="." instance=ExtResource("cursor")]
+[node name="Cursor" parent="." unique_id=1186935618 instance=ExtResource("cursor")]
 visible = false
 
-[node name="SkillBanner" parent="." instance=ExtResource("skill_banner")]
+[node name="SkillBanner" parent="." unique_id=862724648 instance=ExtResource("skill_banner")]
+anchors_preset = 0
 
-[node name="Hud" type="Control" parent="."]
+[node name="Hud" type="Control" parent="." unique_id=2097380547]
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="TransitionPlayer" type="AnimationPlayer" parent="Hud"]
-libraries = { &"": SubResource("HudAnimations") }
+[node name="TransitionPlayer" type="AnimationPlayer" parent="Hud" unique_id=1831244580]
+libraries/ = SubResource("HudAnimations")
 
-[node name="TargetShake" type="AnimationPlayer" parent="Hud"]
-libraries = { &"": SubResource("TargetShakeAnimations") }
+[node name="TargetShake" type="AnimationPlayer" parent="Hud" unique_id=1655323919]
+libraries/ = SubResource("TargetShakeAnimations")
 
-[node name="TargetFade" type="AnimationPlayer" parent="Hud"]
-libraries = { &"": SubResource("TargetFadeAnimations") }
+[node name="TargetFade" type="AnimationPlayer" parent="Hud" unique_id=1075640965]
+libraries/ = SubResource("TargetFadeAnimations")
 
-[node name="TopShade" type="ColorRect" parent="Hud"]
+[node name="TopShade" type="ColorRect" parent="Hud" unique_id=1342650800]
+layout_mode = 0
 offset_right = 400.0
 offset_bottom = 19.0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
-[node name="BottomShade" type="ColorRect" parent="Hud"]
+
+[node name="BottomShade" type="ColorRect" parent="Hud" unique_id=959564999]
+layout_mode = 0
 offset_top = 217.0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
 
-[node name="Enemy0" parent="Hud" instance=ExtResource("vitals")]
+[node name="Enemy0" parent="Hud" unique_id=1170996316 instance=ExtResource("vitals")]
+layout_mode = 0
 offset_left = 86.0
 offset_top = 1.0
 offset_right = 153.0
 offset_bottom = 19.0
-[node name="Enemy1" parent="Hud" instance=ExtResource("vitals")]
+
+[node name="Enemy1" parent="Hud" unique_id=1078698730 instance=ExtResource("vitals")]
+layout_mode = 0
 offset_left = 167.0
 offset_top = 1.0
 offset_right = 234.0
 offset_bottom = 19.0
-[node name="Enemy2" parent="Hud" instance=ExtResource("vitals")]
+
+[node name="Enemy2" parent="Hud" unique_id=612938233 instance=ExtResource("vitals")]
+layout_mode = 0
 offset_left = 247.0
 offset_top = 1.0
 offset_right = 314.0
 offset_bottom = 19.0
 
-[node name="Party0" parent="Hud" instance=ExtResource("card")]
+[node name="Party0" parent="Hud" unique_id=1896895267 instance=ExtResource("card")]
+layout_mode = 0
 offset_left = 83.0
 offset_top = 202.0
 offset_right = 160.0
 offset_bottom = 239.0
-[node name="Party1" parent="Hud" instance=ExtResource("card")]
+
+[node name="Party1" parent="Hud" unique_id=97646549 instance=ExtResource("card")]
+layout_mode = 0
 offset_left = 162.0
 offset_top = 202.0
 offset_right = 239.0
 offset_bottom = 239.0
-[node name="Party2" parent="Hud" instance=ExtResource("card")]
+
+[node name="Party2" parent="Hud" unique_id=1971585108 instance=ExtResource("card")]
+layout_mode = 0
 offset_left = 241.0
 offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
 
-[node name="BagWarning" type="Node2D" parent="Hud"]
+[node name="BagWarning" type="Node2D" parent="Hud" unique_id=1992152841]
 
-[node name="Indicator" parent="Hud/BagWarning" instance=ExtResource("bag_full_indicator")]
+[node name="Indicator" parent="Hud/BagWarning" unique_id=1620651530 instance=ExtResource("bag_full_indicator")]
 position = Vector2(307, 217)
 
-[node name="Current" parent="Hud" instance=ExtResource("card")]
+[node name="Current" parent="Hud" unique_id=1493738805 instance=ExtResource("card")]
 visible = false
+layout_mode = 0
 offset_left = 83.0
 offset_top = 202.0
 offset_right = 160.0
 offset_bottom = 239.0
-[node name="Skill" type="Panel" parent="Hud"]
+
+[node name="Skill" type="Panel" parent="Hud" unique_id=1293309163]
 visible = false
+layout_mode = 0
 offset_left = 162.0
 offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SkillOuter")
-[node name="Inner" type="Panel" parent="Hud/Skill"]
+
+[node name="Inner" type="Panel" parent="Hud/Skill" unique_id=863846729]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 155.0
 offset_bottom = 36.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SkillInner")
-[node name="Rule" type="ColorRect" parent="Hud/Skill"]
+
+[node name="Rule" type="ColorRect" parent="Hud/Skill" unique_id=1805713369]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 18.0
 offset_right = 155.0
 offset_bottom = 19.0
 mouse_filter = 2
 color = Color(0.811765, 0.8, 0.8, 1)
-[node name="Heading" type="TextureRect" parent="Hud/Skill"]
+
+[node name="Heading" type="TextureRect" parent="Hud/Skill" unique_id=1922750293]
+layout_mode = 0
 offset_left = 4.0
 offset_top = 8.0
 offset_right = 38.0
 offset_bottom = 13.0
 mouse_filter = 2
 texture = SubResource("SkillHeading")
-[node name="Arrow" type="TextureRect" parent="Hud/Skill"]
+
+[node name="Arrow" type="TextureRect" parent="Hud/Skill" unique_id=388800480]
+layout_mode = 0
 offset_left = 32.0
 offset_top = 24.0
 offset_right = 38.0
 offset_bottom = 31.0
 mouse_filter = 2
 texture = SubResource("Arrow")
-[node name="Name" parent="Hud/Skill" instance=ExtResource("label")]
+
+[node name="Name" parent="Hud/Skill" unique_id=1847586406 instance=ExtResource("label")]
+clip_contents = true
+layout_mode = 0
 offset_left = 41.0
 offset_top = 5.0
 offset_right = 153.0
 offset_bottom = 15.0
 color = Color(1, 1, 0.666667, 1)
+
+[node name="Description" parent="Hud/Skill" unique_id=942918446 instance=ExtResource("label")]
 clip_contents = true
-[node name="Description" parent="Hud/Skill" instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 41.0
 offset_top = 22.0
 offset_right = 153.0
 offset_bottom = 32.0
-clip_contents = true
 
-[node name="TargetInfo" type="ColorRect" parent="Hud"]
+[node name="TargetInfo" type="ColorRect" parent="Hud" unique_id=251272741]
 visible = false
+layout_mode = 0
 offset_top = 26.0
 offset_right = 400.0
 offset_bottom = 50.0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
-[node name="Shake" type="Control" parent="Hud/TargetInfo"]
+
+[node name="Shake" type="Control" parent="Hud/TargetInfo" unique_id=386120909]
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 24.0
 mouse_filter = 2
-[node name="Name" parent="Hud/TargetInfo/Shake" instance=ExtResource("label")]
+
+[node name="Name" parent="Hud/TargetInfo/Shake" unique_id=1224987618 instance=ExtResource("label")]
+layout_mode = 0
 offset_top = 7.0
 offset_right = 400.0
 offset_bottom = 17.0
 outline = Color(0, 0, 0, 1)
 horizontal_alignment = 1
+
+[connection signal="animation_finished" from="CameraPlayer" to="." method="_camera_finished"]
+[connection signal="finished" from="SkillBanner" to="." method="_skill_banner_finished"]

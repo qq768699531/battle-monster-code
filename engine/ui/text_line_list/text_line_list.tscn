@@ -1,16 +1,15 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/text_line_list/text_line_list.gd" id="1"]
-
 [ext_resource type="PackedScene" path="res://engine/ui/text_page_line/text_page_line.tscn" id="2"]
 
-[node name="TextLineList" type="VBoxContainer"]
-script = ExtResource("1")
+[node name="TextLineList" type="VBoxContainer" unique_id=1877211172]
 offset_right = 196.0
 offset_bottom = 12.0
 theme_override_constants/separation = 0
+script = ExtResource("1")
 
-[node name="Prototype" parent="." instance=ExtResource("2")]
+[node name="Prototype" parent="." unique_id=1272417115 instance=ExtResource("2")]
 visible = false
 custom_minimum_size = Vector2(196, 12)
 layout_mode = 2

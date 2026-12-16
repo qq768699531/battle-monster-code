@@ -1,7 +1,7 @@
-[gd_scene format=4]
-[ext_resource type="Script" path="res://game/field/map/map.gd" id="MapRoot"]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://content/maps/m5/t5_0.tscn" id="1_ybsnc"]
+[ext_resource type="Script" path="res://game/field/map/map.gd" id="MapRoot"]
 
 [node name="Map_122" type="Node2D" unique_id=1943961528]
 script = ExtResource("MapRoot")
@@ -35,8 +35,4 @@ metadata/map_warp = {
 "target_tile": Vector2i(19, 27)
 }
 
-[node name="Terrain" type="Node2D" parent="." unique_id=1220282023 instance=ExtResource("1_ybsnc")]
-texture_filter = 1
-metadata/source_layout = "mdt/m5_0"
-metadata/map_size_tiles = Vector2i(11, 10)
-metadata/map_cell_flags = PackedByteArray("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAEBAQEBAQEBAQEBAAAAAAEBAQEBAQEAAAAAAAEBAQEBAAAAAAAAAQEBAQEAAAAAAAABAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQE=")
+[node name="Terrain" parent="." unique_id=1220282023 instance=ExtResource("1_ybsnc")]

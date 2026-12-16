@@ -1,41 +1,54 @@
 [gd_scene format=3]
+
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
 [ext_resource type="Texture2D" path="res://game/prime/title/ui_touch/ui_touch.webp" id="Sheet_touch_ui_touch"]
 
+[sub_resource type="ShaderMaterial" id="Blend6"]
+shader = ExtResource("NativeBlendAdd")
+shader_parameter/native_mode = 23
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_touch_ui_touch")
 region = Rect2(0, 0, 46, 45)
+
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_touch_ui_touch")
 region = Rect2(46, 0, 46, 45)
+
 [sub_resource type="AtlasTexture" id="Atlas_Texture2"]
 atlas = ExtResource("Sheet_touch_ui_touch")
 region = Rect2(92, 0, 38, 36)
-[sub_resource type="AtlasTexture" id="Atlas_Texture3"]
-atlas = ExtResource("Sheet_touch_ui_touch")
-region = Rect2(0, 47, 44, 47)
-[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
-atlas = ExtResource("Sheet_touch_ui_touch")
-region = Rect2(46, 47, 20, 20)
-[sub_resource type="ShaderMaterial" id="Blend6"]
-shader = ExtResource("NativeBlendAdd")
-shader_parameter/native_mode = 23
 
 [sub_resource type="ShaderMaterial" id="Blend5"]
 shader = ExtResource("NativeBlendAdd")
 shader_parameter/native_mode = 21
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="AtlasTexture" id="Atlas_Texture3"]
+atlas = ExtResource("Sheet_touch_ui_touch")
+region = Rect2(0, 47, 44, 47)
 
 [sub_resource type="Animation" id="RESET"]
 resource_name = "RESET"
 length = 0.05
 step = 0.05
-loop_mode = 0
-metadata/frame_count = 1
-metadata/bounds = Rect2(-22, -23, 46, 45)
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:metadata/frame_motion")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -43,8 +56,11 @@ tracks/0/keys = {
 "values": [Vector2(0, 0)]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Layer000:texture")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -52,8 +68,11 @@ tracks/1/keys = {
 "values": [SubResource("Atlas_Texture0")]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Layer000:transform")
 tracks/2/interp = 0
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -61,8 +80,11 @@ tracks/2/keys = {
 "values": [Transform2D(1, 0, 0, 1, -22, -23)]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Layer000:visible")
 tracks/3/interp = 0
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -70,8 +92,11 @@ tracks/3/keys = {
 "values": [true]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("Layer000:material")
 tracks/4/interp = 0
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -79,24 +104,35 @@ tracks/4/keys = {
 "values": [SubResource("Blend6")]
 }
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath("FeedbackLayers:visible")
 tracks/5/interp = 0
+tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [false]
 }
+metadata/frame_count = 1
+metadata/bounds = Rect2(-22, -23, 46, 45)
+
+[sub_resource type="AtlasTexture" id="Atlas_Texture4"]
+atlas = ExtResource("Sheet_touch_ui_touch")
+region = Rect2(46, 47, 20, 20)
+
 [sub_resource type="Animation" id="action_000"]
 resource_name = "action_000"
 length = 0.25
-step = 0.05
 loop_mode = 1
-metadata/frame_count = 5
-metadata/bounds = Rect2(-23, -23, 47, 47)
+step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:metadata/frame_motion")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -104,8 +140,11 @@ tracks/0/keys = {
 "values": [Vector2(0, 0)]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Layer000:texture")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
@@ -113,8 +152,11 @@ tracks/1/keys = {
 "values": [SubResource("Atlas_Texture0"), SubResource("Atlas_Texture1"), SubResource("Atlas_Texture2"), SubResource("Atlas_Texture3"), SubResource("Atlas_Texture4")]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Layer000:transform")
 tracks/2/interp = 0
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
@@ -122,8 +164,11 @@ tracks/2/keys = {
 "values": [Transform2D(1, 0, 0, 1, -22, -23), Transform2D(1, 0, 0, 1, -18, -18), Transform2D(1, 0, 0, 1, -23, -23), Transform2D(1, 0, 0, 1, -9, -10)]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Layer000:visible")
 tracks/3/interp = 0
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -131,8 +176,11 @@ tracks/3/keys = {
 "values": [true]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("Layer000:material")
 tracks/4/interp = 0
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1),
@@ -140,22 +188,30 @@ tracks/4/keys = {
 "values": [SubResource("Blend6"), SubResource("Blend5"), SubResource("Blend6")]
 }
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath("FeedbackLayers:visible")
 tracks/5/interp = 0
+tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [false]
 }
+metadata/frame_count = 5
+metadata/bounds = Rect2(-23, -23, 47, 47)
 
 [sub_resource type="Animation" id="feedback"]
 resource_name = "feedback"
 length = 0.1
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("Layer000:texture")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05),
 "transitions": PackedFloat32Array(1, 1),
@@ -163,8 +219,11 @@ tracks/0/keys = {
 "values": [SubResource("Atlas_Texture0"), SubResource("Atlas_Texture4")]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Layer000:transform")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05),
 "transitions": PackedFloat32Array(1, 1),
@@ -172,8 +231,11 @@ tracks/1/keys = {
 "values": [Transform2D(1, 0, 0, 1, -22, -23), Transform2D(1, 0, 0, 1, -9, -10)]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Layer000:material")
 tracks/2/interp = 0
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -181,8 +243,11 @@ tracks/2/keys = {
 "values": [SubResource("Blend6")]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Layer000:visible")
 tracks/3/interp = 0
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.1),
 "transitions": PackedFloat32Array(1, 1),
@@ -190,8 +255,11 @@ tracks/3/keys = {
 "values": [true, false]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("FeedbackLayers:visible")
 tracks/4/interp = 0
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.05),
 "transitions": PackedFloat32Array(1, 1),
@@ -203,41 +271,40 @@ tracks/4/keys = {
 _data = {
 &"RESET": SubResource("RESET"),
 &"action_000": SubResource("action_000"),
-&"feedback": SubResource("feedback"),
+&"feedback": SubResource("feedback")
 }
 
-[node name="ui_touch" type="Node2D"]
+[node name="ui_touch" type="Node2D" unique_id=418343459]
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
-[node name="Layer000" type="Sprite2D" parent="."]
-centered = false
-texture = SubResource("Atlas_Texture0")
-transform = Transform2D(1, 0, 0, 1, -22, -23)
-visible = true
+[node name="Layer000" type="Sprite2D" parent="." unique_id=820600754]
 material = SubResource("Blend6")
+position = Vector2(-22, -23)
+texture = SubResource("Atlas_Texture0")
+centered = false
 
-[node name="FeedbackLayers" type="Node2D" parent="."]
+[node name="FeedbackLayers" type="Node2D" parent="." unique_id=541566640]
 visible = false
 
-[node name="Layer001" type="Sprite2D" parent="FeedbackLayers"]
-centered = false
-texture = SubResource("Atlas_Texture1")
+[node name="Layer001" type="Sprite2D" parent="FeedbackLayers" unique_id=417224837]
+material = SubResource("Blend6")
 position = Vector2(-22, -23)
-material = SubResource("Blend6")
-
-[node name="Layer002" type="Sprite2D" parent="FeedbackLayers"]
+texture = SubResource("Atlas_Texture1")
 centered = false
-texture = SubResource("Atlas_Texture2")
+
+[node name="Layer002" type="Sprite2D" parent="FeedbackLayers" unique_id=968096029]
+material = SubResource("Blend6")
 position = Vector2(-18, -18)
-material = SubResource("Blend6")
-
-[node name="Layer003" type="Sprite2D" parent="FeedbackLayers"]
+texture = SubResource("Atlas_Texture2")
 centered = false
-texture = SubResource("Atlas_Texture3")
-position = Vector2(-23, -23)
-material = SubResource("Blend5")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-autoplay = "action_000"
-libraries = { &"": SubResource("Library") }
+[node name="Layer003" type="Sprite2D" parent="FeedbackLayers" unique_id=1052071590]
+material = SubResource("Blend5")
+position = Vector2(-23, -23)
+texture = SubResource("Atlas_Texture3")
+centered = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=2112124091]
+libraries/ = SubResource("Library")
+autoplay = &"action_000"

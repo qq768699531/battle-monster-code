@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/runtime/field_actors/field_actors.gd" id="1"]
 
-[node name="FieldActors" type="Node2D"]
+[node name="FieldActors" type="Node2D" unique_id=1017641796]
 script = ExtResource("1")

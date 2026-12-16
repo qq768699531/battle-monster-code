@@ -1,9 +1,9 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/battle/presentation/battle_transition/encounter_transition.gd" id="script"]
-[ext_resource type="Shader" path="res://game/battle/presentation/battle_transition/encounter_zoom.gdshader" id="zoom"]
 [ext_resource type="PackedScene" path="res://content/actors/hero/h_f_01/h_f_01.tscn" id="hero"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/title/title.tscn" id="loading"]
+[ext_resource type="Script" path="res://game/battle/presentation/battle_transition/encounter_transition.gd" id="script"]
+[ext_resource type="Shader" path="res://game/battle/presentation/battle_transition/encounter_zoom.gdshader" id="zoom"]
 
 [sub_resource type="ShaderMaterial" id="Zoom"]
 resource_local_to_scene = true
@@ -16,8 +16,11 @@ resource_name = "encounter"
 length = 0.75
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("Snapshot:material:shader_parameter/zoom")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
@@ -25,8 +28,11 @@ tracks/0/keys = {
 "values": [0.0, 0.25, 0.3, 0.35, 0.5, 0.5]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Shade:color")
 tracks/1/interp = 1
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
@@ -34,7 +40,11 @@ tracks/1/keys = {
 "values": [Color(0, 0, 0, 0), Color(0, 0, 0, 1), Color(1, 1, 1, 1), Color(0, 0, 0, 0), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.5), Color(0, 0, 0, 1)]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Hero:visible")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.25),
 "transitions": PackedFloat32Array(1, 1),
@@ -42,7 +52,11 @@ tracks/2/keys = {
 "values": [false, true]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Runner:visible")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.25),
 "transitions": PackedFloat32Array(1, 1),
@@ -50,7 +64,11 @@ tracks/3/keys = {
 "values": [false, true]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("Loading:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.25),
 "transitions": PackedFloat32Array(1, 1),
@@ -58,22 +76,55 @@ tracks/4/keys = {
 "values": [false, true]
 }
 tracks/5/type = "animation"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath("Hero/AnimationPlayer")
-tracks/5/keys = {"times": PackedFloat32Array(0), "clips": PackedStringArray("action_003")}
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"clips": PackedStringArray("action_003"),
+"times": PackedFloat32Array(0)
+}
 tracks/6/type = "animation"
+tracks/6/imported = false
+tracks/6/enabled = true
 tracks/6/path = NodePath("Runner/AnimationPlayer")
-tracks/6/keys = {"times": PackedFloat32Array(0), "clips": PackedStringArray("action_004")}
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"clips": PackedStringArray("action_004"),
+"times": PackedFloat32Array(0)
+}
 tracks/7/type = "animation"
+tracks/7/imported = false
+tracks/7/enabled = true
 tracks/7/path = NodePath("Loading/AnimationPlayer")
-tracks/7/keys = {"times": PackedFloat32Array(0.25), "clips": PackedStringArray("action_005")}
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"clips": PackedStringArray("action_005"),
+"times": PackedFloat32Array(0.25)
+}
 tracks/8/type = "method"
+tracks/8/imported = false
+tracks/8/enabled = true
 tracks/8/path = NodePath(".")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
 tracks/8/keys = {
 "times": PackedFloat32Array(0.05),
-"values": [{"method": &"_play_effect", "args": []}]
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_play_effect"
+}]
 }
 tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
 tracks/9/path = NodePath(".:modulate")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
 tracks/9/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -86,7 +137,11 @@ resource_name = "ready"
 length = 0.25
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("Snapshot:visible")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -94,8 +149,11 @@ tracks/0/keys = {
 "values": [false]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Shade:color")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
@@ -103,8 +161,11 @@ tracks/1/keys = {
 "values": [Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1)]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Hero:position")
 tracks/2/interp = 1
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.2),
 "transitions": PackedFloat32Array(1, 1),
@@ -112,8 +173,11 @@ tracks/2/keys = {
 "values": [Vector2(360, 210), Vector2(400, 210)]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Runner:position")
 tracks/3/interp = 1
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.2),
 "transitions": PackedFloat32Array(1, 1),
@@ -121,8 +185,11 @@ tracks/3/keys = {
 "values": [Vector2(360, 220), Vector2(400, 220)]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath(".:modulate")
 tracks/4/interp = 1
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.2),
 "transitions": PackedFloat32Array(1, 1),
@@ -136,12 +203,14 @@ _data = {
 &"ready": SubResource("Ready")
 }
 
-[node name="EncounterTransition" type="Control"]
+[node name="EncounterTransition" type="Control" unique_id=396456207]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 script = ExtResource("script")
 
-[node name="Snapshot" type="TextureRect" parent="."]
+[node name="Snapshot" type="TextureRect" parent="." unique_id=542856017]
 material = SubResource("Zoom")
 layout_mode = 0
 offset_right = 400.0
@@ -149,26 +218,27 @@ offset_bottom = 240.0
 mouse_filter = 2
 expand_mode = 1
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=441666373]
+layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Hero" parent="." instance=ExtResource("hero")]
+[node name="Hero" parent="." unique_id=1132502188 instance=ExtResource("hero")]
 visible = false
 position = Vector2(360, 210)
 
-[node name="Runner" parent="." instance=ExtResource("loading")]
+[node name="Runner" parent="." unique_id=1223097012 instance=ExtResource("loading")]
 visible = false
 position = Vector2(360, 220)
 
-[node name="Loading" parent="." instance=ExtResource("loading")]
+[node name="Loading" parent="." unique_id=915112268 instance=ExtResource("loading")]
 visible = false
 position = Vector2(200, 80)
 
-[node name="Timeline" type="AnimationPlayer" parent="."]
-libraries = {&"": SubResource("Library")}
+[node name="Timeline" type="AnimationPlayer" parent="." unique_id=1388691896]
 callback_mode_method = 1
+libraries/ = SubResource("Library")
 
 [connection signal="animation_finished" from="Timeline" to="." method="_finished"]

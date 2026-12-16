@@ -1,7 +1,11 @@
 [gd_resource type="Resource" script_class="GameplayData" format=3]
 
 [ext_resource type="Script" path="res://engine/data/gameplay_data/gameplay_data.gd" id="1_gameplay"]
+[ext_resource type="Script" path="res://engine/data/encounter_definition/encounter_definition.gd" id="1_py8cm"]
 [ext_resource type="Script" path="res://engine/data/item_definition/item_definition.gd" id="2_item"]
+[ext_resource type="Script" path="res://engine/data/monster_definition/monster_definition.gd" id="3_3fioi"]
+[ext_resource type="Script" path="res://engine/data/passive_definition/passive_definition.gd" id="4_ptsmh"]
+[ext_resource type="Script" path="res://engine/data/script_battle_definition/script_battle_definition.gd" id="6_q3y13"]
 
 [sub_resource type="Resource" id="Item"]
 script = ExtResource("2_item")

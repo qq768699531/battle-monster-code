@@ -1,43 +1,44 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/field/guild/guild_challenge/guild_challenge.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="rule"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" path="res://game/field/guild/guild_challenge/guild_challenge.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="StyleBoxFlat" id="PanelFill"]
-bg_color = Color(0.05490196, 0.105882354, 0.184313729, 1)
+bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 anti_aliasing = false
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="GuildChallenge" type="Control"]
+[node name="GuildChallenge" type="Control" unique_id=394691328]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1839460876 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(180, 136)
 
-
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=1452291317]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Subtitle" parent="Body" instance=ExtResource("label")]
+mouse_filter = 2
+
+[node name="Subtitle" parent="Body" unique_id=1910716187 instance=ExtResource("label")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
@@ -47,18 +48,19 @@ offset_bottom = 89.0
 color = Color(1, 1, 0.666667, 1)
 horizontal_alignment = 1
 
-[node name="Panel" type="Control" parent="Body"]
-layout_mode = 0
+[node name="Panel" type="Control" parent="Body" unique_id=169557948]
+anchors_preset = 0
 offset_left = 120.0
 offset_top = 95.0
 offset_right = 280.0
 offset_bottom = 169.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/Panel" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/Panel" unique_id=33115956 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-[node name="Fill" type="Panel" parent="Body"]
+
+[node name="Fill" type="Panel" parent="Body" unique_id=1488785790]
 layout_mode = 0
 offset_left = 121.0
 offset_top = 96.0
@@ -67,7 +69,7 @@ offset_bottom = 168.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("PanelFill")
 
-[node name="RankCurrent" parent="Body" instance=ExtResource("label")]
+[node name="RankCurrent" parent="Body" unique_id=2117734099 instance=ExtResource("label")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
@@ -76,7 +78,7 @@ offset_right = 280.0
 offset_bottom = 117.0
 horizontal_alignment = 1
 
-[node name="RankOpponent" parent="Body" instance=ExtResource("label")]
+[node name="RankOpponent" parent="Body" unique_id=528336916 instance=ExtResource("label")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
@@ -85,7 +87,7 @@ offset_right = 280.0
 offset_bottom = 137.0
 horizontal_alignment = 1
 
-[node name="Up" parent="Body" instance=ExtResource("label")]
+[node name="Up" parent="Body" unique_id=1530785543 instance=ExtResource("label")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 120.0
@@ -95,7 +97,7 @@ offset_bottom = 157.0
 color = Color(1, 1, 0.333333, 1)
 horizontal_alignment = 1
 
-[node name="AcceptHit" type="Button" parent="Body"]
+[node name="AcceptHit" type="Button" parent="Body" unique_id=211861161]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 114.0
@@ -104,11 +106,11 @@ offset_right = 156.0
 offset_bottom = 185.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="BackHit" type="Button" parent="Body"]
+[node name="BackHit" type="Button" parent="Body" unique_id=662139648]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 244.0
@@ -117,13 +119,15 @@ offset_right = 286.0
 offset_bottom = 185.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="Confirm" parent="." instance=ExtResource("confirm_box")]
+[node name="Confirm" parent="." unique_id=344303716 instance=ExtResource("confirm_box")]
 visible = false
-[node name="Error" parent="." instance=ExtResource("label")]
+layout_mode = 0
+
+[node name="Error" parent="." unique_id=1473676533 instance=ExtResource("label")]
 visible = false
 layout_mode = 0
 offset_top = 226.0
@@ -131,4 +135,3 @@ offset_right = 400.0
 offset_bottom = 236.0
 color = Color(1, 0.4, 0.4, 1)
 horizontal_alignment = 1
-

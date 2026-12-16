@@ -1,23 +1,18 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/info_view/info_view.gd" id="1"]
-
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-
 [ext_resource type="PackedScene" path="res://game/prime/pages/text_page_body/text_page_body.tscn" id="4"]
-
 [ext_resource type="PackedScene" path="res://game/prime/ui/page_navigation/page_navigation.tscn" id="5"]
 
-[node name="Info" type="Node2D"]
-script = ExtResource("1")
+[node name="Info" type="Node2D" unique_id=1655313312]
 visible = false
+script = ExtResource("1")
 
-[node name="Frame" parent="." instance=ExtResource("2")]
-window_size = Vector2i(228, 212)
+[node name="Frame" parent="." unique_id=835589506 instance=ExtResource("2")]
 side_width = 12
+window_size = Vector2i(228, 212)
 
-[node name="Body" parent="." instance=ExtResource("4")]
-mouse_filter = 2
+[node name="Body" parent="." unique_id=1112671410 instance=ExtResource("4")]
 
-[node name="Navigation" parent="." instance=ExtResource("5")]
-mouse_filter = 2
+[node name="Navigation" parent="." unique_id=517680493 instance=ExtResource("5")]

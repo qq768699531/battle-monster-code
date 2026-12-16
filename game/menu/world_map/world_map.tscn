@@ -1,27 +1,17 @@
-[gd_scene load_steps=10 format=3]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/menu/world_map/world_map.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map_canvas/world_map_canvas.tscn" id="canvas"]
+[ext_resource type="Script" path="res://game/menu/world_map/world_map.gd" id="script"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_title"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(0, 106, 62, 5)
-[sub_resource type="AtlasTexture" id="Atlas_arrows"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(422, 0, 21, 13)
+
 [sub_resource type="AtlasTexture" id="Title"]
 atlas = SubResource("Atlas_title")
 region = Rect2(0, 0, 62, 5)
-
-[sub_resource type="AtlasTexture" id="ArrowVertical"]
-atlas = SubResource("Atlas_arrows")
-region = Rect2(0, 0, 13, 8)
-
-[sub_resource type="AtlasTexture" id="ArrowHorizontal"]
-atlas = SubResource("Atlas_arrows")
-region = Rect2(13, 0, 8, 13)
 
 [sub_resource type="Animation" id="CameraMoveClip"]
 resource_name = "camera_move"
@@ -39,12 +29,20 @@ tracks/0/keys = {
 "values": [0.0, 0.5, 0.75, 0.875, 0.9375, 0.96875, 0.984375, 0.9921875, 1.0]
 }
 
+[sub_resource type="AnimationLibrary" id="CameraMoveLibrary"]
+_data = {
+&"camera_move": SubResource("CameraMoveClip")
+}
+
 [sub_resource type="Animation" id="PhaseClip"]
 resource_name = "phase"
 length = 2.0
 loop_mode = 1
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath("Canvas:phase_progress")
+tracks/0/interp = 1
 tracks/0/loop_wrap = false
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 2),
@@ -58,22 +56,32 @@ _data = {
 &"phase": SubResource("PhaseClip")
 }
 
-[sub_resource type="AnimationLibrary" id="CameraMoveLibrary"]
-_data = {
-&"camera_move": SubResource("CameraMoveClip")
-}
+[sub_resource type="AtlasTexture" id="Atlas_arrows"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(422, 0, 21, 13)
 
-[node name="WorldMap" type="Control"]
+[sub_resource type="AtlasTexture" id="ArrowVertical"]
+atlas = SubResource("Atlas_arrows")
+region = Rect2(0, 0, 13, 8)
+
+[sub_resource type="AtlasTexture" id="ArrowHorizontal"]
+atlas = SubResource("Atlas_arrows")
+region = Rect2(13, 0, 8, 13)
+
+[node name="WorldMap" type="Control" unique_id=1276044136]
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 title_icon = SubResource("Title")
 
-[node name="Window" parent="." instance=ExtResource("window")]
-window_size = Vector2i(228, 208)
+[node name="Window" parent="." unique_id=596880645 instance=ExtResource("window")]
+layout_mode = 0
 header_height = 12
 side_width = 12
+window_size = Vector2i(228, 208)
 content_follows_window = true
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=737702920]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -81,49 +89,54 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="Viewport" type="Control" parent="Body"]
+
+[node name="Viewport" type="Control" parent="Body" unique_id=1952191552]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 offset_left = 16.0
 offset_top = 16.0
 offset_right = -16.0
 offset_bottom = 192.0
-clip_contents = true
 mouse_filter = 2
 
-[node name="CameraRig" type="Node2D" parent="Body/Viewport"]
+[node name="CameraRig" type="Node2D" parent="Body/Viewport" unique_id=276872797]
 
-[node name="CameraMove" type="AnimationPlayer" parent="Body/Viewport"]
+[node name="CameraMove" type="AnimationPlayer" parent="Body/Viewport" unique_id=147457018]
 libraries/ = SubResource("CameraMoveLibrary")
 
-[node name="Phase" type="AnimationPlayer" parent="Body/Viewport"]
+[node name="Phase" type="AnimationPlayer" parent="Body/Viewport" unique_id=1718061765]
 libraries/ = SubResource("PhaseLibrary")
 
-[node name="Canvas" parent="Body/Viewport" instance=ExtResource("canvas")]
+[node name="Canvas" parent="Body/Viewport" unique_id=1118233549 instance=ExtResource("canvas")]
+anchors_preset = 0
 
-[node name="Overview" type="TextureRect" parent="Body/Viewport"]
+[node name="Overview" type="TextureRect" parent="Body/Viewport" unique_id=878054374]
+texture_filter = 1
 layout_mode = 0
 offset_right = 196.0
 offset_bottom = 176.0
 mouse_filter = 2
-texture_filter = 1
 
-[node name="Up" type="Control" parent="Body"]
+[node name="Up" type="Control" parent="Body" unique_id=1594878604]
+anchors_preset = 0
 offset_left = 89.0
 offset_top = -16.0
 offset_right = 139.0
 offset_bottom = 34.0
 
-[node name="Icon" type="TextureRect" parent="Body/Up"]
+[node name="Icon" type="TextureRect" parent="Body/Up" unique_id=1436631873]
+texture_filter = 1
 layout_mode = 0
 offset_left = 19.0
 offset_top = 21.0
 offset_right = 32.0
 offset_bottom = 29.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ArrowVertical")
 
-[node name="Down" type="Control" parent="Body"]
+[node name="Down" type="Control" parent="Body" unique_id=482277577]
+anchors_preset = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 89.0
@@ -131,18 +144,19 @@ offset_top = -34.0
 offset_right = 139.0
 offset_bottom = 16.0
 
-[node name="Icon" type="TextureRect" parent="Body/Down"]
+[node name="Icon" type="TextureRect" parent="Body/Down" unique_id=879705299]
+texture_filter = 1
 layout_mode = 0
 offset_left = 19.0
 offset_top = 21.0
 offset_right = 32.0
 offset_bottom = 29.0
-flip_v = true
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ArrowVertical")
+flip_v = true
 
-[node name="Left" type="Control" parent="Body"]
+[node name="Left" type="Control" parent="Body" unique_id=277523639]
+anchors_preset = 0
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = -16.0
@@ -150,18 +164,19 @@ offset_top = -25.0
 offset_right = 34.0
 offset_bottom = 25.0
 
-[node name="Icon" type="TextureRect" parent="Body/Left"]
+[node name="Icon" type="TextureRect" parent="Body/Left" unique_id=656192963]
+texture_filter = 1
 layout_mode = 0
 offset_left = 21.0
 offset_top = 19.0
 offset_right = 29.0
 offset_bottom = 32.0
-flip_h = true
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ArrowHorizontal")
+flip_h = true
 
-[node name="Right" type="Control" parent="Body"]
+[node name="Right" type="Control" parent="Body" unique_id=1393568710]
+anchors_preset = 0
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 194.0
@@ -169,12 +184,12 @@ offset_top = -25.0
 offset_right = 244.0
 offset_bottom = 25.0
 
-[node name="Icon" type="TextureRect" parent="Body/Right"]
+[node name="Icon" type="TextureRect" parent="Body/Right" unique_id=1518225307]
+texture_filter = 1
 layout_mode = 0
 offset_left = 21.0
 offset_top = 19.0
 offset_right = 29.0
 offset_bottom = 32.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ArrowHorizontal")

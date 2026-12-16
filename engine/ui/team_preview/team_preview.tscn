@@ -1,121 +1,142 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/team_preview/team_preview.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/animated_icon_summary/animated_icon_summary.tscn" id="member"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://engine/ui/team_preview/team_preview.gd" id="script"]
 
-[node name="TeamPreview" type="Control"]
+[node name="TeamPreview" type="Control" unique_id=1101645790]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
 offset_right = 212.0
 offset_bottom = 76.0
 mouse_filter = 2
-texture_filter = 1
 script = ExtResource("script")
 
-[node name="UserTab" type="Control" parent="."]
+[node name="UserTab" type="Control" parent="." unique_id=1885469689]
+anchors_preset = 0
 offset_right = 39.0
 offset_bottom = 13.0
 mouse_filter = 2
 
-[node name="Frame" parent="UserTab" instance=ExtResource("panel")]
+[node name="Frame" parent="UserTab" unique_id=1711691098 instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
 
-[node name="Icon" type="TextureRect" parent="UserTab"]
+[node name="Icon" type="TextureRect" parent="UserTab" unique_id=347047667]
+layout_mode = 0
 offset_left = 5.0
 offset_top = 3.0
 offset_right = 34.0
 offset_bottom = 10.0
 mouse_filter = 2
 
-[node name="EnemyTab" type="Control" parent="."]
+[node name="EnemyTab" type="Control" parent="." unique_id=1311806665]
+anchors_preset = 0
 offset_left = 169.0
 offset_right = 212.0
 offset_bottom = 13.0
 mouse_filter = 2
 
-[node name="Frame" parent="EnemyTab" instance=ExtResource("panel")]
+[node name="Frame" parent="EnemyTab" unique_id=1479114740 instance=ExtResource("panel")]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
 
-[node name="Icon" type="TextureRect" parent="EnemyTab"]
+[node name="Icon" type="TextureRect" parent="EnemyTab" unique_id=650003216]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 40.0
 offset_bottom = 10.0
 mouse_filter = 2
 
-[node name="Frame" parent="." instance=ExtResource("panel")]
+[node name="Frame" parent="." unique_id=839996609 instance=ExtResource("panel")]
+layout_mode = 0
 offset_top = 12.0
 offset_right = 212.0
 offset_bottom = 76.0
 
-[node name="RankBacking" type="ColorRect" parent="."]
+[node name="RankBacking" type="ColorRect" parent="." unique_id=1172644629]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 15.0
 offset_right = 89.0
 offset_bottom = 29.0
-color = Color(0.003922, 0.282353, 0.4, 1)
 mouse_filter = 2
+color = Color(0.003922, 0.282353, 0.4, 1)
 
-[node name="IdentityFrame" parent="." instance=ExtResource("panel")]
+[node name="IdentityFrame" parent="." unique_id=504797932 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 2.0
 offset_top = 14.0
 offset_right = 210.0
 offset_bottom = 30.0
 bg_color = Color(0, 0, 0, 0)
 
-[node name="Rank" parent="." instance=ExtResource("label")]
+[node name="Rank" parent="." unique_id=926440130 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 17.0
 offset_right = 89.0
 offset_bottom = 27.0
 horizontal_alignment = 1
 
-[node name="Identity" parent="." instance=ExtResource("label")]
+[node name="Identity" parent="." unique_id=1959526444 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 90.0
 offset_top = 17.0
 offset_right = 210.0
 offset_bottom = 27.0
 horizontal_alignment = 1
 
-[node name="StatsFrame" parent="." instance=ExtResource("panel")]
+[node name="StatsFrame" parent="." unique_id=1551854969 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 2.0
 offset_top = 31.0
 offset_right = 210.0
 offset_bottom = 47.0
 
-[node name="LeftStat" parent="." instance=ExtResource("label")]
+[node name="LeftStat" parent="." unique_id=1570958629 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 34.0
 offset_right = 83.0
 offset_bottom = 44.0
 horizontal_alignment = 2
 
-[node name="RightStat" parent="." instance=ExtResource("label")]
+[node name="RightStat" parent="." unique_id=327473316 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 107.0
 offset_top = 34.0
 offset_right = 192.0
 offset_bottom = 44.0
 horizontal_alignment = 2
 
-[node name="Member1" parent="." instance=ExtResource("member")]
+[node name="Member1" parent="." unique_id=1734340277 instance=ExtResource("member")]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 49.0
 offset_right = 66.0
 offset_bottom = 73.0
 
-[node name="Member2" parent="." instance=ExtResource("member")]
+[node name="Member2" parent="." unique_id=892905003 instance=ExtResource("member")]
+layout_mode = 0
 offset_left = 75.0
 offset_top = 49.0
 offset_right = 138.0
 offset_bottom = 73.0
 
-[node name="Member3" parent="." instance=ExtResource("member")]
+[node name="Member3" parent="." unique_id=1895847214 instance=ExtResource("member")]
+layout_mode = 0
 offset_left = 146.0
 offset_top = 49.0
 offset_right = 209.0

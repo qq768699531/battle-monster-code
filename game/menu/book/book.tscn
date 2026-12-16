@@ -6,16 +6,18 @@
 [ext_resource type="PackedScene" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
 
 [node name="Book" type="Control" unique_id=1038645731]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
 [node name="BookList" parent="." unique_id=816570822 instance=ExtResource("list")]
-layout_mode = 0
+anchors_preset = 0
 
 [node name="BookMonster" parent="." unique_id=2092224594 instance=ExtResource("monster")]
-layout_mode = 0
+anchors_preset = 0
 
 [node name="BookSkill" parent="." unique_id=2042180676 instance=ExtResource("skill")]
-layout_mode = 0
+anchors_preset = 0

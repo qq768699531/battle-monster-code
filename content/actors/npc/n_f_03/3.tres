@@ -1,4 +1,4 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" script_class="NpcDefinition" format=3]
 
 [ext_resource type="Script" path="res://content/actors/npc_definition/npc_definition.gd" id="1_object"]
 
@@ -7,4 +7,7 @@ script = ExtResource("1_object")
 id = 3
 field_sprite_id = 3
 idle_movement_gate = 1
-animation_next = {105: 106, 107: -1}
+animation_next = Dictionary[int, int]({
+105: 106,
+107: -1
+})

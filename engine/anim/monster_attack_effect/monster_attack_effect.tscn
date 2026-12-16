@@ -6,6 +6,6 @@
 atlas = ExtResource("Sheet")
 region = Rect2(445, 0, 20, 20)
 
-[node name="MonsterAttackEffect" type="Sprite2D"]
-centered = false
+[node name="MonsterAttackEffect" type="Sprite2D" unique_id=1415265786]
 texture = SubResource("Frame")
+centered = false

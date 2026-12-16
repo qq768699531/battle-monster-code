@@ -1,40 +1,44 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 [ext_resource type="Script" path="res://game/menu/book/book_list/book_list.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="BookList" type="Control"]
+[node name="BookList" type="Control" unique_id=1774977420]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1780668069 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 208)
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=134774819]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Option0" parent="Body" instance=ExtResource("card")]
+
+[node name="Option0" parent="Body" unique_id=202263158 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 83.0
 offset_right = 259.0
 offset_bottom = 103.0
 
-[node name="Option1" parent="Body" instance=ExtResource("card")]
+[node name="Option1" parent="Body" unique_id=1975528995 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 140.0
 offset_right = 259.0
 offset_bottom = 160.0
 
-[node name="AcceptHit" type="Button" parent="Body"]
+[node name="AcceptHit" type="Button" parent="Body" unique_id=717796214]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
@@ -43,11 +47,11 @@ offset_right = 132.0
 offset_bottom = 221.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="BackHit" type="Button" parent="Body"]
+[node name="BackHit" type="Button" parent="Body" unique_id=1419211193]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 268.0
@@ -56,6 +60,6 @@ offset_right = 310.0
 offset_bottom = 221.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")

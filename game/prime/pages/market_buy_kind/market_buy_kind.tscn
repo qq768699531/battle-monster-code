@@ -1,76 +1,78 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_buy_kind/market_buy_kind.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="8"]
 [ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_009.webp" id="9"]
 
-[node name="BuyKind" type="Node2D"]
+[node name="BuyKind" type="Node2D" unique_id=2135712075]
 script = ExtResource("1")
 
-[node name="Frame" parent="." instance=ExtResource("2")]
+[node name="Frame" parent="." unique_id=1602543259 instance=ExtResource("2")]
 window_size = Vector2i(228, 212)
 
-[node name="Bounds" type="Control" parent="."]
+[node name="Bounds" type="Control" parent="." unique_id=315256407]
+layout_mode = 3
+anchors_preset = 0
 offset_left = 86.0
 offset_top = 14.0
 offset_right = 314.0
 offset_bottom = 226.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds" unique_id=1038029983]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="Bounds/BodyClip"]
+[node name="Body" type="Control" parent="Bounds/BodyClip" unique_id=1067193875]
+anchors_preset = 0
 offset_right = 228.0
 offset_bottom = 212.0
 mouse_filter = 2
 
-[node name="Ranking" type="TextureRect" parent="Bounds/BodyClip/Body"]
+[node name="Ranking" type="TextureRect" parent="Bounds/BodyClip/Body" unique_id=1442684174]
+texture_filter = 1
 layout_mode = 0
 offset_left = 13.0
 offset_top = 24.0
 offset_right = 61.0
 offset_bottom = 29.0
 mouse_filter = 2
-texture_filter = 1
-expand_mode = 1
 texture = ExtResource("9")
+expand_mode = 1
 
-[node name="Inner" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
+[node name="Inner" parent="Bounds/BodyClip/Body" unique_id=1191593360 instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 32.0
 offset_right = 220.0
 offset_bottom = 192.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body"]
+[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body" unique_id=1132225927]
 clip_contents = true
-layout_mode = 0
+anchors_preset = 0
 offset_left = 12.0
 offset_top = 34.0
 offset_right = 203.0
 offset_bottom = 190.0
 mouse_filter = 2
 
-[node name="Rows" type="Control" parent="Bounds/BodyClip/Body/RowsClip"]
-layout_mode = 0
+[node name="Rows" type="Control" parent="Bounds/BodyClip/Body/RowsClip" unique_id=1077426579]
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 mouse_filter = 2
 
-[node name="Scrollbar" parent="Bounds/BodyClip/Body" instance=ExtResource("8")]
+[node name="Scrollbar" parent="Bounds/BodyClip/Body" unique_id=435401859 instance=ExtResource("8")]
 layout_mode = 0
-mouse_filter = 2
 offset_left = 204.0
 offset_top = 35.0
 offset_right = 217.0
 offset_bottom = 189.0
+mouse_filter = 2

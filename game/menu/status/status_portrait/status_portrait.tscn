@@ -2,16 +2,19 @@
 
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait_effect.tscn" id="2"]
-[ext_resource type="Script" path="res://game/menu/status/status_portrait/status_portrait.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border"]
+[ext_resource type="Script" path="res://game/menu/status/status_portrait/status_portrait.gd" id="script"]
 
-[node name="Portrait" type="Control"]
+[node name="Portrait" type="Control" unique_id=1217688115]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="PortraitBackground" type="ColorRect" parent="."]
+[node name="PortraitBackground" type="ColorRect" parent="." unique_id=1861419541]
+layout_mode = 0
 offset_left = 95.0
 offset_top = 83.0
 offset_right = 163.0
@@ -19,35 +22,37 @@ offset_bottom = 156.0
 mouse_filter = 2
 color = Color(0.0862745, 0.180392, 0.286275, 0.75)
 
-[node name="StatusPortraitLayers" type="Control" parent="."]
+[node name="StatusPortraitLayers" type="Control" parent="." unique_id=1437592124]
+texture_filter = 1
+clip_contents = true
+anchors_preset = 0
 offset_left = 95.0
 offset_top = 83.0
 offset_right = 163.0
 offset_bottom = 156.0
 mouse_filter = 2
-texture_filter = 1
-clip_contents = true
 
-[node name="Effect" parent="StatusPortraitLayers" instance=ExtResource("2")]
+[node name="Effect" parent="StatusPortraitLayers" unique_id=816489837 instance=ExtResource("2")]
+position = Vector2(34, 36)
 animation = "action_001"
 paused = true
-position = Vector2(34, 36)
 
-[node name="Hero" parent="StatusPortraitLayers" instance=ExtResource("1")]
+[node name="Hero" parent="StatusPortraitLayers" unique_id=1092990205 instance=ExtResource("1")]
 visible = false
 position = Vector2(129, 134)
 
-[node name="Monster" parent="StatusPortraitLayers" instance=ExtResource("1")]
+[node name="Monster" parent="StatusPortraitLayers" unique_id=749058438 instance=ExtResource("1")]
 visible = false
 position = Vector2(34, 64)
 
-[node name="StatusPortraitBorder" type="Control" parent="."]
+[node name="StatusPortraitBorder" type="Control" parent="." unique_id=2107126297]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 164.0
 offset_bottom = 157.0
 mouse_filter = 2
 
-[node name="PixelBorder" parent="StatusPortraitBorder" instance=ExtResource("pixel_border")]
+[node name="PixelBorder" parent="StatusPortraitBorder" unique_id=797697966 instance=ExtResource("pixel_border")]
 layout_mode = 1
 border_color = Color(0.109804, 0.392157, 0.533333, 1)

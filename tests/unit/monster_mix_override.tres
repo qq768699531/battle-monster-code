@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MonsterMixTable" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="MonsterMixTable" format=3]
 
 [ext_resource type="Script" path="res://game/growth/monster_mix_table/monster_mix_table.gd" id="1"]
 
@@ -6,4 +6,8 @@
 script = ExtResource("1")
 percent_by_grade = Array[int]([25])
 target_group_by_pair = Array[int]([4])
-candidate_pick = {2: {2: [1]}}
+candidate_pick = {
+2: {
+2: [1]
+}
+}

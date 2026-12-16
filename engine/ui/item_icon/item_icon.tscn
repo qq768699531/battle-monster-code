@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/item_icon/item_icon.gd" id="icon"]
 
-[node name="ItemIcon" type="Control"]
+[node name="ItemIcon" type="Control" unique_id=659371237]
 texture_filter = 1
 layout_mode = 3
 anchors_preset = 15

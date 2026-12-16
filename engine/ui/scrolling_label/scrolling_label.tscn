@@ -1,21 +1,25 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/scrolling_label/scrolling_label.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Script" path="res://engine/ui/scrolling_label/scrolling_label.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/scroll_text/scroll_text.tscn" id="scroll"]
 
-[node name="ScrollingLabel" type="Control"]
+[node name="ScrollingLabel" type="Control" unique_id=1091795659]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
 offset_right = 100.0
 offset_bottom = 10.0
-clip_contents = true
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Text" parent="." instance=ExtResource("label")]
+[node name="Text" parent="." unique_id=1181899557 instance=ExtResource("label")]
+layout_mode = 0
 
-[node name="Repeat" parent="." instance=ExtResource("label")]
+[node name="Repeat" parent="." unique_id=517239 instance=ExtResource("label")]
 visible = false
+layout_mode = 0
 
-[node name="Scroll" parent="." instance=ExtResource("scroll")]
+[node name="Scroll" parent="." unique_id=1947371908 instance=ExtResource("scroll")]
 
 [connection signal="resized" from="." to="." method="_configure_scroll"]

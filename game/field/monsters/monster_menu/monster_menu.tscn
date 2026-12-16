@@ -1,62 +1,38 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 [ext_resource type="Script" path="res://game/field/monsters/monster_menu/monster_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 
-[sub_resource type="StyleBoxFlat" id="RowFill"]
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="RowBorder"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
-
-[node name="MonsterMenu" type="Control"]
+[node name="MonsterMenu" type="Control" unique_id=1149224505]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1499792359 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 208)
 
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=1177044922]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Option0" parent="Body" instance=ExtResource("card")]
+mouse_filter = 2
+
+[node name="Option0" parent="Body" unique_id=905378430 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 83.0
 offset_right = 259.0
 offset_bottom = 103.0
 
-[node name="Option1" parent="Body" instance=ExtResource("card")]
+[node name="Option1" parent="Body" unique_id=1584418206 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 140.0
 offset_right = 259.0
 offset_bottom = 160.0
-
-
-
-
-
-
-

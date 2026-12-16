@@ -1,38 +1,50 @@
-[gd_scene load_steps=5 format=3]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[gd_scene format=3]
+
 [ext_resource type="Script" path="res://engine/ui/scrollbar/scrollbar.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+
 [sub_resource type="AtlasTexture" id="Atlas_sheet"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(422, 0, 21, 13)
+
 [sub_resource type="AtlasTexture" id="Arrow"]
 atlas = SubResource("Atlas_sheet")
 region = Rect2(0, 0, 13, 8)
+
 [sub_resource type="StyleBoxEmpty" id="Empty"]
-[node name="Scrollbar" type="Control"]
+
+[node name="Scrollbar" type="Control" unique_id=1286158021]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 13.0
 offset_bottom = 33.0
-mouse_filter = 0
 script = ExtResource("1_script")
-[node name="Up" type="TextureRect" parent="."]
+
+[node name="Up" type="TextureRect" parent="." unique_id=957364841]
+texture_filter = 1
+layout_mode = 0
 offset_right = 13.0
 offset_bottom = 8.0
 mouse_filter = 2
-texture_filter = 1
-expand_mode = 1
 texture = SubResource("Arrow")
-[node name="Down" type="TextureRect" parent="."]
+expand_mode = 1
+
+[node name="Down" type="TextureRect" parent="." unique_id=1507076706]
+texture_filter = 1
 layout_mode = 1
+anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_top = -8.0
 offset_right = 13.0
 mouse_filter = 2
-texture_filter = 1
-expand_mode = 1
 texture = SubResource("Arrow")
+expand_mode = 1
 flip_v = true
-[node name="Track" type="ColorRect" parent="."]
+
+[node name="Track" type="ColorRect" parent="." unique_id=1513193655]
 layout_mode = 1
+anchors_preset = 9
 anchor_bottom = 1.0
 offset_left = 5.0
 offset_top = 10.0
@@ -40,7 +52,9 @@ offset_right = 8.0
 offset_bottom = -10.0
 mouse_filter = 2
 color = Color(0.466667, 0.466667, 0.466667, 1)
-[node name="Thumb" type="ColorRect" parent="."]
+
+[node name="Thumb" type="ColorRect" parent="." unique_id=598316466]
+layout_mode = 0
 offset_left = 5.0
 offset_top = 10.0
 offset_right = 8.0
@@ -48,20 +62,22 @@ offset_bottom = 13.0
 mouse_filter = 2
 color = Color(0.0745098, 0.4, 1, 1)
 
-[node name="UpHit" type="Button" parent="."]
+[node name="UpHit" type="Button" parent="." unique_id=2049019685]
 visible = false
+layout_mode = 0
 offset_left = -13.0
 offset_top = -5.0
 offset_right = 27.0
 offset_bottom = 35.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="DownHit" type="Button" parent="."]
+[node name="DownHit" type="Button" parent="." unique_id=1270485517]
 visible = false
+layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = -13.0
@@ -70,8 +86,8 @@ offset_right = 27.0
 offset_bottom = 2.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
 [connection signal="pressed" from="UpHit" to="." method="_on_arrow_pressed" binds= [-1]]

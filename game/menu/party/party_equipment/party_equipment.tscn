@@ -1,16 +1,20 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="body"]
 [ext_resource type="Script" path="res://game/menu/party/party_equipment/party_equipment.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="body"]
 
-[node name="party_equipment" type="Control"]
+[node name="party_equipment" type="Control" unique_id=1682331970]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1763003286 instance=ExtResource("window")]
+layout_mode = 0
 
-[node name="Body" parent="." instance=ExtResource("body")]
+[node name="Body" parent="." unique_id=371037588 instance=ExtResource("body")]
+layout_mode = 1

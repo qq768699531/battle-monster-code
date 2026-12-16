@@ -1,17 +1,21 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/icon_detail_row/icon_detail_row.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="Script" path="res://engine/ui/icon_detail_row/icon_detail_row.gd" id="script"]
 
-[node name="IconDetailRow" type="Control"]
+[node name="IconDetailRow" type="Control" unique_id=1371579911]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 189.0
 offset_bottom = 26.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Frame" parent="." instance=ExtResource("row")]
+[node name="Frame" parent="." unique_id=293041247 instance=ExtResource("row")]
+custom_minimum_size = Vector2(189, 26)
+layout_mode = 0
 offset_right = 189.0
 offset_bottom = 26.0
 mouse_filter = 2
@@ -23,77 +27,90 @@ idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 selected_border_color = Color(0.0235294, 0.792157, 0.913725, 1)
 selected_outer_border = true
 
-[node name="LevelBackground" parent="." instance=ExtResource("panel")]
+[node name="LevelBackground" parent="." unique_id=593259992 instance=ExtResource("panel")]
+anchors_preset = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 20.0
 offset_bottom = 24.0
-border_width = 0
+border_colors = PackedColorArray()
 bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
+border_width = 0
 
-[node name="FirstBackground" parent="." instance=ExtResource("panel")]
+[node name="FirstBackground" parent="." unique_id=352819237 instance=ExtResource("panel")]
+anchors_preset = 0
 offset_left = 70.0
 offset_top = 2.0
 offset_right = 135.0
 offset_bottom = 24.0
-border_width = 0
+border_colors = PackedColorArray()
 bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
+border_width = 0
 
-[node name="LevelIcon" type="TextureRect" parent="."]
+[node name="LevelIcon" type="TextureRect" parent="." unique_id=496026879]
+layout_mode = 0
 offset_left = 4.0
 offset_top = 5.0
 offset_right = 18.0
 offset_bottom = 12.0
 mouse_filter = 2
 
-[node name="IdentityIcon" type="TextureRect" parent="."]
+[node name="IdentityIcon" type="TextureRect" parent="." unique_id=1201143209]
+layout_mode = 0
 offset_left = 22.0
 offset_top = 5.0
 offset_right = 43.0
 offset_bottom = 12.0
 mouse_filter = 2
 
-[node name="FirstIcon" type="TextureRect" parent="."]
+[node name="FirstIcon" type="TextureRect" parent="." unique_id=155771287]
+layout_mode = 0
 offset_left = 72.0
 offset_top = 5.0
 offset_right = 98.0
 offset_bottom = 12.0
 mouse_filter = 2
 
-[node name="SecondIcon" type="TextureRect" parent="."]
+[node name="SecondIcon" type="TextureRect" parent="." unique_id=1927619668]
+layout_mode = 0
 offset_left = 137.0
 offset_top = 5.0
 offset_right = 157.0
 offset_bottom = 12.0
 mouse_filter = 2
 
-[node name="LevelValue" parent="." instance=ExtResource("number")]
+[node name="LevelValue" parent="." unique_id=2132983568 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 2.0
 offset_top = 14.0
 offset_right = 20.0
 offset_bottom = 21.0
 alignment = 1
 
-[node name="IdentityValue" parent="." instance=ExtResource("number")]
+[node name="IdentityValue" parent="." unique_id=686937504 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 22.0
 offset_top = 14.0
 offset_right = 68.0
 offset_bottom = 21.0
 
-[node name="DetailValue" parent="." instance=ExtResource("number")]
+[node name="DetailValue" parent="." unique_id=991463745 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 43.0
 offset_top = 5.0
 offset_right = 68.0
 offset_bottom = 12.0
 
-[node name="FirstValue" parent="." instance=ExtResource("number")]
+[node name="FirstValue" parent="." unique_id=1661376484 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 72.0
 offset_top = 14.0
 offset_right = 133.0
 offset_bottom = 21.0
 alignment = 0
 
-[node name="SecondValue" parent="." instance=ExtResource("number")]
+[node name="SecondValue" parent="." unique_id=147602001 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 137.0
 offset_top = 14.0
 offset_right = 186.0

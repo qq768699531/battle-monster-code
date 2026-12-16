@@ -1,12 +1,11 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/battle/presentation/damage_number/damage_number.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/number_glyphs/number_glyphs.tscn" id="digits"]
+[ext_resource type="Script" path="res://game/battle/presentation/damage_number/damage_number.gd" id="script"]
 
 [sub_resource type="Animation" id="Damage"]
 resource_name = "damage"
 length = 0.5
-loop_mode = 0
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -20,6 +19,8 @@ tracks/0/keys = {
 "values": [1.0, 1.0, 0.0]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Digits:elapsed")
 tracks/1/interp = 1
 tracks/1/loop_wrap = false
@@ -35,15 +36,17 @@ _data = {
 &"damage": SubResource("Damage")
 }
 
-[node name="DamageNumber" type="Control"]
+[node name="DamageNumber" type="Control" unique_id=1008676503]
 visible = false
 modulate = Color(1, 1, 1, 0)
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Digits" parent="." instance=ExtResource("digits")]
+[node name="Digits" parent="." unique_id=1397116958 instance=ExtResource("digits")]
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = { &"": SubResource("Library") }
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=173633765]
+libraries/ = SubResource("Library")
 
 [connection signal="animation_finished" from="AnimationPlayer" to="." method="_animation_finished"]

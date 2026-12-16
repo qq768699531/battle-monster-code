@@ -1,74 +1,29 @@
 [gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_compact.tscn" id="num_compact"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" path="res://game/battle/presentation/result/result.gd" id="script"]
+[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-
-[ext_resource type="Script" path="res://game/battle/presentation/result/result.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_compact.tscn" id="num_compact"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-
-[sub_resource type="AtlasTexture" id="Atlas_icons"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(844, 0, 422, 7)
-[sub_resource type="AtlasTexture" id="Atlas_digits"]
-atlas = ExtResource("Sheet_common_ui_number")
-region = Rect2(0, 0, 87, 28)
-[sub_resource type="AtlasTexture" id="Atlas_small_digits"]
-atlas = ExtResource("Sheet_common_ui_number")
-region = Rect2(87, 0, 51, 10)
-[sub_resource type="AtlasTexture" id="ExpLabel"]
-atlas = SubResource("Atlas_icons")
-region = Rect2(59, 0, 16, 7)
-[sub_resource type="AtlasTexture" id="LevelLabel"]
-atlas = SubResource("Atlas_icons")
-region = Rect2(26, 0, 14, 7)
-[sub_resource type="AtlasTexture" id="MoneyIcon"]
-atlas = ExtResource("part_gold_icon")
-region = Rect2(11, 0, 5, 5)
-[sub_resource type="StyleBoxFlat" id="RowBox"]
-bg_color = Color(0.0941176, 0.0509804, 0.0156863, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
-[sub_resource type="StyleBoxFlat" id="GageOutline"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
-anti_aliasing = false
-[sub_resource type="StyleBoxFlat" id="MoneyBox"]
-bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_left = 2
-corner_radius_bottom_right = 2
-anti_aliasing = false
-[sub_resource type="CanvasItemMaterial" id="FlashMaterial"]
-blend_mode = 1
-[sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [sub_resource type="Animation" id="GainProgress"]
 resource_name = "gain"
 length = 1.25
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:progress_frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 1.25),
 "transitions": PackedFloat32Array(1, 1),
@@ -81,19 +36,79 @@ _data = {
 &"gain": SubResource("GainProgress")
 }
 
-[node name="Result" type="Control"]
+[sub_resource type="StyleBoxFlat" id="MoneyBox"]
+bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+anti_aliasing = false
+
+[sub_resource type="AtlasTexture" id="MoneyIcon"]
+atlas = ExtResource("part_gold_icon")
+region = Rect2(11, 0, 5, 5)
+
+[sub_resource type="AtlasTexture" id="Atlas_small_digits"]
+atlas = ExtResource("Sheet_common_ui_number")
+region = Rect2(87, 0, 51, 10)
+
+[sub_resource type="CanvasItemMaterial" id="FlashMaterial"]
+blend_mode = 1
+
+[sub_resource type="StyleBoxFlat" id="RowBox"]
+bg_color = Color(0.0941176, 0.0509804, 0.0156863, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="GageOutline"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0, 0, 1)
+anti_aliasing = false
+
+[sub_resource type="AtlasTexture" id="Atlas_icons"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(844, 0, 422, 7)
+
+[sub_resource type="AtlasTexture" id="ExpLabel"]
+atlas = SubResource("Atlas_icons")
+region = Rect2(59, 0, 16, 7)
+
+[sub_resource type="AtlasTexture" id="Atlas_digits"]
+atlas = ExtResource("Sheet_common_ui_number")
+region = Rect2(0, 0, 87, 28)
+
+[sub_resource type="AtlasTexture" id="LevelLabel"]
+atlas = SubResource("Atlas_icons")
+region = Rect2(26, 0, 14, 7)
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
+[node name="Result" type="Control" unique_id=945892116]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="ProgressPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("GainLibrary")
-}
+[node name="ProgressPlayer" type="AnimationPlayer" parent="." unique_id=336328735]
+libraries/ = SubResource("GainLibrary")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=602430369 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 240)
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=1412659125]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -101,29 +116,33 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="ListFrame" type="Control" parent="Body"]
+
+[node name="ListFrame" type="Control" parent="Body" unique_id=612267350]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 22.0
 offset_right = 306.0
 offset_bottom = 148.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/ListFrame" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/ListFrame" unique_id=826149462 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="ItemsFrame" type="Control" parent="Body"]
+[node name="ItemsFrame" type="Control" parent="Body" unique_id=453481107]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 150.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/ItemsFrame" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/ItemsFrame" unique_id=117059817 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.00784314, 0.270588, 0.384314, 1)
 
-[node name="MoneyBand" type="ColorRect" parent="Body"]
+[node name="MoneyBand" type="ColorRect" parent="Body" unique_id=23859879]
+layout_mode = 0
 offset_left = 95.0
 offset_top = 138.0
 offset_right = 305.0
@@ -131,7 +150,8 @@ offset_bottom = 147.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="MoneyBox" type="Panel" parent="Body"]
+[node name="MoneyBox" type="Panel" parent="Body" unique_id=411281689]
+layout_mode = 0
 offset_left = 229.0
 offset_top = 139.0
 offset_right = 304.0
@@ -139,68 +159,77 @@ offset_bottom = 146.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("MoneyBox")
 
-[node name="MoneyIcon" type="TextureRect" parent="Body"]
+[node name="MoneyIcon" type="TextureRect" parent="Body" unique_id=218766058]
+texture_filter = 1
+layout_mode = 0
 offset_left = 232.0
 offset_top = 140.0
 offset_right = 237.0
 offset_bottom = 145.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("MoneyIcon")
 
-[node name="MoneyNumber" parent="Body" instance=ExtResource("num_compact")]
+[node name="MoneyNumber" parent="Body" unique_id=482704430 instance=ExtResource("num_compact")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 245.0
 offset_top = 140.0
 offset_right = 301.0
 offset_bottom = 145.0
 texture = SubResource("Atlas_small_digits")
 
-[node name="Row0" type="Control" parent="Body"]
+[node name="Row0" type="Control" parent="Body" unique_id=1946256860]
+anchors_preset = 0
 offset_left = 97.0
 offset_top = 25.0
 offset_right = 315.0
 offset_bottom = 49.0
 mouse_filter = 2
 
-[node name="Flash" type="ColorRect" parent="Body/Row0"]
+[node name="Flash" type="ColorRect" parent="Body/Row0" unique_id=2134155580]
 visible = false
 material = SubResource("FlashMaterial")
+layout_mode = 0
 offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Box" type="Panel" parent="Body/Row0"]
+[node name="Box" type="Panel" parent="Body/Row0" unique_id=1344784721]
+layout_mode = 0
 offset_right = 24.0
 offset_bottom = 24.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("RowBox")
 
-[node name="Clip" type="Control" parent="Body/Row0"]
+[node name="Clip" type="Control" parent="Body/Row0" unique_id=1102406341]
 clip_contents = true
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Monster" parent="Body/Row0/Clip" instance=ExtResource("monster")]
+[node name="Monster" parent="Body/Row0/Clip" unique_id=444234257 instance=ExtResource("monster")]
 position = Vector2(12, 31)
 
-[node name="Name" parent="Body/Row0" instance=ExtResource("label")]
+[node name="Name" parent="Body/Row0" unique_id=807195512 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 27.0
 offset_top = 4.0
 offset_right = 139.0
 offset_bottom = 14.0
 
-[node name="Gage" type="Control" parent="Body/Row0"]
+[node name="Gage" type="Control" parent="Body/Row0" unique_id=1967907398]
+anchors_preset = 0
 offset_left = 27.0
 offset_top = 16.0
 offset_right = 177.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Outline" type="Panel" parent="Body/Row0/Gage"]
+[node name="Outline" type="Panel" parent="Body/Row0/Gage" unique_id=1258233554]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
@@ -208,7 +237,8 @@ offset_bottom = 7.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("GageOutline")
 
-[node name="Track" type="ColorRect" parent="Body/Row0/Gage"]
+[node name="Track" type="ColorRect" parent="Body/Row0/Gage" unique_id=1663255847]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 125.0
@@ -216,7 +246,8 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="FillTop" type="ColorRect" parent="Body/Row0/Gage"]
+[node name="FillTop" type="ColorRect" parent="Body/Row0/Gage" unique_id=769804285]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 13.0
@@ -224,7 +255,8 @@ offset_bottom = 5.0
 mouse_filter = 2
 color = Color(1, 1, 0.333333, 1)
 
-[node name="FillBottom" type="ColorRect" parent="Body/Row0/Gage"]
+[node name="FillBottom" type="ColorRect" parent="Body/Row0/Gage" unique_id=776374348]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 5.0
 offset_right = 13.0
@@ -232,77 +264,88 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.992157, 0.772549, 0.0117647, 1)
 
-[node name="ExpLabel" type="TextureRect" parent="Body/Row0/Gage"]
+[node name="ExpLabel" type="TextureRect" parent="Body/Row0/Gage" unique_id=1823036629]
+texture_filter = 1
+layout_mode = 0
 offset_right = 16.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ExpLabel")
 
-[node name="Percent" parent="Body/Row0/Gage" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Row0/Gage" unique_id=1918941433 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 80.0
 offset_right = 150.0
 texture = SubResource("Atlas_digits")
 
-[node name="LevelIcon" type="TextureRect" parent="Body/Row0/Gage"]
+[node name="LevelIcon" type="TextureRect" parent="Body/Row0/Gage" unique_id=1684568887]
+texture_filter = 1
+layout_mode = 0
 offset_left = 152.0
 offset_right = 166.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("LevelLabel")
 
-[node name="Level" parent="Body/Row0/Gage" instance=ExtResource("num_default")]
+[node name="Level" parent="Body/Row0/Gage" unique_id=538591091 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 165.0
 offset_right = 180.0
-texture = SubResource("Atlas_digits")
 alignment = 0
+texture = SubResource("Atlas_digits")
 
-[node name="Row1" type="Control" parent="Body"]
+[node name="Row1" type="Control" parent="Body" unique_id=877667411]
+anchors_preset = 0
 offset_left = 97.0
 offset_top = 54.0
 offset_right = 315.0
 offset_bottom = 78.0
 mouse_filter = 2
 
-[node name="Flash" type="ColorRect" parent="Body/Row1"]
+[node name="Flash" type="ColorRect" parent="Body/Row1" unique_id=1260286098]
 visible = false
 material = SubResource("FlashMaterial")
+layout_mode = 0
 offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Box" type="Panel" parent="Body/Row1"]
+[node name="Box" type="Panel" parent="Body/Row1" unique_id=858991115]
+layout_mode = 0
 offset_right = 24.0
 offset_bottom = 24.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("RowBox")
 
-[node name="Clip" type="Control" parent="Body/Row1"]
+[node name="Clip" type="Control" parent="Body/Row1" unique_id=343601927]
 clip_contents = true
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Monster" parent="Body/Row1/Clip" instance=ExtResource("monster")]
+[node name="Monster" parent="Body/Row1/Clip" unique_id=35139963 instance=ExtResource("monster")]
 position = Vector2(12, 31)
 
-[node name="Name" parent="Body/Row1" instance=ExtResource("label")]
+[node name="Name" parent="Body/Row1" unique_id=138550619 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 27.0
 offset_top = 4.0
 offset_right = 139.0
 offset_bottom = 14.0
 
-[node name="Gage" type="Control" parent="Body/Row1"]
+[node name="Gage" type="Control" parent="Body/Row1" unique_id=1303818812]
+anchors_preset = 0
 offset_left = 27.0
 offset_top = 16.0
 offset_right = 177.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Outline" type="Panel" parent="Body/Row1/Gage"]
+[node name="Outline" type="Panel" parent="Body/Row1/Gage" unique_id=279194915]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
@@ -310,7 +353,8 @@ offset_bottom = 7.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("GageOutline")
 
-[node name="Track" type="ColorRect" parent="Body/Row1/Gage"]
+[node name="Track" type="ColorRect" parent="Body/Row1/Gage" unique_id=324925206]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 125.0
@@ -318,7 +362,8 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="FillTop" type="ColorRect" parent="Body/Row1/Gage"]
+[node name="FillTop" type="ColorRect" parent="Body/Row1/Gage" unique_id=157914101]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 13.0
@@ -326,7 +371,8 @@ offset_bottom = 5.0
 mouse_filter = 2
 color = Color(1, 1, 0.333333, 1)
 
-[node name="FillBottom" type="ColorRect" parent="Body/Row1/Gage"]
+[node name="FillBottom" type="ColorRect" parent="Body/Row1/Gage" unique_id=1380162647]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 5.0
 offset_right = 13.0
@@ -334,77 +380,88 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.992157, 0.772549, 0.0117647, 1)
 
-[node name="ExpLabel" type="TextureRect" parent="Body/Row1/Gage"]
+[node name="ExpLabel" type="TextureRect" parent="Body/Row1/Gage" unique_id=884113747]
+texture_filter = 1
+layout_mode = 0
 offset_right = 16.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ExpLabel")
 
-[node name="Percent" parent="Body/Row1/Gage" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Row1/Gage" unique_id=1859351708 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 80.0
 offset_right = 150.0
 texture = SubResource("Atlas_digits")
 
-[node name="LevelIcon" type="TextureRect" parent="Body/Row1/Gage"]
+[node name="LevelIcon" type="TextureRect" parent="Body/Row1/Gage" unique_id=1138289468]
+texture_filter = 1
+layout_mode = 0
 offset_left = 152.0
 offset_right = 166.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("LevelLabel")
 
-[node name="Level" parent="Body/Row1/Gage" instance=ExtResource("num_default")]
+[node name="Level" parent="Body/Row1/Gage" unique_id=1939016074 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 165.0
 offset_right = 180.0
-texture = SubResource("Atlas_digits")
 alignment = 0
+texture = SubResource("Atlas_digits")
 
-[node name="Row2" type="Control" parent="Body"]
+[node name="Row2" type="Control" parent="Body" unique_id=443872017]
+anchors_preset = 0
 offset_left = 97.0
 offset_top = 83.0
 offset_right = 315.0
 offset_bottom = 107.0
 mouse_filter = 2
 
-[node name="Flash" type="ColorRect" parent="Body/Row2"]
+[node name="Flash" type="ColorRect" parent="Body/Row2" unique_id=725462500]
 visible = false
 material = SubResource("FlashMaterial")
+layout_mode = 0
 offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Box" type="Panel" parent="Body/Row2"]
+[node name="Box" type="Panel" parent="Body/Row2" unique_id=1730127561]
+layout_mode = 0
 offset_right = 24.0
 offset_bottom = 24.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("RowBox")
 
-[node name="Clip" type="Control" parent="Body/Row2"]
+[node name="Clip" type="Control" parent="Body/Row2" unique_id=2043207907]
 clip_contents = true
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Monster" parent="Body/Row2/Clip" instance=ExtResource("monster")]
+[node name="Monster" parent="Body/Row2/Clip" unique_id=1727732071 instance=ExtResource("monster")]
 position = Vector2(12, 31)
 
-[node name="Name" parent="Body/Row2" instance=ExtResource("label")]
+[node name="Name" parent="Body/Row2" unique_id=1824448946 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 27.0
 offset_top = 4.0
 offset_right = 139.0
 offset_bottom = 14.0
 
-[node name="Gage" type="Control" parent="Body/Row2"]
+[node name="Gage" type="Control" parent="Body/Row2" unique_id=1300550021]
+anchors_preset = 0
 offset_left = 27.0
 offset_top = 16.0
 offset_right = 177.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Outline" type="Panel" parent="Body/Row2/Gage"]
+[node name="Outline" type="Panel" parent="Body/Row2/Gage" unique_id=1806358513]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
@@ -412,7 +469,8 @@ offset_bottom = 7.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("GageOutline")
 
-[node name="Track" type="ColorRect" parent="Body/Row2/Gage"]
+[node name="Track" type="ColorRect" parent="Body/Row2/Gage" unique_id=1638423689]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 125.0
@@ -420,7 +478,8 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="FillTop" type="ColorRect" parent="Body/Row2/Gage"]
+[node name="FillTop" type="ColorRect" parent="Body/Row2/Gage" unique_id=2031791009]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 13.0
@@ -428,7 +487,8 @@ offset_bottom = 5.0
 mouse_filter = 2
 color = Color(1, 1, 0.333333, 1)
 
-[node name="FillBottom" type="ColorRect" parent="Body/Row2/Gage"]
+[node name="FillBottom" type="ColorRect" parent="Body/Row2/Gage" unique_id=1935729947]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 5.0
 offset_right = 13.0
@@ -436,77 +496,88 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.992157, 0.772549, 0.0117647, 1)
 
-[node name="ExpLabel" type="TextureRect" parent="Body/Row2/Gage"]
+[node name="ExpLabel" type="TextureRect" parent="Body/Row2/Gage" unique_id=2065090869]
+texture_filter = 1
+layout_mode = 0
 offset_right = 16.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ExpLabel")
 
-[node name="Percent" parent="Body/Row2/Gage" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Row2/Gage" unique_id=905700381 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 80.0
 offset_right = 150.0
 texture = SubResource("Atlas_digits")
 
-[node name="LevelIcon" type="TextureRect" parent="Body/Row2/Gage"]
+[node name="LevelIcon" type="TextureRect" parent="Body/Row2/Gage" unique_id=463747364]
+texture_filter = 1
+layout_mode = 0
 offset_left = 152.0
 offset_right = 166.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("LevelLabel")
 
-[node name="Level" parent="Body/Row2/Gage" instance=ExtResource("num_default")]
+[node name="Level" parent="Body/Row2/Gage" unique_id=560060286 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 165.0
 offset_right = 180.0
-texture = SubResource("Atlas_digits")
 alignment = 0
+texture = SubResource("Atlas_digits")
 
-[node name="Row3" type="Control" parent="Body"]
+[node name="Row3" type="Control" parent="Body" unique_id=1648416231]
+anchors_preset = 0
 offset_left = 97.0
 offset_top = 112.0
 offset_right = 315.0
 offset_bottom = 136.0
 mouse_filter = 2
 
-[node name="Flash" type="ColorRect" parent="Body/Row3"]
+[node name="Flash" type="ColorRect" parent="Body/Row3" unique_id=939650742]
 visible = false
 material = SubResource("FlashMaterial")
+layout_mode = 0
 offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Box" type="Panel" parent="Body/Row3"]
+[node name="Box" type="Panel" parent="Body/Row3" unique_id=1137518664]
+layout_mode = 0
 offset_right = 24.0
 offset_bottom = 24.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("RowBox")
 
-[node name="Clip" type="Control" parent="Body/Row3"]
+[node name="Clip" type="Control" parent="Body/Row3" unique_id=2030903881]
 clip_contents = true
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Monster" parent="Body/Row3/Clip" instance=ExtResource("monster")]
+[node name="Monster" parent="Body/Row3/Clip" unique_id=1148180005 instance=ExtResource("monster")]
 position = Vector2(12, 31)
 
-[node name="Name" parent="Body/Row3" instance=ExtResource("label")]
+[node name="Name" parent="Body/Row3" unique_id=670564377 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 27.0
 offset_top = 4.0
 offset_right = 139.0
 offset_bottom = 14.0
 
-[node name="Gage" type="Control" parent="Body/Row3"]
+[node name="Gage" type="Control" parent="Body/Row3" unique_id=382121759]
+anchors_preset = 0
 offset_left = 27.0
 offset_top = 16.0
 offset_right = 177.0
 offset_bottom = 23.0
 mouse_filter = 2
 
-[node name="Outline" type="Panel" parent="Body/Row3/Gage"]
+[node name="Outline" type="Panel" parent="Body/Row3/Gage" unique_id=1146115145]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
@@ -514,7 +585,8 @@ offset_bottom = 7.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("GageOutline")
 
-[node name="Track" type="ColorRect" parent="Body/Row3/Gage"]
+[node name="Track" type="ColorRect" parent="Body/Row3/Gage" unique_id=20752225]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 125.0
@@ -522,7 +594,8 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="FillTop" type="ColorRect" parent="Body/Row3/Gage"]
+[node name="FillTop" type="ColorRect" parent="Body/Row3/Gage" unique_id=305171484]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 3.0
 offset_right = 13.0
@@ -530,7 +603,8 @@ offset_bottom = 5.0
 mouse_filter = 2
 color = Color(1, 1, 0.333333, 1)
 
-[node name="FillBottom" type="ColorRect" parent="Body/Row3/Gage"]
+[node name="FillBottom" type="ColorRect" parent="Body/Row3/Gage" unique_id=220099036]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 5.0
 offset_right = 13.0
@@ -538,94 +612,109 @@ offset_bottom = 6.0
 mouse_filter = 2
 color = Color(0.992157, 0.772549, 0.0117647, 1)
 
-[node name="ExpLabel" type="TextureRect" parent="Body/Row3/Gage"]
+[node name="ExpLabel" type="TextureRect" parent="Body/Row3/Gage" unique_id=2063284508]
+texture_filter = 1
+layout_mode = 0
 offset_right = 16.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("ExpLabel")
 
-[node name="Percent" parent="Body/Row3/Gage" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Row3/Gage" unique_id=411571462 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 80.0
 offset_right = 150.0
 texture = SubResource("Atlas_digits")
 
-[node name="LevelIcon" type="TextureRect" parent="Body/Row3/Gage"]
+[node name="LevelIcon" type="TextureRect" parent="Body/Row3/Gage" unique_id=1977526503]
+texture_filter = 1
+layout_mode = 0
 offset_left = 152.0
 offset_right = 166.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("LevelLabel")
 
-[node name="Level" parent="Body/Row3/Gage" instance=ExtResource("num_default")]
+[node name="Level" parent="Body/Row3/Gage" unique_id=969627721 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 165.0
 offset_right = 180.0
-texture = SubResource("Atlas_digits")
 alignment = 0
+texture = SubResource("Atlas_digits")
 
-[node name="Item0" type="Control" parent="Body"]
+[node name="Item0" type="Control" parent="Body" unique_id=755512073]
+anchors_preset = 0
 offset_left = 111.0
 offset_top = 164.0
 offset_right = 306.0
 offset_bottom = 174.0
 mouse_filter = 2
 
-[node name="Icon" parent="Body/Item0" instance=ExtResource("item_icon")]
+[node name="Icon" parent="Body/Item0" unique_id=1276788408 instance=ExtResource("item_icon")]
+layout_mode = 1
 
-[node name="Name" parent="Body/Item0" instance=ExtResource("label")]
+[node name="Name" parent="Body/Item0" unique_id=897818798 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 15.0
 offset_top = -5.0
 offset_right = 175.0
 offset_bottom = 5.0
 
-[node name="Item1" type="Control" parent="Body"]
+[node name="Item1" type="Control" parent="Body" unique_id=1296306346]
+anchors_preset = 0
 offset_left = 111.0
 offset_top = 186.0
 offset_right = 306.0
 offset_bottom = 196.0
 mouse_filter = 2
 
-[node name="Icon" parent="Body/Item1" instance=ExtResource("item_icon")]
+[node name="Icon" parent="Body/Item1" unique_id=530502986 instance=ExtResource("item_icon")]
+layout_mode = 1
 
-[node name="Name" parent="Body/Item1" instance=ExtResource("label")]
+[node name="Name" parent="Body/Item1" unique_id=2093205953 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 15.0
 offset_top = -5.0
 offset_right = 175.0
 offset_bottom = 5.0
 
-[node name="Item2" type="Control" parent="Body"]
+[node name="Item2" type="Control" parent="Body" unique_id=1243814021]
+anchors_preset = 0
 offset_left = 111.0
 offset_top = 208.0
 offset_right = 306.0
 offset_bottom = 218.0
 mouse_filter = 2
 
-[node name="Icon" parent="Body/Item2" instance=ExtResource("item_icon")]
+[node name="Icon" parent="Body/Item2" unique_id=2132018867 instance=ExtResource("item_icon")]
+layout_mode = 1
 
-[node name="Name" parent="Body/Item2" instance=ExtResource("label")]
+[node name="Name" parent="Body/Item2" unique_id=760195664 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 15.0
 offset_top = -5.0
 offset_right = 175.0
 offset_bottom = 5.0
 
-[node name="Scrollbar" parent="Body" instance=ExtResource("scroll")]
+[node name="Scrollbar" parent="Body" unique_id=999329004 instance=ExtResource("scroll")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 286.0
 offset_top = 160.0
 offset_right = 299.0
 offset_bottom = 212.0
 
-[node name="Confirm" type="Button" parent="Body"]
+[node name="Confirm" type="Button" parent="Body" unique_id=2002073494]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 90.0
 offset_top = 225.0
 offset_right = 132.0
 offset_bottom = 237.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
 [connection signal="transition_finished" from="Window" to="." method="_transition_finished"]

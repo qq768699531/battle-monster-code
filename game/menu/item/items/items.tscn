@@ -1,249 +1,325 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+
 [ext_resource type="Script" path="res://game/menu/item/items/items.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_actions/item_actions.tscn" id="actions"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
+[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
+[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+
+[sub_resource type="AtlasTexture" id="Atlas_bullet"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(1266, 53, 12, 7)
+
+[sub_resource type="AtlasTexture" id="Bullet"]
+atlas = SubResource("Atlas_bullet")
+region = Rect2(6, 0, 6, 7)
+
+[sub_resource type="ShaderMaterial" id="NumberPalette"]
+shader = ExtResource("key")
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
-[sub_resource type="AtlasTexture" id="Atlas_bullet"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(1266, 53, 12, 7)
-[sub_resource type="AtlasTexture" id="Bullet"]
-atlas = SubResource("Atlas_bullet")
-region = Rect2(6, 0, 6, 7)
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-[sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("key")
 
-[node name="items" type="Control"]
+[node name="items" type="Control" unique_id=673053379]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("1")
 
-[node name="GridFrameOne" type="Control" parent="."]
+[node name="GridFrameOne" type="Control" parent="." unique_id=1282998842]
 show_behind_parent = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 129.0
 mouse_filter = 2
-[node name="InsetPixelBorder" parent="GridFrameOne" instance=ExtResource("pixel_border_component")]
+
+[node name="InsetPixelBorder" parent="GridFrameOne" unique_id=616538765 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="GridFrameTwo" type="Control" parent="."]
+[node name="GridFrameTwo" type="Control" parent="." unique_id=1977912007]
 show_behind_parent = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 161.0
 mouse_filter = 2
-[node name="InsetPixelBorder" parent="GridFrameTwo" instance=ExtResource("pixel_border_component")]
+
+[node name="InsetPixelBorder" parent="GridFrameTwo" unique_id=464063032 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="GridMaskOne" type="ColorRect" parent="."]
+[node name="GridMaskOne" type="ColorRect" parent="." unique_id=1909383374]
 show_behind_parent = true
+layout_mode = 0
 offset_left = 95.0
 offset_top = 117.0
 offset_right = 305.0
 offset_bottom = 128.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="GridMaskTwo" type="ColorRect" parent="."]
+
+[node name="GridMaskTwo" type="ColorRect" parent="." unique_id=152830227]
 show_behind_parent = true
+layout_mode = 0
 offset_left = 95.0
 offset_top = 149.0
 offset_right = 305.0
 offset_bottom = 160.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="DetailFrame" parent="." instance=ExtResource("description")]
+
+[node name="DetailFrame" parent="." unique_id=398352886 instance=ExtResource("description")]
 show_behind_parent = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 163.0
 offset_right = 306.0
 offset_bottom = 222.0
 
-[node name="BookDetailFrame" type="Control" parent="."]
+[node name="BookDetailFrame" type="Control" parent="." unique_id=627464788]
+clip_contents = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 131.0
 offset_right = 306.0
 offset_bottom = 222.0
 mouse_filter = 2
-clip_contents = true
-[node name="InsetPixelBorder" parent="BookDetailFrame" instance=ExtResource("pixel_border_component")]
+
+[node name="InsetPixelBorder" parent="BookDetailFrame" unique_id=81684438 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-[node name="HeaderClip" type="Control" parent="BookDetailFrame"]
+
+[node name="HeaderClip" type="Control" parent="BookDetailFrame" unique_id=730155701]
+clip_contents = true
+anchors_preset = 0
+anchor_right = 1.0
 offset_left = 2.0
 offset_top = 5.0
-anchor_right = 1.0
 offset_right = -2.0
 offset_bottom = 39.0
 mouse_filter = 2
-clip_contents = true
-[node name="Content" type="HBoxContainer" parent="BookDetailFrame/HeaderClip"]
+
+[node name="Content" type="HBoxContainer" parent="BookDetailFrame/HeaderClip" unique_id=1717913441]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_constants/separation = 3
-[node name="SelectedItem" parent="BookDetailFrame/HeaderClip/Content" instance=ExtResource("label")]
+
+[node name="SelectedItem" parent="BookDetailFrame/HeaderClip/Content" unique_id=1077652487 instance=ExtResource("label")]
 custom_minimum_size = Vector2(0, 10)
-size_flags_vertical = 0
 clip_contents = true
-offset_right = 0.0
+layout_mode = 2
+size_flags_vertical = 0
 color = Color(1, 1, 0.666667, 1)
-[node name="Result" type="Control" parent="BookDetailFrame/HeaderClip/Content"]
+
+[node name="Result" type="Control" parent="BookDetailFrame/HeaderClip/Content" unique_id=635923158]
 custom_minimum_size = Vector2(17, 0)
+layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-[node name="Bullet" type="TextureRect" parent="BookDetailFrame/HeaderClip/Content/Result"]
+
+[node name="Bullet" type="TextureRect" parent="BookDetailFrame/HeaderClip/Content/Result" unique_id=1087985965]
+texture_filter = 1
+layout_mode = 0
 offset_top = 2.0
 offset_right = 6.0
 offset_bottom = 9.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Bullet")
-[node name="Lines" type="VBoxContainer" parent="BookDetailFrame/HeaderClip/Content/Result"]
+
+[node name="Lines" type="VBoxContainer" parent="BookDetailFrame/HeaderClip/Content/Result" unique_id=997974483]
+layout_mode = 0
 anchor_right = 1.0
 offset_left = 7.0
 offset_bottom = 34.0
 mouse_filter = 2
 theme_override_constants/separation = 2
-[node name="Line0" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" instance=ExtResource("label")]
+
+[node name="Line0" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" unique_id=208398875 instance=ExtResource("label")]
 custom_minimum_size = Vector2(0, 10)
-[node name="Line1" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" instance=ExtResource("label")]
+layout_mode = 2
+
+[node name="Line1" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" unique_id=338062711 instance=ExtResource("label")]
 custom_minimum_size = Vector2(0, 10)
-[node name="Line2" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" instance=ExtResource("label")]
+layout_mode = 2
+
+[node name="Line2" parent="BookDetailFrame/HeaderClip/Content/Result/Lines" unique_id=889304861 instance=ExtResource("label")]
 custom_minimum_size = Vector2(0, 10)
-[node name="Recipe0" type="Control" parent="BookDetailFrame"]
+layout_mode = 2
+
+[node name="Recipe0" type="Control" parent="BookDetailFrame" unique_id=1757945001]
+anchors_preset = 0
 offset_top = 32.0
 offset_right = 208.0
 offset_bottom = 62.0
 mouse_filter = 2
-[node name="Unknown" parent="BookDetailFrame" instance=ExtResource("label")]
+
+[node name="Icon" type="TextureRect" parent="BookDetailFrame/Recipe0" unique_id=147334048]
+texture_filter = 1
+layout_mode = 0
+offset_left = 11.0
+offset_top = 7.0
+offset_right = 27.0
+offset_bottom = 23.0
+mouse_filter = 2
+
+[node name="Name" parent="BookDetailFrame/Recipe0" unique_id=840486808 instance=ExtResource("label")]
+clip_contents = true
+layout_mode = 0
+offset_left = 38.0
+offset_top = 10.0
+offset_right = 130.0
+offset_bottom = 20.0
+
+[node name="Count" parent="BookDetailFrame/Recipe0" unique_id=1450019721 instance=ExtResource("num_top")]
+material = SubResource("NumberPalette")
+use_parent_material = false
+layout_mode = 0
+offset_left = 62.0
+offset_top = 12.0
+offset_right = 133.0
+offset_bottom = 19.0
+texture = SubResource("Atlas_digits")
+
+[node name="Unknown" parent="BookDetailFrame" unique_id=193617073 instance=ExtResource("label")]
 visible = false
+layout_mode = 0
 offset_left = 13.0
 offset_top = 30.0
 offset_right = 208.0
 offset_bottom = 40.0
 text = "--"
-[node name="Icon" type="TextureRect" parent="BookDetailFrame/Recipe0"]
-offset_left = 11.0
-offset_top = 7.0
-offset_right = 27.0
-offset_bottom = 23.0
-mouse_filter = 2
-texture_filter = 1
-[node name="Name" parent="BookDetailFrame/Recipe0" instance=ExtResource("label")]
-clip_contents = true
-offset_left = 38.0
-offset_top = 10.0
-offset_right = 130.0
-offset_bottom = 20.0
-[node name="Count" parent="BookDetailFrame/Recipe0" instance=ExtResource("num_top")]
-material = SubResource("NumberPalette")
-use_parent_material = false
-offset_left = 62.0
-offset_top = 12.0
-offset_right = 133.0
-offset_bottom = 19.0
-texture = SubResource("Atlas_digits")
-[node name="Recipe1" type="Control" parent="BookDetailFrame"]
+
+[node name="Recipe1" type="Control" parent="BookDetailFrame" unique_id=609720830]
+anchors_preset = 0
 offset_top = 54.0
 offset_right = 208.0
 offset_bottom = 84.0
 mouse_filter = 2
-[node name="Icon" type="TextureRect" parent="BookDetailFrame/Recipe1"]
+
+[node name="Icon" type="TextureRect" parent="BookDetailFrame/Recipe1" unique_id=643881651]
+texture_filter = 1
+layout_mode = 0
 offset_left = 11.0
 offset_top = 7.0
 offset_right = 27.0
 offset_bottom = 23.0
 mouse_filter = 2
-texture_filter = 1
-[node name="Name" parent="BookDetailFrame/Recipe1" instance=ExtResource("label")]
+
+[node name="Name" parent="BookDetailFrame/Recipe1" unique_id=1032753063 instance=ExtResource("label")]
 clip_contents = true
+layout_mode = 0
 offset_left = 38.0
 offset_top = 10.0
 offset_right = 130.0
 offset_bottom = 20.0
-[node name="Count" parent="BookDetailFrame/Recipe1" instance=ExtResource("num_top")]
+
+[node name="Count" parent="BookDetailFrame/Recipe1" unique_id=1993889785 instance=ExtResource("num_top")]
 material = SubResource("NumberPalette")
 use_parent_material = false
+layout_mode = 0
 offset_left = 62.0
 offset_top = 12.0
 offset_right = 133.0
 offset_bottom = 19.0
 texture = SubResource("Atlas_digits")
-[node name="Cost" parent="BookDetailFrame" instance=ExtResource("money")]
-length = 48.0
-height = 9.0
+
+[node name="Cost" parent="BookDetailFrame" unique_id=746498569 instance=ExtResource("money")]
+layout_mode = 0
 offset_left = 161.0
 offset_top = 79.0
 offset_right = 209.0
 offset_bottom = 88.0
-[node name="CountOne" parent="." instance=ExtResource("num_default")]
+length = 48.0
+height = 9.0
+
+[node name="CountOne" parent="." unique_id=1161601625 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 23.0
 offset_top = 119.0
 offset_right = 123.0
 offset_bottom = 126.0
 mouse_filter = 2
-[node name="CountTwo" parent="." instance=ExtResource("num_default")]
+
+[node name="CountTwo" parent="." unique_id=838645037 instance=ExtResource("num_default")]
+layout_mode = 0
 offset_left = 23.0
 offset_top = 151.0
 offset_right = 123.0
 offset_bottom = 158.0
 mouse_filter = 2
-[node name="MoneyOne" parent="." instance=ExtResource("money")]
+
+[node name="MoneyOne" parent="." unique_id=1856442042 instance=ExtResource("money")]
+layout_mode = 0
 offset_left = 211.0
 offset_top = 119.0
 offset_right = 303.0
 offset_bottom = 126.0
-[node name="MoneyTwo" parent="." instance=ExtResource("money")]
+
+[node name="MoneyTwo" parent="." unique_id=15748044 instance=ExtResource("money")]
+layout_mode = 0
 offset_left = 211.0
 offset_top = 151.0
 offset_right = 303.0
 offset_bottom = 158.0
-[node name="Categories" type="HBoxContainer" parent="."]
+
+[node name="Categories" type="HBoxContainer" parent="." unique_id=1144395334]
+layout_mode = 0
 offset_left = 94.0
 offset_top = 50.0
 offset_right = 302.0
 offset_bottom = 80.0
 mouse_filter = 2
 theme_override_constants/separation = 2
-[node name="Category0" parent="Categories" instance=ExtResource("3")]
-[node name="Category1" parent="Categories" instance=ExtResource("3")]
-[node name="Category2" parent="Categories" instance=ExtResource("3")]
-[node name="Category3" parent="Categories" instance=ExtResource("3")]
-[node name="Category4" parent="Categories" instance=ExtResource("3")]
-[node name="Category5" parent="Categories" instance=ExtResource("3")]
 
-[node name="Grid" parent="." instance=ExtResource("grid")]
+[node name="Category0" parent="Categories" unique_id=1576417340 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Category1" parent="Categories" unique_id=654486022 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Category2" parent="Categories" unique_id=2106526831 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Category3" parent="Categories" unique_id=245635778 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Category4" parent="Categories" unique_id=1257342591 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Category5" parent="Categories" unique_id=960602213 instance=ExtResource("3")]
+layout_mode = 2
+
+[node name="Grid" parent="." unique_id=426396723 instance=ExtResource("grid")]
+layout_mode = 0
 offset_left = 98.0
 offset_top = 85.0
 offset_right = 303.0
 offset_bottom = 118.0
-columns = 6
-rows = 1
 cell_scene = ExtResource("2")
 
-[node name="ActionAnchor" type="Control" parent="."]
+[node name="ActionAnchor" type="Control" parent="." unique_id=1958832350]
 z_index = 1
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="Actions" parent="ActionAnchor" instance=ExtResource("actions")]
+[node name="Actions" parent="ActionAnchor" unique_id=688015847 instance=ExtResource("actions")]
+layout_mode = 0

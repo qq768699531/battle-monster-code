@@ -1,18 +1,20 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
+[ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
 [ext_resource type="Script" path="res://game/menu/item/item_cell/item_cell.gd" id="script"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
 
 [sub_resource type="AtlasTexture" id="PartyMarker"]
 atlas = ExtResource("part_mix_marker")
 region = Rect2(0, 0, 9, 9)
+
 [sub_resource type="AtlasTexture" id="EquipmentMarker"]
 atlas = ExtResource("part_mix_marker")
 region = Rect2(9, 0, 9, 9)
-[sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="PartyBall" type="Button"]
+[node name="PartyBall" type="Button" unique_id=2058702404]
 custom_minimum_size = Vector2(30, 30)
 offset_right = 30.0
 offset_bottom = 30.0
@@ -26,4 +28,5 @@ script = ExtResource("script")
 marker_texture = SubResource("PartyMarker")
 equipment_marker_texture = SubResource("EquipmentMarker")
 
-[node name="Content" parent="." instance=ExtResource("content")]
+[node name="Content" parent="." unique_id=400542072 instance=ExtResource("content")]
+layout_mode = 0

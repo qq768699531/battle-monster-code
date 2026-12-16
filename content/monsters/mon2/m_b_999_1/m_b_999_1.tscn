@@ -1,50 +1,20 @@
 [gd_scene format=3]
+
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
 [ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
 [ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
 [ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_999_1/m_b_999_1.webp" id="Sheet_mon2_m_b_999_1"]
 
-
-[sub_resource type="AtlasTexture" id="Atlas_Texture0"]
-atlas = ExtResource("Sheet_hero_c_b_shadow")
-region = Rect2(72, 0, 32, 16)
-[sub_resource type="AtlasTexture" id="Atlas_Texture1"]
-atlas = ExtResource("Sheet_mon2_m_b_999_1")
-region = Rect2(0, 0, 25, 33)
-[sub_resource type="ShaderMaterial" id="Blend4"]
-shader = ExtResource("NativeBlendMul")
-shader_parameter/native_mode = 20
-
-[sub_resource type="ShaderMaterial" id="Blend200"]
-shader = ExtResource("NativeBlendMix")
-shader_parameter/native_mode = 14
-shader_parameter/native_alpha = 3
-
-[sub_resource type="ShaderMaterial" id="Blend168"]
-shader = ExtResource("NativeBlendMix")
-shader_parameter/native_mode = 14
-shader_parameter/native_alpha = 5
-
-[sub_resource type="ShaderMaterial" id="Blend104"]
-shader = ExtResource("NativeBlendMix")
-shader_parameter/native_mode = 14
-shader_parameter/native_alpha = 9
-
-[sub_resource type="ShaderMaterial" id="Blend40"]
-shader = ExtResource("NativeBlendMix")
-shader_parameter/native_mode = 14
-shader_parameter/native_alpha = 13
-
 [sub_resource type="Animation" id="RESET"]
 resource_name = "RESET"
 length = 0.05
 step = 0.05
-loop_mode = 0
-metadata/frame_count = 1
-metadata/bounds = Rect2(0, 0, 0, 0)
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:metadata/frame_motion")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -52,8 +22,11 @@ tracks/0/keys = {
 "values": [Vector2(0, 0)]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Layer000:texture")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -61,8 +34,11 @@ tracks/1/keys = {
 "values": [null]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Layer000:transform")
 tracks/2/interp = 0
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -70,8 +46,11 @@ tracks/2/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Layer000:visible")
 tracks/3/interp = 0
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -79,8 +58,11 @@ tracks/3/keys = {
 "values": [false]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("Layer000:material")
 tracks/4/interp = 0
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -88,8 +70,11 @@ tracks/4/keys = {
 "values": [null]
 }
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath("Layer001:texture")
 tracks/5/interp = 0
+tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -97,8 +82,11 @@ tracks/5/keys = {
 "values": [null]
 }
 tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
 tracks/6/path = NodePath("Layer001:transform")
 tracks/6/interp = 0
+tracks/6/loop_wrap = true
 tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -106,8 +94,11 @@ tracks/6/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0)]
 }
 tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
 tracks/7/path = NodePath("Layer001:visible")
 tracks/7/interp = 0
+tracks/7/loop_wrap = true
 tracks/7/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -115,24 +106,89 @@ tracks/7/keys = {
 "values": [false]
 }
 tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
 tracks/8/path = NodePath("Layer001:material")
 tracks/8/interp = 0
+tracks/8/loop_wrap = true
 tracks/8/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [null]
 }
+metadata/frame_count = 1
+metadata/bounds = Rect2(0, 0, 0, 0)
+
+[sub_resource type="AtlasTexture" id="Atlas_Texture0"]
+atlas = ExtResource("Sheet_hero_c_b_shadow")
+region = Rect2(72, 0, 32, 16)
+
+[sub_resource type="ShaderMaterial" id="Blend4"]
+shader = ExtResource("NativeBlendMul")
+shader_parameter/native_mode = 20
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="AtlasTexture" id="Atlas_Texture1"]
+atlas = ExtResource("Sheet_mon2_m_b_999_1")
+region = Rect2(0, 0, 25, 33)
+
+[sub_resource type="ShaderMaterial" id="Blend200"]
+shader = ExtResource("NativeBlendMix")
+shader_parameter/native_mode = 14
+shader_parameter/native_alpha = 3
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="Blend168"]
+shader = ExtResource("NativeBlendMix")
+shader_parameter/native_mode = 14
+shader_parameter/native_alpha = 5
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="Blend104"]
+shader = ExtResource("NativeBlendMix")
+shader_parameter/native_mode = 14
+shader_parameter/native_alpha = 9
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="Blend40"]
+shader = ExtResource("NativeBlendMix")
+shader_parameter/native_mode = 14
+shader_parameter/native_alpha = 13
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = false
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
 [sub_resource type="Animation" id="action_000_idle"]
 resource_name = "action_000_idle"
 length = 0.4
-step = 0.05
 loop_mode = 1
-metadata/frame_count = 8
-metadata/bounds = Rect2(-16, -32, 32, 40)
+step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:metadata/frame_motion")
 tracks/0/interp = 0
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
@@ -140,8 +196,11 @@ tracks/0/keys = {
 "values": [Vector2(0, 0)]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Layer000:texture")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -149,8 +208,11 @@ tracks/1/keys = {
 "values": [null, SubResource("Atlas_Texture0")]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath("Layer000:transform")
 tracks/2/interp = 0
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -158,8 +220,11 @@ tracks/2/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, -16, -8)]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath("Layer000:visible")
 tracks/3/interp = 0
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -167,8 +232,11 @@ tracks/3/keys = {
 "values": [false, true]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath("Layer000:material")
 tracks/4/interp = 0
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -176,8 +244,11 @@ tracks/4/keys = {
 "values": [null, SubResource("Blend4")]
 }
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath("Layer001:texture")
 tracks/5/interp = 0
+tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -185,8 +256,11 @@ tracks/5/keys = {
 "values": [null, SubResource("Atlas_Texture1")]
 }
 tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
 tracks/6/path = NodePath("Layer001:transform")
 tracks/6/interp = 0
+tracks/6/loop_wrap = true
 tracks/6/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -194,8 +268,11 @@ tracks/6/keys = {
 "values": [Transform2D(1, 0, 0, 1, 0, 0), Transform2D(1, 0, 0, 1, -13, -32)]
 }
 tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
 tracks/7/path = NodePath("Layer001:visible")
 tracks/7/interp = 0
+tracks/7/loop_wrap = true
 tracks/7/keys = {
 "times": PackedFloat32Array(0, 0.15),
 "transitions": PackedFloat32Array(1, 1),
@@ -203,38 +280,38 @@ tracks/7/keys = {
 "values": [false, true]
 }
 tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
 tracks/8/path = NodePath("Layer001:material")
 tracks/8/interp = 0
+tracks/8/loop_wrap = true
 tracks/8/keys = {
 "times": PackedFloat32Array(0, 0.15, 0.2, 0.25, 0.3, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
 "update": 1,
 "values": [null, SubResource("Blend200"), SubResource("Blend168"), SubResource("Blend104"), SubResource("Blend40"), null]
 }
+metadata/frame_count = 8
+metadata/bounds = Rect2(-16, -32, 32, 40)
+
 [sub_resource type="AnimationLibrary" id="Library"]
 _data = {
 &"RESET": SubResource("RESET"),
-&"action_000_idle": SubResource("action_000_idle"),
+&"action_000_idle": SubResource("action_000_idle")
 }
 
-[node name="m_b_999_1" type="Node2D"]
+[node name="m_b_999_1" type="Node2D" unique_id=854594413]
 texture_filter = 1
 metadata/frame_motion = Vector2(0, 0)
 
-[node name="Layer000" type="Sprite2D" parent="."]
-centered = false
-texture = null
-transform = Transform2D(1, 0, 0, 1, 0, 0)
+[node name="Layer000" type="Sprite2D" parent="." unique_id=300552575]
 visible = false
-material = null
-
-[node name="Layer001" type="Sprite2D" parent="."]
 centered = false
-texture = null
-transform = Transform2D(1, 0, 0, 1, 0, 0)
-visible = false
-material = null
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-autoplay = "action_000_idle"
-libraries = { &"": SubResource("Library") }
+[node name="Layer001" type="Sprite2D" parent="." unique_id=726003666]
+visible = false
+centered = false
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=2104782218]
+libraries/ = SubResource("Library")
+autoplay = &"action_000_idle"

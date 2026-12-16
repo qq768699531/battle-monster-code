@@ -1,22 +1,22 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/message_stack/message_stack.gd" id="stack"]
 
-[node name="MessageStack" type="CanvasLayer"]
+[node name="MessageStack" type="CanvasLayer" unique_id=1248833524]
 layer = 101
 script = ExtResource("stack")
 message_position = Vector2(90, 220)
 
-[node name="Clip" type="Control" parent="."]
-layout_mode = 1
+[node name="Clip" type="Control" parent="." unique_id=1472993245]
+clip_contents = true
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-clip_contents = true
 
-[node name="Entries" type="Control" parent="Clip"]
-layout_mode = 0
+[node name="Entries" type="Control" parent="Clip" unique_id=686820400]
+anchors_preset = 0
 mouse_filter = 2

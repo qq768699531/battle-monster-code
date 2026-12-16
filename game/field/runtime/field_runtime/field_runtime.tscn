@@ -1,39 +1,29 @@
-[gd_scene load_steps=29 format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/field/map/map_renderer.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/field_actors/field_actors.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/field/dialogue/chat_view/chat_view.tscn" id="4"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="4_18lnv"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="5"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="6"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="5_cyfnn"]
+[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="6_0nk71"]
 [ext_resource type="PackedScene" path="res://game/field/map/map_name_view/map_name_view.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/field/map/map_effect.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://game/field/monsters/hero_summary/hero_summary.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
 [ext_resource type="PackedScene" path="res://game/field/map/minimap/minimap.tscn" id="9"]
 [ext_resource type="Shader" path="res://game/field/runtime/field_runtime/map_filter.gdshader" id="10"]
 [ext_resource type="PackedScene" path="res://game/field/dialogue/narration_view/narration_view.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://game/field/monsters/mastery_view/mastery_view.tscn" id="12"]
-[ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="book_monster"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="13"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="exp_icon"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/story_performance_host/story_performance_host.tscn" id="story_performance"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/story_choice/story_choice.tscn" id="story_choice"]
+[ext_resource type="PackedScene" path="res://game/field/map/map_effect.tscn" id="14"]
+[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
+[ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="book_monster"]
 [ext_resource type="PackedScene" path="res://game/field/actors/actor/actor.tscn" id="camera_motion"]
-
-[sub_resource type="AtlasTexture" id="Atlas_exp_digits"]
-atlas = ExtResource("Sheet_common_ui_number")
-region = Rect2(0, 0, 87, 28)
-[sub_resource type="ViewportTexture" id="ViewportTexture_world"]
-viewport_path = NodePath("WorldViewport")
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_tint"]
-resource_local_to_scene = true
-shader = ExtResource("10")
-shader_parameter/mode = 0
-shader_parameter/heat_phase = 0.0
-shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
+[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="exp_icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/story_choice/story_choice.tscn" id="story_choice"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/story_performance_host/story_performance_host.tscn" id="story_performance"]
 
 [sub_resource type="Animation" id="Animation_heat_haze"]
 resource_name = "heat_haze"
@@ -57,46 +47,94 @@ _data = {
 &"heat_haze": SubResource("Animation_heat_haze")
 }
 
-[sub_resource type="World2D" id="StoryCameraWorld"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_oeorm"]
 resource_local_to_scene = true
+shader = ExtResource("4_18lnv")
+shader_parameter/native_mode = 0
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = true
+shader_parameter/tint = Vector4(1, 1, 1, 1)
 
-[node name="FieldRuntime" type="Node2D"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_l3qs7"]
+resource_local_to_scene = true
+shader = ExtResource("5_cyfnn")
+shader_parameter/native_mode = 20
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = true
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ykb2r"]
+resource_local_to_scene = true
+shader = ExtResource("6_0nk71")
+shader_parameter/native_mode = 22
+shader_parameter/native_alpha = 16
+shader_parameter/native_brightness = 0
+shader_parameter/native_gray_channels = Vector3(1, 1, 1)
+shader_parameter/grayscale = false
+shader_parameter/fill = true
+shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tint"]
+resource_local_to_scene = true
+shader = ExtResource("10")
+shader_parameter/mode = 0
+shader_parameter/heat_haze = false
+shader_parameter/heat_phase = 0.0
+shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
+
+[sub_resource type="ViewportTexture" id="ViewportTexture_world"]
+viewport_path = NodePath("WorldViewport")
+
+[sub_resource type="AtlasTexture" id="Atlas_exp_digits"]
+atlas = ExtResource("Sheet_common_ui_number")
+region = Rect2(0, 0, 87, 28)
+
+[node name="FieldRuntime" type="Node2D" unique_id=375760205]
 script = ExtResource("1")
 
-[node name="HeatHazeAnimation" type="AnimationPlayer" parent="."]
+[node name="HeatHazeAnimation" type="AnimationPlayer" parent="." unique_id=654910773]
 libraries/ = SubResource("AnimationLibrary_heat_haze")
 
-[node name="WorldViewport" type="SubViewport" parent="."]
+[node name="WorldViewport" type="SubViewport" parent="." unique_id=869649648]
 disable_3d = true
+size = Vector2i(400, 240)
 render_target_update_mode = 4
-size = Vector2i(400, 240)
 
-[node name="StoryCameraViewport" type="SubViewport" parent="."]
+[node name="World" type="Node2D" parent="WorldViewport" unique_id=941086472]
+
+[node name="MapView" parent="WorldViewport/World" unique_id=1080570969 instance=ExtResource("2")]
+
+[node name="MapEffect" parent="WorldViewport/World" unique_id=1105971527 instance=ExtResource("14")]
+blend_materials = {
+0: SubResource("ShaderMaterial_oeorm"),
+20: SubResource("ShaderMaterial_l3qs7"),
+22: SubResource("ShaderMaterial_ykb2r")
+}
+
+[node name="Actors" parent="WorldViewport/World" unique_id=2076082844 instance=ExtResource("3")]
+
+[node name="StoryPerformanceHost" parent="WorldViewport/World" unique_id=316034667 instance=ExtResource("story_performance")]
+
+[node name="StoryCameraViewport" type="SubViewport" parent="." unique_id=181949567]
 disable_3d = true
-render_target_update_mode = 0
 size = Vector2i(400, 240)
-world_2d = SubResource("StoryCameraWorld")
+render_target_update_mode = 0
 
-[node name="StoryCamera" type="Camera2D" parent="StoryCameraViewport"]
+[node name="StoryCamera" type="Camera2D" parent="StoryCameraViewport" unique_id=1788300081]
 process_priority = -1
 enabled = false
-process_callback = 1
 position_smoothing_enabled = true
 position_smoothing_speed = 7.0
 
-[node name="PanMotion" parent="StoryCameraViewport" instance=ExtResource("camera_motion")]
+[node name="PanMotion" parent="StoryCameraViewport" unique_id=297176653 instance=ExtResource("camera_motion")]
 
-[node name="World" type="Node2D" parent="WorldViewport"]
-
-[node name="MapView" parent="WorldViewport/World" instance=ExtResource("2")]
-
-[node name="MapEffect" parent="WorldViewport/World" instance=ExtResource("14")]
-
-[node name="Actors" parent="WorldViewport/World" instance=ExtResource("3")]
-
-[node name="StoryPerformanceHost" parent="WorldViewport/World" instance=ExtResource("story_performance")]
-
-[node name="WorldView" type="TextureRect" parent="."]
+[node name="WorldView" type="TextureRect" parent="." unique_id=1778882999]
 texture_filter = 1
 material = SubResource("ShaderMaterial_tint")
 offset_right = 400.0
@@ -104,64 +142,68 @@ offset_bottom = 240.0
 mouse_filter = 2
 texture = SubResource("ViewportTexture_world")
 
-[node name="HeroSummary" parent="." instance=ExtResource("8")]
+[node name="HeroSummary" parent="." unique_id=1861391154 instance=ExtResource("8")]
 z_index = 98
 
-[node name="BagFullHud" type="Node2D" parent="."]
+[node name="BagFullHud" type="Node2D" parent="." unique_id=600422909]
 visible = false
 z_index = 99
 
-[node name="BagFullIndicator" parent="BagFullHud" instance=ExtResource("bag_full_indicator")]
+[node name="BagFullIndicator" parent="BagFullHud" unique_id=368157525 instance=ExtResource("bag_full_indicator")]
 position = Vector2(55, 39)
 
-[node name="ExpBonus" type="Control" parent="."]
+[node name="ExpBonus" type="Control" parent="." unique_id=1090338846]
 visible = false
 z_index = 98
-mouse_filter = 2
 texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
 
-[node name="Icon" parent="ExpBonus" instance=ExtResource("exp_icon")]
+[node name="Icon" parent="ExpBonus" unique_id=1456138464 instance=ExtResource("exp_icon")]
+layout_mode = 1
 offset_left = 60.0
 offset_top = 9.0
 offset_right = 90.0
 offset_bottom = 39.0
 
-[node name="Minutes" parent="ExpBonus" instance=ExtResource("num_top")]
+[node name="Minutes" parent="ExpBonus" unique_id=221257992 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 65.0
 offset_top = 33.0
 offset_right = 86.0
 offset_bottom = 40.0
-texture = SubResource("Atlas_exp_digits")
 alignment = 1
+texture = SubResource("Atlas_exp_digits")
 
-[node name="Minimap" parent="." instance=ExtResource("9")]
+[node name="Minimap" parent="." unique_id=1676340451 instance=ExtResource("9")]
 z_index = 98
 
-[node name="MapNameView" parent="." instance=ExtResource("7")]
+[node name="MapNameView" parent="." unique_id=897848648 instance=ExtResource("7")]
 z_index = 99
 
-[node name="WarpBlockedBar" parent="." instance=ExtResource("7")]
+[node name="WarpBlockedBar" parent="." unique_id=1187016669 instance=ExtResource("7")]
 z_index = 99
 bar_index = 0
 
-[node name="ChatView" parent="." instance=ExtResource("4")]
+[node name="ChatView" parent="." unique_id=2085323181 instance=ExtResource("4")]
 z_index = 200
 
-[node name="Fade" type="ColorRect" parent="."]
+[node name="Fade" type="ColorRect" parent="." unique_id=916137383]
 visible = false
 z_index = 100
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Cover" type="ColorRect" parent="."]
+[node name="Cover" type="ColorRect" parent="." unique_id=1366013768]
 visible = false
 z_index = 101
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="DialogueBackdrop" type="ColorRect" parent="."]
+[node name="DialogueBackdrop" type="ColorRect" parent="." unique_id=724265402]
 visible = false
 z_index = 102
 offset_right = 400.0
@@ -169,23 +211,28 @@ offset_bottom = 240.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Narration" parent="." instance=ExtResource("11")]
+[node name="Narration" parent="." unique_id=442900218 instance=ExtResource("11")]
 z_index = 201
 
-[node name="Mastery" parent="." instance=ExtResource("12")]
+[node name="Mastery" parent="." unique_id=2103045033 instance=ExtResource("12")]
 z_index = 201
 
-[node name="Starter" parent="." instance=ExtResource("book_monster")]
+[node name="Starter" parent="." unique_id=801878321 instance=ExtResource("book_monster")]
 z_index = 201
+layout_mode = 3
+anchors_preset = 0
 
-[node name="StoryChoice" parent="." instance=ExtResource("story_choice")]
+[node name="StoryChoice" parent="." unique_id=2118934764 instance=ExtResource("story_choice")]
 z_index = 201
+layout_mode = 3
+anchors_preset = 0
 
-[node name="Save" parent="." instance=ExtResource("13")]
+[node name="Save" parent="." unique_id=1405953680 instance=ExtResource("13")]
 z_index = 202
+layout_mode = 3
 
-[node name="Windows" type="Node2D" parent="."]
+[node name="Windows" type="Node2D" parent="." unique_id=842149351]
 
-[node name="TouchView" parent="." instance=ExtResource("5")]
+[node name="TouchView" parent="." unique_id=1472658966 instance=ExtResource("5")]
 
 [connection signal="motion_arrived" from="StoryCameraViewport/PanMotion" to="." method="_on_story_camera_pan_arrived"]

@@ -8,7 +8,7 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_3s1es"]
 resource_local_to_scene = true
 shader = ExtResource("bright")
-shader_parameter/brightness = null
+shader_parameter/brightness = 0
 shader_parameter/focused = false
 
 [sub_resource type="Animation" id="Animation_5syhl"]
@@ -61,4 +61,3 @@ stretch_mode = 2
 [node name="Breath" type="AnimationPlayer" parent="Icon" unique_id=293803856]
 libraries/ = SubResource("AnimationLibrary_d88na")
 autoplay = &"breath"
-

@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
@@ -6,7 +6,7 @@
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="BookCell" type="Button"]
+[node name="BookCell" type="Button" unique_id=690797060]
 custom_minimum_size = Vector2(30, 30)
 offset_right = 30.0
 offset_bottom = 30.0
@@ -18,16 +18,17 @@ theme_override_styles/disabled = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 script = ExtResource("script")
 
-[node name="Content" parent="." instance=ExtResource("content")]
+[node name="Content" parent="." unique_id=53334172 instance=ExtResource("content")]
+anchors_preset = 0
 
-[node name="Clip" type="Control" parent="."]
-layout_mode = 0
+[node name="Clip" type="Control" parent="." unique_id=1918140635]
+texture_filter = 1
+clip_contents = true
+anchors_preset = 0
 offset_left = 3.0
 offset_top = 3.0
 offset_right = 27.0
 offset_bottom = 27.0
 mouse_filter = 2
-texture_filter = 1
-clip_contents = true
 
-[node name="Monster" parent="Clip" instance=ExtResource("monster")]
+[node name="Monster" parent="Clip" unique_id=862979482 instance=ExtResource("monster")]

@@ -1,101 +1,106 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/mail_view/mail_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="ball_picker"]
+[ext_resource type="PackedScene" path="res://engine/ui/labeled_field/labeled_field.tscn" id="field"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/mail_view/mail_gift_row.tscn" id="gift_row"]
+[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item_cell"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="pad"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="touch_pad"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="ball_picker"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_summary/party_summary.tscn" id="summary"]
-[ext_resource type="PackedScene" path="res://engine/ui/labeled_field/labeled_field.tscn" id="field"]
-[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="send_button"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item_cell"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/mail_view/mail_gift_row.tscn" id="gift_row"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
+[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="send_button"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_summary/party_summary.tscn" id="summary"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="touch_pad"]
 
-[node name="Mail" type="Node2D"]
+[node name="Mail" type="Node2D" unique_id=1681684552]
 script = ExtResource("1")
 
-[node name="BallPicker" parent="." instance=ExtResource("ball_picker")]
+[node name="BallPicker" parent="." unique_id=1995336031 instance=ExtResource("ball_picker")]
 visible = false
 
-[node name="TouchNumberPad" parent="." instance=ExtResource("touch_pad")]
+[node name="TouchNumberPad" parent="." unique_id=809267250 instance=ExtResource("touch_pad")]
 visible = false
 z_index = 1
 
-[node name="Frame" parent="." instance=ExtResource("2")]
+[node name="Frame" parent="." unique_id=57028332 instance=ExtResource("2")]
 window_size = Vector2i(228, 208)
 
-[node name="FormFrame" parent="." instance=ExtResource("2")]
+[node name="FormFrame" parent="." unique_id=1609824215 instance=ExtResource("2")]
 visible = false
 window_size = Vector2i(209, 180)
 
-[node name="FormBounds" type="Control" parent="."]
+[node name="FormBounds" type="Control" parent="." unique_id=210350802]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_left = 95.0
 offset_top = 30.0
 offset_right = 304.0
 offset_bottom = 210.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="FormBounds"]
+[node name="BodyClip" type="Control" parent="FormBounds" unique_id=1400526935]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="FormBounds/BodyClip"]
+[node name="Body" type="Control" parent="FormBounds/BodyClip" unique_id=833777017]
+anchors_preset = 0
 offset_right = 209.0
 offset_bottom = 180.0
 mouse_filter = 2
 
-[node name="Backdrop" parent="FormBounds/BodyClip/Body" instance=ExtResource("panel")]
+[node name="Backdrop" parent="FormBounds/BodyClip/Body" unique_id=760198871 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 160.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="RecipientBox" parent="FormBounds/BodyClip/Body" unique_id=1708999574 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
 offset_bottom = 56.0
-mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="BallBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="BallBox" parent="FormBounds/BodyClip/Body" unique_id=1395207670 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
-mouse_filter = 2
 caption = "精灵球"
 content_type = 3
 
-[node name="BallDetails" parent="FormBounds/BodyClip/Body" instance=ExtResource("summary")]
+[node name="BallDetails" parent="FormBounds/BodyClip/Body" unique_id=1583513341 instance=ExtResource("summary")]
+layout_mode = 0
 offset_left = 63.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
-mouse_filter = 2
 
-[node name="PriceBox" parent="FormBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="PriceBox" parent="FormBounds/BodyClip/Body" unique_id=1081736362 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 100.0
 offset_right = 197.0
 offset_bottom = 126.0
-mouse_filter = 2
 caption = "要求付款"
 content_type = 2
 
-[node name="SendButton" parent="FormBounds/BodyClip/Body" instance=ExtResource("send_button")]
+[node name="SendButton" parent="FormBounds/BodyClip/Body" unique_id=487832236 instance=ExtResource("send_button")]
+layout_mode = 0
 offset_left = 147.0
 offset_top = 132.0
 offset_right = 196.0
@@ -103,61 +108,66 @@ offset_bottom = 154.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="MoneyBounds" type="Control" parent="."]
+[node name="MoneyBounds" type="Control" parent="." unique_id=1709711479]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_left = 95.0
 offset_top = 49.0
 offset_right = 304.0
 offset_bottom = 190.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="MoneyBounds"]
+[node name="BodyClip" type="Control" parent="MoneyBounds" unique_id=1777629167]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="MoneyBounds/BodyClip"]
+[node name="Body" type="Control" parent="MoneyBounds/BodyClip" unique_id=278155930]
+anchors_preset = 0
 offset_right = 209.0
 offset_bottom = 141.0
 mouse_filter = 2
 
-[node name="Backdrop" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("panel")]
+[node name="Backdrop" parent="MoneyBounds/BodyClip/Body" unique_id=1356868199 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 119.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="RecipientBox" parent="MoneyBounds/BodyClip/Body" unique_id=738167573 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
 offset_bottom = 56.0
-mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="AmountBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="AmountBox" parent="MoneyBounds/BodyClip/Body" unique_id=2079409760 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 87.0
-mouse_filter = 2
 caption = "金币"
 content_type = 2
 
-[node name="BalanceBox" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="BalanceBox" parent="MoneyBounds/BodyClip/Body" unique_id=1303852456 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 92.0
 offset_right = 142.0
 offset_bottom = 114.0
-mouse_filter = 2
 caption = "持有金币"
 
-[node name="SendButton" parent="MoneyBounds/BodyClip/Body" instance=ExtResource("send_button")]
+[node name="SendButton" parent="MoneyBounds/BodyClip/Body" unique_id=1145290198 instance=ExtResource("send_button")]
+layout_mode = 0
 offset_left = 147.0
 offset_top = 92.0
 offset_right = 196.0
@@ -165,74 +175,81 @@ offset_bottom = 114.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="GiftBounds" type="Control" parent="."]
+[node name="GiftBounds" type="Control" parent="." unique_id=1746324099]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_left = 95.0
 offset_top = 45.0
 offset_right = 304.0
 offset_bottom = 194.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="GiftBounds"]
+[node name="BodyClip" type="Control" parent="GiftBounds" unique_id=1969526974]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="GiftBounds/BodyClip"]
+[node name="Body" type="Control" parent="GiftBounds/BodyClip" unique_id=1952467653]
+anchors_preset = 0
 offset_right = 209.0
 offset_bottom = 149.0
 mouse_filter = 2
 
-[node name="Backdrop" parent="GiftBounds/BodyClip/Body" instance=ExtResource("panel")]
+[node name="Backdrop" parent="GiftBounds/BodyClip/Body" unique_id=1502998344 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 127.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="RecipientBox" parent="GiftBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="RecipientBox" parent="GiftBounds/BodyClip/Body" unique_id=2049018072 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 30.0
 offset_right = 197.0
 offset_bottom = 56.0
-mouse_filter = 2
 caption = "收取人"
 content_type = 1
 
-[node name="ItemBox" parent="GiftBounds/BodyClip/Body" instance=ExtResource("field")]
+[node name="ItemBox" parent="GiftBounds/BodyClip/Body" unique_id=1922261532 instance=ExtResource("field")]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
-mouse_filter = 2
 caption = "道具"
 content_type = 4
 
-[node name="ItemDetails" type="Control" parent="GiftBounds/BodyClip/Body"]
+[node name="ItemDetails" type="Control" parent="GiftBounds/BodyClip/Body" unique_id=1620620925]
+anchors_preset = 0
 offset_left = 63.0
 offset_top = 61.0
 offset_right = 197.0
 offset_bottom = 95.0
 mouse_filter = 2
 
-[node name="Icon" parent="GiftBounds/BodyClip/Body/ItemDetails" instance=ExtResource("item_cell")]
+[node name="Icon" parent="GiftBounds/BodyClip/Body/ItemDetails" unique_id=1562528759 instance=ExtResource("item_cell")]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 2.0
 offset_right = 31.0
 offset_bottom = 32.0
 mouse_filter = 2
 
-[node name="Name" parent="GiftBounds/BodyClip/Body/ItemDetails" instance=ExtResource("label")]
+[node name="Name" parent="GiftBounds/BodyClip/Body/ItemDetails" unique_id=110330941 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 34.0
 offset_top = 12.0
 offset_right = 133.0
 offset_bottom = 22.0
-mouse_filter = 2
 
-[node name="SendButton" parent="GiftBounds/BodyClip/Body" instance=ExtResource("send_button")]
+[node name="SendButton" parent="GiftBounds/BodyClip/Body" unique_id=109005765 instance=ExtResource("send_button")]
+layout_mode = 0
 offset_left = 147.0
 offset_top = 100.0
 offset_right = 196.0
@@ -240,35 +257,40 @@ offset_bottom = 122.0
 mouse_filter = 2
 caption = "赠送"
 
-[node name="InboxBounds" type="Control" parent="."]
+[node name="InboxBounds" type="Control" parent="." unique_id=1305448194]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 offset_left = 86.0
 offset_top = 7.0
 offset_right = 314.0
 offset_bottom = 233.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="InboxBounds"]
+[node name="BodyClip" type="Control" parent="InboxBounds" unique_id=1729816729]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="InboxBounds/BodyClip"]
+[node name="Body" type="Control" parent="InboxBounds/BodyClip" unique_id=639016326]
+anchors_preset = 0
 offset_right = 228.0
 offset_bottom = 226.0
 mouse_filter = 2
 
-[node name="Backdrop" parent="InboxBounds/BodyClip/Body" instance=ExtResource("panel")]
+[node name="Backdrop" parent="InboxBounds/BodyClip/Body" unique_id=2084453424 instance=ExtResource("panel")]
+layout_mode = 0
 offset_left = 8.0
 offset_top = 23.0
 offset_right = 220.0
 offset_bottom = 207.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="Rows" type="VBoxContainer" parent="InboxBounds/BodyClip/Body"]
+[node name="Rows" type="VBoxContainer" parent="InboxBounds/BodyClip/Body" unique_id=1425649427]
+layout_mode = 0
 offset_left = 13.0
 offset_top = 26.0
 offset_right = 202.0
@@ -276,65 +298,69 @@ offset_bottom = 204.0
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Row1" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
+[node name="Row1" parent="InboxBounds/BodyClip/Body/Rows" unique_id=638491941 instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row2" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
+[node name="Row2" parent="InboxBounds/BodyClip/Body/Rows" unique_id=767820425 instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row3" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
+[node name="Row3" parent="InboxBounds/BodyClip/Body/Rows" unique_id=667615893 instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row4" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
+[node name="Row4" parent="InboxBounds/BodyClip/Body/Rows" unique_id=169684565 instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Row5" parent="InboxBounds/BodyClip/Body/Rows" instance=ExtResource("gift_row")]
+[node name="Row5" parent="InboxBounds/BodyClip/Body/Rows" unique_id=978433752 instance=ExtResource("gift_row")]
 layout_mode = 2
 
-[node name="Empty" parent="InboxBounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="Empty" parent="InboxBounds/BodyClip/Body" unique_id=587202043 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 23.0
 offset_top = 36.0
 offset_right = 195.0
 offset_bottom = 48.0
-mouse_filter = 2
-horizontal_alignment = 0
 
-[node name="Quarantine" parent="InboxBounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="Quarantine" parent="InboxBounds/BodyClip/Body" unique_id=1319959539 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 23.0
 offset_top = 50.0
 offset_right = 195.0
 offset_bottom = 62.0
-mouse_filter = 2
-horizontal_alignment = 0
 
-[node name="Scrollbar" parent="InboxBounds/BodyClip/Body" instance=ExtResource("scrollbar")]
+[node name="Scrollbar" parent="InboxBounds/BodyClip/Body" unique_id=1077608301 instance=ExtResource("scrollbar")]
+layout_mode = 0
 offset_left = 204.0
 offset_top = 26.0
 offset_right = 217.0
 offset_bottom = 204.0
 mouse_filter = 2
 
-[node name="Bounds" type="Control" parent="."]
+[node name="Bounds" type="Control" parent="." unique_id=1030460506]
+layout_mode = 3
+anchors_preset = 0
 offset_left = 86.0
 offset_top = 16.0
 offset_right = 314.0
 offset_bottom = 224.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds" unique_id=1092851628]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="Bounds/BodyClip"]
+[node name="Body" type="Control" parent="Bounds/BodyClip" unique_id=1860925056]
+anchors_preset = 0
 offset_right = 228.0
 offset_bottom = 208.0
 mouse_filter = 2
 
-[node name="Buttons" type="VBoxContainer" parent="Bounds/BodyClip/Body"]
+[node name="Buttons" type="VBoxContainer" parent="Bounds/BodyClip/Body" unique_id=1709102554]
 layout_mode = 1
+anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -59.0
@@ -344,70 +370,70 @@ offset_bottom = 167.0
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="SendBall" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
+[node name="SendBall" parent="Bounds/BodyClip/Body/Buttons" unique_id=2034403863 instance=ExtResource("4")]
 layout_mode = 2
-custom_minimum_size = Vector2(118, 20)
 mouse_filter = 2
-idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 caption = "赠送精灵球"
 selected = true
-
-[node name="SendCoins" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
-layout_mode = 2
-custom_minimum_size = Vector2(118, 20)
-mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="SendCoins" parent="Bounds/BodyClip/Body/Buttons" unique_id=1752170091 instance=ExtResource("4")]
+layout_mode = 2
+mouse_filter = 2
 caption = "赠送金币"
-
-[node name="SendGift" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
-layout_mode = 2
-custom_minimum_size = Vector2(118, 20)
-mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="SendGift" parent="Bounds/BodyClip/Body/Buttons" unique_id=237764356 instance=ExtResource("4")]
+layout_mode = 2
+mouse_filter = 2
 caption = "赠送礼物"
-
-[node name="ReceiveItems" parent="Bounds/BodyClip/Body/Buttons" instance=ExtResource("4")]
-layout_mode = 2
-custom_minimum_size = Vector2(118, 20)
-mouse_filter = 2
 idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
-caption = "接受道具"
 
-[node name="IdPad" parent="Bounds/BodyClip/Body" instance=ExtResource("pad")]
+[node name="ReceiveItems" parent="Bounds/BodyClip/Body/Buttons" unique_id=441985851 instance=ExtResource("4")]
+layout_mode = 2
+mouse_filter = 2
+caption = "接受道具"
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="IdPad" parent="Bounds/BodyClip/Body" unique_id=515032228 instance=ExtResource("pad")]
 visible = false
+layout_mode = 0
 offset_left = 8.0
 offset_top = 25.0
 offset_right = 220.0
 offset_bottom = 169.0
 
-[node name="Prompt" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="Prompt" parent="Bounds/BodyClip/Body" unique_id=1561576599 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 27.0
 offset_right = 218.0
 offset_bottom = 39.0
 horizontal_alignment = 1
 
-[node name="InputText" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="InputText" parent="Bounds/BodyClip/Body" unique_id=1321781304 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 174.0
 offset_right = 218.0
 offset_bottom = 186.0
 horizontal_alignment = 1
 
-[node name="Detail" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="Detail" parent="Bounds/BodyClip/Body" unique_id=2054659138 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 65.0
 offset_right = 218.0
 offset_bottom = 77.0
 horizontal_alignment = 1
 
-[node name="Cost" parent="Bounds/BodyClip/Body" instance=ExtResource("label")]
+[node name="Cost" parent="Bounds/BodyClip/Body" unique_id=348087946 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 90.0
 offset_right = 218.0
 offset_bottom = 102.0
 horizontal_alignment = 1
 
-[node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
+[node name="TouchKeys" parent="." unique_id=1338514244 instance=ExtResource("touch_keys")]
 visible = false
-interactive = true

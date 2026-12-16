@@ -1,31 +1,33 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
-[ext_resource type="Script" path="res://game/menu/party/party_detail/party_detail.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail_monster.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail_monster.tscn" id="monster"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
+[ext_resource type="Script" path="res://game/menu/party/party_detail/party_detail.gd" id="script"]
+[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(0, 0, 78, 13)
+
 [sub_resource type="AtlasTexture" id="Wind"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(39, 0, 13, 13)
 
-[node name="party_detail" type="Control"]
+[node name="party_detail" type="Control" unique_id=1055509426]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=237685769 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 199)
-header_height = 16
-side_width = 1
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=1578494382]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,51 +35,65 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="Heading" type="Control" parent="Body"]
+
+[node name="Heading" type="Control" parent="Body" unique_id=1659883692]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 42.0
 offset_right = 306.0
 offset_bottom = 65.0
 mouse_filter = 2
-[node name="InsetPixelBorder" parent="Body/Heading" instance=ExtResource("pixel_border_component")]
+
+[node name="InsetPixelBorder" parent="Body/Heading" unique_id=768198337 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="Center" type="CenterContainer" parent="Body/Heading"]
+[node name="Center" type="CenterContainer" parent="Body/Heading" unique_id=231067105]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-[node name="Row" type="HBoxContainer" parent="Body/Heading/Center"]
+
+[node name="Row" type="HBoxContainer" parent="Body/Heading/Center" unique_id=958649302]
+layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 7
-[node name="Attribute" type="TextureRect" parent="Body/Heading/Center/Row"]
+
+[node name="Attribute" type="TextureRect" parent="Body/Heading/Center/Row" unique_id=607404405]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(13, 13)
-mouse_filter = 2
 texture_filter = 1
+custom_minimum_size = Vector2(13, 13)
+layout_mode = 2
+mouse_filter = 2
 texture = SubResource("Wind")
-[node name="Caption" parent="Body/Heading/Center/Row" instance=ExtResource("label")]
+
+[node name="Caption" parent="Body/Heading/Center/Row" unique_id=1533949735 instance=ExtResource("label")]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(20, 10)
+layout_mode = 2
 size_flags_vertical = 4
 text = "--"
 
-[node name="Portrait" parent="Body" instance=ExtResource("portrait")]
+[node name="Portrait" parent="Body" unique_id=1573852523 instance=ExtResource("portrait")]
+anchors_preset = 0
 offset_top = -15.0
 offset_bottom = 225.0
 
-[node name="Monster" parent="Body" instance=ExtResource("monster")]
+[node name="Monster" parent="Body" unique_id=92509485 instance=ExtResource("monster")]
 unique_name_in_owner = true
+anchors_preset = 0
 party_view = true
 detail_view = true
 controller_path = NodePath("../..")
-[node name="Error" parent="Body" instance=ExtResource("label")]
+
+[node name="Error" parent="Body" unique_id=749266489 instance=ExtResource("label")]
 unique_name_in_owner = true
 visible = false
+layout_mode = 0
 offset_left = 98.0
 offset_top = 75.0
 offset_right = 302.0
 offset_bottom = 85.0
 
-[connection signal="transition_finished" from="Window" to="." method="_on_transition_finished"]
 [connection signal="phase_changed" from="Window" to="." method="_on_phase_changed"]
+[connection signal="transition_finished" from="Window" to="." method="_on_transition_finished"]

@@ -333,13 +333,24 @@ tracks/6/keys = {
 "values": [&"action_001"]
 }
 
+[sub_resource type="AnimationLibrary" id="Library"]
+_data = {
+&"RESET": SubResource("Animation_ublox"),
+&"logo": SubResource("Animation_logo"),
+&"menu_open": SubResource("Animation_menu"),
+&"title": SubResource("Animation_title")
+}
+
 [sub_resource type="Animation" id="MenuEntrance"]
 resource_name = "entrance"
 length = 0.35
 step = 0.05
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:menu_opacity")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
@@ -347,8 +358,11 @@ tracks/0/keys = {
 "values": [0.5, 0.5, 0.573223, 0.75, 0.926777, 1.0]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath(".:menu_count")
 tracks/1/interp = 0
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.15),
 "transitions": PackedFloat32Array(1, 1, 1),
@@ -356,8 +370,11 @@ tracks/1/keys = {
 "values": [0, 1, 5]
 }
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath(".:menu_y0")
 tracks/2/interp = 1
+tracks/2/loop_wrap = true
 tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.2125, 0.225, 0.2375, 0.25, 0.2625, 0.275, 0.2875, 0.3, 0.3125, 0.325, 0.3375, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -365,8 +382,11 @@ tracks/2/keys = {
 "values": [109.0, 109.0, 105.778175, 98.0, 90.221825, 87.0, 80.263456, 64.0, 47.736544, 41.0, 43.489592, 49.5, 55.510408, 58.0, 56.389087, 52.5, 48.610913, 47.0, 47.732233, 49.5, 51.267767, 52.0]
 }
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath(".:menu_y1")
 tracks/3/interp = 1
+tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.2125, 0.225, 0.2375, 0.25, 0.2625, 0.275, 0.2875, 0.3, 0.3125, 0.325, 0.3375, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -374,8 +394,11 @@ tracks/3/keys = {
 "values": [109.0, 109.0, 107.389087, 103.5, 99.610913, 98.0, 94.631728, 86.5, 78.368272, 75.0, 76.171573, 79.0, 81.828427, 83.0, 82.267767, 80.5, 78.732233, 78.0, 78.292893, 79.0, 79.707107, 80.0]
 }
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath(".:menu_y2")
 tracks/4/interp = 1
+tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.2125, 0.225, 0.2375, 0.25, 0.2625, 0.275, 0.2875, 0.3, 0.3125, 0.325, 0.3375, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -383,8 +406,11 @@ tracks/4/keys = {
 "values": [109.0, 109.0, 109.0, 109.0, 109.0, 109.0, 108.853553, 108.5, 108.146447, 108.0, 108.146447, 108.5, 108.853553, 109.0, 108.853553, 108.5, 108.146447, 108.0, 108.0, 108.0, 108.0, 108.0]
 }
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath(".:menu_y3")
 tracks/5/interp = 1
+tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.2125, 0.225, 0.2375, 0.25, 0.2625, 0.275, 0.2875, 0.3, 0.3125, 0.325, 0.3375, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -392,8 +418,11 @@ tracks/5/keys = {
 "values": [109.0, 109.0, 110.464466, 114.0, 117.535534, 119.0, 122.221825, 130.0, 137.778175, 141.0, 139.828427, 137.0, 134.171573, 133.0, 133.732233, 135.5, 137.267767, 138.0, 137.707107, 137.0, 136.292893, 136.0]
 }
 tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
 tracks/6/path = NodePath(".:menu_y4")
 tracks/6/interp = 1
+tracks/6/loop_wrap = true
 tracks/6/keys = {
 "times": PackedFloat32Array(0, 0.1, 0.1125, 0.125, 0.1375, 0.15, 0.1625, 0.175, 0.1875, 0.2, 0.2125, 0.225, 0.2375, 0.25, 0.2625, 0.275, 0.2875, 0.3, 0.3125, 0.325, 0.3375, 0.35),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
@@ -405,36 +434,94 @@ tracks/6/keys = {
 resource_name = "settled"
 length = 0.001
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:menu_opacity")
-tracks/0/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [1.0]}
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath(".:menu_count")
-tracks/1/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [5]}
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [5]
+}
 tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
 tracks/2/path = NodePath(".:menu_y0")
-tracks/2/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [52.0]}
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [52.0]
+}
 tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
 tracks/3/path = NodePath(".:menu_y1")
-tracks/3/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [80.0]}
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [80.0]
+}
 tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
 tracks/4/path = NodePath(".:menu_y2")
-tracks/4/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [108.0]}
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [108.0]
+}
 tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
 tracks/5/path = NodePath(".:menu_y3")
-tracks/5/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [136.0]}
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [136.0]
+}
 tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
 tracks/6/path = NodePath(".:menu_y4")
-tracks/6/keys = {"times": PackedFloat32Array(0), "transitions": PackedFloat32Array(1), "update": 1, "values": [164.0]}
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [164.0]
+}
 
 [sub_resource type="AnimationLibrary" id="MenuLibrary"]
-_data = {&"entrance": SubResource("MenuEntrance"), &"settled": SubResource("MenuSettled")}
-
-[sub_resource type="AnimationLibrary" id="Library"]
 _data = {
-&"RESET": SubResource("Animation_ublox"),
-&"logo": SubResource("Animation_logo"),
-&"menu_open": SubResource("Animation_menu"),
-&"title": SubResource("Animation_title")
+&"entrance": SubResource("MenuEntrance"),
+&"settled": SubResource("MenuSettled")
 }
 
 [node name="Title" type="Node2D" unique_id=776554764]
@@ -483,13 +570,14 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Viewport" type="SubViewport" parent="TitleGroup/Loop"]
-transparent_bg = true
+[node name="Viewport" type="SubViewport" parent="TitleGroup/Loop" unique_id=170637523]
 disable_3d = true
+transparent_bg = true
+handle_input_locally = false
 size = Vector2i(400, 240)
-render_target_update_mode = 4
+render_target_update_mode = 0
 
-[node name="Artwork" parent="TitleGroup/Loop/Viewport" instance=ExtResource("10")]
+[node name="Artwork" parent="TitleGroup/Loop/Viewport" unique_id=1132436945 instance=ExtResource("10")]
 
 [node name="Detail" parent="TitleGroup" unique_id=358203160 instance=ExtResource("8")]
 visible = false
@@ -527,9 +615,6 @@ disable_3d = true
 size = Vector2i(400, 240)
 render_target_update_mode = 0
 
-[node name="MenuPlayer" type="AnimationPlayer" parent="."]
-libraries = {&"": SubResource("MenuLibrary")}
-
 [node name="Background" type="ColorRect" parent="CaptureTemplate" unique_id=526722709]
 offset_right = 400.0
 offset_bottom = 240.0
@@ -544,6 +629,9 @@ offset_bottom = 240.0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
 
+[node name="MenuPlayer" type="AnimationPlayer" parent="." unique_id=1021787375]
+libraries/ = SubResource("MenuLibrary")
+
 [node name="Fade" type="ColorRect" parent="." unique_id=595019443]
 visible = false
 z_index = 250
@@ -554,4 +642,3 @@ color = Color(1, 1, 1, 0.09765631)
 
 [connection signal="animation_finished" from="Player" to="." method="_on_animation_finished"]
 [connection signal="animation_finished" from="MenuPlayer" to="." method="_on_menu_animation_finished"]
-

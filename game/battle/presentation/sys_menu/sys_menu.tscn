@@ -1,30 +1,28 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/battle/presentation/sys_menu/sys_menu.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://game/prime/settings/settings_view/settings_view.tscn" id="settings"]
+[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="PackedScene" path="res://game/prime/pages/text_page_view/text_page_view.tscn" id="method"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="line"]
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
 [ext_resource type="PackedScene" path="res://engine/ui/region_buttons/region_buttons.tscn" id="regions"]
+[ext_resource type="Script" path="res://game/battle/presentation/sys_menu/sys_menu.gd" id="script"]
+[ext_resource type="PackedScene" path="res://game/prime/settings/settings_view/settings_view.tscn" id="settings"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
-[node name="SysMenu" type="Control"]
+[node name="SysMenu" type="Control" unique_id=748170684]
 custom_minimum_size = Vector2(400, 240)
+layout_mode = 3
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="List" parent="." instance=ExtResource("window")]
+[node name="List" parent="." unique_id=444808341 instance=ExtResource("window")]
 visible = false
+layout_mode = 0
 window_size = Vector2i(228, 208)
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=90476732]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -32,40 +30,45 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-[node name="Option0" parent="Body" instance=ExtResource("card")]
+
+[node name="Option0" parent="Body" unique_id=925074823 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 61.0
 offset_right = 259.0
 offset_bottom = 81.0
 
-[node name="Option1" parent="Body" instance=ExtResource("card")]
+[node name="Option1" parent="Body" unique_id=1503241856 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 95.0
 offset_right = 259.0
 offset_bottom = 115.0
 
-[node name="Option2" parent="Body" instance=ExtResource("card")]
+[node name="Option2" parent="Body" unique_id=743000287 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 129.0
 offset_right = 259.0
 offset_bottom = 149.0
 
-[node name="Option3" parent="Body" instance=ExtResource("card")]
+[node name="Option3" parent="Body" unique_id=2011712941 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 163.0
 offset_right = 259.0
 offset_bottom = 183.0
 
-[node name="Settings" parent="." instance=ExtResource("settings")]
+[node name="Settings" parent="." unique_id=144729634 instance=ExtResource("settings")]
+anchors_preset = 0
+
+[node name="Method" parent="." unique_id=269640872 instance=ExtResource("method")]
+
+[node name="Prompt" parent="." unique_id=1254504296 instance=ExtResource("confirm_box")]
 visible = false
+layout_mode = 0
 
-[node name="Method" parent="." instance=ExtResource("method")]
-
-[node name="Prompt" parent="." instance=ExtResource("confirm_box")]
-visible = false
-
-[node name="SettingsRegions" parent="." instance=ExtResource("regions")]
+[node name="SettingsRegions" parent="." unique_id=2114197653 instance=ExtResource("regions")]
+layout_mode = 1
+grow_horizontal = 2
+grow_vertical = 2

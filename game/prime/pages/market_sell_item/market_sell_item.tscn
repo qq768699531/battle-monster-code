@@ -1,25 +1,24 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/market_sell_item/market_sell_item.gd" id="script"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="picker"]
 [ext_resource type="PackedScene" path="res://engine/ui/number_select/number_select.tscn" id="price"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
+[ext_resource type="Script" path="res://game/prime/pages/market_sell_item/market_sell_item.gd" id="script"]
 
-[node name="SellItem" type="Node2D"]
+[node name="SellItem" type="Node2D" unique_id=328503426]
 script = ExtResource("script")
 
-[node name="Picker" parent="." instance=ExtResource("picker")]
+[node name="Picker" parent="." unique_id=2113282418 instance=ExtResource("picker")]
 show_accept = false
 show_back = false
 
-[node name="PriceDialog" parent="." instance=ExtResource("price")]
+[node name="PriceDialog" parent="." unique_id=363657677 instance=ExtResource("price")]
+
+[node name="TouchNumberPad" parent="." unique_id=282756452 instance=ExtResource("pad")]
 visible = false
 
-[node name="TouchNumberPad" parent="." instance=ExtResource("pad")]
-visible = false
-
-[node name="TouchKeys" parent="." instance=ExtResource("keys")]
+[node name="TouchKeys" parent="." unique_id=631487099 instance=ExtResource("keys")]
 visible = false
 
 [connection signal="transition_finished" from="PriceDialog" to="." method="_on_price_transition_finished"]

@@ -1,11 +1,17 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://game/field/actors/emotion/emotion.tscn" id="2"]
 [ext_resource type="Script" path="res://game/field/actors/actor/actor.gd" id="3"]
 
+[sub_resource type="PhysicsMaterial" id="ActorMaterial"]
+friction = 0.0
+
 [sub_resource type="RectangleShape2D" id="ActorCollision"]
 size = Vector2(16, 16)
+
+[sub_resource type="CircleShape2D" id="InteractionRange"]
+radius = 15.0
 
 [sub_resource type="CircleShape2D" id="ArrivalSensor"]
 radius = 0.01
@@ -13,63 +19,56 @@ radius = 0.01
 [sub_resource type="RectangleShape2D" id="ArrivalGoal"]
 size = Vector2(1, 2)
 
-[sub_resource type="PhysicsMaterial" id="ActorMaterial"]
-friction = 0.0
-
-[sub_resource type="CircleShape2D" id="InteractionRange"]
-radius = 15.0
-
-[node name="Actor" type="RigidBody2D"]
+[node name="Actor" type="RigidBody2D" unique_id=736057258]
 z_index = 30
 collision_layer = 2
-collision_mask = 1
-gravity_scale = 0.0
-linear_damp_mode = 1
-linear_damp = 8.0
 physics_material_override = SubResource("ActorMaterial")
+gravity_scale = 0.0
+can_sleep = false
 lock_rotation = true
+freeze = true
 continuous_cd = 1
 contact_monitor = true
 max_contacts_reported = 8
-can_sleep = false
-freeze = true
+linear_damp_mode = 1
+linear_damp = 8.0
 script = ExtResource("3")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1230850689]
 shape = SubResource("ActorCollision")
 
-[node name="Body" parent="." instance=ExtResource("1")]
+[node name="Body" parent="." unique_id=1434704748 instance=ExtResource("1")]
 
-[node name="Emotion" parent="." instance=ExtResource("2")]
+[node name="Emotion" parent="." unique_id=750555555 instance=ExtResource("2")]
 
-[node name="InteractionArea" type="Area2D" parent="."]
+[node name="InteractionArea" type="Area2D" parent="." unique_id=2123209500]
 collision_layer = 8
 collision_mask = 8
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionArea" unique_id=301960369]
 shape = SubResource("InteractionRange")
 
-[node name="ArrivalSensor" type="Area2D" parent="."]
+[node name="ArrivalSensor" type="Area2D" parent="." unique_id=293145419]
 collision_layer = 0
 collision_mask = 4
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ArrivalSensor"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArrivalSensor" unique_id=1773690832]
 shape = SubResource("ArrivalSensor")
 
-[node name="ArrivalGoal" type="Area2D" parent="."]
+[node name="ArrivalGoal" type="Area2D" parent="." unique_id=588513343]
 top_level = true
 collision_layer = 0
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ArrivalGoal"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ArrivalGoal" unique_id=1295332413]
 shape = SubResource("ArrivalGoal")
 
-[node name="RedirectGoal" type="Area2D" parent="."]
+[node name="RedirectGoal" type="Area2D" parent="." unique_id=694235202]
 top_level = true
 collision_layer = 0
 collision_mask = 0
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="RedirectGoal"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RedirectGoal" unique_id=189084119]
 shape = SubResource("ArrivalGoal")
 
 [connection signal="area_entered" from="ArrivalSensor" to="." method="_on_arrival_area_entered"]

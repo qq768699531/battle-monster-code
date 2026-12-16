@@ -1,14 +1,11 @@
-[gd_scene load_steps=7 format=3]
-[ext_resource type="Script" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[gd_scene format=3]
+
 [ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[sub_resource type="AtlasTexture" id="Atlas_4"]
-atlas = ExtResource("Sheet_common_ui_number")
-region = Rect2(0, 0, 87, 28)
-[sub_resource type="ShaderMaterial" id="NumberPalette"]
-shader = ExtResource("2")
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Script" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
+[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+
 [sub_resource type="StyleBoxFlat" id="Fill"]
 bg_color = Color(0.027451, 0.0588235, 0.105882, 1)
 corner_radius_top_left = 1
@@ -16,22 +13,33 @@ corner_radius_top_right = 1
 corner_radius_bottom_right = 1
 corner_radius_bottom_left = 1
 anti_aliasing = false
-[node name="Metric" type="Panel"]
-script = ExtResource("script")
+
+[sub_resource type="ShaderMaterial" id="NumberPalette"]
+shader = ExtResource("2")
+
+[sub_resource type="AtlasTexture" id="Atlas_4"]
+atlas = ExtResource("Sheet_common_ui_number")
+region = Rect2(0, 0, 87, 28)
+
+[node name="Metric" type="Panel" unique_id=1366481021]
 offset_right = 52.0
 offset_bottom = 7.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Fill")
-[node name="Icon" type="TextureRect" parent="."]
+script = ExtResource("script")
+
+[node name="Icon" type="TextureRect" parent="." unique_id=6080272]
+texture_filter = 1
+layout_mode = 0
 offset_left = 2.0
 offset_top = 1.0
 offset_right = 31.0
 offset_bottom = 6.0
 mouse_filter = 2
-texture_filter = 1
 expand_mode = 1
 stretch_mode = 2
-[node name="Number" parent="." instance=ExtResource("num_top")]
+
+[node name="Number" parent="." unique_id=1008904527 instance=ExtResource("num_top")]
 material = SubResource("NumberPalette")
 use_parent_material = false
 layout_mode = 1
@@ -40,15 +48,18 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = -1.0
 offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = SubResource("Atlas_4")
 
-[node name="Unknown" parent="." instance=ExtResource("3")]
+[node name="Unknown" parent="." unique_id=990737920 instance=ExtResource("3")]
 visible = false
+layout_mode = 1
+anchors_preset = 10
 anchor_right = 1.0
 offset_right = -1.0
 offset_bottom = 7.0
 text = "--"
 horizontal_alignment = 2
 vertical_alignment = 1
-

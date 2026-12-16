@@ -1,46 +1,39 @@
 [gd_scene format=3]
+
+[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Script" path="res://game/battle/combat/vitals/vitals.gd" id="script"]
 [ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-
-[ext_resource type="Script" path="res://game/battle/combat/vitals/vitals.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
 region = Rect2(0, 0, 78, 13)
-[sub_resource type="AtlasTexture" id="Atlas_icons"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(844, 0, 422, 7)
-[sub_resource type="AtlasTexture" id="Atlas_digits"]
-atlas = ExtResource("Sheet_common_ui_number")
-region = Rect2(0, 0, 87, 28)
+
 [sub_resource type="AtlasTexture" id="Water"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(0, 0, 13, 13)
+
 [sub_resource type="AtlasTexture" id="Fire"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(13, 0, 13, 13)
+
 [sub_resource type="AtlasTexture" id="Grass"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(26, 0, 13, 13)
+
 [sub_resource type="AtlasTexture" id="Wind"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(39, 0, 13, 13)
+
 [sub_resource type="AtlasTexture" id="Thunder"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(52, 0, 13, 13)
+
 [sub_resource type="AtlasTexture" id="Dark"]
 atlas = SubResource("Atlas_attributes")
 region = Rect2(65, 0, 13, 13)
-[sub_resource type="AtlasTexture" id="HP"]
-atlas = SubResource("Atlas_icons")
-region = Rect2(0, 0, 13, 7)
-[sub_resource type="AtlasTexture" id="SP"]
-atlas = SubResource("Atlas_icons")
-region = Rect2(13, 0, 13, 7)
-[sub_resource type="ShaderMaterial" id="NumberKey"]
-shader = ExtResource("key")
+
 [sub_resource type="StyleBoxFlat" id="Selected"]
 bg_color = Color(0, 0, 0, 1)
 border_width_left = 1
@@ -50,8 +43,9 @@ border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
 [sub_resource type="StyleBoxFlat" id="AttributeBorder"]
 bg_color = Color(0, 0, 0, 0)
 border_width_left = 1
@@ -61,18 +55,40 @@ border_width_bottom = 1
 border_color = Color(0, 0, 0, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 
-[node name="Vitals" type="Control"]
+[sub_resource type="AtlasTexture" id="Atlas_icons"]
+atlas = ExtResource("Sheet_common_ui_battle")
+region = Rect2(844, 0, 422, 7)
+
+[sub_resource type="AtlasTexture" id="HP"]
+atlas = SubResource("Atlas_icons")
+region = Rect2(0, 0, 13, 7)
+
+[sub_resource type="ShaderMaterial" id="NumberKey"]
+shader = ExtResource("key")
+
+[sub_resource type="AtlasTexture" id="Atlas_digits"]
+atlas = ExtResource("Sheet_common_ui_number")
+region = Rect2(0, 0, 87, 28)
+
+[sub_resource type="AtlasTexture" id="SP"]
+atlas = SubResource("Atlas_icons")
+region = Rect2(13, 0, 13, 7)
+
+[node name="Vitals" type="Control" unique_id=827098990]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 67.0
 offset_bottom = 18.0
 mouse_filter = 2
 script = ExtResource("script")
 attributes = Array[Texture2D]([SubResource("Water"), SubResource("Fire"), SubResource("Grass"), SubResource("Wind"), SubResource("Thunder"), SubResource("Dark")])
 
-[node name="Selection" type="Panel" parent="."]
+[node name="Selection" type="Panel" parent="." unique_id=688925299]
 visible = false
+layout_mode = 0
 offset_left = -2.0
 offset_top = -1.0
 offset_right = 69.0
@@ -80,14 +96,15 @@ offset_bottom = 18.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Selected")
 
-[node name="Attribute" type="Panel" parent="."]
+[node name="Attribute" type="Panel" parent="." unique_id=1908617046]
+layout_mode = 0
 offset_top = -15.0
 offset_right = 15.0
-offset_bottom = 0.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("AttributeBorder")
 
-[node name="Icon" type="TextureRect" parent="Attribute"]
+[node name="Icon" type="TextureRect" parent="Attribute" unique_id=1517719595]
+layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 14.0
@@ -95,18 +112,20 @@ offset_bottom = 14.0
 mouse_filter = 2
 texture = SubResource("Water")
 
-[node name="Metrics" type="Control" parent="."]
-offset_left = 0.0
+[node name="Metrics" type="Control" parent="." unique_id=1078668943]
+anchors_preset = 0
 offset_right = 43.0
 offset_bottom = 18.0
 mouse_filter = 2
 
-[node name="HP" type="Control" parent="Metrics"]
+[node name="HP" type="Control" parent="Metrics" unique_id=1464443258]
+anchors_preset = 0
 anchor_right = 1.0
 offset_bottom = 8.0
 mouse_filter = 2
 
-[node name="Gauge" type="ColorRect" parent="Metrics/HP"]
+[node name="Gauge" type="ColorRect" parent="Metrics/HP" unique_id=1971153150]
+layout_mode = 0
 anchor_right = 1.0
 offset_left = 1.0
 offset_top = 5.0
@@ -114,7 +133,8 @@ offset_bottom = 9.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Track" type="ColorRect" parent="Metrics/HP/Gauge"]
+[node name="Track" type="ColorRect" parent="Metrics/HP/Gauge" unique_id=199948862]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 1.0
@@ -124,34 +144,40 @@ offset_bottom = -1.0
 mouse_filter = 2
 color = Color(0.372549, 0, 0, 1)
 
-[node name="Fill" type="ColorRect" parent="Metrics/HP/Gauge/Track"]
+[node name="Fill" type="ColorRect" parent="Metrics/HP/Gauge/Track" unique_id=117290071]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(1, 0.282353, 0, 1)
 
-[node name="Icon" type="TextureRect" parent="Metrics/HP"]
+[node name="Icon" type="TextureRect" parent="Metrics/HP" unique_id=734997947]
+layout_mode = 0
 offset_right = 13.0
 offset_bottom = 7.0
 mouse_filter = 2
 texture = SubResource("HP")
 
-[node name="Number" parent="Metrics/HP" instance=ExtResource("num_top")]
+[node name="Number" parent="Metrics/HP" unique_id=1538103545 instance=ExtResource("num_top")]
 material = SubResource("NumberKey")
 use_parent_material = false
+layout_mode = 1
+anchors_preset = 10
 anchor_right = 1.0
 offset_left = 13.0
 offset_right = 1.0
-texture = SubResource("Atlas_digits")
 mouse_filter = 2
+texture = SubResource("Atlas_digits")
 
-[node name="SP" type="Control" parent="Metrics"]
+[node name="SP" type="Control" parent="Metrics" unique_id=1977040952]
+anchors_preset = 0
 anchor_right = 1.0
 offset_top = 8.0
 offset_bottom = 16.0
 mouse_filter = 2
 
-[node name="Gauge" type="ColorRect" parent="Metrics/SP"]
+[node name="Gauge" type="ColorRect" parent="Metrics/SP" unique_id=133821545]
+layout_mode = 0
 anchor_right = 1.0
 offset_left = 1.0
 offset_top = 5.0
@@ -159,7 +185,8 @@ offset_bottom = 9.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Track" type="ColorRect" parent="Metrics/SP/Gauge"]
+[node name="Track" type="ColorRect" parent="Metrics/SP/Gauge" unique_id=1404860758]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 1.0
@@ -169,24 +196,27 @@ offset_bottom = -1.0
 mouse_filter = 2
 color = Color(0.372549, 0, 0, 1)
 
-[node name="Fill" type="ColorRect" parent="Metrics/SP/Gauge/Track"]
+[node name="Fill" type="ColorRect" parent="Metrics/SP/Gauge/Track" unique_id=2112275441]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.0588235, 0.67451, 0.768627, 1)
 
-[node name="Icon" type="TextureRect" parent="Metrics/SP"]
+[node name="Icon" type="TextureRect" parent="Metrics/SP" unique_id=1500716809]
+layout_mode = 0
 offset_right = 13.0
 offset_bottom = 7.0
 mouse_filter = 2
 texture = SubResource("SP")
 
-[node name="Number" parent="Metrics/SP" instance=ExtResource("num_top")]
+[node name="Number" parent="Metrics/SP" unique_id=213190924 instance=ExtResource("num_top")]
 material = SubResource("NumberKey")
 use_parent_material = false
+layout_mode = 1
+anchors_preset = 10
 anchor_right = 1.0
 offset_left = 13.0
 offset_right = 1.0
-texture = SubResource("Atlas_digits")
 mouse_filter = 2
-
+texture = SubResource("Atlas_digits")

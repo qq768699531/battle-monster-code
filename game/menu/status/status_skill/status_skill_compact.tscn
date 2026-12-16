@@ -1,84 +1,99 @@
 [gd_scene format=3]
-[ext_resource type="Texture2D" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="Script" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
+
 [ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="Script" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
+[ext_resource type="Texture2D" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+
 [sub_resource type="AtlasTexture" id="Atlas_status_header"]
 atlas = ExtResource("sheet")
 region = Rect2(0, 0, 60, 30)
-[sub_resource type="AtlasTexture" id="Atlas_empty_book"]
-atlas = ExtResource("sheet")
-region = Rect2(60, 0, 15, 19)
-[sub_resource type="AtlasTexture" id="Atlas_lock"]
-atlas = ExtResource("sheet")
-region = Rect2(0, 30, 10, 13)
+
 [sub_resource type="AtlasTexture" id="Frame"]
 atlas = SubResource("Atlas_status_header")
 region = Rect2(30, 0, 30, 30)
+
 [sub_resource type="AtlasTexture" id="SelectedFrame"]
 atlas = SubResource("Atlas_status_header")
 region = Rect2(0, 0, 30, 30)
-[sub_resource type="StyleBoxEmpty" id="Empty"]
+
 [sub_resource type="StyleBoxFlat" id="Compact"]
 bg_color = Color(0.027451, 0.058824, 0.105882, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 anti_aliasing = false
+
 [sub_resource type="StyleBoxFlat" id="CompactSelected"]
 bg_color = Color(1, 0.713725, 0.0941176, 1)
 corner_radius_top_left = 1
 corner_radius_top_right = 1
-corner_radius_bottom_left = 1
 corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
 anti_aliasing = false
 
-[node name="Skill" type="Button"]
-script = ExtResource("script")
+[sub_resource type="AtlasTexture" id="Atlas_empty_book"]
+atlas = ExtResource("sheet")
+region = Rect2(60, 0, 15, 19)
+
+[sub_resource type="AtlasTexture" id="Atlas_lock"]
+atlas = ExtResource("sheet")
+region = Rect2(0, 30, 10, 13)
+
+[node name="Skill" type="Button" unique_id=182767369]
 custom_minimum_size = Vector2(30, 30)
 offset_right = 30.0
 offset_bottom = 30.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/disabled = SubResource("Empty")
-[node name="Frame" type="TextureRect" parent="."]
+theme_override_styles/focus = SubResource("Empty")
+script = ExtResource("script")
+
+[node name="Frame" type="TextureRect" parent="." unique_id=870778311]
 visible = false
-anchors_preset = 15
+texture_filter = 1
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-texture_filter = 1
-expand_mode = 1
 texture = SubResource("Frame")
-[node name="Selection" type="TextureRect" parent="."]
+expand_mode = 1
+
+[node name="Selection" type="TextureRect" parent="." unique_id=20103040]
 visible = false
-anchors_preset = 15
+texture_filter = 1
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-texture_filter = 1
-expand_mode = 1
 texture = SubResource("SelectedFrame")
-[node name="CompactFrame" type="Panel" parent="."]
-visible = true
-anchors_preset = 15
+expand_mode = 1
+
+[node name="CompactFrame" type="Panel" parent="." unique_id=822777644]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Compact")
-[node name="CompactSelection" type="Panel" parent="."]
+
+[node name="CompactSelection" type="Panel" parent="." unique_id=1935925914]
 visible = false
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("CompactSelected")
-[node name="EmptyBook" type="TextureRect" parent="."]
-anchors_preset = 8
+
+[node name="EmptyBook" type="TextureRect" parent="." unique_id=1230974099]
+texture_filter = 1
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -88,11 +103,12 @@ offset_top = -9.0
 offset_right = 8.0
 offset_bottom = 10.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Atlas_empty_book")
-[node name="Lock" type="TextureRect" parent="."]
+
+[node name="Lock" type="TextureRect" parent="." unique_id=2063749015]
 visible = false
-anchors_preset = 8
+texture_filter = 1
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -102,30 +118,31 @@ offset_top = -6.0
 offset_right = 5.0
 offset_bottom = 7.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Atlas_lock")
-[node name="LearnedIcon" parent="." instance=ExtResource("icon")]
+
+[node name="LearnedIcon" parent="." unique_id=1344673270 instance=ExtResource("icon")]
 visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 0.0
-offset_bottom = 0.0
-mouse_filter = 2
-[node name="Level" parent="." instance=ExtResource("number")]
+layout_mode = 1
+
+[node name="Level" parent="." unique_id=1777562074 instance=ExtResource("number")]
 visible = false
+layout_mode = 0
 offset_left = 14.0
 offset_top = 17.0
 offset_right = 24.0
 offset_bottom = 24.0
 mouse_filter = 2
-[node name="Unknown" parent="." instance=ExtResource("label")]
+
+[node name="Unknown" parent="." unique_id=449036027 instance=ExtResource("label")]
 visible = false
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
 text = "--"
 horizontal_alignment = 1
 vertical_alignment = 1

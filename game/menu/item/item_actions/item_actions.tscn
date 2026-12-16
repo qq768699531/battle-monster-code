@@ -1,17 +1,18 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/menu/item/item_actions/item_actions.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="Script" path="res://game/menu/item/item_actions/item_actions.gd" id="script"]
 
-[node name="ItemActions" type="VBoxContainer"]
+[node name="ItemActions" type="VBoxContainer" unique_id=1962890055]
 offset_right = 49.0
 offset_bottom = 45.0
 mouse_filter = 2
 theme_override_constants/separation = 1
 script = ExtResource("script")
 
-[node name="Use" parent="." instance=ExtResource("button")]
+[node name="Use" parent="." unique_id=1196699624 instance=ExtResource("button")]
 layout_mode = 2
 button_pressed = true
-[node name="Discard" parent="." instance=ExtResource("button")]
+
+[node name="Discard" parent="." unique_id=169840197 instance=ExtResource("button")]
 layout_mode = 2

@@ -1,9 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/anim/portrait_animation/portrait_animation.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
+[ext_resource type="Script" path="res://engine/anim/portrait_animation/portrait_animation.gd" id="script"]
 
-[node name="PortraitAnimation" type="Node2D"]
+[node name="PortraitAnimation" type="Node2D" unique_id=1967854430]
 script = ExtResource("script")
 
-[node name="Animation" parent="." instance=ExtResource("animation")]
+[node name="Animation" parent="." unique_id=1916879017 instance=ExtResource("animation")]

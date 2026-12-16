@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tests/tools/check_battle_items_export.gd" id="script"]
 
-[node name="BattleItemsExportCheck" type="Node"]
+[node name="BattleItemsExportCheck" type="Node" unique_id=687293639]
 script = ExtResource("script")

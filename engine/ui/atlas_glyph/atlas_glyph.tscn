@@ -1,12 +1,14 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene format=3]
 
-[node name="AtlasGlyph" type="Control"]
-layout_mode = 2
+[node name="AtlasGlyph" type="Control" unique_id=780839777]
+use_parent_material = true
 custom_minimum_size = Vector2(5, 7)
-use_parent_material = true
+layout_mode = 3
+anchors_preset = 0
 
-[node name="Image" type="TextureRect" parent="."]
-expand_mode = 1
+[node name="Image" type="TextureRect" parent="." unique_id=1951717353]
 texture_filter = 1
-mouse_filter = 2
 use_parent_material = true
+layout_mode = 0
+mouse_filter = 2
+expand_mode = 1

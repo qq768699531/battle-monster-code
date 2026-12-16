@@ -1,11 +1,20 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="portrait"]
 [ext_resource type="Script" path="res://game/field/runtime/story_choice/story_choice.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="portrait"]
-[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+
+[sub_resource type="Gradient" id="first_gradient"]
+colors = PackedColorArray(0, 0.501961, 0.792157, 1, 0.0156863, 0.0470588, 0.184314, 1)
+
+[sub_resource type="GradientTexture2D" id="first_gradient_texture"]
+gradient = SubResource("first_gradient")
+width = 1
+height = 168
+fill_to = Vector2(0, 1)
 
 [sub_resource type="StyleBoxFlat" id="outline"]
 draw_center = false
@@ -19,16 +28,6 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="Gradient" id="first_gradient"]
-colors = PackedColorArray(0, 0.501961, 0.792157, 1, 0.0156863, 0.0470588, 0.184314, 1)
-
-[sub_resource type="GradientTexture2D" id="first_gradient_texture"]
-gradient = SubResource("first_gradient")
-width = 1
-height = 168
-fill_from = Vector2(0, 0)
-fill_to = Vector2(0, 1)
-
 [sub_resource type="Gradient" id="second_gradient"]
 colors = PackedColorArray(0.796078, 0, 0, 1, 0.176471, 0.0313725, 0.0352941, 1)
 
@@ -36,47 +35,54 @@ colors = PackedColorArray(0.796078, 0, 0, 1, 0.176471, 0.0313725, 0.0352941, 1)
 gradient = SubResource("second_gradient")
 width = 1
 height = 168
-fill_from = Vector2(0, 0)
 fill_to = Vector2(0, 1)
 
-[node name="StoryChoice" type="Control"]
+[node name="StoryChoice" type="Control" unique_id=467106752]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1158228932 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 240)
 
-[node name="Body" type="Control" parent="."]
+[node name="Body" type="Control" parent="." unique_id=1639698267]
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Interior" type="Control" parent="Body"]
+[node name="Interior" type="Control" parent="Body" unique_id=2047760670]
+anchors_preset = 0
 offset_left = 92.0
 offset_top = 22.0
 offset_right = 308.0
 offset_bottom = 222.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/Interior" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/Interior" unique_id=28718428 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="First" type="Control" parent="Body"]
+border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="First" type="Control" parent="Body" unique_id=1045826642]
+anchors_preset = 0
 offset_left = 90.0
 offset_top = 20.0
 offset_right = 200.0
 offset_bottom = 224.0
 
-[node name="PortraitClip" type="Control" parent="Body/First"]
+[node name="PortraitClip" type="Control" parent="Body/First" unique_id=543184719]
+clip_contents = true
+anchors_preset = 0
 offset_left = 6.0
 offset_top = 6.0
 offset_right = 107.0
 offset_bottom = 174.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Background" type="TextureRect" parent="Body/First/PortraitClip"]
+[node name="Background" type="TextureRect" parent="Body/First/PortraitClip" unique_id=256301304]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -87,10 +93,11 @@ mouse_filter = 2
 texture = SubResource("first_gradient_texture")
 expand_mode = 1
 
-[node name="Portrait" parent="Body/First/PortraitClip" instance=ExtResource("portrait")]
+[node name="Portrait" parent="Body/First/PortraitClip" unique_id=2112550699 instance=ExtResource("portrait")]
 position = Vector2(140, 168)
 
-[node name="PortraitOutline" type="Panel" parent="Body/First"]
+[node name="PortraitOutline" type="Panel" parent="Body/First" unique_id=175199600]
+layout_mode = 0
 offset_left = 5.0
 offset_top = 5.0
 offset_right = 108.0
@@ -98,7 +105,9 @@ offset_bottom = 175.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
-[node name="Button" parent="Body/First" instance=ExtResource("button")]
+[node name="Button" parent="Body/First" unique_id=259761663 instance=ExtResource("button")]
+custom_minimum_size = Vector2(100, 23)
+layout_mode = 0
 offset_left = 6.0
 offset_top = 177.0
 offset_right = 106.0
@@ -106,30 +115,32 @@ offset_bottom = 200.0
 mouse_filter = 2
 button_size = Vector2(100, 23)
 
-[node name="Name" parent="Body/First" instance=ExtResource("label")]
+[node name="Name" parent="Body/First" unique_id=696119329 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 177.0
 offset_right = 106.0
 offset_bottom = 200.0
-mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Second" type="Control" parent="Body"]
+[node name="Second" type="Control" parent="Body" unique_id=1042382720]
+anchors_preset = 0
 offset_left = 200.0
 offset_top = 20.0
 offset_right = 310.0
 offset_bottom = 224.0
 
-[node name="PortraitClip" type="Control" parent="Body/Second"]
+[node name="PortraitClip" type="Control" parent="Body/Second" unique_id=665753015]
+clip_contents = true
+anchors_preset = 0
 offset_left = 3.0
 offset_top = 6.0
 offset_right = 104.0
 offset_bottom = 174.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Background" type="TextureRect" parent="Body/Second/PortraitClip"]
+[node name="Background" type="TextureRect" parent="Body/Second/PortraitClip" unique_id=977680457]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -140,10 +151,11 @@ mouse_filter = 2
 texture = SubResource("second_gradient_texture")
 expand_mode = 1
 
-[node name="Portrait" parent="Body/Second/PortraitClip" instance=ExtResource("portrait")]
+[node name="Portrait" parent="Body/Second/PortraitClip" unique_id=1641458890 instance=ExtResource("portrait")]
 position = Vector2(-41, 168)
 
-[node name="PortraitOutline" type="Panel" parent="Body/Second"]
+[node name="PortraitOutline" type="Panel" parent="Body/Second" unique_id=110699741]
+layout_mode = 0
 offset_left = 2.0
 offset_top = 5.0
 offset_right = 105.0
@@ -151,7 +163,9 @@ offset_bottom = 175.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("outline")
 
-[node name="Button" parent="Body/Second" instance=ExtResource("button")]
+[node name="Button" parent="Body/Second" unique_id=1778228315 instance=ExtResource("button")]
+custom_minimum_size = Vector2(100, 23)
+layout_mode = 0
 offset_left = 4.0
 offset_top = 177.0
 offset_right = 104.0
@@ -159,11 +173,11 @@ offset_bottom = 200.0
 mouse_filter = 2
 button_size = Vector2(100, 23)
 
-[node name="Name" parent="Body/Second" instance=ExtResource("label")]
+[node name="Name" parent="Body/Second" unique_id=1397965934 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 4.0
 offset_top = 177.0
 offset_right = 104.0
 offset_bottom = 200.0
-mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1

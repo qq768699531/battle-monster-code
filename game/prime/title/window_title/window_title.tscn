@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/title/window_title/window_title.gd" id="1"]
 [ext_resource type="Shader" path="res://game/prime/title/window_title/prime_title.gdshader" id="2"]
@@ -6,8 +6,9 @@
 [sub_resource type="ShaderMaterial" id="TitleMaterial"]
 shader = ExtResource("2")
 
-[node name="WindowTitle" type="Control"]
-mouse_filter = 2
+[node name="WindowTitle" type="Control" unique_id=994585056]
 material = SubResource("TitleMaterial")
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
 script = ExtResource("1")
-

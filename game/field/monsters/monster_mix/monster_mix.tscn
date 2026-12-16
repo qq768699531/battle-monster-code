@@ -1,34 +1,28 @@
-[gd_scene load_steps=37 format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
-[ext_resource type="AnimationLibrary" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="option"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
+[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_004.webp" id="grade_sheet"]
+[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_004.webp" id="grade_sheet"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="option"]
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" path="res://game/field/monsters/monster_mix/monster_mix.gd" id="script"]
+[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="AnimationLibrary" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
-[sub_resource type="AtlasTexture" id="ExplanationArrow"]
-atlas = ExtResource("Sheet_common_ui_battle")
-region = Rect2(1272, 53, 6, 7)
+
+[sub_resource type="StyleBoxEmpty" id="EmptyButton"]
+
 [sub_resource type="AtlasTexture" id="Grade0"]
 atlas = ExtResource("grade_sheet")
 region = Rect2(0, 0, 53, 10)
@@ -52,37 +46,6 @@ region = Rect2(215, 0, 53, 10)
 [sub_resource type="AtlasTexture" id="Grade5"]
 atlas = ExtResource("grade_sheet")
 region = Rect2(268, 0, 29, 10)
-[sub_resource type="AtlasTexture" id="MixMarker"]
-atlas = ExtResource("part_mix_marker")
-region = Rect2(18, 0, 9, 9)
-
-[sub_resource type="StyleBoxEmpty" id="EmptyButton"]
-
-[sub_resource type="StyleBoxFlat" id="MixButtonNormal"]
-bg_color = Color(0.627451, 0.627451, 0.627451, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.117647, 0.117647, 0.117647, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="MixButtonPressed"]
-bg_color = Color(0.462745, 0.462745, 0.462745, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.117647, 0.117647, 0.117647, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_left = 1
-corner_radius_bottom_right = 1
-anti_aliasing = false
 
 [sub_resource type="Animation" id="Run"]
 resource_name = "run"
@@ -136,7 +99,6 @@ tracks/3/keys = {
 "update": 0,
 "values": [1.0, 0.0, 0.0]
 }
-
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
@@ -155,50 +117,55 @@ _data = {
 &"run": SubResource("Run")
 }
 
-[node name="MonsterMix" type="Control"]
+[node name="MonsterMix" type="Control" unique_id=1918324254]
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="ShakeAnimation" type="AnimationPlayer" parent="."]
-libraries = {&"": ExtResource("work_animation")}
+[node name="ShakeAnimation" type="AnimationPlayer" parent="." unique_id=794553657]
+libraries/ = ExtResource("work_animation")
 
-[node name="ResultAnimation" type="AnimationPlayer" parent="."]
-libraries = {&"": ExtResource("work_animation")}
+[node name="ResultAnimation" type="AnimationPlayer" parent="." unique_id=1422639573]
+libraries/ = ExtResource("work_animation")
 
-[connection signal="animation_finished" from="ShakeAnimation" to="." method="_shake_finished"]
-
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1418305390 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 240)
 
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=1034668659]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Subtitle" parent="Body" instance=ExtResource("label")]
+mouse_filter = 2
+
+[node name="Subtitle" parent="Body" unique_id=1066577685 instance=ExtResource("label")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 94.0
 offset_top = 26.0
 offset_right = 306.0
 offset_bottom = 36.0
 horizontal_alignment = 1
 
-[node name="ListFrame" type="Control" parent="Body"]
+[node name="ListFrame" type="Control" parent="Body" unique_id=480106477]
 unique_name_in_owner = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 43.0
 offset_right = 306.0
 offset_bottom = 90.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/ListFrame" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/ListFrame" unique_id=1696988754 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="ListStrip" type="ColorRect" parent="Body"]
+[node name="ListStrip" type="ColorRect" parent="Body" unique_id=305845989]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 95.0
 offset_top = 78.0
 offset_right = 305.0
@@ -206,8 +173,9 @@ offset_bottom = 89.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
-[node name="ListCount" parent="Body" instance=ExtResource("num_top")]
+[node name="ListCount" parent="Body" unique_id=1696833644 instance=ExtResource("num_top")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 63.0
 offset_top = 80.0
 offset_right = 123.0
@@ -215,118 +183,132 @@ offset_bottom = 89.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
-[node name="ListMoney" parent="Body" instance=ExtResource("money")]
+[node name="ListMoney" parent="Body" unique_id=234531473 instance=ExtResource("money")]
 unique_name_in_owner = true
-length = 92.0
-height = 9.0
+layout_mode = 0
 offset_left = 211.0
 offset_top = 79.0
 offset_right = 303.0
 offset_bottom = 88.0
+height = 9.0
 
-[node name="MonsterGrid" parent="Body" instance=ExtResource("grid")]
+[node name="MonsterGrid" parent="Body" unique_id=345933630 instance=ExtResource("grid")]
 unique_name_in_owner = true
+layout_mode = 0
 offset_left = 98.0
 offset_top = 46.0
 offset_right = 303.0
 offset_bottom = 79.0
 cell_scene = ExtResource("ball")
 
-[node name="Info" type="Control" parent="Body"]
+[node name="Info" type="Control" parent="Body" unique_id=1613407747]
 unique_name_in_owner = true
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 92.0
 offset_right = 306.0
 offset_bottom = 121.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/Info" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/Info" unique_id=483999260 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-[node name="Level" parent="Body/Info" instance=ExtResource("metric")]
+[node name="Level" parent="Body/Info" unique_id=1250023962 instance=ExtResource("metric")]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 4.0
 offset_right = 71.0
 offset_bottom = 11.0
 
-[node name="Brain" parent="Body/Info" instance=ExtResource("metric")]
+[node name="Brain" parent="Body/Info" unique_id=883212141 instance=ExtResource("metric")]
+layout_mode = 0
 offset_left = 3.0
 offset_top = 18.0
 offset_right = 71.0
 offset_bottom = 25.0
 
-[node name="Name" parent="Body/Info" instance=ExtResource("label")]
+[node name="Name" parent="Body/Info" unique_id=1212994495 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 75.0
 offset_top = 14.0
 offset_right = 209.0
 offset_bottom = 24.0
 
-[node name="Rarity" type="TextureRect" parent="Body/Info"]
+[node name="Rarity" type="TextureRect" parent="Body/Info" unique_id=1077205414]
+texture_filter = 1
+layout_mode = 0
 offset_left = 75.0
 offset_top = 3.0
 offset_right = 128.0
 offset_bottom = 13.0
 mouse_filter = 2
-texture_filter = 1
 
-[node name="Result" parent="Body/Info" instance=ExtResource("label")]
+[node name="Result" parent="Body/Info" unique_id=326167609 instance=ExtResource("label")]
 visible = false
+layout_mode = 0
 offset_left = 3.0
 offset_top = 9.0
 offset_right = 209.0
 offset_bottom = 19.0
 horizontal_alignment = 1
 
-[node name="MixButton" type="Button" parent="Body"]
+[node name="MixButton" type="Button" parent="Body" unique_id=539779397]
 unique_name_in_owner = true
 visible = false
+layout_mode = 0
 offset_left = 179.0
 offset_top = 225.0
 offset_right = 221.0
 offset_bottom = 237.0
-mouse_filter = 0
 theme_override_styles/normal = SubResource("EmptyButton")
-theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/focus = SubResource("EmptyButton")
 
-[node name="Confirm" type="Control" parent="Body"]
+[node name="Confirm" type="Control" parent="Body" unique_id=1236114870]
 unique_name_in_owner = true
 visible = false
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Panel" type="Control" parent="Body/Confirm"]
+[node name="Panel" type="Control" parent="Body/Confirm" unique_id=1948634022]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 22.0
 offset_right = 306.0
 offset_bottom = 121.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/Confirm/Panel" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/Confirm/Panel" unique_id=1073340938 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Option0" parent="Body/Confirm" instance=ExtResource("option")]
-row_width = 112
-row_height = 18
+[node name="Option0" parent="Body/Confirm" unique_id=1988649496 instance=ExtResource("option")]
+custom_minimum_size = Vector2(112, 18)
+layout_mode = 0
 offset_left = 144.0
 offset_top = 33.0
 offset_right = 256.0
 offset_bottom = 51.0
-
-[node name="Option1" parent="Body/Confirm" instance=ExtResource("option")]
 row_width = 112
 row_height = 18
+
+[node name="Option1" parent="Body/Confirm" unique_id=694954264 instance=ExtResource("option")]
+custom_minimum_size = Vector2(112, 18)
+layout_mode = 0
 offset_left = 144.0
 offset_top = 66.0
 offset_right = 256.0
 offset_bottom = 84.0
+row_width = 112
+row_height = 18
 
-[node name="Separator" type="ColorRect" parent="Body/Confirm"]
+[node name="Separator" type="ColorRect" parent="Body/Confirm" unique_id=858966952]
+layout_mode = 0
 offset_left = 97.0
 offset_top = 93.0
 offset_right = 303.0
@@ -334,13 +316,15 @@ offset_bottom = 94.0
 mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
-[node name="PercentLabel" parent="Body/Confirm" instance=ExtResource("label")]
+[node name="PercentLabel" parent="Body/Confirm" unique_id=1181679540 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 106.0
 offset_top = 102.0
 offset_right = 166.0
 offset_bottom = 112.0
 
-[node name="Percent" parent="Body/Confirm" instance=ExtResource("num_top")]
+[node name="Percent" parent="Body/Confirm" unique_id=326110390 instance=ExtResource("num_top")]
+layout_mode = 0
 offset_left = 131.0
 offset_top = 104.0
 offset_right = 171.0
@@ -348,40 +332,44 @@ offset_bottom = 111.0
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
-[node name="FeeLabel" parent="Body/Confirm" instance=ExtResource("label")]
+[node name="FeeLabel" parent="Body/Confirm" unique_id=585554007 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 203.0
 offset_top = 102.0
 offset_right = 249.0
 offset_bottom = 112.0
 
-[node name="Fee" parent="Body/Confirm" instance=ExtResource("money")]
-length = 44.0
-height = 7.0
+[node name="Fee" parent="Body/Confirm" unique_id=777810411 instance=ExtResource("money")]
+layout_mode = 0
 offset_left = 249.0
 offset_top = 104.0
 offset_right = 293.0
 offset_bottom = 111.0
+length = 44.0
 
-[node name="Items" type="Control" parent="Body"]
+[node name="Items" type="Control" parent="Body" unique_id=225999227]
 unique_name_in_owner = true
 visible = false
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Panel" type="Control" parent="Body/Items"]
+[node name="Panel" type="Control" parent="Body/Items" unique_id=1549436978]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 43.0
 offset_right = 306.0
 offset_bottom = 121.0
 mouse_filter = 2
 
-[node name="InsetPixelBorder" parent="Body/Items/Panel" instance=ExtResource("pixel_border_component")]
+[node name="InsetPixelBorder" parent="Body/Items/Panel" unique_id=1885782078 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
+bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
-bg_color = Color(0.054902, 0.105882, 0.184314, 1)
-[node name="Separator" type="ColorRect" parent="Body/Items"]
+[node name="Separator" type="ColorRect" parent="Body/Items" unique_id=406052932]
+layout_mode = 0
 offset_left = 97.0
 offset_top = 78.0
 offset_right = 303.0
@@ -389,164 +377,182 @@ offset_bottom = 79.0
 mouse_filter = 2
 color = Color(0.152941, 0.203922, 0.282353, 1)
 
-[node name="Grid" parent="Body/Items" instance=ExtResource("grid")]
+[node name="Grid" parent="Body/Items" unique_id=104593112 instance=ExtResource("grid")]
+layout_mode = 0
 offset_left = 97.0
 offset_top = 46.0
 offset_right = 302.0
 offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 
-[node name="Info" parent="Body/Items" instance=ExtResource("description")]
-content_height = 39.0
+[node name="Info" parent="Body/Items" unique_id=1360349846 instance=ExtResource("description")]
+anchors_preset = 0
 offset_left = 94.0
 offset_top = 82.0
 offset_right = 306.0
 offset_bottom = 121.0
+content_height = 39.0
 
-[node name="Ring" type="Node2D" parent="Body"]
+[node name="Ring" type="Node2D" parent="Body" unique_id=1392336486]
 unique_name_in_owner = true
 
-[node name="Circle" type="Sprite2D" parent="Body/Ring"]
+[node name="Circle" type="Sprite2D" parent="Body/Ring" unique_id=1513200228]
 position = Vector2(200, 172)
 
-[node name="StoneCell" parent="Body" instance=ExtResource("cell")]
+[node name="StoneCell" parent="Body" unique_id=1114040868 instance=ExtResource("cell")]
 visible = false
+layout_mode = 0
 offset_left = 185.0
 offset_top = 157.0
 offset_right = 215.0
 offset_bottom = 187.0
 
-[node name="Portraits" type="Node2D" parent="Body"]
+[node name="Portraits" type="Node2D" parent="Body" unique_id=1664321688]
 unique_name_in_owner = true
 
-[node name="Primary" parent="Body/Portraits" instance=ExtResource("ani")]
+[node name="Primary" parent="Body/Portraits" unique_id=1644555799 instance=ExtResource("ani")]
 position = Vector2(130, 204)
 
-[node name="Secondary" parent="Body/Portraits" instance=ExtResource("ani")]
+[node name="Secondary" parent="Body/Portraits" unique_id=1025716132 instance=ExtResource("ani")]
 position = Vector2(270, 204)
 
-[node name="Merged" parent="Body/Portraits" instance=ExtResource("ani")]
+[node name="Merged" parent="Body/Portraits" unique_id=1640331671 instance=ExtResource("ani")]
 visible = false
 position = Vector2(141, 204)
 
-[node name="Effect" parent="Body/Portraits" instance=ExtResource("ani")]
+[node name="Effect" parent="Body/Portraits" unique_id=1357498093 instance=ExtResource("ani")]
 visible = false
 position = Vector2(164, 212)
 
-[node name="Outcome" type="Control" parent="Body"]
+[node name="Outcome" type="Control" parent="Body" unique_id=1528052566]
 unique_name_in_owner = true
 visible = false
+anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Name" parent="Body/Outcome" instance=ExtResource("label")]
+[node name="Name" parent="Body/Outcome" unique_id=1672970155 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 196.0
 offset_top = 136.0
 offset_right = 296.0
 offset_bottom = 146.0
 horizontal_alignment = 1
 
-[node name="Grade0" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade0" type="TextureRect" parent="Body/Outcome" unique_id=1105136853]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 219.5
 offset_top = 158.0
 offset_right = 272.5
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade0")
 
-[node name="Grade1" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade1" type="TextureRect" parent="Body/Outcome" unique_id=848586329]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 211.5
 offset_top = 158.0
 offset_right = 280.5
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade1")
 
-[node name="Grade2" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade2" type="TextureRect" parent="Body/Outcome" unique_id=1407755042]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 227.5
 offset_top = 158.0
 offset_right = 264.5
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade2")
 
-[node name="Grade3" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade3" type="TextureRect" parent="Body/Outcome" unique_id=349365159]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 218.0
 offset_top = 158.0
 offset_right = 274.0
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade3")
 
-[node name="Grade4" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade4" type="TextureRect" parent="Body/Outcome" unique_id=1020165248]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 219.5
 offset_top = 158.0
 offset_right = 272.5
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade4")
 
-[node name="Grade5" type="TextureRect" parent="Body/Outcome"]
+[node name="Grade5" type="TextureRect" parent="Body/Outcome" unique_id=2021939780]
 visible = false
+texture_filter = 1
+layout_mode = 0
 offset_left = 231.5
 offset_top = 158.0
 offset_right = 260.5
 offset_bottom = 168.0
 mouse_filter = 2
-texture_filter = 1
 texture = SubResource("Grade5")
-[node name="Level" parent="Body/Outcome" instance=ExtResource("metric")]
+
+[node name="Level" parent="Body/Outcome" unique_id=1421251015 instance=ExtResource("metric")]
+layout_mode = 0
 offset_left = 212.0
 offset_top = 181.0
 offset_right = 280.0
 offset_bottom = 188.0
 
-[node name="Brain" parent="Body/Outcome" instance=ExtResource("metric")]
+[node name="Brain" parent="Body/Outcome" unique_id=351934640 instance=ExtResource("metric")]
+layout_mode = 0
 offset_left = 212.0
 offset_top = 195.0
 offset_right = 280.0
 offset_bottom = 202.0
 
-[node name="ResultFooter" type="Control" parent="Body"]
+[node name="ResultFooter" type="Control" parent="Body" unique_id=1089764193]
 visible = false
+anchors_preset = 0
 offset_left = 90.0
 offset_top = 225.0
 offset_right = 310.0
 offset_bottom = 237.0
 mouse_filter = 2
 
-[node name="AcceptHit" type="Button" parent="Body/ResultFooter"]
+[node name="AcceptHit" type="Button" parent="Body/ResultFooter" unique_id=976614003]
+layout_mode = 0
 offset_right = 42.0
 offset_bottom = 12.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("EmptyButton")
-theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/focus = SubResource("EmptyButton")
 
-[node name="BackHit" type="Button" parent="Body/ResultFooter"]
+[node name="BackHit" type="Button" parent="Body/ResultFooter" unique_id=1680183403]
+layout_mode = 0
 offset_left = 178.0
 offset_right = 220.0
 offset_bottom = 12.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("EmptyButton")
-theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/pressed = SubResource("EmptyButton")
+theme_override_styles/hover = SubResource("EmptyButton")
 theme_override_styles/focus = SubResource("EmptyButton")
 
-[node name="RunPlayer" type="AnimationPlayer" parent="."]
+[node name="RunPlayer" type="AnimationPlayer" parent="." unique_id=109659757]
 libraries/ = SubResource("RunLibrary")
 
-[connection signal="pressed" from="Body/ResultFooter/AcceptHit" to="." method="handle_key" binds=["Enter"]]
-[connection signal="pressed" from="Body/ResultFooter/BackHit" to="." method="handle_key" binds=["Escape"]]
+[connection signal="animation_finished" from="ShakeAnimation" to="." method="_shake_finished"]
+[connection signal="pressed" from="Body/ResultFooter/AcceptHit" to="." method="handle_key" binds= ["Enter"]]
+[connection signal="pressed" from="Body/ResultFooter/BackHit" to="." method="handle_key" binds= ["Escape"]]

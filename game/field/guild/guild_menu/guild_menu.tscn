@@ -1,48 +1,52 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 [ext_resource type="Script" path="res://game/field/guild/guild_menu/guild_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
-[node name="GuildMenu" type="Control"]
+[node name="GuildMenu" type="Control" unique_id=643552499]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 script = ExtResource("script")
 
-[node name="Window" parent="." instance=ExtResource("window")]
+[node name="Window" parent="." unique_id=1561035233 instance=ExtResource("window")]
+layout_mode = 0
 window_size = Vector2i(228, 208)
 
-[node name="Body" type="Control" parent="."]
-mouse_filter = 2
+[node name="Body" type="Control" parent="." unique_id=662946537]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Option0" parent="Body" instance=ExtResource("card")]
+mouse_filter = 2
+
+[node name="Option0" parent="Body" unique_id=2042093369 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 69.0
 offset_right = 259.0
 offset_bottom = 89.0
 
-[node name="Option1" parent="Body" instance=ExtResource("card")]
+[node name="Option1" parent="Body" unique_id=1383950654 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 112.0
 offset_right = 259.0
 offset_bottom = 132.0
 
-[node name="Option2" parent="Body" instance=ExtResource("card")]
+[node name="Option2" parent="Body" unique_id=168717884 instance=ExtResource("card")]
 layout_mode = 0
 offset_left = 141.0
 offset_top = 155.0
 offset_right = 259.0
 offset_bottom = 175.0
 
-[node name="AcceptHit" type="Button" parent="Body"]
+[node name="AcceptHit" type="Button" parent="Body" unique_id=893975841]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 90.0
@@ -51,11 +55,11 @@ offset_right = 132.0
 offset_bottom = 221.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
-[node name="BackHit" type="Button" parent="Body"]
+[node name="BackHit" type="Button" parent="Body" unique_id=463340032]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 268.0
@@ -64,6 +68,6 @@ offset_right = 310.0
 offset_bottom = 221.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
+theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")

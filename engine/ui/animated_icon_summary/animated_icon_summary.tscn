@@ -1,60 +1,72 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/animated_icon_summary/animated_icon_summary.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="portrait"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="portrait"]
+[ext_resource type="Script" path="res://engine/ui/animated_icon_summary/animated_icon_summary.gd" id="script"]
 
-[node name="AnimatedIconSummary" type="Control"]
+[node name="AnimatedIconSummary" type="Control" unique_id=1633712900]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
 offset_right = 63.0
 offset_bottom = 24.0
 mouse_filter = 2
-texture_filter = 1
 script = ExtResource("script")
 
-[node name="Backing" parent="." instance=ExtResource("panel")]
+[node name="Backing" parent="." unique_id=257688684 instance=ExtResource("panel")]
+anchors_preset = 0
 offset_right = 24.0
 offset_bottom = 24.0
-border_width = 0
+border_colors = PackedColorArray()
 bg_color = Color(0.094118, 0.05098, 0.015686, 1)
+border_width = 0
 
-[node name="Portrait" parent="." instance=ExtResource("portrait")]
+[node name="Portrait" parent="." unique_id=1007276931 instance=ExtResource("portrait")]
+anchors_preset = 0
 offset_left = 1.0
 offset_top = 1.0
 offset_right = 23.0
 offset_bottom = 23.0
 
-[node name="LevelBacking" parent="." instance=ExtResource("panel")]
+[node name="LevelBacking" parent="." unique_id=1294528044 instance=ExtResource("panel")]
+anchors_preset = 0
 offset_left = 29.0
 offset_top = 3.0
 offset_right = 63.0
 offset_bottom = 10.0
-border_width = 0
+border_colors = PackedColorArray()
 bg_color = Color(0.007843, 0.270588, 0.384314, 1)
+border_width = 0
 
-[node name="LevelIcon" type="TextureRect" parent="."]
+[node name="LevelIcon" type="TextureRect" parent="." unique_id=1019516071]
+layout_mode = 0
 offset_left = 28.0
 offset_top = 1.0
 offset_right = 42.0
 offset_bottom = 8.0
 mouse_filter = 2
 
-[node name="Level" parent="." instance=ExtResource("number")]
+[node name="Level" parent="." unique_id=1655287218 instance=ExtResource("number")]
+anchors_preset = 0
 offset_left = 47.0
 offset_top = 1.0
 offset_right = 61.0
 offset_bottom = 8.0
 alignment = 0
 
-[node name="BadgeBacking" parent="." instance=ExtResource("panel")]
+[node name="BadgeBacking" parent="." unique_id=1861231787 instance=ExtResource("panel")]
+anchors_preset = 0
 offset_left = 38.0
 offset_top = 12.0
 offset_right = 61.0
 offset_bottom = 24.0
-border_width = 0
+border_colors = PackedColorArray()
 bg_color = Color(0.007843, 0.270588, 0.384314, 1)
+border_width = 0
 
-[node name="Badge" type="TextureRect" parent="."]
+[node name="Badge" type="TextureRect" parent="." unique_id=267191006]
+layout_mode = 0
 offset_left = 43.0
 offset_top = 13.0
 offset_right = 56.0

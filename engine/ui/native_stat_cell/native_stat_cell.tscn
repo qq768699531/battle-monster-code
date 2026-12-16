@@ -1,17 +1,28 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://engine/ui/native_stat_cell/native_stat_cell.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Script" path="res://engine/ui/native_stat_cell/native_stat_cell.gd" id="script"]
 
-[node name="NativeStatCell" type="Control"]
-script = ExtResource("script")
+[sub_resource type="Gradient" id="Gradient_qqgwq"]
+colors = PackedColorArray(0.003921569, 0.14509805, 0.20392157, 1, 0.007843138, 0.3137255, 0.44313726, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_wcllc"]
+gradient = SubResource("Gradient_qqgwq")
+width = 256
+height = 1
+
+[node name="NativeStatCell" type="Control" unique_id=791291857]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 57.0
 offset_bottom = 9.0
 mouse_filter = 2
+script = ExtResource("script")
 
-[node name="LeftBorder" type="ColorRect" parent="."]
+[node name="LeftBorder" type="ColorRect" parent="." unique_id=1137097148]
 layout_mode = 1
+anchors_preset = 9
 anchor_bottom = 1.0
 offset_top = 1.0
 offset_right = 1.0
@@ -20,8 +31,9 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.00392157, 0.133333, 0.192157, 1)
 
-[node name="RightBorder" type="ColorRect" parent="."]
+[node name="RightBorder" type="ColorRect" parent="." unique_id=448095429]
 layout_mode = 1
+anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -33,7 +45,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.00784314, 0.313726, 0.439216, 1)
 
-[node name="Gradient" parent="." instance=ExtResource("2")]
+[node name="Gradient" parent="." unique_id=1799107319 instance=ExtResource("2")]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -43,14 +55,18 @@ offset_right = -1.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-[node name="Number" parent="." instance=ExtResource("label")]
+texture = SubResource("GradientTexture2D_wcllc")
+
+[node name="Number" parent="." unique_id=959764801 instance=ExtResource("label")]
+layout_mode = 0
 offset_top = -3.0
 offset_right = 44.0
 offset_bottom = 7.0
 text = "0"
 horizontal_alignment = 2
 
-[node name="Unit" parent="." instance=ExtResource("label")]
+[node name="Unit" parent="." unique_id=1212759412 instance=ExtResource("label")]
+layout_mode = 0
 offset_left = 46.0
 offset_top = -2.0
 offset_right = 56.0

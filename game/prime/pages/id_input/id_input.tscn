@@ -1,21 +1,21 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/id_input/id_input.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/add_value_row/add_value_row.tscn" id="row"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
+[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
+[ext_resource type="PackedScene" path="res://engine/ui/add_value_row/add_value_row.tscn" id="row"]
+[ext_resource type="Script" path="res://game/prime/pages/id_input/id_input.gd" id="script"]
 
-[node name="IdInput" type="Node2D"]
+[node name="IdInput" type="Node2D" unique_id=1192379297]
 script = ExtResource("script")
 
-[node name="AddEntry" parent="." instance=ExtResource("row")]
+[node name="AddEntry" parent="." unique_id=700243987 instance=ExtResource("row")]
 offset_left = 8.0
 offset_top = 168.0
 offset_right = 220.0
 offset_bottom = 194.0
 
-[node name="TouchNumberPad" parent="." instance=ExtResource("pad")]
+[node name="TouchNumberPad" parent="." unique_id=611359661 instance=ExtResource("pad")]
 visible = false
 
-[node name="TouchKeys" parent="." instance=ExtResource("keys")]
+[node name="TouchKeys" parent="." unique_id=1277029876 instance=ExtResource("keys")]
 visible = false

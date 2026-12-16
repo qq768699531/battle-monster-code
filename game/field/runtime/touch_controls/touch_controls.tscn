@@ -1,184 +1,191 @@
-[gd_scene load_steps=12 format=3]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/field/runtime/touch_controls/touch_controls.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/touch_button/touch_button.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+
+[sub_resource type="AtlasTexture" id="Atlas_b0"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(0, 0, 14, 21)
+
+[sub_resource type="AtlasTexture" id="Atlas_b1"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(37, 0, 21, 14)
 
 [sub_resource type="AtlasTexture" id="Atlas_ok"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(111, 74, 16, 9)
 
-[sub_resource type="AtlasTexture" id="Atlas_b0"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(0, 0, 14, 21)
-[sub_resource type="AtlasTexture" id="Atlas_b1"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(37, 0, 21, 14)
 [sub_resource type="AtlasTexture" id="Atlas_b3"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(111, 0, 37, 37)
-[sub_resource type="AtlasTexture" id="Atlas_b9"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(111, 37, 19, 7)
-[sub_resource type="AtlasTexture" id="Atlas_b10"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(148, 37, 25, 7)
-[sub_resource type="AtlasTexture" id="Atlas_b11"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(185, 37, 25, 7)
-[sub_resource type="AtlasTexture" id="Atlas_b12"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(0, 74, 25, 7)
-[sub_resource type="AtlasTexture" id="Atlas_b13"]
-atlas = ExtResource("Sheet_touch_ui_button")
-region = Rect2(37, 74, 24, 7)
+
 [sub_resource type="AtlasTexture" id="Atlas_b14"]
 atlas = ExtResource("Sheet_touch_ui_button")
 region = Rect2(74, 74, 19, 7)
-[node name="TouchControls" type="Node2D"]
+
+[sub_resource type="AtlasTexture" id="Atlas_b12"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(0, 74, 25, 7)
+
+[sub_resource type="AtlasTexture" id="Atlas_b11"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(185, 37, 25, 7)
+
+[sub_resource type="AtlasTexture" id="Atlas_b13"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(37, 74, 24, 7)
+
+[sub_resource type="AtlasTexture" id="Atlas_b10"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(148, 37, 25, 7)
+
+[sub_resource type="AtlasTexture" id="Atlas_b9"]
+atlas = ExtResource("Sheet_touch_ui_button")
+region = Rect2(111, 37, 19, 7)
+
+[node name="TouchControls" type="Node2D" unique_id=766794062]
 visibility_layer = 2
 z_index = 4095
 z_as_relative = false
 texture_filter = 1
 script = ExtResource("1")
 
-[node name="InteractionLayer" type="Node2D" parent="."]
+[node name="InteractionLayer" type="Node2D" parent="." unique_id=184907244]
 
-[node name="Pad" type="Control" parent="InteractionLayer"]
-position = Vector2(-3, 137)
-size = Vector2(106, 106)
+[node name="Pad" type="Control" parent="InteractionLayer" unique_id=687946917]
+layout_mode = 3
+anchors_preset = 0
 offset_left = -3.0
 offset_top = 137.0
 offset_right = 103.0
 offset_bottom = 243.0
 mouse_filter = 2
 
-[node name="Left" parent="InteractionLayer" instance=ExtResource("2")]
+[node name="Left" parent="InteractionLayer" unique_id=330992916 instance=ExtResource("2")]
+offset_left = -3.0
+offset_top = 170.0
+offset_right = 37.0
+offset_bottom = 210.0
 base_texture = SubResource("Atlas_b0")
 base_offset = Vector2(-7, -10)
 key = -3
 style_mask = 1
 press_offset = Vector2(-1, 0)
-offset_left = -3.0
-offset_top = 170.0
-offset_right = 37.0
-offset_bottom = 210.0
 
-[node name="Up" parent="InteractionLayer" instance=ExtResource("2")]
+[node name="Up" parent="InteractionLayer" unique_id=1372484800 instance=ExtResource("2")]
+offset_left = 30.0
+offset_top = 137.0
+offset_right = 70.0
+offset_bottom = 177.0
 base_texture = SubResource("Atlas_b1")
 base_offset = Vector2(-10, -7)
 key = -1
 style_mask = 1
 press_offset = Vector2(0, -1)
-offset_left = 30.0
-offset_top = 137.0
-offset_right = 70.0
-offset_bottom = 177.0
 
-[node name="Right" parent="InteractionLayer" instance=ExtResource("2")]
+[node name="Right" parent="InteractionLayer" unique_id=328232084 instance=ExtResource("2")]
+offset_left = 63.0
+offset_top = 170.0
+offset_right = 103.0
+offset_bottom = 210.0
 base_texture = SubResource("Atlas_b0")
 base_offset = Vector2(-7, -10)
 base_flip_h = true
 key = -4
 style_mask = 1
 press_offset = Vector2(1, 0)
-offset_left = 63.0
-offset_top = 170.0
-offset_right = 103.0
-offset_bottom = 210.0
 
-[node name="Down" parent="InteractionLayer" instance=ExtResource("2")]
+[node name="Down" parent="InteractionLayer" unique_id=1724747138 instance=ExtResource("2")]
+offset_left = 30.0
+offset_top = 203.0
+offset_right = 70.0
+offset_bottom = 243.0
 base_texture = SubResource("Atlas_b1")
 base_offset = Vector2(-10, -7)
 base_flip_v = true
 key = -2
 style_mask = 1
-press_offset = Vector2(0, 1)
-offset_left = 30.0
-offset_top = 203.0
-offset_right = 70.0
-offset_bottom = 243.0
 
-[node name="Confirm" parent="InteractionLayer" instance=ExtResource("2")]
-icon_texture = SubResource("Atlas_ok")
-icon_offset = Vector2(-8, -4)
-key = -5
-style_mask = 32
+[node name="Confirm" parent="InteractionLayer" unique_id=1331850775 instance=ExtResource("2")]
 offset_left = 340.0
 offset_top = 170.0
 offset_right = 380.0
 offset_bottom = 210.0
+icon_texture = SubResource("Atlas_ok")
+icon_offset = Vector2(-8, -4)
+key = -5
+style_mask = 32
 
-[node name="Clear" parent="InteractionLayer" instance=ExtResource("2")]
-base_texture = SubResource("Atlas_b3")
-base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b14")
-icon_offset = Vector2(-9, -3)
+[node name="Clear" parent="InteractionLayer" unique_id=699887520 instance=ExtResource("2")]
 visible = false
-key = -16
-style_mask = 2
 offset_left = 355.0
 offset_top = 110.0
 offset_right = 395.0
 offset_bottom = 150.0
-
-[node name="Menu" parent="InteractionLayer" instance=ExtResource("2")]
 base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b14")
 base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b12")
-icon_offset = Vector2(-12, -3)
+icon_offset = Vector2(-9, -3)
 key = -16
-style_mask = 4
+style_mask = 2
+
+[node name="Menu" parent="InteractionLayer" unique_id=1771779668 instance=ExtResource("2")]
 offset_left = 345.0
 offset_top = 125.0
 offset_right = 385.0
 offset_bottom = 165.0
-
-[node name="Help" parent="InteractionLayer" instance=ExtResource("2")]
 base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b12")
 base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b11")
 icon_offset = Vector2(-12, -3)
-key = -10
+key = -16
 style_mask = 4
+
+[node name="Help" parent="InteractionLayer" unique_id=2024074617 instance=ExtResource("2")]
 offset_left = 10.0
 offset_top = 76.0
 offset_right = 50.0
 offset_bottom = 116.0
-
-[node name="Action" parent="InteractionLayer" instance=ExtResource("2")]
 base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b11")
 base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b13")
 icon_offset = Vector2(-12, -3)
-key = 42
+key = -10
 style_mask = 4
+
+[node name="Action" parent="InteractionLayer" unique_id=1159750084 instance=ExtResource("2")]
 offset_left = 60.0
 offset_top = 76.0
 offset_right = 100.0
 offset_bottom = 116.0
-
-[node name="Network" parent="InteractionLayer" instance=ExtResource("2")]
 base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b13")
 base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b10")
 icon_offset = Vector2(-12, -3)
-key = 48
-style_mask = 8
+key = 42
+style_mask = 4
+
+[node name="Network" parent="InteractionLayer" unique_id=1396376992 instance=ExtResource("2")]
 offset_left = 350.0
 offset_top = 75.0
 offset_right = 390.0
 offset_bottom = 115.0
-
-[node name="Exit" parent="InteractionLayer" instance=ExtResource("2")]
 base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b10")
 base_offset = Vector2(-18, -18)
-icon_texture = SubResource("Atlas_b9")
-icon_offset = Vector2(-9, -3)
-key = 35
-style_mask = 16
+icon_offset = Vector2(-12, -3)
+key = 48
+style_mask = 8
+
+[node name="Exit" parent="InteractionLayer" unique_id=1212487876 instance=ExtResource("2")]
 offset_left = 355.0
 offset_top = 25.0
 offset_right = 395.0
 offset_bottom = 65.0
-
+base_texture = SubResource("Atlas_b3")
+icon_texture = SubResource("Atlas_b9")
+base_offset = Vector2(-18, -18)
+icon_offset = Vector2(-9, -3)
+key = 35
+style_mask = 16

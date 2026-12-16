@@ -1,57 +1,60 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://game/prime/pages/market_sell_list/market_sell_list.gd" id="1"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_list_footer/market_list_footer.tscn" id="list_footer"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_inspector/party_inspector.tscn" id="inspector"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/market_list_footer/market_list_footer.tscn" id="list_footer"]
 
-[node name="SellList" type="Node2D"]
+[node name="SellList" type="Node2D" unique_id=1322656575]
 script = ExtResource("1")
 
-[node name="Frame" parent="." instance=ExtResource("2")]
+[node name="Frame" parent="." unique_id=983621897 instance=ExtResource("2")]
 window_size = Vector2i(228, 212)
 
-[node name="Bounds" type="Control" parent="."]
+[node name="Bounds" type="Control" parent="." unique_id=1012865362]
+layout_mode = 3
+anchors_preset = 0
 offset_left = 86.0
 offset_top = 14.0
 offset_right = 314.0
 offset_bottom = 226.0
 mouse_filter = 2
 
-[node name="BodyClip" type="Control" parent="Bounds"]
+[node name="BodyClip" type="Control" parent="Bounds" unique_id=257418188]
+clip_contents = true
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
 mouse_filter = 2
-clip_contents = true
 
-[node name="Body" type="Control" parent="Bounds/BodyClip"]
+[node name="Body" type="Control" parent="Bounds/BodyClip" unique_id=1758878950]
+anchors_preset = 0
 offset_right = 228.0
 offset_bottom = 212.0
 mouse_filter = 2
 
-[node name="ListFrame" parent="Bounds/BodyClip/Body" instance=ExtResource("4")]
+[node name="ListFrame" parent="Bounds/BodyClip/Body" unique_id=1748605954 instance=ExtResource("4")]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 176.0
-mouse_filter = 2
 bg_color = Color(0, 0, 0, 0)
 
-[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body"]
+[node name="RowsClip" type="Control" parent="Bounds/BodyClip/Body" unique_id=826453631]
 clip_contents = true
-layout_mode = 0
+anchors_preset = 0
 offset_left = 12.0
 offset_top = 24.0
 offset_right = 203.0
 offset_bottom = 174.0
 mouse_filter = 2
 
-[node name="Rows" type="VBoxContainer" parent="Bounds/BodyClip/Body/RowsClip"]
+[node name="Rows" type="VBoxContainer" parent="Bounds/BodyClip/Body/RowsClip" unique_id=5258000]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
@@ -60,31 +63,29 @@ offset_bottom = 149.0
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Scrollbar" parent="Bounds/BodyClip/Body" instance=ExtResource("8")]
+[node name="Scrollbar" parent="Bounds/BodyClip/Body" unique_id=730324661 instance=ExtResource("8")]
 layout_mode = 0
-mouse_filter = 2
 offset_left = 204.0
 offset_top = 25.0
 offset_right = 217.0
 offset_bottom = 173.0
+mouse_filter = 2
 
-[node name="Empty" parent="Bounds/BodyClip/Body" instance=ExtResource("5")]
+[node name="Empty" parent="Bounds/BodyClip/Body" unique_id=1165436904 instance=ExtResource("5")]
 layout_mode = 0
 offset_left = 23.0
 offset_top = 35.0
 offset_right = 183.0
 offset_bottom = 45.0
-mouse_filter = 2
 text = "没有出售中的精灵球."
 
-[node name="ListFooter" parent="Bounds/BodyClip/Body" instance=ExtResource("list_footer")]
+[node name="ListFooter" parent="Bounds/BodyClip/Body" unique_id=381351022 instance=ExtResource("list_footer")]
 layout_mode = 0
 offset_left = 4.0
 offset_top = 178.0
 offset_right = 220.0
 offset_bottom = 194.0
-mouse_filter = 2
 
-[node name="Inspector" parent="." instance=ExtResource("inspector")]
+[node name="Inspector" parent="." unique_id=477063560 instance=ExtResource("inspector")]
 
 [connection signal="closed" from="Inspector" to="." method="_on_detail_closed"]

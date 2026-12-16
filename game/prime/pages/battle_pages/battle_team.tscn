@@ -1,12 +1,15 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_team.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/team_preview/team_preview.tscn" id="panel"]
+[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_team.gd" id="script"]
 
-[node name="BattleTeam" type="Control"]
+[node name="BattleTeam" type="Control" unique_id=1738615282]
+layout_mode = 3
+anchors_preset = 0
 offset_right = 212.0
 offset_bottom = 76.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Panel" parent="." instance=ExtResource("panel")]
+[node name="Panel" parent="." unique_id=599992928 instance=ExtResource("panel")]
+layout_mode = 0

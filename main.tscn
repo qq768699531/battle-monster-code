@@ -19,6 +19,8 @@ event_scripts = ExtResource("8")
 visible = false
 z_index = 900
 
-[node name="DynamicContent" type="Node2D" parent="."]
+[node name="DynamicContent" type="Node2D" parent="." unique_id=1699699090]
 
-[node name="BusyOverlay" parent="." instance=ExtResource("busy")]
+[node name="BusyOverlay" parent="." unique_id=476840260 instance=ExtResource("busy")]
+layout_mode = 3
+anchors_preset = 0

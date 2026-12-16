@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://engine/ui/message_stack/message_stack_entry.gd" id="script"]
 
@@ -6,8 +6,11 @@
 resource_name = "life"
 length = 4.0
 tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
 tracks/0/path = NodePath(".:self_modulate:a")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.2, 3.85, 4),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
@@ -15,14 +18,18 @@ tracks/0/keys = {
 "values": [0.0, 1.0, 1.0, 0.0]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath("Background:modulate:a")
 tracks/1/interp = 1
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.2, 3.75, 4),
 "transitions": PackedFloat32Array(1, 1, 1, 1),
 "update": 0,
 "values": [0.0, 0.8627451, 0.8627451, 0.0]
 }
+
 [sub_resource type="AnimationLibrary" id="library"]
 _data = {
 &"life": SubResource("life")
@@ -32,9 +39,11 @@ _data = {
 resource_name = "move"
 length = 0.2
 tracks/0/type = "value"
-tracks/0/path = NodePath(".:position:y")
+tracks/0/imported = false
 tracks/0/enabled = false
+tracks/0/path = NodePath(".:position:y")
 tracks/0/interp = 1
+tracks/0/loop_wrap = true
 tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
@@ -42,8 +51,11 @@ tracks/0/keys = {
 "values": [0.0, 0.5, 0.75, 0.875, 1.0]
 }
 tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
 tracks/1/path = NodePath(".:position:y")
 tracks/1/interp = 1
+tracks/1/loop_wrap = true
 tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15, 0.2),
 "transitions": PackedFloat32Array(1, 1, 1, 1, 1),
@@ -52,15 +64,20 @@ tracks/1/keys = {
 }
 
 [sub_resource type="AnimationLibrary" id="movement_library"]
-_data = {&"move": SubResource("move")}
+_data = {
+&"move": SubResource("move")
+}
 
-[node name="MessageStackEntry" type="Control"]
+[node name="MessageStackEntry" type="Control" unique_id=792124743]
 visible = false
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=2043437348]
 show_behind_parent = true
+layout_mode = 0
 offset_left = -2.0
 offset_top = -2.0
 offset_right = 2.0
@@ -68,12 +85,10 @@ offset_bottom = 12.0
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": SubResource("library")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1632532993]
+libraries/ = SubResource("library")
 
-[node name="MovePlayer" type="AnimationPlayer" parent="."]
-libraries = {&"": SubResource("movement_library")}
+[node name="MovePlayer" type="AnimationPlayer" parent="." unique_id=1972858829]
+libraries/ = SubResource("movement_library")
 
 [connection signal="animation_finished" from="AnimationPlayer" to="." method="_on_animation_finished"]

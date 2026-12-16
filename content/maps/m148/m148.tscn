@@ -67,7 +67,7 @@ metadata/map_npc = {
 }
 metadata/npc_dialogue = "npc/npc0051.cht"
 
-[node name="DebugNpc" type="Marker2D" parent="Npcs"]
+[node name="DebugNpc" type="Marker2D" parent="Npcs" unique_id=238284560]
 position = Vector2(280, 168)
 metadata/map_npc = {
 "direction_code": 0,

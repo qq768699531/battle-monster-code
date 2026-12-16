@@ -1,11 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="1"]
 
-[node name="DialogPanel" type="Control"]
+[node name="DialogPanel" type="Control" unique_id=1706010150]
+layout_mode = 3
+anchors_preset = 0
 mouse_filter = 2
 
-[node name="Panel" parent="." instance=ExtResource("1")]
+[node name="Panel" parent="." unique_id=837011581 instance=ExtResource("1")]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -14,5 +16,6 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-border_width = 3
 border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.8117647, 0.8, 0.8, 1)
+bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
+border_width = 3
