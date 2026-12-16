@@ -12,6 +12,43 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
 
 
+func test_main_quest_title_renders_same_pixels_in_list_and_detail() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var menu: Control = MenuScene.instantiate()
+	viewport.add_child(menu)
+	var progress := Story.initial_progress(0, 4)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(),
+		AssetCatalog.text_message("evt/evtlist.fxt", 0))
+	menu.select_tab(MenuModel.Tab.QUEST)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var list_image: Image = viewport.get_texture().get_image()
+	menu.press("Enter")
+	menu.press("Enter")
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var detail_image: Image = viewport.get_texture().get_image()
+	var list_pixels := PackedByteArray()
+	var detail_pixels := PackedByteArray()
+	var list_ink := 0
+	for y in range(54, 60):
+		for x in range(98, 172):
+			var list_color := list_image.get_pixel(x, y)
+			var detail_color := detail_image.get_pixel(x, y)
+			var list_is_ink := list_color.g > 0.6 and list_color.g > list_color.r * 1.1
+			var detail_is_ink := detail_color.g > 0.6 and detail_color.g > detail_color.r * 1.1
+			list_pixels.append(int(list_is_ink))
+			detail_pixels.append(int(detail_is_ink))
+			if list_is_ink:
+				list_ink += 1
+	assert_gt(list_ink, 0, "列表标题必须实际绘制")
+	assert_true(menu.quest_detail_open, "测试通过菜单实际进入详情")
+	assert_eq(list_pixels, detail_pixels, "主线标题像素在列表和详情中保持原尺寸")
+
+
 func test_quest_windows_reuse_pixel_border_without_changing_navigation() -> void:
 	var menu: Control = MenuScene.instantiate()
 	add_child_autofree(menu)

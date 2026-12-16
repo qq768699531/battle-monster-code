@@ -43,6 +43,7 @@ offset_right = 78.0
 offset_bottom = 10.0
 mouse_filter = 2
 expand_mode = 1
+stretch_mode = 2
 
 [node name="QuestRow" parent="Panel0" unique_id=738181054 instance=ExtResource("3")]
 layout_mode = 1
@@ -85,6 +86,7 @@ offset_right = 78.0
 offset_bottom = 10.0
 mouse_filter = 2
 expand_mode = 1
+stretch_mode = 2
 
 [node name="QuestRow" parent="Panel1" unique_id=409318186 instance=ExtResource("3")]
 layout_mode = 0
@@ -126,6 +128,7 @@ offset_right = 78.0
 offset_bottom = 10.0
 mouse_filter = 2
 expand_mode = 1
+stretch_mode = 2
 
 [node name="QuestRow0" parent="Panel2" unique_id=826598676 instance=ExtResource("3")]
 layout_mode = 0
