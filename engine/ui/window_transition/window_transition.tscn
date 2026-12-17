@@ -596,12 +596,9 @@ offset_bottom = -15.0
 mouse_filter = 2
 
 [node name="Edge" parent="Bounds/Body" unique_id=602742503 instance=ExtResource("pixel_border_component")]
-layout_mode = 0
-anchors_preset = 0
+layout_mode = 1
 offset_left = 1.0
 offset_right = -1.0
-grow_horizontal = 1
-grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.72549, 0.72549, 0.72549, 1)
 inset_corners = false

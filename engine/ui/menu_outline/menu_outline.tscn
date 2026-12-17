@@ -10,9 +10,6 @@ offset_bottom = 240.0
 mouse_filter = 2
 
 [node name="Outer" parent="." unique_id=371379107 instance=ExtResource("pixel_border_component")]
-layout_mode = 0
-anchors_preset = 0
-grow_horizontal = 1
-grow_vertical = 1
+layout_mode = 1
 border_color = Color(0, 0, 0, 1)
 border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.72549, 0.72549, 0.72549, 1)
