@@ -236,6 +236,11 @@ func _ready() -> void:
 	set_process(true)
 
 
+func finish_launch() -> void:
+	_prime_view.finish_launch()
+	_process(0.0)
+
+
 func _process(delta: float) -> void:
 	if _evolution_view != null:
 		return

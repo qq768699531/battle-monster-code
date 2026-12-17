@@ -303,5 +303,9 @@ func test_welcome_view_uses_scene_progress_and_ready_event() -> void:
 	assert_true(view.regions(paint).is_empty())
 	paint = context.tick(1.501).paint
 	view.advance_welcome(1.501)
+	paint.startup_loading = true
+	view.present(paint)
+	assert_true(view.regions(paint).is_empty(), "欢迎动画结束仍须等待全部资源成功")
+	paint.startup_loading = false
 	view.present(paint)
 	assert_eq(view.regions(paint).size(), 1)

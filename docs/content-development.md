@@ -14,7 +14,7 @@
    `.monster.gd` 结尾的定义脚本。只有登记到 `content/monsters/monster_manifest.tres`
    的内容才会加载，不扫描目录。`id` 使用存档中的整数物种号；新增时选择与清单中现有
    物种不冲突的编号，不建立另一套 ID。
-2. 在脚本中独立填写数据、翻译键和场景；参考
+2. 在脚本中独立填写数据、翻译键和 `scene_path` 场景路径，不要 `preload` 动画场景；参考
    `content/monsters/species/monster_000/monster_000.monster.gd`。
    `data` 必须包含 `attribute_group`、六项整数 `ability_inputs`、六项整数
    `attribute_inputs`、`prime_portrait_position`、`idle_frames` 和 `battle_profile`；
@@ -53,7 +53,7 @@
 
    待机、受击和野外跟随动画必需；设置非空 `awakened` 时还需觉醒待机和受击。
    攻击和技能使用定义中选择的片段，默认使用表中的名称。所有帧、时间和
-   循环设置由场景的 `AnimationPlayer` 管理；新内容加载时会检查动画是否齐全。
+   循环设置由场景的 `AnimationPlayer` 管理；欢迎页加载时检查动画是否齐全。
    游戏的野外方向及战斗待机、受击会直接使用这些语义片段；无需为它们另写原版编号动画。
    将场景加入场景树后，通过场景根节点的 `play_action()` 和脚本的 `Action` 枚举
    选择动作，例如：
@@ -110,8 +110,9 @@
    技能横幅以普通或觉醒待机的首帧作为语义精灵的肖像。
 4. 在 `content/monsters/monster_manifest.tres` 的 `entries` 中添加该定义脚本。
    未登记的脚本不会加载；清单中重复的物种号会报错。替换现有物种时必须替换原来的条目，
-   不能保留两个相同编号。启动预载也只加载清单中精灵的
-   场景，不会扫描精灵目录。
+   不能保留两个相同编号。欢迎页绘制后按显式清单异步加载全部物种表现，不扫描精灵目录。
+   进度前半按清单和去重后已校验的物种场景数计算，后半使用主场景的线程加载进度。
+   全部成功且欢迎动画结束后才显示确定键。
    不完整的玩法数据会导致目录加载报错。调用
    `AssetCatalog.load_monster_content_catalog()` 后可从返回对象的 `monsters` 字典按
    `id` 取得定义，再通过 `scene.instantiate()` 创建场景。重复 ID、缺少场景或翻译键

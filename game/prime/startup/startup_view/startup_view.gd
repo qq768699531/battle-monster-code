@@ -106,7 +106,7 @@ func present(paint: Dictionary) -> void:
 	$Content/Heading.text = _text(_title_id(paint.scene))
 	$Content/Lines.present(layout.lines)
 	$Content/Footer.present(startup_progress,
-		paint.scene == C.NOT_MEM and not startup_ready,
+		paint.scene == C.NOT_MEM and (not startup_ready or paint.get("startup_loading", false)),
 		_text(Msg.Id.CONFIRM_OK),
 		float(paint.get("startup_load_ratio", 1.0)))
 
@@ -122,6 +122,6 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not visible:
 		return result
-	if paint.scene == C.NOT_SPACE or startup_ready:
+	if paint.scene == C.NOT_SPACE or (startup_ready and not paint.get("startup_loading", false)):
 		result.append(Layout._region(TouchCode.Key.OK, okay_rect(paint)))
 	return result

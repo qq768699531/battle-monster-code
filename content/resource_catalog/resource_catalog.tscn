@@ -23,7 +23,6 @@
 [ext_resource type="Script" path="res://game/field/text/native_text_adapter/native_text_adapter.gd" id="22_text_adapter"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/food-recipes.tres" id="23_food_recipes"]
 [ext_resource type="Resource" path="res://content/gameplay_tables/shops.tres" id="24_shops"]
-[ext_resource type="Resource" path="res://content/monsters/monster_manifest.tres" id="25_monsters"]
 
 [sub_resource type="Resource" id="MonsterMixStones"]
 script = ExtResource("20_mix_stones")
@@ -67,7 +66,7 @@ gameplay_table_files = Dictionary[String, String]({
 "passives": "res://content/gameplay_tables/passives.tres",
 "script_battles": "res://content/gameplay_tables/script_battles.tres"
 })
-monster_manifest = ExtResource("25_monsters")
+monster_manifest_path = "res://content/monsters/monster_manifest.tres"
 npc_definition_directory = "res://content/actors"
 battle_drop_tables = ExtResource("11_battle_drops")
 encounter_weights = ExtResource("12_encounter_weights")
