@@ -420,23 +420,32 @@ func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 	Messages.push(-1, "first")
 	Messages.push(-1, "second")
 	Messages.push(-1, "third")
-	assert_true(Messages._clip.clip_contents)
-	assert_lte(Messages._clip.get_global_rect().end.y, hud.get_global_rect().position.y,
-		"入场和叠放内容裁剪在精灵信息框上方")
+	_assert_notices_above_hud(hud)
 	Messages.advance(1.0)
 	var newest: Control = Messages._entries[(Messages._head + MessageStack.SLOT_COUNT - 1) % MessageStack.SLOT_COUNT]
-	var bottom: Vector2 = newest.get_global_transform_with_canvas() * Vector2(0, 12)
+	var bottom: Vector2 = newest.get_global_transform_with_canvas() * Vector2(0, newest.bottom_extent())
 	assert_gte(bottom.y, hud.get_global_rect().position.y - 3.0, "稳定后的提示紧邻信息框上沿")
 	assert_lte(bottom.y, hud.get_global_rect().position.y, "提示不覆盖信息框")
 	assert_eq(Messages.count(), 3, "同名和多条提示仍逐条保留")
 	page._field.position.y = -3.0
-	assert_lte(Messages._clip.get_global_rect().end.y, hud.get_global_rect().position.y,
-		"战斗画面震动时消息也不会遮挡信息框")
+	_assert_notices_above_hud(hud)
 	remove_child(page)
 	page.free()
 	assert_eq(Messages.message_position, previous_position, "离开战斗恢复野外位置")
 	assert_eq(Messages.count(), 3, "切场景时不清除尚未结束的消息")
 	Messages.advance(10.0)
+
+
+func _assert_notices_above_hud(hud: Control) -> void:
+	var visible_count := 0
+	for entry in Messages._entries:
+		if not entry.visible:
+			continue
+		visible_count += 1
+		var bottom: Vector2 = entry.get_global_transform_with_canvas() * Vector2(0, entry.bottom_extent())
+		assert_lte(bottom.y, hud.get_global_transform_with_canvas().origin.y,
+			"入场、叠放和画面震动时提示均不遮挡信息框")
+	assert_eq(visible_count, 3)
 
 
 func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -> void:
