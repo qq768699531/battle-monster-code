@@ -141,7 +141,11 @@ func _compare_library(player: AnimationPlayer, path: String, name: String, prefi
 			same = _compare_track(source, old_animation, converted, track, prefix, same)
 		assert_true(same, "%s %s preserves source tracks" % [path, clip])
 		for track: int in converted.get_track_count():
-			assert_false(String(converted.track_get_path(track)).begins_with("ActorShadow:"))
+			var target := converted.track_get_path(track)
+			if target.get_name(0) == &"ActorShadow":
+				assert_eq(target, ^"ActorShadow:animation_frame", "阴影只接收整帧投影，不直接改写节点属性")
+				assert_eq(converted.track_get_type(track), Animation.TYPE_VALUE)
+				assert_eq(converted.value_track_get_update_mode(track), Animation.UPDATE_DISCRETE)
 	original.free()
 
 
