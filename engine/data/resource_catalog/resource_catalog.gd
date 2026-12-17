@@ -34,6 +34,7 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 @export var animation_scene_provider: Script
 ## 组装层提供帧标识到图集路径与矩形的索引。
 @export var sprite_index_provider: Script
+@export var scrollbar_arrow_sprite_id: String
 ## 道具图标编号对应的精灵帧前缀由内容组装提供。
 @export var item_icon_sprite_prefix: String = ""
 @export var sprite_origins: SpriteOrigins

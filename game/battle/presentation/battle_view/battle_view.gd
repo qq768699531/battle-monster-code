@@ -37,7 +37,6 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const Presentation = preload("res://game/battle/presentation/presentation.gd")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
-const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
 const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
@@ -430,12 +429,9 @@ func _return_revival_due() -> void:
 	_return_revivals_pending = false
 	var revived: Array[int] = battle.revive_by_passive()
 	if not revived.is_empty():
-		battle.result = null
 		_display_balls = battle.presentation_balls()
 	for owner: int in revived:
-		_action.drop_grave(owner)
-		_action.set_idle_pose(owner)
-		_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
+		_action.show_passive_revival(owner)
 		_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
 	_refresh_display()
 
@@ -1596,7 +1592,7 @@ func _inventory_count(item_id: int) -> int:
 ## 复活道具的显示名：优先取背包行的名字（与道具窗口同一套记录），拿不到再按道具记录取。
 func _revive_item_name() -> String:
 	var item_id := Battle.revive_item_id()
-	var rows: Array = Menu.native_inventory_rows(_progress, _presentation.catalog,
+	var rows: Array = ItemInventoryRules.rows_for_bag(_progress, _presentation.catalog,
 		ItemInventoryRules.Bag.ITEMS)
 	for row: Dictionary in rows:
 		if int(row.get("id", -1)) == item_id:

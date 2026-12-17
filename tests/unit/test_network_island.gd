@@ -15,6 +15,7 @@ const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const LogView = preload("res://game/prime/pages/island_log_view/island_log_view.gd")
+const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
 
 ## 面板上的 48 键（窗口页脚中键 `PanelKey.MIDDLE`）。
 const UI_PANEL_KEY := 48
@@ -819,18 +820,21 @@ func test_island_pages_configure_and_present() -> void:
 		page.present(paint)
 		assert_true(page.visible, "%s 在自己那一页可见" % pair[0])
 		var body_clip: Control = page._body_clip
-		var clip: Control = body_clip.get_parent()
+		var clip: Control = body_clip.get_parent().get_parent()
 		var body: Control = body_clip.get_node("Body")
 		var original_size := body.size
-		for state in [2, -2]:
+		for state in [WindowPhase.BAR_FADED, WindowPhase.CLOSING_BODY]:
 			paint.window_state = state
-			paint.window_geometry_phase = 2.5
 			page.present(paint)
-			var frame: Control = page.get_node("Frame")
+			var frame: Control = page.presentation_window()
+			frame.advance_transition(0.075)
+			assert_almost_eq(frame.phase_fraction(), 0.5, 0.01)
+			assert_true(frame.is_ancestor_of(clip))
 			assert_true(clip.clip_contents)
 			assert_almost_eq(clip.get_global_rect().end.y,
 				frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 			assert_eq(body.size, original_size, "正文尺寸在开合时不应改变")
+			frame.advance_transition(1.0)
 
 
 ## 输入时保留列表，数字键盘和确认／清除键位于窗口两侧。

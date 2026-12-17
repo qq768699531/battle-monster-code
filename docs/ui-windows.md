@@ -23,7 +23,8 @@
 - 关窗不等同于 `hide()`：管理器监听窗层的 `visibility_changed` 与 `tree_exited`，
   窗层真正不可见（关窗动画播完、整页被宿主收起、被释放）时才出栈。
 
-旧窗层的去向由**开窗方**决定，`WindowTransition` 用 `keep_previous` 声明：
+旧窗层的去向由**开窗方**决定。动画窗和自绘页通过 `engine/ui/window_manager/window_layer.gd`
+共享 `keep_previous` 和窗口登记逻辑，各自判断开窗状态和槽位；仅复用脚本，不继承场景。
 
 | 取值 | 行为 |
 | --- | --- |

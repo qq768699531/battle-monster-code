@@ -8,6 +8,7 @@ const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 
 class FakeStack extends Control:
@@ -186,11 +187,11 @@ func test_story_reads_and_deletes_padded_inventory_keys() -> void:
 	assert_true(story._delete_inventory_item(7000, 2))
 	assert_true(story.progress.inventory.is_empty(), "超量删除只清空现有数量")
 	assert_true(story._delete_inventory_item(7000, 1), "未持有时删除仍成功")
-	assert_eq(Story._canonical_numeric_key("000"), "0")
-	assert_eq(Story._canonical_numeric_key(""), "")
-	assert_eq(Story.RewardGrant._canonical_numeric_key("0009223372036854775808"),
+	assert_eq(InventoryRules.canonical_numeric_key("000"), "0")
+	assert_eq(InventoryRules.canonical_numeric_key(""), "")
+	assert_eq(InventoryRules.canonical_numeric_key("0009223372036854775808"),
 		"9223372036854775808")
-	assert_eq(Story.RewardGrant._stack_slots(21, 20), 2)
+	assert_eq(InventoryRules.stack_slots(InventoryRules.ItemKind.Kind.GROUP_7, 0, 21), 2)
 	story.dispose()
 
 

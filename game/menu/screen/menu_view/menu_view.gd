@@ -10,7 +10,8 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 signal close_requested
 signal title_requested
 signal shared_page_requested(page: int)
-signal save_requested(progress: Dictionary)
+## 只发保存意图；宿主在确认时检查现场并生成稳定快照。
+signal save_requested
 signal progress_changed(progress: Dictionary)
 signal item_applied(result: Dictionary)
 signal network_purchase_completed
@@ -111,9 +112,7 @@ var party_navigation_open := false
 var party_actions_open := false
 var selected_party_action := 0
 var party_equip_open := false
-var equipment_scroll_start := 0
 var party_equipment_display_open := false
-var selected_equipment_index := 0
 var party_details_open := false
 var selected_party_detail_skill := 0
 var party_discard_open := false
@@ -226,9 +225,7 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	if not party_order.is_empty():
 		selected_party_member_index = int(party_order[0])
 	party_equip_open = false
-	equipment_scroll_start = 0
 	party_equipment_display_open = false
-	selected_equipment_index = 0
 	item_navigation_open = false
 	item_focus = 0
 	item_target_open = false
@@ -365,7 +362,7 @@ func set_touch_key(key: int) -> void:
 
 func request_save() -> void:
 	if not closed:
-		save_requested.emit(story_runtime.progress.duplicate(true))
+		save_requested.emit()
 
 
 func finish_save(error: int) -> void:
@@ -540,22 +537,17 @@ func open_party_equipment() -> void:
 		return
 	party_equip_open = true
 	party_actions_open = false
-	selected_equipment_index = 0
-	equipment_scroll_start = 0
+	_pages.party_equipment.reset_selection()
 	notice = ""
 	_render_content()
 	_pages.party_equipment.window.open_window()
 
 
-func equip_selected_party_member() -> bool:
+func equip_selected_party_member(item_id: int) -> bool:
 	if not party_equip_open or _pages.party_equipment.window.is_transitioning():
 		return false
-	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog, 1)
-	if selected_equipment_index < 0 or selected_equipment_index >= rows.size():
-		return false
 	var result: Dictionary = Menu.equip_party_member(story_runtime.progress, gameplay_catalog,
-		selected_party_member_index,
-		int(rows[selected_equipment_index].id))
+		selected_party_member_index, item_id)
 	if result.status != Menu.PartyChange.CHANGED:
 		return false
 	notice = "已装备 %s" % _native_item_name(result.item)
@@ -1033,7 +1025,7 @@ func buy_network_offer(offer: Dictionary) -> Error:
 
 
 func _selected_inventory_item() -> Dictionary:
-	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog,
+	var rows := ItemInventoryRules.rows_for_bag(story_runtime.progress, gameplay_catalog,
 		selected_bag_category)
 	if selected_item_index < 0 or selected_item_index >= rows.size():
 		return {}
@@ -1075,7 +1067,7 @@ func _confirm_item_mix() -> bool:
 	progress_changed.emit(story_runtime.progress)
 	notice = ""
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
-		MessageStack.push_item_mix(int(item.id))
+		RewardGrant.push_item_mix(int(item.id))
 	else:
 		notice = _menu_text(int(result["message_id"]))
 	_render_content()
@@ -1167,7 +1159,7 @@ func _native_catalog_item_name(item_type: int, index: int) -> String:
 	if gameplay_catalog != null:
 		entry = gameplay_catalog.item(ItemKind.id_of(item_type, index))
 	if entry != null and entry.type == item_type and entry.index == index:
-		return _native_item_name(Menu.item_row(entry))
+		return _native_item_name(ItemInventoryRules.item_row(entry))
 	return "原材料 %d" % index
 
 
@@ -1453,14 +1445,5 @@ func _select_party_slot(index: int) -> void:
 		return
 	party_navigation_open = true
 	selected_party_member_index = index
-	notice = ""
-	_render_content()
-
-
-func _select_party_equipment(index: int) -> void:
-	if not party_equip_open or _pages.party_equipment.window.is_transitioning() \
-			or index < 0 or index >= _pages.party_equipment.slot_count():
-		return
-	selected_equipment_index = index
 	notice = ""
 	_render_content()

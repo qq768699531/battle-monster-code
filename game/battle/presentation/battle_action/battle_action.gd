@@ -234,6 +234,12 @@ func drop_grave(index: int) -> void:
 	graves.erase(index)
 
 
+func show_passive_revival(index: int) -> void:
+	drop_grave(index)
+	set_idle_pose(index)
+	flashes.append({"slot": index, "action": AniAction.Effect.REVIVE})
+
+
 func step_count() -> int:
 	return steps.size()
 

@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -75,7 +76,7 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 	for entry: Array in [[7008, 0], [3001, 2], [4001, 3], [7006, 4], [1001, 0]]:
 		var item_id: int = entry[0]
 		menu.selected_bag_category = entry[1]
-		var rows: Array = Menu.native_inventory_rows(menu.story_runtime.progress, catalog, entry[1])
+		var rows: Array = ItemInventoryRules.rows_for_bag(menu.story_runtime.progress, catalog, entry[1])
 		menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool:
 			return row.id == item_id)
 		assert_true(menu.selected_item_index >= 0, "待丢弃物品在对应背包中")
@@ -186,7 +187,7 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	menu.item_navigation_open = true
 	menu.item_focus = 1
 	menu._render_content()
-	var rows: Array = Menu.native_inventory_rows(progress, menu.gameplay_catalog, 0)
+	var rows: Array = ItemInventoryRules.rows_for_bag(progress, menu.gameplay_catalog, 0)
 	menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool: return row.id == 7008)
 	menu._render_content()
 	menu.open_selected_item_actions()
@@ -250,7 +251,7 @@ func test_level_supplements_catalog_and_replay() -> void:
 			expected_explanation = "主人公获得升至下一等级所需的经验值。"
 		assert_eq(AssetCatalog.text_message("common/item_basic.dat", catalog.item(id).name_record),
 			expected_name, "道具显示名称可解析")
-		assert_eq(Menu.native_item_explanation(Menu.item_row(catalog.item(id)), Callable()),
+		assert_eq(Menu.native_item_explanation(ItemInventoryRules.item_row(catalog.item(id)), Callable()),
 			expected_explanation, "说明表明获得升级所需经验")
 		assert_true(offers.any(func(offer: Dictionary) -> bool:
 			return offer.id == id and offer.cash_price == 1000), "NET 货架出售该道具")
@@ -303,7 +304,7 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 		assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, id - 7000)).error,
 			ItemEffect.item_text("menu_only"), "战斗中不可使用")
 		assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), names[id - 7026])
-		assert_false(Menu.native_item_explanation(Menu.item_row(item), Callable()).is_empty())
+		assert_false(Menu.native_item_explanation(ItemInventoryRules.item_row(item), Callable()).is_empty())
 		assert_true(Menu.native_network_offers().any(func(offer: Dictionary) -> bool:
 			return offer.id == id and offer.cash_price == 1000))
 		var icon: Image = AssetCatalog.item_icon(item.icon).get_image()
@@ -389,7 +390,7 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 func test_talent_book_assigns_and_replays() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var item: ItemDefinition = catalog.item(7029)
-	var row := Menu.item_row(item)
+	var row := ItemInventoryRules.item_row(item)
 	assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), "天赋的咒语书")
 	assert_true(ItemEffect.supports(row) and ItemEffect.needs_target(row))
 	assert_eq(ItemEffect.apply({}, row).error, ItemEffect.item_text("menu_only"))
@@ -505,7 +506,7 @@ func test_skill_book_names_use_rarity_colors() -> void:
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	var page: Control = menu._pages.items
 	var title: Control = page.get_node("BookDetailFrame/HeaderClip/Content/SelectedItem")
-	var row := Menu.item_row(catalog.item(4001))
+	var row := ItemInventoryRules.item_row(catalog.item(4001))
 	for grade in range(SlotGrade.ITEM_GRADE_RGB.size()):
 		row.grade_index = grade
 		page._present_book(row)
@@ -593,7 +594,7 @@ func test_passive_upgrade_business_rejection_keeps_shared_progress() -> void:
 func test_skill_book_mix_selects_owned_monster() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var progress: Dictionary = Story.initial_progress(0, 2)
-	var book := Menu.item_row(catalog.item(4001))
+	var book := ItemInventoryRules.item_row(catalog.item(4001))
 	progress.inventory = {"4001": 1}
 	for slot: int in Menu.MIX_RECIPE_SLOTS:
 		var recipe: int = book.detail_slots[slot]
@@ -650,7 +651,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	var skill_name := AssetCatalog.text_message("common/item_skill.dat",
 		definition.result_name_record)
 	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DONE) % [
-		MessageStack.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
+		RewardGrant.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
 		"成功消息按书的品级和技能名格式化")
 	assert_false(menu.confirm_item_target(), "用完后不能继续合成")
 	MessageStack.active = previous
@@ -668,14 +669,14 @@ func test_skill_book_rejects_other_rarities_of_same_effect() -> void:
 			var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 				"passiveSlots": [[existing_id, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 				"inventory": {str(4000 + selected_id): 1}, "parameter": {"moneyBalance": 200}}
-			var result := Menu.mix_item(progress, Menu.item_row(catalog.item(4000 + selected_id)),
+			var result := Menu.mix_item(progress, ItemInventoryRules.item_row(catalog.item(4000 + selected_id)),
 				0, catalog)
 			assert_eq(result.code, ItemEffect.Code.MIX_DUPLICATE, "不同稀有度的同类技能不能共存")
 			assert_eq(progress.monsters[0].passiveSlots[0], [existing_id, 1], "原技能保持不变")
 	var progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"passiveSlots": [[0, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
 		"inventory": {"4003": 1}, "parameter": {"moneyBalance": 200}}
-	var distinct := Menu.item_row(catalog.item(4003))
+	var distinct := ItemInventoryRules.item_row(catalog.item(4003))
 	distinct.detail_slots = [0, 0, 0]
 	assert_eq(Menu.mix_item(progress, distinct, 0, catalog).code, ItemEffect.Code.MIX_DONE,
 		"不同类型技能可合成到空槽")
@@ -686,7 +687,7 @@ func test_skill_book_rejects_other_rarities_of_same_effect() -> void:
 		"倒下的精灵不能合成")
 	assert_eq(down.parameter.moneyBalance, 0, "倒下时仍按原版先扣费")
 	assert_eq(down.monsters[0].passiveSlots[0], [0, 0], "倒下时不会写入技能")
-	var first_book := Menu.item_row(catalog.item(4000))
+	var first_book := ItemInventoryRules.item_row(catalog.item(4000))
 	first_book.detail_slots = [0, 0, 0]
 	down.monsters[0].hp = 1
 	down.parameter.moneyBalance = 200
@@ -919,7 +920,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var book_id := int(progress["inventory"].keys()[0])
 		var book: ItemDefinition = catalog.item(book_id)
 		var expected_text := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
-			MessageStack.ITEM_GRADE_COLORS[index - 13],
+			RewardGrant.ITEM_GRADE_COLORS[index - 13],
 			AssetCatalog.text_message("common/item_skill.dat", book.name_record), 1]
 		assert_eq(stack.last, [[book.icon, expected_text]],
 			"消息包含实际入包技能书的名称、数量、图标与品级色")

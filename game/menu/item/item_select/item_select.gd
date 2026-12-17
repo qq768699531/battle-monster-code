@@ -1,4 +1,4 @@
-extends "res://engine/ui/item_select/item_select.gd"
+extends "res://game/menu/item/item_select/quantity_dialog.gd"
 ## 道具和精灵共用数量框；按类型与 ID 解析图标、格底和对应稀有度。
 
 const SlotFrames = preload("res://game/menu/party/slot_frames/slot_frames.gd")

@@ -583,7 +583,7 @@ static func _roll(context: Dictionary) -> int:
 
 ## 第 7 组第 18 号：开「经验 +20%」窗口（`Ball_stdUse:1060-1070`）。窗口已在生效时返回 36
 ## 且**不重置**、不扣道具；否则把存档的 `standard_progress + 7` 写成 3600000 并返回 28。
-## 参数表由 `MenuModel.native_inventory_rows` 按引用挂在道具行上（原生是直接写 `ParamData`）。
+## 参数表由 `ItemInventoryRules.rows_for_bag` 按引用挂在道具行上（原生是直接写 `ParamData`）。
 static func _exp_bonus(item: Dictionary, hp: int, guarded: bool = true) -> Dictionary:
 	# `Ball_stdUse:123-127`：只有真传了目标、且它已倒下时才先返回 35；直用不受影响。
 	if guarded and hp <= 0:
@@ -606,7 +606,7 @@ static func _brain_boost(subject: Dictionary) -> Dictionary:
 
 
 ## 第 7 组 15：`Param_abilRecovery` 把三项已分配点数退回 `points` 并清零 `allocated`；
-## 参数表按引用挂在道具行上（`MenuModel.native_inventory_rows`），这里就地改写。
+## 参数表按引用挂在道具行上（`ItemInventoryRules.rows_for_bag`），这里就地改写。
 static func _ability_recovery(item: Dictionary) -> Dictionary:
 	var parameter: Variant = item.get("parameter")
 	if not parameter is Dictionary or not parameter.get("development") is Dictionary:

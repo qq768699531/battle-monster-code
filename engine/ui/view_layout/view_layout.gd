@@ -21,9 +21,12 @@ func aligned_offset(rect: Rect2, alignment: Vector2) -> Vector2:
 
 func corner_offset(rect: Rect2, design_point: Vector2) -> Vector2:
 	var center := design_size() * 0.5
-	return aligned_offset(rect, Vector2(
-		1.0 if design_point.x >= center.x else 0.0,
-		1.0 if design_point.y >= center.y else 0.0))
+	var alignment := Vector2.ZERO
+	if design_point.x >= center.x:
+		alignment.x = 1.0
+	if design_point.y >= center.y:
+		alignment.y = 1.0
+	return aligned_offset(rect, alignment)
 
 
 func snapshot_logical_size(image: Image) -> Vector2:

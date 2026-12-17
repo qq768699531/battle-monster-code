@@ -4,7 +4,7 @@ const EvolutionScene = preload("res://game/growth/monster_evolution/monster_evol
 const Entry = preload("res://game/prime/entry/entry.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
-const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const WindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 
@@ -236,7 +236,7 @@ func test_menu_queues_evolution_after_shared_progress_changes() -> void:
 	menu.bind(field.story, catalog, null)
 	menu.item_applied.connect(field._menu_item_applied)
 	menu.item_target_open = true
-	menu.item_target_item = Menu.item_row(catalog.item(1031))
+	menu.item_target_item = ItemInventoryRules.item_row(catalog.item(1031))
 	watch_signals(field)
 	assert_true(menu.use_selected_item_on_target())
 	assert_eq(get_signal_parameters(field, "evolution_requested"), [49, 0])

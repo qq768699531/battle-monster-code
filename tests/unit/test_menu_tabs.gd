@@ -9,7 +9,7 @@ const SaveScene = preload("res://game/field/runtime/save_view/save_view.tscn")
 
 func test_tabs_are_instances_with_enum() -> void:
 	var view: Control = MenuScene.instantiate()
-	view.story_runtime = menu_fixture_story({})
+	view.story_runtime = menu_fixture_story(MenuFixtureStory.initial_progress(0, 2))
 	add_child_autofree(view)
 	await get_tree().process_frame
 	var tabs: Array = []
@@ -24,11 +24,11 @@ func test_tabs_are_instances_with_enum() -> void:
 func test_option_save_uses_the_field_page_and_returns_to_options() -> void:
 	Engine.time_scale = 100.0
 	var view: Control = MenuScene.instantiate()
-	view.story_runtime = menu_fixture_story({})
+	view.story_runtime = menu_fixture_story(MenuFixtureStory.initial_progress(0, 2))
 	add_child_autofree(view)
 	view.select_tab(MenuModel.Tab.OPTIONS)
 	view.press("Enter")
-	view.save_requested.connect(func(_progress: Dictionary) -> void:
+	view.save_requested.connect(func() -> void:
 		view.finish_save(OK)
 		assert_eq(view.option_save_view.substate(), 2, "写盘后先收拢存档窗")
 		assert_false(view.option_save_view.press("Enter"), "切换期间不能确认")

@@ -45,6 +45,7 @@ const ShopListScene = preload("res://game/field/shops/shop_list/shop_list.tscn")
 const FoodShopScene = preload("res://game/field/shops/food_shop/food_shop.tscn")
 const QuestDetailScene = preload("res://game/field/quests/quest_detail/quest_detail.tscn")
 const QuestCompleteScene = preload("res://game/field/quests/quest_complete/quest_complete.tscn")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd")
 const InnScene = preload("res://game/field/shops/inn/inn.tscn")
 const WarpConfirmScene = preload("res://game/field/map/warp_confirm/warp_confirm.tscn")
@@ -60,10 +61,6 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMap = preload("res://game/menu/world_map/world_map.gd")
 const StoryPerformanceHost = preload("res://game/field/runtime/story_performance_host/story_performance_host.gd")
-## 伪道具（组 23–26）的入手提示文案记录（`Item_datBasic@0x843D8:54-64`）：组 23／25 取
-## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
-## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
-## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 地图坐标单位；角色通行由地图整数规则判定。
@@ -425,18 +422,13 @@ const SERVICE_PAGES := {
 }
 
 
-## `Game_infoInit(icon_frame, text)`：图标帧号 < 0 表示无图标。
-func _push_message(icon_frame: int, text: String) -> void:
-	MessageStack.notify(icon_frame, text)
-
-
 ## 任务页接取／完成提示：事件接取由事件执行时直接推送，见 StoryQuests。
 func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 		suffix_record := Msg.Id.QUEST_ACCEPT_SUFFIX) -> void:
 	if quest_id < 0 or _assets == null:
 		return
 	var quest_title := _quest_title(quest_id, source)
-	MessageStack.push_quest(quest_title, suffix_record)
+	QuestNotice.push_quest(quest_title, suffix_record)
 
 
 func _ready() -> void:
@@ -741,8 +733,7 @@ func _advance_wild_respawns(delta: float) -> void:
 
 
 func _advance_wild(delta: float) -> void:
-	if not _encounter.is_empty() or \
-			story.stable_state().is_empty():
+	if not _encounter.is_empty() or not story.is_event_idle():
 		return
 	var hero := Vector2(_actor(0).x, _actor(0).y) * TILE
 	var contacted := Wild.contact(story.progress.actors, hero)
@@ -867,7 +858,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 			_map_object_state(int(effect.map.get("id", -1)))):
 		push_error("地图物件绘制失败，请查看资源错误。")
 		return false
-	_suspend_story_camera()
+	_camera.suspend_story_follow(_story_camera)
 	for id: int in _motions.keys():
 		_cancel_field_motion(id, false)
 	_shown_map_id = int(effect.mapId)
@@ -1202,15 +1193,14 @@ static func _point(point: Dictionary) -> Vector2:
 
 func _position_camera(delta: float = 0.0) -> void:
 	var dimensions: Vector2 = Vector2(_map_view.map_size_tiles) * TILE
-	var idle: bool = not story.running and int(story.progress.cursor) == 0 and \
-		story._pending.is_empty() and story._motions.is_empty()
+	var idle := story.is_event_idle()
 	var locked := {}
 	if not idle and _camera.actor_id >= 0:
 		locked = _actor(_camera.actor_id)
 	if _camera_pan_id >= 0:
 		_camera.center = _camera_pan_actor.position
 	elif _story_camera_mode == Story.CameraMode.PAN_FAST and not locked.is_empty():
-		_update_story_camera(dimensions, locked)
+		_camera.update_story_follow(_story_camera, dimensions, locked)
 	else:
 		_stop_story_camera()
 		_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
@@ -1257,33 +1247,8 @@ func _follow_story_actor(effect: Dictionary) -> bool:
 	return true
 
 
-## Camera2D owns the follow clock; the non-rendering viewport keeps the existing
-## integer-aligned world transform, shake and screen-space effects in one pipeline.
-func _update_story_camera(dimensions: Vector2, actor: Dictionary) -> void:
-	var target: Vector2 = FieldCamera.clamp_target(_point(actor), dimensions)
-	if not _story_camera.enabled:
-		_story_camera.limit_left = floori(minf(0.0, (dimensions.x - 400.0) / 2.0))
-		_story_camera.limit_top = floori(minf(0.0, (dimensions.y - 240.0) / 2.0))
-		_story_camera.limit_right = ceili(maxf(dimensions.x, (dimensions.x + 400.0) / 2.0))
-		_story_camera.limit_bottom = ceili(maxf(dimensions.y, (dimensions.y + 240.0) / 2.0))
-		if not _camera.initialized:
-			_camera.center = target
-			_camera.initialized = true
-		_story_camera.position = _camera.center
-		_story_camera.enabled = true
-		_story_camera.reset_smoothing()
-	_story_camera.position = target
-	_camera.center = _story_camera.get_screen_center_position()
-
-
-func _suspend_story_camera() -> void:
-	if _story_camera != null and _story_camera.enabled:
-		_camera.center = _story_camera.get_screen_center_position()
-		_story_camera.enabled = false
-
-
 func _stop_story_camera() -> void:
-	_suspend_story_camera()
+	_camera.suspend_story_follow(_story_camera)
 	_story_camera_mode = Story.CameraMode.FOLLOW
 
 
@@ -1941,9 +1906,8 @@ func _npc_movement_gate(npc_id: int) -> int:
 ## 50% 概率 `Field_procNext(npc, 40)` → 在 home ±40 px 内随机 `Object_objARRIVE(..., 5)`
 ## 走一段。每段结束回待机，等下一次判定。
 func _advance_npc_idle(delta: float) -> void:
-	if story == null or not focused or story.running or story.objects_paused() or \
-			int(story.progress.cursor) != 0 or not story._pending.is_empty() or \
-			not story._motions.is_empty() or _has_story_field_motion() or \
+	if story == null or not focused or not story.is_event_idle() or story.objects_paused() or \
+			_has_story_field_motion() or \
 			menu_open or book_open or save_open or service_open() or \
 			world_map_view != null or battle_view != null or \
 			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty():
@@ -2036,30 +2000,6 @@ func _choose_npc_wander(home: Vector2, dimensions: Vector2) -> Variant:
 		if not story.tile_blocked(floori(px / TILE), floori(py / TILE)):
 			return point
 	return null
-
-
-## 原生 Object_objDIRECT：新方向写入 direction_code，复合 direction_flags 保留
-## 上一次的垂直／水平位（横向保留 0x30 并以 32 兜底，纵向保留 0x03 并以 1 兜底）。
-func _face(direction: Vector2i) -> void:
-	var hero := _actor(0)
-	if hero.is_empty():
-		return
-	hero.lastDirection = FieldAction.Facing.DOWN
-	if direction.x < 0:
-		hero.lastDirection = FieldAction.Facing.LEFT
-	elif direction.x > 0:
-		hero.lastDirection = FieldAction.Facing.RIGHT
-	elif direction.y < 0:
-		hero.lastDirection = FieldAction.Facing.UP
-	var mask := 3
-	var default_direction := FieldAction.Facing.LEFT
-	if direction.x != 0:
-		mask = FieldAction.VERTICAL_MASK
-		default_direction = FieldAction.Facing.DOWN
-	var retained := int(hero.direction) & mask
-	if retained == 0:
-		retained = default_direction
-	hero.direction = retained | int(hero.lastDirection)
 
 
 func _clear_walk_input() -> void:
@@ -3541,10 +3481,15 @@ func _enter_warp(warp: Dictionary) -> bool:
 ##   拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38「现在无法存档」、
 ##   `Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
 ##   `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
-## - 稳定快照门：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
+## - 稳定快照门：与 `story.stable_state()` 共用事件空闲判据。
 func save_blocked() -> bool:
-	return story == null or not story.save_admitted() or \
-		story.stable_state().is_empty()
+	return story == null or not story.save_admitted() or not story.is_event_idle()
+
+
+## 直接保存和菜单确认都要检查现场；事件指令自带快照，不经过手动保存入口。
+func _manual_save_busy() -> bool:
+	return battle_view != null or not _encounter.is_empty() or not narration.is_empty() or \
+		not mastery.is_empty() or not _motions.is_empty() or not dialogue.is_empty()
 
 
 ## 成功提示复用保存页的 msg 41「已存档」确认框，不是提示栈消息。原生还要求
@@ -3559,9 +3504,7 @@ func save_game() -> int:
 		# 原生 `Menu_Option_mKeyPressed:37-40`：层号不置 1、弹窗不开，只给一条提示栈消息 198。
 		note = _assets.text_message(Msg.SOURCE, Msg.Id.OPTION_SAVE_UNAVAILABLE)
 		return ERR_BUSY
-	if battle_view != null or \
-			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
-			not _motions.is_empty() or not dialogue.is_empty():
+	if _manual_save_busy():
 		note = "当前流程不稳定，无法保存。"
 		return ERR_BUSY
 	var error := _commit_save()
@@ -3751,25 +3694,7 @@ func _open_menu() -> void:
 		quest = _resources.call("quest_label", story.progress.quest)
 	if not quest is String:
 		quest = "【事件提示资源缺失或尚未接通；未替换任务文本】"
-	if _cached_menu_view != null:
-		menu_view = _cached_menu_view
-		_cached_menu_view = null
-		menu_view.process_mode = Node.PROCESS_MODE_INHERIT
-		menu_view.prepare_reopen()
-	else:
-		menu_view = MenuScene.instantiate()
-		menu_view.z_index = 250
-		_windows.add_child(menu_view)
-		menu_view.close_requested.connect(_close_menu)
-		menu_view.title_requested.connect(_menu_title_requested)
-		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
-		menu_view.save_requested.connect(_menu_save_requested)
-		menu_view.item_applied.connect(_menu_item_applied)
-		menu_view.progress_changed.connect(_menu_progress_changed)
-		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
-		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
-		menu_view.touch_key_released.connect(_menu_touch_key_released)
-		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
+	_activate_menu()
 	menu_view.option_save_blocked = save_blocked()
 	var quest_count := 0
 	if story != null:
@@ -3782,6 +3707,29 @@ func _open_menu() -> void:
 		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
 	note = ""
 	_refresh()
+
+
+## 信号随实例存活。正常关闭只停用，重开不重复连接；强制关闭由 _close_menu 释放实例。
+func _activate_menu() -> void:
+	if _cached_menu_view != null:
+		menu_view = _cached_menu_view
+		_cached_menu_view = null
+		menu_view.process_mode = Node.PROCESS_MODE_INHERIT
+		menu_view.prepare_reopen()
+		return
+	menu_view = MenuScene.instantiate()
+	menu_view.z_index = 250
+	_windows.add_child(menu_view)
+	menu_view.close_requested.connect(_close_menu)
+	menu_view.title_requested.connect(_menu_title_requested)
+	menu_view.shared_page_requested.connect(_menu_shared_page_requested)
+	menu_view.save_requested.connect(_menu_save_requested)
+	menu_view.item_applied.connect(_menu_item_applied)
+	menu_view.progress_changed.connect(_menu_progress_changed)
+	menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
+	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
+	menu_view.touch_key_released.connect(_menu_touch_key_released)
+	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 
 
 func _menu_progress_changed(_progress: Dictionary) -> void:
@@ -3841,13 +3789,10 @@ func _close_menu() -> void:
 	_refresh()
 
 
-func _menu_save_requested(_progress: Dictionary) -> void:
-	if not focused or not menu_open or battle_view != null or not _encounter.is_empty() or \
-			not narration.is_empty() or not mastery.is_empty() or not _motions.is_empty() or \
-			not dialogue.is_empty():
+func _menu_save_requested() -> void:
+	if not focused or not menu_open or _manual_save_busy():
 		menu_view.finish_save(ERR_BUSY)
 		return
-	# Save the host's stable checkpoint, not a transient menu state.
 	# 两处手动保存均把实际写盘结果交回共享 save_view，不借 note／notice 传递状态。
 	menu_view.finish_save(_commit_save())
 	_refresh()
@@ -4133,12 +4078,8 @@ func set_island_box_pending(value: bool) -> void:
 
 
 func island_progress_snapshot(saved: Dictionary) -> Dictionary:
-	# 原生战后联网回执会调用 Game_saveSAVE，即使脚本战斗的事件仍在继续；
-	# 与 opcode 34 的自动保存一样，复制现场进度，不套手动存档的稳定状态门。
-	var live: Dictionary = story.progress.duplicate(true)
-	for actor: Dictionary in live.actors:
-		actor.erase("wild")
-	return Story.with_saved_location(live, saved)
+	# 战后回执按 Game_saveSAVE 记录现场奖励，但保留原槽地点。
+	return Story.with_saved_location(story.save_snapshot(), saved)
 
 
 func finish_island_progress(points: int) -> void:

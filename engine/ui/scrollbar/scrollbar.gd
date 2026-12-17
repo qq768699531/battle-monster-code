@@ -20,6 +20,9 @@ signal scrolled(steps: int)
 
 
 func _ready() -> void:
+	# 上下箭头共用场景内的裁片，下箭头仅垂直翻转。
+	var arrow: AtlasTexture = $Up.texture
+	arrow.atlas = AssetCatalog.load_sprite(AssetCatalog.scrollbar_arrow_sprite_id)
 	_up_hit.visible = native_hit_areas
 	_down_hit.visible = native_hit_areas
 

@@ -155,6 +155,33 @@ static func normalize_integer_types(value: Variant) -> Variant:
 	return value
 
 
+## 多条记录并存时，按入口原有的提示优先级取第一条。挑战进度本身不是未决交易。
+static func pending_transaction_key(progress: Dictionary) -> String:
+	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY, IslandProgressTransaction.KEY,
+			BattleTransaction.KEY, MailTransaction.KEY]:
+		if progress.has(key):
+			return key
+	return ""
+
+
+## 旧账户迁移和新编号分配还要检查挑战进度，不能只按未决交易判断。
+static func has_network_records(progress: Dictionary) -> bool:
+	return progress.has(BattleChallenge.KEY) or not pending_transaction_key(progress).is_empty()
+
+
+## 下载只接受完整进度，不导入其他存档的未决事务。用已核对的本地 ID 校验副本，
+## 不修改回包；无效时返回 null，由入口报告并停止写盘。
+static func downloaded_progress(save: Variant, slot: int, network_id: String) -> Variant:
+	if not save is Dictionary or not save.get("data") is Dictionary:
+		return null
+	var progress: Dictionary = normalize_integer_types(save.data)
+	progress["networkId"] = network_id
+	if not pending_transaction_key(progress).is_empty() or not validate_progress(progress, slot):
+		return null
+	progress.erase("networkIdentities")
+	return progress
+
+
 static func _uint(value: Variant, maximum: int = 65535) -> bool:
 	return value is int and value >= 0 and value <= maximum
 
@@ -170,22 +197,6 @@ static func _numeric_key(value: Variant) -> bool:
 		if character < "0" or character > "9":
 			return false
 	return true
-
-
-static func _item_bag(type: int, index: int) -> int:
-	return ItemInventoryRules.bag_of(type, index)
-
-
-static func _item_max_stack(type: int, index: int) -> int:
-	return ItemInventoryRules.max_stack(type, index)
-
-
-static func _stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
-
-
-static func _canonical_numeric_key(value: String) -> String:
-	return ItemInventoryRules.canonical_numeric_key(value)
 
 
 static func _integer_array(value: Variant, size: int) -> bool:

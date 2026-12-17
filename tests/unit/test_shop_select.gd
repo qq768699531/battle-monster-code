@@ -25,6 +25,8 @@ func test_purchase_and_discard_layouts_show_the_correct_price() -> void:
 		"丢弃分支窗高用常量表 48 + 33 = 81（`Field_Item_DrawSelect:60-62`）")
 	assert_false(discard.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Price").visible,
 		"丢弃分支没有价格行")
+	# 两份布局独立验证，避免购买框排入跨用例才释放的提示窗队列。
+	discard.free()
 
 	var buy := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var buy_window: Control = buy.get_node("Window")

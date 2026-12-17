@@ -10,7 +10,7 @@ const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layou
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const SkillSlot = preload("res://game/menu/status/status_skill/status_skill.gd")
-const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 
 ## 记录缺失这四项时的占位：原生直接画记录里的字节，本工程取不到就不伪造数值。
 const BRAIN_UNKNOWN := "--/--"
@@ -138,7 +138,7 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		if book == null:
 			push_error("被动技能 %d 缺少技能书记录" % int(entry[0]))
 			state = SkillSlot.State.UNKNOWN
-		elif book.grade_index not in range(MessageStack.ITEM_GRADE_COLORS.size()):
+		elif book.grade_index not in range(RewardGrant.ITEM_GRADE_COLORS.size()):
 			push_error("被动技能 %d 的品级无效" % int(entry[0]))
 			state = SkillSlot.State.UNKNOWN
 		else:
@@ -167,7 +167,7 @@ func present(member: Dictionary, details: Dictionary) -> void:
 		var skill_description := AssetCatalog.text_message(description_source,
 			selected_book.result_description_record)
 		description = "%s[%s]#C6%s" % [
-			MessageStack.ITEM_GRADE_COLORS[selected_book.grade_index], skill_name, skill_description]
+			RewardGrant.ITEM_GRADE_COLORS[selected_book.grade_index], skill_name, skill_description]
 	var grade: Variant = null
 	var icon: int = -1
 	if equipment is Dictionary:

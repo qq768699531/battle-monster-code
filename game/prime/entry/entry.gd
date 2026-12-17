@@ -38,6 +38,13 @@ const MarketTransactionRuntime = preload("res://game/prime/network/market_transa
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const PENDING_TRANSACTION_LABELS: Dictionary[String, String] = {
+	MarketTransaction.KEY: "市场交易",
+	IslandBoxTransaction.KEY: "未知岛宝箱",
+	IslandProgressTransaction.KEY: "未知岛战斗结算",
+	BattleTransaction.KEY: "联网对局",
+	MailTransaction.KEY: "邮箱交易",
+}
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
@@ -763,20 +770,14 @@ func _begin_service_action(action: Dictionary) -> void:
 	_begin_service_auth()
 
 
-func _has_legacy_network_state(progress: Dictionary) -> bool:
-	return progress.has(MarketTransaction.KEY) or progress.has(MailTransaction.KEY) or \
-		progress.has(IslandBoxTransaction.KEY) or progress.has(BattleTransaction.KEY) or \
-		progress.has(BattleChallenge.KEY) or progress.has(IslandProgressTransaction.KEY)
-
-
 func _discard_legacy_if_needed(slot: int, progress: Dictionary) -> TransactionSettlement:
 	if not progress.has("networkIdentities") and \
-			(progress.has("networkId") or not _has_legacy_network_state(progress)):
+			(progress.has("networkId") or not Story.has_network_records(progress)):
 		var no_effects: Array[Dictionary] = []
 		return TransactionSettlement.settled(progress, {}, 0, no_effects)
 	var discarded: TransactionSettlement = _discard_legacy_network_state(slot, progress)
 	if discarded.status == TransactionSettlement.Status.SETTLED and \
-			_has_legacy_network_state(progress):
+			Story.has_network_records(progress):
 		_runtime.set_warning(1, "旧账户及未确认联网记录已放弃；旧服务上的操作可能已经执行。")
 	return discarded
 
@@ -865,7 +866,7 @@ func _ensure_save_network_id(slot: int) -> Dictionary:
 		if not progress.networkId is String or not IslandId.is_valid(progress.networkId):
 			return {"ok": false, "error": "存档编号无效，未创建新编号。"}
 		return {"ok": true, "id": progress.networkId}
-	if _has_legacy_network_state(progress):
+	if Story.has_network_records(progress):
 		return {"ok": false, "error": "存档有未完成的联网记录，无法生成新编号。"}
 	if _field != null and _field_slot == slot:
 		return {"ok": false, "error": "存档正在使用，无法生成编号。"}
@@ -1416,18 +1417,10 @@ func _store_downloaded_save(slot: int, payload: Dictionary) -> Error:
 	if not _selected_save_id_matches(slot):
 		push_error("联网期间所选存档已更换；下载的存档未写入。")
 		return ERR_BUSY
-	if not payload.get("save") is Dictionary or not payload.save.get("data") is Dictionary:
+	var save_data: Variant = Story.downloaded_progress(payload.get("save"), slot, _service_island_id)
+	if not save_data is Dictionary:
 		push_error("服务器存档格式无效；本地存档未更改。")
 		return ERR_INVALID_DATA
-	var save_data: Dictionary = Story.normalize_integer_types(payload.save.data)
-	save_data["networkId"] = _service_island_id
-	var pending_keys: Array[String] = [MarketTransaction.KEY, IslandBoxTransaction.KEY,
-		BattleTransaction.KEY, MailTransaction.KEY, IslandProgressTransaction.KEY]
-	var has_pending: bool = pending_keys.any(func(key: String) -> bool: return save_data.has(key))
-	if has_pending or not Story.validate_progress(save_data, slot):
-		push_error("服务器存档格式无效；本地存档未更改。")
-		return ERR_INVALID_DATA
-	save_data.erase("networkIdentities")
 	var save_error: int = _save_store.save(slot, save_data)
 	if save_error != OK:
 		push_error("下载成功，但写入本地存档失败：%s" % error_string(save_error))
@@ -1659,11 +1652,11 @@ func _slot_network_blocked(slot: int) -> bool:
 		push_error("存档内容无效，无法检查市场交易。")
 		return true
 	var progress: Dictionary = saved.get("progress", {})
-	var pending: String = _pending_transaction_label(progress)
+	var pending := Story.pending_transaction_key(progress)
 	if not pending.is_empty():
-		push_error("该存档有待确认的%s；未发送请求或修改事务。" % pending)
+		push_error("该存档有待确认的%s；未发送请求或修改事务。" % PENDING_TRANSACTION_LABELS[pending])
 		return true
-	if _has_legacy_network_state(progress) and \
+	if Story.has_network_records(progress) and \
 			(progress.has("networkIdentities") or not progress.has("networkId")):
 		push_error("旧账户存在未确认联网记录；未发送请求或修改记录。")
 		return true
@@ -1671,21 +1664,6 @@ func _slot_network_blocked(slot: int) -> bool:
 		return false
 	var discarded: TransactionSettlement = _discard_legacy_if_needed(slot, progress)
 	return discarded.status != TransactionSettlement.Status.SETTLED
-
-
-## 存档里第一笔未决联网事务的名称；没有未决事务返回空串（不是错误）。
-func _pending_transaction_label(progress: Dictionary) -> String:
-	if progress.has(MarketTransaction.KEY):
-		return "市场交易"
-	if progress.has(IslandBoxTransaction.KEY):
-		return "未知岛宝箱"
-	if progress.has(IslandProgressTransaction.KEY):
-		return "未知岛战斗结算"
-	if progress.has(BattleTransaction.KEY):
-		return "联网对局"
-	if progress.has(MailTransaction.KEY):
-		return "邮箱交易"
-	return ""
 
 
 func _send_mail_transaction() -> void:

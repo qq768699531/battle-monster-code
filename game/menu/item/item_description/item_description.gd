@@ -3,6 +3,7 @@ extends Control
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 
 @export var content_height := 59.0:
@@ -55,7 +56,7 @@ func present_id(item_id: int, quantity: int = 1, category: int = 0, height: floa
 	if record == null:
 		_present({}, category, "", "", null, Callable())
 		return
-	var row := MenuModel.item_row(record)
+	var row := ItemInventoryRules.item_row(record)
 	row["quantity"] = maxi(1, quantity)
 	var explanation := MenuModel.native_item_explanation(row,
 		func(message_id: int) -> String: return assets.text_message(Msg.SOURCE, message_id))

@@ -1,6 +1,8 @@
 extends "res://tests/unit/gut_case.gd"
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 const StackScene = preload("res://engine/ui/message_stack/message_stack.tscn")
 
@@ -115,6 +117,15 @@ func test_configured_position_moves_active_entries_without_restarting_them() -> 
 	assert_eq(stack.slot_at(1).text, "second")
 
 
+func _missing_red_pixels(image: Image, origin: Vector2i, size: Vector2i, minimum: float) -> int:
+	var missing := 0
+	for y in range(size.y):
+		for x in range(size.x):
+			if image.get_pixel(origin.x + x, origin.y + y).r < minimum:
+				missing += 1
+	return missing
+
+
 func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
@@ -124,7 +135,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 	stack.message_position = Vector2(30, 100)
 	viewport.add_child(stack)
 	stack.set_process(false)
-	for frame in [0, MessageStack.QUEST_ICON]:
+	for frame in [0, QuestNotice.QUEST_ICON]:
 		stack.clear_all()
 		var actual_icon: Texture2D = AssetCatalog.item_icon(frame)
 		var icon_size := Vector2i(actual_icon.get_size())
@@ -140,11 +151,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 		await RenderingServer.frame_post_draw
 		var entering := viewport.get_texture().get_image()
 		var origin: Vector2 = stack.message_position + entry.position + Vector2(10, 5) - (Vector2(icon_size) * 0.5).floor()
-		var missing := 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				if entering.get_pixel(roundi(origin.x) + x, roundi(origin.y) + y).r < 0.15:
-					missing += 1
+		var missing := _missing_red_pixels(entering, Vector2i(roundi(origin.x), roundi(origin.y)), icon_size, 0.15)
 		assert_eq(missing, 0, "入场时完整图标均可见：%s" % icon_size)
 		entry._animation.play()
 		entry._movement.play()
@@ -155,11 +162,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 		await RenderingServer.frame_post_draw
 		var settled := viewport.get_texture().get_image()
 		origin = stack.message_position + entry.position + Vector2(10, 5) - (Vector2(icon_size) * 0.5).floor()
-		missing = 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				if settled.get_pixel(int(origin.x) + x, int(origin.y) + y).r < 0.9:
-					missing += 1
+		missing = _missing_red_pixels(settled, Vector2i(origin), icon_size, 0.9)
 		assert_eq(missing, 0, "停稳时完整图标均可见：%s" % icon_size)
 		assert_eq(entry._label.global_position.x, stack.message_position.x + MessageStack.ICON_INDENT,
 			"带图标的正文保持原有缩进")
@@ -203,11 +206,12 @@ func test_native_text_preserves_colors_and_literal_brackets() -> void:
 	for y in range(98, 112):
 		for x in range(30, 120):
 			var pixel := image.get_pixel(x, y)
-			if pixel.r > 0.8 and pixel.g > 0.8:
-				if pixel.b < 0.2:
-					yellow += 1
-				elif pixel.b > 0.8:
-					white += 1
+			if not (pixel.r > 0.8 and pixel.g > 0.8):
+				continue
+			if pixel.b < 0.2:
+				yellow += 1
+			elif pixel.b > 0.8:
+				white += 1
 	assert_gt(yellow, 0, "高亮段以黄色绘制")
 	assert_gt(white, 0, "普通段以白色绘制")
 
@@ -220,12 +224,12 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 	add_child_autofree(viewport)
 	var stack: CanvasLayer = StackScene.instantiate()
 	viewport.add_child(stack)
-	var source_icon: Texture2D = AssetCatalog.item_icon(MessageStack.QUEST_ICON)
+	var source_icon: Texture2D = AssetCatalog.item_icon(QuestNotice.QUEST_ICON)
 	var icon_size := Vector2i(source_icon.get_size())
 	var icon_image := Image.create(icon_size.x, icon_size.y, false, Image.FORMAT_RGBA8)
 	icon_image.fill(Color.RED)
-	stack._icons[MessageStack.QUEST_ICON] = ImageTexture.create_from_image(icon_image)
-	stack.push(MessageStack.QUEST_ICON, "#C5AV黄[3/5]")
+	stack._icons[QuestNotice.QUEST_ICON] = ImageTexture.create_from_image(icon_image)
+	stack.push(QuestNotice.QUEST_ICON, "#C5AV黄[3/5]")
 	var entry: Control = stack._entries[0]
 	assert_eq(entry.position.y, 5.0, "入场起点保留完整图标在视口内")
 	var frames: Array[Image] = []
@@ -243,21 +247,7 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 		text_origins.append(origin)
 		assert_lt(entry.position.y, previous_y, "完整消息连续上移")
 		previous_y = entry.position.y
-		var background_origin := Vector2i(entry._background.global_position)
-		var missing_background := 0
-		for y in range(int(entry._background.size.y)):
-			for x in range(int(entry._background.size.x)):
-				if image.get_pixel(background_origin.x + x, background_origin.y + y).a < 0.02:
-					missing_background += 1
-		assert_eq(missing_background, 0, "入场时完整底板始终可见")
-		var icon_origin := Vector2i(entry._icon.global_position + entry._icon.offset)
-		var missing_icon := 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				var pixel := image.get_pixel(icon_origin.x + x, icon_origin.y + y)
-				if pixel.r < 0.1 or pixel.r <= pixel.g:
-					missing_icon += 1
-		assert_eq(missing_icon, 0, "入场时完整图标始终可见")
+		_assert_entry_pixels(image, entry, icon_size)
 		entry._animation.play()
 		entry._movement.play()
 	var yellow_pixels := 0
@@ -265,14 +255,39 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 	for y in range(10):
 		for x in range(int(entry._label.size.x)):
 			var settled := frames[2].get_pixel(text_origins[2].x + x, text_origins[2].y + y)
-			if settled.r > 0.8 and settled.g > 0.8 and settled.b < 0.2:
-				yellow_pixels += 1
-				for index in [0, 1]:
-					var entering := frames[index].get_pixel(text_origins[index].x + x, text_origins[index].y + y)
-					if entering.r < 0.1 or entering.g < 0.1 or entering.b > 0.2:
-						missing_text += 1
+			if not (settled.r > 0.8 and settled.g > 0.8 and settled.b < 0.2):
+				continue
+			yellow_pixels += 1
+			missing_text += _missing_glyph_samples(frames, text_origins, x, y)
 	assert_gt(yellow_pixels, 0, "最终正文存在黄色字形")
 	assert_eq(missing_text, 0, "入场期间正文的全部字形像素均存在")
+
+
+func _assert_entry_pixels(image: Image, entry: Control, icon_size: Vector2i) -> void:
+	var background_origin := Vector2i(entry._background.global_position)
+	var missing_background := 0
+	for y in range(int(entry._background.size.y)):
+		for x in range(int(entry._background.size.x)):
+			if image.get_pixel(background_origin.x + x, background_origin.y + y).a < 0.02:
+				missing_background += 1
+	assert_eq(missing_background, 0, "入场时完整底板始终可见")
+	var icon_origin := Vector2i(entry._icon.global_position + entry._icon.offset)
+	var missing_icon := 0
+	for y in range(icon_size.y):
+		for x in range(icon_size.x):
+			var pixel := image.get_pixel(icon_origin.x + x, icon_origin.y + y)
+			if pixel.r < 0.1 or pixel.r <= pixel.g:
+				missing_icon += 1
+	assert_eq(missing_icon, 0, "入场时完整图标始终可见")
+
+
+func _missing_glyph_samples(frames: Array[Image], origins: Array[Vector2i], x: int, y: int) -> int:
+	var missing := 0
+	for index in [0, 1]:
+		var entering := frames[index].get_pixel(origins[index].x + x, origins[index].y + y)
+		if entering.r < 0.1 or entering.g < 0.1 or entering.b > 0.2:
+			missing += 1
+	return missing
 
 
 func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
@@ -292,16 +307,16 @@ func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
 
 func test_item_id_resolves_basic_text_and_defaults_to_one() -> void:
 	var item: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(1003)
-	MessageStack.push_item(item.id)
+	RewardGrant.push_item(item.id)
 	var expected := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
-		MessageStack.ITEM_GRADE_COLORS[item.grade_index],
+		RewardGrant.ITEM_GRADE_COLORS[item.grade_index],
 		AssetCatalog.text_message("common/item_basic.dat", item.name_record), 1]
 	assert_eq(_stack.pushed, [[item.icon, expected]],
 		"普通物品由编号解析文本、图标与品级色，默认数量为一")
 
 
 func test_unknown_item_is_reported_without_pushing_a_message() -> void:
-	var pushed := MessageStack.push_item(-1)
+	var pushed := RewardGrant.push_item(-1)
 	assert_push_error("消息提示栈：道具 -1 不存在")
 	assert_false(pushed, "不存在的物品明确报错")
 	assert_true(_stack.pushed.is_empty(), "不伪造获得消息")
@@ -311,7 +326,7 @@ func test_skill_mix_message_uses_rarity_and_restores_white() -> void:
 	var markup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 	for item_id in [4000, 4001, 4002]:
 		var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(item_id)
-		assert_true(MessageStack.push_item_mix(item_id), "技能合成提示已入栈")
+		assert_true(RewardGrant.push_item_mix(item_id), "技能合成提示已入栈")
 		var text: String = _stack.pushed.back()[1]
 		var segments: Array = markup.segments(text)
 		assert_eq(int(_stack.pushed.back()[0]), -1, "合成提示没有图标")
@@ -334,43 +349,43 @@ func test_item_messages_use_active_language_for_both_sources() -> void:
 	translation.add_message("%s:%s" % [Msg.SOURCE, Msg.Id.ITEM_MIX_DONE], "%s%s%s")
 	TranslationServer.add_translation(translation)
 	TranslationServer.set_locale("en")
-	assert_true(MessageStack.push_item(item.id))
+	assert_true(RewardGrant.push_item(item.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Basic item"))
-	assert_true(MessageStack.push_item(book.id))
+	assert_true(RewardGrant.push_item(book.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
-	assert_true(MessageStack.push_item_mix(book.id))
+	assert_true(RewardGrant.push_item_mix(book.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
 	TranslationServer.set_locale(previous_locale)
 	TranslationServer.remove_translation(translation)
 
 
-## 提示的形态是固定的：调用方只给类型和数据，图标／高亮色／格式都由 `message_stack` 拼。
+## 奖励和任务按各自的固定格式入栈，混合推送时保留顺序。
 func test_typed_entries_build_the_fixed_styles() -> void:
 	var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4001)
-	MessageStack.push_item(book.id, 3)
+	RewardGrant.push_item(book.id, 3)
 	assert_eq(_stack.pushed.size(), 1, "一条获得提示")
 	assert_eq(int(_stack.pushed[0][0]), book.icon, "图标帧从物品编号解析")
 	assert_eq(String(_stack.pushed[0][1]),
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) %
-			[MessageStack.ITEM_GRADE_COLORS[book.grade_index],
+			[RewardGrant.ITEM_GRADE_COLORS[book.grade_index],
 				AssetCatalog.text_message("common/item_skill.dat", book.name_record), 3],
 		"正文按 fxt 416 的固定格式拼")
 
-	MessageStack.push_monster("毛球兽", 1, 2, 4)
+	RewardGrant.push_monster("毛球兽", 1, 2, 4)
 	assert_eq(int(_stack.pushed[1][0]), AssetCatalog.ball_icon_frames()[4], "精灵图标按属性查表")
 	assert_eq(String(_stack.pushed[1][1]),
-		MessageStack.GRADE_COLORS[1] +
+		RewardGrant.MONSTER_GRADE_COLORS[1] +
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + 2) + " " +
 		(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % "毛球兽"),
 		"精灵提示 = 品级色 + 性格前缀 + 名称获得")
 
-	MessageStack.push_quest("测试任务", Msg.Id.QUEST_ACCEPT_SUFFIX)
-	assert_eq(int(_stack.pushed[2][0]), MessageStack.QUEST_ICON, "任务提示图标固定")
+	QuestNotice.push_quest("测试任务", Msg.Id.QUEST_ACCEPT_SUFFIX)
+	assert_eq(int(_stack.pushed[2][0]), QuestNotice.QUEST_ICON, "任务提示图标固定")
 	assert_eq(String(_stack.pushed[2][1]),
-		MessageStack.HIGHLIGHT + "测试任务" +
+		QuestNotice.HIGHLIGHT + "测试任务" +
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.QUEST_ACCEPT_SUFFIX), "标题高亮 + 后缀")
 
-	MessageStack.push_quest_progress("测试任务", "0/5")
+	QuestNotice.push_progress("测试任务", "0/5")
 	assert_eq(_stack.pushed.size(), 5, "进度提示是标题 + 目标两行")
-	assert_eq(_stack.pushed[3][1], MessageStack.HIGHLIGHT + "测试任务", "标题行")
-	assert_eq(_stack.pushed[4][1], "%s[0/5]" % MessageStack.HIGHLIGHT, "目标行带方括号")
+	assert_eq(_stack.pushed[3][1], QuestNotice.HIGHLIGHT + "测试任务", "标题行")
+	assert_eq(_stack.pushed[4][1], "%s[0/5]" % QuestNotice.HIGHLIGHT, "目标行带方括号")

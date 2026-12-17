@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const MapEffect = preload("res://game/field/map/map_effect.tscn")
+const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const Catalog = preload("res://game/field/map/map_effect_catalog/map_effect_catalog.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
@@ -10,7 +11,7 @@ class EffectField extends "res://game/field/runtime/field_runtime/field_runtime.
 	var completed: Array[int] = []
 
 	func _ready() -> void:
-		pass
+		_map_effect = $WorldViewport/World/MapEffect
 
 	func _exit_tree() -> void:
 		pass
@@ -39,11 +40,10 @@ func test_graded_effect_reports_completion_after_animation() -> void:
 
 
 func test_field_completes_static_effect_after_presenting_it() -> void:
-	var field := EffectField.new()
+	var field := FieldScene.instantiate()
+	field.set_script(EffectField)
 	add_child_autofree(field)
 	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
-	field._map_effect = MapEffect.instantiate()
-	field.add_child(field._map_effect)
 	var id: int = field.story._emit("map-effect", {"tier": Catalog.Kind.BLACK})
 	field._drain_effects()
 	assert_eq(field.completed, [id])

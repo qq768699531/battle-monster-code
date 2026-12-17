@@ -124,7 +124,9 @@ func _ready() -> void:
 
 
 func _on_footer_pressed(slot: int) -> void:
-	var key := TouchCode.Key.OK if slot == WindowTransition.FooterSlot.LEFT else TouchCode.Key.BACK
+	var key := TouchCode.Key.BACK
+	if slot == WindowTransition.FooterSlot.LEFT:
+		key = TouchCode.Key.OK
 	region_pressed.emit(key, 1)
 
 
@@ -135,7 +137,9 @@ func _on_footer_released() -> void:
 func _on_row_interaction(setting: SettingRow.Setting, action: SettingRow.Interaction) -> void:
 	match action:
 		SettingRow.Interaction.SELECT:
-			var key := TouchCode.Pad.UP if int(setting) < _selected else TouchCode.Pad.DOWN
+			var key := TouchCode.Pad.DOWN
+			if int(setting) < _selected:
+				key = TouchCode.Pad.UP
 			region_pressed.emit(key, maxi(1, absi(int(setting) - _selected)))
 		SettingRow.Interaction.DECREASE:
 			region_pressed.emit(TouchCode.Pad.LEFT, 1)

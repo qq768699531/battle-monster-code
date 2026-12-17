@@ -36,30 +36,39 @@ func test_integer_motion_through_city_exit() -> void:
 		assert_false(local_exit, "南侧边界没有可抵达的局部绕行出口")
 	for speed: float in [120.0, 160.0]:
 		for offset: float in [-0.001, 0.0, 0.001]:
-			for attempt: int in range(2 if offset == 0.0 else 1):
-				var actor := _actor(Vector2(184.0 + offset, 312.0))
-				actor.set_collision_map(map)
-				var invalid_footprint := [false]
-				actor.motion_position_changed.connect(
-					func(_id: int, point: Vector2) -> void:
-						if not map.actor_footprint_clear(Vector2i(point)):
-							invalid_footprint[0] = true)
-				await get_tree().physics_frame
-				assert_true(actor.start_continuous_motion(1, {}, actor.position, Vector2.DOWN,
-					speed, FieldActorState.Action.WALK if speed == 120.0 else FieldActorState.Action.RUN))
-				for frame: int in range(240):
-					await get_tree().physics_frame
-					if actor.position == Vector2(152, 504):
-						break
-				assert_false(invalid_footprint[0], "完整碰撞矩形不能进入墙体")
-				assert_eq(actor.position, Vector2(152, 504), "应通过出口并停在南侧封闭边界")
-				for frame: int in range(10):
-					await get_tree().physics_frame
-				assert_eq(actor.position, Vector2(152, 504), "持续向南不能穿越边界或自动回退")
-				assert_false(invalid_footprint[0], "持续受阻时不能穿墙")
-				actor.cancel_motion(1)
-				actor.queue_free()
-				await get_tree().process_frame
+			var attempts := 1
+			if offset == 0.0:
+				attempts = 2
+			for attempt: int in range(attempts):
+				await _assert_city_exit(map, speed, offset)
+
+
+func _assert_city_exit(map: BattleMap, speed: float, offset: float) -> void:
+	var actor := _actor(Vector2(184.0 + offset, 312.0))
+	actor.set_collision_map(map)
+	var invalid_footprint := [false]
+	actor.motion_position_changed.connect(
+		func(_id: int, point: Vector2) -> void:
+			if not map.actor_footprint_clear(Vector2i(point)):
+				invalid_footprint[0] = true)
+	await get_tree().physics_frame
+	var action := FieldActorState.Action.RUN
+	if speed == 120.0:
+		action = FieldActorState.Action.WALK
+	assert_true(actor.start_continuous_motion(1, {}, actor.position, Vector2.DOWN, speed, action))
+	for frame: int in range(240):
+		await get_tree().physics_frame
+		if actor.position == Vector2(152, 504):
+			break
+	assert_false(invalid_footprint[0], "完整碰撞矩形不能进入墙体")
+	assert_eq(actor.position, Vector2(152, 504), "应通过出口并停在南侧封闭边界")
+	for frame: int in range(10):
+		await get_tree().physics_frame
+	assert_eq(actor.position, Vector2(152, 504), "持续向南不能穿越边界或自动回退")
+	assert_false(invalid_footprint[0], "持续受阻时不能穿墙")
+	actor.cancel_motion(1)
+	actor.queue_free()
+	await get_tree().process_frame
 
 
 func test_integer_motion_blocks_corners_and_slides() -> void:
@@ -168,13 +177,15 @@ func _fixture_map() -> BattleMap:
 	for node: Node in get_children():
 		if node is TileMapLayer:
 			break
-		if node is StaticBody2D:
-			for child: Node in node.get_children():
-				if child is CollisionShape2D and child.shape is RectangleShape2D:
-					var origin: Vector2 = node.position + child.position - child.shape.size / 2.0
-					map.offset += Vector2i(posmod(-floori(origin.x), 16), posmod(-floori(origin.y), 16))
-					break
+		if not node is StaticBody2D:
+			continue
+		for child: Node in node.get_children():
+			if not (child is CollisionShape2D and child.shape is RectangleShape2D):
+				continue
+			var origin: Vector2 = node.position + child.position - child.shape.size / 2.0
+			map.offset += Vector2i(posmod(-floori(origin.x), 16), posmod(-floori(origin.y), 16))
 			break
+		break
 	var rows: Array = []
 	for y: int in range(128):
 		var row: Array = []
@@ -189,28 +200,27 @@ func _fixture_map() -> BattleMap:
 				var shifted := cell + map.offset / 16
 				rows[shifted.y][shifted.x] = 1
 		elif node is StaticBody2D:
-			var body := node as StaticBody2D
-			for child: Node in body.get_children():
-				if not child is CollisionShape2D:
-					continue
-				var collision := child as CollisionShape2D
-				if not collision.shape is RectangleShape2D:
-					continue
-				var rect := Rect2(body.position + collision.position - \
-					(collision.shape as RectangleShape2D).size / 2.0 + \
-					Vector2(map.offset), (collision.shape as RectangleShape2D).size)
-				var first := Vector2i(floori(rect.position.x / 16.0), floori(rect.position.y / 16.0))
-				var last := Vector2i(ceili(rect.end.x / 16.0), ceili(rect.end.y / 16.0))
-				var cells: Array[Vector2i] = []
-				for y: int in range(maxi(first.y, 0), mini(last.y, 128)):
-					for x: int in range(maxi(first.x, 0), mini(last.x, 128)):
-						rows[y][x] = 1
-						cells.append(Vector2i(x, y))
-				body.tree_exiting.connect(func() -> void:
-					if is_instance_valid(map):
-						for cell: Vector2i in cells:
-							rows[cell.y][cell.x] = 0)
+			_mark_fixture_body(node, map, rows)
 	return map
+
+
+func _mark_fixture_body(body: StaticBody2D, map: MotionFixtureMap, rows: Array) -> void:
+	for child: Node in body.get_children():
+		if not (child is CollisionShape2D and child.shape is RectangleShape2D):
+			continue
+		var size: Vector2 = child.shape.size
+		var rect := Rect2(body.position + child.position - size / 2.0 + Vector2(map.offset), size)
+		var first := Vector2i(floori(rect.position.x / 16.0), floori(rect.position.y / 16.0))
+		var last := Vector2i(ceili(rect.end.x / 16.0), ceili(rect.end.y / 16.0))
+		var cells: Array[Vector2i] = []
+		for y: int in range(maxi(first.y, 0), mini(last.y, 128)):
+			for x: int in range(maxi(first.x, 0), mini(last.x, 128)):
+				rows[y][x] = 1
+				cells.append(Vector2i(x, y))
+		body.tree_exiting.connect(func() -> void:
+			if is_instance_valid(map):
+				for cell: Vector2i in cells:
+					rows[cell.y][cell.x] = 0)
 
 
 func _narrow_wall(position: Vector2, size: Vector2) -> StaticBody2D:

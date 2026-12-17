@@ -182,7 +182,9 @@ class RemoteDeploymentTests(unittest.TestCase):
                 target = root / "server.py"
                 config = {"sources": encoded_sources(), "port": 18765,
                           "install_dir": "/opt/example", "data_dir": "/var/lib/example"}
-                checks = [RuntimeError("new failed"), None] if fail else [None]
+                checks = [None]
+                if fail:
+                    checks = [RuntimeError("new failed"), None]
                 with mock.patch.object(remote, "LOCK", root / "lock"), \
                         mock.patch.object(remote, "PYTHON", sys.executable), \
                         mock.patch.object(remote.os, "geteuid", return_value=0, create=True), \

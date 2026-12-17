@@ -18,9 +18,15 @@ func configure(catalog: Object) -> void:
 func present(values: Dictionary, selected: int, arrows: Array[Texture2D],
 		inactive: Array[Texture2D], interactive: bool) -> void:
 	var active := int(setting) == selected
-	$Decrease.mouse_filter = Control.MOUSE_FILTER_STOP if interactive and active else Control.MOUSE_FILTER_IGNORE
-	$Increase.mouse_filter = Control.MOUSE_FILTER_STOP if interactive and active else Control.MOUSE_FILTER_IGNORE
-	$Select.mouse_filter = Control.MOUSE_FILTER_STOP if interactive and not active else Control.MOUSE_FILTER_IGNORE
+	var arrow_filter := Control.MOUSE_FILTER_IGNORE
+	var select_filter := Control.MOUSE_FILTER_IGNORE
+	if interactive and active:
+		arrow_filter = Control.MOUSE_FILTER_STOP
+	if interactive and not active:
+		select_filter = Control.MOUSE_FILTER_STOP
+	$Decrease.mouse_filter = arrow_filter
+	$Increase.mouse_filter = arrow_filter
+	$Select.mouse_filter = select_filter
 	panel.call("present", "", active)
 	var narrow := setting in [Setting.SPEED, Setting.VOLUME, Setting.VIBRATION]
 	$NarrowTrack.visible = narrow

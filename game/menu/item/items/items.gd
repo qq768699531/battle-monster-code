@@ -120,7 +120,7 @@ func _on_navigation_fallback(key: String) -> bool:
 
 func _render_items() -> void:
 	_sync_navigation()
-	var rows: Array = host.Menu.native_inventory_rows(host.story_runtime.progress,
+	var rows: Array = ItemInventoryRules.rows_for_bag(host.story_runtime.progress,
 		host.gameplay_catalog, host.selected_bag_category)
 	var capacity: int = host.item_capacity()
 	host.selected_item_index = clampi(host.selected_item_index, 0, capacity - 1)
@@ -254,7 +254,3 @@ func _present_book_result(text: String) -> void:
 		if line.visible:
 			line.text = layout.lines[index].text
 			line.set_line(layout.lines[index])
-
-
-func _update_scrollbar(scrollbar: Control, page: int, page_count: int) -> void:
-	scrollbar.call("set_page", page, page_count)

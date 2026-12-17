@@ -97,10 +97,11 @@ static func outline_segments(
 			segments.append(Rect2i(ring.position, Vector2i(ring.size.x, 1)))
 			if ring.size.y > 1:
 				segments.append(Rect2i(ring.position.x, ring.end.y - 1, ring.size.x, 1))
-			if ring.size.y > 2:
-				segments.append(Rect2i(ring.position.x, ring.position.y + 1, 1, ring.size.y - 2))
-				if ring.size.x > 1:
-					segments.append(Rect2i(ring.end.x - 1, ring.position.y + 1, 1, ring.size.y - 2))
+			if ring.size.y <= 2:
+				continue
+			segments.append(Rect2i(ring.position.x, ring.position.y + 1, 1, ring.size.y - 2))
+			if ring.size.x > 1:
+				segments.append(Rect2i(ring.end.x - 1, ring.position.y + 1, 1, ring.size.y - 2))
 			continue
 		if ring.size.x < 3 or ring.size.y < 3:
 			segments.append(ring)

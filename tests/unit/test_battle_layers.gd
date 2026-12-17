@@ -50,12 +50,17 @@ func test_vitals_numbers_align_vertically_with_hp_and_sp_icons() -> void:
 			var icons: Array[Control] = [$VitalsTest/Metrics/HP/Icon,
 				$VitalsTest/Metrics/SP/Icon]
 			for line in range(numbers.size()):
-				for glyph: Control in numbers[line].get_child(0).get_children():
-					if glyph.visible:
-						var image: TextureRect = glyph.get_child(0)
-						assert_almost_eq(image.global_position.y, icons[line].global_position.y,
-							0.01, "数字字形与各自的 HP/SP 标签顶部对齐")
+				_assert_glyph_alignment(numbers[line], icons[line])
 		vitals.free()
+
+
+func _assert_glyph_alignment(number: Control, icon: Control) -> void:
+	for glyph: Control in number.get_child(0).get_children():
+		if not glyph.visible:
+			continue
+		var image: TextureRect = glyph.get_child(0)
+		assert_almost_eq(image.global_position.y, icon.global_position.y,
+			0.01, "数字字形与各自的 HP/SP 标签顶部对齐")
 
 
 func test_vitals_attribute_frames_use_pixel_border_without_moving_icons() -> void:

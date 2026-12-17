@@ -58,6 +58,7 @@ text_table_files = Dictionary[String, String]({
 })
 animation_scene_provider = ExtResource("3_animation")
 sprite_index_provider = ExtResource("8_sprite_index")
+scrollbar_arrow_sprite_id = "common/ui_battle/frame-001"
 item_icon_sprite_prefix = "common/ui_item/frame-"
 sprite_origins = ExtResource("10_sprite_origins")
 gameplay_table_files = Dictionary[String, String]({

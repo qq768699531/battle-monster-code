@@ -163,24 +163,26 @@ func test_mail_window_bodies_clip_without_clipping_footers() -> void:
 		var paint: Dictionary = context._paint(0.0)
 		paint.mail_page = test_case[0]
 		paint.mail_kind = test_case[1]
-		paint.window_geometry_phase = 2.5
-		var clip: Control = test_case[2]
-		var body: Control = clip.get_node("Body")
+		var body_clip: Control = test_case[2]
+		var clip: Control = body_clip.get_parent().get_parent()
+		var body: Control = body_clip.get_child(0)
 		var original_size := body.size
-		for state in [UI.WINDOW_PHASE.BAR, UI.WINDOW_PHASE.CLOSING_BAR]:
+		for state in [UI.WINDOW_PHASE.BAR_FADED, UI.WINDOW_PHASE.CLOSING_BODY]:
 			paint.window_state = state
 			page.present(paint)
-			await get_tree().process_frame
 			var frame: Control = test_case[3]
+			frame.advance_transition(0.075)
+			assert_almost_eq(frame.phase_fraction(), 0.5, 0.01)
 			assert_true(frame.is_ancestor_of(clip))
-			assert_true(clip.get_parent().clip_contents)
+			assert_true(clip.clip_contents)
 			assert_almost_eq(clip.get_global_rect().end.y,
 				frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 			assert_eq(body.size, original_size)
 			assert_true(frame.get_node("Bounds/FooterRight").get_parent() == frame.get_node("Bounds"))
+			frame.advance_transition(1.0)
 		paint.window_state = UI.WINDOW_PHASE.STABLE
 		page.present(paint)
-		assert_true(clip.is_visible_in_tree())
+		assert_true(body_clip.is_visible_in_tree())
 		assert_eq(page.presentation_window(), test_case[3])
 		var hidden_frame := "Frame"
 		if test_case[3] == page.get_node("Frame"):

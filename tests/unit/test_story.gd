@@ -43,17 +43,21 @@ func _complete_scene_timeline(story: StoryRuntime) -> void:
 
 class NoticeStack extends Control:
 	var messages: Array[String] = []
+	var _previous: Node
+
+	func _enter_tree() -> void:
+		_previous = MessageStack.active
+		MessageStack.active = self
+
+	func _exit_tree() -> void:
+		MessageStack.active = _previous
 
 	func push(_icon: int, text: String) -> void:
 		messages.append(text)
 
 
 class ErrorCaptureField extends FieldRuntime:
-	var message_count: int = 0
 	var input_cleared: bool = false
-
-	func _push_message(_icon_frame: int, _text: String) -> void:
-		message_count += 1
 
 	func _clear_walk_input() -> void:
 		input_cleared = true
@@ -1017,7 +1021,7 @@ func test_real_story_map_records_survive_between_events() -> void:
 	assert_eq(later[55].kind, Story.Op.MOVE_RECTS)
 	assert_eq(later[56].kind, Story.Op.EVENT_OBJECTS)
 	assert_true(story._instructions._op_move_rects(first[24].arguments))
-	var reloaded: Story = Story.new(resources, story._save_snapshot(), StoryBattle)
+	var reloaded: Story = Story.new(resources, story.save_snapshot(), StoryBattle)
 	assert_eq(reloaded._move_rects, [[8, 13, 17, 2, 1]])
 	assert_true(reloaded._instructions._op_move_rects(later[55].arguments))
 	assert_true(reloaded._instructions._op_event_objects(later[56].arguments))
@@ -1269,7 +1273,7 @@ func test_capture_uses_live_story_inventory() -> void:
 	var result: Dictionary = battle.capture({"id": 5001, "type": 5, "index": 1}, 0, story.consume_item)
 	assert_true(result.ok and result.caught and story.progress.inventory["5001"] == 1,
 		"捕获判定直接扣减内存存档，不等战斗结束")
-	var rows := Menu.native_inventory_rows(story.progress, story._gameplay(),
+	var rows := ItemInventoryRules.rows_for_bag(story.progress, story._gameplay(),
 		ItemInventoryRules.Bag.CAPTURE_BALLS)
 	assert_true(rows.size() == 1 and rows[0].quantity == 1, "重新打开背包时读取已扣减的数量")
 
@@ -1527,36 +1531,42 @@ func test_failed_camera_completion_stops_field() -> void:
 func test_story_technical_error_stops_without_scene_message() -> void:
 	var story: Story = _story(_provider([]))
 	story.take_effects()
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
 	var field: ErrorCaptureField = ErrorCaptureField.new()
 	field.story = story
 	assert_false(field._apply_move_effect({"id": 123, "actor": {"id": 99}, "follow": false}))
 	assert_push_error("移动角色不存在")
 	assert_false(field.input_cleared, "剧情错误不能以清除输入兜底")
-	assert_eq(field.message_count, 0, "技术错误不能进入游戏画面的消息栈")
+	assert_eq(stack.messages.size(), 0, "技术错误不能进入游戏画面的消息栈")
 	story.dispose()
 	field.story = null
 	field.free()
 
 
 func test_story_autosave_error_does_not_show_scene_message() -> void:
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
 	var field: SaveFailureField = SaveFailureField.new()
 	field._store = RefCounted.new()
 	field._save_from_event({"mapId": 0})
 	assert_push_error("剧情自动存档失败")
 	assert_eq(field.note, "")
-	assert_eq(field.message_count, 0)
+	assert_eq(stack.messages.size(), 0)
 	field.free()
 
 
 func test_unstable_autosave_does_not_write_live_progress() -> void:
 	var story: Story = _story(_provider([]))
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
 	var field: SaveFailureField = SaveFailureField.new()
 	field.story = story
 	field._store = RefCounted.new()
 	story.running = true
 	field._save_from_event()
 	assert_push_error("剧情自动存档没有稳定快照")
-	assert_eq(field.message_count, 0)
+	assert_eq(stack.messages.size(), 0)
 	assert_false(field.input_cleared)
 	field.story = null
 	field.free()
@@ -1807,9 +1817,8 @@ func test_quest_progress_prompt() -> void:
 
 
 func test_quest_notices_are_immediate_and_ordered() -> void:
-	var previous: Node = MessageStack.active
 	var stack := NoticeStack.new()
-	MessageStack.active = stack
+	add_child_autofree(stack)
 	var story = _story(_provider([]))
 	story.take_effects()
 	story.notice_sink = Callable()
@@ -1822,8 +1831,6 @@ func test_quest_notices_are_immediate_and_ordered() -> void:
 	assert_true(stack.messages[2].contains("1/"), "进度使用当前清点数量")
 	assert_true(story.take_effects().is_empty(), "提示不会延迟到下一次野外队列消费")
 	story.dispose()
-	MessageStack.active = previous
-	stack.free()
 
 
 ## 事件战败北（`Battle_Position_mRun` 末尾）：只有战后触发器 8 才 `Param_ballFULL(0)` ＋ 置标志

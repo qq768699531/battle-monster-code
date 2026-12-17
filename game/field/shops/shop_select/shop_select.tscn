@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="3"]
 [ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
 [ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="10"]
-[ext_resource type="Script" path="res://engine/ui/item_select/item_select_priced_body.gd" id="body_script"]
+[ext_resource type="Script" path="res://game/menu/item/item_select/item_select_priced_body.gd" id="body_script"]
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
 
