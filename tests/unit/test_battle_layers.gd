@@ -11,6 +11,7 @@ const FIELD_SCENE := "res://game/battle/field/field.tscn"
 const MonsterScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 const PartyCardScene = preload("res://game/battle/combat/party_card/party_card.tscn")
 const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd")
 const HitEffect = preload("res://game/battle/presentation/hit_effect/hit_effect.gd")
@@ -122,7 +123,8 @@ func _multi_actor_action(actor: int, target: int, action: String) -> Control:
 	for display in field._actors:
 		display.battle_pose.monster.set_manual(true)
 	view._action._timeline.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	view._run(action, target)
+	if not action.is_empty():
+		view._run(action, target)
 	return view
 
 
@@ -335,6 +337,32 @@ func test_hud_exit_interpolates_and_finishes_at_scene_end() -> void:
 	assert_signal_emit_count(field, "hud_exit_finished", 1)
 	field.reset_hud()
 	assert_true(field.hud_exited(), "复位不能残留正在退场的状态")
+
+
+func test_capture_removes_only_caught_actor_and_vitals() -> void:
+	var view: Control = _multi_actor_action(3, 0, "")
+	var field: Control = view._field
+	var captured_card: Control = $LayerBattle/Field/Hud/Enemy0
+	var dead_card: Control = $LayerBattle/Field/Hud/Enemy1
+	var acquired: Array[int] = []
+	view.battle.allow_flee = true
+	view.battle.balls[1].hp = 0
+	view._display_balls = view.battle.presentation_balls()
+	view._progress = {"inventory": {5000: 1}}
+	view.selected_item = {"id": 5000, "type": 5, "index": 0}
+	view.target = 0
+	view._consume_item = func(_id: int, _count: int) -> bool: return true
+	view._capture_monster = func(record: Dictionary) -> MonsterAcquisition.Outcome:
+		acquired.append(record.species)
+		return MonsterAcquisition.Outcome.OBTAINED
+	view._run_capture()
+	assert_true(field._actors[0].visible and captured_card.visible)
+	for step in range(view._action.step_count() - 1):
+		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
+	assert_eq(acquired, [35])
+	assert_true(not field._actors[0].visible and not captured_card.visible)
+	assert_true(field._actors[1].visible and dead_card.visible and field._actors[2].visible)
+	view.free()
 
 
 func test_capture_hero_does_not_fade_again_before_throw() -> void:
