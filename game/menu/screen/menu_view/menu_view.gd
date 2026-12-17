@@ -10,7 +10,8 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 signal close_requested
 signal title_requested
 signal shared_page_requested(page: int)
-signal save_requested(progress: Dictionary)
+## 只发保存意图；宿主在确认时检查现场并生成稳定快照。
+signal save_requested
 signal progress_changed(progress: Dictionary)
 signal item_applied(result: Dictionary)
 signal network_purchase_completed
@@ -361,7 +362,7 @@ func set_touch_key(key: int) -> void:
 
 func request_save() -> void:
 	if not closed:
-		save_requested.emit(story_runtime.progress.duplicate(true))
+		save_requested.emit()
 
 
 func finish_save(error: int) -> void:

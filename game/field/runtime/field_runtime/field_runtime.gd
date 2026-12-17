@@ -3544,6 +3544,12 @@ func save_blocked() -> bool:
 		story.stable_state().is_empty()
 
 
+## 直接保存和菜单确认都要检查现场；事件指令自带快照，不经过手动保存入口。
+func _manual_save_busy() -> bool:
+	return battle_view != null or not _encounter.is_empty() or not narration.is_empty() or \
+		not mastery.is_empty() or not _motions.is_empty() or not dialogue.is_empty()
+
+
 ## 成功提示复用保存页的 msg 41「已存档」确认框，不是提示栈消息。原生还要求
 ## `current_event_resource_id > 2` 才允许存档（`Field_Basic_mKeyPressed` 的 FIELD_STATE_SAVE 分支与
 ## `Menu_Option_mKeyPressed` 存档项），这道门连同「稳定快照」一起收在 `save_blocked()` 里，
@@ -3556,9 +3562,7 @@ func save_game() -> int:
 		# 原生 `Menu_Option_mKeyPressed:37-40`：层号不置 1、弹窗不开，只给一条提示栈消息 198。
 		note = _assets.text_message(Msg.SOURCE, Msg.Id.OPTION_SAVE_UNAVAILABLE)
 		return ERR_BUSY
-	if battle_view != null or \
-			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
-			not _motions.is_empty() or not dialogue.is_empty():
+	if _manual_save_busy():
 		note = "当前流程不稳定，无法保存。"
 		return ERR_BUSY
 	var error := _commit_save()
@@ -3748,25 +3752,7 @@ func _open_menu() -> void:
 		quest = _resources.call("quest_label", story.progress.quest)
 	if not quest is String:
 		quest = "【事件提示资源缺失或尚未接通；未替换任务文本】"
-	if _cached_menu_view != null:
-		menu_view = _cached_menu_view
-		_cached_menu_view = null
-		menu_view.process_mode = Node.PROCESS_MODE_INHERIT
-		menu_view.prepare_reopen()
-	else:
-		menu_view = MenuScene.instantiate()
-		menu_view.z_index = 250
-		_windows.add_child(menu_view)
-		menu_view.close_requested.connect(_close_menu)
-		menu_view.title_requested.connect(_menu_title_requested)
-		menu_view.shared_page_requested.connect(_menu_shared_page_requested)
-		menu_view.save_requested.connect(_menu_save_requested)
-		menu_view.item_applied.connect(_menu_item_applied)
-		menu_view.progress_changed.connect(_menu_progress_changed)
-		menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
-		menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
-		menu_view.touch_key_released.connect(_menu_touch_key_released)
-		menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
+	_activate_menu()
 	menu_view.option_save_blocked = save_blocked()
 	var quest_count := 0
 	if story != null:
@@ -3779,6 +3765,29 @@ func _open_menu() -> void:
 		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
 	note = ""
 	_refresh()
+
+
+## 信号随实例存活。正常关闭只停用，重开不重复连接；强制关闭由 _close_menu 释放实例。
+func _activate_menu() -> void:
+	if _cached_menu_view != null:
+		menu_view = _cached_menu_view
+		_cached_menu_view = null
+		menu_view.process_mode = Node.PROCESS_MODE_INHERIT
+		menu_view.prepare_reopen()
+		return
+	menu_view = MenuScene.instantiate()
+	menu_view.z_index = 250
+	_windows.add_child(menu_view)
+	menu_view.close_requested.connect(_close_menu)
+	menu_view.title_requested.connect(_menu_title_requested)
+	menu_view.shared_page_requested.connect(_menu_shared_page_requested)
+	menu_view.save_requested.connect(_menu_save_requested)
+	menu_view.item_applied.connect(_menu_item_applied)
+	menu_view.progress_changed.connect(_menu_progress_changed)
+	menu_view.network_purchase_completed.connect(_menu_network_purchase_completed)
+	menu_view.touch_key_pressed.connect(_menu_touch_key_pressed)
+	menu_view.touch_key_released.connect(_menu_touch_key_released)
+	menu_view.mastery_change_requested.connect(_menu_mastery_change_requested)
 
 
 func _menu_progress_changed(_progress: Dictionary) -> void:
@@ -3838,13 +3847,10 @@ func _close_menu() -> void:
 	_refresh()
 
 
-func _menu_save_requested(_progress: Dictionary) -> void:
-	if not focused or not menu_open or battle_view != null or not _encounter.is_empty() or \
-			not narration.is_empty() or not mastery.is_empty() or not _motions.is_empty() or \
-			not dialogue.is_empty():
+func _menu_save_requested() -> void:
+	if not focused or not menu_open or _manual_save_busy():
 		menu_view.finish_save(ERR_BUSY)
 		return
-	# Save the host's stable checkpoint, not a transient menu state.
 	# 两处手动保存均把实际写盘结果交回共享 save_view，不借 note／notice 传递状态。
 	menu_view.finish_save(_commit_save())
 	_refresh()

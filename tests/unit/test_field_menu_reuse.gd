@@ -10,9 +10,15 @@ const Msg = preload("res://engine/ui/msg/msg.gd")
 
 class Slot extends RefCounted:
 	var progress: Dictionary
+	var saves := 0
 
 	func load_slot(_slot: int) -> Dictionary:
 		return {"status": "ready", "progress": progress.duplicate(true)}
+
+	func save(_slot: int, state: Dictionary) -> int:
+		saves += 1
+		progress = state
+		return OK
 
 
 class FakeStack extends Control:
@@ -85,13 +91,37 @@ func test_shared_page_touch_is_forwarded_once_after_menu_reuse() -> void:
 	var events: Array = []
 	field.shared_page_touch_pressed.connect(func(key: int) -> void: events.append(["down", key]))
 	field.shared_page_touch_released.connect(func(key: int) -> void: events.append(["up", key]))
+	field._open_menu()
+	var menu: Control = field.menu_view
 	for iteration in range(2):
-		field._open_menu()
+		if iteration > 0:
+			field._open_menu()
+			assert_same(field.menu_view, menu)
 		field.menu_view.touch_key_pressed.emit(TouchCode.Key.OK)
 		field.menu_view.touch_key_released.emit(TouchCode.Key.OK)
-		field._close_menu()
+		menu.close_menu()
 	assert_eq(events, [["down", TouchCode.Key.OK], ["up", TouchCode.Key.OK],
 		["down", TouchCode.Key.OK], ["up", TouchCode.Key.OK]])
+
+
+func test_reused_menu_saves_one_stable_checkpoint_and_refuses_busy_requests() -> void:
+	var field := _field_with_items(self, {})
+	var store: Slot = field._store
+	field._open_menu()
+	field.menu_view.close_menu()
+	field._open_menu()
+	field.narration = {"text": "busy"}
+	field.menu_view.request_save()
+	field.narration.clear()
+	field.story.progress.cursor = 1
+	field.menu_view.request_save()
+	assert_eq(store.saves, 0)
+	field.story.progress.cursor = 0
+	field.story.progress.parameter.moneyBalance = 321
+	field.menu_view.request_save()
+	field.story.progress.parameter.moneyBalance = 123
+	assert_eq([store.saves, store.progress.parameter.moneyBalance], [1, 321])
+	field.menu_view.close_menu()
 
 
 func test_touch_direct_item_use_after_first_menu_open() -> void:

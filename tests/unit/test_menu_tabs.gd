@@ -28,7 +28,7 @@ func test_option_save_uses_the_field_page_and_returns_to_options() -> void:
 	add_child_autofree(view)
 	view.select_tab(MenuModel.Tab.OPTIONS)
 	view.press("Enter")
-	view.save_requested.connect(func(_progress: Dictionary) -> void:
+	view.save_requested.connect(func() -> void:
 		view.finish_save(OK)
 		assert_eq(view.option_save_view.substate(), 2, "写盘后先收拢存档窗")
 		assert_false(view.option_save_view.press("Enter"), "切换期间不能确认")
