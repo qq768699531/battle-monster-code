@@ -46,13 +46,16 @@ func test_map_tier_uses_configured_directory() -> void:
 		loader._direct_welcome_total, "配置目录位于地图档")
 
 
-func test_monster_scenes_follow_manifest() -> void:
+func test_welcome_monsters_are_not_queued_a_second_time() -> void:
 	var catalog: MonsterCatalog = AssetCatalog.monster_manifest.duplicate()
 	catalog.entries = [preload("res://content/monsters/species/monster_000/monster_000.monster.gd")]
 	assert_true(catalog.load_manifest())
 	var loader = StartupPreloadConfig.create(AssetCatalog.map_scene_directory, catalog)
 	loader.total()
-	assert_true(loader._paths.has("res://content/monsters/species/monster_000/monster_000.tscn"))
+	var monster: Resource = catalog.monsters[0]
+	assert_false(loader._paths.has(monster.scene_path))
+	assert_eq(monster.scene.resource_path, monster.scene_path)
+	assert_same(monster.scene, monster.scene)
 	assert_false(loader._paths.has("res://content/monsters/species/monster_001/monster_001.tscn"))
 	assert_true(loader._paths.has("res://content/monsters/mon2/m_b_999_1/m_b_999_1.tscn"))
 

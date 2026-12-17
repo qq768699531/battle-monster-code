@@ -28,7 +28,10 @@ static func scene_path(identity: String) -> String:
 				return ""
 			var monster: Resource = catalog.monsters.get(number.to_int())
 			if monster is MonsterContent:
-				_scene_paths[identity] = monster.scene.resource_path
+				var packed: PackedScene = monster.scene
+				if packed == null:
+					return ""
+				_scene_paths[identity] = packed.resource_path
 				return _scene_paths[identity]
 			if monster is MonsterDefinition:
 				var path := "res://content/monsters/" + identity + "/" + name + ".tscn"

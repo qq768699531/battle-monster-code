@@ -14,16 +14,15 @@ static func create(map_directory: String, monsters: MonsterContentCatalog) -> St
 	var monster_scenes := PackedStringArray()
 	for monster: Resource in monsters.monsters.values():
 		if monster is MonsterContent:
-			monster_scenes.append(monster.scene.resource_path)
-		else:
-			for identity: String in [
-				"mon1/m_f_%03d" % monster.id,
-				"mon2/m_b_%03d_1" % monster.id,
-			]:
-				monster_scenes.append(AssetCatalog.animation_scene_path(identity))
-			var awakened_path: String = AssetCatalog.animation_scene_path("mon2/m_b_%03d_2" % monster.id)
-			if ResourceLoader.exists(awakened_path):
-				monster_scenes.append(awakened_path)
+			continue
+		for identity: String in [
+			"mon1/m_f_%03d" % monster.id,
+			"mon2/m_b_%03d_1" % monster.id,
+		]:
+			monster_scenes.append(AssetCatalog.animation_scene_path(identity))
+		var awakened_path: String = AssetCatalog.animation_scene_path("mon2/m_b_%03d_2" % monster.id)
+		if ResourceLoader.exists(awakened_path):
+			monster_scenes.append(awakened_path)
 	for identity: String in ["special/monster_transform", "special/battle_grave"]:
 		monster_scenes.append(AssetCatalog.animation_scene_path(identity))
 	monster_scenes.sort()

@@ -2,7 +2,6 @@ extends Resource
 ## 精灵只从内容提供的显式清单加载；清单支持旧物种记录和新精灵脚本。
 
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
-const MonsterContentView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
 
 @export var entries: Array[Resource] = []
 var monsters: Dictionary[int, Resource] = {}
@@ -38,7 +37,8 @@ func _load_script(script: Script, found: Dictionary[int, Resource]) -> bool:
 	if not monster is MonsterContent:
 		push_error("Monster content script has the wrong type: %s" % script_path)
 		return false
-	if monster.id < 0 or not monster.text_keys.has("name") or monster.scene == null:
+	if monster.id < 0 or not monster.text_keys.has("name") or \
+			not ResourceLoader.exists(monster.scene_path, "PackedScene"):
 		push_error("Monster content requires an id, name translation key and scene: %s" % script_path)
 		return false
 	if found.has(monster.id):
@@ -54,20 +54,6 @@ func _load_script(script: Script, found: Dictionary[int, Resource]) -> bool:
 	var action_error: String = monster.action_configuration_error()
 	if not action_error.is_empty():
 		push_error("%s: %s" % [monster.id, action_error])
-		return false
-	var instance: Node = monster.scene.instantiate()
-	if instance == null:
-		push_error("Monster scene could not be instantiated: %s" % monster.id)
-		return false
-	if not instance is MonsterContentView:
-		instance.free()
-		push_error("Monster scene requires MonsterContentView: %s" % monster.id)
-		return false
-	var animation_error: String = instance.animation_configuration_error(
-		not monster.awakened.is_empty(), monster.action_clips(), monster.hit_events, monster.clone_clips)
-	instance.free()
-	if not animation_error.is_empty():
-		push_error("%s: %s" % [monster.id, animation_error])
 		return false
 	found[monster.id] = monster
 	return true

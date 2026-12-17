@@ -1,10 +1,21 @@
 extends Resource
 ## 独立内容定义：觉醒形态属于同一精灵，不关联其他物种。
 
+const MonsterContentView = preload("res://engine/anim/monster_content_view/monster_content_view.gd")
+
 @export var id: int = -1
 @export var text_keys: Dictionary[String, String] = {}
 @export var translations: Array[Translation] = []
-@export var scene: PackedScene
+@export_file("*.tscn") var scene_path: String
+var scene: PackedScene:
+	get:
+		if scene == null:
+			accept_scene(ResourceLoader.load(scene_path, "PackedScene") as PackedScene)
+		return scene
+	set(value):
+		scene = value
+		if value != null:
+			scene_path = value.resource_path
 @export var data: Dictionary = {}
 @export var awakened: Dictionary = {}
 @export var attack_clips: Array[StringName] = [&"battle_attack"]
@@ -22,6 +33,29 @@ const GAMEPLAY_FIELDS := [
 	"kind", "attribute_group", "attribute_entry", "ability_inputs", "attribute_inputs",
 	"prime_portrait_position", "portrait_offset", "idle_frames", "battle_profile",
 ]
+
+
+## 欢迎页直接交付线程结果，独立打开的场景也走同一套校验。
+func accept_scene(packed: PackedScene) -> bool:
+	if packed == null:
+		push_error("Monster scene could not be loaded: %s" % scene_path)
+		return false
+	var instance := packed.instantiate()
+	if instance == null:
+		push_error("Monster scene could not be instantiated: %s" % id)
+		return false
+	if not instance is MonsterContentView:
+		instance.free()
+		push_error("Monster scene requires MonsterContentView: %s" % id)
+		return false
+	var error: String = instance.animation_configuration_error(
+		not awakened.is_empty(), action_clips(), hit_events, clone_clips)
+	instance.free()
+	if not error.is_empty():
+		push_error("%s: %s" % [id, error])
+		return false
+	scene = packed
+	return true
 
 
 func gameplay_configuration_error() -> String:

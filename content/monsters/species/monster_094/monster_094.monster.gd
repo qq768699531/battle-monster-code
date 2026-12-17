@@ -3,7 +3,7 @@ extends "res://engine/data/monster_content/monster_content.gd"
 
 func _init() -> void:
 	id = 94
-	scene = preload("res://content/monsters/species/monster_094/monster_094.tscn")
+	scene_path = "res://content/monsters/species/monster_094/monster_094.tscn"
 	text_keys = {"name": "common/item_mon.dat:item_mon.group.94.name", "skill_name": "common/item_mon.dat:item_mon.group.94.entry.0.name"}
 	data = {"kind": 1, "attribute_group": 5, "attribute_entry": 1, "ability_inputs": [12, 12, 17, 15, 15, 13], "attribute_inputs": [15, 2, 26, 6, 9, 3], "prime_portrait_position": 1335, "portrait_offset": [Vector2(0, 2), Vector2(0, 0)], "idle_frames": 8, "battle_profile": {"attack": [{"animation": 14, "hits": [{"frame": 8, "percent": 100, "status": 0, "behind": false, "all": false, "sound": 141, "miss_sound": true}], "clones": [{"frame": 6, "animation": 20, "dash": 32, "dash_addend": 1, "all": false}], "dash": 0, "dash_addend": 0, "sounds": [{"frame": 5, "id": 140}]}], "skill": [{"animation": 15, "hits": [{"frame": 5, "percent": 100, "status": 6, "behind": false, "all": false, "skill_code": 6, "sound": 151, "miss_sound": true}], "clones": [], "dash": 0, "dash_addend": 0, "sounds": []}], "status": 6}}
 	awakened = {"enabled": true}

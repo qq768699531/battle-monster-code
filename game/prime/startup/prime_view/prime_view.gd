@@ -81,6 +81,12 @@ func advance_presentations(delta: float) -> void:
 	advance_welcome(delta)
 
 
+func finish_launch() -> void:
+	$Startup.visible = true
+	$Startup.startup_ready = true
+	$Startup.startup_progress = 1.0
+
+
 func advance_welcome(delta: float) -> void:
 	$Startup.advance_welcome(delta)
 

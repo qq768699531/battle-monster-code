@@ -41,7 +41,12 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 ## 动态 NPC 的默认对白来源由内容配置。
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
 @export var gameplay_table_files: Dictionary[String, String] = {}
-@export var monster_manifest: MonsterContentCatalog
+@export_file("*.tres") var monster_manifest_path: String
+var monster_manifest: MonsterContentCatalog:
+	get:
+		if monster_manifest == null and not monster_manifest_path.is_empty():
+			monster_manifest = load(monster_manifest_path)
+		return monster_manifest
 @export_dir var npc_definition_directory: String = ""
 @export var battle_drop_tables: Resource
 @export var encounter_weights: Resource
