@@ -155,6 +155,23 @@ static func normalize_integer_types(value: Variant) -> Variant:
 	return value
 
 
+## 下载只接受完整进度，不导入其他存档的未决事务。用已核对的本地 ID 校验副本，
+## 不修改回包；无效时返回 null，由入口报告并停止写盘。
+static func downloaded_progress(save: Variant, slot: int, network_id: String) -> Variant:
+	if not save is Dictionary or not save.get("data") is Dictionary:
+		return null
+	var progress: Dictionary = normalize_integer_types(save.data)
+	progress["networkId"] = network_id
+	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY, BattleTransaction.KEY,
+			MailTransaction.KEY, IslandProgressTransaction.KEY]:
+		if progress.has(key):
+			return null
+	if not validate_progress(progress, slot):
+		return null
+	progress.erase("networkIdentities")
+	return progress
+
+
 static func _uint(value: Variant, maximum: int = 65535) -> bool:
 	return value is int and value >= 0 and value <= maximum
 

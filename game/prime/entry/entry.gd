@@ -1416,18 +1416,10 @@ func _store_downloaded_save(slot: int, payload: Dictionary) -> Error:
 	if not _selected_save_id_matches(slot):
 		push_error("联网期间所选存档已更换；下载的存档未写入。")
 		return ERR_BUSY
-	if not payload.get("save") is Dictionary or not payload.save.get("data") is Dictionary:
+	var save_data: Variant = Story.downloaded_progress(payload.get("save"), slot, _service_island_id)
+	if not save_data is Dictionary:
 		push_error("服务器存档格式无效；本地存档未更改。")
 		return ERR_INVALID_DATA
-	var save_data: Dictionary = Story.normalize_integer_types(payload.save.data)
-	save_data["networkId"] = _service_island_id
-	var pending_keys: Array[String] = [MarketTransaction.KEY, IslandBoxTransaction.KEY,
-		BattleTransaction.KEY, MailTransaction.KEY, IslandProgressTransaction.KEY]
-	var has_pending: bool = pending_keys.any(func(key: String) -> bool: return save_data.has(key))
-	if has_pending or not Story.validate_progress(save_data, slot):
-		push_error("服务器存档格式无效；本地存档未更改。")
-		return ERR_INVALID_DATA
-	save_data.erase("networkIdentities")
 	var save_error: int = _save_store.save(slot, save_data)
 	if save_error != OK:
 		push_error("下载成功，但写入本地存档失败：%s" % error_string(save_error))
