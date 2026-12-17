@@ -34,6 +34,12 @@ func test_bounce_keys_hop_and_return_to_rest() -> void:
 	card.free()
 
 
+func test_slot_window_centers_once() -> void:
+	var page: Node2D = SlotScene.instantiate()
+	add_child_autofree(page)
+	assert_eq(page.presentation_window().get_global_rect(), Rect2(86, 14, 228, 212))
+
+
 func test_present_draws_the_saved_mastery_icon() -> void:
 	var page: Node2D = SlotScene.instantiate()
 	add_child_autofree(page)
