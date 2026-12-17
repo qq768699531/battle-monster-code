@@ -1448,6 +1448,9 @@ func revive_by_passive() -> Array[int]:
 		MemberState.set_value(ball, "hp", maxi(1, int(int(ball.max_hp) * percent / 100)))
 		MemberState.set_value(ball, "sp", int(ball.max_sp))
 		revived.append(index)
+	# 复活使原胜负失效，但须等回位结束后才能选择下一位。
+	if not revived.is_empty():
+		result = null
 	return revived
 
 

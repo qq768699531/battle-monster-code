@@ -429,12 +429,9 @@ func _return_revival_due() -> void:
 	_return_revivals_pending = false
 	var revived: Array[int] = battle.revive_by_passive()
 	if not revived.is_empty():
-		battle.result = null
 		_display_balls = battle.presentation_balls()
 	for owner: int in revived:
-		_action.drop_grave(owner)
-		_action.set_idle_pose(owner)
-		_action.flashes.append({"slot": owner, "action": HitEffect.REVIVE_ACTION})
+		_action.show_passive_revival(owner)
 		_say_effect_activated(owner, Battle.REVIVE_PASSIVE)
 	_refresh_display()
 

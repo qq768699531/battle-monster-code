@@ -661,6 +661,19 @@ func test_deferred_action_selects_only_after_revival() -> void:
 	assert_eq(int(battle.balls[0].statuses[2].remaining), 2, "复活后仅选择一次并消费一次状态")
 
 
+func test_passive_revival_invalidates_defeat_only_once() -> void:
+	var battle := Battle.new(_battle_enemies(), [_ball(49, 66), {}, {}],
+		func(limit: int) -> int: return limit - 1)
+	battle.balls[3].passives[Battle.REVIVE_PASSIVE] = 50
+	battle.balls[3].hp = 0
+	battle.select_actor()
+	assert_eq(battle.result, "lost")
+	assert_eq([battle.revive_by_passive(), battle.result], [[3], null])
+	battle.balls[3].hp = 0
+	battle.select_actor()
+	assert_eq([battle.revive_by_passive(), battle.result], [[], "lost"])
+
+
 func test_content_hits_are_settled_only_when_requested() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
