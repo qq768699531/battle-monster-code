@@ -1,5 +1,5 @@
 extends "res://game/menu/item/item_select/item_select.gd"
-## 道具页的丢弃数量框：数量步进／是/否／开合都继承 `engine/ui/item_select/item_select.gd`，
+## 道具页的丢弃数量框：数量步进／是/否／开合由共用的 `quantity_dialog.gd` 处理，
 ## 这里只负责内容呈现；`MenuView` 订阅通用事件并处理状态与丢弃业务。
 
 var host: Control
