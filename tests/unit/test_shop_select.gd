@@ -23,14 +23,14 @@ func test_purchase_and_discard_layouts_show_the_correct_price() -> void:
 	var discard_window: Control = discard.get_node("Window")
 	assert_eq(discard_window.window_size, Vector2i(160, 81),
 		"丢弃分支窗高用常量表 48 + 33 = 81（`Field_Item_DrawSelect:60-62`）")
-	assert_false(discard.get_node("Window/WindowFrame/Content/Body/Price").visible,
+	assert_false(discard.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Price").visible,
 		"丢弃分支没有价格行")
 
 	var buy := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var buy_window: Control = buy.get_node("Window")
 	assert_eq(buy_window.window_size, Vector2i(160, 93),
 		"买／卖分支窗高用常量表 60 + 33 = 93（价格行 12 px）")
-	var price: Control = buy.get_node("Window/WindowFrame/Content/Body/Price")
+	var price: Control = buy.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Price")
 	assert_true(price.visible and price.size == Vector2(48, 9),
 		"买／卖分支画 48×9 价格牌（`Field_Item_Buy_DrawPrice`）")
 	# 价格牌是通用金币控件：内部图标／数字按 length／height 自己排，不能按默认的 92×7 走。
@@ -39,9 +39,9 @@ func test_purchase_and_discard_layouts_show_the_correct_price() -> void:
 		"数字按 48×9 排版：右缩进 3 px，竖直居中")
 	assert_eq(price.size.x - (number.position.x + number.size.x), 3.0,
 		"数字右沿离牌右沿 3 px（原生 `Menu_num2DrawNumber`）")
-	assert_eq(buy.get_node("Window/ContentClip/ConfirmBody/Lines").offset_top, 50.0,
+	assert_eq(buy.get_node("Window/WindowFrame/Bounds/Content/Layout/ConfirmBody/Lines").offset_top, 50.0,
 		"价格行把正文压到窗顶 + 50（`Field_Item_DrawSelect:121-138`）")
-	assert_true(buy.get_node("Window/WindowFrame/Content/Body/Price/Number").get_child_count() > 0,
+	assert_true(buy.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Price/Number").get_child_count() > 0,
 		"价格牌按单价 × 数量写金额")
 
 	buy.quantity = 3
@@ -59,7 +59,7 @@ func test_choice_click_moves_cursor_then_confirms() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var window: Control = page.get_node("Window")
 	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
-	var no: Button = window.get_node("ContentClip/ConfirmBody/No")
+	var no: Button = window.get_node("WindowFrame/Bounds/Content/Layout/ConfirmBody/No")
 	var cancelled := [0]
 	page.cancelled.connect(func() -> void: cancelled[0] += 1)
 	assert_eq([page.step, window.selection()], [0, 1], "数量阶段是中性格，光标还没进框")
@@ -111,7 +111,7 @@ func test_choice_yes_needs_two_clicks() -> void:
 	var page := _present(ConfirmLayout.ItemSelect.BUY, 120)
 	var window: Control = page.get_node("Window")
 	window.get_node("WindowFrame/AnimationPlayer").advance(1.0)
-	var yes: Button = window.get_node("ContentClip/ConfirmBody/Yes")
+	var yes: Button = window.get_node("WindowFrame/Bounds/Content/Layout/ConfirmBody/Yes")
 	var accepted: Array[int] = []
 	page.decided.connect(func(count: int) -> void: accepted.append(count))
 	yes.pressed.emit()
@@ -128,7 +128,7 @@ func test_quantity_dialog_draws_the_item_cell() -> void:
 	var icon := GradientTexture2D.new()
 	var frame: Texture2D = load("res://engine/ui/window_frame/slot_filled.tres")
 	page.present("要购买吗?", "是", "否", icon, 3, ConfirmLayout.ItemSelect.BUY, 120, frame, Color.WHITE)
-	var cell: Control = page.get_node("Window/WindowFrame/Content/Body/Item")
+	var cell: Control = page.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Item")
 	assert_eq([cell.icon_view.texture, cell.frame_view.texture], [icon, frame],
 		"数量框的道具格带图标与格底")
 
@@ -140,7 +140,7 @@ func test_quantity_dialog_resolves_item_id() -> void:
 	var item: ItemDefinition = catalog.item(1003)
 	page.present_entity(AssetCatalog, catalog, ItemSelect.Content.ITEM, item.id,
 		"获得物品", "是", "否", 3)
-	var cell: Control = page.get_node("Window/WindowFrame/Content/Body/Item")
+	var cell: Control = page.get_node("Window/WindowFrame/Bounds/Content/Layout/Body/Item")
 	assert_eq(cell.frame_view.texture, SlotFrames.FILLED)
 	assert_eq(cell.icon_view.texture, AssetCatalog.item_icon(item.icon))
 	assert_eq(page._grade_color, SlotGrade.of(item.grade_index, false))

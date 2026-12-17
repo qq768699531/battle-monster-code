@@ -59,7 +59,7 @@ func open(assets: Node, catalog: GameplayData, progress: Dictionary,
 
 
 func close() -> void:
-	if _closing:
+	if _closing or _pending >= 0 or _pages[_page].window.is_transitioning():
 		return
 	_closing = true
 	_pending = -1
@@ -79,7 +79,7 @@ func press(key: String) -> void:
 ## 目录页的两个选项：原生 `Game_Book_List_mKeyPressed` 的 `transition_parameter_bits`
 ## 0 = 怪物图鉴、1 = 技能书。
 func _open(page: int) -> void:
-	if _closing:
+	if _closing or _pending >= 0 or _pages[_page].window.is_transitioning():
 		return
 	var target := 2
 	if page == 0:
@@ -92,7 +92,7 @@ func _open(page: int) -> void:
 
 ## 怪物图鉴／技能书的 CLR 回目录页（原生 `GameCanvas_SetNext(GAME_STATE_BOOK_LIST)`）。
 func _back_to_list() -> void:
-	if _closing:
+	if _closing or _pending >= 0 or _pages[_page].window.is_transitioning():
 		return
 	_pending = 0
 	_pages[_page].window.close_window()

@@ -72,7 +72,6 @@ enum PromptChoice {
 ## 列表行序＝游标＝返回码：`Battle_Clear_mKeyPressed` 直接把游标当返回码。
 const ITEM_IDS: Array[int] = [Msg.Id.BATTLE_CLEAR_CONTINUE, Msg.Id.BATTLE_CLEAR_SETTINGS,
 	Msg.Id.BATTLE_CLEAR_HELP, Msg.Id.BATTLE_CLEAR_MAIN_MENU]
-const ROW_NAMES: Array[String] = ["Option0", "Option1", "Option2", "Option3"]
 ## 关窗后没有下一页：整层收回，把控制权交还战斗。
 const NO_PAGE := -1
 
@@ -99,6 +98,7 @@ var _pending_page := NO_PAGE
 ## 回到 CLEAR 时的游标（原生 `SetNext(BATTLE_STATE_CLEAR, n)` 的 n）。
 var _pending_cursor := 0
 var _exit_after_close := false
+@onready var _options: Array[Button] = [$Body/Option0, $Body/Option1, $Body/Option2, $Body/Option3]
 
 
 func _ready() -> void:
@@ -114,10 +114,8 @@ func _ready() -> void:
 	$Method.navigation_key.connect(handle_key)
 	$SettingsRegions.activated.connect(_settings_region_pressed)
 	$Settings.region_pressed.connect(_settings_region_pressed)
-	$List/Content/BodyClip/Body/Option0.pressed.connect(_select.bind(0))
-	$List/Content/BodyClip/Body/Option1.pressed.connect(_select.bind(1))
-	$List/Content/BodyClip/Body/Option2.pressed.connect(_select.bind(2))
-	$List/Content/BodyClip/Body/Option3.pressed.connect(_select.bind(3))
+	for index: int in range(_options.size()):
+		_options[index].pressed.connect(_select.bind(index))
 	$Prompt.chosen.connect(_on_prompt_choice)
 
 
@@ -424,7 +422,7 @@ func _refresh_pages() -> void:
 func _render_list() -> void:
 	$List.set_title(_text(Msg.Id.BATTLE_CLEAR_TITLE))
 	for index in range(ITEM_IDS.size()):
-		var card: Button = $List/Content/BodyClip/Body.get_node(ROW_NAMES[index])
+		var card: Button = _options[index]
 		card.present(_text(ITEM_IDS[index]), index == cursor)
 
 

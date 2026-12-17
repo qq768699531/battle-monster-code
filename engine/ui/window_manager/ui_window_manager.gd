@@ -7,25 +7,22 @@ extends Node
 ## 之后所有窗层每帧 `Map_Copy()` 都画同一张。重制里窗框仍由各页自己的 `WindowTransition`
 ## 场景承担，本管理器只做三件事：
 ##
-## 1. **入栈／出栈**：同一宿主（窗层的 `get_parent()`）同一类（`Kind`）里只允许一扇可见，
-##    后入栈的把先入栈的顶掉；关窗时窗层自己出栈，栈顶若是被收起的那一扇就恢复它。
+## 1. **入栈／出栈**：动画窗口切换先完整收起旧窗、再展开新窗；普通窗口按宿主分槽，
+##    确认框共用全局槽。关窗时窗层自己出栈，被保留的旧窗重新展开。
 ## 2. **背景层**：只要栈里还有可见的窗层，就把唯一的 `ScreenShade` 挂在**最底层那一扇的
 ##    紧下方**（同一个父节点、同 `z_index`、排在它前面），所以背景只压暗一次、也只模糊
 ##    到窗层下面的场景；确认框叠在窗口上时不会把窗口本身也糊掉。最后一扇收起才隐藏。
 ## 3. **冻结判据**：`any_open()` 给野外判断「现在该停住推进」。
 ##
-## 旧窗层的去向由开窗方决定（`Previous`）：`DISMISS` 是出栈（管理器把它收起，调用方自己
-## 关窗／释放），`KEEP_HIDDEN` 是留在栈里先收起，本窗关掉后自动恢复显示。`WindowTransition`
-## 用 `keep_previous` 声明，默认出栈——与原生「一页换一页」一致；菜单收起 `Frame` 后开二级
-## 选择窗那一类「旧的还要回来」的页面才用 `KEEP_HIDDEN`。
-## Box2 独占全局提示槽：新实例等待旧实例完成开窗与收窗并发出结束信号，才开始开窗。
-## 等待中的实例不可见且不可接收输入；退出或取消时从队列移除，不改动普通窗口的栈规则。
+## 旧窗层的去向由开窗方决定（`Previous`）：`DISMISS` 出栈，`KEEP_HIDDEN` 保留并在新窗
+## 关闭完成后重新展开。无动画接口的静态窗仍按显隐管理，不人为增加动画。
+## 等待中的实例不可见且不可接收输入；退出或取消时从队列移除，时钟只有场景播放器。
 
 ## 窗层种类：窗口（原生 Box4）与确认框（原生 Box2）。
 enum Kind { WINDOW, DIALOG }
 ## 旧窗层的去向。
 enum Previous {
-	## 出栈：管理器把旧窗层收起并停止追踪，调用方负责关窗／释放。
+	## 出栈，调用方负责释放。
 	DISMISS,
 	## 留在栈里并收起，本窗层出栈时恢复显示。
 	KEEP_HIDDEN,
@@ -39,9 +36,9 @@ const SCENE_CANVAS_MASK := 1
 
 ## 入栈顺序（栈底在前）。`host` 记入栈时的父节点：出栈时窗层可能已经被换父或释放。
 var _entries: Array[Dictionary] = []
-var _waiting_dialogs: Array[WeakRef] = []
-var _dialog_owner: WeakRef
-var _dialog_grant: CanvasItem
+## 各槽共用同一切换队列；确认框占全局槽，普通窗口按宿主分槽。
+var _sequences: Dictionary = {}
+var _grant: CanvasItem
 ## 管理器自己收起的窗层：紧随其后的 `visibility_changed` 不算调用方关窗。
 var _manager_hidden: Array[CanvasItem] = []
 ## 整个栈共用的背景层；最后一扇窗层收起后保留实例、只隐藏，下次开窗接着用。
@@ -65,108 +62,145 @@ var _session_epoch := 0
 const SESSION_GRACE_FRAMES := 2
 
 
-## 窗口在真正展示前请求提示槽，避免先 show 导致旧窗被同步隐藏。
-func request_dialog_open(layer: CanvasItem) -> bool:
-	_prune_dialog_queue()
-	if layer == _dialog_grant:
+## 显隐回调与 open_window() 共用准入，避免调用方先 show 时顶掉旧窗。
+func request_open(layer: CanvasItem) -> bool:
+	if layer == _grant:
 		return true
-	if _waiting_dialog_index(layer) >= 0:
+	var key: Variant = _sequence_key(layer)
+	if key == null:
+		return true
+	if _sequences.has(key):
+		var sequence: Dictionary = _sequences[key]
+		if sequence.owner.get_ref() == layer:
+			return false
+		for reference: WeakRef in sequence.waiting:
+			if reference.get_ref() == layer:
+				return false
+		_queue_window(layer, sequence)
 		return false
-	var current := top(Kind.DIALOG)
-	if _dialog_owner == null and _waiting_dialogs.is_empty() and (current == null or current == layer):
+	if _index_of(layer) >= 0:
 		return true
-	_waiting_dialogs.append(weakref(layer))
-	layer.call("set_dialog_waiting", true)
-	layer.hide()
-	if _dialog_owner == null and current != null:
-		_watch_dialog(current)
-	elif _dialog_owner == null:
-		_open_next_dialog.call_deferred()
+	var index := _sequence_current(layer)
+	if index < 0 or bool(_entries[index].hidden):
+		return true
+	var old: CanvasItem = _entries[index].layer
+	if old == layer or not old.has_method("close_window") or \
+			not old.has_method("is_transitioning") or not old.has_signal("transition_finished"):
+		return true
+	var sequence := {"owner": weakref(old), "waiting": [], "entry": _entries[index]}
+	_sequences[key] = sequence
+	_queue_window(layer, sequence)
+	_watch_window(key, old)
 	return false
 
 
-func cancel_dialog_open(layer: CanvasItem) -> void:
-	var index := _waiting_dialog_index(layer)
-	if index >= 0:
-		_waiting_dialogs.remove_at(index)
-		layer.call("set_dialog_waiting", false)
+func _sequence_key(layer: CanvasItem) -> Variant:
+	if int(layer.call("window_kind")) == Kind.DIALOG:
+		return -1
+	var host := layer.get_parent()
+	if host == null:
+		return null
+	return host.get_instance_id()
 
 
-func _waiting_dialog_index(layer: CanvasItem) -> int:
-	for index in _waiting_dialogs.size():
-		if _waiting_dialogs[index].get_ref() == layer:
-			return index
-	return -1
+func _sequence_current(layer: CanvasItem) -> int:
+	var kind := int(layer.call("window_kind"))
+	if kind == Kind.DIALOG:
+		return _index_of(top(Kind.DIALOG))
+	return _latest(kind, layer.get_parent())
 
 
-func _prune_dialog_queue() -> void:
-	for index in range(_waiting_dialogs.size() - 1, -1, -1):
-		var layer := _waiting_dialogs[index].get_ref() as CanvasItem
-		if layer == null or not layer.is_inside_tree() or layer.is_queued_for_deletion():
-			_waiting_dialogs.remove_at(index)
-	if _dialog_owner != null and _dialog_owner.get_ref() == null:
-		_dialog_owner = null
+func _queue_window(layer: CanvasItem, sequence: Dictionary) -> void:
+	sequence.waiting.append(weakref(layer))
+	layer.call("set_waiting", true)
+	layer.hide()
 
 
-func _watch_dialog(layer: CanvasItem) -> void:
-	_dialog_owner = weakref(layer)
-	layer.connect("transition_finished", _dialog_finished)
-	layer.tree_exited.connect(_dialog_exited)
-	if not bool(layer.call("is_transitioning")):
-		layer.call("close_window")
+func cancel_open(layer: CanvasItem) -> void:
+	for sequence: Dictionary in _sequences.values():
+		for index in range(sequence.waiting.size() - 1, -1, -1):
+			var reference: WeakRef = sequence.waiting[index]
+			if reference.get_ref() == layer:
+				sequence.waiting.remove_at(index)
+	layer.call("set_waiting", false)
 
 
-func _dialog_finished(opened: bool) -> void:
-	var owner: CanvasItem = null
-	if _dialog_owner != null:
-		owner = _dialog_owner.get_ref() as CanvasItem
-	if owner == null:
+func _watch_window(key: Variant, owner: CanvasItem) -> void:
+	owner.connect("transition_finished", _window_finished.bind(key, owner))
+	owner.tree_exited.connect(_window_exited.bind(key, owner))
+	if not bool(owner.call("is_transitioning")):
+		owner.call("close_window")
+
+
+func _window_finished(opened: bool, key: Variant, owner: CanvasItem) -> void:
+	if not _sequences.has(key):
 		return
+	var sequence: Dictionary = _sequences[key]
 	if opened:
-		if not _waiting_dialogs.is_empty():
+		if not sequence.waiting.is_empty():
 			owner.call("close_window")
 		else:
-			_release_dialog()
-	else:
-		_release_dialog()
-
-
-func _dialog_exited() -> void:
-	_release_dialog()
-
-
-func _release_dialog() -> void:
-	var previous: CanvasItem = null
-	if _dialog_owner != null:
-		previous = _dialog_owner.get_ref() as CanvasItem
-	_dialog_owner = null
-	if is_instance_valid(previous):
-		if previous.is_connected("transition_finished", _dialog_finished):
-			previous.disconnect("transition_finished", _dialog_finished)
-		if previous.tree_exited.is_connected(_dialog_exited):
-			previous.tree_exited.disconnect(_dialog_exited)
-	_open_next_dialog.call_deferred()
-
-
-func _open_next_dialog() -> void:
-	_prune_dialog_queue()
-	if _dialog_owner != null:
+			_release_window(key, owner)
 		return
-	while not _waiting_dialogs.is_empty():
-		var reference: WeakRef = _waiting_dialogs.pop_front()
-		var layer := reference.get_ref() as CanvasItem
-		if layer == null or not layer.is_inside_tree():
+	sequence.reopen = true
+	_release_window(key, owner)
+
+
+func _window_exited(key: Variant, owner: CanvasItem) -> void:
+	_release_window(key, owner)
+
+
+func _release_window(key: Variant, owner: CanvasItem) -> void:
+	if not _sequences.has(key):
+		return
+	var sequence: Dictionary = _sequences[key]
+	var finished := _window_finished.bind(key, owner)
+	var exited := _window_exited.bind(key, owner)
+	if is_instance_valid(owner):
+		if owner.is_connected("transition_finished", finished):
+			owner.disconnect("transition_finished", finished)
+		if owner.tree_exited.is_connected(exited):
+			owner.tree_exited.disconnect(exited)
+	_open_next_window.call_deferred(key, weakref(owner), sequence)
+
+
+func _open_next_window(key: Variant, reference: WeakRef, sequence: Dictionary) -> void:
+	if not _sequences.has(key) or _sequences[key] != sequence:
+		return
+	var owner := reference.get_ref() as CanvasItem
+	while not sequence.waiting.is_empty():
+		var pending: WeakRef = sequence.waiting.pop_front()
+		var layer := pending.get_ref() as CanvasItem
+		if layer == null or not layer.is_inside_tree() or layer.is_queued_for_deletion():
 			continue
-		layer.call("set_dialog_waiting", false)
-		var parent := layer.get_parent() as CanvasItem
-		if parent != null and not parent.is_visible_in_tree():
+		layer.call("set_waiting", false)
+		if _sequence_key(layer) != key:
 			continue
-		_dialog_grant = layer
+		var host := layer.get_parent() as CanvasItem
+		if host != null and not host.is_visible_in_tree():
+			continue
+		if int(layer.call("window_previous")) == Previous.KEEP_HIDDEN and \
+				is_instance_valid(owner) and owner.is_inside_tree() and \
+				owner.get_parent() == layer.get_parent():
+			var entry: Dictionary = sequence.entry
+			entry.hidden = true
+			_entries.append(entry)
+			_hide_by_manager(entry)
+		_sequences.erase(key)
+		_grant = layer
 		layer.call("open_window")
-		_dialog_grant = null
-		if not _waiting_dialogs.is_empty() and is_instance_valid(layer):
-			_watch_dialog(layer)
+		_grant = null
+		for queued: WeakRef in sequence.waiting:
+			var next := queued.get_ref() as CanvasItem
+			if is_instance_valid(next) and next.is_inside_tree():
+				request_open(next)
 		return
+	_sequences.erase(key)
+	if sequence.get("reopen", false) and is_instance_valid(owner) and owner.is_inside_tree() \
+			and owner.is_visible_in_tree():
+		_grant = owner
+		owner.call("open_window")
+		_grant = null
 
 
 ## 窗口自己状态变了（可见性／开合相位）就调它同步一次：开着的入栈，关掉的出栈。
@@ -176,6 +210,8 @@ func sync(window: CanvasItem) -> void:
 	if window == null or not is_instance_valid(window) or not window.is_inside_tree():
 		return
 	if bool(window.call("window_open")):
+		if window.has_method("set_waiting") and not request_open(window):
+			return
 		_push(window, int(window.call("window_kind")), int(window.call("window_previous")))
 	else:
 		_pop(window)
@@ -228,11 +264,27 @@ func _pop(layer: CanvasItem) -> void:
 		return
 	var latest := _latest(int(entry.kind), entry.host)
 	if latest >= 0 and bool(_entries[latest].hidden):
-		_entries[latest].hidden = false
 		var older: CanvasItem = _entries[latest].layer
-		if is_instance_valid(older):
-			older.show()
+		if not _sequences.has(_sequence_key(layer)) and is_instance_valid(older):
+			if layer.has_signal("transition_finished") and layer.is_visible_in_tree() and \
+					layer.has_method("is_transitioning") and bool(layer.call("is_transitioning")):
+				layer.connect("transition_finished", _restore_window.bind(older), CONNECT_ONE_SHOT)
+			else:
+				_restore_window(false, older)
 	_sync_shade()
+
+
+func _restore_window(opened: bool, older: CanvasItem) -> void:
+	if opened or not is_instance_valid(older) or not older.is_inside_tree():
+		return
+	var index := _index_of(older)
+	if index < 0 or not bool(_entries[index].hidden):
+		return
+	_entries[index].hidden = false
+	if older.has_method("open_window"):
+		older.call("open_window")
+	else:
+		older.show()
 
 
 ## 该类当前可见的栈顶（`KEEP_HIDDEN` 收起的层不算）。
@@ -374,8 +426,11 @@ func _hide_by_manager(entry: Dictionary) -> void:
 
 
 func _on_visibility_changed(layer: CanvasItem) -> void:
-	if _dialog_owner != null and layer == _dialog_owner.get_ref() and not layer.is_visible_in_tree():
-		_release_dialog()
+	var key: Variant = _sequence_key(layer)
+	if _sequences.has(key) and not layer.is_visible_in_tree() and not _manager_hidden.has(layer):
+		var sequence: Dictionary = _sequences[key]
+		if sequence.owner.get_ref() == layer:
+			_release_window(key, layer)
 	if _index_of(layer) < 0 or _manager_hidden.has(layer):
 		return
 	if is_instance_valid(layer) and not layer.is_visible_in_tree():

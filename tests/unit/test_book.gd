@@ -3,7 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 图鉴总装的最小覆盖（原先 `test_book_confirm` 用 0.6/0.9 秒的真实等待跑完整开页流程，
 ## 单项 4 秒且只是等动画播完，已压成这份）：
 ## - 三个页面都通过自己的 `window` 暴露开合信号，总装在 `_ready` 里收好了页面根；
-## - 切页靠「当前页关窗播完」推进（`_pending` → `_page`）——这里直接调 `_transition_finished(false)`，
+## - 切页靠「当前页关窗播完」推进（`_pending` → `_page`），
 ##   不按真实时间等 `WindowTransition`。
 ## - 野外实际入口保留开窗首帧，并在有界帧数内由播放器自行完成；操作与关闭仍走页面接口。
 
@@ -224,6 +224,12 @@ func test_field_book_entry_preserves_opening_and_waits_for_closing() -> void:
 	assert_signal_emitted_with_parameters(window, "transition_finished", [true])
 	book.press("Enter")
 	assert_true(window.is_transitioning(), "内容可操作，并先收起目录窗再切页")
+	window.advance_transition(0.075)
+	assert_same(book.presentation_window(), window, "收窗中途仍显示旧页面")
+	assert_lt(window.phase, 0, "旧页面正在收拢")
+	book._open(1)
+	book.close()
+	assert_eq(book._pending, 1, "收窗中的重复输入不能改变目标或退出")
 	window.advance_transition(1.0)
 	var monster_window: Control = book.presentation_window()
 	assert_ne(monster_window, window, "确定键应进入精灵图鉴")
@@ -243,9 +249,10 @@ func test_book_pages_clip_body_but_keep_footer_outside() -> void:
 	for index in range(PAGES.size()):
 		var page: Control = book.get_node(PAGES[index])
 		var window: Control = page.window
-		var clip: Control = window.get_node("Content/BodyClip")
+		var clip: Control = window.get_node("Bounds/Content")
+		var body: Control = window.get_node("Bounds/Content/Layout")
 		var content_name: String = ["Option0", "Grid", "Grid"][index]
-		assert_not_null(clip.get_node_or_null(content_name))
+		assert_not_null(body.get_node_or_null(content_name))
 		assert_not_null(window.get_node_or_null("Bounds/FooterRight"))
 		page.show()
 		window.open_window()
@@ -264,8 +271,8 @@ func test_battle_result_clips_body_but_not_footer() -> void:
 	var result: Control = preload("res://game/battle/presentation/result/result.tscn").instantiate()
 	add_child_autofree(result)
 	var window: Control = result.window
-	var clip: Control = window.get_node("Content/BodyClip")
-	assert_not_null(clip.get_node_or_null("Row0"))
+	var clip: Control = window.get_node("Bounds/Content")
+	assert_not_null(window.get_node_or_null("Bounds/Content/Layout/Row0"))
 	assert_not_null(window.get_node_or_null("Bounds/FooterLeft"))
 	result.show()
 	window.open_window()
@@ -287,14 +294,17 @@ func test_page_switch_waits_for_the_closing_window() -> void:
 	await get_tree().process_frame
 	assert_true(book.open(assets, catalog, Story.initial_progress(0, 2)), "图鉴总装打开目录页")
 	assert_eq(book._page, 0, "先停在目录页")
+	book.presentation_window().advance_transition(1.0)
 	book._open(0)
 	assert_eq([book._page, book._pending], [0, 1], "等当前页关窗播完才切页")
-	book._transition_finished(false)
+	book.presentation_window().advance_transition(1.0)
 	assert_eq([book._page, book._pending], [1, -1], "切到怪物图鉴并清掉待切页号")
 	assert_true(book.get_node("BookMonster").visible, "怪物图鉴页显示")
+	book.presentation_window().advance_transition(1.0)
 	book._back_to_list()
-	book._transition_finished(false)
+	book.presentation_window().advance_transition(1.0)
 	assert_eq(book._page, 0, "CLR 回目录页")
+	book.presentation_window().advance_transition(1.0)
 	book._open(1)
-	book._transition_finished(false)
+	book.presentation_window().advance_transition(1.0)
 	assert_eq([book._page, book.get_node("BookSkill").visible], [2, true], "切到技能书页")

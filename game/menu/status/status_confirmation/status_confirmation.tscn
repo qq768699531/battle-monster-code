@@ -16,10 +16,5 @@ script = ExtResource("script")
 [node name="WindowFrame" parent="." unique_id=514450078 instance=ExtResource("window")]
 layout_mode = 0
 
-[node name="ContentClip" type="Control" parent="." unique_id=1770406344]
-clip_contents = true
-anchors_preset = 0
-mouse_filter = 2
-
-[node name="ConfirmBody" parent="ContentClip" unique_id=1764116906 instance=ExtResource("body")]
+[node name="ConfirmBody" parent="." unique_id=1764116906 instance=ExtResource("body")]
 layout_mode = 1

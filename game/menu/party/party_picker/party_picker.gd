@@ -24,6 +24,7 @@ var _last_equipment := false
 func _ready() -> void:
 	$Frame.set_content(party_page)
 	$Frame.set_body_content(party_page)
+	party_page.mount_footer($Frame)
 	party_page.selected.connect(selected.emit)
 
 
@@ -45,7 +46,7 @@ func layout_geometry() -> Dictionary:
 		party = $Party
 	var result: Dictionary = party.selection_geometry()
 	if is_node_ready():
-		var offset := Vector2i($Frame/Content.position)
+		var offset := Vector2i($Frame.window_rect().position)
 		var slots: Array[Rect2i] = []
 		for slot: Rect2i in result.slots:
 			slot.position += offset

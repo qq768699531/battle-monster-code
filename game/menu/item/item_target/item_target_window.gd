@@ -19,17 +19,18 @@ const Msg = preload("res://engine/ui/msg/msg.gd")
 var host: Control
 ## 菜单是否已申请打开本窗（关窗动画期间为假，但 `is_active()` 仍算活动）。
 var _opened := false
-var _party
+@onready var _party: Control = $Body/Party
+@onready var _actions: Control = $Body/Party/ActionAnchor/Actions
 
 
 func _ready() -> void:
 	window.set_content($Body)
 	host = get_parent()
-	_party = $Window/Content/Body/Party
+	_party.mount_footer(window)
 	# 队伍页的 `host` 按父节点取，这里是窗口的 `Content`，改成菜单宿主。
 	_party.host = host
 	# 动作表按 `get_parent()` 三层取宿主（队伍页 → 菜单），窗内少一层，显式指定。
-	$Window/Content/Body/Party/ActionAnchor/Actions.host = host
+	_actions.host = host
 	window.transition_finished.connect(_transition_finished)
 
 

@@ -35,8 +35,8 @@ func test_common_window_outline_uses_default_pixel_border() -> void:
 	assert_true(outline.get("inset_corners"))
 	assert_eq(outline.get("bg_color").a, 0.0)
 	assert_eq(outline.size, (_window.get_node("Bounds") as Control).size)
-	var header: Control = outline.get_parent().find_child("Header", false, false)
-	assert_lt(outline.get_index(), header.get_index(), "窗框先绘制，标题层留在其上")
+	var title: Control = outline.get_parent().find_child("Title", false, false)
+	assert_lt(outline.get_index(), title.get_index(), "标题层留在窗框之上")
 	var edge: Control = _window.find_child("Edge", true, false)
 	assert_eq(edge.get_script(), PixelBorderScript)
 	assert_eq(edge.get("border_color"), Color(0.72549, 0.72549, 0.72549, 1))
@@ -56,17 +56,50 @@ func test_content_stays_visible_and_clipped_while_opening() -> void:
 	await get_tree().process_frame
 	assert_true(_content().visible, "content participates in the opening animation")
 	assert_true(_content().clip_contents, "content is clipped to the current frame")
-	assert_eq(_content().get_rect(), _window.window_rect())
+	assert_almost_eq(_content().get_global_rect().end.y,
+		(_window.get_node("Bounds/Footer") as Control).get_global_rect().position.y, 0.01)
 	_player().advance(STRIP_PHASE_TIME)
 	assert_true(_content().visible)
-	assert_eq(_content().get_rect(), _window.window_rect())
+	assert_almost_eq(_content().get_global_rect().end.y,
+		(_window.get_node("Bounds/Footer") as Control).get_global_rect().position.y, 0.01)
 	_player().advance(BAR_PHASE_TIME)
 	assert_true(_content().visible)
 
 
-func test_content_script_runs_in_editor() -> void:
-	assert_true(_content().get_script().is_tool(),
-		"窗口动画在编辑器中执行时，内容裁剪脚本也必须运行")
+func test_window_retains_scene_origin() -> void:
+	var window: Control = WindowScene.instantiate()
+	window.position = Vector2(30, 40)
+	window.window_size = Vector2i(200, 100)
+	add_child_autofree(window)
+	assert_eq(window.window_rect(), Rect2(130, 110, 200, 100))
+	window.window_size = Vector2i(160, 80)
+	assert_eq(window.window_rect(), Rect2(150, 120, 160, 80))
+	window.open_window()
+	assert_eq(window.window_rect(), Rect2(150, 149, 160, 22))
+
+
+func test_open_and_close_resize_the_clipped_window() -> void:
+	_window.open_window()
+	_player().process_mode = Node.PROCESS_MODE_DISABLED
+	await RenderingServer.frame_post_draw
+	var bar: Rect2 = _window.window_rect()
+	assert_almost_eq(bar.size.y, 22.0, 0.1)
+	assert_almost_eq(_content().get_global_rect().end.y, bar.end.y - 15.0, 0.01)
+	_player().process_mode = Node.PROCESS_MODE_DISABLED
+	_player().advance(0.075)
+	await RenderingServer.frame_post_draw
+	var middle: Rect2 = _window.window_rect()
+	assert_gt(middle.size.y, bar.size.y)
+	assert_lt(middle.size.y, 252.0)
+	assert_almost_eq(_content().get_global_rect().end.y, middle.end.y - 15.0, 0.01)
+	_player().advance(0.075)
+	await RenderingServer.frame_post_draw
+	_window.close_window()
+	_player().process_mode = Node.PROCESS_MODE_DISABLED
+	_player().advance(0.075)
+	await RenderingServer.frame_post_draw
+	assert_almost_eq(_window.window_rect().size.y, middle.size.y, 0.5)
+	assert_almost_eq(_content().get_global_rect().end.y, _window.window_rect().end.y - 15.0, 0.01)
 
 
 func test_common_footer_slots_track_window_bounds() -> void:
@@ -96,7 +129,7 @@ func test_mounted_body_clips_to_inner_frame_without_resizing() -> void:
 	_window.add_child(body)
 	_window.set_content(body)
 	_window.set_body_content(body)
-	var clip: Control = _window.get_node("Content/BodyClip")
+	var clip: Control = _window.get_node("Bounds/Content")
 	var original_size := body.size
 	_window.open_window()
 	await get_tree().process_frame
@@ -118,19 +151,9 @@ func test_window_fades_between_phase_boundaries() -> void:
 	_window.open_window()
 	_player().advance(0.025)
 	assert_almost_eq(_window.get_node("Bounds").modulate.a, 0.75, 0.001)
+	assert_almost_eq(_content().modulate.a * _window.get_node("Bounds").modulate.a, 0.75, 0.001,
+		"正文只随父窗框应用一次透明度")
 	assert_eq(_window.phase, WindowScript.BoxPhase.BAR_FADED, "淡入不改变离散窗口相位")
-
-
-func test_window_geometry_stays_stable_during_transition() -> void:
-	_window.open_window()
-	var frame: Rect2 = _window.window_rect()
-	_player().advance(0.075)
-	assert_eq(_window.phase, WindowScript.BoxPhase.BAR)
-	assert_true(_content().visible)
-	assert_eq(_window.window_rect(), frame)
-	_window.close_window()
-	_player().advance(0.05)
-	assert_eq(_window.window_rect(), frame)
 
 
 func test_close_keeps_content_and_chrome_until_the_frame_closes() -> void:
@@ -147,21 +170,156 @@ func test_close_keeps_content_and_chrome_until_the_frame_closes() -> void:
 	assert_false(_content().visible)
 
 
-func test_close_reverses_open_alpha_without_changing_layout() -> void:
+func test_close_reverses_open_geometry_and_alpha() -> void:
 	_window.open_window()
 	var bounds := _window.get_node("Bounds") as Control
 	var frames: Array[Dictionary] = []
 	for sample in range(7):
 		if sample > 0:
 			_player().advance(0.025)
-		frames.append({"rect": _window.window_rect(), "alpha": _window.get_node("Bounds").modulate.a})
+		frames.append({"height": bounds.size.y, "alpha": bounds.modulate.a})
 	_window.close_window()
 	for sample in range(7):
 		if sample > 0:
 			_player().advance(0.025)
 		var expected: Dictionary = frames[6 - sample]
-		assert_eq(_window.window_rect(), expected.rect)
+		assert_almost_eq(bounds.size.y, float(expected.height), 0.01)
+		assert_almost_eq(_content().size.y, float(expected.height) - 15.0, 0.01)
 		assert_almost_eq(bounds.modulate.a, float(expected.alpha), 0.001)
+
+
+func test_close_keeps_content_and_footer_edges_synchronized() -> void:
+	_window.window_size = Vector2i(228, 214)
+	_window.open_window()
+	_player().advance(0.15)
+	_window.close_window()
+	var footer: Control = _window.get_node("Bounds/Footer")
+	for sample: int in range(31):
+		var content_bottom: float = _content().get_global_rect().end.y
+		var footer_top: float = footer.get_global_rect().position.y
+		assert_almost_eq(content_bottom, footer_top, 0.001)
+		assert_eq(floori(content_bottom), floori(footer_top))
+		_player().advance(0.005)
+
+
+func test_close_clips_pixels_at_the_footer() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var window: Control = WindowScene.instantiate()
+	window.window_size = Vector2i(228, 214)
+	viewport.add_child(window)
+	var body := ColorRect.new()
+	body.color = Color.RED
+	body.size = Vector2(400, 240)
+	viewport.add_child(body)
+	window.set_content(body)
+	window.open_window()
+	var player: AnimationPlayer = window.get_node("AnimationPlayer")
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await RenderingServer.frame_post_draw
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.advance(0.15)
+	window.close_window()
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var footer: ColorRect = window.get_node("Bounds/Footer")
+	for sample: int in range(61):
+		footer.color = Color.GREEN
+		await RenderingServer.frame_post_draw
+		var image: Image = viewport.get_texture().get_image()
+		body.visible = false
+		await RenderingServer.frame_post_draw
+		var reference: Image = viewport.get_texture().get_image()
+		footer.visible = false
+		await RenderingServer.frame_post_draw
+		var outline_reference: Image = viewport.get_texture().get_image()
+		footer.visible = true
+		var row: int = floori(footer.get_global_rect().position.y)
+		var found_footer_pixel: bool = false
+		for offset: int in range(2):
+			var expected: Color = reference.get_pixel(150, row + offset)
+			if expected.g - expected.r > 0.05:
+				found_footer_pixel = true
+				var pixel: Color = image.get_pixel(150, row + offset)
+				assert_almost_eq(pixel.g - pixel.r, expected.g - expected.r, 0.01,
+					"正文不得覆盖页脚，采样 %d" % sample)
+		if footer.is_visible_in_tree():
+			assert_true(found_footer_pixel, "必须采集到页脚像素，采样 %d" % sample)
+			if window.transition_alpha >= 1.0:
+				_assert_outline_not_covered(window, reference, outline_reference, sample)
+		body.visible = true
+		player.advance(0.0025)
+
+
+func test_box2_content_stays_inside_border_during_close() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var window: Control = WindowScene.instantiate()
+	window.window_size = Vector2i(160, 80)
+	window.kind = WindowScript.BoxKind.BOX2
+	viewport.add_child(window)
+	var body := ColorRect.new()
+	body.color = Color.RED
+	body.size = Vector2(400, 240)
+	viewport.add_child(body)
+	window.set_content(body)
+	window.open_window()
+	var player: AnimationPlayer = window.get_node("AnimationPlayer")
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await RenderingServer.frame_post_draw
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.advance(0.15)
+	window.close_window()
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var frame: Control = window.get_node("Bounds")
+	var content: Control = window.get_node("Bounds/Content")
+	for sample: int in range(30):
+		assert_true(content.clip_contents)
+		assert_eq(content.get_global_rect(), frame.get_global_rect().grow(-3.0))
+		await RenderingServer.frame_post_draw
+		var image: Image = viewport.get_texture().get_image()
+		body.visible = false
+		await RenderingServer.frame_post_draw
+		var reference: Image = viewport.get_texture().get_image()
+		var rect: Rect2 = frame.get_global_rect()
+		var x: int = floori(rect.position.x + rect.size.x / 2.0)
+		for y: int in [floori(rect.position.y) + 1, floori(rect.end.y) - 2]:
+			assert_eq(image.get_pixel(x, y), reference.get_pixel(x, y),
+				"正文不得覆盖确认框边框，采样 %d" % sample)
+		body.visible = true
+		player.advance(0.005)
+
+
+func test_changing_window_kind_preserves_the_content_origin() -> void:
+	_window.window_size = BOX2_WINDOW_SIZE
+	var frame: Control = _window.get_node("Bounds")
+	var content: Control = _window.get_node("Bounds/Content")
+	var layout: Control = _window.get_node("Bounds/Content/Layout")
+	_window.kind = WindowScript.BoxKind.BOX2
+	assert_eq(content.get_global_rect(), frame.get_global_rect().grow(-3.0))
+	assert_eq(layout.global_position, frame.global_position)
+	assert_eq(layout.size, Vector2(BOX2_WINDOW_SIZE))
+	_window.kind = WindowScript.BoxKind.BOX4
+	assert_eq(layout.global_position, frame.global_position)
+	assert_eq(content.get_global_rect().end.y,
+		(_window.get_node("Bounds/Footer") as Control).get_global_rect().position.y)
+
+
+func _assert_outline_not_covered(window: Control, image: Image, baseline: Image, sample: int) -> void:
+	var bounds: Control = window.get_node("Bounds")
+	var bottom: int = floori(bounds.get_global_rect().end.y)
+	var found_outline_pixel: bool = false
+	for border_row: int in range(bottom - 4, bottom + 1):
+		var outline_pixel: Color = baseline.get_pixel(150, border_row)
+		if outline_pixel.r > 0.3 and outline_pixel.r < 0.9 \
+				and absf(outline_pixel.r - outline_pixel.g) < 0.01:
+			found_outline_pixel = true
+			assert_almost_eq(image.get_pixel(150, border_row).r, outline_pixel.r, 0.01,
+				"页脚不得覆盖底边，采样 %d" % sample)
+	assert_true(found_outline_pixel, "必须采集到外框底边，采样 %d" % sample)
 
 
 func test_sine_easing_uses_window_player_on_open_and_close() -> void:
@@ -172,16 +330,16 @@ func test_sine_easing_uses_window_player_on_open_and_close() -> void:
 	_player().stop()
 	_window.open_window()
 	_player().advance(0.05)
-	var bar: Rect2 = _window.window_rect()
+	var bar: float = (_window.get_node("Bounds") as Control).size.y
 	_player().advance(0.0125)
-	var quarter: Rect2 = _window.window_rect()
+	var quarter: float = (_window.get_node("Bounds") as Control).size.y
 	_player().advance(0.0375)
-	var expanded: Rect2 = _window.window_rect()
-	assert_eq(quarter, bar)
-	assert_eq(expanded, bar)
+	var expanded: float = (_window.get_node("Bounds") as Control).size.y
+	var eased := (1.0 - cos(PI / 4.0)) / 2.0
+	assert_almost_eq(quarter, lerpf(bar, expanded, eased), 0.05)
 	_window.close_window()
 	_player().advance(0.0875)
-	assert_eq(_window.window_rect(), quarter)
+	assert_almost_eq((_window.get_node("Bounds") as Control).size.y, quarter, 0.01)
 	_player().advance(0.05)
 	assert_almost_eq(_window.get_node("Bounds").modulate.a, quarter_alpha, 0.001)
 
@@ -219,7 +377,7 @@ func test_discard_window_keeps_its_buttons_in_the_clipped_content() -> void:
 	window.present_select("要丢弃吗?", 1)
 	window.show()
 	var frame := page.get_node("Window/WindowFrame/Bounds/Box2") as Control
-	var yes := page.get_node("Window/ContentClip/ConfirmBody/Yes") as Button
+	var yes := page.get_node("Window/WindowFrame/Bounds/Content/Layout/ConfirmBody/Yes") as Button
 	window.open_window()
 	window.get_node("WindowFrame/AnimationPlayer").advance(BAR_PHASE_TIME)
 	assert_true(frame.is_visible_in_tree(), "the Box2 frame is drawn with the collapsed bar")
@@ -232,16 +390,16 @@ func test_discard_window_keeps_its_buttons_in_the_clipped_content() -> void:
 
 func test_save_view_keeps_its_confirm_button_under_the_tracked_content() -> void:
 	var page := _page("res://game/field/runtime/save_view/save_view.tscn")
-	var content := page.get_node("Window/Window/Content") as Control
-	var confirm := page.get_node("Window/Window/Content/Body/Confirm") as Button
+	var content := page.get_node("Window/Window/Bounds/Content") as Control
+	var confirm := page.get_node("Window/Window/Bounds/Content/Layout/Body/Confirm") as Button
 	assert_true(content.is_ancestor_of(confirm), "the confirm button must ride `Window/Content`")
 	page.get_node("Window").open_window()
 	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save content is clipped to the frame")
 	var frame: Control = page.get_node("Window/Window/Bounds")
-	assert_eq(content.clip_children, CanvasItem.CLIP_CHILDREN_ONLY)
-	assert_eq(content.clip_inset, 3.0, "提示框的裁剪边界是三层边框的内侧")
-	assert_eq(content.get_rect(), frame.get_rect())
+	assert_true(content.clip_contents)
+	assert_eq(content.get_global_rect(), frame.get_global_rect().grow(-3.0),
+		"提示框的裁剪边界是三层边框的内侧")
 	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree())
 	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
@@ -264,15 +422,16 @@ func test_box2_draws_a_centered_bar_then_the_full_window() -> void:
 	_window.stop_transition()
 	_window.kind = WindowScript.BoxKind.BOX2
 	_window.window_size = BOX2_WINDOW_SIZE
-	_window.phase = WindowScript.BoxPhase.BAR
-	await get_tree().process_frame
+	_window.open_window()
+	await RenderingServer.frame_post_draw
+	_player().process_mode = Node.PROCESS_MODE_DISABLED
 	var bounds := _window.get_node("Bounds") as Control
-	assert_eq(_window.window_rect().size, Vector2(BOX2_WINDOW_SIZE),
-		"the native container keeps the window geometry stable during the transition")
+	assert_almost_eq(_window.window_rect().size.y, 16.0, 0.1)
 	assert_true(_window.get_node("Bounds/Box2").visible, "Box2 draws its own frame")
 	assert_false(_window.get_node("Bounds/Header").visible, "Box2 has no header strip")
 	assert_false(_window.get_node("Bounds/Title").visible, "Box2 has no title")
-	_window.phase = WindowScript.BoxPhase.STABLE
+	_player().advance(0.15)
+	await RenderingServer.frame_post_draw
 	assert_eq(_window.window_rect().size, Vector2(BOX2_WINDOW_SIZE))
 	assert_eq(bounds.size, Vector2(BOX2_WINDOW_SIZE), "the native container lays out the steady window")
 
@@ -296,7 +455,7 @@ func _page(path: String) -> Control:
 
 
 func _content() -> Control:
-	return _window.get_node("Content")
+	return _window.get_node("Bounds/Content")
 
 
 func _player() -> AnimationPlayer:

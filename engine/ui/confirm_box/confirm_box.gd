@@ -2,7 +2,7 @@ extends Control
 ## Box2 提示框：共用原生 DrawSelect（是／否）、DrawOk（确定）与 DrawMessage（无按钮）的正文及窗框。
 ##
 ## **组合，不继承窗口**：本页根是普通 `Control`，窗框是子实例 `WindowFrame`（`window_transition.tscn`），
-## 正文、点线与按键在场景声明的 `ContentClip/ConfirmBody`，裁剪区随窗口动画同步。
+## 正文、点线与按键由场景声明，通过窗口内容接口挂载并随窗口裁切。
 ## 场景根是实例的「继承场景」在导出转二进制时会把继承来的子节点属性压回
 ## 默认值（见 `docs/PROGRESS.md` 的导出一节），所以本族不再用继承场景；窗口接口
 ## （`open_window`／`close_window`／`window_size`／`phase`／`transition_finished`…）由本页转发一次，
@@ -51,13 +51,12 @@ enum Form { OK, SELECT, MESSAGE }
 
 @onready var window: WindowTransition = $WindowFrame
 @onready var _assets: Node = get_node("/root/AssetCatalog")
-@onready var _content_clip: Control = $ContentClip
-@onready var _content: Control = $ContentClip/ConfirmBody
-@onready var _lines: Control = $ContentClip/ConfirmBody/Lines
-@onready var _divider: Control = $ContentClip/ConfirmBody/Divider
-@onready var _confirm: Button = $ContentClip/ConfirmBody/Confirm
-@onready var _yes: Button = $ContentClip/ConfirmBody/Yes
-@onready var _no: Button = $ContentClip/ConfirmBody/No
+@onready var _content: Control = $ConfirmBody
+@onready var _lines: Control = $ConfirmBody/Lines
+@onready var _divider: Control = $ConfirmBody/Divider
+@onready var _confirm: Button = $ConfirmBody/Confirm
+@onready var _yes: Button = $ConfirmBody/Yes
+@onready var _no: Button = $ConfirmBody/No
 
 
 ## 窗框尺寸：与 `WindowFrame.window_size` 同一个值（`_present` 按折行数重算窗高）。
@@ -109,11 +108,8 @@ func _ready() -> void:
 	# `WindowFrame._ready` 在父脚本之前跑，那时 `window_size` 还是场景默认（`ZERO`），`_normal_rect`
 	# 会退回场景里的 `Bounds` 矩形；这里先把单行窗高落一次，让 Box2 的矩形从正确的基准算。
 	window.window_size = ConfirmLayout.select_size(width, 1)
-	_content.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
-	window.content_geometry_changed.connect(_sync_content_clip)
-	window.content_opacity_changed.connect(_sync_content_clip)
-	window.content_visibility_changed.connect(_sync_content_clip)
-	_sync_content_clip()
+	window.set_content(_content)
+	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	window.transition_finished.connect(_on_window_transition_finished)
 	window.phase_changed.connect(func(value: int) -> void: phase_changed.emit(value))
 	# 窗口接口在本页只转发一次，页内仍用同一个 `_transition_finished` 钩子（子类会覆盖它）。
@@ -124,17 +120,6 @@ func _ready() -> void:
 	# 是/否只接鼠标/触控；键盘落键由页面（`handle_key`）决定，避免按钮抢走焦点后 Enter 被双触发。
 	for button: Button in [_confirm, _yes, _no]:
 		button.focus_mode = Control.FOCUS_NONE
-
-
-func _sync_content_clip() -> void:
-	var rect: Rect2 = window.window_rect()
-	var inset := Vector2.ONE * WindowTransition.BOX2_BORDER_WIDTH
-	_content_clip.position = rect.position + inset
-	_content_clip.size = (rect.size - inset * 2.0).max(Vector2.ZERO)
-	_content.position = -inset
-	_content.size = rect.size
-	_content_clip.modulate.a = window.content_alpha()
-	_content_clip.visible = window.content_visible()
 
 
 ## 开窗：宿主可能把整页藏着（场景里 `visible = false`），窗口是子节点，先把本页显示出来。
@@ -176,6 +161,7 @@ func present_player_phase(state: int) -> void:
 func set_content(node: Control) -> void:
 	body = node
 	window.set_content(node)
+	_content.move_to_front()
 
 
 func set_title(value: String) -> void:

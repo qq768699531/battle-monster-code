@@ -12,15 +12,65 @@ const PAGES := [
 ]
 
 
+class ShopStory extends RefCounted:
+	var map: Dictionary
+	var progress: Dictionary
+
+	func _init(map_id: int) -> void:
+		map = {"id": map_id}
+		progress = {"mapId": map_id, "inventory": {}, "parameter": {"moneyBalance": 500},
+			"itemCapacity": [72, 72, 72, 72, 72, 72],
+			"islandStock": {"equipment": [2000, 2002], "books": [4000, 4001]}}
+
+
+func test_shop_switches_only_after_the_previous_window_closes() -> void:
+	var page: Control = load(PAGES[2]).instantiate()
+	add_child_autofree(page)
+	page.present(ShopStory.new(97), AssetCatalog, 1)
+	page.window.advance_transition(1.0)
+	page.handle_key("Enter")
+	var goods: Control = page.get_node("Goods")
+	assert_false(goods.visible)
+	page.window.advance_transition(0.075)
+	assert_lt(page.window.phase, 0)
+	assert_false(goods.visible, "列表收窗中途买卖窗口不可见")
+	page.handle_key("Enter")
+	page.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(goods.visible)
+	assert_true(goods.window.is_transitioning(), "旧窗关闭后买卖窗口才开始展开")
+	goods.window.advance_transition(1.0)
+	goods.close()
+	goods.window.advance_transition(0.075)
+	assert_eq(page.window.phase, page.window.BoxPhase.CLOSED, "买卖窗口收拢时列表仍然关闭")
+	goods.window.advance_transition(1.0)
+	assert_true(page.window.is_transitioning(), "买卖窗口关闭后列表重新展开")
+
+
+func test_food_request_waits_for_shop_close() -> void:
+	var page: Control = load(PAGES[2]).instantiate()
+	add_child_autofree(page)
+	page.present(ShopStory.new(148), AssetCatalog)
+	page.window.advance_transition(1.0)
+	page.cursor = 2
+	var requests: Array[bool] = []
+	page.food_requested.connect(func() -> void: requests.append(true))
+	page.handle_key("Enter")
+	page.window.advance_transition(0.075)
+	assert_true(requests.is_empty())
+	page.handle_key("Enter")
+	page.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_eq(requests, [true])
+
+
 func test_body_is_mounted_once() -> void:
 	var results: Array = []
 	for path: String in PAGES:
 		var page: Control = load(path).instantiate()
 		add_child(page)
 		await get_tree().process_frame
-		var expected_path := "Content"
-		if path in PAGES.slice(3):
-			expected_path = "Content/BodyClip"
+		var expected_path := "Bounds/Content/Layout"
 		var expected_parent: Control = page.window.get_node(expected_path)
 		results.append([page.body != null, page.body.get_parent() == expected_parent])
 		page.queue_free()
@@ -36,7 +86,7 @@ func test_field_page_body_clipping_and_footer_follow_window() -> void:
 		page.show()
 		await get_tree().process_frame
 		var window: Control = page.window
-		var clip: Control = window.get_node("Content/BodyClip")
+		var clip: Control = window.get_node("Bounds/Content")
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
 		var content: Control
 		if path in PAGES.slice(3):
@@ -71,8 +121,8 @@ func test_guild_pages_clip_body_without_clipping_footer() -> void:
 		page.show()
 		await get_tree().process_frame
 		var window: Control = page.get_node("Window")
-		var clip: Control = window.get_node("Content/BodyClip")
-		var panel: Control = clip.get_node("Panel")
+		var clip: Control = window.get_node("Bounds/Content")
+		var panel: Control = clip.get_node("Layout/Panel")
 		var footer: Control = window.get_node("Bounds/FooterRight")
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
 		assert_true(clip.is_ancestor_of(panel))
@@ -96,10 +146,10 @@ func test_quest_detail_clips_body_and_keeps_footer_attached() -> void:
 	page.show()
 	await get_tree().process_frame
 	var window: Control = page.window
-	var clip: Control = window.get_node("Content/BodyClip")
+	var clip: Control = window.get_node("Bounds/Content")
 	var footer: Control = window.get_node("Bounds/FooterLeft")
 	var player: AnimationPlayer = window.get_node("AnimationPlayer")
-	assert_not_null(clip.get_node_or_null("MapButton"))
+	assert_not_null(clip.get_node_or_null("Layout/MapButton"))
 	assert_false(clip.is_ancestor_of(footer))
 	window.open_window()
 	for _sample in range(3):
@@ -121,8 +171,8 @@ func test_monster_work_pages_clip_body_without_clipping_footer() -> void:
 		page.show()
 		await get_tree().process_frame
 		var window: Control = page.window
-		var clip: Control = window.get_node("Content/BodyClip")
-		assert_not_null(clip.get_node_or_null("MonsterGrid"))
+		var clip: Control = window.get_node("Bounds/Content")
+		assert_not_null(clip.get_node_or_null("Layout/MonsterGrid"))
 		assert_false(clip.is_ancestor_of(page.result_footer))
 		window.open_window()
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")

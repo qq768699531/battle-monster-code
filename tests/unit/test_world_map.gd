@@ -154,7 +154,7 @@ func test_map_content_is_clipped_above_the_footer_during_transition() -> void:
 	var map_id := int(WorldMapData.nodes.keys()[0])
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}))
 	var frame: Control = _window.window
-	var clip: Control = _window._viewport.get_parent()
+	var clip: Control = frame.get_node("Bounds/Content")
 	assert_true(clip.clip_contents)
 	assert_eq(_window._viewport.size.y, 176.0, "裁剪不能改变地图视口及镜头尺寸")
 	for _sample in range(3):

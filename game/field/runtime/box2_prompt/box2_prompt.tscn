@@ -19,6 +19,7 @@ script = ExtResource("2")
 [node name="Window" parent="." unique_id=1451549842 instance=ExtResource("1")]
 layout_mode = 0
 kind = 1
+implicit_open = false
 window_size = Vector2i(160, 31)
 content_follows_window = true
 

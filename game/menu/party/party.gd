@@ -20,6 +20,10 @@ func _ready() -> void:
 	$Grid.activated.connect(_open_party_actions)
 
 
+func mount_footer(window: Control) -> void:
+	$Monster.mount_toggle(window)
+
+
 ## 鼠标第一次点击只由 `focused` 移光标；再次点击当前格才打开动作菜单。
 func _open_party_actions(index: int) -> void:
 	if host.party_actions_open or host.party_equip_open or host.party_details_open \

@@ -164,13 +164,91 @@ func test_capture_excludes_real_touch_controls() -> void:
 		"开窗后操作按钮仍显示在遮罩上方")
 
 
-## 同一宿主同类（都是 Box4 窗口）只能有一扇可见：后开的把先开的顶掉并收起。
+## 同宿主 Box4 切换须等旧窗完整收拢，新窗才开始展开。
 func test_a_second_window_replaces_the_first() -> void:
 	_open(_first)
+	_first.advance_transition(1.0)
+	var events: Array[String] = []
+	_first.transition_finished.connect(func(opened: bool) -> void:
+		if not opened:
+			events.append("closed"))
+	_second.phase_changed.connect(func(value: int) -> void:
+		if value > 0 and not events.has("opening"):
+			events.append("opening"))
 	_open(_second)
-	assert_false(_first.visible, "旧窗口出栈后由管理器收起")
-	assert_true(_second.visible, "新窗口接管")
+	assert_true(_first.visible, "旧窗口保持可见并开始收拢")
+	assert_false(_second.visible, "收拢期间新窗口不可见")
+	_first.advance_transition(0.075)
+	assert_true(_first.phase < 0, "旧窗口处于收拢中间相位")
+	assert_false(_second.visible, "中间帧不能提前开新窗口")
+	_first.advance_transition(1.0)
+	assert_eq(events, ["closed"], "旧窗口完成关闭前不能开始新窗口")
+	await get_tree().process_frame
+	assert_eq(events, ["closed", "opening"])
+	assert_true(_second.visible, "旧窗口关闭后新窗口接管")
 	assert_eq(UiWindows.top(Manager.Kind.WINDOW), _second, "窗口槽只剩新的这一扇")
+
+
+func test_window_waits_for_opening_and_cancelled_request_stays_closed() -> void:
+	_open(_first)
+	_open(_second)
+	assert_false(_second.visible)
+	_second.close_window()
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(_second.visible, "已取消的等待窗不能重开")
+	assert_eq(_first.phase, WindowScript.BoxPhase.STABLE, "取消等待不打断正在展开的旧窗")
+
+
+func test_freed_waiting_window_does_not_block_the_next() -> void:
+	var third := _window()
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_open(third)
+	_second.queue_free()
+	await get_tree().process_frame
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(third.visible)
+	assert_true(third.is_transitioning())
+
+
+func test_cancel_during_close_reopens_the_original_window() -> void:
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_first.advance_transition(0.075)
+	_second.close_window()
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(_second.visible)
+	assert_true(_first.visible)
+	assert_true(_first.is_transitioning(), "取消切换后旧窗口从头展开")
+
+
+func test_repeated_open_does_not_interrupt_the_closing_window() -> void:
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_first.advance_transition(0.075)
+	var phase: int = _first.phase
+	_first.open_window()
+	assert_eq(_first.phase, phase)
+	assert_false(_second.visible)
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(_second.visible)
+
+
+func test_hidden_window_releases_the_waiting_request() -> void:
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_first.hide()
+	await get_tree().process_frame
+	assert_true(_second.visible)
+	assert_true(_second.is_transitioning())
 
 
 ## Box2 确认框占的是另一个槽：它叠在窗口上，窗口不出栈，背景层仍在窗口下面。
@@ -199,11 +277,31 @@ func test_dialogs_wait_for_the_previous_close_signal() -> void:
 	assert_true(_first.is_transitioning(), "旧提示先收窗")
 	assert_false(_second.visible, "旧提示收窗期间新提示不可见")
 	assert_true(_second.is_transitioning(), "等待中的提示不接收输入")
+	_first.advance_transition(0.075)
+	assert_lt(_first.phase, 0, "旧确认框正在收拢")
+	assert_false(_second.visible, "确认框收拢中途不能提前开新窗")
 	_first.advance_transition(1.0)
 	assert_eq(closed, [true], "先发出旧提示的收窗完成信号")
 	await get_tree().process_frame
 	assert_true(_second.visible)
 	assert_true(_second.is_transitioning(), "新提示完整播放开窗动画")
+
+
+func test_dialogs_with_different_hosts_share_the_same_sequence() -> void:
+	var other := Control.new()
+	add_child_autofree(other)
+	_second.reparent(other)
+	_first.kind = WindowScript.BoxKind.BOX2
+	_second.kind = WindowScript.BoxKind.BOX2
+	_open(_first)
+	_first.advance_transition(1.0)
+	_open(_second)
+	_first.advance_transition(0.075)
+	assert_false(_second.visible)
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(_second.visible)
+	assert_true(_second.is_transitioning())
 
 
 func test_dialog_wait_and_cancel_during_open() -> void:
@@ -354,11 +452,19 @@ func test_a_black_frame_is_preserved() -> void:
 ## `keep_previous` 的旧窗只收起不出栈：本窗关掉后再露出来（菜单收 Frame 开二级窗那一类）。
 func test_kept_window_returns_when_the_new_one_closes() -> void:
 	_open(_first)
+	_first.advance_transition(1.0)
 	_second.keep_previous = true
 	_open(_second)
-	assert_false(_first.visible, "被保留的旧窗先收起")
-	_second.hide()
-	assert_true(_first.visible, "新窗关掉后旧窗恢复")
+	_first.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(_first.visible, "被保留的旧窗完成收拢")
+	_second.advance_transition(1.0)
+	_second.close_window()
+	_second.advance_transition(0.075)
+	assert_false(_first.visible, "新窗未关完时旧窗不能恢复")
+	_second.advance_transition(1.0)
+	assert_true(_first.visible, "新窗关闭完成后旧窗重新展开")
+	assert_true(_first.is_transitioning())
 	assert_eq(UiWindows.top(Manager.Kind.WINDOW), _first, "栈顶回到旧窗")
 
 
