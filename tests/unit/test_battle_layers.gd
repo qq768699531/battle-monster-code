@@ -297,6 +297,45 @@ func test_enemy_vitals_highlight_uses_white_pixel_border_for_current_actor() -> 
 	view.free()
 
 
+func test_grave_keeps_each_units_direction_and_species() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var specs: Array[Dictionary] = [
+		{"slot": 0, "species": 13, "direction": 0},
+		{"slot": 2, "species": 42, "direction": BattleSide.Code.PLAYER},
+		{"slot": 3, "species": 35, "direction": BattleSide.Code.PLAYER},
+		{"slot": 5, "species": 13, "direction": 0},
+	]
+	var balls: Array = []
+	for index in 6:
+		balls.append({})
+	for spec: Dictionary in specs:
+		var ball: Dictionary = Battle.make_ball(catalog,
+			[int(spec.species), 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		ball.hp = 0
+		ball.direction = int(spec.direction)
+		balls[int(spec.slot)] = ball
+	var poses: Array[Dictionary] = []
+	var auxiliary: Array[Dictionary] = []
+	field.present(balls, poses, auxiliary, -1, "command", -1, -1)
+	var identities: Array[String] = []
+	var directions: Array[int] = []
+	var source_directions: Array[int] = []
+	for spec: Dictionary in specs:
+		var slot: int = int(spec.slot)
+		var state: Dictionary = field._actors[slot].battle_pose.monster.playback_state()
+		identities.append(String(state.identity))
+		directions.append(int(state.direction))
+		source_directions.append(int(balls[slot].direction))
+	assert_eq(identities, ["special/battle_grave", "special/battle_grave",
+		"special/battle_grave", "special/battle_grave"], "不同槽位和物种阵亡都换墓碑")
+	assert_eq(directions, [0, BattleSide.Code.PLAYER, BattleSide.Code.PLAYER, 0],
+		"敌我墓碑沿用对象自身朝向，友方镜像、敌方正向")
+	assert_eq(source_directions, directions, "墓碑表现不回写战斗对象的朝向状态")
+
+
 func test_damage_numbers_draw_above_the_backdrop_layers() -> void:
 	var order := _sibling_order()
 	assert_gt(int(order["Popups"]), int(order["BackdropFront"]), "伤害数字排在背景前景层之后")
@@ -362,6 +401,8 @@ func test_capture_removes_only_caught_actor_and_vitals() -> void:
 	assert_eq(acquired, [35])
 	assert_true(not field._actors[0].visible and not captured_card.visible)
 	assert_true(field._actors[1].visible and dead_card.visible and field._actors[2].visible)
+	assert_eq(field._actors[1].battle_pose.monster.playback_state().identity,
+		"special/battle_grave", "捕获退场不影响其他阵亡对象保留墓碑")
 	view.free()
 
 

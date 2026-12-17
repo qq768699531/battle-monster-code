@@ -57,8 +57,10 @@ const LOAD_FOCUS := Vector2(202, 244)
 const BATTLE_CAMERA := Vector2(2, 82)
 const BattleBackdrop = preload("res://game/battle/presentation/battle_backdrop/battle_backdrop.gd")
 ## 阵亡墓碑使用独立的表现标识，不占用物种号。原素材是「十字墓碑 + 英雄影子」，
-## 32×40、只有一个动作。墓碑**朝向固定**（十字 + 影子本来就只有一个朝向）：
-## 原生 kind 18 对象连 `direction_code` 都不写，memset 后恒 0，不参与 `Object_drawSPRITE` 的镜像。
+## 32×40、只有一个动作。原生 `Object_drawSPRITE` 对 animation_id 19 的 kind 12 对象调用
+## `Object_drawCOPY(..., 18, -1, 19, ...)`：十进制 18 即 0x12（`Battle_Cross` 加载
+## `mon2/m_b_999_1`），并把原对象的 `direction_code` 原样交给副本；该 kind 仍按
+## `direction_code == 1` 镜像，所以墓碑沿用对象自身朝向，不按阵营或槽位重算。
 const GRAVE_IDENTITY := "special/battle_grave"
 ## 一次性表现（伤害数字、命中迸发、分身）的固定槽位数。原生每次命中都新建 kind 14 对象
 ## （`Param_dmgNUMBER`／`Param_atkEFFECT`）、每个敌人各建一具分身（`Object_objCreate`），
@@ -597,8 +599,8 @@ func present(balls: Array, poses: Array[Dictionary],
 				shown["presentation_identity"] = GRAVE_IDENTITY
 				# 原生死亡动作优先于变蛙替身；这里只清表现副本，不改战斗状态。
 				shown["statuses"] = {}
-				# 墓碑朝向固定，不跟受击方自己的 direction 镜像。
-				shown["direction"] = 0
+				# 墓碑沿用对象自身的 direction（原生复制 direction_code）；不固定为 0，
+				# 也不按槽位重算，否则被技能翻转朝向的个体也会画错。
 				pose_state = {"action": AniAction.Clip.IDLE, "frame": 0}
 			display.present(shown, pose_state)
 			display.modulate.a = _capture_alpha(index)
