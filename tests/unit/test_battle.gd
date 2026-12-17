@@ -107,18 +107,24 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 	view.present(paint)
 	assert_true(view.visible)
 	assert_eq(view.regions(paint).size(), 6, "行、上下箭头及 OK／FRIEND／BACK")
-	var clip: Control = view._body_clip
-	var body: Control = clip.get_child(0)
+	var body_clip: Control = view._body_clip
+	var body: Control = body_clip.get_child(0)
+	# BodyClip 挂在稳态 Layout 下，实际随窗口缩放裁切的是外层 Content。
+	var clip: Control = body_clip.get_parent().get_parent()
 	var original_size := body.size
-	for phase in [WindowPhase.BAR, WindowPhase.CLOSING_BAR]:
+	for phase in [WindowPhase.BAR_FADED, WindowPhase.CLOSING_BODY]:
 		paint.window_state = phase
-		paint.window_phase_fraction = 0.5
 		view.present(paint)
 		var frame: Control = view.presentation_window()
+		frame.advance_transition(0.075)
+		assert_almost_eq(frame.phase_fraction(), 0.5, 0.01)
+		assert_true(frame.is_ancestor_of(clip))
+		assert_true(body_clip.clip_contents)
 		assert_true(clip.clip_contents)
 		assert_almost_eq(clip.get_global_rect().end.y,
 			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
 		assert_eq(body.size, original_size)
+		frame.advance_transition(1.0)
 	zone.dispatch(context, TouchCode.Key.OK)
 	assert_eq(context._pending_effects.back().username, "rival")
 	var own := {"username": "self", "display_name": "Self", "rank": 1,
