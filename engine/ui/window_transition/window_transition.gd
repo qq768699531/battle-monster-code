@@ -1,5 +1,5 @@
 @tool
-extends Control
+extends "res://engine/ui/window_manager/window_layer.gd"
 ## 窗口开合动画的播放与状态恢复。
 ##
 ## 根控件保持稳态窗框尺寸；场景轨道只驱动 `Bounds`，正文裁切与页脚随其边界移动。
@@ -22,7 +22,6 @@ signal footer_pressed(slot: int)
 signal footer_released
 
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
-const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
 const DEFAULT_WINDOW_SIZE := Vector2i(228, 240)
 
@@ -101,9 +100,6 @@ const BOX4_CHROME_NODES := [
 @export var content_follows_window := false:
 	set(value):
 		content_follows_window = value
-## 开本级时旧窗层的去向：false = 出栈，true = 保留并在本级关完后重新展开。
-## 窗口栈、背景层与冻结判据都归 `UiWindows`（`engine/ui/window_manager`）。
-@export var keep_previous := false
 ## 允许仅靠显隐／相位展示的页面登记；显式开窗的组合场景可关闭。
 @export var implicit_open := true
 ## 某些原生演出重放上一张抓帧，而不是重新抓取当前画面。
@@ -183,25 +179,11 @@ func window_kind() -> int:
 	return UiWindowManager.Kind.WINDOW
 
 
-## 开本级时旧窗层的去向，由本窗场景里的 `keep_previous` 声明。
-func window_previous() -> int:
-	if keep_previous:
-		return UiWindowManager.Previous.KEEP_HIDDEN
-	return UiWindowManager.Previous.DISMISS
-
-
-## 自己状态变了就向管理器同步一次；窗口不把栈的规则写在页面里。
-func _sync_membership() -> void:
-	var manager := _window_manager()
-	if manager != null:
-		manager.call("sync", self)
-
-
 ## 只要还有窗口／确认框在显示，这个查询就为真；野外据此冻结地图。
 static func any_open() -> bool:
 	var manager := _window_manager()
 	if manager != null:
-		return bool(manager.call("any_open"))
+		return manager.any_open()
 	return false
 
 
@@ -309,10 +291,10 @@ func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasIt
 	if state in [BoxPhase.HIDDEN, BoxPhase.CLOSED] and _waiting:
 		var manager := _window_manager()
 		if manager != null:
-			manager.call("cancel_open", self)
+			manager.cancel_open(self)
 	elif state > 0 and not _admitted:
 		var manager := _window_manager()
-		if manager != null and not bool(manager.call("request_open", self)):
+		if manager != null and not manager.request_open(self):
 			_player_request = state
 			return 1.0
 		_admitted = true
@@ -413,7 +395,7 @@ func set_chrome_visible(value: bool) -> void:
 ## 同一颗窗换页重开（逃跑选页 → 结果页）时只播动画不 show 的话，页面会停在隐藏状态。
 func open_window() -> void:
 	var manager := _window_manager()
-	if manager != null and not bool(manager.call("request_open", self)):
+	if manager != null and not manager.request_open(self):
 		return
 	_admitted = true
 	show()
@@ -433,19 +415,11 @@ func _resume_transition() -> void:
 	$AnimationPlayer.process_mode = Node.PROCESS_MODE_INHERIT
 
 
-## 管理器是 autoload；本脚本是 `@tool`，编辑器里没有 autoload 时返回 null。
-static func _window_manager() -> Node:
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null or tree.root == null:
-		return null
-	return tree.root.get_node_or_null("UiWindows")
-
-
 func close_window() -> void:
 	if _waiting:
 		var manager := _window_manager()
 		if manager != null:
-			manager.call("cancel_open", self)
+			manager.cancel_open(self)
 		transition_finished.emit(false)
 		return
 	_resume_transition()
@@ -470,7 +444,7 @@ func stop_transition() -> void:
 	if _waiting:
 		var manager := _window_manager()
 		if manager != null:
-			manager.call("cancel_open", self)
+			manager.cancel_open(self)
 	_resume_transition()
 	$AnimationPlayer.stop()
 	phase = BoxPhase.STABLE
