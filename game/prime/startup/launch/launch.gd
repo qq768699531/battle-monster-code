@@ -1,13 +1,9 @@
 extends Node2D
 ## 欢迎页绘制后异步加载主场景和显式清单。限制在途请求，逐帧校验并保留物种场景。
 
-const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-const StartupRuntime = preload("res://game/prime/startup/startup_runtime/startup_runtime.gd")
 const MAIN := "res://main.tscn"
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const MAX_PENDING := 5
-var _paint := {"scene": C.NOT_MEM, "startup_notice": StartupRuntime.Notice.WELCOME,
-	"startup_load_ratio": 0.0, "startup_loading": true}
 var _pending: Array[String] = []
 var _queue: Array[String] = []
 var _loading: Dictionary[String, Array] = {}
@@ -17,7 +13,8 @@ var _main: PackedScene
 
 func _ready() -> void:
 	$Startup.configure(AssetCatalog)
-	$Startup.present(_paint)
+	$Startup.loading = true
+	$Startup.present()
 	set_process(false)
 	RenderingServer.frame_post_draw.connect(_start_loading, CONNECT_ONE_SHOT)
 
@@ -59,8 +56,8 @@ func _process(_delta: float) -> void:
 	if _pending.is_empty() and _main == null:
 		if not _request(MAIN):
 			return
-	_paint.startup_load_ratio = _progress()
-	$Startup.present(_paint)
+	$Startup.load_ratio = _progress()
+	$Startup.present()
 	if _main != null and $Startup.startup_ready:
 		_enter_main()
 

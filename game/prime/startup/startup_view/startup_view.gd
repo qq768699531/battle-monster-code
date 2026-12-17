@@ -25,6 +25,7 @@ extends Node2D
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const StartupRuntime = preload("res://game/prime/startup/startup_runtime/startup_runtime.gd")
+const WELCOME := {"scene": C.NOT_MEM, "startup_notice": StartupRuntime.Notice.WELCOME}
 const SUPPORT_TEXT_SOURCE := "game/startup"
 const SUPPORT_TEXT_ID := "remake_support"
 
@@ -32,9 +33,9 @@ const SUPPORT_TEXT_ID := "remake_support"
 ## `Prime_NotSpace_mPaint@0x6925C:7-8` 的 `(361)`／`(362)`。记录号统一在 `Msg.Id`。
 @export var center := Vector2.ZERO
 var _catalog: Object
-var startup_progress := 0.0:
-	set(value):
-		startup_progress = value
+var startup_progress := 0.0
+var loading := false
+var load_ratio := 0.0
 var startup_ready := false
 @onready var welcome_player: AnimationPlayer = $WelcomePlayer
 
@@ -93,7 +94,7 @@ func startup_layout(paint: Dictionary) -> Dictionary:
 	return {"rect": rect, "lines": lines, "divider": rect.end.y + int($Content/Footer.offset_top)}
 
 
-func present(paint: Dictionary) -> void:
+func present(paint: Dictionary = WELCOME) -> void:
 	var was_visible := visible
 	visible = paint.scene in [C.NOT_MEM, C.NOT_SPACE]
 	if not visible:
@@ -105,10 +106,11 @@ func present(paint: Dictionary) -> void:
 	$Content.size = layout.rect.size
 	$Content/Heading.text = _text(_title_id(paint.scene))
 	$Content/Lines.present(layout.lines)
-	$Content/Footer.present(startup_progress,
-		paint.scene == C.NOT_MEM and (not startup_ready or paint.get("startup_loading", false)),
-		_text(Msg.Id.CONFIRM_OK),
-		float(paint.get("startup_load_ratio", 1.0)))
+	var progress := load_ratio
+	if not loading:
+		progress = float(paint.get("startup_load_ratio", 1.0))
+	$Content/Footer.present(startup_progress, paint.scene == C.NOT_MEM and (not startup_ready or loading),
+		_text(Msg.Id.CONFIRM_OK), progress)
 
 
 func okay_rect(paint: Dictionary) -> Rect2i:
@@ -122,6 +124,6 @@ func regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not visible:
 		return result
-	if paint.scene == C.NOT_SPACE or (startup_ready and not paint.get("startup_loading", false)):
+	if paint.scene == C.NOT_SPACE or (startup_ready and not loading):
 		result.append(Layout._region(TouchCode.Key.OK, okay_rect(paint)))
 	return result
