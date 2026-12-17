@@ -30,18 +30,25 @@ offset_right = 400.0
 offset_bottom = 240.0
 script = ExtResource("1")
 
-[node name="Frame" type="Control" parent="." unique_id=2084072965]
+[node name="Frame" type="SubViewportContainer" parent="." unique_id=2084072965]
+texture_filter = 1
 anchors_preset = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 
-[node name="Outline" parent="Frame" unique_id=207452620 instance=ExtResource("17")]
+[node name="Viewport" type="SubViewport" parent="Frame"]
+transparent_bg = true
+size = Vector2i(400, 240)
+disable_3d = true
+gui_disable_input = true
+
+[node name="Outline" parent="Frame/Viewport" unique_id=207452620 instance=ExtResource("17")]
 layout_mode = 0
 offset_left = 86.0
 offset_right = 314.0
 
-[node name="Header" type="ColorRect" parent="Frame" unique_id=850738327]
+[node name="Header" type="ColorRect" parent="Frame/Viewport" unique_id=850738327]
 layout_mode = 0
 offset_left = 89.0
 offset_top = 3.0
@@ -49,53 +56,47 @@ offset_right = 311.0
 offset_bottom = 46.0
 mouse_filter = 2
 
-[node name="BodyEdge" parent="Frame" unique_id=1662556110 instance=ExtResource("pixel_border_component")]
+[node name="Body" type="Control" parent="Frame/Viewport"]
 layout_mode = 0
-anchors_preset = 0
-anchor_right = 0.0
-anchor_bottom = 0.0
 offset_left = 89.0
 offset_top = 46.0
 offset_right = 311.0
 offset_bottom = 225.0
-grow_horizontal = 1
-grow_vertical = 1
+mouse_filter = 2
+
+[node name="Edge" parent="Frame/Viewport/Body" unique_id=1662556110 instance=ExtResource("pixel_border_component")]
+layout_mode = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(1, 1, 1, 1)
 inset_corners = false
 
-[node name="Body" type="ColorRect" parent="Frame" unique_id=640679295]
-layout_mode = 0
-offset_left = 90.0
-offset_top = 48.0
-offset_right = 310.0
-offset_bottom = 224.0
+[node name="Background" type="ColorRect" parent="Frame/Viewport/Body" unique_id=640679295]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 1.0
+offset_top = 2.0
+offset_right = -1.0
+offset_bottom = -1.0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5)
 
-[node name="Rule" type="ColorRect" parent="Frame" unique_id=1225421871]
-layout_mode = 0
-offset_left = 90.0
-offset_top = 47.0
-offset_right = 310.0
-offset_bottom = 48.0
+[node name="Rule" type="ColorRect" parent="Frame/Viewport/Body" unique_id=1225421871]
+layout_mode = 1
+anchor_right = 1.0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = -1.0
+offset_bottom = 2.0
 mouse_filter = 2
 color = Color(0.72549, 0.72549, 0.72549, 1)
 
-[node name="FooterEdge" type="ColorRect" parent="Frame" unique_id=2147292612]
+[node name="Footer" type="ColorRect" parent="Frame/Viewport" unique_id=2147292612]
 layout_mode = 0
 offset_left = 89.0
 offset_top = 225.0
 offset_right = 311.0
 offset_bottom = 237.0
-mouse_filter = 2
-
-[node name="Footer" type="ColorRect" parent="Frame" unique_id=717300668]
-layout_mode = 0
-offset_left = 90.0
-offset_top = 226.0
-offset_right = 310.0
-offset_bottom = 236.0
 mouse_filter = 2
 
 [node name="status" parent="." unique_id=644992935 instance=ExtResource("2")]

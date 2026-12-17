@@ -65,10 +65,15 @@ func test_menu_outline_uses_default_pixel_border_without_expanding() -> void:
 
 func test_menu_content_frame_uses_square_pixel_border() -> void:
 	var menu: Control = MenuScene.instantiate()
-	var frame: Control = menu.get_node("Frame/BodyEdge")
+	add_child_autofree(menu)
+	# 非整数缩放下分开光栅化会露出背景，正文内框与底栏必须在同一逻辑画布合成。
+	var viewport: SubViewport = menu.get_node("Frame/Viewport")
+	var frame: Control = viewport.get_node("Body/Edge")
+	var footer: Control = viewport.get_node("Footer")
+	assert_eq(viewport.size, Vector2i(400, 240))
+	assert_eq(frame.get_global_rect().end.y, footer.position.y)
 	assert_eq(frame.get_script(), PixelBorderScript)
 	assert_false(frame.get("inset_corners"))
-	menu.free()
 
 
 func test_grid_backgrounds_draw_before_their_shared_border() -> void:
