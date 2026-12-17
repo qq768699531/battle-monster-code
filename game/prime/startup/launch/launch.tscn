@@ -3,8 +3,17 @@
 [ext_resource type="Script" uid="uid://chmgl8wan2vs0" path="res://game/prime/startup/launch/launch.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://bsb1e7qacqd4e" path="res://game/prime/startup/startup_view/startup_view.tscn" id="2"]
 
+[sub_resource type="ShaderMaterial" id="Warmup"]
+
 [node name="Launch" type="Node2D" unique_id=1409584838]
 script = ExtResource("1")
+
+[node name="Warmup" type="ColorRect" parent="."]
+visible = false
+material = SubResource("Warmup")
+offset_right = 1.0
+offset_bottom = 1.0
+mouse_filter = 2
 
 [node name="Background" type="ColorRect" parent="." unique_id=44187117]
 anchors_preset = 15

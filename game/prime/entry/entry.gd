@@ -57,7 +57,7 @@ const SCENE_TRANSITION_Z := RenderingServer.CANVAS_ITEM_Z_MAX - 2
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
-const NativeTextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const TextPageRuntime = preload("res://game/prime/pages/text_page_runtime/text_page_runtime.gd")
 const StartupPreload = preload("res://engine/data/startup_preload/startup_preload.gd")
 const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_config.gd")
 ## 振动档位 → 时长（毫秒）：档位是 `MdaData.vibration_option` 的 `&3` 取值（0 档不振）。
@@ -452,7 +452,6 @@ func _load_resources() -> void:
 		_title_textures.append(bar)
 
 func _load_prime_pages() -> void:
-	var font := PrimeLayout.UI_FONT
 	for target in [PrimeTitleRuntime.METHOD, PrimeTitleRuntime.INFO]:
 		var path := "common/info.fxt"
 		if target == PrimeTitleRuntime.METHOD:
@@ -479,23 +478,10 @@ func _load_prime_pages() -> void:
 				return
 			if target == PrimeTitleRuntime.INFO and index == 0:
 				body += "\n[color=#F0F0F0]V1.0.0[/color]"
-			var classification: bool = target == PrimeTitleRuntime.INFO and index == 4
-			var title_layout := NativeTextLayout.layout(records[index].text,
-				font, PrimeLayout.FONT_SIZE, 0.0, false, Color("#FFB655"))
-			var body_width := 173.0
-			if classification:
-				body_width = 0.0
-			var body_layout := NativeTextLayout.layout(body, font, PrimeLayout.FONT_SIZE,
-				body_width, not classification)
-			if not title_layout.error.is_empty() or not body_layout.error.is_empty():
-				push_error("Prime text layout failed: %s:%d: %s %s" % [
-					path, index, title_layout.error, body_layout.error])
+			var page: Dictionary = TextPageRuntime.layout_page(target, index, records[index].text, body)
+			if page.is_empty():
 				return
-			var lines: Array[String] = []
-			for line: Dictionary in body_layout.lines:
-				lines.append(line.text)
-			pages.append({"title": records[index].text, "lines": lines,
-				"title_line": title_layout.lines[0], "rich_lines": body_layout.lines})
+			pages.append(page)
 		_runtime.set_pages(target, pages)
 
 

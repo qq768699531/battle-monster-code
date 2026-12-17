@@ -3,10 +3,43 @@ extends RefCounted
 
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const View = preload("res://game/prime/pages/text_page_view/text_page_view.gd")
+const Layout = preload("res://game/prime/ui/layout/layout.gd")
+const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+
+static var _help_pages: Dictionary[int, Dictionary] = {}
 
 var page_index := 0
 var page_scroll := 0
 var _pages: Dictionary = {}
+
+
+## 标题与战斗共用帮助页的只读排版，游标仍由各自页面持有。按记录位置替换，
+## 防止切换文本资源后复用旧正文；说明页的分类表不折行，也不占用帮助缓存。
+static func layout_page(target: int, index: int, title: String, body: String) -> Dictionary:
+	if target == C.METHOD and _help_pages.has(index):
+		var cached: Dictionary = _help_pages[index]
+		if cached.page.title == title and cached.body == body:
+			return cached.page
+	var classification: bool = target == C.INFO and index == 4
+	var width: float = 173.0
+	if classification:
+		width = 0.0
+	var heading: Dictionary = TextLayout.layout(title, Layout.UI_FONT, Layout.FONT_SIZE,
+		0.0, false, Color("#FFB655"))
+	var content: Dictionary = TextLayout.layout(body, Layout.UI_FONT, Layout.FONT_SIZE,
+		width, not classification)
+	if not heading.error.is_empty() or not content.error.is_empty():
+		push_error("Prime text layout failed: %d:%d: %s %s" % [
+			target, index, heading.error, content.error])
+		return {}
+	var lines: Array[String] = []
+	for line: Dictionary in content.lines:
+		lines.append(line.text)
+	var page: Dictionary = {"title": title, "lines": lines,
+		"title_line": heading.lines[0], "rich_lines": content.lines}
+	if target == C.METHOD:
+		_help_pages[index] = {"body": body, "page": page}
+	return page
 
 
 func set_pages(target: int, pages: Array) -> void:

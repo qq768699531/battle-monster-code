@@ -168,6 +168,21 @@ func test_read_and_replace_progress_sync_full_status() -> void:
 	assert_eq(old_inventory.full_changed.get_connections().size(), 0, "读档断开旧背包信号")
 
 
+func test_cancelled_transition_releases_both_preparation_stages() -> void:
+	var field: FieldRuntime = _field()
+	for batches: int in [1, 2]:
+		field._create_encounter_view()
+		field._encounter = {"stage": "transition"}
+		for batch: int in range(batches):
+			field.advance(0.016)
+		var prepared: Control = field._prepared_battle
+		assert_eq(prepared.is_inside_tree(), batches == 2)
+		assert_false(prepared.visible or prepared.process_mode != Node.PROCESS_MODE_DISABLED or field.battle_view != null)
+		field.encounter_view.queue_free()
+		await wait_process_frames(2)
+		assert_false(is_instance_valid(prepared))
+
+
 func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 	var field: FieldRuntime = _field()
 	assert_true(field.story._add_inventory_item(1003, 1))
@@ -180,8 +195,12 @@ func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 		balls.append(ball)
 	field.story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6),
 		func(_limit: int) -> int: return 0)
+	field._prepare_battle_view()
+	field._prepare_battle_view()
+	var prepared: Control = field._prepared_battle
 	field._create_battle_view(-2)
 	var view: Control = field.battle_view
+	assert_true(view == prepared and view.visible and view.can_process())
 	var indicator: BagFullIndicator
 	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
 		if view.is_ancestor_of(node):

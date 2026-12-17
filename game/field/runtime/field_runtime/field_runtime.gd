@@ -36,6 +36,7 @@ const FieldActorState = preload("res://game/field/actors/field_actor_state/field
 const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 const EncounterScene = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
+const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
 const BookScene = preload("res://game/menu/book/book.tscn")
 const WindowTransitionScript = preload("res://engine/ui/window_transition/window_transition.gd")
@@ -202,6 +203,7 @@ var _pending_warp: Dictionary = {}
 ## 否则换图会在 `field_actors.advance` 的循环里重建 actor 节点，循环继续用已释放的节点崩溃。
 var _warp_ready := false
 var encounter_view: Control
+var _prepared_battle: BattleView
 var _store: RefCounted
 var _resources: Object
 var _assets: Node
@@ -652,6 +654,9 @@ func _advance_step(delta: float) -> void:
 		return
 	# 预读排在菜单／转场／对话这些等待帧里做，不额外占一帧。
 	_advance_battle_warmup()
+	if _encounter.get("stage") == "transition" and is_instance_valid(encounter_view) and \
+			encounter_view.is_inside_tree() and not encounter_view.is_queued_for_deletion():
+		_prepare_battle_view()
 	_position_camera(delta)
 	if menu_open or book_open or save_open or service_open() or WindowTransitionScript.any_open():
 		return
@@ -804,6 +809,25 @@ func _create_encounter_view() -> void:
 	encounter_view.battle_ready.connect(_encounter_ready)
 	encounter_view.effect_requested.connect(func(id: int): effect_requested.emit(id))
 	encounter_view.captured.connect(_encounter_captured)
+	encounter_view.tree_exiting.connect(_discard_prepared_battle, CONNECT_ONE_SHOT)
+
+
+## 每次野外推进只做一个阶段：离树实例化，再隐藏入树完成控件布局。
+## 不绑定模型、不播放音乐、不接管输入；转场播放器交接时直接消费已完成的阶段。
+func _prepare_battle_view() -> void:
+	if _prepared_battle == null:
+		_prepared_battle = BattleScene.instantiate()
+		_prepared_battle.hide()
+		_prepared_battle.process_mode = Node.PROCESS_MODE_DISABLED
+	elif not _prepared_battle.is_inside_tree():
+		add_child(_prepared_battle)
+
+
+func _discard_prepared_battle() -> void:
+	if _prepared_battle == null:
+		return
+	_prepared_battle.queue_free()
+	_prepared_battle = null
 
 
 ## 「战斗准备」动画播完：战斗界面先开在转场层下面，再由 `Battle_Ready_mPaint`
@@ -3850,13 +3874,18 @@ func _create_battle_view(id: int) -> void:
 		story.combat.evolution_requested.connect(_record_evolution)
 		_queue_battle_animations(story.combat.balls)
 		_flush_battle_warmup()
-	battle_view = BattleScene.instantiate()
+	battle_view = _prepared_battle
+	_prepared_battle = null
+	if battle_view == null:
+		battle_view = BattleScene.instantiate()
 	battle_view.z_index = 300
 	battle_view.continue_after_defeat = story._pending.get("kind") == "battle" and \
 		story._battle._post_battle_trigger() == Story.Trigger.BATTLE_RETURNED_ALT
 	# 原生 `Evt_stdSET(3, 物种)`：事件等待触发器 3 时，击杀对应物种会掉它的条件物品。
 	battle_view.event_drop = story.event_drop_for
-	add_child(battle_view)
+	if not battle_view.is_inside_tree():
+		add_child(battle_view)
+	battle_view.process_mode = Node.PROCESS_MODE_INHERIT
 	BigScenes.enter_battle(battle_view)
 	# `BigScenes` 收野外画布时会把同级的转场层一起藏掉；转场层还要播 `Battle_Ready`
 	# 那 5 帧黑幕淡出，所以在它上面重新打开（z 320 仍高于战斗界面）。
@@ -4065,6 +4094,7 @@ func _return_from_wild_battle() -> void:
 
 
 func _close_battle() -> void:
+	_discard_prepared_battle()
 	if battle_view != null:
 		remove_child(battle_view)
 		battle_view.queue_free()
@@ -4438,6 +4468,7 @@ func _speaker_name(portrait: int) -> String:
 
 
 func _exit_tree() -> void:
+	_discard_prepared_battle()
 	Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 	if story != null:
 		if story._pending.get("kind") == "timeline":

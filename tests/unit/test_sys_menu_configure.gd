@@ -38,6 +38,14 @@ func test_configure_builds_the_help_page() -> void:
 	assert_true(menu.get_node("Settings").visible == false, "建档不把子窗直接翻开")
 
 
+func test_help_layout_reuses_only_matching_text() -> void:
+	const Runtime = preload("res://game/prime/pages/text_page_runtime/text_page_runtime.gd")
+	var first: Dictionary = Runtime.layout_page(Runtime.C.METHOD, 0, "标题", "正文")
+	assert_true(is_same(first, Runtime.layout_page(Runtime.C.METHOD, 0, "标题", "正文")))
+	var changed: Dictionary = Runtime.layout_page(Runtime.C.METHOD, 0, "标题", "新正文")
+	assert_eq(changed.lines[0], "新正文")
+
+
 func test_help_navigation_buttons() -> void:
 	var menu: Control = SysMenuScene.instantiate()
 	add_child_autofree(menu)
