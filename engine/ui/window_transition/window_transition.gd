@@ -126,7 +126,6 @@ var _waiting := false
 var _admitted := false
 
 var _normal_rect: Rect2i
-var _layout_origin: Vector2
 ## Box4 稳态下场景自己声明的构件显隐与页脚颜色（见 `BOX4_CHROME_NODES`）。
 var _box4_chrome_visible: Dictionary = {}
 var _box4_title_visible: bool
@@ -136,7 +135,6 @@ var _box4_footer_color: Color
 func _ready() -> void:
 	_admitted = implicit_open
 	$AnimationPlayer.speed_scale = transition_speed
-	_layout_origin = position
 	_normal_rect = _base_rect()
 	_apply_frame()
 	_box4_title_visible = $Bounds/Title.visible
@@ -242,7 +240,9 @@ func footer_rect(slot: FooterSlot) -> Rect2i:
 		Vector2(footer.offset_left, footer.offset_top)
 	var end := panel.position + panel.size * Vector2(footer.anchor_right, footer.anchor_bottom) + \
 		Vector2(footer.offset_right, footer.offset_bottom)
-	var transform := get_global_transform()
+	# 离树时 panel 已在父节点坐标系中，不能再应用窗口的预览位置。
+	var parent := get_parent() as CanvasItem
+	var transform := parent.get_global_transform() if parent else Transform2D.IDENTITY
 	var global_start := transform * start
 	var global_end := transform * end
 	return Rect2i(global_start, global_end - global_start)
@@ -485,7 +485,8 @@ func _apply_geometry() -> void:
 func _apply_frame() -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT, true)
 	size = Vector2(_normal_rect.size)
-	position = _layout_origin + Vector2(_normal_rect.position)
+	# @tool 预览会将居中结果存回场景，不能再把它当作原点。整体位移由父节点承载。
+	position = Vector2(_normal_rect.position)
 
 
 func _apply_chrome() -> void:
