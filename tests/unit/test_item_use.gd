@@ -62,6 +62,12 @@ func test_bag_cursor_and_scroll_follow_navigation_not_redraw() -> void:
 	assert_eq([grid.cursor(), grid.first_index()], [5, 0], "重新绑定容量时收回越界光标")
 	grid.press_tab(3)
 	assert_eq([grid.category, grid.cursor(), grid.first_index()], [3, 0, 0])
+	var items: Control = menu._pages.items
+	for layout: Array in [[3, 119], [0, 151], [3, 119]]:
+		grid.press_tab(layout[0])
+		await get_tree().process_frame
+		assert_eq(items.count.global_position - items.global_position, Vector2(23, layout[1]))
+		assert_eq(items.money.global_position - items.global_position, Vector2(211, layout[1]))
 
 
 func test_clicking_another_item_closes_the_actions_menu() -> void:

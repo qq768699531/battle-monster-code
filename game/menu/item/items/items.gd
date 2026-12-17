@@ -7,6 +7,8 @@ const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.g
 
 var host: Control
 @onready var actions: Control = $ActionAnchor/Actions
+@onready var count: Control = $Summary/Values/Count
+@onready var money: CurrencyAmount = $Summary/Values/Money
 ## 页签与格子导航（进入/离页、两档焦点、格子四向移动）由通用组件统一实现。
 @onready var grid: TypedItemGrid = $Grid
 
@@ -102,23 +104,10 @@ func _render_items() -> void:
 	$GridMaskOne.visible = visible_rows == 1
 	$GridFrameTwo.visible = visible_rows == 2
 	$GridMaskTwo.visible = visible_rows == 2
-	$CountOne.visible = visible_rows == 1
-	$CountTwo.visible = visible_rows == 2
-	$MoneyOne.visible = visible_rows == 1
-	$MoneyTwo.visible = visible_rows == 2
-	var money: CurrencyAmount
-	if visible_rows == 1:
-		money = $MoneyOne as CurrencyAmount
-	else:
-		money = $MoneyTwo as CurrencyAmount
+	$Summary/SecondRow.visible = visible_rows == 2
 	var balance: Variant = host.story_runtime.progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
 
-	var count: Control
-	if visible_rows == 1:
-		count = $CountOne
-	else:
-		count = $CountTwo
 	if count.configure(host._assets):
 		count.present("%d/%d" % [rows.size(), capacity])
 	else:

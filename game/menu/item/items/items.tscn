@@ -251,35 +251,36 @@ offset_bottom = 88.0
 length = 48.0
 height = 9.0
 
-[node name="CountOne" parent="." unique_id=1161601625 instance=ExtResource("num_default")]
+[node name="Summary" type="VBoxContainer" parent="."]
 layout_mode = 0
-offset_left = 23.0
-offset_top = 119.0
-offset_right = 123.0
-offset_bottom = 126.0
-mouse_filter = 2
-
-[node name="CountTwo" parent="." unique_id=838645037 instance=ExtResource("num_default")]
-layout_mode = 0
-offset_left = 23.0
-offset_top = 151.0
-offset_right = 123.0
-offset_bottom = 158.0
-mouse_filter = 2
-
-[node name="MoneyOne" parent="." unique_id=1856442042 instance=ExtResource("money")]
-layout_mode = 0
-offset_left = 211.0
 offset_top = 119.0
 offset_right = 303.0
 offset_bottom = 126.0
+mouse_filter = 2
+theme_override_constants/separation = 0
 
-[node name="MoneyTwo" parent="." unique_id=15748044 instance=ExtResource("money")]
+[node name="SecondRow" type="Control" parent="Summary"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Values" type="Control" parent="Summary"]
+custom_minimum_size = Vector2(0, 7)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Count" parent="Summary/Values" unique_id=1161601625 instance=ExtResource("num_default")]
+layout_mode = 0
+offset_left = 23.0
+offset_right = 123.0
+offset_bottom = 7.0
+mouse_filter = 2
+
+[node name="Money" parent="Summary/Values" unique_id=1856442042 instance=ExtResource("money")]
 layout_mode = 0
 offset_left = 211.0
-offset_top = 151.0
 offset_right = 303.0
-offset_bottom = 158.0
+offset_bottom = 7.0
 
 [node name="Categories" type="HBoxContainer" parent="." unique_id=1144395334]
 layout_mode = 0
