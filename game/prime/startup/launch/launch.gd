@@ -3,6 +3,7 @@ extends Node2D
 
 const MAIN := "res://main.tscn"
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
+const MusicRules = preload("res://game/field/runtime/story_runtime/music_rules/music_rules.gd")
 const MAX_PENDING := 5
 const WEB_SHADERS: Array[Shader] = [
 	preload("res://game/battle/presentation/battle_transition/encounter_zoom.gdshader"),
@@ -63,6 +64,8 @@ func _process(_delta: float) -> void:
 			return
 	# 主场景与物种脚本共享静态依赖，不能并发解析同一批 GDScript。
 	if _pending.is_empty() and _main == null:
+		if OS.has_feature("web"):
+			_prepare_battle_sample()
 		if not _request(MAIN):
 			return
 	$Startup.load_ratio = _progress()
@@ -95,6 +98,15 @@ func _warm_web_shader() -> void:
 	_warmup.show()
 	_next_shader += 1
 	RenderingServer.frame_post_draw.connect(_warm_web_shader, CONNECT_ONE_SHOT)
+
+
+## Web 样本播放器首次播放会同步解码整首曲子。只注册常规战斗曲，
+## 复用目录持有的同一音频流，不触碰播放器、音量、当前曲目或播放进度。
+func _prepare_battle_sample() -> void:
+	var rules: MusicRules = AssetCatalog.music_rules
+	var stream: AudioStream = AssetCatalog.load_audio(rules.battle_track)
+	if stream != null and not AudioServer.is_stream_registered_as_sample(stream):
+		AudioServer.register_stream_as_sample(stream)
 
 
 func _enter_main() -> void:
