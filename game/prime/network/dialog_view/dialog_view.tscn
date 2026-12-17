@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://game/prime/network/dialog_message/dialog_message.tscn" id="2"]
 
 [node name="Dialogs" type="Node2D" unique_id=1761114645]
+visible = false
 z_index = 3
 script = ExtResource("1")
 

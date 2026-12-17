@@ -694,10 +694,6 @@ func active_motion_id() -> int:
 	return _motion_effect_id
 
 
-func committed_position() -> Vector2:
-	return _committed_position
-
-
 func nearby_actor_ids() -> Array[int]:
 	var result: Array[int] = []
 	for area: Area2D in _interaction_area.get_overlapping_areas():

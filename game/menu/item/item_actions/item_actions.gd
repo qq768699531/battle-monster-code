@@ -14,12 +14,16 @@ func _ready() -> void:
 		get_child(index).pressed.connect(func(): _select(index))
 
 
+func open_for(item: Dictionary) -> void:
+	_actions = host.Menu.item_actions(item)
+	host.selected_item_action = 0
+	host.item_actions_open = true
+
+
 func present() -> void:
 	visible = host.item_actions_open
 	if not visible:
 		return
-	_actions = host.Menu.item_actions(host._selected_inventory_item())
-	host.selected_item_action = clampi(host.selected_item_action, 0, maxi(0, _actions.size() - 1))
 	for row in range(get_child_count()):
 		var button: GradientButton = get_child(row)
 		button.visible = row < _actions.size()
@@ -87,9 +91,4 @@ func _confirm_mix() -> void:
 		host.notice = "当前没有可选择的精灵。"
 		host._render_content()
 		return
-	host.selected_party_member_index = 0
-	host.item_target_item = item.duplicate(true)
-	host.party_navigation_open = true
-	host.item_target_open = true
-	host.notice = ""
-	host._render_content()
+	host.begin_item_target(item)

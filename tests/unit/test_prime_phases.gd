@@ -61,6 +61,25 @@ func test_save_slot_labels_draw_above_both_cards() -> void:
 	assert_eq([names[0].modulate.a, names[1].modulate.a], [0.5, 1.0])
 
 
+func test_modal_requests_are_consumed_once_and_redraw_cannot_replay_them() -> void:
+	var context: RefCounted = Context.new()
+	context.scene = context.SAVE_SELECT
+	context.slot_substate = 1
+	context.modal_state = 1
+	var opening: Dictionary = context._paint(0.0)
+	context.present_view()
+	assert_true(context.take_dialog_requests(opening).is_empty())
+	context.advance_phases(0.2)
+	context.modal_state = -1
+	context.present_view()
+	var dialog: Node2D = context.view._dialogs.modal
+	var closing: Vector2i = dialog.presentation_phase()
+	assert_eq(closing.y, -1)
+	for redraw: int in range(3):
+		context.view.present(opening)
+	assert_eq(dialog.presentation_phase(), closing, "重画旧内容不能重开正在关闭的弹窗")
+
+
 func test_warning_closes_and_restores_the_underlying_modal() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = context.SAVE_SELECT
@@ -147,7 +166,7 @@ func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> vo
 	var dialog: Node2D = DialogMessage.instantiate()
 	add_child_autofree(dialog)
 	var layout: Dictionary = dialog.measure(["取消出售？"], 200)
-	dialog.present(layout, 1, ["是", "否"], 1)
+	dialog.open_message(layout, 1, false, 1)
 	dialog.advance_transition(0.2)
 	var box: ConfirmBox = dialog._box
 	assert_eq(box.form(), ConfirmBox.Form.SELECT)
@@ -157,7 +176,7 @@ func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> vo
 	var regions: Array[Rect2i] = dialog.button_rects(layout, false)
 	assert_eq(regions[0], Rect2i(box._yes.get_global_rect()))
 	assert_eq(regions[1], Rect2i(box._no.get_global_rect()))
-	dialog.present(layout, 4, ["是", "否"], 0)
+	dialog.present_selection(0)
 	assert_eq(box.selection(), 0)
 
 
@@ -166,12 +185,12 @@ func test_prime_new_dialog_keeps_old_text_until_close() -> void:
 	add_child_autofree(dialog)
 	var first: Dictionary = dialog.measure(["第一条"], 160)
 	var second: Dictionary = dialog.measure(["第二条"], 160)
-	dialog.present(first, 1, ["是", "否"], 0)
+	dialog.open_message(first, 1, false, 0)
 	dialog.advance_transition(1.0)
-	dialog.present(second, 4, ["确定"], 0)
+	dialog.open_message(second, 4, true, 0)
 	assert_eq(dialog._box.body_text(), "第一条")
 	assert_true(dialog._box.is_transitioning())
-	dialog.present(second, 4, ["确定"], 0)
+	dialog.present_selection(0)
 	dialog.advance_transition(1.0)
 	assert_eq(dialog._box.body_text(), "第二条")
 	assert_true(dialog._box.is_transitioning())

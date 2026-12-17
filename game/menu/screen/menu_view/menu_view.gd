@@ -90,12 +90,18 @@ var status_allocation_open := false
 var status_confirmation_open := false
 var selected_status_attribute := 0
 var pending_status_allocation: Array[int] = [0, 0, 0]
-var selected_bag_category := ItemInventoryRules.Bag.ITEMS
-var item_navigation_open := false
-var item_focus := 0
-var selected_item_index := 0
-var item_scroll_start := 0
-var item_target_open := false
+var selected_bag_category: int:
+	get:
+		return _pages.items.grid.category
+var item_navigation_open: bool:
+	get:
+		return _pages.items.grid.navigation
+var selected_item_index: int:
+	get:
+		return _pages.items.grid.cursor()
+var item_target_open: bool:
+	get:
+		return not item_target_item.is_empty()
 var item_actions_open := false
 var selected_item_action := 0
 ## 二级选择窗锁定的道具（原生 `ItemData.item_action_record`）：进窗时快照一份，
@@ -107,7 +113,12 @@ var item_discard_count := 1
 var item_discard_step := 0
 var selected_item_discard := 1
 var _item_discard_decision_pending := false
-var selected_party_member_index := 0
+## 两个队伍页实例各自拥有格阵；道具目标选择不覆盖队伍页的光标。
+var selected_party_member_index: int:
+	get:
+		if item_target_open:
+			return _pages.item_target._party.grid.cursor
+		return _pages.party.grid.cursor
 var party_navigation_open := false
 var party_actions_open := false
 var selected_party_action := 0
@@ -197,7 +208,17 @@ func _ready() -> void:
 		push_error(_native_ui_error)
 	_build_frame()
 	if story_runtime != null:
+		_begin_party_selection()
+		_pages.items.configure_bag()
 		_render_content()
+
+
+func _begin_party_selection() -> void:
+	var order: Array = Menu.native_party_order(story_runtime.progress)
+	var first: int = 0
+	if not order.is_empty():
+		first = int(order[0])
+	_pages.party.begin_selection(first)
 
 
 func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count := 0) -> void:
@@ -217,21 +238,15 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	selected_status_attribute = 0
 	pending_status_allocation = [0, 0, 0]
 	_reset_status_confirmation()
-	selected_party_member_index = 0
 	party_navigation_open = false
 	party_actions_open = false
 	selected_party_action = 0
-	var party_order := Menu.native_party_order(story_runtime.progress)
-	if not party_order.is_empty():
-		selected_party_member_index = int(party_order[0])
 	party_equip_open = false
 	party_equipment_display_open = false
-	item_navigation_open = false
-	item_focus = 0
-	item_target_open = false
+	if item_target_open:
+		_leave_item_target()
 	item_actions_open = false
 	selected_item_action = 0
-	item_target_item = {}
 	item_discard_open = false
 	item_discard_item = {}
 	item_discard_count = 1
@@ -261,15 +276,18 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	notice = ""
 	closed = false
 	if is_node_ready():
+		_begin_party_selection()
+		_pages.items.grid.navigation = false
+		_pages.items.grid.zone = 0
+		_pages.items.configure_bag()
 		_render_content()
 
 
 ## 宿主只复用正常关到顶层的菜单；每次重开仍从默认页和最新文本开始。
 func prepare_reopen() -> void:
 	selected_tab = MenuModel.Tab.STATUS
-	selected_bag_category = ItemInventoryRules.Bag.ITEMS
-	selected_item_index = 0
-	item_scroll_start = 0
+	_pages.items.grid.category = ItemInventoryRules.Bag.ITEMS
+	_pages.items.grid.set_cursor(0)
 	help_page_index = 0
 	help_scroll_line = 0
 	_settings.clear()
@@ -307,8 +325,8 @@ func select_tab(index: int) -> void:
 		party_equip_open = false
 		party_details_open = false
 		party_equipment_display_open = false
-	if selected_tab == MenuModel.Tab.ITEMS and index != 1:
-		item_target_open = false
+	if selected_tab == MenuModel.Tab.ITEMS and index != MenuModel.Tab.ITEMS and item_target_open:
+		_leave_item_target()
 	selected_tab = index
 	option_navigation_open = false
 	network_navigation_open = false
@@ -323,10 +341,11 @@ func select_tab(index: int) -> void:
 	status_confirmation_open = false
 	selected_status_attribute = 0
 	pending_status_allocation = [0, 0, 0]
-	item_navigation_open = false
-	item_focus = 0
-	selected_item_index = 0
-	item_scroll_start = 0
+	_pages.items.grid.navigation = false
+	_pages.items.grid.zone = 0
+	_pages.items.grid.set_cursor(0)
+	if index == MenuModel.Tab.ITEMS:
+		_pages.items.configure_bag()
 	help_open = false
 	settings_open = false
 	notice = ""
@@ -390,7 +409,7 @@ func close_menu() -> void:
 		return
 	status_navigation_open = false
 	status_skill_open = false
-	item_navigation_open = false
+	_pages.items.grid.navigation = false
 	status_allocation_open = false
 	status_confirmation_open = false
 	pending_status_allocation = [0, 0, 0]
@@ -503,6 +522,7 @@ func _discard_party_member(index: int) -> String:
 	if result == Menu.Discard.IN_PARTY:
 		return Menu.DISCARD_IN_PARTY_NOTICE
 	if result == Menu.Discard.DISCARDED:
+		_pages.party.grid.set_capacity(_pages.party.slot_count())
 		progress_changed.emit(story_runtime.progress)
 	return ""
 
@@ -819,27 +839,20 @@ func _render_content() -> void:
 	# 静态提示行已退役：`notice` 的 setter 会把非空值推到提示栈（原生 `Game_infoInit`），
 	# 菜单页脚不再承载提示文本。
 	$Notice.visible = false
-	_sync_item_target_window()
+	if item_target_open:
+		_pages.item_target.refresh()
 	queue_redraw()
 	for child in _pages.values():
 		child.queue_redraw()
 
 
-## 二级选择窗开／关的驱动：`item_target_open` 为真时开窗并刷新窗口内的 `party` 页；
-## 转假后走关窗动画，动画结束由窗口隐藏并回调本函数恢复菜单窗框。
-func _sync_item_target_window() -> void:
-	if item_target_open:
-		_pages.item_target.open_target()
-		_pages.item_target.refresh()
-	else:
-		_pages.item_target.close_target()
-
-
 func open_selected_item_actions() -> bool:
-	if item_discard_open or item_target_open or _selected_inventory_item().is_empty():
+	if item_discard_open or item_target_open:
 		return false
-	selected_item_action = 0
-	item_actions_open = true
+	var item: Dictionary = _selected_inventory_item()
+	if item.is_empty():
+		return false
+	_pages.items.actions.open_for(item)
 	notice = ""
 	_render_content()
 	return true
@@ -885,9 +898,7 @@ func use_selected_item() -> bool:
 		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
 			# 原生 `Ball_stdUse`：扣一件后 `SetNext(CHARACTER_SELECT_17, preferred_mastery_index)`；
 			# 页面由宿主开，本页不再 _render_content（宿主会关菜单）。
-			item_target_open = false
 			party_navigation_open = false
-			item_target_item = {}
 			mastery_change_requested.emit()
 			return true
 		_render_content()
@@ -897,14 +908,19 @@ func use_selected_item() -> bool:
 		notice = "当前没有可选择的精灵。"
 		_render_content()
 		return false
-	selected_party_member_index = 0
+	begin_item_target(item)
+	return true
+
+
+## 使用和合成共用选择流程。先收起菜单并填好正文，再交给窗口播放开场。
+func begin_item_target(item: Dictionary) -> void:
+	_pages.item_target._party.begin_selection(0)
 	item_target_item = item.duplicate(true)
 	party_navigation_open = true
 	party_actions_open = false
-	item_target_open = true
 	notice = ""
 	_render_content()
-	return true
+	_pages.item_target.open_target()
 
 
 ## 原生状态 11 选「丢弃」：数量从持有总数起算，堆叠上限为 1 的道具跳过数量选择。
@@ -1074,10 +1090,14 @@ func _confirm_item_mix() -> bool:
 	return int(result["code"]) != ItemEffect.Code.FAILED
 
 
-func cancel_item_target() -> void:
-	item_target_open = false
+func _leave_item_target() -> void:
 	party_navigation_open = false
 	item_target_item = {}
+	_pages.item_target.close_target()
+
+
+func cancel_item_target() -> void:
+	_leave_item_target()
 	notice = ""
 	_render_content()
 
@@ -1142,9 +1162,7 @@ func use_selected_item_on_target() -> bool:
 	_render_content()
 	if code == ItemEffect.Code.MASTERY_SELECT:
 		# 该分支由宿主关菜单并切流派页，不属于可连续使用的情形。
-		item_target_open = false
-		party_navigation_open = false
-		item_target_item = {}
+		_leave_item_target()
 		_render_content()
 		mastery_change_requested.emit()
 	return true
@@ -1444,6 +1462,5 @@ func _select_party_slot(index: int) -> void:
 			or index < 0 or index >= _pages.party.slot_count():
 		return
 	party_navigation_open = true
-	selected_party_member_index = index
 	notice = ""
 	_render_content()

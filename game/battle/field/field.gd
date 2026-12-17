@@ -477,23 +477,23 @@ func _pick_ground_action(scene: Node) -> void:
 ## knock 值（`null` 表示不在受击中），由 `battle_view` 按行动步数（一步 = 原生一帧）算好传进来。
 ## `dash` 是该段冲刺的累计横向位移（原生 `case 20／21` 的 `x += dash * (n + k)`，
 ## 见 `BattleModel.dash_offset`）。
-func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = null,
+func _seat(display: Control, index: int, actor: int, run_counter: float, recoil = null,
 		returning = null, motion := Vector4.ZERO, command_target := -1) -> void:
 	if _scene_positions.has(index):
 		return
 	if recoil != null:
-		pose.position.x = float(recoil)
+		display.motion_offset.x = float(recoil)
 		return
 	# 状态 25 POSITION 的回槽偏移优先级最高：动作已经播完，逐帧定位指令不再生效，
 	# 但攻击帧留下的位移要跟着一起收回去（原生收敛的是当前坐标）。
 	if returning != null:
-		pose.position = returning
+		display.motion_offset = returning
 		return
 	# 移动由行动模块算好（`Vector4(x, y, mode, dash)`）：mode 1 = 相对受击者（`x` 是 a4），
-	# mode 0 = 相对自己编队槽。本层只把数值落成 `Pose.position`。
+	# mode 0 = 相对自己编队槽。横纵轴的应用由演员场景负责。
 	# form 2（固定槽）在 212 份 ANI 里没出现过，不实现。
 	if int(motion.z) == MOTION_TARGET:
-		pose.position = _target_offset(index, command_target, motion.x) + \
+		display.motion_offset = _target_offset(index, command_target, motion.x) + \
 			Vector2(motion.w, motion.y)
 		return
 	var steps := 0.0
@@ -504,7 +504,7 @@ func _seat(pose: Control, index: int, actor: int, run_counter: float, recoil = n
 	# 我方在右（+x）、敌方在左（−x），后退方向因此相反。
 	if index < 3:
 		steps = -steps
-	pose.position = Vector2(steps + motion.x + motion.w, motion.y)
+	display.motion_offset = Vector2(steps + motion.x + motion.w, motion.y)
 
 
 ## mode 1 的落点：原生 `Battle_Monster_procPosition` 的 `Battle_objGetPosition2(受击者序号, a4)`——
@@ -560,9 +560,8 @@ func present_motion(poses: Array[Dictionary], actor: int, run_counter: float,
 		var motion: Variant = pose_state.get("motion", Vector4.ZERO)
 		if not motion is Vector4:
 			motion = Vector4.ZERO
-		_seat(display.get_node("Pose"), index, actor, run_counter, recoil.get(index, null),
+		_seat(display, index, actor, run_counter, recoil.get(index, null),
 			shifts.get(index, null), motion, command_target)
-		display.sync_motion()
 		_present_beams(display.battle_pose, pose_state, _balls[index],
 			actor_render_position(index))
 	_sort_actors(_balls)
@@ -603,7 +602,7 @@ func present(balls: Array, poses: Array[Dictionary],
 				pose_state = {"action": AniAction.Clip.IDLE, "frame": 0}
 			display.present(shown, pose_state)
 			display.modulate.a = _capture_alpha(index)
-			var pose: Control = display.get_node("Pose")
+			var pose: Control = display.battle_pose
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
 			pose.modulate.a = (256.0 - 12.0 * float(fade.get(index, 0))) / 256.0
 			# 只隐藏绘制，不能隐藏节点：本体动画须继续播放至末帧。
@@ -612,9 +611,8 @@ func present(balls: Array, poses: Array[Dictionary],
 			var motion: Variant = pose_state.get("motion", Vector4.ZERO)
 			if not motion is Vector4:
 				motion = Vector4.ZERO
-			_seat(pose, index, actor, run_counter, recoil.get(index, null),
+			_seat(display, index, actor, run_counter, recoil.get(index, null),
 				shifts.get(index, null), motion, command_target)
-			display.sync_motion()
 			_present_beams(display.battle_pose, pose_state, shown, actor_render_position(index))
 	_sort_actors(balls)
 	_place_target_cursor(balls, phase, target)
@@ -863,10 +861,10 @@ func _set_neutral_pose() -> void:
 	$Hud/Skill.hide()
 
 
-## 怪物在画面上的实际位置 = 编队槽 + `Battle_Character_mRun` 给的偏移（`Pose.position`）。
+## 怪物在画面上的实际位置 = 编队槽 + `Battle_Character_mRun` 给的偏移。
 func actor_render_position(index: int) -> Vector2:
 	var display: Control = _actors[index]
-	return display.position + display.get_node("Pose").position
+	return display.position + display.motion_offset
 
 
 ## 当前横向偏移（`Battle_Character_mRun` 的回合后移量）；POSITION 的平滑回槽见 `battle_action.gd`。
@@ -877,14 +875,14 @@ func actor_render_position(index: int) -> Vector2:
 ## `x = (槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2` 的半程收敛。
 ## 所以这里读渲染后的实际位置，不能重算后移量。
 func actor_shift(index: int) -> Vector2:
-	return _actors[index].get_node("Pose").position
+	return _actors[index].motion_offset
 
 
 func scene_motion_targets(balls: Array, first: int = 0) -> Dictionary:
 	var targets := {}
 	for index in range(first, mini(_actors.size(), balls.size())):
 		if not balls[index].is_empty():
-			targets[index] = _actors[index].battle_pose
+			targets[index] = _actors[index]
 	return targets
 
 
@@ -906,9 +904,8 @@ func actor_idle_return_shift(index: int, ball: Dictionary) -> Vector2:
 ## 怪物当前帧的实际绘制范围（含朝向翻转）；用于数字的竖向位置，横向定位使用对象坐标。
 func actor_bounds(index: int) -> Rect2:
 	var display: Control = _actors[index]
-	var pose: Control = display.get_node("Pose")
-	var local: Rect2 = pose.get_node("Monster").bounds()
-	return Rect2(display.position + pose.position + local.position, local.size)
+	var local: Rect2 = display.battle_pose.monster.bounds()
+	return Rect2(actor_render_position(index) + local.position, local.size)
 
 
 ## 命中表现一律以【被击中的怪物】为准，不用攻击者的位置。
@@ -1198,7 +1195,7 @@ func _place_actors(balls: Array) -> void:
 ## 战斗里恒 0）→ **y 升序** → 同 y 时 `object_kind == 1` 靠后 → 其余保持对象池顺序
 ## （`BattleCanvas_load` 先建我方再建敌方 ⇒ 同 y 时敌方画在我方之上）。
 ## `Battle_Monster_procPosition` 经 `Object_objPOS` 改的是对象 y，而非仅绘制偏移；
-## 本工程把这段位移放在 Pose，排序必须取其当前位置，连续回槽时也要重排。
+## 排序必须取演员当前的位移，连续回槽时也要重排。
 ## 这里只重排 `$Actors` 内部的子节点顺序（`move_child`），不动 `$Actions`／`$Hud` 兄弟层的层级，
 ## 所以不会像 `z_index` 那样把指令按钮压到怪物下面。
 func _sort_actors(balls: Array) -> void:

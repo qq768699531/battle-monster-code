@@ -63,8 +63,7 @@ func test_first_menu_direct_item_use_while_stopping() -> void:
 	var menu: Control = field.menu_view
 	assert_true(is_same(menu.story_runtime.progress, field.story.progress), "菜单与野外共享同一份活进度")
 	menu.select_tab(MenuModel.Tab.ITEMS)
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	var previous: Node = MessageStack.active
@@ -138,11 +137,10 @@ func test_touch_direct_item_use_after_first_menu_open() -> void:
 	field._open_menu()
 	var menu: Control = field.menu_view
 	menu.select_tab(MenuModel.Tab.ITEMS)
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	await get_tree().process_frame
-	var grid: Control = menu._pages.items._navigation
+	var grid: Control = menu._pages.items.grid
 	var actions: Control = menu._pages.items.actions
 	var use_button: Button = actions.get_child(0)
 	_tap(viewport, grid.cell(0).get_global_rect().get_center())
@@ -175,8 +173,7 @@ func test_field_item_target_layout_and_touch_selection() -> void:
 	field._open_menu()
 	var menu: Control = field.menu_view
 	menu.select_tab(MenuModel.Tab.ITEMS)
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	field.press(KEY_ENTER)
 	field.press(KEY_ENTER)
 	await wait_seconds(0.3)
@@ -201,8 +198,7 @@ func test_item_data_error_only_reaches_native_error_output() -> void:
 	field._open_menu()
 	var menu: Control = field.menu_view
 	menu.select_tab(MenuModel.Tab.ITEMS)
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	field.story.progress.quests = {"slots": "invalid"}
 	var before: Dictionary = field.story.progress.duplicate(true)
 	var stack := FakeStack.new()
@@ -240,7 +236,7 @@ func test_reopen_resets_selection_and_reads_live_progress() -> void:
 	field._open_menu()
 	var menu: Control = field.menu_view
 	menu.select_tab(MenuModel.Tab.ITEMS)
-	menu.selected_bag_category = 2
+	menu._pages.items.grid.select_category(2)
 	menu.close_menu()
 	assert_false(field.menu_open)
 	field.story.progress.parameter.moneyBalance = 123

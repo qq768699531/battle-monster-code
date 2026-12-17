@@ -391,7 +391,10 @@ func _after_move(destination_map: Dictionary, position: Dictionary, through_warp
 	if through_warp:
 		_emit("map-name", {"text": map.info.name_text})
 	_emit("focus", {"position": position})
-	_actor_pool._actors()
+	if sync_hero or changed:
+		_actor_pool._actors(0)
+	else:
+		_actor_pool._actors()
 	if evaluate_events:
 		_events.pump()
 	return true

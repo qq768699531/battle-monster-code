@@ -158,13 +158,6 @@ var _field_prime_page: bool:
 		return _field != null and _field.menu_open and \
 			(_field.menu_view.settings_open or _field.menu_view.help_open)
 var _prime_view_configured := false
-var _capture_viewport: SubViewport:
-	get: return _title._capture_viewport
-	set(value): _title._capture_viewport = value
-var _captured_background: Texture2D:
-	get: return _title._captured_background
-	set(value): _title._captured_background = value
-var _rendered_scene := -1
 ## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
 var _last_paint: Dictionary = {}
 var _slot_progress: Array[Dictionary] = []
@@ -298,9 +291,9 @@ func _finish_network_transition() -> void:
 
 ## 预载推进：每帧由 `StartupPreload.advance()` 同步装 3 个资源（没有工作线程；Web 单线程导出同样这么跑）。
 ## 欢迎页期间装共用组件、标题 ANI、音频、战斗 UI、菜单、野外与地图，之后片头／标题／野外继续装
-## 角色与怪物 ANI。等欢迎页首帧画出来（`_rendered_scene` 由 `_render()` 写入）再开始，免得解码负载挤进首帧。
+## 角色与怪物 ANI。等欢迎页首帧画出来再开始，免得解码负载挤进首帧。
 func _advance_startup_preload() -> void:
-	if _rendered_scene < 0 or _startup_preload.is_finished():
+	if _last_paint.is_empty() or _startup_preload.is_finished():
 		return
 	_startup_preload.advance()
 	_runtime.startup_load_ratio = _startup_preload.ratio()
@@ -503,19 +496,15 @@ func _load_prime_pages() -> void:
 
 func _present_state(paint: Dictionary) -> void:
 	paint["number_pad_digit_held"] = _runtime != null and _runtime._held_key == NumberPad.Key.DIGIT
-	_prime_view.sync_dialogs(paint)
+	var requests: Dictionary = _runtime.take_dialog_requests(paint)
+	if not requests.is_empty():
+		_prime_view.apply_dialog_requests(requests, paint)
 	_render(paint)
 
 
 func _render(paint: Dictionary) -> void:
-	if int(paint.scene) != _rendered_scene:
-		if _field == null and int(paint.scene) in [11, 12, 13, 14, 15, 16, 17]:
-			_capture_title()
-		elif _capture_viewport != null:
-			_title.release_capture()
-		_rendered_scene = int(paint.scene)
 	_title.present(paint)
-	_background.present(paint.scene, _captured_background)
+	_background.present(paint.scene, _title._captured_background)
 	_prime_view.present(paint)
 	# 只有野外独占推进时才压住 Prime 的陈旧页面／收框相位，避免进岛回包重新显示静止的覆盖层。
 	# OPTION 主动打开的设置／帮助仍由 Prime 推进，必须保留画面与命中区（与 `_process` 同一判据）。
@@ -567,7 +556,6 @@ func _play_title_music() -> void:
 
 
 func _apply_effects(effects: Array) -> void:
-	_audio.apply_settings(self, _runtime.settings)
 	for effect_value: Variant in effects:
 		if not effect_value is Dictionary:
 			continue
@@ -596,6 +584,11 @@ func _apply_effects(effects: Array) -> void:
 				_audio.play_music(self, int(effect.resource_id), int(effect.resource_id) == TITLE_MUSIC)
 			"title-music":
 				_play_title_music()
+			"scene-change":
+				if effect.from == PrimeTitleRuntime.TITLE and _field == null:
+					_capture_title()
+				elif effect.to == PrimeTitleRuntime.TITLE:
+					_title.release_capture()
 			"audio-stop-all":
 				_audio.stop_all(self, bool(effect.get("release", false)))
 			"settings-save":
@@ -642,7 +635,7 @@ func _apply_setting_effect(effect: Dictionary, settings: Dictionary) -> void:
 
 ## 一行设置改值当场产生的效果（`Menu_Setup_mKeyPressed`）：音量当场作用到总线、非 0 时
 ## 再试听 123 号音效，振动按档位振一次。速度只存（原生只在该画布是 `CANVAS_GAME` 时才
-## `EFC_thrSPEED`）、声音模式与画面只改字节，原生都没有即时调用，所以这里也不产生效果。
+## `EFC_thrSPEED`）。声音模式变更时更新播放策略，不触发试听。
 ## **全工程唯一的一张「哪一行 → 什么效果」映射表**：Prime 设置页（`prime/settings_runtime.gd`
 ## 只发 `setting-changed`）与战斗内系统菜单（`apply_setting_change`）都落到这里，不要在别处再写一份。
 ## 野外菜单的环境设定直接开 Prime 设置页（`shared_page_requested`），改值走同一条 `setting-changed`，
@@ -653,6 +646,8 @@ func _setting_effects(settings: Dictionary, setting_key: String, previous_value:
 		effects.append({"kind": "audio-volume"})
 		if int(settings.volume) > 0:
 			effects.append({"kind": "audio-request", "resource_id": VOLUME_PREVIEW_RESOURCE_ID})
+	elif setting_key == "sound_mode":
+		effects.append({"kind": "audio-volume"})
 	elif setting_key == "vibration" and int(settings.vibration) != previous_value:
 		var duration_ms := int(SETTING_VIBRATION_MS[int(settings.vibration)])
 		if duration_ms > 0:
@@ -684,8 +679,7 @@ func _battle_finished(_outcome: Dictionary) -> void:
 ## 两边共用 `_setting_effects` 与 `_apply_setting_effect`。写盘不在这里
 ## （原生 `Param_setupSAVE()` 只在 CLR 调）。
 func apply_setting_change(settings: Dictionary, setting_key: String, previous_value: int) -> void:
-	# 启动层每帧都会按自己那份 `_runtime.settings` 重放音量，所以改值同时把它同步过来，
-	# 否则离开战斗后（回标题或回地图）会被旧值改回去。
+	# 战斗结束回到地图时仍使用这份设置。
 	_runtime.set_settings(settings)
 	for effect: Dictionary in _setting_effects(settings, setting_key, previous_value):
 		_apply_setting_effect(effect, settings)
@@ -1635,6 +1629,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		_field = null
 		BigScenes.enter_menu()
 		return false
+	_title.release_capture()
 	_field_slot = slot
 	_evolution_blocked = false
 	queue_redraw()
@@ -2230,6 +2225,7 @@ func _open_field_page(page: int) -> void:
 	_runtime.modal_state = 0
 	if page == PrimeTitleRuntime.SETTINGS:
 		_runtime.set_settings(_field.menu_view._settings)
+		_audio.apply_settings(self, _runtime.settings)
 		_runtime.settings_selected = 0
 		# 游戏内 OPTION 的环境设定：`EFC_mainTouchSTYLE` 对 `MENU_STATE_OPTION` 的层 4 返回 35，
 		# 底部只有半透明摇杆 + OK/CLR（没有窗口内图标）。

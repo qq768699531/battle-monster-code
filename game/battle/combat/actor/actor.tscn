@@ -11,10 +11,12 @@ anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Pose" parent="." unique_id=780109456 instance=ExtResource("pose")]
+[node name="Horizontal" type="Node2D" parent="."]
+
+[node name="Pose" parent="Horizontal" unique_id=780109456 instance=ExtResource("pose")]
 anchors_preset = 0
 
-[node name="Statuses" type="Node2D" parent="." unique_id=2009106320]
+[node name="Statuses" type="Node2D" parent="Horizontal" unique_id=2009106320]
 position = Vector2(0, 20)
 
 [node name="TargetHit" type="Button" parent="." unique_id=1270712162]

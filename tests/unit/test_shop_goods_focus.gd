@@ -45,6 +45,32 @@ func test_shop_page_opens_on_the_type_tabs() -> void:
 	page.free()
 
 
+func test_shop_grid_owns_selection_through_refresh_and_cancel() -> void:
+	var page: Control = await _opened()
+	var grid: Control = page._typed_grid
+	page._story.progress.parameter.moneyBalance = 999999
+	page.handle_key("ArrowDown")
+	grid.cell(1).pressed.emit()
+	assert_eq(page.selected_id(), 2002)
+	assert_false(page._input_blocked(), "第一次点击只选中")
+	for redraw: int in range(3):
+		page._refresh()
+	assert_eq([grid.cursor(), grid.first_index(), page.selected_id()], [1, 0, 2002])
+	grid.cell(1).pressed.emit()
+	assert_true(page._input_blocked(), "再次点击打开数量窗")
+	grid.cell(0).pressed.emit()
+	assert_eq(page.selected_id(), 2002, "数量窗阻断底层点击")
+	await wait_seconds(0.3)
+	page.handle_key("Escape")
+	await wait_seconds(0.3)
+	assert_false(page._input_blocked())
+	assert_eq(page.selected_id(), 2002)
+	page.handle_key("Escape")
+	page.handle_key("ArrowRight")
+	assert_eq([grid.category, grid.cursor(), page.selected_id()], [1, 0, 4000])
+	page.free()
+
+
 func test_shop_frame_keeps_count_and_money() -> void:
 	var page: Control = await _opened()
 	var frame: Control = page._list_frame

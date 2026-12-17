@@ -12,12 +12,27 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 class TitleWindow extends Control:
 	var title := ""
+	var requests: int = 0
 
 	func set_title(value: String) -> void:
 		title = value
 
 	func open_window() -> void:
-		pass
+		requests += 1
+
+	func close_window() -> void:
+		requests += 1
+
+
+func _assert_refresh_only(menu: Control, target: Control) -> void:
+	var original: Control = target.window
+	var probe: TitleWindow = TitleWindow.new()
+	target.window = probe
+	for pass_index: int in range(3):
+		menu._render_content()
+	target.window = original
+	assert_eq(probe.requests, 0, "刷新不请求开关窗口")
+	probe.free()
 
 
 func test_open_refreshes_title() -> void:
@@ -54,10 +69,8 @@ func test_item_target_opens_as_single_window() -> void:
 	assert_eq(window_party.get_script(), PartyScript, "正文复用 party.gd，不另写一套")
 	assert_ne(window_party, menu_party, "窗口自带独立实例")
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.party_navigation_open = true
-	menu.selected_party_member_index = 0
-	menu.item_target_open = true
-	menu._render_content()
+	menu.begin_item_target({"id": 1031})
+	_assert_refresh_only(menu, window)
 	assert_true(window.visible, "进入二级选择时开窗")
 	await wait_seconds(0.3)
 	assert_eq(win.phase, 4, "开窗动画到稳态相位")
@@ -73,8 +86,8 @@ func test_item_target_opens_as_single_window() -> void:
 		assert_true(slots.cell(index).visible, "第 %d 个精灵格位显示" % index)
 	assert_true(window_party.get_node("Monster/Skills").visible, "被动技能栏显示")
 	assert_false(window_party.get_node("Monster/Equipment").visible, "装备栏不同时显示")
-	menu.item_target_open = false
-	menu._render_content()
+	menu.cancel_item_target()
+	_assert_refresh_only(menu, window)
 	await wait_seconds(0.3)
 	assert_false(window.visible, "关窗动画结束后隐藏")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")
@@ -121,7 +134,6 @@ func test_item_use_stays_open_until_clear() -> void:
 			"ability_inputs": [14, 13, 12, 11, 17, 16],
 			"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.selected_item_index = 0
 	assert_true(menu.use_selected_item(), "进二级选择窗")
 	var target: Control = menu._pages.item_target
 	target.window.advance_transition(0.075)
@@ -151,7 +163,7 @@ func test_item_use_stays_open_until_clear() -> void:
 	assert_true(menu.confirm_item_target(), "第一次 OK 使用成功")
 	assert_true(menu.item_target_open, "OK 使用后不关窗")
 	assert_eq(int(menu.story_runtime.progress.inventory.get("1001", 0)), 1, "第一次扣掉一个")
-	menu._select_party_slot(1)
+	party.grid.cell(1).pressed.emit()
 	assert_true(menu.confirm_item_target(), "换一只精灵继续 OK 使用")
 	assert_true(menu.item_target_open, "连续使用后仍停在二级窗")
 	assert_eq(int(menu.story_runtime.progress.inventory.get("1001", 0)), 0, "第二次扣掉最后一个")
@@ -160,7 +172,7 @@ func test_item_use_stays_open_until_clear() -> void:
 	assert_true(menu.item_target_open, "用完仍不自动退出，等 CLR")
 	assert_eq(int(menu.story_runtime.progress.inventory.get("1017", 0)), 1, "不会换成别的道具继续用")
 	# 与 PARTY 页一致：补齐的空格也能点击选中，只是 OK 什么都不做。
-	menu._select_party_slot(5)
+	party.grid.cell(5).pressed.emit()
 	assert_eq(menu.selected_party_member_index, 5, "空位可以选中")
 	assert_false(menu.confirm_item_target(), "空位按 OK 不生效")
 	assert_true(menu.item_target_open, "空位按 OK 不关窗")
@@ -173,7 +185,6 @@ func test_item_use_stays_open_until_clear() -> void:
 	assert_false(menu.get_node("item_target").visible, "CLR 后关窗")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")
 	menu.selected_tab = MenuModel.Tab.PARTY
-	menu.selected_party_member_index = 0
 	menu.open_party_detail()
 	var detail: Control = menu._pages.party_detail
 	detail.window.advance_transition(0.075)

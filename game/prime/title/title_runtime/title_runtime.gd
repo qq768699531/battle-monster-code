@@ -116,6 +116,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.window_state = WindowPhase.BAR_FADED
 			context.modal_state = 0
 			context._clear_input()
+			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": C.SETTINGS})
 		elif selected == 0:
 			context._reset_page_state()
 			context.scene = C.SAVE_SELECT

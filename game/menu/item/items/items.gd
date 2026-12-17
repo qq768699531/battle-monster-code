@@ -1,56 +1,52 @@
 extends Control
 
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
-const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
 const TypedItemGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
-const TypedItemGridScene = preload("res://engine/ui/typed_item_grid/typed_item_grid.tscn")
 
 var host: Control
-var _first_index := 0
 @onready var actions: Control = $ActionAnchor/Actions
+@onready var count: Control = $Summary/Values/Count
+@onready var money: CurrencyAmount = $Summary/Values/Money
 ## 页签与格子导航（进入/离页、两档焦点、格子四向移动）由通用组件统一实现。
-var _navigation: Control
+@onready var grid: TypedItemGrid = $Grid
 
 
 func _ready() -> void:
 	host = get_parent()
-	_navigation = $Grid
-	_navigation.set_categories(ItemInventoryRules.BAG_COUNT)
-	_navigation.bind_tabs($Categories.get_children())
+	grid.navigation = false
+	grid.zone = 0
+	grid.set_categories(ItemInventoryRules.BAG_COUNT)
+	grid.bind_tabs($Categories.get_children())
 	for category in range(ItemInventoryRules.BAG_COUNT):
 		var button: Button = $Categories.get_child(category)
 		button.pressed.connect(_select_category.bind(category))
-	_navigation.focused.connect(_on_item_focused)
-	_navigation.activated.connect(_on_item_activated)
-	_navigation.changed.connect(_on_navigation_changed)
-	_navigation.submitted.connect(func() -> void: host.open_selected_item_actions())
-	_navigation.fallback = _on_navigation_fallback
+	grid.focused.connect(_on_item_focused)
+	grid.activated.connect(_on_item_activated)
+	grid.changed.connect(_on_navigation_changed)
+	grid.submitted.connect(func() -> void: host.open_selected_item_actions())
+	grid.fallback = _on_navigation_fallback
 
 
 ## 点页签：与格阵同一套状态（换档 + 焦点回到类型行），页面只负责重画。
 func _select_category(index: int) -> void:
-	_navigation.press_tab(index)
+	grid.press_tab(index)
 
 
-func _on_item_focused(index: int) -> void:
+func _on_item_focused(_index: int) -> void:
 	if host.item_discard_open or host.item_target_open:
 		return
-	if index != host.selected_item_index:
-		host.item_actions_open = false
-	host.selected_item_index = index
-	host.item_focus = 1
-	host.item_navigation_open = true
+	host.item_actions_open = false
+	grid.zone = 1
+	grid.navigation = true
 	host.notice = ""
 	host._render_content()
 
 
-func _on_item_activated(index: int) -> void:
+func _on_item_activated(_index: int) -> void:
 	if host.item_discard_open or host.item_target_open:
 		return
-	host.selected_item_index = index
-	host.item_focus = 1
 	host.open_selected_item_actions()
 
 
@@ -67,22 +63,17 @@ func _describe_item(entry: Variant, index: int) -> Dictionary:
 		"icon": icon,
 		"grade": grade,
 		"quantity": int(row.get("quantity", 0)),
-		"marked": index == host.selected_item_index and host.item_navigation_open,
+		"marked": index == grid.cursor() and grid.navigation,
 	}
 
 
-func _scroll(direction: int) -> void:
-	if host.item_actions_open or host.item_discard_open:
-		return
-	host.item_navigation_open = true
-	host.item_focus = 1
-	host.selected_item_index = posmod(host.selected_item_index + direction,
-		host.item_capacity())
-	host._render_content()
+func configure_bag() -> void:
+	grid.set_rows(host._item_visible_rows())
+	grid.set_capacity(host.item_capacity())
 
 
 ## 分级按键：子页（丢弃/动作/转移目标）先吃掉，剩下全部交给通用栏位组件。
-## 页面不再写方向键/Enter/Esc 的分支；状态变化由组件的 `changed` 回填宿主字段并重画。
+## 页签、焦点归 TypedItemGrid，光标与可见起点归 SlotGrid。
 func handle_key(key: String) -> bool:
 	if host.item_discard_open:
 		return host._pages.item_discard.handle_key(key)
@@ -90,71 +81,33 @@ func handle_key(key: String) -> bool:
 		return actions.handle_key(key)
 	if host.item_target_open:
 		return host._pages.item_target.handle_key(key)
-	# 宿主字段是可恢复/重画口径；每次按键前导入，避免其他页面动作改写宿主后组件仍留旧状态。
-	_sync_navigation()
-	return _navigation.handle_key(key)
+	return grid.handle_key(key)
 
 
-## 宿主字段供重画、切页和弹窗恢复使用；组件在导航期间负责移动，变化后再回填宿主。
-func _sync_navigation() -> void:
-	_navigation.navigation = host.item_navigation_open
-	_navigation.zone = host.item_focus
-	_navigation.set_cursor(host.selected_item_index)
-	_navigation.category = host.selected_bag_category
-
-
-## 组件的状态变了：回填宿主字段并重画（菜单的渲染入口在宿主上）。
 func _on_navigation_changed() -> void:
-	host.item_navigation_open = _navigation.navigation
-	host.item_focus = _navigation.zone
-	host.selected_item_index = _navigation.cursor()
-	host.selected_bag_category = _navigation.category
+	configure_bag()
 	host.notice = ""
 	host._render_content()
 
 
 ## 页面层：还没进导航时按 ↑ 由页面吃掉（原生在这里返回 true 但不做事）。
 func _on_navigation_fallback(key: String) -> bool:
-	return key == "ArrowUp" and not host.item_navigation_open
+	return key == "ArrowUp" and not grid.navigation
 
 
 func _render_items() -> void:
-	_sync_navigation()
 	var rows: Array = ItemInventoryRules.rows_for_bag(host.story_runtime.progress,
 		host.gameplay_catalog, host.selected_bag_category)
 	var capacity: int = host.item_capacity()
-	host.selected_item_index = clampi(host.selected_item_index, 0, capacity - 1)
-	var visible_rows: int = host._item_visible_rows()
-	var selected_row := floori(float(host.selected_item_index) / 6.0)
-	var first_row := clampi(floori(float(host.item_scroll_start) / 6.0),
-		0, capacity / 6 - visible_rows)
-	if selected_row < first_row:
-		first_row = selected_row
-	elif selected_row >= first_row + visible_rows:
-		first_row = selected_row - visible_rows + 1
-	_first_index = first_row * 6
-	host.item_scroll_start = _first_index
+	var visible_rows: int = grid.rows
 	$GridFrameOne.visible = visible_rows == 1
 	$GridMaskOne.visible = visible_rows == 1
 	$GridFrameTwo.visible = visible_rows == 2
 	$GridMaskTwo.visible = visible_rows == 2
-	$CountOne.visible = visible_rows == 1
-	$CountTwo.visible = visible_rows == 2
-	$MoneyOne.visible = visible_rows == 1
-	$MoneyTwo.visible = visible_rows == 2
-	var money: CurrencyAmount
-	if visible_rows == 1:
-		money = $MoneyOne as CurrencyAmount
-	else:
-		money = $MoneyTwo as CurrencyAmount
+	$Summary/SecondRow.visible = visible_rows == 2
 	var balance: Variant = host.story_runtime.progress.get("parameter", {}).get("moneyBalance")
 	money.present_balance(balance)
 
-	var count: Control
-	if visible_rows == 1:
-		count = $CountOne
-	else:
-		count = $CountTwo
 	if count.configure(host._assets):
 		count.present("%d/%d" % [rows.size(), capacity])
 	else:
@@ -163,14 +116,12 @@ func _render_items() -> void:
 	$Grid.present_tabs(host._item_frames,
 		not (host.item_actions_open or host.item_discard_open))
 	$Grid.cell_frames = host._party_frames
-	$Grid.set_rows(visible_rows)
-	$Grid.focus_enabled = host.item_navigation_open and host.item_focus == 1
-	$Grid.bind(rows, capacity, _describe_item)
-	$Grid.set_cursor(host.selected_item_index)
+	grid.focus_enabled = grid.navigation and grid.zone == 1
+	grid.present_entries(rows, _describe_item)
 	_present_details(rows, visible_rows == 1)
 	actions.present()
 	if host.item_actions_open:
-		var cell: Control = $Grid.cell(host.selected_item_index - _first_index)
+		var cell: Control = grid.cell(grid.cursor() - grid.first_index())
 		$ActionAnchor.global_position = Vector2(
 			minf(cell.get_global_rect().end.x,
 				get_viewport_rect().end.x - actions.position.x - actions.size.x),
@@ -187,7 +138,7 @@ func _present_details(rows: Array, book: bool) -> void:
 	$BookDetailFrame/Cost.visible = book
 	$BookDetailFrame/Cost.present(0)
 	$BookDetailFrame/Unknown.hide()
-	if not host.item_navigation_open or host.item_focus == 0 or \
+	if not grid.navigation or grid.zone == 0 or \
 			host.selected_item_index >= rows.size() or host.item_target_open:
 		return
 	var selected: Dictionary = rows[host.selected_item_index]

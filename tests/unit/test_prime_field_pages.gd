@@ -77,15 +77,41 @@ class FieldHost extends Node2D:
 
 class MusicRequests extends Node:
 	var requests: Array[int] = []
+	var settings_applied: int = 0
 	var music_id := -1
 
 	func apply_settings(_owner: Node, _settings: Dictionary) -> bool:
+		settings_applied += 1
 		return true
 
 	func play_music(_owner: Node, resource_id: int, _preview: bool = false) -> bool:
 		requests.append(resource_id)
 		music_id = resource_id
 		return true
+
+
+func test_title_capture_belongs_to_scene_transition() -> void:
+	var entry: Node2D = _entry()
+	entry._field = null
+	entry._load_resources()
+	entry._runtime.scene = Prime.TITLE
+	entry._runtime.menu_open = true
+	entry._runtime.title_runtime.skip_menu_entrance()
+	entry._runtime.selected = 1
+	entry._present_state(entry._runtime._paint(0.0))
+	entry._runtime.title_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
+	var paint: Dictionary = entry._runtime._paint(0.0)
+	entry._render(paint)
+	assert_null(entry._title._capture_viewport, "只画设置页不截图")
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	var capture: SubViewport = entry._title._capture_viewport
+	assert_not_null(capture)
+	entry._present_state(paint)
+	entry._runtime._return_to_title(1)
+	entry._render(entry._runtime._paint(0.0))
+	assert_eq(entry._title._capture_viewport, capture, "刷新不替换或释放截图")
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	assert_null(entry._title._capture_viewport)
 
 
 func test_title_music_follows_transitions_not_rendering() -> void:
@@ -101,6 +127,12 @@ func test_title_music_follows_transitions_not_rendering() -> void:
 	entry._render(paint)
 	entry._render(paint)
 	assert_eq(audio.requests, [], "渲染不能请求音乐")
+	entry._apply_effects([])
+	entry._apply_effects([])
+	assert_eq(audio.settings_applied, 0, "空帧不重放设置")
+	entry._runtime.settings.sound_mode = 1
+	entry._apply_effects([{"kind": "setting-changed", "setting_key": "sound_mode", "previous_value": 0}])
+	assert_eq(audio.settings_applied, 1, "声音模式由设置事件生效")
 	entry._title.title_entrance_finished.connect(entry._play_title_music)
 	entry._title._on_animation_finished(&"title")
 	entry._title._on_animation_finished(&"title")

@@ -52,7 +52,7 @@ func bind_retreat(targets: Dictionary, actor: int) -> void:
 		if not targets.has(index):
 			continue
 		var target: Control = targets[index]
-		clip.track_set_path(track, NodePath("%s:position" % get_path_to(target)))
+		clip.track_set_path(track, NodePath("%s:motion_offset" % get_path_to(target)))
 		var distance := 5.0
 		if index == actor:
 			distance = 1.0

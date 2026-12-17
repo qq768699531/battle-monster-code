@@ -20,7 +20,7 @@ extends Control
 ## 最近的有地图格（原生是 ±1，空格也能停留，但空格上没有节点可画、镜头跟过去就是空白，
 ## 见 `_next_focus_cell`）；
 ## 镜头位移由 Scene 的 `CameraMove` 轨道驱动归一化进度，本节点按起终点计算位置，
-## 每帧取整成 `_camera` 做像素精确绘制。
+## 标记与标签共用地图层，绘制读取该层取整后的偏移。
 
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const CELL := Vector2i(68, 58)
@@ -92,7 +92,6 @@ var _focus_cell := Vector2i.ZERO
 ## 焦点格 → 该格地图号（本层）。同格可能有多条记录，取该层表里第一个；空格不在表里。
 var _cells: Dictionary = {}
 var _interior := false
-var _camera := Vector2i.ZERO
 var _columns := 1
 var _rows := 1
 var _enabled: Dictionary = {}
@@ -107,7 +106,8 @@ var _label_scene: PackedScene
 	set(value):
 		camera_progress = value
 		if is_node_ready():
-			_camera_rig.position = _camera_from.lerp(_camera_to, value)
+			_map_layer.position = -_camera_from.lerp(_camera_to, value).round()
+			queue_redraw()
 ## 场景相位轨在两组循环的最小公倍数处回到起点。
 @export var phase_progress := 0.0:
 	set(value):
@@ -120,10 +120,9 @@ var _label_scene: PackedScene
 var _marks: Dictionary = {}
 var _mark_sheet: Texture2D
 
-@onready var _marker: Node2D = $Marker
-@onready var _marker_player: AnimationPlayer = $Marker/AnimationPlayer
-## 镜头节点与动画播放器住在 `world_map.tscn` 的 `Body/Viewport` 下（与画布同级）。
-@onready var _camera_rig: Node2D = $"../CameraRig"
+@onready var _map_layer: Node2D = $MapLayer
+@onready var _marker: Node2D = $MapLayer/Marker
+@onready var _marker_player: AnimationPlayer = $MapLayer/Marker/AnimationPlayer
 @onready var _camera_player: AnimationPlayer = $"../CameraMove"
 ## 右上角总览画在这个兄弟节点的 `ImageTexture` 上（见文件头：原生在名称之后才画点阵）。
 @onready var _overview: TextureRect = $"../Overview"
@@ -181,9 +180,12 @@ func present(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, p
 		_focus_cell = _cell(_anchor)
 	else:
 		_focus_cell = _cell(_first_layer_id())
-	_camera = centered_camera_cell(_focus_cell)
-	_place_camera()
+	_camera_player.stop()
+	_camera_from = Vector2(centered_camera_cell(_focus_cell))
+	_camera_to = _camera_from
+	camera_progress = 0.0
 	_build_labels(catalog)
+	_sync_marker()
 	_sync_display()
 	return true
 
@@ -226,28 +228,9 @@ func recenter() -> void:
 	_start_camera_move()
 
 
-## 镜头轨道和相位轨各自拥有播放器，互不影响。
-func _process(_delta: float) -> void:
-	if _data == null:
-		return
-	if _sync_camera():
-		_sync_labels()
-		_sync_marker()
-		queue_redraw()
-
-
 ## 镜头当前左上角（原生 `MapData.reserved_0x152[22]`／`[24]`）。
 func camera() -> Vector2i:
-	return _camera
-
-
-## 把 Scene 动画驱动的 `CameraRig` 位置取整成像素精确的镜头左上角，返回是否发生位移。
-func _sync_camera() -> bool:
-	if _data == null:
-		return false
-	var before := _camera
-	_camera = Vector2i(_camera_rig.position.round())
-	return _camera != before
+	return -Vector2i(_map_layer.position)
 
 
 ## 从镜头当前位置走向焦点格：共享轨道只播放折半进度，画布按当前端点插值。
@@ -255,18 +238,12 @@ func _sync_camera() -> bool:
 func _start_camera_move() -> void:
 	if _data == null:
 		return
-	var from := _camera_rig.position
+	var from: Vector2 = _camera_from.lerp(_camera_to, camera_progress)
 	_camera_player.stop()
 	_camera_from = from
 	_camera_to = Vector2(_clamp_camera(centered_camera_cell(_focus_cell)))
 	camera_progress = 0.0
 	_camera_player.play(CAMERA_CLIP)
-
-
-## 开图／重开时镜头直接落位（原生 `Map_worldINIT` 的 `a2 = 1` 分支当场算居中值，不播动画）。
-func _place_camera() -> void:
-	_camera_player.stop()
-	_camera_rig.position = Vector2(_camera)
 
 
 ## 某张地图所在格的居中镜头（测试与 `world_map.gd` 用；地图号无效时返回 `Vector2i.ZERO`）。
@@ -325,9 +302,13 @@ func _clamp_focus_cell(cell: Vector2i) -> Vector2i:
 func node_center(map_id: int) -> Vector2:
 	if _data == null or _data.node(map_id).is_empty():
 		return Vector2.ZERO
+	return _map_center(map_id) + _map_layer.position
+
+
+func _map_center(map_id: int) -> Vector2:
 	return Vector2(
-		NODE_OFFSET.x + CELL.x * (int(_data.column(map_id)) % 100) - _camera.x,
-		NODE_OFFSET.y + CELL.y * int(_data.row(map_id)) - _camera.y)
+		NODE_OFFSET.x + CELL.x * (int(_data.column(map_id)) % 100),
+		NODE_OFFSET.y + CELL.y * int(_data.row(map_id)))
 
 
 ## 记录的行列口径：`Map_worldGET` 把记录读进 64 字节结构，列在 `+38`（`v4[19]`）、
@@ -370,8 +351,6 @@ func _clamp_camera(camera: Vector2i) -> Vector2i:
 
 
 func _sync_display() -> void:
-	_sync_labels()
-	_sync_marker()
 	_refresh_overview()
 	queue_redraw()
 
@@ -388,7 +367,7 @@ func _sync_marker() -> void:
 	for map_id: int in _layer:
 		if _data.column(map_id) == _data.column(_map_id) and _data.row(map_id) == _data.row(_map_id):
 			_marker.visible = true
-			_marker.position = node_center(map_id)
+			_marker.position = _map_center(map_id)
 			return
 	_marker.visible = false
 
@@ -405,14 +384,9 @@ func _build_labels(catalog: Object) -> void:
 		label.horizontal_alignment = 1
 		label.outline = Color.BLACK
 		label.size = Vector2(LABEL_WIDTH, 10)
-		add_child(label)
+		label.position = _map_center(map_id) + Vector2(-LABEL_WIDTH / 2.0, LABEL_OFFSET_Y)
+		_map_layer.add_child(label)
 		_labels.append(label)
-
-
-func _sync_labels() -> void:
-	for index in range(_labels.size()):
-		var center := node_center(_layer[index])
-		_labels[index].position = Vector2(center.x - LABEL_WIDTH / 2.0, center.y + LABEL_OFFSET_Y)
 
 
 func _draw() -> void:

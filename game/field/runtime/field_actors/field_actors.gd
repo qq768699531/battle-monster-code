@@ -718,7 +718,7 @@ func _sync_actor_view(view: Dictionary, actor: Dictionary, bindings: Array) -> v
 		if art.is_empty():
 			_limit("NPC %d has no confirmed artwork binding." % id)
 	_sync_emotion(view)
-	_sync_actor_position(view, actor)
+	update_position(actor)
 
 
 func _on_body_animation_finished(actor_id: int) -> void:
@@ -780,10 +780,6 @@ func refresh_emotions() -> void:
 	_refresh_facing()
 	for view: Dictionary in _actors.values():
 		_sync_emotion(view)
-
-
-func update_position(actor: Dictionary) -> void:
-	_update_position(actor)
 
 
 func nearby_actor_ids(actor_id: int) -> Variant:
@@ -879,7 +875,8 @@ func set_actor_visible(actor_id: int, visible: bool) -> bool:
 	return true
 
 
-func _update_position(actor: Dictionary) -> void:
+## 移动期间位置只由 FieldActor 提交；视图重绘不能用剧情快照撤销尚在运行的移动。
+func update_position(actor: Dictionary) -> void:
 	var view: Dictionary = _actors.get(int(actor["id"]), {})
 	if view.is_empty():
 		return
@@ -890,16 +887,6 @@ func _update_position(actor: Dictionary) -> void:
 	if group.position.y != foot.y:
 		_feet_dirty = true
 	group.motion_position = foot
-
-
-func _sync_actor_position(view: Dictionary, actor: Dictionary) -> void:
-	var group: FieldActor = view["group"]
-	var foot := _actor_foot(actor)
-	if group.has_active_motion():
-		if group.committed_position().is_equal_approx(foot):
-			return
-		group.cancel_motion(group.active_motion_id(), false)
-	_update_position(actor)
 
 
 func _actor_foot(actor: Dictionary) -> Vector2:

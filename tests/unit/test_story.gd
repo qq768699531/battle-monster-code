@@ -3441,7 +3441,16 @@ func test_scripted_reposition_does_not_commit_cancelled_motion() -> void:
 	var group: FieldActor = actors._actor_view(2)["group"]
 	group.position += Vector2(2, 0)
 	assert_true(story._instructions._op_place_actor([2, 2005, 0, 0, 0]))
-	field._cancel_field_motion(int(effect.id), false)
+	var moving_position: Vector2 = group.position
+	for redraw: int in range(3):
+		actors.sync([story._actor(2)], [{"record_index": 2, "field_sprite_id": 6}])
+	assert_eq(group.active_motion_id(), int(effect.id), "刷新不能偷跑取消事件")
+	assert_eq(group.position, moving_position)
+	for request: Dictionary in story.take_effects():
+		if request.kind == "move-cancel":
+			field._cancel_field_motion(int(request.motion_id), false)
+	actors.update_position(story._actor(2))
+	assert_eq(group.position, Vector2(328, 88))
 	assert_true(field._motions.is_empty())
 	assert_eq(float(story._actor(2).x), 20.0, "摆位不能被旧移动的最终坐标覆盖")
 	actors.clear()

@@ -68,17 +68,17 @@ var shop_mode_code := 0
 ## 的组表下标一一对应；左右键按 `(游标 + 1) % 组数` 循环。
 ## 页签与格子的键路由（页签号、方向键、焦点/激活转发）统一交给通用组件，
 ## 本页只管「换档后重取哪一组货架」与页签的贴图。
-var _typed_grid: Control
+@onready var _typed_grid: Control = %Grid
 var quantity := 1
 ## 当前页的「物品栏上限」：卖页取角色 `progress.itemCapacity[袋号]`（原生 `Item_bagList` 的
 ## `slot_capacity`），买页仍是列表格数。计数与滚动条都按这个上限画，不再写死 18。
-var capacity := 0
+var capacity: int:
+	get:
+		return _typed_grid.slot_grid.capacity
 
 var _records: Array[ItemDefinition] = []
 var _shops: ShopTable
 var _groups: Array[int] = []
-var _first := 0
-var _click_armed := false
 @onready var _list_frame: Control = $Body/ListFrame
 @onready var _detail: Control = $Body/Detail
 @onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
@@ -87,15 +87,11 @@ var _click_armed := false
 func _ready() -> void:
 	# `Body` 的挂载由 `field_window._ready` 统一做；子页别再提前 `set_content($Body)`，
 	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
-	# 原版买／卖页的装备／道具页签是 3 行 18 格（`Field_Item_DrawList:274-289` 的页签行数表）；
-	# 技能书页签 3 才是 2 行。先把可见行数改掉，再连格子信号。
-	visible_rows = 3
-	cells = COLUMNS * visible_rows
 	super()
 	# 信号在构造时接一次：`present()` 每次打开都会调用，把 connect 放那里就会重复连接。
-	_typed_grid = %Grid
-	_typed_grid.focused.connect(_on_grid_focused)
-	_typed_grid.activated.connect(_on_grid_activated)
+	_typed_grid.slot_grid.input_blocked = _input_blocked
+	_typed_grid.focused.connect(_on_grid_changed.unbind(1))
+	_typed_grid.activated.connect(_open_select.unbind(1))
 	_typed_grid.changed.connect(_on_grid_changed)
 	_typed_grid.category_changed.connect(_on_category_changed)
 	_typed_grid.submitted.connect(_open_select)
@@ -120,8 +116,6 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 		shop_mode_code = 0
 	else:
 		shop_mode_code = 1
-	cursor = 0
-	_first = 0
 	quantity = 1
 	notice_id = -1
 	_closing = false
@@ -165,9 +159,11 @@ func _on_grid_fallback(key: String) -> bool:
 	return false
 
 
-## 组件改变了光标/焦点：重画（`SlotGrid` 自己不发移动信号）。
+func _input_blocked() -> bool:
+	return _closing or window.is_transitioning() or $Select.visible
+
+
 func _on_grid_changed() -> void:
-	cursor = _typed_grid.cursor()
 	notice_id = -1
 	_refresh()
 
@@ -244,6 +240,7 @@ func _title_id() -> int:
 
 
 func _record() -> ItemDefinition:
+	var cursor: int = _typed_grid.cursor()
 	if cursor >= 0 and cursor < _records.size():
 		return _records[cursor]
 	return null
@@ -255,15 +252,18 @@ func _rebuild() -> void:
 	quantity = 1
 	_records.clear()
 	var map_id := _map_id()
+	var limit: int
 	if mode == BUY:
 		_load_shelf(map_id)
-		capacity = cells
+		limit = _typed_grid.columns * _typed_grid.rows
 	else:
 		_load_bag()
-		capacity = _bag_capacity(group_code())
+		limit = _bag_capacity(group_code())
 		# 买页保持原生 `Item_stdSet` 的货架顺序；卖页按 id 排（同一袋里 `Item_bagList` 就是这个序）。
 		_records.sort_custom(func(a: ItemDefinition, b: ItemDefinition) -> bool: return a.id < b.id)
-	cursor = clampi(cursor, 0, maxi(0, _records.size() - 1))
+	_typed_grid.set_capacity(limit)
+	if _typed_grid.cursor() >= _records.size():
+		_typed_grid.set_cursor(maxi(0, _records.size() - 1))
 	_refresh()
 
 
@@ -326,6 +326,7 @@ func _load_bag() -> void:
 func _prepare_typed_grid() -> void:
 	_typed_grid.set_categories(_groups.size())
 	_typed_grid.category = 0
+	_typed_grid.set_cursor(0)
 	_typed_grid.navigation = true
 	_typed_grid.zone = 0
 
@@ -342,14 +343,9 @@ func _bag_capacity(bag: int) -> int:
 
 
 func _refresh() -> void:
-	var per_page := COLUMNS * visible_rows
-	_first = int(cursor / per_page) * per_page
-	var grid := %Grid
-	grid.set_rows(visible_rows)
 	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框、也不呼吸。
-	grid.focus_enabled = _typed_grid != null and _typed_grid.navigation and _typed_grid.zone == 1
-	grid.bind(_records, capacity, _describe_record)
-	grid.set_cursor(cursor)
+	_typed_grid.focus_enabled = _typed_grid.navigation and _typed_grid.zone == 1
+	_typed_grid.present_entries(_records, _describe_record)
 	_list_frame.present_money(money())
 	_list_frame.present_count(mini(_records.size(), capacity), capacity)
 	var record := _record()
@@ -405,28 +401,9 @@ func _unit_price(record: ItemDefinition) -> int:
 	return StoryRuntime.shop_sell_price(record, 1)
 
 
-func _on_grid_focused(index: int) -> void:
-	if _closing or window.is_transitioning() or $Select.visible:
-		return
-	_click_armed = index == cursor
-	cursor = index
-	notice_id = -1
-	_refresh()
-
-
-func _on_grid_activated(_index: int) -> void:
-	if _closing or window.is_transitioning() or $Select.visible:
-		return
-	if _click_armed:
-		_open_select()
-
-
-
 ## 换档（组件发 `category_changed`）：`Field_Item_Buy_SetList(游标)` 重取货架，
 ## 并把格子光标与滚动清零（卖页换的是袋表）。
 func _switch_group() -> void:
-	cursor = 0
-	_first = 0
 	quantity = 1
 	notice_id = -1
 	_rebuild()
@@ -435,7 +412,7 @@ func _switch_group() -> void:
 
 ## 点页签：与菜单物品栏一致——换到该档并把焦点放回页签行（组件 `press_tab`）。
 func _select_tab(index: int) -> void:
-	if _closing or window.is_transitioning() or _typed_grid == null:
+	if _input_blocked():
 		return
 	_typed_grid.press_tab(index)
 
@@ -465,15 +442,8 @@ func _tab_frame(sheet: AtlasTexture, code: int, row: int) -> AtlasTexture:
 	return frame
 
 
-func _move(step: int) -> void:
-	if _records.is_empty():
-		return
-	notice_id = -1
-	%Grid.move_step(step)
-
-
 func _open_select() -> void:
-	if _closing or window.is_transitioning() or $Select.visible:
+	if _input_blocked():
 		return
 	var limit := max_quantity()
 	var record := _record()
@@ -500,15 +470,6 @@ func _open_select() -> void:
 func _decided(count: int) -> void:
 	quantity = count
 	trade(count)
-
-
-## 页脚滚动条：`Menu_Item_DrawScroll(x=291, y=56, a3=32*行数-4, 首行, 页数)`。
-## 拇指高度 `3*(1-页数) + 轨道`（最小 3），位置按首行在轨道内分页；引用即显示。
-## 滚动条上/下箭头：原生 `Menu_Item_DrawScroll` 登记 -1／-2；页内就是游标上下移一行。
-func _scroll_row(step: int) -> void:
-	if _closing or window.is_transitioning() or $Select.visible:
-		return
-	_move(step * COLUMNS)
 
 
 func _cancelled() -> void:

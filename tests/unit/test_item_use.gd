@@ -29,14 +29,45 @@ func test_item_actions_open_on_first_and_scrolled_rows() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	for index in [0, 12]:
 		menu.item_actions_open = false
-		menu.selected_item_index = index
+		menu._pages.items.grid.set_cursor(index)
 		menu._render_content()
 		assert_true(menu.open_selected_item_actions(), "选中道具可以打开动作菜单")
 		assert_true(menu.item_actions_open, "动作菜单保持打开")
+
+
+func test_bag_cursor_and_scroll_follow_navigation_not_redraw() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"1001": 1}
+	progress.itemCapacity[0] = 18
+	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
+	add_child_autofree(menu)
+	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
+	menu.select_tab(MenuModel.Tab.ITEMS)
+	var grid: Control = menu._pages.items.grid
+	grid.focus_grid()
+	menu.press("ArrowDown")
+	menu.press("ArrowDown")
+	assert_eq([grid.cursor(), grid.first_index()], [12, 6])
+	progress.inventory.clear()
+	for redraw: int in range(3):
+		menu._render_content()
+	assert_eq([grid.category, grid.cursor(), grid.first_index()], [0, 12, 6],
+		"空背包仍可选择容量内的格子，刷新不改变导航")
+	assert_false(menu.open_selected_item_actions())
+	progress.itemCapacity[0] = 6
+	menu.bind(menu_fixture_story(progress), menu.gameplay_catalog, null)
+	assert_eq([grid.cursor(), grid.first_index()], [5, 0], "重新绑定容量时收回越界光标")
+	grid.press_tab(3)
+	assert_eq([grid.category, grid.cursor(), grid.first_index()], [3, 0, 0])
+	var items: Control = menu._pages.items
+	for layout: Array in [[3, 119], [0, 151], [3, 119]]:
+		grid.press_tab(layout[0])
+		await get_tree().process_frame
+		assert_eq(items.count.global_position - items.global_position, Vector2(23, layout[1]))
+		assert_eq(items.money.global_position - items.global_position, Vector2(211, layout[1]))
 
 
 func test_clicking_another_item_closes_the_actions_menu() -> void:
@@ -48,11 +79,10 @@ func test_clicking_another_item_closes_the_actions_menu() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	menu.open_selected_item_actions()
-	var grid: Control = menu._pages.items._navigation
+	var grid: Control = menu._pages.items.grid
 	grid.cell(1).pressed.emit()
 	assert_eq([menu.selected_item_index, menu.item_actions_open], [1, false],
 		"切换到另一个道具时关闭原动作菜单")
@@ -71,14 +101,13 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	for entry: Array in [[7008, 0], [3001, 2], [4001, 3], [7006, 4], [1001, 0]]:
 		var item_id: int = entry[0]
-		menu.selected_bag_category = entry[1]
+		menu._pages.items.grid.select_category(entry[1])
 		var rows: Array = ItemInventoryRules.rows_for_bag(menu.story_runtime.progress, catalog, entry[1])
-		menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool:
-			return row.id == item_id)
+		menu._pages.items.grid.set_cursor(rows.find_custom(func(row: Dictionary) -> bool:
+			return row.id == item_id))
 		assert_true(menu.selected_item_index >= 0, "待丢弃物品在对应背包中")
 		menu._render_content()
 		if item_id == 7008:
@@ -131,8 +160,7 @@ func test_capacity_item_stops_at_max_and_shows_stack_message() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	var changes: Array = []
 	menu.progress_changed.connect(func(snapshot: Dictionary) -> void: changes.append(snapshot))
@@ -165,8 +193,7 @@ func test_direct_use_ignores_stale_action_selection() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	menu.open_selected_item_actions()
 	var actions: Control = menu._pages.items.actions
@@ -184,11 +211,10 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	var rows: Array = ItemInventoryRules.rows_for_bag(progress, menu.gameplay_catalog, 0)
-	menu.selected_item_index = rows.find_custom(func(row: Dictionary) -> bool: return row.id == 7008)
+	menu._pages.items.grid.set_cursor(rows.find_custom(func(row: Dictionary) -> bool: return row.id == 7008))
 	menu._render_content()
 	menu.open_selected_item_actions()
 	menu.press("ArrowDown")
@@ -378,8 +404,7 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	assert_true(menu.use_selected_item())
 	assert_true(menu.item_target_open, "青色道具应选择精灵")
@@ -450,8 +475,7 @@ func test_talent_book_selects_monster_without_success_message() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	assert_true(menu.use_selected_item())
 	assert_true(menu.item_target_open, "打开精灵选择窗")
@@ -481,14 +505,13 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	assert_true(menu.use_selected_item(), "紫色道具打开现有精灵选择窗")
 	assert_true(menu.item_target_open, "选择前不消耗")
 	assert_true(menu.use_selected_item_on_target(), "选择精灵后升级")
 	assert_true(menu.item_target_open, "使用后保持精灵选择窗")
-	menu.selected_party_member_index = 1
+	menu._pages.item_target._party.grid.move_step(1)
 	assert_true(menu.use_selected_item_on_target(), "可继续选择另一只精灵使用")
 	assert_eq([menu.story_runtime.progress.monsters[0].level, menu.story_runtime.progress.monsters[1].level],
 		[6, 6], "两只精灵分别升级")
@@ -539,15 +562,14 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	menu.open_selected_item_actions()
 	menu.press("Enter")
 	assert_true(menu.item_target_open, "升级卡从道具菜单进入持有精灵选择窗")
 	assert_false(menu.confirm_item_target(), "第一只精灵的技能已到上限")
 	assert_eq(progress, before, "失败时不能修改活进度")
-	menu.selected_party_member_index = 1
+	menu._pages.item_target._party.grid.move_step(1)
 	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
 	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
 		[[1, 9], 1], "技能升到九级并消耗一张卡")
@@ -580,8 +602,7 @@ func test_passive_upgrade_business_rejection_keeps_shared_progress() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	menu.open_selected_item_actions()
 	menu.press("Enter")
@@ -610,9 +631,8 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.selected_bag_category = 3
-	menu.item_navigation_open = true
-	menu.item_focus = 1
+	menu._pages.items.grid.select_category(3)
+	menu._pages.items.grid.focus_grid()
 	menu._render_content()
 	menu.open_selected_item_actions()
 	menu.press("Enter")
@@ -907,7 +927,6 @@ func test_random_books_push_the_obtained_book_message() -> void:
 			RewardGrant.present_effects(result.gain_effects)
 		menu.item_applied.connect(apply_effects)
 		menu.set("_assets", AssetCatalog)
-		menu.selected_item_index = 0
 		stack.last.clear()
 		var previous = MessageStack.active
 		MessageStack.active = stack
@@ -933,7 +952,6 @@ func test_full_book_bag_does_not_push_an_obtained_message() -> void:
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
-	menu.selected_item_index = 0
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	var previous = MessageStack.active
@@ -957,7 +975,6 @@ func test_ability_recovery_pushes_the_native_message() -> void:
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(), null)
-	menu.selected_item_index = 0
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	var previous = MessageStack.active
@@ -978,7 +995,6 @@ func test_expert_seal_requests_mastery_page() -> void:
 	var menu: Control = load("res://game/menu/screen/menu/menu.tscn").instantiate()
 	add_child_autofree(menu)
 	menu.bind(menu_fixture_story(progress), catalog, null)
-	menu.selected_item_index = 0
 	var requested := [0]
 	menu.mastery_change_requested.connect(func() -> void: requested[0] += 1)
 	var used: bool = menu.use_selected_item()

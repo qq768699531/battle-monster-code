@@ -97,30 +97,24 @@ func warning_layout(paint: Dictionary) -> Dictionary:
 	return $Warning.measure(UI.wrap_text(text, $Warning.text_width(width), UI.UI_FONT), width)
 
 
-## 状态推进阶段同步对话框请求；绘制阶段不触发开关窗。
-func sync_dialogs(paint: Dictionary) -> void:
-	var modal_state: int = paint.get("modal_state", 0)
-	$Modal.visible = modal_state != 0 and modal_state != -4
-	if not $Modal.visible:
-		$Modal.dismiss()
-	if $Modal.visible:
-		var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
-		var labels: Array
-		if single:
-			labels = [_text(Msg.Id.CONFIRM_OK)]
+func apply_requests(requests: Dictionary, paint: Dictionary) -> void:
+	if requests.has("modal"):
+		if requests.modal > 0:
+			var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
+			modal.open_message(modal_layout(paint), requests.modal, single, paint.modal_selection)
 		else:
-			labels = [_text(Msg.Id.ANSWER_YES), _text(Msg.Id.ANSWER_NO)]
-		var layout := modal_layout(paint)
-		var selection := 0
-		if not single:
-			selection = int(paint.modal_selection)
-		$Modal.present(layout, modal_state, labels, selection)
-	$Warning.visible = paint.get("warning_kind", 0) != 0
-	if not $Warning.visible:
-		$Warning.dismiss()
-	if $Warning.visible:
-		$Warning.present(warning_layout(paint), int(paint.warning_state), [_text(Msg.Id.CONFIRM_OK)], 0)
-	visible = $Modal.visible or $Warning.visible
+			modal.finish_message(requests.modal)
+	if requests.has("warning"):
+		if requests.warning > 0:
+			warning.open_message(warning_layout(paint), requests.warning, true, 0)
+		else:
+			warning.finish_message(requests.warning)
+	visible = modal.visible or warning.visible
+
+
+func present(paint: Dictionary) -> void:
+	if modal.visible and paint.has("modal_selection"):
+		modal.present_selection(paint.modal_selection)
 
 
 ## 模态框或警告框开着时盖住整页：宿主据此决定命中区与整层可见性。

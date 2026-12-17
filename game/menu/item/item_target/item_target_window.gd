@@ -17,8 +17,6 @@ extends Control
 const Msg = preload("res://engine/ui/msg/msg.gd")
 
 var host: Control
-## 菜单是否已申请打开本窗（关窗动画期间为假，但 `is_active()` 仍算活动）。
-var _opened := false
 @onready var _party: Control = $Body/Party
 @onready var _actions: Control = $Body/Party/ActionAnchor/Actions
 
@@ -34,26 +32,20 @@ func _ready() -> void:
 	window.transition_finished.connect(_transition_finished)
 
 
-## 菜单确认「使用／合成」后调用；重复调用只刷新，不重播开窗动画。
+## 菜单确认「使用／合成」后调用。
 func open_target() -> void:
-	if _opened:
-		return
 	window.set_title(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_TARGET_TITLE))
-	_opened = true
 	show()
 	window.open_window()
 
 
 ## 取消或结算后调用；关窗动画结束时才隐藏并交还菜单窗框。
 func close_target() -> void:
-	if not _opened:
-		return
-	_opened = false
 	window.close_window()
 
 
 func is_active() -> bool:
-	return _opened or window.is_transitioning()
+	return visible
 
 
 func handle_key(key: String) -> bool:
@@ -63,7 +55,7 @@ func handle_key(key: String) -> bool:
 
 
 func refresh() -> void:
-	_party.call("_render_party")
+	_party._render_party()
 
 
 func _transition_finished(opened: bool) -> void:

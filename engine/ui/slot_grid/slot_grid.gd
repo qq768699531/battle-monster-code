@@ -27,6 +27,8 @@ var entries: Array = []
 ## 全局上限（精灵上限、袋容量等），决定总页数与空栏位数量。
 var capacity := 0
 var cursor := 0
+## 弹窗占用输入时，在格子改变光标之前拒绝点击和滚动。
+var input_blocked: Callable
 ## 页面可以暂时关闭高亮（例如网络页还没进入货架导航时不画选中框）。
 ## 它是渲染状态的一部分：赋值即重画，页面先画后改也不会把选中框/呼吸停在上一帧。
 var focus_enabled := true:
@@ -74,16 +76,34 @@ func _build_cells() -> void:
 ## `(entry: Variant, index: int) -> Dictionary`，返回 `icon`／`grade`／`quantity`／
 ## `marked`／`equipped`／`marker_texture`；空栏位由组件自己清空。
 func bind(data: Array, total_capacity: int, describe: Callable) -> void:
+	set_capacity(total_capacity)
+	present_entries(data, describe)
+
+
+func begin_selection(total_capacity: int, index: int) -> void:
+	entries = []
+	capacity = maxi(0, total_capacity)
+	cursor = clampi(index, 0, maxi(0, _navigable() - 1))
+	_first_row = 0
+	_reveal_cursor()
+
+
+func set_capacity(total_capacity: int) -> void:
+	capacity = maxi(0, total_capacity)
+	cursor = clampi(cursor, 0, maxi(0, capacity - 1))
+	_reveal_cursor()
+
+
+func present_entries(data: Array, describe: Callable) -> void:
 	_build_cells()
 	entries = data
-	capacity = maxi(0, total_capacity)
 	_describe = describe
-	cursor = clampi(cursor, 0, maxi(0, capacity - 1))
 	_render()
 
 
 func set_cursor(index: int) -> void:
 	cursor = clampi(index, 0, maxi(0, _navigable() - 1))
+	_reveal_cursor()
 	_render()
 
 
@@ -131,12 +151,13 @@ func _navigable() -> int:
 
 
 func _set_cursor_silent(index: int) -> void:
-	cursor = index
-	_render()
+	set_cursor(index)
 	focused.emit(cursor)
 
 
 func _on_scroll(steps: int) -> void:
+	if input_blocked.is_valid() and input_blocked.call():
+		return
 	move_step(columns * steps)
 
 
@@ -151,8 +172,7 @@ func set_rows(value: int) -> void:
 		cell.queue_free()
 	_cells.clear()
 	_build_cells()
-	cursor = clampi(cursor, 0, maxi(0, _navigable() - 1))
-	_render()
+	set_cursor(cursor)
 
 
 ## 只读：滚动条永远随组件显示，外部没有 show/hide/set_page 入口。
@@ -175,10 +195,7 @@ func _occupied() -> int:
 	return mini(capacity, entries.size())
 
 
-func _render() -> void:
-	if _cells.is_empty():
-		return
-	var count := _occupied()
+func _reveal_cursor() -> void:
 	var count_rows := int(ceili(float(_navigable()) / float(columns)))
 	# 窗口只跟光标走，而且一次滑一行：光标在窗口内时窗口不动；走出去了才滚到刚好含住它。
 	if count_rows <= rows:
@@ -190,6 +207,13 @@ func _render() -> void:
 		elif cursor_row >= _first_row + rows:
 			_first_row = cursor_row - rows + 1
 		_first_row = clampi(_first_row, 0, count_rows - rows)
+
+
+func _render() -> void:
+	if _cells.is_empty():
+		return
+	var count: int = _occupied()
+	var count_rows: int = ceili(float(_navigable()) / float(columns))
 	for slot in _cells.size():
 		var index := visible_index(slot)
 		var entry: Variant = null
@@ -232,12 +256,13 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 
 func _on_cell_pressed(slot: int) -> void:
+	if input_blocked.is_valid() and input_blocked.call():
+		return
 	var index := visible_index(slot)
 	if index >= _navigable():
 		return
 	var already := index == cursor
-	cursor = index
-	_render()
+	set_cursor(index)
 	focused.emit(index)
 	# 鼠标第一次点新格只切光标；再点当前格才交给页面处理“确认”。禁用格只能停光标，不能确认。
 	if already and index < capacity:

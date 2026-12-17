@@ -12,5 +12,7 @@ offset_bottom = 176.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Marker" parent="." unique_id=783864157 instance=ExtResource("marker")]
+[node name="MapLayer" type="Node2D" parent="."]
+
+[node name="Marker" parent="MapLayer" unique_id=783864157 instance=ExtResource("marker")]
 visible = false

@@ -230,9 +230,6 @@ var _shown_map_id := -1
 ## `Map_summonREMOVE/FREE`）：要等下一次 `Map_summonLOAD/CREATE`（opcode 0xB 或地图加载）
 ## 才重建；重建之前一个都不画。
 var _summons_removed := false
-## 上一帧是否把跟随对象放进了绘制队列（`Followers.visible`）。事件执行期间 `_advance_wild()`
-## 整段跳过、不每帧 `_sync_actors()`，所以可见性翻转那一帧要靠这个标志补一次 sync。
-var _followers_visible := true
 ## 事件里是否已经整屏黑过（bm-P2-103）：原生在事件期间照常绘制跟随对象（`Field_Basic_mPaint:11`
 ## 的 `Object_procDRAW` 只按 `active_state > 0` 收集，`Field_procCurr:144` 只跳过演算），换掉它们
 ## 的是黑屏之后的 `Op.LOAD_MAP`／`Op.CLEAR_ACTORS`。所以隐藏点取「第一次黑屏」——淡黑期间
@@ -697,11 +694,7 @@ func _advance_step(delta: float) -> void:
 		_ensure_manual_motion()
 		if not _drain_effects():
 			return
-		# 步号回到 0（事件链结束）就解锁「黑屏后不画」；隐藏点由淡黑那一帧的
-		# `_mark_event_screen_black()` 落地，这里只补可见性翻转时那一次 sync。
-		if not Followers.event_step_running(story.progress):
-			_event_covered = false
-		_refresh_followers()
+		_finish_event_cover()
 		_advance_npc_idle(delta)
 		_advance_actor_animations(delta, objects_paused)
 		_tick_map_harvest()
@@ -892,9 +885,7 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 		push_error("剧情移动速度必须是数字。")
 		return false
 	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
-	for motion_id: int in _motions.keys():
-		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
-			_cancel_field_motion(motion_id)
+	_cancel_actor_motion(int(actor.id), true)
 	var motion_id := int(effect.id)
 	if not _actors.start_motion(int(actor.id), motion_id, _point(actor),
 			_point(effect.destination), float(speed)):
@@ -908,6 +899,13 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 	if bool(effect.follow):
 		_follow_story_actor(effect)
 	return true
+
+
+## 换目的地先提交当前位置；剧情摆位或传送已经写好落点，不能再用旧位置覆盖。
+func _cancel_actor_motion(actor_id: int, commit_position: bool) -> void:
+	for motion_id: int in _motions.keys():
+		if int(_motions[motion_id].actor.id) == actor_id:
+			_cancel_field_motion(motion_id, commit_position)
 
 
 func _cancel_field_motion(effect_id: int, commit_position: bool = true) -> void:
@@ -984,6 +982,8 @@ func _drain_effects() -> bool:
 				_map_name_view.present(effect.text, _map_name_source)
 				_map_name_source = MapNameView.Source.STORY
 			"actors":
+				if effect.has("placed_actor_id"):
+					_cancel_actor_motion(int(effect.placed_actor_id), false)
 				_sync_actors()
 			"summons-removed":
 				# 原生 `Evt_stdPROC:292-293`（opcode 0xC）：`Map_summonREMOVE` + `Map_summonFREE`，
@@ -1112,8 +1112,7 @@ func _sync_actors() -> void:
 	var actors: Array = story.progress.actors.duplicate()
 	# 跟随精灵的可见性只有两个依据：被 `Op.CLEAR_ACTORS` 清场（等下一次 `Map_summonLOAD/CREATE`
 	# 才重建），以及事件里第一次整屏黑过（`Followers.visible` 的原生依据写在那一处）。
-	_followers_visible = Followers.visible(_summons_removed, _event_covered)
-	if _followers_visible:
+	if Followers.visible(_summons_removed, _event_covered):
 		actors.append_array(Followers.sync(_followers, story.progress, _actor(0)))
 	_actors.sync(actors, story.map.info.get("npc_bindings", []))
 
@@ -1124,13 +1123,6 @@ func _sync_story_npc_prompt() -> void:
 		_actors.set_story_presentation_active(story != null and story.presentation_active())
 
 
-## 跟随精灵可见性翻转时补一次 `_sync_actors()`：事件执行期间 `_advance_wild()` 整段跳过、
-## 不每帧 sync，靠这一处把隐藏／恢复落在触发它的同一帧。
-func _refresh_followers() -> void:
-	if Followers.visible(_summons_removed, _event_covered) != _followers_visible:
-		_sync_actors()
-
-
 ## 事件里第一次整屏黑（`Op.FADE` 的黑色到不透明、`Op.WAIT` 的整屏填充）：锁存到事件结束，
 ## 期间不再单独绘制跟随精灵。原生就是在这之后重建／销毁跟随对象（`Map_warpProc:21-22` 的地图
 ## 重载与 `Evt_stdPROC:292-293` 的清场都在黑屏记录之后），画面已经全黑，不该再单独露出来。
@@ -1138,7 +1130,17 @@ func _mark_event_screen_black() -> void:
 	if _event_covered or story == null or not Followers.event_step_running(story.progress):
 		return
 	_event_covered = true
-	_refresh_followers()
+	if not _summons_removed:
+		_sync_actors()
+
+
+## 事件链结束才恢复跟随者；已销毁的对象等待重建指令。
+func _finish_event_cover() -> void:
+	if not _event_covered or Followers.event_step_running(story.progress):
+		return
+	_event_covered = false
+	if not _summons_removed:
+		_sync_actors()
 
 
 ## `Qst_icoSET`：原生给每个 `object_kind == 3`（NPC）对象写 `Qst_icoGET` 的结果，
