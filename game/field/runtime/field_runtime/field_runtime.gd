@@ -863,7 +863,7 @@ func _apply_map_effect(effect: Dictionary) -> bool:
 			_map_object_state(int(effect.map.get("id", -1)))):
 		push_error("地图物件绘制失败，请查看资源错误。")
 		return false
-	_suspend_story_camera()
+	_camera.suspend_story_follow(_story_camera)
 	for id: int in _motions.keys():
 		_cancel_field_motion(id, false)
 	_shown_map_id = int(effect.mapId)
@@ -1205,7 +1205,7 @@ func _position_camera(delta: float = 0.0) -> void:
 	if _camera_pan_id >= 0:
 		_camera.center = _camera_pan_actor.position
 	elif _story_camera_mode == Story.CameraMode.PAN_FAST and not locked.is_empty():
-		_update_story_camera(dimensions, locked)
+		_camera.update_story_follow(_story_camera, dimensions, locked)
 	else:
 		_stop_story_camera()
 		_camera.update(dimensions, idle, story.progress.camera, locked, _actor(0), delta)
@@ -1252,33 +1252,8 @@ func _follow_story_actor(effect: Dictionary) -> bool:
 	return true
 
 
-## Camera2D owns the follow clock; the non-rendering viewport keeps the existing
-## integer-aligned world transform, shake and screen-space effects in one pipeline.
-func _update_story_camera(dimensions: Vector2, actor: Dictionary) -> void:
-	var target: Vector2 = FieldCamera.clamp_target(_point(actor), dimensions)
-	if not _story_camera.enabled:
-		_story_camera.limit_left = floori(minf(0.0, (dimensions.x - 400.0) / 2.0))
-		_story_camera.limit_top = floori(minf(0.0, (dimensions.y - 240.0) / 2.0))
-		_story_camera.limit_right = ceili(maxf(dimensions.x, (dimensions.x + 400.0) / 2.0))
-		_story_camera.limit_bottom = ceili(maxf(dimensions.y, (dimensions.y + 240.0) / 2.0))
-		if not _camera.initialized:
-			_camera.center = target
-			_camera.initialized = true
-		_story_camera.position = _camera.center
-		_story_camera.enabled = true
-		_story_camera.reset_smoothing()
-	_story_camera.position = target
-	_camera.center = _story_camera.get_screen_center_position()
-
-
-func _suspend_story_camera() -> void:
-	if _story_camera != null and _story_camera.enabled:
-		_camera.center = _story_camera.get_screen_center_position()
-		_story_camera.enabled = false
-
-
 func _stop_story_camera() -> void:
-	_suspend_story_camera()
+	_camera.suspend_story_follow(_story_camera)
 	_story_camera_mode = Story.CameraMode.FOLLOW
 
 
