@@ -2002,30 +2002,6 @@ func _choose_npc_wander(home: Vector2, dimensions: Vector2) -> Variant:
 	return null
 
 
-## 原生 Object_objDIRECT：新方向写入 direction_code，复合 direction_flags 保留
-## 上一次的垂直／水平位（横向保留 0x30 并以 32 兜底，纵向保留 0x03 并以 1 兜底）。
-func _face(direction: Vector2i) -> void:
-	var hero := _actor(0)
-	if hero.is_empty():
-		return
-	hero.lastDirection = FieldAction.Facing.DOWN
-	if direction.x < 0:
-		hero.lastDirection = FieldAction.Facing.LEFT
-	elif direction.x > 0:
-		hero.lastDirection = FieldAction.Facing.RIGHT
-	elif direction.y < 0:
-		hero.lastDirection = FieldAction.Facing.UP
-	var mask := 3
-	var default_direction := FieldAction.Facing.LEFT
-	if direction.x != 0:
-		mask = FieldAction.VERTICAL_MASK
-		default_direction = FieldAction.Facing.DOWN
-	var retained := int(hero.direction) & mask
-	if retained == 0:
-		retained = default_direction
-	hero.direction = retained | int(hero.lastDirection)
-
-
 func _clear_walk_input() -> void:
 	_walk_stack.clear()
 	_walk_stick.clear()
