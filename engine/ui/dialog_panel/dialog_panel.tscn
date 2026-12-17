@@ -16,4 +16,5 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
+border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.8117647, 0.8, 0.8, 1)
 border_width = 3
