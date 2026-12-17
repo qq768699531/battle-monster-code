@@ -66,16 +66,19 @@ func test_content_stays_visible_and_clipped_while_opening() -> void:
 	assert_true(_content().visible)
 
 
-func test_window_retains_scene_origin() -> void:
+func test_window_centers_in_parent_without_reapplying_preview_position() -> void:
+	var host := Control.new()
+	host.position = Vector2(30, 40)
+	add_child_autofree(host)
 	var window: Control = WindowScene.instantiate()
-	window.position = Vector2(30, 40)
+	window.position = Vector2(100, 70)
 	window.window_size = Vector2i(200, 100)
-	add_child_autofree(window)
-	assert_eq(window.window_rect(), Rect2(130, 110, 200, 100))
+	host.add_child(window)
+	assert_eq(window.get_global_rect(), Rect2(130, 110, 200, 100))
 	window.window_size = Vector2i(160, 80)
-	assert_eq(window.window_rect(), Rect2(150, 120, 160, 80))
+	assert_eq(window.get_global_rect(), Rect2(150, 120, 160, 80))
 	window.open_window()
-	assert_eq(window.window_rect(), Rect2(150, 149, 160, 22))
+	assert_eq(window.window_rect(), Rect2(120, 109, 160, 22))
 
 
 func test_open_and_close_resize_the_clipped_window() -> void:
