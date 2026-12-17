@@ -199,22 +199,6 @@ static func _numeric_key(value: Variant) -> bool:
 	return true
 
 
-static func _item_bag(type: int, index: int) -> int:
-	return ItemInventoryRules.bag_of(type, index)
-
-
-static func _item_max_stack(type: int, index: int) -> int:
-	return ItemInventoryRules.max_stack(type, index)
-
-
-static func _stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
-
-
-static func _canonical_numeric_key(value: String) -> String:
-	return ItemInventoryRules.canonical_numeric_key(value)
-
-
 static func _integer_array(value: Variant, size: int) -> bool:
 	return value is Array and value.size() == size and value.all(
 		func(n: Variant) -> bool: return n is int)

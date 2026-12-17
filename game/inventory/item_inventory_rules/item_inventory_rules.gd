@@ -63,6 +63,12 @@ static func max_stack(kind: int, index: int) -> int:
 	return 1
 
 
+## 同种道具先合并数量再向上取整，满袋时仍可补足已有的一格。
+static func stack_slots(kind: int, index: int, quantity: int) -> int:
+	var maximum := max_stack(kind, index)
+	return int((quantity + maximum - 1) / maximum)
+
+
 ## 保留一个零，并避免把超出整数范围的存档键转换成整数。
 static func canonical_numeric_key(value: String) -> String:
 	var stripped := value.lstrip("0")

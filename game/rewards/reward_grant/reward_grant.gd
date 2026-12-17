@@ -87,10 +87,8 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 		var existing_type := ItemKind.kind_of(existing_id)
 		var existing_index := ItemKind.index_of(existing_id)
 		if InventoryRules.bag_of(existing_type, existing_index) == bag:
-			occupied += _stack_slots(int(inventory[key]),
-				InventoryRules.max_stack(existing_type, existing_index))
-	var final_slots := occupied + _stack_slots(previous + quantity,
-		InventoryRules.max_stack(type, index))
+			occupied += InventoryRules.stack_slots(existing_type, existing_index, int(inventory[key]))
+	var final_slots := occupied + InventoryRules.stack_slots(type, index, previous + quantity)
 	var capacities: Array[int] = SaveData.item_capacities(progress)
 	if capacities.is_empty():
 		return {"status": ItemStatus.ERROR, "message": "存档道具包容量无效"}
@@ -138,20 +136,11 @@ static func any_item_bag_full(progress: Dictionary) -> bool:
 		if quantity < 0:
 			push_error("读取物品背包容量失败：道具数量为负")
 			return false
-		var stack_limit: int = InventoryRules.max_stack(item_type, item_index)
-		used_slots_by_bag[bag] += _stack_slots(quantity, stack_limit)
+		used_slots_by_bag[bag] += InventoryRules.stack_slots(item_type, item_index, quantity)
 	for bag_index: int in InventoryRules.BAG_COUNT:
 		if used_slots_by_bag[bag_index] >= capacities[bag_index]:
 			return true
 	return false
-
-
-static func _canonical_numeric_key(value: String) -> String:
-	return InventoryRules.canonical_numeric_key(value)
-
-
-static func _stack_slots(quantity: int, maximum: int) -> int:
-	return int((quantity + maximum - 1) / maximum)
 
 
 static func money_effect(amount: int) -> Dictionary:
