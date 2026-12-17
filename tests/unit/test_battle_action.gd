@@ -252,13 +252,9 @@ func test_return_stop_preserves_positions_before_attack_and_skill() -> void:
 			view._state_25()
 			if interrupted:
 				view._action._timeline.advance(STEP * 2.0)
-				var before_stop: Array[Vector2] = []
-				for index in 6:
-					before_stop.append(field.actor_shift(index))
+				var before_stop := _actor_shifts(field)
 				view._action.stop()
-				for index in 6:
-					assert_eq(field.actor_shift(index), before_stop[index],
-						"中断回槽不能重放旧片段首帧")
+				_assert_stopped_shifts(field, before_stop)
 				field.set_scene_motion_targets({})
 			else:
 				view._action._timeline.advance(STEP * 11.0 + 0.001)
@@ -268,9 +264,7 @@ func test_return_stop_preserves_positions_before_attack_and_skill() -> void:
 			view.phase = "command"
 			view._run(kind, 0)
 			assert_eq(view.phase, "action", "%s 应进入行动" % kind)
-			var first_frame: Array[Vector2] = []
-			for index in 6:
-				first_frame.append(field.actor_shift(index))
+			var first_frame := _actor_shifts(field)
 			view._process(0.0)
 			for index in 6:
 				assert_almost_eq(field.actor_shift(index).x, first_frame[index].x, 0.001,
@@ -280,19 +274,33 @@ func test_return_stop_preserves_positions_before_attack_and_skill() -> void:
 			assert_lt(field.actor_shift(3).x, 0.0, "行动者应按动作接近目标")
 			assert_almost_eq(field.actor_shift(4).x, 25.0, 0.001, "未行动的友方保持退让位置")
 			assert_almost_eq(field.actor_shift(1).x, 0.0, 0.001, "未受击的敌方保持原位")
-			var mismatch := ""
-			for sample in 4:
-				await RenderingServer.frame_post_draw
-				var rendered: Array[Vector2] = []
-				for index in 6:
-					rendered.append(field.actor_shift(index))
-				view._process(0.0)
-				for index in 6:
-					if not field.actor_shift(index).is_equal_approx(rendered[index]):
-						mismatch = "%s 中断=%s 采样%d 槽%d" % [kind, interrupted, sample, index]
-			assert_eq(mismatch, "", "渲染位置必须与当前动作一致")
+			await _assert_rendered_shifts(view, field, kind, interrupted)
 			view.queue_free()
 	Engine.max_fps = old_fps
+
+
+func _actor_shifts(field: Control) -> Array[Vector2]:
+	var shifts: Array[Vector2] = []
+	for index in 6:
+		shifts.append(field.actor_shift(index))
+	return shifts
+
+
+func _assert_stopped_shifts(field: Control, before_stop: Array[Vector2]) -> void:
+	for index in 6:
+		assert_eq(field.actor_shift(index), before_stop[index], "中断回槽不能重放旧片段首帧")
+
+
+func _assert_rendered_shifts(view: Control, field: Control, kind: String, interrupted: bool) -> void:
+	var mismatch := ""
+	for sample in 4:
+		await RenderingServer.frame_post_draw
+		var rendered := _actor_shifts(field)
+		view._process(0.0)
+		for index in 6:
+			if not field.actor_shift(index).is_equal_approx(rendered[index]):
+				mismatch = "%s 中断=%s 采样%d 槽%d" % [kind, interrupted, sample, index]
+	assert_eq(mismatch, "", "渲染位置必须与当前动作一致")
 
 
 func test_action_motion_keeps_native_frames() -> void:
