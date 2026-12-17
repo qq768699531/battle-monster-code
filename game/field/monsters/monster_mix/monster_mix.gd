@@ -61,9 +61,6 @@ var secondary_index := -1
 ## `ItemData.selected_enchant_item_0` 的定义号（4／5），−1 表示没选。
 var stone_index := -1
 
-## `Menu_winDrawIcon4` 六段品级条的宽度（COMMON…GOD）。
-const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
-
 var _outcome_record: Dictionary = {}
 var _check_marker: Texture2D
 ## 主动取消掉全部选中后，底部不再把光标精灵当成“已选预览”继续画。
@@ -569,8 +566,8 @@ func _refresh_info() -> void:
 	if species != null:
 		name = _monster_name(species, int(entry.get("record", {}).get("nickname", -1)))
 	%Info/Name.text = name
-	%Info/Level/Icon.texture = _label_slice(0)
-	%Info/Brain/Icon.texture = _label_slice(6)
+	%Info/Level/Icon.texture = _label_slice(InfoLabel.LEVEL)
+	%Info/Brain/Icon.texture = _label_slice(InfoLabel.BRAIN)
 	var grade := -1
 	if species != null:
 		grade = int(species.attribute_entry)
@@ -672,34 +669,11 @@ func _refresh_portraits() -> void:
 		%Outcome/Name.text = _monster_name(species, int(_outcome_record.get("nickname", -1)))
 	else:
 		%Outcome/Name.text = ""
-	%Outcome/Level/Icon.texture = _label_slice(0)
-	%Outcome/Brain/Icon.texture = _label_slice(6)
+	%Outcome/Level/Icon.texture = _label_slice(InfoLabel.LEVEL)
+	%Outcome/Brain/Icon.texture = _label_slice(InfoLabel.BRAIN)
 	%Outcome/Level/Number.present(str(int(_outcome_record.get("level", 0))))
 	%Outcome/Brain/Number.present("%d/%d" % [
 		int(_outcome_record.get("brainCurrent", 0)), int(_outcome_record.get("brainLimit", 0))])
-
-
-## 原生 `Menu_winDrawIcon7`：window 第 7 帧的 29×5 条，index 0 = LEVEL、6 = BRAIN。
-func _label_slice(index: int) -> Texture2D:
-	return _frame_slice(7, Rect2(0, index * 5, 29, 5))
-
-
-## 原生 `Menu_winDrawIcon4` 的品级条：window 第 4 帧，六段宽度见 `GRADE_STRIP_WIDTHS`。
-func _rarity_slice(grade: int) -> Texture2D:
-	var left := 0
-	for index in range(grade):
-		left += GRADE_STRIP_WIDTHS[index]
-	return _frame_slice(4, Rect2(left, 0, GRADE_STRIP_WIDTHS[grade], 10))
-
-
-func _frame_slice(frame: int, region: Rect2) -> Texture2D:
-	var sheet: Texture2D = _assets.load_window_frame(frame)
-	if sheet == null:
-		return null
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = region
-	return atlas
 
 
 func _percent() -> int:

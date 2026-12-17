@@ -6,7 +6,7 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ## 两页的原生 init 都是「`Game_Monster_SetList` 建 6 格精灵表 → `_SetJewel`／`GetJewel` 建 6 格
 ## 道具表」，绘制都是 `Game_Monster_DrawList` + `Game_Monster_DrawInfo1`，读数都取包裹与
 ## `ParamData.money_balance`。所以列表格、道具格键位、材料焦点/选择校验、列表筛选与光标夹取、
-## 包裹和金额读数放这里；子状态机、材料效果、成功率与
+## 资料条切片、包裹和金额读数放这里；子状态机、材料效果、成功率与
 ## 结算仍留在各自页面（原生 `Game_Monster_Mix_Proc` 与 `Game_Monster_Enchant_Proc` 完全不同）。
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
@@ -26,6 +26,10 @@ const CHOICE_COUNT := 2
 ## 合成与强化共用 `obj/b_effect` 的成功爆点（动作 1）和失败爆点（动作 34）。
 const SUCCEEDED_EFFECT_ACTION := AniAction.Effect.CRITICAL
 const FAILED_EFFECT_ACTION := 34
+## `Menu_winDrawIcon4` 六段品级条的宽度（COMMON…GOD）。
+const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
+## `Menu_winDrawIcon7` 的标签行号。
+enum InfoLabel { LEVEL = 0, BRAIN = 6 }
 
 var cursor := 0
 var item_cursor := 0
@@ -154,6 +158,27 @@ func _catalog() -> GameplayData:
 
 func _text(message_id: int) -> String:
 	return _assets.text_message(Msg.SOURCE, message_id)
+
+
+func _label_slice(index: InfoLabel) -> AtlasTexture:
+	return _frame_slice(7, Rect2(0, index * 5, 29, 5))
+
+
+func _rarity_slice(grade: int) -> AtlasTexture:
+	var left := 0
+	for index in range(grade):
+		left += GRADE_STRIP_WIDTHS[index]
+	return _frame_slice(4, Rect2(left, 0, GRADE_STRIP_WIDTHS[grade], 10))
+
+
+func _frame_slice(frame: int, region: Rect2) -> AtlasTexture:
+	var sheet: Texture2D = _assets.load_window_frame(frame)
+	if sheet == null:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = region
+	return atlas
 
 
 func _ball_texture(species: MonsterDefinition) -> Texture2D:

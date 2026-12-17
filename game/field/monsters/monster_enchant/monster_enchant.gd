@@ -35,7 +35,6 @@ const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
-const GRADE_STRIP_WIDTHS := [53, 69, 37, 56, 53, 29]
 const EMPTY_SLOT_MESSAGE := 120
 const PORTRAIT_DIRECTION := 2
 ## `Game_Monster_Enchant_Draw` 结算失败／成功调用 `EFC_mdaPlayEFFECT(120/121)`。
@@ -452,8 +451,8 @@ func _refresh_info() -> void:
 	if species != null:
 		name = _monster_name(species, int(monster.get("nickname", -1)))
 	%Info/Name.text = name
-	%Info/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
-	%Info/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+	%Info/Level/Icon.texture = _label_slice(InfoLabel.LEVEL)
+	%Info/Brain/Icon.texture = _label_slice(InfoLabel.BRAIN)
 	var grade := -1
 	if species != null:
 		grade = int(species.attribute_entry)
@@ -479,21 +478,8 @@ func _refresh_info() -> void:
 
 
 func _set_rarity(rarity: TextureRect, grade: int) -> void:
-	var left := 0
-	for index in range(grade):
-		left += GRADE_STRIP_WIDTHS[index]
-	rarity.texture = _frame_slice(4, Rect2(left, 0, GRADE_STRIP_WIDTHS[grade], 10))
+	rarity.texture = _rarity_slice(grade)
 	rarity.size.x = GRADE_STRIP_WIDTHS[grade]
-
-
-func _frame_slice(frame: int, region: Rect2) -> Texture2D:
-	var sheet: Texture2D = _assets.load_window_frame(frame)
-	if sheet == null:
-		return null
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = region
-	return atlas
 
 
 func _refresh_lower() -> void:
@@ -516,8 +502,8 @@ func _refresh_lower() -> void:
 	%Outcome.visible = result
 	if result and species != null:
 		%Outcome/Name.text = _monster_name(species, int(monster["nickname"]))
-		%Outcome/Level/Icon.texture = _frame_slice(7, Rect2(0, 0, 29, 5))
-		%Outcome/Brain/Icon.texture = _frame_slice(7, Rect2(0, 30, 29, 5))
+		%Outcome/Level/Icon.texture = _label_slice(InfoLabel.LEVEL)
+		%Outcome/Brain/Icon.texture = _label_slice(InfoLabel.BRAIN)
 		%Outcome/Level/Number.present(str(int(monster["level"])))
 		%Outcome/Brain/Number.present("%d/%d" % [
 			int(monster["brainCurrent"]), int(monster["brainLimit"])])

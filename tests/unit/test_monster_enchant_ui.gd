@@ -41,6 +41,16 @@ func _view() -> Control:
 	return view
 
 
+func test_info_strip_regions() -> void:
+	var view := _view()
+	var level: AtlasTexture = view._label_slice(view.InfoLabel.LEVEL)
+	var brain: AtlasTexture = view._label_slice(view.InfoLabel.BRAIN)
+	var rarity: AtlasTexture = view._rarity_slice(5)
+	assert_eq([level.atlas, level.region], [AssetCatalog.load_window_frame(7), Rect2(0, 0, 29, 5)])
+	assert_eq([brain.atlas, brain.region], [AssetCatalog.load_window_frame(7), Rect2(0, 30, 29, 5)])
+	assert_eq([rarity.atlas, rarity.region], [AssetCatalog.load_window_frame(4), Rect2(268, 0, 29, 10)])
+
+
 func test_enchant_consumes_material_and_updates_party_monster() -> void:
 	var view := _view()
 	var monster: Dictionary = view._story.progress["monsters"][0]
