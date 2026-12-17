@@ -9,6 +9,9 @@ const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.g
 const Book = preload("res://game/collection/book_records/book_records.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MONEY_MAX := 999999999
+## `Item_datBasic` 的 grade_index 与 `Ball_stdGradeINDEX` 使用不同的文字调色板。
+const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
+const MONSTER_GRADE_COLORS := ["#CB", "#CA", "#CC", "#CD", "#CE", "#CF"]
 
 enum ItemStatus { SUCCESS, FULL, ERROR }
 
@@ -187,7 +190,7 @@ static func present_effects(effects: Array) -> void:
 			if name_text.is_empty():
 				push_error("获得精灵提示缺少名称 %d" % species)
 				continue
-			MessageStack.push_monster(name_text, int(effect.grade),
+			push_monster(name_text, int(effect.grade),
 				int(effect.nickname), int(effect.attribute))
 			continue
 		var kind := ItemKind.kind_of(int(effect.itemId))
@@ -198,6 +201,82 @@ static func present_effects(effects: Array) -> void:
 			InventoryRules.Pseudo.GROUP_24, InventoryRules.Pseudo.MONEY:
 				label = Msg.Id.MONEY_LABEL
 			_:
-				MessageStack.push_item(int(effect.itemId), int(effect.count))
+				push_item(int(effect.itemId), int(effect.count))
 				continue
-		MessageStack.push_pseudo_item(AssetCatalog.text_message(Msg.SOURCE, label), int(effect.count))
+		MessageStack.say_record(Msg.Id.PSEUDO_ITEM_OBTAINED,
+			[AssetCatalog.text_message(Msg.SOURCE, label), int(effect.count)])
+
+
+## `Item_stdAddEx`：按物品编号解析图标、品级与当前语言的名称。
+static func push_item(item_id: int, count: int = 1) -> bool:
+	var record := _item_record(item_id)
+	if record == null:
+		return false
+	var item_name := _item_name(record.name_record)
+	if item_name.is_empty():
+		push_error("消息提示栈：道具 %d 没有名称" % item_id)
+		return false
+	var color := _item_grade_color(record)
+	if color.is_empty():
+		return false
+	return MessageStack.say_record_icon(record.icon, Msg.Id.ITEM_OBTAINED, [color, item_name, count])
+
+
+## `Ball_stdUseEx` 返回 31：技能结果名按书的品级着色，不显示道具图标。
+static func push_item_mix(item_id: int) -> bool:
+	var record := _item_record(item_id)
+	if record == null:
+		return false
+	var item_name := _item_name(record.result_name_record)
+	if item_name.is_empty():
+		push_error("消息提示栈：技能书 %d 没有结果名称" % item_id)
+		return false
+	var color := _item_grade_color(record)
+	if color.is_empty():
+		return false
+	return MessageStack.say_record(Msg.Id.ITEM_MIX_DONE, [color, item_name, "#C0"])
+
+
+static func _item_record(item_id: int) -> ItemDefinition:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null:
+		push_error("消息提示栈：玩法目录不可用，无法解析道具 %d" % item_id)
+		return null
+	var record: ItemDefinition = catalog.item(item_id)
+	if record == null:
+		push_error("消息提示栈：道具 %d 不存在" % item_id)
+	return record
+
+
+static func _item_name(key: String) -> String:
+	if key.is_empty():
+		return ""
+	var source := "common/item_basic.dat"
+	if key.begins_with("item_skill."):
+		source = "common/item_skill.dat"
+	return AssetCatalog.text_message(source, key)
+
+
+static func _item_grade_color(record: ItemDefinition) -> String:
+	if record.grade_index >= 0 and record.grade_index < ITEM_GRADE_COLORS.size():
+		return ITEM_GRADE_COLORS[record.grade_index]
+	push_error("消息提示栈：道具 %d 的品级无效" % record.id)
+	return ""
+
+
+## `Ball_stdAddEx`：品级色和可选性格前缀在名称前，球图标由属性组决定。
+static func push_monster(name_text: String, grade: int, nickname_code: int,
+		attribute_group: int) -> bool:
+	var prefix := ""
+	if grade >= 0 and grade < MONSTER_GRADE_COLORS.size():
+		prefix = MONSTER_GRADE_COLORS[grade]
+	if nickname_code > 0:
+		var nickname := MessageStack.resolve(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + nickname_code)
+		if not nickname.is_empty():
+			prefix += nickname + " "
+	var icon := -1
+	var ball_icon_frames: Array[int] = AssetCatalog.ball_icon_frames()
+	if attribute_group >= 0 and attribute_group < ball_icon_frames.size():
+		icon = ball_icon_frames[attribute_group]
+	return MessageStack.notify(icon, prefix + MessageStack.resolve(
+		Msg.SOURCE, Msg.Id.MONSTER_OBTAINED, [name_text]))

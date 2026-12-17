@@ -27,110 +27,17 @@ const SHIFT_STEP := 15
 		if is_node_ready():
 			_apply_position()
 
-## 提示种类：原生每条 `Game_infoInit(icon, fxtN)` 的形态是固定的（图标 + 固定格式 + 固定高亮色），
-## 所以调用方只给「类型 + 数据」，文本、颜色、图标都在这里拼——页面不再自己写 `#C5` 这类颜色码。
-enum Kind { ITEM, PSEUDO_ITEM, MONSTER, QUEST_ACCEPTED, QUEST_PROGRESS, QUEST_COMPLETED }
 ## 原生 `Evt_msgSET`／`Qst_stdSET` 的标题高亮段。
 const HIGHLIGHT := "#C5"
 ## 任务提示的图标帧（`Qst_stdSET`／`Qst_stdComplete` 的 `Game_infoInit(0x94, …)`）。
 const QUEST_ICON := 148
 
 
-## 道具品级的颜色码：`Item_datBasic` 的 `grade_index` 0..3 → `#C6..#C9`。
-const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
-## 获得道具（`Item_stdAddEx`）：调用方只给编号与数量，名称、图标、品级从资源目录解析。
-static func push_item(item_id: int, count: int = 1) -> bool:
-	var record := _item_record(item_id)
-	if record == null:
-		return false
-	var item_name := ""
-	if not record.name_record.is_empty():
-		var source := "common/item_basic.dat"
-		if record.name_record.begins_with("item_skill."):
-			source = "common/item_skill.dat"
-		item_name = str(AssetCatalog.text_message(source, record.name_record))
-	if item_name.is_empty():
-		push_error("消息提示栈：道具 %d 没有名称" % item_id)
-		return false
-	var color: Variant = _item_grade_color(record)
-	if color == null:
-		return false
-	return say_record_icon(record.icon, Msg.Id.ITEM_OBTAINED, [color, item_name, count])
-
-
-## `Ball_stdUseEx` 返回 31：技能结果名按书的品级着色，不显示道具图标。
-static func push_item_mix(item_id: int) -> bool:
-	var record := _item_record(item_id)
-	if record == null:
-		return false
-	var key := record.result_name_record
-	if key.is_empty():
-		push_error("消息提示栈：技能书 %d 没有结果名称" % item_id)
-		return false
-	var source := "common/item_basic.dat"
-	if key.begins_with("item_skill."):
-		source = "common/item_skill.dat"
-	var item_name := str(AssetCatalog.text_message(source, key))
-	if item_name.is_empty():
-		push_error("消息提示栈：技能书 %d 没有结果名称" % item_id)
-		return false
-	var color: Variant = _item_grade_color(record)
-	if color == null:
-		return false
-	return say_record(Msg.Id.ITEM_MIX_DONE, [color, item_name, "#C0"])
-
-
-static func _item_record(item_id: int) -> ItemDefinition:
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null:
-		push_error("消息提示栈：玩法目录不可用，无法解析道具 %d" % item_id)
-		return null
-	var record: ItemDefinition = catalog.item(item_id)
-	if record == null:
-		push_error("消息提示栈：道具 %d 不存在" % item_id)
-	return record
-
-
-static func _item_grade_color(record: ItemDefinition) -> Variant:
-	if record.grade_index >= 0 and record.grade_index < ITEM_GRADE_COLORS.size():
-		return ITEM_GRADE_COLORS[record.grade_index]
-	push_error("消息提示栈：道具 %d 的品级无效" % record.id)
-	return null
-
-
-## 获得伪道具（经验／金币）：无图标、无品级色。
-static func push_pseudo_item(label_text: String, count: int) -> bool:
-	return say_record(Msg.Id.PSEUDO_ITEM_OBTAINED, [label_text, count])
-
-
-## 品级（稀有度）颜色码：原生 `Ball_stdGradeINDEX@0x8133C` 的六档字符串，
-## 同一品级号也喂 `Ball_stdParty`（点数）与 `Ball_stdGradeRGB`（颜色）。
-const GRADE_COLORS := ["#CB", "#CA", "#CC", "#CD", "#CE", "#CF"]
-
-
-## 获得精灵（原生 `Ball_stdAddEx@0x85310`）：品级色码 + 性格名（`Ball_stdNickText`，有才加）
-## + fxt 478「%s获得」；图标是球记录的属性帧（`kind_specific_85_bits`），按属性查资源目录映射。
-static func push_monster(name_text: String, grade: int, nickname_code: int,
-		attribute_group: int) -> bool:
-	var prefix := ""
-	if grade >= 0 and grade < GRADE_COLORS.size():
-		prefix = GRADE_COLORS[grade]
-	if nickname_code > 0:
-		var nickname := _resolve(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + nickname_code, [])
-		if not nickname.is_empty():
-			prefix += nickname + " "
-	var icon := -1
-	var ball_icon_frames: Array[int] = AssetCatalog.ball_icon_frames()
-	if attribute_group >= 0 and attribute_group < ball_icon_frames.size():
-		icon = ball_icon_frames[attribute_group]
-	return notify(icon, prefix + _resolve(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED, [name_text]))
-
-
 ## 任务接取／完成：标题高亮 + 后缀记录（fxt 409「(接受)」／410「(完成)」）。
 static func push_quest(title: String, suffix_record: int, source: String = Msg.SOURCE) -> bool:
 	if title.is_empty():
 		return say_record_icon(QUEST_ICON, suffix_record)
-	return notify(QUEST_ICON, HIGHLIGHT + title + _resolve(source, suffix_record, []))
+	return notify(QUEST_ICON, HIGHLIGHT + title + resolve(source, suffix_record))
 
 
 ## 任务进度：标题一行（带图标），目标「[当前/目标]」一行（无图标）。
@@ -175,16 +82,16 @@ static func say_record(record_id: int, args: Array = []) -> bool:
 
 ## 任意文本源的记录（`qst/qstlist.fxt`、`npc/...` 等同理）。
 static func say_source(source: String, record_id: int, args: Array = []) -> bool:
-	return notify(-1, _resolve(source, record_id, args))
+	return notify(-1, resolve(source, record_id, args))
 
 
 ## 带图标的记录式提示（原生 `Game_infoInit(icon, fxtN)` 的直接对应）。
 static func say_record_icon(icon_frame: int, record_id: int, args: Array = []) -> bool:
-	return notify(icon_frame, _resolve(Msg.SOURCE, record_id, args))
+	return notify(icon_frame, resolve(Msg.SOURCE, record_id, args))
 
 
 ## 文本解析：从 `/root/AssetCatalog` 取正文（与 `text_message()` 同一条路径），缺记录时响亮报错。
-static func _resolve(source: String, record_id: int, args: Array) -> String:
+static func resolve(source: String, record_id: int, args: Array = []) -> String:
 	var catalog := _catalog_node()
 	if catalog == null or not catalog.has_method("text_message"):
 		push_error("消息提示栈：AssetCatalog 不可用，无法解析 %s:%d" % [source, record_id])

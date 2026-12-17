@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 const StackScene = preload("res://engine/ui/message_stack/message_stack.tscn")
 
@@ -292,16 +293,16 @@ func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
 
 func test_item_id_resolves_basic_text_and_defaults_to_one() -> void:
 	var item: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(1003)
-	MessageStack.push_item(item.id)
+	RewardGrant.push_item(item.id)
 	var expected := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
-		MessageStack.ITEM_GRADE_COLORS[item.grade_index],
+		RewardGrant.ITEM_GRADE_COLORS[item.grade_index],
 		AssetCatalog.text_message("common/item_basic.dat", item.name_record), 1]
 	assert_eq(_stack.pushed, [[item.icon, expected]],
 		"普通物品由编号解析文本、图标与品级色，默认数量为一")
 
 
 func test_unknown_item_is_reported_without_pushing_a_message() -> void:
-	var pushed := MessageStack.push_item(-1)
+	var pushed := RewardGrant.push_item(-1)
 	assert_push_error("消息提示栈：道具 -1 不存在")
 	assert_false(pushed, "不存在的物品明确报错")
 	assert_true(_stack.pushed.is_empty(), "不伪造获得消息")
@@ -311,7 +312,7 @@ func test_skill_mix_message_uses_rarity_and_restores_white() -> void:
 	var markup = preload("res://engine/ui/native_text_markup/native_text_markup.gd")
 	for item_id in [4000, 4001, 4002]:
 		var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(item_id)
-		assert_true(MessageStack.push_item_mix(item_id), "技能合成提示已入栈")
+		assert_true(RewardGrant.push_item_mix(item_id), "技能合成提示已入栈")
 		var text: String = _stack.pushed.back()[1]
 		var segments: Array = markup.segments(text)
 		assert_eq(int(_stack.pushed.back()[0]), -1, "合成提示没有图标")
@@ -334,32 +335,32 @@ func test_item_messages_use_active_language_for_both_sources() -> void:
 	translation.add_message("%s:%s" % [Msg.SOURCE, Msg.Id.ITEM_MIX_DONE], "%s%s%s")
 	TranslationServer.add_translation(translation)
 	TranslationServer.set_locale("en")
-	assert_true(MessageStack.push_item(item.id))
+	assert_true(RewardGrant.push_item(item.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Basic item"))
-	assert_true(MessageStack.push_item(book.id))
+	assert_true(RewardGrant.push_item(book.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
-	assert_true(MessageStack.push_item_mix(book.id))
+	assert_true(RewardGrant.push_item_mix(book.id))
 	assert_true(str(_stack.pushed.back()[1]).contains("Skill book"))
 	TranslationServer.set_locale(previous_locale)
 	TranslationServer.remove_translation(translation)
 
 
-## 提示的形态是固定的：调用方只给类型和数据，图标／高亮色／格式都由 `message_stack` 拼。
+## 奖励和任务按各自的固定格式入栈，混合推送时保留顺序。
 func test_typed_entries_build_the_fixed_styles() -> void:
 	var book: ItemDefinition = AssetCatalog.load_gameplay_catalog().item(4001)
-	MessageStack.push_item(book.id, 3)
+	RewardGrant.push_item(book.id, 3)
 	assert_eq(_stack.pushed.size(), 1, "一条获得提示")
 	assert_eq(int(_stack.pushed[0][0]), book.icon, "图标帧从物品编号解析")
 	assert_eq(String(_stack.pushed[0][1]),
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) %
-			[MessageStack.ITEM_GRADE_COLORS[book.grade_index],
+			[RewardGrant.ITEM_GRADE_COLORS[book.grade_index],
 				AssetCatalog.text_message("common/item_skill.dat", book.name_record), 3],
 		"正文按 fxt 416 的固定格式拼")
 
-	MessageStack.push_monster("毛球兽", 1, 2, 4)
+	RewardGrant.push_monster("毛球兽", 1, 2, 4)
 	assert_eq(int(_stack.pushed[1][0]), AssetCatalog.ball_icon_frames()[4], "精灵图标按属性查表")
 	assert_eq(String(_stack.pushed[1][1]),
-		MessageStack.GRADE_COLORS[1] +
+		RewardGrant.MONSTER_GRADE_COLORS[1] +
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + 2) + " " +
 		(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % "毛球兽"),
 		"精灵提示 = 品级色 + 性格前缀 + 名称获得")

@@ -1075,7 +1075,7 @@ func _confirm_item_mix() -> bool:
 	progress_changed.emit(story_runtime.progress)
 	notice = ""
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
-		MessageStack.push_item_mix(int(item.id))
+		RewardGrant.push_item_mix(int(item.id))
 	else:
 		notice = _menu_text(int(result["message_id"]))
 	_render_content()

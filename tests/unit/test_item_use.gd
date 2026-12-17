@@ -650,7 +650,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	var skill_name := AssetCatalog.text_message("common/item_skill.dat",
 		definition.result_name_record)
 	assert_eq(stack.last, [[-1, AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_MIX_DONE) % [
-		MessageStack.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
+		RewardGrant.ITEM_GRADE_COLORS[definition.grade_index], skill_name, "#C0"]]],
 		"成功消息按书的品级和技能名格式化")
 	assert_false(menu.confirm_item_target(), "用完后不能继续合成")
 	MessageStack.active = previous
@@ -919,7 +919,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 		var book_id := int(progress["inventory"].keys()[0])
 		var book: ItemDefinition = catalog.item(book_id)
 		var expected_text := AssetCatalog.text_message(Msg.SOURCE, Msg.Id.ITEM_OBTAINED) % [
-			MessageStack.ITEM_GRADE_COLORS[index - 13],
+			RewardGrant.ITEM_GRADE_COLORS[index - 13],
 			AssetCatalog.text_message("common/item_skill.dat", book.name_record), 1]
 		assert_eq(stack.last, [[book.icon, expected_text]],
 			"消息包含实际入包技能书的名称、数量、图标与品级色")
