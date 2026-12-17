@@ -92,8 +92,12 @@ def verify_existing(config: dict) -> str:
     expected_tail = ["--host", "127.0.0.1", "--port", str(config["port"]),
                      "--data-dir", config["data_dir"], "--shared"]
     match = re.search(r"argv\[\]=(.*?)\s*;", properties["ExecStart"])
-    argv = shlex.split(match.group(1)) if match else []
-    entry = Path(argv[2]).name if len(argv) >= 3 else ""
+    argv = []
+    if match:
+        argv = shlex.split(match.group(1))
+    entry = ""
+    if len(argv) >= 3:
+        entry = Path(argv[2]).name
     if properties["LoadState"] != "loaded" or properties["FragmentPath"] != str(UNIT) or \
             properties["User"] != SERVICE or properties["Group"] != SERVICE or \
             entry not in ("server.py", LEGACY_ENTRY) or \
