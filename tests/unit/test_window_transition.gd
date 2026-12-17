@@ -231,10 +231,6 @@ func test_close_clips_pixels_at_the_footer() -> void:
 		body.visible = false
 		await RenderingServer.frame_post_draw
 		var reference: Image = viewport.get_texture().get_image()
-		footer.visible = false
-		await RenderingServer.frame_post_draw
-		var outline_reference: Image = viewport.get_texture().get_image()
-		footer.visible = true
 		var row: int = floori(footer.get_global_rect().position.y)
 		var found_footer_pixel: bool = false
 		for offset: int in range(2):
@@ -247,7 +243,7 @@ func test_close_clips_pixels_at_the_footer() -> void:
 		if footer.is_visible_in_tree():
 			assert_true(found_footer_pixel, "必须采集到页脚像素，采样 %d" % sample)
 			if window.transition_alpha >= 1.0:
-				_assert_outline_not_covered(window, reference, outline_reference, sample)
+				_assert_outline_not_covered(window, reference, sample)
 		body.visible = true
 		player.advance(0.0025)
 
@@ -308,18 +304,14 @@ func test_changing_window_kind_preserves_the_content_origin() -> void:
 		(_window.get_node("Bounds/Footer") as Control).get_global_rect().position.y)
 
 
-func _assert_outline_not_covered(window: Control, image: Image, baseline: Image, sample: int) -> void:
-	var bounds: Control = window.get_node("Bounds")
-	var bottom: int = floori(bounds.get_global_rect().end.y)
-	var found_outline_pixel: bool = false
-	for border_row: int in range(bottom - 4, bottom + 1):
-		var outline_pixel: Color = baseline.get_pixel(150, border_row)
-		if outline_pixel.r > 0.3 and outline_pixel.r < 0.9 \
-				and absf(outline_pixel.r - outline_pixel.g) < 0.01:
-			found_outline_pixel = true
-			assert_almost_eq(image.get_pixel(150, border_row).r, outline_pixel.r, 0.01,
-				"页脚不得覆盖底边，采样 %d" % sample)
-	assert_true(found_outline_pixel, "必须采集到外框底边，采样 %d" % sample)
+func _assert_outline_not_covered(window: Control, image: Image, sample: int) -> void:
+	# 按像素框的环序检查底边，不把页脚下露出的背景灰色当作边框。
+	var outline: PixelBorderScript = window.get_node("Bounds/Outline")
+	var bottom: int = roundi(outline.global_position.y) + int(outline.size.y)
+	for inset: int in range(outline.border_colors.size()):
+		var pixel: Color = image.get_pixel(150, bottom - 1 - inset)
+		assert_eq(pixel.to_rgba32(), outline.border_colors[inset].to_rgba32(),
+			"页脚不得覆盖底边，采样 %d，环 %d" % [sample, inset])
 
 
 func test_sine_easing_uses_window_player_on_open_and_close() -> void:
